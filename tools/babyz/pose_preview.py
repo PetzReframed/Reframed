@@ -1,20 +1,28 @@
 """Build a frame-by-frame XY view of a baby entry action's base balls."""
 
+from collections.abc import Sequence
 from contextlib import suppress
 from ctypes import c_int16, c_int32
+from dataclasses import replace
 from itertools import groupby
 import json
 from pathlib import Path
 import struct
 
-from server.petz.assets import AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, lnz_sections, move_specs, numbers, project_ball_specs
+from server.petz.assets import (AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, move_specs,
+                                numbers, project_ball_specs)
 from server.petz.assets import _key_ball_references
-from tools.babyz.ball_raster import Material
-from tools.babyz.entry_animation import BABBLE_ACTIONS, CRIB_GROUPS, LANDING_STATES, PLANNER_STATES, entry_animation
-from tools.babyz.page_modules import LIVE_MODULE, module_script
-from tools.babyz.pose_lines import base_lines, base_polygons, room_overlay, room_shapes
-from tools.babyz.pose_tears import (after_tilt, attached_position, default_attachments, offset_position, rotate_pair,
-                                    rotation_coefficients, tear_balls)
+from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paints, baby_sections, baby_textures,
+                                         shown_texture)
+from tools.babyz.ball_raster import Material, texture_turn
+from tools.babyz.base_pose import animation_layout
+from tools.babyz.clothing import WHITE_DIAPER, dressed_sections, read_garments
+from tools.babyz.entry_animation import (BABBLE_ACTIONS, LANDING_STATES, PLANNER_STATES, candidate_poses,
+                                        entry_animation)
+from tools.babyz.page_modules import LIVE_MODULE, WEB, inline_module, module_script
+from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
+from tools.babyz.pose_tears import (after_tilt, attached_position, offset_position, rotate_pair, rotation_coefficients,
+                                    tear_balls, turned_head)
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 
@@ -54,6 +62,11 @@ SUCKLE_BALL = 123
 # (MapFromUBall's table at VA 0x794694, babyz/toys.md#playing-with-the-toy).
 HOLD_BALL = 119
 MEASURE_BALL = 120
+# Sprite_HighChair_X1::MoveAlpoInside gives a baby it takes in the chair and ball 4, the belly of BABYMASTER's
+# [Key Balls], at fields 0x150 and 0x14c of its ball state (Babyz.exe VA 0x62d0ad-0x62d0d4). XBallz::DisplayBallzFrame
+# draws that ball with its paint balls and faces, then the chair's tray, then the lines after the ball and the rest of
+# the baby (VA 0x48dbf4-0x48dc37, babyz/kitchen.md#high-chairs).
+TRAY_BALL = 4
 
 
 def added_ball(appearance: dict, base_count: int, index: int) -> tuple[int, tuple[int, int, int]] | None:
@@ -113,6 +126,19 @@ def entry_point(position, scale: int, turn: tuple[tuple[int, int], tuple[int, in
     return c_int16(x).value, c_int16(y).value, c_int16(z).value
 
 
+# The short ledges each room's RealInitArea appends to the Area's ledge list at offset 0x784, in that order, as
+# (left, top, right, bottom) (babyz/rooms.md#ledges-and-adjacency-regions). AlpoSprite::DoDefaultPhysics lands a
+# falling toy on them (VA 0x645741-0x64593d, 0x64642f-0x6465a1, 0x6479fa-0x647d06,
+# babyz/nursery.md#what-a-falling-toy-meets). The Nursery, the Playroom and the Back Yard append none.
+SHORT_LEDGES = {
+    "Attic": ((158, 90, 313, 110), (433, 161, 580, 181), (818, 225, 867, 245)),
+    "Clothes Closet": ((56, 203, 218, 223),),
+    "Family Room": ((444, 246, 634, 266), (637, 254, 827, 274), (146, 266, 251, 286), (81, 279, 188, 299),
+                    (26, 300, 126, 320), (0, 323, 62, 343)),
+    "Kitchen": ((712, 54, 832, 74), (641, 164, 704, 184), (295, 170, 437, 190)),
+}
+
+
 def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int, adopted_count: int,
                          *, room_pose: bool = False, play_nursery: bool = False, room_name: str = "Nursery") -> str:
     """Possible draw-point centers in the unscrolled, full-backdrop shell rectangle."""
@@ -143,8 +169,10 @@ def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int
         floors = ",".join(str(horizon_at(x)) for x in columns)
         room_floors = ",".join(str(horizon_at(x)) for x in range(0, width, cell))
         materials = ",".join(surface["materials"])
+        ledges = ";".join(",".join(map(str, ledge)) for ledge in SHORT_LEDGES.get(room_name, ()))
         placement = (f'data-first-x="{columns.start}" data-entry-floors="{floors}" '
-                     f'data-floor-cell="{cell}" data-room-floors="{room_floors}" data-room-materials="{materials}" ')
+                     f'data-floor-cell="{cell}" data-room-floors="{room_floors}" data-room-materials="{materials}" '
+                     + (f'data-room-ledges="{ledges}" ' if ledges else ""))
     else:
         for floor, positions in groupby(columns, horizon_at):
             span = list(positions)
@@ -157,113 +185,102 @@ def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int
             + "".join(strips) + "</svg>")
 
 
+def holds_frames(pose_view: str, prefix: str) -> bool:
+    """Whether the pose view holds the group of frames `prefix`: as prepared frames, or in the list of those the page
+    makes itself (babyz/live-drawing.md#on-the-pages). Both name the group's first frame in quotes."""
+    return f'"{prefix}0"' in pose_view
+
+
 def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_type: int, variant: int,
                     *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
                     look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
-                    interactive: bool = False, saved_appearance: bytes | None = None, chair: bool = False,
-                    crib: bool = False, reach: bool = False, table: bool = False, live: bool = False,
-                    crawl: bool = False) -> str:
+                    head_turn: tuple[int, int, int] = (0, 0, 0), interactive: bool = False,
+                    saved_appearance: bytes | None = None, chair: bool = False, crib: bool = False,
+                    reach: bool = False, table: bool = False, live: bool = False, crawl: bool = False,
+                    music: bool = False, worn: Sequence[str] = (WHITE_DIAPER,)) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     executable = (game_dir / "Babyz.exe").read_bytes()
-    # With `live` the page draws the stock baby's frames itself, unturned and without tears or a gaze the frames do not
-    # convert (below). The crawl turns the baby back into the room, and the prepared frames exist at turn 0 only, so a
+    # The appearance the baby is drawn from: the stock baby's, or the saved baby's own for each section of
+    # `saved_appearance` that reads (tools/babyz/baby_appearance.py baby_sections, babyz/poses-and-saves.md).
+    undressed = baby_sections(module, colors, saved_appearance)
+    # The prepared frames show the baby in the garments `worn`, by their modules' names. The live frames' form
+    # keeps the baby without clothes and the garments beside it, every one where the baby can change them, on the
+    # Clothes Closet's `table` (tools/babyz/clothing.py, babyz/clothing.md#in-the-browser).
+    garments = read_garments(game_dir, None if table else worn)
+    worn = [name for name in worn if name in garments]
+    sections = dressed_sections(undressed, [garments[name] for name in worn],
+                                animation_layout(module.get("BHD", "BABY"))[0]) if garments else undressed
+    # With `live` the page draws the baby's frames itself, unturned and without a gaze the frames do not convert
+    # (below). The crawl turns the baby back into the room, and the prepared frames exist at turn 0 only, so a
     # pose view that draws live holds the crawl only for a baby it draws live
     # (babyz/autonomous-play.md#turning-back-into-the-room).
-    drawn_live = (live and room_pose and interactive and not saved_appearance and not entry_rotation and not tear_level
-                  and not look_at_user and gaze_target is None)
+    drawn_live = (live and room_pose and interactive and not entry_rotation and not tear_level
+                  and not look_at_user and gaze_target is None and not any(head_turn))
+    if drawn_live and saved_appearance:
+        # A saved baby is drawn live when the frames convert its appearance, and keeps the prepared frames when they
+        # do not. baby_model imports this module, so it is imported here.
+        from tools.babyz.baby_model import baby_form
+        try:
+            baby_form(module, colors, [], undressed)
+        except AssetError:
+            drawn_live = False
     entry = entry_animation(module, executable, entry_index, load_type,
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
                             include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live),
                             # As the crawl, the tickle joins a pose view asked to draw live only where it draws the
                             # baby live: as prepared shapes its frames would add about fourteen times as much to the
                             # page (babyz/live-drawing.md#the-size-of-the-pages).
-                            include_tickle=reach and (drawn_live or not live))
+                            include_tickle=reach and (drawn_live or not live),
+                            # The reaction to music joins the walk, which only a pose view with the crawl holds.
+                            include_music=music)
     candidate = entry["candidates"][variant]
-    master = lnz_sections(module.get("LNZ", "BABYMASTER"))
-    appearance = lnz_sections(module.get("LNZ", "CU"))
-    reference_frames = []
+    reference_frames, lids = [], ""
     if room_pose:
         trig = entry_trig(entry_rotation)
-        if not master.get("default scales"):
+        if not sections.get("default scales"):
             raise AssetError("BABYMASTER does not declare reference scales")
-        scales = default_scale_specs(master)
-        small = draw_small_balls(master)
+        scales = default_scale_specs(sections)
+        small = draw_small_balls(sections)
     omitted = set()
-    for row in master.get("omissions", []):
+    for row in sections.get("omissions", []):
         fields = numbers(row)
         if not fields or not fields[0].is_integer():
             raise AssetError("Invalid BABYMASTER omission")
         omitted.add(int(fields[0]))
-    materials = [numbers(row) for row in appearance.get("ballz info", [])]
-    moves = move_specs(appearance if "move" in appearance else master, len(materials))
-    source = appearance if "project ball" in appearance else master
-    projections = project_ball_specs(source, len(materials) + len(appearance.get("add ball", [])))
-    saved_sections = {}
-    if saved_appearance:
-        try:
-            saved_sections = lnz_sections(saved_appearance)
-            if "project ball" in saved_sections:
-                count = len(materials) + len(saved_sections.get("add ball", []))
-                with suppress(AssetError):
-                    projections = project_ball_specs(saved_sections, count)
-            if room_pose and saved_sections.get("default scales"):
-                with suppress(AssetError):
-                    scales = default_scale_specs(saved_sections)
-            if room_pose and saved_sections.get("draw small balls"):
-                with suppress(AssetError):
-                    small = draw_small_balls(saved_sections)
-            rows = saved_sections.get("ballz info", [])
-            saved_materials = [numbers(row) for row in rows]
-            if len(saved_materials) == len(materials) and all(
-                len(row) == 8 and all(value.is_integer() for value in row) and 0 <= row[0] < len(colors)
-                and -1 <= row[1] < len(colors) and -32768 <= row[5] <= 32767 for row in saved_materials
-            ):
-                materials = saved_materials
-            if "omissions" in saved_sections:
-                ball_count = len(materials) + len(saved_sections.get("add ball", []))
-                indices = [numbers(line) for line in saved_sections["omissions"]]
-                if all(len(row) == 1 and row[0].is_integer() and 0 <= row[0] < ball_count for row in indices):
-                    omitted = {int(row[0]) for row in indices}
-            if "move" in saved_sections:
-                moves = move_specs(saved_sections, len(materials))
-        except AssetError:
-            pass
+    materials = [numbers(row) for row in sections.get("ballz info", [])]
+    moves = move_specs(sections, len(materials))
+    projections = project_ball_specs(sections, len(materials) + len(sections.get("add ball", [])))
     if len(materials) != len(candidate["firstPose"]["balls"]):
         raise AssetError("CU base-ball count differs from the baby entry pose")
     for row in materials:
         if (len(row) != 8 or not all(value.is_integer() for value in row) or not 0 <= row[0] < len(colors)
                 or not -1 <= row[1] < len(colors)):
             raise AssetError("Invalid CU base-ball material")
-    # [Ballz Info] gives each base ball its outline color, fuzz and outline mode (Linez, VA 0x4be044-0x4be19b).
-    drawn = {ball: Material(int(row[4]), colors[int(row[1])] if row[1] >= 0 else None, int(row[3]))
+    # [Ballz Info] gives each base ball its outline color, fuzz, outline mode and texture (Linez,
+    # VA 0x4be044-0x4be19b). A ball shows the texture of [Texture List] it names on a color from 10 through 229.
+    textures = baby_textures(module, colors, sections) if room_pose else []
+    drawn = {ball: Material(int(row[4]), colors[int(row[1])] if row[1] >= 0 else None, int(row[3]), int(row[0]),
+                            shown_texture(textures, int(row[7]), int(row[0])))
              for ball, row in enumerate(materials)}
     if room_pose:
         eyes = {}
-        if gaze_target is not None:
-            neck = _key_ball_references(master, appearance, len(materials), (2,), "eye target")[0]
-            if "key balls" in saved_sections:
-                with suppress(AssetError):
-                    saved_neck = _key_ball_references(master, saved_sections, len(materials), (2,), "eye target")[0]
-                    if saved_neck >= 0:
-                        neck = saved_neck
-            if neck < 0:
-                raise AssetError("The baby gaze target requires a neck key ball")
+        neck = _key_ball_references({}, sections, len(materials), (2,), "neck")[0]
+        if neck < 0 and gaze_target is not None:
+            raise AssetError("The baby gaze target requires a neck key ball")
+        # The balls that turn with the head by `head_turn`, its yaw, its nod and its tilt to the side
+        # (babyz/live-drawing.md#the-turn-of-the-head).
+        head = baby_head(sections, len(materials)) if any(head_turn) else None
+        heads = dict.fromkeys(head["balls"], head_turn) if head else {}
         # The after-tilt's facer, key ball 12, which BABYMASTER names the "aftertilt facer ball" (XBallz::CalcAfterTilt,
         # VA 0x486fa7).
-        facer = _key_ball_references(master, appearance, len(materials), (12,), "after-tilt facer")[0]
-        if "key balls" in saved_sections:
-            with suppress(AssetError):
-                facer = _key_ball_references(master, saved_sections, len(materials), (12,), "after-tilt facer")[0]
+        facer = _key_ball_references({}, sections, len(materials), (12,), "after-tilt facer")[0]
         # Where the pose view holds the crawl, the playback moves the baby with its frames and keeps it on the floor
         # (babyz/autonomous-play.md#the-crawl): it reads the default glue ball, key ball 1, which BABYMASTER names the
         # chest (ScriptSprite::GetGlueBall, XBallz::MoveFrameRectBall, VA 0x485294), and the paws, universal balls 6
         # to 9 (MapFromUBall's table at VA 0x794694).
         glue = -1
         if candidate.get("crawl") and len(materials) > max(PAW_BALLS):
-            glue = _key_ball_references(master, appearance, len(materials), (1,), "glue ball")[0]
-            if "key balls" in saved_sections:
-                with suppress(AssetError):
-                    glue = _key_ball_references(master, saved_sections, len(materials), (1,), "glue ball")[0]
+            glue = _key_ball_references({}, sections, len(materials), (1,), "glue ball")[0]
         # The balls the spins turn the baby about, whose points the frames carry beside the glue ball's
         # (babyz/autonomous-play.md#turning-in-place).
         pivot_balls = candidate.get("scripts", {}).get("pivotBalls", [])
@@ -274,10 +291,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         # carry its point with the pivot balls', and the page's scripts name it.
         walk = candidate.get("scripts", {}).get("walk")
         if walk and pivot_balls:
-            belly = _key_ball_references(master, appearance, len(materials), (9,), "belly")[0]
-            if "key balls" in saved_sections:
-                with suppress(AssetError):
-                    belly = _key_ball_references(master, saved_sections, len(materials), (9,), "belly")[0]
+            belly = _key_ball_references({}, sections, len(materials), (9,), "belly")[0]
             if belly >= 0:
                 pivot_balls = sorted({*pivot_balls, belly})
                 candidate["scripts"]["pivotBalls"] = pivot_balls
@@ -291,25 +305,31 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         ids = [f"entry-reference-{index}" for index in range(len(candidate["frames"]))] + candidate.get("heldIds", [])
         last_frames = {name for name, after in zip(ids, [*ids[1:], ""])
                        if name.rstrip("0123456789") != after.rstrip("0123456789")}
-        eye_colors = [{"colorIndex": int(row[0])} for row in materials]
-        specs = None
-        if "eyes" in saved_sections:
-            with suppress(AssetError):
-                specs = eye_specs(master, saved_sections, eye_colors, colors)
-        if specs is None and ("eyes" in appearance or "eyes" in master):
-            specs = eye_specs(master, appearance, eye_colors, colors)
-        if specs is not None:
+        if "eyes" in sections:
+            specs = eye_specs({}, sections, [{"colorIndex": int(row[0])} for row in materials], colors)
             eyes = {specs[side]["ball"]: specs[side]["iris"] for side in ("right", "left")}
-        tears = tear_balls(appearance, len(materials), colors, tear_level)
-        if tear_level and "add ball" in saved_sections:
-            with suppress(AssetError):
-                tears = tear_balls(saved_sections, len(materials), colors, tear_level)
-        addition_source = saved_sections if "add ball" in saved_sections else appearance
-        attachments = default_attachments(addition_source, len(materials), colors) + tears
-        suckle_ball = added_ball(addition_source, len(materials), SUCKLE_BALL) if chair else None
+            # What the page draws the eyelids with, live or prepared as the frames are (web/babyz/live-models.mjs
+            # bindLiveModels, babyz/live-drawing.md#the-eyelids): the upper lid's color, [256 Eyelid Color], the color
+            # of key ball 0, the head, for the other lids, and the second ball of [Eyes].
+            head = _key_ball_references({}, sections, len(materials), (0,), "head")[0]
+            if live and interactive and not entry_rotation and head >= 0:
+                lids = (f'<g id="baby-eyes" data-upper="{specs["lidColor"]}" '
+                        f'data-skin="{colors[int(materials[head][0])]}" data-left="{specs["left"]["ball"]}"></g>')
+        tears = tear_balls(sections, len(materials), colors, tear_level)
+        # The added balls of group 0 that are untextured or show their texture, then the tears of `tear_level`. An
+        # added ball is drawn with its own outline, fuzz and texture, and turns with the base ball it is attached to.
+        attachments = baby_attachments(sections, len(materials), colors, textures) + tears
+        drawn |= {ball.index: Material(ball.outline, ball.edge, ball.fuzz, ball.color,
+                                       shown_texture(textures, ball.texture, ball.color)) for ball in attachments}
+        carriers = {ball.index: ball.parent for ball in attachments}
+        textured = [ball for ball, material in drawn.items() if material.textured()]
+        # The paint balls the pages draw. milk_materials imports this module, so it is imported here.
+        from tools.babyz.milk_materials import resting_paint
+        paint_specs = baby_paints(sections, len(materials) + len(sections.get("add ball", [])), colors)
+        suckle_ball = added_ball(sections, len(materials), SUCKLE_BALL) if chair else None
         # The pick-up's balls: the frames carry their points with the pivot balls', and the page's scripts name them.
         # The live frames place the added ball as one of the appearance's own (tools/babyz/baby_model.py).
-        measure_ball = added_ball(addition_source, len(materials), MEASURE_BALL)
+        measure_ball = added_ball(sections, len(materials), MEASURE_BALL)
         pick = candidate.get("scripts", {}).get("pickUp")
         if (pick and pivot_balls and measure_ball and len(materials) > HOLD_BALL
                 and any(ball.index == MEASURE_BALL for ball in attachments)):
@@ -317,97 +337,122 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             candidate["scripts"]["pivotBalls"] = pivot_balls
             pick.update(holdBall=HOLD_BALL, measureBall=MEASURE_BALL)
         line_ball_count = max([len(materials), *(ball.index + 1 for ball in attachments)])
-        lines = base_lines(appearance, line_ball_count)
-        if "linez" in saved_sections:
-            with suppress(AssetError):
-                saved_lines = base_lines(saved_sections, line_ball_count)
-                if all(-2 <= line.fill < len(colors) and -1 <= line.left < len(colors)
-                       and -1 <= line.right < len(colors) for line in saved_lines):
-                    lines = saved_lines
-        polygons = base_polygons(appearance, len(materials), colors)
-        if "polygons" in saved_sections:
-            with suppress(AssetError):
-                polygons = base_polygons(saved_sections, len(materials), colors)
-        before = master.get("draw linez before ballz", [])
-        saved_before = saved_sections.get("draw linez before ballz", [])
-        if len(saved_before) == 1 and numbers(saved_before[0]) in ([0], [1]):
-            before = saved_before
+        lines = base_lines(sections, line_ball_count)
+        polygons = base_polygons(sections, len(materials), colors)
+        before = sections.get("draw linez before ballz", [])
         if lines and (len(before) != 1 or numbers(before[0]) not in ([0], [1])):
             raise AssetError("Missing or invalid BABYMASTER line draw order")
         draw_before = bool(lines and numbers(before[0])[0])
-        # The tears of a crying baby where the pose view holds the cry (babyz/autonomous-play.md#crying-on-the-pages).
-        # TearsWellUp sizes the six tear balls by its level, 10 to 100, and levels that give the balls the same drawn
-        # sizes share one overlay of each floor frame: tear_sets holds each set's balls with their half widths, and
-        # tear_map the set of each level from 0 to 100 in tens, -1 for none.
-        tear_sets, tear_map = [], [-1]
-        if interactive and not tear_level and "358" in candidate.get("scripts", {}).get("actions", {}):
-            by_level = None
-            for source in ([saved_sections] if "add ball" in saved_sections else []) + [appearance]:
-                with suppress(AssetError):
-                    by_level = [tear_balls(source, len(materials), colors, level) for level in range(10, 101, 10)]
-                    break
-            sizes = {}
-            for balls_at in by_level or ():
-                drawn_tears = []
-                for ball in balls_at:
-                    half = scaled_short(ball.diameter, scales["balls"], 9)
-                    half = 1 if small and half <= 0 and ball.diameter > 0 else half
-                    if half > 0 and ball.index not in omitted:
-                        drawn_tears.append((ball, half))
-                key = tuple((ball.index, half) for ball, half in drawn_tears)
-                if key and key not in sizes:
-                    sizes[key] = len(tear_sets)
-                    tear_sets.append(drawn_tears)
-                tear_map.append(sizes[key] if key else -1)
 
-    # The groups the baby plays on the floor, where a crying baby shows its tears: the entry's, the landing's and the
-    # frames of the goal drawn after them, the reach's and the idle goal's groups but their lifts, the crib's groups the
-    # idle goal plays and the crib's transitions between their states.
-    floor_groups = set()
-    if room_pose and tear_sets:
-        played = {prefix: group["states"] for prefix, group in {**candidate.get("reachGroups", {}),
-                                                                 **candidate.get("idleGroups", {})}.items()
-                  if 6 not in group["states"]}
-        floor_groups = {"entry-reference-", "landing-", "planner-", *played, *candidate["scripts"]["frames"].values(),
-                        *(prefix for prefixes in candidate["scripts"].get("variants", {}).values() for prefix in prefixes)}
-        states = {state for pair in played.values() for state in pair}
-        floor_groups |= {prefix for prefix, action_id, start, end, *_ in CRIB_GROUPS
-                         if action_id is None and {start, end} <= states and prefix in candidate.get("cribGroups", {})}
-    # With `live` the page draws the frames of tools/babyz/baby_model.py live_frames itself (web/babyz/live-models.mjs,
-    # babyz/live-drawing.md#on-the-pages): of the stock appearance, unturned and without tears or a gaze the frames do
-    # not convert. The page makes the group of such a frame from the data the form lists for it and the frame's ball
-    # points. The first entry frame's group, which the page shows before its modules run, keeps its shapes and its data.
-    # Without the form, for a baby it does not convert, the frames keep theirs.
+    # Both a toy offered on the floor and a full baby's food refusal test the direction from ball 63.
+    head_point = len(materials) > 63 and (candidate.get("reachGroups") or
+                                         "463" in candidate.get("chairScripts", {}).get("actions", {}))
+    # With `live` the page draws the baby's frames itself (tools/babyz/baby_model.py live_frames,
+    # web/babyz/live-models.mjs, babyz/live-drawing.md#on-the-pages): of the appearance the baby is drawn from, unturned
+    # and without a gaze the frames do not convert. The page makes the group of each frame from the data the form lists
+    # for it and the frame's balls. The first entry frame's group, which the page shows before its modules run, keeps
+    # its shapes and its data. Without the form, for a baby it does not convert, every frame keeps its own.
     live_form = None
     if drawn_live:
         # baby_model imports this module, so it is imported here.
-        from tools.babyz.baby_model import live_frames
+        from tools.babyz.baby_model import clothing_form, live_frames
         with suppress(AssetError):
-            live_form = live_frames(module, executable, colors, crawl=bool(candidate.get("crawl")),
-                                    tickle="tickle" in candidate.get("scripts", {}))
-    live_numbers = {int(number) for number in live_form["frames"]} if live_form else set()
+            live_form = live_frames(module, colors, candidate_poses(candidate), undressed)
+            if garments:
+                live_form["clothing"] = clothing_form(module, colors, garments, worn, undressed)
     # The groups the page makes, each as [id, frame number, data that does not depend on where its balls lie].
     live_groups = []
-    bounds = []
-    layers = []
     poses = list(zip(candidate["frames"], candidate["poses"], strict=True))
     entry_count = len(poses)
     poses.extend(candidate.get("heldFrames", []))
+    # The high chair's, the crib's, the changing table's, the tub's, the reach's and the idle goal's groups, by their
+    # prefix followed by the frame's number.
+    seat_groups = {**candidate.get("chairGroups", {}), **candidate.get("cribGroups", {}),
+                   **candidate.get("tableGroups", {}), **candidate.get("bathGroups", {}),
+                   **candidate.get("reachGroups", {}), **candidate.get("idleGroups", {})}
+
+    def group_data(index: int, pose: dict) -> tuple[str, dict[str, str]]:
+        """The id of a frame's group and the group's data that does not depend on where its balls lie, by attribute."""
+        pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
+        chair_group = next((prefix for prefix in seat_groups
+                            if pose_id.startswith(prefix) and pose_id[len(prefix):].isdigit()), None)
+        fixed = {}
+        if chair_group:
+            group = seat_groups[chair_group]
+            fixed["data-pickup-sequence"] = group["pickup"]
+            if pose_id == chair_group + "0":
+                fixed["data-states"] = f'{group["states"][0]},{group["states"][1]}'
+            if chair_group in candidate.get("chairGroups", {}):
+                # The ball the chair's tray is drawn after. The frame's drawing keeps what follows that ball in a
+                # group of its own, which the page draws again over the tray while the chair holds the baby
+                # (web/babyz/entry-playback.mjs drawParts).
+                fixed["data-tray-ball"] = str(TRAY_BALL)
+        elif pose_id.startswith(("held-still-", "held-moving-", "landing-")) and candidate.get("stateSixPickup"):
+            fixed["data-pickup-sequence"] = candidate["stateSixPickup"]
+            # The crib's drop pushes the landing behind the queue's transitions, which need its states, and the
+            # reach starts from them.
+            if pose_id == "landing-0" and (candidate.get("cribGroups") or candidate.get("reachGroups")):
+                fixed["data-states"] = f"{LANDING_STATES[0]},{LANDING_STATES[1]}"
+        elif pose_id == "planner-0" and candidate.get("reachGroups"):
+            # A fumble's next goal pushes these frames behind the transition from the reach state.
+            fixed["data-states"] = f"{PLANNER_STATES[0]},{PLANNER_STATES[1]}"
+        elif pose_id == "entry-reference-0" and candidate.get("states"):
+            # The goal drawn after the entry starts from the entry action's end state.
+            fixed["data-states"] = f'{candidate["states"][0]},{candidate["states"][1]}'
+        elif pose_id.startswith("held-reference-") and candidate["initialPickupAction"] == 17:
+            fixed["data-pickup-sequence"] = "held-reference-"
+        elif pose_id.startswith("held-repickup-"):
+            fixed["data-pickup-sequence"] = "held-repickup-"
+        # The queue reads an action's first frame for the alignment only, and where the page holds the crawl it
+        # compares the heading of that frame with the heading of the frame before, the last of its action
+        # (XBallzData::CheckAlignment, VA 0x4826b6). A frame without a heading carries none.
+        if interactive and (pose_id in aligned or chair_group and pose_id == chair_group + "0"):
+            fixed["data-align"] = ""
+        if (glue >= 0 and pose.get("alignment") is not None
+                and ("data-align" in fixed or pose_id in last_frames)):
+            fixed["data-heading"] = str(pose["alignment"])
+        if glue >= 0 and (air := pose["flags"] & PAWS_IN_AIR):
+            fixed["data-air"] = str(air)
+        if index >= entry_count and (cue_mask := candidate["heldCueMasks"][index-entry_count]):
+            fixed["data-cue-mask"] = str(cue_mask)
+        if index >= entry_count and candidate["heldScuffles"][index-entry_count]:
+            fixed["data-scuffle"] = "true"
+        if index >= entry_count and (sound := candidate["heldSounds"][index-entry_count]):
+            fixed["data-sound"] = ",".join(map(str, sound))
+        return pose_id, fixed
+
+    bounds = []
+    layers = []
     for index, (number, pose) in enumerate(poses):
+        pose_id, fixed = group_data(index, pose) if room_pose else (None, {})
+        # With the live form only the first frame is prepared, and the diagram still shows the whole entry.
+        prepared = room_pose and not (live_form and index)
+        if room_pose and not prepared:
+            live_groups.append([pose_id, number, fixed])
+            if index >= entry_count:
+                continue
         adjustments = {item["ball"]: item["delta"] for item in pose["sizeChanges"]}
         circles = []
         reference = {}
         base_half_widths = []
         moved = moved_pose_balls(pose["balls"], moves, projections)
-        if room_pose:
+        if prepared:
             # The baby's turn and the after-tilt that the turn and this frame's facer give it.
             tilt = after_tilt(entry_rotation, moved[facer]["words"] if facer >= 0 else None)
             turn = trig, rotation_coefficients(tilt)
+
+            def placed(ball: int, position=None) -> tuple[int, int, int]:
+                """A ball's point: its place in the frame, or an added ball's place `position`, turned about the neck
+                with the head and then as the baby is."""
+                position = position or moved[ball]["position"]
+                if ball in heads:
+                    position = turned_head(position, heads[ball], moved[neck]["position"])
+                return entry_point(position, scales["points"], turn)
         for ball_id, ball in enumerate(moved):
             x, y, z = ball["position"]
             row = materials[ball_id]
             diameter = ball["size"] + int(row[5]) + adjustments.get(ball_id, 0)
-            if room_pose:
+            if prepared:
                 raw_half = c_int32(diameter * scales["balls"]).value >> 9
                 half = c_int16(1 if small and raw_half <= 0 and diameter > 0 else raw_half).value
                 base_half_widths.append(half)
@@ -417,18 +462,17 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             if index < entry_count:
                 bounds.append((x - radius, y - radius, x + radius, y + radius))
             circles.append((z, f'<circle data-ball="{ball_id}" cx="{x}" cy="{y}" r="{radius:g}" fill="{colors[int(row[0])]}"/>'))
-            if room_pose:
-                sx, sy, sz = entry_point(ball["position"], scales["points"], turn)
+            if prepared:
+                sx, sy, sz = placed(ball_id)
                 if half > 0:
                     # XBallz::ZOrder draws deeper balls first, keeping ball order for equal depths
                     # (VA 0x48a8d7-0x48a915); room_shapes draws ascending keys.
                     reference[ball_id] = (-sz, sx, sy, min(64, half), colors[int(row[0])])
-        if room_pose:
+        if prepared:
             for attachment in attachments:
                 if attachment.index in omitted:
                     continue
-                position = attached_position(moved[attachment.parent], attachment.offset)
-                sx, sy, sz = entry_point(position, scales["points"], turn)
+                sx, sy, sz = placed(attachment.index, attached_position(moved[attachment.parent], attachment.offset))
                 if attachment.size_reference >= 0:
                     offset = c_int32(attachment.diameter * scales["balls"]).value >> 8
                     half = c_int16(base_half_widths[attachment.size_reference] + offset).value
@@ -440,6 +484,27 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     reference[attachment.index] = (-sz, sx, sy, min(64, half), attachment.fill)
             if not reference:
                 raise AssetError("Baby reference pose has no visible base balls")
+            # A textured ball's texture turns with the ball: by its frame angles, an added ball's by those of the base
+            # ball it is attached to, then by the head's turn where the ball turns with it, and by the baby's turn and
+            # its after-tilt (XBallz::SetBallTextureInfo, VA 0x48b33a).
+            angles = {ball: moved[carriers.get(ball, ball)]["words"] for ball in reference}
+            frame_materials = drawn | {
+                ball: replace(drawn[ball], turn=texture_turn(angles[ball], xz=entry_rotation, tilt=tilt,
+                                                             head=heads.get(ball, (0, 0, 0))))
+                for ball in textured if ball in reference}
+            # A drawn ball's paint balls, placed on its circle by the same angles (tools/babyz/milk_materials.py
+            # resting_paint). A paint ball's texture takes the angles of a textured ball and none on a plain one
+            # (XBallz::DrawPaintBallz, VA 0x48bb79-0x48bbd4).
+            hosted = [spec for spec in paint_specs if spec["ball"] in reference]
+            centers = {ball: {"restingXYZ": (*item[1:3], 0)} for ball, item in reference.items()}
+            frame_paints = {}
+            for paint in resting_paint(hosted, centers, {ball: item[3] for ball, item in reference.items()}, angles,
+                                       dict.fromkeys(reference, True), 0, tilt, entry_rotation, heads):
+                spec, host = hosted[paint["paint"]], frame_materials[paint["parent"]]
+                texture = shown_texture(textures, spec["texture"], spec["fill"])
+                frame_paints.setdefault(paint["parent"], []).append((
+                    paint["rect"], colors[spec["fill"]],
+                    Material(-1, None, spec["fuzz"], spec["fill"], texture, host.turn if host.textured() else (0, 0))))
             if not index or interactive:
                 left = min(x - r for _, x, _, r, _ in reference.values()) - 5
                 right = max(x + r for _, x, _, r, _ in reference.values()) + 5
@@ -450,8 +515,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     cx, cy = frame_cx, frame_cy
             gaze_offset = (0, 0)
             if gaze_target is not None:
-                neck_point = entry_point(moved[neck]["position"], scales["points"], turn)
-                gaze_offset = gaze_target_offset(gaze_target, neck_point, (cx, cy))
+                gaze_offset = gaze_target_offset(gaze_target, placed(neck), (cx, cy))
             hit_attribute = ""
             if interactive:
                 hits = [[ball, x-cx, y-cy, radius] for ball, (_, x, y, radius, _) in
@@ -459,110 +523,54 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 hit_attribute = f" data-hit-balls='{json.dumps(hits, separators=(',', ':'))}'"
                 hit_attribute += f' data-hold-center="{frame_cx-cx},{frame_cy-cy}"'
                 if len(moved) > 70:
-                    lx, ly, _ = entry_point(moved[70]["position"], scales["points"], turn)
+                    lx, ly, _ = placed(70)
                     hit_attribute += f' data-landing-ball="{lx-cx},{ly-cy}" data-frame-height="{bottom-top}"'
                 # BabySprite::MapFromUBall(2) maps the pickup center to base ball 81.
                 if len(moved) > 81:
-                    gx, gy, _ = entry_point(moved[81]["position"], scales["points"], turn)
+                    gx, gy, _ = placed(81)
                     hit_attribute += f' data-grab-center="{gx-cx},{gy-cy}"'
                 # The offer measures from universal ball 1, ball 63, and the reach grasps with universal ball 7, ball
                 # 91 (MapFromUBall's table at VA 0x794694, babyz/toys.md#reaching-for-the-toy).
+                if head_point:
+                    hx, hy, _ = placed(63)
+                    hit_attribute += f' data-head-ball="{hx-cx},{hy-cy}"'
                 if candidate.get("reachGroups") and len(moved) > 91:
-                    hx, hy, _ = entry_point(moved[63]["position"], scales["points"], turn)
-                    ax, ay, _ = entry_point(moved[91]["position"], scales["points"], turn)
-                    hit_attribute += f' data-head-ball="{hx-cx},{hy-cy}" data-hand-ball="{ax-cx},{ay-cy}"'
+                    ax, ay, _ = placed(91)
+                    hit_attribute += f' data-hand-ball="{ax-cx},{ay-cy}"'
                 if glue >= 0:
-                    gx, gy, _ = entry_point(moved[glue]["position"], scales["points"], turn)
-                    paws = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
-                        entry_point(moved[ball]["position"], scales["points"], turn) for ball in PAW_BALLS))
+                    gx, gy, _ = placed(glue)
+                    paws = " ".join(f"{px-cx},{py-cy}" for px, py, _ in map(placed, PAW_BALLS))
                     hit_attribute += f' data-glue-ball="{gx-cx},{gy-cy}" data-paws="{paws}"'
                     if pivot_balls:
                         pivots = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
-                            entry_point(moved[ball]["position"] if ball < len(moved)
-                                        else attached_position(moved[measure_ball[0]], measure_ball[1]),
-                                        scales["points"], turn) for ball in pivot_balls))
+                            placed(ball, None if ball < len(moved)
+                                   else attached_position(moved[measure_ball[0]], measure_ball[1]))
+                            for ball in pivot_balls))
                         hit_attribute += f' data-pivots="{pivots}"'
-            pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
-            # The high chair's, the crib's, the changing table's, the reach's and the idle goal's groups, by their
-            # prefix followed by the frame's number.
-            seat_groups = {**candidate.get("chairGroups", {}), **candidate.get("cribGroups", {}),
-                           **candidate.get("tableGroups", {}), **candidate.get("reachGroups", {}),
-                           **candidate.get("idleGroups", {})}
-            chair_group = next((prefix for prefix in seat_groups
-                                if pose_id.startswith(prefix) and pose_id[len(prefix):].isdigit()), None)
-            # The group's data that does not depend on where its balls lie, but for the suckle ball, by attribute.
-            fixed = {}
-            if chair_group:
-                group = seat_groups[chair_group]
-                fixed["data-pickup-sequence"] = group["pickup"]
-                if pose_id == chair_group + "0":
-                    fixed["data-states"] = f'{group["states"][0]},{group["states"][1]}'
-                if suckle_ball and chair_group in candidate.get("chairGroups", {}):
-                    parent, offset = suckle_ball
-                    sx, sy, _ = entry_point(attached_position(moved[parent], offset), scales["points"], turn)
-                    fixed["data-suckle-ball"] = f"{sx-cx},{sy-cy}"
-            elif pose_id.startswith(("held-still-", "held-moving-", "landing-")) and candidate.get("stateSixPickup"):
-                fixed["data-pickup-sequence"] = candidate["stateSixPickup"]
-                # The crib's drop pushes the landing behind the queue's transitions, which need its states, and the
-                # reach starts from them.
-                if pose_id == "landing-0" and (candidate.get("cribGroups") or candidate.get("reachGroups")):
-                    fixed["data-states"] = f"{LANDING_STATES[0]},{LANDING_STATES[1]}"
-            elif pose_id == "planner-0" and candidate.get("reachGroups"):
-                # A fumble's next goal pushes these frames behind the transition from the reach state.
-                fixed["data-states"] = f"{PLANNER_STATES[0]},{PLANNER_STATES[1]}"
-            elif pose_id == "entry-reference-0" and candidate.get("states"):
-                # The goal drawn after the entry starts from the entry action's end state.
-                fixed["data-states"] = f'{candidate["states"][0]},{candidate["states"][1]}'
-            elif pose_id.startswith("held-reference-") and candidate["initialPickupAction"] == 17:
-                fixed["data-pickup-sequence"] = "held-reference-"
-            elif pose_id.startswith("held-repickup-"):
-                fixed["data-pickup-sequence"] = "held-repickup-"
-            # The queue reads an action's first frame for the alignment only, and where the page holds the crawl it
-            # compares the heading of that frame with the heading of the frame before, the last of its action
-            # (XBallzData::CheckAlignment, VA 0x4826b6). A frame without a heading carries none.
-            if interactive and (pose_id in aligned or chair_group and pose_id == chair_group + "0"):
-                fixed["data-align"] = ""
-            if (glue >= 0 and pose.get("alignment") is not None
-                    and ("data-align" in fixed or pose_id in last_frames)):
-                fixed["data-heading"] = str(pose["alignment"])
-            if glue >= 0 and (air := pose["flags"] & PAWS_IN_AIR):
-                fixed["data-air"] = str(air)
-            if index >= entry_count and (cue_mask := candidate["heldCueMasks"][index-entry_count]):
-                fixed["data-cue-mask"] = str(cue_mask)
-            if index >= entry_count and candidate["heldScuffles"][index-entry_count]:
-                fixed["data-scuffle"] = "true"
-            if index >= entry_count and (sound := candidate["heldSounds"][index-entry_count]):
-                fixed["data-sound"] = ",".join(map(str, sound))
-            # The page makes the group of a frame it draws live, from that data and the frame's ball points, but for
-            # the first entry frame, which keeps its shapes for the page's first paint, and a frame with a suckle ball,
-            # which the page does not work out.
-            if number in live_numbers and pose_id != "entry-reference-0" and "data-suckle-ball" not in fixed:
-                live_groups.append([pose_id, number, fixed])
-            else:
-                hit_attribute += "".join(f' {name}="{value}"' for name, value in fixed.items())
-                balls = ""
-                if number in live_numbers:
-                    hit_attribute += f' data-live-frame="{number}"'
-                if number not in live_numbers or pose_id == "entry-reference-0":
-                    balls = room_shapes(reference, lines, draw_before, colors, cx, cy, polygons, eyes=eyes,
-                                        frame=index, look_at_user=look_at_user, gaze_offset=gaze_offset,
-                                        materials=drawn | {ball.index: Material(ball.outline, ball.edge, ball.fuzz)
-                                                           for ball in attachments})
-                reference_frames.append(f'<g id="{pose_id}"{hit_attribute}>{balls}</g>')
-            # Each set of tear sizes lays the tears' visible pixels on a floor frame, as the frame drawn with them.
-            for number_of_set, drawn_tears in enumerate(tear_sets if pose_id.rstrip("0123456789") in floor_groups
-                                                        else ()):
-                with_tears = dict(reference)
-                for ball, half in drawn_tears:
-                    sx, sy, sz = entry_point(attached_position(moved[ball.parent], ball.offset), scales["points"], turn)
-                    with_tears[ball.index] = (-sz, sx, sy, min(64, half), ball.fill)
-                overlay = room_overlay(with_tears, {ball.index for ball, _ in drawn_tears}, lines, draw_before, colors,
-                                       cx, cy, polygons, eyes=eyes, frame=index, look_at_user=look_at_user,
-                                       gaze_offset=gaze_offset,
-                                       materials=drawn | {ball.index: Material(ball.outline, ball.edge, ball.fuzz)
-                                                          for ball in [*attachments, *(b for b, _ in drawn_tears)]})
-                if overlay:
-                    reference_frames.append(f'<g id="tears-{pose_id}-{number_of_set}">{overlay}</g>')
+                # Ball 123, which food and drink are measured from in the high chair. The stock one shows no pixel of
+                # its texture, so no frame draws it (tools/babyz/baby_appearance.py baby_attachments).
+                if suckle_ball:
+                    sx, sy, _ = placed(SUCKLE_BALL, attached_position(moved[suckle_ball[0]], suckle_ball[1]))
+                    hit_attribute += f' data-suckle-ball="{sx-cx},{sy-cy}"'
+                # The way the eyes look, which the eyelids follow: the rows of the two eyes' average basis that give the
+                # up and the across direction, each component truncated as XBallz::DrawEyeball truncates it
+                # (VA 0x48e3ba, babyz/live-drawing.md#the-eyelids).
+                if eyes:
+                    rows = [[entry_point(turned_head(offset_position((0, 0, 0), moved[eye]["words"], unit),
+                                                     heads.get(eye, (0, 0, 0))), 256, turn)
+                             for eye in eyes] for unit in ((0, 256, 0), (256, 0, 0))]
+                    basis = " ".join(",".join(str(int((a + b) / 2)) for a, b in zip(*row)) for row in rows)
+                    hit_attribute += f' data-eye-basis="{basis}"'
+            hit_attribute += "".join(f' {name}="{value}"' for name, value in fixed.items())
+            if live_form:
+                hit_attribute += f' data-live-frame="{number}"'
+            # BabySprite::InitBabySprite sets both outline bytes of the baby's ball state (VA 0x5831d8 and 0x5831e5),
+            # so every frame is drawn with the outline (babyz/live-drawing.md#the-outline-around-the-baby).
+            balls = room_shapes(reference, lines, draw_before, colors, cx, cy, polygons, eyes=eyes, frame=index,
+                                look_at_user=look_at_user, gaze_offset=gaze_offset, outline=True, paints=frame_paints,
+                                materials=frame_materials,
+                                over=(TRAY_BALL, f"{pose_id}-over-tray") if "data-tray-ball" in fixed else None)
+            reference_frames.append(f'<g id="{pose_id}"{hit_attribute}>{balls}</g>')
         if index >= entry_count:
             continue
         circles.sort(key=lambda item: item[0])
@@ -574,35 +582,48 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     left, top, right, bottom = min(lefts), min(tops), max(rights), max(bottoms)
     view_box = f"{left:g} {top:g} {right-left:g} {bottom-top:g}"
     first = candidate["frames"][0]
-    # The page counts the frames of the spoon's layered actions and plays their sounds, but draws no layer.
-    for name, (count, sounds) in candidate.get("layeredActions", {}).items():
-        reference_frames.append(f'<g id="layered-{name}" data-frames="{count}">' + "".join(
-            f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}"></g>' for at, slots in sounds) + "</g>")
-    # The vocal actions in the same form, a frame count for each script and each sound marked with its script, and the
-    # babble's action for each phoneme (babyz/autonomous-play.md#the-babys-voice).
-    for action_id, scripts in candidate.get("vocalActions", {}).items():
+    # The eating and vocal actions carry a frame count for each script and each sound marked with its script.
+    # Action 631 and hand feeding call for voices even on a Kitchen page without automatic speech.
+    voices = {**candidate.get("chairVocal", {}), **candidate.get("vocalActions", {})}
+    for name, scripts in {**candidate.get("layeredActions", {}), **voices}.items():
+        voice = ' data-voice=""' if name in voices else ""
         reference_frames.append(
-            f'<g id="layered-{action_id}" data-frames="{",".join(str(count) for count, _ in scripts)}" data-voice="">'
+            f'<g id="layered-{name}" data-frames="{",".join(str(count) for count, _ in scripts)}"{voice}>'
             + "".join(f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}" data-script="{index}"></g>'
                       for index, (_, sounds) in enumerate(scripts) for at, slots in sounds) + "</g>")
     if candidate.get("vocalActions"):
         reference_frames.append(f'<g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}"></g>')
-    # The commands between the frames of the poop's actions, by action and script, each with the index of the frame it
-    # comes before: a sound's slots, or a vocal action with its count or its rand2 range
-    # (babyz/autonomous-play.md#poop-on-the-pages).
+        # falling_tears imports this module through the Nursery's preview, so it is imported here.
+        from tools.babyz.falling_tears import falling_tears
+        reference_frames.append(falling_tears(module, colors))
+    # The commands between the frames of the poop's and the cry's actions, by action and script, each with the index of
+    # the frame it comes before: a sound's slots, a vocal action with its count or its rand2 range, the look forward or
+    # a fudger with its target (babyz/autonomous-play.md#poop-on-the-pages).
+    def event(kind, *rest):
+        if kind == "sound":
+            return f'data-sound="{",".join(map(str, rest[0]))}"'
+        if kind == "look":
+            return 'data-look="scriptForward"'
+        if kind == "aim":
+            return f'data-aim="{",".join(map(str, rest))}"'
+        count = ",".join(map(str, rest[1][1:])) if isinstance(rest[1], tuple) else rest[1]
+        return f'data-layered-vocal="{rest[0]}" data-count="{count}"'
+
     for name, events in candidate.get("frameEvents", {}).items():
         reference_frames.append(f'<g id="events-{name}">' + "".join(
-            f'<g data-at="{at}" data-sound="{",".join(map(str, rest[0]))}"></g>' if kind == "sound" else
-            f'<g data-at="{at}" data-layered-vocal="{rest[0]}" '
-            f'data-count="{",".join(map(str, rest[1][1:])) if isinstance(rest[1], tuple) else rest[1]}"></g>'
-            for at, kind, *rest in events) + "</g>")
+            f'<g data-at="{at}" {event(*command)}></g>' for at, *command in events) + "</g>")
+    if candidate.get("chairScripts"):
+        reference_frames.append(f"<g id=\"chair-scripts\" data-scripts='"
+                                f"{json.dumps(candidate['chairScripts'], separators=(',', ':'))}'></g>")
     # The groups of each script of the changing table's actions (babyz/clothing.md#the-changing-table-on-the-pages).
     if candidate.get("tableActions"):
         reference_frames.append(f"<g id=\"table-actions\" data-actions='"
                                 f"{json.dumps(candidate['tableActions'], separators=(',', ':'))}'></g>")
-    # The set of tear overlays each TearsWellUp level from 0 to 100 in tens shows, -1 for none.
-    if room_pose and tear_sets:
-        reference_frames.append(f'<g id="baby-tears" data-levels="{",".join(map(str, tear_map))}"></g>')
+    # And of the tub's (babyz/clothing.md#the-bath-on-the-pages).
+    if candidate.get("bathActions"):
+        reference_frames.append(f"<g id=\"bath-actions\" data-actions='"
+                                f"{json.dumps(candidate['bathActions'], separators=(',', ':'))}'></g>")
+    reference_frames.append(lids)
     # The idle goal's metascripts and the groups of the actions they play (babyz/autonomous-play.md#metascripts).
     if candidate.get("scripts"):
         reference_frames.append(f"<g id=\"baby-scripts\" data-scripts='"
@@ -615,20 +636,35 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     if live_form:
         # The balls whose points a group's data gives, as the prepared groups' data above gives them: the landing ball
         # with the frame's height, the pickup center, with the reach the head and the hand, with the crawl the glue
-        # ball and the paws, and with the spins their pivot balls.
+        # ball and the paws, with the spins their pivot balls, and with the high chair the mouth's ball.
         ball_points = {name: ball for name, ball, wanted in (
             ("data-landing-ball", 70, len(materials) > 70), ("data-grab-center", 81, len(materials) > 81),
-            ("data-head-ball", 63, bool(candidate.get("reachGroups")) and len(materials) > 91),
+            ("data-head-ball", 63, head_point),
             ("data-hand-ball", 91, bool(candidate.get("reachGroups")) and len(materials) > 91),
             ("data-glue-ball", glue, glue >= 0), ("data-paws", list(PAW_BALLS), glue >= 0),
-            ("data-pivots", list(pivot_balls), bool(pivot_balls))) if wanted}
+            ("data-pivots", list(pivot_balls), bool(pivot_balls)),
+            ("data-suckle-ball", SUCKLE_BALL, bool(suckle_ball))) if wanted}
         # The page carries each frame's records packed (tools/babyz/baby_model.py packed_form).
-        from tools.babyz.baby_model import packed_form
-        form = json.dumps({**packed_form(live_form), "origin": [cx, cy], "groups": live_groups,
+        from tools.babyz.baby_model import layer_form, packed_form
+        # The baby's layers (babyz/live-drawing.md#the-layers): the frames of the layered actions' scripts and of the
+        # mouth's and the brows' scripts, with the moves each frame adds to the frame it lies on. A page whose layer
+        # frames do not convert carries none of them, and its frames are drawn without layers.
+        layered = {}
+        with suppress(AssetError):
+            layered = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"), sections)
+        # The form asks for the outline that the prepared frames take (tools/babyz/baby_model.py baby_form,
+        # web/babyz/ball-model-drawing.mjs drawBallModel).
+        form = json.dumps({**packed_form(live_form), **layered, "origin": [cx, cy], "groups": live_groups,
                            "ballPoints": ball_points},
                           separators=(",", ":")).replace("<", "\\u003c")
-        live_data = f'<script type="application/json" id="baby-live">{form}</script>{module_script(LIVE_MODULE)}'
+        live_data = f'<script type="application/json" id="baby-live">{form}</script>'
+    if live_form or lids:
+        # The module also draws the eyelids of a baby whose frames stay prepared.
+        live_data += module_script(LIVE_MODULE)
     playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
+    # A room also orders the baby among its toys (babyz/rooms.md#the-draw-order-on-the-pages).
+    room_scripts = (BABY_VOICE_LISTENER + SCRIPT_SOUND_LISTENER + inline_module(WEB / "babyz/draw-order.mjs")
+                    if room_pose and interactive else "")
     gaze_control = ('<label><input id="pose-gaze" type="checkbox"> Look at me</label>'
                     if interactive and room_pose and eyes and not look_at_user else "")
     return f"""<section aria-labelledby="baby-pose-heading"><h2 id="baby-pose-heading">Baby entry pose</h2>
@@ -637,4 +673,4 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
 <div><label>Frame <input id="pose-frame" type="range" min="0" max="{len(layers)-1}" value="0"></label>
 <output for="pose-frame" id="pose-number">{first}</output>
 <button type="button" id="pose-play">Play entry</button>{gaze_control}</div>{reference_defs}{live_data}</section>
-<script type="module">{playback}</script>{BABY_VOICE_LISTENER + SCRIPT_SOUND_LISTENER if room_pose and interactive else ""}"""
+<script type="module">{playback}</script>{room_scripts}"""

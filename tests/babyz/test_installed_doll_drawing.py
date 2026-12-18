@@ -12,9 +12,10 @@ import unittest
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tests.babyz.test_doll_drawing import NODE, live_pictures, prepared_picture
-from tools.babyz.doll_model import doll_model
+from tools.babyz.doll_model import doll_model, toy_model
+from tools.babyz.milk_materials import toy_materials
 from tools.babyz.nursery_inventory import NURSERY_MODULE
-from tools.babyz.nursery_preview import DOLLS as ALL_DOLLS, posed_3d_toys
+from tools.babyz.nursery_preview import DOLLS as ALL_DOLLS, RESTING_3D_TOYS, posed_3d_toys
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 # The Nursery page draws each of them live (babyz/doll-models.md#on-the-nursery-page).
@@ -36,6 +37,20 @@ class InstalledDollDrawingTests(unittest.TestCase):
                 prepared, = posed_3d_toys(game, colors, toy, (model["roll"],))
                 self.assertEqual(tuple(live["bounds"]), prepared["bounds"])
                 self.assertEqual(live["pixels"], prepared_picture(prepared["shapes"]))
+
+    def test_the_rattle_and_the_spoon_are_outlined_and_the_milk_bottle_is_not(self):
+        # Their modules set both outline bytes of the ball state, as Sprite_Doll's code does for a doll, and the Milk
+        # Bottle's module sets neither (babyz/live-drawing.md#the-outline-around-the-baby).
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        for toy, outlined in (("Rattle", True), ("Spoon", True), ("Milk Bottle", False)):
+            with self.subTest(toy=toy):
+                name, _, roll = RESTING_3D_TOYS[toy]
+                prepared, = posed_3d_toys(game, colors, toy, (roll,))
+                self.assertEqual('data-outline=""' in prepared["shapes"], outlined)
+                model = toy_model(module, colors, toy, toy_materials(module, colors, name, toy, roll))
+                self.assertIs(model["outline"], outlined)
 
 
 if __name__ == "__main__":

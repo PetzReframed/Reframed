@@ -1,5 +1,5 @@
 // The diaper the hand takes off a baby on the changing table (web/babyz/intercom.mjs,
-// babyz/clothing.md#the-diaper-in-the-hand) and the Clothes Closet's diaper genie (web/babyz/diaper-genie.mjs,
+// babyz/clothing.md#a-garment-in-the-hand) and the Clothes Closet's diaper genie (web/babyz/diaper-genie.mjs,
 // babyz/clothing.md#the-diaper-genie-on-the-pages), on authored document models: a diaper hangs from (300, 300),
 // shows the groups of its kind and keeps the White Diaper's friction and bounce. A dirty diaper carried over the genie
 // opens it, and let go gently there it goes inside, with its record, and the genie shuts. A clean one leaves the genie
@@ -21,10 +21,10 @@ const genieStorage = (records = new Map()) => () => storageOf(records);
 // Authored frames of the two kinds of diaper, the first of each group at the rectangle of the White Diaper's first
 // frame of that group: resting, grabbed and two dropped frames.
 const DIAPER_FRAMES = {
-  "diaper": [["RestingA", [274, 350, 335, 377]], ["GrabbedA", [273, 298, 334, 348]], ["DroppedA", [273, 298, 334, 348]],
-             ["DroppedA", [274, 350, 335, 377]]],
-  "dirty-diaper": [["RestingDirty", [297, 393, 349, 438]], ["GrabbedDirty", [279, 297, 322, 351]],
-                   ["DroppedDirty", [279, 297, 322, 351]], ["DroppedDirty", [297, 393, 349, 438]]],
+  "white-diaper": [["RestingA", [274, 350, 335, 377]], ["GrabbedA", [273, 298, 334, 348]],
+                   ["DroppedA", [273, 298, 334, 348]], ["DroppedA", [274, 350, 335, 377]]],
+  "dirty-white-diaper": [["RestingDirty", [297, 393, 349, 438]], ["GrabbedDirty", [279, 297, 322, 351]],
+                         ["DroppedDirty", [279, 297, 322, 351]], ["DroppedDirty", [297, 393, 349, 438]]],
 };
 
 // An element's attributes, kept as text.
@@ -82,7 +82,8 @@ function clothesCloset(kind) {
     getElementById: id => id === diaper.id ? diaper : null,
   };
   const diaper = {
-    id: `clothes-closet-${kind}-closet-1`, dataset: {toyKind: kind, room: "Clothes Closet", gravity: "15"},
+    id: `clothes-closet-${kind}-closet-1`,
+    dataset: {toyKind: kind, garment: "White Diaper", room: "Clothes Closet", gravity: "15"},
     ...attributes({transform: "translate(0 0)"}),
     ownerDocument: doc, ownerSVGElement: view, closest: () => scene, setPointerCapture() {},
     querySelectorAll: selector => selector === "[data-toy-frame]" ? frames
@@ -115,7 +116,8 @@ function clothesCloset(kind) {
     },
     // A dirty diaper let go at `point`: whether a listener of the scene takes it.
     drop(point) {
-      const event = new CustomEvent("babyz-genie-drop", {cancelable: true, detail: {kind: "dirty-diaper", point}});
+      const event = new CustomEvent("babyz-genie-drop",
+                                    {cancelable: true, detail: {kind: "dirty-white-diaper", point}});
       for (const listener of sceneListeners["babyz-genie-drop"] ?? []) listener(event);
       return event.defaultPrevented;
     },
@@ -123,7 +125,7 @@ function clothesCloset(kind) {
 }
 
 test("a diaper hangs from (300, 300), shows its kind's groups and keeps the White Diaper's friction and bounce", () => {
-  for (const [kind, random, elasticity] of [["diaper", () => 0, 20], ["dirty-diaper", () => 0.999, 30]]) {
+  for (const [kind, random, elasticity] of [["white-diaper", () => 0, 20], ["dirty-white-diaper", () => 0.999, 30]]) {
     const records = new Map();
     const room = clothesCloset(kind);
     bindNurseryToy(room.diaper, clockWith(records, random).clock);
@@ -132,11 +134,13 @@ test("a diaper hangs from (300, 300), shows its kind's groups and keeps the Whit
     assert.equal(room.diaper.getAttribute("transform"), "translate(100 100)");
     const shown = room.diaper.querySelectorAll("[data-toy-frame]")
       .filter(image => image.getAttribute("display") !== "none").map(({group}) => group);
-    assert.deepEqual(shown, [kind === "diaper" ? "GrabbedA" : "GrabbedDirty"]);
+    assert.deepEqual(shown, [kind === "white-diaper" ? "GrabbedA" : "GrabbedDirty"]);
     room.diaper.pointerup({...HAND, timeStamp: 1, clientX: 400, clientY: 400});
     // A dirty diaper asks the scene whether a genie takes it, and with none it drops as a clean one does.
-    assert.deepEqual(room.events, [`babyz-${kind}-pickup`, ...(kind === "dirty-diaper" ? ["babyz-genie-drop"] : []),
-                                   `babyz-${kind}-drop`]);
+    // Either way it is no garment a closet or the baby takes here, though a clean one asks the baby.
+    assert.deepEqual(room.events, ["babyz-garment-pickup",
+                                   kind === "white-diaper" ? "babyz-clothes-drop" : "babyz-genie-drop",
+                                   "babyz-garment-drop"]);
     // The White Diaper's InitToyExtraCode sets friction 40 and draws a bounce of 20 + (rand() >> 2) % 11, which the
     // record of the place where the hand let it go keeps: 20 with a draw of 0 and 30 with 8183.
     const record = JSON.parse(records.get(`babyz:Clothes Closet:toy:${room.diaper.id}`));
@@ -144,18 +148,45 @@ test("a diaper hangs from (300, 300), shows its kind's groups and keeps the Whit
   }
 });
 
+test("a garment let go over a baby that takes it goes on the baby at any speed, with the sound of a slow drop", () => {
+  for (const [kind, clientX, taken] of [["white-diaper", 400, true], ["white-diaper", 200, true],
+                                        ["dirty-white-diaper", 400, false]]) {
+    const records = new Map([["babyz:Clothes Closet:toys",
+                              JSON.stringify({away: [], copies: [`clothes-closet-${kind}-closet-1`]})]]);
+    const room = clothesCloset(kind), asked = [];
+    room.scene.addEventListener("babyz-clothes-drop", event => {
+      asked.push(event.detail);
+      event.preventDefault();
+    });
+    const {clock, advance, pagehide} = clockWith(records);
+    bindNurseryToy(room.diaper, clock);
+    room.diaper.pointerdown({...HAND, timeStamp: 1, clientX: 400, clientY: 400});
+    // A release 200 pixels away from the last sample throws a toy.
+    room.diaper.pointerup({...HAND, timeStamp: 31, clientX, clientY: 400});
+    advance();
+    pagehide();
+    // GrabbedA, (273, 298)-(334, 348), held by (300, 300) at the hand has its draw point 3 right of it and 23 below.
+    assert.deepEqual(asked, taken ? [{garment: "White Diaper", point: [clientX + 3, 423]}] : []);
+    const asks = taken ? "babyz-clothes-drop" : "babyz-genie-drop";
+    assert.deepEqual(room.events.slice(0, 3), ["babyz-garment-pickup", asks, "babyz-garment-drop"]);
+    // The garment leaves the room, which no longer keeps its copy. The baby does not take a dirty diaper.
+    assert.equal(room.view.removed, taken ? true : undefined);
+    assert.equal(records.has("babyz:Clothes Closet:toys"), !taken);
+  }
+});
+
 test("a dirty diaper carried over the genie opens it, and let go gently there it goes inside and the genie shuts", () => {
   const records = new Map([["babyz:Clothes Closet:toys",
-                            JSON.stringify({away: [], copies: ["clothes-closet-dirty-diaper-closet-1"]})]]);
+                            JSON.stringify({away: [], copies: ["clothes-closet-dirty-white-diaper-closet-1"]})]]);
   const {clock, advance, pagehide} = clockWith(records);
-  const room = clothesCloset("dirty-diaper");
+  const room = clothesCloset("dirty-white-diaper");
   bindNurseryToy(room.diaper, clock);
   bindDiaperGenie(room.genie, genieStorage(records));
   room.diaper.pointerdown({...HAND, timeStamp: 1, clientX: 200, clientY: 100});
   // GrabbedDirty, (279, 297)-(322, 351), held at translate(-100 -200), has its draw point at (200, 124), far from the
   // genie.
   room.move(200, 100, 1);
-  assert.deepEqual([room.shown(), room.events], [["Closed"], ["babyz-dirty-diaper-pickup"]]);
+  assert.deepEqual([room.shown(), room.events], [["Closed"], ["babyz-garment-pickup"]]);
   // At translate(-260 60) the draw point is (40, 384), inside Closed, (6, 314)-(48, 338), widened by 5 on each side
   // and by 90 below: the genie opens, once.
   room.move(40, 360, 31);
@@ -168,7 +199,7 @@ test("a dirty diaper carried over the genie opens it, and let go gently there it
   room.diaper.pointerup({...HAND, timeStamp: 61, clientX: 42, clientY: 362});
   advance();
   pagehide();
-  assert.deepEqual(room.events, ["babyz-dirty-diaper-pickup", "babyz-diaper-genie-open", "babyz-genie-drop",
+  assert.deepEqual(room.events, ["babyz-garment-pickup", "babyz-diaper-genie-open", "babyz-genie-drop",
                                  "babyz-diaper-genie-close"]);
   assert.deepEqual([room.shown(), room.genie.getAttribute("aria-pressed")], [["Closed"], "false"]);
   // The diaper leaves the page with its place, the room no longer keeps its copy, and it keeps the genie shut.
@@ -178,8 +209,8 @@ test("a dirty diaper carried over the genie opens it, and let go gently there it
 });
 
 test("a dirty diaper carried away again leaves the genie open, and a clean one leaves it shut", () => {
-  for (const kind of ["dirty-diaper", "clean"]) {
-    const room = clothesCloset(kind === "clean" ? "diaper" : kind);
+  for (const kind of ["dirty-white-diaper", "clean"]) {
+    const room = clothesCloset(kind === "clean" ? "white-diaper" : kind);
     bindNurseryToy(room.diaper, clockWith(new Map()).clock);
     bindDiaperGenie(room.genie, genieStorage());
     room.diaper.pointerdown({...HAND, timeStamp: 1, clientX: 200, clientY: 100});
@@ -187,17 +218,17 @@ test("a dirty diaper carried away again leaves the genie open, and a clean one l
     // Nothing shuts the genie when the diaper moves away again (Clothes Closet RVA 0x1c5e-0x1cf2).
     room.move(300, 100, 61);
     room.diaper.pointerup({...HAND, timeStamp: 91, clientX: 300, clientY: 100});
-    const dirty = kind === "dirty-diaper";
+    const dirty = kind === "dirty-white-diaper";
     assert.deepEqual(room.shown(), [dirty ? "Genie_State1" : "Closed"]);
     assert.deepEqual(room.events, dirty
-      ? ["babyz-dirty-diaper-pickup", "babyz-diaper-genie-open", "babyz-genie-drop", "babyz-dirty-diaper-drop"]
-      : ["babyz-diaper-pickup", "babyz-diaper-drop"]);
+      ? ["babyz-garment-pickup", "babyz-diaper-genie-open", "babyz-genie-drop", "babyz-garment-drop"]
+      : ["babyz-garment-pickup", "babyz-clothes-drop", "babyz-garment-drop"]);
     assert.equal(room.view.removed, undefined);
   }
 });
 
 test("the genie takes a dirty diaper whose draw point lies in its frame widened by 5 on each side and 90 below", () => {
-  const room = clothesCloset("dirty-diaper");
+  const room = clothesCloset("dirty-white-diaper");
   bindDiaperGenie(room.genie, genieStorage());
   // Shut, Closed (6, 314)-(48, 338) answers from (1, 314) to (52, 427).
   assert.deepEqual([[0, 320], [53, 320], [20, 313], [20, 428], [1, 314], [52, 427]].map(room.drop),
@@ -210,7 +241,7 @@ test("the genie takes a dirty diaper whose draw point lies in its frame widened 
 });
 
 test("a press on the genie opens and shuts it while the hand holds nothing", () => {
-  const room = clothesCloset("dirty-diaper");
+  const room = clothesCloset("dirty-white-diaper");
   bindDiaperGenie(room.genie, genieStorage());
   room.genie.pointerdown(PRESS);
   assert.deepEqual([room.shown(), room.genie.getAttribute("aria-pressed")], [["Genie_State1"], "true"]);
@@ -238,26 +269,26 @@ test("the room keeps the genie's state, and the next page shows a kept open geni
   // Sprite_Bi_State_Alpo's destructor keeps the state under "Area <room>'s Bi State Alpo Genie's State" as the room
   // deletes the genie (VA 0x6589b2-0x658a17). The page keeps it at each change.
   const records = new Map();
-  const room = clothesCloset("dirty-diaper");
+  const room = clothesCloset("dirty-white-diaper");
   bindDiaperGenie(room.genie, genieStorage(records));
   room.genie.pointerdown(PRESS);
   assert.deepEqual([...records], [[GENIE_KEY, "1"]]);
   // DiaperGenie::Init shows Genie_State1 for a kept state 1 and plays nothing (Clothes Closet RVA 0x198c-0x1a08).
-  const next = clothesCloset("dirty-diaper");
+  const next = clothesCloset("dirty-white-diaper");
   bindDiaperGenie(next.genie, genieStorage(records));
   assert.deepEqual([next.shown(), next.genie.getAttribute("aria-pressed"), next.events], [["Genie_State1"], "true", []]);
   // Shut again, it stays shut on the page after.
   next.genie.pointerdown(PRESS);
   assert.deepEqual([...records], [[GENIE_KEY, "0"]]);
-  const after = clothesCloset("dirty-diaper");
+  const after = clothesCloset("dirty-white-diaper");
   bindDiaperGenie(after.genie, genieStorage(records));
   assert.deepEqual(after.shown(), ["Closed"]);
   // Another value leaves the genie shut, and so does a browser that refuses storage, where the genie still opens.
   records.set(GENIE_KEY, "open");
-  const other = clothesCloset("dirty-diaper");
+  const other = clothesCloset("dirty-white-diaper");
   bindDiaperGenie(other.genie, genieStorage(records));
   assert.deepEqual(other.shown(), ["Closed"]);
-  const refused = clothesCloset("dirty-diaper");
+  const refused = clothesCloset("dirty-white-diaper");
   bindDiaperGenie(refused.genie, () => { throw new Error("The browser refuses storage to this page."); });
   assert.deepEqual(refused.shown(), ["Closed"]);
   refused.genie.pointerdown(PRESS);

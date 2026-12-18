@@ -3,7 +3,7 @@
 // puts a new record of that song in the hand (SpriteRecordCloset::RunClicks, VA 0x675366). A gentle release over the
 // Record Player while it holds no record puts the record on and plays its song (Sprite_Record_Player_X1::GetDropTest,
 // VA 0x6397cd, MoveAlpoInside, VA 0x6398ef), one over the cabinet puts the record away (SpriteCloset::GetDropTest,
-// VA 0x6618b3, MoveAlpoInside, VA 0x6615c1), and any other release sets it down on the floor. A press on the record on
+// VA 0x6618b3, MoveAlpoInside, VA 0x6615c1), and any other release lets it fall to the floor. A press on the record on
 // the player takes it off and stops the song (Sprite_Record_X1::RemInHostExtraCode, VA 0x63b595), and a right press on
 // the player plays the song again once it has ended (Sprite_Record_Player_X1::RunClicks, VA 0x639b72). The preparer
 // gives the geometry, the frames and the songs (tools/babyz/record_player.py). The cabinet counts its slots and scrolls
@@ -19,11 +19,12 @@ export function gentle(hand, previous) {
   return Math.hypot(hand[0] - previous[0], hand[1] - previous[1]) < 30;
 }
 
-export function settledTranslation([x, y], [, , , bottom], floor) {
-  // A record released above the floor is set down with its bottom on the floor, as AlpoSprite's default physics leaves
-  // a toy that reaches the horizon (VA 0x6475ca-0x647653). The fall is not drawn.
-  return y + bottom > floor ? [x, y] : [x, floor + 1 - bottom];
-}
+// Sprite_Record_X1::GetMusicStyle (VA 0x63bfcf-0x63c13b) compares the record's song file with strcmp: 1 for the songs
+// to sing along to, 2 for the lullabies and 0 for any other (babyz/songs.md#what-the-baby-hears).
+const SING_ALONG = ["Itsy Bitsy.mid", "London Bridge.mid", "Mary Had.mid", "Minuet G.mid", "Old MacDonald.mid",
+                    "Pop Goes.mid", "Row Row.mid", "Good Fellow.mid"];
+const LULLABIES = ["Brahms.mid", "Hush.mid", "Rockabye.mid", "Twinkle.mid"];
+export const musicStyle = file => SING_ALONG.includes(file) ? 1 : LULLABIES.includes(file) ? 2 : 0;
 
 // FUN_00674a3e: the colour that the fewest entries of the table have, and among equally rare colours the one that a
 // draw of rand() picks, (draw >> 2) % their number.
@@ -85,7 +86,7 @@ export function bindRecords(doc, clock = globalThis) {
   const byFile = new Map(nodes.map(node => [files[Number(node.dataset.record)], node]));
   const records = table.map(([file, color]) => {
     const node = byFile.get(file);
-    return {banner: data.songs[files.indexOf(file)].banner, audio: node.dataset.audio, color, node,
+    return {file, banner: data.songs[files.indexOf(file)].banner, audio: node.dataset.audio, color, node,
             use: node.querySelector("use"), title: node.querySelector("title"), where: "cabinet", frame: null,
             at: [0, 0], timer: null};
   });
@@ -99,9 +100,6 @@ export function bindRecords(doc, clock = globalThis) {
     refill: () => dispatch("babyz-record-cabinet")}, clock);
   const songAt = slot => records[closet.entryAt(slot)];
   const needleNode = svg.querySelector("[data-needle]"), needleUse = needleNode.querySelector("use");
-  const surface = scene.querySelector("[data-room-floors]")?.dataset;
-  const floors = surface?.roomFloors?.split(",").map(Number);
-  const cell = Number(surface?.floorCell);
   const {width, height} = svg.viewBox.baseVal;
   const [restX, restY, restWidth, restHeight] = rects[groups.resting[0]];
   const rest = [restX, restY, restX + restWidth, restY + restHeight];
@@ -140,9 +138,10 @@ export function bindRecords(doc, clock = globalThis) {
     });
   }
   function place(record, [x, y]) {
-    record.at = [x, y];
     record.node.setAttribute("transform", `translate(${x} ${y})`);
   }
+  const translationOf = record =>
+    /^translate\((\S+) (\S+)\)$/.exec(record.node.getAttribute("transform")).slice(1).map(Number);
   function show(record, frame) {
     // A frame on the player carries the offset that centres it there.
     const index = Array.isArray(frame) ? frame[0] : frame;
@@ -151,8 +150,8 @@ export function bindRecords(doc, clock = globalThis) {
     record.use.setAttribute("href", `#record-${record.color}-${index}`);
   }
   function drawnRect(record) {
-    const [x, y, w, h] = rects[record.frame];
-    return [record.at[0] + x, record.at[1] + y, record.at[0] + x + w, record.at[1] + y + h];
+    const [x, y, w, h] = rects[record.frame], [left, top] = translationOf(record);
+    return [left + x, top + y, left + x + w, top + y + h];
   }
   function play(record, frames, then) {
     // One frame each update, then the next group.
@@ -176,6 +175,24 @@ export function bindRecords(doc, clock = globalThis) {
     needleNode.setAttribute("transform", `translate(${x} ${y})`);
   }
   const playing = () => Boolean(audio) && !audio.paused && !audio.ended;
+  // The player sends events about itself to every character with the empty sprite as the second sprite, which entry
+  // playback gives the baby of the room the player is in (web/babyz/entry-playback.mjs pushed). Its draw point is the
+  // middle of its drawn rectangle (XSprite::GetDrawPoint, VA 0x42c6e0). The event carries the player as its sprite,
+  // for the baby's music goal: its adjective 2, toy type 47, its drawn rectangle, whether its song plays (GetPlaying,
+  // slot +0x3f4, VA 0x639f25) and the music style of the record on it, null without one (GetRecordOnPlayer, slot
+  // +0x3f0, VA 0x554cd0, and the record's GetMusicStyle, slot +0x3f0).
+  const playerPoint = [Math.trunc((player[0] + player[2]) / 2), Math.trunc((player[1] + player[3]) / 2)];
+  const sprite = {type: 47, rect: player, playing, style: () => onTurntable ? musicStyle(onTurntable.file) : null};
+  const push = event => svg.dispatchEvent(new CustomEvent("babyz-event-to-all", {
+    bubbles: true, detail: {event, at: playerPoint, sprite}}));
+  // Sprite_Record_Player_X1::RunUpdate sends event 13 while the song plays, in each update whose number the game's
+  // count divides by 98 (VA 0x639b14-0x639b4e). Only the room the player is in runs its update (Oberon::Run,
+  // VA 0x5f3287). The page counts its updates from the song's start.
+  let updates = 0, updateTimer = null;
+  function playerUpdate() {
+    updateTimer = playing() ? clock.setTimeout(playerUpdate, UPDATE) : null;
+    if (updateTimer && ++updates % 98 === 0 && !scene?.closest("[hidden]")) push(13);
+  }
   function needlePlays() {
     // Sprite_Record_Player_X1::RunAlways pushes Playing again when the group ends while the song plays
     // (VA 0x639707). Once the song has ended the needle keeps the group's last frame.
@@ -200,13 +217,19 @@ export function bindRecords(doc, clock = globalThis) {
     audio = new clock.Audio(onTurntable.audio);
     audio.play().catch(error => console.warn("Family Room song:", error));
     needlePlays();
+    // It then sends event 17 about the player (VA 0x639615-0x639627).
+    push(17);
+    clock.clearTimeout(updateTimer);
+    updates = 0;
+    updateTimer = clock.setTimeout(playerUpdate, UPDATE);
   }
   function stopPlaying() {
     // stop_playing rests the needle and stops the song (VA 0x639633).
     audio?.pause();
     audio = null;
     clock.clearTimeout(needleTimer);
-    needleTimer = null;
+    clock.clearTimeout(updateTimer);
+    needleTimer = updateTimer = null;
     showNeedle(needle.resting[0]);
   }
   function putOnPlayer(record) {
@@ -227,15 +250,9 @@ export function bindRecords(doc, clock = globalThis) {
     shown(record.node, false);
     refreshCabinet();
   }
-  function settle([x, y]) {
+  function clip([x, y]) {
     // ClipToPlaypen keeps the rectangle inside the room (VA 0x6428a6-0x642996).
-    const clipped = [Math.max(-rest[0], Math.min(width - rest[2], x)),
-                     Math.max(-rest[1], Math.min(height - rest[3], y))];
-    if (!floors?.length || !(cell > 0)) return clipped;
-    // The highest horizon from the left through the right column of the rectangle, as for the Milk Bottle.
-    const column = value => Math.max(0, Math.min(floors.length - 1, Math.floor(value / cell)));
-    const under = floors.slice(column(clipped[0] + rest[0]), column(clipped[0] + rest[2]) + 1);
-    return settledTranslation(clipped, rest, Math.max(...under));
+    return [Math.max(-rest[0], Math.min(width - rest[2], x)), Math.max(-rest[1], Math.min(height - rest[3], y))];
   }
   function setDown(record, translation) {
     // DroppedS, then RestingS (Sprite_Record_X1::RunClicksDropped, VA 0x63b93d).
@@ -244,11 +261,33 @@ export function bindRecords(doc, clock = globalThis) {
     place(record, translation);
     play(record, groups.dropped, () => show(record, groups.resting[0]));
   }
+  // A record on the floor falls, rebounds and slides by the default physics of the movable toys, which it asks for
+  // with babyz-toy-motion (web/babyz/intercom.mjs bindToyMotion), with the rectangle of the frame it shows.
+  // Sprite_Record_X1::InitToyExtraCode gives it friction 50 and a bounce of 10, adjectives 10 and 26
+  // (VA 0x63bf52-0x63bf5e, 0x63bf9a-0x63bfa6). A floor contact is foley type 4, which AlpoSprite::PlayFoleySound plays
+  // for the record's flavor 8 as it plays a drop (VA 0x643933-0x64395d).
+  function fall(record, dx, dy) {
+    const request = {
+      toy: record.node, scene, width, height, dx, dy, elasticity: 10, friction: () => 50,
+      bounds() {
+        const [x, y, w, h] = rects[record.frame];
+        return {left: x, top: y, right: x + w, bottom: y + h};
+      },
+      contact: () => dispatch("babyz-record-drop"),
+      rest() {
+        record.motion = null;
+      },
+    };
+    doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
+    record.motion = request.stop ? request : null;
+  }
   function grab(record, event, point, origin) {
+    // The hand stops a record that moves.
+    record.motion?.stop();
     held = record;
     pointer = event.pointerId;
     from = origin;
-    previous = record.at;
+    previous = translationOf(record);
     handTick = -1;
     hand = previousHand = null;
     sample(event, point);
@@ -274,14 +313,17 @@ export function bindRecords(doc, clock = globalThis) {
     delete scene.dataset.heldToy;
     delete record.node.dataset.held;
     if (cancel) {
-      // A cancelled hold puts the record back where the hand took it.
+      // A cancelled hold puts the record back where the hand took it, where a motion that the grab held goes on.
       if (from === "cabinet") putAway(record);
       else if (from === "player" && !onTurntable) putOnPlayer(record);
-      else setDown(record, previous);
+      else {
+        setDown(record, previous);
+        record.motion?.resume();
+      }
       return;
     }
     const point = roomPoint(event) ?? hand;
-    const slow = gentle(point, sample(event, point));
+    const prior = sample(event, point), slow = gentle(point, prior);
     // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
     const [left, top, right, bottom] = drawnRect(record);
     const drawPoint = [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)];
@@ -294,9 +336,11 @@ export function bindRecords(doc, clock = globalThis) {
       dispatch("babyz-record-drop");
       return;
     }
-    // The base drop handler plays the drop below 30 (AlpoSprite::RunClicksDropped, VA 0x641224).
-    setDown(record, settle(record.at));
+    // The base drop handler plays the drop below 30 (AlpoSprite::RunClicksDropped, VA 0x641224). The record falls from
+    // where the hand let it go with the hand's move since the previous update (RunClicks, VA 0x640873).
+    setDown(record, clip(translationOf(record)));
     if (slow) dispatch("babyz-record-drop");
+    fall(record, point[0] - prior[0], point[1] - prior[1]);
   }
   scene.addEventListener("pointerdown", event => {
     // The baby's own listener, bound before this one, takes a press on the baby first, as the baby stands in front.

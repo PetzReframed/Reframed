@@ -21,7 +21,8 @@ from tests.babyz.test_house_travel import Page
 from tools.babyz.entry_animation import (CRIB_GROUPS, CRIB_LIFTS, LANDING_STATES, SLEEP_CUES, chair_frames,
                                          held_motion_prefix)
 from tools.babyz.nursery_browser import write_browser_preview
-from tools.babyz.nursery_crib import CRIB_ACTION, CRIB_GOAL, CRIB_LEDGES, CRIB_SOUNDS, CRIB_TURNS, FRESH_BRAIN
+from tools.babyz.nursery_crib import (CRIB_ACTION, CRIB_GOAL, CRIB_LEDGES, CRIB_SOUNDS, CRIB_TURNS, FRESH_BRAIN,
+                                      FRESH_BRAIN3)
 from tools.babyz.room_inventory import sound_paths
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
@@ -326,6 +327,9 @@ CODE = (
     (0x5e6f70, "526f5e00"),
     # XBrain::XBrain starts the value at 50.
     (0x492f1b, "c7420432000000"),
+    # PetzInfoPOD::PetzInfoPOD sets a new baby's energy to 50 and its brain value 3 to 0.
+    (0x5fb7b5, "6a3233c06bc02c"),
+    (0x5fb7f8, "6a00b8030000006bc02c"),
     # GetTableCouchNearby takes the area's table and couch list (+0x60) and ball 70, universal ball 17 ...
     (0x592abb, "a120747c008945a48d4de4518b55a4899554ffffff8b8554ffffff8b108b8d54ffffffff5260"),
     (0x592ae1, "6a118b8558ffffff8b108b8d58ffffffff9254010000508d45d4508b8d58ffffff8b118b8d58ffffffff926c010000"),
@@ -535,10 +539,11 @@ class InstalledCribTests(unittest.TestCase):
         page = Page(html)
         scene, = [attrs for tag, attrs in page.tags if tag == "div" and attrs.get("class") == "scene"]
         self.assertEqual(scene["data-crib-ledges"],
-                         ";".join(",".join(map(str, (*rect, *point))) for rect, point in CRIB_LEDGES))
+                         ";".join(",".join(map(str, (*rect, *point, turn)))
+                                  for (rect, point), turn in zip(CRIB_LEDGES, CRIB_TURNS)))
         self.assertEqual(len(page.having("data-crib-front")), 1)
         energy, = page.having("id", "baby-energy")
-        self.assertEqual((energy[1]["data-energy"], energy[1]["data-brain3"]), (str(FRESH_BRAIN), str(FRESH_BRAIN)))
+        self.assertEqual((energy[1]["data-energy"], energy[1]["data-brain3"]), (str(FRESH_BRAIN), str(FRESH_BRAIN3)))
         crib = json.loads(re.search(r'<script type="application/json" id="crib-audio">(.*?)</script>', html)[1])
         self.assertEqual((crib["crib"], len(crib["clips"])), (list(range(7)), 7))
         # Each group's first frame names its states, and every frame its lift, those of the groups the page makes from

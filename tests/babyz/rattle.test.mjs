@@ -1,6 +1,7 @@
 // The Rattle of the Nursery and the Playroom (web/babyz/intercom.mjs, babyz/toys.md#the-rattle): its roll turns
 // through a frame for each roll as Fudger::InternalUpdate aims, drifts or swings it, the hand holds it by ball 0, a
-// fast move shakes it, and a release rests or tosses it.
+// fast move shakes it, and a release rests or tosses it. A hat or another added garment turns the same way
+// (babyz/clothing.md#a-garment-in-the-hand), and the page draws each of its frames as it turns there.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {aimRoll, bindNurseryToy, driftRoll, normalizeAngle, roundAway, swingRoll, updateRoll}
@@ -247,4 +248,88 @@ test("a new Rattle draws its bounce, and a kept bounce outside 45 to 55 is drawn
   redrawn.pointerdown({...HAND, clientX: 89, clientY: 150});
   redrawn.pointerup({...HAND, clientX: 89, clientY: 150});
   assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [80, 139, 120, 161], friction: 40, elasticity: 45});
+});
+
+// The copy of an added garment's model, like rattleToy but without a frame: the page's live drawing answers the
+// garment's question for each roll with a new frame, which the garment puts in itself and takes out again. `drawn`
+// keeps the rolls asked for.
+function garmentToy({sounds = [], drawn = []} = {}) {
+  const toy = rattleToy({sounds, hold: () => [0, 0]}), made = toy.frames.splice(0);
+  Object.assign(toy, {
+    id: "playroom-hat", dataset: {toyKind: "hat", garment: "Hat", model: "", gravity: "15", room: "Playroom"},
+    append(frame) {
+      if (toy.frames.includes(frame)) toy.frames.splice(toy.frames.indexOf(frame), 1);
+      toy.frames.push(frame);
+    },
+    dispatchEvent(event) {
+      if (event.type !== "babyz-garment-frame") return sounds.push(event.type);
+      assert.equal(event.detail.garment, "Hat");
+      drawn.push(event.detail.roll);
+      const [{attributes}] = made.filter(frame => frame.attributes["data-roll"] === String(event.detail.roll));
+      const own = {...attributes, display: "none"};
+      event.detail.frame = {attributes: own, getAttribute: key => own[key] ?? null,
+                            setAttribute: (key, value) => { own[key] = String(value); },
+                            removeAttribute: key => { delete own[key]; },
+                            remove() { toy.frames.splice(toy.frames.indexOf(this), 1); }};
+    },
+  });
+  return toy;
+}
+
+test("a hat hangs from its middle, swings against the Rattle's way and rests near upright", () => {
+  const records = new Map(), sounds = [], drawn = [];
+  const {clock, advance, pending} = clockWith(keptIn(records), () => 0);
+  const hat = garmentToy({sounds, drawn});
+  bindNurseryToy(hat, clock);
+  assert.deepEqual([shown(hat), drawn], [[0], [0]]);
+  hat.pointerdown({...HAND, clientX: 100, clientY: 150});
+  advance();
+  // 20 pixels to the right turn the upright hat by -5 units, where they turn the Rattle by 5, and no move shakes it.
+  hat.pointermove({...HAND, clientX: 120, clientY: 150});
+  advance();
+  assert.deepEqual([shown(hat), hat.transform], [[-5], "translate(120 150)"]);
+  hat.pointermove({...HAND, clientX: 60, clientY: 150});
+  advance();
+  // Of its frames the page holds the upright one, hidden, and the one shown.
+  assert.deepEqual(hat.frames.map(frame => Number(frame.attributes["data-roll"])).toSorted((a, b) => a - b),
+                   [0, ...shown(hat)]);
+  assert.deepEqual(sounds, ["babyz-garment-pickup"]);
+  // Let go gently, it turns to a roll drawn from -8 to 8, here -8, and stays there.
+  hat.pointerup({...HAND, clientX: 60, clientY: 150, timeStamp: 100});
+  for (let update = 0; update < 100 && pending(); update++) advance();
+  assert.equal(pending(), 0);
+  assert.deepEqual(shown(hat), [-8]);
+  assert.deepEqual(sounds, ["babyz-garment-pickup", "babyz-clothes-drop", "babyz-garment-drop"]);
+  const kept = JSON.parse(records.get("babyz:Playroom:toy:playroom-hat"));
+  assert.deepEqual([kept.friction, kept.elasticity], [40, 20]);
+  // The next page shows it upright where it lay.
+  const reopened = garmentToy();
+  bindNurseryToy(reopened, clockWith(keptIn(records), () => 0).clock);
+  assert.deepEqual(shown(reopened), [0]);
+});
+
+test("a thrown hat spins and then rests near upright, and a cancelled grab turns it back", () => {
+  const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0);
+  const hat = garmentToy();
+  bindNurseryToy(hat, clock);
+  hat.pointerdown({...HAND, clientX: 100, clientY: 150});
+  hat.pointerup({...HAND, clientX: 150, clientY: 150});
+  const rolls = [];
+  for (let update = 0; update < 3; update++) {
+    advance();
+    rolls.push(...shown(hat));
+  }
+  assert.deepEqual(rolls, [-16, -32, -48]);
+  for (let update = 0; update < 500 && pending(); update++) advance();
+  assert.equal(pending(), 0);
+  assert.deepEqual(shown(hat), [-8]);
+  const place = hat.transform, [left, top] = place.match(/-?\d+/g).map(Number);
+  hat.pointerdown({...HAND, clientX: left, clientY: top});
+  advance();
+  hat.pointermove({...HAND, clientX: left - 60, clientY: top});
+  advance();
+  assert.notDeepEqual(shown(hat), [-8]);
+  hat.pointercancel({...HAND});
+  assert.deepEqual([shown(hat), hat.transform], [[-8], place]);
+  assert.equal(hat.frames.length, 2);
 });

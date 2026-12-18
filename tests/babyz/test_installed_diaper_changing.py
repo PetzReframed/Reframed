@@ -1,5 +1,5 @@
 """Compare the diaper in the hand, the diaper genie and the cry on the changing table with a supplied Babyz installation
-(babyz/clothing.md#the-diaper-in-the-hand, babyz/clothing.md#the-diaper-genie-on-the-pages,
+(babyz/clothing.md#a-garment-in-the-hand, babyz/clothing.md#the-diaper-genie-on-the-pages,
 babyz/clothing.md#the-cry-on-the-changing-table).
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_diaper_changing`. The cases compare the

@@ -58,6 +58,10 @@ CAPACITY = 10
 FOOD_DIP_SOUNDS = {"Veggies Food Bowl": range(12, 15), "Banana Food Jar": range(10, 13),
                    "Carrot Food Jar": range(10, 13), "Peas Food Jar": range(10, 13),
                    "Bowl of Meat With Gravy": range(12, 15), "Oatmeal Food Bowl": range(12, 15)}
+# A floor contact of a food's fall requests foley type 4, which each module's PlayFoleySound passes on to
+# AlpoSprite::PlayFoleySound (module RVA 0x146e-0x1476). Its default case, which the foods' flavors 0 and 2 take, plays
+# global slot 26 + (rand >> 2) % 2 (VA 0x643e18-0x643e4e, babyz/kitchen.md#the-fall-of-the-kitchens-toys).
+FOOD_CONTACT_SOUNDS = {"contact": range(26, 28)}
 # The palette index each module's InitToyExtraCode stores at 0x3da4 (module RVA 0x125b in the bowls, 0x1267 in the
 # jars), which SetFood gives the spoon's food balls.
 FOOD_COLORS = {"Veggies Food Bowl": 138, "Banana Food Jar": 160, "Carrot Food Jar": 209, "Peas Food Jar": 152,
@@ -150,12 +154,13 @@ def stored_toys(game_dir: Path, colors: list[str], slots: list[tuple[int, int, i
         away = frames_of(module, name + "_AWAY")
         places = [away_place(away, index, rect) for index, rect in enumerate(slots)]
         food = toy in FOODS
-        # A food can go back into any slot, so it carries every frame some slot shows, each once.
-        shown = sorted({index for index, _, _ in places}) if food else [places[slot][0]]
+        # Both food and bottles can move to another row. Keep each shelf frame once.
+        shown = sorted({index for index, _, _ in places})
         images = "".join(frame_image(away[index], colors, f'data-away-frame="{index}"' +
                                      ("" if index == places[slot][0] else ' display="none"')) for index in shown)
         _, dx, dy = places[slot]
-        data = f' data-food="{slug(toy)}" data-places="{json.dumps(places, separators=(",", ":"))}"' if food else ""
+        data = f' data-food="{slug(toy)}"' if food else ""
+        data += f' data-places="{json.dumps(places, separators=(",", ":"))}"'
         stored.append(f'<g data-stored="{slug(toy)}" data-slot="{slot}"{data} transform="translate({dx} {dy})">'
                       f'{images}</g>')
         if food:
@@ -207,10 +212,13 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
                 f'data-closing="{rect_list(closing)}" data-slots="{rect_list(slots)}"><defs><clipPath id="fridge-clip">'
                 f'<rect x="{left}" y="{top}" width="{right - left}" height="{bottom - top}"/></clipPath></defs>'
                 f'<g data-fridge-shown="open" display="none" clip-path="url(#fridge-clip)">{"".join(stored)}</g></svg>')
+    listing, waves = game_dir / "Resource/BabyzRez.dll", game_dir / "Resource/BabyzSnd.dll"
     sounds = {"door": sound_bank(room, room, language, "SOUNDS_AREA_KITCHEN_FRIDGE", DOOR_SOUNDS),
               "foods": {slug(toy): sound_bank(module, module, language, f"SOUNDS_{name}",
                                               {**FOODS[toy][0], "dip": FOOD_DIP_SOUNDS[toy]})
-                        for toy, module, name in foods}}
+                        for toy, module, name in foods},
+              "contact": (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", FOOD_CONTACT_SOUNDS)
+                          if listing.is_file() and waves.is_file() else {})}
     # The colors of every installed food, those the food closet gives included.
     return {"images": shut + opened + contents, "sounds": sounds,
             "foods": "".join(food_view(toy, module, name, colors, width, height) for toy, module, name in foods),
@@ -253,5 +261,6 @@ const foodSounds = event => fridgeSounds.foods[event.detail.food] ?? {{}};
 document.addEventListener("babyz-fridge-door", event => playFoley(fridgeSounds.door, event.detail.open ? "open" : "close"));
 document.addEventListener("babyz-fridge-food-pickup", event => playFoley(foodSounds(event), "pickup"));
 document.addEventListener("babyz-fridge-food-drop", event => playFoley(foodSounds(event), "drop"));
+document.addEventListener("babyz-fridge-food-contact", () => playFoley(fridgeSounds.contact, "contact"));
 document.addEventListener("babyz-food-dip", event => playFoley(foodSounds(event), "dip"));
 </script><script type="module">{module}</script>"""

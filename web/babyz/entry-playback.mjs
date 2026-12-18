@@ -18,6 +18,9 @@ const DRAMA_ONE = {period: 240, low: 5, high: 8};
 // Drama variable 3, which the cry's plan marks, has a period of 30 and an urgency draw of rand2(1, 2) (InitDramaManager,
 // VA 0x45388f, writes at 0x4539ea-0x453a1c, babyz/autonomous-play.md#crying-on-the-pages).
 const DRAMA_THREE = {period: 30, low: 1, high: 2};
+// Drama variable 6, which the reaction to clothes marks, has the same period and draw (writes at 0x453acb-0x453afd,
+// babyz/clothing.md#the-reaction-on-the-pages).
+const DRAMA_SIX = {period: 30, low: 1, high: 2};
 
 export function setJustOccurred(times, now, period) {
   // SetJustOccured (VA 0x45354e) puts the new frame first and moves the others down one place. It grows the list only
@@ -54,13 +57,19 @@ export function arrivalPlacement([left, top, , bottom], floor, [shellLeft, shell
   // rectangle's sums toward zero, and ClipToPlaypen then holds the rectangle inside the room's world boundary, 200 left
   // of the room and below it and 300 above it, 1300 in the Back Yard (AlpoSprite::SetDrawPoint and ClipToPlaypen at
   // VA 0x641f9e and 0x64268f, Area::GetWorldBoundary at VA 0x68722e, Area_BackYard::GetWorldBoundary at Back Yard
-  // module RVA 0x1d20). The baby then crawls in until its rectangle's left edge lies more than rand2(20, 50) inside the
-  // room (VA 0x56c3fe-0x56c40f, 0x56c4d1-0x56c4fb). The rectangle is the frame's, relative to its translation.
+  // module RVA 0x1d20). The plan then draws rand2(-70, -50), the turn it keeps the baby at while the rectangle's left
+  // edge lies left of the room (VA 0x56c3ec-0x56c3fb, 0x56c498-0x56c4ce), and rand2(20, 50): the baby goes toward the
+  // point 400 pixels inside the room at the drawn height until its rectangle's left edge lies more than that inset
+  // inside the room (VA 0x56c3fe-0x56c43e, 0x56c4d1-0x56c4fb). The rectangle is the frame's, relative to its
+  // translation. `end` is the place of a baby whose way in the page does not play.
   const low = floor + 50 + (backYard ? 150 : 0);
-  let y = rand2(low, Math.max(shellBottom - 100, low + 50), rand15) - Math.trunc((top + bottom) / 2);
+  const height = rand2(low, Math.max(shellBottom - 100, low + 50), rand15);
+  let y = height - Math.trunc((top + bottom) / 2);
   y = Math.max(shellTop - (backYard ? 1300 : 300) - top, Math.min(shellBottom + 200 - bottom, y));
+  const turn = rand2(-70, -50, rand15);
   const inset = rand2(20, 50, rand15);
-  return {start: [shellLeft - 200 - left, y], end: [shellLeft + inset + 1 - left, y]};
+  return {start: [shellLeft - 200 - left, y], end: [shellLeft + inset + 1 - left, y], turn, inset,
+          target: [shellLeft + 400, height]};
 }
 
 export function hitBabyBall(balls, x, y) {
@@ -103,9 +112,9 @@ export function* descentPositions(start, target, updates) {
 }
 
 // The groups an elevated release plays the rest of before the fall: the pickups, the held loops, the lifts out of the
-// high chair, the crib and the changing table, the lifts out of the idle goal's sitting states, the shaken baby's action
-// and the loops and transitions of a baby held asleep (babyz/sleep.md).
-const HELD_GROUP = /^((?:held-(?:reference|repickup|still|moving|shaken|asleep-(?:still|moving|rise)|6-62|62-6)|chair-lift|crib-lift-(?:back|tummy|sit)|table-lift|idle-lift-[24])-)(\d+)$/;
+// high chair, the tub, the crib and the changing table, the lifts out of the idle goal's sitting states, the shaken
+// baby's action and the loops and transitions of a baby held asleep (babyz/sleep.md).
+const HELD_GROUP = /^((?:held-(?:reference|repickup|still|moving|shaken|asleep-(?:still|moving|rise)|6-62|62-6)|chair-lift|bath-lift|crib-lift-(?:back|tummy|sit)|table-lift|idle-lift-[24])-)(\d+)$/;
 
 export function dropFrameIds(currentId, exists, {loop: name = "held-still-", lead = []} = {}) {
   // An awake auto drop appends action 19 to the script queue (Babyz.exe 0x53bf44-0x53bf8a,
@@ -148,7 +157,28 @@ export function resolveRand(low, high, rand15) {
   return span < 0 ? high + draw % -span : low + draw % Math.max(span, 1);
 }
 
-export function runMetascript(program, scripts, stored, rand15, voice) {
+function earCockAims(random) {
+  // The turn, the nod and the tilt that LookAtUserEarCock draws for the head (0x4db896): rand2(10, 20) to one side,
+  // rand2(0, 15) and rand2(5, 10) to one side, each side at an even chance.
+  const side = () => (random() >> 2) % 100 < 50 ? 1 : -1;
+  const turned = side() * rand2(10, 20, random), nod = rand2(0, 15, random);
+  return [turned, nod, side() * rand2(5, 10, random)];
+}
+
+function randomPoint([left, top, right, bottom], random) {
+  // The point that a look at a random one draws in a rectangle: the baby's draw rectangle in LookAtRandomPoint
+  // (0x4db9f2), the shell rectangle for the looks of a script.
+  const x = left + (random() >> 2) % Math.max(right - left, 1);
+  return [x, top + (random() >> 2) % Math.max(bottom - top, 1)];
+}
+
+function aimFudgerOf(eyes, fudger, target) {
+  // setFudgerTarget2 (UpdateRequestedFudgerList, 0x4da20f): types 3 to 5 aim the head, and 15 to 18 the eyelids.
+  if (fudger >= 15 && fudger <= 18) eyes?.aim(fudger, target);
+  else if (fudger >= 3 && fudger <= 5) eyes?.look("aim", {fudger, target});
+}
+
+export function runMetascript(program, scripts, stored, rand15, voice, eyes) {
   // The commands of a metascript as ScriptSprite::PopScript runs them (babyz/autonomous-play.md#metascripts), from
   // `program.pos` on, until a play command plays an action or the script ends. `program` is {ops, pos, loops}, the
   // script's commands as the preparer writes them, the next one's place and the open blocks. `scripts` holds the
@@ -166,14 +196,20 @@ export function runMetascript(program, scripts, stored, rand15, voice) {
   // its own count there (0x4de2aa-0x4de2cd, 0x4de4bc). LoadScripts sets those counts to -1 (0x4d2df9), and the
   // original keeps them across scripts. The page keeps them with the script, as each of its metascripts opens an
   // else block only after a block at the same depth. endBlock0 runs the block again until its count runs out
-  // (0x4e049c-0x4e0595). The looks and the fudgers draw their arguments, and lookAtRandomPtEyes0 its point, but the
-  // page aims neither head nor eyes. lookForward0 draws nothing.
+  // (0x4e049c-0x4e0595).
   //
   // `voice` holds the baby's voice (babyz/autonomous-play.md#the-babys-voice): canTalk() is GetCanIDoVocalScripts
   // (0x4357b2), and layered(action, count) PushLayeredAction. playVocalAction2 plays as playAction2 when canTalk()
   // allows it, and playLayeredVocalAction3 resolves its three arguments and then pushes the action on the baby's layer
   // when canTalk() allows it, without ending the commands (0x4dfa90-0x4dfaa7, 0x4de82e-0x4de86f). playLayeredAction3
   // pushes its action without asking. Without `voice` none of them plays.
+  //
+  // `eyes` holds the baby's eyelids (babyz/live-drawing.md#the-eyelids): ask(expression) and aim(fudger, value). Cue 23
+  // asks for normal eyes (BabySprite::PopScript, 0x588a4d), setFudgerTarget2 with a type from 15 to 18 aims the height
+  // or the slant of one lid (UpdateRequestedFudgerList, 0x4da20f), and the look with an ear cocked opens the eyes wide
+  // (0x4db896). It also holds the baby's look (babyz/live-drawing.md#the-turn-of-the-head): look(kind, detail), and
+  // room(), the rectangle the random looks draw their point in. setFudgerTarget2 with type 3, 4 or 5 aims the head's
+  // turn, its nod or its tilt by itself. Any other cue goes to cue(code), for the state that tests it after the pop.
   const value = argument => Array.isArray(argument) ? resolveRand(argument[1], argument[2], rand15) : argument;
   const {ops, loops} = program;
   const kept = program.blocks ??= [];
@@ -217,10 +253,24 @@ export function runMetascript(program, scripts, stored, rand15, voice) {
       if (loop.count !== 999) loop.count--;
       if (loop.count < 1) loops.pop();
       else program.pos = loop.pos;
-    } else if (command === "lookAtRandomPtEyes0") {
-      rand15();
-      rand15();
-    } else args.forEach(value);
+    } else if (command === "lookAtRandomPtEyes0" || command === "lookAtRandomPt0") {
+      const at = randomPoint(eyes?.room() ?? [0, 0, 1, 1], rand15);
+      eyes?.look(command === "lookAtRandomPt0" ? "scriptPoint" : "scriptEyes", {at});
+    } else if (command === "lookAtLocationEyes2") {
+      // Opcode 0x40000018 aims the irises alone at a point of the shell.
+      eyes?.look("scriptEyes", {at: args.map(value)});
+    } else if (command === "lookAtUserEarCock0") {
+      const aims = earCockAims(rand15);
+      eyes?.look("earCock", {aims});
+      eyes?.ask("wide");
+    } else if (command === "lookAtUser0") eyes?.look("scriptUser");
+    else if (command === "lookForward0") eyes?.look("scriptForward");
+    else {
+      const values = args.map(value);
+      if (command === "cueCode1" && values[0] === 23) eyes?.ask("normal");
+      else if (command === "cueCode1") eyes?.cue?.(values[0]);
+      else if (command === "setFudgerTarget2") aimFudgerOf(eyes, ...values);
+    }
   }
   return null;
 }
@@ -250,6 +300,38 @@ export function ageCribList(list, ticks, now, rand15) {
   const minutes = Math.trunc((now - list.time) / 60);
   const [low, high, crying, other] = list.status === 1 ? [10, 20, 75, 2] : [5, 10, 50, 1];
   if (minutes > rand2(low, high, rand15)) Object.assign(list, {status: chance(crying) ? 3 : other, next: ticks + 50});
+}
+
+// Brain values 3 to 6 by the names that the page's babyz-care-fields events give them (web/babyz/care-fields.mjs).
+const ILLNESS_BRAINS = {sickness: 3, medicine: 4, illness: 5, chickenPox: 6};
+
+export function chickenPoxSpots(level, spots, kinds, rand15) {
+  // BabySprite::SetChickenPoxLevel (slot +0xa1c, VA 0x597c16) for a chicken pox `level` (babyz/illness.md#the-spots).
+  // `spots` holds a "1" for each of the baby's seventeen spots that shows and a "0" for each that does not, or is null
+  // before they are set up, and `kinds` holds the kinds of the garments the baby wears. Returns the spots, or null
+  // where the routine returns before it keeps the level. The set-up runs while fewer than 17 sizes are kept and starts
+  // with every spot hidden (0x597cee-0x597fab). It returns without one over a garment of any kind from 2 to 20
+  // (Clothing::IsBeingWorn, VA 0x440afb, 0x597d4c-0x597dcd), and until the baby's second load, while the load count
+  // at PetzInfo + 0x9547c is below 2 (0x597d13), which the page does not count.
+  if (!spots) {
+    if (kinds.some(kind => kind >= 2 && kind <= 20)) return null;
+    spots = "0".repeat(17);
+  }
+  // A jumper, kind 3, keeps the spots as they are (0x597fb0-0x598023).
+  if (kinds.includes(3)) return null;
+  // trunc(trunc(2 * 3 * near / 4) * 17 / 100) spots show, `near` being the level's distance from 0 or 100: none up
+  // to 3 and 12 at 50 (0x597c40-0x597c68, 0x59809d-0x5980ab).
+  const near = level > 50 ? 100 - level : level;
+  const target = Math.trunc(Math.trunc(6 * near / 4) * 17 / 100);
+  const flags = [...spots], shown = flags.filter(flag => flag === "1").length;
+  // PoxToggle (slot +0xa20, VA 0x598431) shows or hides one spot at a time, of those it can change in their order the
+  // one at (rand() >> 2) modulo their number (0x5980dc, 0x5981be).
+  const to = target > shown ? "1" : "0";
+  for (let left = Math.abs(target - shown); left > 0; left--) {
+    const free = flags.flatMap((flag, spot) => flag === to ? [] : [spot]);
+    flags[free[(rand15() >> 2) % free.length]] = to;
+  }
+  return flags.join("");
 }
 
 // The registered goals (RegisterDefaultGoals, Babyz.exe 0x5a516a) whose filters read only what the page
@@ -283,6 +365,104 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
   return found;
 }
 
+export function searchEventGoals(event, sprite, rect, shell, crying = false, poop = false, cry = null,
+                                 ok = () => true, {playing = false, energy = 100, percent = () => 0} = {}) {
+  // The search of context 0 that BabySprite::HandleEvents makes for each event a sprite sends to the baby
+  // (SearchAndAddGoal(0, event, sprite, second sprite), slot +0x3c of the goal manager, VA 0x531036-0x531062,
+  // babyz/autonomous-play.md#reacting-to-music). The page sends the events of the Record Player, 17 as its song starts
+  // and 13 while it plays, with the player as the sprite (web/babyz/records.mjs): toy type 47, adjective 0 of 6, the
+  // kind ToySprite::InitToy gives a toy (0x6790fc-0x67910f), and adjective 34 of -1, as the AlpoSprite constructor
+  // leaves every adjective (0x63f1b2-0x63f1cc). The Floor Piano and the Drum send theirs at a key or a beat, with
+  // themselves as the sprite and adjective 34 of 100 (web/babyz/intercom.mjs, babyz/autonomous-play.md#playing-music).
+  // A plush sends event 13 about itself with its own sound, the Back Yard's dog event 13 about the DistantDog, whose
+  // adjective 0 is 5 (web/babyz/back-yard.mjs), and a bubble event 5 as the Bubble Machine makes it and event 19
+  // while it lies inside the shell's rectangle (web/babyz/bubbles.mjs, babyz/autonomous-play.md#bubbles-and-the-baby).
+  // Of the filters that answer context 0, in registry order, these make draws or answer, and the others refuse such a
+  // sprite without a draw. The filters of goals 4, 20, 22 and 27 first test the shell's byte 0x2b and its field 0x30,
+  // which the page takes as clear and set, as executePlay takes the field. `ok` runs AmIOKToDoStuff (slot +0x8c8,
+  // VA 0x560933) with its draws and answers whether all its tests pass. `playing` says whether the active goal is goal
+  // 22, `energy` is brain value 0 and `percent` draws (rand() >> 2) % 100. FilterCryingForIt (slot +0x588,
+  // VA 0x551748) lets a crying baby on to a sprite that comforts it, a test with draws (IsThisSpriteComforting,
+  // VA 0x52fc6e), which the page leaves out, refusing every crying baby there (babyz/autonomous-play.md#what-remains).
+  const inset = rect[0] >= shell[0] + 100 && rect[2] <= shell[2] - 100 && rect[3] <= shell[3] - 100;
+  const found = [];
+  // A prop or a fixture, adjective 0 of 4 or 5 (babyz/toys.md#the-cuckoo-clock), such as the DistantDog.
+  const prop = sprite.kind === 4 || sprite.kind === 5;
+  // BabyGoalChaseSprite (4) refuses a prop or a fixture before AmIOKToDoStuff (0x5438e1-0x543953), and after it a baby
+  // whose tests fail or whose energy lies below 25 (GetBabyBiorhythm2(0), slot +0x84c, 0x543977-0x543980). It answers
+  // a sprite of toy type 12, of Mouselike, adjective 37, above 50 or of Flies, adjective 35, above 0
+  // (0x5439df-0x543a57), the bubble, at priority 98 with 500 (0x543c3b-0x543c41), and refuses the others.
+  if (!prop && ok() && energy >= 25 && (sprite.type === 12 || sprite.mouselike > 50 || sprite.flies > 0)) {
+    found.push({name: "chaseSprite", weight: 500, priority: 98, sprite});
+  }
+  // BabyGoalCry (5) answers as in the search of context 3 (searchGoals).
+  if (crying && inset && cry?.()) found.push({name: "cry", weight: 500});
+  // BabyGoalPictureBook (20) and BabyGoalPlayBlocks (21) refuse a prop or a fixture as well (0x547d44-0x547d78,
+  // 0x5482ac-0x5482f5), ask AmIOKToDoStuff (0x547da1, 0x548327) and refuse the page's sprites, none of which is of toy
+  // type 39 or 6 (0x547e56, 0x548506).
+  if (!prop) {
+    ok();
+    ok();
+  }
+  // BabyGoalPlayMusic (22) refuses a sprite whose adjective 34 is not above 0 (0x54930b-0x549327), a baby whose active
+  // goal is goal 22 (0x549343) and a crying baby (FilterCryingForIt, 0x549364) before any draw, and after
+  // AmIOKToDoStuff (0x5493d3) one whose tests fail or whose energy lies below 15 (GetBabyBiorhythm2(0), slot +0x84c,
+  // 0x54949f-0x5494a5). The instrument lies on the floor, in no container, and its adjective 0 is 6. The goal answers
+  // at priority 98 for event 17 and 25 for event 13 (0x549ca4-0x549d0e), with a weight of 500 for event 17 and 100 for
+  // event 13 (0x549d2a-0x549d40) plus a third of the baby's attitude match for the instrument (0x549d8f-0x549dc0):
+  // Personality::MatchAttitude (VA 0x5b647e) gives 51 for an attitude at the middle value, 50 (Allele's
+  // cMidDataValueValue), as the page has no personality, so the goal weighs 517 or 117.
+  if (sprite.noisy > 0 && !playing && !crying && ok() && energy >= 15) {
+    found.push(event === 17 ? {name: "playMusic", weight: 517, priority: 98, sprite}
+      : {name: "playMusic", weight: 117, priority: 25, sprite});
+  }
+  // BabyGoalPlayWithSprite (23) refuses a sprite whose adjective 34 is above 0 before any draw (0x549f1c-0x549f38), and
+  // a crying baby (FilterCryingForIt, 0x549fb6) and, after AmIOKToDoStuff (0x54a191), one whose tests fail, a prop or a
+  // fixture (0x54a1f7-0x54a22a) and a sprite in a strong container (IsSpriteInStrongContainer1, slot +0x464,
+  // 0x54a3b5). That routine answers yes for a sprite that the hand cannot take (GetGrabable, slot +0x294) and whose
+  // GetNonGrabbableFlyingSprite, slot +0x338, answers no (0x5d66ce-0x5d66f2, 0x5d6868), as the bubble's, AlpoSprite's
+  // (VA 0x419810), does, and the page takes its other sprites as in none. Otherwise the goal answers at priority 25
+  // with the weight of a baby whose attitudes all lie at the middle value, 52 (0x54a664), and events 4, 5, 6 and 21
+  // whose second sprite is not the cursor at priority 75. It answers event 20, whose second sprite is the
+  // cursor, at priority 98 with half that weight, 26 (0x54a640-0x54a690, 0.5 at VA 0x6cae98 multiplied at 0x54ac14).
+  // A movable toy that sends itself, a plush, names its toy (web/babyz/intercom.mjs), which searchAndAdd adds where the
+  // room shows it and the hand does not hold it, and the page takes the other answers into the draw only.
+  if (!(sprite.noisy > 0) && !crying && ok() && !prop && sprite.grabable !== false) {
+    found.push({name: "playWithSprite", weight: event === 20 ? 26 : 52,
+                priority: event === 20 ? 98 : [4, 5, 6, 21].includes(event) ? 75 : 25,
+                sprite: sprite.toy ?? sprite});
+  }
+  // BabyGoalPoop (24) answers as in the search of context 3.
+  if (poop && !crying && inset) found.push({name: "poop", weight: 500});
+  // BabyGoalReactToMusic (27) refuses a prop or a fixture (0x54c70f-0x54c743), asks AmIOKToDoStuff (0x54c76c) and
+  // answers event 17 or 13 about a sprite of toy type 47 with weight 500 at priority 99 (BabyGoalReactToMusic::Filter,
+  // VA 0x54c61d, 0x54c782-0x54c808, 0x54c9e8).
+  if (!prop && ok() && (event === 13 || event === 17) && sprite.type === 47) {
+    found.push({name: "reactToMusic", weight: 500, sprite});
+  }
+  // BabyGoalSleep (32) refuses the page's sprites without a draw: a prop or a fixture (0x54cf2d-0x54cf60), a sprite in
+  // a strong container (0x54d093) and one whose Soft, adjective 23, lies below 75 (0x54d324-0x54d33a), as the player's
+  // 10 and a plush's 55 to 65 do.
+  // BabyGoalSuckleSprite (34) answers only event 20, which the glance sends about the sprite in the hand with the
+  // cursor as its second sprite (attend), for a baby that does not cry (FilterCryingForIt, 0x54d90c) as far inside the
+  // room as for Babble (0x54d93a-0x54d9a2), and a sprite that can suckle (GetIsSuckleable, slot +0x350, 0x54db48), the
+  // Medicine Dropper, in no strong container (0x54db13). The tests of the baby's feelings pass for a baby without a
+  // personality: IFeelOKAbout answers yes about any sprite (slot +0x8d0, VA 0x560a68, 0x54db79, 0x54ddf8), and
+  // IFeelFinickyAbout no about the cursor while trait 5 lies below 51 (slot +0x8d4, VA 0x560a9d, 0x54de22), which a
+  // personality without goal attitudes gives 50 as it gives trait 0 (TRAIT_ZERO). It answers at priority 99 (0x54e238)
+  // with 500 and a third of the two attitudes at the middle value, 534, without a draw (BabyGoalSuckleSprite::Filter,
+  // VA 0x54d85f, 0x54e23e-0x54e2d8).
+  if (event === 20 && !crying && inset && sprite.dataset?.suckle !== undefined) {
+    found.push({name: "suckleSprite", weight: 534, sprite});
+  }
+  // BabyGoalTalkAboutSprite (35) refuses a crying baby (field 0x5490, 0x54e40f) and every event but 20 and 19 before
+  // any draw, and event 19 at a percent draw below 90 (0x54e41f-0x54e44f). It then refuses a baby below development
+  // stage 1 in skill 1 (GetDevelopmentStageForSkill, slot +0x624, 0x54e57a-0x54e595), as the page's baby is, so event
+  // 19 makes the draw alone.
+  if (event === 19 && !crying) percent();
+  return found;
+}
+
 export function drawGoal(todo, rand15) {
   // NewAddGoalFromToDoList draws the inclusive rand2(0, total) and takes the first nonzero weight
   // that is at least what remains of the draw (0x5adb89-0x5adbfe, rand2 at 0x4f9165).
@@ -297,19 +477,23 @@ export function drawGoal(todo, rand15) {
 
 // The goals the page plays by registry index, with the name its babyz-resume-after-held event gives, and the plan each
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
-const GOAL_IDS = {babble: 0, changingTable: 3, cry: 5, dropSprite: 6, highchair: 12, idle: 14, inCrib: 15,
-                  lookAroundAtToys: 17, playWithSprite: 23, poop: 24, sleep: 32};
-const PLAN_OF = {0: 0, 3: 3, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 24: 28, 26: 29, 32: 35};
+const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, cry: 5, dropSprite: 6, highchair: 12, idle: 14, inCrib: 15,
+                  lookAroundAtToys: 17, playMusic: 22, playWithSprite: 23, poop: 24, reactToClothing: 25,
+                  reactToMusic: 27, sleep: 32, suckleSprite: 34, throwSpriteAtSprite: 37};
+const PLAN_OF = {0: 0, 1: 1, 3: 3, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 22: 26, 24: 28, 25: 30,
+                 26: 29, 27: 7, 32: 35, 34: 37};
 
 function emptyGoal() {
   // GoalToken::InternalInitialize (0x5aa24c) and the plan token's initialization (0x5a89a3, 0x5a9730). Babble keeps its
   // phoneme, its talk wait and the second of its last look in the token (+0xd4, +0x78, +0x58), and the cry its bytes
   // +0x8c to +0x8f (BabyPlanCry, PLANS[6]). The goal that plays with a toy keeps its phase and the count of its failed
-  // plans in the goal token (+0x3c, +0x158, executePlay).
+  // plans in the goal token (+0x3c, +0x158, executePlay). Plan 27 keeps the point it goes to (+0x94, +0x98), and plans
+  // 2 and 41 the sprite they bring the toy or throw it to, "hand" for the cursor (+0x24), and the sprite the baby held
+  // (+0x14 in plan 2, +0x64 in plan 41).
   return {id: -1, priority: 0, status: 0, sprite: null, ends: false, phase: 0, tries: 0,
           plan: {id: -1, status: 0, step: -1, start: 0, stepStart: 0, seconds: 0, stepSeconds: 0, resume: -1,
                  value: 0, phoneme: 0, talkWait: 0, lookedAt: 0, aimed: false, marked: false, sobbed: false,
-                 sobbing: false}};
+                 sobbing: false, emotion: null, point: null, target: null, held: null}};
 }
 
 // The plans' percent draws, rand() >> 2 modulo 100.
@@ -317,17 +501,24 @@ const percent = page => (page.random() >> 2) % 100;
 // Step 0 of the babble, the cry, LookAroundAtToys and the poop goes on to step 4 for a turn below 60 either way
 // (GetSpriteRotation1, slot +0x47c, VA 0x568ab9, 0x569f7e-0x569fbd, 0x56f074-0x56f0b3, 0x572915-0x57295d). A larger
 // turn resets the locomotion variables, sets locomotion mode 11 with the turns from -30 to 30 as its range and calls
-// LocomoteToSprite1 with the cursor (slots +0x858 and +0x7ec, VA 0x52d84a, 0x52c36c): the baby spins in place in states
-// 27, 33 and 45 until its turn lies in the range, and state 33 then ends step 0 with status 3, so the plan goes on to
-// step 4 (babyz/autonomous-play.md#turning-in-place). A page that does not hold the spins turns the baby back to 0 at
-// once and goes on.
+// LocomoteToSprite1 with the cursor (slots +0x858 and +0x7ec, VA 0x52d84a, 0x52c36c), and then looks at the player
+// (slot +0xf4, VA 0x568b51, 0x56a016, 0x56f10c, 0x5729b6): the baby spins in place in states 27, 33 and 45 until its
+// turn lies in the range, and state 33 then ends step 0 with status 3, so the plan goes on to step 4
+// (babyz/autonomous-play.md#turning-in-place). A page that does not hold the spins turns the baby back to 0 at once and
+// goes on.
 function faceUserFirst(goals, plan, page) {
   if (Math.abs(page.turn?.() ?? 0) >= 60) {
-    if (page.locomoteToCursor?.()) return;
-    page.faceUser();
+    const turning = page.locomoteToCursor?.();
+    if (!turning) page.faceUser();
+    page.lookAtUser();
+    if (turning) return;
   }
   goals.setupGoToStep(plan, 4);
 }
+// The walk of the suckle plan's step 0 (PLANS[37]): ResetLocomoteVariables0 leaves a reach of 100 and screen area 1
+// (VA 0x52d84a), and the plan sets the angle tolerance, field 0x4614, to 64 and the range of turns, fields 0x460c and
+// 0x4610, to -64 to 64 (0x57646a-0x576487).
+const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
 
 // The plans' steps that the page plays. A plan counts 4 x step + phase, the phase 0 when a step starts, 1 while it
 // runs, 2 when it succeeded and 3 when it failed. `start` is true in the Execute that finds the plan's status 0. The
@@ -394,7 +585,7 @@ const PLANS = {
     else if (plan.step === 4) {
       page.playScript(plan.value);
       plan.aimed = false;
-      if (plan.value === 347 && page.layerLeft() < 1) page.requestSound([108, 112, 118, 109][(page.random() >> 2) % 4]);
+      if (plan.value === 347 && page.layerLeft() < 1) page.requestSound(refusalSound(page.random));
       if (sob(plan.value)) plan.sobbed = true;
       plan.sobbing = sob(plan.value);
       plan.value = 358;
@@ -429,12 +620,15 @@ const PLANS = {
     goals.free.talk = false;
     if (plan.step === 8) goals.planSuccess();
   },
-  // BabyPlanEnterPlayscene (0x56c1d0) crawls into the room in step 0 and goes to step 4 once the baby's rectangle lies
-  // the drawn inset inside the room's left edge (0x56c4f6-0x56c514), and step 4 succeeds (0x56c55b-0x56c575). The page
-  // has no crawl: its baby is there when it is drawn (babyz/travel.md#arriving).
-  11(goals, plan) {
-    if (plan.step === 1) goals.setupGoToStep(plan, 4);
-    else if (plan.step === 4) goals.planSuccess();
+  // BabyPlanEnterPlayscene (0x56c1d0) goes into the room in step 0 (babyz/travel.md#arriving). While the baby goes,
+  // step 1 keeps its turn at the plan's draw as long as its rectangle's left edge lies left of the room
+  // (0x56c498-0x56c4ce) and goes to step 4 once that edge lies more than the drawn inset inside the room
+  // (0x56c4d1-0x56c514), and step 4 succeeds (0x56c55b-0x56c575). The arrival starts the way in (arrive), and
+  // `arriving` makes step 1's tests. On a page that does not play the way in the baby is there when it is drawn.
+  11(goals, plan, page) {
+    if (plan.step === 1) {
+      if (!page.arriving?.()) goals.setupGoToStep(plan, 4);
+    } else if (plan.step === 4) goals.planSuccess();
   },
   // BabyPlanHighchair (0x56d6ae), BabyPlanInCrib (0x56e5d4) and BabyPlanSleep (0x575f73) start their state in step 0.
   15(goals, plan, page) {
@@ -447,6 +641,11 @@ const PLANS = {
   // end the step, so the plan stays there while the baby is on the table (babyz/clothing.md#the-changing-table).
   3(goals, plan, page) {
     if (plan.step === 0) page.changingTable();
+  },
+  // BabyPlanBathtub (0x568e7d) calls Bathtub1 in step 0, which enters state 2 (0x52bae8). State 2 does not end the step
+  // either, so the plan stays there while the baby is in the tub (babyz/clothing.md#the-bath-on-the-pages).
+  1(goals, plan, page) {
+    if (plan.step === 0) page.bathtub();
   },
   35(goals, plan, page) {
     // State 43 ends step 0 with status 3 after action 572 (0x564d7a). Step 4 rewards the baby, which the page leaves
@@ -509,25 +708,113 @@ const PLANS = {
   // BabyPlanPlayWithHeldSprite (0x572390, babyz/toys.md#playing-with-the-toy). Its first Execute draws a percent: from
   // 30 on it goes to step 4 at once. Below 30 it draws a point of the room, x by rand2 from 100 inside the shell's left
   // edge to 100 inside its right one and y by rand2 from 25 below the horizon there to 100 above the shell's bottom,
-  // and step 0 goes to it with LocomoteToPoint2 (slot +0x7e8) and the turns from -64 to 64 as its range. The page
-  // makes the draws and does not go there: the action a baby that holds a toy moves with was not traced. Step 4 turns
-  // the automatic look on in mode 1 and plays the metascript its goal chose with the toy through PlayScript3
-  // (0x572555-0x572569). While a step runs, a baby that no longer holds the toy fails the plan (AmIAttachedToSprite1,
-  // slot +0x474). When the metascript has played, step 6 plays it again at a percent draw below 30 while the plan
-  // has run less than 15 seconds. Step 8 rewards the baby, which the page leaves out, and succeeds.
+  // and step 0, which runs in the same call, resets the locomotion variables and goes to it with LocomoteToPoint2
+  // (slot +0x7e8) and the turns from -64 to 64 as its range (0x5724dc-0x572520). State 33 fails that step for a baby
+  // that holds a sprite and cannot crawl, as the page's baby, unless the point is already within its reach (walkOn).
+  // Step 4 turns the automatic look on in mode 1 and plays the metascript its goal chose with the toy through
+  // PlayScript3 (0x572555-0x572569). While a step runs, a baby that no longer holds the toy fails the plan
+  // (AmIAttachedToSprite1, slot +0x474). When the metascript has played, step 6 plays it again at a percent draw
+  // below 30 while the plan has run less than 15 seconds. Step 8 rewards the baby, which the page leaves out, and
+  // succeeds. A page that cannot walk goes on to step 4 from step 0.
   27(goals, plan, page, goal, start) {
     if (start) {
-      if (percent(page) < 30) page.drawPlayPoint();
-      goals.setupGoToStep(plan, 4);
-      return;
+      if (percent(page) >= 30) {
+        goals.setupGoToStep(plan, 4);
+        return;
+      }
+      plan.point = page.drawPlayPoint();
     }
-    if (plan.step === 4) {
+    if (plan.step === 0) {
+      if (!page.locomoteToPoint(plan.point, {low: -64, high: 64})) goals.setupGoToStep(plan, 4);
+    } else if (plan.step === 4) {
       goals.free.look = 1;
       page.playScript(plan.value);
     } else if (plan.step === 6) {
       if (plan.seconds < 15 && percent(page) < 30) goals.setupGoToStep(plan, 4);
     } else if (plan.step === 8) goals.planSuccess();
     else if (plan.step % 4 === 1 && !page.holding(goal.sprite)) goals.planFailure();
+  },
+  // BabyPlanThrowSpriteAtSprite (0x57885d, babyz/toys.md#throwing-the-toy). Its first Execute goes to step 36 for a
+  // plan with a value (+0x28), which neither goal 23 nor the goal 37 of AddGoal gives it (0x5788cd-0x5788f0), and to
+  // step 4 at once for a plan without a sprite to throw at (0x5788fd-0x57892c), and every Execute that goes to neither
+  // turns automatic talking and the automatic look off (slots +0x524 and +0x514, 0x578945, 0x578955). Step 0 goes to
+  // step 4 for a baby turned above 0, to the left, with a target whose draw point lies left of its own, or turned below
+  // 0 with one right of it (0x5789cb-0x578a27). Otherwise it resets the locomotion variables and turns the baby in
+  // place in locomotion mode 11, with the turns from 10 to 30 for a target on the left and from -30 to -10 for one on
+  // the right as its range (0x578a37-0x578a9c): LocomoteToSprite1 with the cursor (locomoteToCursor), which state 33
+  // fails for a baby that holds a sprite and cannot crawl, as the page's baby, and a page without the spins fails the
+  // plan there at once. Step 4 fails the plan for a baby that holds nothing, and otherwise keeps the held sprite and
+  // calls ThrowHeldSpriteAtSprite1 with the target (slot +0x834, 0x578ab3-0x578b82), whose state 48 throws the toy and
+  // ends the step with status 3 when its actions have played (throwHeld). Step 6 goes to step 16 at a percent draw
+  // below 50 for a plan without a target (0x578e09-0x578e5f). Step 8 watches the thrown toy with WaitAndWatchSprite2
+  // and the sitting action (0x578e6c-0x578e98), and step 10 goes to step 16 for a plan without a target
+  // (0x579135-0x57916a). Step 12 gives the baby emotion 0 of strength 100 for 42 updates at priority 75, on a page that
+  // gives the plans the emotions (feel), and plays metascript 65 through PlayScript3 (0x579177-0x5792bb). The plan does
+  // not keep that emotion for its CleanUp. Step 16 rewards the baby, which the page leaves out as for the other plans,
+  // and succeeds (0x5792c6-0x579329). A plan whose goal set the flag at +0x2c, which the page's goals leave clear,
+  // draws an emotion in step 4, and step 8, for a toy of type 28, which no toy of the rooms is, clears the plan's
+  // sprites and prints the goals (GoalManager::PrintOutGoals, slot +0x28). On a page that does not play the throw the
+  // baby lets go and the plan succeeds in step 4.
+  41(goals, plan, page, goal, start) {
+    if (start && !plan.target) {
+      goals.setupGoToStep(plan, 4);
+      return;
+    }
+    goals.free.talk = false;
+    goals.free.look = 0;
+    if (plan.step === 0) {
+      const left = page.handLeft(), turn = page.turn();
+      if (turn > 0 && left || turn < 0 && !left) goals.setupGoToStep(plan, 4);
+      else if (!page.locomoteToCursor(left ? 10 : -30, left ? 30 : -10)) goals.planFailure();
+    } else if (plan.step === 4) {
+      plan.held = page.heldSprite();
+      if (!plan.held) goals.planFailure();
+      else if (!page.throwHeld(plan.target)) {
+        page.letGo();
+        goals.planSuccess();
+      }
+    } else if (plan.step === 6) {
+      if (!plan.target && percent(page) < 50) goals.setupGoToStep(plan, 16);
+    } else if (plan.step === 8) page.watch(plan.held);
+    else if (plan.step === 10) {
+      if (!plan.target) goals.setupGoToStep(plan, 16);
+    } else if (plan.step === 12) {
+      page.feel?.(0, 100, {seconds: 3});
+      page.playScript(65);
+    } else if (plan.step === 16) goals.planSuccess();
+  },
+  // BabyPlanBringSpriteToSprite (0x568ff6, babyz/toys.md#bringing-the-toy-to-the-hand). Every Execute turns automatic
+  // talking off and sets the look mode to 1 (slots +0x524 and +0x514, 0x569042, 0x569052). Step 0 keeps the held
+  // sprite, resets the locomotion variables, sets the angle tolerance to 50 and the reach to 200 and calls
+  // LocomoteToSprite1 with the target, the cursor (0x569086-0x569223), which state 33 fails for a baby that holds a
+  // sprite and cannot crawl unless the hand is already within its reach (walkOn). While the baby goes, step 1 fails the
+  // plan for a baby that holds nothing (0x569258). Step 2 goes to step 8 (0x56936a-0x569384). Step 8 clears byte 0x760c
+  // and calls DropSprite1(0) (0x569422-0x569433), whose state 15 then pushes PickFrom2(37, 588): the baby puts the toy
+  // down, and the hand does not take it. Step 10 goes to step 36 for a target that is not a baby (0x569455-0x56947b),
+  // step 36 watches the toy with WaitAndWatchSprite2 and the sitting action (0x569559-0x56956c), step 38 goes to step
+  // 16 (0x569574-0x56958e), and step 16 rewards the baby, which the page leaves out, and succeeds (0x569524-0x56953e).
+  // The word a baby says about a toy with a word concept in steps 0 to 2 needs a concept that the page's toys do not
+  // carry, and steps 4, 6 and 12, which wait for another baby and play metascript 667 with it, a baby as the target.
+  // The page takes the hand's point for the cursor's draw point (handPoint) and fails step 0 while the pointer has not
+  // moved over the room. On a page that does not play the drop the baby lets go and the plan succeeds in step 8.
+  2(goals, plan, page) {
+    goals.free.talk = false;
+    goals.free.look = 1;
+    if (plan.step === 0) {
+      plan.held = page.heldSprite();
+      if (!page.locomoteToHand({reach: 200, tolerance: 50})) goals.planFailure();
+    } else if (plan.step === 1) {
+      if (!page.heldSprite()) goals.planFailure();
+    } else if (plan.step === 2) goals.setupGoToStep(plan, 8);
+    else if (plan.step === 8) {
+      if (!page.drop(false)) {
+        page.letGo();
+        goals.planSuccess();
+      }
+    } else if (plan.step === 10) goals.setupGoToStep(plan, 36);
+    else if (plan.step === 36) page.watch(plan.held);
+    else if (plan.step === 38) goals.setupGoToStep(plan, 16);
+    else if (plan.step === 16) goals.planSuccess();
   },
   // BabyPlanSwatSprite (0x576c4e, babyz/autonomous-play.md#walking-toward-a-toy). Its first Execute draws rand2(30, 50)
   // for the seconds it may take. Step 0 fails the plan for a toy whose draw point lies less than 100 pixels below the
@@ -576,8 +863,17 @@ const PLANS = {
   // and, once it is below 1, asks for that word (slot +0x5a8) and draws a wait of rand2(5, 7) x 14 (0x5730c8-0x57310c).
   // Step 16 rewards the baby, which the page leaves out as for the other plans, and succeeds (0x573111-0x573173). The
   // page plays metascript 360 also for a baby offered a sprite, whose action 347 it does not hold, and it says no word:
-  // its baby knows none. The emotions are not kept.
-  28(goals, plan, page) {
+  // its baby knows none.
+  //
+  // The plan's first Execute gives the baby emotion 9 at strength 50 (0x572835), which the two draws replace with
+  // emotion 0 at strength 100 for as many seconds (0x572b99-0x572c0f, 0x572d73-0x572dea).
+  28(goals, plan, page, goal, start) {
+    const relief = () => {
+      page.unfeel?.(plan.emotion);
+      const seconds = rand2(3, 8, page.random);
+      page.feel?.(0, 100, {seconds});
+    };
+    if (start) plan.emotion = page.feel?.(9, 50) ?? null;
     goals.free.talk = false;
     goals.free.look = 1;
     if (plan.step === 0) faceUserFirst(goals, plan, page);
@@ -590,13 +886,13 @@ const PLANS = {
       else {
         page.soil();
         if (percent(page) < 75) {
-          rand2(3, 8, page.random);
+          relief();
           goals.setupGoToStep(plan, 12);
         }
       }
     } else if (plan.step === 8) page.playScript(661);
     else if (plan.step === 9) {
-      if (page.frames() - plan.stepStart === 30) rand2(3, 8, page.random);
+      if (page.frames() - plan.stepStart === 30) relief();
     } else if (plan.step === 12) {
       page.playScript(362);
       page.wantWord(33);
@@ -611,22 +907,223 @@ const PLANS = {
   // once for a cry, as byte 0x8c of the plan token, which step 0 clears, records (0x57353e-0x573561): a toy with a word
   // concept starts a cry about it at a percentChance(50) when it comforts the baby, and otherwise at a
   // percentChance(20) (IsThisSpriteComforting, slot +0x9d0, SetCryingStage at 0x57362f). The page's toys carry no
-  // concept, so the step draws what the original draws for a concept of -1: percentChance(50) for rand2(2, 4), else
-  // rand2(3, 10), the strength of an emotion that the page does not keep (0x57363a-0x573674,
-  // babyz/autonomous-play.md#the-crying-stage). Step 0's request for action 23 or 111 is left out.
+  // concept, so the step does what the original does for a concept of -1: percentChance(50) for rand2(2, 4), else
+  // rand2(3, 10), the seconds of emotion 2 about the toy (0x57363a-0x5736f2). Step 0 gives the baby emotion 4 about it
+  // (0x57343d), for as long as the plan runs (babyz/live-drawing.md#the-emotions). Step 0's request for action 23 or
+  // 111 is left out.
   29(goals, plan, page, goal) {
     if (plan.step === 0) {
       goals.free.look = 0;
+      plan.emotion = page.feel?.(4, 50, {about: goal.sprite}) ?? null;
       page.reach(goal.sprite);
       plan.cryDrawn = false;
     } else if (plan.step === 1) {
       if (plan.seconds > 7 && !plan.cryDrawn) {
         plan.cryDrawn = true;
-        if (percent(page) < 50) rand2(2, 4, page.random);
-        else rand2(3, 10, page.random);
+        const seconds = percent(page) < 50 ? rand2(2, 4, page.random) : rand2(3, 10, page.random);
+        page.feel?.(2, 25, {seconds, about: goal.sprite});
       }
       if (page.reachFails(goal.sprite, plan.seconds)) goals.planFailure();
     }
+  },
+  // BabyPlanSuckleSprite (0x5762d3, jump table at 0x576ba5, babyz/illness.md#the-medicine-on-the-pages), the plan of
+  // goal 34. Its first Execute sends a sprite whose medicine adjective, 16, is above 0 to step 36 for a baby whose
+  // value 3 is 0 or whose value 4 is above 50 (0x576342-0x5763c8). Step 0 lets the baby's sprite go (DetachSprites(-1,
+  // 666), 0x576447-0x576456), resets the locomotion variables, sets the angle tolerance to 64 and the range of turns
+  // to -64 to 64 and calls LocomoteToSprite1 with the sprite (0x57645c-0x5764a6). Step 4 turns the automatic look off
+  // and watches the sprite with WaitAndWatchSprite2 and action 2 (0x5764b1-0x5764d8). While it plays, step 5 fails the
+  // plan once the cursor no longer holds the sprite (IsSpriteBeingHeldByCursor1, slot +0x438, 0x5764e3-0x57651b),
+  // goes back to step 0 once the step has run 5 seconds while the sprite lies out of the walk's reach, which the test
+  // doubles (IsLocomotionTargetReached(sprite, 1), 0x576557-0x5765a1), and goes on to step 8 once the sprite's
+  // measuring ball lies closer than 20 to the suckle ball (GetToyDistFromChrzMouth, 0x5765dd-0x5765fe) while the
+  // script state is 24 (field 0x36c4, 0x576607-0x57668a). Step 6 watches again (0x5766cb-0x5766e5). Step 8 sets the
+  // step a resumed plan starts from to step 0 and calls SuckleSprite1 (slot +0x82c, 0x576721-0x57675e), whose state 46
+  // ends the step (suckleSprite). Step 12 rewards the baby, which the page leaves out as for the other plans, and
+  // succeeds (0x576769-0x5767c0). Step 36, the refusal, asks for sound PickFrom4(6, 21, 1, 8) and plays action 347
+  // with the sprite through PlayScript3 (0x5767fc-0x576844), and step 38 goes on to step 12 (0x57684f-0x576869). The
+  // page leaves out the goal's byte 0x15d, which steps 0 and 8 set and clear, step 5's test of another baby in state
+  // 46, as it has one baby, and the running phase's test of a sprite in a container (0x576943-0x576996), as its toys
+  // lie in none.
+  37(goals, plan, page, goal, start) {
+    const sprite = goal.sprite;
+    if (start && Number(sprite.dataset.medicine) > 0 && (page.brain(3) === 0 || page.brain(4) > 50)) {
+      goals.setupGoToStep(plan, 36);
+      return;
+    }
+    if (plan.step === 0) {
+      page.letGo();
+      if (!page.locomoteToSprite(sprite, SUCKLE_WALK)) goals.planFailure();
+    } else if (plan.step === 4) {
+      goals.free.look = 0;
+      page.watch(sprite, 2);
+    } else if (plan.step === 5) {
+      if (!page.inHand(sprite)) goals.planFailure();
+      else if (plan.stepSeconds >= 5 && !page.reached(sprite, SUCKLE_WALK)) goals.setupGoToStep(plan, 0);
+      else if (page.mouthDistance(sprite) < 20 && page.scriptState() === 24) goals.setupGoToStep(plan, 8);
+    } else if (plan.step === 6) goals.setupGoToStep(plan, 4);
+    else if (plan.step === 8) {
+      plan.resume = 0;
+      if (!page.suckleSprite(sprite)) goals.planFailure();
+    } else if (plan.step === 12) goals.planSuccess();
+    else if (plan.step === 36) {
+      page.requestSound(refusalSound(page.random));
+      page.playScript(347);
+    } else if (plan.step === 38) goals.setupGoToStep(plan, 12);
+  },
+  // BabyPlanReactToClothing (0x573d0a, jump table at 0x5749b1, babyz/clothing.md#the-reaction-on-the-pages). Its first
+  // Execute marks drama variable 6 (0x573d76) and takes one of the area's sprites of toy type 26 at random, the
+  // Clothes Closet's mirror. Each Execute turns automatic talking off and sets the look mode to 1 (0x5740bd, 0x5740cd).
+  // Step 0 gives the baby emotion 4 at strength rand2(20, 100), asks for a sound and plays metascript 479
+  // (0x574101-0x57423d), and while that plays step 1 asks for a sound again at percentChance(3) for a baby that does
+  // not cry (0x574248-0x57428f). Step 2 looks forward and goes to step 16 without a mirror, for one more than 900
+  // pixels away, draw point to draw point, or at percentChance(50) (0x57429a-0x574331). Otherwise it takes the emotion
+  // away. Step 4 goes to a point 400 left of the mirror and step 8 to the mirror (goToMirror). Step 12 gives the
+  // emotion again, asks for a sound and plays metascript 480 in front of the mirror (0x574629-0x574865, admire), and
+  // step 14 does it again while the steps from 12 on have run less than 5 seconds or at percentChance(75)
+  // (0x574870-0x5748b5). Step 16 rewards the baby, which the page leaves out as for the other plans, and succeeds
+  // (0x5748bf-0x574922).
+  30(goals, plan, page, goal, start) {
+    const delight = () => {
+      plan.emotion = page.feel?.(4, rand2(20, 100, page.random)) ?? null;
+      page.clothesSound();
+    };
+    if (start) {
+      page.markClothed();
+      if (page.mirror()) page.random();
+    }
+    goals.free.talk = false;
+    goals.free.look = 1;
+    if (plan.step === 0) {
+      delight();
+      page.playScript(479);
+    } else if (plan.step === 1) {
+      if (!page.crying() && percent(page) < 3) page.clothesSound();
+    } else if (plan.step === 2) {
+      page.lookForward();
+      if (!page.mirror() || page.mirrorDistance() > 900 || percent(page) < 50) goals.setupGoToStep(plan, 16);
+      else page.unfeel?.(plan.emotion);
+    } else if (plan.step === 4 || plan.step === 8) {
+      if (!page.goToMirror(plan.step === 8)) goals.planFailure();
+    } else if (plan.step === 12) {
+      delight();
+      page.admire();
+    } else if (plan.step === 14) {
+      if (plan.stepSeconds < 5 || percent(page) < 75) goals.setupGoToStep(plan, 12);
+    } else if (plan.step === 16) goals.planSuccess();
+  },
+  // BabyPlanDanceSingOrListen (0x56a592, jump table at 0x56b99f, babyz/autonomous-play.md#reacting-to-music), the plan
+  // of goal 27, whose sprite is the Record Player. Its first Execute clears the emotion it keeps at +0x50 and its bytes
+  // +0x8c to +0x90 (0x56a5df-0x56a624): `sung` is byte 0x8e, `lullaby` 0x8d, `along` 0x8f and `dances` 0x90. Each
+  // Execute turns automatic talking off and sets the look mode to 1 (slots +0x524 and +0x514, 0x56a635, 0x56a645). Step
+  // 0 first gives the player what the baby cries about or wants when the player's concept is that, which the page's
+  // sprites never carry (0x56a685-0x56a719). It resets the locomotion variables, sets the reach at field 0x4608 to 200
+  // and byte 0x4629, with which state 33 ends the walk to a target above the horizon below it, as the page's walk
+  // does, and goes to the player with LocomoteToSprite1 (0x56a727-0x56a75f). While the baby goes, step 1 asks once at
+  // a percent draw below 5 for sound PickFrom3(23, 23, 111) and gives the baby emotion 0 about the player at strength
+  // 100 for 42 updates (0x56a76a-0x56a89c). Step 2 takes the music style of the record on the player (GetMusicStyle,
+  // VA 0x63bfcf): the baby dances to styles 0 and 1 and may sing along to style 1, which field +0x28 (`value`) keeps.
+  // A lullaby, style 2, makes the baby sleepy: energy 10 at a percent draw below 50 for energy below 50, and else at
+  // one below 10 (0x56a8a1-0x56aa7c). A baby that dances and does not cry goes on to step 8, and any other to step 44
+  // (0x56aa8b-0x56aac4). Step 4 is never reached.
+  //
+  // Step 8 plays metascript 382, the dance, with the player as the interactor (PlayScript3, 0x56ac78), and when it has
+  // played step 10 plays it again: the partners it would first look for are the other babies, which the pages do not
+  // have (GetOtherChrzSprites, 0x56ace1). Step 44 sets the step a resumed plan starts from to step 0 and plays
+  // metascript 65 for a crying baby at a percent draw below 20, and 387, the listening, otherwise, and step 46 plays it
+  // again (0x56b385-0x56b410). While steps 8 and 44 run the baby sings at a percent draw below 6 while it sings along,
+  // 2 while it dances and 1 while it listens: sound 24 at a percent draw below 20, else 25 at one below 7, else 109 at
+  // one below 7, and else 379. A percent draw below 2 then replaces the plan's emotion with one that stays, emotion 10
+  // after a lullaby and 0 otherwise, at strength rand2(10, 100), and sets byte 0x8f at a percent draw below 50 for a
+  // song to sing along to and clears it otherwise (0x56b4a3-0x56b86c). In the running phase of every step but 16, every
+  // 14 shell updates, a song that no longer plays sends the plan to step 16 (GetPlaying, slot +0x3f4,
+  // 0x56b872-0x56b91c), which plays GetNearestActionForCorePose(0) and watches the player (WaitAndWatchSprite2, slot
+  // +0x840, 0x56b2d1-0x56b315). Step 20 rewards the baby, which the page leaves out as for the other plans, and
+  // succeeds (0x56b363, 0x56b37d). The running phase first fails the plan for a player in a container
+  // (IsSpriteInContainer1, slot +0x460, 0x56b478), which the page takes the player never to be.
+  7(goals, plan, page, goal, start) {
+    if (start) Object.assign(plan, {emotion: null, sung: false, lullaby: false, along: false, dances: false, value: 0});
+    goals.free.talk = false;
+    goals.free.look = 1;
+    const player = goal.sprite;
+    if (plan.step === 0) {
+      if (!page.goToSprite(player)) goals.planFailure();
+      return;
+    }
+    if (plan.step === 1 && !plan.sung && percent(page) < 5) {
+      page.requestSound([23, 23, 111][(page.random() >> 2) % 3]);
+      plan.sung = true;
+      plan.emotion = page.feel?.(0, 100, {seconds: 3, about: player}) ?? null;
+    } else if (plan.step === 2) {
+      const style = player.style();
+      plan.dances = style === 0 || style === 1;
+      plan.value = Number(style === 1);
+      if (style === 2) {
+        plan.lullaby = true;
+        if ((page.energy() < 50 && percent(page) < 50) || percent(page) < 10) page.setEnergy(10);
+      }
+      goals.setupGoToStep(plan, plan.dances && !page.crying() ? 8 : 44);
+      return;
+    } else if (plan.step === 8) page.playScript(382, drawPoint(player.rect));
+    else if (plan.step === 10 || plan.step === 46) {
+      goals.setupGoToStep(plan, plan.step - 2);
+      return;
+    } else if (plan.step === 16) page.watch(player);
+    else if (plan.step === 20) {
+      goals.planSuccess();
+      return;
+    } else if (plan.step === 44) {
+      plan.resume = 0;
+      page.playScript(percent(page) < 20 && page.crying() ? 65 : 387, drawPoint(player.rect));
+    }
+    if (plan.step % 4 !== 1) return;
+    if (plan.step === 9 || plan.step === 45) {
+      if (percent(page) < (plan.dances ? (plan.along ? 6 : 2) : 1)) {
+        page.requestSound(percent(page) < 20 ? 24 : percent(page) < 7 ? 25 : percent(page) < 7 ? 109 : 379);
+      }
+      if (percent(page) < 2) {
+        page.unfeel?.(plan.emotion);
+        const strength = rand2(10, 100, page.random);
+        plan.emotion = page.feel?.(plan.lullaby ? 10 : 0, strength, {about: player}) ?? null;
+        plan.along = percent(page) < (plan.value ? 50 : 0);
+      }
+    }
+    if (plan.step !== 17 && page.frames() % 14 === 0 && !player.playing()) goals.setupGoToStep(plan, 16);
+  },
+  // BabyPlanPlayMusic (0x57167f, its steps by the byte at 0x5722bb of the counter into the table at 0x57228b,
+  // babyz/autonomous-play.md#playing-music), the plan of goal 22, whose sprite is the instrument that sent the event.
+  // Step 0 goes to step 12 at once for a baby that holds the instrument or keeps it at field 0x47b8
+  // (0x57170b-0x571778), which the page's baby never does: both instruments are of size 100, for which the swat
+  // stands in for the pick-up (executePlay) and the offer adds no reach (testOffer), and the page does not keep the
+  // field. It goes to step 68, the jam, while another baby whose active goal is goal 22 plays the same instrument
+  // (0x57177d-0x571a1c), which a room of the pages, with one baby, never has. Otherwise it goes to a point beside the
+  // instrument with its look on the instrument (goToInstrument, 0x571a86-0x571c27). Step 4 fails the plan for an
+  // instrument whose draw point lies less than 100 pixels below the horizon (0x571c8f-0x571d21), and otherwise resets
+  // the locomotion variables and goes to the instrument in locomotion mode 4 with an angle tolerance of 32 and a reach
+  // of two thirds of field 0x46b0, 86 (0x571d31-0x571d88). While the baby goes, step 5 fails the plan for a baby whose
+  // draw point lies below the instrument's (0x571dab-0x571ded). Step 6, at the instrument, goes on to step 8, the
+  // dock, for the Drum, toy type 25, and for any other instrument to step 12 for a baby turned at most 32 either way
+  // (GetSpriteRotation1, slot +0x47c) whose draw rectangle's bottom lies at most 10 pixels below the instrument's, and
+  // to step 16 otherwise (0x571e12-0x571ef4). Step 8 fails the plan for a drum that something holds and otherwise
+  // docks to it (DockToDrum1, slot +0x7c4, 0x571f01-0x571f5d), which the page does not play: it fails the plan there.
+  // Step 12 plays the instrument (PlayMusic2, slot +0x810, 0x571f68-0x571f8a, playMusic). Step 16 rewards the baby,
+  // which the page leaves out as for the other plans, and succeeds (0x571f95-0x571ff8). A step that succeeds goes on
+  // to the next and one that fails fails the plan (0x5721ff-0x572277). CleanUp (0x572306) clears field 0x54e8, the
+  // jam's.
+  26(goals, plan, page, goal) {
+    const instrument = goal.sprite, toy = instrument.toy;
+    if (plan.step === 0) {
+      if (!page.toyThere(toy) || !page.goToInstrument(toy)) goals.planFailure();
+    } else if (plan.step === 4) {
+      if (!page.toyThere(toy) || page.toyAboveHorizon(toy, 100) ||
+          !page.locomoteToSprite(toy, {reach: 86, tolerance: 32, area: 1, sit: false})) goals.planFailure();
+    } else if (plan.step === 5) {
+      if (page.toyThere(toy) && page.toyAbove(toy)) goals.planFailure();
+    } else if (plan.step === 6 && instrument.type !== 25) {
+      goals.setupGoToStep(plan, Math.abs(page.turn()) <= 32 && page.bottomBelow(toy) <= 10 ? 12 : 16);
+    } else if (plan.step === 8) goals.planFailure();
+    else if (plan.step === 12) {
+      if (!page.playMusic(toy)) goals.planFailure();
+    } else if (plan.step === 16) goals.planSuccess();
   },
 };
 
@@ -673,9 +1170,12 @@ export function createGoalManager(page) {
     const passes = slot => (priority < 98 || priority < slot.priority) && priority <= slot.priority;
     while (index < 10 && passes(slots[index])) index++;
     if (index > 9) return;
-    // A running goal it displaces waits with status 2. An active goal whose byte 0x15c is set is replaced, and
-    // otherwise the goals from the slot move down, the one in slot 9 lost.
-    if (slots[index].status === 1) slots[index].status = 2;
+    // A running goal it displaces waits with status 2, its plan cleaned up (0x5ab8f5). An active goal whose byte 0x15c
+    // is set is replaced, and otherwise the goals from the slot move down, the one in slot 9 lost.
+    if (slots[index].status === 1) {
+      cleanUp(slots[index].plan);
+      slots[index].status = 2;
+    }
     if (index !== 0 || !slots[0].ends) for (let i = 8; i >= index; i--) assign(slots[i + 1], slots[i]);
     clearGoal(index);
     Object.assign(slots[index], {id, priority, sprite});
@@ -686,13 +1186,12 @@ export function createGoalManager(page) {
     // baby put it away first (0x5abc2a-0x5ac19c), unless the goal is goal 6 or 37, its priority is 100, or it is a goal
     // whose byte 0x17 is set, as goals 6 and 23 and the goals that play blocks and music set it, and its sprite is the
     // held one. A percent draw below 25 adds goal 6, the drop, at priority 99 with no sprite, and any other goal 37,
-    // the throw, at priority 99 with the held sprite. The page does not play the throw and adds the drop for both
-    // (babyz/toys.md#playing-with-the-toy).
+    // the throw, at priority 99 with the held sprite (0x5abe20-0x5abe9b, 0x5ac04f, babyz/toys.md#throwing-the-toy).
     if (index !== 0) return;
     const held = page.heldSprite?.();
     if (!held || id === 6 || id === 37 || priority >= 100 || (id === 23 && sprite === held)) return;
-    percent(page);
-    addGoal({id: 6, priority: 99});
+    if (percent(page) < 25) addGoal({id: 6, priority: 99});
+    else addGoal({id: 37, priority: 99, sprite: held});
   }
   function deleteAll(index) {
     // DeleteAllGoalsBeyondIndex deletes every goal after the slot, from slot 9 up (0x5accfc). The page's baby is never
@@ -703,10 +1202,13 @@ export function createGoalManager(page) {
     // The goal's Execute through DispatchGoals: at status 0 it sets byte 0x15c and selects its plan, and the status
     // of a plan that succeeded (3) or failed (4) becomes 5 (BabyGoalBabble::Execute, 0x54321a).
     if (goal.id === 23) executePlay(goal);
+    if (goal.id === 37) executeThrow(goal);
     if (!(goal.id in PLAN_OF)) return;
     if (goal.status === 3 || goal.status === 4) goal.status = 5;
     if (goal.status !== 0) return;
-    goal.ends = true;
+    // BabyGoalReactToMusic::Execute leaves the byte clear (0x54ca89-0x54cabe), and BabyGoalSuckleSprite::Execute sets
+    // byte 0x15d in its place (0x54e318).
+    goal.ends = ![27, 34].includes(goal.id);
     goal.plan.id = PLAN_OF[goal.id];
     // BabyGoalIdle stores action 10 for its plan (0x546fb9), and BabyGoalCry deletes every goal after it
     // (DeleteAllGoalsBeyondIndex(0, false), 0x5443b4).
@@ -714,6 +1216,12 @@ export function createGoalManager(page) {
     if (goal.id === 5) deleteAll(0);
     const name = Object.keys(GOAL_IDS).find(key => GOAL_IDS[key] === goal.id);
     if (name) page.started(name);
+  }
+  function again(goal) {
+    // A goal that starts again sets its status to 0 and updates the goals, which start its plan afresh.
+    const now = page.frames();
+    Object.assign(goal.plan, emptyGoal().plan, {start: now, stepStart: now});
+    goal.status = 0;
   }
   function executePlay(goal) {
     // BabyGoalPlayWithSprite::Execute (0x54ae20, babyz/autonomous-play.md#walking-toward-a-toy) leaves byte 0x15c
@@ -731,29 +1239,26 @@ export function createGoalManager(page) {
     //
     // At status 0 a goal in another phase than 3 sets its phase again: for a baby that holds the toy 2 at a percent
     // draw below 75, else 3 at one below 90, else 4. Phase 2 selects plan 27, which plays with the held toy, with
-    // metascript 53 for a toy smaller than size 75 and 289 otherwise (0x54b129-0x54b172). When that plan has
-    // succeeded, a percent draw below 75 moves the goal on to phase 3, and otherwise it ends with the toy in the
-    // baby's hands. Phases 3 and 4 select plans 41 and 2, which throw the toy and bring it to the cursor
-    // (babyz/toys.md#playing-with-the-toy). The page plays neither: in their place it selects plan 8, the drop of
-    // goal 6, with which the original also ends a hold. Phase 3 first draws a percent for what the baby throws at,
-    // which the page makes. A baby in phase 3 that no longer holds the toy ends the goal on the page. On a page that
-    // does not play the hold the baby lets the toy go and the goal ends.
-    const again = () => {
-      const now = page.frames();
-      Object.assign(goal.plan, emptyGoal().plan, {start: now, stepStart: now});
-      goal.status = 0;
-    };
+    // metascript 53 for a toy smaller than size 75 and 289 otherwise (0x54b129-0x54b172). When that plan has succeeded,
+    // a percent draw below 75 moves the goal on to phase 3, and otherwise it ends with the toy in the baby's hands.
+    // Phase 3 selects plan 41, the throw, and draws a percent: below 50 the baby throws at what
+    // FindABabyOrWallToThrowAt finds (slot +0x718, 0x54b18e-0x54b21e), which draws for each other baby and with its
+    // third argument set looks for no wall, so on a page of one baby at nothing, and from 50 at the cursor
+    // (0x54b531-0x54b6ef). Phase 4 selects plan 2, which brings the toy to the cursor (0x54b70e,
+    // babyz/toys.md#throwing-the-toy). The page takes the hand's point for the cursor's, and the throw takes no target
+    // while the pointer has not moved over the room. A baby in phase 3 that no longer holds the toy ends the goal on
+    // the page. On a page that does not play the hold the baby lets the toy go and the goal ends.
     if (goal.status === 3) {
       if (goal.phase < 2 && goal.plan.id !== 38 && page.holding(goal.sprite)) {
         goal.phase++;
-        again();
+        again(goal);
       } else if (goal.phase === 2 && percent(page) < 75) {
         goal.phase = 3;
-        again();
+        again(goal);
       } else goal.status = 5;
     } else if (goal.status === 4) {
       const draw = rand2(2, 3, page.random);
-      if (goal.phase < draw && !page.toyAboveHorizon(goal.sprite, 0) && ++goal.tries < 4) again();
+      if (goal.phase < draw && !page.toyAboveHorizon(goal.sprite, 0) && ++goal.tries < 4) again(goal);
       else goal.status = 5;
     }
     if (goal.status !== 0) return;
@@ -769,16 +1274,58 @@ export function createGoalManager(page) {
       } else if (goal.phase === 2) {
         goal.plan.id = 27;
         goal.plan.value = page.toySize(goal.sprite) < 75 ? 53 : 289;
-      } else {
-        if (goal.phase === 3) percent(page);
-        goal.plan.id = 8;
-      }
+      } else if (goal.phase === 3) {
+        goal.plan.id = 41;
+        goal.plan.target = percent(page) < 50 || !page.handPoint?.() ? null : "hand";
+      } else Object.assign(goal.plan, {id: 2, target: "hand"});
       return;
     }
     goal.phase = 1;
     goal.plan.id = page.toySize(goal.sprite) === 100 || percent(page) < 20 ? 38 : 23;
     if (!page.crying() && percent(page) < 50) page.requestSound([23, 111][(page.random() >> 2) % 2]);
     page.started("playWithSprite");
+  }
+  function executeThrow(goal) {
+    // BabyGoalThrowSpriteAtSprite::Execute (0x54f820, babyz/toys.md#throwing-the-toy), the goal with which AddGoal has
+    // a baby throw away the sprite it holds. It leaves byte 0x15c clear. At status 0 a goal whose token holds no value
+    // (+0x28), as AddGoal's, ends for a toy of size 100 (0x54f970-0x54f97e) and takes phase 2 for the toy the baby
+    // holds, its control sprite at field 0x39fc, and phase 1 for any other (0x54f9ef-0x54fa18). A toy in a strong
+    // container that is not rooted ends the goal, and one in a container or rooted takes phase 0, which ends it too
+    // (slots +0x464, +0x460 and +0x334, 0x54f8e6-0x54f9e3): the page's toys lie in no container, and the one rooted
+    // toy, a live plant, is never held. Phase 1 selects plan 23, the pick-up, with no value (0x54fa67, 0x54fa71).
+    // Phase 2 selects plan 41, the throw, and draws a percent for what it throws at, below 50 what
+    // FindABabyOrWallToThrowAt finds and else nothing, so on a page of one baby at nothing (0x54fa8a-0x54fb3f,
+    // 0x54fe52). After a plan that succeeded in phase 1 the goal starts again at status 0, and after any other it ends
+    // (0x54ffdb-0x550040). The page starts again only while the baby holds the toy, as executePlay does for a page
+    // that does not play the pick-up. After a plan that failed it starts again while the toy lies in no container and
+    // not above the horizon and fewer than four plans have failed, and otherwise ends (0x55004c-0x550124). On a page
+    // that does not play the hold the baby lets the toy go and the goal ends.
+    if (goal.status === 3) {
+      if (goal.phase < 2 && page.holding(goal.sprite)) again(goal);
+      else goal.status = 5;
+    } else if (goal.status === 4) {
+      if (!page.toyAboveHorizon(goal.sprite, 0) && ++goal.tries < 4) again(goal);
+      else goal.status = 5;
+    }
+    if (goal.status !== 0) return;
+    if (page.toySize(goal.sprite) === 100) {
+      goal.status = 5;
+      return;
+    }
+    if (page.holding(goal.sprite)) {
+      goal.phase = 2;
+      percent(page);
+      if (!page.playsHeld?.()) {
+        page.letGo();
+        goal.status = 5;
+        return;
+      }
+      Object.assign(goal.plan, {id: 41, target: null});
+    } else {
+      goal.phase = 1;
+      Object.assign(goal.plan, {id: 23, value: 0});
+    }
+    page.started("throwSpriteAtSprite");
   }
   function update() {
     // UpdateGoals (0x5ab1f2): with goal processing on, an empty manager draws a new goal (baby slot +0x3d8), and an
@@ -852,8 +1399,23 @@ export function createGoalManager(page) {
     slots[0].plan.status = status;
     update();
   }
+  function cleanUp(plan) {
+    // DispatchPlans with its second argument set calls the plan's CleanUp, which takes away the emotion that plan 7, 28
+    // or 29 gave the baby (0x56ba43, 0x57323b, 0x573c6f). A goal that is only deleted leaves its plan's emotion to the
+    // baby.
+    page.unfeel?.(plan.emotion);
+    // Plan 7's CleanUp then draws a percent below the urgency of drama variable 4 and one below 50, which would set
+    // the baby's want to concept 104 (0x56ba51-0x56bab5). Only that want marks the variable (SetWhatICurrentlyWant,
+    // VA 0x52fbd0), which the page's baby never has, so the urgency is 100 without a draw, and the page makes both
+    // draws and leaves the want out.
+    if (plan.id === 7) {
+      percent(page);
+      percent(page);
+    }
+  }
   function planEnds(status) {
     // PlanSuccess and PlanFailure (0x5ac328, 0x5ac391).
+    cleanUp(slots[0].plan);
     slots[0].status = status;
     update();
   }
@@ -895,10 +1457,10 @@ export function createGoalManager(page) {
     },
     held() {
       // BabyStateHeld turns goal processing off (0x539ccb-0x539ce1). A baby lifted from a seat loses an active goal 12,
-      // the high chair's, and one lifted from a ledge an active goal 15, the crib's, or 3, the changing table's
-      // (0x53a071-0x53a0ac, 0x53a183-0x53a1f8). Those goals run only there.
+      // the high chair's, or 1, the tub's, and one lifted from a ledge an active goal 15, the crib's, or 3, the
+      // changing table's (0x53a071-0x53a0ac, 0x53a183-0x53a1f8). Those goals run only there.
       manager.setProcessing(false);
-      if ([3, 12, 15].includes(slots[0].id)) deleteGoal(0);
+      if ([1, 3, 12, 15].includes(slots[0].id)) deleteGoal(0);
     },
     resumeAfterHeld(off) {
       // ResumeAfterHeld (0x53dfd9).
@@ -912,7 +1474,7 @@ export function createGoalManager(page) {
       // the follow-up (0x56c058-0x56c062), and its Execute talking (0x56bf68-0x56bf72).
       addGoal({id, priority});
       Object.assign(slots[0], {status: 1, ends: true});
-      if (id === 8) Object.assign(free, {look: 0, talk: false});
+      Object.assign(free, id === 8 ? {look: 0, talk: false} : {look: 2, talk: true});
       const now = page.frames();
       const step = id === 8 ? 5 : 1;
       Object.assign(slots[0].plan, {id: PLAN_OF[id], status: 1, step, start: now, stepStart: now});
@@ -930,6 +1492,12 @@ export function chairNearby([x, y], [seatX, seatY]) {
   // GetChairNearby takes a free high chair when the baby's draw point lies from 100 pixels left to 100 right of its
   // seat point and from 200 above to 10 below it (0x5d9a48-0x5d9ab9).
   return x >= seatX - 100 && x < seatX + 100 && y >= seatY - 200 && y < seatY + 10;
+}
+
+export function tubNearby([x, y], [seatX, seatY]) {
+  // Without a high chair GetChairNearby takes a free sprite of toy type 3, the tub, in the same way, from 200 to 50
+  // pixels above its sit point (0x5d9ce8-0x5d9d59).
+  return x >= seatX - 100 && x < seatX + 100 && y >= seatY - 200 && y < seatY - 50;
 }
 
 export function nextSuckleAction(current, rand15) {
@@ -970,8 +1538,9 @@ export function pointAngle([x1, y1], [x2, y2]) {
 export function inFrontOfFace(head, point, turn = 0) {
   // BabySprite::IsSpriteInFrontOfMyFace (0x58db95) needs the sprite's location at most 200 pixels, rounded, from ball
   // 63, the baby's facing within 100 units either way, and the angle from the ball to the location less than 40 units
-  // from the facing, an angle of 0x7fff counting as 0. The facing is the baby's turn plus fudger 3's value (field
-  // 0x418), which the page does not aim, so a baby at turn 0 needs the location below its head.
+  // from the facing, an angle of 0x7fff counting as 0. The facing, `turn` here, is the baby's turn plus that of its
+  // head (fudger 3's value, field 0x418, faceTurn in bindBabyPicking), so a baby that faces the player needs the
+  // location below its head.
   const angle = pointAngle(head, point);
   const near = Math.round(Math.hypot(point[0] - head[0], point[1] - head[1])) <= 200;
   const apart = (turn - (angle === 0x7fff ? 0 : angle) + 384) % 256 - 128;
@@ -986,14 +1555,16 @@ export function normalizeTurn(angle) {
 }
 
 export function aimFudger(fudger, value) {
-  // One update of a fudger of the angle type that aims (Fudger::DoFudgeModeAim, VA 0x4ae85b, with no lead): the value
-  // after it, in 256ths of a turn. `fudger` keeps the aim `target`, the `velocity` the last update left, the top speed
+  // One update of a fudger of the angle type that aims (Fudger::DoFudgeModeAim, VA 0x4ae85b): the value after it, in
+  // 256ths of a turn. `fudger` keeps the aim `target`, the `velocity` the last update left, the top speed
   // `top` and the speed change of an update `step` (Fudger::SetAimRate, VA 0x4ae5f2: a hundredth of the rate, and a
   // third of that). The fudger speeds up toward the target, the shorter way round, until the distance it would take to
   // stop reaches the target, then slows down, and lands on the target once its speed and what is left are within one
-  // step. It keeps nine tenths of its speed after each update (SetDefaultAimRate, VA 0x4ae569). The tests against the
-  // target compare the plain values, and a remainder of one half or more rounds away from zero.
-  const {target, top, step} = fudger;
+  // step. It keeps nine tenths of its speed after each update (SetDefaultAimRate, VA 0x4ae569). A fudger's `lead`
+  // divides the distance it would take to stop by one more than itself (field 0x6c, VA 0x4ae9bc), so it slows down
+  // later. The tests against the target compare the plain values, and a remainder of one half or more rounds away from
+  // zero.
+  const {target, top, step, lead = 0} = fudger;
   let speed = fudger.velocity, stopping = 0, next;
   if (speed !== 0) {
     let slowed = speed, count = 0;
@@ -1002,6 +1573,7 @@ export function aimFudger(fudger, value) {
       slowed += speed > 0 ? -step : step;
     } while ((speed > 0) === (slowed > 0) && ++count < 10000);
   }
+  stopping /= lead + 1;
   let way = target;
   while (way < value) way += 256;
   way -= value;
@@ -1041,8 +1613,10 @@ const BOTTLE_CONCEPT = 108;
 // (babyz/autonomous-play.md#walking-toward-a-toy), each named by the states it plays between, and those from the
 // pick-up's states 17 to 21 back to state 4 and to the swat's state 40 and back, and those of the play with a held
 // toy: from the pick-up's states to state 7, between it and states 9, 12, 14 and 59, and from states 7 and 9 back to
-// states 4 and 2 (babyz/toys.md#playing-with-the-toy), and those from state 3 to the tickle's states 69, 67 and 70 and
-// back (babyz/autonomous-play.md#tickling).
+// states 4 and 2 (babyz/toys.md#playing-with-the-toy), those from state 3 to the tickle's states 69, 67 and 70 and
+// back (babyz/autonomous-play.md#tickling), the bath's from state 42 to 3 and between states 3, 24 and 25
+// (babyz/clothing.md#the-bath-on-the-pages), and the dance's between states 2 and 22, 3 and 16, 3 and 55, and 23 and
+// 61 (babyz/autonomous-play.md#reacting-to-music).
 const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-", "crib-23-49-", "crib-49-23-",
                      "crib-27-50-", "crib-50-27-", "crib-4-3-", "reach-24-3-", "reach-3-30-", "reach-30-3-",
                      "idle-3-2-", "idle-2-3-", "idle-3-4-", "idle-4-3-", "idle-2-4-", "idle-4-2-", "follow-3-13-",
@@ -1053,7 +1627,10 @@ const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-",
                      "hold-17-7-", "hold-18-7-", "hold-19-7-", "hold-20-7-", "hold-21-7-", "hold-7-9-", "hold-9-7-",
                      "hold-9-12-", "hold-12-9-", "hold-9-14-", "hold-14-9-", "hold-7-59-", "hold-59-7-", "hold-7-4-",
                      "hold-9-2-", "tickle-3-69-", "tickle-69-3-", "tickle-3-67-", "tickle-67-3-", "tickle-3-70-",
-                     "tickle-70-3-"];
+                     "tickle-70-3-", "chair-42-43-", "chair-43-42-", "clothes-3-52-", "clothes-52-3-", "clothes-2-39-",
+                     "clothes-39-2-", "clothes-2-38-", "clothes-38-2-", "bath-42-3-", "bath-3-24-", "bath-24-3-",
+                     "bath-3-25-", "bath-25-3-", "music-2-22-", "music-22-2-", "music-3-16-", "music-16-3-",
+                     "music-3-55-", "music-55-3-", "music-23-61-", "music-61-23-"];
 // BabySprite::WhichRegionBeingPet (VA 0x5ce90d, babyz/autonomous-play.md#tickling): the petting region of a ball, by
 // the index table at VA 0x5ce99b. Region 1 holds the head's ball 63 and the ball at its top, 35, region 7 the diaper's
 // balls 66, 67 and 70 with ball 4, and region 3 the feet's balls 59 and 60 among its own.
@@ -1069,16 +1646,201 @@ export function petRegion(ball) {
 }
 // The balls the White Diaper restyles, by which a take-off finds it: its description's rows give balls 66, 67 and 70,
 // and ForceADiaperOnIfNeeded colours the same three (VA 0x5975d7, babyz/clothing.md#the-clothing-modules).
-const DIAPER_BALLS = [66, 67, 70];
+const WHITE_DIAPER = "White Diaper", DIAPER_BALLS = [66, 67, 70];
+// The turn a baby sits at in the first high chair, in 256ths of a turn (GetSitAlignAngle, VA 0x560450).
+const CHAIR_TURN = 30;
+// What the crawl's collisions read of a movable toy, by its kind (babyz/autonomous-play.md#toys-in-the-way).
+// GetBumpable and GetDodgeable (slots +0x224 and +0x22c, VA 0x40f0b0 and 0x40f0f0) answer bytes 0x3dd7 and 0x3dd9,
+// which AlpoSprite::AlpoSprite sets to 1 and 0 (VA 0x63f143, 0x63f15d). The Block Bucket clears the first and sets the
+// second (Sprite_Block_Bucket_X1, VA 0x6159de and 0x6159f2, and its module at RVA 0x120b-0x1218), and the pillows and
+// the Floor Piano clear the first (Sprite_Pill, VA 0x6a5830, Sprite_Piano, VA 0x633add, and the piano's module at RVA
+// 0x11db). Every toy keeps byte 0x3dd8, which GetBumpuseable (slot +0x228) answers, at 1. The toy type, adjective 2
+// (GetAdjValue, slot +0x238), is 40 for the pillows and 37 for the Floor Piano, which their modules set (SetAdjValue,
+// slot +0x23c, White and Blue Pillow RVA 0x12e3, Floor Piano RVA 0x1b81).
+const UNBUMPABLE = new Set(["block-bucket", "white-pillow", "blue-pillow", "floor-piano"]);
+const DODGEABLE = new Set(["block-bucket"]);
+const TOY_TYPES = {"white-pillow": 40, "blue-pillow": 40, "floor-piano": 37};
+
+function genericBabySound(random) {
+  return [25, 25, 25, 24, 22][(random() >> 2) % 5];
+}
+
+function refusalSound(random) {
+  // The cry plan, state 23 and the suckle plan's refusal ask for PickFrom4(6, 21, 1, 8) (0x56a08a, 0x59f7a3, 0x576806).
+  return [108, 112, 118, 109][(random() >> 2) % 4];
+}
 
 function babySound(random) {
   // GetABabyVocalization(token, 0, -1, 0, 0) (0x434849) at development stage 0 of skill 1, a fresh baby's, takes
   // GetAGenericBabySound, PickFrom5(25, 25, 25, 24, 22) (0x43582f, 0x4f9033), and DumbDownVocalization draws
   // percentChance(GetTiredLevel()) for a token without a word, which leaves it as it is (0x434a5d).
-  const action = [25, 25, 25, 24, 22][(random() >> 2) % 5];
+  const action = genericBabySound(random);
   random();
   return action;
 }
+
+// The frames a script shows on one of the baby's layers, as a page that draws the baby live carries them
+// (babyz/live-drawing.md#the-layers): "<reference>:<frame>,<frame>,...", the frame the layer is measured from and
+// then each frame in turn. A frame goes to the drawing as the pair "<reference>:<frame>", which names the moves it
+// adds, and a frame that is its own reference adds none: null.
+export function layerPairs(text) {
+  const [reference, frames] = text.split(":");
+  return frames ? frames.split(",").map(frame => frame === reference ? null : `${reference}:${frame}`) : [];
+}
+
+// The baby's animation layers (babyz/live-drawing.md#the-layers). BabySprite keeps a token for the mouth, whose
+// scripts play on layered slot 1, and one for the brows, on slot 2: the script that is asked for and the script that
+// plays (BabyLayerToken, fields +8 and +0xc). `data` is the page's #baby-face: for each of the two its layer `types`,
+// each with its intro, its loop and its outro (GetBabyLayerScript, VA 0x404801), and the type it rests on, which
+// InitBabySprite starts it with (VA 0x5852ce-0x5852ec, 0x58537d-0x58539b), and `scripts`, the frames of each script
+// (layerPairs). A token starts with the loop of its rest type asked for and playing.
+export function createFace(data) {
+  const scripts = Object.fromEntries(Object.entries(data.scripts).map(([script, text]) => [script, layerPairs(text)]));
+  const token = ({rest, types}) => {
+    const loop = types[rest][1];
+    return {types, rest, requested: loop, current: loop, script: scripts[loop], shown: -1};
+  };
+  return {scripts, mouth: token(data.mouth), brows: token(data.brows)};
+}
+
+// BabySprite::SetAnimLayer (VA 0x404692) for the layer types the page holds: the token that owns the type asks for
+// the type's loop. Types 19 to 24 ask for an expression of the eyes instead (askEyes in bindBabyPicking).
+export function setAnimLayer(face, type) {
+  for (const token of face ? [face.mouth, face.brows] : []) {
+    if (token.types[type]) token.requested = token.types[type][1];
+  }
+}
+
+// Whether the token that owns a layer type asks for that type's loop.
+export function asksForLayer(face, type) {
+  return Boolean(face) && [face.mouth, face.brows].some(token => token.types[type]?.[1] === token.requested);
+}
+
+// One update of the tokens, which RunUpdate plays before the state (HandleAnimLayering, call at VA 0x5880b6), once the
+// baby's expression has asked for its layers (express in bindBabyPicking).
+//
+// BabySprite::PerformAnimLayering (VA 0x404d7f) gives each token whose slot has no frame left its next script.
+// The script that plays is pushed again while it is the one asked for. Otherwise a loop is followed by its type's
+// outro, an outro by the intro of the type asked for, and an intro by that type's loop. A type of one script, the
+// rest mouth's and the bite's, counts as an outro (VA 0x404ebb-0x404f07). The state's pop then shows one frame of
+// each slot (ScriptSprite::PopScript, VA 0x4e4c36-0x4e4c50).
+export function stepFace(face) {
+  for (const token of [face.mouth, face.brows]) {
+    if (token.shown + 1 >= token.script.length) {
+      if (token.current !== token.requested) {
+        const typeOf = script => Object.values(token.types).find(scripts => scripts.includes(script));
+        const [intro, loop, outro] = typeOf(token.current);
+        if (token.current === loop && intro !== loop) token.current = outro;
+        else token.current = typeOf(token.requested)[token.current === intro && intro !== loop ? 1 : 0];
+      }
+      token.script = face.scripts[token.current];
+      token.shown = -1;
+    }
+    token.shown++;
+  }
+}
+
+// The pairs the tokens' slots show, the mouth's and then the brows': the frame each plays, or the first frame of its
+// script before the baby's first update.
+export function faceLayers(face) {
+  return face ? [face.mouth, face.brows].map(token => token.script[Math.max(token.shown, 0)]).filter(Boolean) : [];
+}
+
+// The baby's emotions (babyz/live-drawing.md#the-emotions). EmotionManager, field 0x4600, keeps a list of tokens whose
+// first is what the baby feels now: an emotion from 0 to 11, what it is about, null for nothing, a priority, a strength
+// and the updates it still lasts, null for one that stays until it is taken away.
+//
+// AddEmotion (VA 0x5a2ced) refuses a token of priority 100 while the first one has that priority. A token like one in
+// the list leaves that one the longer time and the greater strength of the two. Any other takes the place of the first
+// token whose priority is not higher, or goes behind the last one, and one that stays is refused behind another. The
+// loop that should move the tokens from that place on one down never runs (VA 0x5a2f92-0x5a2fc2), so the token that was
+// there is gone (babyz/bugs/original/a-new-emotion-erases-the-one-before-it.md). It answers with the token that the
+// list keeps, or null for none.
+export function addEmotion(emotions, token) {
+  if (emotions[0]?.priority === 100 && token.priority === 100) return null;
+  const stays = ({updates}) => updates === null;
+  const same = emotions.find(kept => kept.emotion === token.emotion && kept.about === token.about &&
+    kept.priority === token.priority && stays(kept) === stays(token));
+  if (same) {
+    if (!stays(same)) same.updates = Math.max(same.updates, token.updates);
+    same.strength = Math.max(same.strength, token.strength);
+    return same;
+  }
+  const at = emotions.findIndex(kept => kept.priority <= token.priority);
+  const place = at < 0 ? emotions.length : at;
+  if (stays(token) && place > 0) return null;
+  emotions[place] = token;
+  return token;
+}
+
+// DeleteEmotionByID (VA 0x5a30a6), which does nothing for a token that is no longer there.
+export function removeEmotion(emotions, token) {
+  const at = emotions.indexOf(token);
+  if (at >= 0) emotions.splice(at, 1);
+}
+
+// UpdateEmotions (VA 0x5a2c10), in each of the baby's updates: a token that does not stay lasts one update less and
+// goes at 0. The tokens behind it move up at once, so the next one is not counted in that update.
+export function stepEmotions(emotions) {
+  for (let i = 0; i < emotions.length; i++) {
+    if (emotions[i].updates !== null && --emotions[i].updates < 1) emotions.splice(i, 1);
+  }
+}
+
+// The expression of what the baby feels, its type and strength (GetFacialExpressionForEmotion, VA 0x52e42b). `unwell`
+// is a baby that cries or whose energy or fullness lies below 10: its emotions 0, 4 and 6 give expression 1 of strength
+// 1. Without an emotion the mood gives the expression (GetFacialExpressionForMood, VA 0x52e5ef). InitEmotions sets it
+// to 10 (VA 0x5a2b6c), which nothing changes, and that is expression 13.
+export function expressionOf([felt], unwell) {
+  if (!felt) return [13, 10];
+  return unwell && [0, 4, 6].includes(felt.emotion) ? [1, 1] : [felt.emotion, felt.strength];
+}
+
+// The layer types an expression asks for, for the brows, the eyes and the mouth (GetLayersForFacialExpression,
+// VA 0x52e652), with its draws in order: PickFrom2 and PickFrom3, and percentChance, whose value for a tired baby is
+// twice its tired level, at most 100.
+export function expressionLayers([type, strength], tired, random) {
+  const pick = (...types) => types[(random() >> 2) % types.length];
+  const chance = value => (random() >> 2) % 100 < value;
+  const unlessTired = (layers, mouth) => chance(Math.min(2 * tired, 100)) ? [...layers.slice(0, 2), mouth] : layers;
+  if (type === 0) return unlessTired([pick(2, 3), 19, strength < 50 ? pick(13, 14) : 15], 11);
+  if (type === 1) {
+    if (strength < 30) return [pick(3, 6, 2), 19, 9];
+    if (strength < 60) return chance(50) ? [pick(3, 4), 22, 7] : [4, 22, 9];
+    return [4, 22, 8];
+  }
+  if (type === 2) return strength < 30 ? [pick(1, 5), 19, 9] : [0, 23, strength < 90 ? pick(7, 10, 12) : 8];
+  if (type === 3) return [pick(1, 5), 19, pick(9, 10, 12)];
+  if (type === 4) return unlessTired([3, pick(19, 22), pick(11, 13, 16)], 9);
+  if (type === 5) return unlessTired([1, 19, pick(11, 14)], 11);
+  if (type === 6) return unlessTired([6, pick(21, 22), pick(11, 16)], 9);
+  if (type === 7) return [6, pick(21, 22), pick(9, 16)];
+  if (type === 8) return chance(30) ? [5, 19, 11] : [pick(5, 3), 19, 9];
+  if (type === 9) return [6, 19, 9];
+  if (type === 10) return [6, strength > 99 ? 20 : 24, strength > 49 ? 11 : 9];
+  if (type === 11) return [3, 20, pick(9, 13, 11)];
+  if (type === 13) return unlessTired([pick(2, 3), 19, 11], 9);
+  return [2, 19, 11];
+}
+// What SetAnimLayer asks of the eyes for the layer types 19 to 24 (VA 0x404692). All take the baby's tired level but
+// type 24, which takes 100.
+const EYE_LAYERS = {19: "normal", 20: "closed", 21: "wide", 22: "sad", 23: "mean", 24: "normal"};
+
+// What a new baby feels: InitBabySprite adds emotion 0 about the player, for rand2(2, 6) seconds and of strength
+// rand2(25, 75), drawn in that order (VA 0x586583-0x5865fc).
+function firstEmotions(random) {
+  const updates = 14 * rand2(2, 6, random);
+  return [{emotion: 0, about: "player", priority: 75, strength: rand2(25, 75, random), updates}];
+}
+
+// What the baby noticed by itself (SocialAwareness at 0x47dc, whose Init is VA 0x5c0eb8): the updates counted, how long
+// something noticed stays out of notice, how long the glance lasts, the update each thing was noticed in, what the
+// baby glances at, the player or a toy, what it followed with its look before, whether the hand just let it go
+// (byte 0x51e4), and the toy in the hand that the glance last sent an event about with the update it did (fields 0x984
+// and 0x974).
+const freshAttention = () => ({
+  clock: 0, wait: 70, span: 0, noticed: new Map(), to: null, before: null, dropped: false, held: null, heldAt: 0,
+});
 
 export function createBabyState(doc, random, shown) {
   // What belongs to the one baby rather than to a room: the shell's count of its updates (g_ShlGlobals + 0x67c), the
@@ -1101,17 +1863,20 @@ export function createBabyState(doc, random, shown) {
   // to -1 and clears the three counts (0x5854a3, 0x585645-0x585665). A frame field the original clears to 0 lies far
   // back by the time the page reads it, so the page keeps -Infinity there, as for `soundAt`. `wanted` is the concept of
   // the word the baby wants to say (0x74d8), -1 for none, which a fresh baby has. `tears` keeps what TearsWellUp keeps
-  // (tearsWellUp in bindBabyPicking): the level the tears aim at (0x54c8), their level (0x54cc), the level their balls
-  // were last sized at and whether they are up (0x54c5). They outlast the cry, as they dry after it. `dramaThree` keeps
-  // the frames of drama variable 3, which the cry's goal reads.
+  // (tearsWellUp in bindBabyPicking): the level the tears aim at (0x54c8), their level (0x54cc), whether they are up
+  // (0x54c5) and whether their balls are due, and then whether the last frame shown has those balls (showFrame). They
+  // outlast the cry, as they dry after it. `dramaThree` and `dramaSix` keep the frames of drama variable 3, which the
+  // cry's goal reads, and of 6, which the reaction to clothes reads.
   //
   // `diaper` is the baby's diaper and poop countdown, which its first update on a page whose pose view holds the poop
-  // loads (biorhythms in bindBabyPicking, babyz/autonomous-play.md#poop-on-the-pages).
+  // loads (biorhythms in bindBabyPicking, babyz/autonomous-play.md#poop-on-the-pages). `hiccups` is byte 0x46dc,
+  // which that block sets and a blink clears (blinked in bindBabyPicking), and a new baby has none.
   const babble = doc.getElementById("baby-voice")?.dataset.babble;
   const voice = babble ? {babble: babble.split(",").map(Number), token: -1, drama: -1, wait: rand2(10, 30, random),
                           dramaOne: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false,
                           cry: null, soothed: 0, soothedAt: -Infinity, disciplined: 0, wanted: -1,
-                          tears: {aim: 0, level: 0, drawn: 0, up: false}, dramaThree: []} : null;
+                          tears: {aim: 0, level: 0, up: false, due: false, shown: false}, dramaThree: [],
+                          dramaSix: []} : null;
   if (voice) {
     voice.said = babySound(random);
     doc.addEventListener("babyz-voice-word", event => {
@@ -1120,13 +1885,30 @@ export function createBabyState(doc, random, shown) {
     });
     doc.addEventListener("babyz-voice-sound", event => { voice.loud = Boolean(event.detail?.loud); });
   }
+  // The module that draws the eyes asks about each blink (live-models.mjs), and the baby of the room the player is in
+  // answers.
+  doc.addEventListener?.("babyz-baby-blink", event => shown()?.blink(event.detail));
+  // An event that a sprite of the room sends to every character (PushEventToAllChrz, VA 0x5f4c66), which the baby of
+  // the room the player is in answers: detail {event, toy} for a movable toy, or {event, at} for a sprite that the page
+  // does not show, `at` being its draw point. The Record Player also sends itself as `sprite` (web/babyz/records.mjs).
+  doc.addEventListener?.("babyz-event-to-all", event => shown()?.pushed(event.detail));
   // The tickle's fields (babyz/autonomous-play.md#tickling): `touchedAt` is the frame of the hand's last touch
   // (0x7454), which the page starts far back, and `tickleLock` byte 0x51e5, which the reach's grab sets and only
   // InitBabySprite clears (0x55ec98, 0x583df3), so the baby keeps it from room to room.
   // `cryTouch` is byte 0x536c, which a touch of a crying baby sets, and `action` field 0x5420, the action the state
   // plays, which the page starts at -1.
-  return {ticks: 0, storedScripts: {}, voice, diaper: null, touchedAt: -Infinity, tickleLock: false, cryTouch: false,
-          action: -1};
+  //
+  // `face` keeps the baby's animation layers where the page holds them (createFace), and is null elsewhere. `eyes` is
+  // the expression and the tired level last asked of the eyelids (askEyes). `follows` is the toy the baby follows with
+  // its look (field 0x3a74, lookAt), or null, and `attention` what it noticed by itself (attend). `emotions` is the
+  // list of what it feels, on a page that shows a face, and null on any other, and `expression` the type and the
+  // strength of the expression its face shows (field 0x547c, express), null while none is kept.
+  const face = doc.getElementById("baby-face")?.dataset.face;
+  const feels = face || doc.getElementById("baby-eyes");
+  return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, diaper: null, hiccups: false, touchedAt: -Infinity,
+          tickleLock: false,
+          cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
+          attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
 }
 
 export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue, onScuffle, onResume, onFeeding,
@@ -1136,7 +1918,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const scene = roomPose.closest(".scene");
   const frameBalls = new Map();
   const floors = roomPose.dataset.roomFloors?.split(",").map(Number);
-  let heldPointer = null;
+  let heldPointer = null, lifted = false;
   let lastPointer = null;
   let heldTimer = null;
   let heldControls = [];
@@ -1150,23 +1932,65 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // A held baby's sleep: its held sleep level, 100 while it sleeps in the hand, the shake count and the state its last
   // held action ended in (BabyStateHeld, VA 0x539c4c).
   let heldSleep = null;
+  // Whether the hand let the baby go asleep, field 0x4730 still at 100 until state 13 ends (VA 0x53c8ab).
+  let droppedAsleep = false;
   // Byte 0x51ec, which the push to the horizon needs (clip): InitBabySprite and ResetCharacter set it (VA 0x58261f,
   // 0x58e338), BabyStateHeld clears it (VA 0x539c4c), and no other routine sets it again, so a baby lifted once is not
   // pushed to the horizon until it enters a room (babyz/autonomous-play.md#the-crawl).
   let horizonPush = true;
+  // The crawl's collisions (dodge, collide): the toy that LocomoteToSprite1 last went to (field 0x4680) and the
+  // interactor (field 0x540c), each null for the cursor, a point or no sprite, and HandleDodging's point of the leading
+  // hand and draw point of the update before (fields 0x4694 and 0x469c). InitBabySprite clears all four (VA 0x58261f).
+  // The page keeps no draw point until an update stores one, where the original keeps 0.
+  let locomotionTarget = null, interactorToy = null, leadHand = [0, 0], lastPlace = null;
   // The baby's turn, the rotation fudger's value in 256ths of a turn, 0 facing the player
   // (babyz/autonomous-play.md#turning-back-into-the-room). The rule that turns a baby crawling out of the room back
-  // into it sets another (animateOnscreen), the spins of state 45 turn it step by step (locomote), and the alignment
-  // of two actions whose headings differ adds the difference (alignWith). The prepared frames exist at turn 0 only, so
-  // the page turns the baby back to 0 before it shows one (pop), when the baby leaves the floor (stopDescent) and, on
-  // a page without the spins, where a plan turns the baby toward the player (faceUserFirst). Byte 0x7568, which keeps
-  // the rule from turning the baby again until state 31 starts again (turnedBack).
+  // into it sets another (animateOnscreen), the spins of state 45 turn it step by step (locomote), the hand, a drop and
+  // the places it is put on aim it (showHeld, aimTurn), and the alignment of two actions whose headings differ adds the
+  // difference (alignWith). The page turns the baby back to 0 when it enters or leaves a room (faceForward), on a page
+  // without the spins where a plan turns the baby toward the player (faceUserFirst), and before it shows a prepared
+  // frame, which exists at turn 0 only (showFrame). Byte 0x7568, which keeps the rule from turning the baby again until
+  // state 31 starts again (turnedBack).
   let turn = 0;
   let turnedBack = false;
-  // The rotation fudger at field 0x1d0 as far as the spins need it (aimFudger): its aim target, null while it does not
-  // aim (mode 0, Fudger::Reset, VA 0x4ae49d, which keeps the velocity), and `on` while the shown action's script has
-  // switched the aim on (enableFudgeAim1(0), the baby's byte 0x204 clear).
-  const rotation = {target: null, velocity: 0, top: 10, step: 10 / 3, on: false};
+  // The rotation fudger at field 0x1d0 (aimFudger): its aim target, null while it does not aim (mode 0, Fudger::Reset,
+  // VA 0x4ae49d, or a drift of 0, SetDriftTarget, VA 0x4ae644, which both keep the velocity), and `on` while the shown
+  // action's script or the baby's state has switched the aim on (enableFudgeAim1(0), the baby's byte 0x204 clear).
+  // `drift` is the tub's drift while the fudger drifts (bathCues), null otherwise.
+  const rotation = {target: null, velocity: 0, top: 10, step: 10 / 3, on: false, drift: null};
+  function aimTurn(target) {
+    // The update of a state that aims the baby's body: it switches the aim on and takes SetAimRate(400) (VA 0x4ae5f2).
+    // Its SetAimTarget puts the fudger back in aim mode, which ends a drift (VA 0x4ae505).
+    Object.assign(rotation, {target, top: 4, step: 4 / 3, on: true, drift: null});
+  }
+  // The roll fudger at field 0x288 (aimFudger), which leans the baby in the picture's plane: UpdateFudgers keeps its
+  // value in the ball state's roll (VA 0x4e5b6b), and the place shows it as its data-roll. InitBabySprite gives it
+  // SetDefaultAimRate(2000, 2, 90, 4), a top speed of 20 with half of that as the step and a lead of 4
+  // (VA 0x582f7c-0x582f9f). Its aim `target` is null while it does not aim, and `align` holds an alignment to 0.
+  const lean = {target: null, velocity: 0, top: 20, step: 10, lead: 4, align: null};
+  let roll = 0;
+  function alignLean() {
+    // BabySprite::NewState aligns a roll that is not 0 to 0 over 5 updates as the baby enters any state but the held
+    // one, 24 (SetupAlign(0) and AlignOverStepsGo(5), VA 0x5885fc, 0x588723-0x58873f). Each update adds a fifth of the
+    // way to a sum and moves the roll by the change of its whole part (DoFudgeModeAlign, VA 0x4aee60).
+    if (roll) lean.align = {by: normalizeTurn(-roll) / 5, sum: 0, left: 5};
+  }
+  function stepLean() {
+    // The roll's update in the pop of each frame, after the rotation's (UpdateFudgers, VA 0x4e5b6b).
+    const align = lean.align;
+    if (lean.target !== null) roll = aimFudger(lean, roll);
+    else if (align) {
+      const before = Math.trunc(align.sum);
+      align.sum += align.by;
+      roll = normalizeTurn(roll + Math.trunc(align.sum) - before);
+      if (--align.left === 0) lean.align = null;
+    }
+    if (roll !== shownRoll) {
+      shownRoll = roll;
+      roomPose.setAttribute("data-roll", String(roll));
+    }
+  }
+  let shownRoll = 0;
   // The turn the baby's place shows, its data-turn, which the place lacks until the turn first changes.
   let shownTurn = 0;
   function showTurn() {
@@ -1174,15 +1998,37 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     shownTurn = turn;
     roomPose.setAttribute("data-turn", String(turn));
   }
-  function stopDescent() {
-    if (descentTimer !== null) clock.clearTimeout(descentTimer);
-    descentTimer = null;
-    // Every frame off the floor is shown at turn 0 (turn), and a locomotion ends with the floor's state.
+  // The layers the place shows the baby with (babyz/live-drawing.md#the-layers): the frame of the layered action on
+  // slot 0, then the mouth's and the brows' (faceLayers), each as the pair that names the moves it adds to the frame
+  // shown, and "tears" for the tears' balls (babyz/live-drawing.md#the-tears). The place carries them as its
+  // data-layers for the module that draws the live frames (web/babyz/live-models.mjs). A page that holds no layer
+  // frames names the tears alone.
+  let shownLayers = "";
+  function showLayers() {
+    const layer = seat?.layer;
+    const layers = [layer?.pairs[layer.shown], ...faceLayers(baby.face), voice?.tears.shown && "tears"]
+      .filter(Boolean).join(" ");
+    if (layers === shownLayers) return;
+    shownLayers = layers;
+    roomPose.dataset.layers = layers;
+  }
+  function faceForward() {
     turn = 0;
     showTurn();
     Object.assign(rotation, {target: null, on: false});
-    // A baby that leaves the floor leaves the tickle's state too (leaveTickle).
+    // The page sets the baby upright at once too.
+    Object.assign(lean, {target: null, velocity: 0, align: null});
+    roll = 0;
+    if (shownRoll) roomPose.setAttribute("data-roll", String(shownRoll = 0));
+  }
+  function stopDescent() {
+    if (descentTimer !== null) clock.clearTimeout(descentTimer);
+    descentTimer = null;
+    // A baby that leaves the floor leaves the tickle's state, the play at an instrument and the suckle's state too
+    // (leaveTickle, leaveMusic, leaveSuckleSprite).
     leaveTickle();
+    leaveMusic();
+    leaveSuckleSprite();
     if (seat?.state === "suckle") {
       // State 46 left for the hand, or with the room, runs its exit as leaveSuckle does: the want and the cry, then the
       // bottle's foley.
@@ -1190,20 +2036,40 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       onFeeding?.("suckle-end");
     }
     // Leaving state 23 restores the spoon (RestoreSpoon through slot +0x654 on exit, 0x59e5d3).
-    if (seat?.state === "handfed" && seat.spoon) onFeeding?.("spoon-restore");
-    // The exits of the high chair's states, the crib's and sleep's free the baby to talk (0x5c5753, 0x58afbe,
-    // 0x59eaf6, 0x5c817e, 0x564c6d).
-    if (["seated", "suckle", "handfed", "crib", "sleep"].includes(seat?.state)) goals.free.talk = true;
+    if (seat?.state === "handfed" && seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
+    // The same exit shuts a mouth still open for food (shutOpenMouth). The page drops the chews with the seat, and
+    // with them the swallow that asks for the rest mouth (chew), so a baby lifted while it chews asks for it here.
+    if (seat?.state === "handfed") shutOpenMouth();
+    if (seat?.chews > 0) setAnimLayer(baby.face, 11);
+    // The exit of the state takes its emotion away, so the baby's next expression opens the eyes of one that slept
+    // (express). HandleCrying, which turns those of a crying baby sad in each update, does not run in the hand.
+    unfeel(seat?.emotion);
+    droppedAsleep = false;
+    if (voice?.cry) askEyes("sad");
+    // The exits of the high chair's states, the crib's, sleep's and the tub's free the baby to talk (0x5c5753,
+    // 0x58afbe, 0x59eaf6, 0x5c817e, 0x564c6d, 0x5c9451-0x5c945b).
+    if (["seated", "suckle", "handfed", "crib", "sleep", "bath"].includes(seat?.state)) goals.free.talk = true;
+    // Those of the bottle's state, the hand-feeding's, the crib's, sleep's and the drop onto a ledge turn its automatic
+    // look on (0x58afce, 0x59eb06, 0x5c816e, 0x564c5d, 0x5c35bb).
+    if (["suckle", "handfed", "crib", "sleep", "ledgedrop"].includes(seat?.state)) goals.free.look = 2;
     // Leaving state 3 turns automatic talking on and the look mode to 2, and a baby without its bubble suit that wears
     // no diaper gets a clean White Diaper (VA 0x5c4b75-0x5c4be6, ForceADiaperOnIfNeeded at VA 0x5975d7), whose
-    // ForceFlatClothingOn sets the status to 0 (VA 0x597b5c-0x597b79). The page's baby has no bubble suit.
+    // ForceFlatClothingOn sets the status to 0 (VA 0x597b5c-0x597b79).
     if (seat?.state === "table") {
+      // Its exit resets the roll fudger, which stops it where it is: the fudger has no target of its own
+      // (Fudger::Reset, VA 0x5c4c01, 0x4ae49d).
+      Object.assign(lean, {target: null, top: 20, step: 10});
       Object.assign(goals.free, {look: 2, talk: true});
-      if (!seat.wearing) changeDiaper(0);
+      const {diapered, suited} = clothes();
+      if (!suited && !diapered) {
+        clothes({need: true});
+        changeDiaper(0);
+      }
     }
     seat = null;
     tieToCrib(false);
-    drawTears();
+    drawParts();
+    showLayers();
   }
   function floorAt(x) {
     const column = Math.floor(x / Number(roomPose.dataset.floorCell));
@@ -1227,23 +2093,35 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(roomPose.getAttribute("transform")).map(Number);
     return [x + left - 5, y + top - 5, x + right + 5, y + bottom + 5];
   }
+  function showAndShift(id) {
+    // A new turn moves the model origin (showFrame).
+    const [dx, dy] = showFrame(id);
+    if (!dx && !dy) return;
+    const [x, y] = translation();
+    roomPose.setAttribute("transform", `translate(${x + dx} ${y + dy})`);
+  }
   function playFrames(prefix, done) {
     const first = doc.getElementById(prefix + "0");
     if (!first) return;
     if (clock.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       let index = 0;
       while (doc.getElementById(prefix + (index + 1))) index++;
-      roomPose.setAttribute("href", "#" + prefix + index);
+      showAndShift(prefix + index);
       if (done) descentTimer = clock.setTimeout(done, 30);
       return;
     }
     function advance(index, frame) {
       descentTimer = null;
-      roomPose.setAttribute("href", "#" + prefix + index);
+      if (rotation.on) look("user");
+      showAndShift(prefix + index);
       if (Number(frame.dataset.cueMask) & (1 << 24)) onCue?.();
       const next = doc.getElementById(prefix + (index + 1));
-      if (next) descentTimer = clock.setTimeout(() => advance(index + 1, next), 30);
-      else if (done) descentTimer = clock.setTimeout(done, 30);
+      if (next) {
+        descentTimer = clock.setTimeout(() => {
+          carriedUpdate();
+          advance(index + 1, next);
+        }, 30);
+      } else if (done) descentTimer = clock.setTimeout(done, 30);
     }
     advance(0, first);
   }
@@ -1253,6 +2131,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // same update (0x53d198-0x53d1e5). Resuming deletes the finished goal and draws a new one at once, whose plan
     // starts its first action (playScript).
     descentTimer = null;
+    carriedUpdate();
+    droppedAsleep = false;
+    // The page ends the landing's aim here (babyz/autonomous-play.md#the-turn-in-the-hand).
+    Object.assign(rotation, {target: null, on: false});
     // Where the pose view holds the reach, the floor's updates run the goals and take an offered toy.
     if (doc.getElementById("reach-0")) {
       enterFloor();
@@ -1269,8 +2151,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }, 30);
     }
   }
-  function playLanding() {
+  // The turn BabyStateDropped aims at from the landing on, which it draws as the hand lets the baby go (release).
+  let landingTurn = 0;
+  function playLanding(fell = false) {
+    // Every update of state 13 looks at the player, and every one after the fall aims the baby at the drawn turn (VA
+    // 0x53ca14-0x53cac0). The one that ends a fall pushes action 20 instead (0x53c9ca-0x53ca07), so that its first
+    // frame comes at the turn the baby fell with (babyz/autonomous-play.md#the-turn-in-the-hand).
+    aimTurn(landingTurn);
+    rotation.on = !fell;
+    if (fell) look("user");
     playFrames("landing-", resumeAfterLanding);
+    rotation.on = true;
   }
   function entered() {
     // The update after the entry action's last frame. Plan 10 plays the entry action and its follow-up in state 31,
@@ -1303,21 +2194,38 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The goal manager runs once in each of the baby's updates, which the shell counts (g_ShlGlobals + 0x67c), and its
   // plans start the page's states (babyz/autonomous-play.md#the-goal-manager). InitBabySprite adds goal 8 at
   // priority 99 (0x5862a2-0x58633e).
+  // BabySprite::AreWeAsleep (slot +0x418, VA 0x58e202): asleep in the crib or on the floor.
+  const areWeAsleep = () => Boolean(seat?.asleep && (seat.state === "crib" || seat.state === "sleep"));
   const goals = createGoalManager({
     frames: () => baby.ticks,
-    asleep: () => Boolean(seat?.asleep && (seat.state === "crib" || seat.state === "sleep")),
+    asleep: areWeAsleep,
     started: name => onResume?.(name),
     generate() {
       // GenerateNewGoal's search of context 3 over the goals the page has (goalsHere).
       searchAndAdd(goalsHere(3));
     },
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
-    reach: reachFor, reachFails, random, locomoteToCursor,
+    bathtub: enterBath, reach: reachFor, reachFails, random, locomoteToCursor,
+    // AddEmotion and DeleteEmotionByID for the emotions of plans 7, 28, 29 and 30 (babyz/live-drawing.md#the-emotions).
+    feel, unfeel,
     // The walk toward a toy (babyz/autonomous-play.md#walking-toward-a-toy): LocomoteToSprite1 with the toy, whether
     // the toy is still shown in the room, its size adjective, whether its draw point lies less than `margin` pixels
     // below the horizon there (IsSpriteAboveHorizon1 with no margin, VA 0x5d68ce), and whether its location lies above
     // the baby's.
     locomoteToSprite, toyThere,
+    // Step 1 of plan 11 (babyz/travel.md#arriving): a baby whose rectangle's left edge lies left of the room keeps the
+    // turn the plan drew, and the way in ends once that edge lies more than the drawn inset inside the room. It
+    // answers whether the baby is still on its way.
+    arriving() {
+      const arrival = seat?.arrival;
+      if (!arrival) return false;
+      const [shellLeft] = shellRect();
+      const [left] = drawRect();
+      if (left < shellLeft) turn = arrival.turn;
+      if (left <= shellLeft + arrival.inset) return true;
+      seat.arrival = null;
+      return false;
+    },
     toySize: toy => Number(toy.dataset.toySize),
     toyAboveHorizon(toy, margin) {
       const [x, y] = drawPoint(heldRect(toy));
@@ -1330,16 +2238,25 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     pickUp: pickUpSprite, swat: swatSprite, letGo,
     holding: toy => carried === toy,
     // The play with a held toy (babyz/toys.md#playing-with-the-toy): the sprite the baby holds, whether the page plays
-    // the hold, DropSprite1, and the draws of the point plan 27 may go to first. A toy the hand has taken is no longer
-    // held (carryToy).
+    // the hold, DropSprite1 with byte 0x760c set or clear, and the point plan 27 goes to first, with LocomoteToPoint2.
+    // A toy the hand has taken is no longer held (carryToy).
     heldSprite: () => carried && scene.dataset?.heldToy !== carried.id ? carried : null,
     playsHeld: () => holdsLive && seat?.state === "floor",
     drop: dropSprite,
     drawPlayPoint() {
       const [left, , right, bottom] = shellRect();
       const x = rand2(left + 100, right - 100, random);
-      rand2(floorAt(x) + 25, bottom - 100, random);
+      return [x, rand2(floorAt(x) + 25, bottom - 100, random)];
     },
+    locomoteToPoint,
+    // The throw and the bring (babyz/toys.md#throwing-the-toy): the hand's point, which the page takes for the
+    // cursor's draw point, whether it lies left of the baby's draw point, LocomoteToSprite1 with the cursor in
+    // locomotion mode 0, ThrowHeldSpriteAtSprite1 and WaitAndWatchSprite2.
+    handPoint,
+    handLeft: () => handPoint()[0] < drawPoint(drawRect())[0],
+    locomoteToHand: ({reach, tolerance}) => Boolean(handPoint()) &&
+      locomoteToSprite(null, {reach, tolerance, area: 1, sit: false, hand: true}),
+    throwHeld, watch: watchSprite,
     toyDistance(toy) {
       const [bx, by] = drawPoint(drawRect());
       const [tx, ty] = drawPoint(heldRect(toy));
@@ -1372,34 +2289,275 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     markCry() {
       setJustOccurred(voice.dramaThree, baby.ticks, DRAMA_THREE.period);
     },
+    // The reaction to clothes (PLANS[30]): SetJustOccured of drama variable 6, its sounds, the draw point of the room's
+    // mirror, its distance from the baby's, rounded, LookForward and the steps at the mirror.
+    markClothed() {
+      setJustOccurred(voice.dramaSix, baby.ticks, DRAMA_SIX.period);
+    },
+    clothesSound, goToMirror, admire,
+    mirror: () => mirror,
+    mirrorDistance() {
+      const [x, y] = drawPoint(drawRect());
+      return Math.round(Math.hypot(mirror[0] - x, mirror[1] - y));
+    },
+    lookForward: () => look("forward"),
     // Babble's vocalization: RequestBabyVocalization(token, 1) copies the babble's token, the action of its phoneme,
     // with drama variable 1 while no vocalization waits, and DumbDownVocalization draws for it (0x43530f, 0x434a5d,
-    // 0x568bd5-0x568be9). LookAtRandomPoint
-    // draws a point in the baby's draw rectangle and LookAtUserEarCock a head aim, an ear and their sides
-    // (ScriptSprite, 0x4db9f2, 0x4db896), and the page aims no head.
+    // 0x568bd5-0x568be9).
     vocalize(phoneme) {
       if (!voice || voice.token !== -1) return;
       voice.token = voice.babble[phoneme];
       voice.drama = 1;
       random();
     },
-    lookAtRandomPoint() {
-      random();
-      random();
+    // The plans' looks: LookAtRandomPoint, LookAtUser and LookAtUserEarCock, which opens the eyes wide (slots +0xfc,
+    // +0xf4 and +0xf8).
+    lookAtRandomPoint,
+    lookAtUser: () => look("user"),
+    lookAtUserEarCock,
+    // The reaction to music (PLANS[7], babyz/autonomous-play.md#reacting-to-music): LocomoteToSprite1 with the Record
+    // Player after ResetLocomoteVariables0 and a reach of 200, which goes to its drawn rectangle as to a toy's, the
+    // energy, brain value 0, and its SetVal. Its WaitAndWatchSprite2 is the throw's (watch).
+    goToSprite: sprite => locomoteToSprite(null, {reach: 200, tolerance: 128, area: 1, sit: false,
+                                                  point: drawPoint(sprite.rect), rect: sprite.rect}),
+    energy: () => energy(),
+    setEnergy: value => setCare({energy: value}),
+    // The play at an instrument (PLANS[26], babyz/autonomous-play.md#playing-music). Step 0 puts the baby's location
+    // sprite (field 0x53dc) at the instrument's location, its draw point (GetSpriteLocation1, slot +0x420), moved 100
+    // pixels toward the baby's side when that point lies less than 75 pixels below the baby's draw point, and 100
+    // pixels up, but at least 20 below the horizon there (slot +0x78 of the area, 0x571aa5-0x571b92). It resets the
+    // locomotion variables, makes the instrument the sprite the look follows on the way (field 0x4690, 0x571bf7), sets
+    // locomotion mode 9 and goes to that sprite with LocomoteToSprite1 (0x571be1-0x571c27). The page walks the same in
+    // modes 9 and 4 as in mode 0 (locomoteToSprite): mode 9 changes only how a crawling baby moves, and mode 4 fails
+    // the step for a baby that a dodge has linked to a sprite (field 0x5200), which the page does not keep.
+    goToInstrument(toy) {
+      const [x, y] = drawPoint(heldRect(toy)), [bx, by] = drawPoint(drawRect());
+      const px = by > y - 75 ? x + (bx >= x ? 100 : -100) : x;
+      return locomoteToPoint([px, Math.max(y - 100, floorAt(px) + 20)], {watch: [x, y]});
     },
-    lookAtUser() {},
-    lookAtUserEarCock() {
-      random();
-      rand2(10, 20, random);
-      rand2(0, 15, random);
-      random();
-      rand2(5, 10, random);
-    },
+    // How far the bottom of the baby's draw rectangle lies below the instrument's (slot +0x38, 0x571e97-0x571eb3).
+    bottomBelow: toy => drawRect()[3] - heldRect(toy)[3],
+    playMusic,
+    // The suckle (PLANS[37], babyz/illness.md#the-medicine-on-the-pages): brain values 3 and 4, whether the hand holds
+    // the sprite, IsLocomotionTargetReached with its second argument set, GetToyDistFromChrzMouth and SuckleSprite1.
+    brain: number => brain(number),
+    inHand: toy => scene.dataset?.heldToy === toy.id,
+    reached: (toy, move) => targetReached({...move, toy}, drawPoint(heldRect(toy)), true),
+    mouthDistance: toy => suckleDistances(toy).toy,
+    suckleSprite,
   });
   // The baby's update count, stored scripts and voice (createBabyState). A place bound without the pose view keeps
   // its own and hears every word.
   baby ??= createBabyState(doc, random, () => binding);
   const {voice, storedScripts} = baby;
+  // The baby shows its rest face from the start (showLayers).
+  showLayers();
+  // The baby's eyelids (babyz/live-drawing.md#the-eyelids), on a page whose pose view gives their colors. The eye
+  // routines of ScriptSprite aim them by an expression and a tired level, mostly GetTiredLevel's. The module that draws
+  // the live frames steps and draws them (web/babyz/live-models.mjs). Some states ask in each of their updates for what
+  // they asked before, so a request goes out only when it differs from the last one.
+  const drawsLids = Boolean(doc.getElementById("baby-eyes"));
+  function askEyes(expression, tired = tiredLevel(), now = false) {
+    const asked = `${expression} ${tired}`;
+    if (!drawsLids || asked === baby.eyes) return;
+    baby.eyes = asked;
+    doc.dispatchEvent(new CustomEvent("babyz-baby-eyes", {detail: {place: roomPose, expression, tired, now}}));
+  }
+  function aimLid(fudger, target) {
+    if (!drawsLids) return;
+    baby.eyes = "";
+    doc.dispatchEvent(new CustomEvent("babyz-baby-eyes", {detail: {place: roomPose, fudger, target}}));
+  }
+  // Where the baby looks (babyz/live-drawing.md#the-turn-of-the-head): the module that draws the live frames aims the
+  // head and the irises by the look the baby's state or script asks for and steps them with each frame shown
+  // (web/babyz/look.mjs, which lists the kinds). `headTurn` is the head's turn in the last frame shown (showFrame).
+  let headTurn = 0;
+  function look(kind, detail = {}) {
+    if (kind !== "aim") baby.follows = null;
+    doc.dispatchEvent?.(new CustomEvent("babyz-baby-look", {detail: {place: roomPose, kind, turn, ...detail}}));
+  }
+  function lookAtRandomPoint() {
+    look("point", {at: randomPoint(drawRect(), random)});
+  }
+  function lookAtUserEarCock() {
+    look("earCock", {aims: earCockAims(random)});
+    askEyes("wide");
+  }
+  function lookAt(toy) {
+    // LookAtSprite1 (slot +0x7f4, VA 0x52c47d): the look follows the middle of the toy's draw rectangle until another
+    // look replaces it. A toy that is gone leaves the head and the eyes their last aims.
+    look("follow", {at: () => inView(toy) ? drawPoint(heldRect(toy)) : null});
+    baby.follows = toy;
+  }
+  const inView = toy => !toy.closest?.('[display="none"]') && measurable(toy);
+  function pushed({event, toy, at, sprite}) {
+    // BabySprite::HandleEvents turns a baby free to look, as GetFreeToAutoLook answers (slot +0x510), toward the
+    // sprite of event 13 or 17 with LookAtSprite1 (VA 0x5308c6-0x53094a), whose look follows the sprite's draw point
+    // (babyz/rooms.md#the-outdoor-recordings).
+    if ((event === 13 || event === 17) && goals.free.look) {
+      if (toy) lookAt(toy);
+      else look("follow", {at: () => at});
+    }
+    // The Record Player sends itself as the event's sprite (web/babyz/records.mjs). Where the page plays the dance,
+    // event 17 about a sprite of toy type 47 calls EventMusic (slot +0x8b8, 0x530950-0x530987, 0x530f37), which
+    // deletes every goal of a baby awake whose active goal's priority lies below 100 (DeleteAllGoalsBeyondIndex(-1,
+    // 0), VA 0x5326a5-0x5326f8), and HandleEvents then searches the goals of context 0 (searchEventGoals,
+    // babyz/autonomous-play.md#reacting-to-music). The player's events have the empty sprite as their second sprite
+    // (VA 0x639615-0x639627, 0x639b3a-0x639b4e), so they do not count the baby as played with, which needs the cursor
+    // there (GotPlayedWith, slot +0x8cc, 0x53100b-0x531030). The Floor Piano and the Drum send themselves as well
+    // (web/babyz/intercom.mjs), and the page searches their events where it plays the music's goal 22. Their second
+    // sprite is the cursor, and the page leaves out GotPlayedWith and EventMusicalInstrument (slot +0x8bc,
+    // 0x530f3d-0x530f76), which counts the events from the hand for the jam (babyz/autonomous-play.md#playing-music).
+    // A plush, the Back Yard's DistantDog and a bubble send themselves too (web/babyz/intercom.mjs, back-yard.mjs and
+    // bubbles.mjs), and HandleEvents searches context 0 with their events as well. EventList::PushEvent lists an event
+    // only for a character whose host is an Area (VA 0x5a39ac-0x5a39d9), so the page searches theirs for a baby on the
+    // floor, where it draws the walk live that the play with a plush needs (babyz/autonomous-play.md#other-events).
+    const here = sprite?.type === 47 ? dances : sprite?.noisy > 0 ? playsMusic : walksLive && seat?.state === "floor";
+    if (!sprite || !here) return;
+    if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) goals.deleteAll(-1);
+    searchAndAdd(eventGoalsHere(event, sprite));
+  }
+  // The glance (babyz/live-drawing.md#the-glance), on a page that draws where the baby looks. `cursor` is the pointer's
+  // last event over the room (moveHeld).
+  let cursor = null;
+  // The flight of a toy thrown at the hand (throwSprite, fly).
+  let flight = null;
+  function handPoint() {
+    // The cursor's draw point, which the throw and the bring go to (babyz/toys.md#throwing-the-toy): the page takes the
+    // point of the pointer's last event over the room, and none before the pointer has moved there.
+    const at = cursor && pointerIn(cursor, roomPose.ownerSVGElement);
+    return at ? [Math.floor(at.x), Math.floor(at.y)] : null;
+  }
+  function carriedUpdate() {
+    // An update of the baby in the hand, in its fall or in its landing. A baby let go asleep keeps its eyes closed, as
+    // each update of state 13 asks (VA 0x53c8b9-0x53c8d6). A toy it threw flies on (fly).
+    faceUpdate();
+    attend();
+    fallTears();
+    fly();
+    if (droppedAsleep) askEyes("closed");
+  }
+  function faceUpdate() {
+    // The face's part of an update without a state of the floor, the chair, the crib or the table (seatUpdate).
+    express();
+    if (baby.face) stepFace(baby.face);
+    if (baby.emotions) stepEmotions(baby.emotions);
+    showLayers();
+  }
+  function feel(emotion, strength, {seconds = null, about = null, priority = 75} = {}) {
+    // AddEmotion for an emotion of some seconds at 14 updates each, or of one that stays (addEmotion).
+    const updates = seconds === null ? null : 14 * seconds;
+    return baby.emotions && addEmotion(baby.emotions, {emotion, about, priority, strength, updates});
+  }
+  function unfeel(token) {
+    if (baby.emotions && token) removeEmotion(baby.emotions, token);
+  }
+  // How long some emotions last, in seconds: rand2(2, 4) at a percentChance(50) and else rand2(3, 10).
+  const aWhile = () => percentChance(50) ? rand2(2, 4, random) : rand2(3, 10, random);
+  function express() {
+    // HandleFacialExpressions (slot +0x864, VA 0x52deef), which runs in each of the baby's updates after the blink:
+    // when the baby's expression is not the one its face shows, the brows, the mouth and the eyes get the layers of the
+    // new one. It waits while the mouth asks for the open mouth's loop or the bite's script (InSpecialFacialExpression,
+    // VA 0x52e3b5). The routines that ask for those forget the expression, so that the next one comes back to the face.
+    if (!baby.emotions) return;
+    const now = expressionOf(baby.emotions, Boolean(voice?.cry) || energy() < 10 || fullness() < 10);
+    if (baby.expression?.every((value, i) => value === now[i])) return;
+    if ([17, 18].some(type => asksForLayer(baby.face, type))) return;
+    baby.expression = now;
+    const [brows, eyes, mouth] = expressionLayers(now, tiredLevel(), random);
+    setAnimLayer(baby.face, brows);
+    askEyes(EYE_LAYERS[eyes], eyes === 24 ? 100 : tiredLevel());
+    setAnimLayer(baby.face, mouth);
+  }
+  // The toy in the hand that the glance of this update sent event 20 about (attend, heldToyEvent).
+  let heldEvent = null;
+  function attend() {
+    // HandleSocialAwareness (slot +0x790, VA 0x57f421), which runs in each of the baby's updates before its goals and
+    // its state. While the baby glances at something the routine returns until the glance has lasted its drawn span,
+    // unless the baby by then follows another sprite with its look (HasDiversionBeenOverriden, VA 0x57f3ca). Then it
+    // looks for something to notice, and a baby free to look around in mode 2 glances at it. Something noticed goes
+    // unnoticed until the drawn wait has passed, counted from that update.
+    const {attention} = baby;
+    attention.clock++;
+    heldEvent = null;
+    if (!drawsLids) return;
+    const {clock: tick, dropped, to} = attention;
+    attention.dropped = false;
+    if (to) {
+      const gone = to !== "player" && !inView(to), elsewhere = baby.follows && baby.follows !== to;
+      if (!gone && !elsewhere && tick - attention.noticed.get(to) <= attention.span) return;
+      // HandleSpriteDestroyed also ends the look at a toy that is gone (VA 0x55c0ae, 0x55c0f0).
+      if (gone && baby.follows === to) baby.follows = null;
+      divert(null);
+    }
+    const unnoticed = target => tick - (attention.noticed.get(target) ?? -1000) > attention.wait;
+    const near = ([x, y], margin) => {
+      const [left, top, right, bottom] = drawRect();
+      return x >= left - margin && x < right + margin && y >= top - margin && y < bottom + margin;
+    };
+    // The player, wherever the cursor is, at a percentChance(10), or with the cursor within 300 pixels of the baby's
+    // draw rectangle. The page takes the pointer's point for the cursor's rectangle.
+    let found = null;
+    if (unnoticed("player")) {
+      if (percentChance(10)) found = "player";
+      else if (cursor) {
+        const at = pointerIn(cursor, roomPose.ownerSVGElement);
+        if (at && near([at.x, at.y], 300)) found = "player";
+      }
+    }
+    if (!found) {
+      // Otherwise the first toy whose location lies within 150 pixels of that rectangle: of all toys in every 42nd
+      // update and in the one after the hand let the baby go, and else the toy in the hand in every 5th. The toys of
+      // the 42nd update alone have to be unnoticed. The original goes on to a toy whose word the baby cries about or
+      // wants, and the page's toys carry no word (VA 0x57f9a1-0x57fb30).
+      const all = dropped || baby.ticks % 42 === 0, carried = doc.getElementById(scene.dataset?.heldToy ?? "");
+      const toys = all ? shownToys() : baby.ticks % 5 === 0 && carried ? [carried] : [];
+      found = toys.find(
+        toy => inView(toy) && (!all || dropped || unnoticed(toy)) && near(drawPoint(heldRect(toy)), 150));
+      // The routine sends the toy it found to the baby as an event with the cursor as the second sprite (slot +0x410,
+      // 0x57fef9-0x57ff15): event 19 for the toys of the 42nd update, 21 in the update after the hand let the baby go,
+      // and 20 for the toy in the hand. For the toy in the hand it keeps the toy and the update, and sends nothing
+      // about that toy again for 70 updates (fields 0x984 and 0x974, 0x57fea5-0x57fef3, 0x57ff36). The page sends
+      // event 20 alone, about a toy that can suckle, the Medicine Dropper (heldToyEvent).
+      if (found && found === carried && !(attention.held === carried && tick - attention.heldAt < 70)) {
+        Object.assign(attention, {held: carried, heldAt: tick});
+        if (!all && carried.dataset.suckle !== undefined) heldEvent = carried;
+      }
+    }
+    if (found && goals.free.look === 2) divert(found);
+  }
+  function divert(target, earCock = false) {
+    // SetDivertedAttentionToSprite (slot +0x788, VA 0x57ed8f): a glance at the player, "player", or at a toy, or null
+    // for its end. The page leaves out the word that a baby may say about what it glances at at a percentChance(30),
+    // as the baby has to be sure of a word for it (VA 0x57f0e2-0x57f12c).
+    if (!drawsLids) return;
+    const {attention} = baby;
+    if (!target) {
+      // A baby in mode 2 that follows no sprite looks at the one it followed before the glance, or forward. One that
+      // glanced at a toy still follows it, so it goes on looking at the toy until something else asks for a look
+      // (babyz/bugs/original/a-glance-at-a-toy-does-not-end.md).
+      const {before} = attention;
+      attention.to = attention.before = null;
+      if (goals.free.look !== 2 || baby.follows) return;
+      if (before && inView(before)) lookAt(before);
+      else look("forward");
+      return;
+    }
+    if (!attention.to) attention.before = baby.follows;
+    attention.to = target;
+    attention.span = rand2(28, 56, random);
+    attention.noticed.set(target, attention.clock);
+    if (target !== "player") lookAt(target);
+    else if (earCock) lookAtUserEarCock();
+    else look("user");
+    attention.wait = 70 + rand2(-1, 4, random) * 14;
+  }
+  // The way the baby's face points: its turn plus its head's.
+  const faceTurn = () => normalizeTurn(turn + headTurn);
+  // A Kitchen without automatic speech can still play a sound requested during feeding. In the house it waits
+  // in the same token as the baby's other vocalizations.
+  const feedingVoice = [22, 24, 25, 109].every(action => doc.getElementById("layered-" + action));
+  const pendingVoice = voice ?? {token: -1};
   goals.begin(8, 99);
   function translation() {
     return /^translate\((\S+) (\S+)\)$/.exec(roomPose.getAttribute("transform")).slice(1).map(Number);
@@ -1447,14 +2605,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function resetStack() {
     // ResetStack(0, 5) keeps the rest of the action on screen and drops the actions queued after it.
     seat.queue = seat.queue.filter(entry => entry.action === seat.shown?.action);
+    // Feeding can interrupt a chair action on its very last frame, before the next pop sets its end state.
+    if (seat.state === "seated" && !seat.queue.length) seat.neutral = seat.shown.action.end;
   }
   // The idle goal's metascripts and the groups of the sitting actions they play (babyz/autonomous-play.md#metascripts),
   // and the group of each script of the actions the entry's follow-up plays (variants). The actions whose every script
   // the page holds take their script as a metascript does, and the baby keeps the script each played last
   // (createBabyState).
   const scripts = JSON.parse(doc.getElementById("baby-scripts")?.dataset.scripts ?? "null");
-  const playable = scripts && {...scripts.variants, ...scripts.actions};
-  const metascript = (action, variant) => ({program: {ops: scripts.actions[action][variant], pos: 0, loops: []}});
+  const chairScripts = JSON.parse(doc.getElementById("chair-scripts")?.dataset.scripts ?? "null");
+  const actions = {...scripts?.actions, ...chairScripts?.actions};
+  const variants = {...scripts?.variants, ...chairScripts?.variants};
+  const playable = {...variants, ...actions};
+  const metascript = (action, variant) => ({program: {ops: actions[action][variant], pos: 0, loops: []}});
+  // The groups of the actions that the changing table and the tub play as their own.
+  const placeActions = () => seat.state === "table" ? tableActions : seat.state === "bath" ? bathActions : null;
   function expand(plays) {
     // The plays of a metascript go before the rest of the queue. Each pushes a new list whose neutral state is the
     // script state, the end state of the action shown last (PushStackList, 0x4d69c8), and its action behind the
@@ -1467,23 +2632,31 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.neutral = seat.shown.action.end;
     for (const [action, variant] of plays) {
       const events = doc.getElementById(`events-${action}-${variant}`);
-      if (scripts.actions[action]) seat.queue.push(metascript(action, variant));
-      // On the changing table a metascript's actions play by the table's groups (pushTable).
-      else if (seat.state === "table" && tableActions[action]) push(tableActions[action][variant]);
+      if (actions[action]) seat.queue.push(metascript(action, variant));
+      // On the changing table and in the tub a metascript's actions play by their groups (pushTable, pushBath).
+      else if (placeActions()?.[action]) push(placeActions()[action][variant]);
       else if (action === 2) push(actionTwo(queuedEnd()));
-      else if (scripts.variants?.[action]) push(scripts.variants[action][variant], events);
+      else if (variants[action]) push(variants[action][variant], events);
       else if (scripts.frames[action]) push(scripts.frames[action], events);
     }
     seat.queue.push(...rest);
+  }
+  function scriptLook(kind, detail) {
+    // A script that looks at the player in this pop aims the head again after an alignment (alignWith).
+    if (kind === "scriptUser") seat.toUser = true;
+    look(kind, detail);
   }
   function nextEntry() {
     // The next frame of the queue. A metascript's commands run in the pop until it plays an action, whose frames go
     // before the rest of it, or ends.
     let entry = seat.queue.shift();
     while (entry?.program) {
-      const plays = runMetascript(entry.program, seat.state === "table" ? {...playable, ...tableActions} : playable,
+      const plays = runMetascript(entry.program, placeActions() ? {...playable, ...placeActions()} : playable,
                                   storedScripts, random,
-                                  voice && {canTalk, layered: (action, count) => pushLayered(String(action), count)});
+                                  (voice || seat.state === "seated") &&
+                                  {canTalk, layered: (action, count) => pushLayered(String(action), count)},
+                                  {ask: askEyes, aim: aimLid, look: scriptLook, room: shellRect,
+                                   cue: code => { seat.cues |= 1 << code; }});
       if (plays) {
         seat.queue.unshift(entry);
         expand(plays);
@@ -1502,13 +2675,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function begin(entry) {
     // The frame PopScript reads becomes the frame before the next. actionDone0 at the end of the action before it has
     // switched the rotation's aim off and cleared the pivot (byte 0x204, field 0x36e4, VA 0x4ddc5f), and a spin's
-    // commands before the frame switch the aim and set the pivot (push).
-    if (entry.action !== seat.shown?.action) {
+    // commands before the frame switch the aim and set the pivot (push). A state that emptied the queue as it started
+    // left no actionDone0 in it, so the aim it switched on turns the baby from its first frame.
+    if (seat.shown && entry.action !== seat.shown.action) {
       rotation.on = false;
       seat.pivot = null;
     }
     if (entry.aim !== undefined) rotation.on = entry.aim;
     if (entry.pivot !== undefined) seat.pivot = entry.pivot;
+    // The looks between an action's frames, lookForward0 and the fudgers of setFudgerTarget2, aim before the frame that
+    // follows them is shown.
+    for (const {dataset} of entry.events ?? []) {
+      if (dataset.look) scriptLook(dataset.look);
+      if (dataset.aim) aimFudgerOf({aim: aimLid, look}, ...dataset.aim.split(",").map(Number));
+    }
     seat.shown = entry;
   }
   function alignWith(entry) {
@@ -1520,9 +2700,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // without drawing it (web/babyz/live-models.mjs). A prepared frame exists at turn 0 only.
     const [last, first] = [seat.shown.id, entry.id].map(id => doc.getElementById(id).dataset);
     const from = glueOf(seat.shown.id);
+    // After a lookAtUser0 of the same pop a new turn aims the head back by it once more.
     if (last.heading !== undefined && first.heading !== undefined) {
       const apart = Number(first.heading) - Number(last.heading);
-      if (Math.abs(apart) > 6) turn = normalizeTurn(turn + apart);
+      if (Math.abs(apart) > 6) {
+        turn = normalizeTurn(turn + apart);
+        if (seat.toUser) look("aim", {fudger: 3, target: -turn});
+      }
     }
     if (first.liveFrame === undefined) turn = 0;
     else {
@@ -1544,6 +2728,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // aligned (animateOnscreen). The crib, the high chair, the changing table and the floor sleep show every frame:
     // their states place the baby after each pop, and their updates were not checked against a pop that reads on.
     seat.showed = false;
+    seat.toUser = false;
     // The cues of the frames this pop reads, which a state tests after it (ScriptSprite::IsCued).
     seat.cues = 0;
     let entry = nextEntry();
@@ -1551,11 +2736,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (seat.shown) seat.neutral = seat.shown.action.end;
       return true;
     }
-    // On the floor the frame rectangle before the pop, which the clipping measures the paws in, where the pose view
-    // gives the paws (moveWithFrame).
+    // On the floor the frame rectangle before the pop, which the clipping measures the paws in (moveWithFrame).
     const before = seat.state === "floor" ? seat.shown : null;
-    const rect = before && doc.getElementById(reduced() ? entry.action.last : entry.id).dataset.paws ? drawRect()
-      : null;
+    const rect = before && drawRect();
     let aligned = null;
     while (before && !seat.noAlign && doc.getElementById(entry.id).dataset.align !== undefined) {
       alignWith(entry);
@@ -1570,11 +2753,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const done = aligned === entry;
     const next = reduced() ? entry.action.last : entry.id;
     if (!done) begin(entry);
-    // ScriptSprite::UpdateFudgers moves the turn toward the rotation's aim in the pop of each frame shown while a
-    // spin's script has the aim on (VA 0x4e5b6b, aimFudger).
-    if (before && rotation.on && rotation.target !== null) turn = aimFudger(rotation, turn);
-    // A prepared frame exists at turn 0 only: the baby turns back to 0 before it shows one.
-    if (turn && doc.getElementById(next).dataset.liveFrame === undefined) turn = 0;
     // The points of the pivot ball and of the glue ball in the frame before, shown or read for the alignment, at that
     // frame's turn: showing a frame of the same group works its data out again (moveWithFrame).
     const pivot = before && !done && seat.pivot != null ? pivotPoint((aligned ?? before).id, seat.pivot) : null;
@@ -1604,7 +2782,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // of its slots, and playLayeredVocalAction3 resolves its count and pushes its action on the layer while the baby
     // can talk (0x4e5926-0x4e595a, 0x4de82e-0x4de86f).
     for (const event of entry.events ?? []) {
-      const {sound, layeredVocal, count} = event.dataset;
+      const {sound, layeredVocal, count, look: looks, aim} = event.dataset;
+      if (looks || aim) continue;
       if (sound) {
         onFeeding?.("script-sound", sound);
         continue;
@@ -1615,13 +2794,27 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
   }
   function showFrame(id) {
-    // Shows a frame of the script queue at the baby's turn. The module that draws the live frames
-    // (web/babyz/live-models.mjs) draws it as the event is sent, with its data at that turn, and answers how far a new
-    // turn moves the model origin. Without that module the turn stays 0 (animateOnscreen) and nothing moves.
+    // Shows a frame at the baby's turn, which ScriptSprite::UpdateFudgers moves toward the rotation's aim in the pop of
+    // each frame while the aim is on (VA 0x4e5b6b, aimFudger). A prepared frame exists at turn 0 only, so the baby
+    // turns back to 0 before it shows one. The module that draws the live frames (web/babyz/live-models.mjs) draws it
+    // as the event is sent, gives its group the data its balls have at that turn, which the group lacks before, and
+    // answers how far a new turn moves the model origin and how its head is turned. Without that module the turn stays
+    // 0 (animateOnscreen) and nothing moves. The place names the layers the frame is shown with before that
+    // (showLayers). The tears' balls come and go with a frame, as UpdateFudgers sets them in the pop of one
+    // (0x4e6f16-0x4e7023).
+    // A drift, which only the tub sets (bathCues), adds itself to the turn in each update whether the aim is on or
+    // not (Fudger::DoFudgeModeDrift, VA 0x4aedf2, as InternalUpdate calls it in mode 3, VA 0x4af28d).
+    if (rotation.target === null && rotation.drift && inTub()) turn = normalizeTurn(turn + rotation.drift);
+    else if (rotation.on && rotation.target !== null) turn = aimFudger(rotation, turn);
+    if (turn && doc.getElementById(id).dataset.liveFrame === undefined) turn = 0;
+    stepLean();
+    if (voice) voice.tears.shown = voice.tears.due;
     showTurn();
+    showLayers();
     roomPose.setAttribute("href", "#" + id);
     const detail = {place: roomPose, shift: [0, 0]};
     doc.dispatchEvent?.(new CustomEvent("babyz-baby-frame", {detail}));
+    headTurn = detail.head?.[0] ?? 0;
     return detail.shift;
   }
   function moveWithFrame(before, entry, old, shift, pivot, from) {
@@ -1646,7 +2839,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     } else if (shift?.[0] || shift?.[1]) {
       roomPose.setAttribute("transform", `translate(${x + shift[0]} ${y + shift[1]})`);
     }
-    if (old) clip(old);
+    if (doc.getElementById(shownId()).dataset.paws) clip(old);
   }
   function clip(old) {
     // ScriptSprite::DoLocationClipping (slot +0x150, VA 0x4e7031) after the move. While byte 0x51ec is set
@@ -1681,9 +2874,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     roomPose.setAttribute("transform", `translate(${x + dx} ${y + dy})`);
   }
   function align() {
-    // States 25 and 46 hold ball 70 on the seat after each pop (0x5c771a-0x5c77ef, 0x58b70a-0x58b7e0).
+    // States 23, 25 and 46 hold ball 70 on the seat after each pop (0x59f82f, 0x5c771a, 0x58b70a).
     const [bx, by] = pairOf(shownId(), "landingBall");
     roomPose.setAttribute("transform", `translate(${seatPoint[0] - bx} ${seatPoint[1] - by})`);
+    if (seat.state === "suckle") onFeeding?.("suckle-mouth", ballPoint("suckleBall"));
+    if (seat.state === "handfed" && seat.spoon && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
+    const held = doc.getElementById(scene.dataset.heldToy ?? "");
+    if (held?.dataset.hand && held.dataset.nippleBall && doc.getElementById("bottle-live")) turnBottle(held);
+    else seat.bottleAim = null;
+    if (held?.dataset.hand && held.dataset.mouthBall && doc.getElementById("spoon-live")) turnSpoon(held);
+    else seat.spoonAim = null;
   }
   function heldBottle() {
     const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
@@ -1700,7 +2900,112 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const length = ([ax, ay]) => Math.trunc(Math.hypot(ax - x - sx, ay - y - sy));
     return {hand: length(hand), toy: length([hand[0] + nx - hx, hand[1] + ny - hy])};
   }
-  const fullness = () => Number(doc.getElementById("baby-care")?.dataset.fullness ?? 50);
+  function suckleDistances(toy) {
+    // The same lengths for the Medicine Dropper, which the hand holds at its ball 4 and which measures from its tip,
+    // ball 0 (fields 0x452c and 0x4528): the page takes both points from the frame the dropper shows.
+    const [x, y] = translation();
+    const [sx, sy] = pairOf(shownId(), "suckleBall");
+    const [tx, ty] = toyTranslation(toy);
+    const frame = Array.from(toy.querySelectorAll("[data-toy-frame]"))
+      .find(image => image.getAttribute("display") !== "none");
+    const length = name => {
+      const [ax, ay] = frame.getAttribute(name).split(",").map(Number);
+      return Math.trunc(Math.hypot(tx + ax - x - sx, ty + ay - y - sy));
+    };
+    return {hand: length("data-hold"), toy: length("data-tip")};
+  }
+  // A standalone room may lack the Kitchen's fullness line or the Nursery's energy line. The storage panel
+  // carries the missing values so that every room starts from the same baby (babyz/storage.md).
+  const stored = doc.getElementById("babyz-storage")?.dataset;
+  const careLine = doc.getElementById("baby-care"), energyLine = doc.getElementById("baby-energy");
+  const food = careLine?.dataset ?? stored, rest = energyLine?.dataset ?? stored;
+  const fullness = () => Number(food?.fullness ?? 50);
+  const energy = () => Number(rest?.energy ?? 50);
+  // Without either, the baby is a new one, whose brain value 3 is 0 (PetzInfoPOD::PetzInfoPOD, VA 0x5fb7f8).
+  const brain3 = () => Number(rest?.brain3 ?? 0);
+  // GetTiredLevel (slot +0x9d8, VA 0x59872f): the larger of four times what the energy lacks to 25 and brain value 3.
+  const tiredLevel = () => Math.max(4 * Math.max(0, 25 - energy()), brain3());
+  // Brain values 4 to 6 go with brain value 3 (babyz/illness.md#on-the-pages).
+  const brain = number => Number(rest?.["brain" + number] ?? 0);
+  function setCare(changes) {
+    if (changes.energy !== undefined && rest) {
+      rest.energy = String(changes.energy);
+      if (energyLine) energyLine.textContent = `Energy: ${changes.energy}`;
+    }
+    if (changes.fullness !== undefined && food) {
+      food.fullness = String(changes.fullness);
+      if (careLine) careLine.textContent = `Fullness: ${changes.fullness}`;
+    }
+    for (const [name, number] of Object.entries(ILLNESS_BRAINS)) {
+      if (changes[name] !== undefined && rest) rest["brain" + number] = String(changes[name]);
+    }
+    onFeeding?.("care-fields", changes);
+  }
+  function driftCare() {
+    // XBrain::Update (VA 0x49339d-0x49340b). The type 2 brains, energy, fullness and the medicine, start with deadline
+    // 0, centre 0 and rate 30 (LoadBabyBiorhythms, 0x58bfab-0x58c0f6, 0x58c1fc-0x58c29d).
+    // Check the monotonic clock on the baby's updates. A late update still takes just one step.
+    const units = Math.floor((clock.performance?.now() ?? 0) / 17);
+    if (units <= baby.careDeadline) return;
+    baby.careDeadline = units + 30 * 60;
+    const changes = {};
+    if (rest && energy() > 0) changes.energy = energy() - 1;
+    if (food && fullness() > 0) changes.fullness = fullness() - 1;
+    if (rest && brain(4) > 0) changes.medicine = brain(4) - 1;
+    if (Object.keys(changes).length) setCare(changes);
+  }
+  // The illness and the chicken pox (babyz/illness.md#on-the-pages). Beside brain values 3 to 6, the sickness, the
+  // medicine, the illness and the chicken pox's level, the baby keeps whether it has caught the illness, the byte at
+  // PetzInfo + 0x95480, and which of its spots show (chickenPoxSpots), the sizes at PetzInfo + 0x95464. The storage
+  // keeps both and puts them on the line of the values (storage-page.mjs), and babyz-illness, detail {sick, spots},
+  // tells it and the live drawing of each change (live-models.mjs).
+  function loadIllness() {
+    // The page takes them up as it binds the baby. InitBabySprite then applies the level (0x585d21-0x585d6f), which
+    // the page does for a baby with a level or a spot that shows. For any other baby the call can only set the spots
+    // up, which the next pass of the biorhythms' block does (handleSickness).
+    if (baby.illness) return;
+    baby.illness = {sick: rest?.sick === "1", spots: /^[01]{17}$/.test(rest?.spots ?? "") ? rest.spots : null};
+    if (brain(6) === 0 && !baby.illness.spots?.includes("1")) return;
+    poxLevel(brain(6));
+    onFeeding?.("illness", {...baby.illness});
+  }
+  function poxLevel(level) {
+    // SetChickenPoxLevel over the garments the baby wears, which live-models.mjs answers. A page that does not draw
+    // the baby live knows only whether it wears its diaper. Answers whether the level is kept.
+    const worn = clothes();
+    const spots = chickenPoxSpots(level, baby.illness.spots, worn.kinds ?? (worn.diapered ? [1] : []), random);
+    if (spots === null) return false;
+    baby.illness.spots = spots;
+    return true;
+  }
+  function handleSickness() {
+    // HandleSickness (slot +0x9dc, VA 0x55ae2a), which the biorhythms' block calls first (0x55a5c0). The illness,
+    // value 5, counts up by 1 to 100 while the baby has caught it and down by 1 to 0 once it has not
+    // (0x55aeb3-0x55af1c). In the original it also starts when baby field 0x46f8, 0x46f0 or 0x46f4 is above 25,200
+    // (0x55ae63-0x55aeac), which none of them ever is (babyz/bugs/original/the-baby-never-falls-ill-while-it-plays.md),
+    // and the page leaves that test out.
+    const before = JSON.stringify(baby.illness), changes = {};
+    let ill = brain(5);
+    if (ill > 0) {
+      ill += baby.illness.sick && ill < 100 ? 1 : -1;
+      changes.illness = ill;
+    }
+    // The chicken pox's level goes up by 1 unless it is 0, 50 or 100 (0x55af4f-0x55af67), and the spots follow it
+    // (0x55af76).
+    let pox = brain(6);
+    if (pox !== 0 && pox !== 50 && pox !== 100) pox++;
+    if (poxLevel(pox) && pox !== brain(6)) changes.chickenPox = pox;
+    // The sickness, value 3, is the larger of the illness and twice the level's distance from 0 or 100, less half the
+    // medicine, value 4, and at least 0 (0x55af7c-0x55b074). The energy then stays at most 100 less the tired level,
+    // which is at least the sickness (GetTiredLevel, 0x55b09e-0x55b0f2).
+    let unwell = Math.max(Math.abs(ill), 2 * (pox > 50 ? 100 - pox : pox));
+    if (brain(4) > 0) unwell = Math.max(0, unwell - Math.trunc(brain(4) / 2));
+    if (unwell !== brain3()) changes.sickness = unwell;
+    const tired = Math.max(4 * Math.max(0, 25 - energy()), unwell);
+    if (energy() > 100 - tired) changes.energy = 100 - tired;
+    if (Object.keys(changes).length) setCare(changes);
+    if (JSON.stringify(baby.illness) !== before) onFeeding?.("illness", {...baby.illness});
+  }
   // The spoon (babyz/feeding.md#spoon-and-hand-feeding). Its element keeps its balls and draw rectangle relative to
   // its translation, and data-food while it carries a portion.
   const toyTranslation = toy => /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
@@ -1719,6 +3024,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
     const edible = toy?.dataset.edible !== undefined;
     const movable = seat.state === "floor" && Boolean(toy?.dataset.toyKind) && !edible;
+    if (seat.offered?.dataset.mouthBall && seat.offered !== toy) seat.offered = null;
     if (!toy?.dataset.mouthBall && !movable && !(edible && seat.state !== "floor")) {
       seat.offered = null;
       return;
@@ -1728,6 +3034,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else if (movable && seat.offered === toy && seat.ticks - seat.offeredAt > 13) testOffer(toy);
     else if (!seat.offered) Object.assign(seat, {offered: toy, offeredAt: seat.ticks});
   }
+  // Whether the page can measure a toy: one drawn from a filmstrip needs a frame that is shown.
+  const measurable = toy => Boolean(toy.dataset.drawRect) ||
+    Array.from(toy.querySelectorAll?.(toy.dataset.capacity ? "[data-food-frame]" : "[data-toy-frame]") ?? [])
+      .some(image => image.getAttribute("display") !== "none");
   function heldRect(toy) {
     // The draw rectangle of the held sprite: the spoon keeps its own relative to its translation, and a movable toy
     // has the rectangle of the frame it shows.
@@ -1736,7 +3046,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
       return [x + left, y + top, x + right, y + bottom];
     }
-    const frame = Array.from(toy.querySelectorAll("[data-toy-frame]"))
+    const frame = Array.from(toy.querySelectorAll(toy.dataset.capacity ? "[data-food-frame]" : "[data-toy-frame]"))
       .find(image => image.getAttribute("display") !== "none");
     const left = x + Number(frame.getAttribute("x")), top = y + Number(frame.getAttribute("y"));
     return [left, top, left + Number(frame.getAttribute("width")), top + Number(frame.getAttribute("height"))];
@@ -1751,6 +3061,66 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return {toy: length(spoonBall(spoon, "mouthBall")),
             hand: held ? length(spoon.dataset.hand.split(",").map(Number)) : Infinity, held};
   }
+  function handAim(toy, [x, y]) {
+    // AlignToPoints measures from the vertical (0x67c9cb-0x67ca28). Coincident targets keep the angle.
+    const [hx, hy] = toy.dataset.hand.split(",").map(Number);
+    const dx = hx - x, dy = hy - y;
+    const angle = Math.atan2(dx, dy) * 256 / (2 * Math.PI);
+    return {angle: angle < 0 ? -Math.round(-angle) : Math.round(angle),
+            distance: Math.min(1000, Math.round(Math.hypot(dx, dy)))};
+  }
+  function turnBottle(bottle) {
+    // ToySprite3D::CustomAlignToPointsOrientation sets the XY angle directly. The two other turns aim
+    // at the Milk Bottle's PreRoll and PreTilt, 64 and 12 (0x67d188-0x67d1d5, 0x69ffa9-0x69ffc3).
+    if (seat.bottleAim?.toy !== bottle) {
+      seat.bottleAim = {toy: bottle, roll: 64, preRoll: 0, preTilt: 0,
+                        turn: {top: 10, step: 10 / 3, velocity: 0, target: 0},
+                        tilt: {top: 10, step: 10 / 3, velocity: 0, target: 0}};
+    }
+    const aim = seat.bottleAim;
+    aim.preRoll = aimFudger(aim.turn, aim.preRoll);
+    aim.preTilt = aimFudger(aim.tilt, aim.preTilt);
+    const {angle, distance} = handAim(bottle, ballPoint("suckleBall"));
+    if (distance) aim.roll = angle;
+    if (distance || seat.state === "suckle") {
+      aim.turn.target = 64;
+      aim.tilt.target = 12;
+    }
+    onFeeding?.("bottle-turn", {roll: aim.roll, preRoll: aim.preRoll, preTilt: aim.preTilt, distance});
+  }
+  function turnSpoon(spoon) {
+    // RunUpdateTugging (0x67b037) aims at the mouth throughout a bite. Otherwise FindClosetSpriteToAimAt
+    // (0x63dbfb) compares the truncated distance from ball 4 to the mouth with rounded distances between the
+    // Spoon's draw point and each bowl's. The first nearest bowl wins a tie with the baby.
+    let target = ballPoint("suckleBall");
+    if (!(seat.state === "handfed" && seat.inMouth && seat.spoon === spoon)) {
+      const [x, y] = drawPoint(heldRect(spoon));
+      let nearest = spoonDistances(spoon).toy + 1;
+      for (const food of doc.querySelectorAll("[data-capacity]")) {
+        if (food.getAttribute("display") === "none" || food.dataset.held) continue;
+        const point = drawPoint(heldRect(food));
+        const distance = Math.round(Math.hypot(point[0] - x, point[1] - y));
+        if (distance < nearest) {
+          nearest = distance;
+          target = point;
+        }
+      }
+    }
+    // The toy pops its frame before setting the next targets. The two angle fudgers start with rate 1000.
+    if (seat.spoonAim?.toy !== spoon) seat.spoonAim = null;
+    const aim = seat.spoonAim ??= {toy: spoon, yaw: 0, rotationYZ: 0, turn: {top: 10, step: 10 / 3, velocity: 0, target: 0},
+                                  tilt: {top: 10, step: 10 / 3, velocity: 0, target: 0}};
+    aim.yaw = aimFudger(aim.turn, aim.yaw);
+    aim.rotationYZ = aimFudger(aim.tilt, aim.rotationYZ);
+    const {angle, distance} = handAim(spoon, target);
+    if (distance) {
+      // The Spoon adds a quarter turn, negates the folded angle and aims the YZ rotation at a fifth
+      // of it (0x63d7f3-0x63d868).
+      aim.turn.target = -normalizeTurn(angle + 64);
+      aim.tilt.target = Math.trunc(aim.turn.target / 5);
+    }
+    onFeeding?.("spoon-turn", {yaw: aim.yaw, rotationYZ: aim.rotationYZ, distance});
+  }
   function feederDistance(feeder) {
     // Without a spoon state 23 measures from the feeder's draw point to the suckle ball and truncates the length, and
     // takes 0 while the cursor is the feeder (0x59e5d3).
@@ -1760,25 +3130,40 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [px, py] = drawPoint(heldRect(feeder));
     return Math.trunc(Math.hypot(px - x - sx, py - y - sy));
   }
-  function startLayer(name, variant = 0, count = 1) {
+  function pushLayered(name, count) {
     // PushLayeredScript plays an action on the baby's layer. The page shows its first frame in the update that pushes
-    // it, then one frame each update, and plays a soundPlay command's slots with the frame that follows it. It draws
-    // none of the layer's frames. A vocal action holds a frame count for each script, each of its sounds names its
-    // script, and its sounds go out as the baby's voice.
+    // it, then one frame each update, and plays a soundPlay command's slots with the frame that follows it. The place
+    // names each frame for the module that draws the live frames (showLayers), and a prepared frame is shown without
+    // it. Each script holds its frame count and sounds. A vocal action's sounds go out as the baby's voice.
     //
     // While layered frames remain, PushLayeredAction (0x4d8927) appends the new script to the layer's stack through
     // PushScript (0x4d9e77), so it plays after them, and the new action and its count replace the layer's own at
     // 0x3414 and 0x3428: the earlier action's plays still to come are lost.
     const node = doc.getElementById("layered-" + name);
+    if (count < 1 || !node) return;
+    // The script comes from ScriptRand (0x4d89e4), which the page draws for an action with several scripts.
+    const lengths = node.dataset.frames.split(",");
+    const variant = lengths.length > 1 ? (random() >> 2) % lengths.length : 0;
     const type = node.dataset.voice === undefined ? "script-sound" : "baby-voice";
-    const kept = layerLeft() > 0 ? seat.layer : null;
+    // The two bites use layer 4 (0x5a01de, 0x5a030d). Their sound-only scripts play independently of the
+    // voice and chews on layer 0.
+    const bite = name === "bite" || name === "hand-bite";
+    const kept = !bite && layerLeft() > 0 ? seat.layer : null;
     const start = kept ? kept.frames : 0;
     const sounds = Array.from(node.children)
       .filter(child => child.dataset.script === undefined || Number(child.dataset.script) === variant)
       .map(child => [start + Number(child.dataset.layerFrame), child.dataset.sound, type]);
-    const frames = start + Number(node.dataset.frames.split(",")[variant]);
-    seat.layer = kept ? {...kept, name, count, frames, sounds: [...kept.sounds, ...sounds]}
-      : {name, count, frames, shown: 0, sounds};
+    const frames = start + Number(lengths[variant]);
+    if (bite && !frames) {
+      for (const [, slots, kind] of sounds) onFeeding?.(kind, slots);
+      return;
+    }
+    // Where the page holds the script's frames, data-poses, the layer keeps each frame's pair at its place in the
+    // stack for the drawing (layerPairs, showLayers).
+    const pairs = Array.from({length: start}, (_, at) => kept.pairs[at] ?? null)
+      .concat(layerPairs(node.dataset.poses?.split(";")[variant] ?? ""));
+    seat.layer = kept ? {...kept, name, count, frames, sounds: [...kept.sounds, ...sounds], pairs}
+      : {name, count, frames, shown: 0, sounds, pairs};
     if (!kept) layerSounds();
   }
   function layerSounds() {
@@ -1796,26 +3181,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.layer = null;
     if (count > 1) pushLayered(name, count - 1);
   }
-  function pushLayered(name, count) {
-    // PushLayeredAction(action, -1, count, 0, -1) (0x4d8927): a count below 1 pushes nothing, and the script comes from
-    // ScriptRand, which the page draws from its generator for an action of several scripts.
-    const node = doc.getElementById("layered-" + name);
-    if (count < 1 || !node) return;
-    const variants = node.dataset.frames.split(",").length;
-    startLayer(name, variants > 1 ? (random() >> 2) % variants : 0, count);
-  }
   // ScriptSprite::GetLayeredFramesRemaining(0).
   const layerLeft = () => seat.layer ? seat.layer.frames - seat.layer.shown - 1 : 0;
   function chew() {
-    // HandleVocalization (0x4340a4-0x43416f): while chews remain and no layered frame is left, a 90 percent draw
-    // chews once, with action 341 while chews remain and action 342 at the last, which swallows the Food Blob as a
-    // meal through BabyJustAteSomething.
+    // HandleVocalization (0x4340a4-0x43416f): while chews remain and no layered frame is left, a 90 percent draw chews
+    // once, with action 341 while chews remain and action 342 at the last, which swallows the Food Blob as a meal
+    // through BabyJustAteSomething. The swallow asks for the rest mouth, layer 11 (0x434137-0x434141), and the next
+    // update puts the baby's expression back on its face, which the bite cleared (express).
     if (!(seat.chews > 0) || layerLeft() > 0 || (random() >> 2) % 100 >= 90) return;
     if (--seat.chews > 0) {
-      startLayer("chew");
+      pushLayered("chew", 1);
       return;
     }
-    startLayer("swallow");
+    pushLayered("swallow", 1);
+    setAnimLayer(baby.face, 11);
     onFeeding?.("meal", {flavor: seat.flavor});
   }
   // GetCanIDoVocalScripts (0x4357b2): no layered frame left, or the baby not free to talk.
@@ -1826,8 +3205,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // takes the baby's freedom to talk (babyz/autonomous-play.md#the-voice-off-the-floor). A crying baby whose byte
     // 0x54b8 is clear cries instead (HandleCrying, slot +0x5e4, 0x43417d-0x43419d). Only the word of a cry's concept
     // sets that byte, and the page's baby says no word, so it stays clear (handleCrying).
-    if (!voice || seat.chews > 0) return;
-    if (voice.cry) {
+    if (seat.chews > 0) return;
+    if (voice?.cry) {
       handleCrying();
       return;
     }
@@ -1835,13 +3214,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (PushLayeredScript, slot +0x8ec), marks the drama variable it names (SetJustOccured, 0x43430c-0x434328), and
     // the talk wait starts again: rand2(20, 50) at a percentChance(80), else rand2(100, 150) (0x4341ab-0x4341cd,
     // 0x4342ed-0x434387).
-    if (voice.token !== -1) {
-      if (layerLeft() > 0) return;
-      pushLayered(String(voice.token), 1);
-      if (voice.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
-      voice.token = -1;
-      voice.drama = -1;
-      voice.wait = (random() >> 2) % 100 < 80 ? rand2(20, 50, random) : rand2(100, 150, random);
+    if (pendingVoice.token !== -1) {
+      // RunUpdate handles the voice before state 23 runs (0x5880d4, 0x5881df). On the page the state has already
+      // run, so its new request waits for the next update.
+      if (seat.eatingSoundAt === baby.ticks || layerLeft() > 0) return;
+      pushLayered(String(pendingVoice.token), 1);
+      if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
+      pendingVoice.token = -1;
+      pendingVoice.drama = -1;
+      pendingVoice.wait = (random() >> 2) % 100 < 80 ? rand2(20, 50, random) : rand2(100, 150, random);
       return;
     }
     // Free to talk, the baby counts the talk wait down, and when it runs out (0x43439a-0x4343e5) it may choose a new
@@ -1852,7 +3233,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 0x74e8 is never cleared, so the baby says its last sound again each time the wait runs out. The page leaves out
     // the sound about a sprite, which needs the baby's words for the toys' concepts, and says nothing while the active
     // goal has one.
-    if (!goals.free.talk || --voice.wait >= 1 || goals.active().sprite) return;
+    if (!voice || !goals.free.talk || --voice.wait >= 1 || goals.active().sprite) return;
     if ((random() >> 2) % 100 < 3) {
       random();
       voice.said = babySound(random);
@@ -1883,19 +3264,29 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // IncrementSoothed(1), then action 111 while drama variable 1's urgency is 100, and otherwise a curious sound,
     // PickFrom5(22, 22, 22, 22, 25) (GetACuriousSound, 0x43584c), which the baby asks for free to look around
     // (0x59a030-0x59a109). The shh of concept 7 soothes the baby three times (IncrementSoothed(3), 0x59a3f2-0x59a402).
-    // The page leaves out the look at the sprite at 0x53fc (SetDivertedAttentionToSprite) and its draws.
+    // A baby free to look around first glances at the player with its head cocked, each time with such a sound
+    // (0x59a0ef, 0x59a38a).
     if (concept === -2 || concept === 0 || concept === 2) {
       if (percentChance(25)) soothe(1);
       const urgency = urgencyOfOccurring(voice.dramaOne, baby.ticks, DRAMA_ONE.period, DRAMA_ONE.low, DRAMA_ONE.high,
                                          random);
       const action = urgency === 100 ? 111 : [22, 22, 22, 22, 25][(random() >> 2) % 5];
-      if (goals.free.look) requestSound(action);
+      if (goals.free.look) {
+        divert("player", true);
+        requestSound(action);
+      }
     } else if (concept === 3) {
       soothe(1);
-      if (goals.free.look) requestSound([24, 24, 24, 26][(random() >> 2) % 4]);
+      if (goals.free.look) {
+        divert("player", true);
+        requestSound([24, 24, 24, 26][(random() >> 2) % 4]);
+      }
     } else if (concept === 4) {
       disciplined();
-      if (!mayStart && goals.free.look) requestSound(112);
+      if (!mayStart && goals.free.look) {
+        divert("player", true);
+        requestSound(112);
+      }
     } else if (concept === 7) soothe(3);
   }
   // AlpoSprite::percentChance (0x4113d0), and GetSecondsSinceFrame, which counts 14 shell frames a second (0x5d69f0).
@@ -1911,18 +3302,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // DecrementSoothed(3) takes three from the soothed count, at least 0, and clears its frame (0x52f6ce), and the
     // count of times told no rises (0x5cf5b8), which only InitBabySprite clears (0x585645). LearnByReinforcement, which
     // it calls twice, does nothing (0x5cfd9e). Up to the second no at a percentChance(90), and at any no at a
-    // percentChance(10), the baby only draws rand2(3, 5) for an emotion (0x5cf8b4-0x5cf907). Otherwise a
+    // percentChance(10), the baby only gets emotion 7 for rand2(3, 5) seconds (0x5cf8b4-0x5cf96c). Otherwise a
     // percentChance(75) starts a cry about the cursor's concept, which the AlpoSprite constructor sets to -1 and no
-    // routine changes for the cursor (0x5cfa3b-0x5cfa8a, 0x63f187), and else it draws rand2(2, 4) at a
-    // percentChance(50) or rand2(3, 10) for an emotion (0x5cfaaf-0x5cfae6). The page keeps no emotions, and leaves
-    // out the look at the sprite at 0x53fc after the first emotion and its draws.
+    // routine changes for the cursor (0x5cfa3b-0x5cfa8a, 0x63f187), and else it gets emotion 2 for a while
+    // (0x5cfaaf-0x5cfb59). Both have strength 25, and the second is about the player. After the first one a baby free
+    // to look around glances at the player (0x5cfa30).
     voice.soothed = Math.max(0, voice.soothed - 3);
     voice.soothedAt = -Infinity;
     voice.disciplined++;
-    if ((voice.disciplined <= 2 && percentChance(90)) || percentChance(10)) rand2(3, 5, random);
-    else if (percentChance(75)) setCryingStage(0);
-    else if (percentChance(50)) rand2(2, 4, random);
-    else rand2(3, 10, random);
+    if ((voice.disciplined <= 2 && percentChance(90)) || percentChance(10)) {
+      feel(7, 25, {seconds: rand2(3, 5, random)});
+      if (goals.free.look) divert("player");
+    } else if (percentChance(75)) setCryingStage(0);
+    else feel(2, 25, {seconds: aWhile(), about: "player"});
   }
   function setCryingStage(stage, concept = -1) {
     // SetCryingStage (slot +0x878, 0x52ec68) for stage 0 about a concept, or -1. The shell's byte 0x2b, which the page
@@ -1930,42 +3322,106 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // baby, on the floor or in the high chair. Stage 0 starts a cry only for a baby that does not cry: sub-stage 0 from
     // this frame, the concept the cry is about (0x54b0), a sound chance of 100, no sound and no play, the tears and the
     // eyes cleared, the frame of its last word at 0 and the soothed count at 0 (0x52ed01-0x52edcb). Clearing the tears'
-    // aim, level and byte does not size their balls again, so tears still drying from an earlier cry stay as they are
-    // until the tears next well up (babyz/bugs/original/a-new-cry-keeps-the-tears-of-the-last-one.md). Stage 0 also
-    // adds emotion 1 at strength 100 for a cry about a concept above 0 and 50 otherwise (0x52eddd-0x52ede8, 0x52ee62),
-    // and stage -1 removes it (0x52efab), which the page leaves out. The page sends babyz-crying-stage when the stage
-    // changes.
+    // aim, level and byte leaves their balls, so tears still drying from an earlier cry stay until tears have next
+    // welled up and dried (babyz/bugs/original/a-new-cry-keeps-the-tears-of-the-last-one.md). Stage 0 also
+    // adds emotion 1 at priority 100 and strength 50 (0x52eddd-0x52ede8, 0x52ee62), and stage -1 takes it away
+    // (0x52efab), with which the baby's expression changes and opens its eyes again (express). The page sends
+    // babyz-crying-stage when the stage changes.
     if (stage === 0 && !voice.cry) {
       voice.cry = {sub: 0, start: baby.ticks, concept, chance: 100, sound: -1, plays: 0, wordAt: -Infinity, shed: false,
-                   closed: false};
+                   closed: false, emotion: feel(1, 50, {priority: 100})};
       Object.assign(voice.tears, {aim: 0, level: 0, up: false});
       voice.soothed = 0;
-    } else if (stage === -1 && voice.cry) voice.cry = null;
-    else return;
+    } else if (stage === -1 && voice.cry) {
+      unfeel(voice.cry.emotion);
+      voice.cry = null;
+    } else return;
     onFeeding?.("crying-stage", {stage});
   }
   function tearsWellUp(on) {
-    // TearsWellUp (slot +0x5f4, 0x52f857): the tears aim at 100 or 0 and their level moves 10 toward it at each call,
-    // which sizes the six tear balls by it. Tears that start to well up are up (byte 0x54c5) until their level is back
-    // at 0. The page draws the tears of the level their balls were sized at (drawTears).
+    // TearsWellUp (slot +0x5f4, 0x52f857): the tears aim at 100 or 0 and their level moves 10 toward it at each call.
+    // Tears that start to well up are up (byte 0x54c5) until their level is back at 0. Their six balls are due for the
+    // same time: the routine sets the balls' two fudgers to 100 as the tears start and to 0 as the level is back at 0,
+    // and the next frame shown takes the balls up or drops them (showFrame). It writes new sizes for the balls at each
+    // level, but only the first ones, of level 10, are ever used (babyz/live-drawing.md#the-tears).
     const tears = voice.tears;
     const welling = on && tears.aim === 0;
     if (welling) tears.aim = 100;
     else if (!on && tears.aim === 100) tears.aim = 0;
     tears.level += Math.sign(tears.aim - tears.level) * 10;
-    tears.drawn = tears.level;
-    if (welling) tears.up = true;
-    else if (tears.level === 0) tears.up = false;
+    if (welling) tears.up = tears.due = true;
+    else if (tears.level === 0) tears.up = tears.due = false;
+  }
+  // The falling tears (babyz/live-drawing.md#the-falling-tears): two sprites, Sprite_Tears, one beside each eyeball,
+  // universal balls 0xb and 0xc, which are balls 35 and 36 (MapFromUBall's table at VA 0x794694). A sprite shows a
+  // burst of six frames, the first of them in two updates. `next` is the frame its next update shows, 6 after the last
+  // and -1 for a sprite that shows nothing, `shown` the frame it shows, `at` how far that lies from the frame's own
+  // place and `start` the update the burst started in.
+  const fallingTears = doc.getElementById("tear-left-0") ? ["left", "right"].map(side => ({side, next: -1, shown: 0,
+    hidden: false, at: [0, 0], start: 0, use: null})) : [];
+  function fallTears(tears = fallingTears) {
+    // Sprite_Tears::RunUpdate (VA 0x5c1ea3): the next frame comes at the same distance from its own place
+    // (UpdateFilmstripAndRect, VA 0x641db8), and the update after the last one sends the sprite away.
+    // Host::RunUpdate runs the sprites from the front to the back (VA 0x5e39e5), as the last drawing put them in order,
+    // so the tears in front of the baby fall before its update and the hidden ones after it (seatUpdate).
+    for (const tear of tears) {
+      if (tear.next === 6) dryTear(tear);
+      if (tear.next < 0) continue;
+      tear.shown = tear.next++;
+      showTear(tear);
+    }
+  }
+  function dryTear(tear) {
+    tear.next = -1;
+    tear.use?.setAttribute("display", "none");
+  }
+  function shedTears() {
+    // ShedTears (slot +0x5f0, VA 0x52f71e) and Sprite_Tears::Animate (VA 0x5c1f3e), the left eye's first. A burst
+    // starts at a percentChance(25) once the last one has shown its six frames. A face turned 46 or more away from
+    // that eye's side starts none while the sprite shows nothing. The middle of a burst's frame goes 10 pixels beside
+    // the eyeball, SetDrawPoint (VA 0x641f9e), and a burst whose eye turned away is drawn behind the baby (SetZFix).
+    const angle = faceTurn();
+    for (const tear of fallingTears) {
+      const left = tear.side === "left", hidden = left ? angle <= -46 : angle >= 46;
+      if ((tear.next < 0 || tear.next === 6) && percentChance(25) && !(hidden && tear.next < 0)) {
+        Object.assign(tear, {next: 0, shown: 0, at: [0, 0], start: baby.ticks});
+      }
+      if (tear.next < 0) continue;
+      const [x, y] = translation(), [, bx, by] = hitBalls(shownId()).find(([ball]) => ball === (left ? 35 : 36));
+      const [l, t, r, b] = tearRect(tear), [dx, dy] = tear.at;
+      const middle = (low, high, move) => Math.trunc((low + high + 2 * move) / 2);
+      tear.at = [dx + x + bx + (left ? 10 : -10) - middle(l, r, dx), dy + y + by - middle(t, b, dy)];
+      tear.hidden = hidden;
+      showTear(tear);
+    }
+  }
+  const tearRect = ({side, shown}) =>
+    doc.getElementById(`tear-${side}-${shown}`).dataset.rect.split(",").map(Number);
+  function showTear(tear) {
+    // The baby in the high chair is drawn inside the chair, whose picture then covers the tears.
+    if (!tear.use) {
+      tear.use = doc.createElementNS(roomPose.namespaceURI, "use");
+      tear.use.setAttribute("data-baby-tear", tear.side);
+      tear.use.setAttribute("pointer-events", "none");
+    }
+    tear.use.setAttribute("href", `#tear-${tear.side}-${tear.shown}`);
+    tear.use.setAttribute("transform", `translate(${tear.at.join(" ")})`);
+    if (tear.hidden) roomPose.before(tear.use);
+    else roomPose.after(tear.use);
+    if (inChair()) tear.use.setAttribute("display", "none");
+    else tear.use.removeAttribute("display");
   }
   function handleCrying() {
     // HandleCrying (slot +0x5e4, 0x52efbe), in each update of a crying baby
     // (babyz/autonomous-play.md#a-crying-babys-voice). A soothed count above 9 moves the cry to sub-stage 4. Tears that
     // are up and not shed (ShedTears, slot +0x5f0, byte 0x54c4) dry at a percentChance(2), and otherwise follow their
-    // aim. The eyes then close or turn sad by the last draw of the sound choice (slots +0x114, +0x11c), which the page
-    // does not draw: it draws no eyelids.
+    // aim. The eyes then close or turn sad by the last draw of the sound choice (slots +0x114, +0x11c). The crib's
+    // state and sleep's, which the original runs after it, ask for their own in each update, and those stand.
     const cry = voice.cry;
     if (voice.soothed > 9 && cry.sub !== 4) cry.sub = 4;
+    if (cry.shed) shedTears();
     if (voice.tears.up) tearsWellUp(!cry.shed && percentChance(2) ? false : voice.tears.aim === 100);
+    if (seat.state !== "crib" && seat.state !== "sleep") askEyes(cry.closed ? "closed" : "sad");
     // The sound waits until no layered frame is left (0x52f0cf), which stops the tears' shedding, a percentChance of
     // the sound chance passes and the last word lies at least 3 seconds back (0x52f10e-0x52f13c). A touch of the hand,
     // field 0x7454 less than 3 seconds back (0x52f16a), hurries the sub-stages (babyz/autonomous-play.md#tickling).
@@ -2003,6 +3459,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       } else if ((cry.plays > 1 && percentChance(50)) || touched) {
         Object.assign(cry, {sound: percentChance(80) ? 105 : 107, plays: 0, shed: true});
         eyes = 100;
+        shedTears();
         tearsWellUp(true);
       }
       if (cry.sound !== 105 && cry.sound !== 107) cry.sound = percentChance(80) ? 106 : 112;
@@ -2044,9 +3501,40 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function requestSound(action) {
     // RequestBabyVocalization(int, 1) and (BabySoundType, 1) (0x434cc7, 0x434d05) set the action and drama variable 1
     // only while no vocalization waits.
-    if (voice.token !== -1) return;
-    voice.token = action;
-    voice.drama = 1;
+    if (pendingVoice.token !== -1) return;
+    pendingVoice.token = action;
+    pendingVoice.drama = 1;
+  }
+  function blinked(detail) {
+    // What CharacterSprite::HandleBlinkingHiccupingBurping (VA 0x5d87ae) asks for with a blink, through
+    // RequestBabyVocalization(type, 1) (slot +0x5b8, 0x434d05). `detail` names the blink, "closed" as it shuts the lids
+    // or "opened" as it opens them, and holds the count of updates it drew to its next step, which a yawn and the
+    // hiccups change. The test of slot +0x1c that comes first always passes for a baby (0x5d882d, 0x5d89ab), and the
+    // screen saver's, which the pages do not have, is left out (0x5d8a31).
+    if (detail.blink === "closed") {
+      // A yawn at a percentChance of brain value 3 for a baby awake (0x5d89f1-0x5d8a1e): type 3, action 481, at
+      // percentChance(80), which puts the blink's next step rand2(10, 30) updates away, and otherwise type 15, action
+      // 482, rand2(2, 4) x 14 away (0x5d8a65-0x5d8acb). The count holds even when another vocalization waits.
+      if (areWeAsleep() || !percentChance(brain3())) return;
+      const long = !percentChance(80);
+      requestSound(long ? 482 : 481);
+      detail.countdown = long ? rand2(2, 4, random) * 14 : rand2(10, 30, random);
+    } else if (!baby.hiccups) {
+      // A burp, type 2, action 350, for a baby fuller than 97 at percentChance(10), awake (0x5d88fd-0x5d8941).
+      if (fullness() > 97 && percentChance(10) && !areWeAsleep()) requestSound(350);
+    } else {
+      // A hiccup, type 9, action 353, then twice the count at percentChance(50), and the hiccups end at
+      // percentChance(5) or for a baby asleep (0x5d8858-0x5d88ca).
+      requestSound(353);
+      if (percentChance(50)) detail.countdown *= 2;
+      if (percentChance(5) || areWeAsleep()) baby.hiccups = false;
+    }
+  }
+  function clothesSound() {
+    // The reaction to clothes asks for sound type PickFrom3(11, 5, 18) (0x4f8f9a): a laugh, which GetALaugh draws with
+    // PickFrom4(26, 26, 26, 24) while no vocalization waits (0x435884, 0x434e27), or action 23 or 111.
+    const action = [0, 23, 111][(random() >> 2) % 3];
+    if (pendingVoice.token === -1) requestSound(action || [26, 26, 26, 24][(random() >> 2) % 4]);
   }
   function voiceRecognition() {
     // HandleVoiceRec pushes event 42 while the level is 3 or more, more than 28 frames after the last one (VA
@@ -2079,8 +3567,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const release = pairOf(frameId, "landingBall");
     seat = {state: "drop", queue: [], neutral: null, shown: null, release, ticks: 0, offered: null, chews: 0,
             layer: null, glide: descentPositions(translation(), [seatPoint[0] - release[0], seatPoint[1] - release[1]], 18)};
+    // Each update of state 12 aims the baby, from the turn it was held with, at GetSitAlignAngle, 30 for the first
+    // chair, before it pops action 435, and the state looks at the player as it starts (0x560450, 0x5c3ee7-0x5c3f26,
+    // 0x5c406a-0x5c40aa).
+    aimTurn(CHAIR_TURN);
+    look("user");
     push("chair-drop-");
     pop();
+    // MoveAlpoInside puts the baby in the chair as state 12 starts (0x5c3dfa-0x5c3e09), so the first frame of the drop
+    // is drawn around the tray already.
+    drawParts();
     descentTimer = clock.setTimeout(seatUpdate, 30);
     return true;
   }
@@ -2097,12 +3593,72 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function enterSeated() {
     // Plan 15's first step calls Highchair1, which keeps the rest of the current action and enters state 25
-    // (0x52c16f). Its entry pushes action 433 and draws rand2(30, 500) for a later test (0x5c556e-0x5c571f).
+    // (0x52c16f). Its entry looks at the player, pushes action 433 and draws rand2(30, 500) for a later test
+    // (0x5c556e-0x5c571f).
+    //
+    // The step first turns the automatic look off (0x56dcd8).
     resetStack();
+    goals.free.look = 0;
     seat.state = "seated";
     seat.counter = 0;
+    seat.wantsOut = false;
+    seat.trayLook = false;
+    look("user");
     push("chair-sit-");
-    random();
+    seat.wait = rand2(30, 500, random);
+  }
+  function trayToys() {
+    // During a drag the old slot is kept for cancellation. The toy in the hand no longer occupies it.
+    return scene.dataset.chairTray ? Array.from(scene.querySelectorAll("[data-chair-slot]"))
+      .filter(toy => !toy.dataset.held).sort((a, b) => Number(a.dataset.chairSlot) - Number(b.dataset.chairSlot)) : [];
+  }
+  function completedInChair() {
+    // Each occupied place of the tray gets a 10 percent chance in order, and the baby looks at the toy of the first
+    // that wins. If none wins, a previous tray target raises the chance of looking elsewhere from 50 to 90 percent: at
+    // the player at 70 percent, else at a random point (VA 0x5c6b86-0x5c6fa8).
+    const chosen = trayToys().find(() => percentChance(10));
+    if (chosen) {
+      seat.trayLook = true;
+      lookAt(chosen);
+    } else if (percentChance(seat.trayLook ? 90 : 50)) {
+      seat.trayLook = false;
+      if (percentChance(70)) look("user");
+      else lookAtRandomPoint();
+    }
+    // State 25 chooses an empty-handed action before testing its wait or the time since the last cry. Once the
+    // baby wants out, it can replace the choice with metascript 631 (VA 0x5c7254-0x5c73e5).
+    const action = percentChance(seat.wantsOut ? 50 : 30) ? 438 : percentChance(90) ? 433 : 436;
+    if (seat.counter > seat.wait * 14 || (seat.lastCry > 0 && seat.ticks - seat.lastCry < 30 * 14)) {
+      seat.wantsOut = true;
+    }
+    const cry = seat.wantsOut && actions[631] && percentChance(75);
+    if (seat.wantsOut) goals.free.talk = !cry;
+    feelInPlace(cry);
+    if (cry) {
+      seat.lastCry = seat.ticks;
+      seat.queue.push(metascript(631, (random() >> 2) % actions[631].length));
+    } else {
+      const groups = variants[action];
+      push(groups[groups.length > 1 ? (random() >> 2) % groups.length : 0]);
+    }
+  }
+  function feelInPlace(cries) {
+    // At a completed action of the high chair's state 25, of the crib's state 26 for a baby awake and of the changing
+    // table's state 3 the last emotion of the state goes. A baby that cries with the state's metascript then gets one
+    // of strength rand2(1, 30), emotion 2 at a 50 percent chance and else 1. Any other gets emotion 0 of strength
+    // rand2(1, 100) at a 75 percent chance (VA 0x5c7409-0x5c753c, 0x5c8ab5-0x5c8c07, 0x5c5043-0x5c5192). It stays until
+    // the next completed action or the state's exit. The answer is whether the baby got one, as the tub asks.
+    unfeel(seat.emotion);
+    seat.emotion = null;
+    if (!cries && !percentChance(75)) return false;
+    const strength = rand2(1, cries ? 30 : 100, random);
+    seat.emotion = feel(cries ? percentChance(50) ? 2 : 1 : 0, strength);
+    return true;
+  }
+  function leavePlace() {
+    // The exit of state 25 for the bottle or the spoon takes its emotion away (0x5c5766).
+    unfeel(seat.emotion);
+    seat.emotion = null;
   }
   function seated() {
     // State 25 ends after its third update while the cursor holds a bottle whose ball 3 lies within 20 of the suckle
@@ -2112,15 +3668,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const toy = heldBottle();
     if (toy && seat.counter > 3 && Number(toy.dataset.medicine) <= 0 && distances(toy).toy < 20) {
       // SuckleSprite1 keeps the rest of the current action (0x52d1c9). State 46 hides the bottle's ball 3 and
-      // pushes action 62 (0x58adf2-0x58ae9f). Its entry then ends a cry: a cry about the bottle's concept first gets
-      // what it cries about (GotWhatIAmCryingAbout, 0x58af0f-0x58af35), and every path ends with
-      // SetCryingStage(-1, -1) (0x58af92-0x58af9e). Without such a cry the entry clears a want of the bottle
-      // (GotWhatICurrentlyWant, 0x58af66-0x58af8c), which the page does not keep (leaveSuckle).
+      // pushes action 62 (0x58adf2-0x58ae9f). Its entry looks at the cursor's sprite, the player (0x58aee0), and then
+      // ends a cry: a cry about the bottle's concept first gets what it cries about (GotWhatIAmCryingAbout,
+      // 0x58af0f-0x58af35), and every path ends with SetCryingStage(-1, -1) (0x58af92-0x58af9e). Without such a cry the
+      // entry clears a want of the bottle (GotWhatICurrentlyWant, 0x58af66-0x58af8c), which the page does not keep
+      // (leaveSuckle). It also turns the automatic look off (0x58aeca).
       resetStack();
+      leavePlace();
+      goals.free.look = 0;
       seat.state = "suckle";
       seat.count = 0;
       seat.action = "suckle-a-";
       seat.toy = toy;
+      look("user");
       onFeeding?.("suckle-start");
       push("suckle-a-");
       if (voice) setCryingStage(-1);
@@ -2134,7 +3694,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       enterHandFed();
       return;
     }
-    pop();
+    if (pop() && chairScripts) {
+      completedInChair();
+      pop();
+    } else if (seat.cues & (1 << 6)) {
+      // State 25 calls the chair's SetUsed on cue 6 (0x5c62a3-0x5c62c0). After a feeding handoff the rest
+      // of this action still plays, but its new state no longer taps the tray.
+      // SetUsed tests each toy independently before playing the tray sound (0x62c28b-0x62c394).
+      for (const toy of trayToys()) if (percentChance(75)) toy.dispatchEvent(new Event("babyz-chair-tap"));
+      onFeeding?.("chair-tray");
+    }
     align();
   }
   function enterHandFed() {
@@ -2142,32 +3711,65 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x56da73-0x56da8e). HandFed1 keeps the rest of the current action and enters state 23 (0x52c093), whose entry
     // keeps the spoon and pushes action 433 in a chair (0x59e5d3). A treat, edible 100, takes the same steps, and the
     // state keeps it as the sprite that feeds the baby, field 0x540c, with no spoon at 0x537c. The entry takes the
-    // baby's freedom to talk (0x59e947), which its exit gives back (0x59eaf6).
+    // baby's freedom to talk (0x59e947) and its automatic look (0x59e957), which its exit gives back (0x59eaf6,
+    // 0x59eb06), and looks at that sprite (0x59e97d).
     resetStack();
-    goals.free.talk = false;
+    leavePlace();
+    Object.assign(goals.free, {look: 0, talk: false});
     seat.state = "handfed";
     seat.spoon = seat.offered.dataset.mouthBall ? seat.offered : null;
     seat.feeder = seat.offered;
     seat.mouthOpen = false;
+    seat.refusing = false;
     seat.inMouth = false;
+    seat.speechWait = 0;
     seat.waited = 0;
     push("chair-sit-");
+    lookAt(seat.feeder);
     handFed();
+  }
+  function shutOpenMouth() {
+    // The exit of state 23 asks for the rest mouth, layer 11, while the mouth's token still asks for the open mouth's
+    // loop, and then for normal eyes (0x59eaa5-0x59ead8, 0x59eb23).
+    if (asksForLayer(baby.face, 18)) setAnimLayer(baby.face, 11);
+    askEyes("normal");
   }
   function leaveHandFed() {
     // Plan 15 goes back to step 0 after state 23 whatever its status (0x56daa5, 0x56dac7, 0x56dae9), and leaving the
     // state restores the spoon.
-    if (seat.spoon) onFeeding?.("spoon-restore");
-    goals.free.talk = true;
+    if (seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
+    shutOpenMouth();
+    Object.assign(goals.free, {look: 2, talk: true});
     enterSeated();
     seated();
   }
   function openMouth(food, near, full) {
     // PossiblyOpenMouthForFood (0x59f906) opens the mouth for a spoon with food closer than 100 while the baby does not
-    // chew, a full baby only on every 14th update at a 10 percent chance. The page draws no face layer.
+    // chew, a full baby only on every 14th update at a 10 percent chance. It asks for the open mouth's layer 18 and,
+    // for a food the baby does not hate, as every food is on the page, the brows' layer 3 (0x59fa3a-0x59fa68). Its
+    // third layer, 19, asks for normal eyes.
     if (!food || seat.chews > 0 || seat.mouthOpen || near > 99) return;
     if (full && (seat.ticks % 14 || (random() >> 2) % 100 >= 10)) return;
+    // The check for action 463 follows the full baby's opening draw (0x59f9b6).
+    if (seat.refusing) return;
     seat.mouthOpen = true;
+    setAnimLayer(baby.face, 18);
+    setAnimLayer(baby.face, 3);
+    askEyes("normal");
+    baby.expression = null;
+  }
+  function eatingSound() {
+    // DoEatingTalkingAndSound (0x59fab0) counts only updates with a shut, empty mouth. The page's baby has no
+    // learned food word or dislike. A spoon or treat picks kind 4 or 8, the cursor after a treat picks 4, 10 or 10.
+    // RequestBabyVocalization (0x434d05) draws the action only if no request waits (babyz/feeding.md).
+    if (!feedingVoice || seat.mouthOpen || seat.inMouth || --seat.speechWait > 0) return;
+    const kind = seat.feeder ? [4, 8][(random() >> 2) % 2] : [4, 10, 10][(random() >> 2) % 3];
+    if (pendingVoice.token === -1) {
+      if (kind === 4) requestSound([22, 22, 22, 22, 25][(random() >> 2) % 5]);
+      else requestSound(kind === 8 ? 109 : genericBabySound(random));
+      seat.eatingSoundAt = baby.ticks;
+    }
+    seat.speechWait = rand2(2, 5, random) * 14;
   }
   function chompDown(food, near) {
     // PossiblyChompDownOnFood (0x59ff67) bites a spoon with food closer than 10 to the open mouth (0x5a001a). It
@@ -2179,14 +3781,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // adjective 7 (0x5a0440-0x5a0490). The feeder is deleted (0x5a04c1), the hand lets go of it (0x5a04d6-0x5a051c) and
     // the cursor becomes the feeder (0x5a067c), so no food is left to measure.
     if (!food || !seat.mouthOpen || near >= 10) return;
+    // PushScript selects the script of 464 before the chew count. Its loops and looks run only after 443
+    // (0x5a0071, 0x5a017f, 0x4d8cbe). The basic chair has just the first script's repeats.
+    const later = actions[464] && metascript(464, (random() >> 2) % actions[464].length);
     seat.chews = 3 + (random() >> 2) % 5 + 1;
-    random();
+    // The bite asks for the mouth's layer 17 and forgets the expression before either bite's branch
+    // (0x5a0197-0x5a01ad).
+    setAnimLayer(baby.face, 17);
+    baby.expression = null;
     if (seat.spoon) {
-      onFeeding?.("spoon-bite");
-      startLayer("bite");
+      onFeeding?.("spoon-bite", {toy: seat.spoon.id});
+      pushLayered("bite", 1);
       seat.flavor = SPOONFUL_FLAVOR;
     } else {
-      startLayer("hand-bite");
+      pushLayered("hand-bite", 1);
       seat.flavor = Number(seat.feeder.dataset.flavor);
       onFeeding?.("treat-eaten", {toy: seat.feeder.id});
       seat.feeder = null;
@@ -2194,9 +3802,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
       baby.tickleLock = true;
     }
+    if (percentChance(80)) askEyes("closed"); // After the layer's choice (0x5a0adf).
     seat.queue = [];
     push("spoon-bite-");
-    for (let repeat = 1 + (random() >> 2) % 3; repeat > 0; repeat--) push("chair-sit-");
+    if (later) seat.queue.push(later);
+    else for (let repeat = 1 + (random() >> 2) % 3; repeat > 0; repeat--) push("chair-sit-");
     seat.mouthOpen = false;
     seat.inMouth = true;
     seat.waited = 0;
@@ -2204,18 +3814,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function spoonInMouth(near, hand, held) {
     // DoSpoonFoodInMouth (0x5a0b59) restores the spoon when its 15 updates run out, or at once when the hand is more
-    // than 200 from the mouth or lets the spoon go. The open mouth closes for a spoon 201 or more away. Without a spoon
-    // only the 15 updates end the bite.
+    // than 200 from the mouth or lets the spoon go. The open mouth closes for a spoon 201 or more away, with the rest
+    // mouth's layer 11, and the expression is forgotten (0x5a0cbc-0x5a0cdd). Without a spoon only the 15 updates end
+    // the bite.
     if (seat.inMouth && (--seat.returnIn < 1 || (seat.spoon && (hand > 200 || !held)))) {
       seat.inMouth = false;
-      if (seat.spoon) onFeeding?.("spoon-restore");
+      if (seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
     }
-    if (seat.mouthOpen && near >= 201) seat.mouthOpen = false;
+    if (seat.mouthOpen && near >= 201) {
+      seat.mouthOpen = false;
+      setAnimLayer(baby.face, 11);
+      baby.expression = null;
+    }
   }
   function handFed() {
     // State 23's update (0x59e5d3): without chews left it counts its updates and ends with status 4 after more than 140
-    // in a chair (0x59f223-0x59f24e). Otherwise the mouth, bite and spoon routines run before the pop. Talking and
-    // PossiblyVomitOrThrowFood are not played.
+    // in a chair (0x59f223-0x59f24e). Otherwise the mouth, voice, bite and spoon routines run before the pop.
+    // The page leaves out PossiblyVomitOrThrowFood.
     const spoon = seat.spoon;
     const {toy: near, hand, held} = spoon ? spoonDistances(spoon) : {toy: feederDistance(seat.feeder)};
     const food = spoon ? Boolean(spoon.dataset.food) : Boolean(seat.feeder);
@@ -2224,37 +3839,63 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     openMouth(food, near, fullness() > 95);
+    eatingSound();
     chompDown(food, near);
     spoonInMouth(near, hand, held);
     if (!pop()) {
       align();
       return;
     }
-    // At a completed action: an open mouth with nothing offered ends the state with status 3, LookAtSprite1 draws its
-    // 75 percent chance, and a full baby ends it by the full rule. The page pushes action 433 again: the choice of
-    // action 463 for a full baby tests IsSpriteInFrontOfMyFace (0x58db95), which needs the baby's facing.
+    // At a completed action: an open mouth with nothing offered ends the state with status 3. The baby looks at what
+    // feeds it at a 75 percent chance, and otherwise at the player. With the cursor as the feeder it looks only at a 50
+    // percent chance, at the player at 70 percent and else at a random point (0x59f500-0x59f5e7). The eyes open again
+    // (0x59f60a), and a full baby can end the state by the full rule.
     if (seat.mouthOpen && !seat.offered) {
       leaveHandFed();
       return;
     }
-    random();
-    if (handFedFullChance(fullness(), TRAIT_ZERO, random)) {
+    if (percentChance(75) && seat.feeder) lookAt(seat.feeder);
+    else if (seat.feeder) look("user");
+    else if (percentChance(50)) {
+      if (percentChance(70)) look("user");
+      else lookAtRandomPoint();
+    }
+    askEyes("normal");
+    const level = fullness();
+    if (handFedFullChance(level, TRAIT_ZERO, random)) {
       leaveHandFed();
       return;
     }
-    push("chair-sit-");
+    // With no hated food, the first draw needs fullness over 95. The second needs a shut mouth. Only then does
+    // state 23 rule out the cursor and test the feeder's location against the face (0x59f688-0x59f753).
+    seat.refusing = actions[463] && level > 95 && percentChance(50) && !seat.mouthOpen && percentChance(50) &&
+      seat.feeder && inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(seat.feeder)), faceTurn());
+    if (seat.refusing) {
+      seat.queue.push(metascript(463, (random() >> 2) % actions[463].length));
+      // After pushing the script a baby with no layered frames left requests a sound and resets the eating
+      // voice's wait (0x59f77f-0x59f7cc). The request can play from the following update.
+      if (layerLeft() < 1) {
+        const sound = refusalSound(random);
+        if (pendingVoice.token === -1) {
+          requestSound(sound);
+          seat.eatingSoundAt = baby.ticks;
+        }
+        seat.speechWait = rand2(2, 5, random) * 14;
+      }
+    } else push("chair-sit-");
     pop();
     align();
   }
-  function wantBottleAgain() {
-    // The exit of state 46 frees the baby to talk (0x58afbe). A baby below fullness 10, or below 30 at a
-    // percentChance(30), wants the bottle again and cries for it: SetWhatICurrentlyWant (slot +0x608, 0x52fbd0) with
-    // strength 100 and SetCryingStage(0, the bottle's concept) (0x58b0cd-0x58b186). The want, field 0x74cc, is read
-    // by the seek for a wanted sprite, by plan 29 for a sprite of the wanted concept and by HandleBiorhythms, which
-    // forgets it, and none of them plays on the page, so the page keeps no want (babyz/feeding.md#the-bottle-and-the-cry).
-    goals.free.talk = true;
+  function wantBottleAgain(concept = BOTTLE_CONCEPT) {
+    // The exit of state 46 frees the baby to talk and to look around (0x58afbe, 0x58afce). A baby below fullness 10, or
+    // below 30 at a percentChance(30), wants the sprite again and cries for it: SetWhatICurrentlyWant (slot +0x608,
+    // 0x52fbd0) with strength 100 and SetCryingStage(0, the sprite's concept, slot +0x240), 108 for the bottle and -1
+    // for the dropper (0x58b0cd-0x58b186). The want, field 0x74cc, is read by the seek for a wanted sprite, by plan 29
+    // for a sprite of the wanted concept and by HandleBiorhythms, which forgets it, and none of them plays on the page,
+    // so the page keeps no want (babyz/feeding.md#the-bottle-and-the-cry).
+    Object.assign(goals.free, {look: 2, talk: true});
     const level = fullness();
-    if ((level < 10 || (level < 30 && percentChance(30))) && voice) setCryingStage(0, BOTTLE_CONCEPT);
+    if ((level < 10 || (level < 30 && percentChance(30))) && voice) setCryingStage(0, concept);
   }
   function leaveSuckle() {
     // Plan 15 goes back to its first step (0x56db9c). After the exit's want and cry the bottle plays foley 5 and shows
@@ -2286,8 +3927,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         leaveSuckle();
         return;
       }
-      // EyesClosed at 20 percent, otherwise EyesNormal (0x58b60c-0x58b651). The page draws no eyelids.
-      random();
+      // EyesClosed at 20 percent, otherwise EyesNormal (0x58b60c-0x58b651).
+      askEyes(percentChance(20) ? "closed" : "normal");
     }
     seat.action = nextSuckleAction(seat.action, random);
     push(seat.action);
@@ -2297,30 +3938,54 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The Nursery's crib and sleep (babyz/sleep.md) and the Clothes Closet's changing table
   // (babyz/clothing.md#the-changing-table-on-the-pages). The tall ledges of the room's table and couch list that the page
   // plays, where the pose view holds their frames: the crib's three places and the changing table, each with the bounds
-  // that hold ball 70 when the hand lets the baby go, the sit point it glides to and the ledge's goal, 15 or 3
+  // that hold ball 70 when the hand lets the baby go, the sit point it glides to, the turn it sits at and the ledge's
+  // goal, 15 or 3
   // (Area_Nursery::RealInitArea, Nursery module RVA 0x1a29-0x1c58, and Area_ClothesCloset::RealInitArea, Clothes Closet
   // module RVA 0x26f4-0x2778). The changing table's actions come with the groups that play each of them.
   const tableActions = JSON.parse(doc.getElementById("table-actions")?.dataset.actions ?? "null");
+  // The Clothes Closet's tub (babyz/clothing.md#the-bath-on-the-pages): the groups that play the bath's actions, and
+  // the tub's sit point, which the scene names where the pose view holds them.
+  const bathActions = JSON.parse(doc.getElementById("bath-actions")?.dataset.actions ?? "null");
+  const tubSeat = bathActions && scene.dataset?.bathtub?.split(",").map(Number);
+  // The tub's slosh: the number of frames of its front's SloshSmall, SloshInMid and SloshBig groups, which the slosh
+  // states 0, 1 and 2 play, and the update that started the slosh that plays, or null.
+  const sloshFrames = (scene.dataset?.bathtubSlosh ?? "").split(",").filter(Boolean).map(Number);
+  const slosh = {started: null, state: 0};
+  function startSlosh(low, high) {
+    // Each start keeps the slosh state rand2(low, high) when no slosh plays and restarts the count (BathTub RVA
+    // 0x2350-0x2363, 0x20b7-0x20d7). Draw, which Oberon::Run calls once after each update, shows the frame of the count
+    // and counts on, and stops the slosh once the count passes the group's number of frames (RVA 0x3034-0x305b). So a
+    // slosh started in one update still plays in as many updates after it as its group has frames.
+    if (slosh.started !== null && baby.ticks - slosh.started <= sloshFrames[slosh.state]) return;
+    slosh.started = baby.ticks;
+    slosh.state = rand2(low, high, random);
+  }
+  // The tub's own update (tubAlways, tubUpdate), which the page runs where the scene names the tub's draw rectangle:
+  // the frames of the drip's group, where the page holds them, the updates the tub has counted since the baby went in
+  // (field 0x45a4), and the drip, with the update in which its own update takes its first frame and its draw point,
+  // or null.
+  const tubRect = scene.dataset?.bathtubRect?.split(",").map(Number);
+  const dripFrames = tubRect ? Number(scene.dataset.bathtubDrip ?? 0) : 0;
+  const tub = {updates: 0, drip: null};
+  // The tub drips, byte 0x45a8, until the drip's update after its last frame deletes it and clears the byte
+  // (Sprite_Big_Drip::RunUpdate, BathTub RVA 0x1509-0x1539).
+  const dripping = () => tub.drip !== null && baby.ticks - tub.drip.started <= dripFrames;
+  function startDrip(started) {
+    // on_start_dripping sets the byte and makes a Sprite_Big_Drip, whose initialize draws its place: rand2(left,
+    // right) of the tub's draw rectangle across, and 55 pixels below the rectangle's top, less the square of the
+    // distance from the rectangle's middle over 500 (BathTub RVA 0x1e30, 0x13ae-0x141b). It plays no sound.
+    if (!dripFrames) return;
+    const [left, top, right] = tubRect, x = rand2(left, right, random);
+    tub.drip = {started, at: [x, top + 55 - Math.trunc((x - Math.trunc((left + right) / 2)) ** 2 / 500)]};
+  }
   const ledgeList = (places, goal) => (places ?? "").split(";").filter(Boolean).map(ledge => {
-    const [left, top, right, bottom, x, y] = ledge.split(",").map(Number);
-    return {rect: [left, top, right, bottom], point: [x, y], goal};
+    const [left, top, right, bottom, x, y, sitTurn] = ledge.split(",").map(Number);
+    return {rect: [left, top, right, bottom], point: [x, y], turn: sitTurn, goal};
   });
   const ledges = [...(doc.getElementById("crib-sit-0") ? ledgeList(scene.dataset?.cribLedges, 15) : []),
                   ...(tableActions ? ledgeList(scene.dataset?.changingTable, 3) : [])];
   const now = () => Math.floor(clock.Date.now() / 1000);
-  // The energy line below the room keeps brain value 0, the energy, and brain value 3 (babyz/feeding.md).
-  const energyLine = () => doc.getElementById("baby-energy");
-  const energy = () => Number(energyLine()?.dataset.energy ?? 50);
-  const brain3 = () => Number(energyLine()?.dataset.brain3 ?? 50);
-  function setEnergy(value) {
-    // XBrain::SetVal through the energy line, and to the storage in a babyz-care-fields event.
-    const line = energyLine();
-    if (line) {
-      line.dataset.energy = String(value);
-      line.textContent = `Energy: ${value}`;
-    }
-    onFeeding?.("care-fields", {energy: value});
-  }
+  const setEnergy = value => setCare({energy: value});
   // While BabyStateDroppedOntoTableCouch and BabyStateInCrib tie the baby to the Nursery's crib, Host::FixZFixes draws
   // it just before the crib sprite, under the crib's front and every layer after it (VA 0x5c3656-0x5c372b,
   // 0x5c85b5-0x5c8770, 0x5e6f52). The page moves the baby's layer before the crib's front for that time.
@@ -2356,12 +4021,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // State 14 resets the queue without a transition, pushes the ledge's action, the crib's 20 or the changing table's
     // 431, and glides ball 70 to the ledge's sit point in 25 updates, or 15 for action 431 (BabyStateDroppedOntoTableCouch
     // ::Execute, VA 0x5c33c0-0x5c3557, the count at 0x5c351e-0x5c3545). It ties the baby to the crib only in the Nursery.
+    // Each of its updates aims the baby at the ledge's turn and looks at the player before its pop (0x5c38cf-0x5c392b).
+    // Its entry turns the automatic look to mode 1 (0x5c33ca).
     const table = ledge.goal === 3;
+    goals.free.look = 1;
     seat = {state: "ledgedrop", queue: [], neutral: null, shown: null, ticks: 0, offered: null, chews: 0, layer: null,
             ledge, release: [bx, by],
             glide: descentPositions([x, y], [ledge.point[0] - bx, ledge.point[1] - by], table ? 15 : 25)};
     tieToCrib(!table);
     push(table ? tableActions[431][0] : "landing-");
+    aimTurn(ledge.turn);
+    look("user");
     pop();
     descentTimer = clock.setTimeout(seatUpdate, 30);
     return true;
@@ -2372,6 +4042,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // slot rand() % 7 of its sound list before its pop (VA 0x5c372c-0x5c3778).
     const table = seat.ledge.goal === 3;
     if (!table && seat.ticks === 20) onFeeding?.("crib-sound", random() % 7);
+    aimTurn(seat.ledge.turn);
+    look("user");
     if (pop()) {
       // The update that finds the ledge's action finished adds the ledge's goal at priority 100 and resumes the
       // planner (VA 0x5c39c2-0x5c3a1f, 0x5c3b01): goal 15, BabyGoalInCrib, whose plan 17 enters state 26 (0x54706a,
@@ -2397,29 +4069,56 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     resetStack();
     setStatus(2);
     Object.assign(seat, {state: "crib", asleep: false, sleepy: false, wantsOut: false, count: 0, lastCry: 0,
-                         drift: null, action: 577});
+                         drift: null, action: 577, turn: seat.ledge.turn});
     pushAction(577);
     seat.wait = rand2(60, 120, random);
   }
+  // The scripts of action 578: the player with the head straight or tilted, a random point, or one that only the eyes
+  // look at while the head turns somewhere else.
+  const LOOKS = [
+    [["lookAtUser0"], ["setFudgerTarget2", 5, 0]],
+    [["lookAtUser0"], ["setFudgerTarget2", 5, ["rand2", -25, 25]]],
+    [["lookAtRandomPt0"]],
+    [["lookAtRandomPtEyes0"], ["setFudgerTarget2", 3, ["rand2", -35, 35]], ["setFudgerTarget2", 4, ["rand2", -25, 25]]],
+  ];
   function pushAction(action) {
     // The actions of the crib and of sleep by the page's groups: an action with frames, or a metascript's first
-    // script, whose rand2 counts and chances the page draws as it pushes them. 578 and 12 only look and turn, and 630
-    // cries on the baby's layer, which the page does not draw.
+    // script, whose rand2 counts and chances the page draws as it pushes them. 577 starts with one of the four looks of
+    // action 578, and the scripts of 628 with a look at the player, or the third at a random point and the last with
+    // none. 630 cries on the baby's layer, which the page does not draw. 566 and 572 look at the player, nod and tilt
+    // the head and ask for normal eyes (cue 23) as they start and behind the yawn, which action 12 shuts the lids for.
+    // Their cue 0 changes the baby's emotion (sleepCue).
+    const run = (...ops) => seat.queue.push({program: {ops, pos: 0, loops: []}});
+    const nod = [["setFudgerTarget2", 4, ["rand2", -10, -2]], ["setFudgerTarget2", 5, ["rand2", -5, 5]]];
+    const yawn = () => {
+      run(["setFudgerTarget2", 16, 100], ["setFudgerTarget2", 15, 100]);
+      push("crib-yawn-");
+      run(...nod, ["cueCode1", 23]);
+    };
     const repeat = (prefix, low, high) => { for (let n = rand2(low, high, random); n > 0; n--) push(prefix); };
     const chance = percent => (random() >> 2) % 100 < percent;
-    if (action === 577) repeat("crib-sit-", 3, 8);
-    else if (action === 628) repeat("crib-sit-", 2, 4);
-    else if (action === 566) {
+    if (action === 577) {
+      run(...LOOKS[(random() >> 2) % LOOKS.length]);
+      repeat("crib-sit-", 3, 8);
+    } else if (action === 628) {
+      const script = (random() >> 2) % 5;
+      if (script < 4) run([script === 2 ? "lookAtRandomPt0" : "lookAtUser0"]);
       repeat("crib-sit-", 2, 4);
+    } else if (action === 566) {
+      run(["lookAtUser0"], ["cueCode1", 23]);
+      repeat("crib-sit-", 2, 4);
+      run(["cueCode1", 0], ...nod);
       repeat("crib-sit-", 1, 2);
       if (chance(50)) {
-        push("crib-yawn-");
+        yawn();
         repeat("crib-sit-", 1, 2);
       }
     } else if (action === 572) {
+      run(["lookAtUser0"], ["cueCode1", 23], ...nod);
       repeat("crib-sit-", 1, 2);
-      push("crib-yawn-");
+      yawn();
       repeat("crib-sit-", 1, 2);
+      run(["cueCode1", 0], ["lookAtUser0"]);
       repeat("crib-sit-", 2, 4);
     } else if (action === 574 || action === 575) {
       const side = action === 574 ? "back" : "tummy";
@@ -2433,8 +4132,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function sleepScripts(sleepy) {
     // HandleSleepScripts (VA 0x53e9c8) at a completed action: asleep, the baby gains two points of energy up to 100
-    // (0x53ea16-0x53ea93).
+    // (0x53ea16-0x53ea93). The baby gets emotion 11 of strength 100 for the one it had (0x53ec88-0x53ed80) as it goes
+    // on to lie on the tummy, as it falls asleep on the back, and asleep at a 50 percent chance (0x53ec64).
     const before = energy();
+    const settle = () => {
+      unfeel(seat.emotion);
+      seat.emotion = feel(11, 100);
+    };
     if (seat.asleep) setEnergy(Math.min(before + 2, 100));
     if (!seat.asleep) {
       // Awake, 566 goes on to lie on the back, 568, at a 66 percent chance, or on the tummy, 570. Either goes on asleep
@@ -2443,7 +4147,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const action = seat.action;
       if (action === 566) seat.action = (random() >> 2) % 100 < 66 ? 568 : 570;
       else if (action === 568 || action === 570) Object.assign(seat, {action: action === 568 ? 574 : 575, asleep: true});
-      else if (action === 569 || action === 571) seat.action = 572;
+      if (seat.action === 570 || action === 568) settle();
+      if (action === 566 || action === 568 || action === 570) return true;
+      if (action === 569 || action === 571) seat.action = 572;
       else if (action === 572) return false;
       else if (sleepy) seat.action = 566;
       return true;
@@ -2456,8 +4162,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         seat.action = 571;
       } else seat.action = 569;
       seat.asleep = false;
-    }
+    } else if (baby.emotions && percentChance(50)) settle();
     return true;
+  }
+  function sleepCue() {
+    // HandleSleepCues (VA 0x53e64d) after the pop in states 26 and 43: cue 0 of lying down, action 568 or 570, draws
+    // the turn the baby sleeps at, and cue 0 of waking, 569 or 571, takes the ledge's turn back. The crib aims the baby
+    // at that turn (inCrib). The floor sleep only draws it (0x564d23-0x564d3e), as it aims no turn. Cue 0 of 566 and of
+    // 572 takes the baby's emotion away, and that of 566 gives it emotion 10 of strength 50 (0x53e6a8-0x53e739).
+    if (!(seat.cues & 1)) return;
+    if (seat.action === 566 || seat.action === 572) {
+      unfeel(seat.emotion);
+      seat.emotion = seat.action === 566 ? feel(10, 50) : null;
+    }
+    if (seat.action === 568 || seat.action === 570) seat.turn = rand2(25, 35, random);
+    else if (seat.action === 569 || seat.action === 571) seat.turn = seat.ledge?.turn;
   }
   function completedInCrib() {
     // At a completed action (VA 0x5c87c5-0x5c8ab5) the sleepy test runs again while the baby is not sleepy or is
@@ -2480,20 +4199,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         seat.wantsOut = true;
       }
     }
-    if (!seat.wantsOut) return;
-    // Starting 628 takes the baby's freedom to talk, and leaving it gives it back (0x5c8a4a, 0x5c8aaf).
-    setStatus(3);
-    if (seat.action !== 577 && seat.action !== 628) seat.action = 577;
-    if (seat.action === 628) {
-      if ((random() >> 2) % 100 < 20) {
-        seat.action = 577;
-        goals.free.talk = true;
+    if (seat.wantsOut) {
+      // Starting 628 takes the baby's freedom to talk, and leaving it gives it back (0x5c8a4a, 0x5c8aaf).
+      setStatus(3);
+      if (seat.action !== 577 && seat.action !== 628) seat.action = 577;
+      if (seat.action === 628) {
+        if ((random() >> 2) % 100 < 20) {
+          seat.action = 577;
+          goals.free.talk = true;
+        }
+      } else if ((random() >> 2) % 100 < 75) {
+        seat.action = 628;
+        seat.lastCry = seat.ticks;
+        goals.free.talk = false;
       }
-    } else if ((random() >> 2) % 100 < 75) {
-      seat.action = 628;
-      seat.lastCry = seat.ticks;
-      goals.free.talk = false;
     }
+    if (baby.emotions) feelInPlace(seat.action === 628);
   }
   function placeInCrib(changed) {
     // An awake baby, or one whose status just changed, has ball 70 on the ledge's sit point after each pop. An asleep
@@ -2516,13 +4237,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // BabyStateInCrib's update (VA 0x5c81a8-0x5c90e1): it counts its updates and takes up a status the cursor changed
     // while the player was in another room (ageCribList), after ResetStack(2, 5) without a transition: asleep with
     // energy 20 and action 575 or 574 at a 50 percent chance, awake or crying with energy 75 and action 577 or 628
-    // (0x5c81db-0x5c8469).
+    // (0x5c81db-0x5c8469). An asleep one turns at once to a turn it draws, behind a percent draw that the original
+    // tests against 0, and keeps that turn (0x5c8296-0x5c831e). One awake or crying turns at once to the ledge's
+    // (0x5c8408).
     seat.count++;
     const changed = seat.list.status !== seat.status;
     if (changed) {
       seat.status = seat.list.status;
       Object.assign(seat, {queue: [], suppress: true});
+      turn = seat.ledge.turn;
       if (seat.status === 1) {
+        random();
+        turn = seat.turn = rand2(25, 35, random);
         Object.assign(seat, {asleep: true, sleepy: false, action: (random() >> 2) % 100 < 50 ? 575 : 574});
         setEnergy(20);
       } else {
@@ -2530,9 +4256,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         setEnergy(75);
       }
     }
-    // Then each update frees an awake baby to talk and takes that freedom from one asleep (0x5c8492, 0x5c84df).
-    goals.free.talk = !seat.asleep;
-    if (pop()) {
+    // Then each update frees an awake baby to talk and takes that freedom from one asleep (0x5c8492, 0x5c84df), turns
+    // the head of one asleep forward (0x5c84a0) and asks for the eyes: normal awake and closed asleep (0x5c84fc,
+    // 0x5c84bd). The automatic look is on awake and in mode 1 asleep (0x5c84cf, 0x5c8482). A baby the list finds asleep
+    // has them closed at once (SetFudgerNow of both heights, before 0x5c8469). Last it aims the baby at its turn in the
+    // crib (0x5c850d-0x5c854d).
+    Object.assign(goals.free, {look: seat.asleep ? 1 : 2, talk: !seat.asleep});
+    if (seat.asleep) look("forward");
+    askEyes(seat.asleep ? "closed" : "normal", tiredLevel(), changed && seat.asleep);
+    aimTurn(seat.turn);
+    const completed = pop();
+    sleepCue();
+    if (completed) {
       completedInCrib();
       pushAction(seat.action);
       pop();
@@ -2556,17 +4291,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function enterTable() {
     // Plan 3's first step calls ChangingTable0, which keeps the rest of the current action and enters state 3
     // (VA 0x52bbc4-0x52bbe2). The state's entry turns the automatic look off, pushes action 356 and draws the action it
-    // plays next: 582 at a 5 percent chance, else 356 at 75 percent, else 428 (VA 0x5c4a6b-0x5c4aeb). It notes that
-    // the baby wears its diaper, clears its count of updates and its wish to get out, and draws the rand2(15, 60)
-    // seconds it waits before it wants out (VA 0x5c4b0e-0x5c4b52). The page's baby wears its diaper here: the only
-    // way the page takes it off is on this table, and leaving the table puts a clean one on. The frame of the baby's
-    // last crying, field 0x51b0, belongs to the baby in the original. The page counts it on the table from the drop,
-    // as it does in the crib.
+    // plays next: 582 at a 5 percent chance, else 356 at 75 percent, else 428 (VA 0x5c4a6b-0x5c4aeb). It looks forward
+    // (0x5c4af9), notes that the baby wears its diaper, clears its count of updates and its wish to get out, and draws
+    // the rand2(15, 60) seconds it waits before it wants out (VA 0x5c4b0e-0x5c4b52). The frame of the baby's last
+    // crying, field 0x51b0, belongs to the baby in the original. The page counts it on the table from the drop, as it
+    // does in the crib.
     resetStack();
     goals.free.look = 0;
-    Object.assign(seat, {state: "table", worn: true, wearing: true, count: 0, wantsOut: false, lastCry: 0});
+    Object.assign(seat, {state: "table", worn: clothes().diapered, count: 0, wantsOut: false, lastCry: 0});
     pushTable(356);
     seat.action = (random() >> 2) % 100 < 5 ? 582 : (random() >> 2) % 100 < 75 ? 356 : 428;
+    look("forward");
     seat.wait = rand2(15, 60, random);
   }
   function completedOnTable() {
@@ -2591,9 +4326,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         goals.free.talk = true;
       }
     }
-    // Then it gives the baby an emotion at a 75 percent chance, of strength rand2(1, 100), which the page does not keep
-    // (VA 0x5c5043-0x5c5125).
-    if ((random() >> 2) % 100 < 75) rand2(1, 100, random);
+    feelInPlace(seat.action === 633);
   }
   function onTable() {
     // BabyStateChangingTable's update (VA 0x5c4c0b-0x5c543d). When whether the baby wears its diaper has changed since
@@ -2603,14 +4336,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // keep decide (ScriptSprite::ResetStack, VA 0x4d4997), and the page keeps the rest of the action. With nothing of
     // it left in the queue, the transition starts from the shown action's end state, which the page's next empty pop
     // would give. The update counts itself first (VA 0x5c4c0b-0x5c4c1a).
+    //
+    // Then each update aims the baby's body at the table's turn, its roll at -8 at the rate 400 (VA 0x5c4d0e-0x5c4d2a,
+    // stepLean), its head's turn, nod and tilt at -46, -26 and -33 and its irises at the player
+    // (VA 0x5c4cbb-0x5c4dda).
     seat.count++;
-    if (seat.worn !== seat.wearing) {
-      seat.worn = seat.wearing;
+    const {diapered} = clothes();
+    if (seat.worn !== diapered) {
+      seat.worn = diapered;
       resetStack();
       if (!seat.queue.length) seat.neutral = seat.shown.action.end;
       pushTable(441);
       changeDiaper(seat.worn ? 0 : 2);
     }
+    aimTurn(seat.ledge.turn);
+    Object.assign(lean, {target: -8, top: 4, step: 2, align: null});
+    look("user");
+    for (const [fudger, target] of [[3, -46], [4, -26], [5, -33]]) look("aim", {fudger, target});
     if (pop()) {
       // At a completed action the baby plays its action again (VA 0x5c4e5b-0x5c4f20, 0x5c532f-0x5c5359).
       completedOnTable();
@@ -2621,6 +4363,246 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [px, py] = seat.ledge.point;
     const [bx, by] = pairOf(shownId(), "landingBall");
     roomPose.setAttribute("transform", `translate(${px - bx} ${py - by})`);
+  }
+  // The tub (babyz/clothing.md#the-bath-on-the-pages). State 12, BabyStateDroppedIntoChairTub, takes the baby into it
+  // as into a high chair, and in its tenth update the tub takes the baby's clothes off. Goal 1 then starts state 2,
+  // BabyStateBathtub, which plays the bath until the hand lifts the baby out.
+  const inTub = () => ["tubdrop", "bath"].includes(seat?.state);
+  const diaperStatus = () => baby.diaper?.status ?? Number(doc.getElementById("held-audio")?.dataset.diaperStatus);
+  // The bubble suit's own sprite, which blows bubbles from ball 70 into the room's bubble layer. The bubble module
+  // runs it on the body given here (web/babyz/bubbles.mjs wearBubbleSuit), and `suit` keeps its hooks until GoAway
+  // (slot +0x3d0). CreateBubbleSuit makes none for a baby that has one (VA 0x5cb3a7-0x5cb3be), and a page without the
+  // layer, or whose baby did not put the suit's garments on, has none (babyz/clothing.md#the-bath-on-the-pages).
+  let suit = null;
+  function wearSuit({suited}) {
+    const layer = scene.querySelector?.(".toy-bubbles [data-bubble-layer]");
+    if (!suited || suit || !layer) return;
+    doc.dispatchEvent(new CustomEvent("babyz-bubble-suit-bind", {detail: {
+      clock, scene, layer, draw: range => (random() >> 2) % range, point: () => ballPoint("landingBall"),
+      hidden: () => Boolean(scene.closest?.("[hidden]")),
+      attach: hooks => {
+        suit = hooks;
+      },
+    }}));
+  }
+  function suitAway(burst) {
+    suit?.goAway(burst);
+    suit = null;
+  }
+  // Sprite_BathTub_X1::RunAlways and RunUpdate (BathTub RVA 0x1f40, 0x1cb0), which the page runs while the tub holds
+  // the baby. Oberon::Run runs every sprite's RunAlways before any RunUpdate (VA 0x5f3287), so RunAlways draws before
+  // the baby's update, and the tub's RunUpdate runs the baby's update first (AlpoSprite::RunUpdate, called at
+  // RVA 0x1cfe, runs Host::RunUpdate) and then draws its own.
+  function tubAlways() {
+    // RunAlways starts the dripping at percentChance(2) while the tub holds a sprite and does not drip, the hand does
+    // not hold it and it does not fall (RVA 0x1f4a-0x1f96).
+    if (dripFrames && inTub() && !dripping() && percentChance(2)) startDrip(baby.ticks);
+  }
+  function tubUpdate() {
+    // RunUpdate first moves the toys that float in the tub, which the pages do not have and without which it draws
+    // nothing (slot +0x408, RVA 0x2ce0). It makes a bubble (CreateBubble, slot +0x410) at percentChance(3) while the
+    // slosh's count is -1 or 0, 50 while it is 1 to 9 and 20 from 10 on (RVA 0x1d92-0x1dc8). The count is the one
+    // that Draw keeps: the updates since the slosh started, until Draw shows the group's first frame again and sets it
+    // to -1 (drawTubFront). The bubble module makes the bubble in the room's bubble layer (web/babyz/bubbles.mjs
+    // tubBubble). In the fifth update with a sprite inside, counted from MoveAlpoInside, the tub splashes at
+    // percentChance(50), which starts a slosh of state rand2(0, 1) when none plays, and otherwise plays a sound of
+    // moving water (RVA 0x1dce-0x1e19), as it does at cues 6 and 7 (bathCues).
+    if (!tubRect || !inTub()) return;
+    const since = slosh.started === null ? -1 : baby.ticks - slosh.started;
+    const count = since > sloshFrames[slosh.state] ? -1 : since;
+    if (percentChance(count <= 0 ? 3 : count < 10 ? 50 : 20)) {
+      const layer = scene.querySelector?.(".toy-bubbles [data-bubble-layer]");
+      if (layer) {
+        onFeeding?.("bubble-tub", {clock, scene, layer, rect: tubRect, draw: range => (random() >> 2) % range,
+                                   hidden: () => Boolean(scene.closest?.("[hidden]"))});
+      }
+    }
+    if (++tub.updates !== 5) return;
+    if (percentChance(50)) {
+      onFeeding?.("bathtub-sound", {sound: "splash", index: (random() >> 2) % 2});
+      startSlosh(0, 1);
+    } else onFeeding?.("bathtub-sound", {sound: "water", index: (random() >> 2) % 5});
+  }
+  function seatInTub(frameId) {
+    // BabyStateHeld enters state 12 for a tub that GetChairNearby finds as for a high chair (0x53a976-0x53aacf). The
+    // state's entry resets the queue without a transition, puts the baby in the tub (MoveAlpoInside, BathTub RVA
+    // 0x22c0), draws the turn the baby sits at, rand2(-50, 50) (GetSitAlignAngle, BathTub RVA 0x16f0), looks at the
+    // player, pushes action 435 and glides ball 70 to the tub's sit point in 18 updates (VA 0x5c3d6a-0x5c3fd4). Each of
+    // its updates aims the baby at that turn and, in a tub, counts itself, the entry's own update first
+    // (VA 0x5c3ee7-0x5c40d8).
+    if (!tubSeat || !doc.getElementById(bathActions[435][0] + "0") || !tubNearby(drawPoint(drawRect()), tubSeat)) {
+      return false;
+    }
+    const release = pairOf(frameId, "landingBall");
+    seat = {state: "tubdrop", queue: [], neutral: null, shown: null, release, ticks: 0, offered: null, chews: 0,
+            layer: null, count: 1,
+            glide: descentPositions(translation(), [tubSeat[0] - release[0], tubSeat[1] - release[1]], 18)};
+    // MoveAlpoInside starts a slosh of state rand2(1, 2) for a sprite that GetIsAlpo answers for, as the baby
+    // (BathTub RVA 0x22dd-0x22e6, 0x2343-0x2363). Before it, it clears the tub's count of updates and starts the
+    // dripping unless the tub drips (RVA 0x2328-0x233e). The drip, made during this update, shows its first frame from
+    // now on, and its own update takes it in the next update.
+    tub.updates = 0;
+    if (!dripping()) startDrip(baby.ticks + 1);
+    startSlosh(1, 2);
+    aimTurn(rand2(-50, 50, random));
+    look("user");
+    pushBath(435);
+    pop();
+    drawParts();
+    descentTimer = clock.setTimeout(seatUpdate, 30);
+    return true;
+  }
+  function tubDrop() {
+    // The tenth update takes the clothes off before the pop (bathe). The update that finds action 435 finished adds
+    // goal 1, BabyGoalBathtub, at priority 100 and resumes the planner, whose plan 1 starts in that update
+    // (VA 0x5c4670-0x5c48e3). The page takes the glide's step after the pop, as for the high chair.
+    if (++seat.count === 10) bathe();
+    if (!pop()) {
+      glide();
+      return;
+    }
+    goals.addGoal({id: 1, priority: 100});
+    goals.resumeAfterHeld(true);
+    if (seat.state === "bath") inBath();
+  }
+  function bathe() {
+    // The bubble suit goes away without its burst, and the tub takes every garment off, the added ones and then the
+    // flat ones, each newest first (Sprite_BubbleSuit::GoAway and Clothing::RemoveAllClothingFromChrz,
+    // VA 0x5c40de-0x5c42ac). Each garment flies out of the tub (CreateClothingTakenOffBaby, VA 0x598802): its draw
+    // point lies 30 pixels below the baby's, and its speed of rand2(25, 50) points along a direction in 256ths of a
+    // turn, 0 straight down (VA 0x5988ec-0x598a03, ProjectPoint at VA 0x4f8da1). The first direction is rand2(-5, 5),
+    // and each next one lies rand2(5, 15) farther from 0, negative after a positive one and positive otherwise
+    // (VA 0x5c42b1-0x5c4365). A diaper of status 1 flies out dirty (VA 0x598a82-0x598aaa). Then the status becomes 2,
+    // and the names of the last diaper and the last socks White Diaper and none (VA 0x5c436a-0x5c43c4). The page gives
+    // each garment as a copy of the room's model of it (intercom.mjs tossGarment).
+    const dirty = diaperStatus() === 1;
+    const [x, y] = drawPoint(drawRect());
+    suitAway(false);
+    const {removed} = clothes({all: true});
+    let direction = rand2(-5, 5, random);
+    for (const {name, kind} of removed) {
+      const [dx, dy] = projectPoint(direction, rand2(25, 50, random));
+      const toy = (kind === 1 && dirty ? "dirty-" : "") + name.toLowerCase().replaceAll(" ", "-");
+      onFeeding?.("garment-toss", {scene, toy, point: [x, y + 30], dx, dy});
+      const next = Math.abs(direction) + rand2(5, 15, random);
+      direction = direction > 0 ? -next : next;
+    }
+    changeDiaper(2);
+  }
+  function enterBath() {
+    // Plan 1's first step calls Bathtub1, which ties the baby to the tub, keeps the rest of the current action and
+    // enters state 2 (VA 0x52bae8). The state's entry pushes action 499 and keeps metascript 500 as the action it plays
+    // next, looks at the player, clears its count and its wish to get out and draws the rand2(60, 120) seconds it waits
+    // before it wants out (BabyStateBathtub::Execute, VA 0x5c91cc-0x5c943b). Its first update runs in the same call.
+    // The frame of the baby's last crying, field 0x51b0, belongs to the baby in the original. The page counts it in the
+    // tub from the drop, as on the changing table.
+    resetStack();
+    Object.assign(seat, {state: "bath", action: 500, count: 0, wantsOut: false, lastCry: 0});
+    pushBath(499);
+    look("user");
+    seat.wait = rand2(60, 120, random);
+  }
+  function pushBath(action) {
+    // The bath's actions by their groups, and its metascripts 500, 629 and 501, whose actions play by the same groups
+    // or, for 501's actions 64 and 46 in state 13, by the poop's and the follow-up's (expand). An action or a
+    // metascript of several scripts takes one through ScriptRand, which the page draws from its generator.
+    const groups = actions[action] ?? bathActions[action];
+    const script = groups.length > 1 ? (random() >> 2) % groups.length : 0;
+    if (actions[action]) seat.queue.push(metascript(action, script));
+    else push(groups[script]);
+  }
+  function completedInBath(scrubbed) {
+    // At a completed action a scrubbed baby looks at the player. Any other looks at each toy that floats in the tub at
+    // a 10 percent chance, which the pages do not have, and otherwise, at a 50 percent chance, at the player at 70
+    // percent and else at a random point (VA 0x5c9663-0x5c9b5c). It wants out once its wait has passed, counted at 14
+    // updates a second, or within 30 seconds of its last crying (VA 0x5c9b5f-0x5c9bb2). A scrubbed baby then takes
+    // metascript 501 as its action, and one that plays 501 unscrubbed takes 500 again (VA 0x5c9bb9-0x5c9c0e). Then
+    // its action becomes metascript 629 at a 75 percent chance,
+    // which turns its automatic talking off and notes the frame, and 629 ends at a 20 percent chance with 500, which
+    // turns the talking on again (VA 0x5c9c13-0x5c9cd9). Its emotion changes as on the changing table, and a baby that
+    // does not cry and gets one asks for a sound of type PickFrom3(11, 5, 18) (VA 0x5c9cd9-0x5c9ff1, clothesSound).
+    if (scrubbed) look("user");
+    else if (percentChance(50)) {
+      if (percentChance(70)) look("user");
+      else lookAtRandomPoint();
+    }
+    if (!seat.wantsOut && (seat.count > seat.wait * 14 ||
+                           (seat.lastCry > 0 && Math.trunc((seat.ticks - seat.lastCry) / 14) < 30))) {
+      seat.wantsOut = true;
+    }
+    if (scrubbed) seat.action = 501;
+    else if (seat.action === 501) seat.action = 500;
+    if (seat.wantsOut) {
+      if (seat.action !== 629) {
+        if (percentChance(75)) {
+          Object.assign(seat, {action: 629, lastCry: seat.ticks});
+          goals.free.talk = false;
+        }
+      } else if (percentChance(20)) {
+        seat.action = 500;
+        goals.free.talk = true;
+      }
+    }
+    if (feelInPlace(seat.action === 629) && seat.action !== 629) clothesSound();
+  }
+  function inBath() {
+    // Each update of state 2 counts itself and pops, and at a completed action the baby plays its action
+    // (VA 0x5c948a-0x5c94e8, 0x5c9ff7-0x5ca02a). Before the pop it asks whether the baby is scrubbed (scrubbedInTub),
+    // and an answer while the action is metascript 500 keeps the rest of the shown action and drops what follows
+    // (ResetStack(0, 5), VA 0x5c949c-0x5c94d6). After each pop ball 70 lies on the tub's sit point
+    // (VA 0x5ca02f-0x5ca107).
+    seat.count++;
+    const scrubbed = scrubbedInTub();
+    if (scrubbed && seat.action === 500) resetStack();
+    const done = pop();
+    bathCues();
+    if (done) {
+      completedInBath(scrubbed);
+      pushBath(seat.action);
+      pop();
+    }
+    const [bx, by] = pairOf(shownId(), "landingBall");
+    roomPose.setAttribute("transform", `translate(${tubSeat[0] - bx} ${tubSeat[1] - by})`);
+  }
+  function scrubbedInTub() {
+    // CheckForScrubbingOrTickling(false) (slot +0x714, VA 0x5cb095), where the page holds metascript 501: the hand
+    // holds the Blue Brush, the Rag or the Towel, toy types 9, 44 and 56, and its draw rectangle overlaps the baby's,
+    // edges apart, or it holds the Watering Can, type 58, which pours on the baby (its slot +0x3f0), or a ball is
+    // being pet (petBall). UpdateTicklingCursor, which follows a pet ball (slot +0x74c), does nothing while the hand
+    // holds one of those toys. The original also answers for an empty hand that pets a ball, whose press lifts the
+    // baby on the page, and turns the cursor back to neutral for a hand that holds nothing.
+    if (!actions[501]) return false;
+    const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
+    const kind = toy?.dataset.toyKind;
+    if (["blue-brush", "rag", "towel"].includes(kind)) {
+      const [left, top, right, bottom] = drawRect(), [toyLeft, toyTop, toyRight, toyBottom] = heldRect(toy);
+      if (toyLeft < right && toyTop < bottom && left < toyRight && top < toyBottom) return true;
+    }
+    return (kind === "watering-can" && canOnBaby) || petBall() !== -1;
+  }
+  function bathCues() {
+    // After the pop (VA 0x5c94fc-0x5c9663). At cue 7 the tub plays a water sound, slot 4 + (rand() >> 2) % 5 of its
+    // list (PlayWaterMoveSound, BathTub RVA 0x20f0), and at a 75 percent chance the baby drifts: a drift of
+    // rand2(-3, -1) for a turn above 64, rand2(1, 3) below -64 and rand2(-3, 3) otherwise, for rand2(10, 20) updates.
+    // The count goes down in every update and sets the drift to 0 as it ends. At cue 6 the tub splashes at a 50 percent
+    // chance, slot 2 + (rand() >> 2) % 2, and starts a slosh of state rand2(0, 1) (PlaySplashSound, RVA 0x2080), and
+    // otherwise plays a hand splash, slot (rand() >> 2) % 2 (PlayHandSplashSound, RVA 0x2040). The tub's rand, an
+    // import of MSVCRT, draws from the page's generator as the game's does.
+    if (seat.cues & (1 << 7)) {
+      onFeeding?.("bathtub-sound", {sound: "water", index: (random() >> 2) % 5});
+      if (percentChance(75)) {
+        const drift = turn > 64 ? rand2(-3, -1, random) : turn < -64 ? rand2(1, 3, random) : rand2(-3, 3, random);
+        Object.assign(rotation, {target: null, drift});
+        seat.drifting = rand2(10, 20, random);
+      }
+    }
+    if (seat.drifting > 0 && --seat.drifting === 0) rotation.drift = 0;
+    if (seat.cues & (1 << 6)) {
+      if (percentChance(50)) {
+        onFeeding?.("bathtub-sound", {sound: "splash", index: (random() >> 2) % 2});
+        startSlosh(0, 1);
+      } else onFeeding?.("bathtub-sound", {sound: "hand", index: (random() >> 2) % 2});
+    }
   }
   function staysBehind() {
     // A baby in its crib stays behind when the player leaves (BabyStateInCrib, VA 0x5c8056). The Nursery stops running,
@@ -2647,15 +4629,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.deleteAll(-1);
     goals.addGoal({id: 32, priority: 99});
     seat = {state: "sleepdrop", queue: [], neutral: null, shown: null, ticks: 0, offered: null, chews: 0, layer: null};
+    // State 13 aims and looks as it does with an awake baby (playLanding).
+    aimTurn(landingTurn);
+    look("user");
     push("drop-asleep-");
     pop();
     descentTimer = clock.setTimeout(seatUpdate, 30);
   }
   function startSleep() {
     // Plan 35 takes the sleepy value and enters state 43 (VA 0x54d758, 0x575fe2, 0x52d0c6). Sleepy, BabyStateSleep is
-    // asleep at once, keeps action 575 and pushes 485 (VA 0x564a0f-0x564a4f, 0x564bd8-0x564c26).
+    // asleep at once, keeps action 575 and pushes 485 (VA 0x564a0f-0x564a4f, 0x564bd8-0x564c26). It gets emotion 11 of
+    // strength 100, which the state's exit takes away.
     leaveTickle();
-    Object.assign(seat, {state: "sleep", asleep: true, sleepy: true, action: 575});
+    leaveSuckleSprite();
+    droppedAsleep = false;
+    Object.assign(seat, {state: "sleep", asleep: true, sleepy: true, action: 575, emotion: feel(11, 100)});
     push("crib-sleep-tummy-");
     pop();
   }
@@ -2664,15 +4652,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // after action 572, ends the plan step with status 3 (VA 0x564d11-0x564da6). Plan 35 then succeeds, the planner
     // draws the next goal, and Babble and LookAroundAtToys play action 2 from the state 24 that 572 ends in. Each
     // update first frees an awake baby to talk and takes that freedom from one asleep (0x564ca1, 0x564cee), and the
-    // state's exit frees it (0x564c6d).
-    goals.free.talk = !seat.asleep;
-    if (!pop()) return;
+    // state's exit frees it (0x564c6d). Each also turns the head of one asleep forward (0x564caf) and asks for the
+    // eyes, as the crib's does (0x564ccc, 0x564d0b). The automatic look is on awake and off asleep (0x564cde,
+    // 0x564c91).
+    Object.assign(goals.free, {look: seat.asleep ? 0 : 2, talk: !seat.asleep});
+    if (seat.asleep) look("forward");
+    askEyes(seat.asleep ? "closed" : "normal");
+    const completed = pop();
+    sleepCue();
+    if (!completed) return;
     if (sleepScripts(true)) {
       pushAction(seat.action);
       pop();
       return;
     }
-    goals.free.talk = true;
+    unfeel(seat.emotion);
+    Object.assign(goals.free, {look: 2, talk: true});
     if (doc.getElementById("reach-0")) enterFloor();
     else seat = null;
     goals.setPlanStepStatus(3);
@@ -2712,10 +4707,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     } else if (scripts?.frames[action]) push(scripts.frames[action], doc.getElementById(`events-${action}-0`));
     else if (seat.shown.action.end === 30) push("reach-30-3-");
   }
-  function playScript(action) {
+  function playScript(action, interactor = null) {
     // PlayScript3 keeps the rest of the shown action, pushes the plan's action and enters state 31, whose entry clears
     // byte 0x7568 and pops (ResetStack(0, 5), 0x52cdf1, 0x53970a, 0x539883). Without the reach in the pose view the
-    // page plays action 2's frames outside the queue.
+    // page plays action 2's frames outside the queue. The interactor is the point that cue 4 looks at (scriptPop).
+    // PlayScript3 keeps the sprite the plan passes, its goal's, as the interactor at field 0x540c (VA 0x52ce98), which
+    // the crawl's collisions leave alone (collide).
+    interactorToy = goals.active().sprite ?? null;
     if (seat?.state !== "floor") {
       if (action === 2) playFrames(actionTwo(endState(shownId())));
       return;
@@ -2723,7 +4721,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     turnedBack = false;
     // PlayScript3 sets field 0x5420, the action the state plays, to -1 (VA 0x52ce11).
     baby.action = -1;
-    Object.assign(seat, {reach: null, look: null});
+    Object.assign(seat, {reach: null, look: null, interactor});
     endLocomotion();
     keepRest();
     pushPlay(action);
@@ -2732,9 +4730,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function lookAround(action) {
     // LookAroundAtToys1 keeps the rest of the shown action and enters state 28 (0x52c448). Its entry takes the toys of
     // the room, starts at the first with a count of 0 and pushes the action (0x53d2ac-0x53d2fa). Without toys it looks
-    // at a random point, whose two draws the page makes, and otherwise it tracks the first toy with its head, which the
-    // page does not draw (0x53d37c, 0x53d38c). Its update runs in the same call (lookUpdate). The page takes the
-    // movable toys shown in the baby's room for GetAllToys, whose list also holds any other sprite of toy adjectives.
+    // at a random point, and otherwise it follows the first toy with its look (0x53d37c, 0x53d38c). Its update runs in
+    // the same call (lookUpdate). The page takes the movable toys shown in the baby's room for GetAllToys, whose list
+    // also holds any other sprite of toy adjectives.
     if (seat?.state !== "floor") {
       playScript(action);
       return;
@@ -2744,36 +4742,37 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.assign(seat, {reach: null});
     endLocomotion();
     keepRest();
-    const toys =Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? []);
+    // The entry also sets the automatic look to mode 1 (0x53d2d6).
+    goals.free.look = 1;
+    const toys = shownToys();
     seat.look = {action, toys, index: 0, count: 0};
     pushPlay(action);
-    if (!toys.length) {
-      random();
-      random();
-    }
+    if (toys.length) lookAt(toys[0]);
+    else lookAtRandomPoint();
     lookUpdate();
   }
   function lookUpdate() {
     // State 28's update (0x53d3ab-0x53d7ba): each pop it is not refused counts, and from the ninth a 10 percent draw
-    // goes on to the next toy and starts the count again. At a completed action the state plays its action again
-    // unless a percent draw falls below the index times 3 plus 5, at most 100, or no toy is left. It then draws one of
-    // the toys for event 21, which the page does not send, and ends the plan's step with status 3. The update first
-    // turns a baby that crawls out of the room back into it (animateOnscreen).
-    const look = seat.look;
+    // goes on to the next toy, looks at it and starts the count again. At a completed action the state plays its action
+    // again unless a percent draw falls below the index times 3 plus 5, at most 100, or no toy is left. It then draws
+    // one of the toys for event 21, which the page does not send, and ends the plan's step with status 3. The update
+    // first turns a baby that crawls out of the room back into it (animateOnscreen).
+    const around = seat.look;
     animateOnscreen();
     const done = popFloor();
     if (done === null) return;
-    if (++look.count > 8 && (random() >> 2) % 100 < 10) {
-      look.index++;
-      look.count = 0;
+    if (++around.count > 8 && (random() >> 2) % 100 < 10) {
+      around.index++;
+      around.count = 0;
+      if (around.index < around.toys.length) lookAt(around.toys[around.index]);
     }
     if (!done) return;
-    if (look.index < look.toys.length && (random() >> 2) % 100 >= Math.min(look.index * 3 + 5, 100)) {
-      pushPlay(look.action);
+    if (around.index < around.toys.length && (random() >> 2) % 100 >= Math.min(around.index * 3 + 5, 100)) {
+      pushPlay(around.action);
       popFloor();
       return;
     }
-    if (look.toys.length) random();
+    if (around.toys.length) random();
     seat.look = null;
     goals.setPlanStepStatus(3);
   }
@@ -2844,30 +4843,37 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function endLocomotion() {
     // The exits of states 33 and 45 reset the rotation fudger, which then aims nowhere (BabyStatePerformLocomote and
     // BabyStateSpinOnAFoot, VA 0x561687, 0x563655, Fudger::Reset, VA 0x4ae49d).
-    // A state that starts ends the pick-up, the swat or the drop as well (seat.play), and the drop's exit lets go of
-    // a toy the baby still holds (BabyStateDropSprite, VA 0x55db47).
+    // A state that starts ends the pick-up, the swat, the drop or the throw as well (seat.play), and the drop's exit
+    // lets go of a toy the baby still holds (BabyStateDropSprite, VA 0x55db47). The throw's exit does nothing
+    // (BabyStateThrowSpriteAtSprite, VA 0x55f31b), and the play at an instrument has its own (leaveMusic).
     seat.locomote = null;
     if (seat.play?.drop) letGo();
+    leaveMusic();
     seat.play = null;
     rotation.target = null;
-    // A state that starts ends the tickle too (leaveTickle).
+    // A state that starts ends the tickle and the suckle too (leaveTickle, leaveSuckleSprite).
     leaveTickle();
+    leaveSuckleSprite();
   }
-  function locomoteToCursor() {
-    // Step 0 of a plan whose baby is turned 60 units or more away (faceUserFirst): locomotion mode 11 with the turns
-    // from -30 to 30 as its range, and LocomoteToSprite1 with the cursor, which keeps the rest of the shown action and
-    // enters state 27 (ResetStack(0, 5), VA 0x52c36c). BabyStateLocomote's entry (VA 0x560eb3) draws a percent for a
-    // baby in a dirty diaper, whose fussing action the page leaves out, and another for the way the baby looks, which
-    // the page does not draw. Its update runs in the same call (locomote). The page answers false where it cannot
-    // play the spins, and the plan goes on at once.
+  function locomoteToCursor(low = -30, high = 30) {
+    // Step 0 of a plan whose baby is turned 60 units or more away (faceUserFirst), or of the throw (PLANS[41]):
+    // locomotion mode 11 with the turns from `low` to `high` as its range, -30 to 30 for the former, and
+    // LocomoteToSprite1 with the cursor, which keeps the rest of the shown action and enters state 27 (ResetStack(0,
+    // 5), VA 0x52c36c). BabyStateLocomote's entry (VA 0x560eb3) draws a percent for a baby in a dirty diaper that holds
+    // no sprite (0x561186-0x5611d1), whose fussing action the page leaves out, and another for the way the baby looks,
+    // at the cursor or the player, which the plan's own look then replaces. Its update runs in the same call
+    // (locomote). The page answers false where it cannot play the spins.
     if (seat?.state !== "floor" || !spinsLive) return false;
+    locomotionTarget = null;
+    leaveMusic();
     Object.assign(seat, {reach: null, look: null, play: null});
     leaveTickle();
+    leaveSuckleSprite();
     keepRest();
-    if ((baby.diaper?.status ?? 0) === 1) random();
+    if (!carried && (baby.diaper?.status ?? 0) === 1) random();
     random();
     rotation.target = null;
-    seat.locomote = {state: 27, low: -30, high: 30};
+    seat.locomote = {state: 27, low, high};
     locomote();
     return true;
   }
@@ -2883,7 +4889,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // frame was shown (popFloor).
     //
     // State 33 would first turn a baby whose rectangle lies outside the shell toward its target at once, which the
-    // page leaves out, as its rule that turns a crawling baby back keeps the baby in the room (animateOnscreen).
+    // page leaves out, as its rule that turns a crawling baby back keeps the baby in the room (animateOnscreen). After
+    // the tired draw a baby that holds a sprite, its control sprite at field 0x39fc, and cannot crawl, as the page's
+    // baby at development stage 0 (AreWeAbleToCrawl, VA 0x44a141), ends the step with status 4 instead of moving or
+    // turning (VA 0x5630ac-0x563104), so it turns in place only into a range it is already in.
     const move = seat.locomote;
     for (;;) {
       if (!popFloor()) return;
@@ -2891,11 +4900,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (move.state === 45) rotation.target = null;
         move.state = 33;
         turnedBack = false;
+        lookOnTheWay(move, 0);
         continue;
       }
-      if (move.toy) {
-        if (!walkOn(move)) return;
-        continue;
+      if (move.toy || move.point || move.hand) {
+        if (walkOn(move) && popFloor() !== null) lookOnTheWay(move, move.distance);
+        return;
       }
       if (turn >= move.low && turn <= move.high) {
         endLocomotion();
@@ -2903,12 +4913,37 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         return;
       }
       random();
+      if (carried) {
+        endLocomotion();
+        goals.setPlanStepStatus(4);
+        return;
+      }
       const aim = move.low + Math.trunc((move.high - move.low) / 2);
       const spin = spins[normalizeTurn(turn - aim) < 1 ? 364 : 363];
       Object.assign(rotation, {target: normalizeTurn(aim), top: 10, step: 10 / 3});
       push(spin.group, null, spin);
       move.state = 45;
     }
+  }
+  function lookOnTheWay(move, distance) {
+    // BabySprite::DoLocomoteHeadTracking (slot +0x6dc, VA 0x564646), which state 33 calls as it starts, with 0, and
+    // after the pop of each action it pushes, with the distance to the target. Byte 0x466c says whether the baby looks
+    // at the player: always on the way to the cursor and never closer than 100 pixels to another target. Farther off it
+    // is drawn again at a percentChance(90), at 10 percent. Otherwise the baby looks at the target. A sprite at field
+    // 0x4690 takes the place of all that (VA 0x564656-0x5646dd): `watch`, its draw point.
+    if (move.watch) {
+      look("follow", {at: () => move.watch});
+      return;
+    }
+    if (!move.toy && !move.point) move.toUser = true;
+    else if (distance < 100) move.toUser = false;
+    else if (percentChance(90)) move.toUser = percentChance(10);
+    if (move.toUser) look("user");
+    else lookAtTarget(move);
+  }
+  function lookAtTarget({toy, point, hand}) {
+    if (toy) lookAt(toy);
+    else look("follow", {at: () => hand ? handPoint() : point});
   }
   // The walk toward a toy (babyz/autonomous-play.md#walking-toward-a-toy), where the pose view holds action 432 with
   // the transitions to its state 26 and back and the page draws them live: the group of each script of the action
@@ -2931,34 +4966,34 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return /-seed$/.test(toy.dataset.toyKind) && Array.from(toy.querySelectorAll?.("[data-toy-frame]") ?? []).some(
       image => image.getAttribute("display") !== "none" && /^(Used|Bloom)[ABC][A-F]$/.test(image.dataset.toyFrame));
   }
+  function okToDoStuff() {
+    // AmIOKToDoStuff (slot +0x8c8, 0x560933) makes each of its three tests and needs all of them: energy of at least 11
+    // or a percentChance of the energy, fullness alike, and brain value 3 of at most 49 or a percentChance of 100 less
+    // it.
+    const [vigor, fed, worn] = [energy(), fullness(), brain3()];
+    const fine = [vigor >= 11 || percentChance(vigor), fed >= 11 || percentChance(fed),
+                  worn <= 49 || percentChance(100 - worn)];
+    return !fine.includes(false);
+  }
   function playFilter() {
     // BabyGoalPlayWithSprite::Filter (0x549e65) for a search that offers no sprite. A crying baby gets no answer: its
     // cry would have to be about a concept that a sprite carries (FilterCryingForIt, slot +0x588, 0x551748).
-    // AmIOKToDoStuff (slot +0x8c8, 0x560933) makes each of its three tests and needs all of them: energy of at least
-    // 11 or a percentChance of the energy, fullness alike, and brain value 3 of at most 49 or a percentChance of 100
-    // less it. FindPlayToy (slot +0x9f0, 0x5952d4) draws percentChance(50) for one of two matches, both of which
-    // every toy of the page passes, and GenericFindToyMatch (0x59454b) lists the toys of the room (GetAllToys, slot
-    // +0x488), draws percentChance(50) for the shelf's toys when the list is not empty, and takes the toy at
-    // rand() >> 2 modulo the count. The page has no shelf and takes its movable toys shown in the room that the hand
-    // does not hold. RemoveRootedSprites (slot +0x978, 0x593be3) drops the sprites whose GetRooted (slot +0x334)
-    // answers true: of the toys only a live plant, a seed between SetLive and SetDead (Sprite_Seed::GetRooted,
+    // AmIOKToDoStuff must pass (okToDoStuff). FindPlayToy (slot +0x9f0, 0x5952d4) draws percentChance(50) for one of
+    // two matches, both of which every toy of the page passes, and GenericFindToyMatch (0x59454b) lists the toys of the
+    // room (GetAllToys, slot +0x488), draws percentChance(50) for the shelf's toys when the list is not empty, and
+    // takes the toy at rand() >> 2 modulo the count. The page has no shelf and takes its movable toys shown in the room
+    // that the hand does not hold. RemoveRootedSprites (slot +0x978, 0x593be3) drops the sprites whose GetRooted (slot
+    // +0x334) answers true: of the toys only a live plant, a seed between SetLive and SetDead (Sprite_Seed::GetRooted,
     // 0x6a94e7), which on the page shows a frame of its Used or Bloom groups (web/babyz/intercom.mjs bloomGroup). The
     // list holds a toy wherever it lies in the room, on furniture above the horizon as well: state 33 then goes to the
     // point below it (walkTarget). The page leaves out the test of the sprites the baby knows
     // (RemoveSpritesWeDontKnowAbout, slot +0x974) and the favourite sprite that GenericFindToyMatch returns before it
     // lists the toys (GetAFavoriteSprite, slot +0x9c8), as it has no personality. The filter's tests of the baby's
     // feelings about the toy pass for such a baby (IFeelOKAbout, IFeelFinickyAbout).
-    if (!walksLive || seat?.state !== "floor" || voice?.cry) return null;
-    const [vigor, fed, worn] = [energy(), fullness(), brain3()];
-    const fine = [vigor >= 11 || percentChance(vigor), fed >= 11 || percentChance(fed),
-                  worn <= 49 || percentChance(100 - worn)];
-    if (fine.includes(false)) return null;
+    if (!walksLive || seat?.state !== "floor" || voice?.cry || !okToDoStuff()) return null;
     percentChance(50);
-    // A toy takes part while the page can measure it (heldRect).
-    const shows = image => image.getAttribute("display") !== "none";
-    const frames = toy => Array.from(toy.querySelectorAll?.("[data-toy-frame]") ?? []).filter(shows);
-    const toys = shownToys().filter(toy => scene.dataset?.heldToy !== toy.id && !rootedToy(toy) &&
-      (toy.dataset.drawRect || frames(toy).length));
+    // A toy takes part while the page can measure it.
+    const toys = shownToys().filter(toy => scene.dataset?.heldToy !== toy.id && !rootedToy(toy) && measurable(toy));
     if (!toys.length) return null;
     percentChance(50);
     return toys[(random() >> 2) % toys.length];
@@ -2973,39 +5008,90 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const inside = (dx, dy) => x >= left + dx && x <= right - dx && y >= top + dy && y <= bottom - dy;
     return inside(65, 35) ? 1 : inside(0, 0) ? 2 : 3;
   }
-  function locomoteToSprite(toy, {reach, tolerance, area, sit}) {
+  function corePose() {
+    // GetNearestActionForCorePose(0) (slot +0x994, 0x5942ad), the sitting action of the baby's script state by the
+    // case table at VA 0x59450a: action 1 in states 2, 10, 22, 29 and 37 to 39, action 3 in states 4, 5, 8, 17 to 21,
+    // 28 and 40, action 283 in states 23, 26, 48, 49, 51 and 61, action 525 in state 52, action 529 in state 55 and
+    // action 2 in the table's default, as states 3, 13, 16, 24 and 25. The page also takes action 2 in states 7, 9,
+    // 11, 12, 14, 27, 31, 35, 41 to 47, 50, 53, 54, 58, 59 and 64 to 66, where the table gives actions 36, 262, 356,
+    // 433, 473, 516, 521 and 650. The pose view holds neither action 283 nor 529.
+    const state = seat.script;
+    return [2, 10, 22, 29, 37, 38, 39].includes(state) ? 1
+      : [4, 5, 8, 17, 18, 19, 20, 21, 28, 40].includes(state) ? 3
+      : [23, 26, 48, 49, 51, 61].includes(state) ? 283 : state === 52 ? 525 : state === 55 ? 529 : 2;
+  }
+  function locomoteToSprite(toy, {reach, tolerance, area, sit, point = null, watch = null, rect = null, hand = false,
+                                  low = -128, high = 128}) {
     // LocomoteToSprite1 with a toy, in locomotion mode 0: it keeps the rest of the shown action and enters state 27
     // (ResetStack(0, 5), VA 0x52c36c), as with the cursor (locomoteToCursor). BabyStateLocomote's entry (VA 0x560eb3)
     // tests byte 0x461c, which plan 23 sets at its 10 percent draw (`sit`), and without it draws a percent for a baby
     // in a dirty diaper. With either, a baby in screen area 1 fusses in a dirty diaper with action 695, which the page
-    // does not hold, and otherwise pushes GetNearestActionForCorePose(0), the sitting action of its script state
-    // (slot +0x994, 0x5942ad): action 1 in states 2, 10, 22, 29 and 37 to 39, action 3 in states 4, 5, 8, 17 to 21, 28
-    // and 40, action 283, which the page does not hold, in states 23, 26, 48, 49, 51 and 61, and action 2 in any
-    // other. The entry then draws a percent for the way the baby looks, which the page does not draw. The page
-    // answers false where it cannot play the walk.
+    // does not hold, and otherwise pushes GetNearestActionForCorePose(0) (corePose). The entry then looks at the target
+    // at a percent draw below 75, and otherwise at the player (0x5615c2, 0x5615d2). The page answers false where it
+    // cannot play the walk. LocomoteToSprite1 keeps the toy at field 0x4680 (VA 0x52c3f5), and a move to a point leaves
+    // the location sprite there (locomoteToPoint). The diaper's draw needs a baby that holds no sprite
+    // (0x561195-0x5611ab). `rect` is the drawn rectangle of a sprite that the page does not show as a toy, the Record
+    // Player (goToSprite). With `hand` the target is the cursor, whose point the page takes from the hand (handPoint),
+    // and `low` and `high` give the move's range of turns, fields 0x460c and 0x4610 (targetReached).
     if (seat?.state !== "floor" || !walksLive) return false;
+    locomotionTarget = toy;
+    leaveMusic();
     Object.assign(seat, {reach: null, look: null, play: null});
     leaveTickle();
+    leaveSuckleSprite();
     keepRest();
     const dirty = (baby.diaper?.status ?? 0) === 1;
-    if ((sit || (dirty && percentChance(50))) && !dirty && screenArea(drawPoint(drawRect())) === 1) {
-      const state = seat.script;
-      const core = [2, 10, 22, 29, 37, 38, 39].includes(state) ? 1
-        : [4, 5, 8, 17, 18, 19, 20, 21, 28, 40].includes(state) ? 3
-        : [23, 26, 48, 49, 51, 61].includes(state) ? 283 : 2;
+    if ((sit || (dirty && !carried && percentChance(50))) && !dirty && screenArea(drawPoint(drawRect())) === 1) {
+      const core = corePose();
       if (core !== 283) pushPlay(core);
     }
-    random();
+    const move = {state: 27, toy, point, rect, hand, reach, tolerance, area, watch, low, high,
+                  toUser: !percentChance(75)};
+    if (move.toUser) look("user");
+    else lookAtTarget(move);
     rotation.target = null;
-    seat.locomote = {state: 27, toy, reach, tolerance, area};
+    seat.locomote = move;
     locomote();
     return true;
   }
-  function walkTarget(toy) {
-    // The point state 33 goes to (VA 0x561687): the toy's draw point, moved to the shell rectangle's edge on a side
-    // the toy's draw rectangle lies wholly beyond, and to 30 pixels below the horizon at that point where the
+  function locomoteToPoint([x, y], options = {}) {
+    // LocomoteToPoint2 (slot +0x7e8, VA 0x52c272) keeps the point at fields 0x456c and 0x4570, clears the target
+    // sprite and enters state 27, as LocomoteToSprite1 does. BabyStateLocomote's entry holds a point inside the shell
+    // rectangle, moves the baby's location sprite (field 0x53cc) there and takes that sprite as the target (VA
+    // 0x560fc8-0x56105d), so states 27 and 33 go to it as to a toy (locomoteToSprite). The page keeps the point in the
+    // sprite's place and takes the point as its draw rectangle (targetRect). The plan that calls it here has reset the
+    // locomotion variables: a reach of 100, an angle tolerance of 128 and screen area 1 (ResetLocomoteVariables0, VA
+    // 0x52d84a). `options` holds those it sets after that.
+    const [left, top, right, bottom] = shellRect();
+    const point = [Math.max(left, Math.min(right, x)), Math.max(top, Math.min(bottom, y))];
+    return locomoteToSprite(null, {reach: 100, tolerance: 128, area: 1, sit: false, point, ...options});
+  }
+  // The mirror of the Clothes Closet (babyz/clothing.md#the-reaction-on-the-pages), its draw point.
+  const mirror = scene.dataset?.mirror ? drawPoint(scene.dataset.mirror.split(",").map(Number)) : null;
+  function goToMirror(near) {
+    // Steps 4 and 8 of plan 30 put the baby's location sprite (field 0x53dc) on the horizon and go to it with
+    // LocomoteToSprite1: first 400 pixels left of the mirror, but at least 200 inside the shell's left edge, with the
+    // look on the mirror all the way (VA 0x57435c-0x574530), and then under the mirror, with a reach of 200 and an
+    // angle tolerance of 32 (VA 0x57453b-0x57461e).
+    const x = near ? mirror[0] : Math.max(shellRect()[0] + 200, mirror[0] - 400);
+    return locomoteToPoint([x, floorAt(x)], near ? {reach: 200, tolerance: 32} : {watch: mirror});
+  }
+  function admire() {
+    // Step 12 of plan 30 puts the location sprite at the mirror, 30 pixels below the top of the baby's draw rectangle
+    // in script state 2 and 5 in any other, and plays metascript 480 with it as the interactor (VA 0x57476d-0x574865).
+    playScript(480, [mirror[0], drawRect()[1] + (seat?.script === 2 ? 30 : 5)]);
+  }
+  // The draw rectangle of the target a move goes to: the toy's, the point of a move to a point (locomoteToPoint), or
+  // the hand's point of a move to the cursor, or the rectangle a move to the Record Player keeps (goToSprite).
+  const targetRect = move => {
+    const point = move.hand ? handPoint() : move.point;
+    return move.rect ?? (point ? [...point, ...point] : heldRect(move.toy));
+  };
+  function walkTarget(move) {
+    // The point state 33 goes to (VA 0x561687): the target's draw point, moved to the shell rectangle's edge on a side
+    // the target's draw rectangle lies wholly beyond, and to 30 pixels below the horizon at that point where the
     // rectangle's bottom lies above it. The original places a helper sprite at a moved point and goes to that.
-    const rect = heldRect(toy);
+    const rect = targetRect(move);
     const [shellLeft, shellTop, shellRight, shellBottom] = shellRect();
     let [x, y] = drawPoint(rect);
     if (rect[2] < shellLeft) x = shellLeft;
@@ -3016,43 +5102,50 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (rect[3] < horizon) y = horizon + 30;
     return [x, y];
   }
-  function targetReached(move, target) {
+  function targetReached(move, target, doubled = false) {
     // BabySprite::IsLocomotionTargetReached (VA 0x563a63) measures from universal ball 15, which MapFromUBall's table
     // gives as ball 10, the chest and default glue ball (VA 0x794694), to the target, rounded. A reach from 1 to 100,
     // field 0x4608, shrinks with the turn: divided by the turn's distance from 64 either way over 64, times 6 for a
     // turn of 70 or more either way, plus 1, and truncated, so the baby must come nearest when it faces away from the
-    // player. A target above the horizon also needs a turn of 64 or more either way; the plan's range of turns, -128
-    // to 128, holds every turn. The baby's turn must then lie within the tolerance, field 0x4614, of the angle from
-    // the chest to the toy's draw point, an angle of 0x7fff counting as 0.
+    // player. A caller that sets the second argument, as the suckle plan does (`doubled`), gets twice the reach and no
+    // shrink instead (0x563d22, 0x563dd1-0x563de3). A target above the horizon also needs a turn of 64 or more either
+    // way, and any other one a turn in the move's range, fields 0x460c and 0x4610, which ResetLocomoteVariables0 sets
+    // to -128 and 128, every turn, and plans 27 and 37 to -64 and 64 (VA 0x563ae9, 0x563b1c, 0x563e34-0x563e9d). The
+    // baby's turn must then lie within the tolerance, field 0x4614, of the angle from the chest to the toy's draw
+    // point, an angle of 0x7fff counting as 0.
     const chest = ballPoint("glueBall");
     const facing = Math.abs(turn);
-    const reach = move.reach > 0 && move.reach < 101
+    const reach = doubled ? 2 * move.reach : move.reach > 0 && move.reach < 101
       ? Math.trunc(move.reach / ((facing >= 70 ? 6 : 1) * Math.abs(facing - 64) / 64 + 1)) : move.reach;
     if (Math.round(Math.hypot(target[0] - chest[0], target[1] - chest[1])) > reach) return false;
-    if (target[1] < floorAt(target[0]) && facing < 64) return false;
-    const angle = pointAngle(chest, drawPoint(heldRect(move.toy)));
+    if (target[1] < floorAt(target[0]) ? facing < 64 : turn < move.low || turn > move.high) return false;
+    const angle = pointAngle(chest, drawPoint(targetRect(move)));
     return Math.abs(normalizeTurn(turn - (angle === 0x7fff ? 0 : angle))) <= move.tolerance;
   }
   function walkOn(move) {
-    // State 33's completed pop for a toy, in locomotion mode 0 (VA 0x561687). A baby whose draw rectangle lies
-    // outside the shell rectangle turns toward the toy's draw point at once and walks on. Otherwise the step ends
-    // with status 3 once the target is reached (targetReached) and the baby's screen area is 1 or the one the plan
-    // asked for, field 0x4618 (screenArea). The original then starts state 54 for a target it moved below the
-    // horizon, which the page does not play. A baby that goes on sets the rotation fudger's aim rate to 100
-    // (Fudger::SetAimRate, VA 0x4ae5f2), makes the tired draw, pushes targetSprite4 with the target and action 432,
-    // whose script the page draws as it pushes it (pushPlay), and PetGetsTiredAndHungry(1, 1) draws for the brain
-    // values it changes, which the page leaves as they are (slot +0x8f0, 0x58bbc3). The page fails the step for a toy
-    // that is no longer shown in the room. It answers whether the walk goes on.
-    if (!toyThere(move.toy)) {
+    // State 33's completed pop for a toy, in locomotion mode 0 (VA 0x561687). A baby whose draw rectangle lies outside
+    // the shell rectangle turns toward the toy's draw point at once and walks on. Otherwise the step ends with status 3
+    // once the target is reached (targetReached) and the baby's screen area is 1 or the one the plan asked for, field
+    // 0x4618 (screenArea). The original then starts state 54 for a target it moved below the horizon, which the page
+    // does not play. A baby that goes on sets the rotation fudger's aim rate to 100 (Fudger::SetAimRate, VA 0x4ae5f2),
+    // makes the tired draw, pushes targetSprite4 with the target and action 432, whose script the page draws as it
+    // pushes it (pushPlay), and PetGetsTiredAndHungry(1, 1) draws for the brain values it changes, which the page
+    // leaves as they are (slot +0x8f0, 0x58bbc3). A baby that holds a sprite and cannot crawl ends the step with status
+    // 4 after the tired draw instead (locomote). The page fails the step for a toy that is no longer shown in the room.
+    // It answers whether the walk goes on, and keeps the rounded distance from the baby's location to the target's for
+    // the look (lookOnTheWay).
+    if (move.toy && !toyThere(move.toy)) {
       endLocomotion();
       goals.setPlanStepStatus(4);
       return false;
     }
     const rect = drawRect();
+    const [x, y] = drawPoint(rect), [tx, ty] = drawPoint(targetRect(move));
+    move.distance = Math.round(Math.hypot(tx - x, ty - y));
     const [shellLeft, shellTop, shellRight, shellBottom] = shellRect();
-    const target = walkTarget(move.toy);
+    const target = walkTarget(move);
     if (!(rect[0] < shellRight && rect[1] < shellBottom && shellLeft < rect[2] && shellTop < rect[3])) {
-      const angle = pointAngle(drawPoint(rect), drawPoint(heldRect(move.toy)));
+      const angle = pointAngle(drawPoint(rect), drawPoint(targetRect(move)));
       turn = angle === 0x7fff ? 0 : angle;
     } else if (targetReached(move, target) && [1, move.area].includes(screenArea(drawPoint(rect)))) {
       endLocomotion();
@@ -3060,6 +5153,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return false;
     }
     random();
+    if (carried) {
+      endLocomotion();
+      goals.setPlanStepStatus(4);
+      return false;
+    }
     Object.assign(rotation, {top: 1, step: 1 / 3});
     const group = walk.groups[walk.groups.length > 1 ? (random() >> 2) % walk.groups.length : 0];
     push(group.group, null, {aim: group.aim, pivot: [], walk: true});
@@ -3073,11 +5171,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // ScriptSprite::SetTargetLocation (VA 0x4d8ee7), which runs after each frame shown while targetSprite4 keeps a
     // target: the rotation fudger aims at the angle from key ball 9, the belly, to the target, and keeps its aim where
     // the two points are one.
-    const toy = seat.locomote?.toy;
-    const point = toy && pivotPoint(shownId(), walk.aimBall);
+    const move = seat.locomote;
+    const point = (move?.toy || move?.point || move?.hand) && pivotPoint(shownId(), walk.aimBall);
     if (!point) return;
     const [x, y] = translation();
-    const angle = pointAngle([x + point[0], y + point[1]], walkTarget(toy));
+    const angle = pointAngle([x + point[0], y + point[1]], walkTarget(move));
     if (angle !== 0x7fff) rotation.target = angle;
   }
   function ballPoint(key) {
@@ -3086,17 +5184,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return [x + bx, y + by];
   }
   function testOffer(toy) {
-    // The test goes on for a toy in front of the baby's face while the active goal is not goal 26 (0x5566e3-0x556710).
-    // The page's baby has no want, eating goal or custom listening context, and its movable toys are neither edible
-    // nor a spoon or a bottle, so of the tests that leave the offer as it is percentChance(75) remains (0x556a39), and
-    // a crying baby's (0x556954). A crying baby keeps the offer when the toy is not what it cries for, which a cry
-    // about no concept never names, and does not comfort it (IsThisSpriteComforting, 0x52fc6e). The page leaves the
-    // comfort test out, with its draws and the toys' Comforting adjective, so its crying baby always keeps the offer.
-    // Otherwise every goal is deleted for goal 26 at priority 99 with the toy (0x556be6-0x556ce5), or for goal 23 for
-    // a toy of size 100, which the page does not play and leaves the goals as they are, and the offer is cleared
-    // (0x556b8d-0x556e6d).
-    if (goals.active().id === 26 || !inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(toy)), turn)) return;
-    if ((random() >> 2) % 100 < 75 || voice?.cry) return;
+    // The test goes on for a toy in front of the baby's face while the active goal is not goal 26 and its priority lies
+    // below 99 (0x5566e3-0x55673e). The page's baby has no want, eating goal or custom listening context, and its
+    // movable toys are neither edible nor a spoon or a bottle, so of the tests that leave the offer as it is
+    // percentChance(75) remains (0x556a39), a crying baby's (0x556954) and that of a toy of type 35 or one that can
+    // suckle, the Medicine Dropper, which waits for the suckle goal (0x5568a1-0x556922, 0x556b0d-0x556b18). A crying
+    // baby keeps the offer when the toy is not what it cries for, which a cry about no concept never names, and does
+    // not comfort it (IsThisSpriteComforting, 0x52fc6e). The page leaves the comfort test out, with its draws and the
+    // toys' Comforting adjective, so its crying baby always keeps the offer. Otherwise every goal is deleted for goal
+    // 26 at priority 99 with the toy (0x556be6-0x556ce5), or for goal 23 for a toy of size 100, which the page does not
+    // play and leaves the goals as they are, and the offer is cleared (0x556b8d-0x556e6d).
+    const active = goals.active();
+    if (active.id === 26 || active.priority >= 99 ||
+        !inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(toy)), faceTurn())) return;
+    if ((random() >> 2) % 100 < 75 || voice?.cry || toy.dataset.suckle !== undefined) return;
     seat.offered = null;
     if (Number(toy.dataset.toySize) === 100) return;
     goals.deleteAll(-1);
@@ -3109,13 +5210,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // or 24 (0x55de93-0x55df6e) and pops as the state's updates do until the reach begins (0x55e1c5-0x55e2ad,
     // 0x55edbd). UpdateState then runs the state's first update, whose pop is refused in this update. The page always
     // reaches with action 372: it leaves out the 25 percent chance of action 1, whose reach 268 the pose view does not
-    // hold, and the vocalizations and the head and torso aims with their draws. The state's entry clears byte 0x7568
-    // (VA 0x55e15d).
+    // hold, and the vocalizations and the torso's aim with their draws. The state's entry looks at the toy
+    // (VA 0x55e093) and clears byte 0x7568 (VA 0x55e15d).
+    interactorToy = toy;
     keepRest();
     turnedBack = false;
     Object.assign(seat, {reach: {toy, inReach: false, count: 0}, look: null});
     endLocomotion();
     push("reach-");
+    lookAt(toy);
     reachPop(seat.reach);
   }
   function reachPop(reach) {
@@ -3150,7 +5253,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The pick-up and the swat (babyz/toys.md#playing-with-the-toy), where the pose view holds their groups and the
   // page draws them live: the pick-up's group of each of its actions, with the ball the baby holds a toy at and the
   // ball it measures the toy from, whose points the frames carry with the pivot balls', and the swat's groups of
-  // actions 422 and 421 with the block of action 422 (frameCommands).
+  // actions 422 and 421 with the block of action 422 (frameCommands). The swat reads the point of the hand, which the
+  // frames carry where the pose view holds the reach.
   const pick = scripts?.pickUp;
   const liveGroup = prefix => doc.getElementById(prefix + "0")?.dataset.liveFrame !== undefined;
   const picksLive = walksLive && Boolean(pick) && Boolean(scripts.frames?.["3"]) &&
@@ -3158,7 +5262,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.values(pick.groups).every(liveGroup);
   const swat = scripts?.swat;
   const swatsLive = walksLive && Boolean(swat) && [swat.group, swat.again].every(liveGroup) &&
-    doc.getElementById(swat.group + "0").dataset.handBall !== undefined;
+    Boolean(doc.getElementById("reach-0"));
   function pivotAt(id, ball) {
     // The point of a pivot ball of a frame in the room, at the baby's place.
     const point = pivotPoint(id, ball);
@@ -3167,8 +5271,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function pickUpSprite(toy) {
     // PickUpSprite3 (slot +0x800, VA 0x52c6ba) makes the toy the interactor, keeps the rest of the shown action
-    // (ResetStack(0, 5)) and enters state 36, BabyStatePickUpSprite (VA 0x55c443). Its entry looks at the toy, which
-    // the page does not draw, and measures the toy's location, its draw point, from universal ball 22, ball 120
+    // (ResetStack(0, 5)) and enters state 36, BabyStatePickUpSprite (VA 0x55c443). Its entry looks at the toy
+    // (VA 0x55c5c6) and measures the toy's location, its draw point, from universal ball 22, ball 120
     // between the hands: the rounded distance, and for one of at most 200 the baby's turn less the angle from the
     // ball to the toy, an angle of 0x7fff counting as 0. A difference from -90 to -60 with a distance below 50, or
     // from -60 to -30, pushes action 259, one from -30 to -15 action 256, one from -15 to 15 or a distance below 20
@@ -3178,7 +5282,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // lies above the horizon, under which the original waits in state 54 and gives the toy up (walkTarget): the page
     // does not play that state and ends the goal there.
     if (seat?.state !== "floor" || !picksLive) return false;
-    if (heldRect(toy)[3] < floorAt(walkTarget(toy)[0])) return false;
+    interactorToy = toy;
+    if (heldRect(toy)[3] < floorAt(walkTarget({toy})[0])) return false;
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
     keepRest();
@@ -3198,6 +5303,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (action === 3) pushPlay(3);
     else push(pick.groups[action]);
+    lookAt(toy);
     seat.play = {toy, count: -1, at: -1};
     pickUpdate();
     return true;
@@ -3231,11 +5337,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // that frame. The update in which the count has passed that frame by one, the one that shows it, attaches the toy
     // at universal ball 20 (AttachSprite, slot +0x49c, VA 0x5d7cea): the baby lets go of what it holds
     // (DetachSprites(-1, 666)) and the toy becomes its control sprite, which each update then places on that ball
-    // (carryToy). AttachSprite refuses the cursor, a toy of type 31 and one of size
-    // 100, and the page a toy the hand holds or that left the room. The baby then draws a percent, below 50 for
-    // rand2(2, 4) and rand2(25, 75), an emotion the page does not keep, and the toy's SetUsed (slot +0x354) is left
-    // out. A pop that finds the queue at its end ends the plan's step with status 3 for a baby that holds the toy and
-    // with status 4 otherwise.
+    // (carryToy). AttachSprite refuses the cursor, a toy of type 31 and one of size 100, and the page a toy the hand
+    // holds or that left the room. At a percentChance(50) the baby then gets emotion 0 of strength rand2(25, 75) about
+    // the toy for rand2(2, 4) seconds. The toy's SetUsed (slot +0x354) is left out. A pop that finds the queue at its
+    // end ends the plan's step with status 3 for a baby that holds the toy and with status 4 otherwise.
     //
     // The pop that reads cue 0 attaches a held toy again at universal ball 23, ball 121, when the toy's field 0x3da8
     // is above 0. Ball 121 lies on ball 119, so the page leaves that out.
@@ -3250,12 +5355,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (play.count >= 0 && play.count === play.at + 1 && there && Number(play.toy.dataset.toySize) !== 100) {
       letGo();
-      carried = play.toy;
+      carry(play.toy);
       onFeeding?.("toy-baby-hold", {toy: carried.id});
       carryToy();
       if (percentChance(50)) {
-        rand2(2, 4, random);
-        rand2(25, 75, random);
+        const seconds = rand2(2, 4, random);
+        feel(0, rand2(25, 75, random), {seconds, about: play.toy});
       }
     }
     if (!done) return;
@@ -3278,7 +5383,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Rattle's (babyz/toys.md#playing-with-the-toy). The baby lets go of the toy off the floor, as BabyStateHeld's
     // entry detaches it (VA 0x539c4c), and no longer holds a toy that the hand took or that left the room.
     if (!carried) return;
-    if (!toyThere(carried) || scene.dataset?.heldToy === carried.id) carried = null;
+    if (!toyThere(carried) || scene.dataset?.heldToy === carried.id) carry(null);
     else if (seat?.state !== "floor") letGo();
     else {
       const point = pivotAt(shownId(), pick.holdBall);
@@ -3299,15 +5404,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (babyz/toys.md#reaching-for-the-toy). The toy's own module then lets it fall.
     if (!carried) return;
     const toy = carried;
-    carried = null;
+    carry(null);
     onFeeding?.("toy-baby-drop", {toy: toy.id});
   }
-  // The play with a held toy and its drop (babyz/toys.md#playing-with-the-toy), where the pose view holds their
-  // groups and metascripts and the page draws the groups live: the drop's actions in the order BabyStateDropSprite
-  // draws from, each with its group.
+  function carry(toy) {
+    // The baby's drawing parts at the ball that holds the toy (data-held-ball, web/babyz/live-models.mjs), and the toy
+    // shows between the parts (drawParts). Its own drawing then only takes the hand.
+    carried?.ownerSVGElement?.removeAttribute("opacity");
+    carried = toy;
+    if (toy) roomPose.dataset.heldBall = String(pick.holdBall);
+    else {
+      delete roomPose.dataset.heldBall;
+      drawParts();
+    }
+  }
+  // The play with a held toy, its drop and its throw (babyz/toys.md#playing-with-the-toy), where the pose view holds
+  // their groups and metascripts and the page draws the groups live: the drop's actions in the order
+  // BabyStateDropSprite draws from, each with its group.
   const hold = scripts?.hold;
-  const holdsLive = picksLive && Boolean(hold) && [53, 289].every(action => scripts.actions[action]) &&
-    [36, 56, 58, 262, 591, 602].every(action => scripts.frames[action] && liveGroup(scripts.frames[action])) &&
+  const holdsLive = picksLive && Boolean(hold) && [53, 289, 65].every(action => scripts.actions[action]) &&
+    [36, 56, 58, 262, 591, 602, 392].every(action => scripts.frames[action] && liveGroup(scripts.frames[action])) &&
     Object.values(hold.drop.groups).every(liveGroup) &&
     ["hold-17-7-", "hold-18-7-", "hold-19-7-", "hold-20-7-", "hold-21-7-", "hold-7-9-", "hold-9-7-", "hold-9-12-",
      "hold-12-9-", "hold-9-14-", "hold-14-9-", "hold-7-59-", "hold-59-7-", "hold-7-4-", "hold-9-2-"].every(liveGroup);
@@ -3322,28 +5438,35 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // State 31's pop (BabyStateMetascript, VA 0x5396d3), which its entry makes too. The pop that reads cue 3 while
     // the baby holds a sprite lets it go (DetachSprites(-1, 666)) and gives it a velocity (SetVelocity, slot +0x374):
     // ProjectPoint of rand2(96, 128), negative for a turn below 1, by a length of 100, which throws the toy up and to
-    // a side. Action 602, with which a script of action 52 ends, carries that cue. The state then looks at the toy,
-    // which the page does not draw. Cue 4 looks at the interactor unless the baby holds it, as it does in plan 27, and
-    // cue 6 acts only while byte 0x760e is set, which only the crib's state sets, so the page leaves both out.
+    // a side. Action 602, with which a script of action 52 ends, carries that cue. The state then looks at the toy
+    // (VA 0x539b79). Cue 4 looks at the interactor unless the baby holds it, as it does in plan 27, for which the page
+    // gives playScript none. Cue 5 looks at PlayScript3's third argument, which no plan of the page gives, and cue 6
+    // acts only while byte 0x760e is set, which only the crib's state sets, so the page leaves both out.
     const done = popFloor();
+    const {interactor} = seat;
+    if (done !== null && seat.cues & (1 << 4) && interactor) look("follow", {at: () => interactor});
     if (done !== null && seat.cues & (1 << 3) && carried) {
       const toy = carried;
       letGo();
       const [dx, dy] = projectPoint(rand2(96, 128, random) * (turn < 1 ? -1 : 1), 100);
       onFeeding?.("toy-swat", {toy: toy.id, dx, dy});
+      lookAt(toy);
     }
     return done;
   }
-  function dropSprite() {
+  function dropSprite(all = true) {
     // DropSprite1 (slot +0x7c8, VA 0x52bda3) keeps the rest of the shown action (ResetStack(0, 5)) and enters state
     // 15, BabyStateDropSprite (VA 0x55db47). Its entry pushes PickFrom5(69, 37, 263, 588, 589) while byte 0x760c is
-    // set, as plan 8 sets it, and its first update runs in the same call (dropUpdate). The page answers false where
-    // it cannot play the drop and for a baby that holds nothing, which the original's state plays the action for too.
+    // set, as plan 8 sets it (`all`), and PickFrom2(37, 588) otherwise, as plan 2 clears it (0x55db7f-0x55dbcd), each
+    // drawing (rand() >> 2) modulo its count. Its first update runs in the same call (dropUpdate). The page answers
+    // false where it cannot play the drop and for a baby that holds nothing, which the original's state plays the
+    // action for too.
     if (seat?.state !== "floor" || !holdsLive || !carried) return false;
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
     keepRest();
-    push(hold.drop.groups[hold.drop.actions[(random() >> 2) % hold.drop.actions.length]]);
+    const actions = all ? hold.drop.actions : [37, 588];
+    push(hold.drop.groups[actions[(random() >> 2) % actions.length]]);
     seat.play = {toy: carried, drop: true};
     dropUpdate();
     return true;
@@ -3364,11 +5487,143 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     letGo();
     goals.setPlanStepStatus(3);
   }
+  function throwHeld(target) {
+    // ThrowHeldSpriteAtSprite1 (slot +0x834, VA 0x52d381) makes the held sprite the interactor and the target, "hand"
+    // for the cursor or null for none, the sprite to throw at (fields 0x540c and 0x541c), keeps the rest of the shown
+    // action (ResetStack(0, 5), 0x52d50e-0x52d51a) and enters state 48, BabyStateThrowSpriteAtSprite (VA 0x55f31b,
+    // 0x52d520-0x52d525). Its entry pushes action 392, the throw, and action 1, the sitting action, and clears bytes
+    // 0x7568 and 0x760c (0x55f363-0x55f393). Its first update runs in the same call (throwUpdate). The page answers
+    // false where it cannot play the throw and for a baby that holds nothing.
+    if (seat?.state !== "floor" || !holdsLive || !carried) return false;
+    interactorToy = carried;
+    Object.assign(seat, {reach: null, look: null});
+    endLocomotion();
+    keepRest();
+    pushPlay(392);
+    pushPlay(1);
+    turnedBack = false;
+    seat.play = {toy: carried, throw: true, target};
+    throwUpdate();
+    return true;
+  }
+  function throwUpdate() {
+    // State 48's update pops, and a refused pop ends it (0x55f3c5-0x55f3e0). While byte 0x7568 is clear, a baby that
+    // holds nothing ends the plan's step with status 4 (0x55f3e5-0x55f429), and the pop that reads cue 3 lets the toy
+    // go (DetachSprites(-1, 666)), throws it (ThrowSprite with -666, slot +0x618, throwSprite) and sets the byte
+    // (0x55f42e-0x55f476). A pop that finds the queue at its end lets go of a toy still held and ends the step with
+    // status 4, and otherwise with status 3 (0x55f5fb-0x55f647). Byte 0x51dc, which a thrown toy sets on its thrower
+    // when it hits another baby (AlpoSprite::HandleBabyCollisions, 0x64980b), sets byte 0x760c in each update
+    // (0x55f3ac-0x55f3be), and that byte and goal 21, which the pages do not have, lead to other ends
+    // (0x55f48b-0x55f5f9).
+    const play = seat.play;
+    const done = popFloor();
+    if (done === null) return;
+    if (!turnedBack) {
+      if (!carried) {
+        seat.play = null;
+        goals.setPlanStepStatus(4);
+        return;
+      }
+      if (seat.cues & (1 << 3)) {
+        throwSprite(carried, play.target);
+        turnedBack = true;
+      }
+    }
+    if (!done) return;
+    seat.play = null;
+    if (!carried) {
+      goals.setPlanStepStatus(3);
+      return;
+    }
+    letGo();
+    goals.setPlanStepStatus(4);
+  }
+  function throwSprite(toy, target) {
+    // BabySprite::ThrowSprite (VA 0x55fcdf) with -666, which state 48 calls after DetachSprites(-1, 666). It notes
+    // whether the baby is turned above -15 and whether below 15 (GetSpriteRotation1, slot +0x47c, 0x55fd07-0x55fd3b). A
+    // target other than none (field 0x541c) that lies on the side the baby faces, its draw point left of the baby's for
+    // a baby turned above -15 or right of it for one turned below 15, starts the flight of a toy of kind 6, adjective
+    // 0, as every toy of the rooms is (0x55fd3e-0x55fe20), from the toy's draw point to the target's (fly): the count
+    // of its updates is the distance between them, rounded, divided by 50 and at least 2 (0x55fe26-0x55ffb8). The baby
+    // then looks at the target (LookAtSprite1, slot +0x7f4, 0x5601fb), the toy's physics stops (SetPhysical(0), slot
+    // +0x200, 0x56020b), and the toy keeps the baby and counts for its collisions with other babies
+    // (0x560211-0x560331). The flag ThrowSprite tests next is only ever cleared (0x55fcee, 0x560337), so every throw
+    // gives the toy a velocity (SetVelocity, slot +0x374, 0x5603c9): ProjectPoint (VA 0x4f8da1) of rand2(96, 128),
+    // negative for a baby turned -15 or below, by a length of rand2(60, 100), which throws the toy up and to the left,
+    // or up and to the right for such a baby. A last rand2(4, 15) goes to the toy's count (0x5603cf-0x5603de), and the
+    // baby's head tracks the toy (SetHeadTracking, slot +0x13c, 0x5603e4-0x560409), which the page shows as its look at
+    // the toy (lookAt). A toy in flight takes the velocity when its flight ends: SetDrawPoint and SetPhysical leave the
+    // speed and the heading that SetVelocity stores alone (VA 0x641faa-0x641fdd, 0x40e78d, 0x6432bf, 0x6432fd).
+    const at = target === "hand" ? handPoint() : null;
+    const [x] = drawPoint(drawRect());
+    const aimed = Boolean(at) && (turn > -15 && x > at[0] || turn < 15 && x < at[0]);
+    carry(null);
+    if (aimed) {
+      const from = drawPoint(heldRect(toy));
+      const [dx, dy] = [at[0] - from[0], at[1] - from[1]];
+      const count = Math.max(Math.trunc(Math.round(Math.sqrt(dx * dx + dy * dy)) / 50), 2);
+      flight = {toy, from, to: at, count, done: 0, velocity: null};
+    } else onFeeding?.("toy-baby-drop", {toy: toy.id});
+    const velocity = projectPoint(rand2(96, 128, random) * (turn > -15 ? 1 : -1), rand2(60, 100, random));
+    rand2(4, 15, random);
+    if (aimed) flight.velocity = velocity;
+    else onFeeding?.("toy-swat", {toy: toy.id, dx: velocity[0], dy: velocity[1]});
+    lookAt(toy);
+  }
+  function fly() {
+    // HandleMiscEnvironment (VA 0x5564a8) moves a toy in flight in each of the baby's updates (0x5575ff-0x557a33): the
+    // count of updates rises, and its share p of the flight's count puts the toy's draw point that share of the way
+    // from its start to the target, each coordinate truncated, and lifts it by 60 times (0.5 - |0.5 - p|) times 2,
+    // truncated (SetDrawPoint, slot +0x44, 0x5577bd). The last update ends the flight and marks the toy, whose next
+    // update lets its physics go on with the velocity of the throw (HandleBabyCollisions, VA 0x649365, SetPhysical(1)
+    // at 0x649431). The page lets the toy go there with that velocity (landFlight), and ends the flight of a toy that
+    // left the room or that the hand took.
+    if (!flight) return;
+    const {toy, from: [fromX, fromY], to: [toX, toY], count} = flight;
+    if (!toyThere(toy) || scene.dataset?.heldToy === toy.id) {
+      flight = null;
+      return;
+    }
+    const p = ++flight.done / count;
+    const x = fromX + Math.trunc((toX - fromX) * p);
+    const y = fromY + Math.trunc((toY - fromY) * p) - Math.trunc((0.5 - Math.abs(0.5 - p)) * 2 * 60);
+    const [tx, ty] = toyTranslation(toy), [mx, my] = drawPoint(heldRect(toy));
+    toy.setAttribute("transform", `translate(${tx + x - mx} ${ty + y - my})`);
+    if (flight.done >= count) landFlight();
+  }
+  function landFlight() {
+    const {toy, velocity: [dx, dy]} = flight;
+    flight = null;
+    onFeeding?.("toy-baby-drop", {toy: toy.id});
+    onFeeding?.("toy-swat", {toy: toy.id, dx, dy});
+  }
+  function watchSprite(sprite, action = corePose()) {
+    // WaitAndWatchSprite2 (slot +0x840, VA 0x52d57e) with a sprite that is not the cursor, the thrown or brought toy,
+    // the Medicine Dropper or the Record Player, and an action, the sitting action of the script state (corePose) or
+    // the suckle plan's action 2: the baby's head tracks the sprite (SetHeadTracking, slot +0x13c, 0x52d5d7), which the
+    // page shows as its look at the toy (lookAt) or at the Record Player's draw point, the action goes to field 0x5420
+    // and the sprite becomes the interactor (0x52d5dd-0x52d749). It keeps the rest of the shown action (ResetStack(0,
+    // 5)) and enters state 31, whose entry pushes that action (0x52d74c-0x52d763, 0x539739), and the state ends the
+    // plan's step with status 3 when the action has played (playScript). For the cursor the baby looks at the player
+    // instead at a percentChance(90) (0x52d58a-0x52d5b3), and the pages' plans watch toys and the Record Player alone.
+    // The Record Player, which the page does not show as a toy, carries its drawn rectangle.
+    if (sprite.rect) {
+      const point = drawPoint(sprite.rect);
+      look("follow", {at: () => point});
+      playScript(action, point);
+    } else {
+      lookAt(sprite);
+      playScript(action);
+      interactorToy = sprite;
+    }
+    baby.action = action;
+  }
   function swatSprite(toy) {
     // SwatSprite1 (slot +0x830, VA 0x52d2a5) makes the toy the interactor, keeps the rest of the shown action
     // (ResetStack(0, 5)) and enters state 47, BabyStateSwatSprite (VA 0x55f9d6), whose entry pushes action 422 and
     // whose first update runs in the same call (swatUpdate). The page answers false where it cannot play the swat.
     if (seat?.state !== "floor" || !swatsLive) return false;
+    interactorToy = toy;
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
     keepRest();
@@ -3405,6 +5660,87 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     push(percentChance(50) ? swat.again : swat.group);
     popFloor();
   }
+  function playMusic(toy) {
+    // PlayMusic2 (slot +0x810, VA 0x52cc65) makes the instrument the interactor (field 0x540c), keeps the rest of the
+    // shown action (ResetStack(0, 5), 0x52cddb) and enters state 39, BabyStatePlayMusic (VA 0x6055b0, 0x52cde1). Its
+    // entry turns automatic talking off (0x605741), notes the instrument's draw point (0x6058d4-0x6058e5), clears the
+    // counts of its updates, fields 0x7564 and 0x761c, and draws byte 0x760c at a percent below 25
+    // (0x605936-0x605952). A baby at development stage 0 in skill 2 (GetDevelopmentStageForSkill, slot +0x624), as the
+    // page's baby is, takes metascript 536 for the Floor Piano and draws the countdown to its emotion, field 0x7618, as
+    // rand2(1, 10) (0x605977-0x6059ab). The entry pushes the metascript (BabySprite::PushScript, slot +0x8e8,
+    // 0x605a69), and its first update runs in the same call (musicUpdate). The page answers false where it cannot play
+    // the state.
+    // It leaves out the Drum, which the entry would attach at universal ball 24 and give metascript 537
+    // (0x605875-0x6058a1), as the page does not dock to it (PLANS[26]).
+    if (seat?.state !== "floor" || !playsMusic) return false;
+    interactorToy = toy;
+    Object.assign(seat, {reach: null, look: null});
+    endLocomotion();
+    keepRest();
+    goals.free.talk = false;
+    percentChance(25);
+    const countdown = rand2(1, 10, random);
+    pushPlay(536);
+    seat.play = {toy, music: {at: drawPoint(heldRect(toy)), count: 0, countdown, emotion: null}};
+    musicUpdate();
+    return true;
+  }
+  function musicUpdate() {
+    // State 39's update (0x605bc4-0x60671d) counts its updates in fields 0x7564 and 0x761c and looks for partners to
+    // jam with every 14th update, which only a baby at development stage 7 in skill 2 finds (HandleJamming, slot
+    // +0x704, VA 0x607624, UpdateJamSessionPartners, VA 0x6076c7). It ends the plan's step with status 4 for an
+    // instrument that something other than the baby holds or that moved from the point the entry noted
+    // (0x605c60-0x605d5c), and the page for one that left the room too. In the update that takes the countdown, which
+    // goes down by one in each update until it is below 0, from 0 to -1, a baby at development stage 0 or 1 in skill 2
+    // (0x60571e, 0x605db8-0x605dc2) gets emotion 4 of strength 10 at priority 75 that stays until the state ends
+    // (EmotionToken, VA 0x5a24f0, 0x605d61-0x605e6c). The update then pops, and a refused pop ends it
+    // (0x60606a-0x606079). Cue 4 turns the baby's head to the instrument (SetHeadTracking, slot +0x13c,
+    // 0x6064b5-0x60651f), which the page shows as its look at the instrument (lookAt).
+    // Cue 6 sounds the instrument (0x60652a-0x60665d), but metascript 536 carries no cue 6, so a baby at development
+    // stage 0 plays the piano without a sound. A pop that finds the script at its end ends the step with status 3
+    // after more than 420 updates at a percent draw below 3 (0x606683-0x6066ca). Otherwise PickNextSoloMusicalScript
+    // (slot +0x700, VA 0x60732b) ends it with status 3 at a percentChance(10) after more than 140 updates of field
+    // 0x761c (0x6073ab-0x6073e6), and else takes metascript 536 again, which the state pushes and pops
+    // (0x6066e6-0x60670a). The page ends its update where the step ends, where the original still pushes and pops the
+    // action once more after PickNextSoloMusicalScript ended it.
+    //
+    // HandleMusicalInstrumentTapped (slot +0x6fc, VA 0x6068bf), which answers a press on the instrument the baby
+    // plays (byte 0x51df, 0x5308d2-0x530906) and clears field 0x761c, and CheckForScrubbingOrTickling (slot +0x714,
+    // 0x60570e), which changes only the cursor here, are left out, so one count of updates stands for both fields.
+    const {toy, music} = seat.play;
+    music.count++;
+    const [x, y] = toyThere(toy) ? drawPoint(heldRect(toy)) : [];
+    if (scene.dataset?.heldToy === toy.id || x !== music.at[0] || y !== music.at[1]) {
+      leaveMusic();
+      goals.setPlanStepStatus(4);
+      return;
+    }
+    if (music.countdown >= 0 && music.countdown-- === 0) {
+      unfeel(music.emotion);
+      music.emotion = feel(4, 10);
+    }
+    const done = popFloor();
+    if (done === null) return;
+    if (seat.cues & (1 << 4)) lookAt(toy);
+    if (!done) return;
+    if ((music.count > 420 && percentChance(3)) || (music.count > 140 && percentChance(10))) {
+      leaveMusic();
+      goals.setPlanStepStatus(3);
+      return;
+    }
+    pushPlay(536);
+    popFloor();
+  }
+  function leaveMusic() {
+    // State 39's exit (0x605a80-0x605bbc) frees the baby to talk on its own, lets go of what it holds
+    // (DetachSprites(-1, 666)) and takes away the emotion the state gave it.
+    const music = seat?.play?.music;
+    if (!music) return;
+    seat.play = null;
+    goals.free.talk = true;
+    letGo();
+    unfeel(music.emotion);
+  }
   function floor() {
     // seatUpdate ran HandleMiscEnvironment's offer and UpdateGoals, whose plan 29 checks the reach from the update
     // after the one it started in. Its PlanFailure (0x57380a) ends goal 26 inside UpdateGoals, so the next goal's state
@@ -3417,10 +5753,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       else mayEndUpdate();
       return;
     }
-    // States 36 and 47, the pick-up and the swat (pickUpdate, swatUpdate).
+    // States 36, 47, 15, 48 and 39, the pick-up, the swat, the drop, the throw and the play at an instrument
+    // (pickUpdate, swatUpdate, dropUpdate, throwUpdate, musicUpdate).
     if (seat.play) {
       if (seat.play.swat) swatUpdate();
       else if (seat.play.drop) dropUpdate();
+      else if (seat.play.throw) throwUpdate();
+      else if (seat.play.music) musicUpdate();
       else pickUpdate();
       return;
     }
@@ -3430,6 +5769,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (seat.look) {
       lookUpdate();
+      return;
+    }
+    // State 46, the suckle of the sprite in the hand (suckleSpriteUpdate).
+    if (seat.suckle) {
+      suckleSpriteUpdate();
       return;
     }
     // State 31's update (BabyStateMetascript, 0x5396d3) turns a baby that crawls out of the room back into it
@@ -3456,6 +5800,70 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     reachPop(reach);
+  }
+  function suckleSprite(toy) {
+    // SuckleSprite1 (slot +0x82c, VA 0x52d1c9) with the sprite in the hand, which becomes the interactor: it keeps the
+    // rest of the shown action (ResetStack(0, 5)) and enters state 46, BabyStateSuckleSprite (VA 0x58acc3). Its entry
+    // pushes action 62, which the page plays behind the transitions from state 24 to its state 16 (0x58ae9f), turns
+    // the automatic look off (0x58aeca), looks at the cursor's sprite, the player (0x58aee0), and ends a cry
+    // (0x58af9e), as in the high chair (seated). Its first update runs in the same call (suckleSpriteUpdate). The page
+    // leaves out the torso's turn toward the cursor (SetTorsoTracking(1, cursor, 400), 0x58aeba) and the fields that
+    // tie the sprite to the baby, and draws the dropper unturned in the hand. It answers false where it cannot play
+    // the suckle.
+    if (seat?.state !== "floor" || !sucklesHeld) return false;
+    interactorToy = toy;
+    Object.assign(seat, {reach: null, look: null});
+    endLocomotion();
+    keepRest();
+    goals.free.look = 0;
+    seat.suckle = {toy, action: "suckle-a-"};
+    look("user");
+    push("suckle-a-");
+    if (voice) setCryingStage(-1);
+    suckleSpriteUpdate();
+    return true;
+  }
+  function suckleSpriteUpdate() {
+    // Each update of state 46 takes the baby's freedom to talk (0x58acf9) and ends the state with status 4 unless the
+    // cursor holds the sprite with the hand within 100 of the suckle ball (0x58b2c1-0x58b33f), as in the high chair
+    // (suckle). At a completed action the dropper, whose medicine adjective is 100, skips the meal, the full test and
+    // the eyes (0x58b390-0x58b3a8, 0x58b4e4). While it holds its dose, GetMedicine (slot +0x448) of a sprite of toy
+    // type 35, it raises value 4 by 25 to at most 100 and is emptied (SetMedicine(false), slot +0x444), and the state
+    // ends with status 3 at 100 (0x58b3c9-0x58b4dc). Otherwise the next action follows (nextSuckleAction), pushed and
+    // popped in the same update (0x58b657-0x58b6f6), so a dose that leaves value 4 below 100 keeps the baby at the
+    // empty dropper (babyz/bugs/original/a-dose-of-medicine-never-ends-the-suckle.md).
+    goals.free.talk = false;
+    const {toy} = seat.suckle;
+    if (scene.dataset?.heldToy !== toy.id || suckleDistances(toy).hand > 100) {
+      leaveSuckleSprite();
+      goals.setPlanStepStatus(4);
+      return;
+    }
+    if (!popFloor()) return;
+    if (toy.dataset.dose === "1") {
+      const level = Math.min(100, brain(4) + 25);
+      setCare({medicine: level});
+      onFeeding?.("suckle-sprite-dose", {toy: toy.id});
+      if (level === 100) {
+        leaveSuckleSprite();
+        goals.setPlanStepStatus(3);
+        return;
+      }
+    }
+    seat.suckle.action = nextSuckleAction(seat.suckle.action, random);
+    push(seat.suckle.action);
+    popFloor();
+  }
+  function leaveSuckleSprite() {
+    // The exit of state 46 (0x58afbe-0x58b1d5): the freedom to talk and to look around, the want and the cry of a
+    // hungry baby for the sprite's concept, the dropper's -1 (wantBottleAgain), and the sprite's foley type 5, which
+    // the dropper plays (web/babyz/intercom.mjs). The original runs the exit as the next state starts, after the plan
+    // took the state's status, and the page before, as the walk's end does (walkOn).
+    const suckle = seat?.suckle;
+    if (!suckle) return;
+    seat.suckle = null;
+    wantBottleAgain(-1);
+    onFeeding?.("suckle-sprite-end", {toy: suckle.toy.id});
   }
   // The tickle (babyz/autonomous-play.md#tickling), where the pose view holds the groups of its actions 686, 683 and
   // 689 with the follow-up's action 46 and the poop's action 64: the baby's answer to the Rag, the Towel, the Blue
@@ -3516,8 +5924,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function tickling() {
     // HandleTickling (slot +0x69c, VA 0x55b5e3), in each update while goal processing is on. The page runs it on the
-    // floor: the states of the crib, the high chair and the changing table ask CheckForScrubbingOrTickling instead
-    // (VA 0x5cb095), which the page leaves out. The tug count at 0x7458 and bytes 0x51e0 to 0x51e2 are taken as clear.
+    // floor: the states of the crib, the high chair, the changing table and the tub ask CheckForScrubbingOrTickling
+    // instead (VA 0x5cb095), which the page asks in the tub only (scrubbedInTub). The tug count at 0x7458 and bytes
+    // 0x51e0 to 0x51e2 are taken as clear.
     //
     // A baby that is not tickled, whose bytes 0x536c and 0x51e5 are clear, starts when a ball is being pet
     // (petBall), no goal has priority 100, and the toy allows it: the brush only while it brushes the top of the head,
@@ -3564,23 +5973,27 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function leaveTickle(next = 0) {
     // The exit of state 49 (BabyStateTickling::Execute, VA 0x5ccda3) frees the baby's mood and talk, removes the
-    // state's emotion and, unless state 30 follows, adds another for rand2(4, 10) seconds, of which the page makes
-    // the draw. State 30's exit removes its emotion and looks forward.
+    // state's emotion and, unless state 30 follows, adds emotion 0 of strength 25 and priority 50 about the player for
+    // rand2(4, 10) seconds. State 30's exit removes its emotion and looks forward (0x5cdff6).
     const tickle = seat?.tickle;
     if (!tickle) return;
     seat.tickle = null;
-    if (tickle.state !== 49) return;
+    unfeel(tickle.emotion);
+    if (tickle.state !== 49) {
+      look("forward");
+      return;
+    }
     goals.free.talk = true;
-    if (next !== 30) rand2(4, 10, random);
+    if (next !== 30) feel(0, 25, {seconds: rand2(4, 10, random), about: "player", priority: 50});
   }
   function petRegionSwitch() {
-    // PetRegionSwitch (slot +0x728, VA 0x5ceb52) sets tickling mode 2, or 3 for a baby in state 49 whose byte 0x5365
-    // is set, which no routine sets, and enters state 49. Its entry clears byte 0x7568, the cursor's point at 0x5354
-    // and the two counts, draws once, looks at the player, takes the baby's freedom of mood and talk, adds an emotion
-    // of strength rand2(25, 75) and takes the action of core pose 0 nearest the script state, or action 2 when that
-    // is neither 1 nor 2. The page keeps no emotions, draws no looks or eyes, and plays action 2 whatever the state:
-    // it holds actions 46 and 64, which follow action 2, and not 43 and 60, which follow action 1. The state's first
-    // update runs in the same call.
+    // PetRegionSwitch (slot +0x728, VA 0x5ceb52) sets tickling mode 2, or 3 for a baby in state 49 whose byte 0x5365 is
+    // set, which no routine sets, and enters state 49. Its entry clears byte 0x7568, the cursor's point at 0x5354 and
+    // the two counts, draws once, looks at the player, takes the baby's freedom of mood and talk, adds emotion 0 of
+    // strength rand2(25, 75) about the player and takes the action of core pose 0 nearest the script state, or action 2
+    // when that is neither 1 nor 2. It also asks for normal eyes (0x5cce79). The page plays action 2 whatever the
+    // state: it holds actions 46 and 64, which follow action 2, and not 43 and 60, which follow action 1. The state's
+    // first update runs in the same call.
     setPetMode(2);
     leaveTickle(49);
     Object.assign(seat, {reach: null, look: null});
@@ -3588,8 +6001,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.tickle = {state: 49, count: 0, played: 0, point: null, entry: 0};
     turnedBack = false;
     random();
+    look("user");
+    askEyes("normal");
     goals.free.talk = false;
-    rand2(25, 75, random);
+    seat.tickle.emotion = feel(0, rand2(25, 75, random), {about: "player"});
     tickleUpdate();
   }
   function cursorMovement(tickle) {
@@ -3615,12 +6030,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function tickleUpdate() {
     // State 49's update (BabyStateTickling::Execute, VA 0x5ccda3). It pops, and a refused pop ends it. Each update
     // counts (0x7618). While the button is down the baby draws whether it is tired, a percent below twice
-    // GetTiredLevel (VA 0x59872f), the larger of four times what the energy lacks to 25 and brain value 3, draws for
-    // a look and for its eyes, which the page does not draw, and giggles at a percent draw below 50 while field 0x5420
-    // is neither 1 nor 2 and no layered frame is left: action 26 at a percent draw below 40 and else
-    // PickFrom3(24, 22, 21) for a baby that is not tired, PickFrom4(24, 22, 21, 21) for a tired one (VA 0x4f8f9b,
-    // 0x4f8fdb), each with a count of 1. The word of concept 33 it may say instead needs byte 0x9545c of the baby's
-    // record, which the page takes as clear.
+    // GetTiredLevel (tiredLevel), at a percent draw below 5 looks at the player at 80 percent and else forward
+    // (0x5cd2ae, 0x5cd2be), and at another below 5 draws for its eyes, normal or pleased (0x5cd2e6-0x5cd33a), and
+    // giggles at a percent draw below 50 while field 0x5420 is neither 1 nor 2 and no layered frame is left: action 26
+    // at a percent draw below 40 and else PickFrom3(24, 22, 21) for a baby that is not tired, PickFrom4(24, 22, 21, 21)
+    // for a tired one (VA 0x4f8f9b, 0x4f8fdb), each with a count of 1. The word of concept 33 it may say instead needs
+    // byte 0x9545c of the baby's record, which the page takes as clear.
     //
     // With fewer than 5 frames queued and byte 0x7568 set, the cursor's location becomes the point at 0x5354 and the
     // byte is cleared. Event 27 goes to every other baby in the first update and at a percent draw below 1 after it:
@@ -3630,9 +6045,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (done === null) return;
     tickle.count++;
     if (handDown()) {
-      const tired = percentChance(Math.min(2 * Math.max(4 * Math.max(0, 25 - energy()), brain3()), 100));
-      if (percentChance(5)) percentChance(80);
-      if (percentChance(5)) random();
+      const tired = percentChance(Math.min(2 * tiredLevel(), 100));
+      if (percentChance(5)) look(percentChance(80) ? "user" : "forward");
+      if (percentChance(5)) askEyes((random() >> 2) % 2 ? "pleased" : "normal");
       if (baby.action !== 2 && baby.action !== 1 && percentChance(50) && layerLeft() < 1) {
         if (tired) pushLayered(String([24, 22, 21, 21][(random() >> 2) % 4]), 1);
         else if (percentChance(40)) pushLayered("26", 1);
@@ -3662,17 +6077,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     const stopped = userStopped(moved);
     if (stopped && percentChance(20)) {
-      // State 30's entry keeps the mode at 0x535c, looks at the player, draws for its eyes and adds an emotion of
-      // strength rand2(25, 75) (BabyStateMayEndTickling::Execute, VA 0x5cdd6d). Its update runs in the same call.
+      // State 30's entry keeps the mode at 0x535c, looks at the player, draws for its eyes, normal, wide or twice as
+      // often sad (0x5cde09-0x5cde82), and adds emotion 4 of strength rand2(25, 75) about the player
+      // (BabyStateMayEndTickling::Execute, VA 0x5cdd6d). Its update runs in the same call.
       leaveTickle(30);
       seat.tickle = {...tickle, state: 30, entry: petModes[0]};
-      random();
-      rand2(25, 75, random);
+      look("user");
+      askEyes(["normal", "wide", "sad", "sad"][(random() >> 2) % 4]);
+      seat.tickle.emotion = feel(4, rand2(25, 75, random), {about: "player"});
       mayEndUpdate();
       return;
     }
     turnedBack = true;
     if (!moreIntimate() || stopped) setPetMode(petModes[0]);
+    else look("forward");
     if (petToy()) setPetMode(2);
     if (region === 0) pushPlay(2);
     else if (region === 1 && percentChance(80)) push(tickles.groups["686"]);
@@ -3688,16 +6106,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function mayEndUpdate() {
     // State 30's update (VA 0x5cdd6d). It pops, and a refused pop ends it. Every other update draws once. At a pop
-    // that finds the queue at its end, a hand that pets a region with the button down, after the cursor moved from
-    // the point at 0x5354, enters state 49 again. Otherwise a mode below 2 ends the tickle (cleanUpAfterTickling).
-    // Any other mode drops by one at a percent draw below 37, or for a mode other than 2 at one below 75 first, and
-    // the baby pushes its core pose's action for a state entered in mode 2 to 6 and pops. Without the point the
-    // movement counts as 0.
+    // that finds the queue at its end the baby looks at the player (0x5ce03d). Then a hand that pets a region with the
+    // button down, after the cursor moved from the point at 0x5354, enters state 49 again. Otherwise a mode below 2
+    // ends the tickle (cleanUpAfterTickling). Any other mode drops by one at a percent draw below 37, or for a mode
+    // other than 2 at one below 75 first, and the baby pushes its core pose's action for a state entered in mode 2 to 6
+    // and pops. Without the point the movement counts as 0.
     const tickle = seat.tickle;
     const done = popFloor();
     if (done === null) return;
     random();
     if (!done) return;
+    look("user");
     const moved = tickle.point ? cursorMovement(tickle) : 0;
     if (petRegion(petBall()) !== 0 && moved !== 0 && handDown()) {
       petRegionSwitch();
@@ -3713,9 +6132,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     popFloor();
   }
   function cleanUpAfterTickling() {
-    // CleanUpAfterTickling (slot +0x744, VA 0x5ced53) returns the cursor, the eyelids and the look, which the page
-    // does not draw, and hands the baby back to its goals (afterTickling). The state the next goal's plan starts
-    // ends state 30.
+    // CleanUpAfterTickling (slot +0x744, VA 0x5ced53) returns the cursor, which the page does not draw, resets the
+    // eyelids (0x5ced7d), looks at the player (0x5ced8b) and hands the baby back to its goals (afterTickling). The
+    // state the next goal's plan starts ends state 30.
+    askEyes("reset");
+    look("user");
     goals.afterTickling();
   }
   // The poop and the diaper (babyz/autonomous-play.md#poop-on-the-pages), where the pose view holds plan 28's
@@ -3731,6 +6152,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height], Boolean(voice?.cry),
                        poopDue(), cries ? () => cryFilter(context) : null, context === 3 ? playFilter : null);
   }
+  // The reaction to music (babyz/autonomous-play.md#reacting-to-music), where the pose view holds the dance's
+  // metascript 382 and the page draws the walk live.
+  const dances = walksLive && Boolean(scripts?.actions["382"]);
+  // The play at an instrument (babyz/autonomous-play.md#playing-music), where the pose view holds metascript 536, which
+  // a baby at development stage 0 plays at the Floor Piano, and the page draws the walk live.
+  const playsMusic = walksLive && Boolean(scripts?.actions["536"]);
+  function eventGoalsHere(event, sprite) {
+    // The goals the page draws from in the search of context 0 that an event about `sprite` makes, as goalsHere.
+    return searchEventGoals(event, sprite, drawRect(), shellRect(), Boolean(voice?.cry), poopDue(),
+                            cries ? () => cryFilter(0) : null, okToDoStuff,
+                            {playing: goals.active().id === 22, energy: energy(),
+                             percent: () => (random() >> 2) % 100});
+  }
   function cryFilter(context) {
     // The rest of BabyGoalCry::Filter: the urgency of drama variable 3 (DramaManager::GetUrgencyOfOccuring, 0x543f1e).
     // Below 100 the goal answers only context 3 (0x543f2c), not when the baby cries about the concept of the active
@@ -3742,20 +6176,49 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return !percentChance(urgency < 100 ? 100 - urgency : 25);
   }
   function searchAndAdd(todo) {
-    // The goal a search draws goes in at its filter's priority: 99 for the cry and the poop, and 75 for the others,
-    // with the toy its filter found.
+    // The goal a search draws goes in at its filter's priority: the one the music's filter or the play's gives, 99 for
+    // the cry, the poop, the reaction to music and the suckle, and 75 for the others, with the toy its filter found.
+    // The play with the Record Player and the play with the toy in the hand, at priority 98, which the search of an
+    // event may draw, are left out (searchEventGoals). So is the chase of goal 4, whose Execute selects plan 4,
+    // BabyPlanChaseSprite, for a baby at development stage 0 in skill 0 (BabyGoalChaseSprite::Execute, VA 0x543cdc,
+    // 0x543d34-0x543da8), which the pages do not play.
     const goal = drawGoal(todo, random);
-    if (!goal) return;
-    goals.addGoal({id: GOAL_IDS[goal.name], priority: ["cry", "poop"].includes(goal.name) ? 99 : 75,
+    if (!goal || goal.name === "chaseSprite" || (goal.name === "playWithSprite" &&
+                  (!toyThere(goal.sprite) || scene.dataset?.heldToy === goal.sprite.id))) return;
+    goals.addGoal({id: GOAL_IDS[goal.name],
+                   priority: goal.priority ??
+                     (["cry", "poop", "reactToMusic", "suckleSprite"].includes(goal.name) ? 99 : 75),
                    sprite: goal.sprite ?? null});
+  }
+  // The suckle of the sprite in the hand on the floor (babyz/illness.md#the-medicine-on-the-pages), where the pose view
+  // holds the refusal's metascript 347 and the page draws the walk, the high chair's suckle actions 62 and 651, and the
+  // transitions from state 24 to state 16 and back, live.
+  const sucklesHeld = walksLive && Boolean(scripts?.actions["347"]) &&
+    ["suckle-a-", "suckle-b-", "music-3-16-", "music-16-3-"].every(liveGroup) &&
+    ["reach-24-3-", "crib-24-3-"].some(liveGroup);
+  function heldToyEvent() {
+    // BabySprite::HandleEvents (VA 0x53012b), which RunUpdate calls after HandleBiorhythms (0x58816a), takes the event
+    // the glance sent about the toy in the hand (attend). For event 20 it keeps the rest of the shown action of an
+    // active goal 19, the pause, or 17, the look around at the toys, which alone of the two plays on the pages
+    // (ResetStack(0, 5), 0x5304df-0x53053d), and searches the goals of context 0 with the event (0x531036-0x531062,
+    // searchEventGoals). The page takes fields 0x4788, 0x46b8 and 0x4744, whose tests come first, as clear, and leaves
+    // out the rest of the routine's work for the event before the search (0x530543-0x531030), GotPlayedWith among it,
+    // which the cursor as the event's second sprite calls (slot +0x8cc). It plays the search on the floor, where the
+    // suckle plays.
+    const toy = heldEvent;
+    heldEvent = null;
+    if (!toy || seat?.state !== "floor" || !sucklesHeld) return;
+    if (goals.active().id === 17) keepRest();
+    searchAndAdd(eventGoalsHere(20, toy));
   }
   function poopDue() {
     // BabyGoalPoop::Filter (0x54bafc) needs the poop countdown run out, the active goal's byte 0x15f clear, which the
-    // entry's goal 8 and the reach's goal 26 set among the page's goals (0x545a4b, 0x54c0ca), and a diaper status other
-    // than 2 (0x54bbc9, 0x54bbe2). The page plays the poop only on the floor, where its plans play their scripts.
+    // entry's goal 8, the music's goal 22 and the reach's goal 26 set among the page's goals (0x545a4b, 0x549e0a,
+    // 0x54c0ca), and a diaper status other than 2 (0x54bbc9, 0x54bbe2). The page plays the poop only on the floor,
+    // where its plans play their scripts.
     const diaper = baby.diaper;
     return Boolean(diaper) && seat?.state === "floor" && diaper.countdown < 1 && diaper.status !== 2 &&
-      ![8, 26].includes(goals.active().id);
+      ![8, 22, 26].includes(goals.active().id);
   }
   function setDiaper(status) {
     // SetDiaperStatus (slot +0x164, 0x590b8b): status 1 keeps the time, time(), and restarts the poop countdown at
@@ -3783,6 +6246,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     onFeeding?.("diaper", {status});
   }
+  // What the baby wears (babyz/clothing.md#in-the-browser). The module that draws the baby live keeps it, answers about
+  // it and changes it (live-models.mjs, babyz-baby-clothes). A page that shows prepared frames only, or whose
+  // installation has no White Diaper to prepare, keeps no more than whether the baby wears its diaper, which the tub
+  // also takes off.
+  let bare = false;
+  function clothes(request = {}) {
+    const detail = {...request};
+    doc.dispatchEvent?.(new CustomEvent("babyz-baby-clothes", {detail}));
+    if (detail.state) return detail;
+    if (request.need) bare = false;
+    const taken = !bare && request.table && DIAPER_BALLS.includes(request.take) ? WHITE_DIAPER : null;
+    const removed = request.all && !bare ? [{name: WHITE_DIAPER, kind: 1}] : [];
+    if (taken || request.all) bare = true;
+    return {...detail, taken, kind: taken ? 1 : undefined, removed, balls: bare ? [] : DIAPER_BALLS, diapered: !bare};
+  }
   function loadDiaper() {
     // LoadBabyBiorhythms (0x58bf8d) sets the poop countdown to rand2(2, 5) x 840 at percentChance(20), else to
     // rand2(2, 30) x 840 (0x58c5dc-0x58c657), and then SetDiaperStatus with the saved dirty flag (0x58cbb2-0x58cbd5),
@@ -3793,6 +6271,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (Number(doc.getElementById("held-audio")?.dataset.diaperStatus) === 1) setDiaper(1);
   }
   function biorhythms() {
+    driftCare();
     // HandleBiorhythms (slot +0x694, 0x55a218), which RunUpdate calls before UpdateGoals (0x58814c, 0x5881a7). Each
     // update counts the poop countdown down to 0 (0x55a4d2-0x55a514). Its block runs when the count at field 0x46e4 is
     // below 1, which it then sets to 140, and otherwise the count drops by 1 (0x55a524-0x55a5a8). The block's test of
@@ -3807,9 +6286,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     diaper.block = 140;
-    // The page runs the block on the floor, where it plays cries and plans' scripts. The block's hunger, wants, other
-    // babies, the shortening of the countdown and its other draws are left out.
-    if (seat.state !== "floor") return;
+    handleSickness();
+    // The page runs the block's diaper and search on the floor, where it plays cries and plans' scripts. The block's
+    // hunger, wants, other babies, the shortening of the countdown and its other draws are left out.
+    if (seat.state === "floor") diaperAndSearch(diaper);
+    // At its end the block gives a baby awake the hiccups at percentChance(1) and then percentChance(30)
+    // (0x55ac16-0x55ac77).
+    if (percentChance(1) && percentChance(30) && !areWeAsleep()) baby.hiccups = true;
+  }
+  function diaperAndSearch(diaper) {
     // A dirty diaper (0x55a96c-0x55aaa3): without a word it wants to say, the baby wants to say concept 33's at
     // percentChance(5) (slot +0x614, 0x55a980-0x55a9ba). More than 15 whole minutes, difftime of time() and the
     // diaper's time over 60.0, truncated, and a percentChance(5) start a cry about concept 33 (0x55a9c0-0x55aa45).
@@ -3835,20 +6320,135 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (voice.tears.up) tearsWellUp(false);
     } else if (seat.state === "floor" && baby.ticks % 70 === 0) searchAndAdd(goalsHere(3));
   }
+  function handBorderPoint() {
+    // BabySprite::GetHandBorderPoint (slot +0x6a8, VA 0x559114): of universal balls 6 and 7, balls 90 and 91, the first
+    // two paws a frame gives, the upper one for a baby turned more than 64 units either way and the lower one
+    // otherwise, ball 91 where they lie level. Beside a shelf a hand in the air gives its place to a foot, ball 59 or
+    // 60 (slot +0x45c), and the pages have no shelf.
+    const [x, y] = translation();
+    const [[ax, ay], [bx, by]] = doc.getElementById(shownId()).dataset.paws.split(" ")
+      .map(point => point.split(",").map(Number));
+    return (turn < -64 || turn > 64 ? ay < by : by < ay) ? [x + ax, y + ay] : [x + bx, y + by];
+  }
+  function dodge() {
+    // HandleDodging (slot +0x68c, VA 0x557a76) stops the crawling baby at a dodgeable sprite of the room, on the pages
+    // the Block Bucket alone (DODGEABLE, babyz/autonomous-play.md#toys-in-the-way). While byte 0x51ec is set and the
+    // baby's rectangle lies at least 50 pixels inside the shell's left, right and bottom (VA 0x557ae4-0x557b80), it
+    // takes the point of the leading hand (handBorderPoint) and each such sprite whose host is the room and that the
+    // hand does not hold (slot +0x438). A sprite's depth line lies a quarter of its height, truncated, above its
+    // bottom. The hand runs into the sprite when it lies strictly between the sprite's left and right edges and has,
+    // since the update before, come down across the depth line or up across the bottom, each with 2 pixels to spare,
+    // or when it lies from the depth line to just above the bottom (VA 0x5580b6-0x5581cb). The baby then goes back to
+    // its draw point of the update before (SetDrawPoint, slot +0x44, VA 0x558631). Each update keeps the hand's point
+    // after that and the draw point, and one with the rectangle nearer an edge the draw point alone (VA 0x557c94,
+    // 0x559044-0x55908a). The page leaves out the links to the sprite at fields 0x5200 and 0x5210, the draw order that
+    // the sprite gets where GetDodgeZFixable answers true (slot +0x230, VA 0x558cda), and the clip to the shell after
+    // the move back (ClipToPlaypen, VA 0x64268f), which a place one step from 50 pixels inside the shell does not
+    // need. The push of a pixel at percentChance(3) that the sprite takes needs GetBumpable to answer true
+    // (VA 0x558726-0x558745), which the bucket does not. The page stores nothing while the byte is clear: only arrive
+    // and restart set it again, and they clear the place.
+    if (!horizonPush || !doc.getElementById(shownId()).dataset.paws) return;
+    const [left, , right, bottom] = drawRect();
+    const [shellLeft, , shellRight, shellBottom] = shellRect();
+    if (left >= shellLeft + 50 && right <= shellRight - 50 && bottom <= shellBottom - 50) {
+      const [hx, hy] = handBorderPoint(), [, before] = leadHand;
+      for (const toy of shownToys()) {
+        if (!DODGEABLE.has(toy.dataset.toyKind) || toy === carried || scene.dataset?.heldToy === toy.id ||
+            !measurable(toy)) continue;
+        const [l, t, r, b] = heldRect(toy);
+        const depth = b - Math.trunc((b - t) / 4);
+        const crossed = (hy >= depth - 2 && before <= depth + 2) || (hy <= b + 2 && before >= b - 2) ||
+          (hy >= depth && hy < b);
+        if (lastPlace && hx > l && hx < r && crossed) {
+          const [x, y] = translation(), [px, py] = drawPoint(drawRect());
+          roomPose.setAttribute("transform", `translate(${x + lastPlace[0] - px} ${y + lastPlace[1] - py})`);
+        }
+      }
+      leadHand = handBorderPoint();
+    }
+    lastPlace = drawPoint(drawRect());
+  }
+  function collide() {
+    // HandleCollisions (slot +0x690, VA 0x55946a) nudges the toys that the crawling baby's paws meet
+    // (babyz/autonomous-play.md#toys-in-the-way). It acts in every fourth shell update (VA 0x5594d6-0x5594dc) while
+    // byte 0x51ec is set, with the box about universal balls 6 to 9 and 2, balls 90, 91, 59, 60 and 81 (MapFromUBall,
+    // VA 0x5596da-0x5597ce), which the frames give as their paws and pickup center, and with the room's toys
+    // (GetAllToys, slot +0x488, VA 0x559670), which the page takes in their order on the page. It leaves out the toy
+    // the baby last went to (field 0x4680), the interactor (field 0x540c), a dodgeable toy, a toy the baby holds
+    // (slot +0x444) and one whose host is no room: one in the hand or on the high chair's tray, which the chair hosts
+    // (VA 0x559b92-0x559cf8). A toy goes on when its bottom lies below the horizon at its draw point (VA 0x559dc3) and
+    // the lower half of its draw rectangle meets the box, edges apart (VA 0x559dfe-0x559ee3). A pillow, toy type 40,
+    // or the Floor Piano, toy type 37, cuts the box to its lowest 25 rows for itself and every toy after it
+    // (VA 0x559e5d-0x559ea8), and a pillow counts only in state 33, the locomotion (field 0x45b4, VA 0x559f30), which
+    // the page keeps as seat.locomote.
+    // A toy that is not rooted and that GetBumpable answers true for (slots +0x334 and +0x224, VA 0x559f89, 0x559fc9)
+    // gets a velocity to one side of the baby's heading (SetVelocity, slot +0x374, VA 0x55a0e0): the turn plus
+    // rand2(-64, -40) where NormalizeAngleFunc of the turn less the angle from the toy's draw point to the baby's
+    // (GetAngleBetweenSprites2, slot +0x424) is below 1, and plus rand2(40, 64) otherwise, with a length of
+    // rand2(5, 15) (ProjectPoint, VA 0x4f8da1). The baby then uses a toy that GetBumpuseable answers true for, every
+    // toy of the pages, at percentChance(80) (slots +0x228 and +0x354, VA 0x55a113-0x55a175). The movable toy module
+    // moves and uses the toy that the events name (web/babyz/intercom.mjs). The page leaves out the blocks, whose
+    // structures web/babyz/blocks.mjs keeps: the original passes over them while the baby plays with blocks (goal 21
+    // or state 8), and otherwise nudges a block only while it carries a structure (Sprite_Block_X1::GetBumpable,
+    // VA 0x554e10) and uses any block it meets, which takes the block out of its structure (Sprite_Block_X1::SetUsed,
+    // VA 0x61952b). It also leaves out the sprite that the held state keeps at field 0x47b8 (BabyStateHeld::Execute,
+    // VA 0x539c4c).
+    if (baby.ticks % 4 || !horizonPush) return;
+    const data = doc.getElementById(shownId()).dataset;
+    if (!data.paws) return;
+    const [x, y] = translation();
+    const points = [...data.paws.split(" "), data.grabCenter].map(point => point.split(",").map(Number));
+    const xs = points.map(([px]) => x + px), ys = points.map(([, py]) => y + py);
+    const [left, right, bottom] = [Math.min(...xs), Math.max(...xs), Math.max(...ys)];
+    let top = Math.min(...ys);
+    const at = drawPoint(drawRect());
+    for (const toy of shownToys()) {
+      const kind = toy.dataset.toyKind;
+      if (kind === "block" || DODGEABLE.has(kind) || toy === locomotionTarget || toy === interactorToy ||
+          toy === carried || scene.dataset?.heldToy === toy.id || toy.dataset.chairSlot !== undefined ||
+          !measurable(toy)) continue;
+      const rect = heldRect(toy);
+      if (floorAt(drawPoint(rect)[0]) >= rect[3]) continue;
+      if (TOY_TYPES[kind]) top = bottom - 25;
+      const middle = rect[1] + Math.trunc((rect[3] - rect[1]) / 2);
+      if (!(left < rect[2] && top < rect[3] && rect[0] < right && middle < bottom) ||
+          (TOY_TYPES[kind] === 40 && seat.locomote?.state !== 33)) continue;
+      if (!rootedToy(toy) && !UNBUMPABLE.has(kind)) {
+        const angle = pointAngle(drawPoint(rect), at);
+        const side = normalizeTurn(turn - (angle === 0x7fff ? 0 : angle)) < 1 ? rand2(-64, -40, random)
+          : rand2(40, 64, random);
+        const [dx, dy] = projectPoint(normalizeTurn(turn + side), rand2(5, 15, random));
+        onFeeding?.("toy-nudge", {toy: toy.id, dx, dy});
+      }
+      if (percentChance(80)) onFeeding?.("toy-used", {toy: toy.id, room: true});
+    }
+  }
   function seatUpdate() {
     descentTimer = null;
-    // The page runs the baby's layer, HandleMiscEnvironment's offer, search and tears, HandleBiorhythms, UpdateGoals,
-    // the state and HandleVoiceRecognition before HandleVocalization: its chew, or the baby's voice. The tears it then
-    // draws are those of the frame shown.
+    // The page runs the baby's layer, HandleMiscEnvironment's offer, search and tears, HandleBiorhythms,
+    // UpdateEmotions, UpdateGoals, the state and HandleVoiceRecognition before HandleVocalization: its chew, or the
+    // baby's voice. The expression asks for the layers of the mouth and the brows before they step with the baby's
+    // layer (stepFace), and the place names the layers again at the end, for a layered action that started after the
+    // state showed its frame.
     seat.ticks++;
     baby.ticks++;
+    // The tub that holds the baby runs its RunAlways before the baby's update and its own part of RunUpdate after it.
+    tubAlways();
+    express();
     advanceLayer();
+    if (baby.face) stepFace(baby.face);
     offer();
     environment();
-    // HandleTickling comes after HandleMiscEnvironment and before HandleBiorhythms (calls at VA 0x588098, 0x58812e,
-    // 0x58814c).
+    fly();
+    const behind = fallingTears.filter(tear => tear.hidden && tear.next >= 0);
+    fallTears(fallingTears.filter(tear => !tear.hidden));
+    attend();
+    // HandleTickling comes after HandleMiscEnvironment and before HandleBiorhythms, and HandleEvents after it (calls at
+    // VA 0x588098, 0x58812e, 0x58814c, 0x58816a).
     tickling();
     biorhythms();
+    heldToyEvent();
+    if (baby.emotions) stepEmotions(baby.emotions);
     goals.update();
     if (seat.state === "drop") {
       if (pop()) {
@@ -3864,53 +6464,140 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else if (seat.state === "ledgedrop") ledgeDrop();
     else if (seat.state === "crib") inCrib();
     else if (seat.state === "table") onTable();
+    else if (seat.state === "tubdrop") tubDrop();
+    else if (seat.state === "bath") inBath();
     else if (seat.state === "sleepdrop") {
       // The landing's end resumes the planner (VA 0x53cb4d-0x53cb75), whose plan 35 starts state 43 (startSleep).
+      askEyes("closed");
+      aimTurn(landingTurn);
+      look("user");
       if (pop()) goals.resumeAfterHeld(true);
     } else if (seat.state === "floor") floor();
     else floorSleep();
+    // RunUpdate calls HandleDodging and HandleCollisions after the state (VA 0x5881fa, 0x588218). On the pages byte
+    // 0x51ec, which both need, is set only on the floor, as every other seat follows a lift.
+    if (seat?.state === "floor") {
+      dodge();
+      collide();
+    }
     // The toy the baby holds follows the frame shown (carryToy).
     carryToy();
     if (!seat) {
-      drawTears();
+      drawParts();
+      showLayers();
       return;
     }
     voiceRecognition();
     chew();
     vocalization();
-    drawTears();
+    tubUpdate();
+    // A burst that has just started joins the front of the sprites, which have run by then (Host::AddAlpo).
+    fallTears(behind.filter(tear => tear.start !== baby.ticks));
+    drawParts();
+    showLayers();
     descentTimer = clock.setTimeout(seatUpdate, 30);
   }
-  // The tears (babyz/autonomous-play.md#crying-on-the-pages): the pose view holds, for each floor frame, an overlay of
-  // the tears' visible pixels for each set of their sizes, and #baby-tears the set of each level from 0 to 100 in tens.
-  // A <use> after the baby's shows the overlay of the frame shown and the level the tear balls were sized at, on the
-  // floor, where the page cries.
-  const tearSets = doc.getElementById("baby-tears")?.dataset.levels.split(",").map(Number);
-  let tearsShown = null;
-  function drawTears() {
-    const set = tearSets && voice && seat?.state === "floor" && roomPose.getAttribute("display") !== "none"
-      ? tearSets[voice.tears.drawn / 10] : -1;
-    // The overlays lie on the frames at turn 0.
-    const overlay = set >= 0 && !turn ? doc.getElementById(`tears-${shownId()}-${set}`) : null;
-    if (!overlay) {
-      tearsShown?.setAttribute("display", "none");
-      return;
+  // The high chair's tray (babyz/kitchen.md#high-chairs). While the chair holds the baby, the original draws the tray
+  // inside the baby's drawing: after ball 4 with its paint balls and faces, and before the rest of the baby
+  // (XBallz::DisplayBallzFrame, VA 0x48dbf4-0x48dc37). A chair frame keeps what it draws after that ball in a group
+  // of its own, "<frame>-over-tray", and the Kitchen its tray frames in #chair-tray-frames, which it draws below the
+  // baby's place. Two <use> after the baby's draw the tray again over the whole baby and then that group over the
+  // tray, which gives the original's picture. The chair holds the baby from the release that seats it
+  // (MoveAlpoInside, VA 0x62d004) to the press that lifts it out (Oberon::MoveAlpoToHere, called at VA 0x539f95).
+  // At any other time, and for a frame without the group, the tray stays below the baby alone, as the empty chair
+  // draws it. A toy in the baby's hands shows in the same way, at the ball that holds it (VA 0x48dbb0-0x48dbf1,
+  // 0x48d4bd-0x48d4fe, babyz/toys.md#playing-with-the-toy), with the group "<frame>-over-toy".
+  const partUses = new Map();
+  const inChair = () => ["drop", "seated", "handfed", "suckle"].includes(seat?.state);
+  function drawPart(name, id) {
+    if (!id || roomPose.getAttribute("display") === "none") {
+      for (const use of partUses.get(name) ?? []) use.setAttribute("display", "none");
+      return false;
     }
-    if (!tearsShown) {
-      tearsShown = doc.createElementNS(roomPose.namespaceURI, "use");
-      tearsShown.setAttribute("data-baby-tears", "");
-      roomPose.after(tearsShown);
+    if (!partUses.has(name)) {
+      partUses.set(name, [`data-baby-${name}`, `data-baby-over-${name}`].map(attribute => {
+        const use = doc.createElementNS(roomPose.namespaceURI, "use");
+        use.setAttribute(attribute, "");
+        return use;
+      }));
+      roomPose.after(...partUses.get(name));
     }
-    tearsShown.setAttribute("href", "#" + overlay.id);
-    tearsShown.setAttribute("transform", roomPose.getAttribute("transform"));
-    tearsShown.removeAttribute("display");
+    const [held, rest] = partUses.get(name);
+    held.setAttribute("href", "#" + id);
+    rest.setAttribute("href", `#${shownId()}-over-${name}`);
+    rest.setAttribute("transform", roomPose.getAttribute("transform"));
+    for (const use of [held, rest]) use.removeAttribute("display");
+    return true;
+  }
+  function drawParts() {
+    const tray = inChair() && doc.getElementById("chair-tray-frames") && doc.getElementById(`${shownId()}-over-tray`);
+    drawPart("tray", tray ? "chair-tray-frames" : null);
+    // The live drawing parts a frame for the toy by the time the page draws it, after this update for a toy just taken.
+    const live = carried && doc.getElementById(shownId()).dataset.liveFrame !== undefined;
+    const own = carried?.ownerSVGElement;
+    if (drawPart("toy", live ? carried.id : null)) own?.setAttribute("opacity", "0");
+    else own?.removeAttribute("opacity");
+    drawTubFront();
+  }
+  // The tub's front (babyz/clothing.md#the-bath-on-the-pages). Sprite_BathTub_X1::Draw draws the tub, then the baby it
+  // holds and then its front (BathTub RVA 0x2ef0). The room's picture holds the tub and a layer above it the front,
+  // #bathtub-front (tools/babyz/bathtub.py), which the page draws again over the baby while the tub holds it: from the
+  // release that puts the baby in (MoveAlpoInside, BathTub RVA 0x22c0) to the press that lifts it out.
+  let tubFront = null, sloshShown = "0-0", dripShown = null;
+  function drawTubFront() {
+    // From the same release the tub is the baby's container, field 0x5444, which the Rag's and the Towel's update
+    // read (web/babyz/intercom.mjs bathed).
+    if (inTub()) roomPose.dataset.container = "bathtub";
+    else delete roomPose.dataset.container;
+    // The front shows the frame of the slosh's count in the group of the slosh's state, and the group's first frame
+    // from the update whose count reaches the group's frames, which stops the slosh, and while none plays. The state
+    // stays from the last slosh (BathTub RVA 0x2fb0-0x305b).
+    const count = slosh.started === null ? 0 : baby.ticks - slosh.started;
+    const frame = `${slosh.state}-${count < sloshFrames[slosh.state] ? count : 0}`;
+    if (frame !== sloshShown && doc.getElementById("bathtub-slosh-" + frame)) {
+      doc.getElementById("bathtub-slosh-" + sloshShown).setAttribute("display", "none");
+      doc.getElementById("bathtub-slosh-" + frame).removeAttribute("display");
+      sloshShown = frame;
+    }
+    // The drip (startDrip) shows the frame that its filmstrip took last, at its draw point: its group's first frame
+    // from its start, the next one in each of its updates and the last one again in the update whose update deletes
+    // it, as Filmstrip::Update keeps the frame once the group has run out (VA 0x4ab497, Sprite_Big_Drip::RunUpdate,
+    // BathTub RVA 0x1500-0x154c). The drip is drawn after the slosh, in #bathtub-front (tools/babyz/bathtub.py).
+    // The page runs the drip in the baby's updates in the tub, so a drip that still falls as the hand lifts the baby
+    // out ends at the lift, where the original's falls on.
+    if (!inTub()) tub.drip = null;
+    const drip = doc.getElementById("bathtub-drip");
+    if (drip) {
+      const since = tub.drip ? baby.ticks - tub.drip.started : dripFrames + 1;
+      const dripFrame = since > dripFrames ? null : Math.min(Math.max(since, 0), dripFrames - 1);
+      if (dripFrame !== dripShown) {
+        doc.getElementById("bathtub-drip-" + dripShown)?.setAttribute("display", "none");
+        doc.getElementById("bathtub-drip-" + dripFrame)?.removeAttribute("display");
+        dripShown = dripFrame;
+      }
+      if (dripFrame === null) drip.setAttribute("display", "none");
+      else {
+        drip.setAttribute("transform", `translate(${tub.drip.at.join(" ")})`);
+        drip.removeAttribute("display");
+      }
+    }
+    const shown = inTub() && roomPose.getAttribute("display") !== "none" && doc.getElementById("bathtub-front");
+    if (shown && !tubFront) {
+      tubFront = doc.createElementNS(roomPose.namespaceURI, "use");
+      tubFront.setAttribute("href", "#bathtub-front");
+      tubFront.setAttribute("data-tub-front", "");
+      roomPose.ownerSVGElement.append(tubFront);
+    }
+    if (shown) tubFront.removeAttribute("display");
+    else tubFront?.setAttribute("display", "none");
   }
   function descend(start, target, updates, releaseBall, frameAt, asleep) {
     const positions = descentPositions(start, target, updates);
     function draw([x, y], tick) {
       const id = frameAt(tick);
+      look("user");
       if (id) {
-        roomPose.setAttribute("href", "#" + id);
+        showFrame(id);
         const [bx, by] = doc.getElementById(id).dataset.landingBall.split(",").map(Number);
         x += releaseBall[0] - bx;
         y += releaseBall[1] - by;
@@ -3920,11 +6607,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     function recheck(origin) {
       descentTimer = null;
+      carriedUpdate();
       // When the descent ends, DoWeNeedToAutoDrop tests the displayed pose again (0x53c935-0x53c99d).
       const id = roomPose.getAttribute("href").slice(1);
       const [cx, cy] = doc.getElementById(id).dataset.holdCenter.split(",").map(Number);
       // A baby held asleep lands with action 20 too (VA 0x53c9ca-0x53ca07).
-      if (!beginHighDrop(origin[0] + cx, origin[1] + cy, id, asleep)) playLanding();
+      if (!beginHighDrop(origin[0] + cx, origin[1] + cy, id, asleep)) playLanding(true);
     }
     if (clock.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       let last = start;
@@ -3935,6 +6623,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     let tick = 0;
     function advance() {
+      carriedUpdate();
       const origin = draw(positions.next().value, tick);
       descentTimer = clock.setTimeout(++tick < updates ? advance : () => recheck(origin), 30);
     }
@@ -3950,7 +6639,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const target = highDropPosition(x, y, Number(frame.frameHeight), floor, ...ball);
     if (!target) return false;
     const [cx, cy] = frame.holdCenter.split(",").map(Number);
-    const exists = id => Boolean(doc.getElementById(id)?.dataset.landingBall);
+    const exists = id => Boolean(doc.getElementById(id));
     // A baby held asleep falls with action 638, behind the transition from state 6 where the held action ends there,
     // and an awake one whose held action ends in state 62 falls with action 19 behind the transition back
     // (BabyStateDropped::Execute, VA 0x53bf38-0x53bf90).
@@ -3970,6 +6659,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return point.matrixTransform(transform.inverse());
   }
   function moveHeld(event) {
+    if (event.isPrimary !== false) cursor = event;
     trackHand(event);
     if (event.pointerId !== heldPointer) return;
     lastPointer = event;
@@ -3979,6 +6669,51 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [cx, cy] = frame.dataset.holdCenter.split(",").map(Number);
     roomPose.setAttribute("transform", `translate(${Math.floor(room.x)-cx} ${Math.floor(room.y)-cy})`);
   }
+  function holdAsleep() {
+    // DoHeldAsleepPose (VA 0x53ee5e) closes the eyes and gives the baby emotion 10 of strength 100 for the last one.
+    unfeel(heldSleep.emotion);
+    heldSleep.emotion = feel(10, 100);
+    askEyes("closed");
+  }
+  function wakeInHand() {
+    // A baby held asleep that wakes loses that emotion, aims the head's tilt, fudger 5, at 0 and asks for normal eyes
+    // (VA 0x53a8f4-0x53a90b, 0x53bc78-0x53bc8f).
+    heldSleep.level = 0;
+    unfeel(heldSleep.emotion);
+    heldSleep.emotion = null;
+    look("aim", {fudger: 5, target: 0});
+    askEyes("normal");
+  }
+  // The baby among the room's toys (web/babyz/draw-order.mjs). Its offset is 50, and 20,000 from the lift until it has
+  // landed (BabyStateHeld and BabyStateDropped, VA 0x539c4c, 0x53bda0). The crib, the high chair and the tub draw the
+  // baby they hold, so there it takes no part.
+  scene.addEventListener("babyz-draw-order", ({detail}) => {
+    if (roomPose.getAttribute("display") === "none" || untiedBefore !== undefined || inChair() || inTub()) return;
+    const raised = heldPointer !== null || (lifted && (!seat || seat.state === "sleepdrop"));
+    Object.assign(detail, {rect: drawRect(), offset: raised ? 20000 : 50, holds: carried});
+  });
+  // A garment that the hand lets go over the baby in the Clothes Closet goes on it, at any speed: its draw point must
+  // lie in the baby's draw rectangle (Clot::DropOnChrz, VA 0x698f31), and a dirty diaper does not go on (VA 0x589a80,
+  // babyz/clothing.md#putting-clothes-on). A diaper makes the baby's diaper clean (VA 0x699504).
+  scene.addEventListener("babyz-clothes-drop", event => {
+    const {garment, point: [x, y]} = event.detail;
+    if (scene.dataset?.room !== "Clothes Closet" || roomPose.getAttribute("display") === "none") return;
+    const [left, top, right, bottom] = drawRect();
+    if (x < left || x >= right || y < top || y >= bottom) return;
+    const {done, kind} = clothes({put: garment});
+    // A garment of kinds 1 to 5 sends the bubble suit away with its burst, whether it goes on or not (Clot::DropOnChrz,
+    // VA 0x699373-0x6993e9).
+    if (kind >= 1 && kind <= 5) suitAway(true);
+    if (!done) return;
+    event.preventDefault();
+    status.textContent = `${garment} put on.`;
+    if (kind === 1) changeDiaper(0);
+    // EventClothed (slot +0x8b4, VA 0x532320) adds goal 25 at priority 99 at a chance of drama variable 6's urgency
+    // (babyz/clothing.md#the-reaction-on-the-pages).
+    if (scripts?.actions["479"] && voice &&
+        percentChance(urgencyOfOccurring(voice.dramaSix, baby.ticks, DRAMA_SIX.period, DRAMA_SIX.low, DRAMA_SIX.high,
+                                         random))) goals.addGoal({id: 25, priority: 99});
+  });
   scene.addEventListener("pointerdown", event => {
     trackHand(event);
     // A room the baby is not in keeps its place for the baby out of sight, as while the baby sleeps in its crib. A press
@@ -3992,25 +6727,27 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const frame = roomPose.getAttribute("href").slice(1);
     const data = doc.getElementById(frame).dataset;
     const x = Math.floor(local.x), y = Math.floor(local.y);
-    // In the Clothes Closet a press in the draw rectangle of the baby on the changing table is a take-off:
-    // XBallz::HitTestForClothes picks a ball of the diaper within 10 pixels of the pointer, and
-    // Clothing::RemoveItemFromChrz takes the diaper off, which it does only in state 3 (BabySprite::RunClicks,
-    // VA 0x586c13-0x586c42, 0x586d82-0x586db7, babyz/clothing.md#taking-clothes-off). State 3 sees the change at its
-    // next update. A press that takes nothing off goes on as any other press (VA 0x586dc3, 0x586fa8), which on the page
-    // lifts the baby.
-    if (seat?.state === "table" && seat.wearing) {
+    // In the Clothes Closet a press in the draw rectangle of the baby is a take-off: XBallz::HitTestForClothes picks a
+    // ball of its clothes within 10 pixels of the pointer, and Clothing::RemoveItemFromChrz takes the garment on that
+    // ball off, the diaper only in state 3, on the changing table (BabySprite::RunClicks, VA 0x586c13-0x586c42,
+    // 0x586d82-0x586db7, babyz/clothing.md#taking-clothes-off). State 3 sees the change at its next update. A press
+    // that takes nothing off goes on as any other press (VA 0x586dc3, 0x586fa8), which on the page lifts the baby.
+    if (scene.dataset?.room === "Clothes Closet") {
       const [left, top, right, bottom] = drawRect();
       const [tx, ty] = translation();
-      if (x + tx >= left && x + tx < right && y + ty >= top && y + ty < bottom &&
-          DIAPER_BALLS.includes(hitClothesBall(hitBalls(frame), x, y, DIAPER_BALLS, 10))) {
-        seat.wearing = false;
-        status.textContent = "Diaper taken off.";
-        // BabySprite::CreateClothingTakenOffBaby makes the diaper a sprite of its module, gives it to the hand and
-        // marks it dirty when the baby's diaper status is 1 (VA 0x598874-0x5988c7, 0x598a7a-0x598aaa). The page gives
-        // the hand a copy of the room's hidden diaper of that kind, as a closet's slot gives a toy (intercom.mjs
-        // takeFromCloset, babyz/clothing.md#the-diaper-in-the-hand).
-        const dirty = (baby.diaper?.status ?? Number(doc.getElementById("held-audio")?.dataset.diaperStatus)) === 1;
-        onFeeding?.("closet-take", {toy: dirty ? "dirty-diaper" : "diaper", pointer: event});
+      const picked = x + tx >= left && x + tx < right && y + ty >= top && y + ty < bottom
+        ? hitClothesBall(hitBalls(frame), x, y, clothes().balls, 10) : -1;
+      const {taken, kind} = picked < 0 ? {} : clothes({take: picked, table: seat?.state === "table"});
+      if (taken) {
+        status.textContent = `${taken} taken off.`;
+        // BabySprite::CreateClothingTakenOffBaby makes the garment a sprite of its module, gives it to the hand and
+        // marks a diaper dirty when the baby's diaper status is 1 (VA 0x598874-0x5988c7, 0x598a7a-0x598aaa). The page
+        // gives the hand a copy of the room's model of that garment, as a closet's slot gives a toy (intercom.mjs
+        // takeFromCloset, babyz/clothing.md#a-garment-in-the-hand).
+        const dirty = kind === 1 &&
+          (baby.diaper?.status ?? Number(doc.getElementById("held-audio")?.dataset.diaperStatus)) === 1;
+        onFeeding?.("closet-take", {toy: (dirty ? "dirty-" : "") + taken.toLowerCase().replaceAll(" ", "-"),
+                                    pointer: event});
         return;
       }
     }
@@ -4029,7 +6766,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // sleeps on in the hand, and at 0 for any other, and the shake count at 0 (BabyStateHeld::Execute,
     // VA 0x53a328-0x53a388, 0x53a3f8). The page keeps them where the pose view holds the frames of a baby held asleep.
     const asleep = Boolean(seat?.asleep && (seat.state === "crib" || seat.state === "sleep"));
+    const fromTub = inTub();
     stopDescent();
+    // BabyStateHeld's entry puts the bubble suit on a baby whose diaper status is 2 that the hand lifts out of the tub,
+    // and a clean White Diaper on any other of that status that wears neither the suit nor a diaper
+    // (CreateBubbleSuit, slot +0x5f8, ForceADiaperOnIfNeeded, slot +0xa14, VA 0x539d9d-0x539e46,
+    // babyz/clothing.md#the-bath-on-the-pages).
+    if (diaperStatus() === 2) {
+      const {diapered, suited} = clothes();
+      if (fromTub) wearSuit(clothes({suit: true}));
+      else if (!suited && !diapered) {
+        clothes({need: true});
+        changeDiaper(0);
+      }
+    }
     // A baby the hand lifts lets go of the toy it holds, the page's rule (babyz/toys.md#playing-with-the-toy).
     letGo();
     goals.held();
@@ -4037,7 +6787,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // BabyStateHeld sets byte 0x7568 at its first completed action (VA 0x53b58b), which the page takes at the lift.
     turnedBack = true;
     heldSleep = doc.getElementById("held-asleep-still-0") ? {level: asleep ? 100 : 0, shake: 0, end: 6} : null;
+    // BabyStateHeld looks at the player as it starts (VA 0x53a322) and turns the baby to one side, a quarter turn away
+    // from the player, toward which each of its updates aims (VA 0x53a42b-0x53a47b, 0x53b3fd-0x53b421). It keeps the
+    // fudger's rate.
+    look("user");
+    // Its entry also turns the automatic look off (0x539ece).
+    goals.free.look = 0;
+    rotation.target = turn < 1 ? -64 : 64;
+    // An awake baby gets emotion 0 about the player for a while (0x53a51a-0x53a58d).
+    if (heldSleep?.level === 100) holdAsleep();
+    else if (baby.emotions) {
+      const seconds = aWhile();
+      feel(0, rand2(25, 75, random), {seconds, about: "player"});
+    }
     heldPointer = event.pointerId;
+    lifted = true;
     roomPose.dataset.held = "true";
     status.textContent = "Holding baby.";
     onHold?.();
@@ -4074,34 +6838,44 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         // Then the sleep level (VA 0x53b951-0x53bc96). The tiredness is 100 less the energy, and at least 20 while
         // the hand rocks the baby with a moving action other than 598. A baby below energy 25 is at level 70 at least.
         // Below level 100 a baby that does not cry rises by 10 at a chance of half the tiredness in percent, and
-        // sleeps at 100. A baby held asleep gains one point of energy instead and, unless a 30 percent draw passes,
-        // wakes at a 10 percent chance. The page draws no eyelids and plays no vocalization.
+        // sleeps at 100, its eyes closed. A baby held asleep gains one point of energy instead and, unless a 30 percent
+        // draw passes, wakes at a 10 percent chance with normal eyes (0x53bc2e). Any other with a level above 0 asks
+        // for normal eyes at that level, if it is above its tired level (0x53bca2-0x53bd0c), so the lids come down as
+        // it falls asleep. The page plays no vocalization.
         let tired = 100 - energy();
         if (tired > 75) heldSleep.level = Math.max(heldSleep.level, 70);
         if (rocked) tired = Math.max(tired, 20);
         if (heldSleep.level < 100 && !voice?.cry && (random() >> 2) % 100 < Math.trunc(tired / 2)) {
           heldSleep.level += 10;
-          if (heldSleep.level > 99) heldSleep.level = 100;
+          if (heldSleep.level > 99) {
+            heldSleep.level = 100;
+            holdAsleep();
+          }
         } else if (heldSleep.level === 100) {
           setEnergy(Math.min(energy() + 1, 100));
-          if ((random() >> 2) % 100 >= 30 && (random() >> 2) % 100 < 10) heldSleep.level = 0;
-        }
+          if ((random() >> 2) % 100 >= 30 && (random() >> 2) % 100 < 10) wakeInHand();
+        } else if (heldSleep.level > 0) askEyes("normal", Math.max(tiredLevel(), heldSleep.level));
       }
       function shake() {
         // Each update the shake count runs down. At 0, for a baby that does not cry and whose brain value 3 is below
         // 20, below sleep level 50 or else at a 10 percent chance, a hand that moved more than 100 pixels since the
-        // last update starts the count at 35 and wakes a baby held asleep (VA 0x53a711-0x53a960).
+        // last update starts the count at 35 and wakes a baby held asleep, with normal eyes (VA 0x53a711-0x53a960).
         heldSleep.shake = Math.max(0, heldSleep.shake - 1);
         if (heldSleep.shake || voice?.cry || brain3() >= 20 || (heldSleep.level >= 50 && (random() >> 2) % 100 >= 10)) {
           return;
         }
         const [previous, last] = history.slice(-2);
         if (last && previous && Math.round(Math.hypot(last.x - previous.x, last.y - previous.y)) > 100) {
-          if (heldSleep.level === 100) heldSleep.level = 0;
+          if (heldSleep.level === 100) wakeInHand();
           heldSleep.shake = 35;
         }
       }
       function showHeld(sequence, index) {
+        // The first pickup frame is shown in the press itself. Only the following frames run on updates.
+        if (heldTimer !== null) {
+          driftCare();
+          carriedUpdate();
+        }
         const moving = sampleHand();
         // Each update first frees the baby to talk at a held sleep level of 60 or below and takes that freedom from one
         // above it (0x53a711-0x53a729). The landing keeps it. The page plays no voice in the hand
@@ -4118,7 +6892,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         const id = sequence + index;
         const layer = doc.getElementById(id);
         if (!layer) return;
-        roomPose.setAttribute("href", "#" + id);
+        // The baby looks at the player until it has turned all the way (VA 0x53b432-0x53b44b). The frame that starts an
+        // action after another comes at the turn of the one before it (begin). With reduced motion the baby keeps the
+        // turn it was lifted with.
+        rotation.on = !reduced && (index > 0 || sequence === pickup);
+        if (turn !== rotation.target) look("user");
+        showFrame(id);
         const data = layer.dataset;
         if (data.scuffle === "true") {
           const percent = (Math.floor(clock.Math.random() * 32768) >> 2) % 100;
@@ -4153,15 +6932,32 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const point = pointerIn(lastPointer, roomPose.ownerSVGElement);
       const frameId = roomPose.getAttribute("href").slice(1);
       const frame = doc.getElementById(frameId).dataset;
+      // The held state's exit leaves the baby at its turn (SetDriftTarget(0), VA 0x53a67f-0x53a6a1), and the next state
+      // sets it upright (alignLean).
+      Object.assign(rotation, {target: null, on: false});
+      alignLean();
       if (point && frame.landingBall) {
         // The held frame and native hand both use integer room pixels. The high chair and the crib take a baby asleep
         // or awake. Otherwise a baby held asleep falls from high up with action 638 and lands as an awake one does, and
         // one let go near the floor lands asleep (babyz/sleep.md#lifting-the-baby-out).
         const asleep = heldSleep?.level === 100;
-        if (!seatInChair(frameId) && !seatOnLedge(frameId) &&
-            !beginHighDrop(Math.floor(point.x), Math.floor(point.y), frameId, asleep)) {
-          if (asleep && doc.getElementById("drop-asleep-0")) sleepOnFloor();
-          else playLanding();
+        // The held state's exit takes the emotion of a baby held asleep away.
+        unfeel(heldSleep?.emotion);
+        // The states of a baby let go turn the automatic look on (0x53be40, 0x5c3db7) and mark it as just dropped
+        // (0x53be49, 0x5c3d8d, 0x5c33f3), which their next update clears.
+        goals.free.look = 2;
+        baby.attention.dropped = true;
+        if (!seatInChair(frameId) && !seatInTub(frameId) && !seatOnLedge(frameId)) {
+          // State 13 draws the turn it lands at, which a baby held asleep replaces by the one it has, and whether it
+          // looks at a toy block near by, which the page leaves out (VA 0x53be5f, 0x53bf25, 0x53c888-0x53c891).
+          landingTurn = rand2(-10, 10, random);
+          random();
+          if (asleep) landingTurn = turn;
+          droppedAsleep = asleep;
+          if (!beginHighDrop(Math.floor(point.x), Math.floor(point.y), frameId, asleep)) {
+            if (asleep && doc.getElementById("drop-asleep-0")) sleepOnFloor();
+            else playLanding();
+          }
         }
       }
     }
@@ -4177,24 +6973,30 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function arrive(room) {
     // The house page moves the baby into this room with the player (house-travel.mjs, babyz/travel.md). Leaving the
     // last room emptied the baby's queue, as BabySprite::ResetCharacter does (VA 0x58e338), and
-    // SwitchToNewEnvironment does so again here (VA 0x58e82f). The page has no crawl frames: it shows the entry
-    // action's last frame, as after a fresh entry, outside the room while the baby is not drawn and where its crawl
-    // ends once it is. ResetCharacter deletes every goal (VA 0x58e338). A landing the player left before it ended
-    // never resumed the goals that the lift turned off, and the page turns them on here, as the baby's next landing
-    // would (babyz/bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md).
+    // SwitchToNewEnvironment does so again here (VA 0x58e82f). The page shows the entry action's last frame, as after
+    // a fresh entry, left of the room, where BabyPlanEnterPlayscene puts the baby. ResetCharacter deletes every goal
+    // (VA 0x58e338). A landing the player left before it ended never resumed the goals that the lift turned off, and
+    // the page turns them on here, as the baby's next landing would
+    // (babyz/bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md). It also empties the list of emotions, where
+    // a cry that goes on leaves its own.
     stopDescent();
+    baby.emotions?.splice(0);
+    faceForward();
     goals.deleteAll(-1);
     goals.setProcessing(true);
     horizonPush = true;
+    // SwitchToNewEnvironment keeps the place it draws as HandleDodging's draw point of the update before (VA
+    // 0x58e8f0-0x58e8f9). The page keeps none, so the first update stores the baby's own (dodge).
+    lastPlace = null;
     const updates = arrivalUpdates(random);
     let last = 0;
     while (doc.getElementById("entry-reference-" + (last + 1))) last++;
-    roomPose.setAttribute("href", "#entry-reference-" + last);
+    showFrame("entry-reference-" + last);
     roomPose.setAttribute("transform", "translate(0 0)");
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
-    const {start, end} = arrivalPlacement(drawRect(), floorAt(box.x + 10),
-                                          [box.x, box.y, box.x + box.width, box.y + box.height],
-                                          room === "Back Yard", random);
+    const {start, end, turn: inward, inset, target} = arrivalPlacement(
+      drawRect(), floorAt(box.x + 10), [box.x, box.y, box.x + box.width, box.y + box.height], room === "Back Yard",
+      random);
     roomPose.setAttribute("transform", `translate(${start[0]} ${start[1]})`);
     // BabySprite::RunUpdate counts those updates down from the one the player arrives in, and the baby is drawn
     // again in the update the count reaches 0 (VA 0x587c38-0x587c5a).
@@ -4205,16 +7007,24 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         descentTimer = clock.setTimeout(reveal, 30);
         return;
       }
-      roomPose.setAttribute("transform", `translate(${end[0]} ${end[1]})`);
       roomPose.removeAttribute("display");
-      // RunUpdate then adds goal 9 at priority 99 (VA 0x587cd3, 0x587ce4). The page's baby is already where plan 11's
-      // crawl ends, so the next update ends the plan and draws the next goal: on the floor where the pose view holds
-      // the reach, and otherwise in that one update, as after a lift from the crib.
+      // RunUpdate then adds goal 9 at priority 99 (VA 0x587cd3, 0x587ce4), whose plan 11 starts the way in in that
+      // update: LocomoteToPoint2 with the point 400 pixels inside the room at the drawn height (VA
+      // 0x56c463-0x56c48d). Where the pose view holds the walk, the baby goes in from where the plan put it, and step
+      // 1 of the plan ends its way (arriving). On any other page the baby is put where the way in ends, so the next
+      // update ends the plan and draws the next goal: on the floor where the pose view holds the reach, and otherwise
+      // in that one update, as after a lift from the crib.
       goals.begin(9, 99);
       if (doc.getElementById("reach-0")) {
         enterFloor();
+        seat.arrival = {turn: inward, inset};
+        if (!locomoteToPoint(target)) {
+          seat.arrival = null;
+          roomPose.setAttribute("transform", `translate(${end[0]} ${end[1]})`);
+        }
         descentTimer = clock.setTimeout(seatUpdate, 30);
       } else {
+        roomPose.setAttribute("transform", `translate(${end[0]} ${end[1]})`);
         descentTimer = clock.setTimeout(() => {
           descentTimer = null;
           goals.update();
@@ -4223,27 +7033,64 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     descentTimer = clock.setTimeout(reveal, 30);
   }
+  function enter() {
+    // InitBabySprite turns a baby to rand2(-32, 32) at once, after it drew its place (SetFudgerNow, VA
+    // 0x585c29-0x585c4b). The first frame then moves the model origin as any frame at a new turn does (showFrame).
+    faceForward();
+    if (doc.getElementById("entry-reference-0")?.dataset.liveFrame === undefined) return;
+    turn = rand2(-32, 32, random);
+    const [dx, dy] = showFrame("entry-reference-0"), [x, y] = translation();
+    roomPose.setAttribute("transform", `translate(${x + dx} ${y + dy})`);
+  }
   function restart() {
     // Play entry shows the entry again, and the baby starts over from it with goal 8 as at the page's start, so that
     // the update after the entry draws its next goal (entered).
     stopDescent();
+    fallingTears.forEach(dryTear);
+    enter();
     goals.deleteAll(-1);
     goals.setProcessing(true);
     goals.begin(8, 99);
     horizonPush = true;
-    // InitBabySprite clears byte 0x51e5 (VA 0x583df5).
+    if (baby.emotions) baby.emotions = firstEmotions(random);
+    baby.expression = null;
+    // InitBabySprite clears byte 0x51e5 (VA 0x583df5) and what the baby noticed (VA 0x58261f), and the fields that the
+    // crawl's collisions read (dodge, collide).
     baby.tickleLock = false;
+    baby.attention = freshAttention();
+    [locomotionTarget, interactorToy, leadHand, lastPlace] = [null, null, [0, 0], null];
+    look("fresh");
   }
-  const binding ={stop: stopDescent, arrive, staysBehind, resume, entered, restart, hear: hearWord};
+  function leave() {
+    // A baby that leaves its room lets go of the toy it holds: BabySprite::ResetCharacter calls DetachSprites(-1, 666)
+    // (VA 0x58e430-0x58e43f), so the toy stays in the room it was held in and falls there (letGo). It also looks
+    // forward (VA 0x58e467), and the page puts the head straight at once: the baby is out of sight until the next room
+    // shows it, and a frame the slider chooses is shown as it was prepared. It ends a thrown toy's flight and lets the
+    // toy's physics go on (0x58e615, SetPhysical(1) at 0x58e64d), as the flight's end does (landFlight).
+    stopDescent();
+    fallingTears.forEach(dryTear);
+    faceForward();
+    letGo();
+    if (flight) landFlight();
+    look("fresh");
+    Object.assign(baby.attention, {to: null, before: null});
+    // SwitchToNewEnvironment sends the bubble suit away without its burst as the baby arrives in the next room
+    // (VA 0x58e948-0x58e97e). The page does so as the baby leaves, and the baby keeps the suit's garments
+    // (babyz/clothing.md#the-bath-on-the-pages).
+    suitAway(false);
+  }
+  loadIllness();
+  const binding = {stop: leave, arrive, staysBehind, resume, enter, entered, restart, update: faceUpdate,
+                   hear: hearWord, blink: blinked, pushed};
   return binding;
 }
 
 // PetzApp::Run requests a 30 ms application tick in Babyz.exe at 0x50a9be. Set, `onEnd` runs in the update after the
-// last frame, or 30 ms after `settle`, which shows no frame.
+// last frame, or 30 ms after `settle`, which shows no frame, and `onUpdate` in each update before its frame is shown.
 export function createEntryPlayback(frameCount, display, clock = globalThis) {
   let frame = 0;
   let timer = null;
-  const playback = {play, seek, stop, settle, onEnd: null};
+  const playback = {play, seek, stop, settle, onEnd: null, onUpdate: null};
 
   function stop() {
     if (timer !== null) clock.clearTimeout(timer);
@@ -4252,6 +7099,7 @@ export function createEntryPlayback(frameCount, display, clock = globalThis) {
 
   function end() {
     timer = null;
+    playback.onUpdate?.();
     playback.onEnd();
   }
 
@@ -4262,6 +7110,7 @@ export function createEntryPlayback(frameCount, display, clock = globalThis) {
   function advance() {
     timer = null;
     frame += 1;
+    playback.onUpdate?.();
     display(frame);
     if (frame + 1 < frameCount) timer = clock.setTimeout(advance, 30);
     else finish();
@@ -4270,6 +7119,7 @@ export function createEntryPlayback(frameCount, display, clock = globalThis) {
   function play() {
     stop();
     frame = 0;
+    playback.onUpdate?.();
     display(frame);
     if (frameCount > 1) timer = clock.setTimeout(advance, 30);
     else finish();
@@ -4370,9 +7220,12 @@ export function bindEntryPlayback(doc, clock = globalThis) {
     shownBaby()?.restart();
     playback.play();
   });
+  babies.get(roomPose)?.enter();
   // The update after the entry ends the entry's goal and draws the next one (babyz/autonomous-play.md#fresh-entry).
   // With reduced motion the entry does not play, and the goals start an update after the page binds.
-  if (babies.get(roomPose)) playback.onEnd = () => babies.get(doc.getElementById("room-entry-pose"))?.entered();
+  // The baby's expression and its blinks run in the entry's updates too.
+  if (babies.get(roomPose)) playback.onEnd = () => shownBaby()?.entered();
+  playback.onUpdate = () => shownBaby()?.update();
   if (roomPose && !clock.matchMedia("(prefers-reduced-motion: reduce)").matches) playback.play();
   else if (roomPose) playback.settle();
 }

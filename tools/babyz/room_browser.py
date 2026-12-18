@@ -11,18 +11,24 @@ from pathlib import Path
 from server.petz.assets import AssetError
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
+from tools.babyz.back_yard import back_yard_scripts
+from tools.babyz.bathtub import bathtub_view
+from tools.babyz.butterflies import butterfly_view
 from tools.babyz.changing_table import table_attribute
 from tools.babyz.closet import closet_scripts, closet_toys, door_closets, door_sounds, room_closets
+from tools.babyz.clothing import KINDS, WHITE_DIAPER, read_garments, saved_clothes
 from tools.babyz.diaper_genie import GENIE, genie_view
+from tools.babyz.fireplace import FIRE, fireplace_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
+from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (BLOCKS, SEEDS, HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
                                          play_foley, room_page, room_toys, saved_baby_identity, saved_baby_portrait,
                                          saved_body_and_portraits, script_sounds, storage_panel)
-from tools.babyz.page_modules import ROOM_MODULES
-from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
+from tools.babyz.page_modules import BUTTERFLY_MODULE, ROOM_MODULES
+from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view, holds_frames
 from tools.babyz.record_player import needleless_player, records_view
-from tools.babyz.room_preview import ROOMS, first_fill_points, room_layers, room_module
+from tools.babyz.room_preview import MIRRORS, ROOMS, first_fill_points, room_layers, room_module
 
 # The first-fill toys these rooms let the hand carry, each one module whichever room places it, carried as the
 # Nursery's ball (babyz/toys.md#the-hand-and-a-toy), with the words the instructions call them by.
@@ -38,16 +44,25 @@ CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Blue Picture Frame": "the blue picture frame", "Red Toy Car": "the red toy car",
                "Thermometer": "the thermometer", "Medicine Bottle": "the medicine bottle",
                "Daisy Seeds": "the box of daisy seeds", "Rose Seeds": "the box of rose seeds",
-               "Bubble Machine": "the bubble machine", "Block Bucket": "the block bucket"}
+               "Bubble Machine": "the bubble machine", "Block Bucket": "the block bucket",
+               "Flowers": "the bowl of flowers"}
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
                     "back, and the left or right arrow key to turn it.")
 # The Bubble Machine blows bubbles wherever it is, and a bubble pops under the pointer
 # (babyz/toys.md#the-bubble-machine).
 BUBBLE_INSTRUCTIONS = " The bubble machine blows bubbles. Move the pointer over a bubble to pop it."
+# Once in a while a butterfly comes to the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies).
+BUTTERFLY_INSTRUCTIONS = " Once in a while a butterfly comes to the window and flutters outside it."
+# The Back Yard plays birds and its other outdoor recordings now and then (babyz/rooms.md#the-outdoor-recordings).
+YARD_INSTRUCTIONS = (" Now and then you hear birds and other sounds around the yard, such as a dog barking far "
+                     "away or a lawnmower. They start after your first press on the page.")
 RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly over the record player to play its "
                        "song. Drag the record off the player to stop it, or right-click the player to play the song "
                        "again once it has ended. Release a record slowly over the cabinet to put it back.")
+# The switch on the wall lights the Family Room's fire and puts it out (babyz/rooms.md#the-fireplace).
+FIRE_INSTRUCTIONS = (" Press the switch on the wall left of the fireplace to light the fire, and press it again to put "
+                     "it out.")
 CLOSET_INSTRUCTIONS = " Press the arrows beside a closet to see more of what it holds."
 # The medicine cabinet's doors open at a press and shut at a press on their left or right edge
 # (babyz/rooms.md#the-medicine-cabinet).
@@ -58,13 +73,27 @@ CABINET_INSTRUCTIONS = (" Press the medicine cabinet to open it, and press its l
 WIPE_INSTRUCTIONS = " Hold {} over the baby to give the baby a wipe."
 BRUSH_INSTRUCTIONS = " Hold the blue brush over the top of the baby's head to brush its hair."
 BOTTLE_INSTRUCTIONS = " Press the lower half of the medicine bottle to carry it."
+# A press on the bottle's top takes its dropper out, and the dropper let go over the bottle goes back in
+# (babyz/toys.md#the-medicine-dropper). A sick baby on the floor suckles the dropper from the hand where the pose view
+# holds the suckle (babyz/illness.md#the-medicine-on-the-pages).
+DROPPER_INSTRUCTIONS = (" Press the top of the medicine bottle to take out its dropper, and let the dropper go over "
+                        "the bottle to put it back.")
+MEDICINE_INSTRUCTIONS = " Hold the dropper near a sick baby on the floor to give it its medicine."
 CLOSET_TOY_INSTRUCTIONS = (" Drag {} out of the closet to take one. Release a toy slowly over the closet to put it "
                            "back.")
 # A toy let go gently over a pillow presses the pillow down (babyz/toys.md#the-white-and-blue-pillow).
 PILLOWS = ("White Pillow", "Blue Pillow")
 PILLOW_INSTRUCTIONS = " Let a toy go gently over a pillow to squash the pillow."
-TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it there. Press its diaper to take it off, and "
-                      "lift the baby off the table to put a clean diaper on it.")
+# The clothes of the Clothes Closet (babyz/clothing.md#in-the-browser).
+CLOTHES_INSTRUCTIONS = (" Drag clothes out of the closets and let go of them over the baby to dress it. Press "
+                        "something the baby wears to take it off, and release it slowly over a closet to put it away.")
+TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it there. There you can press its diaper to "
+                      "take it off and put another one on. A baby you lift off the table without a diaper gets a clean "
+                      "one.")
+# The tub (babyz/clothing.md#the-bath-on-the-pages).
+BATH_INSTRUCTIONS = (" Release the baby above the bathtub to give it a bath. The bath takes its clothes off, and when "
+                     "you lift it out it wears a suit of soap bubbles. Now and then a bubble floats off the suit. "
+                     "Move the pointer over a bubble to pop it.")
 GENIE_INSTRUCTIONS = (" Keep pressing after the diaper comes off to carry it. Carry a dirty diaper over the diaper pail to "
                       "open it, and release it slowly there to throw it away. Press the pail to open or close it.")
 # The Watering Can pours while the hand holds it over the baby or a toy (babyz/toys.md#the-watering-can).
@@ -96,9 +125,6 @@ CLOCK_INSTRUCTIONS = (" The cuckoo clock shows your computer's time, and while i
 WALL_INSTRUCTIONS = (" Hold the cuckoo clock still high on the wall, toward the right of the room and clear of the baby "
                      "and the toys, and let go to hang it there. Anywhere else it falls.")
 NO_WALL_INSTRUCTIONS = " This room has no wall to hang it on, so it falls when you let it go."
-# A diaper the hand takes off a baby on the changing table, clean or dirty, is a copy of one of these hidden models
-# (babyz/clothing.md#the-diaper-in-the-hand).
-DIAPER_MODELS = ["White Diaper", "Dirty White Diaper"]
 
 
 def either(names: list[str]) -> str:
@@ -115,12 +141,13 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     rendered, the Family Room's records play on its Record Player (record_player.py)."""
     # A saved baby is named and drawn as the Nursery does it, and every room's page keeps it under one name.
     baby_name = save = saved_appearance = None
-    load_type, portraits = 0, ()
+    load_type, portraits, worn = 0, (), [WHITE_DIAPER]
     if saved_baby is not None:
         save = saved_baby.read_bytes()
         baby_name, load_type = saved_baby_identity(save)
         body, portraits = saved_body_and_portraits(save)
         saved_appearance = matching_saved_appearance(body)
+        worn = saved_clothes(body, saved_appearance)
     module = room_module(game_dir, room)
     backdrop_name = ROOMS[room].backdrop
     width, height, indices, colors = indexed_bitmap(module.get("BMP", backdrop_name))
@@ -138,10 +165,15 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # closet's copies (babyz/rooms.md#the-closets).
     held = closet_toys(game_dir, room, module)
     models = [toy for toy in held if toy not in dict(carried)]
-    # The Clothes Closet's changing table gives the hand the diaper it takes off, and the diaper genie takes a dirty
-    # one (babyz/clothing.md#the-diaper-genie-on-the-pages).
-    diapers = (DIAPER_MODELS if room == "Clothes Closet" and (game_dir / "Resource/Clothes/White Diaper.clo").is_file()
-               else [])
+    # The Medicine Bottle gives the hand copies of the hidden model of its Medicine Dropper, which the medicine cabinet
+    # takes back (babyz/toys.md#the-medicine-dropper).
+    droppers = (["Medicine Dropper"] if "Medicine Bottle" in {*dict(carried), *models}
+                and (game_dir / "Resource/Toyz/Medicine Dropper.toy").is_file() else [])
+    # The Clothes Closet's closets and the baby give the hand garments, and the diaper genie takes a dirty diaper
+    # (babyz/clothing.md#in-the-browser, babyz/clothing.md#the-diaper-genie-on-the-pages). The bubble suit's garments
+    # never come into the hand (babyz/clothing.md#the-bath-on-the-pages).
+    garments = ({name: garment for name, garment in read_garments(game_dir).items() if garment.kind <= len(KINDS)}
+                if room == "Clothes Closet" else {})
     # A seed box gives the hand copies of the hidden model of its seed (babyz/toys.md#the-seed-boxes-and-their-seeds).
     seeds = [seed for seed, (box, _) in SEEDS.items() if box in {*dict(carried), *models}]
     # The Block Bucket gives the hand copies of the hidden models of its blocks, one for each filmstrip of Block.toy
@@ -149,9 +181,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     blocks = (list(BLOCKS) if "Block Bucket" in {*dict(carried), *models}
               and (game_dir / "Resource/Toyz/Block.toy").is_file() else [])
     toy_layer = toy_data = toy_lines = ""
-    if carried or models or diapers:
+    if carried or models or garments:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
-                                                   models + seeds + blocks + diapers)
+                                                   models + seeds + blocks + droppers, garments)
     # The records draw above the room's image and the needle above the record on the player, so with the songs the
     # player's needle leaves that image.
     record_layer = record_scripts = ""
@@ -161,7 +193,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
             needleless_player(game_dir, colors, layers, room, larger, width, height))
     # The closets show their catalogues above the room's image, and their slots give the hand the toys the page
     # carries (babyz/rooms.md#the-closets).
-    closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models])
+    closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models, *droppers],
+                           garments)
     # A closet behind doors shows its shut and its open frame itself, so it leaves the room's image.
     doors = door_closets(room, module) if closets else []
     if closets:
@@ -171,13 +204,42 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # The diaper genie opens and shuts, so it leaves the room's image and draws above it, where nothing drawn after it
     # reaches its rectangle.
     genie_layer = ""
-    if diapers:
+    if garments:
         genie_layer, genie_scripts = genie_view(module, colors, width, height, language)
         record_scripts += genie_scripts
+    # The mirror stays in the room's image, with a drawing above it for what moves in front of its glass.
+    mirror = next((layer for layer in layers if layer["name"] in MIRRORS), None)
+    mirror_layer = ""
+    if mirror:
+        mirror_layer, mirror_script = mirror_view(mirror["draws"][0][1][0], width, height)
+        record_scripts += mirror_script
+    # The butterflies fly outside the window, behind the room's props (babyz/toys.md#the-flowers-and-the-butterflies).
+    butterfly_layer, butterfly_script = butterfly_view(game_dir, room, colors, width, height)
+    record_scripts += butterfly_script
+    # The fire burns and goes out at its switch, so it leaves the room's image and draws above it with the switch.
+    # No other prop of the room reaches either (babyz/rooms.md#the-fireplace).
+    fire_layer = ""
+    if any(layer["name"] == FIRE for layer in layers):
+        fire_layer, fire_scripts = fireplace_view(module, colors, width, height, language)
+        record_scripts += fire_scripts
+    # The Back Yard plays its outdoor recordings (babyz/rooms.md#the-outdoor-recordings).
+    yard_scripts = back_yard_scripts(module, language) if room == "Back Yard" else ""
+    record_scripts += yard_scripts
     # The other props and toys do not move, so they share one image above the backdrop.
     layers = [layer for layer in layers
               if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)
-              and layer["name"] not in doors]
+              and layer["name"] not in doors and layer["name"] != FIRE]
+    if pose_view is None:
+        pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
+                                    saved_appearance=saved_appearance, reach=bool(carried or models),
+                                    table=room == "Clothes Closet", live=True, worn=worn)
+    # The Clothes Closet's changing table takes the baby when the pose view holds its frames
+    # (babyz/clothing.md#the-changing-table-on-the-pages), and so does its tub, whose sounds the bath plays. The tub's
+    # front, which shows the slosh, then leaves the room's image for a layer above it, which the page draws again over
+    # a baby in the tub (babyz/clothing.md#the-bath-on-the-pages).
+    table = table_attribute(room, pose_view)
+    bathtub, tub_front, tub_scripts = bathtub_view(game_dir, colors, layers, pose_view, width, height, language)
+    record_scripts += tub_scripts
     foreground = [None] * (width * height)
     draw_layers(foreground, width, height, layers)
     backdrop = image_source(png_image(width, height, indices, colors))
@@ -186,23 +248,21 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # drawn above the toys, as in the Nursery.
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="{room}">',
-        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([genie_layer] if genie_layer else []),
+        *([butterfly_layer] if butterfly_layer else []),
+        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([mirror_layer] if mirror_layer else []),
+        *([tub_front] if tub_front else []),
+        *([genie_layer] if genie_layer else []),
+        *([fire_layer] if fire_layer else []),
         *([closets] if closets else []),
         *([toy_layer] if toy_layer else []), *([record_layer] if record_layer else []),
         entry_center_overlay(module, width, height, 0, 1, room_pose=True, play_nursery=True, room_name=room)])
-    if pose_view is None:
-        pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                    saved_appearance=saved_appearance, reach=bool(carried or models),
-                                    table=room == "Clothes Closet", live=True)
-    # The Clothes Closet's changing table takes the baby when the pose view holds its frames
-    # (babyz/clothing.md#the-changing-table-on-the-pages).
-    table = table_attribute(room, pose_view)
     # The pose view's soundPlay commands, the baby's voice among them, play from the script bank
     # (tools/babyz/pose_preview.py), as on the Kitchen's page.
     held_sounds = held_audio(game_dir, module, language, load_type, sound_list=f"SOUNDS_AREA_{backdrop_name}",
                              script_sounds=script_sounds(pose_view))
-    instructions = (f"The {room} as its first visit leaves it, in the {'larger' if larger else 'smaller'} window "
-                    "layout. Press the baby near the neck and drag to carry it. Release to let go.")
+    # How this page prepared the room. The house page, whose rooms are the game's, leaves it out.
+    prepared = f"The {room} as its first visit leaves it, in the {'larger' if larger else 'smaller'} window layout. "
+    instructions = "Press the baby near the neck and drag to carry it. Release to let go."
     if carried:
         # The hand takes the Floor Piano only by its top and the Drum only by its lower part, and a press on the
         # piano's keys plays them and one on the drum's top beats it (babyz/toys.md#the-floor-piano,
@@ -222,11 +282,15 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
                              "it.")
     if record_layer:
         instructions += RECORD_INSTRUCTIONS
+    if fire_layer:
+        instructions += FIRE_INSTRUCTIONS
     # The arrows move a closet that holds more than it shows.
     if any(int(limit) > 1 for limit in re.findall(r'data-limit="(-?\d+)"', closets)):
         instructions += CLOSET_INSTRUCTIONS
-    if "data-takes=" in closets:
+    if held and closets:
         instructions += CLOSET_TOY_INSTRUCTIONS.format(either([{**CARRIED, **CLOSET_ONLY}[toy] for toy in held]))
+    if garments and closets:
+        instructions += CLOTHES_INSTRUCTIONS
     if doors:
         instructions += CABINET_INSTRUCTIONS
     wipes = [CARRIED[toy] for toy in ("Rag", "Towel") if toy in {*dict(carried), *models}]
@@ -236,6 +300,10 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += BRUSH_INSTRUCTIONS
     if "Medicine Bottle" in {*dict(carried), *models}:
         instructions += BOTTLE_INSTRUCTIONS
+    if droppers:
+        instructions += DROPPER_INSTRUCTIONS
+        if holds_frames(pose_view, "suckle-a-"):
+            instructions += MEDICINE_INSTRUCTIONS
     if set(PILLOWS) & {*dict(carried), *models}:
         instructions += PILLOW_INSTRUCTIONS
     if "Red Toy Car" in {*dict(carried), *models}:
@@ -251,10 +319,16 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     clock = "Cuckoo Clock" in {*dict(carried), *models}
     if clock:
         instructions += CLOCK_INSTRUCTIONS + (WALL_INSTRUCTIONS if room in WALLS else NO_WALL_INSTRUCTIONS)
+    if butterfly_layer:
+        instructions += BUTTERFLY_INSTRUCTIONS
+    if yard_scripts:
+        instructions += YARD_INSTRUCTIONS
     if table:
         instructions += TABLE_INSTRUCTIONS
         if genie_layer:
             instructions += GENIE_INSTRUCTIONS
+    if bathtub:
+        instructions += BATH_INSTRUCTIONS
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))
@@ -268,12 +342,16 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         walls, blockers = (";".join(",".join(map(str, rect)) for rect in rows)
                            for rows in (WALLS[room], [layer["rect"] for layer in layers if layer["name"] in placed]))
         ground += f' data-wall="{walls}" data-wall-blockers="{blockers}"'
-    scene = f'<div class="scene" data-room="{room}"{table}{ground}>{content}</div>'
+    # The Clothes Closet names its mirror's draw rectangle, which a baby in new clothes goes to look at
+    # (babyz/clothing.md#the-reaction-on-the-pages).
+    if mirror:
+        ground += f' data-mirror="{",".join(map(str, mirror["rect"]))}"'
+    scene = f'<div class="scene" data-room="{room}"{table}{bathtub}{ground}>{content}</div>'
     if house is not None:
         house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,
                                          scripts=record_scripts), pose_view, held_sounds))
         return
-    main = f"""<main><h1>{room}</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_panel(room, save)}
+    main = f"""<main><h1>{room}</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{prepared}{instructions}</p>{storage_panel(room, save)}
 {scene}<output id="baby-touch" aria-live="polite"></output>{pose_view}</main>"""
     tail = f"""{toy_data}<script type="application/json" id="held-audio" data-diaper-status="0">{json.dumps(held_sounds)}</script>
 <script>
@@ -283,7 +361,8 @@ document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, ev
 document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
 {toy_lines}
 </script>{record_scripts}"""
-    page = room_page(f"Babyz {room}", width, main, tail, ROOM_MODULES)
+    page = room_page(f"Babyz {room}", width, main, tail,
+                     (*ROOM_MODULES, BUTTERFLY_MODULE) if butterfly_layer else ROOM_MODULES)
     if hosted:
         write_hosted_nursery(page, output)
     else:

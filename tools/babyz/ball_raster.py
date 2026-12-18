@@ -11,10 +11,10 @@ import math
 from pathlib import PureWindowsPath
 import re
 
-from server.petz.assets import AssetError, PeFile, _lnz_random_values
+from server.petz.assets import AssetError, PeFile, _lnz_random_values, numbers
 from server.petz.textures import indexed_bitmap
 from tools.babyz.nursery_picture import room_mapping
-from tools.babyz.pose_tears import offset_position, rotate_pair, rotation_coefficients
+from tools.babyz.pose_tears import offset_position, rotate_pair, rotation_coefficients, turned_head
 
 # XTexture::CreateRemap looks up a single-color texture pixel's shade in the row of the ball's shade
 # (Babyz.exe 0x789364). Row 4 keeps every shade.
@@ -175,12 +175,35 @@ def load_texture(module: PeFile, name: str, mode: int, tile: tuple[int, int], pa
     return Texture(width, height, pixels, mode > 0, mode >= 2, TRANSPARENT in pixels, tile)
 
 
-def texture_turn(words, xz: int = 0, xy: int = 0, yz: int = 0, tilt: int = 0) -> tuple[int, int]:
+def paint_list(rows: list[str], count: int, label: str) -> list[dict]:
+    """Each [Paint Ballz] row of a model of `count` balls: its ball, then what PaintBallInfo::Parse reads
+    (VA 0x4c32da): the diameter as a percentage of the ball's, the direction, which it normalizes, the color, the
+    outline color, the fuzz, the outline mode, the group and the texture. It projects the paint ball unless a twelfth
+    field clears that. `fill` is the color's palette index."""
+    result = []
+    for row in rows:
+        values = numbers(row)
+        if (len(values) not in (11, 12) or not all(math.isfinite(v) for v in values)
+                or any(not values[i].is_integer() for i in (0, 1, *range(5, len(values))))):
+            raise AssetError(f"Invalid {label} [Paint Ballz] row")
+        ux, uy, uz = values[2:5]
+        length = math.sqrt(ux * ux + uy * uy + uz * uz)
+        if not 0 <= values[0] < count or not length:
+            raise AssetError(f"{label} paint ball needs an existing ball and a direction")
+        result.append({"ball": int(values[0]), "diameterPercent": int(values[1]),
+                       "direction": [value / length for value in (ux, uy, uz)], "fill": int(values[5]),
+                       "fuzz": int(values[7]), "outline": int(values[8]), "texture": int(values[10]),
+                       "project": bool(values[11]) if len(values) == 12 else True})
+    return result
+
+
+def texture_turn(words, xz: int = 0, xy: int = 0, yz: int = 0, tilt: int = 0, head=(0, 0, 0)) -> tuple[int, int]:
     """Texture angles of a ball's first drawing: where its Z axis points after its frame and sprite turns.
 
-    SetBallTextureInfo turns the basis by RotateBallPoint, which ends with the sprite's turns and its after-tilt
-    (VA 0x4871c2), and converts the X and Y leans of the Z axis to 256 units per turn (VA 0x48b33a)."""
-    x, y, z = offset_position((0, 0, 0), words, (0, 0, 256))
+    SetBallTextureInfo turns the basis by RotateBallPoint, which turns a ball of the head by the head's turn `head`
+    (tools/babyz/pose_tears.py turned_head) and ends with the sprite's turns and its after-tilt (VA 0x4871c2), and
+    converts the X and Y leans of the Z axis to 256 units per turn (VA 0x48b33a)."""
+    x, y, z = turned_head(offset_position((0, 0, 0), words, (0, 0, 256)), head)
     x, z = rotate_pair(x, z, rotation_coefficients(xz))
     x, y = rotate_pair(x, y, rotation_coefficients(xy))
     y, z = rotate_pair(y, z, rotation_coefficients(yz))

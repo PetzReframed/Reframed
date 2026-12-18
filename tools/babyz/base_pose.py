@@ -17,7 +17,8 @@ def animation_layout(header: bytes) -> tuple[tuple, tuple]:
     if not 1 <= group_count <= 500:
         raise AssetError("Invalid Babyz BHD group count")
     ends = unpack(header, f"<{group_count}h", 0x1b8)
-    if ends[0] != 1 or ends[-1] != frame_count or any(a > b for a, b in zip(ends, ends[1:])):
+    # Group 0 of most models holds the base pose alone. The Medicine Dropper's Dropper model holds 16 frames there.
+    if ends[0] < 1 or ends[-1] != frame_count or any(a > b for a, b in zip(ends, ends[1:])):
         raise AssetError("Invalid Babyz BHD group frame ranges")
     if table + 4 * frame_count > len(header):
         raise AssetError("Truncated Babyz BHD frame offsets")
