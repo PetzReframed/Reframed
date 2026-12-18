@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "fix",
-      "message": "The AI Asset Editor opens beside a temporary Test Pen. Select a pet to play with a copy or choose Rotate View to inspect it. Close the editor to return to your room with your Case, pets and toys."
+      "message": "The AI Asset Editor opens beside a temporary Test Pen. The top menu hides while the editor is open. Select a pet to play with a copy or choose Rotate View to inspect it. Close the editor to return to your room with your Case, pets and toys."
     }
   ]
 }

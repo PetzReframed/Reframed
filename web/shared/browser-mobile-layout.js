@@ -328,8 +328,8 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  // In the Playpen its rows count as hidden only when the switch says so and the bar has no box: a bar that shows, with a
  // box of any height, never gives the stage its rows, whatever the switch's state says (so a stage never takes in the
  // bar's rows while the bar is shown). The page's crop of the Playpen follows the same answer.
- const mainBar=()=>workspace.querySelector('[data-room-menu-hidden]');
- const menuHidden=()=>{const bar=mainBar();return bar?.dataset?.roomMenuHidden==='true'&&!(bar.offsetHeight>0);};
+ const roomMenuBar=()=>workspace.querySelector('[data-room-menu-hidden]');
+ const menuHidden=()=>{const bar=roomMenuBar();return bar?.dataset?.roomMenuHidden==='true'&&!(bar.offsetHeight>0);};
  // Asks the game for the stage the page's space asks for when that is not the stage applied, once for each stage asked
  // (the game reads the page's stage when it applies one, so a second ask for the same stage would change nothing).
  function askStage(){
@@ -341,19 +341,22 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  // After each Playpen arrangement the page's space is read again once the browser has laid the page out (the next
  // frame), and the bar's box is watched, so a change the arrangement could not yet see still reaches the game.
  function settleStage(){
-  const bar=mainBar();if(bar&&bar!==observedBar){observedBar=bar;resize?.observe(bar);}
+  const bar=roomMenuBar();if(bar&&bar!==observedBar){observedBar=bar;resize?.observe(bar);}
   if(!recheck)recheck=view.requestAnimationFrame(()=>{recheck=0;if(!disposed)askStage();});
  }
  // Where a room would be shown at one to one (no phone, or a touch screen as wide as the column), the Playpen fills the
  // page; elsewhere it is fitted as a phone's rooms are.
  const fills=(width,phone)=>!phone||width>=1056&&view.__REFRAMED_DESKTOP_PETZ__!==true;
  // The stage the page's space asks for now (playpenStage), as a rectangle of the logical desktop.
+ // The editor occupies the menu rows for the whole visit, independently of
+ // the player's saved menu switch. Use the same origin for sizing and display.
+ const playpenTop=trial=>BROWSER_GAME_TOP+(trial||menuHidden()?22:0);
  function trialWidth(width){
   const panel=doc.querySelector('dialog[data-asset-trial="true"]');
   return Math.max(1,width-Math.ceil(panel?.getBoundingClientRect().width??0));
  }
  function wantedPlaypen(trial=playpen?.trial){
-  const top=BROWSER_GAME_TOP+(menuHidden()?22:0),phone=touchBar?.capable()===true,{width,height}=browserMobileViewport(view);
+  const top=playpenTop(trial),phone=touchBar?.capable()===true,{width,height}=browserMobileViewport(view);
   if(trial)return browserPlaypenLayout(trialWidth(width),height,top).desktop;
   if(!fills(width,phone)&&phoneArea)return browserPhonePlaypenStage(phoneArea.width,phoneArea.height,{bar:true,top});
   return browserPlaypenLayout(width,height,top).desktop;
@@ -483,7 +486,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   }
   const roomMenuHidden=workspace.querySelector('[data-room-menu-hidden="true"]')!==null;
   gameTop=BROWSER_GAME_TOP+(roomMenuHidden?22:0);
-  if(playpen)gameTop=BROWSER_GAME_TOP+(menuHidden()?22:0);
+  if(playpen)gameTop=playpenTop(playpen.trial);
   // The Playpen on a page that fills (no phone's): the page is the whole browser window (the fill page of
   // shared/browser-game-page.js, as Oddballz's page is) and the stage the game applied fills it from the top, at one game
   // pixel per CSS pixel, centred across the 0 to 3 pixels its width step leaves. A page smaller than Petz 4's smallest
@@ -493,7 +496,11 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    const available=playpen.trial?trialWidth(width):width;
    const shown={width:playpen.width,height:playpen.height-gameTop},scale=Math.min(1,available/shown.width,height/shown.height);
    restore();fillBrowserGamePage(page,viewport,style);
-   if(playpen.trial)style(viewport,{width:available+'px'});
+   if(playpen.trial){
+    const bar=roomMenuBar();
+    if(bar)style(bar,{display:'none'});
+    style(viewport,{width:available+'px'});
+   }
    style(workspace,{width:playpen.width+'px',height:playpen.height+'px',marginLeft:Math.max(0,Math.floor((available-shown.width*scale)/2))+'px',
     ...(scale<1?{marginTop:'0',transformOrigin:'0 0',transform:`scale(${scale}) translateY(${-gameTop}px)`}:{marginTop:-gameTop+'px'})});
    geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);

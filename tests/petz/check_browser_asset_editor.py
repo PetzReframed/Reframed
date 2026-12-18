@@ -145,12 +145,14 @@ async def check(page, origin, bundle, out):
     }""")
     assert home['area'] != 'Test Pen' and not home['pets'], home
     assert await page.evaluate(SAVED) == 0
+    menu = page.locator('[data-petz-main-window] [data-desktop-menu]')
     await page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
     await page.get_by_role('menuitem', name='AI Asset Editor...', exact=True).click()
     dialog = page.locator('dialog[aria-label="AI Asset Editor"]')
     pen = dialog.locator('canvas[aria-label="Test Pen"]')
     await page.locator('dialog[data-asset-trial="true"]:not([inert])').wait_for()
     assert await dialog.evaluate("dialog => !dialog.matches(':modal') && dialog.getBoundingClientRect().left > innerWidth / 2")
+    await menu.wait_for(state='hidden')
     empty = await primary.evaluate(ROOM)
     assert empty['area'] == 'Test Pen' and not empty['pets'] and not empty['caseHere'], empty
     if out:
@@ -236,10 +238,11 @@ async def check(page, origin, bundle, out):
                 game = await client.bounding_box()
                 if (game and sidebar and abs(sidebar['x'] + sidebar['width'] - width) <= 1
                         and 0 <= sidebar['x'] - game['x'] - game['width'] < 8
-                        and game['x'] < 6 and height - 35 <= game['height'] <= height):
+                        and game['x'] < 6 and game['y'] == 0 and height - 3 <= game['height'] <= height):
                     break
                 await asyncio.sleep(0.1)
-        await client.click(position={'x': 70, 'y': 70}, timeout=3000)
+        assert not await menu.is_visible()
+        await client.click(position={'x': 70, 'y': 5}, timeout=3000)
 
     await check_layout(1280, 920)
     watch = await call('pen_watch', picture=(640, 400))
@@ -280,6 +283,7 @@ async def check(page, origin, bundle, out):
     await asyncio.wait_for(stopped.wait(), timeout=10)
     await dialog.get_by_role('button', name='Close', exact=True).last.click()
     await dialog.wait_for(state='detached')
+    await menu.wait_for(state='visible')
     assert await primary.evaluate(ROOM) == home
     assert await primary.evaluate("""() => {
         const {world, manager} = self.nativeApplicationRuntime.owners;

@@ -2,7 +2,7 @@
 
 [Interface](README.md)
 
-Open **Tools > AI Asset Editor** in a running desktop Petz game. The Test Pen opens immediately with the editor on the right. You can watch a client make a pet, try a different coat and see the pet move in a private Test Pen with [Playpen](../world/playpen.md) physics. You decide which files to keep. The editor has no built-in AI service.
+Open **Tools > AI Asset Editor** in a running desktop Petz game. The Test Pen opens with the editor on the right. The Test Pen hides the game menu. Closing the editor restores your previous menu setting. You can watch a client make a pet, try a different coat and see the pet move in a private Test Pen with [Playpen](../world/playpen.md) physics. You decide which files to keep. The editor has no built-in AI service.
 
 ## Connect a client
 
