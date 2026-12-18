@@ -32,7 +32,7 @@ export const NATIVE_ROOM_STAGE=Object.freeze({width:1024,height:768});
 const METRICS=['field288','field28c','field290','field294','field29c','field2a0','field2a4','field2a8'];
 export function createBrowserNativeStage({world,canvas,windows,placement,readViewport,roomViewport,onStage=()=>{},onWindowGone=()=>{}}){
  let mode='room',desktopViewport=null,windowed=null,applied=null,appliedTo=null,pending=false;
- let roomClient=null,roomApplied=null,roomArea=null;
+ let roomClient=null,roomApplied=null,roomArea=null,trialClosed=null;
  const shell=()=>world.getShlGlobals();
  const gameWindow=()=>{const hwnd=shell()?.field540;return hwnd!==null&&hwnd!==undefined&&hwnd!==0&&world.isWindow?.(hwnd)===true?hwnd:null;};
  const screen=()=>{const s=shell();return{width:s.field290-s.field288,height:s.field294-s.field28c};};
@@ -97,6 +97,8 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
   save();
   mode='trial';applied=null;appliedTo=null;pending=true;
   world.nativeRoomViewportCropped=false;
+  let finishTrial;
+  trialClosed=new Promise(resolve=>{finishTrial=resolve;});
   world.nativeAssetTrial=true;
   origin(0,0);
   renderer.field8=null;renderer.fieldc=null;
@@ -106,6 +108,8 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
    restore();
    ({desktopViewport,windowed,applied,appliedTo}=previous);
    world.nativeAssetTrial=false;
+   trialClosed=null;
+   finishTrial();
    world.nativePlaypenResize=clip;
    origin(x,y);
    const hwnd=gameWindow();
@@ -178,6 +182,9 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
   viewport:()=>desktopViewport??roomViewport(),
   desktopViewport:()=>desktopViewport,
   setDesktop,setPlaypen,openTrial,apply,
+  // A room download or a fallback to classic can finish during a trial. Run it
+  // after the synchronous close has put both the draw ports and the Area back.
+  afterTrial:operation=>trialClosed?trialClosed.then(operation):operation(),
   clientRectangle(rect){
    if(mode!=='room')return rect;
    roomClient={...rect};pending=true;return roomBounds(rect);

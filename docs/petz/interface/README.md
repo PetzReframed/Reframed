@@ -30,6 +30,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 - [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
 - [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)
+- [The room shifted sideways after closing the AI Asset Editor](bugs/port/asset-editor-room-return.md)
 
 - [Pig and bunny exports for the original games](bugs/port/pig-bunny-exports.md) (port)
 - [Popups clipped by the visible room](bugs/port/popups-clipped-by-visible-room.md) (port): Colour and Go To menus fitted the full workspace instead of the visible window.

@@ -486,7 +486,7 @@ let finishRoomInitialization;
 const roomInitialization=new Promise(resolve=>{finishRoomInitialization=resolve;});
 function setWideRoom(key,wings,revision,windowPixels){
  const install=()=>state==='initialized'&&Boolean(wideRoom?.install(key,wings,revision,windowPixels));
- return state==='initializing'?roomInitialization.then(install):install();
+ return state==='initializing'?roomInitialization.then(install):stage.afterTrial(install);
 }
 async function initialize(){
  if(state!=='prepared')throw Error('Native application initialization requires its prepared owner.');state='initializing';

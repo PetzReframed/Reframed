@@ -154,10 +154,13 @@ async def check_imported_items(page, manager, workers, errors, out):
     await wait_for_game(page, errors)
     assert await page.evaluate("entryModule.applicationSession.snapshot().roomSet") == 'restored'
     worker = workers()[-1]
-    for room, path, name, identifier in items:
+
+    async def go(room):
         # The worker knows the button rectangle in game coordinates.
         # The page owns the actual canvas offset, including the menu bar.
         current = await worker.evaluate(ROOM)
+        if current['area'] == room:
+            return
         point = await worker.evaluate("""adoption => {
             const {world, heap} = self.nativeApplicationRuntime.owners, shell = world.getShlGlobals();
             const b = adoption ? heap.bytes(world.global66aacc, 0x3c90, 16) : heap.bytes(world.global66ab54, 0x3ca4, 16);
@@ -180,6 +183,40 @@ async def check_imported_items(page, manager, workers, errors, out):
         labels = await popup.get_by_role('menuitem').all_text_contents()
         assert room in labels, (room, labels)
         await popup.get_by_role('menuitem', name=room, exact=True).click()
+
+    # Change the clock while the Test Pen owns the client. Only the Family Room
+    # can install its lit window, and its Case must still open both closets.
+    await go('Family Room')
+    room = page.locator('[data-wide-room-presented-key^="p4-familyroom"]')
+    await room.wait_for(state='attached')
+    night = await room.get_attribute('data-wide-room-presented-key') == 'p4-familyroomn'
+    await page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
+    await page.get_by_role('menuitem', name='AI Asset Editor...', exact=True).click()
+    dialog = page.locator('dialog[data-asset-trial="true"]:not([inert])')
+    await dialog.wait_for()
+    assert (await worker.evaluate(ROOM))['area'] == 'Test Pen'
+    tick = await worker.evaluate("""night => {
+        const app = self.nativeApplicationRuntime, shell = app.owners.world.getShlGlobals();
+        shell.field4fc = night ? 0 : 3;
+        return app.currentTick();
+    }""", night)
+    await page.wait_for_function("t=>entryModule.applicationSession.snapshot().application.tick >= t", arg=tick+3)
+    assert await worker.evaluate("!self.nativeApplicationRuntime.owners.world.holdWideRoomFrame()")
+    await dialog.get_by_role('button', name='Close', exact=True).last.click()
+    await page.locator('dialog[data-asset-trial="true"]').wait_for(state='detached')
+    key = 'p4-familyroom' if night else 'p4-familyroomn'
+    await page.locator(f'[data-wide-room-presented-key="{key}"]').wait_for(state='attached')
+    assert await worker.evaluate("""() => {
+        const {world} = self.nativeApplicationRuntime.owners, renderer = world.global668e30;
+        return world.wideRoomBackground()?.field14 === 1920 && world.getShlGlobals().field2bc === 448 &&
+            world.global663500.fieldc === 448 && renderer.field8.fieldc === 448 &&
+            renderer.fieldc.fieldc === 448 + world.global668e20;
+    }""")
+    if out:
+        await page.screenshot(path=out / 'family-room-return.png')
+
+    for room, path, name, identifier in items:
+        await go(room)
         label = 'Find a toy in the closet' if room == 'Toy Closet' else 'Find clothes in the closet'
         await page.get_by_role('textbox', name=label).fill(name[:-4])
         async with asyncio.timeout(10):

@@ -204,3 +204,4 @@ The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover stag
 - [Rotate View enlarged the pet when the window grew](bugs/port/asset-editor-preview-scale.md)
 - [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
 - [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)
+- [The room shifted sideways after closing the AI Asset Editor](bugs/port/asset-editor-room-return.md)

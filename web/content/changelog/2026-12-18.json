@@ -59,6 +59,10 @@
     {
       "type": "fix",
       "message": "File Manager stays on screen in smaller windows and keeps its size and position when you switch to the Editor folder."
+    },
+    {
+      "type": "fix",
+      "message": "Closing the AI Asset Editor keeps the room and its furniture aligned even if the lighting changes while the Test Pen is open."
     }
   ]
 }
