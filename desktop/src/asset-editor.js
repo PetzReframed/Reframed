@@ -63,7 +63,7 @@ section:last-child{order:-1;border-bottom:2px groove #eee;padding-bottom:8px}
 canvas{width:min(100cqw,160cqh);aspect-ratio:8/5;image-rendering:pixelated;cursor:crosshair;touch-action:none}
 canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 .hint{font-size:12px}
-.status,.help{padding:6px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
+.status{padding:6px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
 `;
@@ -100,6 +100,7 @@ function openEditor(env,templates,installer){
  const close=async()=>{
   if(closing)return;
   closing=true;
+  closeHelp();
   input.cancel();
   try{
    try{await Promise.all([server.stop(),trial.stop()]);}
@@ -187,6 +188,7 @@ function openEditor(env,templates,installer){
  const wasInert=gameMenu?.inert;
  function trialKeys(event){
   if(event.isComposing||document.querySelector('dialog:modal'))return;
+  if(event.composedPath().includes(helpArea))return;
   if(event.type==='keyup'||event.key!=='Escape'){
    // Keep application shortcuts out of the temporary room.
    if(!event.composedPath().includes(win))event.stopPropagation();
@@ -195,7 +197,8 @@ function openEditor(env,templates,installer){
   event.preventDefault();
   event.stopPropagation();
   if(!event.repeat){
-   if(end.hidden)void close().catch(fail);
+   if(openingHelp||helpArea.contains(viewer.element)&&viewer.diagnostics().open)closeHelp();
+   else if(end.hidden)void close().catch(fail);
    else end.click();
   }
  }
@@ -223,9 +226,6 @@ function openEditor(env,templates,installer){
   refresh();
   report('Restart Petz to restore the original appearance.');
  });
- const help=element(root,'div',
-  'Choose Build for before starting MCP. Stop MCP to switch targets. Export saves a copy for that game. The Test Pen and Install use Reframed. Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Choose a draft to preview it. Drag a pet to turn and tilt it. Shift + drag or right-drag to spin it. Click to move a flat item. Choose Background before a live trial. The client can inspect drafts you open here. Breed icons show the original portrait. Open a pet or pick one from Drafts to play for up to five minutes. Choose Rotate View to inspect a pose. Run in Game resumes live play with a fresh copy. Your regular rooms and the Case stay separate. Choose End Trial to discard trial changes. Close returns to your previous room. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
- help.hidden=true;
  const status=element(root,'div','Choose a game, then start MCP. Only install work you trust.','status');
  status.setAttribute('role','status');
  const bottom=bar(root);
@@ -276,7 +276,30 @@ function openEditor(env,templates,installer){
  });
  element(bottom,'span',undefined,'space');
  button(bottom,'Close',close);
- button(bottom,'Help',()=>{help.hidden=!help.hidden;});
+ // The game workspace can be scaled below the pen preview. Keep the same
+ // Help window in the editor's light DOM so it draws above both pen modes.
+ const viewer=env.helpViewer,helpArea=element(win,'div');
+ helpArea.style.cssText='position:fixed;inset:0 var(--asset-trial-sidebar) 0 0;pointer-events:none;z-index:1';
+ let helpHome,openingHelp=false;
+ function closeHelp(){
+  if(openingHelp||helpHome)viewer.quit();
+  if(helpHome)helpHome.append(viewer.element);
+  helpHome=null;
+ }
+ button(bottom,'Help',async()=>{
+  if(openingHelp||closing)return;
+  openingHelp=true;
+  try{
+   await viewer.page('asset-editor');
+   if(closing||!win.open||!viewer.diagnostics().open)return;
+   const layer=viewer.element;
+   helpHome??=layer.parentElement;
+   helpArea.append(layer);
+   const body=layer.querySelector('[data-help-region="body"]');
+   body.tabIndex=-1;
+   body.focus({preventScroll:true});
+  }finally{openingHelp=false;}
+ });
  let credentials,playing,audioURL;
  const workspace=createWorkspace({templates,pen,trial,application:env.application,change(event,id){
   if(event==='added')list.add(new Option(workspace.get(id).name+' ('+id.slice(6)+')',id));
@@ -336,7 +359,7 @@ function openEditor(env,templates,installer){
     report('MCP stopped. The previous token has expired.');
    }else{
     const info=await server.start();
-    if(info){connected(info);report('MCP listening on this computer. Copy the URL and token into your client.');}
+    if(info){connected(info);report('MCP is running. Use Copy Config to connect your AI app.');}
    }
   }finally{toggle.disabled=false;target.disabled=!!credentials;}
  }
@@ -399,6 +422,7 @@ function openEditor(env,templates,installer){
  };
  const dispose=()=>{
   win.onclose=null;
+  closeHelp();
   if(gameMenu)gameMenu.inert=wasInert;
   window.removeEventListener('keydown',trialKeys,true);
   window.removeEventListener('keyup',trialKeys,true);

@@ -11,6 +11,8 @@ Open **Tools > AI Asset Editor** in a running desktop Petz game. The Test Pen op
 3. Ask the client to list its tools and try a draft. To share an existing pet with the client, use **Open File**. Only open files you want to share. A client can send tool results and preview pictures to its model provider.
 4. Choose **Stop MCP** to disconnect. Starting again creates a new address and token. Closing the editor also ends the trial and discards the drafts.
 
+Choose **Help** in the editor or **Help Topics → Petz Reframed → AI Asset Editor** for the [in-game guide](../../../web/content/help/asset-editor.md). Closing Help leaves the editor and any live trial open.
+
 Keep the token private. A client on another device cannot use the loopback address. The browser game and the Docker server have no editor listener.
 
 ## Choose a game

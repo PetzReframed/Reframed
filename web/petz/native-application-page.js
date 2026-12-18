@@ -272,7 +272,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // opening, after the page help-menu.json's Help row may name; the windows' Help buttons open one by name (helpViewer.page).
  // A help picture that does not rebuild is a port error the game goes on after (the calm window, recoveredErrors).
  const helpPage=helpMenu?.helpPage??null,helpFetch=(...args)=>view.fetch(...args),helpViewer=createBrowserHelpViewer({container:workspace,i18n,game:PETZ_HELP,onError:reason=>recoveredErrors.report(reason,'Help viewer'),load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();},
-  portPages:async help=>{const [own,listed]=await Promise.all([helpPage&&loadBrowserHelpPage(helpPage,helpFetch).catch(error=>error),loadBrowserHelpPages(helpFetch,PETZ_HELP_PAGES)]);
+  portPages:async help=>{const [own,listed]=await Promise.all([helpPage&&loadBrowserHelpPage(helpPage,helpFetch).catch(error=>error),loadBrowserHelpPages(helpFetch,PETZ_HELP_PAGES,name=>name!=='asset-editor'||uiConfiguration.desktopAssetEditor)]);
    return [...(helpPage?[{name:helpPage.replace(/\.md$/,''),source:own}]:[]),...listed].map(({name,source})=>browserHelpPortTopic(source,help,name,undefined,i18n));}});
  // Options > General Options > Presentation FPS (port setting): the player's choice, else PETZ_FPS.
  const frameRate=createBrowserFrameRateSetting({storage:optionStorage,defaultFps:uiConfiguration.fps??20});
@@ -449,7 +449,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   }).then(async editor=>{
    const [form,keep,files]=await Promise.all([import('../shared/browser-packet-form.js'),import('../shared/browser-picture-keep.js'),import('./browser-local-files-store.js')]);
    return editor({application:()=>phase==='playing'&&!saving&&!importing?application:null,storage:optionStorage,files,configuration:uiConfiguration,
-    download:downloadFile,pictureKeeper:keep.browserPictureKeeper(),rebuildNativeApplicationJxl:form.rebuildNativeApplicationJxl});
+    download:downloadFile,helpViewer,pictureKeeper:keep.browserPictureKeeper(),rebuildNativeApplicationJxl:form.rebuildNativeApplicationJxl});
   }).catch(reason=>{editorLoad=null;throw reason;});
  }
  function requestOptions(kind){

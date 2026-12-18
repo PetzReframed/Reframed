@@ -19,6 +19,10 @@
     {
       "type": "add",
       "message": "Try separate palettes for toys, clothes and their extra balls in the desktop Test Pen. The AI Asset Editor can now edit more clothing details, seasonal animations and full-color toys such as the Unicorn."
+    },
+    {
+      "type": "add",
+      "message": "The desktop AI Asset Editor now opens a page in Petz Help with steps for connecting an AI app, trying a draft and saving your work."
     }
   ]
 }

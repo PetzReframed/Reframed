@@ -213,6 +213,26 @@ async def check(page, origin, bundle, out):
     assert empty['area'] == 'Test Pen' and not empty['pets'] and not empty['caseHere'], empty
     if out:
         await page.screenshot(path=out / 'empty.png')
+    help_button = dialog.get_by_role('button', name='Help', exact=True)
+    viewer = page.locator('[data-help-viewer=true][data-help-open=true]')
+    help_text = viewer.locator('[data-help-region=body]')
+    await help_button.click()
+    await help_text.wait_for(timeout=60000)
+    assert 'AI Asset Editor' in await viewer.locator('[data-help-region=nonScroll]').inner_text()
+    assert 'Copy Config' in await help_text.inner_text()
+    assert await help_text.evaluate("""body => {
+        const {left, top, width, height} = body.getBoundingClientRect();
+        return body.contains(document.elementFromPoint(left + width / 2, top + height / 2)) &&
+            body.scrollWidth <= body.clientWidth + 1;
+    }""")
+    if out:
+        await page.screenshot(path=out / 'editor-help.png')
+    await viewer.get_by_role('button', name='Help Topics').click()
+    await viewer.locator('[data-help-row="AI Asset Editor"]').dblclick()
+    await viewer.locator('[data-help-topics=true]').wait_for(state='hidden')
+    await viewer.get_by_label('Close', exact=True).click()
+    await viewer.wait_for(state='hidden')
+    assert await primary.evaluate(ROOM) == empty
     blank = await pen.evaluate('canvas => canvas.toDataURL()')
     target = dialog.get_by_role('combobox', name='Build for')
     assert await target.input_value() == 'reframed'
@@ -491,6 +511,17 @@ async def check(page, origin, bundle, out):
     assert (await primary.evaluate(ROOM))['pets'] == room['pets']
     if out:
         await page.screenshot(path=out / 'selected.png')
+    # Escape in Help must leave the pet and the connection alone.
+    selection = dialog.get_by_role('listbox', name='Drafts')
+    before = await selection.input_value()
+    await help_button.click()
+    await help_text.wait_for()
+    if out:
+        await page.screenshot(path=out / 'editor-help-live.png')
+    await page.keyboard.press('Escape')
+    await viewer.wait_for(state='hidden')
+    assert await selection.input_value() == before and await stop.is_visible()
+    assert (await primary.evaluate(ROOM))['pets'] == room['pets']
     await page.keyboard.press('Escape')
     # Capture stops immediately. The preview and the worker snapshot follow
     # once the draft is unloaded and the next update reaches the page.
