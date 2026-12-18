@@ -344,8 +344,9 @@ three choices and not run by their writer:
   then counted, no file when nothing was put in) and the window's lines.
 - `tests/petz/browser-export-target.test.mjs`: Petz 5's three choices (Reframed for a browser that stored nothing, a
   stored Petz 4 kept, Petz 5 kept, the three names) and Local Files' Download for each.
+  Both export suites check the [original pig and bunny breed paths](../petz/interface/bugs/port/pig-bunny-exports.md) in single downloads and ZIPs.
 - `tests/petz/browser-files-for-petz5.test.mjs`: the files for the original Petz 5, with pets made by the port's own save
-  writer (a female cat in Adopted Petz, a male dog in RunAway Petz, a sow adopted as this game's pig). It checks every
+  writer (a female cat in Adopted Petz, a male dog in RunAway Petz, a sow in Adopted Petz and a female bunny in Returned Petz). It checks every
   member in its folder, byte for byte, the photos as BMP (a BMP as it is, a JPEG XL one through a stand-in of the codec
   worker's decoder, a PNG, a GIF, a damaged one) with the next free name for a converted one, a breed file made from a
   Petz 4 breed left out, and every kind left out with its sentence. Also: no file when nothing can be given, a GIF photo

@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "File Manager and Backup now export pigs and bunnies with the Pig.dog and Bunny.cat breed paths used by Petz 4 and Petz 5."
+    },
+    {
+      "type": "add",
+      "message": "Right-click the Toy Case to hide or bring back its Search and Menu Bar buttons separately."
+    }
+  ]
+}

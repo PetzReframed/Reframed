@@ -439,7 +439,7 @@ test('the first tick after a paired egg opens uses the selected age and keeps th
 });
 
 const tree=new URL('../../resources/oddballz/',import.meta.url);
-test('type 1 supplies the placed shelf center for eye food steering at startup and after resize',()=>{
+test('the Shelf sprite tracks the center of its rectangle at startup and after resize',()=>{
  const {w}=fixture({hatching:false}),shelf=w.resolveSprite(1);
  function expectedMiddle(){
   const r=shelf.rect;

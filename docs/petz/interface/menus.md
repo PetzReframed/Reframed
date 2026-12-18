@@ -96,6 +96,11 @@ writer; the probe is tested in `tests/shared/browser-game-page-fill.test.mjs`.
 
 Press **M** to show or hide the menu bar. The medium and large Toy Case also have a window icon in the lower right for the same action. The button is part of the Toy Case's picture, as the Case's own buttons are: a toy or pet in front of the Case covers it, and a click on the covered part goes to that toy or pet (`web/petz/browser-case-controls.js`). You can change the shortcut in **Options → Keybind Options**. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. Both games use the same menu bar switch (`web/shared/browser-menu-bar-gear.js`). Oddballz uses a gear on Shelf button 3 ([The Shelf's gear](../../oddballz/page-and-storage.md#the-shelfs-gear)). The FPS, TPS and GPU display sits in the menu bar beside the game controls.
 
+Right-click the **Toy Case** to check or uncheck **Hide Search Button** and
+**Hide Menu Bar Button**. These choices apply to every room and are saved
+locally. Hiding Search clears the current filter. The menu bar shortcut still
+works with its button hidden. Right-clicking the camera opens the Picture Gallery.
+
 ### Download and save icons
 
 The menu bar ends with two icons (port additions), a pair at its right end on

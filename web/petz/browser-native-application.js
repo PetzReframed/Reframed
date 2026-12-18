@@ -84,7 +84,7 @@ import {createNativeModuleLoading} from './native-module-loading.js';
 import {createBrowserUuidPlatform} from './browser-uuid-platform.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 import {createBrowserNativePopupPlatform} from './browser-native-popup-platform.js';
-import {createBrowserCaseMenuToggle,createBrowserCaseSearch} from './browser-case-search.js';import {createBrowserPetNameTags} from './browser-pet-name-tags.js';import {createBrowserCameraOptions} from './browser-camera-options.js';import {createBrowserClothesClosetFilter} from './browser-clothes-closet-filter.js';
+import {createBrowserCaseMenuToggle,createBrowserCaseSearch,createBrowserCaseOptions} from './browser-case-search.js';import {createBrowserPetNameTags} from './browser-pet-name-tags.js';import {createBrowserCameraOptions} from './browser-camera-options.js';import {createBrowserClothesClosetFilter} from './browser-clothes-closet-filter.js';
 import {createNativeAdoptionRehome,createNativeRehomingOperations,NATIVE_REHOMING_CONFIRM} from './native-adoption-rehome.js';
 import {createNativeVaseSend} from './native-vase-send.js';
 import {createNativeCaseSlots,nativeCaseMaxPets} from './native-case-slots.js';
@@ -377,6 +377,10 @@ stage=createBrowserNativeStage({world,canvas,windows,placement,readViewport,room
 world.nativeRoomClientRectangle=rect=>stage.clientRectangle(rect);
 Object.assign(world,icons.hostServices,ui.hostServices,cursor.hostServices,placement.hostServices,windows.hostServices,messages.hostServices,createNativeApplicationMessages(world).hostServices,createNativeApplicationCaseMessages(world).hostServices,createNativeSoundPause(world).hostServices);
 const popups=createBrowserNativePopupPlatform(world,{resources:ui,container,uiConfiguration,readBitmap:handle=>surface.bitmapRgba(handle),readPetPortraitCoverage:nativePetPortraitCoverage,sendMessage:(hwnd,...args)=>windows.hostServices.isWindow(hwnd)?windows.sendMessage(hwnd,...args):world.sendMessageA(hwnd,...args),sendFinalMessage:(hwnd,...args)=>windows.hostServices.isWindow(hwnd)?windows.sendMessage(hwnd,...args):introDialogs.sendFinalMessageA(hwnd,...args),menuWindow:{bind:rect=>{const hwnd=messages.createWindow(()=>0);placement.bindWindow(hwnd,{element:{style:{},setAttribute(){}},rect,viewport,repaint:()=>{},visible:true});return hwnd;},unbind:hwnd=>{placement.unbindWindow(hwnd);messages.destroyWindow(hwnd);}},observePress:e=>{input.observePointer(e);input.observeButton(e.button,true);}});Object.assign(world,popups.hostServices);/*EnumWindows: the open menu windows only (the Editor's 100158f0 looks for one; it is topmost)*/world.enumWindows=(callback,lParam)=>{if(callback!==NATIVE_EDITOR_MENU_WINDOW_SEARCH)throw Error('Unrecovered EnumWindows callback');const search=createNativeEditorSliders(world).search;for(const hwnd of popups.menuWindows())if(!search(hwnd,lParam))break;return 1;};/*PtInRect: left and top inside, right and bottom outside (the Editor's 10016e2c)*/world.ptInRect=(rect,x,y)=>{const d=new DataView(rect.buffer,rect.byteOffset,16);return x>=d.getInt32(0,true)&&x<d.getInt32(8,true)&&y>=d.getInt32(4,true)&&y<d.getInt32(12,true)?1:0;};/*an owner dialog (the Editor's TrackPopupMenu) is reached through the dialog platform*/
+world.nativeCaseOptions=createBrowserCaseOptions(world,{
+ storage:optionStorage,i18n:gameI18n,uiConfiguration,alternatePress:clientInput.alternatePress,
+ show:rows=>{const p=input.cursorPosition();if(p)popups.checks(p.x,p.y,rows);},
+});
 world.nativeCaseMenuToggle=createBrowserCaseMenuToggle(world,{
  client:()=>windows.clientElement(world.getShlGlobals().field540),
  button:()=>windows.caseMenuButton(world.getShlGlobals().field540),

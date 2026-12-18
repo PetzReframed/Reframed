@@ -698,6 +698,7 @@ next creature. A creature approaching a toy should never prevent another that re
 
 ## Bugs
 
+- [Loose eyes headed for the Shelf](bugs/port/loose-eye-shelf-target.md)
 - [Idle's scan stopped the game when sprite type 33 answered nothing](bugs/port/idle-scan-stopped-when-type-33-answered-nothing.md) (port): The scan read the holder of an empty answer.
 
 Three focused funnel regressions passed for the voluntary jump, the Shelf redraw on return, and the sucked creature crossing the return threshold. The interrupted-return regression also followed the recovering creature through idle and confirmed that the other egg returned only its own slot.
