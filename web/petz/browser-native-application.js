@@ -673,10 +673,7 @@ const cheatDrive=persistence?iterator=>persistence.save(iterator,{resolveRetry:e
 const cheatOptions=createBrowserCheatOptions({runtimeSnapshot:snapshot,isBusy:debugBusy,allowed:()=>cheatPolicy.allowed('menu.options.cheat_options')&&cheatPolicy.allowed('command.61202'),actionAllowed:action=>cheatPolicy.allowed(browserCheatControlKey(action)),run:operation=>nativeTasks.runWhenIdle(()=>debugPause.run(()=>saveBoundary.run(()=>runBrowserCheatOperation(operation,{stackDiagnostics:()=>heap.stackDiagnostics(),onFailure:applicationFailure})))),inventory:createBrowserCheatInventory(world),rooms:createBrowserCheatRooms(world,{storage:optionStorage}),pets:cheatPets,commit:()=>optionCheckpoint.commit()});
 // Tools > Breed (port addition, browser-breed-tool.js): the pets out are the cheats' list, and it runs at the same boundary and through the same pet storage.
 const breedOptions=createBrowserBreedOptions({runtimeSnapshot:snapshot,isBusy:debugBusy,allowed:()=>browserBreedState(cheatPolicy,uiConfiguration).allowed,run:operation=>nativeTasks.runWhenIdle(()=>debugPause.run(()=>saveBoundary.run(()=>runBrowserCheatOperation(operation,{stackDiagnostics:()=>heap.stackDiagnostics(),onFailure:applicationFailure})))),tool:createBrowserBreedTool(world,{live:cheatPets.live,drive:cheatDrive,kidNames:createBrowserKidNames()})});
-// Tools > Editor (port addition, browser-pet-editor-tool.js): a template pet is made at the same boundary and through the same pet
-// storage as Breed's kids; the pets offered are File > Local Files' Petz folder's (localFilePets). The editor's preview
-// reads copies of the breeds' resources from the providers above (createBrowserPetEditorPreview).
-// Resolve again after each temporary breed mount and removal.
+// Tools > Editor shares Breed's save boundary. In the Test Pen, resolve the allowed breeds again after every temporary mount or removal so preview and creation see the same drafts.
 const penBreeds=()=>assetTrial?.active?penBreedProviders(breeds,uiConfiguration.assetOverrides,trialOverrides):null;
 const editorTool=createBrowserPetEditorTool(world,{drive:cheatDrive,penBreeds});
 if(editorEnabled){
