@@ -14,7 +14,7 @@ except ImportError:
 
 @unittest.skipIf(cv is None, 'OpenCV and NumPy are required for room-art packing checks')
 class SnowPackingTests(unittest.TestCase):
-    def test_restored_snow_states_pack_whole_and_stock_snow_retains_its_native_inputs(self):
+    def test_both_snow_room_sets_pack_whole_without_native_center_inputs(self):
         from tools.petz import pack_widescreen_art as packer
         cv.setNumThreads(1)
         with tempfile.TemporaryDirectory(prefix='snow-art-pack-') as temporary:
@@ -48,9 +48,8 @@ class SnowPackingTests(unittest.TestCase):
                 args.restored = False
                 args.rooms = ['SNOWSCENE']
                 inputs = packer.prepared_inputs(args)
-            self.assertEqual(native_reads, ['SNOWSCENE.png', 'SNOWSCENEN.png'])
-            self.assertEqual([entry[1] for entry in inputs],
-                             [args.originals/'SNOWSCENE.png', args.originals/'SNOWSCENEN.png'])
+            self.assertEqual(native_reads, [])
+            self.assertEqual([entry[1] for entry in inputs], [None, None])
             for _, _, name in inputs:
                 self.assertEqual(packer.native_center_size(name), (1024, 766))
 

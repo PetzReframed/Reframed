@@ -42,7 +42,7 @@ class CircusPackingTests(unittest.TestCase):
             return np.full((768, 1024, 3), 71, dtype=np.uint8)
 
         cases = [(True, 'CIRCUS', [('CIRCUS', None), ('CIRCUSN', None)]),
-                 (False, 'CIRCUS', [('CIRCUS', 'CIRCUS'), ('CIRCUSN', 'CIRCUSN')]),
+                 (False, 'CIRCUS', [('CIRCUS', None), ('CIRCUSN', None)]),
                  (True, 'CIRCUSTRN', [('CIRCUSTRN', None)])]
         for restored, room, expected in cases:
             with self.subTest(restored=restored, room=room):
