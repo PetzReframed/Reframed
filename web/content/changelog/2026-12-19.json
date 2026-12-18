@@ -7,6 +7,10 @@
     {
       "type": "fix",
       "message": "The AI Asset Editor keeps the Test Pen buttons and draft list in place when you open files, change folders or switch between a live trial and a preview."
+    },
+    {
+      "type": "fix",
+      "message": "Goals and Affinity Goals now have the same height in Behavior Options, even when you resize the window."
     }
   ]
 }

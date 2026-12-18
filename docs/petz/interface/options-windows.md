@@ -1024,26 +1024,20 @@ never goes past the game view. Its text is a column (flex layout) in which only 
 tab row, Extra Options, the error line and the OK, Cancel and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
 window taller, and the window's text has no scroll bar of its own at that height.
 
-- The Affinity Goals list grows to six lines (118 pixels) at most, and the Goals list takes the rest. At 690 pixels the
-  Goals list is about 250 pixels (13 lines) on every tab: a tab has only its two groups, and height beyond what they
-  need goes to the Goals list. A locked goal is one line with no second line under it, so a Goals list holds only
-  goal lines (the Catz list also the line of its switch), its two headings and the "?" boxes.
-- When the window is short of height (a "?" box of Extra Options opened, or a smaller room on a phone), both lists
-  give up height, down to four lines (76 pixels) each, before the text scrolls. At 690 pixels that leaves about 215
-  pixels of opened "?" boxes before the text scrolls (counted from the heights above, not measured in a browser). The
-  text then scrolls and the OK, Cancel and Help row stays at the window's bottom.
-- The size grip gives the Goals list the height a taller window adds (`data-window-grow`), as before, up to the bottom
-  of the window's area (about 26 pixels more at 690). It cannot make the window shorter than it opened.
-- The heights are written in the window's own lines (`calc(76lh / 13)`, after a pixel value for a browser without the
-  `lh` unit), so they follow the line height. A tab chosen by click or keyboard is laid out as a column again, since
-  `classicTabs` shows a tab as a block.
+- Goals and Affinity Goals have equal-height frames. The active tab uses one grid row per frame, each with the same
+  share of the available height. The Enable All and Disable All buttons sit inside Goals, so its scrolling list is
+  shorter. When only Goals is available it takes the whole space.
+- Dragging the size grip gives each frame half of the added height. Changing tabs by mouse or keyboard restores the
+  grid after `classicTabs` shows the selected tab.
+- Both lists keep room for at least four lines (76 pixels at the classic line height). When space runs out, the
+  window body scrolls and the OK, Cancel and Help row stays at the bottom.
 
 On a phone (`web/shared/browser-mobile-layout.js`) the window is as tall as the room the phone gives it, its text
 keeps the column, and the OK, Cancel and Help row stays at its bottom. The phone layout needs nothing of its own for this
 window. It sets the window's width, its largest height, a 16-pixel font on 22-pixel lines and touch-sized rows and
 buttons (44 pixels), and it flattens only the Hosts Options list, so both of these lists keep their own scrolling
 there and their scroll position is kept across a new layout. On 22-pixel lines a list's least height is about 129
-pixels and the Affinity Goals list's largest about 200. A phone row is 52 pixels with its margins, so that is about
+pixels. A phone row is 52 pixels with its margins, so that is about
 two and a half rows at least.
 
 A deployment hides or disables each switch by its key

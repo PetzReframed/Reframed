@@ -104,8 +104,8 @@ its courtship, mating and litter lines where it has them, and then Mixed looks, 
   tick and is not in effect.
 - The group has no Enable all and Disable all of its own, and the Goals pair leaves it alone. It has no deployment
   keys.
-- Its list grows to six lines at most and the Goals list takes the rest of the window's room, so the window keeps its
-  height on every tab ([its height](../interface/options-windows.md#behavior-options)).
+- [Goals and Affinity Goals](../interface/options-windows.md#behavior-options) share the available height equally
+  and scroll independently on every tab.
 - Every line has its "?" ([web/content/ui-en.json](../../../web/content/ui-en.json), the `behavior.affinity.` texts):
   what the line does, in the words of its tab ("two male dogs", "puppies"), what it needs, the tab it shares and, for
   a line about pigs or bunnies, that those animals are in the game only while their Local Files box is ticked. Mixed
