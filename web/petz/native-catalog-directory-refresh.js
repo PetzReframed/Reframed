@@ -39,5 +39,5 @@ export function createNativeCatalogDirectoryRefresh(world){
    const catalogs=createNativeAreaDirectoryRefresh(world);catalogs.shrink(vector);catalogs.sort();live=false;api.destroy(files);h.releaseStackStorage(frame);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(live)api.destroy(files);h.releaseStackStorage(frame);}throw error;}
  }
- return{toys:(_owner,directory,clothes)=>refresh(directory,clothes,false),breeds:(_owner,directory,species,replaced)=>refresh(directory,species,true,replaced)};
+ return{toys:(_owner,directory,clothes,replaced)=>refresh(directory,clothes,false,replaced),breeds:(_owner,directory,species,replaced)=>refresh(directory,species,true,replaced)};
 }

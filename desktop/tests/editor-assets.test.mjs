@@ -311,7 +311,9 @@ test('a saved clothing appearance replays against the template and restores the 
  const {id}=await call('edit_asset',{kind,templateId,colors:[{from:35,to:78}]});
  const saved=new Map();
  const storage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value),removeItem:key=>saved.delete(key)};
- const reopen=()=>editorInstaller({storage,application:()=>({localFiles:{}})},{
+ const updates=[];
+ const localFiles={async sync(entry){updates.push(entry);return {applied:true};}};
+ const reopen=()=>editorInstaller({storage,application:()=>({localFiles})},{
   template:async(type,key)=>{
    assert.equal(type,kind);
    assert.ok(key===templateId||key==='old');
@@ -325,6 +327,7 @@ test('a saved clothing appearance replays against the template and restores the 
  assert.ok(!('bytes' in entry));
  const overrides=await reopen().overrides();
  const [clothing]=overrides.get(templateId);
+ assert.deepEqual(updates,[{folder:'clothes',name:templateId,editorAppearance:[clothing]}]);
  function gameReader(appearances,trial){
   const registry=createNativeResourceModuleRegistry(appearances,trial),host=registry.hostServices;
   const module={container:templateId,size:source.length,sha256:'test'};
@@ -358,7 +361,8 @@ test('a saved clothing appearance replays against the template and restores the 
  entry.edits.push([2,[42]]);
  storage.setItem(saved.keys().next().value,JSON.stringify([entry]));
  await assert.rejects(reopen().overrides(),/intact/);
- reopen().remove(templateId);
+ await reopen().remove(templateId);
+ assert.deepEqual(updates.at(-1),{folder:'clothes',name:templateId,editorAppearance:null});
  assert.equal(saved.size,0);
  assert.deepEqual(gameReader(await reopen().overrides())(),source.slice(640));
  assert.deepEqual(source,original);
@@ -389,10 +393,19 @@ test('toy frame edits round trip transparent pixels, placement and named sequenc
  const flat=renderAsset(asset,{palette});
  assert.deepEqual([...flat.rgba].filter((_,i)=>i%4===3),[255,0,255]);
  assert.deepEqual(renderAsset(asset,{palette,resource,sequence,frame}).rgba,flat.rgba);
- const storage={getItem(){return this.saved??null;},setItem(key,s){this.saved=s;}};
- const install=editorInstaller({storage,application:()=>({localFiles:{}})},{template:async()=>bytes});
+ const storage={getItem(){return this.saved??null;},setItem(key,s){this.saved=s;},removeItem(){delete this.saved;}};
+ const localFiles={async sync(entry){
+  assert.equal(entry.folder,'toyz');
+  assert.equal(entry.name,templateId);
+  assert.deepEqual(entry.editorAppearance[0].bytes,asset.bytes.slice(640));
+  return {applied:true};
+ }};
+ const install=editorInstaller({storage,application:()=>({localFiles})},{template:async()=>bytes});
  await install.install(asset);
  assert.deepEqual((await install.overrides()).get(templateId)[0].bytes,asset.bytes.slice(640));
+ localFiles.sync=async()=>({applied:false});
+ await assert.rejects(install.remove(templateId),/busy/);
+ assert.equal(install.entries().length,1);
  for(const index of [2,640+9,640+23,640+35,640+39,640+51,640+79]){
   const bad=asset.bytes.slice();bad[index]^=1;
   assert.throws(()=>changedResources({...asset,bytes:bad},bytes));

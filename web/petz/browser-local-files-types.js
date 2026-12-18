@@ -24,9 +24,8 @@
 //   Breed and palette files are prepared: the breed loader takes them from the store as a game starts
 //   (native-custom-breeds.js) and puts the breeds it accepts in their folders; the start-up mount leaves them alone.
 //   Their two modules are fetched only when such a file is added, stored or checked (loadLocalBreedTools).
-// - Toys, clothes, pig and bunny breeds and the game's own playscenes are listed but cannot be added: the port has
-//   no loader for a module whose bytes are not one of the game's own (see LOCAL_FILE_FOLDERS). They are refused with
-//   a reason, as is anything else. The room hosts are listed too, and no file is a host.
+// - Toys and clothes contribute validated appearance data to the live catalog.
+//   The matching built-in template still supplies their behavior.
 // A new kind needs a row in KINDS (its folder, ending and check) and a folder that accepts it; the store, the
 // start-up mount, the window and the backup read this table.
 import {readBrowserPetSoundFolder} from './browser-pet-sounds.js';
@@ -65,13 +64,15 @@ export const LOCAL_FILE_FOLDERS=Object.freeze([
   accepts:s.animal,live:true,prepared:true,offer:true,...(s.breed?{pigsBunnies:s.breed+s.extension}:{})})),
  {id:'palettes',path:'C:\\Petz\\Resource\\palettes',backup:'Resource\\palettes',accepts:'palette',live:true,prepared:true,switch:true},
  {id:'textures',path:'C:\\Petz\\Resource\\Textures',backup:'Resource\\Textures',accepts:'texture',live:true,switch:true},
- {id:'toyz',path:'C:\\Petz\\Resource\\Toyz',backup:'Resource\\Toyz',accepts:'toy',item:true,offer:true},
- {id:'clothes',path:'C:\\Petz\\Resource\\Clothes',backup:'Resource\\Clothes',accepts:'clothes',item:true,offer:true},
+ {id:'toyz',path:'C:\\Petz\\Resource\\Toyz',backup:'Resource\\Toyz',accepts:'toy',item:true,offer:true,live:true},
+ {id:'clothes',path:'C:\\Petz\\Resource\\Clothes',backup:'Resource\\Clothes',accepts:'clothes',item:true,offer:true,live:true},
  {id:'area',path:'C:\\Petz\\Resource\\Area',accepts:'playscene',external:true,offer:true},
  {id:'hostz',path:'C:\\Petz\\Resource\\Area',unsupported:'host',offer:true,hosts:true},
 ].map(Object.freeze));
+// Playpen wallpaper is a Petz 4 room background with no separate upload category.
+export const editorFileCategory=kind=>kind==='wallpaper'?'area':LOCAL_FILE_FOLDERS.find(folder=>folder.accepts===kind)?.id;
 export function editorFileType(t,kind){
- const type=kind==='wallpaper'?kind:LOCAL_FILE_FOLDERS.find(folder=>folder.accepts===kind)?.id;
+ const type=kind==='wallpaper'?kind:editorFileCategory(kind);
  return type?t('localFiles.type.'+type):kind;
 }
 export const localFileFolder=id=>LOCAL_FILE_FOLDERS.find(folder=>folder.id===id)??null;
@@ -144,7 +145,7 @@ export async function loadLocalBreedTools(){
 }
 const paletteBitmap=bytes=>ascii(bytes,0,'BM')&&bytes.length>=30&&view(bytes).getUint32(14,true)===40&&view(bytes).getUint16(28,true)===8;
 // Whether a file given to the window, or a stored file of this folder, is one the breed tools decide about.
-export const localFileNeedsBreedTools=(name,bytes,folder)=>bytes instanceof Uint8Array&&(folder!=='textures'&&paletteBitmap(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog|pig|bunny|toy|clo)$/i.test(String(name)));
+export const localFileNeedsBreedTools=(name,bytes,folder)=>bytes instanceof Uint8Array&&(folder!=='textures'&&paletteBitmap(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog|pig|bunny|toyz?|clo)$/i.test(String(name)));
 export const localFolderNeedsBreedTools=folder=>localFileFolder(folder)?.prepared===true||localFileFolder(folder)?.item===true;
 const tools=()=>breedTools??reject('breed-tools');
 const passed=(error,owner)=>{if(error instanceof owner.BreedError||error instanceof owner.PaletteError)reject('breed:'+error.code,error.detail);throw error;};
@@ -255,6 +256,7 @@ export function identifyLocalFile(name,bytes,{exact=false,folder=null}={}){
  else if(localWaveFile(bytes)){kind='music';result=wave(bytes);}
  else if(ascii(bytes,0,'MZ')){
   if(PETZ_SPECIES.some(s=>s.extension===ending))result=breed(name,ending,bytes,exact);
+  else if(!exact&&ending==='.toyz')result=item(name.slice(0,-1),bytes,false);
   else if(ending==='.toy'||ending==='.clo')result=item(name,bytes,exact);
   else if(ending==='.env')reject('playscene-unsupported','area');
   else reject('program');

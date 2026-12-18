@@ -25,9 +25,21 @@ export function editorInstaller({storage,files,configuration,application},templa
   if(list.length)storage.setItem(key,text);
   else storage.removeItem(key);
  }
- function remove(id){
-  if(id===null)storage.removeItem(key);
-  else save(entries().filter(entry=>entry.templateId!==id));
+ async function publish(entry,resources,previous){
+  if(entry.kind!=='toy'&&entry.kind!=='clothes')return false;
+  const folder=entry.kind==='toy'?'toyz':'clothes',name=entry.templateId.split('/').pop();
+  try{
+   const result=await application()?.localFiles?.sync({folder,name,editorAppearance:resources});
+   if(!result?.applied)throw Error(result?.reason||'The game is busy. Try again in a moment.');
+   return true;
+  }catch(error){save(previous);throw error;}
+ }
+ async function remove(id){
+  if(id===null){storage.removeItem(key);return false;}
+  const previous=entries(),entry=previous.find(row=>row.templateId===id);
+  if(!entry)throw Error('This appearance was removed.');
+  save(previous.filter(row=>row!==entry));
+  return publish(entry,null,previous);
  }
  function differences(original,bytes){
   const edits=[];
@@ -73,10 +85,11 @@ export function editorInstaller({storage,files,configuration,application},templa
   if(!game)throw Error('Return to a running Petz room to install.');
   if(overrideKind(kind)){
    const original=await templates.template(kind,templateId);
-   changedResources(asset,original);
-   const sha256=await assetHash(original);
-   const copy=entries().filter(entry=>entry.templateId!==templateId);
-   save([...copy,{kind,templateId,sha256,edits:differences(original,bytes)}]);
+   const resources=changedResources(asset,original);
+   const sha256=await assetHash(original),previous=entries();
+   const entry={kind,templateId,sha256,edits:differences(original,bytes)};
+   save([...previous.filter(row=>row.templateId!==templateId),entry]);
+   if(await publish(entry,resources,previous))return 'Appearance saved. Take the item out again to see the change.';
    return 'Appearance saved. Restart Petz to apply it.';
   }
   if(kind==='pet'){

@@ -1,5 +1,5 @@
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
-import {installNativeItemResources,retainNativeResourceModule,releaseNativeResourceModule,nativeResourceModuleReferences} from './native-texture-resources.js';
+import {installNativeItemResources,detachNativeItemResources,retainNativeResourceModule,releaseNativeResourceModule,nativeResourceModuleReferences} from './native-texture-resources.js';
 import {registerNativeItemAlias} from './native-breed-load-info.js';
 import {NATIVE_LEGACY_TOY_LOAD_INFO} from './native-legacy-toy-load-info.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
@@ -11,7 +11,7 @@ const pathKey=path=>{if(typeof path!=='string'||path.includes('\0')||path.length
 export function createNativeToyModulePlatform({provider,factory,resourceRoot},inventory){
  const registry=provider?.moduleRegistry;if(!registry||typeof factory?.getProcAddress!=='function')fail('canonical provider and native export factory');
  const root=pathKey(resourceRoot).replace(/\\+$/,'');if(!root)fail('explicit Resource root');
- let state=registries.get(registry);if(!state){state={root,paths:new Map(),owners:new Set(),factories:new Map(),acquired:new Map(),loads:0,releases:0};registries.set(registry,state);}
+ let state=registries.get(registry);if(!state){state={root,paths:new Map(),owners:new WeakSet(),factories:new WeakMap(),acquired:new Map(),loads:0,releases:0};registries.set(registry,state);}
  const entries=[];
  for(let i=0;i<inventory.length;i++){
   const module=provider.modules[i],expected=inventory[i];
@@ -31,7 +31,7 @@ export function createNativeToyModulePlatform({provider,factory,resourceRoot},in
  return {owns:module=>state.owners.has(module),handlesPath:path=>state.paths.has(pathKey(path)),hostServices,diagnostics:()=>({loads:state.loads,releases:state.releases,outstandingModules:[...state.acquired.values()].reduce((a,b)=>a+b,0)})};
 }
 
-// Register before the initial directory scan. The template owns the executable
+// Register before the directory scan. The template owns the executable
 // behavior (including every virtual table). GetSprite and GetFilmstrip receive
 // the new file's own data library and its own LoadInfo path, ID and name.
 export function installNativeItem(registry,info,resources){
@@ -58,6 +58,14 @@ export function installNativeItem(registry,info,resources){
   castDownload:factory.castDownload
  })));
  return container;
+}
+
+export function detachNativeItem(registry,{container,id}){
+ const state=registries.get(registry),path=state.root+'\\'+pathKey(container),module=state.paths.get(path);
+ const restore=detachNativeItemResources(registry,module,id);
+ if(!module.importedItem)return restore;
+ state.paths.delete(path);
+ return ()=>{restore();state.paths.set(path,module);};
 }
 
 // Toy rows only: the shared Rez row is a data module, not a GetSprite export owner.

@@ -52,7 +52,7 @@ export function listLocalFilesFolder(filesystem,path){
 }
 // readSync(blob): a synchronous read of a stored file's Blob (a worker's FileReaderSync); null where there is none.
 const workerRead=typeof globalThis.FileReaderSync==='function'?blob=>new globalThis.FileReaderSync().readAsArrayBuffer(blob):null;
-export function createBrowserLocalFilesRuntime({filesystem,registry,world={},stockSounds=[],storage=null,open=()=>openBrowserLocalFilesStore(),playscenes=null,off=null,breeds=()=>null,prepare=null,readSync=workerRead,keeper=browserPictureKeeper()}={}){
+export function createBrowserLocalFilesRuntime({filesystem,registry,world={},editorOverrides,stockSounds=[],storage=null,open=()=>openBrowserLocalFilesStore(),playscenes=null,off=null,breeds=()=>null,prepare=null,readSync=workerRead,keeper=browserPictureKeeper()}={}){
  if(!filesystem||!['directoryExists','mountFile','removeFile'].every(k=>typeof filesystem[k]==='function')||typeof filesystem.hostServices?.findFirstFileA!=='function')throw TypeError('Local files require the game filesystem.');
  const mounted=new Map(),failed=[],hidden=[],unticked=localFilesOff(off),isOff=(folder,name)=>localFileFolder(folder)?.switch===true&&unticked.has(localFileOffKey(folder,name))&&localFileKept(folder,name)===null; /*a folder whose boxes switch off an offer keeps every file (native-content-switch.js)*/let originals=null,started=false;
  // A breed the player added is in its folder already (the breed loader put it there): it is not one of the game's own.
@@ -158,28 +158,69 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},sto
   const external=scenes();
   return{started,petSounds:petSounds(false),folders:LOCAL_FILE_FOLDERS.map(f=>({id:f.id,originals:(f.pets?[]:f.hosts?hostRows():f.id===external.id?external.rest:f.accepts?capture().get(f.id):listLocalFilesFolder(filesystem,f.path)).map(row=>({...row}))})),mounted:[...mounted.values()].map(row=>({...row})),failed:failed.map(row=>({...row})),hidden:hidden.map(row=>({...row})),playscenes:external.rows};
  }
- // Only the catalog scan creates new item identities. Register all aliases
- // before that scan so a saved room can resolve them on its first frame.
+ // Keep the directory entry for each extra item until its file is deleted.
+ // Turning its offer off must not break a saved room or outfit.
+ const itemsInUse=new Map();
  async function prepareItem(name,bytes){
   const [{items},{nativeItemTemplateResources}]=await Promise.all([loadLocalBreedTools(),import('./native-texture-resources.js')]);
   const info=items.inspectItemFile(name,bytes,true),fallback=[];
   const resources=items.itemResources(info,bytes,nativeItemTemplateResources(registry,info.templateId),row=>fallback.push(row.name));
   return {info,resources,fallback};
  }
+ async function publishItem(key,file,live){
+  const before=itemsInUse.get(key);
+  if(file?mounted.get(key)?.id===file.id:!before)return;
+  const next=file?await prepareItem(file.name,file.bytes):null;
+  const info=next?.info??before.info,clothes=info.kind==='clothes';
+  const {installNativeItem,detachNativeItem}=await import('./native-starter-toy-module-platform.js');
+  const shelves=live?await import('./native-directory-change-messages.js'):null;
+  const extra=!info.replaces;
+  const scan=live&&extra?await import('./native-catalog-directory-refresh.js'):null;
+  // Do not yield between updating the module, directory and catalog.
+  // The original executable is never mounted, only a directory marker.
+  capture();
+  const restore=before&&detachNativeItem(registry,before.info);
+  let unmount=before?.unmount;
+  try{
+   if(next){
+    if(extra&&!before)unmount=filesystem.mountReadOnlyFile({path:info.path,bytes:new Uint8Array(1)});
+    installNativeItem(registry,info,next.resources);
+   }
+  }catch(error){
+   if(!before)unmount?.();
+   restore?.();
+   throw error;
+  }
+  if(next){
+   itemsInUse.set(key,{info,unmount});
+   mounted.set(key,{key,folder:file.folder,name:file.name,id:file.id,size:file.size,source:info.source,itemId:info.id,fallback:next.fallback});
+  }else{
+   unmount?.();
+   itemsInUse.delete(key);
+   mounted.delete(key);
+  }
+  if(extra&&!clothes){
+   // The Case also offers custom toys without writing them to its saved
+   // unlock list. The Hermit Crab has no Case filmstrip.
+   const toys=world.localCaseToys??=new Set();
+   if(before)toys.delete(before.info.id);
+   if(next&&info.templateId!=='Toyz/Hermit Crab.toy')toys.add(info.id);
+  }
+  if(scan){
+   const directory=localFileFolder(info.folder).path.slice(7);
+   scan.createNativeCatalogDirectoryRefresh(world).toys(null,Uint8Array.from(directory+'\0',c=>c.charCodeAt(0)),Number(clothes),before&&next?info.name:null);
+  }
+  if(live){
+   if(!extra)(world.localItemFilms??=new Map()).set(info.container,{});
+   shelves.dirtyNativeItemShelves(world,clothes);
+  }
+ }
  async function mountItem(store,row){
-  let rollback;
   try{
    const file=await store.read(row.key);
    if(!file||file.id!==row.id)throw new LocalFileError('missing');
-   const {info,resources,fallback}=await prepareItem(file.name,file.bytes);
-   const {installNativeItem}=await import('./native-starter-toy-module-platform.js');
-   // The directory enumerator needs only a name. The registry provides
-   // every resource and export, and the uploaded program stays in storage.
-   if(!info.replaces)rollback=filesystem.mountReadOnlyFile({path:info.path,bytes:new Uint8Array(1)});
-   installNativeItem(registry,info,resources);
-   mounted.set(row.key,{key:row.key,folder:row.folder,name:file.name,id:row.id,size:row.size,source:info.source,itemId:info.id,fallback});
+   await publishItem(row.key,file,false);
   }catch(error){
-   rollback?.();
    failed.push({folder:row.folder,name:row.name,code:error?.code??'mount'});
   }
  }
@@ -199,7 +240,7 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},sto
   for(const folder of LOCAL_FILE_FOLDERS)if(folder.switch===true&&!folder.external)for(const row of capture().get(folder.id)??[]){if(!isOff(folder.id,row.name)||[...mounted.values()].some(m=>m.folder===folder.id&&m.name.toLowerCase()===row.name.toLowerCase()))continue;try{keepOriginal(folder.id,row.name);if(filesystem.removeFile(folder.path+'\\'+row.name)&&!hidden.some(h=>h.folder===folder.id&&h.name.toLowerCase()===row.name.toLowerCase()))hidden.push({folder:folder.id,name:row.name,size:row.size});}catch{}}
   return snapshot();
  }
- async function sync({folder,name,previousName,checkItem}={}){
+ async function sync({folder,name,previousName,checkItem,editorAppearance}={}){
   if(localFileFolder(folder)?.item&&checkItem instanceof Uint8Array){
    try{
     const {info,fallback}=await prepareItem(name,checkItem);
@@ -207,7 +248,21 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},sto
    }catch(error){return {applied:false,verified:false,reason:error?.detail||error?.message};}
   }
   const where=localFileFolder(folder);if(!where?.live||typeof name!=='string'||where.prepared&&!prepare)return{applied:false};
-  const key=localFileKey(folder,name);let store=null,file;try{store=await open();
+  const key=localFileKey(folder,name);
+  if(where.item&&editorAppearance!==undefined){
+   if(!(editorOverrides instanceof Map))return {applied:false};
+   const clothes=folder==='clothes',container=(clothes?'Clothes/':'Toyz/')+name;
+   const {dirtyNativeItemShelves}=await import('./native-directory-change-messages.js');
+   if(editorAppearance===null)editorOverrides.delete(container);
+   else{
+    if(itemsInUse.has(key))return {applied:false,reason:'Remove the replacement in File Manager before installing this appearance.'};
+    editorOverrides.set(container,editorAppearance);
+   }
+   (world.localItemFilms??=new Map()).set(container,{});
+   dirtyNativeItemShelves(world,clothes);
+   return {applied:true};
+  }
+  let store=null,file;try{store=await open();
    if(folder==='sounds'){
     for(let i=failed.length-1;i>=0;i--)if(failed[i].folder==='sounds')failed.splice(i,1);
     const {rows,damaged}=await store.records();failed.push(...damaged.filter(row=>row.folder==='sounds'));
@@ -219,7 +274,8 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},sto
  }
  async function publish(folder,name,file,disabled){
   const where=localFileFolder(folder),key=localFileKey(folder,name),before=mounted.get(key);
-  if(where.prepared){
+  if(where.item)await publishItem(key,file,true);
+  else if(where.prepared){
    await prepare(folder,name,disabled?null:file);
    if(!disabled&&file)mounted.set(key,{key,folder,name:file.name,id:file.id,size:file.size});
    else mounted.delete(key);

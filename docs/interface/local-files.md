@@ -13,7 +13,7 @@ opens the remaining commands and export settings. Tap a folder in the path
 to go back to it. Storage information scrolls with the list so the controls at
 the bottom remain accessible.
 
-In desktop Petz, **Editor** lists saved drafts and installed items from the [AI Asset Editor](../petz/interface/asset-editor.md). Double-click a row to open a copy. The status column shows the game it was made for. Deleting a draft leaves the installed file in place.
+In desktop Petz, each category supported by the [AI Asset Editor](../petz/interface/asset-editor.md) has an **Editor** folder. For example, **Clothes > Editor** lists saved garment drafts and installed garments from the editor. It includes drafts saved in older subfolders. Look under **Playscenes > Editor** for Petz 4 wallpaper. Double-click a row to open a copy. The status column shows the game it was made for. Deleting a draft leaves the installed file in place.
 
 ## File Manager implementation plan
 
@@ -373,15 +373,19 @@ is not lost, the game says that its breed file is missing when the pet is taken
 out, and the pet comes back when the file is added again.
 
 **Adding toys and clothes.** Drop a Petz 4 or Petz 5 `.toy` or `.clo` file into
-File Manager. Check the source game in the file list and select a row for its
-item ID. Reload the game to rebuild the closets after adding or deleting files.
+File Manager. Toys named `.toyz` are stored as `.toy`. Check the source game
+in the file list and select a row for its item ID. The Case and closets update
+during play. A toy already out or clothing already worn keeps its current look
+until you put it away and take it out again.
 
 - Keep the original ID to replace an item's appearance. File Manager asks before
-  replacing a file. Delete the imported copy and reload to restore the original.
+  replacing a file. Delete the imported copy to restore the original.
 - Give a single closet item an unused ID to keep both versions. If the internal
   name is unchanged, File Manager uses the new filename or adds the ID to the name.
   An update with the same custom ID asks before replacing the installed item
   and keeps its path so that saved outfits and rooms can still find it.
+  Extra toys with a Case picture also appear in the Case without changing
+  the saved list of unlocked toys.
 - Unticking a row hides it from the shelves. The item stays available to rooms
   and saved pets that use it. Put a new toy away or take a new garment off before
   deleting its file.

@@ -250,7 +250,8 @@ function openEditor(env,templates,installer,library,snapshot){
   saveDraft.disabled=true;
   try{
    await library.save(snapshot);
-   report('Saved '+snapshot.assets.at(-1).name+' in File Manager → Editor.');
+   const saved=snapshot.assets.at(-1);
+   report('Saved '+saved.name+' in '+list.location(saved.kind)+'.');
   }finally{saveDraft.disabled=!list.value||!!workspace.get(list.value).previewOnly;}
  });
  const discard=button(files,'Discard',()=>workspace.drop(list.value));
@@ -398,10 +399,12 @@ function openEditor(env,templates,installer,library,snapshot){
  button(actions,'Clear Pen',()=>{list.select('');select(true);report('Test Pen cleared. Your drafts are still available.');});
  const details=element(panel,'div',undefined,'details');
  const active=element(details,'select',undefined,'nd-combo');active.setAttribute('aria-label','Installed appearance');
- button(details,'Restore Original',()=>{
-  installer.remove(active.value||null);
+ button(details,'Restore Original',async()=>{
+  const id=active.value||null;
+  await trial.stop();
+  const live=await installer.remove(id);
   refresh();
-  report('Restart Petz to restore the original appearance.');
+  report(live?'Original restored. Take the item out again to see it.':'Restart Petz to restore the original appearance.');
  });
  const status=element(panel,'div','Choose a game, then start MCP. Only install work you trust.','status');
  status.setAttribute('role','status');
@@ -434,7 +437,7 @@ function openEditor(env,templates,installer,library,snapshot){
   if(!win.open||!end.hidden||list.value!==asset.assetId)return;
   const prompt=element(root,'dialog');
   element(prompt,'b','Install '+asset.name+'?');
-  const action=overrideKind(asset.kind)?'Replace the appearance of '+asset.templateId+' at the next start. You can restore the original here.':
+  const action=overrideKind(asset.kind)?'Replace the appearance of '+asset.templateId+(['toy','clothes'].includes(asset.kind)?' now.':' at the next start.')+' You can restore the original here.':
    ['cat','dog'].includes(asset.kind)?'Install this breed in File Manager. A replacement will affect every pet that uses that breed.':
    'Keep this draft in File Manager. Existing files with the same name will be left alone.';
   element(prompt,'p',action);
@@ -447,7 +450,7 @@ function openEditor(env,templates,installer,library,snapshot){
    if(workspace.get(asset.assetId)!==asset)throw Error('Draft changed. Review it again.');
    const message=await installer.install(asset);
    try{await library.installed(asset);report(message);}
-   catch{report(message+' Could not add the shortcut to File Manager → Editor.');}
+   catch{report(message+' Could not add the shortcut to '+list.location(asset.kind)+'.');}
    refresh();
   });
   button(buttons,'Cancel',()=>prompt.close()).autofocus=true;
@@ -709,7 +712,7 @@ function openEditor(env,templates,installer,library,snapshot){
     openingFile=true;
     await workspace.restore(snapshot);
     target.value=snapshot.target;
-    list.setTarget(target.value);
+    list.setTarget(target.value,snapshot.assets.at(-1).kind);
     report('Opened a copy. Use Save Draft to keep changes.');
    }catch(error){
     await close();

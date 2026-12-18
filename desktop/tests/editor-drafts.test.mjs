@@ -45,6 +45,18 @@ test('Drafts use File Manager columns and keep revisions distinct by ID',()=>{
  assert.equal(count.textContent,'1 item');
 });
 
+test('File Manager paths and the reopened draft use the matching category',()=>{
+ const {drafts,stage,folder,row,home}=fixture();
+ const texture=stage('texture','Spots.bmp'),item=stage('clothes','Hat.clo');
+ drafts.setTarget('reframed','clothes');
+ assert.equal(folder('clothes').getAttribute('aria-selected'),'true');
+ assert.equal(row(texture).hidden,true);
+ assert.equal(drafts.value,item);
+ assert.equal(drafts.location('clothes'),'File Manager → Clothes → Editor');
+ assert.equal(drafts.location('wallpaper'),'File Manager → Playscenes → Editor');
+ home();assert.equal(row(texture).hidden,false);
+});
+
 test('Opening another folder clears the preview and keyboard selection skips hidden rows',()=>{
  const {drafts,stage,row,folder,home,previews}=fixture();
  const first=stage('toy','Roller.toy'),texture=stage('texture','Spots.bmp'),last=stage('toy','Star.toy');

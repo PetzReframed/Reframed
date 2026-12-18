@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeResourceLibrary} from '../../web/petz/native-resource-library.js';
 import {createNativeResourceModuleRegistry,registerNativeResourceModules,nativeItemTemplateResources} from '../../web/petz/native-texture-resources.js';
-import {createNativeToyModulePlatform,installNativeItem} from '../../web/petz/native-starter-toy-module-platform.js';
+import {createNativeToyModulePlatform,installNativeItem,detachNativeItem} from '../../web/petz/native-starter-toy-module-platform.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-resource-inventory.js';
 import {createNativeGarmentFactory} from '../../web/petz/native-garment-factory.js';
@@ -22,7 +22,7 @@ const art=(...bytes)=>({type:'SPR',name:'ART',language:'1033',bytes:Uint8Array.f
 
 // Exercise the real catalog, loader and factories with small synthetic
 // descriptor and appearance rows. No original installation is needed.
-function fixture(templateId='Toyz/Tennis Ball.toy'){
+function fixture(templateId='Toyz/Tennis Ball.toy',overrides){
  const toy=templateId.endsWith('.toy'),kind=toy?'toy':'clothes';
  const legacy=NATIVE_LEGACY_TOY_LOAD_INFO.find(row=>row.container===templateId)?.records[0];
  const stock=(legacy?NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:toy?NATIVE_TOY_RESOURCE_INVENTORY:NATIVE_GARMENT_RESOURCE_INVENTORY).find(row=>row.container===templateId);
@@ -33,7 +33,7 @@ function fixture(templateId='Toyz/Tennis Ball.toy'){
  const bytes=new Uint8Array(76),descriptor=new DataView(bytes.buffer);
  if(legacy)bytes.set(new TextEncoder().encode(legacy.internalName),4);
  descriptor.setInt32(0,1,true);descriptor.setInt32(68,originalId,true);descriptor.setInt32(72,3,true);
- const registry=createNativeResourceModuleRegistry(),resources=[
+ const registry=createNativeResourceModuleRegistry(overrides),resources=[
   {type:'6',name:'63',bytes:block},{type:'10',name:'1003',bytes},art(1)
  ].map(({bytes,...metadata})=>({bytes,metadata:Object.freeze({...metadata,container:templateId,size:bytes.length})}));
  const modules=registerNativeResourceModules(registry,[{module:stock,resources}]);
@@ -59,6 +59,46 @@ function fixture(templateId='Toyz/Tennis Ball.toy'){
 }
 
 for(const template of ['Toyz/Tennis Ball.toy','Clothes/Red Sweater.clo','Clothes/Antlers.clo']){
+ test(template+' uses one complete File Manager replacement until the editor appearance is uncovered',()=>{
+  const overrides=new Map([[template,[art(9)]]]);
+  const {registry,original,stock,read}=fixture(template,overrides);
+  assert.deepEqual(read(stock),[9]);
+  installNativeItem(registry,original,[]);
+  assert.deepEqual(read(stock),[1]);
+  detachNativeItem(registry,original);
+  assert.deepEqual(read(stock),[9]);
+  overrides.delete(template);
+  assert.deepEqual(read(stock),[1]);
+ });
+ test(template+' can be replaced, restored and re-added while old shelves release their handles',()=>{
+  const {world,registry,original,alias,stock,read}=fixture(template);
+  const name='.'+path(alias.container);
+  installNativeItem(registry,original,[art(2)]);
+  installNativeItem(registry,alias,[art(3)]);
+  const old=world.loadLibraryA(name);
+  const undo=detachNativeItem(registry,alias);
+  assert.equal(world.loadLibraryA(name),null);
+  assert.throws(()=>installNativeItem(registry,alias,[{...art(4),type:'10'}]),/invalid item/);
+  undo();
+  assert.equal(world.loadLibraryA(name),old);
+  world.freeLibrary(old);
+  detachNativeItem(registry,alias);
+  installNativeItem(registry,alias,[art(5)]);
+  const fresh=world.loadLibraryA(name);
+  assert.notEqual(fresh,old);
+  assert.deepEqual(read(old),[3]);
+  assert.deepEqual(read(fresh),[5]);
+  world.freeLibrary(old);
+  world.freeLibrary(fresh);
+  const restore=detachNativeItem(registry,original);
+  assert.deepEqual(read(stock),[1]);
+  restore();
+  assert.deepEqual(read(stock),[2]);
+  detachNativeItem(registry,original);
+  installNativeItem(registry,original,[art(6)]);
+  assert.deepEqual(read(stock),[6]);
+  assert.equal(registry.diagnostics().outstandingLoads,0);
+ });
  test(template+' and a custom item keep distinct catalog, actor and appearance identities',()=>{
   const {world,registry,original,alias,stock,catalog,read,loader,scan}=fixture(template);
   assert.equal(installNativeItem(registry,original,[art(2,3)]),null);

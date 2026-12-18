@@ -138,6 +138,17 @@ async def check_imported_items(page, manager, workers, errors, out):
         data = bytearray(module.data)
         struct.pack_into('<i', data, section.offset + record.rva - section.rva + 68, identifier)
         uploads.append({'name': name, 'mimeType': 'application/octet-stream', 'buffer': bytes(data)})
+    async def catalog(worker):
+        return await worker.evaluate("""async identifiers => {
+            const {nativeLoadInfoRows} = await import('/petz/native-breed-load-info.js');
+            const {world} = self.nativeApplicationRuntime.owners;
+            const rows = nativeLoadInfoRows(world.global66a348);
+            return Array.from({length:world.global66a34c}, (_, i) => rows[i].field0)
+                .filter(id => identifiers.includes(id)).sort((a,b) => a-b);
+        }""", [item[3] for item in items])
+
+    worker = workers()[-1]
+    assert await catalog(worker) == []
     await manager.locator('[data-local-files-folder=toyz]').click()
     await manager.locator('input[type=file]:not([webkitdirectory])').set_input_files(uploads)
     for _, path, name, _ in items:
@@ -145,6 +156,8 @@ async def check_imported_items(page, manager, workers, errors, out):
         await result.wait_for(state='attached')
         assert await result.get_attribute('data-result') == 'added', await result.inner_text()
         assert await result.get_attribute('data-folder') == path.split('/')[0].lower()
+        assert await result.get_attribute('data-ready') == 'true', await result.inner_text()
+    assert await catalog(worker) == [item[3] for item in items]
     await manager.get_by_role('button', name='Close', exact=True).click()
     await manager.wait_for(state='detached')
     # Both closets are available together in the restored room set.
@@ -240,6 +253,21 @@ async def check_imported_items(page, manager, workers, errors, out):
         assert shelf == {'stock': True, 'shown': [[name[:-4], identifier, True]]}, (room, shelf)
         if out:
             await page.screenshot(path=out / ('imported-' + Path(name).suffix[1:] + '.png'))
+
+    # Remove both items in the same worker that loaded them at startup.
+    await page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
+    await page.get_by_role('menuitem', name='File Manager...', exact=True).click()
+    for _, path, name, _ in items:
+        folder = path.split('/')[0].lower()
+        await manager.locator(f'[data-local-files-folder={folder}]').click()
+        row = manager.locator('[data-local-files-row]').filter(has_text=name)
+        await row.click()
+        await row.press('Delete')
+        await manager.get_by_role('button', name='Delete', exact=True).last.click()
+        await row.wait_for(state='detached')
+    assert await catalog(worker) == []
+    await manager.get_by_role('button', name='Close', exact=True).click()
+    await manager.wait_for(state='detached')
 
 
 async def check(page, origin, bundle_path, out):
@@ -591,7 +619,7 @@ async def check(page, origin, bundle_path, out):
     await bundle.get_by_role('button', name='Cancel').click()
     await bundle.wait_for(state='detached')
     await dialog.get_by_role('button', name='Save Draft', exact=True).click()
-    await dialog.get_by_role('status').filter(has_text='in File Manager').wait_for()
+    await dialog.get_by_role('status').filter(has_text='in File Manager → Petz → Editor').wait_for()
     assert await page.evaluate(SAVED) == 0
     # Combine a flat layer, a worn Addballz garment and a stock toy. Neither
     # of the trial-only palette assignments belongs to the saved pet.
@@ -871,25 +899,26 @@ async def check(page, origin, bundle_path, out):
     assert await page.evaluate("entryModule.applicationSession.snapshot().phase") == 'playing'
     # Reopen the selected pet with just its linked files and a stopped listener.
     manager = page.locator('[data-browser-options="local-files"]')
-    async def editor_folder():
+    async def editor_folder(category):
         await menu.get_by_role('menuitem', name='File', exact=True).click()
         await page.get_by_role('menuitem', name='File Manager...', exact=True).click()
         window = manager.locator('[data-file-manager]')
-        await manager.locator('[data-local-files-folder=petz]').click()
+        await manager.locator(f'[data-local-files-folder={category}]').click()
+        assert not await manager.locator('[data-local-files-folder=editor]').count()
         before = await window.bounding_box()
-        await manager.locator('[data-local-files-folder=editor]').click()
-        await manager.locator('[data-local-files-row][data-status=savedDraft]').wait_for()
+        await manager.locator('[data-local-files-row=Editor][data-status=folder]').dblclick()
+        assert await manager.locator('[data-file-crumb]').last.inner_text() == 'Editor'
         assert await window.bounding_box() == before
         for axis, size in [('x', 'width'), ('y', 'height')]:
             assert 0 <= before[axis] and before[axis] + before[size] <= page.viewport_size[size], before
         assert await manager.locator('[data-file-upload]').is_disabled()
         assert not await page.locator('[data-recovered-error=true]').count()
 
-    await editor_folder()
+    await editor_folder('petz')
     saved = manager.locator('[data-local-files-row][data-status=savedDraft]')
     installed = manager.locator('[data-local-files-row][data-status=installed]')
     assert name + '.pet' in await saved.inner_text()
-    assert garment['name'] in await installed.inner_text()
+    assert not await installed.count()
     await saved.click()
     if out:
         await page.screenshot(path=out / 'editor-folder.png')
@@ -897,6 +926,8 @@ async def check(page, origin, bundle_path, out):
     await manager.wait_for(state='detached')
     await start.wait_for()
     assert await target.input_value() == 'reframed'
+    assert await folders.locator('[data-local-files-folder=petz]').get_attribute('aria-selected') == 'true'
+    await folders.locator('[data-file-home]').click()
     assert await rows.count() == 1 + len(deps)
     assert name + '.pet' in await selected.inner_text()
     await frame.wait_for(state='attached')
@@ -913,18 +944,21 @@ async def check(page, origin, bundle_path, out):
     await asyncio.wait_for(stopped.wait(), timeout=10)
     await close_editor.click()
     await dialog.wait_for(state='detached')
-    await editor_folder()
+    await editor_folder('clothes')
+    assert not await saved.count()
+    assert garment['name'] in await installed.inner_text()
     await installed.dblclick()
     await manager.wait_for(state='detached')
     await start.wait_for()
     assert await rows.count() == 1
     assert garment['name'] in await selected.inner_text()
     await dialog.get_by_role('button', name='Restore Original').click()
+    await dialog.get_by_role('status').filter(has_text='Original restored').wait_for()
     await close_editor.click()
     await dialog.wait_for(state='detached')
     assert await primary.evaluate(ROOM) == home
     assert await page.evaluate(SAVED) == 0
-    await editor_folder()
+    await editor_folder('petz')
     await check_imported_items(page, manager, workers, errors, out)
     assert not errors, errors
     return {'tools': len(tools), 'breeds': len(breeds), 'trialTick': watch['tick'], 'savedPets': 0}

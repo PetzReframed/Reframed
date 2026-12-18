@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
+import {LOCAL_FILE_FOLDERS} from '../../web/petz/browser-local-files-types.js';
 import {createFileManagerFolders} from '../../web/shared/browser-file-manager-folders.js';
 import {localFilesDocument,localFilesWindowView,localFilesIdle} from '../shared/local-files-window-dom.mjs';
 
@@ -17,10 +18,16 @@ function fixture(editor,storage=null){
  return {panel,view,errors,game,rows};
 }
 
+function openEditorFolder(view,folder){
+ view.folder(folder).click();
+ view.row('Editor').click();view.row('Editor').click();
+}
+
 test('File Manager exposes the Editor folder only with a desktop editor',async()=>{
  const {panel,view}=fixture();
  await panel.open({folder:'editor'});
  assert.equal(view.folder('editor'),null);
+ assert.ok(!view.names().includes('Editor'));
  assert.equal(view.button('Open in Editor'),null);
  assert.equal(view.button('Upload...').hidden,false);
  panel.close();
@@ -35,7 +42,7 @@ test('Editor files open by toolbar, context menu, Enter or double click, and onl
  });
  await panel.open();
  assert.deepEqual(received,{game,rows});
- view.folder('editor').click();
+ openEditorFolder(view,'clothes');
  const row=status=>view.rows().find(node=>node.dataset.status===status);
  assert.deepEqual(view.names(),[draft.name,installed.name]);
  assert.equal(row('savedDraft').querySelector('[data-column=status]').textContent,'Saved draft (Petz 5)');
@@ -72,18 +79,86 @@ test('Editor files open by toolbar, context menu, Enter or double click, and onl
  panel.close();
 });
 
-test('Editor subfolders distinguish revisions by ID and keep files visible while the game is stopped',async()=>{
+test('Category links show the same Editor drafts and installations without changing their folders',async()=>{
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ const tree=createFileManagerFolders({storage,game:'petz'}),category=tree.category('editor');
+ category.assign(draft.id,category.create('','Revisions'));
+ tree.category('clothes').create('','Editor');
+ const toy={...draft,id:'draft-2',kind:'toy',name:'Ball.toy'},opened=[];
+ let entries=[draft,installed,toy];
+ const {panel,view,errors}=fixture({
+  allowed:()=>true,list:async()=>entries,open:async item=>opened.push(item),
+  remove:async item=>{entries=entries.filter(other=>other!==item);},
+ },storage);
+ await panel.open({folder:'clothes'});
+ const nav=id=>view.one('[data-file-nav='+id+']').click(),crumbs=()=>view.all('[data-file-crumb]').map(item=>item.textContent);
+ assert.deepEqual(view.names(),['Editor (Clothes)','Editor']);
+ view.row('Editor (Clothes)').click();
+ assert.equal(view.button('Delete').disabled,true);
+ view.row('Editor (Clothes)').fire('keydown',{key:'Enter'});
+ assert.deepEqual(crumbs(),['My Files','Clothes','Editor']);
+ assert.deepEqual(view.names(),[draft.name,installed.name]);
+ assert.equal(view.button('Upload...').disabled,true);
+ assert.equal(view.one('[data-file-nav=newFolder]').disabled,true);
+ const row=status=>view.rows().find(node=>node.dataset.status===status);
+ row('installed').click();
+ assert.equal(view.button('Delete').disabled,true);
+ assert.equal(view.one('[data-file-nav=moveTo]').disabled,true);
+ view.button('Open in Editor').click();await localFilesIdle(view);
+ nav('up');assert.ok(view.row('Editor (Clothes)'));
+ nav('back');assert.equal(crumbs().at(-1),'Editor');
+ nav('forward');assert.equal(crumbs().at(-1),'Clothes');
+ view.folder('toyz').click();view.row('Editor').click();view.row('Editor').click();
+ assert.deepEqual(view.names(),[toy.name]);
+ nav('refresh');await localFilesIdle(view);
+ view.row(toy.name).click();view.row(toy.name).click();await localFilesIdle(view);
+ assert.deepEqual(opened,[installed,toy]);
+ view.button('Delete').click();assert.match(view.question().text,/saved draft/);
+ view.question().buttons[0].click();await localFilesIdle(view);
+ assert.deepEqual(view.names(),[]);
+ assert.equal(category.folder(draft.id),category.list()[0].id);
+ panel.close();
+ await panel.open({folder:'editor',subfolder:'link/clothes'});
+ assert.deepEqual(view.names(),[draft.name,installed.name]);
+ assert.deepEqual(crumbs(),['My Files','Clothes','Editor']);
+ assert.deepEqual(errors,[]);
+ panel.close();
+});
+
+test('Only matching desktop categories offer an Editor link, even before a first draft',async()=>{
+ const {panel,view}=fixture({allowed:()=>true,list:async()=>[]});
+ await panel.open({folder:'editor'});
+ assert.ok(!view.folder('editor'));
+ view.one('[data-file-home]').click();
+ assert.ok(!view.one('[data-file-shortcut=editor]'));
+ for(const {id,accepts} of LOCAL_FILE_FOLDERS){
+  view.folder(id).click();
+  assert.equal(view.names().includes('Editor'),Boolean(accepts),id);
+ }
+ panel.close();
+});
+
+test('Petz 4 wallpaper stays accessible alongside other room drafts',async()=>{
+ const wallpaper={...draft,kind:'wallpaper',name:'Wallpaper.bmp',target:'Petz 4'};
+ const {panel,view}=fixture({allowed:()=>true,list:async()=>[draft,wallpaper]});
+ await panel.open();
+ openEditorFolder(view,'area');
+ assert.deepEqual(view.names(),[wallpaper.name]);
+ panel.close();
+});
+
+test('Editor links distinguish revisions by ID and keep files visible while the game is stopped',async()=>{
  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
  const category=createFileManagerFolders({storage,game:'petz'}).category('editor');
  const folder=category.create('','Revisions'),second={...draft,id:'draft-2',target:'Petz 4'};
  category.assign(second.id,folder);
  const {panel,view}=fixture({allowed:()=>false,list:async()=>[draft,second]},storage);
- await panel.open({folder:'editor'});
- assert.deepEqual(view.names(),['Revisions',draft.name]);
- assert.equal(view.cells(draft.name).status,'Saved draft (Petz 5)');
- view.row('Revisions').click();view.row('Revisions').click();
- assert.equal(view.cells(draft.name).status,'Saved draft (Petz 4)');
- view.row(draft.name).click();
+ await panel.open();
+ openEditorFolder(view,'clothes');
+ assert.deepEqual(view.names(),[draft.name,second.name]);
+ const rows=view.rows();
+ assert.deepEqual(rows.map(row=>row.querySelector('[data-column=status]').textContent),['Saved draft (Petz 5)','Saved draft (Petz 4)']);
+ rows[1].click();
  assert.equal(view.button('Open in Editor').disabled,true);
  assert.match(view.usage(),/Start the game/);
  panel.close();
@@ -97,7 +172,7 @@ test('Unavailable Editor storage leaves the game folders usable and retries on r
  });
  await panel.open();
  assert.deepEqual(errors,[failure]);assert.equal(view.button('Upload...').disabled,false);
- view.folder('editor').click();assert.match(view.usage(),/could not be listed/);
+ openEditorFolder(view,'clothes');assert.match(view.usage(),/could not be listed/);
  available=true;view.one('[data-file-nav=refresh]').click();await localFilesIdle(view);
  view.row(draft.name).click();view.button('Open in Editor').click();await localFilesIdle(view);
  assert.match(view.status().textContent,/could not open Hat\.clo/);

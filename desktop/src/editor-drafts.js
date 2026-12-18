@@ -1,6 +1,6 @@
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createFileList,fileListDestination,fileOption,localFilesSize,selectFileOption} from '../../web/shared/browser-file-list.js';
-import {editorFileType,LOCAL_FILE_FOLDERS} from '../../web/petz/browser-local-files-types.js';
+import {editorFileCategory,editorFileType,LOCAL_FILE_FOLDERS} from '../../web/petz/browser-local-files-types.js';
 import {profile} from './editor-target.js';
 
 // A folder filters the workspace. Draft IDs and links between files are
@@ -74,7 +74,7 @@ export function editorDrafts(parent,count,preview){
   list.scrollTop=0;
   rows.get(value)?.scrollIntoView?.({block:'nearest'});
  }
- function setTarget(game){
+ function setTarget(game,initialFolder=folder){
   const {files}=profile(game);
   tree.replaceChildren();
   folders.clear();
@@ -95,7 +95,7 @@ export function editorDrafts(parent,count,preview){
    if(Object.hasOwn(files,accepts))addFolder(accepts,id,t('localFiles.folder.'+id));
   }
   if(files.wallpaper)addFolder('wallpaper','wallpaper',t('localFiles.type.wallpaper'));
-  if(!folders.has(folder))folder='';
+  folder=folders.has(initialFolder)?initialFolder:'';
   refresh();
   folders.get(folder).scrollIntoView?.({block:'nearest'});
  }
@@ -175,5 +175,6 @@ export function editorDrafts(parent,count,preview){
   event.preventDefault();
   choose(items[to].dataset.assetId);
  });
- return {get value(){return value;},get folder(){return folder;},add,select,remove,setTarget,focus,element:list,resize};
+ const location=kind=>[t('localFiles.title'),t('localFiles.folder.'+editorFileCategory(kind)),t('localFiles.folder.editor')].join(' → ');
+ return {location,get value(){return value;},get folder(){return folder;},add,select,remove,setTarget,focus,element:list,resize};
 }

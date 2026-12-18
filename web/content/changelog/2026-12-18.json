@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "add",
-      "message": "Upload Petz 4 and Petz 5 toys and clothes in File Manager. Each file shows its source game. Edited Petz 4 shelf pictures and extra balls on simple toy models carry over. Keep the original item ID to replace its appearance or give a single closet item a new ID to keep both. Reload after adding or deleting item files."
+      "message": "Upload Petz 4 and Petz 5 toys and clothes in File Manager. Each file shows its source game. Edited Petz 4 shelf pictures and extra balls on simple toy models carry over. Keep the original item ID to replace its appearance or give a single closet item a new ID to keep both. The Case and closets update without restarting. You can also install or restore toy and clothing appearances in the desktop editor during play."
     },
     {
       "type": "add",
@@ -42,7 +42,7 @@
     },
     {
       "type": "add",
-      "message": "Save a draft with its linked files in the desktop AI Asset Editor. Reopen it or an installed item from File Manager > Editor. Deleting a draft leaves your installed copy alone."
+      "message": "Save a draft with its linked files in the desktop AI Asset Editor. In File Manager, look for saved drafts and installed items in the Editor folder inside each category, such as Toyz or Clothes. Double-click a file to open it in the matching editor folder. Deleting a draft leaves your installed copy alone."
     },
     {
       "type": "add",

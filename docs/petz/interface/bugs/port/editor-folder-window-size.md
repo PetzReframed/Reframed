@@ -8,4 +8,4 @@ Upload buttons now stay in place and are disabled in Editor. The drop area keeps
 
 On smaller screens the [room layout](../../../../../web/petz/browser-wide-room.js) could also center the dialog over the entire background, leaving the footer below the screen. The overlay now uses the visible room bounds, accounting for the crop and scale. The [room tests](../../../../../tests/petz/browser-wide-room.test.mjs) check the overlay in browser and desktop windows.
 
-The [browser check](../../../../../tests/petz/check_browser_asset_editor.py) compares the window's position and dimensions before and after selecting Editor. The [folder tests](../../../../../tests/petz/browser-local-files-editor.test.mjs) check that uploads become available again when returning to Petz.
+The [browser check](../../../../../tests/petz/check_browser_asset_editor.py) compares the window's position and dimensions before and after opening the Editor subfolder in Petz and Clothes. The [folder tests](../../../../../tests/petz/browser-local-files-editor.test.mjs) check that uploads become available again when returning to Petz.

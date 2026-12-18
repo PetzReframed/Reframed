@@ -161,9 +161,11 @@ export function createNativeResourceModuleRegistry(appearanceOverrides,trialOver
     }
     if(value.itemBytes)return value.itemBytes;
     if(value.appearanceBytes)return value.appearanceBytes;
-    if(appearanceOverrides instanceof Map){
+    // File Manager replacements are complete files. Unedited resources
+    // use the original bytes until the replacement is removed.
+    if(appearanceOverrides instanceof Map&&!records.get(module).itemInstalled){
       const installed=appearance(appearanceOverrides.get(module.container),value.resource,source);
-      if(installed)return value.appearanceBytes=installed;
+      if(installed)return installed; // The editor can install or restore this appearance during play.
     }
     const corrected=correctNativeStockCatAppearance(module,value.resource,source);
     if(corrected!==source)value.appearanceBytes=corrected;
@@ -458,6 +460,25 @@ export function installNativeItemResources(registry,template,{container,id,origi
   state.itemIds.add(id);
   return module;
 }
+// Only retire the name and ID. A shelf, garment or pending FreeLibrary
+// can still hold the old module until it releases its own resources.
+export function detachNativeItemResources(registry,module,id){
+  const state=moduleRegistries.get(registry),key=module.container.toLowerCase();
+  if(state.modules.get(key)!==module)fail('registered item required');
+  if(module.importedItem){
+    state.modules.delete(key);
+    state.itemIds.delete(id);
+    return ()=>{state.modules.set(key,module);state.itemIds.add(id);};
+  }
+  const owner=itemTemplate(state,module),previous=[];
+  if(!owner.itemInstalled)fail('installed appearance required');
+  for(const row of owner.resources.values()){
+    if(row.itemBytes){previous.push([row,row.itemBytes]);delete row.itemBytes;}
+  }
+  owner.itemInstalled=false;
+  return ()=>{for(const [row,bytes] of previous)row.itemBytes=bytes;owner.itemInstalled=true;};
+}
+
 // The canonical module registered for container and the metadata of its
 // deferred rows (null when no such module is registered).
 export function nativeDeferredResourceRows(registry, container) {

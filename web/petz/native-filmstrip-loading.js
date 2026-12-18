@@ -166,9 +166,9 @@ export function createNativeFilmstripLoading(world) {
       const name = ansi(path), cache = getNativeFilmstripCache(world);
       const restoredFilm = usesRestoredRoomSprite(name, strip.field4);
       const first = nil(strip.field4) ? null : world.getRawMemoryLibraryHandles?.(strip.field4)?.[0];
-      // A toy in the home room can keep its filmstrip alive throughout
-      // the trial. Read the pen's own copy even when the paths match.
-      const item = first?.importedItem || world.nativeAssetTrial && first?.container?.startsWith('Toyz/') ? first : undefined;
+      // Existing sprites can keep the previous artwork alive when a
+      // personal appearance is installed or removed under the same path.
+      const item = first?.importedItem || world.nativeAssetTrial && first?.container?.startsWith('Toyz/') ? first : world.localItemFilms?.get(first?.container);
       let index = 0;
       for (; index < cache.field4; index++) {
         const entry = cache.field0[index];

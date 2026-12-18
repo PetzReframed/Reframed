@@ -32,6 +32,8 @@
 // - folders: the rows of the folder list, in order, each {id, accepts or unsupported}. Its name is the text
 //   localFiles.folder.<id>; its note is localFiles.note.<id> followed by "What files work?" and localFiles.works.<id>
 //   for a folder that accepts files, and localFiles.unsupported.<unsupported> for one that does not.
+//   An optional link {to, matches} shows a filtered view of another category with that category's file actions.
+//   A linkedOnly category appears only through these links.
 // - bounds: {fileBytes, nameLength}, the largest file read and the longest name typed.
 // - openStore(): answers the store the session works on, with close(); the window keeps it as p.store.
 // - download({name, bytes}), or null for no downloads.
@@ -87,7 +89,10 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   overlay.dataset.browserOptions='local-files';dialog.style.width='760px';dialog.dataset.fileManager='true';
   Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('localFiles.title'));dialog.tabIndex=-1;
-  const p={overlay,dialog,previous,root:false,subfolder:back?.subfolder??'',store:null,busy:false,rows:[],folder:back&&listed.some(f=>f.id===back.folder)?back.folder:listed[0].id,chosen:null,question:null,renaming:null,results:back?.results??[],adding:false,next:null,loaded:false,drawn:0,ticking:null,clicked:null};
+  const roots=listed.filter(f=>!f.linkedOnly);
+  const links=new Map(roots.filter(f=>f.link).map(f=>['link/'+f.id,{from:f.id,...f.link}]));
+  const restored=back&&(roots.some(f=>f.id===back.folder)||links.get(back.subfolder)?.to===back.folder);
+  const p={overlay,dialog,previous,root:false,subfolder:restored?back.subfolder??'':'',store:null,busy:false,rows:[],folder:restored?back.folder:roots[0].id,chosen:null,question:null,renaming:null,results:back?.results??[],adding:false,next:null,loaded:false,drawn:0,ticking:null,clicked:null};
   let hooks=null;
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keyup'])overlay.addEventListener(type,e=>e.stopPropagation());
   const alive=()=>active===p,controls=[];
@@ -97,7 +102,9 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   let directories=[],catalog=[];
   // Bundled rows have stable virtual parents outside the player's writable folder tree.
   const original=entry=>entry.status==='original'||entry.status==='host';
-  const base=id=>id==='base'||id.startsWith('base/')||id.startsWith('pack/');
+  const linked=()=>{const link=links.get(p.subfolder);return link?.to===p.folder?link:null;};
+  const parentFolder=()=>linked()?.from??p.folder;
+  const base=id=>id==='base'||id.startsWith('base/')||id.startsWith('pack/')||links.has(id);
   const fixed=entry=>entry.directory?base(entry.directory):original(entry)||Boolean(entry.inside);
   // Game hooks expect a single chosen file. Keep that contract separate from
   // the range anchor and the keyboard cursor, which can be on an unselected row.
@@ -133,6 +140,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   function navigate(folder,subfolder='',restore=null){
    if(p.busy||p.question||p.renaming)return;
    if(dialog.dataset.fileDrawer)setDrawer('');
+   folder=links.get(subfolder)?.to??folder;
    if(!restore){
     if((p.root?null:p.folder)===folder&&p.subfolder===subfolder)return;
     history.push(location());future.length=0;
@@ -157,7 +165,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    while(id){const item=all.find(row=>row.id===id);if(!item){p.subfolder='';return [];}parts.unshift(item);id=item.parent;}
    return parts;
   }
-  const up=()=>p.subfolder?navigate(p.folder,path().at(-2)?.id??''):navigate(null);
+  const up=()=>p.subfolder?navigate(parentFolder(),path().at(-2)?.id??''):navigate(null);
   const available=()=>p.loaded&&!p.question&&!p.renaming;
   // Whether the chosen row has a file and its folder the action (downloads, renames, deletes).
   const can=what=>{const entry=chosen();return !p.question&&!p.renaming&&entry&&(what==='downloads'||!fixed(entry))&&(entry.directory?what!=='downloads':Boolean(entry.key)&&hooks[what]?.(p.folder)!==false);};
@@ -187,7 +195,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    }
    crumb(caption('root'),null,'',p.root);
    if(!p.root){
-    const parts=path();crumb(folderName(p.folder),p.folder,'',!parts.length);
+    const parts=path(),folder=parentFolder();crumb(folderName(folder),folder,'',!parts.length);
     for(const part of parts)crumb(part.name,p.folder,part.id,part.id===p.subfolder);
    }
    address.scrollLeft=address.scrollWidth;
@@ -202,7 +210,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const createButton=tree?nav('newFolder',()=>askRename(true),()=>available()&&!p.root&&!base(p.subfolder)):null;
   const moveButton=tree?nav('moveTo',askMove,()=>{
    const entries=targets();
-   return available()&&entries.length&&!entries.some(fixed)&&(Boolean(p.subfolder)||category().list().some(item=>!item.parent&&!picked('directory:'+item.id)));
+   return available()&&!linked()&&entries.length&&!entries.some(fixed)&&(Boolean(p.subfolder)||category().list().some(item=>!item.parent&&!picked('directory:'+item.id)));
   }):null;
   if(tree)toolbar.append(createButton,moveButton);
   const folderButtons=folderActions.map(action=>{
@@ -444,7 +452,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const refusedLine=(name,reason)=>{result('refused',name,t('localFiles.result.refused',{name,reason:refusal(reason,t)}),{code:typeof reason?.code==='string'?reason.code:'other'});if(!(reason instanceof LocalFileError))try{onError(reason);}catch{}};
   async function add(files){
    if(!canUpload())return;
-   if(p.root||base(p.subfolder))navigate(listed.find(f=>f.id===p.folder)?.uploads===false?listed[0].id:p.folder);
+   if(p.root||base(p.subfolder))navigate(listed.find(f=>f.id===p.folder)?.uploads===false?roots[0].id:p.folder);
    const start=p.folder,inside=p.subfolder,placements=[];
    const bulk=files.some(file=>file.isDirectory||file.webkitRelativePath||archive.test(file.name));
    p.adding=true;try{await run(async()=>{
@@ -546,7 +554,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   // The drag payload never contains a path or file. Only a row from this open category can be placed.
   let dragged=null;
   function dropTarget(element,id){
-   if(!tree||base(id))return;
+   if(!tree||linked()||base(id))return;
    element.addEventListener('dragover',e=>{
     if((dragged||canUpload()&&dragging(e))&&available()&&!p.busy){
      e.preventDefault();e.dataTransfer.dropEffect=dragged?'move':'copy';element.dataset.fileTarget='true';
@@ -592,7 +600,12 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    folderButtons.forEach((control,i)=>show(control,!p.root&&p.folder===folderActions[i].folder));
    const focusFolders=folders.contains(doc.activeElement),focusFiles=list.contains(doc.activeElement),contents=p.root?null:category(),files=p.root?[]:hooks.entries(p.folder);
    const nested=p.root?[]:hooks.baseFolders?.(p.folder)??[];
-   catalog=contents?.list()??[];
+   const link=linked(),destination=p.root?null:links.get('link/'+p.folder);
+   catalog=link?[{id:p.subfolder,parent:'',name:folderName(p.folder)}]:contents?.list()??[];
+   if(destination){
+    const name=folderName(destination.to),duplicate=catalog.some(item=>!item.parent&&item.name.toLowerCase()===name.toLowerCase());
+    catalog.unshift({id:'link/'+p.folder,parent:'',name:duplicate?name+' ('+folderName(p.folder)+')':name});
+   }
    if(nested.length||files.some(original))catalog=[{id:'base',parent:'',name:caption('baseGame')},...nested,...catalog];
    // A packed sound folder has a breadcrumb and children, but its parent
    // keeps one movable, downloadable file with the original storage key.
@@ -604,6 +617,8 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    directories=catalog.filter(item=>!item.packed&&item.parent===p.subfolder).map(item=>({id:'directory:'+item.id,directory:item.id,name:item.name,status:'folder',files:[]}));
    const rows=[...directories],parents=new Map(catalog.map(item=>[item.id,item.parent])),visible=new Map(directories.map(item=>[item.directory,item]));
    for(const entry of files){
+    // The link includes matching files from every subfolder. Their stored locations stay unchanged.
+    if(link){if(link.matches(entry))rows.push(entry);continue;}
     let id=entry.inside??(original(entry)?entry.baseFolder??'base':contents?.folder(fileKey(entry))??'');
     if(id===p.subfolder)rows.push(entry);
     else if(hooks.folderCheck){
@@ -620,11 +635,11 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    }
    if(!present.has(cursor))cursor=null;
    if(!present.has(anchor))anchor=p.chosen;
-   count.textContent=group?t('localFiles.explorer.selected',{selected:group.size,count:rows.length}):t('localFiles.explorer.items',{count:p.root?listed.length:rows.length});
+   count.textContent=group?t('localFiles.explorer.selected',{selected:group.size,count:rows.length}):t('localFiles.explorer.items',{count:p.root?roots.length:rows.length});
    const listTop=p.scrollTo?.list??list.scrollTop,foldersTop=p.scrollTo?.folders??folders.scrollTop; //scrollTo: where a reopened window's lists were
    folders.replaceChildren();
    const home=option(caption('root'),p.root,()=>navigate(null));home.dataset.fileHome='true';folders.append(home);
-   for(const f of listed){const mine=hooks.count?.(f)??0,b=option(t('localFiles.folder.'+f.id)+(mine?' ('+mine+')':''),!p.root&&f.id===p.folder,()=>navigate(f.id));b.dataset.localFilesFolder=f.id;if(f.id===p.folder)dropTarget(b,'');folders.append(b);}
+   for(const f of roots){const mine=hooks.count?.(f)??0,b=option(t('localFiles.folder.'+f.id)+(mine?' ('+mine+')':''),!p.root&&f.id===parentFolder(),()=>navigate(f.id));b.dataset.localFilesFolder=f.id;if(f.id===p.folder)dropTarget(b,'');folders.append(b);}
    // A folder with expandable controls is a group of buttons. A listbox can only contain options.
    const details=p.root?null:hooks.details?.(p.folder);
    const groupedRows=Boolean(details)||rows.some(entry=>entry.preview);
@@ -679,7 +694,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
     b.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')context(e,entry);});
     if(destination)b.dataset.fileDirectory=destination;
     if(entry.directory)dropTarget(b,entry.directory);
-    if(tree&&!fixed(entry)){
+    if(tree&&!link&&!fixed(entry)){
      b.draggable=true;b.addEventListener('dragstart',e=>{if(!available()||p.busy){e.preventDefault();return;}dragged=picked(entry.id)?targets():[entry];if(dragged.some(fixed)){dragged=null;e.preventDefault();return;}e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-reframed-row','1');});
      b.addEventListener('dragend',()=>{dragged=null;});
     }
@@ -689,7 +704,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    if(p.root){
     list.setAttribute('role','group');list.setAttribute('aria-label',caption('root'));list.replaceChildren();
     const grid=node('div');Object.assign(grid.style,{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(156px,100%),1fr))',gap:'4px',padding:'6px'});
-    for(const folder of listed){
+    for(const folder of roots){
      const b=node('button',folderName(folder.id));b.type='button';b.dataset.fileShortcut=folder.id;
      b.addEventListener('click',()=>{navigate(folder.id);focusList();});grid.append(b);
     }

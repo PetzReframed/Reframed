@@ -67,7 +67,9 @@ Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pe
 
 Click **Save Draft** to keep a local copy of the selected version, its target game and its linked files. Saving a new version keeps the previous one. Only the files used by that draft come along. Temporary Test Pen changes disappear when the trial ends.
 
-Open **File > File Manager > Editor** in a running desktop game. Double-click a row or select it and choose **Open in Editor**. A saved draft opens with its linked files. An installed item opens as a copy of that file in Reframed. The editor starts with MCP stopped. Starting it lets the client see the open drafts.
+Open **File > File Manager** in a running desktop game. Choose the category shown when you saved the draft, then open **Editor**. For example, **Toyz > Editor** lists saved toy drafts and installed toys. Petz 4 Playpen wallpaper is under **Playscenes > Editor**. **Up** returns to the category.
+
+Double-click a row or select it and choose **Open in Editor**. A saved draft opens in its matching editor folder. Choose **All Drafts** to see the linked files too. An installed item opens as a copy of that file in Reframed. The editor starts with MCP stopped. Starting it lets the client see the open drafts.
 
 **Delete** removes only a saved draft. To remove a game file, use its regular File Manager category. For installed appearances, use **Restore Original** in the editor. The folder lists existing appearance overrides and tracks other installations from the editor going forward.
 
@@ -83,7 +85,8 @@ The [draft store](../../../desktop/src/editor-library.js) uses the desktop profi
 | Breed (`.cat`, `.dog`) | Adds a File Manager breed. A replacement affects all pets that use the breed. An additional breed needs a new name and an unused ID. |
 | Case skin (`.bmp`), music (`.wav`), scene (`.env`) | Adds a skin, song or custom room through the game’s file handlers. |
 | Palette or texture (`.bmp`), sounds (`.pzsound`) | Adds the file to its File Manager category. Assign it there. |
-| Pigz (`.pig`), Bunnyz (`.bunny`), toy (`.toy`), clothing (`.clo`) | Saves appearance changes against an existing template. Restart Petz to see them. Choose the appearance and **Restore Original**, then restart, to undo it. |
+| Toy (`.toy`), clothing (`.clo`) | **Install** and **Restore Original** update the shelves during play. Put away any copy already out and take it out again to see the change. |
+| Pigz (`.pig`), Bunnyz (`.bunny`) | Saves appearance changes against an existing template. Restart Petz to see them. Choose the appearance and **Restore Original**, then restart, to undo it. |
 
 To reopen a breed, toy or garment exported for Petz 5 or Reframed, extract its file and choose **Open File** in the editor. Keep the original filename. Pig and Bunny appearances work the same way. The editor checks all changes against the installed template. Supply loose textures separately through `import_asset` and link them again before a trial. File Manager handles the other files in a bundle.
 

@@ -6,7 +6,7 @@ For Petz 4, you can also open original toys (.toy), clothes (.clo) and breeds (.
 
 For a .bmp file, select **Palettes**, **Skinz** or **Wallpaper** first if available. In other folders the editor opens it as a texture.
 
-**Save Draft** keeps your work in **File Manager → Editor**. Closing the editor clears unsaved drafts.
+**Save Draft** shows where to find your work in **File Manager**. Closing the editor clears unsaved drafts.
 
 ## Ask the creator first
 
@@ -49,11 +49,12 @@ The Test Pen can try these effects without changing your settings. After install
 
 ## Reopen a draft
 
-Click **Save Draft** to keep the selected version with its linked files. Later, go to **File → File Manager → Editor**. Double-click a saved draft or an installed item to open a copy. MCP stays off until you start it.
+Click **Save Draft** to keep the selected version with its linked files. In **File → File Manager**, open the matching category and then **Editor**. Look for garments in **Clothes → Editor** and Petz 4 Playpen wallpaper in **Playscenes → Editor**. Double-click a saved draft or an installed item to open a copy. Choose **All Drafts** to see its linked files. MCP stays off until you start it.
 
 ## Export or install
 
 - **Export** saves a copy for your chosen game. Choose **Include files** to pack linked files in a ZIP.
 - **Install** adds the draft to Reframed after you confirm. Install any linked files separately.
+- Toy and clothing appearances change during play. Select an installed appearance and click **Restore Original** to undo it. If an item is already out, put it away and take it out again.
 
 The Test Pen runs Reframed. To change **Build for**, click **Stop MCP** first. Use **Copy Config** again when you reconnect.

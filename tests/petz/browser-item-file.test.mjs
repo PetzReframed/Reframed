@@ -84,6 +84,48 @@ test('Petz 4 long pants preserve edited colors in the Petz 5 slot',t=>{
  assert.equal(new TextDecoder().decode(resource.bytes),flat('Pant_Long',29));
 });
 
+test('File Manager publishes toys and clothing while the game is running',async()=>{
+ const {localFileFolder,localFileNeedsBreedTools}=await import('../../web/petz/browser-local-files-types.js');
+ for(const folder of ['toyz','clothes']){
+  assert.equal(localFileFolder(folder).live,true);
+  assert.equal(localFileFolder(folder).offer,true);
+ }
+ assert.ok(localFileNeedsBreedTools('Ball.toyz',Uint8Array.of(77,90)));
+});
+
+test('a busy game leaves a clothing replacement available to retry and keeps the previous file',async t=>{
+ const {createBrowserLocalFilesPanel}=await import('../../web/petz/browser-local-files-panel.js');
+ const {localFilesDocument,localFilesWindowView,localFilesIdle}=await import('../shared/local-files-window-dom.mjs');
+ const name='Clown Pants.clo',bytes=garmentModule(t,name,flat('Pant',19));
+ const {add}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
+ let file=null,busy=true;
+ const store={list:async()=>file?[file]:[],read:async()=>file,close(){},remove:async()=>{file=null;},
+  put:async entry=>{file={...entry,key:'clothes\\'+name.toLowerCase(),size:entry.bytes.length,id:customBreedSha256(entry.bytes)};}};
+ const game={snapshot:async()=>({pets:[],mounted:[],folders:[{id:'clothes',originals:[{name}]}],failed:[]}),
+  sync:async entry=>entry.checkItem?{verified:true}:{applied:!busy}};
+ const panel=createBrowserLocalFilesPanel({container,game:()=>game,openStore:async()=>store});
+ await panel.open({folder:'clothes'});
+ async function replace(){
+  view.upload([new File([bytes],name)]);
+  await localFilesIdle(view);
+  assert.equal(view.question()?.kind,'replace');
+  view.question().buttons[0].click();await localFilesIdle(view);
+ }
+ await replace();assert.equal(file,null);
+ busy=false;await replace();assert.ok(file);
+ const initial=file.id;
+ busy=true;changeText(bytes,'CLZ','19','29');
+ await replace();assert.equal(file.id,initial);
+ for(const retry of [false,true]){
+  busy=!retry;
+  view.row(name).click();view.button('Delete').click();
+  view.question().buttons[0].click();await localFilesIdle(view);
+  if(!retry){assert.equal(view.status().dataset.code,'busy');assert.equal(file.id,initial);}
+ }
+ assert.equal(file,null);
+ panel.close();
+});
+
 test('item import refuses broken or unrelated files before using the template library',()=>{
  assert.throws(()=>inspectItemFile('file.toy',new Uint8Array(513)),refusal('file'));
  assert.throws(()=>inspectItemFile('file.cat',new Uint8Array()),refusal('file'));
@@ -125,6 +167,7 @@ test('item imports use the original behavior with validated visual resources',{s
    assert.equal(checkLocalFile(folder,name,bytes).info.source,'Petz 5');
    return {folder,name,key:folder+'\\'+name.toLowerCase(),id:String(i),bytes,size:bytes.length};
   });
+  assert.equal(identifyLocalFile(ball+'z',custom).name,files[1].name);
   const filesystem=createBrowserRuntimeFilesystem({currentDirectory:'C:\\Petz',files:[{path:stock.path,bytes:original}]});
   const open=async()=>({records:()=>({rows:files,damaged:[]}),read:key=>files.find(f=>f.key===key),close(){}});
   const runtime=createBrowserLocalFilesRuntime({filesystem,registry,open,readSync:null,keeper:{later(){}}});
