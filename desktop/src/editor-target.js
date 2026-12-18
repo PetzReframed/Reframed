@@ -75,6 +75,7 @@ export function profile(target){
   notes.push('To edit a breed, upload an unmodified original Petz 4 .cat or .dog with upload_chunk and use import_breed_template. Verified appearance replacements are export only.');
   notes[1]='Only compatible pets can be exported. Unsupported breeds, clothing and litters are refused. Petz 5 modules, Case skins and playscenes cannot be used in Petz 4.';
  }
+ notes.push('For toys and clothing, use inspect_item_adjectives and edit_item_adjectives to match the design. Use save_draft for each finished asset to keep it in File Manager. Raw item exports omit adjective overrides.');
  return {target,game:targetNames[target],files,notes,hexOptions:hexOptions(target),limits:{drafts:32,draftBytes:32*1024*1024,chunkBytes:384*1024,uploadBytes:16*1024*1024,textureSide:256,transparentIndex:253}};
 }
 
@@ -171,6 +172,7 @@ export async function targetFile(asset,target){
  checkKind(target,asset.kind);
  if(asset.previewOnly)throw Error('Custom items are for preview only.');
  const output={name:asset.name,bytes:asset.bytes};
+ if(asset.adjectives)output.lost=['itemAdjectives'];
  if(asset.petz4||target==='petz4'&&modules.includes(asset.kind)){
   if(target!=='petz4')throw Error('Switch to Petz 4 to export this template.');
   verifyLegacyTemplate(asset);

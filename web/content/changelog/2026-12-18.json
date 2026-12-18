@@ -79,6 +79,10 @@
     {
       "type": "add",
       "message": "Test Pen close-ups can follow moving toys and pets. A connected client can lock the pen during a trial. Click Unlock Pen to take control at any time."
+    },
+    {
+      "type": "add",
+      "message": "Connected apps can save drafts in File Manager and set toy and clothing traits such as color, material and weight. Look in the Editor folder under Toyz or Clothes."
     }
   ]
 }

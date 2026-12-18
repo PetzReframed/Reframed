@@ -251,6 +251,41 @@ test('definition edits use visible palette indices and leave untouched color ali
  await assert.rejects(call('edit_asset',{kind,templateId,changes:[{...row,row:0,field:'color',value:0}]}),/reserved/);
 });
 
+test('MCP saves game adjectives with an edited garment and checks the file again on reopen',async()=>{
+ const {source,kind}=clothingFixture(),name='Blue Mittens.clo',templateId='Clothes/'+name;
+ const templates={templates:()=>[{id:templateId,name}],template:()=>source};
+ let saved;
+ const open=()=>createWorkspace({templates,application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){},
+  async saveDraft(copy){saved=copy;return 'Clothes / Editor';}});
+ const workspace=open(),call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+ const base=await call('inspect_item_adjectives',{kind,templateId});
+ assert.equal(base.defaults.color,5);
+ assert.equal(base.defaults.material,10);
+ assert.deepEqual(base.defaults.weight,{min:35,max:45});
+ const adjectives={color:2,material:8,weight:38,23:20};
+ const revision=await call('edit_item_adjectives',{kind,templateId,adjectives});
+ const original=workspace.snapshot(revision.assetId);
+ await open().restore(original);
+ for(const invalid of [{color:12},{material:-2},{weight:0.5},{2:3},{'__proto__':[]},null,{}])
+  await assert.rejects(call('edit_item_adjectives',{assetId:revision.assetId,adjectives:invalid}),/adjective/);
+ const direct=await call('edit_asset',{kind,assetId:revision.assetId,colors:[{from:35,to:78}],adjectives:{color:3}});
+ assert.deepEqual(direct.adjectives,{...adjectives,color:3});
+ assert.deepEqual(workspace.get(revision.assetId).adjectives,adjectives);
+ const {assetId}=await call('edit_asset',{kind,assetId:revision.assetId,colors:[{from:35,to:78}]});
+ assert.equal(saved,undefined);
+ assert.equal((await call('save_draft',{assetId})).location,'Clothes / Editor');
+ assert.equal(saved.assets.length,1);
+ const reopened=open(),copy=reopened.get(await reopened.restore(saved));
+ assert.deepEqual(copy.adjectives,adjectives);
+ assert.deepEqual(changedResources(copy,source).at(-1),{type:'ADJ',values:adjectives});
+ assert.deepEqual((await reopened.exportFile(copy.assetId)).lost,['itemAdjectives']);
+ saved.assets[0].adjectives={2:3};
+ await assert.rejects(open().restore(saved),/adjective/);
+ saved.assets[0].adjectives=adjectives;
+ saved.assets[0].bytes[2]^=1;
+ await assert.rejects(open().restore(saved),/intact/);
+});
+
 test('exported clothing reopens only against its installed appearance ranges',async()=>{
  const {source,kind}=clothingFixture(),name='Sweater.clo',templateId='base';
  const workspace=createWorkspace({
@@ -320,14 +355,24 @@ test('a saved clothing appearance replays against the template and restores the 
    return source;
   }
  });
- await reopen().install(staged.get(id));
+ const adjectives={color:5,material:10};
+ await reopen().install({...staged.get(id),adjectives});
+ assert.deepEqual((await reopen().appearance(templateId)).adjectives,adjectives);
  const [entry]=reopen().entries();
  assert.equal(entry.templateId,templateId);
  assert.equal(entry.edits.length,2);
  assert.ok(!('bytes' in entry));
  const overrides=await reopen().overrides();
  const [clothing]=overrides.get(templateId);
- assert.deepEqual(updates,[{folder:'clothes',name:templateId,editorAppearance:[clothing]}]);
+ assert.deepEqual(updates,[{folder:'clothes',name:templateId,editorAppearance:[clothing,{type:'ADJ',values:adjectives}]}]);
+ const previews=new Map(),registry=createNativeResourceModuleRegistry(overrides,previews),module={container:templateId};
+ assert.deepEqual(registry.itemAdjectives(module),adjectives);
+ previews.set(templateId,[]);
+ assert.equal(registry.itemAdjectives(module),undefined);
+ previews.set(templateId,new Map([['ADJ',{color:2}]]));
+ assert.deepEqual(registry.itemAdjectives(module),{color:2});
+ previews.clear();
+ assert.deepEqual(registry.itemAdjectives(module),adjectives);
  function gameReader(appearances,trial){
   const registry=createNativeResourceModuleRegistry(appearances,trial),host=registry.hostServices;
   const module={container:templateId,size:source.length,sha256:'test'};

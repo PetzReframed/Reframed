@@ -53,13 +53,13 @@ export function editorInstaller({storage,files,configuration,application},templa
   }
   return edits;
  }
- async function replay({kind,templateId,sha256,edits}){
+ async function replay({kind,templateId,sha256,edits,adjectives}){
   if(!overrideKind(kind))throw Error('Unsupported appearance.');
   const original=await templates.template(kind,templateId);
   if(await assetHash(original)!==sha256)throw Error('The installed template changed. Rebuild this appearance.');
   const bytes=original.slice();
   for(const [offset,values] of edits)bytes.set(values,offset);
-  return {bytes,resources:changedResources({kind,templateId,bytes},original)};
+  return {bytes,adjectives,resources:changedResources({kind,templateId,bytes,adjectives},original)};
  }
  async function appearance(id){
   const entry=entries().find(row=>row.templateId===id);
@@ -87,7 +87,7 @@ export function editorInstaller({storage,files,configuration,application},templa
    const original=await templates.template(kind,templateId);
    const resources=changedResources(asset,original);
    const sha256=await assetHash(original),previous=entries();
-   const entry={kind,templateId,sha256,edits:differences(original,bytes)};
+   const entry={kind,templateId,sha256,edits:differences(original,bytes),adjectives:asset.adjectives};
    save([...previous.filter(row=>row.templateId!==templateId),entry]);
    if(await publish(entry,resources,previous))return 'Appearance saved. Take the item out again to see the change.';
    return 'Appearance saved. Restart Petz to apply it.';

@@ -267,6 +267,10 @@ let customBreeds=uiConfiguration?.customBreedsActive===true?await import('./nati
  const lastError=filesystem?.lastError??{value:0},heap=createNativeRuntimeMemory({allocateBytes:allocateNativeAutomaticBytes,lastError}),exits=[],world={...heap.hostServices,nativeCatSoundFallback:createNativeCatSoundFallback(breeds),...createPetPortraitStorageBridge(bindNativePetPortraitCoverage),nativeRuntimeMemory:heap,enablePrimaryActions:true,...createBrowserSystemTime({now:unixMilliseconds}).hostServices,stackCommands:payload.commands,...providers.case.hostServices,registerNativeExitHandler:fn=>exits.push(fn),getNativePetSaveStackBytes:n=>automaticBytes(n),getNativeRuntimeCatalogStackBytes:n=>automaticBytes(n),getNativeLoadInfoStackBytes:n=>automaticBytes(n),stricmp:(a,b)=>{const str=x=>typeof x==='string'?x:String.fromCharCode(...x.subarray(0,x.indexOf(0)));const x=str(a).toLowerCase(),y=str(b).toLowerCase();return x<y?-1:x>y?1:0;}};
  const hexSettings=createBrowserHexSettings({storage:optionStorage,palettes:()=>customBreeds?.snapshot().palettes??[]});world.nativeHexOptions=hexSettings.options;world.nativeHexForPet=hexSettings.forPet;
  if(uiConfiguration?.desktopScreenSaver!==undefined)world.requestDesktopScreenSaver=action=>{if(uiConfiguration.desktopScreenSaver===true)onOptionsRequest?.('screensaver-'+action);};
+ if(editorEnabled){
+  const {itemAdjectiveRows}=await import('./browser-item-file.js');
+  world.editorItemAdjectives=module=>itemAdjectiveRows(module?.container,registry.itemAdjectives(module));
+ }
  if(uiConfiguration.restoredRoomSet){
   const {installRestoredRoomSet}=await import('./native-texture-resources.js');
   await installRestoredRoomSet(registry,uiConfiguration.restoredRoomSet);

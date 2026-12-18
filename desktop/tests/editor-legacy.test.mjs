@@ -92,10 +92,21 @@ test('a verified original toy and garment stay exportable after a one-pixel film
    uploadId=result.uploadId;
   }
   if(dir==='Toyz'){
-   const preview=await call('import_asset',{kind:'toy',name,uploadId});
+   const preview=await call('import_asset',{kind:'toy',name,uploadId,adjectives:{color:5,material:9}});
+   assert.deepEqual(preview.adjectives,{color:5,material:9});
    assert.equal(preview.liveTrial,true);
    const {assetId}=preview;
-   assert.throws(()=>workspace.snapshot(assetId),/preview only/);
+   const game=await call('inspect_item_adjectives',{assetId});
+   assert.deepEqual(game.defaults.weight,{min:20,max:30});
+   assert.equal(game.effective.color,5);
+   const saved=workspace.snapshot(assetId);
+   const reopened=createWorkspace({templates:{palette},pen:{clear(){}},trial:{stop(){}},change(){}});
+   const id=await reopened.restore(saved);
+   assert.equal(reopened.get(id).previewOnly,true);
+   assert.deepEqual(reopened.get(id).adjectives,preview.adjectives);
+   await assert.rejects(reopened.exportFile(id),/preview only/);
+   saved.assets[0].templateId='Toyz/Soccer Ball.toy';
+   await assert.rejects(createWorkspace({templates:{},change(){}}).restore(saved),/identity/);
    await assert.rejects(call('export_asset',{assetId}),/preview only/);
    await assert.rejects(call('export_bundle',{assetIds:[assetId]}),/preview only/);
    await assert.rejects(call('request_install',{assetId}),/export only/);
@@ -114,7 +125,10 @@ test('a verified original toy and garment stay exportable after a one-pixel film
   const pixels=Buffer.from(info.pixels,'base64');
   pixels[0]^=1;
   const edit=await call('edit_filmstrip',{assetId,resource,frame,pixels:pixels.toString('base64')});
-  const file=await workspace.exportFile(edit.assetId);
+  const traits=await call('edit_item_adjectives',{assetId:edit.assetId,adjectives:{color:5}});
+  const file=await workspace.exportFile(traits.assetId);
+  assert.deepEqual(file.lost,['itemAdjectives']);
+  assert.equal((await call('inspect_item_adjectives',{assetId:traits.assetId})).effective.color,5);
   assert.equal(file.name,name);
   assert.equal(file.bytes.filter((byte,i)=>byte!==bytes[i]).length,1);
   await assert.rejects(call('request_install',{assetId:edit.assetId}),/export only/);

@@ -105,7 +105,7 @@ export function previewToy(name,bytes){
  return {kind:'toy',name,bytes,petz4,templateId,previewOnly:true};
 }
 
-export async function appearanceDraft(context,name,bytes){
+export async function appearanceDraft(context,name,bytes,adjectives){
  if(context.target==='petz4')throw Error('Choose Reframed or Petz 5 to reopen a saved appearance.');
  const leaf=name.toLowerCase();
  const hosted=PETZ_HOSTED_SPECIES.find(row=>[row.original,row.breed+row.extension].some(file=>file.toLowerCase()===leaf));
@@ -115,7 +115,7 @@ export async function appearanceDraft(context,name,bytes){
  const file=hosted?hosted.breed+hosted.extension:name;
  const template=(await context.templates(kind)).find(row=>row.name.toLowerCase()===file.toLowerCase());
  if(!template)throw Error('Use the original template filename.');
- const asset={kind,name:template.name,templateId:template.id,bytes};
+ const asset={kind,name:template.name,templateId:template.id,bytes,...(adjectives?{adjectives}:{})};
  // Derive every editable range from the installed original before staging.
  changedResources(asset,await context.template(kind,template.id));
  return asset;

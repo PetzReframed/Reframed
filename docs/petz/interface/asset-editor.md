@@ -65,6 +65,8 @@ Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pe
 
 ### Save and reopen a draft
 
+A connected client can call `save_draft` with the finished `assetId`. The reply gives the File Manager location after the write completes. Each call creates a separate copy. The client can save open drafts but cannot list private saves or approve installation. A recognized custom toy saved for the Test Pen stays preview-only when reopened.
+
 Click **Save Draft** to keep a local copy of the selected version, its target game and its linked files. Saving a new version keeps the previous one. Only the files used by that draft come along. Temporary Test Pen changes disappear when the trial ends.
 
 Open **File > File Manager** in a running desktop game. Choose the category shown when you saved the draft, then open **Editor**. For example, **Toyz > Editor** lists saved toy drafts and installed toys. Petz 4 Playpen wallpaper is under **Playscenes > Editor**. **Up** returns to the category.
@@ -74,6 +76,14 @@ Double-click a row or select it and choose **Open in Editor**. A saved draft ope
 **Delete** removes only a saved draft. To remove a game file, use its regular File Manager category. For installed appearances, use **Restore Original** in the editor. The folder lists existing appearance overrides and tracks other installations from the editor going forward.
 
 The [draft store](../../../desktop/src/editor-library.js) uses the desktop profile’s IndexedDB. Drafts stay outside the game’s mounted folders and game backups. Use **Export** to keep a separate copy.
+
+### Toy and clothing adjectives
+
+Petz uses numbered properties called adjectives to describe an item to the game. They are separate from its pixels and palette. Use `inspect_item_adjectives` with an `assetId`, or with a stock `templateId` and `kind` of `toy` or `clothes`. The reply separates Reframed defaults, overrides and effective values. A range means the game picks a value when it creates each item. Unmapped defaults are unknown. Category (2) is read-only.
+
+Pass an `adjectives` object when importing or editing an item. For an existing draft, `edit_item_adjectives` creates a new revision. For example, `{"assetId":"draft-1","adjectives":{"color":5,"material":9}}` describes blue rubber. This sets color (6) and material (7) while leaving weight (8) and other fields alone. Other editable scores use the numeric keys returned in `fields`. Use the returned ID for the trial and `save_draft`.
+
+The Test Pen and approved Reframed appearances apply these values when creating an item. Existing saved items keep their previous values. The [draft store](../../../desktop/src/editor-library.js) retains the overrides. Original game modules initialize adjectives in program code. Raw exports preserve that code and report `itemAdjectives` in `lost` when overrides are omitted.
 
 ### Export and install
 
@@ -111,7 +121,8 @@ Use `tools/list` for the argument schemas. Use the returned `assetId` for a draf
 | Extract, draw or edit a bitmap texture | `extract_bitmap`, `inspect_texture`, `create_texture`, `edit_texture` |
 | Make a song or assemble a voice | `inspect_voice_template`, `create_music`, `create_sound_pack`, `inspect_sound_pack` |
 | Edit a Case skin or build a custom room | `inspect_skin`, `create_skin`, `create_playscene`, `inspect_playscene` |
-| Inspect drafts, check their bytes and request player review | `list_drafts`, `validate_asset`, `request_install`, `discard_draft` |
+| Read or edit game traits for toys and garments | `inspect_item_adjectives`, `edit_item_adjectives` |
+| Inspect and save drafts, check their bytes and request player review | `list_drafts`, `save_draft`, `validate_asset`, `request_install`, `discard_draft` |
 | Arrange previews and read the pen image | `pen_place`, `pen_view`, `pen_clear` |
 | Start a game trial, inspect its frame and stop it | `pen_run`, `pen_watch`, `pen_end` |
 

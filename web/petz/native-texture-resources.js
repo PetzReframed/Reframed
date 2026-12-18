@@ -206,6 +206,14 @@ export function createNativeResourceModuleRegistry(appearanceOverrides,trialOver
   });
   const registry = Object.freeze({
     hostServices,
+    itemAdjectives(module) {
+      const container=module?.container;
+      if(!container)return;
+      const trial=trialOverrides?.has(container);
+      if(!trial&&records.get(module)?.itemInstalled)return;
+      const rows=(trial?trialOverrides:appearanceOverrides)?.get(container);
+      return rows instanceof Map?rows.get('ADJ'):rows?.find(row=>row.type==='ADJ')?.values;
+    },
     restoredRoomModule(name) {
       const container = state.profile === "restored" && state.restoredNames?.get(name);
       return modules.get(container) ?? null;

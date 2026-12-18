@@ -8,6 +8,7 @@ export const PEN_SIZE=Object.freeze({width:640,height:400});
 export async function trialConfiguration(pet,toy,templates,support=[],items=[],hexOptions){
  const files=[],names=new Set(),assetOverrides=new Map();
  const toyFile=toy&&(toy.petz4||toy.previewOnly)?{name:toy.name,bytes:toy.bytes.slice()}:undefined;
+ if(toyFile&&toy.adjectives)toyFile.adjectives={...toy.adjectives};
  for(const asset of toy&&!toy.stock&&!toyFile?[toy,...support]:support){
   if(asset.petz4)throw Error('Petz 4 templates are for export only.');
   const {kind,name,templateId,bytes}=asset;

@@ -14,7 +14,7 @@ Use your own work or the built-in game assets. Get the creator's explicit permis
 
 Your AI app can choose from built-in breeds. To share a custom breed, use **Open File** to open its .cat or .dog file with Reframed or Petz 5 selected. Installing a breed in File Manager alone does not share it.
 
-Your AI app can read open drafts and may send files and previews to its provider. Petz has no built-in AI model and does not train on your files. Results depend on the model you connect.
+Your AI app can read open drafts, save local copies in File Manager and send files and previews to its provider. Petz has no built-in AI model and does not train on your files. Results depend on the model you connect.
 
 ## Connect your AI app
 
@@ -49,6 +49,10 @@ Ask your AI app to “Make a sea-green palette, use it to make a scale texture w
 The Test Pen can try these effects without changing your settings. After installing, select the pet in **File Manager → Petz** to turn on **Enable Transparency** or **Textured Irises**. The original games may need a patch for these effects and custom palettes.
 
 ## Reopen a draft
+
+Ask your connected app to save a finished draft with `save_draft`. Each save makes a separate copy. It stays out of the game until you approve installation. Custom toys opened for a Test Pen preview stay preview-only.
+
+The app can set a toy or garment’s game traits, including color, material and weight, separately from its artwork. **Save Draft** keeps these changes. They apply to new items in the Test Pen and to approved Reframed appearances. A .toy or .clo export keeps the original game traits.
 
 Click **Save Draft** to keep the selected version with its linked files. In **File → File Manager**, open the matching category and then **Editor**. Look for garments in **Clothes → Editor** and Petz 4 Playpen wallpaper in **Playscenes → Editor**. Double-click a saved draft or an installed item to open a copy. Choose **All Drafts** to see its linked files. MCP stays off until you start it.
 

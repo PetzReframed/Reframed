@@ -14,6 +14,7 @@ import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {checkLocalFile,localFileName} from '../../web/petz/browser-local-files-types.js';
 import {paletteFileName,readPaletteFile} from '../../web/shared/browser-palette-file.js';
 import {rgb,makePalette,inspectPalette,makeTexture,inspectTexture,textureData,bitmapDetails,extractBitmap,replayBitmap,replaceBitmap} from './editor-bitmaps.js';
+import {checkedItemAdjectives} from '../../web/petz/browser-item-file.js';
 
 const spriteKinds=['toy','clothes'];
 const modules=['cat','dog','pig','bunny',...spriteKinds];
@@ -376,7 +377,7 @@ async function editModule(context,template,{colors=[],changes=[],bitmaps=[],text
  const relinked=Object.entries(textureDrafts).some(([key,id])=>template.textureDrafts?.[key]!==id);
  requireValue(relinked||bytes.length!==template.bytes.length||bytes.some((value,index)=>template.bytes[index]!==value),'No editable value changed. Inspect the template for colors and fields.');
  if(breed)inspectCustomBreedFile(name,bytes);
- return {kind,name,bytes,...(Object.keys(textureDrafts).length?{textureDrafts}:{})};
+ return {kind,name,bytes,...(template.adjectives?{adjectives:template.adjectives}:{}),...(Object.keys(textureDrafts).length?{textureDrafts}:{})};
 }
 
 export function inspectAsset(asset,{resource,section:requested,start=0}={}){
@@ -497,6 +498,7 @@ function replayResources(asset,templateBytes){
   requireValue(equal(dest,candidate),'Only supported appearance fields, bitmap and sprite pixels can change.');
   result.push({type,name,language,bytes:dest.slice()});
  }
+ if(!petz4&&asset.adjectives!==undefined)result.push({type:'ADJ',values:checkedItemAdjectives(kind,asset.adjectives)});
  requireValue(result.length&&equal(clean,bytes),'The original template and all other resources must be intact.');
  return result;
 }
@@ -652,7 +654,7 @@ function editToy(input,frames){
  }
  const bytes=new Uint8Array(input.bytes);
  for(const [row,edits] of groups)editToySprite(slice(bytes,row),edits);
- return {kind:input.kind,name:input.name,bytes,...(input.textureDrafts?{textureDrafts:input.textureDrafts}:{})};
+ return {kind:input.kind,name:input.name,bytes,...(input.adjectives?{adjectives:input.adjectives}:{}),...(input.textureDrafts?{textureDrafts:input.textureDrafts}:{})};
 }
 
 export function createAssetTools(context){

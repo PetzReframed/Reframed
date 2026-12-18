@@ -254,14 +254,19 @@ function openEditor(env,templates,installer,library,snapshot){
   choose.accept=workspace.accept;
   choose.click();
  });
+ const canSave=asset=>asset&&(!asset.previewOnly||asset.liveTrial);
+ async function saveCopy(snapshot){
+  await library.save(snapshot);
+  const saved=snapshot.assets.at(-1),location=list.location(saved.kind);
+  report('Saved '+saved.name+' in '+location+'.');
+  return location;
+ }
  const saveDraft=button(files,'Save Draft',async()=>{
   const snapshot=workspace.snapshot(list.value);
   saveDraft.disabled=true;
   try{
-   await library.save(snapshot);
-   const saved=snapshot.assets.at(-1);
-   report('Saved '+saved.name+' in '+list.location(saved.kind)+'.');
-  }finally{saveDraft.disabled=!list.value||!!workspace.get(list.value).previewOnly;}
+   await saveCopy(snapshot);
+  }finally{saveDraft.disabled=!list.value||!canSave(workspace.get(list.value));}
  });
  const discard=button(files,'Discard',()=>workspace.drop(list.value));
  const scene=element(body,'section');
@@ -399,9 +404,9 @@ function openEditor(env,templates,installer,library,snapshot){
   view.hidden=live;
   showZoom();
   background.disabled=live;
-  saveDraft.disabled=!asset||!!asset.previewOnly;
+  saveDraft.disabled=!canSave(asset);
   discard.disabled=!asset;
-  save.disabled=live||saveDraft.disabled;
+  save.disabled=live||saveDraft.disabled||!!asset.previewOnly;
   keep.disabled=save.disabled||asset.petz4===true||asset.kind==='wallpaper';
  }
  const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on,lockInput=false){
@@ -432,7 +437,9 @@ function openEditor(env,templates,installer,library,snapshot){
  bottom.classList.add('footer');
  async function exportDraft(asset,pack){
   const file=await (pack?workspace.exportBundle(asset.assetId):workspace.exportFile(asset.assetId));
-  if(file.lost?.length&&!window.confirm('Petz 4 cannot store mini-game scores. Export a copy without them?'))return;
+  const lost=file.lost?.map(item=>item.code??item)??[];
+  if(lost.includes('itemAdjectives')&&!window.confirm('Item files omit adjective changes. Save Draft keeps them. Export the artwork anyway?'))return;
+  if(lost.some(code=>code!=='itemAdjectives')&&!window.confirm('Petz 4 cannot store mini-game scores. Export a copy without them?'))return;
   env.download(file);
  }
  const save=button(bottom,'Export…',async()=>{
@@ -461,6 +468,8 @@ function openEditor(env,templates,installer,library,snapshot){
    ['cat','dog'].includes(asset.kind)?'Install this breed in File Manager. A replacement will affect every pet that uses that breed.':
    'Keep this draft in File Manager. Existing files with the same name will be left alone.';
   element(prompt,'p',action);
+  if(asset.adjectives)element(prompt,'p','New items will use '+Object.entries(asset.adjectives)
+   .map(([key,value])=>(/^\d+$/.test(key)?'adjective '+key:key)+' = '+value).join(', ')+'.');
   if(dependencies.length)element(prompt,'p','Install these linked files separately for this appearance or voice to work. '+dependencies.map(item=>item.name).join(', '));
   const buttons=bar(prompt);
   button(buttons,'Install',async()=>{
@@ -514,7 +523,7 @@ function openEditor(env,templates,installer,library,snapshot){
  }
  helpArea.addEventListener('click',afterHelp);
  let credentials,playing,audioURL;
- const workspace=createWorkspace({templates,pen,trial,application:env.application,change(event,id){
+ const workspace=createWorkspace({templates,pen,trial,saveDraft:saveCopy,application:env.application,change(event,id){
   showZoom();
   if(event==='added')list.add(workspace.get(id));
   if(event==='removed'){
@@ -581,7 +590,7 @@ function openEditor(env,templates,installer,library,snapshot){
   element(body,'p',"Use your own work or the built-in game assets. Before using someone else's pet, breed, artwork, sound or other creation with generative AI, get their explicit permission for that use.");
   element(body,'p',"A public download or a credit isn't permission. If you're unsure, leave the file out.");
   element(body,'b','What your AI app can see');
-  element(body,'p','Your AI app can read open drafts and may send files and previews to its provider. Check your draft list before connecting.');
+  element(body,'p','Your AI app can read open drafts, save copies in File Manager and send files and previews to its provider. Check your draft list before connecting. You approve installations.');
   element(body,'b','What affects the results');
   element(body,'p','The editor uses Petz game data. It has no built-in AI model and does not train on your files. Results depend on the AI model you connect.');
   const choices=element(prompt,'div',undefined,'choices');
@@ -619,7 +628,7 @@ function openEditor(env,templates,installer,library,snapshot){
     await Promise.all([server.stop(),trial.stop()]);
     report('MCP stopped. The previous token has expired.');
    }else{
-    const terms='petz.editor.mcpTerms',version='1';
+    const terms='petz.editor.mcpTerms',version='2';
     const approval=env.storage?.getItem(terms)===version?'saved':await askMcpTerms();
     if(!approval||closing||!win.open)return;
     const info=await server.start();

@@ -7,6 +7,32 @@ import {filmstripSprite,validateToySprite} from './browser-item-sprites.js';
 import {isNativeResourceName,validateNativeResourceBitmap} from './native-resource-inspection.js';
 import {localFileNameWith} from '../shared/browser-local-files-core.js';
 
+// Only data fields set by item initializers can be overridden. Keep the
+// sprite class, toy category, identity and state under game control.
+export const itemAdjectiveFields=Object.freeze({
+ color:6,material:7,weight:8,9:9,10:10,11:11,12:12,14:14,19:19,20:20,
+ 22:22,23:23,24:24,25:25,26:26,27:27,32:32,34:34,35:35,36:36
+});
+export function itemAdjectiveRange(key){
+ return key==='color'?[-1,11]:key==='material'?[-1,26]:[0,100];
+}
+export function checkedItemAdjectives(kind,values){
+ if(!['toy','clothes'].includes(kind)||!values||Object.getPrototypeOf(values)!==Object.prototype||!Object.keys(values).length)
+  throw Error('Supply toy or clothing adjectives.');
+ for(const [key,value] of Object.entries(values)){
+  const [min,max]=itemAdjectiveRange(key);
+  if(!Object.hasOwn(itemAdjectiveFields,key)||!Number.isInteger(value)||value<min||value>max)
+   throw Error('Invalid item adjective '+key+'.');
+ }
+ return {...values};
+}
+
+export function itemAdjectiveRows(container,values){
+ if(values===undefined)return [];
+ const kind=container.startsWith('Clothes/')?'clothes':'toy';
+ return Object.entries(checkedItemAdjectives(kind,values)).map(([key,value])=>[itemAdjectiveFields[key],value]);
+}
+
 const stock=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>!row.petz4);
 const lower=value=>value.toLowerCase();
 const same=(a,b)=>lower(a)===lower(b);

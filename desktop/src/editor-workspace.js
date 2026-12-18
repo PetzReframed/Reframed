@@ -13,7 +13,7 @@ import {breedsForTarget,checkKind,forTarget,hexSetup,petOutput,profile,retailVoi
 import {appearanceDraft,bundle,createTransfers,petDraft,previewToy,transferTools} from './editor-transfer.js';
 import {petPictures,portraitTools} from './editor-portrait.js';
 import {assetHash,overrideKind} from './editor-install.js';
-import {inspectItemFile,ItemFileError} from '../../web/petz/browser-item-file.js';
+import {inspectItemFile,ItemFileError,checkedItemAdjectives,itemAdjectiveFields,itemAdjectiveRange} from '../../web/petz/browser-item-file.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {copyTrialHexOptions} from '../../web/petz/browser-asset-trial-files.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
@@ -26,7 +26,13 @@ const paletteChoice={anyOf:[assetId,{const:'original'}]};
 const tool=(name,description,properties={},required=[])=>({
  name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
+const itemSelector={assetId,kind:{type:'string',enum:['toy','clothes']},templateId:{type:'string',maxLength:128}};
+const adjectives={type:'object',minProperties:1,additionalProperties:false,
+ properties:Object.fromEntries(Object.keys(itemAdjectiveFields).map(key=>[key,integer(...itemAdjectiveRange(key))]))};
 const penTools=[
+ tool('inspect_item_adjectives','Read Reframed default game traits and staged overrides. Choose assetId or a stock templateId and kind. Random values show their range or choices. A missing default is unknown.',itemSelector),
+ tool('edit_item_adjectives','Stage a new toy or garment revision with game traits matching the artwork. Choose assetId or a stock templateId and kind. Supply adjectives such as {"color":5,"material":9} for blue rubber. Omitted fields keep their values. Use save_draft to keep these in File Manager. Raw .toy and .clo exports omit overrides.',{...itemSelector,adjectives},['adjectives']),
+ tool('save_draft','Keep the finished asset and its linked drafts in File Manager under its category > Editor. Each call saves a new local copy. This does not install or export it.',{assetId},['assetId']),
  tool('list_drafts','List editable copies in this workbench and their positions. Installed files and player saves are private.'),
  tool('validate_asset','Check the draft and linked files for the selected game. Returns the main file size, format and SHA-256.',{assetId},['assetId']),
  tool('pen_place','Place or move a still preview in a 640 by 400 test pen. For a live toy use pen_run with its assetId. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. For filmstrips pass resource from inspect_filmstrip and frame without a sequence. Breed icons are static. Returns the resulting PNG.',{
@@ -54,7 +60,28 @@ const penTools=[
  tool('request_install','Select a verified draft for player review. Only the player can click Install. Review linked files separately. No files are written by this call.',{assetId},['assetId'])
 ];
 const text=value=>({type:'text',text:JSON.stringify(value)});
-const describe=({assetId,kind,name,bytes,templateId,transparentIndex,liveTrial})=>({assetId,kind,name,size:bytes.length,templateId,transparentIndex,liveTrial});
+const describe=({assetId,kind,name,bytes,templateId,transparentIndex,liveTrial,adjectives})=>({assetId,kind,name,size:bytes.length,templateId,transparentIndex,liveTrial,adjectives});
+
+async function itemDefaults(asset){
+ const {kind,name}=asset,container=asset.templateId??(kind==='toy'?'Toyz/':'Clothes/')+name;
+ let rows;
+ if(kind==='clothes'){
+  const {NATIVE_GARMENT_MODULES}=await import('../../web/petz/native-garment-factory.js');
+  const garment=NATIVE_GARMENT_MODULES.find(row=>row.container===container);
+  if(garment){
+   const {garmentAdjectiveRows}=await import('../../web/petz/native-garment-sprite.js');
+   rows=garmentAdjectiveRows(garment.six,garment.seven);
+  }
+ }else{
+  const {ballAdjectiveRows}=await import('../../web/petz/native-adoption-ball-initialization.js');
+  const {starterAdjectiveRows}=await import('../../web/petz/native-adoption-starter-toy-initialization.js');
+  rows=ballAdjectiveRows(container)??starterAdjectiveRows(container);
+ }
+ if(!rows)return null;
+ const names={2:'category',6:'color',7:'material',8:'weight'};
+ return Object.fromEntries(rows.map(([index,value,count])=>[names[index]??index,
+  count?{min:value,max:value+count-1}:Array.isArray(value)?{choices:value}:value]));
+}
 
 // A readable Case picture alone does not identify a playable toy.
 function registerDraft(drafts,item){
@@ -65,6 +92,7 @@ function registerDraft(drafts,item){
    catch(error){if(!(error instanceof ItemFileError))throw error;}
   }
   item.liveTrial=!!trialToy(template);
+  if(item.previewOnly&&item.liveTrial)item.templateId=template;
  }
  drafts.set(item.assetId,item);
 }
@@ -96,7 +124,7 @@ function draftSize(items){
 
 // Reopen saved data through the same readers as new uploads. In particular,
 // never trust a persisted template ID or a flag claiming a verified program.
-async function reopen({kind,name,bytes,legacyOriginal},target,templates){
+async function reopen({kind,name,bytes,legacyOriginal,adjectives},target,templates){
  checkKind(target,kind);
  if(typeof name!=='string'||!name)throw Error('Invalid saved draft name.');
  const asset={kind,name,bytes};
@@ -106,7 +134,7 @@ async function reopen({kind,name,bytes,legacyOriginal},target,templates){
  }
  if(moduleKind(kind)){
   if(target==='petz4')return reopenLegacyAsset({kind,bytes,legacyOriginal});
-  return appearanceDraft({...templates,target},name,bytes);
+  return appearanceDraft({...templates,target},name,bytes,adjectives);
  }
  if(kind==='sound'){
   checkLocalFile('sounds',name,bytes);
@@ -127,7 +155,7 @@ function checkTextureNames(files){
   throw Error('Each linked texture revision must have a distinct filename.');
 }
 
-export function createWorkspace({application,templates,pen,trial,change}){
+export function createWorkspace({application,templates,pen,trial,change,saveDraft}){
  const drafts=new Map(),positions=new Map(),transfers=createTransfers();
  const centeredPet={x:320,y:352,size:234};
  let target='reframed';
@@ -176,13 +204,17 @@ export function createWorkspace({application,templates,pen,trial,change}){
   change('added',item.assetId);
   return describe(item);
  }
- // The player saves one draft. Its dependencies were staged earlier, so
+ // Save one draft. Its dependencies were staged earlier, so
  // insertion order puts them before their users even after newer edits.
  function snapshot(id){
   const selected=new Set([get(id)]);
   for(const item of selected){
    checkKind(target,item.kind);
-   if(item.previewOnly)throw Error('Custom items are for preview only.');
+   if(item.previewOnly){
+    if(item.kind!=='toy'||!item.liveTrial)throw Error('Custom filmstrips are for preview only.');
+    previewToy(item.name,item.bytes);
+    continue;
+   }
    if(item.petz4)verifyLegacyTemplate(item);
    if(moduleKind(item.kind)&&!!item.petz4!==(target==='petz4'))throw Error('Choose the correct game for this template.');
    if(item.kind==='pet')petOutput(item.bytes,target);
@@ -192,7 +224,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   const assets=[...drafts.values()].filter(item=>selected.has(item)).map(item=>{
    // A typed array can share a buffer with bytes outside the selected file.
    // Only copy the view, even when the storage layer clones entire buffers.
-   const {bytes,...metadata}=item,original=item.petz4&&legacyOriginal(item);
+   const {bytes,...metadata}=item,original=item.petz4&&!item.previewOnly&&legacyOriginal(item);
    const copy={...structuredClone(metadata),bytes:new Uint8Array(bytes)};
    if(original&&original!==bytes)copy.legacyOriginal=new Uint8Array(original);
    return copy;
@@ -221,7 +253,12 @@ export function createWorkspace({application,templates,pen,trial,change}){
    const original=saved.legacyOriginal;
    if(original!==undefined&&(!(original instanceof Uint8Array)||game!=='petz4'||!moduleKind(kind)||
       original.length!==bytes.length||(size+=original.length)>limits.draftBytes))throw Error('Invalid saved Petz 4 original.');
-   const asset=await reopen({kind,name,bytes:new Uint8Array(bytes),legacyOriginal:original&&new Uint8Array(original)},game,templates);
+   checkKind(game,kind);
+   if(saved.previewOnly&&(kind!=='toy'||original||saved.textureDrafts))throw Error('Invalid saved preview.');
+   const adjectives=saved.adjectives===undefined?undefined:checkedItemAdjectives(kind,saved.adjectives);
+   const asset=saved.previewOnly?previewToy(name,new Uint8Array(bytes)):
+    await reopen({kind,name,bytes:new Uint8Array(bytes),legacyOriginal:original&&new Uint8Array(original),adjectives},game,templates);
+   if(adjectives)asset.adjectives=adjectives;
    if(asset.kind!==kind||asset.name!==name||asset.templateId!==saved.templateId||!!asset.petz4!==!!saved.petz4)
     throw Error('Saved draft identity does not match its file.');
    asset.assetId='draft-'+(start+pending.size+1);
@@ -269,9 +306,17 @@ export function createWorkspace({application,templates,pen,trial,change}){
  const pet=createPetTools(context);
  const groups=[createPetTools,createAssetTools,createSoundTools,createExtraTools,createOutfitTools,createTraitTools].map(create=>({create,tools:create(context).tools}));
  const catalog=[tool('editor_target','Read the selected game and compatibility limits.'),...groups.flatMap(group=>group.tools),...portraitTools,...transferTools,...penTools];
- const tools=forTarget(catalog,target);
+ // Keep the game metadata separate from the artwork codecs. The same
+ // optional fields can accompany a new import or an edit of an older draft.
+ const toolsFor=game=>forTarget(catalog,game).map(entry=>{
+  if(!['edit_asset','edit_filmstrip','edit_toy_sprites','import_item_template','import_appearance','import_asset'].includes(entry.name))return entry;
+  const schema=entry.inputSchema;
+  return {...entry,description:entry.description+' For toys and clothing, set adjectives to match the design. Save finished work with save_draft.',
+   inputSchema:{...schema,properties:{...schema.properties,adjectives}}};
+ });
+ const tools=toolsFor(target);
  function setTarget(value){
-  const next=forTarget(catalog,value);
+  const next=toolsFor(value);
   tools.splice(0,tools.length,...next);
   target=value;
  }
@@ -344,15 +389,47 @@ export function createWorkspace({application,templates,pen,trial,change}){
   }
   const group=groups.find(group=>group.tools.some(tool=>tool.name===name));
   // A late response from a stopped client must not publish a new draft.
-  const session={...context,stage:asset=>{abortIfClosed(signal);return stage(asset);}};
-  if(transferTools.some(tool=>tool.name===name))return {content:[text(await transfers.call(name,args,session))]};
+  const {adjectives:values,...artwork}=args;
+  const session={...context,stage:asset=>{
+   abortIfClosed(signal);
+   if(values===undefined)return stage(asset);
+   return stage({...asset,adjectives:{...asset.adjectives,...checkedItemAdjectives(asset.kind,values)}});
+  }};
+  if(transferTools.some(tool=>tool.name===name))return {content:[text(await transfers.call(name,artwork,session))]};
   if(portraitTools.some(tool=>tool.name===name))return petPictures(name,args,session,pet,signal);
   if(group){
-   const result=await group.create(session).call(name,args);
+   const result=await group.create(session).call(name,artwork);
+   if(values!==undefined&&result.assetId)result.adjectives=get(result.assetId).adjectives;
    if(name==='pet_breeds')result.breeds=breedsForTarget(result.breeds,target);
    return {content:[text(result)]};
   }
   const {assetId:id}=args;
+  if(name==='inspect_item_adjectives'||name==='edit_item_adjectives'){
+   const {templateId,kind='toy'}=args;
+   if((id===undefined)===(templateId===undefined))throw Error('Choose one assetId or templateId.');
+   let item;
+   if(id!==undefined)item=get(id,args.kind);
+   else{
+    if(target==='petz4')throw Error('Import a Petz 4 template and choose its assetId.');
+    const row=(await templates.templates(kind)).find(row=>row.id===templateId);
+    if(!row)throw Error('Unknown item template.');
+    item={kind,templateId,name:row.name,bytes:await templates.template(kind,templateId)};
+   }
+   if(!['toy','clothes'].includes(item.kind))throw Error('Choose a toy or garment.');
+   if(name==='inspect_item_adjectives'){
+    const defaults=await itemDefaults(item);
+    return {content:[text({kind:item.kind,name:item.name,fields:itemAdjectiveFields,defaults,overrides:item.adjectives??{},
+     effective:{...defaults,...item.adjectives},rawExportIncludesOverrides:false})]};
+   }
+   if(values===undefined)throw Error('Supply item adjectives.');
+   return {content:[text(session.stage(item))]};
+  }
+  if(name==='save_draft'){
+   if(!saveDraft)throw Error('File Manager is unavailable.');
+   const copy=snapshot(id);
+   const location=await saveDraft(copy);
+   return {content:[text({assetId:id,saved:true,location,target:copy.target,files:copy.assets.length})]};
+  }
   if(name==='pen_run'){
    const {toyId,toyTemplateId,supportIds=[],lockInput=false}=args;
    if(typeof lockInput!=='boolean')throw Error('Expected a boolean for lockInput.');

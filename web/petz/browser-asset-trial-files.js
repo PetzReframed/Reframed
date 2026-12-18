@@ -1,3 +1,4 @@
+import {checkedItemAdjectives} from './browser-item-file.js';
 import {browserStorageName} from '../shared/browser-storage-filename.js';
 import {browserHexActorKey,browserHexPetKey,browserHexPetState} from './browser-hex-pets.js';
 import {createBrowserPetSounds,readBrowserPetSoundFolder} from './browser-pet-sounds.js';
@@ -220,7 +221,9 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
   if(info.kind!=='toy')throw Error('Choose a toy file.');
   toy=info.templateId;
   assetOverrides=new Map(assetOverrides);
-  assetOverrides.set(toy,new Map(resources.map(row=>[row.type+':'+row.name.toUpperCase(),row.bytes])));
+  const overrides=new Map(resources.map(row=>[row.type+':'+row.name.toUpperCase(),row.bytes]));
+  if(toyFile.adjectives!==undefined)overrides.set('ADJ',checkedItemAdjectives('toy',toyFile.adjectives));
+  assetOverrides.set(toy,overrides);
  }
  const items=copyItemPalettes(assetTrial.itemPalettes,bytes,toy);
  const hexOptions=copyTrialHexOptions(assetTrial.hexOptions);

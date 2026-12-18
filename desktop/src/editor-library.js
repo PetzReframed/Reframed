@@ -107,7 +107,7 @@ export function editorLibrary({application,files,configuration},installer,templa
   if(kind==='pet'&&browserHexPetKey(file.bytes.subarray(0x320,0x330))!==entry.identity)
    throw Error('The pet changed. Refresh File Manager.');
   const filename=kind==='pet'?savedPetFilename(file.bytes):name;
-  return {target:'reframed',assets:[{kind,name:filename,bytes:file.bytes,assetId:'draft-1',templateId}]};
+  return {target:'reframed',assets:[{kind,name:filename,bytes:file.bytes,assetId:'draft-1',templateId,...(file.adjectives?{adjectives:file.adjectives}:{})}]};
  }
  return {save,remove,installed,list,read};
 }
