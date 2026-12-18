@@ -4,13 +4,20 @@ Try out a pet, outfit or toy in the Test Pen. To start with your own pet, click 
 
 **Save Draft** keeps your work in **File Manager → Editor**. Closing the editor clears unsaved drafts.
 
+## Ask the creator first
+
+Use your own work or the built-in game assets. Get the creator's explicit permission before using anyone else's work with generative AI. This includes pets, breeds, textures and sounds. If the creator hasn't approved that use, leave the file out.
+
+Your AI app can read open drafts and may send files and previews to its provider. Petz has no built-in AI model and does not train on your files. Results depend on the model you connect.
+
 ## Connect your AI app
 
 1. Under **Build for**, choose Reframed, Petz 5 or Petz 4.
-2. Click **Start MCP**, then **Copy Config**.
-3. Paste the configuration into the MCP server settings of an AI app on this computer. If it asks for two separate values, use **Copy URL** and **Copy Token**.
+2. Click **Start MCP**. Read the terms and check **I have read and agree to these terms** to continue. Choose **Cancel** to keep working without connecting.
+3. To skip this notice on future starts, check **Don't show this again on this device**. Click **Start MCP** to confirm.
+4. Click **Copy Config**. Paste the configuration into the MCP server settings of an AI app on this computer. If it asks for two separate values, use **Copy URL** and **Copy Token**.
 
-Keep the token private. Your AI app can read files you open here.
+Keep the token private.
 
 ## Try a first request
 

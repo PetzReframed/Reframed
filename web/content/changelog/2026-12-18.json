@@ -22,7 +22,7 @@
     },
     {
       "type": "add",
-      "message": "The desktop AI Asset Editor now opens a page in Petz Help with steps for connecting an AI app, trying a draft and saving your work."
+      "message": "The desktop AI Asset Editor now opens a page in Petz Help with steps for connecting an AI app, trying a draft and saving your work. Starting MCP now asks you to confirm that you’ll get the creator’s permission to use their work with generative AI."
     },
     {
       "type": "add",

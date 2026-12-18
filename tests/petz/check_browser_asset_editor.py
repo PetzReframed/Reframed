@@ -100,6 +100,7 @@ async def check(page, origin, bundle, out):
     calls, replies = asyncio.Queue(), asyncio.Queue()
     tools, errors = set(), []
     stopped = asyncio.Event()
+    fail_start = False
     session = 'test-session'
 
     async def desktop(route):
@@ -114,6 +115,9 @@ async def check(page, origin, bundle, out):
         data = request.post_data_json
         answer = {}
         if endpoint == 'start':
+            if fail_start:
+                await route.fulfill(status=503)
+                return
             tools.clear()
             tools.update(tool['name'] for tool in data['tools'])
             answer = {'session': session, 'token': 'test-token', 'url': origin + '/mcp'}
@@ -240,7 +244,42 @@ async def check(page, origin, bundle, out):
     target = dialog.get_by_role('combobox', name='Build for')
     assert await target.input_value() == 'reframed'
     start = dialog.get_by_role('button', name='Start MCP', exact=True)
+    terms = dialog.get_by_role('dialog', name='Before you start MCP')
+    agree = terms.get_by_role('checkbox', name='I have read')
+    remember = terms.get_by_role('checkbox', name="Don't show")
+    confirm = terms.get_by_role('button', name='Start MCP')
     await start.click()
+    await terms.wait_for()
+    assert 'explicit permission' in await terms.inner_text()
+    assert not await agree.is_checked() and await confirm.is_disabled()
+    assert await remember.is_disabled() and not tools
+    if out:
+        await page.screenshot(path=out / 'mcp-terms.png')
+    await page.keyboard.press('Escape')
+    await terms.wait_for(state='detached')
+    assert await dialog.is_visible() and not tools
+    await start.click()
+    await terms.get_by_role('button', name='Close').click()
+    await terms.wait_for(state='detached')
+    assert not tools
+    await start.click()
+    await agree.check()
+    await remember.check()
+    await terms.get_by_role('button', name='Cancel').click()
+    await terms.wait_for(state='detached')
+    assert not tools
+    await start.click()
+    assert not await remember.is_checked() and await confirm.is_disabled()
+    await agree.check()
+    await remember.check()
+    fail_start = True
+    await confirm.click()
+    await dialog.get_by_role('status').filter(has_text='HTTP 503').wait_for()
+    fail_start = False
+    await start.click()
+    assert await confirm.is_disabled() and not await remember.is_checked()
+    await agree.check()
+    await confirm.click()
     stop = dialog.get_by_role('button', name='Stop MCP', exact=True)
     await stop.wait_for()
     assert await target.is_disabled()
@@ -589,6 +628,14 @@ async def check(page, origin, bundle, out):
         stopped.clear()
         await target.select_option(game)
         await start.click()
+        if game == 'petz4':
+            # The first start was for one session. Remember agreement across
+            # the next target change and reopening a draft from File Manager.
+            await terms.wait_for()
+            assert await confirm.is_disabled()
+            await agree.check()
+            await remember.check()
+            await confirm.click()
         await stop.wait_for()
         assert (await call('editor_target'))['target'] == game
         assert ('create_skin' in tools) == (game == 'petz5')

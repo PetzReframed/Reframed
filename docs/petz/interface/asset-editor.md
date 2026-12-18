@@ -4,9 +4,15 @@
 
 Open **Tools > AI Asset Editor** in a running desktop Petz game. The Test Pen opens with the editor on the right. The Test Pen hides the game menu. Closing the editor restores your previous menu setting. You can watch a client make a pet, try a different coat and see the pet move in a private Test Pen with [Playpen](../world/playpen.md) physics. You decide which files to keep. The editor has no built-in AI service.
 
+## Before you connect
+
+Use your own work or the built-in game assets. Get explicit permission from the creator before using anyone else's work with generative AI. A public download or a credit alone does not count. The editor works with Petz game data and does not train a model on your files. Results depend on the AI model you connect.
+
+The [editor](../../../desktop/src/asset-editor.js) asks you to read and accept the terms before starting MCP. Cancel, Escape and the close button leave MCP off. **Don't show this again on this device** saves your choice in the local profile after a successful start. A change to the terms version brings the notice back. You can use the Test Pen without starting MCP.
+
 ## Connect a client
 
-1. Choose **Build for** and select **Reframed**, **Petz 5** or **Petz 4**. Then choose **Start MCP**. The address shows a loopback URL with a temporary port and the path `/mcp`.
+1. Choose **Build for** and select **Reframed**, **Petz 5** or **Petz 4**. Choose **Start MCP**, review the terms if prompted and confirm. The address shows a loopback URL with a temporary port and the path `/mcp`.
 2. In a local client that supports MCP over Streamable HTTP, paste the **Copy URL** value. Set its bearer token with **Copy Token**. For a client that asks for HTTP headers, set `Authorization` to `Bearer`, one space and the token. **Copy Config** copies an example for clients that use an `mcpServers` object. Client settings differ.
 3. Ask the client to list its tools and try a draft. To share an existing pet with the client, use **Open File**. Only open files you want to share. A client can send tool results and preview pictures to its model provider.
 4. Choose **Stop MCP** to disconnect. Starting again creates a new address and token. Closing the editor also ends the trial and discards unsaved drafts.

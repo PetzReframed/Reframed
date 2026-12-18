@@ -48,9 +48,18 @@ test('installed Petz checks the frame after delayed mount and advancing gameplay
 for (const delayed of ['menu.tools', 'menu.file']) test('installed Petz waits for worker commands in ' + delayed, async () => {
   const clicks = [], address = {value: ''};
   let wave, editor, confirmation, pending;
-  const toggle = {click() { address.value = address.value ? '' : 'http://127.0.0.1:12345/mcp'; }};
+  const toggle = {click() { if (address.value) address.value = ''; else toggle.disabled = true; }};
+  const start = {disabled: true, click() {
+    if (this.disabled) return;
+    address.value = 'http://127.0.0.1:12345/mcp';
+    toggle.disabled = false;
+  }};
   const root = {querySelector(selector) {
     if (selector === '[data-mcp-toggle]') return toggle;
+    if (selector === 'dialog.terms[open]' && toggle.disabled) return {querySelector(control) {
+      if (control === 'input[required]') return button('Agree', () => { start.disabled = false; });
+      if (control === '.bar button') return start;
+    }};
     if (selector === 'button[aria-label="Close"]') return button('Close', () => { editor.isConnected = false; });
     if (selector === '[role="status"]') return {textContent: 'MCP stopped.'};
     return address;
@@ -83,7 +92,7 @@ for (const delayed of ['menu.tools', 'menu.file']) test('installed Petz waits fo
   };
   const {failure} = await runStartup(undefined, {menus});
   assert.equal(failure, undefined);
-  assert.deepEqual(clicks, ['Tools', 'Editor', 'Close', 'File', 'Exit', 'Yes']);
+  assert.deepEqual(clicks, ['Tools', 'Editor', 'Agree', 'Close', 'File', 'Exit', 'Yes']);
 });
 
 test('a bootstrap failure before mount reports the game error', async () => {

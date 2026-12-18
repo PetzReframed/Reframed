@@ -120,6 +120,12 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
         const toggle = root.querySelector('[data-mcp-toggle]');
         const url = root.querySelector('input[aria-label="MCP URL"]');
         toggle.click();
+        // The smoke profile is fresh. Accept for this test run only.
+        const terms = await waitFor(() => root.querySelector('dialog.terms[open]'), 'Missing MCP terms');
+        const start = terms.querySelector('.bar button');
+        if (!start.disabled || url.value) throw Error('MCP was available before acknowledgment');
+        terms.querySelector('input[required]').click();
+        start.click();
         await waitFor(() => !toggle.disabled, 'Packaged editor did not finish starting');
         if (!/^http:\/\/127\.0\.0\.1:\d+\/mcp$/.test(url.value)) throw Error('Editor did not start on loopback');
         toggle.click();

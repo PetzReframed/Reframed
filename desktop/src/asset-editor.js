@@ -98,6 +98,13 @@ canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 .status{padding:6px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
+dialog.terms{width:450px;max-width:94vw;max-height:94vh;padding:3px;color:inherit}
+.terms>div{padding:12px 12px 9px;line-height:1.4}
+.terms p{margin:3px 0 11px}
+.terms label{display:flex;align-items:flex-start;gap:6px;padding:3px 0}
+.terms input{flex:none;margin:3px 0 0}
+.terms .bar{border-top:2px groove #eee;margin-top:10px;padding-top:10px}
+.terms .bar button{min-width:82px}
 `;
 function openEditor(env,templates,installer,library,snapshot){
  const win=document.createElement('dialog');
@@ -145,7 +152,7 @@ function openEditor(env,templates,installer,library,snapshot){
  const target=element(build,'select');
  target.style.flex='1';
  for(const game of targets)target.add(new Option(targetNames[game],game));
- const preference='petz.editor.target',previous=env.storage.getItem(preference);
+ const preference='petz.editor.target',previous=env.storage?.getItem(preference);
  if(targets.includes(previous))target.value=previous;
  target.title='Choose the game before starting MCP. Stop MCP to switch targets.';
  const toolbar=bar(root);
@@ -251,7 +258,7 @@ function openEditor(env,templates,installer,library,snapshot){
  const gameMenu=document.querySelector('[data-petz-main-window] [data-desktop-menu]');
  const wasInert=gameMenu?.inert;
  function trialKeys(event){
-  if(event.isComposing||document.querySelector('dialog:modal'))return;
+  if(event.isComposing||document.querySelector('dialog:modal')||root.querySelector('dialog:modal'))return;
   if(event.composedPath().includes(helpArea)&&viewer.diagnostics().open)return;
   if(event.type==='keyup'||event.key!=='Escape'){
    // Keep application shortcuts out of the temporary room.
@@ -397,7 +404,7 @@ function openEditor(env,templates,installer,library,snapshot){
  workspace.setTarget(target.value);
  target.onchange=()=>{
   workspace.setTarget(target.value);
-  env.storage.setItem(preference,target.value);
+  env.storage?.setItem(preference,target.value);
   report('Exports use '+targetNames[target.value]+'. Install adds a copy to Reframed.');
  };
  const input=penInput(canvas,{
@@ -432,6 +439,46 @@ function openEditor(env,templates,installer,library,snapshot){
   address.value=info?.url??'';
   url.disabled=auth.disabled=config.disabled=!info;
  }
+ function askMcpTerms(){
+  const prompt=element(root,'dialog',undefined,'terms');
+  const heading=element(prompt,'header');
+  element(heading,'span','Before you start MCP').id='mcp-terms-title';
+  prompt.setAttribute('aria-labelledby','mcp-terms-title');
+  button(heading,'×',()=>prompt.close()).setAttribute('aria-label','Close');
+  const body=element(prompt,'div');
+  element(body,'b','Ask the creator first');
+  element(body,'p',"Use your own work or the built-in game assets. Before using someone else's pet, breed, artwork, sound or other creation with generative AI, get their explicit permission for that use.");
+  element(body,'p',"A public download or a credit isn't permission. If you're unsure, leave the file out.");
+  element(body,'b','What your AI app can see');
+  element(body,'p','Your AI app can read open drafts and may send files and previews to its provider. Check your draft list before connecting.');
+  element(body,'b','What affects the results');
+  element(body,'p','The editor uses Petz game data. It has no built-in AI model and does not train on your files. Results depend on the AI model you connect.');
+  function checkbox(text){
+   const label=element(body,'label');
+   const box=element(label,'input');
+   box.type='checkbox';
+   label.append(text);
+   return box;
+  }
+  const agree=checkbox('I have read and agree to these terms.');
+  agree.required=true;
+  agree.autofocus=true;
+  const remember=checkbox("Don't show this again on this device");
+  const buttons=bar(body);
+  const start=button(buttons,'Start MCP',()=>{
+   if(agree.checked)prompt.close(remember.checked?'remember':'once');
+  });
+  start.disabled=remember.disabled=true;
+  agree.onchange=()=>{
+   start.disabled=remember.disabled=!agree.checked;
+   if(!agree.checked)remember.checked=false;
+  };
+  button(buttons,'Cancel',()=>prompt.close());
+  return new Promise(resolve=>{
+   prompt.onclose=()=>{prompt.remove();resolve(prompt.returnValue);};
+   prompt.showModal();
+  });
+ }
  async function toggleMcp(){
   toggle.disabled=target.disabled=true;
   try{
@@ -440,10 +487,20 @@ function openEditor(env,templates,installer,library,snapshot){
     await Promise.all([server.stop(),trial.stop()]);
     report('MCP stopped. The previous token has expired.');
    }else{
+    const terms='petz.editor.mcpTerms',version='1';
+    const approval=env.storage?.getItem(terms)===version?'saved':await askMcpTerms();
+    if(!approval||closing||!win.open)return;
     const info=await server.start();
-    if(info){connected(info);report('MCP is running. Use Copy Config to connect your AI app.');}
+    if(info){
+     connected(info);
+     report('MCP is running. Use Copy Config to connect your AI app.');
+     if(approval==='remember'){
+      try{env.storage.setItem(terms,version);}
+      catch{report('MCP is running. Petz could not save your choice, so the terms will appear next time.');}
+     }
+    }
    }
-  }finally{toggle.disabled=false;target.disabled=!!credentials;}
+  }finally{toggle.disabled=false;target.disabled=!!credentials;if(win.open&&!closing)toggle.focus();}
  }
  function refresh(){
   active.replaceChildren();
