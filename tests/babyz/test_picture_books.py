@@ -42,7 +42,7 @@ class PictureBookTests(unittest.TestCase):
         frames += [(f"p{page}{side}", (40, 50, 42, 52), page * 10 + n, 4)
                    for page in range(1, 6) for n, side in enumerate("lr")]
         sounds = [f"pb{i}" for i in range(16)]
-        book = {(10, 1003): catalogue(("Sprite_PicBook_X2", 10046, 0x10003)), (6, 63): string_block("PicBook_X2"),
+        book = {(10, 1003): catalogue(("Sprite_PicBook_X2", 10046, 0x100a3)), (6, 63): string_block("PicBook_X2"),
                 **filmstrip("PICBOOK_X2_AWAY", (("AwayA", (0, 0, 4, 8), 1),)), **filmstrip("PICBOOK_X2", frames),
                 ("TXT", "SOUNDS_PICBOOK_X2"): "\r\n".join(["Sounds root path=.", *(s + ".wav" for s in sounds)]).encode(),
                 **{("WAV", sound.upper()): pcm_clip(bytes([1, n])) for n, sound in enumerate(sounds)}}
@@ -58,7 +58,7 @@ class PictureBookTests(unittest.TestCase):
             write_browser_preview(root, output, toy_placements=placements, pose_view="<section></section>", house=rooms)
         parts = house[0].parts
         for html in (output.read_text(encoding="utf-8"), parts.scene + parts.lines + parts.data):
-            self.assertIn('data-takes="color-book"', html)
+            self.assertIn('data-takes="color-book" data-unique=""', html)
             self.assertIn('data-keeps="color-book" data-drop="50,10,410,113"', html)
             self.assertIn('<svg class="movable-toy" display="none"', html)
             self.assertEqual(html.count("export function bindMovableToys"), 1)
@@ -104,6 +104,7 @@ class PictureBookTests(unittest.TestCase):
         write_browser_preview(self.root, None, toy_placements=placements, pose_view="<section></section>", house=house)
         self.assertEqual(placements.read_bytes(), source)
         models, shown = [], []
+        self.assertEqual(house[0].parts.scene.count('data-takes="color-book" data-unique=""'), 1)
         for tag, attrs in Tags(house[0].parts.scene).tags:
             if tag == "g" and "data-picture-book" in attrs:
                 models.append(attrs)

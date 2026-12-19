@@ -32,6 +32,13 @@ EXE_CODE = (
     (0x66080a, "8a889047000085c90f84ac04"), (0x660886, "68986b7a00"), (0x6609e9, "689c6b7a00"),
     # RunAlways reloads the catalogue while byte 0x47f8 is set, and plays a slot whose count is 1.
     (0x660d0b, "83f801"), (0x660e30, "833c8201"),
+    # toy_can_be_instantiated tests flag 0x20 on the entry and the toy, comparing names at +2. The
+    # additional name check at +0x4508 applies to records. Both Draw and check_run_clicks_on_rect call it.
+    (0x660619, "8b45088b881403000083e12085c90f84a4010000"),
+    (0x660708, "8b4dd481c1103e0000894dd08b55d08b821403000083e02085c0744a8b4d0883c102518b55d083c20252e89548050083c40885c07530"),
+    (0x66073e, "8b45d483b8084500000074208b4d0c518b55d48b820845000050e86f48050083c40885c07504c645f000eb04c645f000"),
+    (0x66289d, "8b91d447000003d0528b8df0feffffe846ddffff25ff00000085c00f84e30200"),
+    (0x660fce, "8b91d447000003d0528b8d70ffffffe815f6ffff25ff00000085c00f840f040000"),
     # LoadInfo::ExtraToyDllItem increments the class number and sets the extra entry's own flags.
     (0x5ebbf9, "8b55fc8b820803000083c0018b4dfc8981080300008b55fc8b4510898214030000"),
     # LoadToyzData and check_run_clicks_on_rect both read that number from the selected entry. The former
@@ -268,6 +275,9 @@ class InstalledClosetTests(unittest.TestCase):
         self.assertIn('<g data-closet-button="up" data-hit="380,65,399,84">', buttons)
         self.assertIn('<g data-closet-button="down" data-hit="380,84,399,103">', buttons)
         # The saved names hold only the Attic's modules, so every closet shows its catalogue by ID.
+        books = closet_entries(self.game, CLOSETS["nursery-bookshelf"])
+        self.assertEqual({entry.path.stem for entry in books if entry.flags & 0x20},
+                         {"Alphabet Book", "Color Book", "Number Book", "Shape Book", "Toy Book"})
         attic = closet_entries(self.game, CLOSETS["attic-closet"])
         self.assertEqual(sorted(closet_names(self.game)[1]), sorted(entry.native for entry in attic))
         self.assertEqual([entry.id for entry in attic], sorted((entry.id for entry in attic), reverse=True))

@@ -74,7 +74,7 @@ test("a closet button lights under the pointer, fires at a press and again every
 // Two authored one-column closets of two shown slots in one room. The first holds four entries, so its limit is
 // 4 - (2 - 1) = 3, and its buttons also move the second, which holds three entries and no buttons. Entry 1 of the
 // first closet is a ball the page carries, which the closet also takes back over (0, 0)-(20, 40).
-function room() {
+function room(books = null) {
   const items = (closet, count) => Array.from({length: count}, (_, entry) => [0, 1].flatMap(slot =>
     entry - slot >= 0 && entry - slot < count - 1 ? [new FakeNode("use", {dataset: {
       closetItem: `${closet}-${entry}`, slot: String(slot), entry: String(entry), ...(closet === "a" && entry === 1 ?
@@ -93,6 +93,17 @@ function room() {
     svg.createSVGPoint = () => ({matrixTransform() { return {x: this.x, y: this.y}; }});
   }
   const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [first, second]});
+  // The stock picture books carry flag 0x20. An imported room can already have several copies.
+  if (books) {
+    first.dataset.keeps = "alphabet-book";
+    for (const item of first.querySelectorAll('[data-entry="1"]')) {
+      Object.assign(item.dataset, {takes: "alphabet-book", unique: ""});
+    }
+    for (const book of books) {
+      book.ownerSVGElement.parent = scene;
+      scene.children.push(book.ownerSVGElement);
+    }
+  }
   const doc = new FakeNode("document", {children: [scene]});
   const timers = [];
   const clock = {
@@ -193,6 +204,68 @@ test("a slot gives the hand the toy the page carries, then shows nothing for 14 
   r.press([105, 15]);
   assert.deepEqual(r.closets[0].counts, [0, 0]);
   assert.deepEqual(r.shown(r.first), ["a-1", "a-2"]);
+});
+
+function bookCopy(id, kind = "alphabet-book") {
+  const toy = new FakeNode("g", {id, dataset: {toyKind: kind, pictureBook: "1"}});
+  toy.ownerSVGElement = new FakeNode("svg", {children: [toy]});
+  return toy;
+}
+
+test("a unique book stays off the shelf until the last imported copy is put away", async () => {
+  const model = bookCopy("alphabet-book"), first = bookCopy("alphabet-book-7"), second = bookCopy("alphabet-book-7-2");
+  model.ownerSVGElement.setAttribute("display", "none");
+  const r = room([model, first, second, bookCopy("color-book-3", "color-book")]);
+  bindClosetDrops(r.doc);
+  const giveBack = async book => {
+    // The whole shelf takes the book, even a point away from the book's own slot.
+    let returned = false;
+    book.dispatchEvent({type: "babyz-closet-drop", bubbles: true,
+                        detail: {kind: book.dataset.toyKind, point: [5, 5], scene: r.scene},
+                        preventDefault() { returned = true; }});
+    assert.equal(returned, true);
+    book.ownerSVGElement.setAttribute("display", "none");
+    await Promise.resolve();
+  };
+  assert.deepEqual(r.shown(r.first), ["a-0"]);
+  await giveBack(first);
+  r.press([5, 25]);
+  assert.deepEqual(r.events, []);
+  assert.deepEqual(r.closets[0].counts, [0, 0]);
+  r.closets[0].scroll(1);
+  assert.deepEqual(r.shown(r.first), ["a-2"]);
+  r.closets[0].reset();
+  assert.deepEqual(r.shown(r.first), ["a-0"]);
+  await giveBack(second);
+  assert.deepEqual(r.shown(r.first), ["a-0", "a-1"]);
+  r.press([5, 25]);
+  assert.deepEqual(r.events.at(-1), ["babyz-closet-take", "alphabet-book"]);
+});
+
+test("a shelf copy stays unique after a refill count or a browser restore", async () => {
+  const r = room([]);
+  bindClosetDrops(r.doc);
+  const copy = bookCopy("alphabet-book-closet-1");
+  r.press([5, 25]);
+  assert.deepEqual(r.events, [["babyz-closet-take", "alphabet-book"]]);
+  copy.ownerSVGElement.parent = r.scene;
+  r.scene.children.push(copy.ownerSVGElement);
+  for (let update = 0; update < TAKEN_UPDATES; update++) r.tick();
+  assert.equal(r.events.at(-1)[0], "babyz-closet-refill");
+  r.press([5, 25]);
+  assert.equal(r.events.length, 2);
+  assert.deepEqual(r.shown(r.first), ["a-0"]);
+  copy.dispatchEvent({type: "babyz-closet-drop", bubbles: true, preventDefault() {},
+                      detail: {kind: "alphabet-book", point: [5, 25], scene: r.scene}});
+  r.scene.children.pop();
+  await Promise.resolve();
+  assert.deepEqual(r.shown(r.first), ["a-0", "a-1"]);
+
+  // On a reload the shared toy script may insert its copies after the shelf module has bound.
+  r.scene.children.push(copy.ownerSVGElement);
+  r.doc.dispatchEvent({type: "DOMContentLoaded"});
+  assert.deepEqual(r.shown(r.first), ["a-0"]);
+  assert.equal(r.closets[0].itemAt(1), undefined);
 });
 
 test("a closet takes back a toy of a kind it keeps whose draw point lies in its rectangle", () => {

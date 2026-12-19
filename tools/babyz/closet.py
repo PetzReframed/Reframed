@@ -228,6 +228,8 @@ def closet_items(game_dir: Path, colors: list[str], key: str, slots: list[tuple[
         item = slug(entry.path.stem) + (f"-{entry.number}" if entry.number else "")
         kind = entry.kind(takes)
         taken = f' data-takes="{kind}"' if kind else ""
+        if kind and entry.flags & 0x20:
+            taken += ' data-unique=""'
         for position in range(max(limit, 1)):
             slot = number - position * closet.columns
             if not 0 <= slot < len(slots):
