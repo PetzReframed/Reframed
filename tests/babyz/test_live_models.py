@@ -237,11 +237,13 @@ class AuthoredLiveBabyTests(unittest.TestCase):
             with (patch("tools.babyz.pose_preview.entry_animation", return_value=entry) as prepare,
                   patch("tools.babyz.pose_preview.SUCKLE_BALL", 14), patch("tools.babyz.pose_preview.HOLD_BALL", 1)):
                 prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
-                self.assertFalse(prepare.call_args.kwargs["include_tray"])
+                self.assertTrue(prepare.call_args.kwargs["include_tray"])
                 live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
                 self.assertTrue(prepare.call_args.kwargs["include_tray"])
         form = live_form(self, prepared, live)
+        self.assertEqual(live_frame_numbers(self, prepared, live, form)["chair-drop-0"], "1")
         self.assertEqual(form["ballPoints"]["data-pivots"], [1])
+        self.assertRegex(frames_of(prepared)["chair-drop-0"].get("data-pivots"), r"^-?\d+,-?\d+$")
         groups = frames_of(live)
         chair = json.loads(groups["chair-scripts"].get("data-scripts"))
         self.assertEqual((chair["holdBall"], chair["pivotBalls"]), (1, [1]))
