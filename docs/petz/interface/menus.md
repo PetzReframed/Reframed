@@ -1065,8 +1065,10 @@ from Petz 5.exe (WinMenu `406b00`, `406db0`, `407540`), in the same Windows
   or breed's picture under its text. The menu grows to fit the picture and
   moves to stay on screen, as the original "dynaSize" menu does. A pet
   already in the scene is disabled; its grey text sits at the top of the row,
-  an original quirk. The Case marks each pet's sex with a pink or blue box and
-  a runaway pet with the red stamp. The Adoption Center's list starts with the
+  an original quirk. Pick A Pet fills the icon box behind each silhouette
+  with pink or blue. The Adoption Center uses pale gold because each row
+  represents a breed. The fill stays visible when the row is highlighted.
+  The Case marks a runaway pet with the red stamp. The Adoption Center's list starts with the
   port's [Random row](../pets/adoption.md#adoption-breed-list), which the
   original list does not have (`406b00` and `406db0` would give its command,
   `0xef01`, neither a size nor a drawing): a plain 18-pixel text row with

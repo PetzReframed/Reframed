@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Pick a Pet now fills each icon box with pink or blue. Breed icons at the Adoption Center have a pale gold background. The colors stay visible when you point to a row."
+    },
+    {
       "type": "add",
       "message": "File Manager and the AI Asset Editor’s Drafts panel now have a Recycle Bin. Select a deleted file or discarded draft and choose Restore within 3 days."
     },

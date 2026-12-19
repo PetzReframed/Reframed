@@ -132,6 +132,11 @@ def verify(out, page):
         return [(box['left'] + x * (box['width'] - 1) / (n - 1), box['top'] + y * (box['height'] - 1) / (n - 1)) for y in range(n) for x in range(n)]
     icon = sample(png['goTo'], page, grid(next(r for r in panel('goTo', 'track')['rows'] if r['role'] == 'menuitem')['icon'], 8))
     species = sample(png['breedsHover'], page, grid(lo['icon'], 13))
+    for row in (lo, hi):
+        assert [255, 227, 156] in sample(png['breedsHover'], page, grid(row['icon'], 13))
+    for state in ('casePets', 'casePetsHover'):
+        row = panel(state, 'custom')['rows'][0]
+        assert [130, 202, 255] in sample(png[state], page, grid(row['icon'], 13))
     picture = sample(png['breedsHover'], page, grid(hi['picture'], 6))
     assert any(p != MENU for p in icon) and [0, 0, 0] in species and any(p != HIGHLIGHT for p in picture), (icon, species, picture)
     checks['bitmaps'] = {'areaIconColours': len({tuple(p) for p in icon}), 'speciesBlack': species.count([0, 0, 0]), 'pictureColours': len({tuple(p) for p in picture})}
