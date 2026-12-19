@@ -2,7 +2,7 @@
 
 The Case search's magnifier and the gear that shows or hides the menu bar are drawn in the Case's picture, as the
 Case's own buttons are, and each one's page button takes the pointer only where the frame shows it. Real input on
-the production page, empty roster, isolated storage: Go To the Family Room and Cheat Options "Unlock supported
+the production page, empty roster, isolated storage: Go To the Family Room and Toy Case "Unlock supported
 toys", then, with the open Case showing both buttons:
 - with nothing over them, neither page button draws anything, and at every pixel of each button in the presented
   game canvas the button takes the pointer (document.elementFromPoint gives the button);
@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_case_search import STATE
 
@@ -52,7 +52,7 @@ def run(browser, origin, runtime, fps):
         travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         wait(20)
         assert native(page, AREA) == 'Family Room'
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
+        panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()

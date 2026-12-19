@@ -4,7 +4,7 @@ The Wagon shelves (Circus.env MoveAlpoInside 100018f0, FixRects 10001e30) call a
 and +1a8 and a stacking toy's Host +14 through its vtables, like the Kitchen cabinet. Before the fix
 the port sent every toy's +2cc to ToySprite 4ebbe0 (AwayA) and answered +1a8 false.
 
-Empty roster, isolated storage, Cheat Options "Unlock supported toys", the Case's Go To to the
+Empty roster, isolated storage, Toy Case "Unlock supported toys", the Case's Go To to the
 Circus. Real input then: the Paint Can comes out of the Case onto the floor (its RealFillOnce puts
 its brush in it); the brush is pulled out of the can and dropped on the floor; the empty can is put
 on a Wagon shelf and must show AwayB (Sprite_PCan +2cc 49eee0: AwayB while it holds no brush) plus
@@ -20,7 +20,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, BUTTON, travel
-from tests.petz.check_browser_native_options import menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -88,7 +88,7 @@ def run(browser, origin, runtime):
             page.wait_for_timeout(100)
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert ('worker' if application_worker(page) else 'main') == runtime
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
+        panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()

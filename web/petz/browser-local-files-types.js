@@ -57,6 +57,7 @@ const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
 export const LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'petz',path:'C:\\Petz\\Adopted Petz',accepts:'pet',external:true,pets:true,switch:true},
  {id:'returned',parent:'petz',unsupported:'returned',path:'C:\\Petz\\Returned Petz',external:true,pets:true},
+ {id:'runaway',parent:'petz',unsupported:'runaway',path:'C:\\Petz\\RunAway Petz',uploads:false,external:true,pets:true},
  {id:'skinz',path:'C:\\Petz\\Skinz',backup:'Skinz',accepts:'skin',live:true},
  {id:'songz',path:'C:\\Petz\\Resource\\Songz',backup:'Resource\\Songz',accepts:'music',live:true,switch:true},
  {id:'sounds',path:'C:\\Petz\\Resource\\Sounds',backup:'Resource\\Sounds',accepts:'sound',live:true},

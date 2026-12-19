@@ -130,7 +130,7 @@ and checks temporary ownership. The original byte stores are at `4d37c7`
 and `4d3a54`; no original game executable is run.
 
 Existing saved portraits need normal recapture
-or Options → Cheat Options → Retake all pictures; reloading alone does not
+or Tools → Pet Manager → Retake all pictures; reloading alone does not
 regenerate them.
 
 MAIN and WORKER pass public **Retake all pictures** for representative Boar
@@ -300,7 +300,7 @@ can therefore differ without changing the saved pose. The first seeded sample
 is retained separately, and the regression asserts render-pose equality before
 pixel equality rather than treating cold/warm differences as a repaired bug.
 No global cache or pose-generation change was made. Existing stored portraits
-still require normal recapture or **Options → Cheat Options → Retake all
+still require normal recapture or **Tools → Pet Manager → Retake all
 pictures** with the affected pets out; loading the updated code alone does not
 replace them.
 
@@ -506,7 +506,7 @@ It has no recorded run yet. **Limits.** The stand-in initialization loads no
 real bunny: what the scope does to a real `bn.lnz` load is covered by the coat
 checks above. A visiting bunny with a coat has not been seen in the Back Yard
 in either runtime. To see one in the game, go to the Back Yard, open Options >
-Cheat Options and, under Rooms > Hosts, choose Cotton (Bunny) and press Call.
+Hosts Options, choose Cotton (Bunny) from Host and press Call.
 Send back and Call again bring another bunny with a look of its own.
 
 ## Bugs

@@ -17,7 +17,7 @@ import {createNativePetGoalNotification} from './native-pet-goal-notification.js
 import {createNativeGoalInsertion} from './native-goal-insertion.js';
 import {runNativeSynchronousTask} from './native-runtime-continuation.js';
 import {createNativeRoomHostList,nativeRoomHosts,nativeRoomHostKind,nativeRoomHostLimit,nativeRoomHostsParked} from './native-room-host-list.js';
-// Cheat Options > Rooms > Hosts (port addition): call one of the current room's hosts, or send one that is here
+// Hosts Options (port addition): call one of the current room's hosts, or send one that is here
 // away, through the original paths. Each scene keeps its host in one XTSmartPtr (Back Yard +cb8, the others +c6c)
 // beside a visit flag (Snow Scene +c7c, Back Yard +cc8, the others +c84); with Most hosts at once above 1
 // (native-room-host-list.js) the pointer holds the newest host and the room's other hosts are in the pet roster.

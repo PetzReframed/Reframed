@@ -535,7 +535,7 @@ dialog:
 - after the dialog has closed the window is back: not inert, z-index 10000, the blue caption on the screen, all
   seven points its own, and the keyboard focus in it.
 
-Then one of its controls acts (Refresh diagnostics, the Toys tab, the Songz folder) and it closes with its title-bar
+Then one of its controls acts (Refresh diagnostics, Refresh in Cheat Options, the Songz folder) and it closes with its title-bar
 close box (these windows have no Close button); the Licence window closes with Escape, which reaches it only because its focus was given back. All of it
 at 1200 by 900, then at 390 by 844 with touch (phone mode: the game area scaled). There the Licence window is
 hidden while General Options is open and stays in view, greyed, under the message box (the browser's top layer).

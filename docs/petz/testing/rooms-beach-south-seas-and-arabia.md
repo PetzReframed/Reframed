@@ -424,7 +424,7 @@ doubloon that was drawn as a dark flat oval below its holder
 ([the original's steps](../world/bugs/original/held-doubloon-drawn-lying-flat.md#a-pet-holding-a-doubloon-shows-it-lying-on-the-ground-below-it)).
 
 The check adopts an Orange Shorthair through Pick A Pet, goes to the South Seas, sends back a host that came by
-itself and asks Cheat Options' Room items for DoubloonA with a host. A host that leaves with its gift is answered by
+itself and requests DoubloonA with a host through **Scene > Room Items...**. A host that leaves with its gift is answered by
 asking again, at most `--gifts` (10) times. World hooks record every named group a toy's filmstrip selects.
 
 - The host's take must select "GrabbedA", with at most the strip's own "RestingA" before it. The doubloon strips

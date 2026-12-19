@@ -28,12 +28,12 @@ const {maleCat:{name:MALE},femaleCat:{name:FEMALE},maleDog:{name:DOG},secondFema
 const kid=(name,extra={})=>({name,female:true,age:12,saved:true,out:false,...extra});
 // answer(request, state): what the service returns for a Breed request; the state alone otherwise.
 // blocked: the tool's pairs that may not be parents and why (browser-breed-tool.js snapshot).
-function fixture(pets,{room={most:2,free:0},ready=true,answer=null,i18n,help,blocked={}}={}){
+function fixture(pets,{room={most:2,free:0},ready=true,answer=null,i18n,help,blocked={},cheats}={}){
  const f=dom(),calls=[];let state={ready,pets,room,blocked};
  const breed={snapshot:async()=>state,apply:async request=>{calls.push(request);return answer?answer(request,state):{...state,result:{made:[kid('Calico2')],mother:FEMALE,father:MALE,stopped:null}};}};
- const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},breed,i18n,help,reset:async()=>{}});
+ const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},breed,cheats,i18n,help,reset:async()=>{}});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[];
- const button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
+ const button=name=>all().find(e=>e.tag==='button'&&e.getAttribute('role')!=='tab'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
  const choose=(name,value)=>{input(name).value=value;input(name).fire('change');},type=(name,value)=>{input(name).value=String(value);input(name).fire('input');},tick=(name,on=true)=>{input(name).checked=on;input(name).fire('change');};
  const part=name=>{let found=null;const visit=n=>{for(const c of n.children){if(c.dataset.breed===name)found=c;visit(c);}};visit(overlay());return found;};
  const press=async()=>{button('Breed').fire('click');await settle();return part('status').textContent;};
@@ -134,7 +134,7 @@ test('the line under Breed says what was made and where it went, or why not; the
  assert.equal(await say(made([kid('Calico2'),kid('Calico3',{saved:false})],'save')),`2 kids of ${FEMALE} and ${MALE} were made: Calico2 and Calico3. They are put away and wait in Pick A Pet. A kid could not be saved, so the tool stopped there. Free some storage in the browser and use File > Save Petz to try again.`);
  for(const [stopped,start]of [['conceive','The game could not start another litter'],['child','The game could not make another kid'],['away','A kid could not be put away']])assert.ok((await say(made([kid('Calico2')],stopped))).includes(start),stopped);
  const refused=(code,args={})=>(_request,state)=>({...state,refused:{code,args}});
- for(const [code,args,text]of [['pregnant',{name:FEMALE},`${FEMALE} would be the mother, but is pregnant. Wait for the litter, or finish or stop the pregnancy in Cheat Options first.`],['litter',{name:FEMALE},`${FEMALE} would be the mother, but is caring for a newborn litter. Wait until the litter has grown up.`],['gone',{},'A chosen parent is no longer where it was. Choose the parents again.'],['parent',{name:FEMALE},`${FEMALE} could not be read from the Case, so no kid was made.`],['awayFamily',{name:FEMALE},`${FEMALE} is put away and is pregnant or keeps a newborn litter. Take the pet out to choose it here.`],['same',{},'Choose two different petz.'],['never',{first:MALE,second:DOG},`${MALE} and ${DOG} can’t have kids together.`],
+ for(const [code,args,text]of [['pregnant',{name:FEMALE},`${FEMALE} is already expecting a litter. Choose another parent or wait for the birth.`],['litter',{name:FEMALE},`${FEMALE} would be the mother, but is caring for a newborn litter. Wait until the litter has grown up.`],['gone',{},'A chosen parent is no longer where it was. Choose the parents again.'],['parent',{name:FEMALE},`${FEMALE} could not be read from the Case, so no kid was made.`],['awayFamily',{name:FEMALE},`${FEMALE} is put away and is pregnant or keeps a newborn litter. Take the pet out to choose it here.`],['same',{},'Choose two different petz.'],['never',{first:MALE,second:DOG},`${MALE} and ${DOG} can’t have kids together.`],
   ['needs',{pair:['dogzPigzMateScene','dogzPigzLitter'],sex:[],tabs:[]},'Tick Dogz With Pigz Mating and Dogz With Pigz Litter in Options > Behavior Options to breed these two.'],
   ['needs',{pair:[],sex:['maleLitter'],tabs:['catz']},'Tick Male + Male Litter on the Catz tab of Options > Behavior Options to breed these two.'],
   ['needs',{pair:[],sex:['femaleCourtship','femaleMateScene','femaleLitter'],tabs:['dogz','pigz']},'Tick Female + Female Courtship, Female + Female Mating and Female + Female Litter on the Dogz and Pigz tabs of Options > Behavior Options to breed these two.'],
@@ -165,7 +165,7 @@ test('every refusal and stop of the Breed tool names its sentence in the catalog
  const say=async(code,i18n)=>{const f=fixture(cats,{answer:(_request,state)=>({...state,refused:{code,args:{name:marked}}}),i18n});await f.api.open('breed');f.choose('First parent','a');f.choose('Second parent','b');const text=await f.press();f.api.dispose();return text;};
  assert.equal(await say('pregnant',injected()),`${marked} expects a litter.`);
  assert.equal(await say('litter',injected()),`${marked} would be the mother, but is caring for a newborn litter. Wait until the litter has grown up.`,'English for a refusal it leaves out');
- assert.equal(await say('pregnant'),`${marked} would be the mother, but is pregnant. Wait for the litter, or finish or stop the pregnancy in Cheat Options first.`);
+ assert.equal(await say('pregnant'),`${marked} is already expecting a litter. Choose another parent or wait for the birth.`);
 });
 test('the window keeps its choices over a result, and its sentences come from the catalog',async()=>{
  const messages={'breed.title':'Pair up','breed.first':'One','breed.second':'Other','breed.make':'Go','breed.petRow':'{name} / {kind} / {sex} / {age}','breed.kind.cat':'feline','breed.male':'he','breed.mother':'Dam is {name}'};
@@ -235,6 +235,45 @@ function bar(uiConfiguration={},{headers=['File','Options','Web','Help'],main=tr
  const header=text=>root.children.find(e=>e.tag==='button'&&e.textContent===text),panel=()=>root.children.find(e=>e.tag==='div');
  return{root,sent,header,panel,names:()=>root.children.filter(e=>e.tag==='button').map(e=>e.textContent),opened:()=>opened};
 }
+test('Pregnancy loads on keyboard entry and refreshes separately from the breeding pair',async()=>{
+ let reads=0;
+ const cheats={snapshot:async()=>{reads++;return{ready:true,pets:[cats[1]]};}};
+ const f=fixture(cats,{cheats});await f.api.open('breed');
+ const [pair,pregnancy]=f.container.querySelectorAll('button').filter(b=>b.getAttribute('role')==='tab');
+ assert.equal(reads,0);assert.equal(pair.getAttribute('aria-selected'),'true');
+ f.choose('First parent','b');f.choose('Second parent','a');
+ pair.fire('keydown',{key:'ArrowRight'});await settle();
+ assert.equal(reads,1);assert.equal(pregnancy.getAttribute('aria-selected'),'true');
+ assert.equal(f.input('Pet').value,'');f.choose('Pet','b');f.button('Refresh').fire('click');await settle();
+ assert.equal(reads,2);assert.equal(f.input('Pet').value,'b');
+ pregnancy.fire('keydown',{key:'ArrowLeft'});await settle();
+ assert.equal(reads,2);assert.equal(pair.getAttribute('aria-selected'),'true');
+ assert.equal(f.input('First parent').value,'b');assert.equal(f.input('Second parent').value,'a');
+ assert.deepEqual(f.calls,[]);f.api.dispose();
+});
+
+test('a failed Pregnancy refresh clears the live target until a new selection',async()=>{
+ const cheats={snapshot:async()=>({ready:true,pets:[{...cats[1],pregnant:true,canStopPregnancy:true}]})};
+ const f=fixture(cats,{cheats});await f.api.open('breed');
+ f.container.querySelectorAll('button').find(b=>b.dataset.breedTab==='pregnancy').fire('click');await settle();
+ f.choose('Pet','b');assert.equal(f.button('Stop Pregnancy').disabled,false);
+ cheats.snapshot=async()=>{throw Error('busy');};f.button('Refresh').fire('click');await settle();
+ assert.equal(f.input('Pet').value,'');assert.equal(f.button('Stop Pregnancy').disabled,true);f.api.dispose();
+});
+
+test('Pregnancy respects existing restrictions without taking away regular breeding',async()=>{
+ const base='menu.options.cheat_options';
+ for(const key of [base,'command.61202','all']){
+  const cheats={control:k=>({hidden:key==='all'&&k.endsWith('_pregnancy'),allowed:k!==key}),snapshot:()=>assert.fail('unavailable pregnancy controls read pet data')};
+  const f=fixture(cats,{cheats});await f.api.open('breed');
+  assert.ok(!f.container.querySelectorAll('button').some(b=>b.dataset.breedTab==='pregnancy'));
+  f.choose('First parent','b');f.choose('Second parent','a');assert.equal(f.button('Breed').disabled,false);f.api.dispose();
+ }
+ const f=fixture(cats,{cheats:{snapshot:async()=>({ready:true,pets:[cats[1]]}),control:k=>({hidden:k===base+'.speed_up_pregnancy',allowed:true})}});
+ await f.api.open('breed');f.container.querySelectorAll('button').find(b=>b.dataset.breedTab==='pregnancy').fire('click');await settle();
+ assert.ok(!f.input('Advance By')&&!f.button('Speed Up Pregnancy'));assert.ok(f.button('Stop Pregnancy'));f.api.dispose();
+});
+
 test('the main menu bar has Tools after Options, with Breed... as its row; the row asks the page for the window and sends the game nothing',()=>{
  const f=bar();assert.deepEqual(f.names(),['File','Options','Tools','Web','Help']);
  const tools=f.header('Tools');assert.equal(tools.dataset.uiControl,'menu.tools');assert.equal(tools.dataset.uiCommand,undefined);assert.equal(tools.disabled,false);
@@ -270,7 +309,7 @@ test('the window is wired: the page\'s gate and panel service, the worker comman
  // The kids' names, which the tool's service in the worker fetches (browser-pet-names.js), are served beside the dice's lists:
  // the server answers the files of web/content/pet-names the same way.
  assert.ok(BROWSER_KID_NAMES_FILE.startsWith('/content/pet-names/')&&existsSync(new URL('../../web'+BROWSER_KID_NAMES_FILE,import.meta.url)),BROWSER_KID_NAMES_FILE);
- assert.doesNotMatch(cheat,/'love'|'make-pregnant'|cheats\.pair|litterSize/);assert.match(cheat,/'finish-pregnancy'/);assert.match(cheat,/'stop-pregnancy'/);assert.match(cheat,/'speed-up-pregnancy'/);
+ assert.doesNotMatch(cheat,/'love'|'make-pregnant'|cheats\.pair|litterSize|'finish-pregnancy'|'stop-pregnancy'|'speed-up-pregnancy'/);
  // The page side loads the light modules only: the tool and its native modules stay in the game's worker.
  assert.doesNotMatch(source('petz/browser-breed-panel.js'),/browser-breed-tool\.js'|native-/);assert.doesNotMatch(source('petz/browser-breed-options.js'),/^import /m);
  assert.doesNotMatch(source('oddballz/app.js'),/breed:\s*\(/);

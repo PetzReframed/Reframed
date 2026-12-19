@@ -41,13 +41,15 @@ test('General Options has the box in Gameplay; ticking applies at once and Cance
  const node=createBrowserGeneralOptionsExtension({nameTags:setting})(doc),box=find(node,LABEL);
  assert.deepEqual([box.type,box.checked,box.disabled],['checkbox',false,false]);
  const group=node.children.find(c=>c.dataset.optionsGroup==='gameplay'&&c.getAttribute('role')==='group'),row=rowOf(node,box);
- // Gameplay reserves its widescreen, name-tag, certificate, travel-intro and families rows even without their services.
- assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','4px','4px','170px','78px']);
- assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.children[1].textContent],['gameplay','12px','27px','154px',LABEL]);
+ // The number of rows above Name Tags depends on which Gameplay settings are visible.
+ assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width],['Gameplay','4px','4px','170px']);
+ assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.width,row.children[1].textContent],['gameplay','12px','154px',LABEL]);
+ const top=e=>parseInt(e.style.top,10),bottom=e=>top(e)+parseInt(e.style.height,10);
+ assert.ok(top(row)>top(group)&&bottom(row)<bottom(group),'Name Tags fits inside Gameplay');
  assert.deepEqual(node.focusable(),[box]);
  box.checked=true;box.fire('change');assert.equal(setting.enabled,true);assert.deepEqual(heard,[true],'applies at once');
  node.finish(2,null,{commandId:2});assert.equal(setting.enabled,false,'Cancel puts back what the dialog opened with');assert.deepEqual(heard,[true,false]);
- // The close box, Escape and Enter (IDOK here; the window has no OK button) keep the change.
+ // The close box, Escape and Enter keep the change.
  const kept=createBrowserNameTagsSetting(),again=createBrowserGeneralOptionsExtension({nameTags:kept})(doc),tick=find(again,LABEL);
  tick.checked=true;tick.fire('change');again.finish(1,null,{commandId:1});assert.equal(kept.enabled,true);
  // A setting that is on shows ticked, and a change made elsewhere while the dialog is open shows too.

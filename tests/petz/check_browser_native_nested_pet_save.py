@@ -11,7 +11,7 @@ from tests.petz.built_pets import build_pets,pet_id
 from tests.petz.native_application_context import native,application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_back_yard_selected_hole import close_case
-from tests.petz.check_browser_native_options import open_general,DIALOG,menu
+from tests.petz.check_browser_native_options import open_general,DIALOG,menu,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,travel,BUTTON
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
@@ -57,7 +57,7 @@ def child(a):
      if any(p['name']==pet_name and p['inArea']and p['state']not in(13,14,15,16)for p in state['pets']):break
      s.page.wait_for_timeout(100)
     else:raise Incomplete('The female cat did not become a stable resident')
-    menu(s.page,'^Cheat Options');panel=s.page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');ready="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'";s.poll(ready);panel.locator('[data-cheat-tab=toys]').click();assert panel.locator('[data-cheat-tab=toys]').get_attribute('aria-selected')=='true';panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click();s.poll(ready);assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
+    panel=open_toy_case(s.page);ready="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'";s.poll(ready);unlock_supported_toys(panel);s.poll(ready);assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
     if native(s.page,CASE)['size']!=1:
      b=native(s.page,BUTTON,['global66ab54',0x3cc4]);s.page.mouse.move(b['x'],b['y']);s.page.mouse.down();s.wait(2);s.page.mouse.up();s.wait(10)
     row=native(s.page,CASE_ROW,'Nest Bed.toy')

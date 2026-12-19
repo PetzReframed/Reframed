@@ -186,6 +186,7 @@ def run(browser, server, handlers, origin, runtime, out):
         assert panel.locator('[data-local-files-folder][aria-selected=true]').get_attribute('data-local-files-folder') == 'petz', 'the window opens on Petz'
         assert panel.locator('[data-local-files-folder]').first.get_attribute('data-local-files-folder') == 'petz'
         assert panel.locator('[data-file-directory="category/returned"] [data-column=name]').inner_text() == 'Returned'
+        assert panel.locator('[data-file-directory="category/runaway"] [data-column=name]').inner_text() == 'Runaway'
         listed = rows(); result['rows'] = listed
         assert [(r['file'], r['cells'][0], r['cells'][1], r['cells'][3], r['title'], r['check']) for r in listed] == [
             (first_file, f'{first} the Calico', 'Cat', 'In the Case', first_file, True), (second_file, f'{second} the Siamese', 'Cat', 'Out in the game', second_file, True)], listed

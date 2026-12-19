@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createNativeCaseSearch} from '../../web/petz/browser-case-search.js';
 import {createBrowserCheatInventory} from '../../web/petz/browser-cheat-inventory.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
@@ -9,8 +10,6 @@ import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js
 import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
 import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
 import {createBrowserOptionCheckpoint} from '../../web/petz/browser-option-checkpoint.js';
-import {nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
-import {registerNativeSceneAreaTables} from '../../web/petz/native-scene-area-tables.js';
 const ansi=s=>new TextEncoder().encode(s+'\0');
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const namespace='cheat-test';
@@ -38,21 +37,101 @@ test('unlocks implemented eligible primary toys through real Case rows, icons an
  const names=persisted(f);assert.equal(names.length,9);assert.equal(names.filter(n=>n.endsWith('Blue Dog Brush.toy')).length,1);assert.ok(!names.some(n=>/Not Implemented|Flowers|Sponge|Towel/.test(n)));
  const reloaded=setup(f.storage);assert.deepEqual(reloaded.api.snapshot().toys,{available:9,total:9});assert.equal(reloaded.actor.execution.field3dcc,9);assert.equal(reloaded.heap.stackDiagnostics().frames,0);
 });
+test('locking a starter toy survives reload, filters search and leaves live toys and native Case rows untouched',()=>{
+ const f=setup(),s=f.actor.execution,search=f.world.nativeCaseSearch=createNativeCaseSearch(f.world);
+ const {id}=f.api.snapshot().items.find(item=>item.name==='Auto-Rolling Ball');
+ const act=locked=>f.api.apply({action:'set-toy-lock',toyId:id,locked});
+ const before=persisted(f),loads=f.loads.length,ids=s.field43a0;
+ const redraw=[];s.field3c60=1;search.input(f.actor,()=>{});
+ assert.equal(search.view(f.actor),null);
+ assert.deepEqual(act(true).toys,{available:6,total:9});
+ assert.deepEqual(search.view(f.actor).rows,[1,2,3,4,5,6]);
+ search.input(f.actor,(...args)=>redraw.push(args));
+ assert.deepEqual(redraw,[[0x4c,1]]);
+ assert.deepEqual(persisted(f),before);assert.equal(s.field43a0,ids);assert.equal(s.field3dcc,s.field3dd8);
+ assert.equal(f.loads.length,loads);
+ f.checkpoint.commit();
+ const again=setup(f.storage),view=createNativeCaseSearch(again.world);
+ assert.deepEqual(view.view(again.actor).rows,[1,2,3,4,5,6],'the first frame uses saved locks before opening the tool');
+ again.actor.execution.field3c60=1;
+ view.input(again.actor,()=>{});
+ assert.equal(view.view(again.actor).knob,5,'the first open positions the knob at the left edge of ToyzA plus five');
+ assert.equal(again.api.snapshot().items.find(item=>item.id===id).unlocked,false);
+ assert.equal(again.api.apply({action:'set-toy-lock',toyId:id,locked:false}).toys.available,7);
+ assert.equal(view.view(again.actor),null);
+ again.checkpoint.commit();
+ assert.equal(setup(again.storage).api.snapshot().toys.available,7);
+});
+
+test('an individual unlock adds one saved toy and bulk unlock also clears explicit locks',()=>{
+ const f=setup(),toy=f.api.snapshot().items.find(t=>t.name==='White Pillow');
+ assert.equal(toy.unlocked,false);
+ const command={action:'set-toy-lock',toyId:toy.id,locked:false};
+ assert.equal(f.api.apply(command).toys.available,8);
+ f.checkpoint.commit();
+ assert.equal(setup(f.storage).api.snapshot().toys.available,8);
+ assert.equal(f.api.apply(command).toys.available,8);
+ assert.equal(f.checkpoint.dirty,false);
+ assert.equal(f.api.apply({...command,locked:true}).toys.available,7);
+ const result=f.api.apply({action:'unlock-toys'});
+ assert.equal(result.toys.available,9);
+ assert.equal(result.said.message.values.count,2);
+ assert.equal(persisted(f).length,9);
+ f.checkpoint.commit();
+ const again=setup(f.storage);
+ assert.equal(again.api.snapshot().toys.available,9);
+ assert.equal(again.heap.stackDiagnostics().frames,0);
+});
+
+test('Case locks combine with name search and File Manager filters, including an empty Case',()=>{
+ const f=setup(),search=f.world.nativeCaseSearch=createNativeCaseSearch(f.world);
+ const s=f.actor.execution;
+ s.field3c60=1;
+ const rows=nativeLoadInfoRows(s.field3dc8);
+ for(let i=0;i<s.field3dcc;i++)rows[i].field102.set(ansi(i<3?'Ball':'Pillow'));
+ f.world.nativeContentSwitch={version:1,count:()=>1,pathOff:path=>text(path)===text(rows[1].field202)};
+ search.setText('ball');search.input(f.actor,()=>{});
+ assert.deepEqual(search.view(f.actor).rows,[0,2]);
+ const toggle=item=>f.api.apply({action:'set-toy-lock',toyId:item.id,locked:true});
+ const all=f.api.snapshot().items;
+ assert.equal(f.api.snapshot().toys.available,6);
+ assert.throws(()=>toggle(all.find(item=>item.off)),e=>e.said.message.key==='cheats.refusal.toyChanged');
+ for(const item of all)if(item.unlocked&&!item.off)toggle(item);
+ search.input(f.actor,()=>{});assert.equal(search.view(f.actor).count,0);
+ search.setText('');search.input(f.actor,()=>{});assert.equal(search.view(f.actor).count,0);
+ assert.equal(f.api.apply({action:'unlock-toys'}).toys.available,8);search.input(f.actor,()=>{});
+ assert.equal(search.view(f.actor).count,8,'bulk unlock keeps the File Manager filter');
+});
+
+test('a custom Case toy uses its catalog name and saved ID, and a removed selection is refused',()=>{
+ const f=setup(),row=f.rows[9];row.field0=14999;row.field102.set(ansi('Custom Ball'));
+ f.world.localCaseToys=new Set([row.field0]);
+ const item=f.api.snapshot().items.find(t=>t.name==='Custom Ball');
+ assert.ok(item);
+ const lock={action:'set-toy-lock',toyId:item.id,locked:true};
+ f.api.apply({...lock,locked:false});
+ f.api.apply(lock);f.checkpoint.commit();
+ const again=setup(f.storage);again.rows[9].field0=row.field0;again.world.localCaseToys=f.world.localCaseToys;
+ assert.equal(again.api.snapshot().items.find(t=>t.id===item.id).unlocked,false);
+ f.world.localCaseToys.clear();
+ assert.throws(()=>f.api.apply({...lock,locked:false}),e=>e.said.message.key==='cheats.refusal.toyChanged');
+ assert.equal(f.checkpoint.dirty,false);
+});
+
 test('repeat unlock is idempotent and does not allocate thumbnails or dirty durable options',()=>{const f=setup();f.api.apply({action:'unlock-toys'});f.checkpoint.commit();const count=f.loads.length,allocations=f.heap.diagnostics().allocations;assert.match(f.api.apply({action:'unlock-toys'}).message,/already unlocked/);assert.equal(f.loads.length,count);assert.equal(f.heap.diagnostics().allocations,allocations);assert.equal(f.checkpoint.dirty,false);});
 test('unpublished paths, secondary actors, native non-Case flags and high IDs never become unlock candidates',()=>{const f=setup();f.rows[7].field202.fill(0);f.rows[7].field202.set(ansi('\\Resource\\Toyz\\Unpublished Candidate.toy'));assert.deepEqual(f.api.snapshot().toys,{available:7,total:8});f.api.apply({action:'unlock-toys'});assert.equal(f.actor.execution.field3dcc,8);});
 // The Hermit Crab has no Case picture and the Case refuses it (petz/world/bugs/original/case-takes-a-hermit-crab-and-crashes.md), so Unlock never lists it.
 test('the Hermit Crab is never an unlock candidate',()=>{const f=setup();f.rows[7].field202.fill(0);f.rows[7].field202.set(ansi('\\Resource\\Toyz\\Hermit Crab.toy'));assert.deepEqual(f.api.snapshot().toys,{available:7,total:8});f.api.apply({action:'unlock-toys'});assert.equal(f.actor.execution.field3dcc,8);assert.ok(!persisted(f).some(n=>n.endsWith('Hermit Crab.toy')));});
-test('rooms count only installed visible canonical travel Areas and do not change hidden flags or catalogs',()=>{const f=setup(),names=['Beach','Hidden room','Internal room','Absent room','Home room','Unknown class'],root=Object.freeze({});registerNativeSceneAreaTables('test-travel',{root,download:Object.freeze({}),banner:Object.freeze({})});
- f.world.global66a578=f.world.allocateNativePetConstruction(names.length*0x430);f.world.global66a57c=names.length;const rows=nativeLoadInfoRows(f.world.global66a578),ctor=createNativeBreedLoadInfo(f.world),backing=f.world.allocateNativePetConstruction(names.length*16),refs=nativeOberonSceneReferences(backing),areas=[];
- names.forEach((name,i)=>{ctor.construct(rows[i],200+i);rows[i].field102.set(ansi(name));rows[i].field314=i===2?0x60:i===4?0:0x40;const area={field0:i===5?{...root}:root,field32a:ansi(name),field53c:i===1?4:0};areas.push(area);refs[i].fieldc=i===3?null:area;});f.world.global66a810={field34:backing,field38:names.length};
- assert.deepEqual(f.api.snapshot().rooms,{available:1,total:1});const before=areas.map(a=>a.field53c),result=f.api.apply({action:'unlock-rooms'});assert.match(result.message,/already available/);assert.deepEqual(areas.map(a=>a.field53c),before);assert.equal(f.checkpoint.dirty,false);
+test('the toy inventory does not read the room catalog',()=>{
+ const f=setup();
+ Object.defineProperty(f.world,'global66a810',{get(){throw Error('Unexpected room lookup');}});
+ assert.deepEqual(f.api.snapshot().toys,{available:7,total:9});
 });
 // What it says is a sentence of the catalog (browser-cheat-options.js): the English one and its record.
 test('the Case results, its reason and its refusal carry the record of their catalog sentence',()=>{
  const f=setup(),added=f.api.apply({action:'unlock-toys'});
  assert.equal(added.message,'Added 2 supported toys to the Case.');assert.deepEqual(added.said,{message:{key:'cheats.result.toysAdded',values:{count:2}}});
  assert.deepEqual(f.api.apply({action:'unlock-toys'}).said,{message:{key:'cheats.result.toysUnlocked',values:{}}});
- assert.deepEqual(f.api.apply({action:'unlock-rooms'}).said,{message:{key:'cheats.result.roomsAvailable',values:{}}});
  f.world.global66ab54=null;const {reason,said}=f.api.snapshot();
  assert.deepEqual([reason,said],['The native toy Case is not ready.',{reason:{key:'cheats.refusal.caseNotReady',values:{}}}]);
  assert.throws(()=>f.api.apply({action:'unlock-toys'}),error=>error.said.message.key==='cheats.refusal.caseNotReady');

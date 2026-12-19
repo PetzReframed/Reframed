@@ -309,6 +309,8 @@ export function createNativeCasePhases(world,updateScenePhase){
    }
    s.field3dd8=0;
    use('reloadNativeCaseHistoryOptions',a=>createNativeCaseOptions(world).load(a),actor);
+   // A catalog refresh can replace rows without changing the vector size or address.
+   world.nativeCaseSearch?.invalidate?.();
    root(actor,s.field0,0x4c,1);
   }
   for(let i=0;i<s.field3e28;i++){

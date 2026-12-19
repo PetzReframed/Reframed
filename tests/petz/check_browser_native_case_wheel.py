@@ -7,7 +7,7 @@ procedure keeps its delta, and Case input moves the scroll row one step a 120-un
 through the slider's own 4e4880 (native-case-phases.js).
 
 Real input on the production page, empty roster, isolated storage: Go To the Family Room,
-Cheat Options "Unlock supported toys" for enough rows to scroll, then:
+Toy Case "Unlock supported toys" for enough rows to scroll, then:
 - a notch down over the cells moves the row one step and the knob with it, a notch up back;
 - many notches stop at the last and first rows a slider drag reaches;
 - the wheel over the knob's row of the slider track also scrolls;
@@ -22,7 +22,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, travel
 
 STATE = r"""async R=>{const{createNativeFilmstripFrames}=await import('/petz/native-filmstrip-frames.js');const{world:w,heap:h,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect();
@@ -58,7 +58,7 @@ def run(browser, origin, runtime):
         travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         wait(20)
         assert native(page, AREA) == 'Family Room'
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
+        panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()

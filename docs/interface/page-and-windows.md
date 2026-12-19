@@ -750,13 +750,9 @@ Welcome page is on top again and has the focus. So is the Picture Gallery that
 Select a Picture's Picture Gallery... button opens: it stays above that box,
 whose answer it gives.
 
-A port window's own questions are not the game's dialogs: Cheat Options'
-confirmation (Neglect) is drawn by the panel and leaves it as it
-is. The rule does not depend on what made the game open its dialog: one that a
-port window's own action led to covers that window too, until it is answered.
-Cheat Options' Neglect goes further and steps aside, hidden, while the game's
-Runaway Petz dialog it leads to is open (see
-[Options > Cheat Options](../petz/interface/menus.md#native-page-menus-go-to-and-options)).
+[File Manager](local-files.md#file--file-manager) draws its own Neglect confirmation.
+It stays visible until the player chooses Yes, then steps aside while the
+game shows its Runaway Petz dialog. Cancelling the confirmation keeps the file in place.
 
 **Phones.** The phone layout scales the game area with a transform, which makes
 the game area a layer of its own. The windows inside it (every port window but

@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_paint import STATE as PAINT_STATE
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -105,11 +105,10 @@ def run(browser,origin,runtime,out,role='maleCat'):
   save('page-playing')
   current=native(page,AREA)
   if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  select_toys_tab(panel)
-  save('toys-tab-selected')
-  panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click()
+  save('unlocking-toys')
+  unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   save('acquiring-paint-can')
@@ -185,12 +184,6 @@ def run(browser,origin,runtime,out,role='maleCat'):
 
 
 CASE='R=>{const{world:w,heap:h}=R.owners,a=w.global66ab54,s=a.execution;return{rect:[s.field140,s.field144,s.field148,s.field14c],held:s.field3c38===w.global66a338,handle:Array.from(new Int32Array(h.bytes(a,0x3bb0,16).slice().buffer))};}'
-
-def select_toys_tab(panel):
-    tab = panel.get_by_role('tab', name='Toys', exact=True)
-    tab.click()
-    assert tab.get_attribute('aria-selected') == 'true'
-    assert panel.get_by_role('button', name='Unlock Supported Toys', exact=True).is_visible()
 
 def parking_x(case, towel, width=1024):
     size = case[2]-case[0]

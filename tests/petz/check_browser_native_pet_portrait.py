@@ -11,7 +11,7 @@ palette 662cd8 itself), so every picture had a black background and the
 newborn's whole black box covered the mother.
 
 The built test pair (female and male cat) is imported and admitted through the
-page; the cheat service makes the female pregnant, Cheat Options finish the pregnancy, and the
+page; the cheat service makes the female pregnant, the Breed tool finishes the pregnancy, and the
 resumed game delivers the litter in the Nursery. The check requires every live
 picture (each newborn's from the child factory, the parents') to have the
 palette index-4 background, goes to the Family Room (4d0220 retakes the mother's
@@ -26,7 +26,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import menu, open_pregnancy, pregnancy_action
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel, press
 from tests.petz.built_pets import names, pet_files_named, newborn_names
 from tests.petz.native_application_context import native, application_worker, pair_cheat
@@ -163,8 +163,6 @@ def run(browser, origin, runtime):
             pet = next(r for r in nat('(R,C)=>C.inspectCheats(R)')['rows'] if r['name'] == name)
             open_case_popup().locator(f'[data-command-id="{pet["id"]}"]').click()
             wait('(R,C,G,name)=>C.inspectCheats(R).pets.some(p=>p.name===name)', name)
-        def act(node, label): node.get_by_role('button', name=label, exact=True).click(); settled()
-        def choose(node, label, value): node.get_by_label(label, exact=True).select_option(str(value))
         def ticks(n):
             t = tick(); poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', t + n, timeout=300)
         def hover_picture(popup, id, label):
@@ -188,12 +186,12 @@ def run(browser, origin, runtime):
         adults = {p['name']: p for p in native(page, LIVE)}
         for name in (female, male):
             result[f'live-{name}'] = check_picture(adults[name]['dib'], navy, f'live {name}'); save_png(adults[name]['dib'], OUT / f'{runtime}-live-{name}.png')
-        # Make pregnant has no button in the window; the cheat service takes it (pair_cheat) while the window is open,
-        # as its button did, and Refresh shows the window the pregnancy.
-        cheat = panel(); choose(cheat, 'Pet', ids[female])
-        assert 'now pregnant' in pair_cheat(page, 'make-pregnant', ids[female], ids[male]); act(cheat, 'Refresh')
+        # Refresh the selected pet after the game changes her pregnancy outside the Breed window.
+        pregnancy = open_pregnancy(page, ids[female])
+        assert 'now pregnant' in pair_cheat(page, 'make-pregnant', ids[female], ids[male])
+        pregnancy_action(pregnancy, 'Refresh')
         count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == female)['offspringCount']
-        act(cheat, 'Finish Current Pregnancy'); dismiss(cheat); debug('Resume')
+        pregnancy_action(pregnancy, 'Finish Current Pregnancy'); dismiss(pregnancy); debug('Resume')
         wait("(R,C,G,[name,n])=>{const s=C.inspectCheats(R),m=s.rows.find(p=>p.name===name);return m&&!m.pregnant&&m.children===n&&s.scene==='Nursery';}", [female, count])
         # The birth certificate (188) follows the birth; wait() may already have answered it.
         settle = time.monotonic() + 180

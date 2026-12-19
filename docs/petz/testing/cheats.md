@@ -2,9 +2,10 @@
 
 [Documentation](../../README.md) | [Testing](README.md)
 
-What is verified about the Cheat Options window and each cheat: the pet limit and litter size, needs and growth,
-pregnancy and sex, neglect, hosts and room items. This page also covers Scene weather and lighting. The window is described in
-[Options windows](../interface/options-windows.md).
+These checks cover [Toy Case](../interface/tools-menu.md#toy-case), [Pet Manager](../interface/tools-menu.md#pet-manager), the General Options pet limit,
+needs, growth, sex and neglect. They also cover the [Pregnancy tab](../interface/tools-menu.md#pregnancy)
+in Breed, the service's litter size controls, visitors in Hosts Options and the
+[Scene menu](../interface/scene-menu.md) controls for room items, weather and lighting.
 
 Node tests named `*-original.test.mjs` run on the imported assets with pets the fixture builds. Browser checks run
 the published page in headless Edge with their own storage and real input, end with the game's Close (no native
@@ -12,7 +13,7 @@ or platform owner may remain), fail when a source file changes while they run, a
 
 ## Cheat Options
 
-The pet limit and the litter size are covered by `browser-cheat-panel`, `browser-pet-limit-setting`,
+The pet limit and litter size are covered by `browser-general-options-extension`, `browser-cheat-panel`, `browser-pet-limit-setting`,
 `browser-shell-i18n`, `browser-game-reset`, `ui-availability`, `browser-options-panels` and
 `browser-i18n` (all `tests/petz/*.test.mjs`): validation of the limit's range, the deployment default
 against a stored preference, the captured current and next limits, no native cheat call
@@ -32,7 +33,7 @@ browser checks reach the two actions through `pair_cheat` in
 Refresh so that the window shows the result (see
 [the Breed tool](breeding-and-family.md#the-breed-tool)).
 
-In the browser, on both runtimes (`check_browser_native_selected_litter`): Cheat Options
+In the browser, on both runtimes (`check_browser_native_selected_litter`): General Options
 saves the next capacity 4 while the current game stays at 2; after save, Close
 and reload, three adopted pets occupy the four-slot Case. Make pregnant,
 called through the cheat service
@@ -66,19 +67,22 @@ This establishes the due-time transition,
 not a complete browser birth or natural mating outcome.
 
 `python -m tests.petz.check_browser_cheat_options --runtime main` and `--runtime worker`
-both pass on the actual page with isolated browser profiles and the pre-Circus
+both passed on the actual page with isolated browser profiles and the pre-Circus
 catalog. In that catalog, the native Case expands from 8 to 82 entries; a repeated unlock adds none, and two fresh startups
-retain every path, selector and ID with original catalog ordering. The four
-supported travel rooms (Arabia, AsianTemple, South Seas and Snow Scene) are
-already available, and the room-unlock control is disabled. Their original
-metadata carries the Go To travel bit `0x40`; other available themed rooms
-belong to its Home group. That run preceded Circus publication; Wild West remains
-excluded. No-pet controls remain disabled until an explicit selection.
+retain every path, selector and ID with original catalog ordering.
+The browser scenario opens Tools > Toy Case, selects a locked toy, unlocks
+and locks it again and refreshes after both actions. It checks the selected
+label, the membership of the unlocked set and the displayed count before
+unlocking all supported toys. The inventory unit tests also cover startup
+with a locked starter toy, custom IDs, empty shelves and File Manager filters.
+The check verifies
+that Pet Manager actions, Neglect, Restore, Hosts, Room Items, Room Access and
+Pregnancy are absent.
 
 Each run imports a copy of the test male cat, built through the port's adoption
 (`tests/petz/built_pets.py`), travels through Go To to the Family
 Room, admits the pet through the Case and pauses through Debug Options. Real
-Cheat Options buttons restore needs, clear illness and change growth to 42
+Pet Manager buttons restore needs, clear illness and change growth to 42
 without advancing the paused tick. Native Save
 pets writes the pet; a fresh native deserializer reads the exact changed
 traits, and a fresh page admits the saved pet at growth 42. Three native Close
@@ -87,8 +91,11 @@ No browser or CSP faults occur, and the imported pet file's hash remains unchang
 The recorded run (growth 27 to 42, paused at tick 149 on the main thread and
 108 on the worker, a 59,148-byte save) used a saved male cat's file, before the
 check built its pet.
-Browser pregnancy coverage
-checks the nonpregnant gate; the authentic pregnancy fixture above verifies
+
+The browser checks now use **Tools > Breed... > Pregnancy** for Finish Current Pregnancy,
+Speed Up Pregnancy and Stop Pregnancy. They select the live pet by ID independently of
+the breeding pair. The recorded browser results below predate the move. The initial
+eligibility check uses a pet that is not expecting. The native fixture above verifies
 the due-time action separately.
 
 ### Added cheats
@@ -105,10 +112,11 @@ the due-time action separately.
   fix.
 - `tests/petz/browser-cheat-options.test.mjs`: every action has a distinct control
   key and exact arguments; a disabled key is refused inside the boundary.
-- `tests/petz/browser-cheat-panel.test.mjs`: the groups of the window, values
-  filled from the selected pet, the exact request of every action, the absence
-  of the pair controls, Speed up never offering a due step, and hidden and
-  disabled keys.
+- `tests/petz/browser-cheat-panel.test.mjs` checks the groups, values, requests and
+  deployment keys in Toy Case and Pet Manager. It also checks the selected pet on the Pregnancy tab
+  in Breed and the limit that prevents Speed Up Pregnancy from making a litter due.
+- `tests/petz/browser-breed-panel.test.mjs` covers switching tabs, refreshing and the
+  deployment restrictions on the Pregnancy tab.
 - `tests/petz/browser-cheat-pairs-original.test.mjs`: the test male and female
   cats, built through the port's adoption, launched one day after their session. One world conceives through
   `PetSprite::Mate` as the mating state calls it; an identical world uses Make
@@ -143,10 +151,8 @@ the due-time action separately.
   parent-event query may respond to a parent's changed current sex. This is
   native backend acceptance, not natural courtship or new birth evidence.
   Run with `node --test --test-name-pattern="Stop pregnancy and Swap sex" tests/petz/browser-cheat-pairs-original.test.mjs`.
-- Public `--part reproductive` acceptance passes worker and main with the
-  original copied male and female cat pair, through actual Cheat Options
-  clicks for Stop pregnancy and Swap sex and through the cheat service for
-  Make pregnant:
+- Earlier `--part reproductive` runs passed in worker and main with a male and female cat pair.
+  They used Cheat Options for Stop Pregnancy and Swap Sex and the cheat service for Make pregnant.
   `python -m tests.petz.check_browser_cheat_options --runtime worker --part reproductive --evidence-tag observer-fixed`
   and `--runtime main --part reproductive --evidence-tag acceptance`.
   Make pregnant supplies the required unborn litter; Stop pregnancy retires
@@ -169,9 +175,9 @@ the due-time action separately.
   covered by the native cases above; these browser runs do not deliver a litter.
 - `python -m tests.petz.check_browser_cheat_options --runtime main|worker`: now also
   runs a pair part (`--part pair`) with the built test cat pair imported and
-  admitted. Through the panel: Set need, Set trait, Set results, Award
-  certificate, Speed up and Spay; through the cheat service: Love and Make
-  pregnant; Save pets and a fresh
+  admitted. Pet Manager handles Set need, Set trait, Set results, Award
+  certificate and Spay. The Pregnancy tab handles Speed Up Pregnancy and Finish Current
+  Pregnancy. The cheat service supplies Love and Make pregnant. Save pets and a fresh
   page keep each value (read back by a fresh native deserializer; the
   pregnant female's file was about 126–127 KB with four unborn kittens and
   about 77 KB with one in the recorded runs); then Reverse spay. Both cats
@@ -180,7 +186,7 @@ the due-time action separately.
   birth certificate dialog follows. The original game enters an empty Nursery
   instead (see the
   [bug fix](../pets/bugs/original/litter-due-in-a-room-goes-to-an-empty-nursery.md)).
-  Both runtimes pass.
+  Both runtimes passed with the earlier controls.
 
 **Grow up.** `tests/petz/browser-cheat-pets.test.mjs` and
 `tests/petz/browser-cheat-pets-more.test.mjs` check the stages and targets on native
@@ -260,66 +266,42 @@ select them with the Pick a Pet buttons.", with the test female cat's name.
 
 ## Neglect and removal cheats
 
-The panel suite (`tests/petz/browser-cheat-neglect-panel.test.mjs`, with the DOM
-double of the Cheat Options suite) checks that Neglect, Reset neglect and
-Restore are disabled without a selected pet or a running game and that the panel
-has no Delete pet... (deleting a pet is in File > File Manager, [the Petz
-folder](../../testing/local-files.md#local-files-the-petz-folder)); that the first press of Neglect only
-opens the confirmation, which
-names the pet, says it cannot be undone and focuses No, while the panel is busy;
-that No, Escape (whose key never reaches the panel), the close button and Enter
-on No send nothing and leave the panel open; that Yes sends exactly one request
-for that pet and the pet list refreshes; that the panel is hidden while Neglect
-runs and shown again after; that pets in the Case are listed for these three
-actions only; that pets that ran away and pets returned with the Profile's
-Return are listed by name and kind and Restore sends the chosen one; and that each of
-the three control keys hides or disables its control on its own.
+The File Manager tests in `tests/petz/browser-cheat-neglect-panel.test.mjs` cover
+single selection, the confirmation's default No, cancellation, toolbar and
+right-click actions, deployment restrictions and the separate Runaway and
+Returned folders. The Pet Manager test covers Reset Neglect.
+`tests/petz/browser-local-pet-files.test.mjs` checks the saved identity and roster
+slot again after confirmation and exercises the file operations.
+
+The browser check returns one pet, deletes another and rehomes a third.
+It checks which files remain, then uses **Move to Petz** to restore the
+returned pet. It exercises **Neglect...** in the Case and in the room, the
+original Runaway Petz dialog and recovery from **Petz > Runaway**.
+It also checks the care values, **Reset Neglect** in Pet Manager, phone
+control sizes and the saved state after a reload.
 
 ```powershell
 node --test tests/petz/browser-cheat-neglect-panel.test.mjs tests/petz/browser-cheat-panel.test.mjs
 ```
 
-`tests/petz/check_browser_cheat_neglect.py` runs the production page in both
-runtimes (its own server, `skipPregame`). It adopts three cats through the
-public Adoption Center (Pick A Pet, Adopt Now, naming and pledge), so the third
-is out and the first two are in the Case. The first is given back with the
-Petz Profile's Return (opened from the third cat's Case icon, Pick A Pet,
-Return, both questions Yes): its file is in Returned Petz. The second is
-returned with Rehome a Pet: its file is deleted. Escape, No and the close button
-on Neglect's confirmation change neither the roster nor the saved files. File >
-Local Files' Petz folder deletes the third cat, which is out (its row, Delete,
-the question's Delete): it is gone from the scene, the Case's slots, the roster
-and the browser's saved files. Pets that left then lists only the
-first cat, "(returned)": neither the deleted nor the rehomed cat. Restore
-brings it back with neglect 0, all four care times at the current time and no
-runaway date; the list is empty again and the cat comes out through the Case's
-pet list and stays. Neglect on it then shows the original Runaway Petz dialog
-with the panel hidden, and after I understand the roster is empty, the only
-saved file is `RunAway Petz\<name>.pet` and the list shows it "(ran away)".
-Restore brings it back the same way and it comes out and stays. Set need takes its neglect to one below its
-limit and Reset neglect brings it to 0 without a confirmation. At 390×844 the
-three buttons and the confirmation's Yes and No are 44 pixels high and inside
-the screen. After a page reload the roster and the saved files are that one
-cat, with no page error.
+The gameplay scenario uses the public Adoption Center to adopt three cats.
+It verifies that only the returned pet can come back, with neglect at zero,
+refreshed care times and no runaway date. Escape, No and the close button
+must preserve the roster and saved files.
 
 ```powershell
 python -m tests.petz.check_browser_cheat_neglect --runtime both
 ```
 
-Both runtimes pass. A failure names the runtime it happened on: the check
+A failure names the runtime it happened on. The check
 prints a `{"runtime": ..., "status": "failed"}` line and adds a note that the
 traceback prints under the failure's own message ("check_browser_cheat_neglect
 failed on the worker runtime"), since the failing assertion's text (a roster, a
 file list) does not say which of the two runs it was.
 `python -m unittest tests.petz.test_browser_cheat_neglect_runtime` covers this with
 the browser run replaced by one that fails, for an assertion, a timeout and an
-interrupt on either runtime. Limits: the phone measurement resizes the desktop
-context's viewport (no touch input); the cheats on a pet that is already in the
-Case, the refusals (a newborn, a mother of one, a pet taken back twice), the
-id change on restore, the restore name numbering and leaving out a file whose
-pet is in the roster again are covered by reading the code only. No Node test drives these actions in a native world yet; the built-pet
-fixture (`tests/petz/native-built-pet-fixture.js`) can make the pets such a test
-needs.
+interrupt on either runtime. The phone measurement uses a resized desktop
+viewport. It does not simulate touch input.
 
 ## Room weather and lighting
 
@@ -329,7 +311,7 @@ python -m tests.petz.check_browser_room_cheats --runtime main|worker --out <new 
 
 The browser check starts with the Petz 5 room set on both launches. It reads
 the native lighting controller, which restored rooms can omit when switching
-between day and night artwork. It opens Cheat Options > Rooms to check that the old selectors
+between day and night artwork. It opens Toy Case to check that the old selectors
 are absent. It then uses Scene > Weather Effects and Scene > Day-Night Effects
 in an empty profile. It checks Back Yard rain, snow and Clear against the native
 makers and backdrop. Natural Weather restores the scheduler and can leave
@@ -353,12 +335,12 @@ python -m tests.petz.check_browser_cheat_hosts --runtime worker|main --out <new 
 ```
 
 Each run starts its own server (skip-pregame, a fresh profile in the Adoption
-Center, no pets) and drives Cheat Options > Rooms > **Hosts** through the page:
+Center, no pets) and drives **Hosts Options** through the page. The runtime results
+below were recorded when Call and Send Back were still in Cheat Options.
 
 - The Adoption Center has no hosts: "No hosts visit this room." stands beside
   Call and Send back, both off, and the drop-down offers nothing.
-- The Hosts group has no Most hosts at once or Hosts visit even with many pets
-  out: they are in Hosts Options.
+- Most Hosts At Once and Hosts Visit Even With Many Pets Out share the window with Call and Send Back.
 - Arabia (its first-visit help notice is answered): Pharoah (Siamese) is chosen
   and called. At once the line says he is arriving, Call says one host visits at
   a time (Most hosts at once is 1 in Hosts Options) and Send back that he is
@@ -380,8 +362,8 @@ Center, no pets) and drives Cheat Options > Rooms > **Hosts** through the page:
 - At 390x844 and 844x390 the Host drop-down, Call and Send back are 44 pixels
   high and inside the screen.
 - A second server, whose keys come from a `.env` read through
-  `server.shared.runtime_config`, hides `host_call` and disables `host_send`: the Rooms
-  tab has no Call and no drop-down, Send back is off with "Disabled for this
+  `server.shared.runtime_config`, hides `host_call` and disables `host_send`. In Hosts Options,
+  Call and its drop-down are absent. Send Back is off with "Disabled for this
   game.", and the game refuses both requests ("This cheat is disabled for this
   game."). The same `.env` names the two host settings by their earlier Cheat
   Options keys (`max_hosts` hidden, `hosts_many_pets` disabled): Hosts Options
@@ -439,14 +421,12 @@ automatic frames left, and the unchanged original rejection without the
 cheat), Send back's call sequence (`+984`, utility `+38`, GoalManager `+34(-1,
 0)`, `+3a0(5, 0x29a)`, `+4b8a`, goal 34 at 99 with the utility, Empty and
 `+3e04`), the routing by room and the control keys and arguments.
-`tests/petz/browser-cheat-hosts-panel.test.mjs` (5) covers the panel: names in the
-drop-down, the line and reasons per state, the requests, worded refusals, hidden
-and disabled keys, no host settings in the group, and the live line (polled only
-on the Rooms tab, no full snapshot, a new room refreshing the panel, stopped on
-close).
+`tests/petz/browser-cheat-hosts-panel.test.mjs` covers host names, status and reasons,
+requests, refusals and hidden or disabled controls. It checks that Hosts Options
+follows visitors through `hostStatus` while open and stops polling on close.
 
-With the Hosts section in place the earlier Cheat Options checks still pass in
-both runtimes:
+The earlier Cheat Options checks passed with the Hosts section in that window
+in both runtimes.
 `check_browser_cheat_options --part pet` (main and worker),
 `check_browser_cheat_neglect --runtime both` and `check_browser_room_cheats`
 (main and worker). `check_browser_classic_panels` also passes in both runtimes
@@ -463,7 +443,7 @@ python tests/petz/check_browser_cheat_room_items.py --runtime main
 The check launches its browser headless with `--disable-gpu`. Each run starts
 three servers of its own (skip-pregame, a fresh profile in the Adoption Center,
 no pets; two of them with the policy key from a `.env` read through
-`server.shared.runtime_config`) and drives Cheat Options > Rooms > **Room items**
+`server.shared.runtime_config`) and drives [Scene > Room Items...](../interface/scene-menu.md#room-items)
 through the page:
 
 - The Adoption Center brings no items of its own: the drop-down holds "This
@@ -501,22 +481,23 @@ through the page:
   visit, which the run records and then does not bring); a second gift in
   Arabia while its host is here; a butterfly once two are in the Back Yard. A
   host that came by itself before the gift was asked for is first
-  sent back with Hosts > Send back, and that is recorded too.
+  sent back with Hosts Options > Send Back, and that is recorded too.
 - A touch context (Chromium emulation with `is_mobile` and `has_touch`; no
   physical phone) at 390x844 and 844x390, in the Wild West with the touch bar
   showing: the drop-down and Bring are 44 pixels high and lie inside the game
   frame (the stage below the game's menu bar), and a touch on Bring brings the
   chosen toy.
-- `menu.options.cheat_options.room_item` disabled: the group shows with the
-  drop-down and Bring off and "Disabled for this game."; hidden: there is no
-  Room items group. The game refuses the request in both ("This cheat is
-  disabled for this game.").
+- Disabling `menu.options.cheat_options.room_item` greys out **Room Items...** in
+  **Scene**. Hiding it removes the row. The game refuses a direct **Bring**
+  request in both cases.
 
 The game of the rooms part is closed with zero owners, and the check fails if a
-source file changed while it ran. Both runtimes pass:
-each refusal worded as above, the drop-down and Bring 44 pixels high inside the
-frame at both phone sizes, both policy pages as described, and the Haunted
-Mansion offering nothing. The main run brought 44 toys. The worker run brought
+source file changed while it ran.
+
+Earlier runs in both runtimes used the controls inside Cheat Options. They covered
+the refusals, the 44-pixel drop-down and Bring button at both phone sizes and the
+empty Haunted Mansion list. Those results predate the Scene dialog and its menu
+restrictions. The main run brought 44 toys. The worker run brought
 42: there the Wild West and the Beach had made their own Desert Tortoise and
 Hermit Crab on entering, so those two were refused rather than brought, and a
 Circus host that had come by itself was sent back (one press) before the gift
@@ -553,8 +534,7 @@ worded refusals, the rooms without items, the control key).
 ## Most hosts at once
 
 Port addition: two hosts in one room (see
-[Scene host characters](../world/hosts.md#scene-host-characters-1), and Hosts
-Options and the Hosts paragraphs of Cheat Options in
+[Scene host characters](../world/hosts.md#scene-host-characters-1) and Hosts Options in
 [Menus](../interface/menus.md#native-page-menus-go-to-and-options)).
 
 ```
@@ -563,21 +543,20 @@ python tests/petz/check_browser_more_hosts.py --runtime main
 ```
 
 Each run starts two servers of its own (skip-pregame, fresh profiles in the
-Adoption Center, no pets), sets the two settings in Options > **Hosts
-Options** and calls hosts through Cheat Options > Rooms > **Hosts**, all
-through the page:
+Adoption Center, no pets). It changes the settings and calls hosts through **Hosts Options**.
+The recorded runs below predate the move of Call and Send Back into that window.
 
 - On a server configured with Most hosts at once 2 and Hosts visit even with
   many pets out on (`PETZ_MAX_HOSTS=2`, `PETZ_HOSTS_WITH_MANY_PETS=true`), a
   fresh profile starts with both, in Hosts Options and in the game
-  (`world.nativeHostLimit`, `world.nativeHostsWithManyPets`); Cheat Options
-  shows Visiting host and no setting, and closing Hosts Options stores no choice
+  (`world.nativeHostLimit`, `world.nativeHostsWithManyPets`). Visiting Host is visible.
+  Closing Hosts Options stores no choice
   (`mostAtOnce` and `withManyPets` stay `null` in `petz-port.host-options`).
 - A profile holding the choice Cheat Options stored before the settings moved
   (`petz-port.host-visits`, 2 and on) starts with it, in the game and in Hosts
   Options, and Hosts Options keeps it in its own record.
 - Defaults: Most hosts at once 1 (of 1 and 2), the many-pets option off, no
-  Visiting host and no setting in Cheat Options' Hosts group. Changing both in
+  Visiting Host selector. Changing both in
   Hosts Options reaches the game at once; set back to 1 and off in the window
   they store no choice; set to 2 and on, Close keeps them in
   `petz-port.host-options` beside the room choices, and after a reload they are
@@ -661,9 +640,8 @@ another panel keeping, reopening; hidden and disabled keys).
 `tests/petz/browser-cheat-hosts.test.mjs` (7) checks that the cheat reads the two as
 the game does and publishes nothing, that `set-host-limit` and
 `set-host-many-pets` are no cheat actions any more, and the full reason;
-`tests/petz/browser-cheat-hosts-panel.test.mjs` (5) Visiting host at 2, the Host
-placeholder when every host is here, the per-host reasons, the reasons that
-point to Hosts Options and a Hosts group without settings;
+`tests/petz/browser-cheat-hosts-panel.test.mjs` checks Visiting Host at 2, the Host
+placeholder when every host is here and the reasons shown beside each action.
 `tests/petz/test_runtime_config.py` the two deployment keys (1 or 2, default 1; on
 or off, default off) and the two settings' control keys with their earlier
 Cheat Options names.

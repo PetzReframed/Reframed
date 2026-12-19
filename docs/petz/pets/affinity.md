@@ -104,8 +104,8 @@ its courtship, mating and litter lines where it has them, and then Mixed looks, 
   tick and is not in effect.
 - The group has no Enable all and Disable all of its own, and the Goals pair leaves it alone. It has no deployment
   keys.
-- Its list grows to six lines at most and the Goals list takes the rest of the window's room, so the window keeps its
-  height on every tab ([its height](../interface/options-windows.md#behavior-options)).
+- [Goals and Affinity Goals](../interface/options-windows.md#behavior-options) share the available height equally
+  and scroll independently on every tab.
 - Every line has its "?" ([web/content/ui-en.json](../../../web/content/ui-en.json), the `behavior.affinity.` texts):
   what the line does, in the words of its tab ("two male dogs", "puppies"), what it needs, the tab it shares and, for
   a line about pigs or bunnies, that those animals are in the game only while their Local Files box is ticked. Mixed
@@ -238,8 +238,9 @@ A male that carries a litter, or keeps one in a child slot, goes through the lif
 the Nursery, the restoring of his young and their independence. This holds whatever the litter rule says now, so
 unticking it never strands a litter. No male is in that state otherwise. He also gets a pregnant pet's start-up
 weight change ([native-pet-bootstrap.js](../../../web/petz/native-pet-bootstrap.js)), the Petz Profile shows his
-"Pregnant:" row ([native-petz-profile.js](../../../web/petz/native-petz-profile.js)) and the pregnancy cheats work for
-him ([browser-cheat-pets.js](../../../web/petz/browser-cheat-pets.js)). The slow walk, nursing, mothering, carrying the
+"Pregnant:" row ([native-petz-profile.js](../../../web/petz/native-petz-profile.js)) and the
+[Pregnancy tab](../interface/tools-menu.md#pregnancy) can manage his litter
+([browser-cheat-pets.js](../../../web/petz/browser-cheat-pets.js)). The slow walk, nursing, mothering, carrying the
 young, the Nursery's rules and the save format test the pregnancy or the child, not the sex. Whether his nursing and
 mothering look right was not checked. **The original game, given the file of such a male, never delivers his
 pregnancy and never brings out his litter**, because `4d1270` returns for him. The data stays in the file.

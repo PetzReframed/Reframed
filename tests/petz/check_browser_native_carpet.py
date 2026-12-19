@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -73,7 +73,7 @@ def run(browser,origin,runtime,lamp=False):
             move(*centre(toy(name)['rect']));page.mouse.down();wait(3);page.mouse.up();wait(40)
             row=toy(name);assert row['state']==5 and row['grabbable']==1 and row['depth']==0 and not row['held'],row
             return row
-        menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+        panel=open_toy_case(page)
         ready="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(ready);unlock_supported_toys(panel);poll(ready)
         assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()

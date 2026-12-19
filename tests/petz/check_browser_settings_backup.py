@@ -16,7 +16,7 @@ from collections import Counter
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
-from tests.petz.check_browser_native_options import start,menu
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.native_application_context import native
 from tests.petz.backup_window_download import press_download
@@ -84,9 +84,9 @@ def idle_page(browser,origin,result):
 def engine(browser,origin,runtime,out,result):
  # Source profile: unlock the Case's toys with the public cheat, then back up while playing.
  context=browser.new_context(viewport={'width':1200,'height':900},accept_downloads=True);page,errors,poll,tick=start(context,origin,runtime)
- initial=native(page,CHEATS);menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible',timeout=60000)
+ initial=native(page,CHEATS);panel=open_toy_case(page)
  settled=lambda:poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");settled()
- panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click();settled();assert panel.locator('[role=alert]').inner_text()==''
+ unlock_supported_toys(panel);settled();assert panel.locator('[role=alert]').inner_text()==''
  panel.get_by_role('button',name='Close window',exact=True).click();panel.wait_for(state='detached')
  unlocked=native(page,CHEATS);case=native(page,CASE);result['toys']={'initial':initial['inventory']['toys'],'unlocked':unlocked['inventory']['toys']}
  assert unlocked['inventory']['toys']['available']==unlocked['inventory']['toys']['total']>initial['inventory']['toys']['available'],result['toys']

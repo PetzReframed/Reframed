@@ -25,6 +25,7 @@ shows it only where the game gives it rows.
 | Disable Waves | 61226 | Beach and South Seas in both room sets. |
 | Weather Effects | 61227 | Rooms with rain, snow or sandstorms, including window effects. |
 | Day-Night Effects | 61228 | Rooms with native lighting or a loaded alternate lighting picture. |
+| Room Items... | 61229 | Every room, including rooms with no items of their own. |
 
 The first seven rows are switches. A tick shows which ones are on.
 Mouse Holes Closed, Disable Cockroaches and Disable Waves are saved per room.
@@ -101,7 +102,7 @@ the switch is on:
 - The room's Mosquito that is out when the switch is turned on is taken away at the room's next update, as it goes
   when the game leaves the room. One that a pet or the hand holds goes once it is let go.
 
-A Mosquito asked for through Cheat Options > Rooms > Room items goes the same way while the switch is on.
+The same rule applies to a Mosquito brought in through **Scene > Room Items...**.
 
 ## Disable Ship
 
@@ -142,6 +143,15 @@ Beach and South Seas retain separate choices. Disabling Beach waves prevents new
 wave without deleting a toy it was carrying. Disabling the restored South Seas wave makes the foreground dry,
 removes its water-contact region and cancels its schedule. Re-enabling it waits a fresh initial delay.
 The wave's audio plays once when it starts and respects the Area Sounds setting.
+
+## Room Items
+
+Open **Scene > Room Items...** to see the current room and its [available items](menus.md#native-page-menus-go-to-and-options).
+Choose an **Item** and press **Bring**. Some items arrive with a visiting host. If the room has no
+items of its own or cannot bring the chosen item, the window explains why beside **Bring**.
+
+Use **Refresh** to check availability again, **Close** to return to play or **Help** for details.
+Bringing an item takes effect immediately.
 
 ## Where the settings are kept
 
@@ -186,9 +196,10 @@ checkbox is inverted, preserving existing saved choices. The default remains
 | `menu.scene.disable_waves`, `command.61226` | Disable Waves. |
 | `menu.scene.weather_effects`, `command.61227` | Weather Effects. |
 | `menu.scene.day_night_effects`, `command.61228` | Day-Night Effects. |
+| `menu.scene.room_items`, `command.61229` | Room Items... also respects `menu.options.cheat_options.room_item`, `menu.options.cheat_options` and `command.61202`. |
 
 A hidden row is left out of the menu, and a room whose only rows are hidden greys the menu out. A disabled row
-shows its tick and cannot be clicked. The General Options keys do not restrict the Mouse Holes Closed row. For
+cannot be clicked. Disabled switches still show their tick when on. The General Options keys do not restrict the Mouse Holes Closed row. For
 other menu keys, see [Deployment settings](../../setup/deployment-settings.md#native-game-menus).
 
 ## Limits

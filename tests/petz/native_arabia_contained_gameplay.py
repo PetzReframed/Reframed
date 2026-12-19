@@ -9,13 +9,13 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import menu,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_salon_towel import activated_start as start
 from tests.petz.native_back_yard_blinds_travel import travel_room
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.check_browser_native_pig_environment import strict_close
 from tests.petz.native_arabia_contained_oracle import retained_exit,committed,restored
-from tests.petz.native_arabia_contained_public_setup import dismiss_tip,select_toys,close_owned_panels
+from tests.petz.native_arabia_contained_public_setup import dismiss_tip,close_owned_panels
 from tests.petz.native_arabia_contained_case_parking import park_case
 from tests.petz.native_arabia_contained_target_pickup import pickup_point
 from tests.petz.check_browser_native_goto import AREA,BUTTON,travel
@@ -82,9 +82,8 @@ def run(browser,origin,runtime,out,theme_name):
         native(page,OBS,'arm');save('selected-theme',first=first)
         theme=first['theme'];assert first['canonical'] and first['roster']==0 and not first['forced'],first
         if not(theme and theme['registered'] and theme['grabbable'] and theme['baskable'] and theme['saveable']):raise RuntimeError('INCOMPLETE: declared theme cannot be basket-contained; no substitution')
-        menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible');owned_panels.add('cheat')
+        panel=open_toy_case(page);owned_panels.add('cheat')
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        select_toys(panel)
         unlock_supported_toys(panel,timeout=5000)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click();owned_panels.discard('cheat')

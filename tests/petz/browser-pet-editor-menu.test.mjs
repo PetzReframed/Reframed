@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {createBrowserApplicationMenuPlatform,BROWSER_PET_EDITOR_COMMAND,browserPetEditorKeys,browserPetEditorState} from '../../web/shared/browser-application-menu-platform.js';
 import {createUiAvailability} from '../../web/shared/ui-availability.js';
-// Tools > Editor: the Tools menu's second row and its keys (browser-application-menu-platform.js), and the wiring from
+// Tools > Editor: the menu row and its keys (browser-application-menu-platform.js), and the wiring from
 // the row to the page, the game's service, the worker and the server's routes. The menu double is the one of
 // browser-breed-panel.test.mjs.
 const source=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
@@ -19,6 +19,27 @@ function bar(uiConfiguration={},{tools=['breed','editor']}={}){
  const toolRows=()=>{header('Tools').fire('click');return panel().children;};
  return{sent,opened,header,toolRows,names:()=>root.children.filter(e=>e.tag==='button').map(e=>e.textContent)};
 }
+
+test('Pet Manager opens from Tools and respects its own and the original action restrictions',()=>{
+ const tools=['breed','petManager','cheat','editor'];
+ const f=bar({},{tools}),rows=f.toolRows();
+ assert.deepEqual(rows.map(row=>row.textContent),['Breed...','Pet Manager...','Toy Case...','Editor...']);
+ assert.equal(rows[1].dataset.uiControl,'menu.tools.pet_manager');
+ assert.equal(rows[1].dataset.uiCommand,'61230');
+ rows[1].fire('click');
+ assert.deepEqual(f.opened,['petManager']);
+ assert.deepEqual(f.sent,[]);
+ for(const key of ['menu.tools','menu.tools.pet_manager','command.61230','menu.options.cheat_options','command.61202']){
+  const only={tools:['petManager']};
+  assert.deepEqual(bar({hidden:[key]},only).names(),['File','Options','Help'],key);
+  const blocked=bar({disabled:[key]},only);
+  if(key==='menu.tools'){assert.equal(blocked.header('Tools').disabled,true);continue;}
+  const [manager]=blocked.toolRows();
+  assert.equal(manager.disabled,true,key);
+  manager.fire('click');
+  assert.deepEqual(blocked.opened,[],key);
+ }
+});
 
 test('the asset editor needs the Petz desktop capability and a connected panel',()=>{
  const options={tools:['editor','assetEditor']};

@@ -191,9 +191,9 @@ PETZ_FRAME_INTERPOLATION=translation
 | `PETZ_INTRO_ALWAYS` | `false` | Testing aid. Show the opening Intro pages at every start, not only on the first run (the original shows them while its First Time Run setting is on, which the first save of the settings turns off). Only the Intro pages: the rest of a first run, such as starting in the Adoption Center, does not happen. `PETZ_SKIP_PREGAME=true` still answers them. A player who ticked General Options > Skip the intro (port addition, `menu.options.general_options.skip_intro`) sees none, on a first run too ([Options windows](../petz/interface/options-windows.md)). |
 | `PETZ_FPS` | `20` | Default presented frame rate: `20` (Original: each update shown as is), `40` (one in-between frame per update) or `60` (two). The game always updates 20 times a second. Players can change it in Options > General Options > Presentation FPS; their choice is kept per browser and takes precedence. |
 | `PETZ_FRAME_INTERPOLATION` | `pose` | In-between frames between the game's 20 updates per second; presentation only. `pose` lets moving pets also change pose smoothly when updates leave enough time, `translation` slides moving actors while poses change once per update, and `off` shows each update as published. Applies to the worker runtime. |
-| `PETZ_MAX_PETS` | `50` (or the cap if lower) | Most pets out at once by default, an integer from 2 to `PETZ_MAX_PETS_CAP` (port addition). `2` is the original: the Case's two pet slots. Above 2, arrows beside the Case's two slot buttons page through more slots, and one empty "Pick A Pet" slot is always ready until this many pets are out. Players may choose another limit, up to the cap, in Options > Cheat Options; their choice is kept per browser and applies on reload. See [More pets out](../petz/pets/more-pets-out.md#more-pets-out-port-addition). |
-| `PETZ_MAX_PETS_CAP` | `100` | The most pets out a player may choose, an integer from 2 to 100 (port addition). Cheat Options offers 2 up to this number, and a choice stored before the cap was lowered gives the cap. An explicitly set `PETZ_MAX_PETS` above it stops the server at startup. For the measured memory and update cost of bringing pets out, see [what to expect with many pets out](../petz/pets/more-pets-out.md#what-to-expect-with-many-pets-out). |
-| `PETZ_MAX_HOSTS` | `1` | Most hosts at once by default, `1` or `2` (port addition). `1` is the original: one host at a time in each room. At `2` a room's two hosts, one of each animal, can visit together (a Dogz or Catz game, which has one animal, stays at one). Players may choose either in Options > Hosts Options; a player who has not changed it follows this default, and a changed choice is kept per browser (with the room choices) and applies at once. A choice made earlier in Cheat Options > Rooms > Hosts, where the setting was before, carries over. Any other value stops the server at startup. See [Hosts Options](../petz/interface/menus.md#native-page-menus-go-to-and-options). |
+| `PETZ_MAX_PETS` | `50` (or the cap if lower) | Most pets out at once by default, an integer from 2 to `PETZ_MAX_PETS_CAP` (port addition). `2` is the original: the Case's two pet slots. Above 2, arrows beside the Case's two slot buttons page through more slots, and one empty "Pick A Pet" slot is always ready until this many pets are out. Players may choose another limit, up to the cap, in General Options > Gameplay. Their choice is kept per browser and applies on reload. See [More pets out](../petz/pets/more-pets-out.md#more-pets-out-port-addition). |
+| `PETZ_MAX_PETS_CAP` | `100` | The most pets out a player may choose, an integer from 2 to 100 (port addition). General Options offers 2 up to this number, and a choice stored before the cap was lowered gives the cap. An explicitly set `PETZ_MAX_PETS` above it stops the server at startup. For the measured memory and update cost of bringing pets out, see [what to expect with many pets out](../petz/pets/more-pets-out.md#what-to-expect-with-many-pets-out). |
+| `PETZ_MAX_HOSTS` | `1` | Most hosts at once by default, `1` or `2` (port addition). `1` is the original: one host at a time in each room. At `2` a room's two hosts, one of each animal, can visit together (a Dogz or Catz game, which has one animal, stays at one). Players may choose either in Options > Hosts Options; a player who has not changed it follows this default, and a changed choice is kept per browser (with the room choices) and applies at once. Earlier choices made in Cheat Options carry over. Any other value stops the server at startup. See [Hosts Options](../petz/interface/menus.md#native-page-menus-go-to-and-options). |
 | `PETZ_HOSTS_WITH_MANY_PETS` | `false` | Hosts visit even with many pets out, by default (port addition). `false` is the original: no host comes while more than two pets are in the room. `true` lets hosts come however many pets are out. Players may change it in Options > Hosts Options, below Most hosts at once; as with that setting, this is the default until a player changes it, and a changed choice is kept per browser. |
 | `PETZ_LOCAL_FILES_MAX_MB` | `1024` | The most a player's own files in [File > File Manager...](../interface/local-files.md#file--file-manager) (skins, songs, breeds and palettes; playscenes and pets are kept elsewhere) may take together, in MB (MiB): an integer from 16 to 4096 (port addition). One file is still at most 32 MiB. It is bounded because the browser keeps the files beside the game's own data, so a phone runs out of storage first, and because a start on the main thread (`?runtime=main`) reads every file that is on. In the worker runtime (the default) a start reads a file only when the game opens it, and Back Up and Restore hold about one file at a time: measured in Chromium at a phone's size, 1 GB of them changed neither the running game's memory nor the start's peak, and Back Up rose 122 MiB above the running game ([what a start and Back Up hold](../interface/local-files.md#how-local-files-are-stored)). File > Back Up... carries at most 4 GiB and 65,534 files in all. Lowering it deletes nothing: a player who keeps more keeps every file and each still works, the window's usage line shows their total against the limit, and new files are refused with a sentence until they fit again. Restore refuses a backup whose local files take more, whole and with that reason. Any other value stops the server at startup. |
 | `PETZ_ASSET_DELIVERY` | `all` | How the browser gets the game's files (port addition). `all`: every file before the game starts, as always (a room's file that travels as a JPEG XL form is rebuilt when the room is first entered, [shipped pictures](../formats/jpeg-xl-pictures.md#shipped-pictures)). `rooms`: the start downloads everything except the rooms the player is not in; a room's files are fetched when the player goes there, with the world held under the loading line, and, unless `PETZ_ASSET_BACKGROUND=false` or the browser asks to save data, in the background after the start. `shadow`: the same start and the same play as `all`; the game also keeps the ledger a rooms-on-demand session would have (`web/petz/native-asset-store.js`) and records every native read outside it, a testing aid with no player-visible change. Any other value stops the server. See [load on demand](assets-and-running.md#load-on-demand-rooms). |
@@ -260,7 +260,7 @@ A stored browser choice overrides its deployment default. Hidden controls keep
 the configured choice in effect; disabled controls display it without allowing
 changes. These switches protect only recorded intervals of their own kind.
 They do not heal existing neglect, freeze age or stop other needs, and they do
-not stop Cheat Options' Neglect, which sets neglect directly. Timing
+not stop File Manager's Neglect, which sets neglect directly. Timing
 metadata is stored separately under the runtime storage namespace's
 `:neglect-timing` key; it is not added to `.pet` files. Tracking starts in this
 browser and does not infer past protected time for newly imported pets.
@@ -1432,9 +1432,9 @@ hides and never shows one of them.
 | Options > Sound Options | `menu.options.sound_options` | `command.61200` |
 | Options > Sound Options: Mute when the game is in the background | `menu.options.sound_options.background_mute` | — |
 | Options > Debug Options | `menu.options.debug_options` | `command.61201` |
-| Options > Cheat Options | `menu.options.cheat_options` | `command.61202` |
-| Options > Cheat Options > each action | `menu.options.cheat_options.<action>` | (none) |
-| Options > Cheat Options > Maximum pets out | `menu.options.cheat_options.max_pets` | — |
+| Tools > Toy Case | `menu.tools.toy_case` and the earlier `menu.options.cheat_options` | `command.61202` |
+| Shared toy and pet actions | `menu.options.cheat_options.<action>` | (none) |
+| General Options > Gameplay > Maximum Pets Out | `menu.options.general_options.max_pets` (also accepts `menu.options.cheat_options.max_pets`) | — |
 | Options > Hosts Options... | `menu.options.hosts_options` | `command.61204` |
 | Options > Hosts Options: Most hosts at once, Hosts visit even with many pets out | `menu.options.hosts_options.most_hosts`, `menu.options.hosts_options.many_pets` (earlier `menu.options.cheat_options.max_hosts`, `menu.options.cheat_options.hosts_many_pets`) | — |
 | Options > Behavior Options... | `menu.options.behavior_options` | `command.61207` |
@@ -1453,6 +1453,7 @@ hides and never shows one of them.
 | Options > Online Options... | `menu.options.online_options` | `command.61210` |
 | Tools (a port menu after Options; see [the Tools menu](../petz/interface/tools-menu.md)) | `menu.tools` | Container |
 | Tools > Breed... | `menu.tools.breed` (also `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant`) | `command.61208` |
+| Tools > Pet Manager... | `menu.tools.pet_manager` | `command.61230` |
 | Tools > Editor... (see [the pet editor](../petz/interface/pet-editor.md)) | `menu.tools.editor` | `command.61209` |
 | Scene (a port menu after Tools; see [the Scene menu](../petz/interface/scene-menu.md)) | `menu.scene` | Container |
 | Scene > Mouse Holes Closed | `menu.scene.mouse_holes_closed` | `command.61220` |
@@ -1464,8 +1465,14 @@ hides and never shows one of them.
 
 For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 
-Each Cheat Options action has its own key below `menu.options.cheat_options`:
-`unlock_toys`, `unlock_rooms`, `satisfy_needs`, `heal_pet`, `set_age`,
+Use `menu.tools.toy_case` to hide or disable only the Toy Case tool.
+`menu.options.cheat_options.unlock_toys` controls both the individual toy
+selector and **Unlock Supported Toys**. Append `.single` to restrict only
+the selector and its Lock or Unlock button. The former Cheat Options
+key and command still restrict the other tools that used them.
+
+Each action of the cheat service has its own key below `menu.options.cheat_options`:
+`unlock_toys`, `satisfy_needs`, `heal_pet`, `set_age`,
 `grow_up`, `set_need`, `set_personality`, `spay`, `reverse_spay`,
 `award_certificate`, `revoke_certificate`, `set_mini_game`,
 `finish_pregnancy`, `speed_up_pregnancy`, `love`, `make_pregnant`,
@@ -1479,33 +1486,43 @@ restrict the entire corresponding Scene submenu.
 `love` and `make_pregnant` have no button in the panel: the cheat service still
 takes the two actions and refuses one whose key is restricted, and the keys
 restrict Tools > Breed... as described below.
-`neglect_pet` (Neglect: the pet runs away as a neglected pet does) is the
-destructive one, confirmed by the player first; `reset_neglect` (Reset
-neglect) and `restore_pet` (Restore a pet from RunAway Petz or Returned Petz; the
-earlier name `restore_runaway` is still accepted) ask nothing. `delete_pet` is no
-action of the panel any more: it restricts the Delete of File > File Manager' Petz
-folder (above), which removes a pet and its saved file for good. With
-`neglect_pet` hidden the panel has no **Cannot be undone**
-group, and with `restore_pet` hidden no **Pets that left** group. On the Rooms tab,
-`host_call` (Call: a host of the current room comes now) and `host_send` (Send back:
-the visiting host leaves) each hide or disable their own button; hiding `host_call`
-also leaves out the host drop-down and hiding `host_send` the Visiting host drop-down.
-With both hidden there is no **Hosts** group. `room_item` (Bring: an item of the
-current room comes now) hides the **Room items** group, or keeps its drop-down and
-button disabled. See
-[Cheat Options](../petz/interface/menus.md#native-page-menus-go-to-and-options).
-Example: `PETZ_UI_HIDDEN=menu.options.cheat_options.neglect_pet`.
+`neglect_pet` controls **Neglect...** in File Manager. The player must confirm
+before the pet runs away. `reset_neglect` controls **Reset Neglect** in Pet Manager.
+`restore_pet` (also accepted as `restore_runaway`) controls **Move to Petz** in
+**Petz > Runaway**. Restrictions on Cheat Options or `command.61202` also
+apply to Neglect and runaway restoration. **Petz > Returned** keeps its
+independent **Move to Petz** action. `delete_pet` controls permanent deletion
+in File Manager.
 
-`menu.tools` restricts the Tools menu, `menu.tools.breed` (`command.61208`)
-its Breed... row and `menu.tools.editor` (`command.61209`) its Editor... row; with
-both rows hidden the menu is not shown. Editor... is also shown but unavailable
+[Tools > Breed... > Pregnancy](../petz/interface/tools-menu.md#pregnancy) uses
+`menu.options.cheat_options.finish_pregnancy`, `menu.options.cheat_options.speed_up_pregnancy`
+and `menu.options.cheat_options.stop_pregnancy`. Each key restricts the corresponding action.
+The tab requires access to Breed and Cheat Options. Hiding all three actions or hiding or
+disabling Cheat Options (`menu.options.cheat_options` or `command.61202`) removes the tab.
+The Breed tab remains available if its own keys allow it.
+
+In **Hosts Options**, **Call** and **Send Back** keep the existing `host_call` and
+`host_send` keys under `menu.options.cheat_options`. Hiding either action also hides
+its host list. Hiding both actions or disabling Cheat Options leaves the visit settings
+available without the live controls.
+
+Use `menu.scene.room_items` or `command.61229` to hide or disable
+[Scene > Room Items...](../petz/interface/scene-menu.md#room-items).
+Existing restrictions on `menu.options.cheat_options.room_item`,
+`menu.options.cheat_options` and `command.61202` still apply to this row.
+For example, `PETZ_UI_HIDDEN=menu.options.cheat_options.room_item` hides it.
+
+`menu.tools` restricts the Tools menu. Hiding every tool hides the menu.
+Pet Manager also honors the restrictions on Cheat Options (`menu.options.cheat_options`
+and `command.61202`) and the existing keys of its individual actions. Editor... is also shown but unavailable
 while File > Save Petz is hidden or disabled (`menu.file`, `menu.file.save_petz`,
 `toolbar.save_pets`, `command.61402`): the editor opens on that save. See
 [the pet editor](../petz/interface/pet-editor.md#deployment-keys).
 
 `menu.scene` restricts the Scene menu and each row has its own key. The menu
-shows a row only in a room where its setting has an effect, and it is greyed
-out in a room whose rows are all hidden. Mouse Holes Closed was a box of
+shows settings where they have an effect. **Room Items...** also appears in rooms
+with no items, where its window explains why **Bring** is unavailable. The menu is
+greyed out in a room whose rows are all hidden. Mouse Holes Closed was a box of
 General Options in the original. The General Options keys do not restrict its
 row. See [the Scene menu](../petz/interface/scene-menu.md#deployment-keys).
 `menu.options.cheat_options.love` and `menu.options.cheat_options.make_pregnant`,

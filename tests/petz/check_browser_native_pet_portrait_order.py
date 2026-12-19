@@ -10,7 +10,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz import check_browser_native_scene_soak as soak
 from tests.petz.check_browser_native_pet_portrait import STORED, LIVE, MENU_PICTURE, PALETTE243, save_png, rgb_rows
 from tests.petz.check_browser_native_goto import AREA, travel
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import menu, open_pet_manager, tool_ready
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.native_application_context import native, wait_native
 from tests.petz.built_pets import build_pets
@@ -93,9 +93,8 @@ def main():
     native(page,INSTALL)
     print(json.dumps({'stage':'paused-capture-actors','runtime':args.runtime}),flush=True)
     try:
-     menu(page,'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible');panel.get_by_role('button',name='Retake All Pictures',exact=True).click()
-     session.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'",timeout=60)
-     assert panel.locator('[role=alert]').inner_text()==''
+     panel=open_pet_manager(page);panel.get_by_role('button',name='Retake All Pictures',exact=True).click()
+     tool_ready(panel)
      result['refreshStatus']=panel.locator('[role=status]').first.inner_text();panel.get_by_role('button',name='Close window',exact=True).click()
      result['draws']=native(page,'R=>R.owners.world.portraitOrderCheck.rows')
     finally:native(page,'R=>{R.owners.world.portraitOrderCheck.restore();delete R.owners.world.portraitOrderCheck;}')

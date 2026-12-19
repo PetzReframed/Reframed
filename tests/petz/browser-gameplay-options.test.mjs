@@ -11,6 +11,7 @@ import {readFileSync} from 'node:fs';
 import {BROWSER_GAMEPLAY_TOGGLES,createBrowserGameplaySettings,browserGameplayValues,browserGameplayWorldFlags,createBrowserGeneralOptionsExtension,createBrowserSkipIntroSetting,BROWSER_SKIP_INTRO_KEY} from '../../web/petz/browser-general-options-extension.js';
 import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
 import {browserSettingsBackupKey} from '../../web/petz/browser-player-backup.js';
+import {BROWSER_PET_LIMIT_CONTROL,createBrowserPetLimitSetting} from '../../web/shared/browser-pet-limit-setting.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserMobileLayout} from '../../web/shared/browser-mobile-layout.js';
 import {BROWSER_SCENE_ROWS,browserSceneRowKeys} from '../../web/shared/browser-application-menu-platform.js';
@@ -85,13 +86,15 @@ test('travel intros default on and the saved skip choice is live and independent
 });
 
 test('Gameplay stands at the upper left, with the certificate toggle below the other gameplay choices',()=>{
- const settings=createBrowserGameplaySettings(),node=createBrowserGeneralOptionsExtension({gameplay:settings})(doc),box=find(node,LABEL);
+ const open=hidden=>createBrowserGeneralOptionsExtension({gameplay:createBrowserGameplaySettings(),petLimit:createBrowserPetLimitSetting(),uiConfiguration:{hidden}})(doc);
+ const node=open([]),box=find(node,LABEL),limit=find(node,'Maximum Pets Out'),without=open([BROWSER_PET_LIMIT_CONTROL]);
  const group=node.children.find(c=>c.dataset.optionsGroup==='gameplay'&&c.getAttribute('role')==='group'),row=rowOf(node,box);
- assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','4px','4px','170px','78px']);
- assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.style.height,row.children[1].textContent],['gameplay','12px','40px','154px','12px',LABEL]);
+ assert.deepEqual([group.getAttribute('aria-label'),group.style.left,group.style.top,group.style.width,group.style.height],['Gameplay','4px','4px','170px','91px']);
+ assert.deepEqual([row.dataset.optionsGroup,row.style.left,row.style.top,row.style.width,row.style.height,row.children[1].textContent],['gameplay','12px','53px','154px','12px',LABEL]);
+ assert.equal(find(without,'Gameplay').style.height,'78px');assert.equal(rowOf(without,find(without,LABEL)).style.top,'40px');
  assert.deepEqual([box.type,box.checked,box.disabled],['checkbox',false,false]);
  assert.equal(box.title,t('general.gameplay.hideCertificate.help'));assert.equal(row.children[1].title,box.title,'its help is the row\'s tooltip');
- assert.deepEqual(node.focusable(),[box,find(node,TRAVEL_LABEL),find(node,'Parents And Babies In Every Room')]);
+ assert.deepEqual(node.focusable(),[limit,box,find(node,TRAVEL_LABEL),find(node,'Parents And Babies In Every Room')]);
  for(const name of ['Disable Ants','Disable Cockroaches','Disable Leaking Faucet'])assert.equal(find(node,name),undefined,name+' is a row of the Scene menu');
 });
 
@@ -167,8 +170,8 @@ function fakePhone(width,height){
  return{page,main,viewport,workspace:element(),touchBar:{element:bar,capable:()=>true}};
 }
 
-test('on a phone Gameplay opens the scrolling column with Room set and the four port toggles; the hidden native mouse holes box takes no row',()=>{
- const p=fakePhone(412,732),extension=createBrowserGeneralOptionsExtension({gameplay:createBrowserGameplaySettings(),nameTags:{enabled:false,set(){}},uiConfiguration:{roomSet:'restored'},onOptionsRequest(){}})(p.page);
+test('on a phone Gameplay opens the scrolling column with Room Set, Maximum Pets Out and the four port toggles; the hidden native mouse holes box takes no row',()=>{
+ const p=fakePhone(412,732),extension=createBrowserGeneralOptionsExtension({gameplay:createBrowserGameplaySettings(),petLimit:createBrowserPetLimitSetting(),nameTags:{enabled:false,set(){}},uiConfiguration:{roomSet:'restored'},onOptionsRequest(){}})(p.page);
  const client=p.page.createElement('div'),dialog=p.page.createElement('div'),ok=p.page.createElement('button');
  const mouse=p.page.createElement('button');mouse.dataset.nativeControlId=String(0x3fb);
  Object.assign(mouse.style,{left:'12px',top:'27px',width:'154px',height:'12px',display:'none'}); //as the layout hides it (browserGeneralOptionsLayout)
@@ -179,14 +182,14 @@ test('on a phone Gameplay opens the scrolling column with Room set and the four 
  try{
   const group=extension.children.find(el=>el.className==='nd-group');
   const rows=extension.children.filter(el=>el.tagName==='LABEL');
-  assert.deepEqual(rows.map(row=>row.children[1].textContent),['Room Set','Draw Name Tags On Petz',LABEL,TRAVEL_LABEL,'Parents And Babies In Every Room']);
+  assert.deepEqual(rows.map(row=>row.children[1].textContent),['Room Set','Maximum Pets Out','Draw Name Tags On Petz',LABEL,TRAVEL_LABEL,'Parents And Babies In Every Room']);
   assert.equal(client.style.overflow,'auto','one scrolling column');
-  assert.deepEqual([group.style.left,group.style.top,group.style.height],['2px','4px','266px']);
+  assert.deepEqual([group.style.left,group.style.top,group.style.height],['2px','4px','314px']);
   for(const [i,row] of rows.entries()){
    assert.deepEqual([row.style.left,row.style.top,row.style.height],['12px',(30+i*48)+'px','44px']);
   }
   assert.deepEqual([mouse.style.display,mouse.style.top],['none','27px']);
-  assert.equal(ok.style.top,'282px');
+  assert.equal(ok.style.top,'330px');
  }finally{layout.dispose();}
 });
 

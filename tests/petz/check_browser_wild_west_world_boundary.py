@@ -1,6 +1,6 @@
 """How far outside the window a toy may be in the Wild West, with real input.
 
-Production page, empty roster, isolated browser storage. Cheat Options "Unlock supported toys" gives the Case its
+Production page, empty roster, isolated browser storage. Toy Case "Unlock supported toys" gives the Case its
 Tennis Ball row. In the Wild West the tip about the Gopher is answered and the Case, which stands behind the
 water pump there, is dragged aside by its handle. In each room (--rooms, default the Wild West and the Back Yard)
 the check

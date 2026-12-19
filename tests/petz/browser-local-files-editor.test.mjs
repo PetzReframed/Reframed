@@ -145,7 +145,7 @@ test('Petz keeps a personal Returned folder separate from returned pets and edit
  const personal=category.create('','Returned');
  const {panel,view}=fixture({allowed:()=>true,list:async()=>[]},storage);
  await panel.open();
- assert.deepEqual(view.names(),['Editor','Returned','Returned (Petz)']);
+ assert.deepEqual(view.names(),['Editor','Returned','Returned (Petz)','Runaway']);
  view.row('Returned').click();
  assert.equal(view.row('Returned').dataset.fileDirectory,personal);
  assert.equal(view.button('Rename').disabled,false);

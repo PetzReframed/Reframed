@@ -1,7 +1,7 @@
 """Reported pet and Case game stops, replayed with real input on the production page.
 
 Player reports (2026-10-31, worker runtime, Family Room):
-- pressing the Hermit Crab's Case row (the Cheat Options "Unlock
+- pressing the Hermit Crab's Case row (the Toy Case "Unlock
   supported toys" button listed it) reached the Case geometry's away placement
   of a toy with no away strip. The Case now refuses the crab and Unlock no
   longer lists it, so the row an older save holds is appended natively first;
@@ -27,7 +27,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_goto import built_cat, IS_CAT, PET, AREA, SNAPSHOT, travel
-from tests.petz.check_browser_native_options import menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.check_browser_native_carrying import SCRUFF
@@ -166,9 +166,7 @@ def run(browser, origin, runtime):
                 admit_native_case_pet(page, poll)
                 admissions += 1
             page.wait_for_timeout(200)
-        menu(page, '^Cheat Options')
-        panel = page.locator('[data-browser-options="cheat"]')
-        panel.wait_for(state='visible')
+        panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy)
         unlock_supported_toys(panel)

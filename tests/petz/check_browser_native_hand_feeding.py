@@ -2,7 +2,7 @@
 
 Uses isolated browser storage, original Intro and Case admission, as the
 calling and carrying checks do. The default Case has no treat box,
-so the page's Cheat Options "Unlock supported toys" button adds the supported
+so the page's Toy Case "Unlock supported toys" button adds the supported
 toys to it. Real page input: the left press that takes a
 Beef Treat Box out of the Family Room Case and drops it on the floor, the left
 press that takes the treat out of the box, the held drag that brings it in
@@ -37,7 +37,7 @@ CAT_FILE = None
 from tests.petz.check_browser_native_carrying import ACTOR, PAGE
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
-from tests.petz.check_browser_native_options import menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import open_toy_case,unlock_supported_toys
 
 OFFER_UPDATES = 120
 EAT_UPDATES = 2400
@@ -155,8 +155,8 @@ def run(browser, origin, runtime):
         assert out['runtime'] == runtime, out
         print(json.dumps({'stage': 'ready', **out}), flush=True)
 
-        # The default Case has no treat box: Cheat Options adds the supported toys to it.
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
+        # The default Case has no treat box: Toy Case adds the supported toys to it.
+        panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()
