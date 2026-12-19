@@ -1,7 +1,7 @@
 """A cat lures a mouse with cheese in rooms other than the Family Room, with real input.
 
 Production page, empty roster, isolated browser storage; nothing saved is used. Cheat Options "Unlock supported
-toys" gives the Case its Cheese row; a Calico cat is adopted in the Adoption Center; Cheat Options satisfies its
+toys" gives the Case its Cheese row; a Calico cat is adopted in the Adoption Center; Pet Manager satisfies its
 needs (a hungry cat eats the Cheese) and sets its Intelligence to 100: GoalLureMouse's filter (5425c0) wants more
 than 98, a Cheese in the room, and the mouse holes open (Scene > Mouse Holes Closed off, Shell +3ef clear).
 
@@ -68,15 +68,14 @@ def run(browser,origin,runtime,out,rooms,limit):
  try:
   g=Player(context,origin,runtime);page=g.page;g.unlock_toys()
   adopt(page,g.poll,g.tick,'Calico',NAME,'Tester');g.wait(30)
-  # Cheat Options: needs satisfied, Intelligence 100.
-  from tests.petz.check_browser_native_options import menu
-  menu(page,'^Cheat Options');cheat=page.locator('[data-browser-options="cheat"]');cheat.wait_for(state='visible')
-  busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'";g.poll(busy)
-  cheat.get_by_label('Pet',exact=True).select_option(label=NAME);g.poll(busy)
-  cheat.get_by_role('button',name='Satisfy Needs',exact=True).click();g.poll(busy)
-  cheat.get_by_label('Personality Trait',exact=True).select_option(label='Intelligence');cheat.get_by_label('Trait Value (0–100)',exact=True).fill('100')
-  cheat.get_by_role('button',name='Set Trait',exact=True).click();g.poll(busy);assert cheat.locator('[role=alert]').inner_text()=='',cheat.locator('[role=alert]').inner_text()
-  cheat.get_by_role('button',name='Close window',exact=True).click();g.wait(5)
+  # Pet Manager sets needs and Intelligence.
+  from tests.petz.check_browser_native_options import open_pet_manager, tool_ready
+  manager=open_pet_manager(page)
+  manager.get_by_label('Pet',exact=True).select_option(label=NAME);tool_ready(manager)
+  manager.get_by_role('button',name='Satisfy Needs',exact=True).click();tool_ready(manager)
+  manager.get_by_label('Personality Trait',exact=True).select_option(label='Intelligence');manager.get_by_label('Trait Value (0–100)',exact=True).fill('100')
+  manager.get_by_role('button',name='Set Trait',exact=True).click();tool_ready(manager)
+  manager.get_by_role('button',name='Close window',exact=True).click();g.wait(5)
   for room in rooms:
    g.go(room);g.wait(30);g.clear_case();first=native(page,LURE);l,t,r,b=g.state()['client']
    assert native(page,AREA)==room and first['pet']and first['lure']>=0 and first['holesClosed']==0 and first['intelligence']==100 and len(first['lairs'])>=2,first

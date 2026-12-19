@@ -7,7 +7,7 @@ import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {createBrowserOptionsPanels as createOptionsPanels,browserLatestWrites} from '../shared/browser-options-panels.js';
 import {buildBrowserHostPanel} from './browser-host-options.js';
 import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
-import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
+import {buildBrowserCheatPanel,buildBrowserPetManagerPanel} from './browser-cheat-panel.js';
 import {buildBrowserRoomItemsPanel} from './browser-cheat-room-items-panel.js';
 import {buildBrowserCheatHostSection} from './browser-cheat-hosts-panel.js';
 import {buildBrowserBehaviorPanel} from './browser-behavior-panel.js';
@@ -73,9 +73,8 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    p.body.appendChild(button(p,t('debug.reset'),async()=>{await reset(scope.value);if(isActive())await refresh();},()=>['rooms','all'].includes(scope.value)));footer(p,{help:'debug-options'});await run(p,refresh);
   }},
   'room-items':{title:()=>t('cheats.items.group'),build:(p,tools)=>buildBrowserRoomItemsPanel(p,{...tools,cheats,i18n:cheats.i18n??i18n})},
-  cheat:{title:()=>(cheats?.i18n??i18n).t('cheats.title'),closeLabel:()=>(cheats?.i18n??i18n).t('dialog.closeWindow'),async build(p,{node,button,input,run,enabled,footer,isActive}){
-   await buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats,i18n:cheats.i18n??i18n});
-  }},
+  'pet-manager':{title:()=>(cheats?.i18n??i18n).t('petManager.title'),closeLabel:()=>(cheats?.i18n??i18n).t('dialog.closeWindow'),build:(p,tools)=>buildBrowserPetManagerPanel(p,{...tools,cheats,i18n:cheats.i18n??i18n})},
+  cheat:{title:()=>(cheats?.i18n??i18n).t('cheats.title'),closeLabel:()=>(cheats?.i18n??i18n).t('dialog.closeWindow'),build:(p,tools)=>buildBrowserCheatPanel(p,{...tools,cheats,i18n:cheats.i18n??i18n})},
   // Hosts Options (browser-host-options.js): no OK, and Close only closes. A reopened window reads after the writes.
   hosts:{title:()=>i18n?.t('hosts.title')??'Hosts Options',async build(p,{node,button,enabled,footer,isActive}){
    const service={rooms:hosts.rooms,control:hosts.control,flush:hostWrites.flush,snapshot:async()=>{await hostWrites.flush();return hosts.snapshot();},

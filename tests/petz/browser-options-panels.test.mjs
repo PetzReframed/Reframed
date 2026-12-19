@@ -220,9 +220,9 @@ test('Escape restores focus and Tab is contained without sending gameplay events
 });
 
 
-test('Cheat Options reads availability and uses explicit stable pet selection',async()=>{
- const f=fixture();f.cheats.snapshot=async()=>({ready:false,reason:'Wait for the current action to finish.',pets:[],inventory:{}});await f.api.open('cheat');
- assert.equal(f.overlay().dataset.browserOptions,'cheat');assert.equal(f.overlay().children[0].getAttribute('aria-label'),'Cheat Options');assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Pet').children[0].textContent,'No Pets Available');
+for(const [kind,title]of [['cheat','Cheat Options'],['pet-manager','Pet Manager']])test(title+' retains an explicit pet selection until the pet disappears',async()=>{
+ const f=fixture();f.cheats.snapshot=async()=>({ready:false,reason:'Wait for the current action to finish.',pets:[],inventory:{}});await f.api.open(kind);
+ assert.equal(f.overlay().dataset.browserOptions,kind);assert.equal(f.overlay().children[0].getAttribute('aria-label'),title);assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Pet').children[0].textContent,'No Pets Available');
  f.cheats.snapshot=async()=>({ready:true,pets:[{id:'one',name:CAT},{id:'two',name:DOG}],inventory:{}});f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'');assert.equal(f.input('Pet').disabled,false);
  f.input('Pet').value='two';f.input('Pet').fire('change');f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'two');
  f.cheats.snapshot=async()=>({ready:true,pets:[{id:'one',name:CAT}],inventory:{}});f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'');assert.deepEqual(f.calls,[]);f.api.dispose();
@@ -245,9 +245,9 @@ test('Unlock Supported Toys ignores a second click during apply and shows the ne
 });
 
 
-test('Pet cheats and the Pregnancy tab respect eligibility and send the selected IDs',async()=>{
+test('Pet Manager and the Pregnancy tab respect eligibility and send the selected IDs',async()=>{
  const f=fixture({breed:{snapshot:async()=>({ready:true,pets:[]})}}),rows=[{id:'a',name:CAT,age:12,dependent:false,pregnant:false,canSetAge:true,canFinishPregnancy:false},{id:'b',name:DOG,age:3,dependent:true,pregnant:true,canSetAge:false,canFinishPregnancy:true}];
- f.cheats.snapshot=async()=>({ready:true,pets:rows,inventory:{}});await f.api.open('cheat');for(const label of ['Satisfy Needs','Heal Pet','Set Age'])assert.equal(f.button(label).disabled,true);
+ f.cheats.snapshot=async()=>({ready:true,pets:rows,inventory:{}});await f.api.open('pet-manager');for(const label of ['Satisfy Needs','Heal Pet','Set Age'])assert.equal(f.button(label).disabled,true);
  f.input('Pet').value='a';f.input('Pet').fire('change');assert.equal(f.input('Age / Growth (0\u2013100)').value,'12');assert.ok(!f.button('Finish Current Pregnancy'));
  f.button('Satisfy Needs').fire('click');await settle();f.button('Heal Pet').fire('click');await settle();assert.deepEqual(f.calls,[['cheat',{action:'satisfy-needs',petId:'a'}],['cheat',{action:'heal',petId:'a'}]]);
  for(const invalid of ['', '-1', '1.5', '101', 'NaN', 'Infinity']){f.input('Age / Growth (0\u2013100)').value=invalid;f.input('Age / Growth (0\u2013100)').fire('input');assert.equal(f.button('Set Age').disabled,true);}
@@ -259,7 +259,7 @@ test('Pet cheats and the Pregnancy tab respect eligibility and send the selected
 });
 
 test('Pending pet changes retain their requested identity and closed panels ignore their completion',async()=>{
- const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[{id:'a',name:CAT,age:12,canSetAge:true}],inventory:{}});let finish;f.cheats.apply=request=>{f.calls.push(request);return new Promise(resolve=>{finish=resolve;});};await f.api.open('cheat');f.input('Pet').value='a';f.input('Pet').fire('change');f.button('Heal Pet').fire('click');
+ const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[{id:'a',name:CAT,age:12,canSetAge:true}],inventory:{}});let finish;f.cheats.apply=request=>{f.calls.push(request);return new Promise(resolve=>{finish=resolve;});};await f.api.open('pet-manager');f.input('Pet').value='a';f.input('Pet').fire('change');f.button('Heal Pet').fire('click');
  assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Age / Growth (0\u2013100)').disabled,true);assert.equal(f.button('Satisfy Needs').disabled,true);assert.deepEqual(f.calls,[{action:'heal',petId:'a'}]);f.input('Close window').fire('click');await f.api.open('debug');const panel=f.overlay();finish({ready:true,pets:[],inventory:{}});await settle();assert.equal(f.overlay(),panel);f.api.dispose();
 });
 
@@ -277,10 +277,10 @@ test('Cheat inventory readiness disables unlock controls and explains the unavai
 });
 
 test('every panel is a classic dialog like General Options: frame, caption with close button, dialog font and classic controls',async()=>{
- for(const kind of ['sound','debug','cheat']){
+ for(const kind of ['sound','debug','cheat','pet-manager']){
   const f=fixture();await f.api.open(kind);const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),[caption,body]=dialog.children;
   assert.equal(dialog.className,'nd-window nd-frame3');assert.equal(dialog.style.padding,'3px');assert.match(dialog.style.font,/^400 11px "MS Sans Serif","Microsoft Sans Serif"/);assert.equal(dialog.style.letterSpacing,'-0.25px');
-  assert.equal(caption.className,'nd-caption nd-has-close');assert.equal(caption.textContent,{sound:'Sound Options',debug:'Debug Options',cheat:'Cheat Options'}[kind]);
+  assert.equal(caption.className,'nd-caption nd-has-close');assert.equal(caption.textContent,{sound:'Sound Options',debug:'Debug Options',cheat:'Cheat Options','pet-manager':'Pet Manager'}[kind]);
   const close=caption.children[0];assert.equal(close.className,'nd-close');assert.equal(close.tabIndex,-1);assert.equal(close.getAttribute('aria-label'),'Close window');
   assert.equal(f.overlay().style.background,'transparent');assert.equal(f.overlay().style.position,'absolute','centred in its container, the game area');
   const all=f.all();assert.ok(all.filter(e=>e.tag==='button'&&e!==close).every(e=>e.className==='nd-push'&&e.style.height==='23px'&&e.style.minWidth==='75px'));
@@ -467,7 +467,7 @@ test('Debug translated copy feedback preserves raw bytes, fallback selection and
 });
 
 test('caption label translates for each Options panel, and the caption X keeps a change as Close does',async()=>{
- for(const kind of ['sound','debug','cheat','hosts']){
+ for(const kind of ['sound','debug','cheat','pet-manager','hosts']){
   const f=fixture({i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Dismiss <window>'}})});await f.api.open(kind);
   const close=f.all().find(e=>e.className==='nd-close');assert.equal(close.getAttribute('aria-label'),'Dismiss <window>');
   let original;if(kind==='sound'){original=f.sound.snapshot();f.input('Master Volume').value='11';f.input('Master Volume').fire('input');await settle();}
@@ -475,9 +475,9 @@ test('caption label translates for each Options panel, and the caption X keeps a
   if(kind==='sound'){const actual=await f.sound.snapshot(),expected=await original;assert.equal(actual.volume,11,'kept');for(const key of [...Object.keys(categoryDefaults),'muted'])assert.equal(actual[key],expected[key]);}f.api.dispose();
  }
 });
-test('Cheat caption follows the same service catalog precedence as its panel',async()=>{
+for(const kind of ['cheat','pet-manager'])test(kind+' caption follows the same service catalog precedence as its panel',async()=>{
  const f=fixture({i18n:createBrowserI18n({messages:{'dialog.closeWindow':'Page close'}})});
- f.cheats.i18n=createBrowserI18n({messages:{'dialog.closeWindow':'Cheat close'}});await f.api.open('cheat');
+ f.cheats.i18n=createBrowserI18n({messages:{'dialog.closeWindow':'Cheat close'}});await f.api.open(kind);
  assert.equal(f.all().find(e=>e.className==='nd-close').getAttribute('aria-label'),'Cheat close');f.api.dispose();
 });
 test('Debug shows the phone controls check box only when the page offers it, and it follows and sets the bar',async()=>{

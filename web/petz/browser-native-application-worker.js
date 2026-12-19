@@ -104,7 +104,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  post({k:'progress',v:{stage:'prepare'}});
  const drawWorker=typeof Worker==='function'&&typeof SharedArrayBuffer==='function'&&globalThis.navigator?.hardwareConcurrency>=4
   ?spawnBallzDrawWorker:null;
- return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+ return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petLimit:bridge.petLimit,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
   foregroundWindowIndex:bridge.foregroundWindowIndex,
   viewport:mode=>mode===undefined?viewport():viewport(mode),
   onFailure:reportRuntimeFailure,

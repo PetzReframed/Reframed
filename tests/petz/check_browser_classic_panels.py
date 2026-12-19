@@ -3,7 +3,7 @@ General Options groups and browser controls stay inside one window, with a
 shared horizontal footer below the content, at a desktop viewport; at a small
 one (phone mode) they are one tidy scrollable column with the footer below.
 Sound, Debug, Cheat and Voice panels retain their classic frame and controls.
-Every window with a Help button (Keybind, Behavior and Cheat Options, Tools > Breed... and Tools > Editor...) has it
+Every window with a Help button (Keybind, Behavior and Cheat Options, Tools > Pet Manager..., Breed... and Editor...) has it
 on a row of buttons the window already has, never on a row of its own: Help adds no height and the window does not
 scroll; the row's buttons keep the classic size, a footer its spacing, and a Refresh row has Refresh at its left and
 Help at its right end. Cheat Options is measured on each of its tabs.
@@ -62,9 +62,9 @@ MUTATION_BOXES = """()=>{const d=document.querySelector('[data-browser-options="
  return{boxes,info:[...d.querySelectorAll('[data-mutation-info]')].map(b=>r(b).left)};}"""
 
 
-def help_row(page, kind, first, fits=True):
+def help_row(page, kind, first):
     """The window's Help button shares a row of buttons it already has (first: that row's first button): it adds no
-    height, and with fits the window's text does not scroll. The row's buttons keep the classic size (23 pixels high,
+    height, and the window's text does not scroll. The row's buttons keep the classic size (23 pixels high,
     at least 75 wide) and one line; a footer keeps its 6-pixel gaps, and a Refresh row has Refresh at its left and
     Help at its right end."""
     out = page.evaluate(HELP_ROW, f'[data-browser-options="{kind}"] [role=dialog]')
@@ -72,7 +72,7 @@ def help_row(page, kind, first, fits=True):
     assert names == ([first, 'Close', 'Help'] if first == 'Refresh' else ['OK', 'Cancel', 'Help']) and abs(out['right']) <= .5 and out['line'] <= .5, (kind, out)
     assert all(abs(h - 23) <= .5 and w >= 74.5 for _, w, h in out['buttons']), (kind, out)
     assert abs(out['left']) <= .5 if first == 'Refresh' else all(abs(g - 6) <= .5 for g in out['gaps']), (kind, out)
-    assert abs(out['added']) <= .5 and (not fits or out['scroll'][0] <= out['scroll'][1] + .5), (kind, out)
+    assert abs(out['added']) <= .5 and out['scroll'][0] <= out['scroll'][1] + .5, (kind, out)
     return out
 
 
@@ -244,7 +244,8 @@ def run(browser, origin, runtime):
         for kind, open_window, first in (('keybind', lambda: menu(page, '^Keybind Options'), 'OK'), ('behavior', lambda: menu(page, '^Behavior Options'), 'OK'),
                                          ('mutation', lambda: menu(page, '^Mutation Options'), 'OK'),
                                          ('hex', lambda: menu(page, '^Hex Options'), 'OK'), ('room-items', room_items, 'Refresh'),
-                                         ('cheat', lambda: menu(page, '^Cheat Options'), 'Refresh'), ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Editor'), 'Refresh')):
+                                         ('cheat', lambda: menu(page, '^Cheat Options'), 'Refresh'), ('pet-manager', lambda: tools('^Pet Manager'), 'Refresh'),
+                                         ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Editor'), 'Refresh')):
             open_window(); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000)
             if kind == 'behavior':
                 node.locator('[data-behavior-all="on"]:not([disabled])').first.wait_for(state='visible', timeout=60000)
@@ -253,9 +254,7 @@ def run(browser, origin, runtime):
             else:
                 poll("kind=>document.querySelector(`[data-browser-options=${kind}] [role=dialog]`)?.getAttribute('aria-busy')==='false'", kind)
             page.wait_for_timeout(300)
-            # Cheat Options' sections are taller than the window with or without Help, so it scrolls on its own; Help
-            # must still add no height there.
-            rows[kind] = help_row(page, kind, first, fits=kind != 'cheat')
+            rows[kind] = help_row(page, kind, first)
             if kind == 'mutation':
                 # The classic number boxes, 60 by 21 pixels and unrounded, in one column with room for "100", and the
                 # "?" of every line in one column too.
@@ -265,7 +264,7 @@ def run(browser, origin, runtime):
                 assert all(abs(b['width'] - 60) <= .5 and abs(b['height'] - 21) <= .5 and b['radius'] == '0px' and b['padding'] == '3px' and b['digits'] <= b['room'] for b in boxes['boxes']), boxes
             if kind == 'cheat':
                 node.get_by_role('tab', name='Toys', exact=True).click(); page.wait_for_timeout(300)
-                rows['cheat Toys'] = help_row(page, kind, first, fits=False)
+                rows['cheat Toys'] = help_row(page, kind, first)
             if kind == 'breed':
                 frame = node.get_by_role('dialog')
                 refresh = node.get_by_role('button', name='Refresh', exact=True)

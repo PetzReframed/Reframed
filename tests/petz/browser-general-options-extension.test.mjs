@@ -1,6 +1,7 @@
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {createBrowserBackupReminderSetting,BROWSER_BACKUP_REMINDERS_CONTROL,BROWSER_BACKUP_REMINDERS_KEY,BROWSER_BACKUP_REMINDER_INTERVAL_KEY} from '../../web/petz/browser-general-options-extension.js';
 import {createBrowserWidescreenPlayroomsSetting,BROWSER_WIDESCREEN_PLAYROOMS_CONTROL,BROWSER_WIDESCREEN_PLAYROOMS_KEY} from '../../web/petz/browser-general-options-extension.js';
+import {createBrowserPetLimitSetting,BROWSER_PET_LIMIT_CONTROL} from '../../web/shared/browser-pet-limit-setting.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserGeneralOptionsExtension,createBrowserVoiceFeedbackSetting,browserGeneralOptionsLayout,BROWSER_FPS_OVERLAY_CONTROL,BROWSER_VOICE_FEEDBACK_CONTROL,BROWSER_VOICE_FEEDBACK_KEY} from '../../web/petz/browser-general-options-extension.js';
@@ -32,6 +33,38 @@ test('Gameplay stages the room set until the General Options window is accepted'
  node.finish(1,null,{commandId:1});node.finish(1,null,{commandId:1});
  assert.deepEqual(requests,[{roomSet:'classic'}]);
 });
+function limitDialog(petLimit,uiConfiguration={}){
+ const node=createBrowserGeneralOptionsExtension({petLimit,uiConfiguration,frameRate:{fps:20,set(){}}})(doc);
+ return {select:find(node,'Maximum Pets Out'),close:(commandId=1,error=null)=>node.finish(commandId,error,{commandId})};
+}
+test('Maximum Pets Out stages the next game limit until General Options is accepted',()=>{
+ const saved=new Map(),storage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
+ const setting=createBrowserPetLimitSetting({storage,defaultMaxPets:4});
+ for(const [command,error] of [[2,null],[1,Error('interrupted')]]){
+  const dialog=limitDialog(setting);dialog.select.value='7';dialog.close(command,error);
+  assert.equal(saved.size,0);assert.equal(setting.snapshot().next,4);
+ }
+ const edit=limitDialog(setting);edit.select.value='7';assert.equal(saved.size,0);edit.close();
+ assert.deepEqual(setting.snapshot(),{current:4,next:7,pending:true});
+ const reopened=limitDialog(setting);assert.equal(reopened.select.value,'7');
+ reopened.select.value='5';reopened.close(2);assert.equal(createBrowserPetLimitSetting({storage}).current,7);
+});
+test('Maximum Pets Out offers exactly the configured range and refuses altered values and disabled controls',()=>{
+ assert.equal(BROWSER_PET_LIMIT_CONTROL,'menu.options.general_options.max_pets');
+ for(const cap of [2,10,100]){
+  const saved=[],setting=createBrowserPetLimitSetting({storage:{setItem:(_,value)=>saved.push(value)},maxPetsCap:cap,defaultMaxPets:2});
+  const edit=limitDialog(setting);assert.equal(edit.select.value,'2');
+  assert.deepEqual(edit.select.children.map(o=>o.value),Array.from({length:cap-1},(_,i)=>String(i+2)));
+  for(const value of [String(cap+1),'1','0','03','1e2','']){
+   const altered=limitDialog(setting);altered.select.value=value;altered.close();
+  }
+  assert.equal(limitDialog(setting,{hidden:[BROWSER_PET_LIMIT_CONTROL]}).select,undefined);
+  const locked=limitDialog(setting,{disabled:[BROWSER_PET_LIMIT_CONTROL]});assert.equal(locked.select.disabled,true);
+  locked.select.value=String(cap);locked.close();assert.deepEqual(saved,[]);
+  edit.select.value=String(cap);edit.close();assert.deepEqual(saved,cap>2?[String(cap)]:[]);
+ }
+});
+
 function speedDialog({rate=1,paused=false,uiConfiguration={},i18n}={}){
  const chosen=[],gameSpeed={state:()=>({rate,paused}),choose:value=>chosen.push(value)};
  const node=createBrowserGeneralOptionsExtension({gameSpeed,uiConfiguration,i18n})(doc);
@@ -223,7 +256,7 @@ async function generalOptionsBoxes(overrides={},roomDownloads=null){
  const {createBrowserPetAutosaveSettings}=await import('../../web/petz/browser-pet-autosave-settings.js');
  const setting=enabled=>({enabled,set(value){this.enabled=value;}});
  const out=browserGeneralOptionsLayout(dialog128(),{uiConfiguration,roomDownloads}),shown=c=>Boolean(c.style&0x10000000);
- const node=createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,frameRate:{fps:20,set(){}},rateOverlay:setting(false),gpuDrawing:{...setting(false),available:true},voiceFeedback:setting(true),
+ const node=createBrowserGeneralOptionsExtension({uiConfiguration,roomDownloads,petLimit:createBrowserPetLimitSetting(),frameRate:{fps:20,set(){}},rateOverlay:setting(false),gpuDrawing:{...setting(false),available:true},voiceFeedback:setting(true),
   onOptionsRequest(){},widescreenPlayrooms:setting(true),gameplay:{hideCertificate:setting(false),skipTravelIntros:setting(false),familiesInAllRooms:setting(false),disableAnts:setting(false),disableCockroaches:setting(false)},nameTags:setting(false),skipIntro:setting(false),backupReminders:setting(true),petAutosave:createBrowserPetAutosaveSettings(),language:{locale:'en',set(){}}})(doc);
  const px=element=>['left','top','width','height'].map(key=>Number.parseFloat(element.style[key]));
  const groups=[...out.controls.filter(c=>shown(c)&&(c.style&15)===7).map(c=>({name:c.title.length>1?c.title:c.id,rect:[c.x,c.y,c.width,c.height]})),
@@ -260,7 +293,7 @@ test('General Options stands every group on one grid, 4 units apart, and Cancel 
   for(let i=1;i<list.length;i++)assert.equal(list[i].rect[1],list[i-1].rect[1]+list[i-1].rect[3]+4,String(list[i].name));
  }
  const groupRows=group=>rows.filter(row=>inside(row.rect,group.rect)).sort((a,b)=>a.rect[1]-b.rect[1]).map(row=>row.name);
- assert.deepEqual(groupRows(left[0]),['Room Set','Widescreen Playrooms','Draw Name Tags On Petz',"Don't Show The Happy Pet Certificate",'Skip Travel Intros','Parents And Babies In Every Room'],'the Scene menu has Mouse Holes Closed, Disable Ants and Disable Cockroaches');
+ assert.deepEqual(groupRows(left[0]),['Room Set','Widescreen Playrooms','Maximum Pets Out','Draw Name Tags On Petz',"Don't Show The Happy Pet Certificate",'Skip Travel Intros','Parents And Babies In Every Room'],'the Scene menu has Mouse Holes Closed, Disable Ants and Disable Cockroaches');
  assert.deepEqual(new Set(groupRows(right.at(-1))),new Set(['Backup Reminders','Automatically Save Active Pets','Save Every']));
  assert.equal(boxes.node.focusable()[0],find(boxes.node,'Room Set'));
  const end=list=>list.at(-1).rect[1]+list.at(-1).rect[3],bottom=Math.max(end(left),end(right))+4;
@@ -276,6 +309,7 @@ test('General Options closes the gap of a row a deployment hides and puts Room d
  assert.equal(group(plain,'display'),undefined);assert.deepEqual([group(plain,'gameplay')[1],group(plain,0x527)[1]],[4,4]);
  const hidden=await generalOptionsBoxes({hidden:[BROWSER_BACKUP_REMINDERS_CONTROL,'menu.options.general_options.name_tags']});
  assert.equal(group(hidden,'gameplay')[3],group(full,'gameplay')[3]-13);
+ assert.equal(group(await generalOptionsBoxes({hidden:[BROWSER_PET_LIMIT_CONTROL]}),'gameplay')[3],group(full,'gameplay')[3]-13);
  assert.equal(group(hidden,'backups')[3],group(full,'backups')[3]-13);
  const rooms=await generalOptionsBoxes({},{snapshot:()=>({enabled:true,loaded:0,total:1,background:'idle'}),subscribe:()=>()=>{}});
  const top=full.footer[0].y;

@@ -13,16 +13,23 @@ tool writes that the original never does, and the deployment keys. What is verif
 Tools is a port addition: it has no menu behind it in the game's resources and its row sends the game's window
 procedure nothing. It is on the main window's menu bar after Options (File, Options, Tools, Web, Help); when a
 deployment hides Options it follows File, and without later menus it is last. Other windows' menu bars (the Editor,
-the Intro) do not have it, and Oddballz has no Tools menu: the bar shows it only where the page gives it the Breed
-window or the pet editor's chooser.
+the Intro) do not have it, and Oddballz has no Tools menu: the bar shows it only when at least one tool is available.
 
 | Row | Command | Opens |
 | --- | --- | --- |
 | Breed... | 61208 | The Breed window |
+| Pet Manager... | 61230 | Needs, growth, personality, health, pictures and records |
 | Editor... | 61209 | The chooser of [the pet editor](pet-editor.md) |
 
 The menu is made in `web/shared/browser-application-menu-platform.js` (`BROWSER_BREED_COMMAND`,
-`BROWSER_PET_EDITOR_COMMAND`); the page opens each window through the same request the Options windows use.
+`BROWSER_PET_MANAGER_COMMAND`, `BROWSER_PET_EDITOR_COMMAND`). The page opens each window through the same request the Options windows use.
+
+## Pet Manager
+
+Choose **Tools > Pet Manager...** and select a pet. [Pet actions](menus.md#native-page-menus-go-to-and-options)
+take effect immediately. The game keeps running. Use **File > Save Petz** to keep the changes.
+Pets in the Carrying Case can have their neglect reset without coming out. **Neglect...** and
+**Restore** stay in Cheat Options, which has its own pet selection.
 
 ## The Breed window
 
@@ -59,8 +66,8 @@ The controls use the existing pregnancy data in [browser-cheat-pets.js](../../..
 - **Stop Pregnancy** cancels a complete unborn litter before delivery. It releases the unborn LnZ aggregates,
   conception genome and ancestry, then clears the litter count, conception time and sex seed.
 
-Use **File > Save Petz** to keep changes. [Swap Sex](menus.md#native-page-menus-go-to-and-options) in Cheat
-Options also ends an existing pregnancy. See [deployment keys](#deployment-keys) for availability.
+Use **File > Save Petz** to keep changes. [Swap Sex](menus.md#native-page-menus-go-to-and-options) in Pet Manager
+also ends an existing pregnancy. See [deployment keys](#deployment-keys) for availability.
 
 ### Window controls
 
@@ -176,7 +183,7 @@ None of this is produced by the original in this order; a pet made here is a por
 
 - **The pair.** A female and a male of one kind; two of one sex, and two kinds, under Behavior Options' litter rules
   ([Parents](#parents)); a mother that need not be female.
-- **Age.** The age trait is written through its own setter with the geometry reload, as Cheat Options' Set age
+- **Age.** The age trait is written through its own setter with the geometry reload, as Pet Manager's Set age
   does. Unticked, the age is 12: the Juvenile age (`GetJuvenileAge` 4db210) at which 4d1590 makes a child
   independent and which Adopt Now gives a new pet. The original has no pet of its own younger than that; a younger
   one is a newborn kept in its mother's file.
@@ -291,7 +298,8 @@ A failed write first shows the game's own save-failed question, as any pet save 
 | Key | Restricts |
 | --- | --- |
 | `menu.tools` | The Tools menu. |
-| `menu.tools.breed`, `command.61208` | Breed.... With both rows hidden the Tools menu is not shown. |
+| `menu.tools.breed`, `command.61208` | Breed... |
+| `menu.tools.pet_manager`, `command.61230` | Pet Manager... also respects `menu.options.cheat_options`, `command.61202` and each existing pet action key. |
 | `menu.tools.editor`, `command.61209` | Editor... ([its other keys](pet-editor.md#deployment-keys)). |
 | `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant` | Breed... as well. The window took the place of these two Cheat Options buttons, so a deployment that named either key keeps the same restriction. Only the two exact keys count. |
 

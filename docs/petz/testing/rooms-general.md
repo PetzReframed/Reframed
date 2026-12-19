@@ -458,7 +458,7 @@ What each Area module answers is in
   placed by name. Pet +934 reads the room's two Lairs, draws once, finds both
   off the screen and answers false; the goal ends and the Cheese stays.
 - `tests/petz/check_browser_cat_lures_mouse.py --runtime main|worker --out <new
-  folder>`: a Calico cat is adopted, Cheat Options satisfies its needs and sets
+  folder>`: a Calico cat is adopted, Pet Manager satisfies its needs and sets
   Intelligence to 100, and in the Kitchen and the Back Yard a Cheese comes out
   of the Case. The values the goal's filter tests are read and must pass. The
   Kitchen: Pet +934 is asked by itself until it draws a Lair in view (at most
@@ -475,7 +475,7 @@ What each Area module answers is in
   opt-in with `PETZ_NATURAL_LURE_MOUSE=1`): whether the goal starts by itself
   ([luring a mouse](../pets/lure-mouse.md)). The male cat of the test pets is the
   only pet in the Family Room, with its two Lairs and the start-up Mice at 1,024 x
-  768. It is given Intelligence 100 (a trait base, as Cheat Options' Set trait
+  768. It is given Intelligence 100 (a trait base, as Pet Manager's Set trait
   writes it), Fullness and Energy 100 (Set need) and a Cheese on the floor, placed
   by name. Ordinary world updates run at 50 ms of platform time each, with the
   pointer on the floor moved 8 pixels every 600 updates through the application

@@ -27,6 +27,14 @@
     {
       "type": "tweak",
       "message": "Use the Pregnancy tab in Tools > Breed to check progress, speed up, finish or stop a pregnancy for a pet in the room."
+    },
+    {
+      "type": "tweak",
+      "message": "Choose Tools > Pet Manager to change a pet's needs, health, growth, personality, portraits and records. Neglect and Restore stay in Cheat Options."
+    },
+    {
+      "type": "tweak",
+      "message": "Maximum Pets Out is now in General Options under Gameplay. Choose a limit and click OK to use it next time you start the game."
     }
   ]
 }

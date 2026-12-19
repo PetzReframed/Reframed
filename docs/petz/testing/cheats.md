@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [Testing](README.md)
 
-These checks cover [Cheat Options](../interface/options-windows.md), including the pet limit,
+These checks cover [Cheat Options](../interface/options-windows.md), [Pet Manager](../interface/tools-menu.md#pet-manager), the General Options pet limit,
 needs, growth, sex and neglect. They also cover the [Pregnancy tab](../interface/tools-menu.md#pregnancy)
 in Breed, the service's litter size controls, visitors in Hosts Options and the
 [Scene menu](../interface/scene-menu.md) controls for room items, weather and lighting.
@@ -13,7 +13,7 @@ or platform owner may remain), fail when a source file changes while they run, a
 
 ## Cheat Options
 
-The pet limit and the litter size are covered by `browser-cheat-panel`, `browser-pet-limit-setting`,
+The pet limit and litter size are covered by `browser-general-options-extension`, `browser-cheat-panel`, `browser-pet-limit-setting`,
 `browser-shell-i18n`, `browser-game-reset`, `ui-availability`, `browser-options-panels` and
 `browser-i18n` (all `tests/petz/*.test.mjs`): validation of the limit's range, the deployment default
 against a stored preference, the captured current and next limits, no native cheat call
@@ -33,7 +33,7 @@ browser checks reach the two actions through `pair_cheat` in
 Refresh so that the window shows the result (see
 [the Breed tool](breeding-and-family.md#the-breed-tool)).
 
-In the browser, on both runtimes (`check_browser_native_selected_litter`): Cheat Options
+In the browser, on both runtimes (`check_browser_native_selected_litter`): General Options
 saves the next capacity 4 while the current game stays at 2; after save, Close
 and reload, three adopted pets occupy the four-slot Case. Make pregnant,
 called through the cheat service
@@ -77,7 +77,7 @@ Pet controls remain disabled until an explicit selection.
 Each run imports a copy of the test male cat, built through the port's adoption
 (`tests/petz/built_pets.py`), travels through Go To to the Family
 Room, admits the pet through the Case and pauses through Debug Options. Real
-Cheat Options buttons restore needs, clear illness and change growth to 42
+Pet Manager buttons restore needs, clear illness and change growth to 42
 without advancing the paused tick. Native Save
 pets writes the pet; a fresh native deserializer reads the exact changed
 traits, and a fresh page admits the saved pet at growth 42. Three native Close
@@ -108,7 +108,7 @@ the due-time action separately.
 - `tests/petz/browser-cheat-options.test.mjs`: every action has a distinct control
   key and exact arguments; a disabled key is refused inside the boundary.
 - `tests/petz/browser-cheat-panel.test.mjs` checks the groups, values, requests and
-  deployment keys in Cheat Options. It also checks the selected pet on the Pregnancy tab
+  deployment keys in Cheat Options and Pet Manager. It also checks the selected pet on the Pregnancy tab
   in Breed and the limit that prevents Speed Up Pregnancy from making a litter due.
 - `tests/petz/browser-breed-panel.test.mjs` covers switching tabs, refreshing and the
   deployment restrictions on the Pregnancy tab.
@@ -170,7 +170,7 @@ the due-time action separately.
   covered by the native cases above; these browser runs do not deliver a litter.
 - `python -m tests.petz.check_browser_cheat_options --runtime main|worker`: now also
   runs a pair part (`--part pair`) with the built test cat pair imported and
-  admitted. Cheat Options handles Set need, Set trait, Set results, Award
+  admitted. Pet Manager handles Set need, Set trait, Set results, Award
   certificate and Spay. The Pregnancy tab handles Speed Up Pregnancy and Finish Current
   Pregnancy. The cheat service supplies Love and Make pregnant. Save pets and a fresh
   page keep each value (read back by a fresh native deserializer; the

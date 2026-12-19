@@ -193,11 +193,11 @@ that follow it); the browser behaviour is checked as described in
   retry intents and the game's MessageBox hook all open the same box). Modal
   dialogs opened with DialogBox do not send it.
 
-**Cheat Options' neglect cheats** (port additions,
+**Neglect controls** (port additions,
 `web/petz/browser-cheat-neglect.js`) drive these paths for a pet out in the game or
 in the Case:
 
-- *Neglect* refuses a dependent newborn, a mother of one and a pet with
+- *Neglect* in Cheat Options refuses a dependent newborn, a mother of one and a pet with
   `+5bc6c` 2, then sets neglect to `+28` through the trait setter. A pet that
   is out is put away as `Area::HidePetz` (`4af5f0`) does it (Pet `+6c(1)`, then
   the scene changes, `4ce070`, delete and save it, `4d0220`); a pet in the
@@ -218,7 +218,7 @@ in the Case:
   count (`47a460`) and the Case slot indices. Other pets' relationship rows
   about it are kept, as the original's Return and runaway keep them. The
   Adoption Center's rehoming uses the same removal.
-- *Reset neglect* writes neglect 0, `+30`, `+34`, `+38` and `+3c` to now and
+- *Reset neglect* in Pet Manager writes neglect 0, `+30`, `+34`, `+38` and `+3c` to now and
   clears `+5bc70`, then saves the pet. These are every value the runaway test
   and the launch growth read apart from the limit `+28` and the history
   `+5bc6c`, which are left as they are; the protection ledger then has nothing

@@ -1,20 +1,8 @@
 # Cheat Options
 
-Cheat Options lets you change your Petz and the Toyz in your Carrying Case. Each change works at once. Use Save Petz in the File menu to keep the changes you make to your Petz.
+Open **Options > Cheat Options...** to restore a pet, make one run away or unlock toys.
 
-## Changing Your Petz
-
-1. Click on the Options menu and choose Cheat Options...
-2. On the Pets tab, choose a Petz from the list.
-3. Click on what you want to do, such as Satisfy needs, Heal pet or Set age.
-
-Set age uses the game's age from 0 to 100, not days. It cannot change a youngster that still lives with its mother, or an expectant Petz. Pets out sets how many Petz can be out at once in your next game: save your Petz, close the game and load the page again to use it.
-
-## Expectant Petz
-
-To manage an existing pregnancy, choose **Tools > Breed...** and open the **Pregnancy** tab.
-
-Changing an expectant pet's sex with **Swap Sex** in Cheat Options also ends the pregnancy.
+To change a pet's health, needs, growth or personality, choose **Tools > Pet Manager...**. To set how many pets can be out at once, choose **General Options > Gameplay**.
 
 ## Petz That Left
 

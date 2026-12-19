@@ -130,7 +130,7 @@ and checks temporary ownership. The original byte stores are at `4d37c7`
 and `4d3a54`; no original game executable is run.
 
 Existing saved portraits need normal recapture
-or Options → Cheat Options → Retake all pictures; reloading alone does not
+or Tools → Pet Manager → Retake all pictures; reloading alone does not
 regenerate them.
 
 MAIN and WORKER pass public **Retake all pictures** for representative Boar
@@ -300,7 +300,7 @@ can therefore differ without changing the saved pose. The first seeded sample
 is retained separately, and the regression asserts render-pose equality before
 pixel equality rather than treating cold/warm differences as a repaired bug.
 No global cache or pose-generation change was made. Existing stored portraits
-still require normal recapture or **Options → Cheat Options → Retake all
+still require normal recapture or **Tools → Pet Manager → Retake all
 pictures** with the affected pets out; loading the updated code alone does not
 replace them.
 

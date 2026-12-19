@@ -5,9 +5,9 @@ import {ADOPTION_NAMES} from './test-pets.js';
 // The player's pets are named by the adoption names (tests/petz/test-pets.js): one out, one in the Case, a mother in the
 // Case, and one that was returned (its file has the game's number 2 after the name when the name was taken).
 const {adopted:FIRST,secondAdopted:SECOND,thirdAdopted:MOTHER,fourthAdopted:RETURNED}=ADOPTION_NAMES;
-// Cheat Options' Neglect, Reset neglect and Restore (browser-cheat-panel.js,
+// Neglect and Restore in Cheat Options and Reset Neglect in Pet Manager (browser-cheat-panel.js,
 // browser-cheat-confirm.js) with the DOM double of browser-cheat-panel.test.mjs, plus
-// a <dialog> that records showModal and close. Deleting a pet is File > Local Files' (Petz folder): no button here.
+// a <dialog> that records showModal and close. Deleting a pet is File > File Manager' (Petz folder): no button here.
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function dom(){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{navigator:{},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
@@ -34,12 +34,16 @@ function fixture(state,{hidden=[],disabled=[]}={}){
  return{...f,api,calls,overlay,button,input,choose,box,boxButton,text,hold:promise=>{pending=promise;}};
 }
 
-test('the dangerous and neglect controls wait for a selected pet and a ready engine',async()=>{
- const f=fixture({ready:true,pets:[out('a',FIRST)],awayPets:[],leftPets:[],inventory:{}});await f.api.open('cheat');
- for(const label of ['Neglect...','Reset Neglect','Restore'])assert.equal(f.button(label).disabled,true,label);assert.equal(f.button('Delete pet...'),undefined,'deleting a pet is in File > Local Files');
- assert.deepEqual(f.input('Pet That Left').children.map(o=>[o.value,o.textContent]),[['','No Pet Has Run Away Or Been Returned']]);assert.equal(f.input('Pet That Left').disabled,true);
- f.choose('Pet','a');for(const label of ['Neglect...','Reset Neglect'])assert.equal(f.button(label).disabled,false,label);f.api.dispose();
- const idle=fixture({ready:false,pets:[],inventory:{}});await idle.api.open('cheat');for(const label of ['Neglect...','Reset Neglect','Restore'])assert.equal(idle.button(label).disabled,true,label);idle.api.dispose();
+for(const [kind,action]of [['cheat','Neglect...'],['pet-manager','Reset Neglect']])test(action+' needs a selected pet and a ready engine',async()=>{
+ const f=fixture({ready:true,pets:[out('a',FIRST)],awayPets:[],leftPets:[],inventory:{}});await f.api.open(kind);
+ assert.equal(f.button(action).disabled,true);assert.ok(!f.button('Delete pet...'),'deleting a pet is in File > File Manager');
+ if(kind==='cheat'){
+  assert.equal(f.button('Restore').disabled,true);
+  assert.deepEqual(f.input('Pet That Left').children.map(o=>[o.value,o.textContent]),[['','No Pet Has Run Away Or Been Returned']]);assert.equal(f.input('Pet That Left').disabled,true);
+ }
+ f.choose('Pet','a');assert.equal(f.button(action).disabled,false);f.api.dispose();
+ const idle=fixture({ready:false,pets:[],inventory:{}});await idle.api.open(kind);assert.equal(idle.button(action).disabled,true);
+ if(kind==='cheat')assert.equal(idle.button('Restore').disabled,true);idle.api.dispose();
 });
 
 test('the first press only opens the confirmation; No, Escape, the close button and Enter on No change nothing',async()=>{
@@ -66,12 +70,17 @@ test('Yes sends one request for the named pet and the pet list refreshes',async(
  assert.deepEqual(f.calls,[{action:'neglect-pet',petId:'b'}]);assert.deepEqual(f.input('Pet').children.map(o=>o.value),['','a']);assert.equal(f.input('Pet').value,'');f.api.dispose();
 });
 
-test('pets in the Case are listed for the neglect cheats only; Reset neglect needs no confirmation',async()=>{
+test('both pickers include pets in the Case for neglect actions and switching windows clears the selection',async()=>{
  const f=fixture({ready:true,pets:[out('a',FIRST)],awayPets:[away('case:1',SECOND),away('case:2',MOTHER,{canNeglect:false,canDelete:false})],leftPets:[],inventory:{}});await f.api.open('cheat');
- assert.deepEqual(f.input('Pet').children.map(o=>[o.value,o.textContent]),[['','Choose A Pet'],['a',FIRST],['case:1',`${SECOND} (In The Case)`],['case:2',`${MOTHER} (In The Case)`]]);
- f.choose('Pet','case:1');for(const label of ['Satisfy Needs','Heal Pet','Set Need','Retake Picture'])assert.equal(f.button(label).disabled,true,label);for(const label of ['Neglect...','Reset Neglect'])assert.equal(f.button(label).disabled,false,label);
- f.button('Reset Neglect').fire('click');await settle();assert.equal(f.box(),undefined);assert.deepEqual(f.calls,[{action:'reset-neglect',petId:'case:1'}]);
- f.choose('Pet','case:2');assert.equal(f.button('Neglect...').disabled,true,'a mother of a newborn never runs away');assert.equal(f.button('Reset Neglect').disabled,false);f.api.dispose();
+ const choices=[['','Choose A Pet'],['a',FIRST],['case:1',`${SECOND} (In The Case)`],['case:2',`${MOTHER} (In The Case)`]];
+ assert.deepEqual(f.input('Pet').children.map(o=>[o.value,o.textContent]),choices);
+ f.choose('Pet','case:1');assert.equal(f.button('Neglect...').disabled,false);
+ f.choose('Pet','case:2');assert.equal(f.button('Neglect...').disabled,true,'a mother of a newborn never runs away');
+ await f.api.open('pet-manager');assert.equal(f.input('Pet').value,'');assert.deepEqual(f.input('Pet').children.map(o=>[o.value,o.textContent]),choices);
+ f.choose('Pet','case:1');for(const label of ['Satisfy Needs','Heal Pet','Set Need','Retake Picture'])assert.equal(f.button(label).disabled,true,label);
+ assert.equal(f.button('Reset Neglect').disabled,false);f.button('Reset Neglect').fire('click');await settle();
+ assert.equal(f.box(),undefined);assert.deepEqual(f.calls,[{action:'reset-neglect',petId:'case:1'}]);
+ f.choose('Pet','case:2');assert.equal(f.button('Reset Neglect').disabled,false);f.api.dispose();
 });
 
 test('pets that ran away and pets given back are listed by name and kind, and Restore sends the chosen one',async()=>{
@@ -80,12 +89,18 @@ test('pets that ran away and pets given back are listed by name and kind, and Re
  f.choose('Pet That Left',`returned:${RETURNED}2.pet`);f.button('Restore').fire('click');await settle();assert.equal(f.box(),undefined);assert.deepEqual(f.calls,[{action:'restore-pet',petId:`returned:${RETURNED}2.pet`}]);f.api.dispose();
 });
 
-test('each new cheat has its own key: hidden leaves it out, disabled keeps it disabled',async()=>{
- const state=()=>({ready:true,pets:[out('a',FIRST)],awayPets:[],leftPets:[{id:`returned:${RETURNED}.pet`,name:RETURNED,kind:'returned'}],inventory:{}});
- const labels={neglect_pet:'Neglect...',reset_neglect:'Reset Neglect',restore_pet:'Restore'};
- for(const [name,label]of Object.entries(labels)){
-  const hidden=fixture(state(),{hidden:[key(name)]});await hidden.api.open('cheat');assert.equal(hidden.button(label),undefined,label);for(const other of Object.values(labels).filter(l=>l!==label))assert.ok(hidden.button(other),other);if(name==='restore_pet')assert.equal(hidden.input('Pet That Left'),undefined);hidden.api.dispose();
-  const disabled=fixture(state(),{disabled:[key(name)]});await disabled.api.open('cheat');disabled.choose('Pet','a');assert.equal(disabled.button(label).disabled,true,label);disabled.button(label).fire('click');await settle();assert.equal(disabled.box(),undefined);assert.deepEqual(disabled.calls,[]);disabled.api.dispose();
+test('each neglect and restore action respects its policy in its own window',async()=>{
+ const state=()=>({ready:true,pets:[out('a',FIRST)],awayPets:[],leftPets:[{id:'returned:'+RETURNED+'.pet',name:RETURNED,kind:'returned'}],inventory:{}});
+ const actions=[['cheat','neglect_pet','Neglect...'],['cheat','restore_pet','Restore'],['pet-manager','reset_neglect','Reset Neglect']];
+ for(const [kind,name,label]of actions){
+  const hidden=fixture(state(),{hidden:[key(name)]});await hidden.api.open(kind);assert.ok(!hidden.button(label),label);
+  if(name==='neglect_pet'){
+   assert.ok(!hidden.input('Pet'));assert.ok(!hidden.text(hidden.overlay()).includes('Cannot Be Undone'));
+  }else if(name==='restore_pet')assert.ok(!hidden.input('Pet That Left'));
+  for(const [panel,other,button]of actions)if(other!==name){await hidden.api.open(panel);assert.ok(hidden.button(button),button);}
+  hidden.api.dispose();
+  const disabled=fixture(state(),{disabled:[key(name)]});await disabled.api.open(kind);disabled.choose('Pet','a');
+  assert.equal(disabled.button(label).disabled,true,label);disabled.button(label).fire('click');await settle();
+  assert.equal(disabled.box(),undefined);assert.deepEqual(disabled.calls,[]);disabled.api.dispose();
  }
- const both=fixture(state(),{hidden:[key('neglect_pet')]});await both.api.open('cheat');const legends=[];const visit=n=>{for(const c of n.children){if(c.tag==='legend')legends.push(c.textContent);visit(c);}};visit(both.overlay());assert.ok(!legends.includes('Cannot Be Undone'));both.api.dispose();
 });

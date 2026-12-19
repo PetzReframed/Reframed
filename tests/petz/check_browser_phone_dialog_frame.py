@@ -10,13 +10,13 @@ reports a coarse pointer there, as a phone does, so the touch bar shows before a
 At every size, each of these is opened from the menu bar:
 - the original dialogs the port draws: General Options (128, reflowed), How To Order (2000) and Startup Screens (2006)
   (reflowed Intro pages), About Area (190) and About (129) (fitted as a whole);
-- the port's panels: Sound, Cheat, Hosts and Debug Options, Voice Commands, Mods, File > File Manager and Help > Licence.
+- the port's panels: Sound, Cheat, Hosts and Debug Options, Voice Commands, Mods, Pet Manager,
+  File > File Manager and Help > Licence.
 For each: its rectangle (getBoundingClientRect) lies inside the frame; its title bar and close button, where it has
 them, are inside the frame and on top; its scroll box, when the content is taller, is inside the frame and at its top
 shows the first content uncut (a native paint surface, which an Intro page offsets to show its picture box, aside); its
-last button is scrolled into view, lies inside the frame, is on top there and is pressed with a touch, which closes it
-(General Options: Help is brought into view, then Cancel, which is pressed; it has no OK, as its options apply as they
-are changed; Startup Screens: Done; How To Order: OK).
+last button is scrolled into view, lies inside the frame, is on top there and is pressed with a touch, which closes it.
+For General Options, Help and OK are also brought into view before Cancel is pressed.
 General Options, scrolled to its buttons, keeps that place when the page is fitted again (a node added to the game area
 and removed); its Cancel is the page's first touch, at which the page asks the touch bar's rule again and so is fitted
 as well.
@@ -71,6 +71,7 @@ CASES = [
     ('general-options', 'Options', 'General Options...', '[data-native-dialog-id="128"]', '[data-native-control-id="9"]', '[data-native-control-id="2"]'),
     ('sound-options', 'Options', 'Sound Options...', PANEL.format('sound'), None, CLOSE),
     ('cheat-options', 'Options', 'Cheat Options...', PANEL.format('cheat'), None, CLOSE),
+    ('pet-manager', 'Tools', 'Pet Manager...', PANEL.format('pet-manager'), None, CLOSE),
     ('hosts-options', 'Options', 'Hosts Options...', PANEL.format('hosts'), None, CLOSE),
     ('debug-options', 'Options', 'Debug Options...', PANEL.format('debug'), None, CLOSE),
     ('voice-commands', 'Options', 'Voice Commands Options...', PANEL.format('voice'), None, CLOSE),
@@ -209,8 +210,8 @@ def check_dialog(page, size, case, out, findings, phone):
             s = m['scroll']
             if not inside(s, frame): finding('its scroll box is outside the game frame', {'beyond': beyond(s, frame)})
             if s['firstTop'] is not None and s['firstTop'] < s['top'] - EDGE: finding('its content is cut at the top', {'firstTop': s['firstTop'], 'boxTop': s['top']})
-    # General Options: Cancel is reachable as well as its last button, Help (the window has no OK button).
-    buttons = [last_css] + (['[data-native-control-id="2"]'] if name == 'general-options' else [])
+    # Bring both ways to confirm or discard a pending pet limit into view.
+    buttons = [last_css] + (['[data-native-control-id="1"]', '[data-native-control-id="2"]'] if name == 'general-options' else [])
     for css in buttons:
         b = page.evaluate('([s,c])=>phoneFrame.reach(s,c)', [selector, css]); row.setdefault('buttons', []).append(b)
         if not b: finding('no last button', {}); continue

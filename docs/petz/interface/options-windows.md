@@ -54,6 +54,7 @@ that is showing).
 **Gameplay** is the first group in General Options. Its first control, **Room set**,
 starts at **Petz 4** unless you have saved another choice. Choose **Petz 5**
 and close General Options to switch rooms. Gameplay also contains **Game Speed**,
+[**Maximum Pets Out**](../pets/more-pets-out.md#more-pets-out-port-addition) for the next game,
 **Draw name tags on petz**, **Don't show the Happy Pet Certificate**
 and **Skip travel intros**.
 The original's **Mouse Holes Closed** box is not in this window. It is a row of

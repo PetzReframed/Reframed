@@ -682,13 +682,14 @@ On a phone the drop-down and Bring are 44 pixels high, as in the other
 panels. See [Scene deployment keys](scene-menu.md#deployment-keys) and
 [the room items check](../testing/cheats.md#room-items-cheat).
 
-**Cheat Options** contains explicit actions for the current browser game. Its
-controls are **Pets out** (the restart-only preference above), **Toys**, **Pet**,
-**Cannot be undone** and **Pets that left**. To manage an existing pregnancy, open
+**Cheat Options** contains **Cannot Be Undone**, **Pets That Left** and **Toys**.
+Use [Tools > Pet Manager...](tools-menu.md#pet-manager) to change a pet's needs, health or records.
+Choose [General Options > Gameplay](options-windows.md#options-general-options) to set the next game's pet limit.
+To manage an existing pregnancy, open
 [Tools > Breed... > Pregnancy](tools-menu.md#pregnancy). The **Breed** tab makes kids of two pets.
 Love and Make pregnant remain actions of the cheat service without a button (the pair actions below).
-The window reminds players to use File > Save Petz to keep changes. The [Help button](help-and-profile.md#help-buttons-of-the-ports-windows)
-at the right end of the Refresh row opens the Cheat Options page. Close, the title-bar X and Escape close the window.
+Pet Manager reminds players to use File > Save Petz to keep changes. The [Help button](help-and-profile.md#help-buttons-of-the-ports-windows)
+at the right end of the Refresh row opens the page for the current window. Close, the title-bar X and Escape close the window.
 
 **Toys.** **Unlock supported toys** adds missing, implemented toy entries to
 the suitcase through its native catalog and persistence path. It neither
@@ -696,7 +697,7 @@ spawns live toys nor enables unsupported modules. Mini-game prizes are
 ordinary toys, so this also unlocks every implemented prize. Go To already
 lists all available travel rooms.
 
-**Pet.** These controls require an explicitly selected live adopted pet. Each
+**Tools > Pet Manager.** These controls require an explicitly selected live adopted pet. Each
 one writes the field the original game uses for that state:
 
 - **Satisfy needs** restores the refreshed values of `LoadPetBiorhythms`
@@ -788,7 +789,7 @@ one writes the field the original game uses for that state:
   including Pig pupils hidden by an equal-depth muzzle.
   Refreshing the page loads the correction but does not replace a cached
   picture: take the pets out, then use **Retake all pictures** in
-  **Options → Cheat Options**. See
+  **Tools > Pet Manager**. See
   [Pet pictures](petz-photo.md#pet-pictures-and-the-mother-and-newborn-picture).
 - **Set trait** sets the base of one of the 22 personality traits
   (PetzInfo `+5bb84`, the values the genome gave the pet), from 0 to 100. The
@@ -807,9 +808,9 @@ one writes the field the original game uses for that state:
   Bonez, Mr Knight, Prairie Dogs, Scarab Crunch). Wins cannot exceed games
   played.
 
-**Neglect (port additions).** The **Pet** list also shows the pets put away in
-the Case, as "Name (in the Case)". Three actions work on either kind of pet; the
-other pet controls stay disabled for a pet in the Case. Deleting a pet for good
+**Neglect (port additions).** Pet Manager and Cheat Options each have a separate **Pet** list.
+Both list pets in the Case. **Reset Neglect** in Pet Manager and **Neglect...** in Cheat Options
+work on these pets as well as pets in the room. Deleting a pet for good
 is not a cheat: it is the Delete of [File > File Manager](../../interface/local-files.md#file--file-manager)'
 Petz folder.
 
@@ -926,8 +927,8 @@ normal **Save Petz** workflow, except that the service's Make pregnant saves
 the mother itself, as natural conception does, Retake pictures saves the pets it
 pictured, and Grow up's family round trip saves the mother when the family is
 put away and each kitten when the game makes it independent; the neglect actions save as described
-above. Scene hosts are not selectable, pets in the Case only for the neglect actions, and a stale selection cannot affect a different pet. The panel is
-command 61202 with control key `menu.options.cheat_options`; each action has
+above. Scene hosts are not selectable, pets in the Case only for the neglect actions, and a stale selection cannot affect a different pet. Cheat Options is
+command 61202 with control key `menu.options.cheat_options`. Each action keeps
 its own key below it (see [deployment settings](../../setup/deployment-settings.md)).
 
 Not offered, because they cannot be done exactly: making a pet sleep or wake

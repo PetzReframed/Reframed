@@ -1,4 +1,4 @@
-"""Cheat Options' Neglect, Reset neglect and Restore on the production page, and File > File Manager' Delete of a pet.
+"""Cheat Options, Pet Manager's Reset Neglect and deleting a pet in File Manager.
 
 Its own server on a free port with PETZ_SKIP_PREGAME (a fresh profile starts in the
 Adoption Center). Three cats are made here through the public UI (the rehoming check's
@@ -29,7 +29,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_options import menu, start as start_anywhere
+from tests.petz.check_browser_native_options import menu, open_pet_manager, start as start_anywhere, tool_ready
 from tests.petz.check_browser_rehoming import start, adopt, to_adoption_center, open_rehome, ROSTER, FILES
 from tests.petz.built_pets import names
 from tests.petz.check_browser_native_goto import AREA, travel, press as press_native
@@ -217,20 +217,31 @@ def run(browser, origin, runtime):
         result['restoredRunaway'] = back
         close_panel(); take_out(back)
 
-        # Reset neglect after Set need takes neglect to one below the limit.
-        open_panel(); choose('Pet', first)
-        panel.get_by_label('Need', exact=True).select_option('7'); panel.get_by_label('Need Value (0\u2013100)', exact=True).fill(str(back['limit'] - 1)); press('Set Need'); settled()
+        # Pet Manager resets neglect after Set Need raises it to one below the limit.
+        manager = open_pet_manager(page)
+        manager.get_by_label('Pet', exact=True).select_option(label=first)
+        manager.get_by_label('Need', exact=True).select_option('7')
+        manager.get_by_label('Need Value (0\u2013100)', exact=True).fill(str(back['limit'] - 1))
+        manager.get_by_role('button', name='Set Need', exact=True).click()
+        tool_ready(manager)
         near = native(page, PET, first); assert near['neglect'] == back['limit'] - 1, near
-        press('Reset Neglect'); settled()
+        reset_button = manager.get_by_role('button', name='Reset Neglect', exact=True)
+        reset_button.click()
+        tool_ready(manager)
         reset = native(page, PET, first); assert reset['neglect'] == 0 and all(abs(c - reset['now']) <= 5 for c in reset['care']), reset
         assert page.locator(CONFIRM).count() == 0, 'Reset neglect asks nothing'
         result['reset'] = {'near': near['neglect'], 'after': reset['neglect']}
 
         # Phone layout (390x844): the panel's buttons and the confirmation keep 44-pixel targets inside the screen.
         page.set_viewport_size({'width': 390, 'height': 844}); page.wait_for_timeout(500)
+        reset_button.scroll_into_view_if_needed()
+        sizes = {'Reset Neglect': reset_button.bounding_box()}
+        manager.get_by_role('button', name='Close window', exact=True).click()
+        manager.wait_for(state='detached')
+        open_panel(); choose('Pet', first)
         panel.get_by_role('button', name='Neglect...').scroll_into_view_if_needed()
         page.screenshot(path=str(OUT / f'phone-{runtime}-panel.png'))
-        sizes = {name: panel.get_by_role('button', name=name, exact=True).bounding_box() for name in ['Neglect...', 'Reset Neglect', 'Restore']}
+        sizes.update({name: panel.get_by_role('button', name=name, exact=True).bounding_box() for name in ['Neglect...', 'Restore']})
         assert all(b['height'] >= 43.5 and b['x'] >= 0 and b['x'] + b['width'] <= 390 for b in sizes.values()), sizes
         box = ask('Neglect...', first); page.screenshot(path=str(OUT / f'phone-{runtime}-confirm.png'))
         frame = box.bounding_box(); buttons = {n: box.get_by_role('button', name=n).bounding_box() for n in ['Yes', 'No']}

@@ -276,6 +276,7 @@ hyphens; the page's first `# ` heading is the topic's title (its name, when it h
 | `mutation-options` | Mutation Options | its window's Help button |
 | `cheat-options` | Cheat Options | its window's Help button |
 | `breed-tool` | The Breed Tool | the Breed window's Help button |
+| `pet-manager` | Pet Manager | its window's Help button |
 | `pet-editor` | The Pet Editor | the Editor chooser's Help button |
 | `debug-options` | Debug Options | |
 | `resetting-the-game` | Resetting the Game | |
@@ -327,12 +328,13 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 | `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Cancel | "Untick a goal and that kind of pet no longer starts it by itself." |
 | `hex-options` | [Options > Hex Options](options-windows.md#hex-options) | after Cancel | Where to add palette files and what changes for eyelid genes. |
 | `mutation-options` | [Options > Mutation Options](options-windows.md#mutation-options) | after Cancel | "Each number is the chance, for every kitten or puppy born, that this part may come out different from its parents. It counts for natural litters and for Tools > Breed." |
-| `cheat-options` | Options > Cheat Options ([its actions](menus.md#native-page-menus-go-to-and-options)) | at the right end of the Refresh row | "Use File > Save Petz to keep pet changes." |
+| `cheat-options` | Options > Cheat Options ([its actions](menus.md#native-page-menus-go-to-and-options)) | after Close | The result of the last action. |
+| `pet-manager` | [Tools > Pet Manager](tools-menu.md#pet-manager) | after Close | "Use File > Save Petz to keep pet changes." |
 | `room-items` | [Scene > Room Items...](scene-menu.md#room-items) | after Close | The current room, item list and reason if an item is unavailable. |
 | `keybind-options` | [Options > Keybind Options](options-windows.md#options--keybind-options) | after Cancel | "Choose a single key for each control." |
 
 Help follows OK and Cancel, or Close for windows without a rollback.
-Breed, the Editor chooser, Cheat Options and Room Items keep Refresh at the left end of the row.
+Breed, Pet Manager, the Editor chooser, Cheat Options and Room Items keep Refresh at the left end of the row.
 Debug opens `debug-options`. Sound opens `sound-and-general-options` and Hosts opens `hosts-options`.
 Buttons are 23 pixels high and at least 75 pixels wide with 6-pixel gaps.
 
