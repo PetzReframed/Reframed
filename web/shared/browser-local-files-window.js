@@ -225,8 +225,9 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    return available()&&!linked()&&entries.length&&!entries.some(fixed)&&(Boolean(p.subfolder)||category().list().some(item=>!item.parent&&!picked('directory:'+item.id)));
   }):null;
   if(tree)toolbar.append(createButton,moveButton);
+  const applies=action=>!p.root&&(Array.isArray(action.folder)?action.folder.includes(p.folder):p.folder===action.folder);
   const folderButtons=folderActions.map(action=>{
-   const control=button(action.label,()=>action.open(control,{add,run,alive,node,entry:chosen()}),()=>available()&&!p.root&&p.folder===action.folder&&(!action.allowed||action.allowed(chosen())));
+   const control=button(action.label,()=>action.open(control,{add,run,alive,node,overlay,entry:chosen()}),()=>available()&&applies(action)&&(!action.allowed||action.allowed(chosen())));
    return control;
   });
   // Each folder offers at most one extra command. Reserve the widest label so the toolbar wraps consistently.
@@ -609,7 +610,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    hideMenu();
    if(dialog.dataset.fileDrawer&&(p.renaming||p.question||p.busy))setDrawer('');
    show(drop,canUpload());
-   folderButtons.forEach((control,i)=>show(control,!p.root&&p.folder===folderActions[i].folder));
+   folderButtons.forEach((control,i)=>show(control,applies(folderActions[i])));
    const focusFolders=folders.contains(doc.activeElement),focusFiles=list.contains(doc.activeElement),contents=p.root?null:category(),files=p.root?[]:hooks.entries(p.folder);
    const nested=p.root?[]:hooks.baseFolders?.(p.folder)??[];
    const link=linked(),destination=p.root?null:links.get('link/'+p.folder);

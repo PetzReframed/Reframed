@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu
+from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.prepare_native_picture_frame_candidate import served
@@ -136,8 +136,7 @@ def run(browser,origin,runtime):
    return selected
   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-  if panel.locator('[data-cheat-tab="toys"]').count():panel.locator('[data-cheat-tab="toys"]').click() # the panel's Toys tab, where it has tabs
-  panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click();poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
+  unlock_supported_toys(panel);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
   current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
   assert state()['roster']==0

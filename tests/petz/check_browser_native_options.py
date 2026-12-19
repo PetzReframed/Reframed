@@ -107,10 +107,7 @@ def scene_effect(page, kind, mode):
 
 
 def unlock_supported_toys(panel, **click):
-    """Cheat Options' "Unlock supported toys" on an open panel. The panel opens on its Pets tab and the button is on
-    the Toys tab, so that tab is chosen first and must be the selected one; `click` goes to the button's click."""
-    tab = panel.get_by_role('tab', name='Toys', exact=True)
-    tab.click(); assert tab.get_attribute('aria-selected') == 'true', tab.get_attribute('aria-selected')
+    """Press the Toy Case action on an open Cheat Options panel."""
     panel.get_by_role('button', name='Unlock Supported Toys', exact=True).click(**click)
 
 

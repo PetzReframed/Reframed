@@ -20,7 +20,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import AREA, travel, press
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import menu, unlock_supported_toys
 from tests.petz.check_browser_case_search import STATE as CASE_SEARCH_STATE
 from tests.petz.check_browser_native_carpet_ground_hole import filtered_case_point
 
@@ -51,7 +51,7 @@ def run(browser, origin, runtime, out):
         if room != 'Family Room': travel(page, poll, tick, 'global66aacc' if room == 'Adoption Center' else 'global66ab54', 0x3c90 if room == 'Adoption Center' else 0x3ca4, 'Family Room')
         menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options=cheat]')
         idle = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-        poll(idle); panel.get_by_role('tab', name='Toys', exact=True).click(); panel.get_by_role('button', name='Unlock Supported Toys', exact=True).click(); poll(idle)
+        poll(idle); unlock_supported_toys(panel); poll(idle)
         panel.get_by_role('button', name='Close window', exact=True).click(); wait(8)
         if native(page, VIEW)['caseSize'] != 1: press(page, poll, tick, 'global66ab54', 0x3cc4); wait(8)
         page.locator('[data-case-search-button=true]').click(); page.locator('[data-case-search-field=true] input').fill('Bird Feeder'); wait(8)

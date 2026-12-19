@@ -70,9 +70,9 @@ not a complete browser birth or natural mating outcome.
 both passed on the actual page with isolated browser profiles and the pre-Circus
 catalog. In that catalog, the native Case expands from 8 to 82 entries; a repeated unlock adds none, and two fresh startups
 retain every path, selector and ID with original catalog ordering.
-The current check expects only **Pets** and **Toys** tabs and verifies that Hosts,
-Room Items, Room Access and Pregnancy are absent.
-Pet controls remain disabled until an explicit selection.
+Cheat Options shows the Toy Case group without a tab strip. The check verifies
+that Pet Manager actions, Neglect, Restore, Hosts, Room Items, Room Access and
+Pregnancy are absent.
 
 Each run imports a copy of the test male cat, built through the port's adoption
 (`tests/petz/built_pets.py`), travels through Go To to the Family
@@ -261,66 +261,42 @@ select them with the Pick a Pet buttons.", with the test female cat's name.
 
 ## Neglect and removal cheats
 
-The panel suite (`tests/petz/browser-cheat-neglect-panel.test.mjs`, with the DOM
-double of the Cheat Options suite) checks that Neglect, Reset neglect and
-Restore are disabled without a selected pet or a running game and that the panel
-has no Delete pet... (deleting a pet is in File > File Manager, [the Petz
-folder](../../testing/local-files.md#local-files-the-petz-folder)); that the first press of Neglect only
-opens the confirmation, which
-names the pet, says it cannot be undone and focuses No, while the panel is busy;
-that No, Escape (whose key never reaches the panel), the close button and Enter
-on No send nothing and leave the panel open; that Yes sends exactly one request
-for that pet and the pet list refreshes; that the panel is hidden while Neglect
-runs and shown again after; that pets in the Case are listed for these three
-actions only; that pets that ran away and pets returned with the Profile's
-Return are listed by name and kind and Restore sends the chosen one; and that each of
-the three control keys hides or disables its control on its own.
+The File Manager tests in `tests/petz/browser-cheat-neglect-panel.test.mjs` cover
+single selection, the confirmation's default No, cancellation, toolbar and
+right-click actions, deployment restrictions and the separate Runaway and
+Returned folders. The Pet Manager test covers Reset Neglect.
+`tests/petz/browser-local-pet-files.test.mjs` checks the saved identity and roster
+slot again after confirmation and exercises the file operations.
+
+The browser check returns one pet, deletes another and rehomes a third.
+It checks which files remain, then uses **Move to Petz** to restore the
+returned pet. It exercises **Neglect...** in the Case and in the room, the
+original Runaway Petz dialog and recovery from **Petz > Runaway**.
+It also checks the care values, **Reset Neglect** in Pet Manager, phone
+control sizes and the saved state after a reload.
 
 ```powershell
 node --test tests/petz/browser-cheat-neglect-panel.test.mjs tests/petz/browser-cheat-panel.test.mjs
 ```
 
-`tests/petz/check_browser_cheat_neglect.py` runs the production page in both
-runtimes (its own server, `skipPregame`). It adopts three cats through the
-public Adoption Center (Pick A Pet, Adopt Now, naming and pledge), so the third
-is out and the first two are in the Case. The first is given back with the
-Petz Profile's Return (opened from the third cat's Case icon, Pick A Pet,
-Return, both questions Yes): its file is in Returned Petz. The second is
-returned with Rehome a Pet: its file is deleted. Escape, No and the close button
-on Neglect's confirmation change neither the roster nor the saved files. File >
-Local Files' Petz folder deletes the third cat, which is out (its row, Delete,
-the question's Delete): it is gone from the scene, the Case's slots, the roster
-and the browser's saved files. Pets that left then lists only the
-first cat, "(returned)": neither the deleted nor the rehomed cat. Restore
-brings it back with neglect 0, all four care times at the current time and no
-runaway date; the list is empty again and the cat comes out through the Case's
-pet list and stays. Neglect on it then shows the original Runaway Petz dialog
-with the panel hidden, and after I understand the roster is empty, the only
-saved file is `RunAway Petz\<name>.pet` and the list shows it "(ran away)".
-Restore brings it back the same way and it comes out and stays. Set need takes its neglect to one below its
-limit and Reset neglect brings it to 0 without a confirmation. At 390×844 the
-three buttons and the confirmation's Yes and No are 44 pixels high and inside
-the screen. After a page reload the roster and the saved files are that one
-cat, with no page error.
+The gameplay scenario uses the public Adoption Center to adopt three cats.
+It verifies that only the returned pet can come back, with neglect at zero,
+refreshed care times and no runaway date. Escape, No and the close button
+must preserve the roster and saved files.
 
 ```powershell
 python -m tests.petz.check_browser_cheat_neglect --runtime both
 ```
 
-Both runtimes pass. A failure names the runtime it happened on: the check
+A failure names the runtime it happened on. The check
 prints a `{"runtime": ..., "status": "failed"}` line and adds a note that the
 traceback prints under the failure's own message ("check_browser_cheat_neglect
 failed on the worker runtime"), since the failing assertion's text (a roster, a
 file list) does not say which of the two runs it was.
 `python -m unittest tests.petz.test_browser_cheat_neglect_runtime` covers this with
 the browser run replaced by one that fails, for an assertion, a timeout and an
-interrupt on either runtime. Limits: the phone measurement resizes the desktop
-context's viewport (no touch input); the cheats on a pet that is already in the
-Case, the refusals (a newborn, a mother of one, a pet taken back twice), the
-id change on restore, the restore name numbering and leaving out a file whose
-pet is in the roster again are covered by reading the code only. No Node test drives these actions in a native world yet; the built-pet
-fixture (`tests/petz/native-built-pet-fixture.js`) can make the pets such a test
-needs.
+interrupt on either runtime. The phone measurement uses a resized desktop
+viewport. It does not simulate touch input.
 
 ## Room weather and lighting
 

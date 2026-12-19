@@ -428,7 +428,7 @@ that means in each panel:
   still under way (Hosts Options below and [Online Options](options-windows.md#online-options)).
 - Cheat and Debug Options use Close and Help. Closing leaves actions already taken in effect.
 
-Inner meanings of Escape that are kept: the Neglect confirmation of Cheat Options takes Escape itself and answers
+Inner meanings of Escape that are kept: the Neglect confirmation in File Manager takes Escape itself and answers
 No (the panel never sees the key); an open drop-down list takes Escape as the browser does. No panel has a key
 capture in progress: Keybind Options chooses keys from lists. Not on this core and unchanged: General Options (the
 original dialog: Cancel, Escape and its X restore), the rehoming and voice panels, and the Music Box and Pop Box
@@ -541,7 +541,7 @@ Audio is processed in the browser and never stored or sent. The item is command
 
 Debug Options shares the same pause state. Resume uses the last playing speed, and choosing a playing speed while paused resumes at that speed. Saving and closing work at every speed. Real Time day-night, weather and other calendar-based events follow the real clock. Sounds keep their pitch and length. See [Game speed](../performance/presentation.md#game-speed) for timing details and [deployment settings](../../setup/deployment-settings.md) for control restrictions.
 
-**Cheat Options** has **Pets** and **Toys** tabs. Use **Hosts Options** to manage visitors.
+**Cheat Options** unlocks supported toys. Use **Hosts Options** to manage visitors.
 Open [Scene > Room Items...](scene-menu.md#room-items) to bring an item into the current room.
 For weather and time of day, use [Scene settings](scene-menu.md#weather-and-lighting).
 See [room weather and lighting checks](../testing/cheats.md#room-weather-and-lighting).
@@ -682,7 +682,7 @@ On a phone the drop-down and Bring are 44 pixels high, as in the other
 panels. See [Scene deployment keys](scene-menu.md#deployment-keys) and
 [the room items check](../testing/cheats.md#room-items-cheat).
 
-**Cheat Options** contains **Cannot Be Undone**, **Pets That Left** and **Toys**.
+**Cheat Options** opens directly on the Toy Case controls.
 Use [Tools > Pet Manager...](tools-menu.md#pet-manager) to change a pet's needs, health or records.
 Choose [General Options > Gameplay](options-windows.md#options-general-options) to set the next game's pet limit.
 To manage an existing pregnancy, open
@@ -808,11 +808,9 @@ one writes the field the original game uses for that state:
   Bonez, Mr Knight, Prairie Dogs, Scarab Crunch). Wins cannot exceed games
   played.
 
-**Neglect (port additions).** Pet Manager and Cheat Options each have a separate **Pet** list.
-Both list pets in the Case. **Reset Neglect** in Pet Manager and **Neglect...** in Cheat Options
-work on these pets as well as pets in the room. Deleting a pet for good
-is not a cheat: it is the Delete of [File > File Manager](../../interface/local-files.md#file--file-manager)'
-Petz folder.
+**Neglect (port additions).** **Reset Neglect** in Pet Manager and **Neglect...** in
+[File > File Manager](../../interface/local-files.md#file--file-manager) work with a pet in
+the Case or out in the room. **Delete** permanently removes the selected pet.
 
 - **Reset neglect** (beside Heal pet) gives the pet the neglect state of a pet
   just played with and fed: neglect (biorhythm 7) 0, the value a new pet gets
@@ -820,13 +818,9 @@ Petz folder.
   `+30`/`+34` for play, `+38`/`+3c` for feeding, as `GotPlayedWith`, `520630`,
   and `PetJustAteSomething`, `4fe890`, write them); and no runaway date
   (`+5bc70`). Nothing else changes. The pet is saved at once. It asks nothing.
-- **Neglect...** is in a separate **Cannot be undone** group. It first opens a
-  confirmation drawn as the game's Yes/No message boxes (caption, exclamation
-  icon, text, Yes and No) that names the pet, says what will happen and that it
-  cannot be undone. **No** has the focus, so Enter,
-  Space or a second press where the panel's button was answers No; Escape and
-  the close button answer No too; the box is modal, so the panel under it
-  cannot be pressed. Only **Yes** runs the action.
+- **Neglect...** on the toolbar and right-click menu opens a Yes/No confirmation.
+  It names the pet and explains how to bring it back. **No** has focus.
+  Escape and the close button also cancel. Only **Yes** runs the action.
 - **Neglect...** makes the pet leave the way a neglected pet leaves. Its
   neglect is raised to its own runaway limit (PetzInfo `+28`). A pet that is
   out is put away as the game puts pets away (Pet `+6c(1)`, then the scene
@@ -841,11 +835,9 @@ Petz folder.
   `+5bc6c` 2: the game never lets it run away again). The two neglect
   protection options of General Options do not stop it: they only discount
   time when neglect grows at launch, and this action sets neglect directly.
-- **Pets that left** lists the pet files in RunAway Petz (pets that left
-  through Neglect or by running away in the game) and in Returned Petz (pets
-  given back with the Petz Profile's **Return**) in one list, each as "Name (ran
-  away)" or "Name (returned)". With none, the list shows "No pet has run away or
-  been returned" and is disabled. **Restore** moves the chosen file back to
+- **Petz > Runaway** lists pet files from RunAway Petz. **Petz > Returned**
+  lists pets given back through the Petz Profile. In either folder
+  **Move to Petz** moves the chosen file back to
   Adopted Petz (numbered from 2 if the name is taken), lets the game load it as
   it loads any pet file found there (`DirSpyTask::UpdateAdoptedPets`, `41c510`),
   resets its neglect as Reset neglect does (a returned pet's care times are as
@@ -856,15 +848,15 @@ Petz folder.
   If a pet in the scene (a walk-in stray, an Adoption Center pet) holds its old
   saved id, it takes a free id first. Return changes nothing in the file or in
   other pets (it moves the file and erases the roster rows), so nothing else is
-  put back. A file whose pet is in the roster again (the same GUID, for example
-  after it was imported) is not listed, and a restored pet leaves the list.
+  put back. A file whose pet is already in the roster or a disabled Petz
+  folder stays in its source folder. A restored pet leaves that folder.
   Deleted pets and pets rehomed at the Adoption Center are never listed: their
   files are deleted.
 
-After each of the three the pet list refreshes. Each has its own control key
-(`neglect_pet`, `reset_neglect`, `restore_pet`, see
-[deployment settings](../../setup/deployment-settings.md)); like the other controls, they
-are disabled until a pet is selected and the game is running. On a phone
+The pet list refreshes after each action. The
+[deployment settings](../../setup/deployment-settings.md) for Neglect, Reset Neglect and
+runaway restoration still apply. Returned pets keep their independent Move to Petz action.
+On a phone
 (below 1056 pixels) their buttons and the confirmation's buttons are 44 pixels
 high and the confirmation fits the screen. See
 [Neglect and running away](../pets/neglect-and-growing-up.md#neglect-running-away-and-the-neglect-cheats)

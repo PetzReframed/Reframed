@@ -197,7 +197,7 @@ that follow it); the browser behaviour is checked as described in
 `web/petz/browser-cheat-neglect.js`) drive these paths for a pet out in the game or
 in the Case:
 
-- *Neglect* in Cheat Options refuses a dependent newborn, a mother of one and a pet with
+- *Neglect* in File Manager refuses a dependent newborn, a mother of one and a pet with
   `+5bc6c` 2, then sets neglect to `+28` through the trait setter. A pet that
   is out is put away as `Area::HidePetz` (`4af5f0`) does it (Pet `+6c(1)`, then
   the scene changes, `4ce070`, delete and save it, `4d0220`); a pet in the
@@ -223,7 +223,7 @@ in the Case:
   and the launch growth read apart from the limit `+28` and the history
   `+5bc6c`, which are left as they are; the protection ledger then has nothing
   older to credit.
-- *Restore* takes a file from RunAway Petz or from Returned Petz back to
+- *Move to Petz* in File Manager takes a file from RunAway Petz or from Returned Petz back to
   Adopted Petz under the directory watcher's hold (as File > Import From
   does), runs the folder rescan (`41c510`), gives the pet a free id if a scene
   pet holds its old one, resets its neglect as above and saves it. It is

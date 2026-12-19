@@ -183,7 +183,7 @@ test('a stored file must already be exactly what the window stores, in a folder 
  code(()=>checkLocalFile('skinz','p.bmp',png(800,600)),'stored','bytes');
 });
 test('the folder table: every kind has one folder that takes it, the others say why they take nothing',()=>{
- assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','returned','skinz','songz','sounds','catz','dogz','pigz','bunnyz','palettes','textures','toyz','clothes','area','wallpapers','hostz']);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','returned','runaway','skinz','songz','sounds','catz','dogz','pigz','bunnyz','palettes','textures','toyz','clothes','area','wallpapers','hostz']);
  for(const [kind,row]of Object.entries(LOCAL_FILE_KINDS))assert.equal(LOCAL_FILE_FOLDERS.find(f=>f.id===row.folder).accepts,kind);
  // Petz, first: the player's pets, in the game's pet storage (Adopted Petz). Nothing of it is this store's or its backup's,
  // a pet is never a stored kind. Its switch belongs to the roster.

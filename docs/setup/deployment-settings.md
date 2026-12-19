@@ -260,7 +260,7 @@ A stored browser choice overrides its deployment default. Hidden controls keep
 the configured choice in effect; disabled controls display it without allowing
 changes. These switches protect only recorded intervals of their own kind.
 They do not heal existing neglect, freeze age or stop other needs, and they do
-not stop Cheat Options' Neglect, which sets neglect directly. Timing
+not stop File Manager's Neglect, which sets neglect directly. Timing
 metadata is stored separately under the runtime storage namespace's
 `:neglect-timing` key; it is not added to `.pet` files. Tracking starts in this
 browser and does not infer past protected time for newly imported pets.
@@ -1480,14 +1480,13 @@ restrict the entire corresponding Scene submenu.
 `love` and `make_pregnant` have no button in the panel: the cheat service still
 takes the two actions and refuses one whose key is restricted, and the keys
 restrict Tools > Breed... as described below.
-`neglect_pet` (Neglect: the pet runs away as a neglected pet does) is the
-destructive one, confirmed by the player first; `reset_neglect` (Reset
-neglect) and `restore_pet` (Restore a pet from RunAway Petz or Returned Petz; the
-earlier name `restore_runaway` is still accepted) ask nothing. `delete_pet` is no
-action of the panel any more: it restricts the Delete of File > File Manager' Petz
-folder (above), which removes a pet and its saved file for good. With
-`neglect_pet` hidden the panel has no **Cannot be undone**
-group, and with `restore_pet` hidden no **Pets that left** group.
+`neglect_pet` controls **Neglect...** in File Manager. The player must confirm
+before the pet runs away. `reset_neglect` controls **Reset Neglect** in Pet Manager.
+`restore_pet` (also accepted as `restore_runaway`) controls **Move to Petz** in
+**Petz > Runaway**. Restrictions on Cheat Options or `command.61202` also
+apply to Neglect and runaway restoration. **Petz > Returned** keeps its
+independent **Move to Petz** action. `delete_pet` controls permanent deletion
+in File Manager.
 
 [Tools > Breed... > Pregnancy](../petz/interface/tools-menu.md#pregnancy) uses
 `menu.options.cheat_options.finish_pregnancy`, `menu.options.cheat_options.speed_up_pregnancy`

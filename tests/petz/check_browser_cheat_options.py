@@ -71,9 +71,12 @@ def run(browser,origin,runtime):
             node.get_by_role('button',name=label,exact=True).click();tool_ready(node)
 
         initial=native(page,CHEATS);before_case=native(page,CASE);assert initial['ready'] and initial['pets']==[],initial
-        cheat=panel();assert cheat.get_by_label('Pet',exact=True).is_disabled()
-        assert cheat.get_by_role('tab').all_text_contents()==['Pets','Toys']
-        for label in ('Hosts','Room Items','Room Access','Pregnancy','Pet','Pets Out'):
+        cheat=panel()
+        assert cheat.get_by_role('tab',include_hidden=True).count()==0
+        assert cheat.get_by_role('group',name='Toy Case',exact=True).is_visible()
+        for label in ('Neglect...','Restore'):
+            assert cheat.get_by_role('button',name=label,exact=True,include_hidden=True).count()==0
+        for label in ('Hosts','Room Items','Room Access','Pregnancy','Pet','Pets Out','Cannot Be Undone','Pets That Left'):
             assert cheat.get_by_role('group',name=label,exact=True,include_hidden=True).count()==0
         unlock_supported_toys(cheat);settled();unlocked=native(page,CHEATS);after_case=native(page,CASE)
         assert unlocked['inventory']['toys']['available']==unlocked['inventory']['toys']['total']>initial['inventory']['toys']['available'],unlocked

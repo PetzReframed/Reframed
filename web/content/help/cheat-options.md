@@ -1,18 +1,16 @@
 # Cheat Options
 
-Open **Options > Cheat Options...** to restore a pet, make one run away or unlock toys.
+Choose **Unlock Supported Toys** to put every supported toy in your Carrying Case.
 
-To change a pet's health, needs, growth or personality, choose **Tools > Pet Manager...**. To set how many pets can be out at once, choose **General Options > Gameplay**.
+## Petz
 
-## Petz That Left
+To bring a pet back, open **File > File Manager**. Under **Petz**, open **Runaway** or **Returned**, select the pet and choose **Move to Petz**. The pet returns to the Case with neglect reset.
 
-Restore, under Pets that left, brings back a Petz that ran away or that you returned with the Petz Profile. It waits in your Carrying Case, no longer neglected.
+**Neglect...** in File Manager makes the selected pet run away. The game asks you to confirm first. To clear a pet's neglect instead, use **Tools > Pet Manager > Reset Neglect**.
 
-Note: Neglect... makes a Petz run away, just as a neglected Petz does. It asks you first, and only Restore brings the Petz back. To delete a Petz for good, use File Manager in the File menu.
+Use **Pet Manager** to change health, needs, growth or personality. To set how many pets can be out at once, choose **General Options > Gameplay**.
 
-## Toyz and Play Scenes
-
-On the Toys tab, Unlock supported toys puts every toy the game supports in your Carrying Case.
+## Play Scenes
 
 Use Go To for travel rooms. Choose weather and time of day in the Scene menu.
 

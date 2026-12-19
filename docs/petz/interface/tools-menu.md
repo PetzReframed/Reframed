@@ -28,8 +28,8 @@ The menu is made in `web/shared/browser-application-menu-platform.js` (`BROWSER_
 
 Choose **Tools > Pet Manager...** and select a pet. [Pet actions](menus.md#native-page-menus-go-to-and-options)
 take effect immediately. The game keeps running. Use **File > Save Petz** to keep the changes.
-Pets in the Carrying Case can have their neglect reset without coming out. **Neglect...** and
-**Restore** stay in Cheat Options, which has its own pet selection.
+Pets in the Carrying Case can have their neglect reset without coming out. Use [File Manager](../../interface/local-files.md#file--file-manager)
+for **Neglect...** and **Move to Petz**.
 
 ## The Breed window
 

@@ -477,12 +477,20 @@ texts. The file keeps them. How the game treats such values is recorded with the
 [original-game fixes](../petz/engine/bugs/original/age-or-fatness-outside-0-to-100-shapes-the-pet.md).
 Everything else in the file is checked as for any pet file.
 
-**Petz > Returned.** Select a returned file and choose **Move to Petz** on
-the toolbar or right-click menu. The pet goes back into the main **Petz**
-folder and the Case with neglect reset. If the same pet is already in
-Petz, including in a disabled folder, the returned copy stays where it is.
+**Neglect...** Select one pet in **Petz**, then use the toolbar or right-click menu.
+Confirm **Yes** to make the pet run away. The game puts it away if needed and
+shows the Runaway Petz dialog. **No** is the default. An ineligible pet, a
+disabled file or a multiple selection leaves the action disabled. The game
+checks the filename, roster ID and saved pet identity again after confirmation.
 
-You can also download or permanently delete a returned copy.
+**Petz > Runaway** holds pets that left through neglect. **Petz > Returned**
+holds pets returned through the Petz Profile. In either folder select a file
+and choose **Move to Petz** on the toolbar or right-click menu. The pet goes
+back into the main **Petz** folder and the Case with neglect reset. If the
+same pet is already in Petz, including in a disabled folder, the copy stays
+where it is.
+
+Both folders allow downloads. Only **Returned** allows permanent deletion.
 Check the filename and confirm **Delete**.
 A pet in **Petz** with the same name stays in the game. Future backups
 omit the deleted copy. Existing backup archives keep their contents.
@@ -496,9 +504,8 @@ undone." A pet that is out is put away as the game puts pets away (Pet `+6c(1)`,
 then the scene changes save it); the pet is then removed as the Petz Profile's
 **Return** removes a pet (`40def0`): its roster rows are erased and the Case is
 re-indexed (`4e4ff0`), but its file is deleted instead of moved to Returned Petz.
-It is gone from the room, the Case's slots, the roster and the saved pets, and
-Cheat Options' Pets that left does not offer it. This was Cheat Options' Delete
-pet... button. The game refuses, with a sentence and before the question where it
+It is gone from the room, the Case's slots, the roster and the saved pets.
+Neither **Runaway** nor **Returned** can bring it back. The game refuses, with a sentence and before the question where it
 can: a mother caring for a newborn, while a window of the game is open, a pet it
 could not put away, and a file it did not load as one of the player's pets.
 Delete follows the key of that former button,

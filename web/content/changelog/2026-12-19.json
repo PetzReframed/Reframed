@@ -22,7 +22,7 @@
     },
     {
       "type": "tweak",
-      "message": "Choose Scene > Room Items to bring an item into the current room. Cheat Options now has just the Pets and Toys tabs."
+      "message": "Choose Scene > Room Items to bring an item into the current room."
     },
     {
       "type": "tweak",
@@ -30,11 +30,15 @@
     },
     {
       "type": "tweak",
-      "message": "Choose Tools > Pet Manager to change a pet's needs, health, growth, personality, portraits and records. Neglect and Restore stay in Cheat Options."
+      "message": "Choose Tools > Pet Manager to change a pet's needs, health, growth, personality, portraits and records."
     },
     {
       "type": "tweak",
       "message": "Maximum Pets Out is now in General Options under Gameplay. Choose a limit and click OK to use it next time you start the game."
+    },
+    {
+      "type": "tweak",
+      "message": "File Manager now asks before Neglect makes the selected pet run away. Open Petz > Runaway or Petz > Returned and choose Move to Petz to bring a pet back to the Case."
     }
   ]
 }

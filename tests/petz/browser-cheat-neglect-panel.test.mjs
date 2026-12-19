@@ -2,105 +2,129 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 import {ADOPTION_NAMES} from './test-pets.js';
-// The player's pets are named by the adoption names (tests/petz/test-pets.js): one out, one in the Case, a mother in the
-// Case, and one that was returned (its file has the game's number 2 after the name when the name was taken).
+import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
+import {localFilesDocument,localFilesWindowView,localFilesIdle,shownText} from '../shared/local-files-window-dom.mjs';
+
 const {adopted:FIRST,secondAdopted:SECOND,thirdAdopted:MOTHER,fourthAdopted:RETURNED}=ADOPTION_NAMES;
-// Neglect and Restore in Cheat Options and Reset Neglect in Pet Manager (browser-cheat-panel.js,
-// browser-cheat-confirm.js) with the DOM double of browser-cheat-panel.test.mjs, plus
-// a <dialog> that records showModal and close. Deleting a pet is File > File Manager' (Petz folder): no button here.
-const settle=()=>new Promise(resolve=>setImmediate(resolve));
-function dom(){
- const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{navigator:{},CSSStyleSheet:class{replaceSync(text){this.text=text;}}}};
- doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,checked:false,tabIndex:0,value:'',textContent:'',parentElement:null,open:false,
-  setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;},
-  get isConnected(){return this===doc.root||Boolean(this.parentElement?.isConnected);},addEventListener(type,fn){if(!this.listeners.has(type))this.listeners.set(type,[]);this.listeners.get(type).push(fn);},
-  fire(type,event={}){event.target??=this;event.preventDefault??=()=>{event.prevented=true;};event.stopPropagation??=()=>{event.stopped=true;};for(const fn of this.listeners.get(type)??[])fn(event);if(!event.stopped&&this.parentElement&&['keydown','focusin'].includes(type))this.parentElement.fire(type,event);return event;},
-  showModal(){this.open=true;this.modal=true;},close(){this.open=false;},
-  focus(){doc.activeElement=this;},select(){},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag))out.push(c);visit(c);}};visit(this);return out;}});
- doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root};
-}
-const out=(id,name,extra={})=>({id,name,female:false,species:'cat',adult:true,age:40,needs:[1,2,3,4,5,6,7,8],personality:[],miniGames:[],canNeglect:true,canDelete:true,...extra});
-const away=(id,name,extra={})=>({id,name,away:true,female:true,dependent:false,canNeglect:true,canDelete:true,...extra});
 const key=name=>'menu.options.cheat_options.'+name;
-function fixture(state,{hidden=[],disabled=[]}={}){
- const f=dom(),calls=[];let pending=null;
- const cheats={snapshot:async()=>structuredClone(state),apply:async value=>{calls.push(value);if(pending)await pending;if(value.action==='neglect-pet'){state.pets=state.pets.filter(r=>r.id!==value.petId);state.awayPets=state.awayPets.filter(r=>r.id!==value.petId);}return cheats.snapshot();},control:k=>({hidden:hidden.includes(k),allowed:!hidden.includes(k)&&!disabled.includes(k)})};
- const api=createBrowserOptionsPanels({container:f.container,debug:{},sound:{},cheats,reset:async()=>{}});
- const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),panel=()=>overlay().children.find(e=>e.getAttribute('role')==='dialog');
- const all=()=>panel()?.querySelectorAll('button,input,select')??[],button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
- const choose=(name,value)=>{input(name).value=value;input(name).fire('change');};
- const box=()=>overlay()?.children.find(e=>e.tag==='dialog'),boxButton=name=>box()?.querySelectorAll('button').find(e=>e.textContent===name);
- const text=node=>{const parts=[];const visit=n=>{parts.push(n.textContent);for(const c of n.children)visit(c);};visit(node);return parts.join('\n');};
- return{...f,api,calls,overlay,button,input,choose,box,boxButton,text,hold:promise=>{pending=promise;}};
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
+
+async function files(configuration={}){
+ const {doc,add,createElement}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
+ doc.createElement=tag=>{
+  const element=createElement(tag);
+  if(tag==='dialog')Object.assign(element,{showModal(){this.open=true;},close(){this.open=false;}});
+  return element;
+ };
+ const calls=[],pets=[FIRST,SECOND,MOTHER].map((name,i)=>({name,file:name+'.pet',kind:'cat',size:60,place:i?'case':'out',id:3000+i,hexPetKey:String(i+1).repeat(32),canNeglect:i!==2}));
+ const returned=[{...pets[1],file:RETURNED+'2.pet',name:RETURNED}],runaway=[];
+ let hold;
+ const owner={snapshot:async()=>({pets,returned,runaway,failed:[],folders:[],mounted:[]}),
+  async pets(action,request){
+   calls.push({action,...request});
+   if(hold)await hold;
+   if(action==='neglect'){
+    const [row]=pets.splice(pets.findIndex(r=>r.file===request.file),1);
+    runaway.push(row);return {ok:true,name:row.name,file:row.file};
+   }
+   const source=request.runaway?runaway:returned;
+   const pet=source.find(r=>r.file===request.file);
+   if(action==='read')return {ok:true,name:pet.file,bytes:new Uint8Array(4)};
+   if(action!=='restore')throw Error('Unexpected pet action');
+   source.splice(source.indexOf(pet),1);pets.push(pet);
+   return {ok:true,name:pet.name,file:pet.file};
+  }};
+ const panel=createBrowserLocalFilesPanel({container,configuration,game:()=>owner,pets:{deletion:{allowed:()=>true}},download:()=>{},openStore:async()=>({list:async()=>[],close(){}})});
+ await panel.open();
+ const box=()=>view.one('[data-cheat-confirm]'),answer=name=>box().querySelectorAll('button').find(b=>b.textContent===name);
+ return {...view,doc,calls,box,answer,pets,runaway,hold:promise=>{hold=promise;},close:panel.close};
 }
 
-for(const [kind,action]of [['cheat','Neglect...'],['pet-manager','Reset Neglect']])test(action+' needs a selected pet and a ready engine',async()=>{
- const f=fixture({ready:true,pets:[out('a',FIRST)],awayPets:[],leftPets:[],inventory:{}});await f.api.open(kind);
- assert.equal(f.button(action).disabled,true);assert.ok(!f.button('Delete pet...'),'deleting a pet is in File > File Manager');
- if(kind==='cheat'){
-  assert.equal(f.button('Restore').disabled,true);
-  assert.deepEqual(f.input('Pet That Left').children.map(o=>[o.value,o.textContent]),[['','No Pet Has Run Away Or Been Returned']]);assert.equal(f.input('Pet That Left').disabled,true);
+test('Neglect needs exactly one eligible pet in the room or Case',async()=>{
+ const f=await files(),action=f.button('Neglect...');
+ assert.equal(action.disabled,true);
+ f.row(FIRST+'.pet').click();assert.equal(action.disabled,false);
+ f.row(SECOND+'.pet').fire('click',{ctrlKey:true});assert.equal(action.disabled,true);
+ f.row(MOTHER+'.pet').click();assert.equal(action.disabled,true);
+ f.row(SECOND+'.pet').click();assert.equal(action.disabled,false);
+ f.pets[1].disabled=true;
+ f.button('Refresh').click();await localFilesIdle(f);assert.equal(action.disabled,true);
+ f.close();
+});
+
+test('No, Escape, the close box and Enter on No keep the selected file and the window open',async()=>{
+ const f=await files();f.row(FIRST+'.pet').click();
+ for(const choice of ['no','escape','close','enter']){
+  const action=f.button('Neglect...');action.click();
+  const box=f.box();assert.ok(box?.open);assert.equal(box.getAttribute('role'),'alertdialog');
+  assert.ok(f.doc.activeElement===f.answer('No'));assert.match(f.answer('No').className,/nd-default/);
+  assert.ok(shownText(box).includes(FIRST));assert.match(shownText(box),/run away/i);assert.equal(action.disabled,true);
+  if(choice==='no')f.answer('No').click();
+  else if(choice==='escape'){f.answer('No').fire('keydown',{key:'Escape'});box.fire('cancel');}
+  else if(choice==='close')box.querySelectorAll('button').find(b=>b.className==='nd-close').click();
+  else f.answer('No').fire('keydown',{key:'Enter'});
+  await localFilesIdle(f);assert.ok(!f.box());assert.equal(box.open,false);assert.ok(f.row(FIRST+'.pet'));
  }
- f.choose('Pet','a');assert.equal(f.button(action).disabled,false);f.api.dispose();
- const idle=fixture({ready:false,pets:[],inventory:{}});await idle.api.open(kind);assert.equal(idle.button(action).disabled,true);
- if(kind==='cheat')assert.equal(idle.button('Restore').disabled,true);idle.api.dispose();
+ assert.deepEqual(f.calls,[]);f.close();
 });
 
-test('the first press only opens the confirmation; No, Escape, the close button and Enter on No change nothing',async()=>{
- const f=fixture({ready:true,pets:[out('a',FIRST)],awayPets:[],leftPets:[],inventory:{}});await f.api.open('cheat');f.choose('Pet','a');
- for(const [label,answer]of [['Neglect...','no'],['Neglect...','escape'],['Neglect...','close'],['Neglect...','enter']]){
-  f.button(label).fire('click');await settle();
-  const box=f.box();assert.ok(box,'a confirmation');assert.equal(box.modal,true);assert.equal(box.getAttribute('role'),'alertdialog');assert.deepEqual(f.calls,[]);
-  assert.equal(f.doc.activeElement,f.boxButton('No'),'No is focused first');assert.match(f.boxButton('No').className,/nd-default/);
-  assert.ok(f.text(box).includes(FIRST));assert.match(f.text(box),/cannot be undone/);assert.equal(f.button(label).disabled,true,'the panel is busy while it asks');
-  if(answer==='no')f.boxButton('No').fire('click');
-  else if(answer==='escape'){const key=f.boxButton('No').fire('keydown',{key:'Escape'});assert.equal(key.stopped,true,'the panel never sees the key');box.fire('cancel');}
-  else if(answer==='close')box.querySelectorAll('button').find(b=>b.className==='nd-close').fire('click');
-  else f.boxButton('No').fire('keydown',{key:'Enter'});
-  await settle();assert.equal(f.box(),undefined,answer);assert.equal(box.open,false);assert.ok(f.overlay(),'the panel stays open');
+test('the context action waits for Yes, steps aside for the game and restores from the correct folder',async()=>{
+ const f=await files(),file=SECOND+'.pet',pet=f.pets[1];
+ let release;f.hold(new Promise(resolve=>{release=resolve;}));
+ f.row(file).fire('contextmenu',{clientX:5,clientY:5});
+ f.one('[data-file-menu]').querySelectorAll('button').find(b=>b.textContent==='Neglect...').click();
+ assert.ok(shownText(f.box()).includes(SECOND));assert.deepEqual(f.calls,[]);
+ f.answer('Yes').click();await settle();assert.equal(f.overlay().style.display,'none');
+ release();await localFilesIdle(f);assert.equal(f.overlay().style.display,'flex');
+ assert.deepEqual(f.calls,[{action:'neglect',file,id:pet.id,hexPetKey:pet.hexPetKey}]);
+ assert.ok(!f.row(file));assert.ok(f.row(FIRST+'.pet'));
+ assert.equal(f.folder('runaway').textContent,'Runaway (1)');
+ f.folder('runaway').click();
+ const move=f.button('Move to Petz');assert.equal(move.disabled,true);
+ f.row(file).click();assert.equal(move.disabled,false);assert.equal(f.button('Delete').disabled,true);
+ f.button('Download').click();await localFilesIdle(f);
+ assert.deepEqual(f.calls[1],{action:'read',file,runaway:true});
+ move.click();await localFilesIdle(f);
+ assert.deepEqual(f.calls[2],{action:'restore',file,runaway:true});
+ assert.deepEqual(f.names(),[]);f.folder('petz').click();assert.ok(f.row(file));
+ f.folder('returned').click();f.row(RETURNED+'2.pet').click();move.click();await localFilesIdle(f);
+ assert.deepEqual(f.calls[3],{action:'restore',file:RETURNED+'2.pet'});f.close();
+});
+
+test('File Manager preserves action and legacy window restrictions without locking Returned',async()=>{
+ for(const control of [key('neglect_pet'),key('restore_pet'),'menu.options.cheat_options','command.61202']){
+  for(const list of ['hidden','disabled']){
+   const f=await files({[list]:[control]});
+   f.row(FIRST+'.pet').click();
+   const canNeglect=control===key('restore_pet'),action=f.button('Neglect...');
+   assert.equal(Boolean(action&&!action.disabled),canNeglect);
+   if(list==='hidden'&&!canNeglect)assert.ok(!action);
+   f.runaway.push(f.pets[0]);f.button('Refresh').click();await localFilesIdle(f);
+   f.folder('runaway').click();f.row(FIRST+'.pet').click();
+   const move=f.button('Move to Petz');
+   assert.equal(move.disabled,control!==key('neglect_pet'));
+   if(list==='hidden'&&control!==key('neglect_pet'))assert.equal(move.style.visibility,'hidden');
+   f.folder('returned').click();f.row(RETURNED+'2.pet').click();assert.equal(move.disabled,false);
+   assert.deepEqual(f.calls,[]);f.close();
+  }
  }
- assert.deepEqual(f.calls,[]);f.api.dispose();
 });
 
-test('Yes sends one request for the named pet and the pet list refreshes',async()=>{
- const f=fixture({ready:true,pets:[out('a',FIRST),out('b',SECOND)],awayPets:[],leftPets:[],inventory:{}});await f.api.open('cheat');f.choose('Pet','b');
- // Neglect: the panel steps aside while the engine runs (the game's Runaway Petz dialog), then comes back.
- let release;f.hold(new Promise(resolve=>{release=resolve;}));f.button('Neglect...').fire('click');await settle();assert.ok(f.text(f.box()).includes('Neglect '+SECOND));f.boxButton('Yes').fire('click');await settle();
- assert.equal(f.overlay().style.visibility,'hidden');release();await settle();await settle();assert.equal(f.overlay().style.visibility,'');
- assert.deepEqual(f.calls,[{action:'neglect-pet',petId:'b'}]);assert.deepEqual(f.input('Pet').children.map(o=>o.value),['','a']);assert.equal(f.input('Pet').value,'');f.api.dispose();
-});
-
-test('both pickers include pets in the Case for neglect actions and switching windows clears the selection',async()=>{
- const f=fixture({ready:true,pets:[out('a',FIRST)],awayPets:[away('case:1',SECOND),away('case:2',MOTHER,{canNeglect:false,canDelete:false})],leftPets:[],inventory:{}});await f.api.open('cheat');
- const choices=[['','Choose A Pet'],['a',FIRST],['case:1',`${SECOND} (In The Case)`],['case:2',`${MOTHER} (In The Case)`]];
- assert.deepEqual(f.input('Pet').children.map(o=>[o.value,o.textContent]),choices);
- f.choose('Pet','case:1');assert.equal(f.button('Neglect...').disabled,false);
- f.choose('Pet','case:2');assert.equal(f.button('Neglect...').disabled,true,'a mother of a newborn never runs away');
- await f.api.open('pet-manager');assert.equal(f.input('Pet').value,'');assert.deepEqual(f.input('Pet').children.map(o=>[o.value,o.textContent]),choices);
- f.choose('Pet','case:1');for(const label of ['Satisfy Needs','Heal Pet','Set Need','Retake Picture'])assert.equal(f.button(label).disabled,true,label);
- assert.equal(f.button('Reset Neglect').disabled,false);f.button('Reset Neglect').fire('click');await settle();
- assert.equal(f.box(),undefined);assert.deepEqual(f.calls,[{action:'reset-neglect',petId:'case:1'}]);
- f.choose('Pet','case:2');assert.equal(f.button('Reset Neglect').disabled,false);f.api.dispose();
-});
-
-test('pets that ran away and pets given back are listed by name and kind, and Restore sends the chosen one',async()=>{
- const f=fixture({ready:true,pets:[],awayPets:[],leftPets:[{id:`runaway:${FIRST}.pet`,name:FIRST,kind:'runaway'},{id:`returned:${RETURNED}2.pet`,name:RETURNED+'2',kind:'returned'}],inventory:{}});await f.api.open('cheat');
- assert.deepEqual(f.input('Pet That Left').children.map(o=>[o.value,o.textContent]),[[`runaway:${FIRST}.pet`,`${FIRST} (Ran Away)`],[`returned:${RETURNED}2.pet`,`${RETURNED}2 (Returned)`]]);assert.equal(f.input('Pet That Left').disabled,false);
- f.choose('Pet That Left',`returned:${RETURNED}2.pet`);f.button('Restore').fire('click');await settle();assert.equal(f.box(),undefined);assert.deepEqual(f.calls,[{action:'restore-pet',petId:`returned:${RETURNED}2.pet`}]);f.api.dispose();
-});
-
-test('each neglect and restore action respects its policy in its own window',async()=>{
- const state=()=>({ready:true,pets:[out('a',FIRST)],awayPets:[],leftPets:[{id:'returned:'+RETURNED+'.pet',name:RETURNED,kind:'returned'}],inventory:{}});
- const actions=[['cheat','neglect_pet','Neglect...'],['cheat','restore_pet','Restore'],['pet-manager','reset_neglect','Reset Neglect']];
- for(const [kind,name,label]of actions){
-  const hidden=fixture(state(),{hidden:[key(name)]});await hidden.api.open(kind);assert.ok(!hidden.button(label),label);
-  if(name==='neglect_pet'){
-   assert.ok(!hidden.input('Pet'));assert.ok(!hidden.text(hidden.overlay()).includes('Cannot Be Undone'));
-  }else if(name==='restore_pet')assert.ok(!hidden.input('Pet That Left'));
-  for(const [panel,other,button]of actions)if(other!==name){await hidden.api.open(panel);assert.ok(hidden.button(button),button);}
-  hidden.api.dispose();
-  const disabled=fixture(state(),{disabled:[key(name)]});await disabled.api.open(kind);disabled.choose('Pet','a');
-  assert.equal(disabled.button(label).disabled,true,label);disabled.button(label).fire('click');await settle();
-  assert.equal(disabled.box(),undefined);assert.deepEqual(disabled.calls,[]);disabled.api.dispose();
+test('Pet Manager still resets neglect in the Case without confirmation and respects its own gate',async()=>{
+ for(const gate of ['allowed','disabled','hidden']){
+  const {add}=localFilesDocument(),container=add('area'),calls=[];
+  const status={ready:true,pets:[],awayPets:[{name:SECOND,id:'case:1',away:true}]};
+  const cheats={snapshot:async()=>status,apply:async value=>{calls.push(value);return status;},control:k=>({hidden:k===key('reset_neglect')&&gate==='hidden',allowed:k!==key('reset_neglect')||gate==='allowed'})};
+  const api=createBrowserOptionsPanels({container,cheats});
+  await api.open('pet-manager');
+  const button=name=>container.querySelectorAll('button').find(b=>b.textContent===name);
+  const reset=button('Reset Neglect'),pet=container.querySelector('[aria-label=Pet]');
+  if(gate==='hidden'){assert.ok(!reset);api.dispose();continue;}
+  assert.equal(reset.disabled,true);
+  pet.value='case:1';pet.fire('change');
+  for(const label of ['Satisfy Needs','Heal Pet','Set Need','Retake Picture'])assert.equal(button(label).disabled,true,label);
+  assert.equal(reset.disabled,gate==='disabled');reset.click();await settle();
+  assert.deepEqual(calls,gate==='allowed'?[{action:'reset-neglect',petId:'case:1'}]:[]);
+  assert.ok(!container.querySelector('dialog'));api.dispose();
  }
 });

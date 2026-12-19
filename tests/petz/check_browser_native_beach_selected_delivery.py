@@ -19,7 +19,7 @@ from tests.petz.check_browser_native_room_inventory import (
 )
 from tests.petz.check_browser_native_back_yard_inventory import saved_toys
 
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import menu,unlock_supported_toys
 from tests.petz.check_browser_native_goto import BUTTON
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_held_toy_position import STATE as VIEW
@@ -110,8 +110,7 @@ def basket_acceptance(page,poll,tick,toy,out,save):
         save('incomplete-uncontainable-native-selection',theme=theme);return False
     menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
     poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-    panel.get_by_role('tab',name='Toys',exact=True).click()
-    panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click()
+    unlock_supported_toys(panel)
     poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
     assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()
     if native(page,CASE)['size']!=1:

@@ -263,8 +263,7 @@ def run(browser, origin, runtime):
                 assert len(lefts) == 10 and len(boxes['info']) == 10 and max(lefts) - min(lefts) <= .5 and max(boxes['info']) - min(boxes['info']) <= .5, boxes
                 assert all(abs(b['width'] - 60) <= .5 and abs(b['height'] - 21) <= .5 and b['radius'] == '0px' and b['padding'] == '3px' and b['digits'] <= b['room'] for b in boxes['boxes']), boxes
             if kind == 'cheat':
-                node.get_by_role('tab', name='Toys', exact=True).click(); page.wait_for_timeout(300)
-                rows['cheat Toys'] = help_row(page, kind, first)
+                assert node.get_by_role('button', name='Unlock Supported Toys', exact=True).is_visible()
             if kind == 'breed':
                 frame = node.get_by_role('dialog')
                 refresh = node.get_by_role('button', name='Refresh', exact=True)

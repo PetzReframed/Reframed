@@ -1,5 +1,4 @@
 import importlib
-import inspect
 import json
 from pathlib import Path
 import subprocess
@@ -9,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from tests.petz import check_browser_native_salon_towel as towel
+from tests.petz.built_pets import NODE
 
 
 class TowelObserver(unittest.TestCase):
@@ -30,9 +30,8 @@ class TowelObserver(unittest.TestCase):
         towel.verify_identity({'id':3017,'token':9,'module':'Dogz/Scottie.dog'},towel.selected_pet('maleDog'),3017)
         with self.assertRaises(AssertionError):
             towel.verify_identity({'id':3017,'token':9,'module':'Catz/Tabby.cat'},towel.selected_pet('maleDog'),3017)
-        node=towel.ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
         source=towel.observer_source().decode()+'\n;('+towel.observer_for_pet(towel.CONTACT_STATE,3017)+');'
-        result=subprocess.run([str(node),'--input-type=module','--check'],input=source,text=True,encoding='utf-8',capture_output=True)
+        result=subprocess.run([NODE,'--input-type=module','--check'],input=source,text=True,encoding='utf-8',capture_output=True)
         self.assertEqual(result.returncode,0,result.stderr)
 
     def test_full_restore_rejects_partial_fields(self):
@@ -47,21 +46,17 @@ class TowelObserver(unittest.TestCase):
         self.assertEqual(towel.parking_x([0,0,79,100],[99,594,168,622]),0)
         with self.assertRaises(AssertionError):towel.parking_x([0,0,1000,100],[490,0,510,20])
 
-    def test_activation_and_current_toys_tab_are_real_control_paths(self):
+    def test_activation_and_toy_unlock_use_the_visible_controls(self):
         calls=[]
         class Control:
             def __init__(self,name):self.name=name
             def click(self):calls.append(self.name)
-            def get_attribute(self,key):return 'true' if 'Toys' in calls else 'false'
-            def is_visible(self):return 'Toys' in calls
         class Container:
             def get_by_role(self,role,**kwargs):return Control(kwargs['name'])
         self.assertFalse(towel.activate_if_waiting(Container(),{'phase':'playing'}))
         self.assertTrue(towel.activate_if_waiting(Container(),{'phase':'awaiting-audio'}))
-        towel.select_toys_tab(Container())
-        self.assertEqual(calls,['Start game','Toys'])
-        source=inspect.getsource(towel.run)
-        self.assertLess(source.index('select_toys_tab(panel)'),source.index("name='Unlock Supported Toys'"))
+        towel.unlock_supported_toys(Container())
+        self.assertEqual(calls,['Start game','Unlock Supported Toys'])
 
     def test_failure_cleanup_preserves_primary_and_continues(self):
         calls=[]

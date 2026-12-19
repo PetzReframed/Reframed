@@ -1,26 +1,17 @@
-"""Cheat Options, Pet Manager's Reset Neglect and deleting a pet in File Manager.
+"""File Manager handles neglected, returned and deleted pets. Pet Manager resets neglect.
 
-Its own server on a free port with PETZ_SKIP_PREGAME (a fresh profile starts in the
-Adoption Center). Three cats are made here through the public UI (the rehoming check's
-adoption helper); Adopt Now puts the earlier ones away, so the third is out.
-- The first cat is given back with the Petz Profile's Return (opened from the third cat's
-  Case icon, Pick A Pet, Return, both questions Yes): its file is in Returned Petz.
-- The second cat is returned at the Adoption Center's Rehome a Pet (its file is deleted).
-- Neglect... on the third cat (out) first opens its confirmation, which names the pet; Escape,
-  No and the close button change nothing; Cheat Options has no Delete pet... any more. File >
-  File Manager' Petz folder deletes the cat (the removal that button had): it is gone from the
-  room, the Case's slots, the roster and the browser's saved pets.
-- Pets that left lists only the first cat, as returned: not the deleted or the rehomed one.
-  Restore brings it back into the Case with its neglect reset; it then leaves the list,
-  comes out through the Case's pet list and stays.
-- Neglect... and Yes on it while it is out: the panel steps aside, the game's Runaway Petz
-  dialog (180) appears and "I understand" closes it; the cat leaves the roster, its file is
-  in RunAway Petz and the list shows it as ran away. Restore brings it back again (neglect 0,
-  care times now, no runaway date); it comes out of the Case and stays.
-- Set need raises its neglect to one below its limit; Reset neglect puts it back to 0.
-- After a reload the roster and the saved files are still exactly that one cat.
-Screenshots (the panel, the confirmation, the list of pets that left and the runaway dialog
-at 1200x900; the panel and confirmation at 390x844) go to local/cheat-neglect/.
+A fresh profile adopts three cats through the game. The Petz Profile returns the first,
+the Adoption Center rehomes the second and the third remains out in the room.
+- Escape, No and the close button cancel Neglect without changing any saved files.
+- Deleting the third cat removes it from the room, roster, Case and saved files.
+  Only the first cat appears in Petz > Returned. Move to Petz brings it back.
+- Neglect a pet in the Case and out in the room. File Manager steps aside for the
+  Runaway Petz dialog. Move to Petz in Petz > Runaway clears neglect, resets care
+  times and restores the pet to the Case. The restored pet can come out again.
+- Pet Manager sets neglect to one below the limit and Reset Neglect clears it.
+- The phone layout keeps the actions and confirmation reachable. A reload still
+  finds the first cat and its saved file.
+Screenshots go to local/cheat-neglect/.
 --runtime main|worker (default: both)."""
 import argparse, json, threading, time
 from pathlib import Path
@@ -29,13 +20,13 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.native_case_admission_browser import admit_native_case_pet
-from tests.petz.check_browser_native_options import menu, open_pet_manager, start as start_anywhere, tool_ready
+from tests.petz.check_browser_native_options import open_pet_manager, start as start_anywhere, tool_ready
 from tests.petz.check_browser_rehoming import start, adopt, to_adoption_center, open_rehome, ROSTER, FILES
 from tests.petz.built_pets import names
 from tests.petz.check_browser_native_goto import AREA, travel, press as press_native
 
 OUT = Path('local/cheat-neglect')
-PANEL = '[data-browser-options="cheat"]'
+PANEL = '[data-browser-options="local-files"]'
 CONFIRM = 'dialog[data-cheat-confirm]'
 PROFILE = '[data-native-dialog-id="183"]'
 PET = """async(R,C,G,name)=>{const [{nativeLoadInfoRows},{nativePetzInfoTraits}]=await Promise.all([import('/petz/native-breed-load-info.js'),import('/petz/native-petz-info-storage.js')]);const w=R.owners.world,h=R.owners.heap,rows=nativeLoadInfoRows(w.global66aa00);
@@ -76,36 +67,72 @@ def run(browser, origin, runtime):
         panel = page.locator(PANEL)
 
         def settled():
-            poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-            alert = panel.locator('[role=alert]').inner_text()
-            assert alert == '', alert
+            panel.locator('[role=dialog][aria-busy=false]').wait_for(state='visible', timeout=120000)
+            status = panel.locator('[data-local-files-status]')
+            assert not status.get_attribute('data-code'), status.inner_text()
 
-        def open_panel():
-            menu(page, '^Cheat Options'); panel.wait_for(state='visible', timeout=60000); settled()
+        def row(name):
+            return panel.locator(f'[data-local-files-row="{name}.pet"]')
+
+        def listed():
+            return panel.locator('[data-local-files-row]:not([data-file-directory])').evaluate_all(
+                "rows=>rows.map(r=>[r.dataset.localFilesRow,r.dataset.status])")
+
+        def open_panel(name):
+            page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
+            page.get_by_role('menuitem', name='File Manager...', exact=True).click()
+            row(name).wait_for(state='visible', timeout=60000)
+            settled()
 
         def close_panel():
-            panel.get_by_role('button', name='Close window', exact=True).last.click(); panel.wait_for(state='detached')
+            panel.get_by_role('button', name='Close window', exact=True).last.click()
+            panel.wait_for(state='detached')
 
-        def texts(label):
-            return panel.get_by_label(label, exact=True).evaluate("e=>[...e.options].map(o=>o.textContent)")
+        def drawer(key):
+            toggle = panel.locator(f'[data-file-toggle={key}]')
+            if toggle.is_visible() and toggle.get_attribute('aria-expanded') == 'false':
+                toggle.click()
 
-        def choose(label, text):
-            select = panel.get_by_label(label, exact=True)
-            value = next(o['value'] for o in select.evaluate("e=>[...e.options].map(o=>({value:o.value,text:o.textContent}))") if o['text'] == text)
-            select.select_option(value)
+        def folder(key):
+            drawer('folders')
+            panel.locator(f'[data-local-files-folder={key}]').click()
+            assert panel.locator(f'[data-local-files-folder={key}]').get_attribute('aria-selected') == 'true'
 
-        def press(name):
-            button = panel.get_by_role('button', name=name, exact=True)
-            assert button.is_enabled(), name
-            button.click()
+        def button(name):
+            return panel.get_by_role('button', name=name, exact=True)
 
-        def ask(name, pet):
-            press(name)
-            box = page.locator(CONFIRM); box.wait_for(state='visible')
+        def context_action(pet, action):
+            row(pet).click(button='right')
+            panel.locator('[data-file-menu]').get_by_role('menuitem', name=action, exact=True).click()
+
+        def ask(pet, *, context_menu=False):
+            if context_menu:
+                context_action(pet, 'Neglect...')
+            else:
+                drawer('actions')
+                button('Neglect...').click()
+            box = page.locator(CONFIRM)
+            box.wait_for(state='visible')
             text = box.inner_text()
-            assert pet in text and 'cannot be undone' in text, text
+            assert pet in text and 'run away' in text.lower(), text
             assert page.evaluate("()=>document.activeElement?.textContent") == 'No', 'No has the focus'
             return box
+
+        def restore(pet, *, context_menu=False):
+            if context_menu:
+                context_action(pet, 'Move to Petz')
+            else:
+                row(pet).click()
+                button('Move to Petz').click()
+            row(pet).wait_for(state='detached', timeout=60000)
+            settled()
+            assert listed() == [] and button('Move to Petz').is_disabled()
+            folder('petz')
+            assert listed() == [[f'{pet}.pet', 'case']], listed()
+            back = native(page, PET, pet)
+            assert native(page, ROSTER) == [pet] and files(page) == [f'C:\\Petz\\Adopted Petz\\{pet}.pet'], files(page)
+            assert back['neglect'] == 0 and all(abs(c - back['now']) <= 5 for c in back['care']) and back['stamp'] == [0] * 16, back
+            return back
 
         def ticks(n):
             poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + n)
@@ -138,84 +165,68 @@ def run(browser, origin, runtime):
         page.locator('[data-rehoming=done] [role=dialog]').wait_for(timeout=60000); page.get_by_role('button', name='OK').click()
         assert native(page, ROSTER) == [third] and not any(second.lower() in f.lower() for f in files(page)), files(page)
 
-        open_panel()
-        assert texts('Pet') == ['Choose A Pet', third], texts('Pet')
-        assert texts('Pet That Left') == [f'{first} (Returned)'], texts('Pet That Left')
-        assert panel.get_by_role('button', name='Delete pet...').count() == 0 and panel.get_by_role('button', name='Neglect...').is_disabled()
-        choose('Pet', third)
+        open_panel(third)
+        assert listed() == [[f'{third}.pet', 'out']], listed()
+        assert button('Neglect...').is_disabled()
+        row(third).click()
         page.screenshot(path=str(OUT / f'desktop-{runtime}-panel.png'))
         before = {'roster': native(page, ROSTER), 'files': files(page)}
-        box = ask('Neglect...', third); page.screenshot(path=str(OUT / f'desktop-{runtime}-confirm.png'))
-        page.keyboard.press('Escape'); box.wait_for(state='detached'); assert panel.is_visible(), 'Escape answers the box, not the panel'
-        box = ask('Neglect...', third); box.get_by_role('button', name='No').click(); box.wait_for(state='detached')
-        box = ask('Neglect...', third); box.locator('.nd-close').click(); box.wait_for(state='detached')
+        box = ask(third); page.screenshot(path=str(OUT / f'desktop-{runtime}-confirm.png'))
+        page.keyboard.press('Escape'); box.wait_for(state='detached'); assert panel.is_visible(), 'Escape only closes the confirmation'
+        box = ask(third); box.get_by_role('button', name='No', exact=True).click(); box.wait_for(state='detached')
+        box = ask(third); box.locator('.nd-close').click(); box.wait_for(state='detached')
         settled()
         assert {'roster': native(page, ROSTER), 'files': files(page)} == before, 'cancelling changes nothing'
-        close_panel()
 
-        # Delete the cat that is out, in File > File Manager' Petz folder (its question, then Delete).
-        local = page.locator('[data-browser-options=local-files]')
-        page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click(); page.get_by_role('menuitem', name='File Manager...', exact=True).click()
-        local.wait_for(state='visible', timeout=30000); page.wait_for_function("()=>document.querySelector('[data-browser-options=local-files] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        local.locator(f'[data-local-files-row="{third}.pet"]').click(); local.get_by_role('button', name='Delete', exact=True).click()
-        question = local.locator('[data-local-files-confirm]'); question.wait_for(state='visible')
+        # Deletion remains a separate action with its own confirmation.
+        button('Delete').click()
+        question = panel.locator('[data-local-files-confirm]'); question.wait_for(state='visible')
         assert f'Delete {third} for good?' in question.inner_text(), question.inner_text()
         question.get_by_role('button', name='Delete', exact=True).click()
-        page.wait_for_function("file=>document.querySelector('[data-browser-options=local-files] [role=dialog]')?.getAttribute('aria-busy')==='false'&&!document.querySelector('[data-browser-options=local-files] [data-local-files-row=\"'+file+'\"]')", arg=f'{third}.pet', timeout=120000)
-        deleted = local.locator('[data-local-files-status]').inner_text(); local.get_by_role('button', name='Close window', exact=True).last.click(); local.wait_for(state='detached')
+        row(third).wait_for(state='detached', timeout=120000)
+        settled()
+        assert listed() == [] and button('Neglect...').is_disabled()
         where = native(page, WHERE)
         assert native(page, ROSTER) == [] and third_state['id'] not in where['scene'] and third_state['id'] not in where['slots'], where
         assert files(page) == [f'C:\\Petz\\Returned Petz\\{first}.pet'], files(page)
-        open_panel()
-        assert texts('Pet') == ['No Pets Available'] and texts('Pet That Left') == [f'{first} (Returned)'], 'neither the deleted nor the rehomed cat is offered'
-        result['deleted'] = {'slots': where['slots'], 'files': files(page), 'message': deleted}
+        result['deleted'] = {'slots': where['slots'], 'files': files(page), 'message': panel.locator('[data-local-files-status]').inner_text()}
+        folder('runaway')
+        assert listed() == [] and button('Move to Petz').is_disabled()
+        folder('returned')
+        assert listed() == [[f'{first}.pet', 'returned']], 'neither the deleted nor the rehomed cat is offered'
         page.screenshot(path=str(OUT / f'desktop-{runtime}-left-returned.png'))
-
-        # Both entry points move the file and restore the pet to the Case.
-        if runtime == 'worker':
-            close_panel()
-            page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
-            page.get_by_role('menuitem', name='File Manager...', exact=True).click()
-            local.locator('[data-local-files-folder=returned]').click()
-            saved = local.locator(f'[data-local-files-row="{first}.pet"]')
-            saved.click()
-            local.get_by_role('button', name='Move to Petz', exact=True).click()
-            saved.wait_for(state='detached', timeout=60000)
-            local.locator('[data-local-files-folder=petz]').click()
-            saved.wait_for(state='visible')
-            local.get_by_role('button', name='Close window', exact=True).last.click()
-            local.wait_for(state='detached')
-            open_panel()
-        else:
-            press('Restore'); settled()
-        back = native(page, PET, first)
-        assert native(page, ROSTER) == [first] and files(page) == [f'C:\\Petz\\Adopted Petz\\{first}.pet'], files(page)
-        assert back['neglect'] == 0 and all(abs(c - back['now']) <= 5 for c in back['care']) and back['stamp'] == [0] * 16 and back['limit'] == first_state['limit'], (back, first_state)
-        assert texts('Pet That Left') == ['No Pet Has Run Away Or Been Returned'] and panel.get_by_label('Pet That Left', exact=True).is_disabled()
+        back = restore(first)
+        assert back['limit'] == first_state['limit'], (back, first_state)
         result['restoredReturned'] = back
-        close_panel(); take_out(back)
 
-        # Neglect it while it is out: put away, then the game's runaway check.
-        open_panel(); choose('Pet', first)
-        ask('Neglect...', first).get_by_role('button', name='Yes').click()
-        runaway = page.locator('[role=dialog][data-native-dialog-id="180"]'); runaway.wait_for(state='visible', timeout=60000)
-        assert panel.evaluate("e=>getComputedStyle(e).visibility") == 'hidden', 'the panel steps aside for the dialog'
-        page.screenshot(path=str(OUT / f'desktop-{runtime}-runaway-dialog.png'))
-        result['runawayDialog'] = runaway.inner_text()
-        runaway.locator('[data-native-control-id="1"]').click(); settled()
-        assert native(page, ROSTER) == [] and back['id'] not in native(page, WHERE)['scene']
-        assert files(page) == [f'C:\\Petz\\RunAway Petz\\{first}.pet'], files(page)
-        assert texts('Pet That Left') == [f'{first} (Ran Away)']
-        page.screenshot(path=str(OUT / f'desktop-{runtime}-left-ran-away.png'))
-        result['neglected'] = {'files': files(page), 'message': panel.locator('[role=status]').first.inner_text()}
-
-        # Restore again: back in the Case, neglect reset; it then comes out of the Case and stays.
-        press('Restore'); settled()
-        back = native(page, PET, first)
-        assert native(page, ROSTER) == [first] and files(page) == [f'C:\\Petz\\Adopted Petz\\{first}.pet'], files(page)
-        assert back['neglect'] == 0 and all(abs(c - back['now']) <= 5 for c in back['care']) and back['stamp'] == [0] * 16, back
-        result['restoredRunaway'] = back
-        close_panel(); take_out(back)
+        result['runaway'] = {}
+        for place in ('case', 'out'):
+            if place == 'out':
+                close_panel()
+                take_out(back)
+                open_panel(first)
+                row(first).click()
+            assert listed() == [[f'{first}.pet', place]], listed()
+            ask(first, context_menu=place == 'case').get_by_role('button', name='Yes', exact=True).click()
+            runaway = page.locator('[role=dialog][data-native-dialog-id="180"]')
+            runaway.wait_for(state='visible', timeout=60000)
+            assert panel.is_hidden(), 'File Manager steps aside for the native dialog'
+            page.screenshot(path=str(OUT / f'desktop-{runtime}-{place}-runaway-dialog.png'))
+            dialog_text = runaway.inner_text()
+            runaway.locator('[data-native-control-id="1"]').click()
+            runaway.wait_for(state='detached', timeout=60000)
+            settled()
+            assert native(page, ROSTER) == [] and back['id'] not in native(page, WHERE)['scene']
+            assert files(page) == [f'C:\\Petz\\RunAway Petz\\{first}.pet'], files(page)
+            assert listed() == [] and button('Neglect...').is_disabled()
+            result['runaway'][place] = {'dialog': dialog_text, 'files': files(page), 'message': panel.locator('[data-local-files-status]').inner_text()}
+            folder('runaway')
+            assert listed() == [[f'{first}.pet', 'runaway']], listed()
+            page.screenshot(path=str(OUT / f'desktop-{runtime}-{place}-left-ran-away.png'))
+            back = restore(first, context_menu=place == 'out')
+            result['runaway'][place]['restored'] = back
+        close_panel()
+        take_out(back)
 
         # Pet Manager resets neglect after Set Need raises it to one below the limit.
         manager = open_pet_manager(page)
@@ -238,16 +249,23 @@ def run(browser, origin, runtime):
         sizes = {'Reset Neglect': reset_button.bounding_box()}
         manager.get_by_role('button', name='Close window', exact=True).click()
         manager.wait_for(state='detached')
-        open_panel(); choose('Pet', first)
-        panel.get_by_role('button', name='Neglect...').scroll_into_view_if_needed()
+        open_panel(first)
+        row(first).click()
+        drawer('actions')
+        button('Neglect...').scroll_into_view_if_needed()
+        sizes['Neglect...'] = button('Neglect...').bounding_box()
         page.screenshot(path=str(OUT / f'phone-{runtime}-panel.png'))
-        sizes.update({name: panel.get_by_role('button', name=name, exact=True).bounding_box() for name in ['Neglect...', 'Restore']})
-        assert all(b['height'] >= 43.5 and b['x'] >= 0 and b['x'] + b['width'] <= 390 for b in sizes.values()), sizes
-        box = ask('Neglect...', first); page.screenshot(path=str(OUT / f'phone-{runtime}-confirm.png'))
+        box = ask(first); page.screenshot(path=str(OUT / f'phone-{runtime}-confirm.png'))
         frame = box.bounding_box(); buttons = {n: box.get_by_role('button', name=n).bounding_box() for n in ['Yes', 'No']}
         assert frame['x'] >= 0 and frame['x'] + frame['width'] <= 390 and frame['y'] >= 0 and frame['y'] + frame['height'] <= 844, frame
         assert all(b['height'] >= 43.5 and b['width'] >= 43.5 for b in buttons.values()), buttons
         box.get_by_role('button', name='No').click(); box.wait_for(state='detached')
+        settled()
+        folder('runaway')
+        drawer('actions')
+        button('Move to Petz').scroll_into_view_if_needed()
+        sizes['Move to Petz'] = button('Move to Petz').bounding_box()
+        assert all(b['height'] >= 43.5 and b['x'] >= 0 and b['x'] + b['width'] <= 390 for b in sizes.values()), sizes
         result['phone'] = {'panel': sizes, 'confirm': frame, 'buttons': buttons}
         page.set_viewport_size({'width': 1200, 'height': 900}); close_panel()
         assert native(page, ROSTER) == [first]

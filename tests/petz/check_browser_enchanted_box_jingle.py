@@ -6,7 +6,7 @@ the sound cache replays a row with the same owner word, effects and file name wh
 Enchanted Box started its looping jingle with owner 0, so a second box, or a box taken out after another was put away,
 replayed the first one's row and could not stop it: the jingle looped on with the box shut and with the box in the Case.
 Real input on the production page, an empty profile, no pets; Scene > Mouse Holes Closed; the Enchanted Box is not in a new
-Case, so Cheat Options > Toys > Unlock supported toys puts it there. "Silent" means that no TYenchbx_jingle sound in the
+Case, so Cheat Options > Unlock supported toys puts it there. "Silent" means that no TYenchbx_jingle sound in the
 game's sound cache is playing on the page. Two boxes are taken from the Case into the Family Room.
 - A is opened by a press: one jingle, from a cache row A's own mixer made. A shut: silent.
 - B opened: one jingle, from a row of B's mixer (A's row stays stopped). B shut: silent.
@@ -26,7 +26,7 @@ from tests.petz.check_browser_native_scene_soak import Session
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.native_application_context import native, application_worker, wait_native
-from tests.petz.check_browser_native_options import menu, scene
+from tests.petz.check_browser_native_options import menu, scene, unlock_supported_toys
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 
 TOY = 'Enchanted Box.toy'
@@ -44,8 +44,8 @@ def run(browser, origin, runtime, out):
     try:
         page, errors, poll, tick = start(context, origin, runtime); assert ('worker' if application_worker(page) else 'main') == runtime
         session = Session.__new__(Session); session.page = page; session.context = context; session.errors = errors; session.notices = []; session.dialogs = []; session.log = print; session.limited = True; session.runtime = runtime
-        menu(page, '^Cheat Options'); cheats = page.locator('[data-browser-options="cheat"]'); cheats.wait_for(state='visible'); poll(BUSY); cheats.get_by_role('tab', name='Toys', exact=True).click()
-        cheats.get_by_role('button', name='Unlock Supported Toys', exact=True).click(); poll(BUSY); assert cheats.locator('[role=alert]').inner_text() == ''; cheats.get_by_role('button', name='Close window', exact=True).click(); cheats.wait_for(state='detached')
+        menu(page, '^Cheat Options'); cheats = page.locator('[data-browser-options="cheat"]'); cheats.wait_for(state='visible'); poll(BUSY)
+        unlock_supported_toys(cheats); poll(BUSY); assert cheats.locator('[role=alert]').inner_text() == ''; cheats.get_by_role('button', name='Close window', exact=True).click(); cheats.wait_for(state='detached')
         travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         if not native(page, HOLES): scene(page, 'Mouse Holes Closed'); wait_native(page, HOLES)  # the Scene menu has the row in a room with mouse holes
 

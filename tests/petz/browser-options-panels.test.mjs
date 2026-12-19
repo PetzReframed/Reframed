@@ -220,7 +220,8 @@ test('Escape restores focus and Tab is contained without sending gameplay events
 });
 
 
-for(const [kind,title]of [['cheat','Cheat Options'],['pet-manager','Pet Manager']])test(title+' retains an explicit pet selection until the pet disappears',async()=>{
+test('Pet Manager retains an explicit pet selection until the pet disappears',async()=>{
+ const kind='pet-manager',title='Pet Manager';
  const f=fixture();f.cheats.snapshot=async()=>({ready:false,reason:'Wait for the current action to finish.',pets:[],inventory:{}});await f.api.open(kind);
  assert.equal(f.overlay().dataset.browserOptions,kind);assert.equal(f.overlay().children[0].getAttribute('aria-label'),title);assert.equal(f.input('Pet').disabled,true);assert.equal(f.input('Pet').children[0].textContent,'No Pets Available');
  f.cheats.snapshot=async()=>({ready:true,pets:[{id:'one',name:CAT},{id:'two',name:DOG}],inventory:{}});f.button('Refresh').fire('click');await settle();assert.equal(f.input('Pet').value,'');assert.equal(f.input('Pet').disabled,false);
@@ -229,7 +230,7 @@ for(const [kind,title]of [['cheat','Cheat Options'],['pet-manager','Pet Manager'
 });
 
 test('Cheat snapshot failures stay visible and late completion cannot replace a closed panel',async()=>{
- const f=fixture();f.cheats.snapshot=async()=>{throw Error('Cheat service unavailable');};await f.api.open('cheat');assert.equal(f.input('Pet').disabled,true);
+ const f=fixture();f.cheats.snapshot=async()=>{throw Error('Cheat service unavailable');};await f.api.open('cheat');assert.equal(f.button('Unlock Supported Toys').disabled,true);
  const body=f.overlay().children[0].children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Cheat service unavailable');
  let finish;f.cheats.snapshot=()=>new Promise(resolve=>{finish=resolve;});f.button('Refresh').fire('click');assert.equal(f.button('Refresh').disabled,true);f.overlay().fire('keydown',{key:'Escape'});assert.equal(f.doc.activeElement,f.prior);await f.api.open('sound');const current=f.overlay();finish({ready:true,pets:[{id:'one',name:CAT}],inventory:{}});await settle();assert.equal(f.overlay(),current);f.api.dispose();
 });

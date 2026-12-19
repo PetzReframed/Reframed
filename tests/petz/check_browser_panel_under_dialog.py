@@ -18,7 +18,7 @@ For each window and each dialog:
   caption; no point of the window takes a press, and Playwright cannot click its close box;
 - after the dialog has closed, the same window is back as it was: not inert, at its own z-index, the active caption on
   the screen, every point of it takes presses again, and it has the keyboard focus. Then one of its controls acts (Debug
-  Options' Refresh diagnostics, Cheat Options' Toys tab, File Manager' Songz folder) and it closes: by its Close button,
+  Options' Refresh diagnostics, Cheat Options' Refresh, File Manager' Songz folder) and it closes: by its Close button,
   the Licence window by Escape, which reaches it only with its focus given back.
 
 All of it at 1200 by 900, then at a phone size (390 by 844, touch: the fitted game area is scaled). Before the fix the
@@ -90,7 +90,9 @@ def panels(page):
         before = node.locator('textarea').input_value(); node.get_by_role('button', name='Refresh Diagnostics', exact=True).click(); busy('debug')
         return {'refreshed': node.locator('[role=dialog] > div > p').first.inner_text(), 'diagnostics': len(before) > 0}
     def act_cheat(node):
-        tab = node.get_by_role('tab', name='Toys', exact=True); tab.click(); assert tab.get_attribute('aria-selected') == 'true'; return {'tab': 'Toys'}
+        node.get_by_role('button', name='Refresh', exact=True).click(); busy('cheat')
+        assert node.get_by_role('button', name='Unlock Supported Toys', exact=True).is_visible()
+        return {'refreshed': node.locator('[role=status]').first.inner_text()}
     def act_local(node):
         folder = node.locator('[data-local-files-folder=songz]'); folder.click(); page.wait_for_timeout(150)
         assert node.locator('[data-local-files-folder=songz]').get_attribute('aria-selected') == 'true'; return {'folder': 'songz'}
