@@ -466,6 +466,32 @@ class InstalledCribTests(unittest.TestCase):
         # The cursor divides difftime's seconds by the 60.0 at 0x6c8b40.
         self.assertEqual(struct.unpack("<d", self.code(0x6c8b40, 8))[0], 60.0)
 
+    def test_the_biorhythm_search_can_put_a_tired_baby_to_sleep_without_a_lift(self):
+        goal = "?Filter@BabyGoalSleep@@UAEHAAVCharacterSprite@@W4GoalSearchContext@@W4EventName@@"
+        self.assertEqual(self.exports[goal + "AAHAAV?$XTSmartPtr@PAVAlpoSprite@@@@4333@Z"], 0x54cdad)
+        self.assertEqual(self.code(0x6c9b30 + 0x3c, 4), struct.pack("<I", 0x5ad095))
+        for at, expected in (
+            # HandleBiorhythms searches context 1 with no event and two empty sprites.
+            (0x55ab64, "6a00a1108c7c00508b0d108c7c00516aff6a01"), (0x55ab8f, "8b02ff503c"),
+            # Context 0 or 1. Check the left, right and bottom insets and shell field +0x30.
+            (0x54ce39, "837d0c00740d837d0c01740733c0e9b0080000"),
+            (0x54ce71, "83c26439107c58"), (0x54ce9c, "83ea643950087f2c"),
+            (0x54cec8, "83ea6439500c7e0733c0e925080000a158487c00837830000f84a4000000"),
+            # The empty first sprite skips the attitude and Soft checks. The second must be empty.
+            (0x54cfbd, "3b15108c7c000f94c025ff00000085c00f84a5000000"), (0x54d073, "e9ce020000"),
+            (0x54d324, "6a178b8de8feffff8b118b8de8feffffff923802000083f84b7d0733c0e9b6030000"),
+            (0x54d373, "3b0d108c7c000f94c281e2ff00000085d20f8486020000"),
+            # Energy below 10 gives weight 25 times 10 and priority 99, below 30 gives 25 and 75.
+            (0x54d617, "6a008b45cc508b4dcc8b118b4dccff924c0800008945dc837ddc0a7d1ec745ec190000008b4514"
+                       "c70063000000dd45e4dc0dc8bc6c00dd5de4eb1f837ddc1e7d12c745ec190000008b4d14c7014b000000eb07"),
+            # Sleepy value 0, so state 43 starts with action 2 and follows it with HandleSleepScripts(true).
+            (0x54d671, "8b5520c70200000000"), (0x564a1f, "33c98a880e76000085c90f84a9010000"),
+            (0x564bd8, "8b55ecc7822054000002000000"), (0x564d48, "6a018b4dec8b118b4decff9278060000"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.code(at, len(expected) // 2), bytes.fromhex(expected))
+        self.assertEqual(struct.unpack("<d", self.code(0x6cbcc8, 8))[0], 10.0)
+
     def test_nursery_ledges_and_crib(self):
         pe = pefile.PE(str(GAME / NURSERY), fast_load=True)
         for rva, expected in NURSERY_CODE:

@@ -379,16 +379,30 @@ test("a fumble's status 4 fails the reach, and the next goal is drawn at once", 
   assert.deepEqual(view.calls, [["reach", "ball"], ["generate"], ["started", "idle"], ["playScript", 10]]);
 });
 
+test("ordinary sleep waits behind a babble at priority 75 and interrupts it at 99", () => {
+  const view = page({words: [0]});
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 0, priority: 75});
+  goals.update();
+  view.calls.length = 0;
+  goals.addGoal({id: 32, priority: 75});
+  assert.deepEqual(goalsOf(goals), [[0, 75, 1], [32, 75, 0]]);
+  goals.addGoal({id: 32, priority: 99});
+  goals.update();
+  assert.deepEqual(view.calls, [["started", "sleep"], ["sleep", false]]);
+  assert.deepEqual(goalsOf(goals), [[32, 99, 1]]);
+});
+
 test("the floor sleep's plan succeeds when its state ends step 0, and the next goal is drawn at once", () => {
   const view = page({words: [0]});
   const goals = createGoalManager(view);
   goals.begin(8, 99);
   goals.held();
   goals.deleteAll(-1);
-  goals.addGoal({id: 32, priority: 99});
+  goals.addGoal({id: 32, priority: 99, sleepy: true});
   goals.resumeAfterHeld(true);
   goals.update();
-  assert.deepEqual(view.calls, [["started", "sleep"], ["sleep"]]);
+  assert.deepEqual(view.calls, [["started", "sleep"], ["sleep", true]]);
   view.next.push({id: 0, priority: 75});
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls.slice(2), [["generate"], ["started", "babble"], ["playScript", 2]]);

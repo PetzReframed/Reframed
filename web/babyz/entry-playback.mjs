@@ -351,7 +351,8 @@ export function chickenPoxSpots(level, spots, kinds, rand15) {
 // where the pose view holds their plans.
 const LANDING_GOALS = [["babble", 200, true], ["idle", 50, false], ["lookAroundAtToys", 200, true]];
 
-export function searchGoals(rect, shell, crying = false, poop = false, cry = null, play = null, blocks = null) {
+export function searchGoals(rect, shell, crying = false, poop = false, cry = null, play = null, blocks = null,
+                            sleepEnergy = null) {
   // The Babble and LookAroundAtToys filters need a baby that does not cry (crying stage -1, 0x542d92, 0x547324) and
   // the draw rectangle at least 100 pixels inside the shell's left, right and bottom edges (0x542db9-0x542e29,
   // 0x54734b-0x5473b8).
@@ -376,6 +377,11 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
   // clear and the baby wears a diaper, and the baby does not cry and is as far inside the room as for Babble
   // (BabyGoalPoop::Filter, 0x54bafc, babyz/autonomous-play.md#poop-on-the-pages).
   if (poop && inside) found.push({name: "poop", weight: 500});
+  // BabyGoalSleep::Filter in the biorhythm search (0x54ce39, 0x54d617-0x54d6f7). Both sprites
+  // are empty, so there is no attitude or Soft test. As in toy play the page takes shell +0x30 as set.
+  if (inset && sleepEnergy !== null && sleepEnergy < 30) {
+    found.push({name: "sleep", weight: sleepEnergy < 10 ? 250 : 25, priority: sleepEnergy < 10 ? 99 : 75});
+  }
   return found;
 }
 
@@ -567,7 +573,7 @@ function emptyGoal() {
   // plans in the goal token (+0x3c, +0x158, executePlay). Plan 27 keeps the point it goes to (+0x94, +0x98), and plans
   // 2 and 41 the sprite they bring the toy or throw it to, "hand" for the cursor (+0x24), and the sprite the baby held
   // (+0x14 in plan 2, +0x64 in plan 41).
-  return {id: -1, priority: 0, status: 0, sprite: null, ends: false, phase: 0, tries: 0,
+  return {id: -1, priority: 0, status: 0, sprite: null, ends: false, phase: 0, tries: 0, sleepy: false,
           plan: {id: -1, status: 0, step: -1, start: 0, stepStart: 0, seconds: 0, stepSeconds: 0, resume: -1,
                  value: 0, phoneme: 0, talkWait: 0, lookedAt: 0, aimed: false, marked: false, sobbed: false,
                  sobbing: false, emotion: null, point: null, target: null, held: null, tower: null, seek: null}};
@@ -918,10 +924,10 @@ const PLANS = {
     if (plan.step === 0) page.slideDownSlide();
     else if (plan.step === 4) goals.planSuccess();
   },
-  35(goals, plan, page) {
+  35(goals, plan, page, goal) {
     // State 43 ends step 0 with status 3 after action 572 (0x564d7a). Step 4 rewards the baby, which the page leaves
     // out, and the plan succeeds.
-    if (plan.step === 0) page.sleep();
+    if (plan.step === 0) page.sleep(goal.sleepy);
     else if (plan.step === 4) goals.planSuccess();
   },
   // BabyPlanLookAroundAtToys (0x56effe): the turn test of step 0 (faceUserFirst), then LookAroundAtToys1(2) in step 4
@@ -1489,7 +1495,7 @@ export function createGoalManager(page) {
     }
     for (let i = first; i < first + count - keep; i++) deleteGoal(i);
   }
-  function addGoal({id, priority, sprite = null}) {
+  function addGoal({id, priority, sprite = null, sleepy = false}) {
     // AddGoal (0x5ab607). An asleep baby takes only priority 100, goal 9 or a goal into an empty manager, priority 0 is
     // refused, and so is a goal of the same ID and sprite as one at the same or a higher priority. Lower ones go.
     if (page.asleep() && priority !== 100 && id !== 9 && slots[0].id !== -1) return;
@@ -1510,7 +1516,7 @@ export function createGoalManager(page) {
     }
     if (index !== 0 || !slots[0].ends) for (let i = 8; i >= index; i--) assign(slots[i + 1], slots[i]);
     clearGoal(index);
-    Object.assign(slots[index], {id, priority, sprite});
+    Object.assign(slots[index], {id, priority, sprite, sleepy});
     // TrimGoals(50, 2) and TrimGoals(25, 2) (0x5abbca-0x5abbf4).
     trimGoals(50, 2);
     trimGoals(25, 2);
@@ -4946,7 +4952,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // DeleteAllGoalsBeyondIndex(-1), then goal 18 with the pillow or goal 32 with the sleepy value 1
     // (0x5ca6e0-0x5ca9e2). Plan 35 starts the same sleep as a baby put down on the floor.
     goals.deleteAll(-1);
-    goals.addGoal({id: seat.asleep ? 32 : 18, priority: 99, sprite: seat.pillow});
+    goals.addGoal({id: seat.asleep ? 32 : 18, priority: 99, sprite: seat.pillow, sleepy: seat.asleep});
     goals.resumeAfterHeld(true);
     if (seat.state === "pillow") onPillow();
   }
@@ -5687,7 +5693,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A baby held asleep and put on the floor lands with action 641 and adds goal 32, BabyGoalSleep, at priority 99
     // with 1 as the token's sleepy value, after deleting every goal (BabyStateDropped::Execute, VA 0x53c256-0x53c2fc).
     goals.deleteAll(-1);
-    goals.addGoal({id: 32, priority: 99});
+    goals.addGoal({id: 32, priority: 99, sleepy: true});
     seat = {state: "sleepdrop", queue: [], neutral: null, shown: null, ticks: 0, offered: null};
     // State 7 aims and looks as it does with an awake baby (playLanding).
     aimTurn(landingTurn);
@@ -5696,16 +5702,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     pop();
     descentTimer = clock.setTimeout(seatUpdate, 30);
   }
-  function startSleep() {
-    // Plan 35 takes the sleepy value and enters state 43 (VA 0x54d758, 0x575fe2, 0x52d0c6). Sleepy, BabyStateSleep is
-    // asleep at once, keeps action 575 and pushes 485 (VA 0x564a0f-0x564a4f, 0x564bd8-0x564c26). It gets emotion 11 of
-    // strength 100, which the state's exit takes away.
-    leaveTickle();
-    leaveSuckleSprite();
+  function startSleep(sleepy) {
+    // Goal 32 passes the sleepy value to plan 35 (0x54d762-0x54d765, 0x575fd4-0x575fec).
+    // Sleep0 keeps the rest of the action on screen. After a landing asleep, state 43 goes
+    // straight to 485. A baby that chose sleep sits first (0x52d0cd, 0x564a0f, 0x564bd8).
+    if (seat.state === "floor") {
+      endLocomotion();
+      keepRest();
+    }
     droppedAsleep = false;
-    Object.assign(seat, {state: "sleep", asleep: true, sleepy: true, snore: 0, action: 575, emotion: feel(11, 100)});
-    push("crib-sleep-tummy-");
-    pop();
+    Object.assign(seat, {state: "sleep", asleep: sleepy, sleepy, snore: 0, action: sleepy ? 575 : 2,
+                         emotion: sleepy ? feel(11, 100) : null});
+    push(sleepy ? "crib-sleep-tummy-" : "crib-sit-");
+    popFloor();
   }
   function floorSleep() {
     // BabyStateSleep's update: at a completed action HandleSleepScripts(true) gives the next action, and its false,
@@ -5718,7 +5727,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.assign(goals.free, {look: seat.asleep ? 0 : 2, talk: !seat.asleep});
     if (seat.asleep) look("forward");
     askEyes(seat.asleep ? "closed" : "normal");
-    const completed = pop();
+    // The biorhythm search can start state 43 in this update. Its entry already popped a frame.
+    const completed = popFloor();
+    if (completed === null) return;
     sleepCue();
     if (!completed) return;
     if (sleepScripts(true)) {
@@ -7703,7 +7714,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
     const todo = searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height], Boolean(voice?.cry),
                              poopDue(), cries ? () => cryFilter(context) : null, context === 3 ? playFilter : null,
-                             context === 3 ? blockFilter : null);
+                             context === 3 ? blockFilter : null,
+                             context === 1 && doc.getElementById("crib-yawn-0") ? energy() : null);
     if (context === 3) considerWant(todo, context);
     return todo;
   }
@@ -7976,7 +7988,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       baby.want = null;
     }
     // SearchAndAddGoal(1) (0x55ab75-0x55ab91). The page leaves out the 15 percent draw to GenerateNewGoal.
-    if (seat.state === "floor") searchAndAdd(goalsHere(1).filter(({name}) => name === "cry" || name === "poop"));
+    if (seat.state === "floor") searchAndAdd(goalsHere(1).filter(({name}) => ["cry", "poop", "sleep"].includes(name)));
     // At its end the block gives a baby awake the hiccups at percentChance(1) and then percentChance(30)
     // (0x55ac16-0x55ac77).
     if (percentChance(1) && percentChance(30) && !areWeAsleep()) baby.hiccups = true;

@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {ageCribList, bindBabyPicking, bindEntryPlayback, createBabyState, descentPositions, dropFrameIds,
-  hitClothesBall, sleepyAt, transitionPath, tubNearby} from "../../web/babyz/entry-playback.mjs";
+  hitClothesBall, searchGoals, sleepyAt, transitionPath, tubNearby} from "../../web/babyz/entry-playback.mjs";
 import {createWardrobe} from "../../web/babyz/clothing.mjs";
 import {bindHouseTravel} from "../../web/babyz/house-travel.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
@@ -186,7 +186,7 @@ const TUB_RECT = "381,545,619,655", DRIP = 3;
 // out of the tub blow.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
-                  bubbles, brain6, slide = false, couch = false, pillow = null} = {}) {
+                  bubbles, brain6, slide = false, couch = false, pillow = null, biorhythms = false} = {}) {
   const handlers = {}, listeners = {}, children = [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
@@ -238,6 +238,13 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
                   ...(bath || couch ? BATH_GROUPS : {}), ...(scrub || couch ? SCRUB_GROUPS : {})};
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame({pickupSequence, ...(i ? {} : {states})});
+  }
+  if (biorhythms) {
+    nodes["reach-0"] = frame({states: "3,30"});
+    nodes["entry-reference-0"].dataset.states = "24,24";
+    nodes["planner-0"].dataset.states = "3,24";
+    const scripts = {frames: {2: "crib-sit-"}, actions: {360: [[["playAction2", 2, 1]]]}};
+    nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify(scripts)}};
   }
   if (pillow) {
     const actions = {577: [[["playAction2", 2, 3]]]};
@@ -949,6 +956,39 @@ test("a baby asleep on its tummy on the floor can snore on action 485", () => {
   assert.equal(baby.tick(), "crib-sleep-tummy-2");
   assert.deepEqual(baby.kinds("baby-voice"), ["323,324,325"]);
   assert.deepEqual(baby.words, []);
+});
+
+test("the biorhythm search offers sleep inside the inset only below 30 energy, even during a cry", () => {
+  const sleep = (energy, rect = [100, 20, 924, 668], crying = false) =>
+    searchGoals(rect, [0, 0, 1024, 768], crying, false, null, null, null, energy).find(goal => goal.name === "sleep");
+  assert.deepEqual(sleep(9), {name: "sleep", weight: 250, priority: 99});
+  for (const energy of [10, 29]) {
+    assert.deepEqual(sleep(energy, undefined, true), {name: "sleep", weight: 25, priority: 75});
+  }
+  assert.equal(sleep(30), undefined);
+  assert.equal(sleep(9, [99, 20, 924, 668]), undefined);
+  assert.equal(sleep(9, [100, 20, 925, 668]), undefined);
+  assert.equal(sleep(9, [100, 20, 924, 669]), undefined);
+});
+
+test("a tired baby can stop babbling, sit, yawn and fall asleep on the floor without a lift", () => {
+  // Word 0 draws the babble and then sleep in the first biorhythm search. It also takes the
+  // yawn in 566, the back in the next choice, the shortest rests and the stir in 574.
+  const baby = nursery({biorhythms: true, energy: 9, brain3: 0, words: Array(30).fill(0)});
+  baby.room.setAttribute("transform", "translate(500 600)");
+  baby.state.diaper = {status: 0, time: 0, countdown: 1000, block: 0};
+  baby.binding.entered();
+  assert.deepEqual(baby.kinds("resume"), ["babble"]);
+  assert.equal(baby.tick(), "crib-sit-0");
+  assert.deepEqual(baby.kinds("resume"), ["babble", "sleep"]);
+  assert.deepEqual(baby.ticks(7), ["crib-sit-0", "crib-sit-0", "crib-sit-0", "crib-24-3-0",
+                                   "crib-yawn-0", "crib-3-24-0", "crib-sit-0"]);
+  assert.deepEqual(baby.ticks(6), ["crib-24-3-0", "crib-lie-back-0", "crib-23-49-0", "crib-sleep-back-0",
+                                   "crib-sleep-back-0", "crib-stir-back-0"]);
+  assert.equal(baby.line.dataset.energy, "9");
+  assert.equal(baby.tick(), "crib-sleep-back-0");
+  assert.equal(baby.line.dataset.energy, "11");
+  assert.equal(baby.binding.staysBehind(), false);
 });
 
 test("a baby lifted asleep sleeps on in the hand, gains energy, and lands asleep near the floor", () => {
