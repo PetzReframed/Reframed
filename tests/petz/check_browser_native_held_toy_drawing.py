@@ -2,7 +2,7 @@
 
 Reproduces a game stop: a pet carrying the Haunted Box stopped the game in the Ballz loop (459140).
 Fresh browser storage, a male cat built for the run imported, the original Intro and Case
-admission, Cheat Options "Unlock supported toys". In the Family Room real page input takes the
+admission, Toy Case "Unlock supported toys". In the Family Room real page input takes the
 Enchanted Box and the Haunted Box out of the Case, drops each in the room, then drags it back over its
 row and releases it (it must leave the room). Then each toy (both boxes, the Tennis Ball, the Bone; in
 the Haunted Mansion the Haunted Box the scene placed and the Rubber Star Ball) is taken out of the Case
@@ -24,7 +24,7 @@ from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.check_browser_native_goto import built_cat, CAT_NAME, PET, AREA, SNAPSHOT, BUTTON, travel
 # The file of the cat built for the run; main() builds it under --out.
 CAT_FILE = None
-from tests.petz.check_browser_native_options import menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -107,7 +107,7 @@ def run(browser, origin, runtime, natural, carry):
             page.wait_for_timeout(100)
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert ('worker' if application_worker(page) else 'main') == runtime
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
+        panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()

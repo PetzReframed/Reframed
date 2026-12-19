@@ -1,7 +1,7 @@
 """Leaving the Family Room while the Bird Feeder hangs there with its birds, on the production page, with real input.
 
-PETZ_SKIP_PREGAME starts in the Adoption Center. The check goes to the Family Room, unlocks the supported toys (Cheat
-Options), finds the Bird Feeder with the Case search, takes it out with a real press and hangs it on the wall in the
+PETZ_SKIP_PREGAME starts in the Adoption Center. The check goes to the Family Room, unlocks the supported toys in
+Toy Case, finds the Bird Feeder with the Case search, takes it out with a real press and hangs it on the wall in the
 room's hanging region (Area region 3) with a real drag and release. The feeder makes its two birds and moves them into
 the room (MoveAlpoToHere 4cdec0). Then Go To the Back Yard and back to the Family Room through the Case's Go To button.
 Area::RealExit 4af3c0 asks every sprite left in the room for +1b0, +10, +1c and +20; the birds (Bird Feeder.toy table
@@ -20,7 +20,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import AREA, travel, press
-from tests.petz.check_browser_native_options import menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_case_search import STATE as CASE_SEARCH_STATE
 from tests.petz.check_browser_native_carpet_ground_hole import filtered_case_point
 
@@ -49,7 +49,7 @@ def run(browser, origin, runtime, out):
             v = native(page, VIEW); page.mouse.move(v['left'] + x * v['sx'], v['top'] + y * v['sy'], steps=steps); wait(2)
         room = native(page, AREA)
         if room != 'Family Room': travel(page, poll, tick, 'global66aacc' if room == 'Adoption Center' else 'global66ab54', 0x3c90 if room == 'Adoption Center' else 0x3ca4, 'Family Room')
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options=cheat]')
+        panel = open_toy_case(page)
         idle = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(idle); unlock_supported_toys(panel); poll(idle)
         panel.get_by_role('button', name='Close window', exact=True).click(); wait(8)

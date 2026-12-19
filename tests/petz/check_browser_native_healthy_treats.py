@@ -13,7 +13,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.built_pets import names, pet_files
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_goto import AREA, BUTTON, SNAPSHOT, travel, pet_reader
-from tests.petz.check_browser_native_options import menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
 from tests.petz.check_browser_native_hand_feeding import STATE as FEED_STATE, POINT, BOX as FEED_BOX
@@ -112,7 +112,7 @@ def run(browser,origin,runtime):
   assert ('worker'if application_worker(page)else'main')==runtime
   if native(page,AREA)!='Family Room':travel(page,poll,tick,'global66aacc',0x3c90,'Family Room')
   admit();print(json.dumps({'stage':'ready','runtime':runtime,'tick':tick()}),flush=True)
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
   poll(busy);unlock_supported_toys(panel);poll(busy)
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()

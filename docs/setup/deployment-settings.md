@@ -1432,8 +1432,8 @@ hides and never shows one of them.
 | Options > Sound Options | `menu.options.sound_options` | `command.61200` |
 | Options > Sound Options: Mute when the game is in the background | `menu.options.sound_options.background_mute` | — |
 | Options > Debug Options | `menu.options.debug_options` | `command.61201` |
-| Options > Cheat Options | `menu.options.cheat_options` | `command.61202` |
-| Cheat Options and Pet Manager actions | `menu.options.cheat_options.<action>` | (none) |
+| Tools > Toy Case | `menu.tools.toy_case` and the earlier `menu.options.cheat_options` | `command.61202` |
+| Shared toy and pet actions | `menu.options.cheat_options.<action>` | (none) |
 | General Options > Gameplay > Maximum Pets Out | `menu.options.general_options.max_pets` (also accepts `menu.options.cheat_options.max_pets`) | — |
 | Options > Hosts Options... | `menu.options.hosts_options` | `command.61204` |
 | Options > Hosts Options: Most hosts at once, Hosts visit even with many pets out | `menu.options.hosts_options.most_hosts`, `menu.options.hosts_options.many_pets` (earlier `menu.options.cheat_options.max_hosts`, `menu.options.cheat_options.hosts_many_pets`) | — |
@@ -1464,6 +1464,12 @@ hides and never shows one of them.
 | Scene > Disable Ship | `menu.scene.disable_ship` | `command.61225` |
 
 For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
+
+Use `menu.tools.toy_case` to hide or disable only the Toy Case tool.
+`menu.options.cheat_options.unlock_toys` controls both the individual toy
+selector and **Unlock Supported Toys**. Append `.single` to restrict only
+the selector and its Lock or Unlock button. The former Cheat Options
+key and command still restrict the other tools that used them.
 
 Each action of the cheat service has its own key below `menu.options.cheat_options`:
 `unlock_toys`, `satisfy_needs`, `heal_pet`, `set_age`,

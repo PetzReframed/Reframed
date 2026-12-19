@@ -39,6 +39,10 @@
     {
       "type": "tweak",
       "message": "File Manager now asks before Neglect makes the selected pet run away. Open Petz > Runaway or Petz > Returned and choose Move to Petz to bring a pet back to the Case."
+    },
+    {
+      "type": "add",
+      "message": "Choose Tools > Toy Case to lock or unlock individual toys in the Carrying Case. Locks survive a restart and leave toys in the room alone. Unlock Supported Toys is here too."
     }
   ]
 }

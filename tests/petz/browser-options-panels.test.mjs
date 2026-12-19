@@ -265,7 +265,7 @@ test('Pending pet changes retain their requested identity and closed panels igno
 });
 
 
-test('Cheat Options leaves travel to Go To and keeps the toy unlock available',async()=>{
+test('Toy Case leaves travel to Go To and keeps the toy unlock available',async()=>{
  const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30}}});await f.api.open('cheat');
  assert.ok(!f.button('Unlock Travel Rooms'));
  assert.equal(f.button('Unlock Supported Toys').disabled,false);f.api.dispose();
@@ -281,7 +281,7 @@ test('every panel is a classic dialog like General Options: frame, caption with 
  for(const kind of ['sound','debug','cheat','pet-manager']){
   const f=fixture();await f.api.open(kind);const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),[caption,body]=dialog.children;
   assert.equal(dialog.className,'nd-window nd-frame3');assert.equal(dialog.style.padding,'3px');assert.match(dialog.style.font,/^400 11px "MS Sans Serif","Microsoft Sans Serif"/);assert.equal(dialog.style.letterSpacing,'-0.25px');
-  assert.equal(caption.className,'nd-caption nd-has-close');assert.equal(caption.textContent,{sound:'Sound Options',debug:'Debug Options',cheat:'Cheat Options','pet-manager':'Pet Manager'}[kind]);
+  assert.equal(caption.className,'nd-caption nd-has-close');assert.equal(caption.textContent,{sound:'Sound Options',debug:'Debug Options',cheat:'Toy Case','pet-manager':'Pet Manager'}[kind]);
   const close=caption.children[0];assert.equal(close.className,'nd-close');assert.equal(close.tabIndex,-1);assert.equal(close.getAttribute('aria-label'),'Close window');
   assert.equal(f.overlay().style.background,'transparent');assert.equal(f.overlay().style.position,'absolute','centred in its container, the game area');
   const all=f.all();assert.ok(all.filter(e=>e.tag==='button'&&e!==close).every(e=>e.className==='nd-push'&&e.style.height==='23px'&&e.style.minWidth==='75px'));

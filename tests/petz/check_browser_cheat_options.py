@@ -1,4 +1,4 @@
-"""Cheat Options, Pet Manager and Breed controls, Case persistence and copied-pet saves.
+"""Toy Case, Pet Manager and Breed controls, Case persistence and copied-pet saves.
 
 Uses isolated browser profiles and ephemeral servers. All mutations come from
 public controls; native inspection only observes owners or reads saved bytes
@@ -17,7 +17,7 @@ import time
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys, open_pet_manager, open_pregnancy, pregnancy_action, tool_ready
+from tests.petz.check_browser_native_options import start, menu, open_toy_case, unlock_supported_toys, open_pet_manager, open_pregnancy, pregnancy_action, tool_ready
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel, IS_CAT
 from tests.petz.built_pets import names, pet_files, pet_files_named, newborn_names
@@ -55,7 +55,7 @@ def run(browser,origin,runtime):
         def settled(kind='cheat'):
             poll("kind=>document.querySelector(`[data-browser-options=${kind}] [role=dialog]`)?.getAttribute('aria-busy')==='false'",kind)
             assert page.locator(f'[data-browser-options="{kind}"] [role=alert]').inner_text()==''
-        def panel(kind='cheat'):
+        def panel(kind):
             menu(page,'^'+kind.title()+' Options')
             node=page.locator(f'[data-browser-options="{kind}"]');node.wait_for(state='visible',timeout=60000);settled(kind);return node
         def dismiss(node):
@@ -71,13 +71,31 @@ def run(browser,origin,runtime):
             node.get_by_role('button',name=label,exact=True).click();tool_ready(node)
 
         initial=native(page,CHEATS);before_case=native(page,CASE);assert initial['ready'] and initial['pets']==[],initial
-        cheat=panel()
+        cheat=open_toy_case(page)
+        assert cheat.locator('.nd-caption').inner_text()=='Toy Case'
         assert cheat.get_by_role('tab',include_hidden=True).count()==0
         assert cheat.get_by_role('group',name='Toy Case',exact=True).is_visible()
         for label in ('Neglect...','Restore'):
             assert cheat.get_by_role('button',name=label,exact=True,include_hidden=True).count()==0
         for label in ('Hosts','Room Items','Room Access','Pregnancy','Pet','Pets Out','Cannot Be Undone','Pets That Left'):
             assert cheat.get_by_role('group',name=label,exact=True,include_hidden=True).count()==0
+        # Choose by the visible lock state so catalog additions and ordering do not matter.
+        toy=cheat.get_by_label('Toy',exact=True)
+        locked=toy.locator('option').filter(has_text='(Locked)').first
+        toy_id=locked.get_attribute('value')
+        assert toy_id and not toy.input_value()
+        toy.select_option(toy_id)
+        available={item['id'] for item in initial['inventory']['items'] if item['unlocked']}
+        total=initial['inventory']['toys']['total']
+        assert toy_id not in available
+        for label,status,expected in [('Unlock','(Unlocked)',available|{toy_id}),('Lock','(Locked)',available)]:
+            apply(cheat,label)
+            apply(cheat,'Refresh')
+            assert toy.input_value()==toy_id and toy.locator('option:checked').inner_text().endswith(status)
+            inventory=native(page,CHEATS)['inventory']
+            assert {item['id'] for item in inventory['items'] if item['unlocked']}==expected
+            assert inventory['toys']=={'available':len(expected),'total':total}
+            assert cheat.get_by_text(f"Toys: {len(expected)} of {total} available",exact=True).is_visible()
         unlock_supported_toys(cheat);settled();unlocked=native(page,CHEATS);after_case=native(page,CASE)
         assert unlocked['inventory']['toys']['available']==unlocked['inventory']['toys']['total']>initial['inventory']['toys']['available'],unlocked
         assert set(before_case['rows'])<set(after_case['rows']) and len(after_case['rows'])==len(set(after_case['rows'])),after_case

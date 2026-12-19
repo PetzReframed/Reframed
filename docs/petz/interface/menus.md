@@ -207,7 +207,7 @@ page around the game (toolbar, settings panels) keeps normal page cursors.
 
 The menu groups General Options, Hosts Options, Sound Options, Voice Commands,
 Behavior Options, Mutation Options, Hex Options, Keybind Options and Online Options together, in that order. Screen Saver
-Options has its own group, followed by Mods, Cheat Options and Debug Options. The last group contains
+Options has its own group, followed by Mods and Debug Options. The last group contains
 Cleanup and Put All Petz Away. Put All Petz Away returns the player’s pets in the current room to the Carrying Case
 (`organizeOptions` in `web/shared/browser-application-menu-platform.js`). Separators appear only between groups that
 contain visible rows.
@@ -426,7 +426,7 @@ that means in each panel:
 - Hosts and Online Options apply each change at once and have no OK and no Cancel: their **Close** button,
   the X and Escape only close them, and so does opening another options panel over them. Closing waits for a write
   still under way (Hosts Options below and [Online Options](options-windows.md#online-options)).
-- Cheat and Debug Options use Close and Help. Closing leaves actions already taken in effect.
+- Toy Case and Debug Options use Close and Help. Closing leaves actions already taken in effect.
 
 Inner meanings of Escape that are kept: the Neglect confirmation in File Manager takes Escape itself and answers
 No (the panel never sees the key); an open drop-down list takes Escape as the browser does. No panel has a key
@@ -465,7 +465,7 @@ only, through a gain stage after the master volume, so the game, its sound
 state, Mute and the volume levels are not changed. It works the same in both
 runtimes (audio always plays on the page).
 
-The port's settings panels (Sound Options, Debug Options, Cheat Options and
+The port's settings panels (Sound Options, Debug Options, Toy Case and
 Voice Commands) are drawn as classic Windows dialogs, like General Options:
 the same Windows 2000 "Windows Standard" colours, a 3-pixel frame, an 18-pixel caption with its close button, MS Sans Serif 8 text (Microsoft Sans
 Serif), classic 3D group boxes, check boxes, trackbars for the volume sliders,
@@ -481,7 +481,7 @@ only where a window opens: each of these windows can then be moved by its
 caption, and stays where it was put (see
 [How the game's dialogs look](../../interface/page-and-windows.md#how-the-games-dialogs-look)). General Options
 has one unified client area, centred by its template's `DS_CENTER` style.
-Sound Options, Debug Options, Cheat Options and Voice Commands are placed in the
+Sound Options, Debug Options, Toy Case and Voice Commands are placed in the
 game area itself, so they keep their place in it when the page is resized or
 the game area scrolled. A panel taller than the shown game area is shrunk to
 fit and scrolls inside, so nothing is clipped.
@@ -541,7 +541,7 @@ Audio is processed in the browser and never stored or sent. The item is command
 
 Debug Options shares the same pause state. Resume uses the last playing speed, and choosing a playing speed while paused resumes at that speed. Saving and closing work at every speed. Real Time day-night, weather and other calendar-based events follow the real clock. Sounds keep their pitch and length. See [Game speed](../performance/presentation.md#game-speed) for timing details and [deployment settings](../../setup/deployment-settings.md) for control restrictions.
 
-**Cheat Options** unlocks supported toys. Use **Hosts Options** to manage visitors.
+**Tools > Toy Case...** locks and unlocks toys. Use **Hosts Options** to manage visitors.
 Open [Scene > Room Items...](scene-menu.md#room-items) to bring an item into the current room.
 For weather and time of day, use [Scene settings](scene-menu.md#weather-and-lighting).
 See [room weather and lighting checks](../testing/cheats.md#room-weather-and-lighting).
@@ -670,8 +670,8 @@ balloon machine keeps one balloon on its nozzle by itself and has room for no
 second, and the Salon always holds exactly one Sponge and one Towel. The South
 Seas never digs its treasure holes (see
 [quirks](../world/bugs/original/south-seas-never-buries-its-treasure.md)); what a hole would
-hold is in the list anyway. Many of these items are not Case toys, so **Toys >
-Unlock supported toys** cannot give them: of the South Seas' 22 only the Parrot
+hold is in the list anyway. Many of these items are not Case toys, so **Toy Case >
+Unlock Supported Toys** cannot give them: of the South Seas' 22 only the Parrot
 Plush is a Case toy, and the gems, scarabs, Snake Basket, Desert Tortoise,
 Tumbleweedz, Carrot and Butterfly are not (their toy files carry no Case flag).
 The other Arabia, Wild West, Beach, Fantasy Castle and Circus items are Case
@@ -682,7 +682,7 @@ On a phone the drop-down and Bring are 44 pixels high, as in the other
 panels. See [Scene deployment keys](scene-menu.md#deployment-keys) and
 [the room items check](../testing/cheats.md#room-items-cheat).
 
-**Cheat Options** opens directly on the Toy Case controls.
+[Tools > Toy Case...](tools-menu.md#toy-case) changes which toys the Carrying Case offers.
 Use [Tools > Pet Manager...](tools-menu.md#pet-manager) to change a pet's needs, health or records.
 Choose [General Options > Gameplay](options-windows.md#options-general-options) to set the next game's pet limit.
 To manage an existing pregnancy, open
@@ -691,7 +691,7 @@ Love and Make pregnant remain actions of the cheat service without a button (the
 Pet Manager reminds players to use File > Save Petz to keep changes. The [Help button](help-and-profile.md#help-buttons-of-the-ports-windows)
 at the right end of the Refresh row opens the page for the current window. Close, the title-bar X and Escape close the window.
 
-**Toys.** **Unlock supported toys** adds missing, implemented toy entries to
+**Toy Case.** **Unlock Supported Toys** adds missing, implemented toy entries to
 the suitcase through its native catalog and persistence path. It neither
 spawns live toys nor enables unsupported modules. Mini-game prizes are
 ordinary toys, so this also unlocks every implemented prize. Go To already
@@ -919,9 +919,9 @@ normal **Save Petz** workflow, except that the service's Make pregnant saves
 the mother itself, as natural conception does, Retake pictures saves the pets it
 pictured, and Grow up's family round trip saves the mother when the family is
 put away and each kitten when the game makes it independent; the neglect actions save as described
-above. Scene hosts are not selectable, pets in the Case only for the neglect actions, and a stale selection cannot affect a different pet. Cheat Options is
-command 61202 with control key `menu.options.cheat_options`. Each action keeps
-its own key below it (see [deployment settings](../../setup/deployment-settings.md)).
+above. Scene hosts are not selectable, pets in the Case only for the neglect actions, and a stale selection cannot affect a different pet. Toy Case uses
+command 61202 and `menu.tools.toy_case`. Shared actions keep their keys under
+`menu.options.cheat_options` (see [deployment settings](../../setup/deployment-settings.md)).
 
 Not offered, because they cannot be done exactly: making a pet sleep or wake
 (sleep is a goal the pet chooses; set its energy instead), setting friendship

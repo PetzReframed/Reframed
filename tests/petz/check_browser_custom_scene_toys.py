@@ -1,7 +1,7 @@
 """Toys and a pet in a custom playscene, with real input.
 
 Production page, empty roster, isolated browser storage; nothing saved is used.
-The check makes what it needs itself: Cheat Options "Unlock supported toys"
+The check makes what it needs itself: Toy Case "Unlock supported toys"
 supplies the Case rows, the Editor saves a custom playscene, and the pet is
 adopted in the Adoption Center.
 
@@ -31,7 +31,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel,press,arrive
 from tests.petz.check_browser_native_marble_vase_flowers import CASE_STATE,CASE_ROW,NAV,centre
 from tests.petz.check_browser_native_surprise_lid_case import CASE_DROP
@@ -137,7 +137,7 @@ class Player:
  def editor_menu(self,d,top,row):
   d.get_by_role('menuitem',name=top,exact=True).click();d.locator('[role=menu] button',has_text=row).first.click()
  def unlock_toys(self):
-  page,poll=self.page,self.poll;menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  page,poll=self.page,self.poll;panel=open_toy_case(page)
   busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
   poll(busy);unlock_supported_toys(panel);poll(busy)
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()

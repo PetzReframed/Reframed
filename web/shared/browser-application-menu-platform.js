@@ -59,6 +59,13 @@ export function browserPetManagerState(policy){
  const keys=[menuControlKey(parent,text),'command.'+id,'menu.options.cheat_options','command.61202'];
  return{hidden:keys.some(policy.hidden),allowed:keys.every(policy.allowed)};
 }
+// Toy Case keeps the former Cheat Options command and deployment restrictions.
+export const BROWSER_TOY_CASE_COMMAND=Object.freeze({id:61202,text:'Toy Case...',parent:'menu.tools'});
+export function browserToyCaseState(policy){
+ const {parent,text,id}=BROWSER_TOY_CASE_COMMAND;
+ const keys=[menuControlKey(parent,text),'command.'+id,'menu.options.cheat_options'];
+ return{hidden:keys.some(policy.hidden),allowed:keys.every(policy.allowed)};
+}
 // Port addition: Tools > Editor... (command 61209, petz/browser-pet-editor-panel.js), the pet editor's
 // chooser, which the row asks the page for through optionsPanels.editor. The editor opens on the game's save (File >
 // Save Petz, petz/browser-pet-editor-session.js), so a deployment that disables that save disables the row too.
@@ -167,8 +174,9 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   const breedRow=typeof optionsPanels?.breed==='function'&&!browserBreedState(policy,uiConfiguration).hidden;
   const managerRow=typeof optionsPanels?.petManager==='function'&&!browserPetManagerState(policy).hidden;
+  const toyCaseRow=typeof optionsPanels?.cheat==='function'&&!browserToyCaseState(policy).hidden;
   const editorRow=typeof optionsPanels?.editor==='function'&&!browserPetEditorState(policy).hidden;
-  const toolsText=main&&(breedRow||managerRow||editorRow)?i18n.t('menu.tools.title'):null;
+  const toolsText=main&&(breedRow||managerRow||toyCaseRow||editorRow)?i18n.t('menu.tools.title'):null;
   // The Scene menu (BROWSER_SCENE_ROWS): on the main bar, where the game gives its rows and a deployment does not hide it.
   // sceneRows(): the rows of the room the game is in now, without those a deployment hides.
   const sceneText=main&&typeof sceneMenu?.rows==='function'&&!policy.hidden(BROWSER_SCENE_MENU)?i18n.t('menu.scene.title'):null;
@@ -208,7 +216,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function optionsRows(parent,path,anchor){
    if(path!=='menu.options'||!optionsPanels)return;
-   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['keybind',61206,'Keybind Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['behavior',61207,'Behavior Options...'],['mutation',61211,'Mutation Options...'],['hex',61214,'Hex Options...'],['mods',61205,'Mods...'],['online',61210,'Online Options...']]){
+   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['keybind',61206,'Keybind Options...'],['debug',61201,'Debug Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['behavior',61207,'Behavior Options...'],['mutation',61211,'Mutation Options...'],['hex',61214,'Hex Options...'],['mods',61205,'Mods...'],['online',61210,'Online Options...']]){
     const key=menuControlKey(path,text),command='command.'+id;
     if(kind==='online'&&(originalOrder||editorFileMenu))continue;
     const keys=kind==='online'?[path,key,...onlineKeys]:[path,key,command];
@@ -221,6 +229,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   function toolsRows(parent,anchor){
    for(const [shown,{id,parent:toolsMenu,text},state,kind,caption]of [[breedRow,BROWSER_BREED_COMMAND,()=>browserBreedState(policy,uiConfiguration),'breed','menu.tools.breed'],
     [managerRow,BROWSER_PET_MANAGER_COMMAND,()=>browserPetManagerState(policy),'petManager','menu.tools.petManager'],
+    [toyCaseRow,BROWSER_TOY_CASE_COMMAND,()=>browserToyCaseState(policy),'cheat','menu.tools.toyCase'],
     [editorRow,BROWSER_PET_EDITOR_COMMAND,()=>browserPetEditorState(policy),'editor','menu.tools.editor'],
     [editorRow&&uiConfiguration?.desktopBuild&&uiConfiguration.desktopAssetEditor&&typeof optionsPanels.assetEditor==='function',
      {id:61219,parent:'menu.tools',text:'AI Asset Editor...'},()=>browserPetEditorState(policy),'assetEditor','menu.tools.assetEditor']]){
@@ -336,7 +345,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    const groups=[
     ['general_options','hosts_options','sound_options','voice_commands','behavior_options','mutation_options','hex_options','keybind_options','online_options'],
     ['screen_saver_options'],
-    ['mods','cheat_options','debug_options'],
+    ['mods','debug_options'],
     ['cleanup','put_all_petz_away','cleanup_toy_closet','cleanup_clothes_closet'],
    ].map(keys=>keys.flatMap(key=>{const row=items.find(node=>node.dataset.uiControl===path+'.'+key);if(!row)return [];placed.add(row);return [row];}));
    groups[0].push(...items.filter(row=>!placed.has(row)));

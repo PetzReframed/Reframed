@@ -1,6 +1,6 @@
 """A cat lures a mouse with cheese in rooms other than the Family Room, with real input.
 
-Production page, empty roster, isolated browser storage; nothing saved is used. Cheat Options "Unlock supported
+Production page, empty roster, isolated browser storage; nothing saved is used. Toy Case "Unlock supported
 toys" gives the Case its Cheese row; a Calico cat is adopted in the Adoption Center; Pet Manager satisfies its
 needs (a hungry cat eats the Cheese) and sets its Intelligence to 100: GoalLureMouse's filter (5425c0) wants more
 than 98, a Cheese in the room, and the mouse holes open (Scene > Mouse Holes Closed off, Shell +3ef clear).

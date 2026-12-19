@@ -1,19 +1,13 @@
-# Cheat Options
+# Toy Case
 
-Choose **Unlock Supported Toys** to put every supported toy in your Carrying Case.
+Open **Tools > Toy Case...** and choose a toy from the list.
 
-## Petz
+- **Unlock** puts the toy in your Carrying Case.
+- **Lock** hides the toy from the Case and its search results. Any copy in the room stays there.
+- **Unlock Supported Toys** unlocks all available toys at once, including the ones you locked.
 
-To bring a pet back, open **File > File Manager**. Under **Petz**, open **Runaway** or **Returned**, select the pet and choose **Move to Petz**. The pet returns to the Case with neglect reset.
+The game saves these choices. You can even lock the toys you started with.
 
-**Neglect...** in File Manager makes the selected pet run away. The game asks you to confirm first. To clear a pet's neglect instead, use **Tools > Pet Manager > Reset Neglect**.
+If a toy says **Off in File Manager**, open **File > File Manager > Toyz** and turn it on. Back in Toy Case, click **Refresh** to update the list.
 
-Use **Pet Manager** to change health, needs, growth or personality. To set how many pets can be out at once, choose **General Options > Gameplay**.
-
-## Play Scenes
-
-Use Go To for travel rooms. Choose weather and time of day in the Scene menu.
-
-Choose **Scene > Room Items...** to bring in one of the current Play Scene's own items.
-
-To call a Host or send a visitor home, open **Hosts Options** in the Options menu.
+For a room's own items, use **Scene > Room Items...**.

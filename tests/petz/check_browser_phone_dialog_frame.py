@@ -10,7 +10,7 @@ reports a coarse pointer there, as a phone does, so the touch bar shows before a
 At every size, each of these is opened from the menu bar:
 - the original dialogs the port draws: General Options (128, reflowed), How To Order (2000) and Startup Screens (2006)
   (reflowed Intro pages), About Area (190) and About (129) (fitted as a whole);
-- the port's panels: Sound, Cheat, Hosts and Debug Options, Voice Commands, Mods, Pet Manager,
+- the port's panels: Sound, Hosts and Debug Options, Voice Commands, Mods, Pet Manager, Toy Case,
   File > File Manager and Help > Licence.
 For each: its rectangle (getBoundingClientRect) lies inside the frame; its title bar and close button, where it has
 them, are inside the frame and on top; its scroll box, when the content is taller, is inside the frame and at its top
@@ -70,7 +70,7 @@ CLOSE = '.nd-close'
 CASES = [
     ('general-options', 'Options', 'General Options...', '[data-native-dialog-id="128"]', '[data-native-control-id="9"]', '[data-native-control-id="2"]'),
     ('sound-options', 'Options', 'Sound Options...', PANEL.format('sound'), None, CLOSE),
-    ('cheat-options', 'Options', 'Cheat Options...', PANEL.format('cheat'), None, CLOSE),
+    ('toy-case', 'Tools', 'Toy Case...', PANEL.format('cheat'), None, CLOSE),
     ('pet-manager', 'Tools', 'Pet Manager...', PANEL.format('pet-manager'), None, CLOSE),
     ('hosts-options', 'Options', 'Hosts Options...', PANEL.format('hosts'), None, CLOSE),
     ('debug-options', 'Options', 'Debug Options...', PANEL.format('debug'), None, CLOSE),

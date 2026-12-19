@@ -2,11 +2,11 @@
 General Options groups and browser controls stay inside one window, with a
 shared horizontal footer below the content, at a desktop viewport; at a small
 one (phone mode) they are one tidy scrollable column with the footer below.
-Sound, Debug, Cheat and Voice panels retain their classic frame and controls.
-Every window with a Help button (Keybind, Behavior and Cheat Options, Tools > Pet Manager..., Breed... and Editor...) has it
+Sound, Debug, Toy Case and Voice panels retain their classic frame and controls.
+Every window with a Help button (Keybind and Behavior Options, Tools > Pet Manager..., Toy Case..., Breed... and Editor...) has it
 on a row of buttons the window already has, never on a row of its own: Help adds no height and the window does not
 scroll; the row's buttons keep the classic size, a footer its spacing, and a Refresh row has Refresh at its left and
-Help at its right end. Cheat Options is measured on each of its tabs.
+Help at its right end.
 --runtime main pins the main thread; default uses the worker runtime.
 """
 import argparse
@@ -18,7 +18,7 @@ import threading
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu, open_general, control, DIALOG
+from tests.petz.check_browser_native_options import start, menu, open_general, open_toy_case, control, DIALOG
 from tests.petz.native_application_context import application_worker
 from tests.petz.native_dialog_geometry import check_dialog_geometry
 
@@ -213,8 +213,9 @@ def run(browser, origin, runtime):
         page.set_viewport_size({'width': 1200, 'height': 900})
         control(page, 2).click(); dialog.wait_for(state='detached', timeout=60000)
 
-        for kind, item in (('sound', '^Sound Options'), ('debug', '^Debug Options'), ('cheat', '^Cheat Options'), ('voice', '^Voice Commands')):
-            menu(page, item)
+        for kind, open_window in (('sound', lambda: menu(page, '^Sound Options')), ('debug', lambda: menu(page, '^Debug Options')),
+                                  ('cheat', lambda: open_toy_case(page)), ('voice', lambda: menu(page, '^Voice Commands'))):
+            open_window()
             node = page.locator(f'[data-browser-options="{kind}"]')
             node.wait_for(state='visible', timeout=60000)
             expected = ['OK', 'Cancel', 'Help'] if kind == 'sound' else ['Close', 'Help']
@@ -232,8 +233,7 @@ def run(browser, origin, runtime):
             game_shot(page, f'{kind}-options-{runtime}.png')
             node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
         # The windows with a Help button, as each opens (Behavior Options is loaded once its Enable all is enabled,
-        # Mutation Options once its number boxes are); Cheat Options on each tab: the Help button adds no height to any
-        # of them.
+        # Mutation Options once its number boxes are). Help adds no height to any of them.
         def tools(item):
             page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
             page.get_by_role('menuitem', name=re.compile(item)).click()
@@ -244,7 +244,7 @@ def run(browser, origin, runtime):
         for kind, open_window, first in (('keybind', lambda: menu(page, '^Keybind Options'), 'OK'), ('behavior', lambda: menu(page, '^Behavior Options'), 'OK'),
                                          ('mutation', lambda: menu(page, '^Mutation Options'), 'OK'),
                                          ('hex', lambda: menu(page, '^Hex Options'), 'OK'), ('room-items', room_items, 'Refresh'),
-                                         ('cheat', lambda: menu(page, '^Cheat Options'), 'Refresh'), ('pet-manager', lambda: tools('^Pet Manager'), 'Refresh'),
+                                         ('cheat', lambda: open_toy_case(page), 'Refresh'), ('pet-manager', lambda: tools('^Pet Manager'), 'Refresh'),
                                          ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Editor'), 'Refresh')):
             open_window(); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000)
             if kind == 'behavior':

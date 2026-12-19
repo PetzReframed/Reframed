@@ -4,7 +4,7 @@ Production page, empty roster, isolated browser storage, the Back Yard. Hosts
 Options is set to "No hosts" for the Back Yard and General Options to Mouse
 Holes Closed: the host pet walks over the toys and takes the presses meant
 for them, and a Mouse that runs into the Vase pushes it away. The
-Cheat Options "Unlock supported toys" button supplies the Case rows. Real input
+Toy Case "Unlock supported toys" button supplies the Case rows. Real input
 only: Case presses, drags, releases and the Back Yard's own Watering Can. Growth
 uses the original timers and randomness. Two phases, each short enough for the
 shared heavy lock:
@@ -39,7 +39,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker,wait_native
-from tests.petz.check_browser_native_options import start,menu,scene,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,menu,open_toy_case,scene,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 ROOT=Path(__file__).parents[2]
 OUT=ROOT/'local/vase-flowers'
@@ -188,7 +188,7 @@ def run(browser,origin,runtime,phase):
    back_yard();clear_case()
 
   if phase=='plant':
-   menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+   panel=open_toy_case(page)
    busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
    poll(busy);unlock_supported_toys(panel);poll(busy)
    assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()

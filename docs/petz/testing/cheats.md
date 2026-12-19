@@ -2,7 +2,7 @@
 
 [Documentation](../../README.md) | [Testing](README.md)
 
-These checks cover [Cheat Options](../interface/options-windows.md), [Pet Manager](../interface/tools-menu.md#pet-manager), the General Options pet limit,
+These checks cover [Toy Case](../interface/tools-menu.md#toy-case), [Pet Manager](../interface/tools-menu.md#pet-manager), the General Options pet limit,
 needs, growth, sex and neglect. They also cover the [Pregnancy tab](../interface/tools-menu.md#pregnancy)
 in Breed, the service's litter size controls, visitors in Hosts Options and the
 [Scene menu](../interface/scene-menu.md) controls for room items, weather and lighting.
@@ -70,7 +70,12 @@ not a complete browser birth or natural mating outcome.
 both passed on the actual page with isolated browser profiles and the pre-Circus
 catalog. In that catalog, the native Case expands from 8 to 82 entries; a repeated unlock adds none, and two fresh startups
 retain every path, selector and ID with original catalog ordering.
-Cheat Options shows the Toy Case group without a tab strip. The check verifies
+The browser scenario opens Tools > Toy Case, selects a locked toy, unlocks
+and locks it again and refreshes after both actions. It checks the selected
+label, the membership of the unlocked set and the displayed count before
+unlocking all supported toys. The inventory unit tests also cover startup
+with a locked starter toy, custom IDs, empty shelves and File Manager filters.
+The check verifies
 that Pet Manager actions, Neglect, Restore, Hosts, Room Items, Room Access and
 Pregnancy are absent.
 
@@ -108,7 +113,7 @@ the due-time action separately.
 - `tests/petz/browser-cheat-options.test.mjs`: every action has a distinct control
   key and exact arguments; a disabled key is refused inside the boundary.
 - `tests/petz/browser-cheat-panel.test.mjs` checks the groups, values, requests and
-  deployment keys in Cheat Options and Pet Manager. It also checks the selected pet on the Pregnancy tab
+  deployment keys in Toy Case and Pet Manager. It also checks the selected pet on the Pregnancy tab
   in Breed and the limit that prevents Speed Up Pregnancy from making a litter due.
 - `tests/petz/browser-breed-panel.test.mjs` covers switching tabs, refreshing and the
   deployment restrictions on the Pregnancy tab.
@@ -306,7 +311,7 @@ python -m tests.petz.check_browser_room_cheats --runtime main|worker --out <new 
 
 The browser check starts with the Petz 5 room set on both launches. It reads
 the native lighting controller, which restored rooms can omit when switching
-between day and night artwork. It opens Cheat Options to check that the old selectors
+between day and night artwork. It opens Toy Case to check that the old selectors
 are absent. It then uses Scene > Weather Effects and Scene > Day-Night Effects
 in an empty profile. It checks Back Yard rain, snow and Clear against the native
 makers and backdrop. Natural Weather restores the scheduler and can leave

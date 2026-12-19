@@ -106,8 +106,16 @@ def scene_effect(page, kind, mode):
     page.get_by_role('menuitemradio', name=label, exact=True).click()
 
 
+def open_toy_case(page):
+    page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
+    page.get_by_role('menuitem', name='Toy Case...', exact=True).click()
+    panel = page.locator('[data-browser-options="cheat"]')
+    tool_ready(panel)
+    return panel
+
+
 def unlock_supported_toys(panel, **click):
-    """Press the Toy Case action on an open Cheat Options panel."""
+    """Press Unlock Supported Toys on an open Toy Case panel."""
     panel.get_by_role('button', name='Unlock Supported Toys', exact=True).click(**click)
 
 

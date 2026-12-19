@@ -1,7 +1,7 @@
 """Real Case toy placement followed by an unforced Beach wave retirement.
 
 Bounded observation, never a random retry: missing geometry/capture reports
-incomplete. Public Cheat Options > Unlock supported toys supplies Case inventory
+incomplete. Public Toy Case > Unlock supported toys supplies Case inventory
 only; real Case pickup creates the selected toy. Green Shell checkpoint exclusion
 precedes capture by original Beach rules; only the native wave trace proves deletion. No actor, RNG, animation phase or native
 clock is assigned. Each --evidence-prefix is a new directory; reuse is refused.
@@ -16,7 +16,7 @@ import time
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_kitchen_interaction import POINT
 from tests.petz.check_browser_case_search import STATE as CASE
@@ -111,8 +111,7 @@ def run(browser, origin, runtime, evidence_dir, toy):
             point=native(page,POINT,[x,y]);page.mouse.move(point['x'],point['y'],steps=4);wait(2)
         # Reuse the public menu helper and the Case-search acceptance's real
         # unlock workflow. This changes availability, not native toy/wave state.
-        menu(page, '^Cheat Options')
-        panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+        panel=open_toy_case(page)
         busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy);unlock_supported_toys(panel);poll(busy)
         assert panel.locator('[role=alert]').inner_text()==''

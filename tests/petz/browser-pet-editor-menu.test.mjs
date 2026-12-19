@@ -21,9 +21,9 @@ function bar(uiConfiguration={},{tools=['breed','editor']}={}){
 }
 
 test('Pet Manager opens from Tools and respects its own and the original action restrictions',()=>{
- const tools=['breed','petManager','editor'];
+ const tools=['breed','petManager','cheat','editor'];
  const f=bar({},{tools}),rows=f.toolRows();
- assert.deepEqual(rows.map(row=>row.textContent),['Breed...','Pet Manager...','Editor...']);
+ assert.deepEqual(rows.map(row=>row.textContent),['Breed...','Pet Manager...','Toy Case...','Editor...']);
  assert.equal(rows[1].dataset.uiControl,'menu.tools.pet_manager');
  assert.equal(rows[1].dataset.uiCommand,'61230');
  rows[1].fire('click');

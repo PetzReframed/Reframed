@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,BUTTON,travel
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_held_toy_position import STATE as VIEW
@@ -58,7 +58,7 @@ def run(browser,origin,runtime,out):
         go('South Seas');first=state(True);save('unforced-theme',first=first)
         theme=first['theme'];assert first['canonical'] and first['roster']==0 and not first['forced'],first
         assert theme and theme['registered'] and theme['grabbable'] and theme['baskable'] and theme['saveable'],('sampled theme is not eligible; no reroll',first)
-        menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+        panel=open_toy_case(page)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         unlock_supported_toys(panel)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")

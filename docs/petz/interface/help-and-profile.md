@@ -274,7 +274,7 @@ hyphens; the page's first `# ` heading is the topic's title (its name, when it h
 | `behavior-options` | Behavior Options | its window's Help button |
 | `hex-options` | Hex Options | its window's Help button |
 | `mutation-options` | Mutation Options | its window's Help button |
-| `cheat-options` | Cheat Options | its window's Help button |
+| `cheat-options` | Toy Case | its window's Help button |
 | `breed-tool` | The Breed Tool | the Breed window's Help button |
 | `pet-manager` | Pet Manager | its window's Help button |
 | `pet-editor` | The Pet Editor | the Editor chooser's Help button |
@@ -328,22 +328,21 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 | `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Cancel | "Untick a goal and that kind of pet no longer starts it by itself." |
 | `hex-options` | [Options > Hex Options](options-windows.md#hex-options) | after Cancel | Where to add palette files and what changes for eyelid genes. |
 | `mutation-options` | [Options > Mutation Options](options-windows.md#mutation-options) | after Cancel | "Each number is the chance, for every kitten or puppy born, that this part may come out different from its parents. It counts for natural litters and for Tools > Breed." |
-| `cheat-options` | Options > Cheat Options ([its actions](menus.md#native-page-menus-go-to-and-options)) | after Close | The result of the last action. |
+| `cheat-options` | [Tools > Toy Case](tools-menu.md#toy-case) | after Close | The result of the last action. |
 | `pet-manager` | [Tools > Pet Manager](tools-menu.md#pet-manager) | after Close | "Use File > Save Petz to keep pet changes." |
 | `room-items` | [Scene > Room Items...](scene-menu.md#room-items) | after Close | The current room, item list and reason if an item is unavailable. |
 | `keybind-options` | [Options > Keybind Options](options-windows.md#options--keybind-options) | after Cancel | "Choose a single key for each control." |
 
 Help follows OK and Cancel, or Close for windows without a rollback.
-Breed, Pet Manager, the Editor chooser, Cheat Options and Room Items keep Refresh at the left end of the row.
+Breed, Pet Manager, the Editor chooser, Toy Case and Room Items keep Refresh at the left end of the row.
 Debug opens `debug-options`. Sound opens `sound-and-general-options` and Hosts opens `hosts-options`.
 Buttons are 23 pixels high and at least 75 pixels wide with 6-pixel gaps.
 
 The Breed page explains choosing parents, litter size, age, sex, family trees and managing an existing pregnancy.
 The chooser's page covers the pause, the copy and the template pet. Behavior Options explains goals and the
-reactions the game starts. Cheat Options covers unlocking toys and points to the pet actions in File Manager. Keybind Options explains keeping
+reactions the game starts. Toy Case covers locking and unlocking toys. Keybind Options explains keeping
 changes and Cancel.
-Hosts Options explains how to call a visitor and send one home. The Cheat Options page
-also holds the cheat notes the former single help page had, so that each window is explained in one place.
+Hosts Options explains how to call a visitor and send one home. The Toy Case page also explains how to enable a toy in File Manager.
 
 **How a page is opened.**
 
@@ -728,7 +727,7 @@ no page has, a shorter list on a later opening, a viewer without pages) and a su
 tests (`browser-breed-panel`, `browser-cheat-panel`, `browser-behavior-panel`, `browser-options-panels`) cover each
 window's one line, its Help button, the row it shares and the page it names. On the production page,
 `tests/petz/check_browser_classic_panels.py` measures every window with a Help button (Help on a row the window has,
-no height added, no scroll bar, the classic button size and gaps; Cheat Options with its Toy Case controls);
+no height added, no scroll bar, the classic button size and gaps; the Toy Case controls);
 `tests/petz/check_browser_breed_tool.py` presses the Breed window's Help: the help shows the page's title in its title
 band and its text from the top, above the window, which stays open; `tests/petz/check_browser_native_help_menu.py`
 checks the book, `<<` and `>>`, the Index and Find for the pages, and that a port page's title band and note have

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
 import {BrowserCheatRefusal,browserCheatSaid} from '../../web/petz/browser-cheat-options.js';
 import {TEST_PETS} from './test-pets.js';
-// Cheat Options and Pet Manager groups, per-action control keys and exact requests
+// Toy Case and Pet Manager groups, per-action control keys and exact requests
 // (browser-cheat-panel.js); the DOM double is the one of browser-options-panels.test.mjs.
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function dom(){
@@ -40,6 +40,24 @@ async function openPregnancy(f){
  tab.fire('click');await settle();assert.equal(tab.getAttribute('aria-selected'),'true');
 }
 
+test('Toy Case keeps the chosen toy, changes the action and forgets a removed selection',async()=>{
+ const f=fixture([]),items=[{id:'first',name:'First',unlocked:false},{id:'second',name:'Second',unlocked:true,off:true}];
+ f.cheats.snapshot=async()=>({ready:true,inventory:{ready:true,items,toys:{available:1,total:2}}});
+ f.cheats.apply=async command=>{f.calls.push(command);items[0].unlocked=!command.locked;return f.cheats.snapshot();};
+ await f.api.open('cheat');
+ const list=f.input('Toy');
+ assert.equal(f.button('Unlock').disabled,true);
+ assert.deepEqual(list.children.map(o=>o.textContent),['Choose A Toy','First (Locked)','Second (Off in File Manager)']);
+ f.choose('Toy','second');assert.equal(f.button('Lock').disabled,true);
+ f.choose('Toy','first');f.button('Unlock').fire('click');await settle();
+ assert.equal(list.value,'first');assert.equal(list.children[1].textContent,'First (Unlocked)');
+ f.button('Lock').fire('click');await settle();
+ assert.deepEqual(f.calls,[false,true].map(locked=>({action:'set-toy-lock',toyId:'first',locked})));
+ items.shift();f.button('Refresh').fire('click');await settle();
+ assert.equal(list.value,'');assert.equal(f.button('Unlock').disabled,true);
+ f.api.dispose();
+});
+
 test('the toy unlock action respects hidden and disabled controls without requiring tab navigation',async()=>{
  for(const policy of ['hidden','disabled']){
   const f=fixture([],{[policy]:[key('unlock_toys')]});await f.api.open('cheat');
@@ -50,7 +68,7 @@ test('the toy unlock action respects hidden and disabled controls without requir
  }
 });
 
-test('Cheat Options leaves room items, weather and time to Scene even after refreshing a supported room',async()=>{
+test('Toy Case leaves room items, weather and time to Scene even after refreshing a supported room',async()=>{
  const f=fixture([]),room={id:'backYard',name:'Back Yard',weather:{supported:true,enabled:true,mode:'rain'},time:{supported:true,mode:'night'}};
  f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{},room});
  await f.api.open('cheat');
@@ -59,7 +77,7 @@ test('Cheat Options leaves room items, weather and time to Scene even after refr
  assert.deepEqual(f.calls,[]);f.api.dispose();
 });
 
-test('Cheat Options shows only the Toy Case with no tabs or pet selectors',async()=>{
+test('Toy Case opens directly without tabs or pet selectors',async()=>{
  const f=fixture([row('a',maleCat.name,false)]);await f.api.open('cheat');
  assert.deepEqual(f.legends(),['Toy Case']);assert.ok(!f.container.querySelectorAll('button').some(b=>b.getAttribute('role')==='tab'));
  assert.ok(!f.input('Pet')&&!f.input('Pet That Left'));assert.equal(f.button('Unlock Supported Toys').disabled,false);

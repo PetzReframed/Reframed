@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu, scene_effect
+from tests.petz.check_browser_native_options import start, open_toy_case, scene_effect
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.native_application_context import native
@@ -28,7 +28,7 @@ def run(browser,origin,runtime,out):
     page.wait_for_timeout(100)
    raise AssertionError({'timedOut':value})
   def panel():
-   menu(page,'^Cheat Options');p=page.locator('[data-browser-options="cheat"]');p.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert p.get_by_role('tab',name='Rooms',exact=True).count()==0;return p
+   p=open_toy_case(page);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert p.get_by_role('tab',name='Rooms',exact=True).count()==0;return p
   p=panel()
   for label in ('Weather','Time Of Day'):
    assert p.get_by_label(label,exact=True).count()==0

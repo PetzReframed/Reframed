@@ -1,6 +1,6 @@
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {browserCheatControlKey,browserCheatWords} from './browser-cheat-options.js';
-// Tools > Pet Manager and Options > Cheat Options share the same action service.
+// Tools > Pet Manager and Tools > Toy Case share the same action service.
 // Each builds its own controls and selection from the latest game snapshot.
 export const buildBrowserPetManagerPanel=(p,tools)=>buildPanel(p,tools,true);
 export const buildBrowserCheatPanel=(p,tools)=>buildPanel(p,tools,false);
@@ -82,9 +82,29 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
  }
  function cheatControls(){
   const toys=section(t('cheats.toyCase')),inventorySummary=add(toys,node('p'));
-  act(toys,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false));
-  return ()=>{
+  const ready=()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false);
+  const gate=control('set-toy-lock');
+  let select,toggle;
+  const selected=()=>p.status?.inventory?.items?.find(item=>item.id===select.value);
+  if(!gate.hidden){
+   const row=line(toys);
+   select=combo(row,t('cheats.toy'),()=>ready()&&gate.allowed&&!!p.status.inventory?.items?.length);
+   Object.assign(select.parentElement.style,{display:'flex',gap:'6px',alignItems:'center',flex:'1 1 185px',minWidth:'0'});
+   Object.assign(select.style,{flex:'1',minWidth:'0'});
+   toggle=act(row,t('cheats.unlockToy'),'set-toy-lock',async()=>{
+    const item=selected();
+    show(await cheats.apply({action:'set-toy-lock',toyId:item.id,locked:item.unlocked}));
+   },()=>ready()&&!!selected()&&!selected().off);
+  }
+  act(toys,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),ready);
+  return reload=>{
    const {inventory}=p.status,toys=inventory?.toys;
+   if(select){
+    if(reload)options(select,[['',t('cheats.chooseToy')],...(inventory?.items??[]).map(item=>[
+     item.id,t(item.off?'cheats.offToy':item.unlocked?'cheats.unlockedToy':'cheats.lockedToy',{name:item.name}),
+    ])]);
+    toggle.textContent=t(selected()?.unlocked?'cheats.lockToy':'cheats.unlockToy');
+   }
    inventorySummary.textContent=Number.isInteger(toys?.available)&&Number.isInteger(toys?.total)?t('cheats.inventoryCount',{label:t('cheats.toys'),available:toys.available,total:toys.total}):'';
    if(inventory?.ready===false&&inventory.reason)inventorySummary.textContent=words(inventory,'reason');
   };

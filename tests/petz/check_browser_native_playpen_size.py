@@ -5,7 +5,7 @@ the port's code (a female cat and a male dog, tests/petz/built_pets.py) and relo
 room as the game and the page have it: the screen, the work area and the client (Shell +288, +29c, +2ac), the sizes of
 the stage's two drawing surfaces, the game window and its client on the page, the game area's styles and box, and the
 game's cursor position for one page point. Then it goes to the Playpen with Go To, lets both pets out of the Case
-there, unlocks the toys (Cheat Options) and drags the Chicken Treat Box out of the Case search to the lower right of
+there, unlocks the toys (Toy Case) and drags the Chicken Treat Box out of the Case search to the lower right of
 the stage. It resizes the browser window and reads the stage, the page's game area, the toy and the pets:
 - 1280 by 720: the stage is the page at one game pixel per CSS pixel, 1280 by 746 with a 1276 by 696 client, and the
   menu bar is the window's whole width;

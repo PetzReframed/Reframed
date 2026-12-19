@@ -19,10 +19,11 @@ the Intro) do not have it, and Oddballz has no Tools menu: the bar shows it only
 | --- | --- | --- |
 | Breed... | 61208 | The Breed window |
 | Pet Manager... | 61230 | Needs, growth, personality, health, pictures and records |
+| Toy Case... | 61202 | Lock or unlock toys in the Carrying Case |
 | Editor... | 61209 | The chooser of [the pet editor](pet-editor.md) |
 
 The menu is made in `web/shared/browser-application-menu-platform.js` (`BROWSER_BREED_COMMAND`,
-`BROWSER_PET_MANAGER_COMMAND`, `BROWSER_PET_EDITOR_COMMAND`). The page opens each window through the same request the Options windows use.
+`BROWSER_PET_MANAGER_COMMAND`, `BROWSER_TOY_CASE_COMMAND`, `BROWSER_PET_EDITOR_COMMAND`). The page opens each window through the same request the Options windows use.
 
 ## Pet Manager
 
@@ -30,6 +31,23 @@ Choose **Tools > Pet Manager...** and select a pet. [Pet actions](menus.md#nativ
 take effect immediately. The game keeps running. Use **File > Save Petz** to keep the changes.
 Pets in the Carrying Case can have their neglect reset without coming out. Use [File Manager](../../interface/local-files.md#file--file-manager)
 for **Neglect...** and **Move to Petz**.
+
+## Toy Case
+
+Choose **Tools > Toy Case...** and select a toy. The list shows its name and
+whether it is locked, unlocked or off in File Manager. **Lock** removes it
+from the Case shelves and search results. It leaves copies already in a
+room alone. **Unlock** offers it again. **Unlock Supported Toys** clears
+the locks on enabled toys and adds any missing ones to the Case.
+**Refresh** keeps the selection if the toy is still present.
+
+The game always supplies its starter toys at startup. To remember locks on
+those toys too, [the inventory](../../../web/petz/browser-cheat-inventory.js)
+stores one bit per toy ID in the **Case Toy Locks** option. The 1,875 bytes fit
+a single native option in the same checkpoint as the Case list. The
+[Case search](../../../web/petz/browser-case-search.js) filters the same rows for
+drawing, scrolling and pickup, even when the search button is hidden. The
+original Case list retains its ordering, thumbnail references and live toy IDs.
 
 ## The Breed window
 
@@ -300,10 +318,11 @@ A failed write first shows the game's own save-failed question, as any pet save 
 | `menu.tools` | The Tools menu. |
 | `menu.tools.breed`, `command.61208` | Breed... |
 | `menu.tools.pet_manager`, `command.61230` | Pet Manager... also respects `menu.options.cheat_options`, `command.61202` and each existing pet action key. |
+| `menu.tools.toy_case`, `command.61202` | Toy Case... also respects `menu.options.cheat_options` and its `unlock_toys` key. |
 | `menu.tools.editor`, `command.61209` | Editor... ([its other keys](pet-editor.md#deployment-keys)). |
 | `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant` | Breed... as well. The window took the place of these two Cheat Options buttons, so a deployment that named either key keeps the same restriction. Only the two exact keys count. |
 
-The Pregnancy tab requires access to Breed and Cheat Options. Its three actions keep the keys
+The Pregnancy tab requires access to Breed and the shared actions under `menu.options.cheat_options`. Its three actions keep the keys
 `finish_pregnancy`, `speed_up_pregnancy` and `stop_pregnancy` under `menu.options.cheat_options`.
 Hiding all three actions also hides the tab.
 
