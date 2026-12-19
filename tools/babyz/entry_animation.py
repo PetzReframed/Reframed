@@ -392,7 +392,8 @@ BATH_GROUPS = (
 # between states 3 and 25, so the house can use its groups (babyz/rooms.md#the-family-room-couch).
 PILLOW_METASCRIPTS = (577, 578)
 COUCH_METASCRIPTS = (*PILLOW_METASCRIPTS, 628, 630, 635, 66)
-COUCH_GROUPS = tuple(row for row in BATH_GROUPS if row[1] in (294, 535) or row[0] in ("bath-3-25-", "bath-25-3-"))
+REQUEST_GROUPS = tuple(row for row in BATH_GROUPS if row[1] == 294 or row[0] in ("bath-3-25-", "bath-25-3-"))
+COUCH_GROUPS = (*REQUEST_GROUPS, *(row for row in BATH_GROUPS if row[1] == 535))
 
 
 # The spoon's bite in a high chair: PossiblyChompDownOnFood pushes action 443, then 464 (VA 0x5a003d-0x5a0062). 443
@@ -1599,6 +1600,16 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         idle += couch
                                 # A baby held asleep lands on a pillow with the table's 431 then sleeps on its
                                 # tummy. An awake one sits with 577 and can react if the player moves the pillow.
+                                # A request to the player uses the same arms-up gesture as the bath and couch.
+                                # Standalone rooms with the walk need the postures on either side of it too.
+                                if "walk" in candidate["scripts"] and "347" in scripts:
+                                    requests = candidate.get("bathActions") or candidate.get("couchActions")
+                                    if not requests:
+                                        gesture, requests = table_groups(sources, master, {}, REQUEST_GROUPS,
+                                                                         cues=BATH_CUES)
+                                        idle += gesture
+                                    if requests:
+                                        variants["294"] = requests["294"]
                                 if (include_pillow and crib and "64" in sitting and {"46", "390"} <= variants.keys()
                                         and "vocalActions" in candidate):
                                     pillow_scripts = metascripts(sources, PILLOW_METASCRIPTS)

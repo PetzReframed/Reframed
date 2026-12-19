@@ -125,6 +125,24 @@ class InstalledCrawlTests(unittest.TestCase):
         master = ScpFile(self.module.get("SCP", "BABY"), specs)
         return [("BABY", master), ("CU", ScpFile(self.module.get("SCP", "CU"), specs))], master
 
+    def test_asking_to_be_picked_up_uses_one_copy_of_each_gesture_and_its_transitions(self):
+        from tools.babyz.entry_animation import BATH_CUES, REQUEST_GROUPS
+
+        sources, master = self.sources()
+        originals = chair_frames(sources, master, REQUEST_GROUPS, cues=BATH_CUES)
+        self.assertEqual(len(originals), 6)
+        expected = {f"{prefix}{i}": frame[0] for prefix, _, _, frames in originals for i, frame in enumerate(frames)}
+        for table, couch in ((False, False), (False, True), (True, True)):
+            with self.subTest(table=table, couch=couch):
+                entry = entry_animation(self.module, self.executable, 0, 0, pose_variant=0, include_held=True,
+                                        include_crib=True, include_table=table, include_couch=couch,
+                                        include_reach=True, include_crawl=True)
+                view = entry["candidates"][0]
+                self.assertEqual(view["scripts"]["variants"]["294"], [f"bath-294-{i}-" for i in range(4)])
+                self.assertIn("347", view["scripts"]["actions"])
+                frames = [(name, pose[0]) for name, pose in zip(view["heldIds"], view["heldFrames"]) if name in expected]
+                self.assertCountEqual(frames, expected.items())
+
     def test_the_nursery_and_house_share_the_book_and_instrument_landing_with_the_floor(self):
         from tools.babyz.entry_animation import held_motion_prefix
 
@@ -491,7 +509,7 @@ class InstalledCrawlTests(unittest.TestCase):
         prepared, form, numbers = self.live_view()
         # The page works out the glue ball, the paws, the spins' pivot balls, the belly the walk aims from and the two
         # balls of the pick-up. It carries each frame's records packed, 9 bytes for each of the 120 base balls.
-        self.assertEqual((len(numbers), len(form["frames"])), (2468, 2363))
+        self.assertEqual((len(numbers), len(form["frames"])), (2562, 2438))
         # A fresh baby can learn the grab during the visit. Its five groups are all on the page.
         sources, master = self.sources()
         grasps = {f"{prefix}{i}": str(frame[0])
