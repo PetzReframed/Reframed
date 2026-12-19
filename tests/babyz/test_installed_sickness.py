@@ -198,7 +198,9 @@ class InstalledSicknessTests(unittest.TestCase):
             # kind from 2 to 20 (Clothing::IsBeingWorn). It keeps the paint balls of a negative size up to one of size 0
             # (XBallz::GetPaintBallDiam), seventeen of them.
             (0x597cee, "mov", "eax, dword ptr [edx + 0x95468]"), (0x597cf7, "cmp", "dword ptr [ebp - 0x68], 0x11"),
-            (0x597d13, "cmp", "dword ptr [eax + 0x9547c], 2"), (0x597d5e, "cmp", "dword ptr [ebp - 0x38], 0x15"),
+            (0x597cfb, "jge", "0x597fb0"), (0x597d13, "cmp", "dword ptr [eax + 0x9547c], 2"),
+            (0x597d1a, "jge", "0x597d4c"), (0x597d47, "jmp", "0x598421"),
+            (0x597d5e, "cmp", "dword ptr [ebp - 0x38], 0x15"),
             (0x597d6a, "cmp", "dword ptr [ebp - 0x40], 1"), (0x597d70, "cmp", "dword ptr [ebp - 0x40], 0"),
             (0x597d94, "call", "0x440afb"), (0x597e0d, "call", "0x4891a1"),
             (0x597e17, "cmp", "dword ptr [ebp - 0x44], 0"), (0x597e21, "cmp", "dword ptr [ebp - 0x44], 0"),

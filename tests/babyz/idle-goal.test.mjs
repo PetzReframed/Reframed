@@ -3447,6 +3447,7 @@ test("the chicken pox sets no spots up over a garment but the diaper, and a jump
 // The biorhythms' block (HandleSickness) on a page with the poop: the stored brain values and the illness kept.
 function sickBaby(stored) {
   const state = poopState({status: 0, time: 0, countdown: 100_000, block: 0});
+  if (stored.visits !== undefined) state.visits = Number(stored.visits);
   return idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0], stored});
 }
 
@@ -3609,6 +3610,24 @@ test("the biorhythms' block makes an ill baby iller, moves its chicken pox on an
   assert.deepEqual(baby.sent("illness").at(-1), {sick: true, spots: "11111001000000000"});
   assert.deepEqual(baby.nodes["babyz-storage"].dataset, {energy: "57", brain3: "43", brain4: "10", brain5: "31",
     brain6: "24", sick: "1", spots: "11111000000000000"});
+});
+
+test("chicken pox waits for the second visit to set spots up but uses an existing list on either visit", () => {
+  const hidden = "0".repeat(17);
+  for (const visits of ["1", "2"]) {
+    const baby = sickBaby({visits, energy: "70", brain3: "0"});
+    baby.entered();
+    baby.words.push(4); // No hiccups.
+    baby.update();
+    assert.deepEqual(baby.words, []);
+    assert.deepEqual(baby.sent("illness"), visits === "1" ? [] : [{sick: false, spots: hidden}]);
+  }
+  const existing = sickBaby({visits: "1", energy: "70", brain6: "3", spots: hidden});
+  existing.entered();
+  existing.words.push(8, 4); // Level 4 shows spot 2. No hiccups.
+  existing.update();
+  assert.deepEqual(existing.words, []);
+  assert.deepEqual(existing.sent("illness").at(-1), {sick: false, spots: "00100000000000000"});
 });
 
 test("the biorhythms' block sets a healthy baby's spots up without a draw and gives it no sickness", () => {

@@ -324,8 +324,7 @@ export function chickenPoxSpots(level, spots, kinds, rand15) {
   // before they are set up, and `kinds` holds the kinds of the garments the baby wears. Returns the spots, or null
   // where the routine returns before it keeps the level. The set-up runs while fewer than 17 sizes are kept and starts
   // with every spot hidden (0x597cee-0x597fab). It returns without one over a garment of any kind from 2 to 20
-  // (Clothing::IsBeingWorn, VA 0x440afb, 0x597d4c-0x597dcd), and until the baby's second load, while the load count
-  // at PetzInfo + 0x9547c is below 2 (0x597d13), which the page does not count.
+  // (Clothing::IsBeingWorn, VA 0x440afb, 0x597d4c-0x597dcd). The caller checks the visit count before setup.
   if (!spots) {
     if (kinds.some(kind => kind >= 2 && kind <= 20)) return null;
     spots = "0".repeat(17);
@@ -3577,6 +3576,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     onFeeding?.("illness", {...baby.illness});
   }
   function poxLevel(level) {
+    // Only setup waits for the second visit (0x597cfb–0x597d47). A shorter save can lack a visit count.
+    if (!baby.illness.spots && stored?.visits !== undefined && baby.visits < 2) return false;
     // SetChickenPoxLevel over the garments the baby wears, which live-models.mjs answers. A page that does not draw
     // the baby live knows only whether it wears its diaper. Answers whether the level is kept.
     const worn = clothes();
