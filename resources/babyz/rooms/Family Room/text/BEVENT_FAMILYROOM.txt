@@ -1,0 +1,3 @@
+Click on the Fireplace switch to warm up your Petz.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	100	0
+Catz especially love to curl up in the Family Room.	X	0	0	2	0	-1	-1	-1	-1	-1	-1	0	1	100	0
+Lure a mouse out of its hole with the Cheese.	X	0	0	2	0	-1	-1	-1	-1	-1	-1	0	1	100	0

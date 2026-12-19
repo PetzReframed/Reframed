@@ -1,0 +1,92 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Area/Playroom.env",
+  "origin": "installation",
+  "size": 1602202,
+  "sha256": "72d47b48bcdc8e5cd9b39c140977c075581767e4c934a633e867f11c0ac53771",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 28672,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 45056,
+        "size": 1478656,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1523712,
+        "size": 8192,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1531904,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 45056,
+      "size": 1478328
+    },
+    "sha256": {
+      "pe/headers.bin": "5df6bd10652242c881d376bee22e2e1508a15642c7f977c9fda9d0a7e06975d3",
+      "pe/.text.bin": "79ef0bf987b972a7504a55edfefaa354f2a563f8af862a008fa7fdd71b1957da",
+      "pe/.rdata.bin": "0a457db2d22af97ee37b1fad2e8527c05cadd54886a797e8fb5ecf28a31645d3",
+      "pe/.data.bin": "dabee714edacb0703c624224a2eba0f9a37317af0e5b2512d3742d32263fe1e6",
+      "pe/.reloc.bin": "02001427cb923671d94a3c09195891d3684d6e991b8e4d396435952f8c3ad0c4",
+      "pe/debug.bin": "fc8eb55a49aadb8e7f2df9ef6af0aa77d8ca92a5f890abc95ee49b884681237f"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "ICON_PLAYROOM", "language": 1033, "codepage": 0, "rva": 47856, "size": 1776, "sha256": "a2d1a4322ace971ec9704cbd922f3d77b94b3bfe004d25773ba1524e29700270", "kind": "bitmaps", "file": "bitmaps/ICON_PLAYROOM.jxl", "picture": {"sha256": "a2d1a4322ace971ec9704cbd922f3d77b94b3bfe004d25773ba1524e29700270", "size": 1776, "width": 25, "height": 25, "bits": 8, "head": "424df00600000000000032040000280000001900000019000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
+    {"type": "BMP", "name": "PLAYROOM", "language": 1033, "codepage": 0, "rva": 49632, "size": 787510, "sha256": "54be3dab6475f4e46ae38b2112198de3ffb152fb9cfe2d9306eba63552134f5f", "kind": "bitmaps", "file": "bitmaps/PLAYROOM.jxl", "picture": {"sha256": "54be3dab6475f4e46ae38b2112198de3ffb152fb9cfe2d9306eba63552134f5f", "size": 787510, "width": 1024, "height": 768, "bits": 8, "head": "424d36040c000000000036040000280000000004000000030000010008000000000000000c00120b0000120b00000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLH", "name": "PLAYROOM_CLOSET", "language": 1033, "codepage": 0, "rva": 837144, "size": 92, "sha256": "e826dcd4c2faec3405b330e1bdd74397ca47cfb2b2fb72fc575d3815534ec59b", "kind": "filmstrips", "file": "filmstrips/PLAYROOM_CLOSET.flh"},
+    {"type": "FLH", "name": "PLAYROOM_CLOSET_BUTTONS", "language": 1033, "codepage": 0, "rva": 837240, "size": 172, "sha256": "867baf1de550c92d916fc44d77dba7f79a63ea5801efab09ae191c01a69adb56", "kind": "filmstrips", "file": "filmstrips/PLAYROOM_CLOSET_BUTTONS.flh"},
+    {"type": "FLH", "name": "PLAYROOM_STATIC_WINDOW", "language": 1033, "codepage": 0, "rva": 837416, "size": 52, "sha256": "2d5886be1e51744ec7f8a0492d8ad57126a50009df4e9287c6cbbe09b7bc9873", "kind": "filmstrips", "file": "filmstrips/PLAYROOM_STATIC_WINDOW.flh"},
+    {"type": "FLH", "name": "PLAYROOM_WIND", "language": 1033, "codepage": 0, "rva": 837472, "size": 92, "sha256": "4a49d6572e8660f0ec86140704c02976ba5ce2e3f94fbd0ca2c84a4aaa7e626f", "kind": "filmstrips", "file": "filmstrips/PLAYROOM_WIND.flh"},
+    {"type": "FLM", "name": "PLAYROOM_CLOSET", "language": 1033, "codepage": 0, "rva": 837568, "size": 102024, "sha256": "519a5b26f0c6aeb26fec27c0cf1b34b4771f43521a1b01437aabe8dbb4167466", "kind": "filmstrips", "file": "filmstrips/PLAYROOM_CLOSET.jxl", "note": {"frames": "filmstrips/PLAYROOM_CLOSET.flh", "palette": "game"}, "picture": {"sha256": "920b651c5392eba94f9ab4e22a8e3200004e9fe8c4a8eeefa521ffa3d23ad719", "size": 107638, "width": 288, "height": 370, "bits": 8, "head": "424d76a401000000000036040000280000002001000072010000010008000000000040a0010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "PLAYROOM_CLOSET_BUTTONS", "language": 1033, "codepage": 0, "rva": 939592, "size": 2304, "sha256": "04197bd54db1228444407c1c3600bf85a6de7357c7598072698822d451f9ddaa", "kind": "filmstrips", "file": "filmstrips/PLAYROOM_CLOSET_BUTTONS.jxl", "note": {"frames": "filmstrips/PLAYROOM_CLOSET_BUTTONS.flh", "palette": "game"}, "picture": {"sha256": "295c1f53e69899cdc06ff91674624678eff7c6871e46095c1e65f12df10edefc", "size": 3382, "width": 24, "height": 96, "bits": 8, "head": "424d360d0000000000003604000028000000180000006000000001000800000000000009000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "PLAYROOM_STATIC_WINDOW", "language": 1033, "codepage": 0, "rva": 941896, "size": 72000, "sha256": "eb1dfbe60621822e0f3f021408fc5b8166170e173a30aae1d430d4d6884a5477", "kind": "filmstrips", "file": "filmstrips/PLAYROOM_STATIC_WINDOW.jxl", "note": {"frames": "filmstrips/PLAYROOM_STATIC_WINDOW.flh", "palette": "game"}, "picture": {"sha256": "624b489cb55024f3921e8d20ae65b379ee5c6b41a76f11b903168d11e47d1214", "size": 73078, "width": 300, "height": 240, "bits": 8, "head": "424d761d01000000000036040000280000002c010000f000000001000800000000004019010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "PLAYROOM_WIND", "language": 1033, "codepage": 0, "rva": 1013896, "size": 76000, "sha256": "4dc414f52f8581904e08a44b4ef9a387d2ddf9eb64c030293185b01f3a2e8398", "kind": "filmstrips", "file": "filmstrips/PLAYROOM_WIND.jxl", "note": {"frames": "filmstrips/PLAYROOM_WIND.flh", "palette": "game"}, "picture": {"sha256": "f4d12819500cf9cff9cfc71644587c5c1e841f3eef8aa5ea8cdffe4993ca49b5", "size": 77078, "width": 152, "height": 500, "bits": 8, "head": "424d162d010000000000360400002800000098000000f40100000100080000000000e028010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50], "indices": [41797, 66]}},
+    {"type": "SRF", "name": "PLAYROOM", "language": 1033, "codepage": 0, "rva": 1089896, "size": 13324, "sha256": "f1ec59050e49b9c9b0a76add3c5bce2da6281eec67ac1b8f9ee139603873a709", "kind": "surface maps", "file": "surface maps/PLAYROOM.json"},
+    {"type": "TXT", "name": "BEVENT_PLAYROOM", "language": 1033, "codepage": 0, "rva": 1103224, "size": 210, "sha256": "f9f1f41644d27672e5743f806dad2cbf76328318a9f2c09c8ecf77ba71ff75cd", "kind": "text", "file": "text/BEVENT_PLAYROOM.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_PLAYROOM", "language": 1033, "codepage": 0, "rva": 1103440, "size": 12221, "sha256": "ddf770255916dee456a447335bfa1f5f53dc8698a476f29a43a0d7667ac51d36", "kind": "text", "file": "text/SOUNDS_AREA_PLAYROOM.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_PLAYROOM_WINDOW", "language": 1033, "codepage": 0, "rva": 1115664, "size": 1179, "sha256": "51781a4edcf708d35c9f1e6edfa1d8c245d266f2fb301cd5b5bcd8fd16924895", "kind": "text", "file": "text/SOUNDS_AREA_PLAYROOM_WINDOW.txt"},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRP03", "language": 1033, "codepage": 0, "rva": 1116848, "size": 13996, "sha256": "56bd37d2a7f955d5e67f9ba740e280bfafea50b4506224ef4c4de43f58154c14", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRP03.flac", "note": {"label": "plrm_birdschirp03"}, "sound": {"sha256": "56bd37d2a7f955d5e67f9ba740e280bfafea50b4506224ef4c4de43f58154c14", "size": 13996, "head": "52494646a436000057415645666d742010000000010001002256000044ac0000020010006461746180360000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRP18", "language": 1033, "codepage": 0, "rva": 1130848, "size": 21804, "sha256": "ea4b26023739f20cbe75323c3f9856ee9816bbb5a3ef277f999de6534abc00e5", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRP18.flac", "note": {"label": "plrm_birdschirp18"}, "sound": {"sha256": "ea4b26023739f20cbe75323c3f9856ee9816bbb5a3ef277f999de6534abc00e5", "size": 21804, "head": "524946462455000057415645666d742010000000010001002256000044ac0000020010006461746100550000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRP19", "language": 1033, "codepage": 0, "rva": 1152656, "size": 5420, "sha256": "72a5993fd40818846e9b4ed33d02a6b6da94cfc4d06d564ab2151217ab73272e", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRP19.flac", "note": {"label": "plrm_birdschirp19"}, "sound": {"sha256": "72a5993fd40818846e9b4ed33d02a6b6da94cfc4d06d564ab2151217ab73272e", "size": 5420, "head": "524946462415000057415645666d742010000000010001002256000044ac0000020010006461746100150000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRPING23", "language": 1033, "codepage": 0, "rva": 1158080, "size": 14124, "sha256": "27d7638555584117ad60da1a67f00a23f2e98ab85ccf208729aa5e08c2bbe250", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRPING23.flac", "note": {"label": "plrm_birdschirping23"}, "sound": {"sha256": "27d7638555584117ad60da1a67f00a23f2e98ab85ccf208729aa5e08c2bbe250", "size": 14124, "head": "524946462437000057415645666d742010000000010001002256000044ac0000020010006461746100370000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRPING24", "language": 1033, "codepage": 0, "rva": 1172208, "size": 41516, "sha256": "1605e40a7512c74ffde559f1b73a22ddfe36a6d08e64d4b9fe87a23371b5bb81", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRPING24.flac", "note": {"label": "plrm_birdschirping24"}, "sound": {"sha256": "1605e40a7512c74ffde559f1b73a22ddfe36a6d08e64d4b9fe87a23371b5bb81", "size": 41516, "head": "5249464624a2000057415645666d742010000000010001002256000044ac0000020010006461746100a20000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRPING25", "language": 1033, "codepage": 0, "rva": 1213728, "size": 51116, "sha256": "d9fbd94adf18681bffff6e5daab7f7f4c0cca2c60c7a21a2f17814b57cc74e48", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRPING25.flac", "note": {"label": "plrm_birdschirping25"}, "sound": {"sha256": "d9fbd94adf18681bffff6e5daab7f7f4c0cca2c60c7a21a2f17814b57cc74e48", "size": 51116, "head": "52494646a4c7000057415645666d742010000000010001002256000044ac0000020010006461746180c70000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRPING26", "language": 1033, "codepage": 0, "rva": 1264848, "size": 35372, "sha256": "8c52ef370d52cdbf68f5c29a49de9b555ee4a4871fc7892e48982aa5c5f65cc9", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRPING26.flac", "note": {"label": "plrm_birdschirping26"}, "sound": {"sha256": "8c52ef370d52cdbf68f5c29a49de9b555ee4a4871fc7892e48982aa5c5f65cc9", "size": 35372, "head": "52494646248a000057415645666d742010000000010001002256000044ac00000200100064617461008a0000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRPING27", "language": 1033, "codepage": 0, "rva": 1300224, "size": 40108, "sha256": "3038bd5e32a2dc70c204f3d6a28b82eabfad12eeabb47e5cfc5734f14c3bd11f", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRPING27.flac", "note": {"label": "plrm_birdschirping27"}, "sound": {"sha256": "3038bd5e32a2dc70c204f3d6a28b82eabfad12eeabb47e5cfc5734f14c3bd11f", "size": 40108, "head": "52494646a49c000057415645666d742010000000010001002256000044ac00000200100064617461809c0000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRPING28", "language": 1033, "codepage": 0, "rva": 1340336, "size": 20034, "sha256": "50166bf569c13ea296194fc76e773d8bca41a796aab6671be09691ebb7a52330", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRPING28.flac", "note": {"label": "plrm_birdschirping28"}, "sound": {"sha256": "50166bf569c13ea296194fc76e773d8bca41a796aab6671be09691ebb7a52330", "size": 20034, "head": "524946463a4e000057415645666d742010000000010001002256000044ac00000200100064617461164e0000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRPING29", "language": 1033, "codepage": 0, "rva": 1360376, "size": 23084, "sha256": "de4b02b0c2f66d62eae349359315e52459140a26a09c21b7f2a0a9aee120b665", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRPING29.flac", "note": {"label": "plrm_birdschirping29"}, "sound": {"sha256": "de4b02b0c2f66d62eae349359315e52459140a26a09c21b7f2a0a9aee120b665", "size": 23084, "head": "52494646245a000057415645666d742010000000010001002256000044ac00000200100064617461005a0000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRPING30", "language": 1033, "codepage": 0, "rva": 1383464, "size": 26480, "sha256": "367c2c21dcce2aa053faa9c401ccada5ea80934d50862ce91d6b5791bfd5972f", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRPING30.flac", "note": {"label": "plrm_birdschirping30"}, "sound": {"sha256": "367c2c21dcce2aa053faa9c401ccada5ea80934d50862ce91d6b5791bfd5972f", "size": 26480, "head": "524946466867000057415645666d742010000000010001002256000044ac0000020010006461746144670000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRPING31", "language": 1033, "codepage": 0, "rva": 1409944, "size": 28972, "sha256": "e4781a99e907bb187350825d70bd761b01d291eb59b979eb59f04b37e9746b72", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRPING31.flac", "note": {"label": "plrm_birdschirping31"}, "sound": {"sha256": "e4781a99e907bb187350825d70bd761b01d291eb59b979eb59f04b37e9746b72", "size": 28972, "head": "524946462471000057415645666d742010000000010001002256000044ac0000020010006461746100710000"}},
+    {"type": "WAV", "name": "PLRM_BIRDSCHIRPING32", "language": 1033, "codepage": 0, "rva": 1438920, "size": 48372, "sha256": "46f384be071eb39e0c69515d1085e81a2ac352b78cdc5145da103facd3575579", "kind": "sounds", "file": "sounds/PLRM_BIRDSCHIRPING32.flac", "note": {"label": "plrm_birdschirping32"}, "sound": {"sha256": "46f384be071eb39e0c69515d1085e81a2ac352b78cdc5145da103facd3575579", "size": 48372, "head": "52494646ecbc000057415645666d742010000000010001002256000044ac00000200100064617461c8bc0000"}},
+    {"type": "WAV", "name": "PLRM_WINDOWCLOSE", "language": 1033, "codepage": 0, "rva": 1487296, "size": 20026, "sha256": "f33fbf8c6fe6b1981e6feff1248e1ce997f39716abbaccdfdb0bf315e7ccce5f", "kind": "sounds", "file": "sounds/PLRM_WINDOWCLOSE.flac", "note": {"label": "plrm_windowclose"}, "sound": {"sha256": "f33fbf8c6fe6b1981e6feff1248e1ce997f39716abbaccdfdb0bf315e7ccce5f", "size": 20026, "head": "52494646324e000057415645666d742010000000010001002256000044ac000002001000646174610e4e0000"}},
+    {"type": "WAV", "name": "PLRM_WINDOWOPEN", "language": 1033, "codepage": 0, "rva": 1507328, "size": 15892, "sha256": "06a91dd83a546d0efea692ebaa905579f681e6d780bbe4dc73182a072e711a93", "kind": "sounds", "file": "sounds/PLRM_WINDOWOPEN.flac", "note": {"label": "plrm_windowopen"}, "sound": {"sha256": "06a91dd83a546d0efea692ebaa905579f681e6d780bbe4dc73182a072e711a93", "size": 15892, "head": "524946460c3e000057415645666d742010000000010001002256000044ac00000200100064617461e83d0000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1523224, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1523304, "size": 80, "sha256": "9c6357e8b45e8fc636ee32b5c29b194013e7375f1edb5088e210c0694ccf9775", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 47776, "size": 76, "sha256": "607a6d787154efc9f59610fd4a7c62b2365b954a50c296b766b1449183b12d08", "kind": "load info", "file": "load info.json"}
+  ]
+}

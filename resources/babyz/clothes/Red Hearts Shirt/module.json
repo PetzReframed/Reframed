@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Hearts Shirt.clo",
+  "origin": "installation",
+  "size": 165026,
+  "sha256": "4af2187145fe7a615ef25844b792d29e325eee40400292d5db53153e78917f03",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 77824,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 110592,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 114688,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 74656
+    },
+    "sha256": {
+      "pe/headers.bin": "daa24ea217af72250ff3da2bae19a38b6991248e2f0dc6e5769107f8663b9e46",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "e7f8c7421e1cbf6742d9a5ebca1de8cbd240ee0e71300734d253d011bdad91cf",
+      "pe/.data.bin": "2bd69891b4eb904b98660b83ab9f92f786d0000824a7d6f534a5a70f5f065176",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "7c0d1acbfeb8775f4ce2a206e2a3a22fe76dc932a1b93c69ddf928103ee4e0a9"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_SHIRTHEARTS", "language": 1033, "codepage": 0, "rva": 33696, "size": 916, "sha256": "4ee1c8546f28d6c4a55e3c320414ca87735024d09a8a66102bc7a6e621189155", "kind": "lnz", "file": "lnz/CLOT_SHIRTHEARTS.clz"},
+    {"type": "FLH", "name": "CLOT_SHIRTHEARTS", "language": 1033, "codepage": 0, "rva": 34616, "size": 412, "sha256": "db91667be73798b59ae66629c3fdcdf3b83280b7ab539802ef9f37c4c74034c0", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTHEARTS.flh", "note": {"label": "Red Hearts Shirt"}},
+    {"type": "FLH", "name": "CLOT_SHIRTHEARTS_AWAY", "language": 1033, "codepage": 0, "rva": 35032, "size": 52, "sha256": "d3039ff0ba8ddfdc2fe27c4af698ae3e8b33328d725a21c61a07573c31d27234", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTHEARTS_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_SHIRTHEARTS", "language": 1033, "codepage": 0, "rva": 35088, "size": 64624, "sha256": "34cdb958f6494bb173c3abc750d27f2796965f71b0c5d1198be6bce31ef9aa58", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTHEARTS.jxl", "note": {"frames": "filmstrips/CLOT_SHIRTHEARTS.flh", "palette": "game", "label": "Red Hearts Shirt"}, "picture": {"sha256": "5a03096310c5a949278d8d06e509998fbe460882e1960a82756f70428dc9042c", "size": 68158, "width": 104, "height": 645, "bits": 8, "head": "424d3e0a0100000000003604000028000000680000008502000001000800000000000806010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CLOT_SHIRTHEARTS_AWAY", "language": 1033, "codepage": 0, "rva": 99712, "size": 7372, "sha256": "c4d2a3af7571bda18b0b9a4173fd4a4d0c0d5a71d45d15328c43676dfb3dd8db", "kind": "filmstrips", "file": "filmstrips/CLOT_SHIRTHEARTS_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_SHIRTHEARTS_AWAY.flh", "palette": "game"}, "picture": {"sha256": "6cdcc0d65d7c324598f9c9d275a38795b72d21a4f8c237e4d115f76feb4d30b0", "size": 8450, "width": 76, "height": 97, "bits": 8, "head": "424d022100000000000036040000280000004c000000610000000100080000000000cc1c000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_SHIRTHEARTS", "language": 1033, "codepage": 0, "rva": 107088, "size": 51, "sha256": "fc5e362d053b2d251e7dd8ee33246f0cf9e747ee71b8d2d62f3a0ff7160f92d9", "kind": "text", "file": "text/BEVENT_CLOT_SHIRTHEARTS.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_SHIRTHEARTS", "language": 1033, "codepage": 0, "rva": 107144, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_SHIRTHEARTS.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 107216, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 107296, "size": 128, "sha256": "686eddbc257821402635bb4de6d4b767c1785daab1c8951a32f3360485bc7b6c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "b17241d6a939ea66384e59fc8d216b1821e3a4cdc6259374aad0a1cbc9c0bc95", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Color Book.toy",
+  "origin": "installation",
+  "size": 3178588,
+  "sha256": "3f2c12ee13ae9bbce81e10ca99164a0f1d282b0c20893271bf38fa302d66d44e",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 3084288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 3117056,
+        "size": 12288,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 3129344,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 3084152
+    },
+    "sha256": {
+      "pe/headers.bin": "5a4364e641606e22b344da9b6a544c4cec8b90e6aa88ca96b90e04f8315efbcf",
+      "pe/.text.bin": "d7709b0e782913193c52c7511f8862d1d2c91e5351f4fe747e127866d0939b7f",
+      "pe/.rdata.bin": "cacc847bd26f3ae32cf2c1b9996d6bb3b30eb9932328912e15cec3637ab26775",
+      "pe/.data.bin": "f76d569a8540249795663a72dbf916fc52e7099dad69efc6407f18dc1a134344",
+      "pe/.reloc.bin": "8ebf78cd032a194bfc5cef245564cfc35584b5517867b8b3e7ff507239ee3f89",
+      "pe/debug.bin": "5b2a0267ad4d08b5547f0fee05a29a8a53202bae74c469b68badd7e575874483"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "PICBOOK_X2", "language": 1033, "codepage": 0, "rva": 34944, "size": 4052, "sha256": "0f9a922104bc70b6566a396d4fc38d5f8f76f34e70c6160d2c9a79a9360c3ca4", "kind": "filmstrips", "file": "filmstrips/PICBOOK_X2.flh", "note": {"label": "Color Book"}},
+    {"type": "FLH", "name": "PICBOOK_X2_AWAY", "language": 1033, "codepage": 0, "rva": 39000, "size": 172, "sha256": "904fb4b0b0f47c7ce2168449a3b63ecc37b9c289aec1ec964ef0031f4eaa0bd3", "kind": "filmstrips", "file": "filmstrips/PICBOOK_X2_AWAY.flh"},
+    {"type": "FLM", "name": "PICBOOK_X2", "language": 1033, "codepage": 0, "rva": 39176, "size": 2828228, "sha256": "4663944e2543600ee9686eff88ece17e7513bc65b2e38ec141556a031b43edf4", "kind": "filmstrips", "file": "filmstrips/PICBOOK_X2.jxl", "note": {"frames": "filmstrips/PICBOOK_X2.flh", "palette": "game", "label": "Color Book"}, "picture": {"sha256": "7fb34a5a0cb1c4f387dc5f2cdb5da1a5fa64167aaeef81f1bc219dd55a736300", "size": 3491530, "width": 252, "height": 13851, "bits": 8, "head": "424dca463500000000003604000028000000fc0000001b36000001000800000000009442350000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "PICBOOK_X2_AWAY", "language": 1033, "codepage": 0, "rva": 2867408, "size": 16588, "sha256": "8a677995bfd92685db656503507730618698db312097d39297f786345b8cb2fc", "kind": "filmstrips", "file": "filmstrips/PICBOOK_X2_AWAY.jxl", "note": {"frames": "filmstrips/PICBOOK_X2_AWAY.flh", "palette": "game"}, "picture": {"sha256": "3a3a34e19c401794d095b296b566ca0f75d6d437e2a5691cee739ba50e37f05f", "size": 18486, "width": 64, "height": 272, "bits": 8, "head": "424d36480000000000003604000028000000400000001001000001000800000000000044000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_PICBOOK_X2", "language": 1033, "codepage": 0, "rva": 2884000, "size": 92, "sha256": "f845a7160342d7a43c2fa68bd292d20cb9c6b4d2b24d98b975e33129fa3df28b", "kind": "text", "file": "text/BEVENT_PICBOOK_X2.txt"},
+    {"type": "TXT", "name": "SOUNDS_PICBOOK_X2", "language": 1033, "codepage": 0, "rva": 2884096, "size": 371, "sha256": "5940f80c23653da0d909764178accf05ec1b8371811d78ce9602556c26b5c5c4", "kind": "text", "file": "text/SOUNDS_PICBOOK_X2.txt"},
+    {"type": "TXT", "name": "VOICEREC_PICBOOK_X2", "language": 1033, "codepage": 0, "rva": 2884472, "size": 995, "sha256": "569c2fb1bf1b10f91e7e68d86537de98ff267f47a06a0e4f903e29faac9a3696", "kind": "text", "file": "text/VOICEREC_PICBOOK_X2.txt"},
+    {"type": "WAV", "name": "PBX2_BOOKOPEN1", "language": 1033, "codepage": 0, "rva": 2885472, "size": 17532, "sha256": "e9328d813291a6ca20cd27e6b596e9b157556167e23e59cf4527e6e4887a10c8", "kind": "sounds", "file": "sounds/PBX2_BOOKOPEN1.wav", "note": {"label": "pbx2_bookopen1"}},
+    {"type": "WAV", "name": "PBX2_BOOKOPEN2", "language": 1033, "codepage": 0, "rva": 2903008, "size": 13184, "sha256": "5392446c9a3dd1c2e503a7fdd624dc011fb58107a6bbf09a5eed772cb5bcb50a", "kind": "sounds", "file": "sounds/PBX2_BOOKOPEN2.wav", "note": {"label": "pbx2_bookopen2"}},
+    {"type": "WAV", "name": "PBX2_BOOKOPEN3", "language": 1033, "codepage": 0, "rva": 2916192, "size": 17000, "sha256": "93c9ad3de8c7a193e28851c89581da55573f886bd56437ba238edff9592aea10", "kind": "sounds", "file": "sounds/PBX2_BOOKOPEN3.wav", "note": {"label": "pbx2_bookopen3"}},
+    {"type": "WAV", "name": "PBX2_BOOKOPEN4", "language": 1033, "codepage": 0, "rva": 2933192, "size": 22528, "sha256": "583bb454154499a914cee279de1479d456c1664f621641c958425a19e71ff764", "kind": "sounds", "file": "sounds/PBX2_BOOKOPEN4.wav", "note": {"label": "pbx2_bookopen4"}},
+    {"type": "WAV", "name": "PBX2_BOOKOPEN5", "language": 1033, "codepage": 0, "rva": 2955720, "size": 16924, "sha256": "3c7bcd09761a0be1bce2838d028ac891bb67e14c2d99b9073082a49d4f394048", "kind": "sounds", "file": "sounds/PBX2_BOOKOPEN5.wav", "note": {"label": "pbx2_bookopen5"}},
+    {"type": "WAV", "name": "PBX2_BOOKOPEN6", "language": 1033, "codepage": 0, "rva": 2972648, "size": 15368, "sha256": "3548d5fbe78c19b9e830065d845b5a6ecbea1552b450e342a571359c9e4f799f", "kind": "sounds", "file": "sounds/PBX2_BOOKOPEN6.wav", "note": {"label": "pbx2_bookopen6"}},
+    {"type": "WAV", "name": "PBX2_BOOKOPEN7", "language": 1033, "codepage": 0, "rva": 2988016, "size": 18776, "sha256": "61e95244ac93db3e7d490b454c3d96f494c0fe554f6f7b3132cecff52dbb264d", "kind": "sounds", "file": "sounds/PBX2_BOOKOPEN7.wav", "note": {"label": "pbx2_bookopen7"}},
+    {"type": "WAV", "name": "PBX2_BOOKOPEN8", "language": 1033, "codepage": 0, "rva": 3006792, "size": 23564, "sha256": "b92f0312af37aaccb8082f2406ee206402e8ef6efcc7d2b065f45cb38e9e7b09", "kind": "sounds", "file": "sounds/PBX2_BOOKOPEN8.wav", "note": {"label": "pbx2_bookopen8"}},
+    {"type": "WAV", "name": "PBX2_BOOKOPEN9", "language": 1033, "codepage": 0, "rva": 3030360, "size": 16080, "sha256": "ae9fa2b39c324809895201b432f96fbfaf05305364a10134a920b1c3ada83ffd", "kind": "sounds", "file": "sounds/PBX2_BOOKOPEN9.wav", "note": {"label": "pbx2_bookopen9"}},
+    {"type": "WAV", "name": "PBX2_PAGETURN1", "language": 1033, "codepage": 0, "rva": 3046440, "size": 5424, "sha256": "0fae86ed79206c6c8ca2f5b9305a2d1b8204a5c8e62c276ff6bfa7e7ffa9aab7", "kind": "sounds", "file": "sounds/PBX2_PAGETURN1.wav", "note": {"label": "pbx2_pageturn1"}},
+    {"type": "WAV", "name": "PBX2_PAGETURN2", "language": 1033, "codepage": 0, "rva": 3051864, "size": 6260, "sha256": "2edc43be60c6d4eeaff1af4ef09902c323e0ff6bc25a389f9a696c7edc76284c", "kind": "sounds", "file": "sounds/PBX2_PAGETURN2.wav", "note": {"label": "pbx2_pageturn2"}},
+    {"type": "WAV", "name": "PBX2_PAGETURN3", "language": 1033, "codepage": 0, "rva": 3058128, "size": 13372, "sha256": "91c5fccb46515a542ee23a7028258a4ffeee2d72c7981647ebff6bf4002cd473", "kind": "sounds", "file": "sounds/PBX2_PAGETURN3.wav", "note": {"label": "pbx2_pageturn3"}},
+    {"type": "WAV", "name": "PBX2_PAGETURN4", "language": 1033, "codepage": 0, "rva": 3071504, "size": 10240, "sha256": "5805e3bd607dd1ae25cd328d2ac0ebddf8a7a0b383546a5ea39f545ea0ed22dc", "kind": "sounds", "file": "sounds/PBX2_PAGETURN4.wav", "note": {"label": "pbx2_pageturn4"}},
+    {"type": "WAV", "name": "PBX2_PAGETURN5", "language": 1033, "codepage": 0, "rva": 3081744, "size": 8704, "sha256": "ec18c61263e75a258eca8dbc28b9f9fe370f827180cd64d37750f70893a2f593", "kind": "sounds", "file": "sounds/PBX2_PAGETURN5.wav", "note": {"label": "pbx2_pageturn5"}},
+    {"type": "WAV", "name": "PBX2_PAGETURN6", "language": 1033, "codepage": 0, "rva": 3090448, "size": 13804, "sha256": "973ce49f1665a15a5fa4554a9e8cabec8df2b92adc11a56ae024298ee7415c10", "kind": "sounds", "file": "sounds/PBX2_PAGETURN6.wav", "note": {"label": "pbx2_pageturn6"}},
+    {"type": "WAV", "name": "PBX2_PAGETURN7", "language": 1033, "codepage": 0, "rva": 3104256, "size": 12488, "sha256": "ad9b838c931685dfc9fd2c10fb4a654a254dbf89716db6dadb407435fc688bfc", "kind": "sounds", "file": "sounds/PBX2_PAGETURN7.wav", "note": {"label": "pbx2_pageturn7"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 3116744, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 3116824, "size": 92, "sha256": "5abbe4ea840a696d6b25d46873bfd739c4c59d16f6b71541607112887af670a9", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 34864, "size": 76, "sha256": "340d7f3e1a4be5af06b676c64e6e1e8cb18f4b34fcedd378857533495753e2e8", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,45 @@
+[Flat Clothing] ; TieDye Jumper
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Jumper
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\cottongreen3.bmp          0
+\art\AutoBuild\tiedye.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;(shirt short sleeve)
+4      	74     111     1      1       1         0       1
+94      74     86     1     -1       1         0       1
+95      74     86     1     -1       1         0       1
+10      74     86     1     -1       1         0       1
+11      74     86     1     -1       1         0       1
+;(sleeves)
+30      74     86     1     -1       1         0       1
+31      74     86     1     -1       1         0       1
+116     74     86     1     -1       1         0       0
+117     74     86     1     -1       1         0       0
+66      74     111     1     -2       1         0       1
+67      74     111     1     -2       1         0       1
+70      74     86     1     -1       1         0       1
+;pants (include diapers above)
+71      74     111     1     -2       1         0       1
+72      74     111     1      0       1         0       1
+0      	74     86     1     -1       1         0       1
+1      	74     86     1     -1       1         0       1
+;socks
+2       74     86     1     -1       1         0      0
+3       74     86     1     -1       1         0      0
+5       74     86     1     -1       10        0      0
+6       74     86     1     -1       10        0      0
+59      74     86     1     -1       1         0      0
+60      74     86     1     -1       1         0      0
+61      74     86     1     -1       1         0      0
+62      74     86     1     -1       1         0      0
+64      74     111     1      0       1         0      0
+65      74     111     1     -2       1         0      0
+102     74     86     1     -1       13        0      0
+103     74     86     1     -1       13        0      0
+104     74     86     1     -1       13        0      0
+105     74     86     1     -1       13        0      0
+106     74     86     1     -1       13        0      0
+107     74     86     1     -1       13        0      0
+end ; ballinfo

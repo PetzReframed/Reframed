@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Left Bubble Hip Pants.clo",
+  "origin": "installation",
+  "size": 107031,
+  "sha256": "b34142f447b9580f62a5bfacde0522bf08d60ade6a84c5451c1a7f0fb5e5ae5e",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 16384,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 49152,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 53248,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 12536
+    },
+    "sha256": {
+      "pe/headers.bin": "e07e5303887b4328cc4d1ac1d98d8c2669dcffee8f0300887a3e066e641be818",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "b9d627d7949275f26b005485620068427dcf29ac57342ad68fd7d61ed9aa243f",
+      "pe/.data.bin": "6eb2d71f890904dcfbead1966e6dff28ac62010b0658fb0562bad6c92cf0bbfd",
+      "pe/.reloc.bin": "a8c572d2bc463af8e3a42fd1ad77f2ac1f75ff4914605c860b1750f204da3e42",
+      "pe/debug.bin": "e7590c0cf8bd97469a2d1cd6d2e3a4afefdcce8518d745d2a65760531cbb3964"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Black Sunglasses/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Angel Headband/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_BUBBLEPANTSHIPLFT", "language": 1033, "codepage": 0, "rva": 33648, "size": 1221, "sha256": "95f47f67826f070c22eaff037feb3265c62699faa8027ee278fd4d234535ff10", "kind": "lnz", "file": "lnz/CLOT_BUBBLEPANTSHIPLFT.clz"},
+    {"type": "FLH", "name": "CLOT_BUBBLEPANTSHIPLFT_AWAY", "language": 1033, "codepage": 0, "rva": 34872, "size": 52, "sha256": "1c4cfea16a93f5964142aa266e9aec4b024be10e2bfe0becee980e97fa91c099", "kind": "filmstrips", "file": "filmstrips/CLOT_BUBBLEPANTSHIPLFT_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_BUBBLEPANTSHIPLFT_AWAY", "language": 1033, "codepage": 0, "rva": 34928, "size": 10000, "sha256": "a36c7dbb51b6441d370eb4d2f21ea97529a678faa2f653183c3a6931f2f943bd", "kind": "filmstrips", "file": "filmstrips/CLOT_BUBBLEPANTSHIPLFT_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_BUBBLEPANTSHIPLFT_AWAY.flh", "palette": "game"}, "picture": {"sha256": "9b627ef3a2388e7e6cb808ad93b886e9a15cbccf442adff81196eb45ed20542e", "size": 11078, "width": 80, "height": 125, "bits": 8, "head": "424d462b0000000000003604000028000000500000007d00000001000800000000001027000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_BUBBLEPANTSHIPLFT", "language": 1033, "codepage": 0, "rva": 44928, "size": 60, "sha256": "46e043ad42e80378e35e1c4fbbaa7fba5c8dd98f1e056dcb1258d31606805e21", "kind": "text", "file": "text/BEVENT_CLOT_BUBBLEPANTSHIPLFT.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_BUBBLEPANTSHIPLFT", "language": 1033, "codepage": 0, "rva": 44992, "size": 71, "sha256": "8a606d0cc09555c73108d85072a54dc1f26b9150e6ec624bf8af03ec387a38ae", "kind": "text", "file": "text/SOUNDS_CLOT_BUBBLEPANTSHIPLFT.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 45064, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 45144, "size": 160, "sha256": "d278215a1550f7d2a43d15e01c766f6994534d25d1f7503481ebe9b846050f76", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33568, "size": 76, "sha256": "930174b7b7e05a8a0693273daa6842944c150a8d03a4f05887dd05ec4a7931fe", "kind": "load info", "file": "load info.json"}
+  ]
+}

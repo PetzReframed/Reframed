@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Stars Party Hat.clo",
+  "origin": "installation",
+  "size": 111029,
+  "sha256": "7d08568c63434f4af064b4e073b873919fd0a057dfd75859af688ae4f9693a1b",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 53248,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 57344,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 18712
+    },
+    "sha256": {
+      "pe/headers.bin": "a33d11e73e6810efcaecd92f4dadfa7772f875a50257eb261f997f6663bda6aa",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "49e3d978631d997a7e4bec0e0659158c8010fed3af978ab6a6a1df8d660f37c7",
+      "pe/.data.bin": "26df295c049f5e611ff27a52c2022215042ce2f959b9b0ed3a92b7a46f6357ba",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "401fa5860a1881c33a7f6f5c8ac79077f1c4b33a107dc72499c53be1b75693a7"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATPARTYSTARS", "language": 1033, "codepage": 0, "rva": 33616, "size": 4499, "sha256": "d9b3df9a5bc2bfe0816330d424adf01aaa63c8925a823d658a7c583d16925d32", "kind": "lnz", "file": "lnz/CLOT_HATPARTYSTARS.clz"},
+    {"type": "FLH", "name": "CLOT_HATPARTYSTARS_AWAY", "language": 1033, "codepage": 0, "rva": 38120, "size": 212, "sha256": "b6fe473f55b2b363654f3a9199be579d0105b7d9c9b6056bce9d4a8ef5eeee06", "kind": "filmstrips", "file": "filmstrips/CLOT_HATPARTYSTARS_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HATPARTYSTARS_AWAY", "language": 1033, "codepage": 0, "rva": 38336, "size": 12796, "sha256": "5f57566d3d012e98f945e38d900d99edd15072f602ee9db3db1d714bff6e33a6", "kind": "filmstrips", "file": "filmstrips/CLOT_HATPARTYSTARS_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HATPARTYSTARS_AWAY.flh", "palette": "game"}, "picture": {"sha256": "a330f68ec299624f75ae314b5a5790e03b3b173f1a669ba3156cb50fed3a315d", "size": 14702, "width": 52, "height": 262, "bits": 8, "head": "424d6e390000000000003604000028000000340000000601000001000800000000003835000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATPARTYSTARS", "language": 1033, "codepage": 0, "rva": 51136, "size": 61, "sha256": "a870c1e4b99f3dfab1374b82d077ffd0dd9a5194dbc0d14124431ee433378c19", "kind": "text", "file": "text/BEVENT_CLOT_HATPARTYSTARS.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATPARTYSTARS", "language": 1033, "codepage": 0, "rva": 51200, "size": 67, "sha256": "3f1a17e721bf3108eb0e2a6cfc332092ef42fd42a0e502cf9962e078e41e47ba", "kind": "text", "file": "text/SOUNDS_CLOT_HATPARTYSTARS.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 51272, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 51352, "size": 128, "sha256": "973ae6518816a338bda9ee7529ef3dbfaadea1154fa3608985f3b05a52dad13d", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33536, "size": 76, "sha256": "2d185ebfbc76aafdce0de2f509fc138d719a028d3ee3fa1a870d89fdabd6146c", "kind": "load info", "file": "load info.json"}
+  ]
+}

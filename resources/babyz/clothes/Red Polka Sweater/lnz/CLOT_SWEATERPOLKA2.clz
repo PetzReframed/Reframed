@@ -1,0 +1,22 @@
+[Flat Clothing] ; PolkaDot2 Sweater		
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\longjohn.bmp             0
+\art\AutoBuild\Polkared.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;(shirt short sleeve)
+4      	222     215     1      1       1         0       1
+94      222     86     1     -1       1         0       1
+95      222     86     1     -1       1         0       1
+10      222     86     1     -1       1         0       1
+11      222     86     1     -1       1         0       1
+;(sleeves)
+30      222     86     1     -1       1         0       1
+31      222     86     1     -1       1         0       1
+116     222     86     1     -1       1         0       0
+117     222     86     1     -1       1         0       0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

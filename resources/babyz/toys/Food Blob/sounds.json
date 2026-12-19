@@ -1,0 +1,11 @@
+{
+ "FOODSPLAT1": {"file": "sounds/FOODSPLAT1.flac", "label": "foodsplat1", "format": "PCM 16-bit, 22050 Hz, mono, 0.055 s", "lists": {"Toyz/Food Blob.toy SOUNDS_FOODBLOB_X1": [3]}},
+ "FOODSPLAT2": {"file": "sounds/FOODSPLAT2.flac", "label": "foodsplat2", "format": "PCM 16-bit, 22050 Hz, mono, 0.072 s", "lists": {"Toyz/Food Blob.toy SOUNDS_FOODBLOB_X1": [4]}},
+ "FOODSPLAT3": {"file": "sounds/FOODSPLAT3.flac", "label": "foodsplat3", "format": "PCM 16-bit, 22050 Hz, mono, 0.079 s", "lists": {"Toyz/Food Blob.toy SOUNDS_FOODBLOB_X1": [5]}},
+ "FOODSPLAT4": {"file": "sounds/FOODSPLAT4.flac", "label": "foodsplat4", "format": "PCM 16-bit, 22050 Hz, mono, 0.092 s", "lists": {"Toyz/Food Blob.toy SOUNDS_FOODBLOB_X1": [6]}},
+ "FOODSPLAT5": {"file": "sounds/FOODSPLAT5.flac", "label": "foodsplat5", "format": "PCM 16-bit, 22050 Hz, mono, 0.059 s", "lists": {"Toyz/Food Blob.toy SOUNDS_FOODBLOB_X1": [7]}},
+ "FOODSPLAT6": {"file": "sounds/FOODSPLAT6.flac", "label": "foodsplat6", "format": "PCM 16-bit, 22050 Hz, mono, 0.081 s", "lists": {"Toyz/Food Blob.toy SOUNDS_FOODBLOB_X1": [8]}},
+ "GRAB1": {"file": "sounds/GRAB1.flac", "label": "grab1", "format": "PCM 8-bit, 22050 Hz, mono, 0.546 s", "lists": {"Toyz/Food Blob.toy SOUNDS_FOODBLOB_X1": [0]}},
+ "GRAB2": {"file": "sounds/GRAB2.flac", "label": "grab2", "format": "PCM 8-bit, 22050 Hz, mono, 0.362 s", "lists": {"Toyz/Food Blob.toy SOUNDS_FOODBLOB_X1": [1]}},
+ "GRAB3": {"file": "sounds/GRAB3.flac", "label": "grab3", "format": "PCM 8-bit, 11025 Hz, mono, 0.403 s", "lists": {"Toyz/Food Blob.toy SOUNDS_FOODBLOB_X1": [2]}}
+}

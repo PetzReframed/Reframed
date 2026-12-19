@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Tiger Jumper.clo",
+  "origin": "installation",
+  "size": 210078,
+  "sha256": "ef05ee06b1ab143577df9b05f06e08c0006244c97dfb7381a069c6bbb115f8bf",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 122880,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 155648,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 159744,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 119080
+    },
+    "sha256": {
+      "pe/headers.bin": "9bdd5b2d5255958110c7401b2ab1e7c70f949fa3b7f64287364f50e02d3806da",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "d36a40920bfeeee096fa84ccca8adce77050565ab659f7a1c3230cc11e4c6bbb",
+      "pe/.data.bin": "0226f6af1d4604f0c7af1a335a64cb9655ccdf6ce215aab38cd3a30637da2546",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "f0bade6d9ad3efe31e64ba197f6c657806958d091e668190ba0cb5408ef493d5"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_JUMPERTIGER", "language": 1033, "codepage": 0, "rva": 33696, "size": 2598, "sha256": "2d18a060338fd45f95a31975cddf5de1d39e3653a66d0d94465aa350707b4ac5", "kind": "lnz", "file": "lnz/CLOT_JUMPERTIGER.clz"},
+    {"type": "FLH", "name": "CLOT_JUMPERTIGER", "language": 1033, "codepage": 0, "rva": 36296, "size": 412, "sha256": "91e82ab3fc5773b4ba431d7f7e8b00bc32713d9de07616352a755f994c07a2d2", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERTIGER.flh", "note": {"label": "Tiger Jumper"}},
+    {"type": "FLH", "name": "CLOT_JUMPERTIGER_AWAY", "language": 1033, "codepage": 0, "rva": 36712, "size": 52, "sha256": "25e9d57329e35465ec4c1e5b0df64b10f0685a275b0b617de5c6cdf102e0eaf9", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERTIGER_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_JUMPERTIGER", "language": 1033, "codepage": 0, "rva": 36768, "size": 104672, "sha256": "4cdac2182531503b75c2662bd74c0f078d642dd712ad9395744dd9a2c1cd171f", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERTIGER.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERTIGER.flh", "palette": "game", "label": "Tiger Jumper"}, "picture": {"sha256": "80cdb27bc0123ff2a81fd219355b7367400fca965fa204e3110b3c277d49c698", "size": 113946, "width": 116, "height": 973, "bits": 8, "head": "424d1abd010000000000360400002800000074000000cd0300000100080000000000e4b8010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CLOT_JUMPERTIGER_AWAY", "language": 1033, "codepage": 0, "rva": 141440, "size": 10080, "sha256": "22428f76af25c594c6f25415b8b48e42cd43e7b7d93b692938c5675546748ecc", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERTIGER_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERTIGER_AWAY.flh", "palette": "game"}, "picture": {"sha256": "2dd7b46a3c0d81fc550575e56baeea0924848283022b670af2275c3c3bedce14", "size": 11158, "width": 80, "height": 126, "bits": 8, "head": "424d962b0000000000003604000028000000500000007e00000001000800000000006027000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_JUMPERTIGER", "language": 1033, "codepage": 0, "rva": 151520, "size": 59, "sha256": "47d96f6ad6ee04ffb25bd6fccff9a8d32b1984ad93021bd231ab5e854e4cc917", "kind": "text", "file": "text/BEVENT_CLOT_JUMPERTIGER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_JUMPERTIGER", "language": 1033, "codepage": 0, "rva": 151584, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_JUMPERTIGER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 151656, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 151736, "size": 112, "sha256": "b1538e24511116c0f25eb1f1a3dcab13978babd20ef20cef0fa16099fee6c708", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "9b7b4f0c5652e55867d3329f143656f983d6117ed62efbdc09a65333db4b791f", "kind": "load info", "file": "load info.json"}
+  ]
+}

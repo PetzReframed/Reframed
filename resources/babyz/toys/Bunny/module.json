@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Bunny.toy",
+  "origin": "installation",
+  "size": 103739,
+  "sha256": "f9bf68b512aafe5664365fac4a05a0e74af2ce6adba1454cfb3cbaad8c68257e",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 8800
+    },
+    "sha256": {
+      "pe/headers.bin": "25a8fe59e5349bd2f0cce2d798609eb77144d9b4171c7c1f55b557d0f5eda599",
+      "pe/.text.bin": "c78080af8c3435239aa6ad0d498cde55be51caed2402b417e97ea59978cda1a4",
+      "pe/.rdata.bin": "8b719d022bcd7592017a405ed4452265c48e551a7387df363937e5a690a8c905",
+      "pe/.data.bin": "cedf72e843c5a23b8ea61d42c20c37abb83c5a6be19b8991e52f3116b3f93ef1",
+      "pe/.reloc.bin": "cc53fa2a5321da40eb99cac350ab631ec82cf67729eeec598b4da591365140ae",
+      "pe/debug.bin": "4b83ea3ca296a4bda4ead305abeb5d342848b1f508bdaa1481887bd7211370e9"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "BUNNY_X1", "language": 1033, "codepage": 0, "rva": 33648, "size": 172, "sha256": "749169c04ca941aa30bb8a92977b84f94238824afaf400dac9f03868e092bcdd", "kind": "filmstrips", "file": "filmstrips/BUNNY_X1.flh", "note": {"label": "Bunny"}},
+    {"type": "FLH", "name": "BUNNY_X1_AWAY", "language": 1033, "codepage": 0, "rva": 33824, "size": 172, "sha256": "61e713b23ebee7f6d4330509cfcac7cac493687be4ef2484b14fd5f020a2c6df", "kind": "filmstrips", "file": "filmstrips/BUNNY_X1_AWAY.flh"},
+    {"type": "FLM", "name": "BUNNY_X1", "language": 1033, "codepage": 0, "rva": 34000, "size": 2904, "sha256": "e7a6e28753445f2563ddc98ae54c34e83c7606339210d7cdd06e20113ddd1263", "kind": "filmstrips", "file": "filmstrips/BUNNY_X1.jxl", "note": {"frames": "filmstrips/BUNNY_X1.flh", "palette": "game", "label": "Bunny"}, "picture": {"sha256": "80a805bf694bdae27724105ec8a371c70e1d3e3d8963567c6e37cbde9b6ffd5b", "size": 4138, "width": 20, "height": 153, "bits": 8, "head": "424d2a10000000000000360400002800000014000000990000000100080000000000f40b000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "BUNNY_X1_AWAY", "language": 1033, "codepage": 0, "rva": 36904, "size": 3280, "sha256": "9a9452bc828aaca709279096e4fd28a76d578e263c0767be46ece84f84495b6c", "kind": "filmstrips", "file": "filmstrips/BUNNY_X1_AWAY.jxl", "note": {"frames": "filmstrips/BUNNY_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "15891a8d98650ab015588f15063186239294bdd0094248a62d1b4b96e6e411f1", "size": 4358, "width": 20, "height": 164, "bits": 8, "head": "424d0611000000000000360400002800000014000000a40000000100080000000000d00c000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_BUNNY_X1", "language": 1033, "codepage": 0, "rva": 40184, "size": 44, "sha256": "07e0d936dedf09ec230b13b8dd73e0484e0651316e15b8ca4cb883ce3c40df3a", "kind": "text", "file": "text/BEVENT_BUNNY_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BUNNY_X1", "language": 1033, "codepage": 0, "rva": 40232, "size": 189, "sha256": "57d2c407042ef43537e4b2eff3ac98d5eace986ddfd6899d0d988d486ed12a60", "kind": "text", "file": "text/SOUNDS_BUNNY_X1.txt"},
+    {"type": "TXT", "name": "VOICEREC_BUNNY_X1", "language": 1033, "codepage": 0, "rva": 40424, "size": 989, "sha256": "3c0f7e6102905205057cbc0eb7fb46f97e13b2a19929894cd2fdceccb05d32ab", "kind": "text", "file": "text/VOICEREC_BUNNY_X1.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 41416, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 41496, "size": 68, "sha256": "aa0269c10ea8b8cc68904ccbd8dade021503028206605440d08c6a91311b18df", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33568, "size": 76, "sha256": "c8791c141da5ba4157b01d45e195ae9a87695c7aa9ff0e7e5074400b510f68dd", "kind": "load info", "file": "load info.json"}
+  ]
+}

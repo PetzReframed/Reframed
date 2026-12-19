@@ -1,0 +1,14 @@
+{
+  "template": "DIALOG",
+  "caption": "",
+  "x": 0,
+  "y": 0,
+  "width": 260,
+  "height": 260,
+  "style": "0x80800040",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": []
+}

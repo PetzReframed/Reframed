@@ -1,0 +1,20 @@
+{
+  "template": "DIALOG",
+  "caption": "Duplicate Name",
+  "x": 0,
+  "y": 0,
+  "width": 223,
+  "height": 100,
+  "style": "0x80C808C0",
+  "exStyle": "0x00000000",
+  "menu": null,
+  "class": null,
+  "font": {"size": 8, "face": "MS Sans Serif"},
+  "controls": [
+    {"id": 1128, "class": "Edit", "text": "", "x": 76, "y": 41, "width": 70, "height": 14, "style": "0x50810000", "exStyle": "0x00000000"},
+    {"id": 1, "class": "Button", "text": "OK", "x": 65, "y": 70, "width": 42, "height": 14, "style": "0x50010001", "exStyle": "0x00000000"},
+    {"id": 2, "class": "Button", "text": "Cancel", "x": 120, "y": 70, "width": 42, "height": 14, "style": "0x50010000", "exStyle": "0x00000000"},
+    {"id": 1127, "class": "Static", "text": "There is already a baby with the name \"%s\".", "x": 7, "y": 12, "width": 209, "height": 11, "style": "0x50020001", "exStyle": "0x00000000"},
+    {"id": 1129, "class": "Static", "text": "Please choose another name.", "x": 4, "y": 25, "width": 209, "height": 11, "style": "0x50020001", "exStyle": "0x00000000"}
+  ]
+}

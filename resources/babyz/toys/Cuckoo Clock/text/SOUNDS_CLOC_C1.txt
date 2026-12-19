@@ -1,0 +1,6 @@
+Sounds root path=Art\Sprites\Toyz\Cloc_C1\Sounds
+cuckoo1.wav
+ckhook1.wav
+ckhook2.wav
+ckhook3.wav
+tick.wav

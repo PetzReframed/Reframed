@@ -1,0 +1,13 @@
+Sounds root path=Art\Sprites\Toyz\Cookie_Jar_X1\Sounds
+cjardrop1.wav
+cjardrop2.wav
+cjardrop3.wav
+cjardrop4.wav
+cjardrop5.wav
+cjardrop6.wav
+cjardrop7.wav
+cjardrop8.wav
+cjarpick1.wav
+cjarpick2.wav
+cjarpick3.wav
+cjarpick4.wav

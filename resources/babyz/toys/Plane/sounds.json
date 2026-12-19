@@ -1,0 +1,12 @@
+{
+ "PLANE_DROP00": {"file": "sounds/PLANE_DROP00.wav", "label": "PLANE_DROP00", "format": "IMA ADPCM, 22050 Hz, mono, 0.356 s"},
+ "PLANE_DROP01": {"file": "sounds/PLANE_DROP01.wav", "label": "PLANE_DROP01", "format": "IMA ADPCM, 22050 Hz, mono, 0.414 s"},
+ "PLANE_DROP02": {"file": "sounds/PLANE_DROP02.wav", "label": "PLANE_DROP02", "format": "IMA ADPCM, 22050 Hz, mono, 0.400 s"},
+ "PLANE_DROP03": {"file": "sounds/PLANE_DROP03.wav", "label": "PLANE_DROP03", "format": "IMA ADPCM, 22050 Hz, mono, 0.402 s"},
+ "PLANE_DROP04": {"file": "sounds/PLANE_DROP04.wav", "label": "PLANE_DROP04", "format": "IMA ADPCM, 22050 Hz, mono, 0.293 s"},
+ "PLANE_PIKUP00": {"file": "sounds/PLANE_PIKUP00.wav", "label": "PLANE_PIKUP00", "format": "IMA ADPCM, 22050 Hz, mono, 0.235 s"},
+ "PLANE_PIKUP01": {"file": "sounds/PLANE_PIKUP01.wav", "label": "PLANE_PIKUP01", "format": "IMA ADPCM, 22050 Hz, mono, 0.222 s"},
+ "PLANE_PIKUP02": {"file": "sounds/PLANE_PIKUP02.wav", "label": "PLANE_PIKUP02", "format": "IMA ADPCM, 22050 Hz, mono, 0.195 s"},
+ "PLANE_PIKUP03": {"file": "sounds/PLANE_PIKUP03.wav", "label": "PLANE_PIKUP03", "format": "IMA ADPCM, 22050 Hz, mono, 0.232 s"},
+ "PLANE_PIKUP04": {"file": "sounds/PLANE_PIKUP04.wav", "label": "PLANE_PIKUP04", "format": "IMA ADPCM, 22050 Hz, mono, 0.278 s"}
+}

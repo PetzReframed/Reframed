@@ -1,0 +1,32 @@
+[Flat Clothing] ; Orange Textured Socks
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Socks
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\cottonorange.bmp         0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;ankles
+;0       135     137     1     -1       1         0       -1
+;1       135     137     1     -1       1         0       -1
+;socks
+2       135     137     1     -1       1         0        0
+3       135     137     1     -1       1         0        0
+59      135     137     1      0       1         0        0
+60      135     137     1     -2       1         0        0
+61      135     137     1     -1       1         0        0
+62      135     137     1     -1       1         0        0
+;heel
+64      135     137     1      0       1         0        0
+65      135     137     1     -2       1         0        0
+;toes
+5       135     137     1     -2       3         0        0
+6       135     137     1      0       3         0        0
+102     135     137     1     -1       13        0        0
+103     135     137     1     -1       13        0        0
+104     135     137     1     -1       13        0        0
+105     135     137     1     -1       13        0        0
+106     135     137     1      0       13        0        0
+107     135     137     1     -2       13        0        0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

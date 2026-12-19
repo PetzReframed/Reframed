@@ -9,6 +9,7 @@ from server.petz.scp import ScpFile, command_table
 from tools.babyz.baby_model import live_frames, packed_form
 from tools.babyz.base_pose import animation_layout, decode_animation_group
 from tools.babyz.entry_animation import held_motion_prefix, metascripts
+from tools.babyz.program import script_source
 
 # StateBunnyLocomote and StateBunnyWatching push 2, 42, 66, 67 and 69. The four metascripts, including 43 which
 # 66 plays, name the remaining actions. State 40 joins the other script states to the run in 189.
@@ -72,7 +73,7 @@ def bunny_view(game_dir: Path, colors: list[str], width: int, height: int) -> tu
     if not (game_dir / "Resource/Toyz/Bunny.toy").is_file():
         return "", ""
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    script = ScpFile(module.get("SCP", "BUNNY"), command_table((game_dir / "Babyz.exe").read_bytes()))
+    script = ScpFile(module.get("SCP", "BUNNY"), command_table(script_source(game_dir)))
     form = bunny_form(module, colors, bunny_actions(script))
     data = json.dumps(form, separators=(",", ":")).replace("<", "\\u003c")
     view = (f'<svg class="nursery-prop" viewBox="0 0 {width} {height}" aria-hidden="true">'

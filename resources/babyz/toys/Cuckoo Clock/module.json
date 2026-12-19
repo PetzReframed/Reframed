@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Cuckoo Clock.toy",
+  "origin": "installation",
+  "size": 296982,
+  "sha256": "dc3e7724c3ff67f982b3755d427962769aec58ed71a3c53b00af08e67566a1b8",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 204800,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 241664,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 245760,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 201520
+    },
+    "sha256": {
+      "pe/headers.bin": "b28cd7c6fc34684fe3cf290b1c71fa317f6e20d35ac28f3c417ebfebc01c3efc",
+      "pe/.text.bin": "fba60b227e64204ebbe77af0ebbf5c409f628c6fe43e36a73345cb0d55ebb7c3",
+      "pe/.rdata.bin": "7907aedf8dbad27a01b48f1803dcf9293a549088c5db4600b6817e69edebd26a",
+      "pe/.data.bin": "fa3da21c75df22e5a505082ab014582f151e01fadb4550e12c18399cdba14db7",
+      "pe/.reloc.bin": "bfb5b7becb63e50e47c224accb9b22b35b03e2f687c2d788352fcb09fa61f9e8",
+      "pe/debug.bin": "29bd1eb3ea24de650ab645a07598e8b8d1d90a342a6f450ebc2f8c3b5c8e2f56"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "CLOC_C1", "language": 1033, "codepage": 0, "rva": 37984, "size": 2732, "sha256": "7685409e9225eb500c7dd2af6dbee07f2eb9f41ccb600b7ef3583144468f572b", "kind": "filmstrips", "file": "filmstrips/CLOC_C1.flh", "note": {"label": "Cuckoo Clock"}},
+    {"type": "FLH", "name": "CLOC_C1_AWAY", "language": 1033, "codepage": 0, "rva": 40720, "size": 212, "sha256": "e947db821b91a538e29499a1fad1795b6c13fad23a925bc3240ce2ee5010f4b8", "kind": "filmstrips", "file": "filmstrips/CLOC_C1_AWAY.flh"},
+    {"type": "FLM", "name": "CLOC_C1", "language": 1033, "codepage": 0, "rva": 40936, "size": 137820, "sha256": "246ee0a82cee58a3e9040e75887c7a3f134e71dca4f9941f0619dc8bbb9c64a9", "kind": "filmstrips", "file": "filmstrips/CLOC_C1.jxl", "note": {"frames": "filmstrips/CLOC_C1.flh", "palette": "game", "label": "Cuckoo Clock"}, "picture": {"sha256": "5b0c068333bcc6cb679ec01674ea0c28a96f7ea496f0cd402ce21269c617d583", "size": 174526, "width": 72, "height": 2409, "bits": 8, "head": "424dbea902000000000036040000280000004800000069090000010008000000000088a5020000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CLOC_C1_AWAY", "language": 1033, "codepage": 0, "rva": 178760, "size": 7920, "sha256": "d4927f962170adf5876c3dbb6d524ff771a8a95e0c974177e5c5bb69716bdef6", "kind": "filmstrips", "file": "filmstrips/CLOC_C1_AWAY.jxl", "note": {"frames": "filmstrips/CLOC_C1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "65c4f7508d04ea157bb8c95388d465015ad075d8e4cdf51cea33120a947d4fad", "size": 8998, "width": 36, "height": 220, "bits": 8, "head": "424d2623000000000000360400002800000024000000dc0000000100080000000000f01e000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_CLOC_C1", "language": 1033, "codepage": 0, "rva": 186680, "size": 95, "sha256": "b7becad0073ce815168c08ba2434647ea126621b382d9d8dd646d4d7b7e71106", "kind": "text", "file": "text/BEVENT_CLOC_C1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOC_C1", "language": 1033, "codepage": 0, "rva": 186776, "size": 112, "sha256": "189e2ec7bc6904da88e112cbe2c5ca65247242fbf5127dc32320f69e0f113025", "kind": "text", "file": "text/SOUNDS_CLOC_C1.txt"},
+    {"type": "WAV", "name": "CKHOOK1", "language": 1033, "codepage": 0, "rva": 186888, "size": 5688, "sha256": "38122db317fe361ca9e3ad6cea5cab285afd6482ed3785af532ff36d2abff721", "kind": "sounds", "file": "sounds/CKHOOK1.flac", "note": {"label": "ckhook1"}, "sound": {"sha256": "38122db317fe361ca9e3ad6cea5cab285afd6482ed3785af532ff36d2abff721", "size": 5688, "head": "524946463016000057415645666d742010000000010001002256000044ac000002001000646174610c160000"}},
+    {"type": "WAV", "name": "CKHOOK2", "language": 1033, "codepage": 0, "rva": 192576, "size": 5932, "sha256": "4d6a62db108adb327e0414acbc9deea178769deca75602bc25915963f01a4df1", "kind": "sounds", "file": "sounds/CKHOOK2.flac", "note": {"label": "ckhook2"}, "sound": {"sha256": "4d6a62db108adb327e0414acbc9deea178769deca75602bc25915963f01a4df1", "size": 5932, "head": "524946462417000057415645666d742010000000010001002256000044ac0000020010006461746100170000"}},
+    {"type": "WAV", "name": "CKHOOK3", "language": 1033, "codepage": 0, "rva": 198512, "size": 5952, "sha256": "92d7f11ce52d261c20bd04febfcfae39fdf66557a776be3054adc027ab99b152", "kind": "sounds", "file": "sounds/CKHOOK3.flac", "note": {"label": "ckhook3"}, "sound": {"sha256": "92d7f11ce52d261c20bd04febfcfae39fdf66557a776be3054adc027ab99b152", "size": 5952, "head": "524946463817000057415645666d742010000000010001002256000044ac0000020010006461746114170000"}},
+    {"type": "WAV", "name": "CUCKOO1", "language": 1033, "codepage": 0, "rva": 204464, "size": 24994, "sha256": "911feaa24894add00a09471cc233e81c756df6b6e833c01a8efb66dda0b9994b", "kind": "sounds", "file": "sounds/CUCKOO1.flac", "note": {"label": "cuckoo1"}, "sound": {"sha256": "911feaa24894add00a09471cc233e81c756df6b6e833c01a8efb66dda0b9994b", "size": 24994, "head": "524946469a61000057415645666d742010000000010001002256000044ac0000020010006461746176610000"}},
+    {"type": "WAV", "name": "TICK", "language": 1033, "codepage": 0, "rva": 229464, "size": 8740, "sha256": "86a4734dc6534f1e7739a263caed79df55a26702e9da641db5f5690294295275", "kind": "sounds", "file": "sounds/TICK.wav", "note": {"label": "tick"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 238208, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 238288, "size": 94, "sha256": "a649f1bf39a9d727194183a6191c23295a2e90f26388ade42ca4ab301c8df0cd", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 37904, "size": 76, "sha256": "2b877c989d69f892e9e6052650771b2b0b36591276b1fcb246fe7764537d52b4", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,13 @@
+[Flat Clothing] ; Ameoba Diaper
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Diaper
+; textures                           isremapable    width height (optional)
+\art\autobuild\ameoba.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+66      166     244     1     -1       1         0       0
+67      166     244     1     -1       1         0       0
+70      166     244     1     -1       1         0       0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

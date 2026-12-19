@@ -1,0 +1,47 @@
+# Build the Babyz house
+
+[Babyz](README.md) | [Game asset formats](../formats/README.md)
+
+A fresh checkout contains the [named Babyz files](../../resources/babyz/index.json). You need Python and Node.js to rebuild them. You can play the house without installing the original game.
+
+## Try the house
+
+From the repository root, run the following commands.
+
+```sh
+python -m tools.babyz.assets build
+python -m http.server 8080 --bind 127.0.0.1 --directory build/resources/babyz/house
+```
+
+Open [the house](http://127.0.0.1:8080/) on the same computer. Use the house button in the Playroom to visit the other rooms. The prepared house includes the voice controls. Serve only the `house` directory.
+
+To make a single file instead, run `python -m tools.babyz.house_browser house.html --voice` and open it in the browser. Choose a new filename. The command rebuilds missing or changed inputs and reuses the verified files between runs. An explicit `--game-dir` or `BABYZ_GAME_DIR` selects a local installation instead. See [house options](README.md#prepare-and-open-the-house) to start with an adoption code or a copy of a save. Keep personalized pages private.
+
+## What the build reads
+
+The [source list](../../tools/babyz/assets/stock.json) pins the path, size and SHA-256 of 223 reference files. Import reads only that list. An installed add-on, a room record, a photo or an adopted baby cannot enter the stock house through folder discovery.
+
+| Folder under `resources/babyz` | Contents |
+| --- | --- |
+| `rooms`, `toys`, `clothes`, `chests` | Seven rooms, 67 toy modules, 123 garments and three travelling chests |
+| `library` | Shared models, scripts, animation data, filmstrips and five sound libraries |
+| `program` | Program resources and the command table used to read action scripts |
+| `adoption` | The outfit choices used by adoption codes |
+| `songs` | Fifteen original MIDI scores. For record playback, follow the [music setup](songs.md) with `--game-dir build/resources/babyz/source` and pass the rendered folder to the house command with `--songs`. |
+
+[Extraction](../../tools/babyz/assets/tree.py) uses the [Petz converters](../formats/asset-layout.md). Bitmaps and filmstrip sheets use lossless JPEG XL. Each filmstrip's frame table tells the build how to split the sheet. Six unused case images lack a matching frame table and stay as raw frame bytes. Audio uses FLAC where it saves space and reconstructs the original WAV. Other recordings keep their WAV containers.
+
+[Build](../../tools/babyz/assets/build.py) checks the reconstructed resources, joins module sections and checks the complete module bytes. It reads the program's bitmap data and script descriptors separately. It never recreates or runs `Babyz.exe`. Generated files go under `build/resources/babyz`. Use `--no-bundle` for just the reconstructed inputs. Keep saves outside the build directory.
+
+## Check or refresh the assets
+
+`python -m tools.babyz.assets verify` checks the conversions without writing a house. Add `--game-dir "<installation>"` to compare the program resources and every reconstructed file with the supported installation.
+
+Only a fresh extraction needs that installation and the external encoders. Set `PETZ_JXL_TOOLS` to the directory containing `cjxl` and `djxl` and `PETZ_FLAC_TOOLS` to the directory containing `flac`. Use a separate output directory to review the result.
+
+```sh
+python -m tools.babyz.assets extract --game-dir "<installation>" --out build/babyz-import
+python -m tools.babyz.assets verify --tree build/babyz-import --game-dir "<installation>"
+```
+
+The [container check](../../.github/workflows/game-container.yml) builds from the committed tree. It mounts only the prepared house read-only and [visits the seven rooms](../../tests/babyz/check_built_house.py) through the opt-in `/babyz/` route. The public game chooser remains unchanged.

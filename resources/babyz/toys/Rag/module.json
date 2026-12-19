@@ -1,0 +1,80 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Rag.toy",
+  "origin": "installation",
+  "size": 359433,
+  "sha256": "2bd1af3e12d812ac3b0f30107035a548a088c95b1ec87ff2a08f4712c4f6e2f2",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 266240,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 303104,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 307200,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 265568
+    },
+    "sha256": {
+      "pe/headers.bin": "6298703f01aada13c80b01280c4625f3641e5a1c1818184148a64bc8a41141b0",
+      "pe/.text.bin": "1af6bc061abd27e0d2711d54851aa457c78a6b6c035bfbb5fcb678779e2add2d",
+      "pe/.rdata.bin": "d4d4df85d7b2c8c924d3009bb297a517c4132dd95227b994d5065efd992568ec",
+      "pe/.data.bin": "000e2b4e69599b3e9f4f80b9811d02c9acafe332c334b4e605bd48cc5a56181c",
+      "pe/.reloc.bin": "86ed162138290b6eb22d24dc4756d626caaf3974951c8c6fa45c00d9d3153e13",
+      "pe/debug.bin": "91db38e75fe0b1b4ba22669f6a5be8ea1bf176311fe7fb5c3abf9e92b3f3734f"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "RAG_X1", "language": 1033, "codepage": 0, "rva": 38400, "size": 892, "sha256": "4c4e4133648110be29c178fd5e2d60c70283efb6b42d895440199420bdf34d0e", "kind": "filmstrips", "file": "filmstrips/RAG_X1.flh", "note": {"label": "Rag"}},
+    {"type": "FLH", "name": "RAG_X1_AWAY", "language": 1033, "codepage": 0, "rva": 39296, "size": 52, "sha256": "73deff87689cb583cb52186a10832d09b4063bd9cde50286727b4ad55fcfe846", "kind": "filmstrips", "file": "filmstrips/RAG_X1_AWAY.flh"},
+    {"type": "FLM", "name": "RAG_X1", "language": 1033, "codepage": 0, "rva": 39352, "size": 68332, "sha256": "b4da8f9f670638ac0d0042edf8f4c3ea6e6112af038567637f7770bf633e8d15", "kind": "filmstrips", "file": "filmstrips/RAG_X1.jxl", "note": {"frames": "filmstrips/RAG_X1.flh", "palette": "game", "label": "Rag"}, "picture": {"sha256": "6315c1aa52fafa2dc487230a160ef9d0102348abc4c5f5a8918770b19fc24e15", "size": 88858, "width": 76, "height": 1155, "bits": 8, "head": "424d1a5b01000000000036040000280000004c000000830400000100080000000000e456010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "RAG_X1_AWAY", "language": 1033, "codepage": 0, "rva": 107688, "size": 748, "sha256": "b9ea238e15de6bdddac17af1419a63b74a5e27bef5caadee3c97205e71b36afd", "kind": "filmstrips", "file": "filmstrips/RAG_X1_AWAY.jxl", "note": {"frames": "filmstrips/RAG_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "64a8eeb33484b95ec3ce057ae733f181ab792cd1bde0295705e4dc446d679c40", "size": 1826, "width": 44, "height": 17, "bits": 8, "head": "424d220700000000000036040000280000002c000000110000000100080000000000ec02000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_RAG_X1", "language": 1033, "codepage": 0, "rva": 108440, "size": 75, "sha256": "6f55d588edc3121a4d6f871afc9cf8bc704e807c7a701e5c86184f3d57968c46", "kind": "text", "file": "text/BEVENT_RAG_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_RAG_X1", "language": 1033, "codepage": 0, "rva": 108520, "size": 203, "sha256": "6d235e73776da1b09b89b64a556a6d6b859d6af5b40de601066270d5e75c4fe1", "kind": "text", "file": "text/SOUNDS_RAG_X1.txt"},
+    {"type": "WAV", "name": "RAGDROP1", "language": 1033, "codepage": 0, "rva": 108728, "size": 2972, "sha256": "8b3d810a0ee6488056f93a811d7d83a8938ee3a0e6998afe8675c2830348af4b", "kind": "sounds", "file": "sounds/RAGDROP1.wav", "note": {"label": "ragdrop1", "shipped": {"riffSize": 2971, "dataSize": 2889}, "wavSha256": "130212d07203601ab76cc4f0b3b43ef2b41589808e59e37dce72dba0a401d7cc"}},
+    {"type": "WAV", "name": "RAGDROP2", "language": 1033, "codepage": 0, "rva": 111704, "size": 2988, "sha256": "5fd1a65d7aedf0d03449d41f4356f204c74692e65ce3144238cf073c0c3f3d4c", "kind": "sounds", "file": "sounds/RAGDROP2.wav", "note": {"label": "ragdrop2", "shipped": {"riffSize": 2987, "dataSize": 2905}, "wavSha256": "8786d5cc026f8e5372170b0cc1560108e95e74f5ec6b808c9a651719b1a6c887"}},
+    {"type": "WAV", "name": "RAGDROP3", "language": 1033, "codepage": 0, "rva": 114696, "size": 3460, "sha256": "8a4724e92c1c294b92e42b1cd81c8233bfcfb4e988e59b28a0ff23e36c64639b", "kind": "sounds", "file": "sounds/RAGDROP3.wav", "note": {"label": "ragdrop3", "shipped": {"riffSize": 3459, "dataSize": 3374}, "wavSha256": "a3c092ef80be1441274026ce58f752a4dcc6316b9b54f103cf990c4c1604469d"}},
+    {"type": "WAV", "name": "RAGDROP4", "language": 1033, "codepage": 0, "rva": 118160, "size": 3244, "sha256": "28ff7a1c2b1665c1ae442fbbc80be1e78beb628ad5887dc59e92a1e0898c84c9", "kind": "sounds", "file": "sounds/RAGDROP4.wav", "note": {"label": "ragdrop4", "shipped": {"riffSize": 3243, "dataSize": 3158}, "wavSha256": "b8a2de5aee11c9f03e697ebf119ecb675fa8677ccbe7c9edef5060fa91ac2365"}},
+    {"type": "WAV", "name": "RAGDROP5", "language": 1033, "codepage": 0, "rva": 121408, "size": 2600, "sha256": "10c5ec72de0da49a9db12f9002ffa48000f2c71191de921fbc79d71a0de2cf2c", "kind": "sounds", "file": "sounds/RAGDROP5.wav", "note": {"label": "ragdrop5", "shipped": {"riffSize": 2599, "dataSize": 2521}, "wavSha256": "ce7a72220e2ba29c0e47dce6cef9d5a6df1c918213efd22e7f10480ef293845c"}},
+    {"type": "WAV", "name": "RAGWIPE1", "language": 1033, "codepage": 0, "rva": 124008, "size": 41610, "sha256": "468856e21a7aecb77e873f7a8e0bcf889199172fe5239296ba427bf993e448dc", "kind": "sounds", "file": "sounds/RAGWIPE1.flac", "note": {"label": "ragwipe1"}, "sound": {"sha256": "468856e21a7aecb77e873f7a8e0bcf889199172fe5239296ba427bf993e448dc", "size": 41610, "head": "5249464682a2000057415645666d742010000000010001002256000044ac000002001000646174615ea20000"}},
+    {"type": "WAV", "name": "RAGWIPE2", "language": 1033, "codepage": 0, "rva": 165624, "size": 20432, "sha256": "1efd529670b3e7261f0020db6ca2a26fdc5a5d57e45e34279a455e94e62ef48e", "kind": "sounds", "file": "sounds/RAGWIPE2.flac", "note": {"label": "ragwipe2"}, "sound": {"sha256": "1efd529670b3e7261f0020db6ca2a26fdc5a5d57e45e34279a455e94e62ef48e", "size": 20432, "head": "52494646c84f000057415645666d742010000000010001002256000044ac00000200100064617461a44f0000"}},
+    {"type": "WAV", "name": "RAGWIPE3", "language": 1033, "codepage": 0, "rva": 186056, "size": 38124, "sha256": "fe6a77319184229c94d297ea10036d315bba7db4d24882ee8b26af3cd06d09be", "kind": "sounds", "file": "sounds/RAGWIPE3.flac", "note": {"label": "ragwipe3"}, "sound": {"sha256": "fe6a77319184229c94d297ea10036d315bba7db4d24882ee8b26af3cd06d09be", "size": 38124, "head": "52494646e494000057415645666d742010000000010001002256000044ac00000200100064617461c0940000"}},
+    {"type": "WAV", "name": "RAGWIPE4", "language": 1033, "codepage": 0, "rva": 224184, "size": 16028, "sha256": "1390b5ea57c593189b061283bc8fcaf9382a43d96808168277ef695d05e84675", "kind": "sounds", "file": "sounds/RAGWIPE4.flac", "note": {"label": "ragwipe4"}, "sound": {"sha256": "1390b5ea57c593189b061283bc8fcaf9382a43d96808168277ef695d05e84675", "size": 16028, "head": "52494646943e000057415645666d742010000000010001002256000044ac00000200100064617461703e0000"}},
+    {"type": "WAV", "name": "RAGWIPE5", "language": 1033, "codepage": 0, "rva": 240216, "size": 44828, "sha256": "db2911aaa9c83d394e244f649fcae310254a4cdd9583a8fb28d1c00a0d8e344f", "kind": "sounds", "file": "sounds/RAGWIPE5.flac", "note": {"label": "ragwipe5"}, "sound": {"sha256": "db2911aaa9c83d394e244f649fcae310254a4cdd9583a8fb28d1c00a0d8e344f", "size": 44828, "head": "5249464614af000057415645666d742010000000010001002256000044ac00000200100064617461f0ae0000"}},
+    {"type": "WAV", "name": "RAGWIPE6", "language": 1033, "codepage": 0, "rva": 285048, "size": 17242, "sha256": "d47f37d62b82bdd627cc3e10875537f854a4045466f3779a171fe00656d4ee5b", "kind": "sounds", "file": "sounds/RAGWIPE6.flac", "note": {"label": "ragwipe6"}, "sound": {"sha256": "d47f37d62b82bdd627cc3e10875537f854a4045466f3779a171fe00656d4ee5b", "size": 17242, "head": "524946465243000057415645666d742010000000010001002256000044ac000002001000646174612e430000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 302296, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 302376, "size": 56, "sha256": "6bea7de472fd66d2bc64cacb36a4739962f7bf44b6b20ee94d51bc3b28c9a147", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38320, "size": 76, "sha256": "c7660e169d695e1a958e68d9d8f8f957be3387a199a3a00867b908be7ee45802", "kind": "load info", "file": "load info.json"}
+  ]
+}

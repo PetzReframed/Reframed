@@ -1,4 +1,4 @@
-"""Write the seven rooms of a local Babyz installation as one page, whose button bar opens the house to go from room to
+"""Write the seven rooms from the named assets or a local installation. The button bar opens the house to go from room to
 room with the baby (babyz/travel.md)."""
 
 import argparse
@@ -440,7 +440,8 @@ def main() -> None:
     parser.add_argument("output", type=Path)
     parser.add_argument("--hosted", action="store_true",
                         help="Prepare a static HTTP directory with separately cacheable resources")
-    parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR"))
+    parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR") or None,
+                        help="Use an installation instead of rebuilding resources/babyz (or set BABYZ_GAME_DIR)")
     parser.add_argument("--smaller-layout", action="store_true",
                         help="Use the smaller starting arrangements and upright button bar over the full backdrops")
     identity = parser.add_mutually_exclusive_group()
@@ -457,13 +458,14 @@ def main() -> None:
                         help="Carry the game's voice words, its global list and the toys' lists, in the page and put "
                              "the microphone on the bar")
     args = parser.parse_args()
-    if not args.game_dir:
-        parser.error("Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation")
     try:
+        if args.game_dir is None:
+            from tools.babyz.assets.build import source_directory
+            args.game_dir = source_directory()
         write_house_page(args.game_dir, args.output, hosted=args.hosted, saved_baby=args.saved_baby, songs=args.songs,
                          voice=args.voice, toy_placements_dir=args.toy_placements_dir,
                          adoption_code=args.adoption_code, baby_name=args.baby_name, smaller_layout=args.smaller_layout)
-    except (OSError, AssetError) as exc:
+    except (OSError, AssetError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")
 
 

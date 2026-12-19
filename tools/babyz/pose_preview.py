@@ -24,6 +24,7 @@ from tools.babyz.page_modules import LIVE_MODULE, WEB, inline_module, module_scr
 from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
 from tools.babyz.pose_tears import (after_tilt, attached_position, offset_position, rotate_pair, rotation_coefficients,
                                     tear_balls, turned_head)
+from tools.babyz.program import script_source
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 
@@ -206,7 +207,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     worn: Sequence[str] = (WHITE_DIAPER,),
                     adoption: AdoptionCode | None = None) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    executable = (game_dir / "Babyz.exe").read_bytes()
+    commands = script_source(game_dir)
     if adoption:
         undressed = adoption_appearance(module, adoption)
         worn = adoption_outfit((game_dir / "baby.dat").read_text(encoding="cp1252"), adoption)
@@ -235,7 +236,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             drawn_live = False
     # A fresh baby can learn to grasp during play, so prepare the grab before it reaches stage 1.
     grab = reach and crawl and (drawn_live or not live)
-    entry = entry_animation(module, executable, entry_index, load_type,
+    entry = entry_animation(module, commands, entry_index, load_type,
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
                             include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live),
                             include_grab=grab, include_blocks=blocks and grab and drawn_live, include_slide=slide,

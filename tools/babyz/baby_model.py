@@ -42,6 +42,7 @@ from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import base_lines, base_polygons
 from tools.babyz.pose_preview import added_ball, moved_pose_balls
 from tools.babyz.pose_tears import AFTER_TILT_BASE, tear_balls
+from tools.babyz.program import script_source
 
 # The level TearsWellUp has moved the tears to when their balls are sized, the first from 0 (VA 0x52f857): the balls
 # keep the sizes of that level while the tears are up (babyz/poses-and-saves.md).
@@ -340,7 +341,7 @@ def house_form(game_dir: Path) -> dict:
     """The packed form of every frame the house page shows of a fresh baby, in the Nursery's palette."""
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     colors = indexed_bitmap(PeFile(game_dir / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
-    entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), 0, 0, pose_variant=0, include_held=True,
+    entry = entry_animation(module, script_source(game_dir), 0, 0, pose_variant=0, include_held=True,
                             include_chair=True, include_crib=True, include_reach=True, include_table=True,
                             include_crawl=True, include_tickle=True, include_music=True)
     return packed_form(live_frames(module, colors, candidate_poses(entry["candidates"][0])))

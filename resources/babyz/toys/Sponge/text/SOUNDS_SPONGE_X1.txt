@@ -1,0 +1,12 @@
+Sounds root path=Art\Sprites\Toyz\Sponge_X1\Sounds
+spongedrop1.wav
+spongedrop2.wav
+spongedrop3.wav
+spongedrop4.wav
+spongedrop5.wav
+spongewipe1.wav
+spongewipe2.wav
+spongewipe3.wav
+spongewipe4.wav
+spongewipe5.wav
+spongewipe6.wav

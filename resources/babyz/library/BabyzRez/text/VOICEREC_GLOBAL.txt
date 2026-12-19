@@ -1,0 +1,185 @@
+; "instinctual" dictionary words go here
+; This file has the following format:
+; anything from a semicolon to the end of a line is considered comments.
+; otherwise, whitespace (including end of line) is ignored, so you can put as many
+; tokens as you like on a line.
+; a word is specified as follows:
+;	[conceptTag]  [baby talk string list]  [voice rec string list]
+;
+;	Where:
+;		[conceptTag] exactly matches a string defined in CustomDictionary::WordConceptIndex2String().
+;		[baby talk string list] is a list of strings in double quotes separated by whitespace and/or commas, and terminated by an empty string ("").
+;		[voice rec string list] is a list of strings in double quotes separated by whitespace and/or commas, and terminated by an empty string ("").
+;
+;	A concept may be specified more than once, in which case each entry is treated as a separate DictionaryWordToken associated with the same concept.
+
+; User name
+eWordConceptIndex_userName
+"ma ma" ""
+"mama" "mom" "ma" ""
+
+; User name
+eWordConceptIndex_userName
+"ma mee" ""
+"mommy" ""
+
+; User name
+eWordConceptIndex_userName
+"da da" ""
+"dada" "dad" "da" ""
+
+; User name
+eWordConceptIndex_userName
+"da dee" ""
+"daddy" ""
+
+; Grandma's name
+eWordConceptIndex_grandma
+"ga ma" ""
+""
+
+; Positive feedback
+eWordConceptIndex_positiveFeedback
+""
+"yes","yeah","good","hi","hello","hey","hi there"  ""
+
+; Negative feedback
+eWordConceptIndex_negativeFeedback
+""
+"no","bad","stop","stop it" ""
+
+; Shhh
+eWordConceptIndex_shhh
+""
+"shh" ""
+
+; Poop
+eWordConceptIndex_poop
+"poo poo", "pee pee", "doo doo" ""
+"poo poo", "poo", "poop", "doo doo", "doo" ""
+
+; baby 
+eWordConceptIndex_baby
+"ba bee" ""
+"baby" ""
+
+
+eWordConceptIndex_babble1
+"goo goo" ""
+"goo goo" ""
+
+eWordConceptIndex_babble2
+"ga ga" ""
+"ga ga" ""
+
+eWordConceptIndex_accident
+"boo boo" ""
+"boo boo" ""
+
+eWordConceptIndex_scare
+"boo" ""
+"boo" ""
+
+; #####################
+; Picture book concepts
+
+eWordConceptIndex_apple
+"pa" ""
+"apple" ""
+
+eWordConceptIndex_egg
+"gee" ""
+"egg" ""
+
+; no need to define babytalk; baby will say word for ball
+eWordConceptIndex_circle
+""
+"circle" ""
+
+; no need to define babytalk; baby will say word for drum
+eWordConceptIndex_oval
+""
+"oval" ""
+
+; no need to define babytalk; baby will say word for block
+eWordConceptIndex_square
+""
+"square" ""
+
+eWordConceptIndex_star
+"ta" ""
+"star" ""
+
+eWordConceptIndex_triangle
+"ta gee" ""
+"triangle" ""
+
+; no need to define babytalk
+eWordConceptIndex_one
+""
+"one" ""
+
+; no need to define babytalk
+eWordConceptIndex_two
+""
+"two" ""
+
+; no need to define babytalk
+eWordConceptIndex_three
+""
+"three" ""
+
+; no need to define babytalk
+eWordConceptIndex_four
+""
+"four" ""
+
+; no need to define babytalk
+eWordConceptIndex_five
+""
+"five" ""
+
+; no need to define babytalk; baby will say word for apple
+eWordConceptIndex_letterA
+""
+"a" ""
+
+; no need to define babytalk; baby will say word for baby
+eWordConceptIndex_letterB
+""
+"b" ""
+
+; no need to define babytalk; baby will say word for cat
+eWordConceptIndex_letterC
+""
+"c" ""
+
+; no need to define babytalk; baby will say word for dog
+eWordConceptIndex_letterD
+""
+"d" ""
+
+; no need to define babytalk; baby will say word for egg
+eWordConceptIndex_letterE
+""
+"e" ""
+
+eWordConceptIndex_blue
+"boo no" ""
+"blue" ""
+
+eWordConceptIndex_green
+"gee nee" ""
+"green" ""
+
+eWordConceptIndex_pink
+"pee kee" ""
+"pink" ""
+
+eWordConceptIndex_red
+"dee da" ""
+"red" ""
+
+eWordConceptIndex_yellow
+"nee no" ""
+"yellow" ""

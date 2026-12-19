@@ -1,0 +1,1 @@
+Customize Picture Frames with your own .bmp's!  See the Help file.		X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	70	0

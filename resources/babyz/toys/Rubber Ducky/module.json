@@ -1,0 +1,75 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Rubber Ducky.toy",
+  "origin": "installation",
+  "size": 204814,
+  "sha256": "1640e65db082681b88daaa7cea1d95513df437e98a7236ebb7e4666a5ef6c6c0",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 118784,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 151552,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 155648,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 118648
+    },
+    "sha256": {
+      "pe/headers.bin": "92ebd54c39c87b40deb4cdfc065f4966d36e658dc53df4d9d7a983786842934e",
+      "pe/.text.bin": "92c46ed6d0190479bc8b2aa0dc63bd39e9c1d84bc4328ecadbb88cb74f79e4ee",
+      "pe/.rdata.bin": "3ec0fb0580a5735b318fe1996414e7a765bdf55c160ffc5fec72db4a9c0af4ef",
+      "pe/.data.bin": "e327c7a1bb6c9dd46dbacb5bd3cffa2882bad124b7a37a52727af734f6465e5d",
+      "pe/.reloc.bin": "16dc65b31f0eba4b592aed6deb23ae2ccbbb3063f115b043a655d1daa3d24c6b",
+      "pe/debug.bin": "7a85e0c4e9c7b5302d942a94c6afd58294bd2c977ec6f0298f14ddc790b90f09"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "DUCKY_X1", "language": 1033, "codepage": 0, "rva": 33984, "size": 1892, "sha256": "0aa4942eb571f90197ecf99c9330ca72dab8fd540d2415ccc4d3c70411c5d9d3", "kind": "filmstrips", "file": "filmstrips/DUCKY_X1.flh", "note": {"label": "Rubber Ducky"}},
+    {"type": "FLH", "name": "DUCKY_X1_AWAY", "language": 1033, "codepage": 0, "rva": 35880, "size": 52, "sha256": "29902fc5417d2311346d6128bb05877e1357aca46af4e90eb3f2eb727313c1e7", "kind": "filmstrips", "file": "filmstrips/DUCKY_X1_AWAY.flh"},
+    {"type": "FLM", "name": "DUCKY_X1", "language": 1033, "codepage": 0, "rva": 35936, "size": 96980, "sha256": "dfafc989c56ef4b4f6684b66b2dab7e449e6f1224fbce1dda1ad54e53d2d8bb3", "kind": "filmstrips", "file": "filmstrips/DUCKY_X1.jxl", "note": {"frames": "filmstrips/DUCKY_X1.flh", "palette": "game", "label": "Rubber Ducky"}, "picture": {"sha256": "c64b9f265678d355136203438aff8dca90c7606969f44e92ee69f8d18de7cf72", "size": 98566, "width": 48, "height": 2031, "bits": 8, "head": "424d0681010000000000360400002800000030000000ef0700000100080000000000d07c010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "DUCKY_X1_AWAY", "language": 1033, "codepage": 0, "rva": 132920, "size": 1260, "sha256": "38803f80ca8fe07a6e0c8428697a0d7a64df03b69dea5cf29a07eebd2e52d330", "kind": "filmstrips", "file": "filmstrips/DUCKY_X1_AWAY.jxl", "note": {"frames": "filmstrips/DUCKY_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "e16351ab3cff692d8e47108b4b8f687751e4788ba892f0f7c3217e4810632334", "size": 2338, "width": 36, "height": 35, "bits": 8, "head": "424d2209000000000000360400002800000024000000230000000100080000000000ec04000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_DUCKY_X1", "language": 1033, "codepage": 0, "rva": 134184, "size": 94, "sha256": "7c55e1c36e313f6971cf2d9a5985bb51f0ebc1c330e992524e2e434ad74cc639", "kind": "text", "file": "text/BEVENT_DUCKY_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_DUCKY_X1", "language": 1033, "codepage": 0, "rva": 134280, "size": 111, "sha256": "a959940bcce09c83b1246329a9509eb702af0e5b7c0aadbf3bbbc8a29d2e7f34", "kind": "text", "file": "text/SOUNDS_DUCKY_X1.txt"},
+    {"type": "TXT", "name": "VOICEREC_DUCKY_X1", "language": 1033, "codepage": 0, "rva": 134392, "size": 1007, "sha256": "f2d63de0a0db3d3c9995013b11e027cf42f54a8b1cf2932bd49017b9500ecc89", "kind": "text", "file": "text/VOICEREC_DUCKY_X1.txt"},
+    {"type": "WAV", "name": "DUCKY1", "language": 1033, "codepage": 0, "rva": 135400, "size": 3260, "sha256": "6fcdceda3c942f13df8fea120e3033a73e36c913beaf8eecec966addb67d71e3", "kind": "sounds", "file": "sounds/DUCKY1.flac", "note": {"label": "ducky1"}, "sound": {"sha256": "6fcdceda3c942f13df8fea120e3033a73e36c913beaf8eecec966addb67d71e3", "size": 3260, "head": "52494646b40c000057415645666d742010000000010001002256000044ac00000200100064617461900c0000"}},
+    {"type": "WAV", "name": "DUCKY2", "language": 1033, "codepage": 0, "rva": 138664, "size": 4184, "sha256": "e2a6ce78ab15eb44646eb34c2baeae33da54875ff0bea60557518be4439ead97", "kind": "sounds", "file": "sounds/DUCKY2.flac", "note": {"label": "ducky2"}, "sound": {"sha256": "e2a6ce78ab15eb44646eb34c2baeae33da54875ff0bea60557518be4439ead97", "size": 4184, "head": "524946465010000057415645666d742010000000010001002256000044ac000002001000646174612c100000"}},
+    {"type": "WAV", "name": "DUCKY3", "language": 1033, "codepage": 0, "rva": 142848, "size": 3058, "sha256": "96b04897683eff1c75c6c93ab530f65a3cc8492d43a3bd9b1d267cf0e2ca957a", "kind": "sounds", "file": "sounds/DUCKY3.flac", "note": {"label": "ducky3"}, "sound": {"sha256": "96b04897683eff1c75c6c93ab530f65a3cc8492d43a3bd9b1d267cf0e2ca957a", "size": 3058, "head": "52494646ea0b000057415645666d742010000000010001002256000044ac00000200100064617461c60b0000"}},
+    {"type": "WAV", "name": "DUCKY4", "language": 1033, "codepage": 0, "rva": 145912, "size": 3102, "sha256": "15c235fe12f6104f555b6b230b5646db253a4536a8510db7ad35eb981b378227", "kind": "sounds", "file": "sounds/DUCKY4.flac", "note": {"label": "ducky4"}, "sound": {"sha256": "15c235fe12f6104f555b6b230b5646db253a4536a8510db7ad35eb981b378227", "size": 3102, "head": "52494646160c000057415645666d742010000000010001002256000044ac00000200100064617461f20b0000"}},
+    {"type": "WAV", "name": "DUCKY5", "language": 1033, "codepage": 0, "rva": 149016, "size": 2222, "sha256": "75c999486212e7f2020c6f61e6fd50cf5c57db17f386e616a0a9afdbd78c9377", "kind": "sounds", "file": "sounds/DUCKY5.flac", "note": {"label": "ducky5"}, "sound": {"sha256": "75c999486212e7f2020c6f61e6fd50cf5c57db17f386e616a0a9afdbd78c9377", "size": 2222, "head": "52494646a608000057415645666d742010000000010001002256000044ac0000020010006461746182080000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 151240, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 151320, "size": 96, "sha256": "1f1aaec5c9532c6fca9cb7de19bf5b536234d1c05c5c01e321905ca3ba23aa9c", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33904, "size": 76, "sha256": "debeaf02eb96a702154634e75abc2ffe119f24866048d66cdbcabb059920401a", "kind": "load info", "file": "load info.json"}
+  ]
+}
