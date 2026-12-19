@@ -294,6 +294,19 @@ FLOWERS_CODE = (
     (0x10002960, "a1c45400105356578bf98b48108bb13c02000085f67e428b1d78550010ffd3c1f80299f7fe899728450000a1c45400108d"
                  "14528b4810c1e2048b81380200008b74101885f67e12ffd3c1f80299f7fe89972c4500005f5e5bc3c78728450000ffffffff"
                  "5f5e5bc3"),
+    # A butterfly outside starts without a window. A chance of 50 chooses a vertical edge, with a horizontal
+    # edge otherwise. PickFrom2 takes the corresponding far edge + 10 or -10. The other coordinate is a draw
+    # modulo the height or width of the shell.
+    (0x10001781, "8b11ff524084c0750cc78628450000ffffffffeb0a"),
+    (0x10001818, "8b066a328bceff909403000084c0743e"),
+    (0x1000182e, "6af68b118b82c805000083c00a50ff15a8540010"),
+    (0x10001855, "ff1578550010c1f80299f77d0c"),
+    (0x10001874, "ff1578550010c1f80299f77f08a1a05400106af68b088bfa8b91cc05000083c20a52ff15a8540010"),
+    # When life ends with no window to choose, byte 0x455c is set. A departing butterfly goes once its
+    # rectangle lies fully outside the shell.
+    (0x10001c9f, "a1c45400108b401039a83c0200007e128b96b0c4ffff8d8eb0c4ffffff92fc03000039aed80900007c0a8a86180a000084"
+                 "c0742ac6860d0a000000c6860c0a0000018a86180a000084c0"),
+    (0x1000257d, "a1a05400108b0005c00500003b50087d123b480c7d0d3b287e093b58047e0433c0eb05b80100000085c0"),
     # InitToyExtraCode gives a butterfly at a window the depth -55,000.
     (0x10001809, "c786f84300002829ffff"),
     # RunUpdate (this is the Host part, 0x3b50 into the sprite): while the wait at 0x4548 is above 0 it takes 1 from
@@ -325,7 +338,7 @@ FLOWERS_CODE = (
     (0x10002d9f, "8b0653576a086a02ff903c020000"),
 )
 # The module's routines that babyz/toys.md describes in full, each by its first address, its length and its
-# SHA-256: InitToyResources, the window part of InitToyExtraCode, RunUpdate, Flutter, TakeOff and GetSprite.
+# SHA-256: InitToyResources, the placement part of InitToyExtraCode, RunUpdate, Flutter, TakeOff and GetSprite.
 FLOWERS_ROUTINES = (
     (0x100013d0, 232, "e72dda531575df997d9f8af7b694e87f435456a7956e38c4cc071811bb50d658"),
     (0x10001779, 308, "02925da8c9c0edaa7fba1167d563b10bb760cd576649b8842a95eae84a90c14a"),
@@ -348,6 +361,8 @@ FLOWERS_VTABLES = {0x10005684: {0x3e4: 0x100013d0, 0x3e8: 0x100014e0, 0x3f4: 0x1
                    0x1000564c: {0x8: 0x100019b0}}
 # Babyz.exe, by virtual address at its image base 0x400000.
 BUTTERFLY_EXE_CODE = (
+    # GetSecondsSinceFrame subtracts the saved count from the shell's and divides by 14.
+    (0x5d6a02, "2b450899b90e000000f7f9"),
     # DownloadArea::RunUpdate looks on every 14th update of the game, once the update its last look chose, at 0xa4c,
     # has passed, and chooses the next 14 * rand2(30, 200) updates later.
     (0x689ce3, "a158487c008b807c06000099b90e000000f7f985d20f85a1030000"),
@@ -733,6 +748,8 @@ class InstalledRoomSceneTests(unittest.TestCase):
                     yard = re.search(r'id="back-yard-audio">(.*?)</script>', html)
                     self.assertEqual(bool(yard), room == "Back Yard")
                     if yard:
+                        self.assertIn('id="back-yard-butterflies" data-butterfly-layer="" data-room="Back Yard">', html)
+                        self.assertEqual(html.count(' data-butterfly-frame="'), 160)
                         bank = json.loads(yard[1])
                         self.assertEqual([clip for kind in YARD_SOUNDS for clip in bank[kind]], list(range(36)))
                         self.assertEqual(len(bank["clips"]), 36)
@@ -890,6 +907,11 @@ class InstalledRoomSceneTests(unittest.TestCase):
             self.assertEqual(sha256(yard.get_data(address - base, size)).hexdigest(), digest, hex(address))
         imports = self.imports(BACK_YARD)
         self.assertEqual({address: imports[address] for address in YARD_IMPORTS}, YARD_IMPORTS)
+        # GetIsIndoor returns false, and the yard first runs the update that sends for butterflies.
+        self.assertEqual(yard.get_data(0x1310, 3), bytes.fromhex("32c0c3"))
+        call = yard.get_data(0x1429, 6)
+        self.assertEqual(call[:2], b"\xff\x15")
+        self.assertEqual(imports[struct.unpack_from("<I", call, 2)[0]], "?RunUpdate@DownloadArea@@UAEXXZ")
         # The Host vtable's RunUpdate, RealInitArea, KillTempAlpo and CreateBunnySprite, and its slot 0x130, a thunk to
         # DownloadArea::PlaySoundIndexMaybe.
         host = {offset: struct.unpack("<I", yard.get_data(0x100046dc + offset - base, 4))[0]

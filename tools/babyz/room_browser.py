@@ -43,7 +43,7 @@ CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattl
 CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Yellow Picture Frame": "the yellow picture frame", "Red Picture Frame": "the red picture frame",
                "Blue Picture Frame": "the blue picture frame", "Red Toy Car": "the red toy car",
-               "Thermometer": "the thermometer", "Medicine Bottle": "the medicine bottle",
+               "Thermometer": "the thermometer", "Medicine Bottle": "the medicine bottle", "Intercom": "the intercom",
                "Daisy Seeds": "the box of daisy seeds", "Rose Seeds": "the box of rose seeds",
                "Bubble Machine": "the bubble machine", "Block Bucket": "the block bucket",
                "Flowers": "the bowl of flowers"}
@@ -56,6 +56,7 @@ BUBBLE_INSTRUCTIONS = " The bubble machine blows bubbles. Move the pointer over 
 # Once in a while a butterfly comes to the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies).
 BUTTERFLY_INSTRUCTIONS = (" Once in a while a butterfly comes to the window and flutters outside it."
                           " Open the window to let it land on the sill. It may even fly inside.")
+YARD_BUTTERFLY_INSTRUCTIONS = " Once in a while a butterfly flies into the yard. It can land on a toy."
 # The Back Yard plays birds and its other outdoor recordings now and then (babyz/rooms.md#the-outdoor-recordings).
 YARD_INSTRUCTIONS = (" Now and then you hear birds and other sounds around the yard, such as a dog barking far "
                      "away or a lawnmower. They start after your first press on the page.")
@@ -215,7 +216,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if mirror:
         mirror_layer, mirror_script = mirror_view(mirror["draws"][0][1][0], width, height)
         record_scripts += mirror_script
-    # The butterflies fly outside the window, behind the room's props (babyz/toys.md#the-flowers-and-the-butterflies).
+    # Butterflies visit the Attic's window and the Back Yard (babyz/toys.md#the-flowers-and-the-butterflies).
     butterfly_layer, butterfly_script = butterfly_view(game_dir, room, colors, width, height)
     record_scripts += butterfly_script
     # Sprite_Window draws both frames at the open frame's top-left (VA 0x67820a). The Playroom's static window
@@ -341,7 +342,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if window:
         instructions += " Press the window to open or close it."
     if butterfly_layer:
-        instructions += BUTTERFLY_INSTRUCTIONS
+        instructions += YARD_BUTTERFLY_INSTRUCTIONS if room == "Back Yard" else BUTTERFLY_INSTRUCTIONS
     if yard_scripts:
         instructions += YARD_INSTRUCTIONS
     if table:

@@ -111,7 +111,7 @@ TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle"
              "White Pillow": "white-pillow", "Blue Pillow": "blue-pillow",
              "Yellow Picture Frame": "yellow-picture-frame", "Red Picture Frame": "red-picture-frame",
              "Blue Picture Frame": "blue-picture-frame", "Red Toy Car": "toy-car", "Rubber Ducky": "ducky",
-             "Towel": "towel", "Blue Brush": "blue-brush", "Thermometer": "thermometer",
+             "Towel": "towel", "Blue Brush": "blue-brush", "Thermometer": "thermometer", "Intercom": "intercom",
              "Medicine Bottle": "medicine-bottle", "Medicine Dropper": "medicine-dropper",
              "Watering Can": "watering-can", "Tulip Seeds": "tulip-seeds",
              "Daisy Seeds": "daisy-seeds", "Rose Seeds": "rose-seeds", "Bubble Machine": "bubble-machine",

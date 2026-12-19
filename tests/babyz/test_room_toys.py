@@ -512,6 +512,27 @@ class RoomToyTests(unittest.TestCase):
                             ("tick", 'playFoley(toySounds.cuckooClock, "tick", 0)')):
             self.assertIn(f'toyScene.addEventListener("babyz-cuckoo-clock-{event}", () => {call});', html)
 
+    def test_cabinet_intercom_is_a_hidden_powered_model_with_plastic_sounds(self):
+        from tools.babyz.closet import TOY_KINDS
+        self.plastic_sounds()
+        frames = ("OnResting", "OnGrabbed", "OnDropped")
+        (self.toys / "Intercom.toy").write_bytes(resource_pe(
+            filmstrip("INTERCOM_X1", [(group, (0, 0, 8, 8), 20 + i) for i, group in enumerate(frames)]))[0])
+        layer, data, lines = room_browser.room_toys(self.root, "Clothes Closet", [], 64, 48, ["#000000"] * 256,
+                                                     "1033", ["Intercom"])
+        self.assertEqual(TOY_KINDS["Intercom"], "intercom")
+        tags = Tags(layer).tags
+        (index, group), = [(i, attrs) for i, (_, attrs) in enumerate(tags) if attrs.get("data-toy-kind") == "intercom"]
+        self.assertEqual(tags[index - 1][1].get("display"), "none")
+        self.assertEqual((group["id"], group["data-room"], group["data-toy-size"]),
+                         ("clothes-closet-intercom", "Clothes Closet", "100"))
+        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', layer[:layer.index("</svg>")]), list(frames))
+        bank = json.loads(re.search(r'id="clothes-closet-toy-audio">(.*?)</script>', data)[1])
+        self.assertEqual(bank["plasticPickup"]["pickup"], [0, 1, 2])
+        self.assertEqual(bank["plastic"]["contact"], [0, 1, 2])
+        for event in ("pickup", "drop", "contact"):
+            self.assertIn(f'"babyz-intercom-{event}"', lines)
+
     def test_clothes_closet_carries_its_rubber_ducky_with_its_own_squeaks(self):
         # The Clothes Closet's props, with the mirror's glass over the backdrop, and the Ducky with its hand's groups,
         # eight by eight pixels, and its own five squeaks.

@@ -1518,6 +1518,24 @@ test("the search of an event answers a plush, the Back Yard's DistantDog and a b
   assert.deepEqual(asked, ["ok", "cry", "percent", "ok", "ok", "percent", "percent", "ok", "ok", "percent"]);
 });
 
+test("event 19 can draw the chase and the play for a butterfly, even for a crying baby", () => {
+  const shell = [0, 0, 1024, 768], inside = [200, 200, 300, 300];
+  const sprite = {type: 5, kind: 6, flies: 10, grabable: false, nonGrabbableFlyingSprite: true};
+  const chase = {name: "chaseSprite", weight: 500, priority: 98, sprite};
+  const play = {name: "playWithSprite", weight: 52, priority: 25, sprite};
+  function choices(crying, energy) {
+    let draws = 0;
+    const goals = searchEventGoals(19, sprite, inside, shell, crying, false, null, () => true,
+                                   {energy, percent: () => { draws++; return 99; }});
+    // Four comfort checks for a crying baby, only goal 35's draw for a quiet one.
+    assert.equal(draws, crying ? 4 : 1);
+    return goals;
+  }
+  assert.deepEqual(choices(false, 25), [chase, play]);
+  assert.deepEqual(choices(true, 25), [chase, play]);
+  assert.deepEqual(choices(false, 24), [play]);
+});
+
 test("a crying baby can play with a plush that comforts it on goal 23's own draw", () => {
   const shell = [0, 0, 1024, 768], inside = [200, 200, 300, 300], toy = {};
   const play = [{name: "playWithSprite", weight: 52, priority: 25, sprite: toy}];

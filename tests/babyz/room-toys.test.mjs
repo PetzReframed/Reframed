@@ -572,6 +572,31 @@ function takeCopy({doc, own}, clock) {
 const toyGroups = (...groups) => groups.flatMap(([group, count]) =>
   Array.from({length: count}, (_, index) => [group + " " + index, {"data-toy-frame": group}]));
 
+test("the medicine cabinet gives a separate Intercom and accepts its return without moving the Nursery toy", () => {
+  const key = "babyz:Nursery:toy:intercom", original = JSON.stringify({rect: [40, 90, 76, 126], friction: 62, elasticity: 54});
+  const records = new Map([[key, original]]);
+  const store = {...keptIn(records), removeItem: key => records.delete(key)};
+  const {clock, advance, pagehide} = clockWith(store, () => 0);
+  const page = playroomPage("intercom");
+  page.own.id = "clothes-closet-intercom";
+  page.own.dataset.room = "Clothes Closet";
+  page.own.ownerSVGElement.display = "none";
+  bindMovableToys(page.doc, clock);
+  const pointer = {...HAND, clientX: 400, clientY: 400, target: {closest: () => ({querySelector: () => page.own})}};
+  assert.equal(takeFromCloset(page.doc, {toy: "intercom", pointer}, clock), true);
+  const copy = page.doc.getElementById("clothes-closet-intercom-closet-1");
+  copy["babyz-closet-grab"]({detail: pointer});
+  assert.deepEqual([page.own.ownerSVGElement.display, copy.transform], ["none", "translate(100 100)"]);
+  copy.pointerup(pointer);
+  advance();
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get("babyz:Clothes Closet:toys")), {away: [], copies: [copy.id]});
+  assert.equal(records.get(key), original);
+  putBack(copy, clock, advance);
+  assert.deepEqual(page.toys, [page.own]);
+  assert.deepEqual([...records], [[key, original]]);
+});
+
 test("a Beach Ball from the Playroom closet keeps its bounce and goes back without moving the Back Yard's ball", () => {
   const yard = "babyz:Back Yard:toy:back-yard-beach-ball";
   const saved = JSON.stringify({rect: [12, 26, 48, 62], friction: 10, elasticity: 98});

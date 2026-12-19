@@ -378,18 +378,19 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // A plush sends event 13 about itself with its own sound, the Back Yard's dog event 13 about the DistantDog, whose
   // adjective 0 is 5 (web/babyz/back-yard.mjs), and a bubble event 5 as the Bubble Machine makes it and event 19
   // while it lies inside the shell's rectangle (web/babyz/bubbles.mjs, babyz/autonomous-play.md#bubbles-and-the-baby).
+  // A butterfly likewise sends event 19 (web/babyz/butterflies.mjs, Flowers.toy VA 0x10001d67).
   // Of the filters that answer context 0, in registry order, these make draws or answer, and the others refuse such a
   // sprite without a draw. The filters of goals 4, 20, 22 and 27 first test the shell's byte 0x2b and its field 0x30,
   // which the page takes as clear and set, as executePlay takes the field. `ok` runs AmIOKToDoStuff (slot +0x8c8,
   // VA 0x560933) with its draws and answers whether all its tests pass. `playing` says whether the active goal is goal
   // 22, `energy` and `fullness` are brain values 0 and 1, and `percent` draws (rand() >> 2) % 100.
   // FilterCryingForIt (VA 0x551748) asks IsThisSpriteComforting (0x52fc6e) afresh for each goal. A plush has
-  // Comforting 50, a bubble 100 and the other event sprites -1, clamped to 0. Below fullness 30 a second draw
+  // Comforting 50, a bubble or butterfly 100 and the other sprites -1, clamped to 0. Below fullness 30 a second draw
   // follows even if the first passed, except that food always comforts below 10 (0x52fcdd-0x52fd70). Only the
   // Milk Bottle has Edible 1 (module VA 0x100011db) and also passes a cry for its concept (0x5518fa). The page
   // has no favorites (babyz/autonomous-play.md#other-events).
   const milk = event === 20 && Boolean(sprite.dataset?.nippleBall);
-  const comfort = sprite.type === 23 || sprite.type === 13 ? 50 : sprite.type === 10 ? 100 : 0;
+  const comfort = sprite.type === 23 || sprite.type === 13 ? 50 : sprite.type === 10 || sprite.type === 5 ? 100 : 0;
   function passesComfort() {
     if (!crying) return true;
     const comforted = percent() < comfort;
@@ -403,7 +404,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // BabyGoalChaseSprite (4) refuses a prop or a fixture before AmIOKToDoStuff (0x5438e1-0x543953), and after it a baby
   // whose tests fail or whose energy lies below 25 (GetBabyBiorhythm2(0), slot +0x84c, 0x543977-0x543980). It answers
   // a sprite of toy type 12, of Mouselike, adjective 37, above 50 or of Flies, adjective 35, above 0
-  // (0x5439df-0x543a57), the bubble, at priority 98 with 500 (0x543c3b-0x543c41), and refuses the others.
+  // (0x5439df-0x543a57), a bubble or butterfly, at priority 98 with 500 (0x543c3b-0x543c41).
   if (!prop && ok() && energy >= 25 && (sprite.type === 12 || sprite.mouselike > 50 || sprite.flies > 0)) {
     found.push({name: "chaseSprite", weight: 500, priority: 98, sprite});
   }
@@ -434,15 +435,16 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // a crying baby that it fails to comfort (0x549fb6). It then rules out a failed test of AmIOKToDoStuff (0x54a191),
   // a prop or fixture (0x54a1f7-0x54a22a) and a sprite in a strong container (IsSpriteInStrongContainer1, slot +0x464,
   // 0x54a3b5). That routine answers yes for a sprite that the hand cannot take (GetGrabable, slot +0x294) and whose
-  // GetNonGrabbableFlyingSprite, slot +0x338, answers no (0x5d66ce-0x5d66f2, 0x5d6868), as the bubble's, AlpoSprite's
-  // (VA 0x419810), does, and the page takes its other sprites as in none. Otherwise the goal answers at priority 25
+  // GetNonGrabbableFlyingSprite, slot +0x338, answers no (0x5d66ce-0x5d66f2, 0x5d6868). A bubble answers no
+  // (0x419810) and a butterfly yes (Flowers.toy 0x10001350). Otherwise the goal answers at priority 25
   // with the weight of a baby whose attitudes all lie at the middle value, 52 (0x54a664), and events 4, 5, 6 and 21
   // whose second sprite is not the cursor at priority 75. It answers event 20, whose second sprite is the
   // cursor, at priority 98 with half that weight, 26 (0x54a640-0x54a690, 0.5 at VA 0x6cae98 multiplied at 0x54ac14).
   // A movable toy that sends itself, a plush, names its toy (web/babyz/intercom.mjs), which searchAndAdd adds where the
   // room shows it and the hand does not hold it, and the page takes the other answers into the draw only.
   // Edible above zero and fullness below 30 keep the sprite eligible even if AmIOKToDoStuff failed (0x54a13d-0x54a1aa).
-  if (!(sprite.noisy > 0) && passesComfort() && (ok() || (milk && fullness < 30)) && !prop && sprite.grabable !== false) {
+  const strong = sprite.grabable === false && !sprite.nonGrabbableFlyingSprite;
+  if (!(sprite.noisy > 0) && passesComfort() && (ok() || (milk && fullness < 30)) && !prop && !strong) {
     found.push({name: "playWithSprite", weight: event === 20 ? 26 : 52,
                 priority: event === 20 ? 98 : [4, 5, 6, 21].includes(event) ? 75 : 25,
                 sprite: sprite.toy ?? sprite});
@@ -854,7 +856,8 @@ const PLANS = {
     else if (plan.step === 8) goals.planSuccess();
     else if (plan.step % 4 === 1) {
       // After 15 seconds a draw on every 14th update can end the chase. The remaining draw is for a
-      // word about a concept above 30 (0x569a99-0x569b98), which these sprites lack.
+      // word about a concept above 30 (0x569a99-0x569b98). A bubble has none. Even for a butterfly (101),
+      // IsUnsureWordStrength always answers yes at stage 0 of skill 1 (0x43576d-0x435796).
       if (plan.seconds >= 15 && page.frames() % 14 === 0 && percent(page) < 5) goals.planSuccess();
       else percent(page);
     }
@@ -2457,8 +2460,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (web/babyz/intercom.mjs), and the page searches their events where it plays the music's goal 22. Their second
     // sprite is the cursor, and the page leaves out GotPlayedWith and EventMusicalInstrument (slot +0x8bc,
     // 0x530f3d-0x530f76), which counts the events from the hand for the jam (babyz/autonomous-play.md#playing-music).
-    // A plush, the Back Yard's DistantDog and a bubble send themselves too (web/babyz/intercom.mjs, back-yard.mjs and
-    // bubbles.mjs), and HandleEvents searches context 0 with their events as well. EventList::PushEvent lists an event
+    // A plush, the Back Yard's DistantDog, bubbles and butterflies also send events that search context 0
+    // (web/babyz/intercom.mjs, back-yard.mjs, bubbles.mjs and butterflies.mjs). EventList::PushEvent lists an event
     // only for a character whose host is an Area (VA 0x5a39ac-0x5a39d9), so the page searches theirs for a baby on the
     // floor, where it draws the walk live that the play with a plush needs (babyz/autonomous-play.md#other-events).
     const here = sprite?.type === 47 ? dances : sprite?.noisy > 0 ? playsMusic : walksLive && seat?.state === "floor";
@@ -6265,8 +6268,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function searchAndAdd(todo) {
     // The goal a search draws goes in at its filter's priority: the one the music's filter or the play's gives, 99 for
     // the cry, the poop, the reaction to music and the suckle, and 75 for the others, with the toy its filter found.
-    // The play with the Record Player and the play with the toy in the hand, at priority 98, which the search of an
-    // event may draw, are left out (searchEventGoals).
+    // The play goal can also draw the Record Player, a butterfly or the toy in the hand. The page can only
+    // pick up or swat a movable toy in the room, so it leaves those answers out (searchEventGoals).
     const goal = drawGoal(todo, random);
     if (!goal || (goal.name === "playWithSprite" &&
                   (!toyThere(goal.sprite) || scene.dataset?.heldToy === goal.sprite.id))) return;

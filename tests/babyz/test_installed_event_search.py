@@ -235,6 +235,42 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.same([(0x5a39ac, "mov", "ecx, dword ptr [eax + 0x43f0]"), (0x5a39c9, "push", "0x77b8d0"),
                    (0x5a39d9, "call", "0x6b4fde"), (0x5a39f1, "je", "0x5a3c1d")])
 
+    def test_a_visible_butterfly_sends_event_19_every_56_updates(self):
+        import pefile
+        module = pefile.PE(str(Path(GAME_DIR) / FLOWERS))
+        imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        self.assertEqual(imports[0x100054e0], "?PushEventToAllChrz@@YAXW4EventName@@PAVAlpoSprite@@11@Z")
+        self.assertEqual(imports[0x100054e4], "?g_EmptySprite@@3PAVSprite_Util@@A")
+        # Sprite_BFly_X1::RunUpdate skips the event for a butterfly already leaving. Otherwise its draw
+        # rectangle must strictly overlap the shell's. The event's second sprite is the empty sprite.
+        self.same([(0x10001c70, "mov", "al, byte ptr [esi + 0xa0c]"), (0x10001c78, "jne", "0x1000250e"),
+                   (0x10001d05, "mov", "ecx, 0x38"), (0x10001d0a, "mov", "eax, dword ptr [edi + 0x67c]"),
+                   (0x10001d11, "idiv", "ecx"), (0x10001d15, "jne", "0x10001d70"),
+                   (0x10001d1d, "lea", "ebx, [esi - 0x3b50]"), (0x10001d25, "call", "dword ptr [edx + 0x38]"),
+                   (0x10001d32, "jge", "0x10001d70"), (0x10001d3f, "jge", "0x10001d70"),
+                   (0x10001d4c, "jle", "0x10001d70"), (0x10001d59, "jle", "0x10001d70"),
+                   (0x10001d5b, "mov", "eax, dword ptr [0x100054e4]"), (0x10001d63, "push", "ecx"),
+                   (0x10001d64, "push", "ebx"), (0x10001d65, "push", "0x13"),
+                   (0x10001d67, "call", "dword ptr [0x100054e0]")], self.flowers, MODULE_BASE)
+
+    def test_the_butterfly_flies_comforts_and_has_a_word_concept(self):
+        # The hand cannot take it. The constructor sets concept 101, and InitToyExtraCode sets toy type 5,
+        # Flies 10 and Comforting 100. ToySprite::InitToy gives kind 6.
+        self.same([(0x1000113e, "xor", "ebx, ebx"), (0x100011f0, "mov", "byte ptr [esi + 0x3ddd], bl"),
+                   (0x100012ae, "mov", "dword ptr [esi + 0x3e08], 0x65"),
+                   (0x10001546, "push", "5"), (0x10001548, "push", "2"),
+                   (0x100015e8, "push", "0xa"), (0x100015ea, "push", "0x23"),
+                   (0x100015f6, "push", "0x64"), (0x100015f8, "push", "0x1d")], self.flowers, MODULE_BASE)
+        self.same([(0x6790fc, "push", "6"), (0x67910f, "call", "dword ptr [edx + 0x2c8]")])
+        # On a word draw the chase skips a word the baby is unsure of. At stage 0 in skill 1 this is every word.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x3d4, 0x5c8)], [0x43563b, 0x435764])
+        self.same([(0x569bd2, "call", "dword ptr [edx + 0x3d4]"), (0x569bdf, "jne", "0x569c5b"),
+                   (0x435691, "cmp", "dword ptr [ebp - 0x10], -1"), (0x435697, "mov", "al, 1"),
+                   (0x4356db, "call", "dword ptr [edx + 0x5c8]"), (0x43576d, "push", "1"),
+                   (0x435777, "call", "dword ptr [edx + 0x624]"), (0x43578a, "je", "0x435794"),
+                   (0x435794, "mov", "al, 1")])
+
     def test_a_bubble_s_adjectives_and_its_event_19(self):
         # The constructor clears byte 0x3ddd, which GetGrabable answers.
         self.same([(0x659e34, "mov", "byte ptr [edx + 0x3ddd], 0"), (0x40fe4a, "mov", "al, byte ptr [eax + 0x3ddd]")])

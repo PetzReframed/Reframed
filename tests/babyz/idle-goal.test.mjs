@@ -959,6 +959,25 @@ test("event 5 starts a chase that follows its bubble until the bubble goes", () 
   assert.notEqual(baby.resumes().at(-1), "chaseSprite");
 });
 
+test("a butterfly can start a chase and the next event from the same butterfly leaves it running", () => {
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", words: Array(200).fill(80)});
+  const fly = {type: 5, kind: 6, flies: 10, grabable: false, nonGrabbableFlyingSprite: true,
+               rect: [380, 100, 420, 130]};
+  baby.moveTo(280, 650);
+  baby.entered();
+  // Goal 35 draws first. A goal draw of 500 takes the chase, the next value falls on the play.
+  const send = (sprite, draw) => {
+    baby.words.unshift(0, draw * 4);
+    baby.binding.pushed({event: 19, sprite});
+    baby.update();
+    return baby.resumes().filter(goal => goal === "chaseSprite").length;
+  };
+  assert.equal(send(fly, 501), 0);
+  assert.equal(send(fly, 500), 1);
+  assert.equal(send(fly, 0), 1);
+  assert.equal(send({...fly}, 0), 2);
+});
+
 test("a crying baby below fullness 30 can walk toward a Floor Piano it hears", () => {
   const toy = movableToy(700, 720, 100);
   Object.assign(toy.dataset, {toyKind: "floor-piano", drawRect: "-60,-30,60,30"});

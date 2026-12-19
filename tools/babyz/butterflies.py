@@ -1,5 +1,4 @@
-"""The butterflies at the Attic's window on the prepared pages (babyz/toys.md#the-flowers-and-the-butterflies): the
-layer they fly in, behind the room's props, with a hidden model of each kind, and the module that flies them."""
+"""The butterflies at the Attic's window and in the Back Yard (babyz/toys.md#the-flowers-and-the-butterflies)."""
 
 from pathlib import Path
 
@@ -21,16 +20,14 @@ GROUPS = ("FlyA", "FlyB", "RestingA", "RestingB")
 
 
 def butterfly_view(game_dir: Path, room: str, colors: list[str], width: int, height: int) -> tuple[str, str]:
-    """The room's butterfly layer and the script that runs its module, or nothing for a room without such a window or
-    an installation without Flowers.toy. A butterfly at a window has the depth -55,000, below the props' -50,000
+    """The room's butterfly layer and its script. A butterfly at a window has the depth -55,000, below the props' -50,000
     (0x10001809, babyz/rooms.md#the-draw-order-on-the-pages), so the layer lies between the room's picture and its
     props, and the window's frame covers a butterfly but for its glass. Each kind's model holds its flying and resting
     frames, hidden, each at its frame's rectangle."""
     toy = game_dir / "Resource/Toyz/Flowers.toy"
-    if room not in WINDOWS or not toy.is_file():
+    if (room not in WINDOWS and room != "Back Yard") or not toy.is_file():
         return "", ""
     module = PeFile(toy)
-    (left, top, right, bottom), sill = WINDOWS[room]
     models = []
     for kind, name in enumerate(KINDS):
         frames = frames_of(module, name)
@@ -38,9 +35,15 @@ def butterfly_view(game_dir: Path, room: str, colors: list[str], width: int, hei
                          for group in GROUPS for frame in filmstrip_group(frames, named_frame(frames, name, group)))
         models.append(f'<g data-butterfly-variety="{kind}" display="none">{images}</g>')
     slug = room.lower().replace(" ", "-")
-    points = " ".join(f"{x},{y}" for x, y in sill)
-    return (f'<svg class="butterflies" viewBox="0 0 {width} {height}" aria-hidden="true"><g id="{slug}-butterflies" '
-            f'data-butterfly-layer="" data-room="{room}" data-window="{left},{top},{right},{bottom}" '
-            f'data-sill="{points}">{"".join(models)}</g></svg>'
-            f'<svg class="butterflies" data-butterfly-foreground viewBox="0 0 {width} {height}" aria-hidden="true"></svg>',
-            module_script(BUTTERFLY_MODULE))
+    view = f'viewBox="0 0 {width} {height}" aria-hidden="true"'
+    foreground = f'<svg class="butterflies" data-butterfly-foreground {view}>'
+    layer = f'<g id="{slug}-butterflies" data-butterfly-layer="" data-room="{room}"'
+    if room in WINDOWS:
+        (left, top, right, bottom), sill = WINDOWS[room]
+        points = " ".join(f"{x},{y}" for x, y in sill)
+        layer += f' data-window="{left},{top},{right},{bottom}" data-sill="{points}"'
+        svg = f'<svg class="butterflies" {view}>{layer}>{"".join(models)}</g></svg>{foreground}</svg>'
+    else:
+        # GetIsIndoor of the Back Yard answers false (RVA 0x1310). Its visitors fly in front from the start.
+        svg = f'{foreground}{layer}>{"".join(models)}</g></svg>'
+    return svg, module_script(BUTTERFLY_MODULE)

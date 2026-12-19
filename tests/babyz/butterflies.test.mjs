@@ -1,4 +1,4 @@
-// The butterflies at the Attic's window (web/babyz/butterflies.mjs, babyz/toys.md#the-flowers-and-the-butterflies):
+// The butterflies in the Back Yard and at the Attic's window (web/babyz/butterflies.mjs, babyz/toys.md#the-flowers-and-the-butterflies):
 // the room looks on every 14th update once 840 have passed since the page started, and sends for a butterfly with
 // its draws. A new butterfly starts on the window's edge, shows its first frame about its draw point and is kept
 // inside the window. It flutters with the wind toward its point on the sill, keeps still once its wait is spent, waits
@@ -16,14 +16,16 @@ const groups = () => [
   Array.from({length: 20}, (_, index) => ({name: `FlyB ${index}`, rect: [-10, 5, 30, 25]})),
 ];
 
-// An Attic under an injected clock, with a still wind. `pick` answers each draw from its range, 0 unless given. Each
+// A room under an injected clock, with a still wind. `pick` answers each draw from its range, 0 unless given. Each
 // butterfly's view keeps the frames it drew with their offsets.
-function room({pick = () => 0, width = 1024, sill = SILL} = {}) {
+function room({pick = () => 0, width = 1024, height = 768, outdoors = false, sill = SILL} = {}) {
   Object.assign(butterflyWind, {speed: 0, angle: 0, tick: 0});
-  const timers = new Set(), asked = [], views = [], state = {hidden: false, open: false, startled: false, perches: []};
-  const clock = {setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; }};
+  const timers = new Set(), asked = [], views = [], events = [];
+  const state = {hidden: false, open: false, startled: false, perches: []};
+  const clock = {setTimeout(fn, ms) { assert.equal(ms, 1000 / 14); timers.add(fn); return fn; }};
   const butterflies = flyButterflies({
-    width, window: WINDOW, sill, hidden: () => state.hidden, open: () => state.open,
+    width, height, window: outdoors ? null : WINDOW, sill: outdoors ? null : sill, hidden: () => state.hidden,
+    open: () => state.open, event: (event, sprite) => events.push([event, sprite, [...sprite.rect]]),
     startled: () => state.startled, perches: () => state.perches,
     draw(range) {
       const value = pick(range);
@@ -47,7 +49,7 @@ function room({pick = () => 0, width = 1024, sill = SILL} = {}) {
     return asked.slice(start);
   };
   const run = updates => Array.from({length: updates}, update).flat();
-  return {butterflies, views, state, update, run};
+  return {butterflies, views, events, state, update, run};
 }
 
 test("the room looks on every 14th update from the 840th after the start and lets in 2 or 3 butterflies", () => {
@@ -238,6 +240,76 @@ test("an indoor room no wider than 950 pixels lets in no butterfly", () => {
   assert.equal(butterflies.length, 0);
 });
 
+test("the Back Yard admits butterflies past each edge, even in a narrow shell", () => {
+  for (const [axis, first, second, x, y] of [[49, 0, 567, 810, 567], [0, 1, 0, -10, 0],
+                                            [50, 123, 0, 123, 610], [99, 799, 1, 799, -10]]) {
+    const draws = [0, 4, 0, 0, 0, 0, 0, axis, first, second];
+    const {butterflies, run, update} = room({width: 800, height: 600, outdoors: true, pick: () => draws.shift() ?? 0});
+    assert.deepEqual(run(854), [171, 100, 2, 2, 840, 210, 2, 100, ...(axis < 50 ? [2, 600] : [800, 2])]);
+    const [fly] = butterflies;
+    assert.deepEqual([fly.rect, fly.point], [[x, y, x, y], null]);
+    update();
+    assert.deepEqual([fly.wait, fly.pull, fly.frame.name], [209, 0, "FlyA 0"]);
+  }
+  const absent = room({outdoors: true, pick: range => range === 100 ? 5 : 0});
+  assert.deepEqual(absent.run(854), [171, 100]);
+  assert.equal(absent.butterflies.length, 0);
+});
+
+test("a Back Yard visitor can rest on a toy, take off and leave without a window", () => {
+  const {butterflies, state, run, update} = room({outdoors: true});
+  state.perches = [() => [250, 250]];
+  run(854 + 210);
+  const [fly] = butterflies;
+  assert.deepEqual(update(), [2, 2, 350, 1]);
+  update();
+  fly.rect = [235, 235, 265, 265];
+  update();
+  assert.equal(fly.resting, 0);
+  fly.life = 1;
+  update();
+  assert.deepEqual([fly.resting, fly.leaving], [null, true]);
+  fly.rect = [-29, 230, 1, 260];
+  update();
+  assert.equal(butterflies.length, 1);
+  fly.rect = [235, 768, 265, 798];
+  update();
+  assert.equal(butterflies.length, 0);
+  assert.deepEqual([fly.rect, fly.view.removed], [null, true]);
+});
+
+test("event 19 follows one live sprite every 56 updates while it overlaps the screen, even behind glass", () => {
+  const attic = room();
+  attic.run(895);
+  assert.deepEqual(attic.events, []);
+  attic.update();
+  const [fly] = attic.butterflies;
+  assert.equal(attic.events[0][0], 19);
+  assert.equal(attic.events[0][1], fly);
+  assert.deepEqual([fly.type, fly.kind, fly.flies, fly.grabable, fly.nonGrabbableFlyingSprite], [5, 6, 10, false, true]);
+  attic.run(56);
+  assert.equal(attic.events[1][1], fly);
+
+  const yard = room({outdoors: true});
+  yard.run(895);
+  const [visitor] = yard.butterflies;
+  visitor.rect = [-30, 100, 0, 130];
+  yard.update();
+  assert.deepEqual(yard.events, []);
+  yard.run(55);
+  visitor.rect = [-29, 100, 1, 130];
+  visitor.life = 1;
+  yard.update();
+  assert.deepEqual(yard.events, [[19, visitor, [-29, 100, 1, 130]]]);
+  assert.equal(visitor.leaving, true);
+  visitor.rect = [320, 300, 350, 330];
+  yard.run(56);
+  assert.equal(yard.events.length, 1);
+  visitor.rect = [1024, 300, 1054, 330];
+  yard.update();
+  assert.equal(yard.events[0][1].rect, null);
+});
+
 // A butterfly layer as the preparer writes it in a room 1024 pixels wide: the window, the points of its sill and a
 // hidden model of each kind, whose two FlyA frames and one FlyB frame are hidden too.
 function layerDocument() {
@@ -274,7 +346,7 @@ function layerDocument() {
   const layer = {
     ...element({"data-butterfly-layer": "", "data-window": WINDOW.join(","),
                 "data-sill": SILL.map(point => point.join(",")).join(" ")}),
-    children: [...models], ownerSVGElement: {viewBox: {baseVal: {width: 1024}}},
+    children: [...models], ownerSVGElement: {viewBox: {baseVal: {width: 1024, height: 768}}},
     querySelector: selector => models.find(
       node => `[data-butterfly-variety="${node.attributes["data-butterfly-variety"]}"]` === selector) ?? null,
     append(node) { layer.children.push(node); },
@@ -283,6 +355,23 @@ function layerDocument() {
   const doc = {querySelectorAll: selector => (selector === "[data-butterfly-layer]" ? [layer] : [])};
   return {doc, layer, models, copies, control, foreground};
 }
+
+test("the Back Yard layer needs no window and sends the butterfly to the baby's event listener", () => {
+  const {doc, layer} = layerDocument();
+  layer.removeAttribute("data-window");
+  layer.removeAttribute("data-sill");
+  const events = [];
+  layer.dispatchEvent = event => events.push(event);
+  let update;
+  // Starting just left of the scene and a little way down lets the visitor move on screen by update 896.
+  const draws = [0, 0, 0, 0, 0, 0, 0, 0, 1, 200];
+  bindButterflies(doc, {Math: {random: () => (draws.shift() ?? 0) / 8192}, setTimeout(fn) { update = fn; }});
+  for (let count = 0; count < 896; count++) update();
+  assert.equal(layer.children.length, 3);
+  assert.equal(events.length, 1);
+  assert.deepEqual([events[0].type, events[0].bubbles, events[0].detail.event, events[0].detail.sprite.type],
+                   ["babyz-event-to-all", true, 19, 5]);
+});
 
 test("only the open window moves a butterfly out from behind the glass", () => {
   const {doc, layer, control, foreground} = layerDocument();
@@ -301,7 +390,7 @@ test("a butterfly of the page is a copy of its kind's model in the room's layer,
   const {doc, layer, models, copies} = layerDocument();
   const timers = new Set();
   // Every draw of the page is 0, as in the first cases.
-  bindButterflies(doc, {Math: {random: () => 0}, setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); }});
+  bindButterflies(doc, {Math: {random: () => 0}, setTimeout(fn, ms) { assert.equal(ms, 1000 / 14); timers.add(fn); }});
   const update = () => {
     for (const fn of [...timers]) { timers.delete(fn); fn(); }
   };

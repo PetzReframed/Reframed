@@ -319,10 +319,16 @@ class RoomSceneTests(unittest.TestCase):
         imports = json.loads(re.search(r'<script type="importmap">(.*?)</script>', html)[1])["imports"]
         self.assertLessEqual({"babyz-module/babyz/butterflies.mjs", "babyz-module/babyz/bubbles.mjs"}, set(imports))
         self.assertIn(sentence, html)
-        # The pages carry the butterflies only to the Attic's window.
+        # The yard starts its visitors in the foreground without a window or sill. It uses both kinds of the
+        # same butterfly and the same script.
         back_yard = page("Back Yard", "back-yard.html")
-        self.assertNotIn('class="butterflies"', back_yard)
-        self.assertNotIn("babyz/butterflies.mjs", back_yard)
+        self.assertIn('<svg class="butterflies" data-butterfly-foreground viewBox="0 0 16 8" aria-hidden="true">'
+                      '<g id="back-yard-butterflies" data-butterfly-layer="" data-room="Back Yard">', back_yard)
+        self.assertNotIn("data-sill=", back_yard)
+        self.assertEqual(re.findall(r'<g data-butterfly-variety="(\d)" display="none">(.*?)</g>', back_yard), models)
+        self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', back_yard)
+        self.assertIn("Once in a while a butterfly flies into the yard.", back_yard)
+        self.assertNotIn(sentence, back_yard)
 
 
 if __name__ == "__main__":

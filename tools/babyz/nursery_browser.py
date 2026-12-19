@@ -316,7 +316,7 @@ NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100,
                 "Blue Pillow": 100, "Yellow Picture Frame": 100, "Red Picture Frame": 100, "Blue Picture Frame": 100,
                 "Towel": 100, "Thermometer": 100, "Medicine Bottle": 100, "Watering Can": 100, "Tulip Seeds": 100,
                 "Daisy Seeds": 100, "Rose Seeds": 100, "Bubble Machine": 100, "Beach Ball": 100,
-                "Block Bucket": 100, "Cuckoo Clock": 100, "Flowers": 100}
+                "Block Bucket": 100, "Cuckoo Clock": 100, "Flowers": 100, "Intercom": 100}
 # Sprite_Cloc::FixRects takes the clock's face from the frame 14 places after the one it shows, or after HangingA for
 # a later frame (VA 0x6980d3), and DrawFace draws the hands in palette index 0xf4 (VA 0x6983ae). The module draws a
 # frame of TimeA, its pendulum, below a clock that hangs (Cuckoo Clock RVA 0x1670, babyz/toys.md#the-cuckoo-clock).
@@ -733,10 +733,10 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         # drop (babyz/toys.md#the-watering-can, babyz/toys.md#the-seed-boxes-and-their-seeds).
         sounds["ground"] = sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", grounds)
         calls += [(f"surface-{ground}", f'playFoley(toySounds.ground, "{ground}")') for ground in grounds]
-    if {"Firetruck", "Rattle", "Floor Piano", "Drum", "Train", "Plane", "Block Bucket"} & set(names):
+    if {"Firetruck", "Rattle", "Floor Piano", "Drum", "Train", "Plane", "Block Bucket", "Intercom"} & set(names):
         sounds["plastic"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                         {"contact": PLASTIC_DROP}) if shared else {})
-    if {"Floor Piano", "Drum", "Train", "Plane", "Block Bucket"} & set(names):
+    if {"Floor Piano", "Drum", "Train", "Plane", "Block Bucket", "Intercom"} & set(names):
         sounds["plasticPickup"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                               {"pickup": PLASTIC_PICKUP}) if shared else {})
     if "Floor Piano" in names:
@@ -756,9 +756,9 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("drum-drop", 'playFoley(toySounds.plastic, "contact")'),
                   ("drum-contact", 'playFoley(toySounds.plastic, "contact")'),
                   ("drum-beat", 'playFoley(toySounds.drum, "beat", 0)')]
-    for kind in ("train", "plane", "block-bucket"):
-        # Without a foley of their own the Train and the Plane play flavor 8's pickup, drop and contact
-        # (babyz/toys.md#the-train-and-the-plane), and so does the Block Bucket (babyz/toys.md#the-block-bucket).
+    for kind in ("train", "plane", "block-bucket", "intercom"):
+        # Like the Nursery's Intercom, the cabinet's copy plays flavor 8's pickup, drop and contact
+        # (babyz/nursery.md, babyz/toys.md#the-train-and-the-plane, babyz/toys.md#the-block-bucket).
         if kind.replace("-", " ").title() in names:
             calls += [(f"{kind}-pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
                       (f"{kind}-drop", 'playFoley(toySounds.plastic, "contact")'),
