@@ -174,12 +174,12 @@ def rect_text(rect: tuple[int, int, int, int]) -> str:
 
 
 def house_controls(game_dir: Path, colors: list[str], width: int, height: int, language: str,
-                   voice: bool = False) -> tuple[str, dict]:
+                   voice: bool = False, *, smaller_layout: bool = False) -> tuple[str, dict]:
     """The button bar with its House Navigation button and the house it opens, and their sounds. With `voice` the bar
     also holds the microphone button and its level meter, hidden until voice.mjs finds that the engine can run."""
     library = PeFile(game_dir / "Resource/BabyzRez.dll")
     bar_frames, house_frames = frames_of(library, BAR_FILMSTRIP), frames_of(library, HOUSE_FILMSTRIP)
-    layout = house_layout(bar_frames, house_frames, width, height)
+    layout = house_layout(bar_frames, house_frames, width, height, "TL" if smaller_layout else None)
     house = layout["house"]
 
     def image(frame, x, y, box, attributes, limit=None):
@@ -292,8 +292,9 @@ def house_baby(scene: str) -> str:
 
 def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, saved_baby: Path | None = None,
                      songs: Path | None = None, voice: bool = False, toy_placements_dir: Path | None = None,
-                     adoption_code: str | None = None, baby_name: str | None = None) -> None:
-    """The seven rooms in the layout the backdrop's shell takes, each as its own page prepares it, with one baby,
+                     adoption_code: str | None = None, baby_name: str | None = None,
+                     smaller_layout: bool = False) -> None:
+    """The seven rooms in the layout selected for the house, each as its own page prepares it, with one baby,
     one pose view and one set of storage controls. With `songs` the Family Room plays its records. With `voice` the
     page carries the game's voice words (voice_words.py). With `toy_placements_dir`, each room uses its own host
     file if present and otherwise keeps its first fill. A supplied code and name prepare a new baby for the page."""
@@ -319,16 +320,16 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     rooms = []
     # The Kitchen comes first: its pose view also holds the high chair's frames, the Nursery's crib's and the Clothes
     # Closet's changing table's, and every room shows that one.
-    write_kitchen_page(game_dir, None, saved_baby=saved_baby, house=rooms, crib=True,
+    write_kitchen_page(game_dir, None, saved_baby=saved_baby, house=rooms, crib=True, smaller_layout=smaller_layout,
                        toy_placements=placements.get("Kitchen"), fridge_placements=cabinets.get("Fridge"),
                        freezer_placements=cabinets.get("Freezer"), left_cabinet_placements=cabinets.get("L"),
                        middle_cabinet_placements=cabinets.get("M"), adoption=adoption)
     pose_view, held_sounds = rooms[0].pose_view, rooms[0].held_sounds
     write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view,
-                          toy_placements=placements.get("Nursery"), load_type=load_type)
+                          toy_placements=placements.get("Nursery"), load_type=load_type, smaller_layout=smaller_layout)
     for room in ROOMS:
         write_room_page(game_dir, room, None, saved_baby=saved_baby, house=rooms, pose_view=pose_view, songs=songs,
-                        toy_placements=placements.get(room), load_type=load_type)
+                        toy_placements=placements.get(room), load_type=load_type, smaller_layout=smaller_layout)
     parts = {entry.parts.room: entry.parts for entry in rooms}
     sizes = {part.size for part in parts.values()}
     if len(sizes) != 1:
@@ -337,7 +338,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     nursery = PeFile(game_dir / NURSERY_MODULE)
     colors = indexed_bitmap(nursery.get("BMP", "NURSERY"))[3]
     language = next(r.language for r in nursery.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
-    controls, sounds = house_controls(game_dir, colors, width, height, language, voice)
+    controls, sounds = house_controls(game_dir, colors, width, height, language, voice, smaller_layout=smaller_layout)
     frame_model = ""
     if hosted and (game_dir / "Resource/Toyz/Red Picture Frame.toy").is_file():
         frame = movable_toy_view(game_dir, width, height, colors, "Red Picture Frame", instance="-camera",
@@ -406,6 +407,8 @@ def main() -> None:
     parser.add_argument("--hosted", action="store_true",
                         help="Prepare a static HTTP directory with separately cacheable resources")
     parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR"))
+    parser.add_argument("--smaller-layout", action="store_true",
+                        help="Use the smaller starting arrangements and upright button bar over the full backdrops")
     identity = parser.add_mutually_exclusive_group()
     identity.add_argument("--saved-baby", type=Path, help="Open the house with a local .baby")
     identity.add_argument("--adoption-code", help="Prepare one baby from an original code, the first baby for twins")
@@ -423,7 +426,7 @@ def main() -> None:
     try:
         write_house_page(args.game_dir, args.output, hosted=args.hosted, saved_baby=args.saved_baby, songs=args.songs,
                          voice=args.voice, toy_placements_dir=args.toy_placements_dir,
-                         adoption_code=args.adoption_code, baby_name=args.baby_name)
+                         adoption_code=args.adoption_code, baby_name=args.baby_name, smaller_layout=args.smaller_layout)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
 

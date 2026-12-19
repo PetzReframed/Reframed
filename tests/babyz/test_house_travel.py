@@ -205,6 +205,28 @@ class HousePageTests(unittest.TestCase):
         for feature in ("crib", "reach", "table", "live", "crawl", "slide", "couch", "pillow"):
             self.assertTrue(pose_view.call_args.kwargs[feature], feature)
 
+    def test_small_house_uses_the_smaller_first_fill_in_each_room_and_the_upright_bar(self):
+        from tools.babyz import house_browser
+
+        output = self.root / "house.html"
+        # Model a full-sized backdrop with the small layout selected. Leave the actual layers and
+        # the assembled controls in the check, including all four draggable bar corners.
+        with (patch.object(house_browser, "larger_layout", return_value=True),
+              patch.object(house_browser, "write_kitchen_page", wraps=house_browser.write_kitchen_page) as kitchen,
+              patch.object(house_browser, "write_browser_preview", wraps=house_browser.write_browser_preview) as nursery,
+              patch.object(house_browser, "write_room_page", wraps=house_browser.write_room_page) as others):
+            self.write(output)
+            self.assertIn('data-corner="LL"', output.read_text(encoding="utf-8"))
+            output = self.root / "smaller.html"
+            self.write(output, smaller_layout=True)
+        self.assertTrue(kitchen.call_args.kwargs["smaller_layout"])
+        self.assertTrue(nursery.call_args.kwargs["smaller_layout"])
+        small = others.call_args_list[len(ROOMS):]
+        self.assertCountEqual([call.args[1] for call in small if call.kwargs["smaller_layout"]], ROOMS)
+        html = output.read_text(encoding="utf-8")
+        self.assertIn('data-corner="TL"', html)
+        self.assertIn('id="house-bar-corners"', html)
+
     def test_adoption_code_prepares_a_single_house_identity_without_a_saved_baby(self):
         output = self.root / "house.html"
         name, code = self.root.name + "&", "9-jdbc-daem-dgd"
