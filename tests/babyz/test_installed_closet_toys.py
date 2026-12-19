@@ -1102,6 +1102,9 @@ class InstalledClosetToyTests(unittest.TestCase):
                    for item in entry.imports if item.name}
         self.assertEqual({address: imports.get(address) for address in BEACH_IMPORTS}, BEACH_IMPORTS)
         toy = PeFile(game / "Resource/Toyz/Beach Ball.toy")
+        record, = catalogue(toy)
+        self.assertEqual((record["id"], record["flags"]), (10001, 0x1083))
+        self.assertTrue(record["flags"] & CLOSETS_BY_KEY["playroom-closet"].category)
         own = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", "SOUNDS_BALL_B2"))
         self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(toy, own)[1]],
                          ["bbgrab1.wav", "bbgrab2.wav", "bbdrop1.wav", "bbdrop2.wav"])

@@ -105,7 +105,8 @@ ROOM_CLOSETS = {"Nursery": ("nursery-bookshelf",), "Attic": ("attic-closet",), "
 # medicine cabinet takes it back (babyz/toys.md#the-medicine-dropper).
 TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle": "rattle",
              "Floor Piano": "floor-piano", "Drum": "drum", "Train": "train", "Plane": "plane",
-             "Rubber Duo Ball": "duo-ball", "Dogz Plush": "dogz-plush", "Catz Plush": "catz-plush",
+             "Rubber Duo Ball": "duo-ball", "Beach Ball": "beach-ball",
+             "Dogz Plush": "dogz-plush", "Catz Plush": "catz-plush",
              "Sponge": "sponge", "Rag": "rag", "Cracker Box": "cracker-box", "Cookie Jar": "cookie-jar",
              "White Pillow": "white-pillow", "Blue Pillow": "blue-pillow",
              "Yellow Picture Frame": "yellow-picture-frame", "Red Picture Frame": "red-picture-frame",

@@ -718,9 +718,7 @@ class RoomToyTests(unittest.TestCase):
                          [("RestingA", None), ("GrabbedA", "none"), ("DroppedA", "none"), ("UsedA", "none"),
                           ("UsedA", "none"), ("UsedH", "none")])
 
-    def test_playroom_closet_gives_a_duo_ball_from_a_hidden_model_that_draws_its_size(self):
-        # The Playroom with its toy closet, and a Rubber Duo Ball in the closet's catalogue with its away frame, its
-        # hand's groups and one rolling group, and its own sound list.
+    def playroom_closet(self):
         (self.root / "Resource/Area/Playroom.env").write_bytes(resource_pe({
             ("BMP", "PLAYROOM"): bitmap(64, 48, [bytes(64)] * 48),
             ("SRF", "PLAYROOM"): surface_map({"cellSize": 8, "materials": ["5d" * 4], "horizon": [30] * 8,
@@ -728,6 +726,9 @@ class RoomToyTests(unittest.TestCase):
             **filmstrip("PLAYROOM_WIND", (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))),
             **filmstrip("PLAYROOM_STATIC_WINDOW", (("Static_Wind", (8, 0, 12, 4), 3),)),
             **filmstrip("PLAYROOM_CLOSET", (("EntireArea", (0, 0, 40, 40), 4),))})[0])
+
+    def test_playroom_closet_gives_a_duo_ball_from_a_hidden_model_that_draws_its_size(self):
+        self.playroom_closet()
         (self.toys / "Rubber Duo Ball.toy").write_bytes(resource_pe({
             (10, 1003): catalogue(("Sprite_Ball_D1", 10040, 0x1083)), (6, 63): string_block("Ball_D1"),
             ("TXT", "SOUNDS_BALL_D1"): b"Sounds root path=.\r\nball.wav", ("WAV", "BALL"): pcm_clip(b"\x07\x08"),
@@ -1172,12 +1173,12 @@ class RoomToyTests(unittest.TestCase):
                                               "lowest": [0] * 8}),
             **filmstrip("BACKYARD_DINO", (("Dino", (2, 2, 6, 6), 9),))})[0])
 
-    def test_back_yard_carries_its_beach_ball_and_duo_ball_with_the_sandy_ground_under_them(self):
-        # Sandy ground, material 2, beside a quiet one.
-        self.back_yard("dd22dd22")
+    def beach_ball(self):
         # The Beach Ball's hand's groups and three of its rolling groups, ten pixels square, and its own list of two
         # pickups and two drops, each with its recording.
         (self.toys / "Beach Ball.toy").write_bytes(resource_pe({
+            (10, 1003): catalogue(("Sprite_Ball_B2", 10001, 0x1083)), (6, 63): string_block("Ball_B2"),
+            **filmstrip("BALL_B2_AWAY", (("AwayA", (0, 0, 4, 6), 90),)),
             ("TXT", "SOUNDS_BALL_B2"): "\r\n".join(["Sounds root path=.", "bbgrab1.wav", "bbgrab2.wav", "bbdrop1.wav",
                                                     "bbdrop2.wav"]).encode(),
             **{("WAV", name): pcm_clip(bytes([n, 14])) for n, name in enumerate(("BBGRAB1", "BBGRAB2", "BBDROP1",
@@ -1186,6 +1187,34 @@ class RoomToyTests(unittest.TestCase):
                                     ("DroppedA", (0, 0, 10, 10), 122, 6), ("UsedA", (0, 0, 10, 10), 123, 6),
                                     ("UsedG", (0, 0, 10, 10), 124, 2), ("", (0, 0, 10, 10), 125, 4),
                                     ("UsedH", (0, 0, 10, 10), 126, 6)))})[0])
+
+    def test_playroom_closet_gives_a_beach_ball_with_its_size_gravity_and_sounds(self):
+        self.playroom_closet()
+        self.beach_ball()
+        html, _ = self.page()
+        self.assertIn('data-closet-item="beach-ball" data-slot="0" data-entry="0" data-takes="beach-ball"', html)
+        self.assertIn('data-keeps="beach-ball" data-drop="0,0,40,40"', html)
+        self.assertIn("Drag the beach ball out of the closet to take one.", html)
+        # A copy takes its size and gravity from the hidden model, and draws its own bounce.
+        tags = Tags(html).tags
+        (index, group), = [(index, attrs) for index, (_, attrs) in enumerate(tags)
+                           if attrs.get("data-toy-kind") == "beach-ball"]
+        self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
+        self.assertEqual((group["id"], group["data-room"], group["data-toy-size"], group["data-gravity"]),
+                         ("playroom-beach-ball", "Playroom", "100", "30"))
+        self.assertNotIn("data-elasticity", group)
+        start = html.index('id="playroom-beach-ball"')
+        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]),
+                         ["RestingA", "GrabbedA", "DroppedA", "UsedG", "UsedG", "UsedH", "UsedA"])
+        sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
+        beach = sounds["beachBall"]
+        self.assertEqual((beach["pickup"], beach["drop"], len(beach["clips"])), ([0, 1], [2, 3], 4))
+        self.assertNotIn("ground", sounds)
+
+    def test_back_yard_carries_its_beach_ball_and_duo_ball_with_the_sandy_ground_under_them(self):
+        # Sandy ground, material 2, beside a quiet one.
+        self.back_yard("dd22dd22")
+        self.beach_ball()
         (self.toys / "Rubber Duo Ball.toy").write_bytes(resource_pe({
             ("TXT", "SOUNDS_BALL_D1"): b"Sounds root path=.\r\nball.wav", ("WAV", "BALL"): pcm_clip(b"\x07\x08"),
             **filmstrip("BALL_D1", (("RestingA", (0, 0, 6, 6), 80, 6), ("GrabbedA", (0, 0, 6, 6), 81, 6),

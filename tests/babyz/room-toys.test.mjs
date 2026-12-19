@@ -572,6 +572,39 @@ function takeCopy({doc, own}, clock) {
 const toyGroups = (...groups) => groups.flatMap(([group, count]) =>
   Array.from({length: count}, (_, index) => [group + " " + index, {"data-toy-frame": group}]));
 
+test("a Beach Ball from the Playroom closet keeps its bounce and goes back without moving the Back Yard's ball", () => {
+  const yard = "babyz:Back Yard:toy:back-yard-beach-ball";
+  const saved = JSON.stringify({rect: [12, 26, 48, 62], friction: 10, elasticity: 98});
+  const records = new Map([[yard, saved]]);
+  const store = {...keptIn(records), removeItem: key => records.delete(key)};
+  const {clock, pagehide} = clockWith(store, () => 8 / 32768);
+  const frames = toyGroups(["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["UsedG", 2], ["UsedH", 1], ["UsedA", 1]);
+  const page = framedPlayroom("beach-ball", frames, "RestingA 0");
+  page.own.ownerSVGElement.setAttribute("display", "none");
+  Object.assign(page.own.dataset, {toySize: "100", gravity: "30"});
+  bindNurseryToy(page.own, clock);
+  const copy = takeCopy(page, clock);
+  assert.deepEqual(page.shown(copy), ["GrabbedA 0"]);
+  assert.deepEqual([copy.dataset.toySize, copy.dataset.gravity], ["100", "30"]);
+  const hand = {...HAND, clientX: 216, clientY: 244};
+  copy.listeners.pointermove(hand);
+  copy.listeners.pointerup({...hand, timeStamp: 31});
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toys")), {away: [], copies: [copy.id]});
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:" + copy.id)),
+                   {rect: [88, 154, 124, 190], friction: 10, elasticity: 92});
+
+  const second = playroomPage("beach-ball"), reload = clockWith(store, () => 0);
+  second.own.ownerSVGElement.display = "none";
+  Object.assign(second.own.dataset, {toySize: "100", gravity: "30"});
+  bindMovableToys(second.doc, reload.clock);
+  const restored = second.doc.getElementById(copy.id);
+  assert.equal(restored.transform, "translate(88 154)");
+  putBack(restored, reload.clock, reload.advance);
+  assert.deepEqual(second.toys, [second.own]);
+  assert.deepEqual([...records], [[yard, saved]]);
+});
+
 test("a toy from the closet shows only its own frames, whatever frame the room's toy was left on", () => {
   // A gentle drop on the floor leaves the room's ball on DroppedA, and a beat leaves the Drum on its last Beats frame.
   const used = Array.from("ABCDEFGH", letter => ["Used" + letter, 1]);
