@@ -10,6 +10,6 @@ The original provides a way to get a Medicine Dropper in the Kitchen. That rules
 
 **The tip.** Both toy modules hold the text "When sick, sit your Babyz in the High Chair to give them Medicine." After making the dropper the bottle copies its first banner text to `BannerAble::s_BEvent` (RVA `0x149d–0x14ae`). Plan 15 and the seat's state 25 both check [medicine](../../illness.md#the-medicine) at the baby's mouth (VAs `0x56d90a–0x56d955`, `0x5c588f–0x5c58da`). The connection from the text resources to the visible banner has not been traced.
 
-**On the pages.** The Kitchen and Clothes Closet both supply a dropper from the bottle. The house page supports [giving a dose on the floor](../../illness.md#the-medicine-on-the-pages). Its seated feeding does not yet apply the medicine test. The pages have no banner.
+**On the pages.** The Kitchen and Clothes Closet both supply a dropper from the bottle. A sick baby can [take a dose](../../illness.md#the-medicine-on-the-pages) in the Kitchen's high chair or on the floor of the house page. The pages have no banner.
 
 **Evidence.** The [Kitchen comparison](../../../../tests/babyz/test_installed_kitchen.py) checks first contents, the [cabinet comparison](../../../../tests/babyz/test_installed_fridge.py) checks the doors and shelves, the [medicine cabinet comparison](../../../../tests/babyz/test_installed_medicine_cabinet.py) checks the bottle's clicks and both texts, and the [illness comparison](../../../../tests/babyz/test_installed_sickness.py) checks the two high-chair tests.

@@ -247,6 +247,7 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false, live =
   bindBabyPicking(doc, room, () => {}, clock, () => { baby.cues++; }, () => {},
                   goal => baby.events.push(["resume", goal]), (type, detail) => {
                     if (type === "toy-baby-hold") delete nodes[detail.toy].dataset.chairSlot;
+                    if (type === "suckle-sprite-dose") nodes[detail.toy].dataset.dose = "0";
                     baby.events.push([type, detail]);
                   }, state);
   const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
@@ -750,6 +751,97 @@ test("the bottle held at the seated baby's mouth starts the suckle actions and f
   assert.equal(baby.room.dataset.held, "true");
   assert.equal(baby.tick(), "chair-lift-1");
   assert.deepEqual(baby.timers, []);
+});
+
+// The dropper's tip is 14 below the frame origin and the hand is 14 above. The seated mouth is at (150, 85).
+function medicineInChair(sickness, medicine, illness = {}) {
+  const stored = {brain3: String(sickness), brain4: String(medicine), fullness: "50", energy: "50", ...illness};
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  const baby = kitchenBaby({words: [0], stored, state});
+  baby.carry(150, 60);
+  for (let i = 0; i < 4; i++) baby.tick();
+  const frame = {getAttribute: name => ({"data-tip": "0,14", "data-hold": "0,-14"})[name] ?? null};
+  const dropper = baby.nodes.dropper = {
+    id: "dropper", dataset: {toyKind: "medicine-dropper", suckle: "", medicine: "100", dose: "1"},
+    querySelectorAll: selector => selector === "[data-toy-frame]" ? [frame] : [],
+    getAttribute: name => name === "transform" ? dropper.position : null,
+    position: "translate(150 71)",
+  };
+  baby.scene.dataset.heldToy = dropper.id;
+  return {baby, stored, dropper, state};
+}
+
+test("a sick baby in the chair takes one dose from the dropper and keeps suckling until the hand moves away", () => {
+  const {baby, stored, dropper} = medicineInChair(1, 50);
+  // State 25 needs more than three updates, then a distance below 20 from the tip.
+  assert.equal(baby.tick(), "chair-sit-1");
+  dropper.position = "translate(150 91)";
+  assert.equal(baby.tick(), "chair-sit-1");
+  dropper.position = "translate(150 90)";
+  assert.equal(baby.tick(), "suckle-start-0");
+  assert.equal(baby.tick(), "suckle-a-0");
+  assert.equal(baby.tick(), "suckle-a-1");
+  assert.equal(dropper.dataset.dose, "1");
+  // Draw the next action twice, then a new chair wait. There is no draw for milk, fullness or eyes.
+  baby.words.push(0, 0, 0);
+  assert.equal(baby.tick(), "suckle-a-0");
+  assert.equal(dropper.dataset.dose, "0");
+  assert.equal(stored.brain4, "75");
+  assert.equal(baby.tick(), "suckle-a-1");
+  assert.equal(baby.tick(), "suckle-a-0");
+  // At exactly 100 the hand still holds the dropper to the mouth, even though the tip is further away.
+  dropper.position = "translate(250 99)";
+  assert.equal(baby.tick(), "suckle-a-1");
+  dropper.position = "translate(251 99)";
+  assert.equal(baby.tick(), "suckle-end-0");
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.deepEqual(baby.events.filter(([type]) => type.startsWith("suckle") || type === "meal" || type === "care-fields"),
+                   [["care-fields", {medicine: 75}], ["suckle-sprite-dose", {toy: "dropper"}],
+                    ["suckle-sprite-end", {toy: "dropper"}]]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("medicine relieves sickness on the standalone Kitchen's next care update as the illness counts down", () => {
+  const {baby, stored, state} = medicineInChair(31, 0, {brain5: "31", brain6: "0", sick: "0", spots: "0".repeat(17)});
+  assert.deepEqual([stored.brain5, stored.brain3], ["30", "30"]);
+  baby.words.push(0, 0);
+  for (let i = 0; i < 5; i++) baby.tick();
+  assert.equal(stored.brain4, "25");
+  baby.hold(null);
+  // Changing from suckling to sitting keeps the block's deadline. Its first pass was update 1.
+  for (let i = state.ticks; i < 141; i++) baby.tick();
+  assert.equal(state.ticks, 141);
+  assert.deepEqual([stored.brain5, stored.brain3], ["30", "30"]);
+  baby.tick();
+  // Illness falls by one. Sickness also loses half the dose, rounded down.
+  assert.deepEqual([stored.brain5, stored.brain3, stored.brain4], ["29", "17", "25"]);
+  assert.deepEqual(baby.events.at(-1), ["care-fields", {illness: 29, sickness: 17}]);
+});
+
+test("a well baby or a baby above 50 medicine stays seated with a full dropper at the mouth", () => {
+  for (const [sickness, medicine] of [[0, 0], [1, 51]]) {
+    const {baby, dropper} = medicineInChair(sickness, medicine);
+    for (let i = 0; i < 8; i++) assert.equal(baby.tick(), "chair-sit-1");
+    assert.equal(dropper.dataset.dose, "1");
+    assert.deepEqual(baby.events.slice(1), []);
+  }
+});
+
+test("lifting the seated baby before finishing the medicine leaves the dose in the dropper", () => {
+  const {baby, stored, dropper} = medicineInChair(10, 51);
+  baby.tick();
+  assert.equal(baby.tick(), "chair-sit-1");
+  // The next care deadline lowers medicine to 50, allowing the same dropper to start the suckle.
+  assert.equal(baby.tick(17), "suckle-start-0");
+  assert.equal(baby.tick(), "suckle-a-0");
+  // The hand must put the dropper down before it can lift the baby, here before the next update.
+  baby.hold(null);
+  baby.press(150, 95);
+  assert.equal(baby.room.dataset.held, "true");
+  assert.deepEqual(baby.events.slice(1), [["care-fields", {energy: 49, fullness: 49, medicine: 50}],
+                                         ["suckle-sprite-end", {toy: "dropper"}]]);
+  assert.equal(dropper.dataset.dose, "1");
+  assert.equal(stored.brain4, "50");
 });
 
 test("a full baby stops suckling after more than ten completed actions", () => {

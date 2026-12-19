@@ -256,14 +256,17 @@ class InstalledSicknessTests(unittest.TestCase):
             (0x576837, "push", "0x15b"), (0x576844, "call", "dword ptr [edx + 0x814]"),
             # In the high chair plan 15 goes to its step 36, the suckle state, for such a sprite at the mouth only when
             # value 3 is above 0 and value 4 at most 50.
-            (0x56d90a, "push", "0x10"), (0x56d91a, "call", "dword ptr [edx + 0x238]"), (0x56d924, "push", "3"),
-            (0x56d932, "call", "dword ptr [edx + 0x84c]"), (0x56d93c, "push", "4"), (0x56d950, "cmp", "eax, 0x32"),
-            (0x56d955, "push", "0x24"),
+            (0x56d90a, "push", "0x10"), (0x56d91a, "call", "dword ptr [edx + 0x238]"), (0x56d922, "jle", "0x56d955"),
+            (0x56d924, "push", "3"), (0x56d932, "call", "dword ptr [edx + 0x84c]"), (0x56d93a, "je", "0x56d977"),
+            (0x56d93c, "push", "4"), (0x56d94a, "call", "dword ptr [edx + 0x84c]"), (0x56d950, "cmp", "eax, 0x32"),
+            (0x56d953, "jg", "0x56d977"), (0x56d955, "push", "0x24"),
             # State 25, the seat, makes the same test before it ends for a sprite within 20 of the suckle ball, and a
             # medicine that the baby turns down clears its flag.
-            (0x5c588f, "push", "0x10"), (0x5c589f, "call", "dword ptr [eax + 0x238]"), (0x5c58a9, "push", "3"),
-            (0x5c58b7, "call", "dword ptr [eax + 0x84c]"), (0x5c58c1, "push", "4"), (0x5c58d5, "cmp", "eax, 0x32"),
-            (0x5c58da, "mov", "byte ptr [ebp - 0x1c], 0")])
+            (0x5c5821, "call", "dword ptr [eax + 0x408]"), (0x5c5827, "cmp", "eax, 0x14"), (0x5c582a, "jge", "0x5c5838"),
+            (0x5c588f, "push", "0x10"), (0x5c589f, "call", "dword ptr [eax + 0x238]"), (0x5c58a7, "jle", "0x5c58de"),
+            (0x5c58a9, "push", "3"), (0x5c58b7, "call", "dword ptr [eax + 0x84c]"), (0x5c58bf, "je", "0x5c58da"),
+            (0x5c58c1, "push", "4"), (0x5c58cf, "call", "dword ptr [eax + 0x84c]"), (0x5c58d5, "cmp", "eax, 0x32"),
+            (0x5c58d8, "jle", "0x5c58de"), (0x5c58da, "mov", "byte ptr [ebp - 0x1c], 0")])
 
     def test_the_medicine_dropper_is_a_toy_of_type_35_with_medicine(self):
         # A toy module is loaded at 0x10000000. The Medicine Bottle's sprite keeps its InitToyExtraCode (RVA 0x17e0) in
@@ -364,7 +367,8 @@ class InstalledSicknessTests(unittest.TestCase):
             # The suckle state ends with status 4 once the hand is more than 100 from the mouth
             # (GetHandDistFromChrzMouth, the sprite's slot +0x40c) or no longer holds the sprite.
             (0x58b2c1, "call", "dword ptr [eax + 0x40c]"), (0x58b2ca, "cmp", "dword ptr [ebp - 0x10], 0x64"),
-            (0x58b2ee, "call", "dword ptr [edx + 0x438]"), (0x58b329, "push", "4"),
+            (0x58b2ce, "jg", "0x58b309"), (0x58b2ee, "call", "dword ptr [edx + 0x438]"),
+            (0x58b2fb, "je", "0x58b309"), (0x58b329, "push", "4"),
             (0x58b33f, "call", "dword ptr [eax + 0x5c]"),
             # A sprite with a positive medicine adjective skips the meal, the full test and the eyes. One of toy type
             # 35 that holds its dose (GetMedicine, slot +0x448) is emptied (SetMedicine(false), slot +0x444), and the
