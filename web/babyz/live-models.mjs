@@ -501,7 +501,8 @@ export function bindLiveModels(doc, clock = globalThis) {
   const written = new WeakMap();
   let depthOrder = null;
   // The baby's clothes, its form in them and how often they changed.
-  const wardrobe = form?.clothing && createWardrobe(form.clothing, form.balls.length);
+  const wardrobe = form?.clothing && createWardrobe(form.clothing, form.balls.length,
+                                                    doc.getElementById("babyz-storage")?.dataset);
   if (wardrobe) {
     if (data.dataset?.clothes) wardrobe.wear(JSON.parse(data.dataset.clothes));
     // A baby that arrives in a room without a diaper gets one, and the bubble suit's garments come off

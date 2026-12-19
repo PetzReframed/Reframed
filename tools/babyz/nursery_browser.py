@@ -2,6 +2,7 @@
 
 import argparse
 from base64 import b64encode
+from contextlib import suppress
 from hashlib import sha256
 from html import escape
 import json
@@ -126,6 +127,15 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         else:
             lists_at = layout["careAndPreferences"].start + 9
             development += f' data-spot-lists="{lists_at}"'
+            # PetzInfo::StreamOut (0x601794) keeps both names even under a jumper.
+            names = layout["careAndPreferences"].stop - 256
+            for kind, start in (("diaper", names), ("socks", names + 128)):
+                name, end, _ = save[start:start + 128].partition(b"\0")
+                if end and name:
+                    with suppress(UnicodeDecodeError):
+                        garment = name.decode("cp1252")
+                        if garment.isprintable():
+                            development += f' data-last-{kind}="{escape(garment)}"'
             # The first of ten goal attitudes, after the sprite attitudes. Feeding reads
             # this DataValue's base and drift (babyz/feeding.md). A fixed value never decays.
             at = layout["attitudes"].stop - 10 * 23

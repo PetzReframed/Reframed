@@ -108,6 +108,18 @@ class SaveLayoutTests(unittest.TestCase):
                     self.assertIn(f'data-trait-zero="{expected}"', panel)
                     self.assertNotIn("data-trait-zero", storage_panel("Kitchen", framed(bytes(data))))
 
+    def test_the_last_diaper_and_socks_are_terminated_names_before_the_history_marker(self):
+        data = bytearray(body(dependent=body()))
+        at = data.index(MARKER + bytes((1, 0, 0, 0))) - 256
+        data[at:at + 128] = b'Blue & "White"\0'.ljust(128, b"x")
+        data[at + 128:at + 256] = b"Caf\xe9 Socks\0".ljust(128, b"y")
+        panel = storage_panel("Nursery", framed(bytes(data), 2))
+        self.assertIn('data-last-diaper="Blue &amp; &quot;White&quot;"', panel)
+        self.assertIn('data-last-socks="Café Socks"', panel)
+        self.assertNotIn("data-last-", storage_panel("Nursery", framed(bytes(data))))
+        data[at:at + 256] = b"x" * 128 + b"\x81\0".ljust(128, b"y")
+        self.assertNotIn("data-last-", storage_panel("Nursery", framed(bytes(data), 2)))
+
     def test_the_nursery_distinguishes_an_explicit_clean_diaper_from_no_override(self):
         save = framed(body())
         self.assertNotIn("data-diaper-status", storage_panel("Nursery", save))
