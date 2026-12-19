@@ -1,0 +1,46 @@
+# Inside a Babyz save
+
+Use the [read-only layout tool](../../tools/babyz/save_layout.py) to locate a record in a local `.baby` file of version `0x0acb0002`.
+
+```sh
+python -m tools.babyz.save_layout "path/to/adopted.baby"
+```
+
+The command prints a JSON object with a file offset and byte size for each section. It leaves out names, codes, identifiers and record contents. In Python, `save_layout(save)` returns the same sections as slices of the supplied bytes. For example, `save[layout["brains"]]` gives the nine brain values in their original encoding. The slices cover the complete file in order, including fields whose meaning is unknown.
+
+The tool checks the header, both checksums and the portrait framing with the [existing readers](../../tools/babyz/nursery_browser.py). It then follows the counts and markers inside the body and requires the final record to end exactly at the portrait boundary. This extra check is separate from loading a [saved baby into the house](poses-and-saves.md#open-the-nursery-with-a-saved-babys-identity). It checks the structure of the file. It does not check that the values make sense to a particular baby or that its appearance and portraits can be drawn.
+
+## Header and fixed positions
+
+`LoadInfo::StreamOut` (`0x5ebc8e`) starts with the first `0x320` bytes of the object. It writes four more fields in version `0x0acb0002`, skipping the in-memory string at `+0x330`. A file can therefore contain the original adoption code even when the page built from it does not display the code. Treat the file as private.
+
+| File offset | What the original writes |
+| --- | --- |
+| `0x000` | A two-byte session ID. `CreateBaby` starts at 3000 and `GetNewSessionID` searches past IDs in use (`0x610006`, `0x649a63–0x649b19`). |
+| `0x002` | The chosen name as a terminated Windows-1252 string in a 256-byte field. |
+| `0x318` | The version, followed by the two-byte header and body sums at `0x31c` and `0x31e`. Each is an unsigned sum of bytes modulo 65536. `SaveAPet` computes the body sum first and clears only the header sum for the second pass (`0x5fda18–0x5fdb7c`). |
+| `0x320` | The 16-byte identifier. `CreateBaby` calls `UuidCreate` (`0x61001a–0x610021`). |
+| `0x330` | The 256-byte code field, from `LoadInfo+0x430` (`0x61006e–0x610080`, `0x5ebccb–0x5ebcdc`). |
+| `0x430` | One byte from `LoadInfo+0x530`. The original passes 1 to both calls to `CreateBaby` when adopting twins (`0x60fc86–0x60fcd1`). |
+| `0x431` | Four bytes from `LoadInfo+0x534`, the [child script selection](poses-and-saves.md#what-the-adoption-code-determines). |
+| `0x435` | Start of `PetzInfo`. `PetzInfoPOD::StreamOut` (`0x603b72`) writes `pfmagic1` and a NUL, 74 scalar bytes and a block of `0x960` bytes. |
+| `0xde8` | Nine four-byte [brain values](../../tools/babyz/care_fields.py), followed by four bytes from `+0x9c4`. `CreateBaby` puts the low 32 bits of the performance counter there (`0x6101a3–0x6101c5`). The last save time is a separate field at `+0x50`. |
+| `0xe10` | `PetSavedColorInfo` (`0x489db9`) writes six scalar bytes and three counted arrays of 645 bytes, 15 integers and 645 integers. Four bytes follow for the thumbnail pointer that `SaveAPet` clears before writing (`0x5fd90e`, `0x603f83`). |
+| `0x1afb` | A second `pfmagic1` and NUL. The first appearance cache starts at `0x1b04`. |
+
+## Variable records
+
+`PetzInfo::StreamOut` (`0x60135c`) and `StreamIn` (`0x601c0a`) give the following order. Each count occupies four bytes. Markers include their terminating NUL.
+
+1. `LnzInfo` writes two separate [Linez caches](poses-and-saves.md#the-saved-appearance). Each ends with a NUL and `0x03bbccaa`. The layout tool permits different caches. They are followed by a four-byte field, 21 [garment records](clothing.md#what-the-game-saves) of 196 bytes and a list of two-byte IDs with counted strings.
+2. `BabyTalkWordMemory` (`0x5997dc`) writes a list of words. Each has two integers and a list of integers. Four development stages follow. Next come nine diaper bytes, two counted lists of integers, 33 scalar bytes, four more lists of integers, two lists of 24-byte entries and two 128-byte garment names. This region includes the [food preferences](feeding.md#the-spoon-in-the-browser).
+3. A third `pfmagic1` precedes four flags. `VeterinaryHistory` (`0x60bd13`) writes a list of records with two integers and two integer lists each, then a list of 40-byte records. `Genome` (`0x5e0d15`) writes two sets of three chromosomes of 43, 10 and 25 alleles. Each allele occupies 15 bytes (`0x5e1ebb`). If the fourth flag is set, a second genome, another `LnzInfo`, a tree of ancestry records and five bytes follow (`0x60189f–0x60190b`). Each tree node has a 16-byte identifier, three counted strings, 13 bytes and two branches, each with a presence flag (`0x60ca73`).
+4. A fourth `pfmagic1` precedes the sprite and goal descriptors of 43 and 10 entries. Each `DataValue` is an allele and two integers (`0x5e2346`). `AssociationMatrix` (`0x5ba5f1`) writes lists of sprite and goal keys. Each key begins with an integer list and ends with 18 or two bytes respectively. Two integer lists and a list of 33-byte records follow.
+5. `pfmagic3` precedes an integer, a counted text field, a comment and a list of comments. A comment has counted text and one integer (`0x5dc56a`, `0x5dc717`). A presence byte introduces an optional dependent's complete `PetzInfo`. The reader labels those sections with `dependent.`. Each body ends with 13 bytes and three lists of 24-byte entries (`0x601aa3–0x601bfc`).
+6. `SaveAPet` writes `pfmagic2` outside the body checksum and a size-prefixed DIB for the baby. A dependent adds a second DIB (`0x5fdc7b–0x5fdd0b`, `0x499d37–0x499d57`). The reader accepts one dependent, matching those two portrait slots. Adopting twins runs the creation procedure twice.
+
+## What a new export would need
+
+The [house can open an adoption code](poses-and-saves.md#opening-the-house-with-an-adoption-code) without constructing a file. A new save would also need the original code, a new identity, the two serialized caches, the garment records, the baby's initial choices and word memory, its history, genome, attitudes and associations, the text records and a portrait. The original creates the genome and derives both attitude descriptors from it (`0x58441b–0x58449c`). `ConstructGenome` (`0x540937`) uses random draws as well as traits from the appearance. Copying another baby's body would carry its own history and choices into the new identity. The [existing download](storage.md#download-the-current-baby) keeps the body of the same saved baby and updates selected fields.
+
+The [authored checks](../../tests/babyz/test_save_layout.py) exercise different caches, nonempty lists, branching ancestry, a dependent, malformed counts, truncation and a misleading portrait marker inside text. With `BABYZ_GAME_DIR` set, the [instruction checks](../../tests/babyz/test_installed_save_layout.py) read only `Babyz.exe` to compare the calls in both directions, the markers, counts and record widths. These checks do not establish that the original game accepts a newly written file.

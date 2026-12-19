@@ -1,0 +1,82 @@
+"""Check the structural reader against Babyz.exe. No installation save is opened."""
+import os
+from pathlib import Path
+import struct
+import unittest
+
+from server.petz.assets import PeFile
+from tools.babyz.clothing import CACHE_END, RECORD_SIZE
+
+GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the save layout.")
+class InstalledSaveLayoutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
+
+    def read(self, va, size):
+        start = self.exe.rva_offset(va - 0x400000, size)
+        return self.exe.data[start:start + size]
+
+    def test_petzinfo_writes_and_reads_the_same_nested_objects_in_order(self):
+        # Direct CALL addresses, with the two optional branches before the attitudes.
+        for writer, stream_out, reader, stream_in in (
+            (0x60136c, 0x603f70, 0x601c38, 0x603f9e),  # PetzInfoPODandThumb
+            (0x60138e, 0x5e89b9, 0x601ced, 0x5e84b0),  # LnzInfo
+            (0x6013a0, 0x5997dc, 0x601d20, 0x5998c6),  # BabyTalkWordMemory
+            (0x60187c, 0x60bd13, 0x602bdc, 0x60bdbf),  # VeterinaryHistory
+            (0x60189a, 0x5e0d15, 0x602c44, 0x5e07cc),  # Genome
+            (0x6018b9, 0x5e0d15, 0x602cbd, 0x5e07cc),
+            (0x6018cb, 0x5e89b9, 0x602d28, 0x5e84b0),
+            (0x6018dd, 0x60ca73, 0x602d90, 0x60cc70),  # AncestryInfo
+            (0x601934, 0x5ba097, 0x602eae, 0x5ba100),  # Sprite and goal descriptors
+            (0x601952, 0x5ba097, 0x602f16, 0x5ba100),
+            (0x601970, 0x5ba5f1, 0x602f7e, 0x5ba797),  # AssociationMatrix
+        ):
+            for at, target in ((writer, stream_out), (reader, stream_in)):
+                with self.subTest(address=hex(at)):
+                    self.assertEqual(self.read(at, 5), b"\xe8" + struct.pack("<i", target - (at + 5)))
+
+    def test_header_and_record_boundaries(self):
+        for at, expected in (
+            # LoadInfo's prefix and four serialized extension fields.
+            (0x5ebc95, "6820030000"), (0x5ebcb6, "6a108b55fc81c220030000"),
+            (0x5ebccb, "68000100008b45fc053004000050"), (0x5ebce2, "6a018b4dfc81c130050000"),
+            (0x5ebcf7, "6a048b55fc81c234050000"),
+            # Nine brains, the three color array sizes, and the cleared thumbnail pointer.
+            (0x603d1a, "837dfc09"), (0x489df5, "c745f885020000"), (0x489e3d, "c745f80f000000"),
+            (0x489e88, "c745f885020000"), (0x603f83, "6a048b4dfc81c1a8160000"), (0x5fd90e, "c780a816000000000000"),
+            # Two cache objects, four skill stages and two 128-byte garment names.
+            (0x5e89c9, "81c150140300"), (0x5e89db, "81c1a0280600"), (0x6013b7, "837dfc04"),
+            (0x6017a6, "817dfc80000000"), (0x6017dc, "817dfc80000000"),
+            # Two triples of chromosomes and the descriptor counts.
+            (0x5e0d30, "837dfc03"), (0x5e0d5e, "837dfc03"), (0x5e23f1, "6a2b"),
+            (0x5e2589, "6a0a"), (0x5e25eb, "6a19"), (0x5b9118, "6a2b"), (0x5b9488, "6a0a"),
+            # The dependent PetzInfo is written via vtable slot 4.
+            (0x601aa0, "ff5004"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2), bytes.fromhex(expected))
+        self.assertEqual(self.read(0x6cbdf0, 4), CACHE_END[1:])
+        self.assertEqual(self.read(0x5e8a40, 5), b"\x68" + struct.pack("<I", 21 * RECORD_SIZE))
+        self.assertEqual(self.read(0x6d182c, 8), struct.pack("<II", 0x60135c, 0x601c0a))
+        for at in (0x603b7b, 0x601371, 0x601800, 0x60190b, 0x601975, 0x5fdc7b):
+            self.assertEqual(self.read(at, 3), b"\x6a\x09\x68")
+            marker, = struct.unpack("<I", self.read(at + 3, 4))
+            expected = {0x601975: b"pfmagic3\0", 0x5fdc7b: b"pfmagic2\0"}.get(at, b"pfmagic1\0")
+            self.assertEqual(self.read(marker, 9), expected)
+
+    def test_the_record_widths_exclude_object_padding(self):
+        # Each group supplies the byte counts passed to ostream::write via PUSH imm8.
+        for addresses, widths in (
+            ((0x5e1ec2, 0x5e1ed4, 0x5e1ee6, 0x5e1ef8, 0x5e1f0a), (8, 1, 4, 1, 1)),  # Allele
+            ((0x5e2361, 0x5e2373), (4, 4)),  # DataValue's two extra fields
+            ((0x5ba59c, 0x5ba5ab), (16, 2)),  # SpriteIdentifier
+            ((0x60aaba, 0x60aacc), (36, 4)),  # BiorhythmInfo
+            ((0x60171b, 0x601775, 0x601b31, 0x601b8b, 0x601be5), (24,) * 5),
+        ):
+            for at, width in zip(addresses, widths, strict=True):
+                with self.subTest(address=hex(at)):
+                    self.assertEqual(self.read(at, 2), bytes((0x6a, width)))
