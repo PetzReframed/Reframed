@@ -198,7 +198,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     head_turn: tuple[int, int, int] = (0, 0, 0), interactive: bool = False,
                     saved_appearance: bytes | None = None, chair: bool = False, crib: bool = False,
                     reach: bool = False, table: bool = False, live: bool = False, crawl: bool = False,
-                    music: bool = False, books: bool = False, worn: Sequence[str] = (WHITE_DIAPER,),
+                    music: bool = False, books: bool = False, blocks: bool = False,
+                    worn: Sequence[str] = (WHITE_DIAPER,),
                     adoption: AdoptionCode | None = None) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     executable = (game_dir / "Babyz.exe").read_bytes()
@@ -228,11 +229,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             baby_form(module, colors, [], undressed)
         except AssetError:
             drawn_live = False
+    # A fresh baby fumbles. A saved baby drawn live can take a block or any other offer.
+    grab = bool(saved_appearance) and drawn_live and reach and crawl
     entry = entry_animation(module, executable, entry_index, load_type,
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
                             include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live),
-                            # A fresh baby always fumbles. Only a saved baby can take an offer into live held play.
-                            include_grab=bool(saved_appearance) and drawn_live and reach and crawl,
+                            include_grab=grab, include_blocks=blocks and grab,
                             include_tray=chair and drawn_live,
                             # As the crawl, the tickle joins a pose view asked to draw live only where it draws the
                             # baby live: as prepared shapes its frames would add about fourteen times as much to the

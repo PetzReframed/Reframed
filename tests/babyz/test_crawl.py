@@ -17,7 +17,7 @@ from tests.babyz.test_goal_planner import baby_frames
 from tests.babyz.test_nursery_inventory import backdrop
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, GRAB_GROUPS, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
-                                        PICK_ACTIONS, candidate_poses, chair_frames, crawl_groups, frame_poses, held_motion_prefix,
+                                        PICK_ACTIONS, block_groups, candidate_poses, chair_frames, crawl_groups, frame_poses, held_motion_prefix,
                                         hold_groups, pick_groups, spin_groups, swat_groups, tickle_groups,
                                         walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
@@ -355,6 +355,37 @@ def hold_master():
 
 
 class HoldGroupTests(unittest.TestCase):
+    def test_a_tower_needs_every_hand_transfer_and_reuses_the_music_transitions(self):
+        master = SimpleNamespace(header_words=(0,), actions={}, scripts={})
+
+        def add(action, start, end, *ops):
+            master.actions[action] = Action(action, start, end, (0, 0, 1), (action,))
+            master.scripts[action] = script(action, *ops)
+
+        for action in (552, 553, 554, 556, 557, 558, 281):
+            add(action, 22 if action == 281 else 2, 9, ("cueCode1", (2,)), ("frame", (1,)))
+        for action in (559, 560, 561, 563, 564, 565):
+            add(action, 9, 2, ("cueCode1", (3,)), ("frame", (2,)))
+        for action, start, end in ((551, 2, 2), (268, 22, 22), (267, 2, 22), (269, 22, 2)):
+            add(action, start, end, ("frame", (3,)))
+        for action in (618, 619, 620):
+            add(action, 0, 0, ("playAction2", (551, 3)))
+        args = [("BABY", master)], master
+        groups, actions, scripts = block_groups(*args)
+        self.assertEqual(actions["281"], "block-281-")
+        self.assertEqual(scripts["620"], [[["playAction2", 551, 3]]])
+        transitions = {"music-2-22-", "music-22-2-"}
+        self.assertEqual({row[0] for row in groups}, set(actions.values()) | transitions)
+        self.assertEqual({row[0] for row in block_groups(*args, transitions)[0]}, set(actions.values()))
+        for action in (281, 558, 565, 618, 269):
+            with self.subTest(action=action):
+                previous = master.scripts[action]
+                master.scripts[action] = script(action, ("frame", (4,)))
+                if action == 269:
+                    master.scripts[action] = script(action)
+                self.assertEqual(block_groups(*args), ([], {}, {}))
+                master.scripts[action] = previous
+
     def test_the_grab_plays_cue_two_and_needs_each_transition_from_its_end_state(self):
         master = hold_master()
         master.actions[374] = Action(374, 30, 35, (0, 0, 1), (374,))
@@ -484,10 +515,11 @@ class NurseryPageTests(unittest.TestCase):
                     form.reset_mock()
                     form.side_effect = refusal
                     with self.subTest(options=options, refusal=refusal), self.assertRaises(AssetError):
-                        entry_pose_view(root, [], 0, 0, 0, **{**page, **options})
+                        entry_pose_view(root, [], 0, 0, 0, blocks=True, **{**page, **options})
                     self.assertIs(read.call_args.kwargs["include_crawl"], crawl)
                     # The extra grab frames are reserved for a saved baby the page can draw live.
                     self.assertIs(read.call_args.kwargs["include_grab"], options == saved and refusal is None)
+                    self.assertIs(read.call_args.kwargs["include_blocks"], options == saved and refusal is None)
                     # The converter is asked about a saved appearance only, with the sections the baby is drawn from
                     # and no pose.
                     if "saved_appearance" in options:

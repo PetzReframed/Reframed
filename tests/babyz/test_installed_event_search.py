@@ -608,6 +608,75 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x55fc50, "call", "dword ptr [edx + 0x374]"), (0x55fc62, "mov", "edx, dword ptr [ecx + 0x540c]"),
                    (0x55fc71, "push", "eax"), (0x55fc80, "call", "dword ptr [edx + 0x354]")])
 
+    def test_taking_a_block_starts_goal_21_and_turns_for_plan_25(self):
+        # Goal 26 tests toy type 6, then adds goal 21 at priority 98. That goal raises its priority
+        # to 99 and enters plan 25 directly when the block is the held sprite.
+        self.same([(0x54c1c4, "call", "dword ptr [eax + 0x238]"), (0x54c1cc, "cmp", "eax, 6"),
+                   (0x54c235, "push", "0x62"), (0x54c237, "push", "0x15"),
+                   (0x549059, "mov", "dword ptr [eax + 0x38], 0x63"),
+                   (0x549115, "mov", "edx, dword ptr [ecx + 0x39fc]"),
+                   (0x5491b5, "mov", "dword ptr [edx + 0x44], 0x19")])
+        # The held block takes step 4. Locomotion mode 11 uses either 55..60 or -60..-55.
+        self.same([(0x570753, "push", "4"), (0x57076d, "call", "dword ptr [edx + 0x68]"),
+                   (0x570f22, "mov", "dword ptr [eax + 0x462c], 0xb"),
+                   (0x570f45, "mov", "dword ptr [ecx + 0x460c], 0x37"),
+                   (0x570f52, "mov", "dword ptr [edx + 0x4610], 0x3c"),
+                   (0x570f61, "mov", "dword ptr [eax + 0x460c], 0xffffffc4"),
+                   (0x570f6e, "mov", "dword ptr [ecx + 0x4610], 0xffffffc9"),
+                   (0x570f93, "call", "dword ptr [eax + 0x7ec]"), (0x57101e, "call", "dword ptr [eax + 0x808]")])
+
+    def test_plan_25_asks_for_concept_96_and_waits_for_it_in_state_22(self):
+        # After PlayBlocks2 the baby can return to step 0 and wait for another block. After 20 seconds
+        # a draw below 2 tests the timeout. A block held nearby buys more time until 30 seconds.
+        self.same([(0x5712d9, "cmp", "dword ptr [eax + 0x3c], 0x2d"), (0x5712f2, "cmp", "edx, 0x14"),
+                   (0x571447, "push", "0"), (0x571461, "call", "dword ptr [edx + 0x68]"),
+                   (0x57090e, "push", "0x32"), (0x570910, "push", "0x60"),
+                   (0x57091a, "call", "dword ptr [edx + 0x608]"), (0x57092a, "call", "dword ptr [edx + 0x818]"),
+                   (0x570a7c, "cmp", "eax, 0x14"), (0x570a98, "cmp", "edx, 2"),
+                   (0x570ac3, "cmp", "eax, 0x1e"), (0x570b1f, "cmp", "eax, 6"),
+                   (0x570b45, "cmp", "eax, 0x190"), (0x570b4a, "jl", "0x570b68")])
+        self.same([(0x55df08, "cmp", "dword ptr [ecx + 0x74cc], 0x60"),
+                   (0x55e012, "mov", "dword ptr [edx + 0x5420], 0x10c"),
+                   (0x55e01f, "mov", "dword ptr [eax + 0x7624], 0x16"),
+                   (0x55e02c, "mov", "dword ptr [ecx + 0x7628], 0x119"),
+                   (0x55e039, "mov", "dword ptr [edx + 0x762c], 9"),
+                   (0x55e770, "call", "dword ptr [edx + 0x240]"),
+                   (0x55e779, "cmp", "eax, dword ptr [ecx + 0x74cc]"),
+                   (0x55e7c9, "cmp", "dword ptr [edx + 0x761c], 5")])
+
+    def test_the_baby_chooses_a_block_action_and_limits_the_height_by_skill_3(self):
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in range(0x6e4, 0x6fc, 4)],
+                         [0x5bfdb6, 0x5bfa4c, 0x5bfbd4, 0x5c0a54, 0x5c0ab6, 0x5c0d71])
+        self.same([(0x5bdcfa, "push", "8"), (0x5bdd25, "mov", "dword ptr [eax + 0x75dc], ecx"),
+                   (0x5bdf5b, "call", "dword ptr [edx + 0x6e4]"), (0x5bdf97, "push", "6"),
+                   (0x5bdfd6, "push", "0x23"), (0x55f5ef, "push", "0x26"),
+                   (0x5c0191, "push", "0x5a"), (0x5c01b0, "and", "eax, 0xa7"),
+                   (0x5c01b5, "add", "eax, 0x188"), (0x5c0537, "call", "dword ptr [edx + 0x6f0]"),
+                   (0x5c0634, "call", "dword ptr [eax + 0x6f8]"), (0x5c063a, "sub", "eax, 1"),
+                   (0x5c067e, "push", "0x5a"), (0x5c069d, "push", "0x4b"),
+                   (0x5c06e3, "push", "0x14"), (0x5c0723, "call", "dword ptr [edx + 0x630]"),
+                   (0x5c0739, "mov", "dword ptr [eax], 0x228"), (0x5c0881, "push", "0x19"),
+                   (0x5c08ab, "mov", "dword ptr [ebp - 0xc], 0x26c")])
+        self.same([(0x5c0d7a, "push", "3"), (0x5c0d84, "call", "dword ptr [edx + 0x624]"),
+                   (0x5c0d8d, "cmp", "dword ptr [ebp - 4], 1"), (0x5c0d93, "mov", "eax, 2"),
+                   (0x5c0d9a, "cmp", "dword ptr [ebp - 4], 4"), (0x5c0da0, "mov", "eax, 3"),
+                   (0x5c0da7, "mov", "eax, 6")])
+
+    def test_the_block_pickup_and_release_choose_the_row_then_check_the_cue(self):
+        # Row 0 is the default. Each jump table gives the five other mov instructions.
+        for table, first, actions in [(0x5be6a5, 0x5be247, [552, 553, 554, 556, 557, 558]),
+                                      (0x5beea5, 0x5be804, [559, 560, 561, 563, 564, 565])]:
+            rows = [first, *struct.unpack("<5I", self.read(table, 20))]
+            values = [next(self.decoder.disasm(self.read(addr, 7), addr)).op_str.split(", ")[1] for addr in rows]
+            self.assertEqual([int(value, 16) for value in values], actions)
+        self.same([(0x5be358, "push", "2"), (0x5be463, "push", "0x1e"),
+                   (0x5be482, "call", "dword ptr [eax + 0x490]"), (0x5be4ad, "push", "0x17"),
+                   (0x5be4ca, "call", "dword ptr [edx + 0x49c]"), (0x5be87b, "push", "3"),
+                   (0x5be8b2, "call", "dword ptr [edx + 0x4a8]"), (0x5be8e8, "push", "-5"),
+                   (0x5be8ea, "push", "-8"), (0x5be8fe, "push", "8"), (0x5be900, "push", "5"),
+                   (0x5be921, "sub", "ecx, 5"), (0x5be93b, "call", "dword ptr [eax + 0x44]"),
+                   (0x5beb62, "call", "0x617bb9"), (0x5beb77, "call", "0x6182d8")])
+
     def test_offering_a_toy_and_taking_it_check_comfort_separately(self):
         # The offer checks for the cry's concept before drawing for Comforting. The 75 percent
         # refusal draw precedes the branch that tests both results.

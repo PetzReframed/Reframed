@@ -236,6 +236,11 @@ DROP_CUE = 3
 # eyelids, action 2 and the vocal metascript the follow-ups hold (VOCAL_METASCRIPT).
 HOLD_METASCRIPTS = (53, 289, 52, 288, 670, 65, 114)
 HOLD_VOCAL = (109, 111)
+# PlayBlocks chooses the action by the row of a six-block tower. Both tables skip one ID
+# (Babyz.exe 0x5be6a5 and 0x5beea5). Action 281 takes a block offered by the hand.
+BLOCK_PICKS = (552, 553, 554, 556, 557, 558, 281)
+BLOCK_DROPS = (559, 560, 561, 563, 564, 565)
+BLOCK_METASCRIPTS = (618, 619, 620)
 # The baby's voice (babyz/autonomous-play.md#the-babys-voice). Each script of a vocal action plays one recording on the
 # baby's layer: actions 22 to 26, 111 and 112, which GetAGenericBabySound, GetACuriousSound, GetAGiggle,
 # ReactToVoiceInterpretation, RequestBabyVocalization and action 66 name (VA 0x43582f, 0x43584c, 0x435869, 0x59a088,
@@ -792,6 +797,24 @@ def hold_groups(sources, master, pick_scripts):
                                                        for action_id, prefix in DROP_ACTIONS.items()}})
 
 
+def block_groups(sources, master, played=()):
+    """Prepare a complete tower sequence with a cue to transfer each block to or from the hand."""
+    rows = [(f"block-{n}-", n, 22 if n == 281 else 2, 9) for n in BLOCK_PICKS]
+    rows += [(f"block-{n}-", n, 9, 2) for n in BLOCK_DROPS]
+    rows += [("block-551-", 551, 2, 2), ("block-268-", 268, 22, 22)]
+    # The music goal can already have supplied the transitions into and out of the reach.
+    rows += [row for row in MUSIC_GROUPS if row[0] in ("music-2-22-", "music-22-2-") and row[0] not in played]
+    groups = chair_frames(sources, master, rows, cues=(2, 3, 7, 24))
+    scripts = metascripts(sources, BLOCK_METASCRIPTS) if groups else {}
+    if not scripts:
+        return [], {}, {}
+    for (_, action, *_), (_, _, _, frames) in zip(rows, groups):
+        cue = 2 if action in BLOCK_PICKS else 3 if action in BLOCK_DROPS else None
+        if cue is not None and not any(mask & (1 << cue) for _, mask, *_ in frames):
+            return [], {}, {}
+    return groups, {str(n): prefix for prefix, n, *_ in rows if n is not None}, scripts
+
+
 def tickle_groups(sources, master):
     """The tickle's groups as chair_frames gives them, each action of TICKLE_ACTIONS with the transitions from state 3
     to its state and back, and each action's group by action ID, or nothing when one of them stops before its end."""
@@ -1026,7 +1049,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     *, pose_variant: int | None = None, include_held: bool = False, include_chair: bool = False,
                     include_crib: bool = False, include_reach: bool = False, include_table: bool = False,
                     include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False,
-                    include_grab: bool = False, include_books: bool = False, include_tray: bool = False) -> dict:
+                    include_grab: bool = False, include_books: bool = False, include_tray: bool = False,
+                    include_blocks: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1420,6 +1444,12 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                 sitting.update({str(action): prefix
                                                                 for action, prefix in MUSIC_MOVES.items()})
                                                 idle = idle + music + moves
+                                if include_blocks and "hold" in candidate["scripts"]:
+                                    blocks, block_frames, block_scripts = block_groups(
+                                        sources, master, {row[0] for row in idle})
+                                    sitting.update(block_frames)
+                                    scripts.update(block_scripts)
+                                    idle = idle + blocks
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
                                 # A frame in state 23 or 26 is lifted with the crib's lift from state 23 where the

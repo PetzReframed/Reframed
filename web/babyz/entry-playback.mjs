@@ -534,9 +534,9 @@ export function drawGoal(todo, rand15) {
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
 const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, chaseSprite: 4, cry: 5, dropSprite: 6, eat: 7, highchair: 12,
                   idle: 14, inCrib: 15,
-                  lookAroundAtToys: 17, pictureBook: 20, playMusic: 22, playWithSprite: 23, poop: 24, reactToClothing: 25,
+                  lookAroundAtToys: 17, pictureBook: 20, playBlocks: 21, playMusic: 22, playWithSprite: 23, poop: 24, reactToClothing: 25,
                   reactToMusic: 27, sleep: 32, suckleSprite: 34, throwSpriteAtSprite: 37};
-const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 20: 24, 22: 26,
+const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 20: 24, 21: 25, 22: 26,
                  24: 28, 25: 30, 26: 29, 27: 7, 32: 35, 34: 37};
 
 function emptyGoal() {
@@ -549,7 +549,7 @@ function emptyGoal() {
   return {id: -1, priority: 0, status: 0, sprite: null, ends: false, phase: 0, tries: 0,
           plan: {id: -1, status: 0, step: -1, start: 0, stepStart: 0, seconds: 0, stepSeconds: 0, resume: -1,
                  value: 0, phoneme: 0, talkWait: 0, lookedAt: 0, aimed: false, marked: false, sobbed: false,
-                 sobbing: false, emotion: null, point: null, target: null, held: null}};
+                 sobbing: false, emotion: null, point: null, target: null, held: null, tower: null}};
 }
 
 // The plans' percent draws, rand() >> 2 modulo 100.
@@ -590,6 +590,37 @@ const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, h
 // HandleRewarded with the goal's sprite and the empty sprite (0x5cf0e8), which changes nothing when both are the empty
 // sprite, and the plan succeeds. The page's drawn goals carry no sprite, and it leaves the reward out.
 const PLANS = {
+  // BabyPlanPlayBlocks with one block already held (0x570379, jump table at 0x571577). Turn side-on,
+  // play, then ask the player for another. The request's timeout tests the block in the player's hand.
+  25(goals, plan, page, goal, start) {
+    if (start) {
+      plan.tower = {base: null, point: null, anchor: null};
+      goals.setupGoToStep(plan, 4);
+    } else if (plan.step === 0) {
+      goals.free.look = 0;
+      page.unfeel?.(plan.emotion);
+      plan.emotion = page.feel?.(4, 50) ?? null;
+      page.letGo();
+      page.setWant(96, 50);
+      page.reach(null);
+    } else if (plan.step === 1) {
+      if (plan.stepSeconds > 20 && percent(page) < 2) {
+        const offered = page.offeredBlock();
+        if (plan.stepSeconds >= 30 || !offered || page.toyDistance(offered) >= 400) return goals.planFailure();
+      }
+      if (page.baseMoved(plan.tower)) goals.planFailure();
+    } else if (plan.step === 4) {
+      plan.held = page.heldSprite();
+      if (!plan.held || !page.locomoteToCursor(...(page.turn() > 0 ? [55, 60] : [-60, -55]))) goals.planFailure();
+    } else if (plan.step === 8) {
+      goals.free.look = 1;
+      if (!page.holding(plan.held) || page.baseMoved(plan.tower)) return goals.planFailure();
+      page.playBlocks(plan.tower);
+    } else if (plan.step === 10) {
+      if (plan.tower.base && plan.seconds > 45 && percent(page) < 20) goals.planFailure();
+      else goals.setupGoToStep(plan, 0);
+    }
+  },
   // BabyPlanBabble (0x5688e9). Its first Execute draws one of 22 phonemes, which MapPhonemeToScript turns into the
   // babble's vocalization, and clears the talk wait and the look time (0x56896c-0x5689fd). Each Execute counts the
   // talk wait down (0x568a84-0x568a8d). Step 0 tests the turn (faceUserFirst) and goes to step 4, which plays
@@ -1331,7 +1362,7 @@ export function createGoalManager(page) {
     // the throw, at priority 99 with the held sprite (0x5abe20-0x5abe9b, 0x5ac04f, babyz/toys.md#throwing-the-toy).
     if (index !== 0) return;
     const held = page.heldSprite?.();
-    if (!held || id === 6 || id === 37 || priority >= 100 || (id === 23 && sprite === held)) return;
+    if (!held || id === 6 || id === 37 || priority >= 100 || ((id === 21 || id === 23) && sprite === held)) return;
     if (percent(page) < 25) addGoal({id: 6, priority: 99});
     else addGoal({id: 37, priority: 99, sprite: held});
   }
@@ -1348,10 +1379,10 @@ export function createGoalManager(page) {
     if (goal.id === 37) executeThrow(goal);
     if (!(goal.id in PLAN_OF)) return;
     if (goal.id === 26 && goal.status === 3) {
-      // BabyGoalReactToCursorHeldSprite clears the goals behind it and adds goal 23 with the toy at priority 98
-      // (0x54c168-0x54c180, 0x54c39b-0x54c3e5). The page leaves blocks, which would need goal 21, out of the grab.
+      // BabyGoalReactToCursorHeldSprite clears the waiting goals and adds goal 21 for a block, 23 otherwise
+      // (0x54c168-0x54c237, 0x54c39b-0x54c3e5). Both keep the toy in the baby's hand.
       deleteAll(0);
-      addGoal({id: 23, priority: 98, sprite: goal.sprite});
+      addGoal({id: goal.sprite?.dataset?.toyKind === "block" ? 21 : 23, priority: 98, sprite: goal.sprite});
     }
     if (goal.status === 3 || goal.status === 4) goal.status = 5;
     if (goal.status !== 0) return;
@@ -1359,6 +1390,8 @@ export function createGoalManager(page) {
     // byte 0x15d in its place (0x54e318).
     goal.ends = ![20, 27, 34].includes(goal.id);
     goal.plan.id = PLAN_OF[goal.id];
+    // BabyGoalPlayBlocks goes straight to phase 2 with a block already held (0x549059, 0x549115-0x5491b5).
+    if (goal.id === 21) goal.priority = 99;
     // BabyGoalChaseSprite draws before it tests Flies, so even the bunny takes the draw (0x543d34-0x543da8).
     if (goal.id === 4 && page.canCrawl?.() && percent(page) < 50 && goal.sprite.flies > 0) goal.plan.id = 29;
     // BabyGoalIdle stores action 10 for its plan (0x546fb9), and BabyGoalCry deletes every goal after it
@@ -1582,7 +1615,7 @@ export function createGoalManager(page) {
   function cleanUp(plan) {
     if (plan.id === 14) page.stopFloorFeeding?.();
     // DispatchPlans with its second argument set calls the plan's CleanUp, which takes away the emotion that
-    // plan 7, 24, 28 or 29 gave the baby (0x56ba43, 0x5702de, 0x57323b, 0x573c6f). A goal that is only deleted
+    // plan 7, 24, 25, 28 or 29 gave the baby (0x56ba43, 0x5702de, 0x57323b, 0x573c6f). A goal that is only deleted
     // leaves its plan's emotion to the baby.
     page.unfeel?.(plan.emotion);
     // Plan 7's CleanUp then draws a percent below the urgency of drama variable 4 and one below 50, which would set
@@ -2411,6 +2444,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     },
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
     bathtub: enterBath, reach: reachFor, reachFails, random, locomoteToCursor,
+    setWant, offeredBlock, baseMoved, playBlocks,
     canCrawl: () => baby.development[0] >= 1, comforting, cryFor: concept => voice && setCryingStage(0, concept),
     // AddEmotion and DeleteEmotionByID for the emotions of plans 7, 28, 29 and 30 (babyz/live-drawing.md#the-emotions).
     feel, unfeel,
@@ -5689,23 +5723,32 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else return false;
     return true;
   }
+  function offeredBlock() {
+    const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
+    return toyConcept(toy) === 96 ? toy : null;
+  }
   function reachFor(toy) {
     // Goals 26 and 4 select plan 29, whose first step calls
     // ReachOutForCursorHeldSprite1 (0x573529). The toy becomes the interactor, ResetStack(0, 5) keeps the rest of the
     // shown action and state 40 starts (0x52cfa8-0x52d068). Its entry pushes action 372 for a baby sitting in state 3
     // or 24 (0x55de93-0x55df6e) and pops as the state's updates do until the reach begins (0x55e1c5-0x55e2ad,
     // 0x55edbd). UpdateState then runs the state's first update, whose pop is refused in this update. The page always
-    // reaches with action 372: it leaves out the 25 percent chance of action 1, whose reach 268 the pose view does not
-    // hold, and the vocalizations and the torso's aim with their draws. The state's entry looks at the toy
+    // uses action 372 for an ordinary offer. Plan 25 asks for concept 96 with no interactor, forcing
+    // action 268 and a grab with 281 (0x55df08-0x55df18, 0x55e00f). The state's entry looks at the toy
     // (VA 0x55e093) and clears byte 0x7568 (VA 0x55e15d).
     interactorToy = toy;
     keepRest();
     turnedBack = false;
-    Object.assign(seat, {reach: {toy, inReach: false, count: 0}, look: null});
+    Object.assign(seat, {reach: {toy, blocks: !toy, inReach: false, count: 0}, look: null});
     endLocomotion();
-    push("reach-");
-    if (toy.rect) lookAtTarget({sprite: toy});
-    else lookAt(toy);
+    if (!toy) {
+      pushPlay(268);
+      lookAtTarget({hand: true});
+    } else {
+      push("reach-");
+      if (toy.rect) lookAtTarget({sprite: toy});
+      else lookAt(toy);
+    }
     reachPop(seat.reach);
   }
   function reachPop(reach) {
@@ -5714,13 +5757,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the reach again and pops in the same update (0x55f112, 0x55f14a, 0x55f18b).
     const done = popFloor();
     if (done === null) return;
-    if (seat.script === 30) reach.inReach = true;
-    if (done && seat.script === 35) {
-      // Action 374 has reached the grab's end state (0x55f112-0x55f132).
+    if (seat.script === (reach.blocks ? 22 : 30)) reach.inReach = true;
+    if (done && seat.script === (reach.blocks ? 9 : 35)) {
+      // Action 281 or 374 has reached the grab's end state (0x55f112-0x55f132).
       seat.reach = null;
       goals.setPlanStepStatus(3);
     } else if (done) {
-      push("reach-");
+      if (reach.blocks) pushPlay(268);
+      else push("reach-");
       popFloor();
     }
   }
@@ -5800,6 +5844,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     pickUpdate();
     return true;
   }
+  function distanceToHand(rect, [x, y]) {
+    // Both the ordinary pickup and the block pickup allow the hand within 20 pixels of the rectangle
+    // even when the distance between the hand and the center is greater (0x5d7aac-0x5d7b35).
+    if (rect[0] < x + 20 && rect[1] < y + 20 && x - 20 < rect[2] && y - 20 < rect[3]) return 0;
+    const [tx, ty] = drawPoint(rect);
+    return Math.round(Math.hypot(tx - x, ty - y));
+  }
   function attachDistance(toy) {
     // GetShortestAttachDistanceSimulation (slot +0x918, VA 0x58da55) pops the frames that follow, up to the one that
     // carries cue 3, and measures in each the toy's draw point from universal ball 20, ball 119, rounded
@@ -5815,9 +5866,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       doc.dispatchEvent?.(new CustomEvent("babyz-baby-frame", {detail: {place: roomPose, read: entry.id}}));
       const point = pivotAt(entry.id, pick.holdBall);
       if (!point) break;
-      const near = rect[0] < point[0] + 20 && rect[1] < point[1] + 20 && point[0] - 20 < rect[2] &&
-        point[1] - 20 < rect[3];
-      const distance = near ? 0 : Math.round(Math.hypot(tx - point[0], ty - point[1]));
+      const distance = distanceToHand(rect, point);
       if (!best || distance < best.distance) best = {distance, index};
       index++;
     }
@@ -5872,8 +5921,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // AlpoSprite::SetHoldPoint (VA 0x642436) moves the toy's rectangle so that the toy's own hold point comes to lie
     // there. For a toy drawn from a filmstrip that point is its draw point moved by GetHoldMagic (slot +0x2e8,
     // VA 0x410690) less the middle of the frame bounds (AlpoSprite::GetHoldPoint, VA 0x642140, Filmstrip::GetBounds,
-    // VA 0x4aadf7). In filmstrip coordinates the default point (128, 90) lands on the ball. A Kitchen Magnet shares
-    // the hand's point (300, 300) from intercom.mjs (VA 0x598b90). SetHoldPoint then clips the toy to the playpen
+    // VA 0x4aadf7). In filmstrip coordinates the default point (128, 90) lands on the ball. Kitchen Magnets
+    // and blocks share the hand's point (300, 300) from intercom.mjs (VA 0x598b90). SetHoldPoint then clips the toy to the playpen
     // (slot +0x2ec, VA 0x64268f), which moves only a sprite whose host is an area, and the held toy's host is the baby.
     //
     // Dolls keep the initial attachment index -1 (slot +0x38c, 0x45f260), so the baby holds the middle of
@@ -5898,13 +5947,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       carried.setAttribute("transform", `translate(${x + point[0] - mx} ${y + point[1] - my})`);
     }
   }
-  function letGo() {
+  function letGo(base = null) {
     // DetachSprites(-1, 666) leaves the toy where the baby held it with no speed, as the fumble does
     // (babyz/toys.md#reaching-for-the-toy). The toy's own module then lets it fall.
     if (!carried) return;
     const toy = carried;
     carry(null);
-    onFeeding?.("toy-baby-drop", {toy: toy.id});
+    onFeeding?.("toy-baby-drop", base ? {toy: toy.id, base: base.id} : {toy: toy.id});
   }
   function carry(toy) {
     // The baby's drawing parts at the ball that holds the toy (data-held-ball, web/babyz/live-models.mjs), and the toy
@@ -5927,14 +5976,143 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     ["hold-17-7-", "hold-18-7-", "hold-19-7-", "hold-20-7-", "hold-21-7-", "hold-7-9-", "hold-9-7-", "hold-9-12-",
      "hold-12-9-", "hold-9-14-", "hold-14-9-", "hold-7-59-", "hold-59-7-", "hold-7-4-", "hold-9-2-"].every(liveGroup);
   const grabsLive = holdsLive && ["grab-", "grab-35-3-", "grab-35-7-", "grab-35-9-", "grab-35-30-"].every(liveGroup);
+  const pickupRows = [552, 553, 554, 556, 557, 558], dropRows = [559, 560, 561, 563, 564, 565];
+  const blocksLive = grabsLive && [618, 619, 620].every(action => scripts.actions[action]) &&
+    [268, 281, 551, ...pickupRows, ...dropRows].every(action => scripts.frames[action] && liveGroup(scripts.frames[action]));
   function fumblesOffer(toy) {
     // ShouldWeFumbleGrasp (0x44a0c8) reads skill 3. Keep the fresh baby's fumble when the page lacks the grab
     // or the following play, including the block's goal 21.
-    if (!grabsLive || toy.dataset?.toyKind === "block") return true;
+    if (!grabsLive || (!blocksLive && toy.dataset?.toyKind === "block")) return true;
     const stage = baby.development[3];
     if (stage === 0) return true;
     if (stage <= 3) return percentChance(50);
     return stage <= 6 && percentChance(20);
+  }
+  function baseMoved({base, point}) {
+    if (!base) return false;
+    return !toyThere(base) || scene.dataset?.heldToy === base.id ||
+      drawPoint(heldRect(base)).some((value, index) => value !== point[index]);
+  }
+  function blockPoints() {
+    // GetXPointForBlockTowerPosition (0x5bfa4c). Universal ball 16 supplies x, the baby's bottom supplies y.
+    const x = pivotAt(shownId(), 4)[0] + (turn > 0 ? -60 : 50), bottom = drawRect()[3];
+    return (turn > 0 ? [18, 42, 63, 100, 118, 139] : [17, 40, 62, 97, 116, 138]).map(dy => [x, bottom - dy]);
+  }
+  function nextBlockAction(play) {
+    // ChooseNextPlayBlockScript (0x5bfdb6) without a bucket. Actions 552 and 559 name the whole family
+    // of pickup and drop scripts. States 35 and 6 choose the actual script from the row.
+    if (seat.script !== 9 && corePose() !== 1) {
+      look("user");
+      return carried ? 36 : 1;
+    }
+    const offered = seat.offered;
+    if (play.action !== -1 && toyConcept(offered) === 96 && percentChance(90) && (carried || percentChance(50))) {
+      lookAt(offered);
+      return carried ? 618 : 619;
+    }
+    // The next choice notices a block that has slipped off the stack since the drop (0x5c0317-0x5c0507).
+    if (play.placed) {
+      const {toy, point} = play.placed;
+      play.placed = null;
+      if (toyThere(toy) && drawPoint(heldRect(toy)).some((value, index) => value !== point[index])) {
+        lookAt(toy);
+        return carried ? 618 : 619;
+      }
+    }
+    const points = blockPoints();
+    play.row = 0;
+    let action = carried ? 618 : 619;
+    if (play.action !== -1) {
+      const base = play.tower.base;
+      const detail = {base, top: base, x: drawPoint(drawRect())[0]};
+      if (base) scene.dispatchEvent?.(new CustomEvent("babyz-block-top", {detail}));
+      const [x, y] = detail.top ? drawPoint(heldRect(detail.top)) : [];
+      const row = points.findIndex(([px, py]) => Math.abs(x - px) <= 15 && Math.abs(y - py) <= 10);
+      if (row < 0) {
+        if (carried) action = percentChance(90) ? 559 : 392;
+        else if (base || percentChance(90)) return null;
+      } else if (carried) {
+        // HighestWeCanBuild (0x5c0d71) reads skill 3.
+        const stage = baby.development[3];
+        const height = stage <= 1 ? 2 : stage <= 4 ? 3 : 6;
+        if (row + 1 >= height) return null;
+        play.row = row + 1;
+        if (!percentChance(90)) action = 392;
+        else if (percentChance(75)) action = 559;
+      } else {
+        play.row = row;
+        if (percentChance(20) && play.action !== 559 && !fumblesOffer(detail.top)) {
+          play.top = detail.top;
+          action = 552;
+        } else if (row === 5 || (percentChance(25) && play.action !== 559)) action = 620;
+        else if (percentChance(play.action === 559 ? 50 : 90)) return null;
+      }
+    }
+    look("point", {at: points[play.row]});
+    return action;
+  }
+  function blockPaw() {
+    // Universal ball 8, ball 59, is the third of the four paw points.
+    const point = doc.getElementById(shownId()).dataset.paws?.split(" ")[2];
+    const [x, y] = translation();
+    if (!point) return null;
+    const [px, py] = point.split(",").map(Number);
+    return [x + px, y + py];
+  }
+  function playBlocks(tower, action = -1) {
+    endLocomotion();
+    Object.assign(seat, {reach: null, look: null, play: {tower, action}});
+    keepRest();
+    blockUpdate();
+  }
+  function blockUpdate() {
+    // State 38 (0x5bd843) keeps the paw planted across the play and states 35 and 6. Action 620
+    // may slide it horizontally, then the new position becomes the anchor (0x5bdeb2-0x5bdeef).
+    const play = seat.play, {tower} = play;
+    if (baseMoved(tower) || Math.abs(turn) <= 55 || Math.abs(turn) >= 65) {
+      seat.play = null;
+      goals.setPlanStepStatus(4);
+      return;
+    }
+    if (!tower.anchor && (seat.script === 9 || corePose() === 1)) tower.anchor = blockPaw();
+    const done = popFloor();
+    if (done === null) return;
+    const paw = blockPaw();
+    if (paw && tower.anchor) {
+      const [x, y] = translation();
+      const dx = play.action === 620 ? 0 : tower.anchor[0] - paw[0];
+      roomPose.setAttribute("transform", `translate(${x + dx} ${y + tower.anchor[1] - paw[1]})`);
+      if (play.action === 620 && done) tower.anchor[0] = paw[0];
+    }
+    if (carried && (!toyThere(carried) || scene.dataset?.heldToy === carried.id)) carry(null);
+    if (play.action === 559 && carried && seat.cues & (1 << 3)) {
+      // The cue lets go at the last held point, slightly farther from the baby and above a stack.
+      const toy = carried, [x, y] = toyTranslation(toy);
+      const dx = turn > 0 ? rand2(-8, -5, random) : rand2(5, 8, random);
+      toy.setAttribute("transform", `translate(${x + dx} ${y - (play.row ? 5 : 0)})`);
+      letGo(tower.base);
+      const point = drawPoint(heldRect(toy));
+      if (!tower.base) Object.assign(tower, {base: toy, point});
+      else if (toy.dataset.blockStructure === "member") play.placed = {toy, point};
+    } else if (play.action === 552 && seat.cues & (1 << 2)) {
+      const toy = play.top;
+      if (toyThere(toy) && scene.dataset?.heldToy !== toy.id &&
+          distanceToHand(heldRect(toy), pivotAt(shownId(), pick.holdBall)) <= 30) {
+        if (toy === tower.base) tower.base = null;
+        carry(toy);
+        onFeeding?.("toy-baby-hold", {toy: toy.id});
+      }
+    }
+    if (!done) return;
+    play.action = nextBlockAction(play);
+    if (play.action === null) {
+      seat.play = null;
+      goals.setPlanStepStatus(3);
+    } else if (play.action === 392) throwHeld(null, tower);
+    else {
+      pushPlay(play.action === 559 ? dropRows[play.row] : play.action === 552 ? pickupRows[play.row] : play.action);
+      blockUpdate();
+    }
   }
   function projectPoint(angle, length) {
     // ProjectPoint (VA 0x4f8da1) of the origin: x back by the angle's sine and y on by its cosine, each from a table
@@ -5996,7 +6174,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     letGo();
     goals.setPlanStepStatus(3);
   }
-  function throwHeld(target) {
+  function throwHeld(target, tower = null) {
     // ThrowHeldSpriteAtSprite1 (slot +0x834, VA 0x52d381) makes the held sprite the interactor and the target, "hand"
     // for the cursor or null for none, the sprite to throw at (fields 0x540c and 0x541c), keeps the rest of the shown
     // action (ResetStack(0, 5), 0x52d50e-0x52d51a) and enters state 48, BabyStateThrowSpriteAtSprite (VA 0x55f31b,
@@ -6011,7 +6189,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     pushPlay(392);
     pushPlay(1);
     turnedBack = false;
-    seat.play = {toy: carried, throw: true, target};
+    seat.play = {toy: carried, throw: true, target, tower};
     throwUpdate();
     return true;
   }
@@ -6022,8 +6200,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x55f42e-0x55f476). A pop that finds the queue at its end lets go of a toy still held and ends the step with
     // status 4, and otherwise with status 3 (0x55f5fb-0x55f647). Byte 0x51dc, which a thrown toy sets on its thrower
     // when it hits another baby (AlpoSprite::HandleBabyCollisions, 0x64980b), sets byte 0x760c in each update
-    // (0x55f3ac-0x55f3be), and that byte and goal 21, which the pages do not have, lead to other ends
-    // (0x55f48b-0x55f5f9).
+    // (0x55f3ac-0x55f3be). Goal 21 returns to state 38 after the throw (0x55f5e2-0x55f5f9).
     const play = seat.play;
     const done = popFloor();
     if (done === null) return;
@@ -6041,7 +6218,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!done) return;
     seat.play = null;
     if (!carried) {
-      goals.setPlanStepStatus(3);
+      if (play.tower) playBlocks(play.tower, 392);
+      else goals.setPlanStepStatus(3);
       return;
     }
     letGo();
@@ -6353,6 +6531,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       else if (seat.play.swat) swatUpdate();
       else if (seat.play.drop) dropUpdate();
       else if (seat.play.throw) throwUpdate();
+      else if (seat.play.tower) blockUpdate();
       else if (seat.play.music) musicUpdate();
       else if (seat.play.book) bookUpdate();
       else pickUpdate();
@@ -6386,7 +6565,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // State 40 counts the updates it starts in the reach state 30 once the reach has begun, and from the sixth tests
     // the hand (0x55e793-0x55e869). A fumble attaches the toy at ball 119 and lets it go at once with
     // DetachSprites(-1, 666). Status 4 fails plan 29 and goal 26 and the state returns without a pop of its own.
-    if (!reach.grabbed && reach.inReach && seat.script === 30 && ++reach.count >= 6 && handInToy(reach.toy)) {
+    // Without an interactor state 40 samples the cursor anew each update, matching the wanted concept
+    // before testing universal ball 7 against the toy (0x55e738-0x55e7e0).
+    if (reach.blocks && !reach.grabbed) reach.toy = offeredBlock();
+    if (!reach.grabbed && reach.inReach && seat.script === (reach.blocks ? 22 : 30) &&
+        ++reach.count >= 6 && reach.toy && handInToy(reach.toy)) {
       // The grab sets byte 0x51e5 (VA 0x55ec98), which keeps the baby from being tickled from then on
       // (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
       baby.tickleLock = true;
@@ -6406,8 +6589,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         onFeeding?.("toy-baby-hold", {toy: reach.toy.id, offered: true});
       }
       seat.queue.length = 0;
-      seat.neutral = 30;
-      push("grab-");
+      seat.neutral = reach.blocks ? 22 : 30;
+      if (reach.blocks) pushPlay(281);
+      else push("grab-");
       // The happy expression lasts longer after answering a cry or a want (0x55ea0a-0x55ea28).
       const seconds = gotToy(reach.toy) ? rand2(5, 15, random) : aWhile();
       feel(0, rand2(25, 75, random), {seconds, about: reach.toy});

@@ -304,6 +304,21 @@ test("a block let go gently away from every block lies by itself, and a thrown o
   assert.equal(sounds.includes("babyz-block-stack"), false);
 });
 
+test("a baby places a block on its own base and can reach the new top", () => {
+  const {doc, scene, drop, take, sounds, records} = room();
+  const base = drop(100, 300), top = take();
+  assert.equal(top.dataset.toyHold, "300,300");
+  doc.dispatchEvent({type: "babyz-toy-baby-hold", detail: {toy: top.id, offered: true}});
+  top.setAttribute("transform", "translate(100 270)");
+  doc.dispatchEvent({type: "babyz-toy-baby-drop", detail: {toy: top.id, base: base.id}});
+  assert.deepEqual(place(top), [100, 275]);
+  assert.equal(record(records, top).stack, base.id);
+  assert.equal(sounds.at(-1), "babyz-block-stack");
+  const detail = {base, x: 150};
+  scene.dispatchEvent({type: "babyz-block-top", detail});
+  assert.equal(detail.top, top);
+});
+
 test("a structure whose base the hand takes lets its upper block fall, which bounces with a falling recording", () => {
   const {sounds, scene, run, drop} = room();
   const base = drop(100, 300), top = drop(100, 270);

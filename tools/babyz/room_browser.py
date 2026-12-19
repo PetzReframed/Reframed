@@ -279,7 +279,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if pose_view is None:
         pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                     saved_appearance=saved_appearance, reach=bool(carried or models),
-                                    table=room == "Clothes Closet", live=True, worn=worn)
+                                    table=room == "Clothes Closet", live=True, crawl=bool(blocks),
+                                    blocks=bool(blocks), worn=worn)
     # The Clothes Closet's changing table takes the baby when the pose view holds its frames
     # (babyz/clothing.md#the-changing-table-on-the-pages), and so does its tub, whose sounds the bath plays. The tub's
     # front, which shows the slosh, then leaves the room's image for a layer above it, which the page draws again over

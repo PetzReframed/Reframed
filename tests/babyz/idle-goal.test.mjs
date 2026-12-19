@@ -357,10 +357,13 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
-                   stored = null, music = false, instrument = false, book = false, suckle = false} = {}) {
+                   stored = null, music = false, instrument = false, book = false, suckle = false, blocks = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
+    ...(blocks ? {dispatchEvent({type, detail}) {
+      if (type === "babyz-block-top") detail.top = toys.find(toy => toy.dataset.blockStructure === "member") ?? detail.base;
+    }} : {}),
     addEventListener: (type, handler) => { handlers[type] = handler; },
     querySelectorAll: selector => selector === ".movable-toy:not([display]) [data-toy-kind]" ? toys : [],
     querySelector: () => null, setPointerCapture() {},
@@ -396,17 +399,21 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
                                      landingBall: "0,5", frameHeight: "24", pickupSequence: "held-reference-",
                                      ...extra}});
+  const pickups = [552, 553, 554, 556, 557, 558], drops = [559, 560, 561, 563, 564, 565];
+  const blockFrames = Object.fromEntries([268, 281, 551, ...pickups, ...drops].map(id => [id, `block-${id}-`]));
   const nodes = {"baby-touch": {}, "baby-scripts": {dataset: {scripts: JSON.stringify({
     actions: {...SCRIPTS, ...(voice ? VOICE_SCRIPTS : {}), ...(followUps ? {73: FOLLOW_UP_73} : {}),
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {}),
               ...(clothes ? CLOTHES_SCRIPTS : {}), ...(music ? {382: [[["playAction2", 2, 1]]]} : {}),
               ...(instrument ? {536: [[["playAction2", 3, 1]]]} : {}),
+              ...(blocks ? {618: [[["playAction2", 36, 1]]], 619: [[["playAction2", 1, 1]]],
+                            620: [[["playAction2", 551, 3]]]} : {}),
               ...(book ? {401: [[["playTransitionToAction1", 391], ["playAction2", 391, 1]]],
                           675: [[["playAction2", 676, 1], ["playAction2", 504, 1]]],
                           676: [[["playLayeredVocalAction3", 23, 1, 0]]]} : {}),
               ...(suckle ? {346: [[["playAction2", 2, 1]]], 347: [[["playAction2", 2, 1]]]} : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry || book ? CRY_FRAMES : {}),
-             ...(hold ? HOLD_FRAMES : {}), ...(clothes ? {525: "clothes-525-", 417: "clothes-417-"} : {})},
+             ...(hold ? HOLD_FRAMES : {}), ...(blocks ? blockFrames : {}), ...(clothes ? {525: "clothes-525-", 417: "clothes-417-"} : {})},
     ...(hold ? {hold: HOLD} : {}),
     ...(voice ? {followUp: 73} : {}),
     ...(spins ? {spins: SPINS, pivotBalls: play ? [71, 72, 4, 119, 120] : walk ? [71, 72, 4] : [71, 72]} : {}),
@@ -495,6 +502,28 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     nodes["reach-24-3-0"].dataset.liveFrame = "502";
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.suckleBall ??= "0,-10";
   }
+  if (blocks) {
+    // A right-facing baby in this fixture builds at (50,0) and (50,-23) from the model origin.
+    // Frame 1 carries the block out, frame 2 releases it. The third paw moves within the action.
+    for (const [id, prefix] of Object.entries(blockFrames)) {
+      const row = drops.indexOf(Number(id));
+      const states = id === "268" ? "22,22" : id === "281" ? "22,9" : row >= 0 ? "9,2" : id === "551" ? "2,2" : "2,9";
+      for (let i = 0; i < 3; i++) {
+        const data = {liveFrame: String(700 + i), glueBall: "0,0", paws: "0,0 0,0 0,0 0,0"};
+        if (i === 0) Object.assign(data, {states, align: ""});
+        if (i === 1 && row >= 0) {
+          data.pivots = `0,0 0,0 0,0 45,${row ? -23 : 0} 0,10`;
+          data.paws = "0,0 0,0 2,0 0,0";
+        }
+        if (i === 2 && id !== "268" && id !== "551") data.cueMask = String(1 << (row < 0 ? 2 : 3));
+        if (i === 2 && id === "552") data.pivots = "0,0 0,0 0,0 27,23 0,10";
+        nodes[prefix + i] = frame(data);
+      }
+    }
+    nodes["music-2-22-0"] = frame({states: "2,22", liveFrame: "700"});
+    nodes["music-22-2-0"] = frame({states: "22,2", liveFrame: "700"});
+    for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.paws ??= "0,0 0,0 0,0 0,0";
+  }
   if (play) {
     for (const [prefix, [count]] of Object.entries(PLAY_GROUPS)) {
       for (let i = 0; i < count; i++) nodes[prefix + i].dataset.liveFrame = String(300 + i);
@@ -538,7 +567,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       if (node.dataset?.hitBalls) node.dataset.hitBalls = "[[81,0,0,12],[35,9,-32,9],[36,-16,-34,9]]";
     }
   }
-  if (clothes || book) {
+  if (clothes || book || blocks) {
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.liveFrame ??= "500";
   }
   const timers = [];
@@ -1535,11 +1564,12 @@ test("lifting the baby after biting a floor snack lets the baby finish one meal"
 });
 
 // A ball offered just below the baby's head. The reach loops until the sixth update that starts in state 30.
-function offeredBall(stage, kind = "ball") {
-  const toy = movableToy(500, 670);
+function offeredBall(stage, kind = "ball", blocks = false) {
+  const toy = movableToy(500, 670), toys = [toy];
   toy.dataset.toyKind = kind;
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, hold: true, entry: "24,24",
-                         toys: [toy], stored: {development: "0,0,0," + stage}, words: Array(200).fill(0)});
+                         toys, blocks, stored: {development: (blocks ? "1" : "0") + ",0,0," + stage},
+                         words: Array(blocks ? 1000 : 200).fill(0)});
   for (const node of Object.values(baby.nodes)) {
     if (node.dataset?.hitBalls) Object.assign(node.dataset, {headBall: "0,-10", handBall: "0,20"});
   }
@@ -1552,7 +1582,7 @@ function offeredBall(stage, kind = "ball") {
   assert.equal(baby.href(), "#reach-3-30-0");
   assert.deepEqual(baby.updates(6).at(-1), ["reach-2"]);
   baby.words.fill(200);
-  return {baby, toy};
+  return {baby, toy, toys};
 }
 
 test("a saved baby takes the offered toy on ball 119 and goes from action 374 to held play", () => {
@@ -1612,13 +1642,114 @@ test("stages 1 to 3 fumble below 50 percent and stages 4 to 6 below 20 percent",
   }
 });
 
-test("a fresh baby fumbles an ordinary toy and an offered block still needs the block goal", () => {
+test("a fresh baby fumbles an ordinary toy and a page without block scripts keeps the fumble", () => {
   for (const [stage, kind] of [[0, "ball"], [7, "block"]]) {
     const {baby, toy} = offeredBall(stage, kind);
     baby.update();
     assert.deepEqual(baby.sent("toy-fumble"), [{toy: toy.id}]);
     assert.deepEqual(baby.sent("toy-baby-hold"), []);
   }
+});
+
+function untilBlockFrame(baby, frame) {
+  const shown = [];
+  while (shown.length < 60 && baby.href() !== "#" + frame) shown.push(baby.update());
+  assert.equal(baby.href(), "#" + frame, JSON.stringify(shown));
+  return shown.flat();
+}
+
+test("a baby turns with an offered block, sets it down and reaches specifically for a second block", () => {
+  const {baby, toy, toys} = offeredBall(7, "block", true);
+  const frames = untilBlockFrame(baby, "block-559-2");
+  assert.equal(baby.resumes().at(-1), "playBlocks");
+  assert.ok(frames.includes("grab-1"));
+  assert.ok(frames.includes("spin-363-1"));
+  assert.ok(Number(baby.turn()) >= -60 && Number(baby.turn()) <= -55);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: toy.id}]);
+  const [x, y] = baby.at().slice(10, -1).split(" ").map(Number);
+  // 45 minus two for the planted paw plus seven from rand2(5, 8).
+  assert.equal(toy.getAttribute("transform"), `translate(${x + 50} ${y})`);
+  untilBlockFrame(baby, "block-268-1");
+  const next = movableToy(x, y + 20);
+  next.id = "second";
+  toys.push(next);
+  baby.nodes[next.id] = next;
+  baby.handTakes(next.id);
+  baby.updates(8);
+  assert.equal(baby.sent("toy-baby-hold").length, 1);
+  next.dataset.toyKind = "block";
+  assert.deepEqual(baby.update(), ["block-281-1"]);
+  assert.equal(baby.heldBall(), "119");
+  untilBlockFrame(baby, "block-560-2");
+  assert.deepEqual(baby.sent("toy-baby-drop").at(-1), {toy: next.id, base: toy.id});
+  assert.equal(next.getAttribute("transform"), `translate(${x + 50} ${y - 28})`);
+  assert.equal(baby.heldBall(), undefined);
+});
+
+test("moving, taking or removing the base ends the request for another block", () => {
+  for (const change of ["move", "take", "remove"]) {
+    const {baby, toy, toys} = offeredBall(7, "block", true);
+    untilBlockFrame(baby, "block-268-1");
+    if (change === "move") toy.setAttribute("transform", "translate(100 650)");
+    else if (change === "take") baby.handTakes(toy.id);
+    else toys.splice(0, 1);
+    baby.update();
+    assert.notEqual(baby.resumes().at(-1), "playBlocks", change);
+    assert.equal(baby.heldBall(), undefined);
+    assert.equal(baby.sent("toy-baby-hold").length, 1);
+  }
+});
+
+test("the hand can take the block back before the drop cue without a second release", () => {
+  const {baby, toy} = offeredBall(7, "block", true);
+  untilBlockFrame(baby, "block-559-1");
+  baby.handTakes(toy.id);
+  baby.update();
+  assert.equal(baby.heldBall(), undefined);
+  assert.deepEqual(baby.sent("toy-baby-drop"), []);
+});
+
+test("a baby can pick the base back up after waiting beside it", () => {
+  const {baby, toy} = offeredBall(7, "block", true);
+  untilBlockFrame(baby, "block-559-2");
+  // A draw of 50 after the drop plays 619. The next draw of 19 leads to a pickup. The hand
+  // lies within 20 pixels of the rectangle but more than 30 from its center.
+  untilBlockFrame(baby, "idle-2-0");
+  baby.words.fill(76);
+  untilBlockFrame(baby, "block-552-2");
+  assert.deepEqual(baby.sent("toy-baby-hold").at(-1), {toy: toy.id});
+  assert.equal(baby.heldBall(), "119");
+});
+
+test("stage 1 stops at a two-block tower while stage 2 can add a third block", () => {
+  for (const stage of [1, 2]) {
+    const {baby, toys} = offeredBall(stage, "block", true);
+    untilBlockFrame(baby, "block-268-1");
+    const [x, y] = baby.at().slice(10, -1).split(" ").map(Number);
+    const top = movableToy(x + 50, y - 23), next = movableToy(x, y + 20);
+    top.id = "top";
+    top.dataset.blockStructure = "member";
+    next.id = "next";
+    next.dataset.toyKind = top.dataset.toyKind = "block";
+    toys.push(top, next);
+    baby.nodes[next.id] = next;
+    baby.handTakes(next.id);
+    untilBlockFrame(baby, "block-281-2");
+    const shown = untilBlockFrame(baby, "block-268-1");
+    assert.equal(shown.includes("block-561-2"), stage === 2);
+    assert.equal(baby.sent("toy-baby-drop").at(-1).base, stage === 2 ? "ball" : undefined);
+  }
+});
+
+test("a draw of 90 throws the first offered block and the baby can ask again", () => {
+  const {baby} = offeredBall(7, "block", true);
+  untilBlockFrame(baby, "hold-36-1");
+  baby.words.fill(360);
+  untilBlockFrame(baby, "hold-392-1");
+  assert.equal(baby.sent("toy-swat").length, 1);
+  baby.words.fill(200);
+  untilBlockFrame(baby, "block-268-1");
+  assert.equal(baby.heldBall(), undefined);
 });
 
 test("a baby that picked its toy up keeps it, plays its metascript with it in its hands and then throws it", () => {

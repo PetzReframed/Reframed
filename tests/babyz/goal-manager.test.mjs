@@ -440,6 +440,43 @@ test("a successful offer clears the waiting goals and starts held play at priori
   assert.deepEqual(view.calls, [["reach", view.toy], ["playScript", 53]]);
 });
 
+test("a block handoff raises goal 21 to 99 and a nearby offer can extend its request to 30 seconds", () => {
+  for (const distance of [399, 400]) {
+    const view = holdPage({turn: 1});
+    view.toy.dataset = {toyKind: "block"};
+    view.toy.distance = distance;
+    Object.assign(view, {baseMoved: () => false, offeredBlock: () => view.toy,
+                         setWant: (...args) => view.calls.push(["want", ...args]),
+                         playBlocks: () => view.calls.push(["playBlocks"])});
+    const goals = createGoalManager(view);
+    goals.addGoal({id: 26, priority: 99, sprite: view.toy});
+    goals.update();
+    view.toy.held = true;
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(goalsOf(goals), [[21, 99, 1]]);
+    assert.equal(goals.active().plan.id, 25);
+    assert.deepEqual(view.calls.at(-1), ["locomoteToCursor", 55, 60]);
+    goals.setPlanStepStatus(3);
+    view.toy.held = false;
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(view.calls.slice(-4), [["playBlocks"], ["letGo"], ["want", 96, 50], ["reach", null]]);
+    view.tick(21 * 14 - 1);
+    goals.update();
+    assert.equal(goals.active().plan.step, 1);
+    view.words.push(4);
+    view.tick();
+    goals.update();
+    if (distance === 399) {
+      assert.equal(goals.active().id, 21);
+      view.tick(9 * 14);
+      view.words.push(4);
+      goals.update();
+    }
+    assert.equal(goals.active().id, -1);
+    assert.deepEqual(view.words, []);
+  }
+});
+
 // The goal that plays with the toy, up to the pick-up's last step with the toy in the baby's hands.
 function pickedUp(view) {
   const goals = createGoalManager(view);

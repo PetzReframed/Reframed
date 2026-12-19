@@ -27,7 +27,7 @@ from tests.babyz.test_baby_drawing import prepared_frame
 from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_live_models import COMPUTED, frames_of, live_drawings, live_form, live_frame_numbers
 from tools.babyz.entry_animation import (GRAB_GROUPS, HOLD_TRANSITIONS, IDLE_GROUPS, chair_frames, crawl_groups, entry_animation,
-                                        frame_poses, hold_groups, metascripts, pick_groups, spin_groups,
+                                        block_groups, frame_poses, hold_groups, metascripts, pick_groups, spin_groups,
                                         swat_groups, tickle_groups, transition_action, walk_groups)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_inventory import NURSERY_MODULE
@@ -124,6 +124,31 @@ class InstalledCrawlTests(unittest.TestCase):
         specs = command_table(self.executable)
         master = ScpFile(self.module.get("SCP", "BABY"), specs)
         return [("BABY", master), ("CU", ScpFile(self.module.get("SCP", "CU"), specs))], master
+
+    def test_the_house_and_a_room_without_music_both_prepare_one_set_of_block_transitions(self):
+        for house in (False, True):
+            with self.subTest(house=house):
+                entry = entry_animation(self.module, self.executable, 0, 0, pose_variant=0, include_held=True,
+                                        include_crib=house, include_chair=house, include_table=house,
+                                        include_music=house, include_books=house, include_reach=True,
+                                        include_crawl=True, include_grab=True, include_blocks=True)
+                candidate = entry["candidates"][0]
+                self.assertEqual(candidate["scripts"]["frames"]["281"], "block-281-")
+                for prefix in ("grab-", "music-2-22-", "block-268-", "music-22-2-", "block-281-", "block-565-"):
+                    self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1, prefix)
+
+    def test_every_block_row_changes_hands_on_its_original_cue(self):
+        groups, actions, scripts = block_groups(*self.sources())
+        self.assertEqual(scripts["620"], [[["playAction2", 551, 3]]])
+        by_prefix = {prefix: frames for prefix, _, _, frames in groups}
+
+        def transfers(cue, *numbers):
+            return [frame for n in numbers for frame, mask, *_ in by_prefix[actions[str(n)]] if mask & (1 << cue)]
+
+        self.assertEqual(transfers(2, 552, 553, 554, 556, 557, 558, 281),
+                         [3386, 3405, 3424, 3469, 3491, 3516, 4477])
+        self.assertEqual(transfers(3, 559, 560, 561, 563, 564, 565), [3540, 3559, 3578, 3623, 3652, 3680])
+        self.assertEqual([frame for frame, *_ in by_prefix[actions["268"]]], list(range(4492, 4511)))
 
     def test_the_crawl_plays_action_15_behind_transitions_14_and_16(self):
         groups, scripts = crawl_groups(*self.sources())

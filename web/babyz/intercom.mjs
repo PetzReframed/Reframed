@@ -1623,7 +1623,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     check(3);
   }
-  if (magnet || treat) toy.dataset.toyHold = holdPoint(rest).join(",");
+  if (magnet || treat || block) toy.dataset.toyHold = holdPoint(rest).join(",");
   if (magnet) followDoor();
   // A treat box's band: its draw rectangle's top TREAT_BAND rows (Sprite_TBox::FixRects, VA 0x6aa29e). The Cookie
   // Jar's FixRects then makes its own band, which the treat takes as its grab rectangle at the next FixRects of a jar
@@ -2648,6 +2648,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     lastFreePosition = translation();
     positionDirty = true;
     if (toy.dataset.chairSlot !== undefined) return savePosition();
+    if (event.detail.base && stacker?.drop(event.detail.base) === "stack") return savePosition();
     if (doll) {
       doll.drop();
       letGo(Math.hypot(event.detail.dx ?? 0, event.detail.dy ?? 0));
