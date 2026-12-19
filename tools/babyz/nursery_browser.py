@@ -105,8 +105,12 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
                 development += f' data-favorite-food="{preferences.current_food}"'
                 if preferences.favorite_foods:
                     development += f' data-favorite-foods="{",".join(map(str, preferences.favorite_foods))}"'
+                development += (f' data-favorite-toy="{preferences.current_toy}"'
+                                f' data-favorite-toy-time="{preferences.toy_time}"')
                 if preferences.favorite_toys:
                     development += f' data-favorite-toys="{",".join(map(str, preferences.favorite_toys))}"'
+                if preferences.disliked_toys:
+                    development += f' data-disliked-toys="{",".join(map(str, preferences.disliked_toys))}"'
         accept += ",.baby"
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
@@ -211,7 +215,10 @@ class SavedPreferences(NamedTuple):
     current_food: int
     favorite_foods: tuple[int, ...]
     disliked_foods: tuple[int, ...]
+    current_toy: int
+    toy_time: int
     favorite_toys: tuple[int, ...]
+    disliked_toys: tuple[int, ...]
 
 
 class SavedDevelopment(NamedTuple):
@@ -225,7 +232,7 @@ def saved_preferences(body: bytes, at: int) -> SavedPreferences | None:
     # The 33 bytes from +0x9547c include the toy at +0x95488 and food at +0x95490, with a time between them.
     toys, foods = range(88, 108), range(108, 117)
     try:
-        toy, _, food = struct.unpack_from("<3i", body, at + 9)
+        toy, toy_time, food = struct.unpack_from("<3i", body, at + 9)
         if food != -1 and food not in foods:
             return None
         at += 33
@@ -239,14 +246,12 @@ def saved_preferences(body: bytes, at: int) -> SavedPreferences | None:
             at += count * 4
     except struct.error:
         return None
-    # GetAFavoriteConcept appends the current toy to the first list. Food can change during play,
-    # so the page appends it to its own list at each draw, retaining repeated entries and their order.
-    liked_toys, liked_foods, _, disliked_foods = lists
-    favorites = tuple(value for value, in liked_toys if value in toys)
-    if toy in toys:
-        favorites += (toy,)
+    # GetAFavoriteConcept appends the current favorite at each draw, retaining repeats and their order.
+    liked_toys, liked_foods, disliked_toys, disliked_foods = lists
     return SavedPreferences(food, tuple(value for value, in liked_foods if value in foods),
-                            tuple(sorted({value for value, in disliked_foods if value in foods})), favorites)
+                            tuple(sorted({value for value, in disliked_foods if value in foods})),
+                            toy if toy in toys else -1, toy_time, tuple(value for value, in liked_toys if value in toys),
+                            tuple(sorted({value for value, in disliked_toys if value in toys})))
 
 
 def saved_development(body: bytes) -> SavedDevelopment | None:

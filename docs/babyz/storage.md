@@ -9,6 +9,8 @@ Every name starts with `babyz:`, in the page's `localStorage`. Petz 5's names st
 | Name | Value | Written by |
 | --- | --- | --- |
 | `babyz:baby:<id>` | `{"version":1,"room":"Nursery","save":"<base64>"}`: the baby's `.baby` file as last saved and the room it is in: `Nursery`, `Kitchen`, `Attic`, `Back Yard`, `Clothes Closet`, `Family Room` or `Playroom` | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through [`storage.mjs`](../../web/babyz/storage.mjs) |
+| `babyz:favorite-toy:<id>` | The current [favorite toy](autonomous-play.md#what-the-baby-wants), concept 88 through 107 or −1 for none, and the time of the choice in seconds. A baby's next food choice on load can depend on that time. | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzFavoriteToyKey` |
+| `babyz:favorite-food:<id>` | The current [favorite food](feeding.md#hunger-and-fatness-over-time), concept 108 through 116 or −1 for none. Temporary wants last only during play. | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzFavoriteFoodKey` |
 | `babyz:diaper:<id>` | `1` for a dirty diaper, `0` for a clean one: the diaper of the baby kept under `babyz:baby:<id>`, which the next load puts on `#held-audio` for the movement sounds and the poop ([poop on the pages](autonomous-play.md#poop-on-the-pages)). The original saves the flag in the baby's record after sections of varying length, so the page keeps it beside the save | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzDiaperKey` in [`storage.mjs`](../../web/babyz/storage.mjs) |
 | `babyz:clothes:<id>` | `{"worn":[…],"diaper":"White Diaper","socks":""}`: what the baby kept under `babyz:baby:<id>` wears, by the names of the garments' modules, with its last diaper and its last socks, which the next load puts on `#baby-live` for the drawing ([clothes in the browser](clothing.md#in-the-browser)). The original saves garment records in the baby's file, which the page leaves as they are | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzClothesKey` in [`storage.mjs`](../../web/babyz/storage.mjs) |
 | `babyz:illness:<id>` | `{"sick":true,"spots":"01100000000000000"}`: whether the baby kept under `babyz:baby:<id>` has caught the illness, and which of its seventeen spots of the chicken pox show, `1` for a spot that shows, or `null` before they are set up, which the next load puts on the line of the care values ([the illness on the pages](illness.md#on-the-pages)). The original saves both in the baby's record after sections of varying length, so the page keeps them beside the save | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzIllnessKey` in [`storage.mjs`](../../web/babyz/storage.mjs) |
@@ -48,9 +50,9 @@ The status line beside the buttons then says `<name> is kept in this browser, in
 
 ### A baby adopted from a code
 
-The [prepared house](poses-and-saves.md#what-the-adoption-code-determines) keeps this baby's room, name and care under `babyz:adoption:<id>`. The identifier comes from the resolved appearance, name, outfit, starting fatness, child script and food choices. The wardrobe, diaper, illness and [favorite food](feeding.md#hunger-and-fatness-over-time) use the same keys by identifier as for a saved baby. After more than three hours away the same rest and illness rules apply. If another tab changes the baby, reload to pick up its changes.
+The [prepared house](poses-and-saves.md#what-the-adoption-code-determines) keeps this baby's room, name and care under `babyz:adoption:<id>`. The identifier comes from the resolved appearance, name, outfit, starting fatness, child script and food choices. The wardrobe, diaper, illness, favorite toy and [favorite food](feeding.md#hunger-and-fatness-over-time) use the same keys by identifier as for a saved baby. After more than three hours away the same rest and illness rules apply. If another tab changes the baby, reload to pick up its changes.
 
-Keep the prepared page as well as the ZIP. **Back Up** includes these records with the room settings. Restore them in a copy of the same house. Preparing another page with the same code can draw a different script, food or appearance and give the baby a different identifier. Restoring a ZIP that leaves out this adoption keeps its care, diaper, clothes, illness and favorite food. A code alone supplies no original `.baby` record for **Download .baby**.
+Keep the prepared page as well as the ZIP. **Back Up** includes these records with the room settings. Restore them in a copy of the same house. Preparing another page with the same code can draw a different script, food or appearance and give the baby a different identifier. Restoring a ZIP that leaves out this adoption keeps its care, diaper, clothes, illness and favorites. A code alone supplies no original `.baby` record for **Download .baby**.
 
 ### Returning to a room
 
@@ -68,13 +70,13 @@ The browser writes the time of the last save in whole Unix seconds when it first
 
 ## Playing in two tabs
 
-Before saving a baby, the page checks the baby file, clothes, diaper and illness against the last values it read or wrote. If another tab has since changed or removed any of them, the older page stops saving that baby and offers a way to keep its progress. Choose **Download .baby** for a separate copy, then reload to see the newer progress. A successful restore stops the old page from saving the baby during the reload.
+Before saving a baby, the page checks the baby file, clothes, diaper, illness and favorites against the last values it read or wrote. If another tab has since changed or removed any of them, the older page stops saving that baby and offers a way to keep its progress. Choose **Download .baby** for a separate copy, then reload to see the newer progress. A successful restore stops the old page from saving the baby during the reload.
 
 ## Download the current baby
 
 On a page prepared with `--saved-baby`, **Download .baby** gives you a copy of the baby you are playing with. It includes the latest care changes, even if the browser cannot store them. The file keeps the original name in the header, the portraits and all bytes outside the edited fields and checksums. The download name starts with `Babyz-` and uses up to 80 characters of the saved name, replacing characters Windows refuses in filenames. Downloading leaves the saved time and browser data alone.
 
-Use **Back Up** to keep room settings, the baby's clothes and diaper status, photos and books with the baby. To rename a separate local file, use [the renaming form](poses-and-saves.md#open-the-nursery-with-a-saved-babys-identity).
+Use **Back Up** to keep room settings, the baby's clothes, diaper status, illness and favorites, photos and books with the baby. To rename a separate local file, use [the renaming form](poses-and-saves.md#open-the-nursery-with-a-saved-babys-identity).
 
 ## Back Up
 

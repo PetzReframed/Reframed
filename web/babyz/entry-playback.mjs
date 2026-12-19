@@ -18,6 +18,8 @@ const DRAMA_ONE = {period: 240, low: 5, high: 8};
 // Drama variable 3, which the cry's plan marks, has a period of 30 and an urgency draw of rand2(1, 2) (InitDramaManager,
 // VA 0x45388f, writes at 0x4539ea-0x453a1c, babyz/autonomous-play.md#crying-on-the-pages).
 const DRAMA_THREE = {period: 30, low: 1, high: 2};
+// SetWhatICurrentlyWant marks variable 4 (0x52fc04). Its period is ten minutes (0x453a35-0x453a67).
+const DRAMA_FOUR = {period: 600, low: 1, high: 2};
 // Drama variable 6, which the reaction to clothes marks, has the same period and draw (writes at 0x453acb-0x453afd,
 // babyz/clothing.md#the-reaction-on-the-pages).
 const DRAMA_SIX = {period: 30, low: 1, high: 2};
@@ -2031,8 +2033,10 @@ export function createBabyState(doc, random, shown) {
   const development = stored?.development?.split(",").map(Number) ?? [0, 0, 0, 0];
   // A new baby starts with no current favorite (0x58f548). A saved baby keeps it at PetzInfo +0x95490.
   const favoriteFood = Number(stored?.favoriteFood ?? -1);
+  const favoriteToy = Number(stored?.favoriteToy ?? -1);
+  const favoriteToyTime = stored?.favoriteToyTime === undefined ? null : Number(stored.favoriteToyTime);
   return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, development, diaper: null, hiccups: false, touchedAt: -Infinity,
-          tickleLock: false, bite: null, layer: null, favoriteFood, foodWant: null,
+          tickleLock: false, bite: null, layer: null, favoriteFood, favoriteToy, favoriteToyTime, want: null, dramaFour: null,
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
 }
@@ -3062,6 +3066,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const dislikedFoods = stored?.dislikedFoods?.split(",").map(Number) ?? [];
   const favoriteFoods = stored?.favoriteFoods?.split(",").map(Number) ?? [];
   const favoriteToys = stored?.favoriteToys?.split(",").map(Number) ?? [];
+  const dislikedToys = stored?.dislikedToys?.split(",").map(Number) ?? [];
+  const toyFavorites = () => baby.favoriteToy === -1 ? favoriteToys : [...favoriteToys, baby.favoriteToy];
   const careLine = doc.getElementById("baby-care"), energyLine = doc.getElementById("baby-energy");
   const food = careLine?.dataset ?? stored, rest = energyLine?.dataset ?? stored;
   const fullness = () => Number(food?.fullness ?? 50);
@@ -3896,7 +3902,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // refuses (0x59e700-0x59e7b0, GotWhatIAmCryingAbout at 0x52fa4d).
     const concept = feederConcept();
     if (voice?.cry && (voice.cry.concept === concept || fullness() < 30)) voice.cry.sub = 4;
-    if (baby.foodWant?.concept === concept || fullness() < 30) baby.foodWant = null;
+    if (baby.want?.concept === concept || fullness() < 30) baby.want = null;
     seat.disliked = dislikesFood(concept); // Byte 0x760e (0x59e9c0-0x59e9d8).
     seat.mouthOpen = false;
     seat.refusing = false;
@@ -4079,8 +4085,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     align();
   }
   function comfortAtBottle(milk) {
-    if (milk && voice?.cry?.concept !== BOTTLE_CONCEPT && baby.foodWant?.concept === BOTTLE_CONCEPT) {
-      baby.foodWant = null;
+    if (milk && voice?.cry?.concept !== BOTTLE_CONCEPT && baby.want?.concept === BOTTLE_CONCEPT) {
+      baby.want = null;
     }
     if (voice) setCryingStage(-1);
   }
@@ -4092,7 +4098,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.assign(goals.free, {look: 2, talk: true});
     const level = fullness();
     if (level < 10 || (level < 30 && percentChance(30))) {
-      wantFood(concept, 100);
+      setWant(concept, 100);
       if (voice) setCryingStage(0, concept);
     }
   }
@@ -5224,8 +5230,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // GetAFavoriteConcept(1, 1) takes a draw among the matching toys, one entry per toy (0x59005f-0x590185).
     // GetAFavoriteSprite then draws among all copies with that concept (0x590566-0x590647). A 25 percent
     // draw sends GenericFindToyMatch on to the ordinary search (0x5945ea-0x594601).
-    if (favoriteToys.length) {
-      const favorites = toys.filter(toy => favoriteToys.includes(toyConcept(toy)));
+    const concepts = toyFavorites();
+    if (concepts.length) {
+      const favorites = toys.filter(toy => concepts.includes(toyConcept(toy)));
       if (favorites.length) {
         const concept = toyConcept(favorites[rand2(0, favorites.length - 1, random)]);
         const copies = favorites.filter(toy => toyConcept(toy) === concept);
@@ -5435,9 +5442,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function testOffer(toy) {
     // The test goes on for a toy in front of the baby's face while the active goal is not goal 26 and its priority lies
-    // below 99 (0x5566e3-0x55673e). The page's baby has no want for a toy, eating goal or custom listening context, and its
+    // below 99 (0x5566e3-0x55673e). The page's baby has no eating goal or custom listening context, and its
     // movable toys are neither edible nor a spoon or a bottle, so of the tests that leave the offer as it is
-    // percentChance(75) remains (0x556a39), a crying baby's (0x556954) and that of a toy of type 35 or one that can
+    // percentChance(75) remains unless the baby wants this toy (0x556a39-0x556a96), a crying baby's
+    // (0x556954) and that of a toy of type 35 or one that can
     // suckle, the Medicine Dropper, which waits for the suckle goal (0x5568a1-0x556922, 0x556b0d-0x556b18). A crying
     // baby keeps the offer when the toy is not what it cries for, which a cry about no concept never names, and does
     // not comfort it (IsThisSpriteComforting, 0x52fc6e). The page leaves the comfort test out, with its draws and the
@@ -5447,7 +5455,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const active = goals.active();
     if (active.id === 26 || active.priority >= 99 ||
         !inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(toy)), faceTurn())) return;
-    if ((random() >> 2) % 100 < 75 || voice?.cry || toy.dataset.suckle !== undefined) return;
+    if ((percentChance(75) && !wantsToy(toy)) || voice?.cry || toy.dataset.suckle !== undefined) return;
     seat.offered = null;
     if (Number(toy.dataset.toySize) === 100) return;
     goals.deleteAll(-1);
@@ -5616,6 +5624,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       letGo();
       carry(play.toy);
       onFeeding?.("toy-baby-hold", {toy: carried.id});
+      // A successful pickup answers a matching want (0x55cb4a-0x55cb70).
+      if (wantsToy(carried)) baby.want = null;
       carryToy();
       if (percentChance(50)) {
         const seconds = rand2(2, 4, random);
@@ -6131,6 +6141,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // GotWhatIAmCryingAbout sets sub-stage 4. The happy expression lasts longer (0x55e974-0x55ea28).
       const soothed = voice?.cry && reach.toy.flies > 0 && comforting(reach.toy);
       if (soothed) voice.cry.sub = 4;
+      else if (wantsToy(reach.toy)) baby.want = null;  // State 40, 0x55e9d2-0x55ea00.
       const seconds = soothed ? rand2(5, 15, random) : aWhile();
       feel(0, rand2(25, 75, random), {seconds, about: reach.toy});
     }
@@ -6508,7 +6519,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return searchEventGoals(event, sprite, drawRect(), shellRect(), Boolean(voice?.cry), poopDue(),
                             cries ? () => cryFilter(0) : null, okToDoStuff,
                             {playing: goals.active().id === 22, energy: energy(), fullness: fullness(),
-                             cryConcept: voice?.cry?.concept, favoriteFood: baby.favoriteFood, favoriteFoods, favoriteToys,
+                             cryConcept: voice?.cry?.concept, favoriteFood: baby.favoriteFood, favoriteFoods,
+                             favoriteToys: toyFavorites(),
                              percent: () => (random() >> 2) % 100});
   }
   function cryFilter(context) {
@@ -6531,8 +6543,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const goal = drawGoal(todo, random);
     if (!goal || (goal.name === "playWithSprite" &&
                   (!toyThere(goal.sprite) || scene.dataset?.heldToy === goal.sprite.id))) return;
+    // A toy the baby wants gets priority 98 (BabyGoalPlayWithSprite::Filter, 0x54a6d6-0x54a6e8).
+    const wanted = goal.name === "playWithSprite" && wantsToy(goal.sprite);
     goals.addGoal({id: GOAL_IDS[goal.name],
-                   priority: goal.priority ??
+                   priority: wanted ? 98 : goal.priority ??
                      (["cry", "poop", "reactToMusic", "suckleSprite"].includes(goal.name) ? 99 : 75),
                    sprite: goal.sprite ?? null});
   }
@@ -6616,34 +6630,65 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     baby.diaper = {status: 0, time: 0, countdown: draw * 840, block: 0};
     if (Number(doc.getElementById("held-audio")?.dataset.diaperStatus) === 1) setDiaper(1);
   }
-  function wantFood(concept, strength) {
-    // SetWhatICurrentlyWant (0x52fbd0) keeps the concept, strength and frame separately from the
-    // word the baby would like to say.
-    baby.foodWant = concept === -1 ? null : {concept, strength, start: baby.ticks};
+  function wantsToy(toy) {
+    return Boolean(baby.want && baby.want.concept === (toy.concept ?? toyConcept(toy)));
   }
-  function pickFavoriteFood() {
-    // GetAFavoriteConcept(0, 0) appends the current favorite to a copy of the list (0x58fdcc-0x58fe90).
-    const choices = baby.favoriteFood === -1 ? favoriteFoods : [...favoriteFoods, baby.favoriteFood];
+  function setWant(concept, strength) {
+    // SetWhatICurrentlyWant (0x52fbd0) keeps the concept, strength and frame separately from the
+    // word the baby would like to say. Even a draw of -1 marks the drama variable.
+    baby.want = concept === -1 ? null : {concept, strength, start: baby.ticks};
+    if (baby.dramaFour) setJustOccurred(baby.dramaFour, baby.ticks, DRAMA_FOUR.period);
+  }
+  function chooseConcept(choices) {
     return choices.length ? choices[rand2(0, choices.length - 1, random)] : -1;
+  }
+  function favoriteConcept(food) {
+    // GetAFavoriteConcept appends the current favorite to a copy of the list (0x58fd11-0x58fe90).
+    if (!food) return chooseConcept(toyFavorites());
+    return chooseConcept(baby.favoriteFood === -1 ? favoriteFoods : [...favoriteFoods, baby.favoriteFood]);
+  }
+  function pickFavoriteFood(choose) {
+    // PickNewFavoriteCurrentFood (0x58fa3a-0x58fb11) tries the foods that pass DoIHateConcept.
+    const foods = [BOTTLE_CONCEPT, ...Object.values(HAND_FOOD_CONCEPT)];
+    const next = choose ? chooseConcept(foods.filter(food => !dislikesFood(food))) : -1;
+    if (baby.favoriteFood !== next) {
+      baby.favoriteFood = next;
+      onFeeding?.("favorite-food", {concept: next});
+    }
+  }
+  function pickFavoriteToy(choose) {
+    // PickNewFavoriteCurrentToy (0x58f822) tries every concept from 88 through 107. An existing
+    // favorite excludes the others and a listed dislike always fails (DoIHateConcept, 0x590a39).
+    const choices = [];
+    if (choose) {
+      for (let toy = 88; toy <= 107; toy++) {
+        if ((baby.favoriteToy === -1 || baby.favoriteToy === toy) && !dislikedToys.includes(toy)) choices.push(toy);
+      }
+    }
+    baby.favoriteToy = chooseConcept(choices);
+    baby.favoriteToyTime = now();
+    onFeeding?.("favorite-toy", {concept: baby.favoriteToy, time: baby.favoriteToyTime});
+  }
+  function pickSomethingToWant(hungry) {
+    // PickSomethingToWant(0) (0x52fa71) first tries the player (31). Below fullness 70 it can
+    // choose food, with a second try for a toy if the food list was empty. Hunger always asks for food.
+    let concept = !hungry && percentChance(60) ? 31 : -1;
+    const food = hungry || (fullness() < 70 && percentChance(10));
+    if (concept === -1) concept = favoriteConcept(food);
+    if (concept === -1 && food && !hungry) concept = favoriteConcept(false);
+    if (concept === -1 || percentChance(20)) {
+      if (food) pickFavoriteFood(true);
+      else pickFavoriteToy(true);
+      concept = favoriteConcept(food);
+    }
+    setWant(concept, 50);
   }
   function hunger() {
     // HandleBiorhythms asks for food at fullness below 10 or at 5 percent below 30 (0x55a5e6).
     const level = fullness();
     if (level >= 30 || (level >= 10 && !percentChance(5))) return;
     if (doc.getElementById("babyz-saved-baby") && stored?.favoriteFood === undefined) return;
-    // PickSomethingToWant(1) (0x52fa71) redraws a missing favorite, or at 20 percent. The new one
-    // comes from foods 108 through 116 that pass DoIHateConcept (0x58fa3a-0x58fb11).
-    let concept = pickFavoriteFood();
-    if (concept === -1 || percentChance(20)) {
-      const choices = [BOTTLE_CONCEPT, ...Object.values(HAND_FOOD_CONCEPT)].filter(food => !dislikesFood(food));
-      const next = choices.length ? choices[rand2(0, choices.length - 1, random)] : -1;
-      if (baby.favoriteFood !== next) {
-        baby.favoriteFood = next;
-        onFeeding?.("favorite-food", {concept: next});
-      }
-      concept = pickFavoriteFood();
-    }
-    wantFood(concept, 50);
+    pickSomethingToWant(true);
   }
   function biorhythms() {
     driftCare();
@@ -6666,15 +6711,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The block's diaper and search run on the floor, where the page plays cries and plans' scripts.
     if (seat.state === "floor") dirtyDiaper(diaper);
     // After ten seconds a percent draw can clear the want while leaving the favorite (0x55aaa3-0x55ab5e).
-    const want = baby.foodWant;
+    const want = baby.want;
     if (want && baby.ticks - want.start >= 140 && percentChance(Math.max(25, Math.trunc((100 - want.strength) / 2)))) {
-      baby.foodWant = null;
+      baby.want = null;
     }
     // SearchAndAddGoal(1) (0x55ab75-0x55ab91). The page leaves out the 15 percent draw to GenerateNewGoal.
     if (seat.state === "floor") searchAndAdd(goalsHere(1).filter(({name}) => name === "cry" || name === "poop"));
     // At its end the block gives a baby awake the hiccups at percentChance(1) and then percentChance(30)
     // (0x55ac16-0x55ac77).
     if (percentChance(1) && percentChance(30) && !areWeAsleep()) baby.hiccups = true;
+    // The last check in the block asks for something at the urgency of drama variable 4, then at
+    // 20 percent (0x55ad3a-0x55ada0). The page starts the variable with live toy play on entry.
+    if (baby.dramaFour) {
+      const {period, low, high} = DRAMA_FOUR;
+      const urgency = urgencyOfOccurring(baby.dramaFour, baby.ticks, period, low, high, random);
+      if (percentChance(urgency) && percentChance(20)) pickSomethingToWant(false);
+    }
   }
   function dirtyDiaper(diaper) {
     // A dirty diaper (0x55a96c-0x55aaa3): without a word it wants to say, the baby wants to say concept 33's at
@@ -7163,6 +7215,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A baby the hand lifts lets go of the toy it holds, the page's rule (babyz/toys.md#playing-with-the-toy).
     letGo();
     goals.held();
+    if (baby.want?.concept === 31) baby.want = null;  // BabyStateHeld, 0x539d5e-0x539d7f.
     horizonPush = false;
     // BabyStateHeld sets byte 0x7568 at its first completed action (VA 0x53b58b), which the page takes at the lift.
     turnedBack = true;
@@ -7416,10 +7469,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // InitBabySprite turns a baby to rand2(-32, 32) at once, after it drew its place (SetFudgerNow, VA
     // 0x585c29-0x585c4b). The first frame then moves the model origin as any frame at a new turn does (showFrame).
     faceForward();
-    if (doc.getElementById("entry-reference-0")?.dataset.liveFrame === undefined) return;
-    turn = rand2(-32, 32, random);
-    const [dx, dy] = showFrame("entry-reference-0"), [x, y] = translation();
-    roomPose.setAttribute("transform", `translate(${x + dx} ${y + dy})`);
+    // The initial want precedes the turn (0x58543a-0x58547f). Limit this to pages with live play,
+    // toys and the biorhythm block. Replaying the entry keeps the same baby and its choices.
+    const first = !baby.dramaFour && walksLive && poops && shownToys().length > 0 &&
+      (!doc.getElementById("babyz-saved-baby") || stored?.favoriteToy !== undefined);
+    if (first) {
+      baby.dramaFour = [];
+      if (percentChance(20)) pickSomethingToWant(false);
+      if (baby.favoriteToyTime === null) pickFavoriteToy(false);
+    }
+    if (doc.getElementById("entry-reference-0")?.dataset.liveFrame !== undefined) {
+      turn = rand2(-32, 32, random);
+      const [dx, dy] = showFrame("entry-reference-0"), [x, y] = translation();
+      roomPose.setAttribute("transform", `translate(${x + dx} ${y + dy})`);
+    }
+    // InitBabySprite tests the time of the toy (+0x9548c), not the food, for a whole day before
+    // giving the food a 30 percent chance to change (0x585c86-0x585cfb).
+    if (first && now() - baby.favoriteToyTime >= 86400 && percentChance(30)) pickFavoriteFood(percentChance(50));
   }
   function restart() {
     // Play entry shows the entry again, and the baby starts over from it with goal 8 as at the page's start, so that

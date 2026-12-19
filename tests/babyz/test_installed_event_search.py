@@ -312,6 +312,59 @@ class InstalledEventSearchTests(unittest.TestCase):
                     found.append(int(index, 0))
             self.assertEqual(found, expected, name)
 
+    def test_an_initial_want_or_the_biorhythm_block_can_pick_a_favorite_toy(self):
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x604, 0x608, 0x9b8, 0x9d4)],
+                         [0x52fa71, 0x52fbd0, 0x58f822, 0x590a30])
+        # The initial 20 percent draw and the urgency and 20 percent draws at the end of the block.
+        self.same([(0x585450, "push", "0x14"), (0x585460, "call", "dword ptr [edx + 0x394]"),
+                   (0x58546f, "push", "0"), (0x58547f, "call", "dword ptr [edx + 0x604]"),
+                   (0x55ad3a, "push", "4"), (0x55ad48, "call", "0x453851"),
+                   (0x55ad62, "call", "dword ptr [edx + 0x394]"), (0x55ad6f, "je", "0x55ada6"),
+                   (0x55ad71, "push", "0x14"), (0x55ad81, "call", "dword ptr [edx + 0x394]"),
+                   (0x55ad90, "push", "0"), (0x55ada0, "call", "dword ptr [edx + 0x604]")])
+        self.same([(0x52fc04, "push", "4"), (0x52fc0f, "call", "0x453870"),
+                   (0x453a35, "mov", "dword ptr [edx + eax + 0x14], 0x258"),
+                   (0x453a4e, "mov", "dword ptr [edx + eax + 0x18], 1"),
+                   (0x453a67, "mov", "dword ptr [edx + eax + 0x1c], 2")])
+        # PickSomethingToWant(0) tries the player, checks fullness for the food branch and
+        # can try a toy after an empty food list. A fresh pick can replace even a known concept.
+        self.same([(0x52fa94, "push", "0x3c"), (0x52faad, "mov", "dword ptr [ebp - 4], 0x1f"),
+                   (0x52fac1, "push", "1"), (0x52facf, "call", "dword ptr [edx + 0x84c]"),
+                   (0x52fad5, "cmp", "eax, 0x46"), (0x52fad8, "jge", "0x52faed"), (0x52fada, "push", "0xa"),
+                   (0x52fb35, "push", "1"), (0x52fb3f, "call", "dword ptr [eax + 0x9c4]"),
+                   (0x52fb4e, "push", "0x14"), (0x52fb65, "je", "0x52fbb6"),
+                   (0x52fb85, "push", "1"), (0x52fb8f, "call", "dword ptr [edx + 0x9b8]")])
+        # DoIHateConcept rejects other toys while a favorite is set, and listed dislikes independently.
+        self.same([(0x58f87a, "mov", "dword ptr [ebp - 0x10], 0x58"),
+                   (0x58f88c, "cmp", "dword ptr [ebp - 0x10], 0x6b"), (0x58f8a4, "call", "dword ptr [edx + 0x9d4]"),
+                   (0x590a5c, "cmp", "dword ptr [edx + 0x95488], -1"),
+                   (0x590a74, "mov", "eax, dword ptr [edx + 0x95488]"),
+                   (0x590ac7, "mov", "ecx, dword ptr [eax + 0x954b8]"),
+                   (0x590ad3, "cmp", "eax, dword ptr [ecx + edx*4]"), (0x58f91d, "call", "0x4f9165")])
+
+    def test_initial_food_draw_uses_the_time_of_the_last_toy_choice(self):
+        # PickNewFavoriteCurrentToy(0) sets -1 and records the time just as an actual pick does.
+        self.same([(0x58f532, "push", "0"), (0x58f542, "call", "dword ptr [edx + 0x9b8]"),
+                   (0x58f900, "je", "0x58f938"), (0x58f938, "mov", "dword ptr [ebp - 0x60], 0xffffffff"),
+                   (0x58f951, "mov", "dword ptr [ecx + 0x95488], edx"), (0x58f959, "call", "dword ptr [0x6c841c]"),
+                   (0x58f977, "mov", "dword ptr [eax + 0x9548c], edx"), (0x60151d, "add", "ecx, 0x9548c")])
+        self.assertEqual(struct.unpack("<d", self.read(0x6c8b50, 8))[0], 86400)
+        self.same([(0x585c86, "mov", "ecx, dword ptr [eax + 0x9548c]"),
+                   (0x585c94, "call", "dword ptr [0x6c8420]"), (0x585c9d, "fdiv", "qword ptr [0x6c8b50]"),
+                   (0x585cae, "cmp", "dword ptr [ebp - 0x6c0], 0"), (0x585cb5, "jle", "0x585d01"),
+                   (0x585cb7, "push", "0x1e"), (0x585cd6, "push", "0x32"),
+                   (0x585cfb, "call", "dword ptr [edx + 0x9bc]")])
+
+    def test_wanting_a_toy_raises_play_priority_and_a_successful_grab_answers_it(self):
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x60c, 0x610)], [0x52fc1a, 0x52fc56])
+        self.same([(0x54a6d6, "call", "dword ptr [edx + 0x60c]"), (0x54a6e8, "mov", "dword ptr [eax], 0x62"),
+                   (0x556a29, "push", "0x4b"), (0x556a89, "call", "dword ptr [edx + 0x60c]"),
+                   (0x556a96, "jne", "0x556aa4")])
+        # A pickup on the floor, a take from the hand and a lift for a baby that wanted the player.
+        self.same([(0x55cb59, "call", "dword ptr [edx + 0x60c]"), (0x55cb70, "call", "dword ptr [edx + 0x610]"),
+                   (0x55e9e9, "call", "dword ptr [edx + 0x60c]"), (0x55ea00, "call", "dword ptr [edx + 0x610]"),
+                   (0x539d5e, "push", "0x1f"), (0x539d7f, "call", "dword ptr [edx + 0x610]")])
+
     def test_favorites_in_the_room_can_precede_the_ordinary_play_toy_search(self):
         self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x9f0, 0x9e0, 0x9c8, 0x9c4, 0x460)],
                          [0x5952d4, 0x59454b, 0x5903f9, 0x58fc91, 0x5d6528])

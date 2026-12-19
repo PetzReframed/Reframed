@@ -1944,24 +1944,24 @@ test("a hungry baby with a current favorite refuses other foods and accepts that
   for (const food of ["banana-food-jar", "peas-food-jar"]) {
     const state = createBabyState({getElementById: () => null}, () => 0, () => null);
     state.favoriteFood = 112;
-    state.foodWant = {concept: 112, strength: 50, start: 0};
+    state.want = {concept: 112, strength: 50, start: 0};
     const baby = seatedBaby({state, fullness: 29, words: Array(16).fill(396)});
     baby.hold([150, 85], food);
     for (let update = 5; update <= 7; update++) baby.tick();
     assert.equal(baby.of("spoon-bite").length, food === "peas-food-jar" ? 1 : 0);
-    assert.equal(state.foodWant, null);
+    assert.equal(state.want, null);
     assert.equal(state.favoriteFood, 112);
   }
   // At fullness 30, offering a cracker leaves the want for peas. The baby makes a refusal sound.
   const state = createBabyState({getElementById: () => null}, () => 0, () => null);
   state.favoriteFood = 112;
-  state.foodWant = {concept: 112, strength: 50, start: 0};
+  state.want = {concept: 112, strength: 50, start: 0};
   const baby = seatedBaby({state, fullness: 30, scripts: true, speech: true,
                            words: [0, 396, 396, 0, 396, 0, 0, 0, 0]});
   baby.feed([150, 85]);
   for (let update = 5; update <= 8; update++) baby.tick();
   assert.deepEqual(baby.of("baby-voice"), ["108"]);
-  assert.equal(state.foodWant.concept, 112);
+  assert.equal(state.want.concept, 112);
 });
 
 test("a saved dislike follows the particular food on the spoon or treat held by the hand", () => {

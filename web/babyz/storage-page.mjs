@@ -10,6 +10,7 @@
 //   next load puts on #held-audio.
 // - A babyz-favorite-food event, detail {concept}, updates the favorite on the next visit. The separate food
 //   want lasts only during play (babyz/feeding.md#hunger-and-fatness-over-time).
+// - A babyz-favorite-toy event, detail {concept, time}, keeps the toy choice and its time in seconds.
 // - A babyz-clothes event, detail the state of the baby's wardrobe (clothing.mjs), keeps what the baby wears under
 //   babyz:clothes:<id>, which the next load puts on #baby-live for live-models.mjs. It runs after this module.
 // - A babyz-illness event, detail {sick, spots}, keeps the baby's illness under babyz:illness:<id>, which the next load
@@ -29,7 +30,8 @@ import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {ADOPTION_PREFIX, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDiaperKey,
-  babyzFavoriteFoodKey, babyzIllnessKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord} from "./storage.mjs";
+  babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord}
+  from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
 const NOTICE = "babyz:restore-notice";
@@ -307,6 +309,31 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       write(babyzFavoriteFoodKey(baby.id), String(concept));
     } catch {
       // A refused write leaves the favorite with the baby for this visit.
+    }
+  });
+  // InitBabySprite measures whole days from the last toy choice, even when it picked no favorite.
+  function validToyChoice(choice) {
+    return Number.isInteger(choice?.concept) && (choice.concept === -1 || choice.concept >= 88 && choice.concept <= 107) &&
+      Number.isSafeInteger(choice.time) && choice.time >= 0;
+  }
+  if (kept && baby) {
+    try {
+      const choice = JSON.parse(previous.get(babyzFavoriteToyKey(baby.id)));
+      if (validToyChoice(choice)) {
+        section.dataset.favoriteToy = String(choice.concept);
+        section.dataset.favoriteToyTime = String(choice.time);
+      }
+    } catch {
+      // Keep the prepared choice if the saved record is unreadable.
+    }
+  }
+  doc.addEventListener("babyz-favorite-toy", event => {
+    if (!kept || !baby || !validToyChoice(event.detail)) return;
+    const {concept, time} = event.detail;
+    try {
+      write(babyzFavoriteToyKey(baby.id), JSON.stringify({concept, time}));
+    } catch {
+      // A refused write leaves the choice with the baby for this visit.
     }
   });
   // What the baby wears (babyz/clothing.md#in-the-browser) is kept in the same way.

@@ -6,7 +6,8 @@ import test from "node:test";
 import {editCareFields, readCareFields} from "../../web/babyz/care-fields.mjs";
 import {readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
-import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzIllnessKey,
+import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
+  babyzIllnessKey,
   babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
   from "../../web/babyz/storage.mjs";
 import {CARE_OFFSETS, authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
@@ -124,6 +125,7 @@ function roomPage(room, save, id) {
     travel: room => listeners["babyz-room-enter"]({detail: {room}}),
     diaper: status => listeners["babyz-diaper"]({detail: {status}}),
     favorite: concept => listeners["babyz-favorite-food"]({detail: {concept}}),
+    toy: (concept, time) => listeners["babyz-favorite-toy"]({detail: {concept, time}}),
     clothes: detail => listeners["babyz-clothes"]({detail}),
     illness: detail => listeners["babyz-illness"]({detail})};
 }
@@ -176,12 +178,15 @@ test("adoption backups restore the prepared baby's progress and reject damaged c
   const page = bound(adoptionPage(id), storage);
   page.feed({fullness: 78, energy: 40});
   page.favorite(108);
+  page.toy(90, 1_000_000_000);
   const key = "babyz:adoption:" + id;
   const {file} = await exportBabyzBackup({storage});
   await restoreBabyzBackup({file, storage: restored});
   const next = bound(adoptionPage(id), restored);
   assert.equal(next.nodes["baby-care"].dataset.fullness, "78");
   assert.equal(next.nodes["babyz-storage"].dataset.favoriteFood, "108");
+  assert.equal(next.nodes["babyz-storage"].dataset.favoriteToy, "90");
+  assert.equal(next.nodes["babyz-storage"].dataset.favoriteToyTime, "1000000000");
   const resting = bound(adoptionPage(id), restored, {now: () => 1_000_010_801, random: () => 30000});
   assert.equal(resting.nodes["baby-energy"].dataset.energy, "100");
   const malformed = JSON.parse(storage.getItem(key));
@@ -203,6 +208,7 @@ test("an older backup of the rooms leaves an unlisted adoption and its belonging
   const page = bound(adoptionPage(id), storage);
   page.feed({fullness: 78});
   page.favorite(116);
+  page.toy(-1, 1_000_000_000);
   page.diaper(1);
   page.illness({sick: true, spots: null});
   page.clothes({worn: [], dropped: []});
@@ -327,6 +333,7 @@ test("a stale page cannot recreate a removed baby or overwrite a change to its c
     (page, storage) => storage.removeItem(babyzBabyKey(id)),
     page => page.diaper(1),
     page => page.favorite(112),
+    page => page.toy(107, 1_000_000_000),
     page => page.clothes({worn: ["Shirt"]}),
     page => page.illness({sick: true, spots: null}),
   ]) {
@@ -377,6 +384,29 @@ test("a favorite food overrides or clears the prepared choice without editing a 
   assert.deepEqual(readKeptBaby(storage, id).save, save);
   storage.setItem(key, "110x");
   assert.equal(open().nodes["babyz-storage"].dataset.favoriteFood, "111");
+});
+
+test("a toy preference keeps its own time even when no toy is chosen", async () => {
+  const save = authoredBaby(), id = await sha256(save), key = babyzFavoriteToyKey(id);
+  const storage = memoryStorage();
+  const open = () => {
+    const page = roomPage("Nursery", save, id);
+    Object.assign(page.nodes["babyz-storage"].dataset, {favoriteToy: "88", favoriteToyTime: "200"});
+    return bound(page, storage);
+  };
+  const page = open();
+  page.toy(107, 300);
+  for (const invalid of [[108, 400], [87, 400], [89.5, 400], [88, -1], [88, "400"]]) page.toy(...invalid);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), {concept: 107, time: 300});
+  page.toy(-1, 500);
+  assert.equal(open().nodes["babyz-storage"].dataset.favoriteToy, "-1");
+  assert.equal(open().nodes["babyz-storage"].dataset.favoriteToyTime, "500");
+  assert.deepEqual(readKeptBaby(storage, id).save, save);
+  for (const broken of ["{", '{"concept":108,"time":300}']) {
+    storage.setItem(key, broken);
+    assert.equal(open().nodes["babyz-storage"].dataset.favoriteToy, "88");
+    assert.equal(open().nodes["babyz-storage"].dataset.favoriteToyTime, "200");
+  }
 });
 
 // The poop's dirty diaper (entry-playback.mjs, babyz/autonomous-play.md#poop-on-the-pages) is kept for the baby, and

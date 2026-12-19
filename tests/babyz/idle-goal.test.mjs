@@ -2449,6 +2449,81 @@ function sickBaby(stored) {
   return idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0], stored});
 }
 
+// A live play room with biorhythms and a rattle. The authored entry has no live turn draw.
+function choosingBaby(draws, preferences = {}) {
+  const stored = {fullness: "70", ...preferences};
+  const state = poopState({status: 0, countdown: 100_000, block: 0}, stored);
+  const toy = movableToy(500, 690);
+  toy.id = toy.dataset.toyKind = "rattle";
+  const baby = idleBaby({voice: true, poop: true, crawl: true, live: true, spins: true, walk: true, play: true,
+                         toys: [toy], entry: "24,24", sit: 400, state, stored, words: [...draws], now: () => 100_000_000});
+  baby.binding.enter();
+  assert.deepEqual(baby.words, []);
+  return {baby, state};
+}
+
+test("a fresh baby can choose a favorite toy on entry and a listed dislike rules it out", () => {
+  // Draw 19 passes, 60 skips the player and word 8 picks the rattle. A second entry keeps the choice.
+  const {baby, state} = choosingBaby([76, 240, 8]);
+  assert.deepEqual(state.want, {concept: 90, strength: 50, start: 0});
+  assert.equal(state.favoriteToy, 90);
+  baby.binding.enter();
+  assert.deepEqual(baby.sent("favorite-toy"), [{concept: 90, time: 100_000}]);
+  assert.equal(choosingBaby([76, 240, 8], {dislikedToys: "90"}).state.favoriteToy, 91);
+  // At 20 the initial draw misses. A new baby still sets the time of its empty choice.
+  const skipped = choosingBaby([80]);
+  assert.deepEqual(skipped.baby.sent("favorite-toy"), [{concept: -1, time: 100_000}]);
+  assert.equal(skipped.state.want, null);
+});
+
+test("a want for the player, food or a toy follows the fullness test and the extra favorite draw", () => {
+  // At fullness 69 a draw of 9 asks for food. A previous favorite toy can answer when the food list is empty.
+  assert.equal(choosingBaby([0, 240, 36, 12], {fullness: "69"}).state.favoriteFood, 111);
+  const toy = choosingBaby([0, 240, 36, 80], {fullness: "69", favoriteToys: "90"});
+  assert.equal(toy.state.want.concept, 90);
+  assert.equal(toy.state.favoriteToy, -1);
+  // Below 60 the baby can want the player. A draw below 20 replaces even that choice.
+  const held = choosingBaby([0, 236, 80]);
+  assert.equal(held.state.want.concept, 31);
+  held.baby.words.push(...Array(20).fill(0));
+  held.baby.press();
+  assert.equal(held.state.want, null);
+  assert.equal(choosingBaby([0, 236, 76, 8]).state.want.concept, 90);
+});
+
+test("the food draw on entry waits a whole day from the last toy choice", () => {
+  // The page opens at second 100,000. Only 13,600 or earlier reaches a whole day.
+  const stored = {favoriteToy: "90", favoriteToyTime: "13600", favoriteFood: "111"};
+  assert.equal(choosingBaby([80], {...stored, favoriteToyTime: "13601"}).state.favoriteFood, 111);
+  assert.equal(choosingBaby([80, 120], stored).state.favoriteFood, 111);
+  const cleared = choosingBaby([80, 116, 200], stored);
+  assert.deepEqual(cleared.baby.sent("favorite-food"), [{concept: -1}]);
+  assert.equal(cleared.state.favoriteToy, 90);
+  assert.equal(choosingBaby([80, 116, 196, 8], {...stored, favoriteFood: "-1"}).state.favoriteFood, 110);
+  // Picking the same toy again resets its time, so the food draw no longer runs.
+  const repeated = choosingBaby([0, 240, 76], stored);
+  assert.deepEqual(repeated.baby.sent("favorite-toy"), [{concept: 90, time: 100_000}]);
+  assert.equal(repeated.state.favoriteFood, 111);
+});
+
+test("the biorhythm block can choose a toy and remembers the request for drama variable four", () => {
+  const {baby, state} = choosingBaby([80]);
+  baby.words.push(0, 0, 0);
+  baby.entered();
+  // No hiccups, urgency 100, a draw below 20, skip the player and choose the rattle.
+  baby.words.push(4, 396, 76, 240, 8);
+  baby.update();
+  assert.equal(state.want.concept, 90);
+  assert.deepEqual(state.dramaFour, [state.ticks]);
+  assert.deepEqual(baby.words, []);
+  // With a draw of one and one recent request urgency falls to zero, so the next draw stops here.
+  state.diaper.block = 0;
+  baby.words.push(4, 0, 0);
+  baby.update();
+  assert.deepEqual(baby.words, []);
+  assert.equal(state.favoriteToy, 90);
+});
+
 test("hunger picks a current favorite among foods the baby will accept", () => {
   // Below ten there is no first draw. From ten to 29 a four percent draw passes and five fails.
   // Word 4 on the food list skips the disliked cracker. The last word 4 always skips the hiccups.
@@ -2463,7 +2538,7 @@ test("hunger picks a current favorite among foods the baby will accept", () => {
     baby.words.push(...draws, 4);
     baby.update();
     assert.equal(state.favoriteFood, favorite);
-    assert.deepEqual(state.foodWant, favorite === -1 ? null : {concept: favorite, strength: 50, start: state.ticks});
+    assert.deepEqual(state.want, favorite === -1 ? null : {concept: favorite, strength: 50, start: state.ticks});
     assert.equal(state.voice.cry, null);
     assert.deepEqual(baby.words, []);
   }
@@ -2485,7 +2560,7 @@ test("a hungry baby draws from the saved favorites with the current one last", (
     baby.words.push(...draws, 4);
     baby.update();
     assert.equal(state.favoriteFood, changed ?? Number(current));
-    assert.equal(state.foodWant.concept, wanted);
+    assert.equal(state.want.concept, wanted);
     assert.deepEqual(baby.sent("favorite-food"), changed === null ? [] : [{concept: changed}]);
     assert.deepEqual(baby.words, []);
   }
@@ -2505,14 +2580,14 @@ test("the current favorite outlasts the want, and a new hunger draw can ask for 
   state.diaper.block = 0;
   baby.words.push(96, 4);
   baby.update();
-  assert.equal(state.foodWant, null);
+  assert.equal(state.want, null);
   assert.equal(state.favoriteFood, 112);
   stored.fullness = "9";
   state.diaper.block = 0;
   // A 19 percent draw selects a new favorite. Peas alone pass, so rand2(0, 0) needs no word.
   baby.words.push(76, 4);
   baby.update();
-  assert.equal(state.foodWant.concept, 112);
+  assert.equal(state.want.concept, 112);
   assert.deepEqual(baby.sent("favorite-food"), [{concept: 112}]);
   assert.deepEqual(baby.words, []);
 });
