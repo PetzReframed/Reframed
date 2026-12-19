@@ -31,7 +31,8 @@ def frame(name: str, left: int, top: int, right: int, bottom: int) -> dict:
 # The bounds of the reference installation's bar and house frames, which the installation comparison
 # (test_installed_travel.py) reads from BabyzRez.dll.
 BAR = [frame("LL", 193, 268, 440, 367), frame("Nav_LL_D", 282, 282, 319, 319), frame("Nav_LL_L", 282, 282, 319, 319),
-       frame("TL", 260, 184, 358, 430), frame("Nav_TL_D", 283, 282, 319, 319), frame("Nav_TL_L", 282, 282, 319, 319)]
+       frame("TL", 260, 184, 358, 430), frame("Nav_TL_D", 283, 282, 319, 319), frame("Nav_TL_L", 282, 282, 319, 319),
+       frame("TR", 241, 184, 340, 430), frame("LR", 161, 268, 408, 367)]
 HOUSE = [frame("HouseNav", 58, 56, 200, 186)]
 ROOM_NAMES = [room for room, *_ in HOUSE_BUTTONS]
 
@@ -51,6 +52,20 @@ class Page(HTMLParser):
 
 
 class HouseLayoutTests(unittest.TestCase):
+    def test_each_corner_has_its_own_grip_button_and_house(self):
+        cases = {
+            "TL": ((-16, -3, 82, 243), (18, -3, 82, 29), (33, 33, 68, 68), (107, 22, 267, 182)),
+            "TR": ((942, -3, 1041, 243), (942, -3, 1008, 29), (953, 33, 988, 68), (757, 22, 917, 182)),
+            "LL": ((-3, 686, 244, 785), (-3, 686, 29, 752), (34, 697, 69, 732), (47, 521, 207, 681)),
+            "LR": ((781, 686, 1028, 785), (996, 686, 1028, 752), (954, 697, 989, 732), (818, 521, 978, 681)),
+        }
+        for corner, expected in cases.items():
+            with self.subTest(corner=corner):
+                layout = house_layout(BAR, HOUSE, 1024, 768, corner)
+                self.assertEqual(tuple(layout[name] for name in ("bar", "grip", "nav", "house")), expected)
+                left, top, *_ = layout["house"]
+                self.assertEqual(layout["buttons"][0], ("Attic", (left + 27, top + 17, left + 130, top + 49)))
+
     def test_larger_shell_puts_the_bar_at_the_lower_left_and_the_house_above_it(self):
         layout = house_layout(BAR, HOUSE, 1024, 768)
         # set_draw_position: the 247 by 99 bar's middle at (120, 735), so it reaches 17 pixels below the room.
@@ -122,11 +137,13 @@ class HousePageTests(unittest.TestCase):
         # The bar's and the house's frames, each in its own color, and the sound lists the two buttons play.
         bar = [("TL", (0, 0, 20, 40), 1), ("Nav_TL_L", (0, 0, 4, 4), 2), ("Nav_TL_D", (0, 0, 3, 4), 3),
                ("LL", (0, 0, 40, 20), 4), ("Nav_LL_L", (0, 0, 4, 4), 5), ("Nav_LL_D", (0, 0, 4, 4), 6)]
+        bar += [(name.replace("LL", "LR").replace("TL", "TR"),
+                 rect, color + 10) for name, rect, color in bar]
         # The microphone button's two frames and the meter's eight steps of each kind, which the voice page draws.
-        bar += [(f"Mic_{corner}_{state}", (0, 0, 5, 5), 7) for corner in ("TL", "LL") for state in "LD"]
+        bar += [(f"Mic_{corner}_{state}", (0, 0, 5, 5), 7) for corner in ("TL", "LL", "TR", "LR") for state in "LD"]
         bar += [(f"{kind}_{step}", (0, 0, 6, 3), 8) for kind in ("Horz", "Vert") for step in range(1, 9)]
         # The camera button's lit and pressed frames, 37 pixels square as in the reference library.
-        bar += [(f"Pic_{corner}_{state}", (0, 0, 37, 37), 9) for corner in ("TL", "LL") for state in "LD"]
+        bar += [(f"Pic_{corner}_{state}", (0, 0, 37, 37), 9) for corner in ("TL", "LL", "TR", "LR") for state in "LD"]
         house = [("HouseNav", (0, 0, 60, 40), 10), *((name, (0, 0, 32, 32), 11 + index) for index, name in enumerate(
             ("HouseNav_TL", "HouseNav_TR", "HouseNav_BL", "HouseNav_BR", "HouseNav_T", "HouseNav_B", "HouseNav_L",
              "HouseNav_R", "HouseNav_Tile")))]
@@ -252,6 +269,15 @@ class HousePageTests(unittest.TestCase):
         controls = page.having("id", "house-controls")[0][1]
         self.assertEqual((controls["data-size"], controls["data-first-room"], "hidden" in controls),
                          ("64,48", "Playroom", True))
+        self.assertEqual(controls["data-corner"], "TL")
+        corners = json.loads(re.search(r'id="house-bar-corners">(.*?)</script>', html).group(1))
+        self.assertEqual(set(corners), {"TL", "LL", "TR", "LR"})
+        self.assertEqual(corners["TL"]["grip"], page.having("id", "house-bar-grip")[0][1]["style"])
+        self.assertEqual(corners["TR"]["nav"][1], [71, 33, 106, 68])
+        for corner, face in corners.items():
+            self.assertEqual(set(face["rooms"]), set(ROOM_NAMES))
+            self.assertEqual(len(face["pictures"]), 5)
+            self.assertTrue(all(src.startswith("data:image/png;base64,") for _, src in face["pictures"]))
         # The 20 by 40 bar's middle lies at (-6, 17), so the bar spans (-16, -3)-(4, 37). Its Nav button lies 49 right
         # and 36 below, and the 96 by 64 house's middle 25 right of the bar and 25 below its top.
         self.assertEqual(page.having("id", "house-nav-button")[0][1]["data-rect"], "33,33,68,68")
@@ -301,6 +327,10 @@ class HousePageTests(unittest.TestCase):
         hosted = (site / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("data:image/png", hosted)
         self.assertNotIn("importmap", hosted)
+        corners = json.loads(re.search(r'id="house-bar-corners">(.*?)</script>', hosted).group(1))
+        for face in corners.values():
+            for _, url in face["pictures"]:
+                self.assertTrue((site / url).is_file(), url)
         listing = json.loads(re.search(r'<script type="application/json" data-page-modules>(.*?)</script>', hosted)[1])
         self.assertTrue(listing)
         for name in [*listing, *re.findall(r'src="\./assets/([0-9a-f]{64}\.\w+)"', hosted)]:

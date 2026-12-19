@@ -15,8 +15,9 @@ from server.petz.assets import PeFile
 from tests.babyz.test_house_travel import BAR, HOUSE, Page
 from tests.babyz.test_installed_rooms import immediate
 from tools.babyz.baby_book import BOOK_BITMAPS
-from tools.babyz.house_browser import (BAR_FILMSTRIP, FIRST_ROOM, HOUSE_BUTTONS, HOUSE_FILMSTRIP, HOUSE_TILE, NAV_BUTTON,
-                                       house_layout, write_house_page)
+from tools.babyz.house_browser import (BAR_FILMSTRIP, CAMERA_BUTTON, FIRST_ROOM, HOUSE_BUTTONS, HOUSE_FILMSTRIP,
+                                       HOUSE_TILE, MIC_BUTTON, MIC_METER, NAV_BUTTON, NAV_OFFSET, house_layout,
+                                       write_house_page)
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import sound_bank
 from tools.babyz.room_inventory import sound_paths
@@ -484,6 +485,13 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual([struct.unpack_from("<I", self.code(address, 6), 2)[0]
                           for address in (0x651205, 0x651212, 0x650f47, 0x650f54, 0x650eab)],
                          [0x457c, 0x4580, 0x4574, 0x4578, 0x4678])
+        # The two right-side variants have independent offsets, including the microphone meter.
+        for corner, offsets in (
+            ("TR", (0x65111b, 0x651128, 0x651101, 0x65110e, 0x65114f, 0x65115c, 0x651169, 0x651176)),
+            ("LR", (0x651031, 0x65103e, 0x651017, 0x651024, 0x651065, 0x651072, 0x65107f, 0x65108c)),
+        ):
+            self.assertEqual(tuple(self.value(address) for address in offsets),
+                             NAV_OFFSET[corner] + CAMERA_BUTTON[corner] + MIC_BUTTON[corner] + MIC_METER[corner])
         self.assertEqual(NAV_BUTTON, 0x23)
         # show_house_navigation_dialog's constants: 50, 5, 25 and 25.
         self.assertEqual([self.value(address) for address in (0x651585, 0x65158c, 0x651593, 0x65159a)], [50, 5, 25, 25])
@@ -501,6 +509,9 @@ class InstalledTravelTests(unittest.TestCase):
                              {frame["name"]: bounds(frame) for frame in reference})
         drawn = {*TILES, *(name for _, _, _, lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed))}
         self.assertEqual(drawn - {frame["name"] for frame in house}, set())
+        used = {f"{button}_{corner}_{state}" for corner in NAV_OFFSET for button in ("Pic", "Nav", "Mic")
+                for state in "LD"}
+        self.assertLessEqual(used, {frame["name"] for frame in bar})
         # Of the buttons' frames only the Back Yard's pressed one is larger than its button, so the page cuts it.
         sizes = {frame["name"]: (frame["width"], frame["height"]) for frame in house}
         larger = [name for _, _, (width, height), lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed)
@@ -508,7 +519,8 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual(larger, ["HouseNavYard_L"])
         # The authored layout tests' rooms come out the same from the installation's frames.
         for size in ((1024, 768), (800, 600)):
-            self.assertEqual(house_layout(bar, house, *size), house_layout(BAR, HOUSE, *size), size)
+            for corner in (None, *NAV_OFFSET):
+                self.assertEqual(house_layout(bar, house, *size, corner), house_layout(BAR, HOUSE, *size, corner), size)
 
     def test_bar_and_house_play_slot_0_of_their_lists(self):
         library, waves = PeFile(GAME / LIBRARY), PeFile(GAME / WAVES)

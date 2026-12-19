@@ -15,7 +15,7 @@
 // Oberon::InitOberon starts in the room the game was left in, which KillOberon keeps under "Oberon's Area"
 // (VA 0x5f2136, 0x5f2885). The page keeps the room the player arrives in under babyz:area and starts there, or in
 // the room the preparer names as the original's first (data-first-room, tools/babyz/house_browser.py).
-import {BABYZ_AREA_KEY} from "./storage.mjs";
+import {BABYZ_AREA_KEY, BABYZ_BAR_KEY} from "./storage.mjs";
 
 export function inside([left, top, right, bottom], [x, y]) {
   // The bar's and the house's tests take the left and top edges and leave out the right and bottom ones.
@@ -37,11 +37,12 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
                                       section => [section.dataset.room, section]));
   const heading = doc.getElementById("house-room"), storageLine = doc.getElementById("babyz-storage");
   const bar = controls.querySelector(".house-bar"), house = doc.getElementById("house-nav");
-  const navButton = doc.getElementById("house-nav-button"), navRect = rectOf(navButton);
+  const navButton = doc.getElementById("house-nav-button");
+  let navRect = rectOf(navButton);
   const barImages = Array.from(bar.querySelectorAll("img[data-bar-state]"));
   const cameraImages = Array.from(bar.querySelectorAll("img[data-camera-state]"));
   const cameraButton = doc.getElementById("house-camera-button");
-  const cameraRect = cameraButton ? rectOf(cameraButton) : null;
+  let cameraRect = cameraButton ? rectOf(cameraButton) : null;
   const cameraShown = () => Boolean(cameraButton && !cameraButton.hidden);
   const roomImages = Array.from(house.querySelectorAll("img[data-house-state]"));
   const buttons = Array.from(house.querySelectorAll("button[data-room]"),
@@ -193,6 +194,93 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
 
   enter(current).removeAttribute("display");
   controls.hidden = false;
+  const grip = doc.getElementById("house-bar-grip");
+  let drag = null;
+  if (grip) {
+    const corners = JSON.parse(doc.getElementById("house-bar-corners").textContent);
+    const pictures = bar.querySelectorAll("img"), mic = doc.getElementById("babyz-mic-button");
+
+    function place(button, [style, rect]) {
+      if (button) {
+        button.setAttribute("style", style);
+        button.dataset.rect = rect.join(",");
+      }
+      return rect;
+    }
+    function move(corner) {
+      if (corner === controls.dataset.corner || !Object.hasOwn(corners, corner)) return;
+      const face = corners[corner];
+      controls.dataset.corner = corner;
+      bar.setAttribute("style", face.bar);
+      grip.setAttribute("style", face.grip);
+      face.pictures.forEach(([style, source], i) => {
+        pictures[i].setAttribute("style", style);
+        pictures[i].setAttribute("src", source);
+      });
+      navRect = place(navButton, face.nav);
+      cameraRect = place(cameraButton, face.camera);
+      place(mic, face.mic);
+      house.setAttribute("style", face.house);
+      for (const entry of buttons) {
+        entry.rect = face.rooms[entry.room];
+        entry.button.dataset.rect = entry.rect.join(",");
+      }
+      setCamera(0);
+      setBar(0);
+    }
+    function keep() {
+      try {
+        storage?.setItem(BABYZ_BAR_KEY, controls.dataset.corner);
+      } catch {
+        // The bar still moves for this visit if storage is full or blocked.
+      }
+    }
+    try {
+      kept = storage?.getItem(BABYZ_BAR_KEY);
+    } catch {
+      kept = null;
+    }
+    if (kept) move(kept);
+
+    function follow(event) {
+      // determine_button_bar_quadrant on every update and on the drop (0x655f8c, 0x656046).
+      const point = roomPoint(event);
+      if (point) move((point[1] < Math.trunc(height / 2) ? "T" : "L") +
+                      (point[0] < Math.trunc(width / 2) ? "L" : "R"));
+    }
+    grip.addEventListener("pointerdown", event => {
+      event.stopPropagation();
+      if (drag || !event.isPrimary || event.button !== 0 || !handFree()) return;
+      grip.setPointerCapture(event.pointerId);
+      drag = {pointer: event.pointerId, start: controls.dataset.corner};
+    });
+    grip.addEventListener("pointermove", event => {
+      if (drag?.pointer === event.pointerId) follow(event);
+    });
+    grip.addEventListener("pointerup", event => {
+      if (drag?.pointer !== event.pointerId) return;
+      follow(event);
+      drag = null;
+      keep();
+    });
+    function cancel(event) {
+      if (drag?.pointer !== event.pointerId) return;
+      move(drag.start);
+      drag = null;
+    }
+    grip.addEventListener("pointercancel", cancel);
+    grip.addEventListener("lostpointercapture", cancel);
+    grip.addEventListener("keydown", event => {
+      if (drag || !handFree()) return;
+      const [row, side] = controls.dataset.corner;
+      const corner = {ArrowLeft: row + "L", ArrowRight: row + "R", ArrowUp: "T" + side, ArrowDown: "L" + side};
+      if (!Object.hasOwn(corner, event.key)) return;
+      event.preventDefault();
+      if (!house.hidden) close();
+      move(corner[event.key]);
+      keep();
+    });
+  }
   bar.addEventListener("pointerdown", event => {
     // The bar lies above the room, so a press on it does not reach the room below.
     event.stopPropagation();
@@ -216,7 +304,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   });
   bar.addEventListener("pointermove", event => {
     // do_highlighting_detection lights the button under the pointer while no button is down (VA 0x65427b).
-    if (barPointer !== null || cameraPointer !== null || !handFree()) return;
+    if (drag || barPointer !== null || cameraPointer !== null || !handFree()) return;
     const point = roomPoint(event);
     setBar(inside(navRect, point ?? [-1, -1]) ? 1 : 0);
     lightCamera(point);

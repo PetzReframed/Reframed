@@ -22,6 +22,7 @@ export const BABYZ_ROOMS = Object.freeze(["Nursery", "Kitchen", "Attic", "Back Y
 // The room the player is in on the house page, which a reload goes back to, as the original keeps it under
 // "Oberon's Area" (babyz/travel.md).
 export const BABYZ_AREA_KEY = BABYZ_STORAGE_PREFIX + "area";
+export const BABYZ_BAR_KEY = BABYZ_STORAGE_PREFIX + "bar-corner";
 export const BABYZ_GALLERY_DATABASE = BABYZ_STORAGE_PREFIX + "gallery.v1";
 // Whether voice commands are on and with which speech engine, in the form browser-voice-capture.js keeps (voice.mjs).
 export const BABYZ_VOICE_KEY = BABYZ_STORAGE_PREFIX + "voice";

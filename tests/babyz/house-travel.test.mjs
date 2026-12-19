@@ -37,7 +37,7 @@ function element({dataset = {}, hidden = false} = {}) {
 // shows it where the page keeps photos.
 const CAMERA = "10,729,45,764";
 
-function housePage(entries = [], {camera = false} = {}) {
+function housePage(entries = [], {camera = false, movable = false} = {}) {
   const storage = memoryStorage(entries);
   const rooms = new Map(BUTTONS.map(([room]) => {
     const scene = element(), baby = element({dataset: {houseBaby: ""}}), section = element({dataset: {room}});
@@ -59,6 +59,7 @@ function housePage(entries = [], {camera = false} = {}) {
   const bar = element();
   bar.children.push(navButton, ...barImages, ...(camera ? [cameraButton, ...cameraImages] : []));
   bar.querySelectorAll = selector => {
+    if (movable && selector === "img") return [...cameraImages, ...barImages];
     assert.ok(selector === "img[data-bar-state]" || selector === "img[data-camera-state]", selector);
     return selector === "img[data-bar-state]" ? barImages : cameraImages;
   };
@@ -75,6 +76,26 @@ function housePage(entries = [], {camera = false} = {}) {
   const heading = element(), storageLine = element({dataset: {room: "Playroom"}});
   const ids = {"house-controls": controls, "house-room": heading, "babyz-storage": storageLine, "house-nav": house,
     "house-nav-button": navButton, ...(camera ? {"house-camera-button": cameraButton} : {})};
+  const grip = element(), microphone = element({hidden: true});
+  if (movable) {
+    controls.dataset.corner = "LL";
+    grip.setPointerCapture = id => { grip.captured = id; };
+    ids["house-bar-grip"] = grip;
+    ids["babyz-mic-button"] = microphone;
+    const corners = {};
+    for (const corner of ["LL", "TL", "TR", "LR"]) {
+      const dx = corner.endsWith("R") ? 700 : 0, dy = corner.startsWith("T") ? -500 : 0;
+      const move = rect => rect.split(",").map((v, i) => Number(v) + (i % 2 ? dy : dx));
+      corners[corner] = {
+        bar: "bar-" + corner, house: "house-" + corner, grip: "grip-" + corner,
+        pictures: bar.querySelectorAll("img").map((_, i) => ["position-" + i, corner + i]),
+        camera: ["camera-" + corner, move(CAMERA)], nav: ["nav-" + corner, move(NAV)],
+        mic: ["mic-" + corner, move("190,729,225,764")],
+        rooms: Object.fromEntries(BUTTONS.map(([room, rect]) => [room, move(rect)])),
+      };
+    }
+    ids["house-bar-corners"] = {textContent: JSON.stringify(corners)};
+  }
   const events = [];
   const doc = element();
   doc.getElementById = id => ids[id] ?? null;
@@ -110,7 +131,7 @@ function housePage(entries = [], {camera = false} = {}) {
   }
   return {
     storage, rooms, bar, barImages, house, images, buttons, navButton, controls, heading, storageLine, events, timers,
-    doc, pointer, cameraButton,
+    doc, pointer, cameraButton, grip, microphone,
     cameraState: () => cameraImages.find(image => !image.hidden)?.dataset.cameraState ?? "0",
     tick() {
       assert.equal(timers.length, 1);
@@ -124,6 +145,67 @@ function housePage(entries = [], {camera = false} = {}) {
     types: () => events.map(([type]) => type),
   };
 }
+
+test("dragging the grip moves the same bar, camera, meter controls and all house hit boxes at room scale", () => {
+  const page = housePage([], {camera: true, movable: true});
+  const {grip, controls, bar, pointer, navButton, house, buttons, microphone, storage} = page;
+  page.rooms.get("Playroom").scene.getBoundingClientRect = () => ({left: 10, top: 20, width: 512, height: 384});
+  assert.ok(pointer("pointerdown", grip, [15, 370]).stopped);
+  assert.equal(grip.captured, 1);
+  pointer("pointermove", grip, [266, 212]);
+  assert.equal(controls.dataset.corner, "LR");
+  pointer("pointermove", grip, [265, 211]);
+  assert.equal(controls.dataset.corner, "TL");
+  assert.equal(storage.getItem("babyz:bar-corner"), null);
+  pointer("pointerup", grip, [300, 100]);
+  assert.equal(controls.dataset.corner, "TR");
+  assert.equal(storage.getItem("babyz:bar-corner"), "TR");
+  assert.equal(bar.getAttribute("style"), "bar-TR");
+  assert.equal(page.barImages[0].getAttribute("src"), "TR2");
+  assert.equal(navButton.dataset.rect, "734,197,769,232");
+  assert.equal(house.getAttribute("style"), "house-TR");
+  assert.equal(buttons.get("Attic").dataset.rect, "774,38,877,70");
+  assert.equal(microphone.getAttribute("style"), "mic-TR");
+  assert.ok(microphone.hidden);
+  pointer("pointermove", bar, [30, 373]);
+  assert.equal(page.barState(), "0");
+  pointer("pointerdown", bar, [370, 140]);
+  assert.deepEqual(page.types(), ["babyz-house-camera-press"]);
+  pointer("pointerup", bar, [370, 140]);
+  pointer("pointerdown", bar, [380, 121]);
+  assert.equal(house.hidden, false);
+  pointer("pointerdown", house, [408, 48]);
+  page.tick();
+  page.tick();
+  assert.deepEqual(page.shown(), ["Attic"]);
+  assert.equal(controls.dataset.corner, "TR");
+});
+
+test("a kept corner survives cancelled moves and a busy hand, and the arrow keys change it", () => {
+  const page = housePage([["babyz:bar-corner", "TR"]], {movable: true});
+  const {grip, controls, pointer, storage} = page;
+  assert.equal(controls.dataset.corner, "TR");
+  for (const event of ["pointercancel", "lostpointercapture"]) {
+    pointer("pointerdown", grip, [900, 10]);
+    pointer("pointermove", grip, [20, 720]);
+    assert.equal(controls.dataset.corner, "LL");
+    pointer(event, grip, [20, 720]);
+    assert.equal(controls.dataset.corner, "TR");
+  }
+  const scene = page.rooms.get("Playroom").scene;
+  scene.held = "baby";
+  pointer("pointerdown", grip, [900, 10]);
+  pointer("pointerup", grip, [20, 720]);
+  const key = key => grip.fire("keydown", {key, preventDefault() {}});
+  key("ArrowDown");
+  assert.equal(controls.dataset.corner, "TR");
+  scene.held = null;
+  key("ArrowLeft");
+  assert.equal(controls.dataset.corner, "TL");
+  key("ArrowDown");
+  assert.equal(storage.getItem("babyz:bar-corner"), "LL");
+  assert.equal(housePage([["babyz:bar-corner", "constructor"]], {movable: true}).controls.dataset.corner, "LL");
+});
 
 test("the house tests its buttons in table order with the left and top edges inside", () => {
   const buttons = BUTTONS.map(([room, rect]) => ({room, rect: rect.split(",").map(Number)}));

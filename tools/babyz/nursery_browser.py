@@ -1257,6 +1257,8 @@ p {{ margin:.4em 0 1em }}
 .scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
 .scene .house-bar, .scene .house-nav {{ position:absolute; z-index:999 }}
 .scene .house-nav {{ overflow:hidden }}
+#house-bar-grip {{ cursor:grab; touch-action:none }}
+#house-bar-grip:active {{ cursor:grabbing }}
 .scene:has([data-held="true"]) {{ cursor:grabbing }}
 .scene:has(#room-entry-pose[data-entry-floors]) {{ touch-action:none }}
 .scene input[type=checkbox]:checked + img, .scene input[type=checkbox]:not(:checked) + img + img {{ display:none }}

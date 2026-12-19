@@ -50,24 +50,25 @@ NAV_BUTTON = 35
 # The constructor's offsets from the bar's top-left of the camera button, the bar's third, for the upright bar and the
 # other (VA 0x6511eb, 0x6511f8, 0x650f2d, 0x650f3a), where draw_button_bar draws its Pic_<orientation>_L and _D frames
 # without a shift for the pressed one (the fields at 0x464c, VA 0x650cbd-0x650e9e).
-CAMERA_BUTTON = {"TL": (17, 12), "LL": (13, 43)}
+CAMERA_BUTTON = {"TL": (17, 12), "LL": (13, 43), "TR": (44, 12), "LR": (197, 45)}
+NAV_OFFSET = {"TL": (49, 36), "LL": (37, 11), "TR": (11, 36), "LR": (173, 11)}
 # The camera's shutter, foley sound 15 of the hand, which the global sound list plays as its sound 62, camera.wav
 # (AlpoSprite::PlayFoleySound, VA 0x643791).
 CAMERA_SOUND = 62
 # The constructor's offsets from the bar's top-left of the microphone button, the bar's sixth, and of the level meter,
 # its seventh, for the upright bar and the other (VA 0x650ba7, the fields at 0x45bc and 0x45e0). FixRects gives the
 # button the bar's 35-pixel square there (VA 0x651bca).
-MIC_BUTTON = {"TL": (17, 187), "LL": (188, 45)}
-MIC_METER = {"TL": (23, 180), "LL": (179, 52)}
+MIC_BUTTON = {"TL": (17, 187), "LL": (188, 45), "TR": (44, 187), "LR": (22, 45)}
+MIC_METER = {"TL": (23, 180), "LL": (179, 52), "TR": (52, 180), "LR": (61, 52)}
 # draw_button_bar draws the meter's Vert frames on a bar of orientation 1 or 3, LL among them, and its Horz frames on
 # the others (VA 0x65729b and the eight cases of the table at VA 0x657fe1).
-METER_FRAMES = {"TL": "Horz", "LL": "Vert"}
+METER_FRAMES = {"TL": "Horz", "LL": "Vert", "TR": "Horz", "LR": "Vert"}
 VOICE_MODULE = Path(__file__).resolve().parents[2] / "web/babyz/voice.mjs"
 VOICE_LINE = ('<p id="babyz-voice" hidden>Press the microphone on the bar and talk to the baby. '
               '<button type="button" id="babyz-voice-options">Voice Rec…</button> '
               '<output id="babyz-voice-heard" aria-live="polite"></output></p>')
 INSTRUCTIONS = ("Press the House Navigation button on the bar in the corner to open the house, then press a room to go "
-                "there. The baby comes along.")
+                "there. The baby comes along. Drag the bar by its end to move it to another corner.")
 # The pose view steps through the baby's frames one by one, a tool for checking its drawing. The house page keeps it
 # closed below the rooms, which draw the baby from its frames whether it is open or not.
 POSE_VIEW = "<details id=\"baby-pose-view\"><summary>Look at the baby's poses one by one</summary>{}</details>"
@@ -81,24 +82,27 @@ def centred(rect: tuple[int, int, int, int], point: tuple[int, int]) -> tuple[in
     return left + dx, top + dy, right + dx, bottom + dy
 
 
-def house_layout(bar_frames: list[dict], house_frames: list[dict], width: int, height: int) -> dict:
+def house_layout(bar_frames: list[dict], house_frames: list[dict], width: int, height: int,
+                 orientation: str | None = None) -> dict:
     """Where the button bar, its Nav button, the house and the house's buttons lie in a room of the given size."""
     # Without a saved position InitBBar_X1 puts the bar at the top left for a shell 1000 pixels wide or less or 680
     # high or less, and at the lower left otherwise (VA 0x651994-0x6519e0), and takes the frame of that name.
-    top_left = not larger_layout(width, height)
-    orientation = "TL" if top_left else "LL"
+    if orientation is None:
+        orientation = "LL" if larger_layout(width, height) else "TL"
     bar = bar_frames[named_frame(bar_frames, BAR_FILMSTRIP, orientation)]
-    # set_draw_position puts the bar's middle 16 left of and 3 above half its size from the top-left corner, or 3 left
-    # of half its width and 16 below half its height above the bottom-left corner (VA 0x655bd9-0x655c17,
-    # 0x655dee-0x655e2d). The constructor puts the Nav button 49 right of and 36 below the top-left of the upright bar
-    # and 37 and 11 in the other, where draw_button_bar moves the upright bar's pressed frame one pixel right
-    # (VA 0x650eab-0x651212, 0x656414).
+    # set_draw_position (0x655ad7) offsets each upright bar out by 16 and up by 3. Lower bars move out by 3
+    # and down by 16. The odd widths matter on the right, where the half is subtracted before centring.
+    upright, right = orientation[0] == "T", orientation[1] == "R"
     w, h = bar["width"], bar["height"]
-    if top_left:
-        middle, (nx, ny), pressed = (w // 2 - 16, h // 2 - 3), (49, 36), (1, 0)
-    else:
-        middle, (nx, ny), pressed = (w // 2 - 3, height - h // 2 + 16), (37, 11), (0, 0)
-    bar_rect = centred(bounds(bar), middle)
+    x = w // 2 - (16 if upright else 3)
+    y = h // 2 - 3 if upright else height - h // 2 + 16
+    bar_rect = centred(bounds(bar), (width - x if right else x, y))
+    # FixRects (0x651c96, 0x651fed, 0x652343, 0x652699) divides before doubling each grip dimension.
+    gw, gh = (2 * (w // 3), 2 * (h // 15)) if upright else (2 * (w // 15), 2 * (h // 3))
+    gx = bar_rect[2] - gw if upright != right else bar_rect[0]
+    grip = (gx, bar_rect[1], gx + gw, bar_rect[1] + gh)
+    nx, ny = NAV_OFFSET[orientation]
+    pressed = (1, 0) if orientation == "TL" else (0, 0)
     nav = (bar_rect[0] + nx, bar_rect[1] + ny, bar_rect[0] + nx + NAV_BUTTON, bar_rect[1] + ny + NAV_BUTTON)
     # InitHouse_Nav measures the picture one pixel wider and taller than its frame and adds 10 for its margin
     # (calculate_house_background_area_data, VA 0x66cc22). Whole 32-pixel tiles cover that
@@ -109,18 +113,19 @@ def house_layout(bar_frames: list[dict], house_frames: list[dict], width: int, h
     columns, rows = -(-(pw + 10) // HOUSE_TILE), -(-(ph + 10) // HOUSE_TILE)
     size = (columns * HOUSE_TILE, rows * HOUSE_TILE)
     offset = ((size[0] - pw) // 2, (size[1] - ph) // 2)
-    # show_house_navigation_dialog puts the house's middle half the house right of and below a point 25 right of the
-    # upright bar and 25 below its top, or half the house right of a point 50 right of the other bar's left edge and
-    # half the house above a point 5 above its top (VA 0x651585-0x651622).
-    if top_left:
-        house_middle = (bar_rect[2] + size[0] // 2 + 25, bar_rect[1] + size[1] // 2 + 25)
+    # show_house_navigation_dialog (0x651585-0x651671) opens the house beside an upright bar or above
+    # a lower one. Its buttons always keep their offsets from the picture.
+    if upright:
+        x = bar_rect[0] - 25 - size[0] // 2 if right else bar_rect[2] + 25 + size[0] // 2
+        y = bar_rect[1] + size[1] // 2 + 25
     else:
-        house_middle = (bar_rect[0] + size[0] // 2 + 50, bar_rect[1] - size[1] // 2 - 5)
-    house = centred((0, 0, *size), house_middle)
+        x = bar_rect[2] - 50 - size[0] // 2 if right else bar_rect[0] + 50 + size[0] // 2
+        y = bar_rect[1] - size[1] // 2 - 5
+    house = centred((0, 0, *size), (x, y))
     left, top = house[0] + offset[0], house[1] + offset[1]
     buttons = [(room, (left + x, top + y, left + x + bw, top + y + bh))
                for room, (x, y), (bw, bh), *_ in HOUSE_BUTTONS]
-    return {"orientation": orientation, "bar": bar_rect, "nav": nav, "pressed": pressed, "house": house,
+    return {"orientation": orientation, "bar": bar_rect, "grip": grip, "nav": nav, "pressed": pressed, "house": house,
             "size": size, "columns": columns, "rows": rows, "picture": offset, "buttons": buttons}
 
 
@@ -170,7 +175,7 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
     library = PeFile(game_dir / "Resource/BabyzRez.dll")
     bar_frames, house_frames = frames_of(library, BAR_FILMSTRIP), frames_of(library, HOUSE_FILMSTRIP)
     layout = house_layout(bar_frames, house_frames, width, height)
-    bar, nav, house = layout["bar"], layout["nav"], layout["house"]
+    house = layout["house"]
 
     def image(frame, x, y, box, attributes, limit=None):
         # DrawFilmstripImage draws the frame's top-left part at the corner of the rectangle it is given, no wider and
@@ -184,39 +189,66 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
     def bar_frame(name):
         return bar_frames[named_frame(bar_frames, BAR_FILMSTRIP, name)]
 
-    # draw_button_bar draws the bar's frame, then the Nav button's Nav_<orientation>_L frame in state 1 and its _D
-    # frame in state 2 at the button's top-left, in a rectangle of the bar's size (VA 0x656414).
-    orientation, (px, py) = layout["orientation"], layout["pressed"]
-    lit = image(bar_frame("Nav_" + orientation + "_L"), nav[0], nav[1], bar, ' data-bar-state="1" hidden')
-    held = image(bar_frame("Nav_" + orientation + "_D"), nav[0] + px, nav[1] + py, bar, ' data-bar-state="2" hidden')
-    # The camera button, the third in the bar's table, lights and shows pressed the same way, drawn before the Nav
-    # button, the fourth. It is hidden until camera.mjs finds that the page keeps photos.
-    cx, cy = CAMERA_BUTTON[orientation]
-    camera_rect = (bar[0] + cx, bar[1] + cy, bar[0] + cx + NAV_BUTTON, bar[1] + cy + NAV_BUTTON)
-    camera = "".join(image(bar_frame(f"Pic_{orientation}_{letter}"), camera_rect[0], camera_rect[1], bar,
-                           f' data-camera-state="{state}" hidden')
-                     for letter, state in (("L", 1), ("D", 2)))
-    camera += (f'<button type="button" id="house-camera-button" aria-label="Camera" aria-controls="babyz-camera" '
-               f'data-rect="{rect_text(camera_rect)}" style="{placed(camera_rect, bar)}" hidden></button>')
-    microphone = ""
+    # Keep the same button and image elements when the bar changes corner. The camera and microphone bind
+    # directly to these elements and can already be active when a drag begins.
+    def corner_data(face):
+        corner = face["orientation"]
+        box, button = face["bar"], face["nav"]
+        pictures = []
+
+        def overlay(name, x, y):
+            frame = bar_frame(name)
+            rect = (x, y, x + frame["width"], y + frame["height"])
+            pictures.append((placed(rect, box), frame_source(frame, colors)))
+
+        def square(offset):
+            x, y = box[0] + offset[0], box[1] + offset[1]
+            return x, y, x + NAV_BUTTON, y + NAV_BUTTON
+
+        camera = square(CAMERA_BUTTON[corner])
+        microphone = square(MIC_BUTTON[corner])
+        # draw_button_bar (0x656414) draws the camera before Nav. Only Nav_TL_D has a pressed offset.
+        overlay(corner, box[0], box[1])
+        for state in "LD":
+            overlay(f"Pic_{corner}_{state}", *camera[:2])
+        overlay(f"Nav_{corner}_L", *button[:2])
+        px, py = face["pressed"]
+        overlay(f"Nav_{corner}_D", button[0] + px, button[1] + py)
+        if voice:
+            for state in "LD":
+                overlay(f"Mic_{corner}_{state}", *microphone[:2])
+            mx, my = MIC_METER[corner]
+            for step in range(1, 9):
+                overlay(f"{METER_FRAMES[corner]}_{step}", box[0] + mx, box[1] + my)
+        shell = (0, 0, width, height)
+        return {"bar": placed(box, shell), "house": placed(face["house"], shell), "pictures": pictures,
+                "grip": placed(face["grip"], box), "nav": [placed(button, box), button],
+                "camera": [placed(camera, box), camera], "mic": [placed(microphone, box), microphone],
+                "rooms": dict(face["buttons"])}
+
+    corners = {key: corner_data(house_layout(bar_frames, house_frames, width, height, key)) for key in NAV_OFFSET}
+    first = corners[layout["orientation"]]
+    attributes = ["", ' data-camera-state="1" hidden', ' data-camera-state="2" hidden',
+                  ' data-bar-state="1" hidden', ' data-bar-state="2" hidden']
     if voice:
-        # draw_button_bar draws Mic_<corner>_L for a lit button, or a microphone that is on, and Mic_<corner>_D for a
-        # pressed one, the latter without the Nav button's shift, then the meter's frame of the step (VA 0x656414).
-        mx, my = MIC_BUTTON[orientation]
-        mic = (bar[0] + mx, bar[1] + my, bar[0] + mx + NAV_BUTTON, bar[1] + my + NAV_BUTTON)
-        meter_x, meter_y = bar[0] + MIC_METER[orientation][0], bar[1] + MIC_METER[orientation][1]
-        microphone = "".join(image(bar_frame(f"Mic_{orientation}_{letter}"), mic[0], mic[1], bar,
-                                   f' data-mic-state="{state}" hidden')
-                             for letter, state in (("L", "lit"), ("D", "pressed")))
-        microphone += "".join(image(bar_frame(f"{METER_FRAMES[orientation]}_{step}"), meter_x, meter_y, bar,
-                                    f' data-mic-level="{step}" hidden') for step in range(1, 9))
-        microphone += (f'<button type="button" id="babyz-mic-button" aria-label="Microphone" aria-pressed="false" '
-                       f'data-rect="{rect_text(mic)}" style="{placed(mic, bar)}" hidden></button>')
-    bar_html = (f'<div class="house-bar" style="{placed(bar, (0, 0, width, height))}">'
-                f'<img style="inset:0;width:100%;height:100%" src="{frame_source(bar_frame(orientation), colors)}" '
-                f'alt="">{camera}{lit}{held}<button type="button" id="house-nav-button" aria-label="House Navigation" '
-                f'aria-expanded="false" aria-controls="house-nav" data-rect="{rect_text(nav)}" '
-                f'style="{placed(nav, bar)}"></button>{microphone}</div>')
+        attributes += [' data-mic-state="lit" hidden', ' data-mic-state="pressed" hidden']
+        attributes += [f' data-mic-level="{step}" hidden' for step in range(1, 9)]
+    images = "".join(f'<img{attr} style="{style}" src="{source}" alt="">'
+                     for attr, (style, source) in zip(attributes, first["pictures"], strict=True))
+
+    def position(key):
+        style, rect = first[key]
+        return f'data-rect="{rect_text(rect)}" style="{style}"'
+
+    microphone = (f'<button type="button" id="babyz-mic-button" aria-label="Microphone" aria-pressed="false" '
+                  f'{position("mic")} hidden></button>' if voice else "")
+    bar_html = (f'<div class="house-bar" style="{first["bar"]}">{images}'
+                f'<button type="button" id="house-bar-grip" aria-label="Move button bar" '
+                f'title="Drag to a corner or use the arrow keys" style="{first["grip"]}"></button>'
+                f'<button type="button" id="house-camera-button" aria-label="Camera" aria-controls="babyz-camera" '
+                f'{position("camera")} hidden></button>'
+                f'<button type="button" id="house-nav-button" aria-label="House Navigation" aria-expanded="false" '
+                f'aria-controls="house-nav" {position("nav")}></button>{microphone}</div>')
     images, buttons = [], []
     for (room, rect), (_, _, size, lit_frame, pressed_frame, label) in zip(layout["buttons"], HOUSE_BUTTONS, strict=True):
         # The house's Draw gives each frame its button's rectangle (VA 0x6702b8), so of a larger frame, the Back Yard's
@@ -232,7 +264,8 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
                   f'src="{house_picture(house_frames, layout, colors)}" alt="">' + "".join(images) + "".join(buttons) +
                   '</div>')
     controls = (f'<div class="house-controls" id="house-controls" hidden data-size="{width},{height}" '
-                f'data-first-room="{FIRST_ROOM}">{bar_html}{house_html}</div>')
+                f'data-first-room="{FIRST_ROOM}" data-corner="{layout["orientation"]}">{bar_html}{house_html}'
+                f'<script type="application/json" id="house-bar-corners">{json.dumps(corners)}</script></div>')
     # The bar's and the house's handlers play slot 0 of their sound lists (AlpoSprite::PlaySoundIndex through slot
     # +0x380 at VA 0x652d8d and 0x66b665). The camera plays its shutter.
     waves = game_dir / "Resource/BabyzSnd.dll"
