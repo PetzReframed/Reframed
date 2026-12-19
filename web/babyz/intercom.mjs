@@ -2780,6 +2780,17 @@ export function bindNurseryToy(toy, clock = globalThis) {
     else {
       delete toy.dataset.chestSlot;
       svg.removeAttribute("display");
+      // A smaller chest or an occupied slot returns this toy to its room.
+      // Forget only the rejected claim, leaving any newer placement alone.
+      try {
+        const kept = JSON.parse(clock.localStorage?.getItem(storageKey) ?? "null");
+        if (kept?.chest === slot) {
+          delete kept.chest;
+          clock.localStorage.setItem(storageKey, JSON.stringify(kept));
+        }
+      } catch {
+        // The toy still returns to the room when storage is blocked.
+      }
     }
   }
   function stow(id, point, hand) {

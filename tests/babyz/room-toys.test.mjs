@@ -79,7 +79,7 @@ test("the Playroom's ball keeps where it was left under the Playroom's name and 
 
 // Keep the real toy and its hand and motion listeners. The Frog chest accepts the drawn
 // centre in (56,68)–(80,95) and confirms a restored slot, as the chest's document listeners do.
-function travellingBall(records) {
+function travellingBall(records, acceptSlot = true) {
   const time = clockWith(keptIn(records), () => 8 / 32768), doc = new EventTarget();
   const ball = ballToy("playroom-star-ball", {toyKind: "star-ball", toySize: "50", room: "Playroom"});
   const frame = ball.querySelectorAll()[0], view = ball.ownerSVGElement;
@@ -138,7 +138,7 @@ function travellingBall(records) {
   });
   doc.addEventListener("babyz-chest-restore", ({detail}) => {
     restores.push([detail.toy === ball, detail.frame === frame, detail.slot, detail.accepted]);
-    detail.accepted = true;
+    detail.accepted = acceptSlot;
   });
   bindNurseryToy(ball, time.clock);
   restoreMembership(doc, time.clock);
@@ -299,6 +299,36 @@ test("switching chests reassigns stored toys and releases excess toys into the a
   assert.equal(next.view.parentElement, next.family);
   assert.equal(next.ball.transform, smaller.ball.transform);
   assert.deepEqual(next.restores, []);
+});
+
+test("a toy refused by the ready chest stays out on reload even if its old slot is free", () => {
+  const key = "babyz:Playroom:toy:playroom-star-ball";
+  const free = {rect: [100, 30, 136, 66], elasticity: 92, friction: 33};
+  const records = new Map([[key, JSON.stringify({...free, chest: 5})]]);
+  const {ball, view, doc} = travellingBall(records, false);
+  // A toy can register before the chest binds its listeners. Only a final refusal can vacate its slot.
+  assert.equal(JSON.parse(records.get(key)).chest, 5);
+  assert.equal(view.display, "none");
+  doc.getElementById("babyz-chest").dataset = {ready: ""};
+  ball.dispatchEvent(new Event("babyz-chest-sync"));
+  assert.equal(ball.dataset.chestSlot, undefined);
+  assert.equal(view.display, undefined);
+  assert.deepEqual(JSON.parse(records.get(key)), free);
+  const next = travellingBall(records);
+  assert.deepEqual(next.restores, []);
+  assert.equal(next.view.display, undefined);
+  assert.equal(next.ball.transform, ball.transform);
+});
+
+test("a rejected chest claim leaves a different slot saved in another tab alone", () => {
+  const key = "babyz:Playroom:toy:playroom-star-ball";
+  const free = {rect: [100, 30, 136, 66], elasticity: 92, friction: 33};
+  const records = new Map([[key, JSON.stringify({...free, chest: 5})]]);
+  const {ball, doc} = travellingBall(records, false);
+  records.set(key, JSON.stringify({...free, chest: 1}));
+  doc.getElementById("babyz-chest").dataset = {ready: ""};
+  ball.dispatchEvent(new Event("babyz-chest-sync"));
+  assert.equal(JSON.parse(records.get(key)).chest, 1);
 });
 
 test("an unknown chest destination keeps the ball in its prepared room", () => {

@@ -424,7 +424,7 @@ The Back Yard's sound list, `SOUNDS_AREA_BACKYARD`, appends 36 outdoor recording
 
 ### What the prepared rooms leave out
 
-- **Every room.** The `NewLabel` marks, which no stock entry shows. A slot of a toy the page cannot carry gives nothing ([the closets](#the-closets)). The room sounds other than the baby's, the windows', the fireplace's and the Back Yard's outdoor recordings ([the outdoor recordings](#the-outdoor-recordings)). Carrying the toys, apart from the Playroom's Rubber Star Ball, Rattle, Firetruck, Floor Piano and Drum, the Family Room's Train, Plane and Tall Green Plant, the Clothes Closet's Rubber Ducky, Rag, Towel and Blue Brush, the toys its medicine cabinet gives and the clothes, the Back Yard's Beach Ball, Rubber Duo Ball, Watering Can and Tulip Seeds, the Attic's White and Blue Pillow and the copies the Playroom's toy closet, the Kitchen's food closet and the Attic storage closet give ([Toys](toys.md#the-hand-and-a-toy)).
+- **Every room.** The `NewLabel` marks, which no stock entry shows. A slot without a prepared model gives nothing ([the closets](#the-closets)). A toy drawn only in the background cannot be carried. See [the hand and a toy](toys.md#the-hand-and-a-toy) for the playable models, [Sound settings](#sound-settings) for the available controls and [the travelling toy chest](#the-travelling-toy-chest) for the limits on saved contents.
 - **Family Room.** In the room's picture the clock shows neither its hands nor its pendulum. The room's page draws both ([the Cuckoo Clock](toys.md#the-cuckoo-clock)). Without `--songs`, the records of the record cabinet, which depend on the installed songs ([the prepared Family Room](songs.md#the-prepared-family-room)). The sofa filmstrip, whose user is not established.
 
 ## Sound settings
@@ -514,5 +514,6 @@ The Towel sets its chest flag at module RVAs `0x11ce` and `0x17df`. The clock in
 
 | Bug | Summary |
 | --- | --- |
+| [A toy could return to the chest after a rejected slot](bugs/port/rejected-chest-slot.md) | A saved slot that no longer fit or was already taken could reclaim a toy on a later visit. |
 | [A closet button kept scrolling after a release outside its room](bugs/port/a-closet-button-kept-scrolling-after-a-release-outside-its-room.md) | A press on Up or Down that ended outside the room's scene left the button firing every eighth update until the closet reached its end. |
 | [Toys and the baby were drawn in a fixed order](bugs/port/toys-and-the-baby-were-drawn-in-a-fixed-order.md) | The baby covered every toy of the room, the one in the hand and those nearer to the player among them, and a toy from a closet covered the baby wherever it lay. |
