@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Petz Profile now uses the date a pet first joined your Petz folder if its adoption date is missing. When no date is available, the profile, Family Tree and rehoming details show unknown instead of January 1, 1970."
+    },
+    {
       "type": "add",
       "message": "Connected AI apps can play Basic Petz Editor animations in the Test Pen, measure a pet at game size and resize a draft by percentage or target height."
     },
