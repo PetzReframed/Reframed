@@ -228,7 +228,7 @@ function photoCanvas() {
 
 // The house page in the Nursery with its camera button and the Picture Gallery button. capture answers a photo while
 // the room has its baby.
-function housePage({baby = true} = {}) {
+function housePage({baby = true, frame = false} = {}) {
   const cameraButton = element("button"), controls = element("div"), opener = element("button"), panel = element("p");
   cameraButton.hidden = true;
   controls.dataset.size = "1024,768";
@@ -238,6 +238,7 @@ function housePage({baby = true} = {}) {
   section.querySelector = selector => selector === ".scene" ? scene : null;
   const listeners = {}, events = [], said = [], captures = [];
   const ids = {"house-camera-button": cameraButton, "house-controls": controls, "babyz-photos-open": opener};
+  if (frame) ids["babyz-photo-frame"] = element("template");
   const doc = {
     body: element("body"),
     getElementById: id => ids[id] ?? null,
@@ -270,6 +271,41 @@ function housePage({baby = true} = {}) {
 const settle = async until => {
   for (let turn = 0; turn < 200 && !until(); turn++) await new Promise(resolve => setImmediate(resolve));
 };
+
+test("a frame centres a small photo and leaves six pixels per edge when scaling a larger one", async () => {
+  const {framePlace} = await import("../../web/babyz/camera-plan.mjs");
+  assert.deepEqual(framePlace(31, 43, 100, 70), [35, 14, 31, 43]);
+  assert.deepEqual(framePlace(300, 100, 100, 70), [6, 21, 88, 29]);
+  assert.deepEqual(framePlace(100, 300, 100, 70), [41, 6, 19, 58]);
+});
+
+test("putting a photo in a new frame keeps both options and places the saved gallery item in the current room", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const {indexedDB} = browserDatabases(), storage = memoryStorage(), page = housePage({frame: true});
+  const frames = [];
+  page.doc.addEventListener("babyz-frame-photo", ({detail}) => {
+    frames.push(detail);
+    detail.placed = true;
+  });
+  bindBabyzCamera(page.doc, {storage, indexedDB, say: page.say, load, capture: page.capture});
+  await page.press();
+  const frame = page.part("Put in new picture frame");
+  assert.equal(frame.disabled, false);
+  const background = page.box("Include background");
+  background.checked = true;
+  page.box("Auto Save Photos").checked = true;
+  await frame.fire("click");
+  assert.equal(page.dialog().open, false);
+  assert.equal(storage.getItem("babyz:petz-port.photo-background"), "true");
+  assert.equal(storage.getItem("babyz:petz-port.photo-auto-save"), "true");
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].scene, page.doc.querySelector("section.house-room:not([hidden])").querySelector(".scene"));
+  const gallery = await createBabyzPhotoGallery({indexedDB, load});
+  const [item] = await gallery.items();
+  assert.deepEqual(frames[0].photo, {key: item.key, id: item.id});
+  assert.equal(item.name, "babyz0.jxl");
+  gallery.close();
+});
 
 test("a camera press plays the shutter and opens the photo dialog, and Save keeps the photo and its room", async () => {
   await loadBrowserPictureJxl({encoder: true});

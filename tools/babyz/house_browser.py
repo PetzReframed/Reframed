@@ -15,9 +15,9 @@ from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.kitchen_preview import larger_layout
-from tools.babyz.nursery_browser import (image_source, play_foley, room_page, save_copy_panel, saved_baby_identity,
-                                         saved_baby_portrait, saved_body_and_portraits, sound_bank, storage_panel,
-                                         write_browser_preview)
+from tools.babyz.nursery_browser import (image_source, movable_toy_view, play_foley, room_page, save_copy_panel,
+                                         saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
+                                         sound_bank, storage_panel, write_browser_preview)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, module_script
@@ -306,6 +306,11 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     colors = indexed_bitmap(nursery.get("BMP", "NURSERY"))[3]
     language = next(r.language for r in nursery.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
     controls, sounds = house_controls(game_dir, colors, width, height, language, voice)
+    frame_model = ""
+    if hosted and (game_dir / "Resource/Toyz/Red Picture Frame.toy").is_file():
+        frame = movable_toy_view(game_dir, width, height, colors, "Red Picture Frame", instance="-camera",
+                                 center=(width // 2, height // 2))
+        frame_model = f'<template id="babyz-photo-frame">{frame}</template>'
     save = baby_name = None
     portraits = ()
     if saved_baby is not None:
@@ -326,7 +331,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     rooms_html = "\n".join(sections)
     main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage_panel(FIRST_ROOM, save)}{book_artwork(game_dir)}{photo_palette(colors)}
 {rooms_html}
-{controls}<output id="baby-touch" aria-live="polite"></output>{POSE_VIEW.format(pose_view)}{save_copy_panel()}</main>"""
+{frame_model}{controls}<output id="baby-touch" aria-live="polite"></output>{POSE_VIEW.format(pose_view)}{save_copy_panel()}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
     lines = "\n".join(part.lines for part in order if part.lines)
     voice_data = ""

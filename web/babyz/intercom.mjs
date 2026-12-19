@@ -825,6 +825,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // physics, and their own release and rest. A frame let go in a room without a wall region falls as ToySprite's toys
   // do (babyz/toys.md#the-yellow-red-and-blue-picture-frame).
   const pictureFrame = kind.endsWith("-picture-frame");
+  let photo = null, inset = null;
   // The Cuckoo Clock is a Sprite_Cloc, with ToySprite's grab, AlpoSprite's hold anchor and physics, and its own
   // release and rest: let go on a wall it hangs there, and elsewhere it falls. Its update, which swings its pendulum,
   // draws its hands and sends the cuckoo out, runs in web/babyz/cuckoo-clock.mjs (babyz/toys.md#the-cuckoo-clock).
@@ -1192,6 +1193,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (car) Object.assign(record, {heading, beep});
     if (book) record.page = page;
     if (cuckoo) record.physical = physical;
+    if (photo) record.photo = photo;
     if (sown) Object.assign(record, {variety, phase, stage, wait});
     // A block's record keeps the face it shows and the structure it stands in (web/babyz/blocks.mjs).
     if (stacker) Object.assign(record, stacker.record());
@@ -1216,6 +1218,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     current.setAttribute("display", "none");
     frame.removeAttribute("display");
     current = frame;
+    if (inset) positionInset();
     if (tray && toy.dataset.chairSlot !== undefined) {
       // PositionToysOnTray keeps the bottom of each dropped or resting frame at the tray place (VA 0x62c59f).
       const {left, top, right, bottom} = frameBounds(frame);
@@ -1321,6 +1324,37 @@ export function bindNurseryToy(toy, clock = globalThis) {
       lastFreePosition = [x, y];
       positionDirty = true;
     }
+  }
+  function positionInset() {
+    const [x, y] = current.getAttribute("data-inset").split(",");
+    inset.setAttribute("x", x);
+    inset.setAttribute("y", y);
+  }
+  function framePhoto(reference) {
+    photo = {key: reference.key, id: reference.id};
+    const inside = current.getAttribute("data-inset");
+    if (!inside) return;
+    const [, , width, height] = inside.split(",").map(Number);
+    inset = toy.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "image");
+    inset.setAttribute("width", width);
+    inset.setAttribute("height", height);
+    positionInset();
+    toy.append(inset);
+    toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-frame-inset", {detail: {image: inset, photo, width, height}}));
+  }
+  if (pictureFrame) {
+    if (validRect && typeof saved.photo?.key === "string" && typeof saved.photo.id === "string") framePhoto(saved.photo);
+    toy.addEventListener("babyz-camera-drop", ({detail}) => {
+      // BabyPhotos::on_add_photo_to_new_photo_frame sets the physical flag and positions the frame at
+      // (half the shell width, GetHorizonAt + 50) before loading its picture (0x5040d1-0x50417d).
+      const middle = Math.floor(width / 2);
+      const floor = horizons?.length && cell > 0 ? horizons[Math.min(horizons.length - 1, Math.floor(middle / cell))] : 0;
+      place([Math.max(-left, Math.min(width - right, middle - left - Math.floor((right - left) / 2))),
+             Math.max(-top, Math.min(height - bottom, floor + 50 - top - Math.floor((bottom - top) / 2)))]);
+      show(rest);
+      framePhoto(detail);
+      savePosition();
+    });
   }
   // The toy as the motion needs it (startMotion). The Rattle's update reads the speed and the bounce the motion tells.
   const motionBody = {
@@ -2786,7 +2820,8 @@ function copyToy(model, id, clock, above = model.ownerSVGElement) {
 export function takeFromCloset(doc, {toy: kind, pointer}, clock = globalThis) {
   const scene = pointer?.target?.closest?.(".scene"), selector = `.movable-toy [data-toy-kind="${kind}"]`;
   if (!scene) return false;
-  const template = templates(scene).find(({content}) => content.querySelector(selector));
+  const template = templates(scene).find(({content, dataset}) => dataset?.cameraFrame === undefined &&
+    content.querySelector(selector));
   const model = (template?.content ?? scene).querySelector(selector);
   if (!model || !drawable(doc, model)) return false;
   giveCopy(doc, model, pointer, clock, template);
@@ -2820,6 +2855,16 @@ export function tossGarment(doc, {scene, toy: kind, point, dx, dy}, clock = glob
   if (!model || !drawable(doc, model)) return false;
   const toy = keptCopy(doc, model, clock, template);
   toy.dispatchEvent(new CustomEvent("babyz-garment-tossed", {detail: {point, dx, dy}}));
+  return true;
+}
+
+// The camera can give any room its own copy, including rooms whose closet holds no frames.
+export function putPhotoInFrame(doc, {scene, photo}, clock = globalThis) {
+  const template = scene?.querySelector("template[data-camera-frame]");
+  if (!template) return false;
+  const model = template.content.querySelector("[role=button]");
+  const toy = keptCopy(doc, model, clock, template);
+  toy.dispatchEvent(new CustomEvent("babyz-camera-drop", {detail: photo}));
   return true;
 }
 
@@ -2860,6 +2905,23 @@ export function bindMovableToys(doc, clock = globalThis) {
   }
   if (doc.documentElement && !("closetToys" in doc.documentElement.dataset)) {
     doc.documentElement.dataset.closetToys = "";
+    const source = doc.getElementById("babyz-photo-frame");
+    if (source) {
+      for (const section of doc.querySelectorAll("section.house-room")) {
+        const template = source.cloneNode(true);
+        template.removeAttribute("id");
+        template.dataset.toyModels = "";
+        template.dataset.cameraFrame = "";
+        const model = template.content.querySelector("[role=button]");
+        model.dataset.room = section.dataset.room;
+        model.id = section.dataset.room.toLowerCase().replaceAll(" ", "-") + "-camera-frame";
+        model.querySelector('[data-toy-frame="RestingA"]').setAttribute("data-toy-rest", "");
+        section.querySelector(".scene").append(template);
+      }
+      doc.addEventListener("babyz-frame-photo", ({detail}) => {
+        detail.placed = putPhotoInFrame(doc, detail, clock);
+      });
+    }
     restoreMembership(doc, clock);
     doc.addEventListener("babyz-garments-ready", () => restoreMembership(doc, clock));
     doc.addEventListener("babyz-closet-take", event => takeFromCloset(doc, event.detail, clock));

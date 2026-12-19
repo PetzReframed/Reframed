@@ -13,6 +13,7 @@ from io import BytesIO
 import json
 import math
 from pathlib import Path
+import re
 import struct
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -2504,7 +2505,7 @@ def camera_expected(background):
 
 
 @contextmanager
-def authored_house_server(book=False, local_files=False, mirror=False):
+def authored_house_server(book=False, local_files=False, mirror=False, frames=False):
     """A room of the house page with the bar's camera and the storage panel, served through the production handler
     with the repository's web folder, whose /shared/ modules and JPEG XL codec the photos need. With `book` the page
     keeps a baby and carries the Baby Book's bitmaps as tools/babyz/baby_book.py writes them, here each a gray square.
@@ -2517,7 +2518,7 @@ def authored_house_server(book=False, local_files=False, mirror=False):
         art = ('<div id="babyz-book-art" hidden>' + "".join(
             f'<img data-book-bitmap="{number}" width="2" height="2" src="{square}" alt="">' for number in BOOK_BITMAPS)
             + "</div>")
-    if local_files:
+    if local_files or frames:
         art += photo_palette(["#" + f"{index:02x}" * 3 for index in range(256)])
     width, height = CAMERA_ROOM
     if mirror:
@@ -2527,6 +2528,15 @@ def authored_house_server(book=False, local_files=False, mirror=False):
     backdrop = png_image(width, height, bytes(int(x >= width // 2) for _ in range(height) for x in range(width)),
                          [CAMERA_COLORS["left"], CAMERA_COLORS["right"]])
     toy = png_image(4, 4, bytes(16), [CAMERA_COLORS["toy"]])
+    if frames:
+        # The authored frame shares the room's toy colour. Its inset takes the 12 by 8 camera shot at native size.
+        images = "".join(f'<image data-toy-frame="{group}" data-inset="2,2,20,16" x="0" y="0" width="24" height="20" '
+                         f'href="{image_source(toy)}" display="none"/>'
+                         for group in ("RestingA", "GrabbedA", "DroppedA", "MountedA"))
+        script = (root / "web/babyz/intercom.mjs").read_text(encoding="utf-8")
+        art += (f'<template id="babyz-photo-frame"><svg class="movable-toy" viewBox="0 0 {width} {height}">'
+                f'<g role="button" data-toy-kind="red-picture-frame" transform="translate(0 0)">{images}</g>'
+                f'</svg></template><script type="module">{script}</script>')
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {import_map(ROOM_MODULES)}
@@ -2638,6 +2648,43 @@ def check_camera(browser, url):
             photo = archive.read("Babyz/Photos/babyz0.jxl")
         assert photo[:2] == b"\xff\x0a" or photo[:12] == b"\0\0\0\x0cJXL \r\n\x87\n", photo[:12]
         assert not refused, refused
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def check_camera_frame(browser, url):
+    """Place the gallery's actual image in the room, and check the decoded inset again after a reload."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 640, "height": 720})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        expect(page.locator("#house-camera-button")).to_be_visible()
+        page.evaluate("document.dispatchEvent(new CustomEvent('babyz-house-camera-press'))")
+        page.get_by_role("button", name="Put in new picture frame").click()
+        for restored in (False, True):
+            if restored:
+                page.reload()
+            copy = page.locator("#nursery-camera-frame-closet-1")
+            expect(copy).to_have_attribute("transform", "translate(20 12)")
+            inset = copy.locator("image:not([data-toy-frame])")
+            expect(inset).to_have_attribute("href", re.compile("^data:image/png"), timeout=15000)
+            samples = inset.evaluate("""async image => {
+                const picture = new Image();
+                picture.src = image.getAttribute("href");
+                await picture.decode();
+                const canvas = document.createElement("canvas");
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(picture, 0, 0);
+                return [[0,0],[2,2],[4,4],[9,7]].map(([x,y]) => [...ctx.getImageData(x,y,1,1).data].slice(0,3));
+            }""")
+            assert samples[:2] == [[40] * 3, [96] * 3], samples
+            for actual, expected in zip(samples[2:], ([255, 204, 0], [34, 170, 68]), strict=True):
+                assert all(abs(a - b) <= 1 for a, b in zip(actual, expected, strict=True)), samples
         assert not errors, errors
     finally:
         context.close()
@@ -3884,6 +3931,8 @@ def main():
             if full or args.camera_only:
                 with authored_house_server() as house:
                     check_camera(browser, house)
+                with authored_house_server(frames=True) as house:
+                    check_camera_frame(browser, house)
             if full or args.mirror_only:
                 with authored_house_server(mirror=True) as house:
                     check_mirror(browser, house)

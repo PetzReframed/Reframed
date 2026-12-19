@@ -666,7 +666,10 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
                     art = frames[named_frame(frames, name, f"p{page}{side}")]
                     draw_frame(pixels, w, h, art, x - art["left"], y - art["top"])
             if picture is not None:
-                draw_framed_picture(pixels, frame, frames[start + index + 9], picture, colors)
+                inset = frames[start + index + 9]
+                draw_framed_picture(pixels, frame, inset, picture, colors)
+                if instance == "-camera":
+                    face = f' data-inset="{inset["left"]},{inset["top"]},{inset["width"]},{inset["height"]}"'
             src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
             visible = "" if page == initial_group and index == 0 else ' display="none"'
             images.append(f'<image data-toy-frame="{group}"{face} x="{frame["left"]}" y="{frame["top"]}" '

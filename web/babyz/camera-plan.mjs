@@ -236,3 +236,20 @@ export function rgbOf(rgba) {
   }
   return rgb;
 }
+
+// Sprite_Pict::DrawPictureTo (0x6a3978) centres small photos at their original size. A larger one has room
+// for a three-pixel border and three more pixels of backing on each side.
+export function framePlace(width, height, innerWidth, innerHeight) {
+  let w = width, h = height;
+  if (w > innerWidth || h > innerHeight) {
+    const availableWidth = Math.max(0, innerWidth - 12), availableHeight = Math.max(0, innerHeight - 12);
+    if (availableHeight * w > availableWidth * h) {
+      h = Math.floor(h * availableWidth / w);
+      w = availableWidth;
+    } else {
+      w = Math.floor(w * availableHeight / h);
+      h = availableHeight;
+    }
+  }
+  return [Math.floor(innerWidth / 2) - Math.floor(w / 2), Math.floor(innerHeight / 2) - Math.floor(h / 2), w, h];
+}

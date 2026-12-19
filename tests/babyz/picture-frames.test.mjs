@@ -5,7 +5,7 @@
 // the closet goes back in with its record.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {bindNurseryToy, takeFromCloset} from "../../web/babyz/intercom.mjs";
+import {bindNurseryToy, putPhotoInFrame, takeFromCloset} from "../../web/babyz/intercom.mjs";
 
 const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1};
 // The groups the frames' elements hold, each frame 36 pixels square at the toy's origin, fewer mounting frames than the
@@ -128,6 +128,32 @@ function fromCloset(page, kind, clock) {
   assert.equal(takeFromCloset(page.doc, {toy: kind, pointer}, clock), true);
   return page.doc.getElementById(`attic-${kind}-closet-1`);
 }
+
+test("the camera puts a separate Red Picture Frame at the middle horizon plus 50 and keeps the photo on pickup", () => {
+  const records = new Map(), {clock, advance} = clockWith(keptIn(records)), page = attic();
+  const model = page.model("red-picture-frame");
+  const photo = {key: "babyz0.jxl", id: "a".repeat(64)};
+  const detail = {scene: page.scene, photo};
+  const template = {content: {querySelector: () => model}, after: view => model.ownerSVGElement.after(view)};
+  model.id = "attic-camera-frame";
+  page.scene.querySelector = ((original) => selector => selector === "template[data-camera-frame]"
+    ? template : original(selector))(page.scene.querySelector);
+  assert.ok(putPhotoInFrame(page.doc, detail, clock));
+  const copy = page.doc.getElementById("attic-camera-frame-closet-1");
+  const key = "babyz:Attic:toy:" + copy.id;
+  assert.deepEqual(JSON.parse(records.get(key)).photo, photo);
+  // The 36-pixel frame centred at (128, 230) is clipped inside the 240-pixel room.
+  assert.deepEqual(JSON.parse(records.get(key)).rect, [110, 204, 146, 240]);
+  copy.listeners.pointerdown({...HAND, clientX: 128, clientY: 222});
+  letGo(copy, [80, 150]);
+  advance();
+  advance();
+  assert.deepEqual(JSON.parse(records.get(key)).rect, [80, 150, 116, 186]);
+  assert.deepEqual(JSON.parse(records.get(key)).photo, photo);
+  assert.ok(putPhotoInFrame(page.doc, {...detail, photo: {...photo, key: "babyz1.jxl"}}, clock));
+  assert.ok(page.doc.getElementById("attic-camera-frame-closet-2"));
+  assert.deepEqual(JSON.parse(records.get("babyz:Attic:toys")).copies, [copy.id, "attic-camera-frame-closet-2"]);
+});
 
 test("a picture frame from the closet shows its mounting frames once in the hand and keeps the last", () => {
   const records = new Map();

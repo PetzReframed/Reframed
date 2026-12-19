@@ -203,6 +203,25 @@ def png_rgba(source: str) -> tuple[int, int, bytes]:
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the picture frames.")
 class InstalledPictureFrameTests(unittest.TestCase):
+    def test_camera_uses_the_red_frame_and_the_matching_inset_in_each_pose(self):
+        from tools.babyz.nursery_browser import movable_toy_view
+
+        game = Path(GAME_DIR)
+        exe = pefile.PE(str(game / "Babyz.exe"), fast_load=True)
+        base = exe.OPTIONAL_HEADER.ImageBase
+        try:
+            self.assertEqual(exe.get_string_at_rva(0x78a9e4 - base), rb"\Resource\Toyz\Red Picture Frame.toy")
+            # The camera halves the shell width, asks the room for the horizon and adds 50.
+            self.assertEqual(exe.get_data(0x5040e0 - base, 2), bytes.fromhex("d1f8"))
+            self.assertEqual(exe.get_data(0x50411e - base, 6), bytes.fromhex("ff527883c032"))
+        finally:
+            exe.close()
+        module = room_module(game, "Attic")
+        colors = indexed_bitmap(module.get("BMP", ROOMS["Attic"].backdrop))[3]
+        model = movable_toy_view(game, 1024, 768, colors, "Red Picture Frame", instance="-camera", center=(512, 384))
+        self.assertEqual(re.findall(r'data-inset="([^"]*)"', model),
+                         [f"79,{top},100,70" for top in (91, 91, 91, 91, 94, 97, 98, 97)])
+
     def test_picture_frame_code_of_babyz_exe(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
         base = exe.OPTIONAL_HEADER.ImageBase
