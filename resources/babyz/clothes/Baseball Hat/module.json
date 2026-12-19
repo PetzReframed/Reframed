@@ -1,0 +1,68 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Baseball Hat.clo",
+  "origin": "installation",
+  "size": 111002,
+  "sha256": "4eb695f8e34153cc53ac0aa43bdc5493ed27f2f3b5a692b072602fef828d3758",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 53248,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 57344,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 19552
+    },
+    "sha256": {
+      "pe/headers.bin": "62891e0d066299d1444f89ce7f3b97d2658ea0e49714c64cacc19b0189877cdc",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "7d38db8df38dfd529b6b61983cc9652591e02e3e6065639ed55498c5727b966a",
+      "pe/.data.bin": "bae9da5e2ba4898bac1f1a78974134bd976a4a8d02c6898faf897bdd94a50448",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "edc8c9833267a406791c39155228961395928f3cda11a074d872e3f9bc9239c6"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HAT_BASEBALL", "language": 1033, "codepage": 0, "rva": 33616, "size": 12153, "sha256": "31627d78701a9c805b395bc2a399d4e5823858f79b8e88f9cca07ab9f2780200", "kind": "lnz", "file": "lnz/CLOT_HAT_BASEBALL.clz"},
+    {"type": "FLH", "name": "CLOT_HAT_BASEBALL_AWAY", "language": 1033, "codepage": 0, "rva": 45776, "size": 212, "sha256": "e2ee0673cd1fd1405addc8875cf13541d1805e824329ea20788a29de488ea550", "kind": "filmstrips", "file": "filmstrips/CLOT_HAT_BASEBALL_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HAT_BASEBALL_AWAY", "language": 1033, "codepage": 0, "rva": 45992, "size": 5984, "sha256": "f69609d0a005fd63fab202b31c9246ffb2f3789846c037a77a96e193e1ecb90d", "kind": "filmstrips", "file": "filmstrips/CLOT_HAT_BASEBALL_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HAT_BASEBALL_AWAY.flh", "palette": "game"}, "picture": {"sha256": "effa87ceea465df7144f531f638ef05346de969efb861e897ce0f048cc8464e2", "size": 7062, "width": 44, "height": 136, "bits": 8, "head": "424d961b00000000000036040000280000002c0000008800000001000800000000006017000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HAT_BASEBALL", "language": 1033, "codepage": 0, "rva": 51976, "size": 67, "sha256": "50e06a630fd6f0962ac31caee1e758bc10e997c2010ef04485f4fad07025c057", "kind": "text", "file": "text/BEVENT_CLOT_HAT_BASEBALL.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HAT_BASEBALL", "language": 1033, "codepage": 0, "rva": 52048, "size": 66, "sha256": "b804c02f00634215c82892840ce9ae3962c18378c297a3ecb3fa4600885143d1", "kind": "text", "file": "text/SOUNDS_CLOT_HAT_BASEBALL.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 52120, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 52200, "size": 114, "sha256": "bcfb84ee9868cadf8f313c4e62271545a99714993fde7cd769a9a738c57fb231", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33536, "size": 76, "sha256": "6b57ed6c3737bd571def4c80e2444637d32606e34c115f473f773d3bf2f8c142", "kind": "load info", "file": "load info.json"}
+  ]
+}

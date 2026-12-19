@@ -1,0 +1,24 @@
+[Add Clothing] ; Bubble Pants Left Hip
+; kind: Shirt,Pant,Sock_FrontL,Sock_FrontR,Sock_BackL,Sock_BackR,Tail,Hat,Hat2,EarringL,EarringR,NoseThing,NoseThing2,Glasses
+Bubble1
+; textures                           isremapable    width height (optional)
+\art\autobuild\Soapbubwhite.bmp             1
+\art\autobuild\Soapbubwhite.bmp             0
+\art\autobuild\Soapbubblue.bmp              0
+end ; textures
+; petscale  ballscale  baseBallSize 
+  100        100        55           
+;bBall    offset    	color   outCol  fuzz  colGroup  outType  size  texture
+-66	0, 0, 0		  65     50      0     0         1       80   -1
+##
+0       25,   0,  -15     70      50     0     0         1       85    1
+0      -5,    20,  40     74      50     0     0         1       55    2
+0       35,   35, -50    125      50     0     0         1       65    2
+0       25,  -30,  25    161      50     0     0         1       50    1
+0       35,   25,  15    181      50     0     0         1       45    2
+0       0,   -45,  15    205      50     0     0         1       70    1
+end ; add balls
+;start end  fuzz  col  lfCol  rtCol sThck eThick fulloutline
+;0      1    0     160   -1     -1    100    97    1
+
+end ; linez

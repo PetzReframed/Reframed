@@ -1,0 +1,23 @@
+{
+  "template": "MENU",
+  "items": [
+    {"text": "Popup", "items": [
+      {"id": 20061, "text": "&Add Page to End"},
+      {"id": 20051, "text": "&Insert Page"},
+      {"id": 20052, "text": "&Delete this Page"},
+      {"id": 20053, "text": "&Move Page"},
+      {"id": 20062, "text": "C&hange Photo"},
+      {"id": 20054, "text": "&Export Photo to Disk"},
+      {"id": 0, "text": ""},
+      {"text": "&Navigation", "items": [
+        {"id": 20056, "text": "Goto &Previous Page"},
+        {"id": 20057, "text": "Goto Ne&xt Page"},
+        {"id": 0, "text": ""},
+        {"id": 20058, "text": "Goto &First Page"},
+        {"id": 20059, "text": "Goto &Last Page"}
+      ]},
+      {"id": 0, "text": ""},
+      {"id": 20055, "text": "&Close Baby Book"}
+    ]}
+  ]
+}

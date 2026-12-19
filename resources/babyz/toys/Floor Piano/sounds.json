@@ -1,0 +1,9 @@
+{
+ "PIANO1": {"file": "sounds/PIANO1.flac", "label": "piano1", "format": "PCM 16-bit, 22050 Hz, mono, 0.324 s", "lists": {"Toyz/Floor Piano.toy SOUNDS_PIANO_F1": [6]}},
+ "PIANO2": {"file": "sounds/PIANO2.flac", "label": "piano2", "format": "PCM 16-bit, 22050 Hz, mono, 0.647 s", "lists": {"Toyz/Floor Piano.toy SOUNDS_PIANO_F1": [5]}},
+ "PIANO3": {"file": "sounds/PIANO3.flac", "label": "piano3", "format": "PCM 16-bit, 22050 Hz, mono, 0.465 s", "lists": {"Toyz/Floor Piano.toy SOUNDS_PIANO_F1": [4]}},
+ "PIANO4": {"file": "sounds/PIANO4.flac", "label": "piano4", "format": "PCM 16-bit, 22050 Hz, mono, 0.647 s", "lists": {"Toyz/Floor Piano.toy SOUNDS_PIANO_F1": [3]}},
+ "PIANO5": {"file": "sounds/PIANO5.flac", "label": "piano5", "format": "PCM 16-bit, 22050 Hz, mono, 0.651 s", "lists": {"Toyz/Floor Piano.toy SOUNDS_PIANO_F1": [2]}},
+ "PIANO6": {"file": "sounds/PIANO6.flac", "label": "piano6", "format": "PCM 16-bit, 22050 Hz, mono, 0.677 s", "lists": {"Toyz/Floor Piano.toy SOUNDS_PIANO_F1": [1]}},
+ "PIANO7": {"file": "sounds/PIANO7.flac", "label": "piano7", "format": "PCM 16-bit, 22050 Hz, mono, 0.568 s", "lists": {"Toyz/Floor Piano.toy SOUNDS_PIANO_F1": [0]}}
+}

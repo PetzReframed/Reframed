@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Polka Jumper.clo",
+  "origin": "installation",
+  "size": 210106,
+  "sha256": "83a925205e36734c9be76f1c87d3c8cde651137b545ac62e7874519a91406573",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 122880,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 155648,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 159744,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 119000
+    },
+    "sha256": {
+      "pe/headers.bin": "48b9f55df0f062d5ac22fd5f3d8caa84148e3e9b7a61c5321e58add0e2c487c5",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "cc5c0b8174786b6f7145cd7427edd5cd333f7d550a5c3628e78de25229896d28",
+      "pe/.data.bin": "b9e067e757f9374ef00452912dd0cdc8a79a7329148e1de86150587934eb3eca",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "73651884910cf040c231dc112c4a454bfdda2d469cc6870bd823c8e5be2fa687"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_JUMPERPOLKA2", "language": 1033, "codepage": 0, "rva": 33712, "size": 2367, "sha256": "177a1283fd17f98fdce221af3efd409b8f7e49162c855227fb1dffd6c88073c1", "kind": "lnz", "file": "lnz/CLOT_JUMPERPOLKA2.clz"},
+    {"type": "FLH", "name": "CLOT_JUMPERPOLKA2", "language": 1033, "codepage": 0, "rva": 36080, "size": 412, "sha256": "334574e733272a1b01cdd33d58dbb13933c5db9be89de79cd12590f62ccaa060", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERPOLKA2.flh", "note": {"label": "Red Polka Jumper"}},
+    {"type": "FLH", "name": "CLOT_JUMPERPOLKA2_AWAY", "language": 1033, "codepage": 0, "rva": 36496, "size": 52, "sha256": "25e9d57329e35465ec4c1e5b0df64b10f0685a275b0b617de5c6cdf102e0eaf9", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERPOLKA2_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_JUMPERPOLKA2", "language": 1033, "codepage": 0, "rva": 36552, "size": 104788, "sha256": "3b7a3cde8f254d7ff2881d6d28795117afffe99ea01d87ce677d5e9f8ffdabed", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERPOLKA2.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERPOLKA2.flh", "palette": "game", "label": "Red Polka Jumper"}, "picture": {"sha256": "4292625f54ddfed0532b9fbd11b958b287bb8e061bf4fef1865e49008a6eb740", "size": 114062, "width": 116, "height": 974, "bits": 8, "head": "424d8ebd010000000000360400002800000074000000ce030000010008000000000058b9010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CLOT_JUMPERPOLKA2_AWAY", "language": 1033, "codepage": 0, "rva": 141344, "size": 10080, "sha256": "6be3978de063af35151fc5814891ccf83be5f52459f91db7bd5bbdd2e3002e47", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERPOLKA2_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERPOLKA2_AWAY.flh", "palette": "game"}, "picture": {"sha256": "8149894538cdef1ff1b537ea3f9abbe9d65a04019dc9b31c0ed7343937a6e98e", "size": 11158, "width": 80, "height": 126, "bits": 8, "head": "424d962b0000000000003604000028000000500000007e00000001000800000000006027000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_JUMPERPOLKA2", "language": 1033, "codepage": 0, "rva": 151424, "size": 55, "sha256": "7f8d68d9b1eb0288be01b02653ee75281ea4f0c958c9b51918e143e7e1e96fa8", "kind": "text", "file": "text/BEVENT_CLOT_JUMPERPOLKA2.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_JUMPERPOLKA2", "language": 1033, "codepage": 0, "rva": 151480, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_JUMPERPOLKA2.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 151552, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 151632, "size": 130, "sha256": "8e742edd7b2a528a908b524a69b2051cb5b9ef26847ae4e0a764fab0335d6686", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "42a8d91cd5d3261fd437ec49e79272986cf4433a5c1e39f88f71895331d54abc", "kind": "load info", "file": "load info.json"}
+  ]
+}

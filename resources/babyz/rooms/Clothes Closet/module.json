@@ -1,0 +1,95 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Area/Clothes Closet.env",
+  "origin": "installation",
+  "size": 1279676,
+  "sha256": "5a13a9c640f438336eda711d1192e3de84bc64b216de5db5434414d2ad2830f2",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 16384,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 20480,
+        "size": 40960,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 61440,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 65536,
+        "size": 1114112,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 1179648,
+        "size": 12288,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 1191936,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 65536,
+      "size": 1111768
+    },
+    "sha256": {
+      "pe/headers.bin": "474d9fd3637d6997865396c1322d26538af000c1197bf5a432078f8eeab0f7b2",
+      "pe/.text.bin": "44bd5b8f2752a8df3cd42c3e0f9c37cc92a3e5f2e687198f6d014a8779778032",
+      "pe/.rdata.bin": "64878edc67ea52b4e16329992e42a3c8c6be64a8602cdb8f8e6d88d8526c9528",
+      "pe/.data.bin": "b193c33696c21202a3487e149dd3688857b71204e131516b0b486d657351c0d0",
+      "pe/.reloc.bin": "714ee632535bf1e9f65c2c6b7ad0ad3333ce867ffe3ee6a722f2479ed2f1de5c",
+      "pe/debug.bin": "7428f617c1a92b2426cce53274dc344547d751fbb2a8d5ae9059e92edb836e5b"
+    }
+  },
+  "entries": [
+    {"type": "BMP", "name": "CLOTHESCLOSET", "language": 1033, "codepage": 0, "rva": 68432, "size": 787510, "sha256": "9210b291607c72094316e6c83ecd1a013499e4c2cabe67d057ed8941c9454363", "kind": "bitmaps", "file": "bitmaps/CLOTHESCLOSET.jxl", "picture": {"sha256": "9210b291607c72094316e6c83ecd1a013499e4c2cabe67d057ed8941c9454363", "size": 787510, "width": 1024, "height": 768, "bits": 8, "head": "424d36040c000000000036040000280000000004000000030000010008000000000000000c00120b0000120b00000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "BMP", "name": "ICON_CLOTHESCLOSET", "language": 1033, "codepage": 0, "rva": 855944, "size": 1776, "sha256": "48b6bcad94bcca3bda77b342c796d8f6aec0e671435f192445dcb6c7a4e4d133", "kind": "bitmaps", "file": "bitmaps/ICON_CLOTHESCLOSET.jxl", "picture": {"sha256": "48b6bcad94bcca3bda77b342c796d8f6aec0e671435f192445dcb6c7a4e4d133", "size": 1776, "width": 25, "height": 25, "bits": 8, "head": "424df00600000000000032040000280000001900000019000000010008000000000000000000120b0000120b0000ff000000ff000000", "palette": "72747ae474b7", "tail": "0000"}},
+    {"type": "FLH", "name": "CHANGEROOM_CLOTHESCLOS", "language": 1033, "codepage": 0, "rva": 857720, "size": 92, "sha256": "cf1ae098f3fa481f72e687e21c8ebe39f3a09e8504dffb618f82e50b88f9d836", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_CLOTHESCLOS.flh"},
+    {"type": "FLH", "name": "CHANGEROOM_CLOTHESCLOS_BOTTOM", "language": 1033, "codepage": 0, "rva": 857816, "size": 92, "sha256": "37fe29d33112708a52532f319ffa399325c7ec6edd34c7eeef1cc4d3f89a68fa", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_CLOTHESCLOS_BOTTOM.flh"},
+    {"type": "FLH", "name": "CHANGEROOM_CLOTHESCLOS_BUTTONS", "language": 1033, "codepage": 0, "rva": 857912, "size": 172, "sha256": "cfa6674c28f58b557da7c9d61956fa608ca606e18211e4342060f32f589e77c5", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_CLOTHESCLOS_BUTTONS.flh"},
+    {"type": "FLH", "name": "CHANGEROOM_DIAPERCLOS", "language": 1033, "codepage": 0, "rva": 858184, "size": 92, "sha256": "57a16d6bb61573dc4614c81c7b2b67855c898436d4a7416e2c49f93ce12cb7ed", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_DIAPERCLOS.flh"},
+    {"type": "FLH", "name": "CHANGEROOM_DIAPERCLOS_BUTTONS", "language": 1033, "codepage": 0, "rva": 858280, "size": 172, "sha256": "98a4b1daca8f3d756ce53ac0609f78d8322791170ecffb1b2a7c3b8985c5b87c", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_DIAPERCLOS_BUTTONS.flh"},
+    {"type": "FLH", "name": "CHANGEROOM_DIAPER_GENIE", "language": 1033, "codepage": 0, "rva": 858088, "size": 92, "sha256": "69a0756e193e73e211e7c7d3dfd7007d24ccdf13a342acbf24a41c5fbf27e2e0", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_DIAPER_GENIE.flh"},
+    {"type": "FLH", "name": "CHANGEROOM_MEDCAB", "language": 1033, "codepage": 0, "rva": 858456, "size": 172, "sha256": "d850a0007570e0d672e948755b11c99c37f7d79a95aaef1dec54aa75a00b8119", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_MEDCAB.flh"},
+    {"type": "FLH", "name": "CHANGEROOM_MEDCAB_BUTTONS", "language": 1033, "codepage": 0, "rva": 858632, "size": 172, "sha256": "a095c970c1f7a14085d1e490b99eb462b522ac4d001e2f9102bc49f8dd98c52a", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_MEDCAB_BUTTONS.flh"},
+    {"type": "FLH", "name": "CHANGEROOM_MIRROR", "language": 1033, "codepage": 0, "rva": 858808, "size": 52, "sha256": "a91c6118ad66f6dfa38bccf5fed6c942c93d280150885dfd9d7e1dedd3ad14e1", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_MIRROR.flh"},
+    {"type": "FLH", "name": "CHANGEROOM_MISCCLOS", "language": 1033, "codepage": 0, "rva": 858864, "size": 92, "sha256": "2ccf214f263cc6f3f9b73cca041e2d9d43f059bef53342641f2cb2b6ea5689a8", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_MISCCLOS.flh"},
+    {"type": "FLH", "name": "CHANGEROOM_MISCCLOS_BUTTONS", "language": 1033, "codepage": 0, "rva": 858960, "size": 172, "sha256": "2fdebd89ac0d01cdd65a61a8cb05438d03d4b086ed1cf926872c57786ee5bca1", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_MISCCLOS_BUTTONS.flh"},
+    {"type": "FLH", "name": "CHANGEROOM_SOCKS_CLOSET", "language": 1033, "codepage": 0, "rva": 859136, "size": 92, "sha256": "abb4734444e92fb542d5729a1388f3e1234357d2ea30ab09ff2993fa7f6b1381", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_SOCKS_CLOSET.flh"},
+    {"type": "FLM", "name": "CHANGEROOM_CLOTHESCLOS", "language": 1033, "codepage": 0, "rva": 859232, "size": 41288, "sha256": "1298d753599f966cfe3549cfac473feb5dd3aef46df348cd15ab1045fa947d40", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_CLOTHESCLOS.jxl", "note": {"frames": "filmstrips/CHANGEROOM_CLOTHESCLOS.flh", "palette": "game"}, "picture": {"sha256": "80b97886435c26bb4ac79385da80e454b5dbafc1b02dbdae92b3bd934dc4ae58", "size": 47478, "width": 320, "height": 145, "bits": 8, "head": "424d76b900000000000036040000280000004001000091000000010008000000000040b5000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CHANGEROOM_CLOTHESCLOS_BOTTOM", "language": 1033, "codepage": 0, "rva": 900520, "size": 49628, "sha256": "130074d2267a8c6987f4bad5c854a7d033664737e9709bcbc2df21e0ef549ac3", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_CLOTHESCLOS_BOTTOM.jxl", "note": {"frames": "filmstrips/CHANGEROOM_CLOTHESCLOS_BOTTOM.flh", "palette": "game"}, "picture": {"sha256": "be730fe3b6260fa16107ac860a50802128195cfcd74ed2d4faceff70beee0d75", "size": 55746, "width": 316, "height": 173, "bits": 8, "head": "424dc2d900000000000036040000280000003c010000ad00000001000800000000008cd5000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CHANGEROOM_CLOTHESCLOS_BUTTONS", "language": 1033, "codepage": 0, "rva": 950152, "size": 3264, "sha256": "e215f3837ac177d24a4e61ac260cae5ca56388a26929098937b0cc112087aec9", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_CLOTHESCLOS_BUTTONS.jxl", "note": {"frames": "filmstrips/CHANGEROOM_CLOTHESCLOS_BUTTONS.flh", "palette": "game"}, "picture": {"sha256": "fce6bed3b9f2da2efaf212b1957ec4e0cd5df223bbe532ec3ac11ff9ef8e19ef", "size": 4342, "width": 24, "height": 136, "bits": 8, "head": "424df610000000000000360400002800000018000000880000000100080000000000c00c000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CHANGEROOM_DIAPERCLOS", "language": 1033, "codepage": 0, "rva": 956680, "size": 13752, "sha256": "eb9b8c6ba9534d1eeace9f58b9b975f547132107b895fc90b61fe0d2480c089c", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_DIAPERCLOS.jxl", "note": {"frames": "filmstrips/CHANGEROOM_DIAPERCLOS.flh", "palette": "game"}, "picture": {"sha256": "3848298ffb70b5187fcc03e84207b0d6ac8f1e8ffe90be6bf74dc779cfb1b96e", "size": 17926, "width": 208, "height": 81, "bits": 8, "head": "424d06460000000000003604000028000000d0000000510000000100080000000000d041000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CHANGEROOM_DIAPERCLOS_BUTTONS", "language": 1033, "codepage": 0, "rva": 970432, "size": 3024, "sha256": "bc60d18fb0317063e2f21949decb7f7a088a76b38a4c1500ffb840e755cea500", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_DIAPERCLOS_BUTTONS.jxl", "note": {"frames": "filmstrips/CHANGEROOM_DIAPERCLOS_BUTTONS.flh", "palette": "game"}, "picture": {"sha256": "ae75fdc5809dca7c7d908f7afd9357db6a2bd80c97cd67e2d1d7ca1ac4827bcd", "size": 4102, "width": 28, "height": 108, "bits": 8, "head": "424d061000000000000036040000280000001c0000006c0000000100080000000000d00b000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CHANGEROOM_DIAPER_GENIE", "language": 1033, "codepage": 0, "rva": 953416, "size": 3264, "sha256": "6a8f90389ee561531c9b6ded9bcf29860bd6c0fe6b50a114b80d9e9f7ae98fd8", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_DIAPER_GENIE.jxl", "note": {"frames": "filmstrips/CHANGEROOM_DIAPER_GENIE.flh", "palette": "game"}, "picture": {"sha256": "48159fceebead5baae4ca8608a6a7aa44afd040147ec0fd417380cf7c64d4507", "size": 4438, "width": 48, "height": 70, "bits": 8, "head": "424d5611000000000000360400002800000030000000460000000100080000000000200d000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CHANGEROOM_MEDCAB", "language": 1033, "codepage": 0, "rva": 973456, "size": 38400, "sha256": "9cc453d9d11f1a2acec27818b58c5776771a1a0969574e5d4445a2ac8800f87f", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_MEDCAB.jxl", "note": {"frames": "filmstrips/CHANGEROOM_MEDCAB.flh", "palette": "game"}, "picture": {"sha256": "4d7df67fc17d055895f0e7a8a1f1baac4359fe2f3f1ea001e26cb942f19cb1e4", "size": 45622, "width": 256, "height": 174, "bits": 8, "head": "424d36b2000000000000360400002800000000010000ae000000010008000000000000ae000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CHANGEROOM_MEDCAB_BUTTONS", "language": 1033, "codepage": 0, "rva": 1011856, "size": 3248, "sha256": "7748ed8d8755f5697762db7285d61b49d16f63250cc434558ca48f836567398b", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_MEDCAB_BUTTONS.jxl", "note": {"frames": "filmstrips/CHANGEROOM_MEDCAB_BUTTONS.flh", "palette": "game"}, "picture": {"sha256": "aa096c79f9eab45f76b6f34a870758841c771fb0d4cada0397314044ad1de519", "size": 4326, "width": 28, "height": 116, "bits": 8, "head": "424de61000000000000036040000280000001c000000740000000100080000000000b00c000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CHANGEROOM_MIRROR", "language": 1033, "codepage": 0, "rva": 1015104, "size": 21960, "sha256": "bb7885c43884368097b05325b42f764160f6ff6b7c4be334f6641556bd514d88", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_MIRROR.jxl", "note": {"frames": "filmstrips/CHANGEROOM_MIRROR.flh", "palette": "game"}, "picture": {"sha256": "ce860f6f858041369600578a04eb67825b08d8f4cd6fabd1c34dcd5dae91dd30", "size": 23038, "width": 72, "height": 305, "bits": 8, "head": "424dfe59000000000000360400002800000048000000310100000100080000000000c855000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CHANGEROOM_MISCCLOS", "language": 1033, "codepage": 0, "rva": 1037064, "size": 62952, "sha256": "61586e4d8c1fe294395006e10936441093d3e74d236c6509a04cbdbc1030ed5f", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_MISCCLOS.jxl", "note": {"frames": "filmstrips/CHANGEROOM_MISCCLOS.flh", "palette": "game"}, "picture": {"sha256": "e6a17126944342f4ecc48552b600f99a10338645a61f9217e5de3bd81cf3e91d", "size": 66550, "width": 176, "height": 372, "bits": 8, "head": "424df6030100000000003604000028000000b0000000740100000100080000000000c0ff000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CHANGEROOM_MISCCLOS_BUTTONS", "language": 1033, "codepage": 0, "rva": 1100016, "size": 3024, "sha256": "710669e55c807008a23b017aef67c3eff9af1d29a7e726aaf7a0cf8f345a76c2", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_MISCCLOS_BUTTONS.jxl", "note": {"frames": "filmstrips/CHANGEROOM_MISCCLOS_BUTTONS.flh", "palette": "game"}, "picture": {"sha256": "6b845dfa6ab37611deb3270d48959bf2990f1623191eb412ce47aec129e4b02e", "size": 4102, "width": 28, "height": 108, "bits": 8, "head": "424d061000000000000036040000280000001c0000006c0000000100080000000000d00b000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CHANGEROOM_SOCKS_CLOSET", "language": 1033, "codepage": 0, "rva": 1103040, "size": 12024, "sha256": "1b56c5901ad232148de5135644a9802be6bb5030f7e3e0cb91265ea31f189a60", "kind": "filmstrips", "file": "filmstrips/CHANGEROOM_SOCKS_CLOSET.jxl", "note": {"frames": "filmstrips/CHANGEROOM_SOCKS_CLOSET.flh", "palette": "game"}, "picture": {"sha256": "e6a508074b8c704946dd29b3eb9c2959cd2d652778179951a83e996981d8c548", "size": 18142, "width": 316, "height": 54, "bits": 8, "head": "424dde4600000000000036040000280000003c010000360000000100080000000000a842000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "SRF", "name": "CLOTHESCLOSET", "language": 1033, "codepage": 0, "rva": 1115064, "size": 13324, "sha256": "663b7559209e0c05b13cc56cc0eaf5823996470d3ef14987fe842a2d8dbe8447", "kind": "surface maps", "file": "surface maps/CLOTHESCLOSET.json"},
+    {"type": "TXT", "name": "BEVENT_CLOTHESCLOSET", "language": 1033, "codepage": 0, "rva": 1128392, "size": 232, "sha256": "a54d234001df409943afd1a8b2e24b4d13a68f6582292c96afe8d5fc1403693e", "kind": "text", "file": "text/BEVENT_CLOTHESCLOSET.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_CLOTHESCLOSET", "language": 1033, "codepage": 0, "rva": 1128624, "size": 11265, "sha256": "a0680fd348886621693734c628ee09a54339efc5991d67aee905ef39dd6a21fa", "kind": "text", "file": "text/SOUNDS_AREA_CLOTHESCLOSET.txt"},
+    {"type": "TXT", "name": "SOUNDS_AREA_CLOTHESCLOSET_WINDOW", "language": 1033, "codepage": 0, "rva": 1139896, "size": 1279, "sha256": "3deed6b92e7170f34eb1c65c1926cd0a7af400ebaac87aebc45d568c38c2ed79", "kind": "text", "file": "text/SOUNDS_AREA_CLOTHESCLOSET_WINDOW.txt"},
+    {"type": "WAV", "name": "CLCL_WINDOWCLOSE", "language": 1033, "codepage": 0, "rva": 1141176, "size": 20026, "sha256": "f33fbf8c6fe6b1981e6feff1248e1ce997f39716abbaccdfdb0bf315e7ccce5f", "kind": "sounds", "file": "sounds/CLCL_WINDOWCLOSE.flac", "note": {"label": "clcl_windowclose"}, "sound": {"sha256": "f33fbf8c6fe6b1981e6feff1248e1ce997f39716abbaccdfdb0bf315e7ccce5f", "size": 20026, "head": "52494646324e000057415645666d742010000000010001002256000044ac000002001000646174610e4e0000"}},
+    {"type": "WAV", "name": "CLCL_WINDOWOPEN", "language": 1033, "codepage": 0, "rva": 1161208, "size": 15892, "sha256": "06a91dd83a546d0efea692ebaa905579f681e6d780bbe4dc73182a072e711a93", "kind": "sounds", "file": "sounds/CLCL_WINDOWOPEN.flac", "note": {"label": "clcl_windowopen"}, "sound": {"sha256": "06a91dd83a546d0efea692ebaa905579f681e6d780bbe4dc73182a072e711a93", "size": 15892, "head": "524946460c3e000057415645666d742010000000010001002256000044ac00000200100064617461e83d0000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 1177104, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 1177184, "size": 114, "sha256": "cbdc266b912433b94eccea0971f69e9127242ed87fa231d981dcf39145d9ad75", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 68352, "size": 76, "sha256": "5b5798aa21fca86e012ad9eea4ca21daf719b59830a3c9ee593796c1de96b1c3", "kind": "load info", "file": "load info.json"}
+  ]
+}

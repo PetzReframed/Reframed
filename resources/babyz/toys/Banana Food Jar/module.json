@@ -1,0 +1,83 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Banana Food Jar.toy",
+  "origin": "installation",
+  "size": 510289,
+  "sha256": "d3ae404dc6ce6555e15b075d771c91775d1eb0374be5b85a79b0d9f66b5239e7",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 417792,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 454656,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 458752,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 416704
+    },
+    "sha256": {
+      "pe/headers.bin": "5f0f118e819914b4dd915bbf2ae75599eaea33b99934eab8faf519c687f5ce12",
+      "pe/.text.bin": "78456f4e5b836f4f0ffa3d7db15731491b8d4892c08554d36110e1c475c19f69",
+      "pe/.rdata.bin": "df5084d89520fe79904bcf8c07134e06ab29f5ad1450e1e48d6ee8a0cbf2571f",
+      "pe/.data.bin": "44fd49a7c9aebc53e7cef398a025cc6c1b030928a068104fb476e5dfa7a42ec2",
+      "pe/.reloc.bin": "e5a9a33311ff584c7ceaa46c58ac020f417e838bcbdcdff8bd6de7a5c6c2e2e3",
+      "pe/debug.bin": "e2484e84c2d7e8c27d7c1db919eafc4e7aa0e038fca81addba75d02d2dc88fd9"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "JAR_X1", "language": 1033, "codepage": 0, "rva": 38640, "size": 5612, "sha256": "14b5c3f9df379936ae5e9b055abed1677e7be648b3ca25a5d14004fbcb426449", "kind": "filmstrips", "file": "filmstrips/JAR_X1.flh", "note": {"label": "Banana Food Jar"}},
+    {"type": "FLH", "name": "JAR_X1_AWAY", "language": 1033, "codepage": 0, "rva": 44256, "size": 172, "sha256": "74e5ae28091aa5469ef25d2edb5700acc526fe7e0e8a1ce20f6f5505ac3f300f", "kind": "filmstrips", "file": "filmstrips/JAR_X1_AWAY.flh"},
+    {"type": "FLM", "name": "JAR_X1", "language": 1033, "codepage": 0, "rva": 44432, "size": 299640, "sha256": "d29330c179af7008409364a63959d4b38311be9a932085a73eaf21f4934b50fe", "kind": "filmstrips", "file": "filmstrips/JAR_X1.jxl", "note": {"frames": "filmstrips/JAR_X1.flh", "palette": "game", "label": "Banana Food Jar"}, "picture": {"sha256": "82c9a12af97a2d0300418f4c4337fb5e763dd3634a59942f00ad1bcbbd587c78", "size": 300718, "width": 44, "height": 6810, "bits": 8, "head": "424dae9604000000000036040000280000002c0000009a1a000001000800000000007892040000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "JAR_X1_AWAY", "language": 1033, "codepage": 0, "rva": 344072, "size": 2720, "sha256": "7df868c65a4c0ff4a0e304d57799fa4b7300077c21eb004da93a5a1e3e0d4c0c", "kind": "filmstrips", "file": "filmstrips/JAR_X1_AWAY.jxl", "note": {"frames": "filmstrips/JAR_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "ac3bd42cba1187bb11ef9466b35f1e1b8c394ac86e49d894d2e5c846c7d56999", "size": 4018, "width": 28, "height": 105, "bits": 8, "head": "424db20f00000000000036040000280000001c0000006900000001000800000000007c0b000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_JAR_X1", "language": 1033, "codepage": 0, "rva": 346792, "size": 93, "sha256": "52ed9662d21fb9da4e39d13bed591528425997eefd6060eb2f8c4b3e73e108a1", "kind": "text", "file": "text/BEVENT_JAR_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_JAR_X1", "language": 1033, "codepage": 0, "rva": 346888, "size": 250, "sha256": "39282510ee2cbc18ddbe617603405dc1f7b6222f7e0afc49b12db1e19fc6a3bb", "kind": "text", "file": "text/SOUNDS_JAR_X1.txt"},
+    {"type": "TXT", "name": "VOICEREC_JAR_X1", "language": 1033, "codepage": 0, "rva": 347144, "size": 981, "sha256": "462599f102202342a4c732e0ea5d6a1ceba3f3f4f475e55fadfe6e72c3e79dbb", "kind": "text", "file": "text/VOICEREC_JAR_X1.txt"},
+    {"type": "WAV", "name": "JAR1DROP1", "language": 1033, "codepage": 0, "rva": 348128, "size": 10804, "sha256": "595f20bbc34885d1c38198081a16017003ea6b0313d8fb4476134014dc257c07", "kind": "sounds", "file": "sounds/JAR1DROP1.flac", "note": {"label": "jar1drop1"}, "sound": {"sha256": "595f20bbc34885d1c38198081a16017003ea6b0313d8fb4476134014dc257c07", "size": 10804, "head": "524946462c2a000057415645666d742010000000010001002256000044ac00000200100064617461082a0000"}},
+    {"type": "WAV", "name": "JAR1DROP2", "language": 1033, "codepage": 0, "rva": 358936, "size": 7934, "sha256": "04125fdcecc4e339f141bb34f2d2d409015afddcaf76f1506347524d2f396ce7", "kind": "sounds", "file": "sounds/JAR1DROP2.flac", "note": {"label": "jar1drop2"}, "sound": {"sha256": "04125fdcecc4e339f141bb34f2d2d409015afddcaf76f1506347524d2f396ce7", "size": 7934, "head": "52494646f61e000057415645666d742010000000010001002256000044ac00000200100064617461d21e0000"}},
+    {"type": "WAV", "name": "JAR1DROP3", "language": 1033, "codepage": 0, "rva": 366872, "size": 15658, "sha256": "9c6f3017b780cfe1d1666950310bd352bf8864f570eb677de4e661bd396318bd", "kind": "sounds", "file": "sounds/JAR1DROP3.flac", "note": {"label": "jar1drop3"}, "sound": {"sha256": "9c6f3017b780cfe1d1666950310bd352bf8864f570eb677de4e661bd396318bd", "size": 15658, "head": "52494646223d000057415645666d742010000000010001002256000044ac00000200100064617461fe3c0000"}},
+    {"type": "WAV", "name": "JAR1DROP4", "language": 1033, "codepage": 0, "rva": 382536, "size": 5644, "sha256": "6f3e0a8da3d77a91828995e1f92b8b9d1852612824dd8904d0079c8cfb4a277d", "kind": "sounds", "file": "sounds/JAR1DROP4.flac", "note": {"label": "jar1drop4"}, "sound": {"sha256": "6f3e0a8da3d77a91828995e1f92b8b9d1852612824dd8904d0079c8cfb4a277d", "size": 5644, "head": "524946460416000057415645666d742010000000010001002256000044ac00000200100064617461e0150000"}},
+    {"type": "WAV", "name": "JAR1DROP5", "language": 1033, "codepage": 0, "rva": 388184, "size": 5782, "sha256": "784ceaee33f3acfd5fd1d7f22832ded2e301c4b9c6309759fd2e3d29e48f2886", "kind": "sounds", "file": "sounds/JAR1DROP5.flac", "note": {"label": "jar1drop5"}, "sound": {"sha256": "784ceaee33f3acfd5fd1d7f22832ded2e301c4b9c6309759fd2e3d29e48f2886", "size": 5782, "head": "524946468e16000057415645666d742010000000010001002256000044ac000002001000646174616a160000"}},
+    {"type": "WAV", "name": "JAR1DROP6", "language": 1033, "codepage": 0, "rva": 393968, "size": 10804, "sha256": "595f20bbc34885d1c38198081a16017003ea6b0313d8fb4476134014dc257c07", "kind": "sounds", "file": "sounds/JAR1DROP6.flac", "note": {"label": "jar1drop6"}, "sound": {"sha256": "595f20bbc34885d1c38198081a16017003ea6b0313d8fb4476134014dc257c07", "size": 10804, "head": "524946462c2a000057415645666d742010000000010001002256000044ac00000200100064617461082a0000"}},
+    {"type": "WAV", "name": "JAR1PICK1", "language": 1033, "codepage": 0, "rva": 404776, "size": 5130, "sha256": "bd77f605f53ed3020286e4e82572dde487df8ea826337b5443e65a5f6f7a3f53", "kind": "sounds", "file": "sounds/JAR1PICK1.flac", "note": {"label": "jar1pick1"}, "sound": {"sha256": "bd77f605f53ed3020286e4e82572dde487df8ea826337b5443e65a5f6f7a3f53", "size": 5130, "head": "524946460214000057415645666d742010000000010001002256000044ac00000200100064617461de130000"}},
+    {"type": "WAV", "name": "JAR1PICK2", "language": 1033, "codepage": 0, "rva": 409912, "size": 9268, "sha256": "743beb3222c4683fa8a5077bbf4b4c058ea19a5f46a02bbb2ab90a0597edfc24", "kind": "sounds", "file": "sounds/JAR1PICK2.flac", "note": {"label": "jar1pick2"}, "sound": {"sha256": "743beb3222c4683fa8a5077bbf4b4c058ea19a5f46a02bbb2ab90a0597edfc24", "size": 9268, "head": "524946462c24000057415645666d742010000000010001002256000044ac0000020010006461746108240000"}},
+    {"type": "WAV", "name": "JAR1PICK3", "language": 1033, "codepage": 0, "rva": 419184, "size": 4810, "sha256": "d6cd0d8e3665ba368d149b2e9398ddf15e4805ac96ddfd776885e7c5c5ceecab", "kind": "sounds", "file": "sounds/JAR1PICK3.flac", "note": {"label": "jar1pick3"}, "sound": {"sha256": "d6cd0d8e3665ba368d149b2e9398ddf15e4805ac96ddfd776885e7c5c5ceecab", "size": 4810, "head": "52494646c212000057415645666d742010000000010001002256000044ac000002001000646174619e120000"}},
+    {"type": "WAV", "name": "JAR1PICK4", "language": 1033, "codepage": 0, "rva": 424000, "size": 4764, "sha256": "f2fc1ed7e1b0ba43dc2e8cc1212785a35f1f2373026832950112daaf50f90ae8", "kind": "sounds", "file": "sounds/JAR1PICK4.flac", "note": {"label": "jar1pick4"}, "sound": {"sha256": "f2fc1ed7e1b0ba43dc2e8cc1212785a35f1f2373026832950112daaf50f90ae8", "size": 4764, "head": "524946469412000057415645666d742010000000010001002256000044ac0000020010006461746170120000"}},
+    {"type": "WAV", "name": "JX1_SQUISH1", "language": 1033, "codepage": 0, "rva": 428768, "size": 12086, "sha256": "860a3278329433bfcbaa1c132dd9435172d2f78d0fd6e4f896a003e347db3922", "kind": "sounds", "file": "sounds/JX1_SQUISH1.flac", "note": {"label": "jx1_squish1", "shipped": {"riffSize": 12077}, "wavSha256": "bb0e60018187f4078539ca8478db0fd9c3f459f6c913807f555992794f4ae5fb"}, "sound": {"sha256": "bb0e60018187f4078539ca8478db0fd9c3f459f6c913807f555992794f4ae5fb", "size": 12086, "head": "524946462e2f000057415645666d7420100000000100010022560000225600000100080064617461092f0000", "tail": "00"}},
+    {"type": "WAV", "name": "JX1_SQUISH2", "language": 1033, "codepage": 0, "rva": 440856, "size": 8032, "sha256": "7e6769f33e88aacde9dbe745d03e9dec5ab6151088994fc81c10e7944f2e9b6b", "kind": "sounds", "file": "sounds/JX1_SQUISH2.flac", "note": {"label": "jx1_squish2", "shipped": {"riffSize": 8023}, "wavSha256": "e4d2926da6423186f47c8c9c93289f4c5a272505bdcdfe4995a620e337d34a2d"}, "sound": {"sha256": "e4d2926da6423186f47c8c9c93289f4c5a272505bdcdfe4995a620e337d34a2d", "size": 8032, "head": "52494646581f000057415645666d7420100000000100010022560000225600000100080064617461331f0000", "tail": "00"}},
+    {"type": "WAV", "name": "JX1_SQUISH3", "language": 1033, "codepage": 0, "rva": 448888, "size": 4492, "sha256": "754d9fb42fed3d71e22d5c15ed275be259ddf06cf1a69db750c90ec35e0e1aa3", "kind": "sounds", "file": "sounds/JX1_SQUISH3.flac", "note": {"label": "jx1_squish3"}, "sound": {"sha256": "754d9fb42fed3d71e22d5c15ed275be259ddf06cf1a69db750c90ec35e0e1aa3", "size": 4492, "head": "524946468411000057415645666d74201000000001000100112b0000112b0000010008006461746160110000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 453384, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 453464, "size": 104, "sha256": "ccc077a7caa68a773db677228e6bcea7add2fca84320d8fb32dec8a22a016bc3", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38560, "size": 76, "sha256": "7d47a517b3e5ecaf68e406c5cd07010f4b13fd368260d48d593b31f83e572d36", "kind": "load info", "file": "load info.json"}
+  ]
+}

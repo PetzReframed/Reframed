@@ -1,0 +1,22 @@
+[Flat Clothing] ; Ameoba Onesie		
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Onesie
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\PolkaBlue.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;(shirt short sleeve)
+4      	65     106     1      1       1         0       0
+10      65     53     1     -1       1         0       0
+11      65     53     1     -1       1         0       0
+30      65     106     1      0       1         0       0
+31      65     106     1     -2       1         0       0
+94      65     53     1     -1       1         0       0
+95      65     53     1     -1       1         0       0
+;diaper
+66      65     106     1      0       1         0       0
+67      65     106     1      0       1         0       0
+70      65     53     1     -1       1         0       0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

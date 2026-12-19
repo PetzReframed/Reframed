@@ -1,0 +1,70 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Blue Polka Onesie.clo",
+  "origin": "installation",
+  "size": 173315,
+  "sha256": "140685a66b14e1f5c50f7be492436fcdc1f07e84b7df11ef7e75a1c986de32bb",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 86016,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 82408
+    },
+    "sha256": {
+      "pe/headers.bin": "60b43a79e2c755c38b574e411d956271a4147ff7879e673f4cf869f59f6dc6d0",
+      "pe/.text.bin": "6668e260b086979a495cd30731d7ffcc9a6a76fa948544f4d5c57d73cb0cf00b",
+      "pe/.rdata.bin": "04bb63127f77114c92bc905c4f7d9179c08f05bb3b42769d67f5f5ca2526a7e6",
+      "pe/.data.bin": "4d8b72657cf45eca75bb7127507e337df96a66c7445122329d18972cfe9eac4b",
+      "pe/.reloc.bin": "deff6a45bff5774e3e3557588d870adf4fbd2f7dd3151bf3078025d6199b2c9e",
+      "pe/debug.bin": "98e28778bebb1d0614951d7a6f04d7e8ae18afbf5ecb3ca374383497a4a942d1"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_ONESIEPOLKABLUE", "language": 1033, "codepage": 0, "rva": 33728, "size": 1063, "sha256": "f8428eff1936f54f8ac4db059a279968acba4a9194920d0a665ec14ff4a628c1", "kind": "lnz", "file": "lnz/CLOT_ONESIEPOLKABLUE.clz"},
+    {"type": "FLH", "name": "CLOT_ONESIEPOLKABLUE", "language": 1033, "codepage": 0, "rva": 34792, "size": 412, "sha256": "81ba5f6313dc711f7b8996d802949fc1a06947c3e7ba55bdc34ffea7dcff9675", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEPOLKABLUE.flh", "note": {"label": "Blue Polka Onesie"}},
+    {"type": "FLH", "name": "CLOT_ONESIEPOLKABLUE_AWAY", "language": 1033, "codepage": 0, "rva": 35208, "size": 52, "sha256": "29d5f3842f9aeb018fcfb2e71ba9ee13c02fe3b9f8cd859454fe965b1dde90e1", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEPOLKABLUE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_ONESIEPOLKABLUE", "language": 1033, "codepage": 0, "rva": 35264, "size": 72688, "sha256": "dc99bbdfb3b7c744b6645abe1ed5b344ec49fca7876cba6a0d3df74c1f57bc13", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEPOLKABLUE.jxl", "note": {"frames": "filmstrips/CLOT_ONESIEPOLKABLUE.flh", "palette": "game", "label": "Blue Polka Onesie"}, "picture": {"sha256": "beda588fedb8780ee64712ac8477445ec8871de807d7309ebf8d2eab1f1a1737", "size": 79594, "width": 108, "height": 727, "bits": 8, "head": "424dea3601000000000036040000280000006c000000d70200000100080000000000b432010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CLOT_ONESIEPOLKABLUE_AWAY", "language": 1033, "codepage": 0, "rva": 107952, "size": 6868, "sha256": "5e6bd4d7e93c2c285fb85f8187fca763a7f44e75472941c3680be7fd81fcb179", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEPOLKABLUE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_ONESIEPOLKABLUE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "c9aee7819e39ce71a90c071eba353c55f940312c7c394da28e261a612644379f", "size": 7946, "width": 68, "height": 101, "bits": 8, "head": "424d0a1f000000000000360400002800000044000000650000000100080000000000d41a000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_ONESIEPOLKABLUE", "language": 1033, "codepage": 0, "rva": 114824, "size": 56, "sha256": "ab3ea3e7052e732c70682472909cd2f9fcf30208093c8590cb888edab6f4425b", "kind": "text", "file": "text/BEVENT_CLOT_ONESIEPOLKABLUE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_ONESIEPOLKABLUE", "language": 1033, "codepage": 0, "rva": 114880, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_ONESIEPOLKABLUE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 114952, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 115032, "size": 140, "sha256": "e2d91900ec4fada8cd68ac1f4a64840f07f559b4ff5bd183cb5a1977ab320535", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33648, "size": 76, "sha256": "b07996987e2a832eecb88994250e8c7968091e082ffe6e27d05a293362242875", "kind": "load info", "file": "load info.json"}
+  ]
+}

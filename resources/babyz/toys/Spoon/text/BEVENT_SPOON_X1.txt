@@ -1,0 +1,1 @@
+You can scoop food from bowls and jars with the Spoon.	X	0	0	0	0	-1	-1	-1	-1	-1	-1	0	1	70	0

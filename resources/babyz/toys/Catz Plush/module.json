@@ -1,0 +1,76 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Catz Plush.toy",
+  "origin": "installation",
+  "size": 483064,
+  "sha256": "da2a1ac249ccef098a132a3a3085fc3dbcf0e4c63f48e5c68d02fcd68901f04c",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 389120,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 425984,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 430080,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 385808
+    },
+    "sha256": {
+      "pe/headers.bin": "7716558728c4f6a7bd64287e2ab7c48d8bc6bfb65d0d8fa2253a24e29a0d185f",
+      "pe/.text.bin": "27f15410577c363152a744e0400ec1f9a6af2fe458ce77d0996f8ba4f25f302e",
+      "pe/.rdata.bin": "9c31019e1e4782c35475dce5843f1f056fe55a70b9e907cb5ae7693a2a3d0b4c",
+      "pe/.data.bin": "307175f89375d9e70f368f59f842b428fe212232efd3a578fdff84687b87ab13",
+      "pe/.reloc.bin": "f569067f6cea8dd52967a9f22e90d61b4692b7061f87ac8af70e5703e1214e58",
+      "pe/debug.bin": "ecc9a9b32a518a99850acde0b3de07c73ad675044ff6d5c91476f46ed20ab90b"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "CHEW_C1", "language": 1033, "codepage": 0, "rva": 38160, "size": 1452, "sha256": "6cdd12d5c73fdf7632a5a25f88b1be4a04a34569dbecdcdb06527eff7f7cd349", "kind": "filmstrips", "file": "filmstrips/CHEW_C1.flh", "note": {"label": "Catz Plush"}},
+    {"type": "FLH", "name": "CHEW_C1_AWAY", "language": 1033, "codepage": 0, "rva": 39616, "size": 212, "sha256": "85469e2651d8f08931a4dd07696abcec3d0f2d647008140d8862cc07541509bf", "kind": "filmstrips", "file": "filmstrips/CHEW_C1_AWAY.flh"},
+    {"type": "FLM", "name": "CHEW_C1", "language": 1033, "codepage": 0, "rva": 39832, "size": 241500, "sha256": "3d4e67e45077bb1c0696206e6d9084e709fd796ad73150c8ac0b2b8e33218f09", "kind": "filmstrips", "file": "filmstrips/CHEW_C1.jxl", "note": {"frames": "filmstrips/CHEW_C1.flh", "palette": "game", "label": "Catz Plush"}, "picture": {"sha256": "2834c63981101a10a97262f7f8b149ced5794255d55886fa763d45a8e72ba796", "size": 245478, "width": 80, "height": 3055, "bits": 8, "head": "424de6be030000000000360400002800000050000000ef0b00000100080000000000b0ba030000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CHEW_C1_AWAY", "language": 1033, "codepage": 0, "rva": 281336, "size": 9020, "sha256": "dc0a96a1b25906e525b0ae38934785eda4de7d11c26fccc18f8114e8e78ab3e2", "kind": "filmstrips", "file": "filmstrips/CHEW_C1_AWAY.jxl", "note": {"frames": "filmstrips/CHEW_C1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "777736eb81ac3ab4c68677d684ea840aabf24376237fc4eb0edd137a767ea642", "size": 10098, "width": 44, "height": 205, "bits": 8, "head": "424d722700000000000036040000280000002c000000cd00000001000800000000003c23000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CHEW_C1", "language": 1033, "codepage": 0, "rva": 290360, "size": 113, "sha256": "8250129762d212987147c74b9ce7051cfb517d6af9f07c90964c13b6abe8006e", "kind": "text", "file": "text/BEVENT_CHEW_C1.txt"},
+    {"type": "TXT", "name": "SOUNDS_CHEW_C1", "language": 1033, "codepage": 0, "rva": 290480, "size": 136, "sha256": "740dc2631d2203aa1c83ae324049e675b2218012e1e6238100325183700c2443", "kind": "text", "file": "text/SOUNDS_CHEW_C1.txt"},
+    {"type": "TXT", "name": "VOICEREC_CHEW_C1", "language": 1033, "codepage": 0, "rva": 290616, "size": 988, "sha256": "269b4d6c32b79d1f9a5a68f4e2e1c73e3d91eeb13e20833030b771b000facf0f", "kind": "text", "file": "text/VOICEREC_CHEW_C1.txt"},
+    {"type": "WAV", "name": "CATBOWL1", "language": 1033, "codepage": 0, "rva": 291608, "size": 22760, "sha256": "eda6bd52ccc1835e265e2c6bac99b7154e590613442cadebe972431f1f04694c", "kind": "sounds", "file": "sounds/CATBOWL1.wav", "note": {"label": "CatBowl1"}},
+    {"type": "WAV", "name": "CATBOWL2", "language": 1033, "codepage": 0, "rva": 314368, "size": 21692, "sha256": "bb947f2b1aad7b96533a9ef581478d7e179f909390b95c97f6b97a4bc9268f14", "kind": "sounds", "file": "sounds/CATBOWL2.wav", "note": {"label": "CatBowl2"}},
+    {"type": "WAV", "name": "CATBOWL3", "language": 1033, "codepage": 0, "rva": 336064, "size": 15572, "sha256": "8ee847d58d3f5b30e876543f4282714f00e02ff51d9ce6e4439a022cad2159be", "kind": "sounds", "file": "sounds/CATBOWL3.wav", "note": {"label": "CatBowl3"}},
+    {"type": "WAV", "name": "CATBRUS1", "language": 1033, "codepage": 0, "rva": 351640, "size": 13938, "sha256": "d3ec912a578400f4e0e6a0679e6e11393160eb146a5660fabaffc9ad996afb84", "kind": "sounds", "file": "sounds/CATBRUS1.wav", "note": {"label": "CatBrus1"}},
+    {"type": "WAV", "name": "CATMOUSE1", "language": 1033, "codepage": 0, "rva": 365584, "size": 33900, "sha256": "bf31dca28e8176d4d1b48a90c1e60d1337b1474029c265ede6094c7e3585b251", "kind": "sounds", "file": "sounds/CATMOUSE1.wav", "note": {"label": "CatMouse1"}},
+    {"type": "WAV", "name": "CATMOUSE2", "language": 1033, "codepage": 0, "rva": 399488, "size": 23016, "sha256": "756b73b9606f9175eee21d3e941ea5a2a89afe247cc6f1d31190d1bd2fc6e8ba", "kind": "sounds", "file": "sounds/CATMOUSE2.wav", "note": {"label": "CatMouse2"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 422504, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 422584, "size": 86, "sha256": "c310417d54bf555a38572f601c5576712ff9f7c4a461623991c6c28840a01426", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 38080, "size": 76, "sha256": "e1eda1f19a56bce17366a4a566dfdd28716da1960921fa64e87f96a380c38ea8", "kind": "load info", "file": "load info.json"}
+  ]
+}

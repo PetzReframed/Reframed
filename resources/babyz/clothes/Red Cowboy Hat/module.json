@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Cowboy Hat.clo",
+  "origin": "installation",
+  "size": 102836,
+  "sha256": "841b475b1a456279c795d66a5d571d11c5dbba03034cce07a76c3e4639198fce",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 9720
+    },
+    "sha256": {
+      "pe/headers.bin": "c47f21034147d0de634bafb9152cc62cff1b76b65ae1809dc4b61dc7ee55367d",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "82589ac27ad5b387163a6678b389b0f7dae01242095628bf7cdd71be1682a3ed",
+      "pe/.data.bin": "322e411f9a96965a5201a8f97ab58603cdfc23cb37a5caec5dbeed0f2964f058",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "8688cc02f54bc32cc53eac1025473aca0139749bc052cde3df3e320aab6781de"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATCOWBOY_RED", "language": 1033, "codepage": 0, "rva": 33616, "size": 4262, "sha256": "1ff2dc8912ab99afdf1d369ecade0ce860d806bcdf7b211187186de3ef4cdc73", "kind": "lnz", "file": "lnz/CLOT_HATCOWBOY_RED.clz"},
+    {"type": "FLH", "name": "CLOT_HATCOWBOY_RED_AWAY", "language": 1033, "codepage": 0, "rva": 37880, "size": 132, "sha256": "1b0e71fb799c96d461bdb4edcc6b6dfe402ec171006bcefa9c6615670a6fd1c1", "kind": "filmstrips", "file": "filmstrips/CLOT_HATCOWBOY_RED_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HATCOWBOY_RED_AWAY", "language": 1033, "codepage": 0, "rva": 38016, "size": 4136, "sha256": "05e9757b02a946e23067f2ddc8a43344425c5e9d1b910e87088c8e0e567a1b16", "kind": "filmstrips", "file": "filmstrips/CLOT_HATCOWBOY_RED_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HATCOWBOY_RED_AWAY.flh", "palette": "game"}, "picture": {"sha256": "0d3db56fb68d05aa0d33a55494fd60feee956a47f4315c54452e379a6c4878f3", "size": 5214, "width": 44, "height": 94, "bits": 8, "head": "424d5e1400000000000036040000280000002c0000005e00000001000800000000002810000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATCOWBOY_RED", "language": 1033, "codepage": 0, "rva": 42152, "size": 53, "sha256": "6ce61a56732871576eb1f6c59966c0954f0bd301f82c85a4cb5c132c6606dfa0", "kind": "text", "file": "text/BEVENT_CLOT_HATCOWBOY_RED.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATCOWBOY_RED", "language": 1033, "codepage": 0, "rva": 42208, "size": 67, "sha256": "b2d07def41b2e29e15dd2599bd08b973af86a7933321cab4792e3bdf44710713", "kind": "text", "file": "text/SOUNDS_CLOT_HATCOWBOY_RED.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 42280, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 42360, "size": 124, "sha256": "9f9bb959d4acc13cdce5e9c19dd724853657edca6848607aa092f8c5e22d6ddb", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33536, "size": 76, "sha256": "a02256c22443b806509d6697b2e5060a5619ebf1ae5eb95c41e1ae42fa0dcda0", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,4 @@
+{
+ "SCRATCHYRECORD01": {"file": "sounds/SCRATCHYRECORD01.wav", "label": "scratchyrecord01", "format": "IMA ADPCM, 22050 Hz, mono, 2.224 s", "lists": {"Toyz/Record Player.toy SOUNDS_RECORD_PLAYER_X1": [0]}},
+ "SCRATCHYRECORD02": {"file": "sounds/SCRATCHYRECORD02.wav", "label": "scratchyrecord02", "format": "IMA ADPCM, 22050 Hz, mono, 2.009 s", "lists": {"Toyz/Record Player.toy SOUNDS_RECORD_PLAYER_X1": [1]}}
+}

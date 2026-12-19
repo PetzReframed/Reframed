@@ -1,0 +1,80 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/BathTub.toy",
+  "origin": "installation",
+  "size": 2265257,
+  "sha256": "6b1db303f9fe1a7715cea8f806d886155f597e74d704ea7efe6ac02d602dc9ac",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 16384,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 20480,
+        "size": 24576,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 49152,
+        "size": 2138112,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 2187264,
+        "size": 12288,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 2199552,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 49152,
+      "size": 2134392
+    },
+    "sha256": {
+      "pe/headers.bin": "a33f9ff4ec586eba72d2f2afb3969d66bc014f0183f84a04f7932e3c3629a3c0",
+      "pe/.text.bin": "0366cfcbccd725cf401a3b7cdb8d2bc5fffbd835015addfbcd09024f77570971",
+      "pe/.rdata.bin": "ca664c33e8662480745655ee2fb2bf25181bd421c5427631f0a78db9fa9602a4",
+      "pe/.data.bin": "64efcbacf996ee5900dc70d240d752aa0f8a646b03ea84e3415420fe90762816",
+      "pe/.reloc.bin": "5fff0363543708ecac9080fafb74e64acc5a68f61f2322e3995233c3fa0fa1d2",
+      "pe/debug.bin": "eb1b7e61666189666d230a73bcb7349415c992f5b235c43c98f1b9511400adc5"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "BATHTUB_X1_BACK", "language": 1033, "codepage": 0, "rva": 50752, "size": 52, "sha256": "9370636e7e10d7a707be5b3f719b119f110ec89d692ab56462b013fa3ec1259e", "kind": "filmstrips", "file": "filmstrips/BATHTUB_X1_BACK.flh"},
+    {"type": "FLH", "name": "BATHTUB_X1_FRONT", "language": 1033, "codepage": 0, "rva": 50808, "size": 2692, "sha256": "085ec09884922abde9e5ddc09db775e8be2856f454cf7afdeca8a8ca7a2770e7", "kind": "filmstrips", "file": "filmstrips/BATHTUB_X1_FRONT.flh"},
+    {"type": "FLH", "name": "BUBBLESUIT", "language": 1033, "codepage": 0, "rva": 53504, "size": 11652, "sha256": "9f7b50af53547ab3d3fa0904b8c44947a30d8e23f5c0b67465a1797b003824f0", "kind": "filmstrips", "file": "filmstrips/BUBBLESUIT.flh"},
+    {"type": "FLM", "name": "BATHTUB_X1_BACK", "language": 1033, "codepage": 0, "rva": 65160, "size": 26400, "sha256": "c105b8f6346d70460d79f71376d7ab315ccb93a927ff8842870fe2128ac2bf8a", "kind": "filmstrips", "file": "filmstrips/BATHTUB_X1_BACK.jxl", "note": {"frames": "filmstrips/BATHTUB_X1_BACK.flh", "palette": "game"}, "picture": {"sha256": "7e119345afeba915e13500c2046ad54e82f2957e6262e83f8fe7328ad7a68204", "size": 27478, "width": 240, "height": 110, "bits": 8, "head": "424d566b0000000000003604000028000000f00000006e00000001000800000000002067000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "BATHTUB_X1_FRONT", "language": 1033, "codepage": 0, "rva": 91560, "size": 1534900, "sha256": "158ae042c8b87a6e75f23b4c791452e55e7397fad6de6c73275df38be92057dc", "kind": "filmstrips", "file": "filmstrips/BATHTUB_X1_FRONT.jxl", "note": {"frames": "filmstrips/BATHTUB_X1_FRONT.flh", "palette": "game"}, "picture": {"sha256": "a49166f2c125970e8f86bc9f0d64757e61f682456d09f5c2ba2753f2f910c585", "size": 1545238, "width": 240, "height": 6434, "bits": 8, "head": "424d16941700000000003604000028000000f0000000221900000100080000000000e08f170000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "BUBBLESUIT", "language": 1033, "codepage": 0, "rva": 1626464, "size": 462976, "sha256": "41e06c0395de21ebfcc827b1a4dbbc1120400abbe1c3a571d0d09dc975a0b49d", "kind": "filmstrips", "file": "filmstrips/BUBBLESUIT.jxl", "note": {"frames": "filmstrips/BUBBLESUIT.flh", "palette": "game"}, "picture": {"sha256": "8cd12bbd67b070f153a4f74f669664b703543186cdc20db35a4f8d1e99f50a05", "size": 476998, "width": 72, "height": 6610, "bits": 8, "head": "424d4647070000000000360400002800000048000000d219000001000800000000001043070000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_BATHTUB_X1", "language": 1033, "codepage": 0, "rva": 2089440, "size": 104, "sha256": "208faed112198a2c7a68185e1a023f535667b304db7ff0411d7ccc462eae4dc6", "kind": "text", "file": "text/BEVENT_BATHTUB_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_BATHTUB_X1", "language": 1033, "codepage": 0, "rva": 2089544, "size": 202, "sha256": "6d132fac49568c7ccabaccaac5d21d94fb53aaef79b1b9728af171cc8b572a40", "kind": "text", "file": "text/SOUNDS_BATHTUB_X1.txt"},
+    {"type": "WAV", "name": "HANDSPLASH01", "language": 1033, "codepage": 0, "rva": 2089752, "size": 4244, "sha256": "5bb7deba6255878fe0ca46a600d6f04e471d1f850da3d6fc07687bc5baa01528", "kind": "sounds", "file": "sounds/HANDSPLASH01.wav", "note": {"label": "handsplash01"}},
+    {"type": "WAV", "name": "HANDSPLASH02", "language": 1033, "codepage": 0, "rva": 2094000, "size": 6364, "sha256": "41b51094b05bf233a33e6ea3175b918fe333ef354da516462ca8bbaee4afbe29", "kind": "sounds", "file": "sounds/HANDSPLASH02.wav", "note": {"label": "handsplash02"}},
+    {"type": "WAV", "name": "SPLASH01", "language": 1033, "codepage": 0, "rva": 2100368, "size": 12860, "sha256": "2c8dd02f249a812506d29cc50cd38d06e6bc7f8e95656b61683fe7096feb7e01", "kind": "sounds", "file": "sounds/SPLASH01.wav", "note": {"label": "splash01"}},
+    {"type": "WAV", "name": "SPLASH02", "language": 1033, "codepage": 0, "rva": 2113232, "size": 13772, "sha256": "82cb218eb2505f85332532cc422c8cd97391652abe4195591a0d248198d82fa3", "kind": "sounds", "file": "sounds/SPLASH02.wav", "note": {"label": "splash02"}},
+    {"type": "WAV", "name": "WATERMOVE01", "language": 1033, "codepage": 0, "rva": 2127008, "size": 11280, "sha256": "7ce1a963751cfc7d2b06013827e8980864f02b9a1cf1ddbe8b25ae54ee9ba785", "kind": "sounds", "file": "sounds/WATERMOVE01.wav", "note": {"label": "watermove01"}},
+    {"type": "WAV", "name": "WATERMOVE02", "language": 1033, "codepage": 0, "rva": 2138288, "size": 11280, "sha256": "96b3140a32997e254b7a6d9a498adb3a415c4ab935aa3d84891a331859a6c6af", "kind": "sounds", "file": "sounds/WATERMOVE02.wav", "note": {"label": "watermove02"}},
+    {"type": "WAV", "name": "WATERMOVE03", "language": 1033, "codepage": 0, "rva": 2149568, "size": 8088, "sha256": "96438679b027d358c724c52d3ded249e1317b051ed64954ef91fa7cfd6df6c6c", "kind": "sounds", "file": "sounds/WATERMOVE03.wav", "note": {"label": "watermove03"}},
+    {"type": "WAV", "name": "WATERMOVE04", "language": 1033, "codepage": 0, "rva": 2157656, "size": 10812, "sha256": "381be5981b0420d31b93006d1afecd3b18624b242770d1b5d7ab05b98d9b13bd", "kind": "sounds", "file": "sounds/WATERMOVE04.wav", "note": {"label": "watermove04"}},
+    {"type": "WAV", "name": "WATERMOVE05", "language": 1033, "codepage": 0, "rva": 2168472, "size": 14908, "sha256": "ef941d7cfc235516bc555ea324e474b7ef3fab728962b5fc3e55b6b84afc1cfb", "kind": "sounds", "file": "sounds/WATERMOVE05.wav", "note": {"label": "watermove05"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 2183384, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 2183464, "size": 80, "sha256": "b0436186818e5bb9dd58b28b91ec27887c02c4970a508829c93546219e118d0b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 50672, "size": 76, "sha256": "78ec27e2751cba6b7d7786159efb5c8ee399c5a4568dc3b059b0cfd947114ab0", "kind": "load info", "file": "load info.json"}
+  ]
+}

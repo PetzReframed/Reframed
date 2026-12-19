@@ -1,0 +1,14 @@
+{
+ "CJARDROP1": {"file": "sounds/CJARDROP1.flac", "label": "cjardrop1", "format": "PCM 16-bit, 22050 Hz, mono, 0.178 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [0]}},
+ "CJARDROP2": {"file": "sounds/CJARDROP2.flac", "label": "cjardrop2", "format": "PCM 16-bit, 22050 Hz, mono, 0.107 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [1]}},
+ "CJARDROP3": {"file": "sounds/CJARDROP3.flac", "label": "cjardrop3", "format": "PCM 16-bit, 22050 Hz, mono, 0.320 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [2]}},
+ "CJARDROP4": {"file": "sounds/CJARDROP4.flac", "label": "cjardrop4", "format": "PCM 16-bit, 22050 Hz, mono, 0.234 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [3]}},
+ "CJARDROP5": {"file": "sounds/CJARDROP5.flac", "label": "cjardrop5", "format": "PCM 16-bit, 22050 Hz, mono, 0.269 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [4]}},
+ "CJARDROP6": {"file": "sounds/CJARDROP6.flac", "label": "cjardrop6", "format": "PCM 16-bit, 22050 Hz, mono, 0.287 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [5]}},
+ "CJARDROP7": {"file": "sounds/CJARDROP7.flac", "label": "cjardrop7", "format": "PCM 16-bit, 22050 Hz, mono, 0.112 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [6]}},
+ "CJARDROP8": {"file": "sounds/CJARDROP8.flac", "label": "cjardrop8", "format": "PCM 16-bit, 22050 Hz, mono, 0.244 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [7]}},
+ "CJARPICK1": {"file": "sounds/CJARPICK1.flac", "label": "cjarpick1", "format": "PCM 16-bit, 22050 Hz, mono, 0.194 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [8]}},
+ "CJARPICK2": {"file": "sounds/CJARPICK2.flac", "label": "cjarpick2", "format": "PCM 16-bit, 22050 Hz, mono, 0.172 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [9]}},
+ "CJARPICK3": {"file": "sounds/CJARPICK3.flac", "label": "cjarpick3", "format": "PCM 16-bit, 22050 Hz, mono, 0.115 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [10]}},
+ "CJARPICK4": {"file": "sounds/CJARPICK4.flac", "label": "cjarpick4", "format": "PCM 16-bit, 22050 Hz, mono, 0.209 s", "lists": {"Toyz/Cookie Jar.toy SOUNDS_COOKIE_JAR_X1": [11]}}
+}

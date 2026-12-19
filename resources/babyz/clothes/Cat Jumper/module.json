@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Cat Jumper.clo",
+  "origin": "installation",
+  "size": 205932,
+  "sha256": "9314f457863f94833c2a8eacb5226a420285405a9637a8ae9e3837383cdf6ac1",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 118784,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 151552,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 155648,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 118784
+    },
+    "sha256": {
+      "pe/headers.bin": "315b833cee4a43bb493dd54e112e0d9ac4be52e35b04b341c99636dcf70e3cb4",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "a9b0417cd09796086d403b7a531b201bf5ccf8aaf26698cf7429c3a2ee0c49ca",
+      "pe/.data.bin": "f86074cd878f5e819968cd1501b273dd83e5446caee457ea1d481fb59167b756",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "9611cadd69cf11c9a172d3bc8025a567bb7b1605dcf29526f7c57bc8bc21b607"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_JUMPERCAT", "language": 1033, "codepage": 0, "rva": 33680, "size": 2324, "sha256": "0dd69d1d84736eaf90f01d267392ac75552257106decea77db343e3fee1b456b", "kind": "lnz", "file": "lnz/CLOT_JUMPERCAT.clz"},
+    {"type": "FLH", "name": "CLOT_JUMPERCAT", "language": 1033, "codepage": 0, "rva": 36008, "size": 412, "sha256": "f95c6eb790e74cf0c6c2b8e980feb688610b7099b1ec34d3500d67ffdae7ef09", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERCAT.flh", "note": {"label": "Cat Jumper"}},
+    {"type": "FLH", "name": "CLOT_JUMPERCAT_AWAY", "language": 1033, "codepage": 0, "rva": 36424, "size": 52, "sha256": "bd6e5237010f368213482b801ba9356cdee84115abd32ff122c72502a3d5dab5", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERCAT_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_JUMPERCAT", "language": 1033, "codepage": 0, "rva": 36480, "size": 104672, "sha256": "a872c3a809aab8ac2ef45a29cb51712582e47a6b8e497cfe4c990485c3e03b63", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERCAT.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERCAT.flh", "palette": "game", "label": "Cat Jumper"}, "picture": {"sha256": "470ce6718139b10c0d993fd478d49ef7d322549ea6de3b1ad25b9ece8bb25076", "size": 113946, "width": 116, "height": 973, "bits": 8, "head": "424d1abd010000000000360400002800000074000000cd0300000100080000000000e4b8010000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_JUMPERCAT_AWAY", "language": 1033, "codepage": 0, "rva": 141152, "size": 10080, "sha256": "87c0b61eb9f0517c28b40623b12fcba0f3778ab037273fd06583acfe22ef14de", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERCAT_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERCAT_AWAY.flh", "palette": "game"}, "picture": {"sha256": "3bb5baab83f407d22d377091076eaac512bc7aef1ba2d5c731299f14fb519e43", "size": 11158, "width": 80, "height": 126, "bits": 8, "head": "424d962b0000000000003604000028000000500000007e00000001000800000000006027000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_JUMPERCAT", "language": 1033, "codepage": 0, "rva": 151232, "size": 61, "sha256": "09feace41a9aec929852bb00f121cedeed60cf4d60608660ee6561388d8cfca9", "kind": "text", "file": "text/BEVENT_CLOT_JUMPERCAT.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_JUMPERCAT", "language": 1033, "codepage": 0, "rva": 151296, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_JUMPERCAT.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 151368, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 151448, "size": 100, "sha256": "1d387ab669dda67e8c99dec047441b34436d6fcbfd9e5aecb61c72eca49d87db", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33600, "size": 76, "sha256": "ea1a58623e6a40121cfe7b76ead29d3a1976a0de6d6d8b4b0c20b3c4c283a4fa", "kind": "load info", "file": "load info.json"}
+  ]
+}

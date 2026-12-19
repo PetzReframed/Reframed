@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Polka Pants.clo",
+  "origin": "installation",
+  "size": 148613,
+  "sha256": "d3690fe845a492b54836ff9a65045a9f732b9faf11e83121618b83dec4343d87",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 94208,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 98304,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 60104
+    },
+    "sha256": {
+      "pe/headers.bin": "e86f44c24c85768fc0078b87b161624ddf11aac0e3faf61bac2824b2e7ad21ea",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "b674d7d0301c4c40147d1d7b23168efbbc7f383f5f5b51e1dd3517313fabe1b9",
+      "pe/.data.bin": "50cbd51d87f858685943273897ef6c43ff5e5940712fe041fc74ef6472b02554",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "b07cc990784aaee6eb7ece33032b20bd7f26bd58813844d49678c169168ac84c"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSPOLKA", "language": 1033, "codepage": 0, "rva": 33696, "size": 933, "sha256": "f7916db1ab4d7130ecb52198e5a2e475834b27e7a6327b9941728a816c176faa", "kind": "lnz", "file": "lnz/CLOT_PANTSPOLKA.clz"},
+    {"type": "FLH", "name": "CLOT_PANTSPOLKA", "language": 1033, "codepage": 0, "rva": 34632, "size": 412, "sha256": "d98714a21148184ea52f9a2a6c75db47128cf54df1abba9495719f1e1a263e5f", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSPOLKA.flh", "note": {"label": "Polka Pants"}},
+    {"type": "FLH", "name": "CLOT_PANTSPOLKA_AWAY", "language": 1033, "codepage": 0, "rva": 35048, "size": 52, "sha256": "daa256688ea03091e0e7c2b0973729b201c66bf1d5bbe64a34ba647d6d92741c", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSPOLKA_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_PANTSPOLKA", "language": 1033, "codepage": 0, "rva": 35104, "size": 50956, "sha256": "6467f6b82e85b08da340d19dacdb628f540d3ada6c2eb10d87e3ad59ac6525f4", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSPOLKA.jxl", "note": {"frames": "filmstrips/CLOT_PANTSPOLKA.flh", "palette": "game", "label": "Polka Pants"}, "picture": {"sha256": "091a007894756aab1f72134ecdd110a22e6749ec27b917e3c572b6196ee72f6e", "size": 54678, "width": 80, "height": 670, "bits": 8, "head": "424d96d50000000000003604000028000000500000009e020000010008000000000060d1000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "CLOT_PANTSPOLKA_AWAY", "language": 1033, "codepage": 0, "rva": 86064, "size": 6480, "sha256": "1908986d829e1232bae801d89d9a21e382ecc33e948f88bd02e5d1c2f5513c01", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSPOLKA_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_PANTSPOLKA_AWAY.flh", "palette": "game"}, "picture": {"sha256": "03165ad4b6233d364356007d6d7f66ae1fb6be4ce4c1463355a703888059efe2", "size": 7558, "width": 60, "height": 108, "bits": 8, "head": "424d861d00000000000036040000280000003c0000006c00000001000800000000005019000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSPOLKA", "language": 1033, "codepage": 0, "rva": 92544, "size": 57, "sha256": "da6ba718205eff6250ccae8fc19aa7223819a2cf4fcb6e866c35544301716a8f", "kind": "text", "file": "text/BEVENT_CLOT_PANTSPOLKA.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSPOLKA", "language": 1033, "codepage": 0, "rva": 92608, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSPOLKA.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 92680, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 92760, "size": 106, "sha256": "e09efbe5306a05d07572fe29cbe23f1be8297986d0d5a5b014540ebe5c937e74", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "5e5671063a574f1732b9c1b5637fc283e3daff3d38ee053fab23ab245e56746c", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Yellow Flowers Plant.toy",
+  "origin": "installation",
+  "size": 281014,
+  "sha256": "8722218643869631641fcefd5323f5051dc414706c1365e36a3ea279bd82c013",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 192512,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 225280,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 229376,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 190560
+    },
+    "sha256": {
+      "pe/headers.bin": "8feed7abeef3a93cde879cee8a5c8408b03bbccd855979f7c576322a7227e53d",
+      "pe/.text.bin": "9198509729897de7f9b8140729d85fbf87c679ac739c23ef339abc762355c1a2",
+      "pe/.rdata.bin": "5b7300d660bd218e0dee8bb784141ede60eb77ba3f6512d4bdcf9d9a31bb4715",
+      "pe/.data.bin": "cff02b5586128186d694aee9e5f0941b8e26d4a8cc84f42cba625d3664a6ba76",
+      "pe/.reloc.bin": "22052f514033ff55045e9755b3e463bce4ae7bf4f2a40923b15f4bb3c01b17f8",
+      "pe/debug.bin": "4171e0c46f480bca79ce32964f6d6bc7e80fdc4b97d31060ab2fc79e171aba32"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "PLANT_X2", "language": 1033, "codepage": 0, "rva": 33360, "size": 812, "sha256": "6666392bf7ba95b5309a39ea9062efdfbf0174b89e7312cadef6101871161151", "kind": "filmstrips", "file": "filmstrips/PLANT_X2.flh", "note": {"label": "Yellow Flowers Plant"}},
+    {"type": "FLM", "name": "PLANT_X2", "language": 1033, "codepage": 0, "rva": 34176, "size": 188896, "sha256": "56dd84c998f6802a7e8c8c23ef74f9e537e8d2570a0243b482ce7fe7a429cc0f", "kind": "filmstrips", "file": "filmstrips/PLANT_X2.jxl", "note": {"frames": "filmstrips/PLANT_X2.flh", "palette": "game", "label": "Yellow Flowers Plant"}, "picture": {"sha256": "7bdd6c7ce6aeef50b2ef2cb9d282ef7e8df115cef049f53a2de8b5577e0b7d85", "size": 194470, "width": 68, "height": 2844, "bits": 8, "head": "424da6f70200000000003604000028000000440000001c0b0000010008000000000070f3020000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_PLANT_X2", "language": 1033, "codepage": 0, "rva": 223072, "size": 44, "sha256": "b6a363ec3af6e29ee54f299dc8ba5cf47d74461ca216268e38ab0c36b921eb05", "kind": "text", "file": "text/BEVENT_PLANT_X2.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 223120, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 223200, "size": 128, "sha256": "e0c136bf1c2c1c478e1b6028edbb71b67458b16afa80e32dc2131fc11879b06b", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33280, "size": 76, "sha256": "4f0069451380081bc7a3df8ac936ea733d48fc931024232dfb426c28e9984356", "kind": "load info", "file": "load info.json"}
+  ]
+}

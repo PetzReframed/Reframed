@@ -1,0 +1,15 @@
+[Add Clothing] ; bunny tail
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Tail
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\cottonwhite.bmp         0
+end ; textures
+; petscale  ballscale  baseBallSize
+   130       130       30
+;bBall 	offset       color  outCol  fuzz    colGroup  outType  size  texture
+-70     0, -28, 74       26       53      1       0	-1      0	-1
+;(1)center, front and back ball
+0	0, 0,  0      17       50      5	0	-1	60	 0
+end; add balls
+;start end  	fuzz  	col  	lfCol  	rtCol 	sThck 	eThick 	fulloutline
+;end ; linez

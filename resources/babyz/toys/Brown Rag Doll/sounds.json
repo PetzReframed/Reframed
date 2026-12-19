@@ -1,0 +1,9 @@
+{
+ "DOLL6_01": {"file": "sounds/DOLL6_01.wav", "label": "doll6_01", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Brown Rag Doll.toy SOUNDS_DOLL_T6": [0]}},
+ "DOLL6_02": {"file": "sounds/DOLL6_02.wav", "label": "doll6_02", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Brown Rag Doll.toy SOUNDS_DOLL_T6": [1]}},
+ "DOLL6_03": {"file": "sounds/DOLL6_03.wav", "label": "doll6_03", "format": "IMA ADPCM, 22050 Hz, mono, 0.323 s", "lists": {"Toyz/Brown Rag Doll.toy SOUNDS_DOLL_T6": [2]}},
+ "DOLL6_04": {"file": "sounds/DOLL6_04.wav", "label": "doll6_04", "format": "IMA ADPCM, 22050 Hz, mono, 0.461 s", "lists": {"Toyz/Brown Rag Doll.toy SOUNDS_DOLL_T6": [3]}},
+ "DOLL6_05": {"file": "sounds/DOLL6_05.wav", "label": "doll6_05", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Brown Rag Doll.toy SOUNDS_DOLL_T6": [4]}},
+ "DOLL6_06": {"file": "sounds/DOLL6_06.wav", "label": "doll6_06", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Brown Rag Doll.toy SOUNDS_DOLL_T6": [5]}},
+ "DOLL6_07": {"file": "sounds/DOLL6_07.wav", "label": "doll6_07", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Brown Rag Doll.toy SOUNDS_DOLL_T6": [6]}}
+}

@@ -1,0 +1,13 @@
+Sounds root path=Art\Sprites\Toyz\Truk_F1\Sounds
+car_drop00.wav
+car_drop01.wav
+car_drop02.wav
+car_drop03.wav
+car_drop04.wav
+car_pikup00.wav
+car_pikup01.wav
+car_pikup02.wav
+car_pikup03.wav
+car_pikup04.wav
+horn1.wav
+horn2.wav

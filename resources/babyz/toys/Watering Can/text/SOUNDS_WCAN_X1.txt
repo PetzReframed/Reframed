@@ -1,0 +1,9 @@
+Sounds root path=Art\Sprites\Toyz\WCan_X1\Sounds
+ty_wateringcandrop04.wav
+ty_wateringcandrop06.wav
+ty_wateringcandrop07.wav
+ty_wateringcanpickup00.wav
+ty_wateringcanpickup02.wav
+ty_wateringcanpickup03.wav
+waterpour.wav
+waterpourend.wav

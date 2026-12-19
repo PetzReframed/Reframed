@@ -1,0 +1,68 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Angel Headband.clo",
+  "origin": "installation",
+  "size": 102860,
+  "sha256": "02a6840f2dacd1ef915989252970efb39c37d6007ecaca1823b93cf52033a9bf",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 9696
+    },
+    "sha256": {
+      "pe/headers.bin": "ea45f5c1e93b5847443072fd4777128e3fc175db885c9d7f83a709b0cee4cb2c",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "3ead6a824abd2e783fa6f14858b5e7cb0a226787e9de7ce44fa96b649fcef359",
+      "pe/.data.bin": "9e279511c859cfd65cc63fd0bcdbffafaa99be77f757313cdc594a1bcdb553bd",
+      "pe/.reloc.bin": "cf1ee3b5a338ec6a62916fe310fb00c3daac346a815a529dc353b26e95e82151",
+      "pe/debug.bin": "57176bb3646ce5bbd2189a86296e029f791e06c3cb3cfdbacca66462a73f351e"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HEADBAND_ANGEL", "language": 1033, "codepage": 0, "rva": 33632, "size": 2704, "sha256": "e0a292df3c9c61fa8c6fff98e31bbb9aae20df347008d8c9ef6d499e925937e5", "kind": "lnz", "file": "lnz/CLOT_HEADBAND_ANGEL.clz"},
+    {"type": "FLH", "name": "CLOT_HEADBAND_ANGEL_AWAY", "language": 1033, "codepage": 0, "rva": 36336, "size": 132, "sha256": "554153a3e3e7fc62b3feba17a0f90fae7b9a2c1c1d75f6ca10f16eebeed84d0a", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_ANGEL_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HEADBAND_ANGEL_AWAY", "language": 1033, "codepage": 0, "rva": 36472, "size": 5632, "sha256": "56da4b3eb74df68edb1fb337d188faac467d15edc5b86d1eb7452aef0a62de20", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_ANGEL_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HEADBAND_ANGEL_AWAY.flh", "palette": "game"}, "picture": {"sha256": "d7012d21a7b76384d2074256e4dc2be1d1ac6e11e448c0125f1576f33a2898ca", "size": 6710, "width": 44, "height": 128, "bits": 8, "head": "424d361a00000000000036040000280000002c0000008000000001000800000000000016000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HEADBAND_ANGEL", "language": 1033, "codepage": 0, "rva": 42104, "size": 75, "sha256": "1c94fe3485e49db22b27c8520d008e5364fb2a1071bd93fa11a410bb96354e0f", "kind": "text", "file": "text/BEVENT_CLOT_HEADBAND_ANGEL.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HEADBAND_ANGEL", "language": 1033, "codepage": 0, "rva": 42184, "size": 68, "sha256": "a0e55861b48184e4ecfa8d7c823942eb4f108e7f31c68fc84e9e8ffcfc66a105", "kind": "text", "file": "text/SOUNDS_CLOT_HEADBAND_ANGEL.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 42256, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 42336, "size": 126, "sha256": "5abb6fef29763adbf3d8890a84eda8178d3331c1145c1f38a9932319adf0c907", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33552, "size": 76, "sha256": "15bc39ee1f99a750b3bdde635d7aa58f05c5df1e941fc62cc5216a7d26c153ca", "kind": "load info", "file": "load info.json"}
+  ]
+}

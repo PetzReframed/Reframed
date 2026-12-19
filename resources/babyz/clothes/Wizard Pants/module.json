@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Wizard Pants.clo",
+  "origin": "installation",
+  "size": 152734,
+  "sha256": "832781208345360b3e54d42ec2fc58a17ee93884bc1697261569d6f0ca326930",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 65536,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 98304,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 102400,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 64112
+    },
+    "sha256": {
+      "pe/headers.bin": "0e1bb23373427c88d8a2aaf3a30ee050f4e763418c0259f42239e20326d1a4ec",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "b12def66bf84ac56982206a914a258c761f07443cd4b08318c6a9293be1370b7",
+      "pe/.data.bin": "91fe8e051cb4b9263b0ed83e952a3ee7c96ac7d0aae20f4391dd4e288aabfc76",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "9260cdd4c811ba06fe888b70fffcd9b13fbd320591cba34fdb2aa3c37cf2cd8e"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_PANTSWIZARD", "language": 1033, "codepage": 0, "rva": 33696, "size": 895, "sha256": "b348004447c1472fcd56402873fe1788593bb2bca3fec0e70fc4d445928d6415", "kind": "lnz", "file": "lnz/CLOT_PANTSWIZARD.clz"},
+    {"type": "FLH", "name": "CLOT_PANTSWIZARD", "language": 1033, "codepage": 0, "rva": 34592, "size": 452, "sha256": "06b42e90b18ae964171ae761d2faeb3addd5cbbb70d30bc1def71152d6c48d80", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSWIZARD.flh", "note": {"label": "Wizard Pants"}},
+    {"type": "FLH", "name": "CLOT_PANTSWIZARD_AWAY", "language": 1033, "codepage": 0, "rva": 35048, "size": 52, "sha256": "73578900bac994dead673325bcf2a6ed9ffed2f317b6dc75b7e2b51ddf8afc8c", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSWIZARD_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_PANTSWIZARD", "language": 1033, "codepage": 0, "rva": 35104, "size": 55032, "sha256": "2132c91c4a8d5dc1be49ddbf08273ac75bdc25a6bb5a9b9d4935d5cb8030a0c3", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSWIZARD.jxl", "note": {"frames": "filmstrips/CLOT_PANTSWIZARD.flh", "palette": "game", "label": "Wizard Pants"}, "picture": {"sha256": "25f082f2af18c0e6ede1a4c88a4796d6a2d38ba8d63ac40577b6f0259beca931", "size": 59078, "width": 80, "height": 725, "bits": 8, "head": "424dc6e6000000000000360400002800000050000000d5020000010008000000000090e2000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "FLM", "name": "CLOT_PANTSWIZARD_AWAY", "language": 1033, "codepage": 0, "rva": 90136, "size": 6420, "sha256": "354f50b1124cd93a14ee824b0a2a7ec0ef718c93ad4f042eb1843e3cef7e8fa8", "kind": "filmstrips", "file": "filmstrips/CLOT_PANTSWIZARD_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_PANTSWIZARD_AWAY.flh", "palette": "game"}, "picture": {"sha256": "e7aa53293d4d740cb06e6e087be46f630e30bef28a5a1b71f13efb394d4f613e", "size": 7498, "width": 60, "height": 107, "bits": 8, "head": "424d4a1d00000000000036040000280000003c0000006b00000001000800000000001419000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_PANTSWIZARD", "language": 1033, "codepage": 0, "rva": 96560, "size": 51, "sha256": "c4956978aa101badef12637ee67da6a19211a9d920cb6702115491338a21ac93", "kind": "text", "file": "text/BEVENT_CLOT_PANTSWIZARD.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_PANTSWIZARD", "language": 1033, "codepage": 0, "rva": 96616, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_PANTSWIZARD.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 96688, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 96768, "size": 112, "sha256": "e760705eff69d7a7eaf7d8cb126c32f2cfccf533dd20f587cf6c3996593fa7a8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33616, "size": 76, "sha256": "6e328d74c939fbdc0af235f6fbd67a9c6b666a68af12e64ea7dd7809d223decf", "kind": "load info", "file": "load info.json"}
+  ]
+}

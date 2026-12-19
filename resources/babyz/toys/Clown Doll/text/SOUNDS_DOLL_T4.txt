@@ -1,0 +1,17 @@
+Sounds root path=Art\Sprites\Toyz\Doll_T4\Sounds
+doll4_01.wav
+doll4_02.wav
+doll4_03.wav
+doll4_04.wav
+doll4_05.wav
+doll4_06.wav
+doll4_07.wav
+clowndoll1.wav
+clowndoll2.wav
+clowndoll3.wav
+clowndoll4.wav
+clowndoll5.wav
+clowndoll6.wav
+clowndoll7.wav
+clowndoll8.wav
+clowndoll9.wav
