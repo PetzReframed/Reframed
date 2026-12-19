@@ -1,0 +1,72 @@
+"""Rebuild a small authored asset tree without consulting an installed game."""
+
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from tests.babyz.test_nursery_props import bitmap
+from tests.petz.fixtures.resource_pe import resource_pe
+from tests.shared.scp_fixture import descriptors
+from tools.babyz.assets.build import build, reconstruct
+from tools.babyz.assets.tree import extract
+from tools.babyz.program import script_source
+from tools.petz.assets.kinds import _graphics, sounds
+
+
+class AssetBuildTests(unittest.TestCase):
+    def test_modules_program_and_plain_data_without_an_installation(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            game, tree, output = root / "game", root / "tree", root / "built"
+            image = bitmap(3, 2, [b"abc", b"def"])
+            room = resource_pe({("BMP", "NURSERY"): image})[0]
+            rows = []
+            for name, folder, data in (
+                ("Babyz.exe", "program", resource_pe({(2, 227): image[14:]})[0] + descriptors()),
+                ("Resource/Area/Nursery.env", "rooms/Nursery", room),
+                ("baby.dat", "adoption/baby.txt", b"choices\r\n"),
+            ):
+                path = game / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                rows.append(dict(install=name, tree=folder, size=len(data), sha256=sha256(data).hexdigest()))
+            (game / "private.baby").write_bytes(b"private")
+            with (patch("tools.babyz.assets.tree.stock", return_value=rows),
+                  patch.dict(os.environ, PETZ_JXL_TOOLS="", PETZ_FLAC_TOOLS="", PETZ_JXL_ENCODER="vendored",
+                             PETZ_FLAC_ENCODER="own"),
+                  patch.object(_graphics, "_game_palette", None), patch.object(sounds, "_table", None)):
+                extract(game, tree)
+            self.assertFalse((root / "shared").exists())
+            self.assertFalse((tree / "program/pe").exists())
+            self.assertTrue((tree / "rooms/Nursery/bitmaps/NURSERY.jxl").is_file())
+            with (patch("tools.babyz.assets.build.stock", return_value=rows),
+                  patch("tools.babyz.assets.build.BOOK_BITMAPS", (227,))):
+                self.assertEqual(reconstruct(tree, game_dir=game), 3)
+                game.rename(root / "offline")
+                self.assertEqual(build(tree, output, bundle=False), 3)
+                source = output / "source"
+                self.assertEqual((source / "program/bitmaps/227.dib").read_bytes(), image[14:])
+                self.assertEqual(script_source(source), descriptors()[64:])
+                self.assertFalse((source / "Babyz.exe").exists())
+                self.assertFalse((source / "private.baby").exists())
+                self.assertEqual((source / "Resource/Area/Nursery.env").read_bytes(), room)
+                self.assertEqual((source / "baby.dat").read_bytes(), b"choices\r\n")
+                self.assertEqual(build(tree, output, bundle=False), 3)
+                extra = output / "personal.baby"
+                extra.write_bytes(b"keep")
+                with self.assertRaisesRegex(ValueError, "new Babyz build directory"):
+                    build(tree, output, bundle=False)
+                self.assertEqual(extra.read_bytes(), b"keep")
+                (tree / "adoption/baby.txt").write_bytes(b"invalid")
+                with self.assertRaisesRegex(ValueError, "baby.txt"):
+                    build(tree, output, bundle=False)
+                self.assertEqual((source / "baby.dat").read_bytes(), b"choices\r\n")
+                index = json.loads((tree / "index.json").read_bytes())
+                index["files"] = []
+                (tree / "index.json").write_text(json.dumps(index), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "asset list"):
+                    reconstruct(tree)
