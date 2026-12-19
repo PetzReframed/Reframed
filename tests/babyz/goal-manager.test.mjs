@@ -1826,7 +1826,7 @@ test("goal 22 goes beside the Floor Piano and to it, plays it, and succeeds when
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["toyAboveHorizon", true, 100],
-                                ["locomoteToSprite", true, {reach: 86, tolerance: 32, area: 1, sit: false}]]);
+                                ["locomoteToSprite", true, {mode: 4, reach: 86, tolerance: 32, area: 1, sit: false}]]);
   assert.equal(goals.active().plan.step, 5);
   // At the instrument a baby at turn -32, the bottom of whose draw rectangle lies 10 pixels below the instrument's,
   // plays it in step 12.

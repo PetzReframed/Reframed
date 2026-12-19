@@ -1619,7 +1619,7 @@ const PLANS = {
       else if (!page.toyThere(toy) || !page.goToInstrument(toy)) goals.planFailure();
     } else if (plan.step === 4) {
       if (!page.toyThere(toy) || page.toyAboveHorizon(toy, 100) ||
-          !page.locomoteToSprite(toy, {reach: 86, tolerance: 32, area: 1, sit: false})) goals.planFailure();
+          !page.locomoteToSprite(toy, {mode: 4, reach: 86, tolerance: 32, area: 1, sit: false})) goals.planFailure();
     } else if (plan.step === 5) {
       if (page.toyThere(toy) && page.toyAbove(toy)) goals.planFailure();
     } else if (plan.step === 6 && instrument.type !== 25) {
@@ -2574,7 +2574,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // hand and draw point of the update before (fields 0x4694 and 0x469c). InitBabySprite clears all four (VA 0x58261f).
   // The page keeps no draw point until an update stores one, where the original keeps 0.
   let locomotionTarget = null, interactorToy = null, leadHand = [0, 0], lastPlace = null;
-  let dodgeSide = 0, chestFront;
+  let dodgeSide = 0, stopSize = 0, chestFront;
   // The baby's turn, the rotation fudger's value in 256ths of a turn, 0 facing the player
   // (babyz/autonomous-play.md#turning-back-into-the-room). The rule that turns a baby crawling out of the room back
   // into it sets another (animateOnscreen), the spins of state 45 turn it step by step (locomote), the hand, a drop and
@@ -6256,6 +6256,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x5630ac-0x563104). AreWeAbleToCrawl (0x44a141) accepts stage 1 and above in skill 0.
     const move = seat.locomote;
     for (;;) {
+      // State 33 uses the last stop before it pops a frame. A blocked final instrument
+      // approach fails immediately (0x561c39). Other walks keep the goal during the detour.
+      if (move.state === 33 && stopSize && (move.toy || move.point || move.hand)) {
+        if (move.mode === 4) {
+          endLocomotion();
+          goals.setPlanStepStatus(4);
+          return;
+        }
+        if (!move.detour && (!move.toy || toyThere(move.toy))) move.detour = aroundObstacle(move);
+      }
       if (!popFloor()) return;
       if (move.state !== 33) {
         if (move.state === 45) rotation.target = null;
@@ -6446,7 +6456,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       : [23, 26, 48, 49, 51, 61].includes(state) ? 283 : state === 52 ? 525 : state === 55 ? 529 : 2;
   }
   function locomoteToSprite(toy, {reach, tolerance, area, sit, point = null, watch = null, sprite = null, hand = false,
-                                  low = -128, high = 128, walkFirst = false}) {
+                                  low = -128, high = 128, walkFirst = false, mode = 0}) {
     // LocomoteToSprite1 with a toy, in locomotion mode 0: it keeps the rest of the shown action and enters state 27
     // (ResetStack(0, 5), VA 0x52c36c), as with the cursor (locomoteToCursor). Plan 23 sets the sit flag at its 10
     // percent draw (beforeLocomotion). The entry then looks at the target at a percent draw below 75, and otherwise
@@ -6463,7 +6473,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     leaveSuckleSprite();
     keepRest();
     beforeLocomotion(sit);
-    const move = {state: 27, toy, point, sprite, hand, reach, tolerance, area, watch, low, high, walkFirst,
+    const move = {state: 27, mode, toy, point, sprite, hand, reach, tolerance, area, watch, low, high, walkFirst,
                   toUser: !percentChance(75)};
     if (move.toUser) look("user");
     else lookAtTarget(move);
@@ -6520,6 +6530,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (rect[3] < horizon) y = horizon + 30;
     return [x, y];
   }
+  function aroundObstacle(move) {
+    // Rotate the route a quarter turn either way, then scale to the obstacle plus
+    // half the baby, capped at 200 (0x5620ac-0x562314, 0x56231f-0x56265d).
+    const rect = drawRect(), [x, y] = drawPoint(rect), [tx, ty] = walkTarget(move);
+    const size = Math.max(rect[2] - rect[0], rect[3] - rect[1]);
+    const distance = Math.min(200, stopSize + Math.trunc(size / 2));
+    const sign = percentChance(50) ? 1 : -1;
+    const dx = (y - ty) * sign, dy = (tx - x) * sign;
+    const length = Math.round(Math.hypot(dx, dy));
+    if (!length) return null;
+    return [x + Math.trunc(dx * distance / length), y + Math.trunc(dy * distance / length)];
+  }
   function targetReached(move, target, doubled = false) {
     // BabySprite::IsLocomotionTargetReached (VA 0x563a63) measures from universal ball 15, which MapFromUBall's table
     // gives as ball 10, the chest and default glue ball (VA 0x794694), to the target, rounded. A reach from 1 to 100,
@@ -6561,11 +6583,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [x, y] = drawPoint(rect), [tx, ty] = drawPoint(targetRect(move));
     move.distance = Math.round(Math.hypot(tx - x, ty - y));
     const [shellLeft, shellTop, shellRight, shellBottom] = shellRect();
-    const target = walkTarget(move);
-    if (!(rect[0] < shellRight && rect[1] < shellBottom && shellLeft < rect[2] && shellTop < rect[3])) {
+    // targetSprite4 keeps the point for the whole action. Reaching the helper clears
+    // the detour for the next decision, without completing this step (0x562c85).
+    move.walkAim = move.detour;
+    if (move.detour) {
+      const helper = {point: move.detour, reach: 130, low: -128, high: 128, tolerance: 128};
+      if (!move.walkFirst && targetReached(helper, move.detour)) move.detour = null;
+    } else if (!(rect[0] < shellRight && rect[1] < shellBottom && shellLeft < rect[2] && shellTop < rect[3])) {
       const angle = pointAngle(drawPoint(rect), drawPoint(targetRect(move)));
       turn = angle === 0x7fff ? 0 : angle;
-    } else if (!move.walkFirst && targetReached(move, target) && [1, move.area].includes(screenArea(drawPoint(rect)))) {
+    } else if (!move.walkFirst && targetReached(move, walkTarget(move)) && [1, move.area].includes(screenArea(drawPoint(rect)))) {
       endLocomotion();
       goals.setPlanStepStatus(3);
       return false;
@@ -6605,7 +6632,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const point = (move?.toy || move?.point || move?.hand) && pivotPoint(shownId(), walk.aimBall);
     if (!point) return;
     const [x, y] = translation();
-    const angle = pointAngle([x + point[0], y + point[1]], walkTarget(move));
+    const angle = pointAngle([x + point[0], y + point[1]], move.walkAim ?? walkTarget(move));
     if (angle !== 0x7fff) rotation.target = angle;
   }
   function ballPoint(key) {
@@ -8328,8 +8355,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // or when it lies from the depth line to just above the bottom (VA 0x5580b6-0x5581cb). The baby then goes back to
     // its draw point of the update before (SetDrawPoint, slot +0x44, VA 0x558631). Each update keeps the hand's point
     // after that and the draw point, and one with the rectangle nearer an edge the draw point alone (VA 0x557c94,
-    // 0x559044-0x55908a). The page leaves out the links to the sprite at fields 0x5200 and 0x5210 and the clip
-    // after the move back (ClipToPlaypen, VA 0x64268f). Only arrive and restart set the byte again.
+    // 0x559044-0x55908a). Keep the size of the last actual hit (0x5200) for the next update.
+    // A mere overlap can keep the drawing side but does not divert a walk to a floor toy.
+    stopSize = 0;
     chestFront = undefined;
     if (!horizonPush || !doc.getElementById(shownId()).dataset.paws) return;
     const [left, top, right, bottom] = drawRect();
@@ -8351,6 +8379,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (hit) {
           // A hand already inside the band uses the baby's turn. Keep the first side until clear
           // (field 0x5218, VA 0x5581e5-0x558247, 0x5585c6-0x558602, 0x559013-0x559025).
+          stopSize = Math.max(r - l, b - t);
           dodgeSide ||= up || (!down && Math.abs(turn) > 64) ? 1 : 2;
           const [x, y] = translation(), [px, py] = drawPoint(drawRect());
           roomPose.setAttribute("transform", `translate(${x + lastPlace[0] - px} ${y + lastPlace[1] - py})`);
@@ -9034,7 +9063,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // SwitchToNewEnvironment keeps the place it draws as HandleDodging's draw point of the update before (VA
     // 0x58e8f0-0x58e8f9). The page keeps none, so the first update stores the baby's own (dodge).
     lastPlace = null;
-    dodgeSide = 0;
+    dodgeSide = stopSize = 0;
     chestFront = undefined;
     const updates = arrivalUpdates(random);
     // SwitchToNewEnvironment calls ForceADiaperOnIfNeeded before the baby appears (0x58e942).
@@ -9128,7 +9157,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     baby.tickleLock = false;
     baby.attention = freshAttention();
     [locomotionTarget, interactorToy, leadHand, lastPlace] = [null, null, [0, 0], null];
-    dodgeSide = 0;
+    dodgeSide = stopSize = 0;
     chestFront = undefined;
     look("fresh");
   }

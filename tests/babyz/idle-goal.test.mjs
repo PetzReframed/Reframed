@@ -2625,6 +2625,68 @@ function bringChest(baby, rect, display = null) {
   return bumps;
 }
 
+// The first stride moves the hand from x 300 to 305. Pick up the chest after that
+// stride so the next update sees exactly one stop, even if the baby stays close.
+function blockedWalk(word, obstacle = [303, 452, 430, 677]) {
+  const toys = [floorToy(700, 650)];
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys,
+                         words: [...PLAY_WORDS, ...Array(700).fill(0)]});
+  baby.moveTo(300, 650);
+  baby.entered();
+  bringChest(baby, obstacle);
+  baby.updates(6);
+  baby.words[0] = word;
+  baby.handTakes("babyz-chest");
+  return {baby, toys};
+}
+
+test("only a stopped stride diverts a walk to a floor toy, on the update after the hit", () => {
+  for (const word of [199, 200]) {
+    const {baby} = blockedWalk(word);
+    assert.equal(baby.at(), "translate(300 650)");
+    const before = baby.words.length;
+    baby.update();
+    assert.equal(baby.words.length, before - 1);
+    baby.updates(34);
+    assert.equal(Number(baby.turn()) > 0, word === 199);
+    assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+  }
+  // Overlap the chest but miss its depth band.
+  const {baby} = blockedWalk(199, [296, 586, 469, 766]);
+  assert.equal(baby.at(), "translate(305 650)");
+  const before = baby.words.length;
+  baby.update();
+  assert.equal(baby.words.length, before);
+});
+
+test("the detour ends within 130 of its point and keeps the original toy as the goal", () => {
+  // This chest is 225 high. The 200 cap puts the temporary point at (300, 850).
+  for (const y of [719, 720]) {
+    const {baby} = blockedWalk(199);
+    baby.updates(35);
+    assert.ok(Number(baby.turn()) > 0);
+    baby.moveTo(300, y);
+    baby.updates(30);
+    assert.equal(Number(baby.turn()) < 0, y === 720);
+    assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+  }
+  const {baby, toys} = blockedWalk(199);
+  baby.updates(10);
+  toys.pop();
+  baby.updates(4);
+  assert.equal(baby.resumes().at(-1), "babble");
+});
+
+test("a stop during the last approach to the Floor Piano ends the music plan before the next stride", () => {
+  const {baby, keys} = atPiano(1, 0);
+  bringChest(baby, [450, 550, 550, 650]);
+  baby.updates(7);
+  assert.deepEqual([baby.at(), baby.resumes()], ["translate(500 620)", ["babble", "playMusic"]]);
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["babble", "playMusic", "babble"]);
+  assert.deepEqual(keys, []);
+});
+
 test("the open chest stops the baby and takes a one-pixel push on a 3% draw only past 75 below the horizon", () => {
   // The leading hand moves from (500,600) to (504,620), crossing the depth line at 617 or 618.
   // A failed height test still spends its draw. A turn of zero allows a push to the right.
