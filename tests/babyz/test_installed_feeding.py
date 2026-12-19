@@ -1249,6 +1249,40 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5b59e4, "push", "0"), (0x5b59e6, "push", "0x32"), (0x5b59eb, "call", "0x5e1fd1"),
                    (0x5e1844, "mov", "dword ptr [edx + 4], eax"), (0x5e1ff1, "mov", "dword ptr [edx + 0x14], 0")])
 
+    def test_both_fullness_checks_use_the_first_saved_goal_attitude_and_its_drift(self):
+        # States 46 and 23 ask GetTraitValue2 about the baby itself, index 0.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x4fc), 0x5da839)
+        self.same([(0x58b53e, "jle", "0x58b59a"), (0x58b540, "push", "0"),
+                   (0x58b54e, "call", "dword ptr [eax + 0x4fc]"), (0x58b556, "cmp", "eax, 0x1e"),
+                   (0x58b560, "add", "ecx, 0x14"), (0x59f61a, "je", "0x59f688"), (0x59f61c, "push", "0"),
+                   (0x59f62a, "call", "dword ptr [eax + 0x4fc]"), (0x59f632, "cmp", "eax, 0x1e"),
+                   (0x59f63c, "add", "ecx, 0x19")])
+        # GetBehavioralAttitude indexes the descriptor the baby streams second. The in-memory stride is 32.
+        self.same([(0x5da87e, "call", "0x5b599b"), (0x5b59c3, "call", "0x5b4df3"),
+                   (0x5b4e96, "mov", "eax, dword ptr [edx + 0x7560]"), (0x5b4ea2, "mov", "edx, dword ptr [ecx + 0x953bc]"),
+                   (0x5b59d4, "shl", "eax, 5"), (0x60194c, "mov", "ecx, dword ptr [ecx + 0x953bc]"),
+                   (0x601952, "call", "0x5ba097"), (0x5ba29f, "call", "0x5e1f94"),
+                   (0x5ba2cc, "call", "0x5e238b"), (0x5ba2d8, "shl", "eax, 5"), (0x5ba2e3, "call", "0x5e228a")])
+        # DataValue::StreamIn reads 8+1+4+1+1 bytes for the allele, then two integers. The base, fixed flag,
+        # drift and rate start at file offsets 0, 8, 15 and 19 respectively. There is no saved deadline.
+        self.same([(0x5e2399, "call", "0x5e1f22"), (0x5e1f29, "push", "8"), (0x5e1f2e, "add", "eax, 4"),
+                   (0x5e1f3b, "push", "1"), (0x5e1f40, "add", "ecx, 0x12"), (0x5e1f4d, "push", "4"),
+                   (0x5e1f5f, "push", "1"), (0x5e1f71, "push", "1"), (0x5e23a3, "add", "ecx, 0x14"),
+                   (0x5e23b5, "add", "edx, 0x18"), (0x5e1fba, "mov", "dword ptr [edx + 0x1c], 0")])
+        # Assignment updates the source. GetTraitValue2 also updates its freshly constructed copy.
+        self.same([(0x5da85a, "call", "0x5e1f94"), (0x5b5a1b, "call", "0x5e228a"), (0x5e2294, "call", "0x5e20c6"),
+                   (0x5e22ab, "mov", "eax, dword ptr [edx + 0x14]"), (0x5e22b7, "mov", "eax, dword ptr [edx + 0x18]"),
+                   (0x5da886, "call", "0x5e20c6"), (0x5da88b, "mov", "ecx, dword ptr [ebp - 0x28]"),
+                   (0x5da894, "add", "edx, dword ptr [ebp - 0x18]")])
+        self.same([(0x5e20d2, "mov", "cl, byte ptr [eax + 0x12]"), (0x5e20e3, "jne", "0x5e21a6"),
+                   (0x5e20ec, "cmp", "dword ptr [eax + 0x14], 0"), (0x5e20f0, "je", "0x5e21a6"),
+                   (0x5e20f6, "call", "dword ptr [0x6c8710]"), (0x5e20fe, "mov", "ecx, 0x11"), (0x5e2103, "div", "ecx"),
+                   (0x5e2111, "jae", "0x5e21a6"), (0x5e211d, "sub", "eax, dword ptr [ecx + 0x1c]"),
+                   (0x5e2126, "imul", "ecx, ecx, 0x3c"), (0x5e212b, "div", "ecx"),
+                   (0x5e2156, "sub", "ecx, dword ptr [ebp - 8]"), (0x5e2189, "add", "edx, dword ptr [ebp - 8]"),
+                   (0x5e2198, "imul", "edx, edx, 0x3c"), (0x5e219e, "add", "eax, edx"),
+                   (0x5e21a3, "mov", "dword ptr [ecx + 0x1c], eax")])
+
     def test_the_hand_carries_the_bottle_at_ball_0_and_the_suckle_tests_measure_to_ball_123(self):
         # GetHandDistFromChrzMouth measures from the hand, GetToyDistFromChrzMouth from the toy's ball at 0x4528
         # (3 for the Milk Bottle), each to the character's ball for the toy's snap ball.

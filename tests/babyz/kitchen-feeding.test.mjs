@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindBabyPicking, chairNearby, createBabyState, descentPositions, drawPoint, fullChance,
+import { bindBabyPicking, chairNearby, createBabyState, descentPositions, drawPoint, feedingTrait, fullChance,
          nextSuckleAction } from "../../web/babyz/entry-playback.mjs";
 import { bindToyMotion } from "../../web/babyz/intercom.mjs";
 import { babyJustAteSomething, bindMeals } from "../../web/babyz/meals.mjs";
@@ -59,6 +59,29 @@ test("the suckle state's draws: the next action and the full chance", () => {
   assert.equal(fullChance(96, 30, () => 80), false);
   assert.equal(fullChance(96, 29, () => 16), true);
   assert.equal(fullChance(96, 29, () => 20), false);
+});
+
+test("feeding updates the saved attitude and a fresh copy with separate deadlines", () => {
+  const period = 60 * 2, ms = period * 17;
+  for (const sign of [-1, 1]) {
+    const stored = {traitZero: `30,${sign * 6},2`};
+    const doc = {getElementById: id => id === "babyz-storage" ? {dataset: stored} : null};
+    // StreamIn updates the temporary it assigns from, leaving the baby's own deadline at zero.
+    const loaded = createBabyState(doc, () => 0, () => null, ms * 2);
+    assert.deepEqual(loaded.traitZero, {value: 30, drift: sign * 4, rate: 2, deadline: 0});
+    const {traitZero} = createBabyState(doc, () => 0, () => null);
+    assert.equal(feedingTrait(traitZero, ms), 30 + sign * 4);
+    assert.equal(traitZero.drift, sign * 5);
+    assert.equal(traitZero.deadline, 2 * period);
+    assert.equal(feedingTrait(traitZero, ms * 2), 30 + sign * 3);
+    assert.equal(traitZero.deadline, 2 * period);
+    assert.equal(feedingTrait(traitZero, ms * 3), 30 + sign);
+    assert.equal(traitZero.drift, sign * 4);
+    assert.equal(feedingTrait(traitZero, ms * 9), 30);
+    assert.equal(traitZero.drift, 0);
+    assert.equal(stored.traitZero, `30,${sign * 6},2`);
+  }
+  assert.equal(feedingTrait({value: 29, drift: 1, rate: 0}, ms * 9), 30);
 });
 
 test("the hand holds the bottle at its hold ball", () => {
@@ -963,6 +986,22 @@ test("lifting the seated baby before finishing the medicine leaves the dose in t
                                          ["suckle-sprite-end", {toy: "dropper"}]]);
   assert.equal(dropper.dataset.dose, "1");
   assert.equal(stored.brain4, "50");
+});
+
+test("the same bottle draw keeps a full baby drinking only below the saved trait threshold", () => {
+  for (const value of [29, 30]) {
+    const baby = kitchenBaby({words: Array(200).fill(0), fullness: 100, stored: {traitZero: `${value},0,0`}});
+    baby.carry(150, 60);
+    for (let i = 0; i < 4; i++) baby.tick();
+    baby.hold([146, 91]);
+    baby.tick();
+    assert.equal(baby.tick(), "suckle-start-0");
+    baby.words.fill(40); // Draw 10 passes a 20 percent chance and misses a 5 percent chance.
+    const meals = () => baby.events.filter(([type]) => type === "meal").length;
+    for (let i = 0; i < 30 && meals() < 6; i++) baby.tick();
+    assert.equal(meals(), 6);
+    assert.equal(baby.room.href, value === 29 ? "#suckle-a-0" : "#suckle-end-0");
+  }
 });
 
 test("a full baby stops suckling after more than ten completed actions", () => {

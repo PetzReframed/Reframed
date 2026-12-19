@@ -523,7 +523,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // Medicine Dropper or Milk Bottle, in no strong container (0x54db13). A baby without a personality feels well about
   // any sprite: IFeelOKAbout answers yes (slot +0x8d0, VA 0x560a68, 0x54db79, 0x54ddf8), and
   // IFeelFinickyAbout no about the cursor while trait 5 lies below 51 (slot +0x8d4, VA 0x560a9d, 0x54de22), which a
-  // personality without goal attitudes gives 50 as it gives trait 0 (TRAIT_ZERO). It answers at priority 99 (0x54e238)
+  // personality without goal attitudes gives 50 as it gives trait 0. It answers at priority 99 (0x54e238)
   // with 500 and a third of the two attitudes at the middle value, 534, without a draw (BabyGoalSuckleSprite::Filter,
   // VA 0x54d85f, 0x54e23e-0x54e2d8).
   if (passesComfort() && event === 20 && inset && sprite.dataset?.suckle !== undefined) {
@@ -1898,6 +1898,24 @@ export function nextSuckleAction(current, rand15) {
   return (rand15() >> 2) % 100 < (current === "suckle-b-" ? 75 : 95) ? "suckle-a-" : "suckle-b-";
 }
 
+function reducedDrift(drift, rate, elapsed) {
+  // DataValue::Update (0x5e20c6) moves the signed drift toward zero. Rate zero here denotes a fixed value.
+  if (!rate || !drift) return drift;
+  const steps = Math.floor(elapsed / (rate * 60));
+  return drift > 0 ? Math.max(0, drift - steps) : Math.min(0, drift + steps);
+}
+
+export function feedingTrait(trait, milliseconds) {
+  // GetTraitValue2 updates the saved attitude on assignment (0x5e2294), then its temporary copy (0x5da886).
+  // Only the former keeps its deadline.
+  const now = Math.floor(milliseconds / 17);
+  if (trait.rate && trait.drift && now > trait.deadline) {
+    trait.drift = reducedDrift(trait.drift, trait.rate, now - trait.deadline);
+    trait.deadline = now + trait.rate * 60;
+  }
+  return trait.value + reducedDrift(trait.drift, trait.rate, now);
+}
+
 export function fullChance(fullness, trait, rand15) {
   // Above fullness 95 the baby is full at a 20 percent chance when trait 0 is at least 30, or 5 percent
   // otherwise (0x58b535-0x58b560).
@@ -1986,9 +2004,6 @@ export function aimFudger(fudger, value) {
   return normalizeTurn(next) || 0;
 }
 
-// The page has no personality. GetTraitValue2 takes trait 0 from Personality::GetBehavioralAttitude, which gives
-// 50 to a personality without goal attitudes (0x5b59e4-0x5b59eb), and the page uses that value.
-const TRAIT_ZERO = 50;
 // ClearFood gives the spoon flavor 13 (Sprite_Spoon::ClearFood, 0x63e1cc), and the bite reads the spoon's flavor
 // after clearing it (0x5a0130, 0x5a02b7), so every spoonful's Food Blob has flavor 13.
 const SPOONFUL_FLAVOR = 13;
@@ -2266,7 +2281,7 @@ const freshAttention = () => ({
   clock: 0, wait: 70, span: 0, noticed: new Map(), to: null, before: null, dropped: false, held: null, heldAt: 0,
 });
 
-export function createBabyState(doc, random, shown) {
+export function createBabyState(doc, random, shown, milliseconds = 0) {
   // What belongs to the one baby rather than to a room: the shell's count of its updates (g_ShlGlobals + 0x67c), the
   // script each action played last with playActionStore2, which ScriptSprite keeps at 0x3b1c, and its voice. The house
   // page keeps one for the baby's place in every room (babyz/travel.md#one-baby-in-every-room).
@@ -2336,10 +2351,15 @@ export function createBabyState(doc, random, shown) {
   const development = stored?.development?.split(",").map(Number) ?? [0, 0, 0, 0];
   // A new baby starts with no current favorite (0x58f548). A saved baby keeps it at PetzInfo +0x95490.
   const favoriteFood = Number(stored?.favoriteFood ?? -1);
+  // Personality::GetBehavioralAttitude supplies DataValue(50, 0) without a goal descriptor (0x5b59e4).
+  const [value, drift, rate] = stored?.traitZero?.split(",").map(Number) ?? [50, 0, 0];
+  // StreamIn assigns the first entry from a fresh DataValue, updating its drift but leaving the deadline at zero.
+  const traitZero = {value, drift: reducedDrift(drift, rate, Math.floor(milliseconds / 17)), rate, deadline: 0};
   const favoriteToy = Number(stored?.favoriteToy ?? -1);
   const favoriteToyTime = stored?.favoriteToyTime === undefined ? null : Number(stored.favoriteToyTime);
   return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, development, developmentTicks: 0,
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
+          traitZero,
           diaper: null, hiccups: false, touchedAt: -Infinity,
           tickleLock: false, bite: null, layer: null, favoriteFood, favoriteToy, favoriteToyTime, want: null, dramaFour: null,
           visits: Number(stored?.visits ?? 1), dramaFive: [], dramaEight: [],
@@ -2816,7 +2836,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   });
   // The baby's update count, stored scripts and voice (createBabyState). A place bound without the pose view keeps
   // its own and hears every word.
-  baby ??= createBabyState(doc, random, () => binding);
+  baby ??= createBabyState(doc, random, () => binding, clock.performance?.now());
   const {voice, storedScripts} = baby;
   // The baby shows its rest face from the start (showLayers).
   showLayers();
@@ -3443,6 +3463,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const careLine = doc.getElementById("baby-care"), energyLine = doc.getElementById("baby-energy");
   const food = careLine?.dataset ?? stored, rest = energyLine?.dataset ?? stored;
   const fullness = () => Number(food?.fullness ?? 50);
+  // State 23 and state 46 consult the attitude only above 95 (0x59f61a, 0x58b53e).
+  const fullAfterAction = (level, chance) =>
+    level > 95 && chance(level, feedingTrait(baby.traitZero, clock.performance?.now() ?? 0), random);
   const energy = () => Number(rest?.energy ?? 50);
   // Without either, the baby is a new one, whose brain value 3 is 0 (PetzInfoPOD::PetzInfoPOD, VA 0x5fb7f8).
   const brain3 = () => Number(rest?.brain3 ?? 0);
@@ -4571,7 +4594,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     askEyes("normal");
     const level = fullness();
-    if (handFedFullChance(level, TRAIT_ZERO, random)) {
+    if (fullAfterAction(level, handFedFullChance)) {
       leaveHandFed();
       return;
     }
@@ -4649,7 +4672,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // State 46 feeds on the first, third and every other completed action (0x58b4f2-0x58b521). The full test
     // follows the meal and can end the suckle only after ten actions (0x58b535-0x58b560).
     if (suckle.count % 2 === 0) onFeeding?.("meal", {flavor: Number(suckle.toy.dataset.flavor)});
-    const full = fullChance(fullness(), TRAIT_ZERO, random);
+    const full = fullAfterAction(fullness(), fullChance);
     if (++suckle.count > 10 && full) return true;
     askEyes(percentChance(20) ? "closed" : "normal");
     return false;
@@ -7553,7 +7576,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function moreIntimate() {
     // IsPetGettingMoreIntimate (slot +0x734, VA 0x5ce4d7): when the last MapTraitToRange(1, 10, 6) modes are the
-    // same, 8 at the trait's value of 50 that the page takes (TRAIT_ZERO), a percentChance(15) in mode 2.
+    // same, 8 at the trait's value of 50 that the page takes, a percentChance(15) in mode 2.
     return petModes.slice(0, 8).every(mode => mode === petModes[0]) && percentChance(15);
   }
   function tickleUpdate() {
@@ -8903,7 +8926,7 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   // The baby of the room the player is in, and the one baby's update count, scripts and voice, which go with it from
   // room to room (babyz/travel.md#one-baby-in-every-room).
   const shownBaby = () => babies.get(doc.getElementById("room-entry-pose"));
-  const state = createBabyState(doc, () => Math.floor(clock.Math.random() * 32768), shownBaby);
+  const state = createBabyState(doc, () => Math.floor(clock.Math.random() * 32768), shownBaby, clock.performance?.now());
   const bind = pose => bindBabyPicking(doc, pose, playback.stop, clock,
                                        () => playDiaperCue(Number(doc.getElementById("held-audio")?.dataset.diaperStatus),
                                          () => Math.floor(clock.Math.random() * 32768),

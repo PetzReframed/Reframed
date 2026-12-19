@@ -91,6 +91,23 @@ class SaveLayoutTests(unittest.TestCase):
         for invalid in (framed(data, portraits=1), framed(data[:-1], portraits=2), save[:-1], None):
             self.assertNotIn("data-spot-lists", storage_panel("Nursery", invalid))
 
+    def test_feeding_reads_the_first_babys_first_goal_attitude_only_with_a_complete_save(self):
+        data = bytearray(body(dependent=body()))
+        layout = save_layout.save_layout(framed(bytes(data), 2))
+        # Each descriptor has a four-byte count. The sprite descriptor precedes the ten goals.
+        at = layout["attitudes"].start - 0x435 + len(MARKER) + len(rows(43, 23)) + 4
+        for value, fixed, drift, rate, expected in (
+                (29, 0, 0, 0, "29,0,0"), (32, 0, -4, 2, "32,-4,2"), (25, 1, 7, 60, "25,7,0"),
+                (101, 0, 0, 60, None), (25, 2, 0, 60, None), (20, 0, 1, 0, None), (20, 0, 101, 1, None)):
+            with self.subTest(fields=(value, fixed, drift, rate)):
+                data[at:at + 23] = word(value) + word(8) + bytes([fixed]) + bytes(6) + struct.pack("<ii", drift, rate)
+                panel = storage_panel("Kitchen", framed(bytes(data), 2))
+                if expected is None:
+                    self.assertNotIn("data-trait-zero", panel)
+                else:
+                    self.assertIn(f'data-trait-zero="{expected}"', panel)
+                    self.assertNotIn("data-trait-zero", storage_panel("Kitchen", framed(bytes(data))))
+
     def test_the_nursery_distinguishes_an_explicit_clean_diaper_from_no_override(self):
         save = framed(body())
         self.assertNotIn("data-diaper-status", storage_panel("Nursery", save))

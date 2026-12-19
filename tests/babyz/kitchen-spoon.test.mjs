@@ -2094,6 +2094,19 @@ test("a full baby leaves state 23 by the full rule and opens its mouth only on e
   assert.deepEqual(baby.words, []);
 });
 
+test("the saved goal attitude decides whether a full baby stops taking the spoon", () => {
+  for (const value of [29, 30]) {
+    const stored = {traitZero: `${value},0,0`};
+    const doc = {getElementById: id => id === "babyz-storage" ? {dataset: stored} : null};
+    const state = createBabyState(doc, () => 0, () => null);
+    // Draw 24 at the first completed action. It passes a 25 percent chance and misses a 5 percent chance.
+    const baby = seatedBaby({state, words: [0, 0, 96, 0], fullness: 100});
+    baby.hold([150, 85], "banana-food-jar");
+    for (let update = 0; update < 5; update++) baby.tick();
+    assert.equal(baby.of("spoon-restore").length, value === 29 ? 0 : 1);
+  }
+});
+
 test("a hungry baby with a current favorite refuses other foods and accepts that one", () => {
   for (const food of ["banana-food-jar", "peas-food-jar"]) {
     const state = createBabyState({getElementById: () => null}, () => 0, () => null);

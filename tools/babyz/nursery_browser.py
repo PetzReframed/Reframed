@@ -120,11 +120,19 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
                 if preferences.disliked_toys:
                     development += f' data-disliked-toys="{",".join(map(str, preferences.disliked_toys))}"'
         try:
-            lists_at = save_layout(save)["careAndPreferences"].start + 9
+            layout = save_layout(save)
         except AssetError:
             pass  # The shorter read-only path can still supply the initial values.
         else:
+            lists_at = layout["careAndPreferences"].start + 9
             development += f' data-spot-lists="{lists_at}"'
+            # The first of ten goal attitudes, after the sprite attitudes. Feeding reads
+            # this DataValue's base and drift (babyz/feeding.md). A fixed value never decays.
+            at = layout["attitudes"].stop - 10 * 23
+            value, fixed, drift, rate = struct.unpack_from("<i4xB6xii", save, at)
+            if (0 <= value <= 100 and fixed in (0, 1) and abs(drift) <= 100
+                    and (fixed or not drift or 0 < rate <= 0xffffffff // 60)):
+                development += f' data-trait-zero="{value},{drift},{0 if fixed or not drift else rate}"'
         accept += ",.baby"
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
