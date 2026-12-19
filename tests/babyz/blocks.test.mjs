@@ -319,6 +319,19 @@ test("a baby places a block on its own base and can reach the new top", () => {
   assert.equal(detail.top, top);
 });
 
+test("a falling tower sends event 17 about the block that checked its support", () => {
+  const {scene, drop} = room();
+  const events = [];
+  scene.addEventListener("babyz-event-to-all", ({detail, bubbles}) => {
+    events.push([detail, bubbles, inStructure(detail.toy)]);
+  });
+  const base = drop(100, 300), top = drop(100, 270);
+  assert.deepEqual(events, []);
+  // ReHost makes the top the new host. Its check finds no support at the old base's line.
+  base.listeners.pointerdown({...HAND, clientX: 116, clientY: 316});
+  assert.deepEqual(events, [[{event: 17, toy: top, sprite: {type: 6, kind: 6, concept: 96, toy: top}}, true, false]]);
+});
+
 test("a structure whose base the hand takes lets its upper block fall, which bounces with a falling recording", () => {
   const {sounds, scene, run, drop} = room();
   const base = drop(100, 300), top = drop(100, 270);

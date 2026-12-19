@@ -144,14 +144,18 @@ function add(host, block) {
   host.members.push(block);
 }
 
+function markStructure(block) {
+  if (inStructure(block)) block.body.toy.setAttribute("data-block-structure", block.host ? "member" : "host");
+  else block.body.toy.removeAttribute("data-block-structure");
+}
+
 // Sprite_Block_X1::Draw (VA 0x61a843). A structure's host draws all its blocks, sorted by their top and then their
 // left edge and taken from the end: the lowest row first, and in a row from the right. The page puts their layers in
 // that order. Only the host is a toy of the room for the baby's collisions (entry-playback.mjs).
 function tidy(scene) {
   const blocks = rooms.get(scene) ?? [];
   for (const block of blocks) {
-    if (inStructure(block)) block.body.toy.setAttribute("data-block-structure", block.host ? "member" : "host");
-    else block.body.toy.removeAttribute("data-block-structure");
+    markStructure(block);
     block.body.touch();
     if (!block.members.length) continue;
     const drawn = pieces(block).map(piece => [rect(piece), piece])
@@ -260,6 +264,14 @@ function checkStability(host, floor) {
   quiet--;
   const left = pieces(standing).filter(block => block.fallFloor === -1).length;
   if (fell && left < before && left > 1) checkStability(standing, result.floor);
+  // CheckStability sends event 17 about its own block after the recursive check (0x61cf6e-0x61cf8c).
+  // ReHost can have changed that block's role before the baby's search sees it.
+  if (fell) {
+    markStructure(host);
+    const {toy} = host.body;
+    const sprite = {type: 6, kind: 6, concept: 96, toy};
+    toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {bubbles: true, detail: {event: 17, toy, sprite}}));
+  }
 }
 
 // Sprite_Block_X1::RunUpdate's start (VA 0x6168d0): a block that keeps a line to fall to leaves the structure it is

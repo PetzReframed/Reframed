@@ -627,8 +627,36 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5959b6, "call", "dword ptr [edx + 0x40]"), (0x595a16, "call", "dword ptr [edx + 0x40]"),
                    (0x595a88, "call", "0x6b50fe"), (0x595aa4, "call", "0x492cb0"), (0x595ab5, "jge", "0x595ac3")])
 
+    def test_the_block_filter_rejects_the_bucket_and_blocks_with_sprite_hosts(self):
+        # Adjective 2 is 7 for the bucket. Its InitToyHostStuff fills it with a block, type 6.
+        self.same([(0x615a2a, "push", "7"), (0x615a2c, "push", "2"), (0x615b66, "add", "ecx, 0x3b50"),
+                   (0x615b74, "call", "0x615f84"), (0x6164e2, "push", "6"), (0x6164e4, "push", "2"),
+                   (0x616450, "mov", "dword ptr [ecx + 0x3e08], 0x60")])
+        # A successful cast from Host to AlpoSprite excludes a block before the host-size test.
+        self.assertEqual(self.read(0x77b750, 10), b".?AVHost@@")
+        self.assertEqual(self.read(0x77b7b0, 16), b".?AVAlpoSprite@@")
+        self.same([(0x548506, "cmp", "eax, 6"), (0x54852a, "mov", "ecx, dword ptr [eax + 0x43f0]"),
+                   (0x548550, "push", "0x77b7a8"), (0x548555, "push", "0x77b748"), (0x548563, "call", "0x6b4fde"),
+                   (0x548584, "jne", "0x5485f1"), (0x5485f1, "xor", "eax, eax")])
+
+    def test_a_falling_tower_sends_event_17_with_the_checking_block_and_empty_sprite(self):
+        self.assertIn("?CheckStability@Sprite_Block_X1@@QAEXH@Z", self.exports[0x61b352])
+        self.assertIn("?PushEventToAllChrz@@YAXW4EventName@@PAVAlpoSprite@@11@Z", self.exports[0x5f4c66])
+        self.assertIn("?g_EmptySprite@@3PAVSprite_Util@@A", self.exports[0x7c8c10])
+        self.same([(0x61b370, "mov", "dword ptr [ebp - 0x668], ecx"), (0x61cf69, "call", "0x61b352"),
+                   (0x61cf79, "je", "0x61cf94"), (0x61cf7b, "push", "0"),
+                   (0x61cf7d, "mov", "eax, dword ptr [0x7c8c10]"),
+                   (0x61cf83, "mov", "ecx, dword ptr [ebp - 0x668]"),
+                   (0x61cf8a, "push", "0x11"), (0x61cf8c, "call", "0x5f4c66")])
+        # Only context 0 can give priorities of 25. With the empty sprite second both goals
+        # jump past the cursor's halving of the weight.
+        self.same([(0x54886c, "cmp", "dword ptr [ebp + 0xc], 0"), (0x548870, "jne", "0x54889c"),
+                   (0x548946, "cmp", "edx, dword ptr [0x7c8c10]"), (0x548b51, "jmp", "0x548e0e"),
+                   (0x54a640, "cmp", "dword ptr [ebp + 0xc], 0"), (0x54a644, "jne", "0x54a670"),
+                   (0x54a71a, "cmp", "edx, dword ptr [0x7c8c10]"), (0x54a969, "jmp", "0x54ac26")])
+
     def test_a_glance_halves_the_block_weight_and_event_21_raises_its_priority(self):
-        # Priority 25 otherwise, 75 + 23 with event 21 and the cursor. A matching want gets 98 too.
+        # Priority 25 for event 19, 75 + 23 with event 21 and the cursor. A matching want gets 98 too.
         self.same([(0x548884, "cmp", "dword ptr [ebp + 0x10], 0x15"),
                    (0x548890, "mov", "dword ptr [ebp - 0x1c4], 0x19"),
                    (0x5488a4, "cmp", "edx, dword ptr [0x7c71a0]"), (0x5488b6, "and", "eax, 0x17"),

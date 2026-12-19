@@ -459,6 +459,16 @@ test("goal 21 and ordinary play can both answer a glance at a loose block", () =
   assert.deepEqual(glance(19), [play]);
 });
 
+test("a fall gives the loose block full weight and leaves an intact base to ordinary play", () => {
+  const toy = {dataset: {toyKind: "block"}};
+  const sprite = {type: 6, kind: 6, concept: 96, toy};
+  const search = () => searchEventGoals(17, sprite, [200, 200, 300, 300], [0, 0, 1024, 768]);
+  const play = {name: "playWithSprite", weight: 52, priority: 25, sprite: toy};
+  assert.deepEqual(search(), [{...play, name: "playBlocks"}, play]);
+  toy.dataset.blockStructure = "host";
+  assert.deepEqual(search(), [play]);
+});
+
 test("the block goal keeps its place from the ordinary pickup into plan 25", () => {
   const view = holdPage({turn: -1, words: [40]});
   view.toy.dataset = {toyKind: "block"};

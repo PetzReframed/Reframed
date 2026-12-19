@@ -417,7 +417,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // A favorite still draws for comfort and hunger. The Record Player shares concept 104 with the records.
   const food = handFood(sprite);
   const concept = food ?? sprite.concept ?? (sprite.type === 47 ? 104 : toyConcept(sprite.toy ?? sprite));
-  const block = sprite.dataset?.toyKind === "block" || sprite.type === 6;
+  const block = sprite.type === 6 || sprite.dataset?.toyKind === "block" ? sprite.toy ?? sprite : null;
   const passesComfort = () => !crying || spriteComforts(sprite, fullness, percent, milk) || favoriteToys.includes(concept) ||
     (block && cryConcept === 96) ||
     (milk && (favoriteFood === BOTTLE_CONCEPT || favoriteFoods.includes(BOTTLE_CONCEPT) || cryConcept === BOTTLE_CONCEPT)) ||
@@ -460,9 +460,10 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
     }
     // Goal 21 passes over a second block goal before checking comfort. The cursor as the second
     // sprite halves the weight of a glance and raises event 21's priority (0x548872-0x5488cb, 0x548dfc).
+    // A tower fall sends event 17 with the empty sprite second, so the weight stays at 52.
     if (ok() && !building && passesComfort() && energy >= 15 && block && !strong && !inHand &&
-        !sprite.dataset?.blockStructure && (event === 19 || event === 21)) {
-      found.push({name: "playBlocks", weight: 26, priority: event === 21 ? 98 : 25, sprite: sprite.toy ?? sprite});
+        !block.dataset?.blockStructure && (event === 17 || event === 19 || event === 21)) {
+      found.push({name: "playBlocks", weight: event === 17 ? 52 : 26, priority: event === 21 ? 98 : 25, sprite: block});
     }
   }
   // BabyGoalPlayMusic (22) refuses a sprite whose adjective 34 is not above 0 (0x54930b-0x549327), a baby whose active
@@ -2704,6 +2705,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // floor, where it draws the walk live that the play with a plush needs (babyz/autonomous-play.md#other-events).
     const here = sprite?.type === 47 ? dances : sprite?.noisy > 0 ? playsMusic : walksLive && seat?.state === "floor";
     if (!sprite || !here || (sprite.type === 39 && !readsBooks)) return;
+    // A collapse can leave a different block on the floor. Only a block still there and free of
+    // either hand can start another approach. The bucket itself is type 7 (0x615a2a).
+    if (sprite.type === 6 && (!blocksLive || !toyThere(toy) || toy === carried || scene.dataset?.heldToy === toy.id)) return;
     if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) goals.deleteAll(-1);
     searchAndAdd(eventGoalsHere(event, sprite));
   }
@@ -5595,7 +5599,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       comforting(nearest);
       return {sprite: nearest, weight: 217, priority: 98};
     }
-    return {sprite: nearest, weight: 52, priority: 25};
+    // A search outside context 0 takes the ordinary priority (0x54886c-0x548870).
+    return {sprite: nearest, weight: 52, priority: 75};
   }
   function playFilter() {
     // BabyGoalPlayWithSprite::Filter (0x549e65) for a search that offers no sprite. A crying baby gets no answer: its

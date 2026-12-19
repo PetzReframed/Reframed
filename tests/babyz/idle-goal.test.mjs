@@ -1783,6 +1783,33 @@ test("the glance after the hand lets the baby go can start a reach for a loose b
   assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: block.id}]);
 });
 
+test("a baby follows the falling block but can only go to it while it is free in the room", () => {
+  const toy = movableToy(500, 690, 35), toys = [toy];
+  toy.dataset.toyKind = "block";
+  const baby = idleBaby({toys, entry: "24,24", crawl: true, live: true, spins: true, walk: true,
+                         play: true, hold: true, blocks: true, words: Array(200).fill(0)});
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.looks();
+  const send = () => {
+    const before = baby.words.length;
+    baby.binding.pushed({event: 17, toy, sprite: {type: 6, kind: 6, concept: 96, toy}});
+    return before - baby.words.length;
+  };
+  baby.handTakes(toy.id);
+  assert.equal(send(), 0);
+  baby.handTakes("");
+  toys.pop();  // The bucket has taken the block back.
+  assert.equal(send(), 0);
+  toys.push(toy);
+  baby.looks();
+  assert.equal(send(), 1);
+  toy.setAttribute("transform", "translate(520 700)");
+  assert.deepEqual(baby.looks(), [["follow", [520, 700]]]);
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["babble"]);  // Priority 25 waits behind the babble.
+});
+
 test("the player can remove a loose block while the baby reaches to pick it up", () => {
   const block = movableToy(500, 690, 35), toys = [block];
   block.dataset.toyKind = "block";
