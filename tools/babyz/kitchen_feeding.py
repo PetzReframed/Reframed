@@ -139,10 +139,12 @@ def scene_attribute(chair: tuple[int, int, int, int] | None, pose_view: str) -> 
 
 
 
-def care_output(save: bytes | None = None) -> str:
-    """The fullness, fatness and time of the last meal the meals start from, those of `save` when one is given."""
+def care_output(save: bytes | None = None, initial_fatness: int | None = None) -> str:
+    """The meal fields from a save or a fresh baby, with the adoption code's fatness when supplied."""
     if save is None:
         fullness, fatness, meal = FRESH_CARE
+        if initial_fatness is not None:
+            fatness = initial_fatness
     else:
         care = read_care_fields(save)
         fullness, fatness, meal = care.brains[1], care.brains[2], care.last_meal_time

@@ -87,7 +87,7 @@ def save_copy_panel() -> str:
 {module_script(SAVE_COPY_MODULE)}"""
 
 
-def storage_panel(room: str, save: bytes | None) -> str:
+def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = ()) -> str:
     """Back Up and Restore in the page's text, the Picture Gallery button and its dialog, shown only where the page
     keeps photos (web/babyz/photos.mjs, babyz/photos-and-baby-book.md), and the save the page was prepared with, kept
     by its SHA-256 (web/babyz/storage-page.mjs, babyz/storage.md)."""
@@ -97,12 +97,13 @@ def storage_panel(room: str, save: bytes | None) -> str:
         info = saved_development(saved_body_and_portraits(save)[0])
         if info is not None:
             development = f' data-development="{",".join(map(str, info.stages))}"'
-            if info.disliked_foods:
-                development += f' data-disliked-foods="{",".join(map(str, info.disliked_foods))}"'
+            disliked_foods = info.disliked_foods
         accept += ",.baby"
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
         download = '<button type="button" id="babyz-download-baby" disabled>Download .baby</button>'
+    if disliked_foods:
+        development += f' data-disliked-foods="{",".join(map(str, disliked_foods))}"'
     return f"""<p id="babyz-storage" data-room="{room}"{development}><button type="button" id="babyz-back-up" disabled>Back Up</button>
 <button type="button" id="babyz-restore" disabled>Restore</button><input hidden id="babyz-restore-file" type="file" accept="{accept}">{download}
 <button type="button" id="babyz-photos-open" aria-haspopup="dialog" aria-controls="babyz-photos" hidden>Picture Gallery</button>

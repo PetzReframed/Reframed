@@ -3,6 +3,7 @@
 Names and child scripts come from PetModule::CreateBaby, outside the code. No adopted
 baby, save header or local copy of a player's code is needed to read the appearance.
 """
+from pathlib import PureWindowsPath
 from random import randrange
 import re
 from typing import NamedTuple
@@ -48,6 +49,59 @@ def parse_adoption_code(code: str) -> AdoptionCode:
     return AdoptionCode(APPEARANCES[style], seed, tuple(clothes[:(0, 1, 5)[mode]]), fatness, twins)
 
 
+class NewBaby(NamedTuple):
+    name: str
+    code: AdoptionCode
+    load_type: int
+    disliked_foods: tuple[int, ...]
+
+
+def new_baby(name: str, code: str) -> NewBaby:
+    """Prepare the first baby of the code, including its own name and the choices outside the code."""
+    if not name.strip() or len(name) > 255 or "\0" in name:
+        raise AssetError("Choose a baby name of 1 to 255 characters without a NUL")
+    try:
+        name.encode("cp1252")
+    except UnicodeEncodeError as exc:
+        raise AssetError("The baby name must use Windows-1252 characters") from exc
+    decoded = parse_adoption_code(code)
+    # CreateBaby picks the child's script (0x6100b1). InitNewBabySprite can draw one disliked
+    # food, but a draw of the bottle adds nothing (0x58f574-0x58f5c8).
+    load_type = 1 + (randrange(32768) >> 2) % 3
+    food = 108 + (randrange(32768) >> 2) % 9 if (randrange(32768) >> 2) % 100 < 75 else 108
+    return NewBaby(name, decoded, load_type, () if food == 108 else (food,))
+
+
+def adoption_outfit(text: str, code: AdoptionCode) -> list[str]:
+    """Read the selected garment names from baby.dat, in dressing order."""
+    if not code.outfit:
+        return []
+    # CreateBaby picks the list by LNZ (0x610419-0x610508), then indexes one full outfit
+    # or the five MixAndMatch lists in order, skipping -1 (0x61052f-0x610f94).
+    parts = re.split(r"^\[([^]]+)]\s*$", text, flags=re.MULTILINE)
+    sections = dict(zip(parts[1::2], parts[2::2]))
+    try:
+        choices = sections["GirlClothing" if code.appearance.endswith(("G", "GX")) else "BoyClothing"]
+        names = {}
+        for row in sections["Clothing"].splitlines():
+            if "=" in row:
+                key, path = row.split("=", 1)
+                names[key.strip()] = PureWindowsPath(path.strip()).stem
+        if len(code.outfit) == 1:
+            outfits = re.findall(r"\{\s*(Clot_[^{}]*)\}", choices.split("FullOutfits=", 1)[1].split("#", 1)[0])
+            index, = code.outfit
+            items = outfits[index].split(",") if index >= 0 else []
+        else:
+            items = []
+            for part, index in zip(("Socks", "Hats", "Overalls", "Sweaters", "Pants"), code.outfit, strict=True):
+                if index >= 0:
+                    listing = choices.split("MixAndMatch" + part + "=", 1)[1].split("{", 1)[1].split("}", 1)[0]
+                    items.append(listing.split(",")[index])
+        return [names[item.strip()] for item in items if item.strip()]
+    except (IndexError, KeyError) as exc:
+        raise AssetError("Cannot read the adopted baby's outfit from baby.dat") from exc
+
+
 def adoption_appearance(module: PeFile, code: AdoptionCode) -> dict[str, list[str]]:
     """Resolve the LNZ variations and apply the selected ball overrides in the original load order."""
     # LoadLinezFileStuff (0x58bd75) passes the fresh baby's numeric prefix to Linez. A zero
@@ -57,6 +111,17 @@ def adoption_appearance(module: PeFile, code: AdoptionCode) -> dict[str, list[st
     sections = {**lnz_sections(module.get("LNZ", "BABYMASTER"), variation_seed=seed), **own}
     base = sections["ballz info"]
     added = sections["add ball"]
+    # A few hair tips omit the texture. ReallyLoadLinezFile initializes it to -1 (0x4bca6e).
+    for i, row in enumerate(added):
+        if len(numbers(row)) == 13:
+            added[i] = row.rstrip(", ") + ", -1"
+    # The LNZ rows can end in an extra zero. PaintBallInfo::Parse stops at the twelfth
+    # field, the projection flag (0x4c3624-0x4c3631), as do the rows in a saved appearance.
+    paint = sections.get("paint ballz", [])
+    for i, row in enumerate(paint):
+        fields = numbers(row)
+        if len(fields) == 13 and fields[-1] == 0:
+            paint[i] = ", ".join(map(str, fields[:12]))
     # ReallyLoadLinezFile sets the fill on base and added balls (0x4be688, 0x4be6f3).
     # DoGenOverride replaces the size and outline fields directly (0x4c1b4e, 0x4c1b83).
     for name, base_column, added_column in (("color info override", 0, 4), ("ball size override", 5, 10),
@@ -68,9 +133,10 @@ def adoption_appearance(module: PeFile, code: AdoptionCode) -> dict[str, list[st
             index, value = map(int, values)
             if not 0 <= index < len(base) + len(added):
                 raise AssetError(f"Invalid Babyz [{name}] ball")
-            rows, column = (base, base_column) if index < len(base) else (added, added_column)
-            if rows is added:
+            rows, column = base, base_column
+            if index >= len(base):
                 index -= len(base)
+                rows, column = added, added_column
             fields = numbers(rows[index])
             if len(fields) <= column or not all(v.is_integer() for v in fields):
                 raise AssetError(f"Invalid Babyz [{name}] target")

@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError, numbers
-from tools.babyz.adoption import AdoptionCode, adoption_appearance, parse_adoption_code
+from tools.babyz.adoption import AdoptionCode, adoption_appearance, adoption_outfit, new_baby, parse_adoption_code
 
 
 # Small authored sections. The seeded choices affect separate, shared and inherited rows.
@@ -91,6 +91,54 @@ class AdoptionTests(unittest.TestCase):
         self.assertEqual(other["move"], ["1, 4, 5, 6"])
         self.assertEqual(numbers(other["ballz info"][0])[0], 16)
         self.assertEqual(numbers(other["ballz info"][1])[1], 20)
+
+    def test_a_hair_tip_without_a_texture_keeps_the_untextured_default(self):
+        own = OWN.replace(b"22, 8, 0, -1", b"22, 8, 0,")
+        appearance = adoption_appearance(AppearanceModule("AB", own), AdoptionCode("AB", 1, (), 50, False))
+        self.assertEqual(numbers(appearance["add ball"][0])[-2:], [0, -1])
+
+    def test_a_trailing_zero_in_the_source_keeps_the_paint_projection_flag(self):
+        own = OWN + b"[Paint Ballz]\n0, 20, 0, .3, -1, 17, -1, 0, -1, -1, -1, 1, 0\n"
+        appearance = adoption_appearance(AppearanceModule("AB", own), AdoptionCode("AB", 1, (), 50, False))
+        self.assertEqual(numbers(appearance["paint ballz"][0]), [0, 20, 0, .3, -1, 17, -1, 0, -1, -1, -1, 1])
+
+    def test_script_and_food_are_separate_draws_and_a_bottle_never_becomes_a_dislike(self):
+        # The 75 percent draw fails at 75. At 74 it can select the bottle or a hand-fed food.
+        for words, script, dislikes in (([0, 300], 1, ()), ([4, 296, 0], 2, ()), ([8, 296, 32], 3, (116,))):
+            with patch("tools.babyz.adoption.randrange", side_effect=words) as draw:
+                baby = new_baby(self.id().split(".")[-1], "1-bbaa-aaar-gbd")
+                self.assertEqual((baby.load_type, baby.disliked_foods), (script, dislikes))
+                self.assertEqual(draw.call_count, len(words))
+
+    def test_both_clothing_lists_and_separate_garment_indices_follow_the_code(self):
+        text = r"""[BoyClothing]
+FullOutfits= { &!&
+{Clot_Top.clz, Clot_Socks.clz}}
+[GirlClothing]
+FullOutfits= { &!&
+{Clot_Socks.clz}, &!&
+{Clot_Pants.clz}}
+# Select each garment separately
+MixAndMatchSocks= 25 {Clot_Socks.clz}
+MixAndMatchHats= 10 {Clot_Hat.clz, Clot_Bow.clz}
+MixAndMatchOveralls= 25 {Clot_Overall.clz}
+MixAndMatchSweaters= 25 {Clot_Top.clz}
+MixAndMatchPants= 25 {Clot_Pants.clz}
+[Clothing]
+Clot_Socks.clz = \Resource\Clothes\Socks.clo
+Clot_Top.clz = \Resource\Clothes\Top.clo
+Clot_Bow.clz = \Resource\Clothes\Bow.clo
+Clot_Pants.clz = \Resource\Clothes\Pants.clo
+"""
+        code = AdoptionCode("ABX", 1, (0,), 50, False)
+        self.assertEqual(adoption_outfit(text, code), ["Top", "Socks"])
+        girl = code._replace(appearance="BGX", outfit=(1,))
+        self.assertEqual(adoption_outfit(text, girl), ["Pants"])
+        self.assertEqual(adoption_outfit(text, girl._replace(outfit=(0, 1, -1, 0, 0))),
+                         ["Socks", "Bow", "Top", "Pants"])
+        self.assertEqual(adoption_outfit(text, code._replace(outfit=())), [])
+        with self.assertRaises(AssetError):
+            adoption_outfit(text, girl._replace(outfit=(7,)))
 
     def test_zero_seed_draws_once_and_uses_at_least_one(self):
         code = AdoptionCode("WGX", 0, (), 50, False)

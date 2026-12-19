@@ -290,6 +290,8 @@ The page leaves out:
 - The outfits name 77 descriptions, all of them in the map.
 - The map's `Clot_HeadBand_Bunny.clz` names `\Resource\Clothes\Bunny Headband.clo`, which is not installed, and no outfit names it. The installed `Red Jumper.clo` is not in the map.
 
+When the player supplies an [adoption code](poses-and-saves.md#opening-the-house-with-an-adoption-code), the LNZ file selected by the code determines the list (`0x610419–0x610508`). The files ending in G or GX use the girls' list. The others use the boys' list. The next selection in the code means no outfit (0), a full outfit (1) or separate pieces (2). The game counts from zero for both a full outfit (`0x61052f–0x61077b`) and the five lists of pieces (`0x61078d–0x610f94`). It tries socks, hats, overalls, sweaters and pants in that order, skipping a value of −1. The [house reader](../../tools/babyz/adoption.py) follows these selections and looks up each garment in `[Clothing]`. The percentages in the file do not change an outfit already chosen by the code.
+
 ## What the game saves
 
 The baby's appearance record keeps what it wears. `LnzInfo::StreamOut` (VA `0x5e89b9`) writes the two appearance caches and then, when the baby has its clothing, fills 21 garment records of 196 bytes, one for each kind, with `Clothing::SaveClothingSpec` (VA `0x441a26–0x441b6d`). It writes the four bytes of field `0x93cf0` and the 4,116 bytes of the records, then a count and the entries of a list that follows the records, each as two bytes, a length and a string (VA `0x5e89e6–0x5e8ae6`). A worn garment's record holds its kind, its module path and its description path, and an empty record is zero. `LnzInfo::LoadClothes` (VA `0x5e90bf`) puts the garments on again with `Clothing::LoadClothingSpec` (VA `0x4416c9`).
@@ -331,7 +333,7 @@ The Nursery page takes a diaper status for the baby's movement sounds ([pickup a
 
 ## Not established
 
-- How `PetModule::CreateBaby` draws the kind of outfit and its garments, and which value of the new baby picks the boys' or the girls' lists.
+- How the original chooses clothing for a newly generated code.
 - What the banner shows when a baby cannot take a garment, and what entry 3 of its event texts, which the opening of the diaper genie sets, shows.
 - Whether the original keeps the dirty flag of a diaper left in the room over a save. No routine of the `Clot` classes that streams the sprite was found, and `Sprite_Clot_Diaper`'s constructor clears the flag (VA `0x6abc78`), so a dirty diaper probably loads clean. The page keeps the copy's kind, so the diaper stays dirty after a reload.
 - Which frame a diaper shows in the hand before its first update. `Sprite_Clot_Diaper::RunUpdate` pushes `GrabbedA` or `GrabbedDirty` while the cursor holds it (VA `0x6abd74`), and the page shows that frame from the take-off.

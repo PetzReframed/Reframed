@@ -1,6 +1,6 @@
 """Compare appearance selection and overrides with a supplied Babyz installation.
 
-Only Babyz.exe, baby.dat and the 16 appearance resources and master in BabyzRez.dll are read.
+These checks read Babyz.exe, baby.dat, BabyzRez.dll and the Nursery palette. No saved baby is used.
 """
 import os
 from pathlib import Path
@@ -8,7 +8,10 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile, numbers
-from tools.babyz.adoption import ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance
+from server.petz.textures import indexed_bitmap
+from tools.babyz.adoption import ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_outfit
+from tools.babyz.baby_model import baby_form
+from tools.babyz.nursery_inventory import NURSERY_MODULE
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 EXE_CODE = (
@@ -29,7 +32,16 @@ EXE_CODE = (
     (0x460389, "8b45fc83e8018945fc837dfc007c18"), (0x460398, "ff152c846c00c1f8028b4dfc8b55f889848a08010000"),
     (0x45fe85, "8b8804010000894dd08b55d052ff1578846c00"), (0x45fcf3, "83e8618945f88b45f88b4d9c8b948108010000"),
     (0x45fd32, "ff152c846c00c1f8028945dc"), (0x45fe67, "8b45fc99f77d0c8bc283c001"),
-    # Fills of base and added balls, size and outline tables and the two direct stores in DoGenOverride.
+    # CreateBaby picks the script, takes the outfit and finishes with ForceADiaperOnIfNeeded.
+    # InitNewBabySprite draws one possible food dislike, skipping a bottle.
+    (0x6100b1, "6a036a026a01e8de8eeeff83c40c898544ffffff"), (0x610419, "8b8d48ffffff898d40f7ffff83bd40f7ffff0f"),
+    (0x610514, "83bd3cf7ffff01741283bd3cf7ffff020f8463020000e96d0a0000"),
+    (0x610570, "c785f4f9ffff00000000"), (0x61063f, "8b85f4f9ffff3b85f8f9ffff7502"),
+    (0x610871, "83bdd4f9ffffff0f8462010000"), (0x610fa4, "ff92140a0000"), (0x58f574, "6a4b"),
+    (0x58f584, "ff929403000025ff00000085c00f84c50100006a746a6ce8c59bf6ff83c4088945f0837df06c0f84ac010000"),
+    (0x58f5c8, "81c2c4540900"),
+    # Added-ball texture default, fills, size and outline tables and the two direct stores in DoGenOverride.
+    (0x4bca6e, "c74030ffffffff"), (0x4c3624, "837dfc000f95c28b8548ffffff885044"),
     (0x4be688, "89948160d80100"), (0x4be6f3, "898c1084760200"),
     (0x4be79a, "81c124000300518b551452681c3f78008b8d18f5ffffe8de310000"),
     (0x4be812, "81c188ec0100518b55145268443f78008b8d18f5ffffe866310000"),
@@ -56,6 +68,30 @@ class InstalledAdoptionTests(unittest.TestCase):
             self.assertEqual(read(branch, 1), b"\xb8")
             pointer, = struct.unpack("<I", read(branch + 1, 4))
             self.assertEqual(read(pointer, 24).split(b"\0")[0], f"\\ptzfiles\\baby\\{label.lower()}.lnz".encode("ascii"))
+
+    def test_outfits_use_the_boy_and_girl_lists_and_ignore_unselected_slots(self):
+        text = (Path(GAME_DIR) / "baby.dat").read_text(encoding="cp1252")
+        self.assertEqual(adoption_outfit(text, AdoptionCode("AB", 1, (0,), 50, False)),
+                         ["Red Shorts", "Blue Sweater", "White Socks"])
+        self.assertEqual(adoption_outfit(text, AdoptionCode("WGX", 1, (0,), 50, False)),
+                         ["Yellow TShirt", "Diamond Shorts", "Yellow Socks"])
+        self.assertEqual(adoption_outfit(text, AdoptionCode("WGX", 1, (1,), 50, False)),
+                         ["Pink Triangle Onesie", "Pink Socks"])
+        self.assertEqual(adoption_outfit(text, AdoptionCode("BRG", 1, (0, 1, -1, -1, -1), 50, False)),
+                         ["Pink Socks", "Pink Bow Hat"])
+
+    def test_the_live_model_reads_all_sixteen_resolved_appearances_without_a_body_cache(self):
+        game = Path(GAME_DIR)
+        colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        for name in APPEARANCES:
+            with self.subTest(appearance=name):
+                sections = adoption_appearance(module, AdoptionCode(name, 1, (), 50, False))
+                form, _ = baby_form(module, colors, [], sections)
+                self.assertEqual(form["baseBallCount"], 120)
+                self.assertEqual(len(form["eyes"]), 2)
+                self.assertEqual(len(form["spots"]), 17)
+                self.assertFalse(form["spots"][0]["project"])
 
     def test_each_appearance_in_the_installed_order_resolves_its_own_and_master_rows(self):
         game = Path(GAME_DIR)
