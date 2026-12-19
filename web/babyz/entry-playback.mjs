@@ -384,16 +384,14 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // VA 0x560933) with its draws and answers whether all its tests pass. `playing` says whether the active goal is goal
   // 22, `energy` and `fullness` are brain values 0 and 1, and `percent` draws (rand() >> 2) % 100.
   // FilterCryingForIt (VA 0x551748) asks IsThisSpriteComforting (0x52fc6e) afresh for each goal. A plush has
-  // Comforting 50, a bubble 100 and the DistantDog and Milk Bottle -1, clamped to 0. Below fullness 30 a second
-  // draw follows even if the first passed, except that food always comforts below 10 (0x52fcdd-0x52fd70). The
+  // Comforting 50, a bubble 100 and the other event sprites -1, clamped to 0. Below fullness 30 a second draw
+  // follows even if the first passed, except that food always comforts below 10 (0x52fcdd-0x52fd70). Only the
   // Milk Bottle has Edible 1 (module VA 0x100011db) and also passes a cry for its concept (0x5518fa). The page
-  // has no favorites. Other sprites still lack the comfort test (babyz/autonomous-play.md#other-events).
+  // has no favorites (babyz/autonomous-play.md#other-events).
   const milk = event === 20 && Boolean(sprite.dataset?.nippleBall);
-  const comfort = sprite.type === 23 || sprite.type === 13 ? 50
-    : sprite.type === 10 ? 100 : sprite.kind === 5 || milk ? 0 : null;
+  const comfort = sprite.type === 23 || sprite.type === 13 ? 50 : sprite.type === 10 ? 100 : 0;
   function passesComfort() {
     if (!crying) return true;
-    if (comfort === null) return false;
     const comforted = percent() < comfort;
     const hungry = (milk && fullness < 10) || (fullness < 30 && percent() < 10);
     return comforted || hungry || (milk && cryConcept === BOTTLE_CONCEPT);
@@ -421,14 +419,14 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
     if (ok()) passesComfort();  // Goal 21 checks comfort after AmIOKToDoStuff (0x548383).
   }
   // BabyGoalPlayMusic (22) refuses a sprite whose adjective 34 is not above 0 (0x54930b-0x549327), a baby whose active
-  // goal is goal 22 (0x549343) and a crying baby (FilterCryingForIt, 0x549364) before any draw, and after
-  // AmIOKToDoStuff (0x5493d3) one whose tests fail or whose energy lies below 15 (GetBabyBiorhythm2(0), slot +0x84c,
+  // goal is goal 22 (0x549343) and a crying baby that fails the comfort check (0x549364). It then asks
+  // AmIOKToDoStuff (0x5493d3) and requires energy of at least 15 (GetBabyBiorhythm2(0), slot +0x84c,
   // 0x54949f-0x5494a5). The instrument lies on the floor, in no container, and its adjective 0 is 6. The goal answers
   // at priority 98 for event 17 and 25 for event 13 (0x549ca4-0x549d0e), with a weight of 500 for event 17 and 100 for
   // event 13 (0x549d2a-0x549d40) plus a third of the baby's attitude match for the instrument (0x549d8f-0x549dc0):
   // Personality::MatchAttitude (VA 0x5b647e) gives 51 for an attitude at the middle value, 50 (Allele's
   // cMidDataValueValue), as the page has no personality, so the goal weighs 517 or 117.
-  if (sprite.noisy > 0 && !playing && !crying && ok() && energy >= 15) {
+  if (sprite.noisy > 0 && !playing && passesComfort() && ok() && energy >= 15) {
     found.push(event === 17 ? {name: "playMusic", weight: 517, priority: 98, sprite}
       : {name: "playMusic", weight: 117, priority: 25, sprite});
   }

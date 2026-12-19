@@ -73,9 +73,9 @@ class InstalledPlayMusicTests(unittest.TestCase):
             self.assertEqual(self.slot(GOAL_MANAGER_VTABLE, offset), target, hex(offset))
 
     def test_goal_22_s_filter(self):
-        # The filter answers contexts 0 and 3. Before any draw it refuses a sprite whose adjective 34 is not above 0,
-        # a baby whose active goal is goal 22 and, through FilterCryingForIt, a crying baby. AmIOKToDoStuff must then
-        # pass, adjective 0 must be neither 4 nor 5, and GetBabyBiorhythm2(0), the energy, must be at least 15.
+        # The filter answers contexts 0 and 3. Before FilterCryingForIt it refuses a sprite whose adjective 34 is not
+        # above 0 and a baby whose active goal is goal 22. After the comfort check AmIOKToDoStuff must pass, adjective
+        # 0 must be neither 4 nor 5, and GetBabyBiorhythm2(0), the energy, must be at least 15.
         self.assertEqual(self.at(0x5492e0, 0x5492e6, 0x54930b, 0x54931b, 0x549323, 0x549343, 0x549364, 0x5493d3,
                                  0x54942d, 0x549460, 0x549491, 0x54949f, 0x5494a5),
                          [("cmp", "dword ptr [ebp + 0xc], 0"), ("cmp", "dword ptr [ebp + 0xc], 3"), ("push", "0x22"),

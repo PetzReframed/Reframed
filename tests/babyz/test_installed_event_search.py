@@ -1,9 +1,9 @@
-"""Compare the baby's search of context 0 for the events of a plush, the Back Yard's DistantDog and a bubble with a
-supplied Babyz installation (babyz/autonomous-play.md#other-events).
+"""Compare the baby's search of context 0 for sprite events with a supplied Babyz installation
+(babyz/autonomous-play.md#other-events).
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_event_search`. Each case decodes the
 instructions at the addresses that `searchEventGoals` in `web/babyz/entry-playback.mjs`, `web/babyz/bubbles.mjs` and the
-section cite in `Babyz.exe`, `Bubble Machine.toy`, `Flowers.toy`, `Milk Bottle.toy` and the two plush toys.
+section cite in `Babyz.exe` and the toy modules.
 """
 import os
 from pathlib import Path
@@ -149,6 +149,31 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.same([(0x69ffd0, "mov", "dword ptr [edx + 0x3e08], 0x6c"), (0x52fa2f, "cmp", "eax, dword ptr [ebp + 8]"),
                    (0x551907, "jne", "0x55190d"), (0x543f86, "call", "dword ptr [edx + 0x5e8]"),
                    (0x543f95, "xor", "eax, eax")])
+
+    def test_the_instruments_and_dropper_leave_edible_and_comforting_unset(self):
+        # SetAdjValue, slot +0x23c, in each toy's InitToyExtraCode. Like the Record Player (test_installed_music_goal),
+        # each leaves Edible (12) and Comforting (29) at the AlpoSprite constructor's -1.
+        music = [2, 6, 7, 8, 9, 10, 19, 23, 24, 26, 34]
+        for name, start, end, expected in (
+            ("Drum", 0x17d0, 0x18df, music),
+            ("Floor Piano", 0x1b70, 0x1c1b, music),
+            ("Medicine Dropper", 0x1120, 0x126f, [2, 6, 7, 8, 9, 10, 11, 19, 20, 26, 14, 16]),
+        ):
+            toy = PeFile(Path(GAME_DIR) / "Resource/Toyz" / (name + ".toy"))
+            code = self.read(MODULE_BASE + start, end - start, toy, MODULE_BASE)
+            found = []
+            index = None
+            for instruction in self.decoder.disasm(code, MODULE_BASE + start):
+                if instruction.mnemonic == "push":
+                    index = instruction.op_str
+                if instruction.mnemonic == "call" and instruction.op_str.endswith(" + 0x23c]"):
+                    # The dropper reuses the divisor of its random draw as the index.
+                    if index == "ecx":
+                        self.assertEqual(instruction.address, 0x100011e1)
+                        self.same([(0x100011d3, "mov", "ecx, 0xb"), (0x100011de, "push", "ecx")], toy, MODULE_BASE)
+                        index = "0xb"
+                    found.append(int(index, 0))
+            self.assertEqual(found, expected, name)
 
     def test_the_comfort_test_for_a_crying_baby(self):
         # FilterCryingForIt asks a crying baby's IsThisSpriteComforting, which draws percentChance of the sprite's

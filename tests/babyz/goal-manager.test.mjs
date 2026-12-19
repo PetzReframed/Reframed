@@ -1341,8 +1341,7 @@ test("the search of an event answers the Floor Piano's and the Drum's events wit
   assert.deepEqual(asked, Array(5).fill("ok"));
   assert.deepEqual(search(13, drum), [["playMusic", 117, 25, 25]]);
   assert.deepEqual(asked, Array(5).fill("ok"));
-  // An active goal 22 and a crying baby are refused before AmIOKToDoStuff, and failed tests and an energy below 15
-  // after it.
+  // An active goal 22 and a crying baby at fullness 50 are refused before AmIOKToDoStuff. Energy is checked after it.
   for (const [baby, asks] of [[{playing: true}, 4], [{crying: true}, 4], [{answer: false}, 5], [{energy: 14}, 5]]) {
     assert.deepEqual(search(17, piano, baby), [], JSON.stringify(baby));
     assert.deepEqual(asked, Array(asks).fill("ok"));
@@ -1361,9 +1360,38 @@ test("the search of event 20 about the Medicine Dropper in the hand answers goal
                    [["playWithSprite", 26, dropper], ["suckleSprite", 534, dropper]]);
   assert.deepEqual(found(searchEventGoals(20, ball, inside, shell)), [["playWithSprite", 26, ball]]);
   assert.deepEqual(found(searchEventGoals(17, dropper, inside, shell)), [["playWithSprite", 52, dropper]]);
-  // Near the shell's edge only goal 23 answers, and a crying baby takes neither.
+  // Near the shell's edge only goal 23 answers. A crying baby at fullness 50 takes neither.
   assert.deepEqual(found(searchEventGoals(20, dropper, [50, 200, 150, 300], shell)), [["playWithSprite", 26, dropper]]);
   assert.deepEqual(found(searchEventGoals(20, dropper, inside, shell, true, false, () => false)), []);
+});
+
+test("a hungry crying baby can take comfort from an instrument, the Record Player or the Medicine Dropper", () => {
+  const shell = [0, 0, 1024, 768], inside = [200, 200, 300, 300];
+  function choices(event, sprite, fullness, draws, playing = false) {
+    const percent = () => { assert.ok(draws.length); return draws.shift(); };
+    const goals = searchEventGoals(event, sprite, inside, shell, true, false, null, () => true,
+                                   {fullness, percent, playing});
+    assert.deepEqual(draws, []);
+    return goals.map(goal => goal.name);
+  }
+  // Each check draws once at zero percent. Below fullness 30 the second draw passes below 10.
+  // Only the instrument's goal 22 or the player's goal 23 passes here, after goals 7 and 21 and before 34.
+  const play = [0, 10, 0, 10, 0, 9, 0, 10];
+  for (const [type, event] of [[37, 17], [25, 13]]) {
+    const instrument = {type, kind: 6, noisy: 100};
+    assert.deepEqual(choices(event, instrument, 29, [...play]), ["playMusic"]);
+    assert.deepEqual(choices(event, instrument, 30, [0, 0, 0, 0]), []);
+    // An active goal 22 rules itself out before its own comfort check.
+    assert.deepEqual(choices(event, instrument, 29, [0, 9, 0, 9, 0, 9], true), []);
+  }
+  const player = {type: 47};
+  assert.deepEqual(choices(17, player, 29, [...play]), ["playWithSprite", "reactToMusic"]);
+  assert.deepEqual(choices(13, player, 30, [0, 0, 0, 0]), ["reactToMusic"]);
+  // Even below ten a dropper is not food. The play and suckle goals still draw independently.
+  const dropper = {dataset: {suckle: "", medicine: "100"}};
+  assert.deepEqual(choices(20, dropper, 9, [...play]), ["playWithSprite"]);
+  assert.deepEqual(choices(20, dropper, 9, [0, 10, 0, 10, 0, 10, 0, 9]), ["suckleSprite"]);
+  assert.deepEqual(choices(20, dropper, 9, [0, 10, 0, 10, 0, 10, 0, 10]), []);
 });
 
 test("the Milk Bottle can comfort a crying baby through hunger or a cry for milk", () => {

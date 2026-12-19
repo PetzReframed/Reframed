@@ -410,7 +410,7 @@ class InstalledSicknessTests(unittest.TestCase):
             (0x54ac14, "fmul", "qword ptr [0x6cae98]")])
         self.assertEqual(struct.unpack("<d", self.read(0x6cae98, 8)), (0.5,))
 
-    def test_the_suckle_goal_refuses_a_crying_baby_and_a_sprite_in_a_strong_container(self):
+    def test_the_suckle_goal_checks_comfort_and_refuses_a_sprite_in_a_strong_container(self):
         self.same([
             # FilterCryingForIt, then IsSpriteInStrongContainer1 and IFeelOKAbout about the sprite, then a second sprite
             # that must be the cursor, IFeelOKAbout about it and IFeelFinickyAbout, which must answer no.

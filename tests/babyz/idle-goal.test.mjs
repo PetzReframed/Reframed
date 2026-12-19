@@ -941,6 +941,24 @@ test("the Floor Piano's event 17 draws goal 22 from context 0, and event 13 puts
   assert.deepEqual(play(17, false), [false, ["babble"]]);
 });
 
+test("a crying baby below fullness 30 can walk toward a Floor Piano it hears", () => {
+  const toy = movableToy(700, 720, 100);
+  Object.assign(toy.dataset, {toyKind: "floor-piano", drawRect: "-60,-30,60,30"});
+  const state = cryingState({});
+  const baby = idleBaby({state, voice: true, cry: true, crawl: true, live: true, spins: true, walk: true,
+                         instrument: true, entry: "24,24", toys: [toy], words: [0, 0, 0], stored: {fullness: "29"}});
+  baby.moveTo(300, 640);
+  baby.entered();
+  // The cry goal misses and goal 22 alone passes its second draw at 9. The last draw picks that goal.
+  baby.words.push(0, 0, 40, 0, 40, 0, 36, 0, 40, 0);
+  baby.binding.pushed({event: 17, toy, sprite: {type: 37, kind: 6, noisy: 100, toy}});
+  assert.deepEqual(baby.words, []);
+  baby.words.push(...Array(30).fill(80));
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["playMusic"]);
+  assert.ok(state.voice.cry);
+});
+
 test("a plush's event 13 draws goal 23 from context 0 on the floor, and the DistantDog's draws nothing", () => {
   // A page that holds the walk, where the babble runs after the entry on the floor. The Dogz Plush sends itself as the
   // event's sprite (web/babyz/intercom.mjs): toy type 23 and adjective 0 of 6. Goal 23 answers it at priority 25, below
