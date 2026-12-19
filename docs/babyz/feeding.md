@@ -377,9 +377,12 @@ The Kitchen's page gives the hand a cracker from the Cracker Box and a cookie fr
 - The last chew raises `babyz-meal` with the treat's flavor, −1, so the meal adds 4 to fullness and 3 to fatness ([what a meal changes](#what-a-meal-changes)).
 - The bite in the mouth ends after 15 updates, and no spoon comes back.
 
-These deviations follow from what the page has:
+On the floor a glance at a cookie, cracker or full Spoon in the hand sends event 20. This is separate from reaching for a toy offered for 14 updates. The eating goal answers at priority 98 even when the baby is full. The baby can still refuse food at the mouth. Plan 14 enters hand feeding immediately below 500 units and otherwise walks over first. Letting go before the bite leaves the snack in the room. The baby stays on the floor throughout the bite, chew and swallow.
 
-- A baby on the floor is not offered a treat. Its offer test takes edible sprites apart (`0x5567e1`) and asks the baby's brain for an eating goal (`0x556786`), and `BabyGoalEat`'s event, plan 14 on the floor with its bite, actions 279 and 346, and plan 9 for food the baby holds are not traced, so the page leaves the treat out of the floor's offer rather than reach for it as for a toy.
+The floor uses sitting action 2, bite 279 with follow-up 346, and refusal 347. In the chair those actions are 433, 443 with 464, and 463. Without a bite the floor wait ends after 280 updates and the chair wait after 140. The [event comparisons](../../tests/babyz/test_installed_event_search.py) check the glance, goal, plan and original bite scripts. The [floor tests](../../tests/babyz/idle-goal.test.mjs) check the mouth distance, the meal count and an interrupted offer.
+
+Remaining differences include the following.
+
 - The call to the brain's slot `+0x28` after the bite is not played, because the page has no brain to search goals from.
 - The Food Blob is not made: the page keeps the flavor of the chewed sprite, which is all that the meal reads.
 

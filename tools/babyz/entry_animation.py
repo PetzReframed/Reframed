@@ -1224,6 +1224,13 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         variants.update(cry_variants)
                                         candidate.setdefault("frameEvents", {}).update(cry_events)
                                         idle = idle + cry
+                                        # State 23 on the floor uses 279 and 346 instead of the chair bite.
+                                        if HAND_BITE[0] in layered and "46" in variants:
+                                            snack = chair_frames(sources, master, (("floor-bite-", 279, 3, 3),))
+                                            follow = metascripts(sources, (346,))
+                                            if snack and follow:
+                                                idle += snack
+                                                scripts.update(follow)
                                     # The tickle joins where the page asks for it, the follow-up plays action 46, the
                                     # poop action 64 and the giggles are among the vocal actions, when all its groups
                                     # play (babyz/autonomous-play.md#tickling).

@@ -404,7 +404,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
               ...(book ? {401: [[["playTransitionToAction1", 391], ["playAction2", 391, 1]]],
                           675: [[["playAction2", 676, 1], ["playAction2", 504, 1]]],
                           676: [[["playLayeredVocalAction3", 23, 1, 0]]]} : {}),
-              ...(suckle ? {347: [[["playAction2", 2, 1]]]} : {})},
+              ...(suckle ? {346: [[["playAction2", 2, 1]]], 347: [[["playAction2", 2, 1]]]} : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry || book ? CRY_FRAMES : {}),
              ...(hold ? HOLD_FRAMES : {}), ...(clothes ? {525: "clothes-525-", 417: "clothes-417-"} : {})},
     ...(hold ? {hold: HOLD} : {}),
@@ -480,6 +480,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       nodes[prefix + "0"] = frame({states, glueBall: "0,0", liveFrame: "500"});
       if (states === "16,16") nodes[prefix + "1"] = frame({glueBall: "0,0", liveFrame: "501", suckleBall: "4,-10"});
     }
+    nodes["floor-bite-0"] = frame({states: "3,3", glueBall: "0,0", liveFrame: "503"});
+    nodes["layered-hand-bite"] = {dataset: {frames: "2"}, children: []};
     nodes["reach-24-3-0"].dataset.liveFrame = "502";
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.suckleBall ??= "0,-10";
   }
@@ -560,7 +562,9 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                                   (type, detail) => {
                                     events.push([type, detail]);
                                     // The movable toy listener releases the hand on a successful offer.
-                                    if (type === "toy-baby-hold" && detail.offered) delete scene.dataset.heldToy;
+                                    if (type === "treat-eaten" || (type === "toy-baby-hold" && detail.offered)) {
+                                      delete scene.dataset.heldToy;
+                                    }
                                   }, state);
   let voiced = 0;
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
@@ -1170,6 +1174,47 @@ test("a baby crying for milk notices the offered bottle and stops crying when it
 });
 
 // The bottle starts 44 below the mouth, putting ball 3 exactly 20 away. Word 120 draws goal 34 over goal 23.
+function floorSnack(kind, y) {
+  const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+  const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, suckle: true, entry: "24,24",
+                         sit: 3, words: Array(500).fill(120)});
+  const snack = {id: kind, dataset: {toyKind: kind, edible: "100", flavor: "-1", drawRect: "-5,-5,5,5"},
+                 getAttribute: name => name === "transform" ? `translate(500 ${y})` : null};
+  baby.nodes[kind] = snack;
+  baby.moveTo(500, 640);
+  baby.entered();
+  baby.handTakes(kind);
+  for (let i = 0; i < 24 && !baby.resumes().includes("eat"); i++) baby.update();
+  assert.ok(baby.resumes().includes("eat"));
+  return {baby, state, move: at => { y = at; }};
+}
+
+test("a baby on the floor notices the offered snack and takes one bite within ten units", () => {
+  for (const kind of ["cookie", "cracker"]) {
+    const {baby, move} = floorSnack(kind, 640);
+    baby.updates(3);
+    assert.deepEqual(baby.sent("treat-eaten"), []);
+    move(639);
+    baby.update();
+    assert.deepEqual(baby.sent("treat-eaten"), [{toy: kind}]);
+    assert.deepEqual(baby.sent("meal"), []);
+    baby.updates(16);
+    assert.deepEqual(baby.sent("meal"), [{flavor: -1}]);
+    assert.equal(baby.sent("treat-eaten").length, 1);
+    assert.equal(baby.at(), "translate(500 640)");
+  }
+});
+
+test("letting go before the floor bite ends the offer without eating the dropped snack", () => {
+  const {baby, move} = floorSnack("cookie", 647);
+  baby.updates(3);
+  baby.handTakes("");
+  move(630);
+  baby.updates(12);
+  assert.deepEqual(baby.sent("treat-eaten"), []);
+  assert.deepEqual(baby.sent("meal"), []);
+});
+
 function floorBottle(fullness = 50) {
   const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
   const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, suckle: true, entry: "24,24",

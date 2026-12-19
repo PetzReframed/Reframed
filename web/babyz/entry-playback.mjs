@@ -408,9 +408,11 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   const milk = event === 20 && Boolean(sprite.dataset?.nippleBall);
   // IsThisSpriteAFavorite (0x59088c-0x5909cf) accepts a saved toy or food by its word concept.
   // A favorite still draws for comfort and hunger. The Record Player shares concept 104 with the records.
-  const concept = sprite.concept ?? (sprite.type === 47 ? 104 : toyConcept(sprite.toy ?? sprite));
+  const food = handFood(sprite);
+  const concept = food ?? sprite.concept ?? (sprite.type === 47 ? 104 : toyConcept(sprite.toy ?? sprite));
   const passesComfort = () => !crying || spriteComforts(sprite, fullness, percent, milk) || favoriteToys.includes(concept) ||
-    (milk && (favoriteFood === BOTTLE_CONCEPT || favoriteFoods.includes(BOTTLE_CONCEPT) || cryConcept === BOTTLE_CONCEPT));
+    (milk && (favoriteFood === BOTTLE_CONCEPT || favoriteFoods.includes(BOTTLE_CONCEPT) || cryConcept === BOTTLE_CONCEPT)) ||
+    (food !== undefined && (favoriteFood === food || favoriteFoods.includes(food) || cryConcept === food));
   const inset = rect[0] >= shell[0] + 100 && rect[2] <= shell[2] - 100 && rect[3] <= shell[3] - 100;
   const found = [];
   // A prop or a fixture, adjective 0 of 4 or 5 (babyz/toys.md#the-cuckoo-clock), such as the DistantDog.
@@ -424,8 +426,12 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   }
   // BabyGoalCry (5) answers as in the search of context 3 (searchGoals).
   if (crying && inset && cry?.()) found.push({name: "cry", weight: 500});
-  // BabyGoalEat (7) checks comfort before it rules out these sprites (0x544587).
-  passesComfort();
+  // BabyGoalEat checks comfort even before ruling out other sprites. A food in the hand passes
+  // before the hunger tests and adds two thirds of the neutral attitude to 2000 (0x544e2b-0x544fde).
+  const strong = sprite.grabable === false && !sprite.nonGrabbableFlyingSprite;
+  if (passesComfort() && event === 20 && !prop && !strong && food !== undefined) {
+    found.push({name: "eat", weight: 2034, priority: 98, sprite});
+  }
   // BabyGoalPictureBook (20) and BabyGoalPlayBlocks (21) refuse a prop or a fixture as well (0x547d44-0x547d78,
   // 0x5482ac-0x5482f5) and ask AmIOKToDoStuff (0x547da1, 0x548327). Goal 20 needs energy 25, event 17
   // or 13 and a book of type 39 (0x547dcb-0x547e59). The page number lives on the toy across events.
@@ -460,7 +466,6 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // A movable toy that sends itself, a plush, names its toy (web/babyz/intercom.mjs), which searchAndAdd adds where the
   // room shows it and the hand does not hold it, and the page takes the other answers into the draw only.
   // Edible above zero and fullness below 30 keep the sprite eligible even if AmIOKToDoStuff failed (0x54a13d-0x54a1aa).
-  const strong = sprite.grabable === false && !sprite.nonGrabbableFlyingSprite;
   if (!(sprite.noisy > 0) && passesComfort() && sprite.type !== 39 && (ok() || (milk && fullness < 30)) &&
       !prop && !strong) {
     found.push({name: "playWithSprite", weight: event === 20 ? 26 : 52,
@@ -512,11 +517,11 @@ export function drawGoal(todo, rand15) {
 
 // The goals the page plays by registry index, with the name its babyz-resume-after-held event gives, and the plan each
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
-const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, chaseSprite: 4, cry: 5, dropSprite: 6, highchair: 12,
+const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, chaseSprite: 4, cry: 5, dropSprite: 6, eat: 7, highchair: 12,
                   idle: 14, inCrib: 15,
                   lookAroundAtToys: 17, pictureBook: 20, playMusic: 22, playWithSprite: 23, poop: 24, reactToClothing: 25,
                   reactToMusic: 27, sleep: 32, suckleSprite: 34, throwSpriteAtSprite: 37};
-const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 20: 24, 22: 26,
+const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 7: 14, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 20: 24, 22: 26,
                  24: 28, 25: 30, 26: 29, 27: 7, 32: 35, 34: 37};
 
 function emptyGoal() {
@@ -674,6 +679,20 @@ const PLANS = {
     } else if (plan.step === 4) goals.planSuccess();
   },
   // BabyPlanHighchair (0x56d6ae), BabyPlanInCrib (0x56e5d4) and BabyPlanSleep (0x575f73) start their state in step 0.
+  // Plan 14 goes straight to the hand within 500 units. A more distant baby must
+  // first release any toy and approach the food (0x56cfff-0x56d0ff).
+  14(goals, plan, page, {sprite}) {
+    if (plan.step === 0) {
+      if (!page.inHand(sprite)) goals.planFailure();
+      else if (page.toyDistance(sprite) < 500) goals.setupGoToStep(plan, 4);
+      else {
+        page.letGo();
+        if (!page.locomoteToSprite(sprite, SUCKLE_WALK)) goals.planFailure();
+      }
+    } else if (plan.step === 4) {
+      if (!page.inHand(sprite) || !page.feedOnFloor(sprite)) goals.planFailure();
+    } else if (plan.step === 8) goals.planSuccess();
+  },
   15(goals, plan, page) {
     if (plan.step === 0) page.highchair();
   },
@@ -1509,6 +1528,7 @@ export function createGoalManager(page) {
     update();
   }
   function cleanUp(plan) {
+    if (plan.id === 14) page.stopFloorFeeding?.();
     // DispatchPlans with its second argument set calls the plan's CleanUp, which takes away the emotion that
     // plan 7, 24, 28 or 29 gave the baby (0x56ba43, 0x5702de, 0x57323b, 0x573c6f). A goal that is only deleted
     // leaves its plan's emotion to the baby.
@@ -1708,6 +1728,11 @@ const TRAIT_ZERO = 50;
 // ClearFood gives the spoon flavor 13 (Sprite_Spoon::ClearFood, 0x63e1cc), and the bite reads the spoon's flavor
 // after clearing it (0x5a0130, 0x5a02b7), so every spoonful's Food Blob has flavor 13.
 const SPOONFUL_FLAVOR = 13;
+function handFood(sprite) {
+  const data = sprite?.dataset;
+  if (data?.mouthBall && data.food) return HAND_FOOD_CONCEPT[data.food];
+  if (Number(data?.edible) >= 99) return HAND_FOOD_CONCEPT[data.toyKind];
+}
 // The Milk Bottle's word concept, 108, milkBottle: the Sprite_Milk constructor sets field 0x3e08 to it (VA 0x69ffd0),
 // and the bottle module's slot +0x240 is AlpoSprite::GetWordConceptIndex (VA 0x40f570), which returns that field
 // (babyz/feeding.md#the-bottle-and-the-cry).
@@ -2166,9 +2191,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       onFeeding?.("suckle-end");
     }
     // Leaving state 23 restores the spoon (RestoreSpoon through slot +0x654 on exit, 0x59e5d3).
-    if (seat?.state === "handfed" && seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
+    if ((seat?.state === "handfed" || seat?.floorFed) && seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
     // An open mouth shuts on exit. A bite already taken keeps its layer until the swallow asks for the rest mouth.
-    if (seat?.state === "handfed") shutOpenMouth();
+    if (seat?.state === "handfed" || seat?.floorFed) shutOpenMouth();
     if (!eating()) baby.layer = null;
     // The exit of the state takes its emotion away, so the baby's next expression opens the eyes of one that slept
     // (express). HandleCrying, which turns those of a crying baby sad in each update, does not run in the hand.
@@ -2481,7 +2506,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     inHand: toy => scene.dataset?.heldToy === toy.id,
     reached: (toy, move) => targetReached({...move, toy}, drawPoint(heldRect(toy)), true),
     mouthDistance: toy => suckleDistances(toy).toy,
-    suckleSprite,
+    suckleSprite, feedOnFloor, stopFloorFeeding,
   });
   // The baby's update count, stored scripts and voice (createBabyState). A place bound without the pose view keeps
   // its own and hears every word.
@@ -2660,7 +2685,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // event 20 alone, about the Medicine Dropper or Milk Bottle (heldToyEvent).
       if (found && found === carried && !(attention.held === carried && tick - attention.heldAt < 70)) {
         Object.assign(attention, {held: carried, heldAt: tick});
-        if (!all && carried.dataset.suckle !== undefined) heldEvent = carried;
+        if (!all && (carried.dataset.suckle !== undefined || handFood(carried) !== undefined)) heldEvent = carried;
       }
     }
     if (found && goals.free.look === 2) divert(found);
@@ -3177,7 +3202,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const edible = toy?.dataset.edible !== undefined;
     const movable = seat.state === "floor" && Boolean(toy?.dataset.toyKind) && !edible;
     if (seat.offered?.dataset.mouthBall && seat.offered !== toy) seat.offered = null;
-    if (!toy?.dataset.mouthBall && !movable && !(edible && seat.state !== "floor")) {
+    if (!toy?.dataset.mouthBall && !movable && !edible) {
       seat.offered = null;
       return;
     }
@@ -3885,6 +3910,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return concept !== undefined && (dislikedFoods.includes(concept) ||
       (baby.favoriteFood !== -1 && baby.favoriteFood !== concept));
   }
+  function feedOnFloor(toy) {
+    if (seat?.state !== "floor" || !eatsOffered || handFood(toy) === undefined) return false;
+    interactorToy = toy;
+    Object.assign(seat, {reach: null, look: null, offered: toy, floorFed: true});
+    endLocomotion();
+    enterHandFed();
+    return true;
+  }
+  function feedingSit() {
+    if (seat.floorFed) pushPlay(2);
+    else push("chair-sit-");
+  }
   function enterHandFed() {
     // Plan 15's step 2 takes the offered spoon (edible 99, 0x56d992-0x56d9ad) to step 4, which calls HandFed1 with it
     // (0x56da73-0x56da8e). HandFed1 keeps the rest of the current action and enters state 23 (0x52c093), whose entry
@@ -3892,10 +3929,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // state keeps it as the sprite that feeds the baby, field 0x540c, with no spoon at 0x537c. The entry takes the
     // baby's freedom to talk (0x59e947) and its automatic look (0x59e957), which its exit gives back (0x59eaf6,
     // 0x59eb06), and looks at that sprite (0x59e97d).
-    resetStack();
+    if (seat.floorFed) keepRest();
+    else {
+      resetStack();
+      seat.state = "handfed";
+    }
     leavePlace();
     Object.assign(goals.free, {look: 0, talk: false});
-    seat.state = "handfed";
     seat.spoon = seat.offered.dataset.mouthBall ? seat.offered : null;
     seat.feeder = seat.offered;
     // The right food answers a want or a cry. Below fullness 30 any food does, even one the baby
@@ -3909,7 +3949,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.inMouth = false;
     seat.speechWait = 0;
     seat.waited = 0;
-    push("chair-sit-");
+    feedingSit();
     lookAt(seat.feeder);
     handFed();
   }
@@ -3919,15 +3959,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (asksForLayer(baby.face, 18)) setAnimLayer(baby.face, 11);
     askEyes("normal");
   }
-  function leaveHandFed() {
-    // Plan 15 goes back to step 0 after state 23 whatever its status (0x56daa5, 0x56dac7, 0x56dae9), and leaving the
-    // state restores the spoon.
+  function finishFeeding() {
     if (seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
     shutOpenMouth();
     leavePlace();
     Object.assign(goals.free, {look: 2, talk: true});
-    enterSeated();
-    seated();
+    seat.floorFed = false;
+    seat.spoon = seat.feeder = null;
+  }
+  function stopFloorFeeding() {
+    if (seat?.floorFed) finishFeeding();
+  }
+  function leaveHandFed(status = 3) {
+    // Plan 15 returns to the chair. Plan 14 gives the floor back to the goal manager.
+    const floor = seat.floorFed;
+    finishFeeding();
+    if (floor) goals.setPlanStepStatus(status);
+    else {
+      enterSeated();
+      seated();
+    }
   }
   function openMouth(food, near, full) {
     // PossiblyOpenMouthForFood (0x59f906) tests a disliked food or a full baby only every 14th update.
@@ -3971,9 +4022,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // adjective 7 (0x5a0440-0x5a0490). The feeder is deleted (0x5a04c1), the hand lets go of it (0x5a04d6-0x5a051c) and
     // the cursor becomes the feeder (0x5a067c), so no food is left to measure.
     if (!food || !seat.mouthOpen || near >= 10) return;
-    // PushScript selects the script of 464 before the chew count. Its loops and looks run only after 443
+    // The floor uses 279 and 346 in place of 443 and 464. PushScript selects the follow-up before the chew count. Its loops and looks run only after 443
     // (0x5a0071, 0x5a017f, 0x4d8cbe). The basic chair has just the first script's repeats.
-    const later = actions[464] && metascript(464, (random() >> 2) % actions[464].length);
+    const follow = seat.floorFed ? 346 : 464;
+    const later = actions[follow] && metascript(follow, (random() >> 2) % actions[follow].length);
     baby.bite = {chews: 3 + (random() >> 2) % 5 + 1,
                  flavor: seat.spoon ? SPOONFUL_FLAVOR : Number(seat.feeder.dataset.flavor)};
     // The bite asks for the mouth's layer 17 and forgets the expression before either bite's branch
@@ -3993,7 +4045,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (percentChance(80)) askEyes("closed"); // After the layer's choice (0x5a0adf).
     seat.queue = [];
-    push("spoon-bite-");
+    push(seat.floorFed ? "floor-bite-" : "spoon-bite-");
     if (later) seat.queue.push(later);
     else for (let repeat = 1 + (random() >> 2) % 3; repeat > 0; repeat--) push("chair-sit-");
     seat.mouthOpen = false;
@@ -4020,8 +4072,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function handFed() {
     // State 23's update (0x59e5d3): without chews left it counts its updates and ends with status 4 after more than 140
-    // in a chair (0x59f223-0x59f24e). Otherwise the mouth, voice, bite and spoon routines run before the pop.
+    // in a chair or 280 on the floor (0x59f223-0x59f24e). Otherwise the mouth, voice, bite and spoon routines run before the pop.
     // The page leaves out PossiblyVomitOrThrowFood.
+    if (seat.floorFed && seat.feeder && scene.dataset.heldToy !== seat.feeder.id) {
+      leaveHandFed(4);
+      return;
+    }
     const spoon = seat.spoon;
     const {toy: near, hand, held} = spoon ? spoonDistances(spoon) : {toy: feederDistance(seat.feeder)};
     const food = spoon ? Boolean(spoon.dataset.food) : Boolean(seat.feeder);
@@ -4031,18 +4087,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         seat.ticks % 14 === 0 && percentChance(25) && food) {
       seat.disliked = dislikesFood(feederConcept());
     }
-    if (!baby.bite && ++seat.waited > 140) {
-      leaveHandFed();
+    if (!baby.bite && ++seat.waited > (seat.floorFed ? 280 : 140)) {
+      leaveHandFed(4);
       return;
     }
     openMouth(food, near, fullness() > 95);
     eatingSound();
     chompDown(food, near);
     spoonInMouth(near, hand, held);
-    if (!pop()) {
-      align();
-      return;
-    }
+    if (!popFeeding()) return;
     // At a completed action: an open mouth with nothing offered ends the state with status 3. The baby looks at what
     // feeds it at a 75 percent chance, and otherwise at the player. With the cursor as the feeder it looks only at a 50
     // percent chance, at the player at 70 percent and else at a random point (0x59f500-0x59f5e7). The eyes open again
@@ -4065,11 +4118,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     // A dislike skips the fullness test and its draw. Both routes need a shut mouth, the second draw
     // and a feeder in front of the face (0x59f688-0x59f753).
-    seat.refusing = actions[463] && (seat.disliked || (level > 95 && percentChance(50))) &&
+    const refusal = seat.floorFed ? 347 : 463;
+    seat.refusing = actions[refusal] && (seat.disliked || (level > 95 && percentChance(50))) &&
       !seat.mouthOpen && percentChance(50) &&
       seat.feeder && inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(seat.feeder)), faceTurn());
     if (seat.refusing) {
-      seat.queue.push(metascript(463, (random() >> 2) % actions[463].length));
+      seat.queue.push(metascript(refusal, (random() >> 2) % actions[refusal].length));
       // After pushing the script a baby with no layered frames left requests a sound and resets the eating
       // voice's wait (0x59f77f-0x59f7cc). The request can play from the following update.
       if (layerLeft() < 1) {
@@ -4080,9 +4134,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         }
         seat.speechWait = rand2(2, 5, random) * 14;
       }
-    } else push("chair-sit-");
-    pop();
-    align();
+    } else feedingSit();
+    popFeeding();
+  }
+  function popFeeding() {
+    if (seat.floorFed) return popFloor();
+    const done = pop();
+    if (!done) align();
+    return done;
   }
   function comfortAtBottle(milk) {
     if (milk && voice?.cry?.concept !== BOTTLE_CONCEPT && baby.want?.concept === BOTTLE_CONCEPT) {
@@ -6101,6 +6160,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     // State 46, the suckle of the sprite in the hand (suckleSpriteUpdate).
+    if (seat.floorFed) {
+      if (seat.popped !== seat.ticks) handFed();
+      return;
+    }
     if (seat.suckle) {
       suckleSpriteUpdate();
       return;
@@ -6556,6 +6619,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const sucklesHeld = walksLive && Boolean(scripts?.actions["347"]) &&
     ["suckle-a-", "suckle-b-", "music-3-16-", "music-16-3-"].every(liveGroup) &&
     ["reach-24-3-", "crib-24-3-"].some(liveGroup);
+  const eatsOffered = walksLive && Boolean(actions[346] && actions[347]) && liveGroup("floor-bite-") &&
+    Boolean(doc.getElementById("layered-hand-bite"));
   function heldToyEvent() {
     // BabySprite::HandleEvents (VA 0x53012b), which RunUpdate calls after HandleBiorhythms (0x58816a), takes the event
     // the glance sent about the toy in the hand (attend). For event 20 it keeps the rest of the shown action of an
@@ -6567,7 +6632,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // suckle plays.
     const toy = heldEvent;
     heldEvent = null;
-    if (!toy || seat?.state !== "floor" || !sucklesHeld) return;
+    if (!toy || seat?.state !== "floor" || seat.floorFed ||
+        !(handFood(toy) !== undefined ? eatsOffered : sucklesHeld)) return;
     if (goals.active().id === 17) keepRest();
     searchAndAdd(eventGoalsHere(20, toy));
   }
@@ -6911,6 +6977,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       dodge();
       collide();
       if (sucklesHeld) alignBottle(heldBottle());
+      if (seat.floorFed && seat.spoon?.dataset.hand) {
+        if (seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
+        if (doc.getElementById("spoon-live")) turnSpoon(seat.spoon);
+      }
     }
     // The toy the baby holds follows the frame shown (carryToy).
     carryToy();

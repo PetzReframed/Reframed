@@ -1757,6 +1757,36 @@ function suckle(view) {
 // Step 0's walk: a reach of 100, an angle tolerance of 64, screen area 1 and the turns from -64 to 64.
 const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
 
+test("a full baby can notice a filled Spoon in the hand, but an empty Spoon offers no food", () => {
+  const sprite = {dataset: {mouthBall: "0,-4", food: "carrot-food-jar"}};
+  const eat = event => searchEventGoals(event, sprite, [0, 0, 50, 50], [0, 0, 1024, 768],
+                                       false, false, null, () => false, {energy: 0, fullness: 100})
+    .filter(goal => goal.name === "eat");
+  assert.deepEqual(eat(20), [{name: "eat", priority: 98, weight: 2034, sprite}]);
+  assert.deepEqual(eat(17), []);
+  sprite.dataset.food = "";
+  assert.deepEqual(eat(20), []);
+});
+
+test("a food offer below 500 goes straight to hand feeding and a more distant one waits for the walk", () => {
+  for (const distance of [499, 500]) {
+    const view = sucklePage();
+    const sprite = {dataset: {toyKind: "cracker", edible: "100"}};
+    const goals = createGoalManager(view);
+    view.inHand = toy => toy === sprite;
+    view.toyDistance = () => distance;
+    view.feedOnFloor = toy => Boolean(view.calls.push(["feedOnFloor", toy]));
+    goals.addGoal({id: 7, priority: 98, sprite});
+    goals.update();
+    if (distance === 500) {
+      assert.deepEqual(view.calls, [["started", "eat"], ["letGo"], ["locomoteToSprite", sprite, SUCKLE_WALK]]);
+      goals.setPlanStepStatus(3);
+    }
+    assert.deepEqual(view.calls.at(-1), ["feedOnFloor", sprite]);
+    assert.equal(goals.active().plan.step, 5);
+  }
+});
+
 test("an ill baby walks to the dropper in the hand, watches it and suckles it once its tip is at the mouth", () => {
   const view = sucklePage();
   const goals = suckle(view);

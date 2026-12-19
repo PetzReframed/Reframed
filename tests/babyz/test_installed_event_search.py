@@ -155,12 +155,112 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.assertEqual(self.slot(BUBBLE_VTABLE, 0x2c), 0x419810)
         self.assertIn("?GetIsMice@XSprite@@UBE_NXZ", self.exports[0x419810])
 
+    def test_the_four_crackers_and_the_cookie_are_type_55_with_edible_100(self):
+        for name, count in (("Cracker Box", 4), ("Cookie Jar", 1)):
+            toy = PeFile(Path(GAME_DIR) / "Resource/Toyz" / f"{name}.toy")
+            for index in range(count):
+                with self.subTest(toy=name, index=index):
+                    start = 0x1000121b + index * 0x3d0
+                    self.same([(start, "push", "0x37"), (start + 2, "push", "2"),
+                               (start + 4, "call", "dword ptr [eax + 0x23c]"),
+                               (start + 0x99, "push", "0x64"), (start + 0x9b, "push", "0xc"),
+                               (start + 0x9f, "call", "dword ptr [edx + 0x23c]")], toy, MODULE_BASE)
+
+    def test_an_eating_goal_of_priority_at_least_98_blocks_reaching_for_an_edible_offer(self):
+        # HandleMiscEnvironment samples the offer every seven shell updates. After fourteen updates with the
+        # same offer it checks the face and looks up goal 7, with either sprite allowed and minimum priority 98.
+        self.assertEqual(self.slot(0x6c9b30, 8), 0x5ac3fa)  # GoalManager::GetCurrentGoalOf
+        self.same([(0x55651c, "mov", "eax, dword ptr [ecx + 0x67c]"), (0x556523, "mov", "ecx, 7"),
+                   (0x55652c, "jne", "0x5570cc"), (0x556540, "call", "dword ptr [eax + 0x418]"),
+                   (0x5566a1, "sub", "eax, dword ptr [edx + 0x5434]"), (0x5566a7, "cmp", "eax, 0xe"),
+                   (0x5566aa, "jl", "0x556e7c"), (0x5566e3, "call", "dword ptr [edx + 0x998]"),
+                   (0x55675d, "push", "0x62"), (0x55675f, "push", "0"), (0x556761, "push", "0"),
+                   (0x556763, "push", "7"), (0x556783, "call", "dword ptr [edx + 8]"),
+                   (0x5ac571, "mov", "edx, dword ptr [ecx + edx + 0x38]"),
+                   (0x5ac575, "cmp", "edx, dword ptr [ebp + 0x18]"), (0x5ac578, "jl", "0x5ac5a3")])
+        # A positive Edible blocks the reach with that goal, or at another 75 percent draw without it.
+        # The ordinary offer can still add goal 26 at priority 99.
+        self.same([(0x55678f, "mov", "byte ptr [ebp - 0x2c], al"), (0x5567cb, "push", "0xc"),
+                   (0x5567e5, "setg", "cl"), (0x55680e, "mov", "byte ptr [ebp - 0x38], dl"),
+                   (0x556a29, "push", "0x4b"), (0x556a89, "call", "dword ptr [edx + 0x60c]"),
+                   (0x556ac8, "mov", "edx, dword ptr [ebp - 0x2c]"), (0x556ad3, "je", "0x556ae1"),
+                   (0x556ad5, "mov", "eax, dword ptr [ebp - 0x38]"), (0x556adf, "jne", "0x556b4c"),
+                   (0x556aec, "je", "0x556b0d"), (0x556aee, "push", "0x4b"),
+                   (0x556afe, "call", "dword ptr [eax + 0x394]"), (0x556b0b, "jne", "0x556b4c"),
+                   (0x556c2b, "mov", "dword ptr [ebp - 0x32c], 0x1a"), (0x556c90, "push", "0x63"),
+                   (0x556ce5, "call", "dword ptr [edx + 0x10]")])
+
     def test_goal_7_refuses_a_fixture_a_sprite_in_a_strong_container_and_one_that_is_not_food(self):
         # BabyGoalEat::Filter asks FilterCryingForIt first and refuses a sprite whose adjective 0 is 4 or 5, one in a
         # strong container and one whose Edible, adjective 12, lies below 99, without a draw.
         self.same([(0x544587, "call", "dword ptr [eax + 0x588]"), (0x544635, "cmp", "eax, 4"),
                    (0x544668, "cmp", "eax, 5"), (0x5447af, "call", "dword ptr [edx + 0x464]"),
                    (0x5447d6, "push", "0xc"), (0x5447ec, "cmp", "eax, 0x63")])
+
+    def test_goal_7_answers_the_glance_at_food_in_the_hand_before_testing_fullness(self):
+        # HandleSocialAwareness can send event 20 every fifth update, with a 70 shell frame wait for a repeat.
+        # The cursor is the second sprite. HandleEvents searches context zero.
+        self.same([(0x57fa10, "mov", "ecx, 5"), (0x57fa1f, "mov", "dword ptr [ebp - 0x68], 0x14"),
+                   (0x57fa26, "mov", "edx, dword ptr [0x7c8574]"), (0x57fec4, "mov", "ecx, dword ptr [eax + 0x984]"),
+                   (0x57feea, "sub", "edx, dword ptr [ecx + 0x974]"), (0x57fef0, "cmp", "edx, 0x46"),
+                   (0x57fef3, "jl", "0x580025"), (0x57fef9, "mov", "eax, dword ptr [0x7c71a0]"),
+                   (0x57ff15, "call", "dword ptr [edx + 0x410]"), (0x531046, "push", "0"),
+                   (0x531062, "call", "dword ptr [eax + 0x3c]")])
+        # BabyGoalEat::Filter requires an awake baby, IFeelOKAbout the food and the cursor, and a negative
+        # IFeelFinickyAbout for the cursor. An existing goal with the cursor first gets its food replaced in
+        # both the goal and its plan. Otherwise the weight starts at 2000 with priority 98.
+        self.same([(0x544548, "cmp", "dword ptr [ebp + 0xc], 0"), (0x54455d, "call", "dword ptr [edx + 0x418]"),
+                   (0x5447ef, "jge", "0x5447f8"), (0x544813, "call", "dword ptr [edx + 0x8d0]"),
+                   (0x544963, "call", "0x5b647e"), (0x544a64, "cmp", "edx, dword ptr [0x7c71a0]"),
+                   (0x544a98, "call", "dword ptr [edx + 0x8d0]"), (0x544ac2, "call", "dword ptr [edx + 0x8d4]"),
+                   (0x544cc3, "call", "0x5b647e"), (0x544e2b, "cmp", "dword ptr [ebp + 0x10], 0x14"),
+                   (0x544e2f, "jne", "0x544fe3"), (0x544e3b, "mov", "eax, dword ptr [0x7c71a0]"),
+                   (0x544e41, "push", "7"), (0x544e5b, "call", "dword ptr [eax + 8]"),
+                   (0x544e62, "je", "0x544fce"), (0x544e6b, "add", "ecx, 8"),
+                   (0x544ec6, "mov", "dword ptr [eax + 0xc], ecx"), (0x544f0f, "add", "ecx, 0x48"),
+                   (0x544f6a, "mov", "dword ptr [eax + 0xc], ecx"), (0x544fc7, "xor", "eax, eax"),
+                   (0x544fd1, "mov", "dword ptr [eax], 0x62"), (0x544fd7, "mov", "dword ptr [ebp - 0x14], 0x7d0"),
+                   (0x544fde, "jmp", "0x54517c"), (0x5451cc, "mov", "esi, 3"), (0x5451d1, "idiv", "esi"),
+                   (0x5451df, "mov", "edi, 3"), (0x5451e4, "idiv", "edi")])
+
+    def test_food_still_in_the_hand_selects_phase_3_and_plan_14_enters_state_23(self):
+        # BabyGoalEat::Execute asks who holds the food when the baby does not hold it.
+        self.assertEqual(self.slot(0x5459f0, 3 * 4), 0x5454a7)
+        self.same([(0x5453f1, "jne", "0x5453ff"), (0x545414, "call", "dword ptr [edx + 0x444]"),
+                   (0x54541a, "cmp", "eax, dword ptr [0x7c71a0]"), (0x545420, "jne", "0x54542e"),
+                   (0x545425, "mov", "dword ptr [eax + 0x3c], 3"), (0x5454aa, "mov", "dword ptr [eax + 0x44], 0xe")])
+        # BabyPlanHandFed::Execute goes straight to step 4 below distance 500. Only the longer approach
+        # calls DetachSprites(-1, 666), resets the walk and calls LocomoteToSprite1.
+        steps = self.read(0x56d627, 5)
+        self.assertEqual([self.slot(0x56d603, steps[i] * 4) for i in (0, 4)], [0x56cfea, 0x56d0bc])
+        self.assertEqual([self.slot(BABY_VTABLE, i) for i in (0x444, 0x41c, 0x4a8, 0x858, 0x7ec, 0x7dc)],
+                         [0x5d6979, 0x5d582e, 0x5d8114, 0x52d84a, 0x52c36c, 0x52c093])
+        self.same([(0x56cfff, "call", "dword ptr [edx + 0x41c]"), (0x56d005, "cmp", "eax, 0x1f4"),
+                   (0x56d00a, "jge", "0x56d02e"), (0x56d00c, "push", "4"), (0x56d026, "call", "dword ptr [edx + 0x68]"),
+                   (0x56d045, "mov", "byte ptr [eax + 0x15d], 1"), (0x56d04c, "push", "0x29a"), (0x56d051, "push", "-1"),
+                   (0x56d05b, "call", "dword ptr [edx + 0x4a8]"), (0x56d069, "call", "dword ptr [edx + 0x858]"),
+                   (0x56d072, "mov", "dword ptr [eax + 0x4614], 0x40"),
+                   (0x56d07f, "mov", "dword ptr [ecx + 0x460c], 0xffffffc0"),
+                   (0x56d08c, "mov", "dword ptr [edx + 0x4610], 0x40"), (0x56d0b1, "call", "dword ptr [edx + 0x7ec]"),
+                   (0x56d0d3, "mov", "byte ptr [eax + 0x15d], 0"), (0x56d0dd, "mov", "dword ptr [eax + 0x4c], 0"),
+                   (0x56d0ff, "call", "dword ptr [edx + 0x7dc]")])
+        # HandFed1 keeps the food, calls ResetStack(0, 5) and enters state 23.
+        self.same([(0x52c09f, "add", "eax, 0x5400"), (0x52c11c, "mov", "dword ptr [eax + 0xc], ecx"),
+                   (0x52c14d, "push", "5"), (0x52c14f, "push", "0"), (0x52c159, "call", "dword ptr [edx + 0x98]"),
+                   (0x52c15f, "push", "0x17"), (0x52c164, "call", "0x5885da")])
+
+    def test_floor_bite_and_its_follow_up_are_available_for_each_child_script(self):
+        from server.petz.scp import ScpFile, command_table
+        from tools.babyz.entry_animation import chair_frames, metascripts
+
+        library = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        specs = command_table(self.exe.data)
+        master = ScpFile(library.get("SCP", "BABY"), specs)
+        for child in ("CU", "SH", "CR"):
+            sources = [("BABY", master), (child, ScpFile(library.get("SCP", child), specs))]
+            groups = chair_frames(sources, master, (("floor-bite-", 279, 3, 3),))
+            self.assertEqual(len(groups[0][3]), 19, child)
+            self.assertEqual(len(metascripts(sources, (346,))["346"]), 3, child)
 
     def test_goals_20_21_23_27_and_32_refuse_a_fixture_and_a_sprite_in_a_strong_container(self):
         # Goals 20, 21, 27 and 23 refuse a sprite whose adjective 0 is 4 or 5, goal 23 after AmIOKToDoStuff, and goal 23
