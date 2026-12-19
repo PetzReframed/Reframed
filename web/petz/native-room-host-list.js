@@ -1,7 +1,7 @@
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
-// Most hosts at once (port addition; deployment PETZ_MAX_HOSTS, Cheat Options > Rooms > Hosts). 1 is the original:
+// Most hosts at once (port addition; deployment PETZ_MAX_HOSTS, Hosts Options). 1 is the original:
 // each scene keeps its one host in its own XTSmartPtr (Back Yard +cb8, the others +c6c) and RunUpdate asks
 // MakeHostCharacter (+138) for a host only while that pointer is empty. The most is 2, one host of each kind: every
 // MakeHostCharacter passes one dog-slot and one cat-slot host, SetHostCharacterInfo keeps one value per kind, and a

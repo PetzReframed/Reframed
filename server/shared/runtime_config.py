@@ -23,6 +23,7 @@ LOCAL_FILES_MAX_FILES_RANGE = (16, 10000)
 LOCAL_FILES_MAX_FILES_DEFAULT = 1000
 # Earlier UI control names still accepted in .env files.
 RENAMED_CONTROLS = {'menu.options.general_options.photo_format': 'photo.format', 'menu.options.cheat_options.restore_runaway': 'menu.options.cheat_options.restore_pet',
+                    'menu.options.cheat_options.max_pets': 'menu.options.general_options.max_pets',
                     # Most hosts at once and Hosts visit even with many pets out moved from Cheat Options to Hosts Options.
                     'menu.options.cheat_options.max_hosts': 'menu.options.hosts_options.most_hosts', 'menu.options.cheat_options.hosts_many_pets': 'menu.options.hosts_options.many_pets',
                     # The port's pet rules moved from General Options to Behavior Options' Reframed sections.

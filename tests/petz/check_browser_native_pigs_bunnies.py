@@ -5,10 +5,10 @@ the breed catalog (4bbb70) holds Pig.pig from \\Resource\\Pigz and Bunny.bunny
 from \\Resource\\Bunnyz and no Dogz\\Pig.dog or Catz\\Bunny.cat; Pick A Pet
 (4dddc0) lists all 32 breeds; a female and a male of the breed are picked into
 the two slots and adopted with Adopt Now (4de7a0), arriving able to breed. The
-Cheat Options then grow both to adults; the cheat service's Love and Make
+Pet Manager then grows both to adults; the cheat service's Love and Make
 pregnant (the window has no button for them) run the courtship writes and the
-original PetSprite::Mate (57f1b0, with the same-breed rule); Finish current
-pregnancy and the ordinary birth deliver the litter in the Nursery. Every
+original PetSprite::Mate (57f1b0, with the same-breed rule). The Breed tool's Finish Current
+Pregnancy and the ordinary birth deliver the litter in the Nursery. Every
 newborn is of the parents' breed (its descriptor from 4c8260), the Cheat
 Options name its stage with the Petz 4 word, and Save pets keeps the litter in
 the mother's file. --breed Pig (default) or Bunny; --natural also tries the
@@ -32,7 +32,7 @@ import time
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu
+from tests.petz.check_browser_native_options import start, menu, open_pet_manager, open_pregnancy, pregnancy_action, tool_ready
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.native_application_context import native, pair_cheat
 from tests.petz.built_pets import names, newborn_names
@@ -175,14 +175,9 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         live = native(page, LIVE); out['live'] = live
         assert all(any(p['name'] == n and p['breed'] == breed and p['spayed'] == 0 for p in live) for n in named), live
 
-        # Cheat Options: grow both up, Love, Make pregnant, Finish.
-        def settled():
-            poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'", timeout=300)
-            alert = page.locator('[data-browser-options="cheat"] [role=alert]').inner_text(); assert alert == '', alert
-        def panel():
-            menu(page, '^Cheat Options'); node = page.locator('[data-browser-options="cheat"]'); node.wait_for(state='visible', timeout=60000); settled(); return node
+        # Use Pet Manager for growth and the Breed tool to make the litter due.
         def dismiss(node): node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
-        def act(node, label): node.get_by_role('button', name=label, exact=True).click(); settled()
+        def act(node, label): node.get_by_role('button', name=label, exact=True).click(); tool_ready(node, timeout=300000)
         def choose(node, label, value): node.get_by_label(label, exact=True).select_option(str(value))
         def debug(label, answer=None):
             menu(page, '^Debug Options'); node = page.locator('[data-browser-options="debug"]'); node.wait_for(state='visible', timeout=60000)
@@ -204,14 +199,14 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         rows = {p['name']: p for p in state['pets']}
         assert all(rows[n]['species'] == breed.lower() for n in named), state['pets']
         mother = next(n for n in named if rows[n]['female']); father = next(n for n in named if not rows[n]['female'])
-        cheat = panel()
+        manager = open_pet_manager(page)
         for n in named:
-            choose(cheat, 'Pet', ids[n]); choose(cheat, 'Grow Up To', 30); act(cheat, 'Grow Up')
+            choose(manager, 'Pet', ids[n]); choose(manager, 'Grow Up To', 30); act(manager, 'Grow Up')
         # Love and Make pregnant have no button in the window; the cheat service takes them (pair_cheat) while the
         # window is open, and Refresh shows the window what changed.
-        choose(cheat, 'Pet', ids[mother]); assert 'in love' in pair_cheat(page, 'love', ids[mother], ids[father]); act(cheat, 'Refresh')
+        choose(manager, 'Pet', ids[mother]); assert 'in love' in pair_cheat(page, 'love', ids[mother], ids[father]); act(manager, 'Refresh')
         conceived = None
-        if natural: dismiss(cheat)
+        if natural: dismiss(manager)
         if natural:
             # The natural GoalMate (543020) / Plan52 / State72 path, whose banner names the litter.
             debug('Resume'); start_tick = tick(); until = time.monotonic() + 900
@@ -233,12 +228,14 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         # Make pregnant runs its durable save in the same panel session as Love (as
         # tests/petz/check_browser_cheat_options.py does): reopening the panel while paused
         # leaves the debug pause holding the message adapter.
-        if natural: cheat = panel()
+        if natural: manager = open_pet_manager(page)
         if not next(p for p in cheats()['pets'] if p['name'] == mother).get('pregnant'):
-            choose(cheat, 'Pet', ids[mother]); message = pair_cheat(page, 'make-pregnant', ids[mother], ids[father], litter); act(cheat, 'Refresh')
+            choose(manager, 'Pet', ids[mother]); message = pair_cheat(page, 'make-pregnant', ids[mother], ids[father], litter); act(manager, 'Refresh')
             assert 'now pregnant' in message, message
         count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == mother)['offspringCount']
-        choose(cheat, 'Pet', ids[mother]); act(cheat, 'Finish Current Pregnancy'); dismiss(cheat)
+        dismiss(manager)
+        pregnancy = open_pregnancy(page, ids[mother])
+        pregnancy_action(pregnancy, 'Finish Current Pregnancy'); dismiss(pregnancy)
         answered = []
         def respond():
             nodes = page.locator('[role=dialog][data-native-dialog-id]')
@@ -304,8 +301,8 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         debug('Pause')
         # Grow-up: a dependent kit, and the rest of its litter with it, grows to its young stage ([Little one]); the
         # whole litter of age, the family's Case round trip follows at once.
-        kit = kits[0]['name']; cheat = panel()
-        choose(cheat, 'Pet', next(p['id'] for p in cheats()['pets'] if p['name'] == kit)); choose(cheat, 'Grow Up To', 12); act(cheat, 'Grow Up'); dismiss(cheat)
+        kit = kits[0]['name']; manager = open_pet_manager(page)
+        choose(manager, 'Pet', next(p['id'] for p in cheats()['pets'] if p['name'] == kit)); choose(manager, 'Grow Up To', 12); act(manager, 'Grow Up'); dismiss(manager)
         def notice():
             # The kit can now leave the Nursery: the "Growing Up" notice, answered with OK.
             node = page.locator('[role=dialog][data-native-dialog-id]')

@@ -9,7 +9,7 @@ Case +2ec CleanUpPlaypen(1) 4e2f70, NukeClot 4e6c20, Case +2f0 DestroyAllToys 4e
 remove every placed toy with no page, worker or runtime error. If a Ruby, Emerald or Sapphire is
 in the Case it is then placed again and the held Vacuum is passed over it (adjective 74).
 
-Empty roster, isolated browser storage, the page's Cheat Options "Unlock supported toys" button
+Empty roster, isolated browser storage, the page's Toy Case "Unlock supported toys" button
 for the Case rows; no actor, flag, timer or RNG result is set. Default worker runtime; --runtime
 main runs the same input on the main thread.
 """
@@ -20,7 +20,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_cleanup import confirm_cleanup
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.check_browser_native_flower_seeds import NAV,KNOB
@@ -69,7 +69,7 @@ def run(browser,origin,runtime):
    return [t['token']for t in added]
   if native(page,AREA)!='Family Room':
    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
   poll(busy);unlock_supported_toys(panel);poll(busy)
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()

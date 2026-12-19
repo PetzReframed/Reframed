@@ -1,11 +1,24 @@
 # The Breed Tool
 
-The Breed Tool makes kids of two of your Petz at once, with the game's own breeding. The kids get their looks and personality from both parents, just like a litter born in the game, but there is no waiting, and the mother stays as she is.
+Choose Breed... in the Tools menu. Use the Breed tab to make a litter or the Pregnancy tab to manage a pregnancy already in progress.
 
-1. Click on the Tools menu and choose Breed...
-2. Choose the first parent and the second parent.
-3. Choose how many kids to make, and where they go.
-4. Click on Breed.
+## Pregnancy
+
+Bring the expectant pet out to play. Open the **Pregnancy** tab and choose that pet from the **Pet** list. You don't need to choose a partner. Click **Refresh** to check the time again.
+
+- **Speed Up Pregnancy** moves the pregnancy forward by the time you choose in **Advance By**. If that would make the litter due, choose a shorter time or use Finish Current Pregnancy.
+- **Finish Current Pregnancy** makes the litter due. Keep playing outside the Nursery so the game can take the expectant pet there for the birth.
+- **Stop Pregnancy** ends the pregnancy without a birth.
+
+Use **File > Save Petz** to keep your changes.
+
+## Making a Litter
+
+On the **Breed** tab, the kids get their looks and personality from both parents, just like a litter born in the game. There is no waiting and the mother stays as she is.
+
+1. Choose the first parent and the second parent.
+2. Choose how many kids to make and where they go.
+3. Click **Breed**.
 
 The next time you open Breed, it remembers the parents and settings from your last litter. If a parent is missing, choose a replacement before pressing Breed.
 

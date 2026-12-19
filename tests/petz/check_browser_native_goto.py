@@ -312,9 +312,8 @@ def check_room_art_after_toggle(page, canvas):
 
 
 def unlock_desktop_test_toys(page, poll):
-    from tests.petz.check_browser_native_options import menu, unlock_supported_toys
-    menu(page, '^Cheat Options')
-    panel = page.locator('[data-browser-options="cheat"]')
+    from tests.petz.check_browser_native_options import open_toy_case, unlock_supported_toys
+    panel = open_toy_case(page)
     idle = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
     poll(idle)
     unlock_supported_toys(panel)

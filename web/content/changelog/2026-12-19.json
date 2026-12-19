@@ -7,6 +7,42 @@
     {
       "type": "fix",
       "message": "The AI Asset Editor keeps the Test Pen buttons and draft list in place when you open files, change folders or switch between a live trial and a preview."
+    },
+    {
+      "type": "fix",
+      "message": "Goals and Affinity Goals now have the same height in Behavior Options, even when you resize the window."
+    },
+    {
+      "type": "fix",
+      "message": "Removed the unused Room Access section from Cheat Options. All travel rooms are already available through Go To."
+    },
+    {
+      "type": "tweak",
+      "message": "Call hosts, see who is visiting and send visitors back in Hosts Options, alongside the settings for each room."
+    },
+    {
+      "type": "tweak",
+      "message": "Choose Scene > Room Items to bring an item into the current room."
+    },
+    {
+      "type": "tweak",
+      "message": "Use the Pregnancy tab in Tools > Breed to check progress, speed up, finish or stop a pregnancy for a pet in the room."
+    },
+    {
+      "type": "tweak",
+      "message": "Choose Tools > Pet Manager to change a pet's needs, health, growth, personality, portraits and records."
+    },
+    {
+      "type": "tweak",
+      "message": "Maximum Pets Out is now in General Options under Gameplay. Choose a limit and click OK to use it next time you start the game."
+    },
+    {
+      "type": "tweak",
+      "message": "File Manager now asks before Neglect makes the selected pet run away. Open Petz > Runaway or Petz > Returned and choose Move to Petz to bring a pet back to the Case."
+    },
+    {
+      "type": "add",
+      "message": "Choose Tools > Toy Case to lock or unlock individual toys in the Carrying Case. Locks survive a restart and leave toys in the room alone. Unlock Supported Toys is here too."
     }
   ]
 }

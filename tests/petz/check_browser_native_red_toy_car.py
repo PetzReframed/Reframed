@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -68,7 +68,7 @@ def run(browser,origin,runtime):
    assert len({(r['group'],r['frame'])for r in samples})>3,samples
    assert any(r['group'].startswith('Driving')for r in samples),samples
    return{'samples':len(samples),'positions':len({tuple(r['rect'])for r in samples}),'frames':len({(r['group'],r['frame'])for r in samples}),'groups':sorted({r['group']for r in samples}),'goals':sorted({r['goal']for r in samples}),'maxSpeed':max(abs(r['speed'])for r in samples),'last':samples[-1]}
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")

@@ -17,7 +17,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native
 from tests.petz.check_browser_native_scene_soak import Session, CASE_SLOT, centre, build_session_pets
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
-from tests.petz.check_browser_native_options import menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_case_search import STATE as CASE
 
 ROOT=Path(__file__).parents[2]
@@ -142,7 +142,7 @@ def run(browser,origin,updates,out):
         native(s.page,SETUP)
         for name in (names['maleCat'],names['maleDog']):s.admit_named(name)
         s.open_case()
-        menu(s.page,'^Cheat Options');panel=s.page.locator('[data-browser-options=cheat]');panel.wait_for(state='visible')
+        panel=open_toy_case(s.page)
         busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         s.poll(busy);unlock_supported_toys(panel);s.poll(busy)
         assert panel.locator('[role=alert]').inner_text()==''

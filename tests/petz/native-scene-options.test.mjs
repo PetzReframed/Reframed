@@ -28,7 +28,7 @@ const TABLES={
  editor:root(nativeEditorAreaTables,'Area/Editor.env','7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'),
 };
 // species: Shell +278 (0 cats only, 1 dogs only, 2 both). live: the game runs (Shell +2c), so an option is stored.
-function fixture({species=2,live=1,ants=true,storage=null}={}){
+function fixture({species=2,live=1,ants=true,storage=null,openRoomItems=null}={}){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),stored=[];
  const raw=heap.hostServices.allocateNativePetConstruction(0x600);heap.bytes(raw).fill(0);
  const shell=nativePlainHeapRecord(heap,raw,0,0x600,[]);shell.field30=1;shell.field278=species;shell.flag2c=live;
@@ -36,7 +36,7 @@ function fixture({species=2,live=1,ants=true,storage=null}={}){
  const world={...heap.hostServices,ensureNativeSceneLairs:()=>{},getNativeRuntimeMemory:()=>heap,getShlGlobals:()=>shell,global6658d0:{settings:true},nativeGameplay:browserGameplayWorldFlags(gameplay),
   writeNativeShellOption477ab0:(file,name,bytes,size,type)=>{stored.push([file===world.global6658d0,name,bytes[0],size,type]);}};
  if(ants)world.nativeBackyardAnts=createNativeBackyardAnts(world,{surface:{},loadModel:()=>assert.fail('no ant model is loaded for the menu')});
- const options=createNativeSceneOptions(world,{gameplay,storage});
+ const options=createNativeSceneOptions(world,{gameplay,storage,openRoomItems});
  // An Area of the room's class. hole: the Editor Area's +d04, not 0 where the edited playscene has a mouse hole.
  function area(room,{hole=0}={}){
   if(room!=='editor')return{field0:TABLES[room]??room};
@@ -99,7 +99,17 @@ test('every playable room offers mice and cockroaches with original defaults',()
  }
  assert.deepEqual(f.kinds(f.area(NATIVE_AREA_TABLES.root)),[]);
  assert.deepEqual(f.kinds(f.area({})),[]);
- assert.deepEqual(BROWSER_SCENE_ROWS.map(r=>r.kind),['mouse-holes','ants','cockroaches','leaking-faucet','mosquito','ship','waves','weather','lighting']);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(r=>r.kind),['mouse-holes','ants','cockroaches','leaking-faucet','mosquito','ship','waves','weather','lighting','room-items']);
+});
+
+test('Room Items is available in a room even without weather or lighting controls',()=>{
+ let opened=0;
+ const f=fixture({openRoomItems:()=>opened++});
+ assert.ok(!f.options.rows().some(row=>row.kind==='room-items'));
+ f.options.refresh(f.area('kitchen'));
+ const item=f.options.rows().find(row=>row.kind==='room-items');
+ assert.equal(item.room,'kitchen');item.open();assert.equal(opened,1);
+ assert.ok(!f.kinds(f.area({})).includes('room-items'));
 });
 
 test('room choices survive travel and reload without changing global options',()=>{

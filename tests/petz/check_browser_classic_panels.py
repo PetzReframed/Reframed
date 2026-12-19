@@ -2,11 +2,11 @@
 General Options groups and browser controls stay inside one window, with a
 shared horizontal footer below the content, at a desktop viewport; at a small
 one (phone mode) they are one tidy scrollable column with the footer below.
-Sound, Debug, Cheat and Voice panels retain their classic frame and controls.
-Every window with a Help button (Keybind, Behavior and Cheat Options, Tools > Breed... and Tools > Editor...) has it
+Sound, Debug, Toy Case and Voice panels retain their classic frame and controls.
+Every window with a Help button (Keybind and Behavior Options, Tools > Pet Manager..., Toy Case..., Breed... and Editor...) has it
 on a row of buttons the window already has, never on a row of its own: Help adds no height and the window does not
 scroll; the row's buttons keep the classic size, a footer its spacing, and a Refresh row has Refresh at its left and
-Help at its right end. Cheat Options is measured on each of its tabs.
+Help at its right end.
 --runtime main pins the main thread; default uses the worker runtime.
 """
 import argparse
@@ -18,7 +18,7 @@ import threading
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu, open_general, control, DIALOG
+from tests.petz.check_browser_native_options import start, menu, open_general, open_toy_case, control, DIALOG
 from tests.petz.native_application_context import application_worker
 from tests.petz.native_dialog_geometry import check_dialog_geometry
 
@@ -62,9 +62,9 @@ MUTATION_BOXES = """()=>{const d=document.querySelector('[data-browser-options="
  return{boxes,info:[...d.querySelectorAll('[data-mutation-info]')].map(b=>r(b).left)};}"""
 
 
-def help_row(page, kind, first, fits=True):
+def help_row(page, kind, first):
     """The window's Help button shares a row of buttons it already has (first: that row's first button): it adds no
-    height, and with fits the window's text does not scroll. The row's buttons keep the classic size (23 pixels high,
+    height, and the window's text does not scroll. The row's buttons keep the classic size (23 pixels high,
     at least 75 wide) and one line; a footer keeps its 6-pixel gaps, and a Refresh row has Refresh at its left and
     Help at its right end."""
     out = page.evaluate(HELP_ROW, f'[data-browser-options="{kind}"] [role=dialog]')
@@ -72,7 +72,7 @@ def help_row(page, kind, first, fits=True):
     assert names == ([first, 'Close', 'Help'] if first == 'Refresh' else ['OK', 'Cancel', 'Help']) and abs(out['right']) <= .5 and out['line'] <= .5, (kind, out)
     assert all(abs(h - 23) <= .5 and w >= 74.5 for _, w, h in out['buttons']), (kind, out)
     assert abs(out['left']) <= .5 if first == 'Refresh' else all(abs(g - 6) <= .5 for g in out['gaps']), (kind, out)
-    assert abs(out['added']) <= .5 and (not fits or out['scroll'][0] <= out['scroll'][1] + .5), (kind, out)
+    assert abs(out['added']) <= .5 and out['scroll'][0] <= out['scroll'][1] + .5, (kind, out)
     return out
 
 
@@ -213,8 +213,9 @@ def run(browser, origin, runtime):
         page.set_viewport_size({'width': 1200, 'height': 900})
         control(page, 2).click(); dialog.wait_for(state='detached', timeout=60000)
 
-        for kind, item in (('sound', '^Sound Options'), ('debug', '^Debug Options'), ('cheat', '^Cheat Options'), ('voice', '^Voice Commands')):
-            menu(page, item)
+        for kind, open_window in (('sound', lambda: menu(page, '^Sound Options')), ('debug', lambda: menu(page, '^Debug Options')),
+                                  ('cheat', lambda: open_toy_case(page)), ('voice', lambda: menu(page, '^Voice Commands'))):
+            open_window()
             node = page.locator(f'[data-browser-options="{kind}"]')
             node.wait_for(state='visible', timeout=60000)
             expected = ['OK', 'Cancel', 'Help'] if kind == 'sound' else ['Close', 'Help']
@@ -232,16 +233,19 @@ def run(browser, origin, runtime):
             game_shot(page, f'{kind}-options-{runtime}.png')
             node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
         # The windows with a Help button, as each opens (Behavior Options is loaded once its Enable all is enabled,
-        # Mutation Options once its number boxes are); Cheat Options on each tab: the Help button adds no height to any
-        # of them.
+        # Mutation Options once its number boxes are). Help adds no height to any of them.
         def tools(item):
             page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
             page.get_by_role('menuitem', name=re.compile(item)).click()
+        def room_items():
+            page.get_by_role('menubar').get_by_role('menuitem', name='Scene', exact=True).click()
+            page.locator('[data-port-command="scene-room-items"]').click()
         out['helpRows'] = rows = {}
         for kind, open_window, first in (('keybind', lambda: menu(page, '^Keybind Options'), 'OK'), ('behavior', lambda: menu(page, '^Behavior Options'), 'OK'),
                                          ('mutation', lambda: menu(page, '^Mutation Options'), 'OK'),
-                                         ('hex', lambda: menu(page, '^Hex Options'), 'OK'),
-                                         ('cheat', lambda: menu(page, '^Cheat Options'), 'Refresh'), ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Editor'), 'Refresh')):
+                                         ('hex', lambda: menu(page, '^Hex Options'), 'OK'), ('room-items', room_items, 'Refresh'),
+                                         ('cheat', lambda: open_toy_case(page), 'Refresh'), ('pet-manager', lambda: tools('^Pet Manager'), 'Refresh'),
+                                         ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Editor'), 'Refresh')):
             open_window(); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000)
             if kind == 'behavior':
                 node.locator('[data-behavior-all="on"]:not([disabled])').first.wait_for(state='visible', timeout=60000)
@@ -250,9 +254,7 @@ def run(browser, origin, runtime):
             else:
                 poll("kind=>document.querySelector(`[data-browser-options=${kind}] [role=dialog]`)?.getAttribute('aria-busy')==='false'", kind)
             page.wait_for_timeout(300)
-            # Cheat Options' sections are taller than the window with or without Help, so it scrolls on its own; Help
-            # must still add no height there.
-            rows[kind] = help_row(page, kind, first, fits=kind != 'cheat')
+            rows[kind] = help_row(page, kind, first)
             if kind == 'mutation':
                 # The classic number boxes, 60 by 21 pixels and unrounded, in one column with room for "100", and the
                 # "?" of every line in one column too.
@@ -261,9 +263,17 @@ def run(browser, origin, runtime):
                 assert len(lefts) == 10 and len(boxes['info']) == 10 and max(lefts) - min(lefts) <= .5 and max(boxes['info']) - min(boxes['info']) <= .5, boxes
                 assert all(abs(b['width'] - 60) <= .5 and abs(b['height'] - 21) <= .5 and b['radius'] == '0px' and b['padding'] == '3px' and b['digits'] <= b['room'] for b in boxes['boxes']), boxes
             if kind == 'cheat':
-                for tab in ('Toys', 'Rooms'):
-                    node.get_by_role('tab', name=tab, exact=True).click(); page.wait_for_timeout(300)
-                    rows['cheat ' + tab] = help_row(page, kind, first, fits=False)
+                assert node.get_by_role('button', name='Unlock Supported Toys', exact=True).is_visible()
+            if kind == 'breed':
+                frame = node.get_by_role('dialog')
+                refresh = node.get_by_role('button', name='Refresh', exact=True)
+                before, footer_y = frame.bounding_box(), refresh.bounding_box()['y']
+                node.get_by_role('tab', name='Pregnancy', exact=True).click()
+                node.locator('[role=dialog][aria-busy=false]').wait_for(state='visible')
+                rows['breed Pregnancy'] = help_row(page, kind, first)
+                after = frame.bounding_box()
+                assert all(abs(before[key] - after[key]) <= 1 for key in before), (before, after)
+                assert abs(refresh.bounding_box()['y'] - footer_y) <= 1
             game_shot(page, f'{kind}-help-row-{runtime}.png')
             node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
         # The caption close button closes a panel as Close does; before that, a

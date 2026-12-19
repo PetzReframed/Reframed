@@ -17,8 +17,8 @@ window dismisses them as well.
 The main window's bar is File, Options, Tools, Scene, Web, Help. Tools is a port menu
 after Options with one row, Breed...; it has no menu of the game's resources
 behind it. See [the Tools menu and the Breed window](tools-menu.md). Scene is a
-port menu after Tools with the settings of the room the game is in, greyed out
-in a room that has none. See [the Scene menu](scene-menu.md).
+port menu after Tools. It lists settings for the current room and opens **Room Items...**.
+See [the Scene menu](scene-menu.md).
 
 **Oddballz uses this bar.** The Oddballz page's menu bar is this
 same code (`createBrowserApplicationMenuPlatform().attachMenu` with `main: true`
@@ -207,7 +207,7 @@ page around the game (toolbar, settings panels) keeps normal page cursors.
 
 The menu groups General Options, Hosts Options, Sound Options, Voice Commands,
 Behavior Options, Mutation Options, Hex Options, Keybind Options and Online Options together, in that order. Screen Saver
-Options has its own group, followed by Mods, Cheat Options and Debug Options. The last group contains
+Options has its own group, followed by Mods and Debug Options. The last group contains
 Cleanup and Put All Petz Away. Put All Petz Away returns the player’s pets in the current room to the Carrying Case
 (`organizeOptions` in `web/shared/browser-application-menu-platform.js`). Separators appear only between groups that
 contain visible rows.
@@ -426,9 +426,9 @@ that means in each panel:
 - Hosts and Online Options apply each change at once and have no OK and no Cancel: their **Close** button,
   the X and Escape only close them, and so does opening another options panel over them. Closing waits for a write
   still under way (Hosts Options below and [Online Options](options-windows.md#online-options)).
-- Cheat and Debug Options use Close and Help. Closing leaves actions already taken in effect.
+- Toy Case and Debug Options use Close and Help. Closing leaves actions already taken in effect.
 
-Inner meanings of Escape that are kept: the Neglect confirmation of Cheat Options takes Escape itself and answers
+Inner meanings of Escape that are kept: the Neglect confirmation in File Manager takes Escape itself and answers
 No (the panel never sees the key); an open drop-down list takes Escape as the browser does. No panel has a key
 capture in progress: Keybind Options chooses keys from lists. Not on this core and unchanged: General Options (the
 original dialog: Cancel, Escape and its X restore), the rehoming and voice panels, and the Music Box and Pop Box
@@ -465,7 +465,7 @@ only, through a gain stage after the master volume, so the game, its sound
 state, Mute and the volume levels are not changed. It works the same in both
 runtimes (audio always plays on the page).
 
-The port's settings panels (Sound Options, Debug Options, Cheat Options and
+The port's settings panels (Sound Options, Debug Options, Toy Case and
 Voice Commands) are drawn as classic Windows dialogs, like General Options:
 the same Windows 2000 "Windows Standard" colours, a 3-pixel frame, an 18-pixel caption with its close button, MS Sans Serif 8 text (Microsoft Sans
 Serif), classic 3D group boxes, check boxes, trackbars for the volume sliders,
@@ -481,7 +481,7 @@ only where a window opens: each of these windows can then be moved by its
 caption, and stays where it was put (see
 [How the game's dialogs look](../../interface/page-and-windows.md#how-the-games-dialogs-look)). General Options
 has one unified client area, centred by its template's `DS_CENTER` style.
-Sound Options, Debug Options, Cheat Options and Voice Commands are placed in the
+Sound Options, Debug Options, Toy Case and Voice Commands are placed in the
 game area itself, so they keep their place in it when the page is resized or
 the game area scrolled. A panel taller than the shown game area is shrunk to
 fit and scrolls inside, so nothing is clipped.
@@ -541,16 +541,15 @@ Audio is processed in the browser and never stored or sent. The item is command
 
 Debug Options shares the same pause state. Resume uses the last playing speed, and choosing a playing speed while paused resumes at that speed. Saving and closing work at every speed. Real Time day-night, weather and other calendar-based events follow the real clock. Sounds keep their pitch and length. See [Game speed](../performance/presentation.md#game-speed) for timing details and [deployment settings](../../setup/deployment-settings.md) for control restrictions.
 
-**Cheat Options** separates actions into **Pets**, **Toys** and **Rooms** tabs.
-Rooms shows the current scene, room access, hosts and room items. For weather
-and time of day, use [Scene settings](scene-menu.md#weather-and-lighting).
+**Tools > Toy Case...** locks and unlocks toys. Use **Hosts Options** to manage visitors.
+Open [Scene > Room Items...](scene-menu.md#room-items) to bring an item into the current room.
+For weather and time of day, use [Scene settings](scene-menu.md#weather-and-lighting).
 See [room weather and lighting checks](../testing/cheats.md#room-weather-and-lighting).
 
-**Hosts** (port addition) acts on the visiting hosts of the current room (see
-[Scene host characters](../world/hosts.md#scene-host-characters-1)). A line says
-who is here and whether each host is arriving or leaving; while the Rooms tab
-is open it follows the game twice a second without Refresh (a read that does
-not pause the game). **Host** lists the hosts that can visit the room, by the
+**Hosts Options > Hosts** (port addition) controls visits to the current room (see
+[Scene host characters](../world/hosts.md#scene-host-characters-1)). While Hosts Options is open,
+the status line checks twice a second for arrivals and departures without pausing the game.
+**Host** lists the hosts that can visit the room, by the
 names the game's own hints give them: Jones (Mutt) and Pharoah (Siamese) in
 Arabia, Bear (Sheepdog) and Mitzy (Chinchilla Persian) in the Snow Scene, Clown
 (Dachshund) and Ringmaster Bailey (Russian Blue) in the Circus, The Admiral
@@ -582,22 +581,17 @@ next update, so a called host could not stay; set the room to Original hosts
 only to call one. A called host is a visit like any other: it sets the room's
 visit flag, and after it leaves the room's own visits go on as before. On a
 phone the drop-downs and buttons are 44 pixels high, as in the other panels.
-The keys are `host_call` and `host_send` (see
-[deployment settings](../../setup/deployment-settings.md)); see
-[the host cheat check](../testing/cheats.md#host-cheats-call-and-send-back).
+The controls retain the `menu.options.cheat_options.host_call` and `menu.options.cheat_options.host_send`
+[deployment keys](../../setup/deployment-settings.md). See
+[the host controls check](../testing/cheats.md#host-cheats-call-and-send-back).
 
-The Hosts group has no settings of its own: **Most hosts at once** and **Hosts
-visit even with many pets out** are in **Hosts Options...** (below), and the
-group's explanation says so. With Most hosts at once at 2, **Host** offers only
+With **Most Hosts At Once** set to 2, **Host** offers only
 the host not yet here, the line names every host here, and **Visiting host**
 chooses which one Send back sends.
 
-**Room items** (port addition) brings one of the toys the current room itself
-brings in, now instead of by chance. **Item** lists the room's own items under
-the names the game gives its toys, and **Bring** makes the chosen one come the
-way the room brings it by itself: the same loading, first state, place and
-sounds, taken from the room's own code and tables (see
-[room contents](../world/room-contents.md)).
+**Scene > Room Items...** (port addition) lets you request a toy the current room can bring in.
+Choose a toy under **Item** and press **Bring**. The room uses its usual loading steps,
+initial state, placement and sounds (see [room contents](../world/room-contents.md)).
 
 | Room | Items | How Bring brings one |
 | --- | --- | --- |
@@ -612,8 +606,8 @@ sounds, taken from the room's own code and tables (see
 
 The Adoption Center, Family Room, Nursery, Kitchen, Asian Temple, Salon and
 Haunted Mansion bring no items of their own, and neither do the Editor and
-custom playscenes: the group says so and offers nothing. (The mansion lays out
-a toy on each hour, but those are ordinary Case toys, so it has no list.)
+custom playscenes. In these rooms, the window explains why **Item** and **Bring** are disabled.
+The mansion lays out an ordinary Case toy each hour. These toys have no entry in the list.
 
 An item marked **(a host brings it)** is a host's gift and comes as the room
 gives gifts. Bring calls the first host of the room that the game can make,
@@ -676,8 +670,8 @@ balloon machine keeps one balloon on its nozzle by itself and has room for no
 second, and the Salon always holds exactly one Sponge and one Towel. The South
 Seas never digs its treasure holes (see
 [quirks](../world/bugs/original/south-seas-never-buries-its-treasure.md)); what a hole would
-hold is in the list anyway. Many of these items are not Case toys, so **Toys >
-Unlock supported toys** cannot give them: of the South Seas' 22 only the Parrot
+hold is in the list anyway. Many of these items are not Case toys, so **Toy Case >
+Unlock Supported Toys** cannot give them: of the South Seas' 22 only the Parrot
 Plush is a Case toy, and the gems, scarabs, Snake Basket, Desert Tortoise,
 Tumbleweedz, Carrot and Butterfly are not (their toy files carry no Case flag).
 The other Arabia, Wild West, Beach, Fantasy Castle and Circus items are Case
@@ -685,28 +679,25 @@ toys, which the Case can also give once unlocked, except the Hermit Crab,
 which the Case refuses.
 
 On a phone the drop-down and Bring are 44 pixels high, as in the other
-panels. The key is `room_item` (see
-[deployment settings](../../setup/deployment-settings.md)); see
+panels. See [Scene deployment keys](scene-menu.md#deployment-keys) and
 [the room items check](../testing/cheats.md#room-items-cheat).
 
-**Cheat Options** contains explicit actions for the current browser game. Its
-controls are **Pets out** (the restart-only preference above), **Toys**, **Pet**,
-**Cannot be undone**, **Pets that left** and **Pregnancy**. The window has no
-control for a pair of pets: kids of two pets are made in
-[Tools > Breed](tools-menu.md), and the two pair actions the window once had
-remain actions of the cheat service without a button (the pair actions,
-below). The window keeps one line, "Use File > Save Petz to keep pet changes."; what each action does for the player
-is in its Help page, Cheat Options, which its **Help** button, at the right end of the Refresh row, opens ([Help
-buttons of the port's windows](help-and-profile.md#help-buttons-of-the-ports-windows)). Close, the title-bar X and Escape close it.
+[Tools > Toy Case...](tools-menu.md#toy-case) changes which toys the Carrying Case offers.
+Use [Tools > Pet Manager...](tools-menu.md#pet-manager) to change a pet's needs, health or records.
+Choose [General Options > Gameplay](options-windows.md#options-general-options) to set the next game's pet limit.
+To manage an existing pregnancy, open
+[Tools > Breed... > Pregnancy](tools-menu.md#pregnancy). The **Breed** tab makes kids of two pets.
+Love and Make pregnant remain actions of the cheat service without a button (the pair actions below).
+Pet Manager reminds players to use File > Save Petz to keep changes. The [Help button](help-and-profile.md#help-buttons-of-the-ports-windows)
+at the right end of the Refresh row opens the page for the current window. Close, the title-bar X and Escape close the window.
 
-**Toys.** **Unlock supported toys** adds missing, implemented toy entries to
+**Toy Case.** **Unlock Supported Toys** adds missing, implemented toy entries to
 the suitcase through its native catalog and persistence path. It neither
 spawns live toys nor enables unsupported modules. Mini-game prizes are
-ordinary toys, so this also unlocks every implemented prize. The panel
-reports the available travel rooms; all supported travel rooms are already
-available through Go To, so their unlock button is disabled.
+ordinary toys, so this also unlocks every implemented prize. Go To already
+lists all available travel rooms.
 
-**Pet.** These controls require an explicitly selected live adopted pet. Each
+**Tools > Pet Manager.** These controls require an explicitly selected live adopted pet. Each
 one writes the field the original game uses for that state:
 
 - **Satisfy needs** restores the refreshed values of `LoadPetBiorhythms`
@@ -798,7 +789,7 @@ one writes the field the original game uses for that state:
   including Pig pupils hidden by an equal-depth muzzle.
   Refreshing the page loads the correction but does not replace a cached
   picture: take the pets out, then use **Retake all pictures** in
-  **Options → Cheat Options**. See
+  **Tools > Pet Manager**. See
   [Pet pictures](petz-photo.md#pet-pictures-and-the-mother-and-newborn-picture).
 - **Set trait** sets the base of one of the 22 personality traits
   (PetzInfo `+5bb84`, the values the genome gave the pet), from 0 to 100. The
@@ -817,11 +808,9 @@ one writes the field the original game uses for that state:
   Bonez, Mr Knight, Prairie Dogs, Scarab Crunch). Wins cannot exceed games
   played.
 
-**Neglect (port additions).** The **Pet** list also shows the pets put away in
-the Case, as "Name (in the Case)". Three actions work on either kind of pet; the
-other pet controls stay disabled for a pet in the Case. Deleting a pet for good
-is not a cheat: it is the Delete of [File > File Manager](../../interface/local-files.md#file--file-manager)'
-Petz folder.
+**Neglect (port additions).** **Reset Neglect** in Pet Manager and **Neglect...** in
+[File > File Manager](../../interface/local-files.md#file--file-manager) work with a pet in
+the Case or out in the room. **Delete** permanently removes the selected pet.
 
 - **Reset neglect** (beside Heal pet) gives the pet the neglect state of a pet
   just played with and fed: neglect (biorhythm 7) 0, the value a new pet gets
@@ -829,13 +818,9 @@ Petz folder.
   `+30`/`+34` for play, `+38`/`+3c` for feeding, as `GotPlayedWith`, `520630`,
   and `PetJustAteSomething`, `4fe890`, write them); and no runaway date
   (`+5bc70`). Nothing else changes. The pet is saved at once. It asks nothing.
-- **Neglect...** is in a separate **Cannot be undone** group. It first opens a
-  confirmation drawn as the game's Yes/No message boxes (caption, exclamation
-  icon, text, Yes and No) that names the pet, says what will happen and that it
-  cannot be undone. **No** has the focus, so Enter,
-  Space or a second press where the panel's button was answers No; Escape and
-  the close button answer No too; the box is modal, so the panel under it
-  cannot be pressed. Only **Yes** runs the action.
+- **Neglect...** on the toolbar and right-click menu opens a Yes/No confirmation.
+  It names the pet and explains how to bring it back. **No** has focus.
+  Escape and the close button also cancel. Only **Yes** runs the action.
 - **Neglect...** makes the pet leave the way a neglected pet leaves. Its
   neglect is raised to its own runaway limit (PetzInfo `+28`). A pet that is
   out is put away as the game puts pets away (Pet `+6c(1)`, then the scene
@@ -850,11 +835,9 @@ Petz folder.
   `+5bc6c` 2: the game never lets it run away again). The two neglect
   protection options of General Options do not stop it: they only discount
   time when neglect grows at launch, and this action sets neglect directly.
-- **Pets that left** lists the pet files in RunAway Petz (pets that left
-  through Neglect or by running away in the game) and in Returned Petz (pets
-  given back with the Petz Profile's **Return**) in one list, each as "Name (ran
-  away)" or "Name (returned)". With none, the list shows "No pet has run away or
-  been returned" and is disabled. **Restore** moves the chosen file back to
+- **Petz > Runaway** lists pet files from RunAway Petz. **Petz > Returned**
+  lists pets given back through the Petz Profile. In either folder
+  **Move to Petz** moves the chosen file back to
   Adopted Petz (numbered from 2 if the name is taken), lets the game load it as
   it loads any pet file found there (`DirSpyTask::UpdateAdoptedPets`, `41c510`),
   resets its neglect as Reset neglect does (a returned pet's care times are as
@@ -865,52 +848,34 @@ Petz folder.
   If a pet in the scene (a walk-in stray, an Adoption Center pet) holds its old
   saved id, it takes a free id first. Return changes nothing in the file or in
   other pets (it moves the file and erases the roster rows), so nothing else is
-  put back. A file whose pet is in the roster again (the same GUID, for example
-  after it was imported) is not listed, and a restored pet leaves the list.
+  put back. A file whose pet is already in the roster or a disabled Petz
+  folder stays in its source folder. A restored pet leaves that folder.
   Deleted pets and pets rehomed at the Adoption Center are never listed: their
   files are deleted.
 
-After each of the three the pet list refreshes. Each has its own control key
-(`neglect_pet`, `reset_neglect`, `restore_pet`, see
-[deployment settings](../../setup/deployment-settings.md)); like the other controls, they
-are disabled until a pet is selected and the game is running. On a phone
+The pet list refreshes after each action. The
+[deployment settings](../../setup/deployment-settings.md) for Neglect, Reset Neglect and
+runaway restoration still apply. Returned pets keep their independent Move to Petz action.
+On a phone
 (below 1056 pixels) their buttons and the confirmation's buttons are 44 pixels
 high and the confirmation fits the screen. See
 [Neglect and running away](../pets/neglect-and-growing-up.md#neglect-running-away-and-the-neglect-cheats)
 and the [neglect cheat check](../testing/cheats.md#neglect-and-removal-cheats).
-
-**Pregnancy.** A pregnancy is due two whole days of real time after its
-conception time (PetzInfo `+5bb98`, tested by `57eb30`); nothing else in the
-original depends on its progress. **Finish current pregnancy** makes an
-existing, complete unborn litter due, retaining its genomes and ownership.
-**Speed up pregnancy** moves the conception time back by 1 hour, 6 hours,
-12 hours or 1 day, and refuses a step that would make the litter due. Normal
-game updates outside the Nursery begin the delivery workflow when play
-resumes.
-
-**Stop pregnancy** cancels a complete unborn litter before delivery starts.
-It reuses the native pregnancy-owner retirement: unborn LnZ aggregates, the
-conception genome and ancestry are destroyed and released, then the litter
-count, conception time and sex seed are cleared. It does not deliver children.
 
 **Swap sex** changes the selected pet's current sex and its own ancestry sex
 byte together. A safe existing pregnancy is stopped first. Spay status,
 identity, traits, historical mating records and copied ancestor records remain
 unchanged. Enabled temporary courtship type 2 at levels 3/4 is disabled in the
 selected pet and reciprocal live or loaded Case records; base friendships and
-temporary social/family levels 0–2 remain intact. Both actions refuse dependent
-families, retained born children, raising a litter, delivery in progress and
+temporary social/family levels 0–2 remain intact. Swap Sex and [Stop Pregnancy](tools-menu.md#pregnancy)
+both refuse dependent families, retained born children, raising a litter, delivery in progress and
 current/requested or queued mating. A settled nonpregnant pet can be changed.
 Use **Save Petz** (the save icon) to persist either change; these actions
 do not save by themselves. Historical ancestry remains historical: original
 parent-event matching can follow the parent's changed current sex.
 
-Focused public worker and main checks pass Stop pregnancy, a pregnant sex swap,
-the reverse sex change on the other pet, explicit Save pets, native readback
-and fresh-page persistence. Both finish with zero-owner Close and unchanged
-original pet files. The first attempt's test-only UI-key/native-ID observer
-failure is retained separately from the two accepted runs; see the
-[Cheat Options checks](../testing/cheats.md#cheat-options) for logs and scope.
+The [Cheat Options checks](../testing/cheats.md#cheat-options) cover cancellation, changes of sex
+and persistence through Save Petz.
 
 **The pair actions of the cheat service.** The cheat service
 (`web/petz/browser-cheat-options.js`) takes two actions for a pair of pets,
@@ -954,9 +919,9 @@ normal **Save Petz** workflow, except that the service's Make pregnant saves
 the mother itself, as natural conception does, Retake pictures saves the pets it
 pictured, and Grow up's family round trip saves the mother when the family is
 put away and each kitten when the game makes it independent; the neglect actions save as described
-above. Scene hosts are not selectable, pets in the Case only for the neglect actions, and a stale selection cannot affect a different pet. The panel is
-command 61202 with control key `menu.options.cheat_options`; each action has
-its own key below it (see [deployment settings](../../setup/deployment-settings.md)).
+above. Scene hosts are not selectable, pets in the Case only for the neglect actions, and a stale selection cannot affect a different pet. Toy Case uses
+command 61202 and `menu.tools.toy_case`. Shared actions keep their keys under
+`menu.options.cheat_options` (see [deployment settings](../../setup/deployment-settings.md)).
 
 Not offered, because they cannot be done exactly: making a pet sleep or wake
 (sleep is a goal the pet chooses; set its energy instead), setting friendship
@@ -1027,15 +992,13 @@ never does; at 2 that count is of the player's pets only, not of hosts already
 here. Until the player changes them they follow the deployment's
 `PETZ_MAX_HOSTS` and `PETZ_HOSTS_WITH_MANY_PETS`; a changed value is kept with
 the room choices, and a value set back to the one the window opened with
-gives back what was stored then. A choice made in Cheat Options > Rooms > Hosts, where the two settings
-were before, carries over. Their keys are
+gives back what was stored then. Earlier choices made in Cheat Options carry over. Their keys are
 `menu.options.hosts_options.most_hosts` and
 `menu.options.hosts_options.many_pets` (see
 [deployment settings](../../setup/deployment-settings.md)); a hidden one is left out and
 the game keeps the stored choice or the default. On a phone each is 44 pixels
 high and scrolls with the room list in the panel, which stays within the
-screen. Cheat Options' Hosts group calls and sends back hosts under these
-settings. See [Scene host characters](../world/hosts.md#scene-host-characters-1)
+screen. **Call** and **Send Back** in the same window follow these settings. See [Scene host characters](../world/hosts.md#scene-host-characters-1)
 and [the more-hosts check](../testing/cheats.md#most-hosts-at-once).
 
 Each choice applies at once, and the window has no OK and no Cancel: **Close**, Escape, the title-bar close button

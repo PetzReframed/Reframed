@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.prepare_native_simple_clock_candidate import served
@@ -79,7 +79,7 @@ def run(browser,origin,runtime):
    raise AssertionError({'mount':toy(name),'walls':walls})
   def hand_check(name):
    wait(5);s=state();row=toy(name);l,t,r,b=row['face'];center=[int((l+r)/2),int((t+b)/2)];lines=[v for v in s['hands']if v['from']==center and v['color']==244];assert len(lines)>=2,{'toy':row,'hands':s['hands'][-20:]};assert any(v['to']!=center for v in lines),lines;return lines[-2:]
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()

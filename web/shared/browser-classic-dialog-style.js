@@ -364,11 +364,11 @@ export function classicOptionsFooter(doc,t,{keep,cancel=null,cancelLabel,closeLa
 // maker, id the mark's own id; the line's control names it in aria-describedby, so assistive technology reads it as
 // the line's description and the line keeps its name.
 export function classicReframedMark(node,text,id){const mark=node('span',text);mark.id=id;mark.dataset.reframed='true';Object.assign(mark.style,{flex:'none',color:'#808080',fontSize:'10px',lineHeight:'inherit',whiteSpace:'nowrap',marginLeft:'auto'});return mark;}
-// The tab row of a port panel (Cheat Options, Behavior Options): a role="tablist" of push buttons above one
-// role="tabpanel" each, appended to parent in that order; the arrow keys, Home and End move between the tabs.
-// node(tag, text) is the panel's element maker; name prefixes the ids and data attributes (cheat: cheat-tab-<key>,
-// cheat-panel-<key>, data-cheat-tab, data-cheat-panel); text(key) is a tab's caption. Nothing is selected until
-// select(key) is called.
+// Breed and Behavior Options use a tablist of push buttons above their tab panels.
+// The arrow keys, Home and End move between the tabs. node(tag, text) creates elements.
+// name prefixes the ids and data attributes (breed-tab-<key>, breed-panel-<key>,
+// data-breed-tab and data-breed-panel). text(key) supplies the tab's caption.
+// Nothing is selected until select(key) is called.
 export function classicTabs(node,parent,{name,label,keys,text}){
  const tabs=node('div'),panels={},buttons={};tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',label);Object.assign(tabs.style,{display:'flex',gap:'3px',margin:'8px 0'});parent.appendChild(tabs);
  const select=key=>{for(const each of Object.keys(panels)){const active=each===key;panels[each].hidden=!active;panels[each].style.display=active?'block':'none';buttons[each].setAttribute('aria-selected',String(active));buttons[each].tabIndex=active?0:-1;buttons[each].style.fontWeight=active?'bold':'normal';}};

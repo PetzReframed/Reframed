@@ -15,8 +15,8 @@ import {caseControlColors,CASE_BUTTON_WIDTH as BUTTON,CASE_BUTTON_HEIGHT as ROW}
 // range +3e40 and knob +3e44. With text, Case drawing (4e40e0 cells), the cell
 // press (4e1952..4e1ae7) and the slider (4e4880, and the port's wheel) read the
 // filtered count, scroll row, range and knob from view() and map a visible
-// position to its real row through rows[]; with no text view() is null and
-// each of them runs its original body unchanged.
+// position to its real row through rows[]. With no text, locks or disabled
+// toys, view() is null and each runs its original body unchanged.
 // The text reaches the game in order with other input: the field's input event
 // only records it, and Case input applies it at its next update (and redraws
 // the Case through +4c). Placement follows the Case as drawn: each Case drawing
@@ -39,20 +39,24 @@ const ansi=bytes=>{const end=bytes.indexOf(0);return latin.decode(end<0?bytes:by
 export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>{},shade=()=>{}}={}){
  let text='',pending=null,open=false,at=null,source=null,size=-1,seen=false,level=8,switched=0;
  // Port addition (Local Files' check boxes, native-content-switch.js): a toy the player switched off is left out of
- // the same view, with or without text, so the Case does not offer it; its row and the Case's saved list stay.
+ // the same view, with or without text. Toy Case locks filter by ID here too,
+ // leaving native rows, owned filmstrips and toys already in play intact.
  const unoffered=()=>{const owner=world.nativeContentSwitch;return owner&&owner.count('toyz')>0?owner:null;};
+ const filtering=()=>text!==''||unoffered()||world.nativeCaseToyLocks?.()?.size;
+ let dirty=false;
+ function invalidate(){source=null;dirty=true;}
  const filtered={rows:[],count:0,row:0,range:1,knob:0};
  // The knob position 4e49f0 gives a row (Case +3e44 = ToyzA left + 5 + (width - 15) * row / range).
  const knobFor=(s,row)=>{const named=createNativeFilmstripFrames(world).namedRectangle(s.field3c24,{},'ToyzA');return(named.field0+5+Math.trunc(Math.imul((named.field8-named.field0-15)|0,row)/filtered.range))|0;};
  function refresh(s){
   if(s.field3dcc===size&&s.field3dc8===source)return;
-  size=s.field3dcc;source=s.field3dc8;const needle=text.toLowerCase(),rows=[],off=unoffered();
-  if(size>0){const infos=nativeLoadInfoRows(source);for(let i=0;i<size;i++)if(ansi(infos[i].field102).toLowerCase().includes(needle)&&!(off&&off.pathOff(infos[i].field202)))rows.push(i);}
+  size=s.field3dcc;source=s.field3dc8;const needle=text.toLowerCase(),rows=[],off=unoffered(),locked=world.nativeCaseToyLocks?.();
+  if(size>0){const infos=nativeLoadInfoRows(source);for(let i=0;i<size;i++)if(!locked?.has(infos[i].field0)&&ansi(infos[i].field102).toLowerCase().includes(needle)&&!(off&&off.pathOff(infos[i].field202)))rows.push(i);}
   const columns=s.field3dfc,visible=Math.trunc(s.field3e10/columns);
   filtered.rows=rows;filtered.count=rows.length;filtered.range=Math.max(1,Math.ceil(rows.length/columns)-visible+1);
   if(filtered.row>filtered.range-1){filtered.row=filtered.range-1;filtered.knob=knobFor(s,filtered.row);}
  }
- function view(actor){if(text===''&&!unoffered())return null;refresh(actor.execution);return filtered;}
+ function view(actor){if(!filtering())return null;refresh(actor.execution);return filtered;}
  function close(){if(!open)return;open=false;at=null;pending=null;text='';source=null;hide();}
  // Case input (each update, before its own input): open/close and new text.
  function input(actor,live){
@@ -61,8 +65,9 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
   if(!open){pending=null;return;}
   // The switched-off toys changed (or the Case just opened): the view is made again and the Case redrawn.
   const version=world.nativeContentSwitch?.version??0,turned=version!==switched&&(switched>0||unoffered()!==null);switched=version;
-  const next=pending??text;pending=null;if(next===text&&!turned)return;
-  const s=actor.execution;if(next!==text){text=next;filtered.row=0;}source=null;if(text!==''||unoffered()){refresh(s);filtered.knob=knobFor(s,filtered.row);}
+  const next=pending??text;pending=null;if(next===text&&!turned&&!dirty)return;
+  dirty=false;
+  const s=actor.execution;if(next!==text){text=next;filtered.row=0;}source=null;if(filtering()){refresh(s);filtered.knob=knobFor(s,filtered.row);}
   live(0x4c,1);
  }
  // Case drawing: the open Case's grid (+3de8..+3df0) and bounds (+144 top, +14c bottom) when they changed.
@@ -81,7 +86,7 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
  // Frame publication: the brightness level (renderer +b8, raw float bits) 43e770 has just applied to
  // the whole game picture (the Area's day/night backdrop fade, 4ad7c0); the search is shaded alike.
  function setShade(bits){const index=nativeSurfaceBrightnessIndex(bits);if(index>=0&&index!==level){level=index;shade(index);}}
- return{view,input,drawn,endUpdate,close,shade:setShade,level:()=>level,setText:value=>{pending=String(value);},text:()=>text};
+ return{view,invalidate,input,drawn,endUpdate,close,shade:setShade,level:()=>level,setText:value=>{pending=String(value);},text:()=>text};
 }
 // The look: Case buttons. A magnifier button and, once it is pressed, a search
 // field, both in the Case's own button style

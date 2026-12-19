@@ -3,7 +3,7 @@
 Reproduces a game stop (worker, Kitchen): putting a toy into a cabinet stopped the game with
 "Native Kitchen cabinet requires invokeUnknownNativeKitchenCabinetChildVirtual" (MoveAlpoInside
 4dfc00 asking the dropped Surprise present's or Paint Can's own +1a8). On the production page,
-Cheat Options > Unlock supported toys fills the Case; in the Kitchen the fridge (cabinet A, 3x3
+Toy Case > Unlock supported toys fills the Case; in the Kitchen the fridge (cabinet A, 3x3
 cells) is opened by pressing its door. Each Case row's toy is taken out with the page mouse,
 carried over a free cell and released: it must land in the cabinet (Host +14 4dfc00), or, when
 its own class takes it, in a stored toy. It is then carried back to the Case. Then the Paint Can
@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, BUTTON, SNAPSHOT, travel
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_held_toy_position import STATE as VIEW
@@ -91,7 +91,7 @@ def run(browser, origin, runtime, only=None, start_after=None):
             move(row['x'], row['y']); page.mouse.down(); wait(3)
             return row
 
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
+        panel = open_toy_case(page)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         unlock_supported_toys(panel)
         poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")

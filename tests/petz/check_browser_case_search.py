@@ -5,7 +5,7 @@ name contains the text (ignoring case); it clears each time the Case closes and 
 saved. Owner redesign (same day): a magnifier button in the Case's own button style opens
 a search field just above the Case (below it when the Case is at the top of the game area),
 as wide as the shelves. Real input on the production page, empty
-roster, isolated storage: Go To the Family Room and Cheat Options "Unlock supported toys", then
+roster, isolated storage: Go To the Family Room and Toy Case "Unlock supported toys", then
 - the button shows in the open Case, in line with the Go To row in the yellow right margin,
   inside the Case and over none of its controls (Go To, its arrows, Pick a Pet, the door
   picture, the shelves, the slider), drawn in the Case's picture with the drawn Go To
@@ -37,7 +37,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.check_browser_native_options import start, menu
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png
 
@@ -129,9 +129,9 @@ def run(browser, origin, runtime, config):
             result['ui'] = u; assert not errors, errors
             print(json.dumps(result), flush=True)
             return result
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
+        panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
-        poll(busy); panel.get_by_role('tab', name='Toys', exact=True).click(); panel.get_by_role('button', name='Unlock Supported Toys', exact=True).click(); poll(busy)
+        poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()
         wait(10)
         s = state(); assert s['open'] == 1 and len(s['paths']) > 40, s['open']

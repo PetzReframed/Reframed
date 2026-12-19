@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -85,7 +85,7 @@ def run(browser,origin,runtime):
    wires=state();assert wires['wireCount']>0 and any(v['changed']>0 for v in wires['wires']),wires['wires']
    use={'samples':len(samples),'pomPositions':positions,'pomFrames':frames,'wireDraws':wires['wireCount'],'wireChangedBytes':[v['changed']for v in wires['wires']],'settled':settled['wire']}
    print(json.dumps({'stage':'yellow_cat_dancer-shake','runtime':runtime,'use':use}),flush=True);return use
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
