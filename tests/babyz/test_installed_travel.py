@@ -500,6 +500,13 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual([self.text(address) for address in (0x66ba10, 0x66ba98, 0x66bb20, 0x66bbc0, 0x66bc68,
                                                                0x66bd42, 0x66bdec, 0x66bec6, 0x66bfb9)], list(TILES))
 
+    def test_banner_caps_and_bar_labels(self):
+        frames = frames_of(PeFile(GAME / LIBRARY), "FONTBAR")
+        self.assertEqual({f["name"]: (f["width"], f["height"], f["top"]) for f in frames},
+                         {"Left": (55, 40, 388), "Middle": (32, 30, 398), "Right": (57, 40, 388)})
+        self.assertEqual([self.text(at) for at in (0x65525d, 0x654ef5, 0x65553c)],
+                         ["House Navigation", "Digital Camera", "Voice Recognition Microphone"])
+
     def test_bar_and_house_frames_are_the_reference_ones(self):
         library = PeFile(GAME / LIBRARY)
         bar, house = frames_of(library, BAR_FILMSTRIP), frames_of(library, HOUSE_FILMSTRIP)

@@ -155,6 +155,8 @@ class HousePageTests(unittest.TestCase):
                   for index, name in enumerate(names)]
         library.update(filmstrip("BBAR_X1", bar))
         library.update(filmstrip("HOUSENAV", house))
+        library.update(filmstrip("FONTBAR", [("Left", (0, 0, 5, 4), 11), ("Middle", (5, 1, 8, 4), 12),
+                                              ("Right", (8, 0, 14, 4), 13)]))
         library["TXT", "SOUNDS_BBAR_X1"] = b"Sounds root path=Art\\Sprites\\BBar_X1\\Sounds\r\nbutton01.wav\r\n"
         library["TXT", "SOUNDS_HOUSENAV"] = b"Sounds root path=Art\\Sprites\\HouseNav\\Sounds\r\nhousebutton.wav\r\n"
         # Both ends of each Intercom group. The cursor keeps the sounds in the same module as its list.
@@ -439,6 +441,11 @@ class HousePageTests(unittest.TestCase):
         controls = page.having("id", "house-controls")[0][1]
         self.assertEqual((controls["data-size"], controls["data-first-room"], "hidden" in controls),
                          ("64,48", "Playroom", True))
+        banner = page.having("id", "house-banner")[0][1]
+        self.assertIn("hidden", banner)
+        self.assertIn(f"top:{100 * 44 / 48}%;width:100.0%;height:{100 * 4 / 48}%", banner["style"])
+        self.assertIn('x="5" y="1" width="53" height="3"', html)
+        self.assertIn('id="house-banner-label"', html)
         self.assertEqual(controls["data-corner"], "TL")
         corners = json.loads(re.search(r'id="house-bar-corners">(.*?)</script>', html).group(1))
         self.assertEqual(set(corners), {"TL", "LL", "TR", "LR"})

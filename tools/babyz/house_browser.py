@@ -173,6 +173,27 @@ def rect_text(rect: tuple[int, int, int, int]) -> str:
     return ",".join(map(str, rect))
 
 
+def house_banner(library: PeFile, colors: list[str], width: int, height: int) -> str:
+    # BannerSprite::set_draw_position and draw_font_bar (0x64b995, 0x64c2f4) put the caps at the bottom
+    # corners of the shell. Only the plain middle needs to fill the space between them.
+    frames = frames_of(library, "FONTBAR")
+    left, middle, right = [frames[named_frame(frames, "FONTBAR", name)] for name in ("Left", "Middle", "Right")]
+    h = left["height"]
+    style = placed((0, height - h, width, height), (0, 0, width, height))
+
+    def piece(frame, x, w):
+        return (f'<image x="{x}" y="{h - frame["height"]}" width="{w}" height="{frame["height"]}" '
+                f'preserveAspectRatio="none" href="{frame_source(frame, colors)}"/>')
+
+    start, end = left["width"], width - right["width"]
+    return (f'<div id="house-banner" hidden aria-hidden="true" style="position:absolute;pointer-events:none;'
+            f'z-index:998;{style}"><svg viewBox="0 0 {width} {h}" width="100%" height="100%">'
+            f'{piece(left, 0, start)}{piece(middle, start, end - start)}{piece(right, end, width - end)}'
+            f'<text id="house-banner-label" x="50%" y="{h - middle["height"] / 2}" text-anchor="middle" '
+            f'dominant-baseline="central" font-family="Arial, sans-serif" font-size="16" fill="black"></text>'
+            '</svg></div>')
+
+
 def house_controls(game_dir: Path, colors: list[str], width: int, height: int, language: str,
                    voice: bool = False, *, smaller_layout: bool = False) -> tuple[str, dict]:
     """The button bar with its House Navigation button and the house it opens, and their sounds. With `voice` the bar
@@ -270,6 +291,7 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
                   '</div>')
     controls = (f'<div class="house-controls" id="house-controls" hidden data-size="{width},{height}" '
                 f'data-first-room="{FIRST_ROOM}" data-corner="{layout["orientation"]}">{bar_html}{house_html}'
+                f'{house_banner(library, colors, width, height)}'
                 f'<script type="application/json" id="house-bar-corners">{json.dumps(corners)}</script></div>')
     # The bar's and the house's handlers play slot 0 of their sound lists (AlpoSprite::PlaySoundIndex through slot
     # +0x380 at VA 0x652d8d and 0x66b665). The camera plays its shutter.

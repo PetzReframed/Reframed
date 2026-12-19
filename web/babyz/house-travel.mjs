@@ -84,6 +84,22 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     const room = scene(current);
     return !room.dataset.heldToy && !room.querySelector('[data-held="true"]');
   }
+  const banner = doc.getElementById("house-banner"), label = doc.getElementById("house-banner-label");
+  const mic = doc.getElementById("babyz-mic-button");
+  function showLabel(button) {
+    if (!banner) return;
+    const text = button && (button === cameraButton ? "Digital Camera" :
+      button === mic ? "Voice Recognition Microphone" : button.getAttribute("aria-label"));
+    if (text && label.textContent !== text) label.textContent = text;
+    banner.hidden = !text;
+  }
+  controls.addEventListener("focusin", ({target}) => {
+    if (handFree() && (target === navButton || target === cameraButton || target === mic || target.dataset.room)) {
+      showLabel(target);
+    }
+  });
+  controls.addEventListener("focusout", () => showLabel(null));
+  controls.addEventListener("pointercancel", () => showLabel(null));
   function roomPoint(event) {
     const box = scene(current).getBoundingClientRect();
     if (!box.width || !box.height) return null;
@@ -111,6 +127,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   function highlight(point) {
     // The button under the pointer and the button of the room the player is in are lit, the others not.
     const over = buttonAt(buttons, point);
+    showLabel(over?.button);
     for (const button of buttons) setButton(button, button === over || button.room === current ? 1 : 0);
   }
   function open() {
@@ -124,6 +141,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   }
   function close() {
     // hide_myself moves the house to Limbo (VA 0x66c088).
+    showLabel(null);
     house.hidden = true;
     navButton.setAttribute("aria-expanded", "false");
     clock.clearTimeout(timer);
@@ -198,7 +216,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   let drag = null;
   if (grip) {
     const corners = JSON.parse(doc.getElementById("house-bar-corners").textContent);
-    const pictures = bar.querySelectorAll("img"), mic = doc.getElementById("babyz-mic-button");
+    const pictures = bar.querySelectorAll("img");
 
     function place(button, [style, rect]) {
       if (button) {
@@ -306,10 +324,14 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     // do_highlighting_detection lights the button under the pointer while no button is down (VA 0x65427b).
     if (drag || barPointer !== null || cameraPointer !== null || !handFree()) return;
     const point = roomPoint(event);
-    setBar(inside(navRect, point ?? [-1, -1]) ? 1 : 0);
+    const nav = inside(navRect, point ?? [-1, -1]);
+    setBar(nav ? 1 : 0);
+    showLabel(nav ? navButton : cameraShown() && point && inside(cameraRect, point) ? cameraButton :
+      mic && event.target === mic ? mic : null);
     lightCamera(point);
   });
   bar.addEventListener("pointerleave", () => {
+    showLabel(null);
     if (barPointer === null && cameraPointer === null) {
       setBar(0);
       lightCamera(null);

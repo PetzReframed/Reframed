@@ -53,6 +53,8 @@ function housePage(entries = [], {camera = false, movable = false} = {}) {
     return [room, {scene, baby, section}];
   }));
   const navButton = element({dataset: {rect: NAV}});
+  navButton.setAttribute("aria-label", "House Navigation");
+  const banner = element({hidden: true}), label = element();
   const barImages = ["1", "2"].map(barState => element({dataset: {barState}, hidden: true}));
   const cameraButton = camera ? element({dataset: {rect: CAMERA}}) : null;
   const cameraImages = camera ? ["1", "2"].map(cameraState => element({dataset: {cameraState}, hidden: true})) : [];
@@ -74,7 +76,7 @@ function housePage(entries = [], {camera = false, movable = false} = {}) {
     return bar;
   };
   const heading = element(), storageLine = element({dataset: {room: "Playroom"}});
-  const ids = {"house-controls": controls, "house-room": heading, "babyz-storage": storageLine, "house-nav": house,
+  const ids = {"house-banner": banner, "house-banner-label": label, "house-controls": controls, "house-room": heading, "babyz-storage": storageLine, "house-nav": house,
     "house-nav-button": navButton, ...(camera ? {"house-camera-button": cameraButton} : {})};
   const grip = element(), microphone = element({hidden: true});
   if (movable) {
@@ -131,7 +133,7 @@ function housePage(entries = [], {camera = false, movable = false} = {}) {
   }
   return {
     storage, rooms, bar, barImages, house, images, buttons, navButton, controls, heading, storageLine, events, timers,
-    doc, pointer, cameraButton, grip, microphone,
+    doc, pointer, cameraButton, grip, microphone, banner, label,
     cameraState: () => cameraImages.find(image => !image.hidden)?.dataset.cameraState ?? "0",
     tick() {
       assert.equal(timers.length, 1);
@@ -145,6 +147,36 @@ function housePage(entries = [], {camera = false, movable = false} = {}) {
     types: () => events.map(([type]) => type),
   };
 }
+
+test("the banner follows the lit room, clears on travel and names the controls for keyboard focus", () => {
+  const {navButton, controls, cameraButton, pointer, bar, banner, label, buttons, tick, house, rooms} =
+    housePage([], {camera: true});
+  assert.equal(banner.hidden, true);
+  controls.fire("focusin", {target: navButton});
+  assert.equal(banner.hidden, false);
+  assert.equal(label.textContent, "House Navigation");
+  controls.fire("focusout", {target: navButton});
+  assert.equal(banner.hidden, true);
+  pointer("pointermove", bar, [30, 740], cameraButton);
+  assert.equal(label.textContent, "Digital Camera");
+  pointer("pointerleave", bar, [10, 10]);
+  assert.equal(banner.hidden, true);
+  navButton.fire("click", {detail: 0});
+  const closet = buttons.get("Clothes Closet");
+  closet.setAttribute("aria-label", "Changing Room");
+  controls.fire("focusin", {target: closet});
+  assert.equal(label.textContent, "Changing Room");
+  buttons.get("Family Room").setAttribute("aria-label", "Family Room");
+  pointer("pointermove", house, [82, 620]);
+  assert.equal(label.textContent, "Family Room");
+  closet.fire("click", {detail: 0});
+  tick();
+  tick();
+  assert.equal(banner.hidden, true);
+  rooms.get("Clothes Closet").scene.held = "baby";
+  controls.fire("focusin", {target: navButton});
+  assert.equal(banner.hidden, true);
+});
 
 test("dragging the grip moves the same bar, camera, meter controls and all house hit boxes at room scale", () => {
   const page = housePage([], {camera: true, movable: true});
