@@ -19,7 +19,7 @@ from server.petz.assets import PeFile
 from server.petz.scp import Expression, ScpFile, command_table
 from tests.babyz.test_house_travel import Page
 from tools.babyz.entry_animation import (CRIB_GROUPS, CRIB_LIFTS, LANDING_STATES, SLEEP_CUES, chair_frames,
-                                         held_motion_prefix)
+                                         SNORE_ACTIONS, held_motion_prefix, vocal_actions)
 from tools.babyz.nursery_browser import write_browser_preview
 from tools.babyz.nursery_crib import (CRIB_ACTION, CRIB_GOAL, CRIB_LEDGES, CRIB_SOUNDS, CRIB_TURNS, FRESH_BRAIN,
                                       FRESH_BRAIN3)
@@ -523,6 +523,36 @@ class InstalledCribTests(unittest.TestCase):
                                                    ("playAction2", stir, 1), ("endBlock0",)], action)
         # 578 and 12 only look and turn.
         self.assertEqual([self.played(578, variant) for variant in range(4)] + [self.played(12)], [[]] * 5)
+
+    def test_sleep_cue_9_alternates_the_two_snore_actions_and_their_recordings(self):
+        # The crib, returning asleep to the crib and the floor clear 0x7624. On cue 9 a 10 percent
+        # start or 5 percent stop draw controls the alternating requests for types 16 and 17.
+        for at, expected in (
+            (0x5c8100, "c7812476000000000000"), (0x5c829f, "c7812476000000000000"),
+            (0x564c1c, "c7822476000000000000"), (0x53e8fc, "6a098b4da0e86e5ef9ff"),
+            (0x53e916, "83ba247600000075286a0a"), (0x53e93b, "c7802476000001000000eb266a05"),
+            (0x53e963, "c7802476000000000000"), (0x53e979, "6a018b55a033c083ba24760000010f95c083c010"),
+            (0x53e996, "ff92b8050000"), (0x53e9a5, "83e901f7d91bc983c1028b55a0898a24760000"),
+            (0x434d33, "83e901894df8837df814"), (0x434d46, "ff2495e44e4300"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.code(at, len(expected) // 2), bytes.fromhex(expected))
+        self.assertEqual(self.code(0x6ce744 + 0x5b8, 4), struct.pack("<I", 0x434d05))
+        self.assertEqual(SNORE_ACTIONS, (616, 617))
+        for kind, action in enumerate(SNORE_ACTIONS, 16):
+            branch, = struct.unpack("<I", self.code(0x434ee4 + 4 * (kind - 1), 4))
+            self.assertEqual(self.code(branch + 3 + 6, 4), struct.pack("<I", action))
+        # The master's scripts play just their sound, on frame zero of a zero-frame layer.
+        self.assertEqual(vocal_actions(self.sources, SNORE_ACTIONS), {
+            "616": [(0, ((0, (323, 324, 325)),)), (0, ((0, (326, 327, 328)),))],
+            "617": [(0, ((0, (329, 330, 331)),)), (0, ((0, (332, 333, 334)),))],
+        })
+        module = PeFile(GAME / LIBRARY)
+        for name in ("CUSND", "SHSND", "CRSND"):
+            listing = next(r for r in module.resources if (r.kind, r.name) == ("TXT", name))
+            _, rows = sound_paths(module, listing)
+            self.assertEqual([PureWindowsPath(row.strip()).stem.lower() for row in rows[323:335]],
+                             [f"snore{phase}{index}" for phase in ("in", "out") for index in range(1, 7)])
 
     def test_crib_sound_list_names_the_crib_recordings(self):
         room = PeFile(GAME / NURSERY)

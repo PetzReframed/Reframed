@@ -3366,9 +3366,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the talk wait starts again: rand2(20, 50) at a percentChance(80), else rand2(100, 150) (0x4341ab-0x4341cd,
     // 0x4342ed-0x434387).
     if (pendingVoice.token !== -1) {
-      // RunUpdate handles the voice before state 23 runs (0x5880d4, 0x5881df). On the page the state has already
-      // run, so its new request waits for the next update.
-      if (seat.eatingSoundAt === baby.ticks || layerLeft() > 0) return;
+      // RunUpdate handles the voice before the state runs (0x5880d4, 0x5881df). On the page the feeding and sleep
+      // states have already run, so their new requests wait for the next update.
+      if (seat.eatingSoundAt === baby.ticks || seat.snoreAt === baby.ticks || layerLeft() > 0) return;
       pushLayered(String(pendingVoice.token), 1);
       if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
       pendingVoice.token = -1;
@@ -4257,7 +4257,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     resetStack();
     setStatus(2);
     Object.assign(seat, {state: "crib", asleep: false, sleepy: false, wantsOut: false, count: 0, lastCry: 0,
-                         drift: null, action: 577, turn: seat.ledge.turn});
+                         drift: null, action: 577, turn: seat.ledge.turn, snore: 0});
     pushAction(577);
     seat.wait = rand2(60, 120, random);
   }
@@ -4358,13 +4358,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the turn the baby sleeps at, and cue 0 of waking, 569 or 571, takes the ledge's turn back. The crib aims the baby
     // at that turn (inCrib). The floor sleep only draws it (0x564d23-0x564d3e), as it aims no turn. Cue 0 of 566 and of
     // 572 takes the baby's emotion away, and that of 566 gives it emotion 10 of strength 50 (0x53e6a8-0x53e739).
-    if (!(seat.cues & 1)) return;
-    if (seat.action === 566 || seat.action === 572) {
-      unfeel(seat.emotion);
-      seat.emotion = seat.action === 566 ? feel(10, 50) : null;
+    if (seat.cues & 1) {
+      if (seat.action === 566 || seat.action === 572) {
+        unfeel(seat.emotion);
+        seat.emotion = seat.action === 566 ? feel(10, 50) : null;
+      }
+      if (seat.action === 568 || seat.action === 570) seat.turn = rand2(25, 35, random);
+      else if (seat.action === 569 || seat.action === 571) seat.turn = seat.ledge?.turn;
     }
-    if (seat.action === 568 || seat.action === 570) seat.turn = rand2(25, 35, random);
-    else if (seat.action === 569 || seat.action === 571) seat.turn = seat.ledge?.turn;
+    // Cue 9 of 476 or 485 starts a snore on a 10 percent draw. Otherwise the 5 percent stop draw runs even
+    // when quiet. Field 0x7624 alternates 1 and 2 even if a waiting voice prevents the request (0x53e8fc–0x53e9b2).
+    if (!(seat.cues & (1 << 9)) || !doc.getElementById("layered-616") || !doc.getElementById("layered-617")) return;
+    if (!seat.snore && percentChance(10)) seat.snore = 1;
+    else if (percentChance(5)) seat.snore = 0;
+    if (seat.snore) {
+      if (pendingVoice.token === -1) {
+        requestSound(seat.snore === 1 ? 616 : 617);
+        seat.snoreAt = baby.ticks;
+      }
+      seat.snore = 3 - seat.snore;
+    }
   }
   function completedInCrib() {
     // At a completed action (VA 0x5c87c5-0x5c8ab5) the sleepy test runs again while the baby is not sleepy or is
@@ -4437,7 +4450,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (seat.status === 1) {
         random();
         turn = seat.turn = rand2(25, 35, random);
-        Object.assign(seat, {asleep: true, sleepy: false, action: (random() >> 2) % 100 < 50 ? 575 : 574});
+        Object.assign(seat, {asleep: true, sleepy: false, snore: 0, action: (random() >> 2) % 100 < 50 ? 575 : 574});
         setEnergy(20);
       } else {
         Object.assign(seat, {asleep: false, wantsOut: seat.status === 3, action: seat.status === 3 ? 628 : 577});
@@ -4830,7 +4843,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     leaveTickle();
     leaveSuckleSprite();
     droppedAsleep = false;
-    Object.assign(seat, {state: "sleep", asleep: true, sleepy: true, action: 575, emotion: feel(11, 100)});
+    Object.assign(seat, {state: "sleep", asleep: true, sleepy: true, snore: 0, action: 575, emotion: feel(11, 100)});
     push("crib-sleep-tummy-");
     pop();
   }

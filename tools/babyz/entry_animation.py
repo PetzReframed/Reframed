@@ -311,6 +311,8 @@ CRIB_GROUPS = (
 )
 # The sleep actions carry cue 9, which HandleSleepCues tests (VA 0x53e8fc), besides cues 0 and 24.
 SLEEP_CUES = (0, 9, 24)
+# RequestBabyVocalization maps the two breaths at cue 9 to these sound-only actions (0x434e7d, 0x434e8c).
+SNORE_ACTIONS = (616, 617)
 # A frame of a crib group ending in one of these states is lifted with that lift, and any other with action 17.
 CRIB_LIFTS = {4: "crib-lift-sit-", 23: "crib-lift-back-", 49: "crib-lift-back-", 27: "crib-lift-tummy-",
               50: "crib-lift-tummy-"}
@@ -1147,6 +1149,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                 # The actions a blink asks for join the voice where they all play.
                                 if vocal:
                                     vocal.update(vocal_actions(sources, BLINK_ACTIONS))
+                                    if crib:
+                                        vocal.update(vocal_actions(sources, SNORE_ACTIONS))
                                 follow_up = (metascripts(sources, (VOCAL_METASCRIPT, FOLLOW_UPS[action_id]))
                                              if vocal and action_id in FOLLOW_UPS else {})
                                 follow_groups, variants = (follow_up_groups(sources, master, FOLLOW_UPS[action_id])

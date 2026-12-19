@@ -621,6 +621,54 @@ test("a tired baby in its crib lies down and sleeps, gains energy and wakes abov
   assert.deepEqual(baby.words, []);
 });
 
+// The original marks the second frame of 476 and 485 with cue 9. Each breath has two soundPlay3 scripts
+// and no layered frames. The first group of slots belongs to the first script.
+function sleepSounds(baby, side) {
+  const prefix = `crib-sleep-${side}-`;
+  const first = baby.nodes[prefix + 0];
+  baby.nodes[prefix + 1] = {...first, dataset: {...first.dataset, cueMask: String(1 << 9)}};
+  baby.nodes[prefix + 2] = first;
+  const breath = (...sounds) => ({dataset: {frames: "0,0", voice: ""},
+    children: sounds.map((sound, script) => ({dataset: {layerFrame: "0", script: String(script), sound}}))});
+  baby.nodes["layered-616"] = breath("323,324,325", "326,327,328");
+  baby.nodes["layered-617"] = breath("329,330,331", "332,333,334");
+}
+
+test("cue 9 starts a snore below 10 percent, alternates breaths and stops below 5 percent", () => {
+  // Five repeats of 476. A draw of 9 starts the snore, and 5 keeps it going. Each request waits for the next
+  // update, which chooses a script and draws the talk wait. A draw of 4 stops it. At 10 it stays quiet and
+  // makes the extra stop draw even though it has not started.
+  const baby = putToBed(nursery({words: [...TO_SLEEP.slice(0, -2), 12, 80, 36, 4, 0, 0, 20, 0, 0, 0, 16, 40, 20],
+                                 energy: 20}));
+  sleepSounds(baby, "back");
+  baby.ticks(36);
+  assert.equal(baby.tick(), "crib-sleep-back-1");
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  assert.equal(baby.tick(), "crib-sleep-back-2");
+  assert.deepEqual(baby.kinds("baby-voice"), ["326,327,328"]);
+  baby.ticks(3);
+  assert.deepEqual(baby.kinds("baby-voice"), ["326,327,328", "329,330,331"]);
+  baby.ticks(6);
+  assert.deepEqual(baby.kinds("baby-voice"), ["326,327,328", "329,330,331"]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("a baby asleep on its tummy on the floor can snore on action 485", () => {
+  const baby = putToBed(nursery({words: [...TO_SLEEP, 0, 0, ...DROP, 0, 0, 0, 0, 0], energy: 20}));
+  sleepSounds(baby, "tummy");
+  baby.ticks(36);
+  baby.press(785, 280);
+  baby.ticks(4);
+  baby.move(300, 590);
+  baby.tick();
+  baby.release(300, 590);
+  assert.deepEqual(baby.ticks(3), ["drop-asleep-1", "crib-sleep-tummy-0", "crib-sleep-tummy-1"]);
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  assert.equal(baby.tick(), "crib-sleep-tummy-2");
+  assert.deepEqual(baby.kinds("baby-voice"), ["323,324,325"]);
+  assert.deepEqual(baby.words, []);
+});
+
 test("a baby lifted asleep sleeps on in the hand, gains energy, and lands asleep near the floor", () => {
   const baby = putToBed(nursery({words: [...TO_SLEEP, 0, 0, ...DROP, 0, 0, 80], energy: 20}));
   baby.ticks(36);
