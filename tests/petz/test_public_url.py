@@ -6,6 +6,7 @@ import hashlib
 from html.parser import HTMLParser
 from http.client import HTTPConnection
 import io
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -20,7 +21,7 @@ from deploy.test_web_releases import make_image
 from deploy.web_releases import WebReleases
 from server.shared import server as development
 from server.shared.crash_reports import CrashReportConfig
-from server.shared.public_url import load_public_url, with_public_url
+from server.shared.public_url import load_public_url, load_update_feed_url, with_public_url
 from tools.shared.prepare_http_compression import gzip_bytes, prepare
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -69,6 +70,30 @@ class ValidationTests(unittest.TestCase):
         lines = [line for line in example.splitlines() if line.startswith('PETZ_PUBLIC_URL=')]
         self.assertEqual(lines, ['PETZ_PUBLIC_URL='])
         self.assertEqual(self.load(lines[0]), '')
+
+    def test_feed_source_is_optional_and_cannot_add_policy_directives(self):
+        key = 'PETZ_UPDATE_FEED_URL'
+        example = ROOT / '.env.example'
+        self.assertEqual(load_update_feed_url(example, {}), '')
+        endpoint = 'https://directory.example:8443/puf/frame.php'
+        switch = 'PETZ_UPDATE_FEED_ENABLED'
+        self.assertEqual(load_update_feed_url(example, {switch: 'true'}), '')
+        self.assertEqual(load_update_feed_url(example, {key: endpoint}), '')
+        self.assertEqual(load_update_feed_url(Path('missing-environment-file'), {key: endpoint}), '')
+        self.assertEqual(load_update_feed_url(example, {switch: 'true', key: endpoint}), endpoint)
+        with self.assertRaisesRegex(ValueError, switch):
+            load_update_feed_url(example, {switch: 'yes', key: endpoint})
+        with tempfile.TemporaryDirectory() as directory:
+            settings = Path(directory) / '.env'
+            settings.write_text(f'{switch}=true\n{key}={endpoint}\n', encoding='utf-8')
+            self.assertEqual(load_update_feed_url(settings, {}), endpoint)
+            self.assertEqual(load_update_feed_url(settings, {switch: 'false'}), '')
+        for url in ('http://directory.example/frame', 'https://user@site.example/frame',
+                    'https://site.example:70000/frame', 'https://site.example/', endpoint + '?secret=1',
+                    endpoint + '#fragment', endpoint + "; script-src *", endpoint + ' https://other.example',
+                    endpoint + '/..'):
+            with self.subTest(url=url), self.assertRaisesRegex(ValueError, key):
+                load_update_feed_url(example, {switch: 'true', key: url})
 
     def test_an_address_is_normalised(self):
         for text, expected in (('https://reframed.example', PUBLIC), ('https://reframed.example/', PUBLIC),
@@ -298,6 +323,28 @@ class ProductionServerTests(Served):
         self.assertEqual(get(**{'Accept-Encoding': 'gzip;q=0, identity;q=0'})[0], 406)
         for key in ('Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy', 'Content-Security-Policy', 'X-Content-Type-Options'):
             self.assertIn(key, plain)
+
+    def test_only_the_configured_petz_page_permits_the_feed_frame(self):
+        image, identifier, _ = self.release()
+        endpoint = 'https://updates.example/news/frame.php'
+        with patch.dict(os.environ, {'PETZ_UPDATE_FEED_ENABLED': 'true', 'PETZ_UPDATE_FEED_URL': endpoint}):
+            get = self.serve(self.handler(image, PUBLIC), production.GameServer)
+        config = json.loads(get('/api/runtime-config')[2])
+        self.assertEqual(config['updateFeedUrl'], endpoint)
+        status, headers, _ = get('/petz/?play=1')
+        policy = 'Content-Security-Policy'
+        self.assertEqual(status, 200)
+        self.assertIn(f"frame-src 'self' {endpoint};", headers[policy])
+        self.assertEqual(headers['Cross-Origin-Embedder-Policy'], 'require-corp')
+        status, cached, _ = get(**{'If-None-Match': headers['ETag']})
+        self.assertEqual(status, 304)
+        self.assertEqual(cached[policy], headers[policy])
+        self.assertNotIn(endpoint, get(f'/releases/{identifier}/app.js')[1][policy])
+        for enabled, site, feed in (('false', PUBLIC, endpoint), ('true', PUBLIC, ''), ('true', '', endpoint)):
+            with patch.dict(os.environ, {'PETZ_UPDATE_FEED_ENABLED': enabled, 'PETZ_UPDATE_FEED_URL': feed}):
+                other = self.serve(self.handler(image, site), production.GameServer)
+            self.assertNotIn(endpoint, other(Host='reframed.example')[1][policy])
+            self.assertNotIn('updateFeedUrl', json.loads(other('/api/runtime-config')[2]))
 
     def test_release_entry_page_unset_is_the_prepared_file(self):
         image, _, html = self.release()

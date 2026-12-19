@@ -1,0 +1,360 @@
+// A player item supplies appearance data for an existing toy or garment.
+// Its PE code identifies the stock implementation and is never loaded.
+import {customBreedSha256,identityStrings,readItemModule} from './custom-breed-file.js';
+import {NATIVE_LEGACY_TOY_LOAD_INFO} from './native-legacy-toy-load-info.js';
+import {NATIVE_ITEM_CODE_EVIDENCE} from './native-item-code-evidence.js';
+import {filmstripSprite,validateToySprite} from './browser-item-sprites.js';
+import {isNativeResourceName,validateNativeResourceBitmap} from './native-resource-inspection.js';
+import {localFileNameWith} from '../shared/browser-local-files-core.js';
+
+// Only data fields set by item initializers can be overridden. Keep the
+// sprite class, toy category, identity and state under game control.
+export const itemAdjectiveFields=Object.freeze({
+ color:6,material:7,weight:8,9:9,10:10,11:11,12:12,14:14,19:19,20:20,
+ 22:22,23:23,24:24,25:25,26:26,27:27,32:32,34:34,35:35,36:36
+});
+export function itemAdjectiveRange(key){
+ return key==='color'?[-1,11]:key==='material'?[-1,26]:[0,100];
+}
+export function checkedItemAdjectives(kind,values){
+ if(!['toy','clothes'].includes(kind)||!values||Object.getPrototypeOf(values)!==Object.prototype||!Object.keys(values).length)
+  throw Error('Supply toy or clothing adjectives.');
+ for(const [key,value] of Object.entries(values)){
+  const [min,max]=itemAdjectiveRange(key);
+  if(!Object.hasOwn(itemAdjectiveFields,key)||!Number.isInteger(value)||value<min||value>max)
+   throw Error('Invalid item adjective '+key+'.');
+ }
+ return {...values};
+}
+
+export function itemAdjectiveRows(container,values){
+ if(values===undefined)return [];
+ const kind=container.startsWith('Clothes/')?'clothes':'toy';
+ return Object.entries(checkedItemAdjectives(kind,values)).map(([key,value])=>[itemAdjectiveFields[key],value]);
+}
+
+const stock=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>!row.petz4);
+const lower=value=>value.toLowerCase();
+const same=(a,b)=>lower(a)===lower(b);
+const slice=(bytes,row)=>bytes.subarray(row.offset,row.offset+row.size);
+const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+const visuals=new Set(['LNZ','CLZ','BMP','SPR']);
+
+export class ItemFileError extends Error{
+ constructor(code,message){super(message);this.name='ItemFileError';this.code=code;this.detail=message;}
+}
+function check(ok,code,message){if(!ok)throw new ItemFileError(code,message);}
+
+export function stockItemById(id){
+ return stock.find(row=>row.id===id||row.variantIds?.includes(id));
+}
+
+function moduleData(bytes){
+ let module;
+ try{module=readItemModule(bytes);}catch{throw new ItemFileError('file','The toy or clothing file is damaged or too large.');}
+ const code=module.sections.filter(section=>section.name==='.text');
+ check(code.length===1,'program','Missing or ambiguous item program.');
+ const {offset,virtualSize,rawSize}=code[0],size=Math.min(virtualSize,rawSize);
+ check(size>0,'program','Missing item program.');
+ const sha256=customBreedSha256(bytes.subarray(offset,offset+size));
+ const rows=new Map();
+ let total=0;
+ for(const row of module.resources){
+  const {type,name,language}=row,key=type+':'+name.toUpperCase();
+  if(!visuals.has(type)&&type!=='FLH'&&type!=='FLM'&&key!=='6:63'&&key!=='10:1003')continue;
+  total+=row.size;
+  check(isNativeResourceName(name)&&/^\d{1,5}$/.test(language)&&Number(language)<=65535&&
+   row.size>0&&total<=bytes.length&&!rows.has(key)&&module.sections.some(s=>!(s.flags&0x20000000)&&
+    s.offset<=row.offset&&row.offset+row.size<=s.offset+s.rawSize),'resource','Invalid or duplicate item resource.');
+  rows.set(key,row);
+ }
+ return {sha256,rows};
+}
+
+export function itemNameWithId(name,id){
+ const suffix=' ('+id+')',extension=name.slice(-4);
+ return name.slice(0,-4).slice(0,(extension==='.toy'?96:34)-suffix.length).trimEnd()+suffix+extension;
+}
+
+function identify(filename,bytes,stored=false){
+ const extension=typeof filename==='string'&&/\.(toy|clo)$/i.exec(filename)?.[0].toLowerCase();
+ check(extension,'file','Choose a .toy or .clo file.');
+ const toy=extension==='.toy',kind=toy?'toy':'clothes',directory=toy?'Toyz':'Clothes';
+ const {sha256,rows}=moduleData(bytes);
+ const block=rows.get('6:63'),record=rows.get('10:1003');
+ check(block&&block.size<=8192&&record?.size>=76,'identity','Missing item name or ID.');
+ let strings;
+ try{strings=identityStrings(slice(bytes,block));}catch{throw new ItemFileError('identity','Invalid item names.');}
+ const stem=strings.get(1001),sourceKey=strings.get(1002)??'';
+ check(stem&&/^[\x20-\x7e]+$/.test(stem)&&!/[\\/]/.test(stem),'name','Invalid item name in string 1001.');
+ let name=stem+extension,container=directory+'/'+name;
+ try{localFileNameWith(name,extension,{reserved:/^mod_/i});}catch{throw new ItemFileError('name','Choose a shorter, valid item name in string 1001.');}
+ const data=new DataView(bytes.buffer,bytes.byteOffset+record.offset,record.size);
+ const count=data.getInt32(0,true),id=data.getInt32(68,true),flags=data.getInt32(72,true);
+ check(count>=1&&record.size===4+72*count,'identity','Invalid item record count.');
+ check(id>0&&id<=32767&&(id<15000)===toy,'id','The item ID does not match its file type.');
+ const matches=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>row.sha256===sha256&&row.templateId.startsWith(directory+'/'));
+ check(matches.length,'program','This item does not use a supported game template.');
+ // Some families share their program. An original ID or an internal resource
+ // key disambiguates them, even when the displayed filename has changed.
+ const internal=String.fromCharCode(...slice(bytes,record).subarray(4,36)).split('\0',1)[0];
+ const byResource=matches.filter(row=>row.key&&rows.has((toy?'LNZ:':'CLZ:')+row.key.toUpperCase()));
+ const parent=matches.find(row=>row.id===id&&same(row.templateId,container))??
+  matches.find(row=>row.key&&same(row.key,sourceKey))??matches.find(row=>row.id===id)??
+  matches.find(row=>same(row.templateId,container))??matches.find(row=>row.key&&same('Sprite_'+row.key,internal))??
+  (byResource.length===1?byResource[0]:matches.length===1?matches[0]:null);
+ check(parent,'program','The original item template is ambiguous.');
+ const {templateId,petz4=false}=parent,original=stock.find(row=>row.templateId===templateId);
+ check(original,'program','The original item template is unavailable.');
+ const replaces=id===parent.id||id===original.id;
+ if(replaces){
+  container=templateId;
+  name=templateId.slice(directory.length+1);
+ }else{
+  check(!stockItemById(id)&&!NATIVE_LEGACY_TOY_LOAD_INFO.some(row=>row.records.some(item=>item.id===id)),'id','This ID belongs to another game item.');
+  check(count===1&&!original.variantIds?.length&&(original.flags&2)&&(flags&2),'closet','Choose a single item offered in the closet.');
+  // A clone may retain its original display string. Prefer a safe distinct
+  // download name. Give otherwise identical names a stable ID suffix.
+  const taken=name=>stock.some(row=>same(row.templateId,directory+'/'+name))||
+   NATIVE_LEGACY_TOY_LOAD_INFO.some(row=>same(row.container,directory+'/'+name));
+  // Once installed, the catalog path is used by saved games. An update
+  // to the same custom ID can change its internal name without moving it.
+  if(stored||taken(name)){
+   const supplied=filename.slice(0,-4)+extension;
+   name=itemNameWithId(name,id);
+   if((toy||supplied.length<=38)&&/^[\x20-\x7e]+$/.test(supplied)&&!/[\\/]/.test(supplied)&&!taken(supplied)){
+    try{name=localFileNameWith(supplied,extension,{reserved:/^mod_/i});}catch{}
+   }
+   container=directory+'/'+name;
+  }
+  check(!taken(name),'name','Choose a distinct item name.');
+ }
+ // A saved garment path has 64 bytes including the directory and NUL.
+ check(toy||name.length<=38,'name','Use at most 34 characters for the clothing name.');
+ const info={kind,folder:lower(directory),name,id:replaces?original.id:id,flags,container,path:'C:\\Petz\\Resource\\'+directory+'\\'+name,
+  templateId,originalId:original.id,key:original.key,petz4,source:parent.shared?'Petz 4 / 5':petz4?'Petz 4':'Petz 5',replaces:replaces?name:null};
+ return {info,sourceKey,rows,parent};
+}
+
+export function inspectItemFile(name,bytes,stored=false){
+ return identify(name,bytes,stored).info;
+}
+
+// Replay simple appearance edits against the original definitions. Retain
+// the game's attachment indices, category choices and variation control flow.
+// Formatting and comments need not match after a resource editor repacks a file.
+const color=[-1,255],position=[-250,250],size=[-40,200],scale=[30,200];
+const fields={
+ 'default scales':{0:scale},
+ 'ballz info':{0:color,1:color,2:color,5:size},
+ 'add ball':{1:position,2:position,3:position,4:color,5:color,10:[1,200]},
+ 'move':{1:position,2:position,3:position},
+ 'paint ballz':{1:[1,200],2:[-1,1],3:[-1,1],4:[-1,1],5:color,6:color},
+ 'linez':{3:color,4:color,5:color},
+ 'flat clothing':{1:color,2:color,5:size},
+ 'add clothing':{1:position,2:position,3:position,4:color,5:color,9:[0,200]}
+};
+const texture=/^(?:\\?[a-z0-9_-]+\\)*[a-z0-9_-]{1,96}\.bmp\s+(\d{1,3})$/i;
+function definitionRows(bytes,type){
+ check(bytes.length<=256*1024&&!bytes.some(b=>b<32&&b!==9&&b!==10&&b!==13),'appearance','Invalid item definition text.');
+ const rows=[];
+ let section='',part=0;
+ for(const line of new TextDecoder('latin1').decode(bytes).split(/\r\n?|\n/)){
+  const text=line.split(/;|\/\//,1)[0].trim();
+  if(!text)continue;
+  check(text.length<=1024&&rows.length<4096,'appearance','The item definition exceeds the supported size.');
+  const heading=/^\[([^\]]+)\]/.exec(text);
+  if(heading){section=lower(heading[1].trim());part=0;}
+  let table=section;
+  if(type==='CLZ'){
+   if(/^end$/i.test(text))part++;
+   else if(/^[a-z]/i.test(text)&&!text.includes('.'))part=0;
+   if(section==='flat clothing'&&part===2)table='paint ballz';
+   else if(section==='flat clothing'&&part===3||section==='add clothing'&&part===2)table='linez';
+   else if(part!==1)table='';
+  }
+  if((section==='texture list'||type==='CLZ'&&part===0)&&texture.test(text))table='texture list';
+  rows.push({text,table});
+ }
+ return rows;
+}
+function compatible(row,other){
+ const {text,table}=row;
+ if(table!==other.table)return false;
+ if(text===other.text)return true;
+ if(table==='texture list'){
+  const mode=Number(texture.exec(other.text)?.[1]);
+  return texture.test(text)&&(mode===0||mode===1||mode>=10&&mode<=149);
+ }
+ if(!Object.hasOwn(fields,table))return false;
+ const a=text.split(/[\s,]+/),b=other.text.split(/[\s,]+/);
+ return a.length===b.length&&a.every((token,index)=>{
+  if(token===b[index])return true;
+  const range=fields[table][index],value=Number(b[index]);
+  return range&&Number.isFinite(Number(token))&&/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(b[index])&&
+   (Number.isInteger(value)||table==='paint ballz'&&index>=2&&index<=4)&&value>=range[0]&&value<=range[1];
+ });
+}
+// A self-contained toy can replace painted details with actual geometry.
+// Keep the skeleton used by its animation. Only the extra balls, their lines
+// and the appearance of the original balls can change independently.
+function remodelToy(before,after){
+ const tables=new Set(['num ballz','key balls','default scales','add ball','linez','ballz info','texture list','paint ballz']);
+ function sections(rows){
+  const parts=new Map();
+  for(const {text,table} of rows){
+   if(!tables.has(table))return null;
+   if(text[0]==='['){
+    if(parts.has(table)||text.toLowerCase()!=='['+table+']')return null;
+    parts.set(table,[]);
+   }else if(!parts.has(table)||text.startsWith('#'))return null;
+   else parts.get(table).push(text);
+  }
+  return parts;
+ }
+ const base=sections(before),model=sections(after);
+ if(!base||!model||!model.has('add ball')||model.has('paint ballz'))return false;
+ const fail=message=>{throw new ItemFileError('appearance',message);};
+ const list=key=>model.get(key)??[];
+ const checkRow=(text,ranges,min=ranges.length)=>{
+  const tokens=text.split(/\s*,\s*|\s+/),values=tokens.map(Number);
+  if(values.length<min||values.length>ranges.length||tokens.some((s,i)=>
+    !/^[+-]?\d+$/.test(s)||values[i]<ranges[i][0]||values[i]>ranges[i][1]))fail('Invalid toy geometry row.');
+  return values;
+ };
+ const n=Number(base.get('num ballz')?.[0]);
+ if(!Number.isInteger(n)||n<1||n>512||base.get('ballz info')?.length!==n||
+    list('num ballz').length!==1||list('num ballz')[0]!==String(n)||list('ballz info').length!==n)return false;
+ // The native reader ignores annotations like "head" after a single integer.
+ const keys=base.get('key balls')??[];
+ if(keys.length!==list('key balls').length||keys.some((key,i)=>key.split(/\s/)[0]!==list('key balls')[i].split(/\s/)[0]))return false;
+ const scales=list('default scales');
+ if(scales.length!==(base.get('default scales')?.length??0))return false;
+ for(const line of scales)checkRow(line.split(/\s/)[0],[scale]);
+ const textures=list('texture list');
+ if(textures.length>(base.get('texture list')?.length??0))return false;
+ textures.forEach((text,i)=>{
+  if(!compatible({table:'texture list',text:base.get('texture list')[i]},{table:'texture list',text}))fail('Unknown toy texture.');
+ });
+ const slot=[-1,textures.length-1],fuzz=[-1,7],outline=[-1,64],group=[-1,14];
+ for(const row of list('ballz info'))checkRow(row,[color,color,color,fuzz,outline,size,group,slot]);
+ const extra=list('add ball'),lines=list('linez'),count=n+extra.length;
+ // Native Add Ball storage has 445 records. Each line index is one byte,
+ // with 32 available slots per endpoint in the native adjacency table.
+ if(extra.length>445||count>512||lines.length>256)fail('Too many extra balls or lines.');
+ const points=Array.from({length:n},()=>[0,0,0]);
+ for(const row of extra){
+  const values=checkRow(row,[[0,points.length-1],position,position,position,color,color,color,
+    fuzz,group,outline,[1,200],[0,0],[0,0],slot,[-1,n-1]],11);
+  const point=points[values[0]].map((v,i)=>v+values[1+i]);
+  if(point.some(v=>Math.abs(v)>512))fail('An extra ball is too far from its base.');
+  points.push(point);
+ }
+ const endpoint=[0,count-1],links=new Uint8Array(count);
+ for(const row of lines){
+  const [a,b]=checkRow(row,[endpoint,endpoint,fuzz,color,color,color,[0,200],[0,200],[-2,64],[-1,1]],8);
+  if(a===b||++links[a]>32||++links[b]>32)fail('Invalid toy line connections.');
+ }
+ return true;
+}
+function validateDefinition(original,candidate,type){
+ const before=definitionRows(original,type),after=definitionRows(candidate,type);
+ if(type==='LNZ'&&after.some(row=>row.table==='add ball')&&
+    (before.length!==after.length||before.some((r,i)=>r.table!==after[i].table))&&remodelToy(before,after))return;
+ // Paint rows do not allocate attachment IDs. Permit a changed number
+ // of marks anchored to the same balls and texture slots as the template.
+ const mark=row=>type==='LNZ'&&row?.table==='paint ballz'&&/^\d/.test(row.text);
+ for(let i=0,j=0;i<before.length||j<after.length;){
+  if(mark(before[i])){
+   const start=i;
+   while(mark(before[i]))i++;
+   const marks=before.slice(start,i);
+   while(mark(after[j])){
+    check(marks.some(row=>compatible(row,after[j])),'appearance','The paint row uses an unsupported ball, texture or value.');
+    j++;
+   }
+  }else{
+   check(before[i]&&after[j]&&compatible(before[i],after[j]),'appearance','Keep the original item definition structure and attachment references.');
+   i++;j++;
+  }
+ }
+}
+
+// Petz 4 only had Pant. Keep the longer garment's Petz 5 slot so saved
+// outfits and the closet agree, then check every other row as usual.
+function upgradePants(original,bytes){
+ const decoder=new TextDecoder('latin1');
+ if(!/^[ \t]*Pant_Long[ \t]*(?:;|\/\/|$)/m.test(decoder.decode(original)))return bytes;
+ const slot=/^[ \t]*Pant(?=[ \t]*(?:;|\/\/|$))/m.exec(decoder.decode(bytes));
+ if(!slot)return bytes;
+ const offset=slot.index+slot[0].length,result=new Uint8Array(bytes.length+5);
+ result.set(bytes.subarray(0,offset));
+ result.set(new TextEncoder().encode('_Long'),offset);
+ result.set(bytes.subarray(offset),offset+5);
+ return result;
+}
+
+// A renamed item can rename its inner resource identifiers too. Nothing
+// outside known visual rows crosses into the stock provider.
+export function itemResources(info,bytes,originalModuleBytes,onFallback){
+ const candidate=identify(info.name,bytes,true);
+ const stockRow=stock.find(row=>row.templateId===info.templateId);
+ check(stockRow&&candidate.info.templateId===info.templateId&&candidate.info.kind===info.kind&&
+  candidate.info.id===info.id&&candidate.info.name===info.name,'identity','The item or its original template changed.');
+ // A runtime holding decoded resources need not load the full module again.
+ let originals=originalModuleBytes;
+ if(originals instanceof Uint8Array){
+  const source=moduleData(originals);
+  check(source.sha256===stockRow.sha256,'identity','Wrong original item template.');
+  originals=Array.from(source.rows.values(),row=>({...row,bytes:slice(originalModuleBytes,row)}));
+ }
+ const result=[];
+ let converted=0;
+ const resolve=(type,name)=>{
+  const exact=candidate.rows.get(type+':'+name.toUpperCase());
+  if(exact)return exact;
+  if(stockRow.key&&candidate.sourceKey&&name.toUpperCase().startsWith(stockRow.key.toUpperCase())){
+   return candidate.rows.get(type+':'+(candidate.sourceKey+name.slice(stockRow.key.length)).toUpperCase());
+  }
+ };
+ const pristine=row=>candidate.parent.visualHashes?.[row.type+':'+row.name.toUpperCase()]===customBreedSha256(slice(bytes,row));
+ for(const {type,name,language,bytes:original} of originals){
+  if(!visuals.has(type)||type==='LNZ'&&info.kind!=='toy'||type==='CLZ'&&info.kind!=='clothes')continue;
+  const replacement=resolve(type,name);
+  if(type==='SPR'&&!replacement){
+   const header=resolve('FLH',name),pixels=resolve('FLM',name);
+   if(!header&&!pixels)continue;
+   check(header&&pixels&&header.language===pixels.language,'appearance','Incomplete Petz 4 filmstrip '+name+'.');
+   // Stock Petz 4 filmstrips already have a converted equivalent.
+   if(pristine(header)&&pristine(pixels))continue;
+   let sprite;
+   try{sprite=filmstripSprite(original,slice(bytes,header),slice(bytes,pixels));}
+   catch(error){throw new ItemFileError('appearance','Invalid Petz 4 filmstrip '+name+'. '+error.message);}
+   if(equal(original,sprite))continue;
+   converted+=sprite.length;
+   check(converted<=16*1024*1024,'appearance','The converted filmstrips are too large.');
+   result.push({type,name,language,bytes:sprite});
+   continue;
+  }
+  if(!replacement)continue;
+  const uploaded=slice(bytes,replacement);
+  const edited=type==='CLZ'&&candidate.parent.petz4?upgradePants(original,uploaded):uploaded;
+  if(equal(original,edited))continue;
+  try{
+   if(type==='SPR')validateToySprite(original,edited);
+   else if(type==='BMP')validateNativeResourceBitmap(edited);
+   else validateDefinition(original,edited,type);
+  }catch(error){
+   // A retail Petz 4 picture or definition can differ structurally from
+   // the Petz 5 behavior's resources. Only an exact original may fall back.
+   if(pristine(replacement)){
+    onFallback?.({type,name});
+    continue;
+   }
+   if(error instanceof ItemFileError)throw error;
+   throw new ItemFileError('appearance','Invalid '+type+' resource '+name+'.');
+  }
+  result.push({type,name,language,bytes:new Uint8Array(edited)});
+ }
+ return result;
+}

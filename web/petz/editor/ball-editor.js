@@ -34,7 +34,7 @@ function editableSection(text, name) {
   return range;
 }
 
-function appendRows(text, name, rows) {
+export function appendRows(text, name, rows) {
   if (!rows.length) return text;
   const commonRows = ["move", "linez"].includes(name.toLowerCase());
   const range = commonRows ? sectionRange(text, name) : editableSection(text, name);

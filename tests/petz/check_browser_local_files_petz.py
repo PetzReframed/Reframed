@@ -44,7 +44,7 @@ PANEL = '[data-browser-options=local-files]'
 STORED = r"""async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>({path:f.path,size:f.bytes.length,version:new DataView(f.bytes.buffer,f.bytes.byteOffset).getInt32(0x318,true),sha:null})).sort((a,b)=>a.path<b.path?-1:1);}finally{store.close();}}"""
 SCENE = """R=>{const w=R.owners.world,h=R.owners.heap,ids=[];for(let i=0;i<(w.global66a860|0);i++){const p=h.readPointer(w.global66a85c,i*4);if(p)ids.push(p.execution.field3694&65535);}return ids;}"""
 FILE_MENU = """()=>[...document.querySelectorAll('[role=menubar] [role=menu] [role^=menuitem]')].map(e=>e.textContent)"""
-ROWS = """()=>[...document.querySelectorAll('[data-browser-options=local-files] [data-local-files-row]')].map(r=>({file:r.dataset.localFilesRow,status:r.dataset.status,waiting:r.dataset.waiting,title:r.title,check:r.querySelector('[data-local-files-check]')!==null,height:Math.round(r.getBoundingClientRect().height*2)/2,cells:[...r.children].filter(c=>c.dataset.column!=='check').map(c=>c.textContent),wrapped:[...r.children].some(c=>c.getClientRects().length>1)}))"""
+ROWS = """()=>[...document.querySelectorAll('[data-browser-options=local-files] [data-local-files-row]:not([data-file-directory])')].map(r=>({file:r.dataset.localFilesRow,status:r.dataset.status,waiting:r.dataset.waiting,title:r.title,check:r.querySelector('[data-local-files-check]')!==null,height:Math.round(r.getBoundingClientRect().height*2)/2,cells:[...r.children].filter(c=>c.dataset.column!=='check').map(c=>c.textContent),wrapped:[...r.children].some(c=>c.getClientRects().length>1)}))"""
 RESULTS = """()=>[...document.querySelectorAll('[data-browser-options=local-files] [data-local-files-results] [data-result]')].map(r=>({name:r.dataset.name,kind:r.dataset.result,code:r.dataset.code??null,folder:r.dataset.folder??null,ready:r.dataset.ready??null,text:r.textContent}))"""
 GEOMETRY = """()=>{const d=document.querySelector('[data-browser-options=local-files] [role=dialog]'),c=d.querySelector('[data-local-files-reload]'),r=e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.width,b.height].map(v=>Math.round(v*2)/2);};return{window:r(d),reload:r(c)};}"""
 TARGETS = """()=>{const d=document.querySelector('[data-browser-options=local-files] [role=dialog]'),shown=e=>e.offsetParent!==null&&getComputedStyle(e).visibility!=='hidden',r=e=>{const b=e.getBoundingClientRect();return{text:(e.dataset.version||e.textContent).slice(0,24),left:b.left,top:b.top,right:b.right,bottom:b.bottom,width:b.width,height:b.height};};
@@ -146,7 +146,7 @@ def run(browser, server, handlers, origin, runtime, out):
             row(file).click(); page.wait_for_timeout(100)
 
         def upload(files):
-            panel.locator('input[type=file]').set_input_files([str(p) for p in files])
+            panel.locator('input[type=file]:not([webkitdirectory])').set_input_files([str(p) for p in files])
 
         def message_box():
             box = page.locator(MESSAGE); box.wait_for(state='visible', timeout=120000)
@@ -185,6 +185,7 @@ def run(browser, server, handlers, origin, runtime, out):
         open_window()
         assert panel.locator('[data-local-files-folder][aria-selected=true]').get_attribute('data-local-files-folder') == 'petz', 'the window opens on Petz'
         assert panel.locator('[data-local-files-folder]').first.get_attribute('data-local-files-folder') == 'petz'
+        assert panel.locator('[data-file-directory="category/returned"] [data-column=name]').inner_text() == 'Returned'
         listed = rows(); result['rows'] = listed
         assert [(r['file'], r['cells'][0], r['cells'][1], r['cells'][3], r['title'], r['check']) for r in listed] == [
             (first_file, f'{first} the Calico', 'Cat', 'In the Case', first_file, True), (second_file, f'{second} the Siamese', 'Cat', 'Out in the game', second_file, True)], listed

@@ -289,7 +289,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    const w=right-left,h=bottom-top;
    return {width:w>0?w:CLASSIC_ROOM_WIDTH,height:h>0?h:CLASSIC_ROOM_HEIGHT};
   },
-  holdWideRoomFrame:()=>loading||transition,
+  holdWideRoomFrame:()=>!world.nativeAssetTrial&&(loading||transition),
   updateWideSouthSeasWaveTiming(area){
    if(area===world.global66a820&&currentWater())return waterClock.update(world.getShlGlobals().field368,()=>world.nextRandom(),world.nativeSceneOptions?.wavesDisabled(area)===true);
    return false;
@@ -318,11 +318,12 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    }
   },
   wideRoomFrameComposed(){
-   if(awaitingFrame){awaitingFrame=false;notify(key,revision,false,true);}
+   if(awaitingFrame&&!world.nativeAssetTrial){awaitingFrame=false;notify(key,revision,false,true);}
   },
   restoredWideRoomTimeAvailable:area=>Boolean(background&&area===previous.area&&room?.startsWith('p4-')&&wideRoomArtBase(room+'n')===room),
   updateRestoredWideRoomLighting(area){
-   if(area!==world.global66a820||!room?.startsWith('p4-'))return;
+   // The Test Pen temporarily replaces the current Area but has no home room fixtures.
+   if(world.nativeAssetTrial||area!==world.global66a820||!room?.startsWith('p4-'))return;
    const next=lighting(room,area);
    if(key!==next){key=next;loading=enabled();awaitingFrame=false;notify(key,++revision);}
   },
@@ -359,7 +360,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    }
    if([name,name+'n',name+'r'].includes(resource))bitmaps.set(bitmap,{name,resource});
   },
-  selectRoomBitmap:select,wideRoomActive:()=>Boolean(background),wideFamilyWindowActive:()=>Boolean(familyWindow),wideFamilyWindowNight:()=>Boolean(familyWindow&&key==='p4-familyroomn'),refreshWideFamilyWindow:refreshWindow,
-  wideRoomBackground:()=>{refreshWindow();return background;}
+  selectRoomBitmap:select,wideRoomActive:()=>Boolean(background&&!world.nativeAssetTrial),wideFamilyWindowActive:()=>Boolean(familyWindow),wideFamilyWindowNight:()=>Boolean(familyWindow&&key==='p4-familyroomn'),refreshWideFamilyWindow:refreshWindow,
+  wideRoomBackground:()=>{if(world.nativeAssetTrial)return null;refreshWindow();return background;}
  }};
 }

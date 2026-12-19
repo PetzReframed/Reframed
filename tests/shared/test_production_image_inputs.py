@@ -102,6 +102,7 @@ class ImageInputsTests(unittest.TestCase):
         for path in ('web/petz/scene.js', 'tests/petz/check_browser_room_cheats.py',
                      'resources/restored-rooms/rooms.json', 'resources/petz/index.json'):
             self.assertEqual(affected_games([path]), (True, False), path)
+        self.assertEqual(affected_games(['desktop/src/asset-editor.js']), (True, False))
         self.assertEqual(affected_games(['tests/oddballz/check_browser_oddballz_playpen.py']), (False, True))
         self.assertEqual(affected_games(['web/babyz/index.html']), (False, False))
         self.assertEqual(affected_games(['web/petz/a.js', 'web/oddballz/b.js']), (True, True))

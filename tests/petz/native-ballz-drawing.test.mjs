@@ -6,6 +6,7 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {nativeBallzFrameStorage,prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
 import {createNativePetPalettes} from '../../web/petz/native-pet-palettes.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt} from '../../web/petz/native-palette-spans.js';
 import {createNativeLnzClothingConstruction} from '../../web/petz/native-lnz-clothing-construction.js';
 function fixture(count=1){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),record=n=>createNativeHeapRecordViews(heap,alloc(n)).record(0,n);
@@ -19,7 +20,7 @@ function fixture(count=1){
  const byte=(p,o,v)=>{heap.bytes(p)[o]=v;};
  return {heap,world,actor,ballz,model,state,frame,shell,retained,events,points,bounds,api,run,word,byte};
 }
-test('flat and added clothing use independent palettes and leave uncovered balls in the pet palette',()=>{
+function dressedFixture(){
  const f=fixture(3),{world,actor,ballz,heap}=f,clothing=createNativeLnzClothingConstruction(world);
  const items=new Map([['clothes/shirt.clo','Blue'],['clothes/hat.clo','Gold']]);
  const tables=new Map([['Blue',new Uint8Array(1024).fill(2)],['Gold',new Uint8Array(1024).fill(3)]]);
@@ -36,14 +37,46 @@ test('flat and added clothing use independent palettes and leave uncovered balls
  added.fieldc8={};added.field10c=0;added.field110=1;
  ballz.field150=2;ballz.field10c0=1;ballz.field9cc[0]=1;ballz.field9a20.set([0,1,2]);
  for(let i=0;i<3;i++){f.word(f.frame,0x144+i*2,3);f.word(f.points,i*10,4+i);f.word(f.points,i*10+2,7);}
- const seen={};
  world.prepareNativeBallzPen458740=()=>{};
+ return {f,items,world,game};
+}
+test('flat and added clothing use independent palettes and leave uncovered balls in the pet palette',()=>{
+ const {f,items,world,game}=dressedFixture(),seen={};
  world.drawNativeSurfaceCircle467500=(_,pen)=>{seen[pen.field20]=world.global662cd8[0];return 0;};
  f.run();assert.deepEqual(seen,{11:1,12:2,13:3});assert.equal(world.global662cd8,game);
  items.set('addballz/clothes/hat.clo','');f.run();assert.deepEqual(seen,{11:1,12:2,13:0});
  items.set('addballz/clothes/hat.clo','Blue');f.run();assert.deepEqual(seen,{11:1,12:2,13:2});
  items.delete('addballz/clothes/hat.clo');
  items.delete('clothes/hat.clo');f.run();assert.deepEqual(seen,{11:1,12:2,13:1});
+});
+
+test('index 253 follows a transparent pet through worn palettes but stays opaque on held sprites',()=>{
+ const {f,items,world,game}=dressedFixture(),seen={},held=[];
+ const texture=Uint8Array.of(253,252);
+ const sample=()=>{
+  const pixels=new Uint8Array(15).fill(19),palette=world.global662cd8;
+  fillNativePaletteSpan(pixels,palette,0,1,253);
+  copyNativeTextureSpan(pixels,palette,3,texture,0,2,false,0);
+  copyNativeTextureSpanAt(pixels,palette,9,texture,0,2,0,2,false,0);
+  return [pixels[0],pixels[3],pixels[6],pixels[9],pixels[12]];
+ };
+ const rows=world.allocateNativePetConstruction(48),sprite=world.allocateNativePetConstruction(4);
+ f.heap.writePointer(f.retained,0,rows);f.retained.field4=3;
+ f.heap.writePointer(rows,44,sprite);f.heap.writePointer(sprite,0,{address:0x1234});
+ world.invokeNativeBallzDrawingVirtual=()=>held.push(sample());
+ world.drawNativeSurfaceCircle467500=(_,pen)=>{seen[pen.field20]=sample();return 0;};
+ let enabled=true;
+ world.nativeHexForPet=actor=>({enableTransparency:enabled&&actor===f.actor});
+ items.set('addballz/clothes/hat.clo','Gold');
+ f.run();
+ assert.deepEqual(seen,{11:[19,19,1,19,1],12:[19,19,2,19,2],13:[19,19,3,19,3]});
+ items.set('addballz/clothes/hat.clo','');
+ f.run();
+ assert.deepEqual(seen[13],[19,19,0,19,0]);
+ assert.deepEqual(held,[[0,0,0,0,0],[0,0,0,0,0]]);
+ assert.equal(world.global662cd8,game);assert.deepEqual(sample(),[0,0,0,0,0]);
+ enabled=false;f.run();
+ assert.deepEqual(seen,{11:[1,1,1,1,1],12:[2,2,2,2,2],13:[0,0,0,0,0]});
 });
 
 test('empty drawing bounds still acquire actual Cartesian state before returning',()=>{

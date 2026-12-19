@@ -17,6 +17,19 @@ test('native new-module failure unwinds temporary FileList without inventing cat
 function catalog(f,base,entries){const {world,heap}=f,names=[0,4,8].map(n=>'global'+(base+n).toString(16));world.freeNativePetConstruction(world[names[0]]);world[names[0]]=world.allocateNativePetConstruction(entries.length*0x430);world[names[1]]=entries.length;world[names[2]]=entries.length;const info=createNativeBreedLoadInfo(world);for(const [i,e]of entries.entries()){const row=nativeLoadInfoRows(world[names[0]])[i];info.construct(row,-1,ansi(e.name));row.field0=e.id;row.field310=e.species??-1;row.field202.set(ansi(e.path));row.field314=e.flags??0;}world.getNativeCatalogDirectoryRefreshStackBytes=n=>new Uint8Array(n).fill(165);return()=>nativeLoadInfoRows(world[names[0]]).slice(0,world[names[1]]);}
 test('toy and clothes refresh removes only signed-WORD category while preserving the other catalog',()=>{for(const clothes of [0,1]){const f=fixture(),dir=clothes?'Clothes':'Toyz',ext=clothes?'clo':'toy';f.fs.createDirectory('C:\\Game\\Resource\\'+dir);f.fs.mountFile({path:'C:\\Game\\Resource\\'+dir+'\\Keep.'+ext,bytes:Uint8Array.of(77,90)});const rows=catalog(f,0x66a348,[{name:'Keep',id:clothes?15000:100,path:'\\Resource\\'+dir+'\\Keep.'+ext,flags:0x102},{name:'Gone',id:clothes?15001:101,path:'missing',flags:0x108},{name:'Other',id:clothes?102:15002,path:'other',flags:0x104}]);createNativeCatalogDirectoryRefresh(f.world).toys(null,ansi('\\Resource\\'+dir),clothes);assert.deepEqual(rows().map(r=>[text(r.field2),r.field314]).sort(),[['Keep',2],['Other',4]]);f.close();}});
 test('breed refresh marks first duplicate path only and preserves missing opposite species',()=>{const f=fixture();f.fs.createDirectory('C:\\Game\\Resource\\Dogz');f.fs.mountFile({path:'C:\\Game\\Resource\\Dogz\\Breed.dog',bytes:Uint8Array.of(77,90)});const rows=catalog(f,0x66a598,[{name:'First',id:1,species:1,path:'\\Resource\\Dogz\\Breed.dog'},{name:'Duplicate',id:2,species:1,path:'\\Resource\\Dogz\\Breed.dog'},{name:'Cat',id:3,species:0,path:'missing'}]);createNativeCatalogDirectoryRefresh(f.world).breeds(null,ansi('\\Resource\\Dogz'),1);assert.deepEqual(rows().map(r=>text(r.field2)),['First','Cat']);f.close();});
+test('refreshing a hosted breed directory keeps other breeds on the same engine',()=>{
+ const f=fixture(),dir='\\Resource\\Bunnyz',current=dir+'\\Bunny.bunny',custom='\\Resource\\Catz\\Hares.cat';
+ f.fs.createDirectory('C:\\Game'+dir);
+ f.fs.mountFile({path:'C:\\Game'+current,bytes:Uint8Array.of(77,90)});
+ const rows=catalog(f,0x66a598,[
+  {name:'Bunny',id:1021,species:0,path:current,flags:25},
+  {name:'Hares',id:21002,species:0,path:custom,flags:25},
+  {name:'Removed',id:21003,species:0,path:dir+'\\Removed.bunny',flags:25},
+ ]);
+ createNativeCatalogDirectoryRefresh(f.world).breeds(null,ansi(dir),0);
+ assert.deepEqual(rows().map(r=>text(r.field202)).sort(),[current,custom]);
+ f.close();
+});
 test('toy refresh marks all duplicate original paths',()=>{const f=fixture();f.fs.createDirectory('C:\\Game\\Resource\\Toyz');f.fs.mountFile({path:'C:\\Game\\Resource\\Toyz\\Same.toy',bytes:Uint8Array.of(77,90)});const rows=catalog(f,0x66a348,[{name:'First',id:100,path:'\\Resource\\Toyz\\Same.toy'},{name:'Second',id:101,path:'\\Resource\\Toyz\\Same.toy'}]);createNativeCatalogDirectoryRefresh(f.world).toys(null,ansi('\\Resource\\Toyz'),0);assert.deepEqual(rows().map(r=>text(r.field2)),['Second','First']);f.close();});
 
 test('catalog sort captures one CRT entry while reloading later catalog counts',()=>{const f=fixture(),calls=[];f.world.global66a57c=2;f.world.global66a59c=0;f.world.global66a34c=0;f.world.qsort=(raw,count,width)=>{calls.push([raw,count,width]);f.world.qsort=()=>assert.fail('CRT import was already captured');if(calls.length===1)f.world.global66a59c=3;};f.api.sort();assert.equal(calls.length,2);assert.deepEqual(calls.map(x=>x.slice(1)),[[2,0x430],[3,0x430]]);f.close();});

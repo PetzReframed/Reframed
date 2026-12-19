@@ -195,7 +195,7 @@ export function patchBreedLnz(bytes, patches) {
   return sealBreedCopy(patchLnzRegions(bytes, patches, inspection.lnz, "Breed"), inspection);
 }
 
-export function replaceBreedLnz(bytes, replacements) {
+export function replaceBreedLnz(bytes, replacements, labels) {
   const layout = inspectBreedLayout(bytes);
   const { inspection, pe, optional, sections, dataEntries, protectedRanges } = layout;
   if (!Array.isArray(replacements) || replacements.length > 4096) {
@@ -220,8 +220,19 @@ export function replaceBreedLnz(bytes, replacements) {
     if (after.includes(0)) throw new Error("Breed LNZ replacements cannot contain NUL bytes.");
     return { resource, after, leaf: dataEntries.get(resource) };
   }).filter(edit => edit.after.length !== edit.resource.byteLength ||
-    !edit.after.every((value, index) => bytes[edit.resource.offset + index] === value))
-    .sort((left, right) => left.leaf - right.leaf);
+    !edit.after.every((value, index) => bytes[edit.resource.offset + index] === value));
+  // Block 63 carries the breed name and display label. A longer name can
+  // share the data section with resized LNZ rows, preserving the other strings.
+  if (labels !== undefined) {
+    const blocks = inspection.resources.filter(item => item.kind === 6 && item.name === 63);
+    const [resource] = blocks;
+    if (blocks.length !== 1 || !(labels instanceof Uint8Array) || labels.length <= resource.byteLength ||
+        labels.length > resource.byteLength + 4 * 63 || protectedRanges.some(range => overlaps(range, resource))) {
+      throw new Error("Invalid expanded breed label block.");
+    }
+    edits.push({ resource, after: labels, leaf: dataEntries.get(resource) });
+  }
+  edits.sort((left, right) => left.leaf - right.leaf);
   if (!edits.length) return new Uint8Array(bytes);
   for (const edit of edits) {
     const target = { offset: edit.leaf, byteLength: 8 };

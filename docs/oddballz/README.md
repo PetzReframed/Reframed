@@ -33,6 +33,7 @@ For test coverage, see the [game chooser and page](testing/page-and-chooser.md),
 | Bug | Summary |
 | --- | --- |
 | [A returning Honker's calendar response stopped the game](bugs/port/returning-honkers-calendar-response-stopped-the-game.md) | Response 238 to calendar event 169 stopped the game. |
+| [Loose eyes headed for the Shelf](bugs/port/loose-eye-shelf-target.md) | A popped-out eye could head for the Shelf when it chose its Oddball. |
 | [A hatchling could overlook a loose Grub](bugs/port/hatchling-overlooked-loose-grub.md) | A previous visitor's food reaction could suppress the incoming creature's first loose-Grub check. |
 | [Walking to the funnel blocked coat strokes](bugs/port/walking-to-funnel-blocked-coat-strokes.md) | The hand could stroke an emerging Oddball but could not interrupt its walk back to the Incubator. |
 | [A hatchling missed hand waves and shaking](bugs/port/hatchling-missed-hand-waves-and-shaking.md) | In a playpen without Grub and eye sprites, a hatchling ignored a wave and a dangling creature ignored shaking. |

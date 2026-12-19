@@ -44,10 +44,9 @@ second, fresh profile:
    sets no key. The window opens from File > File Manager... on Petz, its first
    folder (empty in this profile; [its own check](#local-files-the-petz-folder)); Music lists the
    game's songs as game files; Delete, F2 and Enter on one say that game files
-   cannot be changed; Breeds: Catz and Dogz say which breed files they take,
-   Palettes which palettes, and the pig and bunny, toy and clothes folders that such
-   files cannot be added yet; each lists the game's files with its box (the pig's
-   and the bunny's are described below); the Playscenes folder lists the game's
+   cannot be changed. Each breed folder, Palettes, Toyz and Clothes describes
+   the files it accepts and lists the game's own files with their checkboxes.
+   The Pigz and Bunnyz switches are described below. In this profile the Playscenes folder lists the game's
    sixteen scenes and says that an added playscene is in Go To at once. The folder and file lists
    answer the arrow keys, Home and End, Tab stays inside, Escape closes.
 2. **Twenty-one files at once.** A BMP skin, a PNG skin and three songs are placed
@@ -167,9 +166,14 @@ or performs.
 
 The same files and check also cover what the window gained after its first version.
 
-Unit tests, 38 cases in the three files above (`browser-local-files.test.mjs` now
-29): a module is refused with the folder it belongs in, and the pig and bunny
-breeds (`.pig`, `.bunny`) have folders of their own; the Pigz and Bunnyz folders
+The [item import tests](../../tests/petz/browser-item-file.test.mjs) cover
+Petz 4 and Petz 5 sources, version labels, ID conflicts, visual changes and
+invalid modules. The [browser check](../../tests/petz/check_browser_asset_editor.py)
+adds a toy and a garment with new IDs, reloads the game and searches both
+closets for their thumbnails while checking that the originals are still listed.
+
+The pig and bunny breeds (`.pig`, `.bunny`) have folders of their own. In the unit tests
+the Pigz and Bunnyz folders
 list what the virtual file system holds with the pigs-and-bunnies switch off
 (nothing; `Pig.dog` and `Bunny.cat` are in Dogz and Catz) and on (`Pig.pig`,
 `Bunny.bunny`); a skin is accepted exactly where the Case's loader accepts a file
@@ -200,11 +204,10 @@ Browser check (`tests/petz/check_browser_local_files.py`), added to the stages a
 - **Pigz and Bunnyz.** With both animals off (the check server's default) each
   folder lists its one row (`Pig.pig`, `Bunny.bunny`), unticked and "Game file",
   while the game's Dogz and Catz folders hold `Pig.dog` and `Bunny.cat` and the
-  window's Breeds: Dogz and Catz do not list them. Ticking the pig says "Pigs are
-  adoptable from the next reload.", stores `petz-port.pigs`, marks the row "Game
-  file (after reload)" and shows the reload notice, and leaves the bunny unticked;
-  the bunny is ticked and unticked with Space under its own key; unticking the pig
-  clears the notice.
+  window's Breeds: Dogz and Catz do not list them. Ticking the pig updates
+  adoption immediately and stores `petz-port.pigs`. The bunny stays unticked.
+  The check restarts the game, uses Space to untick the pig and enables the
+  bunny under its own key.
 - **The Case's skin.** As described in stage 2 above; after Reload game, an abrupt
   reload, and a restore into a fresh profile the Case still wears the ticked skin.
   At the phone sizes a skin is ticked by tapping its box.

@@ -6,7 +6,7 @@ const swatches=['FFFFFF','C0C0C0','808080','202020','000000','9A502A','FF4040','
  'FFDD33','87D941','189650','19C9BC','62C4FF','2466CA','7840BF','E654AA'];
 const hexOf=rgb=>'#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
 
-export function openCaseTextColorPicker(opener,setting,t){
+export function openCaseTextColorPicker(opener,setting,t,singleBackground=null){
  const doc=opener.ownerDocument;
  const el=(tag,text)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
  const dialog=el('dialog'),title=t('caseText.color.title');
@@ -17,19 +17,20 @@ export function openCaseTextColorPicker(opener,setting,t){
  wheel.className='case-color-wheel';wheel.setAttribute('aria-hidden','true');wheel.append(marker);
  palette.className='case-color-palette';palette.setAttribute('role','group');palette.setAttribute('aria-label',t('caseText.color.swatches'));
  const preview=el('div'),toolbar=el('div');preview.className='case-color-preview';toolbar.className='case-color-preview-toolbar';
- toolbar.append(el('span',t('caseText.color.goTo')));
- const icons=[[2,0],[6,2],[5,2]].map(([index,offset])=>{
+ if(!singleBackground)toolbar.append(el('span',t('caseText.color.goTo')));
+ const icons=singleBackground?[]:[[2,0],[6,2],[5,2]].map(([index,offset])=>{
   const cell=el('span'),glyph=index===2?caseCameraPreview:caseToolbarGlyph(index,offset),canvas=el('canvas');
   canvas.width=glyph[0].length;canvas.height=glyph.length;canvas.setAttribute('aria-hidden','true');
   cell.append(canvas);toolbar.append(cell);return {ctx:canvas.getContext('2d'),glyph,index};
  });
- preview.append(toolbar,el('span',t('caseText.color.preview')));
+ if(singleBackground)preview.style.height='26px';
+ else preview.append(toolbar,el('span',t('caseText.color.preview')));
  const draft=setting.value,parts=el('div');
  parts.className='case-color-parts';parts.setAttribute('role','group');parts.setAttribute('aria-label',title);
  const theme=()=>caseControlColors(caseButtonOverrides(draft),{fill:[11,96,158],glyph:[255,255,255],edge:[88,194,243]});
  const channels={text:'glyph',background:'fill',divider:'edge'};
- let active='text',rgb=theme().glyph,hsv=rgbToHsv(rgb);
- const choices=Object.keys(channels).map(part=>{
+ let active=singleBackground?'background':'text',rgb=theme()[channels[active]],hsv=rgbToHsv(rgb);
+ const choices=singleBackground?[]:Object.keys(channels).map(part=>{
   const chip=el('span'),b=button(t('caseText.color.'+part),()=>{
    if(!form.reportValidity())return;
    active=part;selectColor();
@@ -98,7 +99,7 @@ export function openCaseTextColorPicker(opener,setting,t){
   const b=button('',()=>setRgb(caseTextRgb('#'+code)));b.style.backgroundColor='#'+code;b.setAttribute('aria-label','#'+code);b.title='#'+code;palette.append(b);
  }
  const form=el('form'),actions=el('div'),error=el('div');error.setAttribute('role','alert');
- const reset=button(t('caseText.color.default'),()=>{draft[active]=null;selectColor();});
+ const reset=button(t('caseText.color.default'),()=>{draft[active]=singleBackground?.defaultColor??null;selectColor();});
  const cancel=button(t('localFiles.action.cancel'),()=>dialog.close()),ok=el('button',t('caseText.color.ok'));
  const note=el('p',t('caseText.color.help'));note.hidden=true;
  const help=button(t('dialog.help'),()=>{note.hidden=!note.hidden;help.setAttribute('aria-expanded',String(!note.hidden));});
@@ -110,11 +111,13 @@ export function openCaseTextColorPicker(opener,setting,t){
   try{await setting.set(draft);dialog.close();}
   catch{error.textContent=t('caseText.color.saveError');ok.disabled=false;}
  });
- visual.append(wheel,palette,preview);controls.append(visual,fields);form.append(parts,controls,error,note,actions);
+ visual.append(wheel,palette,preview);controls.append(visual,fields);
+ if(!singleBackground)form.append(parts);
+ form.append(controls,error,note,actions);
  dialog.append(form);
  classicFlowDialog(dialog,{title,closeLabel:t('dialog.closeWindow'),width:372,onClose:()=>form.requestSubmit(),
   buttons:[...parts.children,reset,ok,cancel,help],edits:[hex,...rgbInputs,...hsvInputs]});
  dialog.addEventListener('keydown',event=>event.stopPropagation());
  dialog.addEventListener('close',()=>{dialog.remove();if(opener.isConnected)opener.focus();},{once:true});
- opener.parentElement.append(dialog);update();dialog.showModal();hex.focus();hex.select();
+ (singleBackground?.container??opener.parentElement).append(dialog);update();dialog.showModal();hex.focus();hex.select();
 }

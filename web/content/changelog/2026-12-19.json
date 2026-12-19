@@ -1,0 +1,20 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Choose which Playpen wallpapers appear in General Options under File Manager > Wallpapers > Base Game. Turn off the current wallpaper to show Logo temporarily. Turn it back on to restore it."
+    },
+    {
+      "type": "fix",
+      "message": "The Test Pen uses the original Toyz and clothes unless you share a draft. Installed replacements and private texture files stay out of previews."
+    },
+    {
+      "type": "fix",
+      "message": "Connected editor tools can save up to 32 copies or 32 MiB of drafts per workbench. You can still use Save Draft yourself after reaching the limit."
+    },
+    {
+      "type": "fix",
+      "message": "The AI Asset Editor keeps the Test Pen buttons and draft list in place when you open files, change folders or switch between a live trial and a preview."
+    }
+  ]
+}

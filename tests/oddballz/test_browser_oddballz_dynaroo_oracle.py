@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from tests.oddballz import check_browser_oddballz_playpen as checker
 
-from tests.oddballz.check_browser_oddballz_playpen import capture_failure, verify_installed_eggs, verify_hatch_render, verify_pickup_waves, verify_switch_pixels, verify_walret_grub_reward, walret_grub_response, walret_offer_point
+from tests.oddballz.check_browser_oddballz_playpen import capture_failure, verify_installed_eggs, verify_hatch_render, verify_pickup_waves, verify_switch_pixels, verify_walret_grub_reward, walret_grub_response, walret_offer_point, walret_ready_for_grub
 from tests.oddballz.check_browser_oddballz_playpen import stock_egg_brain_resources, verify_egg_brain_delivery
 from tests.oddballz.check_browser_oddballz_playpen import verify_funnel_hint, verify_info_tap, walret_touch_points
 from tools.oddballz.assets.tree import TREE_ROOT
@@ -407,6 +407,45 @@ class WalretGrubRewardTests(unittest.TestCase):
                 for row, field, value in edits:
                     saved[row][field] = value
                 verify_walret_grub_reward(self.stock, saved)
+
+    def test_next_grub_waits_for_navigation_after_a_favorite(self):
+        paint = dict(creature='1005,344,1107,500', states='5,14')
+        for state in ('14,27', '7,23', '27,81', '28,83', '41,24', '34,92'):
+            with self.subTest(state=state):
+                self.assertFalse(walret_ready_for_grub(dict(paint, states=state)))
+        self.assertFalse(walret_ready_for_grub(dict(paint, creature='')))
+        self.assertTrue(walret_ready_for_grub(paint))
+
+    def test_jar_waits_on_the_floor_if_walret_follows_the_hand(self):
+        jar, moves = (1184, 695), []
+
+        def until(predicate, description):
+            states = ['14,24', '14,25', '5,14', '14,25', '7,23', '5,14', '5,14', '5,14']
+            for tick, state in enumerate(states):
+                data = dict(creature='820,594,921,731', states=state, updates=str(tick))
+                if predicate(data):
+                    return data
+                if tick < 2:
+                    self.assertFalse(moves)
+            self.fail(description)
+
+        result = checker.approach_walret_jar(lambda x, y: moves.append((x, y)), jar, until)
+        self.assertEqual(result['updates'], '7')
+        self.assertEqual(moves, [jar, (500, 360), jar])
+
+    def test_sustained_walk_returns_walret_before_offering_a_grub(self):
+        moves = []
+
+        def until(predicate, description):
+            for tick in [290, 350, 449, 450]:
+                data = dict(creature='673,539,756,693', states='14,25', cursor='1000', updates=str(tick))
+                if predicate(data):
+                    self.assertEqual(tick, 450)
+                    return data
+            self.fail(description)
+
+        self.assertIsNone(checker.approach_walret_jar(lambda *point: moves.append(point), (1184, 695), until))
+        self.assertEqual(moves, [])
 
     def test_walret_can_switch_to_a_favorite_during_the_approach(self):
         def settled(state, cursor='1004'):

@@ -56,7 +56,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
   poseWorker.addEventListener('message',event=>{if(!disposed&&event.data?.k==='pose')presenter.submitPose(event.data);});
   poseWorker.postMessage({k:'port',port:pair.port2},[pair.port2]);worker.postMessage({k:'posePort',port:pair.port1},[pair.port1]);
  }
- const objects=createBrowserRemotePageObjects({nested:message=>channel.nested(message),isServing:()=>channel.serving,post:message=>worker.postMessage(message),awaitEvent:(sequence,timeout)=>channel.awaitEvent(sequence,timeout)});
+ const objects=createBrowserRemotePageObjects({view,nested:message=>channel.nested(message),isServing:()=>channel.serving,post:message=>worker.postMessage(message),awaitEvent:(sequence,timeout)=>channel.awaitEvent(sequence,timeout)});
  // The worker's releases of page objects share the frame FIFO (k:'release', browser-worker-bridge.js), after every
  // frame, poses and retire event that named the handle. A retire resolves only the received publication owner;
  // normal publications require a live remote handle.
@@ -112,10 +112,11 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  }catch(error){try{dispose();}catch{}throw error;}
 }
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onRecoveredError=null,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,catsEatFish=null,growWhileAway=null,nameTags=null,skipIntro=null,widescreenPlayrooms=null,gameplay=null,rehome=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onRecoveredError=null,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,catsEatFish=null,growWhileAway=null,nameTags=null,skipIntro=null,widescreenPlayrooms=null,gameplay=null,rehome=null,uiConfiguration={},storageNamespace='petz-native.application.v1',signal,workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
+ signal?.throwIfAborted();
  const worker=new view.Worker(workerUrl,{type:'module'});
  let latest={state:'prepared'},nextCommand=1,terminated=false;const results=new Map();
  // said: the record of a Cheat Options refusal's sentence (browser-native-application-worker.js failure), which the
@@ -123,7 +124,10 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  const error=e=>Object.assign(Error(e.m),{name:e.n,stack:e.s||undefined},Number.isInteger(e.nativeCode)?{nativeCode:e.nativeCode}:{},e.said?{said:e.said}:{});
  function fail(reason){if(terminated)return;latest={...latest,state:'failed'};for(const {reject}of results.values())reject(reason);results.clear();if(typeof onFailure==='function')onFailure(reason);else view.reportError(reason);}
  let bridge=null,unsubscribeFrameRate=null,unsubscribeReminders=null,unsubscribeRehome=null,unsubscribeRehomeServer=null,remindersFromWorker=false;
+ const abort=()=>release(signal.reason);
+ signal?.addEventListener('abort',abort,{once:true});
  function release(reason=Error('Worker Application has ended.')){
+  signal?.removeEventListener('abort',abort);
   if(terminated)return;terminated=true;worker.onerror=null;worker.onmessage=null;
   for(const {reject}of results.values())reject(reason);results.clear();
   try{unsubscribeFrameRate?.();unsubscribeFrameRate=null;unsubscribeReminders?.();unsubscribeReminders=null;unsubscribeRehome?.();unsubscribeRehome=null;unsubscribeRehomeServer?.();unsubscribeRehomeServer=null;}
@@ -198,6 +202,12 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   runtime:'worker',
   initialize:()=>command('initialize'),
   start:()=>{void command('start').catch(fail);},
+  assetTrial:uiConfiguration.desktopBuild&&uiConfiguration.desktopAssetEditor?{
+   open:background=>command('assetTrialOpen',background),close:()=>command('assetTrialClose'),
+   frameSource:bridge.presenter.frameSource,
+   setPaused:value=>command('assetTrialPaused',value),
+   run:value=>command('assetTrialRun',value),stop:()=>command('assetTrialStop')
+  }:null,
   stop:()=>command('stop').catch(fail),
   savePets:()=>command('savePets'),
   // Leave save: the page was hidden (true) or is shown again (false). Nothing waits for the answer; a worker that has ended is not asked.

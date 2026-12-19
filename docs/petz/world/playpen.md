@@ -125,6 +125,10 @@ room that can now be as large as the page. Logo stays the last row of the list, 
 and Logo stays the wallpaper shown for a missing or unreadable file (the catch below) and the row General Options
 chooses for a name it does not know.
 
+The [File Manager](../../interface/local-files.md) can hide wallpapers from both passes of the General Options list.
+Disabling the selected wallpaper temporarily shows Logo and preserves the saved name across restarts.
+The Playpen updates immediately. The editor's Test Pen keeps its own background.
+
 Two port choices make Petz 5's routine fit Petz 4's chooser:
 
 - **The stored name has no ".bmp" (port design).** Petz 5's format adds ".bmp" to `+3f4`, while Petz 5's OK step,

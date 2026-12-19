@@ -49,10 +49,18 @@ export function drawNativeBgrEdge(pixels,first,rowStep,xStep,dx,dy,blue,green,re
 // In the 24-bit renderer this decision has to precede the BGR lookup.
 // Ballz draws are synchronous. Scope the key to the active draw's palette
 // and restore it across nested draws and exceptional exits.
-let keyedPalette=null;
-export function withNativeTransparentPalette(palette,draw){
- const previous=keyedPalette;keyedPalette=palette;
- try{return draw();}finally{keyedPalette=previous;}
+let keyedPalette=null,keyedParts=null;
+export const nativeTransparencyActive=()=>keyedPalette!==null;
+export function withNativeTransparentPalette(palette,draw,parts=null){
+ const previous=keyedPalette,prior=keyedParts;
+ keyedPalette=palette;keyedParts=parts?.worn?parts:null;
+ try{return draw();}finally{keyedPalette=previous;keyedParts=prior;}
+}
+// A worn part changes the current pet's colour table, not its transparency setting.
+// Switch the key once per part so the inner pixel loops still compare one table.
+export function selectNativePartPalette(world,parts,table){
+ world.global662cd8=table??parts.base;
+ if(parts===keyedParts)keyedPalette=world.global662cd8;
 }
 export const transparentNativeColor=(palette,index)=>palette===keyedPalette&&(index&255)===253;
 export function fillNativePaletteSpan(pixels,palette,at,count,index){

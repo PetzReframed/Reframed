@@ -6,7 +6,8 @@ import {createBrowserBallzPoseFrames} from '../../web/petz/browser-ballz-pose-fr
 import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
 const read=name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8');
 const applicationSource=read('browser-native-application.js'),hostSource=read('browser-native-application-host.js');
-const closeBody=applicationSource.slice(applicationSource.indexOf('function closeReady('),applicationSource.indexOf('// The requested (else current) scene name'));
+const closeBody=applicationSource.match(/^function closeReady\([^]*?^\}/m)?.[0];
+assert.ok(closeBody,'Expected the application close routine');
 
 // The production close body runs against inert native/platform boundaries. This
 // tests confirmed-close ownership, not native initialization or native cleanup.

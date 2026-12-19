@@ -30,6 +30,10 @@ Under Gameplay, tick **Widescreen playrooms** for extra space in restored Petz 4
 
 Note: Start Petz 5 when Windows Starts cannot be used in the browser.
 
+## Toy Case buttons
+
+Right-click the Toy Case to hide its Search button or Menu Bar button. Right-click the Case again and clear a checkmark to bring a button back. Hiding Search clears the search box. You can still press **M** to show or hide the menu bar.
+
 ## The Scene menu
 
 The Scene menu on the menu bar has the settings of the room you are in. In a room that has none, the menu is greyed out.

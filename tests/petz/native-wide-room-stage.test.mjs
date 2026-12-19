@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createBrowserNativeStage} from '../../web/petz/browser-native-stage.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
 import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer-construction.js';
@@ -11,7 +12,7 @@ import {wideRoomArtBase} from '../../web/petz/wide-room-art.js';
 import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import {createNativeFamilyRoomLair} from '../../web/petz/native-family-room-lair.js';
 
-test('a ready stock backdrop expands the native drawing surfaces and restores classic dimensions',()=>{
+function drawingSurfaces(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const gdi=createBrowserSurfacePlatform(heap),shell=createNativeShellStorage(heap.registerStaticStorage(new Uint8Array(0x764)));
  const info=heap.registerStaticStorage(new Uint8Array(1064)),header=new DataView(info.buffer);
@@ -21,9 +22,70 @@ test('a ready stock backdrop expands the native drawing surfaces and restores cl
   global662cb0:info,global6626b4:gdi.createMemoryContext(),global6626b8:gdi.createMemoryContext(),global668e20:16,
   initializeNativeScreenSurface464790(){},global663500:{},global66a820:null};
  const renderer=constructNativeWorldRenderer(world.allocateNativePetConstruction(0xbc),world);world.global668e30=renderer;
- const surfaces=createNativeWorldRendererSurfaces(world),bitmap={},canvas={width:1024,height:768},changes=[];
+ const surfaces=createNativeWorldRendererSurfaces(world),canvas={width:1024,height:768};
  const source=surfaces.constructSurface(world.allocateNativePetConstruction(0xac));
  surfaces.initializeSurface(source,{field0:0,field4:0,field8:1024,fieldc:768},24,0,1,0);
+ return {world,heap,shell,canvas,renderer,surfaces,source};
+}
+
+test('the Test Pen keeps Family Room lighting and window updates on the home drawing surfaces',async()=>{
+ const {world,heap,shell,canvas,renderer,source}=drawingSurfaces();
+ const home=world.global66a820=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xc8c),'familyRoom');
+ world.restoredFamilyRoom=true;
+ world.readNativeAreaHelpOption=(_registry,_key,out)=>{out[0]=3;};
+ shell.field540={};
+ world.isWindow=()=>true;
+ const requests=[],wide=createNativeWideRoom({world,heap,canvas,resizeWindow(){},
+  notify:(key,_revision,_transition,presented)=>requests.push([key,!!presented])});
+ Object.assign(world,wide.hostServices);
+ const bitmap={},art=new Uint8Array(1920*1080*4),{width,height,states}=wideFamilyWindow('p4-familyroom');
+ const fixture=new Uint8Array(width*height*states*4);
+ world.rememberRoomBitmap(bitmap,new TextEncoder().encode('\\Art\\Sprites\\Area\\FamilyRoom\\FamilyRoom.bmp\0'),'Area/Family Room.env');
+ world.selectRoomBitmap(bitmap,source);
+ assert.equal(wide.install('p4-familyroomn',art,undefined,fixture),true);
+ const original=world.wideRoomBackground(),buffer=renderer.field8,screen=renderer.fieldc;
+ const stage=createBrowserNativeStage({world,canvas,windows:{setWideRoom(){}},placement:{setDesktopBounds(){}},
+  readViewport:()=>({left:0,top:0,right:724,bottom:768})});
+ const pen=world.global66a820=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xaf4));
+ const restore=stage.openTrial();
+ // The pen has no Family Room window. Its update must not request a replacement backdrop.
+ shell.field4fc=0;
+ world.updateRestoredWideRoomLighting(pen);
+ world.wideRoomFrameComposed();
+ assert.deepEqual(requests,[['p4-familyroomn',false]]);
+ assert.equal(world.holdWideRoomFrame(),false);
+ assert.equal(world.wideRoomBackground(),null);
+ restore();
+ world.global66a820=home;
+ assert.equal(world.wideRoomBackground(),original);
+ assert.equal(renderer.field8,buffer);
+ assert.equal(renderer.fieldc,screen);
+ assert.deepEqual([shell.field2bc,world.global663500.fieldc,buffer.fieldc],[448,448,448]);
+ world.wideRoomFrameComposed();
+ world.updateRestoredWideRoomLighting(home);
+ assert.deepEqual(requests.slice(1),[['p4-familyroomn',true],['p4-familyroom',false]]);
+ assert.equal(wide.install('p4-familyroom',art,undefined,fixture),true);
+ // A lighting request can start between the editor's readiness check and the actual swap.
+ shell.field4fc=3;
+ world.updateRestoredWideRoomLighting(home);
+ assert.equal(world.holdWideRoomFrame(),true);
+ world.global66a820=pen;
+ const close=stage.openTrial();
+ const fallback=stage.afterTrial(()=>{
+  assert.equal(world.global66a820,home);
+  return wide.install('p4-familyroomn',null);
+ });
+ assert.equal(world.holdWideRoomFrame(),false);
+ assert.equal(renderer.field8.field14,1024);
+ close();
+ world.global66a820=home;
+ assert.equal(await fallback,false);
+ assert.equal(world.wideRoomActive(),false);
+ assert.deepEqual([shell.field2bc,world.global663500.fieldc,renderer.field8.fieldc,renderer.field8.field14],[0,0,0,1024]);
+});
+
+test('a ready stock backdrop expands the native drawing surfaces and restores classic dimensions',()=>{
+ const {world,heap,shell,canvas,renderer,surfaces,source}=drawingSurfaces(),bitmap={},changes=[];
  const notices=[];let windowAlive=true;
  // The game offers only the restored rooms for now. Offering every room with artwork keeps the stock rooms checked.
  const wide=createNativeWideRoom({world,heap,canvas,resizeWindow:enable=>{assert.ok(windowAlive,'a retired window cannot be resized');changes.push(enable);

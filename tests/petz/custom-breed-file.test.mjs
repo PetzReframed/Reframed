@@ -14,7 +14,7 @@ import {createNativeBreedModulePlatform} from '../../web/petz/native-breed-modul
 import {getNativeBreedVtableEvidence,isNativeBreedChildDigest,nativeBreedEvidenceForDigest,admitNativeBreedChild} from '../../web/petz/native-breed-startup-values.js';
 import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
 import {gameFilesAvailable as available} from './game-files.mjs';
-import {stock,serverPackets,startupPackets} from './custom-breed-stock.mjs';
+import {stock,serverPackets,startupPackets,hostedPackets} from './custom-breed-stock.mjs';
 
 const root=fileURLToPath(new URL('../..',import.meta.url)),hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const refusal=(run,code)=>assert.throws(run,error=>error instanceof CustomBreedError&&error.code===code,code);
@@ -82,7 +82,7 @@ test('a hexed breed is accepted with its own identity and resources, edited in p
  const packets=serverPackets(),original=packets.find(p=>p.modules[0].container==='Catz/Calico.cat'),keys=module=>module.resources.map(r=>r.type+':'+r.name);
  for(const resize of [false,true]){
   const hexed=hexcat({resize,lnz:{CA:text=>recolourBallz(text,85,!resize)+(resize?'\r\n;a longer definition\r\n':'')}}),info=inspectCustomBreedFile('Hexcat.cat',hexed);
-  assert.deepEqual({...info,resources:null,sha256:null,size:null},{fileName:'Hexcat.cat',species:'cat',folder:'Catz',path:'C:\\Petz\\Resource\\Catz\\Hexcat.cat',container:'Catz/Hexcat.cat',size:null,sha256:null,parent:'Calico.cat',
+  assert.deepEqual({...info,resources:null,sha256:null,size:null},{fileName:'Hexcat.cat',species:'cat',animal:'cat',folder:'Catz',path:'C:\\Petz\\Resource\\Catz\\Hexcat.cat',container:'Catz/Hexcat.cat',size:null,sha256:null,parent:'Calico.cat',
    parentSha256:NATIVE_BREED_CODE_EVIDENCE.find(r=>r.name==='Calico.cat').sha256,petz4:false,breedName:'Hexcat',petName:'Jester',listedName:'Hexcat',id:21001,replaces:null,palette:null,resources:null});
   assert.equal(info.sha256,hash(hexed));assert.equal(info.size,hexed.length);assert.equal(info.resources.LNZ,2);assert.equal(info.resources.WAV,56);
   assert.equal(readBreedModule(hexed).sections.length,resize?6:5);
@@ -428,7 +428,52 @@ test('failed second native breed binding releases both identities for a same-nam
  }
 });
 
-test('identity rules: names, IDs, species, replacement and the files the port keeps for itself',context=>{
+test('Pigz and Bunnyz use the same verified breed for both file extensions and keep each new ID distinct',async context=>{
+ if(!available){context.skip('Imported resources unavailable');return;}
+ const breeds=hostedPackets();
+ for(const [parentName,name,id,animal,species,folder] of [['Bunny','Hares',21002,'bunny','cat','Catz'],['Pig','Hog',21003,'pig','dog','Dogz']]){
+  const original=parentName+'.'+species,bytes=makeHexedBreed(stock(original),{parentName,name,id,rename:false});
+  const fileName=name+'.'+animal,legacy=name+'.'+species,description=inspectCustomBreedFile(fileName,bytes);
+  assert.deepEqual(inspectCustomBreedFile(legacy,bytes),description);
+  assert.deepEqual([description.fileName,description.animal,description.species,description.id,description.replaces],[fileName,animal,species,id,null]);
+  refusal(()=>inspectCustomBreedFile(name+(animal==='pig'?'.bunny':'.pig'),bytes),'species');
+  refusal(()=>inspectCustomBreedFile(fileName,makeHexedBreed(stock(original),{parentName,name,rename:false})),'id-taken');
+  refusal(()=>inspectCustomBreedFile(parentName+'.'+animal,makeHexedBreed(stock(original),{parentName,id})),'replace-id');
+  const resource=animal==='pig'?'PG':'BN',replacement=makeHexedBreed(stock(original),{parentName,lnz:{[resource]:text=>recolourBallz(text,85,true)}});
+  const owner=await prepareNativeCustomBreeds({payload:{breeds},files:[{fileName,bytes},{fileName:parentName+'.'+animal,bytes:replacement}]});
+  assert.deepEqual(owner.snapshot().failed,[]);
+  const base=breeds.find(p=>p.modules[0].container===folder+'/'+original);
+  const existing=owner.replacement(base),[added]=owner.added();
+  assert.equal(existing.description.replaces,original);
+  assert.equal(existing.packet.breedId,base.breedId);
+  assert.equal(added.packet.modules[0].container,folder+'/'+legacy);
+  const registry=createNativeResourceModuleRegistry(),world={nativePigsBunnies:true},bound=[];
+  for(const entry of [existing,added]){
+   const provider=await createNativeStartupResourcesFromPayload({payload:entry.packet,breedId:entry.packet.breedId,moduleRegistry:registry});
+   const dispatch=await createNativeBreedStartupDispatch(provider.modules[0],provider.breedModuleBytes,world);
+   assert.equal(dispatch.evidence.name,original);
+   assert.ok(provider.hostServices.findResource(provider.modules[0],'69','6'));
+   if(animal==='bunny'){
+    assert.ok(provider.hostServices.findResource(provider.modules[0],base.port[0].name,'WAV'));
+    const {createNativeBunnyLooks}=await import('../../web/petz/native-bunny-looks.js');
+    const looks=createNativeBunnyLooks(breeds,{}),name=Uint8Array.from('BN.lnz\0',c=>c.charCodeAt(0));
+    const context={getRawMemoryLibraryHandles:()=>provider.modules};
+    assert.equal(looks.text(name,42,context,provider.library),null);
+    assert.equal(looks.withAdoption(()=>looks.adoptionSeed(name,42,context,provider.library)),42);
+   }
+   bound.push({provider,factory:{tables:{root:dispatch.vtable},getSprite(){}}});
+  }
+  const platform=createNativeBreedModulePlatform({moduleRegistry:registry,resourceRoot:'C:\\Petz\\Resource',breeds:bound,world});
+  assert.ok(platform.handlesPath(added.description.path));
+  const path='C:\\Petz\\Resource\\'+parentName+'z\\'+parentName+'.'+animal;
+  assert.ok(platform.handlesPath(path));
+  assert.ok(!platform.handlesPath(existing.description.path));
+  platform.replace(path,bound[0]);
+  assert.ok(platform.handlesPath(path));
+ }
+});
+
+test('identity rules: names, IDs, species and replacement',context=>{
  if(!available){context.skip('Imported resources unavailable');return;}
  const calico=stock('Calico.cat');
  refusal(()=>inspectCustomBreedFile('Calico.cat',calico),'unchanged');
@@ -439,8 +484,8 @@ test('identity rules: names, IDs, species, replacement and the files the port ke
  refusal(()=>inspectCustomBreedFile('Hexcat.cat',hexcat({id:1006})),'id-taken');
  refusal(()=>inspectCustomBreedFile('Calico.cat',makeHexedBreed(calico,{parentName:'Calico',id:5000})),'replace-id');
  assert.equal(inspectCustomBreedFile('calico.CAT',makeHexedBreed(calico,{parentName:'Calico',lnz:{CA:text=>recolourBallz(text,85)}})).replaces,'Calico.cat');
- refusal(()=>inspectCustomBreedFile('Hares.cat',makeHexedBreed(stock('Bunny.cat'),{parentName:'Bunny',name:'Hares',id:21002,rename:false})),'parent-special');
- refusal(()=>inspectCustomBreedFile('Hog.dog',makeHexedBreed(stock('Pig.dog'),{parentName:'Pig',name:'Hog',id:21003,rename:false})),'parent-special');
+ refusal(()=>inspectCustomBreedFile('Hexcat.bunny',hexcat()),'species');
+ refusal(()=>inspectCustomBreedFile('Hexcat.pig',hexcat()),'species');
  // Text and pictures must be what the loader accepts; the breed record must be the one the catalog reads.
  {const copy=hexcat(),r=breedResource(copy,'LNZ','CA');copy[r.offset+10]=0xe9;refusal(()=>inspectCustomBreedFile('Hexcat.cat',copy),'lnz');}
  {const copy=hexcat(),r=breedResource(copy,'BMP','JESTER');copy[r.offset+14]=41;refusal(()=>inspectCustomBreedFile('Hexcat.cat',copy),'picture');}
