@@ -25,7 +25,7 @@
 //   (local-files.mjs). A page opened from disk has none of these.
 import {bindBabyzBook} from "./book.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
-import {adoptionFields, checkBabyCopy, editCareFields, readCareFields, readSavedDiaper, readSavedIllness}
+import {adoptionFields, checkBabyCopy, editCareFields, readCareFields, readSavedCare, validFoodChoice, validToyChoice}
   from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
@@ -152,7 +152,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     // Without session storage the reload after a restore says nothing.
   }
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
-  let hasCare = false, illness = null, spotLists, diaper;
+  let hasCare = false, illness = null, spotLists, diaper, savedCare = null, favoriteFood, favoriteToy;
   const audio = doc.getElementById("held-audio");
   // A second tab can restore a backup or care for this baby before this page saves again.
   // Remember the bytes actually kept, including the settings outside the .baby file.
@@ -180,9 +180,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     saveNative(hasCare || changes ? {...changes, savedTime} : null);
   }
-  // The dirty flag and the illness record can change without changing the save time.
+  // A browser can keep a time beyond the signed 32-bit range. Keep the two toy fields together.
+  const transferFields = () => ({illness, diaper, favoriteFood,
+    favoriteToy: favoriteToy?.time <= 0x7fffffff ? favoriteToy : null});
   function saveNative(changes) {
-    if (changes) baby.save = editCareFields(baby.save, changes, spotLists, illness, diaper);
+    if (changes) baby.save = editCareFields(baby.save, changes, spotLists, transferFields());
     if (kept) write(recordKey, babyRecord({room, save: baby.save}));
   }
   // The browser's last change takes precedence over an explicit Nursery --diaper-status. Otherwise
@@ -190,6 +192,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   function initialDiaper(saved, stored) {
     const status = stored ?? section.dataset.diaperStatus;
     return status === undefined ? saved ?? Number(audio?.dataset.diaperStatus === "1") : Number(status === "1");
+  }
+  // Older pages kept these choices only in browser settings. Carry newer values into the next copy.
+  function loadFavorites() {
+    const food = previous.get(babyzFavoriteFoodKey(baby.id));
+    if (String(Number(food)) === food && validFoodChoice(Number(food))) favoriteFood = Number(food);
+    try {
+      const toy = JSON.parse(previous.get(babyzFavoriteToyKey(baby.id)));
+      if (validToyChoice(toy)) favoriteToy = toy;
+    } catch {
+      // A broken browser record leaves the saved choice intact.
+    }
+    const oldToy = savedCare?.favoriteToy;
+    return (savedCare?.favoriteFood != null && favoriteFood != null && favoriteFood !== savedCare.favoriteFood) ||
+      (oldToy && favoriteToy?.time <= 0x7fffffff &&
+       (favoriteToy.concept !== oldToy.concept || favoriteToy.time !== oldToy.time));
   }
   function keepIllness(record) {
     const changed = illness?.sick !== record.sick || illness?.spots !== record.spots;
@@ -218,8 +235,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const {initialSick, initialSpots} = section.dataset;
       if (section.dataset.spotLists !== undefined) {
         const at = Number(section.dataset.spotLists);
-        illness = readSavedIllness(original, at);
-        if (illness) spotLists = at;
+        savedCare = readSavedCare(original, at);
+        if (savedCare) {
+          spotLists = at;
+          illness = savedCare.illness;
+        }
       }
       if (!illness && (initialSick === "0" || initialSick === "1")) {
         illness = {sick: initialSick === "1", spots: SPOTS.test(initialSpots) ? initialSpots : null};
@@ -227,8 +247,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       baby = {id: supplied.id, save: original};
       recordKey = babyzBabyKey(baby.id);
     }
-    const originalDiaper = readSavedDiaper(original, spotLists);
-    diaper = initialDiaper(originalDiaper);
+    diaper = initialDiaper(savedCare?.diaper);
     if (storage) {
       let found;
       try {
@@ -239,7 +258,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         found = record === null ? null : adoptionId ? readAdoption(recordKey, record) : readBabyRecord(record);
         if (found && (adoptionId ? found.name !== adoptionName : !sameBaby(found.save, baby.save))) found = undefined;
         // Never apply the prepared offsets to different records from a ZIP or another page.
-        if (found?.save && spotLists !== undefined) illness = checkBabyCopy(original, found.save, spotLists);
+        if (found?.save && spotLists !== undefined) {
+          savedCare = checkBabyCopy(original, found.save, spotLists);
+          illness = savedCare.illness;
+        }
       } catch {
         found = undefined;
       }
@@ -255,10 +277,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         } catch {
           // A framed save with a shorter body can still be kept and backed up.
         }
-        const savedDiaper = found?.save ? readSavedDiaper(baby.save, spotLists) : originalDiaper;
+        const savedDiaper = savedCare?.diaper ?? null;
         diaper = initialDiaper(savedDiaper, previous.get(babyzDiaperKey(baby.id)));
         const browser = readIllness(storage, baby.id);
-        const updateCopy = (savedDiaper !== null && savedDiaper !== diaper) ||
+        const updateCopy = loadFavorites() || (savedDiaper !== null && savedDiaper !== diaper) ||
           (spotLists !== undefined && browser && (browser.sick !== illness.sick ||
             (illness.spots && browser.spots && browser.spots !== illness.spots)));
         illness = browser ?? illness;
@@ -315,42 +337,31 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // A refused write keeps the status for this visit alone.
     }
   });
-  // The earlier favorite from the prepared save stands until hunger changes it. A stored -1 clears it.
-  const favoriteFood = /^(?:-1|10[89]|11[0-6])$/;
-  if (kept && baby) {
-    const keptFood = previous.get(babyzFavoriteFoodKey(baby.id));
-    if (favoriteFood.test(keptFood)) section.dataset.favoriteFood = keptFood;
+  // A stored -1 explicitly clears a prepared favorite. Even an empty toy choice has its own time.
+  const food = favoriteFood ?? savedCare?.favoriteFood, toy = favoriteToy ?? savedCare?.favoriteToy;
+  if (food != null) section.dataset.favoriteFood = String(food);
+  if (toy) {
+    section.dataset.favoriteToy = String(toy.concept);
+    section.dataset.favoriteToyTime = String(toy.time);
   }
   doc.addEventListener("babyz-favorite-food", event => {
     const concept = event.detail?.concept;
-    if (!kept || !baby || !Number.isInteger(concept) || !favoriteFood.test(concept)) return;
+    if (!baby || !validFoodChoice(concept)) return;
+    favoriteFood = concept;
     try {
-      write(babyzFavoriteFoodKey(baby.id), String(concept));
+      if (savedCare?.favoriteFood != null) saveNative({});
+      if (kept) write(babyzFavoriteFoodKey(baby.id), String(concept));
     } catch {
       // A refused write leaves the favorite with the baby for this visit.
     }
   });
-  // InitBabySprite measures whole days from the last toy choice, even when it picked no favorite.
-  function validToyChoice(choice) {
-    return Number.isInteger(choice?.concept) && (choice.concept === -1 || choice.concept >= 88 && choice.concept <= 107) &&
-      Number.isSafeInteger(choice.time) && choice.time >= 0;
-  }
-  if (kept && baby) {
-    try {
-      const choice = JSON.parse(previous.get(babyzFavoriteToyKey(baby.id)));
-      if (validToyChoice(choice)) {
-        section.dataset.favoriteToy = String(choice.concept);
-        section.dataset.favoriteToyTime = String(choice.time);
-      }
-    } catch {
-      // Keep the prepared choice if the saved record is unreadable.
-    }
-  }
   doc.addEventListener("babyz-favorite-toy", event => {
-    if (!kept || !baby || !validToyChoice(event.detail)) return;
+    if (!baby || !validToyChoice(event.detail)) return;
     const {concept, time} = event.detail;
+    favoriteToy = {concept, time};
     try {
-      write(babyzFavoriteToyKey(baby.id), JSON.stringify({concept, time}));
+      if (savedCare?.favoriteToy && time <= 0x7fffffff) saveNative({});
+      if (kept) write(babyzFavoriteToyKey(baby.id), JSON.stringify(favoriteToy));
     } catch {
       // A refused write leaves the choice with the baby for this visit.
     }
@@ -390,7 +401,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // A saved name can include path separators and up to 255 Windows-1252 bytes.
       const filename = "Babyz-" + name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 80) + ".baby";
       // Without storage the Nursery can still supply an explicit diaper status before any care event.
-      const bytes = !kept && spotLists !== undefined ? editCareFields(baby.save, {}, spotLists, illness, diaper) : baby.save;
+      const bytes = !kept && spotLists !== undefined ? editCareFields(baby.save, {}, spotLists, transferFields()) : baby.save;
       download(new File([bytes], filename, {type: "application/octet-stream"}));
       show("Started downloading " + filename + ".");
     } catch (error) {
@@ -460,12 +471,14 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (!original) throw new Error("Open the page prepared with this baby to restore a .baby file.");
         if (file.size !== original.length) throw new Error("The file size does not match this page's baby.");
         const copy = new Uint8Array(await file.arrayBuffer());
-        const restoredIllness = checkBabyCopy(original, copy, spotLists);
-        const restoredDiaper = readSavedDiaper(copy, spotLists);
+        const care = checkBabyCopy(original, copy, spotLists);
+        const choices = [care?.favoriteFood != null && "favorite food", care?.favoriteToy && "favorite toy and its time"]
+          .filter(Boolean).join(" and ");
         const name = readBabySaveParts(copy).name;
         if (!confirm("Replace the saved care progress for " + name + " with this copy? " +
-          (restoredIllness ? "This also replaces the illness and spots. Older downloads can carry the original values. " : "") +
-          (restoredDiaper !== null ? "The diaper status comes from the file. " : "") +
+          (care ? "This also replaces the illness and spots. Older downloads can carry the original values. " : "") +
+          (care?.diaper != null ? "The diaper status comes from the file. " : "") +
+          (choices ? "The file also sets the current " + choices + ". " : "") +
           "The room, clothes, photos and books will stay as they are.")) {
           show("Restore cancelled.");
           busy(false);
@@ -473,8 +486,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         // An earlier browser setting must not mask the restored care. Roll back each completed write on failure.
         const settings = [], replaced = [];
-        if (restoredIllness) settings.push([babyzIllnessKey(baby.id), JSON.stringify(restoredIllness)]);
-        if (restoredDiaper !== null) settings.push([babyzDiaperKey(baby.id), String(restoredDiaper)]);
+        if (care) settings.push([babyzIllnessKey(baby.id), JSON.stringify(care.illness)]);
+        if (care?.diaper != null) settings.push([babyzDiaperKey(baby.id), String(care.diaper)]);
+        if (care?.favoriteFood != null) settings.push([babyzFavoriteFoodKey(baby.id), String(care.favoriteFood)]);
+        if (care?.favoriteToy) settings.push([babyzFavoriteToyKey(baby.id), JSON.stringify(care.favoriteToy)]);
         try {
           for (const [key, value] of settings) {
             const before = storage.getItem(key);

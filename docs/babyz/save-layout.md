@@ -57,6 +57,12 @@ The two counts locate the start of the 33 scalar bytes. The first four hold the 
 
 The page changes signs only for seventeen nonzero signed sizes with corresponding paint numbers in ascending order. The smallest signed 32-bit integer cannot change sign in that width. If it occurs, the page leaves the whole list alone. Both checksums follow the new bytes. [Restore](storage.md#restore) checks the reconstructed copy byte for byte, including the unedited counts, paint numbers, load count, dependent records and portraits.
 
+## Current favorites
+
+The same 33 bytes hold the [favorite toy](autonomous-play.md#what-the-baby-wants), its choice time in seconds and the [favorite food](feeding.md#hunger-and-fatness-over-time) at offsets 9, 13 and 17 from the load count. `PetzInfo::StreamOut` writes these as three four-byte integers (`0x601509`, `0x60151d`, `0x601532`). The toy time matters even when the choice is empty. It governs a food preference draw on the next load.
+
+The page accepts toy concepts 88 through 107, food concepts 108 through 116 and −1 to clear either choice. A toy and its time transfer together when the time fits a nonnegative signed 32-bit integer. An unrecognized original value stays untouched. The page leaves the initial fatness, the following fields and the counted lists unchanged.
+
 ## What a new export would need
 
 The [house can open an adoption code](poses-and-saves.md#opening-the-house-with-an-adoption-code) without constructing a file. A new save would also need the original code, a new identity, the two serialized caches, the garment records, the baby's initial choices and word memory, its history, genome, attitudes and associations, the text records and a portrait. The original creates the genome and derives both attitude descriptors from it (`0x58441b–0x58449c`). `ConstructGenome` (`0x540937`) uses random draws as well as traits from the appearance. Copying another baby's body would carry its own history and choices into the new identity. The [existing download](storage.md#download-the-current-baby) keeps the body of the same saved baby and updates selected fields.
