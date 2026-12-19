@@ -16,8 +16,8 @@ from server.petz.scp import Action, Instruction, Script
 from tests.babyz.test_goal_planner import baby_frames
 from tests.babyz.test_nursery_inventory import backdrop
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
-                                        PICK_ACTIONS, candidate_poses, crawl_groups, frame_poses, held_motion_prefix,
+from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, GRAB_GROUPS, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
+                                        PICK_ACTIONS, candidate_poses, chair_frames, crawl_groups, frame_poses, held_motion_prefix,
                                         hold_groups, pick_groups, spin_groups, swat_groups, tickle_groups,
                                         walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
@@ -355,6 +355,21 @@ def hold_master():
 
 
 class HoldGroupTests(unittest.TestCase):
+    def test_the_grab_plays_cue_two_and_needs_each_transition_from_its_end_state(self):
+        master = hold_master()
+        master.actions[374] = Action(374, 30, 35, (0, 0, 1), (374,))
+        master.scripts[374] = script(374, ("frame", (10,)), ("cueCode1", (2,)), ("frame", (11,)))
+        for end in (3, 7, 9, 30):
+            master.actions[800 + end] = Action(800 + end, 35, end, (0, 0, 1), (800 + end,))
+            master.scripts[800 + end] = script(800 + end, ("frame", (30 + end,)))
+        groups = chair_frames([("BABY", master)], master, GRAB_GROUPS, cues=(2,))
+        self.assertEqual([(prefix, start, end) for prefix, start, end, _ in groups],
+                         [("grab-", 30, 35), ("grab-35-3-", 35, 3), ("grab-35-7-", 35, 7),
+                          ("grab-35-9-", 35, 9), ("grab-35-30-", 35, 30)])
+        self.assertEqual([(frame, mask) for frame, mask, *_ in groups[0][3]], [(10, 0), (11, 4)])
+        del master.actions[807]
+        self.assertEqual(chair_frames([("BABY", master)], master, GRAB_GROUPS, cues=(2,)), [])
+
     def test_the_held_toy_s_groups_are_the_transitions_the_played_actions_and_the_drops(self):
         master = hold_master()
         pick_scripts = pick_groups([("BABY", master)], master)[1]
@@ -471,6 +486,8 @@ class NurseryPageTests(unittest.TestCase):
                     with self.subTest(options=options, refusal=refusal), self.assertRaises(AssetError):
                         entry_pose_view(root, [], 0, 0, 0, **{**page, **options})
                     self.assertIs(read.call_args.kwargs["include_crawl"], crawl)
+                    # The extra grab frames are reserved for a saved baby the page can draw live.
+                    self.assertIs(read.call_args.kwargs["include_grab"], options == saved and refusal is None)
                     # The converter is asked about a saved appearance only, with the sections the baby is drawn from
                     # and no pose.
                     if "saved_appearance" in options:

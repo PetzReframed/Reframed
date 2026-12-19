@@ -311,6 +311,8 @@ const PLAY_PIVOTS = "0,0 0,0 0,0 0,-20 0,10";
 // original's: 53 plays 52, which plays action 36, 289 plays 288, which plays actions 58 and 602, and 65, which the
 // throw at the hand plays, plays action 1.
 const HOLD_GROUPS = {
+  "grab-": [3, "30,35"], "grab-35-3-": [1, "35,3"], "grab-35-7-": [1, "35,7"],
+  "grab-35-9-": [1, "35,9"], "grab-35-30-": [1, "35,30"],
   ...Object.fromEntries([[17, 7], [18, 7], [19, 7], [20, 7], [21, 7], [7, 9], [9, 7], [9, 12], [12, 9], [9, 14],
                          [14, 9], [7, 59], [59, 7], [7, 4], [9, 2]]
     .map(([start, end]) => [`hold-${start}-${end}-`, [1, `${start},${end}`]])),
@@ -443,6 +445,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
         nodes[prefix + "2"].dataset.cueMask = String(1 << 3);
       }
     }
+    nodes["grab-2"].dataset.cueMask = String(1 << 2);
     nodes["hold-602-1"].dataset.cueMask = String(1 << 3);
     nodes["hold-392-1"].dataset.cueMask = String(1 << 3);
   }
@@ -540,7 +543,11 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                }} : {})};
   const binding = bindBabyPicking(doc, room, () => {}, clock,
                                   () => events.push(["cue"]), () => {}, goal => events.push(["resume", goal]),
-                                  (type, detail) => events.push([type, detail]), state);
+                                  (type, detail) => {
+                                    events.push([type, detail]);
+                                    // The movable toy listener releases the hand on a successful offer.
+                                    if (type === "toy-baby-hold" && detail.offered) delete scene.dataset.heldToy;
+                                  }, state);
   let voiced = 0;
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               target: {closest: () => null}});
@@ -1276,6 +1283,64 @@ const heldPlace = baby => {
   return `translate(${x} ${y - 20})`;
 };
 
+// A ball offered just below the baby's head. The reach loops until the sixth update that starts in state 30.
+function offeredBall(stage, kind = "ball") {
+  const toy = movableToy(500, 670);
+  toy.dataset.toyKind = kind;
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, hold: true, entry: "24,24",
+                         toys: [toy], stored: {development: "0,0,0," + stage}, words: Array(200).fill(0)});
+  for (const node of Object.values(baby.nodes)) {
+    if (node.dataset?.hitBalls) Object.assign(node.dataset, {headBall: "0,-10", handBall: "0,20"});
+  }
+  baby.nodes[toy.id] = toy;
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.handTakes(toy.id);
+  baby.words.fill(300);
+  for (let i = 0; i < 30 && baby.href() !== "#reach-3-30-0"; i++) baby.update();
+  assert.equal(baby.href(), "#reach-3-30-0");
+  assert.deepEqual(baby.updates(6).at(-1), ["reach-2"]);
+  baby.words.fill(200);
+  return {baby, toy};
+}
+
+test("a saved baby takes the offered toy on ball 119 and goes from action 374 to held play", () => {
+  const {baby, toy} = offeredBall(7);
+  // A stage of 7 skips the fumble draw. The emotion uses three draws, even without a face.
+  const left = baby.words.length;
+  assert.deepEqual(baby.update(), ["grab-1"]);
+  assert.equal(left - baby.words.length, 3);
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: toy.id, offered: true}]);
+  assert.deepEqual(baby.sent("toy-fumble"), []);
+  assert.equal(baby.heldBall(), "119");
+  assert.equal(toy.getAttribute("transform"), heldPlace(baby));
+  assert.deepEqual(baby.updates(3), [["grab-2"], ["grab-35-9-0"], ["hold-36-1"]]);
+  assert.equal(baby.heldBall(), "119");
+  assert.equal(toy.getAttribute("transform"), heldPlace(baby));
+  assert.deepEqual(baby.sent("toy-baby-drop"), []);
+});
+
+test("stages 1 to 3 fumble below 50 percent and stages 4 to 6 below 20 percent", () => {
+  for (const [stage, threshold] of [[1, 50], [3, 50], [4, 20], [6, 20]]) {
+    for (const draw of [threshold - 1, threshold]) {
+      const {baby} = offeredBall(stage);
+      baby.words.unshift(draw * 4);
+      baby.update();
+      assert.equal(baby.sent("toy-fumble").length, Number(draw < threshold));
+      assert.equal(baby.sent("toy-baby-hold").length, Number(draw === threshold));
+    }
+  }
+});
+
+test("a fresh baby fumbles an ordinary toy and an offered block still needs the block goal", () => {
+  for (const [stage, kind] of [[0, "ball"], [7, "block"]]) {
+    const {baby, toy} = offeredBall(stage, kind);
+    baby.update();
+    assert.deepEqual(baby.sent("toy-fumble"), [{toy: toy.id}]);
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  }
+});
+
 test("a baby that picked its toy up keeps it, plays its metascript with it in its hands and then throws it", () => {
   const toy = movableToy(500, 690);
   const baby = holdingBaby(toy);
@@ -1649,6 +1714,21 @@ test("in every fourth update the crawl nudges each toy its paws meet to the side
   // The next three updates meet nothing.
   assert.deepEqual(baby.updates(3), [["idle-crawl-0-1"], ["idle-crawl-2-0"], ["idle-crawl-2-1"]]);
   assert.deepEqual(sent().map(list => list.length), [2, 1]);
+});
+
+test("the crawl nudges only the host of a block structure and can use a loose block", () => {
+  const base = roomToy("base", "block", 505, 620), top = roomToy("top", "block", 505, 605);
+  base.dataset.blockStructure = "host";
+  top.dataset.blockStructure = "member";
+  const loose = roomToy("loose", "block", 495, 620);
+  // A successful use on the base is independent of the nudge. The member is outside the room's toy list.
+  for (const [chance, used] of [[79, ["base", "loose"]], [80, ["loose"]]]) {
+    const baby = crawlingBaby([base, top, loose], [0, 0, chance * 4, 0]);
+    baby.updates(4);
+    assert.deepEqual(baby.sent("toy-nudge"), [{toy: "base", dx: 5, dy: 0}]);
+    assert.deepEqual(baby.sent("toy-used"), used.map(toy => ({toy, room: true})));
+    assert.deepEqual(baby.words, []);
+  }
 });
 
 test("the crawl passes over a held toy, toys whose lower half misses the box and a pillow, which cuts the box", () => {

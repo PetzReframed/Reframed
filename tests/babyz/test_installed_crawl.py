@@ -26,7 +26,7 @@ from server.petz.textures import indexed_bitmap
 from tests.babyz.test_baby_drawing import prepared_frame
 from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_live_models import COMPUTED, frames_of, live_drawings, live_form, live_frame_numbers
-from tools.babyz.entry_animation import (HOLD_TRANSITIONS, IDLE_GROUPS, chair_frames, crawl_groups, entry_animation,
+from tools.babyz.entry_animation import (GRAB_GROUPS, HOLD_TRANSITIONS, IDLE_GROUPS, chair_frames, crawl_groups, entry_animation,
                                         frame_poses, hold_groups, metascripts, pick_groups, spin_groups,
                                         swat_groups, tickle_groups, transition_action, walk_groups)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
@@ -253,6 +253,14 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual(len(appearance["ballz info"]), 120)
         self.assertEqual([[int(value) for value in re.split(r"[,\s]+", row.strip())[:4]]
                           for row in appearance["add ball"][:2]], [[119, 0, 0, 130], [119, 0, 0, 0]])
+
+    def test_a_grab_plays_action_374_and_leaves_state_35_through_its_own_transitions(self):
+        sources, master = self.sources()
+        groups = chair_frames(sources, master, GRAB_GROUPS, cues=(2,))
+        self.assertEqual([(start, end, frames[0][0], frames[-1][0]) for _, start, end, frames in groups],
+                         [(30, 35, 6124, 6134), (35, 3, 6013, 6023), (35, 7, 5938, 5969),
+                          (35, 9, 5970, 6012), (35, 30, 6038, 6048)])
+        self.assertEqual([(frame, mask) for frame, mask, *_ in groups[0][3] if mask], [(6129, 4)])
 
     def test_the_held_toy_s_actions_play_from_state_7_and_the_drops_let_go_at_cue_3(self):
         # BuildTransition takes the baby from each end state of the pick-up to state 7 and on to the states of the

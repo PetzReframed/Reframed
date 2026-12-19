@@ -423,6 +423,23 @@ function holdPage({turn = 0, hand = null, moves = true, ...options} = {}) {
     handLeft: () => hand[0] < 500,
   });
 }
+
+test("a successful offer clears the waiting goals and starts held play at priority 98", () => {
+  const view = holdPage({size: 50});
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 26, priority: 99, sprite: view.toy});
+  goals.update();
+  goals.addGoal({id: 14, priority: 75});
+  view.toy.held = true;
+  // Step 4 ends plan 29. Goal 23 draws phase 2 and plan 27 goes straight to metascript 53.
+  view.words.push(0, 200);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(goalsOf(goals), [[23, 98, 1]]);
+  assert.equal(goals.active().sprite, view.toy);
+  assert.equal(goals.active().plan.id, 27);
+  assert.deepEqual(view.calls, [["reach", view.toy], ["playScript", 53]]);
+});
+
 // The goal that plays with the toy, up to the pick-up's last step with the toy in the baby's hands.
 function pickedUp(view) {
   const goals = createGoalManager(view);
@@ -1516,6 +1533,25 @@ test("the search of an event answers a plush, the Back Yard's DistantDog and a b
   // The bubble passes every comfort check. Goal 23 still refuses it after AmIOKToDoStuff, and goal 35 draws nothing.
   assert.deepEqual(search(19, bubble, {crying: true}), [chase, ["cry", 500, undefined, undefined]]);
   assert.deepEqual(asked, ["ok", "cry", "percent", "ok", "ok", "percent", "percent", "ok", "ok", "percent"]);
+});
+
+test("event 19 draws a chase for the bunny by toy type, with no ordinary play share", () => {
+  const sprite = {type: 12, kind: 6, grabable: false, concept: 102, comforting: 100};
+  const chase = {name: "chaseSprite", weight: 500, priority: 98, sprite};
+  const search = (energy, crying = false) => {
+    const asked = [];
+    const ok = () => { asked.push("ok"); return true; };
+    const percent = () => { asked.push("percent"); return 99; };
+    const goals = searchEventGoals(19, sprite, [200, 200, 300, 300], [0, 0, 1024, 768], crying, false, null, ok,
+                                   {energy, percent});
+    // Comforting 100 lets goal 23 reach AmIOKToDoStuff before the strong container test refuses the bunny.
+    assert.deepEqual(asked, crying ? ["ok", "percent", "ok", "ok", "percent", "percent", "ok", "ok", "percent"]
+                                  : ["ok", "ok", "ok", "ok", "ok", "percent"]);
+    return goals;
+  };
+  assert.deepEqual(search(25), [chase]);
+  assert.deepEqual(search(25, true), [chase]);
+  assert.deepEqual(search(24), []);
 });
 
 test("event 19 can draw the chase and the play for a butterfly, even for a crying baby", () => {

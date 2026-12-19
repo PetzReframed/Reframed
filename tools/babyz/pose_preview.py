@@ -227,6 +227,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     entry = entry_animation(module, executable, entry_index, load_type,
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
                             include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live),
+                            # A fresh baby always fumbles. Only a saved baby can take an offer into live held play.
+                            include_grab=bool(saved_appearance) and drawn_live and reach and crawl,
                             # As the crawl, the tickle joins a pose view asked to draw live only where it draws the
                             # baby live: as prepared shapes its frames would add about fourteen times as much to the
                             # page (babyz/live-drawing.md#the-size-of-the-pages).

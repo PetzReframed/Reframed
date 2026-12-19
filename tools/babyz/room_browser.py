@@ -13,6 +13,7 @@ from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.back_yard import back_yard_scripts
 from tools.babyz.bathtub import bathtub_view
+from tools.babyz.bunny import bunny_view
 from tools.babyz.butterflies import butterfly_view
 from tools.babyz.changing_table import table_attribute
 from tools.babyz.closet import closet_scripts, closet_toys, door_closets, door_sounds, room_closets
@@ -26,7 +27,7 @@ from tools.babyz.nursery_browser import (BLOCKS, SEEDS, WINDOW_SCRIPT, HouseRoom
                                          image_source, matching_saved_appearance, play_foley, room_page, room_toys,
                                          saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
                                          script_sounds, storage_panel, window_audio)
-from tools.babyz.page_modules import BUTTERFLY_MODULE, ROOM_MODULES, inline_module
+from tools.babyz.page_modules import BUNNY_MODULE, BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view, holds_frames
 from tools.babyz.record_player import needleless_player, records_view
 from tools.babyz.room_preview import MIRRORS, ROOMS, first_fill_points, room_layers, room_module
@@ -56,6 +57,8 @@ BUBBLE_INSTRUCTIONS = " The bubble machine blows bubbles. Move the pointer over 
 # Once in a while a butterfly comes to the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies).
 BUTTERFLY_INSTRUCTIONS = (" Once in a while a butterfly comes to the window and flutters outside it."
                           " Open the window to let it land on the sill. It may even fly inside.")
+BUNNY_INSTRUCTIONS = (" A bunny may hop into the yard. Move the pointer close to it or bring the baby or the watering "
+                      "can near it and it runs away.")
 YARD_BUTTERFLY_INSTRUCTIONS = " Once in a while a butterfly flies into the yard. It can land on a toy."
 # The Back Yard plays birds and its other outdoor recordings now and then (babyz/rooms.md#the-outdoor-recordings).
 YARD_INSTRUCTIONS = (" Now and then you hear birds and other sounds around the yard, such as a dog barking far "
@@ -242,8 +245,12 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         fire_layer, fire_scripts = fireplace_view(module, colors, width, height, language)
         record_scripts += fire_scripts
     # The Back Yard plays its outdoor recordings (babyz/rooms.md#the-outdoor-recordings).
-    yard_scripts = back_yard_scripts(module, language) if room == "Back Yard" else ""
-    record_scripts += yard_scripts
+    bunny_layer = yard_scripts = ""
+    if room == "Back Yard":
+        bunny_layer, bunny_data = bunny_view(game_dir, colors, width, height)
+        toy_data += bunny_data
+        yard_scripts = back_yard_scripts(module, language, bunny=bool(bunny_layer))
+        record_scripts += yard_scripts
     # The other props and toys do not move, so they share one image above the backdrop.
     layers = [layer for layer in layers
               if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)
@@ -273,6 +280,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         *([tub_front] if tub_front else []),
         *([genie_layer] if genie_layer else []),
         *([fire_layer] if fire_layer else []),
+        *([bunny_layer] if bunny_layer else []),
         *([closets] if closets else []),
         *([toy_layer] if toy_layer else []), *([record_layer] if record_layer else []),
         entry_center_overlay(module, width, height, 0, 1, room_pose=True, play_nursery=True, room_name=room)])
@@ -343,7 +351,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += " Press the window to open or close it."
     if butterfly_layer:
         instructions += YARD_BUTTERFLY_INSTRUCTIONS if room == "Back Yard" else BUTTERFLY_INSTRUCTIONS
-    if yard_scripts:
+    if bunny_layer:
+        instructions += BUNNY_INSTRUCTIONS
+    if 'id="back-yard-audio"' in yard_scripts:
         instructions += YARD_INSTRUCTIONS
     if table:
         instructions += TABLE_INSTRUCTIONS
@@ -383,8 +393,8 @@ document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, ev
 document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
 {toy_lines}
 </script>{record_scripts}"""
-    page = room_page(f"Babyz {room}", width, main, tail,
-                     (*ROOM_MODULES, BUTTERFLY_MODULE) if butterfly_layer else ROOM_MODULES)
+    modules = (*ROOM_MODULES, BUTTERFLY_MODULE) if butterfly_layer else ROOM_MODULES
+    page = room_page(f"Babyz {room}", width, main, tail, (*modules, BUNNY_MODULE) if yard_scripts else modules)
     if hosted:
         write_hosted_nursery(page, output)
     else:

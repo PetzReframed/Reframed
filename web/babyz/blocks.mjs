@@ -146,11 +146,11 @@ function add(host, block) {
 
 // Sprite_Block_X1::Draw (VA 0x61a843). A structure's host draws all its blocks, sorted by their top and then their
 // left edge and taken from the end: the lowest row first, and in a row from the right. The page puts their layers in
-// that order. Each block of a structure carries data-block-structure.
+// that order. Only the host is a toy of the room for the baby's collisions (entry-playback.mjs).
 function tidy(scene) {
   const blocks = rooms.get(scene) ?? [];
   for (const block of blocks) {
-    if (inStructure(block)) block.body.toy.setAttribute("data-block-structure", "");
+    if (inStructure(block)) block.body.toy.setAttribute("data-block-structure", block.host ? "member" : "host");
     else block.body.toy.removeAttribute("data-block-structure");
     block.body.touch();
     if (!block.members.length) continue;
@@ -403,6 +403,16 @@ export function bindBlock(body) {
     },
     leave() {
       grab(block);
+    },
+    // A nudge can move the host without a SetUsed. FixRects then sends its members back to the room
+    // with joining and stability checks suppressed (0x6197ce-0x619912). Only the ones above the room floor fall.
+    moved() {
+      if (!block.members.length) return;
+      for (const member of block.members.splice(0)) {
+        member.host = null;
+        fall(member);
+      }
+      tidy(scene);
     },
     drop: () => drop(block),
     // Sprite_Block_X1::FixBounce (VA 0x619efe), which the default physics call at a bounce: the block takes a speed of

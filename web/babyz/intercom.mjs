@@ -1308,7 +1308,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   // The toy as the motion needs it (startMotion). The Rattle's update reads the speed and the bounce the motion tells.
   const motionBody = {
-    toy, scene, horizons, materials, cell, ledges, landsOnLedges: !pillow, width, height, elasticity, drawRect, place,
+    toy, scene, horizons, materials, cell, ledges, landsOnLedges: !pillow, width, height, elasticity, drawRect,
+    place(at) {
+      const before = lastFreePosition;
+      place(at);
+      if (stacker && before && (before[0] !== at[0] || before[1] !== at[1])) stacker.moved();
+    },
     draw, friction: () => friction, stacker: () => stacker, bounds: () => frameBounds(current),
     position: () => lastFreePosition, rest: savePosition, next: update => nextTick("motion", update),
     roll: ball ? rollFrame : undefined,
@@ -1939,6 +1944,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     blower?.reset();
     timekeeper?.drop();
     pending.clear();
+    // A successful offer clears the hand while the baby keeps the toy (0x55e902, 0x55ed30).
+    if (babyHolds) return;
     // Sprite_Seed::RunClicksDropped draws a seed's wait again (VA 0x6a8f12).
     if (sown && phase === "seed") {
       wait = seedWait(draw);
@@ -2357,14 +2364,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
   let babyHolds = false;
   const named = event => !away && event.detail?.toy === toy.id;
   toy.ownerDocument?.addEventListener?.("babyz-toy-baby-hold", event => {
-    if (!named(event) || pointer !== null) return;
+    if (!named(event) || (pointer !== null && !event.detail.offered)) return;
+    babyHolds = true;
+    if (pointer !== null) release(pointer, false);
     stacker?.leave();
     const motion = pending.get("motion");
     if (motion) {
       clock.clearTimeout(motion.id);
       pending.delete("motion");
     }
-    babyHolds = true;
   });
   toy.ownerDocument?.addEventListener?.("babyz-toy-baby-drop", event => {
     if (!named(event)) return;
@@ -2443,6 +2451,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // Sprite_Brus::SetUsed only clears the brush's holder (SetGrabbing, slot +0x290, VA 0x6970cb), and
     // Sprite_Block_X1::SetUsed moves a block only out of a structure or a bucket (VA 0x61952b). The Floor Piano's
     // plays a key, which the pages leave out, and the Medicine Bottle's is not traced.
+    if (block && room && toy.getAttribute("data-block-structure") !== null) stacker?.leave();
     if (brush || block || piano || bottle) return;
     if (pillow) return pressPillow();
     // Sprite_Bowl::SetUsed pushes no group of the bowl's filmstrip and plays foley type 1 at any speed, in a room too

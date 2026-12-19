@@ -20,12 +20,12 @@ SOUNDS = {"birds": range(259, 272), "other-birds": range(272, 277), "barks": ran
           "sprinkler": range(294, 295)}
 
 
-def back_yard_scripts(room: PeFile, language: str) -> str:
-    """The recordings, the listeners that play them, which use the page's playFoley, and the module, or nothing for a
-    room module without the list."""
+def back_yard_scripts(room: PeFile, language: str, *, bunny: bool = False) -> str:
+    """The recordings, the listeners that play them, which use the page's playFoley, and the yard module.
+    Its timer also runs the bunny on a page that has the model but no recordings."""
     sounds = sound_bank(room, room, language, SOUND_LIST, SOUNDS)
     if not sounds:
-        return ""
+        return inline_module(WEB / "back-yard.mjs") if bunny else ""
     # A browser lets a page sound only after the player's first press, which a touch makes only as it ends, so the
     # yard is quiet until the first release, and each release starts again a sound that the browser has suspended.
     # Each recording plays through two gains, one for each channel, and leaves the audio graph when it ends or stops.

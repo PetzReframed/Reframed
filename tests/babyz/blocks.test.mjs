@@ -325,6 +325,38 @@ test("a structure whose base the hand takes lets its upper block fall, which bou
   assert.equal(fallen.fallFloor, -1);
 });
 
+test("a crawl's use frees the base before its nudge moves it and tests the remaining blocks", () => {
+  const {doc, scene, run, drop, records} = room();
+  const base = drop(100, 300), top = drop(100, 270);
+  assert.deepEqual([base, top].map(toy => toy.attributes["data-block-structure"]), ["host", "member"]);
+  doc.dispatchEvent({type: "babyz-toy-nudge", detail: {toy: base.id, dx: 10, dy: 0}});
+  assert.deepEqual([inStructure(base), inStructure(top)], [true, true]);
+  doc.dispatchEvent({type: "babyz-toy-used", detail: {toy: base.id, room: true}});
+  assert.deepEqual([inStructure(base), inStructure(top)], [false, false]);
+  const fallen = roomBlocks(scene).find(({body}) => body.toy === top);
+  assert.deepEqual([fallen.fallFloor, fallen.dropped], [328, true]);
+  run(300);
+  assert.ok(place(base)[0] > 100);
+  assert.ok(place(top)[1] >= 300);
+  assert.equal("stack" in record(records, top), false);
+});
+
+test("without the use a nudged base keeps its blocks until it moves", () => {
+  const {doc, advance, run, drop, records} = room();
+  const base = drop(100, 300), middle = drop(100, 270), top = drop(100, 245);
+  doc.dispatchEvent({type: "babyz-toy-nudge", detail: {toy: base.id, dx: 10, dy: 0}});
+  assert.deepEqual([place(base), record(records, middle).stack, record(records, top).stack],
+                   [[100, 300], base.id, base.id]);
+  advance();
+  assert.ok(place(base)[0] > 100);
+  assert.deepEqual([base, middle, top].map(inStructure), [false, false, false]);
+  run(300);
+  // Without the stability check they use the room floor at 300. The middle block's bottom is already at 308.
+  assert.deepEqual(place(middle), [100, 275]);
+  assert.ok(place(top)[1] > 250);
+  for (const block of [middle, top]) assert.equal("stack" in record(records, block), false);
+});
+
 test("a block that the baby takes leaves its structure", () => {
   const {doc, records, drop} = room();
   const base = drop(100, 300), top = drop(100, 270);

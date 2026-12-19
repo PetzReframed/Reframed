@@ -349,8 +349,31 @@ function heldBall() {
   };
   // The page's babyz-toy-fumble event, which bindBabyPicking's fumble dispatches on the document.
   const fumble = id => listeners["babyz-toy-fumble"]({detail: {toy: id}});
-  return {ball, scene, sounds, advance, fumble};
+  const hold = (id, offered) => listeners["babyz-toy-baby-hold"]({detail: {toy: id, offered}});
+  const drop = id => listeners["babyz-toy-baby-drop"]({detail: {toy: id}});
+  return {ball, scene, sounds, advance, fumble, hold, drop};
 }
+
+test("a successful offer releases the pointer and the ball falls only after the baby lets go", () => {
+  const {ball, scene, sounds, advance, hold, drop} = heldBall();
+  const hand = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1,
+                clientX: 178, clientY: 110};
+  ball.pointerdown(hand);
+  hold("intercom", true);
+  hold(ball.id, false);
+  assert.equal(scene.dataset.heldToy, ball.id);
+  hold(ball.id, true);
+  assert.equal(scene.dataset.heldToy, undefined);
+  assert.equal(ball["aria-pressed"], "false");
+  ball.pointermove({...hand, clientY: 200});
+  ball.pointerup({...hand, clientY: 200});
+  advance();
+  assert.equal(ball.transform, "translate(50 20)");
+  assert.deepEqual(sounds, ["babyz-star-ball-pickup"]);
+  drop(ball.id);
+  advance();
+  assert.equal(ball.transform, "translate(50 28)");
+});
 
 test("a fumbled ball leaves the hand where the hand held it and falls from there", () => {
   const {ball, scene, sounds, advance, fumble} = heldBall();

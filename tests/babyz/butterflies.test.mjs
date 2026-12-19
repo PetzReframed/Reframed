@@ -313,6 +313,7 @@ test("event 19 follows one live sprite every 56 updates while it overlaps the sc
 // A butterfly layer as the preparer writes it in a room 1024 pixels wide: the window, the points of its sill and a
 // hidden model of each kind, whose two FlyA frames and one FlyB frame are hidden too.
 function layerDocument() {
+  Object.assign(butterflyWind, {speed: 0, angle: 0, tick: 0});
   const element = attributes => ({
     attributes, getAttribute: key => attributes[key] ?? null,
     setAttribute(key, value) { attributes[key] = String(value); },
@@ -386,7 +387,6 @@ test("only the open window moves a butterfly out from behind the glass", () => {
 });
 
 test("a butterfly of the page is a copy of its kind's model in the room's layer, shown from its first update", () => {
-  Object.assign(butterflyWind, {speed: 0, angle: 0, tick: 0});
   const {doc, layer, models, copies} = layerDocument();
   const timers = new Set();
   // Every draw of the page is 0, as in the first cases.

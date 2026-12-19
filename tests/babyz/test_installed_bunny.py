@@ -12,6 +12,9 @@ import unittest
 
 from server.petz.assets import PeFile, default_scale_specs, lnz_sections
 from server.petz.scp import Expression, ScpFile, command_table
+from server.petz.textures import indexed_bitmap
+from tools.babyz.baby_model import unpack_frame
+from tools.babyz.bunny import bunny_actions, bunny_form
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -44,8 +47,8 @@ ROUTES = {
     SPRITE_VTABLE: {0x18: 0x419810, 0x38: 0x42c660, 0x40: 0x42c6e0, 0x44: 0x641f9e, 0x7c: 0x642af6, 0x84: 0x67d47b,
                     0x98: 0x4d4997, 0xa4: 0x4da140, 0xc4: 0x4d8c29, 0x110: 0x4dbc50, 0x138: 0x42d660, 0x13c: 0x4dae26,
                     0x238: 0x40f340, 0x23c: 0x40f360, 0x240: 0x40f570, 0x294: 0x40fe40, 0x298: 0x40fe60,
-                    0x394: 0x4113d0, 0x3c8: 0x6790e7, 0x440: 0x621fbf, 0x444: 0x6228a6, 0x448: 0x622ed2,
-                    0x44c: 0x622ffb, 0x450: 0x62325e},
+                    0x2c8: 0x63ff03, 0x338: 0x419810, 0x394: 0x4113d0, 0x3c8: 0x6790e7,
+                    0x440: 0x621fbf, 0x444: 0x6228a6, 0x448: 0x622ed2, 0x44c: 0x622ffb, 0x450: 0x62325e},
     HOST_VTABLE: {0x0: 0x64029f, 0x4: 0x67ae1e, 0x8: 0x62240f},
     STATE_VTABLE: {0x4: 0x62283e, 0x10: 0x4f8034, 0x14: 0x4f7e7f},
 }
@@ -282,6 +285,11 @@ class InstalledBunnyTests(unittest.TestCase):
                          ("?InitToyExtraCode@Sprite_Bunny@@UAEX_NPAVHost@@@Z", "rand"))
         self.same(START)
         self.same(AIM)
+        # ToySprite::InitToy passes kind 6 to InitAlpoSprite, which sets adjective 0. The bunny is no flying sprite.
+        self.same([(0x6790fc, "push", "6"), (0x67910f, "call", "dword ptr [edx + 0x2c8]"),
+                   (0x63ff16, "mov", "ecx, dword ptr [ebp + 0xc]"), (0x63ff1a, "push", "0"),
+                   (0x63ff24, "call", "dword ptr [eax + 0x23c]")])
+        self.assertEqual(self.bunny_imports[0x100021a0], "?GetNonGrabbableFlyingSprite@AlpoSprite@@UAE_NXZ")
         self.assertEqual(self.exe_imports[0x6c83e0], "sprintf")
         self.assertEqual([self.text(address) for address in (0x79e93c, 0x79e944, 0x79e958, 0x79e960, 0x79e970,
                                                              0x79e978, 0x79e980)],
@@ -321,6 +329,27 @@ class InstalledBunnyTests(unittest.TestCase):
     def test_the_yard_the_glue_and_event_19(self):
         self.same(BABY)
         self.assertEqual(self.slot(BABY_VTABLE, 0x8a4), 0x531126)
+
+    def test_the_yard_converts_the_bunnys_actions_and_their_transitions(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        colors = indexed_bitmap(PeFile(Path(GAME_DIR) / YARD).get("BMP", "BACKYARD"))[3]
+        script = ScpFile(module.get("SCP", "BUNNY"), command_table(self.exe.data))
+        form = bunny_form(module, colors, bunny_actions(script))
+        self.assertEqual((form["start"], form["glue"], form["belly"], form["head"]["neck"]), (79, 6, 2, 36))
+        self.assertEqual((len(form["balls"]), len(form["lines"]), len(form["frames"])), (94, 45, 394))
+        self.assertEqual(form["scripts"]["2"], [list(range(9, 22))])
+        self.assertEqual(form["scripts"]["69"], [list(range(328, 335))])
+        self.assertEqual(len(form["scripts"]["43"]), 3)
+        self.assertIn([68, 40, 189], form["transitions"])
+        self.assertEqual(form["scripts"]["42"][0][0], ["setFudgerRate2", 3, 2000])
+        self.assertTrue(form["drawLinesBeforeBalls"] and form["outline"])
+        self.assertEqual([row["outline"] for row in form["lines"][:4]], [-1, -1, -1, 0])
+        self.same([(0x4c169e, "cmp", "dword ptr [ebp - 4], -2"),
+                   (0x4c16a7, "cmp", "dword ptr [edx + 0x18], -1"),
+                   (0x4c16b0, "cmp", "dword ptr [eax + 0x1c], -1")])
+        for first, last, expected in ((9, 21, 723), (328, 334, 814)):
+            depth = [unpack_frame(form["frames"][str(frame)]["frame"], 67)[6][2] for frame in (first, last)]
+            self.assertEqual(depth[0] - depth[1], expected)
 
     def test_the_bunny_parts(self):
         rez = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")

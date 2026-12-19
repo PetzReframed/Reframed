@@ -25,12 +25,14 @@ LIVE_MODULE = WEB / "babyz/live-models.mjs"
 # The entries of a playable room's import map: the renaming form, the storage controls, the Back Up and Restore
 # that the controls load at their first use, the closets and the live drawing.
 ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs", CLOSET_MODULE, LIVE_MODULE)
-# The butterflies at the Attic's window, which import the bubbles' random walks
+# The Back Yard's bunny imports the live drawing used by the baby (babyz/toys.md#the-bunny).
+BUNNY_MODULE = WEB / "babyz/bunny.mjs"
+# The butterflies in the Attic and Back Yard import the bubbles' random walks
 # (babyz/toys.md#the-flowers-and-the-butterflies).
 BUTTERFLY_MODULE = WEB / "babyz/butterflies.mjs"
-# The house page's map adds the travel between its rooms (babyz/travel.md) and the Attic's butterflies.
+# The house page's map adds travel between its rooms (babyz/travel.md), the butterflies and the bunny.
 HOUSE_MODULE = WEB / "babyz/house-travel.mjs"
-HOUSE_MODULES = (*ROOM_MODULES, HOUSE_MODULE, BUTTERFLY_MODULE)
+HOUSE_MODULES = (*ROOM_MODULES, HOUSE_MODULE, BUTTERFLY_MODULE, BUNNY_MODULE)
 
 
 def bare_name(path: Path, root: Path = WEB) -> str:

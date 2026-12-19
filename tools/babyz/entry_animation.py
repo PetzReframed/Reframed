@@ -130,6 +130,10 @@ PLANNER_STATES = (3, 24)
 # 24. After a fumble the next goal pushes its action behind transition 373 from the reach state 30.
 REACH_GROUPS = (("reach-24-3-", None, 24, 3), ("reach-3-30-", None, 3, 30), ("reach-", 372, 30, 30),
                 ("reach-30-3-", None, 30, 3))
+# A successful grasp resets the reach and pushes action 374 (0x55e902-0x55e967). Its end state has its own
+# transitions to sitting, the held toy's actions and another reach.
+GRAB_GROUPS = (("grab-", 374, 30, 35), ("grab-35-3-", None, 35, 3), ("grab-35-7-", None, 35, 7),
+               ("grab-35-9-", None, 35, 9), ("grab-35-30-", None, 35, 30))
 # The idle goal's metascript 10 plays action 11, then action 9, whose scripts look with actions 11 and 12 and sit the
 # baby in state 24, 2 or 4 with action 2, 1 or 3, or crawl with action 15 (babyz/autonomous-play.md#metascripts). The
 # page holds those sitting actions as groups, with the transitions BuildTransition takes between states 2, 3, 4 and 24
@@ -143,7 +147,7 @@ METASCRIPTS = (10, 9, 11, 12)
 METASCRIPT_COMMANDS = ("cueCode1", "playAction2", "playActionStore2", "playActionRecall2", "startBlockLoop1",
                        "startBlockChance1", "startBlockElse0", "endBlock0", "lookAtUser0", "lookForward0",
                        "lookAtRandomPtEyes0", "lookAtRandomPt0", "lookAtUserEarCock0", "lookAtLocationEyes2",
-                       "setFudgerTarget2", "playVocalAction2", "playLayeredVocalAction3",
+                       "setFudgerTarget2", "setFudgerRate2", "playVocalAction2", "playLayeredVocalAction3",
                        "playLayeredAction3")
 # The entry's follow-up by entry action (InitBabySprite, VA 0x58606c-0x586189) and action 66, the vocal metascript the
 # follow-ups play (babyz/autonomous-play.md#fresh-entry).
@@ -949,7 +953,8 @@ def follow_up_groups(sources, master, follow_up):
 def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_type: int,
                     *, pose_variant: int | None = None, include_held: bool = False, include_chair: bool = False,
                     include_crib: bool = False, include_reach: bool = False, include_table: bool = False,
-                    include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False) -> dict:
+                    include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False,
+                    include_grab: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1283,6 +1288,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                     sitting.update(hold_actions)
                                                     candidate["scripts"]["hold"] = {"drop": drops}
                                                     idle = idle + holds
+                                                    if include_grab:
+                                                        idle += chair_frames(sources, master, GRAB_GROUPS, cues=(2,))
                                             swats, swat_scripts = swat_groups(sources, master)
                                             if swats:
                                                 candidate["scripts"]["swat"] = swat_scripts

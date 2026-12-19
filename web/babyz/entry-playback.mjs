@@ -270,6 +270,7 @@ export function runMetascript(program, scripts, stored, rand15, voice, eyes) {
       if (command === "cueCode1" && values[0] === 23) eyes?.ask("normal");
       else if (command === "cueCode1") eyes?.cue?.(values[0]);
       else if (command === "setFudgerTarget2") aimFudgerOf(eyes, ...values);
+      else if (command === "setFudgerRate2") eyes?.rate?.(...values);
     }
   }
   return null;
@@ -378,19 +379,20 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // A plush sends event 13 about itself with its own sound, the Back Yard's dog event 13 about the DistantDog, whose
   // adjective 0 is 5 (web/babyz/back-yard.mjs), and a bubble event 5 as the Bubble Machine makes it and event 19
   // while it lies inside the shell's rectangle (web/babyz/bubbles.mjs, babyz/autonomous-play.md#bubbles-and-the-baby).
-  // A butterfly likewise sends event 19 (web/babyz/butterflies.mjs, Flowers.toy VA 0x10001d67).
+  // A butterfly (Flowers.toy 0x10001d67) and the Back Yard's bunny (0x6227f7) also send event 19.
   // Of the filters that answer context 0, in registry order, these make draws or answer, and the others refuse such a
   // sprite without a draw. The filters of goals 4, 20, 22 and 27 first test the shell's byte 0x2b and its field 0x30,
   // which the page takes as clear and set, as executePlay takes the field. `ok` runs AmIOKToDoStuff (slot +0x8c8,
   // VA 0x560933) with its draws and answers whether all its tests pass. `playing` says whether the active goal is goal
   // 22, `energy` and `fullness` are brain values 0 and 1, and `percent` draws (rand() >> 2) % 100.
   // FilterCryingForIt (VA 0x551748) asks IsThisSpriteComforting (0x52fc6e) afresh for each goal. A plush has
-  // Comforting 50, a bubble or butterfly 100 and the other sprites -1, clamped to 0. Below fullness 30 a second draw
+  // Comforting 50, a bubble, butterfly or bunny 100 and the others -1, clamped to 0. Below fullness 30 a second draw
   // follows even if the first passed, except that food always comforts below 10 (0x52fcdd-0x52fd70). Only the
   // Milk Bottle has Edible 1 (module VA 0x100011db) and also passes a cry for its concept (0x5518fa). The page
   // has no favorites (babyz/autonomous-play.md#other-events).
   const milk = event === 20 && Boolean(sprite.dataset?.nippleBall);
-  const comfort = sprite.type === 23 || sprite.type === 13 ? 50 : sprite.type === 10 || sprite.type === 5 ? 100 : 0;
+  const comfort = sprite.comforting ??
+    (sprite.type === 23 || sprite.type === 13 ? 50 : sprite.type === 10 || sprite.type === 5 ? 100 : 0);
   function passesComfort() {
     if (!crying) return true;
     const comforted = percent() < comfort;
@@ -404,7 +406,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // BabyGoalChaseSprite (4) refuses a prop or a fixture before AmIOKToDoStuff (0x5438e1-0x543953), and after it a baby
   // whose tests fail or whose energy lies below 25 (GetBabyBiorhythm2(0), slot +0x84c, 0x543977-0x543980). It answers
   // a sprite of toy type 12, of Mouselike, adjective 37, above 50 or of Flies, adjective 35, above 0
-  // (0x5439df-0x543a57), a bubble or butterfly, at priority 98 with 500 (0x543c3b-0x543c41).
+  // (0x5439df-0x543a57), so the bunny, a bubble or a butterfly, at priority 98 with 500 (0x543c3b-0x543c41).
   if (!prop && ok() && energy >= 25 && (sprite.type === 12 || sprite.mouselike > 50 || sprite.flies > 0)) {
     found.push({name: "chaseSprite", weight: 500, priority: 98, sprite});
   }
@@ -435,8 +437,8 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // a crying baby that it fails to comfort (0x549fb6). It then rules out a failed test of AmIOKToDoStuff (0x54a191),
   // a prop or fixture (0x54a1f7-0x54a22a) and a sprite in a strong container (IsSpriteInStrongContainer1, slot +0x464,
   // 0x54a3b5). That routine answers yes for a sprite that the hand cannot take (GetGrabable, slot +0x294) and whose
-  // GetNonGrabbableFlyingSprite, slot +0x338, answers no (0x5d66ce-0x5d66f2, 0x5d6868). A bubble answers no
-  // (0x419810) and a butterfly yes (Flowers.toy 0x10001350). Otherwise the goal answers at priority 25
+  // GetNonGrabbableFlyingSprite, slot +0x338, answers no (0x5d66ce-0x5d66f2, 0x5d6868). Bubbles and bunnies answer no
+  // (0x419810) and butterflies yes (Flowers.toy 0x10001350). Otherwise the goal answers at priority 25
   // with the weight of a baby whose attitudes all lie at the middle value, 52 (0x54a664), and events 4, 5, 6 and 21
   // whose second sprite is not the cursor at priority 75. It answers event 20, whose second sprite is the
   // cursor, at priority 98 with half that weight, 26 (0x54a640-0x54a690, 0.5 at VA 0x6cae98 multiplied at 0x54ac14).
@@ -856,7 +858,7 @@ const PLANS = {
     else if (plan.step === 8) goals.planSuccess();
     else if (plan.step % 4 === 1) {
       // After 15 seconds a draw on every 14th update can end the chase. The remaining draw is for a
-      // word about a concept above 30 (0x569a99-0x569b98). A bubble has none. Even for a butterfly (101),
+      // word about a concept above 30 (0x569a99-0x569b98). A bubble has none. For a butterfly (101) or bunny (102),
       // IsUnsureWordStrength always answers yes at stage 0 of skill 1 (0x43576d-0x435796).
       if (plan.seconds >= 15 && page.frames() % 14 === 0 && percent(page) < 5) goals.planSuccess();
       else percent(page);
@@ -970,6 +972,9 @@ const PLANS = {
         page.feel?.(2, 25, {seconds, about: goal.sprite});
       }
       if (page.reachFails(goal.sprite, plan.seconds)) goals.planFailure();
+    } else if (plan.step === 4) {
+      // A completed grab takes step 4, HandleRewarded then PlanSuccess (0x573817-0x57387a). The reward is not played.
+      goals.planSuccess();
     }
   },
   // BabyPlanSuckleSprite (0x5762d3, jump table at 0x576ba5, babyz/illness.md#the-medicine-on-the-pages), the plan of
@@ -1250,6 +1255,12 @@ export function createGoalManager(page) {
     if (goal.id === 23) executePlay(goal);
     if (goal.id === 37) executeThrow(goal);
     if (!(goal.id in PLAN_OF)) return;
+    if (goal.id === 26 && goal.status === 3) {
+      // BabyGoalReactToCursorHeldSprite clears the goals behind it and adds goal 23 with the toy at priority 98
+      // (0x54c168-0x54c180, 0x54c39b-0x54c3e5). The page leaves blocks, which would need goal 21, out of the grab.
+      deleteAll(0);
+      addGoal({id: 23, priority: 98, sprite: goal.sprite});
+    }
     if (goal.status === 3 || goal.status === 4) goal.status = 5;
     if (goal.status !== 0) return;
     // BabyGoalReactToMusic::Execute leaves the byte clear (0x54ca89-0x54cabe), and BabyGoalSuckleSprite::Execute sets
@@ -1665,6 +1676,7 @@ const BOTTLE_CONCEPT = 108;
 // 61 (babyz/autonomous-play.md#reacting-to-music).
 const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-", "crib-23-49-", "crib-49-23-",
                      "crib-27-50-", "crib-50-27-", "crib-4-3-", "reach-24-3-", "reach-3-30-", "reach-30-3-",
+                     "grab-35-3-", "grab-35-7-", "grab-35-9-", "grab-35-30-",
                      "idle-3-2-", "idle-2-3-", "idle-3-4-", "idle-4-3-", "idle-2-4-", "idle-4-2-", "follow-3-13-",
                      "follow-13-3-", "follow-2-10-", "follow-10-2-", "follow-2-29-", "follow-29-2-", "table-27-58-",
                      "table-58-27-", "table-27-41-", "table-41-27-", "cry-71-3-", "idle-4-5-", "idle-5-4-",
@@ -2369,7 +2381,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The reaction to music (PLANS[7], babyz/autonomous-play.md#reacting-to-music): LocomoteToSprite1 with the Record
     // Player after ResetLocomoteVariables0 and a reach of 200, which goes to its drawn rectangle as to a toy's, the
     // energy, brain value 0, and its SetVal. Its WaitAndWatchSprite2 is the throw's (watch).
-    // The chase uses the same walk with the flying sprite's current rectangle and a shorter reach.
+    // The chase uses the same walk with the moving sprite's current rectangle and a shorter reach.
     goToSprite: (sprite, options = {reach: 200, tolerance: 128}) =>
       locomoteToSprite(null, {area: 1, sit: false, point: drawPoint(sprite.rect), sprite, ...options}),
     energy: () => energy(),
@@ -2460,8 +2472,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (web/babyz/intercom.mjs), and the page searches their events where it plays the music's goal 22. Their second
     // sprite is the cursor, and the page leaves out GotPlayedWith and EventMusicalInstrument (slot +0x8bc,
     // 0x530f3d-0x530f76), which counts the events from the hand for the jam (babyz/autonomous-play.md#playing-music).
-    // A plush, the Back Yard's DistantDog, bubbles and butterflies also send events that search context 0
-    // (web/babyz/intercom.mjs, back-yard.mjs, bubbles.mjs and butterflies.mjs). EventList::PushEvent lists an event
+    // A plush, the Back Yard's DistantDog and bunny, bubbles and butterflies also send events that search
+    // context 0 (babyz/autonomous-play.md#other-events). EventList::PushEvent lists an event
     // only for a character whose host is an Area (VA 0x5a39ac-0x5a39d9), so the page searches theirs for a baby on the
     // floor, where it draws the walk live that the play with a plush needs (babyz/autonomous-play.md#other-events).
     const here = sprite?.type === 47 ? dances : sprite?.noisy > 0 ? playsMusic : walksLive && seat?.state === "floor";
@@ -5308,7 +5320,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const done = popFloor();
     if (done === null) return;
     if (seat.script === 30) reach.inReach = true;
-    if (done) {
+    if (done && seat.script === 35) {
+      // Action 374 has reached the grab's end state (0x55f112-0x55f132).
+      seat.reach = null;
+      goals.setPlanStepStatus(3);
+    } else if (done) {
       push("reach-");
       popFloor();
     }
@@ -5325,7 +5341,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // pixels away from draw point to draw point (GetDistanceToSprite1, 0x5737b7), and for one that neither the hand nor
     // the baby holds (0x573b4f-0x573bcb). Adjective 35 would exempt a toy from the last two, and every toy of the first
     // fills has -1.
-    if (scene.dataset?.heldToy !== toy.id || seconds > 10) return true;
+    if (seconds > 10 || (scene.dataset?.heldToy !== toy.id && carried !== toy)) return true;
     const [bx, by] = drawPoint(drawRect());
     const [tx, ty] = drawPoint(heldRect(toy));
     return Math.round(Math.hypot(tx - bx, ty - by)) > 400;
@@ -5507,6 +5523,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.values(hold.drop.groups).every(liveGroup) &&
     ["hold-17-7-", "hold-18-7-", "hold-19-7-", "hold-20-7-", "hold-21-7-", "hold-7-9-", "hold-9-7-", "hold-9-12-",
      "hold-12-9-", "hold-9-14-", "hold-14-9-", "hold-7-59-", "hold-59-7-", "hold-7-4-", "hold-9-2-"].every(liveGroup);
+  const grabsLive = holdsLive && ["grab-", "grab-35-3-", "grab-35-7-", "grab-35-9-", "grab-35-30-"].every(liveGroup);
+  function fumblesOffer(toy) {
+    // ShouldWeFumbleGrasp (0x44a0c8) reads skill 3. Keep the fresh baby's fumble when the page lacks the grab
+    // or the following play, including the block's goal 21.
+    if (!grabsLive || toy.dataset.toyKind === "block") return true;
+    const stage = baby.development[3];
+    if (stage === 0) return true;
+    if (stage <= 3) return percentChance(50);
+    return stage <= 6 && percentChance(20);
+  }
   function projectPoint(angle, length) {
     // ProjectPoint (VA 0x4f8da1) of the origin: x back by the angle's sine and y on by its cosine, each from a table
     // in 256ths, times the length, divided by 256 toward zero. The angle counts 256ths of a turn.
@@ -5686,7 +5712,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 5)) and enters state 31, whose entry pushes that action (0x52d74c-0x52d763, 0x539739), and the state ends the
     // plan's step with status 3 when the action has played (playScript). For the cursor the baby looks at the player
     // instead at a percentChance(90) (0x52d58a-0x52d5b3), and the pages' plans watch toys and the Record Player alone.
-    // The Record Player and the flying sprites carry their own draw rectangles.
+    // The Record Player and the sprites the baby chases carry their own draw rectangles.
     if (sprite.rect) {
       lookAtTarget({sprite});
       playScript(action, drawPoint(sprite.rect));
@@ -5864,19 +5890,28 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     // State 40 counts the updates it starts in the reach state 30 once the reach has begun, and from the sixth tests
-    // the hand (0x55e793-0x55e869). ShouldWeFumbleGrasp answers yes without a draw at development stage 0, which the
-    // page's baby has (0x44a0c8). The baby attaches the toy at ball 119 and lets it go at once with
-    // DetachSprites(-1, 666), the hand lets go of it, and the plan step's status 4, which SetPlanStepStatus hands to
-    // UpdateGoals at once (0x5ac31f), fails plan 29 and goal 26. Its failure status 4 becomes 5 (0x54c5d2), UpdateGoals
-    // deletes it and draws the next goal, whose state pops in its entry, and state 40 returns without a pop of its own
-    // (0x55e8a6-0x55edb0).
-    if (reach.inReach && seat.script === 30 && ++reach.count >= 6 && handInToy(reach.toy)) {
+    // the hand (0x55e793-0x55e869). A fumble attaches the toy at ball 119 and lets it go at once with
+    // DetachSprites(-1, 666). Status 4 fails plan 29 and goal 26 and the state returns without a pop of its own.
+    if (!reach.grabbed && reach.inReach && seat.script === 30 && ++reach.count >= 6 && handInToy(reach.toy)) {
       // The grab sets byte 0x51e5 (VA 0x55ec98), which keeps the baby from being tickled from then on
       // (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
       baby.tickleLock = true;
-      onFeeding?.("toy-fumble", {toy: reach.toy.id});
-      goals.setPlanStepStatus(4);
-      return;
+      if (fumblesOffer(reach.toy)) {
+        onFeeding?.("toy-fumble", {toy: reach.toy.id});
+        goals.setPlanStepStatus(4);
+        return;
+      }
+      // A take keeps the toy on ball 119, clears the reach with ResetStack(2, 5) and pushes action 374
+      // (0x55e902-0x55e967). Cue 2 attaches it again at ball 121, at the same point. For an ordinary offer
+      // the baby draws the duration and strength of emotion 0 about the toy (0x55ea2a-0x55eaf3).
+      reach.grabbed = true;
+      carry(reach.toy);
+      onFeeding?.("toy-baby-hold", {toy: reach.toy.id, offered: true});
+      seat.queue.length = 0;
+      seat.neutral = 30;
+      push("grab-");
+      const seconds = aWhile();
+      feel(0, rand2(25, 75, random), {seconds, about: reach.toy});
     }
     reachPop(reach);
   }
@@ -6475,12 +6510,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (GetAngleBetweenSprites2, slot +0x424) is below 1, and plus rand2(40, 64) otherwise, with a length of
     // rand2(5, 15) (ProjectPoint, VA 0x4f8da1). The baby then uses a toy that GetBumpuseable answers true for, every
     // toy of the pages, at percentChance(80) (slots +0x228 and +0x354, VA 0x55a113-0x55a175). The movable toy module
-    // moves and uses the toy that the events name (web/babyz/intercom.mjs). The page leaves out the blocks, whose
-    // structures web/babyz/blocks.mjs keeps: the original passes over them while the baby plays with blocks (goal 21
-    // or state 8), and otherwise nudges a block only while it carries a structure (Sprite_Block_X1::GetBumpable,
-    // VA 0x554e10) and uses any block it meets, which takes the block out of its structure (Sprite_Block_X1::SetUsed,
-    // VA 0x61952b). It also leaves out the sprite that the held state keeps at field 0x47b8 (BabyStateHeld::Execute,
-    // VA 0x539c4c).
+    // moves and uses the toy that the events name (web/babyz/intercom.mjs). The original skips blocks while the
+    // baby plays with them (goal 21 or state 8, 0x559696-0x5596a9). Only a block hosting others can be nudged
+    // (GetBumpable, 0x554e10). A separate SetUsed releases it from the structure (0x61952b).
+    // The page leaves out the sprite that the held state keeps at field 0x47b8 (BabyStateHeld::Execute, 0x539c4c).
     if (baby.ticks % 4 || !horizonPush) return;
     const data = doc.getElementById(shownId()).dataset;
     if (!data.paws) return;
@@ -6490,9 +6523,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [left, right, bottom] = [Math.min(...xs), Math.max(...xs), Math.max(...ys)];
     let top = Math.min(...ys);
     const at = drawPoint(drawRect());
-    for (const toy of shownToys()) {
+    // GetAllToys lists the room's toys before any collision. A member freed as its base moves waits for
+    // the next pass, even if the room draws it after the base (0x559670, 0x559cc3-0x559d20).
+    for (const toy of shownToys().filter(toy => toy.dataset.blockStructure !== "member")) {
       const kind = toy.dataset.toyKind;
-      if (kind === "block" || DODGEABLE.has(kind) || toy === locomotionTarget || toy === interactorToy ||
+      if ((kind === "block" && goals.active().id === 21) || DODGEABLE.has(kind) ||
+          toy === locomotionTarget || toy === interactorToy ||
           toy === carried || scene.dataset?.heldToy === toy.id || toy.dataset.chairSlot !== undefined ||
           !measurable(toy)) continue;
       const rect = heldRect(toy);
@@ -6501,7 +6537,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const middle = rect[1] + Math.trunc((rect[3] - rect[1]) / 2);
       if (!(left < rect[2] && top < rect[3] && rect[0] < right && middle < bottom) ||
           (TOY_TYPES[kind] === 40 && seat.locomote?.state !== 33)) continue;
-      if (!rootedToy(toy) && !UNBUMPABLE.has(kind)) {
+      if (!rootedToy(toy) && !UNBUMPABLE.has(kind) && (kind !== "block" || toy.dataset.blockStructure === "host")) {
         const angle = pointAngle(drawPoint(rect), at);
         const side = normalizeTurn(turn - (angle === 0x7fff ? 0 : angle)) < 1 ? rand2(-64, -40, random)
           : rand2(40, 64, random);
@@ -7250,6 +7286,11 @@ export function bindGazeControl(control, irises) {
 }
 
 export function bindEntryPlayback(doc, clock = globalThis) {
+  // The Back Yard runs the bunny's own queue on these same routines. Share only the functions, once, before the
+  // yard binds. Importing a second copy of this inline module would also bind a second baby to the room.
+  if (doc.getElementById?.("yard-bunny-model")) doc.addEventListener("babyz-script-player", event => {
+    Object.assign(event.detail, {runMetascript, transitionPath, pointAngle, aimFudger});
+  }, {once: true});
   const frames = doc.querySelectorAll("#baby-pose g[data-frame]");
   if (!frames.length) return;
   const slider = doc.getElementById("pose-frame");
