@@ -466,6 +466,53 @@ class InstalledCribTests(unittest.TestCase):
         # The cursor divides difftime's seconds by the 60.0 at 0x6c8b40.
         self.assertEqual(struct.unpack("<d", self.code(0x6c8b40, 8))[0], 60.0)
 
+    def test_startup_clears_the_crib_status_and_sleep_needs_a_sleeping_state(self):
+        # InitBabySprite clears the same field that state 26 takes from the cursor on a return.
+        self.assertEqual(self.code(0x583f02, 10).hex(), "c7802c52000000000000")
+        self.assertEqual(self.code(0x5c81ed, 6).hex(), "89812c520000")
+        # AreWeAsleep also requires state 26 or 43 and the asleep byte at +0x760c.
+        self.assertEqual(self.exports["?AreWeAsleep@BabySprite@@UBE_NXZ"], 0x58e202)
+        self.assertEqual(self.code(0x58e20e, 51).hex(),
+                         "83b8b44500001a750f8b4dfc33d28a910c76000085d275248b45fc83b8b44500002b750f"
+                         "8b4dfc33d28a910c76000085d27509")
+
+    def test_sleep_with_a_toy_requires_softness_and_adds_a_third_of_the_attitude_match(self):
+        # No strong container. IFeelOKAbout must pass and IFeelFinickyAbout must fail.
+        # The latter tests whether trait 5 is above 50. The second sprite must be empty.
+        for at, expected in (
+            (0x54d093, "ff906404000025ff00000085c0740733c0e953060000"),
+            (0x54d0c4, "ff92d008000025ff00000085c0742a"), (0x54d0ee, "ff92d408000025ff00000085c0740733c0e9f8050000"),
+            (0x560ac1, "ff92fc04000033c983f8320f9fc1"),
+            (0x54d373, "3b0d108c7c000f94c281e2ff00000085d20f8486020000"),
+            # MatchAttitude compares DataValue(100, 100) with DataValue(attitude, 0).
+            # The match is 100 minus the truncated absolute difference times 100 over 101.
+            (0x54d1f0, "6a646a648d8d78ffffffe8d24d0900"),
+            (0x54d236, "ff90f00300008bc8e83b9206008985f8feffff8b8df8feffff894dd8"),
+            (0x5b649c, "6a008b450c508b4dcce894eaffff508d4dd4e81ebb0200"),
+            (0x5e224e, "2bf056e8a62d0d0083c4046bc0648b4de88b55ec8d4c0a0199f7f9ba640000002bd08955fc"),
+            (0x54d6c6, "8b45d899be03000000f7fe"), (0x54d6ee, "db85dcfeffffdc4de4e8e8781600"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.code(at, len(expected) // 2), bytes.fromhex(expected))
+        # Each module sets adjective 23 to the base plus (rand() >> 2) % 11, always at least 75.
+        dolls = ("Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll")
+        for names, address, base in ((dolls, 0x1258, 90), (("White Pillow", "Blue Pillow"), 0x1378, 90),
+                                     (("Sponge",), 0x12f8, 80), (("Rag",), 0x13b7, 80), (("Towel",), 0x13b8, 80)):
+            for name in names:
+                with self.subTest(toy=name):
+                    toy = PeFile(GAME / "Resource/Toyz" / (name + ".toy"))
+                    offset = toy.rva_offset(address, 25)
+                    self.assertEqual(toy.data[offset:offset + 25].hex(),
+                                     f"c1f80299b90b000000f7f98bce83c2{base:02x}526a17ff933c020000")
+        # The large bear has twelve SetAdjValue calls in this block. Its push ecx is
+        # adjective 11, the divisor, and none of the remaining calls pushes 23.
+        bear = PeFile(GAME / "Resource/Toyz/Big Teddy Bear.toy")
+        offset = bear.rva_offset(0x1150, 0x123a - 0x1150)
+        setters = bear.data[offset:offset + 0x123a - 0x1150]
+        self.assertEqual(setters.count(bytes.fromhex("3c020000")), 12)
+        self.assertIn(bytes.fromhex("b90b000000f7f983c25a52518bceff933c020000"), setters)
+        self.assertNotIn(bytes.fromhex("6a17"), setters)
+
     def test_the_biorhythm_search_can_put_a_tired_baby_to_sleep_without_a_lift(self):
         goal = "?Filter@BabyGoalSleep@@UAEHAAVCharacterSprite@@W4GoalSearchContext@@W4EventName@@"
         self.assertEqual(self.exports[goal + "AAHAAV?$XTSmartPtr@PAVAlpoSprite@@@@4333@Z"], 0x54cdad)

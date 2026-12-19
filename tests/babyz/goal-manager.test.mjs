@@ -605,6 +605,28 @@ test("the cursor halves play weight on pickup and release and a throw raises pri
   assert.deepEqual(search(5, ball, {fromHand: false}), [["playWithSprite", 75, 52]]);
 });
 
+test("looking at a soft toy adds sleep after ordinary play, while a toy in the hand cannot", () => {
+  const sprite = {dataset: {toyKind: "blue-pillow"}};
+  const answers = (energy, options) => searchEventGoals(21, sprite, [100, 100, 300, 300], [0, 0, 1024, 768],
+    false, false, null, () => true, {afterLook: true, energy, ...options});
+  const play = {name: "playWithSprite", weight: 52, priority: 75, sprite};
+  assert.deepEqual(answers(9), [play, {name: "sleep", weight: 420, priority: 99, sprite}]);
+  assert.deepEqual(answers(30), [play]);
+  assert.deepEqual(answers(9, {canSleep: false}), [play]);
+  for (const options of [{afterLook: false}, {inHand: true}, {fromHand: true}]) {
+    assert.equal(answers(9, options).some(goal => goal.name === "sleep"), false);
+  }
+  for (const kind of ["white-pillow", "teddy-bear", "panda-bear", "clown-doll", "pink-rag-doll", "brown-rag-doll",
+                      "sponge", "rag", "towel"]) {
+    sprite.dataset.toyKind = kind;
+    assert.deepEqual(answers(10), [play, {name: "sleep", weight: 42, priority: 75, sprite}], kind);
+  }
+  for (const kind of ["big-teddy-bear", "dogz-plush", "catz-plush", "blue-brush"]) {
+    sprite.dataset.toyKind = kind;
+    assert.deepEqual(answers(9), [play], kind);
+  }
+});
+
 test("looking around can suggest playing an instrument but cannot start reading an untouched book", () => {
   const search = sprite => searchEventGoals(21, sprite, [200, 200, 300, 300], [0, 0, 1024, 768],
                                              false, false, null, () => true, {afterLook: true});

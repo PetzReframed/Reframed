@@ -379,9 +379,7 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
   if (poop && inside) found.push({name: "poop", weight: 500});
   // BabyGoalSleep::Filter in the biorhythm search (0x54ce39, 0x54d617-0x54d6f7). Both sprites
   // are empty, so there is no attitude or Soft test. As in toy play the page takes shell +0x30 as set.
-  if (inset && sleepEnergy !== null && sleepEnergy < 30) {
-    found.push({name: "sleep", weight: sleepEnergy < 10 ? 250 : 25, priority: sleepEnergy < 10 ? 99 : 75});
-  }
+  if (inset && sleepEnergy !== null && sleepEnergy < 30) found.push(sleepGoal(sleepEnergy));
   return found;
 }
 
@@ -397,12 +395,21 @@ function spriteComforts(sprite, fullness, percent, edible = false) {
   return comforted || hungry;
 }
 
+// Soft, adjective 23, is 90 to 100 for the pillows and five smaller dolls, 80 to 90 for the
+// three washing toys (babyz/sleep.md#sleeping-on-the-floor). Big Teddy Bear does not set it.
+const SOFT_TOYS = new Set(["white-pillow", "blue-pillow", "teddy-bear", "panda-bear", "clown-doll",
+                           "pink-rag-doll", "brown-rag-doll", "rag", "sponge", "towel"]);
+function sleepGoal(energy, weight = 25) {
+  // Below energy 10 the factor of ten applies after adding the attitude match (0x54d644, 0x54d6ee).
+  return {name: "sleep", weight: energy < 10 ? 10 * weight : weight, priority: energy < 10 ? 99 : 75};
+}
+
 export function searchEventGoals(event, sprite, rect, shell, crying = false, poop = false, cry = null,
                                  ok = () => true, {playing = false, energy = 100, fullness = 50, cryConcept = -1,
                                                    favoriteFood = -1, favoriteFoods = [], favoriteToys = [],
                                                    eating = false, activeTarget = null, inHand = false,
                                                    building = false, playingWithBlock = false, afterLook = false,
-                                                   fromHand = false, percent = () => 0} = {}) {
+                                                   fromHand = false, canSleep = true, percent = () => 0} = {}) {
   // The search of context 0 that BabySprite::HandleEvents makes for each event a sprite sends to the baby
   // (SearchAndAddGoal(0, event, sprite, second sprite), slot +0x3c of the goal manager, VA 0x531036-0x531062,
   // babyz/autonomous-play.md#reacting-to-music). The page sends the events of the Record Player, 17 as its song starts
@@ -520,9 +527,12 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   if (!prop && ok() && (event === 13 || event === 17) && sprite.type === 47) {
     found.push({name: "reactToMusic", weight: 500, sprite});
   }
-  // BabyGoalSleep (32) refuses the page's sprites without a draw: a prop or a fixture (0x54cf2d-0x54cf60), a sprite in
-  // a strong container (0x54d093) and one whose Soft, adjective 23, lies below 75 (0x54d324-0x54d33a), as the player's
-  // 10 and a plush's 55 to 65 do.
+  // BabyGoalSleep (32) needs Soft at least 75 and an empty second sprite (0x54d324-0x54d384),
+  // as in event 21 after looking around. As for the instrument, the neutral match adds 51 / 3.
+  if (canSleep && afterLook && event === 21 && !cursor && !inHand && !prop && !strong && inset && energy < 30) {
+    const toy = sprite.toy ?? sprite;
+    if (SOFT_TOYS.has(toy.dataset?.toyKind)) found.push({...sleepGoal(energy, 25 + 17), sprite: toy});
+  }
   // BabyGoalSuckleSprite (34) answers only event 20, which the glance sends about the sprite in the hand with the
   // cursor as its second sprite (attend), for a baby that passes FilterCryingForIt (0x54d90c) as far inside the
   // room as for Babble (0x54d93a-0x54d9a2), and a sprite that can suckle (GetIsSuckleable, slot +0x350, 0x54db48), the
@@ -7706,6 +7716,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // metascripts. The baby's diaper keeps its status, 0 clean or 1 dirty, the time in seconds it got dirty, the poop
   // countdown in updates and the count of updates to the next pass of HandleBiorhythms' block.
   const poops = Boolean(scripts?.actions["360"]);
+  const canSleep = Boolean(doc.getElementById("crib-yawn-0"));
   // The cry's goal and plan, where the pose view holds metascript 358 (babyz/autonomous-play.md#crying-on-the-pages).
   const cries = Boolean(scripts?.actions["358"]);
   function goalsHere(context) {
@@ -7715,7 +7726,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const todo = searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height], Boolean(voice?.cry),
                              poopDue(), cries ? () => cryFilter(context) : null, context === 3 ? playFilter : null,
                              context === 3 ? blockFilter : null,
-                             context === 1 && doc.getElementById("crib-yawn-0") ? energy() : null);
+                             context === 1 && canSleep ? energy() : null);
     if (context === 3) considerWant(todo, context);
     return todo;
   }
@@ -7729,7 +7740,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The goals the page draws from in the search of context 0 that an event about `sprite` makes, as goalsHere.
     const todo = searchEventGoals(event, sprite, drawRect(), shellRect(), Boolean(voice?.cry), poopDue(),
                             cries ? () => cryFilter(0) : null, okToDoStuff,
-                            {afterLook, fromHand, playing: goals.active().id === 22, energy: energy(), fullness: fullness(),
+                            {afterLook, fromHand, canSleep, playing: goals.active().id === 22, energy: energy(), fullness: fullness(),
                              cryConcept: voice?.cry?.concept, favoriteFood: baby.favoriteFood, favoriteFoods,
                              favoriteToys: toyFavorites(), activeTarget: goals.active().sprite,
                              eating: goals.slots.some(goal => goal.id === 7 && goal.priority >= 98),

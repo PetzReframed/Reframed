@@ -367,7 +367,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
                    stored = null, music = false, instrument = false, book = false, toyLanding = false,
                    suckle = false, blocks = false,
-                   glance = false, seeking = false} = {}) {
+                   glance = false, seeking = false, sleep = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -468,6 +468,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   for (const id of ["held-reference-0", "held-still-0", "held-moving-0"]) nodes[id] = frame({});
   nodes["entry-reference-0"] = frame(entry ? {states: entry} : {});
   const groups = {...GROUPS, "idle-sit-": [sit, "24,24"], ...(followUps ? FOLLOW_UP_GROUPS : {}),
+                  ...(sleep ? {"crib-yawn-": [1, "3,3"], "crib-sit-": [1, "24,24"]} : {}),
                   ...(poop ? POOP_GROUPS : {}), ...(cry || book ? CRY_GROUPS : {}), ...(crawl ? CRAWL_GROUPS : {}),
                   ...(spins ? SPIN_GROUPS : {}), ...(walk ? WALK_GROUPS : {}), ...(play ? PLAY_GROUPS : {}),
                   ...(hold ? HOLD_GROUPS : {}), ...(clothes || book ? CLOTHES_GROUPS : {}),
@@ -2833,9 +2834,10 @@ test("a search on the tenth update finds the nearer ball and switches to play", 
 // State 28 watches the first toy, then picks the second for event 21. Word 1004 starts
 // the look after the ordinary toy search. Word 0 ends the look, 4 selects the toy,
 // then the next search draws Babble and a phoneme before HandleEvents gets a turn.
-function afterLookingAround(toy) {
+function afterLookingAround(toy, sleep = false) {
   const toys = [movableToy(800, 650), toy];
   const baby = idleBaby({toys, entry: "24,24", crawl: true, live: true, spins: true, walk: true,
+                         sleep, stored: sleep ? {energy: "50"} : null,
                          play: true, hold: true, words: [0, 0, 0, 1004, 0, 4, 0, 0, 0, 0, 0]});
   baby.moveTo(500, 650);
   baby.entered();
@@ -2845,6 +2847,19 @@ function afterLookingAround(toy) {
   assert.deepEqual(baby.words, []);
   return {baby, toys};
 }
+
+test("a tired baby can start to settle on the floor after spotting a pillow", () => {
+  const pillow = movableToy(550, 665, 100);
+  pillow.id = pillow.dataset.toyKind = "white-pillow";
+  const {baby} = afterLookingAround(pillow, true);
+  // The next update processes the baby's event 21. Word 396 fails the low energy
+  // test for play. The biorhythm block is absent from this page.
+  baby.nodes["babyz-storage"].dataset.energy = "9";
+  baby.words.push(...Array(20).fill(396));
+  assert.deepEqual(baby.update(), ["crib-sit-0"]);
+  assert.deepEqual(baby.resumes(), ["lookAroundAtToys", "babble", "sleep"]);
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+});
 
 test("the toy chosen after looking around waits for Babble to finish before the baby picks it up", () => {
   const toy = movableToy(500, 690);
