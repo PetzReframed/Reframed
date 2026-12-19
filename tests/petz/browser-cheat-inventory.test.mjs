@@ -91,6 +91,9 @@ test('locking a starter toy survives reload, filters search and leaves live toys
  f.checkpoint.commit();
  const again=setup(f.storage),view=createNativeCaseSearch(again.world);
  assert.deepEqual(view.view(again.actor).rows,[1,2,3,4,5,6],'the first frame uses saved locks before opening the tool');
+ again.actor.execution.field3c60=1;
+ view.input(again.actor,()=>{});
+ assert.equal(view.view(again.actor).knob,5,'the first open positions the knob at the left edge of ToyzA plus five');
  assert.equal(again.api.snapshot().items.find(item=>item.id===id).unlocked,false);
  assert.equal(again.api.apply({action:'set-toy-lock',toyId:id,locked:false}).toys.available,7);
  assert.equal(view.view(again.actor),null);

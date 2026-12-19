@@ -54,7 +54,8 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
   if(size>0){const infos=nativeLoadInfoRows(source);for(let i=0;i<size;i++)if(!locked?.has(infos[i].field0)&&ansi(infos[i].field102).toLowerCase().includes(needle)&&!(off&&off.pathOff(infos[i].field202)))rows.push(i);}
   const columns=s.field3dfc,visible=Math.trunc(s.field3e10/columns);
   filtered.rows=rows;filtered.count=rows.length;filtered.range=Math.max(1,Math.ceil(rows.length/columns)-visible+1);
-  if(filtered.row>filtered.range-1){filtered.row=filtered.range-1;filtered.knob=knobFor(s,filtered.row);}
+  filtered.row=Math.min(filtered.row,filtered.range-1);
+  filtered.knob=knobFor(s,filtered.row);
  }
  function view(actor){if(!filtering())return null;refresh(actor.execution);return filtered;}
  function close(){if(!open)return;open=false;at=null;pending=null;text='';source=null;hide();}
@@ -67,7 +68,7 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
   const version=world.nativeContentSwitch?.version??0,turned=version!==switched&&(switched>0||unoffered()!==null);switched=version;
   const next=pending??text;pending=null;if(next===text&&!turned&&!dirty)return;
   dirty=false;
-  const s=actor.execution;if(next!==text){text=next;filtered.row=0;}source=null;if(filtering()){refresh(s);filtered.knob=knobFor(s,filtered.row);}
+  const s=actor.execution;if(next!==text){text=next;filtered.row=0;}source=null;if(filtering())refresh(s);
   live(0x4c,1);
  }
  // Case drawing: the open Case's grid (+3de8..+3df0) and bounds (+144 top, +14c bottom) when they changed.

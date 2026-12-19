@@ -125,6 +125,16 @@ test('Pet Manager fills values from the selected pet and keeps other tools separ
  assert.equal(f.input('Trait Value (0–100)').value,'40');f.choose('Personality Trait','1');assert.equal(f.input('Trait Value (0–100)').value,'');assert.equal(f.button('Set Trait').disabled,true,'categorical trait');
  assert.deepEqual([f.input('Wins').value,f.input('Games Played').value],['1','2']);f.api.dispose();
 });
+test('a pet in the Case has no live growth stage and can still have neglect reset',async()=>{
+ const f=fixture([]);
+ f.cheats.snapshot=async()=>({ready:true,pets:[],awayPets:[{id:'k',name:femaleCat.name,female:true,away:true}]});
+ await f.api.open('pet-manager');f.choose('Pet','k');
+ assert.deepEqual(f.input('Grow Up To').children.map(o=>o.textContent),['In the Case']);
+ assert.ok(f.container.querySelectorAll('p').some(p=>p.textContent.includes('Bring this pet out and click Refresh')));
+ assert.equal(f.button('Set Age').disabled,true);
+ assert.equal(f.button('Reset Neglect').disabled,false);
+ f.api.dispose();
+});
 test('each pet action sends its exact request',async()=>{
  const f=fixture([row('a',maleCat.name,false),row('c',maleDog.name,false,{species:'dog'})]);await f.api.open('pet-manager');
  f.choose('Pet','a');

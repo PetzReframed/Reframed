@@ -70,7 +70,7 @@ Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pe
 
 ### Save and reopen a draft
 
-A connected client can call `save_draft` with the finished `assetId`. The reply gives the File Manager location after the write completes. Each call creates a separate copy. The client can save open drafts but cannot list private saves or approve installation. A recognized custom toy saved for the Test Pen stays preview-only when reopened.
+A connected client can call `save_draft` with the finished `assetId`. The reply gives the File Manager location after the write completes. Each call creates a separate copy. A workbench accepts up to 32 such copies totaling at most 32 MiB, including linked files and retained originals. Failed writes release their reservation. The player can still use Save Draft. The client can save open drafts but cannot list private saves or approve installation. A recognized custom toy saved for the Test Pen stays preview-only when reopened.
 
 Click **Save Draft** to keep a local copy of the selected version, its target game and its linked files. Saving a new version keeps the previous one. Only the files used by that draft come along. Temporary Test Pen changes disappear when the trial ends.
 
@@ -229,6 +229,9 @@ The [editor](../../../desktop/src/asset-editor.js) docks beside the main game wi
 The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover staged files and session isolation. The [template test](../../../tests/petz/desktop-asset-templates.test.mjs) checks edits against the converted game files. The [browser check](../../../tests/petz/check_browser_asset_editor.py) supplies desktop host responses and checks that the trial uses the original game worker, hides the Case and returns to the previous room without adding a saved pet. Rust tests exercise the actual loopback listener.
 
 ## Bugs
+
+- [Test Pen previews included installed files](bugs/port/editor-trial-private-files.md)
+- [Repeated saves filled local storage](bugs/port/editor-save-budget.md)
 
 - [Changing a draft moved the editor controls and file list](bugs/port/asset-editor-control-layout.md)
 

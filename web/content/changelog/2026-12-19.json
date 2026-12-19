@@ -2,6 +2,26 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Pet Manager explains how to edit pets in the Case and no longer labels them all as adults."
+    },
+    {
+      "type": "fix",
+      "message": "Disabling Pet Manager now also blocks direct requests to change a pet through that tool."
+    },
+    {
+      "type": "fix",
+      "message": "The Carrying Case slider starts on its track when you reopen the game with locked toys."
+    },
+    {
+      "type": "fix",
+      "message": "The Test Pen uses the original Toyz and clothes unless you share a draft. Installed replacements and private texture files stay out of previews."
+    },
+    {
+      "type": "fix",
+      "message": "Connected editor tools can save up to 32 copies or 32 MiB of drafts per workbench. You can still use Save Draft yourself after reaching the limit."
+    },
+    {
+      "type": "fix",
       "message": "File Manager leaves a newer file alone if it changes while moving to the Recycle Bin. If a damaged upload cannot be copied, you can cancel or confirm permanent deletion separately."
     },
     {

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBrowserCheatOptions,runBrowserCheatOperation,BROWSER_CHEAT_CONTROLS,browserCheatControlKey,BrowserCheatRefusal,browserCheatSaid,browserCheatText,browserCheatWords} from '../../web/petz/browser-cheat-options.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
+import {browserPetManagerState} from '../../web/shared/browser-application-menu-platform.js';
 import {ADOPTION_NAMES} from './test-pets.js';
 function fixture(){
  const calls=[],state={state:'initialized',phase:2},rows=[{id:'pet-1',name:ADOPTION_NAMES.adopted}],gates={allowed:true,busy:false};
@@ -43,6 +45,21 @@ test('cheat snapshots are detached and do not mutate; inventory commits inside t
 test('deployment, busy and inactive game gates prevent mutations',async()=>{
  const f=fixture();f.gates.allowed=false;await assert.rejects(f.api.apply({action:'unlock-toys'}),/disabled/);f.gates.allowed=true;f.gates.busy=true;await assert.rejects(f.api.snapshot(),/busy/);assert.deepEqual(f.calls,[]);
  f.gates.busy=false;f.state.state='closed';const status=await f.api.snapshot();assert.equal(status.ready,false);assert.deepEqual(status.pets,[]);await assert.rejects(f.api.apply({action:'heal',petId:'pet-1'}),/Start the game/);assert.ok(!f.calls.some(Array.isArray));
+});
+test('Pet Manager restrictions block direct pet changes without disabling other tools',async()=>{
+ for(const config of [{disabled:['command.61230']},{hidden:['menu.tools.pet_manager']}]){
+  const f=fixture(),policy=createUiAvailability(config),petId=f.rows[0].id;
+  const api=createBrowserCheatOptions({runtimeSnapshot:()=>f.state,run:f.boundary.run,inventory:f.inventory,pets:f.pets,
+   petManagerAllowed:()=>browserPetManagerState(policy).allowed,actionAllowed:action=>policy.allowed(browserCheatControlKey(action)),
+   rooms:{snapshot:()=>null,apply:r=>f.calls.push(['room',r])}});
+  for(const request of [{action:'heal',petId},{action:'reset-neglect',petId},{action:'retake-pictures'}])
+   await assert.rejects(api.apply(request),/disabled/);
+  assert.deepEqual(f.calls.filter(Array.isArray),[]);
+  const other=[{action:'finish-pregnancy',petId},{action:'neglect-pet',petId},{action:'restore-pet',petId},
+   {action:'unlock-toys'},{action:'call-host',roomId:'room',hostId:'host'},{action:'bring-room-item',roomId:'room',itemId:'item'}];
+  for(const request of other)await api.apply(request);
+  assert.deepEqual(f.calls.filter(Array.isArray).map(([,request])=>request),other);
+ }
 });
 test('invalid or ambiguous action arguments never enter the runtime',()=>{
  const f=fixture();for(const request of[null,[],{}, {action:'execute'}, {action:'unlock-rooms'}, {action:'heal'}, {action:'heal',petId:1}, {action:'unlock-toys',petId:'pet-1'}, {action:'set-age',petId:'pet-1',value:1.5}, {action:'set-age',petId:'pet-1',value:Infinity}])assert.throws(()=>f.api.apply(request),TypeError);assert.deepEqual(f.calls,[]);

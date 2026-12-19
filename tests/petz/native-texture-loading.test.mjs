@@ -128,6 +128,23 @@ test("single-repeat offsets take diagnostic branch despite exact divisibility", 
   assert.equal(f.events.filter(e => e[0] === "diagnostic").length, 3);
 });
 
+test("a trial loads embedded textures and only opens a staged fallback on disk", () => {
+  const embedded = fixture();
+  embedded.world.trialTexturePath = () => null;
+  embedded.world.localTexturePath = assert.fail;
+  embedded.api.load(embedded.data, embedded.texture);
+  assert.ok(embedded.events.some(event => event[0] === "decode"));
+  for (const staged of [null, "C:\\Petz\\Resource\\Textures\\Coat.bmp"]) {
+    const f = fixture(), opened = [];
+    f.world.findResource = () => null;
+    f.world.localTexturePath = assert.fail;
+    f.world.trialTexturePath = () => staged;
+    f.world.fopen = path => { opened.push(path); return null; };
+    assert.throws(() => f.api.load(f.data, f.texture), error => error.nativeCode === 14);
+    assert.deepEqual(opened, staged ? [staged] : []);
+  }
+});
+
 test("draw callback mutates live area before native tile advancement", () => {
   const f = fixture(4, 2), draw = f.world.drawNativeBitmap;
   f.world.drawNativeBitmap = function (...args) {

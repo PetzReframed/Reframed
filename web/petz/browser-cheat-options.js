@@ -47,10 +47,12 @@ export const browserCheatControlKey=action=>'menu.options.cheat_options.'+BROWSE
 const inventoryActions=new Set(['unlock-toys','lock-toys','set-toy-lock','set-default-toys']);
 export const isBrowserToyCaseAction=action=>inventoryActions.has(action);
 const ARGUMENTS={'set-affinity':['partnerId','value','mutual'],'set-relationship':['partnerId','value','mutual'],'set-age':['value'],'grow-up':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId','litterSize']};
+// Breed and File Manager share the pet service but have their own menu permissions.
+const otherPetActions=new Set(['love','make-pregnant','finish-pregnancy','speed-up-pregnancy','stop-pregnancy','neglect-pet','restore-pet']);
 // Explicit player actions run at the Application's existing exclusive boundary.
 // Pet mutations remain in memory until the ordinary native save workflow runs.
-export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,actionAllowed=()=>true,run,inventory,pets,rooms=null,commit=()=>{}}={}){
- for(const [name,value]of Object.entries({runtimeSnapshot,isBusy,allowed,actionAllowed,run,commit}))if(typeof value!=='function')throw TypeError(`Cheat options requires ${name}.`);
+export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,petManagerAllowed=()=>true,actionAllowed=()=>true,run,inventory,pets,rooms=null,commit=()=>{}}={}){
+ for(const [name,value]of Object.entries({runtimeSnapshot,isBusy,allowed,petManagerAllowed,actionAllowed,run,commit}))if(typeof value!=='function')throw TypeError(`Cheat options requires ${name}.`);
  for(const [name,value]of Object.entries({inventory,pets}))if(typeof value?.snapshot!=='function'||typeof value?.apply!=='function')throw TypeError(`Cheat options requires ${name} controls.`);
  const roomActions=new Set(['set-room-weather','set-room-time','call-host','send-host','bring-room-item']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)&&!roomActions.has(action)));let pending=false;
  function ready(){const s=runtimeSnapshot();return s?.state==='initialized'&&s.phase===2;}
@@ -90,7 +92,8 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
  return Object.freeze({
   snapshot:()=>perform(()=>current()),
   apply(request){const command=validate(request);return perform(async()=>{
-   if(!actionAllowed(command.action))throw Error('This cheat is disabled for this game.');
+   const manager=petActions.has(command.action)&&!otherPetActions.has(command.action);
+   if(!actionAllowed(command.action)||(manager&&!petManagerAllowed()))throw Error('This cheat is disabled for this game.');
    if(!ready())throw new BrowserCheatRefusal('cheats.refusal.start');
    const target=roomActions.has(command.action)?rooms:inventoryActions.has(command.action)?inventory:pets;
    if(!target)throw Error('Room controls are unavailable.');

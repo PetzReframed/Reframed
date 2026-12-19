@@ -69,8 +69,12 @@ test('the pen takes a private copy of the pet and only the selected trial inputs
  assert.equal(trial.toy,settings.assetTrial.toy);
  assert.deepEqual(trial.pet,settings.assetTrial.pet);
  assert.notEqual(trial.pet.bytes.buffer,settings.assetTrial.pet.bytes.buffer);
- const cleanup=await trial.mount({prepareLocalResource:assert.fail});
+ const world={localTexturePath:assert.fail};
+ const cleanup=await trial.mount({world,prepareLocalResource:assert.fail});
+ assert.equal(world.trialTexturePath('other.bmp'),null);
  await cleanup();
+ assert.equal(world.trialTexturePath,undefined);
+ assert.equal(world.localTexturePath,assert.fail);
 });
 
 test('a trial takes only a six-digit color for its private Playpen background',async()=>{
@@ -82,7 +86,7 @@ test('a trial takes only a six-digit color for its private Playpen background',a
  await assert.rejects(prepareDesktopAssetTrial(settings),/background color/);
 });
 
-test('a trial temporarily mounts its palette and loose texture alongside existing textures',async()=>{
+test('a trial resolves only staged loose textures and leaves the game resolver intact',async()=>{
  const settings=config(),bytes=paletteBitmap(CHECK_PALETTE);
  settings.assetTrial.files=['palettes','textures'].map(folder=>({folder,name:'Coat.bmp',bytes}));
  const trial=await prepareDesktopAssetTrial(settings),context=await resources(),{fs,world,customBreeds}=context;
@@ -90,13 +94,15 @@ test('a trial temporarily mounts its palette and loose texture alongside existin
  bytes.fill(0);
  const cleanup=await trial.mount(context);
  assert.deepEqual(customBreeds.snapshot().palettes,['Coat']);
- const path=world.localTexturePath('Resource/Textures/coat.bmp');
+ const path=world.trialTexturePath('Resource/Textures/coat.bmp');
  assert.equal(path,'C:\\Petz\\Resource\\Textures\\Coat.bmp');
- assert.equal(world.localTexturePath(new TextEncoder().encode('coat.BMP\0')),path);
- assert.equal(world.localTexturePath('other.bmp'),'existing');
+ assert.equal(world.trialTexturePath(new TextEncoder().encode('coat.BMP\0')),path);
+ assert.equal(world.trialTexturePath('other.bmp'),null);
  assert.deepEqual(fs.fileBytes(path),paletteBitmap(CHECK_PALETTE));
  await cleanup();await cleanup();
+ assert.equal(world.trialTexturePath,undefined);
  assert.equal(world.localTexturePath,previous);
+ assert.equal(world.localTexturePath('other.bmp'),'existing');
  assert.equal(fs.fileExists(path),false);
  assert.deepEqual(customBreeds.snapshot().palettes,[]);
 });
@@ -116,6 +122,7 @@ test('a failed installation rolls back earlier files and leaves installed resour
   settings.assetTrial.files=[{folder:'textures',name:'Draft.bmp',bytes},{folder,name,bytes:changed}];
   const trial=await prepareDesktopAssetTrial(settings);
   await assert.rejects(trial.mount(context),/installed file/);
+  assert.equal(world.trialTexturePath,undefined);
   assert.equal(world.localTexturePath,undefined);
   assert.deepEqual(fs.listFileNames(directory),[name]);
   assert.deepEqual(fs.fileBytes(path),bytes);
