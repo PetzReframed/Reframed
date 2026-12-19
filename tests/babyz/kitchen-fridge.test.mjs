@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindToyMotion} from "../../web/babyz/intercom.mjs";
-import {bindKitchenFridge, gentle, inside} from "../../web/babyz/kitchen-fridge.mjs";
+import {bindCompressor, bindKitchenFridge, gentle, inside} from "../../web/babyz/kitchen-fridge.mjs";
 
 test("rectangles take their left and top edges, and a release is gentle below 30", () => {
   for (const [point, expected] of [[[10, 20], true], [[29, 39], true], [[30, 25], false], [[15, 40], false],
@@ -140,6 +140,127 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
     visibleFrames: () => frames.filter(frame => frame.getAttribute("display") === null).map(frame => frame.dataset.foodFrame),
   };
 }
+
+function compressor({house = false} = {}) {
+  const k = kitchen(undefined, {freezer: true}), doc = k.scene.parent;
+  const section = house ? {hidden: true} : null;
+  const closest = k.fridge.closest.bind(k.fridge);
+  k.fridge.closest = selector => selector === "section.house-room" ? section : closest(selector);
+  const sounds = {clips: ["on", "running", "off"]}, actions = [], gains = [];
+  let now = 0, timer = null, changed, draw, draws = 0, loop;
+  const clock = {
+    Math: {random() { draws++; return (draw * 4 + 3) / 32768; }},
+    performance: {now: () => now},
+    MutationObserver: class {
+      constructor(callback) { changed = callback; }
+      observe(node) { assert.equal(node, section); }
+    },
+    setTimeout(callback, delay) {
+      assert.equal(timer, null);
+      assert.equal(delay, 1000);
+      return timer = callback;
+    },
+    clearTimeout(callback) {
+      assert.equal(callback, timer);
+      timer = null;
+    },
+    AudioContext: class {
+      resume() {}
+      createMediaElementSource() { return {connect: node => node, disconnect() {}}; }
+      createChannelMerger(count) { assert.equal(count, 2); return {connect() {}}; }
+      createGain() { return {gain: {}, connect() { gains.push(this.gain.value); }}; }
+    },
+    playFoley(bank, action, index) {
+      assert.equal(bank, sounds);
+      assert.equal(index, 0);
+      actions.push(action);
+      const audio = new FakeNode("audio");
+      audio.pause = () => { audio.paused = true; audio.dispatchEvent({type: "pause"}); };
+      if (action === "hum") loop = audio;
+      return audio;
+    },
+  };
+  bindCompressor(doc, sounds, clock);
+  doc.dispatchEvent({type: "pointerup"});
+  return {
+    ...k, actions, gains, get loop() { return loop; },
+    visit(here) {
+      section.hidden = !here;
+      changed();
+      assert.equal(Boolean(timer), here);
+    },
+    wait(seconds, word) {
+      draw = word;
+      const before = draws;
+      for (let i = 0; i < seconds; i++) {
+        now += 1000;
+        const callback = timer;
+        timer = null;
+        callback?.();
+      }
+      assert.equal(draws - before, section?.hidden ? 0 : seconds);
+    },
+  };
+}
+
+test("either cold door raises the compressor chance after 25 seconds and a running motor lasts at least ten", () => {
+  for (const door of [[28, 119], [128, 10]]) {
+    const k = compressor();
+    k.press(door);
+    k.wait(25, 0);
+    k.wait(1, 25);
+    assert.deepEqual(k.actions, []);
+    k.wait(1, 24);
+    k.wait(2, 99);
+    assert.deepEqual(k.actions, ["start"]);
+    k.wait(1, 99);
+    assert.equal(k.loop.loop, true);
+    k.wait(6, 95);
+    k.wait(1, 94);
+    assert.deepEqual(k.actions, ["start", "hum"]);
+    k.wait(1, 95);
+    assert.deepEqual(k.actions, ["start", "hum", "stop"]);
+    assert.equal(k.loop.paused, true);
+    assert.deepEqual(k.gains, Array(3).fill(10 ** (-640 / 2000)));
+    // Time to restart counts from switching on, even if the motor ran for eleven seconds.
+    k.wait(14, 0);
+    assert.equal(k.actions.length, 3);
+    k.wait(1, 0);
+    assert.equal(k.actions.at(-1), "start");
+  }
+});
+
+test("both cold doors shut give a chance of two in a hundred only after three minutes", () => {
+  const k = compressor();
+  k.fridge.dataset.middleOpen = "true";
+  k.wait(180, 0);
+  k.wait(1, 2);
+  assert.deepEqual(k.actions, []);
+  k.wait(1, 1);
+  assert.deepEqual(k.actions, ["start"]);
+});
+
+test("leaving stops checks and the loop, and returning can sound a pending hum only once", () => {
+  const k = compressor({house: true});
+  k.wait(25);
+  k.visit(true);
+  k.press([28, 119]);
+  k.wait(1, 0);
+  k.visit(false);
+  k.wait(3);
+  assert.deepEqual(k.actions, ["start"]);
+  k.visit(true);
+  k.wait(1, 0);
+  assert.equal(k.loop.loop, true);
+  k.visit(false);
+  assert.equal(k.loop.paused, true);
+  k.wait(10);
+  k.visit(true);
+  k.wait(1, 95);
+  assert.deepEqual(k.actions, ["start", "hum", "stop"]);
+  k.wait(11, 0);
+  assert.deepEqual(k.actions, ["start", "hum", "stop", "start"]);
+});
 
 test("a press on the shut door's opening region opens it and one on a strip of the open door shuts it", () => {
   const k = kitchen();

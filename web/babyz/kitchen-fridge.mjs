@@ -79,6 +79,85 @@ function bindTrayMotion(doc, scene, clock) {
   });
 }
 
+// Area_Kitchen::RunUpdate (Kitchen RVAs 0x4540–0x4735) checks the two cold doors once every 14 updates.
+// The compressor and its last start belong to the room for the whole game, even between visits.
+export function bindCompressor(doc, sounds, clock = globalThis) {
+  if (!sounds?.clips?.length) return;
+  const fridge = doc.getElementById("kitchen-fridge");
+  const section = fridge.closest("section.house-room");
+  let context = null, hum = null, running = false, started = 0, due = -1, timer = null;
+
+  // A browser can start room audio after the first gesture. At volume 100 and pan −40 the right channel
+  // loses 640 hundredths of a decibel (XSound::XSoundPlay, VA 0x4f2c87, as in back-yard.mjs).
+  function unlock() {
+    if (clock.AudioContext) (context ??= new clock.AudioContext()).resume();
+  }
+  doc.addEventListener("pointerup", unlock, {capture: true});
+  doc.addEventListener("keydown", unlock, {capture: true});
+  function play(action) {
+    if (clock.AudioContext && !context) return;
+    const audio = clock.playFoley(sounds, action, 0);
+    if (!audio || !context) return audio;
+    const source = context.createMediaElementSource(audio), right = context.createGain();
+    const merger = context.createChannelMerger(2);
+    right.gain.value = 10 ** (-640 / 2000);
+    source.connect(merger, 0, 0);
+    source.connect(right).connect(merger, 0, 1);
+    merger.connect(context.destination);
+    audio.addEventListener("pause", () => source.disconnect(), {once: true});
+    return audio;
+  }
+
+  function update(now) {
+    const draw = (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 100;
+    if (!running) {
+      const open = fridge.dataset.open === "true" || fridge.dataset.freezerOpen === "true";
+      if (draw >= (open ? 25 : 2) || now <= started + (open ? 350 : 2520)) return;
+      running = true;
+      started = now;
+      due = now + 35;
+      play("start");
+      return;
+    }
+    if (due !== -1 && now > due) {
+      due = -1;
+      hum = play("hum");
+      if (hum) hum.loop = true;
+    }
+    if (draw >= 95 && now >= started + 140) {
+      running = false;
+      play("stop");
+      hum?.pause();
+      hum = null;
+    }
+  }
+
+  // The shell's count advances in other rooms too. Stop polling while away, then take the next whole
+  // second. RealExitArea stops the room's recordings without rearming an already played hum.
+  const origin = clock.performance.now();
+  let last = 0;
+  function schedule() {
+    const elapsed = Math.floor(clock.performance.now() - origin);
+    const second = Math.max(last + 1, Math.floor(elapsed / 1000) + 1);
+    timer = clock.setTimeout(() => {
+      if (section?.hidden) return;
+      last = second;
+      update(second * 14);
+      schedule();
+    }, second * 1000 - elapsed);
+  }
+  if (!section?.hidden) schedule();
+  if (section) {
+    new clock.MutationObserver(() => {
+      clock.clearTimeout(timer);
+      timer = null;
+      if (!section.hidden) return schedule();
+      hum?.pause();
+      hum = null;
+    }).observe(section, {attributes: true, attributeFilter: ["hidden"]});
+  }
+}
+
 export function bindKitchenFridge(doc, clock = globalThis) {
   const fridge = doc.getElementById("kitchen-fridge");
   if (!fridge) return;

@@ -3,7 +3,7 @@
 from hashlib import sha256
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import struct
 from tempfile import TemporaryDirectory
@@ -14,8 +14,10 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tools.babyz.kitchen_browser import write_kitchen_page
+from tools.babyz.kitchen_fridge import COMPRESSOR_SOUNDS
 from tools.babyz.kitchen_preview import KITCHEN_MODULE, MAGNET_FILMSTRIPS, MAGNETS, kitchen_layers, write_preview
-from tools.babyz.room_inventory import saved_keys
+from tools.babyz.nursery_browser import sound_bank
+from tools.babyz.room_inventory import saved_keys, sound_paths
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
@@ -63,6 +65,24 @@ CODE = (
     (KITCHEN_MODULE, 0x1000654d, "6aff50"), (KITCHEN_MODULE, 0x100067da, "5350"),
     (KITCHEN_MODULE, 0x100068e1, "6a0150"), (KITCHEN_MODULE, 0x100069e9, "6a0250"),
     *((KITCHEN_MODULE, address, "ff96f4030000") for address in (0x10006569, 0x100067f5, 0x100068fd, 0x10006a05)),
+    # The compressor starts idle with the two counters at zero. RunUpdate checks it every 14 updates.
+    (KITCHEN_MODULE, 0x1000434e, "33db"),
+    (KITCHEN_MODULE, 0x10004474, "889e880a0000899e8c0a0000899e900a0000"),
+    (KITCHEN_MODULE, 0x10004555, "8b817c060000b90e00000099f7f985d20f85ca010000"),
+    # GetState 1 on either cold door changes the threshold from 2 to 25 and the strict wait from 2520 to 350.
+    (KITCHEN_MODULE, 0x1000465d, "8b8d540a00005385c9740d8b11ff92d403000083f80174178b8d500a000085c974118b01ff90d4030000"
+                                 "83f8017504b301eb0232db"),
+    (KITCHEN_MODULE, 0x100046a9, "83e01783c0023bd07d2f8b8d900a0000f6db1bdb81e386f7ffff81c3d809000003d98b0d68940010"
+                                 "8b11399a7c0600007e07"),
+    # Play slot 259 at -40, remember the start, then loop 260 once start + 35 passes.
+    (KITCHEN_MODULE, 0x100046f4, "6a006ad86a648b086a0068030100008b917c06000083c22389958c0a0000"),
+    (KITCHEN_MODULE, 0x10004729, "8995900a0000ff9030010000"),
+    (KITCHEN_MODULE, 0x100045c7, "3b817c0600007d3b83f8ff74368b55006a006ad86a646a018d44241c6804010000508bcdc7858c0a0000"
+                                 "ffffffffff9230010000"),
+    # A draw of at least 95 from start + 140 plays 261 and stops the loop through its saved handle.
+    (KITCHEN_MODULE, 0x1000458a, "83fa5f7c1fa1689400108b95900a000081c28c0000008b0839917c0600007c0433c0eb05"),
+    (KITCHEN_MODULE, 0x1000461b, "6a006ad86a646a008d44241c6805010000508bcdff9230010000"),
+    (KITCHEN_MODULE, 0x1000463d, "ff15ec94001084c00f84ea000000568d8dc4070000ff15e8940010"),
     # InitTempAlpo links the water to RFaucet and LFaucet and passes the four transition names. If either
     # faucet was left on the Kitchen starts the flow loop on entry.
     (KITCHEN_MODULE, 0x100060fe, "68bc39011068a83c0110538d4c242c6a018d54242c8b85640a0000518b8d680a0000526a0168ac390110"
@@ -342,6 +362,15 @@ class InstalledKitchenTests(unittest.TestCase):
                 # An import thunk is JMP [IAT entry].
                 found = imports[struct.unpack_from("<I", thunk, 2)[0]] if thunk[:2] == b"\xff\x25" else target
                 self.assertEqual(found, expected, f"{vtable:#x}+{offset:#x}")
+
+    def test_refrigerator_compressor_uses_three_recordings_from_the_room_list(self):
+        listing = next(r for r in self.room.resources if (r.kind, r.name) == ("TXT", "SOUNDS_AREA_KITCHEN"))
+        _, rows = sound_paths(self.room, listing)
+        self.assertEqual([PureWindowsPath(row).name for row in rows[259:262]],
+                         ["env_refridgeratoron00.wav", "env_refridgeratorhum02.wav", "env_refridgeratoroff00.wav"])
+        bank = sound_bank(self.room, self.room, listing.language, listing.name, COMPRESSOR_SOUNDS)
+        self.assertEqual((bank["start"], bank["hum"], bank["stop"], len(bank["clips"])), ([0], [1], [2], 3))
+        self.assertTrue(bank["areaSound"])
 
     def test_magnet_letter_types_load_their_filmstrips(self):
         base = self.exe.OPTIONAL_HEADER.ImageBase

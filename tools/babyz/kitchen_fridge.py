@@ -78,6 +78,8 @@ FOOD_COLORS = {"Veggies Food Bowl": 138, "Banana Food Jar": 160, "Carrot Food Ja
 # (VA 0x659ab3). The door requests type 0 when it opens and type 1 when it shuts (Kitchen RVA 0x2540-0x2546,
 # 0x2435-0x243b).
 DOOR_SOUNDS = {"open": range(0, 4), "close": range(4, 7)}
+# Area_Kitchen::RunUpdate uses the room's own sound list for the compressor (Kitchen RVA 0x4540–0x4735).
+COMPRESSOR_SOUNDS = {"start": [259], "hum": [260], "stop": [261]}
 
 
 def frames_of(module: PeFile, name: str) -> list[dict]:
@@ -282,6 +284,7 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
                 f'<g data-fridge-shown="open" display="none" clip-path="url(#fridge-clip)">{"".join(stored)}</g></svg>')
     listing, waves = game_dir / "Resource/BabyzRez.dll", game_dir / "Resource/BabyzSnd.dll"
     sounds = {"door": sound_bank(room, room, language, "SOUNDS_AREA_KITCHEN_FRIDGE", DOOR_SOUNDS),
+              "compressor": sound_bank(room, room, language, "SOUNDS_AREA_KITCHEN", COMPRESSOR_SOUNDS),
               "foods": {slug(toy): sound_bank(module, module, language, f"SOUNDS_{name}",
                                               {**FOODS[toy][0], "dip": FOOD_DIP_SOUNDS[toy]})
                         for toy, module, name in foods},
@@ -327,4 +330,4 @@ document.addEventListener("babyz-fridge-food-pickup", event => playFoley(foodSou
 document.addEventListener("babyz-fridge-food-drop", event => playFoley(foodSounds(event), "drop"));
 document.addEventListener("babyz-fridge-food-contact", () => playFoley(fridgeSounds.contact, "contact"));
 document.addEventListener("babyz-food-dip", event => playFoley(foodSounds(event), "dip"));
-</script><script type="module">{module}</script>"""
+</script><script type="module">{module}\nbindCompressor(document, fridgeSounds.compressor);</script>"""

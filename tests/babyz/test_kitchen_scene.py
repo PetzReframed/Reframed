@@ -500,8 +500,11 @@ class KitchenSceneTests(unittest.TestCase):
         self.write_jar()
         # The refrigerator's list repeats its third opening sound, as the installed list does.
         rows = ["Sounds root path=.", *(f"f{slot}.wav" for slot in (0, 1, 2, 2, 4, 5, 6, 7, 8))]
+        area = ["Sounds root path=."] + ["unused.wav"] * 259 + ["motor.wav", "hum.wav", "off.wav"]
         surface = surface_map({"cellSize": 8, "materials": ["0" * 50], "horizon": [250] * 50, "lowest": [0] * 50})
         self.room({("BMP", "KITCHEN"): bitmap(400, 300, [bytes(400)] * 300), ("SRF", "KITCHEN"): surface,
+                   ("TXT", "SOUNDS_AREA_KITCHEN"): "\r\n".join(area).encode(),
+                   **{("WAV", name): pcm_clip(bytes([i, 12])) for i, name in enumerate(("MOTOR", "HUM", "OFF"))},
                    ("TXT", "SOUNDS_AREA_KITCHEN_FRIDGE"): "\r\n".join(rows).encode(),
                    **{("WAV", f"F{slot}"): pcm_clip(bytes([slot, 8])) for slot in range(9)}})
         page = self.root / "kitchen.html"
@@ -589,6 +592,10 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual({key: sounds["door"][key] for key in ("open", "close")},
                          {"open": [0, 1, 2, 2], "close": [3, 4, 5]})
         self.assertEqual(len(sounds["door"]["clips"]), 6)
+        motor = sounds["compressor"]
+        self.assertEqual((motor["start"], motor["hum"], motor["stop"], len(motor["clips"])), ([0], [1], [2], 3))
+        self.assertTrue(motor["areaSound"])
+        self.assertEqual(html.count("bindCompressor(document, fridgeSounds.compressor)"), 1)
         # The jar's pickup, drop and the spoon's dip, slots 10 to 12 of its list.
         jar = sounds["foods"]["banana-food-jar"]
         self.assertEqual((jar["pickup"], jar["drop"], jar["dip"], len(jar["clips"])),
