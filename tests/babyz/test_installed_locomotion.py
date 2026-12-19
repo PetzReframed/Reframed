@@ -11,6 +11,8 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile, lnz_sections
+from server.petz.scp import ScpFile, command_table
+from tools.babyz.entry_animation import FUSS_METASCRIPTS, fuss_groups, metascripts, vocal_actions
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -73,18 +75,79 @@ class InstalledLocomotionTests(unittest.TestCase):
         self.assertEqual(self.at(0x5639a8, 0x5639c0, 0x5639cf), [("cmp", "edx, 2"), ("cmp", "edx, 0x19"),
                                                                  ("push", "4")])
 
-    def test_the_closet_detour(self):
-        # A baby overlapping the closet whose bottom lies more than 10 below the baby's aims beside its target.
-        self.assertEqual(self.at(0x561e9e), [("cmp", "edx, 0xa")])
-        # Sprite_Case::create_case_type_instance keeps the closet that the detour avoids.
+    def test_state_33_uses_the_last_stop_and_fails_the_instrument_approach(self):
+        # HandleDodging resets the current stop. The secondary link at 0x5210 needs only the projected x test.
+        # The primary link at 0x5200 and current side at 0x51f0 need a stop. The draw side at 0x5218 can outlast it.
+        self.assertEqual(self.at(0x557cab, 0x5583b7, 0x5584b6, 0x5584d1, 0x558580, 0x5585db, 0x5585e7, 0x5585ee),
+                         [("mov", "dword ptr [ecx + 0x51f0], 0"), ("add", "ecx, 0x5204"), ("je", "0x558ae5"),
+                          ("add", "ecx, 0x51f4"), ("mov", "dword ptr [ecx + 0xc], edx"),
+                          ("mov", "dword ptr [ecx + 0x51f0], eax"), ("cmp", "dword ptr [edx + 0x5218], 0"),
+                          ("jne", "0x558608")])
+        # The last walk to an instrument sets mode 4. A primary link then gives the plan status 4 before the pop.
+        self.assertEqual(self.at(0x571d3a, 0x561c39, 0x561c52, 0x561c57, 0x561c60, 0x561c76, 0x561c79),
+                         [("mov", "dword ptr [eax + 0x462c], 4"), ("mov", "ecx, dword ptr [eax + 0x5200]"),
+                          ("je", "0x561c7e"), ("cmp", "dword ptr [eax + 0x462c], 4"), ("push", "4"),
+                          ("call", "dword ptr [edx + 0x5c]"), ("jmp", "0x5635fa")])
+        self.assertEqual(self.at(0x561c8b, 0x561ca4, 0x561ca9, 0x561cb9, 0x561cff),
+                         [("mov", "ecx, dword ptr [eax + 0x5200]"), ("je", "0x561cb6"), ("add", "eax, 0x51f4"),
+                          ("add", "ecx, 0x5204"), ("mov", "eax, dword ptr [edx + 0xc]")])
+
+    def test_the_toy_chest_detour(self):
+        # Only a shelf target with the chest in the room takes the extra overlap test. For a floor target the
+        # detour needs a stop, and an active detour keeps its point even if the baby meets another obstacle.
         self.assertEqual(self.at(0x680eb3), [("mov", "dword ptr [0x7c905c], eax")])
+        self.assertEqual(self.at(0x561d38, 0x561d45, 0x561d53, 0x561d60, 0x561e9e, 0x561ea1),
+                         [("call", "dword ptr [edx + 0x450]"), ("je", "0x561ec2"),
+                          ("call", "dword ptr [edx + 0x458]"), ("je", "0x561ec2"), ("cmp", "edx, 0xa"),
+                          ("jle", "0x561eaf")])
+        self.assertEqual(self.at(0x561ec7, 0x561ecf, 0x561ed8, 0x561edf, 0x561f1a, 0x561ff3),
+                         [("mov", "dl, byte ptr [ecx + 0x466d]"), ("jne", "0x562660"),
+                          ("cmp", "dword ptr [eax + 0x51f0], 0"), ("je", "0x561f0f"), ("je", "0x562660"),
+                          ("mov", "byte ptr [eax + 0x466d], 1")])
+        # Turn the vector from the centre of the baby to the normal target. A draw below 50 turns it by
+        # positive pi/2 for the primary link, so a target to the right gives a detour down the screen.
+        self.assertEqual(self.at(0x5620ac, 0x56213c, 0x56214e, 0x5621ac, 0x5621ce, 0x5621e3, 0x5621f0, 0x56220c),
+                         [("call", "dword ptr [edx + 0x40]"), ("sub", "eax, dword ptr [ebp - 0x118]"),
+                          ("sub", "ecx, dword ptr [ebp - 0x11c]"), ("mov", "eax, dword ptr [edx + 0x5200]"),
+                          ("je", "0x562234"), ("cmp", "edx, 0x32"), ("je", "0x562206"), ("fchs", "")])
         self.assertEqual(self.at(0x5621f2, 0x5621f8, 0x562256, 0x56225c),
                          [("fld", "qword ptr [0x6ce220]"), ("fdiv", "qword ptr [0x6caf10]"),
                           ("fld", "qword ptr [0x6ce220]"), ("fdiv", "qword ptr [0x6ce240]")])
         self.assertEqual((self.double(0x6ce220), self.double(0x6caf10), self.double(0x6ce240)),
                          (3.141592653589793, 2.0, 4.0))
-        self.assertEqual(self.at(0x5623ec, 0x562448), [("mov", "dword ptr [ebp - 0x1f4], 0xc8"),
-                                                       ("mov", "dword ptr [ebp - 0x1f8], 0x64")])
+        # cos, sin and _ftol. Truncate x*cos - y*sin and y*cos + x*sin before scaling.
+        self.assertEqual(self.at(0x5622ab, 0x5622c7, 0x5622ed, 0x5622ef, 0x562312, 0x562314),
+                         [("call", "0x6b5104"), ("call", "0x6b50f8"), ("fsubp", "st(1)"), ("call", "0x6b4fe4"),
+                          ("faddp", "st(1)"), ("call", "0x6b4fe4")])
+        # The larger obstacle dimension plus half the larger baby dimension, capped at 200 or 100.
+        self.assertEqual(self.at(0x56236d, 0x5623a1, 0x5623da, 0x5623e4, 0x5623ec, 0x562448),
+                         [("cmp", "edx, dword ptr [ebp - 0x1e4]"), ("cmp", "eax, dword ptr [ebp - 0x1ec]"),
+                          ("sar", "eax, 1"), ("add", "ecx, eax"), ("mov", "dword ptr [ebp - 0x1f4], 0xc8"),
+                          ("mov", "dword ptr [ebp - 0x1f8], 0x64")])
+        self.assertEqual(self.at(0x5625d5, 0x5625ef, 0x562601, 0x562613, 0x56262e, 0x56265d),
+                         [("idiv", "dword ptr [ebp - 0xb4]"), ("idiv", "dword ptr [ebp - 0xb4]"),
+                          ("add", "edx, dword ptr [ebp - 0x11c]"), ("add", "eax, dword ptr [ebp - 0x118]"),
+                          ("mov", "eax, dword ptr [edx + 0x53ec]"), ("call", "dword ptr [edx + 0x44]")])
+
+    def test_reaching_the_detour_point_resumes_the_walk_instead_of_ending_the_step(self):
+        # State 33 selects the helper sprite before PopScript. Its reach comes from BabyInternals::Init.
+        self.assertEqual(self.at(0x562665, 0x56267e, 0x56269b, 0x5626aa, 0x562b61, 0x562b6d),
+                         [("mov", "dl, byte ptr [ecx + 0x466d]"), ("mov", "edx, dword ptr [ecx + 0x53ec]"),
+                          ("mov", "dword ptr [ebp - 0x48], ecx"), ("call", "dword ptr [edx + 0x578]"),
+                          ("mov", "edx, dword ptr [ebp - 0x48]"), ("call", "dword ptr [edx + 0x6b4]")])
+        self.assertEqual(self.at(0x5826bc, 0x5826c2, 0x5820ff, 0x582108),
+                         [("add", "ecx, 0x46b0"), ("call", "0x5820f3"), ("mov", "dword ptr [eax], 0x82"),
+                          ("mov", "dword ptr [ecx + 4], 0x46")])
+        self.assertEqual(self.at(0x563a85, 0x563aa1, 0x563ad7, 0x563b0a, 0x563b3e),
+                         [("mov", "cl, byte ptr [eax + 0x466d]"), ("mov", "ecx, dword ptr [eax + 0x46b0]"),
+                          ("mov", "dword ptr [ebp - 0x9c], 0xffffff80"), ("mov", "dword ptr [ebp - 0xa0], 0x80"),
+                          ("mov", "dword ptr [ebp - 0xa4], 0x80")])
+        # Skip the area restriction, clear the detour and start the next walk with the already selected sprite.
+        self.assertEqual(self.at(0x562ba5, 0x562bad, 0x562c92, 0x562ca8, 0x562cae, 0x5633d6, 0x5633d9),
+                         [("mov", "cl, byte ptr [eax + 0x466d]"), ("je", "0x562d53"),
+                          ("mov", "byte ptr [edx + 0x466d], 0"), ("mov", "dword ptr [eax + 0x4670], edx"),
+                          ("jmp", "0x562d53"), ("mov", "eax, dword ptr [ebp - 0x48]"),
+                          ("mov", "cx, word ptr [eax + 0x3e10]")])
 
     def test_reaching_the_target_ends_the_step(self):
         self.assertEqual(self.at(0x562b6d), [("call", "dword ptr [edx + 0x6b4]")])
@@ -104,6 +167,60 @@ class InstalledLocomotionTests(unittest.TestCase):
         self.assertEqual(self.double(0x6ce238), 64.0)
         self.assertEqual(self.at(0x563e34, 0x563e3a), [("cmp", "dword ptr [ebp - 0xc], 0x40"),
                                                        ("cmp", "dword ptr [ebp - 0xc], -0x40")])
+
+    def test_saved_stages_follow_the_variable_word_memory(self):
+        # PetzInfo::StreamOut writes LnzInfo and the baby's word memory before the four stages.
+        self.assertEqual(self.at(0x60138e, 0x6013a0, 0x6013b7, 0x6013bd, 0x6013c5, 0x6013d0),
+                         [("call", "0x5e89b9"), ("call", "0x5997dc"), ("cmp", "dword ptr [ebp - 4], 4"),
+                          ("push", "4"), ("lea", "eax, [edx + ecx*4 + 0x95448]"), ("call", "dword ptr [0x6c8308]")])
+        # A word contributes fields +4 and +0x14, then a count at +0xc and that many four-byte entries from +8.
+        self.assertEqual(self.at(0x5997e8, 0x59982e, 0x599849, 0x599862, 0x5998a5, 0x5998ac),
+                         [("mov", "ecx, dword ptr [eax + 4]"), ("lea", "eax, [edx + eax + 4]"),
+                          ("lea", "ecx, [eax + ecx + 0x14]"), ("mov", "edx, dword ptr [ecx + edx + 0xc]"),
+                          ("mov", "ecx, dword ptr [eax + ecx + 8]"), ("lea", "eax, [ecx + edx*4]")])
+        self.assertEqual(self.at(0x5997f4, 0x599821, 0x59983c, 0x59986f, 0x599898), [("push", "4")] * 5)
+        self.assertEqual(self.at(0x601d20, 0x601d55, 0x601d5b, 0x601d66, 0x601d71),
+                         [("call", "0x5998c6"), ("cmp", "dword ptr [ebp - 0x10], 4"), ("push", "4"),
+                          ("lea", "ecx, [eax + edx*4 + 0x95448]"), ("call", "dword ptr [0x6c8304]")])
+        self.assertEqual(self.at(0x44a08b, 0x44a091), [("cmp", "dword ptr [ebp + 0xc], 0"),
+                                                      ("cmp", "dword ptr [ebp + 0xc], 0xa")])
+
+    def test_development_advances_when_the_time_out_counter_reaches_five(self):
+        # RunUpdate tests OutForAtLeast10MinutesToday before and after incrementing field +8.
+        self.assertEqual(self.at(0x587560, 0x587587, 0x5875a8, 0x5875b9, 0x5875dc),
+                         [("mov", "ecx, 0x348"), ("call", "dword ptr [eax + 0x8fc]"), ("add", "eax, 8"),
+                          ("add", "edx, 1"), ("call", "dword ptr [eax + 0x8fc]")])
+        self.assertEqual(self.at(0x598b37, 0x598b3b), [("cmp", "dword ptr [edx + 8], 5"), ("setge", "al")])
+        self.assertEqual(self.at(0x5875f0, 0x5875fe, 0x587618, 0x587629, 0x58764c),
+                         [("jne", "0x587652"), ("jne", "0x587652"), ("add", "edx, 0xc"), ("add", "ecx, 1"),
+                          ("call", "dword ptr [edx + 0x638]")])
+        # AdvanceDevelopment reads +0xc in order for skills 0, 1 and 3. The music routines handle skill 2.
+        self.assertEqual(self.at(0x44a173, 0x44a1a1, 0x44a1a3, 0x44a1b2, 0x44a1b4, 0x44a1d6),
+                         [("push", "0"), ("push", "3"), ("push", "2"), ("push", "0xa"), ("push", "8"),
+                          ("mov", "ecx, dword ptr [eax + 0xc]")])
+        self.assertEqual(self.at(0x44a1fc, 0x44a230, 0x44a232, 0x44a241, 0x44a243, 0x44a252, 0x44a254,
+                                 0x44a276, 0x44a27c, 0x44a2a4, 0x44a2ae),
+                         [("push", "1"), ("push", "3"), ("push", "2"), ("push", "5"), ("push", "4"),
+                          ("push", "7"), ("push", "6"), ("mov", "ecx, dword ptr [eax + 0xc]"), ("jl", "0x44a2b4"),
+                          ("push", "1"), ("call", "dword ptr [edx + 0x628]")])
+        self.assertEqual(self.at(0x44a2b4, 0x44a2e8, 0x44a2f1, 0x44a2fa, 0x44a316, 0x44a34e),
+                         [("push", "3"), ("mov", "dword ptr [ebp - 0xc], 1"), ("mov", "dword ptr [ebp - 0xc], 2"),
+                          ("mov", "dword ptr [ebp - 0xc], 3"), ("mov", "ecx, dword ptr [eax + 0xc]"),
+                          ("call", "dword ptr [edx + 0x628]")])
+
+    def test_launch_clears_the_saved_minutes_on_a_different_local_day_of_year(self):
+        # The shell compares tm_yday of the two local times and LoadAdoptedPets reads the flag.
+        self.assertEqual(self.read(0x784b84, 19), b"Time Last Launched\0")
+        self.assertEqual(self.at(0x4cc982, 0x4cc99a, 0x4cc9a3, 0x4cc9b3, 0x4cc9bc, 0x4cc9ca, 0x4cc9d0),
+                         [("push", "0x784b84"), ("call", "dword ptr [0x6c8428]"), ("mov", "ecx, dword ptr [eax + 0x1c]"),
+                          ("call", "dword ptr [0x6c8428]"), ("mov", "eax, dword ptr [eax + 0x1c]"), ("setne", "dl"),
+                          ("mov", "byte ptr [eax + 0x678], dl")])
+        self.assertEqual(self.at(0x5fee09, 0x5fee11, 0x5fef31),
+                         [("mov", "dl, byte ptr [ecx + 0x678]"), ("je", "0x5fef38"), ("mov", "dword ptr [ecx + 8], 0")])
+        # POD::StreamOut puts the counters after the nine-byte marker and one byte.
+        self.assertEqual(self.at(0x603b7b, 0x603b8b, 0x603b90, 0x603b9d, 0x603ba2, 0x603baf, 0x603bb4),
+                         [("push", "9"), ("push", "1"), ("add", "eax, 4"), ("push", "4"), ("add", "ecx, 8"),
+                          ("push", "4"), ("add", "edx, 0xc")])
 
     def test_the_locomotion_action(self):
         # AreWeAbleToCrawl: a stage of at least 1 in skill 0, read from PetzInfo offset 0x95448.
@@ -179,8 +296,45 @@ class InstalledLocomotionTests(unittest.TestCase):
                          [("push", "0x32"), ("push", "0x1e"), ("call", "0x4f9165"),
                           ("mov", "dword ptr [eax + 0x4614], 0x20"), ("mov", "eax, dword ptr [ecx + 0x46b0]"),
                           ("shl", "eax, 1"), ("mov", "ecx, 3")])
-        # State 27 pushes action 695 for a baby that fusses in a dirty diaper.
-        self.assertEqual(self.at(0x561293), [("push", "0x2b7")])
+
+    def test_the_dirty_diaper_fuss_before_locomotion(self):
+        # State 27 tests the sit flag or a 50 percent draw with status 1 and no held sprite. In area 1
+        # the goal can still veto the reaction. Check the second diaper and sprite test before 695 as well.
+        self.assertEqual(self.at(0x561174, 0x56117c, 0x561186, 0x56118c, 0x561198, 0x5611ab, 0x5611c4, 0x5611d1),
+                         [("mov", "dl, byte ptr [ecx + 0x461c]"), ("jne", "0x5611d7"),
+                          ("call", "dword ptr [edx + 0x160]"), ("cmp", "eax, 1"),
+                          ("mov", "ecx, dword ptr [eax + 0x39fc]"), ("jne", "0x561511"),
+                          ("cmp", "edx, 0x32"), ("je", "0x561511")])
+        self.assertEqual(self.at(0x5611e3, 0x5611e9, 0x5611ec, 0x56121e, 0x561235, 0x561268, 0x56126e,
+                                 0x561271, 0x56127a, 0x56128d, 0x561293, 0x5612a0),
+                         [("call", "dword ptr [eax + 0x6b0]"), ("cmp", "eax, 1"), ("jne", "0x561511"),
+                          ("mov", "cl, byte ptr [eax + 0x19]"), ("jne", "0x561511"),
+                          ("call", "dword ptr [edx + 0x160]"), ("cmp", "eax, 1"), ("jne", "0x561484"),
+                          ("mov", "ecx, dword ptr [eax + 0x39fc]"), ("jne", "0x561484"),
+                          ("push", "0x2b7"), ("call", "dword ptr [eax + 0x8e8]")])
+        # rand2(3, 6) * 14 updates, strength 25, priority 75, emotion 1 + percentChance(75).
+        self.assertEqual(self.at(0x5612aa, 0x5612ac, 0x5612ae, 0x5612b6, 0x5612ba, 0x5612bc, 0x561315, 0x561317,
+                                 0x56132a, 0x561338, 0x561371),
+                         [("push", "6"), ("push", "3"), ("call", "0x4f9165"), ("imul", "eax, eax, 0xe"),
+                          ("push", "0x19"), ("push", "0x4b"), ("push", "0x4b"), ("call", "0x555400"),
+                          ("add", "eax, 1"), ("call", "0x5a24f0"), ("call", "dword ptr [edx + 0x10]")])
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        specs = command_table(self.exe.data)
+        sources = [(name, ScpFile(module.get("SCP", name), specs)) for name in ("BABY", "CU")]
+        look = ["lookAtUser0"]
+        motion = [["playAction2", 644, 1], look, ["playAction2", 2, 1]]
+        self.assertEqual(metascripts(sources, FUSS_METASCRIPTS), {
+            "695": [[look, ["playAction2", 630, 1], *motion, ["startBlockLoop1", ["rand2", 0, 2]],
+                     look, ["playAction2", 104, 1], *motion, ["endBlock0"]]],
+            "630": [[["playLayeredVocalAction3", action, 1, 0]] for action in (112, 113)],
+            "104": [[["playLayeredVocalAction3", 112, 1, 0]]]})
+        self.assertEqual(set(vocal_actions(sources, (112, 113))), {"112", "113"})
+        groups, choices = fuss_groups(sources, sources[0][1])
+        self.assertEqual(choices, ["fuss-644-0-"] * 3 + ["fuss-644-3-"])
+        self.assertEqual(groups, [(prefix, 3, 3, [(frame, (1 << 24) if frame in cues else 0, False, ())
+                                                for frame in frames])
+                                  for prefix, frames, cues in (("fuss-644-0-", range(7205, 7227), (7206, 7214, 7222)),
+                                                               ("fuss-644-3-", range(7227, 7242), (7228, 7235)))])
 
     def test_the_frames_move_the_baby_and_each_action_aligns_to_the_last(self):
         # After a frame PopScript moves the rectangle with MoveFrameRect, or a glued frame with MoveFrameRectBall

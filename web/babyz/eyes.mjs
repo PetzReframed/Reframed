@@ -36,6 +36,8 @@ export function createEyes(rand15, onBlink = (blink, countdown) => countdown) {
   let blink = {countdown: 0, closed: false, savedClosure: 0, special: false};
   const eyes = {
     lids,
+    // CharacterSprite::EyesBlink (0x5d8767) makes the next update step the blink.
+    blink() { blink.countdown = 0; },
     // Aims the lids at an expression. `now` puts them there at once, as SetFudgerNow does.
     ask(expression, tired = 0, now = false) {
       const [closure, slant = target.leftSlant] = EXPRESSIONS[expression](tired);

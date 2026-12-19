@@ -91,10 +91,11 @@ export function createLook(head = null) {
     },
     // SetHeadTracking with a sprite (VA 0x4dae26), as LookAtSprite1 calls it (VA 0x52c47d). Each update aims the head
     // and the eyes at the sprite again.
-    follow({at}) {
+    follow({at, rate}) {
       resetEyes();
-      Object.assign(yaw, FOLLOWING);
-      Object.assign(pitch, FOLLOWING);
+      const speed = rate === undefined ? FOLLOWING : {rate: rate / 100, acceleration: rate / 300};
+      Object.assign(yaw, speed);
+      Object.assign(pitch, speed);
       roll.target = 0;
       followed = at;
     },
@@ -119,6 +120,9 @@ export function createLook(head = null) {
     },
     // setFudgerTarget2 of a script aims the turn, the nod or the tilt by itself: fudger types 3, 4 and 5
     // (UpdateRequestedFudgerList, VA 0x4da20f).
+    rate(type, rate) {
+      Object.assign(({3: yaw, 4: pitch, 5: roll})[type], {rate: rate / 100, acceleration: rate / 300});
+    },
     aim({fudger: type, target}) {
       ({3: yaw, 4: pitch, 5: roll})[type].target = target;
     },

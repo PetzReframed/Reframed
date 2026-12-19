@@ -30,6 +30,7 @@ FRAMES = {"CabClosed": (37, 249, 265, 327), "EntireArea": (37, 249, 290, 327), "
 # Each toy's LoadInfo ID and flags, which hold the cabinet's category 0x4000, its filmstrip and its resting frame.
 TOYS = {"Towel": (10073, 0x4003, "TOWEL_X1", "RestingA"), "Thermometer": (10072, 0x4003, "THERMOMETER_X1", "RestingA"),
         "Medicine Bottle": (10042, 0x4003, "MEDBOTTLE_X1", "RestingCapOn"),
+        "Intercom": (10037, 0x4003, "INTERCOM_X1", "OnResting"),
         "Blue Brush": (10010, 0x4003, "BRUS_D1", "RestingA")}
 # The Medicine Bottle's module, by RVA.
 BOTTLE_CODE = (
@@ -379,18 +380,19 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
                           'data-closing="37,249,73,327;254,249,290,327"',
                           'data-slots="71,255,128,308;128,254,185,307;185,253,242,305"', 'data-columns="1"',
                           'data-limit="5"',
-                          'data-keeps="blue-brush,ducky,medicine-bottle,medicine-dropper,rag,thermometer,towel"',
+                          'data-keeps="blue-brush,ducky,intercom,medicine-bottle,medicine-dropper,rag,thermometer,towel"',
                           'data-drop="37,249,290,327"'):
             with self.subTest(attribute=attribute):
                 self.assertIn(attribute, cabinet)
         self.assertEqual(cabinet.count('data-door-shown="shut"'), 1)
         self.assertEqual(cabinet.count('data-door-shown="open" display="none"'), 2)
         # Its slots give the hand each toy the page carries.
-        self.assertLessEqual({"towel", "thermometer", "medicine-bottle", "blue-brush"},
+        self.assertLessEqual({"towel", "thermometer", "medicine-bottle", "intercom", "blue-brush"},
                              set(re.findall(r'data-takes="([^"]+)"', cabinet)))
         # The page carries each toy with the groups the hand shows, and the hidden model of the bottle's dropper.
         groups = {"towel": ["RestingA", "GrabbedA", "DroppedA", "Scrubbing"],
                   "blue-brush": ["RestingA", "GrabbedA", "DroppedA", "UsedA"],
+                  "intercom": ["OnResting", "OnGrabbed", "OnDropped"],
                   "thermometer": ["RestingA", "Off", "DroppedA", *(f"On{step}" for step in range(1, 8))],
                   "medicine-bottle": ["RestingCapOn", "GrabbedCapOn", "DroppedCapOn", "RestingCapOff",
                                       "GrabbedCapOff", "DroppedCapOff"],
@@ -412,7 +414,8 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
         # The dropper's contacts, its foley type 5, in, and its type 7, out (Medicine Dropper RVA 0x1270).
         self.assertEqual((sounds["dropper"]["contact"], sounds["dropper"]["in"], sounds["dropper"]["out"]),
                          ([0, 1, 2], [3, 4], [5, 6]))
-        for event in ("towel-scrub", "blue-brush-stroke", "thermometer-pickup", "thermometer-beep",
+        for event in ("intercom-pickup", "intercom-drop", "intercom-contact",
+                      "towel-scrub", "blue-brush-stroke", "thermometer-pickup", "thermometer-beep",
                       "medicine-bottle-pickup", "medicine-dropper-in", "medicine-dropper-out", "closet-door-open",
                       "closet-door-close"):
             with self.subTest(event=event):

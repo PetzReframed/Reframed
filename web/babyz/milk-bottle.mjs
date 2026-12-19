@@ -86,8 +86,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
   }
   // AlpoSprite::SetUsed requests foley type 1 for a bottle hosted by the chair (VA 0x6431c5-0x6431cf).
   const dropSound = bottle => bottle.dispatchEvent(new Event("babyz-milk-bottle-drop", {bubbles: true}));
-  function dropped(remove) {
-    dropSound(toy);
+  function dropped(remove, quiet = false) {
+    if (!quiet) dropSound(toy);
     if (remove) toy.remove();
     scene.dispatchEvent(new Event("babyz-milk-bottle-placed"));
   }
@@ -101,6 +101,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
   }
   function showRect(bottle, [left, top, right, bottom]) {
     const area = bottle.querySelector("rect");
+    bottle.dataset.drawRect = [left, top, right, bottom].join(",");
     for (const [key, value] of [["x", left], ["y", top], ["width", right - left], ["height", bottom - top]]) {
       area.setAttribute(key, String(value));
     }
@@ -177,6 +178,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
       toy.dataset.nippleBall = nippleBall.join(",");
       frame = null;
     }
+    toy.dataset.drawRect = rect.join(",");
     suckled(false);
     mouth = null;
     inMouth = false;
@@ -202,11 +204,12 @@ export function bindMilkBottle(doc, clock = globalThis) {
     if (slow || from !== null) {
       // The refrigerator takes a gentle drop in an empty slot. Cancelling a take puts the bottle back.
       const shelf = new CustomEvent("babyz-fridge-bottle-drop", {cancelable: true,
-        detail: {from, cancel, hand: slow ? lastHand : null, point}});
+        detail: {from, cancel, hand: slow ? lastHand : null, point, toy}});
       scene.dispatchEvent(shelf);
       if (shelf.defaultPrevented) {
         if (cancel) toy.remove();
-        else dropped(true);
+        // The microwave moves its toy to Limbo without the cabinet's drop foley (Kitchen RVA 0x3300).
+        else dropped(true, shelf.detail.microwave);
         return;
       }
     }
@@ -250,6 +253,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
     lastHand = prior = null;
     scene.dataset.heldToy = toy.id;
     toy.dataset.held = "true";
+    // The glance and the walk to the held bottle use its draw point, as for a Spoon (entry-playback.mjs heldRect).
+    toy.dataset.drawRect = rect.join(",");
     toy.dispatchEvent(new Event("babyz-milk-bottle-pickup", {bubbles: true}));
     move(event);
   }
@@ -328,6 +333,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
     suckled(inMouth);
     toy.dataset.holdBall = frame.hold.join(",");
     toy.dataset.nippleBall = frame.nipple.join(",");
+    toy.dataset.drawRect = frame.rect.join(",");
     place(mouth ? holdTranslation(mouth, frame.nipple) : holdTranslation(lastHand, frame.hold));
   }
   doc.addEventListener("babyz-bottle-turn", event => turn(event.detail));

@@ -13,6 +13,7 @@ from io import BytesIO
 import json
 import math
 from pathlib import Path
+import re
 import struct
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -25,16 +26,22 @@ from deploy.server import GameServer, babyz_compression, load_babyz_nursery, pro
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import handler_for
 from server.petz.textures import png_image
+from tools.babyz.adoption import new_baby
 from tools.babyz.baby_book import BOOK_BITMAPS, photo_palette
 from tools.babyz.care_fields import read_care_fields
+from tools.babyz.chest import CHEST_MODULE, SLOTS
 from tools.babyz.diaper_genie import genie_layer, genie_scripts
-from tools.babyz.entry_animation import BABBLE_ACTIONS, VOCAL_ACTIONS
+from tools.babyz.entry_animation import BABBLE_ACTIONS, PHONEME_ACTIONS, VOCAL_ACTIONS
 from tools.babyz.hosted_nursery import write_hosted_nursery
+from tools.babyz.house_browser import VOICE_LINE, VOICE_MODULE
 from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (clip_sources, image_source, movable_toy_element, play_foley, save_copy_panel,
                                          saved_baby_identity, saved_body_parts, storage_panel)
-from tools.babyz.page_modules import CLOSET_MODULE, LIVE_MODULE, ROOM_MODULES, import_map, inline_module, module_script
+from tools.babyz.page_modules import (CLOSET_MODULE, DOLL_MODULE, HOUSE_MODULE, LIVE_MODULE, ROOM_MODULES,
+                                      SPEECH_MODULE,
+                                      import_map, inline_module, module_script)
 from tools.babyz.pose_preview import BABY_VOICE_LISTENER
+from tools.babyz.voice_words import build_dictionary, converted
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
 # One red pixel, in a bottom-up 24-bit DIB with a padded scanline.
@@ -252,8 +259,7 @@ def authored_nursery_server(live=""):
         png = png_image(2, 1, bytes([0, 1]), ["#0c2238", "#d22b41"])
         backdrop = f'<img class="backdrop" width="2" height="1" style="position:absolute;pointer-events:none" src="{image_source(png)}" alt="Nursery">'
         page = page.replace("<!-- authored backdrop -->", backdrop)
-        playback = (root / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
-        page = page.replace("<!-- inline playback -->", f'<script type="module">{playback}</script>')
+        page = page.replace("<!-- inline playback -->", inline_module(root / "web/babyz/entry-playback.mjs"))
         mobile = (root / "web/babyz/mobile.mjs").read_text(encoding="utf-8")
         page = page.replace("<!-- mobile playback -->", f'<script type="module">{mobile}</script>')
         picker = (root / "tools/babyz/picture_frame.mjs").read_text(encoding="utf-8")
@@ -314,6 +320,14 @@ def check_live_baby(browser, url):
         shown = page.evaluate(attributes)
         assert shown == {**made, "data-hit-balls": "[[0,0,0,5],[1,4,0,5]]", "data-hold-center": "2,0",
                          "data-landing-ball": "4,0", "data-frame-height": "20", "data-grab-center": "0,0"}, shown
+        # Keep the same pose. The drawing and the pickup circles must change together.
+        body = page.locator("#entry-reference-1")
+        original = body.inner_html()
+        for fatness, radius in ((100, 8), (0, 3), (75, 5)):
+            page.evaluate("""fatness => document.dispatchEvent(new CustomEvent("babyz-care-fields",
+                              {detail: {fatness}}))""", fatness)
+            assert json.loads(body.get_attribute("data-hit-balls"))[0] == [0, 0, 0, radius]
+            assert (body.inner_html() == original) == (radius == 5)
         assert not errors, errors
     finally:
         page.close()
@@ -591,7 +605,11 @@ def check_kitchen(browser, url):
         expect(pose).to_have_attribute("href", "#chair-drop-1")
         # The first update passes the initial deadline.
         expect(care).to_have_text("Fullness: 49")
-        expect(page.locator("#babyz-storage")).to_have_attribute("data-energy", "99")
+        # While away, the chicken pox advanced from 6 to 50. After the first deadline the
+        # sickness check caps energy at 100 minus the peak sickness of 100.
+        expect(page.locator("#babyz-storage")).to_have_attribute("data-brain6", "50")
+        expect(page.locator("#babyz-storage")).to_have_attribute("data-brain3", "100")
+        expect(page.locator("#babyz-storage")).to_have_attribute("data-energy", "0")
         # The update that finds action 435 finished starts action 433 with ball 70 on the seat.
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#chair-sit-0")
@@ -620,7 +638,7 @@ def check_kitchen(browser, url):
         expect(care).to_have_text("Fullness: 53")
         meal_time = int((start + timedelta(minutes=1)).timestamp())
         kept = [detail for kind, detail in page.evaluate("window.feeding") if kind == "babyz-care-fields"]
-        assert kept == [{"energy": 99, "fullness": 49},
+        assert kept == [{"energy": 99, "fullness": 49}, {"sickness": 100, "energy": 0},
                         {"fullness": 53, "fatness": 51, "lastMealTime": meal_time}], kept
         # Taken away, the bottle ends the suckle state: the rest of action 62, the transition, then action 433.
         page.mouse.move(300, 150)
@@ -635,10 +653,11 @@ def check_kitchen(browser, url):
         page.mouse.up()
         expect(bottle).not_to_have_attribute("data-held", "true")
         kinds = [kind for kind, _ in page.evaluate("window.feeding")]
-        assert kinds == ["babyz-care-fields", "babyz-resume-after-held", "babyz-milk-bottle-pickup", "babyz-suckle-start",
+        assert kinds == ["babyz-care-fields", "babyz-care-fields", "babyz-resume-after-held",
+                         "babyz-milk-bottle-pickup", "babyz-suckle-start",
                          "babyz-script-sound", "babyz-meal", "babyz-care-fields", "babyz-suckle-end",
                          "babyz-script-sound", "babyz-milk-bottle-drop"], kinds
-        assert page.evaluate("window.feeding")[1][1] == {"goal": "highchair"}
+        assert page.evaluate("window.feeding")[2][1] == {"goal": "highchair"}
         # Lifted out with action 442 and released on the floor away from the chair, the baby lands.
         page.mouse.move(150, 95)
         page.mouse.down()
@@ -663,7 +682,7 @@ def check_kitchen(browser, url):
         assert saved_baby_identity(played) == saved_baby_identity(original)
         assert saved_body_parts(played)[1] == saved_body_parts(original)[1]
         fields = read_care_fields(played)
-        assert fields.brains == (99, 53, 51, 3, 0, 0, 50, 7, 12), fields
+        assert fields.brains == (0, 53, 51, 100, 0, 0, 50, 7, 12), fields
         assert fields.last_meal_time == fields.saved_time == meal_time, fields
         assert not errors, errors
     finally:
@@ -1058,7 +1077,7 @@ def authored_table_server():
               table_frame("table-lift-0", "gray", states="27,6")]
     actions = {"431": ["table-drop-"], "356": ["table-stretch-"], "428": ["table-428-"], "441": ["table-441-"],
                "582": ["table-582-0-", "table-582-1-", "table-582-2-"], "429": ["table-lift-"]}
-    playback = (root / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
+    playback = import_map((SPEECH_MODULE,)) + inline_module(root / "web/babyz/entry-playback.mjs")
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Authored changing table fixture</title>
@@ -1080,7 +1099,7 @@ def authored_table_server():
 <label>Frame <input id="pose-frame" type="range" min="0" max="0" value="0"></label>
 <output id="pose-number">0</output>
 <button id="pose-play">Play entry</button>
-<script type="module">{playback}</script>
+{playback}
 </html>
 """
     with TemporaryDirectory() as temp:
@@ -1207,8 +1226,8 @@ def authored_diaper_server():
     genie = genie_layer(f'<image data-genie-frame="Closed" x="250" y="100" width="30" height="30" href="{shut}"/>'
                         f'<image data-genie-frame="Genie_State1" x="250" y="85" width="30" height="45" '
                         f'href="{opened}" display="none"/>', width, height)
-    modules = "".join(f'<script type="module">{(root / "web/babyz" / name).read_text(encoding="utf-8")}</script>'
-                      for name in ("intercom.mjs", "entry-playback.mjs"))
+    modules = import_map((SPEECH_MODULE,)) + "".join(inline_module(root / "web/babyz" / name)
+                                                       for name in ("intercom.mjs", "entry-playback.mjs"))
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Authored diaper changing fixture</title>
@@ -2375,10 +2394,11 @@ def check_storage(browser, url):
             page.evaluate("""changes => document.dispatchEvent(new CustomEvent('babyz-care-fields', {detail: changes}))""",
                           changes)
 
-        def restore(archive, reloads=False):
+        def restore(archive, reloads=False, *, filename="backup.zip"):
             with page.expect_file_chooser() as chooser:
                 page.get_by_role("button", name="Restore").click()
-            file = {"name": "backup.zip", "mimeType": "application/zip", "buffer": archive}
+            mime = "application/zip" if filename.endswith(".zip") else "application/octet-stream"
+            file = {"name": filename, "mimeType": mime, "buffer": archive}
             if reloads:
                 with page.expect_navigation():
                     chooser.value.set_files(file)
@@ -2400,12 +2420,25 @@ def check_storage(browser, url):
         assert (fields.brains, fields.last_meal_time) == ((100, 60, 50, 3, 0, 0, 50, 7, 12), 1_200_000_000), fields
         assert fields.saved_time >= initial.saved_time
         assert saved_baby_identity(fed) == saved_baby_identity(save)
+        page.locator(".sound-options summary").click()
+        sounds = page.locator("#babyz-sounds")
+        area = page.locator("#babyz-area-sounds")
+        front = page.locator("#babyz-front-sounds")
+        expect(area).to_be_checked()
+        area.uncheck()
+        sounds.uncheck()
+        expect(area).to_be_disabled()
+        expect(front).to_be_disabled()
+        sounds.check()
+        expect(area).to_be_enabled()
+        expect(area).not_to_be_checked()
         left.press("Space")
         expect(left).to_be_checked()
         page.reload()
         expect(status).to_have_text(kept_line)
         expect(left).to_be_checked()
         assert kept() == ("Nursery", fed)
+        expect(area).not_to_be_checked()
         with page.expect_download() as pending:
             page.get_by_role("button", name="Back Up").click()
         download = pending.value
@@ -2420,12 +2453,42 @@ def check_storage(browser, url):
             settings = json.loads(archive.read("Babyz/Settings/storage.json"))
             assert ["babyz:Nursery:window:NURSERY_L_WIND", "1"] in settings["entries"], settings
         # After another meal and a closed window, Restore loads the page again with the backup's baby and window.
+        page.locator(".sound-options summary").click()
+        area.check()
         feed({"fullness": 70})
         left.press("Space")
         expect(left).not_to_be_checked()
         restore(backup, reloads=True)
         expect(status).to_have_text("Restored 1 baby and the rooms. " + kept_line)
+        expect(area).not_to_be_checked()
         expect(left).to_be_checked()
+        assert kept() == ("Nursery", fed)
+        # A second tab opened before a meal must not write its stale copy back over the meal.
+        other = context.new_page()
+        other.goto(url)
+        expect(other.locator("#babyz-storage-status")).to_have_text(kept_line)
+        feed({"fullness": 61})
+        other.evaluate("""() => document.dispatchEvent(new CustomEvent('babyz-care-fields', {detail: {energy: 90}}))""")
+        expect(other.locator("#babyz-storage-status")).to_contain_text("Another tab changed this baby")
+        other.close()
+        fed = kept()[1]
+        assert read_care_fields(fed).brains[:2] == (100, 61)
+        # A .baby replaces the care progress of this baby alone. Cancelling leaves the later meal intact.
+        with page.expect_download() as pending:
+            page.get_by_role("button", name="Download .baby").click()
+        copy = pending.value
+        assert copy.path().read_bytes() == fed
+        feed({"fullness": 72})
+        left.press("Space")
+        expect(left).not_to_be_checked()
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        restore(fed, filename=copy.suggested_filename)
+        expect(status).to_have_text("Restore cancelled.")
+        assert read_care_fields(kept()[1]).brains[1] == 72
+        page.once("dialog", lambda dialog: dialog.accept())
+        restore(fed, reloads=True, filename=copy.suggested_filename)
+        expect(status).to_have_text(f"Restored care progress for {name}. " + kept_line)
+        expect(left).not_to_be_checked()
         assert kept() == ("Nursery", fed)
         before = page.evaluate("() => JSON.stringify(Object.entries(localStorage).sort())")
         for archive, said in (
@@ -2475,8 +2538,29 @@ def camera_expected(background):
     return [[int(color[i:i + 2], 16) for i in (1, 3, 5)] for color in colors]
 
 
+def authored_chest(width=1024, height=768, picture=""):
+    """A Frog in the house's usual place with a coloured rectangle for each animation group."""
+    x, y = width - 393, height - 303
+    layers = []
+    for name, top, color in (("RestingA", 0, "#4a6"), ("DroppedA", 0, "#6b6"), ("Chomp", 0, "#ac4"),
+                             ("Belch", 0, "#db4"), ("Open", -52, "#284"), ("OpenFront", 80, "#6a7")):
+        if name == "OpenFront":
+            layers.append('<g data-chest-items=""></g>')
+        hidden = '' if name == "RestingA" else ' visibility="hidden"'
+        layers.append(f'<rect data-chest-frame="{name}" data-index="0" x="0" y="{top}" width="173" '
+                      f'height="{180 - top}" fill="{color}"{hidden}/>')
+    return (f'<svg id="babyz-chest" viewBox="0 0 {width} {height}" display="none">'
+            f'<defs><g id="chest-picture-duo-ball">{picture}</g></defs>'
+            f'<g data-chest="Frog" transform="translate({x} {y})" data-rect="{x},{y},{x + 173},{y + 180}" '
+            f'data-open-rect="0,-52,173,180" data-toggle="20,0,153,120" data-open-toggle="30,-52,143,78" '
+            f'data-slots="{json.dumps(SLOTS)}" data-accept-closed="1" role="button" tabindex="0" '
+            f'data-sounds=\'{json.dumps(dict(open=5, close=5, chomp=5, noise=6))}\' '
+            f'aria-label="Frog toy chest" aria-expanded="false" pointer-events="visiblePainted">'
+            f'{"".join(layers)}</g></svg>{inline_module(CHEST_MODULE)}')
+
+
 @contextmanager
-def authored_house_server(book=False, local_files=False, mirror=False):
+def authored_house_server(book=False, local_files=False, mirror=False, frames=False, adoption=None):
     """A room of the house page with the bar's camera and the storage panel, served through the production handler
     with the repository's web folder, whose /shared/ modules and JPEG XL codec the photos need. With `book` the page
     keeps a baby and carries the Baby Book's bitmaps as tools/babyz/baby_book.py writes them, here each a gray square.
@@ -2489,7 +2573,7 @@ def authored_house_server(book=False, local_files=False, mirror=False):
         art = ('<div id="babyz-book-art" hidden>' + "".join(
             f'<img data-book-bitmap="{number}" width="2" height="2" src="{square}" alt="">' for number in BOOK_BITMAPS)
             + "</div>")
-    if local_files:
+    if local_files or frames:
         art += photo_palette(["#" + f"{index:02x}" * 3 for index in range(256)])
     width, height = CAMERA_ROOM
     if mirror:
@@ -2499,6 +2583,15 @@ def authored_house_server(book=False, local_files=False, mirror=False):
     backdrop = png_image(width, height, bytes(int(x >= width // 2) for _ in range(height) for x in range(width)),
                          [CAMERA_COLORS["left"], CAMERA_COLORS["right"]])
     toy = png_image(4, 4, bytes(16), [CAMERA_COLORS["toy"]])
+    if frames:
+        # The authored frame shares the room's toy colour. Its inset takes the 12 by 8 camera shot at native size.
+        images = "".join(f'<image data-toy-frame="{group}" data-inset="2,2,20,16" x="0" y="0" width="24" height="20" '
+                         f'href="{image_source(toy)}" display="none"/>'
+                         for group in ("RestingA", "GrabbedA", "DroppedA", "MountedA"))
+        script = (root / "web/babyz/intercom.mjs").read_text(encoding="utf-8")
+        art += (f'<template id="babyz-photo-frame"><svg class="movable-toy" viewBox="0 0 {width} {height}">'
+                f'<g role="button" data-toy-kind="red-picture-frame" transform="translate(0 0)">{images}</g>'
+                f'</svg></template><script type="module">{script}</script>')
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {import_map(ROOM_MODULES)}
@@ -2523,7 +2616,8 @@ def authored_house_server(book=False, local_files=False, mirror=False):
 </div></section>
 <svg width="0" height="0" aria-hidden="true"><defs><g id="camera-pose">
   <rect width="6" height="8" fill="{CAMERA_COLORS["baby"]}"/></g></defs></svg>
-{storage_panel("Nursery", authored_kept_save() if book else None)}{art}
+{storage_panel("Nursery", authored_kept_save() if book else None,
+               initial_fatness=adoption.code.fatness if adoption else None, adoption=adoption)}{art}
 </html>
 """
     with TemporaryDirectory() as temp:
@@ -2541,6 +2635,41 @@ def authored_house_server(book=False, local_files=False, mirror=False):
             finally:
                 server.shutdown()
                 thread.join()
+
+
+def check_adoption_storage(browser, url):
+    """Keep a meal in the prepared house and restore the same care in an empty profile."""
+    from playwright.sync_api import expect
+
+    archive = None
+    for fresh in (False, True):
+        context = browser.new_context(accept_downloads=True)
+        try:
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(url)
+            status = page.locator("#babyz-storage")
+            expect(status).to_have_attribute("data-fullness", "50")
+            expect(page.locator("#babyz-download-baby")).to_have_count(0)
+            if fresh:
+                with page.expect_navigation():
+                    page.locator("#babyz-restore-file").set_input_files(
+                        {"name": "backup.zip", "mimeType": "application/zip", "buffer": archive})
+            else:
+                page.evaluate("""document.dispatchEvent(new CustomEvent('babyz-care-fields',
+                    {detail: {fullness: 77, energy: 33}}))""")
+                page.reload()
+            expect(status).to_have_attribute("data-fullness", "77")
+            expect(status).to_have_attribute("data-energy", "33")
+            assert not page.evaluate("Object.keys(localStorage).some(key => key.startsWith('babyz:baby:'))")
+            if not fresh:
+                with page.expect_download() as pending:
+                    page.locator("#babyz-back-up").click()
+                archive = pending.value.path().read_bytes()
+            assert not errors, errors
+        finally:
+            context.close()
 
 
 def check_camera(browser, url):
@@ -2610,6 +2739,54 @@ def check_camera(browser, url):
             photo = archive.read("Babyz/Photos/babyz0.jxl")
         assert photo[:2] == b"\xff\x0a" or photo[:12] == b"\0\0\0\x0cJXL \r\n\x87\n", photo[:12]
         assert not refused, refused
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def check_camera_frame(browser, url):
+    """Place the gallery's actual image in the room, and check the decoded inset again after a reload."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 640, "height": 720})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        expect(page.locator("#house-camera-button")).to_be_visible()
+        page.evaluate("document.dispatchEvent(new CustomEvent('babyz-house-camera-press'))")
+        page.get_by_role("button", name="Put in new picture frame").click()
+        for restored in (False, True):
+            if restored:
+                page.reload()
+            copy = page.locator("#nursery-camera-frame-closet-1")
+            expect(copy).to_have_attribute("transform", "translate(20 12)")
+            inset = copy.locator("image:not([data-toy-frame])")
+            expect(inset).to_have_attribute("href", re.compile("^blob:"), timeout=15000)
+            samples = inset.evaluate("""async image => {
+                const picture = new Image();
+                picture.src = image.getAttribute("href");
+                await picture.decode();
+                const canvas = document.createElement("canvas");
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(picture, 0, 0);
+                return [[0,0],[2,2],[4,4],[9,7]].map(([x,y]) => [...ctx.getImageData(x,y,1,1).data].slice(0,3));
+            }""")
+            assert samples[:2] == [[40] * 3, [96] * 3], samples
+            for actual, expected in zip(samples[2:], ([255, 204, 0], [34, 170, 68]), strict=True):
+                assert all(abs(a - b) <= 1 for a, b in zip(actual, expected, strict=True)), samples
+        page.get_by_role("button", name="Picture Gallery").click()
+        album = page.locator("#babyz-photos")
+        album.locator('[data-gallery-cell="photo:babyz0.jxl"]').wait_for(state="visible", timeout=10000)
+        grid = album.locator("[data-gallery-grid]")
+        grid.press("Home")
+        grid.press("Space")
+        grid.press("Delete")
+        album.locator("[data-gallery-question]").get_by_role("button", name="Delete", exact=True).click()
+        expect(inset).to_have_attribute("display", "none")
+        expect(inset).not_to_have_attribute("href", re.compile("^blob:"))
+        expect(copy).to_have_attribute("transform", "translate(20 12)")
         assert not errors, errors
     finally:
         context.close()
@@ -2827,7 +3004,7 @@ def check_local_files(browser, url):
 
 
 # An authored Playroom of 320 by 240 drawn at twice its size: a closet of one column and two rows shown, holding a ball
-# the page carries, a block and a train, so its limit is 2, with its Down and Up buttons, the room's own ball and a
+# the page carries, a doll and a train, so its limit is 2, with its Down and Up buttons, the room's own ball and a
 # hidden train, the model of the closet's trains. The ball's frames put the hold anchor, (128, 90), on the ball's middle,
 # and the train's put its anchor, (300, 300), on the train's middle. The ball has a frame in each rolling group and a
 # fixed friction and bounce, so a thrown copy stops soon, and the room has one floor, at 220, of material d.
@@ -2850,8 +3027,10 @@ def authored_closet_server():
                            f'{"" if group == "RestingA" else hide}/>'
                            for group in ("RestingA", "GrabbedA", "DroppedA"))
     shapes = {name: image_source(png_image(40, 40, bytes(1600), [color]))
-              for name, color in (("ball", "#d02020"), ("block", "#2020d0"), ("train", "#20a020"))}
-    entries = (("ball", 0, 0, ' data-takes="star-ball"'), ("block", 1, 1, ""), ("block", 0, 1, ""),
+              for name, color in (("ball", "#d02020"), ("doll", "#2020d0"), ("train", "#20a020"))}
+    doll_slot = ' data-takes="panda-bear"'
+    entries = (("ball", 0, 0, ' data-takes="star-ball"'), ("doll", 1, 1, doll_slot),
+               ("doll", 0, 1, doll_slot),
                ("train", 1, 2, ' data-takes="train"'))
     items = "".join(f'<image data-closet-item="{name}" data-slot="{slot}" data-entry="{entry}"{takes} x="200" '
                     f'y="{20 + 40 * slot}" width="40" height="40" href="{shapes[name]}"'
@@ -2860,6 +3039,22 @@ def authored_closet_server():
                       f'<rect data-button-state="1" x="250" y="{top}" width="20" height="20" fill="#ffff00" '
                       f'display="none"/><rect data-button-state="2" x="250" y="{top}" width="20" height="20" '
                       f'fill="#808000" display="none"/></g>' for name, top in (("up", 20), ("down", 60)))
+    # A two-colour doll with a grip on ball 6. It moves above the body while held.
+    ball_fields = {"diameter": 22, "shown": True, "fill": 1, "outline": -1, "outlineColor": -1,
+                   "fuzz": 0, "texture": None}
+    balls = [{**ball_fields, "shown": index == 0} for index in range(6)]
+    balls.append({**ball_fields, "diameter": 10, "fill": 2})
+
+    def pose(y):
+        return b64encode(bytes(6 * 9) + struct.pack("<3h3b", 0, y, 0, 0, 0, 0)).decode("ascii")
+
+    model = {"balls": balls, "scales": {"points": 256, "balls": 256}, "attached": [],
+             "frames": {0: pose(0), 1: pose(-16)}, "lines": [], "paintBalls": [], "textures": [],
+             "drawLinesBeforeBalls": False, "drawSmallBalls": False}
+    actions = {i: [1 if i in (6, 7, 21, 24) else 0] for i in range(3, 25)}
+    dolls = {"models": {"Panda Bear": model}, "palette": ["#000000", "#2222ee", "#ffffff"], "actions": actions}
+    doll = movable_toy_element(width, height, "Panda Bear", "panda-bear", "", "Playroom",
+                               ' data-doll="Panda Bear" data-toy-size="75"', 100, 120, [], hidden=True)
     intercom = (root / "web/babyz/intercom.mjs").read_text(encoding="utf-8")
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -2870,13 +3065,13 @@ def authored_closet_server():
   .scene {{ position: relative; width: {2 * width}px; height: {2 * height}px }}
   .scene > img, .scene > svg {{ position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block }}
   .scene .movable-toy {{ pointer-events: none }}
-  .movable-toy image {{ pointer-events: all }}
+  .movable-toy image, .movable-toy [data-toy-frame] rect {{ pointer-events: all }}
 </style>
 <div class="scene">
   <img class="backdrop" width="{width}" height="{height}" src="{image_source(backdrop)}" alt="Playroom"
     data-floor-cell="{width}" data-room-floors="220" data-room-materials="d">
   <svg class="closet-contents" id="playroom-closet" data-room-closet="" viewBox="0 0 {width} {height}"
-    data-slots="200,20,240,60;200,60,240,100" data-columns="1" data-limit="2" data-keeps="star-ball,train"
+    data-slots="200,20,240,60;200,60,240,100" data-columns="1" data-limit="2" data-keeps="star-ball,train,panda-bear"
     data-drop="200,20,240,100">{items}{buttons}</svg>
   <svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="playroom-star-ball" data-toy-kind="star-ball"
     data-room="Playroom" tabindex="0" role="button" aria-label="Rubber Star Ball" aria-pressed="false"
@@ -2884,7 +3079,10 @@ def authored_closet_server():
   <svg class="movable-toy" display="none" viewBox="0 0 {width} {height}"><g id="playroom-train" data-toy-kind="train"
     data-room="Playroom" tabindex="0" role="button" aria-label="Train" aria-pressed="false"
     transform="translate(0 0)">{train_frames}</g></svg>
+  {doll}
 </div>
+<script type="application/json" id="movable-dolls">{json.dumps(dolls)}</script>
+{inline_module(DOLL_MODULE)}
 <script type="module">{intercom}</script>
 {module_script(CLOSET_MODULE)}
 </html>
@@ -2910,7 +3108,8 @@ def check_closets(browser, url):
     """Scroll the authored closet with its buttons, take its ball into the hand and put it back, put the room's own
     ball back and throw a copy of it out, which rolls and rests on a rolling frame, then reload, which keeps both, and
     put the copy back. Then take out a train, which the room does not own, from its hidden model, throw it, reload,
-    which keeps it, and put it back. Each release over the closet pauses first, so the hand has moved less than 30
+    which keeps it, and put it back. Take the doll, follow its grip through the pose change, drop it and put it
+    back after a reload. Each release over the closet pauses first, so the hand has moved less than 30
     since the previous update."""
     from playwright.sync_api import expect
 
@@ -2935,18 +3134,18 @@ def check_closets(browser, url):
             time.sleep(0.1)
             page.mouse.up()
 
-        assert page.evaluate(shown) == ["ball0", "block1"]
+        assert page.evaluate(shown) == ["ball0", "doll1"]
         # Down moves the closet a row, and Up moves it back.
         page.mouse.click(2 * 260, 2 * 70)
-        assert page.evaluate(shown) == ["block0", "train1"]
+        assert page.evaluate(shown) == ["doll0", "train1"]
         page.mouse.click(2 * 260, 2 * 30)
-        assert page.evaluate(shown) == ["ball0", "block1"]
+        assert page.evaluate(shown) == ["ball0", "doll1"]
         # The ball's slot puts a copy of the room's ball in the hand. Released over the closet, it goes back in.
         page.mouse.move(2 * 220, 2 * 40)
         page.mouse.down()
         copy = page.locator("#playroom-star-ball-closet-1")
         expect(copy).to_have_attribute("aria-pressed", "true")
-        assert page.evaluate(shown) == ["block1"]
+        assert page.evaluate(shown) == ["doll1"]
         gently(220, 50)
         expect(copy).to_have_count(0)
         # The room's own ball goes back in too, and stays as the model of the next copy.
@@ -2992,7 +3191,7 @@ def check_closets(browser, url):
         # A reload shows the closet from its first position. The room's own ball stays in the closet, and the copy
         # comes back where it rests, on its resting frame: the room's record keeps no frame.
         page.reload()
-        assert page.evaluate(shown) == ["ball0", "block1"]
+        assert page.evaluate(shown) == ["ball0", "doll1"]
         assert page.evaluate(hidden, "playroom-star-ball") == "none"
         assert page.evaluate(hidden, "playroom-star-ball-closet-1") is None
         assert page.evaluate(frame, "playroom-star-ball-closet-1") == "RestingA"
@@ -3010,7 +3209,7 @@ def check_closets(browser, url):
         # The train's slot, a row down, puts a copy of the hidden train in the hand, held by its middle. Thrown away
         # from the closet it stays out, also after a reload, while the model stays hidden.
         page.mouse.click(2 * 260, 2 * 70)
-        assert page.evaluate(shown) == ["block0", "train1"]
+        assert page.evaluate(shown) == ["doll0", "train1"]
         page.mouse.move(2 * 220, 2 * 80)
         page.mouse.down()
         train = page.locator("#playroom-train-closet-1")
@@ -3030,6 +3229,35 @@ def check_closets(browser, url):
         page.reload()
         expect(train).to_have_count(0)
         assert page.evaluate(hidden, "playroom-train") == "none"
+        # The doll's own live drawing replaces its shelf picture. Its moving grip follows the
+        # pointer in the doubled room, and a release restores the shorter resting pose.
+        assert page.evaluate(shown) == ["ball0", "doll1"]
+        page.mouse.move(440, 160)
+        page.mouse.down()
+        doll = page.locator("#playroom-panda-bear-closet-1")
+        expect(doll).to_have_attribute("aria-pressed", "true")
+        page.mouse.move(180, 286)
+        grip = """toy => {
+          const frame = toy.querySelector('[data-toy-frame="Doll"]');
+          const [x, y] = frame.dataset.hold.split(",").map(Number);
+          const point = new DOMPoint(x, y).matrixTransform(toy.getScreenCTM());
+          return [Math.round(point.x), Math.round(point.y), frame.querySelectorAll("path").length >= 2];
+        }"""
+        until(lambda: doll.evaluate(grip) == [180, 286, True])
+        held = doll.locator("[data-toy-frame]").get_attribute("height")
+        gently(90, 150)
+        expect(doll).to_have_attribute("aria-pressed", "false")
+        until(lambda: int(doll.locator("[data-toy-frame]").get_attribute("height")) < int(held))
+        page.reload()
+        expect(doll.locator('[data-toy-frame="Doll"] rect')).to_be_visible()
+        assert page.evaluate(hidden, "playroom-panda-bear") == "none"
+        doll.locator("[data-toy-frame] rect").hover()
+        page.mouse.down()
+        expect(doll).to_have_attribute("aria-pressed", "true")
+        gently(225, 80)
+        expect(doll).to_have_count(0)
+        page.reload()
+        expect(doll).to_have_count(0)
         assert not errors, errors
     finally:
         context.close()
@@ -3180,6 +3408,94 @@ def still(page, toy_id, seconds=15):
 def translation(page, toy_id):
     text = page.locator(f"#{toy_id}").get_attribute("transform")
     return [int(float(value)) for value in text[len("translate("):-1].split()]
+
+
+def authored_travel_page():
+    """Two floors, one ball and the same travelling chest as a seven-room house."""
+    root = Path(__file__).resolve().parents[2] / "web/babyz"
+    width, height = 800, 600
+    groups = ("RestingA", "GrabbedA", "DroppedA", *(f"Used{letter}" for letter in "ABCDEFGH"))
+    source = image_source(png_image(24, 24, bytes(576), ["#2050d0"]))
+    picture = f'<image x="0" y="0" width="20" height="20" href="{source}"/>'
+    ball = movable_toy_element(width, height, "Rubber Duo Ball", "duo-ball", "", "Back Yard",
+                               ' data-friction="33" data-elasticity="92"', 40, 98,
+                               toy_frames(groups, 116, 78, 24, source))
+
+    def room(name, contents=""):
+        return f"""<section class="house-room" data-room="{name}"><div class="scene" data-room="{name}">
+<div class="backdrop" data-floor-cell="{width}" data-room-floors="470" data-room-materials="1"></div>
+<svg class="entry-centers" viewBox="0 0 {width} {height}"><use data-house-baby=""/></svg>
+{contents}</div></section>"""
+
+    return f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Authored house travel</title>
+<style>
+  body {{ margin: 0 }}
+  .scene {{ position: relative; width: {width}px; height: {height}px }}
+  .scene > svg {{ position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }}
+  .movable-toy image {{ pointer-events: all }}
+</style>
+{import_map((HOUSE_MODULE,))}
+{room("Back Yard", ball)}{room("Playroom")}
+<div id="house-controls" data-size="{width},{height}" data-first-room="Back Yard">
+  <div class="house-bar"><button id="house-nav-button" data-rect="0,0,50,30">Go</button></div>
+  <div id="house-nav" hidden><button data-room="Playroom" data-rect="0,30,90,60">Playroom</button></div>
+</div>
+<output id="house-room"></output>
+{authored_chest(width, height, picture)}
+{inline_module(HOUSE_MODULE)}
+{inline_module(root / "intercom.mjs")}
+{inline_module(root / "draw-order.mjs")}
+</html>"""
+
+
+def check_chest(browser, url):
+    """Stow a ball, open the chest in another room, reload, take it out and reload again."""
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={"width": 830, "height": 650})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        ball = "back-yard-duo-ball"
+        toy = page.locator(f"#{ball}")
+        page.mouse.move(*toy_centre(page, ball))
+        page.mouse.down()
+        expect(toy).to_have_attribute("aria-pressed", "true")
+        page.mouse.move(487, 357)
+        page.wait_for_timeout(100)
+        page.mouse.up()
+        expect(toy).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
+        expect(page.locator('[data-chest-frame="RestingA"]')).to_have_attribute("visibility", "visible")
+        page.locator("#house-nav-button").press("Enter")
+        page.locator('#house-nav [data-room="Playroom"]').press("Enter")
+        expect(page.locator("#house-room")).to_have_text("Playroom")
+        page.mouse.click(467, 322)
+        slot = page.locator("#babyz-chest [data-slot]")
+        expect(slot).to_be_visible()
+        page.reload()
+        expect(page.locator("#house-room")).to_have_text("Playroom")
+        expect(slot).to_be_visible()
+        box = slot.bounding_box()
+        assert box["width"] == 20
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 8)
+        page.mouse.down()
+        expect(toy).to_have_attribute("aria-pressed", "true")
+        page.mouse.move(200, 440)
+        page.wait_for_timeout(100)
+        page.mouse.up()
+        expect(slot).to_have_count(0)
+        still(page, ball)
+        where = toy_centre(page, ball)
+        page.reload()
+        expect(toy).to_be_visible()
+        expect(page.locator(f'.scene[data-room="Playroom"] #{ball}')).to_have_count(1)
+        expect(slot).to_have_count(0)
+        assert toy_centre(page, ball) == where
+        assert not errors, errors
+    finally:
+        context.close()
 
 
 def check_yard_balls(browser, url):
@@ -3606,7 +3922,7 @@ def check_cookie_jar(browser, url):
 # baby on the floor, action 2 plays the sitting group, and the entry's follow-up 73 plays action 66, which puts action
 # 23 on the baby's layer. Each vocal action has one script of two frames that says its own slot, named by the action,
 # after its first frame. The giggles 24 and 26 say one recording, the reactions to a sound, 111 and the curious sound
-# 22, another, and the other actions a third.
+# 22, another, and the other actions a third. The two syllables of the spoken reply each have their own recording.
 VOICE_GROUPS = {"entry-reference-": (1, "24,24"), "held-reference-": (1, None), "landing-": (2, "6,3"),
                 "planner-": (2, "3,24"), "reach-24-3-": (1, "24,3"), "reach-3-30-": (1, "3,30"), "reach-": (3, "30,30"),
                 "reach-30-3-": (1, "30,3"), "idle-3-2-": (1, "3,2"), "idle-2-": (1, "2,2"), "idle-2-3-": (1, "2,3"),
@@ -3623,14 +3939,21 @@ def authored_voice_server():
     root = Path(__file__).resolve().parents[2]
     frames = "".join(kitchen_frame(prefix + str(index), "teal", states=None if index else states)
                      for prefix, (count, states) in VOICE_GROUPS.items() for index in range(count))
+    # The house's word picker and dictionary format, with an authored pronunciation for "milk bottle".
+    words = converted(build_dictionary([b'eWordConceptIndex_positiveFeedback "" good ""\n'
+                                        b'eWordConceptIndex_ball ba "" ball ""\n'
+                                        b'eWordConceptIndex_milkBottle "bee ba" "" "milk bottle" ""']))
+    reply = (PHONEME_ACTIONS[1][0], PHONEME_ACTIONS[0][1])
     layered = "".join(f'<g id="layered-{action}" data-frames="2" data-voice=""><g data-layer-frame="1" '
-                      f'data-sound="{action}" data-script="0"></g></g>' for action in VOCAL_ACTIONS)
+                      f'data-sound="{action}" data-script="0"></g></g>' for action in (*VOCAL_ACTIONS, *reply))
     scripts = {"actions": {**IDLE_SCRIPTS["actions"], **VOICE_SCRIPTS}, "frames": IDLE_SCRIPTS["frames"],
                "followUp": 73}
-    clips = clip_sources([authored_tone(880), authored_tone(330), authored_tone(550)])
+    clips = clip_sources([authored_tone(hz) for hz in (880, 330, 550, 660, 440)])
     script = {"clips": clips, **{str(action): [0 if str(action) in GIGGLES else 1 if str(action) in REACTIONS else 2]
-                                 for action in VOCAL_ACTIONS}}
-    playback = (root / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
+                                 for action in VOCAL_ACTIONS},
+              **{str(action): [slot] for slot, action in enumerate(reply, 3)}}
+    playback = (import_map((SPEECH_MODULE, VOICE_MODULE)) + inline_module(root / "web/babyz/entry-playback.mjs")
+                + module_script(VOICE_MODULE))
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Authored baby voice fixture</title>
@@ -3645,9 +3968,12 @@ def authored_voice_server():
     <use id="room-entry-pose" href="#entry-reference-0" transform="translate(160 150)" data-floor-cell="320"
          data-room-floors="250"/></svg>
 </div>
+{VOICE_LINE}
+<script type="application/json" id="babyz-voice-words">{json.dumps(words)}</script>
+<p id="babyz-storage" data-development="0,7,0,0" hidden></p>
 <output id="baby-touch"></output>
 <svg width="0" height="0" aria-hidden="true"><defs>{layered}
-  <g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}"></g>
+  <g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}" data-phonemes="{json.dumps(PHONEME_ACTIONS)}"></g>
   <g id="baby-scripts" data-scripts="{escape(json.dumps(scripts))}"></g></defs></svg>
 <svg id="baby-pose" width="0" height="0"><g data-frame="0"></g></svg>
 <label>Frame <input id="pose-frame" type="range" min="0" max="0" value="0"></label>
@@ -3657,7 +3983,7 @@ def authored_voice_server():
 <script>{play_foley("Nursery")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);</script>
 {BABY_VOICE_LISTENER}
-<script type="module">{playback}</script>
+{playback}
 </html>
 """
     with served_page(page) as url:
@@ -3667,13 +3993,13 @@ const heldSounds = JSON.parse(document.getElementById("held-audio").textContent)
 def check_baby_voice(browser, url):
     """The baby's voice while it plays on the floor: the entry's follow-up and the babble say their sounds as
     babyz-baby-voice. A loud sound without a word makes the baby say one reaction, and a word of praise, concept 3, a
-    giggle, each with its recording."""
+    giggle, each with its recording. Selecting a phrase without a microphone plays the baby's two-syllable reply."""
     context = browser.new_context(viewport={"width": 400, "height": 400})
     try:
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        # Every draw is word 0, which draws Babble after the follow-up and keeps the order of the reactions' choices.
+        # Start with draw 0 for Babble after the follow-up and the order of the reactions' choices.
         page.add_init_script(PLAY_LOG + """
 window.voices = [];
 document.addEventListener('babyz-baby-voice', event => window.voices.push(event.detail), true);
@@ -3732,6 +4058,23 @@ Math.random = () => 0;""")
         assert updates(20, lambda: any(voice in GIGGLES for voice in voices()[heard:])), f"no giggle: {voices()}"
         updates(2)
         assert clips[0] in page.evaluate("window.plays"), page.evaluate("window.plays")
+        # Praise is word 0, so the second repeatable phrase still has its full dictionary index of 2.
+        picker = page.get_by_role("combobox", name="Word to say")
+        assert picker.locator("option").all_text_contents() == ["ball", "milk bottle"]
+        assert picker.select_option(label="milk bottle") == ["2"]
+        assert page.locator("#babyz-voice").is_hidden()
+        said()
+        heard, played = len(voices()), len(page.evaluate("window.plays"))
+        # Draw 180 gives 45 after the shift, selecting tone 0 and keeping both syllables at speech stage 7.
+        page.evaluate("""() => {
+          Math.random = () => 180 / 32768;
+          document.addEventListener("babyz-voice-word", event => window.phrase = event.detail, {once: true});
+        }""")
+        page.get_by_role("button", name="Say", exact=True).click()
+        assert page.evaluate("window.phrase") == {"word": 2, "text": "milk bottle", "concept": 108, "name": "milkBottle"}
+        assert updates(40, lambda: len(voices()) >= heard + 2), voices()
+        assert voices()[heard:] == ["124", "75"], voices()
+        assert page.evaluate("window.plays")[played:] == clips[3:5], page.evaluate("window.plays")
         assert not errors, errors
     finally:
         context.close()
@@ -3776,7 +4119,7 @@ def main():
     group.add_argument("--sponge-only", action="store_true",
                        help="Take the Sponge from the Kitchen's food closet, set it down and put it back")
     group.add_argument("--baby-voice-only", action="store_true",
-                       help="Hear the baby's voice, its one reaction to a loud sound and its giggle at praise")
+                       help="Hear babbling, a reaction to a loud sound, a giggle at praise and a reply to a chosen phrase")
     group.add_argument("--foods-reload-only", action="store_true",
                        help="Let a food from the Kitchen's food closet fall and find it on the floor after a reload")
     group.add_argument("--changing-table-only", action="store_true",
@@ -3814,6 +4157,9 @@ def main():
                         or args.turn_back_only or args.walk_only or args.spoon_only or args.mirror_only)
             if full or args.storage_only:
                 check_storage(browser, url)
+                adoption = new_baby(saved_baby_identity(authored_kept_save())[0], "9-jdbc-daem-dgd")
+                with authored_house_server(adoption=adoption) as house:
+                    check_adoption_storage(browser, house)
             if args.save_only:
                 page = browser.new_page()
                 page.goto(url)
@@ -3856,6 +4202,8 @@ def main():
             if full or args.camera_only:
                 with authored_house_server() as house:
                     check_camera(browser, house)
+                with authored_house_server(frames=True) as house:
+                    check_camera_frame(browser, house)
             if full or args.mirror_only:
                 with authored_house_server(mirror=True) as house:
                     check_mirror(browser, house)
@@ -3871,6 +4219,8 @@ def main():
             if full or args.yard_balls_only:
                 with authored_yard_server() as yard:
                     check_yard_balls(browser, yard)
+                with served_page(authored_travel_page()) as travel:
+                    check_chest(browser, travel)
             if full or args.sponge_only or args.foods_reload_only or args.rag_only or args.cookie_jar_only:
                 with authored_food_closet_server() as kitchen:
                     if full or args.sponge_only:
@@ -3885,7 +4235,8 @@ def main():
                 with authored_voice_server() as voice:
                     check_baby_voice(browser, voice)
             if full or args.live_baby_only:
-                live = (f'<script type="application/json" id="baby-live">{json.dumps(LIVE_BABY, separators=(",", ":"))}'
+                changing = {**LIVE_BABY, "thinFat": [[0, -4, 6]]}
+                live = (f'<script type="application/json" id="baby-live">{json.dumps(changing, separators=(",", ":"))}'
                         f'</script>{module_script(LIVE_MODULE)}')
                 with authored_nursery_server(live) as served:
                     check_live_baby(browser, served)

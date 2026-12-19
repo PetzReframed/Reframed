@@ -127,14 +127,14 @@ async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds,
    }else undo.push(fs.mountReadOnlyFile({path,bytes}));
    textures.set(name.toLowerCase(),path);
   }
-  if(textures.size){
-   const previous=world.localTexturePath;
-   world.localTexturePath=path=>{
+  // An empty trial must also hide the game's loose textures.
+  if(world){
+   world.trialTexturePath=path=>{
     const text=typeof path==='string'?path:String.fromCharCode(...path.subarray(0,path.indexOf(0)));
     const name=text.slice(Math.max(text.lastIndexOf('/'),text.lastIndexOf('\\'))+1);
-    return textures.get(name.toLowerCase())??previous?.(path)??null;
+    return textures.get(name.toLowerCase())??null;
    };
-   undo.push(()=>{if(previous===undefined)delete world.localTexturePath;else world.localTexturePath=previous;});
+   undo.push(()=>{delete world.trialTexturePath;});
   }
   // Install palettes before the breeds that refer to them. A null file undoes
   // an addition or brings back the shipped provider for a replacement breed.

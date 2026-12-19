@@ -32,7 +32,7 @@ const adjectives={type:'object',minProperties:1,additionalProperties:false,
 const penTools=[
  tool('inspect_item_adjectives','Read Reframed default game traits and staged overrides. Choose assetId or a stock templateId and kind. Random values show their range or choices. A missing default is unknown.',itemSelector),
  tool('edit_item_adjectives','Stage a new toy or garment revision with game traits matching the artwork. Choose assetId or a stock templateId and kind. Supply adjectives such as {"color":5,"material":9} for blue rubber. Omitted fields keep their values. Use save_draft to keep these in File Manager. Raw .toy and .clo exports omit overrides.',{...itemSelector,adjectives},['adjectives']),
- tool('save_draft','Keep the finished asset and its linked drafts in File Manager under its category > Editor. Each call saves a new local copy. This does not install or export it.',{assetId},['assetId']),
+ tool('save_draft','Keep the finished asset and its linked drafts in File Manager under its category > Editor. Each call saves a new local copy, up to 32 copies and 32 MiB per workbench. This does not install or export it.',{assetId},['assetId']),
  tool('list_drafts','List editable copies in this workbench and their positions. Installed files and player saves are private.'),
  tool('validate_asset','Check the draft and linked files for the selected game. Returns the main file size, format and SHA-256.',{assetId},['assetId']),
  tool('pen_place','Place or move a still preview in a 640 by 400 test pen. For a live toy use pen_run with its assetId. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. For filmstrips pass resource from inspect_filmstrip and frame without a sequence. Breed icons are static. Returns the resulting PNG.',{
@@ -159,7 +159,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
  const drafts=new Map(),positions=new Map(),transfers=createTransfers();
  const centeredPet={x:320,y:352,size:234};
  let target='reframed';
- let serial=0;
+ let serial=0,savedCopies=0,savedBytes=0;
  function get(id,kind){
   const asset=drafts.get(id);
   if(!asset||kind&&asset.kind!==kind)throw Error('Choose an existing '+(kind??'asset')+' draft.');
@@ -427,7 +427,14 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(name==='save_draft'){
    if(!saveDraft)throw Error('File Manager is unavailable.');
    const copy=snapshot(id);
-   const location=await saveDraft(copy);
+   const size=copy.assets.reduce((sum,item)=>sum+item.bytes.length+(item.legacyOriginal?.length??0),0);
+   if(savedCopies>=limits.drafts||savedBytes+size>limits.draftBytes)throw Error('The workbench save limit was reached. Use Save Draft in the editor.');
+   // Reserve space before the asynchronous write so overlapping calls count.
+   savedCopies++;
+   savedBytes+=size;
+   let location;
+   try{location=await saveDraft(copy);}
+   catch(error){savedCopies--;savedBytes-=size;throw error;}
    return {content:[text({assetId:id,saved:true,location,target:copy.target,files:copy.assets.length})]};
   }
   if(name==='pen_run'){

@@ -195,7 +195,7 @@ function backYardPage({house = false, draws = []} = {}) {
   const clock = {
     Math: {random: () => roll(draws.length ? draws.shift() : 99)},
     setTimeout(listener, ms) {
-      assert.equal(ms, 30);
+      assert.equal(ms, 1000 / 14);
       timers.add(listener);
       return listener;
     },
@@ -204,7 +204,7 @@ function backYardPage({house = false, draws = []} = {}) {
   let update = 0;
   return {
     yard, events, draws, recordings,
-    // The updates up to update `last`, one every 30 ms.
+    // The updates up to update `last`, 14 each second.
     advanceTo(last) {
       for (; update < last; update++) {
         for (const listener of [...timers]) {

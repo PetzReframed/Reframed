@@ -178,7 +178,8 @@ test("a slow release rests the Rattle, which turns back to its resting roll on i
     advance();
     rolls.push(...shown(rattle));
   }
-  assert.deepEqual(rolls, [-56, -62, -64, -64]);
+  // The first frame uses the old rate. GetDropped doubles it before the next frame.
+  assert.deepEqual(rolls, [-56, -64, -64, -64]);
   assert.equal(pending(), 0);
   assert.equal(rattle.transform, "translate(100 155)");
   assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-drop"]);
@@ -190,7 +191,23 @@ test("a slow release rests the Rattle, which turns back to its resting roll on i
   assert.deepEqual(shown(reopened), [-64]);
 });
 
-test("a throw tosses the Rattle, which spins while it slides fast, then rests and turns back to -64", () => {
+test("a throw that turns the Rattle past upright aims it at positive 64 after the first frame", () => {
+  const {clock, advance} = clockWith(keptIn(new Map()), () => 60 / 32768);
+  const rattle = rattleToy();
+  bindNurseryToy(rattle, clock);
+  rattle.pointerdown({...HAND, clientX: 89, clientY: 150});
+  for (let update = 0; update < 6; update++) advance();
+  assert.deepEqual(shown(rattle), [-28]);
+  // The two toss draws give a positive drift of 31. The release update sees +3, so the next
+  // step moves toward +64 at 20 / 3 units per update.
+  rattle.pointerup({...HAND, clientX: 139, clientY: 150});
+  advance();
+  assert.deepEqual(shown(rattle), [3]);
+  advance();
+  assert.deepEqual(shown(rattle), [10]);
+});
+
+test("a throw starts with a spin and then aims the Rattle at negative 64 while it slides", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pending} = clockWith(keptIn(records), () => 0);
   const rattle = rattleToy({sounds});
@@ -204,7 +221,7 @@ test("a throw tosses the Rattle, which spins while it slides fast, then rests an
     advance();
     rolls.push(...shown(rattle));
   }
-  assert.deepEqual(rolls, [-80, -96, -112, -128, 112]);
+  assert.deepEqual(rolls, [-80, -73, -64, -64, -64]);
   // It slides to the right wall. Slowed to 30, it rests with the friction 40 and stops, and it turns back to -64.
   for (let update = 0; update < 500 && pending(); update++) advance();
   assert.equal(pending(), 0);

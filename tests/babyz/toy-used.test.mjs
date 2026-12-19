@@ -145,6 +145,28 @@ function roomToy(kind, groups) {
 }
 const at = toy => /^translate\((\S+) (\S+)\)$/.exec(toy.transform).slice(1).map(Number);
 
+test("the baby's swat plays one use of a train or plush while a throw only pushes it", () => {
+  const groups = [...A, ["UsedA", 2]];
+  const train = roomToy("train", groups);
+  train.tell("babyz-toy-swat", {dx: 50, dy: 0, use: true});
+  assert.deepEqual([train.shown, train.sounds], [["UsedA 0"], ["babyz-train-drop"]]);
+  const plush = roomToy("dogz-plush", [...A, ["ChewB", 2]]);
+  plush.draws.push(1, 50);
+  plush.tell("babyz-toy-swat", {dx: 0, dy: -50, use: true});
+  assert.deepEqual([plush.shown, plush.sounds], [["ChewB 0"], ["babyz-dogz-plush-drop"]]);
+  const thrown = roomToy("train", groups);
+  thrown.tell("babyz-toy-swat", {dx: 50, dy: 0});
+  assert.deepEqual([thrown.shown, thrown.sounds], [[], ["babyz-train-drop"]]);
+});
+
+test("a toy without UsedA in the room sounds from speed 30 and shows no DroppedA", () => {
+  for (const dx of [29, 30]) {
+    const truck = roomToy("firetruck", A);
+    truck.tell("babyz-toy-swat", {dx, dy: 0, use: true});
+    assert.deepEqual([truck.shown, truck.sounds], [[], dx === 30 ? ["babyz-firetruck-drop"] : []]);
+  }
+});
+
 test("the crawl's nudge slides a toy that lies on the floor from its place, without a sound", () => {
   const {toy, sounds, advance, tell} = roomToy("firetruck", A);
   const [x, y] = at(toy);
@@ -167,4 +189,22 @@ test("a toy the crawl uses in the room shows UsedA as a held one does, and one w
   firetruck.tell("babyz-toy-used", {room: true});
   firetruck.advance();
   assert.deepEqual([firetruck.shown, firetruck.sounds], [[], []]);
+});
+
+test("the Stuffed Man picks a size on first fill, squeaks once per squeeze and holds the last UsedA frame", () => {
+  const {toy, shown, sounds, use, advance, tell} = heldToy("stuffed-man", [...A, ["UsedA", 16]], [10, 0, 0]);
+  assert.equal(toy.dataset.toySize, "45");
+  use();
+  use();
+  for (let update = 0; update < 18; update++) advance();
+  assert.deepEqual(shown, Array.from({length: 16}, (_, index) => "UsedA " + index));
+  assert.deepEqual(sounds, ["babyz-stuffed-man-use"]);
+  use();
+  assert.equal(shown.at(-1), "UsedA 0");
+  tell("babyz-toy-baby-drop");
+  for (let update = 0; update < 100; update++) advance();
+  assert.ok(sounds.includes("babyz-stuffed-man-contact"));
+  toy.pointerdown(HAND);
+  toy.pointerup(HAND);
+  assert.deepEqual(sounds.slice(-2), ["babyz-stuffed-man-pickup", "babyz-stuffed-man-drop"]);
 });

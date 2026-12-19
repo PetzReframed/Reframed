@@ -258,7 +258,7 @@ IMPORTS = {(doll, 0x1000202c): "?InitToyExtraCode@Sprite_Doll@@UAEX_NPAVHost@@@Z
 
 
 # A toy of the Nursery's page: its id, name and translation, in the page's drawing order.
-PAGE_TOY = re.compile(r'<svg class="(?:movable-toy|nursery-prop)"[^>]*><g id="([^"]+)"[^>]*aria-label="([^"]+)"[^>]*'
+PAGE_TOY = re.compile(r'<svg class="(?:movable-toy|nursery-prop)"(?! display="none")[^>]*><g id="([^"]+)"[^>]*aria-label="([^"]+)"[^>]*'
                       r'transform="translate\((-?\d+) (-?\d+)\)"')
 
 
@@ -440,18 +440,19 @@ class InstalledNurseryPropTests(unittest.TestCase):
         # session ID.
         saved = GAME / "Resource/Keys/Host Nursery's AlpoInfo.lkv"
         fresh = page_toys(play_nursery=True)
-        self.assertEqual([name for _, name, *_ in fresh], ["Milk Bottle", "Rubber Star Ball", "Intercom",
-                                                           "Pink Rag Doll", "Rattle", "Panda Bear"])
+        self.assertEqual([name for _, name, *_ in fresh], ["Red Picture Frame", "Milk Bottle", "Rubber Star Ball",
+                                                           "Intercom", "Pink Rag Doll", "Rattle", "Panda Bear"])
         records = saved_toy_placements(saved.read_bytes())
         self.assertEqual([(f"{toy}-{records[name][0].session_id}", name, x, y) for toy, name, x, y in fresh],
                          page_toys(toy_placements=saved))
         # The smaller layout leaves out the Panda Bear and puts the Pink Rag Doll and the Rattle elsewhere, which
         # changes their order.
         smaller = page_toys(play_nursery=True, smaller_layout=True)
-        self.assertEqual([name for _, name, *_ in smaller], ["Milk Bottle", "Rubber Star Ball", "Intercom", "Rattle",
-                                                             "Pink Rag Doll"])
-        self.assertEqual(smaller[:3], fresh[:3])
-        self.assertEqual(smaller[4][2:], ("493", "459"))
+        self.assertEqual([name for _, name, *_ in smaller], ["Red Picture Frame", "Milk Bottle", "Rubber Star Ball",
+                                                             "Intercom", "Rattle", "Pink Rag Doll"])
+        self.assertEqual(smaller[:4], fresh[:4])
+        self.assertEqual(smaller[0][2:], ("511", "-63"))
+        self.assertEqual(smaller[5][2:], ("493", "459"))
 
 
 if __name__ == "__main__":

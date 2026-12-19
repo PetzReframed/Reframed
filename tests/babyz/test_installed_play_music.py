@@ -13,7 +13,7 @@ import unittest
 
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
-from tools.babyz.entry_animation import MUSIC_METASCRIPTS, metascripts
+from tools.babyz.entry_animation import MUSIC_METASCRIPTS, drum_groups, metascripts, piano_groups
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -73,9 +73,9 @@ class InstalledPlayMusicTests(unittest.TestCase):
             self.assertEqual(self.slot(GOAL_MANAGER_VTABLE, offset), target, hex(offset))
 
     def test_goal_22_s_filter(self):
-        # The filter answers contexts 0 and 3. Before any draw it refuses a sprite whose adjective 34 is not above 0,
-        # a baby whose active goal is goal 22 and, through FilterCryingForIt, a crying baby. AmIOKToDoStuff must then
-        # pass, adjective 0 must be neither 4 nor 5, and GetBabyBiorhythm2(0), the energy, must be at least 15.
+        # The filter answers contexts 0 and 3. Before FilterCryingForIt it refuses a sprite whose adjective 34 is not
+        # above 0 and a baby whose active goal is goal 22. After the comfort check AmIOKToDoStuff must pass, adjective
+        # 0 must be neither 4 nor 5, and GetBabyBiorhythm2(0), the energy, must be at least 15.
         self.assertEqual(self.at(0x5492e0, 0x5492e6, 0x54930b, 0x54931b, 0x549323, 0x549343, 0x549364, 0x5493d3,
                                  0x54942d, 0x549460, 0x549491, 0x54949f, 0x5494a5),
                          [("cmp", "dword ptr [ebp + 0xc], 0"), ("cmp", "dword ptr [ebp + 0xc], 3"), ("push", "0x22"),
@@ -295,6 +295,87 @@ class InstalledPlayMusicTests(unittest.TestCase):
             self.assertEqual({tuple(ins.command for ins in self.master.scripts[offset].instructions)
                               for offset in self.master.actions[action].scripts}, {("startPos", "sequence2", "endPos")})
         self.assertEqual((self.master.actions[3].start_state, self.master.actions[3].end_state), (4, 4))
+
+    def test_the_drum_docks_and_attaches_at_universal_ball_24_and_beats_on_the_strike_frames(self):
+        self.assertEqual(self.at(0x6067c0, 0x6067ea, 0x60680f, 0x606819, 0x60684e,
+                                 0x60685b, 0x60687b, 0x6068a0, 0x605881, 0x60588b, 0x6058a1),
+                         [("call", "dword ptr [edx + 0x40]"), ("call", "dword ptr [edx + 0x424]"),
+                          ("push", "0x18"), ("call", "dword ptr [edx + 0x154]"), ("push", "0x21b"),
+                          ("call", "dword ptr [edx + 0x8e8]"), ("call", "dword ptr [eax + 0x578]"),
+                          ("push", "3"), ("push", "0x18"), ("call", "dword ptr [edx + 0x154]"),
+                          ("call", "dword ptr [edx + 0x49c]")])
+        self.assertEqual(int.from_bytes(self.read(0x794694 + 24 * 4, 4), "little"), 122)
+        self.assertEqual(self.at(0x6059d5, 0x6059da, 0x6059df, 0x605a48, 0x606562, 0x6074ce, 0x6074d3, 0x607507),
+                         [("push", "0x212"), ("push", "0x210"), ("call", "0x4f8f5f"),
+                          ("add", "ecx, 0x221"), ("call", "0x626008"), ("push", "0x212"),
+                          ("push", "0x210"), ("add", "eax, 0x219")])
+        groups, scripts, names, align = drum_groups(self.sources, self.master)
+        self.assertEqual(set(scripts), {"537", "540", "544", "546", "547"})
+        self.assertEqual(set(names), {"528", "529", "530"})
+        self.assertEqual([(a, b, len(frames)) for _, a, b, frames in groups],
+                         [(55, 55, 10), (55, 55, 14), (55, 55, 10), (4, 3, 26)])
+        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [5839, 5849])
+        self.assertEqual(groups[-1][-1][align][0], 1576)
+
+    def test_the_saved_music_stage_selects_the_key_range_and_solo_actions(self):
+        self.assertEqual(self.at(0x6059c3, 0x6059ef, 0x605a48, 0x6065c0, 0x6065df, 0x6065e1, 0x6065e3,
+                                 0x6065e5, 0x60664a, 0x60664c, 0x60664e, 0x633bb1, 0x633f1e, 0x633f30),
+                         [("cmp", "dword ptr [ebp - 0x14], 1"), ("mov", "dword ptr [ebp - 0x184], 0x1f9"),
+                          ("add", "ecx, 0x221"), ("cmp", "dword ptr [ecx + 0x5420], 0x1f9"),
+                          ("push", "5"), ("push", "4"), ("push", "3"), ("call", "0x4f8f9a"),
+                          ("push", "7"), ("push", "1"), ("call", "0x4f9165"),
+                          ("mov", "dword ptr [edx + 0x45a4], 4"), ("cmp", "dword ptr [eax + 0xa54], 1"),
+                          ("call", "0x63430c")])
+        self.assertEqual(self.at(0x605ed9, 0x605edb, 0x605f86, 0x605f88, 0x605f90, 0x607533, 0x60754f,
+                                 0x60755b, 0x607574, 0x607577, 0x6075e0),
+                         [("push", "0x64"), ("push", "0x14"), ("push", "8"), ("push", "5"),
+                          ("call", "0x4f9033"), ("push", "0x32"), ("mov", "dword ptr [eax + 0x5420], 0x1f9"),
+                          ("push", "0x50"), ("and", "eax, 0xc"), ("add", "eax, 0x218"), ("add", "edx, 0x221")])
+        groups, scripts, names, commands = piano_groups(self.sources, self.master)
+        self.assertEqual({key: len(value) for key, value in scripts.items()},
+                         {"545": 1, "546": 7, "547": 3, "548": 1})
+        self.assertEqual([group[1:3] for group in groups[:2]], [(4, 53), (53, 4)])
+        self.assertEqual(set(names), {"505", "516", "517", "518"})
+        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [1040, 1049, 1058])
+        self.assertEqual(commands, {f"{n}-0": [(1, "cue24", 50)] for n in (505, 517, 518)})
+
+    def test_hits_on_the_current_instrument_restart_one_timer_and_can_advance_a_beginner(self):
+        self.assertEqual(self.at(0x5308c6, 0x5308cc, 0x5308e9, 0x5308f8, 0x530906, 0x606058, 0x606976,
+                                 0x60698a, 0x606994, 0x606e8f, 0x606e95, 0x606eb4, 0x606eb6, 0x606ec6,
+                                 0x606ee1, 0x606ef7, 0x606f0d, 0x606f23, 0x606f45, 0x606fc7, 0x606fcd, 0x606fec),
+                         [("cmp", "dword ptr [ebp - 0x2c], 0xd"), ("cmp", "dword ptr [ebp - 0x2c], 0x11"),
+                          ("mov", "edx, dword ptr [ecx + 0x540c]"), ("cmp", "eax, dword ptr [ebp - 0x210]"),
+                          ("mov", "byte ptr [ecx + 0x51df], 1"), ("call", "dword ptr [edx + 0x6fc]"),
+                          ("mov", "cl, byte ptr [eax + 0x51df]"), ("mov", "dword ptr [edx + 0x761c], 0"),
+                          ("cmp", "dword ptr [ebp - 0x10], 1"), ("cmp", "dword ptr [ebp - 0x14], 1"),
+                          ("push", "0x14"), ("push", "1"), ("push", "2"), ("call", "dword ptr [edx + 0x628]"),
+                          ("cmp", "dword ptr [eax + 0x5420], 0x210"), ("cmp", "dword ptr [ecx + 0x5420], 0x212"),
+                          ("cmp", "dword ptr [edx + 0x5420], 0x1f9"), ("cmp", "dword ptr [eax + 0x5420], 0x1f8"),
+                          ("call", "dword ptr [edx + 0x98]"), ("call", "dword ptr [edx + 0x8e8]"),
+                          ("push", "0x14"), ("push", "4")])
+        self.assertEqual(self.at(0x606a0f, 0x606bf7, 0x606e73, 0x607286, 0x6072c4, 0x6072e5, 0x6072fb),
+                         [("push", value) for value in ("0x12", "5", "4", "5", "0x4b", "0xe", "0x50")])
+        # BabySoundType 18, 5 and 14 select actions directly. Type 4 draws a curious sound.
+        self.assertEqual([self.slot(0x434ee4, (kind - 1) * 4) for kind in (18, 5, 14, 4)],
+                         [0x434e98, 0x434d9f, 0x434e5c, 0x434d83])
+        self.assertEqual(self.at(0x434e9b, 0x434da2, 0x434e5f, 0x434d8b),
+                         [("mov", "dword ptr [edx + 0x7518], 0x6f"), ("mov", "dword ptr [edx + 0x7518], 0x17"),
+                          ("mov", "dword ptr [ecx + 0x7518], 0x17b"), ("call", "dword ptr [edx + 0x5d0]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x5d0), 0x43584c)
+        self.assertEqual(self.at(0x435853, 0x435855, 0x435857, 0x435859, 0x43585b, 0x43585d),
+                         [("push", "0x19")] + [("push", "0x16")] * 4 + [("call", "0x4f9033")])
+
+    def test_practice_checks_grasp_after_picking_the_phrase_and_skips_the_roll_on_exit(self):
+        self.assertEqual(self.at(0x607378, 0x607382, 0x60738b, 0x607395, 0x6073e9, 0x607423, 0x607429,
+                                 0x607442, 0x607444, 0x60744e, 0x6074a4, 0x607585, 0x60758b,
+                                 0x6075a4, 0x6075b0, 0x6075ef, 0x6075f5, 0x60760e, 0x60761a),
+                         [("push", "2"), ("call", "dword ptr [eax + 0x624]"), ("push", "3"),
+                          ("call", "dword ptr [edx + 0x624]"), ("jmp", "0x607620"),
+                          ("cmp", "dword ptr [ebp - 8], 1"), ("push", "0x19"), ("push", "1"), ("push", "2"),
+                          ("call", "dword ptr [edx + 0x628]"), ("jmp", "0x607620"),
+                          ("cmp", "dword ptr [ebp - 8], 1"), ("push", "0xa"), ("push", "4"),
+                          ("call", "dword ptr [edx + 0x628]"), ("cmp", "dword ptr [ebp - 8], 7"), ("push", "0x1e"),
+                          ("push", "7"), ("call", "dword ptr [edx + 0x628]")])
 
     def test_only_the_floor_piano_and_the_drum_are_noisy(self):
         # Of the installed toy modules only the Floor Piano and the Drum call SetAdjValue (slot +0x23c) with adjective

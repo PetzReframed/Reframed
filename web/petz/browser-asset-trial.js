@@ -5,6 +5,7 @@ import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeWorldAdmissionRealization} from './native-world-admission-realization.js';
 import {isNativeSeedFileName,nativeFamilyRoomToyFileKind} from './native-family-room-toy-construction.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
+import {NATIVE_GARMENT_RESOURCE_INVENTORY} from './native-garment-resource-inventory.js';
 import {caseTextRgb} from './browser-case-text-color.js';
 import {drainTrialScene} from './browser-asset-trial-cleanup.js';
 import {prepareDesktopAssetTrial,prepareDraftBreed} from './browser-asset-trial-files.js';
@@ -98,6 +99,10 @@ export function createBrowserAssetTrial(context){
   await atRest(async()=>{
    if(s.stopping)return;
    s.scene=pen.scene;
+   // Empty edits select the shipped resources even if the player installed
+   // a replacement. A pet can wear stock garments without staging a draft.
+   if(toy)trialOverrides.set('Toyz/'+toy+'.toy',[]);
+   if(draft.pet)for(const {container} of NATIVE_GARMENT_RESOURCE_INVENTORY)trialOverrides.set(container,[]);
    for(const [name,rows] of draft.assetOverrides??[])trialOverrides.set(name,rows);
    s.unmount=await mount(draft);
    if(s.stopping)return;

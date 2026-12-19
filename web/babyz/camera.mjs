@@ -13,7 +13,7 @@
 // using. A photo without the background draws only the baby and what joined it, on white.
 // The camera's choices are the shared photo options (../shared/browser-photo-options.js) under Babyz's names:
 // babyz:petz-port.photo-background and babyz:petz-port.photo-auto-save.
-import {AUTO_SAVE_HINT, autoSaveFull, clipShapes, covered, dialogPixels, drawingText, keepPlace, keptKind, multiply,
+import {AUTO_SAVE_HINT, autoSaveFull, clipShapes, covered, dialogPixels, drawingText, framePlace, keepPlace, keptKind, multiply,
   NO_BABY, paintItems, paintRuns, PHOTO_DIALOG, PHOTO_FILL, PHOTO_KINDS, photoLayers, photoMatrix, photoNote, photoRect,
   photoSubjects, previewPlace, referencedIds, RESOURCES, rgbOf, roomBox, saveFull, snapped,
   takeButtons} from "./camera-plan.mjs";
@@ -23,7 +23,6 @@ import {BABYZ_STORAGE_PREFIX} from "./storage.mjs";
 const SVG = "http://www.w3.org/2000/svg", XLINK = "http://www.w3.org/1999/xlink";
 const IDENTITY = [1, 0, 0, 1, 0, 0];
 const DISABLED = {
-  frame: "A new picture frame cannot be put in the room yet.",
   help: "The pages have no help file.",
 };
 
@@ -268,6 +267,10 @@ function photoDialog(doc, book) {
         node.title = DISABLED[name];
       }
       if (name === "book") node.disabled = !book;
+      if (name === "frame" && !doc.getElementById("babyz-photo-frame")) {
+        node.disabled = true;
+        node.title = "This page has no Red Picture Frame.";
+      }
     }
     Object.assign(node.style, {position: "absolute", left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`,
       boxSizing: "border-box"});
@@ -299,6 +302,79 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
   const getGallery = () => gallery ??= createBabyzPhotoGallery({indexedDB, load}).catch(error => {
     gallery = null;
     throw error;
+  });
+  // Restored and newly made frames use the same saved image. A file subsequently put under a deleted
+  // photo's name must not appear in its place. Keep the stock picture when the photo is missing.
+  const framed = new WeakMap();
+  let watching = false;
+  function watchFrames(shelf) {
+    if (watching) return;
+    watching = true;
+    shelf.watch(async () => {
+      // Snapshot the open frames before listing. A newly taken photo may arrive during the read.
+      const images = Array.from(doc.querySelectorAll("image[data-framed-photo]"));
+      if (!images.length) return;
+      try {
+        const items = await shelf.items();
+        for (const image of images) {
+          const photo = framed.get(image);
+          if (!photo || items.some(row => row.key === photo.key && row.id === photo.id)) continue;
+          framed.delete(image);
+          const url = image.getAttribute("href");
+          image.setAttribute("display", "none");
+          image.removeAttribute("href");
+          image.removeAttribute("data-framed-photo");
+          if (url) doc.defaultView.URL.revokeObjectURL(url);
+        }
+      } catch (error) {
+        say("The framed photos could not be checked: " + error.message);
+      }
+    });
+  }
+  doc.addEventListener("babyz-frame-inset", async ({detail: {image, photo, width, height}}) => {
+    framed.set(image, photo);
+    try {
+      const shelf = await getGallery();
+      watchFrames(shelf);
+      image.setAttribute("data-framed-photo", "");
+      const item = (await shelf.items()).find(row => row.key === photo.key && row.id === photo.id);
+      if (!item || !framed.has(image)) return;
+      const pixels = await shelf.pixels(item);
+      const canvas = doc.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d"), data = ctx.createImageData(width, height);
+      const colors = doc.getElementById("babyz-photo-palette").dataset.palette.split(",");
+      const matte = [40, 96].map(index => {
+        const rgb = parseInt(colors[index].slice(1), 16);
+        return [rgb >> 16, rgb >> 8 & 255, rgb & 255, 255];
+      });
+      const [x, y, w, h] = framePlace(pixels.width, pixels.height, width, height);
+      for (let row = 0; row < height; row++) {
+        for (let col = 0; col < width; col++) {
+          const u = col - x, v = row - y, at = (row * width + col) * 4;
+          if (u >= 0 && u < w && v >= 0 && v < h) {
+            const src = (Math.floor(v * pixels.height / h) * pixels.width + Math.floor(u * pixels.width / w)) * 4;
+            data.data.set(pixels.rgba.subarray(src, src + 4), at);
+          } else {
+            data.data.set(matte[u >= -3 && u < w + 3 && v >= -3 && v < h + 3 ? 1 : 0], at);
+          }
+        }
+      }
+      ctx.putImageData(data, 0, 0);
+      // Hosted pages permit blob: pictures. Keep the URL live so another photo of the room
+      // can draw this one too, until the frame leaves the room or the document closes.
+      const blob = await new Promise(resolve => canvas.toBlob(resolve));
+      if (!image.isConnected || !framed.has(image)) return;
+      if (!blob) throw new Error("Unable to draw the picture.");
+      const url = doc.defaultView.URL.createObjectURL(blob);
+      image.setAttribute("href", url);
+      image.removeAttribute("display");
+    } catch (error) {
+      if (image.isConnected && framed.has(image)) {
+        say("The framed photo could not be shown: " + error.message);
+      }
+    }
   });
   // The kind the camera button takes, the kind of the dialog's default button, the baby photographed last, and the
   // photo the dialog shows.
@@ -343,22 +419,31 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
     }
     // The background box applies to the next photo at once (control 0x41f).
     made.backgroundBox.addEventListener("change", () => settings.setBackground(made.backgroundBox.checked));
-    made.save.addEventListener("click", async () => {
+    async function keepPhoto(framed) {
       if (!photo || busy) return;
-      // Save keeps both boxes (VA 0x504189, IDOK).
+      // Both Save and Put in new picture frame keep the two checkboxes (0x504189, 0x503f44).
+      settings.setBackground(made.backgroundBox.checked);
       settings.setAutoSave(made.autoSaveBox.checked);
       busy = true;
       try {
         const saved = await save();
         if (!saved) return say(saveFull(BABYZ_PHOTO_LIMIT));
         close();
+        if (framed) {
+          const scene = doc.querySelector("section.house-room:not([hidden])")?.querySelector(".scene");
+          const detail = {scene, photo: {key: saved.key, id: saved.id}, placed: false};
+          doc.dispatchEvent(new CustomEvent("babyz-frame-photo", {detail}));
+          if (!detail.placed) return say("The photo is in the Picture Gallery, but a frame could not be placed.");
+        }
         say(`The photo is kept in the Picture Gallery as ${saved.name}.`);
       } catch (error) {
         say("The photo could not be kept: " + error.message);
       } finally {
         busy = false;
       }
-    });
+    }
+    made.save.addEventListener("click", () => keepPhoto(false));
+    made.frame.addEventListener("click", () => keepPhoto(true));
     // Put in Babybook keeps the photo in the gallery and puts it on a new last page of the baby's book; the dialog
     // closes once the photo is kept.
     made.book.addEventListener("click", () => book?.putPhoto(async () => {

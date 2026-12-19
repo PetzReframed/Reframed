@@ -73,7 +73,31 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x5cdb8b, "68ab020000")
         self.same(0x5cdbcb, "68b1020000")
 
-    def test_a_bubble_at_the_paws_is_used_and_pops(self):
+    def test_the_collision_list_excludes_bubbles(self):
+        # HandleCollisions passes zero for all four options to GetAllToys. Its selector needs both adjective 0
+        # equal to 6 and adjective 2 different from 31 (babyz/autonomous-play.md#bubbles-and-the-baby).
+        self.same(0x559656, "6a006a008d55a4526a006a00")
+        self.same(0x559670, "ff9288040000")
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x488, 4))[0], 0x5d7043)
+        self.same(0x5d70d5, "c745bc7c8a6c00c745c800000000")
+        self.same(0x5d70e7, "c78578ffffff06000000c7857cffffff00000000c7458000000000")
+        self.same(0x5d712c, "c7856cffffff1f000000c78570ffffff03000000c78574ffffff02000000")
+        # The selector's mode 0 stops at the first failed test. Its operators 0 and 3 compare GetAdjValue.
+        self.assertEqual(struct.unpack("<I", self.read(0x6c8a7c + 0xc, 4))[0], 0x5ed82b)
+        self.assertEqual(struct.unpack("<I", self.read(0x6c8a7c + 0x14, 4))[0], 0x5edc56)
+        self.same(0x5ed86b, "8b45f48b480c894df0837df0007415")
+        self.same(0x5ed8b9, "ff521425ff00000085c0750733c0")
+        self.assertEqual(struct.unpack("<4I", self.read(0x5eddfe, 16))[::3], (0x5edc82, 0x5edd33))
+        self.same(0x5edca6, "ff92380200008b4dfc33d23b010f94c2")
+        self.same(0x5edd57, "ff90380200008b4df033d23b010f95c2")
+        # InitBubble sets kind -1 through slot +0x2c8. Its 10 is the toy type, adjective 2.
+        self.same(0x659f52, "6aff")
+        self.same(0x659f78, "ff92c8020000")
+        self.assertEqual(struct.unpack("<I", self.read(0x6dc134 + 0x2c8, 4))[0], 0x63ff03)
+        self.same(0x63ff16, "8b4d0c516a008b55fc8b028b4dfcff903c020000")
+        self.same(0x65a072, "6a0a6a02")
+
+    def test_the_bubble_use_and_the_babys_collision_calls(self):
         # babyz/autonomous-play.md#bubbles-and-the-baby. The bubble's GetBumpable, GetBumpuseable, SetUsed and Pop.
         for offset, target in ((0x224, 0x40f0b0), (0x228, 0x40f0d0), (0x354, 0x65ab10), (0x3d0, 0x65abd0)):
             found = struct.unpack("<I", self.read(0x6dc134 + offset, 4))[0]

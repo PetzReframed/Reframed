@@ -100,6 +100,31 @@ test("Nursery windows restore independently and remain usable when storage is bl
   assert.equal(enter(() => storage, "0")[0].checked, false);
 });
 
+test("house windows save by room and filmstrip and restore independently", () => {
+  // A malformed setting or the right filmstrip in another room cannot open a window.
+  const values = new Map([["babyz:Family Room:window:FAMILYROOM_WIND", "1"],
+                          ["babyz:Attic:window:ATTIC_WINDOW", "true"], ["babyz:Nursery:window:PLAYROOM_WIND", "1"]]);
+  const storage = {getItem: key => values.get(key), setItem: (key, value) => values.set(key, value)};
+  function enter() {
+    const windows = [["Nursery", "NURSERY_L_WIND"], ["Attic", "ATTIC_WINDOW"], ["Family Room", "FAMILYROOM_WIND"],
+                     ["Playroom", "PLAYROOM_WIND"]].map(([room, nurseryWindow]) => ({
+      dataset: {nurseryWindow}, closest: () => ({dataset: {room}}),
+      addEventListener(type, handler) { this[type] = handler; },
+    }));
+    restoreNurseryWindows({querySelectorAll: () => windows, addEventListener() {}}, () => storage);
+    return windows;
+  }
+  const windows = enter();
+  assert.deepEqual(windows.map(control => control.checked), [false, false, true, false]);
+  for (const index of [1, 2, 3]) {
+    windows[index].checked = !windows[index].checked;
+    windows[index].change();
+  }
+  assert.equal(values.get("babyz:Attic:window:ATTIC_WINDOW"), "1");
+  assert.equal(values.get("babyz:Playroom:window:PLAYROOM_WIND"), "1");
+  assert.deepEqual(enter().map(control => control.checked), [false, true, false, true]);
+});
+
 test("diaper movement cue draws the base slot before the status-1 chance and extra slot", () => {
   for (const [status, draws, expected] of [
     [0, [59], [["diaper", 14]]],

@@ -22,13 +22,20 @@ STARTUP_PROPS = (
     CRIB_FRONT,
     ("NURSERY_SPACE_MOBILE", "Normal"),
 )
-RESTING_2D_TOYS = {"Rubber Star Ball": ("BALL_S1", "RestingA"), "Intercom": ("INTERCOM_X1", "OnResting")}
+# Each picture book has its own module and five spreads. The book's rest table (VA 0x7b4868) names the frame
+# under the two pictures of a spread (babyz/toys.md#the-picture-books).
+PICTURE_BOOKS = {f"{kind} Book": f"PICBOOK_X{number}" for number, kind in enumerate(
+    ("Alphabet", "Color", "Number", "Shape", "Toy"), 1)}
+BOOK_SPREADS = ("FrontRest", "MiddleRest", "MiddleRest", "MiddleRest", "BackRest")
+# All five spreads have the same bounds for a saved book's place in the draw order.
+RESTING_2D_TOYS = {"Rubber Star Ball": ("BALL_S1", "RestingA"), "Intercom": ("INTERCOM_X1", "OnResting"),
+                   **{book: (name, BOOK_SPREADS[0]) for book, name in PICTURE_BOOKS.items()}}
 # Model resource, element ID and resting roll (engine units, 256 per turn). Each toy's InitToyExtraCode names
 # its model at toy module RVA 0x1120. babyz/nursery.md traces the rolls and the dolls' resting action.
 RESTING_3D_TOYS = {"Milk Bottle": ("MILK", "milk-bottle", 64), "Rattle": ("RATTLE", "rattle", -64),
                    "Panda Bear": ("PANDA", "panda-bear", 0), "Pink Rag Doll": ("DOLLY", "pink-rag-doll", 0),
                    "Brown Rag Doll": ("DOLLY2", "brown-rag-doll", 0), "Teddy Bear": ("BROWNTEDDY", "teddy-bear", 0),
-                   "Big Teddy Bear": ("BIGWHITETEDDY", "big-teddy-bear", 0),
+                   "Big Teddy Bear": ("BIGWHITETEDDY", "big-teddy-bear", 0), "Clown Doll": ("CLOWN", "clown-doll", 0),
                    # The Spoon draws each resting turn at random (the shared GetRestingX, Y and Z of Sprite_Spoon,
                    # VA 0x58b810 and 0x58b890), and the page draws it unturned.
                    "Spoon": ("SPOON", "spoon", 0),
@@ -36,7 +43,7 @@ RESTING_3D_TOYS = {"Milk Bottle": ("MILK", "milk-bottle", 64), "Rattle": ("RATTL
                    # loads the model Dropper (module RVA 0x1123-0x1131, babyz/toys.md#the-medicine-dropper).
                    "Medicine Dropper": ("DROPPER", "medicine-dropper", 0)}
 # These share the Sprite_Doll class with its DOLL skeleton and script.
-DOLLS = {"Panda Bear", "Pink Rag Doll", "Brown Rag Doll", "Teddy Bear", "Big Teddy Bear"}
+DOLLS = {"Panda Bear", "Pink Rag Doll", "Brown Rag Doll", "Clown Doll", "Teddy Bear", "Big Teddy Bear"}
 # The toys whose ball state asks for the outline around the model: the dolls through Sprite_Doll::InitToyExtraCode
 # (Babyz.exe VA 0x69c6d5 and 0x69c6df), and the Rattle, the Spoon and the Medicine Dropper through their modules' own
 # (module VA 0x10001278 and 0x1000127e, 0x1000113d and 0x10001143, 0x10001139 and 0x1000113f). The Milk Bottle's

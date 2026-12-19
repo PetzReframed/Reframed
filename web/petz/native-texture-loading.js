@@ -48,7 +48,8 @@ export function createNativeTextureLoading(world) {
           throw error;
         }
       }
-      bitmaps.load(bitmap, path, 1, 1, 1, world.localTexturePath?.(path));
+      const trial = world.trialTexturePath;
+      bitmaps.load(bitmap, path, 1, 1, 1, trial ? trial(path) : world.localTexturePath?.(path), Boolean(trial));
       const area = {};
       bitmaps.rectangle(bitmap, area);
       const size = Math.imul(difference(data.field1c, data.field14), signed(data.field20));

@@ -251,6 +251,21 @@ test('definition edits use visible palette indices and leave untouched color ali
  await assert.rejects(call('edit_asset',{kind,templateId,changes:[{...row,row:0,field:'color',value:0}]}),/reserved/);
 });
 
+test('MCP draft saves share a storage limit across calls and refund failed writes',async()=>{
+ let attempts=0;
+ const workspace=createWorkspace({templates:{},application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){},
+  async saveDraft(){if(!attempts++)throw Error('Write failed');return 'Palettes / Editor';}});
+ const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+ const {assetId}=await call('create_palette',{name:'Mint',colors:Array(256).fill('#123456')});
+ const save=()=>call('save_draft',{assetId});
+ await assert.rejects(save(),/Write failed/);
+ const requests=Array.from({length:32},save);
+ await assert.rejects(save(),/save limit/);
+ await Promise.all(requests);
+ assert.equal(attempts,33);
+ assert.equal(workspace.snapshot(assetId).assets.length,1);
+});
+
 test('MCP saves game adjectives with an edited garment and checks the file again on reopen',async()=>{
  const {source,kind}=clothingFixture(),name='Blue Mittens.clo',templateId='Clothes/'+name;
  const templates={templates:()=>[{id:templateId,name}],template:()=>source};

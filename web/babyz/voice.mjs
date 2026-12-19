@@ -24,11 +24,16 @@ export function meterStep(level) {
 
 // The flat list ConstructDictionary defines, concept by concept, entry by entry and word by word, each word with its
 // place as its id (babyz/voice-recognition.md#numbers-and-the-flat-list).
-export function voiceWords(data) {
+// Collect the entries the baby can try to repeat without renumbering the words in the shorter list.
+export function voiceWords(data, phrases) {
   const words = [];
   for (const row of data.concepts) {
     for (const entry of row.entries) {
-      for (const [, text] of entry.words) words.push({id: words.length, text, concept: row.concept, name: row.name});
+      for (const [, text] of entry.words) {
+        const word = {id: words.length, text, concept: row.concept, name: row.name};
+        words.push(word);
+        if (row.concept > 30 && entry.talk?.length) phrases?.push(word);
+      }
     }
   }
   return words;
@@ -89,7 +94,32 @@ function babyzCatalog(createBrowserI18n) {
 export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared} = {}) {
   const data = doc.getElementById("babyz-voice-words"), button = doc.getElementById("babyz-mic-button");
   const line = doc.getElementById("babyz-voice");
-  if (!data || !button || !line || !voiceEngineCanRun(view)) return null;
+  if (!data) return null;
+  const phrases = [], words = voiceWords(JSON.parse(data.textContent), phrases);
+  const application = babyzVoiceGame(doc, words);
+  // The house can be opened from disk. Let the same word reach the baby even without a speech engine.
+  const say = doc.getElementById("babyz-say");
+  if (say) {
+    for (const [concept, text] of [[3, "yes"], [4, "no"], [7, "shh"]]) {
+      const word = words.find(w => w.concept === concept && w.text.toLowerCase() === text);
+      if (!word) continue;
+      const option = doc.getElementById("babyz-say-" + text);
+      option.addEventListener("click", () => application.voiceOptions.words({ids: [word.id]}));
+      option.hidden = say.hidden = false;
+    }
+    const select = doc.getElementById("babyz-say-word"), go = doc.getElementById("babyz-say-go");
+    if (select && go && phrases.length) {
+      for (const word of phrases) {
+        const option = doc.createElement("option");
+        option.value = String(word.id);
+        option.textContent = word.text;
+        select.append(option);
+      }
+      go.addEventListener("click", () => application.voiceOptions.words({ids: [Number(select.value)]}));
+      select.hidden = go.hidden = say.hidden = false;
+    }
+  }
+  if (!button || !line || !voiceEngineCanRun(view)) return null;
   let shared;
   try {
     shared = await load();
@@ -97,8 +127,7 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
     // A server without the shared voice files: the page goes on without the button.
     return null;
   }
-  const words = voiceWords(JSON.parse(data.textContent));
-  const voice = shared.createBrowserVoiceCommands({view, application: babyzVoiceGame(doc, words),
+  const voice = shared.createBrowserVoiceCommands({view, application,
                                                    storageKey: BABYZ_VOICE_KEY, vocabularyPath: null});
   const panel = shared.createBrowserVoicePanel({container: doc.body, voice,
                                                 i18n: babyzCatalog(shared.createBrowserI18n)});
@@ -117,6 +146,8 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
     held.hidden = state !== 2;
     for (const image of meter) image.hidden = Number(image.dataset.micLevel) !== step;
     button.setAttribute("aria-pressed", String(on));
+    // Goal 36 checks IsMicOn before a named object can start a teaching conversation.
+    if (say) say.dataset.mic = on ? "on" : "off";
   }
   function handFree() {
     // The bar acts only for a free hand (house-travel.mjs).

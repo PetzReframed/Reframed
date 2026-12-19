@@ -1,14 +1,15 @@
 // The Nursery's crib and sleep (web/babyz/entry-playback.mjs), the crib left behind on the house page
 // (web/babyz/house-travel.mjs) and the energy the page keeps (web/babyz/storage-page.mjs), on document models of the
 // pages that tools/babyz/nursery_browser.py and house_browser.py prepare (babyz/sleep.md), and the Clothes Closet's
-// changing table, the other tall ledge the pages play (babyz/clothing.md#the-changing-table-on-the-pages), where the
+// changing table (babyz/clothing.md#the-changing-table-on-the-pages), where the
 // hand takes the diaper it takes off (babyz/clothing.md#a-garment-in-the-hand) and a baby that wants off the table
 // cries (babyz/clothing.md#the-cry-on-the-changing-table), and its tub, where the baby takes a bath and whose own
-// update blows bubbles, splashes and drips (babyz/clothing.md#the-bath-on-the-pages).
+// update blows bubbles, splashes and drips (babyz/clothing.md#the-bath-on-the-pages). The Back Yard's slide uses
+// the same ledge drop as the crib.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {ageCribList, bindBabyPicking, bindEntryPlayback, createBabyState, descentPositions, dropFrameIds,
-  hitClothesBall, sleepyAt, transitionPath, tubNearby} from "../../web/babyz/entry-playback.mjs";
+  hitClothesBall, searchGoals, sleepyAt, transitionPath, tubNearby} from "../../web/babyz/entry-playback.mjs";
 import {createWardrobe} from "../../web/babyz/clothing.mjs";
 import {bindHouseTravel} from "../../web/babyz/house-travel.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
@@ -130,6 +131,8 @@ const TABLE_CRY_SCRIPTS = {
   633: [356, 356, 356, 428, 425, 427, 441, 483, 582].map((action, script) =>
     [["playAction2", 630, 1], ["playAction2", action, script < 3 || action === 425 ? ["rand2", 2, 4] : 1]]),
   630: [112, 113].map(vocal => [["playLayeredVocalAction3", vocal, 1, 0]]),
+  634: [428, 427, 441, 582].map(action => [["playAction2", 66, ["rand2", 0, 1]], ["playAction2", action, 1]]),
+  66: [23, 24].map(vocal => [["playLayeredVocalAction3", vocal, 1, 0]]),
 };
 // The Clothes Closet's tub: its sit point, 10 pixels below the middle of its picture (tools/babyz/bathtub.py), the
 // frames of its slosh groups, and the bath's groups (tools/babyz/entry_animation.py BATH_GROUPS) as a pose view that
@@ -183,17 +186,20 @@ const TUB_RECT = "381,545,619,655", DRIP = 3;
 // out of the tub blow.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
-                  bubbles} = {}) {
+                  bubbles, brain6, slide = false, couch = false, pillow = null, biorhythms = false, floating = []} = {}) {
   const handlers = {}, listeners = {}, children = [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
     dataset: closet ? {...table && {changingTable: TABLE}, ...bath && {bathtub: TUB, bathtubSlosh: SLOSH},
                        ...tub && {bathtubRect: TUB_RECT, bathtubDrip: String(DRIP)}, room: "Clothes Closet"}
-      : {cribLedges: LEDGES}, children,
+      : couch ? {room: "Family Room", couch: "100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36"}
+      : slide ? {room: "Back Yard", slide: "150,100,325,225,250,220,-26"} : {cribLedges: LEDGES}, children,
     addEventListener: (type, handler) => { handlers[type] = handler; },
-    querySelectorAll: () => [], setPointerCapture() {},
+    querySelectorAll: selector => pillow && selector === ".movable-toy:not([display]) [data-toy-kind]" ? [pillow] : [],
+    setPointerCapture() {},
     querySelector: selector => !closet && selector === "img[data-crib-front]" ? front
-      : selector === ".toy-bubbles [data-bubble-layer]" ? bubbles ?? null : null,
+      : selector === ".toy-bubbles [data-bubble-layer]" ? bubbles ?? null
+      : floating.find(toy => selector === `[data-tub-slot="${toy.dataset.tubSlot}"]`) ?? null,
     insertBefore(node, before) { remove(node); children.splice(children.indexOf(before), 0, node); },
     append(node) { remove(node); children.push(node); },
   };
@@ -222,16 +228,53 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   };
   const hitBalls = closet ? "[[81,0,0,12],[70,0,5,6]]" : "[[81,0,0,12]]";
   const frame = extra => ({dataset: {hitBalls, grabCenter: "0,0", holdCenter: "0,0", landingBall: "0,5",
-                                     frameHeight: "24", ...extra}});
+                                     frameHeight: "24", ...pillow && {pillowBall: "3,9"}, ...extra}});
   // The page that binds the entry makes the baby's state itself, so it draws no eyes and its baby never glances.
   const nodes = {"baby-touch": {}, ...(entry ? {} : {"baby-eyes": {}}),
                  "baby-energy": {dataset: {energy: String(energy), brain3: String(brain3)}, textContent: ""}};
+  if (brain6 !== undefined) nodes["baby-energy"].dataset.brain6 = String(brain6);
   for (const id of ["entry-reference-0", "held-reference-0", "held-repickup-0", "held-still-0", "held-moving-0",
                     "planner-0"]) nodes[id] = frame({});
   const groups = {...GROUPS, ...(table ? TABLE_GROUPS : {}), ...(cry ? TABLE_CRY_GROUPS : {}),
-                  ...(bath ? BATH_GROUPS : {}), ...(scrub ? SCRUB_GROUPS : {})};
+                  ...(bath || couch ? BATH_GROUPS : {}), ...(scrub || couch ? SCRUB_GROUPS : {})};
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame({pickupSequence, ...(i ? {} : {states})});
+  }
+  if (biorhythms) {
+    nodes["reach-0"] = frame({states: "3,30"});
+    nodes["entry-reference-0"].dataset.states = "24,24";
+    nodes["planner-0"].dataset.states = "3,24";
+    const scripts = {frames: {2: "crib-sit-"}, actions: {360: [[["playAction2", 2, 1]]]}};
+    nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify(scripts)}};
+  }
+  if (pillow) {
+    const actions = {577: [[["playAction2", 2, 3]]]};
+    nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({pillow: true, actions, frames: {2: "crib-sit-"}})}};
+    nodes["planner-0"].dataset.states = "3,24";
+    for (let i = 0; i < 17; i++) nodes["table-drop-" + i] = frame({states: "6,27", pickupSequence: "crib-lift-tummy-"});
+    for (const action of [34, 111, 118]) {
+      nodes["layered-" + action] = {dataset: {frames: "0", voice: ""},
+                                    children: [{dataset: {layerFrame: "0", script: "0", sound: String(action)}}]};
+    }
+  }
+  if (couch) {
+    // The couch shares the bath's groups. Play one short script per action, with the first sit of 577
+    // behind the transition in planner-0 and the tickle's 64 behind the transition to state 13.
+    const actions = {577: [[["playAction2", 578, 1], ["playAction2", 2, 3]]], 578: [[["lookAtUser0"]]],
+                     628: [[["playAction2", 294, 1]]], 635: [[["playAction2", 64, 1]]]};
+    nodes["couch-actions"] = {dataset: {actions: JSON.stringify({294: BATH_ACTIONS[294], 535: BATH_ACTIONS[535]})}};
+    nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({actions, frames: {2: "crib-sit-", 64: "poop-64-"}})}};
+    nodes["planner-0"].dataset.states = "3,24";
+  }
+  if (slide) {
+    for (const [prefix, count, states] of [["slide-3-60-", 9, "3,60"], ["slide-down-", 9, "60,60"],
+                                           ["slide-sit-", 20, "60,3"], ["slide-back-", 20, "60,23"],
+                                           ["walk-23-4-", 1, "23,4"]]) {
+      for (let i = 0; i < count; i++) nodes[prefix + i] = frame({states, pickupSequence: "held-repickup-"});
+    }
+    nodes["planner-0"].dataset.states = "3,24";
+    nodes["layered-681"] = {dataset: {frames: "0", voice: ""},
+                            children: [{dataset: {layerFrame: "0", script: "0", sound: "2452"}}]};
   }
   if (table) {
     nodes["table-actions"] = {dataset: {actions: JSON.stringify({...TABLE_ACTIONS, ...(cry ? TABLE_CRY_ACTIONS : {})})}};
@@ -270,7 +313,12 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   let time = 1_800_000_000_000;
   const clock = {
     matchMedia: () => ({matches: false}),
-    setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
+    setTimeout(callback, delay) {
+      if (slide || couch || pillow) clock.delay = delay;
+      else assert.equal(delay, 30);
+      timers.push(callback);
+      return callback;
+    },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random: () => (feels && !words.length ? 0 : draws(words)()) / 32768},
     Date: {now: () => time},
@@ -293,6 +341,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
       if (suit) answer.done = clothes.suit();
       Object.assign(event.detail, answer, {kind: CLOTHES[put ?? answer.taken]?.kind, state: clothes.state(),
                                            balls: clothes.balls(), diapered: clothes.diapered(),
+                                           kinds: clothes.state().worn.map(name => CLOTHES[name].kind),
                                            suited: clothes.suited()});
       return true;
     }
@@ -323,7 +372,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               target: {closest: () => null}});
   const baby = {
-    room, nodes, events, timers, words, binding, listeners, looks, state, line: nodes["baby-energy"],
+    room, nodes, events, timers, words, binding, listeners, looks, state, clock, line: nodes["baby-energy"],
     layers: () => children.map(node => node.name),
     href: () => attributes.get("href").slice(1), transform: () => attributes.get("transform"),
     // The turn the page shows the baby at, which it gives the place once it changes, and so its roll.
@@ -414,6 +463,247 @@ test("a baby let go above the crib glides to the ledge's sit point during action
   assert.deepEqual(baby.ticks(5), Array(5).fill("crib-sit-0"));
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.layers(), ["backdrop", "baby", "crib front", "toy"]);
+});
+
+function roomPillow(kind = "blue-pillow") {
+  return {id: "attic-" + kind, dataset: {toyKind: kind, drawRect: "-50,-20,50,20"}, x: 300, y: 635,
+          getAttribute(key) { return key === "transform" ? `translate(${this.x} ${this.y})` : null; }};
+}
+
+function sitOnPillow(pillow, x = 300, y = 605) {
+  const baby = nursery({pillow, words: Array(500).fill(244)});
+  baby.press(500, 300);
+  baby.move(x, y);
+  baby.release(x, y);
+  return baby;
+}
+
+test("a pillow takes the bottom of the baby's rectangle only once it reaches the horizon", () => {
+  // The bottom is 17 pixels below the hand. The horizon is 600 and the extended rectangle is (210,565)-(390,655).
+  for (const [x, y] of [[210, 583], [389, 637]]) {
+    assert.equal(sitOnPillow(roomPillow(), x, y).clock.delay, 1000 / 14);
+  }
+  for (const [x, y] of [[209, 605], [390, 605], [300, 582], [300, 638]]) {
+    assert.equal(sitOnPillow(roomPillow(), x, y).clock.delay, 30);
+  }
+  assert.equal(sitOnPillow(roomPillow("floor-piano")).clock.delay, 30);
+});
+
+test("a landing presses the pillow on the tenth contact update and the baby can repeat the sit", () => {
+  const pillow = roomPillow("white-pillow"), baby = sitOnPillow(pillow);
+  assert.equal(baby.href(), "landing-0");
+  baby.ticks(8);
+  assert.deepEqual(baby.kinds("toy-used"), []);
+  baby.tick();
+  assert.deepEqual(baby.kinds("toy-used"), [{toy: pillow.id, room: true}]);
+  assert.equal(baby.ticks(16).at(-1), "landing-25");
+  assert.equal(baby.transform(), "translate(300 610)");
+  assert.equal(baby.tick(), "planner-0");
+  // The first 577 plays three sitting frames. Word 244 draws 61 percent and starts another 577.
+  assert.deepEqual(baby.ticks(4), Array(4).fill("crib-sit-0"));
+  assert.deepEqual(baby.kinds("resume"), ["onPillow"]);
+  baby.words.fill(0);
+  baby.ticks(4);
+  assert.deepEqual(baby.kinds("resume"), ["onPillow", "babble"]);
+  assert.equal(baby.kinds("toy-used").length, 1);
+  assert.equal(baby.clock.delay, 30);
+});
+
+test("a lift from a pillow keeps goal 18 so a floor landing resumes the sit without a second glide", () => {
+  const pillow = roomPillow(), baby = sitOnPillow(pillow);
+  baby.nodes["reach-0"] = baby.nodes["planner-0"];
+  baby.ticks(27);
+  baby.press(300, 610);
+  baby.move(500, 590);
+  baby.release(500, 590);
+  assert.equal(baby.ticks(27).at(-1), "planner-0");
+  assert.equal(baby.tick(), "crib-sit-0");
+  assert.equal(baby.clock.delay, 1000 / 14);
+  assert.equal(baby.kinds("toy-used").length, 1);
+  assert.deepEqual(baby.kinds("resume"), ["onPillow"]);
+});
+
+test("moving the pillow over ten pixels interrupts the sit and the baby's voice follows one update later", () => {
+  const pillow = roomPillow(), baby = sitOnPillow(pillow);
+  baby.ticks(26);
+  pillow.x += 10;
+  assert.equal(baby.tick(), "crib-sit-0");
+  assert.deepEqual(baby.kinds("resume"), ["onPillow"]);
+  pillow.x++;
+  baby.words.fill(0);
+  baby.tick();
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  baby.tick();
+  assert.deepEqual(baby.kinds("baby-voice"), ["118"]);
+  assert.deepEqual(baby.kinds("resume"), ["onPillow", "babble"]);
+});
+
+test("a sleeping baby lands on its tummy and finishes gliding by ball 4 after the landing action ends", () => {
+  const pillow = roomPillow();
+  const baby = putToBed(nursery({pillow, words: [...TO_SLEEP, ...Array(100).fill(0)], energy: 20}));
+  baby.ticks(36);
+  baby.press(785, 280);
+  baby.ticks(3);
+  baby.move(300, 605);
+  baby.tick();
+  baby.release(300, 605);
+  assert.equal(baby.href(), "table-drop-0");
+  assert.equal(baby.ticks(17).at(-1), "crib-27-50-0");
+  assert.equal(baby.tick(), "crib-sleep-tummy-0");
+  baby.ticks(7);
+  assert.equal(baby.transform(), "translate(297 606)");
+  assert.deepEqual(baby.kinds("toy-used"), [{toy: pillow.id, room: true}]);
+  assert.deepEqual(baby.kinds("resume").slice(-1), ["sleep"]);
+});
+
+function sitOnCouch(x, y, options = {}) {
+  const baby = nursery({couch: true, live: true, words: Array(4000).fill(244), ...options});
+  baby.press(500, 300);
+  baby.move(x, y);
+  baby.release(x, y);
+  return baby;
+}
+
+test("the Family Room couch takes the first overlapping ledge and keeps ball 70 on that seat", () => {
+  // Ball 70 is five pixels below the pointer. The first point lies on all three seats, the second on two.
+  for (const [x, y, seat, turn] of [[110, 180, [195, 275], -26], [90, 180, [105, 290], -32],
+                                    [90, 310, [50, 325], -36]]) {
+    const baby = sitOnCouch(x, y);
+    assert.equal(baby.clock.delay, 1000 / 14);
+    assert.equal(baby.ticks(25).at(-1), "landing-25");
+    assert.equal(baby.transform(), `translate(${seat[0]} ${seat[1] - 5})`);
+    assert.equal(baby.tick(), "planner-0");
+    assert.deepEqual(baby.kinds("resume"), ["sitOnCouch"]);
+    assert.deepEqual(baby.kinds("crib-sound"), []);
+    assert.equal(baby.turn(), String(turn));
+    baby.nodes["crib-sit-0"].dataset.landingBall = "2,7";
+    assert.equal(baby.tick(), "crib-sit-0");
+    assert.equal(baby.transform(), `translate(${seat[0] - 2} ${seat[1] - 7})`);
+    assert.equal(baby.binding.staysBehind(), false);
+  }
+});
+
+test("an overlapping brush interrupts the couch sit and a lift puts the baby back under the floor planner", () => {
+  const baby = sitOnCouch(200, 200);
+  baby.ticks(26);
+  // The baby's right edge is x 212. The brush touching the edge does nothing.
+  baby.hold("blue-brush", 212, 260);
+  assert.equal(baby.tick(), "crib-sit-0");
+  baby.hold("blue-brush", 211, 260);
+  assert.deepEqual(baby.ticks(4), ["crib-24-3-0", "follow-3-13-0", "poop-64-0", "poop-64-1"]);
+  baby.letGo();
+  assert.deepEqual(baby.ticks(2), ["follow-13-3-0", "planner-0"]);
+  baby.press(195, 270);
+  baby.words.fill(0);
+  baby.move(300, 590);
+  baby.release(300, 590);
+  assert.equal(baby.ticks(27).at(-1), "planner-0");
+  assert.deepEqual(baby.kinds("resume"), ["sitOnCouch", "babble"]);
+});
+
+test("the couch cry starts after the wait and a return within 30 seconds can start it again", () => {
+  // Word 244 draws a 60 second wait, then 61 percent starts action 628 and does not end it.
+  const baby = sitOnCouch(200, 200);
+  baby.ticks(25);
+  assert.equal(baby.tick(), "planner-0");
+  assert.deepEqual(new Set(baby.ticks(839)), new Set(["crib-sit-0"]));
+  const cry = ["crib-24-3-0", "bath-3-25-0", "bath-294-1-0"];
+  assert.deepEqual(baby.ticks(4), [...cry, "bath-294-1-0"]);
+  baby.words.fill(0);
+  assert.deepEqual(baby.ticks(2), ["bath-25-3-0", "planner-0"]);
+  baby.press(195, 270);
+  baby.words.fill(244);
+  baby.move(100, 200);
+  baby.release(100, 200);
+  assert.equal(baby.ticks(28).at(-1), "crib-sit-0");
+  assert.deepEqual(baby.ticks(3), cry);
+});
+
+function slideRide(word, height = 768, x = 150, y = 95) {
+  const baby = nursery({slide: true, words: Array(400).fill(word)});
+  baby.room.ownerSVGElement.viewBox.baseVal.height = height;
+  baby.press(500, 300);
+  baby.move(x, y);
+  baby.release(x, y);
+  return baby;
+}
+
+test("the dinosaur slide takes ball 70 on its upper left edge, glides to the seat and accelerates down", () => {
+  // Word 396 draws 99 percent and a multiplier of 2. The ledge takes ball 70 at (150, 100).
+  const baby = slideRide(396);
+  assert.equal(baby.clock.delay, 1000 / 14);
+  assert.equal(baby.ticks(25).at(-1), "landing-25");
+  assert.equal(baby.transform(), "translate(250 215)");
+  assert.deepEqual(baby.kinds("crib-sound"), []);
+  assert.equal(baby.binding.staysBehind(), false);
+  assert.equal(baby.tick(), "slide-3-60-0");
+  assert.deepEqual(baby.kinds("resume"), ["slideDownSlide"]);
+  assert.equal(baby.transform(), "translate(251 217)");
+  assert.equal(baby.tick(), "slide-3-60-1");
+  assert.equal(baby.transform(), "translate(253 221)");
+  baby.ticks(5);
+  assert.equal(baby.transform(), "translate(269 253)");
+  baby.tick();
+  assert.equal(baby.transform(), "translate(279 263)");
+  assert.equal(baby.ticks(2).at(-1), "slide-down-0");
+  assert.equal(baby.ticks(9).at(-1), "slide-down-0");
+  // Update 22 crosses y 500. The extra sideways step on updates 8 through 15 adds 52 pixels.
+  assert.equal(baby.ticks(3).at(-1), "slide-back-0");
+  assert.equal(baby.transform(), "translate(445 501)");
+  assert.equal(baby.ticks(19).at(-1), "slide-back-19");
+  assert.equal(baby.transform(), "translate(445 501)");
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  baby.words.fill(0);
+  baby.tick();
+  assert.deepEqual(baby.kinds("resume"), ["slideDownSlide", "babble"]);
+  assert.equal(baby.clock.delay, 30);
+});
+
+test("the slide cheer waits for the next update and a short shell always lands the baby sitting", () => {
+  // Word 196 draws update 2, a cheer and the sitting landing. At 99 percent only a shell under 700 forces it.
+  const baby = slideRide(196);
+  baby.ticks(27);
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  baby.tick();
+  assert.deepEqual(baby.kinds("baby-voice"), ["2452"]);
+  assert.equal(baby.ticks(19).at(-1), "slide-sit-0");
+  assert.equal(slideRide(396, 699).ticks(47).at(-1), "slide-sit-0");
+  assert.equal(slideRide(396, 700).ticks(47).at(-1), "slide-back-0");
+});
+
+test("leaving the Back Yard takes the baby along during the glide, ride and landing", () => {
+  for (const [ticks, frame] of [[5, "landing-5"], [35, "slide-down-0"], [50, "slide-back-3"]]) {
+    const baby = nursery({slide: true, entry: true, live: true, words: Array(400).fill(396)});
+    baby.press(500, 300);
+    baby.move(250, 150);
+    baby.release(250, 150);
+    baby.ticks(ticks);
+    // Each phase updates the displayed baby's own pose and position, which the camera reads at the shutter.
+    assert.equal(baby.room.getAttribute("href"), "#" + frame);
+    assert.equal(baby.kinds("baby-frame").at(-1).place, baby.room);
+    // The body is still turning to the ledge on the fifth update.
+    assert.equal(baby.turn(), ticks === 5 ? "-3" : "-26");
+    const leave = new CustomEvent("babyz-baby-leave", {detail: {baby: baby.room}, cancelable: true});
+    baby.listeners["babyz-baby-leave"](leave);
+    assert.equal(leave.defaultPrevented, false);
+    assert.deepEqual(baby.timers, []);
+  }
+});
+
+test("the slide excludes the right and bottom edges and a lift during a ride clears its goal", () => {
+  for (const [x, y] of [[325, 150], [250, 220]]) {
+    const outside = slideRide(396, 768, x, y);
+    assert.equal(outside.clock.delay, 30);
+    assert.deepEqual(outside.kinds("resume"), []);
+  }
+  const baby = slideRide(396);
+  baby.ticks(26);
+  baby.press(251, 217);
+  baby.words.fill(0);
+  baby.move(300, 590);
+  baby.release(300, 590);
+  assert.equal(baby.ticks(27).at(-1), "planner-0");
+  assert.deepEqual(baby.kinds("resume"), ["slideDownSlide", "babble"]);
 });
 
 test("a baby let go elsewhere is not put to bed, and one outside its crib does not stay behind", () => {
@@ -619,6 +909,121 @@ test("a tired baby in its crib lies down and sleeps, gains energy and wakes abov
   assert.deepEqual(baby.ticks(5), ["crib-49-23-0", "crib-wake-back-0", "crib-4-3-0", "crib-3-24-0", "crib-sit-0"]);
   assert.deepEqual(baby.kinds("care-fields").at(-1), {energy: 98});
   assert.deepEqual(baby.words, []);
+});
+
+// The original marks the second frame of 476 and 485 with cue 9. Each breath has two soundPlay3 scripts
+// and no layered frames. The first group of slots belongs to the first script.
+function sleepSounds(baby, side) {
+  const prefix = `crib-sleep-${side}-`;
+  const first = baby.nodes[prefix + 0];
+  baby.nodes[prefix + 1] = {...first, dataset: {...first.dataset, cueMask: String(1 << 9)}};
+  baby.nodes[prefix + 2] = first;
+  const breath = (...sounds) => ({dataset: {frames: "0,0", voice: ""},
+    children: sounds.map((sound, script) => ({dataset: {layerFrame: "0", script: String(script), sound}}))});
+  baby.nodes["layered-616"] = breath("323,324,325", "326,327,328");
+  baby.nodes["layered-617"] = breath("329,330,331", "332,333,334");
+}
+
+test("cue 9 starts a snore below 10 percent, alternates breaths and stops below 5 percent", () => {
+  // Five repeats of 476. A draw of 9 starts the snore, and 5 keeps it going. Each request waits for the next
+  // update, which chooses a script and draws the talk wait. A draw of 4 stops it. At 10 it stays quiet and
+  // makes the extra stop draw even though it has not started.
+  const baby = putToBed(nursery({words: [...TO_SLEEP.slice(0, -2), 12, 80, 36, 4, 0, 0, 20, 0, 0, 0, 16, 40, 20],
+                                 energy: 20}));
+  sleepSounds(baby, "back");
+  baby.ticks(36);
+  assert.equal(baby.tick(), "crib-sleep-back-1");
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  assert.equal(baby.tick(), "crib-sleep-back-2");
+  assert.deepEqual(baby.kinds("baby-voice"), ["326,327,328"]);
+  baby.ticks(3);
+  assert.deepEqual(baby.kinds("baby-voice"), ["326,327,328", "329,330,331"]);
+  baby.ticks(6);
+  assert.deepEqual(baby.kinds("baby-voice"), ["326,327,328", "329,330,331"]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("a baby asleep on its tummy on the floor can snore on action 485", () => {
+  // Three completed actions in the hand draw neither breath nor wake.
+  const baby = putToBed(nursery({words: [...TO_SLEEP, 120, 40, 120, 40, 120, 40, ...DROP, 0, 0, 0, 0], energy: 20}));
+  sleepSounds(baby, "tummy");
+  baby.ticks(36);
+  baby.press(785, 280);
+  baby.ticks(4);
+  baby.move(300, 590);
+  baby.tick();
+  baby.release(300, 590);
+  assert.deepEqual(baby.ticks(3), ["drop-asleep-1", "crib-sleep-tummy-0", "crib-sleep-tummy-1"]);
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  assert.equal(baby.tick(), "crib-sleep-tummy-2");
+  assert.deepEqual(baby.kinds("baby-voice"), ["323,324,325"]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("a sleeping baby in the hand chooses each breath independently and can wake only on a missed breath", () => {
+  // Three rises to level 100. At 29 the hand requests a breath, in at 49 and out at 50. Each starts on
+  // the next update, drawing its script and the talk wait. At 30 the 9 percent draw wakes the baby.
+  for (const [choice, slots] of [[196, "323,324,325"], [200, "329,330,331"]]) {
+    const baby = nursery({energy: 20, words: [0, 0, 0, 116, choice, 0, 0, 0, 116, choice, 0, 0, 0, 120, 36]});
+    sleepSounds(baby, "back");
+    baby.press(500, 300);
+    baby.ticks(3);
+    assert.equal(baby.tick(), "held-6-62-0");
+    assert.deepEqual(baby.kinds("baby-voice"), []);
+    assert.equal(baby.tick(), "held-asleep-still-0");
+    assert.deepEqual(baby.kinds("baby-voice"), [slots]);
+    baby.move(520, 300);
+    assert.deepEqual(baby.ticks(2), ["held-asleep-moving-0", "held-asleep-moving-0"]);
+    assert.deepEqual(baby.kinds("baby-voice"), [slots, slots]);
+    assert.deepEqual(baby.asks().at(-1), ["normal", 50]);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("a breath waiting in the hand keeps its place while a layered action finishes", () => {
+  const baby = nursery({energy: 20, words: [0, 0, 0, 0, 0, 0, 200, 0, 0, 0, 120, 40]});
+  sleepSounds(baby, "back");
+  baby.press(500, 300);
+  baby.ticks(3);
+  baby.state.layer = {name: "111", frames: 5, shown: 0, sounds: [], pairs: [], count: 1};
+  baby.ticks(3);
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  baby.tick();
+  assert.deepEqual(baby.kinds("baby-voice"), ["323,324,325"]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the biorhythm search offers sleep inside the inset only below 30 energy, even during a cry", () => {
+  const sleep = (energy, rect = [100, 20, 924, 668], crying = false) =>
+    searchGoals(rect, [0, 0, 1024, 768], crying, false, null, null, null, energy).find(goal => goal.name === "sleep");
+  assert.deepEqual(sleep(9), {name: "sleep", weight: 250, priority: 99});
+  for (const energy of [10, 29]) {
+    assert.deepEqual(sleep(energy, undefined, true), {name: "sleep", weight: 25, priority: 75});
+  }
+  assert.equal(sleep(30), undefined);
+  assert.equal(sleep(9, [99, 20, 924, 668]), undefined);
+  assert.equal(sleep(9, [100, 20, 925, 668]), undefined);
+  assert.equal(sleep(9, [100, 20, 924, 669]), undefined);
+});
+
+test("a tired baby can stop babbling, sit, yawn and fall asleep on the floor without a lift", () => {
+  // Word 0 draws the babble and then sleep in the first biorhythm search. It also takes the
+  // yawn in 566, the back in the next choice, the shortest rests and the stir in 574.
+  const baby = nursery({biorhythms: true, energy: 9, brain3: 0, words: Array(30).fill(0)});
+  baby.room.setAttribute("transform", "translate(500 600)");
+  baby.state.diaper = {status: 0, time: 0, countdown: 1000, block: 0};
+  baby.binding.entered();
+  assert.deepEqual(baby.kinds("resume"), ["babble"]);
+  assert.equal(baby.tick(), "crib-sit-0");
+  assert.deepEqual(baby.kinds("resume"), ["babble", "sleep"]);
+  assert.deepEqual(baby.ticks(7), ["crib-sit-0", "crib-sit-0", "crib-sit-0", "crib-24-3-0",
+                                   "crib-yawn-0", "crib-3-24-0", "crib-sit-0"]);
+  assert.deepEqual(baby.ticks(6), ["crib-24-3-0", "crib-lie-back-0", "crib-23-49-0", "crib-sleep-back-0",
+                                   "crib-sleep-back-0", "crib-stir-back-0"]);
+  assert.equal(baby.line.dataset.energy, "9");
+  assert.equal(baby.tick(), "crib-sleep-back-0");
+  assert.equal(baby.line.dataset.energy, "11");
+  assert.equal(baby.binding.staysBehind(), false);
 });
 
 test("a baby lifted asleep sleeps on in the hand, gains energy, and lands asleep near the floor", () => {
@@ -866,6 +1271,72 @@ test("a hand that moves more than 100 pixels in an update shakes the baby, and w
   // Woken, it aims the head's tilt at 0.
   assert.deepEqual(baby.looks().filter(([kind]) => kind === "aim"), [["aim", 5, 0]]);
   assert.deepEqual(baby.kinds("care-fields"), []);
+  assert.deepEqual(baby.words, []);
+});
+
+test("a sharp movement asks for a different voice action when it wakes a baby", () => {
+  for (const waking of [false, true]) {
+    const baby = waking ? putToBed(nursery({energy: 20, brain3: 10, words: [...TO_SLEEP, 40, 40, 0, 160, 0, 0, 160, 160]}))
+      : nursery({brain3: 10, words: [100, 0, 0, 100, 100]});
+    for (const [action, frames, sound] of [[111, "11", "345"], [681, "14", "2452"]]) {
+      baby.nodes["layered-" + action] = {dataset: {frames, voice: ""},
+        children: [{dataset: {layerFrame: "1", script: "0", sound}}]};
+    }
+    if (waking) {
+      baby.ticks(36);
+      baby.press(785, 280);
+      baby.tick();
+    } else baby.press(500, 300);
+    baby.move(985, 280);
+    assert.equal(baby.tick(), "held-shaken-0");
+    assert.equal(baby.state.layer, null);
+    baby.tick();
+    assert.equal(baby.state.layer.name, waking ? "111" : "681");
+    assert.deepEqual(baby.kinds("baby-voice"), []);
+    baby.tick();
+    assert.deepEqual(baby.kinds("baby-voice"), [waking ? "345" : "2452"]);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("the Intercom relays each crib status before it changes, only while the second toy is out", () => {
+  const baby = putToBed(nursery({words: [9, 0, 0, 0]}));
+  baby.ticks(26);
+  const toy = '.movable-toy:not([display]) [data-toy-kind="intercom"]';
+  baby.room.closest(".scene").querySelector = selector => selector === toy ? {} : null;
+  let receiver = null;
+  const room = {querySelector: selector => selector === toy ? receiver : null};
+  baby.nodes["house-controls"] = {closest: () => room};
+  assert.equal(baby.binding.staysBehind(), true);
+  // The first check has no receiver. The only draws are the look and the failed chance to change status.
+  baby.words.push(0, 20);
+  baby.tick();
+  assert.deepEqual(baby.kinds("crib-intercom"), []);
+  // A copy comes out of the cabinet. An awake baby plays slot 31 (index 13), then falls asleep.
+  receiver = {};
+  baby.later(660);
+  baby.words.push(0, 52, 0, 0, 200);
+  baby.ticks(21);
+  assert.deepEqual(baby.kinds("crib-intercom"), [{sound: "awake", index: 13}]);
+  // After a change there are 50 extra updates before the next check. The sleeping baby plays slot 43, then
+  // starts crying. The crying baby plays slot 80 and stays awake.
+  baby.words.push(0, 44, 0, 0, 0, 0, 144, 4);
+  baby.ticks(142);
+  assert.deepEqual(baby.kinds("crib-intercom").slice(1), [{sound: "asleep", index: 11}, {sound: "crying", index: 36}]);
+  receiver = null;
+  baby.words.push(0, 4);
+  baby.ticks(21);
+  assert.equal(baby.kinds("crib-intercom").length, 3);
+  assert.deepEqual(baby.words, []);
+});
+
+test("an Intercom in the player's room alone cannot relay the crib", () => {
+  const baby = putToBed(nursery({words: [9, 0, 0, 0, 0, 20]}));
+  baby.ticks(26);
+  baby.nodes["house-controls"] = {closest: () => ({querySelector: () => ({})})};
+  assert.equal(baby.binding.staysBehind(), true);
+  baby.tick();
+  assert.deepEqual(baby.kinds("crib-intercom"), []);
   assert.deepEqual(baby.words, []);
 });
 
@@ -1141,6 +1612,17 @@ const CLOTHES = {"White Diaper": {kind: 1, balls: [[70]]}, "Other Diaper": {kind
                  "Left Bubble Hip Pants": {kind: 18, balls: []}, "Bubble Pants Center": {kind: 19, balls: []},
                  "Right Bubble Hip Pants": {kind: 20, balls: []}};
 
+test("taking off the shirt sets up the spots at the saved level without advancing the illness", () => {
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper", "Plaid Shirt"]});
+  const baby = nursery({words: [0, 4], table: true, clothes, brain6: 8});
+  assert.deepEqual(baby.kinds("illness"), [{sick: false, spots: null}]);
+  // The shirt kept the spots from being set up. At level 8 two spots show, drawn from 17 then 16 places.
+  baby.press(500, 286);
+  assert.deepEqual(clothes.state().worn, ["White Diaper"]);
+  assert.deepEqual(baby.kinds("illness").at(-1), {sick: false, spots: "101" + "0".repeat(14)});
+  assert.deepEqual([baby.line.dataset.brain6, baby.kinds("care-fields"), baby.words], ["8", [], []]);
+});
+
 test("in the Clothes Closet a garment goes on where it is let go over the baby, and a press takes it off", () => {
   const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
   const baby = nursery({words: [80, 0, 0, 320, ...DROP, 0, 0], table: true, clothes});
@@ -1188,6 +1670,31 @@ test("a diaper put on the baby on the changing table is clean, and one is put on
   baby.press(80, 171);
   assert.equal(baby.room.dataset.held, "true");
   assert.deepEqual([clothes.state().worn, baby.diaper()], [["White Diaper"], "0"]);
+});
+
+test("a brush, Rag or Towel overlapping the baby on the changing table starts action 634", () => {
+  for (const kind of ["blue-brush", "rag", "towel"]) {
+    const baby = layOnTable(nursery({words: Array(100).fill(52), table: true, cry: true}));
+    assert.equal(baby.ticks(16).at(-1), "crib-stretch-tummy-0");
+    // The baby's right edge is at 97. Touching that edge leaves action 356 alone.
+    baby.hold(kind, 97, 165);
+    assert.equal(baby.tick(), "crib-stretch-tummy-0");
+    // One pixel in, word 52 takes script 13 % 4 = 1 of 634. Action 427 plays its second script in state 41,
+    // then repeats until the hand moves away. Action 356 takes the baby back to state 27.
+    baby.hold(kind, 96, 165);
+    assert.deepEqual(baby.ticks(3), ["table-27-41-0", "table-427-1-0", "table-427-1-0"]);
+    baby.letGo();
+    assert.deepEqual(baby.ticks(2), ["table-41-27-0", "crib-stretch-tummy-0"]);
+    assert.equal(baby.diaper(), "1");
+  }
+});
+
+test("scrubbing a baby that already wants off the changing table keeps the cry", () => {
+  const baby = layOnTable(nursery({words: Array(3000).fill(52), table: true, cry: true}));
+  assert.equal(baby.ticks(16 + 392).at(-1), "table-27-41-0");
+  baby.hold("rag", 70, 165);
+  assert.deepEqual(baby.ticks(6), ["table-425-0", "table-425-0", "table-425-0", "table-41-27-0",
+                                   "crib-stretch-tummy-0", "table-27-41-0"]);
 });
 
 test("a baby that wants off the changing table cries with metascript 633 and stops at its chance", () => {
@@ -1286,6 +1793,26 @@ test("a baby let go above the tub glides into it during action 435, and the tub 
   assert.deepEqual(baby.words, []);
 });
 
+test("a baby looking at a floating toy tries the left slot first and follows the water", () => {
+  for (const [choice, slot] of [[[36], 0], [[40, 36], 1], [[40, 40, 320], null]]) {
+    const floating = [0, 1].map(tubSlot => ({
+      dataset: {tubSlot: String(tubSlot), drawRect: "-5,-5,5,5"},
+      getAttribute: () => `translate(${446 + tubSlot * 108} 575)`,
+    }));
+    const words = [0, 200, 20, 0, 0, 8, 0, ...choice, 320, 4];
+    const baby = putInTub(nursery({words, bath: true, floating}));
+    baby.ticks(21);
+    baby.looks();
+    assert.equal(baby.tick(), "bath-535-1-0");
+    assert.equal(baby.state.follows, floating[slot] ?? null);
+    if (slot !== null) {
+      floating[slot].getAttribute = () => "translate(500 579)";
+      assert.deepEqual(baby.looks().filter(([kind]) => kind === "follow"), [["follow", [500, 579]]]);
+    }
+    assert.deepEqual(words, []);
+  }
+});
+
 test("a drip that falls as the hand lifts the baby out of the tub ends at the lift", () => {
   // The draws of the tub's update test up to update 21, and in update 22 RunAlways starts a drip for word 4 at
   // rand2(381, 619) = 381 for word 0, which shows its first frame, and word 80 fails the bubble's chance. The lift in
@@ -1299,6 +1826,17 @@ test("a drip that falls as the hand lifts the baby out of the tub ends at the li
   baby.press(500, 605);
   assert.equal(baby.href(), "held-repickup-0");
   assert.deepEqual([baby.drip(), baby.words], [[], []]);
+});
+
+test("the tub reapplies the level after the first garment flies out, before drawing the next direction", () => {
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper", "Plaid Shirt"]});
+  // The draw of 8 after the shirt's speed chooses the third spot. The next direction and speed both draw 0.
+  const baby = putInTub(nursery({words: [0, 200, 20, 0, 8, 0, 0, 0], bath: true, clothes, brain6: 4}));
+  baby.ticks(9);
+  assert.deepEqual(baby.kinds("garment-toss").map(({toy, dx, dy}) => [toy, dx, dy]),
+                   [["plaid-shirt", 0, 25], ["dirty-white-diaper", -3, 24]]);
+  assert.deepEqual(baby.kinds("illness"), [{sick: false, spots: null}, {sick: false, spots: "001" + "0".repeat(14)}]);
+  assert.deepEqual([baby.line.dataset.brain6, baby.words], ["4", []]);
 });
 
 test("the hand lifts the baby out of the tub in the bubble suit, which a lift from elsewhere leaves on", () => {
@@ -1390,7 +1928,7 @@ test("the tub sends the bubble suit away without its burst and tosses none of it
   assert.deepEqual(baby.words, []);
 });
 
-test("a baby that leaves the room sends its bubble suit away without the burst", () => {
+test("a baby that leaves the room after a bath loses the bubble suit without a burst and arrives in a clean diaper", () => {
   const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
   const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 8, 0, 320, 320, 4], bath: true, clothes, bubbles: {}}));
   baby.ticks(22);
@@ -1399,10 +1937,23 @@ test("a baby that leaves the room sends its bubble suit away without the burst",
   baby.kinds("bubble-suit-bind")[0].attach({goAway: burst => gone.push(burst)});
   baby.binding.stop();
   assert.deepEqual(gone, [false]);
-  // The baby keeps the suit's garments, and a second stop finds no suit.
+  // The suit's effects stop on leaving. Its three pieces come off at the destination.
   baby.binding.stop();
   assert.deepEqual([gone, clothes.state().worn],
                    [[false], ["Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants"]]);
+  assert.deepEqual([baby.diaper(), baby.words], ["2", []]);
+  baby.words.push(8, 4, 0, 400);
+  baby.binding.arrive("Kitchen");
+  assert.deepEqual([gone, clothes.state().worn, baby.diaper()], [[false], ["White Diaper"], "0"]);
+  assert.deepEqual(baby.kinds("diaper").at(-1), {status: 0});
+  assert.deepEqual(baby.words, []);
+});
+
+test("arriving in an existing dirty diaper leaves the diaper and its status alone", () => {
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+  const baby = nursery({words: [8, 4, 0, 400], bath: true, clothes});
+  baby.binding.arrive("Kitchen");
+  assert.deepEqual([baby.diaper(), baby.kinds("diaper"), clothes.state().worn], ["1", [], ["White Diaper"]]);
   assert.deepEqual(baby.words, []);
 });
 

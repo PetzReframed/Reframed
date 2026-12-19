@@ -161,6 +161,15 @@ test("a toy let go over the high chair falls in front of it past the floor line 
   assert.deepEqual(floor.contacts, [6, 10]);
 });
 
+test("a ball can fall in front of a travelling chest behind it, except while the hand moves the chest", () => {
+  const chest = {id: "babyz-chest", style: {zIndex: "2"}, dataset: {drawRect: "120,60,180,220"},
+                 getAttribute: () => null};
+  assert.equal(fallsInFront({views: [chest]}), true);
+  assert.equal(fallsInFront({views: [chest], heldToy: chest.id}), false);
+  chest.style.zIndex = "4";
+  assert.equal(fallsInFront({views: [chest]}), false);
+});
+
 test("the case is made of the still sprites that the room draws before the toy", () => {
   assert.equal(fallsInFront(), false);
   assert.equal(fallsInFront({views: [sprite(2)]}), true);

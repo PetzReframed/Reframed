@@ -4,15 +4,16 @@
 // - babyz:baby:<id>, a baby as last saved, {"version":1,"room":"Nursery","save":"<the .baby file in base64>"}. Its
 //   id is the SHA-256 of the save its page was prepared with, so each page finds its own baby. The save is kept whole,
 //   every byte the page does not change as it was.
+// - babyz:adoption:<id> holds a code adoption's care with the room settings in a backup.
 // - Every other babyz: name is a room's state, written by the module that draws it: the windows (window-state.mjs),
 //   the diaper genie (diaper-genie.mjs),
 //   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs), the Kitchen's foods
 //   (kitchen-fridge.mjs), the colours of the Family Room's records (records.mjs), the Baby Books (book-plan.mjs),
-//   what a kept baby wears, whether its diaper is dirty and its illness (storage-page.mjs) and, on the house page,
-//   the room the player is in (house-travel.mjs). The
-//   Picture Gallery's choices (babyzPreferences) and the voice option (BABYZ_VOICE_KEY) are kept and backed up with
-//   them.
+//   what a kept baby wears, its diaper, illness and favorites (storage-page.mjs) and, on the house page,
+//   the room the player is in (house-travel.mjs). The Picture Gallery's choices (babyzPreferences), sound
+//   settings (BABYZ_SOUND_KEY) and voice option (BABYZ_VOICE_KEY) are kept and backed up with them.
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
+import {adoptionFields} from "./care-fields.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 
 export const BABYZ_STORAGE_PREFIX = "babyz:";
@@ -22,7 +23,9 @@ export const BABYZ_ROOMS = Object.freeze(["Nursery", "Kitchen", "Attic", "Back Y
 // The room the player is in on the house page, which a reload goes back to, as the original keeps it under
 // "Oberon's Area" (babyz/travel.md).
 export const BABYZ_AREA_KEY = BABYZ_STORAGE_PREFIX + "area";
+export const BABYZ_BAR_KEY = BABYZ_STORAGE_PREFIX + "bar-corner";
 export const BABYZ_GALLERY_DATABASE = BABYZ_STORAGE_PREFIX + "gallery.v1";
+export const BABYZ_SOUND_KEY = BABYZ_STORAGE_PREFIX + "sound";
 // Whether voice commands are on and with which speech engine, in the form browser-voice-capture.js keeps (voice.mjs).
 export const BABYZ_VOICE_KEY = BABYZ_STORAGE_PREFIX + "voice";
 // Whether the diaper of the baby kept under an id is dirty, "1", or clean, "0", as the original saves its dirty flag
@@ -34,6 +37,18 @@ export const babyzClothesKey = id => BABYZ_STORAGE_PREFIX + "clothes:" + id;
 // {"sick":true or false,"spots":null or seventeen "0" or "1"}: whether it has caught the illness and which of its
 // spots show, as the original keeps a byte and the spots' sizes in the baby's information.
 export const babyzIllnessKey = id => BABYZ_STORAGE_PREFIX + "illness:" + id;
+// The current favorite food at PetzInfo +0x95490, concept 108 through 116, or -1 for none.
+export const babyzFavoriteFoodKey = id => BABYZ_STORAGE_PREFIX + "favorite-food:" + id;
+// The current favorite toy and the time that choice was made (PetzInfo +0x95488 and +0x9548c).
+export const babyzFavoriteToyKey = id => BABYZ_STORAGE_PREFIX + "favorite-toy:" + id;
+// Last launch day for the baby's page. A code adoption also keeps its stages and time out here.
+export const babyzDevelopmentKey = id => BABYZ_STORAGE_PREFIX + "development:" + id;
+// Learned strengths when the baby has no native word slots. Existing slots stay in the save itself.
+export const babyzWordsKey = id => BABYZ_STORAGE_PREFIX + "words:" + id;
+// Include the same settings in stale tab checks and when keeping an adoption absent from a backup.
+export const babyzBabySettingsKeys = id => [babyzClothesKey(id), babyzDiaperKey(id), babyzIllnessKey(id),
+                                           babyzFavoriteFoodKey(id), babyzFavoriteToyKey(id), babyzDevelopmentKey(id),
+                                           babyzWordsKey(id)];
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -58,6 +73,25 @@ export function encodeBabySave(bytes) {
 export function decodeBabySave(text) {
   if (typeof text !== "string" || !BASE64.test(text)) throw new Error("The kept baby is not a saved file.");
   return Uint8Array.from(atob(text), ch => ch.charCodeAt(0));
+}
+
+export const ADOPTION_PREFIX = BABYZ_STORAGE_PREFIX + "adoption:";
+
+export function readAdoption(key, value) {
+  let record;
+  try {
+    record = JSON.parse(value);
+  } catch {
+    throw new Error("The adoption cannot be read.");
+  }
+  if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(key.slice(ADOPTION_PREFIX.length)) ||
+      record?.version !== 1 || Object.keys(record).sort().join() !== "care,name,room,version" ||
+      !BABYZ_ROOMS.includes(record.room) || typeof record.name !== "string" ||
+      !record.name.trim() || record.name.length > 255 || record.name.includes("\0")) {
+    throw new Error("The adoption cannot be read.");
+  }
+  adoptionFields(record.care);
+  return record;
 }
 
 // A kept baby's value; the save must be one the game reads.

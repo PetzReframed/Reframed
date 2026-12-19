@@ -595,6 +595,12 @@ RATTLE_EXE_CODE = (
     # (slot +0x400) ...
     (0x6a821c, "8b4dc0e8d729fdff8b4dc081e9503b00008b55c08b82b0c4ffffff908c0200003b05a0717c00751d8b4dc081e9503b00008b"
                "55c08b82b0c4ffffff9000040000"),
+    # ... or on the release update (GetDropped, slot +0x2a0) sets the rate to 2000 and aims at +64
+    # for a positive roll and -64 otherwise. PopScriptOnHoldPoint has already updated the roll.
+    (0x67ad96, "e836b1e5ff"), (0x4d5f07, "e889740000"), (0x4dd400, "ff9298010000"), (0x4e5c4b, "e83d96fcff"),
+    (0x6a8261, "8b4dc081e9503b00008b55c08b82b0c4ffffff90a002000025ff00000085c0746468d0070000b90100000069c9b8000000"
+               "8b55c08d8c0a80c6ffffe85163e0ffb80100000069c0b80000008b4dc08b9401a0c6ffff8955fc33c0837dfc000f9ec048"
+               "258000000083c0c050b90100000069c9b80000008b55c08d8c0a80c6ffffe81f62e0ff"),
     # ... measures how far the draw point (slot +0x40) moved since the last update, kept at 0xa20, rounds the distance
     # with the constants 0 and 0.5 below, plays foley type 5 (slot +0x384) beyond 25 and keeps the new point.
     (0x6a82e6, "8b45c005200a00008945c48d4df4518b4dc081e9503b00008b55c08b82b0c4ffffff50408945c88b4dc88b55c48b012b0289"
@@ -994,7 +1000,7 @@ DOLL_EXE_SLOTS = {
                                      0x44c: "?ChooseRestingPose@Sprite_Doll@@UAEHXZ"},
     "??_7Sprite_Doll@@6BHost@@@": {0x0: "?RunClicks@Sprite_Doll@@UAEXXZ", 0x8: "?RunUpdate@Sprite_Doll@@UAEXXZ"},
 }
-# The code of the Panda Bear's and the Pink Rag Doll's modules, which is the same in both: the factory's vtables, the
+# The small dolls have the same code, apart from the Clown Doll's foley and factory location. Check the vtables, the
 # adjectives of InitToyExtraCode from the type to the bounce, Comforting at 100, and PlayFoleySound, which plays
 # slot (rand() >> 2) % 7 of the doll's own list for foley types 0, 1 and 4.
 SMALL_DOLL_CODE = (
@@ -1007,6 +1013,15 @@ SMALL_DOLL_CODE = (
     (0x10001273, "6a646a1d8bceff923c020000"),
     (0x100012a0, "8b44240483ec1485c0568bf17c3c83f8017e0583f8047532578b3e6a006a006a646a00ff1508250010c1f80299b907000000"
                  "f7f98bce528d54241c52ff97800300005f5e83c414c208008b4c242051508bceff1530200010"),
+)
+# Clown Doll plays an extra slot 7 to 15 on a 75 percent chance before the normal slot 0 to 6.
+CLOWN_CODE = (
+    (0x100013ef, SMALL_DOLL_CODE[0][1]),
+    *SMALL_DOLL_CODE[1:3],
+    (0x100012a0, "8b44240483ec2885c0568bf17c7883f8017e0583f804756e8b0653576a4b8bceff90940300008b3d0825001084c074288b"
+                 "1e6a006a006a646a00ffd7c1f80299b909000000f7f98bce83c207528d54242052ff93800300008b1e6a006a006a646a00"
+                 "ffd7c1f80299b907000000f7f98bce528d54243452ff93800300005f5b5e83c428c208008b4c243451508bceff15302000"
+                 "10"),
 )
 # The Big Teddy Bear's: its vtables, its adjectives, Comforting, the same PlayFoleySound and its own RunUpdate, which
 # sets a speed above the 40.0 at 0x100025b8 to 40 and jumps to Sprite_Doll::RunUpdate.
@@ -1024,6 +1039,18 @@ BIG_TEDDY_CODE = (
 # Each doll's module, code, main and Host part vtables, own slots by table (0 main, 1 Host part), sound list, saved
 # room and the adjectives that InitToyExtraCode sets.
 DOLLS = {
+    "Teddy Bear": ("Resource/Toyz/Teddy Bear.toy", SMALL_DOLL_CODE, (0x10002644, 0x1000260c),
+                   {(0, 0x3e8): 0x10001120, (0, 0x384): 0x100012a0},
+                   ("SOUNDS_DOLL_T1", [f"teddy{n:02}.wav" for n in range(1, 8)]), "Family Room",
+                   {2: 24, 6: 0, 7: 10, 8: 75, 10: 40, 29: 100}),
+    "Brown Rag Doll": ("Resource/Toyz/Brown Rag Doll.toy", SMALL_DOLL_CODE, (0x10002644, 0x1000260c),
+                       {(0, 0x3e8): 0x10001120, (0, 0x384): 0x100012a0},
+                       ("SOUNDS_DOLL_T6", [f"doll6_{n:02}.wav" for n in range(1, 8)]), "Attic",
+                       {2: 24, 6: 0, 7: 10, 8: 75, 10: 40, 29: 100}),
+    "Clown Doll": ("Resource/Toyz/Clown Doll.toy", CLOWN_CODE, (0x10002644, 0x1000260c),
+                   {(0, 0x3e8): 0x10001120, (0, 0x384): 0x100012a0},
+                   ("SOUNDS_DOLL_T4", [f"doll4_{n:02}.wav" for n in range(1, 8)]
+                    + [f"clowndoll{n}.wav" for n in range(1, 10)]), None, None),
     "Panda Bear": ("Resource/Toyz/Panda Bear.toy", SMALL_DOLL_CODE, (0x10002644, 0x1000260c),
                    {(0, 0x3e8): 0x10001120, (0, 0x384): 0x100012a0},
                    ("SOUNDS_DOLL_T3", [f"doll3_{n:02}.wav" for n in range(1, 8)]), "Nursery",
@@ -1053,10 +1080,11 @@ SMALL_DOLL_UPDATE = "?RunUpdate@Sprite_Doll@@UAEXXZ"
 DOLL_IMPORTS = {0x100024dc: "??0Sprite_Doll@@QAE@XZ", 0x10002508: "rand",
                 0x10002030: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z"}
 # The DOLL script's poses: each action holds one frame three times in one script state. The transitions between the
-# held state 5 and the resting states, with their frame counts.
+# hand and baby states 5 and 6 and the resting states, with their frame counts.
 DOLL_POSES = {3: (2, 110), 4: (3, 297), 7: (5, 411), 9: (4, 513), 16: (6, 437)}
 DOLL_TRANSITIONS = {(3, 5): (6, 22), (2, 5): (21, 19), (4, 5): (24, 18), (5, 3): (11, 12), (5, 2): (22, 16),
-                    (5, 4): (23, 11)}
+                    (5, 4): (23, 11), (3, 6): (14, 17), (2, 6): (18, 17), (4, 6): (20, 11),
+                    (6, 3): (15, 14), (6, 2): (19, 11), (6, 4): (17, 11)}
 # MapFromUBall's table: universal balls 1, 7, 17 and 20 are balls 63, 91, 70 and 119.
 UBALL_TABLE = 0x794694
 UBALLS = {1: 63, 7: 91, 17: 70, 20: 119}
@@ -1587,7 +1615,10 @@ class InstalledToyTests(unittest.TestCase):
                 own_list = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", listing))
                 self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(toy, own_list)[1]],
                                  rows)
-                # The saved rooms keep the adjectives of InitToyExtraCode, and the two small dolls a bounce of their
+                # No first fill places the Clown Doll. The other five have a matching saved room.
+                if room is None:
+                    continue
+                # The saved rooms keep the adjectives of InitToyExtraCode, and the small dolls a bounce of their
                 # draw, 75 to 85.
                 data = (self.game / f"Resource/Keys/Host {room}'s AlpoInfo.lkv").read_bytes()
                 record, = [offset for offset in range(0, len(data), 736)
@@ -1628,6 +1659,18 @@ class InstalledToyTests(unittest.TestCase):
                     write_room_page(self.game, "Playroom", page, smaller_layout=smaller)
                     html = page.read_text(encoding="utf-8")
                     tags = Tags(html).tags
+                    models = json.loads(re.search(r'id="movable-dolls">(.*?)</script>', html)[1])["models"]
+                    shelf = {"Teddy Bear", "Panda Bear", "Brown Rag Doll", "Pink Rag Doll", "Clown Doll"}
+                    self.assertEqual(set(models), shelf if smaller else set(DOLLS))
+                    dolls = {attrs["data-doll"]: attrs for _, attrs in tags if "data-doll" in attrs}
+                    self.assertEqual(dolls.keys(), models.keys())
+                    for name in shelf:
+                        self.assertEqual(dolls[name]["data-toy-size"], "75")
+                        self.assertIn(f'data-takes="{dolls[name]["data-toy-kind"]}"', html)
+                    self.assertNotIn('data-takes="big-teddy-bear"', html)
+                    if not smaller:
+                        bear = dolls["Big Teddy Bear"]
+                        self.assertEqual((bear["transform"], bear["data-toy-size"]), ("translate(800 275)", "100"))
                     group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-star-ball"]
                     self.assertEqual((group["data-room"], group["data-toy-kind"]), ("Playroom", "star-ball"))
                     # The offer test reads the size the saved Playroom keeps for the ball.

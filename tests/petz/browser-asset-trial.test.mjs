@@ -23,6 +23,7 @@ import {prepareDesktopAssetTrial} from '../../web/petz/browser-asset-trial-files
 import {readSavedPetSections} from '../../web/petz/browser-export-target.js';
 import {sealPetCopy} from '../../web/petz/pet-save.js';
 import {createNativePetPalettes} from '../../web/petz/native-pet-palettes.js';
+import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '../../web/petz/native-texture-resources.js';
 
 function fixture(){
  const bytes=visitor(),name=readLocalSavedPet(bytes).name+'.pet';
@@ -66,6 +67,43 @@ function fixture(){
 function swatch(name,blue){
  return {folder:'palettes',name:name+'.bmp',bytes:paletteBitmap(Array(256).fill([0,0,blue]))};
 }
+
+test('stock toys and worn garments hide installed artwork until the trial closes',async()=>{
+ const {configuration,context}=fixture(),{bytes}=configuration.assetTrial.pet;
+ const toy=configuration.assetTrial.toy='Toyz/Tennis Ball.toy',garment='Clothes/Antlers.clo';
+ const {slots:[start],end}=readSavedPetSections(bytes),hat=start+8*196;
+ bytes[hat]=8;
+ bytes.set(new TextEncoder().encode('\\Resource\\Clothes\\Antlers.clo'),hat+4);
+ bytes.set(new TextEncoder().encode('\\Art\\Sprites\\Toyz\\Antlers\\Antlers.clz'),hat+68);
+ sealPetCopy(bytes,end);
+ const installed=new Map(),registry=createNativeResourceModuleRegistry(installed,context.trialOverrides);
+ const host=registry.hostServices;
+ const items=[toy,garment].map(container=>{
+  const module={container,size:1,sha256:'template'};
+  const metadata={container,type:'BMP',name:'ICON',language:'1033',offset:0,size:1,sha256:'stock'};
+  registerNativeResourceModules(registry,[{module,resources:[{metadata,bytes:Uint8Array.of(1)}]}]);
+  installed.set(container,[{...metadata,bytes:Uint8Array.of(2)}]);
+  return module;
+ });
+ function read(){
+  return items.map(module=>{
+   const handle=host.loadResource(module,host.findResource(module,'ICON','BMP'));
+   try{return host.lockResource(handle)[0];}finally{host.freeResource(handle);}
+  });
+ }
+ const trial=createBrowserAssetTrial(context);
+ await trial.open('#314B63');
+ assert.deepEqual(read(),[2,2]);
+ let expected=[1,1];
+ context.openPet=async()=>{assert.deepEqual(read(),expected);throw Error('Draft load failed');};
+ await assert.rejects(trial.run(configuration),/Draft load failed/);
+ assert.deepEqual(read(),[2,2]);
+ configuration.assetOverrides=new Map([[garment,[{...installed.get(garment)[0],bytes:Uint8Array.of(3)}]]]);
+ expected=[1,3];
+ await assert.rejects(trial.run(configuration),/Draft load failed/);
+ assert.deepEqual(read(),[2,2]);
+ await trial.close();
+});
 
 test('item-only palettes work on an original worn garment and a toy without installing any palette',async()=>{
  const {configuration,context:{world,heap}}=fixture();

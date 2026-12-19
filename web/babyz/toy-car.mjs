@@ -61,6 +61,20 @@ export function driveCar(body, keys) {
   const group = name => body.frames(name + HEADINGS[body.heading()]);
   // InitToyExtraCode keeps the second frame of each Beeping group, at which the car beeps (0x10001490).
   const beepFrames = HEADINGS.map(heading => body.frames("Beeping" + heading)[1]);
+  // The car's Mouselike of 60 lets a baby chase it (Red Toy Car.toy 0x10001585).
+  // Keep the same sprite for the next event so it cannot restart a chase of this car.
+  const sprite = {
+    toy: body.toy, type: 1, kind: 6, concept: 105, mouselike: 60,
+    get rect() {
+      if (body.away() || body.hidden() || body.held()) return null;
+      const [x, y] = body.translation(), {left, top, right, bottom} = body.bounds(body.current());
+      return [x + left, y + top, x + right, y + bottom];
+    },
+  };
+  body.toy.addEventListener("babyz-toy-sprite", event => { event.detail.sprite = sprite; });
+  const announce = event => body.toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {
+    bubbles: true, detail: {event, toy: body.toy, sprite},
+  }));
   const userGoal = () => ARROW_GOALS.some(([key]) => keys.has(key));
   const push = (frames, times = 1) => {
     for (let count = 0; count < times; count++) queue.push(...frames);
@@ -83,16 +97,18 @@ export function driveCar(body, keys) {
     engineWait = 0;
     engineOn = false;
   }
-  // The first toy of the room, in drawing order, whose drawn rectangle overlaps `rect`, edges apart, and then the
-  // baby. GetHostList gives BumpLove the room's sprites in an order that was not traced.
+  // GetHostList(8) walks the room in drawing order (0x5e3f88). MoveCase puts the chest in that list,
+  // so BumpLove's extra copy at the end cannot change the first hit. Its size of 100 prevents a push.
   function hit(rect) {
-    const hits = [];
-    body.scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: body.toy, rect, hits}}));
-    const level = ({toy}) => Number(toy.ownerSVGElement.style.zIndex);
-    const [first] = hits.sort((a, b) => level(a) - level(b));
-    if (first) return first;
+    const scene = body.scene, hits = [];
+    scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: body.toy, rect, hits}}));
     const baby = body.babyRect();
-    return baby && overlaps(rect, baby) ? {} : null;
+    if (baby && overlaps(rect, baby)) hits.push({view: scene.querySelector(":scope > svg.entry-centers")});
+    const chest = scene.querySelector("#babyz-chest");
+    if (chest?.dataset.drawRect && chest.getAttribute("display") !== "none" &&
+        overlaps(rect, chest.dataset.drawRect.split(",").map(Number))) hits.push({view: chest});
+    const level = ({toy, view = toy?.ownerSVGElement}) => Number(view?.style.zIndex) || Number.MAX_SAFE_INTEGER;
+    return hits.sort((a, b) => level(a) - level(b))[0];
   }
   // BumpLove (0x10002ea0), while the car drives: its drawn rectangle less 20 pixels at the sides and the bottom and
   // 40 at the top meets a sprite. A free toy smaller than 100 takes twice the car's speed in its heading, give or take
@@ -161,11 +177,15 @@ export function driveCar(body, keys) {
     } else if (car.state === 4) {
       const turn = car.user ? car.left ? -1 : 1 : body.draw(2) ? 1 : -1;
       car.target = (body.heading() + turn + 4) % 4;
+      announce(19);  // Choosing the turn, before the car reaches turning speed (0x10002123).
     }
   }
   // The beep of the car's constructor plays at the second frame of a Beeping group (0x100021a4-0x100021e2).
   function beep() {
-    if (beepFrames.includes(body.current())) body.dispatch("beep" + body.beep);
+    if (!beepFrames.includes(body.current())) return;
+    body.dispatch("beep" + body.beep);
+    // The loud beep sends event 9 when the shell's byte 0x2b is clear (0x100021e8-0x1000221c).
+    announce(body.beep === 11 ? 9 : 19);
   }
   // The engine starts, runs and stops with the speed, each sound followed by a wait of 16 or 18 updates
   // (0x10002225-0x10002311).
@@ -227,6 +247,8 @@ export function driveCar(body, keys) {
     if (body.hidden()) return;
     const held = body.held();
     if (!held) {
+      // AlpoSprite::RunUpdate handles a fall or throw before the car advances its own goals (0x100016ff).
+      body.physics?.();
       if (userGoal() && !car.user && !car.needGoal) car.needGoal = true;
       if (queue.length) running();
       else if (!car.needGoal) finished();

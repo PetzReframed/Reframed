@@ -156,6 +156,31 @@ test("two imported picture frames select, reject and restore photos independentl
   for (const suffix of ["-21", "-21-2"]) assert.equal(draws.get(suffix).url, "data:image/png;base64," + suffix);
 });
 
+test("right-clicking a moving Nursery frame opens its chooser and old pictures restore inside the frame", async () => {
+  const key = "babyz:Nursery:picture:red-19", png = "data:image/png;base64,saved";
+  const image = {display: "none", setAttribute(name, value) { this[name] = value; },
+                 removeAttribute(name) { delete this[name]; }};
+  const input = {addEventListener() {}, click() { this.opened = true; }};
+  const canvas = {hidden: true, dataset: {storageKey: key}, width: 40, height: 30,
+    getContext: () => ({drawImage() {}}), toDataURL: () => png};
+  const scene = {dataset: {heldToy: "rattle"}, querySelector: () => null};
+  const frame = {querySelector: () => image, closest: () => scene,
+                 addEventListener(type, fn) { this[type] = fn; }};
+  const nodes = {"red-picture-frame-19": frame, "picture-file-19": input, "chosen-picture-19": canvas,
+    "picture-status-19": {}, "choose-picture-19": {addEventListener() {}}};
+  await bindPictureFrame({getElementById: id => nodes[id]}, null,
+    () => ({getItem: name => name === key ? png : null}), async () => ({width: 40, height: 30}), "-19");
+  assert.equal(image.href, png);
+  assert.equal(image.display, undefined);
+  assert.equal(canvas.hidden, true);
+  const event = new Event("contextmenu", {cancelable: true});
+  frame.contextmenu(event);
+  assert.ok(event.defaultPrevented && !input.opened);
+  delete scene.dataset.heldToy;
+  frame.contextmenu(event);
+  assert.ok(input.opened);
+});
+
 test("choosing a picture updates only the inset and cancel or a rejected bitmap preserves it", async () => {
   const events = {};
   const paints = [];
