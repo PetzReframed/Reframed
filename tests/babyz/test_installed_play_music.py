@@ -13,7 +13,7 @@ import unittest
 
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
-from tools.babyz.entry_animation import MUSIC_METASCRIPTS, metascripts
+from tools.babyz.entry_animation import MUSIC_METASCRIPTS, metascripts, piano_groups
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -295,6 +295,28 @@ class InstalledPlayMusicTests(unittest.TestCase):
             self.assertEqual({tuple(ins.command for ins in self.master.scripts[offset].instructions)
                               for offset in self.master.actions[action].scripts}, {("startPos", "sequence2", "endPos")})
         self.assertEqual((self.master.actions[3].start_state, self.master.actions[3].end_state), (4, 4))
+
+    def test_the_saved_music_stage_selects_the_key_range_and_solo_actions(self):
+        self.assertEqual(self.at(0x6059c3, 0x6059ef, 0x605a48, 0x6065c0, 0x6065df, 0x6065e1, 0x6065e3,
+                                 0x6065e5, 0x60664a, 0x60664c, 0x60664e, 0x633bb1, 0x633f1e, 0x633f30),
+                         [("cmp", "dword ptr [ebp - 0x14], 1"), ("mov", "dword ptr [ebp - 0x184], 0x1f9"),
+                          ("add", "ecx, 0x221"), ("cmp", "dword ptr [ecx + 0x5420], 0x1f9"),
+                          ("push", "5"), ("push", "4"), ("push", "3"), ("call", "0x4f8f9a"),
+                          ("push", "7"), ("push", "1"), ("call", "0x4f9165"),
+                          ("mov", "dword ptr [edx + 0x45a4], 4"), ("cmp", "dword ptr [eax + 0xa54], 1"),
+                          ("call", "0x63430c")])
+        self.assertEqual(self.at(0x605ed9, 0x605edb, 0x605f86, 0x605f88, 0x605f90, 0x607533, 0x60754f,
+                                 0x60755b, 0x607574, 0x607577, 0x6075e0),
+                         [("push", "0x64"), ("push", "0x14"), ("push", "8"), ("push", "5"),
+                          ("call", "0x4f9033"), ("push", "0x32"), ("mov", "dword ptr [eax + 0x5420], 0x1f9"),
+                          ("push", "0x50"), ("and", "eax, 0xc"), ("add", "eax, 0x218"), ("add", "edx, 0x221")])
+        groups, scripts, names, commands = piano_groups(self.sources, self.master)
+        self.assertEqual({key: len(value) for key, value in scripts.items()},
+                         {"545": 1, "546": 7, "547": 3, "548": 1})
+        self.assertEqual([group[1:3] for group in groups[:2]], [(4, 53), (53, 4)])
+        self.assertEqual(set(names), {"505", "516", "517", "518"})
+        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [1040, 1049, 1058])
+        self.assertEqual(commands, {f"{n}-0": [(1, "cue24", 50)] for n in (505, 517, 518)})
 
     def test_only_the_floor_piano_and_the_drum_are_noisy(self):
         # Of the installed toy modules only the Floor Piano and the Drum call SetAdjValue (slot +0x23c) with adjective

@@ -18,7 +18,7 @@ from tests.babyz.test_nursery_inventory import backdrop
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, GRAB_GROUPS, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
                                         PICK_ACTIONS, block_groups, candidate_poses, chair_frames, crawl_groups, frame_poses, held_motion_prefix,
-                                        hold_groups, pick_groups, spin_groups, swat_groups, tickle_groups,
+                                        hold_groups, piano_groups, pick_groups, spin_groups, swat_groups, tickle_groups,
                                         walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
 from tools.babyz.pose_preview import entry_pose_view
@@ -355,6 +355,36 @@ def hold_master():
 
 
 class HoldGroupTests(unittest.TestCase):
+    def test_a_piano_solo_needs_both_transitions_and_a_key_cue_on_every_hit(self):
+        master = SimpleNamespace(header_words=(0,), actions={}, scripts={})
+
+        def add(action, start, end, *ops):
+            master.actions[action] = Action(action, start, end, (0, 0, 1), (action,))
+            master.scripts[action] = script(action, *ops)
+
+        for action, start, end in ((515, 4, 53), (519, 53, 4), (516, 53, 53)):
+            add(action, start, end, ("frame", (1,)))
+        for action in (505, 517, 518):
+            add(action, 53, 53, ("frame", (2,)), ("startBlockChance1", (50,)),
+                ("cueCode1", (24,)), ("endBlock0", ()), ("cueCode1", (6,)), ("frame", (3,)))
+        for action in range(545, 549):
+            add(action, 0, 0, ("playAction2", (505, 1)))
+        args = [("BABY", master)], master
+        groups, scripts, names, commands = piano_groups(*args)
+        self.assertEqual(set(scripts), {"545", "546", "547", "548"})
+        self.assertEqual(names["516"], "piano-516-")
+        self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask],
+                         [(3, 64)] * 3)
+        self.assertEqual(commands, {f"{n}-0": [(1, "cue24", 50)] for n in (505, 517, 518)})
+        for action in (515, 519, 505, 517, 518, 548):
+            with self.subTest(action=action):
+                previous = master.scripts[action]
+                master.scripts[action] = script(action, ("frame", (1,))) if action in (505, 517, 518) else script(action)
+                self.assertEqual(piano_groups(*args), ([], {}, {}, {}))
+                master.scripts[action] = previous
+        add(517, 53, 53, ("startBlockChance1", (50,)), ("cueCode1", (6,)), ("frame", (2,)))
+        self.assertEqual(piano_groups(*args), ([], {}, {}, {}))
+
     def test_a_tower_needs_every_hand_transfer_and_reuses_the_music_transitions(self):
         master = SimpleNamespace(header_words=(0,), actions={}, scripts={})
 

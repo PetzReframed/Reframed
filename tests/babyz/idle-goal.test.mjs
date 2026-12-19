@@ -414,7 +414,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     actions: {...SCRIPTS, ...(voice ? VOICE_SCRIPTS : {}), ...(followUps ? {73: FOLLOW_UP_73} : {}),
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {}),
               ...(clothes ? CLOTHES_SCRIPTS : {}), ...(music ? {382: [[["playAction2", 2, 1]]]} : {}),
-              ...(instrument ? {536: [[["playAction2", 3, 1]]]} : {}),
+              ...(instrument ? {536: [[["playAction2", 3, 1]]], 545: [[["playAction2", 517, 1]]],
+                                548: [[["playAction2", 516, 1]]]} : {}),
               ...(blocks ? {618: [[["playAction2", 36, 1]]], 619: [[["playAction2", 1, 1]]],
                             620: [[["playAction2", 551, 3]]]} : {}),
               ...(book ? {401: [[["playTransitionToAction1", 391], ["playAction2", 391, 1]]],
@@ -422,6 +423,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                           676: [[["playLayeredVocalAction3", 23, 1, 0]]]} : {}),
               ...(suckle ? {346: [[["playAction2", 2, 1]]], 347: [[["playAction2", 2, 1]]]} : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry || book ? CRY_FRAMES : {}),
+             ...(instrument ? {505: "piano-505-", 516: "piano-516-", 517: "piano-517-"} : {}),
              ...(hold ? HOLD_FRAMES : {}), ...(blocks ? blockFrames : {}), ...(clothes ? {525: "clothes-525-", 417: "clothes-417-"} : {})},
     ...(hold ? {hold: HOLD} : {}),
     ...(voice ? {followUp: 73} : {}),
@@ -516,6 +518,16 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     nodes["reach-24-3-0"].dataset.liveFrame = "502";
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.suckleBall ??= "0,-10";
   }
+  if (instrument) {
+    for (const [prefix, states] of [["piano-4-53-", "4,53"], ["piano-53-4-", "53,4"],
+                                     ["piano-505-", "53,53"], ["piano-516-", "53,53"], ["piano-517-", "53,53"]]) {
+      nodes[prefix + "0"] = frame({states, glueBall: "0,0", liveFrame: "510"});
+      if (prefix === "piano-505-" || prefix === "piano-517-") {
+        nodes[prefix + "1"] = frame({cueMask: String(1 << 6), glueBall: "0,0", liveFrame: "511"});
+        nodes[prefix + "2"] = frame({glueBall: "0,0", liveFrame: "512"});
+      }
+    }
+  }
   if (blocks) {
     // A right-facing baby in this fixture builds at (50,0) and (50,-23) from the model origin.
     // Frame 1 carries the block out, frame 2 releases it. The third paw moves within the action.
@@ -585,9 +597,15 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.liveFrame ??= "500";
   }
   const timers = [];
+  let musicTicks = 0;
   const clock = {
     matchMedia: () => ({matches: false}),
-    setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
+    setTimeout(callback, delay) {
+      if (instrument && delay === 1000 / 14) ++musicTicks;
+      else assert.equal(delay, 30);
+      timers.push(callback);
+      return callback;
+    },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random: () => draws(words)() / 32768},
     Date: {now},
@@ -661,7 +679,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       binding.entered();
       return [...shown];
     },
-    timers,
+    timers, musicTicks: () => musicTicks,
     resumes: () => events.filter(([type]) => type === "resume").map(([, goal]) => goal),
     // What the page sent of one type, as the toy's events of the pick-up and the swat.
     sent: kind => events.filter(([type]) => type === kind).map(([, detail]) => detail),
@@ -1114,6 +1132,31 @@ test("the Floor Piano's event 17 draws goal 22 from context 0, and event 13 puts
   assert.deepEqual(play(13), [true, ["babble"]]);
   // A page without metascript 536 does not search the piano's events.
   assert.deepEqual(play(17, false), [false, ["babble"]]);
+});
+
+test("a baby at the Floor Piano listens at stage zero, tries a middle key at one and plays a solo at two", () => {
+  for (const [stage, key, draw = 0] of [[0, null], [1, 3], [1, 5, 8], [2, 1], [2, 7, 24]]) {
+    const keys = [];
+    const piano = {id: "piano", dataset: {toyKind: "floor-piano", drawRect: "-60,-30,60,30", toySize: "100"},
+                   dispatchEvent(event) { if (event.type === "babyz-piano-hit") keys.push(event.detail.key); },
+                   getAttribute: name => name === "transform" ? "translate(500 720)" : null};
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, instrument: true, entry: "24,24",
+                           toys: [piano], words: Array(500).fill(0), stored: {development: "1,0," + stage + ",3"}});
+    // Walk toward the instrument at the front of the room.
+    for (const {group} of WALK.groups) baby.nodes[group + "3"].dataset.glueBall = "0,5";
+    baby.moveTo(500, 620);
+    baby.entered();
+    baby.binding.pushed({event: 17, toy: piano, sprite: {type: 37, kind: 6, noisy: 100, toy: piano}});
+    const frames = [];
+    for (let i = 0; i < 120 && !keys.length; i++) {
+      baby.update();
+      frames.push(baby.href());
+      if (baby.musicTicks()) baby.words.fill(draw);
+    }
+    assert.ok(baby.musicTicks() > 0);
+    assert.deepEqual(keys, key === null ? [] : [key]);
+    if (key !== null) assert.ok(frames.includes("#piano-4-53-0"));
+  }
 });
 
 test("event 5 starts a chase that follows its bubble until the bubble goes", () => {

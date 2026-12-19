@@ -1171,11 +1171,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const pending = new Map();
   const motionTime = magnet || doll || wallFrame || plant ? 1000 / 14 : 30;
   const frameTime = book ? 1000 / 14 : motionTime;
-  function nextTick(kind, callback) {
+  function nextTick(kind, callback, delay = kind === "filmstrip" ? frameTime : motionTime) {
     const id = clock.setTimeout(() => {
       pending.delete(kind);
       callback();
-    }, kind === "filmstrip" ? frameTime : motionTime);
+    }, delay);
     pending.set(kind, {id, callback});
   }
   let handId = null, handTick = -1, hand = null, previousHand = null;
@@ -1781,6 +1781,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
     cutFilmstrip();
     show(keyFrames[key - 1]);
   }
+  // HitPiano resets the release countdown to four updates. A new hit replaces the old one.
+  if (piano) toy.addEventListener("babyz-piano-hit", event => {
+    if (pointer !== null || keysPointer !== null) return;
+    playKey(event.detail.key);
+    nextTick("filmstrip", stopKeys, 4 * 1000 / 14);
+  });
   function stopKeys() {
     playedKey = 0;
     cutFilmstrip();
@@ -2028,6 +2034,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // Sprite_Seed::RunAlways lets the hand take a live plant only in bloom (SetGrabable, slot +0x298,
     // VA 0x6a8e60-0x6a8e86).
     if (phase === "live" && stage) return false;
+    if (piano && playedKey) stopKeys();
     // Sprite_Seed::RunClicksGrabbed makes a live plant a picked one, which shows its B groups from then on (SetDead,
     // VA 0x6a8ecc, 0x6a9285).
     phaseBeforeGrab = phase;
@@ -2265,7 +2272,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
       const at = handPoint(event);
       if (!at || pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
           scene.querySelector('[data-held="true"]')) return;
-      key = playedKey ? 0 : keyUnder(at);
+      // A key played by a baby yields immediately to a new press or pickup.
+      if (playedKey) stopKeys();
+      key = keyUnder(at);
       const [left, top, right, bottom] = drawRect();
       if (!within(at, [left, top, right, top + Math.trunc((bottom - top) / 4)])) {
         if (key) playKey(key);

@@ -618,6 +618,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             return f'data-sound="{",".join(map(str, rest[0]))}"'
         if kind == "look":
             return 'data-look="scriptForward"'
+        if kind == "cue24":
+            return f'data-cue24="{rest[0]}"'
         if kind == "aim":
             return f'data-aim="{",".join(map(str, rest))}"'
         count = ",".join(map(str, rest[1][1:])) if isinstance(rest[1], tuple) else rest[1]

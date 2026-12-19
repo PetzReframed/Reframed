@@ -168,7 +168,7 @@ FOLLOW_UP_GROUPS = {73: FOLLOW_UP_46_390, 697: FOLLOW_UP_46_390,
 # The pick-up's states 17 to 21 and the swat's state 40 share state 4's case. The states 38, 39 and 52 of the reaction
 # to clothes take action 54, as state 2 does, and action 17, as state 3 does. State 22 of the dance takes action 54, as
 # state 2 does, and state 61 action 290, as state 23 does (VA 0x594381).
-LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 40: 4, 22: 2, 61: 23}
+LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 40: 4, 22: 2, 53: 4, 61: 23}
 # The idle goal's crawl (babyz/autonomous-play.md#the-crawl), on a page that asks for it: action 9's first script plays
 # action 15 in state 5, whose three scripts switch the aim of the fudgers of type 0 on (enableFudgeAim1) and show their
 # frames, the first two the same ones, and BuildTransition takes the baby from state 4 to 5 and back with actions 14
@@ -426,6 +426,9 @@ MUSIC_FOLLOW_UP = 696
 MUSIC_MOVES = {16: "idle-5-4-", 44: "follow-10-2-", 47: "follow-13-3-", 63: "music-16-3-", 269: "music-22-2-",
                295: "bath-25-3-", 370: "follow-29-2-", 543: "music-55-3-"}
 MUSIC_VOCAL = (379,)
+# State 39 plays actions in state 53 once the baby knows how to hit a key.
+PIANO_ACTIONS = (505, 516, 517, 518)
+PIANO_METASCRIPTS = (545, 546, 547, 548)
 # The baby's animation layers (babyz/live-drawing.md#the-layers). BabySprite::SetAnimLayer keeps the script a layer
 # type asks for in one of two tokens: types 0 to 6 belong to the brows, which play on layered slot 2, and types 7 to
 # 18 to the mouth, on slot 1 (VA 0x404692, its index bytes at 0x4047e8, the slots at VA 0x5852e7 and 0x585396).
@@ -889,10 +892,18 @@ def frame_events(action_id, sources, start_state, end_state, variant=0, aims=Fal
         return None
     script = source.scripts[action.scripts[variant]]
     frames, events, mask = [], [], 0
-    for op in script.instructions:
+    ops = iter(script.instructions)
+    for op in ops:
         if op.command in ("startPos", "endPos"):
             continue
-        if op.command == "cueCode1" and len(op.arguments) == 1 and op.arguments[0] in cues:
+        if (action_id in PIANO_ACTIONS and op.command == "startBlockChance1" and
+                op.arguments == (50,) and 24 in cues):
+            # The three piano hits can issue cue 24 once, before the second frame.
+            block = [next(ops, None), next(ops, None)]
+            if [(i.command, i.arguments) for i in block if i] != [("cueCode1", (24,)), ("endBlock0", ())]:
+                return None
+            events.append((len(frames), "cue24", 50))
+        elif op.command == "cueCode1" and len(op.arguments) == 1 and op.arguments[0] in cues:
             mask |= 1 << op.arguments[0]
         elif (op.command == f"soundPlay{len(op.arguments)}" and op.arguments
               and all(type(slot) is int for slot in op.arguments)):
@@ -917,6 +928,28 @@ def frame_events(action_id, sources, start_state, end_state, variant=0, aims=Fal
         else:
             return None
     return frames, events
+
+
+def piano_groups(sources, master):
+    """The complete solo for skill 2 above stage zero, with each key hit on cue 6."""
+    rows = [("piano-4-53-", None, 4, 53), ("piano-53-4-", None, 53, 4)]
+    groups = chair_frames(sources, master, rows)
+    programs = metascripts(sources, PIANO_METASCRIPTS) if groups else {}
+    if not programs or any(not variants or not all(variants) for variants in programs.values()):
+        return [], {}, {}, {}
+    names, commands = {}, {}
+    for number in PIANO_ACTIONS:
+        result = frame_events(number, sources, 53, 53, cues=(6, 24))
+        if not result:
+            return [], {}, {}, {}
+        frames, events = result
+        if not frames or (number != 516 and not any(mask & (1 << 6) for _, mask, *_ in frames)):
+            return [], {}, {}, {}
+        names[str(number)] = prefix = f"piano-{number}-"
+        groups.append((prefix, 53, 53, frames))
+        if events:
+            commands[f"{number}-0"] = events
+    return groups, programs, names, commands
 
 
 def eat_held_groups(sources, master, *, chair=False):
@@ -1479,7 +1512,11 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                 variants.update(music_actions, **move_actions)
                                                 sitting.update({str(action): prefix
                                                                 for action, prefix in MUSIC_MOVES.items()})
-                                                idle = idle + music + moves
+                                                piano, solo, keys, hits = piano_groups(sources, master)
+                                                scripts.update(solo)
+                                                sitting.update(keys)
+                                                candidate.setdefault("frameEvents", {}).update(hits)
+                                                idle = idle + music + moves + piano
                                 if include_blocks and "hold" in candidate["scripts"]:
                                     blocks, block_frames, block_scripts = block_groups(
                                         sources, master, {row[0] for row in idle})

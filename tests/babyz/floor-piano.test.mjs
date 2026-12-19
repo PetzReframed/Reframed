@@ -96,6 +96,31 @@ test("a press on a key plays it, a slide plays each key the hand reaches, and le
   assert.equal(records.size, 0);
 });
 
+test("a baby strikes the piano for four updates, with a fresh release time on each note", () => {
+  const sounds = [], events = [], timers = new Map();
+  const piano = pianoToy(sounds, events);
+  const {clock} = clockWith(keptIn(new Map()), noDraw);
+  clock.setTimeout = (fn, ms) => { timers.set(fn, ms); return fn; };
+  clock.clearTimeout = fn => timers.delete(fn);
+  bindNurseryToy(piano, clock);
+  const hit = key => piano["babyz-piano-hit"]({detail: {key}});
+  hit(3);
+  assert.deepEqual(shown(piano), ["Key3"]);
+  hit(7);
+  assert.deepEqual(shown(piano), ["Key7"]);
+  assert.deepEqual([...timers.values()], [4 * 1000 / 14]);
+  for (const fn of timers.keys()) { timers.delete(fn); fn(); }
+  assert.deepEqual(shown(piano), ["RestingA"]);
+  hit(4);
+  assert.deepEqual(events.map(([event]) => event), [13, 13, 17]);
+  piano.pointerdown({...HAND, clientX: 70, clientY: 110});
+  hit(6);
+  assert.deepEqual(shown(piano), ["Key1"]);
+  assert.deepEqual(sounds, [3, 7, 4, 1].map(key => "babyz-floor-piano-key" + key));
+  piano.pointerup({...HAND, clientX: 70, clientY: 110});
+  assert.equal(timers.size, 0);
+});
+
 test("each key sends event 13 to every character about the piano, and every third key event 17", () => {
   const events = [];
   const {clock, advance} = clockWith(keptIn(new Map()), noDraw);

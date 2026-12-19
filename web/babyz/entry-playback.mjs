@@ -1902,7 +1902,8 @@ const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-",
                      "tickle-70-3-", "chair-42-43-", "chair-43-42-", "clothes-3-52-", "clothes-52-3-", "clothes-2-39-",
                      "clothes-39-2-", "clothes-2-38-", "clothes-38-2-", "bath-42-3-", "bath-3-24-", "bath-24-3-",
                      "bath-3-25-", "bath-25-3-", "music-2-22-", "music-22-2-", "music-3-16-", "music-16-3-",
-                     "music-3-55-", "music-55-3-", "music-23-61-", "music-61-23-"];
+                     "music-3-55-", "music-55-3-", "music-23-61-", "music-61-23-",
+                     "piano-4-53-", "piano-53-4-"];
 // BabySprite::WhichRegionBeingPet (VA 0x5ce90d, babyz/autonomous-play.md#tickling): the petting region of a ball, by
 // the index table at VA 0x5ce99b. Region 1 holds the head's ball 63 and the ball at its top, 35, region 7 the diaper's
 // balls 66, 67 and 70 with ball 4, and region 3 the feet's balls 59 and 60 among its own.
@@ -3092,6 +3093,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     for (const event of entry.events ?? []) {
       const {sound, layeredVocal, layeredAction, count, look: looks, aim} = event.dataset;
       if (looks || aim) continue;
+      if (event.dataset.cue24) {
+        if (percentChance(Number(event.dataset.cue24))) onCue?.();
+        continue;
+      }
       if (sound) {
         onFeeding?.("script-sound", sound);
         continue;
@@ -4492,7 +4497,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const ledges = [...(doc.getElementById("crib-sit-0") ? ledgeList(scene.dataset?.cribLedges, 15) : []),
                   ...(tableActions ? ledgeList(scene.dataset?.changingTable, 3) : []),
                   ...(doc.getElementById("slide-down-0") ? ledgeList(scene.dataset?.slide, 33) : [])];
-  const seatDelay = () => seat.ledge?.goal === 33 ? 1000 / 14 : 30;
+  const seatDelay = () => [31, 33].includes(seat.ledge?.goal) || seat.play?.music ? 1000 / 14 : 30;
   const now = () => Math.floor(clock.Date.now() / 1000);
   const setEnergy = value => setCare({energy: value});
   // While BabyStateDroppedOntoTableCouch and BabyStateInCrib tie the baby to the Nursery's crib, Host::FixZFixes draws
@@ -6543,17 +6548,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     popFloor();
   }
   function playMusic(toy) {
-    // PlayMusic2 (slot +0x810, VA 0x52cc65) makes the instrument the interactor (field 0x540c), keeps the rest of the
-    // shown action (ResetStack(0, 5), 0x52cddb) and enters state 39, BabyStatePlayMusic (VA 0x6055b0, 0x52cde1). Its
-    // entry turns automatic talking off (0x605741), notes the instrument's draw point (0x6058d4-0x6058e5), clears the
-    // counts of its updates, fields 0x7564 and 0x761c, and draws byte 0x760c at a percent below 25
-    // (0x605936-0x605952). A baby at development stage 0 in skill 2 (GetDevelopmentStageForSkill, slot +0x624), as the
-    // page's baby is, takes metascript 536 for the Floor Piano and draws the countdown to its emotion, field 0x7618, as
-    // rand2(1, 10) (0x605977-0x6059ab). The entry pushes the metascript (BabySprite::PushScript, slot +0x8e8,
-    // 0x605a69), and its first update runs in the same call (musicUpdate). The page answers false where it cannot play
-    // the state.
-    // It leaves out the Drum, which the entry would attach at universal ball 24 and give metascript 537
-    // (0x605875-0x6058a1), as the page does not dock to it (PLANS[26]).
+    // PlayMusic2 enters state 39. Skill 2 starts with silent listening (536), a single hit (505)
+    // or a solo phrase (545). See Babyz.exe 0x605958-0x605a69 and babyz/autonomous-play.md#playing-music.
     if (seat?.state !== "floor" || !playsMusic) return false;
     interactorToy = toy;
     Object.assign(seat, {reach: null, look: null});
@@ -6561,9 +6557,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     keepRest();
     goals.free.talk = false;
     percentChance(25);
-    const countdown = rand2(1, 10, random);
-    pushPlay(536);
-    seat.play = {toy, music: {at: drawPoint(heldRect(toy)), count: 0, countdown, emotion: null}};
+    const stage = scripts.frames[505] && scripts.actions[545] ? baby.development[2] ?? 0 : 0;
+    const action = stage === 0 ? 536 : stage === 1 ? 505 : 545;
+    const countdown = stage < 2 ? rand2(1, 10, random) : 0;
+    pushPlay(action);
+    seat.play = {toy, music: {at: drawPoint(heldRect(toy)), stage, action, count: 0, countdown, emotion: null}};
     musicUpdate();
     return true;
   }
@@ -6578,17 +6576,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (EmotionToken, VA 0x5a24f0, 0x605d61-0x605e6c). The update then pops, and a refused pop ends it
     // (0x60606a-0x606079). Cue 4 turns the baby's head to the instrument (SetHeadTracking, slot +0x13c,
     // 0x6064b5-0x60651f), which the page shows as its look at the instrument (lookAt).
-    // Cue 6 sounds the instrument (0x60652a-0x60665d), but metascript 536 carries no cue 6, so a baby at development
-    // stage 0 plays the piano without a sound. A pop that finds the script at its end ends the step with status 3
-    // after more than 420 updates at a percent draw below 3 (0x606683-0x6066ca). Otherwise PickNextSoloMusicalScript
-    // (slot +0x700, VA 0x60732b) ends it with status 3 at a percentChance(10) after more than 140 updates of field
-    // 0x761c (0x6073ab-0x6073e6), and else takes metascript 536 again, which the state pushes and pops
-    // (0x6066e6-0x60670a). The page ends its update where the step ends, where the original still pushes and pops the
-    // action once more after PickNextSoloMusicalScript ended it.
-    //
-    // HandleMusicalInstrumentTapped (slot +0x6fc, VA 0x6068bf), which answers a press on the instrument the baby
-    // plays (byte 0x51df, 0x5308d2-0x530906) and clears field 0x761c, and CheckForScrubbingOrTickling (slot +0x714,
-    // 0x60570e), which changes only the cursor here, are left out, so one count of updates stands for both fields.
+    // The two counters advance together while the player does not join in. The page has no jam partner.
     const {toy, music} = seat.play;
     music.count++;
     const [x, y] = toyThere(toy) ? drawPoint(heldRect(toy)) : [];
@@ -6599,19 +6587,37 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (music.countdown >= 0 && music.countdown-- === 0) {
       unfeel(music.emotion);
-      music.emotion = feel(4, 10);
+      if (music.stage < 2) music.emotion = feel(4, 10);
+      else {
+        // A more practiced baby changes expression every 20 to 100 updates (0x605ed9-0x605fa6).
+        music.countdown = rand2(20, 100, random);
+        music.emotion = percentChance(50)
+          ? pianoEmotion(rand2(1, 100, random)) : null;
+      }
     }
     const done = popFloor();
     if (done === null) return;
     if (seat.cues & (1 << 4)) lookAt(toy);
+    if (seat.cues & (1 << 6)) {
+      // State 39 looks at the selected solo, not the inner action currently playing (0x60657e-0x60665d).
+      const key = music.action === 505 ? rand2(3, 5, random) : rand2(1, 7, random);
+      toy.dispatchEvent(new CustomEvent("babyz-piano-hit", {detail: {key}}));
+    }
     if (!done) return;
-    if ((music.count > 420 && percentChance(3)) || (music.count > 140 && percentChance(10))) {
+    if ((music.count > 420 && percentChance(3)) ||
+        (music.stage < 2 && music.count > 140 && percentChance(10))) {
       leaveMusic();
       goals.setPlanStepStatus(3);
       return;
     }
-    pushPlay(536);
+    // PickNextSoloMusicalScript (0x607459-0x6075ef) can repeat a first hit, try the
+    // quiet action in state 53 or sit back. Experienced players repeat the full solo.
+    if (music.stage === 1) music.action = percentChance(50) ? 505 : percentChance(80) ? 548 : 536;
+    pushPlay(music.action);
     popFloor();
+  }
+  function pianoEmotion(strength) {
+    return feel([0, 0, 0, 5, 8][rand2(0, 4, random)], strength);
   }
   function leaveMusic() {
     // State 39's exit (0x605a80-0x605bbc) frees the baby to talk on its own, lets go of what it holds
