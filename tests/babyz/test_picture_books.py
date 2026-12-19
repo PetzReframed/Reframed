@@ -18,16 +18,16 @@ from tests.babyz.test_nursery_props import bitmap
 from tests.babyz.test_room_inventory import catalogue
 from tests.babyz.test_room_toys import Tags
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.nursery_browser import BOOK_SPREADS, PICTURE_BOOKS, filmstrip_group, write_browser_preview
-from tools.babyz.nursery_preview import STARTUP_PROPS, named_frame, toy_filmstrip
+from tools.babyz.nursery_browser import filmstrip_group, write_browser_preview
+from tools.babyz.nursery_preview import BOOK_SPREADS, PICTURE_BOOKS, STARTUP_PROPS, named_frame, toy_filmstrip
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
 
 
 class PictureBookTests(unittest.TestCase):
-    def test_a_book_on_the_shelf_and_its_spreads_and_sounds_in_both_pages(self):
+    def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        root = Path(temp.name)
+        self.root = root = Path(temp.name)
         (root / "Resource/Area").mkdir(parents=True)
         (root / "Resource/Toyz").mkdir()
         room = {("BMP", "NURSERY"): bitmap(512, 192, [bytes(512)] * 192),
@@ -39,8 +39,8 @@ class PictureBookTests(unittest.TestCase):
             room.update(filmstrip(name, [(part, (0, 0, 4, 4), 1, 4) for part in labels]))
         (root / "Resource/Area/Nursery.env").write_bytes(resource_pe(room)[0])
         # A Color Book with its three backgrounds in reverse order and a distinct pair of pictures for each page.
-        groups = ("BackRest", "MiddleRest", "FrontRest", "PreGrabbed", "GrabbedA", "DroppedA", "ForePage", "BackPage")
-        frames = [(group, (10, 20, 146, 64), n, 4) for n, group in enumerate(groups, 1)]
+        self.groups = ("BackRest", "MiddleRest", "FrontRest", "PreGrabbed", "GrabbedA", "DroppedA", "ForePage", "BackPage")
+        frames = [(group, (10, 20, 146, 64), n, 4) for n, group in enumerate(self.groups, 1)]
         frames += [(f"p{page}{side}", (40, 50, 42, 52), page * 10 + n, 4)
                    for page in range(1, 6) for n, side in enumerate("lr")]
         sounds = [f"pb{i}" for i in range(16)]
@@ -49,6 +49,9 @@ class PictureBookTests(unittest.TestCase):
                 ("TXT", "SOUNDS_PICBOOK_X2"): "\r\n".join(["Sounds root path=.", *(s + ".wav" for s in sounds)]).encode(),
                 **{("WAV", sound.upper()): pcm_clip(bytes([1, n])) for n, sound in enumerate(sounds)}}
         (root / "Resource/Toyz/Color Book.toy").write_bytes(resource_pe(book)[0])
+
+    def test_a_book_on_the_shelf_and_its_spreads_and_sounds_in_both_pages(self):
+        root = self.root
         # No first-fill toys, so the shelf alone needs the hand.
         placements = root / "empty.lkv"
         placements.write_bytes(b"")
@@ -65,7 +68,7 @@ class PictureBookTests(unittest.TestCase):
             model, = [attrs for tag, attrs in tags if tag == "g" and "data-picture-book" in attrs]
             self.assertEqual((model["id"], model["data-toy-kind"], model["data-toy-size"]), ("color-book", "color-book", "100"))
             images = [attrs for tag, attrs in tags if tag == "image" and "data-toy-frame" in attrs]
-            self.assertEqual([image["data-toy-frame"] for image in images], [*BOOK_SPREADS, *groups[3:]])
+            self.assertEqual([image["data-toy-frame"] for image in images], [*BOOK_SPREADS, *self.groups[3:]])
             self.assertEqual([image.get("display") for image in images], [None] + ["none"] * 9)
             for index, image in enumerate(images):
                 png = b64decode(image["href"].split(",")[1])
@@ -82,6 +85,46 @@ class PictureBookTests(unittest.TestCase):
             self.assertEqual((bank["open"], bank["turn"], len(bank["clips"])), (list(range(9)), list(range(9, 16)), 16))
             self.assertIn('nurseryToys.addEventListener("babyz-" + kind + "-turn", () => playFoley(bank, "turn"))', html)
 
+    def test_saved_books_keep_their_own_spread_and_draw_order_beside_a_fresh_shelf_model(self):
+        def record(session, rect, page):
+            data = bytearray(736)
+            name = b"\\Resource\\Toyz\\Color Book.toy"
+            data[:len(name)] = name
+            struct.pack_into("<h", data, 0x20c, session)
+            struct.pack_into("<4i", data, 0x210, *rect)
+            for adjective, value in ((2, 39), (8, 100), (10, 62), (21, 50), (26, 54)):
+                struct.pack_into("<i", data, 0x220 + 4 * adjective, value)
+            struct.pack_into("<i", data, 0x2c0, page)
+            return data
+
+        placements = self.root / "books.lkv"
+        # The first two have the same session ID, but the second lies farther back. An invalid spread starts at 1.
+        source = (record(7, (120, 100, 256, 144), 2) + record(7, (220, 40, 356, 84), 4)
+                  + record(9, (512, 192, 512, 192), 6))
+        placements.write_bytes(source)
+        house = []
+        write_browser_preview(self.root, None, toy_placements=placements, pose_view="<section></section>", house=house)
+        self.assertEqual(placements.read_bytes(), source)
+        models, shown = [], []
+        for tag, attrs in Tags(house[0].parts.scene).tags:
+            if tag == "g" and "data-picture-book" in attrs:
+                models.append(attrs)
+                shown.append([])
+                index = 0
+            if tag == "image" and "data-toy-frame" in attrs:
+                index += 1
+                if "display" not in attrs:
+                    shown[-1].append(index)
+        self.assertEqual([m["id"] for m in models], ["color-book", "color-book-7-2", "color-book-7", "color-book-9"])
+        self.assertEqual([m["data-picture-book"] for m in models], ["1", "4", "2", "1"])
+        self.assertEqual(shown, [[1], [4], [2], [1]])
+        self.assertNotIn("data-placement", models[0])
+        self.assertNotIn("data-friction", models[0])
+        self.assertEqual([m["transform"] for m in models[1:]],
+                         ["translate(210 20)", "translate(110 80)", "translate(366 128)"])
+        self.assertEqual(models[1]["data-placement"], "220,40,356,84,62,54,p4")
+        self.assertEqual((models[1]["data-friction"], models[1]["data-elasticity"]), ("62", "54"))
+
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 
@@ -96,6 +139,15 @@ class InstalledPictureBookTests(unittest.TestCase):
             offset = exe.rva_offset(address - 0x400000, size)
             return exe.data[offset:offset + size]
 
+        # Host saves each 736-byte AlpoInfo through slot +0x1b0 after CopyAlpoInfo, then loads it through +0x1ac
+        # after FillAlpoInfo. All five book tables bind those slots to the base class's page reader and writer.
+        for table in (0x6d771c, 0x6d7ba4, 0x6d802c, 0x6d84b4, 0x6d893c):
+            self.assertEqual(struct.unpack("<II", read(table + 0x1ac, 8)), (0x6a4439, 0x6a44b5))
+        self.assertEqual(read(0x5e5990, 5).hex(), "e863d2ffff")
+        self.assertEqual(read(0x5e5a87, 6).hex(), "ff92b0010000")
+        self.assertEqual(read(0x5e4f0f, 6).hex(), "69c9e0020000")
+        self.assertEqual(read(0x5e52be, 5).hex(), "e857daffff")
+        self.assertEqual(read(0x5e5306, 18).hex(), "8b45cc508b4dc88b118b4dc8ff92ac010000")
         # Sprite_Picture_Book_Base's page count and start, caseable flag, concept, registry page, type, flavor,
         # size, friction and elasticity.
         for address, code in (

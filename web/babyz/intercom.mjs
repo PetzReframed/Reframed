@@ -870,10 +870,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const byRoll = new Map(turns.map(frame => [Number(frame.getAttribute("data-roll")), frame]));
   // The preparer puts each spread's pictures on the background that the rest table names (VA 0x7b4868).
   const pages = book ? [...frames("FrontRest"), ...frames("MiddleRest"), ...frames("BackRest")] : null;
-  let page = 1;
+  let page = Number(toy.dataset?.pictureBook || 1);
   // A new bowl shows its filmstrip's first frame, the first of GrabbedA (ToySprite::InitToyResources, VA 0x6792f2).
   let [rest] = turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
-    : pages ?? frames(block ? "StackNeutral" : cuckoo ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
+    : book ? [pages[page - 1]]
+    : frames(block ? "StackNeutral" : cuckoo ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
       : toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
   rest.setAttribute("data-toy-rest", "");

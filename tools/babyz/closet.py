@@ -10,9 +10,9 @@ from typing import NamedTuple
 
 from server.petz.assets import AssetError, PeFile
 from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of, rect_list, slug
-from tools.babyz.nursery_browser import PICTURE_BOOKS, sound_bank
+from tools.babyz.nursery_browser import sound_bank
 from tools.babyz.nursery_inventory import WINDOW_FOLEY_SLOTS
-from tools.babyz.nursery_preview import named_frame
+from tools.babyz.nursery_preview import PICTURE_BOOKS, named_frame
 from tools.babyz.page_modules import CLOSET_MODULE, module_script
 from tools.babyz.room_inventory import catalogue, closet_accepts, closet_names
 

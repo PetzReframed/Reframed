@@ -22,7 +22,14 @@ STARTUP_PROPS = (
     CRIB_FRONT,
     ("NURSERY_SPACE_MOBILE", "Normal"),
 )
-RESTING_2D_TOYS = {"Rubber Star Ball": ("BALL_S1", "RestingA"), "Intercom": ("INTERCOM_X1", "OnResting")}
+# Each picture book has its own module and five spreads. The book's rest table (VA 0x7b4868) names the frame
+# under the two pictures of a spread (babyz/toys.md#the-picture-books).
+PICTURE_BOOKS = {f"{kind} Book": f"PICBOOK_X{number}" for number, kind in enumerate(
+    ("Alphabet", "Color", "Number", "Shape", "Toy"), 1)}
+BOOK_SPREADS = ("FrontRest", "MiddleRest", "MiddleRest", "MiddleRest", "BackRest")
+# All five spreads have the same bounds for a saved book's place in the draw order.
+RESTING_2D_TOYS = {"Rubber Star Ball": ("BALL_S1", "RestingA"), "Intercom": ("INTERCOM_X1", "OnResting"),
+                   **{book: (name, BOOK_SPREADS[0]) for book, name in PICTURE_BOOKS.items()}}
 # Model resource, element ID and resting roll (engine units, 256 per turn). Each toy's InitToyExtraCode names
 # its model at toy module RVA 0x1120. babyz/nursery.md traces the rolls and the dolls' resting action.
 RESTING_3D_TOYS = {"Milk Bottle": ("MILK", "milk-bottle", 64), "Rattle": ("RATTLE", "rattle", -64),

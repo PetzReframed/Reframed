@@ -8,7 +8,7 @@ const kind = "alphabet-book", id = kind + "-closet-1", key = "babyz:Nursery:toy:
 const hand = (clientX, clientY, timeStamp = 1) =>
   ({isPrimary: true, pointerType: "touch", pointerId: 1, button: 0, clientX, clientY, timeStamp});
 
-function nursery(records = new Map()) {
+function nursery(records = new Map(), importedPage = null) {
   const timers = new Set(), sounds = [], events = [], copies = new Map();
   const clock = {
     Math: {random: () => 0}, localStorage: {getItem: key => records.get(key) ?? null,
@@ -62,6 +62,16 @@ function nursery(records = new Map()) {
   const model = make(["FrontRest", "MiddleRest", "MiddleRest", "MiddleRest", "BackRest",
                       "ForePage", "ForePage", "BackPage", "PreGrabbed", "GrabbedA", "DroppedA"].map((group, i) =>
     node({"data-toy-frame": group, x: 185, y: 337, width: 247, height: 133, ...(i ? {display: "none"} : {})})));
+  if (importedPage) {
+    model.id = "alphabet-book-7";
+    model.dataset.pictureBook = String(importedPage);
+    model.dataset.placement = "185,477,432,610,62,54,p" + importedPage;
+    model.dataset.friction = "62";
+    model.dataset.elasticity = "54";
+    model.ownerSVGElement.removeAttribute("display");
+    model.frames[0].setAttribute("display", "none");
+    model.frames[importedPage - 1].removeAttribute("display");
+  }
   bindNurseryToy(model, clock);
   restoreMembership(doc, clock);
   function take() {
@@ -69,7 +79,7 @@ function nursery(records = new Map()) {
     assert.equal(takeFromCloset(doc, {toy: kind, pointer}, clock), true);
     return copies.get(kind + "-closet-" + copies.size);
   }
-  return {records, copies, scene, take, tick, sounds, events};
+  return {records, copies, scene, take, tick, sounds, events, model};
 }
 
 function drop(toy, y = 440) {
@@ -155,6 +165,27 @@ test("each copy remembers its own page through a lift, cancellation and reload, 
   assert.equal(reloaded.copies.has(id), false);
   assert.equal(records.has(key), false);
   assert.deepEqual(JSON.parse(records.get("babyz:Nursery:toys")), {away: [], copies: [second.id]});
+});
+
+test("a native book starts on its saved spread, then remembers a turn and a return to the shelf", () => {
+  const {model, records, tick} = nursery(new Map(), 4);
+  assert.equal(model.dataset.pictureBook, "4");
+  assert.deepEqual(model.shown(), [3]);
+  model.pointerdown(hand(431, 500));
+  tick();
+  tick();
+  const entry = model.id + ":" + model.dataset.placement;
+  assert.deepEqual(JSON.parse(records.get("babyz:Nursery:toy:" + entry)),
+                   {rect: [185, 477, 432, 610], page: 5, friction: 62, elasticity: 54});
+  const reloaded = nursery(records, 4);
+  assert.deepEqual(reloaded.model.shown(), [4]);
+  // A different starting spread identifies a different import even when the session and rectangle match.
+  assert.deepEqual(nursery(records, 2).model.shown(), [1]);
+  reloaded.model.pointerdown(hand(300, 500));
+  drop(reloaded.model, 210);
+  assert.deepEqual(JSON.parse(records.get("babyz:Nursery:toys")), {away: [entry], copies: []});
+  assert.equal(nursery(records, 4).model.ownerSVGElement.getAttribute("display"), "none");
+  assert.equal(nursery(records, 2).model.ownerSVGElement.getAttribute("display"), null);
 });
 
 test("a corrupt page number or wrong-sized record cannot select a spread", () => {

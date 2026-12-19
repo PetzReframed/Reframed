@@ -22,8 +22,8 @@ from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, energy_output
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
 from tools.babyz.nursery_picture import draw_framed_picture, frame_photo
-from tools.babyz.nursery_preview import (CRIB_FRONT, DOLLS, RESTING_3D_TOYS, STARTUP_PROPS, centering_offset,
-                                        draw_frame, draw_red_picture_frame, draw_resting_toys, draw_shapes,
+from tools.babyz.nursery_preview import (BOOK_SPREADS, CRIB_FRONT, DOLLS, PICTURE_BOOKS, RESTING_3D_TOYS, STARTUP_PROPS,
+                                        centering_offset, draw_frame, draw_red_picture_frame, draw_resting_toys, draw_shapes,
                                         first_fill_points, named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy,
                                         saved_frame_offset)
 from tools.babyz.page_modules import (LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map,
@@ -269,11 +269,12 @@ class SavedToyPlacement(NamedTuple):
     size: int = -1
     # The record's place in the host's file, which the host loads in order.
     record: int = 0
+    book_page: int = 1
 
 
-# The toys of the Nursery's first fill, which the records of a saved Nursery place (babyz/nursery.md).
+# The Nursery's first fill and any books taken from the shelf (babyz/nursery.md).
 SAVED_TOYS = ("Red Picture Frame", "Rubber Star Ball", "Milk Bottle", "Intercom", "Panda Bear", "Pink Rag Doll",
-              "Rattle")
+              "Rattle", *PICTURE_BOOKS)
 
 
 def saved_toy_placements(data: bytes) -> dict[str, list[SavedToyPlacement]]:
@@ -293,8 +294,15 @@ def saved_toy_placements(data: bytes) -> dict[str, list[SavedToyPlacement]]:
             floor_offset, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 22)
             elasticity, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 26)
             size, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 8)
+            page = 1
+            if name in PICTURE_BOOKS:
+                # Host passes the record to receive_registry_information after FillAlpoInfo (VA 0x5e5312, 0x6a4439).
+                # A page outside the book's table leaves its starting spread in place.
+                saved_page, = struct.unpack_from("<i", data, offset + 0x2c0)
+                if 1 <= saved_page <= len(BOOK_SPREADS):
+                    page = saved_page
             instances.append(SavedToyPlacement(session_id, rect, friction, elasticity, gravity, floor_offset, size,
-                                               offset // 736))
+                                               offset // 736, page))
     return placements
 
 
@@ -344,11 +352,6 @@ FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"
 # 0x1356-0x135e, babyz/toys.md#the-beach-ball), and Sprite_Clot_Flat::InitToy and Sprite_Clot_More::InitToy set a
 # garment's to 15 (VA 0x699a8d-0x699a9f, 0x699f27, babyz/clothing.md#a-garment-in-the-hand).
 NEW_TOY_GRAVITY, GARMENT_GRAVITY = {"Beach Ball": 30}, 15
-# Each picture book has its own module and five spreads. The book's rest table (VA 0x7b4868) names the frame
-# under the two pictures of a spread (babyz/toys.md#the-picture-books).
-PICTURE_BOOKS = {f"{kind} Book": f"PICBOOK_X{number}" for number, kind in enumerate(
-    ("Alphabet", "Color", "Number", "Shape", "Toy"), 1)}
-BOOK_SPREADS = ("FrontRest", "MiddleRest", "MiddleRest", "MiddleRest", "BackRest")
 # The size that InitToyExtraCode gives a new toy of these modules (babyz/toys.md), for a toy that a closet gives the
 # hand in a room whose first fill does not place one. A new Rubber Duo Ball, Rag and Blue Brush draw their size, which
 # the movable toy module draws for each copy (web/babyz/intercom.mjs).
@@ -493,6 +496,8 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             placement_key += f",{placement.gravity}"
         if placement.floor_offset:
             placement_key += f",{placement.floor_offset}"
+        if toy_name in PICTURE_BOOKS:
+            placement_key += f",p{placement.book_page}"
         settings += f' data-placement="{placement_key}" data-gravity="{placement.gravity}"'
         settings += f' data-floor-offset="{placement.floor_offset}"'
         settings += f' data-friction="{friction}" data-elasticity="{elasticity}"'
@@ -591,9 +596,11 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
                                   for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping"))
                             + tuple(f"Turning{turn}" for turn in ("SESW", "SWNW", "NWNE", "NESE", "SENE", "NENW", "NWSW",
                                                                   "SWSE")))}
+    initial_group = 1
     if toy_name in PICTURE_BOOKS:
         from tools.babyz.closet import slug
-        settings += ' data-picture-book=""'
+        initial_group = placement.book_page if placement else 1
+        settings += f' data-picture-book="{initial_group}"'
         groups = BOOK_SPREADS + ("PreGrabbed", "GrabbedA", "DroppedA", "ForePage", "BackPage")
         toys[toy_name] = (slug(toy_name), PICTURE_BOOKS[toy_name], None, groups)
     if garment:
@@ -628,9 +635,10 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         # the filmstrip lacks (VA 0x426130), so they rest on the last frame of their drop.
         drop = filmstrip_group(frames, named_frame(frames, name, groups[2]))
         frames = [*frames, {**drop[-1], "name": groups[0]}]
-    rest = frames[named_frame(frames, name, groups[0])]
-    dx, dy = centering_offset(rest, center)
-    if placement is not None:
+    rest = frames[named_frame(frames, name, groups[initial_group - 1])]
+    if placement is None:
+        dx, dy = centering_offset(rest, center)
+    else:
         dx, dy = saved_frame_offset(rest, placement.rect, width, height, toy_name, clip_to_playpen=True)
     images = []
     picture = (PeFile(game_dir / "Resource/BabyzRez.dll").get("BMP", FRAME_PICTURES[toy_name])
@@ -660,7 +668,7 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             if picture is not None:
                 draw_framed_picture(pixels, frame, frames[start + index + 9], picture, colors)
             src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
-            visible = "" if group == groups[0] and index == 0 else ' display="none"'
+            visible = "" if page == initial_group and index == 0 else ' display="none"'
             images.append(f'<image data-toy-frame="{group}"{face} x="{frame["left"]}" y="{frame["top"]}" '
                           f'width="{w}" height="{h}" href="{src}"{visible}/>')
     if toy_name == "Cuckoo Clock":
@@ -1560,6 +1568,9 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     # module imports this one, so it is imported here.
     from tools.babyz.closet import closet_scripts, closet_toys, room_closets, slug
     books = [toy for toy in closet_toys(game_dir, "Nursery", room) if toy in PICTURE_BOOKS] if play_nursery else []
+    movable_toys.extend(book for book in PICTURE_BOOKS
+                        if book in placements and (game_dir / "Resource/Toyz" / f"{book}.toy").is_file())
+    book_names = [book for book in PICTURE_BOOKS if book in books or book in movable_toys]
     bookshelf = room_closets(game_dir, "Nursery", room, colors, width, height, books) if play_nursery else ""
     if bookshelf:
         layers.insert(1, bookshelf)
@@ -1571,7 +1582,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
             instances = placements.get(toy_name, [None])
             for placement_data, suffix in toy_instances(instances):
                 views.setdefault(toy_name, []).append(movable_toy_view(
-                    game_dir, width, height, colors, toy_name, placement_data, suffix, points[toy_name]))
+                    game_dir, width, height, colors, toy_name, placement_data, suffix, points.get(toy_name)))
         if toy_placements is None:
             # A first fill draws each toy in the order Host::FixZOrder gives it (VA 0x5e61fc).
             toys = []
@@ -1607,9 +1618,11 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                         toys.append((toy["rect"][3], record.record,
                                      resting_toy_view(toy, width, height, toy_name in DOLLS)))
                         live_names |= {toy_name} & DOLLS
-        layers.extend(view for _, _, view in sorted(toys, key=lambda toy: toy[:2]))
+        # The shelf copies the first model of its kind. Keep the new book ahead of saved books of the same kind
+        # so a fresh copy cannot inherit a saved spread, session ID or physics.
         layers.extend(movable_toy_view(game_dir, width, height, colors, book, center=(width // 2, height // 2),
                                        hidden=True) for book in books)
+        layers.extend(view for _, _, view in sorted(toys, key=lambda toy: toy[:2]))
     if movable_toys or books:
         intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
         layers.append(f'<script type="module">{intercom.read_text(encoding="utf-8")}</script>')
@@ -1712,9 +1725,9 @@ document.addEventListener("babyz-mobile-spin", () => playFoley(propSounds, "spin
         lines += """
 const cribSounds = JSON.parse(document.getElementById("crib-audio").textContent);
 document.addEventListener("babyz-crib-sound", event => playFoley(cribSounds, "crib", event.detail));"""
-    if books:
+    if book_names:
         book_sounds = {}
-        for book in books:
+        for book in book_names:
             module = PeFile(game_dir / "Resource/Toyz" / f"{book}.toy")
             book_sounds[slug(book)] = sound_bank(module, module, language, "SOUNDS_" + PICTURE_BOOKS[book],
                                                  {"open": range(9), "turn": range(9, 16)})
