@@ -326,9 +326,8 @@ class InstalledOutlineTests(unittest.TestCase):
             for offset, expected in slots.items():
                 target, = struct.unpack("<I", self.exe.get_data(self.exports[table] - self.base + offset, 4))
                 self.assertEqual(target, self.exports[expected], f"{table}+{offset:#x}")
-        # The dolls the pages outline are the ones whose routine calls Sprite_Doll::InitToyExtraCode, but for the Clown
-        # Doll, which the pages do not draw.
-        self.assertEqual(set(DOLL_VALUES) - {"Clown Doll"}, DOLLS)
+        # The dolls the pages outline are the ones whose routine calls Sprite_Doll::InitToyExtraCode.
+        self.assertEqual(set(DOLL_VALUES), DOLLS)
         for toy, table in TOY_VTABLES.items():
             module = self.modules[f"{TOYZ}{toy}.toy"]
             base = module.OPTIONAL_HEADER.ImageBase

@@ -7,11 +7,15 @@ index every pixel value takes on one ball color, and the palette. The browser do
 bounds, draw order and every pixel. The baby's frame takes the same form (tools/babyz/baby_model.py).
 """
 from base64 import b64encode
+from bisect import bisect_right
 from pathlib import Path
 
-from server.petz.assets import AssetError, PeFile, draw_small_balls, lnz_sections
+from server.petz.assets import AssetError, PeFile, draw_small_balls, lnz_sections, move_specs, project_ball_specs
+from server.petz.scp import ScpFile, command_table, motion_frames
 from tools.babyz.ball_raster import TILE, Texture, load_texture
-from tools.babyz.milk_materials import doll_materials
+from tools.babyz.base_pose import animation_layout, decode_animation_group
+from tools.babyz.milk_materials import doll_materials, frame_angles
+from tools.babyz.pose_preview import moved_pose_balls
 from tools.babyz.nursery_preview import DOLLS, OUTLINED_TOYS, RESTING_3D_TOYS
 
 
@@ -54,6 +58,50 @@ def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     report = doll_materials(module, (game_dir / "Babyz.exe").read_bytes(), colors, model, toy, roll)
     return toy_model(module, colors, toy, report)
+
+
+def playable_dolls(game_dir: Path, colors: list[str], names) -> dict:
+    """Keep only the resting, carried and transition scripts, with each pose stored once per appearance."""
+    from tools.babyz.baby_model import pack_frame
+
+    module = PeFile(game_dir / "Resource/BabyzRez.dll")
+    executable = (game_dir / "Babyz.exe").read_bytes()
+    script = ScpFile(module.get("SCP", "DOLL"), command_table(executable))
+    # 0 is empty. 1, 2 and 10 are the idle variants, separate from the poses and their transitions.
+    actions = {n: motion_frames(script.scripts[script.actions[n].scripts[0]])
+               for n in range(3, 25) if n != 10}
+    header = module.get("BHD", "DOLL")
+    _, ends = animation_layout(header)
+    poses = {}
+    previous = None
+    for number in sorted({frame for sequence in actions.values() for frame in sequence}):
+        group = bisect_right(ends, number)
+        if group != previous:
+            animation = decode_animation_group(header, module.get("BDT", f"DOLL{group}"), group)
+            previous = group
+        pose = animation["frames"][number - animation["firstFrame"]]
+        if pose["sizeChanges"]:
+            raise AssetError(f"Doll frame {number} changes ball sizes")
+        poses[number] = pose["balls"]
+
+    models = {}
+    for toy in sorted(set(names)):
+        if toy not in DOLLS:
+            raise AssetError(f"{toy} is not a doll")
+        name, _, roll = RESTING_3D_TOYS[toy]
+        report = doll_materials(module, executable, colors, name, toy, roll)
+        model = toy_model(module, colors, toy, report)
+        del model["palette"], model["frame"]
+        sections = lnz_sections(module.get("LNZ", name))
+        moves = move_specs(sections, len(report["balls"]))
+        projects = project_ball_specs(sections, len(model["balls"]))
+        frames = {number: pack_frame([[*ball["position"], *frame_angles(ball["words"])]
+                                      for ball in moved_pose_balls(pose, moves, projects)])
+                  for number, pose in poses.items()}
+        attached = [[ball["parent"], *ball["offset"]] if ball["active"] else None
+                    for ball in report["addedBalls"]]
+        models[toy] = {**model, "frames": frames, "attached": attached}
+    return {"palette": colors, "models": models, "actions": actions}
 
 
 def toy_model(module: PeFile, colors: list[str], toy: str, report: dict) -> dict:

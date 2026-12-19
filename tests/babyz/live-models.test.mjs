@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {afterTilt, drawBallModel, drawEye} from "../../web/babyz/ball-model-drawing.mjs";
 import {createEyes, drawnEyes} from "../../web/babyz/eyes.mjs";
-import {babyDepthOrder, bindLiveModels, drawBabyFrame, liveFrameAttributes, pathCovers, pictureMarkup, runPath,
+import {babyDepthOrder, bindLiveModels, drawBabyFrame, liveFrameAttributes, pathCovers, pictureMarkup, playableDollFrame, runPath,
         turnShift, unpackFrame} from "../../web/babyz/live-models.mjs";
 
 // A gray palette: index i is #iiiiii.
@@ -107,6 +107,30 @@ test("a fresh baby sorts its base balls and the added balls up to the last of gr
   const tearful = babyDepthOrder({...baby, tears: [5]});
   assert.equal(tearful.activeCount, 6);
   assert.deepEqual(tearful.groupActivity, state.groupActivity);
+});
+
+test("a carried doll turns around its hand grip with chained attachments in the moving pose", () => {
+  const records = Array.from({length: 7}, () => [0, 0, 0, 0, 0, 0]);
+  records[6] = [20, 15, 0, 0, 0, 0];
+  const bytes = Buffer.alloc(records.length * 9);
+  bytes.writeInt16LE(20, 6 * 9);
+  bytes.writeInt16LE(15, 6 * 9 + 2);
+  const model = form({balls: records.map(() => ball()).concat(ball(), ball()),
+                      attached: [[6, 5, 2, 0], [7, 7, 0, 0]], frames: {10: bytes.toString("base64")}});
+  const doc = {createElementNS: () => ({setAttribute(key, value) { this[key] = value; }})};
+  const data = {models: {doll: model}, palette: PALETTE, actions: {6: [10, 10, 10]}};
+  for (const yaw of [0, 64, -128]) {
+    const {frame, count} = playableDollFrame(doc, data, {name: "doll", action: 6, index: 2, yaw});
+    assert.equal(count, 3);
+    assert.equal(frame["data-toy-frame"], "Doll");
+    const pose = records.concat([[25, 17, 0, 0, 0, 0], [32, 17, 0, 0, 0, 0]]);
+    assert.deepEqual(model.frames[10], pose);
+    const picture = drawBallModel({...model, frame: pose, yaw});
+    const [, px, py] = picture.balls.find(([id]) => id === 6);
+    const dx = -(picture.width >> 1) - picture.bounds[0], dy = -(picture.height >> 1) - picture.bounds[1];
+    assert.equal(frame["data-hold"], `${px + dx},${py + dy}`);
+    assert.ok(frame.innerHTML.endsWith(pictureMarkup(picture, {dx, dy})));
+  }
 });
 
 test("an added ball lies at its offset from its base ball, turned by that ball's frame angles", () => {

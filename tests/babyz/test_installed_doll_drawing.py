@@ -5,14 +5,16 @@ pictures the Nursery page showed, from a supplied Babyz installation (babyz/doll
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_doll_drawing`. Nothing is written to the
 installation.
 """
+import json
 import os
+import subprocess
 from pathlib import Path
 import unittest
 
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
-from tests.babyz.test_doll_drawing import NODE, live_pictures, prepared_picture
-from tools.babyz.doll_model import doll_model, toy_model
+from tests.babyz.test_doll_drawing import NODE, ROOT, live_pictures, prepared_picture
+from tools.babyz.doll_model import doll_model, playable_dolls, toy_model
 from tools.babyz.milk_materials import toy_materials
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import DOLLS as ALL_DOLLS, RESTING_3D_TOYS, posed_3d_toys
@@ -37,6 +39,42 @@ class InstalledDollDrawingTests(unittest.TestCase):
                 prepared, = posed_3d_toys(game, colors, toy, (model["roll"],))
                 self.assertEqual(tuple(live["bounds"]), prepared["bounds"])
                 self.assertEqual(live["pixels"], prepared_picture(prepared["shapes"]))
+
+    def test_the_playroom_draws_every_pose_with_its_grip_and_uses_the_same_resting_records(self):
+        game = Path(GAME_DIR)
+        colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        data = playable_dolls(game, colors, DOLLS)
+        self.assertEqual(set(data["models"]), set(DOLLS))
+        self.assertEqual(data["actions"][6][-1], 411)
+        self.assertEqual(data["actions"][14][-1], 437)
+        script = """
+import {readFileSync} from "node:fs";
+import {playableDollFrame} from "./web/babyz/live-models.mjs";
+const data = JSON.parse(readFileSync(0, "utf8"));
+const doc = {createElementNS() { return {setAttribute(key, value) { this[key] = value; }}; }};
+const resting = {};
+for (const [name, model] of Object.entries(data.models)) {
+  const seen = new Set();
+  for (const [action, sequence] of Object.entries(data.actions)) {
+    for (const [index, number] of sequence.entries()) {
+      if (seen.has(number)) continue;
+      seen.add(number);
+      const {frame, count} = playableDollFrame(doc, data, {name, action, index, yaw: (number << 24) >> 24});
+      if (sequence.length !== count || !frame.innerHTML.includes("<path") ||
+          !frame["data-hold"].split(",").every(n => Number.isFinite(+n))) throw Error(name + " frame " + number);
+    }
+  }
+  resting[name] = model.frames[297];
+}
+console.log(JSON.stringify(resting));
+"""
+        done = subprocess.run([NODE, "--input-type=module", "-e", script], input=json.dumps(data),
+                              cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        records = json.loads(done.stdout)
+        for toy in DOLLS:
+            with self.subTest(toy=toy):
+                self.assertEqual(records[toy], doll_model(game, colors, toy)["frame"])
 
     def test_the_rattle_and_the_spoon_are_outlined_and_the_milk_bottle_is_not(self):
         # Their modules set both outline bytes of the ball state, as Sprite_Doll's code does for a doll, and the Milk

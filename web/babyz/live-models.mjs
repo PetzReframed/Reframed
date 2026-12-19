@@ -216,6 +216,11 @@ function layeredRecords(form, records, layers) {
   return layered;
 }
 
+function attachedRecord(records, [parent, ...offset]) {
+  const record = records[parent], turned = rotateRawOffset(offset, record.slice(3));
+  return record.map((value, axis) => axis < 3 ? short(value + turned[axis]) : value);
+}
+
 // One frame of the baby's form as a model to draw, turned by `yaw`, the rotation fudger's value in 256ths of a turn,
 // with the layers `layers` added (layeredRecords) and with the tears where TEARS is among them. A packed frame is
 // unpacked the first time it is asked for and kept. GetCartesianCoordinates gives an added ball the record of its base
@@ -238,8 +243,7 @@ function babyFrameModel(form, number, yaw, layers = "", headTurn = null) {
     if (index < form.baseBallCount) return records[index];
     const place = form.tears.includes(index) && !tears.length ? null : form.attached[index];
     if (!place) return null;
-    const [parent, ...offset] = place, record = records[parent], turned = rotateRawOffset(offset, record.slice(3));
-    return record.map((value, axis) => axis < 3 ? short(value + turned[axis]) : value);
+    return attachedRecord(records, place);
   });
   return {...form, frame, balls, yaw, headTurn};
 }
@@ -336,15 +340,34 @@ export function turnShift(form, number, fromYaw, toYaw, next = number, layers = 
 // (web/babyz/intercom.mjs): centred on the toy's point, which is where the hand holds it (ScriptSprite::GetHoldPoint
 // gives the middle of the draw rectangle of a toy without a hold ball, VA 0x4d5df6). The whole rectangle takes the
 // pointer, as a prepared picture's does.
-function toyFrame(doc, model) {
+function toyFrame(doc, model, grip = null) {
   const picture = drawBallModel(model), {bounds: [left, top], width, height} = picture;
   const x = -(width >> 1), y = -(height >> 1), frame = doc.createElementNS(SVG, "g");
-  const attributes = {"data-toy-frame": "Turn", "data-roll": model.roll, "data-hold": "0,0", x, y, width, height,
-                      display: "none"};
+  let hold = "0,0";
+  if (grip !== null) {
+    const [, px, py] = picture.balls.find(([id]) => id === grip);
+    hold = `${px + x - left},${py + y - top}`;
+  }
+  const attributes = {"data-toy-frame": grip === null ? "Turn" : "Doll", "data-roll": model.roll,
+                      "data-hold": hold, x, y, width, height, display: "none"};
   for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, String(value));
   frame.innerHTML = `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="none"/>` +
     pictureMarkup(picture, {dx: x - left, dy: y - top});
   return frame;
+}
+
+// The doll shares one skeleton across its turns. Ball 6 follows the hand even when the
+// transition changes the bounds. Attach in file order since the clown has chains of added balls.
+export function playableDollFrame(doc, data, {name, action, index = 0, yaw = 0, roll = 0, rotationYZ = 0}) {
+  const model = data.models[name], sequence = data.actions[action], number = sequence[index];
+  const {frames, attached} = model;
+  if (typeof frames[number] === "string") {
+    const records = unpackFrame(frames[number], model.balls.length - attached.length);
+    for (const place of attached) records.push(place ? attachedRecord(records, place) : null);
+    frames[number] = records;
+  }
+  const pose = {...model, frame: frames[number], palette: data.palette, yaw, roll, rotationYZ};
+  return {frame: toyFrame(doc, pose, 6), count: sequence.length};
 }
 
 // Makes the groups of the frames the pose view leaves to the page, `form.groups` as [id, frame number, data], beside
