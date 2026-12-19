@@ -42,7 +42,8 @@ class InstalledChestTests(unittest.TestCase):
         pictures = chest_pictures(self.game, colors)
         self.assertEqual(pictures.count("<image "), len(CHEST_TOYS))
         for kind, width, height in (("star-ball", 28, 29), ("toy-book", 58, 70), ("clown-doll", 62, 68),
-                                    ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43)):
+                                    ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43),
+                                    ("toy-car", 40, 37)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
 
@@ -182,7 +183,12 @@ class InstalledChestTests(unittest.TestCase):
                    (0x6aa970, "mov byte ptr [edx + 0x3dcd], 1"), (0x6243b0, "mov byte ptr [eax + 0x3dcd], 0"),
                    (0x63232d, "mov byte ptr [ecx + 0x3dcd], 0")])
         self.same([(0x124c, "mov byte ptr [esi + 0x3dcd], 0")], PeFile(self.game / "Resource/Toyz/Big Teddy Bear.toy"))
-        self.same([(0x11ff, "mov byte ptr [esi + 0x3dcd], 1")], PeFile(self.game / "Resource/Toyz/Red Toy Car.toy"))
+        car = PeFile(self.game / "Resource/Toyz/Red Toy Car.toy")
+        self.same([(0x11ff, "mov byte ptr [esi + 0x3dcd], 1")], car)
+        # The car keeps ToySprite's AwayA. The chest uses its first frame, regardless of the driving heading.
+        frames = frames_of(car, "AUTO_R1_AWAY")
+        self.assertEqual((frames[0]["name"], bounds(frames[0])), ("AwayA", (108, 72, 148, 109)))
+        self.assertEqual(len(filmstrip_group(frames, 0)), 5)
 
     def test_the_downloaded_toys_use_the_caseable_classes_or_set_the_flag_themselves(self):
         self.same([(0x696d20, "mov byte ptr [eax + 0x3dcd], 1"), (0x697450, "mov byte ptr [eax + 0x3dcd], 1"),

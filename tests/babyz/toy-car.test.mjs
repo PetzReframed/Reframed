@@ -242,17 +242,31 @@ test("a car in a hidden room keeps still", () => {
 });
 
 // A Playroom page with a closet's car, whose record a reload reads, bound by the movable toy module and then driven.
-function loadedCar(floors = Array(16).fill(100)) {
-  const listeners = {}, records = new Map(), handlers = {}, pointers = {};
+const carKey = "babyz:Playroom:toy:playroom-toy-car-closet-1";
+function loadedCar(floors = Array(16).fill(100), records = new Map()) {
+  const listeners = {}, pointers = {};
   const on = registry => (type, fn) => { (registry[type] ??= []).push(fn); };
   const send = registry => event => {
     for (const fn of registry[event.type] ?? []) fn(event);
     return true;
   };
   const doc = {addEventListener: on(listeners), dispatchEvent: send(listeners)};
-  const surface = {dataset: {floorCell: "64", roomFloors: floors.join(","),
-                             roomMaterials: Array(12).fill("d".repeat(16)).join(",")}};
-  const scene = {dataset: {}, addEventListener: on(handlers), dispatchEvent: send(handlers), querySelectorAll: () => []};
+  function room(name, heights) {
+    const handlers = {}, sounds = [];
+    const surface = {dataset: {floorCell: "64", roomFloors: heights.join(","),
+                               roomMaterials: Array(12).fill("d".repeat(16)).join(",")}};
+    return {
+      dataset: {room: name}, sounds, addEventListener: on(handlers), querySelectorAll: () => [],
+      removeEventListener(type, fn) { handlers[type] = handlers[type].filter(listener => listener !== fn); },
+      append(view) { view.parentElement = this; },
+      querySelector(selector) { return selector === "[data-room-floors]" ? surface : null; },
+      dispatchEvent(event) {
+        if (event.type.startsWith("babyz-toy-car-")) sounds.push(event.type);
+        return send(handlers)(event);
+      },
+    };
+  }
+  const scene = room("Playroom", floors), family = room("Family Room", Array(16).fill(240));
   const element = attributes => ({attributes, getAttribute: key => attributes[key] ?? null,
                                   setAttribute: (key, value) => { attributes[key] = String(value); },
                                   removeAttribute: key => { delete attributes[key]; }});
@@ -262,11 +276,18 @@ function loadedCar(floors = Array(16).fill(100)) {
     return {name, ...element({"data-toy-frame": group, x: String(x), y: String(x), width: String(size),
                                height: String(size), ...(group === "RestingSW" && !index ? {} : {display: "none"})})};
   }));
-  const events = [];
   const car = {
     ...element({transform: "translate(450 300)"}), id: "playroom-toy-car-closet-1",
-    dataset: {toyKind: "toy-car", room: "Playroom"}, ownerDocument: doc, closest: () => scene,
-    addEventListener: on(pointers), dispatchEvent: event => events.push(event.type), setPointerCapture() {},
+    dataset: {toyKind: "toy-car", room: "Playroom"}, ownerDocument: doc, closest: () => car.ownerSVGElement.parentElement,
+    addEventListener: on(pointers), setPointerCapture() {},
+    dispatchEvent(event) {
+      send(pointers)(event);
+      if (event.bubbles) {
+        car.ownerSVGElement.parentElement.dispatchEvent(event);
+        doc.dispatchEvent(event);
+      }
+      return !event.defaultPrevented;
+    },
     querySelectorAll(selector) {
       const [, group] = /^\[data-toy-frame="(.*)"\]$/.exec(selector);
       return frames.filter(({attributes}) => attributes["data-toy-frame"] === group);
@@ -274,10 +295,24 @@ function loadedCar(floors = Array(16).fill(100)) {
   };
   car.ownerSVGElement = {...element({}), viewBox: {baseVal: {width: 1024, height: 768}},
                          getScreenCTM: () => ({inverse() {}}), createSVGPoint: () => ({matrixTransform() { return this; }})};
-  scene.querySelector = selector => selector === "[data-room-floors]" ? surface
-    : selector.includes('data-toy-kind="toy-car"') ? car : null;
-  records.set("babyz:Playroom:toy:playroom-toy-car-closet-1",
-              JSON.stringify({rect: [302, 202, 378, 278], friction: 31, elasticity: 30, size: 40, heading: 3, beep: 4}));
+  scene.append(car.ownerSVGElement);
+  const chest = {dataset: {ready: ""}}, away = element({width: "40", height: "37"});
+  doc.getElementById = id => id === "babyz-chest" ? chest : id === "chest-picture-toy-car" ? {firstElementChild: away} : null;
+  doc.querySelectorAll = selector => selector === "section.house-room" ? [scene, family].map(room => ({
+    dataset: room.dataset, querySelector: () => room,
+  })) : [];
+  doc.addEventListener("babyz-chest-drop", ({detail}) => {
+    if (detail.point[1] < 500) return;
+    assert.equal(detail.frame, away);
+    detail.slot = 2;
+  });
+  doc.addEventListener("babyz-chest-restore", ({detail}) => {
+    assert.equal(detail.frame, away);
+    detail.accepted = true;
+  });
+  if (!records.has(carKey)) records.set(carKey, JSON.stringify({
+    rect: [302, 202, 378, 278], friction: 31, elasticity: 30, size: 40, heading: 3, beep: 4,
+  }));
   const timers = new Set();
   let pagehide = null;
   const clock = {
@@ -292,7 +327,8 @@ function loadedCar(floors = Array(16).fill(100)) {
   bindToyCars(doc);
   const shown = () => frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name);
   assert.deepEqual(shown(), ["RestingNE 0"]);
-  assert.equal(car.getAttribute("transform"), "translate(300 200)");
+  const {rect} = JSON.parse(records.get(carKey));
+  assert.equal(car.getAttribute("transform"), `translate(${rect[0] - 2} ${rect[1] - 2})`);
   assert.equal(car.dataset.toySize, "40");
   const update = () => {
     for (const fn of [...timers]) {
@@ -306,8 +342,81 @@ function loadedCar(floors = Array(16).fill(100)) {
     send(pointers)({...hand, type: "pointerdown", clientX: 428 - dx});
     send(pointers)({...hand, type: "pointerup", clientX: 428});
   };
-  return {car, scene, update, shown, events, pagehide, records, release};
+  function take(target) {
+    const pointer = {pointerId: 2, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 31,
+                     clientX: 428, clientY: 290};
+    const detail = {pointer, scene: target};
+    car.dispatchEvent(new CustomEvent("babyz-chest-take", {detail}));
+    assert.equal(detail.taken, true);
+    assert.equal(car.ownerSVGElement.parentElement, target);
+    send(pointers)({...pointer, type: "pointerup"});
+  }
+  return {car, scene, family, doc, update, shown, events: scene.sounds, pagehide, records, release, take};
 }
+
+test("a car stays quiet in the chest and drives against its new room's horizon after a touch transfer", () => {
+  const first = loadedCar();
+  first.release(500);
+  const saved = () => JSON.parse(first.records.get(carKey));
+  assert.equal(saved().chest, 2);
+  assert.equal(first.car.ownerSVGElement.getAttribute("display"), "none");
+  const next = loadedCar(undefined, first.records);
+  assert.equal(next.car.dataset.chestSlot, "2");
+  const key = Object.assign(new Event("keydown", {cancelable: true}), {key: "ArrowUp"});
+  next.doc.dispatchEvent(key);
+  assert.equal(key.defaultPrevented, false);
+  next.update();
+  next.update();
+  assert.deepEqual(next.shown(), ["RestingNE 0"]);
+  assert.deepEqual(next.events, []);
+  next.doc.dispatchEvent({type: "keyup", key: "ArrowUp"});
+
+  const bumps = [], turns = [];
+  next.scene.addEventListener("babyz-toy-bump", () => bumps.push("Playroom"));
+  next.family.addEventListener("babyz-toy-bump", () => bumps.push("Family Room"));
+  next.family.addEventListener("babyz-event-to-all", ({detail}) => {
+    if (detail.event === 19) turns.push(detail.sprite);
+  });
+  next.take(next.family);
+  assert.equal(next.car.dataset.chestSlot, undefined);
+  assert.equal(saved().destination, "Family Room");
+  assert.equal(saved().chest, undefined);
+  next.update();
+  assert.deepEqual(next.shown(), ["DroppedNE 0"]);
+  // After the beep, the NE car heads up and right. Its centre cannot rise above the new floor at 240.
+  for (let i = 0; i < 10; i++) next.update();
+  assert.deepEqual(bumps, ["Family Room", "Family Room"]);
+  assert.equal(next.car.getAttribute("transform"), "translate(301 200)");
+  assert.deepEqual(next.events, ["babyz-toy-car-pickup", "babyz-toy-car-drop", "babyz-toy-car-beep4",
+                                 "babyz-toy-car-start", "babyz-toy-car-crash"]);
+  assert.deepEqual(next.family.sounds, []);
+  assert.equal(turns[0].toy, next.car);
+  next.pagehide();
+  assert.deepEqual(saved(), {rect: [303, 202, 379, 278], friction: 31, elasticity: 30, size: 40,
+                             heading: 3, beep: 4, destination: "Family Room"});
+});
+
+test("a car reloaded in the Family Room can travel back to the Playroom and drive under the arrow keys", () => {
+  const first = loadedCar();
+  first.release(500);
+  first.take(first.family);
+  const next = loadedCar(undefined, first.records);
+  assert.equal(next.car.ownerSVGElement.parentElement, next.family);
+  next.release(500);
+  assert.equal(next.car.dataset.chestSlot, "2");
+  next.take(next.scene);
+  const key = Object.assign(new Event("keydown", {cancelable: true}), {key: "ArrowUp"});
+  next.doc.dispatchEvent(key);
+  assert.equal(key.defaultPrevented, true);
+  // The two drop frames precede the arrow goal, which now drives past the other room's horizon.
+  for (let i = 0; i < 5; i++) next.update();
+  assert.equal(next.car.getAttribute("transform"), "translate(301 199)");
+  next.pagehide();
+  assert.deepEqual([...first.records.keys()], [carKey]);
+  assert.deepEqual(JSON.parse(first.records.get(carKey)), {
+    rect: [303, 201, 379, 277], friction: 31, elasticity: 30, size: 40, heading: 3, beep: 4,
+  });
+});
 
 test("a still car falls through the smooth horizon boundary and the floor contact sounds", () => {
   // At x = 300 the local floor is 240, the room's mean is 170 and the NE frame ends at y + 78.

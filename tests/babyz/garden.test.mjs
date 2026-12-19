@@ -32,12 +32,13 @@ function element(attributes = {}) {
 // takes the events but the can's question to the room's toys. With `baby` the room shows a baby whose frame has one
 // ball of radius 20 at (200, 100): its draw rectangle, its balls plus 5 pixels, is (175, 75)-(225, 125). `ground` are
 // the rectangles a seed sprouts on.
-function garden(sounds, {ground = null, baby = false} = {}) {
+function garden(sounds, {ground = null, baby = false, chest = null} = {}) {
   const toys = [], heard = {};
   const pose = baby ? element({href: "#entry-reference-3", transform: "translate(200 100)"}) : null;
   const babyFrame = {dataset: {hitBalls: "[[0,0,0,20]]"}};
   const doc = new EventTarget();
-  doc.getElementById = id => id === "entry-reference-3" ? babyFrame : toys.find(toy => toy.id === id) ?? null;
+  doc.getElementById = id => id === "entry-reference-3" ? babyFrame : id === "babyz-chest" ? chest :
+    toys.find(toy => toy.id === id) ?? null;
   const surface = {dataset: {floorCell: "64", roomFloors: "90,90,90,90", roomMaterials: "dddd,ddd1,dddd,dddd"}};
   const scene = {
     dataset: ground ? {seedGround: ground} : {},
@@ -45,6 +46,8 @@ function garden(sounds, {ground = null, baby = false} = {}) {
     querySelector(selector) {
       if (selector === "[data-room-floors]") return surface;
       if (selector === "#room-entry-pose") return pose;
+      if (selector === "#babyz-chest") return chest;
+      if (selector === ":scope > svg.entry-centers") return {style: {zIndex: "9"}};
       const [, kind] = /^\.movable-toy \[data-toy-kind="([\w-]+)"\]$/.exec(selector) ?? [];
       return toys.find(toy => toy.dataset.toyKind === kind) ?? null;
     },
@@ -210,6 +213,47 @@ test("the Watering Can pours while the hand holds it over the baby, and ends its
   assert.deepEqual([shown(can), idle()], [["RestingA 0"], true]);
   assert.deepEqual(JSON.parse(records.get("babyz:Back Yard:toy:back-yard-watering-can")),
                    {rect: [167, 80, 203, 116], friction: 28, elasticity: 15});
+});
+
+test("the chest starts a pour on its own and a hidden chest does not", () => {
+  const chest = {...element(), dataset: {drawRect: "100,100,136,136"}};
+  const sounds = [], page = garden(sounds, {chest});
+  const {clock, advance} = clockWith(new Map(), () => 0);
+  const can = page.add("back-yard-watering-can", "watering-can", CAN);
+  bindNurseryToy(can, clock);
+  chest.setAttribute("display", "none");
+  press(can, 220, 180);
+  advance();
+  assert.deepEqual(shown(can), ["GrabbedA 0"]);
+  chest.removeAttribute("display");
+  advance();
+  assert.deepEqual(shown(can), ["PourA 0"]);
+  assert.equal(sounds.at(-1), "babyz-watering-can-pour");
+});
+
+test("a chest in front can shield the baby from a tickle while the water continues", () => {
+  // The baby covers (175, 75) to (225, 125). Cover just one pixel in both directions.
+  const chest = {...element(), dataset: {drawRect: "224,124,390,245"}, style: {zIndex: "10"}};
+  const sounds = [], page = garden(sounds, {baby: true, chest});
+  const {clock, advance} = clockWith(new Map(), () => 0);
+  const can = page.add("back-yard-watering-can", "watering-can", CAN);
+  bindNurseryToy(can, clock);
+  const hits = [];
+  page.scene.addEventListener("babyz-toy-pour", ({detail}) => hits.push(detail.under.includes(null)));
+  press(can, 295, 170);
+  advance();
+  advance();
+  advance();
+  assert.deepEqual(shown(can), ["PourB 0"]);
+  chest.style.zIndex = "8";
+  advance();
+  chest.style.zIndex = "10";
+  chest.dataset.drawRect = "225,75,390,245";
+  advance();
+  chest.dataset.drawRect = "175,125,390,245";
+  advance();
+  assert.deepEqual(hits, [true, false, false, true, true, true]);
+  assert.deepEqual(sounds, ["babyz-watering-can-pickup", "babyz-watering-can-pour"]);
 });
 
 test("the Watering Can pours over a toy of the room that its water overlaps, edges apart", () => {

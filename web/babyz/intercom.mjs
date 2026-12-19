@@ -2083,6 +2083,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // frame to come and none pushed, the pour ends: PourC, and foley type 6, the last of the water, once the loop has
   // stopped. The sprites the page asks are the baby the room shows and the toys the hand can carry.
   let pouring = false, pourTimer = null, pourQueue = [];
+  function behindChest([l, t, r, b], [left, top, right, bottom]) {
+    // GetIsBehind follows the actual drawing order. The chest must leave less than
+    // 50 pixels uncovered on both axes to block the tickle (0x6aad76-0x6ab04e).
+    const babyView = scene.querySelector(":scope > svg.entry-centers");
+    if (!(Number(chest.style.zIndex) > Number(babyView?.style.zIndex))) return false;
+    const w = Math.min(r, right) - Math.max(l, left), h = Math.min(b, bottom) - Math.max(t, top);
+    const overlap = w > 0 && h > 0;
+    return r - l - (overlap ? w : 0) < 50 && b - t - (overlap ? h : 0) < 50;
+  }
   function endPour() {
     if (!pouring) return;
     pouring = false;
@@ -2094,15 +2103,20 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const [left, top, right, bottom] = drawRect();
     const rect = [left, top + Math.trunc((bottom - top) / 2), left + Math.trunc((right - left) / (pouring ? 2 : 4)),
                   bottom];
-    const under = [], baby = babyRect();
-    if (baby && baby[0] < rect[2] && baby[1] < rect[3] && rect[0] < baby[2] && rect[1] < baby[3]) under.push(null);
+    const reaches = box => box && box[0] < rect[2] && box[1] < rect[3] && rect[0] < box[2] && rect[1] < box[3];
+    const cover = chest?.dataset?.drawRect && scene.querySelector("#babyz-chest") === chest &&
+      chest.getAttribute("display") !== "none" && chest.dataset.drawRect.split(",").map(Number);
+    const under = [], baby = babyRect(), wet = reaches(baby);
+    if (reaches(cover)) under.push(chest);
+    // The coverage test comes after the can decides to keep pouring.
+    if (wet && !(pouring && cover && behindChest(baby, cover))) under.push(null);
     toy.dispatchEvent(new CustomEvent("babyz-toy-pour", {bubbles: true, detail: {toy, rect, under}}));
     if (under.length && !pouring) {
       pourQueue.push(...frames("PourA"));
       pouring = true;
       toySound(kind + "-pour");
       if (scene !== home) scene.dispatchEvent(new CustomEvent("babyz-water-flow", {detail: true}));
-    } else if (under.length && !pourQueue.length) pourQueue.push(...frames("PourB"));
+    } else if ((wet || under.length) && !pourQueue.length) pourQueue.push(...frames("PourB"));
     if (!pourQueue.length && pouring) {
       pourQueue.push(...frames("PourC"));
       endPour();
@@ -2854,8 +2868,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     });
   }
   // A Red Toy Car that drives into a toy of its room asks for the toy's draw rectangle (Red Toy Car RVA 0x2f7b-0x2fb7,
-  // babyz/toys.md#the-red-toy-car), and may push it. A room that carries the car holds its closet's model.
-  if (caseable || scene.querySelector('.movable-toy [data-toy-kind="toy-car"]')) {
+  // babyz/toys.md#the-red-toy-car), and may push it. With a travelling chest any room can receive a car.
+  if (chest || scene.querySelector('.movable-toy [data-toy-kind="toy-car"]')) {
     inRoom("babyz-toy-bump", event => {
       const {toy: other, rect: [l, t, r, b], hits} = event.detail;
       if (other === toy || away || svg.getAttribute("display") === "none") return;
@@ -3098,7 +3112,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // on the house page another room's copy of this one may bind the car first, so each module asks for the other.
   if (car) {
     const body = {
-      clock, toy, scene, beep, room: [width, height], frames, bounds: frameBounds, show, translation, place,
+      clock, toy, beep, room: [width, height], frames, bounds: frameBounds, show, translation, place,
+      // A bump asks the room the car now drives in. Its recordings stay with the room that supplied it.
+      get scene() { return scene; },
       savePosition, draw, babyRect, current: () => current, heading: () => heading,
       face: next => {
         face(next);
@@ -3115,7 +3131,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // DownloadArea::GetHorizonAt answers the floor's horizon in the column of a point inside the room (VA 0x416420).
       horizonAt: x => horizons?.length > 0 && cell > 0
         ? horizons[Math.min(horizons.length - 1, Math.floor(Math.max(0, Math.min(width - 1, x)) / cell))] : 0,
-      dispatch: name => toy.dispatchEvent(new Event("babyz-" + kind + "-" + name, {bubbles: true})),
+      dispatch: name => toySound(kind + "-" + name),
       attach: hooks => {
         driver = hooks;
       },
