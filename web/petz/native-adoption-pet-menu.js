@@ -6,30 +6,56 @@ import {translateNativeShellLabel} from './native-shell-labels.js';
 import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
 import {nativePigsBunniesSkip} from './native-pigs-bunnies.js';
-// Browser-only choice; original breed command IDs stay 3000 + descriptor row.
+import {PETZ_SPECIES,PETZ_ENGINE_TYPES} from './species.js';
+// Browser-only choices. 0xef02 is the Alley Cat variant. Original breed commands stay 3000 + descriptor row.
 export const NATIVE_ADOPTION_RANDOM_COMMAND=0xef01;
+const RANDOM_SPECIES=0xef03;
+export const adoptionRandomSpecies=command=>PETZ_SPECIES[command-RANDOM_SPECIES];
 export function nativeAdoptionEligibleBreedCount(world){
  const skip=nativePigsBunniesSkip(world,world.getShlGlobals().field278);
  return Math.max(0,(world.global66a59c|0)-skip);
 }
+function breedInfo(world,index){
+ const rows=world.global66a598;
+ return (Array.isArray(rows)?rows:nativeLoadInfoRows(rows))[index];
+}
 function breedFile(world,index){
- const rows=world.global66a598,bytes=(Array.isArray(rows)?rows:nativeLoadInfoRows(rows))[index].field202;
+ const bytes=breedInfo(world,index).field202;
  const path=typeof bytes==='string'?bytes:String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
  return path.split(/[\\/]/).pop();
+}
+function breedSpecies(world,index){
+ const row=breedInfo(world,index);
+ // A pig uses the dog engine and a bunny the cat engine. LoadInfo's special breed flag distinguishes them.
+ const species=PETZ_SPECIES.find(s=>PETZ_ENGINE_TYPES[s.engine]===row.field310&&Boolean(s.breed)===Boolean(row.field314&8));
+ if(species)return species;
+ const file=breedFile(world,index).toLowerCase();
+ return PETZ_SPECIES.find(s=>file.endsWith(s.extension));
+}
+export function adoptionSpeciesRows(world,species){
+ const count=nativeAdoptionEligibleBreedCount(world),indices=[];
+ for(let i=0;i<count;i++)if(!world.nativeContentSwitch?.breedOff(i)&&breedSpecies(world,i)===species)indices.push(i);
+ return indices;
 }
 
 // Only the Adoption Center has the Random command. The Case uses the same
 // numeric range for individual pets and must never group their names.
 export function adoptionMenuRows(world,rows){
  if(rows[0]?.id!==NATIVE_ADOPTION_RANDOM_COMMAND)return rows;
- const groups=new Map(),result=[rows[0]];
+ const sections=new Map(),groups=new Map(),result=[rows[0]];
  for(const row of rows.slice(1)){
-  const file=breedFile(world,row.id-3000),key=file.slice(-4).toLowerCase()+'|'+row.text.toLowerCase();
+  const index=row.id-3000,species=breedSpecies(world,index),file=breedFile(world,index),key=species.key+'|'+row.text.toLowerCase();
+  let section=sections.get(species);
+  if(!section){
+   const random={...rows[0],id:RANDOM_SPECIES+PETZ_SPECIES.indexOf(species)};
+   section={species:species.key,text:species.folder,uncheckedBitmap:row.uncheckedBitmap,state:0,type:0,children:[random]};
+   sections.set(species,section);result.push(section);
+  }
   let group=groups.get(key);
-  if(!group){group={...row,children:[]};groups.set(key,group);result.push(group);}
+  if(!group){group={...row,children:[]};groups.set(key,group);section.children.push(group);}
   const variants=adoptionVariants.filter(v=>v.file.toLowerCase()===file.toLowerCase());
-  group.children.push({id:row.id,text:variants.length?'Original':file,state:row.state});
-  for(const v of variants)group.children.push({id:v.command,text:v.label,state:row.state});
+  group.children.push({id:row.id,text:variants.length?'Original':file,state:row.state,plain:true});
+  for(const v of variants)group.children.push({id:v.command,text:v.label,state:row.state,plain:true});
  }
  for(const group of groups.values())if(group.children.length===1)group.children=null;
  return result;

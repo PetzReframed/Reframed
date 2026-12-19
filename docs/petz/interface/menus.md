@@ -1072,7 +1072,9 @@ from Petz 5.exe (WinMenu `406b00`, `406db0`, `407540`), in the same Windows
   port's [Random row](../pets/adoption.md#adoption-breed-list), which the
   original list does not have (`406b00` and `406db0` would give its command,
   `0xef01`, neither a size nor a drawing): a plain 18-pixel text row with
-  neither icon nor picture.
+  neither icon nor picture. The [species menus](../pets/adoption.md#adoption-breed-list)
+  use the same row for their own Random choice. Each species heading shows its
+  silhouette and an arrow. Only the breed rows expand to show a preview.
 - Menus scale with the game area and stay sharp: icons and pictures use
   nearest-neighbour scaling; text and frames are drawn by the browser. The
   frame, separators and submenu arrow are drawn by Windows in the original, so
@@ -1196,6 +1198,10 @@ own window procedure, not the menu rules:
 - The Pick A Pet builders (`412e50`, `4dddc0`, `4e3420`) insert string rows only,
   so the original's Enter on a separator (a `WM_COMMAND` with the separator's id)
   never arises.
+
+In the Adoption Center, Right, Enter or Space on a species or a breed with
+variants opens its submenu. The first choice is highlighted. Left or Escape
+returns to the previous menu. Alt closes all levels.
 
 **Shared behaviour.**
 

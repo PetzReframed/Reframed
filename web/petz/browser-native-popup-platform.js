@@ -38,7 +38,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  // https://learn.microsoft.com/en-us/windows/win32/menurc/wm-menuselect
  const highlighted=(element,index,mouse)=>{const entry=active;
   if(!entry||entry.closing||entry.checks)return;
-  if(!entry.track){if(element===entry.panel&&entry.rows[index]?.children)entry.openChoices(index);return;}
+  if(!entry.track){if(mouse)entry.openChoices(element,index);return;}
   const r=look.state(element)?.rows[index],m=r&&r.kind!=='separator'?entry.meta.get(r.el):null;if(!m)return;
   const flags=0x80|(mouse?0x8000:0)|(m.row.state&0xb)|(m.row.type&0x104)|(m.row.children?0x10:0);send(entry.hwnd,0x11f,((flags&0xffff)<<16)|((m.row.children?m.index:m.row.id)&0xffff),entry.handles.get(element));};
  const look=createBrowserNativePopupLook({doc,readBitmap,readPetPortraitCoverage,pendingPetPortraitCoverage:world.pendingPetPortraitCoverage,runawayBitmap:()=>world.global658868?.field14??null,selected:highlighted});
@@ -59,13 +59,12 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  function hold(panel){panel.tabIndex=-1;panel.focus({preventScroll:true});}
  // The access key: the character after the first single & (&& is a literal &).
  function mnemonic(text){for(let i=0;i<text.length-1;i++)if(text[i]==='&'){if(text[i+1]!=='&')return text[i+1].toUpperCase();i++;}return null;}
- function finish(index=-1,choice=null){
+ function finish(row=null){
   if(!active||active.closing)return;const entry=active;
-  if(entry.track)return finishTrack(entry,typeof index==='object'?index:null);
-  const row=choice??entry.rows[index];
-  if(index>=0&&(!row||row.state&3||row.type&0x800||row.children))return;
+  if(entry.track)return finishTrack(entry,row);
+  if(row&&(row.state&3||row.type&0x800||row.children))return;
   entry.closing=true;look.closeSubmenu(entry.panel);entry.panel.remove();doc.removeEventListener('pointerdown',entry.outside,true);doc.removeEventListener('keydown',entry.key,true);
-  endCustom(entry.hwnd,index>=0?row:null);
+  endCustom(entry.hwnd,row);
  }
  function endCustom(hwnd,row){
   world.getShlGlobals().flag554=0;
@@ -111,6 +110,11 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   }
   return button;
  }
+ function current(panel){
+  let level=panel,parent=null;
+  while(look.state(level).sub){parent=level;level=look.state(level).sub;}
+  return{level,parent};
+ }
  function show(menu,flags,x,y,reserved,hwnd,rect){
   if(flags!==0||reserved!==0||rect!==0)throw Error('Browser native popup requires recovered zero popup flags.');
   if(active)return 1;
@@ -122,49 +126,51 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   const items=adoptionMenuRows(world,rows);
   world.releaseCapture(); //407d63 releases the previous client capture.
   const panel=panelAt(x,y,'custom');panel.dataset.nativePopup='true';
+  if(items.some(row=>row.species))panel.dataset.nativeAdoptionMenu='true';
   // 407cc0 hooks the thread's keyboard (WH_KEYBOARD 408bb0): every key press goes to
   // the menu window 408510 as WM_KEYDOWN (VK_RETURN as WM_CHAR 0xd) and is taken.
   // VK_ESCAPE and VK_MENU end the menu with no row (+40 = -1); VK_UP/VK_DOWN step +40
   // over every row, wrapping (-1 steps to the last or the first); WM_CHAR 0xd ends it
   // with row +40 unless that row is grayed (MessageBeep(-1), which a browser cannot
   // sound; the menu stays). Any other key is ignored. Nothing is selected at WM_CREATE.
-  // Pick A Pet uses the custom popup's synchronous command delivery even
-  // when a breed opens a second panel. Only a leaf chooses the preview.
-  function openChoices(index){
-   const state=look.state(panel),row=items[index];
+  // Only the leaf of a species or breed submenu chooses the preview.
+  // Each level keeps the original synchronous WM_COMMAND delivery.
+  function fill(level,options){
+   options.forEach((row,index)=>{
+    if(row.type&0x800){level.appendChild(look.separator());return;}
+    const button=rowButton(row);
+    if(row.id!==undefined)button.dataset.commandId=String(row.id);
+    if(row.children){button.setAttribute('aria-haspopup','menu');button.dataset.nativeSubmenu=row.text;}
+    button.addEventListener('click',()=>{
+     if(active?.panel===panel){if(row.children)openChoices(level,index);else finish(row);}
+    });
+    level.appendChild(button);
+   });
+  }
+  function openChoices(level,index){
+   const state=look.state(level),row=state.rows[index]?.source;
    if(!row?.children||row.state&3||active?.panel!==panel)return;
    if(state.subIndex===index)return state.sub;
-   look.select(panel,index);
-   const child=panelAt(0,0,'track');child.dataset.nativeSubmenuPanel='true';
-   for(const choice of row.children){
-    const button=look.row({text:choice.text,state:choice.state});
-    button.dataset.commandId=String(choice.id);
-    button.addEventListener('click',()=>finish(index,choice));child.appendChild(button);
-   }
-   container.appendChild(child);look.cascade(panel,state.rows[index].el,child);look.reveal(child);
+   look.select(level,index);
+   const child=panelAt(0,0,row.species?'custom':'track');child.dataset.nativeSubmenuPanel='true';child.dataset.nativeAdoptionMenu='true';
+   fill(child,row.children);
+   container.appendChild(child);look.cascade(level,state.rows[index].el,child);look.reveal(child);
    return child;
   }
   const outside=e=>{if(!look.contains(panel,e.target))finish();},key=e=>{
-   e.stopPropagation();const name=e.key,state=look.state(panel),level=state.sub??panel,selected=look.state(level).selected;
-   const options=state.sub?items[state.subIndex].children:items;
-   if(state.sub&&(name==='ArrowLeft'||name==='Escape')){e.preventDefault();look.closeSubmenu(panel);look.keySelect(panel,state.selected);}
+   e.stopPropagation();const name=e.key,{level,parent}=current(panel),{selected,rows}=look.state(level),row=rows[selected]?.source;
+   if(parent&&(name==='ArrowLeft'||name==='Escape')){e.preventDefault();look.closeSubmenu(parent);look.keySelect(parent,look.state(parent).selected);}
    else if(name==='Escape'||name==='Alt'){e.preventDefault();finish();}
-   else if(name==='ArrowDown'||name==='ArrowUp'){e.preventDefault();let index=selected+(name==='ArrowDown'?1:-1);if(index<0)index=options.length-1;else if(index>=options.length)index=0;look.keySelect(level,index);}
-   else if((name==='ArrowRight'||name==='Enter'||name===' ')&&options[selected]?.children){
-    e.preventDefault();const child=openChoices(selected);if(child)look.keySelect(child,0);
-   }else if(name==='Enter'||(state.sub&&name===' ')){
+   else if(name==='ArrowDown'||name==='ArrowUp'){e.preventDefault();let index=selected+(name==='ArrowDown'?1:-1);if(index<0)index=rows.length-1;else if(index>=rows.length)index=0;look.keySelect(level,index);}
+   else if((name==='ArrowRight'||name==='Enter'||name===' ')&&row?.children){
+    e.preventDefault();const child=openChoices(level,selected);if(child)look.keySelect(child,0);
+   }else if(name==='Enter'||(parent&&name===' ')){
     e.preventDefault();
-    if(state.sub){if(selected>=0)finish(state.subIndex,options[selected]);}
-    else finish(selected);
+    if(row)finish(row);else if(!parent&&selected<0)finish();
    }else unused(e,name);
   };
-  active={panel,rows:items,hwnd,outside,key,openChoices};
-  items.forEach((row,index)=>{
-   if(row.type&0x800){panel.appendChild(look.separator());return;}
-   const button=rowButton(row);button.dataset.commandId=String(row.id);
-   if(row.children){button.setAttribute('aria-haspopup','menu');button.dataset.nativeSubmenu=row.text;}
-   button.addEventListener('click',()=>row.children?openChoices(index):finish(index));panel.appendChild(button);
-  });
+  active={panel,hwnd,outside,key,openChoices};
+  fill(panel,items);
   doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);container.appendChild(panel);look.layout(panel);look.reveal(panel);hold(panel);return 1;
  }
  function trackPopupMenu(menu,flags,x,y,reserved,hwnd,rect){
@@ -200,7 +206,6 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   // https://learn.microsoft.com/en-us/windows/win32/menurc/about-menus#keyboard-access-to-menus
   // https://learn.microsoft.com/en-us/windows/win32/menurc/wm-menuchar
   const meta=new Map(),handles=new Map([[panel,menu]]),rowsOf=level=>look.state(level).rows;
-  const current=()=>{let level=panel,parent=null;while(look.state(level).sub){parent=level;level=look.state(level).sub;}return{level,parent};};
   const step=(level,from,dir)=>{const items=rowsOf(level),n=items.length;let i=from;for(let k=0;k<n;k++){i=dir>0?(i+1)%n:i<=0?n-1:i-1;if(items[i].kind!=='separator')return i;}return -1;};
   function access(level,from,char){const items=rowsOf(level),n=items.length,found=[];for(let k=1;k<=n;k++){const i=(Math.max(from,-1)+k)%n;if(items[i].kind!=='separator'&&mnemonic(meta.get(items[i].el).row.text)===char.toUpperCase())found.push(i);}return found;}
   function openSubmenu(parent,button){const m=meta.get(button);if(m.disabled||active!==entry)return null;look.select(parent,rowsOf(parent).findIndex(r=>r.el===button));if(active!==entry)return null;send(hwnd,0x117,m.row.children,m.index); /*highlighted (WM_MENUSELECT) before WM_INITMENUPOPUP*/const child=panelAt(0,0,'track');child.dataset.nativeSubmenuPanel='true';handles.set(child,m.row.children);fill(child,resources.menuItems(m.row.children),m.control);container.appendChild(child);look.cascade(parent,button,child);look.reveal(child);return child;}
@@ -211,7 +216,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
    if(m.disabled)finish();else finish(m.row);
   }
   const key=e=>{
-   e.stopPropagation();const name=e.key,{level,parent}=current(),selected=look.state(level).selected;
+   e.stopPropagation();const name=e.key,{level,parent}=current(panel),selected=look.state(level).selected;
    const back=()=>{look.closeSubmenu(parent);look.keySelect(parent,look.state(parent).selected);};
    if(name==='Escape'){e.preventDefault();if(parent)back();else finish();}
    else if(name==='Alt'||name==='F10'){e.preventDefault();finish();}

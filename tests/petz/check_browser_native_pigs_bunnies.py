@@ -21,6 +21,7 @@ empties the Nursery as the original does when a litter comes of age
 Nursery"): the check then expects the Growing Up notice and neither the kits
 nor their mother left out.
 """
+from tests.petz.check_browser_native_adoption_menu import GROUP_RANDOM, adoption_groups, adoption_rows, choose_adoption
 from tests.petz.native_manual_save import save_petz
 import argparse
 import json
@@ -81,10 +82,13 @@ def adopt_one(browser, origin, breed, taken):
         free = native(page, f"R=>{{const s={WORLD}.global66aacc.execution;return[0,1].find(i=>s['field'+(0x3cf0+i*16).toString(16)]===null)??-1;}}")
         assert free >= 0, 'No free Adoption Center slot'
         press_adoption(page, poll, tick, free); poll("()=>document.querySelector('[data-native-popup=true]')!==null")
-        rows = page.evaluate("()=>[...document.querySelectorAll('[data-native-popup] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent])")
+        assert set(adoption_groups(page)) == {'Dogz', 'Catz', 'Pigz', 'Bunnyz'}
+        rows = adoption_rows(page)
         assert len(rows) == 33 and rows[0] == [0xef01, 'Random'] and {'Pig', 'Bunny'} <= {r[1] for r in rows[1:]}, rows
-        command = next(c for c, label in rows if label == breed)
-        page.locator(f'[data-native-popup="true"] [data-command-id="{command}"]').click()
+        # Each special category has one stock breed. Pick one parent explicitly and the other through Random.
+        group = 'Pigz' if breed == 'Pig' else 'Bunnyz'
+        command = GROUP_RANDOM[group] if taken else next(c for c, label in rows if label == breed)
+        choose_adoption(page, command)
         until = time.monotonic() + 120
         while time.monotonic() < until and not native(page, SLOTS)[free]: page.wait_for_timeout(200)
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 30)

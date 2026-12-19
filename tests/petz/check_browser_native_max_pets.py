@@ -17,6 +17,7 @@ Real pointer input except where noted. With --max 4 (default):
 --max 2 checks the original: no arrows, two slots, and after round two only the two new pets
 hold slots.
 Default worker runtime; --runtime main runs the same input on the main thread."""
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from tests.petz.native_manual_save import save_petz
 import argparse, json, threading, time
 from pathlib import Path
@@ -102,8 +103,7 @@ def run(browser, origin, runtime, most, shots):
                     except AssertionError:
                         if attempt == 3: raise AssertionError({'area': area(), 'tick': tick(), 'button': native(page, BUTTON, ['global66aacc', 0x3c60 + free * 16])})
                         wait(20)
-                page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
-                page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
+                choose_adoption(page, 3015)
                 until = time.monotonic() + 120
                 while native(page, "(R,C,G,i)=>R.owners.world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)]===null", free):
                     assert time.monotonic() < until, 'no pet arrived in slot ' + str(free)

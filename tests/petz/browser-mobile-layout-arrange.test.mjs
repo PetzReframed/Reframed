@@ -143,6 +143,22 @@ test('cropped rooms fit colour and Go To menus, including submenus and resize',(
   }finally{layout.dispose();}
  }
 });
+test('a fitted adoption submenu opens beside the species row and leaves it clickable',()=>{
+ for(const [x,expected] of [[30,108],[280,165]]){
+  const p=fakePage({width:390,height:680,touch:false});
+  const root=popupIn(p,{x,y:30,width:74,height:94}),child=popupIn(p,{x:x+30,y:40,width:111,height:303});
+  root.dataset.nativeAdoptionMenu='true';child.dataset={nativeSubmenuPanel:'true',nativeAdoptionMenu:'true'};
+  root.querySelector=()=>({getBoundingClientRect:()=>({left:x+4,right:x+78,top:71})});
+  child.querySelector=()=>null;
+  p.workspace.querySelectorAll=selector=>selector==='[data-native-popup],[data-native-submenu-panel]'?[root,child]:[];
+  const layout=createBrowserMobileLayout({page:p.main,viewport:p.viewport,workspace:p.workspace,
+   extendedRoom:{arrange:()=>({mobile:true,scale:1})}});
+  try{
+   assert.equal(child.getBoundingClientRect().left,expected);
+   assert.equal(child.getBoundingClientRect().top,71);
+  }finally{layout.dispose();}
+ }
+});
 test('desktop page fits popups after worker row layout completes',()=>{
  const p=fakePage({width:1280,height:500,touch:false}),popup=popupIn(p);let notify,ready=false;
  p.viewport.querySelectorAll=selector=>selector==='[role=menubar]'?[{getBoundingClientRect:()=>({top:8,bottom:30,height:22})}]:[];

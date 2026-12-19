@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "tweak",
+      "message": "The Adoption Center’s Pick a Pet menu groups breeds under Dogz, Catz, Pigz and Bunnyz. Choose Random at the top for any available breed, or open a group and choose Random for that species."
+    },
+    {
       "type": "add",
       "message": "Pet Manager can now set one pet’s affinity for another from 0 to 100 and change their relationship to Enemy, Neutral or Buddy. Bring both pets out and check Both Directions to change how they feel about each other."
     },

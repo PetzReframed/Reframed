@@ -95,7 +95,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortrai
  const box=(element,left,top,width,height)=>css(element,{position:'absolute',left:`${left}px`,top:`${top}px`,width:`${width}px`,height:`${height}px`});
  // Drawn after insertion: a worker canvas sends its pixels to the page only once attached.
  function canvas(kind,source,parent,left,top){const c=doc.createElement('canvas');c.width=source.width;c.height=source.height;c.dataset[kind]='true';css(box(c,left,top,source.width,source.height),{pointerEvents:'none',imageRendering:'pixelated'});parent.appendChild(c);c.getContext('2d').putImageData(new ImageData(source.data,source.width,source.height),0,0);return c;}
- function kindOf(row){if(Number.isInteger(row.paintColor))return'paint';if(row.type&0x800)return'separator';if(row.id>=3000&&row.id<=3999)return'pet';if((row.type&0x100)&&row.id>=11000&&row.id<=13999)return'goto';return'text';}
+ function kindOf(row){if(Number.isInteger(row.paintColor))return'paint';if(row.type&0x800)return'separator';if(row.species||(!row.plain&&row.id>=3000&&row.id<=3999))return'pet';if((row.type&0x100)&&row.id>=11000&&row.id<=13999)return'goto';return'text';}
 
  function panel(kind,container,x,y){
   const frame=kind==='custom'?M.customFrame:M.trackFrame,element=doc.createElement('div');element.setAttribute('role','menu');

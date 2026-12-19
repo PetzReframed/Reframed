@@ -244,6 +244,7 @@ tests/petz/native-adoption-pet-icons.test.mjs
 tests/petz/native-adoption-sprite-construction.test.mjs
 tests/petz/native-adoption-starter-toy-construction.test.mjs
 tests/petz/native-alpo-physics-motion.test.mjs
+tests/petz/native-application-case-messages.test.mjs
 tests/petz/native-application-codec-check.test.mjs
 tests/petz/native-application-help.test.mjs
 tests/petz/native-application-intro-sequence.test.mjs

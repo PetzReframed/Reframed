@@ -6,12 +6,15 @@ The Adoption Center and the adoption workflow: preview pets, slot messages, clot
 
 ## Adoption breed list
 
-**Pick a Pet** lists the installed eligible breeds, with a plain **Random**
-row at the top. Random chooses a breed for the selected preview slot using
-the game's random source, then follows the normal breed-selection path. It
-uses the same Pig/Bunny setting and installation restrictions as the named
-breed rows; if no breed is eligible, Random is disabled. Opening or dismissing
-the menu consumes no random choice.
+**Pick a Pet** starts with **Random**, which chooses from all available breeds
+for the selected preview slot. Open **Dogz**, **Catz**, **Pigz** or **Bunnyz**
+to see that species' breeds. The first choice in each group is **Random**
+for that species alone. For example, **Catz > Random** always picks a cat.
+
+Only groups with an available breed appear. All choices respect the installation,
+the Pigz and Bunnyz settings and the breed switches in File Manager. If there
+are no eligible breeds, the main Random row is disabled. Opening or dismissing
+a menu consumes no random choice.
 
 Named breeds retain their original command IDs and 19-pixel rows. Hovering
 a breed shows its picture below its name, as in the original; Random has no

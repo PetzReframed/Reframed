@@ -19,6 +19,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import GROUP_RANDOM, open_adoption_group
 from tests.petz.native_application_context import native, goto_row
 from tests.petz.check_browser_native_goto import built_cat, AREA, SNAPSHOT, BUTTON, arrive
 
@@ -44,8 +45,8 @@ MEASURE = """()=>{const game=document.querySelector('[aria-label="Petz game"]').
 DECODE = """async ([b64,points])=>{const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),image=await createImageBitmap(new Blob([bytes],{type:'image/png'})),c=new OffscreenCanvas(image.width,image.height),g=c.getContext('2d');g.drawImage(image,0,0);
  return points.map(([x,y])=>[...g.getImageData(x,y,1,1).data.slice(0,3)]);}"""
 MENU, HIGHLIGHT, WHITE, SHADOW, DARK = [212, 208, 200], [10, 36, 106], [255, 255, 255], [128, 128, 128], [64, 64, 64]
-# The Adoption Center's Random row (NATIVE_ADOPTION_RANDOM_COMMAND, web/petz/native-adoption-pet-menu.js), as MEASURE reads it.
-RANDOM = str(0xef01)
+# The Dogz menu's Random command, as MEASURE reads it.
+RANDOM = str(GROUP_RANDOM['Dogz'])
 
 
 def screenshot(page, name, shots):
@@ -100,13 +101,11 @@ def verify(out, page):
     sub = panel('goToCustom', 'submenu'); parent = panel('goToCustom', 'track'); prow = next(r for r in parent['rows'] if r['text'] == 'Custom Scenes')
     assert sub['box']['left'] == parent['box']['left'] + 3 + width and sub['box']['top'] == prow['box']['top'] - 3 and prow['highlighted'], (sub['box'], parent['box'], prow['box'])
     checks['goToCustom'] = {'submenu': sub['box'], 'rows': [r['text'] for r in sub['rows']]}
-    # Pick A Pet: 406b00/406db0 rows in the 407cc0 thick-frame window (4 px). The Adoption Center's list starts with
-    # the port's Random row, which the original list (4dddc0) does not have; 406b00 and 406db0 would give a row with
-    # its command (0xef01) neither a size nor a drawing, so Random has no original look to compare. It is a plain
-    # 18-pixel row without species icon or picture (petz/testing/adoption-and-pet-files.md, "Random adoption
-    # choice"); the original rows are compared without it.
+    # Pick A Pet uses the 407cc0 thick frame for both the Case and breed lists. The Dogz
+    # submenu starts with the port's plain Random row before the original 406b00/406db0 rows.
     for state in ('breeds', 'breedsHover', 'casePets', 'casePetsHover'):
-        p = panel(state, 'custom'); random = [r for r in p['rows'] if r['id'] == RANDOM]; rows = [r for r in p['rows'] if r['id'] != RANDOM]; width = rows[0]['box']['width']
+        p = panel(state, 'submenu' if state.startswith('breeds') else 'custom')
+        random = [r for r in p['rows'] if r['id'] == RANDOM]; rows = [r for r in p['rows'] if r['id'] != RANDOM]; width = rows[0]['box']['width']
         assert p['box']['width'] == width + 8 and p['box']['height'] == sum(r['box']['height'] for r in p['rows']) + 8, (state, p['box'])
         if state.startswith('breeds'):
             assert len(random) == 1 and p['rows'][0] is random[0], (state, p['rows'][0])
@@ -121,7 +120,7 @@ def verify(out, page):
                 assert r['box']['height'] == 19 + r['picture']['height'] and r['picture']['top'] - r['box']['top'] == 19 and r['picture']['left'] - r['box']['left'] == max(0, (width - r['picture']['width']) // 2), (state, r)
             else: assert r['box']['height'] == 19 and not r['picture'], (state, r)
         checks[state] = {'rows': len(p['rows']), 'width': p['box']['width'], 'height': p['box']['height'], 'picture': next((r['picture'] for r in rows if r['picture']), None)}
-    p = panel('breedsHover', 'custom'); hi = next(r for r in p['rows'] if r['highlighted']); lo = next(r for r in p['rows'] if not r['highlighted'] and r['id'] != RANDOM)
+    p = panel('breedsHover', 'submenu'); hi = next(r for r in p['rows'] if r['highlighted']); lo = next(r for r in p['rows'] if not r['highlighted'] and r['id'] != RANDOM)
     assert hi['id'] == '3001' and hi['picture'], hi
     c = colours('breedsHover', {**frame_points(p, 4), 'highlight': (hi['box']['left'] + hi['box']['width'] - 2, hi['box']['top'] + 2), 'pictureMargin': (hi['box']['left'] + 1, hi['box']['top'] + 19 + 2), 'menu': (lo['box']['left'] + lo['box']['width'] - 2, lo['box']['top'] + 2)})
     assert c == {'outerTopLeft': MENU, 'outerBottomRight': DARK, 'innerTopLeft': WHITE, 'innerBottomRight': SHADOW, 'padding': MENU, 'highlight': HIGHLIGHT, 'pictureMargin': HIGHLIGHT, 'menu': MENU}, c
@@ -235,10 +234,13 @@ def run(browser, origin, runtime, prefix, capture_only=False):
         slot = native(page, ADOPTION_SLOT); assert slot >= 0
         press(page, poll, tick, 'global66aacc', 0x3c60 + slot * 16)
         poll(SHOWN, '[data-native-popup="true"]')
-        page.mouse.move(2, 2); page.wait_for_timeout(200)
+        open_adoption_group(page, 'Dogz')
+        page.wait_for_timeout(200)
         out['shots']['breeds'] = screenshot(page, f'{prefix}breeds.png', pngs); out['measure']['breeds'] = page.evaluate(MEASURE); out['png']['breeds'] = pngs[f'{prefix}breeds.png']
-        hover_row(page, '[data-native-popup="true"] [data-command-id="3001"]')
+        hover_row(page, '[data-native-submenu-panel] [data-command-id="3001"]')
         out['shots']['breedsHover'] = screenshot(page, f'{prefix}breeds-hover.png', pngs); out['measure']['breedsHover'] = page.evaluate(MEASURE); out['png']['breedsHover'] = pngs[f'{prefix}breeds-hover.png']
+        page.keyboard.press('Escape')
+        poll("()=>document.querySelector('[data-native-submenu-panel]')===null")
         page.keyboard.press('Escape'); poll("()=>document.querySelector('[data-native-popup=true]')===null")
         out['checks'] = None if capture_only else verify(out, page)
         assert not errors, errors

@@ -10,6 +10,7 @@ ROOT=Path(__file__).resolve().parents[2];sys.path.insert(0,str(ROOT))
 from playwright.sync_api import sync_playwright
 from server.shared.server import handler_for,PetzHTTPServer
 from server.petz.import_assets import load_project_assets
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_snow_decoration import close_observed
 from tests.petz.check_browser_native_pig_environment import strict_close
@@ -55,8 +56,7 @@ def adopt(page,poll,tick,name):
   except AssertionError:
    if attempt==3:raise
    wait(20)
- page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
- page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
+ choose_adoption(page, 3015)
  wait_native(page,SLOT_TAKEN,free);wait(40);help_boxes();press_adoption(page,poll,tick,2)
  until=time.monotonic()+180;named=0
  while native(page,AREA)!='Family Room':

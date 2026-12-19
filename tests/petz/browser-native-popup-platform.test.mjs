@@ -170,29 +170,52 @@ function adoptionPopup(){
  api.hostServices.showNativeBrowserPopup407cc0({},'menu',0,980,20,0,'window',0);
  return {...f,panel:container.children[0],key:key=>doc.events.keydown({key,preventDefault(){},stopPropagation(){}})};
 }
-test('Pick A Pet opens variant choices on hover and click and keeps the Case and single breeds direct',()=>{
+const labels=panel=>panel.children.map(b=>b.textContent);
+test('Adoption keeps Random first in the menu and each available species, with separate commands',()=>{
+ for(const [index,command] of [[0,0xef01],[1,0xef03],[2,0xef04]]){
+  const f=adoptionPopup();
+  assert.deepEqual(labels(f.panel),['Random','Catz','Dogz']);
+  if(index){
+   const heading=f.panel.children[index];
+   assert.equal(heading.dataset.commandId,undefined);
+   heading.events.pointerenter();
+   assert.deepEqual(labels(f.container.children[1]),index===1?['Random','Alley Cat','Calico','Tabby']:['Random','Calico']);
+   assert.equal(f.events.length,0);
+  }
+  f.container.children.at(-1).children[0].events.click();
+  assert.deepEqual(f.events,[['window',0x111,command,0]]);
+ }
+});
+test('Adoption opens variants inside a species and keeps breed file commands distinct',()=>{
  const f=adoptionPopup(),p=f.panel;
- assert.deepEqual(p.children.map(b=>b.textContent),['Random','Alley Cat','Calico','Calico','Tabby']);
  p.children[1].events.pointerenter();
- const side=f.container.children[1];
- assert.deepEqual(side.children.map(b=>b.textContent),['Original','Mostly Flealess']);
- assert.ok(parseFloat(side.style.left)<parseFloat(p.style.left));
+ const breeds=f.container.children[1];
+ assert.ok(parseFloat(breeds.style.left)<parseFloat(p.style.left));
+ assert.equal(breeds.children[1].style.height,'19px');
+ breeds.children[1].events.pointerenter();
+ const side=f.container.children[2];
+ assert.deepEqual(labels(side),['Original','Mostly Flealess']);
+ assert.equal(side.children[0].style.height,'18px');
  f.doc.events.pointerdown({target:side.children[1]});assert.equal(f.events.length,0);
  side.children[1].events.click();assert.deepEqual(f.events,[['window',0x111,0xef02,0]]);
- const g=adoptionPopup();g.panel.children[1].events.click();g.container.children[1].children[0].events.click();
- assert.deepEqual(g.events,[['window',0x111,3000,0]]);
- const h=adoptionPopup();h.panel.children[2].events.click();
- assert.deepEqual(h.container.children[1].children.map(b=>b.textContent),['Calico.cat','Extra.cat']);
- h.container.children[1].children[1].events.click();assert.deepEqual(h.events,[['window',0x111,3002,0]]);
- const single=adoptionPopup();single.panel.children[3].events.click();assert.deepEqual(single.events,[['window',0x111,3003,0]]);
+ const g=adoptionPopup();g.panel.children[1].events.click();g.container.children[1].children[1].events.click();
+ g.container.children[2].children[0].events.click();assert.deepEqual(g.events,[['window',0x111,3000,0]]);
+ const h=adoptionPopup();h.panel.children[1].events.click();h.container.children[1].children[2].events.click();
+ assert.deepEqual(labels(h.container.children[2]),['Calico.cat','Extra.cat']);
+ h.container.children[2].children[1].events.click();assert.deepEqual(h.events,[['window',0x111,3002,0]]);
+ const single=adoptionPopup();single.panel.children[2].events.click();single.container.children[1].children[1].events.click();
+ assert.deepEqual(single.events,[['window',0x111,3003,0]]);
 });
-test('breed submenu arrows, Escape and Enter follow the highlighted panel',()=>{
+test('Adoption keyboard navigation returns one level at a time and selects the highlighted leaf',()=>{
  const f=adoptionPopup();
- for(const key of ['ArrowDown','ArrowDown','ArrowRight','Escape'])f.key(key);
- assert.equal(f.container.children.length,1);assert.equal(f.events.length,0);
- for(const key of ['Enter','ArrowDown','Enter'])f.key(key);
+ for(const key of ['ArrowDown','ArrowDown','ArrowRight','ArrowDown','ArrowRight','Escape'])f.key(key);
+ assert.equal(f.container.children.length,2);assert.equal(f.events.length,0);
+ f.key('ArrowLeft');assert.equal(f.container.children.length,1);
+ for(const key of ['Enter','ArrowDown','Enter','ArrowDown','Enter'])f.key(key);
  assert.deepEqual(f.events,[['window',0x111,0xef02,0]]);
- const g=adoptionPopup();g.panel.children[1].events.pointerenter();g.panel.children[2].events.pointerenter();
- assert.equal(g.container.children.length,2);g.doc.events.pointerdown({target:{}});
+ const g=adoptionPopup();g.panel.children[1].events.pointerenter();g.container.children[1].children[1].events.pointerenter();
+ g.panel.children[2].events.pointerenter();
+ assert.equal(g.container.children.length,2);assert.deepEqual(labels(g.container.children[1]),['Random','Calico']);
+ g.doc.events.pointerdown({target:{}});
  assert.deepEqual(g.events,[['window',0x861,0x84a50000,0]]);
 });
