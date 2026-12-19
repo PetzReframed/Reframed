@@ -416,8 +416,8 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // BabyGoalEat (7) checks comfort before it rules out these sprites (0x544587).
   passesComfort();
   // BabyGoalPictureBook (20) and BabyGoalPlayBlocks (21) refuse a prop or a fixture as well (0x547d44-0x547d78,
-  // 0x5482ac-0x5482f5), ask AmIOKToDoStuff (0x547da1, 0x548327) and refuse the page's sprites, none of which is of toy
-  // type 39 or 6 (0x547e56, 0x548506).
+  // 0x5482ac-0x5482f5) and ask AmIOKToDoStuff (0x547da1, 0x548327). The page leaves out the reading plan
+  // of goal 20 for toy type 39. Goal 21 needs a block of type 6 (0x548506).
   if (!prop) {
     ok();
     if (ok()) passesComfort();  // Goal 21 checks comfort after AmIOKToDoStuff (0x548383).
@@ -435,7 +435,8 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
       : {name: "playMusic", weight: 117, priority: 25, sprite});
   }
   // BabyGoalPlayWithSprite (23) refuses a sprite whose adjective 34 is above 0 before any draw (0x549f1c-0x549f38), and
-  // a crying baby that it fails to comfort (0x549fb6). It then rules out a failed test of AmIOKToDoStuff (0x54a191),
+  // a crying baby that it fails to comfort (0x549fb6). It then rules out a picture book (0x549ffa),
+  // a failed test of AmIOKToDoStuff (0x54a191),
   // a prop or fixture (0x54a1f7-0x54a22a) and a sprite in a strong container (IsSpriteInStrongContainer1, slot +0x464,
   // 0x54a3b5). That routine answers yes for a sprite that the hand cannot take (GetGrabable, slot +0x294) and whose
   // GetNonGrabbableFlyingSprite, slot +0x338, answers no (0x5d66ce-0x5d66f2, 0x5d6868). Bubbles and bunnies answer no
@@ -447,7 +448,8 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // room shows it and the hand does not hold it, and the page takes the other answers into the draw only.
   // Edible above zero and fullness below 30 keep the sprite eligible even if AmIOKToDoStuff failed (0x54a13d-0x54a1aa).
   const strong = sprite.grabable === false && !sprite.nonGrabbableFlyingSprite;
-  if (!(sprite.noisy > 0) && passesComfort() && (ok() || (milk && fullness < 30)) && !prop && !strong) {
+  if (!(sprite.noisy > 0) && passesComfort() && sprite.type !== 39 && (ok() || (milk && fullness < 30)) &&
+      !prop && !strong) {
     found.push({name: "playWithSprite", weight: event === 20 ? 26 : 52,
                 priority: event === 20 ? 98 : [4, 5, 6, 21].includes(event) ? 75 : 25,
                 sprite: sprite.toy ?? sprite});
@@ -1733,7 +1735,8 @@ const CHAIR_TURN = 30;
 // (GetAdjValue, slot +0x238), is 40 for the pillows and 37 for the Floor Piano, which their modules set (SetAdjValue,
 // slot +0x23c, White and Blue Pillow RVA 0x12e3, Floor Piano RVA 0x1b81).
 const UNBUMPABLE = new Set(["block-bucket", "white-pillow", "blue-pillow", "floor-piano"]);
-const DODGEABLE = new Set(["block-bucket"]);
+// Sprite_Picture_Book_Base sets the same bump and dodge flags as the Block Bucket (0x6a4303, 0x6a4317).
+const dodgeable = toy => toy.dataset.toyKind === "block-bucket" || toy.dataset.pictureBook !== undefined;
 const TOY_TYPES = {"white-pillow": 40, "blue-pillow": 40, "floor-piano": 37};
 
 function genericBabySound(random) {
@@ -6506,7 +6509,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function dodge() {
     // HandleDodging (slot +0x68c, VA 0x557a76) stops the crawling baby at a dodgeable sprite of the room, on the pages
-    // the Block Bucket alone (DODGEABLE, babyz/autonomous-play.md#toys-in-the-way). While byte 0x51ec is set and the
+    // the Block Bucket or a picture book (babyz/autonomous-play.md#toys-in-the-way). While byte 0x51ec is set and the
     // baby's rectangle lies at least 50 pixels inside the shell's left, right and bottom (VA 0x557ae4-0x557b80), it
     // takes the point of the leading hand (handBorderPoint) and each such sprite whose host is the room and that the
     // hand does not hold (slot +0x438). A sprite's depth line lies a quarter of its height, truncated, above its
@@ -6519,7 +6522,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the sprite gets where GetDodgeZFixable answers true (slot +0x230, VA 0x558cda), and the clip to the shell after
     // the move back (ClipToPlaypen, VA 0x64268f), which a place one step from 50 pixels inside the shell does not
     // need. The push of a pixel at percentChance(3) that the sprite takes needs GetBumpable to answer true
-    // (VA 0x558726-0x558745), which the bucket does not. The page stores nothing while the byte is clear: only arrive
+    // (VA 0x558726-0x558745), which neither does. The page stores nothing while the byte is clear. Only arrive
     // and restart set it again, and they clear the place.
     if (!horizonPush || !doc.getElementById(shownId()).dataset.paws) return;
     const [left, , right, bottom] = drawRect();
@@ -6527,7 +6530,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (left >= shellLeft + 50 && right <= shellRight - 50 && bottom <= shellBottom - 50) {
       const [hx, hy] = handBorderPoint(), [, before] = leadHand;
       for (const toy of shownToys()) {
-        if (!DODGEABLE.has(toy.dataset.toyKind) || toy === carried || scene.dataset?.heldToy === toy.id ||
+        if (!dodgeable(toy) || toy === carried || scene.dataset?.heldToy === toy.id ||
             !measurable(toy)) continue;
         const [l, t, r, b] = heldRect(toy);
         const depth = b - Math.trunc((b - t) / 4);
@@ -6578,7 +6581,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the next pass, even if the room draws it after the base (0x559670, 0x559cc3-0x559d20).
     for (const toy of shownToys().filter(toy => toy.dataset.blockStructure !== "member")) {
       const kind = toy.dataset.toyKind;
-      if ((kind === "block" && goals.active().id === 21) || DODGEABLE.has(kind) ||
+      if ((kind === "block" && goals.active().id === 21) || dodgeable(toy) ||
           toy === locomotionTarget || toy === interactorToy ||
           toy === carried || scene.dataset?.heldToy === toy.id || toy.dataset.chairSlot !== undefined ||
           !measurable(toy)) continue;

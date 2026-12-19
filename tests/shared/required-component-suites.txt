@@ -77,6 +77,7 @@ tests/babyz/falling-toy.test.mjs
 tests/babyz/toy-used.test.mjs
 tests/babyz/pillows.test.mjs
 tests/babyz/picture-frames.test.mjs
+tests/babyz/picture-books.test.mjs
 tests/babyz/toy-car.test.mjs
 tests/babyz/bubbles.test.mjs
 tests/babyz/butterflies.test.mjs

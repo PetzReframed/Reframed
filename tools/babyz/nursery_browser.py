@@ -344,6 +344,11 @@ FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"
 # 0x1356-0x135e, babyz/toys.md#the-beach-ball), and Sprite_Clot_Flat::InitToy and Sprite_Clot_More::InitToy set a
 # garment's to 15 (VA 0x699a8d-0x699a9f, 0x699f27, babyz/clothing.md#a-garment-in-the-hand).
 NEW_TOY_GRAVITY, GARMENT_GRAVITY = {"Beach Ball": 30}, 15
+# Each picture book has its own module and five spreads. The book's rest table (VA 0x7b4868) names the frame
+# under the two pictures of a spread (babyz/toys.md#the-picture-books).
+PICTURE_BOOKS = {f"{kind} Book": f"PICBOOK_X{number}" for number, kind in enumerate(
+    ("Alphabet", "Color", "Number", "Shape", "Toy"), 1)}
+BOOK_SPREADS = ("FrontRest", "MiddleRest", "MiddleRest", "MiddleRest", "BackRest")
 # The size that InitToyExtraCode gives a new toy of these modules (babyz/toys.md), for a toy that a closet gives the
 # hand in a room whose first fill does not place one. A new Rubber Duo Ball, Rag and Blue Brush draw their size, which
 # the movable toy module draws for each copy (web/babyz/intercom.mjs).
@@ -352,7 +357,8 @@ NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100,
                 "Blue Pillow": 100, "Yellow Picture Frame": 100, "Red Picture Frame": 100, "Blue Picture Frame": 100,
                 "Towel": 100, "Thermometer": 100, "Medicine Bottle": 100, "Watering Can": 100, "Tulip Seeds": 100,
                 "Daisy Seeds": 100, "Rose Seeds": 100, "Bubble Machine": 100, "Beach Ball": 100,
-                "Block Bucket": 100, "Cuckoo Clock": 100, "Flowers": 100, "Intercom": 100}
+                "Block Bucket": 100, "Cuckoo Clock": 100, "Flowers": 100, "Intercom": 100,
+                **dict.fromkeys(PICTURE_BOOKS, 100)}
 # Sprite_Cloc::FixRects takes the clock's face from the frame 14 places after the one it shows, or after HangingA for
 # a later frame (VA 0x6980d3), and DrawFace draws the hands in palette index 0xf4 (VA 0x6983ae). The module draws a
 # frame of TimeA, its pendulum, below a clock that hangs (Cuckoo Clock RVA 0x1670, babyz/toys.md#the-cuckoo-clock).
@@ -585,6 +591,11 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
                                   for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping"))
                             + tuple(f"Turning{turn}" for turn in ("SESW", "SWNW", "NWNE", "NESE", "SENE", "NENW", "NWSW",
                                                                   "SWSE")))}
+    if toy_name in PICTURE_BOOKS:
+        from tools.babyz.closet import slug
+        settings += ' data-picture-book=""'
+        groups = BOOK_SPREADS + ("PreGrabbed", "GrabbedA", "DroppedA", "ForePage", "BackPage")
+        toys[toy_name] = (slug(toy_name), PICTURE_BOOKS[toy_name], None, groups)
     if garment:
         # closet imports this module, so it is imported here. A dirty diaper shows the filmstrip's Dirty groups
         # (Sprite_Clot_Diaper::RunClicksGrabbed, VA 0x6abe7b).
@@ -624,7 +635,7 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
     images = []
     picture = (PeFile(game_dir / "Resource/BabyzRez.dll").get("BMP", FRAME_PICTURES[toy_name])
                if toy_name in FRAME_PICTURES else None)
-    for group in groups:
+    for page, group in enumerate(groups, 1):
         start = named_frame(frames, name, group)
         for index, frame in enumerate(filmstrip_group(frames, start)):
             # A block's faces are marked, and of a roll that never plays only the faces are kept (BLOCK_GROUPS).
@@ -640,6 +651,12 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             w, h = frame["width"], frame["height"]
             pixels = [None] * (w * h)
             draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
+            if toy_name in PICTURE_BOOKS and page <= len(BOOK_SPREADS):
+                # Only a resting spread shows its two pictures. DrawFilmstripImage masks index 253 and places them
+                # relative to the book's draw rectangle (Sprite_Picture_Book_Base::draw_current_page_images, VA 0x6a4e5f).
+                for side, x, y in (("l", 12, 30), ("r", 125, 17)):
+                    art = frames[named_frame(frames, name, f"p{page}{side}")]
+                    draw_frame(pixels, w, h, art, x - art["left"], y - art["top"])
             if picture is not None:
                 draw_framed_picture(pixels, frame, frames[start + index + 9], picture, colors)
             src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
@@ -1541,8 +1558,9 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         picture_script = Path(__file__).with_name("picture_frame.mjs").read_text(encoding="utf-8")
     # The bookshelf shows its books below the other props, and its buttons scroll it (babyz/nursery.md). The closets'
     # module imports this one, so it is imported here.
-    from tools.babyz.closet import closet_scripts, room_closets
-    bookshelf = room_closets(game_dir, "Nursery", room, colors, width, height, []) if play_nursery else ""
+    from tools.babyz.closet import closet_scripts, closet_toys, room_closets, slug
+    books = [toy for toy in closet_toys(game_dir, "Nursery", room) if toy in PICTURE_BOOKS] if play_nursery else []
+    bookshelf = room_closets(game_dir, "Nursery", room, colors, width, height, books) if play_nursery else ""
     if bookshelf:
         layers.insert(1, bookshelf)
     # The dolls are drawn live from their converted models (babyz/doll-models.md#on-the-nursery-page).
@@ -1590,7 +1608,9 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                                      resting_toy_view(toy, width, height, toy_name in DOLLS)))
                         live_names |= {toy_name} & DOLLS
         layers.extend(view for _, _, view in sorted(toys, key=lambda toy: toy[:2]))
-    if movable_toys:
+        layers.extend(movable_toy_view(game_dir, width, height, colors, book, center=(width // 2, height // 2),
+                                       hidden=True) for book in books)
+    if movable_toys or books:
         intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
         layers.append(f'<script type="module">{intercom.read_text(encoding="utf-8")}</script>')
     if first_fill_toys and not play_nursery:
@@ -1610,11 +1630,14 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                                      tear_level=tear_level, look_at_user=look_at_user,
                                      gaze_target=gaze_target, interactive=play_nursery,
                                      saved_appearance=saved_appearance, crib=play_nursery,
-                                     reach=bool(movable_toys), live=play_nursery, crawl=crawl, worn=worn)
+                                     reach=bool(movable_toys or books), live=play_nursery, crawl=crawl, worn=worn)
                      if entry_index is not None else "")
     # The crib takes the baby when the pose view holds its frames (babyz/sleep.md).
     crib = crib_attribute(pose_view) if play_nursery else ""
     instructions = "Press either window to open or close it." + (" Press the mobile to spin it." if has_spin else "")
+    if books:
+        instructions += (" Drag a book off the shelf and let go to open it. Press its left or right edge to turn a "
+                         "page. Drag the middle to move it or put it back on the shelf.")
     if has_picture:
         instructions += " Press the red picture frame to choose a picture for it. It takes an 8-bit BMP file."
     if play_nursery:
@@ -1636,7 +1659,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         if gaze_target is not None:
             instructions += f" Gaze target relative to the entry center: ({gaze_target[0]}, {gaze_target[1]}) pixels."
     language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
-    prop_sounds = global_prop_audio(game_dir, language, mobile=has_spin, movable_toys=bool(movable_toys))
+    prop_sounds = global_prop_audio(game_dir, language, mobile=has_spin, movable_toys=bool(movable_toys or books))
     star_sounds = {}
     if "Rubber Star Ball" in movable_toys:
         star_ball = PeFile(game_dir / "Resource/Toyz/Rubber Star Ball.toy")
@@ -1689,6 +1712,20 @@ document.addEventListener("babyz-mobile-spin", () => playFoley(propSounds, "spin
         lines += """
 const cribSounds = JSON.parse(document.getElementById("crib-audio").textContent);
 document.addEventListener("babyz-crib-sound", event => playFoley(cribSounds, "crib", event.detail));"""
+    if books:
+        book_sounds = {}
+        for book in books:
+            module = PeFile(game_dir / "Resource/Toyz" / f"{book}.toy")
+            book_sounds[slug(book)] = sound_bank(module, module, language, "SOUNDS_" + PICTURE_BOOKS[book],
+                                                 {"open": range(9), "turn": range(9, 16)})
+        data += f'<script type="application/json" id="picture-book-audio">{json.dumps(book_sounds)}</script>\n'
+        lines += """
+for (const [kind, bank] of Object.entries(JSON.parse(document.getElementById("picture-book-audio").textContent))) {
+  nurseryToys.addEventListener("babyz-" + kind + "-pickup", () => playFoley(bank, "open"));
+  nurseryToys.addEventListener("babyz-" + kind + "-drop", () => playFoley(bank, "open"));
+  nurseryToys.addEventListener("babyz-" + kind + "-contact", () => playFoley(propSounds, "intercomDrop"));
+  nurseryToys.addEventListener("babyz-" + kind + "-turn", () => playFoley(bank, "turn"));
+}"""
     if "Rattle" in movable_toys:
         # The Rattle's own pickup, drop and shake, and flavor 8's slots, which the Intercom's drop plays too. A shake
         # waits for the last one to finish (babyz/toys.md#the-rattle).

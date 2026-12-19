@@ -1584,6 +1584,18 @@ test("the search of an event answers a plush, the Back Yard's DistantDog and a b
   assert.deepEqual(asked, ["ok", "cry", "percent", "ok", "ok", "percent", "percent", "ok", "ok", "percent"]);
 });
 
+test("a picture book never draws ordinary play from a page turn or a drop", () => {
+  const book = {kind: 6, type: 39, concept: 103, toy: {}};
+  for (const event of [13, 17]) {
+    const calls = [];
+    const ok = () => { calls.push("ok"); return true; };
+    const goals = searchEventGoals(event, book, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null, ok);
+    assert.equal(goals.some(goal => goal.name === "playWithSprite"), false);
+    // Chase, picture book, blocks and reaction to music. Goal 23 rules out a book before this test.
+    assert.equal(calls.length, 4);
+  }
+});
+
 test("event 19 draws a chase for the bunny by toy type, with no ordinary play share", () => {
   const sprite = {type: 12, kind: 6, grabable: false, concept: 102, comforting: 100};
   const chase = {name: "chaseSprite", weight: 500, priority: 98, sprite};

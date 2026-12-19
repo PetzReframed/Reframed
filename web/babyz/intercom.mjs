@@ -759,6 +759,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const piano = kind === "floor-piano";
   // The Drum beats under a press on its top, and the hand takes it only by its lower part (babyz/toys.md#the-drum).
   const drum = kind === "drum";
+  // The Nursery's five picture books share Sprite_Picture_Book_Base (babyz/toys.md#the-picture-books).
+  const book = toy.dataset?.pictureBook !== undefined;
   // The ball, the Firetruck, the Floor Piano, the Drum, the Train and the Plane keep ToySprite's grab and release
   // handlers, and the Intercom has its own (babyz/toys.md#the-hand-and-a-toy).
   const trainOrPlane = kind === "train" || kind === "plane";
@@ -850,7 +852,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const sown = seed && toy.id.includes("-closet-");
   const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
     box || treat || garment || pillow || pictureFrame || car || brush || thermometer || bottle || can || seedBox ||
-    seed || machine || bucket || block || cuckoo || bowl;
+    seed || machine || bucket || block || cuckoo || bowl || book;
   // The car's groups end in the name of its heading, 1, SW, as its constructor sets it (Red Toy Car RVA 0x11f3).
   let heading = 1;
   const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : bottle ? "CapOn" : "A";
@@ -866,9 +868,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   const turns = turning ? frames("Turn") : [];
   const byRoll = new Map(turns.map(frame => [Number(frame.getAttribute("data-roll")), frame]));
+  // The preparer puts each spread's pictures on the background that the rest table names (VA 0x7b4868).
+  const pages = book ? [...frames("FrontRest"), ...frames("MiddleRest"), ...frames("BackRest")] : null;
+  let page = 1;
   // A new bowl shows its filmstrip's first frame, the first of GrabbedA (ToySprite::InitToyResources, VA 0x6792f2).
   let [rest] = turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
-    : frames(block ? "StackNeutral" : cuckoo ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
+    : pages ?? frames(block ? "StackNeutral" : cuckoo ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
       : toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
   rest.setAttribute("data-toy-rest", "");
@@ -988,6 +993,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const validRect = Array.isArray(rect) && rect.length === 4 && rect.every(Number.isSafeInteger) &&
     rect[2] - rect[0] === right - left && rect[3] - rect[1] === bottom - top &&
     rect[0] >= 0 && rect[1] >= 0 && rect[2] <= width && rect[3] <= height;
+  // The book's registry record keeps its spread (VA 0x6a4439, 0x6a44b5). All five have the same bounds.
+  if (book && validRect && Number.isInteger(saved.page) && saved.page >= 1 && saved.page <= pages.length) {
+    page = saved.page;
+    rest = pages[page - 1];
+  }
+  // GetCurrentPageNumber (slot +0x3f0, VA 0x649e20) gives the baby the spread, also while a turn plays.
+  if (book) toy.dataset.pictureBook = String(page);
   if (car && !validRect) face(1);
   if (cuckoo && !validRect) settle(false);
   const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
@@ -1082,7 +1094,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
       draw(11);
       return {friction: 40, elasticity: bounce};
     }
-    // The Intercom's initializer draws friction 60 to 64 and elasticity 50 to 60 (babyz/nursery.md), as the Drum's does
+    // The Intercom's initializer draws friction 60 to 64 and elasticity 50 to 60 (babyz/nursery.md), as the picture
+    // books' does (VA 0x6a4558, 0x6a45ec), the Drum's
     // (Drum RVA 0x1817-0x18c5) and the Train's and the Plane's (RVA 0x1329-0x13dc), and the Firetruck's 28 to 32 and 15
     // to 25 (babyz/toys.md#the-firetruck), as the Rubber Ducky's does (RVA 0x119d-0x11b0, 0x122b-0x1240). A plush's
     // draws friction 28 to 32 and elasticity 25 to 35 (Dogz and Catz Plush RVA 0x12a6-0x12bb, 0x1336-0x134b), and the
@@ -1118,11 +1131,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
   let previousSlot;
   const pending = new Map();
+  const frameTime = book ? 1000 / 14 : 30;
   function nextTick(kind, callback) {
     const id = clock.setTimeout(() => {
       pending.delete(kind);
       callback();
-    }, 30);
+    }, kind === "filmstrip" ? frameTime : 30);
     pending.set(kind, {id, callback});
   }
   let handId = null, handTick = -1, hand = null, previousHand = null;
@@ -1175,6 +1189,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (materials) Object.assign(record, {friction: physics.friction, elasticity});
     if (drawnSize !== null) record.size = drawnSize;
     if (car) Object.assign(record, {heading, beep});
+    if (book) record.page = page;
     if (cuckoo) record.physical = physical;
     if (sown) Object.assign(record, {variety, phase, stage, wait});
     // A block's record keeps the face it shows and the structure it stands in (web/babyz/blocks.mjs).
@@ -1293,7 +1308,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (towel) return [300, 350];
     if (thermometer) return [330, 300];
     return toySprite && !drum && !trainOrPlane && !ducky && !sponge && !rag && !box && !treat && !garment && !bottle &&
-      !bucket && !block ? [128, 90] : [300, 300];
+      !bucket && !block && !book ? [128, 90] : [300, 300];
   }
   function carry([x, y]) {
     const [holdX, holdY] = holdPoint(current);
@@ -1443,7 +1458,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // bowl's update pushes GrabbedA in the update of the grab, which runs the clicks first (Oberon::Run, VA 0x5f3287).
     liftTimer = null;
     show(sequence[index]);
-    if (index + 1 < sequence.length) liftTimer = clock.setTimeout(() => lift(index + 1, sequence), 30);
+    if (index + 1 < sequence.length) liftTimer = clock.setTimeout(() => lift(index + 1, sequence), frameTime);
     else if (pillow || bowl) liftTimer = clock.setTimeout(() => lift(0), 30);
   }
   const within = ([x, y], [left, top, right, bottom]) => x >= left && x < right && y >= top && y < bottom;
@@ -1582,6 +1597,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // sends itself for the baby's goal 23, which plays with a toy: toy type 23 for the Dogz Plush and 13 for the Catz
   // Plush (Dogz and Catz Plush RVA 0x124d) and adjective 0 of 6 (babyz/autonomous-play.md#other-events).
   const sprite = piano || drum ? {type: piano ? 37 : 25, kind: 6, noisy: 100, toy}
+    : book ? {type: 39, kind: 6, concept: 103, toy}
     : plush ? {type: kind === "dogz-plush" ? 23 : 13, kind: 6, toy} : null;
   const pushEvent = event => toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {bubbles: true,
                                                                                      detail: {event, toy, sprite}}));
@@ -1889,6 +1905,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // A block has no grabbed group. It leaves its structure and shows one of its faces
       // (Sprite_Block_X1::SetGrabbing and RunClicksGrabbed, VA 0x619613, 0x61947e).
       stacker?.grab();
+    } else if (book && !sequence) {
+      // From the floor the book closes first (RunClicksGrabbed, VA 0x6a4617). The shelf gives the hand a closed
+      // copy through RemInHostExtraCode (VA 0x67a25d), passing GrabbedA alone.
+      lift(0, [...frames("PreGrabbed"), ...grabbed]);
     } else lift(0, sequence ?? grabbed);
     if (rag || brush) scrubTimer = clock.setTimeout(scrubTick, 30);
     if (can) pourTimer = clock.setTimeout(pourTick, 30);
@@ -1979,6 +1999,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // The car's own update shows its dropped and resting frames.
     if (driver) driver.drop();
     else advance(0);
+    // RunClicksDropped sends event 17 after queuing the open book. The shelf takes a book without running it.
+    if (book && !away) pushEvent(17);
     growSoon();
   }
   // Sprite_Cloc::RunClicksDropped (VA 0x697b97), before the release. A clock that the hand lets go while it moves more
@@ -2072,6 +2094,29 @@ export function bindNurseryToy(toy, clock = globalThis) {
       beating = within(at, [left, top, right, grabTop + Math.trunc((bottom - grabTop) / 3)]);
       if (!within(at, [left, grabTop, right, bottom])) {
         if (beating) beat();
+        return;
+      }
+    }
+    if (book) {
+      // FixRects gives the hand the middle and each turn a whole third of the width, rounded down (VA 0x6a48e4).
+      // A new press can turn a page only with no frames left to show (RunClicks, VA 0x6a4c38).
+      const at = handPoint(event);
+      if (!at || pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]')) return;
+      const [left, top, right, bottom] = drawRect();
+      if (!within(at, [left, top, right, bottom])) return;
+      const third = Math.trunc((right - left) / 3);
+      const step = at[0] < left + third ? -1 : at[0] >= right - third ? 1 : 0;
+      if (step) {
+        if (!noFrameToCome() || page + step < 1 || page + step > pages.length) return;
+        page += step;
+        toy.dataset.pictureBook = String(page);
+        rest = pages[page - 1];
+        playFrames([...frames(step > 0 ? "ForePage" : "BackPage"), rest]);
+        toy.dispatchEvent(new Event("babyz-" + foley + "-turn", {bubbles: true}));
+        pushEvent(13);
+        lastFreePosition = translation();
+        positionDirty = true;
+        savePosition();
         return;
       }
     }

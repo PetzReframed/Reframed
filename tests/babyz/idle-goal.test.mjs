@@ -1818,6 +1818,17 @@ test("a crawling hand that comes down across the Block Bucket's depth line puts 
                    ["translate(500 640)", [], []]);
 });
 
+test("a picture book stops a crawling hand unless the player holds the book", () => {
+  const book = roomToy("book", "alphabet-book", 500, 600);
+  book.dataset.pictureBook = "";
+  for (const held of [null, book.id]) {
+    const baby = crawlingBaby([book], [], held);
+    baby.updates(6);
+    assert.equal(baby.at(), held ? "translate(500 648)" : "translate(500 640)");
+    assert.deepEqual([baby.sent("toy-nudge"), baby.sent("toy-used")], [[], []]);
+  }
+});
+
 test("LookAroundAtToys plays action 2 again by its chance, turns to the next toy, and draws a toy at its end", () => {
   // Word 1004 draws LookAroundAtToys, which plays action 2 from the landing's state 3.
   const toys = [{id: "ball"}, {id: "rattle"}];

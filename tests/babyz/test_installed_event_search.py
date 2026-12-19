@@ -183,6 +183,16 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x54d093, "call", "dword ptr [eax + 0x464]"), (0x54d324, "push", "0x17"),
                    (0x54d33a, "cmp", "eax, 0x4b")])
 
+    def test_the_crawl_dodges_a_picture_book_and_goal_23_refuses_its_events(self):
+        # Sprite_Picture_Book_Base clears bumpable and sets dodgeable. The crawl skips dodgeable toys.
+        self.same([(0x6a4303, "mov", "byte ptr [eax + 0x3dd7], 0"),
+                   (0x6a4317, "mov", "byte ptr [edx + 0x3dd9], 1")])
+        # After its comfort test, goal 23 rules out type 39 before AmIOKToDoStuff.
+        self.same([(0x549fb6, "call", "dword ptr [eax + 0x588]"), (0x549fe4, "push", "2"),
+                   (0x549ff4, "call", "dword ptr [edx + 0x238]"), (0x549ffa, "cmp", "eax, 0x27"),
+                   (0x549ffd, "jne", "0x54a006"), (0x549fff, "xor", "eax, eax"),
+                   (0x54a191, "call", "dword ptr [edx + 0x8c8]")])
+
     def test_goal_35_draws_for_event_19_and_refuses_a_baby_below_stage_1(self):
         # BabyGoalTalkAboutSprite::Filter refuses a crying baby, lets event 20 on, draws (rand() >> 2) % 100 for event
         # 19 and refuses it below 90, and then refuses a baby below development stage 1 in skill 1.

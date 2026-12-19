@@ -189,14 +189,15 @@ class InstalledClosetTests(unittest.TestCase):
         # boxes, the Cuckoo Clock and the Flowers (babyz/toys.md#the-white-and-blue-pillow,
         # babyz/toys.md#the-yellow-red-and-blue-picture-frame, babyz/toys.md#the-watering-can,
         # babyz/toys.md#the-seed-boxes-and-their-seeds, babyz/toys.md#the-cuckoo-clock,
-        # babyz/toys.md#the-flowers-and-the-butterflies). The Nursery's bookshelf keeps none of them.
+        # babyz/toys.md#the-flowers-and-the-butterflies). The Nursery's shelf takes all five picture books.
         for key, takes, expected in (
                 ("playroom-closet", TOY_KINDS,
                  ' data-keeps="beach-ball,block-bucket,bubble-machine,catz-plush,dogz-plush,drum,duo-ball,firetruck,'
                  'floor-piano,plane,rattle,star-ball,toy-car,train" '
                  'data-drop="411,0,697,352"'),
                 ("kitchen-closet", {"Spoon": "spoon"}, ' data-keeps="spoon" data-drop="681,210,923,358"'),
-                ("nursery-bookshelf", TOY_KINDS, ""),
+                ("nursery-bookshelf", TOY_KINDS,
+                 ' data-keeps="alphabet-book,color-book,number-book,shape-book,toy-book" data-drop="153,276,513,379"'),
                 ("attic-closet", TOY_KINDS,
                  ' data-keeps="blue-picture-frame,blue-pillow,cuckoo-clock,daisy-seeds,flowers,red-picture-frame,'
                  'rose-seeds,tulip-seeds,'
