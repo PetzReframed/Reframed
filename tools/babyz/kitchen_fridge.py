@@ -80,6 +80,7 @@ FOOD_COLORS = {"Veggies Food Bowl": 138, "Banana Food Jar": 160, "Carrot Food Ja
 DOOR_SOUNDS = {"open": range(0, 4), "close": range(4, 7)}
 # Area_Kitchen::RunUpdate uses the room's own sound list for the compressor (Kitchen RVA 0x4540–0x4735).
 COMPRESSOR_SOUNDS = {"start": [259], "hum": [260], "stop": [261]}
+MICROWAVE_SOUNDS = {"beep": [0], "close": [1, 2], "hum": [3], "off": [4], "on": [5], "open": [6, 7, 8]}
 
 
 def frames_of(module: PeFile, name: str) -> list[dict]:
@@ -223,8 +224,23 @@ def food_colors(game_dir: Path) -> dict:
     return {slug(toy): FOOD_COLORS[toy] for toy in FOODS if (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()}
 
 
+def microwave_view(frames: list[dict], colors: list[str]) -> str:
+    """Kitchen_Microwave::Draw puts the food behind the door and in front of the light (RVA 0x3a20–0x3c48)."""
+    parts = {frame["name"]: frame for frame in frames}
+    rect = bounds(parts["MWave_Entire"])
+
+    def picture(name, dx):
+        frame = parts["MWave_" + name]
+        x, y = rect[0] + dx - frame["left"], rect[1] + 8 - frame["top"]
+        hidden = ' display="none"' if name != "Closed" else ""
+        return frame_image(frame, colors, f'data-oven-frame="{name}" transform="translate({x} {y})"{hidden}')
+
+    return (f'<g data-microwave="{rect_list([rect])}" data-mode="off">{picture("On", 37)}'
+            f'<g data-oven-food=""></g>{picture("Open", 4)}{picture("Closed", 37)}</g>')
+
+
 def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, language: str,
-                cabinet: dict, freezer: dict, *, walls=(), caseable=()) -> dict:
+                cabinet: dict, freezer: dict, *, walls=(), caseable=(), microwave=()) -> dict:
     """The doors, their shelf places, the stored and movable foods, and the recordings of the doors and foods."""
     frames = frames_of(room, CABINET)
     area = frames[named_frame(frames, CABINET, "EntireArea")]
@@ -269,6 +285,7 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
         clips += (f'<clipPath id="kitchen-{name}-clip"><rect x="{frame["left"]}" y="{frame["top"]}" '
                   f'width="{frame["width"]}" height="{frame["height"]}"/></clipPath>')
         shelves += f'<g data-{name}-shown="open" display="none" clip-path="url(#kitchen-{name}-clip)"></g>'
+    oven = microwave_view(microwave, colors) if microwave else ""
     models = "".join(cabinet_model(game_dir, toy, colors, all_slots) for toy in caseable)
     stored, foods = stored_toys(game_dir, colors, all_slots)
     contents = (f'<svg class="fridge-contents" id="kitchen-fridge" viewBox="0 0 {width} {height}" data-open="false" '
@@ -279,7 +296,7 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
                 f'<defs><clipPath id="fridge-clip">'
                 f'<rect x="{left}" y="{top}" width="{right - left}" height="{bottom - top}"/></clipPath>'
                 f'<clipPath id="freezer-clip"><rect x="{ice["left"]}" y="{ice["top"]}" width="{ice["width"]}" '
-                f'height="{ice["height"]}"/></clipPath>{clips}{models}</defs>{shelves}'
+                f'height="{ice["height"]}"/></clipPath>{clips}{models}</defs>{oven}{shelves}'
                 f'<g data-freezer-shown="open" display="none" clip-path="url(#freezer-clip)"></g>'
                 f'<g data-fridge-shown="open" display="none" clip-path="url(#fridge-clip)">{"".join(stored)}</g></svg>')
     listing, waves = game_dir / "Resource/BabyzRez.dll", game_dir / "Resource/BabyzSnd.dll"
@@ -290,6 +307,8 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
                         for toy, module, name in foods},
               "contact": (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", FOOD_CONTACT_SOUNDS)
                           if listing.is_file() and waves.is_file() else {})}
+    if microwave:
+        sounds["microwave"] = sound_bank(room, room, language, "SOUNDS_AREA_KITCHEN_MICROWAVE", MICROWAVE_SOUNDS)
     return {"images": images + contents, "sounds": sounds, "slots": all_slots,
             "foods": "".join(food_view(toy, module, name, colors, width, height) for toy, module, name in foods)}
 
@@ -326,6 +345,9 @@ def fridge_scripts(sounds: dict) -> str:
 const fridgeSounds = JSON.parse(document.getElementById("fridge-audio").textContent);
 const foodSounds = event => fridgeSounds.foods[event.detail.food] ?? {{}};
 document.addEventListener("babyz-fridge-door", event => playFoley(fridgeSounds.door, event.detail.open ? "open" : "close"));
+document.addEventListener("babyz-microwave", ({{detail}}) => {{
+  detail.recording = playFoley(fridgeSounds.microwave, detail.action, detail.index);
+}});
 document.addEventListener("babyz-fridge-food-pickup", event => playFoley(foodSounds(event), "pickup"));
 document.addEventListener("babyz-fridge-food-drop", event => playFoley(foodSounds(event), "drop"));
 document.addEventListener("babyz-fridge-food-contact", () => playFoley(fridgeSounds.contact, "contact"));

@@ -77,6 +77,7 @@ class FakeNode {
                                        children: deep ? this.children.map(child => child.cloneNode(true)) : []});
   }
   append(child) {
+    if (child.parent) child.remove();
     this.children.push(child);
     child.parent = this;
   }
@@ -99,7 +100,7 @@ const image = (dataset, [x, y, width, height], display) =>
 // with ball 18 at (0, 10) of its own coordinates. Every frame of the jars starts hidden, as on the page.
 // localStorage is the browser's storage the page keeps its foods in, if any.
 function kitchen(localStorage = undefined, tray = false, spoonModel = null, coldBottle = false, bottleModel = null,
-                 placement = null, wallWidth = 0) {
+                 placement = null, wallWidth = 0, microwave = null) {
   const spoonItem = new FakeNode("g", {dataset: {closetItem: "spoon", slot: "0", entry: "0", takes: "spoon"}});
   const spongeItem = new FakeNode("g", {dataset: {closetItem: "sponge", slot: "1", entry: "1"}});
   const peasItem = new FakeNode("g", {dataset: {closetItem: "peas-food-jar", slot: "2", entry: "2",
@@ -169,6 +170,13 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
                                              ...peasFrames]});
   const peasStored = new FakeNode("g", {dataset: {food: "peas-food-jar", places: "[[0,0,0]]"}, attributes: {display: "none"}});
   if (coldBottle) peasStored.dataset.places = stored.dataset.places;
+  if (microwave) {
+    fridge.append(microwave);
+    for (const food of [stored, peasStored]) {
+      food.append(image({awayFrame: "0"}, [8, 5, 10, 10], "none"));
+      food.append(image({awayFrame: "1"}, [20, 10, 14, 14]));
+    }
+  }
   const model = new FakeNode("svg", {attributes: {class: "movable-toy"}, children: [peas, peasStored]});
   const poses = ["empty", "bitten", "full-banana-food-jar"].map((spoonPose, index) =>
     new FakeNode("g", {dataset: {spoonPose}, attributes: index ? {display: "none"} : {}}));
@@ -208,8 +216,16 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   doc.createElementNS = (namespace, tag) => new FakeNode(tag);
   const timers = [], closers = [];
   const clock = {
-    setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
+    setTimeout(callback, delay) {
+      if (delay !== 30) assert.equal(delay, microwave ? 1000 / 14 : 30);
+      timers.push(callback);
+      return callback;
+    },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
+    MutationObserver: class {
+      constructor(callback) { this.callback = callback; }
+      observe(section) { section.changed = this.callback; }
+    },
     addEventListener(type, listener) { if (type === "pagehide") closers.push(listener); },
     localStorage,
     // Every draw is the lowest: a new bottle and a new Spoon bounce by 75 percent, a new food by 15 with friction 28.
@@ -1287,6 +1303,143 @@ test("cabinet restoration ignores bad slots, unknown kinds and duplicates withou
   assert.equal(k.shelf("left").children[0].dataset.food, "banana-food-jar");
   assert.deepEqual(k.shelf("middle").children.map(node => node.dataset.stored), ["sponge"]);
   assert.equal(k.shelves.querySelector('[data-stored="sponge"]'), null);
+});
+
+function withMicrowave(records = new Map()) {
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  const chamber = new FakeNode("g", {dataset: {ovenFood: ""}});
+  const light = image({ovenFrame: "On"}, [255, 28, 50, 60], "none");
+  const open = image({ovenFrame: "Open"}, [224, 28, 32, 62], "none");
+  const shut = image({ovenFrame: "Closed"}, [255, 28, 50, 60]);
+  const oven = new FakeNode("g", {dataset: {microwave: "220,20,340,100", mode: "off"},
+    children: [light, chamber, open, shut]});
+  const section = {hidden: false};
+  oven.closest = selector => selector === "section.house-room" ? section : null;
+  const k = kitchen(storage, true, null, true, null, null, 0, oven);
+  const sounds = [];
+  k.doc.addEventListener("babyz-microwave", ({detail}) => {
+    sounds.push([detail.action, detail.index]);
+    detail.recording = {pause() { sounds.push(["pause"]); }};
+  });
+  const held = () => k.doc.getElementById(k.scene.dataset.heldToy);
+  function put(point, time = 30) {
+    const node = held().querySelector("rect");
+    trayPointer(node, "pointermove", point);
+    trayPointer(node, "pointerup", point, time);
+  }
+  function wait(count) { for (let i = 0; i < count; i++) k.tick(); }
+  const record = id => JSON.parse(records.get("babyz:Kitchen:foods")).find(row => row.id === id);
+  return {...k, oven, chamber, sounds, section, held, put, wait, record,
+    drawing: () => [open, shut, light].map(frame => frame.getAttribute("display") === null)};
+}
+
+test("the microwave door, lit food and two countdowns follow the original 14 Hz updates", () => {
+  const k = withMicrowave();
+  k.clock.Math.random = () => 5 / 32768;
+  k.press([340, 50]);
+  assert.equal(k.oven.dataset.mode, "off");
+  k.press([220, 20]);
+  assert.deepEqual(k.drawing(), [true, false, false]);
+  k.press([339, 99]);
+  assert.deepEqual(k.drawing(), [false, true, false]);
+  assert.equal(k.timers.length, 0);
+  assert.deepEqual(k.sounds, [["open", 2], ["close", 1]]);
+  k.press([220, 20]);
+  k.press([5, 5]);
+  k.press([50, 40]);
+  k.put([280, 50]);
+  assert.equal(k.chamber.children[0].getAttribute("transform"), "translate(253 61)");
+  assert.equal(k.chamber.querySelector('[data-away-frame="1"]').getAttribute("display"), null);
+  // x 274 lies on the second frame's drawing but outside the first frame's pickup rectangle.
+  k.press([274, 80]);
+  assert.deepEqual(k.drawing(), [false, true, true]);
+  k.sounds.length = 0;
+  k.wait(10);
+  assert.deepEqual(k.sounds, []);
+  k.wait(1);
+  assert.deepEqual(k.sounds, [["beep", 0]]);
+  k.wait(18);
+  assert.deepEqual(k.sounds.at(-1), ["on", 0]);
+  k.wait(11);
+  assert.equal(k.sounds.length, 2);
+  k.wait(1);
+  assert.deepEqual(k.sounds.at(-1), ["hum", 0]);
+  k.wait(102);
+  assert.equal(k.oven.dataset.mode, "on");
+  assert.equal(k.sounds.filter(([action]) => action === "hum").length, 4);
+  k.wait(1);
+  assert.deepEqual(k.sounds.slice(-2), [["close", 1], ["off", 0]]);
+  assert.deepEqual(k.drawing(), [false, true, false]);
+  assert.equal(k.timers.length, 0);
+  k.press([225, 25]);
+  k.press([275, 75]);
+  assert.equal(k.held(), k.jar);
+});
+
+test("the microwave keeps one jar by its own id, and opening it or leaving stops the heat", () => {
+  const records = new Map();
+  let k = withMicrowave(records);
+  k.press([225, 25]);
+  k.press([520, 110]);
+  k.press([425, 80]);
+  const id = k.held().id;
+  k.put([280, 60]);
+  assert.deepEqual(k.record(id), {id, microwave: true});
+  k.press([225, 25]);
+  k.wait(41);
+  k.press([225, 25]);
+  assert.deepEqual(k.sounds.slice(-2), [["pause"], ["open", 0]]);
+  assert.equal(k.timers.length, 0);
+  k.press([225, 25]);
+  k.wait(41);
+  k.section.hidden = true;
+  k.section.changed();
+  assert.equal(k.oven.dataset.mode, "off");
+  assert.equal(k.timers.length, 0);
+  assert.deepEqual(k.sounds.at(-1), ["pause"]);
+  k = withMicrowave(records);
+  assert.equal(k.chamber.children[0].dataset.food, id);
+  assert.equal(k.doc.querySelectorAll(`[data-food="${id}"]`).length, 1);
+  k.press([5, 5]);
+  k.press([225, 25]);
+  k.press([280, 80]);
+  assert.equal(k.held().id, id);
+  trayPointer(k.held(), "pointercancel", [280, 80]);
+  assert.deepEqual(k.record(id), {id, microwave: true});
+  k.press([280, 80]);
+  k.put([20, 70]);
+  assert.deepEqual(k.record(id), {id, slot: 2});
+  assert.equal(k.chamber.children.length, 0);
+  assert.equal(k.shelves.querySelector(`[data-food="${id}"]`).dataset.slot, "2");
+});
+
+test("a Milk Bottle in the microwave survives reload and a cancelled take without replacing another bottle", () => {
+  const records = new Map();
+  let k = withMicrowave(records);
+  k.press([225, 25]);
+  k.press([5, 5]);
+  k.press([20, 40]);
+  k.put([280, 55]);
+  const milk = {id: "milk-bottle", slots: [], room: [{at: [10, 10]}], microwave: true};
+  assert.deepEqual(k.record("milk-bottle"), milk);
+  // A second item cannot replace the one inside.
+  k.press([50, 40]);
+  k.put([280, 55]);
+  assert.equal(k.jar.getAttribute("display"), null);
+  assert.deepEqual(k.record("milk-bottle"), milk);
+  k = withMicrowave(records);
+  assert.equal(k.shelves.querySelector('[data-stored="milk-bottle"]'), null);
+  assert.equal(k.scene.querySelectorAll("[data-nipple-ball]").length, 1);
+  k.press([225, 25]);
+  k.press([280, 80]);
+  trayPointer(k.held().querySelector("rect"), "pointercancel", [280, 80]);
+  assert.equal(k.chamber.children.length, 1);
+  assert.deepEqual(k.record("milk-bottle"), milk);
+  k.press([5, 5]);
+  k.press([280, 80]);
+  k.put([20, 40]);
+  assert.equal(k.chamber.children.length, 0);
+  assert.deepEqual(k.record("milk-bottle"), {id: "milk-bottle", slots: [0], room: [{at: [10, 10]}]});
 });
 
 test("a bottle can travel between the freezer and refrigerator and return to the freezer on cancel", () => {

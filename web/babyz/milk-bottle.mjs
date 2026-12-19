@@ -86,8 +86,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
   }
   // AlpoSprite::SetUsed requests foley type 1 for a bottle hosted by the chair (VA 0x6431c5-0x6431cf).
   const dropSound = bottle => bottle.dispatchEvent(new Event("babyz-milk-bottle-drop", {bubbles: true}));
-  function dropped(remove) {
-    dropSound(toy);
+  function dropped(remove, quiet = false) {
+    if (!quiet) dropSound(toy);
     if (remove) toy.remove();
     scene.dispatchEvent(new Event("babyz-milk-bottle-placed"));
   }
@@ -208,7 +208,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
       scene.dispatchEvent(shelf);
       if (shelf.defaultPrevented) {
         if (cancel) toy.remove();
-        else dropped(true);
+        // The microwave moves its toy to Limbo without the cabinet's drop foley (Kitchen RVA 0x3300).
+        else dropped(true, shelf.detail.microwave);
         return;
       }
     }

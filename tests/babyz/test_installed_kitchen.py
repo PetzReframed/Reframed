@@ -14,7 +14,7 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tools.babyz.kitchen_browser import write_kitchen_page
-from tools.babyz.kitchen_fridge import COMPRESSOR_SOUNDS
+from tools.babyz.kitchen_fridge import COMPRESSOR_SOUNDS, MICROWAVE_SOUNDS, bounds, frames_of, microwave_view
 from tools.babyz.kitchen_preview import KITCHEN_MODULE, MAGNET_FILMSTRIPS, MAGNETS, kitchen_layers, write_preview
 from tools.babyz.nursery_browser import sound_bank
 from tools.babyz.room_inventory import saved_keys, sound_paths
@@ -371,6 +371,50 @@ class InstalledKitchenTests(unittest.TestCase):
         bank = sound_bank(self.room, self.room, listing.language, listing.name, COMPRESSOR_SOUNDS)
         self.assertEqual((bank["start"], bank["hum"], bank["stop"], len(bank["clips"])), ([0], [1], [2], 3))
         self.assertTrue(bank["areaSound"])
+
+    def test_microwave_controls_timer_frames_and_recordings(self):
+        room = pefile.PE(str(GAME / KITCHEN_MODULE), fast_load=True)
+        for rva, expected in (
+            # RunClicks tests the entire rectangle, the door and the stored item.
+            (0x3ea7, "ff52388b8b140600008b103bca0f8c600400003b48080f8d570400008b9b180600008b48043bd90f8c46040000"
+                     "3b580c0f8d3d040000"),
+            (0x3edd, "8a85e80b000084c00f849f0300008b85ec0b00003bc70f8422030000"),
+            # GetDropTest requires an open empty oven, Edible > 0 and type neither 17 nor 50.
+            (0x3237, "8b873c47000085c00f85ab0000008a873847000084c00f849d000000"),
+            (0x3257, "6a0c8bce8b06ff903802000085c00f8e850000008b166a028bceff923802000083f81174748b066a028bce"
+                     "ff903802000083f8327463"),
+            (0x3309, "6aff899eec0b00008b3d6494001068383601108bcfff158c94001050538bcfff1588940010"),
+            # Draw uses AwayA + 1 if available, pickup uses AwayA. Both put the bottom 15 above MWave_Entire's.
+            (0x367a, "68b03601108bceffd3508bceff15e4940010"), (0x36a1, "400fbfc83bce894424107c17"),
+            (0x3811, "83e80f03ee"), (0x3f09, "68b0360110ffd3"), (0x3ff5, "b80f0000002bd02bd8"),
+            (0x3a40, "8b068b4e088b5e0c8b560483c02583c1258944241083c308"),
+            (0x3a7b, "83c208536804370110"), (0x3b3d, "83c00883c70883c104"), (0x3b86, "68b8360110e99f000000"),
+            # A press beside the item sets 40. Opening stops the hum and clears both counters.
+            (0x41c9, "8b863c47000085c0740ac7864047000028000000"),
+            (0x42d7, "558bceff15e89400108b2e57576a645789be4047000089be44470000"),
+            # RunAlways beeps at 30. At 12 it heats, plays 5, then schedules four hums 26 updates apart.
+            (0x3058, "83bdf00b00001e751d"), (0x307e, "83bdf00b00000c0f8594000000"),
+            (0x30e4, "c744241001000000ff1584940010"), (0x3107, "6a0550ff92800300008b8df00b000083c168898df40b0000"),
+            (0x3129, "7e3999b91a000000f7f985d2752d"), (0x314c, "6a0350ff9280030000"),
+            # Switch off at 1. Decrement both counters at the end. A pickup starts cooling.
+            (0x3164, "83bdf40b000001757d"),
+            (0x31df, "6a04518bceff90800300008b8df00b00005f495e8bc1898df00b00003bc37f06899df00b0000"),
+            (0x3205, "8b8df40b0000498bc1898df40b00003bc37f06899df40b0000"), (0x4134, "c7442440ffffffffff1584940010"),
+        ):
+            self.assertEqual(room.get_data(rva, len(expected) // 2).hex(), expected, hex(rva))
+        frames = frames_of(self.room, "KITCHEN_MWAVE")
+        self.assertEqual({f["name"]: bounds(f) for f in frames}, {
+            "MWave_Entire": (690, 71, 847, 181), "MWave_Closed": (729, 79, 823, 174),
+            "MWave_Open": (695, 79, 744, 177), "MWave_On": (729, 79, 821, 173)})
+        _, _, _, colors = indexed_bitmap(self.room.get("BMP", "KITCHEN"))
+        markup = microwave_view(frames, colors)
+        self.assertEqual(re.findall(r'data-oven-frame="(\w+)" transform="translate\(([^)]+)\)"', markup),
+                         [("On", "-2 0"), ("Open", "-1 0"), ("Closed", "-2 0")])
+        listing = next(r for r in self.room.resources if (r.kind, r.name) == ("TXT", "SOUNDS_AREA_KITCHEN_MICROWAVE"))
+        bank = sound_bank(self.room, self.room, listing.language, listing.name, MICROWAVE_SOUNDS)
+        self.assertEqual(len(bank.pop("clips")), 9)
+        self.assertEqual(bank, {"beep": [0], "close": [1, 2], "hum": [3], "off": [4], "on": [5], "open": [6, 7, 8],
+                                "areaSound": True})
 
     def test_magnet_letter_types_load_their_filmstrips(self):
         base = self.exe.OPTIONAL_HEADER.ImageBase

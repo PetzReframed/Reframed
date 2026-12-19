@@ -33,6 +33,8 @@ from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.babyz.room_inventory import ALPO_INFO_SIZE
 
 SINK_INSTRUCTIONS = " Press either faucet to run the water. Turn both off to stop it."
+MICROWAVE_INSTRUCTIONS = (" Press the microwave to open it. Release a jar, bowl or bottle slowly inside, then press"
+                          " beside it to shut the door and heat it. Open the door again to take it out.")
 SPONGE_INSTRUCTIONS = (" Drag the sponge out of the open food closet too, and release it slowly over the closet to put "
                        "it back.")
 RAG_INSTRUCTIONS = " Take the rag from the food closet too, and hold it over the baby to give the baby a wipe."
@@ -221,8 +223,9 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
             if toy not in carried and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file():
                 carried.append(toy)
     caseable = carried + (["Spoon"] if closet else [])
+    microwave = next((layer["microwave"] for layer in layers if "microwave" in layer), ())
     fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index], freezer,
-                         walls=walls, caseable=caseable if walls else ())
+                         walls=walls, caseable=caseable if walls else (), microwave=microwave)
     # The foods the closet gives that the refrigerator does not hold come as models (babyz/kitchen.md#the-food-closet).
     models = (food_models(game_dir, fridge["slots"], colors, width, height, language)
               if closet else {"foods": "", "sounds": {}})
@@ -283,7 +286,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     backdrop = image_source(png_image(width, height, indices, colors))
     below = [None] * (width * height)
     draw_layers(below, width, height, [layer for layer in layers[:index]
-                                       if layer is not freezer and layer not in walls
+                                       if layer is not freezer and layer not in walls and "microwave" not in layer
                                        and (not closet or layer is not closet_layer)])
     props = image_source(sprite_png({"width": width, "height": height, "indices": below}, colors))
     foreground = [None] * (width * height)
@@ -315,7 +318,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         prepared = "The Kitchen with the supplied toy or shelf records and one high chair. "
     instructions = ("Press the baby near the neck and drag to carry it. Release to let go." +
                     (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS + (SPOON_INSTRUCTIONS if closet else "") +
-                    (WALL_INSTRUCTIONS if walls else "") +
+                    (WALL_INSTRUCTIONS if walls else "") + (MICROWAVE_INSTRUCTIONS if microwave else "") +
                     (MAGNET_INSTRUCTIONS if magnets else "") + (SINK_INSTRUCTIONS if sink else "") +
                     (SPONGE_INSTRUCTIONS if closet and "Sponge" in carried else "") +
                     (RAG_INSTRUCTIONS if "Rag" in carried else "") +

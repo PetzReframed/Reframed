@@ -282,8 +282,34 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertNotIn("data:image/png", hosted)
         # Without the chair's frames the page has no seat, care fields or bottle to carry.
         self.assertNotIn('id="kitchen-sink"', html)
+        self.assertNotIn('data-microwave="', html)
         self.assertNotIn("data-chair-sit", html)
         self.assertNotIn('id="baby-care"', html)
+
+    def test_microwave_layers_the_light_food_and_doors_and_uses_its_own_sound_list(self):
+        surface = surface_map({"cellSize": 8, "materials": ["0" * 10], "horizon": [58] * 10, "lowest": [0] * 10})
+        rows = ["Sounds root path=.", *(f"oven{i}.wav" for i in range(9))]
+        parts = (*PROPS["KITCHEN_MWAVE"], ("MWave_On", (7, 2, 11, 5), 23), ("MWave_Open", (3, 9, 7, 12), 24))
+        with patch.dict(PROPS, KITCHEN_MWAVE=parts):
+            self.room({
+                ("BMP", "KITCHEN"): bitmap(80, 64, [bytes(80)] * 64), ("SRF", "KITCHEN"): surface,
+                ("TXT", "SOUNDS_AREA_KITCHEN_MICROWAVE"): "\r\n".join(rows).encode(),
+                **{("WAV", f"OVEN{i}"): pcm_clip(bytes([i, 35])) for i in range(9)},
+            })
+        page = self.root / "kitchen-microwave.html"
+        with patch("tools.babyz.kitchen_browser.entry_pose_view", return_value='<section id="pose"></section>'):
+            write_kitchen_page(self.root, page)
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('data-microwave="0,0,46,20" data-mode="off"', html)
+        self.assertEqual(re.findall(r'data-oven-frame="(\w+)" transform="translate\(([^)]+)\)"( display="none")?', html),
+                         [("On", "30 6", ' display="none"'), ("Open", "1 -1", ' display="none"'), ("Closed", "35 8", "")])
+        self.assertLess(html.index('data-oven-frame="On"'), html.index('data-oven-food=""'))
+        self.assertLess(html.index('data-oven-food=""'), html.index('data-oven-frame="Closed"'))
+        bank = json.loads(re.search(r'id="fridge-audio">(.*?)</script>', html)[1])["microwave"]
+        self.assertEqual(len(bank.pop("clips")), 9)
+        self.assertEqual(bank, {"beep": [0], "close": [1, 2], "hum": [3], "off": [4], "on": [5], "open": [6, 7, 8],
+                                "areaSound": True})
+        self.assertIn("Press the microwave to open it.", html)
 
     def test_sink_separates_the_two_faucets_and_keeps_the_water_frames_and_area_sounds(self):
         surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 6], "lowest": [0, 0]})
