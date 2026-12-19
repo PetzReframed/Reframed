@@ -2,6 +2,7 @@ import {createAssetTools,inspectAsset,renderAsset,changedResources,reopenLegacyA
 import {createTraitTools} from './editor-traits.js';
 import {createOutfitTools} from './editor-outfit.js';
 import {createPetTools} from './editor-pets.js';
+import {playClip} from './editor-playback.js';
 import {legacyOriginal,openLegacyItem,verifyLegacyTemplate} from './editor-legacy.js';
 import {checkLocalFile,editorFileCategory,localFileFolder,localFileName,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS} from '../../web/petz/browser-local-files-types.js';
 import {inspectCustomBreedFile} from '../../web/petz/custom-breed-file.js';
@@ -30,6 +31,9 @@ const itemSelector={assetId,kind:{type:'string',enum:['toy','clothes']},template
 const adjectives={type:'object',minProperties:1,additionalProperties:false,
  properties:Object.fromEntries(Object.keys(itemAdjectiveFields).map(key=>[key,integer(...itemAdjectiveRange(key))]))};
 const draftFolders=['breeds',...LOCAL_FILE_FOLDERS.filter(f=>f.accepts||f.editorKind).map(f=>f.id)];
+const petPlacement={assetId,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),
+ animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),
+ paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)};
 const penTools=[
  tool('inspect_item_adjectives','Read Reframed default game traits and staged overrides. Choose assetId or a stock templateId and kind. Random values show their range or choices. A missing default is unknown.',itemSelector),
  tool('edit_item_adjectives','Stage a new toy or garment revision with game traits matching the artwork. Choose assetId or a stock templateId and kind. Supply adjectives such as {"color":5,"material":9} for blue rubber. Omitted fields keep their values. Use save_draft to keep these in File Manager. Raw .toy and .clo exports omit overrides.',{...itemSelector,adjectives},['adjectives']),
@@ -38,8 +42,11 @@ const penTools=[
  tool('validate_asset','Check the draft and linked files for the selected game. Returns the main file size, format and SHA-256.',{assetId},['assetId']),
  tool('pen_place','Place or move a still preview in a 640 by 400 test pen. For a live toy use pen_run with its assetId. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. For filmstrips pass resource from inspect_filmstrip and frame without a sequence. Breed icons are static. Returns the resulting PNG.',{
   resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
-  assetId,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
+  ...petPlacement
  },['assetId']),
+ tool('pen_play','Play any nonempty numbered clip from pet_poses in the Test Pen at 15 fps. Starts on frame 0 and loops by default. Choose speed 0 to hold a frame, 0.5, 1 or 2 to play. Set loop false to stop on the last frame. Returns the first PNG and playback position. Use pen_view for current frames and pen_end to stop. Use pet_measure to check actual game dimensions.',{
+  ...petPlacement,speed:{type:'number',enum:[0,0.5,1,2]},loop:{type:'boolean'}
+ },['assetId','animation']),
  tool('pen_run','Pass a toy draft as assetId to play with it alone and get a PNG from the game renderer. Or pass a pet draft as assetId and optionally a toy marked liveTrial. Use toyId for an edited draft or toyTemplateId to try a stock toy with a palette. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. In itemPalettes use a selected toy or worn clothing templateId. Pass paletteId for the item and optionally addballzId for its extra balls. Each takes a palette draft ID or "original". Omitted extra balls follow the item. Use hexOptions to try transparency, textured irises and pet palette swaps. Explicit false overrides automatic choices. These settings apply only to the trial. Use pen_watch to view the trial and pen_end to remove the live drafts.',{
   assetId,lockInput:{type:'boolean',description:'Block player pointer input in the live Test Pen until Unlock Pen or the trial ends. Off by default.'},
   hexOptions:{type:'object',additionalProperties:false,description:'Temporary Reframed rendering options for this trial only.',
@@ -54,7 +61,7 @@ const penTools=[
  tool('pen_watch','Get the current tick and a 640 by 400 PNG from the latest game frame, even in a background tab. Use zoom 0 to fit the visible subjects, 1 for the full room (default), or 2 to 32 to follow them at fixed magnification. For a fixed center with zoom 2 to 32 supply x,y from the full image.',{
   zoom:integer(0,32),x:integer(0,639),y:integer(0,399)
  }),
- tool('pen_end','Remove the live pet and toy, discard trial changes and keep the Test Pen open.'),
+ tool('pen_end','Stop clip playback on the current frame or end a live pet and toy trial. Keep the Test Pen open.'),
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
  tool('pen_clear','Take one draft or every draft out of the pen. Keep their files.',{assetId}),
  tool('discard_draft','Move an unlinked staged copy to the Recycle Bin. Counts toward the save_draft limit. Remove dependent drafts first. Files kept by the player are unaffected.',{assetId},['assetId']),
@@ -156,7 +163,7 @@ function checkTextureNames(files){
   throw Error('Each linked texture revision must have a distinct filename.');
 }
 
-export function createWorkspace({application,templates,pen,trial,change,saveDraft,recycle}){
+export function createWorkspace({application,templates,pen,trial,change,saveDraft,recycle,fail}){
  const drafts=new Map(),positions=new Map(),transfers=createTransfers(),discarding=new Set();
  const centeredPet={x:320,y:352,size:234};
  let target='reframed';
@@ -207,7 +214,16 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   checkTextureNames(files);
   return files;
  }
+ let playback,revision=0;
+ function stopPlayback(id){
+  revision++;
+  if(playback&&(id===undefined||id===playback.position.assetId)){
+   playback.stop();
+   playback=null;
+  }
+ }
  function clear(id){
+  stopPlayback(id);
   pet.clearPreview(id);
   if(id===undefined)positions.clear();
   else positions.delete(id);
@@ -370,14 +386,22 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   }
   return {...describe(asset),target:game,dependencies:linked.map(describe),hexOptions:hexSetup(game,[asset,...linked]),name:file.name,size:file.bytes.length,lost:file.lost,sha256:await assetHash(file.bytes)};
  }
- async function place(args,signal=idle){
-  const asset=get(args.assetId);
+ async function place(args,signal=idle,play=false){
+  const asset=get(args.assetId,play?'pet':undefined);
+  if(play&&args.loop!==undefined&&typeof args.loop!=='boolean')throw Error('Expected a boolean for loop.');
+  const current=++revision;
   if(asset.kind==='sound'||asset.kind==='music')throw Error('Select this sound pack in the workbench and press Play.');
   await trial.stop();
   abortIfClosed(signal);
   const previous=positions.get(args.assetId);
   if(!previous&&positions.size>=12)throw Error('Clear space in the pen first.');
   const options={...centeredPet,size:asset.kind==='pet'?centeredPet.size:asset.kind==='toy'?72:148,...previous,...args};
+  if(asset.kind==='pet'){
+   delete options.playing;
+   delete options.loop;
+   delete options.speed;
+   if(play||args.animation!==undefined&&args.animation!==previous?.animation)options.frame=args.frame??0;
+  }
   if(args.resource!==undefined||args.sequence!==undefined){
    if(!['toy','clothes'].includes(asset.kind)||!args.resource)throw Error('Choose a toy or clothing resource.');
    // renderAsset checks the sequence against the actual sprite or filmstrip format.
@@ -390,13 +414,26 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   const {size,paletteId=asset.paletteDraft,textureId,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll}=options;
   const palette=paletteId===undefined?undefined:get(paletteId,'palette');
   const texture=textureId===undefined?undefined:get(textureId,'texture');
+  const pose={width:size,height:size,nativeView:options.x===centeredPet.x&&options.y===centeredPet.y&&size===centeredPet.size,
+   stage:options.stage,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll};
+  if(play){
+   const clip=await pet.prepareClip(asset,pose);
+   if(current!==revision||signal.aborted){clip.dispose();throw Error('Playback was cancelled.');}
+   stopPlayback();
+   const position={...options,loop:args.loop??true,speed:args.speed??1};
+   playback=playClip(clip,position,pen,signal,fail);
+   positions.set(args.assetId,position);
+   change('placed',args.assetId);
+   return position;
+  }
   const image=asset.kind==='pet'
-   ?await pet.renderPet(asset,{width:size,height:size,nativeView:options.x===centeredPet.x&&options.y===centeredPet.y&&size===centeredPet.size,
-     stage:options.stage,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll})
+   ?await pet.renderPet(asset,pose)
    :isExtraKind(asset.kind)?renderExtra(asset,{frame:frame??0}):renderAsset(asset,{frame:frame??0,resource:options.resource,sequence:options.sequence,palette:palette?readPaletteFile(palette.bytes):asset.templateId||asset.petz4?await templates.palette():undefined,
       templateBytes:asset.templateId&&!asset.previewOnly?await templates.template(asset.kind,asset.templateId):undefined});
   abortIfClosed(signal);
   get(args.assetId);
+  if(current!==revision)return;
+  stopPlayback(args.assetId);
   pen.place(options,image);
   positions.set(args.assetId,{...options,frames:image.frames,source:image.source,swatches:image.swatches?.filter(entry=>entry.changed)});
   change('placed',args.assetId);
@@ -414,14 +451,15 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(prop.type==='string'&&typeof value!=='string')throw Error('Expected text for '+key+'.');
   }
   if(name==='editor_target')return {content:[text(profile(target))]};
-  if(['pen_end','pen_clear','discard_draft','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses'].includes(name)){
+  if(name==='pen_end'){playback?.sync();stopPlayback();}
+  if(['pen_end','pen_clear','discard_draft','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses','pet_measure'].includes(name)||name==='pet_scale'&&args.height!==undefined){
    await trial.stop();
    abortIfClosed(signal);
   }
   const group=groups.find(group=>group.tools.some(tool=>tool.name===name));
   // A late response from a stopped client must not publish a new draft.
   const {adjectives:values,...artwork}=args;
-  const session={...context,stage:asset=>{
+  const session={...context,measurePet:pet.measurePet,stage:asset=>{
    abortIfClosed(signal);
    if(values===undefined)return stage(asset);
    return stage({...asset,adjectives:{...asset.adjectives,...checkedItemAdjectives(asset.kind,values)}});
@@ -488,6 +526,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    });
    const support=supportFor(asset,supportIds,toy);
    if(alone&&support.some(file=>file.kind!=='texture'))throw Error('Only textures can support a toy on its own. Use itemPalettes for colors.');
+   stopPlayback();
    const result=await trial.run(alone?null:asset,toy,signal,support,items,hexOptions,lockInput);
    const content=[text(result)];
    if(alone)content.push({type:'image',mimeType:'image/png',data:trial.view().data});
@@ -497,6 +536,11 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    const {tick,data}=trial.view(args);
    return {content:[text({tick}),{type:'image',mimeType:'image/png',data}]};
   }
+  if(name==='pen_play'){
+   const position=await place(args,signal,true);
+   return {content:[text(position),{type:'image',mimeType:'image/png',data:pen.image()}]};
+  }
+  if(name==='pen_view'||name==='list_drafts')playback?.sync();
   if(name==='pen_place')await place(args,signal);
   if(name==='discard_draft')await drop(id,true);
   if(name==='pen_clear'){if(id!==undefined)get(id);clear(id);}
@@ -516,7 +560,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(name==='pen_place'||name==='pen_view')content.push({type:'image',mimeType:'image/png',data:trial.running?trial.view().data:pen.image()});
   return {content};
  }
- return {tools,invoke,get,drop,place,clear,list,validate,setTarget,supportFor,snapshot,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
+ return {tools,invoke,get,drop,place,clear,list,stopPlayback,validate,setTarget,supportFor,snapshot,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
   get accept(){return Object.keys(openTypes(target)).join(',');},
   async openFile(name,bytes,folder){
    const selected=target,kind=openTypes(target,folder)[name.slice(name.lastIndexOf('.')).toLowerCase()];

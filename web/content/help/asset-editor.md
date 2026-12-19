@@ -39,6 +39,8 @@ Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows e
 - If a connected client locks the Test Pen for a trial, click **Unlock Pen** to play with the pet or toy again. You can also end the trial.
 - Click the speaker to mute the game and recording previews. Click again to unmute. Closing the editor restores your usual sound settings.
 - Choose **Rotate View** to see the pet at game size. Drag to turn or tilt it. Hold Shift to spin it.
+- Ask your AI app to play a numbered clip from the Basic Petz Editor. It can loop the clip, slow it down or hold one frame.
+- Ask for a pet’s size in game pixels, then resize a copy by percentage or target height. Check the same pose again at **100%**. Rounding and the game’s size limits can affect the final height.
 - Use **+**, **−** or the mouse wheel to zoom. Click the percentage to return to **100%**.
 - **End Trial** stops play and keeps the draft.
 

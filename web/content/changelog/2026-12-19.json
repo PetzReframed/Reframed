@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Connected AI apps can play Basic Petz Editor animations in the Test Pen, measure a pet at game size and resize a draft by percentage or target height."
+    },
+    {
       "type": "fix",
       "message": "Petz can finish loading if the browser stops saving a large game file to its cache."
     },

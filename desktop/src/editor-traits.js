@@ -5,31 +5,47 @@ import { appendRows } from "../../web/petz/editor/ball-editor.js";
 import { changeLnzNumbers, inspectLnzFields } from "../../web/petz/editor/lnz-fields.js";
 import { decodeLnzText, encodeLnzText } from "../../web/petz/editor/lnz-text.js";
 import { BEHAVIOR_TRAIT_NAMES } from "../../web/petz/goal-selection.js";
-import { inspectPetBehavior, replacePetLnz, sealPetCopy } from "../../web/petz/pet-save.js";
+import { inspectPetAppearance, inspectPetBehavior, replacePetLnz, sealPetCopy } from "../../web/petz/pet-save.js";
 import { paletteFileName, readPaletteFile } from "../../web/shared/browser-palette-file.js";
 
 // The visual editor's seven controls. An absent section starts with the defaults
 // from native-lnz-construction.js, including the balance row for head and feet.
+const scaleShape = ["Default Scales", ["bodyScale", "ballScale"], [100, 130]];
 const shapes = [
   ["Head Enlargement", ["head"], [100, 0]],
   ["Ear Extension", ["ears"], [100]],
   ["Feet Enlargement", ["feet"], [100, 0]],
   ["Leg Extension", ["frontLegs", "hindLegs"], [0, 0]],
-  ["Default Scales", ["bodyScale", "ballScale"], [100, 130]],
+  scaleShape,
 ];
 const stages = ["adult", "juvenile"];
+const scaleStages = [...stages, "both"];
 const integer = (minimum, maximum) => ({ type: "integer", minimum, maximum });
 const object = properties => ({ type: "object", properties, additionalProperties: false, minProperties: 1 });
+// Newborns subtract up to 24 from each factor. Limit edits to twice the neutral
+// factor (256) because the game caps individual ball radii at 64 pixels.
+export const scaleFactor = integer(25, 512);
+// An exact half, such as 29% of 150, can land one float below the tie.
+export function roundedScale(value, ratio) {
+  const scaled = value * ratio;
+  return Math.round(scaled + scaled * Number.EPSILON);
+}
 const proportions = object(Object.fromEntries(shapes.flatMap(([, keys]) =>
-  keys.map(key => [key, key.endsWith("Legs") ? integer(-50, 100) : integer(25, 200)]))));
+  keys.map(key => [key, key.endsWith("Legs") ? integer(-50, 100) : key.endsWith("Scale") ? scaleFactor : integer(25, 200)]))));
 const personality = object(Object.fromEntries(BEHAVIOR_TRAIT_NAMES.map(key => [key, integer(0, 100)])));
 const id = { type: "string", minLength: 1 };
 const tools = [
   { name: "pet_traits",
-    description: "Read the two life stages' proportions, voice paths, palette, needs and saved personality. A categorical trait cannot be set as a number.",
+    description: "Read the two life stages' proportions, voice paths, palette, needs and saved personality. bodyScale and ballScale are native factors in units of 1/256. A categorical trait cannot be set as a number.",
     inputSchema: { ...object({ assetId: id }), required: ["assetId"] } },
+  { name: "pet_scale",
+    description: "Stage a resized pet copy. Supply percent (200 doubles body and ball factors) or height in game pixels (e.g. 330). Height fits the chosen pose and reports the measured result. Defaults to both stages measured at saved age. Choose adult or juvenile to edit and measure one stage. Factors round to 25–512 and large balls can reach the game radius cap. Check with pet_measure.",
+    inputSchema: { ...object({ assetId: id, percent: integer(25, 300), height: integer(1, 768),
+      stage: { type: "string", enum: scaleStages, default: "both" }, animation: integer(0, 65535), frame: integer(0, 65535),
+      yaw: integer(-360, 360), pitch: integer(-360, 360), roll: integer(-360, 360) }),
+      required: ["assetId"], oneOf: [{ required: ["percent"] }, { required: ["height"] }] } },
   { name: "pet_set_traits",
-    description: "Stage a copy. Change adult and juvenile proportions independently (percent except leg offsets). Set numeric personality bases by name, preserving modifiers and inherited genes. soundId links a matching voice to both stages. paletteId sets the adult [Palette] used at all ages. Export the linked files with the pet.",
+    description: "Stage a copy. Change adult and juvenile proportions independently. Head, ears and feet use percentages. Legs use offsets. bodyScale and ballScale use absolute native factors in units of 1/256. Use pet_scale for a relative change. Set numeric personality bases by name, preserving modifiers and inherited genes. soundId links a matching voice to both stages. paletteId sets the adult [Palette] used at all ages. Export the linked files with the pet.",
     inputSchema: { ...object({ assetId: id, adult: proportions, juvenile: proportions, personality, soundId: id, paletteId: id }),
       required: ["assetId"], minProperties: 2 } },
 ];
@@ -38,6 +54,7 @@ function check(value, schema) {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length < schema.minProperties) {
     throw new Error("Supply a pet and at least one change for each edited section.");
   }
+  for (const key of schema.required ?? []) if (!Object.hasOwn(value, key)) throw new Error("Missing " + key + ".");
   for (const [key, input] of Object.entries(value)) {
     if (!Object.hasOwn(schema.properties, key)) throw new Error("Unknown pet trait or argument: " + key);
     const field = schema.properties[key];
@@ -102,8 +119,18 @@ function setReference(text, title, value) {
   return text.slice(0, at) + value + text.slice(at + row.text.length);
 }
 
-function adjust(before, values = {}, voice, palette) {
+function adjust(before, { values = {}, voice, palette, ratio }) {
   const lnz = inspectLnzFields(before), edits = [], additions = [];
+  if (ratio !== undefined) {
+    const [title, keys, defaults] = scaleShape, section = title.toLowerCase();
+    const rows = lnz.sections.get(section);
+    values = Object.fromEntries(keys.map((key, i) => {
+      const value = rows?.length ? lnz.token(section, i, 0).value : defaults[i];
+      if (!Number.isInteger(value)) throw new Error("Expected a whole number in [Default Scales].");
+      return [key, roundedScale(value, ratio)];
+    }));
+    check(values, proportions);
+  }
   for (const [title, keys, defaults] of shapes) {
     if (!keys.some(key => Object.hasOwn(values, key))) continue;
     const rows = lnz.sections.get(title.toLowerCase());
@@ -123,6 +150,17 @@ function adjust(before, values = {}, voice, palette) {
   return encodeLnzText(text);
 }
 
+export function scaledPetBytes(bytes, ratio, stage = "both") {
+  if (!Number.isFinite(ratio) || ratio <= 0) throw new Error("Choose a positive size ratio.");
+  if (!scaleStages.includes(stage)) throw new Error("Choose adult, juvenile or both.");
+  const { appearance } = inspectPetAppearance(bytes);
+  return replacePetLnz(bytes, (stage === "both" ? stages : [stage]).map(stage => {
+    const { offset, byteLength } = appearance[stage];
+    const before = bytes.subarray(offset, offset + byteLength);
+    return { stage, before, after: adjust(before, { ratio }) };
+  }));
+}
+
 export function createTraitTools(context) {
   async function call(name, args) {
     const tool = tools.find(item => item.name === name);
@@ -131,6 +169,19 @@ export function createTraitTools(context) {
     const asset = await context.get(args.assetId, "pet");
     if (asset?.kind !== "pet") throw new Error("Choose a staged pet.");
     readLocalSavedPet(asset.bytes);
+    if (name === "pet_scale") {
+      const { assetId, stage = "both", percent, height, ...pose } = args;
+      if ((percent === undefined) === (height === undefined)) throw new Error("Choose either percent or height.");
+      if (percent !== undefined && Object.keys(pose).length) throw new Error("Pose options require a target height.");
+      const measured = height === undefined ? null : await context.measurePet(asset, {
+        ...pose, stage: stage === "both" ? undefined : stage, eyeClosure: 0,
+        palette: asset.paletteDraft ? await context.get(asset.paletteDraft, "palette") : null,
+      }, height);
+      const bytes = scaledPetBytes(asset.bytes, measured?.ratio ?? percent / 100, stage);
+      readLocalSavedPet(bytes);
+      const result = context.stage({ ...asset, bytes });
+      return measured ? { ...result, targetHeight: height, ...measured } : result;
+    }
     const pet = inspectPetBehavior(asset.bytes);
     if (name === "pet_traits") return traits(asset, pet);
 
@@ -157,7 +208,7 @@ export function createTraitTools(context) {
       if (!args[stage] && !voice && !color) continue;
       const { offset, byteLength } = pet.appearance[stage];
       const before = draft.bytes.subarray(offset, offset + byteLength);
-      replacements.push({ stage, before, after: adjust(before, args[stage], voice, color) });
+      replacements.push({ stage, before, after: adjust(before, { values: args[stage], voice, palette: color }) });
     }
     if (replacements.length) draft.bytes = replacePetLnz(draft.bytes, replacements);
     readLocalSavedPet(draft.bytes);

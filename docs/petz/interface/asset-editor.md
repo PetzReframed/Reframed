@@ -122,6 +122,8 @@ Use `tools/list` for the argument schemas. Use the returned `assetId` for a draf
 | Edit a filmstrip or make Petz 4 Playpen wallpaper | `inspect_filmstrip`, `edit_filmstrip`, `create_wallpaper` |
 | Set proportions, personality, voice and palette | `pet_traits`, `pet_set_traits` |
 | Inspect poses, compare angles and update the saved picture | `pet_poses`, `pet_views`, `pet_portrait` |
+| Play a clip and capture its current frame | `pen_play`, `pen_view`, `pen_end` |
+| Measure or resize a pet at game scale | `pet_measure`, `pet_scale` |
 | Check clothing slots, dress and undress a draft | `pet_outfit`, `pet_dress` |
 | Generate a pet and edit its adult or juvenile appearance | `pet_breeds`, `pet_create`, `pet_inspect`, `pet_edit` |
 | Choose a template and edit supported colors or numbered fields | `list_asset_templates`, `inspect_asset`, `edit_asset` |
@@ -213,6 +215,20 @@ For a new breed, set both `breedName` and an unused `breedId` in `edit_asset`. T
 The `pet_breeds` list contains enabled built-in breeds. A custom replacement hides its stock entry while installed. To share a custom breed, open the file as a draft or supply it to the editor through your client. For Reframed and Petz 5, give `pet_create` a `breedAssetId` instead of a breed index to try a cat or dog breed draft. The editor uses the breed only while generating the pet and during live trials. Keep both drafts if you want to use the new breed again. Export the pet with its linked breed or install the breed first.
 
 Inspect poses with `pet_poses` and compare up to six angles with `pet_views`. Use `pet_outfit` to find the slots for a garment. With `pet_dress` choose a slot and a clothing draft or stock template. View clothes in live play with `pen_run`. A saved pet refers to its garments by name.
+
+### Playing an animation
+
+Call `pet_poses` with the pet draft ID. Pass each `nextOffset` as `offset` until it is absent. The numbers match the Basic Petz Editor clips for that skeleton. Skip entries with zero frames. Use the clip number as `animation` in `pen_play`. The optional `frame` is zero-based.
+
+Playback loops at 15 frames per second. Set `speed` to 0.5, 1 or 2, or use 0 to hold a frame. Set `loop` to false for one pass. The first response includes a PNG and the playback position. Call `pen_view` for the current image and read the pet's `position.frame` and `position.playing`. One clip plays at a time. `pen_end` holds the current frame and `pen_clear` removes the preview. A live trial, changing drafts or stopping MCP also ends playback.
+
+### Measuring and resizing a pet
+
+`pet_measure` returns a 1:1 PNG, width and height. It measures the visible pet at its saved age without the ground shadow. The square thumbnails in `pet_views` fit each pose to the image and cannot show a change in absolute size. Use the same animation, frame and rotation for each measurement. A running pet can change height as it moves.
+
+`pet_scale` stages a separate copy. Supply either `percent` (25–300, with 200 doubling the body and ball factors) or `height` in game pixels. For example, call `pet_scale` with `{"assetId":"draft-1","height":330}` and use the returned draft ID in `pet_measure`. The result gives the requested `targetHeight` and measured `width` and `height`. Both stages change by default. Select `stage` of `adult` or `juvenile` to measure and edit just that stage.
+
+The editor keeps both [native scale factors](../engine/rendering-size-and-anatomy.md#breed-default-scale-profile) between 25 and 512. Whole-number factors and the game's cap on ball radii can limit the result. Height fitting keeps the closest pose it measured. The original draft, breed and saved picture stay unchanged. Use `pet_portrait` to refresh the picture and `pen_run` to see the new draft in the room.
 
 ### Recoloring a pet
 

@@ -295,6 +295,50 @@ async def check_imported_items(page, manager, workers, errors, out):
     await manager.wait_for(state='detached')
 
 
+async def check_pet_scale_and_playback(call, asset_id, clip):
+    await call('pen_clear')
+    before = await call('pet_traits', assetId=asset_id)
+    scaled = await call('pet_scale', assetId=asset_id, percent=150)
+    assert scaled['assetId'] != asset_id
+    after = await call('pet_traits', assetId=scaled['assetId'])
+    for stage in ('adult', 'juvenile'):
+        for factor in ('bodyScale', 'ballScale'):
+            assert after[stage][factor] == (3 * before[stage][factor] + 1) // 2
+
+    original = await call('pet_measure', assetId=asset_id, label='pet-original')
+    target = 330
+    taller = await call('pet_scale', assetId=asset_id, height=target)
+    assert taller['assetId'] not in (asset_id, scaled['assetId'])
+    assert taller['targetHeight'] == target
+    measured = await call('pet_measure', assetId=taller['assetId'], label='pet-taller')
+    assert measured['height'] == taller['height'] > original['height']
+    assert measured['width'] == taller['width']
+    print('Native pet height', original['height'], 'target', target, 'measured', measured['height'])
+
+    async def position(**options):
+        rows = await call('pen_view', **options)
+        return next(row for row in rows if row['assetId'] == scaled['assetId']).get('position')
+
+    first = await call('pen_play', assetId=scaled['assetId'], animation=clip['animation'],
+                       speed=2, loop=False, picture=(640, 400), label='pet-play-start')
+    assert first['assetId'] == scaled['assetId'] and first['animation'] == clip['animation']
+    assert first['frames'] == clip['frames'] and first['frame'] == 0
+    assert first['playing'] and not first['loop'] and first['speed'] == 2
+    async with asyncio.timeout(45):
+        while (await position())['playing']:
+            await asyncio.sleep(.2)
+    last = await position(picture=(640, 400), label='pet-play-end')
+    assert not last['playing'] and first['frame'] < last['frame'] == clip['frames'] - 1
+
+    replay = await call('pen_play', assetId=scaled['assetId'], animation=clip['animation'], speed=.5)
+    assert replay['playing'] and replay['loop'] and replay['speed'] == .5
+    await call('pen_end')
+    stopped = await position()
+    assert not stopped['playing'] and 0 <= stopped['frame'] < clip['frames']
+    await call('pen_clear', assetId=scaled['assetId'])
+    assert await position() is None
+
+
 async def check(page, origin, bundle_path, out):
     calls, replies = asyncio.Queue(), asyncio.Queue()
     tools, errors = set(), []
@@ -348,6 +392,10 @@ async def check(page, origin, bundle_path, out):
         result = reply['result']
         assert not result.get('isError'), (tool, result['content'][0]['text'])
         content = result['content']
+        data = json.loads(content[0]['text'])
+        if tool == 'pet_measure':
+            picture = (data['width'], data['height'])
+            assert min(picture) > 0
         if picture:
             frames = [part for part in content if part['type'] == 'image']
             assert len(frames) == images
@@ -358,7 +406,7 @@ async def check(page, origin, bundle_path, out):
                 if out:
                     suffix = f'-{i}' if images > 1 else ''
                     (out / ((label or tool) + suffix + '.png')).write_bytes(png)
-        return json.loads(content[0]['text'])
+        return data
 
     started = []
     page.on('worker', lambda worker: started.append(worker))
@@ -618,8 +666,20 @@ async def check(page, origin, bundle_path, out):
         assert edited['eyes']['right']['color'] == edited['eyes']['left']['color'] == 142
         await call('pet_views', assetId=current, angles=[0, 45, 90], stage=stage,
                    paletteId=palette['assetId'], picture=(256, 256), images=3, label=stage)
-    poses = await call('pet_poses', assetId=current)
-    assert poses['poses'] and poses['total'] >= len(poses['poses'])
+    async def clips(asset_id):
+        page = await call('pet_poses', assetId=asset_id, limit=128)
+        result = list(page['poses'])
+        while 'nextOffset' in page:
+            assert page['nextOffset'] == len(result) and page['poses']
+            page = await call('pet_poses', assetId=asset_id, offset=page['nextOffset'], limit=128)
+            result.extend(page['poses'])
+        assert [p['animation'] for p in result] == list(range(page['total']))
+        return result
+
+    cat_clips = await clips(current)
+    assert len(cat_clips) == 493
+    clip = min((p for p in cat_clips if p['animation'] and p['frames'] > 1),
+               key=lambda p: abs(p['frames'] - 12))
     portrait = await call('pet_portrait', assetId=current, regenerate=True, yaw=45,
                           paletteId=palette['assetId'], picture=(108, 80))
     current = portrait['assetId']
@@ -1028,8 +1088,21 @@ async def check(page, origin, bundle_path, out):
     await stop.wait_for()
     restored = await call('list_drafts')
     assert {item['kind'] for item in restored} == {'pet', 'texture', 'palette', 'sound', 'clothes'}
-    checked = await call('validate_asset', assetId=restored[-1]['assetId'])
+    reopened = restored[-1]['assetId']
+    checked = await call('validate_asset', assetId=reopened)
     assert {item['name'] for item in checked['dependencies']} == {item['name'] for item in deps}
+    await check_pet_scale_and_playback(call, reopened, clip)
+    dog_breed = next(row for row in breeds if row['name'] == 'Poodle')
+    dog = await call('pet_create', breed=dog_breed['index'], age=100, sex='male', name=name)
+    dog_clips = await clips(dog['assetId'])
+    assert len(dog_clips) == 445
+    for asset_id, catalog in ((reopened, cat_clips), (dog['assetId'], dog_clips)):
+        end = next(p for p in reversed(catalog) if p['frames'])
+        held = await call('pen_play', assetId=asset_id, animation=end['animation'],
+                          frame=end['frames'] - 1, speed=0, picture=(640, 400))
+        assert not held['playing'] and held['frame'] == held['frames'] - 1
+        await call('pen_clear')
+    assert (await call('validate_asset', assetId=reopened))['sha256'] == checked['sha256']
     await stop.click()
     await asyncio.wait_for(stopped.wait(), timeout=10)
     await close_editor.click()

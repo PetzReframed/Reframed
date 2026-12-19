@@ -15,6 +15,7 @@ import {
   appearanceSchema, checkAppearance, editAppearance, inspectAppearance, linkedTextures, outlineToken, remapColors, sections,
 } from "./editor-pet-appearance.js";
 import { folders } from "./editor-install.js";
+import { roundedScale, scaleFactor } from "./editor-traits.js";
 import { readPaletteFile } from "../../web/shared/browser-palette-file.js";
 import { browserStorageName, canStageBrowserFilename } from "../../web/shared/browser-storage-filename.js";
 import { normalizePetzAngle } from "../../web/shared/native-arithmetic.js";
@@ -48,7 +49,7 @@ const tools = [
       sex: { type: "string", enum: BROWSER_PET_EDITOR_SEXES }, age: integer(minAge, maxAge) }, ["name", "sex", "age"]) },
   { name: "pet_inspect", description: "Read one stage (default adult). Use anatomy for named groups of base ball IDs or colors for all coat pigments. Inspect balls, addBalls, moves, projections, whiskers, paint and lines in pages. total is the next ball ID. counts gives section lengths. eyes identifies iris edges and pupils. eyelids shows the definition, optional saved override and actual blink color.",
     inputSchema: object({ assetId, stage, section: { type: "string", enum: sections }, offset: integer(0, 65535), limit: integer(1, 128) }, ["assetId"]) },
-  { name: "pet_poses", description: "List the pet's animation numbers and frame counts. Use 0 through frames-1 in pet_views, pet_portrait or pen_place. Skip groups with no frames.",
+  { name: "pet_poses", description: "List every numbered Basic Petz Editor clip for this pet. Pass nextOffset as offset for more clips. Skip empty groups. Use pen_play for playback or choose frame 0 through frames-1 in pen_place, pet_measure, pet_views or pet_portrait.",
     inputSchema: object({ assetId, offset: integer(0, 65535), limit: integer(1, 128) }, ["assetId"]) },
   { name: "pet_edit", description: "Stage a separate copy. Use appearance for full coat swaps including blinks, irises, attachments and markings. Individual changes and eyelids apply last. Inspect both stages first. Use pet_portrait to refresh the saved picture.",
     inputSchema: object({ assetId, name, changes, eyelids: eyelidSchema, appearance: appearanceSchema }, ["assetId"]) },
@@ -279,8 +280,7 @@ function penRotation(yaw, pitch, roll) {
   return rotation.yaw || rotation.pitch || rotation.roll ? rotation : null;
 }
 
-function renderFrame(renderer, width, height, frame, nativeView) {
-  const model = renderer.model;
+function frameBounds(model, frame) {
   bounded(frame, 0, model.frames.length - 1, "Frame");
   let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
   for (const { index, x, y } of projectModel(model, 0, 0, 1, frame)) {
@@ -290,27 +290,57 @@ function renderFrame(renderer, width, height, frame, nativeView) {
     top = Math.min(top, y - r); bottom = Math.max(bottom, y + r);
   }
   if (!Number.isFinite(right - left + bottom - top)) throw new Error("The pet has no visible balls in this frame.");
+  return { left, right, top, bottom };
+}
+
+function frameCanvas(width, height) {
   const canvas = document.createElement("canvas");
   canvas.width = width; canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  const viewScale = Math.min(4, (width - 16) / Math.max(1, right - left), (height - 16) / Math.max(1, bottom - top));
-  // drawModel anchors its visible bounds at bottom center.
-  renderer.draw(ctx, frame, true, { x: width / 2, y: (height + (bottom - top) * viewScale) / 2, viewScale });
-  const image = { width, height, rgba: ctx.getImageData(0, 0, width, height).data };
-  // The MCP thumbnail fits its requested box. Rotate View draws the same
-  // prepared pose at game scale, including room for whiskers and the shadow.
-  if (nativeView) {
-    const native = document.createElement("canvas");
-    native.width = Math.min(1024, Math.max(80, Math.ceil(right - left) + 64));
-    native.height = Math.min(1024, Math.ceil(bottom - top) + 48);
-    const scale = Math.min(1, (native.width - 64) / Math.max(1, right - left),
-      (native.height - 48) / Math.max(1, bottom - top));
-    renderer.draw(native.getContext("2d"), frame, true, {
-      x: native.width / 2, y: (native.height + (bottom - top) * scale) / 2, viewScale: scale,
-    });
-    image.nativeView = native;
+  return canvas;
+}
+
+// The renderer anchors each frame at its own bottom center. Keep the whole
+// clip in one coordinate system so jumps and turns retain their displacement.
+function frameSurface(renderer, { width, height, nativeView }, poses) {
+  const bounds = [...poses.values()].reduce((a, b) => ({
+    left: Math.min(a.left, b.left), top: Math.min(a.top, b.top),
+    right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom),
+  }));
+  const w = Math.max(1, bounds.right - bounds.left), h = Math.max(1, bounds.bottom - bounds.top);
+  const canvas = frameCanvas(width, height);
+  const native = nativeView && frameCanvas(Math.min(1024, Math.max(80, Math.ceil(w) + 64)), Math.min(1024, Math.ceil(h) + 48));
+  function draw(target, frame, viewScale) {
+    const pose = poses.get(frame);
+    const x = target.width / 2 + (pose.left + pose.right - bounds.left - bounds.right) * viewScale / 2;
+    const y = target.height / 2 + (pose.bottom - (bounds.top + bounds.bottom) / 2) * viewScale;
+    renderer.draw(target.getContext("2d"), frame, true, { x, y, viewScale });
   }
-  return image;
+  return frame => {
+    draw(canvas, frame, Math.min(4, (width - 16) / w, (height - 16) / h));
+    if (native) draw(native, frame, Math.min(1, (native.width - 64) / w, (native.height - 48) / h));
+    return { canvas, width, height, nativeView: native || undefined };
+  };
+}
+
+// Measure the opaque silhouette at one game pixel per pixel, independent of
+// fitted thumbnails, camera zoom and the translucent ground shadow.
+function measureFrame(renderer, frame) {
+  const { left, right, top, bottom } = frameBounds(renderer.model, frame);
+  const width = Math.ceil(right - left) + 64, height = Math.ceil(bottom - top) + 48;
+  if (width > 1024 || height > 1024) throw new Error("The native pose exceeds the 1024 pixel preview.");
+  const ctx = frameCanvas(width, height).getContext("2d");
+  renderer.draw(ctx, frame, true, { x: width / 2, y: height - 24, viewScale: 1 });
+  const { data } = ctx.getImageData(0, 0, width, height);
+  let x0 = width, y0 = height, x1 = -1, y1 = -1;
+  for (let i = 0; i < width * height; i++) {
+    if (data[i * 4 + 3] < 128) continue;
+    const x = i % width, y = Math.floor(i / width);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+    y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  if (x1 < 0) throw new Error("This frame has no visible pixels.");
+  if (!x0 || !y0 || x1 === width - 1 || y1 === height - 1) throw new Error("The pose touches the preview edge.");
+  return ctx.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
 }
 
 export function createPetTools(context) {
@@ -369,7 +399,8 @@ export function createPetTools(context) {
     const bytes = answer?.resources?.[0]?.bytes?.[1];
     if (!bytes) throw new Error("No animation directory for this species.");
     const { groups } = decodeRawFrameDirectory(bytes);
-    return { total: groups.length, poses: groups.slice(offset, offset + limit)
+    return { total: groups.length, ...(offset + limit < groups.length ? { nextOffset: offset + limit } : {}),
+      poses: groups.slice(offset, offset + limit)
       .map((group, i) => ({ animation: offset + i, frames: group.length })) };
   }
 
@@ -437,10 +468,9 @@ export function createPetTools(context) {
     return { base: { ...base, eyes }, pixels, pet };
   }
 
-  async function renderPet(asset, { width = 256, height = 256, nativeView = false, animation = 0, frame = 0, eyeClosure = 20,
+  async function preparePet(asset, { animation = 0, eyeClosure = 20,
     yaw = 0, pitch = 0, roll = 0, palette = null, texture = null, textureIndex = 0, stage } = {}) {
     if (stage !== undefined && !stages.includes(stage)) throw new Error("Choose adult or juvenile.");
-    bounded(width, 32, 1024, "Width"); bounded(height, 32, 1024, "Height");
     bounded(animation, 0, 65535, "Animation");
     bounded(eyeClosure, 0, 100, "Eye closure");
     const actorRotation = penRotation(yaw, pitch, roll);
@@ -457,11 +487,59 @@ export function createPetTools(context) {
     const { base, pixels, pet } = await preview.ready;
     const eyelids = { leftClosure: eyeClosure, rightClosure: eyeClosure, leftSlant: 10, rightSlant: 10 };
     const age = stage === "juvenile" ? minAge : stage === "adult" ? maxAge : pet.biorhythms[8].value;
-    const renderer = individualRenderer({ ...base }, pixels, age, pet.biorhythms[2].value, null,
-      { eyelids, actorRotation, furSeed: pet.lnzVariationSeed });
+    function renderer(ratio = 1) {
+      const scaled = ({ points, balls }) => ({ points: roundedScale(points, ratio), balls: roundedScale(balls, ratio) });
+      const adult = scaled(base.ageScales.adult), juvenile = scaled(base.ageScales.juvenile);
+      const model = { ...base, scales: adult, ageScales: { ...base.ageScales, adult, juvenile } };
+      return individualRenderer(model, pixels, age, pet.biorhythms[2].value, null,
+        { eyelids, actorRotation, furSeed: pet.lnzVariationSeed });
+    }
+    return { renderer, pet, scales: base.ageScales };
+  }
+
+  async function renderPet(asset, { width = 256, height = 256, nativeView = false, frame = 0, ...options } = {}) {
+    bounded(width, 32, 1024, "Width"); bounded(height, 32, 1024, "Height");
+    const prepared = await preparePet(asset, options), renderer = prepared.renderer();
     try {
-      return { ...renderFrame(renderer, width, height, frame, nativeView), ...summary(pet, asset.bytes) };
+      const draw = frameSurface(renderer, { width, height, nativeView }, new Map([[frame, frameBounds(renderer.model, frame)]]));
+      const { canvas, ...image } = draw(frame);
+      return { ...image, rgba: canvas.getContext("2d").getImageData(0, 0, width, height).data, ...summary(prepared.pet, asset.bytes) };
     } finally { renderer.dispose(); }
+  }
+
+  async function prepareClip(asset, options) {
+    const renderer = (await preparePet(asset, options)).renderer();
+    try {
+      const frames = renderer.model.frames.length;
+      bounded(options.frame, 0, frames - 1, "Frame");
+      const poses = new Map(renderer.model.frames.map((_, frame) => [frame, frameBounds(renderer.model, frame)]));
+      return { frames, draw: frameSurface(renderer, options, poses), dispose: () => renderer.dispose() };
+    } catch (error) { renderer.dispose(); throw error; }
+  }
+
+  async function measurePet(asset, { frame = 0, ...options }, targetHeight) {
+    const { renderer, scales } = await preparePet(asset, options);
+    function measure(ratio) {
+      const instance = renderer(ratio);
+      try { return measureFrame(instance, frame); } finally { instance.dispose(); }
+    }
+    if (targetHeight === undefined) return measure(1);
+    const factors = [scales.adult.points, scales.adult.balls, scales.juvenile.points, scales.juvenile.balls];
+    let low = scaleFactor.minimum / Math.min(...factors), high = scaleFactor.maximum / Math.max(...factors);
+    if (!(low > 0 && low <= high)) throw new Error("These proportions cannot fit the supported scale range.");
+    // Native ball sizes and positions round separately. Check the actual pixels
+    // and keep the closest result without creating intermediate pet drafts.
+    let ratio = Math.min(high, Math.max(low, 1)), best;
+    for (let i = 0; i < 10; i++) {
+      const { width, height } = measure(ratio);
+      if (!best || Math.abs(height - targetHeight) < Math.abs(best.height - targetHeight)) best = { width, height, ratio };
+      if (height === targetHeight) break;
+      if (height < targetHeight) low = ratio;
+      else high = ratio;
+      if (high - low < 0.0001) break;
+      ratio = i === 0 ? Math.min(high, Math.max(low, ratio * targetHeight / height)) : (low + high) / 2;
+    }
+    return best;
   }
 
   async function call(tool, args = {}) {
@@ -522,5 +600,5 @@ export function createPetTools(context) {
       ...(source?.paletteDraft ? { paletteDraft: source.paletteDraft } : {}),
       ...(source?.soundDraft ? { soundDraft: source.soundDraft } : {}) });
   }
-  return { tools, call, renderPet, clearPreview };
+  return { tools, call, renderPet, prepareClip, measurePet, clearPreview };
 }

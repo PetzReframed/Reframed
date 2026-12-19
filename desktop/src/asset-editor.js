@@ -53,10 +53,12 @@ function testPen(canvas){
   get native(){return !!nativeView();},
   get zoom(){return zoom;},
   set zoom(value){zoom=Math.max(1,Math.min(4,value));draw();},
-  place({assetId,x,y,size},{width,height,rgba,nativeView}){
-   const image=document.createElement('canvas');
-   image.width=width;image.height=height;
-   image.getContext('2d').putImageData(new ImageData(rgba,width,height),0,0);
+  place({assetId,x,y,size},{width,height,rgba,nativeView,canvas}){
+   const image=canvas??document.createElement('canvas');
+   if(!canvas){
+    image.width=width;image.height=height;
+    image.getContext('2d').putImageData(new ImageData(rgba,width,height),0,0);
+   }
    const scale=size/Math.max(width,height);
    layers.set(assetId,{image,x,y,nativeView,width:Math.round(width*scale),height:Math.round(height*scale)});
    draw();
@@ -407,6 +409,7 @@ function openEditor(env,templates,installer,library,snapshot){
  async function playDraft(){
   input.cancel();
   const asset=workspace.get(list.value),toy=asset.kind==='toy';
+  workspace.stopPlayback();
   await trial.run(toy?null:asset,toy?asset:null,new AbortController().signal,workspace.supportFor(asset));
  }
  const run=button(actions,'Run in Game',playDraft);
@@ -586,7 +589,7 @@ function openEditor(env,templates,installer,library,snapshot){
  }
  helpArea.addEventListener('click',afterHelp);
  let credentials,playing,audioURL;
- const workspace=createWorkspace({templates,pen,trial,saveDraft:saveCopy,application:env.application,async recycle(meta,snapshot){
+ const workspace=createWorkspace({templates,pen,trial,fail,saveDraft:saveCopy,application:env.application,async recycle(meta,snapshot){
   await bin.add(meta,snapshot);
   await refreshBin();
  },change(event,id){
@@ -623,7 +626,7 @@ function openEditor(env,templates,installer,library,snapshot){
  });
  const server=editorConnection({tools:workspace.tools,invoke:async(...args)=>{
   if(closing)throw Error('The editor is closing.');
-  if(['pen_place','pen_run','pen_clear'].includes(args[0]))input.cancel();
+  if(['pen_place','pen_play','pen_end','pen_run','pen_clear'].includes(args[0]))input.cancel();
   if(args[0]==='pen_run'&&workspace.list().some(item=>(item.kind==='pet'||item.liveTrial)&&item.assetId===args[1]?.assetId)){
    list.select(args[1].assetId);
    select();
@@ -643,7 +646,7 @@ function openEditor(env,templates,installer,library,snapshot){
  function connected(info){
   hideCopy();
   credentials=info;
-  if(!info)workspace.clearUploads();
+  if(!info){workspace.stopPlayback();workspace.clearUploads();}
   target.disabled=!!info;
   toggle.textContent=info?'Stop MCP':'Start MCP';
   address.value=info?.url??'';
