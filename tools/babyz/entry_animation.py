@@ -837,11 +837,11 @@ def table_groups(sources, master, played, rows=TABLE_GROUPS, **options):
     return groups, actions
 
 
-def frame_events(action_id, sources, start_state, end_state, variant=0, aims=False):
+def frame_events(action_id, sources, start_state, end_state, variant=0, aims=False, cues=(0, 24)):
     """The frames of one script of an action, in the form held_motion_prefix gives them with `sounds`, and the commands
     between them that the page plays, each as (the index of the frame it comes before, "sound", slots) for a soundPlay
     command or (index, "vocal", action, count) for playLayeredVocalAction3, whose count may be ("rand2", low, high). PopScript
-    runs a frame's commands in the pop that shows it. With `aims` the script may also hold lookForward0 and
+    runs a frame's commands in the pop that shows it, including the cue bits in `cues`. With `aims` it may also hold lookForward0 and
     setFudgerTarget2 with fixed arguments, which show no frame, as (index, "look") and (index, "aim", type, target):
     they aim the head and the eyes, and in actions 691 and 692 they shut the eyelids
     (babyz/live-drawing.md#the-lids-on-the-pages). Nothing when the action does not play between the states or the
@@ -858,7 +858,7 @@ def frame_events(action_id, sources, start_state, end_state, variant=0, aims=Fal
     for op in script.instructions:
         if op.command in ("startPos", "endPos"):
             continue
-        if op.command == "cueCode1" and len(op.arguments) == 1 and op.arguments[0] in (0, 24):
+        if op.command == "cueCode1" and len(op.arguments) == 1 and op.arguments[0] in cues:
             mask |= 1 << op.arguments[0]
         elif (op.command == f"soundPlay{len(op.arguments)}" and op.arguments
               and all(type(slot) is int for slot in op.arguments)):
@@ -881,6 +881,34 @@ def frame_events(action_id, sources, start_state, end_state, variant=0, aims=Fal
         else:
             return None
     return frames, events
+
+
+def eat_held_groups(sources, master, *, chair=False):
+    """State 16's bite of a snack in the baby's own hand (VA 0x5a1c10, 0x5a1d52). Both scripts show the same
+    frames with cue 3 on the bite. Keep their eyelid targets separately, as cry_groups does. On the floor the
+    hand comes up from state 9. In the high chair a reach already ends in state 44. Both have a way back if the
+    snack is lost before the bite."""
+    if chair:
+        action, prefix, start, end = 451, "chair-eat-held-", 44, 42
+        transitions = (("chair-eat-held-44-42-", None, 44, 42),)
+    else:
+        action, prefix, start, end = 376, "eat-held-", 11, 2
+        transitions = (("eat-held-9-11-", None, 9, 11), ("eat-held-11-9-", None, 11, 9))
+    groups = chair_frames(sources, master, transitions)
+    if not groups or action not in master.actions or len(master.actions[action].scripts) != 2:
+        return [], {}, {}
+    frames, events = None, {}
+    for variant in range(2):
+        found = frame_events(action, sources, start, end, variant, aims=True, cues=(3,))
+        if not found or (frames is not None and frames != found[0]):
+            return [], {}, {}
+        frames = found[0]
+        if found[1]:
+            events[f"{action}-{variant}"] = found[1]
+    if sum(bool(mask & (1 << 3)) for _, mask, *_ in frames) != 1:
+        return [], {}, {}
+    groups.append((prefix, start, end, frames))
+    return groups, {str(action): [prefix, prefix]}, events
 
 
 def poop_groups(sources):
@@ -1069,12 +1097,17 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         candidate["chairScripts"]["variants"]["444"] = [row[0] for row in gestures]
                                         candidate["chairScripts"]["actions"].update(refusal)
                                         candidate["chairVocal"].update(sounds_for_refusal)
+                            if HAND_BITE[0] in layered and "chairScripts" in candidate:
+                                bites, bite_variants, bite_events = eat_held_groups(sources, master, chair=True)
+                                chair = chair[:-1] + bites + chair[-1:]
+                                candidate["chairScripts"]["variants"].update(bite_variants)
+                                candidate.setdefault("frameEvents", {}).update(bite_events)
                             if chair and candidate.get("stateSixPickup"):
                                 lift_state = chair[-1][1]
                                 candidate["chairGroups"] = {}
                                 for prefix, start, end, frames in chair:
-                                    # A frame in script state 42 or 43 is picked up with action 442, one in state 6 or
-                                    # 16 with action 17 (GetNearestActionForCorePose, 0x5943cb, 0x5944ad).
+                                    # Frames from states 42 to 44 lift with action 442, those in 6 or 16 with 17
+                                    # (GetNearestActionForCorePose, 0x5943cb, 0x5944ad).
                                     pickup = chair[-1][0] if end in (lift_state, 43) else candidate["stateSixPickup"]
                                     candidate["chairGroups"][prefix] = {"states": (start, end), "pickup": pickup}
                                     for index, (frame, mask, scuffle, sound) in enumerate(frames):
@@ -1177,7 +1210,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                 else "reach-24-3-")
                                         sitting.update(poop_frames, **{str(POOP_TRANSITION): rise})
                                         variants.update(poop_variants)
-                                        candidate["frameEvents"] = events
+                                        candidate.setdefault("frameEvents", {}).update(events)
                                         idle = idle + poop
                                     # The cry joins where its metascripts, groups and the sounds its plan asks for are
                                     # all there (babyz/autonomous-play.md#crying-on-the-pages).
@@ -1307,6 +1340,11 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                     sitting.update(hold_actions)
                                                     candidate["scripts"]["hold"] = {"drop": drops}
                                                     idle = idle + holds
+                                                    if HAND_BITE[0] in layered:
+                                                        bites, bite_variants, bite_events = eat_held_groups(sources, master)
+                                                        idle += bites
+                                                        variants.update(bite_variants)
+                                                        candidate.setdefault("frameEvents", {}).update(bite_events)
                                                     if include_grab:
                                                         idle += chair_frames(sources, master, GRAB_GROUPS, cues=(2,))
                                             swats, swat_scripts = swat_groups(sources, master)
@@ -1341,6 +1379,9 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     lifts = {**lifts, 23: WALK_LIFT, WALK_STATE: WALK_LIFT}
                                 for prefix, start, end, frames in idle:
                                     pickup = six if end == 6 else lifts.get(LIFT_STATES.get(start, start), six)
+                                    # The hand lifts a baby in state 9 or 11 with action 54 (VA 0x594312).
+                                    if prefix.startswith("eat-held-"):
+                                        pickup = lifts[2]
                                     candidate["idleGroups"][prefix] = {"states": (start, end), "pickup": pickup}
                                     for index, (frame, mask, scuffle, sound) in enumerate(frames):
                                         if sound:
