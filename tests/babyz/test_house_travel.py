@@ -433,11 +433,58 @@ class HousePageTests(unittest.TestCase):
         self.assertIn({"id": "milk-bottle", "slots": [0]}, foods)
         self.assertIn({"id": "cabinet-toys", "items": [{"kind": "spoon", "slot": 13}]}, foods)
 
+    def test_one_travelling_frog_carries_its_lid_six_slots_and_foley(self):
+        # Put the artwork close to (600, 600) so it lands inside the small authored shell.
+        entries = filmstrip("CHEST_H2", (("DroppedA", (540, 557, 613, 585), 4, 4),
+                                        ("Chomp", (540, 560, 613, 590), 5, 0),
+                                        ("", (539, 560, 613, 590), 6, 4),
+                                        ("Belch", (540, 560, 613, 590), 7, 4),
+                                        ("OpenFront", (540, 570, 613, 590), 8, 4),
+                                        ("Open", (540, 555, 613, 590), 9, 4),
+                                        ("RestingA", (540, 560, 613, 590), 10, 4)))
+        names = ["OPEN"] * 5 + ["CLOSE"] * 5 + ["CHOMP"] * 5 + ["NOISE"] * 6
+        entries["TXT", "SOUNDS_FROG"] = (b"Sounds root path=Art\\Sounds\r\n" +
+                                         b"".join(f"{name}.wav\r\n".encode() for name in names))
+        for index, name in enumerate(dict.fromkeys(names)):
+            entries["WAV", name] = pcm_clip(bytes((index, index + 1)))
+        frog = self.root / "Resource/ToyChestz/Frog.chest"
+        frog.parent.mkdir()
+        frog.write_bytes(resource_pe(entries)[0])
+        output = self.root / "house.html"
+        self.write(output)
+        html = output.read_text(encoding="utf-8")
+        page = Page(html)
+        ((tag, template),) = page.having("id", "babyz-chest")
+        self.assertEqual((tag, template["viewbox"], template["display"]), ("svg", "0 0 64 48", "none"))
+        ((_, chest),) = page.having("data-chest", "Frog")
+        self.assertEqual((chest["transform"], chest["data-rect"], chest["data-open-rect"]),
+                         ("translate(4 8)", "4,8,77,38", "0,-5,73,30"))
+        self.assertEqual((chest["data-toggle"], chest["data-open-toggle"], chest["data-accept-closed"]),
+                         ("20,0,53,120", "30,-5,43,125", "1"))
+        self.assertEqual(json.loads(chest["data-slots"]), [[80, 134], [115, 134], [80, 136], [115, 136],
+                                                           [80, 138], [115, 138]])
+        groups = [a for _, a in page.having("data-chest-frame")]
+        self.assertEqual([(a["data-chest-frame"], a["data-index"], a["x"], a["y"]) for a in groups], [
+            ("RestingA", "0", "0", "0"), ("DroppedA", "0", "0", "-3"), ("Chomp", "0", "0", "0"),
+            ("Chomp", "1", "-1", "0"), ("Belch", "0", "0", "0"), ("Open", "0", "0", "-5"),
+            ("OpenFront", "0", "0", "10")])
+        self.assertEqual([a.get("visibility") for a in groups], [None] + ["hidden"] * 6)
+        self.assertTrue(all(a["href"].startswith("data:image/png;base64,") for a in groups))
+        items = html.index('data-chest-items=""')
+        self.assertLess(html.index('data-chest-frame="Open"'), items)
+        self.assertLess(items, html.index('data-chest-frame="OpenFront"'))
+        sounds = json.loads(re.search(r'<script type="application/json" id="house-audio">(.*?)</script>', html)[1])
+        bank = sounds["chest"]
+        self.assertEqual(len(bank.pop("clips")), 4)
+        self.assertEqual(bank, {"open": [0] * 5, "close": [1] * 5, "chomp": [2] * 5, "noise": [3] * 6})
+        self.assertIn("playFoley(houseSounds.chest", html)
+
     def test_page_draws_the_upright_bar_and_the_house_of_a_small_room(self):
         output = self.root / "house.html"
         self.write(output)
         html = output.read_text(encoding="utf-8")
         page = Page(html)
+        self.assertFalse(page.having("id", "babyz-chest"))
         controls = page.having("id", "house-controls")[0][1]
         self.assertEqual((controls["data-size"], controls["data-first-room"], "hidden" in controls),
                          ("64,48", "Playroom", True))

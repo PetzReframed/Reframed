@@ -268,6 +268,44 @@ test("a shelf copy stays unique after a refill count or a browser restore", asyn
   assert.equal(r.closets[0].itemAt(1), undefined);
 });
 
+test("a unique book stays off the Nursery shelf in the Frog and in another room until put away", async () => {
+  const copy = bookCopy("alphabet-book-closet-1"), view = copy.ownerSVGElement;
+  copy.dataset.chestSlot = "0";
+  view.setAttribute("display", "none");
+  const r = room([copy]);
+  assert.deepEqual(r.shown(r.first), ["a-0"]);
+  r.press([5, 25]);
+  assert.deepEqual(r.events, []);
+
+  // Another room with a closet that accepts this title. Taking out the book moves its original view.
+  const closet = new FakeNode("svg", {id: "other-bookshelf", attributes: {class: "closet-contents"},
+                                      dataset: {keeps: "alphabet-book", drop: "0,0,20,40"}});
+  const other = new FakeNode("div", {attributes: {class: "scene"}, children: [closet]});
+  other.parent = r.doc;
+  r.doc.children.push(other);
+  bindRoomCloset(r.doc, closet);
+  bindClosetDrops(r.doc);
+  r.scene.children.splice(r.scene.children.indexOf(view), 1);
+  other.children.push(view);
+  view.parent = other;
+  delete copy.dataset.chestSlot;
+  view.removeAttribute("display");
+  r.closets[0].reset();
+  assert.deepEqual(r.shown(r.first), ["a-0"]);
+  r.press([5, 25]);
+  assert.deepEqual(r.events, []);
+
+  let returned = false;
+  copy.dispatchEvent({type: "babyz-closet-drop", bubbles: true, preventDefault() { returned = true; },
+                      detail: {kind: "alphabet-book", point: [5, 25], scene: other}});
+  assert.equal(returned, true);
+  other.children.pop();
+  await Promise.resolve();
+  assert.deepEqual(r.shown(r.first), ["a-0", "a-1"]);
+  r.press([5, 25]);
+  assert.deepEqual(r.events, [["babyz-closet-take", "alphabet-book"]]);
+});
+
 test("a closet takes back a toy of a kind it keeps whose draw point lies in its rectangle", () => {
   const r = room();
   bindClosetDrops(r.doc);

@@ -142,6 +142,10 @@ On a page prepared without `--voice` and `--saved-baby`, the two rules took `ind
 
 [`test_nursery_props.py`](../../tests/babyz/test_nursery_props.py) pins the outlines of a disc, a ring and runs that touch only at a corner. It also checks that the outlines decode to exactly their pixels, that an older path of single runs still decodes, and when a primitive keeps its group. Every path of a prepared house page decoded to the same pixels in its new form. No browser compared a page's pixels before and after the change.
 
+### Taking toys to another room
+
+In the house, gently drop a ball into the [Frog chest](rooms.md#travel). The closed Frog swallows it. Change rooms with a free hand, click the top of the Frog to open it and drag the ball out. The same chest follows you around the house. To move it out of the way, drag it while closed. It holds six toys. A seventh falls back into the room.
+
 ## Sounds of the prepared pages
 
 A page carries the recordings it plays, the foley of its props and toys and the baby's voice. The preparers decode each from its WAV resource to PCM with [`audio.py`](../../server/petz/audio.py), which expands an IMA or Microsoft ADPCM recording to 16-bit samples. With `PETZ_FLAC_TOOLS` set to the folder of the reference `flac` program ([environment names](../setup/environment.md)), they store each recording as FLAC, the form of the Petz 5 asset tree's PCM sounds, with the same code ([`sounds_flac.py`](../../tools/petz/assets/sounds_flac.py)). `flac -8` writes the stream, and the project's decoder unpacks it and compares it with the PCM WAV before the page takes it. A recording whose stream is not smaller stays a WAV file. FLAC holds the decoded samples exactly and is smaller than PCM WAV, which matters most for the baby's voice ([its size](autonomous-play.md#the-babys-voice)). For an ADPCM recording it holds the expanded samples, so it is not closer to the original sound than the WAV form, and it can be larger than the ADPCM resource.

@@ -29,6 +29,7 @@ from server.petz.textures import png_image
 from tools.babyz.adoption import new_baby
 from tools.babyz.baby_book import BOOK_BITMAPS, photo_palette
 from tools.babyz.care_fields import read_care_fields
+from tools.babyz.chest import CHEST_MODULE, SLOTS
 from tools.babyz.diaper_genie import genie_layer, genie_scripts
 from tools.babyz.entry_animation import BABBLE_ACTIONS, PHONEME_ACTIONS, VOCAL_ACTIONS
 from tools.babyz.hosted_nursery import write_hosted_nursery
@@ -36,7 +37,8 @@ from tools.babyz.house_browser import VOICE_LINE, VOICE_MODULE
 from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (clip_sources, image_source, movable_toy_element, play_foley, save_copy_panel,
                                          saved_baby_identity, saved_body_parts, storage_panel)
-from tools.babyz.page_modules import (CLOSET_MODULE, DOLL_MODULE, LIVE_MODULE, ROOM_MODULES, SPEECH_MODULE,
+from tools.babyz.page_modules import (CLOSET_MODULE, DOLL_MODULE, HOUSE_MODULE, LIVE_MODULE, ROOM_MODULES,
+                                      SPEECH_MODULE,
                                       import_map, inline_module, module_script)
 from tools.babyz.pose_preview import BABY_VOICE_LISTENER
 from tools.babyz.voice_words import build_dictionary, converted
@@ -2520,6 +2522,25 @@ def camera_expected(background):
     return [[int(color[i:i + 2], 16) for i in (1, 3, 5)] for color in colors]
 
 
+def authored_chest(width=1024, height=768):
+    """A Frog in the house's usual place with a coloured rectangle for each animation group."""
+    x, y = width - 393, height - 303
+    layers = []
+    for name, top, color in (("RestingA", 0, "#4a6"), ("DroppedA", 0, "#6b6"), ("Chomp", 0, "#ac4"),
+                             ("Belch", 0, "#db4"), ("Open", -52, "#284"), ("OpenFront", 80, "#6a7")):
+        if name == "OpenFront":
+            layers.append('<g data-chest-items=""></g>')
+        hidden = '' if name == "RestingA" else ' visibility="hidden"'
+        layers.append(f'<rect data-chest-frame="{name}" data-index="0" x="0" y="{top}" width="173" '
+                      f'height="{180 - top}" fill="{color}"{hidden}/>')
+    return (f'<svg id="babyz-chest" viewBox="0 0 {width} {height}" display="none">'
+            f'<g data-chest="Frog" transform="translate({x} {y})" data-rect="{x},{y},{x + 173},{y + 180}" '
+            f'data-open-rect="0,-52,173,180" data-toggle="20,0,153,120" data-open-toggle="30,-52,143,78" '
+            f'data-slots="{json.dumps(SLOTS)}" data-accept-closed="1" role="button" tabindex="0" '
+            f'aria-label="Frog toy chest" aria-expanded="false" pointer-events="visiblePainted">'
+            f'{"".join(layers)}</g></svg>{inline_module(CHEST_MODULE)}')
+
+
 @contextmanager
 def authored_house_server(book=False, local_files=False, mirror=False, frames=False, adoption=None):
     """A room of the house page with the bar's camera and the storage panel, served through the production handler
@@ -3371,6 +3392,92 @@ def translation(page, toy_id):
     return [int(float(value)) for value in text[len("translate("):-1].split()]
 
 
+def authored_travel_page():
+    """Two floors, one ball and the same travelling chest as a seven-room house."""
+    root = Path(__file__).resolve().parents[2] / "web/babyz"
+    width, height = 800, 600
+    groups = ("RestingA", "GrabbedA", "DroppedA", *(f"Used{letter}" for letter in "ABCDEFGH"))
+    source = image_source(png_image(24, 24, bytes(576), ["#2050d0"]))
+    ball = movable_toy_element(width, height, "Rubber Duo Ball", "duo-ball", "", "Back Yard",
+                               ' data-friction="33" data-elasticity="92"', 40, 98,
+                               toy_frames(groups, 116, 78, 24, source))
+
+    def room(name, contents=""):
+        return f"""<section class="house-room" data-room="{name}"><div class="scene" data-room="{name}">
+<div class="backdrop" data-floor-cell="{width}" data-room-floors="470" data-room-materials="1"></div>
+<svg class="entry-centers" viewBox="0 0 {width} {height}"><use data-house-baby=""/></svg>
+{contents}</div></section>"""
+
+    return f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Authored house travel</title>
+<style>
+  body {{ margin: 0 }}
+  .scene {{ position: relative; width: {width}px; height: {height}px }}
+  .scene > svg {{ position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }}
+  .movable-toy image {{ pointer-events: all }}
+</style>
+{import_map((HOUSE_MODULE,))}
+{room("Back Yard", ball)}{room("Playroom")}
+<div id="house-controls" data-size="{width},{height}" data-first-room="Back Yard">
+  <div class="house-bar"><button id="house-nav-button" data-rect="0,0,50,30">Go</button></div>
+  <div id="house-nav" hidden><button data-room="Playroom" data-rect="0,30,90,60">Playroom</button></div>
+</div>
+<output id="house-room"></output>
+{authored_chest(width, height)}
+{inline_module(HOUSE_MODULE)}
+{inline_module(root / "intercom.mjs")}
+{inline_module(root / "draw-order.mjs")}
+</html>"""
+
+
+def check_chest(browser, url):
+    """Stow a ball, open the chest in another room, reload, take it out and reload again."""
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={"width": 830, "height": 650})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        ball = "back-yard-duo-ball"
+        toy = page.locator(f"#{ball}")
+        page.mouse.move(*toy_centre(page, ball))
+        page.mouse.down()
+        expect(toy).to_have_attribute("aria-pressed", "true")
+        page.mouse.move(487, 357)
+        page.wait_for_timeout(100)
+        page.mouse.up()
+        expect(toy).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
+        expect(page.locator('[data-chest-frame="RestingA"]')).to_have_attribute("visibility", "visible")
+        page.locator("#house-nav-button").press("Enter")
+        page.locator('#house-nav [data-room="Playroom"]').press("Enter")
+        expect(page.locator("#house-room")).to_have_text("Playroom")
+        page.mouse.click(467, 322)
+        slot = page.locator("#babyz-chest [data-slot]")
+        expect(slot).to_be_visible()
+        page.reload()
+        expect(page.locator("#house-room")).to_have_text("Playroom")
+        expect(slot).to_be_visible()
+        box = slot.bounding_box()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 8)
+        page.mouse.down()
+        expect(toy).to_have_attribute("aria-pressed", "true")
+        page.mouse.move(200, 440)
+        page.wait_for_timeout(100)
+        page.mouse.up()
+        expect(slot).to_have_count(0)
+        still(page, ball)
+        where = toy_centre(page, ball)
+        page.reload()
+        expect(toy).to_be_visible()
+        expect(page.locator(f'.scene[data-room="Playroom"] #{ball}')).to_have_count(1)
+        expect(slot).to_have_count(0)
+        assert toy_centre(page, ball) == where
+        assert not errors, errors
+    finally:
+        context.close()
+
+
 def check_yard_balls(browser, url):
     """Throw the Back Yard's Beach Ball and Rubber Duo Ball: each flies, shows its rolling frames, lands on the sandy
     ground with its contact, rests and keeps its place in babyz:Back Yard:toy:<id>, which a reload restores."""
@@ -4092,6 +4199,8 @@ def main():
             if full or args.yard_balls_only:
                 with authored_yard_server() as yard:
                     check_yard_balls(browser, yard)
+                with served_page(authored_travel_page()) as travel:
+                    check_chest(browser, travel)
             if full or args.sponge_only or args.foods_reload_only or args.rag_only or args.cookie_jar_only:
                 with authored_food_closet_server() as kitchen:
                     if full or args.sponge_only:

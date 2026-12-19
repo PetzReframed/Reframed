@@ -96,6 +96,11 @@ export function bindDrawOrder(doc, clock = globalThis) {
       ? [view, baby.holds.ownerSVGElement] : [view]);
     // Sprite_BathTub_X1::Draw draws its guests before the tub's front (BathTub RVA 0x2f44–0x2fb0).
     if (floating.length) drawn.unshift(...floating, scene.querySelector("#bathtub-front").ownerSVGElement);
+    const chest = views.find(view => view.id === "babyz-chest");
+    if (chest) {
+      const hand = drawn.findIndex(view => offsets.get(view) >= HELD);
+      drawn.splice(hand < 0 ? drawn.length : hand, 0, chest);
+    }
     drawn.push(...views.filter(view => view.matches(".toy-bubbles")));
     let changed = false;
     for (const view of views) {

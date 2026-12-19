@@ -1481,7 +1481,7 @@ p {{ margin:.4em 0 1em }}
 .scene :focus:not(:focus-visible) {{ outline:none }}
 .scene img[hidden] {{ display:none }}
 .scene canvas {{ position:absolute; pointer-events:none; image-rendering:pixelated }}
-.scene .movable-toy {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
+.scene #babyz-chest, .scene .movable-toy {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .movable-toy image, .movable-toy [data-toy-frame] rect {{ pointer-events:all; cursor:grab }}
 .movable-toy [aria-pressed=true] :is(image, rect) {{ cursor:grabbing }}
 .movable-toy [data-clock-swing] {{ pointer-events:none }}
@@ -1490,6 +1490,7 @@ p {{ margin:.4em 0 1em }}
 .scene .fridge-contents, .scene .closet-contents, .scene .diaper-genie, .scene .mirror, .scene .butterflies, .scene .fireplace {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .butterflies[data-butterfly-foreground] {{ z-index:998 }}
 .scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
+.scene [data-chest] {{ cursor:grab; touch-action:none }}
 .scene .house-bar, .scene .house-nav {{ position:absolute; z-index:999 }}
 .scene .house-nav {{ overflow:hidden }}
 #house-bar-grip {{ cursor:grab; touch-action:none }}

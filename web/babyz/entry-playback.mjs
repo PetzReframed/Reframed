@@ -7718,6 +7718,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   let canPours = false, canOnBaby = false;
   if (ticklePlays) {
     scene.addEventListener("babyz-toy-pour", event => { canOnBaby = canPours && event.detail.under.includes(null); });
+    // A travelling Watering Can still plays the recording in its original room.
+    scene.addEventListener("babyz-water-flow", ({detail}) => {
+      canPours = detail;
+      if (!detail) canOnBaby = false;
+    });
     scene.addEventListener("babyz-watering-can-pour", () => { canPours = true; });
     scene.addEventListener("babyz-watering-can-pour-end", () => { canPours = canOnBaby = false; });
   }

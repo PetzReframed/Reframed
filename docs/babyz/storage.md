@@ -39,6 +39,12 @@ The photos of the Picture Gallery are not in `localStorage`. They are kept in th
 
 A restore leaves one more name for the page that loads next, `babyz:restore-notice` in the tab's `sessionStorage`. The page shows it once and removes it. It is no part of a backup.
 
+### Travelling toys
+
+The house keeps the Frog's position and open flag together in `babyz:toy-chest`. Each toy keeps its original room key for its entire lifetime. Its record holds either the slot number in `chest`, a different room name in `destination`, or neither for a toy back in its starting room. Picking up a stored toy reserves its old place until the hand lets go. Cancelling puts it back. An unavailable destination leaves the toy in its starting room. A closet's record of a returned toy takes precedence over its last position.
+
+These are household settings included in Back Up. They do not travel with a downloaded baby. The page does not read or write the original chest save.
+
 ## The baby on a page
 
 The preparer writes the save it was given into the page as a data block (`babyz-saved-baby`, its `id` and the file in base64) beside the storage controls. When the page loads ([`bindBabyzStorage`](../../web/babyz/storage-page.mjs)):

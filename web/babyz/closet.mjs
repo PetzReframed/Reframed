@@ -90,11 +90,12 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   let countTimer = null, buttonTimer = null, pointer = null, at = null;
   const closet = {position: start, counts: slots.map(() => 0), slots, columns, isOpen};
   // SpriteCloset::toy_can_be_instantiated (VA 0x6605f7) checks the unique flag for both drawing and pickup.
-  // Each Nursery book has its own kind. Hidden models and books already put away are outside the room.
+  // A book can be in another room or hidden inside the Frog. Hidden models and returned books have no slot.
   function available(item) {
     if (item.dataset.unique === undefined) return true;
-    const copies = scene.querySelectorAll(`[data-toy-kind="${item.dataset.takes}"]`);
-    return !Array.from(copies).some(toy => toy.ownerSVGElement.getAttribute("display") !== "none");
+    const copies = doc.querySelectorAll(`[data-toy-kind="${item.dataset.takes}"]`);
+    return !Array.from(copies).some(toy => toy.dataset.chestSlot !== undefined ||
+                                      toy.ownerSVGElement.getAttribute("display") !== "none");
   }
   closet.entryAt = slot => slot + closet.position * columns;
   closet.itemAt = slot => items.find(item => Number(item.dataset.slot) === slot &&
@@ -210,7 +211,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
     // The house may restore saved copies after this module binds. Returning a toy hides or removes it only
     // after its synchronous drop test, so refresh once that handler has finished.
     doc.addEventListener("DOMContentLoaded", closet.refresh, {once: true});
-    scene.addEventListener("babyz-closet-drop", () => queueMicrotask(closet.refresh));
+    doc.addEventListener("babyz-closet-drop", () => queueMicrotask(closet.refresh));
   }
   // A closet with its own drawing draws itself once it is bound.
   if (!options.refresh) closet.refresh();

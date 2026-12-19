@@ -174,6 +174,11 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   function enter(room) {
     for (const [name, section] of sections) section.hidden = name !== room;
     current = room;
+    const chest = doc.getElementById("babyz-chest");
+    if (chest) {
+      scene(room).append(chest);
+      chest.removeAttribute("display");
+    }
     scene(room).append(controls);
     heading.textContent = room;
     if (storageLine) storageLine.dataset.room = room;

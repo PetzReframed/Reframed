@@ -63,6 +63,7 @@ tests/babyz/nursery-save-copy.test.mjs
 tests/babyz/babyz-storage.test.mjs
 tests/babyz/babyz-backup.test.mjs
 tests/babyz/house-travel.test.mjs
+tests/babyz/chest.test.mjs
 tests/babyz/nursery-crib.test.mjs
 tests/babyz/clothing.test.mjs
 tests/babyz/room-toys.test.mjs
