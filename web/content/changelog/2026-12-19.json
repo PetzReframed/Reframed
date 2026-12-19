@@ -1,6 +1,18 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Pet Manager explains how to edit pets in the Case and no longer labels them all as adults."
+    },
+    {
+      "type": "fix",
+      "message": "Disabling Pet Manager now also blocks direct requests to change a pet through that tool."
+    },
+    {
+      "type": "fix",
+      "message": "The Carrying Case slider starts on its track when you reopen the game with locked toys."
+    },
+    {
       "type": "add",
       "message": "Choose which Playpen wallpapers appear in General Options under File Manager > Wallpapers > Base Game. Turn off the current wallpaper to show Logo temporarily. Turn it back on to restore it."
     },

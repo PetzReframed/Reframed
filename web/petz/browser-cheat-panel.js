@@ -72,11 +72,12 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
    }
    const row=selected();
    age.value=Number.isFinite(row?.age)?String(row.age):'';
-   options(grow,row?.growUp?.length?row.growUp.map(choice=>[choice.value,t(row.dependent&&choice.value>=12?'cheats.growthIndependent':'cheats.growth',{stage:choice.stage,value:choice.value})]):[['',!row?t('cheats.choosePetFirst'):t('cheats.alreadyAdult')]]);
+   options(grow,row?.growUp?.length?row.growUp.map(choice=>[choice.value,t(row.dependent&&choice.value>=12?'cheats.growthIndependent':'cheats.growth',{stage:choice.stage,value:choice.value})]):[['',t(!row?'cheats.choosePetFirst':row.away?'cheats.inCase':'cheats.alreadyAdult')]]);
    needValue.value=row?String(row.needs?.[Number(need.value)]??''):'';
    options(trait,(row?.personality??[]).map((choice,i)=>[i,choice.categorical?t('cheats.traitCategory',{trait:choice.name}):choice.name]));traitValue.value=currentTrait()&&!currentTrait().categorical?String(currentTrait().value):'';
    options(game,(row?.miniGames??[]).map((g,i)=>[i,g.name]));const score=row?.miniGames?.[Number(game.value)];wins.value=score?String(score.wins):'';played.value=score?String(score.played):'';
    details.textContent=row?[row.name,[row.species,row.female?t('cheats.female'):row.female===false?t('cheats.male'):null].filter(Boolean).join(' '),Number.isFinite(row.age)?t(row.stage?'cheats.ageWithStage':'cheats.age',{age:row.age,stage:row.stage}):null,row.away?t('cheats.inCase'):null,row.dependent?t('cheats.dependent'):null,row.spayed?(row.female?t('cheats.spayed'):t('cheats.neutered')):null,row.certificate?t('cheats.certificate'):null,row.reason].filter(Boolean).join(t('cheats.detailSeparator')):t('cheats.choosePetNote');
+   if(row?.away)details.textContent+=t('cheats.detailSeparator')+t('cheats.caseActions');
    if(row?.needs)details.textContent=t('cheats.detailsWithNeeds',{details:details.textContent,needs:NEEDS.map((name,i)=>t('cheats.needValue',{need:t('cheats.need.'+name),value:row.needs[i]})).join(t('list.separator'))});
   };
  }

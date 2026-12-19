@@ -1269,6 +1269,11 @@ unchanged, and a press in the game still goes to the game. See
 
 ## Bugs
 
+- [Pet Manager showed an adult stage for pets in the Case](bugs/port/pet-manager-case-controls.md)
+- [Direct pet changes ignored Pet Manager restrictions](bugs/port/pet-manager-policy.md)
+
+- [Saved toy locks misplaced the Case slider](bugs/port/saved-toy-lock-slider.md)
+
 - [Empty Nursery pet list blocked input](bugs/port/empty-pet-menu-blocked-input.md) (port)
 
 - [Popups clipped by the visible room](bugs/port/popups-clipped-by-visible-room.md) (port): Colour and Go To menus fitted the full workspace instead of the visible window.
