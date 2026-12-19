@@ -525,7 +525,9 @@ class HousePageTests(unittest.TestCase):
                                                     "entries": [{"talk": [[0, [0]]], "words": [[0, "</script>"]]}]}]}
         with patch("tools.babyz.house_browser.voice_words", return_value=words) as read:
             self.write(self.root / "voice.html", voice=True)
+            self.assertTrue(self.pose_call.kwargs["speech"])
             self.write(self.root / "plain.html")
+            self.assertFalse(self.pose_call.kwargs["speech"])
         read.assert_called_once_with(self.root)
         html = (self.root / "voice.html").read_text(encoding="utf-8")
         carried = re.search(r'<script type="application/json" id="babyz-voice-words">(.*?)</script>', html)[1]

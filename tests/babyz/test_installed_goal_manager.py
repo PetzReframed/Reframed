@@ -12,9 +12,9 @@ import unittest
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.entry_animation import (BABBLE_ACTIONS, CRY_ACTIONS, CRY_METASCRIPTS, CRY_REQUESTS, FOLLOW_UP_GROUPS,
-                                         FOLLOW_UPS, IDLE_GROUPS, POOP_LAYERED,POOP_METASCRIPTS, POOP_TRANSITION,
-                                         VOCAL_ACTIONS, chair_frames, cry_groups, follow_up_groups, metascripts,
-                                         poop_groups, transition_action, vocal_actions)
+                                         FOLLOW_UPS, IDLE_GROUPS, PHONEME_ACTIONS, POOP_LAYERED, POOP_METASCRIPTS,
+                                         POOP_TRANSITION, VOCAL_ACTIONS, chair_frames, cry_groups, follow_up_groups,
+                                         metascripts, poop_groups, transition_action, vocal_actions)
 from tools.babyz.nursery_browser import SOUND_LIBRARIES
 from tools.babyz.nursery_inventory import sound_paths
 
@@ -319,6 +319,123 @@ class InstalledGoalManagerTests(unittest.TestCase):
         self.assertEqual(self.slot(0x434ee4, 4 * (20 - 1)), 0x434eb6)
         for address, expected in REACT_TO_NO_PLAN:
             self.assertEqual(self.at(address), [expected], hex(address))
+
+    def test_a_known_word_can_start_goal_29_when_teaching_does_not(self):
+        # Concept >30 must be in the dictionary. The active goal's byte 0x15d permits goals 29 and 36.
+        self.assertEqual(self.at(0x599cb7, 0x599d49, 0x599d89, 0x599da0, 0x599db7, 0x599dc3),
+                         [("mov", "al, byte ptr [eax + 0x15d]"), ("mov", "byte ptr [ebp - 0x38], 0"),
+                          ("mov", "byte ptr [ebp - 0x38], 0"), ("cmp", "dword ptr [ebp + 8], 0x1e"),
+                          ("call", "0x44e369"), ("jne", "0x599e5b")])
+        # The offered sprite, then a desktop match. No match, mic off, crying or already playing
+        # with that sprite falls through to the check for goal 29 instead of teaching.
+        self.assertEqual(self.at(0x59a46a, 0x59a484, 0x59a4bc, 0x59a4dd, 0x59a4f6, 0x59a520, 0x59a557),
+                         [("mov", "eax, dword ptr [edx + 0x5430]"), ("call", "dword ptr [edx + 0x240]"),
+                          ("call", "dword ptr [edx + 0x9e8]"), ("call", "dword ptr [edx + 0x528]"),
+                          ("cmp", "dword ptr [eax + 0x5490], -1"), ("cmp", "dword ptr [eax + 4], 0x17"),
+                          ("cmp", "ecx, dword ptr [ebp - 0x4c]")])
+        self.assertEqual(self.at(0x59a4c9, 0x59a4ea, 0x59a4fd, 0x59a591),
+                         [(jump, "0x59a811") for jump in ("je", "je", "jne", "jne")])
+        self.assertEqual(self.at(0x59a811, 0x59a81c, 0x59a828, 0x59a82f, 0x59a885, 0x59a889, 0x59a895),
+                         [("mov", "edx, dword ptr [ebp - 0x38]"), ("je", "0x59aaa3"),
+                          ("cmp", "dword ptr [eax + 0x75c4], 0"), ("jg", "0x59aaa3"),
+                          ("mov", "eax, dword ptr [ebp - 0x3c]"), ("push", "0x1d"), ("call", "0x5a9f57")])
+        self.assertEqual(self.at(0x54cbb4, 0x54cbe5, 0x54cbef, 0x54cbf9, 0x54cc05),
+                         [("xor", "eax, eax"), ("mov", "byte ptr [edx + 0x15c], 1"),
+                          ("mov", "byte ptr [eax + 0x15f], 1"), ("mov", "dword ptr [ecx + 0x44], 0x20"),
+                          ("mov", "dword ptr [edx + 0x34], 5")])
+
+    def test_plan_32_promotes_a_beginner_before_the_next_word_can_train_it(self):
+        # One skill read precedes promotion and training. The latter uses the saved stage.
+        self.assertEqual([self.slot(BABY_VTABLE, off) for off in (0x624, 0x628)], [0x44a03c, 0x44a074])
+        self.assertEqual(self.at(0x44a0ae), [("mov", "dword ptr [eax + edx*4 + 0x95448], ecx")])
+        for address, expected in HEARD_WORD:
+            self.assertEqual(self.at(address), [expected], hex(address))
+
+    def test_plan_32_turns_and_requests_a_word_while_listening(self):
+        self.assertEqual(struct.unpack("<9I", self.read(0x575b66, 36)),
+                         (0x5756fa, 0x575a9f, 0x575a9f, 0x575a9f, 0x5757c0, 0x5757fd, 0x575958, 0x575a9f, 0x575a26))
+        for address, expected in REACT_TO_SOUND_PLAN:
+            self.assertEqual(self.at(address), [expected], hex(address))
+
+    def test_a_beginner_attempts_a_word_with_its_first_phoneme_or_a_generic_sound(self):
+        # A request must find the waiting slot free. DumbDownVocalization then tests the current stage.
+        self.assertEqual(self.at(0x43531f, 0x43532d, 0x43533c, 0x43535e),
+                         [("call", "0x5993e8"), ("jmp", "0x435364"), ("call", "0x5992e4"),
+                          ("call", "dword ptr [edx + 0x5c0]")])
+        self.assertEqual([self.slot(BABY_VTABLE, off) for off in (0x5c0, 0x5dc, 0x7b0)],
+                         [0x434a5d, 0x43589f, 0x59b2ea])
+        for address, expected in SPEECH_ATTEMPT:
+            self.assertEqual(self.at(address), [expected], hex(address))
+        # GetABabyTalkAttempt chooses one of six. MapBabyTalkWordIndexToAttemptSound instead
+        # uses the first phoneme of the requested word and the same 22 actions as babble.
+        self.assertEqual(self.at(*range(0x4358b0, 0x4358a4, -2)),
+                         [("push", hex(action)) for action in (27, 28, 33, 29, 30, 31)])
+        branches = struct.unpack("<22I", self.read(0x59b9c0, 88))
+        for branch, action in zip(branches, BABBLE_ACTIONS, strict=True):
+            command, operands = self.at(branch)[0]
+            self.assertEqual((command, operands.rsplit(", ", 1)[-1]), ("mov", hex(action)), hex(branch))
+
+    def test_word_memory_initial_strengths_and_learning(self):
+        # Only empty memory uses the defaults. Concepts 31–87, 93 and 94 get 50 for the first
+        # entry's first word and 20 for its alternatives. All other words start at 0.
+        self.assertEqual(self.at(0x44d9fa, 0x44da09, 0x44dc23, 0x44dc67, 0x44dc7c, 0x44dcb0, 0x44dcc5),
+                         [("mov", "eax, dword ptr [edx + 0x95440]"), ("sete", "cl"), ("je", "0x44df2e"),
+                          ("cmp", "dword ptr [ecx + edx + 4], 0x1e"), ("cmp", "dword ptr [ecx + edx + 4], 0x58"),
+                          ("cmp", "dword ptr [edx + eax + 4], 0x5d"), ("cmp", "dword ptr [edx + eax + 4], 0x5e")])
+        self.assertEqual(self.at(0x44de28, 0x44de2e, 0x44de40, 0x44de55, 0x44de7a),
+                         [("cmp", "dword ptr [ebp - 0x34], 0"), ("cmp", "dword ptr [ebp - 0x38], 0"),
+                          ("and", "eax, 0x32"), ("and", "ecx, 0x14"), ("call", "0x59941a")])
+        # A positive training adds 20 and takes 5 from every other word for this concept.
+        # Stage 1 caps both writes at 50 before SetStrength applies the general 0–100 limits.
+        self.assertEqual(self.at(0x44df70, 0x44dfab, 0x44dfbc, 0x44dfc8, 0x44dfec),
+                         [("cmp", "dword ptr [ebp - 0x2c], 1"), ("add", "ecx, 0x14"),
+                          ("cmp", "dword ptr [ebp - 0x2c], 1"), ("mov", "dword ptr [ebp - 0x28], 0x32"),
+                          ("call", "0x599759")])
+        self.assertEqual(self.at(0x44e0c2, 0x44e0c5, 0x44e10f, 0x44e120, 0x44e12c, 0x44e164),
+                         [("cmp", "ecx, dword ptr [ebp + 0xc]"), ("je", "0x44e169"), ("sub", "ecx, 5"),
+                          ("cmp", "dword ptr [ebp - 0x2c], 1"), ("mov", "dword ptr [ebp - 0x28], 0x32"),
+                          ("call", "0x599759")])
+
+    def test_whole_words_use_the_tone_only_for_the_last_phoneme(self):
+        # The speech stage 4 shortcut, then the tiredness draw affecting tones 4 and 1 only.
+        self.assertEqual(self.at(0x434b26, 0x434b3f, 0x434b67, 0x434b8c, 0x434bd7, 0x434be0, 0x434be9),
+                         [("push", "0x46"), ("push", "0x32"), ("call", "dword ptr [eax + 0x7b0]"),
+                          ("call", "dword ptr [edx + 0x5e0]"), ("cmp", "dword ptr [ecx + 0x20], 4"),
+                          ("cmp", "dword ptr [edx + 0x20], 1"), ("mov", "dword ptr [eax + 0x20], 0")])
+        # HandleVocalization plays each syllable once. Only the last one finishes the request.
+        self.assertEqual(self.at(0x434212, 0x43422b, 0x43423a, 0x43425e, 0x434283),
+                         [("call", "dword ptr [edx + 0x5e0]"), ("call", "dword ptr [edx + 0x8ec]"),
+                          ("add", "ecx, 1"), ("jl", "0x4342e8"), ("call", "0x453870")])
+        self.assertEqual(self.at(0x4358d3, 0x4358d9, 0x43592c, 0x4362c1),
+                         [("add", "edx, 1"), ("jge", "0x4358f0"), ("jmp", "dword ptr [ecx*4 + 0x4362cc]"),
+                          ("mov", "eax, 0x67")])
+        # Each branch tests tones 1 through 5, then gives the default and the nonfinal action.
+        branches = struct.unpack("<22I", self.read(0x4362cc, 88))
+        for start, end, row, babble in zip(branches, (*branches[1:], 0x4362c1), PHONEME_ACTIONS, BABBLE_ACTIONS,
+                                           strict=True):
+            code = list(self.decoder.disasm(self.read(start, end - start), start))
+            self.assertEqual([i.op_str for i in code if i.mnemonic == "cmp"],
+                             [f"dword ptr [ebp + 0x10], {tone}" for tone in range(1, 6)])
+            actions = [int(i.op_str.split(", ")[1], 0) for i in code
+                       if i.mnemonic == "mov" and i.op_str.startswith("eax, 0x")]
+            self.assertEqual(actions, [*row[2:], babble, row[1], row[0]], hex(start))
+
+    def test_all_three_child_scripts_supply_the_spoken_syllables(self):
+        # The 22 actions of tone 5 and the six stage 1 attempts already belong to the ordinary voice.
+        # Only the other six columns join the house with the microphone.
+        self.assertTrue({27, 28, 33, 29, 30, 31, *BABBLE_ACTIONS} <= set(VOCAL_ACTIONS))
+        actions = {action for row in PHONEME_ACTIONS for action in row}
+        self.assertEqual(len(actions), 132)
+        self.assertTrue(actions.isdisjoint(VOCAL_ACTIONS))
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        specs = command_table(self.exe.data)
+        for name, count in (("CU", 1248), ("SH", 1140), ("CR", 1246)):
+            with self.subTest(name=name):
+                child = ScpFile(module.get("SCP", name), specs)
+                scripts = vocal_actions([(name, child)], actions)
+                self.assertEqual(sum(map(len, scripts.values())), count)
+                self.assertTrue(all(len(sounds) == 1 and len(sounds[0][1]) == 1
+                                    for variants in scripts.values() for _, sounds in variants))
 
     def test_a_no_starts_a_cry_and_the_crying_voice_and_soothing(self):
         for offset, target in CRY_SLOTS:
@@ -700,6 +817,85 @@ VOICE_CODE = (
     (0x5aa295, ("mov", "byte ptr [eax + 0x15e], 1")), (0x545ad7, ("mov", "byte ptr [edx + 0x15e], 0")),
 )
 # A sound without a word and drama variable 1 (babyz/autonomous-play.md#a-heard-word): ScriptSprite's PushScript,
+HEARD_WORD = (
+    # The latest phrase must be more than two updates newer than the last one. A concept
+    # above 30 can promote stage 0 at 50 percent. Training needs stage 1 before promotion.
+    (0x5753a7, ("push", "0")), (0x5753b2, ("call", "0x599055")), (0x5753cd, ("add", "eax, 2")),
+    (0x5753d0, ("cmp", "dword ptr [ebp - 0x18], eax")), (0x5753d3, ("jle", "0x575690")),
+    (0x5753df, ("mov", "dword ptr [ecx + 0x7648], edx")), (0x5753fc, ("call", "0x44e3cd")),
+    (0x575404, ("cmp", "dword ptr [ebp - 0x2c], 0x1e")), (0x575408, ("jle", "0x575670")),
+    (0x57540e, ("push", "1")), (0x575418, ("call", "dword ptr [edx + 0x624]")),
+    (0x57541e, ("mov", "dword ptr [ebp - 0x4c], eax")), (0x575421, ("cmp", "dword ptr [ebp - 0x4c], 0")),
+    (0x575425, ("jne", "0x57545b")), (0x57543a, ("cmp", "edx, 0x32")), (0x575449, ("push", "1")),
+    (0x57544b, ("push", "1")), (0x575455, ("call", "dword ptr [edx + 0x628]")),
+    (0x575464, ("call", "0x44eb6f")), (0x57546c, ("cmp", "dword ptr [ebp - 0x4c], 1")),
+    (0x575470, ("jl", "0x57548a")), (0x57547e, ("push", "1")), (0x575485, ("call", "0x44df3f")),
+    # GetBabyTalkWordForVoiceRecWord takes the first highest-strength dictionary token of
+    # the recognized entry. The plan copies the matching word from this baby's memory.
+    (0x44ec2c, ("cmp", "eax, dword ptr [ebp + 8]")), (0x44ec57, ("or", "eax, 0xffffffff")),
+    (0x44ecc2, ("mov", "ecx, dword ptr [eax + edx + 0x14]")), (0x44eccf, ("jle", "0x44ecdd")),
+    (0x44ecfe, ("mov", "eax, dword ptr [eax + edx + 4]")), (0x5754ad, ("add", "ecx, 0x9543c")),
+    (0x5754b3, ("call", "0x59969a")), (0x5754bf, ("add", "ecx, 0x75a0")),
+    # Tone is PickFrom5(0,0,1,1,4). A multi-syllable word can shorten to one at 30 percent.
+    # Reset the deadline to the plan's seconds plus rand2(5, 8).
+    (0x5754ca, ("push", "4")), (0x5754cc, ("push", "1")), (0x5754ce, ("push", "1")),
+    (0x5754d0, ("push", "0")), (0x5754d2, ("push", "0")), (0x5754d4, ("call", "0x4f9033")),
+    (0x5754fd, ("cmp", "dword ptr [ebp - 0x58], 1")), (0x57551a, ("cmp", "edx, 0x1e")),
+    (0x5755e5, ("mov", "dword ptr [edx + 4], 1")), (0x5755ec, ("push", "8")), (0x5755ee, ("push", "5")),
+    (0x5755f0, ("call", "0x4f9165")), (0x5755fb, ("add", "eax, dword ptr [ecx + 0x3c]")),
+    (0x575601, ("mov", "dword ptr [edx + 0x54], eax")),
+)
+
+REACT_TO_SOUND_PLAN = (
+    # Entry stores a sound, the deadline and the nearest core pose, then opens the eyes and blinks.
+    (0x5752dc, ("mov", "byte ptr [edx + 0x8c], 1")), (0x5752fc, ("call", "dword ptr [edx + 0x5a0]")),
+    (0x575302, ("push", "0xc")), (0x575304, ("push", "5")), (0x575306, ("call", "0x4f9165")),
+    (0x575311, ("mov", "dword ptr [ecx + 0x54], eax")), (0x575334, ("call", "dword ptr [edx + 0x994]")),
+    (0x57535a, ("call", "dword ptr [edx + 0x118]")), (0x575368, ("call", "dword ptr [edx + 0x4b0]")),
+    (0x575371, ("mov", "dword ptr [eax + 0x7648], 0")), (0x57537e, ("mov", "dword ptr [ecx + 0x7638], 0xffffffff")),
+    # Automatic speech and looks off. Step 0 turns at 60 either way. Step 4 plays the stored action.
+    (0x5756a5, ("push", "0")), (0x5756af, ("call", "dword ptr [edx + 0x524]")), (0x5756b5, ("push", "0")),
+    (0x5756bf, ("call", "dword ptr [edx + 0x514]")), (0x5756cb, ("sub", "ecx, 1")),
+    (0x57572b, ("cmp", "dword ptr [ebp - 0x98], 0x3c")), (0x575732, ("jge", "0x575764")),
+    (0x575734, ("push", "4")), (0x57574e, ("call", "dword ptr [edx + 0x68]")),
+    (0x575775, ("mov", "dword ptr [eax + 0x462c], 0xb")), (0x575782, ("mov", "dword ptr [ecx + 0x460c], 0xffffffe2")),
+    (0x57578f, ("mov", "dword ptr [edx + 0x4610], 0x1e")), (0x575799, ("mov", "eax, dword ptr [0x7c71a0]")),
+    (0x5757a7, ("call", "dword ptr [edx + 0x7ec]")), (0x5757b5, ("call", "dword ptr [edx + 0xf8]")),
+    (0x5757e3, ("mov", "ecx, dword ptr [eax + 0xd4]")), (0x5757f2, ("call", "dword ptr [eax + 0x814]")),
+    # Step 5 looks during a loud sound or after two seconds at 5 percent. A ready token
+    # asks for a vocalization once the wait has expired, then starts a 28-update wait.
+    (0x575802, ("mov", "dl, byte ptr [ecx + 0x51de]")), (0x57581d, ("jg", "0x575852")),
+    (0x575832, ("cmp", "edx, 5")), (0x57584d, ("cmp", "eax, 2")), (0x57585a, ("call", "dword ptr [edx + 0xf8]")),
+    (0x575871, ("mov", "cl, byte ptr [eax + 0x8c]")), (0x57587e, ("cmp", "dword ptr [edx + 0x78], 0")),
+    (0x575889, ("add", "eax, 0x7598")), (0x575897, ("call", "dword ptr [edx + 0x5a8]")),
+    (0x5758a0, ("mov", "byte ptr [eax + 0x8c], 0")), (0x5758aa, ("mov", "dword ptr [ecx + 0x78], 0x1c")),
+    (0x5758dc, ("cmp", "dword ptr [ebp - 0x10], 4")), (0x5758f5, ("cmp", "edx, 1")),
+    (0x575917, ("cmp", "edx, 0x32")), (0x575929, ("mov", "byte ptr [ecx + 0x8c], 1")),
+    # Step 6 checks seconds against the deadline and repeats step 4 or goes to 8. At cleanup
+    # the baby wants to say the last concept, if there was one.
+    (0x57595e, ("mov", "edx, dword ptr [eax + 0x3c]")), (0x575961, ("cmp", "edx, dword ptr [ecx + 0x54]")),
+    (0x575964, ("jl", "0x5759b3")), (0x57597d, ("call", "dword ptr [edx + 0x110]")),
+    (0x575983, ("push", "8")), (0x5759cc, ("cmp", "edx, 0xa")), (0x5759e5, ("call", "0x4f9033")),
+    (0x5759f6, ("push", "4")), (0x575a89, ("call", "dword ptr [edx + 0x54]")),
+    (0x575bb3, ("cmp", "dword ptr [ecx + 0x7638], -1")), (0x575bd0, ("call", "dword ptr [edx + 0x614]")),
+)
+
+SPEECH_ATTEMPT = (
+    # Generic sound or an attempt for concept 0 at stage 1. An attempt without a word draws from six sounds.
+    (0x43489c, ("cmp", "eax, 1")), (0x43489f, ("jne", "0x4348e9")), (0x4348a1, ("push", "0x32")),
+    (0x4348c2, ("call", "dword ptr [edx + 0x5cc]")), (0x4348d5, ("call", "dword ptr [edx + 0x5dc]")),
+    (0x4358b2, ("call", "0x4f908f")), (0x4f909d, ("mov", "ecx, 6")),
+    # With a word, stage 0 always makes a generic sound, stage 1 usually attempts the first phoneme.
+    (0x434a69, ("cmp", "dword ptr [eax + 0xc], -1")), (0x434a6d, ("je", "0x434ba8")),
+    (0x434a90, ("je", "0x434aa7")), (0x434a96, ("je", "0x434aca")), (0x434a9c, ("je", "0x434b26")),
+    (0x434aaf, ("call", "dword ptr [edx + 0x5cc]")), (0x434aca, ("push", "0x5a")),
+    (0x434af2, ("call", "dword ptr [eax + 0x7b0]")), (0x434b05, ("call", "dword ptr [edx + 0x5cc]")),
+    (0x434bb0, ("call", "dword ptr [edx + 0x9d8]")), (0x434bbf, ("call", "dword ptr [edx + 0x394]")),
+    (0x59b343, ("call", "0x59969a")), (0x59b378, ("mov", "dword ptr [ebp - 0x2c], 0x1f")),
+    (0x59b3ba, ("xor", "eax, eax")), (0x59b3cb, ("cmp", "dword ptr [ebp - 0xf4], 0x15")),
+    (0x59b3de, ("jmp", "dword ptr [eax*4 + 0x59b9c0]")),
+)
+
 REACT_TO_NO_PLAN = (
     # Permanent emotion 1 at strength rand2(1, 40) and priority 75. Every Execute disables automatic speech and looks.
     (0x574ae2, ("push", "1")), (0x574ae4, ("push", "2")), (0x574ae8, ("push", "0x28")), (0x574aea, ("push", "1")),

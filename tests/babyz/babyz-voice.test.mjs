@@ -6,6 +6,7 @@ import test from "node:test";
 import {createBrowserVoiceCommands} from "../../web/shared/browser-voice-capture.js";
 import {createBrowserI18n} from "../../web/shared/browser-i18n.js";
 import {BABYZ_VOICE_KEY} from "../../web/babyz/storage.mjs";
+import {babySound, genericBabySound, speechAction, talkActions} from "../../web/babyz/speech.mjs";
 import {babyzVoiceGame, bindBabyzVoice, heardWord, meterStep, voiceEngineCanRun, voiceWords}
   from "../../web/babyz/voice.mjs";
 
@@ -259,3 +260,63 @@ test("with the shared capture, turning the voice on keeps Babyz's option under b
     assert.ok(!fetched.includes("/api/voice-vocabulary"));
     voice.dispose();
   });
+
+// A sound's draws include the tiredness check even when no word remains to change tone.
+function drawnSound(words, choose) {
+  const sound = choose(() => {
+    assert.ok(words.length, "unexpected speech draw");
+    return words.shift();
+  });
+  assert.deepEqual(words, []);
+  return sound;
+}
+
+test("a fresh baby's sound uses one generic choice followed by the tiredness draw", () => {
+  for (const [choice, action] of [25, 25, 25, 24, 22].entries()) {
+    assert.equal(drawnSound([4 * choice + 3], random => genericBabySound(random)), action);
+    assert.equal(drawnSound([4 * choice, 8], random => babySound(random)), action);
+    assert.equal(drawnSound([4 * choice, 8], random => babySound(random, 2)), action);
+  }
+});
+
+test("only stage 1 can answer with one of six babbling sounds in place of a generic sound", () => {
+  assert.equal(drawnSound([196, 12, 0], random => babySound(random, 1)), 24);
+  for (const [choice, action] of [27, 28, 33, 29, 30, 31].entries()) {
+    assert.equal(drawnSound([200, 4 * choice + 3, 0], random => babySound(random, 1)), action);
+  }
+});
+
+test("a requested word uses the current speech stage and at stage 1 usually attempts the first syllable", () => {
+  const babble = [27, 120, 28];
+  const request = (stage, syllables, ...words) =>
+    drawnSound(words, random => speechAction(stage, syllables, babble, random, 25));
+  assert.equal(request(0, [1, 2], 16, 0), 22);
+  assert.equal(request(1, [1, 2], 356, 0), 120);
+  assert.equal(request(1, [2, 0], 360, 12, 0), 24);
+  assert.equal(request(1, [-1], 0, 0), 31);
+  assert.equal(request(0, null, 0), 25);
+  assert.equal(request(1, null, 0), 25);
+});
+
+test("each spoken syllable gets an action and only the last one takes the word's tone", () => {
+  const tones = [[74, 75, 76, 78, 77, 215], [124, 121, 122, 119, 123, 221]];
+  const speak = (stage, tone, ...words) =>
+    drawnSound(words, random => talkActions(stage, [0, 1, 0], [27, 120], random, 25, tones, tone, 50));
+  for (const [tone, final] of [75, 76, 78, 77, 215, 27].entries()) {
+    assert.deepEqual(speak(2, tone, 200), [74, 124, final]);
+    assert.deepEqual(speak(3, tone, 196), [74, 124, tone === 1 || tone === 4 ? 75 : final]);
+  }
+  assert.deepEqual(speak(0, 4, 12, 0), [24]);
+  assert.deepEqual(speak(1, 4, 0, 0), [27]);
+  assert.deepEqual(drawnSound([0], random => talkActions(2, [1], [27, 120], random, 25, null, 4, 50)), [25]);
+});
+
+test("stage 4 can replace a word by an attempt or by its first syllable before the tiredness draw", () => {
+  const tones = [[74, 75, 76, 78, 77, 215], [124, 121, 122, 119, 123, 221]];
+  const speak = (syllables, ...words) =>
+    drawnSound(words, random => talkActions(4, syllables, [27, 120], random, 25, tones, 4, 50));
+  assert.deepEqual(speak([1, 0], 276, 196, 0), [120]);
+  assert.deepEqual(speak([1, 0], 276, 200, 0), [124]);
+  assert.deepEqual(speak([1], 276, 200, 0), [221]);
+  assert.deepEqual(speak([1, 0], 280, 0), [124, 75]);
+});

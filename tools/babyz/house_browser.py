@@ -349,7 +349,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     write_kitchen_page(game_dir, None, saved_baby=saved_baby, house=rooms, crib=True, smaller_layout=smaller_layout,
                        toy_placements=placements.get("Kitchen"), fridge_placements=cabinets.get("Fridge"),
                        freezer_placements=cabinets.get("Freezer"), left_cabinet_placements=cabinets.get("L"),
-                       middle_cabinet_placements=cabinets.get("M"), adoption=adoption)
+                       middle_cabinet_placements=cabinets.get("M"), adoption=adoption, speech=voice)
     pose_view, held_sounds = rooms[0].pose_view, rooms[0].held_sounds
     write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view,
                           toy_placements=placements.get("Nursery"), load_type=load_type, smaller_layout=smaller_layout)

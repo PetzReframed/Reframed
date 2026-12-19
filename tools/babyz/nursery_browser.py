@@ -27,8 +27,8 @@ from tools.babyz.nursery_preview import (BOOK_SPREADS, CRIB_FRONT, DOLLS, PICTUR
                                         centering_offset, draw_frame, draw_red_picture_frame, draw_resting_toys, draw_shapes,
                                         first_fill_points, named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy,
                                         saved_frame_offset, toy_filmstrip)
-from tools.babyz.page_modules import (DOLL_MODULE, LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map,
-                                      inline_module, module_script)
+from tools.babyz.page_modules import (DOLL_MODULE, LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, SPEECH_MODULE, STORAGE_MODULE,
+                                      import_map, inline_module, module_script)
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.petz.assets import sounds_flac
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -2000,7 +2000,8 @@ document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, ev
 document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
 {lines}
 </script>{scripts}"""
-    page = room_page("Babyz Nursery", width, main, tail, ROOM_MODULES if play_nursery else ())
+    modules = ROOM_MODULES if play_nursery else (SPEECH_MODULE,) if pose_view else ()
+    page = room_page("Babyz Nursery", width, main, tail, modules)
     if hosted:
         write_hosted_nursery(page, output)
     else:

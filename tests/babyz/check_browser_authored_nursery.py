@@ -35,7 +35,8 @@ from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (clip_sources, image_source, movable_toy_element, play_foley, save_copy_panel,
                                          saved_baby_identity, saved_body_parts, storage_panel)
-from tools.babyz.page_modules import CLOSET_MODULE, DOLL_MODULE, LIVE_MODULE, ROOM_MODULES, import_map, inline_module, module_script
+from tools.babyz.page_modules import (CLOSET_MODULE, DOLL_MODULE, LIVE_MODULE, ROOM_MODULES, SPEECH_MODULE,
+                                      import_map, inline_module, module_script)
 from tools.babyz.pose_preview import BABY_VOICE_LISTENER
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
@@ -254,8 +255,7 @@ def authored_nursery_server(live=""):
         png = png_image(2, 1, bytes([0, 1]), ["#0c2238", "#d22b41"])
         backdrop = f'<img class="backdrop" width="2" height="1" style="position:absolute;pointer-events:none" src="{image_source(png)}" alt="Nursery">'
         page = page.replace("<!-- authored backdrop -->", backdrop)
-        playback = (root / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
-        page = page.replace("<!-- inline playback -->", f'<script type="module">{playback}</script>')
+        page = page.replace("<!-- inline playback -->", inline_module(root / "web/babyz/entry-playback.mjs"))
         mobile = (root / "web/babyz/mobile.mjs").read_text(encoding="utf-8")
         page = page.replace("<!-- mobile playback -->", f'<script type="module">{mobile}</script>')
         picker = (root / "tools/babyz/picture_frame.mjs").read_text(encoding="utf-8")
@@ -1073,7 +1073,7 @@ def authored_table_server():
               table_frame("table-lift-0", "gray", states="27,6")]
     actions = {"431": ["table-drop-"], "356": ["table-stretch-"], "428": ["table-428-"], "441": ["table-441-"],
                "582": ["table-582-0-", "table-582-1-", "table-582-2-"], "429": ["table-lift-"]}
-    playback = (root / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
+    playback = import_map((SPEECH_MODULE,)) + inline_module(root / "web/babyz/entry-playback.mjs")
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Authored changing table fixture</title>
@@ -1095,7 +1095,7 @@ def authored_table_server():
 <label>Frame <input id="pose-frame" type="range" min="0" max="0" value="0"></label>
 <output id="pose-number">0</output>
 <button id="pose-play">Play entry</button>
-<script type="module">{playback}</script>
+{playback}
 </html>
 """
     with TemporaryDirectory() as temp:
@@ -1222,8 +1222,8 @@ def authored_diaper_server():
     genie = genie_layer(f'<image data-genie-frame="Closed" x="250" y="100" width="30" height="30" href="{shut}"/>'
                         f'<image data-genie-frame="Genie_State1" x="250" y="85" width="30" height="45" '
                         f'href="{opened}" display="none"/>', width, height)
-    modules = "".join(f'<script type="module">{(root / "web/babyz" / name).read_text(encoding="utf-8")}</script>'
-                      for name in ("intercom.mjs", "entry-playback.mjs"))
+    modules = import_map((SPEECH_MODULE,)) + "".join(inline_module(root / "web/babyz" / name)
+                                                       for name in ("intercom.mjs", "entry-playback.mjs"))
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Authored diaper changing fixture</title>
@@ -3817,7 +3817,7 @@ def authored_voice_server():
     clips = clip_sources([authored_tone(880), authored_tone(330), authored_tone(550)])
     script = {"clips": clips, **{str(action): [0 if str(action) in GIGGLES else 1 if str(action) in REACTIONS else 2]
                                  for action in VOCAL_ACTIONS}}
-    playback = (root / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
+    playback = import_map((SPEECH_MODULE,)) + inline_module(root / "web/babyz/entry-playback.mjs")
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Authored baby voice fixture</title>
@@ -3844,7 +3844,7 @@ def authored_voice_server():
 <script>{play_foley("Nursery")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);</script>
 {BABY_VOICE_LISTENER}
-<script type="module">{playback}</script>
+{playback}
 </html>
 """
     with served_page(page) as url:

@@ -259,6 +259,18 @@ BLOCK_METASCRIPTS = (618, 619, 620)
 # phoneme (jump table at VA 0x4362cc), and the crying sounds 105, 106 and 107 that HandleCrying sets (VA 0x52f27c,
 # 0x52f2e3, 0x52f358, 0x52f3cb, babyz/autonomous-play.md#a-crying-babys-voice).
 BABBLE_ACTIONS = (27, 120, 28, 29, 126, 132, 30, 138, 33, 144, 150, 156, 31, 162, 168, 174, 180, 186, 192, 198, 204, 210)
+# MapPhonemeToScript (0x4358be, table at 0x4362cc). Each row holds a nonfinal syllable and
+# the final syllable in tones 0 through 4. Tone 5 already plays through BABBLE_ACTIONS.
+PHONEME_ACTIONS = (
+    (74, 75, 76, 78, 77, 215), (124, 121, 122, 119, 123, 221), (79, 80, 81, 83, 82, 216),
+    (84, 86, 87, 85, 88, 217), (130, 127, 128, 125, 129, 222), (136, 133, 134, 131, 135, 223),
+    (92, 90, 91, 89, 93, 218), (142, 139, 140, 137, 141, 224), (96, 95, 97, 94, 98, 219),
+    (148, 145, 146, 143, 147, 225), (154, 151, 152, 149, 153, 226), (160, 157, 158, 155, 159, 227),
+    (103, 100, 101, 99, 102, 220), (166, 163, 164, 161, 165, 228), (172, 169, 170, 167, 171, 229),
+    (178, 175, 176, 173, 177, 230), (184, 181, 182, 179, 183, 231), (190, 187, 188, 185, 189, 232),
+    (196, 193, 194, 191, 195, 233), (202, 199, 200, 197, 201, 234), (208, 205, 206, 203, 207, 235),
+    (214, 211, 212, 209, 213, 236),
+)
 CRY_ACTIONS = (105, 106, 107)
 VOCAL_ACTIONS = (22, 23, 24, 25, 26, 111, 112, *BABBLE_ACTIONS, *CRY_ACTIONS)
 # The burp, the hiccup and the two yawns, sound types 2, 9, 3 and 15 of RequestBabyVocalization, that
@@ -1149,7 +1161,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False,
                     include_grab: bool = False, include_books: bool = False, include_tray: bool = False,
                     include_blocks: bool = False, include_slide: bool = False, include_couch: bool = False,
-                    include_pillow: bool = False) -> dict:
+                    include_pillow: bool = False, include_speech: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1367,6 +1379,12 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     candidate["scripts"]["followUp"] = FOLLOW_UPS[action_id]
                                     candidate["scripts"]["variants"] = variants
                                     candidate["vocalActions"] = vocal
+                                    # Only a house with the microphone carries the recordings for whole words.
+                                    if include_speech:
+                                        speech = vocal_actions(sources, (a for row in PHONEME_ACTIONS for a in row))
+                                        if speech:
+                                            vocal.update(speech)
+                                            candidate["phonemeActions"] = PHONEME_ACTIONS
                                     idle = idle + follow_groups
                                     # The poop joins where the follow-up plays action 46, when its metascripts, groups
                                     # and layered actions are all there. Its transition from state 24 to 3 is the one

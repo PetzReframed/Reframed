@@ -147,6 +147,12 @@ The original turns the microphone back on when the game starts with `VoiceRecMic
 
 **A heard word.** The engine listens for the page's flat list of recognized words and hands back the places of the words it heard. The page takes the last one, as `RealRecoWordCB` keeps one word, and gives it the concept of the word at that place. The original looks the place up as a word's number instead, and the two agree for every installed list (see [what a heard word does](#what-a-heard-word-does)). The page then sends the event `babyz-voice-word` with the word's place, text, concept number and concept name, and a line on the page says `Heard “ball”.` with the word. The engine listens for no baby's name, because the original defines none (`DefinePetNameVocabulary` answers 0). The shared matcher's filler words and spelling aliases are Petz 5's.
 
+### The baby's voice
+
+[Speech](../../web/babyz/speech.mjs) uses the saved speech stage for the first sound and for spontaneous vocalizations. At stage 1 the baby can try a syllable in place of a generic sound. The house with `--voice` carries the additional recordings for words. The original child scripts supply six actions per phoneme, one inside a word and five possible tones at its end. A sixth tone uses the babbling actions. Pages without the word list omit the extra recordings.
+
+[The installed comparison](../../tests/babyz/test_installed_goal_manager.py) checks the choices against the program and the three child scripts. [The voice tests](../../tests/babyz/babyz-voice.test.mjs) check the order of the syllables and the effect of development and tiredness on the attempted word.
+
 ### Saying No
 
 While the baby is free to respond, **No** adds goal 28 at priority 98 or the active priority, whichever is higher. A baby facing at least 60 degrees away turns towards the pointer and cocks its head. The first pose otherwise starts immediately. The baby cocks its head in that pose, asks for sound 112 and repeats the pose for five seconds including the time spent turning. Each later repetition has a ten percent chance. The plan holds off automatic talking and looking until it ends.

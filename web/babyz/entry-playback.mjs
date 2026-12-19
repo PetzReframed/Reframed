@@ -1,3 +1,5 @@
+import {babySound, genericBabySound} from "./speech.mjs";
+
 export function sampleEntryPoint(firstX, floors, rand15) {
   // Babyz rand2 shifts the CRT result before taking the inclusive range modulus.
   const column = (rand15() >> 2) % floors.length;
@@ -2149,22 +2151,9 @@ function curiousSound(random) {
   return [22, 22, 22, 22, 25][(random() >> 2) % 5];
 }
 
-function genericBabySound(random) {
-  return [25, 25, 25, 24, 22][(random() >> 2) % 5];
-}
-
 function refusalSound(random) {
   // The cry plan, state 23 and the suckle plan's refusal ask for PickFrom4(6, 21, 1, 8) (0x56a08a, 0x59f7a3, 0x576806).
   return [108, 112, 118, 109][(random() >> 2) % 4];
-}
-
-function babySound(random) {
-  // GetABabyVocalization(token, 0, -1, 0, 0) (0x434849) at development stage 0 of skill 1, a fresh baby's, takes
-  // GetAGenericBabySound, PickFrom5(25, 25, 25, 24, 22) (0x43582f, 0x4f9033), and DumbDownVocalization draws
-  // percentChance(GetTiredLevel()) for a token without a word, which leaves it as it is (0x434a5d).
-  const action = genericBabySound(random);
-  random();
-  return action;
 }
 
 // The frames a script shows on one of the baby's layers, as a page that draws the baby live carries them
@@ -2359,6 +2348,8 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   // `diaper` is the baby's diaper and poop countdown, which its first update on a page whose pose view holds the poop
   // loads (biorhythms in bindBabyPicking, babyz/autonomous-play.md#poop-on-the-pages). `hiccups` is byte 0x46dc,
   // which that block sets and a blink clears (blinked in bindBabyPicking), and a new baby has none.
+  const stored = doc.getElementById("babyz-storage")?.dataset;
+  const development = stored?.development?.split(",").map(Number) ?? [0, 0, 0, 0];
   const babble = doc.getElementById("baby-voice")?.dataset.babble;
   const voice = babble ? {babble: babble.split(",").map(Number), token: -1, drama: -1, wait: rand2(10, 30, random),
                           dramaOne: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false,
@@ -2366,7 +2357,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
                           tears: {aim: 0, level: 0, up: false, due: false, shown: false}, dramaThree: [],
                           dramaSix: []} : null;
   if (voice) {
-    voice.said = babySound(random);
+    voice.said = babySound(random, development[1]);
     doc.addEventListener("babyz-voice-word", event => {
       voice.handled = true;
       shown()?.hear(event.detail.concept);
@@ -2396,8 +2387,6 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const face = doc.getElementById("baby-face")?.dataset.face;
   const feels = face || doc.getElementById("baby-eyes");
   // PetzInfo +0x95448 holds four stages. Without a readable saved set use InitDevelopment's fresh values (0x449ff8).
-  const stored = doc.getElementById("babyz-storage")?.dataset;
-  const development = stored?.development?.split(",").map(Number) ?? [0, 0, 0, 0];
   // A new baby starts with no current favorite (0x58f548). A saved baby keeps it at PetzInfo +0x95490.
   const favoriteFood = Number(stored?.favoriteFood ?? -1);
   // Personality::GetBehavioralAttitude supplies DataValue(50, 0) without a goal descriptor (0x5b59e4).
@@ -3881,7 +3870,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!voice || !goals.free.talk || --voice.wait >= 1 || goals.active().sprite) return;
     if ((random() >> 2) % 100 < 3) {
       random();
-      voice.said = babySound(random);
+      voice.said = babySound(random, baby.development[1]);
       voice.wait = rand2(40, 200, random);
     }
     voice.token = voice.said;

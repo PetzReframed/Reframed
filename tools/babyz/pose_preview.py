@@ -202,7 +202,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     saved_appearance: bytes | None = None, chair: bool = False, crib: bool = False,
                     reach: bool = False, table: bool = False, live: bool = False, crawl: bool = False,
                     music: bool = False, books: bool = False, blocks: bool = False, slide: bool = False,
-                    couch: bool = False, pillow: bool = False,
+                    couch: bool = False, pillow: bool = False, speech: bool = False,
                     worn: Sequence[str] = (WHITE_DIAPER,),
                     adoption: AdoptionCode | None = None) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
@@ -245,7 +245,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             # page (babyz/live-drawing.md#the-size-of-the-pages).
                             include_tickle=reach and (drawn_live or not live),
                             # The reaction to music joins the walk, which only a pose view with the crawl holds.
-                            include_music=music, include_books=books)
+                            include_music=music, include_books=books, include_speech=speech)
     candidate = entry["candidates"][variant]
     # A sleeping baby landing on a pillow glides by universal ball 16, ball 4 (VA 0x5ca34c-0x5ca36b).
     pillow_point = candidate.get("scripts", {}).get("pillow", False)
@@ -628,7 +628,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             + "".join(f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}" data-script="{index}"></g>'
                       for index, (_, sounds) in enumerate(scripts) for at, slots in sounds) + "</g>")
     if candidate.get("vocalActions"):
-        reference_frames.append(f'<g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}"></g>')
+        phonemes = ""
+        if "phonemeActions" in candidate:
+            actions = json.dumps(candidate["phonemeActions"], separators=(",", ":"))
+            phonemes = f' data-phonemes="{actions}"'
+        reference_frames.append(f'<g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}"{phonemes}></g>')
         # falling_tears imports this module through the Nursery's preview, so it is imported here.
         from tools.babyz.falling_tears import falling_tears
         reference_frames.append(falling_tears(module, colors))
@@ -708,7 +712,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     if live_form or lids:
         # The module also draws the eyelids of a baby whose frames stay prepared.
         live_data += module_script(LIVE_MODULE)
-    playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
+    playback = inline_module(WEB / "babyz/entry-playback.mjs")
     # A room also orders the baby among its toys (babyz/rooms.md#the-draw-order-on-the-pages).
     room_scripts = (BABY_VOICE_LISTENER + SCRIPT_SOUND_LISTENER + inline_module(WEB / "babyz/draw-order.mjs")
                     if room_pose and interactive else "")
@@ -720,4 +724,4 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
 <div><label>Frame <input id="pose-frame" type="range" min="0" max="{len(layers)-1}" value="0"></label>
 <output for="pose-frame" id="pose-number">{first}</output>
 <button type="button" id="pose-play">Play entry</button>{gaze_control}</div>{reference_defs}{live_data}</section>
-<script type="module">{playback}</script>{room_scripts}"""
+{playback}{room_scripts}"""
