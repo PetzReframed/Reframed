@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {createBrowserApplicationMenuPlatform,BROWSER_PET_EDITOR_COMMAND,browserPetEditorKeys,browserPetEditorState} from '../../web/shared/browser-application-menu-platform.js';
 import {createUiAvailability} from '../../web/shared/ui-availability.js';
-// Tools > Editor: the menu row and its keys (browser-application-menu-platform.js), and the wiring from
+// Tools > Basic Petz Editor: the menu row and its keys (browser-application-menu-platform.js), and the wiring from
 // the row to the page, the game's service, the worker and the server's routes. The menu double is the one of
 // browser-breed-panel.test.mjs.
 const source=name=>readFileSync(new URL('../../web/'+name,import.meta.url),'utf8');
@@ -23,7 +23,7 @@ function bar(uiConfiguration={},{tools=['breed','editor']}={}){
 test('Pet Manager opens from Tools and respects its own and the original action restrictions',()=>{
  const tools=['breed','petManager','cheat','editor'];
  const f=bar({},{tools}),rows=f.toolRows();
- assert.deepEqual(rows.map(row=>row.textContent),['Breed...','Pet Manager...','Toy Case...','Editor...']);
+ assert.deepEqual(rows.map(row=>row.textContent),['Breed...','Pet Manager...','Toy Case...','Basic Petz Editor...']);
  assert.equal(rows[1].dataset.uiControl,'menu.tools.pet_manager');
  assert.equal(rows[1].dataset.uiCommand,'61230');
  rows[1].fire('click');
@@ -49,22 +49,23 @@ test('the asset editor needs the Petz desktop capability and a connected panel',
  assert.deepEqual(rows({desktopAssetEditor:true}),['editor']);
  const desktop={desktopBuild:true,desktopAssetEditor:true};
  assert.deepEqual(bar(desktop).toolRows().map(row=>row.dataset.portCommand),['breed','editor']);
- const made=bar(desktop,options),asset=made.toolRows()[1];
+ const made=bar(desktop,options),[basic,asset]=made.toolRows();
+ assert.equal(basic.textContent,'Basic Petz Editor...');
  assert.equal(asset.textContent,'AI Asset Editor...');
  asset.fire('click');
  assert.deepEqual(made.opened,['assetEditor']);
 });
 
-test('Tools has Editor... under Breed...; the row asks the page for the chooser and sends the game nothing',()=>{
+test('Basic Petz Editor opens the chooser from Tools without sending a game command',()=>{
  assert.deepEqual(BROWSER_PET_EDITOR_COMMAND,{id:61209,text:'Editor...',parent:'menu.tools'});
  assert.deepEqual(browserPetEditorKeys(),['menu.tools','menu.tools.editor','command.61209']);
  const f=bar();assert.deepEqual(f.names(),['File','Options','Tools','Help']);
  const rows=f.toolRows();
  assert.deepEqual(rows.map(row=>[row.textContent,row.dataset.uiControl,row.dataset.uiCommand,row.dataset.portCommand,row.disabled]),
-  [['Breed...','menu.tools.breed','61208','breed',false],['Editor...','menu.tools.editor','61209','editor',false]]);
+  [['Breed...','menu.tools.breed','61208','breed',false],['Basic Petz Editor...','menu.tools.editor','61209','editor',false]]);
  rows[1].fire('click');assert.deepEqual(f.opened,['editor']);assert.deepEqual(f.sent,[]);
  // A page that gives only one of the two windows shows only its row; one that gives neither has no Tools menu.
- assert.deepEqual(bar({},{tools:['editor']}).toolRows().map(row=>row.textContent),['Editor...']);
+ assert.deepEqual(bar({},{tools:['editor']}).toolRows().map(row=>row.textContent),['Basic Petz Editor...']);
  assert.deepEqual(bar({},{tools:['breed']}).toolRows().map(row=>row.textContent),['Breed...']);
  assert.deepEqual(bar({},{tools:[]}).names(),['File','Options','Help']);
 });

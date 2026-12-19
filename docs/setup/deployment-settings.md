@@ -1454,7 +1454,7 @@ hides and never shows one of them.
 | Tools (a port menu after Options; see [the Tools menu](../petz/interface/tools-menu.md)) | `menu.tools` | Container |
 | Tools > Breed... | `menu.tools.breed` (also `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant`) | `command.61208` |
 | Tools > Pet Manager... | `menu.tools.pet_manager` | `command.61230` |
-| Tools > Editor... (see [the pet editor](../petz/interface/pet-editor.md)) | `menu.tools.editor` | `command.61209` |
+| Tools > Basic Petz Editor... (see [the pet editor](../petz/interface/pet-editor.md)) | `menu.tools.editor` | `command.61209` |
 | Scene (a port menu after Tools; see [the Scene menu](../petz/interface/scene-menu.md)) | `menu.scene` | Container |
 | Scene > Mouse Holes Closed | `menu.scene.mouse_holes_closed` | `command.61220` |
 | Scene > Disable Ants | `menu.scene.disable_ants` | `command.61221` |
@@ -1515,7 +1515,7 @@ For example, `PETZ_UI_HIDDEN=menu.options.cheat_options.room_item` hides it.
 
 `menu.tools` restricts the Tools menu. Hiding every tool hides the menu.
 Pet Manager also honors the restrictions on Cheat Options (`menu.options.cheat_options`
-and `command.61202`) and the existing keys of its individual actions. Editor... is also shown but unavailable
+and `command.61202`) and the existing keys of its individual actions. Basic Petz Editor... is also shown but unavailable
 while File > Save Petz is hidden or disabled (`menu.file`, `menu.file.save_petz`,
 `toolbar.save_pets`, `command.61402`): the editor opens on that save. See
 [the pet editor](../petz/interface/pet-editor.md#deployment-keys).

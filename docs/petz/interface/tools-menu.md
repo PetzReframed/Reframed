@@ -20,7 +20,7 @@ the Intro) do not have it, and Oddballz has no Tools menu: the bar shows it only
 | Breed... | 61208 | The Breed window |
 | Pet Manager... | 61230 | Needs, growth, personality, health, pictures and records |
 | Toy Case... | 61202 | Lock or unlock toys in the Carrying Case |
-| Editor... | 61209 | The chooser of [the pet editor](pet-editor.md) |
+| Basic Petz Editor... | 61209 | The chooser of [the pet editor](pet-editor.md) |
 
 The menu is made in `web/shared/browser-application-menu-platform.js` (`BROWSER_BREED_COMMAND`,
 `BROWSER_PET_MANAGER_COMMAND`, `BROWSER_TOY_CASE_COMMAND`, `BROWSER_PET_EDITOR_COMMAND`). The page opens each window through the same request the Options windows use.
@@ -325,7 +325,7 @@ A failed write first shows the game's own save-failed question, as any pet save 
 | `menu.tools.breed`, `command.61208` | Breed... |
 | `menu.tools.pet_manager`, `command.61230` | Pet Manager... also respects `menu.options.cheat_options`, `command.61202` and each existing pet action key. |
 | `menu.tools.toy_case`, `command.61202` | Toy Case... also respects `menu.options.cheat_options` and its `unlock_toys` key. |
-| `menu.tools.editor`, `command.61209` | Editor... ([its other keys](pet-editor.md#deployment-keys)). |
+| `menu.tools.editor`, `command.61209` | Basic Petz Editor... ([its other keys](pet-editor.md#deployment-keys)). |
 | `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant` | Breed... as well. The window took the place of these two Cheat Options buttons, so a deployment that named either key keeps the same restriction. Only the two exact keys count. |
 
 The Pregnancy tab requires access to Breed and the shared actions under `menu.options.cheat_options`. Its three actions keep the keys
