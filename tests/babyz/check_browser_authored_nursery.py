@@ -601,7 +601,11 @@ def check_kitchen(browser, url):
         expect(pose).to_have_attribute("href", "#chair-drop-1")
         # The first update passes the initial deadline.
         expect(care).to_have_text("Fullness: 49")
-        expect(page.locator("#babyz-storage")).to_have_attribute("data-energy", "99")
+        # While away, the chicken pox advanced from 6 to 50. After the first deadline the
+        # sickness check caps energy at 100 minus the peak sickness of 100.
+        expect(page.locator("#babyz-storage")).to_have_attribute("data-brain6", "50")
+        expect(page.locator("#babyz-storage")).to_have_attribute("data-brain3", "100")
+        expect(page.locator("#babyz-storage")).to_have_attribute("data-energy", "0")
         # The update that finds action 435 finished starts action 433 with ball 70 on the seat.
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#chair-sit-0")
@@ -630,7 +634,7 @@ def check_kitchen(browser, url):
         expect(care).to_have_text("Fullness: 53")
         meal_time = int((start + timedelta(minutes=1)).timestamp())
         kept = [detail for kind, detail in page.evaluate("window.feeding") if kind == "babyz-care-fields"]
-        assert kept == [{"energy": 99, "fullness": 49},
+        assert kept == [{"energy": 99, "fullness": 49}, {"sickness": 100, "energy": 0},
                         {"fullness": 53, "fatness": 51, "lastMealTime": meal_time}], kept
         # Taken away, the bottle ends the suckle state: the rest of action 62, the transition, then action 433.
         page.mouse.move(300, 150)
@@ -645,10 +649,11 @@ def check_kitchen(browser, url):
         page.mouse.up()
         expect(bottle).not_to_have_attribute("data-held", "true")
         kinds = [kind for kind, _ in page.evaluate("window.feeding")]
-        assert kinds == ["babyz-care-fields", "babyz-resume-after-held", "babyz-milk-bottle-pickup", "babyz-suckle-start",
+        assert kinds == ["babyz-care-fields", "babyz-care-fields", "babyz-resume-after-held",
+                         "babyz-milk-bottle-pickup", "babyz-suckle-start",
                          "babyz-script-sound", "babyz-meal", "babyz-care-fields", "babyz-suckle-end",
                          "babyz-script-sound", "babyz-milk-bottle-drop"], kinds
-        assert page.evaluate("window.feeding")[1][1] == {"goal": "highchair"}
+        assert page.evaluate("window.feeding")[2][1] == {"goal": "highchair"}
         # Lifted out with action 442 and released on the floor away from the chair, the baby lands.
         page.mouse.move(150, 95)
         page.mouse.down()
@@ -673,7 +678,7 @@ def check_kitchen(browser, url):
         assert saved_baby_identity(played) == saved_baby_identity(original)
         assert saved_body_parts(played)[1] == saved_body_parts(original)[1]
         fields = read_care_fields(played)
-        assert fields.brains == (99, 53, 51, 3, 0, 0, 50, 7, 12), fields
+        assert fields.brains == (0, 53, 51, 100, 0, 0, 50, 7, 12), fields
         assert fields.last_meal_time == fields.saved_time == meal_time, fields
         assert not errors, errors
     finally:

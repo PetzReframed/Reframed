@@ -324,6 +324,17 @@ test("the medicine wears off by 1 at the deadlines of energy and fullness, and t
   assert.deepEqual(changes().at(-1), {energy: 0, fullness: 1});
 });
 
+test("a long absence with chicken pox at its peak caps energy after the first Kitchen deadline", () => {
+  const stored = {energy: "100", brain3: "3", brain4: "0", brain5: "0", brain6: "50", sick: "0"};
+  const baby = kitchenBaby({words: Array(13).fill(0), fullness: 50, stored});
+  baby.carry(150, 60);
+  baby.tick(30);
+  assert.deepEqual(baby.events.filter(([type]) => type === "care-fields"),
+    [["care-fields", {energy: 99, fullness: 49}], ["care-fields", {sickness: 100, energy: 0}]]);
+  assert.equal(stored.energy, "0");
+  assert.equal(stored.brain3, "100");
+});
+
 test("the baby's deadline follows it to another place in the house", () => {
   const state = createBabyState({getElementById: () => null}, () => 0, () => null);
   const stored = {energy: "36", fullness: "50"};
