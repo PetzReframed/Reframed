@@ -96,7 +96,9 @@ class KitchenSceneTests(unittest.TestCase):
         module(self.toys / "Yellow Flowers Plant.toy", {"PLANT_X2": (("RestingA", (0, 0, 6, 20), 22),)})
         # Each letter's Stuck frame lies above its RestingA frame, like the installed magnets.
         module(self.toys / "Kitchen Magnet.toy", {
-            name: (("RestingA", (0, 20, 10, 26), 30 + letter), ("Stuck", (2, 0, 8, 12), 40 + letter))
+            name: (("RestingA", (0, 20, 10, 26), 30 + letter, 6), ("Stuck", (2, 0, 8, 12), 40 + letter, 7),
+                   ("GrabbedA", (1, 1, 9, 13), 20 + letter, 6), ("DroppedA", (1, 1, 9, 13), 25 + letter, 2),
+                   ("", (0, 20, 10, 26), 30 + letter, 4))
             for letter, name in enumerate(MAGNET_FILMSTRIPS)})
         module(self.toys / "High Chair.toy", {
             "HIGHCHAIR_X1": (("GrabbedA", (0, 0, 4, 4), 50), ("RestingA", (10, 10, 30, 50), 51)),
@@ -450,7 +452,9 @@ class KitchenSceneTests(unittest.TestCase):
                                     r'(?: hidden)?|<svg class="[\w-]+"(?: id="[\w-]+")?|<g id="[\w-]+"', scene), [
             '<img class="backdrop"', '<img style="inset:0;width:100%;height:100%"', '<img data-fridge-shown="shut"',
             '<img data-fridge-shown="open" hidden', '<svg class="fridge-contents" id="kitchen-fridge"',
-            '<img data-fridge-shown="shut"', '<img style="inset:0;width:100%;height:100%"', '<svg class="entry-centers"',
+            *(tag for letter in ("y", "b1", "b2", "a", "z")
+              for tag in ('<svg class="movable-toy"', f'<g id="kitchen-magnet-{letter}"')),
+            '<img style="inset:0;width:100%;height:100%"', '<svg class="entry-centers"',
             '<svg class="movable-toy"', '<g id="milk-bottle"', '<svg class="movable-toy"', '<g id="banana-food-jar"'])
         self.assertEqual([[layer["name"] for layer in call.args[3]] for call in drawn.call_args_list], [
             ["KITCHEN_FR_WIND", "KITCHEN_R_WIND", "KITCHEN_L_WIND", "KITCHEN_MWAVE", "KITCHEN_L_CABINET",
@@ -462,13 +466,15 @@ class KitchenSceneTests(unittest.TestCase):
                               r'height:([\d.]+)%"', scene).groups()
             return tuple(round(float(value) * size / 100) for value, size in zip(style, (400, 300, 400, 300)))
 
-        # CabClosed and EntireArea at the cabinet's rectangle, and the magnets' Stuck frames from (133, 122) to
-        # (242, 175).
+        # CabClosed and EntireArea at the cabinet's rectangle. Each letter keeps the preview's artwork origin.
         self.assertEqual(placed('data-fridge-shown="shut"'), (20, 22, 10, 9))
         self.assertEqual(placed('data-fridge-shown="open" hidden'), (20, 22, 10, 9))
-        magnets = re.findall(r'<img data-fridge-shown="shut" style="([^"]+)"', scene)[1]
-        self.assertEqual(magnets, f"left:{100 * 133 / 400}%;top:{100 * 122 / 300}%;width:{100 * 109 / 400}%;"
-                                  f"height:{100 * 53 / 300}%")
+        self.assertEqual(scene.count('data-magnet="fridge"'), 5)
+        self.assertEqual(scene.count('data-toy-frame="Stuck" x="2" y="0"'), 5)
+        self.assertEqual(scene.count('data-toy-frame="DroppedA" display="none"'), 10)
+        self.assertEqual(scene.count('data-toy-frame="GrabbedA" display="none"'), 5)
+        self.assertEqual(re.findall(r'<g id="kitchen-magnet-\w+" [^>]*transform="translate\((\d+ \d+)\)"', scene),
+                         ["214 122", "131 136", "184 144", "155 148", "234 163"])
         # The fixture's door, of the cabinet's size, opens from x 23 and shuts on its one-pixel strips. The slots
         # count from EntireArea's top-left, (20, 22).
         fridge = re.search(r'<svg class="fridge-contents" id="kitchen-fridge" ([^>]*)>', scene)[1]

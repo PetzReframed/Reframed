@@ -16,14 +16,16 @@ from tools.babyz.kitchen_closet import CARRIED, CLOSET, closet_script, closet_vi
 from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottle_view, care_output,
                                          draw_point, feeding_scripts, scene_attribute, script_sounds, spoon_view)
 from tools.babyz.kitchen_fridge import (CABINET, FIRST_CONTENTS, FOODS, SLOT_EDGES, food_models, frame_image,
-                                        fridge_scripts, fridge_view, layers_image, slug)
+                                        fridge_scripts, fridge_view, rect_list, slug)
 from tools.babyz.kitchen_preview import (KITCHEN_MODULE, TRAY_DROP, draw_layers, first_fill_points,
                                          kitchen_layers, larger_layout)
 from tools.babyz.kitchen_sink import sink_view
-from tools.babyz.nursery_browser import (TREATS, HouseRoom, RoomParts, held_audio, image_source,
-                                         matching_saved_appearance, play_foley, room_page, room_toys,
-                                         saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
-                                         saved_center, saved_toy_placements, storage_panel)
+from tools.babyz.nursery_browser import (PLASTIC_DROP, PLASTIC_PICKUP, TREATS, HouseRoom, RoomParts, filmstrip_group,
+                                         held_audio, image_source, matching_saved_appearance, movable_toy_element,
+                                         play_foley, room_page, room_toys, saved_baby_identity, saved_baby_portrait,
+                                         saved_body_and_portraits, saved_center, saved_toy_placements, sound_bank,
+                                         storage_panel)
+from tools.babyz.nursery_preview import named_frame
 from tools.babyz.page_modules import ROOM_MODULES
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.babyz.room_inventory import ALPO_INFO_SIZE
@@ -39,6 +41,37 @@ COOKIE_INSTRUCTIONS = (" Take the cookie jar from the food closet too. Press the
                        "there to put it back.")
 FRIDGE_INSTRUCTIONS = (" Press the refrigerator door to open or shut it, and drag a food out of the open refrigerator. "
                        "Release it slowly over an empty place on a shelf to put it back.")
+MAGNET_INSTRUCTIONS = (" Drag a letter onto the middle of the shut refrigerator or freezer door to stick it there."
+                       " Release it elsewhere to let it fall.")
+
+
+def magnet_view(layer: dict, colors: list[str], width: int, height: int) -> str:
+    """Keep the preview's artwork origin across the magnet's four filmstrip groups."""
+    name, frames = layer["name"], layer["magnet"]
+    letter = name.removeprefix("KITCHEN_MAGNET_")
+    location = "fridge" if layer["fridge"] else "freezer" if layer["stuck"] else "loose"
+    settings = f' data-magnet="{location}"'
+    record = layer["placement"]
+    if record:
+        key = f'{rect_list([layer["rect"]])},{record.friction},{record.elasticity}'
+        if record.gravity != 50 or record.floor_offset:
+            key += f",{record.gravity}"
+        if record.floor_offset:
+            key += f",{record.floor_offset}"
+        settings += f' data-placement="{key},s{int(layer["stuck"])}" data-gravity="{record.gravity}"'
+        settings += f' data-floor-offset="{record.floor_offset}" data-friction="{record.friction}"'
+        settings += f' data-elasticity="{record.elasticity}"'
+    settings += f' data-toy-size="{record.size if record else 20}"'
+    initial = "Stuck" if layer["stuck"] else "RestingA"
+    rest = frames[named_frame(frames, name, initial)]
+    x, y = layer["rect"][:2]
+    images = []
+    for group in ("Stuck", "RestingA", "GrabbedA", "DroppedA"):
+        for frame in filmstrip_group(frames, named_frame(frames, name, group)):
+            hidden = "" if frame is rest else ' display="none"'
+            images.append(frame_image(frame, colors, f'data-toy-frame="{group}"{hidden}'))
+    return movable_toy_element(width, height, f"Kitchen Magnet {letter}", f"magnet-{letter.lower()}", layer["instance"],
+                               "Kitchen", settings, x - rest["left"], y - rest["top"], images, kind="kitchen-magnet")
 
 
 def tray_view(layer: dict, colors: list[str], width: int, height: int) -> str:
@@ -125,12 +158,11 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     placements = (saved_toy_placements(host, (*CARRIED, "Milk Bottle", "Spoon", *FOODS), "Kitchen")
                   if host is not None else None)
     layers = kitchen_layers(game_dir, room, colors, width, height, larger, saved=host)
-    # The refrigerator's cabinet is the last prop, so the other props draw below it. The magnets, the first toys in
-    # the order, draw only while its door is shut, then the toys the hand does not carry (babyz/kitchen.md).
+    # The refrigerator's cabinet is the last prop. Each magnet draws separately above it so it can move between doors.
     index = next(i for i, layer in enumerate(layers) if layer["name"] == CABINET)
     after = [layer for layer in layers[index + 1:] if layer["name"] != "Milk Bottle"]
-    magnets = [layer for layer in after if layer.get("fridge")]
-    toys = [layer for layer in after if not layer.get("fridge")]
+    magnets = "".join(magnet_view(layer, colors, width, height) for layer in after if "magnet" in layer)
+    toys = [layer for layer in after if "magnet" not in layer]
     fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index])
     sink, sink_script = sink_view(room, colors, width, height, language)
     bottle_point = dict(first_fill_points(larger)).get("Milk Bottle")
@@ -167,6 +199,28 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     hidden += [treat for treat, (module, _) in TREATS.items() if module in carried]
     toy_layer, toy_data, toy_lines = (room_toys(game_dir, "Kitchen", loose, width, height, colors, language, hidden,
                                                 placements=placements) if carried else ("", "", ""))
+    zones = ""
+    if magnets:
+        # Kitchen_Freezer and Kitchen_Fridge keep these insets at +0x4738 (Kitchen RVAs 0x1c53 and 0x21d3).
+        left, top, right, bottom = next(layer["door"] for layer in layers if layer["name"] == "KITCHEN_FREEZER_CABINET")
+        freezer = (left + 70, top + 15, right - 40, bottom - 15)
+        left, top, right, bottom = layers[index]["door"]
+        door = (left + 90, top + 15, right - 50, bottom - 80)
+        zones = f' data-magnet-zones="{rect_list([freezer, door])}"'
+        listing, waves = game_dir / "Resource/BabyzRez.dll", game_dir / "Resource/BabyzSnd.dll"
+        if listing.is_file() and waves.is_file():
+            # Flavor 8 uses the global plastic pickup and drop (Kitchen Magnet RVA 0x14ff).
+            sounds = sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                {"pickup": PLASTIC_PICKUP, "drop": PLASTIC_DROP})
+            toy_data += f'<script type="application/json" id="magnet-audio">{json.dumps(sounds)}</script>'
+            toy_lines += """
+{
+  const sounds = JSON.parse(document.getElementById("magnet-audio").textContent);
+  for (const action of ["pickup", "drop", "contact"]) {
+    document.addEventListener("babyz-kitchen-magnet-" + action,
+      () => playFoley(sounds, action === "contact" ? "drop" : action));
+  }
+}"""
     backdrop = image_source(png_image(width, height, indices, colors))
     below = [None] * (width * height)
     draw_layers(below, width, height, [layer for layer in layers[:index] if not closet or layer is not closet_layer])
@@ -185,7 +239,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="Kitchen">',
         f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', sink, closet, fridge["images"],
-        layers_image(magnets, colors, width, height, ' data-fridge-shown="shut"') if magnets else "",
+        magnets,
         f'<img style="inset:0;width:100%;height:100%" src="{toy_image}" alt="">', tray,
         entry_center_overlay(room, width, height, 0, 1, room_pose=True, play_nursery=True, room_name="Kitchen"),
         bottle, fridge["foods"], models["foods"], toy_layer, spoon if closet else ""])
@@ -198,7 +252,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         prepared = "The Kitchen with the supplied toy or refrigerator records and one high chair. "
     instructions = ("Press the baby near the neck and drag to carry it. Release to let go." +
                     (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS + (SPOON_INSTRUCTIONS if closet else "") +
-                    (SINK_INSTRUCTIONS if sink else "") +
+                    (MAGNET_INSTRUCTIONS if magnets else "") + (SINK_INSTRUCTIONS if sink else "") +
                     (SPONGE_INSTRUCTIONS if "Sponge" in carried else "") +
                     (RAG_INSTRUCTIONS if "Rag" in carried else "") +
                     (CRACKER_INSTRUCTIONS if "Cracker Box" in carried else "") +
@@ -215,7 +269,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         cabinet = fridge_placements.read_bytes() if fridge_placements is not None else None
         data = json.dumps(saved_foods(placements, cabinet), separators=(",", ":"))
         foods = f' data-kitchen-foods="{escape(data)}"'
-    scene = f'<div class="scene" data-room="Kitchen"{feeding}{case}{foods}>{content}</div>'
+    scene = f'<div class="scene" data-room="Kitchen"{feeding}{case}{foods}{zones}>{content}</div>'
     below = care_output(save, adoption.code.fatness if adoption else None) if feeding else ""
     scripts = (f'{feeding_scripts(game_dir, language, spoon=bool(closet)) if feeding else ""}{fridge_scripts(fridge["sounds"])}'
                f'{closet_script(game_dir, room, language) if closet else ""}{sink_script}')

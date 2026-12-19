@@ -20,12 +20,13 @@ from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
 EXE = "Babyz.exe"
+MAGNET = "Resource/Toyz/Kitchen Magnet.toy"
 FINGERPRINTS = {
     EXE: "0635926f62be3d7acb9294ff681b71c6f7e9a1d3a5a0b3c288845b564a8e8690",
     KITCHEN_MODULE: "6a36bfa5ea50655e94af899f1d61ff4c19157823b66e04264f5f52396463ee5c",
     "Resource/Toyz/Cracker Box.toy": "f22d9414b3b4a80569ba10c1bf02c8b6f022456960400ad2b467c91b42adedc4",
     "Resource/Toyz/Yellow Flowers Plant.toy": "8722218643869631641fcefd5323f5051dc414706c1365e36a3ea279bd82c013",
-    "Resource/Toyz/Kitchen Magnet.toy": "b049211d2ee77b4ea9599a0e1856954a30768e17c624d2fa374a6dd376c2d47f",
+    MAGNET: "b049211d2ee77b4ea9599a0e1856954a30768e17c624d2fa374a6dd376c2d47f",
     "Resource/Toyz/High Chair.toy": "223b0504064d7243c09c569a32bd69d8a9024d0118f3cbe4561e5206d7fa1533",
 }
 CODE = (
@@ -127,6 +128,35 @@ CODE = (
                     "ffffff5044"),
     # Sprite_Kitchen_Magnet::InitToyResources switches on the letter type through the table at 0x632d28.
     (EXE, 0x632a4a, "8b85d4fdffff8b883c450000898dccfdffff83bdccfdffff040f87d60000008b95ccfdffffff2495282d6300"),
+    # RunClicks moves the freezer's four edges by 70, -40, 15, -15 and the refrigerator's by 90, -50, 15, -80.
+    (KITCHEN_MODULE, 0x10001c53, "8babe80b000083c54689abe80b00008bbbf00b000083c7d889bbf00b00008b93ec0b000083c20f"
+                                 "bfb60300008993ec0b00008b8bf40b000083c1f1898bf40b0000"),
+    (KITCHEN_MODULE, 0x100021d3, "8babe80b000083c55a89abe80b00008bbbf00b000083c7ce89bbf00b00008b93ec0b000083c20f"
+                                 "bfb60300008993ec0b00008b8bf40b000083c1b0898bf40b0000"),
+    # The constructor clears GetBaskable, so a letter cannot go onto the tray.
+    (MAGNET, 0x1000113e, "33db"), (MAGNET, 0x100011d5, "889ecc3d0000"), (EXE, 0x40e58a, "8a80cc3d0000"),
+    # InitToyExtraCode sets flavor 8, size 20 and draws friction 70 to 74 and elasticity 45 to 55.
+    (MAGNET, 0x100014ff, "6a086a078bceff923c0200008b066a146a088bceff903c020000"),
+    (MAGNET, 0x10001540, "c1f80299b905000000f7f98bce83c246526a0aff933c020000"),
+    (MAGNET, 0x100015b4, "c1f80299b90b000000f7f983c22d526a1a8bceff933c020000"),
+    # GetHoldMagic gives (300, 300). RunClicksGrabbed clears +0x4538 and calls SetPhysical(true).
+    (EXE, 0x598b99, "c745f82c010000c745fc2c010000"),
+    (MAGNET, 0x1000188a, "ff15b03000108a863845000084c074138b066a018bcec6863845000000ff9000020000"),
+    (MAGNET, 0x100018e4, "bb2c840010"),
+    # RunClicksDropped takes GetDrawPoint, asks the freezer then the fridge for state != 1 and tests the insets
+    # at +0x4738 with the left and top included. Both successes disable physics and push Stuck.
+    (MAGNET, 0x10001af2, "53ff15b43000108b168d442410508bceff52408b388b68048b864045000085c00f84dd0000008b80500a0000"
+                         "85c00f84cf0000008b108bc8ff92d403000083f8010f84bc0000008b86404500008b80500a00000538470000"
+                         "3b380f8ca30000003b78080f8d9a0000003b68040f8c910000003b680c0f8d88000000"),
+    (MAGNET, 0x10001bf5, "8b864045000085c00f84e10000008b88540a000085c90f84d30000008b01ff90d403000083f8010f84c200"
+                         "00008b8e404500008b81540a00008b883847000005384700003bf90f8ca30000003b78080f8d9a0000003b68"
+                         "040f8c910000003b680c0f8d88000000"),
+    *((MAGNET, address, "8b166a008bcec6863845000001ff92000200008bbeb44400008b2d643000106838840010")
+      for address in (0x10001b6d, 0x10001c5c)),
+    (MAGNET, 0x10001d25, "bd18830010"), (MAGNET, 0x10001d58, "bf0c830010"),
+    # RunAlways tests GetState against 1 for SetGrabable and clears the stuck bit on the third miss.
+    (MAGNET, 0x100012f6, "8b118b1fff92d403000083f8018bcf0f95c050ff9398020000"),
+    (MAGNET, 0x10001420, "8b8edc090000418bc1898edc09000083f8020f8ee1feffff8b076a018bcfc6873845000000ff9000020000"),
     # on_drop_onto_fridge marks the magnet stuck, calls SetPhysical(false) through slot +0x200 and pushes Stuck.
     (EXE, 0x632feb, "c68038450000016a008b4dec8b118b4decff92000200008b45ec8b88b4440000894dfc68d8187a008b4dfce85880"
                     "e7ff0fbfd085d27c186a0068d8187a008b4dfce84280e7ff508b4dfce85d82e7ff"),
@@ -229,7 +259,13 @@ EXE_VTABLES = {
                                        0x3fc: "?initfill_contained_sprites@SpriteCabinet@@UAEXH@Z"},
     "??_7SpriteKitchenFoodCloset@@6BXSound@@@": {0x84: DRAW.format("SpriteCloset")},
     "??_7Sprite_Kitchen_Magnet@@6BXSound@@@": {
-        0x84: DRAW.format("Sprite_Kitchen_Magnet"), 0x200: "?SetPhysical@AlpoSprite@@UAE_N_N@Z",
+        0x84: DRAW.format("Sprite_Kitchen_Magnet"), 0x1c0: "?GetBaskable@AlpoSprite@@UBE_NXZ",
+        0x200: "?SetPhysical@AlpoSprite@@UAE_N_N@Z",
+        0x250: "?RunClicksGrabbed@Sprite_Kitchen_Magnet@@UAEXPBD@Z",
+        0x254: "?RunClicksDropped@Sprite_Kitchen_Magnet@@UAEXPBD0@Z",
+        0x298: "?SetGrabable@AlpoSprite@@UAE_N_N@Z",
+        0x2e8: "?GetHoldMagic@Sprite_Kitchen_Magnet@@UBE?AU?$XTPoint@H@@XZ",
+        0x384: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
         0x3c8: "?InitToy@ToySprite@@UAEX_NPAVHost@@@Z",
         0x3f0: "?initialize@Sprite_Kitchen_Magnet@@UAEXABW4EKitchenMagnetLetterType@@PAVArea_Kitchen@@@Z"},
     "??_7Sprite_HighChair_X1@@6BXSound@@@": {0x84: DRAW.format("Sprite_HighChair_X1"),
@@ -317,6 +353,9 @@ class InstalledKitchenTests(unittest.TestCase):
             self.assertEqual(push[0], 0x68)
             names.append(text_at(self.exe, struct.unpack_from("<I", push, 1)[0]).upper())
         self.assertEqual(names, list(MAGNET_FILMSTRIPS))
+        module = pefile.PE(str(GAME / MAGNET), fast_load=True)
+        self.assertEqual([text_at(module, address) for address in (0x1000830c, 0x10008318, 0x1000842c, 0x10008438)],
+                         ["RestingA", "DroppedA", "GrabbedA", "Stuck"])
         # Left to right the five magnets spell BABYZ.
         letters = [name.removeprefix("KITCHEN_MAGNET_")[0] for _, name in sorted(
             (point, MAGNET_FILMSTRIPS[letter]) for letter, point in MAGNETS)]
@@ -391,7 +430,16 @@ class InstalledKitchenTests(unittest.TestCase):
         # the Milk Bottle the hand carries and the fullness the meals start from (babyz/feeding.md). A toy that falls
         # over the chair's RestingA falls in front of the chair.
         self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371" '
-                      'data-chair-tray="471,304,666,364" data-chair-rect="501,284,666,559">', html)
+                      'data-chair-tray="471,304,666,364" data-chair-rect="501,284,666,559" '
+                      'data-magnet-zones="71,15,253,71;90,100,248,368">', html)
+        letters = re.findall(r'<g id="kitchen-magnet-([^"]+)" data-toy-kind="kitchen-magnet"[^>]*'
+                             r'data-magnet="fridge" data-toy-size="20"[^>]*>(.*?)</g>', html)
+        self.assertEqual([letter for letter, _ in letters], ["y", "b1", "b2", "a", "z"])
+        for _, images in letters:
+            self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', images),
+                             ["Stuck", "RestingA", "GrabbedA"] + ["DroppedA"] * 8)
+        magnet_bank = json.loads(re.search(r'id="magnet-audio">(.*?)</script>', html)[1])
+        self.assertEqual([len(magnet_bank[action]) for action in ("pickup", "drop")], [3, 3])
         # The room's floor names the short ledges that Area_Kitchen::RealInitArea appends (test_installed_rooms).
         self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', html)[1],
                          "712,54,832,74;641,164,704,184;295,170,437,190")

@@ -5584,9 +5584,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // point of the ball the toy is attached at in the frame shown (ScriptSprite::GetHoldPoint, VA 0x4d5df6).
     // AlpoSprite::SetHoldPoint (VA 0x642436) moves the toy's rectangle so that the toy's own hold point comes to lie
     // there. For a toy drawn from a filmstrip that point is its draw point moved by GetHoldMagic (slot +0x2e8,
-    // VA 0x410690), (128, 90), less the middle of the bounds of the filmstrip frame it shows (AlpoSprite::GetHoldPoint,
-    // VA 0x642140, Filmstrip::GetBounds, VA 0x4aadf7): the point (128, 90) of the filmstrip's own coordinates, in
-    // which the page places a toy's frames, comes to lie on the ball. SetHoldPoint then clips the toy to the playpen
+    // VA 0x410690) less the middle of the frame bounds (AlpoSprite::GetHoldPoint, VA 0x642140, Filmstrip::GetBounds,
+    // VA 0x4aadf7). In filmstrip coordinates the default point (128, 90) lands on the ball. A Kitchen Magnet shares
+    // the hand's point (300, 300) from intercom.mjs (VA 0x598b90). SetHoldPoint then clips the toy to the playpen
     // (slot +0x2ec, VA 0x64268f), which moves only a sprite whose host is an area, and the held toy's host is the baby.
     //
     // A toy drawn from a ball model is held by a ball of its own, which the page does not hold: the page puts the
@@ -5602,7 +5602,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const frame = carried.dataset.drawRect ? null : Array.from(carried.querySelectorAll?.("[data-toy-frame]") ?? [])
         .find(image => image.getAttribute("display") !== "none");
       if (frame && frame.dataset.hold === undefined) {
-        carried.setAttribute("transform", `translate(${point[0] - 128} ${point[1] - 90})`);
+        const [hx, hy] = carried.dataset.toyHold?.split(",").map(Number) ?? [128, 90];
+        carried.setAttribute("transform", `translate(${point[0] - hx} ${point[1] - hy})`);
         return;
       }
       const [x, y] = toyTranslation(carried);

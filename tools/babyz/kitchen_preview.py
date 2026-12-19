@@ -86,19 +86,22 @@ def kitchen_layers(game_dir: Path, room: PeFile, colors: list[str], width: int, 
         # Host::FixZOrder sorts by the draw rectangle's bottom plus the depth offset (VA 0x5e61fc).
         layer["key"] = bounds["bottom"] + PROP_DEPTH
         layers.append(layer)
-        if name == "KITCHEN_FRIDGE_CABINET":
-            # EntireArea has the door's Fridge_State1 bounds. CabClosed extends beyond them.
-            fridge = bounds["left"], bounds["top"], bounds["right"], bounds["bottom"]
+        if name in ("KITCHEN_FRIDGE_CABINET", "KITCHEN_FREEZER_CABINET"):
+            # EntireArea matches the door's State1 bounds. CabClosed can extend beyond them.
+            layer["door"] = bounds["left"], bounds["top"], bounds["right"], bounds["bottom"]
+            if name == "KITCHEN_FRIDGE_CABINET":
+                fridge = layer["door"]
     toys = game_dir / "Resource/Toyz"
     if saved is None:
-        entries = [(toy, point, None) for toy, point in first_fill_points(larger)]
+        entries = [(toy, point, None, "") for toy, point in first_fill_points(larger)]
     else:
-        from tools.babyz.nursery_browser import saved_center, saved_toy_placements
+        from tools.babyz.nursery_browser import saved_center, saved_toy_placements, toy_instances
         placements = saved_toy_placements(saved, ("Yellow Flowers Plant", "Pink Rag Doll", "Kitchen Magnet"), "Kitchen")
-        entries = [(toy, None, record) for toy, copies in placements.items() for record in copies]
+        entries = [(toy, None, record, suffix) for toy, copies in placements.items()
+                   for record, suffix in toy_instances(copies)]
         entries.sort(key=lambda entry: entry[2].record)
     # A toy whose module is missing is not created (Host::InitFillToyz, VA 0x5e3709).
-    for toy, point, record in entries:
+    for toy, point, record, suffix in entries:
         if not (toys / f"{toy}.toy").is_file():
             continue
         if toy == "Kitchen Magnet":
@@ -114,7 +117,8 @@ def kitchen_layers(game_dir: Path, room: PeFile, colors: list[str], width: int, 
             layer = frame_layer(name, frame, *saved_frame_offset(frame, rect, width, height, toy, clip_to_playpen=True))
             # Sprite_Kitchen_Magnet::Draw hides only the stuck letters on the door that opens (VA 0x633422).
             x, y = saved_center(layer["rect"], toy)
-            layer["fridge"] = bool(stuck and fridge[0] <= x < fridge[2] and fridge[1] <= y < fridge[3])
+            layer.update(magnet=frames, stuck=bool(stuck), placement=record, instance=suffix,
+                         fridge=bool(stuck and fridge[0] <= x < fridge[2] and fridge[1] <= y < fridge[3]))
             layers.append(layer)
         elif toy in RESTING_FILMSTRIPS:
             name = RESTING_FILMSTRIPS[toy]
@@ -144,7 +148,7 @@ def kitchen_layers(game_dir: Path, room: PeFile, colors: list[str], width: int, 
             # origin (VA 0x4ab9be).
             dx, dy = centering_offset(frames[named_frame(frames, name, "RestingA")], point)
             layer = frame_layer(name, frames[named_frame(frames, name, "Stuck")], dx, dy)
-            layer["fridge"] = True
+            layer.update(magnet=frames, stuck=True, fridge=True, placement=None, instance="")
             layers.append(layer)
     if (toys / "High Chair.toy").is_file():
         frames = toy_filmstrip(game_dir, "High Chair", "HIGHCHAIR_X1")

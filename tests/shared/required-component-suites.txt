@@ -54,6 +54,7 @@ tests/babyz/nursery-entry-playback.test.mjs
 tests/babyz/kitchen-feeding.test.mjs
 tests/babyz/bottle-cry.test.mjs
 tests/babyz/kitchen-fridge.test.mjs
+tests/babyz/kitchen-magnets.test.mjs
 tests/babyz/kitchen-spoon.test.mjs
 tests/babyz/kitchen-sink.test.mjs
 tests/babyz/nursery-intercom.test.mjs

@@ -830,6 +830,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // release and rest: let go on a wall it hangs there, and elsewhere it falls. Its update, which swings its pendulum,
   // draws its hands and sends the cuckoo out, runs in web/babyz/cuckoo-clock.mjs (babyz/toys.md#the-cuckoo-clock).
   const cuckoo = kind === "cuckoo-clock";
+  // Kitchen letters have two resting frames and a single hold anchor, as the clock does (babyz/kitchen.md).
+  const magnet = kind === "kitchen-magnet";
+  const attached = magnet && toy.dataset.magnet !== "loose";
   // The Red Toy Car is a ToySprite with its own grab, release, update and foley, whose groups each come in four
   // headings. Its update drives it, which web/babyz/toy-car.mjs runs (babyz/toys.md#the-red-toy-car).
   const car = kind === "toy-car";
@@ -853,7 +856,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const sown = seed && toy.id.includes("-closet-");
   const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
     box || treat || garment || pillow || pictureFrame || car || brush || thermometer || bottle || can || seedBox ||
-    seed || machine || bucket || block || cuckoo || bowl || book;
+    seed || machine || bucket || block || cuckoo || bowl || book || magnet;
   // The car's groups end in the name of its heading, 1, SW, as its constructor sets it (Red Toy Car RVA 0x11f3).
   let heading = 1;
   const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : bottle ? "CapOn" : "A";
@@ -875,6 +878,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // A new bowl shows its filmstrip's first frame, the first of GrabbedA (ToySprite::InitToyResources, VA 0x6792f2).
   let [rest] = turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
     : book ? [pages[page - 1]]
+    : attached ? frames("Stuck")
     : frames(block ? "StackNeutral" : cuckoo ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
       : toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
@@ -894,8 +898,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   let physical = false;
   function settle(falls) {
     physical = falls;
-    [rest] = frames(falls ? "RestingA" : "HangingA");
-    dropped = frames(falls ? "DroppedA" : "MountedA");
+    [rest] = frames(falls ? "RestingA" : magnet ? "Stuck" : "HangingA");
+    dropped = magnet && !falls ? [] : frames(falls ? "DroppedA" : "MountedA");
   }
   // The bottle's byte 0x4528, whether it holds its dropper, which its constructor sets (Medicine Bottle RVA 0x1120).
   // Its SetUsed shows RestingCapOn or RestingCapOff by it and plays the bottle's foley type 1, and its grab and release
@@ -980,6 +984,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The clock's record keeps whether it is physical, as the original's saved data does (Sprite_Cloc's destructor and
   // InitToyExtraCode, VA 0x69783f, 0x697a60), so its rectangle fits the frame it rests on.
   if (cuckoo && saved?.physical === true) settle(true);
+  if (magnet) settle(typeof saved?.stuck === "boolean" ? !saved.stuck : !attached);
   // A seed's record keeps what the seed is, so its rectangle fits the frame it shows. What the original keeps of a
   // seed between visits is not established (babyz/toys.md#not-established).
   const keptSeed = sown && [0, 1, 2].includes(saved?.variety) && ["seed", "live", "dead"].includes(saved.phase) &&
@@ -992,7 +997,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const {left, top, right, bottom} = frameBounds(rest);
   const {width, height} = svg.viewBox.baseVal;
   const rect = saved?.rect;
-  const validRect = Array.isArray(rect) && rect.length === 4 && rect.every(Number.isSafeInteger) &&
+  const validRect = (!magnet || typeof saved?.stuck === "boolean") &&
+    Array.isArray(rect) && rect.length === 4 && rect.every(Number.isSafeInteger) &&
     rect[2] - rect[0] === right - left && rect[3] - rect[1] === bottom - top &&
     rect[0] >= 0 && rect[1] >= 0 && rect[2] <= width && rect[3] <= height;
   // The book's registry record keeps its spread (VA 0x6a4439, 0x6a44b5). All five have the same bounds.
@@ -1004,6 +1010,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   if (book) toy.dataset.pictureBook = String(page);
   if (car && !validRect) face(1);
   if (cuckoo && !validRect) settle(false);
+  if (magnet && !validRect) settle(!attached);
   const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
   // Sprite_Seed's constructor draws a new seed's variety and then its first wait (VA 0x6a8718).
   if (sown && !(keptSeed && validRect)) {
@@ -1113,8 +1120,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // Daisy and Rose Seeds RVA 0x13ba-0x13d6, 0x1410-0x142c). The Bubble Machine's draws 21 to 25 and 25 to 35
     // (Bubble Machine RVA 0x13da-0x13f6, 0x13f7-0x1413). The Block Bucket's draws the Intercom's (VA 0x615a13,
     // babyz/toys.md#the-block-bucket), and a block's 28 to 32 and 35 to 45 (VA 0x6164cb). The Cuckoo Clock's draws 28
-    // to 32 and 15 to 25 (Cuckoo Clock RVA 0x1240).
-    const [low, bounce] = block ? [28, 35]
+    // to 32 and 15 to 25 (Cuckoo Clock RVA 0x1240). A Kitchen Magnet draws 70 to 74 and 45 to 55 (RVAs 0x1540, 0x15b4).
+    const [low, bounce] = magnet ? [70, 45] : block ? [28, 35]
       : kind === "firetruck" || ducky || treat || pictureFrame || can || cuckoo ? [28, 15]
       : plush ? [28, 25] : sponge || rag ? [80, 10] : brush ? [29, 15] : box || seedBox ? [28, 5] : pillow ? [30, 15]
         : car ? [30, 25] : machine ? [21, 25] : [60, 50];
@@ -1133,12 +1140,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
   let previousSlot;
   const pending = new Map();
-  const frameTime = book ? 1000 / 14 : 30;
+  const frameTime = book || magnet ? 1000 / 14 : 30;
   function nextTick(kind, callback) {
     const id = clock.setTimeout(() => {
       pending.delete(kind);
       callback();
-    }, kind === "filmstrip" ? frameTime : 30);
+    }, kind === "filmstrip" || magnet ? frameTime : 30);
     pending.set(kind, {id, callback});
   }
   let handId = null, handTick = -1, hand = null, previousHand = null;
@@ -1193,6 +1200,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (car) Object.assign(record, {heading, beep});
     if (book) record.page = page;
     if (cuckoo) record.physical = physical;
+    if (magnet) record.stuck = !physical;
     if (photo) record.photo = photo;
     if (sown) Object.assign(record, {variety, phase, stage, wait});
     // A block's record keeps the face it shows and the structure it stands in (web/babyz/blocks.mjs).
@@ -1305,14 +1313,14 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // the Rubber Ducky's (module RVA 0x1410), the Sponge's and the Rag's (module RVA 0x11f0), the Cracker Box's and
     // its crackers' (module RVA 0x25c0, 0x2540-0x25a0) and the Cookie Jar's (module RVA 0x1600). The cookie's is
     // (315, 308) (Cookie Jar RVA 0x1e90). A diaper's is Clot::GetHoldMagic, the Drum's code (VA 0x598b90), and the
-    // Block Bucket's slot holds that routine too, and a block's.
+    // Block Bucket's slot holds that routine too, a block's and a Kitchen Magnet's.
     if (kind === "cookie") return [315, 308];
     // The Towel's is (300, 350) and the Thermometer's (330, 300) (Towel RVA 0x11f0, Thermometer GetHoldMagic). The
     // Medicine Bottle's is (300, 300) (Medicine Bottle RVA 0x1210).
     if (towel) return [300, 350];
     if (thermometer) return [330, 300];
     return toySprite && !drum && !trainOrPlane && !ducky && !sponge && !rag && !box && !treat && !garment && !bottle &&
-      !bucket && !block && !book ? [128, 90] : [300, 300];
+      !bucket && !block && !book && !magnet ? [128, 90] : [300, 300];
   }
   function carry([x, y]) {
     const [holdX, holdY] = holdPoint(current);
@@ -1385,13 +1393,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // (Red Toy Car RVA 0x1610-0x16e2, babyz/bugs/original/the-red-toy-car-never-falls.md).
     // A clock that hangs is not physical and keeps its place, as the room's props do, whose flag it shares
     // (AlpoSprite's field 0x3ddf).
-    if (car || (cuckoo && !physical)) return;
+    if (car || ((cuckoo || magnet) && !physical)) return;
     startMotion(motionBody, origin, dx, dy);
   }
   function sampleHand(event, at) {
     // PrepareDrawFrame shifts the room's cursor history before polling its next position.
     // Keep the last event before this tick, including movement before a mouse grab.
-    const tick = Math.floor(event.timeStamp / 30);
+    const tick = Math.floor(event.timeStamp / (magnet ? frameTime : 30));
     if (handId !== event.pointerId) previousHand = at;
     else if (tick !== handTick) previousHand = hand;
     handId = event.pointerId;
@@ -1501,6 +1509,50 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function drawRect() {
     const [x, y] = translation(), {left, top, right, bottom} = frameBounds(current);
     return [x + left, y + top, x + right, y + bottom];
+  }
+  // Kitchen Magnet.toy, RunClicksDropped (RVA 0x1ae0). Use the centre of GrabbedA, even for a fast throw.
+  // The freezer stays shut on the page. An open refrigerator cannot take a letter.
+  const [freezer, refrigerator] = magnet ? rectangles(scene.dataset.magnetZones) : [];
+  const fridge = magnet ? scene.querySelector("#kitchen-fridge") : null;
+  function magnetPoint() {
+    const [left, top, right, bottom] = drawRect();
+    return [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)];
+  }
+  function dropMagnet() {
+    const point = magnetPoint();
+    settle(!within(point, freezer) && (fridge.dataset.open === "true" || !within(point, refrigerator)));
+    positionDirty = true;
+  }
+  function followDoor() {
+    // Draw checks the complete refrigerator door against Stuck, whose centre can differ from GrabbedA's
+    // (RVA 0x1dd0). The refrigerator toggles the display of the letters on it (kitchen-fridge.mjs).
+    const point = magnetPoint();
+    if (!physical && within(point, rectangles(fridge.dataset.container)[0])) svg.dataset.fridgeShown = "shut";
+    else {
+      delete svg.dataset.fridgeShown;
+      svg.removeAttribute("display");
+    }
+    // RunAlways lets go after three consecutive updates outside both insets (RVAs 0x13d6–0x14a5).
+    // A stuck letter stays still, so only one already outside the insets needs the countdown.
+    if (physical || within(point, freezer) || within(point, refrigerator)) return;
+    function check(left) {
+      nextTick("magnet", () => {
+        if (left > 1) return check(left - 1);
+        settle(true);
+        followDoor();
+        lastFreePosition = translation();
+        positionDirty = true;
+        playFrames([...dropped, rest]);
+        startToyMotion(lastFreePosition, 0, 0);
+        savePosition();
+      });
+    }
+    check(3);
+  }
+  if (magnet) {
+    // The baby's grip follows the same GetHoldMagic point (entry-playback.mjs carryToy).
+    toy.dataset.toyHold = holdPoint(rest).join(",");
+    followDoor();
   }
   // A treat box's band: its draw rectangle's top TREAT_BAND rows (Sprite_TBox::FixRects, VA 0x6aa29e). The Cookie
   // Jar's FixRects then makes its own band, which the treat takes as its grab rectangle at the next FixRects of a jar
@@ -2002,6 +2054,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     pending.clear();
     // A successful offer clears the hand while the baby keeps the toy (0x55e902, 0x55ed30).
     if (babyHolds) return;
+    if (magnet) dropMagnet();
     // Sprite_Seed::RunClicksDropped draws a seed's wait again (VA 0x6a8f12).
     if (sown && phase === "seed") {
       wait = seedWait(draw);
@@ -2035,6 +2088,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // The car's own update shows its dropped and resting frames.
     if (driver) driver.drop();
     else advance(0);
+    if (magnet) followDoor();
     // RunClicksDropped sends event 17 after queuing the open book. The shelf takes a book without running it.
     if (book && !away) pushEvent(17);
     growSoon();
@@ -2217,7 +2271,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       const origin = carry(at);
       // Keep the resting toy reachable when the captured pointer leaves the page.
       const {width, height} = svg.viewBox.baseVal;
-      const box = key => Number(rest.getAttribute(key));
+      const box = key => Number((magnet ? current : rest).getAttribute(key));
       placed = [Math.max(-box("x"), Math.min(width - box("x") - box("width"), origin[0])),
                 Math.max(-box("y"), Math.min(height - box("y") - box("height"), origin[1]))];
       place(placed);
@@ -2450,6 +2504,14 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (!named(event) || (pointer !== null && !event.detail.offered)) return;
     babyHolds = true;
     if (pointer !== null) release(pointer, false);
+    if (magnet) {
+      cutFilmstrip();
+      clock.clearTimeout(pending.get("magnet")?.id);
+      pending.delete("magnet");
+      settle(true);
+      followDoor();
+      show(grabbed[0]);
+    }
     stacker?.leave();
     const motion = pending.get("motion");
     if (motion) {
@@ -2463,6 +2525,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (pointer !== null) return;
     lastFreePosition = translation();
     positionDirty = true;
+    if (magnet) {
+      cutFilmstrip();
+      playFrames([...dropped, rest]);
+      savePosition();
+    }
     startToyMotion(lastFreePosition, 0, 0);
     stillBall();
   });

@@ -1333,6 +1333,20 @@ test("a held toy drawn from a filmstrip lies with the point (128, 90) of its fra
   assert.equal(transform, "translate(379 514)");
 });
 
+test("the baby carries a Kitchen Magnet by the same filmstrip point as the hand", () => {
+  // B1 rests at (299,342)–(326,357). Its draw point is (500,690), as in the pick-up above.
+  const letter = movableToy(188, 341, 20);
+  letter.id = "kitchen-magnet-b1";
+  letter.dataset = {toyKind: "kitchen-magnet", toySize: "20", toyHold: "300,300"};
+  const image = {dataset: {toyFrame: "RestingA"},
+                 getAttribute: name => ({x: "299", y: "342", width: "27", height: "15"})[name] ?? null};
+  letter.querySelectorAll = selector => selector === "[data-toy-frame]" ? [image] : [];
+  const baby = holdingBaby(letter);
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: letter.id}]);
+  // Ball 119 at (507,604) less GetHoldMagic (300,300).
+  assert.equal(letter.getAttribute("transform"), "translate(207 304)");
+});
+
 // The baby beside its toy, up to the last frame of the pick-up with the toy in its hands (the pick-up above). Every
 // later draw is word 200, a 50: the goal draws phase 2 for the held toy, and plan 27 draws no point to go to.
 function holdingBaby(toy, stored = null) {
