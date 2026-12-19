@@ -25,7 +25,7 @@ export function checkBabyCopy(original, copy, spotLists) {
     if (after[name] !== before[name]) fields[name] = after[name];
   }
   const illness = readSavedIllness(copy, spotLists);
-  const expected = editCareFields(original, fields, spotLists, illness);
+  const expected = editCareFields(original, fields, spotLists, illness, readSavedDiaper(copy, spotLists));
   if (expected.length !== copy.length || expected.some((byte, i) => copy[i] !== byte)) {
     throw new Error("This file belongs to a different baby or has other edits. Choose a copy downloaded from this page.");
   }
@@ -42,7 +42,7 @@ function checkedBody(bytes) {
 // (0x601419-0x6014e9) writes two counted lists of integers, then 33 bytes starting with the load
 // count and the illness flag. A baby can have a flag before it has any spots (babyz/illness.md).
 function illnessOffsets(view, end, at) {
-  if (!Number.isSafeInteger(at) || at < BRAINS + 4 * BRAIN_COUNT || at + 8 + 33 > end) return null;
+  if (!Number.isSafeInteger(at) || at < BRAINS + 4 * BRAIN_COUNT + 9 || at + 8 + 33 > end) return null;
   const sizes = at + 4, sizeCount = view.getUint32(at, true);
   const paints = sizes + 4 * sizeCount + 4;
   if (paints + 33 > end) return null;
@@ -57,6 +57,16 @@ function illnessOffsets(view, end, at) {
     previous = paint;
   }
   return {sick, sizes};
+}
+
+// PetzInfo::StreamOut writes four countdown bytes, a dirty flag and four time bytes immediately
+// before the lists (0x6013d8-0x601410). LoadBabyBiorhythms resets both timers during the next load.
+export function readSavedDiaper(bytes, spotLists) {
+  if (spotLists === undefined) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (!illnessOffsets(view, checkedBody(bytes), spotLists)) return null;
+  const flag = bytes[spotLists - 5];
+  return flag <= 1 ? flag : null;
 }
 
 export function readSavedIllness(bytes, spotLists) {
@@ -109,7 +119,7 @@ export function adoptionFields(care) {
 // A copy with the given fields ({energy, fullness, fatness, sickness, medicine, illness, chickenPox, lastMealTime,
 // savedTime}, each optional) and both checksums updated. For a prepared save with illness data,
 // SetChickenPoxLevel changes just the sign of each existing spot size (0x598028-0x5982ee).
-export function editCareFields(bytes, changes, spotLists, illness) {
+export function editCareFields(bytes, changes, spotLists, illness, diaper) {
   const bodyEnd = checkedBody(bytes);
   const copy = new Uint8Array(bytes);
   const view = new DataView(copy.buffer);
@@ -119,14 +129,18 @@ export function editCareFields(bytes, changes, spotLists, illness) {
     const at = name === "savedTime" ? SAVED_TIME : name === "lastMealTime" ? LAST_MEAL_TIME : BRAINS + 4 * WRITABLE_BRAINS[name];
     view.setInt32(at, value, true);
   }
-  if (illness && spotLists !== undefined) {
-    const at = illnessOffsets(view, bodyEnd, spotLists);
+  const at = spotLists === undefined ? null : illnessOffsets(view, bodyEnd, spotLists);
+  if (at && diaper != null && bytes[spotLists - 5] <= 1) {
+    if (diaper !== 0 && diaper !== 1) throw new Error("Invalid saved diaper flag.");
+    copy[spotLists - 5] = diaper;
+  }
+  if (at && illness) {
     const {sick, spots} = illness;
     if (typeof sick !== "boolean" || (spots !== null && !/^[01]{17}$/.test(spots))) {
       throw new Error("Invalid Babyz illness or spot visibility.");
     }
-    if (at) copy[at.sick] = Number(sick);
-    if (at?.sizes && spots !== null) {
+    copy[at.sick] = Number(sick);
+    if (at.sizes && spots !== null) {
       for (let i = 0; i < 17; i++) {
         const pos = at.sizes + i * 4, size = Math.abs(view.getInt32(pos, true));
         view.setInt32(pos, spots[i] === "1" ? size : -size, true);

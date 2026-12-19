@@ -88,14 +88,14 @@ def save_copy_panel() -> str:
 
 
 def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = (),
-                  initial_fatness: int | None = None, *, adoption=None) -> str:
+                  initial_fatness: int | None = None, *, adoption=None, diaper_status: int | None = None) -> str:
     """Back Up and Restore in the page's text, the Picture Gallery button and its dialog, shown only where the page
     keeps photos (web/babyz/photos.mjs, babyz/photos-and-baby-book.md), and the save the page was prepared with, kept
     by its SHA-256 (web/babyz/storage-page.mjs, babyz/storage.md)."""
     baby = download = development = ""
     accept = ".zip,application/zip"
     if save is not None:
-        # save_layout uses this module's framing readers. Authorize writes after the diaper bytes only
+        # save_layout uses this module's framing readers. Authorize diaper and illness writes only
         # when the full record, any dependent and the portraits agree (babyz/save-layout.md).
         from tools.babyz.save_layout import save_layout
 
@@ -134,6 +134,8 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         # code, native save or adoption data apart from the display name goes into it as text.
         identity = sha256(json.dumps(adoption).encode("ascii")).hexdigest()
         development += f' data-adoption-id="{identity}" data-adoption-name="{escape(adoption.name)}"'
+    if diaper_status is not None:
+        development += f' data-diaper-status="{int(diaper_status)}"'
     if initial_fatness is not None:
         development += f' data-initial-fatness="{initial_fatness}"'
     if disliked_foods:
@@ -1583,7 +1585,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                           adopted_count: int | None = None, room_pose: bool = False, entry_rotation: int = 0,
                           tear_level: int = 0, look_at_user: bool = False,
                           gaze_target: tuple[int, int] | None = None, play_nursery: bool = False,
-                          diaper_status: int = 0, saved_baby: Path | None = None,
+                          diaper_status: int | None = None, saved_baby: Path | None = None,
                           hosted: bool = False, toy_placements: Path | None = None,
                           frame_pictures: dict[int, Path] | None = None, window_settings: Path | None = None,
                           house: list | None = None, pose_view: str | None = None,
@@ -1866,7 +1868,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib))
     )
     save_controls = save_copy_panel() if play_nursery else ""
-    storage_controls = storage_panel("Nursery", save) if play_nursery else ""
+    storage_controls = storage_panel("Nursery", save, diaper_status=diaper_status) if play_nursery else ""
     mobile_script = (Path(__file__).resolve().parents[2] / "web/babyz/mobile.mjs").read_text(encoding="utf-8") if has_spin else ""
     # Area_Nursery::SetAdjRegion appends this rectangle to row 3 (Nursery.env RVA 0x1e00).
     wall = ' data-wall="548,0,992,138"' if wall_frame else ""
@@ -1962,7 +1964,7 @@ nurseryToys.addEventListener("babyz-rattle-shake", () => {
         return
     main = f"""<main><h1>Nursery</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_controls}
 {scene}{'<output id="baby-touch" aria-live="polite"></output>' if play_nursery else ''}{energy}{picture_controls}{pose_view}{save_controls}</main>"""
-    tail = f"""{data}<script type="application/json" id="held-audio" data-diaper-status="{int(diaper_status)}">{json.dumps(held_sounds)}</script>
+    tail = f"""{data}<script type="application/json" id="held-audio" data-diaper-status="{int(diaper_status or 0)}">{json.dumps(held_sounds)}</script>
 <script>
 {play_foley("Nursery")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
@@ -1997,8 +1999,8 @@ def main() -> None:
     parser.add_argument("--window-settings", type=Path, metavar="REG", help="Restore Nursery windows from an exported Babyz registry key")
     parser.add_argument("--frame-picture", nargs=2, action="append", default=[], metavar=("SESSION_ID", "BMP"),
                         help="Prepare a saved Red Picture Frame with its local 8-bit BMP (repeat for other frames)")
-    parser.add_argument("--diaper-status", type=int, choices=(0, 1), default=0,
-                        help="Set the diaper status for Nursery movement sounds (default 0)")
+    parser.add_argument("--diaper-status", type=int, choices=(0, 1),
+                        help="Override the initial saved diaper status, 0 for clean or 1 for dirty")
     parser.add_argument("--entry-rotation", type=int, default=0, help="Initial room pose rotation in engine units (-32 to 32)")
     parser.add_argument("--tear-level", type=int, default=0, help="Show the eye attachments at a tear level from 0 to 100 in steps of ten")
     gaze = parser.add_mutually_exclusive_group()

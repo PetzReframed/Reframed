@@ -319,7 +319,7 @@ The pages leave out:
 - What [the bath on the pages](#the-bath-on-the-pages) leaves out.
 - The garments of the baby's downloaded `.baby` file, which keeps the records it was prepared with. The names of the last diaper and the last socks of a save are not read: a garment taken off such a baby brings the White Diaper back and no socks.
 
-The Nursery page takes a diaper status for the baby's movement sounds ([pickup and landing](poses-and-saves.md#pickup-and-landing)). Where the pose view holds the poop, plan 28 makes the diaper dirty as in the original, a dirty diaper can start a cry, and the storage keeps it for the next load ([poop on the pages](autonomous-play.md#poop-on-the-pages)). A fresh diaper makes it clean, and the diaper genie takes the dirty one ([the changing table on the pages](#the-changing-table-on-the-pages), [the diaper genie on the pages](#the-diaper-genie-on-the-pages)).
+A [fully parsed save](save-layout.md#illness-in-an-existing-file) supplies the dirty flag for [movement sounds](poses-and-saves.md#pickup-and-landing), the first update and the [illness check after a long absence](illness.md#loading). The page writes that flag back to the downloaded copy. Status 2 clears the flag, so the next load starts clean. Where the pose view holds the poop, plan 28 makes the diaper dirty as in the original, a dirty diaper can start a cry, and the storage keeps it for the next load ([poop on the pages](autonomous-play.md#poop-on-the-pages)). A fresh diaper makes it clean, and the diaper genie takes the dirty one ([the changing table on the pages](#the-changing-table-on-the-pages), [the diaper genie on the pages](#the-diaper-genie-on-the-pages)).
 
 ## Checks
 

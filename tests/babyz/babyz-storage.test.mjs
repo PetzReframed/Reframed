@@ -3,7 +3,8 @@
 // The page in Chromium is tests/babyz/check_browser_authored_nursery.py --storage-only (babyz/storage.md).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {checkBabyCopy, editCareFields, readCareFields, readSavedIllness} from "../../web/babyz/care-fields.mjs";
+import {checkBabyCopy, editCareFields, readCareFields, readSavedDiaper, readSavedIllness}
+  from "../../web/babyz/care-fields.mjs";
 import {readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
 import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
@@ -25,6 +26,22 @@ function illnessSave({sizes = range(2, 17).map(n => -n), numbers = range(5, 18),
   data[data.length - 29] = sick;
   return authoredBaby({illnessData: data, ...rest});
 }
+
+test("a diaper change leaves the adjacent countdown, time, spots and portraits intact", () => {
+  const clean = illnessSave({portraits: 2}), dirty = illnessSave({portraits: 2, diaperFlag: 1});
+  assert.equal(readSavedDiaper(dirty, SPOT_LISTS), 1);
+  assert.equal(readSavedDiaper(dirty, undefined), null);
+  assert.deepEqual(editCareFields(clean, {}, SPOT_LISTS, null, 1), dirty);
+  assert.deepEqual(editCareFields(dirty, {}, SPOT_LISTS, null, 0), clean);
+  assert.deepEqual(changedOffsets(clean, dirty).filter(i => i >= 0x435), [SPOT_LISTS - 5]);
+  checkBabyCopy(clean, dirty, SPOT_LISTS);
+  assert.throws(() => checkBabyCopy(clean, dirty), /other edits/);
+  const invalid = illnessSave({portraits: 2, diaperFlag: 2});
+  assert.equal(readSavedDiaper(invalid, SPOT_LISTS), null);
+  assert.deepEqual(editCareFields(invalid, {}, SPOT_LISTS, null, 1), invalid);
+  assert.throws(() => checkBabyCopy(clean, invalid, SPOT_LISTS), /other edits/);
+  assert.throws(() => editCareFields(clean, {}, SPOT_LISTS, null, 2), /diaper/);
+});
 
 test("an illness copy changes just the flag, signs of existing sizes and both checksums", () => {
   const save = illnessSave({portraits: 2});
@@ -682,11 +699,44 @@ test("without storage the page keeps nothing and offers no Back Up or Restore", 
   assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), editCareFields(save, {energy: 98}));
 });
 
-function illnessPage(save, id, storage, options = {}) {
+function illnessPage(save, id, storage, {diaperStatus, ...options} = {}) {
   const page = roomPage("Nursery", save, id);
-  page.nodes["babyz-storage"].dataset.spotLists = String(SPOT_LISTS);
+  const panel = page.nodes["babyz-storage"].dataset;
+  panel.spotLists = String(SPOT_LISTS);
+  if (diaperStatus !== undefined) panel.diaperStatus = String(diaperStatus);
+  page.nodes["held-audio"] = {dataset: {diaperStatus: String(diaperStatus ?? 0)}};
   return bound(page, storage, options);
 }
+
+test("the saved dirty flag drives both movement sounds and the illness draw after a long absence", async () => {
+  const save = illnessSave({diaperFlag: 1, sick: 0, brains: [99, 47, 50, 3, 4, 0, 0, 7, 12],
+                           saved: 1_000_000_000 - 180 * 60 - 1});
+  const id = await sha256(save);
+  // Only a dirty diaper has the extra draw (the first word), then both one-percent draws fail.
+  for (const [override, browser, dirty] of [[undefined, null, 1], [0, null, 0], [1, "0", 0], [0, "1", 1]]) {
+    const storage = memoryStorage(browser === null ? [] : [[babyzDiaperKey(id), browser]]);
+    const words = dirty ? [0, 396, 396] : [396, 396];
+    const page = illnessPage(save, id, storage, {diaperStatus: override, random: draws(words)});
+    assert.deepEqual(words, []);
+    assert.equal(page.nodes["held-audio"].dataset.diaperStatus, String(dirty));
+    const kept = readKeptBaby(storage, id).save;
+    assert.equal(readSavedDiaper(kept, SPOT_LISTS), dirty);
+    assert.equal(readCareFields(kept).brains[5], dirty);
+  }
+});
+
+test("the Nursery can override the original offline and a baby with no diaper reloads clean", async () => {
+  const save = illnessSave(), id = await sha256(save), storage = memoryStorage(), downloads = [];
+  const offline = illnessPage(save, id, null, {diaperStatus: 1, download: file => downloads.push(file)});
+  offline.nodes["babyz-download-baby"].click();
+  assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), illnessSave({diaperFlag: 1}));
+  const page = illnessPage(save, id, storage, {diaperStatus: 1});
+  assert.equal(page.nodes["held-audio"].dataset.diaperStatus, "1");
+  page.diaper(2);
+  assert.equal(storage.getItem(babyzDiaperKey(id)), "0");
+  assert.deepEqual(readKeptBaby(storage, id).save, save);
+  assert.equal(illnessPage(save, id, storage, {diaperStatus: 1}).nodes["held-audio"].dataset.diaperStatus, "0");
+});
 
 test("a downloaded illness survives a reload and Back Up, including an earlier browser-only change", async () => {
   const save = illnessSave(), id = await sha256(save), storage = memoryStorage(), downloads = [];
@@ -699,21 +749,28 @@ test("a downloaded illness survives a reload and Back Up, including an earlier b
   const current = {sick: true, spots: "01" + "0".repeat(15)};
   page.feed({chickenPox: 5, medicine: 24});
   page.illness(current);
+  page.diaper(1);
   page.nodes["babyz-download-baby"].click();
   const copy = new Uint8Array(await downloads[0].arrayBuffer());
   assert.deepEqual(readKeptBaby(storage, id).save, copy);
   assert.deepEqual(checkBabyCopy(save, copy, SPOT_LISTS), current);
+  assert.equal(readSavedDiaper(copy, SPOT_LISTS), 1);
   await page.nodes["babyz-back-up"].click();
   page.illness(earlier);
+  page.diaper(2);
   const chooser = page.nodes["babyz-restore-file"];
   chooser.files = [downloads[1]];
   await chooser.change();
   assert.equal(reloads, 1);
   assert.deepEqual(readKeptBaby(storage, id).save, copy);
   assert.deepEqual(JSON.parse(storage.getItem(babyzIllnessKey(id))), current);
-  // A restored save with no separate record supplies its own flag and signs on reload.
+  assert.equal(storage.getItem(babyzDiaperKey(id)), "1");
+  // A restored save with no separate records supplies its own flags and signs on reload.
   storage.removeItem(babyzIllnessKey(id));
-  const values = illnessPage(save, id, storage).nodes["babyz-storage"].dataset;
+  storage.removeItem(babyzDiaperKey(id));
+  const next = illnessPage(save, id, storage).nodes;
+  assert.equal(next["held-audio"].dataset.diaperStatus, "1");
+  const values = next["babyz-storage"].dataset;
   assert.deepEqual([values.sick, values.spots, values.brain4, values.brain6], ["1", current.spots, "24", "5"]);
 });
 
@@ -722,13 +779,15 @@ test("a local download carries changes without storage and restores over a newer
   const offline = illnessPage(save, id, null, {download: file => downloads.push(file)});
   const earlier = {sick: false, spots: "1" + "0".repeat(16)};
   offline.illness(earlier);
+  offline.diaper(1);
   offline.nodes["babyz-download-baby"].click();
   const copy = new Uint8Array(await downloads[0].arrayBuffer());
   assert.deepEqual(checkBabyCopy(save, copy, SPOT_LISTS), earlier);
   let allow = false, reloads = 0;
   const page = illnessPage(save, id, storage, {reload: () => { reloads++; },
-    confirm: message => { assert.match(message, /illness and spots/); return allow; }});
+    confirm: message => { assert.match(message, /illness and spots.*diaper status/); return allow; }});
   page.illness({sick: true, spots: hidden});
+  page.diaper(0);
   const before = [...storage.values];
   const chooser = page.nodes["babyz-restore-file"];
   chooser.files = [downloads[0]];
@@ -749,6 +808,7 @@ test("a local download carries changes without storage and restores over a newer
   assert.equal(reloads, 1);
   assert.deepEqual(readKeptBaby(storage, id).save, copy);
   assert.deepEqual(JSON.parse(storage.getItem(babyzIllnessKey(id))), earlier);
+  assert.equal(storage.getItem(babyzDiaperKey(id)), "1");
 });
 
 test("Restore reopens a downloaded baby in its prepared room without replacing other data", async () => {

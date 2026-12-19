@@ -49,7 +49,11 @@ The send dialog checks for a dependent and refuses to send the only adopted baby
 
 ## Illness in an existing file
 
-After a complete read, [page preparation](../../tools/babyz/nursery_browser.py) passes the offset of the first counted list in `careAndPreferences` to [the care writer](../../web/babyz/care-fields.mjs). It uses the first baby's record even when a dependent follows. The two counts locate the start of the 33 scalar bytes. The first four hold the load count and the next byte holds the [illness flag](illness.md#on-the-pages). Only 0 and 1 are recognized.
+After a complete read, [page preparation](../../tools/babyz/nursery_browser.py) passes the offset of the first counted list in `careAndPreferences` to [the care writer](../../web/babyz/care-fields.mjs). It uses the first baby's record even when a dependent follows.
+
+The nine bytes before the lists hold a four-byte countdown, a one-byte [dirty diaper flag](clothing.md#the-diaper) and a four-byte time (`PetzInfo::StreamOut`, `0x6013d8–0x601410`). The page changes only the flag, 0 or 1. The original draws a new countdown on load and sets both timers again for a dirty diaper (`0x58cbb2–0x58cbd5`, `0x590bb5–0x590c03`).
+
+The two counts locate the start of the 33 scalar bytes. The first four hold the load count and the next byte holds the [illness flag](illness.md#on-the-pages). Only 0 and 1 are recognized.
 
 The page changes signs only for seventeen nonzero signed sizes with corresponding paint numbers in ascending order. The smallest signed 32-bit integer cannot change sign in that width. If it occurs, the page leaves the whole list alone. Both checksums follow the new bytes. [Restore](storage.md#restore) checks the reconstructed copy byte for byte, including the unedited counts, paint numbers, load count, dependent records and portraits.
 

@@ -91,6 +91,14 @@ class SaveLayoutTests(unittest.TestCase):
         for invalid in (framed(data, portraits=1), framed(data[:-1], portraits=2), save[:-1], None):
             self.assertNotIn("data-spot-lists", storage_panel("Nursery", invalid))
 
+    def test_the_nursery_distinguishes_an_explicit_clean_diaper_from_no_override(self):
+        save = framed(body())
+        self.assertNotIn("data-diaper-status", storage_panel("Nursery", save))
+        for status in (0, 1):
+            panel = storage_panel("Nursery", save, diaper_status=status)
+            self.assertIn(f'data-diaper-status="{status}"', panel)
+            self.assertIn("data-spot-lists", panel)
+
     def test_two_ancestry_branches_and_a_dependent_end_before_the_first_babys_tail(self):
         node = bytes(16) + text(b"a") + text(b"") + text(b"bc") + bytes(13)
         leaf = node + b"\0\0"

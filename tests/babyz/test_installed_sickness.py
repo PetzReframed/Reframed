@@ -132,6 +132,21 @@ class InstalledSicknessTests(unittest.TestCase):
         self.assertEqual(self.read(IMAGE_BASE + name + 2, 7), b"calloc\0")
         self.assertEqual(sorted(self.naming(0x46f0) | self.naming(0x46f4) | self.naming(0x46f8)), NEGLECT)
 
+    def test_the_saved_dirty_byte_precedes_the_spot_lists_and_resets_the_timers_on_load(self):
+        self.same([
+            # PetzInfo::StreamOut writes a countdown, one dirty byte and the time, then the list of sizes.
+            (0x6013d8, "push", "4"), (0x6013dd, "add", "ecx, 0x95458"), (0x6013ed, "push", "1"),
+            (0x6013f2, "add", "edx, 0x9545c"), (0x6013fc, "call", "dword ptr [0x6c8308]"),
+            (0x601402, "push", "4"), (0x601407, "add", "eax, 0x95460"),
+            (0x601410, "call", "dword ptr [0x6c8308]"), (0x601419, "mov", "edx, dword ptr [ecx + 0x95468]"),
+            # After the illness draw, LoadBabyBiorhythms gives the saved flag to SetDiaperStatus.
+            (0x58c72c, "mov", "al, byte ptr [edx + 0x9545c]"), (0x58c743, "push", "0x19"),
+            (0x58c753, "call", "dword ptr [eax + 0x394]"), (0x58cbba, "mov", "cl, byte ptr [eax + 0x9545c]"),
+            (0x58cbd5, "call", "dword ptr [eax + 0x164]"),
+            (0x590bb5, "mov", "byte ptr [eax + 0x9545c], 1"), (0x590bbe, "call", "dword ptr [0x6c841c]"),
+            (0x590bdc, "mov", "dword ptr [ecx + 0x95460], eax"), (0x590bf2, "call", "0x4f9165"),
+            (0x590c03, "mov", "dword ptr [ecx + 0x95458], eax"), (0x590c33, "mov", "byte ptr [eax + 0x9545c], 0")])
+
     def test_the_save_keeps_signed_spot_sizes_paint_indices_and_the_illness_byte(self):
         self.same([
             # PetzInfo::StreamOut writes two counted lists, a four-byte load count, then the illness byte.
