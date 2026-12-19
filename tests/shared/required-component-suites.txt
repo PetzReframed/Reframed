@@ -46,6 +46,7 @@ tests/petz/browser-file-backup-codec.test.mjs
 tests/petz/browser-export-target.test.mjs
 tests/petz/native-startup-resources.test.mjs
 tests/petz/native-pet-save-recovery.test.mjs
+tests/petz/native-petz-family-tree.test.mjs
 tests/petz/browser-font-platform.test.mjs
 tests/petz/native-actor-deletion.test.mjs
 tests/petz/native-pet-registry-duplicate-original.test.mjs
