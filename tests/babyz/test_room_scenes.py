@@ -360,6 +360,24 @@ class RoomSceneTests(unittest.TestCase):
         imports = json.loads(re.search(r'<script type="importmap">(.*?)</script>', html)[1])["imports"]
         self.assertLessEqual({"babyz-module/babyz/butterflies.mjs", "babyz-module/babyz/bubbles.mjs"}, set(imports))
         self.assertIn(sentence, html)
+        # A room with an edge window has just one sill point. The Playroom's static window has no visitor.
+        for room, name, films, rect, sill in (
+            ("Family Room", "FAMILYROOM_WIND", FAMILY_ROOM, "-50,49,91,176", "43,176"),
+            ("Playroom", "PLAYROOM_WIND", {
+                "PLAYROOM_WIND": FAMILY_ROOM["FAMILYROOM_WIND"],
+                "PLAYROOM_STATIC_WINDOW": (("Static_Wind", (8, 0, 12, 4), 3),)}, "927,47,1075,192", "976,192"),
+        ):
+            with self.subTest(room=room):
+                backdrop = ROOMS[room].backdrop
+                self.room(room, films, {("BMP", backdrop): bitmap(16, 8, [bytes(16)] * 8), ("SRF", backdrop): surface})
+                html = page(room, f"{backdrop}.html")
+                self.assertEqual(html.count(' data-butterfly-layer=""'), 1)
+                layer = html.index(f'data-room="{room}" data-window="{rect}" data-sill="{sill}"')
+                self.assertLess(html.index('<img class="backdrop"'), layer)
+                self.assertLess(layer, html.index(f'data-nursery-window="{name}"'))
+                self.assertEqual(re.findall(r'<g data-butterfly-variety="(\d)" display="none">(.*?)</g>', html), models)
+                self.assertIn(sentence, html)
+                self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
         # The yard starts its visitors in the foreground without a window or sill. It uses both kinds of the
         # same butterfly and the same script.
         back_yard = page("Back Yard", "back-yard.html")

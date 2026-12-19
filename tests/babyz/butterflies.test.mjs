@@ -1,4 +1,4 @@
-// The butterflies in the Back Yard and at the Attic's window (web/babyz/butterflies.mjs, babyz/toys.md#the-flowers-and-the-butterflies):
+// The butterflies in the Back Yard and at windows (web/babyz/butterflies.mjs, babyz/toys.md#the-flowers-and-the-butterflies):
 // the room looks on every 14th update once 840 have passed since the page started, and sends for a butterfly with
 // its draws. A new butterfly starts on the window's edge, shows its first frame about its draw point and is kept
 // inside the window. It flutters with the wind toward its point on the sill, keeps still once its wait is spent, waits
@@ -18,13 +18,13 @@ const groups = () => [
 
 // A room under an injected clock, with a still wind. `pick` answers each draw from its range, 0 unless given. Each
 // butterfly's view keeps the frames it drew with their offsets.
-function room({pick = () => 0, width = 1024, height = 768, outdoors = false, sill = SILL} = {}) {
+function room({pick = () => 0, width = 1024, height = 768, outdoors = false, window = WINDOW, sill = SILL} = {}) {
   Object.assign(butterflyWind, {speed: 0, angle: 0, tick: 0});
   const timers = new Set(), asked = [], views = [], events = [];
   const state = {hidden: false, open: false, startled: false, perches: []};
   const clock = {setTimeout(fn, ms) { assert.equal(ms, 1000 / 14); timers.add(fn); return fn; }};
   const butterflies = flyButterflies({
-    width, height, window: outdoors ? null : WINDOW, sill: outdoors ? null : sill, hidden: () => state.hidden,
+    width, height, window: outdoors ? null : window, sill: outdoors ? null : sill, hidden: () => state.hidden,
     open: () => state.open, event: (event, sprite) => events.push([event, sprite, [...sprite.rect]]),
     startled: () => state.startled, perches: () => state.perches,
     draw(range) {
@@ -146,6 +146,32 @@ test("the open window lets a butterfly rest on its sill until the player shuts i
   state.open = false;
   assert.deepEqual(update(), [2, 2, 70, 2, 3]);
   assert.deepEqual([fly.resting, fly.frame.name, fly.wait, fly.pull], [null, "FlyA 0", 70, 0]);
+});
+
+test("Family Room and Playroom visitors can start off screen and land on the only sill", () => {
+  for (const [window, point, side] of [
+    [[-50, 49, 91, 176], [43, 176], 0],
+    [[927, 47, 1075, 192], [976, 192], 1],
+  ]) {
+    const draws = [0, 0, 0, 0, 0, 0, 0, 0, side, 0];
+    const {butterflies, state, run, update} = room({window, sill: [point], pick: () => draws.shift() ?? 0});
+    run(854);
+    const [fly] = butterflies;
+    const edge = side ? 1075 : -50;
+    assert.deepEqual(fly.rect, [edge, window[1], edge, window[1]]);
+    update();
+    assert.deepEqual(fly.aim, point);
+    // Place the flight frame exactly over the landing point, 15 pixels above it. Open, then shut this window.
+    const [x, y] = point;
+    fly.rect = [x - 15, y - 30, x + 15, y];
+    fly.queue = [fly.frame];
+    state.open = true;
+    update();
+    assert.deepEqual([fly.resting, fly.rect[3], fly.view.inFront], [0, y, true]);
+    state.open = false;
+    update();
+    assert.deepEqual([fly.resting, fly.point], [null, 0]);
+  }
 });
 
 test("a new aim or a distance over 15 stops a landing, and a nearby hand startles it on every fifth update", () => {

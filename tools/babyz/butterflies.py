@@ -1,4 +1,4 @@
-"""The butterflies at the Attic's window and in the Back Yard (babyz/toys.md#the-flowers-and-the-butterflies)."""
+"""Butterflies at openable windows and in the Back Yard (babyz/toys.md#the-flowers-and-the-butterflies)."""
 
 from pathlib import Path
 
@@ -8,10 +8,14 @@ from tools.babyz.nursery_browser import filmstrip_group
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.page_modules import BUTTERFLY_MODULE, module_script
 
-# The windows a butterfly comes to: the first rectangle of the WindowFrameAndSill record that the room's InitTempAlpo
-# appends to the Area's vector at offset 0x238, and the points of its sill (Attic RVA 0x1737-0x18aa,
-# babyz/rooms.md#props-built-on-entry). The Family Room's, the Kitchen's and the Playroom's records are not decoded.
-WINDOWS = {"Attic": ((395, 18, 631, 180), ((465, 176), (512, 176), (565, 176)))}
+# InitTempAlpo appends a WindowFrameAndSill record to Area +0x238 for the working window only. Keep its first
+# rectangle even where it extends beyond the screen. A visitor starts on either edge and aims for a point on the
+# sill (babyz/rooms.md#props-built-on-entry). The points are the same in both layouts.
+WINDOWS = {
+    "Attic": ((395, 18, 631, 180), ((465, 176), (512, 176), (565, 176))),  # RVA 0x1737-0x18aa
+    "Family Room": ((-50, 49, 91, 176), ((43, 176),)),  # RVA 0x2807-0x28f5
+    "Playroom": ((927, 47, 1075, 192), ((976, 192),)),  # RVA 0x16f7-0x1809
+}
 # Sprite_BFly_X1::InitToyResources loads \Art\Sprites\Toyz\Bowl_F1\BFly_O1.flm for kind 0 and BFly_Y1.flm for kind 1
 # (0x100013d0, strings at 0x1000b5e0 and 0x1000b608), the module's filmstrips BFLY_O1 and BFLY_Y1. The tables at
 # 0x1000b124 and 0x1000b11c name the flying and resting groups.

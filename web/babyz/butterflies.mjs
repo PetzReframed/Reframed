@@ -1,6 +1,6 @@
-// The butterflies at the Attic's window and in the Back Yard. DownloadArea::RunUpdate of Babyz.exe sends for them, and
+// Butterflies at windows and in the Back Yard. DownloadArea::RunUpdate of Babyz.exe sends for them, and
 // Sprite_BFly_X1 of Flowers.toy is their class (babyz/toys.md#the-flowers-and-the-butterflies). The room's butterfly
-// layer holds a model of each kind with its flying and resting frames. The Attic also names the window's rectangle
+// layer holds a model of each kind with its flying and resting frames. Indoor rooms also name the window's rectangle
 // and the points on its sill (tools/babyz/butterflies.py). The random walk, wrapped angle and smooth offset are the bubbles'
 // (web/babyz/bubbles.mjs). The copy of that module imported here also listens for Bubble Machines, and a page that
 // writes its own copy into itself has each machine blown by one of the two (bindBubbleMachines). Addresses below
@@ -66,7 +66,7 @@ export function flyButterflies(room, clock = globalThis) {
   // (0x10001464-0x100014a6). InitToyExtraCode takes a window of the room and one of its points (ChooseWindow,
   // 0x10002960), and puts the butterfly's draw point on the window's left or right edge at a height inside it
   // (0x100017ce-0x100018aa). That moves a draw rectangle of no size, as XSprite's constructor leaves it
-  // (VA 0x4f3640), because no frame has been shown yet. The Attic has just one window to choose from.
+  // (VA 0x4f3640), because no frame has been shown yet. Each prepared indoor room has one working window.
   function make() {
     const variety = draw(2), life = 1680 + draw(840), wait = 210 + draw(210), view = room.butterfly(variety);
     const queue = [...view.groups[draw(2)]];
@@ -232,7 +232,7 @@ export function flyButterflies(room, clock = globalThis) {
   // Each look chooses the next, 30 to 200 times 14 updates later (rand2, VA 0x4f9165). Then, five times in a hundred,
   // the room sends for a butterfly while fewer than 2 or 3 are in it, a number it draws each time
   // (0x689dd5-0x689f05). XDownload::DLLNew loads Flowers.toy for it (0x68a04c), and InitToy starts it in the room
-  // (0x68a07d). A room that sends for one is outdoors or has a window, as the Attic has.
+  // (0x68a07d). A room that sends for one is outdoors or has a window.
   function look() {
     if (tick % EVERY || next >= tick) return;
     next = tick + (30 + draw(171)) * EVERY;

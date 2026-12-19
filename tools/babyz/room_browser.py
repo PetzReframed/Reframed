@@ -60,7 +60,7 @@ CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or do
 # The Bubble Machine blows bubbles wherever it is, and a bubble pops under the pointer
 # (babyz/toys.md#the-bubble-machine).
 BUBBLE_INSTRUCTIONS = " The bubble machine blows bubbles. Move the pointer over a bubble to pop it."
-# Once in a while a butterfly comes to the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies).
+# Once in a while a butterfly comes to the room's window (babyz/toys.md#the-flowers-and-the-butterflies).
 BUTTERFLY_INSTRUCTIONS = (" Once in a while a butterfly comes to the window and flutters outside it."
                           " Open the window to let it land on the sill. It may even fly inside.")
 BUNNY_INSTRUCTIONS = (" A bunny may hop into the yard. Move the pointer close to it or bring the baby or the watering "
@@ -241,7 +241,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if mirror:
         mirror_layer, mirror_script = mirror_view(mirror["draws"][0][1][0], width, height)
         record_scripts += mirror_script
-    # Butterflies visit the Attic's window and the Back Yard (babyz/toys.md#the-flowers-and-the-butterflies).
+    # Butterflies visit the working windows and the Back Yard (babyz/toys.md#the-flowers-and-the-butterflies).
     butterfly_layer, butterfly_script = butterfly_view(game_dir, room, colors, width, height)
     record_scripts += butterfly_script
     # Sprite_Window draws both frames at the open frame's top-left (VA 0x67820a). The Playroom's static window

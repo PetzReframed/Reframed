@@ -1,5 +1,5 @@
 """Compare the prepared Attic, Back Yard, Clothes Closet, Family Room and Playroom with a supplied Babyz installation
-(babyz/rooms.md), the butterflies at the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies) and the Back
+(babyz/rooms.md), the butterflies at their windows (babyz/toys.md#the-flowers-and-the-butterflies) and the Back
 Yard's outdoor recordings (babyz/rooms.md#the-outdoor-recordings)."""
 
 from hashlib import sha256
@@ -270,7 +270,7 @@ LAYERS = {
 # Where the baby enters, x 487 to 537: each room's horizon there.
 ENTRY_FLOORS = {"Attic": {408, 416, 424}, "Back Yard": {304}, "Clothes Closet": {360}, "Family Room": {368},
                 "Playroom": {336, 344}}
-# The butterflies at the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies). Flowers.toy, by virtual
+# The butterflies at the windows (babyz/toys.md#the-flowers-and-the-butterflies). Flowers.toy, by virtual
 # address at its image base 0x10000000.
 FLOWERS_CODE = (
     # GetSprite builds the bowl, Sprite_Bowl_F1, for sprite 0 and a butterfly, Sprite_BFly_X1, for sprite 1: its jump
@@ -864,6 +864,32 @@ class InstalledRoomSceneTests(unittest.TestCase):
         self.assertEqual(len(clear), 21609)
         self.assertEqual((min(x for x, _ in clear), max(x for x, _ in clear), min(y for _, y in clear),
                           max(y for _, y in clear)), (435, 588, 21, 172))
+
+    def test_family_room_and_playroom_butterfly_windows(self):
+        # InitTempAlpo uses the first rectangle even across a screen edge and a single sill point at its bottom.
+        # Each window at +0xa50 gets the index of the record just appended, count at +0x23c minus one.
+        for room, name, init, table, edges, point, store, load, assign in (
+            ("Family Room", FAMILY, 0x1cb0, 0x5fd0, (0x2836, 0x2808, 0x283e, 0x281c), 0x2857,
+             (0x288b, "89388dbe38020000895804"), 0x28dd, (0x28ef, "486844470000898108450000")),
+            ("Playroom", PLAYROOM, 0x1330, 0x36e8, (0x1735, 0x16f8, 0x173d, 0x16fd), 0x1752,
+             (0x1789, "8b442414892f8947048b8e3c0200008dbe38020000"), 0x17f1, (0x1803, "486894450000898208450000")),
+        ):
+            with self.subTest(room=room):
+                area = self.module(name)
+                base = area.OPTIONAL_HEADER.ImageBase
+                imports = self.imports(name)
+                for target, operation, method in (
+                    (init, b"\xff\x15" if name == FAMILY else b"\xff\x25", "?RealInitArea@DownloadArea@@UAEXXZ"),
+                    (area.get_dword_at_rva(table + 8) - base, b"\xff\x25", "?RunUpdate@DownloadArea@@UAEXXZ"),
+                    (area.get_dword_at_rva(table + 0x40) - base, b"\xff\x25", "?GetIsIndoor@Area@@UBE_NXZ"),
+                ):
+                    self.assertEqual(area.get_data(target, 2), operation)
+                    self.assertEqual(imports[area.get_dword_at_rva(target + 2)], method)
+                for target, expected in (store, (load, "8b863c0200008b" + ("8e" if name == FAMILY else "96") + "500a0000"),
+                                         assign):
+                    self.assertEqual(area.get_data(target, len(expected) // 2).hex(), expected)
+                rect = tuple(struct.unpack("<i", area.get_data(address, 4))[0] for address in edges)
+                self.assertEqual(BUTTERFLY_WINDOWS[room], (rect, ((area.get_dword_at_rva(point), rect[3]),)))
 
     def test_butterfly_filmstrips(self):
         flowers = PeFile(GAME / FLOWERS)

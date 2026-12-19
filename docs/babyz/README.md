@@ -95,7 +95,7 @@ The room tools draw the Attic, Back Yard, Clothes Closet, Family Room or Playroo
 
 `--room` takes `Attic`, `Back Yard`, `Clothes Closet`, `Family Room` or `Playroom`. Add `--smaller-layout` to any of them for the first fill of a window 1000 pixels wide or less, or 680 high or less, and `--saved-baby "path/to/adopted.baby"` to the page commands to name and draw that baby. Every room page prepared from one save keeps the same baby in the browser, in the room it was last opened in. The rules behind the drawing, and what the prepared rooms leave out, are described in [Prepared rooms](rooms.md#prepared-rooms).
 
-Press the Attic window, the Family Room window or the right window in the Playroom to open or close it. Each keeps its setting when you reload. An occasional butterfly can land on the open Attic sill and fly inside. Try setting out the bowl of flowers from the storage closet to give it a place to rest. In the Back Yard a passing butterfly can fly in from any edge and land on a toy.
+Press the Attic window, the Family Room window or the right window in the Playroom to open or close it. Each keeps its setting when you reload. An occasional butterfly can land on any of these open sills and fly inside. Try setting out the bowl of flowers from the Attic storage closet to give it a place to rest. In the Back Yard a passing butterfly can fly in from any edge and land on a toy.
 
 To start with [saved toys](rooms.md#saved-room-records), give `room_browser` the matching room file. For example, use `--room Playroom --toy-placements "<Babyz installation>/Resource/Keys/Host Playroom's AlpoInfo.lkv"`. Each saved copy has its own place. The closets still give you fresh toys.
 
