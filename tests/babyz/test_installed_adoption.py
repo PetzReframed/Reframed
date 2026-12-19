@@ -1,0 +1,79 @@
+"""Compare appearance selection and overrides with a supplied Babyz installation.
+
+Only Babyz.exe, baby.dat and the 16 appearance resources and master in BabyzRez.dll are read.
+"""
+import os
+from pathlib import Path
+import struct
+import unittest
+
+from server.petz.assets import PeFile, numbers
+from tools.babyz.adoption import ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance
+
+GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
+EXE_CODE = (
+    # Read the alphabet and code, including the LNZ, outfit, fatness, twins, version and check value.
+    (0x4f9771, "0fbe912c917800"), (0x4f9780, "8b45fc83e801"), (0x4f9f17, "8b550c83c2045268c8917800"),
+    (0x4f9f3f, "8b550c8902"), (0x4f9f50, "8b4d0c894108"), (0x4f9fbc, "6bc00a8b4d0c894118"),
+    (0x4f9feb, "83e0018b550c88421c"), (0x4fa000, "d1f883f8017407"),
+    (0x4fa1b6, "b929000000f7f18955e8837de40c75148b55e83b55dc750c"),
+    # InitBabySprite reads LoadInfo+0x430, selects the LNZ and passes its seed through +0x46bc.
+    # LoadLinezFileStuff uses that seed or the adopted baby's +0x54. CreateBaby writes brain value 2.
+    (0x582695, "8b4d0881c13004000051e8f577f7ff83c4088b55d452e8c07cf7ff"),
+    (0x583f3e, "8b55d88991bc4600008b45b050"), (0x58bd75, "8b82bc460000"),
+    (0x58bd96, "8b5154"), (0x58bdc7, "e803cf0500"),
+    (0x610247, "8b8560ffffff50b9020000006bc92c"), (0x610290, "8b8560ffffff898284540900"),
+    # A zero seed draws a replacement. Fill the letter table backwards using seed+1, then reset
+    # to the seed for each file. Each choice uses rand() >> 2 and remainder plus one.
+    (0x4bc279, "837d0c00775aff152c846c00"), (0x46036c, "8b4d0c83c10151ff1578846c0083c404ba1a000000"),
+    (0x460389, "8b45fc83e8018945fc837dfc007c18"), (0x460398, "ff152c846c00c1f8028b4dfc8b55f889848a08010000"),
+    (0x45fe85, "8b8804010000894dd08b55d052ff1578846c00"), (0x45fcf3, "83e8618945f88b45f88b4d9c8b948108010000"),
+    (0x45fd32, "ff152c846c00c1f8028945dc"), (0x45fe67, "8b45fc99f77d0c8bc283c001"),
+    # Fills of base and added balls, size and outline tables and the two direct stores in DoGenOverride.
+    (0x4be688, "89948160d80100"), (0x4be6f3, "898c1084760200"),
+    (0x4be79a, "81c124000300518b551452681c3f78008b8d18f5ffffe8de310000"),
+    (0x4be812, "81c188ec0100518b55145268443f78008b8d18f5ffffe866310000"),
+    (0x4c1b4e, "891481"), (0x4c1b80, "8b4df08908"), (0x4c44e7, "8b450883c024"), (0x4c4507, "8b450883c014"),
+)
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare adoption appearances.")
+class InstalledAdoptionTests(unittest.TestCase):
+    def test_code_reader_seed_and_override_instructions(self):
+        exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
+
+        def read(va, size):
+            start = exe.rva_offset(va - 0x400000, size)
+            return exe.data[start:start + size]
+
+        for va, expected in EXE_CODE:
+            with self.subTest(address=hex(va)):
+                self.assertEqual(read(va, len(expected) // 2).hex(), expected)
+        self.assertEqual(read(0x78912c, 59).decode("ascii"), ALPHABET)
+        self.assertEqual(read(0x7891c8, 28), b"%d-%c%c%c%c-%c%c%c%c-%c%c%c\0")
+        # Each case loads its own path with MOV EAX, immediate.
+        for label, branch in zip(APPEARANCES, struct.unpack("<16I", read(0x4fa400, 64)), strict=True):
+            self.assertEqual(read(branch, 1), b"\xb8")
+            pointer, = struct.unpack("<I", read(branch + 1, 4))
+            self.assertEqual(read(pointer, 24).split(b"\0")[0], f"\\ptzfiles\\baby\\{label.lower()}.lnz".encode("ascii"))
+
+    def test_each_appearance_in_the_installed_order_resolves_its_own_and_master_rows(self):
+        game = Path(GAME_DIR)
+        lines = (game / "baby.dat").read_text(encoding="cp1252").splitlines()
+        self.assertEqual(lines[0], "[Linez Files]")
+        self.assertEqual(tuple(row.split(".", 1)[0].upper() for row in lines[1:17]), APPEARANCES)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        for name in APPEARANCES:
+            with self.subTest(appearance=name):
+                appearance = adoption_appearance(module, AdoptionCode(name, 1, (), 50, False))
+                self.assertEqual(len(appearance["ballz info"]), 120)
+                self.assertGreaterEqual(len(appearance["add ball"]), 12)
+                # BABYMASTER restarts the seed. Its first draw is 41 >> 2, hence branch 2 of 3.
+                self.assertEqual(numbers(appearance["project ball"][-1]), [4, 63, 96])
+                if name == "AB":
+                    # AB has a fixed color override on balls 0 and 130. Its fifth and eighth unlabeled
+                    # draws (19169 and 29358 before shifting) select brow branch 5 and iris branch 2.
+                    self.assertEqual(numbers(appearance["ballz info"][0])[0], 43)
+                    self.assertEqual(numbers(appearance["add ball"][10])[4], 43)
+                    self.assertEqual(numbers(appearance["ballz info"][37])[5], 2)
+                    self.assertEqual(numbers(appearance["ballz info"][68])[1], 12)
