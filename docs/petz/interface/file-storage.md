@@ -1335,5 +1335,7 @@ among them), game settings, room contents and Case toys. **Debug > Reset game** 
 
 ## Bugs
 
+- [A replacement could be deleted instead of the archived file](bugs/port/recycle-bin-file-replacement.md) (port)
+
 - [Pig and bunny exports for the original games](bugs/port/pig-bunny-exports.md) (port)
 - [Go To after deleting a playscene stopped the game](bugs/port/go-to-after-deleting-a-playscene-stopped-the-game.md) (port): The window place that the deleted room empties was not kept.

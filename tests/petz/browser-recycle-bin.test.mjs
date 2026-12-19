@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {LocalFileError} from '../../web/shared/browser-local-files-core.js';
 import {createRecycleBin,resumeRecycleBin} from '../../web/petz/browser-recycle-bin.js';
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
 import {openBrowserLocalFilesStore,localFileKey} from '../../web/petz/browser-local-files-store.js';
@@ -84,4 +85,74 @@ test('File Manager keeps the source on quota failure and restores the original b
  assert.deepEqual(view.names(),[]);
  assert.equal(db.data.bytes.size,0);
  panel.close();
+});
+
+async function deletionFixture(t){
+ const {add}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
+ const db=memoryIndexedDB(),bin=createRecycleBin('files',memoryIndexedDB());
+ const store=await openBrowserLocalFilesStore({...db,keeper:{pack:async()=>null}});
+ const folder='songz',name='Tone.wav',key=localFileKey(folder,name);
+ const put=bytes=>store.put({folder,name,bytes,stat:{ctime:1,mtime:1},replace:true});
+ await put(wav());
+ const panel=createBrowserLocalFilesPanel({container,bin,openStore:async()=>store,running:()=>false});
+ await panel.open({folder});
+ t.after(()=>panel.close());
+ async function remove(){
+  view.row(name).click();view.button('Delete').click();
+  view.question().buttons[0].click();await localFilesIdle(view);
+ }
+ return {view,db,bin,store,key,name,put,remove};
+}
+
+test('a replacement during the Recycle Bin write survives the original deletion request',async t=>{
+ const {view,bin,store,key,put,remove}=await deletionFixture(t);
+ const newer=wav({hertz:880}),add=bin.add;
+ bin.add=async(...args)=>{const item=await add(...args);await put(newer);return item;};
+ await remove();
+ assert.equal(view.status().dataset.code,'file-changed');
+ assert.deepEqual((await store.read(key)).bytes,newer);
+ assert.deepEqual(await bin.list(),[]);
+});
+
+test('a late storage failure after deletion leaves a recoverable copy',async t=>{
+ const {view,store,bin,key,remove}=await deletionFixture(t);
+ const original=store.remove;
+ store.remove=async(...args)=>{await original(...args);throw new LocalFileError('store');};
+ await remove();
+ assert.equal(view.status().dataset.code,'store');
+ assert.equal(await store.read(key),null);
+ const [copy]=await bin.list();
+ await bin.restore(copy.id,bytes=>assert.deepEqual(bytes,wav()));
+});
+
+test('a damaged file needs separate confirmation for permanent deletion',async t=>{
+ const {view,db,bin,store,key,name,remove}=await deletionFixture(t);
+ db.data.bytes.set(key,new Blob([Uint8Array.of(1)]));
+ await remove();
+ assert.match(view.question().text,/Delete it permanently.*cannot be undone/);
+ view.question().buttons[0].click();
+ assert.deepEqual(view.names(),[name]);
+ assert.ok(db.data.bytes.has(key));
+ await remove();
+ view.question().buttons[1].click();await localFilesIdle(view);
+ assert.equal(await store.read(key),null);
+ assert.deepEqual(view.names(),[]);
+ assert.deepEqual(await bin.list(),[]);
+});
+
+test('a storage error never authorizes permanent deletion, even after a failed integrity check',async t=>{
+ const {view,db,store,key,remove}=await deletionFixture(t);
+ const read=store.read,fail=async()=>{throw new LocalFileError('store','codec');};
+ store.read=fail;
+ await remove();
+ assert.equal(view.question(),null);
+ assert.equal(view.status().dataset.code,'store');
+ assert.ok(await read(key));
+ store.read=read;
+ db.data.bytes.set(key,new Blob([Uint8Array.of(1)]));
+ await remove();
+ store.read=fail;
+ view.question().buttons[1].click();await localFilesIdle(view);
+ assert.equal(view.status().dataset.code,'store');
+ assert.ok(db.data.bytes.has(key));
 });

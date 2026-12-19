@@ -63,7 +63,8 @@
 //     or pushes {found, key, mine, game} to conflicts; a throw is the file's refusal. keep(found, replace): stores a
 //     conflict the player answered Replace to. replaceQuestion(question): its text (default: the two sentences).
 //   - askDelete(): true when the game asks (or refuses) by itself; deleteQuestion(question): the text; remove(question):
-//     deletes, answering the status text. rename(entry, typed, folder), read(entry): likewise ({name, bytes, done: the
+//     deletes and returns status text, or returns {confirm} for a separate permanent deletion question.
+//     rename(entry, typed, folder), read(entry): likewise ({name, bytes, done: the
 //     game's own sentence for the finished download, or none}).
 //   - opened(folder): the row chosen when a folder is opened (default none); pending(): changes wait for a reload;
 //     usage(): the usage line.
@@ -588,7 +589,14 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    const q=p.question;if(!q||p.busy)return;p.question=null;
    if(q.kind==='delete'){if(!yes){render();focusList();return;}
     if(q.entry.directory){folderChange(f=>f.remove(q.entry.directory));return;}
-    void run(async()=>hooks.remove(q),f=>f.removeFile(fileKey(q.entry))).then(()=>{if(alive())focusList();});return;}
+    let confirm;
+    void run(async()=>{
+     const result=await hooks.remove(q);
+     if(result?.confirm)confirm=result.confirm;
+     else return result;
+    },f=>{if(confirm)p.question=confirm;else f.removeFile(fileKey(q.entry));}).then(()=>{
+     if(alive()){if(p.question)ask(p.question);else focusList();}
+    });return;}
    void run(async()=>{for(const c of q.conflicts){if(!yes){result('skipped',c.found.name,t('localFiles.result.skipped',{name:c.found.name}),{code:'skipped'});continue;}
     try{await hooks.keep(c.found,true);}catch(reason){result('refused',c.found.name,t('localFiles.result.refused',{name:c.found.name,reason:refusal(reason,t)}),{code:typeof reason?.code==='string'?reason.code:'other'});}}return'';}).then(()=>{if(alive())focusList();});
   }
@@ -740,7 +748,9 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    for(let i=controls.length-1;i>=0;i--)if(!controls[i].element.isConnected&&controls[i].question)controls.splice(i,1);
    if(q){
     const offer=(label,yes)=>{const b=button(label,async()=>answer(yes));controls.at(-1).question=true;questionButtons.append(b);return b;};
-    if(q.kind==='delete'){questionText.textContent=q.entry.directory?t('localFiles.explorer.deleteFolder',{name:q.entry.name}):hooks.deleteQuestion?.(q)??t('localFiles.confirm.delete',{name:q.entry.name});offer(t('localFiles.action.delete'),true);offer(t('localFiles.action.cancel'),false);}
+    if(q.kind==='delete'){questionText.textContent=q.entry.directory?t('localFiles.explorer.deleteFolder',{name:q.entry.name}):hooks.deleteQuestion?.(q)??t('localFiles.confirm.delete',{name:q.entry.name});if(q.permanent){offer(t('localFiles.action.cancel'),false);offer(t('localFiles.action.deletePermanently'),true);}
+     else{offer(t('localFiles.action.delete'),true);offer(t('localFiles.action.cancel'),false);}
+    }
     else{const theirs=q.conflicts.filter(c=>c.game&&!c.mine).map(c=>c.found.name),mine=q.conflicts.filter(c=>c.mine||!c.game).map(c=>c.found.name);questionText.textContent=hooks.replaceQuestion?.(q)??[theirs.length?t('localFiles.confirm.replaceOriginal',{names:i18n.list(theirs)}):'',mine.length?t('localFiles.confirm.replaceOwn',{names:i18n.list(mine)}):''].filter(Boolean).join('\n');offer(t('localFiles.action.replace'),true);offer(t('localFiles.action.skip'),false);}
     question.dataset.kind=q.kind;
    }

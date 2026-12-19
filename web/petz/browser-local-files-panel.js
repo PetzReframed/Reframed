@@ -98,7 +98,7 @@ function reopenedPlace(value){
  return{...(typeof value.subfolder==='string'&&value.subfolder.length<=128?{subfolder:value.subfolder}:{}),folder:localFileFolder(value.folder)||[VOICE,EDITOR,RECYCLE,'breeds'].includes(value.folder)?value.folder:LOCAL_FILE_FOLDERS[0].id,chosen:typeof value.chosen==='string'&&value.chosen.length<=600?value.chosen:null,list:number(value.list),folders:number(value.folders),results};
 }
 // The codes with a sentence of their own (localFiles.refused.<code>); any other code reads as "could not be stored".
-export const BROWSER_LOCAL_FILE_REFUSALS=new Set(['folder-count','folder-quota','sound-size','sound-list','sound-list-name','sound-list-root','sound-list-count','sound-list-duplicate','sound-list-size','too-large','empty','unreadable','skin-size','skin-format','texture-format','png-unreadable','wave-damaged','wave-compressed','wave-channels','wave-bits','wave-rate','wave-empty','wave-long','wave-large','item','item-id','playscene-unsupported','playscene-damaged','playscene-picture','playscene-sound','scene-original','scene-current','scene-editing','scene-toys','busy','game-unavailable','pet','program','archive','mod-pack','unknown','exists','original-name','missing','store-count','store-quota','store-count-over','store-over','browser-quota','store','skin-refused','skin-not-allowed','switch-not-allowed','pigs-not-allowed','off-pig-pet','off-bunny-pet','off-scene-current','off-scene-editing','off-scene-toys','off-toy-out','off-clothes-worn','off-breed-pet','off-breed-last','off-other','breed-tools','pet-damaged','pet-unknown','pet-exists','pet-adopted','pet-store','pet-waiting','pet-not-loaded','pet-window','pet-newborn','pet-mother','pet-put-away','pet-delete-failed','pet-action-not-allowed','pet-delete-not-allowed','import-not-allowed','dogz-companion','dogz-one','petz4-kind','petz4-breed','petz4-dressed','petz4-litter','petz4-newborn','petz4-unreadable','petz5-hosted']);
+export const BROWSER_LOCAL_FILE_REFUSALS=new Set(['folder-count','folder-quota','sound-size','sound-list','sound-list-name','sound-list-root','sound-list-count','sound-list-duplicate','sound-list-size','too-large','empty','unreadable','skin-size','skin-format','texture-format','png-unreadable','wave-damaged','wave-compressed','wave-channels','wave-bits','wave-rate','wave-empty','wave-long','wave-large','item','item-id','playscene-unsupported','playscene-damaged','playscene-picture','playscene-sound','scene-original','scene-current','scene-editing','scene-toys','busy','game-unavailable','pet','program','archive','mod-pack','unknown','exists','file-changed','original-name','missing','store-count','store-quota','store-count-over','store-over','browser-quota','store','skin-refused','skin-not-allowed','switch-not-allowed','pigs-not-allowed','off-pig-pet','off-bunny-pet','off-scene-current','off-scene-editing','off-scene-toys','off-toy-out','off-clothes-worn','off-breed-pet','off-breed-last','off-other','breed-tools','pet-damaged','pet-unknown','pet-exists','pet-adopted','pet-store','pet-waiting','pet-not-loaded','pet-window','pet-newborn','pet-mother','pet-put-away','pet-delete-failed','pet-action-not-allowed','pet-delete-not-allowed','import-not-allowed','dogz-companion','dogz-one','petz4-kind','petz4-breed','petz4-dressed','petz4-litter','petz4-newborn','petz4-unreadable','petz5-hosted']);
 // The sentence for a refusal. Its code travels beside it for the checks (data-code).
 export function browserLocalFileRefusal(error,t){
  const code=error instanceof LocalFileError||typeof error?.code==='string'?error.code:'other',detail=String(error?.detail??'').slice(0,80);
@@ -495,15 +495,15 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   async function sync(folder,name,previousName){if(!localFileFolder(folder)?.live)return false;try{return(await game()?.sync({folder,name,...(previousName?{previousName}:{})}))?.applied===true;}catch(reason){try{onError(reason);}catch{}return false;}}
   // The worker reads the stored file at its next safe boundary. If that
   // boundary is busy, keep the previous item available for another try.
-  async function changeFile(folder,name,write=null){
+  async function changeFile(folder,name,write=null,source=null){
    const key=localFileKey(folder,name),liveItem=localFileFolder(folder)?.item&&game()?.sync;
-   let previous;
-   if(liveItem&&(!write||write.replace)){
+   let previous=source?.bytes?source:null;
+   if(liveItem&&write?.replace){
     try{previous=await p.store.read(key);}
-    catch(error){if(error.code!=='stored')throw error;} // A damaged file can still be removed.
+    catch(error){if(error.code!=='stored')throw error;} // A damaged file can still be replaced.
    }
    if(write)await p.store.put({folder,name,...write});
-   else await p.store.remove(key);
+   else await p.store.remove(key,source.id);
    const ready=await sync(folder,name);
    if(!ready&&liveItem){
     if(previous)await p.store.put({...previous,replace:Boolean(write)});
@@ -624,13 +624,37 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    const folder=p.folder,{entry}=q;
    if(folder===VOICE)return removeFile(q);
    const name=entry.file??entry.name,subfolder=tree.category(folder).folder(entry.editor?.id??name);
-   const data=folder===EDITOR?await editor.read(entry.editor):
-    petsFolder(folder)?(await petFile(entry)).bytes:
-    external(folder)?(await scene('read',{name})).bytes:(await p.store.read(entry.key))?.bytes;
+   let data,source;
+   if(folder===EDITOR)data=await editor.read(entry.editor);
+   else if(petsFolder(folder))data=(await petFile(entry)).bytes;
+   else if(external(folder))data=(await scene('read',{name})).bytes;
+   else{
+    const expectedId=q.expectedId??p.rows.find(row=>row.key===entry.key)?.id;
+    if(!expectedId)throw new LocalFileError('missing');
+    try{source=await p.store.read(entry.key);}
+    catch(error){
+     // Only a failed integrity check permits a separate permanent deletion.
+     // Retry the read on confirmation in case the file has been repaired.
+     if(!(error instanceof LocalFileError)||error.code!=='stored'||!['checksum','size'].includes(error.detail))throw error;
+     if(!q.permanent)return {confirm:{...q,permanent:true,expectedId}};
+     return removeFile(q,{id:expectedId});
+    }
+    if(!source)throw new LocalFileError('missing');
+    if(source.id!==expectedId)throw new LocalFileError('file-changed');
+    data=source.bytes;
+   }
    if(!data)throw new LocalFileError('missing');
    const item=await bin.add({folder,name,subfolder,size:entry.size},data);
-   try{return await removeFile(q);}
-   catch(error){await bin.erase(item.id);throw error;}
+   try{return await removeFile(q,source);}
+   catch(error){
+    // A failed desktop sync or live-item rollback can leave the file gone.
+    // Keep its backup unless the original is still readable or deletion was refused as stale.
+    if(source&&error?.code!=='file-changed'){
+     const current=await p.store.read(entry.key).catch(()=>null);
+     if(current?.id!==source.id)throw error;
+    }
+    await bin.erase(item.id);throw error;
+   }
   }
   function recover({id,folder,name,subfolder}){
    return run(async()=>{
@@ -659,7 +683,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     if(subfolder&&category.list().some(item=>item.id===subfolder))category.assign(name,subfolder);
    });
   }
-  async function removeFile(q){
+  async function removeFile(q,source){
    if(p.folder===EDITOR){
     if(!q.entry.editor||q.entry.editor.installed)throw new LocalFileError('readonly');
     await editor.remove(q.entry.editor);p.chosen=null;return t('localFiles.done.deleted',{name:q.entry.name});
@@ -673,7 +697,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     const made=await game().switch({ask:true,untick:{folder:p.folder,name:q.entry.name}});
     if(!made?.ok)throw new LocalFileError(made?.code==='busy'?'busy':'off-'+(made?.code??'other'),q.entry.name);
    }
-   await changeFile(p.folder,q.entry.name);await carry(p.folder,q.entry.name);p.chosen=null;return t(q.entry.status==='replaced'?'localFiles.done.deletedRestored':'localFiles.done.deleted',{name:q.entry.name});
+   await changeFile(p.folder,q.entry.name,null,source);await carry(p.folder,q.entry.name);p.chosen=null;return t(q.entry.status==='replaced'?'localFiles.done.deletedRestored':'localFiles.done.deleted',{name:q.entry.name});
   }
   async function rename(entry,typed,folder){
    const kind=localFileFolder(folder).accepts,ending=LOCAL_FILE_KINDS[kind].extension;
@@ -833,7 +857,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    if(!entry.key){message(t(entry.status==='mod'?'localFiles.readonlyMod':entry.status==='worn'?'localFiles.readonlyWorn':entry.status==='host'?'localFiles.readonlyHost':external(p.folder)?'localFiles.readonlyScene':'localFiles.readonly'));return true;}
    return false;
   }
-  const deleteQuestion=q=>p.folder===EDITOR?t('localFiles.confirm.deleteDraft',{name:q.entry.name}):p.folder===VOICE?t(voiceEngine.on()?'localFiles.confirm.deleteVoiceOn':'localFiles.confirm.deleteVoice',{size:size(q.entry.size)}):t(q.entry.status==='returned'?'localFiles.confirm.deleteReturned':petsFolder(p.folder)?'localFiles.confirm.deletePet':q.pets?'localFiles.confirm.deleteBreedPets':external(p.folder)?'localFiles.confirm.deleteScene':q.entry.status==='replaced'?'localFiles.confirm.deleteReplaced':'localFiles.confirm.recycle',{name:q.entry.name});
+  const deleteQuestion=q=>q.permanent?t('localFiles.confirm.deleteDamaged',{name:q.entry.name}):p.folder===EDITOR?t('localFiles.confirm.deleteDraft',{name:q.entry.name}):p.folder===VOICE?t(voiceEngine.on()?'localFiles.confirm.deleteVoiceOn':'localFiles.confirm.deleteVoice',{size:size(q.entry.size)}):t(q.entry.status==='returned'?'localFiles.confirm.deleteReturned':petsFolder(p.folder)?'localFiles.confirm.deletePet':q.pets?'localFiles.confirm.deleteBreedPets':external(p.folder)?'localFiles.confirm.deleteScene':q.entry.status==='replaced'?'localFiles.confirm.deleteReplaced':'localFiles.confirm.recycle',{name:q.entry.name});
   function usage(){
    if(p.folder===EDITOR&&editorFailed)return t('localFiles.editor.failedList');
    if(p.folder===EDITOR&&!editor.allowed())return t('localFiles.editor.start');

@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "File Manager leaves a newer file alone if it changes while moving to the Recycle Bin. If a damaged upload cannot be copied, you can cancel or confirm permanent deletion separately."
+    },
+    {
       "type": "add",
       "message": "Right-click the Paint Can or Coal Bag and choose Custom Color... to use the Toy Case color picker. Preview the closest Petz 4 and Petz 5 shade beside your color. Pet exports use that shade automatically. Reframed backups keep your exact colors."
     },
