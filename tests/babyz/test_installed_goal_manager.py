@@ -309,6 +309,27 @@ class InstalledGoalManagerTests(unittest.TestCase):
         for address, expected in POOP_CODE:
             self.assertEqual(self.at(address), [expected], hex(address))
 
+    def test_the_poop_plan_requests_a_sound_before_refusing_an_offered_sprite(self):
+        # A null offer skips to 360. Otherwise step 4 draws PickFrom4(6, 13, 13, 8), requests the
+        # sound with drama variable 1 and calls PlayScript3 with action 347.
+        self.assertEqual(self.at(0x5729ce, 0x5729e7, 0x5729e9, 0x5729eb, 0x5729ed, 0x5729ef, 0x5729f1),
+                         [("mov", "ecx, dword ptr [eax + 0x5430]"), ("je", "0x572a45"), ("push", "1"),
+                          ("push", "8"), ("push", "0xd"), ("push", "0xd"), ("push", "6")])
+        self.assertEqual(self.at(0x5729f3, 0x572a04, 0x572a30, 0x572a3d, 0x572a43, 0x572a6b),
+                         [("call", "0x4f8fdc"), ("call", "dword ptr [edx + 0x5b8]"), ("push", "0x15b"),
+                          ("call", "dword ptr [edx + 0x814]"), ("jmp", "0x572a7e"), ("push", "0x168")])
+        self.assertEqual(self.at(0x4f8fe6, 0x4f8fe9), [("sar", "eax, 2"), ("and", "eax, 0x80000003")])
+        self.assertEqual(struct.unpack("<4I", self.read(0x4f9023, 16)), (0x4f9008, 0x4f900d, 0x4f9012, 0x4f9017))
+        # RunUpdate handles the voice first. RequestBabyVocalization maps sound types to actions 108, 361, 109.
+        self.assertEqual(self.at(0x5880d4, 0x5881a7),
+                         [("call", "dword ptr [edx + 0x59c]"), ("call", "dword ptr [edx + 0x14]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x5b8), 0x434d05)
+        self.assertEqual([self.slot(0x434ee4, 4 * (kind - 1)) for kind in (6, 13, 8)],
+                         [0x434db1, 0x434e4d, 0x434ddf])
+        self.assertEqual(self.at(0x434db4, 0x434e50, 0x434de2),
+                         [("mov", "dword ptr [eax + 0x7518], 0x6c"), ("mov", "dword ptr [eax + 0x7518], 0x169"),
+                          ("mov", "dword ptr [edx + 0x7518], 0x6d")])
+
     def test_the_poop_s_metascripts_groups_sounds_and_layered_actions(self):
         game = Path(GAME_DIR)
         module = PeFile(game / "Resource/BabyzRez.dll")

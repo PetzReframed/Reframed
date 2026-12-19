@@ -2692,6 +2692,36 @@ test("past the plan's first 3 seconds the poop dirties the diaper and plays meta
   assert.deepEqual(baby.words, []);
 });
 
+test("plan 28 refuses a toy offered before its first action and checks the hand again on its next pass", () => {
+  for (const [word, sound] of [[0, 108], [4, 361], [8, 361], [12, 109]]) {
+    const state = poopState({status: 0, time: 0, countdown: 1, block: 0});
+    const baby = idleBaby({voice: true, poop: true, cry: true, entry: "24,24", sit: 50, state, words: [0, 0, 0, 4]});
+    for (const node of Object.values(baby.nodes)) if (node.dataset?.hitBalls) node.dataset.headBall = "0,-10";
+    baby.nodes.ball = movableToy(500, 320);
+    baby.entered();
+    // The hand comes near for the seventh-update check at 49. The countdown then draws the poop at 50.
+    baby.updates(48);
+    baby.handTakes("ball");
+    baby.update();
+    // The refusal's first script plays action 280, variant 2, behind the transition into state 3.
+    baby.words.push(1804, word, 0, 8);
+    assert.deepEqual(baby.update(), ["reach-24-3-0"]);
+    assert.deepEqual(baby.resumes(), ["poop"]);
+    assert.equal(state.voice.token, sound);
+    assert.deepEqual(baby.voices(), ["23a"]);
+    // Action 108 alone has two authored voice scripts. The others need only the two talk-wait draws.
+    baby.words.push(...(sound === 108 ? [0] : []), 0, 0);
+    assert.deepEqual(baby.update(), ["cry-280-2-0"]);
+    assert.equal(state.voice.token, -1);
+    baby.handTakes("");
+    // Step 6 repeats step 4. With the offer gone the ordinary action 360 returns to sitting.
+    baby.words.push(12, 0, 0);
+    assert.deepEqual(baby.update(), ["planner-0"]);
+    assert.deepEqual(baby.voices(), [sound + "a"]);
+    assert.deepEqual([baby.words, baby.diapers(), baby.resumes()], [[], [], ["poop"]]);
+  }
+});
+
 test("a toy held before the face of a baby that poops is never tested, as the poop's priority is 99", () => {
   // The poop of the test above, with a ball in the hand 30 pixels below ball 63 from the update that draws the poop.
   // The offer test skips an active goal of priority 99 or more (0x55673a-0x55673e) and makes no draw, where its draw

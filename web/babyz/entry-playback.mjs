@@ -994,7 +994,8 @@ const PLANS = {
   },
   // BabyPlanPoop (0x572777, jump table at 0x57322a, babyz/autonomous-play.md#poop-on-the-pages). Each Execute turns
   // automatic talking off and sets the look mode to 1 (slots +0x524 and +0x514). Step 0 tests the turn (faceUserFirst)
-  // and goes to step 4, which plays metascript 360 for a baby offered no sprite through PlayScript3 (0x572a78). Step 5
+  // and goes to step 4. An offered sprite at +0x5430 requests sound type PickFrom4(6, 13, 13, 8) and plays
+  // metascript 347 through PlayScript3 (0x5729ce-0x572a3d). Otherwise it plays 360 (0x572a78). Step 5
   // fails the plan for a baby without a diaper (0x572a83-0x572aad). When the metascript has played, step 6 goes to step
   // 16 at percentChance(3), and plays it again while the plan has run less than 3 seconds or at percentChance(50)
   // (0x572ab7-0x572b43). Otherwise SetDiaperStatus(1) dirties the diaper (slot +0x164, 0x572b52), and at
@@ -1003,9 +1004,8 @@ const PLANS = {
   // updates into the step (0x572d3e-0x572d7e). Step 12 plays metascript 362 (0x572f6f), sets the word the baby wants
   // to say to concept 33 (slot +0x614) and the talk wait at +0x78 to 42 (0x572f8a), and step 13 counts the wait down
   // and, once it is below 1, asks for that word (slot +0x5a8) and draws a wait of rand2(5, 7) x 14 (0x5730c8-0x57310c).
-  // Step 16 rewards the baby, which the page leaves out as for the other plans, and succeeds (0x573111-0x573173). The
-  // page plays metascript 360 also for a baby offered a sprite, whose action 347 it does not hold, and it says no word:
-  // its baby knows none.
+  // Step 16 rewards the baby, which the page leaves out as for the other plans, and succeeds (0x573111-0x573173).
+  // The page's baby knows no word to say.
   //
   // The plan's first Execute gives the baby emotion 9 at strength 50 (0x572835), which the two draws replace with
   // emotion 0 at strength 100 for as many seconds (0x572b99-0x572c0f, 0x572d73-0x572dea).
@@ -1019,8 +1019,12 @@ const PLANS = {
     goals.free.talk = false;
     goals.free.look = 1;
     if (plan.step === 0) faceUserFirst(goals, plan, page);
-    else if (plan.step === 4) page.playScript(360);
-    else if (plan.step === 5) {
+    else if (plan.step === 4) {
+      if (page.offered() && page.hasRefusal()) {
+        page.requestSound([108, 361, 361, 109][(page.random() >> 2) % 4], true);
+        page.playScript(347);
+      } else page.playScript(360);
+    } else if (plan.step === 5) {
       if (page.diaper() === 2) goals.planFailure();
     } else if (plan.step === 6) {
       if (percent(page) < 3) goals.setupGoToStep(plan, 16);
@@ -2511,6 +2515,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     },
     // The poop's diaper status, SetDiaperStatus(1) and SetCurrentWordIWantToSay (diaper and soil below).
     diaper: () => baby.diaper?.status ?? 0,
+    hasRefusal: () => Boolean(scripts?.actions[347]),
     soil,
     wantWord(concept) {
       if (voice) voice.wanted = concept;
@@ -2521,7 +2526,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     crying: () => Boolean(voice?.cry),
     cryingSound: () => voice?.cry?.sound ?? -1,
     layerLeft: () => seat ? layerLeft() : 0,
-    requestSound: action => voice && requestSound(action),
+    requestSound: (action, nextUpdate = false) => {
+      if (!voice || voice.token !== -1) return;
+      requestSound(action);
+      if (nextUpdate) seat.refusalAt = baby.ticks;
+    },
     resetStack() {
       if (seat?.state === "floor") keepRest();
     },
@@ -3512,9 +3521,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the talk wait starts again: rand2(20, 50) at a percentChance(80), else rand2(100, 150) (0x4341ab-0x4341cd,
     // 0x4342ed-0x434387).
     if (pendingVoice.token !== -1) {
-      // RunUpdate handles the voice before the state runs (0x5880d4, 0x5881df). On the page the feeding and sleep
-      // states have already run, so their new requests wait for the next update.
-      if (seat.eatingSoundAt === baby.ticks || seat.snoreAt === baby.ticks || layerLeft() > 0) return;
+      // RunUpdate handles the voice before UpdateGoals and the state (0x5880d4, 0x5881a7, 0x5881df).
+      // A new request from plan 28, feeding or sleep waits for the next update.
+      if (seat.refusalAt === baby.ticks || seat.eatingSoundAt === baby.ticks || seat.snoreAt === baby.ticks ||
+          layerLeft() > 0) return;
       pushLayered(String(pendingVoice.token), 1);
       if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
       pendingVoice.token = -1;
