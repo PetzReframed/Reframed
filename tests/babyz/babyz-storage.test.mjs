@@ -16,18 +16,37 @@ const range = (start, length) => Array.from({length}, (_, index) => start + inde
 
 const hidden = "0".repeat(17), visible = "1".repeat(17);
 function illnessSave({sizes = range(2, 17).map(n => -n), numbers = range(5, 18), sick = 1,
-                      toy = 91, toyTime = 1_000, food = 110, ...rest} = {}) {
+                      toy = 91, toyTime = 1_000, food = 110, visits = 9, age = 12, ...rest} = {}) {
   const lists = [sizes.length, ...sizes, numbers.length, ...numbers];
   const data = new Uint8Array(4 * lists.length + 33).fill(0x53);
   const view = new DataView(data.buffer);
   lists.forEach((value, i) => view.setInt32(i * 4, value, true));
-  view.setInt32(data.length - 33, 9, true);
+  view.setInt32(data.length - 33, visits, true);
   data[data.length - 29] = sick;
   view.setInt32(data.length - 33 + 9, toy, true);
   view.setInt32(data.length - 33 + 13, toyTime, true);
   view.setInt32(data.length - 33 + 17, food, true);
-  return authoredBaby({illnessData: data, ...rest});
+  return authoredBaby({illnessData: data, brains: [99, 47, 50, 3, 4, 5, 6, 7, age], ...rest});
 }
+
+test("a validated copy can change age and visits independently of the other brain values and spots", () => {
+  for (const visits of [0, 10, 0x7fffffff]) {
+    const save = illnessSave({portraits: 2}), copy = editCareFields(save, {}, SPOT_LISTS, {age: 13, visits});
+    assert.deepEqual(copy, illnessSave({portraits: 2, age: 13, visits}));
+    const read = checkBabyCopy(save, copy, SPOT_LISTS);
+    assert.deepEqual([read.age, read.visits, read.illness], [13, visits, {sick: true, spots: hidden}]);
+    assert.equal(readCareFields(copy).age, 13);
+    assert.throws(() => checkBabyCopy(save, copy), /other edits/);
+  }
+  const original = illnessSave();
+  for (const bad of [{age: -1}, {age: 101}, {visits: -1}, {visits: 2 ** 31}]) {
+    assert.throws(() => editCareFields(original, {}, SPOT_LISTS, bad), /age|visit/);
+    const invalid = illnessSave(bad);
+    assert.throws(() => checkBabyCopy(original, invalid, SPOT_LISTS), /other edits/);
+    const change = "age" in bad ? {age: 12} : {visits: 9};
+    assert.deepEqual(editCareFields(invalid, {}, SPOT_LISTS, change), invalid);
+  }
+});
 
 test("development copies only the six verified counters and stages in a complete body", () => {
   const start = {minutes: 4, days: 1, stages: [0, 0, 1, 1]}, next = {minutes: 5, days: 2, stages: [1, 1, 4, 4]};
@@ -238,6 +257,7 @@ function roomPage(room, save, id) {
   return {doc, nodes, status: () => nodes["babyz-storage-status"].textContent,
     feed: detail => listeners["babyz-care-fields"]({detail}),
     develop: detail => listeners["babyz-development"]({detail}),
+    age: () => listeners["babyz-age"](),
     travel: room => listeners["babyz-room-enter"]({detail: {room}}),
     diaper: status => listeners["babyz-diaper"]({detail: {status}}),
     favorite: concept => listeners["babyz-favorite-food"]({detail: {concept}}),
@@ -760,6 +780,44 @@ function illnessPage(save, id, storage, {diaperStatus, ...options} = {}) {
   return bound(page, storage, options);
 }
 
+test("a new day of play raises age once and a new visit counts once across care and room changes", async () => {
+  for (const [age, grown] of [[0, 3], [12, 15], [13, 19], [99, 100], [100, 100]]) {
+    const save = illnessSave({age}), id = await sha256(save), storage = memoryStorage();
+    const kept = () => readSavedCare(readKeptBaby(storage, id).save, SPOT_LISTS);
+    const first = illnessPage(save, id, storage);
+    assert.deepEqual([kept().age, kept().visits], [age, 10]);
+    first.feed({energy: 99});
+    first.travel("Kitchen");
+    assert.deepEqual([kept().age, kept().visits], [age, 10]);
+    const next = illnessPage(save, id, storage);
+    assert.equal(next.nodes["babyz-storage"].dataset.visits, "11");
+    next.feed({energy: 98});
+    assert.deepEqual([kept().age, kept().visits], [age, 11]);
+    const later = illnessPage(save, id, storage, {now: () => 1_000_000_000 + 5 * 86400, random: () => 396});
+    assert.deepEqual([kept().age, kept().visits], [grown, 12]);
+    assert.equal(later.nodes["babyz-storage"].dataset.age, String(grown));
+    later.age();
+    assert.deepEqual([kept().age, kept().visits], [Math.min(grown + 6, 100), 12]);
+  }
+});
+
+test("a code adoption starts at age zero and carries its next age and visit through Back Up", async () => {
+  const storage = memoryStorage(), id = await sha256(authoredBaby()), downloads = [];
+  const first = bound(adoptionPage(id), storage).nodes["babyz-storage"].dataset;
+  assert.deepEqual([first.age, first.visits], ["0", "1"]);
+  const nextDay = {now: () => 1_000_086_400, random: () => 396};
+  const next = bound(adoptionPage(id), storage, {...nextDay, download: file => downloads.push(file)});
+  const data = next.nodes["babyz-storage"].dataset;
+  assert.deepEqual([data.age, data.visits], ["3", "2"]);
+  next.age();
+  await next.nodes["babyz-back-up"].click();
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const restored = memoryStorage();
+  await restoreBabyzBackup({file: downloads[0], storage: restored});
+  const again = bound(adoptionPage(id), restored, nextDay).nodes["babyz-storage"].dataset;
+  assert.deepEqual([again.age, again.visits], ["9", "3"]);
+});
+
 test("the first visit keeps a save's minutes and only a different day of launch resets them", async () => {
   const start = {minutes: 4, days: 1, stages: [0, 0, 0, 1]};
   const next = {minutes: 5, days: 2, stages: [1, 1, 0, 4]};
@@ -789,6 +847,7 @@ test("a downloaded baby restores the file's stages and counters over a later vis
   const earlier = {minutes: 5, days: 1, stages: [0, 0, 1, 1]};
   const offline = illnessPage(save, id, null, {download: file => downloads.push(file)});
   offline.develop(earlier);
+  offline.age();
   offline.nodes["babyz-download-baby"].click();
   const page = illnessPage(save, id, storage, {confirm: text => text.includes("skill levels"), reload() {}});
   page.develop({minutes: 7, days: 2, stages: [1, 1, 4, 4]});
@@ -797,6 +856,7 @@ test("a downloaded baby restores the file's stages and counters over a later vis
   await chooser.change();
   const data = illnessPage(save, id, storage).nodes["babyz-storage"].dataset;
   assert.deepEqual([data.development, data.minutesOut, data.daysOut], ["0,0,1,1", "5", "1"]);
+  assert.deepEqual([data.age, data.visits], ["18", "11"]);
   assert.deepEqual(readSavedCare(readKeptBaby(storage, id).save, SPOT_LISTS).development, earlier);
   assert.ok(Number.isInteger(JSON.parse(storage.getItem(babyzDevelopmentKey(id))).day));
 });
@@ -822,12 +882,12 @@ test("the Nursery can override the original offline and a baby with no diaper re
   const save = illnessSave(), id = await sha256(save), storage = memoryStorage(), downloads = [];
   const offline = illnessPage(save, id, null, {diaperStatus: 1, download: file => downloads.push(file)});
   offline.nodes["babyz-download-baby"].click();
-  assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), illnessSave({diaperFlag: 1}));
+  assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), illnessSave({diaperFlag: 1, visits: 10}));
   const page = illnessPage(save, id, storage, {diaperStatus: 1});
   assert.equal(page.nodes["held-audio"].dataset.diaperStatus, "1");
   page.diaper(2);
   assert.equal(storage.getItem(babyzDiaperKey(id)), "0");
-  assert.deepEqual(readKeptBaby(storage, id).save, save);
+  assert.deepEqual(readKeptBaby(storage, id).save, illnessSave({visits: 10}));
   assert.equal(illnessPage(save, id, storage, {diaperStatus: 1}).nodes["held-audio"].dataset.diaperStatus, "0");
 });
 
@@ -839,7 +899,7 @@ test("favorites kept by an older page reach the next download without advancing 
   const page = illnessPage(save, id, storage);
   const data = page.nodes["babyz-storage"].dataset;
   assert.deepEqual([data.favoriteFood, data.favoriteToy, data.favoriteToyTime], ["116", "-1", "9000"]);
-  const copy = illnessSave({saved: 999_999_951, food: 116, toy: -1, toyTime: 9_000});
+  const copy = illnessSave({saved: 999_999_951, food: 116, toy: -1, toyTime: 9_000, visits: 10});
   assert.deepEqual(readKeptBaby(storage, id).save, copy);
   // A toy time that does not fit stays together with its concept in browser storage.
   page.toy(95, 0x80000000);

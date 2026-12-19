@@ -24,7 +24,11 @@ The game reaches the brain vector at PetzInfo offset `0x9b8`, 44 bytes per `XBra
 | 5 | `0xdfc` | illness | A load after a long absence can set it to 1, and it counts up while the baby has caught the illness and down once it has not ([the illness](illness.md#the-illness)). |
 | 6 | `0xe00` | chicken pox | The level of the chicken pox, 0 before it, 50 at its height and 100 after it ([the chicken pox](illness.md#the-chicken-pox)). |
 | 7 | `0xe04` | neglect | Play lowers it, and the test of whether a pet runs away reads it ([the values](illness.md#the-values)). |
-| 8 | `0xe08` | age | `LoadBabyBiorhythms` sets it from `PetzInfo::GetJuvenileAge` (`0x58c3bb–0x58c3e8`), and `HandleBiorhythms` adds 6 every 1,209,600 updates (`0x55a2ae–0x55a2d9`). |
+| 8 | `0xe08` | age | Each new launch day adds 3 up to and including age 12 or 6 above it. `HandleBiorhythms` adds 6 every 1,209,600 updates (`0x55a28d–0x55a302`). Both stop at 100. |
+
+**Age and visits.** The [original launch-day check](autonomous-play.md#the-development-stages) advances age once when the day changes. `LoadAdoptedPets` compares brain 8 with `PetzInfo::GetJuvenileAge`, 12 (`0x5fee30–0x5feeec`, `0x6010c2`). The shell starts in mode 1 (`0x4cc485`). Only mode 0 forces age back to 12 in `LoadBabyBiorhythms` (`0x58c320–0x58c3e8`). A [code adoption](poses-and-saves.md#what-the-adoption-code-determines) starts at 0 in `CreateBaby` (`0x60fc8e`, `0x610209–0x610235`). The separate `RunAdoptCertificate` uses 12 (`0x64fd84–0x64fdb4`). Every load increments the visit count at `PetzInfo +0x9547c` (`0x58cbf3–0x58cc0f`).
+
+A new age calls `UpdateLinezFileStuff` (`0x55a39f`). It averages two Linez caches with a weight of 100 less the age (`0x58be3e–0x58beb4`). The [prepared page](storage.md#the-baby-on-a-page) reads saved appearances with two matching caches, so a change of weight leaves their shape the same.
 
 **Drift.** `HandleBiorhythms` calls every brain's `Update` (`0x55a288`). `LoadBabyBiorhythms` makes energy and fullness centring brains, type 2 with centre 0 and centring rate 30 (`0x58bfab–0x58c0f6`), and fatness type 1 (`0x58c108`). The constructor clears the deadline at offset `0x24` (`0x492f25`). Once the integer quotient `timeGetTime() / 17` exceeds that deadline, `XBrain::Update` moves the value one step toward its centre and reads the clock again to set a new deadline 60 times the rate later (`0x49339d–0x49340b`). With rate 30 that is 1,800 units of 17 ms. The first update past zero takes a point from each positive value, then each loses one point about every 30.6 seconds.
 

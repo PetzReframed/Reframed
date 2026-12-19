@@ -114,9 +114,36 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x58c055, "push", "1"), (0x58c057, "push", "2"), (0x58c059, "mov", "eax, 1"),
                    (0x58c0bb, "call", "dword ptr [eax + 0x28]"), (0x58c0cd, "push", "0x1e"),
                    (0x58c0f6, "call", "dword ptr [edx + 0x2c]"), (0x58c108, "push", "2"), (0x58c10a, "push", "1")])
-        # Value 8 is the age: set from PetzInfo::GetJuvenileAge, raised by 6 every 1,209,600 updates.
+        # Shell mode zero sets the age to GetJuvenileAge. A long visit adds six every 1,209,600 updates.
         self.same([(0x58c3bb, "mov", "ecx, 8"), (0x58c3d4, "call", "0x6010c2"), (0x58c3e8, "call", "dword ptr [edx + 0x10]"),
                    (0x55a2ae, "cmp", "dword ptr [eax + 0x46e0], 0x127500"), (0x55a2d9, "push", "6")])
+
+    def test_a_new_launch_day_advances_age_and_code_adoption_starts_at_zero(self):
+        # LoadAdoptedPets checks the shell's new-day flag, reads brain 8 and compares it with GetJuvenileAge.
+        self.same([(0x5fee09, "mov", "dl, byte ptr [ecx + 0x678]"), (0x5fee11, "je", "0x5fef38"),
+                   (0x5fee30, "mov", "eax, 8"), (0x5fee5a, "call", "dword ptr [edx + 0xc]"),
+                   (0x5fee63, "call", "0x6010c2"), (0x6010c5, "mov", "eax, 0xc"),
+                   (0x5fee68, "cmp", "dword ptr [ebp - 0xcbc], eax"), (0x5fee6e, "jg", "0x5fee81"),
+                   (0x5fee76, "add", "eax, 3"), (0x5fee87, "add", "ecx, 6"),
+                   (0x5fee90, "cmp", "dword ptr [ebp - 0xcbc], 0x64"), (0x5fee97, "jle", "0x5feea3"),
+                   (0x5fee99, "mov", "dword ptr [ebp - 0xcbc], 0x64"), (0x5feec2, "mov", "eax, 8"),
+                   (0x5feeec, "call", "dword ptr [edx + 0x10]")])
+        # The shell normally starts in mode one. CreateBaby writes zero after InitBabySprite.
+        self.same([(0x4cc485, "mov", "dword ptr [ecx + 0x594], 1"), (0x58c320, "cmp", "dword ptr [ecx + 0x594], 0"),
+                   (0x58c327, "jne", "0x58c3eb"), (0x60fc8e, "call", "0x60ffb7"),
+                   (0x61016e, "call", "dword ptr [eax + 0x538]"), (0x610209, "push", "0"),
+                   (0x61020b, "mov", "edx, 8"), (0x610235, "call", "dword ptr [eax + 0x10]"),
+                   (0x64fd84, "mov", "eax, 8"), (0x64fda0, "call", "0x6010c2")])
+        # The long visit and the appearance update. UpdateLinezFileStuff averages both Linez caches.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x90c), 0x58be3e)
+        self.same([(0x55a299, "add", "ecx, 1"), (0x55a2ae, "cmp", "dword ptr [eax + 0x46e0], 0x127500"),
+                   (0x55a2b8, "jl", "0x55a305"), (0x55a2c0, "mov", "dword ptr [ecx + 0x46e0], 0"),
+                   (0x55a2d9, "push", "6"), (0x55a2db, "mov", "ecx, 8"),
+                   (0x55a302, "call", "dword ptr [edx + 0x14]"), (0x55a39f, "call", "dword ptr [eax + 0x90c]"),
+                   (0x58be5a, "mov", "edx, 8"), (0x58be95, "mov", "ecx, 0x64"),
+                   (0x58be9a, "sub", "ecx, dword ptr [ebp - 8]"), (0x58bea1, "add", "edx, 0x628a0"),
+                   (0x58beab, "add", "eax, 0x31450"), (0x58beb4, "call", "0x4c234e")])
+        self.same([(0x6014cb, "add", "eax, 0x9547c"), (0x6014df, "add", "ecx, 0x95480")])
 
     def test_loading_rests_a_baby_that_was_away_more_than_180_minutes(self):
         self.same([(0x591181, "call", TIME), (0x59119f, "mov", "dword ptr [eax + 0x50], edx"),

@@ -32,6 +32,7 @@ The send dialog checks for a dependent and refuses to send the only adopted baby
 | `0x430` | One byte from `LoadInfo+0x530`. The original passes 1 to both calls to `CreateBaby` when adopting twins (`0x60fc86–0x60fcd1`). |
 | `0x431` | Four bytes from `LoadInfo+0x534`, the [child script selection](poses-and-saves.md#what-the-adoption-code-determines). |
 | `0x435` | Start of `PetzInfo`. `PetzInfoPOD::StreamOut` (`0x603b72`) writes `pfmagic1` and a NUL, 74 scalar bytes and a block of `0x960` bytes. |
+| `0x43f`, `0x443` | Minutes out today and days out for at least five minutes. Both counters belong to [development](autonomous-play.md#the-development-stages). |
 | `0xde8` | Nine four-byte [brain values](../../tools/babyz/care_fields.py), followed by four bytes from `+0x9c4`. `CreateBaby` puts the low 32 bits of the performance counter there (`0x6101a3–0x6101c5`). The last save time is a separate field at `+0x50`. |
 | `0xe10` | `PetSavedColorInfo` (`0x489db9`) writes six scalar bytes and three counted arrays of 645 bytes, 15 integers and 645 integers. Four bytes follow for the thumbnail pointer that `SaveAPet` clears before writing (`0x5fd90e`, `0x603f83`). |
 | `0x1afb` | A second `pfmagic1` and NUL. The first appearance cache starts at `0x1b04`. |
@@ -53,9 +54,9 @@ After a complete read, [page preparation](../../tools/babyz/nursery_browser.py) 
 
 The nine bytes before the lists hold a four-byte countdown, a one-byte [dirty diaper flag](clothing.md#the-diaper) and a four-byte time (`PetzInfo::StreamOut`, `0x6013d8–0x601410`). The page changes only the flag, 0 or 1. The original draws a new countdown on load and sets both timers again for a dirty diaper (`0x58cbb2–0x58cbd5`, `0x590bb5–0x590c03`).
 
-The two counts locate the start of the 33 scalar bytes. The first four hold the load count and the next byte holds the [illness flag](illness.md#on-the-pages). Only 0 and 1 are recognized.
+The two counts locate the start of the 33 scalar bytes. The first four hold the [visit count](storage.md#the-baby-on-a-page), a nonnegative signed integer. The next byte holds the [illness flag](illness.md#on-the-pages), either 0 or 1.
 
-The page changes signs only for seventeen nonzero signed sizes with corresponding paint numbers in ascending order. The smallest signed 32-bit integer cannot change sign in that width. If it occurs, the page leaves the whole list alone. Both checksums follow the new bytes. [Restore](storage.md#restore) checks the reconstructed copy byte for byte, including the unedited counts, paint numbers, load count, dependent records and portraits.
+The page changes signs only for seventeen nonzero signed sizes with corresponding paint numbers in ascending order. The smallest signed 32-bit integer cannot change sign in that width. If it occurs, the page leaves the whole list alone. Both checksums follow the new bytes. [Restore](storage.md#restore) checks the reconstructed copy byte for byte, including the unedited list lengths, paint numbers, dependent records and portraits.
 
 ## Current favorites
 

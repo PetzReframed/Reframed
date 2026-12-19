@@ -11,7 +11,7 @@ const SAVED_TIME = 0x480; // POD field 0x50: BabySprite::SavePetzInfo stores tim
 const BRAINS = 0xde8;
 const BRAIN_COUNT = 9;
 // Energy, fullness and fatness, which locomotion and a meal change, and values 3 to 6, which the illness changes
-// (babyz/illness.md); value 7 and the age (value 8) are read only.
+// (babyz/illness.md). The age (value 8) changes only in a validated development record. Value 7 is read only.
 const WRITABLE_BRAINS = {energy: 0, fullness: 1, fatness: 2, sickness: 3, medicine: 4, illness: 5, chickenPox: 6};
 
 // A prepared page has the appearance and script of one save. Accept a downloaded copy only if the
@@ -77,6 +77,9 @@ function savedFavorites(view, sick) {
   return {favoriteToy: validToyChoice(toy) ? toy : null, favoriteFood: validFoodChoice(food) ? food : null};
 }
 
+export const validAge = age => Number.isInteger(age) && age >= 0 && age <= 100;
+export const validVisits = visits => Number.isInteger(visits) && visits >= 0 && visits <= 0x7fffffff;
+
 export function validDevelopment(value) {
   return Array.isArray(value?.stages) && value.stages.length === 4 &&
     [0, 1, 2, 3].every(i => Number.isInteger(value.stages[i]) && value.stages[i] >= 0 && value.stages[i] <= 9) &&
@@ -99,9 +102,11 @@ export function readSavedCare(bytes, spotLists) {
   if (!at) return null;
   // A dirty flag lies between the countdown and time immediately before the lists (0x6013d8-0x601410).
   const flag = bytes[spotLists - 5];
+  const age = view.getInt32(BRAINS + 8 * 4, true), visits = view.getInt32(at.sick - 4, true);
   const spots = at.sizes ? Array.from({length: 17}, (_, i) =>
     view.getInt32(at.sizes + i * 4, true) > 0 ? "1" : "0").join("") : null;
   return {diaper: flag <= 1 ? flag : null, illness: {sick: Boolean(bytes[at.sick]), spots},
+          age: validAge(age) ? age : null, visits: validVisits(visits) ? visits : null,
           development: savedDevelopment(view, spotLists), ...savedFavorites(view, at.sick)};
 }
 
@@ -145,7 +150,8 @@ export function adoptionFields(care) {
 // A copy with the given fields ({energy, fullness, fatness, sickness, medicine, illness, chickenPox, lastMealTime,
 // savedTime}, each optional) and both checksums updated. For a prepared save with illness data,
 // SetChickenPoxLevel changes just the sign of each existing spot size (0x598028-0x5982ee).
-export function editCareFields(bytes, changes, spotLists, {illness, diaper, favoriteFood, favoriteToy, development} = {}) {
+export function editCareFields(bytes, changes, spotLists,
+                               {illness, diaper, favoriteFood, favoriteToy, development, age, visits} = {}) {
   const bodyEnd = checkedBody(bytes);
   const copy = new Uint8Array(bytes);
   const view = new DataView(copy.buffer);
@@ -156,6 +162,15 @@ export function editCareFields(bytes, changes, spotLists, {illness, diaper, favo
     view.setInt32(at, value, true);
   }
   const at = spotLists === undefined ? null : careOffsets(view, bodyEnd, spotLists);
+  if (at && age != null && validAge(view.getInt32(BRAINS + 8 * 4, true))) {
+    if (!validAge(age)) throw new Error("Invalid saved age.");
+    view.setInt32(BRAINS + 8 * 4, age, true);
+  }
+  // PetzInfo::StreamOut writes the visit count at +0x9547c just before the illness flag.
+  if (at && visits != null && validVisits(view.getInt32(at.sick - 4, true))) {
+    if (!validVisits(visits)) throw new Error("Invalid saved visit count.");
+    view.setInt32(at.sick - 4, visits, true);
+  }
   if (at && development != null && savedDevelopment(view, spotLists)) {
     if (!validDevelopment(development)) throw new Error("Invalid development stages or time out.");
     view.setInt32(MINUTES_OUT, development.minutes, true);

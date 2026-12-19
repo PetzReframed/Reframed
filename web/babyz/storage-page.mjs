@@ -26,8 +26,8 @@
 //   (local-files.mjs). A page opened from disk has none of these.
 import {bindBabyzBook} from "./book.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
-import {adoptionFields, checkBabyCopy, editCareFields, readCareFields, readSavedCare, validDevelopment, validFoodChoice,
-  validToyChoice} from "./care-fields.mjs";
+import {adoptionFields, checkBabyCopy, editCareFields, readCareFields, readSavedCare, validAge, validDevelopment,
+  validFoodChoice, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
@@ -161,6 +161,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
   let hasCare = false, illness = null, spotLists, diaper, savedCare = null, favoriteFood, favoriteToy, development;
+  let age, visits, keepProgress;
   const audio = doc.getElementById("held-audio");
   // A second tab can restore a backup or care for this baby before this page saves again.
   // Remember the bytes actually kept, including the settings outside the .baby file.
@@ -184,12 +185,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       adoptionFields(care);
       baby.care = care;
       if (kept) write(recordKey, JSON.stringify({version: 1, name: adoptionName, room, care}));
+      if (kept) keepProgress?.();
       return;
     }
     saveNative(hasCare || changes ? {...changes, savedTime} : null);
   }
   // A browser can keep a time beyond the signed 32-bit range. Keep the two toy fields together.
-  const transferFields = () => ({illness, diaper, favoriteFood, development,
+  const transferFields = () => ({illness, diaper, favoriteFood, development, age, visits,
     favoriteToy: favoriteToy?.time <= 0x7fffffff ? favoriteToy : null});
   function saveNative(changes) {
     if (changes) baby.save = editCareFields(baby.save, changes, spotLists, transferFields());
@@ -309,7 +311,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     }
   }
-  if (baby && (adoptionId || savedCare?.development)) {
+  if (baby && (adoptionId || savedCare)) {
     const key = babyzDevelopmentKey(baby.id), day = launchDay(now());
     let prior;
     try {
@@ -317,28 +319,49 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     } catch {
       // Keep the file's counters when the previous launch day is unknown.
     }
-    development = savedCare?.development ?? (validDevelopment(prior) ? prior : {stages: [0, 0, 0, 0], minutes: 0, days: 0});
-    // LoadAdoptedPets clears the minutes only on a different launch day (0x5fee09-0x5fef31).
-    // The original keeps Time Last Launched outside the save, so the first visit retains its minutes.
+    if (adoptionId) {
+      development = validDevelopment(prior) ? prior : {stages: [0, 0, 0, 0], minutes: 0, days: 0};
+      // A code adoption starts at age 0 (CreateBaby, 0x610209-0x610235).
+      age = validAge(prior?.age) ? prior.age : 0;
+      visits = validVisits(prior?.visits) ? prior.visits : 0;
+    } else ({development, age, visits} = savedCare);
+    // The shell stores Time Last Launched outside the save. LoadAdoptedPets clears minutes and
+    // advances age once on a different launch day, even after several days away (0x5fee09-0x5fef31).
     const reset = Number.isInteger(prior?.day) && prior.day >= 0 && prior.day <= 365 && prior.day !== day;
-    if (reset) development.minutes = 0;
-    Object.assign(section.dataset, {development: development.stages.join(","), minutesOut: String(development.minutes),
-                                    daysOut: String(development.days)});
-    function keepProgress(changed) {
+    if (reset && age != null) age = Math.min(100, age + (age <= 12 ? 3 : 6));
+    if (age != null) section.dataset.age = String(age);
+    // LoadBabyBiorhythms increments +0x9547c after loading (0x58cbf3-0x58cc0f). Keep this visit
+    // with the next save. Opening a second tab alone must not supersede care changes in the first.
+    if (visits != null) {
+      visits = Math.min(0x7fffffff, visits + 1);
+      section.dataset.visits = String(visits);
+    }
+    if (development) {
+      if (reset) development.minutes = 0;
+      Object.assign(section.dataset, {development: development.stages.join(","), minutesOut: String(development.minutes),
+                                      daysOut: String(development.days)});
+    }
+    keepProgress = () => {
       try {
-        if (changed && !adoptionId) saveNative({});
+        if (!adoptionId) saveNative({});
         if (kept && (adoptionId || previous.get(key) !== JSON.stringify({day}))) {
-          write(key, JSON.stringify(adoptionId ? {...development, day} : {day}));
+          write(key, JSON.stringify(adoptionId ? {...development, day, age, visits} : {day}));
         }
       } catch {
         // A refused write leaves the progress with the baby for this visit.
       }
-    }
-    if (reset || development.minutes > 0 && prior?.day !== day) keepProgress(reset);
+    };
+    if (prior?.day !== day) keepProgress();
     doc.addEventListener("babyz-development", event => {
-      if (!validDevelopment(event.detail)) return;
+      if (!development || !validDevelopment(event.detail)) return;
       development = event.detail;
-      keepProgress(true);
+      keepProgress();
+    });
+    doc.addEventListener("babyz-age", () => {
+      if (age == null || age === 100) return;
+      age = Math.min(100, age + 6);
+      section.dataset.age = String(age);
+      keepProgress();
     });
   }
   // The Kitchen shows fullness and the Nursery shows energy. In a standalone room without either line, carry
@@ -440,8 +463,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const {name} = readBabySaveParts(baby.save);
       // A saved name can include path separators and up to 255 Windows-1252 bytes.
       const filename = "Babyz-" + name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 80) + ".baby";
-      // Without storage the Nursery can still supply an explicit diaper status before any care event.
-      const bytes = !kept && spotLists !== undefined ? editCareFields(baby.save, {}, spotLists, transferFields()) : baby.save;
+      // Include this visit even before the first care change, including on pages without storage.
+      const bytes = spotLists !== undefined ? editCareFields(baby.save, {}, spotLists, transferFields()) : baby.save;
       download(new File([bytes], filename, {type: "application/octet-stream"}));
       show("Started downloading " + filename + ".");
     } catch (error) {
@@ -486,6 +509,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     busy(true);
     show("Preparing the backup…");
     try {
+      if (kept) keepProgress?.();
       const {exportBabyzBackup} = await loadBackup();
       const result = await exportBabyzBackup({storage, photos});
       download(result.file);
@@ -519,6 +543,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           (care ? "This also replaces the illness and spots. Older downloads can carry the original values. " : "") +
           (care?.diaper != null ? "The diaper status comes from the file. " : "") +
           (care?.development ? "The file sets the skill levels and time out today and on previous days. " : "") +
+          (care?.age != null ? "The file sets the age. " : "") +
+          (care?.visits != null ? "The visit count starts from the file. " : "") +
           (choices ? "The file also sets the current " + choices + ". " : "") +
           "The room, clothes, photos and books will stay as they are.")) {
           show("Restore cancelled.");
@@ -529,7 +555,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const settings = [], replaced = [];
         if (care) settings.push([babyzIllnessKey(baby.id), JSON.stringify(care.illness)]);
         if (care?.diaper != null) settings.push([babyzDiaperKey(baby.id), String(care.diaper)]);
-        if (care?.development) settings.push([babyzDevelopmentKey(baby.id), JSON.stringify({day: launchDay(now())})]);
+        if (care?.development || care?.age != null) {
+          settings.push([babyzDevelopmentKey(baby.id), JSON.stringify({day: launchDay(now())})]);
+        }
         if (care?.favoriteFood != null) settings.push([babyzFavoriteFoodKey(baby.id), String(care.favoriteFood)]);
         if (care?.favoriteToy) settings.push([babyzFavoriteToyKey(baby.id), JSON.stringify(care.favoriteToy)]);
         try {

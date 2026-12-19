@@ -7698,6 +7698,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function biorhythms() {
     driftCare();
+    // Field 0x46e0 counts these updates across rooms. At 1,209,600 the count starts over and
+    // XBrain::Increment raises brain 8 by six (0x55a28d-0x55a302).
+    if (baby.ticks % 1209600 === 0) onFeeding?.("age");
     // HandleBiorhythms (slot +0x694, 0x55a218), which RunUpdate calls before UpdateGoals (0x58814c, 0x5881a7). Each
     // update counts the poop countdown down to 0 (0x55a4d2-0x55a514). Its block runs when the count at field 0x46e4 is
     // below 1, which it then sets to 140, and otherwise the count drops by 1 (0x55a524-0x55a5a8). The block's test of

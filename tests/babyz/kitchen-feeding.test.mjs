@@ -534,6 +534,18 @@ function offerChairToy(stage, size = 20) {
   return baby;
 }
 
+test("a long visit adds six to the age once per 1,209,600 biorhythm updates", () => {
+  const baby = offerChairToy(0);
+  baby.state.ticks = 1_209_598;
+  const ages = () => baby.events.filter(([kind]) => kind === "age").length;
+  baby.tick();
+  assert.equal(ages(), 0);
+  baby.tick();
+  assert.equal(ages(), 1);
+  baby.tick();
+  assert.equal(ages(), 1);
+});
+
 test("the fifth minute out lets a baby learn to take the offered toy during play", () => {
   const baby = offerChairToy(0);
   Object.assign(baby.state, {minutesOut: 4, developmentTicks: 838});
