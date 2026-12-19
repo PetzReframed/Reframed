@@ -436,6 +436,8 @@ None of the room modules constructs a door, navigation or travel sprite, and non
 
 On the [house page](travel.md), drop a [toy](toys.md) into the chest and take it out in another room. Press the lid to open or close it. Drag a closed chest to move it. **Choose a ToyChest** shows the available designs when the installation supplies more than one. Changing designs keeps the lid open or closed and returns any toys that no longer fit to the current room.
 
+The chest can carry the Towel from the Clothes Closet and the [Cuckoo Clock](toys.md#the-cuckoo-clock) from the Family Room. To hang the clock again, hold it still against a clear wall before letting go. A room with no prepared wall lets the clock fall. The house prepares walls in the Family Room when it includes the clock and in the Nursery when it includes a movable red picture frame. The clock stays quiet in the chest. Its tick and cuckoo use the recordings from its starting room after a move or a reload.
+
 [The house preparer](../../tools/babyz/house_browser.py) reads the [three stock modules](../../tools/babyz/chest.py) in `Resource/ToyChestz`. It starts with Frog when available and otherwise the first available name. The standalone room pages omit the chest. Browser storage keeps the choice across visits. The page does not import the original game's saved choice, position or toys.
 
 | Name | Places | Takes toys while closed | Filmstrip | Sound list | Recordings |
@@ -456,7 +458,9 @@ On a change of type, `do_idle_case_processing` moves the old chest's toys to Lim
 - The Frog passes six pairs of offsets to the constructor (RVA `0x1193`). They form two columns at x 80 and 115, with rows at y 134, 136 and 138 relative to the current top left. `SetRects` uses the cursor to choose among free slots (`0x682f40–0x682f9c`). `get_best_empty_slot` takes the integer part of `sqrt(dx * dx + dy + dy)` for cursor minus slot and keeps the first tie (`0x682e7b–0x682ed8`). [The page](../../web/babyz/chest.mjs) clamps a negative argument to zero. How the original runtime converts that result is unverified.
 - `position_sprite_in_case` uses the toy's `AwayA` frame when available (`0x683046`). It puts the horizontal centre at the slot. For a picture at least 40 pixels tall it puts its top 40 pixels above the slot. For shorter ones it subtracts half the height, truncated, from the slot's y to get the centre (`0x6830df–0x68312f`). The open chest shows the pictures between `Open` and `OpenFront`.
 
-[The authored house check](../../tests/babyz/test_house_travel.py) supplies small filmstrips, thumbnails and sound lists. [The installation comparison](../../tests/babyz/test_installed_chest.py) checks the room tables, selection and transfer instructions, all three chest modules and toy flags with `BABYZ_GAME_DIR` set.
+The Towel sets its chest flag at module RVAs `0x11ce` and `0x17df`. The clock inherits it from `Sprite_Cloc` (VA `0x6977c0`). Their `AwayA` pictures measure 54 by 17 and 36 by 43 respectively. The page does not let a travelling Towel sit on a high chair tray.
+
+[The authored house check](../../tests/babyz/test_house_travel.py) supplies small filmstrips, thumbnails and sound lists. The [chest check](../../tests/babyz/chest.test.mjs) takes out the Towel in another room and the [clock check](../../tests/babyz/cuckoo-clock.test.mjs) hangs the clock on a different wall and reloads it. [The installation comparison](../../tests/babyz/test_installed_chest.py) checks the room tables, selection and transfer instructions, all three chest modules and toy flags with `BABYZ_GAME_DIR` set.
 
 ## Not established
 

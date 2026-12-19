@@ -3187,7 +3187,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
       hidden: () => svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
       // The frames of a grab or a release are still to come.
       busy: () => liftTimer !== null || pending.has("filmstrip"),
-      dispatch: name => toy.dispatchEvent(new Event("babyz-" + kind + "-" + name, {bubbles: true})),
+      // The clock can hang in a room without its own clock sound bank.
+      dispatch: name => toySound(kind + "-" + name),
       attach: hooks => {
         timekeeper = hooks;
       },

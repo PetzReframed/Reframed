@@ -42,7 +42,7 @@ class InstalledChestTests(unittest.TestCase):
         pictures = chest_pictures(self.game, colors)
         self.assertEqual(pictures.count("<image "), len(CHEST_TOYS))
         for kind, width, height in (("star-ball", 28, 29), ("toy-book", 58, 70), ("clown-doll", 62, 68),
-                                    ("stuffed-man", 33, 31)):
+                                    ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
 
@@ -186,10 +186,12 @@ class InstalledChestTests(unittest.TestCase):
 
     def test_the_downloaded_toys_use_the_caseable_classes_or_set_the_flag_themselves(self):
         self.same([(0x696d20, "mov byte ptr [eax + 0x3dcd], 1"), (0x697450, "mov byte ptr [eax + 0x3dcd], 1"),
-                   (0x6a4335, "mov byte ptr [edx + 0x3dcd], 1"), (0x6a5826, "mov byte ptr [edx + 0x3dcd], 1")])
+                   (0x6977c0, "mov byte ptr [eax + 0x3dcd], 1"), (0x6a4335, "mov byte ptr [edx + 0x3dcd], 1"),
+                   (0x6a5826, "mov byte ptr [edx + 0x3dcd], 1")])
         classes = {
             "Ball": ("Beach Ball", "Rubber Duo Ball", "Rubber Star Ball"),
             "Brus": ("Blue Brush",),
+            "Cloc": ("Cuckoo Clock",),
             "Chew": ("Catz Plush", "Dogz Plush", "Rubber Ducky", "Stuffed Man"),
             "Doll": ("Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll"),
             "Pict": ("Blue Picture Frame", "Red Picture Frame", "Yellow Picture Frame"),
@@ -207,6 +209,10 @@ class InstalledChestTests(unittest.TestCase):
             self.same([(start, "mov ebx, 1"), (flag, "mov byte ptr [esi + 0x3dcd], bl")],
                       PeFile(self.game / f"Resource/Toyz/{name}.toy"))
         self.same([(0x11f5, "mov byte ptr [esi + 0x3dcd], 1")], PeFile(self.game / "Resource/Toyz/Floor Piano.toy"))
+        # Towel.toy sets the same flag in the constructor and its copy in GetSprite.
+        self.same([(0x114c, "mov ebx, 1"), (0x11ce, "mov byte ptr [esi + 0x3dcd], bl"),
+                   (0x17cc, "mov al, 1"), (0x17df, "mov byte ptr [esi + 0x3dcd], al")],
+                  PeFile(self.game / "Resource/Toyz/Towel.toy"))
 
     def test_the_cursor_selects_an_empty_slot_and_away_art_gets_a_height_offset(self):
         self.same([(0x1193, "push 0x10007134"), (0x1198, "push 0x1000711c"), (0x119d, "push 0x1000714c"),

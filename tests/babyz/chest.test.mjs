@@ -112,7 +112,7 @@ function house(storage = memoryStorage(), multiple = false) {
   }
   const drop = (point = [680, 550]) => send("babyz-chest-drop", {point, hand: [746, 599], slot: null});
   const restore = slot => send("babyz-chest-restore", {slot, accepted: false});
-  return {...models.Frog, models, view, scene, choice, previews, choose, key, press, drop, restore, sounds,
+  return {...models.Frog, models, doc, view, scene, choice, previews, choose, key, press, drop, restore, sounds,
           tick: () => timers.shift()()};
 }
 
@@ -147,6 +147,31 @@ test("a closed Frog checks the toy's point, chooses by the hand and chomps befor
     assert.deepEqual(shown(), [frame]);
   }
   assert.deepEqual(sounds, ["chomp"]);
+});
+
+test("the Towel sits low in its slot and comes out in the room the Frog has reached", () => {
+  const {doc, key, view, items, press} = house();
+  key("Enter");
+  // The Towel's AwayA is 54 by 17. Both halves of its height truncate to eight.
+  const attrs = {x: "0", y: "0", width: "54", height: "17"};
+  const frame = Object.assign(element({}, attrs), {cloneNode: () => element({}, {...attrs})});
+  const toy = element({toyKind: "towel"});
+  const detail = {toy, frame, point: [711, 547], hand: [711, 547], slot: null};
+  doc.dispatchEvent(new CustomEvent("babyz-chest-drop", {detail}));
+  assert.equal(detail.slot, 0);
+  const [stored] = items.children;
+  assert.equal(stored.getAttribute("transform"), "translate(53 66)");
+  const kitchen = element({room: "Kitchen"});
+  kitchen.querySelector = () => null;
+  view.closest = selector => selector === ".scene" ? kitchen : null;
+  let destination;
+  toy.addEventListener("babyz-chest-take", event => {
+    destination = event.detail.scene;
+    event.detail.taken = true;
+  });
+  press("pointerdown", 711, 540, stored);
+  assert.equal(destination, kitchen);
+  assert.equal(items.children.length, 0);
 });
 
 test("a full Frog keeps unavailable toys and frees a slot only after the room takes its toy", () => {
