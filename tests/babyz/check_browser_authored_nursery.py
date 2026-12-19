@@ -2522,7 +2522,7 @@ def camera_expected(background):
     return [[int(color[i:i + 2], 16) for i in (1, 3, 5)] for color in colors]
 
 
-def authored_chest(width=1024, height=768):
+def authored_chest(width=1024, height=768, picture=""):
     """A Frog in the house's usual place with a coloured rectangle for each animation group."""
     x, y = width - 393, height - 303
     layers = []
@@ -2534,6 +2534,7 @@ def authored_chest(width=1024, height=768):
         layers.append(f'<rect data-chest-frame="{name}" data-index="0" x="0" y="{top}" width="173" '
                       f'height="{180 - top}" fill="{color}"{hidden}/>')
     return (f'<svg id="babyz-chest" viewBox="0 0 {width} {height}" display="none">'
+            f'<defs><g id="chest-picture-duo-ball">{picture}</g></defs>'
             f'<g data-chest="Frog" transform="translate({x} {y})" data-rect="{x},{y},{x + 173},{y + 180}" '
             f'data-open-rect="0,-52,173,180" data-toggle="20,0,153,120" data-open-toggle="30,-52,143,78" '
             f'data-slots="{json.dumps(SLOTS)}" data-accept-closed="1" role="button" tabindex="0" '
@@ -3399,6 +3400,7 @@ def authored_travel_page():
     width, height = 800, 600
     groups = ("RestingA", "GrabbedA", "DroppedA", *(f"Used{letter}" for letter in "ABCDEFGH"))
     source = image_source(png_image(24, 24, bytes(576), ["#2050d0"]))
+    picture = f'<image x="0" y="0" width="20" height="20" href="{source}"/>'
     ball = movable_toy_element(width, height, "Rubber Duo Ball", "duo-ball", "", "Back Yard",
                                ' data-friction="33" data-elasticity="92"', 40, 98,
                                toy_frames(groups, 116, 78, 24, source))
@@ -3424,7 +3426,7 @@ def authored_travel_page():
   <div id="house-nav" hidden><button data-room="Playroom" data-rect="0,30,90,60">Playroom</button></div>
 </div>
 <output id="house-room"></output>
-{authored_chest(width, height)}
+{authored_chest(width, height, picture)}
 {inline_module(HOUSE_MODULE)}
 {inline_module(root / "intercom.mjs")}
 {inline_module(root / "draw-order.mjs")}
@@ -3460,6 +3462,7 @@ def check_chest(browser, url):
         expect(page.locator("#house-room")).to_have_text("Playroom")
         expect(slot).to_be_visible()
         box = slot.bounding_box()
+        assert box["width"] == 20
         page.mouse.move(box["x"] + box["width"] / 2, box["y"] + 8)
         page.mouse.down()
         expect(toy).to_have_attribute("aria-pressed", "true")

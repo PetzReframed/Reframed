@@ -6,7 +6,7 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile
-from tools.babyz.chest import CHEST_FOLDER, CHESTS, SLOTS
+from tools.babyz.chest import CHEST_FOLDER, CHEST_TOYS, CHESTS, SLOTS, chest_pictures
 from tools.babyz.house_browser import HOUSE_BUTTONS
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import filmstrip_group, sound_bank
@@ -35,6 +35,15 @@ class InstalledChestTests(unittest.TestCase):
 
     def names(self, *addresses):
         return [at_rva(self.exe, address - 0x400000, 32).split(b"\0")[0].decode() for address in addresses]
+
+    def test_each_prepared_storage_picture_has_a_small_away_frame(self):
+        from tools.babyz.house_browser import NURSERY_MODULE, indexed_bitmap
+        colors = indexed_bitmap(PeFile(self.game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        pictures = chest_pictures(self.game, colors)
+        self.assertEqual(pictures.count("<image "), len(CHEST_TOYS))
+        for kind, width, height in (("star-ball", 28, 29), ("toy-book", 58, 70), ("clown-doll", 62, 68)):
+            self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
+        self.assertNotIn("big-teddy-bear", pictures)
 
     def test_the_default_frog_enters_all_seven_areas_with_its_size(self):
         self.assertEqual(self.names(0x79b9cc, 0x79ba08, 0x79ba10, 0x79ba18, 0x79ba38),

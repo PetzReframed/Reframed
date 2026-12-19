@@ -1118,7 +1118,7 @@ These deviations follow from what the page has:
 
 The house has one [travelling chest](rooms.md#travel). The hand can store balls, the Rattle, Intercom, Floor Piano, Drum, Train, Plane, Firetruck, books, Ducky, plush animals, Thermometer, picture frames, Watering Can, pillows, Blue Brush and the small dolls. The Big Teddy Bear stays outside. Other toys, food and garments have no chest transfer on the page yet.
 
-[The hand](../../web/babyz/intercom.mjs) hides the stored toy while the [chest](../../web/babyz/chest.mjs) shows a copy of its picture. The page uses a resting picture or the doll's previous pose in place of a separate Away filmstrip. On pickup the original toy moves to the active scene, where it uses that room's floor, walls and bath. Its own sounds still use the bank prepared with its original room. The [storage key](storage.md#travelling-toys) stays the same. A closet continues making copies in its own room even if its original model has moved.
+[The hand](../../web/babyz/intercom.mjs) hides the stored toy while the [chest](../../web/babyz/chest.mjs) shows a copy of its picture. The house prepares one storage picture per kind from `AwayA` of the toy's `_AWAY` strip. Only if that picture is missing does the chest use the toy's resting picture or the doll's previous pose. On pickup the original toy moves to the active scene, where it uses that room's floor, walls and bath. Its own sounds still use the bank prepared with its original room. The [storage key](storage.md#travelling-toys) stays the same. A closet continues making copies in its own room even if its original model has moved.
 
 ## What remains
 

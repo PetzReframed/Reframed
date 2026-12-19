@@ -4,10 +4,11 @@ import json
 from pathlib import Path
 from typing import NamedTuple
 
-from server.petz.assets import PeFile
+from server.petz.assets import AssetError, PeFile
+from tools.babyz.closet import TOY_KINDS, module_string
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import filmstrip_group, frame_source, image_source, sound_bank
-from tools.babyz.nursery_preview import named_frame
+from tools.babyz.nursery_preview import PICTURE_BOOKS, named_frame
 from tools.babyz.page_modules import WEB, inline_module
 from tools.petz.assets.kinds._graphics import png
 from tools.petz.assets.pictures import colours
@@ -38,6 +39,37 @@ CHESTS = {
                                 (80, 190), (110, 187), (140, 184)), (0, 120), (0, 170), True, "SOUNDS_HIPPO",
                    {"open": range(6), "close": range(6, 11), "chomp": range(11, 17), "noise": range(17, 26)}),
 }
+
+
+# GetCaseable and the toy constructors in Babyz.exe and the individual modules (babyz/rooms.md).
+CHEST_TOYS = (
+    "Beach Ball", "Rubber Duo Ball", "Rubber Star Ball", "Blue Brush", "Catz Plush", "Dogz Plush", "Rubber Ducky",
+    "Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll", "Blue Picture Frame",
+    "Red Picture Frame", "Yellow Picture Frame", "Blue Pillow", "White Pillow", "Rattle", "Watering Can",
+    "Intercom", "Thermometer", "Firetruck", "Train", "Plane", "Drum", "Floor Piano", *PICTURE_BOOKS,
+)
+
+
+def chest_pictures(game_dir: Path, colors: list[str]) -> str:
+    """One storage picture per kind for the whole house, including copies made later by the closets."""
+    entries = []
+    for name in CHEST_TOYS:
+        path = game_dir / "Resource/Toyz" / f"{name}.toy"
+        if not path.is_file():
+            continue
+        module = PeFile(path)
+        kind = TOY_KINDS[name]
+        try:
+            frames = frames_of(module, module_string(module, 1002).upper() + "_AWAY")
+            frame = frames[named_frame(frames, name, "AwayA")]
+        except (AssetError, KeyError):
+            # A toy with only its room strip can still be put away.
+            picture = ""
+        else:
+            picture = (f'<image x="0" y="0" width="{frame["width"]}" height="{frame["height"]}" '
+                       f'href="{frame_source(frame, colors)}"/>')
+        entries.append(f'<g id="chest-picture-{kind}">{picture}</g>')
+    return "<defs>" + "".join(entries) + "</defs>"
 
 
 def chest_choice(modules: dict[str, PeFile], selected: str) -> str:
@@ -116,6 +148,7 @@ def chest_view(game_dir: Path, colors: list[str], width: int, height: int, langu
     selected = "Frog" if "Frog" in modules else next(iter(modules))
     choice = chest_choice(modules, selected) if len(modules) > 1 else ""
     parts = [choice, f'<svg id="babyz-chest" viewBox="0 0 {width} {height}" display="none">']
+    parts.append(chest_pictures(game_dir, colors))
     banks = {}
     for name, module in modules.items():
         parts.append(chest_group(module, name, colors, width, height, selected))

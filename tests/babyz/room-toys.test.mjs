@@ -101,10 +101,11 @@ function travellingBall(records) {
   const rooms = [home, family].map(scene => ({
     dataset: {room: scene.dataset.room}, querySelector: selector => selector === ".scene" ? scene : null,
   }));
-  const chest = {};
+  const chest = {}, picture = {};
   doc.querySelectorAll = selector => selector === "section.house-room" ? rooms :
     selector === byKind || selector === ".movable-toy [role=button]" ? [...toys] : [];
-  doc.getElementById = id => id === "babyz-chest" ? chest : toys.find(toy => toy.id === id) ?? null;
+  doc.getElementById = id => id === "babyz-chest" ? chest : id === "chest-picture-star-ball" ? picture :
+    toys.find(toy => toy.id === id) ?? null;
   function model(toy) {
     const svg = toy.ownerSVGElement;
     toys.push(toy);

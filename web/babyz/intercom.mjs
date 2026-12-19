@@ -887,9 +887,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const frames = group => Array.from(toy.querySelectorAll('[data-toy-frame="' + group + '"]'));
   // The prepared room still owns the record while a toy travels. Its sound bank stays there too.
   const chest = toy.ownerDocument.getElementById?.("babyz-chest");
-  const caseable = chest && (ball || piano || drum || book || trainOrPlane || kind === "firetruck" ||
-    kind === "rattle" || kind === "intercom" || ducky || plush || thermometer ||
-    pictureFrame || can || pillow || brush || (toy.dataset?.doll && kind !== "big-teddy-bear"));
+  const caseable = chest && toy.ownerDocument.getElementById("chest-picture-" + kind);
+  const awayFrame = caseable?.firstElementChild;
   const listeners = [];
   function inRoom(type, handle) {
     scene.addEventListener(type, handle);
@@ -2004,7 +2003,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     onBrush = watchBrush;
   }
   function checkBrush() {
-    if (svg.getAttribute?.("display") === "none") return;
+    if ((!plush && !brush) || svg.getAttribute?.("display") === "none") return;
     if (plush && scene.querySelector('.movable-toy:not([display]) [data-toy-kind="blue-brush"]')) {
       onBrush();
     }
@@ -2754,7 +2753,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     svg.setAttribute("display", "none");
   }
   function restoreSlot(slot) {
-    const detail = {toy, slot, frame: rest, accepted: false};
+    const detail = {toy, slot, frame: awayFrame ?? rest, accepted: false};
     toy.dispatchEvent(new CustomEvent("babyz-chest-restore", {bubbles: true, detail}));
     if (detail.accepted || chest.dataset?.ready === undefined) storeInSlot(slot);
     else {
@@ -2763,7 +2762,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
   }
   function stow(id, point, hand) {
-    const detail = {toy, frame: doll ? previousFrame : rest, point, hand, slot: null};
+    const detail = {toy, frame: awayFrame ?? (doll ? previousFrame : rest), point, hand, slot: null};
     toy.dispatchEvent(new CustomEvent("babyz-chest-drop", {bubbles: true, detail}));
     if (detail.slot === null) return false;
     storeInSlot(detail.slot);
