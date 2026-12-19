@@ -267,6 +267,7 @@ function loadedCar(floors = Array(16).fill(100), records = new Map()) {
     };
   }
   const scene = room("Playroom", floors), family = room("Family Room", Array(16).fill(240));
+  family.querySelector("[data-room-floors]").dataset.roomLedges = "290,170,390,176";
   const element = attributes => ({attributes, getAttribute: key => attributes[key] ?? null,
                                   setAttribute: (key, value) => { attributes[key] = String(value); },
                                   removeAttribute: key => { delete attributes[key]; }});
@@ -416,6 +417,26 @@ test("a car reloaded in the Family Room can travel back to the Playroom and driv
   assert.deepEqual(JSON.parse(first.records.get(carKey)), {
     rect: [303, 201, 379, 277], friction: 31, elasticity: 30, size: 40, heading: 3, beep: 4,
   });
+});
+
+test("a car reloaded after a chest transfer ignores a ledge on release and during a fall", () => {
+  const first = loadedCar();
+  first.release(500);
+  first.take(first.family);
+  // At y = 92 the NE frame's bottom meets the ledge at 170. At 62 it starts outside the
+  // 27-pixel landing band and crosses the ledge on the third update. Gravity moves it 6, 12 and
+  // 18 pixels in those updates, so both releases leave 64 pixels to the floor at 240.
+  for (const [y, ticks] of [[92, 1], [62, 3]]) {
+    const next = loadedCar(undefined, new Map(first.records));
+    assert.equal(next.car.ownerSVGElement.parentElement, next.family);
+    next.release(y);
+    for (let i = 0; i < ticks; i++) next.update();
+    assert.equal(next.car.dataset.fall, "64");
+    next.update();  // A ledge contact would sound at the start of this update.
+    assert.deepEqual(next.events, ["babyz-toy-car-pickup", "babyz-toy-car-drop"]);
+    next.pagehide();
+    assert.ok(JSON.parse(next.records.get(carKey)).rect[3] >= 240);
+  }
 });
 
 test("a still car falls through the smooth horizon boundary and the floor contact sounds", () => {

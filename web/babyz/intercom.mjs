@@ -314,8 +314,8 @@ export function startMotion(body, origin, dx, dy) {
   const rebound = Math.max(0, body.elasticity) / 100;
   const gravity = 6.5 * Number(toy.dataset?.gravity ?? 50) / 50;
   const floorOffset = Number(toy.dataset?.floorOffset ?? 0);
-  // The physics look for a ledge only for a sprite whose flag 0x3dd5 is set, which the pillow's constructor clears
-  // (VA 0x645741, 0x64642f, Sprite_Pill VA 0x6a5758).
+  // Both ledge checks require byte 0x3dd5 (VA 0x645741, 0x64642f). The pillow and car constructors clear it
+  // (Sprite_Pill VA 0x6a584e, Red Toy Car RVA 0x121b).
   const ledges = body.landsOnLedges === false ? [] : body.ledges ?? [];
   const stacker = () => body.stacker?.();
   function horizon(x, {left, right}) {
@@ -1463,7 +1463,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   // The toy as the motion needs it (startMotion). The Rattle's update reads the speed and the bounce the motion tells.
   const motionBody = {
-    toy, scene, horizons, materials, cell, ledges, landsOnLedges: !pillow, width, height, elasticity, drawRect,
+    toy, scene, horizons, materials, cell, ledges, landsOnLedges: !pillow && !car, width, height, elasticity, drawRect,
     place(at) {
       const before = lastFreePosition;
       place(at);

@@ -36,6 +36,9 @@ MODULE_CODE = (
     # target (0x452c) and the state (0x4530) to -1, clears the speed (0x4548), the arrow countdown (0x4550), the left
     # turn (0x4554), the bump's wait (0x4558) and the engine (0x4566, 0x4568), asks for a goal (0x4544) and draws the
     # beep, field 0x4534, as (rand() >> 2) % 12.
+    # GetSprite calls this constructor. It zeroes ebx, calls ToySprite's constructor and clears byte
+    # 0x3dd5 with bl at 0x1000121b, so the car passes through ledges.
+    (0x10003324, "e8f7ddffff"), (0x1000113e, "33db"), (0x10001196, "ff1558540010"),
     (0x1000118e, "bf01000000"),
     (0x100011c5, "c706fc550010c786503b0000c4550010"),
     (0x100011e2, "83c8ff83c404c7843130010000a455001089be284500008b3de0540010c686cd3d000001c686cc3d000001c686ce3d000001"
@@ -221,13 +224,14 @@ VTABLES = {
                  0x2d4: "?UpdateFilmstripAndRect@AlpoSprite@@UAEXXZ", 0x334: "?GetRooted@AlpoSprite@@UAE_NXZ",
                  0x354: "?SetUsed@AlpoSprite@@UAEXPAV1@@Z", 0x378: "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z",
                  0x380: "?PlaySoundIndex@AlpoSprite@@UBE?AVDxSHandle@@H_NHHH@Z",
-                 0x388: "?PlaySurfaceContactSound@AlpoSprite@@UAEXXZ"},
+                 0x388: "?PlaySurfaceContactSound@AlpoSprite@@UAEXXZ",
+                 0x39c: "?DoDefaultPhysics@AlpoSprite@@UAEX_N@Z", 0x3c8: "?InitToy@ToySprite@@UAEX_NPAVHost@@@Z"},
     0x100055c4: {0x0: "?RunClicks@AlpoSprite@@UAEXXZ", 0x4: "?RunAlways@ToySprite@@UAEXXZ", 0x8: 0x100016f0}}
 MODULE_IMPORTS = {0x10005270: "?NonTestingKeyIsPressed@XSystem@@SA_NH@Z",
                   0x10005008: "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z",
                   0x10005020: "??0Match@@QAE@W4EMatch@@@Z", 0x10005024: "?g_Case@@3V?$XTSmartPtr@PAVSprite_Case@@@@A",
                   0x10005404: "?GetHoldPoint@AlpoSprite@@UBE?AU?$XTPoint@H@@XZ",
-                  0x10005488: "?DoPhysics@AlpoSprite@@UAEXXZ",
+                  0x10005458: "??0ToySprite@@QAE@XZ", 0x10005488: "?DoPhysics@AlpoSprite@@UAEXXZ",
                   0x10005028: "?GetSpriteHoldingThis@@YAPAVAlpoSprite@@PAV1@@Z", 0x1000502c: "?rand2@@YAHHH@Z",
                   0x10005034: "?RemInHostExtraCode@ToySprite@@UAEXAAVHost@@PBD1@Z",
                   0x10005038: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
@@ -276,6 +280,14 @@ EXE_CODE = (
                "b0c4ffffff90fc01000025ff00000085c0746e8b4dec81e9503b0000894df08b55f08b82f04300008945f8837df800742b8b4d"
                "f08b91f04300008955f46a0068d0b877006848b777006a008b45f450e8373e070083c4148945e8eb07c745e800000000837de8"
                "0074188b4dec81e9503b00008b55ec8b82b0c4ffffff9098030000"),
+    # ToySprite calls AlpoSprite's constructor, which initially allows landings on ledges. Once the
+    # car clears the flag, DoDefaultPhysics skips the ledge checks on release and during a fall.
+    (0x678de1, "e8765efcff"), (0x63f866, "c681d53d000001"),
+    (0x645741, "8a91d53d000085d20f84ff010000"), (0x64642f, "8a82d53d000085c00f846b010000"),
+    # A reload restores the 39 adjectives through SetAdjValue and calls InitToy(false, host).
+    # Its call to InitToyExtraCode does not repeat construction or set the ledge flag.
+    (0x5e2d6e, "837dfc277d228b55fc8b45f48b8c9020020000518b55fc528b45088b108b4d08ff923c020000ebcf"),
+    (0x5e52be, "e857daffff8b854cfeffff506a008b4dc88b118b4dc8ff92c8030000"), (0x679158, "ff90e8030000"),
     # AlpoSprite::DoPhysics hands the sprite to the room's slot +0xb8, Area::DoPhysics, which runs the sprite's default
     # physics, slot +0x39c.
     (0x6440df, "558bec83ec0c894df8a120747c008945fc8b4df8518b55fc8955f48b45f48b108b4df4ff92b80000008be55dc3"),
@@ -361,6 +373,9 @@ class InstalledToyCarTests(unittest.TestCase):
 
         for value in (0x44f0, 0x44e4, 0x44f0 - 0x3b50, 0x44e4 - 0x3b50):
             self.assertEqual(named(value), [], hex(value))
+        # Only the constructor names the ledge flag, including from the Host part.
+        self.assertEqual(named(0x3dd5), [0x1000121d])
+        self.assertEqual(named(0x3dd5 - 0x3b50), [])
         self.assertEqual(named(0x456c), [0x1000129d])
         self.assertEqual(named(0x456d), [0x1000127e, 0x10001671, 0x100016a6, 0x100016ad, 0x100016d4, 0x100016da])
         imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
