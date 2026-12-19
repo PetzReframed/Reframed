@@ -200,6 +200,50 @@ test("a room without visible care lines reads both saved values and downloads th
   assert.deepEqual([...storage.values], before);
 });
 
+test("a stale room preserves the newer baby's meal and side records but can download its own changes", async () => {
+  const save = authoredBaby(), id = await sha256(save), storage = memoryStorage(), downloads = [];
+  const first = bound(roomPage("Kitchen", save, id), storage, {download: file => downloads.push(file)});
+  const second = bound(roomPage("Kitchen", save, id), storage);
+  first.feed({fullness: 72});
+  second.feed({energy: 85});
+  assert.match(second.status(), /another tab/i);
+  const fed = [...storage.values];
+  second.travel("Nursery");
+  second.diaper(1);
+  second.clothes({worn: []});
+  second.illness({sick: true, spots: null});
+  assert.deepEqual([...storage.values], fed);
+  const reopened = bound(roomPage("Kitchen", save, id), storage);
+  assert.equal(reopened.nodes["babyz-storage"].dataset.fullness, "72");
+  reopened.feed({fatness: 60});
+  first.feed({energy: 62});
+  first.nodes["babyz-download-baby"].click();
+  const local = readCareFields(new Uint8Array(await downloads[0].arrayBuffer()));
+  assert.deepEqual([local.energy, local.fatness], [62, 50]);
+  const kept = readCareFields(readKeptBaby(storage, id).save);
+  assert.deepEqual([kept.fullness, kept.fatness, kept.energy], [72, 60, 99]);
+});
+
+test("a stale page cannot recreate a removed baby or overwrite a diaper, wardrobe or illness change", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  for (const change of [
+    (page, storage) => storage.removeItem(babyzBabyKey(id)),
+    page => page.diaper(1),
+    page => page.clothes({worn: ["Shirt"]}),
+    page => page.illness({sick: true, spots: null}),
+  ]) {
+    const storage = memoryStorage();
+    const open = () => bound(roomPage("Nursery", save, id), storage);
+    const older = open(), newer = open();
+    change(newer, storage);
+    const after = [...storage.values];
+    older.diaper(0);
+    older.feed({energy: 40});
+    assert.match(older.status(), /another tab/i);
+    assert.deepEqual([...storage.values], after);
+  }
+});
+
 test("a failed browser write still leaves the latest care fields available for download", async () => {
   const save = authoredBaby(), id = await sha256(save);
   const storage = memoryStorage(), downloads = [];
@@ -428,6 +472,9 @@ test("Restore reopens a downloaded baby in its prepared room without replacing o
   chooser.files = [downloads[0]];
   await chooser.change();
   assert.equal(reloads, 1);
+  assert.deepEqual([...storage.values], before);
+  page.feed({energy: 10});
+  page.diaper(0);
   assert.deepEqual([...storage.values], before);
   const reloaded = bound(roomPage("Nursery", save, id), storage, options);
   assert.match(reloaded.status(), /Restored/);

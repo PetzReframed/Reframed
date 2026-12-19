@@ -2428,6 +2428,16 @@ def check_storage(browser, url):
         expect(status).to_have_text("Restored 1 baby and the rooms. " + kept_line)
         expect(left).to_be_checked()
         assert kept() == ("Nursery", fed)
+        # A second tab opened before a meal must not write its stale copy back over the meal.
+        other = context.new_page()
+        other.goto(url)
+        expect(other.locator("#babyz-storage-status")).to_have_text(kept_line)
+        feed({"fullness": 61})
+        other.evaluate("""() => document.dispatchEvent(new CustomEvent('babyz-care-fields', {detail: {energy: 90}}))""")
+        expect(other.locator("#babyz-storage-status")).to_contain_text("Another tab changed this baby")
+        other.close()
+        fed = kept()[1]
+        assert read_care_fields(fed).brains[:2] == (100, 61)
         # A .baby replaces the care progress of this baby alone. Cancelling leaves the later meal intact.
         with page.expect_download() as pending:
             page.get_by_role("button", name="Download .baby").click()

@@ -26,7 +26,7 @@ import {checkBabyCopy, editCareFields, readCareFields} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {babyzClothesKey, babyzDiaperKey, babyzIllnessKey, decodeBabySave, keepBaby, readKeptBaby} from "./storage.mjs";
+import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzIllnessKey, decodeBabySave, keepBaby, readBabyRecord} from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
 const NOTICE = "babyz:restore-notice";
@@ -146,11 +146,25 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   let original = null, baby = null, kept = false, said = storage ? "" : UNAVAILABLE;
   let hasCare = false, illness = null;
+  // A second tab can restore a backup or care for this baby before this page saves again.
+  // Remember the bytes actually kept, including the three records outside the .baby file.
+  const previous = new Map();
+  function write(key, value) {
+    for (const [name, expected] of previous) {
+      if (storage.getItem(name) !== expected) {
+        kept = false;
+        status.textContent = "Another tab changed this baby. Download this copy if you want to keep it, then reload.";
+        return;
+      }
+    }
+    storage.setItem(key, value);
+    previous.set(key, value);
+  }
   function saveBaby(changes, savedTime = now()) {
     const save = hasCare || changes ? editCareFields(baby.save, {...changes, savedTime}) : baby.save;
     // Keep a downloadable copy even if the browser has run out of storage.
     baby.save = save;
-    if (kept) keepBaby(storage, baby.id, {room, save});
+    if (kept) write(babyzBabyKey(baby.id), babyRecord({room, save}));
   }
   // Whether the baby's diaper is dirty, as this browser keeps it or as the page was prepared (#held-audio below).
   function dirty() {
@@ -163,7 +177,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   function keepIllness(record) {
     try {
-      storage.setItem(babyzIllnessKey(baby.id), JSON.stringify(record));
+      if (kept) write(babyzIllnessKey(baby.id), JSON.stringify(record));
     } catch {
       // A refused write keeps the illness for this visit alone.
     }
@@ -176,7 +190,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (storage) {
       let found;
       try {
-        found = readKeptBaby(storage, baby.id);
+        for (const key of [babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzIllnessKey]) {
+          const name = key(baby.id);
+          previous.set(name, storage.getItem(name));
+        }
+        const record = previous.get(babyzBabyKey(baby.id));
+        found = record === null ? null : readBabyRecord(record);
         if (found && !sameBaby(found.save, baby.save)) found = undefined;
       } catch {
         found = undefined;
@@ -202,7 +221,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           if (rested) ({changes, illness} = restedIllness(fields, before, dirty(), random));
           if (!found || found.room !== room || rested) saveBaby(rested ? {...changes, energy: 100} : null, savedTime);
           if (illness && illness.sick !== before.sick) keepIllness(illness);
-          said = keptLine();
+          said = kept ? keptLine() : status.textContent;
         } catch (error) {
           said = "This browser could not keep the baby: " + error.message;
         }
@@ -245,7 +264,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   doc.addEventListener("babyz-diaper", event => {
     if (!kept || !baby) return;
     try {
-      storage.setItem(babyzDiaperKey(baby.id), event.detail?.status === 1 ? "1" : "0");
+      write(babyzDiaperKey(baby.id), event.detail?.status === 1 ? "1" : "0");
     } catch {
       // A refused write keeps the status for this visit alone.
     }
@@ -263,7 +282,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   doc.addEventListener("babyz-clothes", event => {
     if (!kept || !baby) return;
     try {
-      storage.setItem(babyzClothesKey(baby.id), JSON.stringify(event.detail));
+      write(babyzClothesKey(baby.id), JSON.stringify(event.detail));
     } catch {
       // A refused write keeps the clothes for this visit alone.
     }
@@ -319,7 +338,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (!kept) return;
     try {
       saveBaby();
-      show(keptLine());
+      if (kept) show(keptLine());
     } catch (error) {
       show("This browser could not keep the baby: " + error.message);
     }
@@ -367,6 +386,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const {restoreBabyzBackup} = await loadBackup();
         result = restored(await restoreBabyzBackup({file, storage, photos}));
       }
+      // The old page can still receive a care event while navigation is pending.
+      kept = false;
       try {
         getSession().setItem(NOTICE, result);
       } catch {

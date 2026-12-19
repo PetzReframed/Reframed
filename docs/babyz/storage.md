@@ -52,6 +52,10 @@ On load the page puts the save's fields on the Kitchen's care line, `#baby-care`
 
 The browser writes the time of the last save in whole Unix seconds when it first keeps a baby with care fields, saves a care change or records a room change. On load it compares the current time with the timestamp in the kept or supplied save. More than 180 minutes restores energy to 100, runs the rules of [the illness and the chicken pox](illness.md#loading) and saves the rested baby. Exactly 180 minutes leaves its energy alone. The timestamp measures time since the last write, so time spent on an open page without a save also counts. These rules reproduce the elapsed-time energy branch of `LoadBabyBiorhythms` and the timestamp of `BabySprite::SavePetzInfo`. The original's shell flags and other brain changes on load are described under [care fields in the save](feeding.md#care-fields-in-the-save).
 
+## Playing in two tabs
+
+Before saving a baby, the page checks the baby file, clothes, diaper and illness against the last values it read or wrote. If another tab has since changed or removed any of them, the older page stops saving that baby and offers a way to keep its progress. Choose **Download .baby** for a separate copy, then reload to see the newer progress. A successful restore stops the old page from saving the baby during the reload.
+
 ## Download the current baby
 
 On a page prepared with `--saved-baby`, **Download .baby** gives you a copy of the baby you are playing with. It includes the latest care changes, even if the browser cannot store them. The file keeps the original name in the header, the portraits and all bytes outside the edited fields and checksums. The download name starts with `Babyz-` and uses up to 80 characters of the saved name, replacing characters Windows refuses in filenames. Downloading leaves the saved time and browser data alone.
@@ -123,11 +127,15 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [`test_page_modules.py`](../../tests/babyz/test_page_modules.py) builds an authored module tree and checks the graph, the renamed specifiers, the data URLs, the hosted files and their names, the refusal of a cycle, and that the room modules reach the shared code only through bare names. Run it with `python -m unittest tests.babyz.test_page_modules`.
 - The [authored browser check](../../tests/babyz/check_browser_authored_nursery.py) serves the authored Nursery through the production handler. With `--storage-only` Chromium keeps the authored baby and an open window across a reload, sends a meal through the event, backs up, changes the meal and the window, restores the backup, and checks the kept save with the Python care-field reader. It downloads the baby, cancels a restore, then accepts the same copy and verifies that the window stays closed. It then refuses a Petz 5 backup, an Oddballz backup and a truncated archive without a write. With `--diaper-changing-only` it leaves an authored Clothes Closet's diaper genie open and finds it open after a reload. [`test_hosted_nursery.py`](../../tests/babyz/test_hosted_nursery.py) fetches every module file the hosted page lists and checks its SHA-256 and media type.
 
+## Bugs
+
+- [An older tab could overwrite a saved baby](bugs/port/stale-baby-save.md)
+
 ## Not established
 
 - Opening a kept, changed or backed-up save in the original game. [Feeding](feeding.md#not-established) lists the same limit for the care-field tool.
 - The changes on load that the shell's field `0x594` and byte `0x2b` call for. The browser runs the rules of a load after more than 180 minutes away for the energy and [the illness](illness.md#loading) alone.
-- Two tabs of one page each keep their own copy of the baby, and the later change of a care field wins. Restore does not stop another open tab from writing afterwards.
+- Two tabs can still write at the same instant. Checking the current records and writing a new value are separate browser operations.
 - No browser check opens a page from disk: its import map of `data:` modules is checked by the Python test alone, and the browser check runs the hosted files in Chromium. Firefox and Safari were not checked. The pages with an installation-backed baby and the production container were not run with these modules.
 - How close a real household comes to the browser's storage allowance was not measured.
 - No browser check backs up or restores photos, deletes the photo database or loads the gallery from `/shared/` on a Babyz page. That the production `/babyz/` mount answers `/shared/` paths through the shared handler was read from the code, not run. A restore that adds photos and then fails to write the names leaves the photos added.
