@@ -150,7 +150,7 @@ Use **Choose a ToyChest** below the room to switch to Hippo (nine toys) or the r
 
 ## Sounds of the prepared pages
 
-Open **Sound Options** on a playable page to change what you hear. **Babyz Sounds On** controls all sound, including songs. **Play Area Sounds** controls the Back Yard recordings, the Kitchen refrigerator hum and the taps. **Play Sound Effects Only if Front Window** mutes effects when you switch windows or hide the page. A record keeps playing. Switching sound off and on leaves the timing of a tap, song or other recording intact.
+Open **Sound Options** on a playable page to change what you hear. **Babyz Sounds On** controls all sound, including songs. **Play Area Sounds** controls the Back Yard recordings, the Kitchen refrigerator compressor and the taps. **Play Sound Effects Only if Front Window** mutes effects when you switch windows or hide the page. A record keeps playing. Switching sound off and on leaves the timing of a tap, song or other recording intact.
 
 The browser saves these [sound settings](rooms.md#sound-settings) under `babyz:sound` and includes them in Back Up. The [sound tests](../../tests/babyz/sound-options.test.mjs) cover changing the switches during playback, switching windows and playing with storage blocked.
 

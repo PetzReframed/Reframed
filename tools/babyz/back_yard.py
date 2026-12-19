@@ -26,15 +26,18 @@ def back_yard_scripts(room: PeFile, language: str, *, bunny: bool = False) -> st
     sounds = sound_bank(room, room, language, SOUND_LIST, SOUNDS)
     if not sounds:
         return inline_module(WEB / "back-yard.mjs") if bunny else ""
-    # A browser lets a page sound only after the player's first press, which a touch makes only as it ends, so the
-    # yard is quiet until the first release, and each release starts again a sound that the browser has suspended.
+    # A keyboard press or pointer release can start audio and resume a suspended context. A touch counts on release.
     # Each recording plays through two gains, one for each channel, and leaves the audio graph when it ends or stops.
     return f"""<script type="application/json" id="back-yard-audio">{json.dumps(sounds)}</script>
 <script>
 const yardSounds = JSON.parse(document.getElementById("back-yard-audio").textContent);
 const yardRecordings = new Map();
 let yardAudio = null;
-document.addEventListener("pointerup", () => {{ (yardAudio ??= new AudioContext()).resume(); }}, {{capture: true}});
+function unlockYardAudio() {{
+  (yardAudio ??= new AudioContext()).resume();
+}}
+document.addEventListener("pointerup", unlockYardAudio, {{capture: true}});
+document.addEventListener("keydown", unlockYardAudio, {{capture: true}});
 function hushYardRecording(audio) {{
   audio.pause();
   yardRecordings.get(audio)?.disconnect();

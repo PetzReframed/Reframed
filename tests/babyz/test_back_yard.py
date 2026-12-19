@@ -75,11 +75,14 @@ class BackYardTests(unittest.TestCase):
                           "hammering": [30, 31, 32], "lawnmower": [33], "plane": [34], "sprinkler": [35]})
         waves = [b64encode(decode_wave(recording(slot))[1]).decode("ascii") for slot in SLOTS]
         self.assertEqual(sounds["clips"], [f"data:audio/wav;base64,{wave}" for wave in waves])
-        # The page's sound starts as the first press ends. The listeners play each request through playFoley at its
-        # channels' gains, hand the module the playing recording and stop the yard's recordings as the player leaves.
+        # A keyboard press or pointer release unlocks the same context. The listeners play each recording
+        # at its channels' gains, hand it to the module and stop the yard's recordings as the player leaves.
         for line in ("let yardAudio = null;",
-                     'document.addEventListener("pointerup", () => { (yardAudio ??= new AudioContext()).resume(); }, '
-                     "{capture: true});",
+                     "function unlockYardAudio() {",
+                     "  (yardAudio ??= new AudioContext()).resume();",
+                     'document.addEventListener("pointerup", unlockYardAudio, {capture: true});',
+                     'document.addEventListener("keydown", unlockYardAudio, {capture: true});',
+                     "  if (!yardAudio) return;",
                      'document.addEventListener("babyz-back-yard-sound", event => {',
                      '  const audio = playFoley(yardSounds, event.detail.action, event.detail.index, "area");',
                      "    source.connect(new GainNode(yardAudio, {gain})).connect(merger, 0, channel));",
@@ -154,6 +157,7 @@ class BackYardTests(unittest.TestCase):
         parts = rooms[0].parts
         self.assertIn(BUNNY_INSTRUCTIONS, parts.instructions)
         for page in (html, parts.scene + parts.data + parts.scripts):
+            self.assertNotIn("unlockYardAudio", page)
             self.assertEqual(page.count('id="yard-bunny"'), 1)
             self.assertEqual(page.count('id="yard-bunny-model"'), 1)
             self.assertEqual(page.count("export function bindBackYard("), 1)
@@ -169,7 +173,7 @@ class BackYardTests(unittest.TestCase):
         output = self.root / "back-yard.html"
         self.page(output)
         html = output.read_text(encoding="utf-8")
-        for text in ('id="back-yard-audio"', "export function bindBackYard(", YARD_INSTRUCTIONS):
+        for text in ('id="back-yard-audio"', "unlockYardAudio", "export function bindBackYard(", YARD_INSTRUCTIONS):
             self.assertNotIn(text, html)
 
 
