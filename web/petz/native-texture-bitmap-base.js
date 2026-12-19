@@ -159,15 +159,15 @@ export function createNativeTextureBitmapBase(world, isFilmstrip) {
     if (flags & 1) call("freeNativePetConstruction", bitmap);
     return bitmap;
   }
-  function load(bitmap, path, compressed, secondFlag, thirdFlag, fallback = null) {
+  function load(bitmap, path, compressed, secondFlag, thirdFlag, fallback = null, libraryOnly = false) {
     record(bitmap);
     const temporary = memory.construct({}, pointer(bitmap.field4));
     let destroying = false;
     try {
       let result = false;
-      // A loose texture can fill a missing reference. The original library and
-      // file lookup still take precedence. Flag 8 restricts the retry to disk.
-      if (!nil(pointer(path)) && (loading.load(temporary, path, "rb", 0, !fallback) === 0 ||
+      // A trial can name a private file directly. Flag 0x10 limits that
+      // lookup to resources. Only the resolved fallback can read disk (8).
+      if (!nil(pointer(path)) && (loading.load(temporary, path, "rb", libraryOnly ? 0x10 : 0, !fallback) === 0 ||
           fallback && loading.load(temporary, fallback, "rb", 8, true) === 0)) {
         if (byte(bitmap.field110)) { releaseSprites(bitmap); clearMembers(bitmap); }
         if (byte(compressed)) {
