@@ -18,6 +18,7 @@ SELECTIONS = (
     "tests.babyz.test_adoption",
     "tests.babyz.test_care_fields",
     "tests.babyz.test_kitchen_scene",
+    "tests.babyz.test_kitchen_magnets",
     "tests.babyz.test_room_scenes",
     "tests.babyz.test_record_player",
     "tests.babyz.test_fireplace",

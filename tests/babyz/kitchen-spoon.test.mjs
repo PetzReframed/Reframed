@@ -98,7 +98,7 @@ const image = (dataset, [x, y, width, height], display) =>
 // jar of capacity 3 out of the refrigerator, the model of the Peas Food Jar and the Spoon, held at its ball 0, dipping
 // with ball 18 at (0, 10) of its own coordinates. Every frame of the jars starts hidden, as on the page.
 // localStorage is the browser's storage the page keeps its foods in, if any.
-function kitchen(localStorage = undefined, tray = false, spoonModel = null, coldBottle = false, bottleModel = null) {
+function kitchen(localStorage = undefined, tray = false, spoonModel = null, coldBottle = false, bottleModel = null, placement = null) {
   const spoonItem = new FakeNode("g", {dataset: {closetItem: "spoon", slot: "0", entry: "0", takes: "spoon"}});
   const spongeItem = new FakeNode("g", {dataset: {closetItem: "sponge", slot: "1", entry: "1"}});
   const peasItem = new FakeNode("g", {dataset: {closetItem: "peas-food-jar", slot: "2", entry: "2",
@@ -144,6 +144,7 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
                                   children: [new FakeNode("rect", {attributes: {x: "0", y: "0", width: "20", height: "30"}}),
                                              ...peasFrames]});
   const peasStored = new FakeNode("g", {dataset: {food: "peas-food-jar", places: "[[0,0,0]]"}, attributes: {display: "none"}});
+  if (coldBottle) peasStored.dataset.places = stored.dataset.places;
   const model = new FakeNode("svg", {attributes: {class: "movable-toy"}, children: [peas, peasStored]});
   const poses = ["empty", "bitten", "full-banana-food-jar"].map((spoonPose, index) =>
     new FakeNode("g", {dataset: {spoonPose}, attributes: index ? {display: "none"} : {}}));
@@ -197,6 +198,7 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   bindKitchenCloset(doc, clock);
   if (tray) bindMilkBottle(doc, clock);
   bindSpoon(doc, clock);
+  if (placement) scene.dataset.kitchenFoods = JSON.stringify(placement);
   bindKitchenFridge(doc, clock);
   bindClosetDrops(doc);
   // The page's module of the movable toys runs the motion that these toys ask for with babyz-toy-motion.
@@ -1122,6 +1124,37 @@ test("a bottle from the food closet feeds independently while another bottle sta
   trayPointer(last.querySelector("rect"), "pointermove", [160, 135]);
   trayPointer(last.querySelector("rect"), "pointerup", [160, 135], 30);
   assert.equal(last.dataset.chairSlot, "0");
+});
+
+test("saved Kitchen copies take independent shelf and floor places and keep working after a reload", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  const placement = [
+    {id: "milk-bottle", slots: [0], room: [{center: [300, 190]}, {center: [140, 170]}]},
+    {id: "spoon", room: [{center: [570, 10]}, {center: [260, 210]}]},
+    {id: "banana-food-jar", slot: 1},
+    {id: "banana-food-jar-closet-1", center: [380, 120]},
+    {id: "peas-food-jar-closet-1", slot: 2},
+  ];
+  for (const first of [true, false]) {
+    const k = kitchen(storage, true, null, true, null, placement);
+    const bottles = k.scene.querySelectorAll("[data-nipple-ball]");
+    const spoons = k.scene.querySelectorAll("[data-mouth-ball]");
+    assert.deepEqual(bottles.map(node => node.getAttribute("transform")),
+                     ["translate(300 185)", "translate(140 165)"]);
+    assert.deepEqual(spoons.map(node => node.getAttribute("transform")),
+                     ["translate(570 10)", "translate(260 205)"]);
+    assert.equal(k.doc.getElementById("banana-food-jar-closet-1").getAttribute("transform"), "translate(370 105)");
+    assert.equal(k.shelves.querySelector('[data-food="peas-food-jar-closet-1"]').dataset.slot, "2");
+    if (first) {
+      k.scene.dispatchEvent(new CustomEvent("babyz-spoon-placed"));
+      assert.ok(records.has("babyz:Kitchen:foods"));
+      placement.length = 0;
+    } else {
+      trayPointer(bottles[1].querySelector("rect"), "pointerdown", [140, 165]);
+      assert.equal(k.scene.dataset.heldToy, bottles[1].id);
+    }
+  }
 });
 
 test("a refrigerated bottle returns on cancel and shares empty shelf positions with food across a reload", () => {

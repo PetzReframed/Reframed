@@ -482,6 +482,17 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // Storage quotas and file-origin restrictions do not affect the current visit.
     }
   }
+  // Original room records give the draw point of the saved pose. A turned bottle or spoon
+  // can have a different resting size. Centre the new drawing on that point and clip it
+  // to the room just as the first update does, then use the usual browser restore path.
+  function fromHost(entry, toy) {
+    if (!entry.center || !toy) return entry;
+    const hit = toy.querySelector("rect");
+    const [dx, dy, w, h] = ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));
+    const x = Math.max(0, Math.min(width - w, entry.center[0] - Math.floor(w / 2)));
+    const y = Math.max(0, Math.min(height - h, entry.center[1] - Math.floor(h / 2)));
+    return {rect: [x, y, x + w, y + h], at: [x - dx, y - dy]};
+  }
   function restoreFoods() {
     let kept = null;
     try {
@@ -489,13 +500,22 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     } catch {
       // A malformed record or blocked local storage leaves the refrigerator's first contents.
     }
-    if (!Array.isArray(kept)) return;
+    const prepared = !Array.isArray(kept);
+    if (prepared) {
+      if (!scene.dataset.kitchenFoods) return;
+      kept = JSON.parse(scene.dataset.kitchenFoods);
+    }
     const entries = new Map(kept.filter(entry => typeof entry?.id === "string").map(entry => [entry.id, entry]));
     for (const id of entries.keys()) {
       const kind = /^(.+)-closet-\d+$/.exec(id)?.[1];
       const template = Array.from(scene.querySelectorAll("[data-food-kind]"))
         .find(node => node.dataset.foodKind === kind);
       if (template && !foods.has(id)) copy(template, id);
+      if (prepared) {
+        const toy = doc.getElementById(id), entry = entries.get(id);
+        if (entry.room) entry.room = entry.room.map(place => fromHost(place, toy));
+        else if (entry.center) entries.set(id, fromHost(entry, toy));
+      }
     }
     // A reload brings every food back full: the container's constructor zeroes its taken count and no record keeps it
     // (Sprite_Food_Container, VA 0x69d868).

@@ -1,6 +1,7 @@
 """The prepared Kitchen from authored resources: props, first fill, magnets, high chair, page and feeding parts
 (babyz/kitchen.md, babyz/feeding.md)."""
 
+from html import unescape
 import json
 from pathlib import Path
 import re
@@ -9,13 +10,14 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from server.petz.assets import PeFile
+from server.petz.assets import AssetError, PeFile
 from tests.babyz.test_care_fields import authored_save
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import MILK, bitmap, single_pose
 from tests.babyz.test_room_inventory import catalogue
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.kitchen_browser import write_kitchen_page
+from tools.babyz.kitchen_browser import saved_foods, write_kitchen_page
+from tools.babyz.nursery_browser import saved_toy_placements
 from tools.babyz.kitchen_closet import catalogue_order, closet_view
 from tools.babyz.kitchen_closet import door_regions as closet_door_regions, slot_rects as closet_slot_rects
 from tools.babyz.kitchen_feeding import bottle_view, care_output, feeding_scripts, spoon_view
@@ -114,6 +116,40 @@ class KitchenSceneTests(unittest.TestCase):
             entries.update(filmstrip(name, frames))
         path.write_bytes(resource_pe(entries)[0])
         return PeFile(path)
+
+    def test_saved_foods_keep_each_room_copy_and_each_shelf_slot_separate(self):
+        def row(name, rect=(0, 0, 0, 0)):
+            data = bytearray(736)
+            path = rf"\Resource\Toyz\{name}.toy".encode("ascii")
+            data[:len(path)] = path
+            struct.pack_into("<4i", data, 0x210, *rect)
+            return data
+
+        data = (row("Milk Bottle", (5, 6, 44, 82)) + row("Milk Bottle", (50, 51, 50, 51))
+                + row("Spoon", (72, 84, 124, 93)) + row("Banana Food Jar", (41, 5, 84, 53)))
+        room = saved_toy_placements(data, ("Milk Bottle", "Spoon", "Banana Food Jar"), "Kitchen")
+        fridge = (row("Milk Bottle") + bytes(736) + row("Banana Food Jar") + row("Banana Food Jar")
+                  + row("Peas Food Jar") + bytes(736 * 3) + row("Milk Bottle"))
+        entries = {entry["id"]: entry for entry in saved_foods(room, fridge)}
+        self.assertEqual(entries["milk-bottle"]["slots"], [0, 8])
+        self.assertEqual(entries["milk-bottle"]["room"], [{"center": (24, 44)}, {"center": (50, 51)}])
+        self.assertEqual(entries["spoon"]["room"], [{"center": (98, 88)}])
+        self.assertEqual(entries["banana-food-jar"]["slot"], 2)
+        self.assertEqual(entries["banana-food-jar-closet-1"]["slot"], 3)
+        self.assertEqual(entries["banana-food-jar-closet-2"]["center"], (62, 29))
+        self.assertEqual(entries["peas-food-jar-closet-1"]["slot"], 4)
+        self.assertEqual(len(entries), 6)
+
+    def test_absent_and_empty_kitchen_saves_have_different_meanings(self):
+        only_shelves = saved_foods(None, bytes(736 * 9))
+        self.assertEqual(only_shelves, [{"id": "milk-bottle", "slots": []}])
+        only_floor = saved_foods({}, None)
+        self.assertIn({"id": "milk-bottle", "slots": [0], "room": []}, only_floor)
+        self.assertIn({"id": "veggies-food-bowl", "slot": 2}, only_floor)
+        with self.assertRaisesRegex(AssetError, "refrigerator"):
+            saved_foods({}, bytes(736 * 8))
+        with self.assertRaisesRegex(AssetError, "refrigerator"):
+            saved_foods({}, bytes(736 * 9 + 1))
 
     def test_first_fill_follows_both_shell_thresholds(self):
         self.assertTrue(larger_layout(1001, 681))
@@ -821,6 +857,25 @@ class KitchenSceneTests(unittest.TestCase):
               patch("tools.babyz.kitchen_browser.spoon_view", return_value=carried),
               patch("tools.babyz.kitchen_browser.draw_layers", side_effect=record)):
             write_kitchen_page(self.root, page)
+            # The host can hold repeated copies, even with the same session number.
+            row = bytearray(736)
+            path = rb"\Resource\Toyz\Cracker Box.toy"
+            row[:len(path)] = path
+            struct.pack_into("<hxx4i", row, 0x20c, 23, 60, 200, 70, 206)
+            other = row.copy()
+            struct.pack_into("<4i", other, 0x210, 80, 220, 90, 226)
+            host, fridge = self.root / "floor.lkv", self.root / "shelves.lkv"
+            host.write_bytes(row + other)
+            fridge.write_bytes(bytes(9 * 736))
+            restored = self.root / "restored.html"
+            write_kitchen_page(self.root, restored, toy_placements=host, fridge_placements=fridge)
+        html = restored.read_text(encoding="utf-8")
+        self.assertEqual(json.loads(unescape(re.search(r'data-kitchen-foods="([^"]+)"', html)[1])),
+                         [{"id": "milk-bottle", "slots": [], "room": []}])
+        self.assertIn('display="none" viewBox="0 0 400 410"><g id="kitchen-cracker-box"', html)
+        self.assertEqual(re.findall(r'<g id="(kitchen-cracker-box-[\d-]+)"[^>]*transform="([^"]+)"', html),
+                         [("kitchen-cracker-box-23", "translate(60 198)"),
+                          ("kitchen-cracker-box-23-2", "translate(80 218)")])
         html = page.read_text(encoding="utf-8")
         scene = re.search(r'<div class="scene"[^>]*>(.*?)</div>', html, re.S)[1]
         # The closet gives the box from its slot and takes it back.

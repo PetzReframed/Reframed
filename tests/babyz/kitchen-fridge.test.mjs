@@ -59,7 +59,7 @@ const image = (dataset, [x, y, width, height], display) =>
 // the browser's storage the page keeps its foods in, if any. `materials` gives the room the rows of materials of its
 // surface map, which the real page has and with which a toy rebounds and rolls. `words` are the random words a food
 // draws its friction and bounce from.
-function kitchen(localStorage = undefined, {materials, words} = {}) {
+function kitchen(localStorage = undefined, {materials, words, placement} = {}) {
   const places = [[1, -100, -40], [1, -85, -40], [1, -70, -40], [2, -100, 0], [2, -85, 0], [2, -70, 0]];
   const awayOne = image({awayFrame: "1"}, [170, 60, 10, 10]), awayTwo = image({awayFrame: "2"}, [170, 90, 12, 10], "none");
   const jarStored = new FakeNode("g", {dataset: {stored: "banana-food-jar", slot: "2", food: "banana-food-jar",
@@ -106,6 +106,7 @@ function kitchen(localStorage = undefined, {materials, words} = {}) {
                       "babyz-fridge-food-contact"]) {
     doc.addEventListener(type, event => events.push([type.replace("babyz-fridge-", ""), event.detail]));
   }
+  if (placement) scene.dataset.kitchenFoods = JSON.stringify(placement);
   bindKitchenFridge(doc, clock);
   // The page's module of the movable toys runs the motion that a food asks for with babyz-toy-motion.
   bindToyMotion(doc, clock);
@@ -272,6 +273,17 @@ test("a cancelled hold returns the food to its slot while a bottle without a car
 
 // A model of the browser's storage over the records of `records`, a Map.
 const storage = records => ({getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, String(value))});
+
+test("the Kitchen uses prepared food positions only until the first browser save", () => {
+  const placement = [{id: "banana-food-jar", center: [138, 113]}];
+  const first = kitchen(undefined, {placement});
+  assert.equal(first.jar.getAttribute("transform"), "translate(-150 -200)");
+  assert.deepEqual(first.visibleFrames(), ["resting"]);
+  const empty = kitchen({getItem: () => "[]"}, {placement});
+  assert.equal(empty.jar.getAttribute("display"), "none");
+  const blocked = kitchen({getItem() { throw new Error("unavailable"); }}, {placement});
+  assert.equal(blocked.jar.getAttribute("transform"), "translate(-150 -200)");
+});
 
 test("a reload puts the food back in its slot or where it came to rest, or keeps it in the closet", () => {
   const records = new Map();

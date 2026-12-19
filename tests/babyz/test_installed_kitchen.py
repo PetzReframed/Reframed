@@ -107,6 +107,24 @@ CODE = (
                     "2b4dd43bc17d118b55dc2b55d42b55bc8b45dc2bc28945dc"),
     # ToySprite::RemInHostExtraCode picks RestingA for an unheld toy.
     (EXE, 0x67a2fc, "c745ec64a57a00"),
+    # Host::save_contained_sprites saves type 33's stuck byte, letter and draw point in AlpoInfo after the
+    # common fields. Its record begins at ebp - 0x440.
+    (EXE, 0x5e59cf, "83bd00f8ffff217405"),
+    (EXE, 0x5e59f5, "8a8838450000898d80feffff"),
+    (EXE, 0x5e5a0d, "8b913c450000899584feffff"),
+    (EXE, 0x5e5a40, "ff52408b088b5004894de88955ec8b45e8898588feffff8b4dec898d8cfeffff"),
+    # Host::load_contained_sprites tests +0x2bc for type 33, restores the flag and letter from +0x2c0/+0x2c4
+    # and calls initialize with the letter. Only a stuck letter calls SetPhysical(false), pushes Stuck and calls
+    # SetDrawPoint with +0x2c8/+0x2cc. RunAlways sets that point again as the three updates expire.
+    (EXE, 0x5e4f20, "8b88bc020000898d48feffff83bd48feffff1d0f84a001000083bd48feffff217405"),
+    (EXE, 0x5e4f99, "83b8c0020000000f95c18b55d0888a384500008b45d08b4dcc8b91c402000089903c450000"),
+    (EXE, 0x5e4fcd, "8b91c40200008995c4feffff6a008d85c4feffff508b4dd08b118b4dd0ff92f0030000"),
+    (EXE, 0x5e500c, "8a883845000085c90f84a80000006a008b55d08b028b4dd0ff9000020000"),
+    (EXE, 0x5e5052, "6884aa79008b8d8cfeffffe81160ecff508b8d8cfeffffe82962ecff"),
+    (EXE, 0x5e5071, "8b91c80200008955d88b45cc8b88cc020000894ddc8b55dc528b45d8508d8dbcfeffff518b55d08b028b4dd0ff5044"
+                    "8b4dd0c7812845000003000000"),
+    (EXE, 0x632818, "83bad809000000752a8b45c08b88e4090000518b90e0090000528d45e4508b4dc081e9503b00008b55c08b82b0c4"
+                    "ffffff5044"),
     # Sprite_Kitchen_Magnet::InitToyResources switches on the letter type through the table at 0x632d28.
     (EXE, 0x632a4a, "8b85d4fdffff8b883c450000898dccfdffff83bdccfdffff040f87d60000008b95ccfdffffff2495282d6300"),
     # on_drop_onto_fridge marks the magnet stuck, calls SetPhysical(false) through slot +0x200 and pushes Stuck.
@@ -160,8 +178,8 @@ CODE = (
     (EXE, 0x65c6f6, "c745f8000000006a006898b877006820b877006a006a006800647a00"),
 )
 # Babyz.exe string literals the code above pushes.
-LITERALS = {0x7aa564: "RestingA", 0x7a18d8: "Stuck", 0x7a04b4: r"%s%s\%s_Rev.flm", 0x7a04c4: r"%s%s\%s.flm",
-            0x7a04d0: "RestingA", 0x7a04f0: r"%s%s\highchair_tray_x1.flm",
+LITERALS = {0x79aa84: "Stuck", 0x7aa564: "RestingA", 0x7a18d8: "Stuck", 0x7a04b4: r"%s%s\%s_Rev.flm",
+            0x7a04c4: r"%s%s\%s.flm", 0x7a04d0: "RestingA", 0x7a04f0: r"%s%s\highchair_tray_x1.flm",
             0x7a05e0: "RestingA", 0x7a060c: "RestingA", 0x7a9d98: "%s_State%d", 0x7a6444: "CabClosed",
             0x7a6bac: "CabClosed", 0x7a6f7c: "EntireArea", 0x7a633c: r"\Resource\Toyz\Milk Bottle.toy",
             0x7a635c: r"\Resource\Toyz\Veggies Food Bowl.toy", 0x7a6384: r"\Resource\Toyz\Banana Food Jar.toy",
@@ -180,6 +198,8 @@ EXPORTS = {
     "?DrawFilmstripImage@Filmstrip@@QAEXFPAVXAbstractDraw@@PBU?$XTRect@HJ@@1H_N@Z": 0x4abc89,
     "?MoveFrameRect@Filmstrip@@QBEAAU?$XTRect@HJ@@AAU2@FF@Z": 0x4ab9be,
     "?FixZOrder@Host@@QAEX_N@Z": 0x5e6015,
+    "?load_contained_sprites@Host@@UAEXXZ": 0x5e4ce8,
+    "?save_contained_sprites@Host@@UAEX_N@Z": 0x5e549f,
     "?initialize@Sprite_Kitchen_Magnet@@UAEXABW4EKitchenMagnetLetterType@@PAVArea_Kitchen@@@Z": 0x63284f,
     "?InitToyResources@Sprite_Kitchen_Magnet@@UAEXXZ": 0x6329cb,
     "?on_drop_onto_fridge@Sprite_Kitchen_Magnet@@QAEXXZ": 0x632fdf,
@@ -329,6 +349,20 @@ class InstalledKitchenTests(unittest.TestCase):
                 left, top, right, bottom = saved[session][1]
                 x0, y0, x1, y1 = drawn[name]
                 self.assertLessEqual(max(abs((left + right - x0 - x1) / 2), abs((top + bottom - y0 - y1) / 2)), 1)
+
+    def test_saved_kitchen_reproduces_the_moved_z_and_the_other_letters_plant_and_doll(self):
+        data = (GAME / "Resource/Keys/Host Kitchen's AlpoInfo.lkv").read_bytes()
+        self.assertEqual([struct.unpack_from("<5i", data, i * 736 + 0x2bc) for i in range(5)], [
+            (33, 1, 4, 233, 205), (33, 1, 3, 220, 109), (33, 1, 0, 134, 125), (33, 1, 1, 186, 137),
+            (33, 1, 2, 156, 148)])
+        width, height, _, colors = indexed_bitmap(self.room.get("BMP", "KITCHEN"))
+        layers = kitchen_layers(GAME, self.room, colors, width, height, False, saved=data)
+        self.assertEqual([(layer["name"], layer["rect"]) for layer in layers], PROPS + [
+            ("KITCHEN_MAGNET_Y", (208, 94, 232, 125)), ("KITCHEN_MAGNET_B1", (122, 110, 146, 141)),
+            ("KITCHEN_MAGNET_B2", (176, 122, 197, 152)), ("KITCHEN_MAGNET_A", (142, 133, 171, 164)),
+            ("Yellow Flowers Plant", (311, 45, 376, 190)), ("KITCHEN_MAGNET_Z", (221, 189, 245, 221)),
+            ("High Chair", (501, 284, 666, 559)), ("Pink Rag Doll", (755, 482, 844, 589))])
+        self.assertEqual({layer["name"] for layer in layers if layer.get("fridge")}, set(MAGNET_FILMSTRIPS))
 
     def test_preview_and_hosted_page_from_the_installation(self):
         with TemporaryDirectory() as temp:
