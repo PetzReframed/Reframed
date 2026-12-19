@@ -1330,11 +1330,13 @@ test("a baby beside its toy picks it up: the hands take it at the frame that com
   // pixels of its rectangle, so the baby takes the toy in the update that shows the second.
   assert.deepEqual(baby.updates(4), [["idle-3-4-0"], ["pick-247-1"], ["pick-247-2"], ["pick-247-3"]]);
   assert.deepEqual([baby.sent("toy-baby-hold"), toy.getAttribute("transform")], [[], "translate(500 690)"]);
+  assert.deepEqual(baby.sent("toy-used"), []);
   // With the toy in its hands a baby that keeps its emotions gets emotion 0 about it for rand2(2, 4) seconds.
   state.emotions = [];
   assert.deepEqual(baby.update(), ["pick-247-4"]);
   assert.deepEqual(state.emotions, [{emotion: 0, about: toy, priority: 75, strength: 25, updates: 28}]);
   assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: "ball"}]);
+  assert.deepEqual(baby.sent("toy-used"), [{toy: "ball"}]);
   // The alignment at the action's start put the action's glue ball where the transition to state 4 left it, 7 pixels
   // right and 26 up. The middle of the toy's rectangle lies on ball 119 in each frame shown.
   assert.equal(baby.at(), "translate(507 624)");
@@ -1628,7 +1630,7 @@ test("a baby that picked its toy up keeps it, plays its metascript with it in it
     assert.deepEqual(baby.update(), [frame]);
     assert.equal(toy.getAttribute("transform"), heldPlace(baby), frame);
   }
-  assert.deepEqual([baby.sent("toy-baby-drop"), baby.sent("toy-used")], [[], []]);
+  assert.deepEqual([baby.sent("toy-baby-drop"), baby.sent("toy-used")], [[], [{toy: "ball"}]]);
   // The metascript's end ends the step. A percent of 50 does not play it again, and one below 75 moves the goal on to
   // phase 3, plan 41. Its percent of 50 throws at the cursor, but the pointer has not moved over the room: the plan
   // has no target and starts the throw at once, action 392 from state 9 and then action 1. The frame with cue 3 lets
@@ -1646,7 +1648,7 @@ test("a baby that picked its toy up keeps it, plays its metascript with it in it
   baby.update();
   assert.equal(baby.resumes()[0], "playWithSprite");
   assert.ok(baby.resumes().length > 1, "no goal followed the throw");
-  assert.deepEqual([baby.sent("toy-baby-drop"), baby.sent("toy-used")], [[{toy: "ball"}], []]);
+  assert.deepEqual([baby.sent("toy-baby-drop"), baby.sent("toy-used")], [[{toy: "ball"}], [{toy: "ball"}]]);
 });
 
 test("a baby that cannot crawl cannot turn with the toy, and goal 37 throws it before the next goal", () => {
@@ -1709,7 +1711,8 @@ test("a baby brings its toy to the hand within its reach and puts it down there,
   baby.words.length = 0;
   baby.words.push(300, 360, ...Array(200).fill(0));
   assert.deepEqual(baby.updates(3), [["hold-17-7-0"], ["hold-7-9-0"], ["drop-37-1"]]);
-  assert.deepEqual([baby.sent("toy-used"), baby.sent("toy-baby-drop")], [[{toy: "ball"}], []]);
+  // A use at pickup and another at cue 6 of the drop.
+  assert.deepEqual([baby.sent("toy-used"), baby.sent("toy-baby-drop")], [[{toy: "ball"}, {toy: "ball"}], []]);
   const place = heldPlace(baby);
   assert.deepEqual(baby.update(), ["drop-37-2"]);
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
@@ -1802,12 +1805,30 @@ test("a baby swats a toy of size 100: the hand that comes down on it pushes it t
   // The third frame carries cue 6, and its hand lies in the toy's rectangle. At turn 0 and a draw of 0 the toy is
   // pushed straight down the screen by 100 less half its size.
   assert.deepEqual(baby.update(), ["swat-422-2"]);
-  assert.deepEqual(baby.sent("toy-swat"), [{toy: "ball", dx: 0, dy: 50}]);
+  assert.deepEqual(baby.sent("toy-swat"), [{toy: "ball", dx: 0, dy: 50, use: true}]);
   assert.deepEqual(baby.update(), ["swat-422-3"]);
   // The action's end pushes action 421 at a draw below 50 and shows its frame in the same update.
   assert.deepEqual(baby.update(), ["swat-421-1"]);
   assert.deepEqual(baby.resumes(), ["playWithSprite"]);
   assert.equal(baby.sent("toy-swat").length, 1);
+});
+
+test("a swat at a newly rooted seed can use it but cannot move it", () => {
+  for (const chance of [89, 90]) {
+    const toy = movableToy(500, 720, 100);
+    toy.dataset.toyKind = "tulip-seed";
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, entry: "24,24", toys: [toy],
+                           words: [0, 0, 0, 240, 200, ...Array(200).fill(0)]});
+    baby.moveTo(500, 690);
+    baby.entered();
+    baby.updates(3);
+    // The seed began to grow after the goal chose it.
+    toy.querySelectorAll = () => [{dataset: {toyFrame: "UsedAA"}, getAttribute: () => null}];
+    baby.words.fill(chance * 4);
+    assert.deepEqual(baby.update(), ["swat-422-2"]);
+    assert.deepEqual(baby.sent("toy-swat"), []);
+    assert.deepEqual(baby.sent("toy-used"), chance === 89 ? [{toy: toy.id, room: true}] : []);
+  }
 });
 
 // State 33 draws for tiredness and action 432 (words 0), then for the costs of the walk, and last for a

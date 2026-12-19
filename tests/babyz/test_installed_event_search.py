@@ -593,6 +593,21 @@ class InstalledEventSearchTests(unittest.TestCase):
                 self.same([(MODULE_BASE + offset, "mov", f"dword ptr [esi + 0x3e08], {concept:#x}")],
                           toy, MODULE_BASE)
 
+    def test_a_floor_pickup_and_a_swat_use_the_toy(self):
+        self.assertEqual((self.slot(0x6cdcb4, 4), self.slot(0x6cdd64, 4)), (0x55c443, 0x55f9d6))
+        # The 50 percent draw in BabyStatePickUpSprite skips the emotion only. Both routes
+        # give the interactor at +0x540c the baby as the argument to SetUsed.
+        self.same([(0x55ca87, "call", "dword ptr [eax + 0x49c]"), (0x55cb89, "cmp", "edx, 0x32"),
+                   (0x55cb96, "je", "0x55cd5f"), (0x55cd6e, "mov", "eax, dword ptr [edx + 0x540c]"),
+                   (0x55cd7d, "push", "ecx"), (0x55cd8c, "call", "dword ptr [eax + 0x354]")])
+        # BabyStateSwatSprite tests cue 6, contact and a draw below 90. GetRooted skips
+        # SetVelocity but still reaches SetUsed.
+        self.same([(0x55fa52, "push", "6"), (0x55fa57, "call", "0x4d4774"), (0x55fa63, "je", "0x55fc86"),
+                   (0x55fb40, "je", "0x55fc86"), (0x55fb59, "cmp", "edx, 0x5a"), (0x55fb66, "je", "0x55fc86"),
+                   (0x55fb86, "call", "dword ptr [edx + 0x334]"), (0x55fb93, "jne", "0x55fc56"),
+                   (0x55fc50, "call", "dword ptr [edx + 0x374]"), (0x55fc62, "mov", "edx, dword ptr [ecx + 0x540c]"),
+                   (0x55fc71, "push", "eax"), (0x55fc80, "call", "dword ptr [edx + 0x354]")])
+
     def test_offering_a_toy_and_taking_it_check_comfort_separately(self):
         # The offer checks for the cry's concept before drawing for Comforting. The 75 percent
         # refusal draw precedes the branch that tests both results.

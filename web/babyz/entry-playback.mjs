@@ -5847,6 +5847,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (play.count >= 0 && play.count === play.at + 1 && there && Number(play.toy.dataset.toySize) !== 100) {
       holdPickedToy(play.toy);
+      // State 36 uses the toy after either result of the emotion draw (0x55cb96, 0x55cd8c).
+      onFeeding?.("toy-used", {toy: play.toy.id});
     }
     if (!done) return;
     seat.play = null;
@@ -6144,8 +6146,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // bottom, left and top edges included. A hand inside it draws a percent, and below 90 the toy, unless it is
     // rooted, gets a velocity (SetVelocity, slot +0x374): ProjectPoint (VA 0x4f8da1) of the baby's turn less
     // (rand() >> 2) % 50, folded, by a length of 100 less half the toy's size, which moves x back by the angle's sine
-    // and y on by its cosine, each in 256ths, times the length over 256 and truncated. The toy's SetUsed (slot +0x354)
-    // is left out. A pop that finds the queue at its end pushes action 421 at a percent draw below 50 and action 422
+    // and y on by its cosine, each in 256ths, times the length over 256 and truncated. The hit uses the toy
+    // (SetUsed at 0x55fc80) even when rooted (0x55fb93), after the push when it moves.
+    // A pop that finds the queue at its end pushes action 421 at a percent draw below 50 and action 422
     // otherwise, and pops again. The state does not end the plan's step: plan 38 ends by its seconds.
     const play = seat.play;
     const done = popFloor();
@@ -6153,13 +6156,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat.cues & (1 << 6) && toyThere(play.toy) && scene.dataset?.heldToy !== play.toy.id) {
       const [x, y] = ballPoint("handBall");
       const [left, top, right, bottom] = heldRect(play.toy);
-      if (x >= left - 20 && x < right + 20 && y >= top - 10 && y < bottom + 10 && percentChance(90) &&
-          !rootedToy(play.toy)) {
-        const angle = normalizeTurn(turn - (random() >> 2) % 50) * Math.PI / 128;
-        const length = 100 - Math.trunc(Number(play.toy.dataset.toySize) / 2);
-        onFeeding?.("toy-swat", {toy: play.toy.id,
-                                 dx: 0 - Math.trunc(Math.round(256 * Math.sin(angle)) * length / 256),
-                                 dy: Math.trunc(Math.round(256 * Math.cos(angle)) * length / 256)});
+      if (x >= left - 20 && x < right + 20 && y >= top - 10 && y < bottom + 10 && percentChance(90)) {
+        if (rootedToy(play.toy)) onFeeding?.("toy-used", {toy: play.toy.id, room: true});
+        else {
+          const angle = normalizeTurn(turn - (random() >> 2) % 50);
+          const [dx, dy] = projectPoint(angle, 100 - Math.trunc(Number(play.toy.dataset.toySize) / 2));
+          onFeeding?.("toy-swat", {toy: play.toy.id, dx, dy, use: true});
+        }
       }
     }
     if (!done) return;

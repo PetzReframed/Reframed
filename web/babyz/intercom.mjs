@@ -2563,7 +2563,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // names UsedA and no frame is to come, and plays a slow drop. Without UsedA it plays one when the toy moves at 30 or
   // faster (VA 0x642f7b). The pages' toys that a car can push are the balls, whose motion shows the frames they
   // queue, the Rattle and other cars, which a push does not move (startToyMotion).
-  function pushed(dx, dy) {
+  function pushed(dx, dy, use = false) {
     // Sprite_Block_X1::SetUsed takes a block out of its structure as a grab does (VA 0x61952b).
     stacker?.leave();
     const motion = pending.get("motion");
@@ -2573,17 +2573,20 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     lastFreePosition = translation();
     positionDirty = true;
-    if (ball && !queue.length) queue = [...rolls[0], rest];
-    if (ball || Math.hypot(dx, dy) >= 30) {
+    const speed = Math.hypot(dx, dy);
+    // The baby uses the toy after a hit. Its own SetUsed supplies both the filmstrip and the sound.
+    if (!use && ball && !queue.length) queue = [...rolls[0], rest];
+    if (!use && (ball || speed >= 30)) {
       groundContact();
       toy.dispatchEvent(new Event("babyz-" + foley + "-drop", {bubbles: true}));
     }
     if (turning || doll) {
-      letGo(Math.hypot(dx, dy));
+      letGo(speed);
       if (doll) nextDollFrame();
       else if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
     }
     startToyMotion(lastFreePosition, dx, dy);
+    if (use) used(true, speed);
   }
   // The baby's own pick-up, let-go and swat reach the toy as document events that name its id
   // (web/babyz/entry-playback.mjs, babyz/toys.md#playing-with-the-toy). A toy the baby holds follows the baby's hand
@@ -2651,7 +2654,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     stillBall();
   });
   toy.ownerDocument?.addEventListener?.("babyz-toy-swat", event => {
-    if (named(event) && pointer === null) pushed(event.detail.dx, event.detail.dy);
+    if (named(event) && pointer === null) pushed(event.detail.dx, event.detail.dy, event.detail.use);
   });
   // The crawl's nudge gives a toy in the room a velocity alone (babyz/autonomous-play.md#toys-in-the-way):
   // AlpoSprite::SetVelocity sets its speed and heading (VA 0x643285), which the page starts as a throw from where the
@@ -2714,7 +2717,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function stillBall() {
     if (ball && !pending.has("motion")) queue = [];
   }
-  function used(room = false) {
+  function used(room = false, speed = 0) {
     // Sprite_Brus::SetUsed only clears the brush's holder (SetGrabbing, slot +0x290, VA 0x6970cb), and
     // Sprite_Block_X1::SetUsed moves a block only out of a structure or a bucket (VA 0x61952b). The Floor Piano's
     // plays a key, which the pages leave out, and the Medicine Bottle's is not traced.
@@ -2748,14 +2751,17 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // for a seed and for a picked plant, the only ones a baby can hold (VA 0x6a8f74). The Bubble Machine's update
     // pushes UsedA whenever no frame is to come, so its use finds one to come. The Red Toy Car's filmstrip names
     // neither group, and the Rattle has no filmstrip.
-    // On the pages only the crawl uses a live plant, which is rooted. With no frame to come Sprite_Seed::SetUsed pushes
+    // A swat or the crawl can use a rooted plant. With no frame to come Sprite_Seed::SetUsed pushes
     // the Used and Planted groups of its stage and plays no sound (VA 0x6a8f74), which the pages leave out, as they
     // show a plant by the last frame of its stage's growth.
     if (seed && phase === "live" && noFrameToCome()) return;
     // A toy in a room whose filmstrip does not name UsedA plays its slow drop only when it moves at 30 or faster
     // (AlpoSprite::SetUsed, VA 0x642f7b), and the crawl's nudge gives it 15 at most.
     const usedA = frames("UsedA");
-    if (room && !usedA.length && !rag && !seed && !machine) return;
+    if (room && !usedA.length && !rag && !seed && !machine) {
+      if (speed >= 30) slowDrop();
+      return;
+    }
     if (!rag && !seed && !machine && !car && !turning && noFrameToCome()) {
       const first = usedA.length ? usedA : frames("DroppedA");
       if (first.length) playFrames([...first, ...frames("RestingA")]);
