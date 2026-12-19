@@ -137,6 +137,9 @@ test("the turn announces the car before the turning frames and tracks its curren
   const {detail, bubbles} = car.events[0], {sprite} = detail;
   assert.deepEqual([bubbles, detail.event, detail.toy, sprite.toy], [true, 19, car.toy, car.toy]);
   assert.deepEqual([sprite.kind, sprite.type, sprite.concept, sprite.mouselike], [6, 1, 105, 60]);
+  const look = new CustomEvent("babyz-toy-sprite", {detail: {}});
+  car.toy.dispatchEvent(look);
+  assert.equal(look.detail.sprite, sprite);
   assert.deepEqual(sprite.rect, [600, 150, 680, 230]);
   car.tick(2);
   assert.deepEqual(sprite.rect, [599, 151, 679, 231]);

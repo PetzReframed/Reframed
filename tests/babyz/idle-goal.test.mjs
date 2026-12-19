@@ -2586,6 +2586,58 @@ test("LookAroundAtToys plays action 2 again by its chance, turns to the next toy
   assert.deepEqual(baby.words, []);
 });
 
+// State 28 watches the first toy, then picks the second for event 21. Word 1004 starts
+// the look after the ordinary toy search. Word 0 ends the look, 4 selects the toy,
+// then the next search draws Babble and a phoneme before HandleEvents gets a turn.
+function afterLookingAround(toy) {
+  const toys = [movableToy(800, 650), toy];
+  const baby = idleBaby({toys, entry: "24,24", crawl: true, live: true, spins: true, walk: true,
+                         play: true, hold: true, words: [0, 0, 0, 1004, 0, 4, 0, 0, 0, 0, 0]});
+  baby.moveTo(500, 650);
+  baby.entered();
+  assert.deepEqual(baby.resumes(), ["lookAroundAtToys"]);
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["lookAroundAtToys", "babble"]);
+  assert.deepEqual(baby.words, []);
+  return {baby, toys};
+}
+
+test("the toy chosen after looking around waits for Babble to finish before the baby picks it up", () => {
+  const toy = movableToy(500, 690);
+  toy.id = "second";
+  const {baby} = afterLookingAround(toy);
+  // Word 396 gives 99 percent. Babble ends at the first opportunity after five seconds.
+  baby.words.push(...Array(300).fill(396));
+  baby.updates(69);
+  assert.deepEqual(baby.resumes(), ["lookAroundAtToys", "babble"]);
+  for (let i = 0; i < 16 && !baby.sent("toy-baby-hold").length; i++) baby.update();
+  assert.equal(baby.resumes()[2], "playWithSprite");
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: toy.id}]);
+});
+
+test("the next update can start a chase of the chosen car only if it is still on the floor", () => {
+  for (const where of ["floor", "removed", "hand"]) {
+    const toy = movableToy(700, 650, 40);
+    toy.id = toy.dataset.toyKind = "toy-car";
+    const sprite = {type: 1, kind: 6, mouselike: 60, concept: 105, toy, rect: [690, 640, 710, 660]};
+    toy.dispatchEvent = event => {
+      assert.equal(event.type, "babyz-toy-sprite");
+      event.detail.sprite = sprite;
+    };
+    const {baby, toys} = afterLookingAround(toy);
+    if (where === "removed") toys.pop();
+    if (where === "hand") baby.handTakes(toy.id);
+    baby.words.push(...Array(100).fill(80));
+    baby.update();
+    assert.equal(baby.resumes().at(-1), where === "floor" ? "chaseSprite" : "babble", where);
+    if (where === "floor") {
+      baby.binding.pushed({event: 19, toy, sprite});
+      baby.update();
+      assert.equal(baby.resumes().filter(goal => goal === "chaseSprite").length, 1);
+    }
+  }
+});
+
 // The baby's voice (babyz/autonomous-play.md#the-babys-voice). Binding draws the talk wait, rand2(10, 30), 10 for word
 // 0, then the baby's own sound, action 25 for word 0, and the draw of DumbDownVocalization. The entry's follow-up plays
 // action 2 rand2(0, 2) times, none for word 0, then action 66, whose first script (word 0) pushes action 23 on the

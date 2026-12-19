@@ -308,6 +308,9 @@ test("a plush plays its own recordings now and then, each with event 13, and kee
     // sprite: toy type 23 for the Dogz Plush and 13 for the Catz Plush, and adjective 0 of 6.
     const sprite = {type: kind === "dogz-plush" ? 23 : 13, kind: 6, toy};
     assert.deepEqual(events, [[13, "playroom-" + kind, sprite], [13, "playroom-" + kind, sprite]]);
+    const look = {detail: {}};
+    toy["babyz-toy-sprite"](look);
+    assert.equal(look.detail.sprite, events[0][2]);
     assert.equal(draws.length, 0);
     // InitToyExtraCode draws friction 28 to 32 and bounce 25 to 35.
     assert.deepEqual(JSON.parse(records.get(`babyz:Playroom:toy:playroom-${kind}`)),

@@ -71,6 +71,7 @@ export function driveCar(body, keys) {
       return [x + left, y + top, x + right, y + bottom];
     },
   };
+  body.toy.addEventListener("babyz-toy-sprite", event => { event.detail.sprite = sprite; });
   const announce = event => body.toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {
     bubbles: true, detail: {event, toy: body.toy, sprite},
   }));

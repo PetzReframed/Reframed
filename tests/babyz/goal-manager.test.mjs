@@ -487,6 +487,8 @@ test("goal 21 and ordinary play can both answer a glance at a loose block", () =
   const play = {name: "playWithSprite", weight: 26, priority: 25, sprite: toy};
   assert.deepEqual(glance(19, {energy: 15}), [build, play]);
   assert.deepEqual(glance(21), [{...build, priority: 98}, {...play, priority: 98}]);
+  assert.deepEqual(glance(21, {afterLook: true}), [{...build, weight: 52, priority: 75},
+                                                    {...play, weight: 52, priority: 75}]);
   assert.deepEqual(glance(19, {energy: 14}), [play]);
   assert.deepEqual(glance(19, {building: true}), [play]);
   assert.deepEqual(glance(19, {playingWithBlock: true}), [build]);
@@ -494,6 +496,14 @@ test("goal 21 and ordinary play can both answer a glance at a loose block", () =
   assert.deepEqual(glance(19, {cryConcept: 96}, true), [build, play]);
   toy.dataset.blockStructure = "host";
   assert.deepEqual(glance(19), [play]);
+});
+
+test("looking around can suggest playing an instrument but cannot start reading an untouched book", () => {
+  const search = sprite => searchEventGoals(21, sprite, [200, 200, 300, 300], [0, 0, 1024, 768],
+                                             false, false, null, () => true, {afterLook: true});
+  const drum = {type: 25, kind: 6, noisy: 100, toy: {}};
+  assert.deepEqual(search(drum), [{name: "playMusic", weight: 117, priority: 75, sprite: drum}]);
+  assert.deepEqual(search({type: 39, kind: 6, concept: 103, toy: {}}), []);
 });
 
 test("a fall gives the loose block full weight and leaves an intact base to ordinary play", () => {

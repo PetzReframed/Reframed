@@ -288,6 +288,38 @@ class InstalledEventSearchTests(unittest.TestCase):
             self.assertEqual(len(groups[0][3]), 19, child)
             self.assertEqual(len(metascripts(sources, (346,))["346"]), 3, child)
 
+    def test_state_28_draws_the_toy_before_testing_priority_and_posts_only_to_this_baby(self):
+        # (rand() >> 2) % count indexes the list from GetAllToys. The event precedes
+        # SetPlanStepStatus(3), but HandleEvents already ran before this state's update.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x410), 0x52fe98)
+        self.assertEqual(self.slot(BABY_VTABLE, 0x8a0), 0x53012b)
+        self.same([(0x53d5fe, "mov", "ecx, dword ptr [eax + 0x5188]"), (0x53d60b, "jle", "0x53d6c4"),
+                   (0x53d611, "call", "dword ptr [0x6c842c]"), (0x53d617, "sar", "eax, 2"),
+                   (0x53d61b, "idiv", "dword ptr [ebp - 0x1c]"), (0x53d62a, "mov", "ecx, dword ptr [eax + 0x5184]"),
+                   (0x53d638, "mov", "eax, dword ptr [edx + 0xc]"), (0x53d6e4, "call", "dword ptr [eax + 0xc]"),
+                   (0x53d6e9, "cmp", "dword ptr [eax + 0x38], 0x4b"), (0x53d6ed, "setle", "cl"),
+                   (0x53d6f8, "je", "0x53d71a"), (0x53d700, "mov", "eax, dword ptr [0x7c8c10]"),
+                   (0x53d70a, "push", "0x15"), (0x53d714, "call", "dword ptr [eax + 0x410]"),
+                   (0x53d71a, "push", "3"), (0x53d730, "call", "dword ptr [edx + 0x5c]"),
+                   (0x530015, "call", "0x5a3954"), (0x58816a, "call", "dword ptr [edx + 0x8a0]"),
+                   (0x5881a7, "call", "dword ptr [edx + 0x14]"), (0x5881df, "call", "dword ptr [edx + 0x10]")])
+
+    def test_event_21_with_the_empty_sprite_is_distinct_from_a_cursor_glance(self):
+        # EventList compares the event name and both sprites. HandleEvents visits the list
+        # from index 0, skips the cursor's GotPlayedWith and still searches context 0.
+        self.same([(0x5a3a32, "call", "0x5a393b"), (0x5a3949, "call", "0x5a8cb2"),
+                   (0x5a8cc4, "cmp", "edx, dword ptr [ecx + 4]"), (0x5a8cda, "cmp", "eax, dword ptr [ebp - 4]"),
+                   (0x5a8cfb, "cmp", "edx, dword ptr [ebp - 8]"),
+                   (0x530395, "mov", "dword ptr [ebp - 0x10], 0"), (0x5303a1, "add", "ecx, 1"),
+                   (0x5303ad, "mov", "eax, dword ptr [edx + 0x545c]"),
+                   (0x5304df, "cmp", "dword ptr [ebp - 0x2c], 0x14"), (0x5304e3, "jne", "0x530543"),
+                   (0x53100e, "cmp", "ecx, dword ptr [0x7c71a0]"), (0x531014, "jne", "0x531036"),
+                   (0x531046, "push", "0"), (0x531062, "call", "dword ptr [eax + 0x3c]")])
+        # Like building and ordinary play, an instrument gets 75 plus 23 only for the cursor.
+        self.same([(0x549cbc, "cmp", "dword ptr [ebp + 0x10], 0x15"), (0x549cc0, "je", "0x549cd4"),
+                   (0x549cdc, "cmp", "edx, dword ptr [0x7c71a0]"), (0x549ce2, "sete", "al"),
+                   (0x549cee, "and", "eax, 0x17"), (0x549cf1, "add", "eax, 0x4b")])
+
     def test_the_glance_checks_all_toys_every_42_updates_or_when_the_baby_is_put_down(self):
         # HandleSocialAwareness takes event 19 or, with the release flag, 21. Only 19 must wait until after
         # the last notice plus the interval. A later toy that the baby cries for or wants replaces the first.

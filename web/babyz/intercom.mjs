@@ -1761,6 +1761,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const sprite = piano || drum ? {type: piano ? 37 : 25, kind: 6, noisy: 100, toy}
     : book ? {type: 39, kind: 6, concept: 103, toy}
     : plush ? {type: kind === "dogz-plush" ? 23 : 13, kind: 6, toy} : null;
+  if (sprite) toy.addEventListener("babyz-toy-sprite", event => { event.detail.sprite = sprite; });
   const pushEvent = event => toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {bubbles: true,
                                                                                      detail: {event, toy, sprite}}));
   // The keys or beats the hand played, field 0x45a0 of the piano and 0x4538 of the drum, which their constructors
