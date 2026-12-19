@@ -277,7 +277,8 @@ test("a reach that never touches the ball ends after more than 10 seconds of 14 
   baby.updates(20);
   assert.deepEqual(baby.update(), ["reach-24-3-0"]);
   // The 112th update after the one the plan started in is in its eighth second. Plan 29 then draws once for a cry, and
-  // for a toy without a word concept it draws percentChance(50), word 0, and rand2(2, 4), word 0, for an emotion.
+  // the Star Ball's comfort draw fails and the next word 0 passes the 20 percent test for concept 88.
+  // This fixture has no voice to start the cry.
   baby.updates(111);
   assert.equal(baby.words.length, 8);
   baby.update();

@@ -375,11 +375,13 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
 
 // IsThisSpriteComforting (0x52fc6e). The hunger draw comes even
 // after a successful Comforting draw, except for food below fullness 10 (0x52fcdd-0x52fd70).
-function spriteComforts(sprite, fullness, percent, milk = false) {
+function spriteComforts(sprite, fullness, percent, edible = false) {
+  // A room event names the sprite type. Offers and pickups use the movable toy itself.
   const comfort = sprite.comforting ??
-    (sprite.type === 23 || sprite.type === 13 ? 50 : sprite.type === 10 || sprite.type === 5 ? 100 : 0);
+    (sprite.dataset?.doll !== undefined || [5, 10, 24].includes(sprite.type) ? 100 :
+      [13, 23].includes(sprite.type) || ["ducky", "dogz-plush", "catz-plush"].includes(sprite.dataset?.toyKind) ? 50 : 0);
   const comforted = percent() < comfort;
-  const hungry = (milk && fullness < 10) || (fullness < 30 && percent() < 10);
+  const hungry = (edible && fullness < 10) || (fullness < 30 && percent() < 10);
   return comforted || hungry;
 }
 
@@ -1034,8 +1036,9 @@ const PLANS = {
       if (plan.seconds > 7 && !plan.cryDrawn) {
         plan.cryDrawn = true;
         const sprite = goal.sprite;
-        const chance = sprite?.concept >= 0 ? (page.comforting(sprite) ? 50 : 20) : 0;
-        if (chance && percent(page) < chance) page.cryFor(sprite.concept);
+        const concept = toyConcept(sprite);
+        const chance = concept >= 0 ? (page.comforting(sprite) ? 50 : 20) : 0;
+        if (chance && percent(page) < chance) page.cryFor(concept);
         else {
           const seconds = percent(page) < 50 ? rand2(2, 4, page.random) : rand2(3, 10, page.random);
           page.feel?.(2, 25, {seconds, about: sprite});
@@ -1788,9 +1791,10 @@ function handFood(sprite) {
 const BOTTLE_CONCEPT = 108;
 // The word concepts of movable toys, field +0x3e08. Sprite_Ball (0x691c6f) and the picture book base
 // (0x6a43c5) supply a shared concept. The other toys set theirs in the modules (babyz/autonomous-play.md).
-const TOY_CONCEPT = {"star-ball": 88, "duo-ball": 88, "beach-ball": 88, rattle: 90, ducky: 95, block: 96,
+const TOY_CONCEPT = {"star-ball": 88, "duo-ball": 88, "beach-ball": 88, "teddy-bear": 89, rattle: 90,
+                     "panda-bear": 91, "clown-doll": 92, "pink-rag-doll": 93, "brown-rag-doll": 94, ducky: 95, block: 96,
                      "floor-piano": 97, drum: 98, firetruck: 99, "toy-car": 105, "dogz-plush": 106, "catz-plush": 107};
-const toyConcept = toy => toy.dataset?.pictureBook !== undefined ? 103 : TOY_CONCEPT[toy.dataset?.toyKind];
+const toyConcept = toy => toy?.concept ?? (toy?.dataset?.pictureBook !== undefined ? 103 : TOY_CONCEPT[toy?.dataset?.toyKind]);
 // The jars, bowls and treats set field +0x3e08 in their toy modules. SetFood copies a container's
 // concept to the spoon (0x63cad9, 0x63e251-0x63e25d). It is separate from the swallowed flavor.
 const HAND_FOOD_CONCEPT = {cracker: 109, cookie: 110, "banana-food-jar": 111, "peas-food-jar": 112,
@@ -5646,27 +5650,36 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function testOffer(toy) {
     // The test goes on for a toy in front of the baby's face while the active goal is not goal 26 and its priority lies
-    // below 99 (0x5566e3-0x55673e). The page's baby has no eating goal or custom listening context, and its
-    // movable toys are neither edible nor a spoon or a bottle, so of the tests that leave the offer as it is
-    // percentChance(75) remains unless the baby wants this toy (0x556a39-0x556a96), a crying baby's
-    // (0x556954) and that of a toy of type 35 or one that can
-    // suckle, the Medicine Dropper, which waits for the suckle goal (0x5568a1-0x556922, 0x556b0d-0x556b18). A crying
-    // baby keeps the offer when the toy is not what it cries for, which a cry about no concept never names, and does
-    // not comfort it (IsThisSpriteComforting, 0x52fc6e). The page leaves the comfort test out, with its draws and the
-    // toys' Comforting adjective, so its crying baby always keeps the offer. Otherwise every goal is deleted for goal
+    // below 99 (0x5566e3-0x55673e). A crying baby checks the cry's concept before drawing for comfort
+    // (0x556954-0x5569e5). The 75 percent draw follows even on a refusal, and a toy the baby wants passes
+    // that draw (0x556a39-0x556a96). The Medicine Dropper waits for the suckle goal (0x556b0d-0x556b18).
+    // Otherwise every goal is deleted for goal
     // 26 at priority 99 with the toy (0x556be6-0x556ce5), or for goal 23 for a toy of size 100, which the page does not
     // play and leaves the goals as they are, and the offer is cleared (0x556b8d-0x556e6d).
     const active = goals.active();
     if (active.id === 26 || active.priority >= 99 ||
         !inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(toy)), faceTurn())) return;
-    if ((percentChance(75) && !wantsToy(toy)) || voice?.cry || toy.dataset.suckle !== undefined) return;
+    const refused = voice?.cry && voice.cry.concept !== toyConcept(toy) && !comforting(toy);
+    if ((percentChance(75) && !wantsToy(toy)) || refused || toy.dataset.suckle !== undefined) return;
     seat.offered = null;
     if (Number(toy.dataset.toySize) === 100) return;
     goals.deleteAll(-1);
     goals.addGoal({id: 26, priority: 99, sprite: toy});
   }
   function comforting(sprite) {
-    return spriteComforts(sprite, fullness(), () => (random() >> 2) % 100);
+    const food = handFood(sprite);
+    return spriteComforts(sprite, fullness(), () => (random() >> 2) % 100, food !== undefined) ||
+      (food === undefined ? toyFavorites().includes(toyConcept(sprite)) :
+        baby.favoriteFood === food || favoriteFoods.includes(food));
+  }
+  function gotToy(toy) {
+    // A successful pickup or grab checks comfort afresh, then the cry's concept and finally the
+    // current want (0x55ca90-0x55cb70, 0x55e974-0x55ea06). Only one of them is answered.
+    const concept = handFood(toy) ?? toyConcept(toy);
+    if (voice?.cry && (comforting(toy) || (concept >= 0 && concept === voice.cry.concept))) voice.cry.sub = 4;
+    else if (baby.want && baby.want.concept === concept) baby.want = null;
+    else return false;
+    return true;
   }
   function reachFor(toy) {
     // Goals 26 and 4 select plan 29, whose first step calls
@@ -5835,8 +5848,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     letGo();
     carry(toy);
     onFeeding?.("toy-baby-hold", {toy: toy.id});
-    // A successful pickup answers a matching want (0x55cb4a-0x55cb70).
-    if (wantsToy(toy) || (baby.want && baby.want.concept === handFood(toy))) baby.want = null;
+    gotToy(toy);
     carryToy();
     if (percentChance(50)) {
       const seconds = rand2(2, 4, random);
@@ -5854,9 +5866,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // the hand's point (300, 300) from intercom.mjs (VA 0x598b90). SetHoldPoint then clips the toy to the playpen
     // (slot +0x2ec, VA 0x64268f), which moves only a sprite whose host is an area, and the held toy's host is the baby.
     //
-    // A toy drawn from a ball model is held by a ball of its own, which the page does not hold: the page puts the
-    // middle of such a toy's rectangle on the ball, and so for a toy whose frames carry their own hold point, the
-    // Rattle's (babyz/toys.md#playing-with-the-toy). The baby holds a toy on the floor or in the high chair.
+    // Dolls keep the initial attachment index -1 (slot +0x38c, 0x45f260), so the baby holds the middle of
+    // the current pose's rectangle (0x4d5e64). The frame's own grip is for the player. The page uses this
+    // middle for the Rattle too, whose original grip differs (babyz/toys.md#playing-with-the-toy).
     // BabyStateHeld detaches it on a lift (VA 0x539c4c). The hand or a room change can take it away too.
     if (!carried) return;
     if (!toyThere(carried) || scene.dataset?.heldToy === carried.id) carry(null);
@@ -6385,11 +6397,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       seat.queue.length = 0;
       seat.neutral = 30;
       push("grab-");
-      // GotWhatIAmCryingAbout sets sub-stage 4. The happy expression lasts longer (0x55e974-0x55ea28).
-      const soothed = voice?.cry && reach.toy.flies > 0 && comforting(reach.toy);
-      if (soothed) voice.cry.sub = 4;
-      else if (wantsToy(reach.toy)) baby.want = null;  // State 40, 0x55e9d2-0x55ea00.
-      const seconds = soothed ? rand2(5, 15, random) : aWhile();
+      // The happy expression lasts longer after answering a cry or a want (0x55ea0a-0x55ea28).
+      const seconds = gotToy(reach.toy) ? rand2(5, 15, random) : aWhile();
       feel(0, rand2(25, 75, random), {seconds, about: reach.toy});
     }
     reachPop(reach);
@@ -6762,7 +6771,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const urgency = urgencyOfOccurring(voice.dramaThree, baby.ticks, DRAMA_THREE.period, DRAMA_THREE.low,
                                        DRAMA_THREE.high, random);
     const target = goals.active().sprite;
-    if (urgency < 100 && (context !== 3 || (target?.concept >= 0 && voice.cry.concept === target.concept) ||
+    if (urgency < 100 && (context !== 3 || (toyConcept(target) >= 0 && voice.cry.concept === toyConcept(target)) ||
         (voice.cry.concept === BOTTLE_CONCEPT && target?.dataset?.nippleBall))) return false;
     return !percentChance(urgency < 100 ? 100 - urgency : 25);
   }
@@ -6867,7 +6876,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (Number(doc.getElementById("held-audio")?.dataset.diaperStatus) === 1) setDiaper(1);
   }
   function wantsToy(toy) {
-    return Boolean(baby.want && baby.want.concept === (toy.concept ?? toyConcept(toy)));
+    return Boolean(baby.want && baby.want.concept === toyConcept(toy));
   }
   function setWant(concept, strength) {
     // SetWhatICurrentlyWant (0x52fbd0) keeps the concept, strength and frame separately from the

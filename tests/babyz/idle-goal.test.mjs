@@ -908,8 +908,8 @@ test("the goal that plays with a toy joins the draw with the toy its filter find
 });
 
 test("the baby picks up its favorite toy unless the ordinary search wins", () => {
-  function pick(favoriteToys, draws) {
-    const toys = ["rattle", "duo-ball", "star-ball"].map(kind => {
+  function pick(favoriteToys, draws, kinds = ["rattle", "duo-ball", "star-ball"]) {
+    const toys = kinds.map(kind => {
       const toy = movableToy(500, 690);
       toy.id = toy.dataset.toyKind = kind;
       return toy;
@@ -928,6 +928,12 @@ test("the baby picks up its favorite toy unless the ordinary search wins", () =>
   // A draw of 24 falls through to the ordinary shelf and toy draws, as does a room with no favorite.
   assert.deepEqual(pick("88", [0, 4, 96, 0, 0]), [{toy: "rattle"}]);
   assert.deepEqual(pick("107", [0, 0]), [{toy: "rattle"}]);
+  // Big Teddy Bear sets no concept. Each of the five smaller dolls sets its own.
+  const dolls = ["big-teddy-bear", "teddy-bear", "panda-bear", "clown-doll", "pink-rag-doll", "brown-rag-doll"];
+  for (const [index, concept] of [89, 91, 92, 93, 94].entries()) {
+    // Each list holds only one matching toy. Neither rand2(0, 0) consumes a word.
+    assert.deepEqual(pick(String(concept), [100], dolls), [{toy: dolls[index + 1]}]);
+  }
 });
 
 test("a baby next to the toy it wants ends its walk at once, and the page ends the goal there", () => {
@@ -1411,6 +1417,22 @@ test("a held toy drawn from a filmstrip lies with the point (128, 90) of its fra
   assert.equal(transform, "translate(379 514)");
 });
 
+test("the baby holds the center of the doll's current pose on ball 119", () => {
+  const toy = movableToy(496, 688);
+  toy.dataset = {doll: "Panda Bear", toyKind: "panda-bear", toySize: "75", toyHold: "7,-2"};
+  const bounds = {x: "-6", y: "-8", width: "20", height: "20"};
+  const pose = {dataset: {toyFrame: "Doll", hold: "7,-2"}, getAttribute: name => bounds[name] ?? null};
+  toy.querySelectorAll = selector => selector === "[data-toy-frame]" ? [pose] : [];
+  const baby = holdingBaby(toy);
+  // The center is (4, 2) in this frame. Ball 119 lies at (507, 604).
+  assert.equal(toy.getAttribute("transform"), "translate(503 602)");
+  Object.assign(bounds, {x: "-10", y: "-10"});
+  assert.deepEqual(baby.updates(4).at(-1), ["hold-58-1"]);
+  assert.equal(toy.getAttribute("transform"), heldPlace(baby));
+  assert.deepEqual(baby.update(), ["hold-602-1"]);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: toy.id}]);
+});
+
 test("the baby carries a Kitchen Magnet by the same filmstrip point as the hand", () => {
   // B1 rests at (299,342)–(326,357). Its draw point is (500,690), as in the pick-up above.
   const letter = movableToy(188, 341, 20);
@@ -1545,6 +1567,35 @@ test("a saved baby takes the offered toy on ball 119 and goes from action 374 to
   assert.equal(baby.heldBall(), "119");
   assert.equal(toy.getAttribute("transform"), heldPlace(baby));
   assert.deepEqual(baby.sent("toy-baby-drop"), []);
+});
+
+test("a crying baby reaches for a doll and settles only after a successful grab", () => {
+  for (const stage of [0, 7]) {
+    const state = unmindful(cryingState(null));
+    state.development[3] = stage;
+    const toy = movableToy(500, 670, 75);
+    Object.assign(toy.dataset, {doll: "Pink Rag Doll", toyKind: "pink-rag-doll"});
+    const baby = idleBaby({state, voice: true, cry: true, crawl: true, live: true, spins: true, walk: true,
+                           play: true, hold: true, entry: "24,24", toys: [toy], words: Array(400).fill(0)});
+    for (const node of Object.values(baby.nodes)) {
+      if (node.dataset?.hitBalls) Object.assign(node.dataset, {headBall: "0,-10", handBall: "0,20"});
+    }
+    baby.nodes[toy.id] = toy;
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.handTakes(toy.id);
+    // Let the entry goal finish. Its priority of 99 would block the offer, as would the cry's own goal.
+    baby.updates(20);
+    state.voice.cry = cryingState({}).voice.cry;
+    baby.words.fill(300);
+    // A draw of 75 passes the doll's Comforting 100 and the offer. The hand is still holding it.
+    baby.update();
+    assert.equal(state.voice.cry.sub, 3);
+    const event = stage === 7 ? "toy-baby-hold" : "toy-fumble";
+    for (let tick = 0; tick < 20 && !baby.sent(event).length; tick++) baby.update();
+    assert.equal(baby.sent(event).length, 1, [stage, baby.href(), ...baby.resumes()].join(", "));
+    assert.equal(state.voice.cry.sub, stage === 7 ? 4 : 3);
+  }
 });
 
 test("stages 1 to 3 fumble below 50 percent and stages 4 to 6 below 20 percent", () => {

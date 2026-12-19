@@ -581,7 +581,9 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.same([(0x691c6f, "mov", "dword ptr [eax + 0x3e08], 0x58"),
                    (0x6a43c5, "mov", "dword ptr [ecx + 0x3e08], 0x67")])
         for name, offset, concept in (
-            ("Rattle", 0x126e, 90), ("Rubber Ducky", 0x125b, 95), ("Block", 0x1215, 96),
+            ("Teddy Bear", 0x1130, 89), ("Rattle", 0x126e, 90), ("Panda Bear", 0x1130, 91),
+            ("Clown Doll", 0x1130, 92), ("Pink Rag Doll", 0x1130, 93), ("Brown Rag Doll", 0x1130, 94),
+            ("Rubber Ducky", 0x125b, 95), ("Block", 0x1215, 96),
             ("Floor Piano", 0x120f, 97), ("Drum", 0x1211, 98), ("Firetruck", 0x11e0, 99),
             ("Record Player", 0x15bf, 104), ("Red Toy Car", 0x1288, 105),
             ("Dogz Plush", 0x1239, 106), ("Catz Plush", 0x1239, 107),
@@ -590,6 +592,53 @@ class InstalledEventSearchTests(unittest.TestCase):
                 toy = PeFile(Path(GAME_DIR) / "Resource/Toyz" / (name + ".toy"))
                 self.same([(MODULE_BASE + offset, "mov", f"dword ptr [esi + 0x3e08], {concept:#x}")],
                           toy, MODULE_BASE)
+
+    def test_offering_a_toy_and_taking_it_check_comfort_separately(self):
+        # The offer checks for the cry's concept before drawing for Comforting. The 75 percent
+        # refusal draw precedes the branch that tests both results.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x5e8, 0x9d0, 0x5ec)],
+                         [0x52fa05, 0x52fc6e, 0x52fa4d])
+        self.same([(0x556954, "cmp", "dword ptr [edx + 0x5490], -1"), (0x5569a2, "call", "dword ptr [edx + 0x5e8]"),
+                   (0x5569af, "jne", "0x5569f3"), (0x5569d8, "call", "dword ptr [edx + 0x9d0]"),
+                   (0x5569e5, "jne", "0x5569f3"), (0x556a29, "push", "0x4b"),
+                   (0x556a39, "call", "dword ptr [edx + 0x394]"), (0x556b31, "jne", "0x556b4c")])
+        # Taking the toy or picking it up checks comfort first. A match calls GotWhatIAmCryingAbout.
+        self.same([(0x55e974, "cmp", "dword ptr [ecx + 0x5490], -1"), (0x55e989, "call", "dword ptr [edx + 0x9d0]"),
+                   (0x55e9af, "call", "dword ptr [edx + 0x5e8]"), (0x55e9c6, "call", "dword ptr [edx + 0x5ec]"),
+                   (0x55ea16, "push", "0xf"), (0x55ea18, "push", "5"), (0x55ea1a, "call", "0x4f9165"),
+                   (0x55ca90, "cmp", "dword ptr [ecx + 0x5490], -1"), (0x55cabb, "call", "dword ptr [eax + 0x9d0]"),
+                   (0x55cb02, "call", "dword ptr [edx + 0x5e8]"), (0x55cb19, "call", "dword ptr [edx + 0x5ec]"),
+                   (0x52fa63, "mov", "dword ptr [ecx + 0x5494], 4")])
+        for name, offset in (("Rubber Ducky", 0x1248), ("Dogz Plush", 0x1353), ("Catz Plush", 0x1353)):
+            toy = PeFile(Path(GAME_DIR) / "Resource/Toyz" / (name + ".toy"))
+            self.same([(MODULE_BASE + offset, "push", "0x32"), (MODULE_BASE + offset + 2, "push", "0x1d")],
+                      toy, MODULE_BASE)
+
+    def test_the_babys_initial_doll_grip_is_the_draw_center(self):
+        import pefile
+        # Both the grab and pickup pass -1 as the toy ball. The doll leaves the initial value
+        # untouched through the base GetFreeBallToAttachTo. All six have Comforting 100.
+        for name in ("Teddy Bear", "Big Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll"):
+            with self.subTest(toy=name):
+                module = pefile.PE(str(Path(GAME_DIR) / "Resource/Toyz" / (name + ".toy")))
+                table, comfort = (0x264c, 0x122e) if name == "Big Teddy Bear" else (0x2644, 0x1273)
+                self.assertEqual(module.get_data(comfort, 4), bytes.fromhex("6a646a1d"))
+                imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                           for item in entry.imports if item.name}
+                for offset in (0x38c, 0x48, 0x4c):
+                    thunk = module.get_dword_at_rva(table + offset) - MODULE_BASE
+                    self.assertEqual(module.get_data(thunk, 2), bytes.fromhex("ff25"))
+                    self.assertIn(imports[module.get_dword_at_rva(thunk + 2)], self.exports[self.slot(0x6ea790, offset)])
+        self.assertEqual([self.slot(0x6ea790, offset) for offset in (0x38c, 0x48, 0x4c)],
+                         [0x45f260, 0x642140, 0x642436])
+        self.same([(0x55e908, "push", "-1"), (0x55e92b, "call", "dword ptr [edx + 0x49c]"),
+                   (0x55ca61, "push", "-1"), (0x55ca87, "call", "dword ptr [eax + 0x49c]"),
+                   (0x583b90, "mov", "dword ptr [edx + 0x455c], 0xffffffff"), (0x5d7f31, "add", "ecx, 0x455c"),
+                   (0x5d7f4e, "call", "dword ptr [eax + 0x38c]"), (0x45f26a, "ret", "0x10"),
+                   (0x5d7f57, "mov", "edx, dword ptr [ecx + 0x455c]"), (0x5d80d8, "call", "dword ptr [eax + 0x170]"),
+                   (0x4d6036, "mov", "dword ptr [edx + 0x3a00], eax"), (0x64241b, "call", "0x4d5df6"),
+                   (0x4d5e10, "cmp", "dword ptr [eax + 0x3a00], -1"), (0x4d5e17, "jle", "0x4d5e64"),
+                   (0x4d5e67, "add", "eax, 0x140"), (0x4d5e7e, "sar", "eax, 1"), (0x4d5e91, "sar", "eax, 1")])
 
     def test_the_comfort_test_for_a_crying_baby(self):
         # FilterCryingForIt asks a crying baby's IsThisSpriteComforting, which draws percentChance of the sprite's
