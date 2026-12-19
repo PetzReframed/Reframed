@@ -122,4 +122,8 @@ test('the Case picker lists bundled skins and live color changes refresh the sea
  assert.equal(refreshes,1);
  assert.equal(world.nativeCaseTextRgb,null);
  assert.deepEqual(world.nativeCaseDividerRgb,[136,153,170]);
+ // A filtered Case still has a native view when the search field is disabled.
+ world.nativeCaseSearch={view:()=>null};
+ appearance.setCaseButtonColors({divider:'#123456'});
+ assert.deepEqual(world.nativeCaseDividerRgb,[18,52,86]);
 });

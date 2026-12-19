@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {itemAdjectiveRows} from '../../web/petz/browser-item-file.js';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
@@ -13,6 +14,22 @@ test('InitToy orders actual argument forwarding, resource callbacks, registratio
  const f=fixture(),events=[],table={};f.world.invokeNativeStarterToyVirtual=(a,t,slot,...args)=>{events.push(slot);if(slot===0x1f4){assert.equal(args[1],6);a.execution.field0=table;}else assert.equal(t,table);};
  f.world.registerNativeStarterToy=()=>events.push('register');f.api.initialize(f.actor,1,0);
  assert.deepEqual(events,[0x1f4,0x2e0,0x2e4,'register',0x2e8,0x1ac]);assert.equal(f.actor.execution.field3b6c,0);assert.equal(f.actor.execution.flag3b78,1);
+});
+test('editor game adjectives follow the stock draws before registration and leave restores alone',()=>{
+ for(const first of [0,1]){
+  const f=fixture(),events=[];
+  f.world.editorItemAdjectives=module=>{
+   assert.equal(module,f.module);
+   return itemAdjectiveRows(module.container,{color:5,material:9});
+  };
+  f.world.invokeNativeStarterToyVirtual=(actor,table,slot,...args)=>{
+   if(slot===0x2e4)events.push('stock');
+   if(slot===0x190)events.push(args);
+  };
+  f.world.registerNativeStarterToy=()=>events.push('register');
+  f.api.initialize(f.actor,first,0);
+  assert.deepEqual(events,first?['stock',[6,5],[7,9],'register']:['stock','register']);
+ }
 });
 test('Edible assets publish Filmstrip before loading, then sounds and banner using same native path scratch',()=>{
  const f=fixture(),events=[];f.world.global663324=[{}];

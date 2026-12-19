@@ -5,7 +5,7 @@ Player reports (2026-10-31, worker runtime, Family Room):
 - picking up the Cuckoo Clock reached its +40;
 - dropping a Cat Night Light on the wall outlet ran its scene query.
 
-Empty roster, isolated browser storage, the page's Cheat Options "Unlock
+Empty roster, isolated browser storage, the page's Toy Case "Unlock
 supported toys" button for the Case rows. No actor, flag, timer or RNG result is
 set. Real input only: Case presses, drags and releases. Passive reads assert
 that the seed is sucked up, the clock follows the cursor and the light is
@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -68,7 +68,7 @@ def run(browser,origin,runtime):
    row=case_row(filename);move(row['x'],row['y']);page.mouse.down();wait(3)
   if native(page,AREA)!='Family Room':
    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   busy="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
   poll(busy);unlock_supported_toys(panel);poll(busy)
   assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()

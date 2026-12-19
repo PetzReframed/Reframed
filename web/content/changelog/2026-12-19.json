@@ -1,0 +1,100 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Pet Manager explains how to edit pets in the Case and no longer labels them all as adults."
+    },
+    {
+      "type": "fix",
+      "message": "Disabling Pet Manager now also blocks direct requests to change a pet through that tool."
+    },
+    {
+      "type": "fix",
+      "message": "The Carrying Case slider starts on its track when you reopen the game with locked toys."
+    },
+    {
+      "type": "fix",
+      "message": "The Test Pen uses the original Toyz and clothes unless you share a draft. Installed replacements and private texture files stay out of previews."
+    },
+    {
+      "type": "fix",
+      "message": "Connected editor tools can save or discard up to 32 drafts totaling 32 MiB per workbench. You can still use Save Draft and Discard yourself after reaching the limit."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager leaves a newer file alone if it changes while moving to the Recycle Bin. If a damaged upload cannot be copied, you can cancel or confirm permanent deletion separately."
+    },
+    {
+      "type": "add",
+      "message": "Right-click the Paint Can or Coal Bag and choose Custom Color... to use the Toy Case color picker. Preview the closest Petz 4 and Petz 5 shade beside your color. Pet exports use that shade automatically. Reframed backups keep your exact colors."
+    },
+    {
+      "type": "tweak",
+      "message": "The Adoption Center’s Pick a Pet menu groups breeds under Dogz, Catz, Pigz and Bunnyz. Choose Random at the top for any available breed, or open a group and choose Random for that species."
+    },
+    {
+      "type": "add",
+      "message": "Pet Manager can now set one pet’s affinity for another from 0 to 100 and change their relationship to Enemy, Neutral or Buddy. Bring both pets out and check Both Directions to change how they feel about each other."
+    },
+    {
+      "type": "tweak",
+      "message": "The Family Tree now highlights the selected pet and shows portraits against pink or blue backgrounds. Large families open in an overview. Click a branch to see it at actual size, drag to move around, or choose Fit Tree to see the whole family again."
+    },
+    {
+      "type": "fix",
+      "message": "Pick a Pet now fills each icon box with pink or blue. Breed icons at the Adoption Center have a pale gold background. The colors stay visible when you point to a row."
+    },
+    {
+      "type": "add",
+      "message": "File Manager and the AI Asset Editor’s Drafts panel now have a Recycle Bin. Select a deleted file or discarded draft and choose Restore within 3 days."
+    },
+    {
+      "type": "add",
+      "message": "Choose which Playpen wallpapers appear in General Options under File Manager > Wallpapers > Base Game. Turn off the current wallpaper to show Logo temporarily. Turn it back on to restore it."
+    },
+    {
+      "type": "fix",
+      "message": "The AI Asset Editor keeps the Test Pen buttons and draft list in place when you open files, change folders or switch between a live trial and a preview. Starting a trial no longer adds a pale line beside the sidebar."
+    },
+    {
+      "type": "fix",
+      "message": "Goals and Affinity Goals now have the same height in Behavior Options, even when you resize the window."
+    },
+    {
+      "type": "fix",
+      "message": "Removed the unused Room Access section from Cheat Options. All travel rooms are already available through Go To."
+    },
+    {
+      "type": "tweak",
+      "message": "Call hosts, see who is visiting and send visitors back in Hosts Options, alongside the settings for each room."
+    },
+    {
+      "type": "tweak",
+      "message": "Choose Scene > Room Items to bring an item into the current room."
+    },
+    {
+      "type": "tweak",
+      "message": "Use the Pregnancy tab in Tools > Breed to check progress, speed up, finish or stop a pregnancy for a pet in the room."
+    },
+    {
+      "type": "tweak",
+      "message": "Choose Tools > Pet Manager to change a pet's needs, health, growth, personality, portraits and records."
+    },
+    {
+      "type": "tweak",
+      "message": "Maximum Pets Out is now in General Options under Gameplay. Choose a limit and click OK to use it next time you start the game."
+    },
+    {
+      "type": "tweak",
+      "message": "File Manager now asks before Neglect makes the selected pet run away. Open Petz > Runaway or Petz > Returned and choose Move to Petz to bring a pet back to the Case."
+    },
+    {
+      "type": "add",
+      "message": "In Tools > Toy Case, lock or unlock one toy at a time, or use Unlock All and Lock All. Starter toys stay unlocked by default. Clear “Always keep default Toyz unlocked” to lock them too. The game remembers your choices and leaves toys in the room alone."
+    },
+    {
+      "type": "tweak",
+      "message": "In the Tools menu, Editor... is now called Basic Petz Editor... to distinguish it from AI Asset Editor..."
+    }
+  ]
+}

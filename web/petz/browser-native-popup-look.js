@@ -28,7 +28,7 @@ import {smallGameControlsMedia} from '../shared/browser-game-area.js';
 // One CSS pixel is one original screen pixel; text and frames stay crisp and
 // bitmaps scale with image-rendering: pixelated, like the game display.
 import {transparentPetPortrait} from './browser-pet-portrait.js';
-export const CLASSIC_MENU_COLORS=Object.freeze({menu:'#d4d0c8',menuText:'#000000',highlight:'#0a246a',highlightText:'#ffffff',shadow:'#808080',hilight:'#ffffff',darkShadow:'#404040',light:'#d4d0c8',border:'#d4d0c8',male:'#82caff',female:'#f09eb7',runaway:'#ff0000'});
+export const CLASSIC_MENU_COLORS=Object.freeze({menu:'#d4d0c8',menuText:'#000000',highlight:'#0a246a',highlightText:'#ffffff',shadow:'#808080',hilight:'#ffffff',darkShadow:'#404040',light:'#d4d0c8',border:'#d4d0c8',male:'#82caff',female:'#f09eb7',breed:'#ffe39c',runaway:'#ff0000'});
 // SM_CYMENU, SM_CX/CYMENUCHECK, the average menu character width Windows adds
 // twice to an owner-drawn item, the separator (SM_CYMENUSIZE/2) and string row
 // (SM_CYMENU-1) heights, and the frame widths (3D popup menu border; SM_CXFRAME).
@@ -95,7 +95,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortrai
  const box=(element,left,top,width,height)=>css(element,{position:'absolute',left:`${left}px`,top:`${top}px`,width:`${width}px`,height:`${height}px`});
  // Drawn after insertion: a worker canvas sends its pixels to the page only once attached.
  function canvas(kind,source,parent,left,top){const c=doc.createElement('canvas');c.width=source.width;c.height=source.height;c.dataset[kind]='true';css(box(c,left,top,source.width,source.height),{pointerEvents:'none',imageRendering:'pixelated'});parent.appendChild(c);c.getContext('2d').putImageData(new ImageData(source.data,source.width,source.height),0,0);return c;}
- function kindOf(row){if(Number.isInteger(row.paintColor))return'paint';if(row.type&0x800)return'separator';if(row.id>=3000&&row.id<=3999)return'pet';if((row.type&0x100)&&row.id>=11000&&row.id<=13999)return'goto';return'text';}
+ function kindOf(row){if(row.customPaint||Number.isInteger(row.paintColor))return'paint';if(row.type&0x800)return'separator';if(row.species||(!row.plain&&row.id>=3000&&row.id<=3999))return'pet';if((row.type&0x100)&&row.id>=11000&&row.id<=13999)return'goto';return'text';}
 
  function panel(kind,container,x,y){
   const frame=kind==='custom'?M.customFrame:M.trackFrame,element=doc.createElement('div');element.setAttribute('role','menu');
@@ -128,7 +128,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortrai
    case'separator':return{width:0,height:M.separator};
    case'goto':return gotoRowSize(r.textWidth);
    case'pet':return customRowSize(r.textWidth+(r.source.children?M.cxMenuCheck:0),image(r.source.checkedBitmap),index===state.selected);
-   case'paint':return{width:r.textWidth+124,height:18};
+   case'paint':return{width:r.textWidth+(r.source.customPaint?12:124),height:18};
    default:return{width:r.textWidth+2*M.textIndent,height:M.textRow};
   }
  }
@@ -186,9 +186,19 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortrai
   }else if(r.kind==='pet'){
    r.el.style.background=selected?C.highlight:C.menu;
    const top=((M.cyMenu-M.cyMenuCheck)/2)|0;
-   if(source.itemData&4){const sex=part(r,'sex',()=>css(box(doc.createElement('span'),0,top-1,M.cxMenuCheck+1,M.cyMenuCheck+2),{pointerEvents:'none'}));sex.dataset.menuSex=source.itemData&2?'female':'male';sex.style.background=source.itemData&2?C.female:C.male;}
-   const icon=image(source.uncheckedBitmap);
-   if(icon){const variant=disabled&&!selected?'emboss':selected?'and-highlight':'and-menu';bitmapPart(r,'icon','menuIcon',variant,()=>variant==='emboss'?embossed(icon):{width:icon.width,height:icon.height,data:andWith(icon,selected?C.highlight:C.menu)},0,top);}
+   // The species mask is opaque. AND it with the box beneath it so the fill
+   // stays visible on a highlighted row. Adoption offers breeds without a sex.
+   const icon=image(source.uncheckedBitmap),sex=source.itemData&4?(source.itemData&2?'female':'male'):null;
+   const fill=sex?C[sex]:C.breed;
+   if(icon||sex){
+    const cell=part(r,'iconBox',()=>css(box(doc.createElement('span'),0,top-1,M.cxMenuCheck+1,M.cyMenuCheck+2),{pointerEvents:'none'}));
+    if(sex)cell.dataset.menuSex=sex;
+    cell.style.background=fill;
+   }
+   if(icon){
+    const variant=disabled&&!selected?'emboss':fill;
+    bitmapPart(r,'icon','menuIcon',variant,()=>variant==='emboss'?embossed(icon):{width:icon.width,height:icon.height,data:andWith(icon,fill)},0,top);
+   }
    const handle=source.checkedBitmap,picture=image(handle),left=picture?pictureLeft(W,picture.width):0;
    if(selected&&picture){
     bitmapPart(r,'picture','menuPicture',`copy:${left}`,()=>source.itemData&4?transparentPetPortrait(picture,readPetPortraitCoverage(handle)):picture,left,M.cyMenu);

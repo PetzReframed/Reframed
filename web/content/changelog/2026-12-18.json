@@ -1,0 +1,96 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Upload Petz 4 and Petz 5 toys and clothes in File Manager. Each file shows its source game. Edited Petz 4 shelf pictures and extra balls on simple toy models carry over. Keep the original item ID to replace its appearance or give a single closet item a new ID to keep both. The Case and closets update without restarting. You can also install or restore toy and clothing appearances in the desktop editor during play."
+    },
+    {
+      "type": "add",
+      "message": "Add custom pig and bunny breeds in File Manager. Pigz and Bunnyz also recognize breeds saved with their original .dog and .cat extensions."
+    },
+    {
+      "type": "add",
+      "message": "Choose Reframed, Petz 5 or Petz 4 in the desktop AI Asset Editor. You can edit both life stages, add body parts, dress a pet, compare poses and update its portrait. The editor also makes palettes, transparent textures, voices, songs, Case skins and custom rooms. Available tools follow the game you select."
+    },
+    {
+      "type": "add",
+      "message": "Make a pet from a breed draft and export it with its breed, palette, custom voice, clothes and textures in one ZIP. Reopen exported breeds, toys and clothes in the editor. Search a breed’s sound list to assign recordings to specific actions. For Petz 4, you can edit original breed files, toy and clothing frames, and make Playpen wallpaper."
+    },
+    {
+      "type": "fix",
+      "message": "The AI Asset Editor opens beside a temporary Test Pen. The top menu hides while the editor is open. Select a pet to play with a copy or choose Rotate View to inspect it. Use the pause and speaker icons to freeze play or mute the editor. You can plant seeds anywhere in the Test Pen. Cats won’t leave hairballs there. Close the editor to return to your room with your Case, pets and toys."
+    },
+    {
+      "type": "fix",
+      "message": "Open File in the desktop AI Asset Editor now shows supported files for the selected game. With Petz 4 selected, you can open original toys, clothes and breeds, and preview custom toy and clothing sprites. Play with a supported toy on its own in the Test Pen. Switch between Case Picture and Run in Game to compare the two views."
+    },
+    {
+      "type": "add",
+      "message": "Find open drafts in the desktop AI Asset Editor by folder, file type and size. The folders match the game selected under Build for. Choose All Drafts to see every open file. In wider windows, the sidebar gives draft names more room beside the Test Pen. The Drafts buttons stay in place when you hover over them."
+    },
+    {
+      "type": "add",
+      "message": "The desktop AI Asset Editor can now change the shape and artwork of toy animation frames, including seed packets and growing plants. Preview each frame in the Test Pen before you install the appearance."
+    },
+    {
+      "type": "add",
+      "message": "Try separate palettes for toys, clothes and their extra balls in the desktop Test Pen. The AI Asset Editor can now edit more clothing details, seasonal animations and full-color toys such as the Unicorn."
+    },
+    {
+      "type": "add",
+      "message": "Petz Help now explains how to connect an AI app and save drafts. The MCP warning now keeps its close button in the title bar and its agreement controls in view on smaller screens. Before starting MCP, agree to get the creator’s permission for generative AI use. Installed custom breeds stay out of the AI app’s breed list. Open a breed as a draft to share it."
+    },
+    {
+      "type": "add",
+      "message": "Save a draft with its linked files in the desktop AI Asset Editor. In File Manager, look for saved drafts and installed items in the Editor folder inside each category, such as Toyz or Clothes. Double-click a file to open it in the matching editor folder. Deleting a draft leaves your installed copy alone."
+    },
+    {
+      "type": "add",
+      "message": "Your AI app can try transparent textures, textured eyes and custom palettes together in the desktop Test Pen without changing your saved settings. The editor lists the files and settings your pet needs for the game you choose."
+    },
+    {
+      "type": "fix",
+      "message": "Clothes and their extra balls now keep transparent areas when they use a different palette from the pet. Toys the pet holds keep their own colors."
+    },
+    {
+      "type": "fix",
+      "message": "Rotate View in the desktop AI Asset Editor opens at game size and keeps the pet the same size when you resize the window. Use the zoom buttons or mouse wheel to see details."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager and Backup now export pigs and bunnies with the Pig.dog and Bunny.cat breed paths used by Petz 4 and Petz 5."
+    },
+    {
+      "type": "add",
+      "message": "Right-click the Toy Case to hide or restore its Search and Menu Bar buttons separately. The browser menu no longer opens over it."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager stays on screen in smaller windows and keeps its size and position when you switch to the Editor folder."
+    },
+    {
+      "type": "fix",
+      "message": "Closing the AI Asset Editor keeps the room and its furniture aligned even if the lighting changes while the Test Pen is open."
+    },
+    {
+      "type": "fix",
+      "message": "The AI Asset Editor can share fresh Test Pen pictures while the tab is in the background. Connected clients can zoom in on a toy or pet without changing its size in the game."
+    },
+    {
+      "type": "add",
+      "message": "Test Pen close-ups can follow moving toys and pets. A connected client can lock the pen during a trial. Click Unlock Pen to take control at any time."
+    },
+    {
+      "type": "add",
+      "message": "Connected apps can save drafts in File Manager and set toy and clothing traits such as color, material and weight. Look in the Editor folder under Toyz or Clothes."
+    },
+    {
+      "type": "tweak",
+      "message": "File Manager and the AI Asset Editor now group Catz, Dogz, Pigz and Bunnyz under Breeds. The new Wallpapers folder lists built-in Playpen wallpapers under Base Game and saved desktop drafts under Editor."
+    },
+    {
+      "type": "tweak",
+      "message": "In File Manager, open Petz > Returned to find pets you returned to the Adoption Center."
+    }
+  ]
+}

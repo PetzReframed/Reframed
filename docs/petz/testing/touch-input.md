@@ -608,7 +608,7 @@ failed on its bounds.
 ## Touch arrow keys and native car driving
 
 `tests/petz/check_browser_mobile_arrows.py` passes with an empty roster in MAIN and
-WORKER. It unlocks toys through the current public Cheat Options Toys tab,
+WORKER. It uses **Cheat Options > Unlock Supported Toys**,
 travels to the Family Room and locates the Red Toy Car by its exact Case asset
 path and filtered row mapping. Menu setup uses ordinary public mouse actions;
 car acquisition/drop and pad presses use trusted Chromium CDP touch events.

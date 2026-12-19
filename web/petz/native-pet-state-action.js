@@ -151,7 +151,10 @@ export function createNativePetStateAction(world){
     predicate=predicates.construct(heap.bytes(stack,12,0x34),0);predicates.append(predicate,7,0,17);
     const count=createNativeSceneCandidateQuery(scoped).query(area,vector,predicate,0);
     const fish=!twelve&&v(actor,0x414,actor,11)===100&&(captured()>>2)%100<50;
-    const spawner=createNativeToySpawn(world,heap),toy=count<3?spawner.spawn(fish?'\\Resource\\Toyz\\Fish Bone.toy':'\\Resource\\Toyz\\Hair Ball.toy'):null;
+    // A draft can enter the Test Pen with this action already in progress.
+    // Follow the existing no-toy path so the plan still gets a valid target.
+    const canSpawn=count<3&&(fish||!world.nativeAssetTrial);
+    const spawner=createNativeToySpawn(world,heap),toy=canSpawn?spawner.spawn(fish?'\\Resource\\Toyz\\Fish Bone.toy':'\\Resource\\Toyz\\Hair Ball.toy'):null;
     if(!nil(toy)){
      const t=(slot,...args)=>world.invokeNativePetActionStateVirtual!==undefined?invoke(toy,toy.execution.field0,slot,...args):spawner.toyVirtual(toy,toy.execution.field0,slot,...args);
      t(0x2d8,1,0);

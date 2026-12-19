@@ -11,6 +11,7 @@ export const PET_STATE_BYTES = 3335;
 export const PET_INSPECTION_MAX_BYTES = 16 * 1024 * 1024;
 const FORMAT_VERSION = 0x0acb0003;
 const CHECKSUM_OFFSET = 0x31c;
+const EYELID_OVERRIDE_OFFSET = PET_STATE_BYTES + 4 + 2;
 const STATE_MARKER = new TextEncoder().encode("p.f.magicpetzIII\0");
 const PICTURE_MARKER = new TextEncoder().encode("PFMAGICPETZIII\0");
 const LNZ_SENTINEL = new Uint8Array([0xaa, 0xcc, 0xbb, 0x03]);
@@ -157,7 +158,11 @@ export function inspectPetAppearance(bytes, options = {}) {
     }
   }
   take(4, "postBrainField");
-  take(6, "savedColorFields");
+  // PetSavedColorInfo starts with the enabled and suppressed flags and a shared eyelid index.
+  // native-ballz-appearance.js applies this before the first blink, even on a pet with no painted balls.
+  const colors = take(6, "savedColorFields");
+  const savedLid = view.getInt32(EYELID_OVERRIDE_OFFSET, true);
+  const eyelidOverride = colors[0] && !colors[1] && savedLid >= 0 ? savedLid : null;
   for (const [count, stride] of [[512, 1], [15, 4], [512, 4]]) {
     const actual = int32("savedColorCount");
     if (actual !== count) throw new BrowserRefusal("petFile.colorCount", { actual, expected: count });
@@ -190,11 +195,11 @@ export function inspectPetAppearance(bytes, options = {}) {
     payloadOffset: PET_HEADER_BYTES, payloadBytes: payloadEnd - PET_HEADER_BYTES,
     pictureOffset: payloadEnd + PICTURE_MARKER.length,
     pictureBytes: bytes.length - payloadEnd - PICTURE_MARKER.length,
-    appearance: { adult, juvenile, records, endOffset: position },
+    appearance: { adult, juvenile, records, endOffset: position, eyelidOverride },
     undecodedPayloadBytes: payloadEnd - position };
 }
 
-function sealPetCopy(result, payloadEnd, options) {
+export function sealPetCopy(result, payloadEnd, options) {
   const view = new DataView(result.buffer);
   view.setUint16(0x31e, sum16(result.subarray(PET_HEADER_BYTES, payloadEnd)), true);
   view.setUint16(CHECKSUM_OFFSET, headerChecksum(result), true);
@@ -208,6 +213,14 @@ export function patchPetLnz(bytes, patches, options = {}) {
   const definitions = [inspection.appearance.adult, inspection.appearance.juvenile];
   const result = patchLnzRegions(bytes, patches, definitions, "Pet");
   return sealPetCopy(result, inspection.payloadOffset + inspection.payloadBytes, options);
+}
+
+export function clearPetEyelidOverride(bytes, options = {}) {
+  const pet = inspectPetAppearance(bytes, options);
+  if (pet.appearance.eyelidOverride === null) return bytes;
+  const result = new Uint8Array(bytes);
+  new DataView(result.buffer).setInt32(EYELID_OVERRIDE_OFFSET, -1, true);
+  return sealPetCopy(result, pet.payloadOffset + pet.payloadBytes, options);
 }
 
 export function replacePetLnz(bytes, replacements, options = {}) {

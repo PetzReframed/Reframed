@@ -1216,12 +1216,9 @@ What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with
   what it needs, the four mating lines of the pairs that court through a rule saying they only have babies with the
   pair's litter box, every pair's litter text, no text left with a name to fill, no word of the program in a "?"
   text, every catalog text used, no group without the game's value, and the wiring (the two routes, the world
-  property, the window's value, the registration step). The height styles are pinned too: the window's 690 pixels in
-  lines with its room as its largest height, its text a column, the shown tab a column again after a click or a key,
-  the two groups the tab's whole column, and their lists stretching (each list at least four lines and scrolling
-  inside itself, the Affinity Goals list and its group at most six lines, only the Goals list taking a taller window's
-  room), the note, the tab row, Extra Options' place, the error line and the OK, Cancel and Help row keeping their height,
-  and that row sticky at the bottom. An opened "?" box stays inside its list and the window keeps its height.
+  property, the window's value, the registration step). The window opens at 690 pixels or the available height, whichever is smaller.
+  Each tab lays out the two boxes in equal rows after a click or a key press. Both lists can scroll, each with a
+  minimum height of four lines. Opening a "?" box keeps it inside its list and the footer stays in view.
 - `tests/petz/browser-behavior-panel.test.mjs` (the Behavior Options window's own tests): a locked goal is one line,
   the next thing in its list being its own "?" box, whose last line says why it can't be turned off, and the lists hold
   only goal lines, headings and "?" boxes. The goals' "?" lines are pinned in their new words, the baby-care text with
@@ -1234,12 +1231,9 @@ What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with
   "(Reframed)" mark, Extra Options is the only group of the port's rules, and a deployment that hides the switch leaves
   no switch line in that list.
 - `tests/petz/check_browser_classic_panels.py` (a browser check): its Behavior Options row asserts that the Help
-  button adds no height and that the window's text does not scroll at a 1200 by 900 page. In the column the two lists
-  take exactly the room left, so the text's height is the window's. What the check asserts is unchanged, and no run of
-  it with the group is recorded. `tests/petz/check_browser_window_resize.py` grows the window on the Dogz tab, where
-  the Affinity Goals list is already six lines tall, so the Goals list takes all the added height, as it asserts. It
-  takes the window's opening height as its least and the area's bottom as its most, so the 690-pixel opening needs no
-  change to it (about 26 pixels of growth are left at a 1024 by 768 view).
+  button adds no height and that the window's text does not scroll at a 1200 by 900 page.
+  `tests/petz/check_browser_window_resize.py` measures both frames on the Dogz tab at opening, after growing, after
+  shrinking and at the largest size. Each gets half the height the grip adds.
 - `tests/petz/native-affinity-goals.test.mjs`: the four descriptors (default library, class ids `0x7101` to `0x7104`,
   their bytes, equal to Groom Other's, Run Away Flirt's and Sleep Together's in the game's descriptor data, and each
   model's adult rule), found again rather than added, freed by the registry's teardown, entries 107 to 110 after the
@@ -1275,11 +1269,12 @@ nap of two buddies in play.
 
 ## The Scene menu
 
-The menu is described in [The Scene menu](../interface/scene-menu.md).
+See [The Scene menu](../interface/scene-menu.md) for its controls and
+[Room Items checks](cheats.md#room-items-cheat) for the item list and **Bring**.
 
-Component tests (Node), which pass:
+Component tests (Node) cover the following behavior.
 
-- `tests/petz/browser-scene-menu.test.mjs`: the five rows with their commands and keys, the menu's place after Tools
+- `tests/petz/browser-scene-menu.test.mjs`: the rows with their commands and keys, the menu's place after Tools
   and only where the game gives rows, the greyed-out menu in a room without settings and its change from room to
   room, a row's check box state and tick, a click that changes the setting and closes the menu, a row of a room the
   game has left, and the deployment keys that hide or disable the menu or one row.

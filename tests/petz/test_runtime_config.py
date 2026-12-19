@@ -50,6 +50,10 @@ class RuntimeConfigTests(unittest.TestCase):
  def test_cheat_restore_control_and_its_earlier_name(self):
   self.assertEqual(self.load('PETZ_UI_HIDDEN=menu.options.cheat_options.restore_runaway')['hidden'],['menu.options.cheat_options.restore_pet'])
   self.assertEqual(self.load('PETZ_UI_DISABLED=menu.options.cheat_options.restore_runaway,menu.options.cheat_options.restore_pet')['disabled'],['menu.options.cheat_options.restore_pet'])
+ def test_general_pet_limit_accepts_its_earlier_cheat_key(self):
+  config=self.load('PETZ_UI_HIDDEN=menu.options.cheat_options.max_pets\nPETZ_UI_DISABLED=menu.options.cheat_options.max_pets,menu.options.general_options.max_pets')
+  self.assertEqual(config['hidden'],['menu.options.general_options.max_pets'])
+  self.assertEqual(config['disabled'],['menu.options.general_options.max_pets'])
  def test_host_visit_controls_and_their_earlier_cheat_names(self):
   # Most hosts at once and Hosts visit even with many pets out moved from Cheat Options to Hosts Options.
   config=self.load('PETZ_UI_HIDDEN=menu.options.cheat_options.max_hosts,menu.options.hosts_options.many_pets\nPETZ_UI_DISABLED=menu.options.cheat_options.hosts_many_pets,menu.options.hosts_options.many_pets')

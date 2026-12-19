@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_pig_bunny_appearance import start
-from tests.petz.check_browser_native_options import menu,open_general,DIALOG
+from tests.petz.check_browser_native_options import open_toy_case,open_general,DIALOG,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,travel
 from tests.petz.check_browser_case_search import STATE as CASE
 from tests.petz.check_browser_native_red_toy_car import STATE as CAR
@@ -68,8 +68,8 @@ def run(a):
     def keys():return native(page,INPUT)
     def car():
      rows=native(page,CAR)['toys'];assert len(rows)==1,rows;return rows[0]
-    # Public unlock, current Toys tab, public Go To; no direct factory or toy-list writes.
-    menu(page,r'^Cheat Options');panel=page.locator('[data-browser-options=cheat]');panel.get_by_role('tab',name='Toys',exact=True).click();panel.get_by_role('button',name='Unlock Supported Toys',exact=True).click();poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert not panel.locator('[role=alert]').inner_text();panel.get_by_role('button',name='Close window',exact=True).click()
+    # Use the public toy unlock action and Go To without writing the toy list directly.
+    panel=open_toy_case(page);unlock_supported_toys(panel);poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert not panel.locator('[role=alert]').inner_text();panel.get_by_role('button',name='Close window',exact=True).click()
     current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(20);assert native(page,'R=>R.owners.world.global66aa04')==0
     page.locator('[data-case-search-button=true]').click();field=page.locator('[data-case-search-field=true] input');field.fill('Red Toy Car');wait(3);case=native(page,CASE);e['caseSelection']=case;record('filtered-case');slot=car_slot(case);offered={'inCase':native(page,OFFERED)};x,y=case['cells'][slot];t=case['transform'];x=t['left']+x*t['sx'];y=t['top']+y*t['sy'];touch('touchStart',[(2,x,y)]);wait(3);assert car()['held'],car();page.wait_for_timeout(700);offered['held']=[native(page,OFFERED),page.get_by_role('button',name='Arrow keys',exact=True).is_visible()]
     tx=t['left']+500*t['sx'];ty=t['top']+560*t['sy']

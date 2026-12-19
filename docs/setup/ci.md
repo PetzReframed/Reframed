@@ -67,6 +67,7 @@ After a production Docker image passes its checks and publishes, the desktop wor
 digest. It packages Petz 5 and Oddballz separately with Tauri 2. Each installer includes its game's browser code
 and data. The desktop application serves those files on loopback and keeps saves in its own WebView profile.
 The packaging tools run inside the published image with its filesystem read-only. A production release packages the browser code and game assets from that image. A verification run uses its game assets and builds the browser code, help pages and menus from the selected branch. The preparation job validates the shared web release once and writes both game folders directly to a temporary output directory on the runner before uploading either archive.
+After the export, the runner builds the [AI Asset Editor](../petz/interface/asset-editor.md) into the Petz payload with [the desktop build script](../../tools/shared/build_desktop_editor.mjs). The game image and Oddballz payload do not contain that bundle.
 Use the game's backup and restore controls to transfer saves from a browser.
 
 The Petz payload includes its runtime settings, native application resources and Adoption Center locally. Shared Rehome listings and transfers use the desktop loopback API when the player enables sharing. The packager embeds no placeholder listings and requires no connection to the sharing service. Oddballz packages omit the Petz Rehome settings.
@@ -647,28 +648,20 @@ Cleanup removes this run's containers and named volumes; the approved source bun
 
 ## Code scanning
 
-GitHub's CodeQL default setup analyses the repository's JavaScript with the default queries of
-`codeql/javascript-queries`. Its extractor leaves out a script whose average line, its characters divided by its line
-terminators and rounded down, is longer than 200 characters: it logs "File appears to be minified." for that file, and
-no query sees it. Several hundred of the tree's script files are left out this way, most of them under `tests/petz/`.
-One of them is kept out on purpose:
-[browser-native-application.js](../../web/petz/browser-native-application.js), the module that connects the page and
-the game worker to the native runtime.
+GitHub runs CodeQL separately from the component tests. Check the JavaScript analysis job for the commit under review.
+CodeQL can classify scripts as minified and skip them, so a successful scan alone does not establish coverage for
+every file.
 
-With that module extracted, the analysis does not finish. On GitHub, `js/prototype-polluting-assignment` and
-`js/unvalidated-dynamic-method-call` did not finish while it was extracted. Local runs of the CodeQL CLI 2.27.6 with
-`codeql/javascript-queries` 2.5.2, on databases built from this tree with different versions of the module, finished
-`js/prototype-polluting-assignment` in 10 to 12 minutes with no result in each of the three runs where the extractor
-had left the module out, and in none of the six where it had extracted it. In those six the query's data flow reached
-about 6.7 million forward and 5.5 million reverse tuples at its second stage, against 3,526 and none without the module,
-and its fourth stage did not complete. Three different rewrites of the module's viewport lines gave the same counts. The
-outcome followed the module's average line: 201 characters in the runs that finished, 200 in the others.
-
-[browser-native-application-line-length.test.mjs](../../tests/petz/browser-native-application-line-length.test.mjs), in
-the source gate's Node list, fails when the module's average line is 200 characters or less. Joining a short line, a
-comment or a blank line into its neighbour restores it: each line removed this way makes room for about 200 more
-characters. While the module is left out, CodeQL reports nothing about its own code. No hosted CodeQL run with the
-module left out again is recorded yet.
+Earlier scans timed out on the prototype-polluting assignment and unvalidated dynamic method call queries when
+analysing [the browser runtime](../../web/petz/browser-native-application.js). Both queries completed in
+[the hosted analysis with CodeQL 2.27.7](https://github.com/PetzReframed/Reframed/actions/runs/50395419404/job/155484025791).
+Check whether the job computed diff ranges before comparing timings. With
+[280 changed files](https://github.com/PetzReframed/Reframed/actions/runs/50416006236/job/155554085164),
+the scan used incremental analysis. With
+[304 changed files](https://github.com/PetzReframed/Reframed/actions/runs/50417756461/job/155560063160),
+the action reported a 300-file limit and fell back to a full scan. Both
+extracted the browser runtime and ran the same 89 queries. The last two
+queries accounted for most of the extra time in the full scan.
 
 ## Verification limits
 

@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.check_browser_native_scene_soak import Session,build_session_pets
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import open_pet_manager, set_pet_limit, tool_ready
 from tests.petz.check_browser_native_back_yard_selected_hole import debug
 from tests.petz.check_browser_native_back_yard_hole_checkpoint import start_reloaded_session
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
@@ -45,13 +45,7 @@ def run(browser,origin,runtime,out,pets):
         actual='worker' if application_worker(s.page) else 'main';result['runtimeObservations'].append({'phase':'initial','requested':runtime,'actual':actual});assert actual==runtime
         def slots():return native(s.page,SLOTS)
         def inspect():return native(s.page,'R=>R.cheatOptions.snapshot()')
-        def settled():
-            s.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-            assert s.page.locator('[data-browser-options=cheat] [role=alert]').inner_text()==''
-        def panel():
-            menu(s.page,'^Cheat Options');p=s.page.locator('[data-browser-options=cheat]');p.wait_for(state='visible');settled();return p
         def dismiss(p):p.get_by_role('button',name='Close window',exact=True).click();p.wait_for(state='detached')
-        def apply(p,name):p.get_by_role('button',name=name,exact=True).click();settled()
         # Make pregnant has no button in the window; the cheat service takes it with its litter size (pair_cheat).
         # A mother who is pregnant is refused, which the window's disabled button and litter list used to show.
         def refused(pet,partner):
@@ -93,11 +87,12 @@ def run(browser,origin,runtime,out,pets):
                 if target in slots()['slots']:return
                 s.page.wait_for_timeout(100)
             raise AssertionError(('admission timeout',name,slots()))
-        s.admit_all(2);s.rest();capacity(2);debug(s,'Pause')
+        s.admit_all(2);s.rest();capacity(2)
+        # Open General Options before Debug Pause suspends native window messages.
+        result['pendingFour']=set_pet_limit(s.page,4,10);capacity(2)
+        debug(s,'Pause')
         result['eyeSetup']=native(s.page,'(R,C,G,names)=>C.editParentEyePairs(R,G,names)',names,fixtures=EYES)
         assert result['eyeSetup']['done'] and all(p['genomeUnchanged'] for p in result['eyeSetup']['parents'])
-        p=panel();p.get_by_label('Maximum Pets Out (2–10)',exact=True).select_option('4');apply(p,'Save Pet Limit');capacity(2)
-        result['pendingFour']=p.inner_text();dismiss(p)
         save_pets();result['parentSavedEyes']=accept_eyes(eyes(),names)
         # Add the third pet through ordinary import; the next application scans it.
         dog=pets[2]['file'];s.page.locator('input[type=file]').set_input_files({'name':dog.name,'mimeType':'application/octet-stream','buffer':dog.read_bytes()})
@@ -106,10 +101,10 @@ def run(browser,origin,runtime,out,pets):
         result['parentsReloaded']=accept_eyes(eyes(),names)
         for name in (MALE,FEMALE,DOG):admit_named(name)
         result['threeOut']=slots();assert len([x for x in result['threeOut']['slots'] if x is not None])>=3
-        debug(s,'Pause');p=panel();status=inspect();parents={r['name']:r for r in status['pets'] if r['name'] in (MALE,FEMALE)};assert len(parents)==2
+        debug(s,'Pause');p=open_pet_manager(s.page);status=inspect();parents={r['name']:r for r in status['pets'] if r['name'] in (MALE,FEMALE)};assert len(parents)==2
         for name,row in parents.items():
             if not row['adult']:
-                p.get_by_label('Pet',exact=True).select_option(row['id']);p.get_by_label('Age / Growth (0–100)',exact=True).fill('100');apply(p,'Set Age')
+                p.get_by_label('Pet',exact=True).select_option(row['id']);p.get_by_label('Age / Growth (0–100)',exact=True).fill('100');p.get_by_role('button',name='Set Age',exact=True).click();tool_ready(p)
         status=inspect();parents={r['name']:r for r in status['pets'] if r['name'] in (MALE,FEMALE)};assert all(r['adult'] for r in parents.values())
         p.get_by_label('Pet',exact=True).select_option(parents[MALE]['id'])
         assert 'now pregnant' in pair_cheat(s.page,'make-pregnant',parents[MALE]['id'],parents[FEMALE]['id'],4)
@@ -127,10 +122,11 @@ def run(browser,origin,runtime,out,pets):
         result['liveReloaded']=native(s.page,'(R,C)=>C.inspectCheats(R)',fixtures=CHEATS)
         loaded_mother=next(r for r in result['liveReloaded']['pets'] if r['name']==mother['name']);assert loaded_mother['offspringCount']==4 and all(loaded_mother['unbornOwners'])
         before=slots();assert len([x for x in before['slots'] if x is not None])>=3
-        debug(s,'Pause');p=panel();current={r['name']:r for r in inspect()['pets']}
+        set_pet_limit(s.page,2,10);capacity(4)
+        assert slots()['slots']==before['slots']
+        debug(s,'Pause');p=open_pet_manager(s.page);current={r['name']:r for r in inspect()['pets']}
         p.get_by_label('Pet',exact=True).select_option(current[MALE]['id']);refused(current[MALE]['id'],current[FEMALE]['id'])
-        p.get_by_label('Maximum Pets Out (2–10)',exact=True).select_option('2');apply(p,'Save Pet Limit');capacity(4)
-        assert slots()['slots']==before['slots'];dismiss(p);save_pets();close();reload();capacity(2)
+        dismiss(p);save_pets();close();reload();capacity(2)
         result['lowered']=slots();assert sorted(result['lowered']['roster'])==sorted(before['roster'])
         result['finalDurable']=native(s.page,'(R,C)=>C.durableCheats(R)',fixtures=CHEATS)
         assert result['finalDurable'][mother['name']+'.pet']['offspringCount']==4

@@ -1,5 +1,7 @@
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
-import {retainNativeResourceModule,releaseNativeResourceModule,nativeResourceModuleReferences} from './native-texture-resources.js';
+import {installNativeItemResources,detachNativeItemResources,retainNativeResourceModule,releaseNativeResourceModule,nativeResourceModuleReferences} from './native-texture-resources.js';
+import {registerNativeItemAlias} from './native-breed-load-info.js';
+import {NATIVE_LEGACY_TOY_LOAD_INFO} from './native-legacy-toy-load-info.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
 const registries=new WeakMap();
 const fail=message=>{throw new Error(`Native starter toy module platform requires ${message}.`);};
@@ -9,7 +11,7 @@ const pathKey=path=>{if(typeof path!=='string'||path.includes('\0')||path.length
 export function createNativeToyModulePlatform({provider,factory,resourceRoot},inventory){
  const registry=provider?.moduleRegistry;if(!registry||typeof factory?.getProcAddress!=='function')fail('canonical provider and native export factory');
  const root=pathKey(resourceRoot).replace(/\\+$/,'');if(!root)fail('explicit Resource root');
- let state=registries.get(registry);if(!state){state={paths:new Map(),owners:new Set(),factories:new Map(),acquired:new Map(),loads:0,releases:0};registries.set(registry,state);}
+ let state=registries.get(registry);if(!state){state={root,paths:new Map(),owners:new WeakSet(),factories:new WeakMap(),acquired:new Map(),loads:0,releases:0};registries.set(registry,state);}
  const entries=[];
  for(let i=0;i<inventory.length;i++){
   const module=provider.modules[i],expected=inventory[i];
@@ -27,6 +29,43 @@ export function createNativeToyModulePlatform({provider,factory,resourceRoot},in
  const hostServices={invokeNativeDownloadExport(module,entry,...args){if(!state.owners.has(module)||!(state.acquired.get(module)>0))fail('acquired original module');const factory=exporter(module,entry?.name);if(!factory||entry!==factory.getProcAddress(module,entry?.name))fail('captured canonical export');return factory.invokeExport(module,entry,...args);},invokeNativeCatalogLoadInfoExport(module,entry,...args){if(!state.owners.has(module)||!(state.acquired.get(module)>0))fail('acquired original module');const factory=exporter(module,'GetLoadInfo');if(!factory||entry!==factory.getProcAddress(module,'GetLoadInfo'))fail('captured canonical GetLoadInfo entry');return factory.invokeExport(module,entry,...args);},loadLibraryA:load,loadLibraryExA(path,file,flags){if(file!==null&&file!==0)fail('null file handle');if(flags!==2)fail('data-file flag2');return load(path);},freeLibrary:free,getProcAddress(module,name){if(!state.owners.has(module)||!(state.acquired.get(module)>0))fail('acquired original module');return exporter(module,name)?.getProcAddress(module,name)??null;}};
  hostServices.castToyDownload=(module,value)=>exporter(module,'GetSprite').castDownload(value,'XDownload','ToySprite');
  return {owns:module=>state.owners.has(module),handlesPath:path=>state.paths.has(pathKey(path)),hostServices,diagnostics:()=>({loads:state.loads,releases:state.releases,outstandingModules:[...state.acquired.values()].reduce((a,b)=>a+b,0)})};
+}
+
+// Register before the directory scan. The template owns the executable
+// behavior (including every virtual table). GetSprite and GetFilmstrip receive
+// the new file's own data library and its own LoadInfo path, ID and name.
+export function installNativeItem(registry,info,resources){
+ const state=registries.get(registry),{container,templateId,name,id,originalId,kind}=info;
+ const clothes=kind==='clothes',folder=clothes?'Clothes/':'Toyz/';
+ if(!state||(!clothes&&kind!=='toy')||!Number.isInteger(id)||id<1||id>32767||(id>=15000)!==clothes||
+    !templateId.startsWith(folder)||container!==folder+name||!name.toLowerCase().endsWith(clothes?'.clo':'.toy')||
+    !name.slice(0,-4)||/[\\/:*?"<>|\x00-\x1f]/.test(name))fail('valid item name and ID');
+ const base=state.root+'\\',path=base+pathKey(container),template=state.paths.get(base+pathKey(templateId));
+ const replaces=id===originalId;
+ if(!template||template.container!==templateId||path.length>=(clothes?64:260)||
+    (replaces?container!==templateId:state.paths.has(path)))fail('a matching, available item path');
+ const factories=state.factories.get(template);
+ if(!replaces&&NATIVE_LEGACY_TOY_LOAD_INFO.some(row=>row.records.some(record=>record.id===id)))fail('an unused item ID');
+ if(!replaces&&!factories.some(factory=>factory.getProcAddress(template,'GetSprite')))fail('a playable item template');
+ const module=installNativeItemResources(registry,template,info,resources);
+ if(module===template)return null;
+ registerNativeItemAlias(module,template,id,name.slice(0,-4));
+ state.paths.set(path,module);
+ state.owners.add(module);
+ state.factories.set(module,factories.map(factory=>({
+  getProcAddress:(_,name)=>factory.getProcAddress(template,name),
+  invokeExport:(_,entry,...args)=>factory.invokeExport(template,entry,...args),
+  castDownload:factory.castDownload
+ })));
+ return container;
+}
+
+export function detachNativeItem(registry,{container,id}){
+ const state=registries.get(registry),path=state.root+'\\'+pathKey(container),module=state.paths.get(path);
+ const restore=detachNativeItemResources(registry,module,id);
+ if(!module.importedItem)return restore;
+ state.paths.delete(path);
+ return ()=>{restore();state.paths.set(path,module);};
 }
 
 // Toy rows only: the shared Rez row is a data module, not a GetSprite export owner.

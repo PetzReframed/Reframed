@@ -469,7 +469,7 @@ of undecoded fields.
 
 ### The pet editor
 
-The game's Tools > Editor ([the pet editor](../interface/pet-editor.md)) edits a copy of a `.pet` file with the
+The game's Tools > Basic Petz Editor ([the pet editor](../interface/pet-editor.md)) edits a copy of a `.pet` file with the
 modules of this page. `pet-save.js` inspects the file and rewrites its two LNZ definitions with both checksums:
 `patchPetLnz` for a change of the same width, `replacePetLnz` for a definition that changes length. `pet-document.js`
 keeps the exact undo history (at most 256 steps and 64 MiB of changed bytes; the original bytes stay for reset), and

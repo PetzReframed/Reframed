@@ -300,8 +300,8 @@ test('outside focus and browser blur dismiss menus; disposal releases every list
  const f=fixture();f.open();f.doc.fire('focusin',{target:{}});assert.equal(f.panel(),undefined);f.open();f.doc.defaultView.fire('blur');assert.equal(f.panel(),undefined);f.open();f.binding.dispose();assert.equal(f.panel(),undefined);for(const listeners of[f.doc.listeners,f.doc.defaultView.listeners])for(const handlers of listeners.values())assert.equal(handlers.size,0);
 });
 
-test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, close the menu, and honor deployment restrictions',()=>{
- for(const [kind,id] of [['sound',61200],['keybind',61206],['debug',61201],['cheat',61202],['hosts',61204],['behavior',61207],['mutation',61211],['hex',61214]]){
+test('Sound, Keybind, Debug and Hosts Options rows use their callbacks, close the menu, and honor deployment restrictions',()=>{
+ for(const [kind,id] of [['sound',61200],['keybind',61206],['debug',61201],['hosts',61204],['behavior',61207],['mutation',61211],['hex',61214]]){
   let calls=0;const setup=config=>{const f=fixture(false,{uiConfiguration:config,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [f,row]=setup({});assert.ok(row);row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
   for(const key of ['menu.options.'+kind+'_options','command.'+id]){
@@ -312,8 +312,33 @@ test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, c
  const f=fixture(false,{optionsPanels:{photo:()=>assert.fail('no row'),sound:()=>{}}});f.root.children[1].fire('click');assert.equal(f.panel().children.some(n=>n.dataset.portCommand==='photo-options'),false);assert.ok(f.panel().children.some(n=>n.dataset.portCommand==='sound-options'));
 });
 
+test('Toy Case opens only in Tools and keeps its command and policy when translated',()=>{
+ let calls=0;
+ const setup=(uiConfiguration={})=>{
+  const i18n=createBrowserI18n({messages:{'menu.tools.toyCase':'Translated Toy Case...'}});
+  const f=fixture(true,{uiConfiguration,i18n,optionsPanels:{cheat:()=>calls++}},false,{main:true});
+  const header=f.root.children.find(n=>n.dataset.uiControl==='menu.tools');
+  header?.fire('click');
+  return [f,header,f.panel()?.children.find(n=>n.dataset.portCommand==='cheat')];
+ };
+ const [f,,row]=setup();
+ assert.equal(row.textContent,'Translated Toy Case...');
+ assert.equal(row.dataset.uiControl,'menu.tools.toy_case');
+ assert.equal(row.dataset.uiCommand,'61202');
+ row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);
+ assert.ok(!f.sent.some(([,message])=>message===0x111));
+ f.binding.dispose();
+ for(const key of ['menu.tools','menu.tools.toy_case','command.61202','menu.options.cheat_options']){
+  const [hidden,missing]=setup({hidden:[key]});assert.equal(missing,undefined,key);hidden.binding.dispose();
+  const [disabled,tools,blocked]=setup({disabled:[key]});
+  if(key==='menu.tools')assert.equal(tools.disabled,true,key);
+  else{assert.equal(blocked.disabled,true,key);blocked.fire('click');assert.equal(calls,1);}
+  disabled.binding.dispose();
+ }
+});
+
 test('browser-added Options labels use the catalog while policy keys and command callbacks keep their identities',()=>{
- for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['cheat',61202,'cheat_options','Cheat Options...'],['voice',61203,'voice_commands','Voice Commands Options...'],['hosts',61204,'hosts_options','Hosts Options...'],['behavior',61207,'behavior_options','Behavior Options...'],['mutation',61211,'mutation_options','Mutation Options...'],['hex',61214,'hex_options','Hex Options...'],['mods',61205,'mods','Mods...']]){
+ for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['voice',61203,'voice_commands','Voice Commands Options...'],['hosts',61204,'hosts_options','Hosts Options...'],['behavior',61207,'behavior_options','Behavior Options...'],['mutation',61211,'mutation_options','Mutation Options...'],['hex',61214,'hex_options','Hex Options...'],['mods',61205,'mods','Mods...']]){
   const message=kind==='keybind'?'keybinds.menu':'menu.options.'+kind,translated='Changed '+kind+' & <literal> && more';let calls=0;
   const setup=(messages=null,uiConfiguration={})=>{const f=fixture(true,{...(messages?{i18n:createBrowserI18n({messages})}:{}),uiConfiguration,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [fallback,plain]=setup();assert.equal(plain.textContent,english);fallback.binding.dispose();
@@ -509,7 +534,7 @@ test('Petz orders Options and separates only the visible groups',()=>{
   f.root.children[0].fire('click');
   assert.deepEqual(f.panel().children.map(row=>row.tag==='hr'?'-':row.textContent),[
    'General Options...','Hosts Options...','Sound Options...','Voice Commands Options...','Behavior Options...','Mutation Options...','Hex Options...','Keybind Options...','Online Options...',
-   ...(desktopScreenSaver?['-','Screen Saver Options...']:[]),'-','Cheat Options...','Debug Options...','-','Cleanup']);
+   ...(desktopScreenSaver?['-','Screen Saver Options...']:[]),'-','Debug Options...','-','Cleanup']);
   binding.dispose();
  }
 });

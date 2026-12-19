@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createBrowserNativePopupPlatform} from '../../web/petz/browser-native-popup-platform.js';import {TEST_PETS} from './test-pets.js';
+import {takeToyPaint} from '../../web/petz/native-toy-color-menu.js';
 // A pet's row in the popup is labelled with its name: the test male cat's.
 const NAME=TEST_PETS.maleCat.name;
 function fixture(options={}){class Element{constructor(tag){this.tag=tag;this.children=[];this.style={};this.dataset={};this.events={};}get offsetWidth(){return this.tag==='span'?6*(this.text??'').length:Math.min(180,parseFloat(this.style.maxWidth)||Infinity);}get offsetHeight(){return Math.min(8+this.children.length*28,parseFloat(this.style.maxHeight)||Infinity);}setAttribute(){}appendChild(x){this.children.push(x);x.parent=this;}remove(){this.parent.children=this.parent.children.filter(x=>x!==this);}addEventListener(n,f){this.events[n]=f;}removeEventListener(n){delete this.events[n];}contains(x){return x===this||this.children.includes(x);}querySelector(){return this.children.find(x=>x.tag==='button'&&!x.disabled);}focus(){this.focused=true;}get textContent(){return this.text??this.children.map(c=>c.textContent??'').join('');}set textContent(v){this.text=v;}getBoundingClientRect(){return{width:6*(this.text??'').length};}}
@@ -7,6 +8,27 @@ test('actual menu command identity survives DOM selection and cleanup precedes s
 // WinMenu::EndMenu 407ee0 ends with its SendMessageA and returns: the owner's final-message path receives it.
 test('EndMenu final WM_COMMAND and cancellation go to the final-message owner after cleanup',()=>{for(const cancel of [false,true]){const finals=[];let f;f=fixture({sendFinalMessage:(...a)=>{assert.equal(f.container.children.length,0);assert.equal(f.world.getShlGlobals().flag554,0);assert.equal(f.world.capture,null);assert.equal(f.api.diagnostics().open,false);finals.push(a);return 0;}});f.api.hostServices.showNativeBrowserPopup407cc0({},'menu',0,0,0,0,'dialog',0);if(cancel)f.api.cancel();else f.container.children[0].children[0].events.click();assert.deepEqual(finals,[cancel?['dialog',0x861,0x84a50000,0]:['dialog',0x111,3004,0]]);assert.deepEqual(f.events,[]);}});
 test('Escape and outside cancellation send original custom cancellation once',()=>{for(const outside of [false,true]){const f=fixture();f.api.hostServices.showNativeBrowserPopup407cc0({},'menu',0,0,0,0,'window',0);if(outside)f.doc.events.pointerdown({target:{}});else{let stopped=0;f.doc.events.keydown({key:'Escape',preventDefault(){},stopPropagation(){stopped++;}});assert.equal(stopped,1);}f.api.cancel();assert.deepEqual(f.events,[['window',0x861,0x84a50000,0]]);assert.deepEqual(f.doc.events,{});}});
+test('Case checkboxes fit the viewport and handle keys, clicks and dismissal without native commands',()=>{
+ const f=trackFixture(),chosen=[];
+ function open(){
+  f.api.checks(1010,764,[false,true].map((checked,i)=>({key:String(i),text:'Option '+i,checked,toggle:()=>chosen.push(i)})));
+  return f.container.children[0];
+ }
+ const key=key=>f.doc.events.keydown({key,preventDefault(){},stopPropagation(){}});
+ const p=open();
+ assert.ok(parseFloat(p.style.left)+p.offsetWidth<=1024&&parseFloat(p.style.top)+p.offsetHeight<=768);
+ assert.deepEqual(p.children.map(b=>[b.role,b['aria-checked']]),[['menuitemcheckbox','false'],['menuitemcheckbox','true']]);
+ p.children[1].events.click();
+ assert.equal(f.api.diagnostics().open,false);
+ open();key('ArrowDown');key('Enter');
+ open();key('Escape');
+ open();f.doc.events.pointerdown({target:{}});
+ assert.deepEqual(chosen,[1,0]);
+ assert.deepEqual(f.sent,[]);
+ assert.deepEqual(f.posted,[]);
+ assert.equal(f.container.children.length,0);
+});
+
 function trackFixture({rows:gotoRows=null,uiConfiguration={},goto=false}={}){class Element{constructor(tag){this.tag=tag;this.children=[];this.style={};this.dataset={};this.events={};}get offsetWidth(){return Math.min(180,parseFloat(this.style.maxWidth)||Infinity);}get offsetHeight(){return Math.min(8+this.children.length*28,parseFloat(this.style.maxHeight)||Infinity);}setAttribute(n,v){this[n]=v;}appendChild(x){this.children.push(x);x.parent=this;}remove(){this.parent.children=this.parent.children.filter(x=>x!==this);}replaceWith(x){const c=this.parent.children;c[c.indexOf(this)]=x;x.parent=this.parent;}addEventListener(n,f){this.events[n]=f;}removeEventListener(n){delete this.events[n];}contains(x){return x===this||this.children.some(c=>c.contains?.(x));}querySelector(){return null;}focus(){}get textContent(){return this.text??this.children.map(c=>c.textContent??'').join('');}set textContent(v){this.text=v;}getBoundingClientRect(){return{width:6*(this.text??'').length};}}
  const doc=new Element('document');doc.createElement=t=>new Element(t);const container=new Element('container');container.ownerDocument=doc;container.clientWidth=1024;container.clientHeight=768;const shell={flag554:1,field540:'window'},sent=[],posted=[],child=[{id:0x4e94,text:'No custom scenes',type:0,state:3,children:null}];
  const rows=[{id:11000,text:'Adoption Center',type:0x100,state:3,children:null},{id:0x2afc,text:'',type:0x800,state:0,children:null},{id:0x2b5d,text:'Family Room',type:0x100,state:0,children:null},{id:0x2b00,text:'Custom Scenes',type:0x100,state:0,children:'custom'}];
@@ -40,9 +62,74 @@ test('negative coordinates and a container narrower than the menu minimum remain
 test('Paint popup displays all eighteen ten-shade BGR bands and selects the exact command',()=>{
  const f=fixture();f.world.global662cd8=Uint8Array.from({length:1024},(_,i)=>i%251);
  f.rows.splice(0,f.rows.length,...Array.from({length:18},(_,i)=>({id:100+i,text:`Colour ${i+1}`,type:0x100,state:0,children:null,paintColor:i})));
- f.api.hostServices.showNativeBrowserPopup407cc0({},'paint',0,980,710,0,'window',0);const panel=f.container.children[0];assert.equal(panel.children.length,18);
+ f.api.hostServices.showNativeBrowserPopup407cc0({},'paint',0,980,710,0,'window',0);const panel=f.container.children[0];assert.equal(panel.children.length,19);
+ assert.equal(panel.children[18].textContent,'Custom Color...');assert.equal(panel.children[18].dataset.commandId,undefined);
+ assert.equal(panel.dataset.nativePaintMenu,'true');
  for(let i=0;i<18;i++){const button=panel.children[i],swatch=button.children[0],palette=f.world.global662cd8,at=(i*10+10)*4;assert.equal(button.textContent,`Colour ${i+1}`);assert.equal(button.dataset.paintColor,String(i));assert.equal((swatch.style.background.match(/rgb\(/g)||[]).length,10);assert.ok(swatch.style.background.includes(`rgb(${palette[at+2]}, ${palette[at+1]}, ${palette[at]}) 0% 10%`));assert.ok(swatch.style.background.endsWith('90% 100%)'));}
  panel.children[17].events.click();assert.deepEqual(f.events,[['window',0x111,117,0]]);assert.equal(f.api.diagnostics().open,false);
+});
+
+function customPaint(keyboard,track=false){
+ const messages=[],f=fixture(track?{sendMessage:(...args)=>{messages.push(args);}}:{}),{doc,world,container}=f;
+ const target={execution:{field3c7c:7}},shell=world.getShlGlobals();
+ shell.field540='window';world.postMessageA=(...args)=>f.events.push(args);
+ shell.field510=target;
+ world.global662cd8=new Uint8Array(1024);
+ world.global662cd8.set([0x56,0x34,0x12],82*4);
+ world.global662cd8.set([0xfa,0xee,0x11],138*4);
+ f.rows.splice(0,f.rows.length,...Array.from({length:18},(_,paintColor)=>({id:100+paintColor,text:'Paint',type:0x100,state:0,paintColor})));
+ if(track)f.api.hostServices.trackPopupMenu('paint',0,30,40,0,'window',0);
+ else f.api.hostServices.showNativeBrowserPopup407cc0({},'paint',0,30,40,0,'window',0);
+ assert.equal(container.children[0].children.at(-1).dataset.commandId,undefined);
+ const elements=[],create=doc.createElement;
+ doc.defaultView={CSSStyleSheet:class{replaceSync(){}}};doc.adoptedStyleSheets=[];
+ container.append=node=>container.appendChild(node);
+ doc.createElement=tag=>{
+  const node=create(tag);elements.push(node);
+  node.style.setProperty=()=>{};
+  return Object.assign(node,{ownerDocument:doc,childNodes:node.children,classList:{add(){}},
+   append(...children){for(const child of children){if(child.parent)child.remove();node.appendChild(child);}},
+   setCustomValidity(){},select(){},showModal(){node.open=true;},close(){if(node.open){node.open=false;node.events.close();}},
+  });
+ };
+ if(keyboard)for(const key of['ArrowUp','Enter'])doc.events.keydown({key,preventDefault(){},stopPropagation(){}});
+ else container.children[0].children.at(-1).events.click();
+ const dialog=container.children[0],hex=elements.find(e=>e.tag==='input'),codes=()=>elements.filter(e=>e.tag==='code').map(e=>e.textContent);
+ assert.equal(dialog.open,true);assert.equal(hex.value,'123456');assert.deepEqual(doc.events,{});
+ assert.equal(f.api.diagnostics().open,true);assert.equal(shell.flag554,1);
+ const wheel=elements.find(e=>e.className==='case-color-wheel');
+ wheel.getBoundingClientRect=()=>({left:0,top:0,width:140,height:140});
+ wheel.setPointerCapture=()=>{throw Object.assign(Error('Pointer released'),{name:'NotFoundError'});};
+ wheel.events.pointerdown({button:0,isPrimary:true,pointerId:1,clientX:70,clientY:70});
+ assert.equal(hex.value,'565656');
+ elements.find(e=>e.textContent==='Reset').events.click();assert.equal(hex.value,'123456');
+ hex.value='#12eeff';hex.events.input();
+ assert.deepEqual(codes(),['#12EEFF','#11EEFA']);assert.deepEqual(f.events,[]);
+ return {...f,target,shell,dialog,elements,messages,submit:()=>elements.find(e=>e.tag==='form').events.submit({preventDefault(){}})};
+}
+
+test('custom paint previews the nearest classic shade and commits exact RGB through one original command',async()=>{
+ const f=customPaint(true,true);
+ assert.equal(f.submit(),undefined,'the worker event callback returns synchronously');
+ await Promise.resolve();
+ assert.deepEqual(f.events,[['window',0x111,112,0]]);
+ assert.deepEqual(f.messages,[['window',0x117,'paint',0],['window',0x11f,0xffff0000,0]]);
+ assert.equal(takeToyPaint(f.target,112),0x112eeff);
+ assert.equal(takeToyPaint(f.target,112),12);
+ assert.equal(f.api.diagnostics().open,false);
+});
+
+test('custom paint cancellation and a changed target never apply a pending selection',async()=>{
+ for(const how of['Cancel','caption','external','target']){
+  const track=how!=='external',f=customPaint(false,track);
+  if(how==='target'){f.shell.field510={};f.submit();await Promise.resolve();}
+  else if(how==='external')f.api.cancel();
+  else f.elements.find(e=>how==='caption'?e.className==='nd-close':e.textContent==='Cancel').events.click();
+  f.api.cancel();
+  assert.deepEqual(f.events,track?[]:[['window',0x861,0x84a50000,0]]);
+  if(track)assert.deepEqual(f.messages,[['window',0x117,'paint',0],['window',0x11f,0xffff0000,0]]);
+  assert.equal(takeToyPaint(f.target,112),12);assert.equal(takeToyPaint(f.shell.field510,112),12);
+ }
 });
 
 // Go To as 408db0 builds it from menu resource 122 and the catalog Beach (here a travel scene), Family Room, Kitchen:
@@ -149,29 +236,52 @@ function adoptionPopup(){
  api.hostServices.showNativeBrowserPopup407cc0({},'menu',0,980,20,0,'window',0);
  return {...f,panel:container.children[0],key:key=>doc.events.keydown({key,preventDefault(){},stopPropagation(){}})};
 }
-test('Pick A Pet opens variant choices on hover and click and keeps the Case and single breeds direct',()=>{
+const labels=panel=>panel.children.map(b=>b.textContent);
+test('Adoption keeps Random first in the menu and each available species, with separate commands',()=>{
+ for(const [index,command] of [[0,0xef01],[1,0xef03],[2,0xef04]]){
+  const f=adoptionPopup();
+  assert.deepEqual(labels(f.panel),['Random','Catz','Dogz']);
+  if(index){
+   const heading=f.panel.children[index];
+   assert.equal(heading.dataset.commandId,undefined);
+   heading.events.pointerenter();
+   assert.deepEqual(labels(f.container.children[1]),index===1?['Random','Alley Cat','Calico','Tabby']:['Random','Calico']);
+   assert.equal(f.events.length,0);
+  }
+  f.container.children.at(-1).children[0].events.click();
+  assert.deepEqual(f.events,[['window',0x111,command,0]]);
+ }
+});
+test('Adoption opens variants inside a species and keeps breed file commands distinct',()=>{
  const f=adoptionPopup(),p=f.panel;
- assert.deepEqual(p.children.map(b=>b.textContent),['Random','Alley Cat','Calico','Calico','Tabby']);
  p.children[1].events.pointerenter();
- const side=f.container.children[1];
- assert.deepEqual(side.children.map(b=>b.textContent),['Original','Mostly Flealess']);
- assert.ok(parseFloat(side.style.left)<parseFloat(p.style.left));
+ const breeds=f.container.children[1];
+ assert.ok(parseFloat(breeds.style.left)<parseFloat(p.style.left));
+ assert.equal(breeds.children[1].style.height,'19px');
+ breeds.children[1].events.pointerenter();
+ const side=f.container.children[2];
+ assert.deepEqual(labels(side),['Original','Mostly Flealess']);
+ assert.equal(side.children[0].style.height,'18px');
  f.doc.events.pointerdown({target:side.children[1]});assert.equal(f.events.length,0);
  side.children[1].events.click();assert.deepEqual(f.events,[['window',0x111,0xef02,0]]);
- const g=adoptionPopup();g.panel.children[1].events.click();g.container.children[1].children[0].events.click();
- assert.deepEqual(g.events,[['window',0x111,3000,0]]);
- const h=adoptionPopup();h.panel.children[2].events.click();
- assert.deepEqual(h.container.children[1].children.map(b=>b.textContent),['Calico.cat','Extra.cat']);
- h.container.children[1].children[1].events.click();assert.deepEqual(h.events,[['window',0x111,3002,0]]);
- const single=adoptionPopup();single.panel.children[3].events.click();assert.deepEqual(single.events,[['window',0x111,3003,0]]);
+ const g=adoptionPopup();g.panel.children[1].events.click();g.container.children[1].children[1].events.click();
+ g.container.children[2].children[0].events.click();assert.deepEqual(g.events,[['window',0x111,3000,0]]);
+ const h=adoptionPopup();h.panel.children[1].events.click();h.container.children[1].children[2].events.click();
+ assert.deepEqual(labels(h.container.children[2]),['Calico.cat','Extra.cat']);
+ h.container.children[2].children[1].events.click();assert.deepEqual(h.events,[['window',0x111,3002,0]]);
+ const single=adoptionPopup();single.panel.children[2].events.click();single.container.children[1].children[1].events.click();
+ assert.deepEqual(single.events,[['window',0x111,3003,0]]);
 });
-test('breed submenu arrows, Escape and Enter follow the highlighted panel',()=>{
+test('Adoption keyboard navigation returns one level at a time and selects the highlighted leaf',()=>{
  const f=adoptionPopup();
- for(const key of ['ArrowDown','ArrowDown','ArrowRight','Escape'])f.key(key);
- assert.equal(f.container.children.length,1);assert.equal(f.events.length,0);
- for(const key of ['Enter','ArrowDown','Enter'])f.key(key);
+ for(const key of ['ArrowDown','ArrowDown','ArrowRight','ArrowDown','ArrowRight','Escape'])f.key(key);
+ assert.equal(f.container.children.length,2);assert.equal(f.events.length,0);
+ f.key('ArrowLeft');assert.equal(f.container.children.length,1);
+ for(const key of ['Enter','ArrowDown','Enter','ArrowDown','Enter'])f.key(key);
  assert.deepEqual(f.events,[['window',0x111,0xef02,0]]);
- const g=adoptionPopup();g.panel.children[1].events.pointerenter();g.panel.children[2].events.pointerenter();
- assert.equal(g.container.children.length,2);g.doc.events.pointerdown({target:{}});
+ const g=adoptionPopup();g.panel.children[1].events.pointerenter();g.container.children[1].children[1].events.pointerenter();
+ g.panel.children[2].events.pointerenter();
+ assert.equal(g.container.children.length,2);assert.deepEqual(labels(g.container.children[1]),['Random','Calico']);
+ g.doc.events.pointerdown({target:{}});
  assert.deepEqual(g.events,[['window',0x861,0x84a50000,0]]);
 });

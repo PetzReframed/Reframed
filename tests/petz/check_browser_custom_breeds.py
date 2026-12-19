@@ -31,6 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright
+from tests.petz.check_browser_native_adoption_menu import adoption_rows, choose_adoption
 from tests.petz.native_application_context import application_worker
 from tests.petz.built_pets import names
 
@@ -192,7 +193,7 @@ class Game:
             if self.page.evaluate(shown): break
             self.page.mouse.move(5, 5); self.ticks(40)
         self.poll(shown, timeout=30)
-        rows = self.page.evaluate("()=>[...document.querySelectorAll('[data-native-popup] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent])")
+        rows = adoption_rows(self.page)
         return slot, rows
 
     def pick(self, breed, name, coloured=False):
@@ -209,7 +210,7 @@ class Game:
         before = base64.b64encode(self.page.screenshot()).decode()
         slot, rows = self.menu()
         command = next(c for c, label in rows if label == breed)
-        self.page.locator(f'[data-native-popup] [data-command-id="{command}"]').click()
+        choose_adoption(self.page, command)
         self.poll(f"(R,C,G,i)=>{WORLD}.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)]!==null", slot, where='native')
         self.page.mouse.move(5, 5); self.ticks(60)  # it walks in through the door
         best = None

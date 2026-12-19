@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {NATIVE_PLAYPEN_AREA_TABLES} from '../../web/petz/native-playpen-area-tables.js';
 import {switchLocalFiles} from '../../web/petz/browser-local-files-live.js';
+import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
+import {memoryIndexedDB} from './local-files-idb-model.mjs';
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
 import {prepareBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {createFileManagerFolders} from '../../web/shared/browser-file-manager-folders.js';
@@ -69,12 +72,28 @@ test('Move to Petz sends just the selected returned file to the main Petz folder
    pets.push(returned.pop());return {ok:true,file,name};
   }};
  const panel=createBrowserLocalFilesPanel({container,storage,game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
- await panel.open();view.folder('returned').click();
+ await panel.open();
+ const crumbs=()=>view.all('[data-file-crumb]').map(item=>item.textContent);
+ view.one('[data-file-home]').click();
+ assert.equal(view.one('[data-file-shortcut=returned]'),null);
+ assert.equal(view.folder('returned'),null);
+ view.one('[data-file-shortcut=petz]').click();
+ assert.equal(view.folder('returned').textContent,'Returned (1)');
+ view.row('Returned').click();
+ assert.equal(view.button('Delete').disabled,true);
+ view.row('Returned').fire('keydown',{key:'Enter'});
+ assert.deepEqual(crumbs(),['My Files','Petz','Returned']);
+ view.one('[data-file-nav=up]').click();
+ assert.deepEqual(crumbs(),['My Files','Petz']);
+ view.one('[data-file-nav=back]').click();
+ assert.deepEqual(crumbs(),['My Files','Petz','Returned']);
  const move=view.button('Move to Petz');
  assert.equal(move.disabled,true);view.row(file).click();assert.equal(move.disabled,false);
  move.click();await localFilesIdle(view);
- assert.deepEqual(view.names(),[]);view.folder('petz').click();
- assert.equal(move.hidden,true);assert.ok(view.row(file));panel.close();
+ assert.deepEqual(view.names(),[]);
+ assert.equal(view.folder('returned').textContent,'Returned');
+ view.one('[data-file-nav=up]').click();
+ assert.equal(move.style.visibility,'hidden');assert.equal(move.disabled,true);assert.ok(view.row(file));panel.close();
 });
 
 test('Returned Petz confirms deletion separately from the matching active file',async()=>{
@@ -82,16 +101,23 @@ test('Returned Petz confirms deletion separately from the matching active file',
  const {name}=TEST_PETS.maleCat,file=name+'.pet',pet={name,file,kind:'cat',size:50},returned=[pet];
  const owner={snapshot:async()=>({pets:[pet],returned,failed:[],folders:[],mounted:[]}),
   async pets(action,request){
+   if(action==='read')return {ok:true,bytes:new Uint8Array(pet.size)};
+   if(action==='restoreReturned'){
+    assert.deepEqual(request,{file,bytes:new Uint8Array(pet.size)});
+    returned.push(pet);return {ok:true};
+   }
    assert.equal(action,'remove');assert.deepEqual(request,{file,returned:true});
    returned.pop();return {ok:true,name:file};
   }};
- const panel=createBrowserLocalFilesPanel({container,pets:{deletion:{}},game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
+ const panel=createBrowserLocalFilesPanel({container,bin:createRecycleBin('files',memoryIndexedDB()),pets:{deletion:{}},game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
  await panel.open();
  view.folder('returned').click();view.row(file).click();view.button('Delete').click();
  assert.match(view.question().text,/returned copy/);
  view.question().buttons[1].click();assert.equal(returned.length,1);
  view.button('Delete').click();view.question().buttons[0].click();await localFilesIdle(view);
  assert.equal(returned.length,0);assert.deepEqual(view.names(),[]);
+ view.folder('recycle').click();view.row(file).click();view.row(file).fire('keydown',{key:'Enter'});await localFilesIdle(view);
+ assert.deepEqual(returned,[pet]);assert.deepEqual(view.names(),[]);
  view.folder('petz').click();assert.ok(view.row(file));
  panel.close();
 });
@@ -190,7 +216,7 @@ test('sound folder changes use the saved pet key or breed container and preserve
  };
  view.row(pets[0].file).click();await select('pets',name);
  assert.equal(snapshot.petSounds.pets[key],name);
- view.folder('catz').click();view.openBase();view.row(file).click();await select('breeds',name);
+ view.folder('breeds').click();view.folder('catz').click();view.openBase();view.row(file).click();await select('breeds',name);
  assert.equal(snapshot.petSounds.breeds['Catz/'+file],name);
  view.folder('petz').click();view.row(pets[0].file).click();await select('pets','');
  assert.deepEqual(snapshot.petSounds.pets,{});
@@ -384,6 +410,34 @@ test('a refused live Petz switch keeps the folder enabled and leaves storage unc
  assert.equal(view.status().dataset.code,'off-other');
  assert.equal(view.tick('Group').getAttribute('aria-checked'),'true');
  assert.equal(values.has('petz-port.local-files-off'),false);
+ panel.close();
+});
+
+test('Playpen wallpaper switches update the selected tile and preserve individual choices under Base Game',async()=>{
+ const {add}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const originals=['Bricks.bmp','Plain.bmp','Logo.bmp'].map(name=>({name,size:100}));
+ const shown=[],run=fn=>fn(),encode=name=>new TextEncoder().encode(name+'\0');
+ const world={global66a820:{field0:NATIVE_PLAYPEN_AREA_TABLES.root,field32a:encode('Playpen')},
+  getShlGlobals:()=>({}),getNativeRuntimeMemory:()=>({bytes:()=>encode('Bricks')}),
+  loadNativePlaypenBackground4ae1b0:()=>shown.push(live.has('wallpapers','Bricks.bmp')?'Logo':'Bricks')};
+ const live=world.nativeContentSwitch=createNativeContentSwitch(world);
+ const owner={snapshot:async()=>({pets:[],failed:[],mounted:[],folders:[{id:'wallpapers',originals}]}),
+  switch:request=>switchLocalFiles(request,{world,contentSwitch:live,afterAutosave:run,busy:()=>false})};
+ const panel=createBrowserLocalFilesPanel({container,storage,game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
+ const toggle=async name=>{view.tick(name).click();await localFilesIdle(view);};
+ await panel.open({folder:'wallpapers'});view.openBase();
+ await toggle('Logo.bmp');assert.deepEqual(live.off,[]);
+ await toggle('Bricks.bmp');await toggle('Bricks.bmp');
+ await toggle('Plain.bmp');assert.deepEqual(shown,['Logo','Bricks']);
+ view.folder('wallpapers').click();await toggle('Base Game');
+ assert.deepEqual(live.off.sort(),['wallpapers\\bricks.bmp','wallpapers\\plain.bmp']);
+ panel.close();await panel.open({folder:'wallpapers'});await toggle('Base Game');view.openBase();
+ assert.deepEqual(live.off,['wallpapers\\plain.bmp']);
+ assert.deepEqual(shown,['Logo','Bricks','Logo','Bricks']);
+ world.global66a820.field32a=encode('Test Pen');await toggle('Bricks.bmp');
+ world.global66a820={field0:{}};await toggle('Bricks.bmp');
+ assert.equal(shown.length,4);
  panel.close();
 });
 

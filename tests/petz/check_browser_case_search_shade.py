@@ -7,7 +7,7 @@ through 43e770 (one of nine levels, a byte shift transform). The search's button
 a port addition) is drawn in the Case's picture, so 43e770 shades it with the game; its field gets the
 same level with that frame and the same byte transform as an SVG table filter.
 Real input on the production page, isolated storage, both built test cats:
-the cheat service's Love and Make pregnant, then Cheat Options' Finish current pregnancy; the game takes the mother to
+the cheat service's Love and Make pregnant, then Finish Current Pregnancy in the Breed tool. The game takes the mother to
 the Nursery and shows the Certificate of Birth (dialog 188); the fade runs on behind it, as in
 the original (its modal loop still dispatches WM_TIMER). At the first dark level in the Nursery the check stops
 the game timer and samples the still picture (the certificate, if up, hidden for the samples only):
@@ -23,7 +23,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu
+from tests.petz.check_browser_native_options import start, menu, open_pregnancy, pregnancy_action
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_kitchen_cabinet_door import decode_png
 from tests.petz.built_pets import names, pet_files_named, newborn_names
@@ -62,8 +62,6 @@ def run(browser, origin, runtime):
             menu(page, '^' + kind.title() + ' Options'); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000); settled(kind); return node
         def dismiss(node): node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
         def debug(label): node = panel('debug'); node.get_by_role('button', name=label, exact=True).click(); settled('debug'); dismiss(node)
-        def act(node, label): node.get_by_role('button', name=label, exact=True).click(); settled()
-        def choose(node, label, value): node.get_by_label(label, exact=True).select_option(str(value))
         def wait_native(expression, arg=None, timeout=600):
             until = time.monotonic() + timeout
             while time.monotonic() < until:
@@ -88,11 +86,10 @@ def run(browser, origin, runtime):
         before = page.evaluate(BUTTON); assert before['filter'] == 'none', before
         bright = pixels(before['rect'])
         debug('Pause'); ids = {r['name']: r['id'] for r in native(page, CHEATS)['pets']}
-        # Love and Make pregnant have no button in the window; the cheat service takes them (pair_cheat) while the
-        # window is open, as their buttons did, and Refresh shows the window the pregnancy.
-        cheat = panel(); choose(cheat, 'Pet', ids[(names()['femaleCat'])])
+        pregnancy = open_pregnancy(page, ids[names()['femaleCat']])
         for action in ('love', 'make-pregnant'): pair_cheat(page, action, ids[(names()['femaleCat'])], ids[(names()['maleCat'])])
-        act(cheat, 'Refresh'); act(cheat, 'Finish Current Pregnancy'); dismiss(cheat); debug('Resume')
+        pregnancy_action(pregnancy, 'Refresh')
+        pregnancy_action(pregnancy, 'Finish Current Pregnancy'); dismiss(pregnancy); debug('Resume')
         certificate = page.locator('[role=dialog][data-native-dialog-id="188"]')
         # The Nursery fade keeps running while the certificate is up, as in the original (its DialogBox
         # modal loop still dispatches WM_TIMER and 4129f0 runs outside 402f30), so the check stops the

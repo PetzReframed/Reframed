@@ -1,8 +1,8 @@
-# The pet editor (Tools > Editor)
+# The pet editor (Tools > Basic Petz Editor)
 
 [Documentation](../../README.md) | [Interface](README.md)
 
-Tools > Editor... opens a pet in an editor that fills the browser window: one of the player's pets, or a new pet the
+Tools > Basic Petz Editor... opens a pet in an editor that fills the browser window: one of the player's pets, or a new pet the
 game makes from a template. The game is saved and paused while the editor is open and goes on where it stopped when
 the player goes back. This page describes the chooser, the pause and the swap, where the pet's bytes come from, what
 the editor does with them, how the edited pet is put back into the game, the code, the deployment keys and the
@@ -10,8 +10,8 @@ editor's limits.
 
 ## The chooser
 
-Tools > Editor... (command 61209) is the second row of the port's [Tools menu](tools-menu.md), under Breed.... It
-opens a port panel like the Breed window: centred in the game area, movable, and it does not pause the game.
+Choose **Basic Petz Editor...** (command 61209) from the [Tools menu](tools-menu.md).
+The chooser opens in the centre of the game area. You can move it while the game continues to run.
 
 | Control | What it does |
 | --- | --- |
@@ -281,9 +281,9 @@ the preview's resources and a replacement's bytes cross as transferred bytes.
 
 | Key | Restricts |
 | --- | --- |
-| `menu.tools` | The Tools menu, Breed... and Editor... both. |
-| `menu.tools.editor`, `command.61209` | Editor.... With both rows hidden the Tools menu is not shown. |
-| `menu.file`, `menu.file.save_petz`, `toolbar.save_pets`, `command.61402` | Editor... is shown but unavailable while one of these is hidden or disabled: the editor opens on File > Save Petz's save. |
+| `menu.tools` | The Tools menu and all its commands. |
+| `menu.tools.editor`, `command.61209` | Basic Petz Editor... |
+| `menu.file`, `menu.file.save_petz`, `toolbar.save_pets`, `command.61402` | Basic Petz Editor... requires File > Save Petz. Hiding or disabling any of these controls disables the editor. |
 
 ## Checks
 
@@ -330,7 +330,7 @@ The tool's checks are Node unit tests and two browser checks:
   GUID and ID, the names the naming dialog refuses; the home's edited pet answered with its own bytes and a new
   picture, nothing written, the trial's roster row erased and the pet's own record kept; a copy the game cannot load
   and a copy of a pet the roster does not hold refused.
-- `tests/petz/check_browser_pet_editor.py` (headless Edge): Tools > Editor... with a template pet and with an existing
+- `tests/petz/check_browser_pet_editor.py` (headless Edge): Tools > Basic Petz Editor... with a template pet and with an existing
   pet; the save and the pause before the window, the window filling the browser window with the pet, and Back to the
   game resuming.
 - `tests/petz/check_browser_pet_editor_visual.py` (headless Edge, worker or main runtime): the visual editor on the

@@ -328,8 +328,8 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  // In the Playpen its rows count as hidden only when the switch says so and the bar has no box: a bar that shows, with a
  // box of any height, never gives the stage its rows, whatever the switch's state says (so a stage never takes in the
  // bar's rows while the bar is shown). The page's crop of the Playpen follows the same answer.
- const mainBar=()=>workspace.querySelector('[data-room-menu-hidden]');
- const menuHidden=()=>{const bar=mainBar();return bar?.dataset?.roomMenuHidden==='true'&&!(bar.offsetHeight>0);};
+ const roomMenuBar=()=>workspace.querySelector('[data-room-menu-hidden]');
+ const menuHidden=()=>{const bar=roomMenuBar();return bar?.dataset?.roomMenuHidden==='true'&&!(bar.offsetHeight>0);};
  // Asks the game for the stage the page's space asks for when that is not the stage applied, once for each stage asked
  // (the game reads the page's stage when it applies one, so a second ask for the same stage would change nothing).
  function askStage(){
@@ -341,15 +341,23 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  // After each Playpen arrangement the page's space is read again once the browser has laid the page out (the next
  // frame), and the bar's box is watched, so a change the arrangement could not yet see still reaches the game.
  function settleStage(){
-  const bar=mainBar();if(bar&&bar!==observedBar){observedBar=bar;resize?.observe(bar);}
+  const bar=roomMenuBar();if(bar&&bar!==observedBar){observedBar=bar;resize?.observe(bar);}
   if(!recheck)recheck=view.requestAnimationFrame(()=>{recheck=0;if(!disposed)askStage();});
  }
  // Where a room would be shown at one to one (no phone, or a touch screen as wide as the column), the Playpen fills the
  // page; elsewhere it is fitted as a phone's rooms are.
  const fills=(width,phone)=>!phone||width>=1056&&view.__REFRAMED_DESKTOP_PETZ__!==true;
  // The stage the page's space asks for now (playpenStage), as a rectangle of the logical desktop.
- function wantedPlaypen(){
-  const top=BROWSER_GAME_TOP+(menuHidden()?22:0),phone=touchBar?.capable()===true,{width,height}=browserMobileViewport(view);
+ // The editor occupies the menu rows for the whole visit, independently of
+ // the player's saved menu switch. Use the same origin for sizing and display.
+ const playpenTop=trial=>BROWSER_GAME_TOP+(trial||menuHidden()?22:0);
+ function trialWidth(width){
+  const panel=doc.querySelector('dialog[data-asset-trial="true"]');
+  return Math.max(1,width-Math.ceil(panel?.getBoundingClientRect().width??0));
+ }
+ function wantedPlaypen(trial=playpen?.trial){
+  const top=playpenTop(trial),phone=touchBar?.capable()===true,{width,height}=browserMobileViewport(view);
+  if(trial)return browserPlaypenLayout(trialWidth(width),height,top).desktop;
   if(!fills(width,phone)&&phoneArea)return browserPhonePlaypenStage(phoneArea.width,phoneArea.height,{bar:true,top});
   return browserPlaypenLayout(width,height,top).desktop;
  }
@@ -441,6 +449,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   const right=Math.min(frame.right,(visual?.offsetLeft||0)+(visual?.width??view.innerWidth));
   const bottom=Math.min(frame.bottom,(visual?.offsetTop||0)+(visual?.height??view.innerHeight));
   if(right<=left||bottom<=top)return;
+  let adoptionRow;
   for(const popup of popups){
    let box=popup.getBoundingClientRect();
    if(!(box.width>0&&box.height>0&&popup.offsetWidth>0&&popup.offsetHeight>0))continue;
@@ -449,9 +458,18 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    const extraY=computed.boxSizing==='border-box'?0:popup.offsetHeight-parseFloat(computed.height);
    style(popup,{maxWidth:Math.max(0,(right-left)/sx-extraX)+'px',maxHeight:Math.max(0,(bottom-top)/sy-extraY)+'px',overflow:'auto'});
    box=popup.getBoundingClientRect();
-   const x=Math.max(left,Math.min(box.left,right-box.width))-box.left;
-   const y=Math.max(top,Math.min(box.top,bottom-box.height))-box.top;
+   // The workspace scales the anchor coordinates while Pick a Pet keeps its
+   // own row sizes. Attach each panel to the highlighted row after fitting.
+   let px=box.left,py=box.top;
+   if(popup.dataset.nativeAdoptionMenu&&adoptionRow){
+    const after=right-adoptionRow.right,before=adoptionRow.left-left;
+    px=after>=box.width||after>=before?adoptionRow.right:adoptionRow.left-box.width;
+    py=adoptionRow.top-((popup.clientTop||0)+(parseFloat(computed.paddingTop)||0))*sy;
+   }
+   const x=Math.max(left,Math.min(px,right-box.width))-box.left;
+   const y=Math.max(top,Math.min(py,bottom-box.height))-box.top;
    if(x||y){const transform=popup.style.transform;style(popup,{transform:(transform&&transform!=='none'?transform+' ':'')+`translate(${x/sx}px,${y/sy}px)`});}
+   adoptionRow=popup.dataset.nativeAdoptionMenu&&popup.querySelector('[data-menu-highlight="true"]')?.getBoundingClientRect();
   }
  }
  function refresh(){
@@ -478,16 +496,22 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   }
   const roomMenuHidden=workspace.querySelector('[data-room-menu-hidden="true"]')!==null;
   gameTop=BROWSER_GAME_TOP+(roomMenuHidden?22:0);
-  if(playpen)gameTop=BROWSER_GAME_TOP+(menuHidden()?22:0);
+  if(playpen)gameTop=playpenTop(playpen.trial);
   // The Playpen on a page that fills (no phone's): the page is the whole browser window (the fill page of
   // shared/browser-game-page.js, as Oddballz's page is) and the stage the game applied fills it from the top, at one game
   // pixel per CSS pixel, centred across the 0 to 3 pixels its width step leaves. A page smaller than Petz 4's smallest
   // window shows that stage scaled down. The menu bar is as wide as the window, so its icons stay at the page's right
   // edge. The desktop app's window keeps its size when the menu bar is hidden here: hiding it makes the stage taller.
-  if(playpen&&fills(width,phone)){
-   const shown={width:playpen.width,height:playpen.height-gameTop},scale=Math.min(1,width/shown.width,height/shown.height);
+  if(playpen&&(playpen.trial||fills(width,phone))){
+   const available=playpen.trial?trialWidth(width):width;
+   const shown={width:playpen.width,height:playpen.height-gameTop},scale=Math.min(1,available/shown.width,height/shown.height);
    restore();fillBrowserGamePage(page,viewport,style);
-   style(workspace,{width:playpen.width+'px',height:playpen.height+'px',marginLeft:Math.max(0,Math.floor((width-shown.width*scale)/2))+'px',
+   if(playpen.trial){
+    const bar=roomMenuBar();
+    if(bar)style(bar,{display:'none'});
+    style(viewport,{width:available+'px'});
+   }
+   style(workspace,{width:playpen.width+'px',height:playpen.height+'px',marginLeft:Math.max(0,Math.floor((available-shown.width*scale)/2))+'px',
     ...(scale<1?{marginTop:'0',transformOrigin:'0 0',transform:`scale(${scale}) translateY(${-gameTop}px)`}:{marginTop:-gameTop+'px'})});
    geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);
    state={playpen:true,mobile:false,scale,width:shown.width*scale,height:shown.height*scale};
@@ -622,9 +646,8 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    if(g&&zoom.scale>1&&left>=g.left&&up>=g.top&&left<=g.left+g.cw*fit.scale&&up<=g.top+g.ch*fit.scale){left=g.left+((left-g.left)*zoom.scale+zoom.x*fit.scale);up=g.top+((up-g.top)*zoom.scale+zoom.y*fit.scale);}
    // A Windows popup menu's plain rows are 44 pixels high on a small screen (browser-native-popup-look.js); its owner-drawn
    // rows keep their drawing (Go To's rows with their icons, 29 pixels: gotoRowSize there). Such a menu, and a submenu of
-   // one, is drawn larger as a whole instead, by k, until its lowest row is 44 pixels high on the screen. The Pick A Pet
-   // window (data-native-popup alone: not a Windows menu) keeps its size.
-   const low=popup.dataset.nativeTrackPopup||popup.dataset.nativeSubmenuPanel?Math.min(...[...popup.children].filter(row=>row.getAttribute('role')==='menuitem').map(row=>row.offsetHeight)):0,k=low>0&&low<44?44/low:1;
+   // one, is enlarged until its lowest row is 44 screen pixels high. Pick a Pet and its breed lists keep their size.
+   const low=popup.dataset.nativeTrackPopup||popup.dataset.nativeSubmenuPanel&&!popup.dataset.nativeAdoptionMenu?Math.min(...[...popup.children].filter(row=>row.getAttribute('role')==='menuitem').map(row=>row.offsetHeight)):0,k=low>0&&low<44?44/low:1;
    const x=Math.min(Math.max(0,left),Math.max(0,fit.width-popup.offsetWidth*k)),y=Math.min(Math.max(menuRow,up),Math.max(menuRow,roomHeight-popup.offsetHeight*k));
    style(popup,{transformOrigin:'0 0',transform:`translate(${x/fit.scale-popup.offsetLeft}px,${y/fit.scale+gameTop-popup.offsetTop}px) scale(${k/fit.scale})`,maxWidth:fit.width/k+'px',maxHeight:frameHeight/k+'px',overflow:'auto'});
    // The limit is the list's own height: the menu's frame around it (its border and padding) has to fit in the frame too.
@@ -649,13 +672,14 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // keeps its window at least the Playpen's smallest stage while the game is there and gives it its room size back as
   // the game leaves, with the menu bar as it is then (desktop/src/desktop_fullscreen.rs).
   setPlaypen(stage){
-   const next=stage?{width:stage.width,height:stage.height}:null;
-   if(view.__REFRAMED_DESKTOP_PETZ__===true&&view.__REFRAMED_PETZ_PLAYPEN_WINDOW__===true&&Boolean(next)!==Boolean(playpen)){
+   const next=stage?{width:stage.width,height:stage.height,trial:stage.mode==='trial'}:null;
+   // A Test Pen shares this window and never changes its desktop minimum size.
+   if(!next?.trial&&!playpen?.trial&&view.__REFRAMED_DESKTOP_PETZ__===true&&view.__REFRAMED_PETZ_PLAYPEN_WINDOW__===true&&Boolean(next)!==Boolean(playpen)){
     if(next)view.location.assign('/__desktop/playpen/enter');
     else{hostMenuHidden=menuHidden();view.location.assign('/__desktop/playpen/leave?menu='+(hostMenuHidden?'hidden':'visible'));}
    }
    playpen=next;asked=null;refresh();
   },
   // The Playpen's stage the page's space asks for now (the game's readViewport('playpen')).
-  playpenStage(){const {width,height}=wantedPlaypen();return{left:0,top:0,right:width,bottom:height};},toggleZoom,setZoomLevel,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;unsubscribeRoom?.();mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);doc.removeEventListener('lostpointercapture',lost,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',releaseGesture);view.removeEventListener('pagehide',releaseGesture);doc.removeEventListener('visibilitychange',visibilityChanged);releaseGesture();unpublish();restore();}};
+  playpenStage(trial=false){const {width,height}=wantedPlaypen(trial);return{left:0,top:0,right:width,bottom:height};},toggleZoom,setZoomLevel,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;unsubscribeRoom?.();mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);doc.removeEventListener('lostpointercapture',lost,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',releaseGesture);view.removeEventListener('pagehide',releaseGesture);doc.removeEventListener('visibilitychange',visibilityChanged);releaseGesture();unpublish();restore();}};
 }

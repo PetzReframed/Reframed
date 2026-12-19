@@ -1,0 +1,247 @@
+# AI Asset Editor
+
+[Interface](README.md)
+
+Open **Tools > AI Asset Editor** in a running desktop Petz game. The Test Pen opens with the editor on the right. The Test Pen hides the game menu. Closing the editor restores your previous menu setting. You can watch a client make a pet, try a different coat and see the pet move in a private Test Pen with [Playpen](../world/playpen.md) physics. You decide which files to keep. The editor has no built-in AI service.
+
+## Before you connect
+
+Use your own work or the built-in game assets. Get explicit permission from the creator before using anyone else's work with generative AI. A public download or a credit alone does not count. The editor works with Petz game data and does not train a model on your files. Results depend on the AI model you connect.
+
+The [editor](../../../desktop/src/asset-editor.js) asks you to read and accept the terms before starting MCP. Cancel, Escape and the close button leave MCP off. **Don't show this again on this device** saves your choice in the local profile after a successful start. A change to the terms version brings the notice back. You can use the Test Pen without starting MCP.
+
+## Connect a client
+
+1. Choose **Build for** and select **Reframed**, **Petz 5** or **Petz 4**. Choose **Start MCP**, review the terms if prompted and confirm. The address shows a loopback URL with a temporary port and the path `/mcp`.
+2. In a local client that supports MCP over Streamable HTTP, paste the **Copy URL** value. Set its bearer token with **Copy Token**. For a client that asks for HTTP headers, set `Authorization` to `Bearer`, one space and the token. **Copy Config** copies an example for clients that use an `mcpServers` object. Client settings differ.
+3. Ask the client to list its tools and try a draft. To share an existing pet with the client, use **Open File**. Only open files you want to share. A client can send tool results and preview pictures to its model provider.
+4. Choose **Stop MCP** to disconnect. Starting again creates a new address and token. Closing the editor also ends the trial and discards unsaved drafts.
+
+Choose **Help** in the editor or **Help Topics → Petz Reframed → AI Asset Editor** for the [in-game guide](../../../web/content/help/asset-editor.md). Closing Help leaves the editor and any live trial open.
+
+Keep the token private. A client on another device cannot use the loopback address. The browser game and the Docker server have no editor listener.
+
+## Choose a game
+
+The editor remembers the target. Stop MCP to switch targets, then reconnect. The client can call `editor_target` for the current formats and limits. The tool list changes with the selection. Existing drafts keep their original data. The Test Pen and **Install** always use Reframed.
+
+After switching games, call `validate_asset` to check linked files too. For example, Petz 4 can read a pet wearing a stock sweater, but an edited Petz 5 sweater needs its own Petz 4 replacement. Choose **File only** to export the compatible pet by itself.
+
+| Target | What you can export |
+| --- | --- |
+| Reframed | Pets, breed files, toys, clothes, palettes, textures, voices, Case skins, songs and custom scenes |
+| Petz 5 | Petz 5 files with Pig and Bunny under their Dogz and Catz names. A voice exports as a ZIP with its sound list and WAVs under Resource. |
+| Petz 4 | Compatible pets, replacement breeds, toys and clothes, Playpen wallpapers, songs, voices and bitmap files. The exporter checks breed, clothing and family compatibility and reports data that Petz 4 cannot store. |
+
+**Open File** lists the formats available for the selected game. For Petz 4, open an original toy (.toy), garment (.clo) or breed (.cat or .dog) directly. The editor recognizes Pig.dog and Bunny.cat by their contents. A custom Petz 4 toy with a recognized game template can play in the Test Pen. Other toys and garments with readable filmstrips can still show a picture. Opening a custom item for preview keeps it read-only. The editor never executes the supplied program.
+
+To open a bitmap, select **Palettes**, **Skinz** or **Wallpapers** first if that folder applies. Other folders open bitmaps as textures. You can also open songs (.wav), sound packs (.pzsound) and, for Petz 5 or Reframed, custom scenes (.env).
+
+To send a Petz 4 template through MCP, choose a filename from `list_asset_templates`. Send the matching original through `upload_chunk`. Use `import_breed_template` for a `.cat` or `.dog` and `import_item_template` for a `.toy` or `.clo`. The editor checks the complete file against the [breed hashes](../../../web/petz/native-breed-code-evidence.js) or [item hashes](../../../desktop/src/editor-item-templates.js). A replacement keeps the original name, identity and program. You can export it for Petz 4 and test supported toys in Reframed.
+
+You can change numeric appearance fields, colors, indexed bitmaps and supported animation frames. For Playpen wallpaper, give `create_wallpaper` an opaque indexed texture 128 or 256 pixels square. Petz 4 uses a different custom room format. The editor writes custom rooms for Petz 5 and Reframed.
+
+For either original game, unpack the ZIP into the game folder. Pet textures go under `Art/Textures`, where the pet looks for them. Reframed bundles use `Resource/Textures` so File Manager can distinguish loose textures from palettes. The pet must reference that voice. Custom palettes and transparent textures may need compatible patches or tools. Test a copy with the intended game before replacing any original files.
+
+## Try a draft
+
+> List the cat breeds. Make a female Calico and ask me what to name her. Show her in the test pen. Make a second draft with a different coat color and place both side by side. Try my choice in the live Playpen, then ask me before installing anything.
+
+Select a pet to play with it. Choose **Rotate View** to see the current pose at game size. Use the zoom buttons or the mouse wheel to inspect details at up to 400%. Click the percentage to return to 100%. Drag the pet to turn or tilt it. Hold Shift while dragging or drag with the right button to spin it. **Reset View** restores the original orientation. Click to place a flat item. **Background** opens the Case color picker for the pen. This solid color also applies to the next live trial and leaves the Case settings alone. The client can ask for different poses, frames, a staged palette or a replacement texture. Breed portraits are the icons in the file. They do not show how a new litter will look. Clothing previews show a sprite or a color key. Use **Play Sound** to listen to a selected recording.
+
+### Run a live trial
+
+**Discard** moves a draft and a copy of its linked files to **Drafts > Recycle Bin**.
+Select an item and choose **Restore** to return it to the open workspace with
+fresh draft numbers. Discarded drafts stay out of the client’s draft list.
+The bin retains each item for three days, including time spent outside the editor.
+
+The [draft list](../../../desktop/src/editor-drafts.js) uses File Manager’s folders, file types and sizes. Choose a folder to filter open drafts or **All Drafts** to see them together. **Build for** determines the available folders. Changing targets keeps open drafts and their links. A number after each filename identifies the draft in the current session.
+
+Choose **Open File** or select a pet or supported toy in **Drafts** to play with a temporary copy in the Test Pen. A toy can play on its own. **Case Picture** shows its still preview. From a still preview, choose **Run in Game**. Widen the window to give draft names more room. The sidebar grows up to 640 pixels wide and the Test Pen fills the remaining space. The background color extends to the sidebar in both still previews and live trials. Cats skip hairballs during trials. This leaves their normal behavior settings unchanged. Your pets, toys and Case stay in their own room, even if you start from the regular Playpen. The Test Pen never appears in **Go To**.
+
+Use the pause icon beside **Test Pen** to hold the live pose while inspecting it. Click play to resume. The five-minute trial limit keeps counting while paused. Ending the trial releases the pause. The speaker icon mutes game audio and recording previews across drafts until you turn sound back on or close the editor. Your saved volume settings stay the same.
+
+For a toy on its own, choose a draft marked `liveTrial` in `list_drafts` and pass its `assetId` to `pen_run`. This returns the first game picture. Use `pen_watch` for later frames and `pen_place` for a still preview. To try a custom toy sent by a client, use `upload_chunk` and `import_asset` with `kind: "toy"`, its filename and the upload ID. This creates a read-only draft.
+
+To play with a pet and a toy together, pass the pet’s `assetId` and the toy’s `toyId` to `pen_run`. For Reframed and Petz 5, a stock `toyTemplateId` from `list_asset_templates` also works. Drag a seed out of its packet and drop it anywhere in the Test Pen. The planting area resizes with the window. Seeds grow at the usual rate and plants disappear when the trial ends. It can supply up to 16 staged files through `supportIds` for a pet that uses a custom breed, texture, palette or clothing. Files must match the names the pet or breed references. Linked breeds, clothing, textures, palettes and voices follow the draft into the trial. Include a palette or voice in the trial to try it without changing the player’s settings. The client cannot browse a player's custom library.
+
+Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pen stays open and your draft stays available. Trials end automatically after five minutes. Close the editor to return to your original room. Save, export or install drafts you want to keep first.
+
+### Save and reopen a draft
+
+A connected client can call `save_draft` with the finished `assetId`. The reply gives the File Manager location after the write completes. Each call creates a separate copy. Saves and discards from connected clients share a workbench limit of 32 copies totaling at most 32 MiB, including linked files and retained originals. Failed writes release their reservation. The player can still use Save Draft and Discard. The client can save open drafts but cannot list private saves or approve installation. A recognized custom toy saved for the Test Pen stays preview-only when reopened.
+
+Click **Save Draft** to keep a local copy of the selected version, its target game and its linked files. Saving a new version keeps the previous one. Only the files used by that draft come along. Temporary Test Pen changes disappear when the trial ends.
+
+Open **File > File Manager** in a running desktop game. Choose the category shown when you saved the draft, then open **Editor**. For example, **Toyz > Editor** lists saved toy drafts and installed toys. Open **Breeds** to choose **Catz**, **Dogz**, **Pigz** or **Bunnyz**. Each has its own **Editor** folder. Petz 4 Playpen wallpaper drafts are under **Wallpapers > Editor**. **Up** returns to the category.
+
+Double-click a row or select it and choose **Open in Editor**. A saved draft opens in its matching editor folder. Choose **All Drafts** to see the linked files too. An installed item opens as a copy of that file in Reframed. The editor starts with MCP stopped. Starting it lets the client see the open drafts.
+
+**Delete** moves a saved draft to **File Manager > Recycle Bin** for three days. Choose **Restore** there to return it to its Editor folder. To remove a game file, use its regular File Manager category. For installed appearances, use **Restore Original** in the editor. The folder lists existing appearance overrides and tracks other installations from the editor going forward.
+
+The [draft store](../../../desktop/src/editor-library.js) uses the desktop profile’s IndexedDB. Drafts stay outside the game’s mounted folders and game backups. Use **Export** to keep a separate copy.
+
+### Toy and clothing adjectives
+
+Petz uses numbered properties called adjectives to describe an item to the game. They are separate from its pixels and palette. Use `inspect_item_adjectives` with an `assetId`, or with a stock `templateId` and `kind` of `toy` or `clothes`. The reply separates Reframed defaults, overrides and effective values. A range means the game picks a value when it creates each item. Unmapped defaults are unknown. Category (2) is read-only.
+
+Pass an `adjectives` object when importing or editing an item. For an existing draft, `edit_item_adjectives` creates a new revision. For example, `{"assetId":"draft-1","adjectives":{"color":5,"material":9}}` describes blue rubber. This sets color (6) and material (7) while leaving weight (8) and other fields alone. Other editable scores use the numeric keys returned in `fields`. Use the returned ID for the trial and `save_draft`.
+
+The Test Pen and approved Reframed appearances apply these values when creating an item. Existing saved items keep their previous values. The [draft store](../../../desktop/src/editor-library.js) retains the overrides. Original game modules initialize adjectives in program code. Raw exports preserve that code and report `itemAdjectives` in `lost` when overrides are omitted.
+
+### Export and install
+
+**Export** downloads the selected file for the chosen game. If it has linked files, choose **Include files** for a ZIP or **File only** for the selected draft. **Install** shows a confirmation before making any change. The client can request a review but cannot confirm it.
+
+| File | What Install does |
+| --- | --- |
+| Pet (`.pet`) | Adds a copy through the game’s pet importer. Choose a distinct name. |
+| Breed (`.cat`, `.dog`) | Adds a File Manager breed. A replacement affects all pets that use the breed. An additional breed needs a new name and an unused ID. |
+| Case skin (`.bmp`), music (`.wav`), scene (`.env`) | Adds a skin, song or custom room through the game’s file handlers. |
+| Palette or texture (`.bmp`), sounds (`.pzsound`) | Adds the file to its File Manager category. Assign it there. |
+| Toy (`.toy`), clothing (`.clo`) | **Install** and **Restore Original** update the shelves during play. Put away any copy already out and take it out again to see the change. |
+| Pigz (`.pig`), Bunnyz (`.bunny`) | Saves appearance changes against an existing template. Restart Petz to see them. Choose the appearance and **Restore Original**, then restart, to undo it. |
+
+To reopen a breed, toy or garment exported for Petz 5 or Reframed, extract its file and choose **Open File** in the editor. Keep the original filename. Pig and Bunny appearances work the same way. The editor checks all changes against the installed template. Supply loose textures separately through `import_asset` and link them again before a trial. File Manager handles the other files in a bundle.
+
+Toy and clothing changes reuse the original behavior. The editor supports changes to recognized data fields and indexed sprite colors. It does not author new executable behavior. Use `pet_portrait` with `regenerate` to replace a saved portrait on a new draft.
+
+## Tool reference
+
+Use `tools/list` for the argument schemas. Use the returned `assetId` for a draft and `templateId` for a built-in file.
+
+| Task | Tools |
+| --- | --- |
+| Check the target and transfer drafts | `editor_target`, `upload_chunk`, `import_asset`, `import_appearance`, `discard_upload`, `export_asset`, `export_bundle` |
+| Choose a Petz 4 original template | `import_breed_template`, `import_item_template` |
+| Edit a filmstrip or make Petz 4 Playpen wallpaper | `inspect_filmstrip`, `edit_filmstrip`, `create_wallpaper` |
+| Set proportions, personality, voice and palette | `pet_traits`, `pet_set_traits` |
+| Inspect poses, compare angles and update the saved picture | `pet_poses`, `pet_views`, `pet_portrait` |
+| Check clothing slots, dress and undress a draft | `pet_outfit`, `pet_dress` |
+| Generate a pet and edit its adult or juvenile appearance | `pet_breeds`, `pet_create`, `pet_inspect`, `pet_edit` |
+| Choose a template and edit supported colors or numbered fields | `list_asset_templates`, `inspect_asset`, `edit_asset` |
+| Read or replace named toy and clothing frames | `inspect_toy_sprites`, `edit_toy_sprites` |
+| Inspect or make a palette | `inspect_palette`, `create_palette` |
+| Extract, draw or edit a bitmap texture | `extract_bitmap`, `inspect_texture`, `create_texture`, `edit_texture` |
+| Make a song or assemble a voice | `inspect_voice_template`, `create_music`, `create_sound_pack`, `inspect_sound_pack` |
+| Edit a Case skin or build a custom room | `inspect_skin`, `create_skin`, `create_playscene`, `inspect_playscene` |
+| Read or edit game traits for toys and garments | `inspect_item_adjectives`, `edit_item_adjectives` |
+| Inspect and save drafts, check their bytes and request player review | `list_drafts`, `save_draft`, `validate_asset`, `request_install`, `discard_draft` |
+| Arrange previews and read the pen image | `pen_place`, `pen_view`, `pen_clear` |
+| Start a game trial, inspect its frame and stop it | `pen_run`, `pen_watch`, `pen_end` |
+
+Each workbench holds up to 32 drafts totaling 32 MiB. The preview holds 12 items. A voice accepts PCM WAV recordings in action order. Use up to 640 KiB inline or supply an upload or a song draft for packs up to 16 MiB. The editor has no shell, general filesystem or network-fetch tools.
+
+### Sharing files
+
+Send base64 chunks of up to 384 KiB each. Supply the total byte size on the first call, then use the returned `uploadId` and `nextOffset`. Pending uploads share 16 MiB. Release them with `discard_upload` or stop MCP. To get a draft back, read `export_asset` until `nextOffset` is null and verify the SHA-256 digest. Use `export_bundle` for multiple files. It includes linked breeds, clothing, textures, palettes and voices. Add other dependencies by ID. Install those separately in Reframed. To discard a linked file, first discard the drafts that still use it.
+
+### Colors and textures
+
+Start with `editor_target.hexOptions` for the selected game's support and setup instructions. Use `inspect_palette` to read the 256 game colors and `create_palette` to make a new palette from a complete table, selected changes or color ramps. Use its `assetId` as `paletteId` in **both** calls below when you want the pet and texture to use the same colors.
+
+- `create_texture` matches RGB pixels to indices in that palette.
+- `pet_set_traits` assigns the palette to the pet at both ages. This also links the palette for export.
+
+For a small cutout texture, try the following arguments to `create_texture`.
+
+```json
+{"name":"Fin","colors":{"a":143},"rows":[".aa.","aaaa"],"transparent":"."}
+```
+
+Petz uses index 253 as a transparent color key. Each pixel is transparent or opaque. To use a PNG up to 256 × 256, pass its `uploadId` to `create_texture`. Choose `paletteId` to map RGB colors to a staged palette. For soft edges in PNG, RGBA or index and alpha pairs, set `alphaThreshold` from 1 to 255. Pixels below the threshold become transparent. Without a threshold the editor rejects partial opacity. Turn on transparency for the installed pet in File Manager. The Test Pen enables it temporarily for a linked keyed texture.
+
+For each age, append the texture ID to `pet_edit.appearance.textures` with mode 0 and use its index in `changes` to texture a ball. For irises, get each iris ball number from `pet_inspect.eyes`. Try `pen_run` with `"hexOptions":{"texturedIrises":true}` and check the live view with `pen_watch`. You can also set `enableTransparency` and `enablePaletteSwaps` to true or false to compare the result. These switches last for one trial. For a permanent choice, select the pet in File Manager.
+
+Check `validate_asset.hexOptions` for linked files and setup instructions. Use `export_bundle` to keep them together. The Test Pen always uses Reframed. For unpatched Petz 4 and 5, stick to opaque textures, ordinary iris colors and the game's own palette. See [PetzA features](../original-game/petza-features.md) for the specific Petz 4 patch with support for these effects.
+
+To replace a built-in bitmap, use `inspect_asset` and `extract_bitmap`, edit the texture and supply its ID through `edit_asset.bitmaps`. Embedded replacements preserve the size and palette. Use `edit_asset.textures` to point an existing texture row to a loose file instead. Keep external names short and distinct from the game's own textures.
+
+For Petz 5 and Reframed cat and dog breeds, check `inspect_asset.appearances` for the sections you can extend. Choose the resource in `edit_asset.appearance`. Its `append` list tells you which of `textures`, `addBalls`, `moves`, `projections` and `paint` you can add. If breed variations give different ball counts, use base body numbers for shared markings and projections.
+
+### Assigning sounds
+
+Use `inspect_voice_template` with a breed template or draft to see how that breed orders its recordings. For Petz 4, supply the verified breed draft. Search for part of a recording name such as `greet` or page through the list with `start`. The numbers start at zero.
+
+Give `create_sound_pack` the returned `actionCount` and use the first clip as the default sound. Give each later clip a `rows` array containing the actions that should play it. For a silent default, make a short rest with `create_music` using pitch −1. To supply a complete list in order, omit `actionCount` and `rows`. Use `inspect_sound_pack` to check the finished list.
+
+### Trying item palettes
+
+For Reframed and Petz 5 drafts, `pen_run` accepts `itemPalettes`. Each entry names one worn garment or the selected toy by its exact `templateId`. Supply a palette draft ID or `"original"` for `paletteId` and optionally `addballzId`. Omitting `addballzId` makes the extra balls follow the rest of the item. A palette supplied only here leaves the pet’s colors alone. Trial choices disappear on exit.
+
+For example, to try a different color on the extra balls of a hat, substitute the pet and palette IDs returned by the editor and use a pet already wearing the hat.
+
+```json
+{
+  "assetId": "draft-3",
+  "itemPalettes": [
+    {"templateId": "Clothes/Mohawk.clo", "paletteId": "original", "addballzId": "draft-2"}
+  ]
+}
+```
+
+### Drawing a toy or clothing frame
+
+Check `inspect_asset` first. For Petz 4, start with a verified toy or garment. Some clothing for room hosts has a clothing definition alone. When `filmstrips` is present, use `inspect_filmstrip` with the draft ID or an installed Reframed or Petz 5 template ID. Several seasonal items use this older animation format. Pass a resource and frame number to get its dimensions and palette indices. Use `edit_filmstrip` to remap colors or replace a frame with the same number of pixels. Frames that share storage change together. Preview with `pen_place` using the resource and frame.
+
+For `sprites`, use the named animation sequences below. Set `kind` to `clothes` for a garment. The default is `toy`. A sprite with an `_AWAY` name shows the item in storage. To change its appearance on a pet, edit its clothing definition with `edit_asset`. Use `pet_outfit` to identify the active resource and slot. Flat clothing can include Paint Ballz and Linez, while accessories such as antlers use Add Clothing and Linez. Check each section’s row numbers before changing individual colors.
+
+Start with `inspect_toy_sprites` and a `templateId` or draft `assetId`. Pass a returned `resource` to list its animation sequences, then add `sequence` and a zero-based `frame` to read one picture. For a seed packet, look for separate resources for the box, the plant and their Case pictures. Growth runs from `PlantedAF` to `PlantedAA` for the carrot template. Check the corresponding `Used` frames for watering.
+
+Send `edit_toy_sprites` the same template or draft ID and a `frames` array. Each entry supplies `resource`, `sequence`, `frame`, the top left corner `x` and `y`, `width`, `height` and `pixels`. Encode pixels in base64 from left to right and top to bottom.
+
+- For `indexAlpha`, pair each game palette index with 0 for transparent or 255 for opaque. The returned `paletteBGRA` contains 256 four-byte entries in base64. Ignore the fourth byte of each color.
+- For `rgba`, supply red, green, blue and alpha bytes. Check the `encoding` of each frame. Encoding 2 accepts alpha 0 or 255. Encoding 3 also accepts 85 and 170. A toy can use both encodings.
+
+The [sprite reader](../../../desktop/src/editor-sprites.js) supports named sequences up to 512 × 512 per frame and 8,388,608 pixels per resource. An edit can include up to 512 frames and 900,000 base64 characters. Each resource must fit its original compressed size. The sequence names, frame counts, toy name and behavior stay with the template.
+
+Use `pen_place` with the returned `assetId`, `resource`, `sequence` and `frame` to check a picture. A frame number alone selects from the original flat list of indexed frames. Use `request_install` to send the finished draft for review.
+
+### Building a pet
+
+Read `pet_inspect` with the `anatomy` and `colors` sections for each stage. The `appearance` argument to `pet_edit` can remap a coat, paint, outlines, lines and eyelids together. Set `irises.left` and `irises.right` separately. To make a fin, attach an Add Ball to a body group, give it an offset and connect it to the parent with a line. Use the returned ball numbers to adjust attachments, add markings, move a joint or hide an unused part.
+
+Call `pet_traits` to check head, ears, feet, legs and body scales. Use `pet_set_traits` to change juvenile and adult proportions independently or set numeric personality traits. This preserves inherited genes and existing modifiers. Use `soundId` for a matching voice and `paletteId` for a palette at both ages.
+
+For a new breed, set both `breedName` and an unused `breedId` in `edit_asset`. The name can be longer than the original. Without both fields, editing a stock breed keeps its identity.
+
+The `pet_breeds` list contains enabled built-in breeds. A custom replacement hides its stock entry while installed. To share a custom breed, open the file as a draft or supply it to the editor through your client. For Reframed and Petz 5, give `pet_create` a `breedAssetId` instead of a breed index to try a cat or dog breed draft. The editor uses the breed only while generating the pet and during live trials. Keep both drafts if you want to use the new breed again. Export the pet with its linked breed or install the breed first.
+
+Inspect poses with `pet_poses` and compare up to six angles with `pet_views`. Use `pet_outfit` to find the slots for a garment. With `pet_dress` choose a slot and a clothing draft or stock template. View clothes in live play with `pen_run`. A saved pet refers to its garments by name.
+
+### Recoloring a pet
+
+Inspect the adult and juvenile stages with `pet_inspect`. The `eyelids` entry reports the definition color, dye group, any saved color that takes precedence and the effective palette index. Recoloring the irises alone leaves the lids unchanged. For example, pass `"eyelids":{"adult":{"color":224},"juvenile":{"color":224}}` to `pet_edit` to give both stages navy lids. A change to one stage preserves the other stage's visible color. Use `colorGroup: -1` to detach the lids from a dye group.
+
+Use `pen_place` with `eyeClosure` at 0, 50 and 100 to check a blink. The `yaw`, `pitch` and `roll` arguments turn, tilt and spin the pet in degrees. Preview orientation leaves the save unchanged. The preview and `pen_watch` both return 640 × 400 images. By default `pen_watch` fits the entire room inside the picture and fills any margins with the pen color. It reads the latest available game frame even when the tab is hidden.
+
+Call `pen_watch` with `{"zoom":0}` to fit the visible subjects in the picture. Magnifications from 2 to 32 keep them centered as they move. For a fixed detail, use a center in the original 640 × 400 picture, for example `{"zoom":8,"x":320,"y":200}`. The editor crops the original game frame. The toy keeps its size in the room.
+
+For an uninterrupted observation, pass `"lockInput":true` to `pen_run`. This blocks pointer input over the live Test Pen. The player can choose **Unlock Pen** and keep playing in the same trial. Pausing and resuming preserves a lock. Ending the trial or reaching its time limit releases it. Each new trial allows player input unless the client requests a lock again.
+
+## Implementation and checks
+
+The [desktop listener](../../../desktop/src/asset_editor.rs) serves one session at a time. The game page polls using a separate private key. Loss of the page expires the session after two minutes. Only the [desktop bundle](../../../desktop/src/asset-editor.js) registers the [authoring tools](../../../desktop/src/editor-workspace.js).
+
+The [editor](../../../desktop/src/asset-editor.js) docks beside the main game window during a trial. The [capture tool](../../../desktop/src/editor-trial.js) reads the game canvas only when the client requests a picture of the active trial. The [scene helper](../../../web/petz/browser-asset-trial-scene.js) creates a temporary Area with Playpen physics and a private background. It switches the active room reference without running normal travel, so only the cursor moves. Ending a trial removes its actors, releases its temporary resources and restores the original view.
+
+The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover staged files and session isolation. The [template test](../../../tests/petz/desktop-asset-templates.test.mjs) checks edits against the converted game files. The [browser check](../../../tests/petz/check_browser_asset_editor.py) supplies desktop host responses and checks that the trial uses the original game worker, hides the Case and returns to the previous room without adding a saved pet. Rust tests exercise the actual loopback listener.
+
+## Bugs
+
+- [Test Pen previews included installed files](bugs/port/editor-trial-private-files.md)
+- [Repeated saves filled local storage](bugs/port/editor-save-budget.md)
+
+- [Changing a draft moved the editor controls and file list](bugs/port/asset-editor-control-layout.md)
+
+- [A moving toy left the Test Pen close-up](bugs/port/asset-editor-zoom-target.md)
+- [MCP warning lost its title bar](bugs/port/asset-editor-warning-layout.md)
+- [The Test Pen repeated an old image in the background](bugs/port/asset-editor-hidden-frames.md)
+- [Toys only showed a Case picture in the Test Pen](bugs/port/asset-editor-toy-trials.md)
+- [Installed breeds appeared in the MCP catalog](bugs/port/mcp-installed-breeds.md)
+
+- [Rotate View enlarged the pet when the window grew](bugs/port/asset-editor-preview-scale.md)
+- [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
+- [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)
+- [The room shifted sideways after closing the AI Asset Editor](bugs/port/asset-editor-room-return.md)

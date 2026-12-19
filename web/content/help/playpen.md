@@ -20,9 +20,11 @@ When you go to another room, that room has its usual size again.
 ## Choosing the wallpaper
 
 1. Click on the Options menu and choose General Options...
-2. Under Playpen Wallpaper, click on the arrows of the scroll bar, or drag the button between them, to look through the 61 wallpapers. The picture shows the wallpaper, and its name is under the scroll bar.
+2. Under Playpen Wallpaper, click on the arrows of the scroll bar, or drag the button between them, to look through the available wallpapers. The picture shows the wallpaper, and its name is under the scroll bar.
 
-Until you choose one, the Playpen has the Plain wallpaper, a plain grey floor.
+The Playpen starts with Plain, a grey floor.
+
+In **File Manager**, open **Wallpapers** and then **Base Game**. Clear a checkbox to hide a wallpaper. If you hide the one in use, the Playpen shows Logo until you tick it again or choose another wallpaper. Logo always stays available.
 
 On a phone the window shows the wallpaper's name but not its picture.
 

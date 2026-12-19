@@ -93,14 +93,51 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
         const removed=await fetch(resource,{method:'DELETE',headers:condition});
         if(!removed.ok)throw Error('Desktop resource removal failed: HTTP '+removed.status);
       }
-      const menuButton = selector => {
-        const button = [...document.querySelectorAll(selector)].find(node => !node.disabled && node.getClientRects().length);
-        if (!button) throw Error('Desktop menu control unavailable: ' + selector);
-        return button;
-      };
+      async function waitFor(read, message) {
+        const end = performance.now() + 15000;
+        while (performance.now() < end) {
+          const value = read();
+          if (value) return value;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        throw Error(message);
+      }
+      // A click can return while the game worker is still building its menu.
+      // Open each heading once and wait for the actual command to appear.
+      const menuButton = selector => waitFor(
+        () => [...document.querySelectorAll(selector)].find(node => !node.disabled && node.getClientRects().length),
+        'Desktop menu control unavailable: ' + selector);
       const menubar = petz ? '[role="menubar"]:not([role="dialog"] *)' : '#oddballz-menubar';
-      menuButton(menubar + ' button[data-ui-control="menu.file"]').click();
-      let finish = menuButton(menubar + ' button[data-ui-command="' + (petz ? 20003 : 109) + '"]');
+      if (petz) {
+        // Exercise the packaged bundle and the WebView's real, same-origin
+        // Start and Stop requests. Never print a session credential.
+        (await menuButton(menubar + ' button[data-ui-control="menu.tools"]')).click();
+        (await menuButton(menubar + ' button[data-port-command="assetEditor"]')).click();
+        const dialog = await waitFor(() => document.querySelector('dialog[open][aria-label="AI Asset Editor"]'),
+          'Packaged editor did not open');
+        await waitFor(() => !dialog.inert, 'Packaged Test Pen did not finish opening');
+        const root = dialog.firstElementChild.shadowRoot;
+        const toggle = root.querySelector('[data-mcp-toggle]');
+        const url = root.querySelector('input[aria-label="MCP URL"]');
+        toggle.click();
+        // The smoke profile is fresh. Accept for this test run only.
+        const terms = await waitFor(() => root.querySelector('dialog.terms[open]'), 'Missing MCP terms');
+        const start = terms.querySelector('.bar button');
+        if (!start.disabled || url.value) throw Error('MCP was available before acknowledgment');
+        terms.querySelector('input[required]').click();
+        start.click();
+        await waitFor(() => !toggle.disabled, 'Packaged editor did not finish starting');
+        if (!/^http:\/\/127\.0\.0\.1:\d+\/mcp$/.test(url.value)) throw Error('Editor did not start on loopback');
+        toggle.click();
+        await waitFor(() => !toggle.disabled, 'Packaged editor did not finish stopping');
+        if (url.value || !root.querySelector('[role="status"]').textContent.startsWith('MCP stopped.'))
+          throw Error('Packaged editor did not stop');
+        // The Close button restores the previous room and its menu before dismissing the panel.
+        root.querySelector('button[aria-label="Close"]').click();
+        await waitFor(() => !dialog.isConnected, 'Packaged editor remained open');
+      }
+      (await menuButton(menubar + ' button[data-ui-control="menu.file"]')).click();
+      let finish = await menuButton(menubar + ' button[data-ui-command="' + (petz ? 20003 : 109) + '"]');
       if (petz) {
         // Native 405240 yields a Yes/No MessageBox. Only IDYES resumes shutdown.
         const dialog = 'dialog[open][role="alertdialog"][data-native-error-dialog]';

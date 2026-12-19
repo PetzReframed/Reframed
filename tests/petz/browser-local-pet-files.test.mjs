@@ -1,6 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readRehomingPet,readSavedPetBreedPaths,RehomingPetFileError} from '../../web/petz/browser-rehoming-pet-file.js';
 import {identifyLocalPetFile,localPetKind,LOCAL_PET_VERSIONS} from '../../web/petz/browser-local-pet-files.js';
+import {createUiAvailability} from '../../web/shared/ui-availability.js';
+import {BrowserCheatRefusal} from '../../web/petz/browser-cheat-options.js';
 import {createBrowserLocalFilesPets} from '../../web/petz/browser-local-files-pets.js';
 import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
 import {createBrowserHexSettings} from '../../web/petz/browser-hex-options.js';
@@ -282,6 +284,32 @@ test('Returned Petz deletes only the selected saved copy, even with an identical
  assert.equal((await backup()).pets,1);
  assert.deepEqual((await store.loadFiles()).map(row=>row.path),[ADOPTED+'\\'+file]);
 });
+test('recycling a returned copy preserves its numbered filename and never overwrites an existing pet',async()=>{
+ const returned='C:\\Petz\\Returned Petz',file=FIRST+'2.pet',bytes=buildPet(),other=buildPet({guid:2});
+ const filesystem=createBrowserRuntimeFilesystem({directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz',files:[{path:ADOPTED+'\\'+file,bytes:other}]});
+ let writes=0,saved,removed;
+ const store={loadFiles:async()=>[],restoreFiles:async([entry])=>{
+  saved=entry;
+  return {imported:writes++===0?0:1};
+ },remove:async request=>{removed=request;return true;}};
+ const persistence=await createBrowserNativePetPersistence({store,filesystem});
+ const pets=createBrowserLocalFilesPets({world:{},filesystem,persistence,cheatPets:{remove:()=>assert.fail(),owned:()=>[]}});
+ const restore=(name=file,data=bytes)=>pets.restoreReturned({file:name,bytes:data});
+ assert.equal((await restore('..\\'+file)).code,'pet-store');
+ assert.equal((await restore(file,bytes.slice(0,20))).code,'pet-store');
+ assert.equal(writes,0);
+ assert.equal((await restore()).code,'pet-exists','another tab already filled the slot');
+ assert.equal(pets.read({file,returned:true}).code,'missing');
+ assert.deepEqual(await restore(),{ok:true});
+ assert.equal(saved.key,'returned petz/'+file.toLowerCase());
+ assert.equal(saved.directory,'Returned Petz');
+ assert.deepEqual(pets.read({file,returned:true}).bytes,bytes);
+ assert.deepEqual(pets.read({file}).bytes,other);
+ assert.equal((await restore(file.toUpperCase(),other)).code,'pet-exists');
+ assert.equal(writes,2);
+ assert.equal((await pets.remove({file,returned:true})).ok,true);
+ assert.deepEqual(removed,{path:returned+'\\'+file,expectedId:saved.id});
+});
 test('Local Files lists only each mounted pet header and downloads the complete independent file',()=>{
  const entries=[SECOND,FIRST].map((name,i)=>{
   const bytes=new Uint8Array(0x330+1024*(i+1));
@@ -317,6 +345,68 @@ test('Local Files preserves short pet names and propagates deferred and failed r
 });
 const field=(value,size=256)=>{const b=new Uint8Array(size);b.set(enc(value));return b;};
 const row=(id,name,breed,guid,path=`\\Resource\\Catz\\${breed}.cat`)=>{const g=new Uint8Array(16);g[0]=guid;return{field0:id,field2:field(name),field102:field(breed),field202:field(path,260),field310:0,field320:g,field330:field(breed)};};
+test('File Manager checks the selected adopted file, roster slot and saved identity again before Neglect',async()=>{
+ const file=FIRST+'.pet',id=3000,calls=[];
+ const filesystem=createBrowserRuntimeFilesystem({files:[{path:ADOPTED+'\\'+file,bytes:buildPet({name:FIRST,guid:1})}],directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz'});
+ const world={global66aa04:1,global66aa00:[row(id,FIRST,'Calico',1)],global66aa10:[{flag5bbb2:0,field5bc10:null}]};
+ const current={id,out:true,canNeglect:true,petId:'actor:1'};
+ const pets=createBrowserLocalFilesPets({world,filesystem,cheatPets:{
+  owned:()=>[current],remove:()=>assert.fail(),apply:async command=>{calls.push(command);}
+ }});
+ const [selected]=pets.list(),request={file,id,hexPetKey:selected.hexPetKey};
+ assert.equal(selected.canNeglect,true);
+ for(const change of [{file:'..\\'+file},{id:id+1},{hexPetKey:browserHexPetKey(row(id,FIRST,'Calico',2).field320)},{hexPetKey:null},{returned:true},{runaway:true}]){
+  assert.equal((await pets.neglect({...request,...change})).ok,false);
+ }
+ world.global66aa00[0].field320[0]=2;
+ assert.equal((await pets.neglect(request)).ok,false);
+ world.global66aa00[0].field320[0]=1;
+ current.canNeglect=false;
+ assert.equal(pets.list()[0].canNeglect,false);
+ assert.equal((await pets.neglect(request)).ok,false);
+ current.canNeglect=true;
+ for(const restricted of [{hidden:['menu.options.cheat_options.neglect_pet']},{disabled:['command.61202']},{disabled:['menu.options.cheat_options']}]){
+  world.nativeUiAvailability=createUiAvailability(restricted);
+  assert.equal((await pets.neglect(request)).code,'pet-action-not-allowed');
+ }
+ assert.deepEqual(calls,[]);
+ world.nativeUiAvailability=createUiAvailability();
+ assert.deepEqual(await pets.neglect(request),{ok:true,name:FIRST,file});
+ current.out=false;current.petId='case:2';
+ assert.deepEqual(await pets.neglect(request),{ok:true,name:FIRST,file});
+ assert.deepEqual(calls,[{action:'neglect-pet',petId:'actor:1'},{action:'neglect-pet',petId:'case:2'}]);
+});
+
+test('RunAway Petz reads and restores its own copy without deleting or replacing a same-name pet',async()=>{
+ const runaway='C:\\Petz\\RunAway Petz',returned='C:\\Petz\\Returned Petz',file=FIRST+'.pet',request={file,runaway:true};
+ const files=[runaway,returned,ADOPTED].map((folder,i)=>({path:folder+'\\'+file,bytes:buildPet({name:FIRST,guid:i+1})}));
+ const duplicate=SECOND+'.pet';
+ files.push({path:runaway+'\\'+duplicate,bytes:buildPet({name:SECOND,guid:3})});
+ const filesystem=createBrowserRuntimeFilesystem({files,directories:['C:\\Petz',ADOPTED,runaway,returned],currentDirectory:'C:\\Petz'});
+ const world={nativeContentSwitch:{petOff:()=>true}},calls=[];
+ let missing=false;
+ const pets=createBrowserLocalFilesPets({world,filesystem,cheatPets:{
+  owned:()=>[],remove:()=>assert.fail(),apply:async command=>{calls.push(command);if(missing)throw new BrowserCheatRefusal('cheats.refusal.leftPetGone');return{name:FIRST};}
+ }});
+ assert.deepEqual(pets.list({runaway:true}).map(p=>p.file),[file,duplicate]);
+ assert.deepEqual(pets.read(request).bytes,files[0].bytes);
+ assert.equal((await pets.remove(request)).code,'pet-delete-not-allowed');
+ assert.deepEqual(pets.read({file}).bytes,files[2].bytes);
+ assert.equal((await pets.restore({...request,file:'..\\'+file})).code,'missing');
+ assert.equal((await pets.restore({...request,file:duplicate})).code,'pet-adopted');
+ for(const restricted of [{hidden:['menu.options.cheat_options.restore_pet']},{disabled:['command.61202']},{disabled:['menu.options.cheat_options']}]){
+  world.nativeUiAvailability=createUiAvailability(restricted);
+  assert.equal((await pets.restore(request)).code,'pet-action-not-allowed');
+ }
+ assert.deepEqual(calls,[]);
+ assert.equal((await pets.restore({file})).ok,true,'Returned keeps its separate Move to Petz action');
+ world.nativeUiAvailability=createUiAvailability();
+ assert.deepEqual(await pets.restore(request),{ok:true,name:FIRST,file});
+ missing=true;
+ assert.equal((await pets.restore(request)).reason.key,'cheats.refusal.leftPetGone');
+ assert.deepEqual(calls,[{action:'restore-pet',petId:'returned:'+file},{action:'restore-pet',petId:'runaway:'+file},{action:'restore-pet',petId:'runaway:'+file}]);
+});
+
 test('a folder switch removes roster entries without deleting saves and restores only enabled pets',async()=>{
  const {createNativeContentSwitch}=await import('../../web/petz/native-content-switch.js');
  const names=[FIRST,SECOND],files=names.map((name,i)=>({path:ADOPTED+'\\'+name+'.pet',bytes:buildPet({name,guid:i+1})}));

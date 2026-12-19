@@ -23,6 +23,18 @@ import {createNativeCaseHostAdd} from './native-case-host-add.js';
 import {createNativeKitchenCabinet,isNativeKitchenCabinetHostTable} from './native-kitchen-cabinet.js';
 import {nativeKitchenPropHostKind} from './native-kitchen-prop-tables.js';
 import {createNativeKitchenProp} from './native-kitchen-props.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+
+// A right press over a pet lifts it, even when the Case or Vase behind it also gets the press.
+export function nativePointerOverPet(world){
+ const manager=world.global66a810,actors=manager.actors,s=world.getShlGlobals(),x=s.field2f8,y=s.field2fc;
+ for(let i=0;i<manager.actorCount;i++){
+  const e=actors[i]?.execution;
+  if(!e||!(isNativeBreedVtable(e.field0)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(e.field0?.address)))continue;
+  if(e.field3b64===world.global66a820&&x>=e.field140&&x<e.field148&&y>=e.field144&&y<e.field14c)return true;
+ }
+ return false;
+}
 
 // Alpo Host input4a7070..4a74fe,1166bytes SHA256
 // a1f6cd9f6a386d0065fd6875a94d1f1b293d03441cc4fbb9199e593ac7536c25.

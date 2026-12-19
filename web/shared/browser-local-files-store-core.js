@@ -171,7 +171,12 @@ export async function openLocalFilesStoreCore({name,indexedDB,limits,keeper,kind
      if(target!==key){files.delete(key);data.delete(key);}files.put(next);observe(data.put(value,target),()=>done(record(next)));});});
   }));
  }
- const remove=key=>transaction('readwrite',(files,data,done,observe)=>observe(files.get(key),row=>{if(row===undefined)reject('missing');files.delete(key);observe(data.delete(key),()=>done(true));}));
+ // A Recycle Bin copy may have taken time to store. Compare and delete in the same transaction.
+ const remove=(key,expectedId)=>transaction('readwrite',(files,data,done,observe)=>observe(files.get(key),row=>{
+  if(row===undefined)reject('missing');
+  if(expectedId!==undefined&&row.id!==expectedId)reject('file-changed');
+  files.delete(key);observe(data.delete(key),()=>done(true));
+ }));
  // Whether restoreFiles(entries) would fit; changes nothing.
  const fits=entries=>transaction('readonly',(files,_data,done,observe)=>observe(files.getAll(),rows=>{const have=new Set(rows.map(row=>row.key));bounded(rows,entries.filter(entry=>!have.has(entry.key)));done(true);}));
  // Player-backup restore of checked entries: every name not stored yet is added in one transaction; a stored name is

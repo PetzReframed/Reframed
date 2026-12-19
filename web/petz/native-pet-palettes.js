@@ -1,6 +1,8 @@
 import {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView} from './native-lnz-clothing-construction.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {nativeAnsiDisplay} from './native-ansi-text.js';
+import {readPetPaint} from './pet-paint-storage.js';
+import {toyPaintRamp} from './toy-paint-color.js';
 
 // Breed palettes (port addition, after the palette swapping of the community's modified PetzA): a player's breed
 // whose adult definition carries
@@ -11,7 +13,7 @@ import {nativeAnsiDisplay} from './native-ansi-text.js';
 // surfaces: each ball, line, whisker, texture and fur span looks its palette index up in the table at global662cd8
 // as it writes the pixel. So for the time one such pet is drawn, global662cd8 is that pet's table; the game's table
 // is back before anything else is drawn. File Manager can also assign a separate palette to a toy or garment.
-// With no palette files this module is not loaded and world.nativePetPalettes does not exist.
+// The same part selection applies custom paint only to the pet's painted groups.
 // PetzA (github.com/mnemoli/PetzA a8ff750c, source/petzaunit.pas and paletteswapunit.pas; its palette swaps are for
 // Petz 4) is followed in this: the section and its one line, the name being a palette file's name without its ending,
 // matched exactly; only the bitmap's 256 colour-table entries are used; an unknown name leaves the game's palette; each
@@ -25,9 +27,17 @@ export {PALETTE_FILE_LIMITS as PET_PALETTE_LIMITS,PaletteFileError as PetPalette
 // Register tables once, even when several breeds use the same bitmap.
 export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>null}){
  const byModule=new WeakMap(),byPet=new WeakMap(),tables=new WeakMap();
- let game=null,depth=0,parts=null,spriteTable=null;
+ let game=null,depth=0,parts=null,spriteTable=null,trial=null;
  const clothing=createNativeLnzClothingConstruction(world);
  const choices=()=>world.nativeHexOptions?.enablePaletteSwaps===false?null:items();
+ // Trial tables belong to the open Test Pen. Never put them in File Manager's
+ // palette namespace, where a matching name could affect a breed or another item.
+ function trialItems(tables){
+  if(trial)throw Error('A palette trial is already running.');
+  trial=tables;
+  return ()=>{trial=null;};
+ }
+ const hasItems=()=>trial?.size||choices()?.size;
  function itemKey(path){
   if(typeof path!=='string'){
    const end=path.indexOf(0);
@@ -38,27 +48,59 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
   return file.endsWith('.toy')?'toyz/'+file:'clothes/'+file;
  }
  function item(key){
+  const override=trial?.get(key)?.palette;
+  if(override!==undefined)return override===null?(game??world.global662cd8):registered(override);
   const name=key&&choices()?.get(key);
   return name?registered(palette(name)):null;
  }
  // No Addballz entry inherits Ballz. An explicit empty entry uses the original game colours.
  function extra(key,base){
+  const row=trial?.get(key);
+  if(row)return row.addballz===undefined?base:registered(row.addballz)??game;
   const name=choices()?.get('addballz/'+key);
   return name===undefined?base:(name&&registered(palette(name)))||game;
  }
  function spriteKey(actor){
-  if(!actor||!choices()?.size)return null;
+  if(!actor||!hasItems())return null;
   const bytes=nativeRuntimeMemoryFor(actor)?.bytes(actor);
   if(bytes?.length>=0x3896+260&&bytes[0x3896])return itemKey(bytes.subarray(0x3896,0x3896+260));
   // Some spawned toys have only the resource module of their sprite class.
   const container=actor.execution?.field0?.module?.container;
   return container?itemKey(container):null;
  }
+ // A custom paint replaces just one band for each painted part. Two groups
+ // can share a classic shade but have different RGB colors. Reuse the same
+ // native tables across draws, with separate slots for nested draws.
+ const paintTables=[];
+ function paintParts(ballz,colors,balls,base){
+  const model=ballz.field184,used=[],pool=paintTables[depth]??=[];
+  const mask=ballz.field78e9,groups=model.fieldf7d4,clothes=model.field3218;
+  const count=model.field8+model.fieldc;
+  for(let i=0;i<count;i++){
+   if(!mask[i]||balls[i]||clothes?.field18?.[i])continue;
+   const group=groups[i],value=colors[group],index=ballz.field7aec[group];
+   if(value===undefined||index<10||index>=190)continue;
+   if(!used[group]){
+    const table=pool[group]??=registered(new Uint8Array(1024));
+    table.set(base);
+    const ramp=toyPaintRamp(value),start=index-index%10;
+    for(let j=start;j<start+10;j++){
+     const shade=Math.max(0,Math.min(9,j-index+2))*4;
+     table.set(ramp.subarray(shade,shade+4),j*4);
+    }
+    used[group]=table;
+   }
+   balls[i]=used[group];
+  }
+  return used[model.field35c8];
+ }
  // Flat garments replace existing balls and lines. Added garments use ranges
  // assigned when attached, relative to the base ball count and the line list.
  function drawParts(actor,ballz,key,base){
-  if(!ballz||!choices()?.size)return null;
-  const balls=[],lines=[];
+  if(!ballz)return null;
+  const colors=actor&&world.nativePetPaint?.size?readPetPaint(world,actor,null):null;
+  if(!hasItems()&&!colors)return null;
+  const balls=[],lines=[];let eyelid;
   if(key){
    const table=extra(key,base);
    if(table===base||!ballz.field10c0)return null;
@@ -66,8 +108,8 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
   }else{
    // Only pet draws supply an actor here. Loose ScriptSprites have no PetzInfo.
    const allocation=actor?.execution?.field4b64?.field462c;
-   if(!allocation)return null;
-   worn(nativeLnzClothingAllocationView(allocation),ballz.field150,balls,lines);
+   if(allocation&&hasItems())worn(nativeLnzClothingAllocationView(allocation),ballz.field150,balls,lines);
+   if(colors)eyelid=paintParts(ballz,colors,balls,base);
    if(!balls.some(Boolean)&&!lines.some(Boolean))return null;
   }
   // Sweaters can replace balls without supplying lines. Match the endpoint picked by
@@ -79,7 +121,7 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
    if(color<0||ballz.field78e9?.[a]||ballz.field78e9?.[b])lines[id]=balls[color===-1?a:b];
    else if(balls[a]===balls[b])lines[id]=balls[a];
   }
-  return {balls,lines,base};
+  return {balls,lines,base,worn:!!actor,eyelid};
  }
  function worn(c,firstAdded,balls,lines){
   for(const [kind,offset,count] of [['flat',0,c.field4],['added',12,c.field10]]){
@@ -147,7 +189,7 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
   world.global662cd8=spriteTable=table;
   try{return draw();}finally{world.global662cd8=current;spriteTable=prior;}
  }
- const aroundFile=(path,draw)=>withSprite(choices()?.size&&item(itemKey(path)),draw);
+ const aroundFile=(path,draw)=>withSprite(hasItems()&&item(itemKey(path)),draw);
  const aroundSprite=(actor,draw)=>withSprite(item(spriteKey(actor)),draw);
- return Object.freeze({assign,setPetPalette,around,aroundFile,aroundSprite,get parts(){return parts;},get spriteTable(){return spriteTable;}});
+ return Object.freeze({assign,setPetPalette,around,aroundFile,aroundSprite,trialItems,get parts(){return parts;},get spriteTable(){return spriteTable;}});
 }

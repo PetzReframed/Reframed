@@ -58,6 +58,8 @@ function decodeTyped(value){
  }
 }
 const plain=value=>{const p=Object.getPrototypeOf(value);return p===Object.prototype||p===null;};
+// Define own data properties even for a key named __proto__.
+const copyRecord=(record,convert)=>Object.fromEntries(Object.entries(record).map(([key,value])=>[key,convert(value)]));
 // A page array marked here crosses to the worker by copy (each item encoded)
 // instead of by handle, so one call can return several page objects.
 const copies=new WeakSet();
@@ -89,7 +91,7 @@ export function createBrowserRemoteWorkerObjects({call,post=null,release=null,ca
   if(typeof value==='function'){let id=functionIds.get(value);if(id===undefined){id=nextFunction++;functionIds.set(value,id);}functions.set(id,value);functionsSent.set(id,(functionsSent.get(id)??0)+1);return {[MARK]:'w',i:id};}
   if(ArrayBuffer.isView(value)&&typedArrays.get(value.constructor.name)===value.constructor)return encodeTyped(value);
   if(Array.isArray(value))return value.map(encode);
-  if(typeof value==='object'&&plain(value)){const out={};for(const [k,v] of Object.entries(value))out[k]=encode(v);return {[MARK]:'o',v:out};}
+  if(typeof value==='object'&&plain(value))return {[MARK]:'o',v:copyRecord(value,encode)};
   throw TypeError(`Value cannot cross to the page: ${Object.prototype.toString.call(value)}.`);
  }
  function decode(value){
@@ -99,7 +101,7 @@ export function createBrowserRemoteWorkerObjects({call,post=null,release=null,ca
    case 'u':return undefined;
    case 'n':return decodeNumber(value.v);
    case 't':return decodeTyped(value);
-   case 'o':{const out={};for(const [k,v] of Object.entries(value.v))out[k]=decode(v);return out;}
+   case 'o':return copyRecord(value.v,decode);
    case 'w':{const fn=functions.get(value.i);if(!fn)throw Error('Unknown worker function handle.');return fn;}
    case 'h':received.set(value.i,(received.get(value.i)??0)+1);return proxy(value.i,value);
    case 'm':return methodMarker;
@@ -182,7 +184,10 @@ export function createBrowserRemoteWorkerObjects({call,post=null,release=null,ca
 // busy game holds every key back. A worker that does not answer within the hold is not waited for like
 // that again until it answers an event (a dead worker cannot freeze the page key after key).
 const ASYNC_EVENTS=new Set(['pointermove','pointerrawupdate','mousemove','wheel']);
-export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent,eventTimeoutMilliseconds=250,eventHoldMilliseconds=5000,onEventTimeout=()=>{}}){
+export function createBrowserRemotePageObjects({view=globalThis,nested,isServing,post,awaitEvent,eventTimeoutMilliseconds=250,eventHoldMilliseconds=5000,onEventTimeout=()=>{}}){
+ // The desktop trial creates its canvas and events in the embedded game window.
+ // Its DOM constructors differ from those in the window that loaded this module.
+ const {HTMLCanvasElement,DOMRectReadOnly,Event}=view;
  const objects=new Map(),ids=new WeakMap(),stubs=new Map(),sent=new Map(),stubsReceived=new Map();let nextId=1,sequence=0,asyncError=null,owed=null,answering=true;
  // A stub is held weakly when the page can observe its collection; the
  // worker then drops its function unless it sent it again meanwhile (the new
@@ -197,7 +202,10 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
   if(typeof value==='number')return encodeNumber(value);
   if(typeof value==='bigint')throw TypeError('BigInt cannot cross to the worker.');
   if(value.__workerFunction!==undefined)return {[MARK]:'w',i:value.__workerFunction};
-  if(ArrayBuffer.isView(value)&&typedArrays.get(value.constructor.name)===value.constructor)return encodeTyped(value);
+  if(ArrayBuffer.isView(value)){
+   const type=value.constructor,known=typedArrays.get(type.name);
+   if(known&&(type===known||type===view[type.name]))return encodeTyped(value);
+  }
   if(copies.has(value))return value.map(encode);
   if(typeof DOMRectReadOnly==='function'&&value instanceof DOMRectReadOnly){const {x,y,width,height,top,right,bottom,left}=value;return {[MARK]:'o',v:{x,y,width,height,top,right,bottom,left}};}
   const info={[MARK]:'h',i:register(value)};sent.set(info.i,(sent.get(info.i)??0)+1);
@@ -212,7 +220,7 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
    case 'u':return undefined;
    case 'n':return decodeNumber(value.v);
    case 't':return decodeTyped(value);
-   case 'o':{const out={};for(const [k,v] of Object.entries(value.v))out[k]=decode(v);return out;}
+   case 'o':return copyRecord(value.v,decode);
    case 'h':return object(value.i);
    case 'w':return stub(value.i);
   }
@@ -222,7 +230,7 @@ export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent
   if(weak)stubsReceived.set(id,(stubsReceived.get(id)??0)+1);
   let fn=weak?stubs.get(id)?.deref():stubs.get(id);if(fn)return fn;
   fn=function(...args){
-   const message={w:id,t:encode(this===globalThis?undefined:this),g:args.map(encode)};
+   const message={w:id,t:encode(this===view||this===globalThis?undefined:this),g:args.map(encode)};
    if(isServing())return decode(nested(message));
    const event=args[0];
    if(typeof Event==='function'&&event instanceof Event&&(browserPhotoShortcutEvent(event)||browserMenuShortcutEvent(event)))event.preventDefault();

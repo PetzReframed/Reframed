@@ -6,6 +6,7 @@ import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 import {createNativeAreaPermissions} from './native-area-permissions.js';
+import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {nativeSpriteBowlEatOffset} from './native-sprite-bowl.js';
@@ -122,6 +123,12 @@ export function createNativeSpriteSeed(world,invokeVirtual){
  // Region 2 (Area +b0, 4ad510) holds where a seed may root: its custom test (+2c, the
  // Playscene Editor's tiles) or a point inside the bounds and one of its rectangles (4a2c70).
  function plantable(area,point,custom=true){
+  // The editor's private Playpen has no authored soil. Its full client is
+  // growable, including any space revealed when the window is resized.
+  if(world.nativeAssetTrial&&area===world.global66a820&&isNativePlaypenAreaTable(area.field0)){
+   const {left,top,right,bottom}=world.getShlGlobals().field2ac;
+   return Number(point.field0>=left&&point.field0<right&&point.field4>=top&&point.field4<bottom);
+  }
   const region=createNativeAreaPermissions(world).invoke(area,area.field0,0xb0,2);
   if(custom&&!nil(region.field2c))return Number(world.invokeNativeSeedRegionTest===undefined?createNativeAreaPermissions(world).modifier(region.field2c,region.field2c.field0,4,region.field30,point):call('invokeNativeSeedRegionTest',region.field2c,region.field30,point))&255; // +4: the Editor's 1000e4e0
   if(point.field0<region.field1c||point.field0>=region.field24||point.field4<region.field20||point.field4>=region.field28)return 0;

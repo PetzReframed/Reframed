@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for,PetzHTTPServer
 from tests.petz.native_application_context import native,application_worker
-from tests.petz.check_browser_native_options import start,menu,unlock_supported_toys
+from tests.petz.check_browser_native_options import start,open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA,SNAPSHOT,travel
 from tests.petz.native_salon_pet_selection import observer_for_pet
 from tests.petz.check_browser_native_garden import CASE_ROW,centre
@@ -22,7 +22,7 @@ from tests.petz.native_case_admission_browser import admit_native_case_pet
 from tests.petz.built_pets import names, pet_files, pet_id
 # The pet is found by its ID: PET_ID stands for it, and observer_for_pet (native_salon_pet_selection.py) writes in the
 # ID of the pet a check observes (this check's built cat; the salon checks reuse this state for their own pet).
-STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{createNativeOptionStorage}=await import('/petz/native-option-storage.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,read=(key,n=4)=>{const out=new Uint8Array(n);return createNativeOptionStorage(w).read(w.global6658d0,key,out,n,3,0)?Array.from(out):null;},text=x=>String.fromCharCode(...x).split('\0')[0],savedRows=host=>{const prefix="Host "+text(host.field9)+"'s ",count=read(prefix+'ListSize');if(!count)return[];const n=new DataView(Uint8Array.from(count).buffer).getInt32(0,true),data=read(prefix+'AlpoInfo',n*0x2b4);if(!data)return null;const a=Uint8Array.from(data),d=new DataView(a.buffer);return Array.from({length:n},(_,i)=>{const p=i*0x2b4;return{name:text(a.subarray(p+0x104,p+0x208)),selector:d.getInt32(p+0x208,true),id:d.getUint16(p+0x20c,true),rect:[0x210,0x214,0x218,0x21c].map(o=>d.getInt32(p+o,true))};});},actors=m.actors.slice(0,m.actorCount),pet=actors.find(a=>a&&(a.execution.field3694&65535)===PET_ID&&!(a.execution.field39a8&0x200));return{tick:sh.field368,areaSaved:savedRows(w.global66a820),checkpointGate:{left:sh.flag2da,right:sh.flag2d0,modal:sh.field550,held:tok(w.global66a088?.fieldc),cursorChildren:w.global66a338?.execution.field3430.field114},transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},pet:pet?{id:pet.execution.field3694&65535,token:tok(pet.execution),host:tok(pet.execution.field3430),rect:[pet.execution.field140,pet.execution.field144,pet.execution.field148,pet.execution.field14c],colors:Array.from(pet.execution.field3080.field184.fieldd7d4).slice(0,pet.execution.field3080.fieldc.field184.field8+pet.execution.field3080.fieldc.field184.fieldc),painted:Array.from(pet.execution.field3080.field78e9).slice(0,pet.execution.field3080.fieldc.field184.field8+pet.execution.field3080.fieldc.field184.fieldc)}:null,toys:actors.filter(a=>a&&['paintcan','paintbrush'].includes(nativeFamilyRoomToyKind(a.execution.field0))).map(a=>{const s=a.execution,k=nativeFamilyRoomToyKind(s.field0);return{id:s.field3694&65535,token:tok(a),kind:k,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),parent:tok(s.field3b64),host:tok(s.field3430),held:tok(s.field3c38)===tok(w.global66a338),color:k==='paintcan'?s.field3c7c:s.field3c6c,selector:s.field399c,saveable:s.flag366a,hostCount:s.field3430.field114,hostSaved:s.field3430.flag8?savedRows(s.field3430):[],hostName:text(s.field3430.field9),onceOnly:read("Host "+text(s.field3430.field9)+"'s OnceOnly"),savedCount:read("Host "+text(s.field3430.field9)+"'s ListSize"),frame:s.field3c24?.field112};})};}"""
+STATE=r"""async R=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{readPetPaint}=await import('/petz/pet-paint-storage.js');const{createNativeOptionStorage}=await import('/petz/native-option-storage.js');const{world:w,heap:h,manager:m,windows}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),tok=x=>x?h.token(x):0,read=(key,n=4)=>{const out=new Uint8Array(n);return createNativeOptionStorage(w).read(w.global6658d0,key,out,n,3,0)?Array.from(out):null;},text=x=>String.fromCharCode(...x).split('\0')[0],savedRows=host=>{const prefix="Host "+text(host.field9)+"'s ",count=read(prefix+'ListSize');if(!count)return[];const n=new DataView(Uint8Array.from(count).buffer).getInt32(0,true),data=read(prefix+'AlpoInfo',n*0x2b4);if(!data)return null;const a=Uint8Array.from(data),d=new DataView(a.buffer);return Array.from({length:n},(_,i)=>{const p=i*0x2b4;return{name:text(a.subarray(p+0x104,p+0x208)),selector:d.getInt32(p+0x208,true),id:d.getUint16(p+0x20c,true),rect:[0x210,0x214,0x218,0x21c].map(o=>d.getInt32(p+o,true))};});},actors=m.actors.slice(0,m.actorCount),pet=actors.find(a=>a&&(a.execution.field3694&65535)===PET_ID&&!(a.execution.field39a8&0x200));return{tick:sh.field368,areaSaved:savedRows(w.global66a820),checkpointGate:{left:sh.flag2da,right:sh.flag2d0,modal:sh.field550,held:tok(w.global66a088?.fieldc),cursorChildren:w.global66a338?.execution.field3430.field114},transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},pet:pet?{id:pet.execution.field3694&65535,customPaint:readPetPaint(w,pet),token:tok(pet.execution),host:tok(pet.execution.field3430),rect:[pet.execution.field140,pet.execution.field144,pet.execution.field148,pet.execution.field14c],colors:Array.from(pet.execution.field3080.field184.fieldd7d4).slice(0,pet.execution.field3080.fieldc.field184.field8+pet.execution.field3080.fieldc.field184.fieldc),painted:Array.from(pet.execution.field3080.field78e9).slice(0,pet.execution.field3080.fieldc.field184.field8+pet.execution.field3080.fieldc.field184.fieldc)}:null,toys:actors.filter(a=>a&&['paintcan','paintbrush'].includes(nativeFamilyRoomToyKind(a.execution.field0))).map(a=>{const s=a.execution,k=nativeFamilyRoomToyKind(s.field0);return{id:s.field3694&65535,token:tok(a),kind:k,rect:[s.field140,s.field144,s.field148,s.field14c],inArea:tok(s.field3b64)===tok(w.global66a820),parent:tok(s.field3b64),host:tok(s.field3430),held:tok(s.field3c38)===tok(w.global66a338),color:k==='paintcan'?s.field3c7c:s.field3c6c,selector:s.field399c,saveable:s.flag366a,hostCount:s.field3430.field114,hostSaved:s.field3430.flag8?savedRows(s.field3430):[],hostName:text(s.field3430.field9),onceOnly:read("Host "+text(s.field3430.field9)+"'s OnceOnly"),savedCount:read("Host "+text(s.field3430.field9)+"'s ListSize"),frame:s.field3c24?.field112};})};}"""
 
 from tests.petz.native_manual_close import request_close
 
@@ -72,8 +72,18 @@ def run(browser,origin,runtime):
    popup=page.locator('[data-native-track-popup]')
    try:popup.wait_for(state='visible',timeout=30000)
    finally:page.mouse.up(button='right')
-   assert popup.locator('[data-paint-color]').count()==14
+   assert popup.locator('[data-paint-color]').count()==18
    if color is None:page.mouse.click(15,15)
+   elif isinstance(color,str):
+    popup.get_by_role('menuitem',name='Custom Color...',exact=True).click()
+    picker=page.get_by_role('dialog',name='Custom Color',exact=True)
+    picker.get_by_label('Hex',exact=True).fill(color)
+    poll("v=>document.querySelector('.case-color-comparison code')?.textContent===v",color)
+    selected,classic=picker.locator('.case-color-comparison code').all_text_contents()
+    assert selected==color and classic!=color and len(classic)==7,(selected,classic)
+    picker.get_by_role('button',name='OK',exact=True).click()
+    picker.wait_for(state='detached')
+    color=0x1000000|int(color[1:],16)
    else:popup.locator('[data-command-id="'+str(100+color)+'"]').click()
    popup.wait_for(state='detached');wait(5)
    if color is not None:assert toy()['color']==color,state()
@@ -84,7 +94,7 @@ def run(browser,origin,runtime):
   page,errors,poll,tick=start(context,origin,runtime)
   current=native(page,AREA)
   if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
@@ -93,6 +103,8 @@ def run(browser,origin,runtime):
   assert toy('paintbrush')['parent']==toy()['host'],state()
   for color in[0,13,5]:swatch(color);assert toy('paintbrush')['color']==color,state()
   swatch();assert toy()['color']==5
+  custom='#12EEFF';swatch(custom);packed=0x1000000|int(custom[1:],16)
+  assert toy('paintbrush')['color']==packed,state()
   admit_native_case_pet(page,poll);wait(20)
   brush=toy('paintbrush');pickup('paintbrush',brush['id']);move(400,400);wait(8);assert toy('paintbrush',brush['id'])['held']
   before=state()['pet']['colors'];painted=False
@@ -125,7 +137,9 @@ def run(browser,origin,runtime):
    if checkpointed():break
    wait(5)
   assert checkpointed(),{'checkpoint':state()}
-  before_refresh=state();print(json.dumps({'stage':'paint-player-use','runtime':runtime,'result':result,'state':before_refresh}),flush=True);page.screenshot(path=str(ROOT/f'local/paint-{runtime}-use.png'))
+  before_refresh=state()
+  assert packed in before_refresh['pet']['customPaint'].values(),before_refresh
+  print(json.dumps({'stage':'paint-player-use','runtime':runtime,'result':result,'state':before_refresh}),flush=True);page.screenshot(path=str(ROOT/f'local/paint-{runtime}-use.png'))
   page.reload(wait_until='domcontentloaded');page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}");poll('()=>entryModule.applicationSession.snapshot().phase==="playing"',timeout=600);wait(20)
   if native(page,AREA)!='Family Room':
    current=native(page,AREA);travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room');wait(25)
@@ -138,6 +152,7 @@ def run(browser,origin,runtime):
   swatch(9);assert toy('paintbrush')['color']==[r for r in before_refresh['toys']if r['kind']=='paintbrush'][0]['color'],state()
   # Pets return through the Case; the saved file carries the painted appearance.
   admit_native_case_pet(page,poll);wait(10);pet=state()['pet']
+  assert pet['customPaint']==before_refresh['pet']['customPaint'],pet
   assert pet['colors']==before_refresh['pet']['colors']and pet['painted']==before_refresh['pet']['painted'],{'before':before_refresh['pet'],'restored':pet}
   result['restored']=restored;result['restoredPet']=pet;result['closed']=close_game();assert hashlib.sha256(source.read_bytes()).hexdigest()==before_source
   print(json.dumps({'stage':'paint-accepted','result':result}),flush=True)

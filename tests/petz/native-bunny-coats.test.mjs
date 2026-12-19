@@ -9,6 +9,7 @@ import {NativeRandom} from '../../web/petz/goal-selection.js';
 import {createNativeLnzParser} from '../../web/petz/native-lnz-parser.js';
 import {createNativeLnzSections} from '../../web/petz/native-lnz-sections.js';
 import {createNativeBunnyLooks,nativeBunnyAdoptionSeed} from '../../web/petz/native-bunny-looks.js';
+import {NATIVE_BREED_STARTUP_EVIDENCE,admitNativeBreedChild} from '../../web/petz/native-breed-startup-values.js';
 import {NATIVE_BUNNY_COAT_FUR,NATIVE_BUNNY_COAT_WHITE,NATIVE_BUNNY_COAT_COLORS,NATIVE_BUNNY_COAT_PURE,NATIVE_BUNNY_COAT_ADOPTION_PATTERNS,NATIVE_BUNNY_COAT_PATTERN_COLORS,NATIVE_BUNNY_COAT_PARTS,NATIVE_BUNNY_COAT_LAYOUTS,NATIVE_BUNNY_COAT_PATTERNS,NATIVE_BUNNY_COAT_AREAS,
  nativeBunnyCoatSeed,nativeBunnyCoat,isNativeBunnyCoatSeed,nativeBunnyAdoptionChoice,nativeBunnyKitWhole,nativeBunnyCoatLayout,nativeBunnyCoatText} from '../../web/petz/native-bunny-coats.js';
 
@@ -212,10 +213,11 @@ test('the looks service answers a coat code with its coat and every other seed w
 
 test('a read of bn.lnz, also as bnkit.lnz\'s include, is parsed as the coat of its seed; saved text comes first',()=>{
  const service=createNativeBunnyLooks([packet()],looks),kit='[Default Linez File]\n\\ptzfiles\\cat\\bn\\bn.lnz\n\n[Default Scales]\n65\n75\n'; // LF, as a resource read in text mode gives it
- function load(name,seed,saved=null){
+ function load(name,seed,saved=null,child=null){
   const section={field0:new Uint8Array(260),field104:0,field194:0,field108:new Int32Array(26),field198:{field0:[],field4:0,field8:0},field170:{field0:[],field4:0,field8:0},field17c:{field0:[],field4:0,field8:0,fieldc:0,field10:null,field14:-1}},random=new NativeRandom(1);
   const world={nativeBunnyLooks:service,getNativeLnzParserLocale:()=>'C',seedNativeLnzSectionRandom:n=>random.reseed(n),nextNativeLnzSectionRandom:()=>random.next(),getNativeLnzSectionTickCount:()=>170,allocateNativePetConstruction:n=>Array(n/4),freeNativePetConstruction(){},reportNativeLnzParserWarning(){},
    readNativeLnzSectionResource:(_s,target,_l,source)=>source??(text(target).toLowerCase().endsWith('bnkit.lnz')?nul(kit):nul(bnText)),parseNativeLnzSectionResource:(s,b)=>createNativeLnzParser(world).parse(s,b.slice())};
+  if(child)world.getRawMemoryLibraryHandles=()=>[child];
   service.withAdoption(()=>createNativeLnzSections(world).reload(section,nul(name),seed,{},saved));
   const ball=section.field17c.field0.slice(0,section.field17c.field4).find(e=>text(e.field0)==='[Ballz Info]');
   return{seed:section.field104,belly:numbers(text(ball.field4[2]))[0]};
@@ -223,6 +225,11 @@ test('a read of bn.lnz, also as bnkit.lnz\'s include, is parsed as the coat of i
  const black=coat('solid',C.black);
  assert.deepEqual(load('\\ptzfiles\\cat\\bn\\bn.lnz',black),{seed:black,belly:C.black});
  assert.deepEqual(load('\\ptzfiles\\cat\\bn\\bnkit.lnz',black),{seed:black,belly:C.black},'the young LnZ includes bn.lnz with the same seed');
+ const child={sha256:'ab'.repeat(32)};
+ admitNativeBreedChild(child.sha256,NATIVE_BREED_STARTUP_EVIDENCE.find(row=>row.name==='Bunny.cat').sha256);
+ const saved=nul('[Ballz Info]\r\n1, 31\r\n2, 31\r\n3, 31\r\n\r\n');
+ assert.deepEqual(load('bnkit.lnz',black,null,child),{seed:black,belly:numbers(parse(nul(bnText))['[Ballz Info]'][2])[0]},'the custom young definition inherits its own adult coat');
+ assert.deepEqual(load('bn.lnz',black,saved,child),{seed:black,belly:3});
  assert.deepEqual(load('\\ptzfiles\\cat\\bn\\bn.lnz',black,nul('[Ballz Info]\r\n1, 31\r\n2, 31\r\n3, 31\r\n\r\n')),{seed:black,belly:3},'a saved pet\'s own text');
  for(const seed of[1,5,1234])assert.equal(load('\\ptzfiles\\cat\\bn\\bn.lnz',seed).seed,seed,'a seed that is given is kept, during adoption too');
 });
@@ -230,7 +237,7 @@ test('a read of bn.lnz, also as bnkit.lnz\'s include, is parsed as the coat of i
 test('only a seed the adoption drew becomes a coat: the rule is asked where the draw is made',()=>{
  const source=name=>readFileSync(new URL(`../../web/petz/${name}`,import.meta.url),'utf8');
  assert.match(source('native-lnz-loading.js'),/if \(chosenSeed === 0\) chosenSeed = Math\.max\(1, signed\(call\("nextNativeLnzSectionRandom"\)\)\);/,'the original draw');
- assert.match(source('native-lnz-loading.js'),/if \(signed\(seed\) === 0 && nil\(text\) && world\?\.nativeBunnyLooks\?\.adoptionSeed\) chosenSeed = signed\(world\.nativeBunnyLooks\.adoptionSeed\(bytes\(name\), chosenSeed\) \| 0\);/);
- assert.equal(source('native-lnz-sections.js').includes('adoptionSeed'),false);assert.match(source('native-lnz-sections.js'),/world\?\.nativeBunnyLooks\?\.text\(next,seed\)/);
+ assert.match(source('native-lnz-loading.js'),/if \(signed\(seed\) === 0 && nil\(text\) && world\?\.nativeBunnyLooks\?\.adoptionSeed\) chosenSeed = signed\(world\.nativeBunnyLooks\.adoptionSeed\(bytes\(name\), chosenSeed, world, libraries\) \| 0\);/);
+ assert.equal(source('native-lnz-sections.js').includes('adoptionSeed'),false);
  assert.equal(/nextRandom|world\b/.test(source('native-bunny-coats.js').replace(/\/\/.*$/gm,'')),false,'the coats module takes nothing from a world: no game random value');
 });

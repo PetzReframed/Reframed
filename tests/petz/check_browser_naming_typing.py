@@ -26,6 +26,7 @@ import argparse, json, threading, time
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_rehoming import start, pick_a_pet, hold, ROSTER
 from tests.petz.check_browser_native_goto import BUTTON
@@ -51,7 +52,7 @@ def serve():
 def open_naming(page, poll, tick):
     slot, menu = pick_a_pet(page, poll, tick)
     command = next(c for c, label, off in menu if not off and label and 'Looking' not in label)
-    page.locator(f'[data-native-popup="true"] [data-command-id="{command}"]').click()
+    choose_adoption(page, command)
     until = time.monotonic() + 60
     while native(page, f"R=>R.owners.world.global66aacc.execution['field'+(0x3cf0+{slot}*16).toString(16)]===null"):
         assert time.monotonic() < until, 'no adoption pet'

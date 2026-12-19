@@ -6,7 +6,7 @@ the Adoption Center: each round goes there (the scene request a Go To row makes;
 or dog breed in both preview slots through 4ddfe0 (the call the Adoption Center's Pick A Pet command 3000+row makes),
 presses Adopt Now and answers the naming dialogs and the Petz Care Alert. With --pets N (default 20; real input except
 where noted):
-- Cheat Options lists 2..cap ("Maximum pets out (2-cap)") and saves N; the running game keeps the original two slots;
+- General Options lists 2..cap for Maximum Pets Out and saves N; the running game keeps the original two slots;
 - N pets are adopted; Save Petz, close the game (a clean native Close) and reload: the limit applies;
 - pets come out until N are out: all but the last through the WM_COMMAND a Pick A Pet row posts (pet IDs 3000..3999 to
   the main window, with the Case's selected slot +3dc0 at the ready slot, as Pick A Pet 4e3420 sets it; noted), the
@@ -18,7 +18,7 @@ where noted):
   by its handle clear of the pets, as a player does (check_browser_native_case_camera_bar's method; both recorded);
 - Go To the Kitchen and back with every pet, then Go To the Adoption Center (the pets stay out of it) and back;
 - Save Petz, close and reload: the same roster, every pet file loads and every pet comes out again;
-- Cheat Options lowers the limit to 4; after Save Petz, close and reload all adopted pets are kept (roster and files)
+- General Options lowers the limit to 4; after Save Petz, close and reload all adopted pets are kept (roster and files)
   and the Case has four slots.
 --measure 2,10,20,50,80 is a separate mode: it adopts the largest count (the server default and cap are then that count,
 at most 100). Each runtime and --fps choice (20, 40 or 60) starts from the same saved household in fresh storage.
@@ -44,7 +44,7 @@ from tests.petz.native_application_context import application_worker, native
 from tests.petz.built_pets import names as test_pet_names
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, SNAPSHOT, travel
 from tests.petz.check_browser_native_max_pets import STATE
-from tests.petz.check_browser_native_options import DIALOG, close_general, menu, open_general
+from tests.petz.check_browser_native_options import DIALOG, close_general, open_general, set_pet_limit
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 
 PLAYING = "()=>{const s=entryModule.applicationSession?.snapshot();return s?.phase==='playing'&&s.application.tick>=20;}"
@@ -363,17 +363,6 @@ class Game:
             self.check(); self.help_boxes(); self.page.wait_for_timeout(100)
         return {**reach, 'slot': empty}
 
-    def cheat_limit(self, value, cap):
-        menu(self.page, '^Cheat Options'); p = self.page.locator('[data-browser-options=cheat]'); p.wait_for(state='visible')
-        self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        select = p.get_by_label(f'Maximum Pets Out (2–{cap})', exact=True)
-        offered = select.evaluate("e=>[...e.options].map(o=>Number(o.value))"); assert offered == list(range(2, cap + 1)), offered
-        select.select_option(str(value)); p.get_by_role('button', name='Save Pet Limit', exact=True).click()
-        self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-        text = next((line for line in p.inner_text().splitlines() if line.startswith('Current game:')), None)
-        assert text and f'Next game: {value}.' in text, p.inner_text()
-        p.get_by_role('button', name='Close window', exact=True).click(); p.wait_for(state='detached'); return text
-
     def save_close_reload(self):
         save_petz(self.page); self.page.get_by_role('status').filter(has_text='saved').first.wait_for(timeout=600000)
         self.reloading = True; closed = close_game(self.page, self.poll)  # a native Close ends the worker
@@ -424,9 +413,9 @@ def check(browser, origin, runtime, pets, cap, log):
     try:
         g = Game(browser, context, origin, runtime, log)
         assert g.area() == 'Adoption Center', g.area()
-        # The deployment default (2) applies; Cheat Options offers 2..cap and keeps the choice for the next game.
+        # The deployment default (2) applies; General Options offers 2..cap and keeps the choice for the next game.
         assert g.page.evaluate("()=>entryModule.applicationSession.snapshot().petLimit") == {'current': 2, 'next': 2, 'pending': False}
-        out['limitSaved'] = g.cheat_limit(pets, cap); assert g.state()['arrows'] is None
+        out['limitSaved'] = set_pet_limit(g.page, pets, cap); assert g.state()['arrows'] is None
         breeds = g.native(BREEDS); t = time.monotonic()
         names = g.adopt(pets, breeds); out['adopted'] = {'names': len(names), 'seconds': round(time.monotonic() - t)}
         roster = sorted(g.state()['roster']); assert len(roster) == pets, roster
@@ -471,7 +460,7 @@ def check(browser, origin, runtime, pets, cap, log):
             if pet not in g.out(): g.admit(pet)
         assert sorted(g.out()) == roster; g.wait(20); out['outAgain'] = len(g.out())
         # A lower limit keeps every adopted pet.
-        out['lowered'] = g.cheat_limit(4, cap)
+        out['lowered'] = set_pet_limit(g.page, 4, cap)
         out['thirdReload'] = g.save_close_reload(); s = g.state()
         assert len(s['slots']) == 4 and sorted(s['roster']) == roster and g.page.evaluate(FILES) == files, (s, files)
         assert not g.errors, g.errors

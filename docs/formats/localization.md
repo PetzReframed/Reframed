@@ -544,7 +544,7 @@ catalog's there.
 
 ## Pet Editor refusals
 
-The Pet Editor (Tools > Editor...) refuses an edit it cannot make with a sentence that says why, and often what to do.
+The Pet Editor (Tools > Basic Petz Editor...) refuses an edit it cannot make with a sentence that says why, and often what to do.
 Each one is a `petEditor.refusal.*` catalog entry: the refusals of the LNZ text and the hex view under Advanced, of the
 definition's fields, of the ball, Linez and layout edits and gestures of the visual editor, of its way to a record in
 the text, and of the steps of its preview. A number out of range is refused in the sentence of its own field

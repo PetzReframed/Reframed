@@ -163,7 +163,7 @@ export function createNativeLnzSections(world) {
       do {
         // Port switch (native-bunny-looks.js): a BN.lnz read, also bnkit.lnz's include, gets the merged looks, or the coat
         // of a seed that is a coat code (native-bunny-coats.js); saved text comes first.
-        const source = supplied ? (world?.nativeBunnyLooks?.repairSaved?.(next,text) ?? text) : world?.nativeBunnyLooks?.text(next,seed) ?? text;
+        const source = supplied ? (world?.nativeBunnyLooks?.repairSaved?.(next,text,world,libraries) ?? text) : world?.nativeBunnyLooks?.text(next,seed,world,libraries) ?? text;
         const buffer = pointer(world?.readNativeLnzSectionResource === undefined
           ? resourceOps.read(section, next, pointer(libraries), source)
           : call("readNativeLnzSectionResource", section, next, pointer(libraries), source));

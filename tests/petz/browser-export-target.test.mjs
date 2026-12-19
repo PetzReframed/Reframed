@@ -80,10 +80,33 @@ authored('a pet written for Petz 4 is the same pet in Petz 4\'s layout: three sp
  }
 });
 
+authored('Petz 4 downloads and backups use the stock dog and cat breeds for pigs and bunnies',async()=>{
+ const cases=[
+  [TEST_PETS.boar,'Pigz','pig',1,'Dogz','dog'],
+  [TEST_PETS.doe,'Bunnyz','bunny',0,'Catz','cat'],
+ ];
+ for(const [pet,folder,ending,species,original,extension] of cases){
+  const setup={name:pet.name,breed:pet.breed,folder,ending,species};
+  const file={directory:'Adopted Petz',name:pet.name+'.pet',bytes:buildPet(setup)},before=file.bytes.slice();
+  const version=0x0acb0002,expected=buildPet({...setup,version,folder:original,ending:extension});
+  const made=exportTargetFile('petz4','petz',file);
+  assert.equal(made.name,file.name);
+  assert.deepEqual(made.bytes,expected);
+  assert.equal(identifyLocalPetFile(made.name,made.bytes).pet.kind,ending);
+  assert.equal(readSavedPetSections(made.bytes).version,version);
+  assert.deepEqual(savedPetForPetz4(buildPet({...setup,version})).bytes,expected);
+  assert.deepEqual(savedPetForPetz4(file.bytes,{force:true}).ignored,[]);
+  const zip=await exportBrowserFilesForPetz4(stores({pets:[file]}));
+  assert.deepEqual(zip.leftOut,[]);
+  assert.deepEqual((await members(zip.file)).get(file.directory+'/'+file.name),expected);
+  assert.deepEqual(file.bytes,before);
+ }
+});
+
 authored('a pet Petz 4 could not hold as it is is refused with its reason, and a damaged file is not written',()=>{
  refused(()=>savedPetForPetz4(buildPet({breed:'Pug',folder:'Dogz',ending:'dog',species:1})),'breed','Pug');
  refused(()=>savedPetForPetz4(buildPet({breed:'Egyptian Mau'})),'breed','Egyptian Mau');
- refused(()=>savedPetForPetz4(buildPet({breed:'Pig',folder:'Pigz',ending:'pig',species:1})),'breed','Pig');
+ for(const version of [0x0acb0002,0x0acb0003])refused(()=>savedPetForPetz4(buildPet({version,breed:'Other',folder:'Pigz',ending:'pig',species:1})),'breed','Other');
  refused(()=>savedPetForPetz4(buildPet({breed:'Calico',folder:'Dogz',ending:'dog',species:1})),'breed','Calico');
  refused(()=>savedPetForPetz4(buildPet({unborn:1,sire:'Honey Bear'})),'breed','Honey Bear');
  // A filled clothing slot that is not the record the game writes: the file is not rewritten.
@@ -173,7 +196,21 @@ test('each Petz 4 garment survives export in every supported slot',()=>{
  assert.deepEqual(order(fs.readdirSync(folder).filter(file=>/\.clo$/i.test(file)).map(read)),order(PETZ4_GARMENTS));
 });
 
-authored('Local Files\' Download follows the choice: Reframed and Petz 5 give the file as it is, Petz 4 a pet in its form and a song as it is, and no other kind',()=>{
+authored('File Manager exports hosted breeds under the original engine extension for Petz 5',()=>{
+ for(const [folder,name,original] of [['pigz','Hog.pig','Hog.dog'],['bunnyz','Snow.Hare.BUNNY','Snow.Hare.cat']]){
+  const file={name,bytes:enc('MZ')};
+  assert.equal(exportTargetFile('reframed',folder,file),file);
+  const made=exportTargetFile('petz5',folder,file);
+  assert.equal(made.name,original);
+  assert.equal(made.bytes,file.bytes);
+  assert.equal(file.name,name);
+  refused(()=>exportTargetFile('petz4',folder,null),'kind',folder);
+  refused(()=>exportTargetFile('petz4',folder,file),'kind',folder);
+  assert.deepEqual(exportTargetFile('petz4',folder,file,{force:true}),{...file,ignored:[{code:'kind',detail:folder}]});
+ }
+});
+
+authored('File Manager downloads follow the target format for ordinary pets and songs',()=>{
  const pet=buildPet(),file={name:FIRST+'.pet',bytes:pet},song={name:'tune.wav',bytes:enc('RIFF')};
  for(const target of ['reframed','petz5'])for(const folder of ['petz','songz','skinz','catz','palettes','area'])assert.equal(exportTargetFile(target,folder,file),file);
  const made=exportTargetFile('petz4','petz',file);assert.equal(made.name,FIRST+'.pet');assert.deepEqual(Buffer.from(made.bytes),Buffer.from(buildPet({version:0x0acb0002})));

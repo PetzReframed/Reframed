@@ -236,9 +236,9 @@ with the game picture. With both test cats imported (built through the port's
 adoption, `tests/petz/built_pets.py`), Love and Make
 pregnant (asked of the cheat service through `pair_cheat` in
 `tests/petz/native_application_context.py`, since the Cheat Options window has
-no button for them) and the window's Finish current pregnancy make the game
-take the mother
-to the Nursery and show the Certificate of Birth (dialog 188) while the
+no button for them) and **Finish Current Pregnancy** in
+[Tools > Breed... > Pregnancy](../interface/tools-menu.md#pregnancy) make the game
+take the mother to the Nursery and show the Certificate of Birth (dialog 188) while the
 picture is dark. With the certificate up (hidden for the samples only), the
 level the game last applied (global `6443bc`) must be below full brightness,
 each button pixel must be its full-brightness colour (sampled in the Family
@@ -429,9 +429,9 @@ dropped at the end of the update. `tests/petz/test_runtime_config.py` checks the
   slot `Shirt`), clicks it off and drops it on the shelves. Escape in the
   field and in the list empties both, gives the focus back to the game and
   leaves the shown cells, column, rows and rectangles identical to those
-  before the first query, with the strip still shown. Cheat Options > Rooms >
-  Time of day > Always night: after the fade (the strip's brightness level
-  passes through every level from 8 to 0 and back) the strip has no shade
+  before the first query, with the strip still shown. Selecting **Scene > Day-Night Effects >
+  Always Night** fades the strip through every brightness level from 8 to 0 and back.
+  After the fade the strip has no shade
   filter, keeps the opening's edges, and its colours again equal the canvas
   pixels, which are other than the day's (the post's wood is `rgb(138, 73,
   47)` by day and `rgb(123, 64, 51)` at night); Always day brings the day
@@ -556,7 +556,7 @@ inside it. General Options, a native dialog, is centred on the 1024 by 768
 workspace instead: the dialog and its browser settings group together within
 2 pixels of its centre, and the dialog's untransformed window box still
 centred by `DS_CENTER` (within 1 pixel). Every window with a Help button
-(Keybind, Behavior and Cheat Options, Tools > Breed... and Tools > Editor...)
+(Keybind, Behavior and Cheat Options, Tools > Breed... and Tools > Basic Petz Editor...)
 must have it on a row the window already has: last in the footer after Cancel
 (and OK) with the footer's 6-pixel gaps, or at the right end of the Refresh row
 with Refresh at its left; every button of that row 23 pixels high, at least 75

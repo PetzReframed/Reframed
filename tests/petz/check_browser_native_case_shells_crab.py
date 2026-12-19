@@ -9,7 +9,7 @@ now refuses the crab as the Case refuses its other non-caseable toys; the four e
 Real input on the production page, empty roster, isolated storage. Two documented Beach
 test hooks (petz/testing/rooms-general.md, "Scene module travel") make InitTempAlpo's draws deterministic:
 acceptNativeBeachCrabDraw (the 30% crab draw is still made) and forceNativeBeachThemedToy
-(its third toy is a White Shell). Cheat Options "Unlock supported toys" gives the other
+(its third toy is a White Shell). Toy Case "Unlock supported toys" gives the other
 shells' rows. One native write, standing in for a save made before the fix: the Hermit
 Crab's catalog row is appended to the Case list (addLoadInfo, as the cheat used to). Then:
 - the crab on the sand is dropped on the open Case and stays on the Beach;
@@ -26,7 +26,7 @@ from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_cleanup import confirm_cleanup
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -187,7 +187,7 @@ def run(browser, origin, runtime):
         assert s['case']['rows'] == rows0 + ['White Shell.toy'], s['case']['rows']
         progress('white-shell-in')
 
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
+        panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()

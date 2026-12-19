@@ -4,10 +4,10 @@ Empty roster, public Unlock supported toys and real pointer input only. The
 checkpoint must capture the actual nested graph after placement; no native
 actor, parent, RNG or timing mutation. A missed bounded drop is a setup failure.
 """
-from tests.petz.check_browser_native_options import unlock_supported_toys
+from tests.petz.check_browser_native_options import open_toy_case,unlock_supported_toys
 from tests.petz.check_browser_native_south_seas_contained_theme import (
  argparse,hashlib,json,threading,Path,sync_playwright,load_project_assets,
- handler_for,PetzHTTPServer,native,application_worker,start,menu,AREA,BUTTON,
+ handler_for,PetzHTTPServer,native,application_worker,start,AREA,BUTTON,
  travel,CASE,VIEW,CASE_ROW,centre,NAV,close_game,FIELDS,saved_rows,ROOT)
 from tests.petz.check_browser_native_family_mode_upgrade import observed_loader,verify_restore
 from tests.petz.check_browser_native_room_daynight import observe_checkpoint_source
@@ -57,7 +57,7 @@ def run(browser,origin,runtime,out,sources):
         assert first['stack']=={'frames':0,'bytes':0}
         sponge=first['theme'];assert sponge['saveable'] and sponge['baskable'] and sponge['grabbable']
         before=page.evaluate("localStorage.getItem('petz-native.application.v1:world-checkpoint.v1')")
-        menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+        panel=open_toy_case(page)
         ready="()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(ready);unlock_supported_toys(panel);poll(ready)
         assert panel.locator('[role=alert]').inner_text()=='';panel.get_by_role('button',name='Close window',exact=True).click()

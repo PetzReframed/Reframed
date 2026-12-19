@@ -18,6 +18,12 @@ import { createNativeResourceLibrary } from './native-resource-library.js';
 const SIZE=0x430, nil=value=>value===null||value===0;
 const fail=name=>{throw new Error(`Native breed LoadInfo requires ${name}.`);};
 const rowsCache=new WeakMap(),infoCache=new WeakMap();
+// A custom item has its own catalog and save identity. Keep selector behavior
+// and the internal filmstrip and clothing names from the verified template.
+const itemAliases=new WeakMap();
+export function registerNativeItemAlias(module,template,id,name){
+  itemAliases.set(module,{template,id,name});
+}
 function backing(value){const result=value instanceof Uint8Array?value:value?.backing;if(!(result instanceof Uint8Array))fail('byte backing');return result;}
 function ansi(value){
   if(typeof value==='string'){
@@ -129,7 +135,13 @@ export function createNativeBreedLoadInfo(world,explicitHeap=null,adaptRecordId=
       info.field0=data.getInt16(0x44,true);
       // Explicit compatibility callers adapt a descriptor ID before the native
       // duplicate check. The default original parser and source bytes are unchanged.
-      if(adaptRecordId!==null)info.field0=adaptRecordId(module,0,resource.subarray(4,36),info.field0);
+      const alias=type===2&&itemAliases.get(module);
+      if(adaptRecordId!==null)info.field0=adaptRecordId(alias?.template??module,0,resource.subarray(4,36),info.field0);
+      if(alias){
+        if(count!==1)return done(false);
+        info.field0=alias.id;
+        strcpy(info.field2,alias.name);strcpy(info.field102,alias.name);strcpy(info.field330,alias.name);
+      }
       const pathname=string(ansi(path)),slash=pathname.lastIndexOf('\\');
       let basename=slash>=0&&slash+1<pathname.length?pathname.slice(slash+1):pathname;
       const dot=basename.lastIndexOf('.');if(dot>=0)basename=basename.slice(0,dot);

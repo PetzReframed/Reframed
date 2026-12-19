@@ -609,6 +609,9 @@ export function createBrowserFrameDisplay(view,{interpolation='pose',gpuDrawing=
   },
   frames:()=>frames,
   drawing:()=>gpu?.state()??null,
+  // A hidden page can receive worker frames while animation callbacks are suspended.
+  // Borrow the latest image synchronously. The presenter still owns and closes it.
+  frameSource:visible=>submitted.get(visible)??visible,
   unshown:()=>pending.size+submitted.size+snapshots.size>0,
   afterPresent(fn){if(disposed)return;waiters.push(fn);schedule();},
   overlay(backing,record){if(disposed)return;if(producer?.interpolating()){producer.overlay(backing,record);return;}overlays.push({backing,record});schedule();},

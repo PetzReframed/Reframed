@@ -22,7 +22,7 @@ import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeClippedCircle} from './native-clipped-circle.js';
 import {createNativeRotatedCircle} from './native-rotated-circle.js';
 import {createNativeHighlightCircle} from './native-highlight-circle.js';
-import {transparentNativeColor,drawNativeBgrEdge,fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt,nativeColorTableByte} from './native-palette-spans.js';
+import {selectNativePartPalette,transparentNativeColor,drawNativeBgrEdge,fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt,nativeColorTableByte} from './native-palette-spans.js';
 import {spanInt,spanByte,spanSetInt,spanSetByte,spanPointer} from './native-draw-spans.js';
 import {nativeSignedRound} from './color-state.js';
 
@@ -226,7 +226,7 @@ export function drawNativeBallzKernelLoop(K,h){
  let effect=false,headStarted=false,headCount=0;
  for(let position=0;position<total;position++){
   const index=zOrder(K)[position];let model=zModel(K);
-  if(parts)world.global662cd8=parts.balls[index]??parts.base;
+  if(parts)selectNativePartPalette(world,parts,parts.balls[index]);
   const category=I(K,C,model,0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
   if(head){headCount++;
    if(!headStarted){headStarted=true;const r=P(K,C,P(K,C,state,0xe4),0x18);if(!(r===null||r===0))invoke(actor,r,0x70,destination,1);}
@@ -272,9 +272,9 @@ function lines(K,h,index){
   if(S.data.getUint8(0x94+id))continue;
   if(B(K,C,model,row+0x24)&&(!zByte(K,C,0x9014+I(K,C,model,row))||!zByte(K,C,0x9014+I(K,C,model,row+4))))continue;
   const parts=world.nativePetPalettes?.parts;
-  if(parts)world.global662cd8=parts.lines[id]??parts.base;
+  if(parts)selectNativePartPalette(world,parts,parts.lines[id]);
   line(K,h,id);
-  if(parts)world.global662cd8=parts.balls[index]??parts.base;
+  if(parts)selectNativePartPalette(world,parts,parts.balls[index]);
   if(S.life.freed)S.access();S.data.setUint8(0x94+id,1);
  }
 }

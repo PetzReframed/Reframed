@@ -14,6 +14,8 @@ You hear each change at once. Click OK or the X in the title bar, or press Esc, 
 
 Gameplay comes first. Its first control, Room set, starts at Petz 4. Select Petz 5 and close the window to switch to its rooms. In Gameplay, tick Draw name tags on petz to show each pet’s name above its head. Mouse Holes Closed is in the Scene menu, which this page tells about below.
 
+**Maximum Pets Out** sets how many pets you can bring out together. Choose a number and click **OK**. Save your pets and restart the game for the limit to take effect. A lower limit keeps all your adopted pets.
+
 In Gameplay, use the Game Speed slider to pause or choose a speed from 0.5× to 3× in half steps. Close General Options to start playing at that speed, or choose Cancel to discard the change. Each new game session starts at 1× (Normal).
 
 Under Backups, you can turn automatic saving for active pets on or off, choose how often they are saved and set backup reminders. Presentation FPS is under Display.
@@ -29,6 +31,10 @@ Gameplay also has Parents and babies in every room. A pet with babies can normal
 Under Gameplay, tick **Widescreen playrooms** for extra space in restored Petz 4 rooms and in the Nursery. The other Petz 5 rooms keep their original size for now. Some restored rooms can show night or overcast artwork. If artwork for the current room and lighting is unavailable, the game shows the original room view. Clear the option to use that view throughout. This setting starts on in the desktop app and desktop browsers and off on mobile devices. The game remembers your choice.
 
 Note: Start Petz 5 when Windows Starts cannot be used in the browser.
+
+## Toy Case buttons
+
+Right-click the Toy Case to hide its Search button or Menu Bar button. Right-click the Case again and clear a checkmark to bring a button back. Hiding Search clears the search box. You can still press **M** to show or hide the menu bar.
 
 ## The Scene menu
 

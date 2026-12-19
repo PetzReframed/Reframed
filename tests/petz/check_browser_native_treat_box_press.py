@@ -1,6 +1,6 @@
 """Real-click treat press on the Olive Treat Dish, Popcorn and Cotton Candy Treat Boxes.
 
-Disclosed setup: Cheat Options "Unlock supported toys", then public Case Search for each box, a
+Disclosed setup: Toy Case "Unlock supported toys", then public Case Search for each box, a
 real press on its Case cell, a drag to the floor and a release. No pets.
 For each box a real left press in the middle of the visible treats must take a treat (the
 cursor holds a Sprite_Trea), and a press on the lower body must pick up the box itself.
@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.native_application_context import native, application_worker
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, BUTTON, SNAPSHOT, travel
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_held_toy_position import STATE as VIEW
@@ -56,7 +56,7 @@ def run(browser, origin, runtime, out, measure, names):
         if current != 'Family Room':
             adoption = current == 'Adoption Center'
             travel(page, poll, tick, 'global66aacc' if adoption else 'global66ab54', 0x3c90 if adoption else 0x3ca4, 'Family Room'); wait(25)
-        menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible')
+        panel = open_toy_case(page)
         busy = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
         poll(busy); unlock_supported_toys(panel); poll(busy)
         assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click()

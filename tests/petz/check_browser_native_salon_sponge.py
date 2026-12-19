@@ -14,7 +14,7 @@ from server.shared.server import handler_for, PetzHTTPServer
 from tests.petz.check_browser_native_salon_towel import STATE as TOWEL_STATE
 from tests.petz.check_browser_native_room_inventory import STATE as ROOM_STATE
 from tests.petz.native_checkpoint_options import checkpoint_option
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import start, open_toy_case, unlock_supported_toys
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.check_browser_native_garden import CASE_ROW, centre
 from tests.petz.check_browser_native_flower_seeds import NAV
@@ -108,7 +108,7 @@ def run(browser,origin,runtime,out,role='maleCat'):
    popup=page.locator('[data-native-track-popup]')
    try:popup.wait_for(state='visible',timeout=30000)
    finally:page.mouse.up(button='right')
-   assert popup.locator('[data-paint-color]').count()==14
+   assert popup.locator('[data-paint-color]').count()==18
    if color is None:page.mouse.click(15,15)
    else:popup.locator('[data-command-id="'+str(100+color)+'"]').click()
    popup.wait_for(state='detached');wait(5)
@@ -121,7 +121,7 @@ def run(browser,origin,runtime,out,role='maleCat'):
   descriptor=native(page,ROSTER,pet_name);pet_id=descriptor['id'];result['descriptor']=descriptor
   current=native(page,AREA)
   if current!='Family Room':travel(page,poll,tick,'global66aacc'if current=='Adoption Center'else'global66ab54',0x3c90 if current=='Adoption Center'else 0x3ca4,'Family Room')
-  menu(page,'^Cheat Options');panel=page.locator('[data-browser-options="cheat"]');panel.wait_for(state='visible')
+  panel=open_toy_case(page)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
   unlock_supported_toys(panel)
   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")

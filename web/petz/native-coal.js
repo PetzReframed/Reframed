@@ -14,6 +14,7 @@ import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
 import {createNativeFilmstripColorRemap} from './native-filmstrip-color-remap.js';
 import {NATIVE_TOY_COLOR_COUNT} from './native-toy-color-menu.js';
+import {isCustomToyColor} from './toy-paint-color.js';
 
 // Coal Bag.toy selector1, Sprite_Coal_X1. Its three sizes are module-specific
 // animation variants. Decoration persistence is sequential, unlike Carrot's
@@ -24,7 +25,7 @@ const CURRENT='Coal IDCurrent Key',TOTAL='Coal IDTotal Key',nil=p=>p===null||p==
 // Port addition: color does not occupy the original module's native fields.
 const colors=new WeakMap(),colorKey=actor=>nativeRuntimeMemoryFor(actor)?.owner(actor)??actor;
 export const nativeCoalColor=actor=>colors.get(colorKey(actor))??2;
-export function rememberNativeCoalColor(actor,color){if(!Number.isInteger(color)||color<0||color>=NATIVE_TOY_COLOR_COUNT)throw Error('Native Coal requires a valid color.');colors.set(colorKey(actor),color);return color;}
+export function rememberNativeCoalColor(actor,color){if(!isCustomToyColor(color)&&(!Number.isInteger(color)||color<0||color>=NATIVE_TOY_COLOR_COUNT))throw Error('Native Coal requires a valid color.');colors.set(colorKey(actor),color);return color;}
 export function createNativeCoal(world,invokeVirtual){
  const fail=name=>{throw Error(`Native Coal requires ${name}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const result=world[name].call(world,...args);if(result?.then)fail(`synchronous ${name}`);return result;};
@@ -36,7 +37,7 @@ export function createNativeCoal(world,invokeVirtual){
  const random=fn=>{const n=fn.call(world);if(!Number.isInteger(n)||n<0||n>32767)fail('MSVCRT rand');return n>>2;};
  function scratch(actor,size,body){const heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeCoalStackBytes',actor,size);if(!(bytes instanceof Uint8Array)||bytes.length!==size)fail(`${size} automatic bytes`);const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw);try{const result=body(heap,raw,views);heap.releaseStackStorage(raw);return result;}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}}
  function tail(actor){const s=actor.execution;s.flag365e=1;s.flag3661=1;s.flag3662=1;s.flag366a=0;s.flag3669=1;return actor;}
- function setColor(actor,color){const previous=nativeCoalColor(actor);rememberNativeCoalColor(actor,color);if(color!==2||previous!==2){createNativeFilmstripColorRemap(world).isolatedRemap(actor.execution.field3c24,30,10+color*10,10);virtual(actor,0x4c,1);}return color;}
+ function setColor(actor,color){const previous=nativeCoalColor(actor);rememberNativeCoalColor(actor,color);if(color!==2||previous!==2){createNativeFilmstripColorRemap(world).toyColor(actor.execution.field3c24,30,color);virtual(actor,0x4c,1);}return color;}
  function resources(actor){const rand=world.nextRandom;if(typeof rand!=='function')fail('nextRandom');actor.execution.field3c68=random(rand)%3;const resources=createNativeSpriteTreatBox(world);resources.filmstrip(actor,'field3c24','\\Art\\Sprites\\Toyz\\BagC_X1\\Coal_X1.spr');resources.banner(actor,'\\Art\\Sprites\\Toyz\\BagC_X1\\BEvent_Coal_X1.txt');}
  function properties(actor,first){return scratch(actor,0x410,(h,raw,v)=>{
   const s=actor.execution,point=virtual(actor,0x34,v.record(8,8)),x=point.field0|0,y=point.field4|0;

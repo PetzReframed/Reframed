@@ -47,6 +47,7 @@ sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import adoption_rows, choose_adoption
 from tests.petz.check_browser_local_files import Game
 from tests.petz.check_browser_local_files_playscenes import MOVE
 from tests.petz.check_browser_native_goto import AREA, ROWS, travel, press
@@ -235,7 +236,7 @@ def run(browser, origin, runtime, out, fixtures):
         rows = shown()
         assert len(rows) > 100 and all(r['ticked'] == 'true' and r['status'] == 'original' for r in rows.values()) and g.geometry() == shape and g.lines()['heights'] == before_heights(g), len(rows)
         note = panel.locator('[data-local-files-note]').inner_text()
-        assert 'cannot be added yet' in note and 'take it off the shelves' in note, note
+        assert '.toy files' in note and 'hide it from the shelves' in note, note
         said = box('Tulip Seeds.toy')
         assert "Tulip Seeds.toy is off: the Case no longer offers it. Nothing is deleted." in said[0] and said[1] is None, said
         out_now = box('Music Box.toy', 'space')
@@ -370,11 +371,11 @@ def run(browser, origin, runtime, out, fixtures):
                     break
                 except AssertionError:
                     g.wait(20)
-            rows = page.evaluate("()=>[...document.querySelectorAll('[data-native-popup=true] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent.trim(),e.disabled])")
+            rows = adoption_rows(page, with_disabled=True)
             if choose is None:
                 page.keyboard.press('Escape')
             else:
-                page.locator(f'[data-native-popup="true"] [data-command-id="{choose}"]').click()
+                choose_adoption(page, choose)
             poll("()=>document.querySelector('[data-native-popup=true]')===null")
             g.wait(6)
             return rows
@@ -505,7 +506,7 @@ def run(browser, origin, runtime, out, fixtures):
         g.base('pigz')
         assert [(n, r['ticked'], r['cells'][3]) for n, r in shown().items()] == [('Pig.pig', 'false', 'Game file')] and g.geometry() == shape, shown()
         said = box('Pig.pig')
-        assert 'Pigs are adoptable from the next reload.' in said[0] and page.evaluate(PIGS_KEYS) == ['true', None] and shown()['Pig.pig']['cells'][3] == 'Game file (after reload)', (said, shown())
+        assert 'Pigs are adoptable.' in said[0] and page.evaluate(PIGS_KEYS) == ['true', None] and shown()['Pig.pig']['cells'][3] == 'Game file', (said, shown())
         g.base('bunnyz')
         assert [(n, r['ticked'], r['cells'][3]) for n, r in shown().items()] == [('Bunny.bunny', 'false', 'Game file')], shown()
         g.close()
@@ -519,10 +520,10 @@ def run(browser, origin, runtime, out, fixtures):
         g.open()
         g.base('pigz')
         said = box('Pig.pig', 'space')
-        assert 'Pigs are no longer adoptable from the next reload.' in said[0], said
+        assert 'Pigs are no longer adoptable.' in said[0], said
         g.base('bunnyz')
         said = box('Bunny.bunny')
-        assert 'Bunnies are adoptable from the next reload.' in said[0] and page.evaluate(PIGS_KEYS) == ['false', 'true'], said
+        assert 'Bunnies are adoptable.' in said[0] and page.evaluate(PIGS_KEYS) == ['false', 'true'], said
         g.close()
         restart_saved()
         g.wait(20)

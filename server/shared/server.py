@@ -21,7 +21,7 @@ from server.shared.browser_i18n import browser_i18n_module
 from server.shared.crash_reports import CrashReportStore, ReportRejected, load_crash_report_config, report_build_id, validate_crash_report_json, warn_crash_report_storage
 from server.petz.rehoming import RehomingRejected, RehomingStore, load_breeds, load_rehoming_config
 from server.petz.mods import load_mods_config
-from server.shared.public_url import load_public_url, with_public_url
+from server.shared.public_url import load_public_url, load_update_feed_url, with_public_url
 from server.shared.game_chooser import PETZ_PAGE, PETZ_REDIRECTS, retired_petz_mode, GAMES_PAGE, ODDBALLZ_BUNDLE, ODDBALLZ_PAGE, load_game_chooser, load_oddballz_max_creatures
 from server.shared.changelog import GAME_ROUTES
 from server.petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
@@ -380,8 +380,13 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     else:
         runtime_config.pop('mods', None)
     mods_connect = "connect-src 'self' " + ' '.join(mods_config.connect_sources()) + '; ' if mods_config.connect_sources() else ''
-    # The site's public address for the entry page's link-preview tags (PETZ_PUBLIC_URL, server/shared/public_url.py); '' is none.
+    # The feed needs the canonical address in the entry page link preview.
     public_url = load_public_url() if public_url is None else public_url
+    feed_url = load_update_feed_url() if public_url else ''
+    if feed_url:
+        runtime_config['updateFeedUrl'] = feed_url
+    else:
+        runtime_config.pop('updateFeedUrl', None)
     # The game chooser (off by default): on, its pages are served and the game is told (its Welcome page's Games button).
     chooser = load_game_chooser() if game_chooser is None else game_chooser
     # The most Oddballz creatures out at once (ODDBALLZ_MAX_CREATURES): read and checked at every start, and told
@@ -530,10 +535,13 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             # Only the optional voice engine's own worker scripts also get
             # 'unsafe-eval', which the engine's Emscripten bindings need.
             voice_worker = self.is_voice_worker_response()
+            feed_frame = (f"frame-src 'self' {feed_url}; "
+                          if feed_url and status in (200, 304) and urlsplit(self.path).path == PETZ_PAGE else '')
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; img-src 'self' blob:; " + ("connect-src 'self' http: https:; "
                              if status in (200, 304) and self.is_rehome_network_worker_response() else mods_connect)
                              + ("script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; " if voice_worker else "script-src 'self' 'wasm-unsafe-eval'; ")
+                             + feed_frame
                              + "style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
             # Only this origin may ask for the microphone (voice commands, off by default).
             self.send_header("Permissions-Policy", "microphone=(self)")
