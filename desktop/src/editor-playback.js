@@ -17,6 +17,7 @@ export function playClip(clip,position,pen,signal,fail,page=globalThis){
   try{
    const image=clip.draw(frame);
    position.frame=frame;
+   position.globalFrame=clip.firstGlobalFrame+frame;
    pen.place(position,image);
   }catch(error){stop();throw error;}
  }

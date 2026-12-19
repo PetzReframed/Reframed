@@ -471,5 +471,5 @@ test("pet_poses pages through the species animation directory and retains group 
   const page = await call("pet_poses", { assetId, limit: 1 });
   assert.equal(page.nextOffset, 1);
   assert.deepEqual(await call("pet_poses", { assetId, offset: page.nextOffset, limit: 1 }),
-    { total: 2, poses: [{ animation: 1, frames: 2 }] });
+    { total: 2, poses: [{ animation: 1, frames: 2, firstGlobalFrame: 1 }] });
 });

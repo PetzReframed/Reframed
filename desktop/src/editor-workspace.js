@@ -2,6 +2,7 @@ import {createAssetTools,inspectAsset,renderAsset,changedResources,reopenLegacyA
 import {createTraitTools} from './editor-traits.js';
 import {createOutfitTools} from './editor-outfit.js';
 import {createPetTools} from './editor-pets.js';
+import {checkPose,poseFields} from './editor-pose.js';
 import {playClip} from './editor-playback.js';
 import {legacyOriginal,openLegacyItem,verifyLegacyTemplate} from './editor-legacy.js';
 import {checkLocalFile,editorFileCategory,localFileFolder,localFileName,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS} from '../../web/petz/browser-local-files-types.js';
@@ -31,7 +32,7 @@ const itemSelector={assetId,kind:{type:'string',enum:['toy','clothes']},template
 const adjectives={type:'object',minProperties:1,additionalProperties:false,
  properties:Object.fromEntries(Object.keys(itemAdjectiveFields).map(key=>[key,integer(...itemAdjectiveRange(key))]))};
 const draftFolders=['breeds',...LOCAL_FILE_FOLDERS.filter(f=>f.accepts||f.editorKind).map(f=>f.id)];
-const petPlacement={assetId,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),
+const petPlacement={assetId,...poseFields,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),
  animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),
  paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)};
 const penTools=[
@@ -47,7 +48,7 @@ const penTools=[
  tool('pen_stage','Preview a pet as a child (juvenile), adult or at its saved age (saved). Keeps the pose, rotation and clip playback. Ends a live trial and returns the new Test Pen position and PNG. The draft is unchanged.',{
   assetId,stage:{type:'string',enum:['juvenile','adult','saved']}
  },['assetId','stage']),
- tool('pen_play','Play any nonempty numbered clip from pet_poses in the Test Pen at 15 fps. Starts on frame 0 and loops by default. Choose speed 0 to hold a frame, 0.5, 1 or 2 to play. Set loop false to stop on the last frame. Returns the first PNG and playback position. Use pen_view for current frames and pen_end to stop. Use pet_measure to check actual game dimensions.',{
+ tool('pen_play','Play any nonempty numbered clip from pet_poses in the Test Pen at 15 fps. Starts on frame 0 and loops by default. Choose speed 0 to hold a frame, 0.5, 1 or 2 to play. Set loop false to stop on the last frame. Returns the first PNG and playback position. Pass pose for native body and head turns in 1/256 turns, gaze and separate eyelids. Use pen_view for current frames and pen_end to stop. Use pet_measure to check actual game dimensions.',{
   ...petPlacement,speed:{type:'number',enum:[0,0.5,1,2]},loop:{type:'boolean'}
  },['assetId','animation']),
  tool('pen_run','Pass a toy draft as assetId to play with it alone and get a PNG from the game renderer. Or pass a pet draft as assetId and optionally a toy marked liveTrial. Use toyId for an edited draft or toyTemplateId to try a stock toy with a palette. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. In itemPalettes use a selected toy or worn clothing templateId. Pass paletteId for the item and optionally addballzId for its extra balls. Each takes a palette draft ID or "original". Omitted extra balls follow the item. Use hexOptions to try transparency, textured irises and pet palette swaps. Explicit false overrides automatic choices. These settings apply only to the trial. Use pen_watch to view the trial and pen_end to remove the live drafts.',{
@@ -393,6 +394,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   const play=mode==='pen_play',switching=mode==='pen_stage';
   const asset=get(args.assetId,play||switching?'pet':undefined);
   if(play&&args.loop!==undefined&&typeof args.loop!=='boolean')throw Error('Expected a boolean for loop.');
+  if(asset.kind!=='pet'&&Object.keys(poseFields).some(key=>key in args))throw Error('Select a pet for pose controls.');
   const current=++revision;
   if(asset.kind==='sound'||asset.kind==='music')throw Error('Select this sound pack in the workbench and press Play.');
   await trial.stop();
@@ -402,6 +404,8 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(!previous&&positions.size>=12)throw Error('Clear space in the pen first.');
   const options={...centeredPet,size:asset.kind==='pet'?centeredPet.size:asset.kind==='toy'?72:148,...previous,...args};
   if(switching&&args.stage==='saved')delete options.stage;
+  // A new native turn replaces the previous camera drag. Supplied degree offsets still apply.
+  if(args.pose?.actorRotation)for(const axis of ['yaw','pitch','roll'])options[axis]=args[axis]??0;
   if(asset.kind==='pet'&&!switching){
    delete options.playing;
    delete options.loop;
@@ -421,7 +425,8 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   const palette=paletteId===undefined?undefined:get(paletteId,'palette');
   const texture=textureId===undefined?undefined:get(textureId,'texture');
   const pose={width:size,height:size,nativeView:options.x===centeredPet.x&&options.y===centeredPet.y&&size===centeredPet.size,
-   stage:options.stage,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll};
+   stage:options.stage,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll,
+   pose:options.pose,depthOrder:options.depthOrder,shading:options.shading,globalFrame:args.globalFrame};
   if(play||switching&&previous?.playing!==undefined){
    const clip=await pet.prepareClip(asset,pose);
    if(current!==revision||signal.aborted){clip.dispose();throw Error('Playback was cancelled.');}
@@ -429,6 +434,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(switching){
     playback?.sync();
     options.frame=previous.frame;
+    options.globalFrame=clip.firstGlobalFrame+options.frame;
     options.playing=previous.playing;
    }else{
     options.loop=args.loop??true;
@@ -452,6 +458,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   get(args.assetId);
   if(current!==revision)return;
   stopPlayback(args.assetId);
+  if(asset.kind==='pet')options.globalFrame=image.globalFrame;
   pen.place(options,image);
   positions.set(args.assetId,{...options,frames:image.frames,source:image.source,swatches:image.swatches?.filter(entry=>entry.changed)});
   change('placed',args.assetId);
@@ -469,6 +476,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(prop.type==='integer'&&(!Number.isSafeInteger(value)||value<prop.minimum||value>prop.maximum))throw Error('Out of range: '+key);
    if(prop.type==='string'&&typeof value!=='string')throw Error('Expected text for '+key+'.');
   }
+  if(definition.properties.pose)checkPose(args);
   if(name==='editor_target')return {content:[text(profile(target))]};
   if(name==='pen_end'){playback?.sync();stopPlayback();}
   if(['pen_end','pen_clear','discard_draft','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses','pet_measure'].includes(name)||name==='pet_scale'&&args.height!==undefined){

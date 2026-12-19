@@ -44,6 +44,25 @@ test('the client can test and request installation without writing a file',async
  await assert.rejects(call('request_install',{assetId}),/existing/);
 });
 
+test('pet render tools accept native angles, independent eyelids and gaze, and reject malformed poses',async()=>{
+ const {workspace,call}=fixture();
+ const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ const pose={actorRotation:{yaw:-58,pitch:0,roll:-7,tilt:0},headRotation:[50,0,0],gaze:{mode:2},
+  eyelids:{leftClosure:45,rightClosure:45,leftSlant:40,rightSlant:40}};
+ const request={assetId,animation:143,frame:6,globalFrame:4730,angleUnits:'1/256 turn',pose,depthOrder:true,shading:true};
+ for(const name of ['pen_play','pen_place','pet_measure','pet_views','pet_portrait','pet_scale']){
+  const extra=name==='pet_portrait'?{regenerate:true}:name==='pet_scale'?{height:150}:{};
+  await assert.rejects(call(name,{...request,...extra}),/Start Petz/);
+ }
+ for(const invalid of [{headRotation:[1,2]},{headRotation:[129,0,0]},{actorRotation:{...pose.actorRotation,tilt:-129}},
+  {gaze:{mode:1,x:25}},{gaze:{mode:9}},{eyelids:{...pose.eyelids,rightClosure:101}},{extra:0}]){
+  await assert.rejects(call('pen_play',{...request,pose:invalid}),/pose|gaze/i);
+ }
+ for(const invalid of [{angleUnits:'degrees'},{depthOrder:1},{shading:'yes'},{globalFrame:-1}]){
+  await assert.rejects(call('pen_place',{...request,...invalid}),/angleUnits|depthOrder|shading|globalFrame/);
+ }
+});
+
 test('the preview stage is available for every game and only accepts pet drafts',async()=>{
  const {workspace,call,layers}=fixture();
  const {assetId}=await call(...create);

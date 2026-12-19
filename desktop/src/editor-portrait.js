@@ -1,7 +1,10 @@
 import {readLocalSavedPet,savedPetPortraitDib} from '../../web/petz/browser-rehoming-pet-file.js';
+import {poseFields} from './editor-pose.js';
 
 const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
+
 const options={
+ ...poseFields,
  assetId:{type:'string',pattern:'^draft-[0-9]+$'},stage:{type:'string',enum:['adult','juvenile']},
  frame:integer(0,65535),animation:integer(0,65535),pitch:integer(-360,360),roll:integer(-360,360),
  eyeClosure:integer(0,100),paletteId:{type:'string'},textureId:{type:'string'},textureIndex:integer(0,255)
@@ -63,11 +66,11 @@ export async function petPictures(tool,args,{get,stage},pet,signal){
  }
  let result,images=[];
  if(tool==='pet_measure'){
-  const {width,height,data:rgba}=await pet.measurePet(asset,{eyeClosure:0,...pose,palette,texture});
+  const {width,height,data:rgba,globalFrame}=await pet.measurePet(asset,{eyeClosure:0,...pose,palette,texture});
   signal.throwIfAborted();
   get(assetId);
   images=[png({width,height,rgba})];
-  result={assetId,width,height,animation:pose.animation??0,frame:pose.frame??0};
+  result={assetId,width,height,animation:pose.animation??0,frame:pose.frame??0,globalFrame};
  }else if(tool==='pet_portrait'){
   const copy=regenerate?portraitDraft(asset,(await render(108,80,pose.yaw)).rgba):asset;
   images=[png(portraitPixels(copy))];

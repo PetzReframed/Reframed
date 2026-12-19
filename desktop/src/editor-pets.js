@@ -49,7 +49,7 @@ const tools = [
       sex: { type: "string", enum: BROWSER_PET_EDITOR_SEXES }, age: integer(minAge, maxAge) }, ["name", "sex", "age"]) },
   { name: "pet_inspect", description: "Read one stage (default adult). Use anatomy for named groups of base ball IDs or colors for all coat pigments. Inspect balls, addBalls, moves, projections, whiskers, paint and lines in pages. total is the next ball ID. counts gives section lengths. eyes identifies iris edges and pupils. eyelids shows the definition, optional saved override and actual blink color.",
     inputSchema: object({ assetId, stage, section: { type: "string", enum: sections }, offset: integer(0, 65535), limit: integer(1, 128) }, ["assetId"]) },
-  { name: "pet_poses", description: "List every numbered Basic Petz Editor clip for this pet. Pass nextOffset as offset for more clips. Skip empty groups. Use pen_play for playback or choose frame 0 through frames-1 in pen_place, pet_measure, pet_views or pet_portrait.",
+  { name: "pet_poses", description: "List every numbered Basic Petz Editor clip for this pet. Pass nextOffset as offset for more clips. firstGlobalFrame is the species frame number at frame 0. Skip empty groups. Use pen_play for playback or choose frame 0 through frames-1 in pen_place, pet_measure, pet_views or pet_portrait.",
     inputSchema: object({ assetId, offset: integer(0, 65535), limit: integer(1, 128) }, ["assetId"]) },
   { name: "pet_edit", description: "Stage a separate copy. Use appearance for full coat swaps including blinks, irises, attachments and markings. Individual changes and eyelids apply last. Inspect both stages first. Use pet_portrait to refresh the saved picture.",
     inputSchema: object({ assetId, name, changes, eyelids: eyelidSchema, appearance: appearanceSchema }, ["assetId"]) },
@@ -421,10 +421,10 @@ export function createPetTools(context) {
     const answer = await provider.preview({ breed: breed.id, module: false, resources: [{ type: "BHD", name }] });
     const bytes = answer?.resources?.[0]?.bytes?.[1];
     if (!bytes) throw new Error("No animation directory for this species.");
-    const { groups } = decodeRawFrameDirectory(bytes);
+    const { groups, groupEnds } = decodeRawFrameDirectory(bytes);
     return { total: groups.length, ...(offset + limit < groups.length ? { nextOffset: offset + limit } : {}),
       poses: groups.slice(offset, offset + limit)
-      .map((group, i) => ({ animation: offset + i, frames: group.length })) };
+      .map((group, i) => ({ animation: offset + i, frames: group.length, firstGlobalFrame: groupEnds[offset + i] - group.length })) };
   }
 
   async function preparePreview(asset, provider, animation, palette, texture, textureIndex, stage) {
@@ -474,12 +474,14 @@ export function createPetTools(context) {
       }));
       return { ...answer, resources, module: draft?.bytes ?? answer.module };
     }, { paletteOverride });
-    const { base, pixels, textureSources } = await models.load({ breed, adult,
+    const { base, pixels, textureSources, nativePasses } = await models.load({ breed, adult,
       juvenile: stage ? adult : pet.appearance.juvenile.text, animation });
     if (transparent.size) for (const [key, image] of pixels) {
       const [index, color] = key.split(":").map(Number);
       if (!transparent.has(names[index])) continue;
-      const { indices, remaps } = textureSources.get(index);
+      const source = textureSources.get(index);
+      source.transparentIndex = 253; // Shading builds more tiles from the indexed source.
+      const { indices, remaps } = source;
       for (let i = 0; i < indices.length; i++) {
         if (remaps[(color - 10) * 256 + indices[i]] === 253) image.data[4 * i + 3] = 0;
       }
@@ -488,15 +490,20 @@ export function createPetTools(context) {
     const saved = pet.appearance.eyelidOverride;
     const eyes = saved === null ? base.eyes : { ...base.eyes, colorIndex: saved,
       lidColor: base.palette[bounded(nativeCircleColor(saved), 0, base.palette.length - 1, "Saved eyelid color")] };
-    return { base: { ...base, eyes }, pixels, pet };
+    return { base: { ...base, eyes }, pixels, textureSources, nativePasses, pet };
   }
 
-  async function preparePet(asset, { animation = 0, eyeClosure = 20,
+  async function preparePet(asset, { animation = 0, frame = 0, globalFrame, eyeClosure = 20,
+    pose = {}, depthOrder = false, shading = false,
     yaw = 0, pitch = 0, roll = 0, palette = null, texture = null, textureIndex = 0, stage } = {}) {
     if (stage !== undefined && !stages.includes(stage)) throw new Error("Choose adult or juvenile.");
     bounded(animation, 0, 65535, "Animation");
     bounded(eyeClosure, 0, 100, "Eye closure");
-    const actorRotation = penRotation(yaw, pitch, roll);
+    const view = penRotation(yaw, pitch, roll);
+    const actorRotation = pose.actorRotation ? { ...pose.actorRotation } : view;
+    if (view && pose.actorRotation) {
+      for (const axis of ["yaw", "pitch", "roll"]) actorRotation[axis] = normalizePetzAngle(actorRotation[axis] + view[axis]);
+    }
     const provider = await editor();
     if (!preview || preview.asset !== asset || preview.provider !== provider || preview.animation !== animation ||
         preview.stage !== stage || preview.palette !== palette || preview.texture !== texture || preview.textureIndex !== textureIndex) {
@@ -507,41 +514,48 @@ export function createPetTools(context) {
       });
       preview = entry;
     }
-    const { base, pixels, pet } = await preview.ready;
-    const eyelids = { leftClosure: eyeClosure, rightClosure: eyeClosure, leftSlant: 10, rightSlant: 10 };
+    const { base, pixels, pet, textureSources, nativePasses } = await preview.ready;
+    bounded(frame, 0, base.frames.length - 1, "Frame");
+    const id = base.resourceFrameIds[frame];
+    if (globalFrame !== undefined && globalFrame !== id) {
+      throw Error(`Animation ${animation} frame ${frame} for this ${pet.species} requires globalFrame ${id}.`);
+    }
+    const passes = pose.headRotation || depthOrder || shading ? nativePasses() : null;
+    if (pose.headRotation && passes.headRotation.pivot === null) throw Error("This pet has no neck pivot for head rotation.");
+    const eyelids = pose.eyelids ?? { leftClosure: eyeClosure, rightClosure: eyeClosure, leftSlant: 10, rightSlant: 10 };
     const age = stage === "juvenile" ? minAge : stage === "adult" ? maxAge : pet.biorhythms[8].value;
     function renderer(ratio = 1) {
       const scaled = ({ points, balls }) => ({ points: roundedScale(points, ratio), balls: roundedScale(balls, ratio) });
       const adult = scaled(base.ageScales.adult), juvenile = scaled(base.ageScales.juvenile);
-      const model = { ...base, scales: adult, ageScales: { ...base.ageScales, adult, juvenile } };
+      const model = { ...base, ...passes, scales: adult, ageScales: { ...base.ageScales, adult, juvenile } };
       return individualRenderer(model, pixels, age, pet.biorhythms[2].value, null,
-        { eyelids, actorRotation, furSeed: pet.lnzVariationSeed });
+        { eyelids, actorRotation, headRotation: pose.headRotation, gaze: pose.gaze,
+          depthOrder, shading, textureSources, furSeed: pet.lnzVariationSeed });
     }
-    return { renderer, pet, scales: base.ageScales };
+    return { renderer, pet, scales: base.ageScales, globalFrame: id, firstGlobalFrame: base.resourceFrameIds[0] };
   }
 
   async function renderPet(asset, { width = 256, height = 256, nativeView = false, frame = 0, ...options } = {}) {
     bounded(width, 32, 1024, "Width"); bounded(height, 32, 1024, "Height");
-    const prepared = await preparePet(asset, options), renderer = prepared.renderer();
+    const prepared = await preparePet(asset, { ...options, frame }), renderer = prepared.renderer();
     try {
       const draw = frameSurface(renderer, { width, height, nativeView }, new Map([[frame, frameBounds(renderer.model, frame)]]));
       const { canvas, ...image } = draw(frame);
-      return { ...image, rgba: canvas.getContext("2d").getImageData(0, 0, width, height).data, ...summary(prepared.pet, asset.bytes) };
+      return { ...image, globalFrame: prepared.globalFrame, rgba: canvas.getContext("2d").getImageData(0, 0, width, height).data, ...summary(prepared.pet, asset.bytes) };
     } finally { renderer.dispose(); }
   }
 
   async function prepareClip(asset, options) {
-    const renderer = (await preparePet(asset, options)).renderer();
+    const prepared = await preparePet(asset, options), renderer = prepared.renderer();
     try {
       const frames = renderer.model.frames.length;
-      bounded(options.frame, 0, frames - 1, "Frame");
       const poses = new Map(renderer.model.frames.map((_, frame) => [frame, frameBounds(renderer.model, frame)]));
-      return { frames, draw: frameSurface(renderer, options, poses), dispose: () => renderer.dispose() };
+      return { frames, firstGlobalFrame: prepared.firstGlobalFrame, draw: frameSurface(renderer, options, poses), dispose: () => renderer.dispose() };
     } catch (error) { renderer.dispose(); throw error; }
   }
 
   async function measurePet(asset, { frame = 0, ...options }, targetHeight) {
-    const { renderer, scales } = await preparePet(asset, options);
+    const { renderer, scales, globalFrame } = await preparePet(asset, { ...options, frame });
     function measure(ratio) {
       const instance = renderer(ratio);
       try { return measureFrame(instance, frame); } finally { instance.dispose(); }
@@ -549,7 +563,7 @@ export function createPetTools(context) {
     if (targetHeight !== undefined) return fitPetHeight(scales, targetHeight, measure);
     const image = measure(1);
     if (!image) throw new Error("The native pose exceeds the 1024 pixel preview.");
-    return image;
+    return { ...image, globalFrame };
   }
 
   async function call(tool, args = {}) {

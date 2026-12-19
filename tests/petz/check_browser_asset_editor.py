@@ -295,6 +295,50 @@ async def check_imported_items(page, manager, workers, errors, out):
     await manager.wait_for(state='detached')
 
 
+async def check_native_pose(call, pen, asset_id, clips):
+    clip = clips[143]
+    assert clip['firstGlobalFrame'] == 4724 and clip['frames'] == 16
+    pose = dict(actorRotation=dict(yaw=-58, pitch=0, roll=-7, tilt=0),
+                headRotation=[50, 0, 0], gaze=dict(mode=2),
+                eyelids=dict(leftClosure=45, rightClosure=45, leftSlant=40, rightSlant=40))
+    request = dict(assetId=asset_id, animation=143, frame=6, globalFrame=4730,
+                   angleUnits='1/256 turn', pose=pose, depthOrder=True, shading=True)
+    await call('pen_play', assetId=asset_id, animation=143, frame=6, speed=0,
+               picture=(640, 400), label='dog-plain')
+    plain = await pen.evaluate('c => c.toDataURL()')
+    await call('pen_play', **{**request, 'globalFrame': 4731}, speed=0,
+               expected_error='requires globalFrame 4730')
+    assert await pen.evaluate('c => c.toDataURL()') == plain
+    held = await call('pen_play', **request, speed=0, picture=(640, 400), label='dog-pose')
+    assert all(held[key] == value for key, value in request.items()) and not held['playing']
+    posed = await pen.evaluate('c => c.toDataURL()')
+    assert posed != plain
+    for label, change in [('head', dict(pose={**pose, 'headRotation': [0, 0, 0]})),
+                          ('eyes', dict(pose={**pose, 'eyelids': dict(leftClosure=0, rightClosure=100,
+                                                                    leftSlant=0, rightSlant=-10)})),
+                          ('shading', dict(shading=False))]:
+        await call('pen_play', **{**request, **change}, speed=0, picture=(640, 400), label='dog-change-' + label)
+        assert await pen.evaluate('c => c.toDataURL()') != posed, label
+    measured = await call('pet_measure', **request, label='dog-native')
+    assert measured['globalFrame'] == 4730
+    await call('pen_place', **request, picture=(640, 400), label='dog-still')
+    await call('pen_place', assetId=asset_id, frame=7)
+    position = next(row['position'] for row in await call('pen_view') if row['assetId'] == asset_id)
+    assert position['globalFrame'] == 4731 and position['pose'] == pose
+    await call('pen_play', **request, loop=False, speed=2)
+    async with asyncio.timeout(15):
+        while True:
+            position = next(row['position'] for row in await call('pen_view') if row['assetId'] == asset_id)
+            assert position['globalFrame'] == 4724 + position['frame'] and position['pose'] == pose
+            if not position['playing']:
+                break
+            await asyncio.sleep(.15)
+    assert position['frame'] == 15
+    child = await call('pen_stage', assetId=asset_id, stage='juvenile')
+    assert child['globalFrame'] == 4739 and child['pose'] == pose and not child['playing']
+    await call('pen_clear')
+
+
 async def check_pet_scale_and_playback(call, asset_id, clip):
     await call('pen_clear')
     before = await call('pet_traits', assetId=asset_id)
@@ -386,7 +430,7 @@ async def check(page, origin, bundle_path, out):
             return
         await route.fulfill(json=answer)
 
-    async def call(tool, *, picture=None, images=1, label=None, **arguments):
+    async def call(tool, *, picture=None, images=1, label=None, expected_error=None, **arguments):
         assert tool in tools, (tool, tools)
         calls.put_nowait({'id': tool, 'name': tool, 'arguments': arguments})
         try:
@@ -395,6 +439,9 @@ async def check(page, origin, bundle_path, out):
             raise AssertionError((tool, errors, await dialog.get_by_role('status').inner_text())) from error
         assert reply['id'] == tool
         result = reply['result']
+        if expected_error:
+            assert result.get('isError') and expected_error in result['content'][0]['text'], tool
+            return
         assert not result.get('isError'), (tool, result['content'][0]['text'])
         content = result['content']
         data = json.loads(content[0]['text'])
@@ -1133,6 +1180,7 @@ async def check(page, origin, bundle_path, out):
     dog = await call('pet_create', breed=dog_breed['index'], age=100, sex='male', name=name)
     dog_clips = await clips(dog['assetId'])
     assert len(dog_clips) == 445
+    await check_native_pose(call, pen, dog['assetId'], dog_clips)
     for asset_id, catalog in ((reopened, cat_clips), (dog['assetId'], dog_clips)):
         end = next(p for p in reversed(catalog) if p['frames'])
         held = await call('pen_play', assetId=asset_id, animation=end['animation'],

@@ -226,6 +226,32 @@ Choose **Child** or **Adult** beside Zoom to compare the two life stages. **Save
 
 The MCP tool `pen_stage` takes the draft ID and a stage. Use `{"assetId":"draft-1","stage":"juvenile"}` for Child, `adult` for Adult or `saved` for Saved Age. The response includes the preview position and a 640 by 400 PNG.
 
+### Native poses
+
+For a still, send a pet draft ID and the settings below to `pen_place`. Use `pen_play` with `speed` set to 0 to hold that frame in the clip's framing. Use 1 to play the clip from that frame. The same controls work in `pet_measure`, `pet_views`, `pet_portrait` with `regenerate`, and `pet_scale` with `height`.
+
+```json
+{
+  "assetId": "draft-1",
+  "animation": 143,
+  "frame": 6,
+  "globalFrame": 4730,
+  "angleUnits": "1/256 turn",
+  "pose": {
+    "actorRotation": {"yaw": -58, "pitch": 0, "roll": -7, "tilt": 0},
+    "headRotation": [50, 0, 0],
+    "gaze": {"mode": 2},
+    "eyelids": {"leftClosure": 45, "rightClosure": 45, "leftSlant": 40, "rightSlant": 40}
+  },
+  "depthOrder": true,
+  "shading": true
+}
+```
+
+This example uses a dog's skeleton. `globalFrame` is an optional check against the clip's `firstGlobalFrame` from `pet_poses` plus the zero-based `frame`. Frame 6 of clip 143 is global frame 4730 for dogs and 4842 for cats. Use `pen_view` to see the current frame during playback.
+
+Each part of `pose` is optional. Body angles and the head's turn, tilt and cock use signed 256ths of a turn from −128 to 128. A new body rotation resets prior camera drags. Top-level angles and view offsets still use degrees. Gaze mode 0 follows the frame, mode 1 adds integer `x` and `y` offsets, and mode 2 centers the pupils. Each eyelid has its own closure from 0 to 100 and slant from −128 to 128. A pose applies throughout a clip. In the pen, send `"pose": {}` to clear it. Set `depthOrder` and `shading` to false to turn the two passes off.
+
 ### Measuring and resizing a pet
 
 `pet_measure` returns a 1:1 PNG, width and height. It measures the visible pet at its saved age without the ground shadow. The square thumbnails in `pet_views` fit each pose to the image and cannot show a change in absolute size. Use the same animation, frame and rotation for each measurement. A running pet can change height as it moves.

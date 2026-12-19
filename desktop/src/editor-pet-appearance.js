@@ -58,16 +58,16 @@ const pigment = key => ["color", "outline", "leftColor", "rightColor"].includes(
 const eyeSides = ["right", "left"];
 
 export function checkAppearance(value, schema = appearanceSchema, path = "appearance") {
-  const bad = () => { throw new Error("Invalid " + path + ". Check the pet_edit schema."); };
+  const bad = () => { throw new Error("Invalid " + path + ". Check the tool schema."); };
   if (schema.type === "object") {
-    if (!value || typeof value !== "object" || Array.isArray(value) || !Object.keys(value).length ||
+    if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length < (schema.minProperties ?? 0) ||
         schema.required.some(key => !Object.hasOwn(value, key))) bad();
     for (const [key, entry] of Object.entries(value)) {
       if (!Object.hasOwn(schema.properties, key)) bad();
       checkAppearance(entry, schema.properties[key], path + "." + key);
     }
   } else if (schema.type === "array") {
-    if (!Array.isArray(value) || !value.length || value.length > schema.maxItems) bad();
+    if (!Array.isArray(value) || value.length < (schema.minItems ?? 1) || value.length > schema.maxItems) bad();
     value.forEach((entry, i) => checkAppearance(entry, schema.items, path + "[" + i + "]"));
   } else if (schema.type === "integer" || schema.type === "number") {
     if (!Number.isFinite(value) || value < schema.minimum || value > schema.maximum ||

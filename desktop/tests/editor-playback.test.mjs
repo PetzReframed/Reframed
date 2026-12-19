@@ -8,7 +8,7 @@ function fixture(options={},throwsAt=-1){
  const page={performance:{now:()=>time},
   requestAnimationFrame(fn){assert.equal(callback,undefined);callback=fn;return 0;},
   cancelAnimationFrame(){callback=undefined;}};
- const clip={frames:6,draw(frame){if(frame===throwsAt)throw Error('draw failed');return frame;},dispose(){disposed++;}};
+ const clip={frames:6,firstGlobalFrame:4724,draw(frame){if(frame===throwsAt)throw Error('draw failed');return frame;},dispose(){disposed++;}};
  const pen={place({frame},image){assert.equal(frame,image);drawn.push(frame);}};
  const position={frame:0,speed:1,loop:true,...options};
  const player=playClip(clip,position,pen,abort.signal,error=>errors.push(error.message),page);
@@ -16,6 +16,16 @@ function fixture(options={},throwsAt=-1){
   get disposed(){return disposed;},get pending(){return !!callback;},
   advance(ms,visible=true){time+=ms;if(visible&&callback){const fn=callback;callback=undefined;fn();}}};
 }
+
+test('the global frame follows playback and wraps with the clip',()=>{
+ const f=fixture({frame:4});
+ assert.equal(f.position.globalFrame,4728);
+ f.advance(70);
+ assert.equal(f.position.globalFrame,4729);
+ f.advance(70);
+ assert.equal(f.position.globalFrame,4724);
+ f.player.stop();
+});
 
 test('clip playback uses elapsed time, skips duplicate draws and can be sampled in the background',()=>{
  const f=fixture({frame:2});

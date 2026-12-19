@@ -1,3 +1,4 @@
+import { poseFields } from "./editor-pose.js";
 import { localPetKind } from "../../web/petz/browser-local-pet-files.js";
 import { readBrowserPetSoundFolder } from "../../web/petz/browser-pet-sounds.js";
 import { readLocalSavedPet } from "../../web/petz/browser-rehoming-pet-file.js";
@@ -40,7 +41,7 @@ const tools = [
     inputSchema: { ...object({ assetId: id }), required: ["assetId"] } },
   { name: "pet_scale",
     description: "Stage a resized pet copy. Supply percent (200 doubles body and ball factors) or height in game pixels (e.g. 330). Height fits the chosen pose and reports the measured result. Defaults to both stages measured at saved age. Choose adult or juvenile to edit and measure one stage. Factors round to 25–512 and large balls can reach the game radius cap. Check with pet_measure.",
-    inputSchema: { ...object({ assetId: id, percent: integer(25, 300), height: integer(1, 768),
+    inputSchema: { ...object({ ...poseFields, assetId: id, percent: integer(25, 300), height: integer(1, 768),
       stage: { type: "string", enum: scaleStages, default: "both" }, animation: integer(0, 65535), frame: integer(0, 65535),
       yaw: integer(-360, 360), pitch: integer(-360, 360), roll: integer(-360, 360) }),
       required: ["assetId"], oneOf: [{ required: ["percent"] }, { required: ["height"] }] } },
