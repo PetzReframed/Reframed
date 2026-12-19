@@ -1513,10 +1513,10 @@ test("a hungry crying baby can take comfort from an instrument, the Record Playe
 
 test("the Milk Bottle can comfort a crying baby through hunger or a cry for milk", () => {
   const bottle = {dataset: {suckle: "", nippleBall: "0,-24"}};
-  function search(fullness, cryConcept, draws, ok = () => true) {
+  function search(fullness, cryConcept, draws, ok = () => true, favoriteFood = -1, favoriteFoods = []) {
     const percent = () => { assert.ok(draws.length); return draws.shift(); };
     const result = searchEventGoals(20, bottle, [200, 200, 300, 300], [0, 0, 1024, 768], true, false, null, ok,
-                                    {fullness, cryConcept, percent});
+                                    {fullness, cryConcept, favoriteFood, favoriteFoods, percent});
     assert.deepEqual(draws, []);
     return result.map(goal => goal.name);
   }
@@ -1529,6 +1529,10 @@ test("the Milk Bottle can comfort a crying baby through hunger or a cry for milk
   assert.deepEqual(search(29, 108, Array(8).fill(99)), both);
   assert.deepEqual(search(30, 108, Array(4).fill(99)), both);
   assert.deepEqual(search(30, 33, Array(4).fill(0)), []);
+  // Favorite milk passes even after the baby has eaten. Other favorites do not.
+  assert.deepEqual(search(30, 33, Array(4).fill(99), undefined, 108), both);
+  assert.deepEqual(search(30, 33, Array(4).fill(99), undefined, 112), []);
+  assert.deepEqual(search(30, 33, Array(4).fill(99), undefined, 112, [108]), both);
 });
 
 test("the search of an event answers a plush, the Back Yard's DistantDog and a bubble filter by filter", () => {

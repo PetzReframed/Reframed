@@ -2223,8 +2223,9 @@ test("a tear of an eye that the face turns away does not start, and one that fal
 
 // The baby's state for a room with the poop, with `diaper` as its loaded diaper, or null for the first update to load
 // it. Making the state draws the talk wait, the baby's own sound and the draw of DumbDownVocalization (words 0, 0 and 0).
-function poopState(diaper) {
-  const doc = {getElementById: id => id === "baby-voice" ? {dataset: {babble: BABBLE.join(",")}} : null,
+function poopState(diaper, stored = null) {
+  const doc = {getElementById: id => id === "baby-voice" ? {dataset: {babble: BABBLE.join(",")}} :
+                 id === "babyz-storage" && stored ? {dataset: stored} : null,
                addEventListener() {}};
   const state = createBabyState(doc, draws([0, 0, 0]), () => null);
   state.diaper = diaper;
@@ -2410,6 +2411,74 @@ function sickBaby(stored) {
   const state = poopState({status: 0, time: 0, countdown: 100_000, block: 0});
   return idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0], stored});
 }
+
+test("hunger picks a current favorite among foods the baby will accept", () => {
+  // Below ten there is no first draw. From ten to 29 a four percent draw passes and five fails.
+  // Word 4 on the food list skips the disliked cracker. The last word 4 always skips the hiccups.
+  for (const [fullness, dislikedFoods, draws, favorite] of [
+    ["9", "", [0], 108], ["9", "109,112", [4], 110], ["10", "", [20], -1],
+    ["29", "", [16, 32], 116], ["30", "", [], -1], ["9", "108,109,110,111,112,113,114,115,116", [], -1],
+  ]) {
+    const state = poopState({status: 0, countdown: 100_000, block: 0});
+    const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0],
+                           stored: {fullness, dislikedFoods}});
+    baby.entered();
+    baby.words.push(...draws, 4);
+    baby.update();
+    assert.equal(state.favoriteFood, favorite);
+    assert.deepEqual(state.foodWant, favorite === -1 ? null : {concept: favorite, strength: 50, start: state.ticks});
+    assert.equal(state.voice.cry, null);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("a hungry baby draws from the saved favorites with the current one last", () => {
+  // Word 8 takes the appended favorite. At 20 percent it stays. At 19 percent the baby redraws
+  // the current favorite, then chooses again from the list, which may give a different food.
+  for (const [current, dislikes, draws, wanted, changed] of [
+    ["112", "", [8, 80], 112, null],
+    ["112", "", [0, 80], 111, null],
+    ["-1", "", [4, 76, 16, 0], 111, 112],
+    ["112", "112", [4, 76, 0], 111, -1],
+  ]) {
+    const stored = {fullness: "9", favoriteFood: current, favoriteFoods: "111,108", dislikedFoods: dislikes};
+    const state = poopState({status: 0, countdown: 100_000, block: 0}, stored);
+    const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0], stored});
+    baby.entered();
+    baby.words.push(...draws, 4);
+    baby.update();
+    assert.equal(state.favoriteFood, changed ?? Number(current));
+    assert.equal(state.foodWant.concept, wanted);
+    assert.deepEqual(baby.sent("favorite-food"), changed === null ? [] : [{concept: changed}]);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("the current favorite outlasts the want, and a new hunger draw can ask for the same food", () => {
+  const state = poopState({status: 0, countdown: 100_000, block: 0});
+  const stored = {fullness: "9"};
+  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0], stored});
+  baby.entered();
+  baby.words.push(16, 4);
+  baby.update();
+  assert.equal(state.favoriteFood, 112);
+  stored.fullness = "30";
+  // A ten-second-old want is forgotten on a draw below 25. The current favorite still rules out other foods.
+  state.ticks += 139;
+  state.diaper.block = 0;
+  baby.words.push(96, 4);
+  baby.update();
+  assert.equal(state.foodWant, null);
+  assert.equal(state.favoriteFood, 112);
+  stored.fullness = "9";
+  state.diaper.block = 0;
+  // A 19 percent draw selects a new favorite. Peas alone pass, so rand2(0, 0) needs no word.
+  baby.words.push(76, 4);
+  baby.update();
+  assert.equal(state.foodWant.concept, 112);
+  assert.deepEqual(baby.sent("favorite-food"), [{concept: 112}]);
+  assert.deepEqual(baby.words, []);
+});
 
 test("the biorhythms' block makes an ill baby iller, moves its chicken pox on and caps its energy", () => {
   const baby = sickBaby({energy: "70", brain3: "0", brain4: "10", brain5: "30", brain6: "23", sick: "1",

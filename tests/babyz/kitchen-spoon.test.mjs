@@ -862,7 +862,8 @@ const GROUPS = {
   "spoon-bite-": [2, "42,42", "chair-lift-"], "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function seatedBaby({words = [], fullness, speech = false, shared = false, scripts = false, bowls, dislikedFoods} = {}) {
+function seatedBaby({words = [], fullness, speech = false, shared = false, scripts = false, bowls, dislikedFoods,
+                     state} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -946,7 +947,7 @@ function seatedBaby({words = [], fullness, speech = false, shared = false, scrip
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
   };
-  const baby = {room, scene, spoon, cracker, nodes, timers, words, reduced: false, events: []};
+  const baby = {room, scene, spoon, cracker, nodes, timers, words, state, reduced: false, events: []};
   // The spoon module's part: the bite empties the spoon. The movable toy module's: an eaten treat leaves the hand.
   const onFeeding = (type, detail) => {
     baby.events.push([type, detail]);
@@ -1901,6 +1902,30 @@ test("a full baby leaves state 23 by the full rule and opens its mouth only on e
   assert.equal(baby.of("spoon-restore").length, 1);
   assert.deepEqual(baby.of("spoon-bite"), []);
   assert.deepEqual(baby.words, []);
+});
+
+test("a hungry baby with a current favorite refuses other foods and accepts that one", () => {
+  for (const food of ["banana-food-jar", "peas-food-jar"]) {
+    const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+    state.favoriteFood = 112;
+    state.foodWant = {concept: 112, strength: 50, start: 0};
+    const baby = seatedBaby({state, fullness: 29, words: Array(16).fill(396)});
+    baby.hold([150, 85], food);
+    for (let update = 5; update <= 7; update++) baby.tick();
+    assert.equal(baby.of("spoon-bite").length, food === "peas-food-jar" ? 1 : 0);
+    assert.equal(state.foodWant, null);
+    assert.equal(state.favoriteFood, 112);
+  }
+  // At fullness 30, offering a cracker leaves the want for peas. The baby makes a refusal sound.
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  state.favoriteFood = 112;
+  state.foodWant = {concept: 112, strength: 50, start: 0};
+  const baby = seatedBaby({state, fullness: 30, scripts: true, speech: true,
+                           words: [0, 396, 396, 0, 396, 0, 0, 0, 0]});
+  baby.feed([150, 85]);
+  for (let update = 5; update <= 8; update++) baby.tick();
+  assert.deepEqual(baby.of("baby-voice"), ["108"]);
+  assert.equal(state.foodWant.concept, 112);
 });
 
 test("a saved dislike follows the particular food on the spoon or treat held by the hand", () => {

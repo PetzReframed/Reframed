@@ -1148,12 +1148,12 @@ class NurseryInventoryTests(unittest.TestCase):
                      prefix + names + struct.pack("<4I", 1, 0, 0, 0xffffffff) + stages):
             self.assertIsNone(saved_development(data))
 
-    def test_saved_food_dislikes_and_current_favorite_restrict_hand_feeding(self):
+    def test_saved_food_preferences_keep_current_favorite_separate_from_lists(self):
         cache = b"[Texture List]\n[Ballz Info]\n" + bytes.fromhex("00 aa cc bb 03")
         prefix = b"pfmagic1\0POD data pfmagic1\0" + cache * 2 + bytes(4 + 21 * 196 + 8)
         prefix += struct.pack("<4iiBi", 1, 7, 0, 4, 850, 1, 96) + struct.pack("<5I", 1, 3, 2, 4, 5)
-        # Three lists before food dislikes include a toy (88) in the third.
-        lists = struct.pack("<6I", 2, 6, 7, 0, 1, 88)
+        # Two favorite toys, three favorite foods and a disliked toy precede the food dislikes.
+        lists = struct.pack("<9I", 2, 6, 7, 3, 111, 108, 111, 1, 88)
         dislikes = struct.pack("<3I", 2, 112, 109)
 
         def panel(favorite=-1, tail=lists + dislikes, initial=7):
@@ -1169,11 +1169,15 @@ class NurseryInventoryTests(unittest.TestCase):
         for initial in (-1, 101):
             self.assertNotIn("data-initial-fatness", panel(initial=initial))
             self.assertIn('data-disliked-foods="109,112"', panel(initial=initial))
-        self.assertIn('data-disliked-foods="109,112"', panel())
-        self.assertIn('data-disliked-foods="108,109,110,112,113,114,115,116"', panel(111))
-        self.assertIn('data-disliked-foods="108,109,110,111,112,113,114,115,116"', panel(112))
-        for data in (panel(0), panel(tail=lists + bytes(4)), panel(111, lists + dislikes[:-1]),
+        for current in (-1, 111, 112):
+            self.assertIn(f'data-favorite-food="{current}"', panel(current))
+            self.assertIn('data-favorite-foods="111,108,111"', panel(current))
+            self.assertIn('data-disliked-foods="109,112"', panel(current))
+        self.assertNotIn("data-disliked-foods", panel(tail=lists + bytes(4)))
+        self.assertNotIn("data-favorite-foods", panel(tail=bytes(16)))
+        for data in (panel(0), panel(111, lists + dislikes[:-1]), panel(tail=lists[:20]),
                      panel(111, lists + struct.pack("<I", 0xffffffff)), panel(111, lists[:-1])):
+            self.assertNotIn("data-favorite-food", data)
             self.assertNotIn("data-disliked-foods", data)
             self.assertIn('data-development="1,7,0,4"', data)
 

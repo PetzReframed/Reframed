@@ -369,6 +369,47 @@ class InstalledFeedingTests(unittest.TestCase):
                 self.assertEqual({paths[slot].split("_")[-1].rstrip().split(".")[0].rstrip("0123456789")
                                   for slot in slots}, terms, (name, action))
 
+    def test_hunger_chooses_a_favorite_and_sets_a_temporary_want(self):
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x604, 0x608, 0x60c, 0x610, 0x9bc, 0x9c4)],
+                         [0x52fa71, 0x52fbd0, 0x52fc1a, 0x52fc56, 0x58f9e2, 0x58fc91])
+        # InitNewBabySprite clears the current favorite. PickSomethingToWant(1) checks the list first.
+        # It can choose a new favorite when none is found, or at 20 percent. The want has strength 50.
+        self.same([(0x58f548, "push", "0"), (0x58f558, "call", "dword ptr [edx + 0x9bc]"),
+                   (0x52fb0b, "call", "dword ptr [edx + 0x9c4]"), (0x52fb4c, "je", "0x52fb67"),
+                   (0x52fb4e, "push", "0x14"), (0x52fb73, "push", "1"),
+                   (0x52fb7d, "call", "dword ptr [edx + 0x9bc]"), (0x52fbad, "call", "dword ptr [edx + 0x9c4]"),
+                   (0x52fbb6, "push", "0x32"), (0x52fbc4, "call", "dword ptr [edx + 0x608]")])
+        # GetAFavoriteConcept includes the current favorite. PickNewFavoriteCurrentFood draws only
+        # from foods 108 through 116 that pass DoIHateConcept.
+        self.same([(0x58fde4, "add", "ecx, 0x954ac"), (0x58fe0b, "cmp", "dword ptr [ecx + 0x95490], -1"),
+                   (0x58fe90, "call", "0x4f9165"), (0x58fa3a, "mov", "dword ptr [ebp - 0x10], 0x6c"),
+                   (0x58fa4c, "cmp", "dword ptr [ebp - 0x10], 0x74"), (0x58fa64, "call", "dword ptr [edx + 0x9d4]"),
+                   (0x58fadd, "call", "0x4f9165"), (0x58fb11, "mov", "dword ptr [ecx + 0x95490], edx")])
+        # PetzInfo writes both the single field and the second favorite list. IsThisSpriteAFavorite
+        # checks the sprite's concept against both when testing comfort.
+        self.same([(0x601532, "add", "edx, 0x95490"), (0x6015db, "mov", "edx, dword ptr [ecx + 0x954b0]"),
+                   (0x5908ef, "cmp", "dword ptr [ecx + 0x95490], eax"),
+                   (0x5909b5, "mov", "esi, dword ptr [ecx + 0x954ac]"),
+                   (0x5909cc, "cmp", "dword ptr [esi + ecx*4], eax")])
+        # SetWhatICurrentlyWant and the chance of forgetting after ten seconds in HandleBiorhythms.
+        self.same([(0x52fbdd, "mov", "dword ptr [eax + 0x74cc], ecx"),
+                   (0x52fbe9, "mov", "dword ptr [edx + 0x74d0], eax"),
+                   (0x52fbfe, "mov", "dword ptr [ecx + 0x74d4], eax"), (0x55aad7, "cmp", "eax, 0xa"),
+                   (0x55aae0, "mov", "dword ptr [ebp - 0x6c], 0x19"),
+                   (0x55aaf2, "sub", "ecx, dword ptr [eax + 0x74d0]"), (0x55ab41, "call", "dword ptr [eax + 0x394]"),
+                   (0x55ab5e, "call", "dword ptr [edx + 0x610]")])
+
+    def test_offering_food_can_answer_a_cry_and_a_want(self):
+        # Hand feeding recognizes the right concept and accepts any food as an answer below fullness 30.
+        self.same([(0x59e70f, "call", "dword ptr [edx + 0x5e8]"), (0x59e726, "call", "dword ptr [edx + 0x5ec]"),
+                   (0x59e764, "call", "dword ptr [edx + 0x60c]"), (0x59e77b, "call", "dword ptr [edx + 0x610]"),
+                   (0x59e795, "cmp", "eax, 0x1e"), (0x59e7a2, "call", "dword ptr [edx + 0x5ec]"),
+                   (0x59e7b0, "call", "dword ptr [edx + 0x610]"), (0x52fa63, "mov", "dword ptr [ecx + 0x5494], 4")])
+        # A favorite can comfort a crying baby. The bottle clears a matching want in the absence of a matching cry.
+        self.same([(0x52fc90, "call", "dword ptr [edx + 0x9cc]"), (0x5908ef, "cmp", "dword ptr [ecx + 0x95490], eax"),
+                   (0x58af3b, "jmp", "0x58af92"), (0x58af75, "call", "dword ptr [edx + 0x60c]"),
+                   (0x58af8c, "call", "dword ptr [edx + 0x610]")])
+
     def test_hunger_goal_priority_follows_fullness(self):
         self.same([(0x5447d6, "push", "0xc"), (0x5447ec, "cmp", "eax, 0x63"), (0x545011, "cmp", "dword ptr [ebp - 0x44], 0xa"),
                    (0x545017, "cmp", "dword ptr [ebp - 0x40], 0xa"), (0x545020, "mov", "dword ptr [ecx], 0x63"),
@@ -378,7 +419,7 @@ class InstalledFeedingTests(unittest.TestCase):
         # The eat goal's plans: pick the food up, eat a held food, be hand fed, throw it.
         self.same([(0x545482, "mov", "dword ptr [eax + 0x44], 0x17"), (0x54549b, "mov", "dword ptr [edx + 0x44], 9"),
                    (0x5454aa, "mov", "dword ptr [eax + 0x44], 0xe"), (0x5454b9, "mov", "dword ptr [ecx + 0x44], 0x29")])
-        # Every 140 updates a baby below 10, or below 30 at five percent, picks something to want.
+        # After the 140-update countdown a baby below 10, or below 30 at five percent, picks something to want.
         self.same([(0x55a5a8, "mov", "dword ptr [eax + 0x46e4], 0x8c"), (0x55a5e6, "cmp", "dword ptr [ebp - 0x40], 0xa"),
                    (0x55a5ec, "cmp", "dword ptr [ebp - 0x40], 0x1e"), (0x55a5f2, "push", "5"),
                    (0x55a611, "push", "1"), (0x55a621, "call", "dword ptr [edx + 0x604]")])

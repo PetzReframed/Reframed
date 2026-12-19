@@ -99,7 +99,11 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         initial_fatness = info.initial_fatness if info else None
         if info is not None:
             development = f' data-development="{",".join(map(str, info.stages))}"'
-            disliked_foods = info.disliked_foods
+            if info.food is not None:
+                disliked_foods = info.food.dislikes
+                development += f' data-favorite-food="{info.food.current}"'
+                if info.food.favorites:
+                    development += f' data-favorite-foods="{",".join(map(str, info.food.favorites))}"'
         accept += ",.baby"
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
@@ -200,32 +204,43 @@ def matching_saved_appearance(body: bytes) -> bytes | None:
     return None
 
 
+class FoodPreferences(NamedTuple):
+    current: int
+    favorites: tuple[int, ...]
+    dislikes: tuple[int, ...]
+
+
 class SavedDevelopment(NamedTuple):
     stages: tuple[int, ...]
-    disliked_foods: tuple[int, ...]
+    food: FoodPreferences | None
     initial_fatness: int | None
 
 
-def saved_food_dislikes(body: bytes, at: int) -> tuple[int, ...]:
-    """Read the favorite and food list from the block after the two spot lists (babyz/feeding.md)."""
+def saved_food_preferences(body: bytes, at: int) -> FoodPreferences | None:
+    """Keep the current favorite separate from the two lists (babyz/feeding.md)."""
     # The 33 bytes from +0x9547c include the favorite at +0x95490, then four lists end at +0x954c4.
-    try:
-        favorite, = struct.unpack_from("<i", body, at + 17)
-        at += 33
-        for _ in range(3):
-            count, = struct.unpack_from("<I", body, at)
-            at += 4 + count * 4
-        count, = struct.unpack_from("<I", body, at)
-        at += 4
-    except struct.error:
-        return ()
     foods = range(108, 117)
-    if (favorite != -1 and favorite not in foods) or count > (len(body) - at) // 4:
-        return ()
-    records = struct.iter_unpack("<i", memoryview(body)[at:at + 4 * count])
-    disliked = {value for value, in records if value in foods}
-    # DoIHateConcept (0x590ae1-0x590b88) also rejects every other food while a favorite is set.
-    return tuple(value for value in foods if value in disliked or (favorite != -1 and value != favorite))
+    try:
+        current, = struct.unpack_from("<i", body, at + 17)
+        if current != -1 and current not in foods:
+            return None
+        at += 33
+        lists = []
+        for _ in range(2):
+            toys, = struct.unpack_from("<I", body, at)
+            at += 4 + toys * 4
+            count, = struct.unpack_from("<I", body, at)
+            at += 4
+            if count > (len(body) - at) // 4:
+                return None
+            records = struct.iter_unpack("<i", memoryview(body)[at:at + 4 * count])
+            lists.append(tuple(value for value, in records if value in foods))
+            at += count * 4
+    except struct.error:
+        return None
+    # GetAFavoriteConcept chooses by index, so repeated entries and their order matter.
+    favorites, dislikes = lists
+    return FoodPreferences(current, favorites, tuple(sorted(set(dislikes))))
 
 
 def saved_development(body: bytes) -> SavedDevelopment | None:
@@ -263,8 +278,8 @@ def saved_development(body: bytes) -> SavedDevelopment | None:
             at += 4 + count * 4
         initial, = struct.unpack_from("<i", body, at + 5)
     except struct.error:
-        return SavedDevelopment(stages, (), None)
-    return SavedDevelopment(stages, saved_food_dislikes(body, at), initial if 0 <= initial <= 100 else None)
+        return SavedDevelopment(stages, None, None)
+    return SavedDevelopment(stages, saved_food_preferences(body, at), initial if 0 <= initial <= 100 else None)
 
 
 def filmstrip_group(frames: list[dict], start: int) -> list[dict]:
