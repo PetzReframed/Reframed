@@ -357,6 +357,23 @@ class HousePageTests(unittest.TestCase):
         foods = json.loads(page.having("data-kitchen-foods")[0][1]["data-kitchen-foods"])
         self.assertIn({"id": "milk-bottle", "slots": [0, 11]}, foods)
 
+    def test_saved_wall_cabinets_load_without_cold_shelves_or_a_host(self):
+        output = self.root / "house.html"
+        keys = self.root / "Resource/Keys"
+        keys.mkdir()
+        left = keys / "C Kitchen_L_Cabinet.flm's Sprites.lkv"
+        middle = keys / "C Kitchen_M_Cabinet.flm's Sprites.lkv"
+        left.write_bytes(bytes(736))
+        middle.write_bytes(saved(r"\Resource\Toyz\Spoon.toy", "Spoon", 4, (0, 0, 0, 0)))
+        with patch("tools.babyz.house_browser.write_kitchen_page", wraps=write_kitchen_page) as kitchen:
+            self.write(output, toy_placements_dir=keys)
+        self.assertEqual(kitchen.call_args.kwargs["left_cabinet_placements"], left)
+        self.assertEqual(kitchen.call_args.kwargs["middle_cabinet_placements"], middle)
+        page = Page(output.read_text(encoding="utf-8"))
+        foods = json.loads(page.having("data-kitchen-foods")[0][1]["data-kitchen-foods"])
+        self.assertIn({"id": "milk-bottle", "slots": [0]}, foods)
+        self.assertIn({"id": "cabinet-toys", "items": [{"kind": "spoon", "slot": 13}]}, foods)
+
     def test_page_draws_the_upright_bar_and_the_house_of_a_small_room(self):
         output = self.root / "house.html"
         self.write(output)

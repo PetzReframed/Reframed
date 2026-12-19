@@ -1,7 +1,8 @@
-"""Compare the prepared Kitchen's refrigerator and freezer with a supplied Babyz installation
+"""Compare the prepared Kitchen's four cabinets with a supplied Babyz installation
 (babyz/kitchen.md#the-refrigerator)."""
 
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
@@ -31,6 +32,30 @@ FINGERPRINTS = {
     TOYS["Carrot Food Jar"]: "d47cf81a803a0c84d225352e2c7e5f5cf77f6d358a58e1e3b42e40d6c650c243",
 }
 CODE = (
+    # The wall doors use the cabinet list. The left alone requires a shell wider than 950.
+    (KITCHEN_MODULE, 0x10006007, "68003a011068e4390110"),
+    (KITCHEN_MODULE, 0x10006094, "68003a011068c8390110"),
+    (KITCHEN_MODULE, 0x10002b38, "bfb60300008b0839b9c80500007f60"),
+    (KITCHEN_MODULE, 0x10002bfa, "39b8c80500000f8ea7020000"),
+    # Closed, test the full rectangle. Open, take one seventh at either edge. Play type 1 to close and 0 to open.
+    (KITCHEN_MODULE, 0x10002df4, "3bca0f8cb10000003b48080f8da80000008b7f048b48043bf90f8c9a0000003b780c0f8d91000000"),
+    (KITCHEN_MODULE, 0x10002944, "3bca7c7a3b48087d758b7f048b48043bf97c6b3b780c7d66"),
+    *((KITCHEN_MODULE, address, "b893244992f7ed03d5b893244992c1fa028bcac1e91f03d18bcb03d78bea8b5424182bca")
+      for address in (0x100027c6, 0x10002c76)),
+    *((KITCHEN_MODULE, address, "8b166aff6a018bceff9284030000") for address in (0x100028b9, 0x10002d69)),
+    *((KITCHEN_MODULE, address, "8b166aff6a008bceff9284030000") for address in (0x10002997, 0x10002e57)),
+    # Each cabinet's row offset and its slot edges, relative to EntireArea.
+    (KITCHEN_MODULE, 0x1000680f, "c744242402000000c744243028000000c74424381a000000c744241c6e000000c744242080000000"),
+    (KITCHEN_MODULE, 0x10006917, "c744242c02000000c744242878000000c744242437000000c7442438de000000c74424307d000000"),
+    # GetCaseable reads +0x3dcd. Each of the other Kitchen toys with a shelf drawing sets that byte.
+    (EXE, 0x63c6d0, "c680cd3d000001"),
+    (EXE, 0x6a9fed, "c680cd3d000001"),
+    ("Resource/Toyz/Medicine Bottle.toy", 0x1000114c, "bb01000000"),
+    ("Resource/Toyz/Medicine Bottle.toy", 0x100011ce, "889ecd3d0000"),
+    ("Resource/Toyz/Sponge.toy", 0x100016dc, "b001"),
+    ("Resource/Toyz/Sponge.toy", 0x100016ef, "8886cd3d0000"),
+    ("Resource/Toyz/Rag.toy", 0x100017bc, "b001"),
+    ("Resource/Toyz/Rag.toy", 0x100017cf, "8886cd3d0000"),
     # InitTempAlpo binds the freezer (Area +0xa50) to the same sound list as the lower door.
     (KITCHEN_MODULE, 0x10005733, "68803b011068643b01105168e8030000ff15c49600108b8d500a000083c40450ff97c80300008b8d50"
                                  "0a000068803b0110ff15d4940010"),
@@ -238,6 +263,10 @@ LITERALS = {
     KITCHEN_MODULE: {0x100135a8: "Fridge", 0x10013b48: r"Kitchen\Kitchen_Fridge.flm",
                      0x10013b80: r"\Art\Sprites\Area\Kitchen\Sounds_Area_Kitchen_Fridge.txt",
                      0x10013b64: r"Kitchen\Kitchen_Freezer.flm",
+                     0x10013a00: r"\Art\Sprites\Area\Kitchen\Sounds_Area_Kitchen_Cabinet.txt",
+                     0x100139e4: r"Kitchen\Kitchen_L_Cab.flm", 0x100139c8: r"Kitchen\Kitchen_M_Cab.flm",
+                     0x100138ac: r"\Art\Sprites\Area\Kitchen\Kitchen_L_Cabinet.flm",
+                     0x1001387c: r"\Art\Sprites\Area\Kitchen\Kitchen_M_Cabinet.flm",
                      0x10013914: r"\Art\Sprites\Area\Kitchen\Kitchen_Freezer_Cabinet.flm",
                      0x100138dc: r"\Art\Sprites\Area\Kitchen\Kitchen_Fridge_Cabinet.flm"},
 }
@@ -534,7 +563,21 @@ class InstalledFridgeTests(unittest.TestCase):
         cabinet = next(layer for layer in layers if layer["name"] == CABINET)
         language = next(r.language for r in self.room.resources if (r.kind, r.name) == ("BMP", "KITCHEN"))
         freezer = next(layer for layer in layers if layer["name"] == FREEZER)
-        parts = fridge_view(GAME, self.room, colors, width, height, language, cabinet, freezer)
+        walls = [next(layer for layer in layers if layer["name"] == f"KITCHEN_{letter}_CABINET") for letter in "LM"]
+        toys = ("Medicine Bottle", "Sponge", "Rag", "Cracker Box", "Cookie Jar", "Spoon")
+        parts = fridge_view(GAME, self.room, colors, width, height, language, cabinet, freezer,
+                            walls=walls, caseable=toys)
+        self.assertIn('data-left-container="305,217,431,380" data-left-opening="305,217,431,380" '
+                      'data-left-closing="305,217,323,380;413,217,431,380" data-left-slots="345,243,415,345" '
+                      'data-left-first="medicine-bottle"', parts["images"])
+        self.assertIn('data-middle-container="431,214,679,375" data-middle-opening="431,214,679,375" '
+                      'data-middle-closing="431,214,466,375;644,214,679,375" data-middle-slots="551,269,653,339" '
+                      'data-middle-first="sponge"', parts["images"])
+        self.assertEqual(parts["slots"][12:], [(345, 243, 415, 345), (551, 269, 653, 339)])
+        models = dict(re.findall(r'data-caseable="([\w-]+)" data-places="([^"]+)"', parts["images"]))
+        self.assertEqual(set(models), {"medicine-bottle", "sponge", "rag", "cracker-box", "cookie-jar", "spoon"})
+        self.assertEqual([json.loads(models[name])[12][0] for name in ("medicine-bottle", "sponge", "cracker-box")],
+                         [0, 2, 1])
         self.assertIn('data-freezer-container="1,0,293,86" data-freezer-opening="60,0,293,86" '
                       'data-freezer-closing="1,0,42,86;252,0,293,86" '
                       'data-freezer-slots="68,3,130,77;131,3,201,77;202,3,268,77"', parts["images"])

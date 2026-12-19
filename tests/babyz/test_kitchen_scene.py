@@ -147,6 +147,19 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(entries["banana-food-jar-closet-2"]["slot"], 10)
         self.assertEqual(entries["banana-food-jar-closet-3"]["center"], (62, 29))
         self.assertEqual(entries["peas-food-jar-closet-2"]["slot"], 11)
+        # The two single slots follow the cold shelves. A repeated type still has a distinct room or shelf copy.
+        entries = {entry["id"]: entry for entry in saved_foods(
+            room, fridge, row("Spoon") + row("Rag") + row("Medicine Bottle"),
+            left=row("Banana Food Jar"), middle=row("Rag"))}
+        self.assertEqual(entries["banana-food-jar-closet-2"]["slot"], 12)
+        self.assertEqual(entries["banana-food-jar-closet-3"]["center"], (62, 29))
+        self.assertEqual(entries["spoon"]["room"], [{"center": (98, 88)}])
+        self.assertEqual(entries["cabinet-toys"]["items"],
+                         [{"kind": "spoon", "slot": 9}, {"kind": "rag", "slot": 10},
+                          {"kind": "medicine-bottle", "slot": 11}, {"kind": "rag", "slot": 13}])
+        entries = saved_foods(None, None, left=row("Milk Bottle"), middle=bytes(736))
+        self.assertIn({"id": "milk-bottle", "slots": [0, 12]}, entries)
+        self.assertIn({"id": "cabinet-toys", "items": []}, entries)
 
     def test_absent_and_empty_kitchen_saves_have_different_meanings(self):
         only_shelves = saved_foods(None, bytes(736 * 9))
@@ -162,6 +175,15 @@ class KitchenSceneTests(unittest.TestCase):
         for malformed in (b"", bytes(736 * 2), bytes(736 * 3 + 1)):
             with self.assertRaisesRegex(AssetError, "freezer"):
                 saved_foods(None, None, malformed)
+
+    def test_empty_wall_files_only_clear_their_own_slot(self):
+        for name, other, slot in (("left", "sponge", 13), ("middle", "medicine-bottle", 12)):
+            entries = saved_foods(None, None, **{name: bytes(736)})
+            self.assertIn({"id": "cabinet-toys", "items": [{"kind": other, "slot": slot}]}, entries)
+            for malformed in (b"", bytes(735), bytes(737), bytes(1472)):
+                with self.assertRaisesRegex(AssetError, f"{name} cabinet"):
+                    saved_foods(None, None, **{name: malformed})
+        self.assertIn({"id": "cabinet-toys", "items": []}, saved_foods(None, None, left=bytes(736), middle=bytes(736)))
 
     def test_first_fill_follows_both_shell_thresholds(self):
         self.assertTrue(larger_layout(1001, 681))
@@ -426,6 +448,8 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(away_place(frames, 8, (-5, 0, 0, 10)), (2, -19, -22))
         # The freezer uses AwayA itself for all three slots.
         self.assertEqual(away_place(frames, 9, (68, 3, 130, 77)), (0, 84, 47))
+        self.assertEqual(away_place(frames, 12, (345, 243, 415, 345)), (2, 363, 313))
+        self.assertEqual(away_place(frames[:1], 13, (551, 269, 653, 339)), (0, 587, 309))
         # A filmstrip without the frame a row asks for shows its last one.
         self.assertEqual(away_place(frames[:2], 4, slots[4])[0], 1)
 

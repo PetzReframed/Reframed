@@ -1,6 +1,6 @@
-// The Kitchen's refrigerator and freezer (babyz/kitchen.md#the-refrigerator). A press on the shut door's opening
-// region opens it and a press on one of the open door's strips shuts it (Kitchen_Fridge::RunClicks and
-// Kitchen_Freezer::RunClicks, Kitchen RVAs 0x2190 and 0x1c10). A filled slot of either open cabinet puts that food
+// The Kitchen's four cabinets (babyz/kitchen.md#food-closet-and-cabinets). A press on the shut door's opening
+// region opens it and a press on one of the open door's strips shuts it (RunClicks, Kitchen RVAs 0x2190, 0x1c10,
+// 0x2b20 and 0x26f0). A filled slot of an open cabinet puts its toy
 // in the hand at its hold magic (SpriteCabinet::check_run_clicks_on_rect, Babyz.exe VA 0x65c7ca). A gentle release
 // over an empty slot puts it back (AlpoSprite::RunClicks, SpriteContainer::GetDropTest, SpriteCabinet::MoveAlpoInside), and
 // a gentle release over the high chair can set it on the tray. The food closet's slots give the hand a new food, and a
@@ -115,13 +115,18 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     event.preventDefault();
   });
   if (tray) scene.addEventListener("babyz-chair-position", ({detail}) => positionOnTray(detail.toy, detail.rect));
-  const [container] = rects(fridge.dataset.container), [opening] = rects(fridge.dataset.opening);
-  const closing = rects(fridge.dataset.closing), slots = rects(fridge.dataset.slots);
-  const [freezer] = rects(fridge.dataset.freezerContainer), [topOpening] = rects(fridge.dataset.freezerOpening);
-  const topClosing = rects(fridge.dataset.freezerClosing);
-  // The freezer starts empty. Appending its three places keeps the original refrigerator slot numbers on reload.
-  const firstFrozen = slots.length;
-  slots.push(...rects(fridge.dataset.freezerSlots));
+  // Append shelves in saved order. Each door controls only its own clipped drawing and its own slots.
+  const doors = [], slots = [];
+  for (const name of ["fridge", "freezer", "left", "middle"]) {
+    const key = field => name === "fridge" ? field : name + field[0].toUpperCase() + field.slice(1);
+    const [container] = rects(fridge.dataset[key("container")]);
+    if (!container) continue;
+    const door = {name, container, state: key("open"), opening: rects(fridge.dataset[key("opening")])[0],
+                  closing: rects(fridge.dataset[key("closing")]), first: fridge.dataset[key("first")],
+                  slot: slots.length};
+    doors.push(door);
+    for (const rect of rects(fridge.dataset[key("slots")])) slots.push({door, rect});
+  }
   const contents = slots.map(() => null);
   for (const stored of fridge.querySelectorAll("[data-stored]")) contents[Number(stored.dataset.slot)] = stored;
   const {width, height} = fridge.viewBox.baseVal;
@@ -136,22 +141,21 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const local = point.matrixTransform(matrix.inverse());
     return [Math.floor(local.x), Math.floor(local.y)];
   }
-  function setOpen(open, top) {
-    fridge.dataset[top ? "freezerOpen" : "open"] = String(open);
-    // Only the cabinet behind this door changes. Its letters disappear while it is open
-    // (SpriteCabinet::Draw, VA 0x65cd76, Sprite_Kitchen_Magnet::Draw, 0x633422).
-    const selector = top ? "[data-freezer-shown]" : "[data-fridge-shown]";
-    for (const node of doc.querySelectorAll(selector)) {
-      shown(node, node.dataset[top ? "freezerShown" : "fridgeShown"] === (open ? "open" : "shut"));
+  function setOpen(open, {name, state}) {
+    fridge.dataset[state] = String(open);
+    // A refrigerator magnet disappears with the door it sticks to (Sprite_Kitchen_Magnet::Draw, VA 0x633422).
+    for (const node of doc.querySelectorAll(`[data-${name}-shown]`)) {
+      shown(node, node.dataset[name + "Shown"] === (open ? "open" : "shut"));
     }
-    // InitTempAlpo binds both doors to Sounds_Area_Kitchen_Fridge (Kitchen RVAs 0x5733 and 0x57ca).
-    doc.dispatchEvent(new CustomEvent("babyz-fridge-door", {detail: {open}}));
+    // The wall doors share the food closet's list. Both cold doors use Sounds_Area_Kitchen_Fridge.
+    if (name === "left" || name === "middle") {
+      scene.dispatchEvent(new Event(open ? "babyz-closet-door-open" : "babyz-closet-door-close"));
+    } else doc.dispatchEvent(new CustomEvent("babyz-fridge-door", {detail: {open}}));
   }
   function openSlot(hand, point) {
-    // The hand selects a slot, but the food's draw point has to be inside the same open cabinet.
-    return slots.findIndex((rect, index) => inside(rect, hand) && (index < firstFrozen
-      ? fridge.dataset.open === "true" && inside(container, point)
-      : fridge.dataset.freezerOpen === "true" && inside(freezer, point)));
+    // The hand selects a slot, but the toy's draw point has to be inside the same open cabinet.
+    return slots.findIndex(({door, rect}) => inside(rect, hand) && fridge.dataset[door.state] === "true" &&
+      inside(door.container, point));
   }
   function putOnShelf(stored, slot) {
     // MoveAlpoInside keeps the toy in the slot (VA 0x65ccdf-0x65cd2a). Draw uses the row's away frame.
@@ -159,8 +163,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     for (const image of stored.querySelectorAll("[data-away-frame]")) {
       shown(image, Number(image.dataset.awayFrame) === index);
     }
-    // Keep one drawing per food and move it between the two clipped shelves.
-    const shelf = slot < firstFrozen ? '[data-fridge-shown="open"]' : '[data-freezer-shown="open"]';
+    const shelf = `[data-${slots[slot].door.name}-shown="open"]`;
     if (!stored.closest(shelf)) fridge.querySelector(shelf).append(stored);
     stored.setAttribute("transform", `translate(${dx} ${dy})`);
     stored.dataset.slot = String(slot);
@@ -434,6 +437,25 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     .filter(toy => toy.dataset.foodModel === undefined).map(toy => [toy.id, bindFood(toy)]));
   const shelves = fridge.querySelector('[data-fridge-shown="open"]');
   const bottle = contents.find(item => item?.dataset.stored === "milk-bottle" && item.dataset.places);
+  // Intercom and Spoon already supply the room models and the hand. The cabinet keeps a separate Away drawing.
+  const caseable = new Map(Array.from(fridge.querySelectorAll("[data-caseable]"), item => [item.dataset.caseable, item]));
+  function storeToy(kind, slot) {
+    if (!caseable.has(kind) || !Number.isSafeInteger(slot) || !slots[slot] || contents[slot]) return false;
+    const stored = caseable.get(kind).cloneNode(true);
+    stored.dataset.stored = kind;
+    putOnShelf(stored, slot);
+    return true;
+  }
+  scene.addEventListener("babyz-closet-drop", event => {
+    const {kind, hand, point} = event.detail;
+    if (hand && storeToy(kind, openSlot(hand, point))) {
+      event.preventDefault();
+      saveFoods();
+    }
+  });
+  scene.addEventListener("babyz-cabinet-cancel", ({detail}) => {
+    if (storeToy(detail.kind, detail.slot)) saveFoods();
+  });
   function storeBottle(slot) {
     putOnShelf(bottle.cloneNode(true), slot);
   }
@@ -489,6 +511,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       const spoons = Array.from(scene.querySelectorAll("[data-mouth-ball]"))
         .filter(toy => toy.getAttribute("display") !== "none");
       if (spoons.length) entries.push({id: "spoon", room: spoons.map(roomPlace)});
+      if (caseable.size) {
+        const items = contents.flatMap((item, slot) => item?.dataset.caseable ? [{kind: item.dataset.caseable, slot}] : []);
+        entries.push({id: "cabinet-toys", items});
+      }
       clock.localStorage?.setItem(FOODS_KEY, JSON.stringify(entries));
     } catch {
       // Storage quotas and file-origin restrictions do not affect the current visit.
@@ -544,8 +570,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     for (const [id, entry] of entries) foods.get(id)?.restore(entry);
     const spoons = entries.get("spoon")?.room;
     if (Array.isArray(spoons)) scene.dispatchEvent(new CustomEvent("babyz-spoons-restore", {detail: spoons}));
+    return entries.get("cabinet-toys")?.items;
   }
-  restoreFoods();
+  // Old food saves have no wall records. Only an explicit list, including an empty one, replaces the first fill.
+  const items = restoreFoods();
+  if (Array.isArray(items)) {
+    for (const item of items) storeToy(item?.kind, item?.slot);
+  } else {
+    for (const door of doors) if (door.first) storeToy(door.first, door.slot);
+  }
   doc.addEventListener("babyz-closet-take", event => {
     // The food closet makes a new toy of the slot's module in the hand (SpriteCloset::check_run_clicks_on_rect,
     // VA 0x660ec8): a food it took back before, or a copy of the room's first food of that kind.
@@ -561,9 +594,11 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const point = roomPoint(event);
     if (!point) return;
     // The cabinets share row 85. The refrigerator, drawn last, gets that row.
-    const top = freezer && inside(freezer, point) && !inside(container, point);
-    if (fridge.dataset[top ? "freezerOpen" : "open"] !== "true") {
-      if (inside(top ? topOpening : opening, point)) setOpen(true, top);
+    const door = doors.find(({container}) => inside(container, point));
+    // The left cabinet ignores presses in a shell at most 950 pixels wide (Kitchen RVA 0x2bfa).
+    if (!door || (door.name === "left" && width <= 950)) return;
+    if (fridge.dataset[door.state] !== "true") {
+      if (inside(door.opening, point)) setOpen(true, door);
       return;
     }
     // SpriteContainer::RunClicks asks the slots in turn for a press inside the cabinet's rectangle (VA 0x664d8c), and
@@ -578,10 +613,20 @@ export function bindKitchenFridge(doc, clock = globalThis) {
           contents[slot] = null;
           stored.remove();
         }
+      } else if (stored.dataset.caseable) {
+        const detail = {toy: stored.dataset.caseable, pointer: event, point};
+        doc.dispatchEvent(new CustomEvent("babyz-closet-take", {detail}));
+        const held = scene.dataset.heldToy && doc.getElementById(scene.dataset.heldToy);
+        if (held) {
+          held.dataset.cabinetSlot = String(slot);
+          contents[slot] = null;
+          stored.remove();
+          saveFoods();
+        }
       } else foods.get(stored.dataset.food)?.take(event, point, slot);
       return;
     }
-    if ((top ? topClosing : closing).some(rect => inside(rect, point))) setOpen(false, top);
+    if (door.closing.some(rect => inside(rect, point))) setOpen(false, door);
   });
 }
 

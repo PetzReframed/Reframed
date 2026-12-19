@@ -98,7 +98,8 @@ const image = (dataset, [x, y, width, height], display) =>
 // jar of capacity 3 out of the refrigerator, the model of the Peas Food Jar and the Spoon, held at its ball 0, dipping
 // with ball 18 at (0, 10) of its own coordinates. Every frame of the jars starts hidden, as on the page.
 // localStorage is the browser's storage the page keeps its foods in, if any.
-function kitchen(localStorage = undefined, tray = false, spoonModel = null, coldBottle = false, bottleModel = null, placement = null) {
+function kitchen(localStorage = undefined, tray = false, spoonModel = null, coldBottle = false, bottleModel = null,
+                 placement = null, wallWidth = 0) {
   const spoonItem = new FakeNode("g", {dataset: {closetItem: "spoon", slot: "0", entry: "0", takes: "spoon"}});
   const spongeItem = new FakeNode("g", {dataset: {closetItem: "sponge", slot: "1", entry: "1"}});
   const peasItem = new FakeNode("g", {dataset: {closetItem: "peas-food-jar", slot: "2", entry: "2",
@@ -132,7 +133,25 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
                                   freezerClosing: "100,0,115,100;195,0,210,100",
                                   freezerSlots: "110,30,135,55;140,30,165,55;170,30,195,55"});
     fridge.append(new FakeNode("g", {dataset: {freezerShown: "open"}, attributes: {display: "none"}}));
-    const places = "[[1,20,40],[1,50,40],[2,20,70],[0,120,40],[0,150,40],[0,180,40]]";
+    const rows = [[1,20,40],[1,50,40],[2,20,70],[0,120,40],[0,150,40],[0,180,40]];
+    if (wallWidth) {
+      // The left shelf overlaps the right closing strip by two columns.
+      Object.assign(fridge.dataset, {
+        leftOpen: "false", leftContainer: "210,0,300,100", leftOpening: "210,0,300,100",
+        leftClosing: "210,0,222,100;288,0,300,100", leftSlots: "260,30,290,60", leftFirst: "medicine-bottle",
+        middleOpen: "false", middleContainer: "300,0,390,100", middleOpening: "300,0,390,100",
+        middleClosing: "300,0,312,100;378,0,390,100", middleSlots: "330,30,360,60", middleFirst: "sponge",
+      });
+      rows.push([2, 275, 60], [2, 345, 60]);
+      for (const name of ["left", "middle"]) {
+        fridge.append(new FakeNode("g", {dataset: {[name + "Shown"]: "open"}, attributes: {display: "none"}}));
+      }
+      for (const caseable of ["sponge", "medicine-bottle", "spoon"]) {
+        fridge.append(new FakeNode("g", {dataset: {caseable, places: JSON.stringify(rows)},
+          children: ["0", "1", "2"].map(awayFrame => image({awayFrame}, [0, 0, 4, 6]))}));
+      }
+    }
+    const places = JSON.stringify(rows);
     Object.assign(stored.dataset, {slot: "1", places});
     stored.removeAttribute("display");
     jar.setAttribute("display", "none");
@@ -160,7 +179,7 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   if (spoonModel) spoon.append(new FakeNode("g", {id: "spoon-live", dataset: {model: JSON.stringify(spoonModel)},
                                                  attributes: {display: "none"}}));
   const room = new FakeNode("svg", {attributes: {class: "movable-toy"}, children: [jar, spoon]});
-  room.viewBox = fridge.viewBox = {baseVal: {width: 600, height: 300}};
+  room.viewBox = fridge.viewBox = {baseVal: {width: wallWidth || 600, height: 300}};
   for (const svg of [room, closet, fridge]) {
     svg.getScreenCTM = () => ({inverse: () => ({})});
     svg.createSVGPoint = () => ({matrixTransform() { return {x: this.x, y: this.y}; }});
@@ -1163,6 +1182,113 @@ test("saved Kitchen copies take independent shelf and floor places and keep work
   }
 });
 
+function cabinets(records = new Map(), placement = null, width = 1024) {
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value),
+                   removeItem: key => records.delete(key)};
+  const k = kitchen(storage, true, null, true, null, placement, width);
+  const shelf = name => k.scene.querySelector(`[data-${name}-shown="open"]`);
+  const saved = () => JSON.parse(records.get("babyz:Kitchen:foods")).find(row => row.id === "cabinet-toys").items;
+  const held = () => k.doc.getElementById(k.scene.dataset.heldToy);
+  return {...k, shelf, saved, held};
+}
+
+test("the wall doors use cabinet sounds and only the left needs a wide shell", () => {
+  const narrow = cabinets(undefined, null, 950);
+  narrow.press([210, 0]);
+  narrow.press([300, 0]);
+  assert.equal(narrow.shelf("left").getAttribute("display"), "none");
+  assert.equal(narrow.shelf("middle").getAttribute("display"), null);
+
+  // An older food save has no wall entries. Both cabinets start filled.
+  const k = cabinets(new Map([["babyz:Kitchen:foods", "[]"]]), null, 951);
+  const sounds = [];
+  for (const action of ["open", "close"]) {
+    k.scene.addEventListener("babyz-closet-door-" + action, () => sounds.push(action));
+  }
+  k.press([210, 0]);
+  k.press([389, 99]);
+  assert.equal(k.shelf("left").children[0].dataset.stored, "medicine-bottle");
+  assert.equal(k.shelf("middle").children[0].dataset.stored, "sponge");
+  // An occupied slot takes precedence over a closing strip. Without a hand model the shelf must keep its toy.
+  k.press([289, 40]);
+  assert.equal(k.events.at(-1)[1].toy, "medicine-bottle");
+  assert.equal(k.shelf("left").children.length, 1);
+  assert.equal(k.shelf("left").getAttribute("display"), null);
+  k.press([290, 40]);
+  assert.equal(k.shelf("left").getAttribute("display"), "none");
+  assert.equal(k.shelf("middle").getAttribute("display"), null);
+  k.press([300, 0]);
+  assert.deepEqual(sounds, ["open", "open", "close", "close"]);
+});
+
+test("a Sponge transfers from the middle shelf to the refrigerator and goes back on a cancelled grab", () => {
+  const records = new Map();
+  function opened() {
+    const k = cabinets(records);
+    // Give the cabinet a room copy just as a take from the food closet would.
+    k.doc.addEventListener("babyz-closet-take", ({detail}) => {
+      if (detail.toy !== "sponge") return;
+      const toy = trayToy(k, "sponge", true);
+      toy.dispatchEvent(new CustomEvent("babyz-closet-grab", {detail: detail.pointer}));
+    });
+    k.press([5, 5]);
+    k.press([320, 10]);
+    return k;
+  }
+  let k = opened();
+  k.press([345, 40]);
+  assert.equal(k.held().dataset.toyKind, "sponge");
+  assert.equal(k.shelf("middle").children.length, 0);
+  trayPointer(k.held(), "pointermove", [20, 70]);
+  trayPointer(k.held(), "pointerup", [20, 70], 30);
+  assert.deepEqual(k.saved(), [{kind: "sponge", slot: 2}, {kind: "medicine-bottle", slot: 6}]);
+  k = opened();
+  assert.equal(k.shelf("middle").children.length, 0);
+  assert.equal(k.shelves.querySelector('[data-stored="sponge"]').dataset.slot, "2");
+  k.press([20, 70]);
+  assert.equal(k.shelves.querySelector('[data-stored="sponge"]'), null);
+  trayPointer(k.held(), "pointercancel", [400, 180]);
+  assert.equal(k.shelves.querySelector('[data-stored="sponge"]').dataset.slot, "2");
+  assert.deepEqual(k.saved(), [{kind: "sponge", slot: 2}, {kind: "medicine-bottle", slot: 6}]);
+});
+
+test("a Spoon can use an empty wall shelf, cancel and move to the freezer without a second room copy", () => {
+  const records = new Map();
+  let k = cabinets(records, [{id: "cabinet-toys", items: []}]);
+  k.press([225, 0]);
+  k.press([405, 45]);
+  k.press([430, 45]);
+  k.move([275, 40]);
+  trayPointer(k.spoonHit, "pointerup", [275, 40], 30);
+  assert.deepEqual(k.saved(), [{kind: "spoon", slot: 6}]);
+  assert.equal(k.shelf("left").children[0].getAttribute("transform"), "translate(275 60)");
+  assert.equal(k.scene.querySelectorAll("[data-mouth-ball]").length, 0);
+  k = cabinets(records);
+  k.press([225, 0]);
+  k.press([130, 5]);
+  k.press([275, 40]);
+  trayPointer(k.held().querySelector("rect"), "pointercancel", [210, 0]);
+  assert.deepEqual(k.saved(), [{kind: "spoon", slot: 6}]);
+  k.press([275, 40]);
+  const hit = k.held().querySelector("rect");
+  trayPointer(hit, "pointermove", [150, 40]);
+  trayPointer(hit, "pointerup", [150, 40], 30);
+  assert.deepEqual(k.saved(), [{kind: "spoon", slot: 4}]);
+  assert.equal(k.shelf("left").children.length, 0);
+  assert.equal(k.shelf("freezer").children[0].querySelector('[data-away-frame="0"]').getAttribute("display"), null);
+  assert.equal(k.scene.querySelectorAll("[data-mouth-ball]").length, 0);
+});
+
+test("cabinet restoration ignores bad slots, unknown kinds and duplicates without replacing an occupied shelf", () => {
+  const k = cabinets(undefined, [{id: "banana-food-jar", slot: 6}, {id: "cabinet-toys", items: [
+    null, {kind: "rag", slot: 7}, {kind: "sponge", slot: "2"}, {kind: "spoon", slot: -1},
+    {kind: "spoon", slot: 8}, {kind: "spoon", slot: 6}, {kind: "sponge", slot: 7}, {kind: "spoon", slot: 7},
+  ]}]);
+  assert.equal(k.shelf("left").children[0].dataset.food, "banana-food-jar");
+  assert.deepEqual(k.shelf("middle").children.map(node => node.dataset.stored), ["sponge"]);
+  assert.equal(k.shelves.querySelector('[data-stored="sponge"]'), null);
+});
+
 test("a bottle can travel between the freezer and refrigerator and return to the freezer on cancel", () => {
   const records = new Map();
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
@@ -1259,7 +1385,7 @@ test("a refrigerated bottle returns on cancel and shares empty shelf positions w
   assert.equal(k.held(), bottles[1]);
 });
 
-function trayToy(k, kind) {
+function trayToy(k, kind, copy = false) {
   // The grabbed and resting frames are centred on (300, 300). DroppedA is eight pixels taller.
   const toy = new FakeNode("g", {id: "kitchen-" + kind, dataset: {toyKind: kind, room: "Kitchen"},
     attributes: {transform: "translate(-250 -270)"}, children: [
@@ -1268,7 +1394,15 @@ function trayToy(k, kind) {
       image({toyFrame: "DroppedA"}, [285, 280, 30, 40], "none"),
     ]});
   toy.ownerDocument = k.doc;
-  toy.ownerSVGElement = k.spoon.ownerSVGElement;
+  const room = k.spoon.ownerSVGElement;
+  toy.ownerSVGElement = room;
+  if (copy) {
+    toy.id += "-closet-1";
+    const {viewBox, getScreenCTM, createSVGPoint} = room;
+    toy.ownerSVGElement = Object.assign(new FakeNode("svg", {attributes: {class: "movable-toy"}}),
+                                        {viewBox, getScreenCTM, createSVGPoint});
+    k.scene.append(toy.ownerSVGElement);
+  }
   toy.ownerSVGElement.append(toy);
   bindNurseryToy(toy, k.clock);
   return toy;

@@ -2026,6 +2026,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
     for (const control of controls) control.disabled = false;
     controls = [];
     toy.setAttribute("aria-pressed", "false");
+    const slot = toy.dataset.cabinetSlot;
+    delete toy.dataset.cabinetSlot;
+    if (cancel && slot !== undefined) {
+      putAway();
+      scene.dispatchEvent(new CustomEvent("babyz-cabinet-cancel", {detail: {kind, slot: Number(slot)}}));
+      return;
+    }
     if (cancel) {
       toy.setAttribute("transform", previous);
       if (previousSlot !== undefined) toy.dataset.chairSlot = previousSlot;
@@ -2338,7 +2345,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const pillowBelow = onto.sort((a, b) => drawLevel(a.toy) - drawLevel(b.toy)).at(-1);
     pillowBelow?.press();
     if (!intoBox.defaultPrevented && !stacked && !pillowBelow && slow && placed &&
-        scene.querySelector(".closet-contents[data-keeps]")) {
+        (scene.querySelector(".closet-contents[data-keeps]") || scene.querySelector("#kitchen-fridge"))) {
+      if (room === "Kitchen") detail.hand = at;
       toy.dispatchEvent(ask);
     }
     if (ask.defaultPrevented || intoBox.defaultPrevented || dressesBaby()) {
