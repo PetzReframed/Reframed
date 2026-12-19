@@ -3236,6 +3236,30 @@ test("the first update loads the diaper as LoadBabyBiorhythms does, from the sta
   assert.equal(baby.diaperStatus(), "1");
 });
 
+test("a short return uses a clean diaper's saved countdown without either load draw", () => {
+  for (const countdown of [0, 1, 234]) {
+    const state = poopState(null);
+    const stored = {diaperCountdown: String(countdown), diaperTime: "999"};
+    const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, stored, words: [0, 0, 0]});
+    baby.entered();
+    baby.words.push(4); // Only the hiccup draw. The entry still blocks the poop goal.
+    baby.update();
+    assert.deepEqual(baby.words, []);
+    assert.deepEqual(state.diaper, {status: 0, time: 999, countdown: Math.max(0, countdown - 1), block: 140});
+  }
+});
+
+test("a short return with a dirty diaper redraws only the dirty timer and resets the time", () => {
+  const state = poopState(null), stored = {diaperCountdown: "234", diaperTime: "999"};
+  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, diaper: "1", state, stored,
+                         words: [0, 0, 0], now: () => 1_234_000_000});
+  baby.entered();
+  baby.words.push(8, 20, 4); // Draw 32 minutes, then skip the word and the hiccups.
+  baby.update();
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(state.diaper, {status: 1, time: 1_234_000, countdown: 26_879, block: 140});
+});
+
 test("a run-out poop countdown draws the poop after the entry's goal, and metascript 360 plays action 645", () => {
   // The entry's goal 8 sets byte 0x15f, so the first update's block does not draw the poop. The follow-up plays as in
   // the test of the baby's voice (words 0, 0 and 0).

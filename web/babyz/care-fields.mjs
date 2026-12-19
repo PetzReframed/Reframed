@@ -146,6 +146,18 @@ function savedDevelopment(view, spotLists) {
   return validDevelopment(value) ? value : null;
 }
 
+// SetDiaperStatus draws at most 90 minutes of 14 updates per second. The following time
+// is time() at the last dirty diaper, still present after the diaper is changed.
+export function validDiaperClock(clock) {
+  return Number.isInteger(clock?.countdown) && clock.countdown >= 0 && clock.countdown <= 90 * 840 &&
+    Number.isInteger(clock.time) && clock.time >= 0 && clock.time <= 0x7fffffff;
+}
+
+function savedDiaperClock(view, spotLists) {
+  const clock = {countdown: view.getInt32(spotLists - 9, true), time: view.getInt32(spotLists - 4, true)};
+  return view.getUint8(spotLists - 5) <= 1 && validDiaperClock(clock) ? clock : null;
+}
+
 export function readSavedCare(bytes, spotLists) {
   if (spotLists === undefined) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -156,7 +168,8 @@ export function readSavedCare(bytes, spotLists) {
   const age = view.getInt32(BRAINS + 8 * 4, true), visits = view.getInt32(at.sick - 4, true);
   const spots = at.sizes ? Array.from({length: 17}, (_, i) =>
     view.getInt32(at.sizes + i * 4, true) > 0 ? "1" : "0").join("") : null;
-  return {diaper: flag <= 1 ? flag : null, illness: {sick: Boolean(bytes[at.sick]), spots},
+  return {diaper: flag <= 1 ? flag : null, diaperClock: savedDiaperClock(view, spotLists),
+          illness: {sick: Boolean(bytes[at.sick]), spots},
           age: validAge(age) ? age : null, visits: validVisits(visits) ? visits : null,
           development: savedDevelopment(view, spotLists), ...savedFavorites(view, at.sick)};
 }
@@ -202,7 +215,7 @@ export function adoptionFields(care) {
 // savedTime}, each optional) and both checksums updated. For a prepared save with illness data,
 // SetChickenPoxLevel changes just the sign of each existing spot size (0x598028-0x5982ee).
 export function editCareFields(bytes, changes, spotLists,
-                               {illness, diaper, favoriteFood, favoriteToy, development, age, visits} = {}) {
+                               {illness, diaper, diaperClock, favoriteFood, favoriteToy, development, age, visits} = {}) {
   const bodyEnd = checkedBody(bytes);
   const copy = new Uint8Array(bytes);
   const view = new DataView(copy.buffer);
@@ -239,6 +252,11 @@ export function editCareFields(bytes, changes, spotLists,
       view.setInt32(at.sick + 5, favoriteToy.concept, true);
       view.setInt32(at.sick + 9, favoriteToy.time, true);
     }
+  }
+  if (at && diaperClock != null && savedDiaperClock(view, spotLists)) {
+    if (!validDiaperClock(diaperClock)) throw new Error("Invalid saved diaper countdown or time.");
+    view.setInt32(spotLists - 9, diaperClock.countdown, true);
+    view.setInt32(spotLists - 4, diaperClock.time, true);
   }
   if (at && diaper != null && bytes[spotLists - 5] <= 1) {
     if (diaper !== 0 && diaper !== 1) throw new Error("Invalid saved diaper flag.");

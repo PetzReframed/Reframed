@@ -32,7 +32,7 @@ A new age calls `UpdateLinezFileStuff` (`0x55a39f`). It averages two Linez cache
 
 **Drift.** `HandleBiorhythms` calls every brain's `Update` (`0x55a288`). `LoadBabyBiorhythms` makes energy and fullness centring brains, type 2 with centre 0 and centring rate 30 (`0x58bfab–0x58c0f6`), and fatness type 1 (`0x58c108`). The constructor clears the deadline at offset `0x24` (`0x492f25`). Once the integer quotient `timeGetTime() / 17` exceeds that deadline, `XBrain::Update` moves the value one step toward its centre and reads the clock again to set a new deadline 60 times the rate later (`0x49339d–0x49340b`). With rate 30 that is 1,800 units of 17 ms. The first update past zero takes a point from each positive value, then each loses one point about every 30.6 seconds.
 
-**Loading.** `LoadBabyBiorhythms` divides the seconds since the saved time by 60.0 (`0x58c40b–0x58c41c`). After more than 180 minutes away, or with the shell's byte `0x2b` set, it sets energy to 100 (`0x58c42c–0x58c4ca`). When the shell field at `0x594` is zero it does so on every load (`0x58c43e`). In the same pass the shell byte `0x2b` also sets fullness to 50, and value 4 becomes 0 (`0x58c4dd–0x58c57d`). A baby whose fullness is below 10 after such an absence sets a flag at a 25 percent chance (`0x58c6b1–0x58c6f3`). When value 5 is 0, a 1 percent chance or that flag sets it to 1 (`0x58c781–0x58c7f5`). When value 5 is already positive, the pass sets fullness to 50 (`0x58c81c–0x58c909`). The rest of the pass moves the illness and the chicken pox on ([loading](illness.md#loading)).
+**Loading.** `LoadBabyBiorhythms` divides the seconds since the saved time by 60.0 and truncates to whole minutes (`0x58c40b–0x58c433`). After at least 181 minutes away, or with the shell's byte `0x2b` set, it sets energy to 100 (`0x58c42c–0x58c4ca`). When the shell field at `0x594` is zero it does so on every load (`0x58c43e`). In the same pass the shell byte `0x2b` also sets fullness to 50, and value 4 becomes 0 (`0x58c4dd–0x58c57d`). A baby whose fullness is below 10 after such an absence sets a flag at a 25 percent chance (`0x58c6b1–0x58c6f3`). When value 5 is 0, a 1 percent chance or that flag sets it to 1 (`0x58c781–0x58c7f5`). When value 5 is already positive, the pass sets fullness to 50 (`0x58c81c–0x58c909`). The rest of the pass moves the illness and the chicken pox on ([loading](illness.md#loading)).
 
 ## Getting the baby into a high chair
 
@@ -463,4 +463,5 @@ The playable feeding of issue #35 needs, in this order:
 
 | Bug | Summary |
 | --- | --- |
+| [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md) | Counting whole minutes also keeps energy and illness from changing up to 59 seconds early. |
 | [Lifting the baby lost a bite](bugs/port/lifting-the-baby-lost-a-bite.md) | Picking the baby up while it chewed used up the spoonful or treat without feeding the baby. |

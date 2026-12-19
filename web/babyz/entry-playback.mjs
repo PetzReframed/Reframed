@@ -7922,13 +7922,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return {...detail, taken, kind: taken ? 1 : undefined, removed, balls: bare ? [] : DIAPER_BALLS, diapered: !bare};
   }
   function loadDiaper() {
-    // LoadBabyBiorhythms (0x58bf8d) sets the poop countdown to rand2(2, 5) x 840 at percentChance(20), else to
-    // rand2(2, 30) x 840 (0x58c5dc-0x58c657), and then SetDiaperStatus with the saved dirty flag (0x58cbb2-0x58cbd5),
-    // which for a dirty diaper keeps the time of the load and draws the countdown again. The page loads the baby at its
-    // first update and takes the flag from #held-audio, which the preparer and the storage set.
-    const draw = percentChance(20) ? rand2(2, 5, random) : rand2(2, 30, random);
-    baby.diaper = {status: 0, time: 0, countdown: draw * 840, block: 0};
+    // LoadBabyBiorhythms skips the draw (0x58c48f) on a short return. Storage supplies the saved
+    // countdown then, including zero. A dirty diaper always takes the load time and draws again
+    // through SetDiaperStatus (0x58cbb2-0x58cbd5).
+    const countdown = stored?.diaperCountdown !== undefined ? Number(stored.diaperCountdown) :
+      (percentChance(20) ? rand2(2, 5, random) : rand2(2, 30, random)) * 840;
+    baby.diaper = {status: 0, time: Number(stored?.diaperTime ?? 0), countdown, block: 0};
     if (Number(doc.getElementById("held-audio")?.dataset.diaperStatus) === 1) setDiaper(1);
+    // All rooms share this baby. Read the current count at save time without writing every update.
+    doc.addEventListener?.("babyz-diaper-clock", event => {
+      Object.assign(event.detail, {countdown: baby.diaper.countdown, time: baby.diaper.time});
+    });
   }
   function wantsToy(toy) {
     return Boolean(baby.want && baby.want.concept === toyConcept(toy));

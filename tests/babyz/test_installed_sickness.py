@@ -147,6 +147,31 @@ class InstalledSicknessTests(unittest.TestCase):
             (0x590bdc, "mov", "dword ptr [ecx + 0x95460], eax"), (0x590bf2, "call", "0x4f9165"),
             (0x590c03, "mov", "dword ptr [ecx + 0x95458], eax"), (0x590c33, "mov", "byte ptr [eax + 0x9545c], 0")])
 
+    def test_short_visits_resume_the_diaper_countdown_until_181_whole_minutes(self):
+        self.same([
+            # PetzInfo::StreamIn reads a countdown, the dirty flag and the last time set by SetDiaperStatus.
+            (0x601d79, "push", "4"), (0x601d81, "add", "edx, 0x95458"),
+            (0x601d91, "push", "1"), (0x601d99, "add", "eax, 0x9545c"),
+            (0x601da8, "push", "4"), (0x601db0, "add", "ecx, 0x95460"),
+            # LoadBabyBiorhythms converts difftime / 60 to a signed integer before checking the threshold.
+            (0x58c413, "call", "dword ptr [0x6c8420]"), (0x58c41c, "fdiv", "qword ptr [0x6c8b40]"),
+            (0x58c422, "call", "0x6b4fe4"), (0x6b4fe4, "jmp", "dword ptr [0x6c8424]"),
+            (0x58c42c, "cmp", "dword ptr [ebp - 0x74], 0xb4"), (0x58c433, "setg", "dl"),
+            # Ordinary shell mode skips the redraw and goes straight to the dirty flag.
+            (0x4cc485, "mov", "dword ptr [ecx + 0x594], 1"),
+            (0x58c445, "je", "0x58c495"), (0x58c482, "jne", "0x58c495"),
+            (0x58c48f, "je", "0x58cb90"), (0x58c5dc, "push", "0x14"),
+            (0x58c625, "mov", "dword ptr [edx + 0x95458], eax"),
+            (0x58c657, "mov", "dword ptr [edx + 0x95458], eax"),
+            (0x58cbd5, "call", "dword ptr [eax + 0x164]"),
+            (0x590ba0, "cmp", "dword ptr [ebp + 8], 1"), (0x590ba4, "jne", "0x590c24"),
+            (0x590bee, "push", "0x5a"), (0x590bf0, "push", "0x1e"),
+            (0x590bfa, "imul", "eax, eax, 0xe"), (0x590bfd, "imul", "eax, eax, 0x3c"),
+            (0x55a4e6, "sub", "eax, 1"), (0x55a514, "mov", "dword ptr [edx + 0x95458], 0")])
+        self.assertEqual(struct.unpack("<d", self.read(0x6c8b40, 8))[0], 60.0)
+        entry, = struct.unpack("<I", self.read(0x6c8424, 4))
+        self.assertEqual(self.read(IMAGE_BASE + entry + 2, 6), b"_ftol\0")
+
     def test_the_save_keeps_signed_spot_sizes_paint_indices_and_the_illness_byte(self):
         self.same([
             # PetzInfo::StreamOut writes two counted lists, a four-byte load count, then the illness byte.
