@@ -93,6 +93,7 @@ test("a closet copy follows its own grip and keeps its resting action, turn and 
   assert.deepEqual(copy.grip(), [120, 160]);
   room.tick();
   assert.equal(copy.frame.pose.index, 1);
+  assert.equal(copy.frame.pose.yaw, 5);
   assert.deepEqual(copy.grip(), [120, 160]);
   room.finish();
   assert.equal(copy.frame.pose.action, 7);

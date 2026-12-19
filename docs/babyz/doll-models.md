@@ -209,6 +209,10 @@ On the 1024 by 768 Nursery the two dolls' prepared shapes would take 43,331 byte
 - The Petz 5 rasterizers moved to `web/shared` keep their own checks, which import them from there, among them [`native-filled-circle.test.mjs`](../../tests/petz/native-filled-circle.test.mjs), [`native-surface-line.test.mjs`](../../tests/petz/native-surface-line.test.mjs) and [`native-clipped-circle.test.mjs`](../../tests/petz/native-clipped-circle.test.mjs).
 - Routines cited only by their start address were read in the decompiled reading aid or in disassembly. The live drawing is compared with the prepared pictures, and nothing on this page was compared with the running original game.
 
+## Bugs
+
+- [Dolls turned too fast when picked up](bugs/port/doll-turn-speed.md)
+
 ## Not established
 
 - What the nine words at offset `0x14` of the skeleton header hold, what the dwords that `_LoadBallzHeader` keeps at fields `0x158` and `0x160` are for, and what reads its table of 9998.

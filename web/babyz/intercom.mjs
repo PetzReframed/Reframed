@@ -47,10 +47,10 @@ const AIM_TOP = 10, AIM_KEEP = 0.9;
 // The Rattle swings on ScriptSprite's default length of 147 with a damping of 0.2 (VA 0x4cf750-0x4cf771).
 const SWING_LENGTH = 147, SWING_DAMPING = 0.2;
 
-function aimStep(fudger, roll) {
+function aimStep(fudger, roll, top = fudger.top ?? AIM_TOP, gain = top / 3) {
   // Fudger::DoFudgeModeAim (VA 0x4ae85b) with no lead: it speeds up toward the target, the shorter way round, until
   // the distance it would take to stop reaches the target, then slows down. The bounds compare the plain values.
-  const {target, top = AIM_TOP} = fudger, gain = top / 3;
+  const {target} = fudger;
   let speed = fudger.velocity, stopping = 0, next;
   if (speed !== 0) {
     let step = speed, count = 0;
