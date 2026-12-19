@@ -117,6 +117,24 @@ test('Put back into the game: an edited template is adopted under its name, and 
   assert.equal(inspectPetAppearance(answer.bytes).payloadChecksumVerified,true);
   assert.equal(writes.length,written,'the game writes nothing: the page does');assert.deepEqual(scene(),inScene,'the trial pet never stays');
   assert.equal(world.global66aa04,roster,'the trial\'s own roster row is erased');assert.equal(own(),record,'the pet keeps its own record');
+
+  // The Test Pen keeps a copy out alongside the resident until it closes.
+  const ids=()=>rows().map(entry=>entry.row.field0&65535),originalIds=ids(),files=placed.length;
+  await assert.rejects(tool.openTrial(broken),refusal('load'));
+  const {actor,close}=await tool.openTrial(pet);
+  try{
+   const id=actor.execution.field3694&65535;
+   assert.ok(actor.execution.field39a8&0x200,'the copy cannot be saved');
+   assert.ok(!originalIds.includes(id)&&!inScene.includes(id),'a free ID');
+   assert.deepEqual(ids(),[...originalIds,id]);
+   assert.ok(scene().includes(id)&&actor.execution.field3b64===world.global66a810.field4.fieldc,'the actor is in the current room');
+   assert.ok(actor.execution.field4b64!==record&&actor.execution.field4b64===rows().at(-1).info,'the copy uses its own record');
+   assert.equal(heap.stackDiagnostics().frames,frames,'the pen holds no native stack frames');
+  }finally{await close();}
+  await close();
+  assert.deepEqual(ids(),originalIds);assert.equal(world.global66aa14,roster);assert.equal(own(),record);
+  assert.deepEqual(scene(),inScene);assert.equal(writes.length,written);assert.equal(placed.length,files);
+
   // A copy of a pet the roster does not hold under that name, ID and GUID (the template keeps its breed's name).
   await assert.rejects(tool.replace({bytes:copy}),refusal('gone'));
   await assert.rejects(tool.replace({bytes:broken}),refusal('load'));

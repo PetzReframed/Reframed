@@ -7,6 +7,9 @@ on:
       - desktop/Cargo.lock
       - desktop/build.rs
       - desktop/src/**
+      - desktop/tests/**
+      - desktop/package.json
+      - tools/shared/build_desktop_editor.mjs
       - desktop/*.conf.json
       - desktop/icons/**
       - web/icons/**
@@ -31,11 +34,19 @@ jobs:
             /*
             !/*/
             /desktop/
-            /web/icons/
-            /web/petz/browser-desktop-input-region.js
-            /web/petz/browser-desktop-pixels.js
-            /web/petz/browser-desktop-scene.js
-            /web/shared/browser-name-tags.js
+            /web/
+            /tests/petz/
+            /tests/shared/
+            /tools/shared/
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26'
+      - name: Check desktop integration and package the client
+        run: |
+          npm ci --ignore-scripts
+          node --test --test-concurrency=1 desktop/tests/*.test.mjs
+          node tools/shared/build_desktop_editor.mjs "$RUNNER_TEMP/payload"
+          test -s "$RUNNER_TEMP/payload/__desktop_editor/editor.js"
       - name: Verify the Linux desktop uses the patched GLib
         working-directory: desktop
         run: |

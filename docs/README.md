@@ -102,6 +102,7 @@ Commands in these guides run from the root of the repository.
 
 #### [Interface](petz/interface/README.md)
 
+- [AI Asset Editor and the Test Pen](petz/interface/asset-editor.md)
 - [Browser storage design](petz/interface/browser-storage-design.md)
 - [Browser pet storage](petz/interface/file-storage.md)
 - [The Help menu and Petz Profile](petz/interface/help-and-profile.md)

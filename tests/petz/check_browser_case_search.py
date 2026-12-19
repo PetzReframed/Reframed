@@ -163,6 +163,29 @@ def run(browser, origin, runtime, config):
         assert drawn['fill'] == ours['fill'] and near(drawn['edge'], ours['edge']) and near(drawn['edge'], ours['side']), (drawn, ours)
         result['button'] = {'rect': b, 'goTo': go, 'drawn': drawn, 'ours': ours}; progress('button', **result['button'])
 
+        # Windows can request a context menu on the newly opened popup at release.
+        # Exercise that order even where the browser sends contextmenu on press.
+        def choose(key, checked):
+            choice = page.locator(f'[data-case-option="{key}"]')
+            assert choice.get_attribute('aria-checked') == checked
+            assert choice.evaluate("""row => !row.dispatchEvent(new MouseEvent('contextmenu',
+                {button: 2, bubbles: true, cancelable: true}))""")
+            choice.click()
+
+        # Hide both buttons, then reopen the menu from the handle to get them back.
+        gear = page.locator('[data-case-menu] > [data-petz-menu-toggle]')
+        for key, control in [('search', button), ('menu', gear)]:
+            control.click(button='right')
+            choose(key, 'false')
+            control.wait_for(state='hidden')
+        for key, control in [('menu', gear), ('search', button)]:
+            to((r[0] + r[2]) // 2, r[1] + 12)
+            page.mouse.down(button='right'); wait(3); page.mouse.up(button='right')
+            choose(key, 'true')
+            control.wait_for(state='visible')
+        assert state()['rect'] == r
+        placed(s, ui())
+
         # The button shows the field above the Case, with the keyboard.
         button.click(); wait(4)
         u = ui(); assert u['field']['shown'] and u['field']['focused'] and u['field']['clear'] and u['field']['value'] == '', u

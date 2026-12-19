@@ -252,11 +252,17 @@ export function installFilePickerStyle(doc){
  dialog[data-native-file-picker] .nd-msg-buttons .nd-push{flex:1 1 96px;width:auto;height:auto}
  }`);doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];filePickerDocuments.add(doc);
 }
-const adopted=new WeakSet();
-export function installClassicDialogStyle(doc){
- if(adopted.has(doc))return;const view=doc.defaultView,urls=new Map(),sheet=new view.CSSStyleSheet();
+const sheets=new WeakMap();
+export function classicDialogSheet(doc){
+ if(sheets.has(doc))return sheets.get(doc);
+ const view=doc.defaultView,urls=new Map(),sheet=new view.CSSStyleSheet();
  const image=svgText=>{if(!urls.has(svgText))urls.set(svgText,URL.createObjectURL(new Blob([svgText],{type:'image/svg+xml'})));return `url("${urls.get(svgText)}")`;};
- sheet.replaceSync(css(image));doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];adopted.add(doc);
+ sheet.replaceSync(css(image));sheets.set(doc,sheet);
+ return sheet;
+}
+export function installClassicDialogStyle(doc){
+ const sheet=classicDialogSheet(doc);
+ if(!doc.adoptedStyleSheets.includes(sheet))doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];
 }
 // MB_ICONMASK values 1 to 4 have a picture (class nd-icon1 to nd-icon4).
 export const classicMessageIcon=flags=>ICONS[(flags>>4)&15]?`nd-msg-icon nd-icon${(flags>>4)&15}`:null;

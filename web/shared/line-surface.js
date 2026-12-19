@@ -241,7 +241,7 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
     if (x < 0 || x >= width || y < 0 || y >= height) throw new Error("Native line pixel left its prepared surface.");
     const at = (y * width + x) * 4;
     data.set(color, at);
-    data[at + 3] = 255;
+    if (color.length === 3) data[at + 3] = 255;
   };
   for (let y = 0; y < height; y++) {
     const start = rows[y].start + offsets[y], end = rows[y].end + offsets[y];
@@ -252,7 +252,7 @@ function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
         // Native tiles and source rows are bottom-up; decoded swatches are top-down.
         const sy = source.height - 1 - ((placement.y + height - 1 - y) % source.height);
         const sx = (placement.x + x) % source.width, at = (sy * source.width + sx) * 4;
-        pixel(x, y, source.data.subarray(at, at + 3));
+        pixel(x, y, source.data.subarray(at, at + 4));
       } else {
         pixel(x, y, edge ?? fill);
       }

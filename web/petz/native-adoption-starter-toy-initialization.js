@@ -33,6 +33,11 @@ const moduleProperties={
  autoroll:[[2,1,0],[6,3,0],[7,9,0],[8,40,11],[9,40,11],[10,28,5],[19,50,11],[23,20,11],[25,90,11],[26,90,11],[27,90,11],[32,30,11],[35,90,11],[36,100,0]],
  tug:[[2,35,0],[6,2,0],[7,9,0],[8,55,11],[9,55,11],[10,28,5],[11,90,11],[19,75,11],[20,90,11],[26,55,11]]
 };
+export function starterAdjectiveRows(container){
+ const name=moduleStatic3064[container];
+ const kind=({Milk:'milk',Bone:'bone',Bone_F1:'bone',Stic:'stick',Stic_D1:'stick',Tugs:'tug',Ball_A1:'autoroll'})[name];
+ return moduleProperties[kind]?.map(row=>row.slice());
+}
 const moduleStatic3064={'Toyz/Milk Bottle.toy':'Milk','Toyz/Bone.toy':'Bone','Toyz/Fish Bone.toy':'Bone_F1','Toyz/Stick.toy':'Stic','Toyz/Driftwood.toy':'Stic_D1','Toyz/Tug Toy.toy':'Tugs','Toyz/Auto-Rolling Ball.toy':'Ball_A1'};
 
 // Alpo DoInitDownload4a6e30, InitToy4eb890, Edible assets4ec1c0 and the
@@ -96,6 +101,12 @@ export function createNativeAdoptionStarterToyInitialization(world){
   invoke(actor,s.field0,0x1f4,info,6);
   const table=s.field0;s.field3b6c=0;s.flag3b78=1;invoke(actor,table,0x2e0);
   invoke(actor,s.field0,0x2e4,first,second);
+  // Run the original draws even for overridden fields. Restored items
+  // keep the values in the save, just as they do in InitToyExtraCode.
+  if((Number(first)&255)&&world.editorItemAdjectives){
+   for(const [index,value] of world.editorItemAdjectives(s.field0.module))
+    invoke(actor,s.field0,0x190,index,value);
+  }
   use('registerNativeStarterToy',a=>createNativePetUtilitySprites(a,world).register(a),actor);
   invoke(actor,s.field0,0x2e8);invoke(actor,s.field0,0x1ac,0);
  }

@@ -380,6 +380,18 @@ async function looseEyeWalk(type){
  f.context.random.next=()=>99;
  return {m,world,f,eye,other,utility};
 }
+test('ejected eyes keep the Oddball as their target on either creature roll and can still choose a toy',async()=>{
+ for(const type of [12,13])for(const roll of [18,19,17]){
+  const {m,world,f,eye}=await looseEyeWalk(type);
+  m.startOddballzFood(eye);
+  world.cat.being.state=new Int16Array(0x17);
+  world.cat.being.state[0x15]=100;
+  f.context.random.next=()=>80+roll; // Same choice modulo 20, above the chance to change course.
+  m.ejectOddballzEye(eye,world,type+2);
+  const target=roll===17?f.owners.get(24):world.cat;
+  assert.equal(eye.field8239,target.type,`eye ${type}, roll ${roll}`);
+ }
+});
 test('walking eyes publish the left and right Ballz points and respect the other eye on the early roll',async()=>{
  for(const [type,pending,timer] of [[12,false,280],[13,true,281],[12,true,280]]){
   const {m,world,f,eye,other,utility}=await looseEyeWalk(type);

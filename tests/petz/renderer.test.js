@@ -2615,6 +2615,18 @@ test("paintball pixels reject unsupported materials, malformed sources and inval
   assert(rasterNativePaintball({ parent, geometry: null, mark: paintMaterial, lookup: paintLookup }) === null,
     "A culled marking was rendered");
 });
+test("transparent coat samples stay transparent on clipped paint and connecting lines", () => {
+  const source = { width: 1, height: 1, data: new Uint8ClampedArray([1, 2, 3, 0]) };
+  const parent = { radius: 3, fuzz: 0, outline: -1 };
+  const geometry = nativePaintballGeometry({ parentExtent: 6, sizePercent: 100, direction: [0,0,-1], project: false });
+  const paint = rasterNativePaintball({ parent, geometry, mark: paintMaterial, lookup: paintLookup, source });
+  assert(paint.paintedPixels > 0 && paint.data.every((value, index) => index % 4 !== 3 || !value),
+    "Paint replaced a transparent texel with an opaque color");
+  const line = rasterNativeLine({ ...nativeLineFixture, source, lookup: new NativeLineFuzzLookup(() => 0),
+    outline: 0, leftColor: "#ff0000", rightColor: "#0000ff" });
+  assert(line.data[3] === 255 && line.data[7] === 0 && line.data[line.width * 4 - 1] === 255,
+    "A line must keep its solid edges around a transparent texture");
+});
 test("native line coats center odd rectangular windows in a bottom-up repeated 256 tile", () => {
   const lookup = new NativeLineFuzzLookup(() => 0), before = lineTextureFixture.data.slice();
   const image = rasterNativeLine({ ...nativeLineFixture, lookup, source: lineTextureFixture });

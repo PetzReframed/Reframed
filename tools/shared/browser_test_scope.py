@@ -15,7 +15,7 @@ def affected_games(paths):
     for path in paths:
         if path.startswith(('web/babyz/', 'server/babyz/', 'tools/babyz/', 'tests/babyz/')):
             continue
-        if path.startswith(('web/petz/', 'server/petz/', 'tests/petz/', 'resources/petz/', 'resources/restored-rooms/')):
+        if path.startswith(('desktop/src/', 'web/petz/', 'server/petz/', 'tests/petz/', 'resources/petz/', 'resources/restored-rooms/')):
             petz = True
         elif path.startswith(('web/oddballz/', 'server/oddballz/', 'tests/oddballz/', 'tools/oddballz/', 'resources/oddballz/')):
             oddballz = True

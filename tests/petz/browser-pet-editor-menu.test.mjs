@@ -20,6 +20,20 @@ function bar(uiConfiguration={},{tools=['breed','editor']}={}){
  return{sent,opened,header,toolRows,names:()=>root.children.filter(e=>e.tag==='button').map(e=>e.textContent)};
 }
 
+test('the asset editor needs the Petz desktop capability and a connected panel',()=>{
+ const options={tools:['editor','assetEditor']};
+ const rows=settings=>bar(settings,options).toolRows().map(row=>row.dataset.portCommand);
+ assert.deepEqual(rows({}),['editor']);
+ assert.deepEqual(rows({desktopBuild:true}),['editor']);
+ assert.deepEqual(rows({desktopAssetEditor:true}),['editor']);
+ const desktop={desktopBuild:true,desktopAssetEditor:true};
+ assert.deepEqual(bar(desktop).toolRows().map(row=>row.dataset.portCommand),['breed','editor']);
+ const made=bar(desktop,options),asset=made.toolRows()[1];
+ assert.equal(asset.textContent,'AI Asset Editor...');
+ asset.fire('click');
+ assert.deepEqual(made.opened,['assetEditor']);
+});
+
 test('Tools has Editor... under Breed...; the row asks the page for the chooser and sends the game nothing',()=>{
  assert.deepEqual(BROWSER_PET_EDITOR_COMMAND,{id:61209,text:'Editor...',parent:'menu.tools'});
  assert.deepEqual(browserPetEditorKeys(),['menu.tools','menu.tools.editor','command.61209']);
@@ -59,7 +73,15 @@ test('the Editor is wired: the page\'s gate and services, the game\'s service, t
  assert.match(page,/createBrowserPetEditorSession\(\{application:\(\)=>application,save:\(\)=>savePets\(\),/);
  assert.match(page,/import\('\.\/editor\/pet-editor\.js'\)/,'the editor window loads at its first opening');
  assert.match(app,/editor:\(\)=>onOptionsRequest\('editor'\)/);assert.match(app,/allowed:\(\)=>browserPetEditorState\(cheatPolicy\)\.allowed/);
- assert.match(app,/tool:createBrowserPetEditorTool\(world,\{drive:cheatDrive\}\),pets:\(\)=>localFilePets\('list'\),preview:createBrowserPetEditorPreview\(\{breeds,registry\}\)/);assert.match(app,/petEditor:petEditorOptions,/);
+ assert.match(app,/const penBreeds=\(\)=>assetTrial\?\.active\?penBreedProviders\(breeds,uiConfiguration\.assetOverrides,trialOverrides\):null/);
+ assert.match(app,/createBrowserPetEditorTool\(world,\{drive:cheatDrive,penBreeds\}\)/);
+ assert.match(app,/const editorEnabled=uiConfiguration\?\.desktopBuild===true&&uiConfiguration\.desktopAssetEditor===true/);
+ assert.match(app,/if\(editorEnabled\)\{\s*const \{createDesktopAssetTrial\}=await import\('\.\/browser-asset-trial\.js'\);\s*assetTrial=createDesktopAssetTrial\(/);
+ assert.match(app,/tool:editorTool,makeDraft:assetTrial\?\.makeTemplate,pets:\(\)=>assetTrial\?\.active\?\[\]:localFilePets\('list'\)/);
+ assert.match(app,/preview:createBrowserPetEditorPreview\(\{breeds,registry,penBreeds\}\)/);
+ assert.match(host,/setPaused:value=>command\('assetTrialPaused',value\)/);
+ assert.match(worker,/assetTrialPaused:value=>application\.assetTrial\.setPaused\(value\)/);
+ assert.match(app,/petEditor:petEditorOptions,/);
  assert.match(worker,/petEditorSnapshot:\(\)=>application\.petEditor\.snapshot\(\)/);assert.match(worker,/petEditorTemplate:value=>application\.petEditor\.template\(value\)/);
  assert.match(worker,/petEditorPreview:value=>application\.petEditor\.preview\(value\)/);
  assert.match(worker,/petEditorAdopt:value=>application\.petEditor\.adopt\(value\)/);assert.match(worker,/petEditorReplace:value=>application\.petEditor\.replace\(value\)/);

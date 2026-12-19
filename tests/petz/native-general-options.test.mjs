@@ -208,6 +208,20 @@ test('WM_PAINT previews the chosen wallpaper at its own size in 0x405 (Logo.bmp 
  g.world.global658fac=2;g.api.procedure('dlg',0x114,2,g.control(0x3fc));assert.equal(g.world.global658fac,0); //SB_PAGELEFT: 2-4-1, clamped to 0
  const names=g.world.global659530;g.api.procedure('dlg',2,0,0);assert.equal(g.world.globalHandle(names),null);
 });
+test('a disabled wallpaper is absent from both list passes and remains selected across unrelated options',()=>{
+ const f=fixture({wallpaper:'Bricks',wallpapers:['Bricks.bmp','Stars.bmp']});
+ f.world.nativeContentSwitch={has:(folder,name)=>folder==='wallpapers'&&name==='Bricks.bmp'};
+ f.api.procedure('dlg',0x110,0,0);
+ assert.deepEqual(f.control(0x3fc).range,[0,1]);
+ assert.equal(ansi(f.heap.bytes(f.world.global659530,0,0x104)),'Stars.bmp');
+ assert.equal(f.world.global658fac,1);
+ f.api.procedure('dlg',0x111,1,0);
+ assert.equal(ansi(f.heap.bytes(f.shell,0x3f4,0x104)),'Bricks');
+ const g=fixture({wallpaper:'Bricks',wallpapers:['Bricks.bmp','Stars.bmp']});
+ g.world.nativeContentSwitch=f.world.nativeContentSwitch;
+ g.api.procedure('dlg',0x110,0,0);g.api.procedure('dlg',0x114,0,g.control(0x3fc));g.api.procedure('dlg',0x111,1,0);
+ assert.equal(ansi(g.heap.bytes(g.shell,0x3f4,0x104)),'Stars');
+});
 test('a wallpaper scroll reloads the Playpen at once when the game is there, and Cancel puts the opening wallpaper back',async()=>{
  const {NATIVE_PLAYPEN_AREA_TABLES}=await import('../../web/petz/native-playpen-area-tables.js');
  const f=fixture({wallpapers:['Bricks.bmp','autumn.bmp']}),loads=[];f.api.procedure('dlg',0x110,0,0);

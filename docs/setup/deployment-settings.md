@@ -1608,6 +1608,36 @@ keep these headers. If a proxy
 drops `'wasm-unsafe-eval'`, the game still runs on its JavaScript loops. The
 microphone needs a secure context: `localhost` or HTTPS.
 
+## Petz Update Feed
+
+To list the Petz page in the [Petz Update Feed](https://fantazzled.com/directory/puf/pufinfo.html),
+set `PETZ_PUBLIC_URL` to the site's public origin in `.env`. Copy the frame URL
+from the directory's instructions into `PETZ_UPDATE_FEED_URL`, omitting the
+question mark and all parameters. Set `PETZ_UPDATE_FEED_ENABLED` to `true`
+when ready to send updates. The defaults are shown below.
+
+```dotenv
+PETZ_UPDATE_FEED_ENABLED=false
+PETZ_UPDATE_FEED_URL=
+```
+
+Restart the server and visit the public Petz page in a browser that supports
+[credentialless frames](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/IFrame_credentialless).
+With the switch off the server
+withholds both the endpoint and the frame permission, even when both URLs are
+set. Leaving either URL empty also disables notifications. Desktop builds skip them.
+The endpoint must be a public HTTPS frame URL without credentials, a query or a
+fragment. The server shares it through `/api/runtime-config` and permits that
+frame only on the Petz entry page.
+
+The hidden frame uses the page's `og:url` and `og:title` for the listing.
+The version combines the newest Welcome changelog date and its change count.
+Appending a change on the same day advances the version. Correcting wording
+alone leaves it unchanged. The directory receives the visitor's IP address
+but no referrer or existing cookies. Local storage records the last attempted
+notification to skip repeat visits. Blocking storage or the frame leaves the
+game playable.
+
 ## Public address for the link preview
 
 `PETZ_PUBLIC_URL` is the site's public origin, for example

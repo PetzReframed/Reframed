@@ -1,4 +1,5 @@
 import {createNativeSurfaceLine} from './native-surface-line.js';
+import {selectNativePartPalette} from './native-palette-spans.js';
 import {nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeDrawRecordSpan,spanInt,spanSetInt,spanSetByte} from './native-draw-spans.js';
@@ -107,9 +108,9 @@ export function createNativeBallzLineDrawing(world){
    if(b(flags,id))continue;
    if(b(model,row+0x24)&&(!b(ballz,0x9014+i(model,row))||!b(ballz,0x9014+i(model,row+4))))continue;
    const parts=world.nativePetPalettes?.parts;
-   if(parts)world.global662cd8=parts.lines[id]??parts.base;
+   if(parts)selectNativePartPalette(world,parts,parts.lines[id]);
    line(actor,ballz,destination,state,frame,id,offset);
-   if(parts)world.global662cd8=parts.balls[index]??parts.base;
+   if(parts)selectNativePartPalette(world,parts,parts.balls[index]);
    data(flags).setUint8(id,1);
   }
  }

@@ -6,6 +6,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 | Page | Contents |
 | --- | --- |
+| [AI Asset Editor](asset-editor.md) | Connect a local MCP client on desktop, preview drafts and try a pet in a private Test Pen. |
 | [Browser storage design](browser-storage-design.md) | How local data, breed dependencies and backups fit together. |
 | [Browser pet storage](file-storage.md) | Where the game keeps pets, pictures, sounds, playscenes and breed files in the browser, how saving works, and the files Back Up makes for the original Petz 5 and for Petz 4. |
 | [The Help menu and Petz Profile](help-and-profile.md) | The Help menu's topics and windows, and the Petz Profile window and command. |
@@ -24,6 +25,14 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 ## Bugs
 
+- [The browser menu opened over the Toy Case menu](bugs/port/toy-case-context-menu.md)
+- [File Manager changed size in the Editor folder](bugs/port/editor-folder-window-size.md)
+
+- [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
+- [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)
+- [The room shifted sideways after closing the AI Asset Editor](bugs/port/asset-editor-room-return.md)
+
+- [Pig and bunny exports for the original games](bugs/port/pig-bunny-exports.md) (port)
 - [Popups clipped by the visible room](bugs/port/popups-clipped-by-visible-room.md) (port): Colour and Go To menus fitted the full workspace instead of the visible window.
 
 - [A missing selected supply-case skin blocked startup](bugs/port/missing-selected-skin-blocks-startup.md) (port): Recover with the default skin when the saved selection cannot be found.

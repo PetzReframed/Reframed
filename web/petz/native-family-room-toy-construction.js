@@ -203,6 +203,7 @@ const definitions={
 };
 const seedFileNames=new Set(Object.entries(definitions).filter(([,entry])=>entry.treat?.kind==='seed').map(([path])=>path.split('/').pop().toLowerCase()));
 export const isNativeSeedFileName=name=>seedFileNames.has(name.toLowerCase());
+export const nativeFamilyRoomToyFileKind=name=>definitions['Toyz/'+name]?.kind??null;
 export const nativeFamilyRoomToyKind=table=>roots.get(table)??null;
 const moduleToyRoots=new WeakSet();
 export const isNativeFamilyRoomModuleToyRoot=table=>moduleToyRoots.has(table);

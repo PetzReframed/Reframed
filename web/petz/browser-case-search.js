@@ -183,6 +183,34 @@ export function createCaseButtonZone(doc){
  Object.assign(button.style,{position:'absolute',boxSizing:'border-box',width:`${BUTTON}px`,height:`${ROW}px`,margin:'0',padding:'0',border:'0',borderRadius:'0',background:'transparent',outline:'none',pointerEvents:'auto'});
  return button;
 }
+// These preferences only affect the two extra Case buttons. The Case itself
+// can always reopen the menu, even with both buttons hidden.
+export function createBrowserCaseOptions(world,{storage,i18n,uiConfiguration={},show,alternatePress}){
+ // A disabled search can still have a native view for filtering disabled toys.
+ const searchAllowed=createUiAvailability(uiConfiguration).allowed('case.search');
+ const prefix='petz-port.case-hide-';
+ function read(key){try{return storage?.getItem(prefix+key)==='true';}catch{return false;}}
+ const hidden={search:read('search'),menu:read('menu')};
+ let dirty=false;
+ function option(key,label,control){
+  return{key,text:i18n.t(label),checked:hidden[key],toggle(){
+   hidden[key]=!hidden[key];
+   try{storage?.setItem(prefix+key,String(hidden[key]));}catch{} // Keep the session choice.
+   control?.close();
+   dirty=true;
+  }};
+ }
+ function open(){
+  const items=[];
+  if(searchAllowed)items.push(option('search','caseOptions.hideSearch',world.nativeCaseSearch));
+  items.push(option('menu','caseOptions.hideMenu',world.nativeCaseMenuToggle));
+  show(items);
+ }
+ return{open,bind:button=>alternatePress(button,open),
+  get hideSearch(){return hidden.search;},get hideMenu(){return hidden.menu;},
+  input(redraw){if(dirty){dirty=false;redraw();}},
+ };
+}
 export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay,i18n}){
  const policy=createUiAvailability(uiConfiguration);if(!policy.allowed('case.search'))return null;
  let root=null,button=null,field=null,edit=null,host=null,shown=false,pressedShown=null,width=-1,fieldTop=null,seq=0,x=0,y=0,buttonLeft=0;
@@ -194,7 +222,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   root=doc.createElement('div');root.dataset.caseSearch='true';root.setAttribute('role','search');
   Object.assign(root.style,{position:'absolute',zIndex:'0',width:'0',height:'0',pointerEvents:'none'});
   button=createCaseButtonZone(doc);button.dataset.caseSearchButton='true';button.setAttribute('aria-label',findLabel);
-  button.style.top='0';policy.apply(button,'case.search');
+  button.style.top='0';policy.apply(button,'case.search');world.nativeCaseOptions?.bind(button);
   field=doc.createElement('div');field.dataset.caseSearchField='true';Object.assign(field.style,{position:'absolute',left:'0',top:'0',height:`${FIELD_HEIGHT}px`,pointerEvents:'none'});
   edit=doc.createElement('input');edit.type='text';edit.spellcheck=false;edit.autocomplete='off';edit.setAttribute('aria-label',findLabel);
   Object.assign(edit.style,flat,{left:'0',top:'0',width:'100%',height:'100%',padding:'0 18px 0 19px',background:'var(--case-fill,'+BLUE+')',borderColor:'var(--case-edge,'+css(RIM)+')',color:'var(--case-ink,#fff)',caretColor:'var(--case-ink,#fff)',font:'700 12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif'});
@@ -233,7 +261,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   applied=f;styles??=[];styles.push([field,'filter',f]);return styles;
  }
  const search=createNativeCaseSearch(world,{
-  show(){if(!root)build();},
+  show(){if(!root&&!world.nativeCaseOptions?.hideSearch)build();},
   hide(){if(!root)return;pressedShown=null;setShown(false);edit.value='';hiddenNow=true;placedActor=null;overlay({seq:++seq,element:root,x,y,hidden:true,actor:null,styles:[]});},
   // Shown with the frame whose picture has that level, in step with the game's darkening.
   shade(){if(!root)return;const styles=shadeStyles();if(styles.length)overlay({seq:++seq,element:root,x,y,hidden:hiddenNow,actor:placedActor,styles});},
@@ -241,7 +269,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   // of its right edge. The button lines up with the skin's camera. The field is
   // GAP pixels above the Case's bounds (+144), or below them (+14c) when that would leave the client.
   place(left,top,right,upper,lower,actor){
-   if(!root)return;
+   if(!root||world.nativeCaseOptions?.hideSearch)return;
    const opening=actor.execution.field3c24?.toolbarOpenings?.[1];
    x=left-2;y=opening?upper+opening.top:top-5;buttonLeft=caseButtonLeft(right);
    const w=(right-left-1)|0,at=(upper-FIELD_HEIGHT-GAP>=0?upper-FIELD_HEIGHT-GAP:lower+GAP)-y;let styles;
@@ -274,10 +302,11 @@ export function createBrowserCaseMenuToggle(world,{client,button,overlay}){
   close,
   drawn(next){
    const s=next.execution;
-   if((s.field3c60!==0&&s.field3c60!==1)||!s.field3c24||s.field148<=s.field140||s.field14c<=s.field144){close();return;}
+   if(world.nativeCaseOptions?.hideMenu||(s.field3c60!==0&&s.field3c60!==1)||!s.field3c24||s.field148<=s.field140||s.field14c<=s.field144){close();return;}
    if(!root){
     const host=client();toggle=button();
     if(!host||!toggle)return;
+    world.nativeCaseOptions?.bind(toggle);
     root=host.ownerDocument.createElement('div');root.dataset.caseMenu='true';root.hidden=true;
     Object.assign(root.style,{position:'absolute',width:'0',height:'0',pointerEvents:'none',zIndex:'0'});
     root.appendChild(toggle);host.appendChild(root);

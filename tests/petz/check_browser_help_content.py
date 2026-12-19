@@ -98,6 +98,7 @@ def run(browser, origin, runtime, pages):
         choose(20020)
         viewer = page.locator('[data-help-viewer=true]'); viewer.wait_for(state='visible', timeout=60000)
         viewer.locator('[data-help-topics=true]').wait_for(state='visible', timeout=15000)
+        assert viewer.locator('[data-help-row="AI Asset Editor"]').count() == 0
         edited = port_topic(viewer, help, 'Edited browser guide')
         body = viewer.locator('[data-help-region=body]')
         weights = body.locator('span').evaluate_all("s=>Object.fromEntries(s.map(e=>[e.textContent,[getComputedStyle(e).fontWeight,getComputedStyle(e).fontStyle]]))")

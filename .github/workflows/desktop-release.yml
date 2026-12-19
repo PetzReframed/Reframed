@@ -44,8 +44,9 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /tools/shared/
-            ${{ !inputs.publish_release && '/package*.json' || '' }}
-            ${{ !inputs.publish_release && '/web/' || '' }}
+            /package*.json
+            /desktop/src/
+            /web/
             ${{ !inputs.publish_release && '/server/' || '' }}
             ${{ !inputs.publish_release && '/deploy/' || '' }}
             /tools/oddballz/
@@ -74,15 +75,14 @@ jobs:
           print("version=" + package_version(os.environ["GITHUB_REF_TYPE"], os.environ["GITHUB_REF_NAME"], os.environ["GITHUB_RUN_NUMBER"]))
           PY
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: ${{ !inputs.publish_release }}
         with:
           node-version: '26'
+      - run: npm ci --ignore-scripts
       - name: Build the game code under verification
         if: ${{ !inputs.publish_release }}
         env:
           PETZ_BUILD_COMMIT: ${{ github.sha }}
         run: |
-          npm ci --ignore-scripts
           npm run build:web -- --out "$RUNNER_TEMP/desktop-web-release"
       - name: Export the two games from the verified image
         env:
@@ -109,6 +109,8 @@ jobs:
             --mount "type=bind,src=$RUNNER_TEMP/desktop-export,dst=/out" \
             --entrypoint python "$IMAGE" -m tools.shared.prepare_desktop --game both \
             --web-release /app/web-release --assets /app/assets --out /out/game-payloads
+      - name: Add desktop tools to the Petz payload
+        run: node tools/shared/build_desktop_editor.mjs "$RUNNER_TEMP/desktop-export/game-payloads/petz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-game-data-petz
@@ -198,6 +200,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s "payload/$GAME/index.html"
+          if [[ "$GAME" == petz ]]; then test -s payload/__desktop_editor/editor.js; else test ! -e payload/__desktop_editor; fi
           test -s payload/api/runtime-config
           export PACKAGE_PUBLIC_KEY="$REFRAMED_UPDATER_PUBLIC_KEY"
           if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
@@ -243,6 +246,7 @@ jobs:
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_fullscreen::tests
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_rehoming_
             cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_reports_
+            cargo test --release --locked --features custom-protocol "${native_target[@]}" desktop_asset_editor_
           fi
       - name: Install the Windows WebView test driver
         if: runner.os == 'Windows' && matrix.game == 'petz'

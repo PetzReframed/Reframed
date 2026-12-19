@@ -62,7 +62,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  if(uiConfiguration?.desktopResources===true){globalThis.__REFRAMED_DESKTOP_RESOURCES__=true;globalThis.__REFRAMED_DESKTOP__=true;}
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post,packFrameTransfers:true});
- const {container,optionStorage,audioContext,viewport}=bridge;
+ const {container,audioContext,viewport}=bridge,optionStorage=bridge.optionStorage;
  // General Options' Presentation FPS changes the frame rate here; the page persists it and presents with it.
  frameRate=createBrowserFrameRateSetting({defaultFps:fps});frameRate.subscribe(value=>post({k:'frameRate',v:value}));
  // General Options' FPS / TPS overlay switch (port setting): the page persists it and shows the overlay.
@@ -96,7 +96,11 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  const language=createBrowserLanguageSettings({storage:{getItem:()=>locale,setItem:(_key,value)=>post({k:'language',v:value})}});
  const petAutosave=createBrowserPetAutosaveSettings();if(autosavePreferences)petAutosave.update(autosavePreferences);petAutosave.subscribe(value=>post({k:'petAutosave',v:value}));
  application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}}),onRecoveredError:recovered},async loading=>{
- const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([importNativeApplication(),loading,openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
+ const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([
+  importNativeApplication(),loading,openBrowserNativePetStorage(),
+   import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),
+   import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),
+   import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
  const drawWorker=typeof Worker==='function'&&typeof SharedArrayBuffer==='function'&&globalThis.navigator?.hardwareConcurrency>=4
   ?spawnBallzDrawWorker:null;
@@ -106,6 +110,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
   onFailure:reportRuntimeFailure,
   onRecoveredError:recovered,
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
+  onSceneLoad:load=>post({k:'sceneLoad',v:load}),
   // File > Import From > Petz 5... (port): the page owns the file picker.
   onImportRequest:()=>post({k:'importPet'}),
   onPlayerFilesRequest:kind=>post({k:'playerFiles',v:kind}),
@@ -119,7 +124,6 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
   onRehomeRequest:kind=>post({k:'rehome',v:kind}),
   onVaseSendRequest:value=>post({k:'vaseSend',v:value}),
   onRehomeConfirm:()=>new Promise((resolve,reject)=>{const id=nextPictureRequest++;pictureRequests.set(id,{resolve,reject});post({k:'rehomeConfirm',i:id});}),
-  onSceneLoad:load=>post({k:'sceneLoad',v:load}),
   // WinHelpA (Help > Help...): the page owns the help viewer window.
   onHelpRequest:request=>post({k:'help',v:request})});
  });
@@ -142,6 +146,11 @@ const commands={
  setBackupReminders:value=>backupReminders.set(value===true),
  initialize:()=>application.initialize(),
  start:()=>application.start(),
+ assetTrialOpen:value=>application.assetTrial.open(value),
+ assetTrialClose:()=>application.assetTrial.close(),
+ assetTrialRun:value=>application.assetTrial.run(value),
+ assetTrialStop:()=>application.assetTrial.stop(),
+ assetTrialPaused:value=>application.assetTrial.setPaused(value),
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
  saveOnLeave:hidden=>application.saveOnLeave(hidden),

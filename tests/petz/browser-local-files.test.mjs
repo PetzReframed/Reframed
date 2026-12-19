@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
-import {identifyLocalFile,checkLocalFile,localFileName,LocalFileError,LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_KINDS,localFilesOff,localFileOffKey,localFileKept,loadLocalBreedTools,localFileNeedsBreedTools,localFolderNeedsBreedTools} from '../../web/petz/browser-local-files-types.js';
+import {identifyLocalFile,preparePetFolders,checkLocalFile,localFileName,LocalFileError,LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_KINDS,localFilesOff,localFileOffKey,localFileKept,loadLocalBreedTools,localFileNeedsBreedTools,localFolderNeedsBreedTools} from '../../web/petz/browser-local-files-types.js';
 import {browserLocalFileBackupEntries,browserLocalFileBackupPath,localFileKey,setBrowserLocalFilesActive,BROWSER_LOCAL_FILES_ACTIVE_KEY,BROWSER_LOCAL_FILES_OFF_KEY,readBrowserLocalFilesOff,writeBrowserLocalFilesOff,setBrowserLocalBreedsActive,BROWSER_LOCAL_BREEDS_ACTIVE_KEY,loadBrowserLocalBreedFiles} from '../../web/petz/browser-local-files-store.js';
 import {makeHexedBreed,paletteBitmap,CHECK_PALETTE} from './custom-breed-fixture.mjs';
 import {createBrowserLocalFilesRuntime,listLocalFilesFolder} from '../../web/petz/browser-local-files-runtime.js';
@@ -32,8 +32,9 @@ let calico;const CALICO=()=>calico??=gameFile('Resource/Catz/Calico.cat'),shippe
 test('a breed or palette file is decided by the breed loader\'s own modules, which are fetched when one is first met',async()=>{
  const module=refused()['Mystery.cat'],colours=paletteBitmap(CHECK_PALETTE);
  assert.equal(localFileNeedsBreedTools('Mystery.cat',module),true);assert.equal(localFileNeedsBreedTools('Rex.DOG',module),true);assert.equal(localFileNeedsBreedTools('HexPal.bmp',colours),true);
- for(const [name,bytes]of [['tool.exe',module],['Ball.toy',module],['Pig.pig',module],['s.bmp',skinBmp()],['a.wav',wav({seconds:0.05})]])assert.equal(localFileNeedsBreedTools(name,bytes),false,name);
- assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>localFolderNeedsBreedTools(f.id)).map(f=>f.id),['catz','dogz','palettes']);
+ for(const [name,bytes]of [['tool.exe',module],['s.bmp',skinBmp()],['a.wav',wav({seconds:0.05})]])assert.equal(localFileNeedsBreedTools(name,bytes),false,name);
+ for(const name of ['Ball.toy','Hat.clo','Pig.pig','Bunny.bunny'])assert.equal(localFileNeedsBreedTools(name,module),true,name);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>localFolderNeedsBreedTools(f.id)).map(f=>f.id),['catz','dogz','pigz','bunnyz','palettes','toyz','clothes']);
  code(()=>identifyLocalFile('Mystery.cat',module),'breed-tools');code(()=>identifyLocalFile('HexPal.bmp',colours),'breed-tools');
  assert.equal(identifyLocalFile('s.bmp',skinBmp()).kind,'skin','nothing else waits for them');
  const tools=await loadLocalBreedTools();assert.equal(await loadLocalBreedTools(),tools);assert.equal(typeof tools.inspect,'function');
@@ -59,14 +60,14 @@ test('a breed file goes to its species\' folder under the breed\'s own name; a s
  const calico=CALICO();code(()=>identifyLocalFile('Calico.cat',calico),'breed:unchanged','Calico.cat');
  code(()=>identifyLocalFile('Hexcat.cat',hexed('Hexcat',1001)),'breed:id-taken');
  const {t}=createBrowserI18n();assert.match(browserLocalFileRefusal(new LocalFileError('breed:name-mismatch','Hexcat'),t),/calls itself Hexcat/);
- assert.match(browserLocalFileRefusal(new LocalFileError('breed:parent-special','Pig.dog'),t),/Breeds made from Pig\.dog are not supported yet/);
+ assert.match(browserLocalFileRefusal(new LocalFileError('breed:parent-special','Pig.dog'),t),/species must match.*Pig\.dog/);
 });
 test('the start hands the stored breed and palette files to the breed loader and mounts none of them',{skip:!shipped&&'needs the imported game files'},async()=>{
  const breed=hexed(),colours=paletteBitmap(CHECK_PALETTE),files=[await stored('catz','Hexcat.cat',breed),await stored('palettes','HexPal.bmp',colours),await stored('palettes','Other.bmp',colours),await stored('songz','Rain.wav',song('Rain.wav'))];
  const asked=[],open=async()=>({loadFiles:async(options={})=>{asked.push(options.folders??null);return{files:files.filter(f=>!options.folders||options.folders.includes(f.folder)),damaged:[]};},records:async()=>({rows:files.map(({bytes,...row})=>row),damaged:[]}),read:async key=>files.find(f=>f.key===key)??null,close(){}});
  // A palette that is switched off is left out; a breed's box only switches off the offer, so its file is handed over.
  const handed=await loadBrowserLocalBreedFiles({open,off:['palettes\\other.bmp','catz\\hexcat.cat']});
- assert.deepEqual(handed.map(f=>f.fileName),['Hexcat.cat','HexPal.bmp']);assert.equal(handed[0].bytes,breed);assert.deepEqual(asked,[['catz','dogz','palettes']]);
+ assert.deepEqual(handed.map(f=>f.fileName),['Hexcat.cat','HexPal.bmp']);assert.equal(handed[0].bytes,breed);assert.deepEqual(asked,[['catz','dogz','pigz','bunnyz','palettes']]);
  // The loader put the breed in its folder before the mount: the window does not take it for one of the game's own.
  const fs=createBrowserRuntimeFilesystem({files:[{path:'C:\\Petz\\Resource\\Catz\\Calico.cat',bytes:Uint8Array.of(1)},{path:'C:\\Petz\\Resource\\Catz\\Hexcat.cat',bytes:breed}],directories:['C:\\Petz',SKINZ,SONGZ],currentDirectory:'C:\\Petz'});
  const breeds=()=>({mounted:[{fileName:'Hexcat.cat',replaces:null,palette:'HexPal',paletteFound:true}],failed:[],palettes:['HexPal']});
@@ -159,7 +160,7 @@ test('a playscene made in the Editor is read whole and goes to Playscenes under 
  code(()=>checkLocalFile('area','Flower Corner.env',bytes),'folder','area');
 });
 test('breeds, toys, clothes, the game\'s playscenes, pets, programs, archives and unknown files are refused by what they are',()=>{
- const files=refused(),expected={'Mystery.cat':'breed:module','Ball.toy':'toy-unsupported','Hat.clo':'clothes-unsupported','Garden.env':'playscene-unsupported','tool.exe':'program','Mine.env':'playscene-damaged','Friend.pet':'pet','pack.zip':'archive','pack.petzmod':'mod-pack','song.mp3':'wave-compressed','notes.txt':'unknown'};
+ const files=refused(),expected={'Mystery.cat':'breed:module','Ball.toy':'item','Hat.clo':'item','Garden.env':'playscene-unsupported','tool.exe':'program','Mine.env':'playscene-damaged','Friend.pet':'pet','pack.zip':'archive','pack.petzmod':'mod-pack','song.mp3':'wave-compressed','notes.txt':'unknown'};
  assert.deepEqual(Object.keys(files).sort(),Object.keys(expected).sort());
  for(const [name,bytes]of Object.entries(files))code(()=>identifyLocalFile(name,bytes),expected[name]);
  code(()=>identifyLocalFile('breed.bmp',files['Mystery.cat']),'program'); //a module under a picture's name is still a module
@@ -178,11 +179,11 @@ test('a stored file must already be exactly what the window stores, in a folder 
  assert.equal(checkLocalFile('songz','a.wav',song).kind,'music');assert.equal(checkLocalFile('skinz','s.bmp',skinBmp()).kind,'skin');
  code(()=>checkLocalFile('songz','a.wav',wav({extra:true,seconds:0.05})),'stored','bytes');
  code(()=>checkLocalFile('skinz','a.wav',song),'stored','kind');code(()=>checkLocalFile('songz','A.WAV',song),'stored','name');code(()=>checkLocalFile('songz','..\\a.wav',song),'stored','name');
- code(()=>checkLocalFile('toyz','a.toy',song),'folder','toyz');code(()=>checkLocalFile('catz','a.cat',song),'stored','kind');code(()=>checkLocalFile('nowhere','a.wav',song),'folder');
+ code(()=>checkLocalFile('toyz','a.toy',song),'stored','kind');code(()=>checkLocalFile('catz','a.cat',song),'stored','kind');code(()=>checkLocalFile('nowhere','a.wav',song),'folder');
  code(()=>checkLocalFile('skinz','p.bmp',png(800,600)),'stored','bytes');
 });
 test('the folder table: every kind has one folder that takes it, the others say why they take nothing',()=>{
- assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','returned','skinz','songz','sounds','catz','dogz','pigz','bunnyz','palettes','textures','toyz','clothes','area','hostz']);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','returned','skinz','songz','sounds','catz','dogz','pigz','bunnyz','palettes','textures','toyz','clothes','area','wallpapers','hostz']);
  for(const [kind,row]of Object.entries(LOCAL_FILE_KINDS))assert.equal(LOCAL_FILE_FOLDERS.find(f=>f.id===row.folder).accepts,kind);
  // Petz, first: the player's pets, in the game's pet storage (Adopted Petz). Nothing of it is this store's or its backup's,
  // a pet is never a stored kind. Its switch belongs to the roster.
@@ -191,7 +192,7 @@ test('the folder table: every kind has one folder that takes it, the others say 
  for(const folder of LOCAL_FILE_FOLDERS)assert.ok(Boolean(folder.accepts)!==Boolean(folder.unsupported)&&/^C:\\Petz\\/.test(folder.path));
  assert.equal(browserLocalFileBackupPath('songz','a.wav'),'Resource\\Songz\\a.wav');assert.equal(browserLocalFileBackupPath('skinz','s.bmp'),'Skinz\\s.bmp');
  assert.equal(browserLocalFileBackupPath('catz','Hexcat.cat'),'Resource\\Catz\\Hexcat.cat');assert.equal(browserLocalFileBackupPath('dogz','Rex.dog'),'Resource\\Dogz\\Rex.dog');assert.equal(browserLocalFileBackupPath('palettes','HexPal.bmp'),'Resource\\palettes\\HexPal.bmp');
- assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.prepared).map(f=>f.id),['catz','dogz','palettes']);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.prepared).map(f=>f.id),['catz','dogz','pigz','bunnyz','palettes']);
 });
 
 const original=wav({seconds:0.05,hertz:200});
@@ -201,6 +202,24 @@ async function stored(folder,name,bytes){return{key:localFileKey(folder,name),fo
 // store leaves out, as its records() names them.
 function store(files,damaged=[]){const opened=[];return{opened,open:async()=>{const entry={closed:false};opened.push(entry);return{loadFiles:async()=>({files:files.map(f=>({...f})),damaged}),records:async()=>({rows:files.map(({bytes,...row})=>row).sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0),damaged:damaged.map(d=>({...d}))}),read:async key=>{const f=files.find(f=>f.key===key);return f?{...f}:null;},close(){entry.closed=true;}};}};}
 const song=name=>identifyLocalFile(name,wav({seconds:0.05,hertz:900,bits:16})).bytes;
+
+test('a texture folder routes BMPs without a voice pack and preserves other destinations',async()=>{
+ await loadLocalBreedTools();
+ const file={name:'Pattern.BMP'},bytes=paletteBitmap(CHECK_PALETTE);
+ const rows=[
+  {file,path:['Resource','Textures'],archive:'assets'},
+  {file,path:['textures']},
+  {file,path:['RESOURCE','TEXTURES'],folder:'palettes'},
+  {file,path:['Palettes']},
+  {file,path:[]},
+  {file,path:['Other','Textures']},
+  {file:{name:'Notes.txt'},path:['Textures']}
+ ];
+ preparePetFolders(rows);
+ assert.deepEqual(rows.map(row=>row.folder),['textures','textures','palettes',undefined,undefined,undefined,undefined]);
+ assert.deepEqual(rows.slice(0,6).map(({folder})=>identifyLocalFile(file.name,bytes,{folder}).kind),
+  ['texture','texture','palette','palette','palette','palette']);
+});
 
 test('a short texture palette expands without changing color entries, indices or row padding',()=>{
  const original=paletteBitmap(CHECK_PALETTE,{width:3,height:2});
@@ -262,7 +281,7 @@ test('a stored file that fails a check is left out and named; the others load an
  const fs=filesystem(),good=await stored('songz','Rain.wav',song('Rain.wav')),hostile=await stored('songz','Evil.wav',wav({seconds:0.05,extra:true})),module={...await stored('songz','Breed.wav',Uint8Array.of(0x4d,0x5a,0,0))},misplaced=await stored('toyz','x.toy',skinBmp());
  const report=await createBrowserLocalFilesRuntime({filesystem:fs,open:store([hostile,good,module,misplaced],[{folder:'skinz',name:'Torn.bmp',code:'stored'}]).open}).start();
  assert.deepEqual(report.mounted.map(m=>m.name),['Rain.wav']);
- assert.deepEqual(report.failed,[{folder:'skinz',name:'Torn.bmp',code:'stored'},{folder:'songz',name:'Breed.wav',code:'program'},{folder:'songz',name:'Evil.wav',code:'stored'},{folder:'toyz',name:'x.toy',code:'folder'}],'the records the store leaves out, then each file in key order');
+ assert.deepEqual(report.failed,[{folder:'skinz',name:'Torn.bmp',code:'stored'},{folder:'toyz',name:'x.toy',code:'file'},{folder:'songz',name:'Breed.wav',code:'program'},{folder:'songz',name:'Evil.wav',code:'stored'}],'store errors, catalog items, then lazy files');
  assert.equal(fs.fileExists(SONGZ+'\\Evil.wav'),false);assert.equal(fs.fileExists('C:\\Petz\\Resource\\Toyz\\x.toy'),false);
 });
 test('a store that cannot be opened leaves the game as it is',async()=>{
@@ -415,18 +434,26 @@ test('every refusal code, folder, kind and note of the window has a sentence',()
  assert.ok(raised.size>=20,[...raised].join());for(const code of raised)assert.ok(code.startsWith('breed:')?t('customBreeds.refused.'+code.slice(6),{detail:'x'}).length>10:BROWSER_LOCAL_FILE_REFUSALS.has(code),code);
 });
 
-test('a pig or bunny breed, toy or clothes module is refused with the folder it belongs in; a cat or dog module by the breed loader',()=>{
+test('all breed and closet folders route modules to the appropriate reader before storage',()=>{
  const module=refused()['Mystery.cat'],{t}=createBrowserI18n();
- for(const name of ['Mystery.cat','Rex.DOG']){let caught=null;try{identifyLocalFile(name,module);}catch(error){caught=error;}assert.equal(caught?.code,'breed:module',name);assert.equal(browserLocalFileRefusal(caught,t),t('customBreeds.refused.module',{detail:caught.detail}));}
- for(const [name,code,folder,label]of [['Pig.pig','breed-unsupported','pigz','Breeds: Pigz'],['Bunny.bunny','breed-unsupported','bunnyz','Breeds: Bunnyz'],['Ball.toy','toy-unsupported','toyz','Toyz'],['Hat.clo','clothes-unsupported','clothes','Clothes']]){
-  let caught=null;try{identifyLocalFile(name,module);}catch(error){caught=error;}
-  assert.ok(caught instanceof LocalFileError,name);assert.deepEqual([caught.code,caught.detail],[code,folder],name);
-  const sentence=browserLocalFileRefusal(caught,t);assert.ok(sentence.includes('('+label+')')&&sentence.includes('not supported yet'),sentence);
+ for(const name of ['Mystery.cat','Rex.DOG','Pig.pig','Bunny.bunny'])code(()=>identifyLocalFile(name,module),'breed:module');
+ for(const name of ['Ball.toy','Hat.clo'])assert.throws(()=>identifyLocalFile(name,module),error=>{
+  assert.equal(error.code,'item');
+  assert.match(browserLocalFileRefusal(error,t),/damaged/i);
+  return true;
+ });
+ for(const id of ['pigz','bunnyz','toyz','clothes']){
+  const folder=LOCAL_FILE_FOLDERS.find(f=>f.id===id);
+  assert.ok(folder.accepts&&folder.backup&&folder.offer);
+  assert.ok(t('localFiles.works.'+id).includes(LOCAL_FILE_KINDS[folder.accepts].extension));
  }
- assert.equal(browserLocalFileRefusal(new LocalFileError('breed-unsupported'),t).includes('(Breeds: Catz)'),true,'a refusal without its folder still reads');
- for(const id of ['pigz','bunnyz']){const folder=LOCAL_FILE_FOLDERS.find(f=>f.id===id);assert.ok(!folder.accepts&&/^C:\\Petz\\Resource\\(Pigz|Bunnyz)$/.test(folder.path));assert.ok(t('localFiles.unsupported.'+folder.unsupported).includes('stays ticked while you have a'));}
- // Their one row's box is the adoptable pigs and bunnies choice (the page's setting), never the switched-off list.
  assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.pigsBunnies).map(f=>[f.id,f.pigsBunnies]),[['pigz','Pig.pig'],['bunnyz','Bunny.bunny']]);
+});
+test('the Wallpapers category reads the original singular Wallpaper directory',()=>{
+ const filesystem=createBrowserRuntimeFilesystem({files:[{path:'C:\\Petz\\Resource\\Wallpaper\\Plain.bmp',bytes:Uint8Array.of(1,2)}],directories:['C:\\Petz'],currentDirectory:'C:\\Petz'});
+ const {folders}=createBrowserLocalFilesRuntime({filesystem,open:store([]).open}).snapshot();
+ assert.deepEqual(folders.find(f=>f.id==='wallpapers').originals,[{name:'Plain.bmp',size:2}]);
+ code(()=>checkLocalFile('wallpapers','Plain.bmp',Uint8Array.of(1)),'folder','wallpapers');
 });
 test('the pig and bunny folders list what the game holds: nothing with the switch off, the moved breed file with it on',async()=>{
  const off=createBrowserRuntimeFilesystem({files:[{path:'C:\\Petz\\Resource\\Dogz\\Pig.dog',bytes:Uint8Array.of(1,2)},{path:'C:\\Petz\\Resource\\Catz\\Bunny.cat',bytes:Uint8Array.of(1,2,3)}],directories:['C:\\Petz','C:\\Petz\\Skinz','C:\\Petz\\Resource\\Songz','C:\\Petz\\Resource\\Area'],currentDirectory:'C:\\Petz'});
@@ -460,9 +487,11 @@ test('a skin is accepted exactly where the Case\'s loader accepts a file: rows e
 test('the switched-off list: plain lower-case names of folders that can be switched, bounded; the toys\' tunes stay on',()=>{
  assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.switch===true).map(f=>f.id),['petz','songz','palettes','textures']);
  // The folders whose boxes switch off the game's offer and never a file (native-content-switch.js).
- assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true).map(f=>f.id),['catz','dogz','toyz','clothes','area','hostz']);assert.deepEqual([...localFilesOff(['palettes\\hexpal.bmp'])],['palettes\\hexpal.bmp']);assert.ok(LOCAL_FILE_FOLDERS.every(f=>!(f.offer&&f.switch)));
+ assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true).map(f=>f.id),['catz','dogz','pigz','bunnyz','toyz','clothes','area','wallpapers','hostz']);assert.deepEqual([...localFilesOff(['palettes\\hexpal.bmp'])],['palettes\\hexpal.bmp']);assert.ok(LOCAL_FILE_FOLDERS.every(f=>!(f.offer&&f.switch)));
  assert.deepEqual([...localFilesOff(['catz\\calico.cat','toyz\\tennis ball.toy','clothes\\top hat.clo','area\\kitchen.env','pigz\\pig.pig'])],['catz\\calico.cat','toyz\\tennis ball.toy','clothes\\top hat.clo','area\\kitchen.env']);
  assert.deepEqual(['Adoption Center.env','FAMILY ROOM.ENV','Nursery.env','Kitchen.env','My Scene.env'].map(n=>localFileKept('area',n)),['needed','needed','needed',null,null]);
+ assert.equal(localFileKept('wallpapers','LOGO.BMP'),'needed');
+ assert.deepEqual([...localFilesOff(['wallpapers\\bricks.bmp'])],['wallpapers\\bricks.bmp']);
  assert.equal(localFileOffKey('songz','Pop.WAV'),'songz\\pop.wav');
  assert.deepEqual([...localFilesOff(['songz\\pop.wav','songz\\rainy day.wav','songz\\pop.wav'])],['songz\\pop.wav','songz\\rainy day.wav']);
  for(const bad of [null,'songz\\pop.wav',{},[null,7,{}],['songz'],['songz\\'],['\\pop.wav'],['catz\\Calico.cat'],['skinz\\default.bmp'],['nowhere\\a.wav'],['songz\\Pop.wav'],['songz\\..\\skinz\\default.bmp'],['songz\\a/b.wav'],['songz\\a:b.wav'],['songz\\'+'x'.repeat(200)]])assert.equal(localFilesOff(bad).size,0,JSON.stringify(bad));

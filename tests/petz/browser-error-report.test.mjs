@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createApplicationSnapshots} from '../../web/petz/browser-application-snapshot.js';
 import {createBrowserErrorReport,sampleBrowserErrorContext,bindBrowserErrorReportUpload,cleanBrowserBugText,BROWSER_ERROR_REPORT_MAX_BYTES,BROWSER_REPORT_KINDS,BROWSER_BUG_REPORT_LIMITS} from '../../web/shared/browser-error-report.js';
 const reason=(host='127.0.0.1:8000',line=42)=>({name:'Error',message:'Case pickup failed',stack:`Error: Case pickup failed\n    at pickup (http://${host}/native-case-phases.js:${line}:5)`});
 test('reference codes identify message and failure site independently of local server port',()=>{const a=createBrowserErrorReport(reason()),b=createBrowserErrorReport(reason('127.0.0.1:49213'));assert.match(a.code,/^RF-[0-9A-F]{8}$/);assert.equal(a.code,b.code);assert.notEqual(a.code,createBrowserErrorReport(reason('127.0.0.1:8000',50)).code);assert.notEqual(a.code,createBrowserErrorReport({...reason(),message:'Different failure'}).code);});
@@ -27,8 +28,6 @@ test('diagnostic failures are isolated and last scene/tick survives current snap
  assert.deepEqual([lost.scene,lost.tick,lost.presentation.frames],['Kitchen',42,8]);
 });
 test('main runtime breadcrumb samples retain live report fields without scanning actors or collecting unrelated diagnostics',()=>{
- const source=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8');
- const collection=source.slice(source.indexOf('const sceneName='),source.indexOf('const debugPause='));
  const reads={actors:0,autosave:0,intro:0},owner={diagnostics:()=>({count:3})};
  const room={},otherRoom={},car=area=>({execution:{field0:{module:{container:'Toyz/Red Toy Car.toy'}},field3b64:area}});
  const first=car(otherRoom),second=car(otherRoom),actors=[null,first,second];
@@ -38,8 +37,11 @@ test('main runtime breadcrumb samples retain live report fields without scanning
   manager,petAutosaveController:{snapshot(){reads.autosave++;return {enabled:true};}},
   introDialogs:{diagnostics(){reads.intro++;return {windows:2};}},caseNullWatch:{last:{tick:7}},mixerGlobals:{field662060:8},
   audio:owner,watchPlatform:owner,messages:owner,clientInput:owner,loop:owner,heap:{stackDiagnostics:owner.diagnostics},surface:{displayDiagnostics:owner.diagnostics}};
- const application=Function(...Object.keys(context),collection+';return {snapshot,reportSnapshot:typeof reportSnapshot==="function"?reportSnapshot:undefined};')(...Object.values(context));
+ const application=createApplicationSnapshots(context);
  const full=application.snapshot();
+ assert.equal(full.assetTrial,false);
+ context.assetTrial={ready:true};
+ assert.equal(application.reportSnapshot().assetTrial,true);
  assert.deepEqual([full.redToyCar,full.autosave,full.intro],[false,{enabled:true},{windows:2}]);
  assert.deepEqual(reads,{actors:1,autosave:1,intro:1});
  const legacy=sampleBrowserErrorContext({snapshot:()=>full});

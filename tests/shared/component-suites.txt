@@ -151,6 +151,9 @@ tests/petz/browser-adoption-dialog-gdi.test.mjs
 tests/petz/native-adoption-dialogs.test.mjs
 tests/petz/browser-adoption-name.test.mjs
 tests/petz/browser-app-bootstrap.test.mjs
+tests/petz/browser-asset-trial.test.mjs
+tests/petz/browser-item-file.test.mjs
+tests/petz/native-custom-items.test.mjs
 tests/petz/browser-application-client-input.test.mjs
 tests/petz/browser-application-client-keys.test.mjs
 tests/petz/browser-application-dialog-menu-routing.test.mjs
@@ -688,6 +691,7 @@ tests/shared/browser-local-files-store-core.test.mjs
 tests/oddballz/oddballz-local-files.test.mjs
 tests/oddballz/oddballz-local-files-migration.test.mjs
 tests/shared/browser-file-manager-folders.test.mjs
+tests/petz/browser-local-files-editor.test.mjs
 tests/petz/browser-local-files-hex.test.mjs
 tests/petz/browser-pet-sounds.test.mjs
 tests/shared/browser-local-files-window.test.mjs
@@ -786,7 +790,6 @@ tests/oddballz/oddballz-slime-food.test.mjs
 tests/shared/desktop-local-files.test.mjs
 tests/petz/desktop-native-save-store.test.mjs
 tests/petz/native-pet-bump-set-used-routing.test.mjs
-tests/petz/browser-native-application-line-length.test.mjs
 tests/shared/browser-classic-scroll-bar.test.mjs
 tests/petz/browser-gameplay-options.test.mjs
 tests/petz/native-playpen-area.test.mjs
