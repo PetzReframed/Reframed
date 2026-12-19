@@ -797,6 +797,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const block = kind === "block";
   // The Rubber Ducky is a Sprite_Chew, whose slots are ToySprite's but for SetUsed (babyz/toys.md#the-rubber-ducky).
   const ducky = kind === "ducky";
+  const stuffed = kind === "stuffed-man";
   // The Dogz and Catz Plush are Sprite_Chews too, with their own update and foley
   // (babyz/toys.md#the-dogz-and-catz-plush).
   const plush = Object.hasOwn(PLUSH_QUIET, kind);
@@ -884,7 +885,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const plant = kind === "tall-green-plant" || kind === "yellow-flowers-plant";
   // A seed that a box gives the hand is a new seed. The hidden model of those copies is no seed of the room.
   const sown = seed && toy.id.includes("-closet-");
-  const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
+  const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || stuffed || plush || sponge || rag ||
     box || treat || garment || pillow || pictureFrame || car || brush || thermometer || bottle || can || seedBox ||
     seed || machine || bucket || block || cuckoo || bowl || book || magnet || plant;
   // The car's groups end in the name of its heading, 1, SW, as its constructor sets it (Red Toy Car RVA 0x11f3).
@@ -1099,13 +1100,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // Dropper as 55 + (rand() >> 2) % 11 (Medicine Dropper RVA 0x1120-0x126c).
   let drawnSize = null;
   const lowestSize = seed ? 10 : {"duo-ball": 35, rag: 10, "toy-car": 35, "blue-brush": 40, block: 35,
-                                  "medicine-dropper": 55}[kind];
-  if (lowestSize !== undefined && toy.dataset.toySize === undefined && toy.id.includes("-closet-")) {
+                                  "medicine-dropper": 55, "stuffed-man": 35}[kind];
+  if (lowestSize !== undefined && toy.dataset.toySize === undefined && (stuffed || toy.id.includes("-closet-"))) {
     const size = validRect ? saved.size : null;
     drawnSize = Number.isInteger(size) && size >= lowestSize && size <= lowestSize + 10 ? size : lowestSize + draw(11);
     toy.dataset.toySize = String(drawnSize);
   }
-  const bathToy = (ducky || ball || plush || bottle || kind === "rattle") && Number(toy.dataset?.toySize) < 100;
+  const bathToy = (ducky || stuffed || ball || plush || bottle || kind === "rattle") && Number(toy.dataset?.toySize) < 100;
   let tub = bathToy && scene.dataset.bathtubRect?.split(",").map(Number);
   // The car's constructor draws its beep, one of twelve, which its saved data never gives back (Red Toy Car RVA
   // 0x122d-0x126b, babyz/bugs/original/the-red-toy-car-forgets-its-beep.md). The page keeps it in the car's record.
@@ -1197,7 +1198,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // to 32 and 15 to 25 (Cuckoo Clock RVA 0x1240). A Kitchen Magnet draws 70 to 74 and 45 to 55 (RVAs 0x1540, 0x15b4).
     // Both potted plants draw 70 to 74 and 5 to 15 (module RVAs 0x1234, 0x12a8).
     const [low, bounce] = magnet ? [70, 45] : plant ? [70, 5] : block ? [28, 35]
-      : kind === "firetruck" || ducky || treat || pictureFrame || can || cuckoo ? [28, 15]
+      : kind === "firetruck" || ducky || stuffed || treat || pictureFrame || can || cuckoo ? [28, 15]
       : plush ? [28, 25] : sponge || rag ? [80, 10] : brush ? [29, 15] : box || seedBox ? [28, 5] : pillow ? [30, 15]
         : car ? [30, 25] : machine ? [21, 25] : [60, 50];
     const oldFriction = stored.friction ?? preparedFriction;
@@ -3054,10 +3055,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
       }
       return slowDrop();
     }
-    // Sprite_Chew::SetUsed, the Rubber Ducky's, pushes UsedA, which the Ducky's filmstrip does not name, and plays
-    // foley type 5 when no frame is to come (VA 0x69749c). Every foley type of the Ducky plays a squeak.
-    if (ducky) {
-      if (noFrameToCome()) toySound(foley + "-drop");
+    // Sprite_Chew::SetUsed (0x69749c) pushes UsedA with foley type 5 and no following rest.
+    // The Ducky lacks UsedA and squeaks for every foley type.
+    if (ducky || stuffed) {
+      if (noFrameToCome()) {
+        if (stuffed) playFrames(frames("UsedA"));
+        toySound(foley + (stuffed ? "-use" : "-drop"));
+      }
       return;
     }
     // A plush's own SetUsed pushes ChewA, ChewB or ChewC, by (rand() >> 2) % 3, when no frame is to come, and plays

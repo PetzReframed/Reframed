@@ -44,7 +44,7 @@ CHESTS = {
 # GetCaseable and the toy constructors in Babyz.exe and the individual modules (babyz/rooms.md).
 CHEST_TOYS = (
     "Beach Ball", "Rubber Duo Ball", "Rubber Star Ball", "Blue Brush", "Catz Plush", "Dogz Plush", "Rubber Ducky",
-    "Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll", "Blue Picture Frame",
+    "Stuffed Man", "Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll", "Blue Picture Frame",
     "Red Picture Frame", "Yellow Picture Frame", "Blue Pillow", "White Pillow", "Rattle", "Watering Can",
     "Intercom", "Thermometer", "Firetruck", "Train", "Plane", "Drum", "Floor Piano", *PICTURE_BOOKS,
 )

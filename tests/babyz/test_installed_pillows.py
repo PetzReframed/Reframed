@@ -324,11 +324,22 @@ class InstalledPillowTests(unittest.TestCase):
                 self.assertIn(PILLOW_INSTRUCTIONS.strip(), html)
                 self.assertIn("Lower the baby close to the floor over a pillow", html)
                 self.assertIn('"data-pillow-ball":4', html)
-                carry = "Press the blue pillow or the white pillow and drag to carry it."
+                carry = ("Press the brown rag doll, the blue pillow, the stuffed man or the white pillow "
+                         "and drag to carry it.")
                 self.assertEqual(carry in html, layout == "larger")
-        # Host::FixZOrder draws the Blue Pillow, whose rectangle ends higher, before the White Pillow.
+                self.assertEqual('id="attic-stuffed-man"' in html, layout == "larger")
+                self.assertEqual("stuffedMan" in sounds, layout == "larger")
+        # Host::FixZOrder puts Stuffed Man between the pillows by the bottom of each rectangle.
         larger = pages["larger"]
-        self.assertLess(larger.index('id="attic-blue-pillow"'), larger.index('id="attic-white-pillow"'))
+        start = larger.index('id="attic-stuffed-man"')
+        self.assertLess(larger.index('id="attic-blue-pillow"'), start)
+        self.assertLess(start, larger.index('id="attic-white-pillow"'))
+        toy = larger[start:larger.index("</svg>", start)]
+        self.assertIn('data-room="Attic" transform="translate(663 517)"', toy)
+        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', toy),
+                         ["RestingA", "GrabbedA", *["DroppedA"] * 9, *["UsedA"] * 16])
+        bank = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', larger)[1])["stuffedMan"]
+        self.assertEqual((bank["squeak"], len(bank["clips"])), ([0, 1], 2))
 
 
 if __name__ == "__main__":

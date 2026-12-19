@@ -391,7 +391,7 @@ function spriteComforts(sprite, fullness, percent, edible = false) {
   // A room event names the sprite type. Offers and pickups use the movable toy itself.
   const comfort = sprite.comforting ??
     (sprite.dataset?.doll !== undefined || [5, 10, 24].includes(sprite.type) ? 100 :
-      [13, 23].includes(sprite.type) || ["ducky", "dogz-plush", "catz-plush"].includes(sprite.dataset?.toyKind) ? 50 : 0);
+      [13, 14, 23].includes(sprite.type) || ["ducky", "stuffed-man", "dogz-plush", "catz-plush"].includes(sprite.dataset?.toyKind) ? 50 : 0);
   const comforted = percent() < comfort;
   const hungry = (edible && fullness < 10) || (fullness < 30 && percent() < 10);
   return comforted || hungry;

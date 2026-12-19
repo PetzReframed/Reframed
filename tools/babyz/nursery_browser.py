@@ -437,7 +437,8 @@ def toy_instances(records):
 
 # The offer test picks the baby's goal by a toy's size, adjective 8 (babyz/toys.md#the-offer-test), which a saved toy
 # record keeps. The routines that give a new toy its size were not read, so a first-fill toy takes the size that the
-# reference installation's saved room holds for it.
+# reference installation's saved room holds for it. The Stuffed Man has no fixed size here. Its first fill draws
+# 35 + (rand() >> 2) % 11 at run time (Stuffed Man RVA 0x1159–0x1176, web/babyz/intercom.mjs).
 FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"): 41, ("Nursery", "Rattle"): 50,
                     ("Playroom", "Rubber Star Ball"): 50, ("Playroom", "Firetruck"): 100, ("Playroom", "Rattle"): 41,
                     ("Playroom", "Floor Piano"): 100, ("Playroom", "Drum"): 100, ("Family Room", "Train"): 100,
@@ -510,9 +511,10 @@ TURNING_TOYS = {"Rattle": ("rattle", -64)}
 BALLS = ("star-ball", "duo-ball")
 ROLLING_GROUPS = tuple(f"Used{letter}" for letter in "ABCDEFGH")
 # The groups a toy pushes when the baby that holds it uses it, beside those its page already shows: UsedA of
-# AlpoSprite::SetUsed (VA 0x642f7b) and the Chew groups of a plush's own SetUsed (Dogz Plush RVA 0x15c0, Catz Plush RVA
-# 0x15d0, babyz/toys.md#what-a-used-toy-does).
+# AlpoSprite::SetUsed (VA 0x642f7b) or Sprite_Chew::SetUsed (VA 0x69749c) and the Chew groups of a plush's own
+# SetUsed (Dogz Plush RVA 0x15c0, Catz Plush RVA 0x15d0, babyz/toys.md#what-a-used-toy-does).
 USED_GROUPS = {"firetruck": ("UsedA",), "train": ("UsedA",), "plane": ("UsedA",), "beach-ball": ("UsedA",),
+               "stuffed-man": ("UsedA",),
                "dogz-plush": ("ChewA", "ChewB", "ChewC"), "catz-plush": ("ChewA", "ChewB", "ChewC")}
 # A bubble's size classes, 0 to 3, by the letter that ends the names of their groups (Sprite_Bubble's tables at VA
 # 0x7a5990 and 0x7a59a0, babyz/toys.md#the-bubble-machine).
@@ -639,6 +641,7 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # The Beach Ball's update shows only UsedG and UsedH of its rolling groups (babyz/toys.md#the-beach-ball).
             "Beach Ball": ("beach-ball", "BALL_B2", None, ("RestingA", "GrabbedA", "DroppedA", "UsedG", "UsedH")),
             "Rubber Ducky": ("ducky", "DUCKY_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            "Stuffed Man": ("stuffed-man", "CHEW_W1", None, ("RestingA", "GrabbedA", "DroppedA")),
             "Tall Green Plant": ("tall-green-plant", "PLANT_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
             "Yellow Flowers Plant": ("yellow-flowers-plant", "PLANT_X2", None, ("RestingA", "GrabbedA", "DroppedA")),
             "Dogz Plush": ("dogz-plush", "CHEW_D1", None, ("RestingA", "GrabbedA", "DroppedA")),
@@ -997,8 +1000,16 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
     if {"Dogz Plush", "Catz Plush"} & set(names):
         sounds["clothPickup"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                             {"pickup": CLOTH_PICKUP}) if shared else {})
+    if {"Dogz Plush", "Catz Plush", "Stuffed Man"} & set(names):
         sounds["cloth"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                       {"contact": CLOTH_DROP}) if shared else {})
+    if "Stuffed Man" in names:
+        # A pickup or Sprite_Chew::SetUsed plays one of the two squeezes. Other foley goes to AlpoSprite with
+        # flavor 10 (Stuffed Man RVA 0x1280, 0x114d).
+        module = PeFile(resources / "Toyz/Stuffed Man.toy")
+        sounds["stuffedMan"] = sound_bank(module, module, language, "SOUNDS_CHEW_W1", {"squeak": range(2)})
+        calls += [(f"stuffed-man-{event}", 'playFoley(toySounds.stuffedMan, "squeak")') for event in ("pickup", "use")]
+        calls += [(f"stuffed-man-{event}", 'playFoley(toySounds.cloth, "contact")') for event in ("drop", "contact")]
     for plush, kind, bank, listing_name in (("Dogz Plush", "dogz-plush", "dogzPlush", "SOUNDS_CHEW_D1"),
                                             ("Catz Plush", "catz-plush", "catzPlush", "SOUNDS_CHEW_C1")):
         if plush not in names:

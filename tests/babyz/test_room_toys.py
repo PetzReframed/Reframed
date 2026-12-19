@@ -887,6 +887,56 @@ class RoomToyTests(unittest.TestCase):
                 self.assertEqual(html.count(f'toyScene.addEventListener("babyz-{kind}-{event}",'), 1)
         self.assertEqual(sounds["clown-doll"]["extra"], list(range(7, 16)))
 
+    def test_stuffed_man_is_carried_only_in_the_larger_attic_or_from_a_saved_placement(self):
+        (self.root / "Resource/Area/Attic.env").write_bytes(resource_pe({
+            ("BMP", "ATTIC"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "ATTIC"): surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8,
+                                           "lowest": [0] * 8}),
+            **filmstrip("ATTIC_WINDOW", (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))),
+            **filmstrip("ATTIC_CLOSET", (("EntireArea", (0, 0, 40, 40), 4),))})[0])
+        (self.toys / "Stuffed Man.toy").write_bytes(resource_pe({
+            (10, 1003): catalogue(("Sprite_Chew_W1", 10014, 3)), (6, 63): string_block("Chew_W1"),
+            ("TXT", "SOUNDS_CHEW_W1"): b"Sounds root path=.\r\nTSqueeze1.wav\r\nTSqueeze2.wav",
+            ("WAV", "TSQUEEZE1"): pcm_clip(b"\x02\x03"), ("WAV", "TSQUEEZE2"): pcm_clip(b"\x04\x05"),
+            **filmstrip("CHEW_W1", tuple((group, (0, 0, 8, 10), 10 + index, 6) for index, group
+                                        in enumerate(("GrabbedA", "DroppedA", "RestingA", "UsedA"))))})[0])
+        # The only global clips needed are cloth drops, slots 16 to 22.
+        rows = ["Sounds root path=."] + ["unused.wav"] * 16 + [f"cloth{n}.wav" for n in range(7)]
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})[0])
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            ("WAV", f"CLOTH{n}"): pcm_clip(bytes([n, 12])) for n in range(7)})[0])
+        html, drawn = self.page("Attic", larger=True)
+        self.assertNotIn("Stuffed Man", drawn)
+        tags = Tags(html).tags
+        toy, = [a for tag, a in tags if tag == "g" and a.get("data-toy-kind") == "stuffed-man"]
+        self.assertEqual((toy["id"], toy["transform"]), ("attic-stuffed-man", "translate(789 602)"))
+        self.assertNotIn("data-toy-size", toy)  # The first fill draws it at run time.
+        self.assertEqual([a["data-toy-frame"] for tag, a in tags if "data-toy-frame" in a],
+                         ["RestingA", "GrabbedA", "DroppedA", "UsedA"])
+        sounds = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual(sounds["stuffedMan"]["squeak"], [0, 1])
+        self.assertEqual(sounds["cloth"]["contact"], list(range(7)))
+        self.assertNotIn("clothPickup", sounds)
+        for event in ("pickup", "use", "drop", "contact"):
+            call = 'toySounds.stuffedMan, "squeak"' if event in ("pickup", "use") else 'toySounds.cloth, "contact"'
+            self.assertIn(f'toyScene.addEventListener("babyz-stuffed-man-{event}", () => playFoley({call}));', html)
+        (self.root / "attic.html").unlink()
+        small, _ = self.page("Attic")
+        self.assertNotIn('id="attic-stuffed-man"', small)
+        self.assertNotIn('data-closet-item="stuffed-man"', small)
+        (self.root / "attic.html").unlink()
+        host = self.root / "Host Attic's AlpoInfo.lkv"
+        record = bytearray(saved(r"\Resource\Toyz\Stuffed Man.toy", "Stuffed Man", 7, (12, 22, 20, 32)))
+        for adjective, value in ((8, 39), (10, 31), (26, 17)):
+            struct.pack_into("<i", record, 0x220 + adjective * 4, value)
+        host.write_bytes(record)
+        restored, drawn = self.page("Attic", toy_placements=host)
+        self.assertNotIn("Stuffed Man", drawn)
+        toy, = [a for tag, a in Tags(restored).tags if tag == "g" and a.get("data-toy-kind") == "stuffed-man"]
+        self.assertEqual((toy["id"], toy["transform"], toy["data-toy-size"], toy["data-friction"],
+                          toy["data-elasticity"]), ("attic-stuffed-man-7", "translate(12 22)", "39", "31", "17"))
+
     def test_playroom_closet_gives_the_plushes_from_hidden_models_with_cloth_and_their_own_sounds(self):
         # The Playroom with its toy closet, and the Dogz and Catz Plush in its catalogue, each with its away frame, its
         # hand's groups and a chewing group, and a list of six recordings.

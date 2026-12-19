@@ -42,7 +42,8 @@ CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattl
            "Rag": "the rag", "Towel": "the towel", "Watering Can": "the watering can",
            "Tulip Seeds": "the box of tulip seeds", "Cuckoo Clock": "the cuckoo clock",
            "Big Teddy Bear": "the big teddy bear", "Teddy Bear": "the teddy bear",
-           "Brown Rag Doll": "the brown rag doll", "Tall Green Plant": "the tall green plant"}
+           "Brown Rag Doll": "the brown rag doll", "Tall Green Plant": "the tall green plant",
+           "Stuffed Man": "the stuffed man"}
 # The toys the pages carry from a closet or a saved room.
 CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Yellow Picture Frame": "the yellow picture frame", "Red Picture Frame": "the red picture frame",

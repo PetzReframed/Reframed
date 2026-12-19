@@ -106,7 +106,7 @@ ROOM_CLOSETS = {"Nursery": ("nursery-bookshelf",), "Attic": ("attic-closet",), "
 TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle": "rattle",
              "Floor Piano": "floor-piano", "Drum": "drum", "Train": "train", "Plane": "plane",
              "Rubber Duo Ball": "duo-ball", "Beach Ball": "beach-ball",
-             "Dogz Plush": "dogz-plush", "Catz Plush": "catz-plush",
+             "Dogz Plush": "dogz-plush", "Catz Plush": "catz-plush", "Stuffed Man": "stuffed-man",
              "Teddy Bear": "teddy-bear", "Panda Bear": "panda-bear", "Clown Doll": "clown-doll",
              "Pink Rag Doll": "pink-rag-doll", "Brown Rag Doll": "brown-rag-doll",
              "Sponge": "sponge", "Rag": "rag", "Cracker Box": "cracker-box", "Cookie Jar": "cookie-jar",

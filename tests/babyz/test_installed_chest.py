@@ -41,7 +41,8 @@ class InstalledChestTests(unittest.TestCase):
         colors = indexed_bitmap(PeFile(self.game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
         pictures = chest_pictures(self.game, colors)
         self.assertEqual(pictures.count("<image "), len(CHEST_TOYS))
-        for kind, width, height in (("star-ball", 28, 29), ("toy-book", 58, 70), ("clown-doll", 62, 68)):
+        for kind, width, height in (("star-ball", 28, 29), ("toy-book", 58, 70), ("clown-doll", 62, 68),
+                                    ("stuffed-man", 33, 31)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
 

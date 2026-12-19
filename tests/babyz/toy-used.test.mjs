@@ -190,3 +190,21 @@ test("a toy the crawl uses in the room shows UsedA as a held one does, and one w
   firetruck.advance();
   assert.deepEqual([firetruck.shown, firetruck.sounds], [[], []]);
 });
+
+test("the Stuffed Man picks a size on first fill, squeaks once per squeeze and holds the last UsedA frame", () => {
+  const {toy, shown, sounds, use, advance, tell} = heldToy("stuffed-man", [...A, ["UsedA", 16]], [10, 0, 0]);
+  assert.equal(toy.dataset.toySize, "45");
+  use();
+  use();
+  for (let update = 0; update < 18; update++) advance();
+  assert.deepEqual(shown, Array.from({length: 16}, (_, index) => "UsedA " + index));
+  assert.deepEqual(sounds, ["babyz-stuffed-man-use"]);
+  use();
+  assert.equal(shown.at(-1), "UsedA 0");
+  tell("babyz-toy-baby-drop");
+  for (let update = 0; update < 100; update++) advance();
+  assert.ok(sounds.includes("babyz-stuffed-man-contact"));
+  toy.pointerdown(HAND);
+  toy.pointerup(HAND);
+  assert.deepEqual(sounds.slice(-2), ["babyz-stuffed-man-pickup", "babyz-stuffed-man-drop"]);
+});

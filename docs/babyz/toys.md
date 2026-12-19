@@ -37,6 +37,7 @@ What the hand, a release and a toy at rest show comes from eight slots of the cl
 | Alphabet, Color, Number, Shape and Toy Book | Nursery bookshelf | `Sprite_PicBook_X1` to `X5`, `Babyz.exe`'s, on `Sprite_Picture_Book_Base` | frames | `Sprite_Picture_Book_Base`'s grab and release, `ToySprite`'s rest | the base class's clicks, update and drawing, with `on_back_click` and `on_forward_click` | carried from the [Nursery bookshelf](#the-picture-books) |
 | Watering Can | Attic | `Sprite_WCan_X1`, on `Sprite_WCan` | frames | `ToySprite`'s | foley, and `Sprite_WCan::RunUpdate`, with groups `PourA` to `PourC` | carried in the Back Yard, from its first fill, and from the Attic's storage closet: it pours while the hand holds it over the baby or a toy ([the Watering Can](#the-watering-can)) |
 | Daisy, Rose and Tulip Seeds | Attic | `Sprite_SBox_D1`, `R1` and `T1`, on `Sprite_SBox` and `Sprite_Seed` | frames | `ToySprite`'s | foley, and the seeds of `Sprite_Seed` | carried, the Tulip Seeds in the Back Yard from its first fill and all three from the Attic's storage closet: a press on a box's top gives the hand a seed, which grows on the Back Yard's ground ([the seed boxes and their seeds](#the-seed-boxes-and-their-seeds)) |
+| Stuffed Man | Attic | `Sprite_Chew_W1` on `Sprite_Chew` | frames | `ToySprite` | squeezes and cloth sounds | [first fill in the larger layout](#the-stuffed-man) |
 | White and Blue Pillow | Attic | `Sprite_Pill_W1` and `B1`, on `Sprite_Pill` | frames | `ToySprite`'s grab and release, `Sprite_Pill`'s rest | `Sprite_Pill::RunUpdate` and `GetDropTest` | carried in the Attic, from its first fill and its storage closet: a toy let go over a pillow presses it down ([the White and Blue Pillow](#the-white-and-blue-pillow)) |
 | Yellow, Red and Blue Picture Frame | Attic | `Sprite_Pict_Y1`, `R1` and `B1`, on `Sprite_Pict` | frames | `ToySprite`'s grab, `Sprite_Pict`'s release and rest, with `MountedA`, `HangingA` and a `B` set of groups | foley, and `Sprite_Pict`'s picture | carried in the Attic, from its storage closet: the Attic has no wall to hang a frame on, so a frame let go there falls ([the Yellow, Red and Blue Picture Frame](#the-yellow-red-and-blue-picture-frame)) |
 | Cuckoo Clock | Attic | `Sprite_Cloc_C1`, on `Sprite_Cloc` | frames | `ToySprite`'s grab, its own release, which runs `Sprite_Cloc`'s, and `Sprite_Cloc`'s rest, which hangs it ([Toys](rooms.md#toys)) | update, drawing and foley | carried in the Family Room, where the larger layout's first fill hangs it and a wall takes it again, and in the Attic, from its storage closet, where it falls ([the Cuckoo Clock](#the-cuckoo-clock)) |
@@ -299,6 +300,12 @@ Gently release the Ducky over the water in the [Clothes Closet bath](clothing.md
 - **How the toy moves.** Each place starts at zero displacement with equal chances of going up or down. `PositionToysInTub` and `SloshToyUpAndDown` (RVA `0x2ce0`, `0x2da0`) move its draw point half a pixel per update within 2.5 pixels of the waterline. Farther out the step is one fifth of the distance left to five pixels. At four pixels or more on the outward trip the toy stays there until a 5 percent chance reverses its direction. Only the whole pixels of displacement move the drawing.
 
 [The movable toy module](../../web/babyz/intercom.mjs) centres each changing frame on that point. [The draw order](../../web/babyz/draw-order.mjs) puts the toys behind the tub's front, as `Draw` does (RVA `0x2f44–0x2fb0`). Leaving the room pauses the bobbing. A [reload](storage.md) restores the side at the waterline with a fresh direction. The original's saved position inside the tub is unverified.
+
+### The Stuffed Man
+
+Look in the larger Attic near (793, 607). The Stuffed Man can travel in the toy chest. Its LoadInfo flags of 3 leave it out of the storage closet. The first fill draws a size from 35 through 45 (`Stuffed Man.toy` RVA `0x1159`). A saved placement supplies its own size.
+
+The baby can squeeze it. When no frame is pending, `Sprite_Chew::SetUsed` plays all 16 frames of `CHEW_W1`'s `UsedA` and leaves the last one showing. A squeeze or a pickup randomly plays one of two squeaks (RVA `0x1280`). A drop or a bounce uses the cloth bank. The [installed comparisons](../../tests/babyz/test_installed_toy_used.py) cover the filmstrip and sound dispatch. The [playback checks](../../tests/babyz/toy-used.test.mjs) cover repeated squeezes, a fall and release by hand.
 
 ### The Dogz and Catz Plush
 
@@ -868,6 +875,7 @@ A baby [uses a toy](#playing-with-the-toy) on a floor pickup, on a hit and at cu
 | Intercom, Red Toy Car | `AlpoSprite::SetUsed`, filmstrip names neither group | slow drop only |
 | Rattle | `AlpoSprite::SetUsed`, no filmstrip | slow drop only |
 | Bubble Machine | `AlpoSprite::SetUsed`, filmstrip names `UsedA` | slow drop. Its own update pushes `UsedA` whenever no frame is to come, so the use finds one |
+| Stuffed Man | `Sprite_Chew::SetUsed` | with no frame to come, `UsedA` and foley type 5, a squeak |
 | Rubber Ducky | `Sprite_Chew::SetUsed` (VA `0x69749c`) | with no frame to come, `UsedA` if the filmstrip names it, which `DUCKY_X1` does not, and foley type 5, a squeak |
 | Dogz and Catz Plush | the module's own (RVA `0x15c0` and `0x15d0`) | with no frame to come, `ChewA`, `ChewB` or `ChewC` by (rand() >> 2) % 3 from the table at `0x1000811c`, with no resting group after it. Foley type 1 either way |
 | Rag, Towel | the module's own (RVA `0x16e0` and `0x16f0`) | foley type 1 only |
