@@ -24,11 +24,13 @@
 import {createUiAvailability,menuControlKey} from '../shared/ui-availability.js';
 import {adoptionMenuRows} from './native-adoption-pet-menu.js';
 import {createBrowserNativePopupLook} from './browser-native-popup-look.js';
-import {NATIVE_TOY_COLOR_COUNT} from './native-toy-color-menu.js';
+import {NATIVE_TOY_COLOR_COUNT,currentToyPaintRgb,customToyPaint,toyPaintPreview} from './native-toy-color-menu.js';
+import {openToyPaintColorPicker} from './browser-case-text-color-picker.js';
+import {createBrowserI18n} from '../shared/browser-i18n.js';
 // WinMenu::EndMenu 407ee0 ends with SendMessageA(owner,WM_COMMAND row) or (861,
 // 84a50000) and returns, so nothing follows it: sendFinalMessage (default
 // sendMessage) may let a dialog owner finish that message after a modal step.
-export function createBrowserNativePopupPlatform(world,{resources,container,uiConfiguration={},sendMessage,sendFinalMessage=sendMessage,readBitmap=null,readPetPortraitCoverage=()=>null,menuWindow=null,observePress=null}={}){
+export function createBrowserNativePopupPlatform(world,{resources,container,uiConfiguration={},i18n=createBrowserI18n(),sendMessage,sendFinalMessage=sendMessage,readBitmap=null,readPetPortraitCoverage=()=>null,menuWindow=null,observePress=null}={}){
  if(!resources?.menuItems||!container?.ownerDocument||typeof sendMessage!=='function')throw Error('Browser native popup requires owned menus, container, and synchronous window dispatch.');
  const doc=container.ownerDocument,policy=createUiAvailability(uiConfiguration);let active=null;
  // WinMenu 658868 +14 holds bitmap 507 (the runaway stamp) loaded by its constructor 406740.
@@ -39,12 +41,12 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  const highlighted=(element,index,mouse)=>{const entry=active;
   if(!entry||entry.closing||entry.checks)return;
   if(!entry.track){if(mouse)entry.openChoices(element,index);return;}
-  const r=look.state(element)?.rows[index],m=r&&r.kind!=='separator'?entry.meta.get(r.el):null;if(!m)return;
+  const r=look.state(element)?.rows[index],m=r&&r.kind!=='separator'?entry.meta.get(r.el):null;if(!m||m.row.customPaint)return;
   const flags=0x80|(mouse?0x8000:0)|(m.row.state&0xb)|(m.row.type&0x104)|(m.row.children?0x10:0);send(entry.hwnd,0x11f,((flags&0xffff)<<16)|((m.row.children?m.index:m.row.id)&0xffff),entry.handles.get(element));};
  const look=createBrowserNativePopupLook({doc,readBitmap,readPetPortraitCoverage,pendingPetPortraitCoverage:world.pendingPetPortraitCoverage,runawayBitmap:()=>world.global658868?.field14??null,selected:highlighted});
  // The open TrackPopupMenu windows (#32768: no text, no parent, the game's thread), innermost first as their Z order
  // is; menuWindow.bind(rect) gives each a window handle while EnumWindows looks at it.
- function menuWindows(){const entry=active;if(!entry?.track||entry.checks||entry.closing||!menuWindow)return[];releaseMenuWindows(entry);const panels=[];for(let level=entry.panel;level;level=look.state(level)?.sub)panels.unshift(level);
+ function menuWindows(){const entry=active;if(!entry?.track||entry.checks||entry.closing||entry.picker||!menuWindow)return[];releaseMenuWindows(entry);const panels=[];for(let level=entry.panel;level;level=look.state(level)?.sub)panels.unshift(level);
   entry.windows=panels.map(p=>{const s=look.state(p);return menuWindow.bind({left:s.x,top:s.y,right:s.x+p.offsetWidth,bottom:s.y+p.offsetHeight});});return entry.windows.slice();}
  function releaseMenuWindows(entry){for(const hwnd of entry.windows??[])menuWindow.unbind(hwnd);entry.windows=[];}
  const isMenuWindow=hwnd=>Boolean(active?.windows?.includes(hwnd));
@@ -59,12 +61,36 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  function hold(panel){panel.tabIndex=-1;panel.focus({preventScroll:true});}
  // The access key: the character after the first single & (&& is a literal &).
  function mnemonic(text){for(let i=0;i<text.length-1;i++)if(text[i]==='&'){if(text[i+1]!=='&')return text[i+1].toUpperCase();i++;}return null;}
+ function paintRows(rows){
+  if(!rows.every(row=>Number.isInteger(row.paintColor)))return rows;
+  return [...rows,{text:i18n.t('toyPaint.custom'),type:0,state:0,customPaint:true,target:world.getShlGlobals().field510}];
+ }
+ function removePanel(entry){
+  if(entry.track&&menuWindow)releaseMenuWindows(entry);
+  look.closeSubmenu(entry.panel);entry.panel.remove();doc.removeEventListener('pointerdown',entry.outside,true);doc.removeEventListener('keydown',entry.key,true);
+ }
  function finish(row=null){
-  if(!active||active.closing)return;const entry=active;
-  if(entry.track)return finishTrack(entry,row);
-  if(row&&(row.state&3||row.type&0x800||row.children))return;
-  entry.closing=true;look.closeSubmenu(entry.panel);entry.panel.remove();doc.removeEventListener('pointerdown',entry.outside,true);doc.removeEventListener('keydown',entry.key,true);
-  endCustom(entry.hwnd,row);
+  const entry=active;
+  if(!entry||entry.closing||row&&(entry.picker||row.state&3||row.type&0x800||row.children))return;
+  if(row?.customPaint){
+   const sameTarget=()=>row.target&&world.getShlGlobals().field510===row.target;
+   if(!sameTarget())return endPopup(entry,null);
+   // Keep the native popup owner and target until OK or cancellation. The
+   // dialog needs the keyboard and pointer listeners released while editing.
+   const initial=currentToyPaintRgb(world);
+   removePanel(entry);
+   entry.picker=openToyPaintColorPicker(container,initial,rgb=>toyPaintPreview(world,rgb),rgb=>{
+    if(active!==entry||entry.closing)return;
+    endPopup(entry,rgb&&sameTarget()?{id:customToyPaint(world,rgb)}:null);
+   },i18n.t);
+   return;
+  }
+  endPopup(entry,row);
+ }
+ function endPopup(entry,row){
+  entry.closing=true;
+  if(entry.picker)entry.picker.close();else removePanel(entry);
+  if(entry.track)finishTrack(entry,row);else endCustom(entry.hwnd,row);
  }
  function endCustom(hwnd,row){
   world.getShlGlobals().flag554=0;
@@ -74,8 +100,6 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   else sendFinal(hwnd,0x861,0x84a50000,0);
  }
  function finishTrack(entry,row){
-  if(row&&(row.state&3||row.type&0x800||row.children))return;
-  entry.closing=true;if(menuWindow)releaseMenuWindows(entry);look.closeSubmenu(entry.panel);entry.panel.remove();doc.removeEventListener('pointerdown',entry.outside,true);doc.removeEventListener('keydown',entry.key,true);
   active=null;
   if(entry.checks){row?.toggle();return;}
   send(entry.hwnd,0x11f,0xffff0000,0);
@@ -102,6 +126,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  // the browser is taller, and long lists scroll without compressing their rows.
  function fit(panel,x,y){const left=Math.max(0,Math.min(x,container.clientWidth-panel.offsetWidth)),top=Math.max(0,Math.min(y,container.clientHeight-panel.offsetHeight));panel.style.left=`${left}px`;panel.style.top=`${top}px`;look.moved(panel,left,top);}
  function rowButton(row){const button=look.row(row,label(row.text));
+  if(row.customPaint)button.setAttribute('aria-haspopup','dialog');
   if(Number.isInteger(row.paintColor)&&row.paintColor>=0&&row.paintColor<NATIVE_TOY_COLOR_COUNT){
    //407408..407507 draws all ten original palette shades, not one flat RGB.
    const palette=world.global662cd8;if(!(palette instanceof Uint8Array)||palette.length<1024)throw Error('Browser paint popup requires the original palette.');
@@ -123,7 +148,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   // With no rows there is no panel to receive Escape or an outside click.
   if(rows.length===0){endCustom(hwnd,null);return 1;}
   if(rows.some(row=>row.children))throw Error('Browser native popup requires recovered submenu presentation.');
-  const items=adoptionMenuRows(world,rows);
+  const items=adoptionMenuRows(world,paintRows(rows));
   world.releaseCapture(); //407d63 releases the previous client capture.
   const panel=panelAt(x,y,'custom');panel.dataset.nativePopup='true';
   if(items.some(row=>row.species))panel.dataset.nativeAdoptionMenu='true';
@@ -179,7 +204,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   send(hwnd,0x117,menu,0);
   const rows=resources.menuItems(menu);
   if(rows.length===0){send(hwnd,0x11f,0xffff0000,0);return 0;}
-  return trackRows(menu,hwnd,x,y,rows,false);
+  return trackRows(menu,hwnd,x,y,paintRows(rows),false);
  }
  // Port checkboxes share menu placement and keyboard navigation. They have
  // no underlying Windows menu handle or commands to send to the game.
@@ -251,7 +276,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
      button.addEventListener('click',()=>openSubmenu(parent,button));}
     else{
      if(checks){button.dataset.caseOption=row.key;button.setAttribute('role','menuitemcheckbox');button.setAttribute('aria-checked',String(row.checked));}
-     else button.dataset.commandId=String(row.id);
+     else if(row.id!==undefined)button.dataset.commandId=String(row.id);
      button.addEventListener('click',()=>{if(active===entry&&!disabled)finish(row);});
     }
     parent.appendChild(button);

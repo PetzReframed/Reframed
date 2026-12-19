@@ -1098,10 +1098,11 @@ windows (pet pictures; rows of 18 and 19 pixels with 11-pixel text) retain
 their dimensions. See the
 [isolated touch-menu checks](../testing/mobile-layout.md#mobile-native-plain-command-menus) and
 [the frame check](../testing/touch-input.md#dialogs-and-panels-inside-the-game-frame-in-phone-mode).
-The Paint Can and Coal Bag colour-only chooser also uses 16-pixel text and 44-pixel rows
-on small screens, with scrolling to reach all eighteen colours. Each swatch
-keeps its ten original palette shades and original command identity; desktop
-sizing restores 11-pixel text and 18-pixel rows. See
+The Paint Can and Coal Bag use 16-pixel text and 44-pixel rows on small screens.
+Scroll past the eighteen presets to **Custom Color...** for the
+[Toy Case colour picker and classic preview](../world/toys.md#paint-can-and-brush).
+Each swatch keeps its ten original palette shades and original command.
+Desktop sizing restores 11-pixel text and 18-pixel rows. See
 [paint chooser checks](../testing/mobile-layout.md#mobile-paint-can-colour-chooser) for the
 adapter-only verification and physical-device limits.
 

@@ -345,6 +345,18 @@ that game itself.
 | **Petz 5** | the files for the original Petz 5, `petz-5-files-<timestamp>.zip` ([below](#files-for-the-original-petz-5)) | the stored file with the original breed path for pigs and bunnies |
 | **Petz 4** | the files for Petz 4, `petz-4-files-<timestamp>.zip` ([below](#files-for-petz-4)) | a pet in Petz 4's form, a song as it is, and for any other kind a refusal with its reason |
 
+**Custom paint.** The Paint Can's **Classic** preview shows the nearest of 180
+paint shades shared by Petz 4 and Petz 5. [Colour matching](../../../web/petz/toy-paint-color.js)
+compares squared RGB distances across palette entries 10 through 189. The pet's
+saved paint uses that shade and keeps lighter and darker parts within its
+ten-shade band. Custom paint adds no export restriction.
+
+[Reframed keeps the exact RGB values](../../../web/petz/pet-paint-storage.js)
+with the pet's ID and painted groups in browser settings. A Reframed backup
+includes those settings. A standalone `.pet` taken to a fresh installation
+carries only the classic shades. When the same pet comes back to this browser,
+a saved RGB value applies only if the group's classic shade still matches.
+
 **Pigs and bunnies.** File Manager and Backup keep the `.pet` filename. For either original game,
 the exported copy points to `\Resource\Dogz\Pig.dog` or `\Resource\Catz\Bunny.cat`. Both games
 include those breeds. Reframed keeps its own paths in the saved pet and in Reframed backups.

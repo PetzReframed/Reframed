@@ -25,7 +25,7 @@ export function createNativePaintCan(world,virtual){
  function setColor(a,color){return frame(a,28,(h,raw,views)=>{
   for(const o of[0,12,16,20])views.pointers.add(o);const vector=views.record(0,12),predicate=views.record(12,16),output=createNativeWorldFrameOutput(world),adapter=new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const x=o[k];return typeof x==='function'?x.bind(world):x;}}),s=a.execution;let stage=-1;
   vector.field0=null;vector.field4=0;vector.field8=0;
-  try{vector.field0=call('allocateNativePetConstruction',0);stage=0;const first=s.field3c24;s.field3c7c=color|0;const destination=(Math.imul(color,10)+10)|0,remap=createNativeFilmstripColorRemap(world);remap.remap(first,80,destination,10);remap.remap(s.field3c60,80,destination,10);
+  try{vector.field0=call('allocateNativePetConstruction',0);stage=0;const first=s.field3c24;s.field3c7c=color|0;const remap=createNativeFilmstripColorRemap(world);remap.toyColor(first,80,color);remap.toyColor(s.field3c60,80,color);
    if(s.flag3438){output.constructPredicate(predicate,0);stage=1;const found=use('enumerateNativePaintCanChildren',(host,vec,p)=>createNativeSceneCandidateQuery(adapter).enumerate(host,vec,p,0),s.field3430,vector,predicate);stage=2;output.destroyPredicate(predicate);stage=0;
     if(found)for(let i=0;i<vector.field4;i++){const child=h.readPointer(vector.field0,i*4);if(v(child,0x18c,2)===19){const current=h.readPointer(vector.field0,i*4),value=s.field3c7c;v(current,0x2ec,value);}}
    }

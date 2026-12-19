@@ -358,6 +358,14 @@ call and fresh Shell read, failure cleanup, actual Shell pointer storage,
 owner-drawn resource rows and ten-shade BGR swatches. The original command branch
 and complete owner-draw body are pinned in the source checks.
 
+The popup checks also open **Custom Color...**, compare the classic preview
+with the command destination and exercise cancellation. The Ballz checks
+cover per-group RGB paint, shading and eyelids. The pet persistence checks
+in `tests/petz/browser-native-pet-persistence.test.mjs` save a painted pet,
+export it for both Petz 4 and Petz 5, and read back its classic paint indices.
+This checks file contents. Opening those exports in the original games remains
+unverified.
+
 `tests/petz/native-paint-extra-colors.test.mjs` covers the additional bands through
 actual Can and Brush sprite remapping, contained Brush propagation, native option
 save/readback, saved-ID reassignment and contact that writes Ballz colour storage.

@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Right-click the Paint Can or Coal Bag and choose Custom Color... to use the Toy Case color picker. Preview the closest Petz 4 and Petz 5 shade beside your color. Pet exports use that shade automatically. Reframed backups keep your exact colors."
+    },
+    {
       "type": "tweak",
       "message": "The Adoption Center’s Pick a Pet menu groups breeds under Dogz, Catz, Pigz and Bunnyz. Choose Random at the top for any available breed, or open a group and choose Random for that species."
     },
