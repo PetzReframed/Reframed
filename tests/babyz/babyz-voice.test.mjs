@@ -40,6 +40,8 @@ function page({words = WORDS} = {}) {
   const scene = node({dataset: {}, querySelector: () => null});
   const ids = {"babyz-voice-words": node({textContent: JSON.stringify(words)}), "babyz-mic-button": button,
     "babyz-voice": line, "babyz-voice-options": options, "babyz-voice-heard": heard};
+  const say = node(), yes = node(), no = node(), shh = node();
+  Object.assign(ids, {"babyz-say": say, "babyz-say-yes": yes, "babyz-say-no": no, "babyz-say-shh": shh});
   const events = [];
   const visible = "section.house-room:not([hidden]) .scene";
   const doc = node({body: node(), getElementById: id => ids[id] ?? null,
@@ -49,7 +51,7 @@ function page({words = WORDS} = {}) {
   }
   const shown = () => ({lit: !lit.hidden, pressed: !held.hidden,
                         step: meter.findIndex(image => !image.hidden) + 1});
-  return {doc, button, line, options, heard, scene, events, shown};
+  return {doc, button, line, options, heard, scene, events, shown, say, yes, no, shh};
 }
 
 // A stand-in for the shared capture: it records the options and calls, and its state follows them.
@@ -118,6 +120,27 @@ test("the engine can run only on a secure page served over HTTP with a worker, a
   assert.equal(voiceEngineCanRun({...SERVED, isSecureContext: false}), false);
   assert.equal(voiceEngineCanRun({...SERVED, AudioWorkletNode: undefined}), false);
   assert.equal(voiceEngineCanRun({...SERVED, navigator: {}}), false);
+});
+
+test("the house can send praise, no and shh using its dictionary without loading the microphone", async () => {
+  const words = {concepts: [{concept: 3, name: "positiveFeedback", entries: [{words: [[8, "yes"], [9, "yeah"]]}]},
+    {concept: 4, name: "negativeFeedback", entries: [{words: [[15, "no"]]}]},
+    {concept: 7, name: "shhh", entries: [{words: [[19, "shh"]]}]}]};
+  for (const view of [SERVED, {location: {protocol: "file:"}}]) {
+    const p = page({words});
+    await bindBabyzVoice(p.doc, {view, load: async () => { throw Error("404"); }});
+    assert.equal(p.button.hidden, true);
+    assert.equal(p.say.hidden, false);
+    for (const button of [p.yes, p.no, p.shh]) {
+      assert.equal(button.hidden, false);
+      button.dispatchEvent(new Event("click"));
+    }
+    assert.deepEqual(p.events.map(([type, {word, text, concept}]) => [type, word, text, concept]),
+      [["babyz-voice-word", 0, "yes", 3], ["babyz-voice-word", 2, "no", 4], ["babyz-voice-word", 3, "shh", 7]]);
+  }
+  const p = page();
+  await bindBabyzVoice(p.doc, {view: {}});
+  assert.equal(p.say.hidden, true);
 });
 
 test("without the engine, or without the shared files, the button and the voice line stay hidden", async () => {

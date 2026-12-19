@@ -563,6 +563,9 @@ class HousePageTests(unittest.TestCase):
         self.assertIn("hidden", line)
         self.assertEqual([len(page.having("id", name)) for name in ("babyz-voice-options", "babyz-voice-heard")],
                          [1, 1])
+        for button in ("babyz-say", "babyz-say-yes", "babyz-say-no", "babyz-say-shh"):
+            self.assertIn("hidden", page.having("id", button)[0][1])
+        self.assertNotIn("babyz-say", (self.root / "plain.html").read_text(encoding="utf-8"))
         # The voice module runs after the travel's, from the page's import map.
         self.assertLess(html.index('import "babyz-module/babyz/house-travel.mjs";'),
                         html.index('import "babyz-module/babyz/voice.mjs";'))

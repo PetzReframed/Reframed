@@ -89,7 +89,21 @@ function babyzCatalog(createBrowserI18n) {
 export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared} = {}) {
   const data = doc.getElementById("babyz-voice-words"), button = doc.getElementById("babyz-mic-button");
   const line = doc.getElementById("babyz-voice");
-  if (!data || !button || !line || !voiceEngineCanRun(view)) return null;
+  if (!data) return null;
+  const words = voiceWords(JSON.parse(data.textContent));
+  const application = babyzVoiceGame(doc, words);
+  // The house can be opened from disk. Let the same word reach the baby even without a speech engine.
+  const say = doc.getElementById("babyz-say");
+  if (say) {
+    for (const [concept, text] of [[3, "yes"], [4, "no"], [7, "shh"]]) {
+      const word = words.find(w => w.concept === concept && w.text.toLowerCase() === text);
+      if (!word) continue;
+      const option = doc.getElementById("babyz-say-" + text);
+      option.addEventListener("click", () => application.voiceOptions.words({ids: [word.id]}));
+      option.hidden = say.hidden = false;
+    }
+  }
+  if (!button || !line || !voiceEngineCanRun(view)) return null;
   let shared;
   try {
     shared = await load();
@@ -97,8 +111,7 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
     // A server without the shared voice files: the page goes on without the button.
     return null;
   }
-  const words = voiceWords(JSON.parse(data.textContent));
-  const voice = shared.createBrowserVoiceCommands({view, application: babyzVoiceGame(doc, words),
+  const voice = shared.createBrowserVoiceCommands({view, application,
                                                    storageKey: BABYZ_VOICE_KEY, vocabularyPath: null});
   const panel = shared.createBrowserVoicePanel({container: doc.body, voice,
                                                 i18n: babyzCatalog(shared.createBrowserI18n)});
