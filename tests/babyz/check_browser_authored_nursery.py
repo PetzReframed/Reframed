@@ -2958,7 +2958,7 @@ def check_local_files(browser, url):
 
 
 # An authored Playroom of 320 by 240 drawn at twice its size: a closet of one column and two rows shown, holding a ball
-# the page carries, a block and a train, so its limit is 2, with its Down and Up buttons, the room's own ball and a
+# the page carries, a doll and a train, so its limit is 2, with its Down and Up buttons, the room's own ball and a
 # hidden train, the model of the closet's trains. The ball's frames put the hold anchor, (128, 90), on the ball's middle,
 # and the train's put its anchor, (300, 300), on the train's middle. The ball has a frame in each rolling group and a
 # fixed friction and bounce, so a thrown copy stops soon, and the room has one floor, at 220, of material d.
@@ -2981,8 +2981,10 @@ def authored_closet_server():
                            f'{"" if group == "RestingA" else hide}/>'
                            for group in ("RestingA", "GrabbedA", "DroppedA"))
     shapes = {name: image_source(png_image(40, 40, bytes(1600), [color]))
-              for name, color in (("ball", "#d02020"), ("block", "#2020d0"), ("train", "#20a020"))}
-    entries = (("ball", 0, 0, ' data-takes="star-ball"'), ("block", 1, 1, ""), ("block", 0, 1, ""),
+              for name, color in (("ball", "#d02020"), ("doll", "#2020d0"), ("train", "#20a020"))}
+    doll_slot = ' data-takes="panda-bear"'
+    entries = (("ball", 0, 0, ' data-takes="star-ball"'), ("doll", 1, 1, doll_slot),
+               ("doll", 0, 1, doll_slot),
                ("train", 1, 2, ' data-takes="train"'))
     items = "".join(f'<image data-closet-item="{name}" data-slot="{slot}" data-entry="{entry}"{takes} x="200" '
                     f'y="{20 + 40 * slot}" width="40" height="40" href="{shapes[name]}"'
@@ -2991,6 +2993,22 @@ def authored_closet_server():
                       f'<rect data-button-state="1" x="250" y="{top}" width="20" height="20" fill="#ffff00" '
                       f'display="none"/><rect data-button-state="2" x="250" y="{top}" width="20" height="20" '
                       f'fill="#808000" display="none"/></g>' for name, top in (("up", 20), ("down", 60)))
+    # A two-colour doll with a grip on ball 6. It moves above the body while held.
+    ball_fields = {"diameter": 22, "shown": True, "fill": 1, "outline": -1, "outlineColor": -1,
+                   "fuzz": 0, "texture": None}
+    balls = [{**ball_fields, "shown": index == 0} for index in range(6)]
+    balls.append({**ball_fields, "diameter": 10, "fill": 2})
+
+    def pose(y):
+        return b64encode(bytes(6 * 9) + struct.pack("<3h3b", 0, y, 0, 0, 0, 0)).decode("ascii")
+
+    model = {"balls": balls, "scales": {"points": 256, "balls": 256}, "attached": [],
+             "frames": {0: pose(0), 1: pose(-16)}, "lines": [], "paintBalls": [], "textures": [],
+             "drawLinesBeforeBalls": False, "drawSmallBalls": False}
+    actions = {i: [1 if i in (6, 7, 21, 24) else 0] for i in range(3, 25)}
+    dolls = {"models": {"Panda Bear": model}, "palette": ["#000000", "#2222ee", "#ffffff"], "actions": actions}
+    doll = movable_toy_element(width, height, "Panda Bear", "panda-bear", "", "Playroom",
+                               ' data-doll="Panda Bear" data-toy-size="75"', 100, 120, [], hidden=True)
     intercom = (root / "web/babyz/intercom.mjs").read_text(encoding="utf-8")
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -3001,13 +3019,13 @@ def authored_closet_server():
   .scene {{ position: relative; width: {2 * width}px; height: {2 * height}px }}
   .scene > img, .scene > svg {{ position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block }}
   .scene .movable-toy {{ pointer-events: none }}
-  .movable-toy image {{ pointer-events: all }}
+  .movable-toy image, .movable-toy [data-toy-frame] rect {{ pointer-events: all }}
 </style>
 <div class="scene">
   <img class="backdrop" width="{width}" height="{height}" src="{image_source(backdrop)}" alt="Playroom"
     data-floor-cell="{width}" data-room-floors="220" data-room-materials="d">
   <svg class="closet-contents" id="playroom-closet" data-room-closet="" viewBox="0 0 {width} {height}"
-    data-slots="200,20,240,60;200,60,240,100" data-columns="1" data-limit="2" data-keeps="star-ball,train"
+    data-slots="200,20,240,60;200,60,240,100" data-columns="1" data-limit="2" data-keeps="star-ball,train,panda-bear"
     data-drop="200,20,240,100">{items}{buttons}</svg>
   <svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="playroom-star-ball" data-toy-kind="star-ball"
     data-room="Playroom" tabindex="0" role="button" aria-label="Rubber Star Ball" aria-pressed="false"
@@ -3015,7 +3033,10 @@ def authored_closet_server():
   <svg class="movable-toy" display="none" viewBox="0 0 {width} {height}"><g id="playroom-train" data-toy-kind="train"
     data-room="Playroom" tabindex="0" role="button" aria-label="Train" aria-pressed="false"
     transform="translate(0 0)">{train_frames}</g></svg>
+  {doll}
 </div>
+<script type="application/json" id="movable-dolls">{json.dumps(dolls)}</script>
+{inline_module(LIVE_MODULE.with_name("doll.mjs"))}
 <script type="module">{intercom}</script>
 {module_script(CLOSET_MODULE)}
 </html>
@@ -3041,7 +3062,8 @@ def check_closets(browser, url):
     """Scroll the authored closet with its buttons, take its ball into the hand and put it back, put the room's own
     ball back and throw a copy of it out, which rolls and rests on a rolling frame, then reload, which keeps both, and
     put the copy back. Then take out a train, which the room does not own, from its hidden model, throw it, reload,
-    which keeps it, and put it back. Each release over the closet pauses first, so the hand has moved less than 30
+    which keeps it, and put it back. Take the doll, follow its grip through the pose change, drop it and put it
+    back after a reload. Each release over the closet pauses first, so the hand has moved less than 30
     since the previous update."""
     from playwright.sync_api import expect
 
@@ -3066,18 +3088,18 @@ def check_closets(browser, url):
             time.sleep(0.1)
             page.mouse.up()
 
-        assert page.evaluate(shown) == ["ball0", "block1"]
+        assert page.evaluate(shown) == ["ball0", "doll1"]
         # Down moves the closet a row, and Up moves it back.
         page.mouse.click(2 * 260, 2 * 70)
-        assert page.evaluate(shown) == ["block0", "train1"]
+        assert page.evaluate(shown) == ["doll0", "train1"]
         page.mouse.click(2 * 260, 2 * 30)
-        assert page.evaluate(shown) == ["ball0", "block1"]
+        assert page.evaluate(shown) == ["ball0", "doll1"]
         # The ball's slot puts a copy of the room's ball in the hand. Released over the closet, it goes back in.
         page.mouse.move(2 * 220, 2 * 40)
         page.mouse.down()
         copy = page.locator("#playroom-star-ball-closet-1")
         expect(copy).to_have_attribute("aria-pressed", "true")
-        assert page.evaluate(shown) == ["block1"]
+        assert page.evaluate(shown) == ["doll1"]
         gently(220, 50)
         expect(copy).to_have_count(0)
         # The room's own ball goes back in too, and stays as the model of the next copy.
@@ -3123,7 +3145,7 @@ def check_closets(browser, url):
         # A reload shows the closet from its first position. The room's own ball stays in the closet, and the copy
         # comes back where it rests, on its resting frame: the room's record keeps no frame.
         page.reload()
-        assert page.evaluate(shown) == ["ball0", "block1"]
+        assert page.evaluate(shown) == ["ball0", "doll1"]
         assert page.evaluate(hidden, "playroom-star-ball") == "none"
         assert page.evaluate(hidden, "playroom-star-ball-closet-1") is None
         assert page.evaluate(frame, "playroom-star-ball-closet-1") == "RestingA"
@@ -3141,7 +3163,7 @@ def check_closets(browser, url):
         # The train's slot, a row down, puts a copy of the hidden train in the hand, held by its middle. Thrown away
         # from the closet it stays out, also after a reload, while the model stays hidden.
         page.mouse.click(2 * 260, 2 * 70)
-        assert page.evaluate(shown) == ["block0", "train1"]
+        assert page.evaluate(shown) == ["doll0", "train1"]
         page.mouse.move(2 * 220, 2 * 80)
         page.mouse.down()
         train = page.locator("#playroom-train-closet-1")
@@ -3161,6 +3183,35 @@ def check_closets(browser, url):
         page.reload()
         expect(train).to_have_count(0)
         assert page.evaluate(hidden, "playroom-train") == "none"
+        # The doll's own live drawing replaces its shelf picture. Its moving grip follows the
+        # pointer in the doubled room, and a release restores the shorter resting pose.
+        assert page.evaluate(shown) == ["ball0", "doll1"]
+        page.mouse.move(440, 160)
+        page.mouse.down()
+        doll = page.locator("#playroom-panda-bear-closet-1")
+        expect(doll).to_have_attribute("aria-pressed", "true")
+        page.mouse.move(180, 286)
+        grip = """toy => {
+          const frame = toy.querySelector('[data-toy-frame="Doll"]');
+          const [x, y] = frame.dataset.hold.split(",").map(Number);
+          const point = new DOMPoint(x, y).matrixTransform(toy.getScreenCTM());
+          return [Math.round(point.x), Math.round(point.y), frame.querySelectorAll("path").length >= 2];
+        }"""
+        until(lambda: doll.evaluate(grip) == [180, 286, True])
+        held = doll.locator("[data-toy-frame]").get_attribute("height")
+        gently(90, 150)
+        expect(doll).to_have_attribute("aria-pressed", "false")
+        until(lambda: int(doll.locator("[data-toy-frame]").get_attribute("height")) < int(held))
+        page.reload()
+        expect(doll.locator('[data-toy-frame="Doll"] rect')).to_be_visible()
+        assert page.evaluate(hidden, "playroom-panda-bear") == "none"
+        doll.locator("[data-toy-frame] rect").hover()
+        page.mouse.down()
+        expect(doll).to_have_attribute("aria-pressed", "true")
+        gently(225, 80)
+        expect(doll).to_have_count(0)
+        page.reload()
+        expect(doll).to_have_count(0)
         assert not errors, errors
     finally:
         context.close()
