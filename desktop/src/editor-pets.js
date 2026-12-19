@@ -327,7 +327,7 @@ function frameSurface(renderer, { width, height, nativeView }, poses) {
 function measureFrame(renderer, frame) {
   const { left, right, top, bottom } = frameBounds(renderer.model, frame);
   const width = Math.ceil(right - left) + 64, height = Math.ceil(bottom - top) + 48;
-  if (width > 1024 || height > 1024) throw new Error("The native pose exceeds the 1024 pixel preview.");
+  if (width > 1024 || height > 1024) return null;
   const ctx = frameCanvas(width, height).getContext("2d");
   renderer.draw(ctx, frame, true, { x: width / 2, y: height - 24, viewScale: 1 });
   const { data } = ctx.getImageData(0, 0, width, height);
@@ -341,6 +341,29 @@ function measureFrame(renderer, frame) {
   if (x1 < 0) throw new Error("This frame has no visible pixels.");
   if (!x0 || !y0 || x1 === width - 1 || y1 === height - 1) throw new Error("The pose touches the preview edge.");
   return ctx.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+}
+
+// Native ball sizes and positions round separately. Compare actual silhouettes
+// without creating intermediate drafts. An oversized pose can still be shrunk.
+export function fitPetHeight(scales, targetHeight, measure) {
+  const factors = [scales.adult.points, scales.adult.balls, scales.juvenile.points, scales.juvenile.balls];
+  let low = scaleFactor.minimum / Math.min(...factors), high = scaleFactor.maximum / Math.max(...factors);
+  if (!(low > 0 && low <= high)) throw new Error("These proportions cannot fit the supported scale range.");
+  let ratio = Math.min(high, Math.max(low, 1)), best;
+  for (let i = 0; i < 10; i++) {
+    const size = measure(ratio);
+    if (size) {
+      const { width, height } = size;
+      if (!best || Math.abs(height - targetHeight) < Math.abs(best.height - targetHeight)) best = { width, height, ratio };
+      if (height === targetHeight) break;
+    }
+    if (size && size.height < targetHeight) low = ratio;
+    else high = ratio;
+    if (high - low < 0.0001) break;
+    ratio = size && i === 0 ? Math.min(high, Math.max(low, ratio * targetHeight / size.height)) : (low + high) / 2;
+  }
+  if (!best) throw new Error("The pose exceeds the 1024 pixel preview at every tested scale.");
+  return best;
 }
 
 export function createPetTools(context) {
@@ -523,23 +546,10 @@ export function createPetTools(context) {
       const instance = renderer(ratio);
       try { return measureFrame(instance, frame); } finally { instance.dispose(); }
     }
-    if (targetHeight === undefined) return measure(1);
-    const factors = [scales.adult.points, scales.adult.balls, scales.juvenile.points, scales.juvenile.balls];
-    let low = scaleFactor.minimum / Math.min(...factors), high = scaleFactor.maximum / Math.max(...factors);
-    if (!(low > 0 && low <= high)) throw new Error("These proportions cannot fit the supported scale range.");
-    // Native ball sizes and positions round separately. Check the actual pixels
-    // and keep the closest result without creating intermediate pet drafts.
-    let ratio = Math.min(high, Math.max(low, 1)), best;
-    for (let i = 0; i < 10; i++) {
-      const { width, height } = measure(ratio);
-      if (!best || Math.abs(height - targetHeight) < Math.abs(best.height - targetHeight)) best = { width, height, ratio };
-      if (height === targetHeight) break;
-      if (height < targetHeight) low = ratio;
-      else high = ratio;
-      if (high - low < 0.0001) break;
-      ratio = i === 0 ? Math.min(high, Math.max(low, ratio * targetHeight / height)) : (low + high) / 2;
-    }
-    return best;
+    if (targetHeight !== undefined) return fitPetHeight(scales, targetHeight, measure);
+    const image = measure(1);
+    if (!image) throw new Error("The native pose exceeds the 1024 pixel preview.");
+    return image;
   }
 
   async function call(tool, args = {}) {

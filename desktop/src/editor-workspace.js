@@ -393,6 +393,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(asset.kind==='sound'||asset.kind==='music')throw Error('Select this sound pack in the workbench and press Play.');
   await trial.stop();
   abortIfClosed(signal);
+  playback?.sync();
   const previous=positions.get(args.assetId);
   if(!previous&&positions.size>=12)throw Error('Clear space in the pen first.');
   const options={...centeredPet,size:asset.kind==='pet'?centeredPet.size:asset.kind==='toy'?72:148,...previous,...args};

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAssetTools } from "../src/editor-assets.js";
-import { createPetTools, savedPetFilename } from "../src/editor-pets.js";
+import { createPetTools, fitPetHeight, savedPetFilename } from "../src/editor-pets.js";
 import { makeHexedBreed } from "../../tests/petz/custom-breed-fixture.mjs";
 import { gameFiles, gameFilesAvailable } from "../../tests/petz/game-files.mjs";
 import { authoredCurrentSave, setupAuthoredSave } from "../../tests/petz/native-authored-save-fixture.mjs";
@@ -447,6 +447,17 @@ function poseDirectory() {
   for (const [at, value] of [[0, 46], [4, 15], [6, 1], [40, 2], [42, 1], [44, 3]]) view.setUint16(at, value, true);
   return bytes;
 }
+
+test("height fitting shrinks oversized poses and keeps usable measurements when a larger probe cannot fit", () => {
+  const stage = { points: 256, balls: 256 }, scales = { adult: stage, juvenile: stage };
+  const measure = ratio => ratio > 0.8 ? null : { width: Math.round(1200 * ratio), height: Math.round(660 * ratio) };
+  const fit = fitPetHeight(scales, 330, measure);
+  assert.ok(Math.abs(fit.height - 330) <= 1);
+  assert.ok(Math.abs(fit.width - 600) <= 2);
+  const limited = fitPetHeight(scales, 700, measure);
+  assert.ok(limited.height > 520 && limited.height <= 528);
+  assert.throws(() => fitPetHeight(scales, 330, () => null), /exceeds/);
+});
 
 test("pet_poses pages through the species animation directory and retains group numbers", async () => {
   const { call, petEditor } = fixture();
