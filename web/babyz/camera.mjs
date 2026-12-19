@@ -305,11 +305,40 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
   });
   // Restored and newly made frames use the same saved image. A file subsequently put under a deleted
   // photo's name must not appear in its place. Keep the stock picture when the photo is missing.
+  const framed = new WeakMap();
+  let watching = false;
+  function watchFrames(shelf) {
+    if (watching) return;
+    watching = true;
+    shelf.watch(async () => {
+      // Snapshot the open frames before listing. A newly taken photo may arrive during the read.
+      const images = Array.from(doc.querySelectorAll("image[data-framed-photo]"));
+      if (!images.length) return;
+      try {
+        const items = await shelf.items();
+        for (const image of images) {
+          const photo = framed.get(image);
+          if (!photo || items.some(row => row.key === photo.key && row.id === photo.id)) continue;
+          framed.delete(image);
+          const url = image.getAttribute("href");
+          image.setAttribute("display", "none");
+          image.removeAttribute("href");
+          image.removeAttribute("data-framed-photo");
+          if (url) doc.defaultView.URL.revokeObjectURL(url);
+        }
+      } catch (error) {
+        say("The framed photos could not be checked: " + error.message);
+      }
+    });
+  }
   doc.addEventListener("babyz-frame-inset", async ({detail: {image, photo, width, height}}) => {
+    framed.set(image, photo);
     try {
       const shelf = await getGallery();
+      watchFrames(shelf);
+      image.setAttribute("data-framed-photo", "");
       const item = (await shelf.items()).find(row => row.key === photo.key && row.id === photo.id);
-      if (!item) return;
+      if (!item || !framed.has(image)) return;
       const pixels = await shelf.pixels(item);
       const canvas = doc.createElement("canvas");
       canvas.width = width;
@@ -336,13 +365,15 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
       // Hosted pages permit blob: pictures. Keep the URL live so another photo of the room
       // can draw this one too, until the frame leaves the room or the document closes.
       const blob = await new Promise(resolve => canvas.toBlob(resolve));
-      if (!image.isConnected) return;
+      if (!image.isConnected || !framed.has(image)) return;
       if (!blob) throw new Error("Unable to draw the picture.");
       const url = doc.defaultView.URL.createObjectURL(blob);
       image.setAttribute("href", url);
       image.removeAttribute("display");
     } catch (error) {
-      say("The framed photo could not be shown: " + error.message);
+      if (image.isConnected && framed.has(image)) {
+        say("The framed photo could not be shown: " + error.message);
+      }
     }
   });
   // The kind the camera button takes, the kind of the dialog's default button, the baby photographed last, and the

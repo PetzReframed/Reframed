@@ -2730,6 +2730,17 @@ def check_camera_frame(browser, url):
             assert samples[:2] == [[40] * 3, [96] * 3], samples
             for actual, expected in zip(samples[2:], ([255, 204, 0], [34, 170, 68]), strict=True):
                 assert all(abs(a - b) <= 1 for a, b in zip(actual, expected, strict=True)), samples
+        page.get_by_role("button", name="Picture Gallery").click()
+        album = page.locator("#babyz-photos")
+        album.locator('[data-gallery-cell="photo:babyz0.jxl"]').wait_for(state="visible", timeout=10000)
+        grid = album.locator("[data-gallery-grid]")
+        grid.press("Home")
+        grid.press("Space")
+        grid.press("Delete")
+        album.locator("[data-gallery-question]").get_by_role("button", name="Delete", exact=True).click()
+        expect(inset).to_have_attribute("display", "none")
+        expect(inset).not_to_have_attribute("href", re.compile("^blob:"))
+        expect(copy).to_have_attribute("transform", "translate(20 12)")
         assert not errors, errors
     finally:
         context.close()

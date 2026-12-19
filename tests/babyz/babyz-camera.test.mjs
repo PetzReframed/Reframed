@@ -279,6 +279,53 @@ test("a frame centres a small photo and leaves six pixels per edge when scaling 
   assert.deepEqual(framePlace(100, 300, 100, 70), [41, 6, 19, 58]);
 });
 
+test("removing a gallery photo clears its frames and cancels a pending draw even when its name is reused", async () => {
+  const page = housePage({frame: true});
+  const {doc} = page;
+  const reference = {key: "photo", id: "first"};
+  const shown = [], revoked = [], loading = [];
+  let changed, items = [reference];
+  const shelf = {
+    watch(listener) { changed = listener; },
+    items: async () => items,
+    pixels: async () => ({width: 1, height: 1, rgba: new Uint8ClampedArray(4)}),
+  };
+  doc.defaultView = {URL: {createObjectURL: () => "blob:frame", revokeObjectURL: url => revoked.push(url)}};
+  const get = doc.getElementById;
+  doc.getElementById = id => id === "babyz-photo-palette" ?
+    {dataset: {palette: Array(256).fill("#222222").join(",")}} : get(id);
+  doc.createElement = name => name === "canvas" ? {
+    getContext: () => ({createImageData: () => ({data: new Uint8ClampedArray(20 * 20 * 4)}), putImageData() {}}),
+    toBlob: done => loading.push(done),
+  } : element(name);
+  doc.querySelectorAll = () => shown;
+  bindBabyzCamera(doc, {storage: memoryStorage(), say: page.say,
+    load: name => name === "browser-game-photo-gallery.js" ? {createGamePhotoGallery: () => shelf} : load(name)});
+  const frame = () => {
+    const image = element("image");
+    image.isConnected = true;
+    image.getAttribute = name => image.attributes.get(name);
+    image.removeAttribute = name => image.attributes.delete(name);
+    shown.push(image);
+    return doc.dispatchEvent(new CustomEvent("babyz-frame-inset",
+      {detail: {image, photo: reference, width: 20, height: 20}}));
+  };
+  const first = frame();
+  await settle(() => loading.length);
+  loading.shift()({});
+  await first;
+  assert.equal(shown[0].getAttribute("href"), "blob:frame");
+  const next = frame();
+  await settle(() => loading.length);
+  items = [{key: reference.key, id: "second"}];
+  await changed();
+  loading.shift()({});
+  await next;
+  assert.deepEqual(shown.map(image => image.getAttribute("href")), [undefined, undefined]);
+  assert.deepEqual(revoked, ["blob:frame"]);
+  assert.deepEqual(page.said, []);
+});
+
 test("putting a photo in a new frame keeps both options and places the saved gallery item in the current room", async () => {
   await loadBrowserPictureJxl({encoder: true});
   const {indexedDB} = browserDatabases(), storage = memoryStorage(), page = housePage({frame: true});
