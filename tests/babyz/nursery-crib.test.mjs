@@ -131,6 +131,8 @@ const TABLE_CRY_SCRIPTS = {
   633: [356, 356, 356, 428, 425, 427, 441, 483, 582].map((action, script) =>
     [["playAction2", 630, 1], ["playAction2", action, script < 3 || action === 425 ? ["rand2", 2, 4] : 1]]),
   630: [112, 113].map(vocal => [["playLayeredVocalAction3", vocal, 1, 0]]),
+  634: [428, 427, 441, 582].map(action => [["playAction2", 66, ["rand2", 0, 1]], ["playAction2", action, 1]]),
+  66: [23, 24].map(vocal => [["playLayeredVocalAction3", vocal, 1, 0]]),
 };
 // The Clothes Closet's tub: its sit point, 10 pixels below the middle of its picture (tools/babyz/bathtub.py), the
 // frames of its slosh groups, and the bath's groups (tools/babyz/entry_animation.py BATH_GROUPS) as a pose view that
@@ -1393,6 +1395,31 @@ test("a diaper put on the baby on the changing table is clean, and one is put on
   baby.press(80, 171);
   assert.equal(baby.room.dataset.held, "true");
   assert.deepEqual([clothes.state().worn, baby.diaper()], [["White Diaper"], "0"]);
+});
+
+test("a brush, Rag or Towel overlapping the baby on the changing table starts action 634", () => {
+  for (const kind of ["blue-brush", "rag", "towel"]) {
+    const baby = layOnTable(nursery({words: Array(100).fill(52), table: true, cry: true}));
+    assert.equal(baby.ticks(16).at(-1), "crib-stretch-tummy-0");
+    // The baby's right edge is at 97. Touching that edge leaves action 356 alone.
+    baby.hold(kind, 97, 165);
+    assert.equal(baby.tick(), "crib-stretch-tummy-0");
+    // One pixel in, word 52 takes script 13 % 4 = 1 of 634. Action 427 plays its second script in state 41,
+    // then repeats until the hand moves away. Action 356 takes the baby back to state 27.
+    baby.hold(kind, 96, 165);
+    assert.deepEqual(baby.ticks(3), ["table-27-41-0", "table-427-1-0", "table-427-1-0"]);
+    baby.letGo();
+    assert.deepEqual(baby.ticks(2), ["table-41-27-0", "crib-stretch-tummy-0"]);
+    assert.equal(baby.diaper(), "1");
+  }
+});
+
+test("scrubbing a baby that already wants off the changing table keeps the cry", () => {
+  const baby = layOnTable(nursery({words: Array(3000).fill(52), table: true, cry: true}));
+  assert.equal(baby.ticks(16 + 392).at(-1), "table-27-41-0");
+  baby.hold("rag", 70, 165);
+  assert.deepEqual(baby.ticks(6), ["table-425-0", "table-425-0", "table-425-0", "table-41-27-0",
+                                   "crib-stretch-tummy-0", "table-27-41-0"]);
 });
 
 test("a baby that wants off the changing table cries with metascript 633 and stops at its chance", () => {

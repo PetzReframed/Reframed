@@ -4845,11 +4845,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     placeInCrib(changed);
   }
   // The changing table's actions by their groups. An action with several scripts takes one through ScriptRand, which the
-  // page draws from its generator, as for the entry's follow-up. Metascript 633, the cry of a baby that wants off the
-  // table, runs as the idle goal's metascripts do, its actions by the table's groups (expand).
+  // page draws from its generator, as for the entry's follow-up. Metascripts 633 (crying) and 634 (scrubbing)
+  // play their actions by the table's groups (expand).
   function pushTable(action) {
-    if (action === 633) {
-      seat.queue.push(metascript(633, (random() >> 2) % scripts.actions[633].length));
+    if (action === 633 || action === 634) {
+      seat.queue.push(metascript(action, (random() >> 2) % scripts.actions[action].length));
       return;
     }
     const groups = tableActions[action];
@@ -4874,16 +4874,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     look("forward");
     seat.wait = rand2(15, 60, random);
   }
-  function completedOnTable() {
+  function completedOnTable(isScrubbed) {
     // At a completed action the baby wants out once its wait has passed, counted at 14 updates a second, or within 30
     // seconds of its last crying, and goes on wanting out while it stays (VA 0x5c4e7c-0x5c4ebf). Then its action
     // becomes metascript 633 at a 75 percent chance, which turns its automatic talking off and notes the frame, and 633
     // ends at a 20 percent chance with the action drawn as at the state's entry, which turns the talking on again
-    // (VA 0x5c4f20-0x5c503d). The page cries where its pose view holds 633 (tableCry). The tickling between these
-    // tests needs the cursor's tickle, which the pages do not have.
-    if (!seat.wantsOut && (seat.count > seat.wait * 14 ||
-                           (seat.lastCry > 0 && Math.trunc((seat.ticks - seat.lastCry) / 14) < 30))) {
-      seat.wantsOut = true;
+    // (VA 0x5c4f20-0x5c503d). The page cries where its pose view holds 633 (tableCry).
+    // Only a baby that did not already want out chooses 634 while scrubbed and 356 when the hand moves away,
+    // even at the completion that first sets the wish to leave (VA 0x5c4e69-0x5c4f20).
+    if (!seat.wantsOut) {
+      if (seat.count > seat.wait * 14 || (seat.lastCry > 0 && Math.trunc((seat.ticks - seat.lastCry) / 14) < 30)) {
+        seat.wantsOut = true;
+      }
+      if (isScrubbed) seat.action = 634;
+      else if (seat.action === 634) seat.action = 356;
     }
     if (seat.wantsOut && tableCry()) {
       if (seat.action !== 633) {
@@ -4923,9 +4927,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.assign(lean, {target: -8, top: 4, step: 2, align: null});
     look("user");
     for (const [fudger, target] of [[3, -46], [4, -26], [5, -33]]) look("aim", {fudger, target});
+    // A scrub interrupts the queue before the pop, keeping the current action, unless already playing 634
+    // or wanting to leave the table (VA 0x5c4dec-0x5c4e47).
+    const isScrubbed = scrubbed(634);
+    if (isScrubbed && seat.action !== 634 && !seat.wantsOut) resetStack();
     if (pop()) {
       // At a completed action the baby plays its action again (VA 0x5c4e5b-0x5c4f20, 0x5c532f-0x5c5359).
-      completedOnTable();
+      completedOnTable(isScrubbed);
       pushTable(seat.action);
       pop();
     }
@@ -5117,31 +5125,31 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function inBath() {
     // Each update of state 2 counts itself and pops, and at a completed action the baby plays its action
-    // (VA 0x5c948a-0x5c94e8, 0x5c9ff7-0x5ca02a). Before the pop it asks whether the baby is scrubbed (scrubbedInTub),
+    // (VA 0x5c948a-0x5c94e8, 0x5c9ff7-0x5ca02a). Before the pop it asks whether the baby is scrubbed,
     // and an answer while the action is metascript 500 keeps the rest of the shown action and drops what follows
     // (ResetStack(0, 5), VA 0x5c949c-0x5c94d6). After each pop ball 70 lies on the tub's sit point
     // (VA 0x5ca02f-0x5ca107).
     seat.count++;
-    const scrubbed = scrubbedInTub();
-    if (scrubbed && seat.action === 500) resetStack();
+    const isScrubbed = scrubbed(501);
+    if (isScrubbed && seat.action === 500) resetStack();
     const done = pop();
     bathCues();
     if (done) {
-      completedInBath(scrubbed);
+      completedInBath(isScrubbed);
       pushBath(seat.action);
       pop();
     }
     const [bx, by] = pairOf(shownId(), "landingBall");
     roomPose.setAttribute("transform", `translate(${tubSeat[0] - bx} ${tubSeat[1] - by})`);
   }
-  function scrubbedInTub() {
-    // CheckForScrubbingOrTickling(false) (slot +0x714, VA 0x5cb095), where the page holds metascript 501: the hand
+  function scrubbed(action) {
+    // CheckForScrubbingOrTickling(false) (slot +0x714, VA 0x5cb095), where the page holds the reaction. The hand
     // holds the Blue Brush, the Rag or the Towel, toy types 9, 44 and 56, and its draw rectangle overlaps the baby's,
     // edges apart, or it holds the Watering Can, type 58, which pours on the baby (its slot +0x3f0), or a ball is
     // being pet (petBall). UpdateTicklingCursor, which follows a pet ball (slot +0x74c), does nothing while the hand
     // holds one of those toys. The original also answers for an empty hand that pets a ball, whose press lifts the
     // baby on the page, and turns the cursor back to neutral for a hand that holds nothing.
-    if (!actions[501]) return false;
+    if (!actions[action]) return false;
     const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
     const kind = toy?.dataset.toyKind;
     if (["blue-brush", "rag", "towel"].includes(kind)) {
@@ -6852,7 +6860,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function tickling() {
     // HandleTickling (slot +0x69c, VA 0x55b5e3), in each update while goal processing is on. The page runs it on the
     // floor: the states of the crib, the high chair, the changing table and the tub ask CheckForScrubbingOrTickling
-    // instead (VA 0x5cb095), which the page asks in the tub only (scrubbedInTub). The tug count at 0x7458 and bytes
+    // instead (VA 0x5cb095, scrubbed). The tug count at 0x7458 and bytes
     // 0x51e0 to 0x51e2 are taken as clear.
     //
     // A baby that is not tickled, whose bytes 0x536c and 0x51e5 are clear, starts when a ball is being pet

@@ -269,6 +269,9 @@ POOP_METASCRIPTS = (360, 661, 362, 13)
 POOP_GROUPS = (("poop-sit-", (645, 662), 3), ("poop-642-", (642,), 2), ("poop-64-", (64,), 13))
 POOP_TRANSITION = 287
 POOP_LAYERED = (21, 109, 361)
+# BabyStateLocomote pushes 695 before a move in a dirty diaper (VA 0x561293). It plays action 644 and sits
+# with action 2, first after vocal metascript 630 and then up to twice after 104. The voice already holds 112.
+FUSS_METASCRIPTS = (695, 630, 104)
 # The cry (babyz/autonomous-play.md#crying-on-the-pages). BabyPlanCry plays metascript 358 through PlayScript3, action
 # 390 or 391 while the crying sound is 105 or 107, and metascript 347 for an offered sprite (VA 0x56a04d,
 # 0x56a21b-0x56a245, 0x56a35a). Metascript 358 plays action 2 and, in its third script, action 691 from state 3 to 71
@@ -343,6 +346,9 @@ TABLE_GROUPS = (
 # table, 483, whose first script the crib's group plays, or 425 or 427 in state 41, which BuildTransition reaches from
 # state 27 with action 424 and leaves with 426. GetNearestActionForCorePose lifts a baby in state 41 as in state 27, with
 # action 429 (case table at VA 0x59450a).
+# A baby scrubbed on the changing table can also ask for vocal metascript 66 before action 428, 427, 441
+# or 582 (VA 0x5c4ed6). The table and its cry already supply those actions and their transitions.
+TABLE_SCRUB_METASCRIPTS = (634, VOCAL_METASCRIPT)
 TABLE_CRY_METASCRIPTS = (633, 630)
 TABLE_CRY_VOCAL = (113,)
 TABLE_CRY_GROUPS = (
@@ -1002,6 +1008,22 @@ def poop_groups(sources):
     return groups, frames, variants, events
 
 
+def fuss_groups(sources, master):
+    """Action 644 in state 3. Keep a choice for every script, sharing one group for identical sequences."""
+    matches = [source.actions[644] for _, source in sources if 644 in source.actions]
+    if len(matches) != 1:
+        return [], []
+    rows = [(f"fuss-644-{i}-", 644, 3, 3, i) for i in range(len(matches[0].scripts))]
+    groups, choices = [], []
+    for group in chair_frames(sources, master, rows, cues=(24,)):
+        prefix = next((item[0] for item in groups if item[3] == group[3]), None)
+        if prefix is None:
+            groups.append(group)
+            prefix = group[0]
+        choices.append(prefix)
+    return groups, choices
+
+
 def cry_groups(sources, master, variants):
     """The cry's groups as chair_frames gives them, the group of each action of one script by action ID, the groups of
     each script of an action of several and the commands between each script's frames by "<action>-<script>", as
@@ -1282,6 +1304,14 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         variants.update(poop_variants)
                                         candidate.setdefault("frameEvents", {}).update(events)
                                         idle = idle + poop
+                                        fuss, choices = fuss_groups(sources, master)
+                                        fuss_scripts = metascripts(sources, FUSS_METASCRIPTS) if fuss else {}
+                                        fuss_vocal = vocal_actions(sources, (113,)) if fuss_scripts else {}
+                                        if fuss_vocal:
+                                            scripts.update(fuss_scripts)
+                                            vocal.update(fuss_vocal)
+                                            variants["644"] = choices
+                                            idle = idle + fuss
                                     # The cry joins where its metascripts, groups and the sounds its plan asks for are
                                     # all there (babyz/autonomous-play.md#crying-on-the-pages).
                                     cry, cry_frames, cry_variants, cry_events = cry_groups(sources, master, variants)
@@ -1319,6 +1349,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                    if table_scripts and "112" in vocal else {})
                                     if table_vocal:
                                         scripts.update(table_scripts)
+                                        if {"23", "24"} <= set(vocal):
+                                            scripts.update(metascripts(sources, TABLE_SCRUB_METASCRIPTS))
                                         vocal.update(table_vocal)
                                         candidate["tableActions"].update(table_cry_actions)
                                         lift = candidate["tableActions"]["429"][0]
