@@ -238,8 +238,9 @@ A male that carries a litter, or keeps one in a child slot, goes through the lif
 the Nursery, the restoring of his young and their independence. This holds whatever the litter rule says now, so
 unticking it never strands a litter. No male is in that state otherwise. He also gets a pregnant pet's start-up
 weight change ([native-pet-bootstrap.js](../../../web/petz/native-pet-bootstrap.js)), the Petz Profile shows his
-"Pregnant:" row ([native-petz-profile.js](../../../web/petz/native-petz-profile.js)) and the pregnancy cheats work for
-him ([browser-cheat-pets.js](../../../web/petz/browser-cheat-pets.js)). The slow walk, nursing, mothering, carrying the
+"Pregnant:" row ([native-petz-profile.js](../../../web/petz/native-petz-profile.js)) and the
+[Pregnancy tab](../interface/tools-menu.md#pregnancy) can manage his litter
+([browser-cheat-pets.js](../../../web/petz/browser-cheat-pets.js)). The slow walk, nursing, mothering, carrying the
 young, the Nursery's rules and the save format test the pregnancy or the child, not the sex. Whether his nursing and
 mothering look right was not checked. **The original game, given the file of such a male, never delivers his
 pregnancy and never brings out his litter**, because `4d1270` returns for him. The data stays in the file.

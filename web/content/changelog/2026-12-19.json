@@ -23,6 +23,10 @@
     {
       "type": "tweak",
       "message": "Choose Scene > Room Items to bring an item into the current room. Cheat Options now has just the Pets and Toys tabs."
+    },
+    {
+      "type": "tweak",
+      "message": "Use the Pregnancy tab in Tools > Breed to check progress, speed up, finish or stop a pregnancy for a pet in the room."
     }
   ]
 }

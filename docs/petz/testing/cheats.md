@@ -2,8 +2,9 @@
 
 [Documentation](../../README.md) | [Testing](README.md)
 
-These checks cover [Cheat Options](../interface/options-windows.md), including the pet limit, litter size,
-needs, growth, pregnancy, sex and neglect. They also cover visitors in Hosts Options and the
+These checks cover [Cheat Options](../interface/options-windows.md), including the pet limit,
+needs, growth, sex and neglect. They also cover the [Pregnancy tab](../interface/tools-menu.md#pregnancy)
+in Breed, the service's litter size controls, visitors in Hosts Options and the
 [Scene menu](../interface/scene-menu.md) controls for room items, weather and lighting.
 
 Node tests named `*-original.test.mjs` run on the imported assets with pets the fixture builds. Browser checks run
@@ -70,7 +71,7 @@ both passed on the actual page with isolated browser profiles and the pre-Circus
 catalog. In that catalog, the native Case expands from 8 to 82 entries; a repeated unlock adds none, and two fresh startups
 retain every path, selector and ID with original catalog ordering.
 The current check expects only **Pets** and **Toys** tabs and verifies that Hosts,
-Room Items and Room Access are absent.
+Room Items, Room Access and Pregnancy are absent.
 Pet controls remain disabled until an explicit selection.
 
 Each run imports a copy of the test male cat, built through the port's adoption
@@ -85,8 +86,11 @@ No browser or CSP faults occur, and the imported pet file's hash remains unchang
 The recorded run (growth 27 to 42, paused at tick 149 on the main thread and
 108 on the worker, a 59,148-byte save) used a saved male cat's file, before the
 check built its pet.
-Browser pregnancy coverage
-checks the nonpregnant gate; the authentic pregnancy fixture above verifies
+
+The browser checks now use **Tools > Breed... > Pregnancy** for Finish Current Pregnancy,
+Speed Up Pregnancy and Stop Pregnancy. They select the live pet by ID independently of
+the breeding pair. The recorded browser results below predate the move. The initial
+eligibility check uses a pet that is not expecting. The native fixture above verifies
 the due-time action separately.
 
 ### Added cheats
@@ -103,10 +107,11 @@ the due-time action separately.
   fix.
 - `tests/petz/browser-cheat-options.test.mjs`: every action has a distinct control
   key and exact arguments; a disabled key is refused inside the boundary.
-- `tests/petz/browser-cheat-panel.test.mjs`: the groups of the window, values
-  filled from the selected pet, the exact request of every action, the absence
-  of the pair controls, Speed up never offering a due step, and hidden and
-  disabled keys.
+- `tests/petz/browser-cheat-panel.test.mjs` checks the groups, values, requests and
+  deployment keys in Cheat Options. It also checks the selected pet on the Pregnancy tab
+  in Breed and the limit that prevents Speed Up Pregnancy from making a litter due.
+- `tests/petz/browser-breed-panel.test.mjs` covers switching tabs, refreshing and the
+  deployment restrictions on the Pregnancy tab.
 - `tests/petz/browser-cheat-pairs-original.test.mjs`: the test male and female
   cats, built through the port's adoption, launched one day after their session. One world conceives through
   `PetSprite::Mate` as the mating state calls it; an identical world uses Make
@@ -141,10 +146,8 @@ the due-time action separately.
   parent-event query may respond to a parent's changed current sex. This is
   native backend acceptance, not natural courtship or new birth evidence.
   Run with `node --test --test-name-pattern="Stop pregnancy and Swap sex" tests/petz/browser-cheat-pairs-original.test.mjs`.
-- Public `--part reproductive` acceptance passes worker and main with the
-  original copied male and female cat pair, through actual Cheat Options
-  clicks for Stop pregnancy and Swap sex and through the cheat service for
-  Make pregnant:
+- Earlier `--part reproductive` runs passed in worker and main with a male and female cat pair.
+  They used Cheat Options for Stop Pregnancy and Swap Sex and the cheat service for Make pregnant.
   `python -m tests.petz.check_browser_cheat_options --runtime worker --part reproductive --evidence-tag observer-fixed`
   and `--runtime main --part reproductive --evidence-tag acceptance`.
   Make pregnant supplies the required unborn litter; Stop pregnancy retires
@@ -167,9 +170,9 @@ the due-time action separately.
   covered by the native cases above; these browser runs do not deliver a litter.
 - `python -m tests.petz.check_browser_cheat_options --runtime main|worker`: now also
   runs a pair part (`--part pair`) with the built test cat pair imported and
-  admitted. Through the panel: Set need, Set trait, Set results, Award
-  certificate, Speed up and Spay; through the cheat service: Love and Make
-  pregnant; Save pets and a fresh
+  admitted. Cheat Options handles Set need, Set trait, Set results, Award
+  certificate and Spay. The Pregnancy tab handles Speed Up Pregnancy and Finish Current
+  Pregnancy. The cheat service supplies Love and Make pregnant. Save pets and a fresh
   page keep each value (read back by a fresh native deserializer; the
   pregnant female's file was about 126–127 KB with four unborn kittens and
   about 77 KB with one in the recorded runs); then Reverse spay. Both cats
@@ -178,7 +181,7 @@ the due-time action separately.
   birth certificate dialog follows. The original game enters an empty Nursery
   instead (see the
   [bug fix](../pets/bugs/original/litter-due-in-a-room-goes-to-an-empty-nursery.md)).
-  Both runtimes pass.
+  Both runtimes passed with the earlier controls.
 
 **Grow up.** `tests/petz/browser-cheat-pets.test.mjs` and
 `tests/petz/browser-cheat-pets-more.test.mjs` check the stages and targets on native

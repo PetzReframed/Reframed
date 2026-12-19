@@ -101,7 +101,7 @@ function dom(){
   focus(){doc.activeElement=this;},select(){this.selected=true;},querySelectorAll(selector){const tags=selector.split(','),out=[];const visit=n=>{for(const c of n.children){if(tags.includes(c.tag))out.push(c);visit(c);}};visit(this);return out;}});
  doc.root=doc.createElement('main');const prior=doc.createElement('button');doc.root.appendChild(prior);prior.focus();return{doc,container:doc.root,prior};
 }
-function fixture({i18n,help=null,editor}={}){
+function fixture({i18n,help=null,editor,breed}={}){
  // The levels as both games keep them: a write may name any part, the rest stays.
  const f=dom(),calls=[];let running=true,tick=5,settings={volume:72,...categoryDefaults,muted:false};
  const status=()=>({ready:true,running,paused:!running,canPause:running,canResume:!running,canStep:!running,runtime:{tick}});
@@ -109,7 +109,7 @@ function fixture({i18n,help=null,editor}={}){
  const cheats={snapshot:async()=>({ready:true,pets:[],inventory:{}}),apply:async value=>{calls.push(['cheat',value]);return cheats.snapshot();}};
  const sound={snapshot:async()=>({...settings}),apply:async value=>{calls.push(['apply',value]);settings={...settings,...value};return{...settings};}};
  const hosts={...createBrowserHostSettings()},keybinds={...createBrowserKeybindSettings()};
- const api=createBrowserOptionsPanels({container:f.container,i18n,debug,sound,cheats,hosts,keybinds,editor,help,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
+ const api=createBrowserOptionsPanels({container:f.container,i18n,debug,sound,cheats,hosts,keybinds,editor,breed,help,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[],button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
  // x(): the caption's close box.
  return{...f,api,calls,debug,sound,cheats,hosts,keybinds,overlay,all,button,input,x:()=>all().find(e=>e.className==='nd-close')};
@@ -245,14 +245,17 @@ test('Unlock Supported Toys ignores a second click during apply and shows the ne
 });
 
 
-test('Pet cheats require selection, send exact IDs and values, and respect age and pregnancy eligibility',async()=>{
- const f=fixture(),rows=[{id:'a',name:CAT,age:12,dependent:false,pregnant:false,canSetAge:true,canFinishPregnancy:false},{id:'b',name:DOG,age:3,dependent:true,pregnant:true,canSetAge:false,canFinishPregnancy:true}];
- f.cheats.snapshot=async()=>({ready:true,pets:rows,inventory:{}});await f.api.open('cheat');for(const label of ['Satisfy Needs','Heal Pet','Set Age','Finish Current Pregnancy'])assert.equal(f.button(label).disabled,true);
- f.input('Pet').value='a';f.input('Pet').fire('change');assert.equal(f.input('Age / Growth (0\u2013100)').value,'12');assert.equal(f.button('Finish Current Pregnancy').disabled,true);
+test('Pet cheats and the Pregnancy tab respect eligibility and send the selected IDs',async()=>{
+ const f=fixture({breed:{snapshot:async()=>({ready:true,pets:[]})}}),rows=[{id:'a',name:CAT,age:12,dependent:false,pregnant:false,canSetAge:true,canFinishPregnancy:false},{id:'b',name:DOG,age:3,dependent:true,pregnant:true,canSetAge:false,canFinishPregnancy:true}];
+ f.cheats.snapshot=async()=>({ready:true,pets:rows,inventory:{}});await f.api.open('cheat');for(const label of ['Satisfy Needs','Heal Pet','Set Age'])assert.equal(f.button(label).disabled,true);
+ f.input('Pet').value='a';f.input('Pet').fire('change');assert.equal(f.input('Age / Growth (0\u2013100)').value,'12');assert.ok(!f.button('Finish Current Pregnancy'));
  f.button('Satisfy Needs').fire('click');await settle();f.button('Heal Pet').fire('click');await settle();assert.deepEqual(f.calls,[['cheat',{action:'satisfy-needs',petId:'a'}],['cheat',{action:'heal',petId:'a'}]]);
  for(const invalid of ['', '-1', '1.5', '101', 'NaN', 'Infinity']){f.input('Age / Growth (0\u2013100)').value=invalid;f.input('Age / Growth (0\u2013100)').fire('input');assert.equal(f.button('Set Age').disabled,true);}
  f.input('Age / Growth (0\u2013100)').value='21';f.input('Age / Growth (0\u2013100)').fire('input');f.button('Set Age').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'set-age',petId:'a',value:21}]);
- f.input('Pet').value='b';f.input('Pet').fire('change');assert.equal(f.input('Age / Growth (0\u2013100)').disabled,true);assert.equal(f.button('Set Age').disabled,true);assert.equal(f.button('Finish Current Pregnancy').disabled,false);f.button('Finish Current Pregnancy').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'finish-pregnancy',petId:'b'}]);f.api.dispose();
+ f.input('Pet').value='b';f.input('Pet').fire('change');assert.equal(f.input('Age / Growth (0\u2013100)').disabled,true);assert.equal(f.button('Set Age').disabled,true);
+ await f.api.open('breed');f.button('Pregnancy').fire('click');await settle();
+ assert.equal(f.input('Pet').value,'');f.input('Pet').value='a';f.input('Pet').fire('change');assert.equal(f.button('Finish Current Pregnancy').disabled,true);
+ f.input('Pet').value='b';f.input('Pet').fire('change');assert.equal(f.button('Finish Current Pregnancy').disabled,false);f.button('Finish Current Pregnancy').fire('click');await settle();assert.deepEqual(f.calls.at(-1),['cheat',{action:'finish-pregnancy',petId:'b'}]);f.api.dispose();
 });
 
 test('Pending pet changes retain their requested identity and closed panels ignore their completion',async()=>{

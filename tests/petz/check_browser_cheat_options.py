@@ -1,9 +1,9 @@
-"""Actual Cheat Options controls, Case persistence and copied-pet saves.
+"""Cheat Options and Breed controls, Case persistence and copied-pet saves.
 
 Uses isolated browser profiles and ephemeral servers. All mutations come from
 public controls; native inspection only observes owners or reads saved bytes
 through a fresh native deserializer. Original installation files remain read only.
-Pregnancy eligibility is checked here; delivery has separate native fixture coverage.
+The Breed tool checks pregnancy eligibility and timing. Delivery also has native fixture coverage.
 """
 from tests.petz.native_manual_save import save_petz
 import argparse
@@ -17,7 +17,7 @@ import time
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys
+from tests.petz.check_browser_native_options import start, menu, unlock_supported_toys, open_pregnancy, pregnancy_action
 from tests.petz.check_browser_native_cleanup import CASE
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel, IS_CAT
 from tests.petz.built_pets import names, pet_files, pet_files_named, newborn_names
@@ -72,9 +72,9 @@ def run(browser,origin,runtime):
 
         initial=native(page,CHEATS);before_case=native(page,CASE);assert initial['ready'] and initial['pets']==[],initial
         cheat=panel();assert cheat.get_by_label('Pet',exact=True).is_disabled()
-        for label in ['Satisfy Needs','Heal Pet','Set Age','Finish Current Pregnancy']:assert cheat.get_by_role('button',name=label,exact=True).is_disabled()
+        for label in ['Satisfy Needs','Heal Pet','Set Age']:assert cheat.get_by_role('button',name=label,exact=True).is_disabled()
         assert cheat.get_by_role('tab').all_text_contents()==['Pets','Toys']
-        for label in ('Hosts','Room Items','Room Access'):
+        for label in ('Hosts','Room Items','Room Access','Pregnancy'):
             assert cheat.get_by_role('group',name=label,exact=True,include_hidden=True).count()==0
         unlock_supported_toys(cheat);settled();unlocked=native(page,CHEATS);after_case=native(page,CASE)
         assert unlocked['inventory']['toys']['available']==unlocked['inventory']['toys']['total']>initial['inventory']['toys']['available'],unlocked
@@ -84,6 +84,11 @@ def run(browser,origin,runtime):
         screenshot=ROOT/f'local/cheat-options-{runtime}-inventory.png';page.screenshot(path=str(screenshot))
         last=cheat.get_by_role('button',name='Help',exact=True);last.focus();last.press('Tab');assert cheat.evaluate('(e)=>e.contains(document.activeElement)')
         page.keyboard.press('Escape');cheat.wait_for(state='detached');assert page.evaluate('()=>document.activeElement?.isConnected===true')
+        pregnancy=open_pregnancy(page)
+        assert pregnancy.get_by_label('Pet',exact=True).is_disabled()
+        for label in ('Finish Current Pregnancy','Stop Pregnancy','Speed Up Pregnancy'):
+            assert pregnancy.get_by_role('button',name=label,exact=True).is_disabled()
+        dismiss(pregnancy)
         result.update(initial=initial,unlocked=unlocked,initialCaseRows=len(before_case['rows']),unlockedCaseRows=len(after_case['rows']),inventoryScreenshot=str(screenshot))
         # Import a read-only original copy through the ordinary page control;
         # its documented reload boundary supplies the next native roster.
@@ -111,8 +116,10 @@ def run(browser,origin,runtime):
         assert changed['traits'][8]==growth and changed['growth']==growth,changed
         assert changed['tick']==before['tick'],'Paused public actions must not run gameplay ticks'
         print(json.dumps({'stage':'cheat-pet-actions-accepted','runtime':runtime,'before':before,'after':changed}),flush=True)
-        assert cheat.get_by_role('button',name='Finish Current Pregnancy',exact=True).is_disabled()
         screenshot=ROOT/f'local/cheat-options-{runtime}-pet.png';page.screenshot(path=str(screenshot));dismiss(cheat)
+        pregnancy=open_pregnancy(page,pet['id'])
+        assert pregnancy.get_by_role('button',name='Finish Current Pregnancy',exact=True).is_disabled()
+        dismiss(pregnancy)
         save_petz(page);poll("()=>[...document.querySelectorAll('[role=status]')].some(e=>/^Saved 1 pet in this browser\\.$/.test(e.textContent))")
         saved=native(page,READ_SAVED);assert saved['traits']==changed['traits'],(saved,changed);assert saved['id']!=digest
         result['pet']={'admission':route,'before':before,'needs':needs,'healed':healed,'changed':changed,'saved':saved,'screenshot':str(screenshot),'pregnancy':'nonpregnant eligibility gate only'}
@@ -229,7 +236,7 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
             page.locator('input[type=file]').set_input_files({'name':name+'.pet','mimeType':'application/octet-stream','buffer':data})
             page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for(timeout=30000)
         close_game();page.close();page,errors,poll,tick=start(context,origin,runtime)
-        ids=enter();cheat=panel();before={n:live(n) for n in ((names()['maleCat']),(names()['femaleCat']))}
+        ids=enter();before={n:live(n) for n in ((names()['maleCat']),(names()['femaleCat']))}
         assert before[(names()['femaleCat'])]['female'] and not before[(names()['maleCat'])]['female'] and not before[(names()['femaleCat'])]['pregnant'],before
         if reproductive:
             evidence=[]
@@ -260,18 +267,20 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
                     for key in ('female','ancestryFemale','spayed','guid','pregnant','offspringCount','conceptionTime','pregnancySeed','unbornOwners','children'):
                         assert saved[key]==p[key],(name,key,saved,p)
             initial=record('reproductive-initial')
-            choose(cheat,'Pet',ids[(names()['femaleCat'])])
-            assert cheat.get_by_role('button',name='Stop Pregnancy',exact=True).is_disabled()
-            pair(cheat,'make-pregnant');pregnant=record('reproductive-before-stop')
+            pregnancy=open_pregnancy(page,ids[names()['femaleCat']])
+            stop=pregnancy.get_by_role('button',name='Stop Pregnancy',exact=True)
+            assert stop.is_disabled()
+            pair_cheat(page,'make-pregnant',ids[names()['femaleCat']],ids[names()['maleCat']],fixtures=PAIR_FIXTURE)
+            pregnancy_action(pregnancy,'Refresh');pregnant=record('reproductive-before-stop')
             assert pregnant[(names()['femaleCat'])]['pregnant'],pregnant
             owned=remember();assert len(owned)==pregnant[(names()['femaleCat'])]['offspringCount']+2,owned
-            act(cheat,'Stop Pregnancy');freed=retired();stopped=record('reproductive-stopped',retired=freed)
+            pregnancy_action(pregnancy,'Stop Pregnancy');freed=retired();stopped=record('reproductive-stopped',retired=freed)
             empty(stopped[(names()['femaleCat'])]);assert freed and all(freed),freed
             assert stopped[(names()['femaleCat'])]['female']==stopped[(names()['femaleCat'])]['ancestryFemale']==1,stopped
-            assert cheat.get_by_role('button',name='Stop Pregnancy',exact=True).is_disabled()
+            assert stop.is_disabled()
             unsaved=nat('(R,C)=>C.durableCheats(R)');record('reproductive-stop-awaits-save',saved=unsaved)
             assert unsaved[(names()['femaleCat']+'.pet')]['pregnant'] and unsaved[(names()['femaleCat']+'.pet')]['offspringCount']==pregnant[(names()['femaleCat'])]['offspringCount'],unsaved
-            dismiss(cheat);saved=save(stopped);record('reproductive-stop-saved',saved=saved);verify_fields(stopped,saved)
+            dismiss(pregnancy);saved=save(stopped);record('reproductive-stop-saved',saved=saved);verify_fields(stopped,saved)
             # Re-create only the pregnancy required to exercise Swap's native
             # cleanup route. No delivery, birth, trait or RNG manipulation.
             cheat=panel();choose(cheat,'Pet',ids[(names()['femaleCat'])])
@@ -309,7 +318,7 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
             for name,data in originals.items():assert pet_files_named('maleCat', 'femaleCat')[name].read_bytes()==data,'A built pet file changed'
             print(json.dumps({'stage':'cheat-reproductive-accepted','runtime':runtime,'closed':closed}),flush=True)
             return {'runtime':runtime,'evidence':evidence,'closed':closed}
-        choose(cheat,'Pet',ids[(names()['femaleCat'])])
+        cheat=panel();choose(cheat,'Pet',ids[(names()['femaleCat'])])
         choose(cheat,'Need',3);cheat.get_by_label('Need Value (0–100)',exact=True).fill('25');act(cheat,'Set Need')
         trait=77 if before[(names()['femaleCat'])]['personality'][0]!=77 else 78
         choose(cheat,'Personality Trait',0);cheat.get_by_label('Trait Value (0–100)',exact=True).fill(str(trait));act(cheat,'Set Trait')
@@ -322,8 +331,9 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
         assert 'now pregnant' in pair(cheat,'make-pregnant')
         pregnant=live((names()['femaleCat']));assert pregnant['pregnant'] and 1<=pregnant['offspringCount']<=4,pregnant
         durable=nat('(R,C)=>C.durableCheats(R)');assert durable[(names()['femaleCat']+'.pet')]['pregnant'] and durable[(names()['femaleCat']+'.pet')]['conceptionTime']==pregnant['conceptionTime'],'Mate saves the mother itself'
-        choose(cheat,'Advance By',86400);act(cheat,'Speed Up Pregnancy');sped=live((names()['femaleCat']));assert sped['conceptionTime']==pregnant['conceptionTime']-86400,sped
-        choose(cheat,'Pet',ids[(names()['maleCat'])]);act(cheat,'Spay / Neuter');assert live((names()['maleCat']))['spayed']==1
+        dismiss(cheat);pregnancy=open_pregnancy(page,ids[names()['femaleCat']])
+        choose(pregnancy,'Advance By',86400);pregnancy_action(pregnancy,'Speed Up Pregnancy');sped=live((names()['femaleCat']));assert sped['conceptionTime']==pregnant['conceptionTime']-86400,sped
+        dismiss(pregnancy);cheat=panel();choose(cheat,'Pet',ids[(names()['maleCat'])]);act(cheat,'Spay / Neuter');assert live((names()['maleCat']))['spayed']==1
         changed={n:live(n) for n in ((names()['maleCat']),(names()['femaleCat']))};j=changed[(names()['femaleCat'])]
         assert j['needs'][3]==25 and j['personality'][0]==trait and j['games'][2:4]==[2,5] and j['certificate']==1,j
         page.screenshot(path=str(ROOT/f'local/cheat-options-{runtime}-pair.png'));dismiss(cheat)
@@ -349,7 +359,7 @@ def run_pair(browser,origin,runtime,grow=False,reproductive=False,evidence_tag=N
         # her first update delivers the litter.
         debug('Resume');resumed=tick();poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',resumed+100,timeout=300);debug('Pause')
         out=nat('(R,C)=>C.inspectCheats(R)');assert out['scene']=='Family Room' and {p['name'] for p in out['pets']}=={(names()['maleCat']),(names()['femaleCat'])} and live((names()['femaleCat']))['lifecycle']==0,out
-        cheat=panel();choose(cheat,'Pet',ids[(names()['femaleCat'])]);act(cheat,'Finish Current Pregnancy');dismiss(cheat);debug('Resume')
+        pregnancy=open_pregnancy(page,ids[names()['femaleCat']]);pregnancy_action(pregnancy,'Finish Current Pregnancy');dismiss(pregnancy);debug('Resume')
         count=fresh[(names()['femaleCat'])]['offspringCount']
         wait(("(R,C,G,n)=>{const s=C.inspectCheats(R),m=s.rows.find(p=>p.name==='"+names()['femaleCat']+"');return m&&!m.pregnant&&m.children===n&&s.scene==='Nursery'&&s.pets.some(p=>p.name==='"+names()['femaleCat']+"');}"),count,timeout=600)
         # Delivered in the Nursery, the birth certificate (0x863) follows the birth.

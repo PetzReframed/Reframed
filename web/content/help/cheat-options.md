@@ -12,9 +12,9 @@ Set age uses the game's age from 0 to 100, not days. It cannot change a youngste
 
 ## Expectant Petz
 
-The Pregnancy buttons only work for a Petz that is already expecting. Finish current pregnancy makes the litter due: go on playing outside the Nursery, and the babies will be born. Speed up pregnancy moves the time on, but never makes the litter due. Stop pregnancy ends it, and so does changing an expectant Petz to male.
+To manage an existing pregnancy, choose **Tools > Breed...** and open the **Pregnancy** tab.
 
-To get the kids of two Petz at once, use the Breed Tool in the Tools menu.
+Changing an expectant pet's sex with **Swap Sex** in Cheat Options also ends the pregnancy.
 
 ## Petz That Left
 

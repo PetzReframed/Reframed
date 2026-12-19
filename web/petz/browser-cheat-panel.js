@@ -10,7 +10,6 @@ import {browserCheatConfirm} from './browser-cheat-confirm.js';
 // What each action does is in its Help page (web/content/help/cheat-options.md), which the Help button opens; the
 // window keeps one line, Save Petz's. The caption's X and Escape close it.
 const NEEDS=['energy','fullness','fatness','sickness','catnip','fleas','breeding','neglect'];
-const STEPS=[[3600,'hour1'],[21600,'hour6'],[43200,'hour12'],[86400,'day1']];
 export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats:service,i18n=service.i18n??createBrowserI18n()}){
  const {t}=i18n;
  // What the game says (browser-cheat-options.js) is said in this window's words: a result or a reason by its record,
@@ -84,13 +83,6 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  let gone=null;
  if(!control('restore-pet').hidden){const leftPets=section(t('cheats.leftPets')),leftLine=line(leftPets),any=()=>Boolean(p.status?.ready&&p.status.leftPets?.length);gone=combo(leftLine,t('cheats.leftPet'),()=>control('restore-pet').allowed&&any());
   act(leftLine,t('cheats.restore'),'restore-pet',async()=>show(await cheats.apply({action:'restore-pet',petId:gone.value})),()=>any()&&Boolean(gone.value));}
- const pregnancy=section(t('cheats.pregnancy')),pregnancyDetails=add(pregnancy,node('p')),pregnancyLine=line(pregnancy);
- act(pregnancyLine,t('cheats.finishPregnancy'),'finish-pregnancy',()=>applyPet('finish-pregnancy'),has(row=>row.canFinishPregnancy));
- act(pregnancyLine,t('cheats.stopPregnancy'),'stop-pregnancy',()=>applyPet('stop-pregnancy'),has(row=>row.canStopPregnancy));
- const step=combo(pregnancyLine,t('cheats.advanceBy'),has(row=>row.canFinishPregnancy));options(step,STEPS.map(([value,id])=>[value,t('cheats.step.'+id)]));
- act(pregnancyLine,t('cheats.speedPregnancy'),'speed-up-pregnancy',()=>applyPet('speed-up-pregnancy',{seconds:Number(step.value)}),()=>has(row=>row.canFinishPregnancy&&row.pregnancy&&row.pregnancy.elapsedSeconds+Number(step.value)<row.pregnancy.dueSeconds)());
- // Kids of two pets are made in Tools > Breed (browser-breed-panel.js), which took the place of the pair cheats here.
-
  function refill(){
   const row=selected();
   age.value=Number.isFinite(row?.age)?String(row.age):'';
@@ -100,7 +92,6 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   options(game,(row?.miniGames??[]).map((g,i)=>[i,g.name]));const score=row?.miniGames?.[Number(game.value)];wins.value=score?String(score.wins):'';played.value=score?String(score.played):'';
   details.textContent=row?[row.name,[row.species,row.female?t('cheats.female'):row.female===false?t('cheats.male'):null].filter(Boolean).join(' '),Number.isFinite(row.age)?t(row.stage?'cheats.ageWithStage':'cheats.age',{age:row.age,stage:row.stage}):null,row.away?t('cheats.inCase'):null,row.dependent?t('cheats.dependent'):null,row.spayed?(row.female?t('cheats.spayed'):t('cheats.neutered')):null,row.certificate?t('cheats.certificate'):null,row.reason].filter(Boolean).join(t('cheats.detailSeparator')):t('cheats.choosePetNote');
   if(row?.needs)details.textContent=t('cheats.detailsWithNeeds',{details:details.textContent,needs:NEEDS.map((name,i)=>t('cheats.needValue',{need:t('cheats.need.'+name),value:row.needs[i]})).join(t('list.separator'))});
-  const time=row?.pregnancy;pregnancyDetails.textContent=!row?'':typeof row.pregnant==='boolean'&&!row.pregnant?t('cheats.notPregnant'):time?t('cheats.pregnancyProgress',{elapsed:Math.floor(time.elapsedSeconds/3600),due:time.dueSeconds/3600}):row.pregnant?t('cheats.incompletePregnancy'):'';
  }
  const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;showLimit();const inventory=state.inventory?.toys;
   inventorySummary.textContent=Number.isInteger(inventory?.available)&&Number.isInteger(inventory?.total)?t('cheats.inventoryCount',{label:t('cheats.tab.toys'),available:inventory.available,total:inventory.total}):'';

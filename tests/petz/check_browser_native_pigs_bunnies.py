@@ -7,8 +7,8 @@ from \\Resource\\Bunnyz and no Dogz\\Pig.dog or Catz\\Bunny.cat; Pick A Pet
 the two slots and adopted with Adopt Now (4de7a0), arriving able to breed. The
 Cheat Options then grow both to adults; the cheat service's Love and Make
 pregnant (the window has no button for them) run the courtship writes and the
-original PetSprite::Mate (57f1b0, with the same-breed rule); Finish current
-pregnancy and the ordinary birth deliver the litter in the Nursery. Every
+original PetSprite::Mate (57f1b0, with the same-breed rule). The Breed tool's Finish Current
+Pregnancy and the ordinary birth deliver the litter in the Nursery. Every
 newborn is of the parents' breed (its descriptor from 4c8260), the Cheat
 Options name its stage with the Petz 4 word, and Save pets keeps the litter in
 the mother's file. --breed Pig (default) or Bunny; --natural also tries the
@@ -32,7 +32,7 @@ import time
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu
+from tests.petz.check_browser_native_options import start, menu, open_pregnancy, pregnancy_action
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.native_application_context import native, pair_cheat
 from tests.petz.built_pets import names, newborn_names
@@ -175,7 +175,7 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
         live = native(page, LIVE); out['live'] = live
         assert all(any(p['name'] == n and p['breed'] == breed and p['spayed'] == 0 for p in live) for n in named), live
 
-        # Cheat Options: grow both up, Love, Make pregnant, Finish.
+        # Use Cheat Options for growth and the Breed tool to make the litter due.
         def settled():
             poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'", timeout=300)
             alert = page.locator('[data-browser-options="cheat"] [role=alert]').inner_text(); assert alert == '', alert
@@ -238,7 +238,9 @@ def run(browser, origin, breed, natural, reuse=False, litter=3):
             choose(cheat, 'Pet', ids[mother]); message = pair_cheat(page, 'make-pregnant', ids[mother], ids[father], litter); act(cheat, 'Refresh')
             assert 'now pregnant' in message, message
         count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == mother)['offspringCount']
-        choose(cheat, 'Pet', ids[mother]); act(cheat, 'Finish Current Pregnancy'); dismiss(cheat)
+        dismiss(cheat)
+        pregnancy = open_pregnancy(page, ids[mother])
+        pregnancy_action(pregnancy, 'Finish Current Pregnancy'); dismiss(pregnancy)
         answered = []
         def respond():
             nodes = page.locator('[role=dialog][data-native-dialog-id]')

@@ -114,6 +114,32 @@ def unlock_supported_toys(panel, **click):
     panel.get_by_role('button', name='Unlock Supported Toys', exact=True).click(**click)
 
 
+def _breed_ready(panel):
+    panel.locator('[role="dialog"][aria-busy="false"]').wait_for(state='visible', timeout=60000)
+    alert = panel.locator('[role="alert"]').inner_text()
+    assert not alert, alert
+
+
+def open_pregnancy(page, pet_id=None):
+    """Use the live pet ID on the Pregnancy tab without selecting a breeding pair."""
+    page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
+    page.get_by_role('menuitem', name='Breed...', exact=True).click()
+    panel = page.locator('[data-browser-options="breed"]')
+    _breed_ready(panel)
+    tab = panel.get_by_role('tab', name='Pregnancy', exact=True)
+    tab.click()
+    assert tab.get_attribute('aria-selected') == 'true'
+    _breed_ready(panel)
+    if pet_id is not None:
+        panel.get_by_label('Pet', exact=True).select_option(str(pet_id))
+    return panel
+
+
+def pregnancy_action(panel, label):
+    panel.get_by_role('button', name=label, exact=True).click()
+    _breed_ready(panel)
+
+
 def open_general(page):
     menu(page, r'^General Options')
     page.locator(DIALOG).wait_for(state='visible', timeout=60000)

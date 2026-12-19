@@ -6,7 +6,7 @@ Pet +988 (PetSprite::ILoveYouMom 581840) with goal 0x22 for a newborn (+47c).
 
 The test pair (female and male cat, or female and male dog, built for the run) is imported
 and admitted through the page; the cheat service makes the female pregnant
-and the Cheat Options panel finishes the pregnancy, and the resumed game delivers the litter
+and the Breed tool finishes the pregnancy, and the resumed game delivers the litter
 in the Nursery. The check then strokes one newborn with the left button held,
 one move per game tick, over balls of each petting region class (4d5bfc cat /
 4d5c60 dog tables), and requires no fault, a petting state (0x34..0x37) and
@@ -16,7 +16,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import menu, open_pregnancy, pregnancy_action
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.petz.built_pets import names, pet_files_named, newborn_names
 from tests.petz.native_application_context import native, application_worker, pair_cheat
@@ -113,8 +113,6 @@ def run(browser, origin, runtime, species):
             page.mouse.move(slot['x'], slot['y']); page.mouse.down(); pressed = tick(); poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', pressed + 2); page.mouse.up()
             poll("()=>document.querySelector('[data-native-popup=true]')!==null"); page.locator(f'[data-native-popup=true] [data-command-id="{pet["id"]}"]').click()
             wait('(R,C,G,name)=>C.inspectCheats(R).pets.some(p=>p.name===name)', name)
-        def act(node, label): node.get_by_role('button', name=label, exact=True).click(); settled()
-        def choose(node, label, value): node.get_by_label(label, exact=True).select_option(str(value))
         def ticks(n):
             t = tick(); poll('t=>entryModule.applicationSession.snapshot().application.tick>=t', t + n, timeout=300)
 
@@ -126,12 +124,12 @@ def run(browser, origin, runtime, species):
         if native(page, AREA) != 'Family Room': travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         admit(male); admit(female); debug('Pause')
         ids = {r['name']: r['id'] for r in native(page, 'R=>R.cheatOptions.snapshot()')['pets']}
-        # Make pregnant has no button in the window; the cheat service takes it (pair_cheat) while the window is open,
-        # as its button did, and Refresh shows the window the pregnancy.
-        cheat = panel(); choose(cheat, 'Pet', ids[female])
-        assert 'now pregnant' in pair_cheat(page, 'make-pregnant', ids[female], ids[male]); act(cheat, 'Refresh')
+        # Refresh the selected pet after the game changes her pregnancy outside the Breed window.
+        pregnancy = open_pregnancy(page, ids[female])
+        assert 'now pregnant' in pair_cheat(page, 'make-pregnant', ids[female], ids[male])
+        pregnancy_action(pregnancy, 'Refresh')
         count = next(p for p in nat('(R,C)=>C.inspectCheats(R)')['pets'] if p['name'] == female)['offspringCount']
-        act(cheat, 'Finish Current Pregnancy'); dismiss(cheat); debug('Resume')
+        pregnancy_action(pregnancy, 'Finish Current Pregnancy'); dismiss(pregnancy); debug('Resume')
         wait("(R,C,G,[name,n])=>{const s=C.inspectCheats(R),m=s.rows.find(p=>p.name===name);return m&&!m.pregnant&&m.children===n&&s.scene==='Nursery';}", [female, count])
         # The birth certificate (dialog 188) may already have been answered inside wait().
         settle = time.monotonic() + 20

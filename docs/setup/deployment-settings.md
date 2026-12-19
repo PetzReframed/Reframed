@@ -1464,7 +1464,7 @@ hides and never shows one of them.
 
 For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 
-Each Cheat Options action has its own key below `menu.options.cheat_options`:
+Each action of the cheat service has its own key below `menu.options.cheat_options`:
 `unlock_toys`, `satisfy_needs`, `heal_pet`, `set_age`,
 `grow_up`, `set_need`, `set_personality`, `spay`, `reverse_spay`,
 `award_certificate`, `revoke_certificate`, `set_mini_game`,
@@ -1487,6 +1487,13 @@ action of the panel any more: it restricts the Delete of File > File Manager' Pe
 folder (above), which removes a pet and its saved file for good. With
 `neglect_pet` hidden the panel has no **Cannot be undone**
 group, and with `restore_pet` hidden no **Pets that left** group.
+
+[Tools > Breed... > Pregnancy](../petz/interface/tools-menu.md#pregnancy) uses
+`menu.options.cheat_options.finish_pregnancy`, `menu.options.cheat_options.speed_up_pregnancy`
+and `menu.options.cheat_options.stop_pregnancy`. Each key restricts the corresponding action.
+The tab requires access to Breed and Cheat Options. Hiding all three actions or hiding or
+disabling Cheat Options (`menu.options.cheat_options` or `command.61202`) removes the tab.
+The Breed tab remains available if its own keys allow it.
 
 In **Hosts Options**, **Call** and **Send Back** keep the existing `host_call` and
 `host_send` keys under `menu.options.cheat_options`. Hiding either action also hides

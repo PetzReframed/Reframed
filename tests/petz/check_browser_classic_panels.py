@@ -266,6 +266,16 @@ def run(browser, origin, runtime):
             if kind == 'cheat':
                 node.get_by_role('tab', name='Toys', exact=True).click(); page.wait_for_timeout(300)
                 rows['cheat Toys'] = help_row(page, kind, first, fits=False)
+            if kind == 'breed':
+                frame = node.get_by_role('dialog')
+                refresh = node.get_by_role('button', name='Refresh', exact=True)
+                before, footer_y = frame.bounding_box(), refresh.bounding_box()['y']
+                node.get_by_role('tab', name='Pregnancy', exact=True).click()
+                node.locator('[role=dialog][aria-busy=false]').wait_for(state='visible')
+                rows['breed Pregnancy'] = help_row(page, kind, first)
+                after = frame.bounding_box()
+                assert all(abs(before[key] - after[key]) <= 1 for key in before), (before, after)
+                assert abs(refresh.bounding_box()['y'] - footer_y) <= 1
             game_shot(page, f'{kind}-help-row-{runtime}.png')
             node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
         # The caption close button closes a panel as Close does; before that, a

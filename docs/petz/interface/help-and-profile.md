@@ -322,7 +322,7 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 
 | Page | Window | Help button | What the window keeps |
 | --- | --- | --- | --- |
-| `breed-tool` | [Tools > Breed...](tools-menu.md#the-breed-window) | at the right end of the Refresh row | "Makes kids of two of your petz at once, with the game's own breeding." and the mother's name |
+| `breed-tool` | [Tools > Breed...](tools-menu.md#the-breed-window) | at the right end of the Refresh row | The chosen parents on Breed or the selected pet and its pregnancy progress on Pregnancy. |
 | `pet-editor` | [Tools > Editor...](pet-editor.md#the-chooser) chooser | at the right end of the Refresh row | "Opens a copy of a pet in the editor, which pauses the game." |
 | `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Cancel | "Untick a goal and that kind of pet no longer starts it by itself." |
 | `hex-options` | [Options > Hex Options](options-windows.md#hex-options) | after Cancel | Where to add palette files and what changes for eyelid genes. |
@@ -336,10 +336,10 @@ Breed, the Editor chooser, Cheat Options and Room Items keep Refresh at the left
 Debug opens `debug-options`. Sound opens `sound-and-general-options` and Hosts opens `hosts-options`.
 Buttons are 23 pixels high and at least 75 pixels wide with 6-pixel gaps.
 
-The texts the windows had (the Breed window's notes on parents, the mother, the amount, the age, the sex and the
-family tree; the chooser's notes on the pause, the copy and the template pet; Behavior Options' notes on goals and on
-the reactions the game starts, Cheat Options' notes on Neglect, Pets that left and pregnancy,
-and Keybind Options' note on keeping and Cancel) are their pages' text now, written for players.
+The Breed page explains choosing parents, litter size, age, sex, family trees and managing an existing pregnancy.
+The chooser's page covers the pause, the copy and the template pet. Behavior Options explains goals and the
+reactions the game starts. Cheat Options covers Neglect and Pets that left. Keybind Options explains keeping
+changes and Cancel.
 Hosts Options explains how to call a visitor and send one home. The Cheat Options page
 also holds the cheat notes the former single help page had, so that each window is explained in one place.
 

@@ -139,7 +139,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
   }},
   // Tools > Breed (browser-breed-panel.js): nothing to put back, so the window just closes.
   breed:{title:()=>t('breed.title'),async build(p,{node,button,input,run,enabled,footer,isActive}){
-   await buildBrowserBreedPanel(p,{node,button,input,run,enabled,footer,isActive,breed,i18n});
+   await buildBrowserBreedPanel(p,{node,button,input,run,enabled,footer,isActive,breed,cheats,i18n});
   }},
   // Tools > Editor (browser-pet-editor-panel.js): the chooser; the editor itself replaces the page (browser-pet-editor-session.js).
   editor:{title:()=>t('petEditor.choose.title'),async build(p,{node,button,run,enabled,footer,isActive}){

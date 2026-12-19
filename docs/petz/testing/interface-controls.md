@@ -236,9 +236,9 @@ with the game picture. With both test cats imported (built through the port's
 adoption, `tests/petz/built_pets.py`), Love and Make
 pregnant (asked of the cheat service through `pair_cheat` in
 `tests/petz/native_application_context.py`, since the Cheat Options window has
-no button for them) and the window's Finish current pregnancy make the game
-take the mother
-to the Nursery and show the Certificate of Birth (dialog 188) while the
+no button for them) and **Finish Current Pregnancy** in
+[Tools > Breed... > Pregnancy](../interface/tools-menu.md#pregnancy) make the game
+take the mother to the Nursery and show the Certificate of Birth (dialog 188) while the
 picture is dark. With the certificate up (hidden for the samples only), the
 level the game last applied (global `6443bc`) must be below full brightness,
 each button pixel must be its full-brightness colour (sampled in the Family

@@ -684,13 +684,11 @@ panels. See [Scene deployment keys](scene-menu.md#deployment-keys) and
 
 **Cheat Options** contains explicit actions for the current browser game. Its
 controls are **Pets out** (the restart-only preference above), **Toys**, **Pet**,
-**Cannot be undone**, **Pets that left** and **Pregnancy**. The window has no
-control for a pair of pets: kids of two pets are made in
-[Tools > Breed](tools-menu.md), and the two pair actions the window once had
-remain actions of the cheat service without a button (the pair actions,
-below). The window keeps one line, "Use File > Save Petz to keep pet changes."; what each action does for the player
-is in its Help page, Cheat Options, which its **Help** button, at the right end of the Refresh row, opens ([Help
-buttons of the port's windows](help-and-profile.md#help-buttons-of-the-ports-windows)). Close, the title-bar X and Escape close it.
+**Cannot be undone** and **Pets that left**. To manage an existing pregnancy, open
+[Tools > Breed... > Pregnancy](tools-menu.md#pregnancy). The **Breed** tab makes kids of two pets.
+Love and Make pregnant remain actions of the cheat service without a button (the pair actions below).
+The window reminds players to use File > Save Petz to keep changes. The [Help button](help-and-profile.md#help-buttons-of-the-ports-windows)
+at the right end of the Refresh row opens the Cheat Options page. Close, the title-bar X and Escape close the window.
 
 **Toys.** **Unlock supported toys** adds missing, implemented toy entries to
 the suitcase through its native catalog and persistence path. It neither
@@ -871,38 +869,20 @@ high and the confirmation fits the screen. See
 [Neglect and running away](../pets/neglect-and-growing-up.md#neglect-running-away-and-the-neglect-cheats)
 and the [neglect cheat check](../testing/cheats.md#neglect-and-removal-cheats).
 
-**Pregnancy.** A pregnancy is due two whole days of real time after its
-conception time (PetzInfo `+5bb98`, tested by `57eb30`); nothing else in the
-original depends on its progress. **Finish current pregnancy** makes an
-existing, complete unborn litter due, retaining its genomes and ownership.
-**Speed up pregnancy** moves the conception time back by 1 hour, 6 hours,
-12 hours or 1 day, and refuses a step that would make the litter due. Normal
-game updates outside the Nursery begin the delivery workflow when play
-resumes.
-
-**Stop pregnancy** cancels a complete unborn litter before delivery starts.
-It reuses the native pregnancy-owner retirement: unborn LnZ aggregates, the
-conception genome and ancestry are destroyed and released, then the litter
-count, conception time and sex seed are cleared. It does not deliver children.
-
 **Swap sex** changes the selected pet's current sex and its own ancestry sex
 byte together. A safe existing pregnancy is stopped first. Spay status,
 identity, traits, historical mating records and copied ancestor records remain
 unchanged. Enabled temporary courtship type 2 at levels 3/4 is disabled in the
 selected pet and reciprocal live or loaded Case records; base friendships and
-temporary social/family levels 0–2 remain intact. Both actions refuse dependent
-families, retained born children, raising a litter, delivery in progress and
+temporary social/family levels 0–2 remain intact. Swap Sex and [Stop Pregnancy](tools-menu.md#pregnancy)
+both refuse dependent families, retained born children, raising a litter, delivery in progress and
 current/requested or queued mating. A settled nonpregnant pet can be changed.
 Use **Save Petz** (the save icon) to persist either change; these actions
 do not save by themselves. Historical ancestry remains historical: original
 parent-event matching can follow the parent's changed current sex.
 
-Focused public worker and main checks pass Stop pregnancy, a pregnant sex swap,
-the reverse sex change on the other pet, explicit Save pets, native readback
-and fresh-page persistence. Both finish with zero-owner Close and unchanged
-original pet files. The first attempt's test-only UI-key/native-ID observer
-failure is retained separately from the two accepted runs; see the
-[Cheat Options checks](../testing/cheats.md#cheat-options) for logs and scope.
+The [Cheat Options checks](../testing/cheats.md#cheat-options) cover cancellation, changes of sex
+and persistence through Save Petz.
 
 **The pair actions of the cheat service.** The cheat service
 (`web/petz/browser-cheat-options.js`) takes two actions for a pair of pets,

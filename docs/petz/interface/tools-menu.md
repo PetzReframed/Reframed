@@ -2,8 +2,9 @@
 
 [Documentation](../../README.md) | [Interface](README.md)
 
-The port adds a Tools menu to the game's menu bar. Its first row, Breed..., opens a window that makes kids of two
-pets at once through the game's own breeding routines, without a pregnancy. This page describes the menu, the
+The port adds a Tools menu to the game's menu bar. **Tools > Breed...** opens two tabs. **Breed** makes kids
+of two pets at once without a pregnancy. **Pregnancy** manages a litter already on the way.
+This page describes the menu, the
 window, which original routines make a kid, how a parent that is put away takes part without coming out, what the
 tool writes that the original never does, and the deployment keys. What is verified is in [Breeding and family checks](../testing/breeding-and-family.md#the-breed-tool).
 
@@ -30,6 +31,8 @@ the game area, movable by its title bar, drawn as a classic dialog, usable on a 
 Only while Breed works does the game wait: the tool runs at the application's exclusive boundary, as a save and a
 cheat do, because it calls native routines and writes pet files.
 
+### Breed
+
 | Control | What it does |
 | --- | --- |
 | First parent, Second parent | Two lists of the player's pets, out in the room or put away (a put-away pet is marked). The second list holds every other pet, the first one's kind first and then the other kinds (cats, dogs, pigs, bunnies). A pet that may not be the first one's partner ([Parents](#parents)) is greyed but can still be chosen. |
@@ -40,16 +43,32 @@ cheat do, because it calls native routines and writes pet files.
 | Trim family tree | Ticked: Keep generations (0 to 20) or Keep none. Unticked: the whole tree. |
 | Where the kids go | Put away (waiting in Pick A Pet), or Out in the room. |
 | Breed | Makes the kids. The line below says what was made and where it went, or why nothing was. |
-| Refresh | Reads the pets out and the Case's free slots again. |
-| Help | At the right end of the Refresh row: opens the window's Help page, The Breed Tool ([Help buttons of the port's windows](help-and-profile.md#help-buttons-of-the-ports-windows)). |
 
-The window has no Close button: the title-bar X and Escape close it. It keeps one line of explanation ("Makes kids of
-two of your petz at once, with the game's own breeding."); what each choice does (the parents, the mother rule, the
-amount, the age, the sex, the family tree and where the kids go) is in its Help page, `web/content/help/breed-tool.md`,
-which the Help button opens beside the window.
+### Pregnancy
 
-The window's sentences are in `web/content/ui-en.json` (`breed.*`). The game runs in a worker, where an error keeps
-only its message, so a refusal reaches the window as a code and the window says it in the player's language.
+Bring the expectant pet out to play and select it in **Pet**. This list shows pets in the room and works
+independently of the parent lists on the Breed tab. No partner is required.
+
+The game checks whether a litter is due two days after conception (`57eb30`, PetzInfo `+5bb98`).
+The controls use the existing pregnancy data in [browser-cheat-pets.js](../../../web/petz/browser-cheat-pets.js).
+
+- **Speed Up Pregnancy** moves the conception time back by the interval in **Advance By**. Choose 1 hour,
+  6 hours, 12 hours or 1 day. The game refuses a step that would make the litter due.
+- **Finish Current Pregnancy** makes a complete unborn litter due, preserving its genomes and ownership.
+  Normal play outside the Nursery starts delivery.
+- **Stop Pregnancy** cancels a complete unborn litter before delivery. It releases the unborn LnZ aggregates,
+  conception genome and ancestry, then clears the litter count, conception time and sex seed.
+
+Use **File > Save Petz** to keep changes. [Swap Sex](menus.md#native-page-menus-go-to-and-options) in Cheat
+Options also ends an existing pregnancy. See [deployment keys](#deployment-keys) for availability.
+
+### Window controls
+
+**Refresh** checks the pets and available space again on the Breed tab or updates the pregnancy details on the
+Pregnancy tab. **Close**, the title-bar X and Escape close the window.
+**Help** opens [The Breed Tool](../../../web/content/help/breed-tool.md) beside it.
+The window reads `breed.*` and pregnancy labels under `cheats.*` from `web/content/ui-en.json`.
+A refusal from the worker reaches the window as a code and the window shows the reason in the player's language.
 
 ## Parents
 
@@ -276,14 +295,17 @@ A failed write first shows the game's own save-failed question, as any pet save 
 | `menu.tools.editor`, `command.61209` | Editor... ([its other keys](pet-editor.md#deployment-keys)). |
 | `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant` | Breed... as well. The window took the place of these two Cheat Options buttons, so a deployment that named either key keeps the same restriction. Only the two exact keys count. |
 
+The Pregnancy tab requires access to Breed and Cheat Options. Its three actions keep the keys
+`finish_pregnancy`, `speed_up_pregnancy` and `stop_pregnancy` under `menu.options.cheat_options`.
+Hiding all three actions also hides the tab.
+
 To restrict the whole Tools menu, use `menu.tools`. For other menu keys, see [Deployment settings](../../setup/deployment-settings.md#native-game-menus).
 
 ## Cheat Options
 
-The Cheat Options window no longer has Love and Make pregnant. Finish current pregnancy, Speed up pregnancy and
-Stop pregnancy stay, for a pregnancy that came about in the game. The cheat service still accepts the two actions
-under their keys, without a button: the checks of pregnancy, birth and newborns use Make pregnant to get a real
-pregnancy. Love, which sets a pair's last courtship stage, has no counterpart in the Breed window.
+The [Pregnancy tab](#pregnancy) manages an existing pregnancy. The cheat service still accepts Love and
+Make pregnant without exposing either as a button. The checks of pregnancy, birth and newborns use Make
+pregnant to get a real pregnancy. Love sets a pair's last courtship stage.
 
 ## Limits
 

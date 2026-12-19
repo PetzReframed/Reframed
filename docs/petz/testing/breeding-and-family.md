@@ -123,7 +123,7 @@ The litter rules of Behavior Options > Affinity Goals ([Affinity Goals](../pets/
   [Affinity rules between two pets](pets-together.md#affinity-rules-between-two-pets).
 
 Not established: any run of these; a birth, nursing or independence of a male's litter in play, and how they look;
-the Petz Profile's "Pregnant:" row and the pregnancy cheats for a carrying male, which no test covers; the original
+the Petz Profile's "Pregnant:" row and the Pregnancy tab for a carrying male, which no test covers; the original
 game's handling of such a file beyond reading `4d1270` (it returns for a male, so the litter is never delivered).
 
 ## Litters of two kinds
@@ -938,9 +938,10 @@ Seven browser checks used the Cheat Options window's Love and Make pregnant butt
 pregnancy (`check_browser_case_search_shade`, `check_browser_cheat_options`, `check_browser_native_hart`,
 `check_browser_native_newborn_petting`, `check_browser_native_pet_portrait`, `check_browser_native_pigs_bunnies`,
 `check_browser_native_selected_litter`). They now ask the cheat service for the same actions
-(`pair_cheat` in `tests/petz/native_application_context.py`), with the window open where it was open before, and
-press Refresh so the window shows the result. Where a check asserted that the window's Make pregnant button was
-disabled for a pregnant mother, it now asserts that the service refuses the action.
+(`pair_cheat` in `tests/petz/native_application_context.py`). The checks that manage an existing litter open
+[Tools > Breed... > Pregnancy](../interface/tools-menu.md#pregnancy) and select the expectant pet.
+Where a check asserted that Make pregnant was disabled for an expectant pet, it now checks that the service
+refuses the action.
 
 Not covered: a kid taken out of a Case with more than two slots by the player's own click (the check's kids come
 out through the tool, which sends the Case the same command), pigs and bunnies as parents, a put-away parent in a
