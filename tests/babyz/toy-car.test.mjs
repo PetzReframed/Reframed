@@ -26,7 +26,7 @@ function carGroups() {
 
 // A room 1024 by 768 whose floor's horizon lies at 100, and a car at `at` facing SW whose draws give `draws` in turn
 // and 0 after them. `others` are the toys a bump asks, each with its drawn rectangle.
-function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], beep = 7} = {}) {
+function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], beep = 7, chest, baby} = {}) {
   const groups = carGroups(), timers = new Set(), sounds = [], events = [];
   const toy = new EventTarget();
   toy.addEventListener("babyz-event-to-all", event => events.push(event));
@@ -43,6 +43,7 @@ function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], be
       }
       return true;
     },
+    querySelector: selector => selector === "#babyz-chest" ? chest : selector === ":scope > svg.entry-centers" ? baby : null,
     querySelectorAll: () => others.map(other => other.toy),
   };
   const body = {
@@ -54,7 +55,7 @@ function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], be
       assert.ok(value < range, `a draw of ${value} from ${range}`);
       return value;
     },
-    babyRect: () => null, current: () => state.current, heading: () => state.heading,
+    babyRect: () => baby?.rect, current: () => state.current, heading: () => state.heading,
     face: next => { state.heading = next; }, held: () => state.held, away: () => false,
     hidden: () => state.hidden, horizonAt: () => 100, dispatch: name => sounds.push(name),
     attach: driver => { state.driver = driver; },
@@ -194,6 +195,49 @@ test("a car runs into a small toy and pushes it in its heading", () => {
   // The car backs off and crashes, and the step of the update that follows the bump leaves it a speed of 0.5, which
   // starts the engine again.
   assert.deepEqual(car.sounds, ["start", "crash", "start"]);
+});
+
+test("a car backs off from the travelling chest only once its inset rectangle crosses the chest's edge", () => {
+  const chest = {dataset: {drawRect: "600,214,700,260"}, style: {zIndex: "1"}, getAttribute: () => null};
+  const car = carBody({draws: [2, 0], chest});
+  // At the start of the sixth update the inset bottom is exactly 214. The next move crosses it.
+  car.tick(6);
+  assert.deepEqual(car.sounds, ["start"]);
+  assert.deepEqual(car.state.at, [594, 156]);
+  car.tick();
+  assert.deepEqual(car.sounds, ["start", "crash", "start"]);
+  assert.deepEqual(car.state.at, [594, 156]);
+  // The last half-step of speed takes a Driving group to settle before the beep.
+  car.tick(11);
+  assert.equal(car.shown(), "BeepingSW 0");
+});
+
+test("an arrow-driven car ignores a hidden chest and keeps driving after a crash", () => {
+  let hidden = true;
+  const chest = {dataset: {drawRect: "600,180,700,260"}, style: {zIndex: "1"},
+                 getAttribute: key => key === "display" && hidden ? "none" : null};
+  const car = carBody({keys: new Set(["ArrowUp"]), chest});
+  car.tick(5);
+  assert.deepEqual(car.sounds, ["start"]);
+  hidden = false;
+  car.tick(2);
+  assert.deepEqual(car.sounds, ["start", "crash", "crash"]);
+  assert.deepEqual(car.state.at, [591, 159]);
+  assert.equal(car.shown(), "DrivingSW 6");
+});
+
+test("a car pushes a small toy only when it comes before the chest and baby in drawing order", () => {
+  for (const [chestLevel, babyLevel, expected] of [["4", "6", 0], ["6", "4", 0], ["6", "7", 1]]) {
+    let pushes = 0;
+    const rect = [600, 213, 700, 260], toy = {ownerSVGElement: {style: {zIndex: "5"}}};
+    const others = [{toy, rect, size: 40, free: true, push: () => pushes++}];
+    const chest = {dataset: {drawRect: rect.join(",")}, style: {zIndex: chestLevel}, getAttribute: () => null};
+    const baby = {rect, style: {zIndex: babyLevel}};
+    const car = carBody({draws: [2, 0], others, chest, baby});
+    car.tick(6);
+    assert.deepEqual(car.sounds, ["start", "crash", "start"]);
+    assert.equal(pushes, expected);
+  }
 });
 
 test("the hand stops the car, its engine runs down, and a release shows the dropped frame and beeps next", () => {

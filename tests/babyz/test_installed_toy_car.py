@@ -190,6 +190,10 @@ MODULE_CODE = (
     # UserGoal (slot +0x400): any of the four arrow keys held.
     (0x10003280, "568b35705200106a26ffd683c40484c075256a28ffd683c40484c0751a6a25ffd683c40484c0750f6a27ffd683c40484c075"
                  "0433c05ec3b8010000005ec3"),
+    # BumpLove's list helper calls GetHostList and appends each pointer in ascending index order.
+    (0x1000376f, "8b4e048b542434508d442414894c24108b4c24305250ff1508500010"),
+    (0x10003809, "8b46048b5424148b4e08408b2c9a3bc1"),
+    (0x1000382b, "8b4e046a0141894e048bc18b0e8d7c81fc8bce57e86c000000892f8b442418433bd87cba33db5d"),
 )
 # The jump tables of the update's two state cases, with and without frames to come, of the turn by heading, of the
 # move by heading, of the first four goal lists and of the push angle by heading.
@@ -245,6 +249,22 @@ MODULE_IMPORTS = {0x10005270: "?NonTestingKeyIsPressed@XSystem@@SA_NH@Z",
                   0x100054a0: "?RunClicksDropped@ToySprite@@UAEXPBD0@Z", 0x100054d8: "sprintf", 0x100054e0: "rand"}
 # Babyz.exe, by virtual address.
 EXE_CODE = (
+    # MoveCase puts g_Case in the current room through MoveAlpoToHere and AddAlpo. Its size adjective
+    # is 100, so BumpLove can stop on the chest but cannot push it or call SetUsed on it.
+    (0x5f3d12, "a15c907c008945f46aff8b4df4518b4de4e84bfdffff"),
+    (0x5f3c06, "8b55a08b42108945b48b4d0c518b5508528b4db4e87d2affff"),
+    (0x68133e, "6a646a088b8548ffffff8b108b8d48ffffffff923c020000"),
+    # RealInitArea passes 3 to InitHost. SetSize writes host mode 0 or 2 for the closed or open chest.
+    (0x6863aa, "6a006a006a038b4dfce85bcff5ff"), (0x5e33c9, "8b4d0889880c010000"),
+    (0x6832cc, "8b55e88b8244450000f7d81bc083e0028945f88b4de881c1503b0000894dfc"),
+    (0x683321, "8b4dfc8b55f889910c010000"),
+    # GetHostList(8) walks only mode 3. It starts at zero in the +0x110 array written by FixZOrder,
+    # screens each sprite, appends it, then recurses with the same flags. The chest's contents stay out.
+    (0x5e3f88, "8b551083e20885d20f8456010000"), (0x5e3f9c, "83b80c010000030f853e010000c745f800000000"),
+    (0x5e3fb2, "8b4df883c101894df8"), (0x5e3ff5, "8b82100100008b4df88b1488528b450c8b108b4d0cff520c85c0747b"),
+    (0x5e4088, "8b028901"), (0x5e40b9, "8b4d10518b550c528b4508508b8d08ffffff8b91100100008b45f88b0c8281c1503b0000"
+                                       "e8bdf9ffffe9cbfeffff"),
+    (0x5e63be, "8b82100100008b4dec8b55ec8b75dc8b1496891488"),
     # AlpoSprite::SetUsed: a toy whose filmstrip names UsedA pushes UsedA and RestingA when no frame is to come (the
     # stack's count at +0x90 no more than its read position at +0x98), plays foley type 1 (slot +0x384) and returns.
     (0x642f94, "6818447a008b4dd88b89b4440000e8cc80e6ff0fbfd085d20f8cb60000008b45d88b88b44400008b51188955f88b45f88b4df8"
@@ -303,6 +323,9 @@ EXE_EXPORTS = {"?RunUpdate@AlpoSprite@@UAEXXZ": 0x641094, "?UpdateFilmstripAndRe
                "?DoPhysics@Area@@UBEXPAVAlpoSprite@@@Z": 0x414d90,
                "?GetSmoothHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z": 0x416880,
                "?GetIsPetz@BabySprite@@UBE_NXZ": 0x419810,
+               "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z": 0x5e3a9f,
+               "?FixZOrder@Host@@QAEX_N@Z": 0x5e6015, "?AddAlpo@Host@@QAEAAVAlpoSprite@@AAV2@H@Z": 0x5e669c,
+               "?SetSize@Sprite_Case@@QAE?AW4ECaseSize@@W42@@Z": 0x68329f,
                "?SetUsed@AlpoSprite@@UAEXPAV1@@Z": 0x642f7b,
                "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z": 0x643620,
                "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z": 0x643791,

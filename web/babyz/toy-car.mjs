@@ -97,16 +97,18 @@ export function driveCar(body, keys) {
     engineWait = 0;
     engineOn = false;
   }
-  // The first toy of the room, in drawing order, whose drawn rectangle overlaps `rect`, edges apart, and then the
-  // baby. GetHostList gives BumpLove the room's sprites in an order that was not traced.
+  // GetHostList(8) walks the room in drawing order (0x5e3f88). MoveCase puts the chest in that list,
+  // so BumpLove's extra copy at the end cannot change the first hit. Its size of 100 prevents a push.
   function hit(rect) {
-    const hits = [];
-    body.scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: body.toy, rect, hits}}));
-    const level = ({toy}) => Number(toy.ownerSVGElement.style.zIndex);
-    const [first] = hits.sort((a, b) => level(a) - level(b));
-    if (first) return first;
+    const scene = body.scene, hits = [];
+    scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: body.toy, rect, hits}}));
     const baby = body.babyRect();
-    return baby && overlaps(rect, baby) ? {} : null;
+    if (baby && overlaps(rect, baby)) hits.push({view: scene.querySelector(":scope > svg.entry-centers")});
+    const chest = scene.querySelector("#babyz-chest");
+    if (chest?.dataset.drawRect && chest.getAttribute("display") !== "none" &&
+        overlaps(rect, chest.dataset.drawRect.split(",").map(Number))) hits.push({view: chest});
+    const level = ({toy, view = toy?.ownerSVGElement}) => Number(view?.style.zIndex) || Number.MAX_SAFE_INTEGER;
+    return hits.sort((a, b) => level(a) - level(b))[0];
   }
   // BumpLove (0x10002ea0), while the car drives: its drawn rectangle less 20 pixels at the sides and the bottom and
   // 40 at the top meets a sprite. A free toy smaller than 100 takes twice the car's speed in its heading, give or take
