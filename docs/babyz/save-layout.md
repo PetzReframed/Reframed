@@ -10,6 +10,14 @@ The command prints a JSON object with a file offset and byte size for each secti
 
 The tool checks the header, both checksums and the portrait framing with the [existing readers](../../tools/babyz/nursery_browser.py). It then follows the counts and markers inside the body and requires the final record to end exactly at the portrait boundary. This extra check is separate from loading a [saved baby into the house](poses-and-saves.md#open-the-nursery-with-a-saved-babys-identity). It checks the structure of the file. It does not check that the values make sense to a particular baby or that its appearance and portraits can be drawn.
 
+## The house and Grandma's House
+
+The original game keeps the current room in a setting called `Oberon's Area`. `InitOberon` reads that setting with `CDataFile::GetInstCString` (`0x5f2140`). `KillOberon` saves it with `SetInstCString` (`0x5f288f`). In the browser the room belongs to [house storage](storage.md#returning-to-a-room). Downloading a baby does not change its original bytes to record a room.
+
+Sending a baby to Grandma's House moves its `.baby` file from `Adopted Babyz` into `Grandma's House`. The return dialog looks for `*.baby` files there and moves the selected file back. The two calls to `MoveFileA` are at `0x5178a1` and `0x517f9d`. Each direction has a numbered name for a collision. This is separate from the Baby Book and BabyPix.
+
+The send dialog checks for a dependent and refuses to send the only adopted baby (`0x517275–0x5172ac`). The return dialog checks the count against three and counts babies in the Nursery crib (`0x517e14–0x517e51`). The prepared house has a single baby, so it offers no transfer to Grandma's House. The [installation checks](../../tests/babyz/test_installed_save_layout.py) read the program without moving any files.
+
 ## Header and fixed positions
 
 `LoadInfo::StreamOut` (`0x5ebc8e`) starts with the first `0x320` bytes of the object. It writes four more fields in version `0x0acb0002`, skipping the in-memory string at `+0x330`. A file can therefore contain the original adoption code even when the page built from it does not display the code. Treat the file as private.

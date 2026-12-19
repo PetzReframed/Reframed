@@ -20,6 +20,27 @@ class InstalledSaveLayoutTests(unittest.TestCase):
         start = self.exe.rva_offset(va - 0x400000, size)
         return self.exe.data[start:start + size]
 
+    def test_house_area_and_grandma_are_separate_from_the_body_of_a_baby(self):
+        # InitOberon and KillOberon pass the same name and CDataFile to Get/SetInstCString.
+        self.assertEqual(self.read(0x6d0f50, 14), b"Oberon's Area\0")
+        for call, target in ((0x5f2140, 0x4ca014), (0x5f288f, 0x4ca03b)):
+            self.assertEqual(self.read(call - 10, 15),
+                             struct.pack("<BIBIBi", 0x68, 0x6d0f50, 0xb9, 0x7c1690, 0xe8, target - call - 5))
+
+        # The last adopted baby triggers the one-baby warning and returns before SaveAdoptedPets.
+        self.assertEqual(self.read(0x517290, 18).hex(), "837dd401751b6a40688915000068ba150000")
+        self.assertEqual(self.read(0x5172ac, 5).hex(), "e940030000")
+        self.assertEqual(self.read(0x517370, 5), b"\xe8" + struct.pack("<i", 0x5ffb33 - 0x517375))
+        # Both directions use MoveFileA. The return dialog checks the room limit before listing files.
+        self.assertEqual(self.read(0x517e4a, 9).hex(), "83bdd8fcffff030f8c")
+        for send, bring, pattern in (
+                (0x78d2ac, 0x78d350, rb"%s\Adopted Babyz\%s.baby"),
+                (0x78d2c8, 0x78d334, rb"%s\Grandma's House\%s.baby")):
+            for address in (send, bring):
+                self.assertEqual(self.read(address, len(pattern) + 1), pattern + b"\0")
+        for call in (0x5178a1, 0x517f9d):
+            self.assertEqual(self.read(call, 6).hex(), "ff1528816c00")
+
     def test_petzinfo_writes_and_reads_the_same_nested_objects_in_order(self):
         # Direct CALL addresses, with the two optional branches before the attitudes.
         for writer, stream_out, reader, stream_in in (
