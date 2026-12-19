@@ -32,10 +32,15 @@ export function editorLibrary({application,files,configuration},installer,templa
  async function save(snapshot){
   const {assets,target}=snapshot,{kind,name}=assets.at(-1);
   const size=assets.reduce((n,file)=>n+file.bytes.length+(file.legacyOriginal?.length??0),0);
+  let savedName;
   await access('readwrite',(index,drafts)=>{
    const write=drafts.add(snapshot);
-   write.onsuccess=()=>index.add({id:'draft:'+write.result,name:name+' ('+write.result+')',kind,size,target:targetNames[target],installed:false});
+   write.onsuccess=()=>{
+    savedName=name+' ('+write.result+')';
+    index.add({id:'draft:'+write.result,name:savedName,kind,size,target:targetNames[target],installed:false});
+   };
   });
+  return savedName;
  }
  async function remove({id}){
   if(!id.startsWith('draft:'))throw Error('Remove installed files from their game folder.');

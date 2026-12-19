@@ -708,6 +708,15 @@ async def check(page, origin, bundle_path, out):
                         colors=[{'from': 15, 'to': 145}])
     generated = await call('pet_create', breedAssetId=custom['assetId'], age=30, sex='female', name=name)
     generated_id = generated['assetId']
+    staged = next(row for row in await call('list_drafts', folder='petz') if row['assetId'] == generated_id)
+    assert staged['breedAssetId'] == custom['assetId']
+    cats = await call('list_drafts', folder='catz')
+    assert cats == await call('list_drafts', folder='breeds')
+    assert [row['assetId'] for row in cats] == [staged['breedAssetId']]
+    saved_breed = await call('save_draft', assetId=staged['breedAssetId'])
+    assert saved_breed['folder'] == 'catz'
+    assert saved_breed['location'] == 'File Manager → Breeds → Catz → Editor'
+    assert saved_breed['savedName'].startswith(cats[0]['name'] + ' (')
     assert (await call('pet_inspect', assetId=generated_id))['breed'] == 'Midnight Dapple'
     assert (await call('pet_breeds'))['breeds'] == breeds
     await call('pet_views', assetId=generated_id, angles=[45], picture=(256, 256), label='custom')
@@ -982,6 +991,8 @@ async def check(page, origin, bundle_path, out):
         await menu.get_by_role('menuitem', name='File', exact=True).click()
         await page.get_by_role('menuitem', name='File Manager...', exact=True).click()
         window = manager.locator('[data-file-manager]')
+        if category == 'catz':
+            await manager.locator('[data-local-files-folder=breeds]').click()
         await manager.locator(f'[data-local-files-folder={category}]').click()
         assert not await manager.locator('[data-local-files-folder=editor]').count()
         before = await window.bounding_box()
@@ -1021,6 +1032,15 @@ async def check(page, origin, bundle_path, out):
     assert {item['name'] for item in checked['dependencies']} == {item['name'] for item in deps}
     await stop.click()
     await asyncio.wait_for(stopped.wait(), timeout=10)
+    await close_editor.click()
+    await dialog.wait_for(state='detached')
+    await editor_folder('catz')
+    assert await saved.get_attribute('data-local-files-row') == saved_breed['savedName']
+    await saved.dblclick()
+    await manager.wait_for(state='detached')
+    await start.wait_for()
+    assert await folders.locator('[data-local-files-folder=catz]').get_attribute('aria-selected') == 'true'
+    assert await selected.get_attribute('data-local-files-row') == cats[0]['name']
     await close_editor.click()
     await dialog.wait_for(state='detached')
     await editor_folder('clothes')

@@ -2,6 +2,14 @@
   "changes": [
     {
       "type": "fix",
+      "message": "File Manager now counts saved breed drafts under Breeds and the matching species. The AI Asset Editor opens the species list when you select a breed and shows the exact numbered copy after saving."
+    },
+    {
+      "type": "add",
+      "message": "Connected editor apps can filter open drafts by species and find a pet’s linked breed to save it separately."
+    },
+    {
+      "type": "fix",
       "message": "Pet Manager explains how to edit pets in the Case and no longer labels them all as adults."
     },
     {

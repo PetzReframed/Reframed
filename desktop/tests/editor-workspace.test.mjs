@@ -44,6 +44,23 @@ test('the client can test and request installation without writing a file',async
  await assert.rejects(call('request_install',{assetId}),/existing/);
 });
 
+test('MCP filters open drafts by File Manager folder without changing the workspace',async()=>{
+ const {workspace,call,events}=fixture();
+ const {assetId}=await call(...create);
+ await call('create_palette',{name:'Sea',colors:Array(256).fill('#80abcd')});
+ const all=await call('list_drafts');
+ assert.deepEqual(all.map(row=>row.folder),['textures','palettes']);
+ assert.equal(all[0].assetId,assetId);
+ assert.deepEqual(await call('list_drafts',{folder:'textures'}),[all[0]]);
+ for(const folder of ['breeds','catz','dogz','pigz','bunnyz']){
+  assert.deepEqual(await call('list_drafts',{folder}),[]);
+ }
+ for(const folder of ['recycle','editor','../saves'])await assert.rejects(call('list_drafts',{folder}),/Unsupported folder/);
+ assert.deepEqual(await call('list_drafts'),all);
+ assert.equal(events.length,2);
+ assert.equal(workspace.list().length,2);
+});
+
 test('a trial can share one palette across garments and choose separate Addballz colors without recoloring the pet',async()=>{
  let trial;
  const {workspace,call}=fixture({async run(pet,toy,signal,support,items){

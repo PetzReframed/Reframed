@@ -82,7 +82,7 @@ export function editorDrafts(parent,count,preview,updateActions){
  expand(true);
  resize();
  function browse(kind){
-  if(kind==='breeds')breedsOpen=!breedsOpen;
+  if(kind==='breeds')breedsOpen=folder!=='breeds'||!breedsOpen;
   else if(!parentOf(kind))breedsOpen=false;
   if(kind===folder){refresh();return;}
   const leavingBin=folder==='recycle';
@@ -124,7 +124,10 @@ export function editorDrafts(parent,count,preview,updateActions){
   addFolder('recycle','recycle',t('localFiles.folder.recycle'));
   folder=folders.has(initialFolder)?initialFolder:'';
   breedsOpen=folder==='breeds'||!!parentOf(folder);
-  refresh();
+  if(value&&!matches(folder,rows.get(value).dataset.kind)){
+   select('');
+   updateActions();
+  }else refresh();
   revealFolder();
  }
  function select(id){
@@ -133,6 +136,7 @@ export function editorDrafts(parent,count,preview,updateActions){
   if(previous)selectFileOption(previous,false);
   value=id;
   const row=rows.get(id);
+  if(row&&parentOf(row.dataset.kind))breedsOpen=true;
   if(row&&!matches(folder,row.dataset.kind)){
    folder=folders.has(row.dataset.kind)?row.dataset.kind:'';
    breedsOpen=!!parentOf(folder);

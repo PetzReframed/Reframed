@@ -3,7 +3,7 @@ import {createTraitTools} from './editor-traits.js';
 import {createOutfitTools} from './editor-outfit.js';
 import {createPetTools} from './editor-pets.js';
 import {legacyOriginal,openLegacyItem,verifyLegacyTemplate} from './editor-legacy.js';
-import {checkLocalFile,localFileName,LOCAL_FILE_KINDS} from '../../web/petz/browser-local-files-types.js';
+import {checkLocalFile,editorFileCategory,localFileFolder,localFileName,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS} from '../../web/petz/browser-local-files-types.js';
 import {inspectCustomBreedFile} from '../../web/petz/custom-breed-file.js';
 import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
@@ -29,11 +29,12 @@ const tool=(name,description,properties={},required=[])=>({
 const itemSelector={assetId,kind:{type:'string',enum:['toy','clothes']},templateId:{type:'string',maxLength:128}};
 const adjectives={type:'object',minProperties:1,additionalProperties:false,
  properties:Object.fromEntries(Object.keys(itemAdjectiveFields).map(key=>[key,integer(...itemAdjectiveRange(key))]))};
+const draftFolders=['breeds',...LOCAL_FILE_FOLDERS.filter(f=>f.accepts||f.editorKind).map(f=>f.id)];
 const penTools=[
  tool('inspect_item_adjectives','Read Reframed default game traits and staged overrides. Choose assetId or a stock templateId and kind. Random values show their range or choices. A missing default is unknown.',itemSelector),
  tool('edit_item_adjectives','Stage a new toy or garment revision with game traits matching the artwork. Choose assetId or a stock templateId and kind. Supply adjectives such as {"color":5,"material":9} for blue rubber. Omitted fields keep their values. Use save_draft to keep these in File Manager. Raw .toy and .clo exports omit overrides.',{...itemSelector,adjectives},['adjectives']),
- tool('save_draft','Keep the finished asset and its linked drafts in File Manager under its category > Editor. Saves and discards share a limit of 32 copies and 32 MiB per workbench. This does not install or export it.',{assetId},['assetId']),
- tool('list_drafts','List editable copies in this workbench and their positions. Installed files and player saves are private.'),
+ tool('save_draft','Save a copy with linked files and return its exact savedName and File Manager location. To save a linked breed separately under Breeds, use the breedAssetId from the pet as assetId. Saves and discards share a limit of 32 copies and 32 MiB per workbench. This does not install or export it.',{assetId},['assetId']),
+ tool('list_drafts','List open drafts and their positions. Use folder breeds for all breeds or catz, dogz, pigz or bunnyz for one species. A pet with a linked breed includes breedAssetId. Installed files and private saves are excluded.',{folder:{type:'string',enum:draftFolders}}),
  tool('validate_asset','Check the draft and linked files for the selected game. Returns the main file size, format and SHA-256.',{assetId},['assetId']),
  tool('pen_place','Place or move a still preview in a 640 by 400 test pen. For a live toy use pen_run with its assetId. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. For filmstrips pass resource from inspect_filmstrip and frame without a sequence. Breed icons are static. Returns the resulting PNG.',{
   resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
@@ -346,7 +347,11 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   tools.splice(0,tools.length,...next);
   target=value;
  }
- const list=()=>[...drafts.values()].map(asset=>({...describe(asset),position:positions.get(asset.assetId)}));
+ function list(folder){
+  const rows=[...drafts.values()].map(asset=>({...describe(asset),folder:editorFileCategory(asset.kind),
+   breedAssetId:asset.breedDraft,petz4:asset.petz4,position:positions.get(asset.assetId)}));
+  return folder?rows.filter(row=>row.folder===folder||localFileFolder(row.folder)?.parent===folder):rows;
+ }
  async function validate(asset,game=target){
   if(asset.kind==='pet')readLocalSavedPet(asset.bytes);
   else if(asset.kind==='sound')readBrowserPetSoundFolder(asset.bytes);
@@ -453,8 +458,10 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(name==='save_draft'){
    if(!saveDraft)throw Error('File Manager is unavailable.');
    const copy=snapshot(id);
-   const location=await clientWrite(copySize(copy),()=>saveDraft(copy));
-   return {content:[text({assetId:id,saved:true,location,target:copy.target,files:copy.assets.length})]};
+   const {location,savedName}=await clientWrite(copySize(copy),()=>saveDraft(copy));
+   const saved=copy.assets.at(-1);
+   return {content:[text({assetId:id,saved:true,location,savedName,folder:editorFileCategory(saved.kind),
+    breedAssetId:saved.breedDraft,target:copy.target,files:copy.assets.length})]};
   }
   if(name==='pen_run'){
    const {toyId,toyTemplateId,supportIds=[],lockInput=false}=args;
@@ -505,7 +512,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    }
    return {content:[text(details)]};
   }
-  const content=[text(list())];
+  const content=[text(list(name==='list_drafts'?args.folder:undefined))];
   if(name==='pen_place'||name==='pen_view')content.push({type:'image',mimeType:'image/png',data:trial.running?trial.view().data:pen.image()});
   return {content};
  }

@@ -70,7 +70,11 @@ Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pe
 
 ### Save and reopen a draft
 
-A connected client can call `save_draft` with the finished `assetId`. The reply gives the File Manager location after the write completes. Each call creates a separate copy. Saves and discards from connected clients share a workbench limit of 32 copies totaling at most 32 MiB, including linked files and retained originals. Failed writes release their reservation. The player can still use Save Draft and Discard. The client can save open drafts but cannot list private saves or approve installation. A recognized custom toy saved for the Test Pen stays preview-only when reopened.
+Use `list_drafts` to see the open workbench. Omit `folder` for all drafts, pass `{"folder":"breeds"}` for every open breed, or use `catz`, `dogz`, `pigz` or `bunnyz` for one species. The result includes each draft's folder. A Petz 4 template keeps its `petz4` flag after switching targets. Filtering leaves the player's selection alone.
+
+Saving a pet keeps its linked breed in the same copy under **Petz > Editor**. To also keep the breed on its own, find the pet's `breedAssetId` in `list_drafts` and pass that value as `assetId` to `save_draft`. The breed appears under **Breeds > species > Editor**. This works even for Petz 4's Pig.dog and Bunny.cat.
+
+A connected client can call `save_draft` with the finished `assetId`. The reply gives the numbered `savedName`, folder ID and File Manager `location` after the write completes. The saved number can differ from the workbench draft number. Each call creates a separate copy. Saves and discards from connected clients share a workbench limit of 32 copies totaling at most 32 MiB, including linked files and retained originals. Failed writes release their reservation. The player can still use Save Draft and Discard. The client can save open drafts but cannot list private saves or approve installation. A recognized custom toy saved for the Test Pen stays preview-only when reopened.
 
 Click **Save Draft** to keep a local copy of the selected version, its target game and its linked files. Saving a new version keeps the previous one. Only the files used by that draft come along. Temporary Test Pen changes disappear when the trial ends.
 
@@ -229,6 +233,8 @@ The [editor](../../../desktop/src/asset-editor.js) docks beside the main game wi
 The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover staged files and session isolation. The [template test](../../../tests/petz/desktop-asset-templates.test.mjs) checks edits against the converted game files. The [browser check](../../../tests/petz/check_browser_asset_editor.py) supplies desktop host responses and checks that the trial uses the original game worker, hides the Case and returns to the previous room without adding a saved pet. Rust tests exercise the actual loopback listener.
 
 ## Bugs
+
+- [Finding saved breed drafts in File Manager](bugs/port/editor-breed-draft-folders.md)
 
 - [Test Pen previews included installed files](bugs/port/editor-trial-private-files.md)
 - [Repeated saves filled local storage](bugs/port/editor-save-budget.md)

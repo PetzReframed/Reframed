@@ -277,10 +277,9 @@ function openEditor(env,templates,installer,library,snapshot){
  });
  const canSave=asset=>asset&&(!asset.previewOnly||asset.liveTrial);
  async function saveCopy(snapshot){
-  await library.save(snapshot);
-  const saved=snapshot.assets.at(-1),location=list.location(saved.kind);
-  report('Saved '+saved.name+' in '+location+'.');
-  return location;
+  const savedName=await library.save(snapshot),location=list.location(snapshot.assets.at(-1).kind);
+  report('Saved '+savedName+' in '+location+'.');
+  return {savedName,location};
  }
  const saveDraft=button(files,'Save Draft',async()=>{
   const snapshot=workspace.snapshot(list.value);
