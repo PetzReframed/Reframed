@@ -8746,6 +8746,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 0x58e8f0-0x58e8f9). The page keeps none, so the first update stores the baby's own (dodge).
     lastPlace = null;
     const updates = arrivalUpdates(random);
+    // SwitchToNewEnvironment calls ForceADiaperOnIfNeeded before the baby appears (0x58e942).
+    // Only a newly fitted diaper clears the status. A prepared room shares the status alone.
+    const outfit = clothes();
+    const needsDiaper = outfit.state ? !outfit.diapered : diaperStatus() === 2;
+    if (needsDiaper || outfit.suited) {
+      const changed = clothes({need: true});
+      if (needsDiaper && changed.diapered) changeDiaper(0);
+    }
     let last = 0;
     while (doc.getElementById("entry-reference-" + (last + 1))) last++;
     showFrame("entry-reference-" + last);
@@ -8845,7 +8853,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     look("fresh");
     Object.assign(baby.attention, {to: null, before: null});
     // SwitchToNewEnvironment sends the bubble suit away without its burst as the baby arrives in the next room
-    // (VA 0x58e948-0x58e97e). The page does so as the baby leaves, and the baby keeps the suit's garments
+    // (VA 0x58e948-0x58e97e). The page stops the bubbles here. Arrival removes the garments
     // (babyz/clothing.md#the-bath-on-the-pages).
     suitAway(false);
   }

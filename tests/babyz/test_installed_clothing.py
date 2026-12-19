@@ -1199,8 +1199,34 @@ class InstalledClothingTests(unittest.TestCase):
         self.assertEqual(self.code(0x4415ff, 3), bytes.fromhex("83c044"))
         self.assertEqual(self.called(0x441603), 0x43cd2b)
         expected = {name: {"kind": KINDS.index(item["lines"][1]) + 1, "art": item["strings"][1002]}
-                    for name, item in self.garments.items() if item["lines"][1] in KINDS[:17]}
+                    for name, item in self.garments.items()}
         self.assertEqual(wardrobe_catalog(GAME, read_garments(GAME)), expected)
+
+    def test_the_bath_suit_is_saved_as_garments_and_removed_on_load_and_room_arrival(self):
+        table = self.exports["??_7BabySprite@@6BXSound@@@"]
+        for slot, target in ((0x538, 0x58261f), (0x908, 0x58bd2d), (0x930, 0x5910ba), (0xa14, 0x5975d7),
+                             (0x3cc, 0x58e81e), (0xa18, 0x59784c), (0x164, 0x590b8b)):
+            self.assertEqual(struct.unpack("<I", self.code(table + slot, 4))[0], target, hex(slot))
+        # CreateBubbleSuit calls PutOnNearestEmptySlot for each named garment. The ordinary
+        # SaveAnAdoptedPet path streams the same LnzInfo and all 21 slots.
+        paths = [self.data_string(self.operand(at)) for at in (0x5cb4f6, 0x5cb568, 0x5cb5d1)]
+        self.assertEqual(paths, [r"\Resource\Clothes\Left Bubble Hip Pants.clo", r"\Resource\Clothes\Bubble Pants Center.clo",
+                                 r"\Resource\Clothes\Right Bubble Hip Pants.clo"])
+        for at, callee in ((0x5cb77f, 0x441ca8), (0x5ff6a4, 0x5fd8a2), (0x60138e, 0x5e89b9), (0x5e8a1b, 0x441a26),
+                           (0x58be03, 0x5e90bf), (0x59783e, 0x441ff1)):
+            self.assertEqual(self.called(at), callee, hex(at))
+        # Both CheckForAdoptedBabyz sites pass true in the fifth argument. InitBabySprite loads
+        # the clothing, then tests that argument before calling ForceADiaperOnIfNeeded.
+        for at, expected in ((0x5ff638, "ff9230090000"), (0x60ec10, "6a01"), (0x60ec3b, "ff9238050000"),
+                             (0x60f68d, "6a01"), (0x60f6be, "ff9038050000"), (0x583f59, "ff9208090000"),
+                             (0x585d01, "8b451825ff00000085c07414"), (0x585d1b, "ff92140a0000"),
+                             # Arrival calls the same routine before GoAway(false). The new diaper
+                             # requests status zero. The three removal passes visit kinds 18 through 20.
+                             (0x58e942, "ff90140a0000"), (0x58e970, "6a00"), (0x58e97e, "ff92d0030000"),
+                             (0x597749, "6a01"), (0x59775e, "ff92180a0000"), (0x597b69, "6a00"),
+                             (0x597b79, "ff9064010000"), (0x597786, "c745f812000000"),
+                             (0x597795, "c745f813000000"), (0x59779e, "c745f814000000")):
+            self.assertEqual(self.code(at, len(expected) // 2).hex(), expected, hex(at))
 
     def test_clothing_modules(self):
         sections, classes, flags, ids, texts = Counter(), Counter(), Counter(), [], {}

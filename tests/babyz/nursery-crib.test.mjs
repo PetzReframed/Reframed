@@ -1907,7 +1907,7 @@ test("the tub sends the bubble suit away without its burst and tosses none of it
   assert.deepEqual(baby.words, []);
 });
 
-test("a baby that leaves the room sends its bubble suit away without the burst", () => {
+test("a baby that leaves the room after a bath loses the bubble suit without a burst and arrives in a clean diaper", () => {
   const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
   const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 8, 0, 320, 320, 4], bath: true, clothes, bubbles: {}}));
   baby.ticks(22);
@@ -1916,10 +1916,23 @@ test("a baby that leaves the room sends its bubble suit away without the burst",
   baby.kinds("bubble-suit-bind")[0].attach({goAway: burst => gone.push(burst)});
   baby.binding.stop();
   assert.deepEqual(gone, [false]);
-  // The baby keeps the suit's garments, and a second stop finds no suit.
+  // The suit's effects stop on leaving. Its three pieces come off at the destination.
   baby.binding.stop();
   assert.deepEqual([gone, clothes.state().worn],
                    [[false], ["Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants"]]);
+  assert.deepEqual([baby.diaper(), baby.words], ["2", []]);
+  baby.words.push(8, 4, 0, 400);
+  baby.binding.arrive("Kitchen");
+  assert.deepEqual([gone, clothes.state().worn, baby.diaper()], [[false], ["White Diaper"], "0"]);
+  assert.deepEqual(baby.kinds("diaper").at(-1), {status: 0});
+  assert.deepEqual(baby.words, []);
+});
+
+test("arriving in an existing dirty diaper leaves the diaper and its status alone", () => {
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+  const baby = nursery({words: [8, 4, 0, 400], bath: true, clothes});
+  baby.binding.arrive("Kitchen");
+  assert.deepEqual([baby.diaper(), baby.kinds("diaper"), clothes.state().worn], ["1", [], ["White Diaper"]]);
   assert.deepEqual(baby.words, []);
 });
 

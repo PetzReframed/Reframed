@@ -24,6 +24,7 @@ FLAT_KINDS = ("Diaper", "Coveralls", "Jumper", "Onesie", "Pants", "Shirt", "Sock
 KINDS = (*FLAT_KINDS, "Hat", "Hat2", "NoseThing", "NoseThing2", "Glasses", "EarringL", "EarringR", "EarringL2",
          "EarringR2", "Tail")
 SUIT_KINDS = ("Bubble1", "Bubble2", "Bubble3")
+SUIT_MODULES = ("Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants")
 # The kinds over which a baby needs no diaper (BabySprite::ForceADiaperOnIfNeeded, VA 0x5975d7). Without one of them
 # the diaper's balls have the color of ball 8 (BabySprite::CreateClothingTakenOffBaby, VA 0x598802).
 DIAPERED = range(1, 6)
@@ -169,7 +170,8 @@ def wardrobe_catalog(game_dir: Path, garments: dict[str, Garment | AddedGarment]
 
     catalog = {}
     for name, garment in garments.items():
-        if garment.kind > len(KINDS):
+        # CreateBubbleSuit names these three modules explicitly (0x5cb4f6, 0x5cb568, 0x5cb5d1).
+        if garment.kind > len(KINDS) and name != SUIT_MODULES[garment.kind - len(KINDS) - 1]:
             continue
         path = game_dir / "Resource/Clothes" / f"{name}.clo"
         if not path.is_file():
@@ -216,7 +218,8 @@ def adoption_clothes(names: Sequence[str], garments: dict[str, Garment | AddedGa
 def saved_clothes(body: bytes, appearance: bytes | None) -> list[str]:
     """The names of the garments a saved baby wears, from its body and its appearance cache
     (tools/babyz/nursery_browser.py matching_saved_appearance). A baby that wears no diaper and nothing else over the
-    diaper's balls gets the White Diaper, as one that arrives in a room does (VA 0x58e93a)."""
+    diaper's balls gets the White Diaper. InitBabySprite calls ForceADiaperOnIfNeeded for a loaded
+    baby, which also removes the bubble suit (0x585d01, 0x597764)."""
     worn, kinds = [], []
     if appearance:
         caches = (appearance + CACHE_END) * 2

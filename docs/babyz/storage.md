@@ -87,7 +87,7 @@ The `babyz-development` event saves all four stages and both time counters when 
 
 The copy also keeps the current [favorite food](feeding.md#hunger-and-fatness-over-time), [favorite toy](autonomous-play.md#what-the-baby-wants) and the time the baby chose that toy when the original fields are readable. Existing browser choices take precedence over the prepared values. A toy time outside the original signed 32-bit range stays together with its choice in browser storage. The lists of likes and dislikes stay intact.
 
-A live house or Clothes Closet with a supported wardrobe also transfers the [outfit](clothing.md#taking-an-outfit-with-a-saved-baby) and the last diaper and socks. Other pages and unsupported outfits keep the original clothing records. The browser keeps clothes in a separate setting so a room with fewer garments can still use the same care record.
+A live house or Clothes Closet with a supported wardrobe also transfers the [outfit](clothing.md#taking-an-outfit-with-a-saved-baby) and the last diaper and socks. A complete bubble suit can travel in the file. On loading the baby the suit comes off and a clean White Diaper takes its place. Other pages and unsupported outfits keep the original clothing records. The browser keeps clothes in a separate setting so a room with fewer garments can still use the same care record.
 
 Use **Back Up** to keep room settings, the baby's clothes, diaper status, illness and favorites, photos and books with the baby. To rename a separate local file, use [the renaming form](poses-and-saves.md#open-the-nursery-with-a-saved-babys-identity).
 

@@ -43,6 +43,15 @@ class GarmentTests(unittest.TestCase):
         garments["Missing"] = garments["Plaid Shirt"]
         self.assertEqual(wardrobe_catalog(self.root, garments), {"Plaid Shirt": {"kind": 6, "art": "Clot_Shirt"}})
 
+    def test_only_the_baths_own_module_can_supply_each_bubble_suit_kind(self):
+        write_garment(self.root, "Left Bubble Hip Pants", "Clot_Left", "Bubble1", **TAIL)
+        write_garment(self.root, "Right Bubble Hip Pants", "Clot_Right", "Bubble2", **TAIL)
+        write_garment(self.root, "Other", "Clot_Alternate", "Bubble3", **TAIL)
+        garments = read_garments(self.root)
+        self.assertEqual(len(garments), 3)
+        self.assertEqual(wardrobe_catalog(self.root, garments),
+                         {"Left Bubble Hip Pants": {"kind": 18, "art": "Clot_Left"}})
+
     def test_a_flat_description_gives_its_kind_and_rows(self):
         # FlatClothingInfo::Parse (VA 0x43d40b) changes the colors 0, 255, 8 and 9 of a ball and of its outline.
         self.assertEqual(self.garment("Shirt", ("4, 0, 255, 1, 0, -2, 3, 0", "5 8 9 0 -2 0 0 -1"),

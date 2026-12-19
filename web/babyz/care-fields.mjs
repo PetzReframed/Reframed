@@ -230,9 +230,7 @@ export function nativeWardrobe(original, spotLists, offsets, garments) {
   const [slots, names] = offsets.split(",").map(Number), end = checkedBody(original), size = 196;
   if (!Number.isInteger(slots) || !Number.isInteger(names) || slots < BRAINS + 4 * BRAIN_COUNT ||
       slots + 21 * size > spotLists - 25 || names < spotLists + 65 || names + 256 > end) return null;
-  // Do not rewrite a wardrobe with reserved or bubble suit slots in use.
-  if (original.subarray(slots, slots + size).some(Boolean) ||
-      original.subarray(slots + 18 * size, slots + 21 * size).some(Boolean)) return null;
+  if (original.subarray(slots, slots + size).some(Boolean)) return null; // Slot zero is reserved.
   const module = name => `\\Resource\\Clothes\\${name}.clo`;
   const description = art => `\\Art\\Sprites\\Toyz\\${art}\\${art}.clz`;
   const modules = new Map(Object.keys(garments).map(name => [module(name), name]));
@@ -241,16 +239,21 @@ export function nativeWardrobe(original, spotLists, offsets, garments) {
     return stop < 0 ? null : String.fromCharCode(...field.subarray(0, stop));
   };
   const matches = (name, kind) => name === "" || (Object.hasOwn(garments, name) && garments[name].kind === kind);
-  function valid(state) {
-    if (!matches(state.diaper, 1) || !matches(state.socks, 7)) return false;
+  function checked(state) {
+    if (!matches(state.diaper, 1) || !matches(state.socks, 7)) return null;
     const wardrobe = createWardrobe({garments, worn: []}, 0);
     // A jumper can displace other pieces during dressing. Reject incompatible sets instead of losing a piece.
-    return wardrobe.wear(state) && wardrobe.state().worn.length === state.worn.length;
+    if (!wardrobe.wear(state) || wardrobe.state().worn.length !== state.worn.length) return null;
+    // The bath replaces lower clothes with all three installed pieces. A partial suit is not transferable.
+    if (wardrobe.suited() && (wardrobe.diapered() || state.worn.filter(name => garments[name].kind >= 18).length !== 3)) {
+      return null;
+    }
+    return wardrobe;
   }
   function read(bytes) {
     const state = {worn: [], diaper: text(bytes, names, 128), socks: text(bytes, names + 128, 128)};
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    for (let kind = 1; kind <= 17; kind++) {
+    for (let kind = 1; kind <= 20; kind++) {
       const at = slots + kind * size;
       if (!bytes.subarray(at, at + size).some(Boolean)) continue;
       const name = modules.get(text(bytes, at + 4, 64));
@@ -258,16 +261,24 @@ export function nativeWardrobe(original, spotLists, offsets, garments) {
           text(bytes, at + 68, 128) !== description(garments[name].art)) return null;
       state.worn.push(name);
     }
-    return valid(state) ? state : null;
+    return checked(state) ? state : null;
   }
   const before = read(original);
   if (!before) return null;
+  // InitBabySprite (0x585d1b) removes the suit on load. Match the live drawing for the next download,
+  // leaving the browser setting alone until someone changes the clothes.
+  function afterLoad(state) {
+    const wardrobe = checked(state ?? before);
+    if (!wardrobe?.suited()) return state;
+    wardrobe.need();
+    return wardrobe.diapered() ? wardrobe.state() : null;
+  }
   function dress(save, state) {
-    if (!valid(state)) return null;
+    if (!checked(state)) return null;
     const copy = save.slice();
     // The prepared catalog contains only ASCII paths that fit, including their terminating NUL.
     const write = (at, value) => copy.set(new TextEncoder().encode(value + "\0"), at);
-    for (let kind = 1; kind <= 17; kind++) {
+    for (let kind = 1; kind <= 20; kind++) {
       const sameKind = name => garments[name].kind === kind;
       const name = state.worn.find(sameKind);
       if (name === before.worn.find(sameKind)) continue;
@@ -283,5 +294,5 @@ export function nativeWardrobe(original, spotLists, offsets, garments) {
     if (state.socks !== before.socks) write(names + 128, state.socks);
     return finishCopy(copy, end);
   }
-  return {read, dress};
+  return {read, afterLoad, dress};
 }

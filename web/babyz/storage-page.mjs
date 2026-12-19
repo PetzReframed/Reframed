@@ -442,6 +442,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // Without a readable state the baby wears what the page was prepared with.
     }
   }
+  if (wardrobe) clothes = wardrobe.afterLoad(clothes);
   doc.addEventListener("babyz-clothes", event => {
     if (!baby) return;
     clothes = event.detail;

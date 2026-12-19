@@ -50,7 +50,7 @@ The send dialog checks for a dependent and refuses to send the only adopted baby
 
 ## Clothing in a downloaded copy
 
-The [transfer](clothing.md#taking-an-outfit-with-a-saved-baby) can change slots 1 through 17 of the first baby's garment records. The kind occupies the first four bytes, the module path the next 64 and the description path the last 128. An emptied slot becomes zero. A changed garment starts with a cleared slot. Unchanged slots keep their exact bytes. The two remembered names are separate, at the end of `careAndPreferences`. A new name overwrites only its bytes and terminating NUL. Both checksums follow the changed bytes.
+The [transfer](clothing.md#taking-an-outfit-with-a-saved-baby) can change slots 1 through 20 of the first baby's garment records. Slots 18 through 20 represent a [complete bubble suit](clothing.md#the-bath-and-the-bubble-suit). A partial suit or an occupied slot 0 leaves the wardrobe untouched. The kind occupies the first four bytes, the module path the next 64 and the description path the last 128. An emptied slot becomes zero. A changed garment starts with a cleared slot. Unchanged slots keep their exact bytes. The two remembered names are separate, at the end of `careAndPreferences`. A new name overwrites only its bytes and terminating NUL. Both checksums follow the changed bytes.
 
 [Restore](storage.md#restore) reconstructs the same records and names from the prepared catalog and compares every byte of the downloaded copy. It keeps the outfit in the browser's clothing setting and the original clothing bytes in the browser's care record. This keeps ZIP backups usable across rooms with different clothing selections.
 
