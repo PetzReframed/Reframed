@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {NATIVE_PLAYPEN_AREA_TABLES} from '../../web/petz/native-playpen-area-tables.js';
 import {switchLocalFiles} from '../../web/petz/browser-local-files-live.js';
+import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
+import {memoryIndexedDB} from './local-files-idb-model.mjs';
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
 import {prepareBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {createFileManagerFolders} from '../../web/shared/browser-file-manager-folders.js';
@@ -99,16 +101,23 @@ test('Returned Petz confirms deletion separately from the matching active file',
  const {name}=TEST_PETS.maleCat,file=name+'.pet',pet={name,file,kind:'cat',size:50},returned=[pet];
  const owner={snapshot:async()=>({pets:[pet],returned,failed:[],folders:[],mounted:[]}),
   async pets(action,request){
+   if(action==='read')return {ok:true,bytes:new Uint8Array(pet.size)};
+   if(action==='restoreReturned'){
+    assert.deepEqual(request,{file,bytes:new Uint8Array(pet.size)});
+    returned.push(pet);return {ok:true};
+   }
    assert.equal(action,'remove');assert.deepEqual(request,{file,returned:true});
    returned.pop();return {ok:true,name:file};
   }};
- const panel=createBrowserLocalFilesPanel({container,pets:{deletion:{}},game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
+ const panel=createBrowserLocalFilesPanel({container,bin:createRecycleBin('files',memoryIndexedDB()),pets:{deletion:{}},game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
  await panel.open();
  view.folder('returned').click();view.row(file).click();view.button('Delete').click();
  assert.match(view.question().text,/returned copy/);
  view.question().buttons[1].click();assert.equal(returned.length,1);
  view.button('Delete').click();view.question().buttons[0].click();await localFilesIdle(view);
  assert.equal(returned.length,0);assert.deepEqual(view.names(),[]);
+ view.folder('recycle').click();view.row(file).click();view.row(file).fire('keydown',{key:'Enter'});await localFilesIdle(view);
+ assert.deepEqual(returned,[pet]);assert.deepEqual(view.names(),[]);
  view.folder('petz').click();assert.ok(view.row(file));
  panel.close();
 });

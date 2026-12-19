@@ -6,10 +6,20 @@ const swatches=['FFFFFF','C0C0C0','808080','202020','000000','9A502A','FF4040','
  'FFDD33','87D941','189650','19C9BC','62C4FF','2466CA','7840BF','E654AA'];
 const hexOf=rgb=>'#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
 
+// The toy keeps its current color until the player confirms the choice.
+export function openToyPaintColorPicker(container,initialRgb,classicRgb,done,t){
+ const background=hexOf(initialRgb);
+ let accepted=null;
+ return openCaseTextColorPicker(container,{
+  value:{background},set:draft=>{accepted=caseTextRgb(draft.background);},
+ },t,{container,defaultColor:background,classicRgb,closed:()=>done(accepted)});
+}
+
 export function openCaseTextColorPicker(opener,setting,t,singleBackground=null){
  const doc=opener.ownerDocument;
  const el=(tag,text)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
- const dialog=el('dialog'),title=t('caseText.color.title');
+ const classicRgb=singleBackground?.classicRgb;
+ const dialog=el('dialog'),title=t(classicRgb?'toyPaint.title':'caseText.color.title');
  dialog.className='case-color-dialog';dialog.setAttribute('aria-label',title);
  const button=(name,fn)=>{const b=el('button',name);b.type='button';b.addEventListener('click',fn);return b;};
  const fields=el('div'),controls=el('div'),visual=el('div'),wheel=el('div'),marker=el('span'),palette=el('div');
@@ -25,6 +35,15 @@ export function openCaseTextColorPicker(opener,setting,t,singleBackground=null){
  });
  if(singleBackground)preview.style.height='26px';
  else preview.append(toolbar,el('span',t('caseText.color.preview')));
+ let sample=preview,classic,selectedCode,classicCode;
+ if(classicRgb){
+  sample=el('div');sample.className='case-color-comparison';
+  classic=el('div');classic.className='case-color-preview';classic.style.height='26px';
+  selectedCode=el('code');classicCode=el('code');
+  for(const [key,chip,code]of[['toyPaint.selected',preview,selectedCode],['toyPaint.classic',classic,classicCode]]){
+   const column=el('div');column.append(el('span',t(key)),chip,code);sample.append(column);
+  }
+ }
  const draft=setting.value,parts=el('div');
  parts.className='case-color-parts';parts.setAttribute('role','group');parts.setAttribute('aria-label',title);
  const theme=()=>caseControlColors(caseButtonOverrides(draft),{fill:[11,96,158],glyph:[255,255,255],edge:[88,194,243]});
@@ -67,6 +86,11 @@ export function openCaseTextColorPicker(opener,setting,t,singleBackground=null){
   preview.style.color=hexOf(colors.glyph);
   preview.style.backgroundColor=hexOf(colors.fill);
   preview.style.setProperty('--case-divider',hexOf(colors.edge));
+  if(classicRgb){
+   selectedCode.textContent=color;
+   const closest=hexOf(classicRgb(rgb));
+   classicCode.textContent=closest;classic.style.backgroundColor=closest;
+  }
   for(const {ctx,glyph,index} of icons){
    ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
    ctx.fillStyle=preview.style.color;
@@ -93,31 +117,41 @@ export function openCaseTextColorPicker(opener,setting,t,singleBackground=null){
   const rect=wheel.getBoundingClientRect(),x=2*(event.clientX-rect.left)/rect.width-1,y=2*(event.clientY-rect.top)/rect.height-1;
   setHsv({...hsv,h:(Math.atan2(x,-y)*180/Math.PI+360)%360,s:Math.min(1,Math.hypot(x,y))});
  };
- wheel.addEventListener('pointerdown',event=>{if(event.button!==0||!event.isPrimary)return;wheel.setPointerCapture(event.pointerId);pick(event);});
+ wheel.addEventListener('pointerdown',event=>{
+  if(event.button!==0||!event.isPrimary)return;
+  // A short tap can end on the page before the worker requests capture.
+  try{wheel.setPointerCapture(event.pointerId);}
+  catch(error){if(error.name!=='NotFoundError'&&error.name!=='InvalidStateError')throw error;}
+  pick(event);
+ });
  wheel.addEventListener('pointermove',event=>{if(wheel.hasPointerCapture(event.pointerId))pick(event);});
  for(const code of swatches){
   const b=button('',()=>setRgb(caseTextRgb('#'+code)));b.style.backgroundColor='#'+code;b.setAttribute('aria-label','#'+code);b.title='#'+code;palette.append(b);
  }
  const form=el('form'),actions=el('div'),error=el('div');error.setAttribute('role','alert');
- const reset=button(t('caseText.color.default'),()=>{draft[active]=singleBackground?.defaultColor??null;selectColor();});
+ const reset=button(t(classicRgb?'toyPaint.reset':'caseText.color.default'),()=>{draft[active]=singleBackground?.defaultColor??null;selectColor();});
  const cancel=button(t('localFiles.action.cancel'),()=>dialog.close()),ok=el('button',t('caseText.color.ok'));
- const note=el('p',t('caseText.color.help'));note.hidden=true;
+ const note=el('p',t(classicRgb?'toyPaint.help':'caseText.color.help'));note.hidden=true;
  const help=button(t('dialog.help'),()=>{note.hidden=!note.hidden;help.setAttribute('aria-expanded',String(!note.hidden));});
  help.setAttribute('aria-expanded','false');
  ok.type='submit';ok.className='nd-default';actions.className='case-color-actions';actions.append(reset,ok,cancel,help);
  for(const input of [...rgbInputs,...hsvInputs,hex])input.required=true;
- form.addEventListener('submit',async event=>{
-  event.preventDefault();if(ok.disabled)return;ok.disabled=true;
+ async function save(){
   try{await setting.set(draft);dialog.close();}
-  catch{error.textContent=t('caseText.color.saveError');ok.disabled=false;}
+  catch{error.textContent=t(classicRgb?'toyPaint.error':'caseText.color.saveError');ok.disabled=false;}
+ }
+ // Worker event callbacks cross the page bridge synchronously.
+ form.addEventListener('submit',event=>{
+  event.preventDefault();if(ok.disabled)return;ok.disabled=true;void save();
  });
- visual.append(wheel,palette,preview);controls.append(visual,fields);
+ visual.append(wheel,palette,sample);controls.append(visual,fields);
  if(!singleBackground)form.append(parts);
  form.append(controls,error,note,actions);
  dialog.append(form);
- classicFlowDialog(dialog,{title,closeLabel:t('dialog.closeWindow'),width:372,onClose:()=>form.requestSubmit(),
+ classicFlowDialog(dialog,{title,closeLabel:t('dialog.closeWindow'),width:372,onClose:classicRgb?()=>dialog.close():()=>form.requestSubmit(),
   buttons:[...parts.children,reset,ok,cancel,help],edits:[hex,...rgbInputs,...hsvInputs]});
  dialog.addEventListener('keydown',event=>event.stopPropagation());
- dialog.addEventListener('close',()=>{dialog.remove();if(opener.isConnected)opener.focus();},{once:true});
+ dialog.addEventListener('close',()=>{dialog.remove();if(singleBackground?.closed)singleBackground.closed();else if(opener.isConnected)opener.focus();},{once:true});
  (singleBackground?.container??opener.parentElement).append(dialog);update();dialog.showModal();hex.focus();hex.select();
+ return dialog;
 }

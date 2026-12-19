@@ -1,6 +1,7 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeActorStorage} from './native-actor-storage.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
+import {NATIVE_CASE_DEFAULT_TOYS} from './native-case-options.js';
 import {isNativeCaseTable} from './native-case-construction.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
 import {createNativeOptionWriting} from './native-option-writing.js';
@@ -21,18 +22,26 @@ const nil=value=>value===null||value===0||value===undefined;
 // The native Case always puts starter toys back at load. Record explicit locks
 // separately, one bit per catalog ID below 15000. The 1875 bytes fit one native
 // option and commit with the Case inventory in the same world checkpoint.
-const LOCKS='Case Toy Locks',BYTES=15000/8;
+const LOCKS='Case Toy Locks',KEEP_DEFAULTS='Keep Default Toyz Unlocked',BYTES=15000/8;
 const byName=new Intl.Collator('en',{sensitivity:'base',numeric:true});
 const toyName=row=>nativeAnsiDisplay(text(row.field102)||text(row.field202).split('\\').pop().replace(/\.toy$/i,''));
 export function createBrowserCheatInventory(world){
- let owner,locked;
+ let owner,locked,starters,keepDefaults;
+ function unlockStarters(){
+  for(const row of toys())if(starters.has(key(row.field202)))locked.delete(row.field0);
+ }
  function locks(){
   if(nil(world.global6658d0))return null;
   if(owner!==world.global6658d0){
-   const bytes=new Uint8Array(BYTES);
-   createNativeOptionStorage(world).read(world.global6658d0,LOCKS,bytes,BYTES,3,1);
+   const storage=createNativeOptionStorage(world),bytes=new Uint8Array(BYTES),keep=Uint8Array.of(1);
+   storage.read(world.global6658d0,LOCKS,bytes,BYTES,3,1);
+   storage.read(world.global6658d0,KEEP_DEFAULTS,keep,1,3,1);
+   keepDefaults=!!keep[0];
+   starters=new Set((NATIVE_CASE_DEFAULT_TOYS[world.getShlGlobals().field278]??[]).map(path=>path.toLowerCase()));
    locked=new Set();
    for(let i=0;i<BYTES;i++)if(bytes[i])for(let j=0;j<8;j++)if(bytes[i]&(1<<j))locked.add(i*8+j);
+   // An older save can have starter locks but no preference. Apply the default before the first Case draw.
+   if(keepDefaults&&locked.size)unlockStarters();
    owner=world.global6658d0;
   }
   return locked;
@@ -58,28 +67,40 @@ export function createBrowserCheatInventory(world){
   const existing=ready?known(actor):new Set(),blocked=ready?locks():null;
   const items=(ready?toys():[]).map(row=>{
    const id=key(row.field202);
-   return{id,name:toyName(row),unlocked:existing.has(id)&&!blocked.has(row.field0),off:!!world.nativeContentSwitch?.pathOff(row.field202)};
+   return{id,name:toyName(row),starter:starters.has(id),unlocked:existing.has(id)&&!blocked.has(row.field0),off:!!world.nativeContentSwitch?.pathOff(row.field202)};
   }).sort((a,b)=>byName.compare(a.name,b.name));
-  return{ready,...(!ready?browserCheatSaid('reason','cheats.refusal.caseNotReady'):{}),items,
+  return{ready,keepDefaults:ready&&keepDefaults,...(!ready?browserCheatSaid('reason','cheats.refusal.caseNotReady'):{}),items,
    toys:{available:items.filter(item=>item.unlocked&&!item.off).length,total:items.length}};
  }
  function apply(request){
-  const single=request?.action==='set-toy-lock';
-  if(!single&&request?.action!=='unlock-toys')throw Error('Unknown inventory cheat action.');
+  const single=request?.action==='set-toy-lock',locking=single?request.locked:request?.action==='lock-toys';
+  const defaults=request?.action==='set-default-toys'&&typeof request.enabled==='boolean';
+  if(!single&&!locking&&!defaults&&request?.action!=='unlock-toys')throw Error('Unknown inventory cheat action.');
   const actor=caseActor(),blocked=locks();
   if(!actor||!blocked||!Number.isInteger(world.global66a34c))throw new BrowserCheatRefusal('cheats.refusal.caseNotReady');
+  if(defaults){
+   if(keepDefaults!==request.enabled){
+    keepDefaults=request.enabled;
+    if(keepDefaults)unlockStarters();
+    saveLocks();
+    createNativeOptionWriting(world).write(owner,KEEP_DEFAULTS,Uint8Array.of(keepDefaults),1,3);
+    world.nativeCaseSearch?.invalidate?.();
+   }
+   return{...snapshot(),...browserCheatSaid('message',keepDefaults?'cheats.result.defaultsOn':'cheats.result.defaultsOff')};
+  }
   const list=toys(),selected=single?list.find(row=>key(row.field202)===request.toyId):null;
   if(single&&(!selected||typeof request.locked!=='boolean'||world.nativeContentSwitch?.pathOff(selected.field202)))throw new BrowserCheatRefusal('cheats.refusal.toyChanged');
+  if(single&&locking&&keepDefaults&&starters.has(request.toyId))throw new BrowserCheatRefusal('cheats.refusal.defaultToy');
   const existing=known(actor),api=createNativeCaseHostAdd(world);
   let added=0,changed=false;
-  if(single&&request.locked){
-   if(existing.has(request.toyId)&&!blocked.has(selected.field0)){
-    blocked.add(selected.field0);
-    changed=true;
-   }
-  }else for(const row of single?[selected]:list){
+  for(const row of single?[selected]:list){
    if(world.nativeContentSwitch?.pathOff(row.field202))continue;
-   const missing=!existing.has(key(row.field202));
+   const id=key(row.field202),missing=!existing.has(id);
+   if(locking){
+    if(keepDefaults&&starters.has(id))continue;
+    if(!missing&&!blocked.has(row.field0)){blocked.add(row.field0);changed=true;}
+    continue;
+   }
    if(missing)api.addLoadInfo(actor,row);
    const unlocked=blocked.delete(row.field0);
    if(unlocked)changed=true;
@@ -88,6 +109,7 @@ export function createBrowserCheatInventory(world){
   if(changed)saveLocks();
   if(changed||added)world.nativeCaseSearch?.invalidate?.();
   if(single)return{...snapshot(),...browserCheatSaid('message',request.locked?'cheats.result.toyLocked':'cheats.result.toyUnlocked',{name:toyName(selected)})};
+  if(locking)return{...snapshot(),...browserCheatSaid('message',keepDefaults?'cheats.result.extrasLocked':'cheats.result.toysLocked')};
   return{...snapshot(),...(added?browserCheatSaid('message','cheats.result.toysAdded',{count:added}):browserCheatSaid('message','cheats.result.toysUnlocked'))};
  }
  return Object.freeze({snapshot,apply});

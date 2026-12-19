@@ -203,7 +203,7 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  }
  return{list,records,read,loadFiles,breedInventory,handles,backupEntry,put:guardedPut,
   ...(protectBreedOwners?{incomingBreedInventory,preflightBreedRestore}:{}),
-  rename:entry=>withBreedKey(entry.key,()=>rename(entry)),remove:key=>withBreedKey(key,()=>remove(key)),
+  rename:entry=>withBreedKey(entry.key,()=>rename(entry)),remove:(key,expectedId)=>withBreedKey(key,()=>remove(key,expectedId)),
   fits,restoreFiles:guardedRestore,convert,close,limits,get path(){return core.path;}};
 }
 export async function readBrowserLocalBreedInventory({indexedDB=globalThis.indexedDB}={}){

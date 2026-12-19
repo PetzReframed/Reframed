@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
+import {memoryIndexedDB} from './local-files-idb-model.mjs';
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
 import {LOCAL_FILE_FOLDERS} from '../../web/petz/browser-local-files-types.js';
 import {createFileManagerFolders} from '../../web/shared/browser-file-manager-folders.js';
@@ -12,7 +14,7 @@ function fixture(editor,storage=null){
  const {add}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container),errors=[];
  const game={pets:[],failed:[],folders:[],mounted:[]},rows=[];
  const panel=createBrowserLocalFilesPanel({
-  container,editor,storage,onError:error=>errors.push(error),
+  container,bin:createRecycleBin('files',memoryIndexedDB()),editor:editor&&{read:async entry=>entry,...editor},storage,onError:error=>errors.push(error),
   game:()=>({snapshot:async()=>game}),openStore:async()=>({list:async()=>rows,close(){}}),
  });
  return {panel,view,errors,game,rows};
@@ -34,10 +36,10 @@ test('File Manager exposes the Editor folder only with a desktop editor',async()
 });
 
 test('Editor files open by toolbar, context menu, Enter or double click, and only drafts can be deleted',async()=>{
- const opened=[],removed=[];
+ const opened=[],removed=[],saved=[];
  let entries=[draft,installed],received;
  const {panel,view,game,rows}=fixture({
-  allowed:()=>true,list:async input=>{received=input;return entries;},
+  save:async entry=>{saved.push(entry);entries.push(entry);},allowed:()=>true,list:async input=>{received=input;return entries;},
   open:async entry=>opened.push(entry),remove:async entry=>{removed.push(entry);entries=entries.filter(other=>other!==entry);},
  });
  await panel.open();
@@ -71,6 +73,15 @@ test('Editor files open by toolbar, context menu, Enter or double click, and onl
  assert.deepEqual(removed,[draft]);assert.deepEqual(view.names(),[installed.name]);
  assert.equal(view.cells(installed.name).status,'Installed (Reframed)');
  assert.equal(view.cells(installed.name).size,'');
+ view.folder('recycle').click();
+ assert.deepEqual(view.names(),[draft.name]);
+ assert.equal(view.button('Restore').disabled,true);
+ view.row(draft.name).click();
+ assert.equal(view.button('Delete').disabled,true);
+ assert.equal(view.button('Upload...').disabled,true);
+ view.button('Restore').click();await localFilesIdle(view);
+ assert.deepEqual(saved,[draft]);
+ assert.deepEqual(view.names(),[]);
  view.folder('petz').click();
  assert.equal(view.button('Upload...').disabled,false);
  assert.equal(view.button('Upload Folder...').disabled,false);

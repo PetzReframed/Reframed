@@ -115,8 +115,8 @@ def open_toy_case(page):
 
 
 def unlock_supported_toys(panel, **click):
-    """Press Unlock Supported Toys on an open Toy Case panel."""
-    panel.get_by_role('button', name='Unlock Supported Toys', exact=True).click(**click)
+    """Press Unlock All on an open Toy Case panel."""
+    panel.get_by_role('button', name='Unlock All', exact=True).click(**click)
 
 
 def open_pet_manager(page):

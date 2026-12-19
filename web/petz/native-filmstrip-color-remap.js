@@ -1,13 +1,17 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeSpriteLoading} from './native-sprite-loading.js';
+import {isCustomToyColor,toyPaintRamp} from './toy-paint-color.js';
 
-// Colored coal keeps private sprite pixels while retaining its cache reference.
-const privateStrips=new WeakMap();
+// Each recolored toy keeps its own sprite pixels while retaining its cache reference.
+// For RGB paint, mark just the accepted RLE literals by byte offset. Zero leaves
+// the original palette entry intact, including sack pixels that share coal indices.
+const privateStrips=new WeakMap(),tints=new WeakMap();
+export const nativeToySpriteTint=source=>tints.get(source);
 export function releaseNativeFilmstripColorRemap(world,film){
  const shared=film.field148,original=shared&&privateStrips.get(shared);if(!original)return;
  const h=nativeRuntimeMemoryFor(shared),sprites=createNativeSpriteLoading(world);
- for(let i=0;i<shared.field88;i++){const sprite=h.readPointer(shared.field84,i*4);sprites.destroy(sprite);world.freeNativePetConstruction(sprite);}
+ for(let i=0;i<shared.field88;i++){const sprite=h.readPointer(shared.field84,i*4);tints.delete(sprite.field8);sprites.destroy(sprite);world.freeNativePetConstruction(sprite);}
  world.freeNativePetConstruction(shared.field84);world.freeNativePetConstruction(shared);privateStrips.delete(shared);film.field148=original;
 }
 
@@ -18,7 +22,7 @@ export function createNativeFilmstripColorRemap(world){
  const call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...args);if(r?.then)fail('synchronous '+n);return r;};
  function bytes(x){const h=nativeRuntimeMemoryFor(x);if(!h)fail('actual native byte storage');return h.bytes(x);}
  function copy(to,from,n){const a=bytes(to),b=bytes(from),ad=new DataView(a.buffer,a.byteOffset,a.length),bd=new DataView(b.buffer,b.byteOffset,b.length);let i=0;for(;i+4<=n;i+=4)ad.setUint32(i,bd.getUint32(i,true),true);for(;i<n;i++){if(i>=a.length||i>=b.length)fail('reached copy byte');a[i]=b[i];}}
- function sprite(s,source,destination,count,acceptPixel=null){
+ function sprite(s,source,destination,count,acceptPixel=null,ramp=null){
   const h=nativeRuntimeMemoryFor(s);if(!h)fail('heap-backed XSprite');const scratch=call('getNativeSpriteColorRemapStackBytes',24);if(!(scratch instanceof Uint8Array)||scratch.length!==24)fail('24 automatic bytes');const raw=h.registerStackStorage(scratch),v=createNativeHeapRecordViews(h,raw);v.pointers.add(8);const r=v.record(0,24,{bytes:[4,16]});r.field8=s;
   try{
    if(s.field0===8){
@@ -26,6 +30,7 @@ export function createNativeFilmstripColorRemap(world){
     if(!nil(from)){n=s.field4>>>0;to=s.field8;}
     else{to=call('allocateNativePetConstruction',s.field4);if(nil(to))fail('non-returning native allocation failure');n=s.field4>>>0;from=s.field8;s.field24=to;}
     r.fieldc=0;copy(to,from,n);
+    const shades=ramp?new Uint8Array(n):null;
     if((s.field1c>>>0)>0){r.field0=0;do{
      const rows=bytes(s.field18),rd=new DataView(rows.buffer,rows.byteOffset,rows.length),offset=r.field0;
      if(rd.getInt32(offset+20,true)===1){
@@ -33,17 +38,26 @@ export function createNativeFilmstripColorRemap(world){
       while(cursor<start+length){
        if(cursor>=data.length)fail('reached RLE header');const header=data[cursor++];r.field4=(header&127)||128;
        if(header&128)pixelOffset+=r.field4;
-       else for(let remaining=r.field4;remaining>0;remaining--){if(cursor>=data.length)fail('reached RLE literal');const pixel=data[cursor],at=pixelOffset++;r.field10=pixel;data[cursor++]=pixel>=source&&pixel<((source+count)|0)&&(!acceptPixel||acceptPixel(s,r.fieldc,at%width,Math.floor(at/width),pixel))?(pixel+destination-source)&255:pixel;}
+       else for(let remaining=r.field4;remaining>0;remaining--){
+        if(cursor>=data.length)fail('reached RLE literal');
+        const pixel=data[cursor],at=pixelOffset++;r.field10=pixel;
+        if(pixel>=source&&pixel<((source+count)|0)&&(!acceptPixel||acceptPixel(s,r.fieldc,at%width,Math.floor(at/width),pixel))){
+         if(shades)shades[cursor]=pixel-source+1;
+         else data[cursor]=(pixel+destination-source)&255;
+        }
+        cursor++;
+       }
       }
      }
      const next=(r.fieldc+1)|0,nextOffset=(r.field0+24)|0,liveCount=s.field1c>>>0;r.fieldc=next;r.field0=nextOffset;if((next>>>0)>=liveCount)break;
     }while(true);}
+    if(shades)tints.set(s.field8,{shades,ramp});else tints.delete(s.field8);
    }
    h.releaseStackStorage(raw);
   }catch(e){if(Number.isInteger(e?.nativeCode))h.releaseStackStorage(raw);throw e;}
  }
- function remap(film,source,destination,count,acceptPixel=null){if(film.fieldc!==1)return;const shared=film.field148;if(!(shared.field88>>>0))return;let i=0;do{const array=shared.field84,h=nativeRuntimeMemoryFor(array),entry=h?h.readPointer(array,i*4):array[i];sprite(entry,source,destination,count,acceptPixel);i++;}while(i<(shared.field88>>>0));}
- function isolatedRemap(film,source,destination,count,acceptPixel=null){
+ function remap(film,source,destination,count,acceptPixel=null,ramp=null){if(film.fieldc!==1)return;const shared=film.field148;if(!(shared.field88>>>0))return;let i=0;do{const array=shared.field84,h=nativeRuntimeMemoryFor(array),entry=h?h.readPointer(array,i*4):array[i];sprite(entry,source,destination,count,acceptPixel,ramp);i++;}while(i<(shared.field88>>>0));}
+ function isolatedRemap(film,source,destination,count,acceptPixel=null,ramp=null){
   if(film.fieldc!==1||!film.field148.field88)return;
   if(!privateStrips.has(film.field148)){
    const original=film.field148,allocations=[],allocate=n=>{const raw=call('allocateNativePetConstruction',Math.max(n,1));if(nil(raw)){call('reportNativeSpriteAllocationFailure',n);fail('non-returning allocation failure');}allocations.push(raw);return raw;};
@@ -62,7 +76,16 @@ export function createNativeFilmstripColorRemap(world){
     privateStrips.set(shared,original);film.field148=shared;
    }catch(error){for(let i=allocations.length-1;i>=0;i--)call('freeNativePetConstruction',allocations[i]);throw error;}
   }
-  return remap(film,source,destination,count,acceptPixel);
+  return remap(film,source,destination,count,acceptPixel,ramp);
  }
- return{sprite,remap,isolatedRemap};
+ function toyColor(film,source,color,acceptPixel=null){
+  if(film?.fieldc!==1)return;
+  const ramp=isCustomToyColor(color)?toyPaintRamp(color):null,destination=ramp?source:10+color*10;
+  // Plain sprite arrays are already local. Leave an untouched cached film
+  // shared until the first choice that changes its appearance.
+  if(!nativeRuntimeMemoryFor(film.field148))return remap(film,source,destination,10,acceptPixel,ramp);
+  if(!ramp&&destination===source&&!privateStrips.has(film.field148))return;
+  return isolatedRemap(film,source,destination,10,acceptPixel,ramp);
+ }
+ return{sprite,remap,isolatedRemap,toyColor};
 }

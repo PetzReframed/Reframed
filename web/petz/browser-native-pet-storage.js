@@ -20,6 +20,13 @@ const headKey=(directory,name)=>directory==='Adopted Petz'?filename(name):direct
 function location(path){if(typeof path!=='string'||!path.toLowerCase().startsWith(ROOT.toLowerCase()))throw Error('Native pet move requires its bounded storage path.');const parts=path.slice(ROOT.length).split('\\'),directory=DIRECTORIES.find(d=>d.toLowerCase()===parts[0]?.toLowerCase());if(parts.length!==2||!directory||[...parts[1]].some(c=>c.charCodeAt(0)>255))throw Error('Native pet move requires its bounded storage path.');const name=browserStorageName(parts[1]);return{directory,name,key:headKey(directory,name)};}
 function record(row){const directory=row?.directory??'Adopted Petz';if(!row||!DIRECTORIES.includes(directory)||!Number.isSafeInteger(row.ordinal)||row.ordinal<1||headKey(directory,row.name)!==row.key||!hash(row.id))throw Error('Invalid native pet storage head.');return{ordinal:row.ordinal,key:row.key,directory,name:row.name,id:row.id,stat:timestamps(row.stat),path:ROOT+directory+'\\'+nativeName(row.name)};}
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+// Recycled pets use the same filename rules and checked payload as a backup.
+// A returned filename can have a numerical suffix absent from the pet's name.
+export async function browserReturnedPetEntry(name,bytes,stat){
+ const directory='Returned Petz',key=headKey(directory,name);
+ inspectPetAppearance(bytes);
+ return{key,directory,name,id:await digest(bytes),bytes,stat,path:ROOT+directory+'\\'+nativeName(name)};
+}
 const exactKeys=(value,keys)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join()===[...keys].sort().join();
 // Player backup (browser-player-backup.js): each pet is named by its path below
 // C:\Petz, one stored folder and one filename component, so no entry can leave

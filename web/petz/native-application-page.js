@@ -49,6 +49,7 @@ import {createBrowserRehoming} from './browser-rehoming.js';
 import {createBrowserRehomeSetting,createBrowserReportSetting,createBrowserOnlineOptions,PUBLIC_REHOME_ORIGIN} from '../shared/browser-online-options.js';
 import {createBrowserVaseSend} from './browser-vase-send.js';
 import {createBrowserModBoot} from './browser-mod-boot.js';
+import {resumeRecycleBin} from './browser-recycle-bin.js';
 import {createBrowserSavedData,BROWSER_SAVED_DATA_CONTROL} from './browser-saved-data.js';
 import {createBrowserGameStatus,createBrowserGameFrame,browserOptionsKept} from '../shared/browser-game-page.js';
 // User activation creates/resumes audio before asynchronous resource preload.
@@ -163,6 +164,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const LOCAL_FILES_REOPEN_KEY='petz-local-files.reopen';let localFilesReopen=null;try{const kept=tabStorage?.getItem(LOCAL_FILES_REOPEN_KEY)??null;tabStorage?.removeItem(LOCAL_FILES_REOPEN_KEY);if(typeof kept==='string'&&kept.length<=32768)localFilesReopen=JSON.parse(kept);}catch{}
  // Saved data (port addition, key notice.saved_data; browser-saved-data.js): once the game has begun, the next touch or key
  // asks the browser to keep the site's data, and a tab on an iPhone or iPad whose saves may be deleted is told once.
+ void resumeRecycleBin(view).catch(error=>recovered(error,'Recycle Bin'));
  const savedData=createBrowserSavedData({view,storage:optionStorage,capabilities:capabilityApi,t,area:viewport,hidden:availability.hidden(BROWSER_SAVED_DATA_CONTROL)});
  // Mods (port addition, PETZ_MODS_ENABLED; petz/interface/mods.md): what a start does about enabled packs (browser-mod-boot.js). The
  // installer is shared by the Mods window and the installed credits in Help > Licence.
@@ -461,6 +463,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const editorFiles=uiConfiguration.desktopBuild&&uiConfiguration.desktopAssetEditor?{
   allowed:()=>phase==='playing'&&!saving&&!importing&&browserPetEditorState(availability).allowed,
   list:async snapshot=>(await desktopEditor()).list(snapshot),
+  read:async entry=>(await desktopEditor()).read(entry),
+  save:async snapshot=>(await desktopEditor()).save(snapshot),
   remove:async entry=>(await desktopEditor()).remove(entry),
   async open(entry){
    const editor=await desktopEditor();

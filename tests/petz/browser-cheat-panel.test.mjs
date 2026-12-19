@@ -58,12 +58,40 @@ test('Toy Case keeps the chosen toy, changes the action and forgets a removed se
  f.api.dispose();
 });
 
-test('the toy unlock action respects hidden and disabled controls without requiring tab navigation',async()=>{
+test('default Toyz protection follows the saved setting and only disables Lock for starter toys',async()=>{
+ const f=fixture([]),items=[{id:'starter',name:'First',starter:true,unlocked:true},{id:'extra',name:'Second',starter:false,unlocked:true}];
+ const inventory={ready:true,keepDefaults:true,items,toys:{available:2,total:2}};
+ f.cheats.snapshot=async()=>({ready:true,inventory});
+ f.cheats.apply=async command=>{f.calls.push(command);inventory.keepDefaults=command.enabled;return f.cheats.snapshot();};
+ await f.api.open('cheat');
+ const box=f.input('Always keep default Toyz unlocked');
+ assert.equal(box.type,'checkbox');assert.equal(box.checked,true);
+ f.choose('Toy','extra');assert.equal(f.button('Lock').disabled,false);
+ f.choose('Toy','starter');assert.equal(f.button('Lock').disabled,true);
+ box.checked=false;box.fire('change');await settle();
+ assert.deepEqual(f.calls,[{action:'set-default-toys',enabled:false}]);
+ assert.equal(f.input('Toy').value,'starter');assert.equal(f.button('Lock').disabled,false);
+ f.cheats.apply=async()=>{throw Error('Busy');};
+ box.checked=true;box.fire('change');await settle();
+ assert.equal(box.checked,false);f.api.dispose();
+});
+
+test('deployments can hide or disable the default Toyz checkbox',async()=>{
  for(const policy of ['hidden','disabled']){
-  const f=fixture([],{[policy]:[key('unlock_toys')]});await f.api.open('cheat');
-  const unlock=f.button('Unlock Supported Toys');
-  if(policy==='hidden')assert.ok(!unlock);
-  else{assert.equal(unlock.disabled,true);unlock.fire('click');}
+  const f=fixture([],{[policy]:[key('unlock_toys.defaults')]});await f.api.open('cheat');
+  const box=f.input('Always keep default Toyz unlocked');
+  if(policy==='hidden')assert.equal(box,undefined);
+  else{assert.equal(box.disabled,true);box.fire('change');}
+  assert.deepEqual(f.calls,[]);f.api.dispose();
+ }
+});
+
+test('both bulk toy actions respect hidden and disabled controls without requiring tab navigation',async()=>{
+ for(const policy of ['hidden','disabled'])for(const [name,control] of [['Unlock All','unlock_toys'],['Lock All','unlock_toys.lock_all']]){
+  const f=fixture([],{[policy]:[key(control)]});await f.api.open('cheat');
+  const button=f.button(name);
+  if(policy==='hidden')assert.ok(!button);
+  else{assert.equal(button.disabled,true);button.fire('click');}
   assert.deepEqual(f.calls,[]);f.api.dispose();
  }
 });
@@ -80,7 +108,7 @@ test('Toy Case leaves room items, weather and time to Scene even after refreshin
 test('Toy Case opens directly without tabs or pet selectors',async()=>{
  const f=fixture([row('a',maleCat.name,false)]);await f.api.open('cheat');
  assert.deepEqual(f.legends(),['Toy Case']);assert.ok(!f.container.querySelectorAll('button').some(b=>b.getAttribute('role')==='tab'));
- assert.ok(!f.input('Pet')&&!f.input('Pet That Left'));assert.equal(f.button('Unlock Supported Toys').disabled,false);
+ assert.ok(!f.input('Pet')&&!f.input('Pet That Left'));assert.equal(f.button('Unlock All').disabled,false);
  for(const label of ['Neglect...','Restore','Heal Pet','Reset Neglect','Set Need','Set Age','Set Trait','Swap Sex','Retake Picture','Set Results','Save Pet Limit'])assert.ok(!f.button(label),label);
  f.api.dispose();
 });
@@ -88,9 +116,9 @@ test('Toy Case opens directly without tabs or pet selectors',async()=>{
 test('Pet Manager fills values from the selected pet and keeps other tools separate',async()=>{
  const f=fixture([row('a',maleCat.name,false),row('b',femaleCat.name,true)]);await f.api.open('pet-manager');
  assert.deepEqual(f.legends(),['Pet']);assert.ok(!f.container.querySelectorAll('button').some(b=>b.getAttribute('role')==='tab'));
- for(const label of ['Neglect...','Restore','Unlock Supported Toys','Save Pet Limit'])assert.ok(!f.button(label),label);
+ for(const label of ['Neglect...','Restore','Unlock All','Lock All','Save Pet Limit'])assert.ok(!f.button(label),label);
  for(const label of ['Set Need','Set Trait','Spay / Neuter','Award Certificate','Set Results'])assert.equal(f.button(label).disabled,true,label);
- // Pair and pregnancy controls belong to Tools > Breed.
+ // Breeding and pregnancy controls belong to Tools > Breed.
  for(const label of ['Love','Make pregnant','Finish Current Pregnancy','Stop Pregnancy','Speed Up Pregnancy'])assert.ok(!f.button(label),label);
  assert.ok(!f.input('Advance By'));assert.equal(f.input('Partner'),undefined);assert.equal(f.input('Litter size'),undefined);
  f.choose('Pet','a');assert.equal(f.input('Need Value (0–100)').value,'1');f.choose('Need','5');assert.equal(f.input('Need Value (0–100)').value,'6');
@@ -117,6 +145,54 @@ test('each pet action sends its exact request',async()=>{
  assert.deepEqual(f.calls,[{action:'set-need',petId:'a',need:3,value:0},{action:'set-trait',petId:'a',trait:0,value:77},{action:'spay',petId:'a'},{action:'award-certificate',petId:'a'},{action:'set-mini-game',petId:'a',game:1,wins:3,played:9}]);
  f.api.dispose();
 });
+const affinityRows=()=>[
+ row('a',maleCat.name,false,{affinities:[{id:'b',value:54,relationship:2,stage:0}]}),
+ row('b',femaleCat.name,true,{affinities:[{id:'a',value:19,relationship:0,stage:0}]})
+];
+test('Pet Manager shows the selected direction and sends both directions only when checked',async()=>{
+ const f=fixture(affinityRows());await f.api.open('pet-manager');
+ f.choose('Pet','a');
+ assert.deepEqual(f.input('Other Pet').children.map(o=>o.value),['','b']);
+ assert.equal(f.button('Set Affinity').disabled,true);assert.equal(f.button('Set Relationship').disabled,true);
+ f.choose('Other Pet','a');assert.equal(f.button('Set Affinity').disabled,true);assert.equal(f.button('Set Relationship').disabled,true);
+ f.choose('Other Pet','b');
+ assert.equal(f.input('Both Directions').type,'checkbox');assert.equal(f.input('Both Directions').checked,false);
+ assert.deepEqual(f.input('Relationship').children.map(o=>[o.value,o.textContent]),[['0','Enemy'],['1','Neutral'],['2','Buddy']]);
+ assert.equal(f.input('Affinity (0–100)').value,'54');assert.equal(f.input('Relationship').value,'2');
+ for(const value of ['','-1','1.5','101']){
+  f.type('Affinity (0–100)',value);assert.equal(f.button('Set Affinity').disabled,true);f.button('Set Affinity').fire('click');
+ }
+ f.type('Affinity (0–100)',100);f.button('Set Affinity').fire('click');await settle();
+ f.choose('Pet','b');assert.equal(f.input('Other Pet').value,'');f.choose('Other Pet','a');
+ assert.equal(f.input('Affinity (0–100)').value,'19');assert.equal(f.input('Relationship').value,'0');
+ f.choose('Relationship','1');const both=f.input('Both Directions');both.checked=true;both.fire('change');
+ f.button('Set Relationship').fire('click');await settle();
+ assert.deepEqual(f.calls,[{action:'set-affinity',petId:'a',partnerId:'b',value:100,mutual:false},{action:'set-relationship',petId:'b',partnerId:'a',value:1,mutual:true}]);
+ f.api.dispose();
+});
+
+test('Pet Manager clears the other pet when switching pets or when the other pet returns to the Case',async()=>{
+ const [a,b]=affinityRows(),c=row('c',maleDog.name,false,{species:'dog',affinities:[{id:'b',value:37,relationship:1,stage:0}]});
+ const f=fixture([a,b,c]);await f.api.open('pet-manager');
+ f.choose('Pet','a');f.choose('Other Pet','b');f.choose('Pet','c');assert.equal(f.input('Other Pet').value,'');
+ f.choose('Other Pet','b');assert.equal(f.button('Set Affinity').disabled,false);
+ f.cheats.snapshot=async()=>({ready:true,pets:[{...c,affinities:[]}],awayPets:[{...b,away:true}]});
+ f.button('Refresh').fire('click');await settle();
+ assert.equal(f.input('Pet').value,'c');assert.equal(f.input('Other Pet').value,'');
+ for(const label of ['Set Affinity','Set Relationship']){assert.equal(f.button(label).disabled,true);f.button(label).fire('click');}
+ await settle();assert.deepEqual(f.calls,[]);f.api.dispose();
+});
+
+test('Pet Manager applies hidden and disabled policies separately to affinity and relationship',async()=>{
+ for(const [control,label,other]of [['set_affinity','Set Affinity','Set Relationship'],['set_relationship','Set Relationship','Set Affinity']])for(const policy of ['hidden','disabled']){
+  const f=fixture(affinityRows(),{[policy]:[key(control)]});await f.api.open('pet-manager');
+  f.choose('Pet','a');f.choose('Other Pet','b');assert.equal(f.button(other).disabled,false);
+  if(policy==='hidden')assert.equal(f.button(label),undefined);
+  else{assert.equal(f.button(label).disabled,true);f.button(label).fire('click');await settle();}
+  assert.deepEqual(f.calls,[]);f.api.dispose();
+ }
+});
+
 test('Breed > Pregnancy targets a pet in the room without requiring a partner',async()=>{
  const f=fixture([row('a',maleCat.name,false),row('b',femaleCat.name,true,{pregnant:true,canFinishPregnancy:true,pregnancy:{elapsedSeconds:3600,dueSeconds:172800}})]);
  await openPregnancy(f);
@@ -202,7 +278,7 @@ test('translated Pet Manager and Breed controls preserve need indices, trait/gam
 for(const [kind,title]of [['cheat','cheats.title'],['pet-manager','petManager.title']])test(kind+' uses its service catalog for the title and panel',async()=>{
  const f=fixture([],{i18n:createBrowserI18n({messages:{[title]:'Page title','cheats.refresh':'Page refresh'}})});
  f.cheats.i18n=createBrowserI18n({messages:{[title]:'Service title','cheats.refresh':'Service refresh','dialog.closeWindow':'Service close'}});await f.api.open(kind);
- assert.equal(f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog').getAttribute('aria-label'),'Service title');assert.ok(f.button('Service refresh'));assert.equal(f.button('Page refresh'),undefined);assert.ok(kind==='cheat'?f.button('Unlock Supported Toys'):f.input('Pet'),'English fallback remains available');f.input('Service close').fire('click');assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+ assert.equal(f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog').getAttribute('aria-label'),'Service title');assert.ok(f.button('Service refresh'));assert.equal(f.button('Page refresh'),undefined);assert.ok(kind==='cheat'?f.button('Unlock All'):f.input('Pet'),'English fallback remains available');f.input('Service close').fire('click');assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });
 
 test('translated Pet Manager choices retain growth eligibility and exact payloads under policy',async()=>{

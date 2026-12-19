@@ -18,9 +18,9 @@ the Intro) do not have it, and Oddballz has no Tools menu: the bar shows it only
 | Row | Command | Opens |
 | --- | --- | --- |
 | Breed... | 61208 | The Breed window |
-| Pet Manager... | 61230 | Needs, growth, personality, health, pictures and records |
+| Pet Manager... | 61230 | Needs, growth, personality, relationships, health, pictures and records |
 | Toy Case... | 61202 | Lock or unlock toys in the Carrying Case |
-| Editor... | 61209 | The chooser of [the pet editor](pet-editor.md) |
+| Basic Petz Editor... | 61209 | The chooser of [the pet editor](pet-editor.md) |
 
 The menu is made in `web/shared/browser-application-menu-platform.js` (`BROWSER_BREED_COMMAND`,
 `BROWSER_PET_MANAGER_COMMAND`, `BROWSER_TOY_CASE_COMMAND`, `BROWSER_PET_EDITOR_COMMAND`). The page opens each window through the same request the Options windows use.
@@ -32,19 +32,40 @@ take effect immediately. The game keeps running. Use **File > Save Petz** to kee
 Pets in the Carrying Case can have their neglect reset without coming out. Use [File Manager](../../interface/local-files.md#file--file-manager)
 for **Neglect...** and **Move to Petz**.
 
+### Affinity and relationships
+
+Bring two pets out of the Case. Choose **Pet** and **Other Pet** to see how the first pet feels about the second.
+**Both Directions** applies the next change to both pets. The list omits pets with a shared litter identity
+until the game assigns each sibling its own identifier.
+
+- **Set Affinity** sets the 0 to 100 score the personality system reads. The neutral score is 50.
+  The game averages learned values for the other pet's identity and sprite type. Pet Manager shifts
+  those values together within their bounds, using the ordinary learning category for a new entry.
+- **Set Relationship** writes Enemy, Neutral or Buddy through the [social pair writer](../../../web/petz/native-personality-pair-writing.js).
+  It clears the active temporary stage for the selected direction. It leaves the numeric score alone.
+  See [Affinity Goals](../pets/affinity.md) for how these relationships affect social behaviour.
+
+The ordinary pet save includes both records. The game can still change them through play.
+
 ## Toy Case
 
 Choose **Tools > Toy Case...** and select a toy. The list shows its name and
 whether it is locked, unlocked or off in File Manager. **Lock** removes it
 from the Case shelves and search results. It leaves copies already in a
-room alone. **Unlock** offers it again. **Unlock Supported Toys** clears
-the locks on enabled toys and adds any missing ones to the Case.
+room alone. **Unlock** offers it again. **Unlock All** adds missing toys and
+clears locks. **Lock All** hides every toy that can be locked.
+Both buttons leave toys turned off in File Manager alone.
 **Refresh** keeps the selection if the toy is still present.
 
-The game always supplies its starter toys at startup. To remember locks on
-those toys too, [the inventory](../../../web/petz/browser-cheat-inventory.js)
-stores one bit per toy ID in the **Case Toy Locks** option. The 1,875 bytes fit
-a single native option in the same checkpoint as the Case list. The
+**Always keep default Toyz unlocked** starts checked, including in saves without
+a stored preference. The game uses the [starter list](../../../web/petz/native-case-options.js)
+for Catz, Dogz or both. While checked, **Lock** is unavailable for starter toys and
+**Lock All** skips them. Clear the box to lock starter toys too. Checking it
+again unlocks them immediately. File Manager can still turn them off.
+
+[The inventory](../../../web/petz/browser-cheat-inventory.js) saves the checkbox
+in **Keep Default Toyz Unlocked** and one bit per toy ID in **Case Toy Locks**.
+Both options share the Case list's checkpoint. The
 [Case search](../../../web/petz/browser-case-search.js) filters the same rows for
 drawing, scrolling and pickup, even when the search button is hidden. The
 original Case list retains its ordering, thumbnail references and live toy IDs.
@@ -319,7 +340,7 @@ A failed write first shows the game's own save-failed question, as any pet save 
 | `menu.tools.breed`, `command.61208` | Breed... |
 | `menu.tools.pet_manager`, `command.61230` | Pet Manager... also respects `menu.options.cheat_options`, `command.61202` and each existing pet action key. |
 | `menu.tools.toy_case`, `command.61202` | Toy Case... also respects `menu.options.cheat_options` and its `unlock_toys` key. |
-| `menu.tools.editor`, `command.61209` | Editor... ([its other keys](pet-editor.md#deployment-keys)). |
+| `menu.tools.editor`, `command.61209` | Basic Petz Editor... ([its other keys](pet-editor.md#deployment-keys)). |
 | `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant` | Breed... as well. The window took the place of these two Cheat Options buttons, so a deployment that named either key keeps the same restriction. Only the two exact keys count. |
 
 The Pregnancy tab requires access to Breed and the shared actions under `menu.options.cheat_options`. Its three actions keep the keys

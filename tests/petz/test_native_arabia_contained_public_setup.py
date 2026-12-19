@@ -26,7 +26,7 @@ class Tip(unittest.TestCase):
         from tests.petz.check_browser_native_options import unlock_supported_toys
         panel=Mock()
         unlock_supported_toys(panel,timeout=5000)
-        panel.get_by_role.assert_called_once_with('button',name='Unlock Supported Toys',exact=True)
+        panel.get_by_role.assert_called_once_with('button',name='Unlock All',exact=True)
         panel.get_by_role.return_value.click.assert_called_once_with(timeout=5000)
     def test_cleanup_only_known_owned_panels(self):
         page=Mock();panel=page.locator.return_value;panel.count.return_value=1;panel.get_by_role.return_value.count.return_value=1

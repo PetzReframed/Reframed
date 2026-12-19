@@ -200,7 +200,7 @@ def run(browser, origin, runtime, out, pack_room=False):
             game.row(name).click()
             if action == 'delete':
                 game.button('Delete').click()
-                assert 'Delete the playscene ' + name in game.question() and 'cannot be undone' in game.question(), game.question()
+                assert 'Delete the playscene ' + name in game.question() and 'Recycle Bin for 3 days' in game.question(), game.question()
                 game.button('Delete').last.click()
             else:
                 game.button('Rename').click()

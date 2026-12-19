@@ -90,7 +90,7 @@ def run(browser,origin,runtime,out,role='maleCat'):
    popup=page.locator('[data-native-track-popup]')
    try:popup.wait_for(state='visible',timeout=30000)
    finally:page.mouse.up(button='right')
-   assert popup.locator('[data-paint-color]').count()==14
+   assert popup.locator('[data-paint-color]').count()==18
    if color is None:page.mouse.click(15,15)
    else:popup.locator('[data-command-id="'+str(100+color)+'"]').click()
    popup.wait_for(state='detached');wait(5)

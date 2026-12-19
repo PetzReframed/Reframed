@@ -18,7 +18,7 @@ import {NATIVE_DOWNLOAD_AREA_TABLES} from '../../web/petz/native-download-area-c
  });
 
 
-import {NATIVE_ADOPTION_RANDOM_COMMAND} from '../../web/petz/native-adoption-pet-menu.js';
+import {NATIVE_ADOPTION_RANDOM_COMMAND,adoptionMenuRows} from '../../web/petz/native-adoption-pet-menu.js';
 function randomAdoptionFixture({count=6,mode=2,on=false,active=true,present=true}={}){
  const f=setup(),scene={field32a:'Adoption Center'},sprite={adoption:true},calls=[];
  f.manager.field34=present?[{fieldc:scene}]:[];f.manager.field38=present?1:0;f.manager.field4.fieldc=active&&present?scene:null;
@@ -38,6 +38,45 @@ test('Random outside Adoption Center or with no eligible breeds consumes the com
  for(const options of [{active:false},{present:false},{count:2},{count:1},{count:0,on:true}]){
   const f=randomAdoptionFixture(options);f.world.nextRandom=()=>assert.fail('no eligible active adoption');
   assert.equal(f.api.dispatch(f.manager,{},273,NATIVE_ADOPTION_RANDOM_COMMAND,0,f.output),1);assert.deepEqual(f.calls,[]);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+function speciesAdoptionFixture(options={}){
+ const breeds=[[1,0],[0,0],[1,0],[0,0],[1,0],[1,8],[0,8]];
+ const f=randomAdoptionFixture({count:breeds.length,on:true,...options});
+ const raw=f.world.global66a598=f.heap.hostServices.allocateNativePetConstruction(breeds.length*0x430);
+ const d=new DataView(raw.buffer,raw.byteOffset,raw.length);
+ breeds.forEach(([engine,flags],i)=>{d.setInt32(i*0x430+0x310,engine,true);d.setInt32(i*0x430+0x314,flags,true);});
+ return f;
+}
+test('species menus keep catalog order and use the translated Random label and first visible breed icon',()=>{
+ const f=speciesAdoptionFixture(),random={id:NATIVE_ADOPTION_RANDOM_COMMAND,text:'Zufall',state:0,type:0};
+ const rows=[random,...[0,1,3,4,5,6].map(i=>({id:3000+i,text:String(i),uncheckedBitmap:i+10,checkedBitmap:i+20,state:0,type:0}))];
+ const [top,...menus]=adoptionMenuRows(f.world,rows);
+ assert.equal(top,random);
+ assert.deepEqual(menus.map(m=>[m.species,m.text,m.uncheckedBitmap,m.children.map(r=>r.id)]),[
+  ['dogz','Dogz',10,[0xef04,3000,3004]],['catz','Catz',11,[0xef03,3001,3003]],
+  ['pigz','Pigz',15,[0xef05,3005]],['bunnyz','Bunnyz',16,[0xef06,3006]],
+ ]);
+ for(const m of menus){assert.equal(m.children[0].text,random.text);assert.equal(m.id,undefined);assert.equal(m.checkedBitmap,undefined);}
+ assert.deepEqual(adoptionMenuRows(f.world,[random]),[random]);
+});
+test('each species Random draws once from its enabled descriptors and keeps their original command IDs',()=>{
+ for(const [command,first,last] of [[0xef03,3001,3003],[0xef04,3000,3004],[0xef05,3005,3005],[0xef06,3006,3006]]){
+  const f=speciesAdoptionFixture(),draws=[0,16384,32767];
+  f.world.nativeContentSwitch={breedOff:i=>i===2};
+  f.world.nextRandom=()=>draws.shift();
+  for(let i=0;i<3;i++)assert.equal(f.api.dispatch(f.manager,{},273,command,0,f.output),1);
+  assert.deepEqual(draws,[]);assert.deepEqual(f.calls,[first,last,last].map(id=>[f.sprite,id,1,1]));
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('species Random ignores inactive scenes, disabled animals and species with no enabled breeds without a draw',()=>{
+ for(const [options,command] of [[{active:false},0xef04],[{present:false},0xef04],[{on:false},0xef05],[{on:false},0xef06],[{},0xef03]]){
+  const f=speciesAdoptionFixture(options);
+  f.world.nativeContentSwitch={breedOff:i=>i===1||i===3};
+  f.world.nextRandom=()=>assert.fail('no eligible active breed of this species');
+  assert.equal(f.api.dispatch(f.manager,{},273,command,0,f.output),1);
+  assert.deepEqual(f.calls,[]);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
 test('explicit adoption breed commands remain deterministic and native random insertion failures unwind',()=>{

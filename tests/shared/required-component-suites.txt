@@ -46,6 +46,7 @@ tests/petz/browser-file-backup-codec.test.mjs
 tests/petz/browser-export-target.test.mjs
 tests/petz/native-startup-resources.test.mjs
 tests/petz/native-pet-save-recovery.test.mjs
+tests/petz/native-petz-family-tree.test.mjs
 tests/petz/browser-font-platform.test.mjs
 tests/petz/native-actor-deletion.test.mjs
 tests/petz/native-pet-registry-duplicate-original.test.mjs
@@ -144,6 +145,7 @@ tests/petz/browser-frame-motion-row-reuse.test.mjs
 tests/petz/browser-frame-motion-small-clips.test.mjs
 tests/petz/browser-pet-portrait-store.test.mjs
 tests/petz/browser-phone-view.test.mjs
+tests/petz/browser-recycle-bin.test.mjs
 tests/petz/browser-rehome-transport.test.mjs
 tests/petz/browser-rehoming-files.test.mjs
 tests/petz/browser-rehoming-install.test.mjs

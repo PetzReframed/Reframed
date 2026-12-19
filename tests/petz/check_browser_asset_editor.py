@@ -286,6 +286,11 @@ async def check_imported_items(page, manager, workers, errors, out):
         await manager.get_by_role('button', name='Delete', exact=True).last.click()
         await row.wait_for(state='detached')
     assert await catalog(worker) == []
+    await manager.locator('[data-local-files-folder=recycle]').click()
+    for _, _, name, _ in items:
+        await manager.locator('[data-local-files-row]').filter(has_text=name).wait_for()
+    if out:
+        await page.screenshot(path=out / 'file-recycle-bin.png')
     await manager.get_by_role('button', name='Close', exact=True).click()
     await manager.wait_for(state='detached')
 
@@ -389,6 +394,15 @@ async def check(page, origin, bundle_path, out):
     await page.locator('dialog[data-asset-trial="true"]:not([inert])').wait_for()
     assert await dialog.evaluate("dialog => !dialog.matches(':modal') && dialog.getBoundingClientRect().left > innerWidth / 2")
     await menu.wait_for(state='hidden')
+
+    async def pen_edges():
+        return await menu.evaluate("""bar => {
+            const frame = bar.closest('[data-petz-main-window]');
+            const page = frame.closest('[data-game-view]').parentElement;
+            return [getComputedStyle(frame).borderRightColor, getComputedStyle(page).backgroundColor];
+        }""")
+
+    original_edges = await pen_edges()
     empty = await primary.evaluate(ROOM)
     assert empty['area'] == 'Test Pen' and not empty['pets'] and not empty['caseHere'], empty
     if out:
@@ -732,6 +746,7 @@ async def check(page, origin, bundle_path, out):
     trial_layout = await draft_layout()
     await dialog.get_by_role('button', name='Case Picture').click()
     await pen.wait_for()
+    assert await pen_edges() == original_edges
     assert await draft_layout() == trial_layout
     await dialog.get_by_role('button', name='Run in Game', exact=True).click()
     await dialog.locator('canvas[data-trial-ready=true]').wait_for(state='attached')
@@ -774,6 +789,8 @@ async def check(page, origin, bundle_path, out):
                     break
                 await asyncio.sleep(0.1)
         assert abs(sidebar['width'] - min(640, width * 0.35)) <= 1
+        color = await pen.evaluate("canvas => getComputedStyle(canvas.parentElement).backgroundColor")
+        assert await pen_edges() == [color, color]
         assert not await menu.is_visible()
         await client.click(position={'x': 70, 'y': 5}, timeout=3000)
 
@@ -809,6 +826,9 @@ async def check(page, origin, bundle_path, out):
     }"""), 'Expected the chosen background and a visible subject in the live pen.'
     if out:
         await page.screenshot(path=out / 'workbench.png')
+    # A fractional sidebar width leaves space between the native frame and the editor.
+    await page.set_viewport_size({'width': 1278, 'height': 920})
+    await check_layout(1278, 920)
     await page.set_viewport_size({'width': 960, 'height': 640})
     await check_layout(960, 640)
     if out:
@@ -853,6 +873,17 @@ async def check(page, origin, bundle_path, out):
     await call('pen_end')
     assert await primary.evaluate(ROOM) == empty
     await call('discard_draft', assetId=edited['assetId'])
+    await dialog.locator('[data-local-files-folder=recycle]').click()
+    discarded = dialog.locator('[data-recycle-id]')
+    await discarded.click()
+    restore = dialog.get_by_role('button', name='Restore', exact=True)
+    if out:
+        await page.screenshot(path=out / 'draft-recycle-bin.png')
+    await restore.click()
+    await dialog.get_by_role('status').filter(has_text='Restored ').wait_for()
+    await discarded.wait_for(state='detached')
+    await dialog.get_by_role('button', name='Discard', exact=True).click()
+    await dialog.get_by_role('status').filter(has_text='Moved to Recycle Bin').wait_for()
     packet = next(t['id'] for t in toys if t['name'] == 'Daisy Seeds.toy' and t['liveTrial'])
     await check_planting(page, primary, client, call, draft, packet, out)
     assert await primary.evaluate(ROOM) == empty

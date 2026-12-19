@@ -32,7 +32,7 @@ const adjectives={type:'object',minProperties:1,additionalProperties:false,
 const penTools=[
  tool('inspect_item_adjectives','Read Reframed default game traits and staged overrides. Choose assetId or a stock templateId and kind. Random values show their range or choices. A missing default is unknown.',itemSelector),
  tool('edit_item_adjectives','Stage a new toy or garment revision with game traits matching the artwork. Choose assetId or a stock templateId and kind. Supply adjectives such as {"color":5,"material":9} for blue rubber. Omitted fields keep their values. Use save_draft to keep these in File Manager. Raw .toy and .clo exports omit overrides.',{...itemSelector,adjectives},['adjectives']),
- tool('save_draft','Keep the finished asset and its linked drafts in File Manager under its category > Editor. Each call saves a new local copy, up to 32 copies and 32 MiB per workbench. This does not install or export it.',{assetId},['assetId']),
+ tool('save_draft','Keep the finished asset and its linked drafts in File Manager under its category > Editor. Saves and discards share a limit of 32 copies and 32 MiB per workbench. This does not install or export it.',{assetId},['assetId']),
  tool('list_drafts','List editable copies in this workbench and their positions. Installed files and player saves are private.'),
  tool('validate_asset','Check the draft and linked files for the selected game. Returns the main file size, format and SHA-256.',{assetId},['assetId']),
  tool('pen_place','Place or move a still preview in a 640 by 400 test pen. For a live toy use pen_run with its assetId. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. For filmstrips pass resource from inspect_filmstrip and frame without a sequence. Breed icons are static. Returns the resulting PNG.',{
@@ -56,7 +56,7 @@ const penTools=[
  tool('pen_end','Remove the live pet and toy, discard trial changes and keep the Test Pen open.'),
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
  tool('pen_clear','Take one draft or every draft out of the pen. Keep their files.',{assetId}),
- tool('discard_draft','Discard an unlinked staged copy. Remove dependent drafts first. Files kept by the player are unaffected.',{assetId},['assetId']),
+ tool('discard_draft','Move an unlinked staged copy to the Recycle Bin. Counts toward the save_draft limit. Remove dependent drafts first. Files kept by the player are unaffected.',{assetId},['assetId']),
  tool('request_install','Select a verified draft for player review. Only the player can click Install. Review linked files separately. No files are written by this call.',{assetId},['assetId'])
 ];
 const text=value=>({type:'text',text:JSON.stringify(value)});
@@ -155,8 +155,8 @@ function checkTextureNames(files){
   throw Error('Each linked texture revision must have a distinct filename.');
 }
 
-export function createWorkspace({application,templates,pen,trial,change,saveDraft}){
- const drafts=new Map(),positions=new Map(),transfers=createTransfers();
+export function createWorkspace({application,templates,pen,trial,change,saveDraft,recycle}){
+ const drafts=new Map(),positions=new Map(),transfers=createTransfers(),discarding=new Set();
  const centeredPet={x:320,y:352,size:234};
  let target='reframed';
  let serial=0,savedCopies=0,savedBytes=0;
@@ -165,14 +165,34 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(!asset||kind&&asset.kind!==kind)throw Error('Choose an existing '+(kind??'asset')+' draft.');
   return asset;
  }
- function drop(id){
+ function copySize(copy){
+  return copy.assets.reduce((sum,item)=>sum+item.bytes.length+(item.legacyOriginal?.length??0),0);
+ }
+ async function clientWrite(size,write){
+  if(savedCopies>=limits.drafts||savedBytes+size>limits.draftBytes)throw Error('The workbench save limit was reached. Use the editor controls instead.');
+  // Reserve space before the asynchronous write so overlapping calls count.
+  savedCopies++;
+  savedBytes+=size;
+  try{return await write();}
+  catch(error){savedCopies--;savedBytes-=size;throw error;}
+ }
+ function drop(id,connected=false){
   const item=get(id);
   const users=[...drafts.values()].filter(draft=>supportFor(draft).includes(item));
   if(users.length)throw Error('Still linked to '+users.map(draft=>draft.name+' ('+draft.assetId+')').join(', ')+'. Discard those drafts first.');
-  drafts.delete(id);
-  clear(id);
-  for(const [other,position] of positions)if(position.paletteId===id||position.textureId===id)clear(other);
-  change('removed',id);
+  function remove(){
+   drafts.delete(id);
+   clear(id);
+   for(const [other,position] of positions)if(position.paletteId===id||position.textureId===id)clear(other);
+   change('removed',id);
+  }
+  if(!recycle)return remove();
+  if(discarding.has(id))throw Error('This draft is already moving to the Recycle Bin.');
+  const copy=snapshot(id,true);
+  const size=copySize(copy),write=()=>recycle({name:item.name,kind:item.kind,size},copy);
+  discarding.add(id);
+  return Promise.resolve().then(()=>connected?clientWrite(size,write):write())
+   .then(remove).finally(()=>discarding.delete(id));
  }
  function supportFor(asset,ids=[],toy){
   const support=new Set([...ids,...Object.values(asset.clothingDrafts??{})]);
@@ -196,7 +216,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(!(asset.bytes instanceof Uint8Array)||!asset.bytes.length)throw Error('No asset data.');
   checkKind(target,asset.kind);
   // A linked file may have been discarded while an asynchronous edit was running.
-  supportFor(asset);
+  if(supportFor(asset).some(file=>discarding.has(file.assetId)))throw Error('A linked draft is moving to the Recycle Bin.');
   if(asset.kind==='pet')petOutput(asset.bytes,target);
   if(drafts.size>=limits.drafts||draftSize([...drafts.values(),asset])>limits.draftBytes)throw Error('Draft storage is full. Discard an unused draft.');
   const item={...asset,assetId:'draft-'+(++serial)};
@@ -206,9 +226,12 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
  }
  // Save one draft. Its dependencies were staged earlier, so
  // insertion order puts them before their users even after newer edits.
- function snapshot(id){
+ function snapshot(id,recycling=false){
   const selected=new Set([get(id)]);
   for(const item of selected){
+   for(const dependency of supportFor(item))selected.add(dependency);
+   // Discard also keeps read-only previews and drafts from a different game.
+   if(recycling)continue;
    checkKind(target,item.kind);
    if(item.previewOnly){
     if(item.kind!=='toy'||!item.liveTrial)throw Error('Custom filmstrips are for preview only.');
@@ -219,7 +242,6 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    if(moduleKind(item.kind)&&!!item.petz4!==(target==='petz4'))throw Error('Choose the correct game for this template.');
    if(item.kind==='pet')petOutput(item.bytes,target);
    if(item.kind==='sound'&&target!=='reframed')retailVoiceEntries(item);
-   for(const dependency of supportFor(item))selected.add(dependency);
   }
   const assets=[...drafts.values()].filter(item=>selected.has(item)).map(item=>{
    // A typed array can share a buffer with bytes outside the selected file.
@@ -231,11 +253,12 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   });
   return {target,assets};
  }
- async function restore({target:game,assets}){
-  if(drafts.size)throw Error('Open saved drafts in an empty editor.');
+ async function restore({target:game,assets},recovering=false){
+  if(!recovering&&drafts.size)throw Error('Open saved drafts in an empty editor.');
   if(!Array.isArray(assets)||!assets.length||assets.length>limits.drafts)throw Error('Invalid saved draft count.');
-  const start=serial,previous=target,pending=new Map(),used=new Set();
-  let size=0;
+  const start=serial,previous=target,count=drafts.size,pending=new Map(),used=new Set();
+  if(count+assets.length>limits.drafts)throw Error('Draft storage is full. Discard an unused draft.');
+  let size=draftSize(drafts.values());
   function link(id,kind){
    const item=pending.get(id);
    if(!item||item.kind!==kind)throw Error('Missing or incompatible saved draft link.');
@@ -250,16 +273,19 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    const {assetId:id,kind,name,bytes}=saved;
    if(typeof id!=='string'||id.length>22||!/^draft-[1-9]\d*$/.test(id)||pending.has(id))throw Error('Invalid or duplicate saved draft ID.');
    if(!(bytes instanceof Uint8Array)||!bytes.length||(size+=bytes.length)>limits.draftBytes)throw Error('Invalid saved draft size.');
+   // Recovery reads each file in its own format without changing Build for.
+   const format=recovering?(saved.petz4||kind==='wallpaper'?'petz4':'reframed'):game;
    const original=saved.legacyOriginal;
-   if(original!==undefined&&(!(original instanceof Uint8Array)||game!=='petz4'||!moduleKind(kind)||
+   if(original!==undefined&&(!(original instanceof Uint8Array)||format!=='petz4'||!moduleKind(kind)||
       original.length!==bytes.length||(size+=original.length)>limits.draftBytes))throw Error('Invalid saved Petz 4 original.');
-   checkKind(game,kind);
-   if(saved.previewOnly&&(kind!=='toy'||original||saved.textureDrafts))throw Error('Invalid saved preview.');
+   checkKind(format,kind);
+   const filmstrip=recovering&&saved.previewOnly&&saved.petz4&&!saved.templateId&&['toy','clothes'].includes(kind);
+   if(saved.previewOnly&&(!filmstrip&&kind!=='toy'||original||saved.textureDrafts))throw Error('Invalid saved preview.');
    const adjectives=saved.adjectives===undefined?undefined:checkedItemAdjectives(kind,saved.adjectives);
-   const asset=saved.previewOnly?previewToy(name,new Uint8Array(bytes)):
-    await reopen({kind,name,bytes:new Uint8Array(bytes),legacyOriginal:original&&new Uint8Array(original),adjectives},game,templates);
+   const asset=filmstrip?openLegacyItem(kind,name,new Uint8Array(bytes)):saved.previewOnly?previewToy(name,new Uint8Array(bytes)):
+    await reopen({kind,name,bytes:new Uint8Array(bytes),legacyOriginal:original&&new Uint8Array(original),adjectives},format,templates);
    if(adjectives)asset.adjectives=adjectives;
-   if(asset.kind!==kind||asset.name!==name||asset.templateId!==saved.templateId||!!asset.petz4!==!!saved.petz4)
+   if(asset.kind!==kind||asset.name!==name||asset.templateId!==saved.templateId||!!asset.petz4!==!!saved.petz4||!!asset.previewOnly!==!!saved.previewOnly)
     throw Error('Saved draft identity does not match its file.');
    asset.assetId='draft-'+(start+pending.size+1);
    if(saved.textureDrafts!==undefined){
@@ -295,11 +321,11 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   // private drafts enter the workbench, even from a malformed collection.
   if(used.size!==pending.size-1)throw Error('Unexpected unlinked saved draft.');
   checkTextureNames([...pending.values()]);
-  if(serial!==start||drafts.size||target!==previous)throw Error('The editor changed. Open the saved draft again.');
-  setTarget(game);
+  if(serial!==start||drafts.size!==count||target!==previous)throw Error('The editor changed. Open the saved draft again.');
+  if(!recovering)setTarget(game);
   for(const item of pending.values())registerDraft(drafts,item);
   serial+=pending.size;
-  for(const id of drafts.keys())change('added',id);
+  for(const item of pending.values())change('added',item.assetId);
   return 'draft-'+serial;
  }
  const context={...templates,application,stage,get,supportFor,upload:transfers.upload,get target(){return target;}};
@@ -427,14 +453,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(name==='save_draft'){
    if(!saveDraft)throw Error('File Manager is unavailable.');
    const copy=snapshot(id);
-   const size=copy.assets.reduce((sum,item)=>sum+item.bytes.length+(item.legacyOriginal?.length??0),0);
-   if(savedCopies>=limits.drafts||savedBytes+size>limits.draftBytes)throw Error('The workbench save limit was reached. Use Save Draft in the editor.');
-   // Reserve space before the asynchronous write so overlapping calls count.
-   savedCopies++;
-   savedBytes+=size;
-   let location;
-   try{location=await saveDraft(copy);}
-   catch(error){savedCopies--;savedBytes-=size;throw error;}
+   const location=await clientWrite(copySize(copy),()=>saveDraft(copy));
    return {content:[text({assetId:id,saved:true,location,target:copy.target,files:copy.assets.length})]};
   }
   if(name==='pen_run'){
@@ -472,7 +491,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    return {content:[text({tick}),{type:'image',mimeType:'image/png',data}]};
   }
   if(name==='pen_place')await place(args,signal);
-  if(name==='discard_draft')drop(id);
+  if(name==='discard_draft')await drop(id,true);
   if(name==='pen_clear'){if(id!==undefined)get(id);clear(id);}
   if(name==='validate_asset'||name==='request_install'){
    const item=get(id),install=name==='request_install';
@@ -490,7 +509,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(name==='pen_place'||name==='pen_view')content.push({type:'image',mimeType:'image/png',data:trial.running?trial.view().data:pen.image()});
   return {content};
  }
- return {tools,invoke,get,drop,place,clear,list,validate,setTarget,supportFor,snapshot,restore,clearUploads:transfers.clear,
+ return {tools,invoke,get,drop,place,clear,list,validate,setTarget,supportFor,snapshot,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
   get accept(){return Object.keys(openTypes(target)).join(',');},
   async openFile(name,bytes,folder){
    const selected=target,kind=openTypes(target,folder)[name.slice(name.lastIndexOf('.')).toLowerCase()];

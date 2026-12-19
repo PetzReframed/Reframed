@@ -49,6 +49,7 @@ from server.petz.import_assets import load_project_assets
 from server.petz.pet_file import read_pet
 from server.petz.rehoming import RehomingConfig
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import adoption_rows, choose_adoption
 from tests.petz.native_application_context import native
 from tests.petz.built_pets import names
 from tests.petz.check_browser_native_goto import AREA, BUTTON, PETS_AT, travel, press as press_native
@@ -139,7 +140,7 @@ def pick_a_pet(page, poll, tick, phone=False):
         except AssertionError:
             over += [name for name in native(page, OVER_SLOT, slot) if name not in over]
             if attempt == 7 or not over: raise AssertionError({'pickAPet': 'the menu did not open', 'slot': slot, 'attempt': attempt, 'petsOverTheButton': over})
-    return slot, page.evaluate("()=>[...document.querySelectorAll('[data-native-popup] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent,e.disabled===true||e.getAttribute('aria-disabled')==='true'])")
+    return slot, adoption_rows(page, with_disabled=True)
 
 
 # The Adoption Center's two pet slots (Sprite_Adpt +3ce4, +3cf4): the pet there, whether it is out of its kennel
@@ -157,7 +158,7 @@ def adopt(page, poll, tick, breed, name, owner):
     Returns {'slot', 'species', 'breed'} of the adopted pet (species 0 is a cat; breed is its breed file)."""
     slot, menu = pick_a_pet(page, poll, tick)
     command = next(c for c, label, _ in menu if label == breed)
-    page.locator(f'[data-native-popup="true"] [data-command-id="{command}"]').click()
+    choose_adoption(page, command)
     until = time.monotonic() + 60
     while not (native(page, SLOT_PETS, -1)[slot] or {}).get('out'):
         assert time.monotonic() < until, 'no adoption pet'

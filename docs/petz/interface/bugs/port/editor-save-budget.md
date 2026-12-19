@@ -6,5 +6,5 @@ player's storage this way.
 
 The [workspace](../../../../../desktop/src/editor-workspace.js) counts copies
 and their total bytes separately from open drafts. It reserves both before
-each write and releases them on failure. The limit applies to connected tools
-and leaves the player's Save Draft button available.
+each write and releases them on failure. Moving drafts to the Recycle Bin through a connected tool also uses this
+allowance. The player can still use Save Draft and Discard.

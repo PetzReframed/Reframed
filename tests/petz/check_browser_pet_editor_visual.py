@@ -1,7 +1,7 @@
-"""Tools > Editor's visual editor on the development page, with its preview drawn in the browser.
+"""Tools > Basic Petz Editor's visual editor on the development page, with its preview drawn in the browser.
 
 One pet, the male cat, is made by the port's own adoption (tests/petz/build-test-pets.mjs), imported into the game and
-comes out into the room; the check opens it in Tools > Editor... and works in the visual editor. The development
+comes out into the room; the check opens it in Tools > Basic Petz Editor... and works in the visual editor. The development
 server's preview requests (/api/catalog, /api/individual-preview) are refused for the whole browser context, and none
 may be made: the preview is drawn from the game's own resources (web/petz/editor/preview-model.js). It requires:
 
@@ -71,7 +71,7 @@ def run(a):
    painted=page.evaluate(PAINTED);e.setdefault('painted',{})[label]=painted;assert painted>2000,(label,painted)
    assert page.locator('#visual-parts option').count()>=67
   # The editor on the male cat.
-  page.get_by_role('menubar').get_by_role('menuitem',name='Tools',exact=True).click();page.get_by_role('menuitem',name=re.compile('^Editor')).click()
+  page.get_by_role('menubar').get_by_role('menuitem',name='Tools',exact=True).click();page.get_by_role('menuitem',name='Basic Petz Editor...',exact=True).click()
   panel=page.locator(PANEL);panel.wait_for(state='visible',timeout=60000)
   s.poll("()=>document.querySelector('[data-browser-options=editor] [role=dialog]')?.getAttribute('aria-busy')==='false'",timeout=120)
   panel.locator('select[data-pet-editor="source"]').select_option('pet')

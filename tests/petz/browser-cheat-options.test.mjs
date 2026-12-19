@@ -21,6 +21,22 @@ test('a single toy lock takes an explicit state and a catalog key through the in
  assert.equal(browserCheatControlKey(request.action),'menu.options.cheat_options.unlock_toys.single');
 });
 
+test('default Toyz protection only accepts an explicit boolean and saves with inventory changes',async()=>{
+ const f=fixture(),command={action:'set-default-toys',enabled:false};
+ assert.equal(browserCheatControlKey(command.action),'menu.options.cheat_options.unlock_toys.defaults');
+ for(const invalid of [{enabled:1},{enabled:undefined},{toyId:'entry'}])assert.throws(()=>f.api.apply({...command,...invalid}),TypeError);
+ await f.api.apply(command);
+ assert.deepEqual(f.calls,['enter',['inventory',command],'commit','leave']);
+});
+
+test('Lock All saves once through the Toy Case action without accepting a target',async()=>{
+ const f=fixture(),command={action:'lock-toys'};
+ assert.equal(browserCheatControlKey(command.action),'menu.options.cheat_options.unlock_toys.lock_all');
+ assert.throws(()=>f.api.apply({...command,toyId:'catalog-entry'}),TypeError);
+ await f.api.apply(command);
+ assert.deepEqual(f.calls,['enter',['inventory',command],'commit','leave']);
+});
+
 test('cheat snapshots are detached and do not mutate; inventory commits inside the exclusive boundary',async()=>{
  const f=fixture(),snapshot=await f.api.snapshot();snapshot.pets[0].name=ADOPTION_NAMES.secondAdopted;assert.equal(f.rows[0].name,ADOPTION_NAMES.adopted);assert.deepEqual(f.calls,['enter','leave']);
  f.calls.length=0;const result=await f.api.apply({action:'unlock-toys'});assert.equal(result.message,'Toys unlocked.');assert.deepEqual(f.calls,['enter',['inventory',{action:'unlock-toys'}],'commit','leave']);
@@ -145,6 +161,14 @@ test('a record is said in the words of the catalog given: English by default, in
  assert.equal(browserCheatWords({message:'native <b>{name}</b>'},'message',injected),'native <b>{name}</b>');assert.equal(browserCheatWords(undefined,'reason',injected),undefined);
 });
 
+test('the two Pet Manager relationship actions accept only an explicit partner, value and direction',async()=>{
+ const f=fixture(),api=createBrowserCheatOptions({runtimeSnapshot:()=>f.state,run:op=>f.boundary.run(op),inventory:f.inventory,pets:f.pets});
+ for(const action of ['set-affinity','set-relationship']){
+  const command={action,petId:'p',partnerId:'q',value:1,mutual:true};
+  for(const patch of [{partnerId:''},{value:1.5},{mutual:1},{mutual:'false'}])assert.throws(()=>api.apply({...command,...patch}),TypeError);
+  await api.apply(command);assert.deepEqual(f.calls.filter(Array.isArray).at(-1)[1],command);
+ }
+});
 // Every sentence of the Cheat Options service is an entry of the catalog and every entry is said. The English left in
 // its modules is what the window never shows: a request it checks before it asks, a guard of the deployment's keys
 // that also hide or disable the control, Love and Make pregnant (no control since Tools > Breed), a fault of the port.

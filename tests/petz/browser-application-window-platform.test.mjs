@@ -21,7 +21,7 @@ test('Family Tree scrolling captures only surviving pixels and preserves the exp
  doc.createElement=()=>Object.assign(create(),{ownerDocument:doc,removeEventListener(){}});
  const queued=[];doc.defaultView.setTimeout=fn=>queued.push(fn);
  createNativeApplicationHiddenWindow(f.world).initialize(f.app);
- const tree=f.world.createWindowExA(0,NATIVE_APPLICATION_WINDOW_CLASS,'Family Tree',0xff0000,0,0,34,51,null,null,f.module,null);
+ const tree=f.world.createWindowExA(0,NATIVE_APPLICATION_WINDOW_CLASS,'Family Tree',0xff0000,0,0,20,68,null,null,f.module,null);
  const canvas=f.platform.canvas(tree),{width,height}=canvas;
  assert.deepEqual([width,height],[10,8]);
  const clip=f.heap.registerStaticStorage(new Uint8Array(16));new Int32Array(clip.buffer,clip.byteOffset,4).set([1,1,9,7]);
