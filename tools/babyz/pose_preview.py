@@ -63,6 +63,8 @@ SUCKLE_BALL = 123
 # (MapFromUBall's table at VA 0x794694, babyz/toys.md#playing-with-the-toy).
 HOLD_BALL = 119
 MEASURE_BALL = 120
+# Universal ball 24 is the drum attachment on the belly (MapFromUBall at 0x58b9c8).
+DRUM_BALL = 122
 # Sprite_HighChair_X1::MoveAlpoInside gives a baby it takes in the chair and ball 4, the belly of BABYMASTER's
 # [Key Balls], at fields 0x150 and 0x14c of its ball state (Babyz.exe VA 0x62d0ad-0x62d0d4). XBallz::DisplayBallzFrame
 # draws that ball with its paint balls and faces, then the chair's tray, then the lines after the ball and the rest of
@@ -340,6 +342,14 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         # The pick-up's balls: the frames carry their points with the pivot balls', and the page's scripts name them.
         # The live frames place the added ball as one of the appearance's own (tools/babyz/baby_model.py).
         measure_ball = added_ball(sections, len(materials), MEASURE_BALL)
+        pivot_offsets = {MEASURE_BALL: measure_ball}
+        drum = candidate.get("scripts", {}).get("drum")
+        if drum and pivot_balls and any(ball.index == DRUM_BALL for ball in attachments):
+            pivot_offsets[DRUM_BALL] = added_ball(sections, len(materials), DRUM_BALL)
+            if pivot_offsets[DRUM_BALL]:
+                pivot_balls = sorted({*pivot_balls, DRUM_BALL})
+                candidate["scripts"]["pivotBalls"] = pivot_balls
+                drum["ball"] = DRUM_BALL
         pick = candidate.get("scripts", {}).get("pickUp")
         if (pick and pivot_balls and measure_ball and len(materials) > HOLD_BALL
                 and any(ball.index == MEASURE_BALL for ball in attachments)):
@@ -560,7 +570,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     if pivot_balls:
                         pivots = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
                             placed(ball, None if ball < len(moved)
-                                   else attached_position(moved[measure_ball[0]], measure_ball[1]))
+                                   else attached_position(moved[pivot_offsets[ball][0]], pivot_offsets[ball][1]))
                             for ball in pivot_balls))
                         hit_attribute += f' data-pivots="{pivots}"'
                 # Ball 123, which food and drink are measured from in the high chair. The stock one shows no pixel of

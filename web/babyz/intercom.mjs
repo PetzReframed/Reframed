@@ -1818,6 +1818,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // The update that finds the button up after a press stops a key that plays (Floor Piano RVA 0x16c8-0x16ea).
     if (playedKey) stopKeys();
   }
+  if (drum) toy.addEventListener("babyz-drum-hit", () => {
+    if (pointer === null) beat();
+  });
   function beat() {
     // A beat plays the Drum's recording, cuts to its Beats group and shows each of its frames once, one in each update,
     // keeping the last (Drum RVA 0x151a-0x1573). A drum in the hand keeps its grabbed frames.

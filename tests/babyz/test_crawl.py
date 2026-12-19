@@ -17,8 +17,8 @@ from tests.babyz.test_goal_planner import baby_frames
 from tests.babyz.test_nursery_inventory import backdrop
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, GRAB_GROUPS, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
-                                        PICK_ACTIONS, block_groups, candidate_poses, chair_frames, crawl_groups, frame_poses, held_motion_prefix,
-                                        hold_groups, piano_groups, pick_groups, spin_groups, swat_groups, tickle_groups,
+                                        PICK_ACTIONS, block_groups, candidate_poses, chair_frames, crawl_groups, drum_groups, frame_poses,
+                                        held_motion_prefix, hold_groups, piano_groups, pick_groups, spin_groups, swat_groups, tickle_groups,
                                         walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
 from tools.babyz.pose_preview import entry_pose_view
@@ -384,6 +384,30 @@ class HoldGroupTests(unittest.TestCase):
                 master.scripts[action] = previous
         add(517, 53, 53, ("startBlockChance1", (50,)), ("cueCode1", (6,)), ("frame", (2,)))
         self.assertEqual(piano_groups(*args), ([], {}, {}, {}))
+
+    def test_only_a_complete_drum_approach_can_start_the_strikes(self):
+        master = SimpleNamespace(header_words=(0,), actions={}, scripts={})
+        for n in (537, 540, 544, 546, 547):
+            master.actions[n] = Action(n, 0, 0, (0, 0, 1), (n,))
+            master.scripts[n] = script(n, ("playAction2", (528, 1)))
+        for n in (528, 529, 530):
+            master.actions[n] = Action(n, 55, 55, (0, 0, 1), (n,))
+            master.scripts[n] = script(n, ("cueCode1", (6,)), ("frame", (n,)))
+        master.actions[539] = Action(539, 4, 3, (0, 0, 1), (539,))
+        args = [("BABY", master)], master
+        aim = ("enableFudgeAim1", (0,))
+        align = ("alignBallToPtGo0", ())
+        after = ("frame", (3,))
+        for tail in ((), (aim,), (align, after), (aim, align), (aim, after, align)):
+            master.scripts[539] = script(539, ("frame", (2,)), *tail)
+            self.assertEqual(drum_groups(*args), ([], {}, {}, None))
+        master.scripts[539] = script(539, ("frame", (2,)), aim, align, after)
+        groups, scripts, names, at = drum_groups(*args)
+        self.assertEqual((at, groups[-1][:3]), (1, ("drum-dock-", 4, 3)))
+        self.assertEqual(names["530"], "drum-530-")
+        self.assertIn("544", scripts)
+        master.scripts[528] = script(528, after)
+        self.assertEqual(drum_groups(*args), ([], {}, {}, None))
 
     def test_a_tower_needs_every_hand_transfer_and_reuses_the_music_transitions(self):
         master = SimpleNamespace(header_words=(0,), actions={}, scripts={})

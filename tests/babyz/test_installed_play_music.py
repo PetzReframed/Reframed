@@ -13,7 +13,7 @@ import unittest
 
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
-from tools.babyz.entry_animation import MUSIC_METASCRIPTS, metascripts, piano_groups
+from tools.babyz.entry_animation import MUSIC_METASCRIPTS, drum_groups, metascripts, piano_groups
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -295,6 +295,27 @@ class InstalledPlayMusicTests(unittest.TestCase):
             self.assertEqual({tuple(ins.command for ins in self.master.scripts[offset].instructions)
                               for offset in self.master.actions[action].scripts}, {("startPos", "sequence2", "endPos")})
         self.assertEqual((self.master.actions[3].start_state, self.master.actions[3].end_state), (4, 4))
+
+    def test_the_drum_docks_and_attaches_at_universal_ball_24_and_beats_on_the_strike_frames(self):
+        self.assertEqual(self.at(0x6067c0, 0x6067ea, 0x60680f, 0x606819, 0x60684e,
+                                 0x60685b, 0x60687b, 0x6068a0, 0x605881, 0x60588b, 0x6058a1),
+                         [("call", "dword ptr [edx + 0x40]"), ("call", "dword ptr [edx + 0x424]"),
+                          ("push", "0x18"), ("call", "dword ptr [edx + 0x154]"), ("push", "0x21b"),
+                          ("call", "dword ptr [edx + 0x8e8]"), ("call", "dword ptr [eax + 0x578]"),
+                          ("push", "3"), ("push", "0x18"), ("call", "dword ptr [edx + 0x154]"),
+                          ("call", "dword ptr [edx + 0x49c]")])
+        self.assertEqual(int.from_bytes(self.read(0x794694 + 24 * 4, 4), "little"), 122)
+        self.assertEqual(self.at(0x6059d5, 0x6059da, 0x6059df, 0x605a48, 0x606562, 0x6074ce, 0x6074d3, 0x607507),
+                         [("push", "0x212"), ("push", "0x210"), ("call", "0x4f8f5f"),
+                          ("add", "ecx, 0x221"), ("call", "0x626008"), ("push", "0x212"),
+                          ("push", "0x210"), ("add", "eax, 0x219")])
+        groups, scripts, names, align = drum_groups(self.sources, self.master)
+        self.assertEqual(set(scripts), {"537", "540", "544", "546", "547"})
+        self.assertEqual(set(names), {"528", "529", "530"})
+        self.assertEqual([(a, b, len(frames)) for _, a, b, frames in groups],
+                         [(55, 55, 10), (55, 55, 14), (55, 55, 10), (4, 3, 26)])
+        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [5839, 5849])
+        self.assertEqual(groups[-1][-1][align][0], 1576)
 
     def test_the_saved_music_stage_selects_the_key_range_and_solo_actions(self):
         self.assertEqual(self.at(0x6059c3, 0x6059ef, 0x605a48, 0x6065c0, 0x6065df, 0x6065e1, 0x6065e3,

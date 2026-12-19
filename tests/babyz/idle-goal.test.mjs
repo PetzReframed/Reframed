@@ -415,7 +415,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {}),
               ...(clothes ? CLOTHES_SCRIPTS : {}), ...(music ? {382: [[["playAction2", 2, 1]]]} : {}),
               ...(instrument ? {536: [[["playAction2", 3, 1]]], 545: [[["playAction2", 517, 1]]],
-                                548: [[["playAction2", 516, 1]]]} : {}),
+                                548: [[["playAction2", 516, 1]]], 537: [[["playAction2", 2, 1]]],
+                                544: [[["playAction2", 530, 1]]]} : {}),
               ...(blocks ? {618: [[["playAction2", 36, 1]]], 619: [[["playAction2", 1, 1]]],
                             620: [[["playAction2", 551, 3]]]} : {}),
               ...(book ? {401: [[["playTransitionToAction1", 391], ["playAction2", 391, 1]]],
@@ -423,11 +424,13 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                           676: [[["playLayeredVocalAction3", 23, 1, 0]]]} : {}),
               ...(suckle ? {346: [[["playAction2", 2, 1]]], 347: [[["playAction2", 2, 1]]]} : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry || book ? CRY_FRAMES : {}),
-             ...(instrument ? {505: "piano-505-", 516: "piano-516-", 517: "piano-517-"} : {}),
+             ...(instrument ? {505: "piano-505-", 516: "piano-516-", 517: "piano-517-",
+                               528: "drum-528-", 530: "drum-530-"} : {}),
              ...(hold ? HOLD_FRAMES : {}), ...(blocks ? blockFrames : {}), ...(clothes ? {525: "clothes-525-", 417: "clothes-417-"} : {})},
     ...(hold ? {hold: HOLD} : {}),
     ...(voice ? {followUp: 73} : {}),
     ...(spins ? {spins: SPINS, pivotBalls: play ? [71, 72, 4, 119, 120] : walk ? [71, 72, 4] : [71, 72]} : {}),
+    ...(instrument ? {drum: {ball: 122, align: 1}, pivotBalls: [71, 72, 4, 122]} : {}),
     ...(walk ? {walk: WALK} : {}), ...(play ? {pickUp: PICK, swat: SWAT} : {}),
     ...(followUps || poop || cry || crawl || (hold && suckle) ? {variants: {
                                                         ...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
@@ -519,6 +522,12 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.suckleBall ??= "0,-10";
   }
   if (instrument) {
+    const dock = {pivots: "0,0 0,0 0,0 0,35", glueBall: "0,0", liveFrame: "515"};
+    for (const [prefix, states] of [["music-3-55-", "3,55"], ["music-55-3-", "55,3"],
+                                   ["drum-dock-", "4,3"], ["drum-528-", "55,55"], ["drum-530-", "55,55"]]) {
+      nodes[prefix + "0"] = frame({...dock, states});
+      nodes[prefix + "1"] = frame({...dock, cueMask: String(states === "55,55" ? 64 : 0)});
+    }
     for (const [prefix, states] of [["piano-4-53-", "4,53"], ["piano-53-4-", "53,4"],
                                      ["piano-505-", "53,53"], ["piano-516-", "53,53"], ["piano-517-", "53,53"]]) {
       nodes[prefix + "0"] = frame({states, glueBall: "0,0", liveFrame: "510"});
@@ -1132,6 +1141,34 @@ test("the Floor Piano's event 17 draws goal 22 from context 0, and event 13 puts
   assert.deepEqual(play(13), [true, ["babble"]]);
   // A page without metascript 536 does not search the piano's events.
   assert.deepEqual(play(17, false), [false, ["babble"]]);
+});
+
+test("the baby aligns with the Drum, plays its saved skill and drops the instrument on a lift", () => {
+  for (const [stage, hit] of [[0, null], [1, "#drum-528-1"], [2, "#drum-530-1"]]) {
+    const beats = [];
+    const drum = {id: "drum", dataset: {toyKind: "drum", drawRect: "-60,-30,60,30", toySize: "100"},
+                  dispatchEvent(event) { if (event.type === "babyz-drum-hit") beats.push(baby.href()); },
+                  transform: "translate(500 720)", getAttribute(name) { return this[name] ?? null; },
+                  setAttribute(name, value) { this[name] = value; }};
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, instrument: true, entry: "24,24",
+                           toys: [drum], words: Array(500).fill(0), stored: {development: "1,0," + stage + ",3"}});
+    for (const {group} of WALK.groups) baby.nodes[group + "3"].dataset.glueBall = "0,5";
+    baby.moveTo(500, 620);
+    baby.entered();
+    baby.binding.pushed({event: 17, toy: drum, sprite: {type: 25, kind: 6, noisy: 100, toy: drum}});
+    const frames = [];
+    for (let i = 0; i < 120 && !beats.length; i++) {
+      baby.update();
+      frames.push(baby.href());
+      if (baby.href() === "#drum-dock-1") assert.equal(baby.at(), "translate(500 685)");
+    }
+    assert.ok(frames.includes("#drum-dock-1"));
+    assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: drum.id}]);
+    assert.deepEqual(beats, hit ? [hit] : []);
+    const [x, y] = baby.at().match(/-?\d+/g).map(Number);
+    baby.pointer("pointerdown", x, y);
+    assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: drum.id}]);
+  }
 });
 
 test("a baby at the Floor Piano listens at stage zero, tries a middle key at one and plays a solo at two", () => {

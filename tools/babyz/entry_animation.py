@@ -175,7 +175,7 @@ FOLLOW_UP_GROUPS = {73: FOLLOW_UP_46_390, 697: FOLLOW_UP_46_390,
 # The pick-up's states 17 to 21 and the swat's state 40 share state 4's case. The states 38, 39 and 52 of the reaction
 # to clothes take action 54, as state 2 does, and action 17, as state 3 does. State 22 of the dance takes action 54, as
 # state 2 does, and state 61 action 290, as state 23 does (VA 0x594381).
-LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 40: 4, 22: 2, 53: 4, 61: 23}
+LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 40: 4, 22: 2, 53: 4, 55: 3, 61: 23}
 # The idle goal's crawl (babyz/autonomous-play.md#the-crawl), on a page that asks for it: action 9's first script plays
 # action 15 in state 5, whose three scripts switch the aim of the fudgers of type 0 on (enableFudgeAim1) and show their
 # frames, the first two the same ones, and BuildTransition takes the baby from state 4 to 5 and back with actions 14
@@ -443,6 +443,7 @@ MUSIC_VOCAL = (379,)
 # State 39 plays actions in state 53 once the baby knows how to hit a key.
 PIANO_ACTIONS = (505, 516, 517, 518)
 PIANO_METASCRIPTS = (545, 546, 547, 548)
+DRUM_METASCRIPTS = (537, 540, 544, 546, 547)
 # The baby's animation layers (babyz/live-drawing.md#the-layers). BabySprite::SetAnimLayer keeps the script a layer
 # type asks for in one of two tokens: types 0 to 6 belong to the brows, which play on layered slot 2, and types 7 to
 # 18 to the mouth, on slot 1 (VA 0x404692, its index bytes at 0x4047e8, the slots at VA 0x5852e7 and 0x585396).
@@ -910,7 +911,13 @@ def frame_events(action_id, sources, start_state, end_state, variant=0, aims=Fal
     for op in ops:
         if op.command in ("startPos", "endPos"):
             continue
-        if (action_id in PIANO_ACTIONS and op.command == "startBlockChance1" and
+        if action_id == 539 and op.command == "enableFudgeAim1" and op.arguments == (0,):
+            # DockToDrum sets up an angle and a point. The script starts the two together.
+            align = next(ops, None)
+            if not align or align.command != "alignBallToPtGo0" or align.arguments:
+                return None
+            events.append((len(frames), "dock"))
+        elif (action_id in PIANO_ACTIONS and op.command == "startBlockChance1" and
                 op.arguments == (50,) and 24 in cues):
             # The three piano hits can issue cue 24 once, before the second frame.
             block = [next(ops, None), next(ops, None)]
@@ -942,6 +949,22 @@ def frame_events(action_id, sources, start_state, end_state, variant=0, aims=Fal
         else:
             return None
     return frames, events
+
+
+def drum_groups(sources, master):
+    """State 5 lines up the baby with the drum before state 39 plays in posture 55."""
+    rows = [(f"drum-{number}-", number, 55, 55) for number in (528, 529, 530)]
+    groups = chair_frames(sources, master, rows, cues=(6,))
+    scripts = metascripts(sources, DRUM_METASCRIPTS) if groups else {}
+    dock = frame_events(539, sources, 4, 3, cues=(24,)) if scripts else None
+    if not dock or any(not any(mask & 64 for _, mask, *_ in groups[i][3]) for i in (0, 2)):
+        return [], {}, {}, None
+    frames, events = dock
+    if len(events) != 1 or events[0][1] != "dock" or events[0][0] >= len(frames):
+        return [], {}, {}, None
+    groups.append(("drum-dock-", 4, 3, frames))
+    names = {str(action): prefix for prefix, action, *_ in rows}
+    return groups, scripts, names, events[0][0]
 
 
 def piano_groups(sources, master):
@@ -1535,7 +1558,12 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                 scripts.update(solo)
                                                 sitting.update(keys)
                                                 candidate.setdefault("frameEvents", {}).update(hits)
-                                                idle = idle + music + moves + piano
+                                                drum, beats, strikes, dock = drum_groups(sources, master)
+                                                if drum:
+                                                    scripts.update(beats)
+                                                    sitting.update(strikes)
+                                                    candidate["scripts"]["drum"] = {"align": dock}
+                                                idle = idle + music + moves + piano + drum
                                 if include_blocks and "hold" in candidate["scripts"]:
                                     blocks, block_frames, block_scripts = block_groups(
                                         sources, master, {row[0] for row in idle})

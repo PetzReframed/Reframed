@@ -1501,6 +1501,10 @@ function instrumentPage({type = 37, walks = true, plays = true, words = []} = {}
       view.calls.push(["locomoteToSprite", sprite === toy, options]);
       return walks;
     },
+    dockToDrum(sprite) {
+      view.calls.push(["dockToDrum", sprite === toy]);
+      return !sprite.held;
+    },
     playMusic(sprite) {
       view.calls.push(["playMusic", sprite === toy]);
       return plays;
@@ -1542,7 +1546,7 @@ test("goal 22 goes beside the Floor Piano and to it, plays it, and succeeds when
   assert.deepEqual(view.words, []);
 });
 
-test("goal 22 ends without a play for a baby turned away or too low at the Floor Piano, and at the Drum", () => {
+test("goal 22 ends without a play for a baby turned away or too low at the Floor Piano", () => {
   // Step 6 goes on to step 16, which succeeds, for a baby turned more than 32 either way or the bottom of whose draw
   // rectangle lies more than 10 pixels below the instrument's.
   for (const [turned, below] of [[33, 0], [-33, 0], [0, 11]]) {
@@ -1555,14 +1559,25 @@ test("goal 22 ends without a play for a baby turned away or too low at the Floor
     assert.deepEqual(view.calls, [["generate"]], `turn ${turned}, ${below} pixels below`);
     assert.equal(goals.active().id, -1);
   }
-  // For the Drum, toy type 25, step 6 goes on to step 8, the dock, which the page does not play: it fails the plan.
-  const view = instrumentPage({type: 25});
-  const goals = playMusic(view);
-  goals.setPlanStepStatus(3);
-  view.calls.length = 0;
-  goals.setPlanStepStatus(3);
-  assert.deepEqual(view.calls, [["generate"]]);
-  assert.equal(goals.active().id, -1);
+});
+
+test("a baby docks with the Drum before playing unless the hand takes it", () => {
+  for (const held of [true, false]) {
+    const view = instrumentPage({type: 25});
+    const goals = playMusic(view);
+    goals.setPlanStepStatus(3);
+    view.calls.length = 0;
+    view.toy.held = held;
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(view.calls, held ? [["dockToDrum", true], ["generate"]] : [["dockToDrum", true]]);
+    if (!held) {
+      assert.equal(goals.active().plan.step, 9);
+      goals.setPlanStepStatus(3);
+      assert.deepEqual(view.calls.at(-1), ["playMusic", true]);
+      goals.setPlanStepStatus(3);
+    }
+    assert.equal(goals.active().id, -1);
+  }
 });
 
 test("plan 26 fails for an instrument gone, near the horizon or above the baby, and a play that cannot start", () => {
