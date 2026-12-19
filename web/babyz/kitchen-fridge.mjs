@@ -91,10 +91,11 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   function trayFree(slot) {
     return places && Number.isSafeInteger(slot) && places[slot] && !scene.querySelector(`[data-chair-slot="${slot}"]`);
   }
-  function onTray(toy, point) {
+  function onTray(toy, point, fromBaby = false) {
     // GetDropTest takes the draw point. MoveAlpoInside rounds each distance and chooses the middle on a tie,
     // then the right before the left. An occupied nearest place refuses the toy (VA 0x62cefa, 0x62d004).
-    if (!tray || !inside(tray, point)) return false;
+    // Action 450 calls MoveAlpoInside directly, without the player's GetDropTest (0x5c630d-0x5c6333).
+    if (!tray || (!fromBaby && !inside(tray, point))) return false;
     const [left, middle, right] = places.map(([x, y]) => Math.round(Math.hypot(point[0] - x, point[1] - y)));
     const slot = middle <= Math.min(left, right) ? 1 : left < right ? 0 : 2;
     if (!trayFree(slot)) return false;
@@ -109,8 +110,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     toy.setAttribute("transform", `translate(${dx} ${dy})`);
   }
   if (tray) scene.addEventListener("babyz-chair-drop", event => {
-    const {toy, point, rect} = event.detail;
-    if (!onTray(toy, point)) return;
+    const {toy, point, rect, fromBaby} = event.detail;
+    if (!onTray(toy, point, fromBaby)) return;
     positionOnTray(toy, rect);
     event.preventDefault();
   });

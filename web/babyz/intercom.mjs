@@ -2512,6 +2512,14 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (!named(event) || (pointer !== null && !event.detail.offered)) return;
     babyHolds = true;
     if (pointer !== null) release(pointer, false);
+    if (tray && toy.dataset.chairSlot !== undefined) {
+      // A successful seated pickup frees the place even while the toy is still over the tray.
+      delete toy.dataset.chairSlot;
+      toy.style.translate = "";
+      lastFreePosition = translation();
+      positionDirty = true;
+      savePosition();
+    }
     if (magnet) {
       cutFilmstrip();
       clock.clearTimeout(pending.get("magnet")?.id);
@@ -2531,14 +2539,22 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (!named(event)) return;
     babyHolds = false;
     if (pointer !== null) return;
+    if (tray && event.detail.tray) {
+      const {left, top, right, bottom} = frameBounds(rest);
+      const [l, t, r, b] = drawRect();
+      const point = [Math.trunc((l + r) / 2), Math.trunc((t + b) / 2)];
+      scene.dispatchEvent(new CustomEvent("babyz-chair-drop", {cancelable: true,
+        detail: {toy, point, rect: [left, top, right, bottom], fromBaby: true}}));
+    }
     lastFreePosition = translation();
     positionDirty = true;
+    if (toy.dataset.chairSlot !== undefined) return savePosition();
     if (magnet) {
       cutFilmstrip();
       playFrames([...dropped, rest]);
       savePosition();
     }
-    startToyMotion(lastFreePosition, 0, 0);
+    startToyMotion(lastFreePosition, event.detail.dx ?? 0, event.detail.dy ?? 0);
     stillBall();
   });
   toy.ownerDocument?.addEventListener?.("babyz-toy-swat", event => {

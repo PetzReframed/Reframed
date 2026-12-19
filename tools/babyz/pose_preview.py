@@ -233,6 +233,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live),
                             # A fresh baby always fumbles. Only a saved baby can take an offer into live held play.
                             include_grab=bool(saved_appearance) and drawn_live and reach and crawl,
+                            include_tray=chair and drawn_live,
                             # As the crawl, the tickle joins a pose view asked to draw live only where it draws the
                             # baby live: as prepared shapes its frames would add about fourteen times as much to the
                             # page (babyz/live-drawing.md#the-size-of-the-pages).
@@ -342,6 +343,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             pivot_balls = sorted({*pivot_balls, HOLD_BALL, MEASURE_BALL})
             candidate["scripts"]["pivotBalls"] = pivot_balls
             pick.update(holdBall=HOLD_BALL, measureBall=MEASURE_BALL)
+        elif ("446" in candidate.get("chairScripts", {}).get("variants", {}) and len(materials) > HOLD_BALL):
+            # The standalone Kitchen has no floor pick-up or spin pivots. A tray slot selects the reach directly.
+            pivot_balls = sorted({*pivot_balls, HOLD_BALL})
+            candidate["chairScripts"].update(holdBall=HOLD_BALL, pivotBalls=pivot_balls)
         line_ball_count = max([len(materials), *(ball.index + 1 for ball in attachments)])
         lines = base_lines(sections, line_ball_count)
         polygons = base_polygons(sections, len(materials), colors)
@@ -604,7 +609,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         reference_frames.append(falling_tears(module, colors))
     # The commands between the frames of the poop's and the cry's actions, by action and script, each with the index of
     # the frame it comes before: a sound's slots, a vocal action with its count or its rand2 range, the look forward or
-    # a fudger with its target (babyz/autonomous-play.md#poop-on-the-pages).
+    # a fudger with its target (babyz/autonomous-play.md#poop-on-the-pages). A throw from the tray plays an
+    # ordinary layered action even when the baby cannot talk.
     def event(kind, *rest):
         if kind == "sound":
             return f'data-sound="{",".join(map(str, rest[0]))}"'
@@ -613,7 +619,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         if kind == "aim":
             return f'data-aim="{",".join(map(str, rest))}"'
         count = ",".join(map(str, rest[1][1:])) if isinstance(rest[1], tuple) else rest[1]
-        return f'data-layered-vocal="{rest[0]}" data-count="{count}"'
+        return f'data-layered-{kind}="{rest[0]}" data-count="{count}"'
 
     for name, events in candidate.get("frameEvents", {}).items():
         reference_frames.append(f'<g id="events-{name}">' + "".join(

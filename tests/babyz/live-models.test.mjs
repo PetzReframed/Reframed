@@ -533,6 +533,32 @@ test("a look turns the head with each frame shown, about the neck, and the frame
   assert.deepEqual(show("sit-1", 16).head, [-16, 0, 0]);
 });
 
+test("a high chair frame keeps both foreground groups as the hand passes the tray", () => {
+  const chair = {dataset: {liveFrame: "10", trayBall: "1"}, innerHTML: "", setAttribute() {}};
+  const {place, listeners} = shownPlace({"entry-reference-0": {dataset: {}}, "chair-449-0": chair,
+                                         "baby-live": {textContent: JSON.stringify(form())}});
+  const order = [];
+  place.dispatchEvent = event => {
+    assert.equal(event.type, "babyz-tray-order");
+    order.push(event.detail.toyFirst);
+  };
+  const show = turn => {
+    Object.assign(place.attributes, {href: "#chair-449-0", "data-turn": String(turn)});
+    listeners["babyz-baby-frame"]({detail: {place, shift: [0, 0]}});
+    return chair.innerHTML;
+  };
+  const tray = '<g id="chair-449-0-over-tray">', toy = '<g id="chair-449-0-over-toy">';
+  assert.ok(show(0).includes(tray));
+  place.attributes["data-held-ball"] = "0";
+  // Ball 1 lies behind ball 0 in frame 10. The tray comes first. The quarter turn reverses them.
+  assert.match(show(0), /over-tray"><path fill="#282828" d="[^"]+"\/><g id="chair-449-0-over-toy"><\/g><\/g>$/);
+  assert.match(show(64), /over-toy">.+<g id="chair-449-0-over-tray"><\/g><\/g>$/);
+  assert.deepEqual(order, [false, true]);
+  delete place.attributes["data-held-ball"];
+  assert.ok(!show(64).includes(toy));
+  assert.ok(chair.innerHTML.includes(tray));
+});
+
 test("a high chair frame's drawing ends with what it draws after the tray's ball, in a group named after the frame", () => {
   // Frame 10 draws ball 1 and then ball 0 over it. The pose view names the ball the chair's tray follows on a chair
   // frame's group (data-tray-ball, babyz/kitchen.md#the-prepared-kitchen): ball 1 here.

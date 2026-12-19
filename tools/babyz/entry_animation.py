@@ -837,11 +837,12 @@ def table_groups(sources, master, played, rows=TABLE_GROUPS, **options):
     return groups, actions
 
 
-def frame_events(action_id, sources, start_state, end_state, variant=0, aims=False, cues=(0, 24)):
+def frame_events(action_id, sources, start_state, end_state, variant=0, aims=False, cues=(0, 24), layered=False):
     """The frames of one script of an action, in the form held_motion_prefix gives them with `sounds`, and the commands
     between them that the page plays, each as (the index of the frame it comes before, "sound", slots) for a soundPlay
     command or (index, "vocal", action, count) for playLayeredVocalAction3, whose count may be ("rand2", low, high). PopScript
-    runs a frame's commands in the pop that shows it, including the cue bits in `cues`. With `aims` it may also hold lookForward0 and
+    runs a frame's commands in the pop that shows it, including the cue bits in `cues`. With `layered`, a
+    playLayeredAction3 in slot 0 gives "action" in place of "vocal". With `aims` the script may also hold lookForward0 and
     setFudgerTarget2 with fixed arguments, which show no frame, as (index, "look") and (index, "aim", type, target):
     they aim the head and the eyes, and in actions 691 and 692 they shut the eyelids
     (babyz/live-drawing.md#the-lids-on-the-pages). Nothing when the action does not play between the states or the
@@ -863,13 +864,15 @@ def frame_events(action_id, sources, start_state, end_state, variant=0, aims=Fal
         elif (op.command == f"soundPlay{len(op.arguments)}" and op.arguments
               and all(type(slot) is int for slot in op.arguments)):
             events.append((len(frames), "sound", op.arguments))
-        elif op.command == "playLayeredVocalAction3" and type(op.arguments[0]) is int:
+        elif (op.command == "playLayeredVocalAction3" or
+              (layered and op.command == "playLayeredAction3" and op.arguments[2] == 0)) and type(op.arguments[0]) is int:
             count = op.arguments[1]
             if isinstance(count, Expression):
                 if count.command != "rand2" or not all(type(item) is int for item in count.arguments):
                     return None
                 count = ("rand2", *count.arguments)
-            events.append((len(frames), "vocal", op.arguments[0], count))
+            kind = "action" if op.command == "playLayeredAction3" else "vocal"
+            events.append((len(frames), kind, op.arguments[0], count))
         elif aims and op.command == "lookForward0":
             events.append((len(frames), "look"))
         elif aims and op.command == "setFudgerTarget2" and all(type(item) is int for item in op.arguments):
@@ -909,6 +912,40 @@ def eat_held_groups(sources, master, *, chair=False):
         return [], {}, {}
     groups.append((prefix, start, end, frames))
     return groups, {str(action): [prefix, prefix]}, events
+
+
+def chair_tray_groups(sources, master):
+    """The reach to each tray slot (0x55c782-0x55c7fa), the hold, return, throws and taps. Action 451 and
+    transition 455 are in eat_held_groups. A throw may play action 109 over its frames without a vocal request.
+    The last two scripts of 457 share their frames but both take part in the choice."""
+    transitions = (("chair-44-45-", None, 44, 45), ("chair-45-44-", None, 45, 44))
+    groups = chair_frames(sources, master, transitions)
+    if not groups:
+        return [], {}, {}
+    variants, events = {}, {}
+    for action, start, end in ((446, 42, 44), (447, 42, 44), (448, 42, 44), (449, 44, 44), (450, 44, 42),
+                               (452, 44, 42), (453, 44, 42), (454, 44, 42), (457, 45, 45)):
+        count = 3 if action == 457 else 1
+        if action not in master.actions or len(master.actions[action].scripts) != count:
+            return [], {}, {}
+        choices = variants[str(action)] = []
+        for variant in range(count):
+            found = frame_events(action, sources, start, end, variant, cues=HOLD_CUES, layered=True)
+            if not found or not found[0]:
+                return [], {}, {}
+            frames, commands = found
+            if action in (446, 447, 448) and not all(
+                    any(mask & (1 << cue) for _, mask, *_ in frames) for cue in (2, 3)):
+                return [], {}, {}
+            if commands:
+                events[f"{action}-{variant}"] = commands
+            if variant and groups[-1][3] == frames:
+                choices.append(choices[-1])
+                continue
+            prefix = f"chair-{action}-{variant}-" if count > 1 else f"chair-{action}-"
+            choices.append(prefix)
+            groups.append((prefix, start, end, frames))
+    return groups, variants, events
 
 
 def poop_groups(sources):
@@ -989,7 +1026,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     *, pose_variant: int | None = None, include_held: bool = False, include_chair: bool = False,
                     include_crib: bool = False, include_reach: bool = False, include_table: bool = False,
                     include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False,
-                    include_grab: bool = False, include_books: bool = False) -> dict:
+                    include_grab: bool = False, include_books: bool = False, include_tray: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1102,13 +1139,18 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                 chair = chair[:-1] + bites + chair[-1:]
                                 candidate["chairScripts"]["variants"].update(bite_variants)
                                 candidate.setdefault("frameEvents", {}).update(bite_events)
+                                if include_tray and bites and "109" in candidate.get("chairVocal", {}):
+                                    tray, tray_variants, tray_events = chair_tray_groups(sources, master)
+                                    chair = chair[:-1] + tray + chair[-1:]
+                                    candidate["chairScripts"]["variants"].update(tray_variants)
+                                    candidate["frameEvents"].update(tray_events)
                             if chair and candidate.get("stateSixPickup"):
                                 lift_state = chair[-1][1]
                                 candidate["chairGroups"] = {}
                                 for prefix, start, end, frames in chair:
-                                    # Frames from states 42 to 44 lift with action 442, those in 6 or 16 with 17
+                                    # Frames from states 42 to 45 lift with action 442, those in 6 or 16 with 17
                                     # (GetNearestActionForCorePose, 0x5943cb, 0x5944ad).
-                                    pickup = chair[-1][0] if end in (lift_state, 43) else candidate["stateSixPickup"]
+                                    pickup = chair[-1][0] if end in (lift_state, 43, 44, 45) else candidate["stateSixPickup"]
                                     candidate["chairGroups"][prefix] = {"states": (start, end), "pickup": pickup}
                                     for index, (frame, mask, scuffle, sound) in enumerate(frames):
                                         if sound:

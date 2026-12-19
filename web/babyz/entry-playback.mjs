@@ -1818,7 +1818,7 @@ const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-",
                      "table-58-27-", "table-27-41-", "table-41-27-", "cry-71-3-", "idle-4-5-", "idle-5-4-",
                      "walk-3-23-", "walk-4-23-", "walk-23-26-", "walk-26-23-", "walk-23-4-", "pick-17-4-",
                      "pick-18-4-", "pick-19-4-", "pick-20-4-", "pick-21-4-", "swat-4-40-", "swat-40-4-",
-                     "eat-held-9-11-", "eat-held-11-9-", "chair-eat-held-44-42-",
+                     "eat-held-9-11-", "eat-held-11-9-", "chair-eat-held-44-42-", "chair-44-45-", "chair-45-44-",
                      "hold-17-7-", "hold-18-7-", "hold-19-7-", "hold-20-7-", "hold-21-7-", "hold-7-9-", "hold-9-7-",
                      "hold-9-12-", "hold-12-9-", "hold-9-14-", "hold-14-9-", "hold-7-59-", "hold-59-7-", "hold-7-4-",
                      "hold-9-2-", "tickle-3-69-", "tickle-69-3-", "tickle-3-67-", "tickle-67-3-", "tickle-3-70-",
@@ -2893,7 +2893,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const glueOf = id => doc.getElementById(id).dataset.glueBall?.split(",").map(Number);
   function pivotPoint(id, ball) {
     // The point of a spin's pivot ball in a frame, at the turn the frame's data was worked out at.
-    const index = scripts?.pivotBalls?.indexOf(ball) ?? -1;
+    const index = (scripts?.pivotBalls ?? chairScripts?.pivotBalls)?.indexOf(ball) ?? -1;
     const point = index < 0 ? null : doc.getElementById(id).dataset.pivots?.split(" ")[index];
     return point ? point.split(",").map(Number) : null;
   }
@@ -3007,7 +3007,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // of its slots, and playLayeredVocalAction3 resolves its count and pushes its action on the layer while the baby
     // can talk (0x4e5926-0x4e595a, 0x4de82e-0x4de86f).
     for (const event of entry.events ?? []) {
-      const {sound, layeredVocal, count, look: looks, aim} = event.dataset;
+      const {sound, layeredVocal, layeredAction, count, look: looks, aim} = event.dataset;
       if (looks || aim) continue;
       if (sound) {
         onFeeding?.("script-sound", sound);
@@ -3015,7 +3015,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       const [low, high] = count.split(",").map(Number);
       const plays = high === undefined ? low : resolveRand(low, high, random);
-      if (voice && canTalk()) pushLayered(layeredVocal, plays);
+      if (layeredAction) pushLayered(layeredAction, plays);
+      else if (voice && canTalk()) pushLayered(layeredVocal, plays);
     }
   }
   function showFrame(id) {
@@ -3847,7 +3848,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function enterSeated() {
     // Plan 15's first step calls Highchair1, which keeps the rest of the current action and enters state 25
-    // (0x52c16f). Its entry looks at the player, pushes action 433 and draws rand2(30, 500) for a later test
+    // (0x52c16f). Its entry looks at the player, pushes 449 while holding a toy or 433 and draws rand2(30, 500)
     // (0x5c556e-0x5c571f).
     //
     // The step first turns the automatic look off (0x56dcd8).
@@ -3857,8 +3858,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.counter = 0;
     seat.wantsOut = false;
     seat.trayLook = false;
+    seat.trayTarget = null;
     look("user");
-    push("chair-sit-");
+    push(carried ? variants[449][0] : "chair-sit-");
     seat.wait = rand2(30, 500, random);
   }
   function trayToys() {
@@ -3866,7 +3868,60 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return scene.dataset.chairTray ? Array.from(scene.querySelectorAll("[data-chair-slot]"))
       .filter(toy => !toy.dataset.held).sort((a, b) => Number(a.dataset.chairSlot) - Number(b.dataset.chairSlot)) : [];
   }
-  function completedInChair() {
+  function reachForTray() {
+    // State 25 tries the three places in order on each empty-handed update from skill 3 stage 4
+    // (0x5c5aa9-0x5c60c1). Plan 15 takes an ordinary toy to step 40. A food container with portions
+    // left takes a different step, 44, which picks out a Food Blob and is outside the movable toys here.
+    const stage = baby.development[3];
+    if (stage < 4 || !pick || !chairScripts?.variants?.[446]) return false;
+    // The page omits a new cracker or cookie's size. Both modules draw 5 to 10 (RVA 0x123d-0x1252).
+    const toys = trayToys().filter(toy => toyThere(toy) && (toy.dataset.toySize === undefined
+      ? Number(toy.dataset.edible) === 100 : Number(toy.dataset.toySize) < 100));
+    const chosen = toys.find(toy => percentChance(Number(toy.dataset.edible) === 100 ? 3 : 1));
+    if (chosen) seat.trayTarget = chosen;
+    const toy = seat.trayTarget;
+    if (!toys.includes(toy) || (stage <= 6 && percentChance(20))) return false;
+    // PickUpSprite3 enters state 36. Tray slots at 0x4534, 0x4544 and 0x4554 select fixed actions in
+    // place of the floor's angle test (0x56dbbe-0x56dc1b, 0x55c775-0x55c804).
+    resetStack();
+    leavePlace();
+    seat.state = "traypick";
+    seat.attach = false;
+    seat.slot = toy.dataset.chairSlot;
+    lookAt(toy);
+    const action = [448, 446, 447][seat.slot];
+    push(variants[action][0]);
+    pickFromTray();
+    return true;
+  }
+  function pickFromTray() {
+    // Cue 2 sets distance and delay to zero in the chair, so the next pop attaches the toy to
+    // universal ball 20 (0x55c996-0x55c9aa, 0x55ca24-0x55ca87). The hand can take it first.
+    const toy = seat.trayTarget;
+    if (pop()) {
+      enterSeated();
+      seated();
+      return;
+    }
+    if (seat.attach && toy.dataset.chairSlot === seat.slot && !toy.dataset.held && toyThere(toy)) {
+      holdPickedToy(toy);
+    }
+    seat.attach = Boolean(seat.cues & (1 << 2));
+    align();
+  }
+  function releaseFromChair() {
+    // Cue 3 of action 450 puts the toy back in the chair. Action 451 bites the treat. The others
+    // throw at speed 50 and a signed rand2(96, 128) (0x5c62c6-0x5c643a, 0x5c6951-0x5c69db).
+    if (seat.chairAction === 451) return biteHeldTreat(carried);
+    const toy = carried.id;
+    carry(null);
+    if (seat.chairAction === 450) onFeeding?.("toy-baby-drop", {toy, tray: true});
+    else {
+      const [dx, dy] = projectPoint(rand2(96, 128, random) * (turn > 0 ? 1 : -1), 50);
+      onFeeding?.("toy-baby-drop", {toy, dx, dy});
+    }
+  }
+  function completedInChair(offeredFood) {
     // Each occupied place of the tray gets a 10 percent chance in order, and the baby looks at the toy of the first
     // that wins. If none wins, a previous tray target raises the chance of looking elsewhere from 50 to 90 percent: at
     // the player at 70 percent, else at a random point (VA 0x5c6b86-0x5c6fa8).
@@ -3879,13 +3934,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (percentChance(70)) look("user");
       else lookAtRandomPoint();
     }
-    // State 25 chooses an empty-handed action before testing its wait or the time since the last cry. Once the
-    // baby wants out, it can replace the choice with metascript 631 (VA 0x5c7254-0x5c73e5).
-    const action = percentChance(seat.wantsOut ? 50 : 30) ? 438 : percentChance(90) ? 433 : 436;
+    // State 25 can let the toy go, eat a treat, tap the tray or hold on to the toy. An offered meal
+    // also makes the baby put down or throw a held non-food toy. Only empty hands allow the cry's
+    // metascript 631 to replace the choice (0x5c70bd-0x5c73e5).
+    const treat = Number(carried?.dataset.edible) === 100;
+    let action;
+    if (carried && (percentChance(50) || (offeredFood && !treat))) {
+      action = [450, 452, 453, 454][(random() >> 2) % 4];
+    } else if (treat && percentChance(50)) {
+      action = 451;
+      look("forward");
+    } else if (percentChance(seat.wantsOut ? 50 : 30)) action = carried ? 457 : 438;
+    else action = carried ? 449 : percentChance(90) ? 433 : 436;
+    seat.chairAction = action;
     if (seat.counter > seat.wait * 14 || (seat.lastCry > 0 && seat.ticks - seat.lastCry < 30 * 14)) {
       seat.wantsOut = true;
     }
-    const cry = seat.wantsOut && actions[631] && percentChance(75);
+    const cry = seat.wantsOut && !carried && actions[631] && percentChance(75);
     if (seat.wantsOut) goals.free.talk = !cry;
     feelInPlace(cry);
     if (cry) {
@@ -3893,7 +3958,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       seat.queue.push(metascript(631, (random() >> 2) % actions[631].length));
     } else {
       const groups = variants[action];
-      push(groups[groups.length > 1 ? (random() >> 2) % groups.length : 0]);
+      const index = groups.length > 1 ? (random() >> 2) % groups.length : 0;
+      push(groups[index], doc.getElementById(`events-${action}-${index}`));
     }
   }
   function feelInPlace(cries) {
@@ -3920,8 +3986,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // ball (0x5c578f-0x5c582a, 0x5c5a3d-0x5c5aa1). Plan 15 then starts state 46 for a bottle within 100 whose
     // medicine adjective is 0 or less (0x56d88f-0x56d955, 0x56db76-0x56db91).
     seat.counter++;
+    if (carried && (!toyThere(carried) || scene.dataset?.heldToy === carried.id)) carry(null);
     const toy = heldBottle();
-    if (toy && seat.counter > 3 && Number(toy.dataset.medicine) <= 0 && distances(toy).toy < 20) {
+    const milk = toy && Number(toy.dataset.medicine) <= 0 && distances(toy).toy < 20;
+    if (!carried && seat.counter > 3 && milk) {
       // SuckleSprite1 keeps the rest of the current action (0x52d1c9). State 46 hides the bottle's ball 3 and
       // pushes action 62 (0x58adf2-0x58ae9f). Its entry looks at the cursor's sprite, the player (0x58aee0), and then
       // ends a cry: a cry about the bottle's concept first gets what it cries about (GotWhatIAmCryingAbout,
@@ -3945,12 +4013,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A sprite offered at field 0x5430 with an edible adjective of at least 99, a spoon with food or a treat, ends
     // state 25 in the same way (0x5c591d-0x5c5942, 0x5c5a70-0x5c5aa1).
     const treat = Number(seat.offered?.dataset.edible) >= 99 && doc.getElementById("layered-hand-bite");
-    if (seat.counter > 3 && (seat.offered?.dataset.food || treat) && doc.getElementById("spoon-bite-0")) {
+    const food = seat.offered?.dataset.food || treat;
+    if (!carried && seat.counter > 3 && food && doc.getElementById("spoon-bite-0")) {
       enterHandFed();
       return;
     }
+    if (!carried && reachForTray()) return;
     if (pop() && chairScripts) {
-      completedInChair();
+      completedInChair(milk || food);
       pop();
     } else if (seat.cues & (1 << 6)) {
       // State 25 calls the chair's SetUsed on cue 6 (0x5c62a3-0x5c62c0). After a feeding handoff the rest
@@ -3959,6 +4029,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       for (const toy of trayToys()) if (percentChance(75)) toy.dispatchEvent(new Event("babyz-chair-tap"));
       onFeeding?.("chair-tray");
     }
+    if (carried && (seat.cues & (1 << 3))) releaseFromChair();
     align();
   }
   function feederConcept() {
@@ -5641,9 +5712,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // ball it measures the toy from, whose points the frames carry with the pivot balls', and the swat's groups of
   // actions 422 and 421 with the block of action 422 (frameCommands). The swat reads the point of the hand, which the
   // frames carry where the pose view holds the reach.
-  const pick = scripts?.pickUp;
+  const pick = scripts?.pickUp ?? (chairScripts?.holdBall ? chairScripts : null);
   const liveGroup = prefix => doc.getElementById(prefix + "0")?.dataset.liveFrame !== undefined;
-  const picksLive = walksLive && Boolean(pick) && Boolean(scripts.frames?.["3"]) &&
+  const picksLive = walksLive && Boolean(scripts?.pickUp) && Boolean(scripts.frames?.["3"]) &&
     [pick.holdBall, pick.measureBall].every(ball => scripts.pivotBalls.includes(ball)) &&
     Object.values(pick.groups).every(liveGroup);
   const swat = scripts?.swat;
@@ -5740,20 +5811,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (found && found.distance <= 30) Object.assign(play, {count: 0, at: found.index});
     }
     if (play.count >= 0 && play.count === play.at + 1 && there && Number(play.toy.dataset.toySize) !== 100) {
-      letGo();
-      carry(play.toy);
-      onFeeding?.("toy-baby-hold", {toy: carried.id});
-      // A successful pickup answers a matching want (0x55cb4a-0x55cb70).
-      if (wantsToy(carried)) baby.want = null;
-      carryToy();
-      if (percentChance(50)) {
-        const seconds = rand2(2, 4, random);
-        feel(0, rand2(25, 75, random), {seconds, about: play.toy});
-      }
+      holdPickedToy(play.toy);
     }
     if (!done) return;
     seat.play = null;
     goals.setPlanStepStatus(carried === play.toy ? 3 : 4);
+  }
+  function holdPickedToy(toy) {
+    letGo();
+    carry(toy);
+    onFeeding?.("toy-baby-hold", {toy: toy.id});
+    // A successful pickup answers a matching want (0x55cb4a-0x55cb70).
+    if (wantsToy(toy) || (baby.want && baby.want.concept === handFood(toy))) baby.want = null;
+    carryToy();
+    if (percentChance(50)) {
+      const seconds = rand2(2, 4, random);
+      feel(0, rand2(25, 75, random), {seconds, about: toy});
+    }
   }
   function carryToy() {
     // The held toy follows the baby. In each update BabySprite::RunUpdate calls UpdateShiftSprite (slot +0x17c,
@@ -5768,11 +5842,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     //
     // A toy drawn from a ball model is held by a ball of its own, which the page does not hold: the page puts the
     // middle of such a toy's rectangle on the ball, and so for a toy whose frames carry their own hold point, the
-    // Rattle's (babyz/toys.md#playing-with-the-toy). The baby lets go of the toy off the floor, as BabyStateHeld's
-    // entry detaches it (VA 0x539c4c), and no longer holds a toy that the hand took or that left the room.
+    // Rattle's (babyz/toys.md#playing-with-the-toy). The baby holds a toy on the floor or in the high chair.
+    // BabyStateHeld detaches it on a lift (VA 0x539c4c). The hand or a room change can take it away too.
     if (!carried) return;
     if (!toyThere(carried) || scene.dataset?.heldToy === carried.id) carry(null);
-    else if (seat?.state !== "floor") letGo();
+    else if (seat?.state !== "floor" && !inChair()) letGo();
     else {
       const point = pivotAt(shownId(), pick.holdBall);
       if (!point) return;
@@ -6199,6 +6273,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     eatHeldUpdate();
     return true;
   }
+  function biteHeldTreat(toy) {
+    // Cue 3 of the chair's 451 and the floor's 376 uses the same chew count, chomp and deletion (0x5c63ef-0x5c643a).
+    baby.bite = {chews: rand2(3, 7, random) + 1, flavor: Number(toy.dataset.flavor)};
+    pushLayered("hand-bite", 1);
+    carry(null);
+    onFeeding?.("treat-eaten", {toy: toy.id});
+  }
   function eatHeldUpdate() {
     // State 16 takes one bite on cue 3. Until then a missing snack cancels it.
     // The layer and chew count survive leaving the pose (0x5a1c95-0x5a2372).
@@ -6209,10 +6290,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       scene.dataset?.heldToy === toy.id || Number(toy.dataset.edible) !== 100);
     if (!lost && !play.bitten && (seat.cues & (1 << 3))) {
       play.bitten = true;
-      baby.bite = {chews: rand2(3, 7, random) + 1, flavor: Number(toy.dataset.flavor)};
-      pushLayered("hand-bite", 1);
-      carry(null);
-      onFeeding?.("treat-eaten", {toy: toy.id});
+      biteHeldTreat(toy);
     }
     if (!lost && !done) return;
     seat.play = null;
@@ -7052,6 +7130,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         seated();
       } else glide();
     } else if (seat.state === "seated") seated();
+    else if (seat.state === "traypick") pickFromTray();
     else if (seat.state === "handfed") handFed();
     else if (seat.state === "suckle") suckle();
     else if (seat.state === "ledgedrop") ledgeDrop();
@@ -7106,7 +7185,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // draws it. A toy in the baby's hands shows in the same way, at the ball that holds it (VA 0x48dbb0-0x48dbf1,
   // 0x48d4bd-0x48d4fe, babyz/toys.md#playing-with-the-toy), with the group "<frame>-over-toy".
   const partUses = new Map();
-  const inChair = () => ["drop", "seated", "handfed", "suckle"].includes(seat?.state);
+  // The live drawing nests the two foreground groups in the order of their balls. Draw each sprite followed
+  // by its group in that same order, even when the baby picked up a toy before sitting in the chair.
+  let toyFirst = false;
+  function orderParts() {
+    const order = toyFirst ? ["toy", "tray"] : ["tray", "toy"];
+    roomPose.after(...order.flatMap(name => partUses.get(name) ?? []));
+  }
+  roomPose.addEventListener?.("babyz-tray-order", ({detail}) => {
+    if (toyFirst === detail.toyFirst) return;
+    toyFirst = detail.toyFirst;
+    if (partUses.size === 2) orderParts();
+  });
+  const inChair = () => ["drop", "seated", "traypick", "handfed", "suckle"].includes(seat?.state);
   function drawPart(name, id) {
     if (!id || roomPose.getAttribute("display") === "none") {
       for (const use of partUses.get(name) ?? []) use.setAttribute("display", "none");
@@ -7118,7 +7209,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         use.setAttribute(attribute, "");
         return use;
       }));
-      roomPose.after(...partUses.get(name));
+      orderParts();
     }
     const [held, rest] = partUses.get(name);
     held.setAttribute("href", "#" + id);

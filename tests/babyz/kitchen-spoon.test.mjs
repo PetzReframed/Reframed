@@ -1436,6 +1436,26 @@ test("a tray place holds a treat, box or cleaning toy through its drop, a tap an
   }
 });
 
+test("a seated pickup frees its tray place and action 450 returns the toy directly to the nearest place", () => {
+  const k = kitchen(undefined, true), toy = trayToy(k, "cracker");
+  trayPointer(toy, "pointerdown", [50, 44]);
+  trayPointer(toy, "pointermove", [200, 145]);
+  trayPointer(toy, "pointerup", [200, 145], 30);
+  k.tick();
+  assert.equal(toy.dataset.chairSlot, "1");
+  k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: toy.id}}));
+  assert.equal(toy.dataset.chairSlot, undefined);
+  k.pressJar([200, 145]);
+  k.releaseJar([200, 145]);
+  assert.equal(k.jar.dataset.chairSlot, "1");
+  // The hand is above the player's drop rectangle when the baby puts the cracker back.
+  toy.setAttribute("transform", "translate(-140 -270)");
+  k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail: {toy: toy.id, tray: true}}));
+  assert.equal(toy.dataset.chairSlot, "0");
+  assert.equal(toy.getAttribute("transform"), "translate(-140 -176)");
+  assert.equal(k.timers.length, 0);
+});
+
 test("a cracker keeps its tray place on reload and a release elsewhere frees it for a food jar", () => {
   const records = new Map();
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
