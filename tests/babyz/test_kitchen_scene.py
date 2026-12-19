@@ -298,8 +298,8 @@ class KitchenSceneTests(unittest.TestCase):
         # The authored bottle at (364, 383) in the smaller layout: its tilted frame spans (-10, -15)-(10, 19) about the
         # origin. Rolled a quarter turn, ball 0 lies on the origin and ball 3 at (0, -4).
         bottle = re.search(r'<g id="milk-bottle" ([^>]*)>', html)[1]
-        self.assertIn('data-hold-ball="0,0" data-nipple-ball="0,-4" data-flavor="5" data-medicine="-1" '
-                      'transform="translate(364 381)"', bottle)
+        self.assertIn('data-hold-ball="0,0" data-nipple-ball="0,-4" data-suckle="" data-flavor="5" '
+                      'data-medicine="-1" transform="translate(364 381)"', bottle)
         self.assertIn('<rect x="-10" y="-15" width="20" height="34" fill="none" pointer-events="all"', html)
         # The second pose leaves out ball 3, which the suckle state hides.
         self.assertEqual([call.kwargs.get("hidden", ()) for call in toy.call_args_list], [(), (3,)])

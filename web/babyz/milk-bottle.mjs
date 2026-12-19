@@ -101,6 +101,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
   }
   function showRect(bottle, [left, top, right, bottom]) {
     const area = bottle.querySelector("rect");
+    bottle.dataset.drawRect = [left, top, right, bottom].join(",");
     for (const [key, value] of [["x", left], ["y", top], ["width", right - left], ["height", bottom - top]]) {
       area.setAttribute(key, String(value));
     }
@@ -177,6 +178,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
       toy.dataset.nippleBall = nippleBall.join(",");
       frame = null;
     }
+    toy.dataset.drawRect = rect.join(",");
     suckled(false);
     mouth = null;
     inMouth = false;
@@ -250,6 +252,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
     lastHand = prior = null;
     scene.dataset.heldToy = toy.id;
     toy.dataset.held = "true";
+    // The glance and the walk to the held bottle use its draw point, as for a Spoon (entry-playback.mjs heldRect).
+    toy.dataset.drawRect = rect.join(",");
     toy.dispatchEvent(new Event("babyz-milk-bottle-pickup", {bubbles: true}));
     move(event);
   }
@@ -328,6 +332,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
     suckled(inMouth);
     toy.dataset.holdBall = frame.hold.join(",");
     toy.dataset.nippleBall = frame.nipple.join(",");
+    toy.dataset.drawRect = frame.rect.join(",");
     place(mouth ? holdTranslation(mouth, frame.nipple) : holdTranslation(lastHand, frame.hold));
   }
   doc.addEventListener("babyz-bottle-turn", event => turn(event.detail));

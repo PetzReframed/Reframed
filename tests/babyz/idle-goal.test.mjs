@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {aimFudger, bindBabyPicking, chickenPoxSpots, createBabyState, normalizeTurn, resolveRand, runMetascript,
   searchGoals, setJustOccurred, urgencyOfOccurring} from "../../web/babyz/entry-playback.mjs";
-import {lookList} from "./looks-fixture.mjs";
+import {lookList, unmindful} from "./looks-fixture.mjs";
 
 const draws = words => () => {
   assert.ok(words.length, "unexpected random draw");
@@ -348,7 +348,7 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
-                   stored = null, music = false, instrument = false} = {}) {
+                   stored = null, music = false, instrument = false, suckle = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -391,7 +391,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     actions: {...SCRIPTS, ...(voice ? VOICE_SCRIPTS : {}), ...(followUps ? {73: FOLLOW_UP_73} : {}),
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {}),
               ...(clothes ? CLOTHES_SCRIPTS : {}), ...(music ? {382: [[["playAction2", 2, 1]]]} : {}),
-              ...(instrument ? {536: [[["playAction2", 3, 1]]]} : {})},
+              ...(instrument ? {536: [[["playAction2", 3, 1]]]} : {}),
+              ...(suckle ? {347: [[["playAction2", 2, 1]]]} : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry ? CRY_FRAMES : {}),
              ...(hold ? HOLD_FRAMES : {}), ...(clothes ? {525: "clothes-525-", 417: "clothes-417-"} : {})},
     ...(hold ? {hold: HOLD} : {}),
@@ -455,6 +456,17 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       if (count > 1) nodes[prefix + "0"].dataset.align = "";
     }
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall ??= "0,0";
+  }
+  if (suckle) {
+    // The glance needs the eyes. The house plays the chair's actions 62 and 651 through the dance's transitions.
+    nodes["baby-eyes"] = {};
+    for (const [prefix, states] of [["music-3-16-", "3,16"], ["music-16-3-", "16,3"],
+                                     ["suckle-a-", "16,16"], ["suckle-b-", "16,16"]]) {
+      nodes[prefix + "0"] = frame({states, glueBall: "0,0", liveFrame: "500"});
+      if (states === "16,16") nodes[prefix + "1"] = frame({glueBall: "0,0", liveFrame: "501", suckleBall: "4,-10"});
+    }
+    nodes["reach-24-3-0"].dataset.liveFrame = "502";
+    for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.suckleBall ??= "0,-10";
   }
   if (play) {
     for (const [prefix, [count]] of Object.entries(PLAY_GROUPS)) {
@@ -961,6 +973,76 @@ function movableToy(x, y, size = 50) {
           getAttribute: name => name === "transform" ? transform : null,
           setAttribute(name, value) { if (name === "transform") transform = value; }};
 }
+
+// The house Kitchen's bottle is separate from the toys the baby can pick up. The hand holds ball 0,
+// initially 44 below the mouth, putting ball 3 exactly 20 away. Word 120 draws goal 34 over goal 23.
+function floorBottle(fullness = 50) {
+  const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+  const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, suckle: true, entry: "24,24",
+                         sit: 3, words: Array(300).fill(120), stored: {fullness: String(fullness)}});
+  const bottle = {id: "milk-bottle-fridge-1", dataset: {suckle: "", medicine: "-1", flavor: "5", holdBall: "0,0",
+                                                       nippleBall: "0,-24", drawRect: "-10,-25,10,25", hand: "500,674"},
+                  getAttribute: name => name === "transform" ? `translate(${bottle.dataset.hand.replace(",", " ")})` : null};
+  baby.nodes[bottle.id] = bottle;
+  baby.nodes["bottle-live"] = {};
+  baby.moveTo(500, 640);
+  baby.entered();
+  baby.handTakes(bottle.id);
+  baby.updates(4);
+  assert.equal(baby.sent("bottle-turn").at(-1).distance, 44);
+  assert.deepEqual(baby.resumes(), ["babble"]);
+  baby.updates(8);
+  assert.deepEqual(baby.resumes(), ["babble", "suckleSprite"]);
+  assert.deepEqual(baby.sent("suckle-start"), []);
+  bottle.dataset.hand = "500,654";
+  for (let i = 0; i < 12 && baby.href() !== "#suckle-a-0"; i++) baby.update();
+  assert.equal(baby.href(), "#suckle-a-0");
+  assert.equal(baby.sent("suckle-start").length, 1);
+  assert.deepEqual(baby.sent("suckle-mouth").at(-1), [500, 630]);
+  return {baby, bottle};
+}
+
+test("a baby on the floor follows a held Milk Bottle, drinks every other action and lets go past 100", () => {
+  const {baby, bottle} = floorBottle();
+  baby.update();
+  assert.deepEqual(baby.sent("suckle-mouth").at(-1), [504, 630]);
+  assert.deepEqual(baby.sent("meal"), []);
+  baby.update();
+  assert.deepEqual(baby.sent("meal"), [{flavor: 5}]);
+  baby.updates(2);
+  assert.deepEqual(baby.sent("meal"), [{flavor: 5}]);
+  baby.updates(2);
+  assert.deepEqual(baby.sent("meal"), [{flavor: 5}, {flavor: 5}]);
+  assert.deepEqual(baby.sent("suckle-sprite-dose"), []);
+  bottle.dataset.hand = "500,730";
+  baby.update();
+  assert.deepEqual(baby.sent("suckle-end"), []);
+  bottle.dataset.hand = "500,731";
+  baby.update();
+  assert.equal(baby.sent("suckle-end").length, 1);
+  assert.deepEqual(baby.sent("suckle-sprite-end"), []);
+  assert.equal(baby.sent("meal").length, 2);
+});
+
+test("a full baby on the floor still takes milk and can finish after eleven actions", () => {
+  const {baby} = floorBottle(100);
+  baby.words.fill(0);
+  baby.updates(21);
+  assert.equal(baby.sent("meal").length, 5);
+  assert.equal(baby.sent("suckle-end").length, 0);
+  baby.update();
+  assert.equal(baby.sent("meal").length, 6);
+  assert.equal(baby.sent("suckle-end").length, 1);
+});
+
+test("letting the Milk Bottle go before the first action ends gives no meal", () => {
+  const {baby, bottle} = floorBottle();
+  baby.handTakes("");
+  delete bottle.dataset.hand;
+  baby.updates(3);
+  assert.equal(baby.sent("suckle-end").length, 1);
+  assert.deepEqual(baby.sent("meal"), []);
+});
 
 test("a baby looks at the toy it walks to, and while that is far at times at the player", () => {
   const walking = x => {

@@ -446,8 +446,8 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // BabyGoalSuckleSprite (34) answers only event 20, which the glance sends about the sprite in the hand with the
   // cursor as its second sprite (attend), for a baby that does not cry (FilterCryingForIt, 0x54d90c) as far inside the
   // room as for Babble (0x54d93a-0x54d9a2), and a sprite that can suckle (GetIsSuckleable, slot +0x350, 0x54db48), the
-  // Medicine Dropper, in no strong container (0x54db13). The tests of the baby's feelings pass for a baby without a
-  // personality: IFeelOKAbout answers yes about any sprite (slot +0x8d0, VA 0x560a68, 0x54db79, 0x54ddf8), and
+  // Medicine Dropper or Milk Bottle, in no strong container (0x54db13). A baby without a personality feels well about
+  // any sprite: IFeelOKAbout answers yes (slot +0x8d0, VA 0x560a68, 0x54db79, 0x54ddf8), and
   // IFeelFinickyAbout no about the cursor while trait 5 lies below 51 (slot +0x8d4, VA 0x560a9d, 0x54de22), which a
   // personality without goal attitudes gives 50 as it gives trait 0 (TRAIT_ZERO). It answers at priority 99 (0x54e238)
   // with 500 and a third of the two attitudes at the middle value, 534, without a draw (BabyGoalSuckleSprite::Filter,
@@ -2518,7 +2518,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // 0x57fef9-0x57ff15): event 19 for the toys of the 42nd update, 21 in the update after the hand let the baby go,
       // and 20 for the toy in the hand. For the toy in the hand it keeps the toy and the update, and sends nothing
       // about that toy again for 70 updates (fields 0x984 and 0x974, 0x57fea5-0x57fef3, 0x57ff36). The page sends
-      // event 20 alone, about a toy that can suckle, the Medicine Dropper (heldToyEvent).
+      // event 20 alone, about the Medicine Dropper or Milk Bottle (heldToyEvent).
       if (found && found === carried && !(attention.held === carried && tick - attention.heldAt < 70)) {
         Object.assign(attention, {held: carried, heldAt: tick});
         if (!all && carried.dataset.suckle !== undefined) heldEvent = carried;
@@ -2877,13 +2877,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // States 23, 25 and 46 hold ball 70 on the seat after each pop (0x59f82f, 0x5c771a, 0x58b70a).
     const [bx, by] = pairOf(shownId(), "landingBall");
     roomPose.setAttribute("transform", `translate(${seatPoint[0] - bx} ${seatPoint[1] - by})`);
-    if (seat.state === "suckle") onFeeding?.("suckle-mouth", ballPoint("suckleBall"));
     if (seat.state === "handfed" && seat.spoon && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
     const held = doc.getElementById(scene.dataset.heldToy ?? "");
-    if (held?.dataset.hand && held.dataset.nippleBall && doc.getElementById("bottle-live")) turnBottle(held);
-    else seat.bottleAim = null;
+    alignBottle(held);
     if (held?.dataset.hand && held.dataset.mouthBall && doc.getElementById("spoon-live")) turnSpoon(held);
     else seat.spoonAim = null;
+  }
+  function alignBottle(held) {
+    // RunUpdateTugging follows ball 123 of the frame just shown, whether the baby sits in a chair or on the floor.
+    const attached = seat.state === "suckle" || Boolean(seat.suckle?.toy.dataset.nippleBall);
+    if (attached) onFeeding?.("suckle-mouth", ballPoint("suckleBall"));
+    if (held?.dataset.hand && held.dataset.nippleBall && doc.getElementById("bottle-live")) turnBottle(held, attached);
+    else seat.bottleAim = null;
   }
   function heldBottle() {
     const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
@@ -2901,6 +2906,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return {hand: length(hand), toy: length([hand[0] + nx - hx, hand[1] + ny - hy])};
   }
   function suckleDistances(toy) {
+    if (toy.dataset.nippleBall) return distances(toy);
     // The same lengths for the Medicine Dropper, which the hand holds at its ball 4 and which measures from its tip,
     // ball 0 (fields 0x452c and 0x4528): the page takes both points from the frame the dropper shows.
     const [x, y] = translation();
@@ -3039,8 +3045,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Array.from(toy.querySelectorAll?.(toy.dataset.capacity ? "[data-food-frame]" : "[data-toy-frame]") ?? [])
       .some(image => image.getAttribute("display") !== "none");
   function heldRect(toy) {
-    // The draw rectangle of the held sprite: the spoon keeps its own relative to its translation, and a movable toy
-    // has the rectangle of the frame it shows.
+    // The Spoon and Milk Bottle keep their own draw rectangle relative to their translation. Other movable toys
+    // have the rectangle of the frame they show.
     const [x, y] = toyTranslation(toy);
     if (toy.dataset.drawRect) {
       const [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
@@ -3069,7 +3075,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return {angle: angle < 0 ? -Math.round(-angle) : Math.round(angle),
             distance: Math.min(1000, Math.round(Math.hypot(dx, dy)))};
   }
-  function turnBottle(bottle) {
+  function turnBottle(bottle, attached) {
     // ToySprite3D::CustomAlignToPointsOrientation sets the XY angle directly. The two other turns aim
     // at the Milk Bottle's PreRoll and PreTilt, 64 and 12 (0x67d188-0x67d1d5, 0x69ffa9-0x69ffc3).
     if (seat.bottleAim?.toy !== bottle) {
@@ -3082,7 +3088,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     aim.preTilt = aimFudger(aim.tilt, aim.preTilt);
     const {angle, distance} = handAim(bottle, ballPoint("suckleBall"));
     if (distance) aim.roll = angle;
-    if (distance || seat.state === "suckle") {
+    if (distance || attached) {
       aim.turn.target = 64;
       aim.tilt.target = 12;
     }
@@ -3905,6 +3911,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     enterSeated();
     seated();
   }
+  function finishMilkAction(suckle) {
+    // State 46 feeds on the first, third and every other completed action (0x58b4f2-0x58b521). The full test
+    // follows the meal and can end the suckle only after ten actions (0x58b535-0x58b560).
+    if (suckle.count % 2 === 0) onFeeding?.("meal", {flavor: Number(suckle.toy.dataset.flavor)});
+    const full = fullChance(fullness(), TRAIT_ZERO, random);
+    if (++suckle.count > 10 && full) return true;
+    askEyes(percentChance(20) ? "closed" : "normal");
+    return false;
+  }
   function suckle() {
     // Each update of state 46 first takes the baby's freedom to talk (0x58acf9). The state ends with status 4 unless
     // the cursor holds the bottle with the hand within 100 of the suckle ball (0x58b2c1-0x58b33f).
@@ -3918,17 +3933,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       align();
       return;
     }
-    if (Number(toy.dataset.medicine) <= 0) {
-      // BabyJustAteSomething on the first, third and every other completed action (0x58b4f2-0x58b521).
-      if (seat.count % 2 === 0) onFeeding?.("meal", {flavor: Number(toy.dataset.flavor)});
-      const full = fullChance(fullness(), TRAIT_ZERO, random);
-      seat.count++;
-      if (full && seat.count > 10) {
-        leaveSuckle();
-        return;
-      }
-      // EyesClosed at 20 percent, otherwise EyesNormal (0x58b60c-0x58b651).
-      askEyes(percentChance(20) ? "closed" : "normal");
+    if (finishMilkAction(seat)) {
+      leaveSuckle();
+      return;
     }
     seat.action = nextSuckleAction(seat.action, random);
     push(seat.action);
@@ -4959,6 +4966,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The movable toys shown in the baby's room, which the page takes for GetAllToys (lookAround).
   const shownToys = () => Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? []);
   function toyThere(toy) {
+    // The Kitchen draws its bottles separately from the toys the baby can play with. Plan 37 walks to the
+    // one in the hand, including a fresh copy from the refrigerator or the food closet.
+    if (toy?.dataset?.nippleBall) return heldBottle() === toy;
     return shownToys().includes(toy);
   }
   function rootedToy(toy) {
@@ -5807,17 +5817,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // pushes action 62, which the page plays behind the transitions from state 24 to its state 16 (0x58ae9f), turns
     // the automatic look off (0x58aeca), looks at the cursor's sprite, the player (0x58aee0), and ends a cry
     // (0x58af9e), as in the high chair (seated). Its first update runs in the same call (suckleSpriteUpdate). The page
-    // leaves out the torso's turn toward the cursor (SetTorsoTracking(1, cursor, 400), 0x58aeba) and the fields that
-    // tie the sprite to the baby, and draws the dropper unturned in the hand. It answers false where it cannot play
-    // the suckle.
+    // turns the Milk Bottle and hides ball 3 as in the chair (0x58adf2-0x58ae1c). It leaves out the torso's turn
+    // toward the cursor (SetTorsoTracking(1, cursor, 400), 0x58aeba) and draws the dropper unturned in the hand.
     if (seat?.state !== "floor" || !sucklesHeld) return false;
     interactorToy = toy;
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
     keepRest();
     goals.free.look = 0;
-    seat.suckle = {toy, action: "suckle-a-"};
+    seat.suckle = {toy, action: "suckle-a-", count: 0};
     look("user");
+    if (toy.dataset.nippleBall) onFeeding?.("suckle-start");
     push("suckle-a-");
     if (voice) setCryingStage(-1);
     suckleSpriteUpdate();
@@ -5840,6 +5850,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     if (!popFloor()) return;
+    if (toy.dataset.nippleBall && finishMilkAction(seat.suckle)) {
+      leaveSuckleSprite();
+      goals.setPlanStepStatus(3);
+      return;
+    }
     if (toy.dataset.dose === "1") {
       const level = Math.min(100, brain(4) + 25);
       setCare({medicine: level});
@@ -5856,14 +5871,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function leaveSuckleSprite() {
     // The exit of state 46 (0x58afbe-0x58b1d5): the freedom to talk and to look around, the want and the cry of a
-    // hungry baby for the sprite's concept, the dropper's -1 (wantBottleAgain), and the sprite's foley type 5, which
-    // the dropper plays (web/babyz/intercom.mjs). The original runs the exit as the next state starts, after the plan
+    // hungry baby for the sprite's concept (wantBottleAgain), and the sprite's foley type 5. The Milk Bottle also
+    // shows ball 3 again. The original runs the exit as the next state starts, after the plan
     // took the state's status, and the page before, as the walk's end does (walkOn).
     const suckle = seat?.suckle;
     if (!suckle) return;
     seat.suckle = null;
-    wantBottleAgain(-1);
-    onFeeding?.("suckle-sprite-end", {toy: suckle.toy.id});
+    if (suckle.toy.dataset.nippleBall) {
+      wantBottleAgain();
+      onFeeding?.("suckle-end");
+    } else {
+      wantBottleAgain(-1);
+      onFeeding?.("suckle-sprite-end", {toy: suckle.toy.id});
+    }
   }
   // The tickle (babyz/autonomous-play.md#tickling), where the pose view holds the groups of its actions 686, 683 and
   // 689 with the follow-up's action 46 and the poop's action 64: the baby's answer to the Rag, the Towel, the Blue
@@ -6479,6 +6499,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat?.state === "floor") {
       dodge();
       collide();
+      if (sucklesHeld) alignBottle(heldBottle());
     }
     // The toy the baby holds follows the frame shown (carryToy).
     carryToy();

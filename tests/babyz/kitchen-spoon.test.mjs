@@ -1014,7 +1014,10 @@ test("a turned Milk Bottle draws at the projected grip, hides the nipple at the 
     new CustomEvent("babyz-bottle-turn", {detail: {roll, preRoll: 64, preTilt, distance}}));
   trayPointer(hit, "pointerdown", [200, 130]);
   const live = k.doc.getElementById("bottle-live");
+  assert.equal(bottle.dataset.drawRect, "-5,-10,5,20");
   turn(64);
+  // The floor baby notices and walks to the middle of the turned rectangle, relative to the bottle's origin.
+  assert.equal(bottle.dataset.drawRect, "-19,-7,15,7");
   assert.equal(bottle.dataset.holdBall, "4,0");
   assert.equal(bottle.dataset.nippleBall, "-12,0");
   assert.equal(bottle.getAttribute("transform"), "translate(196 130)");
@@ -1042,6 +1045,7 @@ test("a turned Milk Bottle draws at the projected grip, hides the nipple at the 
   assert.equal(bottle.dataset.chairSlot, "1");
   assert.equal(bottle.dataset.holdBall, "0,0");
   assert.equal(bottle.dataset.nippleBall, "4,-6");
+  assert.equal(bottle.dataset.drawRect, "-5,-10,5,20");
   assert.equal(k.doc.getElementById("bottle-live"), null);
   assert.equal(bottle.querySelector('[data-bottle-pose="whole"]').getAttribute("display"), null);
 });

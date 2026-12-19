@@ -19,7 +19,8 @@ WEB = Path(__file__).resolve().parents[2] / "web/babyz"
 SEAT_RISE = 50
 # The hand holds the Milk Bottle at ball 0 (Sprite_Milk::GetHoldPoint, VA 0x6a0001). GetToyDistFromChrzMouth measures
 # from ball 3, the ball the Sprite_Milk constructor stores at offset 0x4528 (VA 0x67c553, 0x69fe78), and the suckle
-# state hides ball 3 while it runs (VA 0x58adf2-0x58ae1c).
+# state hides ball 3 while it runs (VA 0x58adf2-0x58ae1c). The Milk Bottle module's GetIsSuckleable (slot +0x350,
+# module RVA 0x14a0) returns true for the floor's goal 34.
 BOTTLE_HOLD_BALL, BOTTLE_NIPPLE_BALL = 0, 3
 # The reference installation's saved Kitchen holds the Milk Bottle with flavor 5 and medicine -1 (babyz/feeding.md).
 BOTTLE_FLAVOR, BOTTLE_MEDICINE = 5, -1
@@ -81,7 +82,8 @@ def bottle_view(game_dir: Path, colors: list[str], width: int, height: int, poin
         drawing = live_toy("bottle", toy_model(module, colors, "Milk Bottle", milk_materials(module, colors)))
     return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="milk-bottle" role="img" '
             f'aria-label="Milk Bottle" data-hold-ball="{hold[0]},{hold[1]}" data-nipple-ball="{nipple[0]},{nipple[1]}" '
-            f'data-flavor="{BOTTLE_FLAVOR}" data-medicine="{BOTTLE_MEDICINE}" transform="translate({ox} {oy})">'
+            f'data-suckle="" data-flavor="{BOTTLE_FLAVOR}" data-medicine="{BOTTLE_MEDICINE}" '
+            f'transform="translate({ox} {oy})">'
             # AlpoSprite::RunClicks takes a grab inside the draw rectangle (VA 0x64029f).
             f'<rect x="{left - ox}" y="{top - oy}" width="{right - left}" height="{bottom - top}" fill="none" '
             f'pointer-events="all" cursor="grab"/><g data-bottle-pose="whole">{whole["shapes"]}</g>'
