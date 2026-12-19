@@ -339,6 +339,32 @@ class InstalledPlayMusicTests(unittest.TestCase):
         self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [1040, 1049, 1058])
         self.assertEqual(commands, {f"{n}-0": [(1, "cue24", 50)] for n in (505, 517, 518)})
 
+    def test_hits_on_the_current_instrument_restart_one_timer_and_can_advance_a_beginner(self):
+        self.assertEqual(self.at(0x5308c6, 0x5308cc, 0x5308e9, 0x5308f8, 0x530906, 0x606058, 0x606976,
+                                 0x60698a, 0x606994, 0x606e8f, 0x606e95, 0x606eb4, 0x606eb6, 0x606ec6,
+                                 0x606ee1, 0x606ef7, 0x606f0d, 0x606f23, 0x606f45, 0x606fc7, 0x606fcd, 0x606fec),
+                         [("cmp", "dword ptr [ebp - 0x2c], 0xd"), ("cmp", "dword ptr [ebp - 0x2c], 0x11"),
+                          ("mov", "edx, dword ptr [ecx + 0x540c]"), ("cmp", "eax, dword ptr [ebp - 0x210]"),
+                          ("mov", "byte ptr [ecx + 0x51df], 1"), ("call", "dword ptr [edx + 0x6fc]"),
+                          ("mov", "cl, byte ptr [eax + 0x51df]"), ("mov", "dword ptr [edx + 0x761c], 0"),
+                          ("cmp", "dword ptr [ebp - 0x10], 1"), ("cmp", "dword ptr [ebp - 0x14], 1"),
+                          ("push", "0x14"), ("push", "1"), ("push", "2"), ("call", "dword ptr [edx + 0x628]"),
+                          ("cmp", "dword ptr [eax + 0x5420], 0x210"), ("cmp", "dword ptr [ecx + 0x5420], 0x212"),
+                          ("cmp", "dword ptr [edx + 0x5420], 0x1f9"), ("cmp", "dword ptr [eax + 0x5420], 0x1f8"),
+                          ("call", "dword ptr [edx + 0x98]"), ("call", "dword ptr [edx + 0x8e8]"),
+                          ("push", "0x14"), ("push", "4")])
+        self.assertEqual(self.at(0x606a0f, 0x606bf7, 0x606e73, 0x607286, 0x6072c4, 0x6072e5, 0x6072fb),
+                         [("push", value) for value in ("0x12", "5", "4", "5", "0x4b", "0xe", "0x50")])
+        # BabySoundType 18, 5 and 14 select actions directly. Type 4 draws a curious sound.
+        self.assertEqual([self.slot(0x434ee4, (kind - 1) * 4) for kind in (18, 5, 14, 4)],
+                         [0x434e98, 0x434d9f, 0x434e5c, 0x434d83])
+        self.assertEqual(self.at(0x434e9b, 0x434da2, 0x434e5f, 0x434d8b),
+                         [("mov", "dword ptr [edx + 0x7518], 0x6f"), ("mov", "dword ptr [edx + 0x7518], 0x17"),
+                          ("mov", "dword ptr [ecx + 0x7518], 0x17b"), ("call", "dword ptr [edx + 0x5d0]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x5d0), 0x43584c)
+        self.assertEqual(self.at(0x435853, 0x435855, 0x435857, 0x435859, 0x43585b, 0x43585d),
+                         [("push", "0x19")] + [("push", "0x16")] * 4 + [("call", "0x4f9033")])
+
     def test_practice_checks_grasp_after_picking_the_phrase_and_skips_the_roll_on_exit(self):
         self.assertEqual(self.at(0x607378, 0x607382, 0x60738b, 0x607395, 0x6073e9, 0x607423, 0x607429,
                                  0x607442, 0x607444, 0x60744e, 0x6074a4, 0x607585, 0x60758b,

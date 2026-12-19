@@ -1194,6 +1194,41 @@ function atPiano(stage, grasp) {
   return {baby, keys, piano};
 }
 
+test("a tap during single notes can teach a solo, but a hit on a different instrument cannot", () => {
+  for (const event of [13, 17]) {
+    // Skill 1 can progress on a hit even with grasping at 0, which rules out learning between phrases.
+    const {baby, piano, keys} = atPiano(1, 0);
+    for (let i = 0; i < 120 && !keys.length; ++i) baby.update();
+    assert.deepEqual(keys, [3]);
+    baby.binding.pushed({event, toy: {...piano, id: "other"}});
+    baby.update();
+    assert.deepEqual(baby.sent("development"), []);
+    baby.binding.pushed({event, toy: piano});
+    baby.update();
+    assert.deepEqual(baby.sent("development").map(change => change.stages), [[1, 0, 4, 0]]);
+    for (let i = 0; i < 30 && !keys.includes(1); ++i) baby.update();
+    assert.ok(keys.includes(1));
+  }
+});
+
+test("tapping the piano postpones the listening timeout without resetting the total play time", () => {
+  for (const join of [false, true]) {
+    const {baby, piano} = atPiano(0, 0);
+    baby.words.push(...Array(1600).fill(0));
+    for (let i = 0; i < 120 && !baby.musicTicks(); ++i) baby.update();
+    assert.ok(baby.musicTicks());
+    for (let i = 1; i <= 440; ++i) {
+      if (join && i % 90 === 0) baby.binding.pushed({event: 13, toy: piano});
+      const before = baby.musicTicks();
+      baby.update();
+      if (baby.musicTicks() === before) break;
+    }
+    assert.ok(baby.musicTicks() >= (join ? 420 : 140), baby.musicTicks());
+    assert.ok(baby.musicTicks() < (join ? 440 : 160), baby.musicTicks());
+    assert.deepEqual(baby.sent("development"), []);
+  }
+});
+
 test("practice at the Floor Piano changes the next phrase after the skill draw and saves each advance once", () => {
   for (const [grasp, stages] of [[0, []], [1, [1, 4]], [7, [1, 4, 7]]]) {
     const {baby, keys} = atPiano(0, grasp);

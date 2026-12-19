@@ -1984,6 +1984,11 @@ const DODGEABLE = new Set(["block-bucket", "tall-green-plant", "yellow-flowers-p
 const dodgeable = toy => DODGEABLE.has(toy.dataset.toyKind) || toy.dataset.pictureBook !== undefined;
 const TOY_TYPES = {"white-pillow": 40, "blue-pillow": 40, "floor-piano": 37};
 
+function curiousSound(random) {
+  // GetACuriousSound (0x43584c).
+  return [22, 22, 22, 22, 25][(random() >> 2) % 5];
+}
+
 function genericBabySound(random) {
   return [25, 25, 25, 24, 22][(random() >> 2) % 5];
 }
@@ -2737,6 +2742,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // BabySprite::HandleEvents turns a baby free to look, as GetFreeToAutoLook answers (slot +0x510), toward the
     // sprite of event 13 or 17 with LookAtSprite1 (VA 0x5308c6-0x53094a), whose look follows the sprite's draw point
     // (babyz/rooms.md#the-outdoor-recordings).
+    // HandleEvents marks a hit on the instrument in use even when the baby cannot turn to look
+    // (0x5308c6-0x530906). Several hits within one update share one flag.
+    if ((event === 13 || event === 17) && seat?.play?.music && seat.play.toy === toy) seat.play.music.tapped = true;
     if ((event === 13 || event === 17) && goals.free.look) {
       if (toy) lookAt(toy);
       else look("follow", {at: () => at});
@@ -3704,7 +3712,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (percentChance(25)) soothe(1);
       const urgency = urgencyOfOccurring(voice.dramaOne, baby.ticks, DRAMA_ONE.period, DRAMA_ONE.low, DRAMA_ONE.high,
                                          random);
-      const action = urgency === 100 ? 111 : [22, 22, 22, 22, 25][(random() >> 2) % 5];
+      const action = urgency === 100 ? 111 : curiousSound(random);
       if (goals.free.look) {
         divert("player", true);
         requestSound(action);
@@ -4328,7 +4336,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat.feeder && seat.disliked) requestSound(refusalSound(random));
     else {
       const kind = seat.feeder ? [4, 8][(random() >> 2) % 2] : [4, 10, 10][(random() >> 2) % 3];
-      if (!waiting && kind === 4) requestSound([22, 22, 22, 22, 25][(random() >> 2) % 5]);
+      if (!waiting && kind === 4) requestSound(curiousSound(random));
       else if (!waiting) requestSound(kind === 8 ? 109 : genericBabySound(random));
     }
     if (!waiting) seat.eatingSoundAt = baby.ticks;
@@ -6917,7 +6925,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     endLocomotion();
     keepRest();
     goals.free.talk = false;
-    percentChance(25);
+    const sing = percentChance(25);
     if (drum) {
       letGo();
       carry(toy, scripts.drum.ball);
@@ -6929,7 +6937,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       : (stage === 0 ? 536 : stage === 1 ? 505 : 545);
     const countdown = stage < 2 ? rand2(1, 10, random) : 0;
     pushPlay(action);
-    seat.play = {toy, music: {at: drawPoint(heldRect(toy)), drum, stage, action, count: 0, countdown, emotion: null}};
+    seat.play = {toy, music: {at: drawPoint(heldRect(toy)), drum, stage, action, count: 0, sinceHit: 0,
+                              tapped: false, sing, countdown, emotion: null}};
     musicUpdate();
     return true;
   }
@@ -6944,9 +6953,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (EmotionToken, VA 0x5a24f0, 0x605d61-0x605e6c). The update then pops, and a refused pop ends it
     // (0x60606a-0x606079). Cue 4 turns the baby's head to the instrument (SetHeadTracking, slot +0x13c,
     // 0x6064b5-0x60651f), which the page shows as its look at the instrument (lookAt).
-    // The two counters advance together while the player does not join in. The page has no jam partner.
     const {toy, music} = seat.play;
     music.count++;
+    music.sinceHit++;
     const [x, y] = toyThere(toy) ? drawPoint(heldRect(toy)) : [];
     const moved = music.drum ? carried !== toy : x !== music.at[0] || y !== music.at[1];
     if (x === undefined || scene.dataset?.heldToy === toy.id || moved) {
@@ -6965,6 +6974,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           ? musicEmotion(rand2(1, 100, random)) : null;
       }
     }
+    if (music.tapped) answerMusicHit(toy, music);
     const done = popFloor();
     if (done === null) return;
     if (seat.cues & (1 << 4)) lookAt(toy);
@@ -6976,7 +6986,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (!done) return;
     if ((music.count > 420 && percentChance(3)) ||
-        (music.stage < 2 && music.count > 140 && percentChance(10))) {
+        (music.stage < 2 && music.sinceHit > 140 && percentChance(10))) {
       leaveMusic();
       goals.setPlanStepStatus(3);
       return;
@@ -6998,13 +7008,49 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     pushPlay(music.action);
     popFloor();
   }
+  // HandleMusicalInstrumentTapped runs after the expression timer and before the next pose
+  // (0x606058, 0x6068bf). Only the short exit timer restarts. A note on the piano can also
+  // bring the baby's attention back from watching the player.
+  function answerMusicHit(toy, music) {
+    music.tapped = false;
+    music.sinceHit = 0;
+    if (music.stage < 2) {
+      lookAt(toy);
+      const reaction = percentChance(50) ? 6 : percentChance(50) ? 0 : null;
+      if (reaction != null) {
+        requestSound(reaction === 6 ? 111 : 23);
+        unfeel(music.emotion);
+        music.emotion = feel(reaction, rand2(1, 100, random));
+        music.countdown = rand2(10, 20, random);
+      } else if (pendingVoice.token === -1) requestSound(curiousSound(random));
+      if (!music.drum && !scripts.actions[545]) return;
+      if (music.stage === 0) {
+        if (baby.development[3] >= 1 && percentChance(20)) learnMusic(music, 1);
+      } else {
+        if (![528, 530, 505, 504].includes(music.action)) {
+          keepRest();
+          music.action = music.drum ? drumStrike() : 505;
+          pushPlay(music.action);
+        }
+        if (percentChance(20)) learnMusic(music, 4);
+      }
+    } else {
+      unfeel(music.emotion);
+      music.emotion = musicEmotion(rand2(1, 100, random), 4);
+      if (!music.sing) music.sing = percentChance(5);
+      if (music.sing && percentChance(75)) {
+        requestSound(379);
+        music.sing = percentChance(80);
+      }
+    }
+  }
   function learnMusic(music, stage) {
     if (music.stage === stage) return;
     music.stage = baby.development[2] = stage;
     keepDevelopment();
   }
-  function musicEmotion(strength) {
-    return feel([0, 0, 0, 5, 8][rand2(0, 4, random)], strength);
+  function musicEmotion(strength, fourth = 5) {
+    return feel([0, 0, 0, fourth, 8][rand2(0, 4, random)], strength);
   }
   function leaveMusic() {
     // State 39's exit (0x605a80-0x605bbc) frees the baby to talk on its own, lets go of what it holds
