@@ -11,14 +11,14 @@ import { unfeeling, unmindful } from "./looks-fixture.mjs";
 // adds to a frame, and the frame drawn again when its place names other layers.
 //
 // The mouth's and the brows' layers as a page carries them (#baby-face), with authored scripts and frames. The rest
-// mouth 11 and the bite's mouth 17 are types of one script. The open mouth 18 and the brows' types 2 and 3 have an
+// mouth 11 and the bite's mouth 17 are types of one script. The open mouth 18 and the brows' types 1 to 3 have an
 // intro, a loop and an outro. Each script names the frame its frames are measured from, then its frames.
 const FACE = {
   mouth: {rest: 11, types: {11: [50, 50, 50], 17: [57, 57, 57], 18: [51, 52, 53]}},
-  brows: {rest: 2, types: {2: [60, 61, 62], 3: [63, 64, 65]}},
+  brows: {rest: 2, types: {1: [66, 67, 68], 2: [60, 61, 62], 3: [63, 64, 65]}},
   scripts: {50: "900:901,901,901", 57: "900:901,901", 51: "900:902,903", 52: "900:903,903", 53: "900:903,902",
             60: "800:800,801", 61: "800:801,801", 62: "800:801,800", 63: "800:802,803", 64: "800:803,803",
-            65: "800:803,800"},
+            65: "800:803,800", 66: "800:804,805", 67: "800:805,805", 68: "800:805,800"},
 };
 // The rest face: the loops of the two rest types show the same pair in every frame.
 const REST = "900:901 800:801";
@@ -109,11 +109,12 @@ const GROUPS = {
   "spoon-bite-": [2, "42,42", "chair-lift-"], "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function seatedBaby({words = [], face = true, voice = false, feels = false} = {}) {
+function seatedBaby({words = [], face = true, voice = false, feels = false, dislikedFoods} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
   const nodes = {"baby-touch": {}, "baby-eyes": {}};
+  if (dislikedFoods) nodes["babyz-storage"] = {dataset: {dislikedFoods}};
   const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
                                      landingBall: "0,5", frameHeight: "24", ...extra}});
   for (const id of ["entry-reference-0", "held-reference-0", "landing-0", "landing-1"]) nodes[id] = frame({});
@@ -309,7 +310,43 @@ test("a vocal action's frames reach the baby's place in updates that show no new
   assert.deepEqual(baby.words, []);
 });
 
-test("a baby lifted out of the high chair asks for the rest mouth again", () => {
+test("a disliked food adds an emotion about the player until the mouth opens or the baby leaves", () => {
+  for (const lift of [true, false]) {
+    const baby = seatedBaby({feels: true, dislikedFoods: "112"});
+    baby.hold([150, 135], "peas-food-jar");
+    for (let update = 5; update <= 7; update++) baby.tick();
+    const dislike = baby.state.emotions[0];
+    assert.deepEqual(dislike, {emotion: 2, about: "player", strength: 25, priority: 75, updates: null});
+    if (lift) {
+      baby.hold(null);
+      baby.press(150, 95);
+    } else {
+      // Zero passes the 14th update's opening draw.
+      for (let update = 8; update <= 14; update++) baby.tick();
+    }
+    assert.equal(baby.state.emotions.includes(dislike), false);
+  }
+});
+
+test("a reluctant mouth uses the dislike brows and eyes and can shut again on the same update", () => {
+  for (const [opening, closing, mouth] of [[40, null, 50], [36, 36, 50], [36, 40, 52]]) {
+    const baby = seatedBaby({words: Array(10).fill(396), dislikedFoods: "112"});
+    baby.hold([150, 135], "peas-food-jar");
+    for (let update = 5; update <= 13; update++) baby.tick();
+    assert.equal(baby.state.face.mouth.requested, 50);
+    baby.asks();
+    // Skip the feeder recheck, then try 9 and 10 percent on the opening and closing draws.
+    baby.words.splice(0, baby.words.length, 396, opening);
+    if (closing !== null) baby.words.push(closing);
+    baby.tick();
+    assert.equal(baby.state.face.mouth.requested, mouth);
+    assert.equal(baby.state.face.brows.requested, closing === null ? 61 : 67);
+    assert.deepEqual(baby.asks(), closing === null ? [] : ["mean"]);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("a lift shuts an open mouth but a baby with a bite keeps chewing until the swallow", () => {
   // The spoon 50 below the mouth opens it, and no bite follows.
   const open = seatedBaby({words: [0]});
   open.hold([150, 135], "banana-food-jar");
@@ -320,7 +357,7 @@ test("a baby lifted out of the high chair asks for the rest mouth again", () => 
   assert.equal(open.room.href, "#chair-lift-0");
   assert.equal(open.state.face.mouth.requested, 50);
   assert.deepEqual(open.words, []);
-  // A baby lifted while it chews loses its chews on the page, and with them the swallow that asks for the rest mouth.
+  // Lift the baby at the second frame of a chew. Its first pickup frame keeps that pose and the bite's mouth.
   const chewing = seatedBaby({words: [0, 0, 0, 4, 0]});
   chewing.hold([150, 85], "banana-food-jar");
   for (let update = 5; update <= 8; update++) chewing.tick();
@@ -329,8 +366,15 @@ test("a baby lifted out of the high chair asks for the rest mouth again", () => 
   chewing.hold(null);
   chewing.press(150, 95);
   assert.equal(chewing.room.href, "#chair-lift-0");
-  // The chew's frame leaves the place with the seat.
-  assert.equal(chewing.room.dataset.layers, REST);
+  assert.equal(chewing.room.dataset.layers, "700:701 " + REST);
+  assert.equal(chewing.state.face.mouth.requested, 57);
+  chewing.words.push(0, 0, 0);
+  for (let i = 0; i < 4; i++) chewing.tick();
+  assert.deepEqual(chewing.of("meal"), []);
+  assert.equal(chewing.state.face.mouth.requested, 57);
+  chewing.tick();
+  assert.deepEqual(chewing.of("meal"), [{flavor: 13}]);
+  assert.match(chewing.room.dataset.layers, /^710:711 /);
   assert.equal(chewing.state.face.mouth.requested, 50);
   assert.deepEqual(chewing.words, []);
 });

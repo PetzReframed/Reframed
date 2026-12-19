@@ -167,6 +167,7 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
     # The lashes of an appearance with [Eyelash Info], which the page draws with the lids and the prepared pictures
     # leave out with them.
     lashes = baby_eyelashes(sections, colors)
+    thin_fat = [list(map(int, numbers(row))) for row in sections.get("thin/fat", [])]
     # The baby's ball state asks for the outline around its whole shape, whatever its appearance
     # (BabySprite::InitBabySprite, VA 0x5831d8 and 0x5831e5, babyz/live-drawing.md#the-outline-around-the-baby), as a
     # doll's does (tools/babyz/doll_model.py toy_model). The prepared pictures take it on every frame.
@@ -176,6 +177,7 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
             "balls": balls or [], "lines": lines, "paintBalls": paints, "textures": form_textures,
             "polygons": polygons, "eyes": eyes, "baseBallCount": count, "addedGroups": groups, "attached": attached,
             "tears": list(tears), "head": baby_head(sections, count), "outline": True,
+            **({"thinFat": thin_fat} if thin_fat else {}),
             **({"eyelashes": lashes} if lashes else {}), **({"spots": spots} if spots else {})}, frames
 
 

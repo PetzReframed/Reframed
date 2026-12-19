@@ -17,7 +17,8 @@ from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.diaper_genie import FRAMES, GENIE, SOUND_LIST
 from tools.babyz.entry_animation import (CRIB_GROUPS, TABLE_CRY_GROUPS, TABLE_CRY_METASCRIPTS, TABLE_CRY_VOCAL,
-                                         metascripts, table_groups, transition_action, vocal_actions)
+                                         TABLE_SCRUB_METASCRIPTS, metascripts, table_groups, transition_action,
+                                         vocal_actions)
 from tools.babyz.kitchen_fridge import frames_of
 from tools.babyz.nursery_browser import filmstrip_group, sound_bank
 from tools.babyz.nursery_inventory import WINDOW_FOLEY_SLOTS
@@ -357,6 +358,24 @@ class InstalledDiaperChangingTests(unittest.TestCase):
         language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", "CLOTHESCLOSET"))
         sounds = sound_bank(room, room, language, SOUND_LIST, WINDOW_FOLEY_SLOTS)
         self.assertEqual((sounds["open"], sounds["close"], len(sounds["clips"])), ([0, 0, 0, 0], [1, 1, 1], 2))
+
+    def test_scrubbing_on_the_changing_table(self):
+        # CheckForScrubbingOrTickling(false), then ResetStack(0, 5) only for a scrub, outside 634 and
+        # before the baby wants to leave. On completion, a baby that already wants out skips the test of
+        # the scrub result, which otherwise sets action 634 or replaces 634 with 356.
+        for address, expected in (
+            (0x5c4dec, "6a008b45c48b108b4dc4ff92140700008845d08b45d025ff00000085c074308b4dc481b9205400007a020000"
+                       "74218b55c433c08a826875000085c075126a056a008b4dc48b118b4dc4ff9298000000"),
+            (0x5c4e69, "8b4dc433d28a916875000085d20f85a4000000"),
+            (0x5c4ec6, "8b4dd081e1ff00000085c9740f8b55c4c782205400007a020000eb3e8b45c481b8205400007a020000752f8b4dc4"
+                       "c7812054000064010000"),
+        ):
+            self.assertEqual(self.code(address, len(expected) // 2).hex(), expected, f"{address:#x}")
+        _, sources = self.sources()
+        self.assertEqual(metascripts(sources, TABLE_SCRUB_METASCRIPTS), {
+            "634": [[["playAction2", 66, ["rand2", 0, 1]], ["playAction2", action, 1]]
+                    for action in (428, 427, 441, 582)],
+            "66": [[["playLayeredVocalAction3", action, 1, 0]] for action in (23, 24)]})
 
     def test_cry_on_the_changing_table(self):
         # The state's code is compared in test_diaper_in_the_hand. A baby in states 27, 41 and 58 is lifted with action

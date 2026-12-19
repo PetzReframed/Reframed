@@ -356,6 +356,13 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
       mouth = null;
       pose();
     }
+    const slot = spoon.dataset.cabinetSlot;
+    delete spoon.dataset.cabinetSlot;
+    if (cancel && slot !== undefined) {
+      putAway();
+      scene.dispatchEvent(new CustomEvent("babyz-cabinet-cancel", {detail: {kind: "spoon", slot: Number(slot)}}));
+      return;
+    }
     if (cancel) {
       // A cancelled hold puts the spoon back where it was taken: in the room, where a motion that the grab held goes
       // on, or into the closet.
@@ -370,7 +377,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     // A gentle release over the open food closet puts the spoon back (closet.mjs): AlpoSprite::RunClicks takes the
     // hand's move since the previous update below 30 (VA 0x640903-0x640914).
     const at = roomPoint(event), prior = at && sample(event, at);
-    const detail = {kind: "spoon", point, scene};
+    const detail = {kind: "spoon", point, hand: at, scene};
     const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
     const slow = prior && Math.hypot(at[0] - prior[0], at[1] - prior[1]) < 30;
     if (slow) sound("drop");

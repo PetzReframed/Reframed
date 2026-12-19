@@ -63,6 +63,27 @@ EXE_CODE = (
     (0x56da73, "8b450c8b4814898d70ffffff8b9570ffffff528b45ec8b108b4decff92dc070000e9240600"),
     # Step 6 goes to step 0 for either value of field 0x7624, and step 7 does as well.
     (0x56da99, "8b45ec83b8247600000275226a00"), (0x56dac2, "e9710600006a00"), (0x56dae9, "6a00"),
+    # PetzInfo streams the favorite food and the counted dislike list. DoIHateConcept compares concepts
+    # 108 to 116 with a favorite other than -1 and then searches the list.
+    (0x60152d, "6a048b55b081c29054090052"), (0x60168b, "8b88c8540900"),
+    (0x6016c3, "6a048b45b08b88c45409008b55fc8d049150"),
+    (0x590ae1, "837d086c0f8c98000000837d08740f8f8e000000"), (0x590b04, "83b890540900ff741e"),
+    (0x590b1c, "8b88905409003b4d087404b001eb5a"), (0x590b6c, "8b91c45409008b45f88b4d083b0c827504b001eb04"),
+    # A dip copies the food's concept to the spoon. State 23 reads the feeder's concept on entry and
+    # again every 14 updates at a 25 percent chance, storing the dislike in byte 0x760e.
+    (0x63cad9, "ff924002000050"), (0x63e251, "8b4514508b4de08b118b4de0ff9244020000"),
+    (0x59e9c0, "ff9040020000508b4de08b118b4de0ff92d40900008b4de088810e760000"),
+    (0x59eef3, "8b817c06000099b90e000000f7f985d27569"), (0x59ef18, "83fa190f9cc025ff00000085c07447"),
+    (0x59ef50, "ff9240020000508b45e08b108b4de0ff92d40900008b4de088810e760000"),
+    # Before a request, emotion 2 about the player stays at strength 25 and priority 75 until opening
+    # the mouth or leaving state 23.
+    (0x59fb35, "83b920760000ff0f85e60000006a016a026a016a196a4b"), (0x59fb81, "8b15a0717c0052e883e5e8ff"),
+    (0x59fb93, "6a028d4d88c745fcffffffffe84c290000"), (0x59fbd8, "ff50108b4d08898120760000"),
+    (0x59fa03, "83b820760000ff742e"), (0x59fa2a, "ff52188b4508c78020760000ffffffff"), (0x59ea6e, "83ba20760000ff742e"),
+    # A dislike changes the opening and closing draws, brows and eyes, voice and first refusal test.
+    (0x59f951, "8a910e76000085d2750c"), (0x59fa4f, "8a880e760000f7d91bc983e1fe83c10351"),
+    (0x59fa73, "8a910e760000f7da1bd283e20483c21352"), (0x59fed3, "8a820e76000085c074186a086a016a156a06"),
+    (0x59f68d, "8a880e76000085c97537"), (0x5a0c81, "8a880e76000085c974598b1558487c008b827c06000099b90e000000f7f985d275416a0a"),
     # State 23's wait: without chews it counts updates, at most 20 x 14, or 10 x 14 in a chair.
     (0x59f223, "83b940750000007f4e8b55e08b821c76000083c0018b4de089811c7600008b55f8f7da1bd283e2f683c2146b"),
     # PossiblyChompDownOnFood bites below 10, pushes 279 or 443 and then 346 or 464, ...
@@ -197,6 +218,19 @@ class InstalledSpoonTests(unittest.TestCase):
                          (rect, ((681, 210, 707, 358), (850, 210, 862, 358), (906, 210, 923, 358))))
         closet = frames_of(self.room, CLOSET)
         self.assertEqual(bounds(closet[named_frame(closet, CLOSET, "EntireArea")]), (681, 210, 923, 358))
+
+    def test_spoon_foods_and_treats_set_their_own_word_concepts(self):
+        foods = {"Cracker Box": (109, (0x1201, 0x15d1, 0x19a1, 0x1d71)), "Cookie Jar": (110, (0x1201,)),
+                 "Banana Food Jar": (111, (0x1132,)), "Peas Food Jar": (112, (0x1132,)),
+                 "Carrot Food Jar": (113, (0x1132,)), "Oatmeal Food Bowl": (114, (0x1131,)),
+                 "Bowl of Meat With Gravy": (115, (0x1131,)), "Veggies Food Bowl": (116, (0x1131,))}
+        for toy, (concept, stores) in foods.items():
+            module = PeFile(self.game / "Resource/Toyz" / f"{toy}.toy")
+            for rva in stores:
+                with self.subTest(toy=toy, rva=hex(rva)):
+                    store = self.code(module, rva, 10)
+                    self.assertIn(store[:2], (bytes.fromhex("c783"), bytes.fromhex("c785")))
+                    self.assertEqual(struct.unpack_from("<II", store, 2), (0x3e08, concept))
 
     def test_food_modules_keep_ten_portions_their_dip_sounds_and_colors(self):
         self.assertEqual(CAPACITY, 10)

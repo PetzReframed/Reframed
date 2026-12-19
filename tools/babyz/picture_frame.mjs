@@ -97,8 +97,31 @@ export function bindPictureFrame(document, decode = createImageBitmap, getStorag
   const canvas = document.getElementById("chosen-picture" + suffix);
   const status = document.getElementById("picture-status" + suffix);
   const key = canvas.dataset.storageKey;
-  let selection = 0;
-  choose.addEventListener("click", () => input.click());
+  const frame = document.getElementById("red-picture-frame" + suffix);
+  const image = frame?.querySelector("[data-picture-inset]");
+  let selection = 0, shown = false;
+  function display() {
+    shown = true;
+    if (image) {
+      // The moving frame holds the picture in its own coordinates. The canvas still encodes the saved PNG.
+      const url = canvas.toDataURL("image/png");
+      image.setAttribute("href", url);
+      image.removeAttribute("display");
+      return url;
+    }
+    canvas.hidden = false;
+  }
+  function choosePicture() {
+    const scene = frame?.closest(".scene");
+    if (scene?.dataset.heldToy || scene?.querySelector('[data-held="true"]')) return;
+    input.click();
+  }
+  // Sprite_Pict::RunClicksClicked opens the chooser on a right press (VA 0x64053f, 0x6a2de2).
+  frame?.addEventListener("contextmenu", event => {
+    event.preventDefault();
+    choosePicture();
+  });
+  choose.addEventListener("click", choosePicture);
   input.addEventListener("change", async () => {
     const file = input.files[0];
     if (!file) return;
@@ -123,11 +146,11 @@ export function bindPictureFrame(document, decode = createImageBitmap, getStorag
       ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
       ctx.imageSmoothingEnabled = false;
       if (w && h) ctx.drawImage(bitmap, x, y, w, h);
-      canvas.hidden = false;
+      const url = display();
       status.textContent = "";
       if (key) {
         try {
-          getStorage().setItem(key, canvas.toDataURL("image/png"));
+          getStorage().setItem(key, url ?? canvas.toDataURL("image/png"));
         } catch {
           // A storage quota or file-origin restriction preserves the current visit's picture.
         }
@@ -145,9 +168,9 @@ export function bindPictureFrame(document, decode = createImageBitmap, getStorag
       const url = getStorage().getItem(key);
       if (!url?.startsWith("data:image/png;base64,")) return;
       const inset = await decodeInset(url);
-      if (!canvas.hidden || inset.width !== canvas.width || inset.height !== canvas.height) return;
+      if (shown || inset.width !== canvas.width || inset.height !== canvas.height) return;
       canvas.getContext("2d").drawImage(inset, 0, 0);
-      canvas.hidden = false;
+      display();
     } catch {
       // A missing or unreadable override leaves the original stock picture visible.
     }

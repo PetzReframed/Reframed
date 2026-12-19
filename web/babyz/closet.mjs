@@ -89,9 +89,17 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
     frames: Array.from(node.querySelectorAll("[data-button-state]"))}));
   let countTimer = null, buttonTimer = null, pointer = null, at = null;
   const closet = {position: start, counts: slots.map(() => 0), slots, columns, isOpen};
+  // SpriteCloset::toy_can_be_instantiated (VA 0x6605f7) checks the unique flag for both drawing and pickup.
+  // A book can be in another room or hidden inside the Frog. Hidden models and returned books have no slot.
+  function available(item) {
+    if (item.dataset.unique === undefined) return true;
+    const copies = doc.querySelectorAll(`[data-toy-kind="${item.dataset.takes}"]`);
+    return !Array.from(copies).some(toy => toy.dataset.chestSlot !== undefined ||
+                                      toy.ownerSVGElement.getAttribute("display") !== "none");
+  }
   closet.entryAt = slot => slot + closet.position * columns;
   closet.itemAt = slot => items.find(item => Number(item.dataset.slot) === slot &&
-                                     Number(item.dataset.entry) === closet.entryAt(slot));
+                                     Number(item.dataset.entry) === closet.entryAt(slot) && available(item));
   function drawButtons() {
     // A button draws only while its closet's door is open or the closet has none (VA 0x677c56).
     for (const {frames, state} of buttons) {
@@ -104,7 +112,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
       // A slot shows the entry at its place from the position on while its count is 0.
       for (const item of items) {
         const slot = Number(item.dataset.slot);
-        shown(item, Number(item.dataset.entry) === closet.entryAt(slot) && !closet.counts[slot]);
+        shown(item, Number(item.dataset.entry) === closet.entryAt(slot) && !closet.counts[slot] && available(item));
       }
     }
     drawButtons();
@@ -198,6 +206,12 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
     new clock.MutationObserver(() => {
       if (!section.hidden) closet.reset();
     }).observe(section, {attributes: true, attributeFilter: ["hidden"]});
+  }
+  if (items.some(item => item.dataset.unique !== undefined)) {
+    // The house may restore saved copies after this module binds. Returning a toy hides or removes it only
+    // after its synchronous drop test, so refresh once that handler has finished.
+    doc.addEventListener("DOMContentLoaded", closet.refresh, {once: true});
+    doc.addEventListener("babyz-closet-drop", () => queueMicrotask(closet.refresh));
   }
   // A closet with its own drawing draws itself once it is bound.
   if (!options.refresh) closet.refresh();

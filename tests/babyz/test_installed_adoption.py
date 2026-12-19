@@ -1,0 +1,146 @@
+"""Compare appearance selection and overrides with a supplied Babyz installation.
+
+These checks read Babyz.exe, baby.dat, BabyzRez.dll, clothes and the Nursery palette. No saved baby is used.
+"""
+import os
+from pathlib import Path
+import struct
+import unittest
+
+from server.petz.assets import PeFile, numbers
+from server.petz.textures import indexed_bitmap
+from tools.babyz.adoption import ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_outfit
+from tools.babyz.baby_model import baby_form
+from tools.babyz.clothing import adoption_clothes, read_garments
+from tools.babyz.nursery_inventory import NURSERY_MODULE
+
+GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
+EXE_CODE = (
+    # Read the alphabet and code, including the LNZ, outfit, fatness, twins, version and check value.
+    (0x4f9771, "0fbe912c917800"), (0x4f9780, "8b45fc83e801"), (0x4f9f17, "8b550c83c2045268c8917800"),
+    (0x4f9f3f, "8b550c8902"), (0x4f9f50, "8b4d0c894108"), (0x4f9fbc, "6bc00a8b4d0c894118"),
+    (0x4f9feb, "83e0018b550c88421c"), (0x4fa000, "d1f883f8017407"),
+    (0x4fa1b6, "b929000000f7f18955e8837de40c75148b55e83b55dc750c"),
+    # CheckForAdoptedBabyz reads the twin bit and sets +0x573 to collect another name.
+    # The dialog selects the name at +0x372 or +0x272 according to this flag.
+    (0x60fa73, "a158487c00057204000050e816a4eeff"), (0x60fa86, "8b4dd881e1ff00000085c90f84c1010000"),
+    (0x60fab3, "c6817305000001"), (0x5194f9, "8a917305000085d27412"),
+    (0x519508, "0572030000"), (0x51951b, "81c172020000"),
+    # Both calls to CreateBaby pass 1. Between calls the game copies 256 bytes of name
+    # from +0x372 to +0x272. CreateBaby takes the same code at +0x472 and the current name.
+    (0x60fc86, "6a018b8de8faffffe824030000"), (0x60fc9a, "8a887305000085c974326800010000"),
+    (0x60fcaf, "81c27203000052"), (0x60fcbb, "057202000050e824530a00"),
+    (0x60fcc9, "6a018b8de8faffffe8e1020000"), (0x61006e, "a158487c00057204000050"),
+    (0x610091, "a158487c00057202000050"),
+    # InitBabySprite reads LoadInfo+0x430, selects the LNZ and passes its seed through +0x46bc.
+    # LoadLinezFileStuff uses that seed or the adopted baby's +0x54. CreateBaby writes brain value 2.
+    (0x582695, "8b4d0881c13004000051e8f577f7ff83c4088b55d452e8c07cf7ff"),
+    (0x583f3e, "8b55d88991bc4600008b45b050"), (0x58bd75, "8b82bc460000"),
+    (0x58bd96, "8b5154"), (0x58bdc7, "e803cf0500"),
+    (0x610247, "8b8560ffffff50b9020000006bc92c"), (0x610290, "8b8560ffffff898284540900"),
+    # A zero seed draws a replacement. Fill the letter table backwards using seed+1, then reset
+    # to the seed for each file. Each choice uses rand() >> 2 and remainder plus one.
+    (0x4bc279, "837d0c00775aff152c846c00"), (0x46036c, "8b4d0c83c10151ff1578846c0083c404ba1a000000"),
+    (0x460389, "8b45fc83e8018945fc837dfc007c18"), (0x460398, "ff152c846c00c1f8028b4dfc8b55f889848a08010000"),
+    (0x45fe85, "8b8804010000894dd08b55d052ff1578846c00"), (0x45fcf3, "83e8618945f88b45f88b4d9c8b948108010000"),
+    (0x45fd32, "ff152c846c00c1f8028945dc"), (0x45fe67, "8b45fc99f77d0c8bc283c001"),
+    # CreateBaby picks the script, takes the outfit and finishes with ForceADiaperOnIfNeeded.
+    # InitNewBabySprite draws one possible food dislike, skipping a bottle.
+    (0x6100b1, "6a036a026a01e8de8eeeff83c40c898544ffffff"), (0x610419, "8b8d48ffffff898d40f7ffff83bd40f7ffff0f"),
+    (0x610514, "83bd3cf7ffff01741283bd3cf7ffff020f8463020000e96d0a0000"),
+    (0x610570, "c785f4f9ffff00000000"), (0x61063f, "8b85f4f9ffff3b85f8f9ffff7502"),
+    (0x610871, "83bdd4f9ffffff0f8462010000"), (0x610fa4, "ff92140a0000"), (0x58f574, "6a4b"),
+    (0x58f584, "ff929403000025ff00000085c00f84c50100006a746a6ce8c59bf6ff83c4088945f0837df06c0f84ac010000"),
+    (0x58f5c8, "81c2c4540900"),
+    # CreateBaby's garment loader calls PutOnNearestEmptySlot. IsBeingWorn checks four conflicts.
+    # A successful fit can remove kind 1, and a jumper (3) can also remove kind 7.
+    (0x60e604, "e89f36e3ff"), (0x441d49, "6a018b8d3cfeffff518b8d10feffffe89eedffff"),
+    (0x440beb, "837dc4027c0f837dc4057e02"), (0x440c57, "837dc0027c0f837dc0067e02"),
+    (0x440cbd, "837dbc027c0c837dbc047e02"), (0x440d17, "837db8037402"),
+    (0x441df4, "6a016a018b8d28feffff8b89c83e0000e8f2ecffff"), (0x441e74, "e878010000"),
+    (0x441e8d, "83bd20feffff030f8597000000"),
+    (0x441eac, "6a016a078b851cfeffff8b88c83e0000e83aecffff"), (0x441f2c, "e8c0000000"),
+    # Added-ball texture default, fills, size and outline tables and the two direct stores in DoGenOverride.
+    (0x4bca6e, "c74030ffffffff"), (0x4c3624, "837dfc000f95c28b8548ffffff885044"),
+    (0x4be688, "89948160d80100"), (0x4be6f3, "898c1084760200"),
+    (0x4be79a, "81c124000300518b551452681c3f78008b8d18f5ffffe8de310000"),
+    (0x4be812, "81c188ec0100518b55145268443f78008b8d18f5ffffe866310000"),
+    (0x4c1b4e, "891481"), (0x4c1b80, "8b4df08908"), (0x4c44e7, "8b450883c024"), (0x4c4507, "8b450883c014"),
+)
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare adoption appearances.")
+class InstalledAdoptionTests(unittest.TestCase):
+    def test_code_reader_seed_and_override_instructions(self):
+        exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
+
+        def read(va, size):
+            start = exe.rva_offset(va - 0x400000, size)
+            return exe.data[start:start + size]
+
+        for va, expected in EXE_CODE:
+            with self.subTest(address=hex(va)):
+                self.assertEqual(read(va, len(expected) // 2).hex(), expected)
+        self.assertEqual(read(0x78912c, 59).decode("ascii"), ALPHABET)
+        self.assertEqual(read(0x7891c8, 28), b"%d-%c%c%c%c-%c%c%c%c-%c%c%c\0")
+        # Each case loads its own path with MOV EAX, immediate.
+        for label, branch in zip(APPEARANCES, struct.unpack("<16I", read(0x4fa400, 64)), strict=True):
+            self.assertEqual(read(branch, 1), b"\xb8")
+            pointer, = struct.unpack("<I", read(branch + 1, 4))
+            self.assertEqual(read(pointer, 24).split(b"\0")[0], f"\\ptzfiles\\baby\\{label.lower()}.lnz".encode("ascii"))
+
+    def test_outfits_use_the_boy_and_girl_lists_and_ignore_unselected_slots(self):
+        text = (Path(GAME_DIR) / "baby.dat").read_text(encoding="cp1252")
+        self.assertEqual(adoption_outfit(text, AdoptionCode("AB", 1, (0,), 50, False)),
+                         ["Red Shorts", "Blue Sweater", "White Socks"])
+        self.assertEqual(adoption_outfit(text, AdoptionCode("WGX", 1, (0,), 50, False)),
+                         ["Yellow TShirt", "Diamond Shorts", "Yellow Socks"])
+        self.assertEqual(adoption_outfit(text, AdoptionCode("WGX", 1, (1,), 50, False)),
+                         ["Pink Triangle Onesie", "Pink Socks"])
+        self.assertEqual(adoption_outfit(text, AdoptionCode("BRG", 1, (0, 1, -1, -1, -1), 50, False)),
+                         ["Pink Socks", "Pink Bow Hat"])
+
+    def test_the_mixed_outfit_keeps_the_hat_and_jumper_only(self):
+        game = Path(GAME_DIR)
+        code = AdoptionCode("BRG", 1, (0, 1, 1, 3, 11), 50, False)
+        outfit = adoption_outfit((game / "baby.dat").read_text(encoding="cp1252"), code)
+        self.assertEqual(outfit, ["Pink Socks", "Pink Bow Hat", "Pink Jumper", "Yellow TShirt", "Diamond Shorts"])
+        garments = read_garments(game, outfit)
+        self.assertEqual(set(garments), set(outfit))
+        self.assertEqual(adoption_clothes(outfit, garments), ["Pink Bow Hat", "Pink Jumper"])
+
+    def test_the_live_model_reads_all_sixteen_resolved_appearances_without_a_body_cache(self):
+        game = Path(GAME_DIR)
+        colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        for name in APPEARANCES:
+            with self.subTest(appearance=name):
+                sections = adoption_appearance(module, AdoptionCode(name, 1, (), 50, False))
+                form, _ = baby_form(module, colors, [], sections)
+                self.assertEqual(form["baseBallCount"], 120)
+                self.assertEqual(len(form["eyes"]), 2)
+                self.assertEqual(len(form["thinFat"]), 25)
+                self.assertIn([4, -8, 24], form["thinFat"])
+                self.assertEqual(len(form["spots"]), 17)
+                self.assertFalse(form["spots"][0]["project"])
+
+    def test_each_appearance_in_the_installed_order_resolves_its_own_and_master_rows(self):
+        game = Path(GAME_DIR)
+        lines = (game / "baby.dat").read_text(encoding="cp1252").splitlines()
+        self.assertEqual(lines[0], "[Linez Files]")
+        self.assertEqual(tuple(row.split(".", 1)[0].upper() for row in lines[1:17]), APPEARANCES)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        for name in APPEARANCES:
+            with self.subTest(appearance=name):
+                appearance = adoption_appearance(module, AdoptionCode(name, 1, (), 50, False))
+                self.assertEqual(len(appearance["ballz info"]), 120)
+                self.assertGreaterEqual(len(appearance["add ball"]), 12)
+                # BABYMASTER restarts the seed. Its first draw is 41 >> 2, hence branch 2 of 3.
+                self.assertEqual(numbers(appearance["project ball"][-1]), [4, 63, 96])
+                if name == "AB":
+                    # AB has a fixed color override on balls 0 and 130. Its fifth and eighth unlabeled
+                    # draws (19169 and 29358 before shifting) select brow branch 5 and iris branch 2.
+                    self.assertEqual(numbers(appearance["ballz info"][0])[0], 43)
+                    self.assertEqual(numbers(appearance["add ball"][10])[4], 43)
+                    self.assertEqual(numbers(appearance["ballz info"][37])[5], 2)
+                    self.assertEqual(numbers(appearance["ballz info"][68])[1], 12)

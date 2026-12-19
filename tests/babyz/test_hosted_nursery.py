@@ -24,6 +24,8 @@ class HostedNurseryTests(unittest.TestCase):
         from tests.babyz.check_browser_authored_nursery import authored_kept_save
         from tools.babyz.nursery_browser import storage_panel
         self.assertNotIn('id="babyz-download-baby"', storage_panel("Kitchen", None))
+        self.assertNotIn('.baby', storage_panel("Kitchen", None))
+        self.assertIn('accept=".zip,application/zip,.baby"', storage_panel("Kitchen", authored_kept_save()))
         self.assertIn('id="babyz-download-baby" disabled>Download .baby</button>',
                       storage_panel("Kitchen", authored_kept_save()))
 

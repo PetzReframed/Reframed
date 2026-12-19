@@ -73,6 +73,20 @@ function keptIn(records) {
 
 const noDraw = () => assert.fail("the drum drew its physics again");
 
+test("a baby's beat uses the drum's frames and sounds and restarts an unfinished beat", () => {
+  const sounds = [], events = [], drum = drumToy(sounds, events);
+  const {clock, advance} = clockWith(keptIn(new Map()));
+  bindNurseryToy(drum, clock);
+  for (let index = 0; index < 3; ++index) {
+    drum["babyz-drum-hit"]();
+    assert.deepEqual(shown(drum), ["Beats 0"]);
+    advance();
+    assert.deepEqual(shown(drum), ["Beats 1"]);
+  }
+  assert.deepEqual(sounds, Array(3).fill("babyz-drum-beat"));
+  assert.deepEqual(events.map(([event]) => event), [13, 13, 17]);
+});
+
 test("a press on its top beats the drum: a beat's frames show once, one in each update, and the last stays", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pending} = clockWith(keptIn(records));

@@ -4,7 +4,10 @@
 // Area_BackYard::RunUpdate plays them and turns them on and off. The preparer gives the recordings, slots 259 to 294 of
 // the room's sound list, by kind (tools/babyz/back_yard.py). Addresses from 0x10000000 on are the Back Yard module's,
 // the others Babyz.exe's VAs.
-import {UPDATE} from "./closet.mjs";
+import {bindBunny} from "./bunny.mjs";
+
+// GetSecondsSinceFrame (VA 0x5d69f0) divides the difference of the two frame counts by 14.
+const UPDATE = 1000 / 14;
 
 // RunUpdate looks on every 14th update of the game, the shell's count at g_ShlGlobals + 0x67c (0x1000142f-0x10001448).
 export const LOOK = 14;
@@ -57,8 +60,7 @@ export function backYard(draw) {
 // One update of RunUpdate at the game's update `now`. `play(action, index, pan)` plays recording `index` of the kind
 // that the preparer names `action`, and `push(event, at)` sends `event` about a sprite whose draw point is `at` to the
 // characters. The pan's draw follows the recording's, as JavaScript evaluates the arguments in order. RunUpdate sends
-// for the bunny first, on every 140th update (0x1000144e-0x10001482), which the pages leave out
-// (babyz/toys.md#the-bunny).
+// for the bunny first, on every 140th update (0x1000144e-0x10001482, bindBunny, babyz/toys.md#the-bunny).
 export function lookAround(yard, now, draw, play, push = () => {}) {
   if (now % LOOK) return;
   const rand2 = (low, high) => low + draw(high - low + 1);
@@ -114,11 +116,13 @@ export function lookAround(yard, now, draw, play, push = () => {}) {
 // of `action` at the channels' gains and puts the playing recording in `recording`, and babyz-back-yard-quiet stops
 // every recording of the yard. The yard sends its events to the baby as babyz-event-to-all, detail {event, at, sprite},
 // which entry playback answers (PushEventToAllChrz, VA 0x5f4c66, web/babyz/entry-playback.mjs). Each update of the
-// page, one every 30 milliseconds, stands for one of the game's.
+// page stands for one of the game's 14 updates each second.
 export function bindBackYard(scene, clock = globalThis) {
   if (!scene) return null;
   // (rand() >> 2) % range, the original's draws.
-  const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
+  const rand15 = () => Math.floor((clock.Math ?? Math).random() * 32768);
+  const draw = range => (rand15() >> 2) % range;
+  const visits = bindBunny(scene, rand15);
   // The game loads the room's module, and with it runs RealInitArea, once as it starts (babyz/travel.md), and the room
   // keeps its draws for the rest of the game, so the page draws them as it opens.
   const yard = backYard(draw);
@@ -145,11 +149,15 @@ export function bindBackYard(scene, clock = globalThis) {
     now++;
     const hidden = Boolean(scene.closest("[hidden]"));
     if (hidden && !away) {
+      visits?.leave();
       sounding.clear();
       scene.dispatchEvent(new Event("babyz-back-yard-quiet", {bubbles: true}));
     }
     away = hidden;
-    if (!hidden) lookAround(yard, now, draw, play, push);
+    if (!hidden) {
+      visits?.update(now);
+      lookAround(yard, now, draw, play, push);
+    }
   }
   clock.setTimeout(step, UPDATE);
   return yard;

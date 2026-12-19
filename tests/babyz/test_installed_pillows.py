@@ -18,6 +18,7 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from tools.babyz.closet import CLOSETS, closet_toys
+from tools.babyz.entry_animation import entry_animation
 from tools.babyz.nursery_browser import filmstrip_group
 from tools.babyz.nursery_preview import centering_offset, named_frame
 from tools.babyz.room_browser import PILLOW_INSTRUCTIONS, write_room_page
@@ -27,6 +28,31 @@ from tools.babyz.room_preview import ROOMS, room_module
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 # Babyz.exe, by virtual address.
 EXE_CODE = (
+    # BabyStateHeld calls GetPillowWeAreDroppedOn through +0x4f0 before choosing state 13 or the ordinary 7.
+    # The bottom must reach the horizon. Match uses adjectives 8 and 23 with values 100 and 75.
+    (0x53b23e, "ff92f0040000"), (0x53b350, "6a0d"), (0x53b3a1, "6a07"),
+    (0x5da1ef, "ff527839460c7d07"), (0x5da2cf, "c78550ffffff64000000"), (0x5da2e3, "c78558ffffff08000000"),
+    (0x5da327, "c78540ffffff4b000000"), (0x5da33b, "c78548ffffff17000000"),
+    # Extend the pillow's left and right by 40 and top by 50. The bottom edge is excluded.
+    (0x5da405, "83e828"), (0x5da40e, "83c128"), (0x5da417, "83ea32"), (0x5da43b, "7d0c"),
+    # Sleep level 100 takes 431, otherwise 20 with a signed random turn. Aim 20 pixels above the center,
+    # universal ball 16 or 17, for 25 updates. Press the pillow with SetUsed when the count reaches 10.
+    (0x5ca24c, "83b83047000064753e68af010000"), (0x5ca293, "6a14"),
+    (0x5ca2b9, "6a206a00"), (0x5ca2cd, "6a006ae0"), (0x5ca33b, "83ea14"),
+    (0x5ca353, "0f95c283c210"), (0x5ca3c8, "c7807474000019000000"),
+    (0x5ca54a, "83b8647500000a7533"), (0x5ca580, "ff9054030000"),
+    # Goal 32 asleep, 18 awake, both at 99. The latter takes plan 22, calls OnPillow1 and enters state 32.
+    (0x5ca763, "6a636a20"), (0x5ca8a9, "6a636a12"),
+    # Goal 18's status 0 jumps straight to the plan assignment, leaving +0x15c clear for a lift and return.
+    (0x547851, "837df800740e"), (0x547865, "8b550cc7424416000000"), (0x547874, "c7403405000000"),
+    (0x56f712, "ff92f8070000"), (0x52c5ce, "6a20"), (0x5cabc0, "6841020000"),
+    # When the movement exceeds 10 pixels, choose a sound and an emotion. Give the emotion 56 updates
+    # at strength 25 and fail the step. Otherwise at each completed script, end at 50 percent or repeat 577.
+    (0x5cad93, "83bd60ffffff0a0f8e5c020000"), (0x5cadd0, "c745e001000000c745dc02000000"),
+    (0x5cae02, "c745e012000000c745dc07000000"), (0x5cae12, "c745e00c000000c745dc06000000"),
+    (0x434d50, "c7801875000076000000"), (0x434e9b, "c782187500006f000000"),
+    (0x434e3e, "c7821875000022000000"), (0x5cae34, "6a006a016a386a196a4b"),
+    (0x5cafde, "6a04"), (0x5cb036, "83fa32"), (0x5cb045, "6a03"), (0x5cb060, "6841020000"),
     # Sprite_Pill's constructor makes the pillow caseable, byte 0x3dcd.
     (0x6a5826, "c682cd3d000001"),
     # Sprite_Pill::RunUpdate, the update of the Host part, which lies 0x3b50 into the pillow: AlpoSprite::RunUpdate,
@@ -172,6 +198,28 @@ class InstalledPillowTests(unittest.TestCase):
         self.assertEqual((len(reads), writes), (FLAG_READS, FLAG_WRITES))
         self.assertEqual(code.count(b"\xdc\x3d\x00\x00"), FLAG_READS + len(FLAG_WRITES))
 
+    def test_the_pillows_share_the_house_seating_and_sleeping_actions(self):
+        game = Path(GAME_DIR)
+        exe = pefile.PE(str(game / "Babyz.exe"), fast_load=True)
+        self.assertEqual(struct.unpack("<II", exe.get_data(0x794694 + 4 * 16 - exe.OPTIONAL_HEADER.ImageBase, 8)),
+                         (4, 70))
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        executable = (game / "Babyz.exe").read_bytes()
+        for house in (False, True):
+            with self.subTest(house=house):
+                entry = entry_animation(module, executable, 0, 0, pose_variant=0, include_held=True, include_crib=house,
+                                        include_couch=house, include_table=house, include_reach=True, include_pillow=True)
+                candidate = entry["candidates"][0]
+                self.assertTrue(candidate["scripts"]["pillow"])
+                self.assertEqual(len(candidate["scripts"]["actions"]["577"]), 6)
+                self.assertEqual(len(candidate["scripts"]["actions"]["578"]), 4)
+                self.assertLessEqual({"34", "111", "118"}, candidate["vocalActions"].keys())
+                for group in ("table-drop-", "landing-", "crib-27-50-", "crib-sleep-tummy-"):
+                    self.assertEqual(candidate["heldIds"].count(group + "0"), 1)
+                frames = [frame for name, (frame, _) in zip(candidate["heldIds"], candidate["heldFrames"], strict=True)
+                          if name.startswith("table-drop-")]
+                self.assertEqual(frames, list(range(2301, 2318)))
+
     def test_pillow_modules(self):
         game = Path(GAME_DIR)
         texts = {}
@@ -274,11 +322,24 @@ class InstalledPillowTests(unittest.TestCase):
                                  (list(range(7)), list(range(4))))
                 self.assertIn("Drag the white pillow, the blue pillow, ", html)
                 self.assertIn(PILLOW_INSTRUCTIONS.strip(), html)
-                carry = "Press the blue pillow or the white pillow and drag to carry it."
+                self.assertIn("Lower the baby close to the floor over a pillow", html)
+                self.assertIn('"data-pillow-ball":4', html)
+                carry = ("Press the brown rag doll, the blue pillow, the stuffed man or the white pillow "
+                         "and drag to carry it.")
                 self.assertEqual(carry in html, layout == "larger")
-        # Host::FixZOrder draws the Blue Pillow, whose rectangle ends higher, before the White Pillow.
+                self.assertEqual('id="attic-stuffed-man"' in html, layout == "larger")
+                self.assertEqual("stuffedMan" in sounds, layout == "larger")
+        # Host::FixZOrder puts Stuffed Man between the pillows by the bottom of each rectangle.
         larger = pages["larger"]
-        self.assertLess(larger.index('id="attic-blue-pillow"'), larger.index('id="attic-white-pillow"'))
+        start = larger.index('id="attic-stuffed-man"')
+        self.assertLess(larger.index('id="attic-blue-pillow"'), start)
+        self.assertLess(start, larger.index('id="attic-white-pillow"'))
+        toy = larger[start:larger.index("</svg>", start)]
+        self.assertIn('data-room="Attic" transform="translate(663 517)"', toy)
+        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', toy),
+                         ["RestingA", "GrabbedA", *["DroppedA"] * 9, *["UsedA"] * 16])
+        bank = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', larger)[1])["stuffedMan"]
+        self.assertEqual((bank["squeak"], len(bank["clips"])), ([0, 1], 2))
 
 
 if __name__ == "__main__":

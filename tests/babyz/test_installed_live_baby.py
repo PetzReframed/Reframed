@@ -37,14 +37,14 @@ GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 class InstalledLiveBabyTests(unittest.TestCase):
     def test_every_frame_the_nursery_draws_live_matches_its_prepared_frame(self):
         # The Nursery page's pose view, with the crib's and the reach's groups.
-        self.compare_room(NURSERY_MODULE, "NURSERY", {"crib": True, "reach": True}, 1290)
+        self.compare_room(NURSERY_MODULE, "NURSERY", {"crib": True, "reach": True}, 1327)
 
     def test_every_frame_the_kitchen_and_the_house_draw_live_match_their_prepared_frames(self):
         # The Kitchen's pose view with the high chair's groups and the crib's, the reach's and the changing table's for
         # the house. The house page shows it in every room with the crawl besides, and
         # tests.babyz.test_installed_crawl compares the frames the crawl adds.
         self.compare_room(KITCHEN_MODULE, "KITCHEN", {"chair": True, "crib": True, "reach": True, "table": True},
-                          1909)
+                          2244)
 
     def compare_room(self, module: str, backdrop: str, group_options: dict[str, bool], count: int) -> None:
         """Compares every frame of a room's pose view with the `group_options`, which shows `count` frames of the
@@ -61,7 +61,8 @@ class InstalledLiveBabyTests(unittest.TestCase):
         chair = {name for name, group in groups.items() if "data-tray-ball" in group.attrib}
         self.assertEqual(bool(chair), "chair" in group_options)
         self.assertEqual(form["ballPoints"], {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63,
-                                              "data-hand-ball": 91, **({"data-suckle-ball": 123} if chair else {})})
+                                              "data-hand-ball": 91,
+                                              **({"data-suckle-ball": 123, "data-pivots": [119]} if chair else {})})
         # The first script of the sitting action 2, which the entry, the crib's sitting group and the idle goal's
         # planner show, is frames 5691 to 5709.
         frames = list(form["frames"])

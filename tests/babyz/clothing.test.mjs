@@ -164,6 +164,25 @@ test("a jumper takes the socks off too and brings both back", () => {
   assert.deepEqual(clothes.state().worn, ["Socks", "Coveralls"]);
 });
 
+test("an imported jumper brings back the saved diaper and socks when the matching modules are available", () => {
+  const saved = {lastDiaper: "Other Diaper", lastSocks: "Other Socks"};
+  const outfit = {garments: GARMENTS, worn: ["Jumper"]};
+  const clothes = createWardrobe(outfit, 100, saved);
+  assert.equal(clothes.take(4, false), "Jumper");
+  assert.deepEqual(clothes.state().worn, ["Other Socks", "Other Diaper"]);
+  // A kept outfit supersedes the imported one, including its remembered pieces.
+  assert.ok(clothes.wear({worn: ["Jumper"], diaper: "White Diaper", socks: ""}));
+  clothes.take(4, false);
+  assert.deepEqual(clothes.state().worn, ["White Diaper"]);
+  for (const names of [{lastDiaper: "Missing", lastSocks: "Unknown"}, {lastDiaper: "Hat", lastSocks: "Shirt"}]) {
+    const fallback = createWardrobe(outfit, 100, names);
+    fallback.take(4, false);
+    assert.deepEqual(fallback.state().worn, ["White Diaper"]);
+  }
+  const visible = createWardrobe({...outfit, worn: ["White Diaper", "Socks"]}, 100, saved);
+  assert.deepEqual(visible.state(), {worn: ["White Diaper", "Socks"], diaper: "White Diaper", socks: "Socks"});
+});
+
 test("a kept state comes back, and one the baby cannot wear changes nothing", () => {
   const kept = {worn: ["Shirt", "Jumper"], diaper: "White Diaper", socks: ""};
   const clothes = wardrobe("White Diaper"), before = clothes.state();
@@ -234,9 +253,10 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
   const listeners = {}, changes = [], globalObserver = globalThis.MutationObserver;
   let elements;
   // Starts the page, with the clothes its storage kept.
-  const start = clothes => {
+  const start = (clothes, saved) => {
     elements = {"baby-live": {textContent: JSON.stringify(form), dataset: clothes ? {clothes: JSON.stringify(clothes)} :
       {}}, "entry-reference-0": group("10"), "entry-reference-1": group("11")};
+    if (saved) elements["babyz-storage"] = {dataset: saved};
     place.attributes.href = "#entry-reference-0";
     globalThis.MutationObserver = class { observe() {} };
     try {
@@ -315,6 +335,15 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
                                 display: "none"});
   assert.equal(innerHTML, `<rect x="${x}" y="${y}" width="${picture.width}" height="${picture.height}" fill="none"/>` +
     pictureMarkup(picture, {dx: x - picture.bounds[0], dy: y - picture.bounds[1]}));
+
+  // The initial frame wears the jumper. Both saved garments return instead of the default White Diaper.
+  form.clothing.garments.Jumper = garment(3, [0, 1]);
+  form.clothing.garments["Other Diaper"] = garment(1, [1], 80);
+  form.clothing.worn = ["Jumper"];
+  start(null, {lastDiaper: "Other Diaper", lastSocks: "Socks"});
+  check("entry-reference-0", 10, ["Jumper"]);
+  assert.deepEqual(ask({take: 1, table: false}).state.worn, ["Socks", "Other Diaper"]);
+  check("entry-reference-0", 10, ["Socks", "Other Diaper"]);
 });
 
 test("a garment in the hand keeps its own size and place, and its balls take the third color of their ramps", () => {

@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+import struct
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -15,11 +16,16 @@ from tests.babyz.test_baby_book import book_executable
 from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, filmstrip
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import MILK, bitmap, filmstrip_toy, single_pose
+from tests.babyz.test_room_inventory import saved
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.baby_book import BOOK_BITMAPS, EXECUTABLE
+from tools.babyz.chest import chest_view
 from tools.babyz.house_browser import HOUSE_BUTTONS, house_baby, house_layout, placed, write_house_page
+from tools.babyz.kitchen_browser import write_kitchen_page
+from tools.babyz.nursery_browser import image_source
 from tools.babyz.page_modules import HOUSE_MODULES, module_sources
 from tools.babyz.room_preview import ROOMS, first_fill_points
+from tools.petz.assets.kinds._graphics import png
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
 
 
@@ -31,7 +37,8 @@ def frame(name: str, left: int, top: int, right: int, bottom: int) -> dict:
 # The bounds of the reference installation's bar and house frames, which the installation comparison
 # (test_installed_travel.py) reads from BabyzRez.dll.
 BAR = [frame("LL", 193, 268, 440, 367), frame("Nav_LL_D", 282, 282, 319, 319), frame("Nav_LL_L", 282, 282, 319, 319),
-       frame("TL", 260, 184, 358, 430), frame("Nav_TL_D", 283, 282, 319, 319), frame("Nav_TL_L", 282, 282, 319, 319)]
+       frame("TL", 260, 184, 358, 430), frame("Nav_TL_D", 283, 282, 319, 319), frame("Nav_TL_L", 282, 282, 319, 319),
+       frame("TR", 241, 184, 340, 430), frame("LR", 161, 268, 408, 367)]
 HOUSE = [frame("HouseNav", 58, 56, 200, 186)]
 ROOM_NAMES = [room for room, *_ in HOUSE_BUTTONS]
 
@@ -51,6 +58,20 @@ class Page(HTMLParser):
 
 
 class HouseLayoutTests(unittest.TestCase):
+    def test_each_corner_has_its_own_grip_button_and_house(self):
+        cases = {
+            "TL": ((-16, -3, 82, 243), (18, -3, 82, 29), (33, 33, 68, 68), (107, 22, 267, 182)),
+            "TR": ((942, -3, 1041, 243), (942, -3, 1008, 29), (953, 33, 988, 68), (757, 22, 917, 182)),
+            "LL": ((-3, 686, 244, 785), (-3, 686, 29, 752), (34, 697, 69, 732), (47, 521, 207, 681)),
+            "LR": ((781, 686, 1028, 785), (996, 686, 1028, 752), (954, 697, 989, 732), (818, 521, 978, 681)),
+        }
+        for corner, expected in cases.items():
+            with self.subTest(corner=corner):
+                layout = house_layout(BAR, HOUSE, 1024, 768, corner)
+                self.assertEqual(tuple(layout[name] for name in ("bar", "grip", "nav", "house")), expected)
+                left, top, *_ = layout["house"]
+                self.assertEqual(layout["buttons"][0], ("Attic", (left + 27, top + 17, left + 130, top + 49)))
+
     def test_larger_shell_puts_the_bar_at_the_lower_left_and_the_house_above_it(self):
         layout = house_layout(BAR, HOUSE, 1024, 768)
         # set_draw_position: the 247 by 99 bar's middle at (120, 735), so it reaches 17 pixels below the room.
@@ -122,11 +143,13 @@ class HousePageTests(unittest.TestCase):
         # The bar's and the house's frames, each in its own color, and the sound lists the two buttons play.
         bar = [("TL", (0, 0, 20, 40), 1), ("Nav_TL_L", (0, 0, 4, 4), 2), ("Nav_TL_D", (0, 0, 3, 4), 3),
                ("LL", (0, 0, 40, 20), 4), ("Nav_LL_L", (0, 0, 4, 4), 5), ("Nav_LL_D", (0, 0, 4, 4), 6)]
+        bar += [(name.replace("LL", "LR").replace("TL", "TR"),
+                 rect, color + 10) for name, rect, color in bar]
         # The microphone button's two frames and the meter's eight steps of each kind, which the voice page draws.
-        bar += [(f"Mic_{corner}_{state}", (0, 0, 5, 5), 7) for corner in ("TL", "LL") for state in "LD"]
+        bar += [(f"Mic_{corner}_{state}", (0, 0, 5, 5), 7) for corner in ("TL", "LL", "TR", "LR") for state in "LD"]
         bar += [(f"{kind}_{step}", (0, 0, 6, 3), 8) for kind in ("Horz", "Vert") for step in range(1, 9)]
         # The camera button's lit and pressed frames, 37 pixels square as in the reference library.
-        bar += [(f"Pic_{corner}_{state}", (0, 0, 37, 37), 9) for corner in ("TL", "LL") for state in "LD"]
+        bar += [(f"Pic_{corner}_{state}", (0, 0, 37, 37), 9) for corner in ("TL", "LL", "TR", "LR") for state in "LD"]
         house = [("HouseNav", (0, 0, 60, 40), 10), *((name, (0, 0, 32, 32), 11 + index) for index, name in enumerate(
             ("HouseNav_TL", "HouseNav_TR", "HouseNav_BL", "HouseNav_BR", "HouseNav_T", "HouseNav_B", "HouseNav_L",
              "HouseNav_R", "HouseNav_Tile")))]
@@ -136,8 +159,16 @@ class HousePageTests(unittest.TestCase):
                   for index, name in enumerate(names)]
         library.update(filmstrip("BBAR_X1", bar))
         library.update(filmstrip("HOUSENAV", house))
+        library.update(filmstrip("FONTBAR", [("Left", (0, 0, 5, 4), 11), ("Middle", (5, 1, 8, 4), 12),
+                                              ("Right", (8, 0, 14, 4), 13)]))
         library["TXT", "SOUNDS_BBAR_X1"] = b"Sounds root path=Art\\Sprites\\BBar_X1\\Sounds\r\nbutton01.wav\r\n"
         library["TXT", "SOUNDS_HOUSENAV"] = b"Sounds root path=Art\\Sprites\\HouseNav\\Sounds\r\nhousebutton.wav\r\n"
+        # Both ends of each Intercom group. The cursor keeps the sounds in the same module as its list.
+        cursor = [b"unused.wav"] * 81
+        for index, (start, end, name) in enumerate(((18, 31, "GIGGLE"), (32, 43, "SNORE"), (44, 80, "WHINE"))):
+            cursor[start] = cursor[end] = f"{name}.wav".encode()
+            library["WAV", name] = pcm_clip(bytes([index, index + 1]))
+        library["TXT", "SOUNDS_CURSOR"] = b"Sounds root path=Art\\Sprites\\Toyz\\Curs\r\n" + b"\r\n".join(cursor) + b"\r\n"
         # The global sound list, whose sound 62 is the camera's shutter.
         library["TXT", "SOUNDS_GLOBAL"] = (b"Sounds root path=Art\\Sounds\r\n" + b"unused.wav\r\n" * 62 +
                                            b"camera.wav\r\n")
@@ -149,9 +180,12 @@ class HousePageTests(unittest.TestCase):
         (self.root / EXECUTABLE).write_bytes(book_executable())
 
     def write(self, output: Path, **options) -> None:
-        pose = '<section id="pose"><g id="entry-reference-0"></g></section>'
+        pose = ('<section id="pose"><g id="entry-reference-0"></g><g id="slide-down-0"></g>'
+                '<g id="couch-actions"></g></section>')
 
-        def undrawn_toys(game_dir, room, module, colors, width, height, larger):
+        def undrawn_toys(game_dir, room, module, colors, width, height, larger, *, saved=None):
+            if saved is not None:
+                return []
             # The first-fill toys whose modules exist, in creation order and drawing nothing. The page orders the toys
             # it carries by their place in this list.
             return [{"name": toy, "draws": []} for toy, _ in first_fill_points(room, larger)
@@ -172,9 +206,72 @@ class HousePageTests(unittest.TestCase):
         # (babyz/live-drawing.md#on-the-pages). It also holds the crawl, and with it the walk toward a toy and the
         # play with it, so the baby moves in every room (babyz/autonomous-play.md#the-crawl).
         self.assertEqual(pose_view.call_count, 1)
+        self.pose_call = pose_view.call_args
         self.assertEqual((room_pose_view.call_count, nursery_pose_view.call_count), (0, 0))
-        self.assertEqual([pose_view.call_args.kwargs[name] for name in ("crib", "reach", "table", "live", "crawl")],
-                         [True, True, True, True, True])
+        for feature in ("crib", "reach", "table", "live", "crawl", "slide", "couch", "pillow"):
+            self.assertTrue(pose_view.call_args.kwargs[feature], feature)
+
+    def test_small_house_uses_the_smaller_first_fill_in_each_room_and_the_upright_bar(self):
+        from tools.babyz import house_browser
+
+        output = self.root / "house.html"
+        # Model a full-sized backdrop with the small layout selected. Leave the actual layers and
+        # the assembled controls in the check, including all four draggable bar corners.
+        with (patch.object(house_browser, "larger_layout", return_value=True),
+              patch.object(house_browser, "write_kitchen_page", wraps=house_browser.write_kitchen_page) as kitchen,
+              patch.object(house_browser, "write_browser_preview", wraps=house_browser.write_browser_preview) as nursery,
+              patch.object(house_browser, "write_room_page", wraps=house_browser.write_room_page) as others):
+            self.write(output)
+            self.assertIn('data-corner="LL"', output.read_text(encoding="utf-8"))
+            output = self.root / "smaller.html"
+            self.write(output, smaller_layout=True)
+        self.assertTrue(kitchen.call_args.kwargs["smaller_layout"])
+        self.assertTrue(nursery.call_args.kwargs["smaller_layout"])
+        small = others.call_args_list[len(ROOMS):]
+        self.assertCountEqual([call.args[1] for call in small if call.kwargs["smaller_layout"]], ROOMS)
+        html = output.read_text(encoding="utf-8")
+        self.assertIn('data-corner="TL"', html)
+        self.assertIn('id="house-bar-corners"', html)
+
+    def test_adoption_code_prepares_a_single_house_identity_without_a_saved_baby(self):
+        output = self.root / "house.html"
+        name, code = self.root.name + "&", "9-jdbc-daem-dgd"
+        # Pick the SH child, then a dislike of peas. Supply the seat that exposes the Kitchen's meal fields.
+        with (patch("tools.babyz.adoption.randrange", side_effect=[4, 0, 16]),
+              patch("tools.babyz.kitchen_browser.scene_attribute", return_value=' data-chair-sit="10,10"'),
+              patch("tools.babyz.kitchen_browser.feeding_scripts", return_value=""),
+              patch("tools.babyz.kitchen_browser.held_audio", return_value={}) as kitchen,
+              patch("tools.babyz.nursery_browser.held_audio", return_value={}) as nursery,
+              patch("tools.babyz.room_browser.held_audio", return_value={}) as other):
+            self.write(output, adoption_code=code, baby_name=name)
+        self.assertEqual(self.pose_call.args[3], 2)
+        self.assertEqual(self.pose_call.kwargs["adoption"].appearance, "BRB")
+        self.assertEqual(self.pose_call.kwargs["adoption"].seed, 9)
+        self.assertIsNone(self.pose_call.kwargs["saved_appearance"])
+        self.assertEqual([call.args[3] for sound in (kitchen, nursery, other) for call in sound.call_args_list], [2] * 7)
+        html = output.read_text(encoding="utf-8")
+        page = Page(html)
+        self.assertIn(f"<p>Baby: {self.root.name}&amp;</p>", html)
+        self.assertNotIn(code, html)
+        panel = page.having("id", "babyz-storage")[0][1]
+        self.assertEqual(panel["data-adoption-name"], name)
+        self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
+        self.assertFalse(page.having("id", "babyz-saved-baby"))
+        self.assertFalse(page.having("id", "babyz-download-baby"))
+        self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-disliked-foods"], "112")
+        self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-initial-fatness"], "25")
+        fields = page.having("id", "baby-care")[0][1]
+        self.assertEqual((fields["data-fullness"], fields["data-fatness"]), ("50", "25"))
+
+    def test_an_adoption_needs_a_name_and_code_and_cannot_replace_a_saved_baby(self):
+        output = self.root / "house.html"
+        pair = {"adoption_code": "1-bbaa-aaar-gbd", "baby_name": self.root.name}
+        for options in ({"adoption_code": pair["adoption_code"]}, {"baby_name": pair["baby_name"]},
+                        {**pair, "saved_baby": self.root / "unread.baby"}, {**pair, "baby_name": " "},
+                        {**pair, "adoption_code": "incomplete"}):
+            with self.assertRaises(AssetError):
+                write_house_page(self.root, output, **options)
+            self.assertFalse(output.exists())
 
     def test_page_holds_the_seven_rooms_with_one_baby_and_one_set_of_storage_controls(self):
         output = self.root / "house.html"
@@ -182,11 +279,18 @@ class HousePageTests(unittest.TestCase):
         html = output.read_text(encoding="utf-8")
         page = Page(html)
         self.assertIn("<title>Babyz House</title>", html)
+        for name, checked in (("sounds", True), ("area-sounds", True), ("front-sounds", False)):
+            (tag, control), = page.having("id", "babyz-" + name)
+            self.assertEqual((tag, control["type"], "checked" in control), ("input", "checkbox", checked))
+        self.assertIn('new CustomEvent("babyz-audio", {detail: {audio, group}})', html)
         self.assertIn('<h1 id="house-room">Playroom</h1>', html)
         # The rooms in the order of the house's buttons, the Playroom shown first.
         sections = [(attrs["data-room"], "hidden" in attrs) for tag, attrs in page.tags if tag == "section" and
                     attrs.get("class") == "house-room"]
         self.assertEqual(sections, [(room, room != "Playroom") for room in ROOM_NAMES])
+        self.assertEqual([(attrs["data-room"], attrs["data-slide"]) for _, attrs in page.having("data-slide")],
+                         [("Back Yard", "150,100,325,225,250,220,-26")])
+        self.assertEqual([attrs["data-room"] for _, attrs in page.having("data-couch")], ["Family Room"])
         # A room's text says what the player can do there. The line on how a room's own page was prepared, which
         # names the window layout, stays on that page.
         self.assertNotIn("window layout", html)
@@ -205,6 +309,7 @@ class HousePageTests(unittest.TestCase):
                      "kitchen-fridge", "house-controls", "house-nav", "house-nav-button"):
             self.assertEqual(ids[name], 1, name)
         self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-room"], "Playroom")
+        self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-initial-fatness"], "50")
         # The Baby Book's bitmaps follow the storage controls, hidden until the book draws them.
         self.assertTrue("hidden" in page.having("id", "babyz-book-art")[0][1])
         self.assertEqual([int(attrs["data-book-bitmap"]) for _, attrs in page.having("data-book-bitmap")],
@@ -239,18 +344,234 @@ class HousePageTests(unittest.TestCase):
         self.assertNotIn('document.addEventListener("babyz-star-ball', html)
         self.assertIn('document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));',
                       html)
+        self.assertIn('if (bank.areaSound) document.dispatchEvent(new CustomEvent("babyz-area-sound",', html)
         # The baby's voice plays from the pose view's own listener (tools/babyz/pose_preview.py), which this test's
         # pose view leaves out, and the page adds none.
         self.assertNotIn("babyz-baby-voice", html)
+
+    def test_dolls_of_five_rooms_share_one_house_model_per_appearance(self):
+        output, keys = self.root / "house.html", self.root / "Resource/Keys"
+        keys.mkdir()
+        names = ["Brown Rag Doll", "Clown Doll", "Pink Rag Doll", "Teddy Bear"]
+        for name in names:
+            (self.root / f"Resource/Toyz/{name}.toy").write_bytes(resource_pe({("TXT", "NONE"): b""})[0])
+        # The small rooms place the Attic and Family Room dolls on first fill. The same appearance in two
+        # other rooms and two copies in the Kitchen still need just one set of ball records.
+        pink = saved(r"\Resource\Toyz\Pink Rag Doll.toy", "Pink Rag Doll", 7, (8, 8, 12, 14))
+        clown = saved(r"\Resource\Toyz\Clown Doll.toy", "Clown Doll", 1, (24, 8, 28, 14))
+        for room, records in (("Kitchen", pink + clown + pink), ("Nursery", clown + pink), ("Playroom", pink)):
+            (keys / f"Host {room}'s AlpoInfo.lkv").write_bytes(records)
+        doll = {"rect": (8, 8, 12, 14), "origin": (10, 11), "shapes": ""}
+        with (patch("tools.babyz.kitchen_preview.resting_3d_toy", return_value=doll),
+              patch("tools.babyz.nursery_browser.resting_3d_toy", return_value=doll),
+              patch("tools.babyz.nursery_browser.has_doll_actions", return_value=True),
+              patch("tools.babyz.doll_model.playable_dolls", return_value={"models": names}) as prepare):
+            self.write(output, toy_placements_dir=keys)
+        self.assertEqual(prepare.call_count, 1)
+        self.assertEqual(prepare.call_args.args[2], names)
+        html = output.read_text(encoding="utf-8")
+        self.assertEqual(html.count('id="movable-dolls"'), 1)
+        self.assertEqual(html.count("export function bindDolls"), 1)
+        self.assertNotIn('id="live-dolls"', html)
+        sections = dict(re.findall(r'<section class="house-room" data-room="([^"]+)"[^>]*>(.*?)</section>', html, re.S))
+        for room, name, count in (("Attic", "Brown Rag Doll", 1), ("Family Room", "Teddy Bear", 1),
+                                  ("Kitchen", "Pink Rag Doll", 2), ("Nursery", "Pink Rag Doll", 1),
+                                  ("Playroom", "Pink Rag Doll", 1), ("Kitchen", "Clown Doll", 1),
+                                  ("Nursery", "Clown Doll", 1)):
+            self.assertEqual(sections[room].count(f'data-toy="{name}"'), count, room)
+
+    def test_saved_room_files_only_replace_their_own_first_fills(self):
+        output = self.root / "house.html"
+        keys = self.root / "Resource/Keys"
+        keys.mkdir()
+        (keys / "Host Limbo's AlpoInfo.lkv").write_bytes(b"unrelated")
+        with self.assertRaisesRegex(AssetError, "toy-placements-dir"):
+            write_house_page(self.root, output, toy_placements_dir=keys)
+        (keys / "Host Playroom's AlpoInfo.lkv").write_bytes(b"")
+        ball = saved(r"\Resource\Toyz\Rubber Star Ball.toy", "Rubber Star Ball", 7, (8, 8, 8, 8))
+        (keys / "Host Back Yard's AlpoInfo.lkv").write_bytes(ball + ball)
+        self.write(output, toy_placements_dir=keys)
+        html = output.read_text(encoding="utf-8")
+        sections = dict(re.findall(r'<section class="house-room" data-room="([^"]+)"[^>]*>(.*?)</section>', html, re.S))
+        balls = {room: section.count('data-toy="Rubber Star Ball"') for room, section in sections.items()}
+        self.assertEqual(balls, {room: {"Nursery": 1, "Back Yard": 2}.get(room, 0) for room in ROOM_NAMES})
+
+    def test_saved_refrigerator_can_load_without_the_kitchen_host_file(self):
+        output = self.root / "house.html"
+        keys = self.root / "Resource/Keys"
+        keys.mkdir()
+        fridge = keys / "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv"
+        fridge.write_bytes(bytes(9 * 736))
+        with patch("tools.babyz.house_browser.write_kitchen_page", wraps=write_kitchen_page) as kitchen:
+            self.write(output, toy_placements_dir=keys)
+        self.assertEqual(kitchen.call_args.kwargs["fridge_placements"], fridge)
+        self.assertIsNone(kitchen.call_args.kwargs["freezer_placements"])
+        self.assertIsNone(kitchen.call_args.kwargs["toy_placements"])
+        self.assertEqual(output.read_text(encoding="utf-8").count('data-toy="Rubber Star Ball"'), 2)
+
+    def test_saved_freezer_alone_keeps_the_default_refrigerator_and_floor(self):
+        output = self.root / "house.html"
+        keys = self.root / "Resource/Keys"
+        keys.mkdir()
+        freezer = keys / "C Kitchen_Freezer_Cabinet.flm's Sprites.lkv"
+        freezer.write_bytes(bytes(2 * 736) + saved(r"\Resource\Toyz\Milk Bottle.toy", "Milk Bottle", 8, (0, 0, 0, 0)))
+        with patch("tools.babyz.house_browser.write_kitchen_page", wraps=write_kitchen_page) as kitchen:
+            self.write(output, toy_placements_dir=keys)
+        self.assertEqual(kitchen.call_args.kwargs["freezer_placements"], freezer)
+        self.assertIsNone(kitchen.call_args.kwargs["fridge_placements"])
+        self.assertIsNone(kitchen.call_args.kwargs["toy_placements"])
+        page = Page(output.read_text(encoding="utf-8"))
+        foods = json.loads(page.having("data-kitchen-foods")[0][1]["data-kitchen-foods"])
+        self.assertIn({"id": "milk-bottle", "slots": [0, 11]}, foods)
+
+    def test_saved_wall_cabinets_load_without_cold_shelves_or_a_host(self):
+        output = self.root / "house.html"
+        keys = self.root / "Resource/Keys"
+        keys.mkdir()
+        left = keys / "C Kitchen_L_Cabinet.flm's Sprites.lkv"
+        middle = keys / "C Kitchen_M_Cabinet.flm's Sprites.lkv"
+        left.write_bytes(bytes(736))
+        middle.write_bytes(saved(r"\Resource\Toyz\Spoon.toy", "Spoon", 4, (0, 0, 0, 0)))
+        with patch("tools.babyz.house_browser.write_kitchen_page", wraps=write_kitchen_page) as kitchen:
+            self.write(output, toy_placements_dir=keys)
+        self.assertEqual(kitchen.call_args.kwargs["left_cabinet_placements"], left)
+        self.assertEqual(kitchen.call_args.kwargs["middle_cabinet_placements"], middle)
+        page = Page(output.read_text(encoding="utf-8"))
+        foods = json.loads(page.having("data-kitchen-foods")[0][1]["data-kitchen-foods"])
+        self.assertIn({"id": "milk-bottle", "slots": [0]}, foods)
+        self.assertIn({"id": "cabinet-toys", "items": [{"kind": "spoon", "slot": 13}]}, foods)
+
+    def test_one_travelling_frog_carries_its_lid_six_slots_and_foley(self):
+        # Put the artwork close to (600, 600) so it lands inside the small authored shell.
+        entries = filmstrip("CHEST_H2", (("DroppedA", (540, 557, 613, 585), 4, 4),
+                                        ("Chomp", (540, 560, 613, 590), 5, 0),
+                                        ("", (539, 560, 613, 590), 6, 4),
+                                        ("Belch", (540, 560, 613, 590), 7, 4),
+                                        ("OpenFront", (540, 570, 613, 590), 8, 4),
+                                        ("Open", (540, 555, 613, 590), 9, 4),
+                                        ("RestingA", (540, 560, 613, 590), 10, 4)))
+        names = ["OPEN"] * 5 + ["CLOSE"] * 5 + ["CHOMP"] * 5 + ["NOISE"] * 6
+        entries["TXT", "SOUNDS_FROG"] = (b"Sounds root path=Art\\Sounds\r\n" +
+                                         b"".join(f"{name}.wav\r\n".encode() for name in names))
+        for index, name in enumerate(dict.fromkeys(names)):
+            entries["WAV", name] = pcm_clip(bytes((index, index + 1)))
+        frog = self.root / "Resource/ToyChestz/Frog.chest"
+        frog.parent.mkdir()
+        frog.write_bytes(resource_pe(entries)[0])
+        output = self.root / "house.html"
+        self.write(output)
+        html = output.read_text(encoding="utf-8")
+        page = Page(html)
+        ((tag, template),) = page.having("id", "babyz-chest")
+        self.assertEqual((tag, template["viewbox"], template["display"]), ("svg", "0 0 64 48", "none"))
+        ((_, chest),) = page.having("data-chest", "Frog")
+        self.assertEqual((chest["transform"], chest["data-rect"], chest["data-open-rect"]),
+                         ("translate(4 8)", "4,8,77,38", "0,-5,73,30"))
+        self.assertEqual((chest["data-toggle"], chest["data-open-toggle"], chest["data-accept-closed"]),
+                         ("20,0,53,120", "30,-5,43,125", "1"))
+        self.assertEqual(json.loads(chest["data-slots"]), [[80, 134], [115, 134], [80, 136], [115, 136],
+                                                           [80, 138], [115, 138]])
+        groups = [a for _, a in page.having("data-chest-frame")]
+        self.assertEqual([(a["data-chest-frame"], a["data-index"], a["x"], a["y"]) for a in groups], [
+            ("RestingA", "0", "0", "0"), ("DroppedA", "0", "0", "-3"), ("Chomp", "0", "0", "0"),
+            ("Chomp", "1", "-1", "0"), ("Belch", "0", "0", "0"), ("Open", "0", "0", "-5"),
+            ("OpenFront", "0", "0", "10")])
+        self.assertEqual([a.get("visibility") for a in groups], [None] + ["hidden"] * 6)
+        self.assertTrue(all(a["href"].startswith("data:image/png;base64,") for a in groups))
+        items = html.index('data-chest-items=""')
+        self.assertLess(html.index('data-chest-frame="Open"'), items)
+        self.assertLess(items, html.index('data-chest-frame="OpenFront"'))
+        sounds = json.loads(re.search(r'<script type="application/json" id="house-audio">(.*?)</script>', html)[1])
+        bank = sounds["chest"]["Frog"]
+        self.assertFalse(page.having("id", "babyz-chest-choice"))
+        self.assertEqual(json.loads(chest["data-sounds"]), {"open": 5, "close": 5, "chomp": 5, "noise": 6})
+        self.assertEqual(len(bank.pop("clips")), 4)
+        self.assertEqual(bank, {"open": [0] * 5, "close": [1] * 5, "chomp": [2] * 5, "noise": [3] * 6})
+        self.assertIn("playFoley(houseSounds.chest", html)
+
+    def test_chest_choice_shows_the_selected_thumbnail_and_keeps_each_lid_and_foley(self):
+        folder = self.root / "Resource/ToyChestz"
+        folder.mkdir()
+        for name, strip, sounds, count, extra in (
+                ("Hippo", "CHEST_H1", "HIPPO", 26, ("GrabbedA", "GrabEar", "RestingEar", "Chomp")),
+                ("Chest", "CHEST_H3", "RED", 13, ("GrabbedA",)),
+                ("Frog", "CHEST_H2", "FROG", 21, ("Chomp", "Belch"))):
+            groups = ("RestingA", "DroppedA", "Open", "OpenFront", *extra)
+            entries = filmstrip(strip, [(group, (536, 550, 614, 590) if group == "Open" else (540, 560, 614, 590),
+                                         1 + index, 4) for index, group in enumerate(groups)])
+            # A grey 8-bit pixel for Chest and a blue 24-bit pixel for each animal.
+            entries["BMP", "THUMBNAIL"] = (bitmap(1, 1, [b"\x80"]) if name == "Chest" else
+                                            struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 0, 0, 0, 0) +
+                                            b"\xff\0\0\0")
+            entries["TXT", f"SOUNDS_{sounds}"] = b"Sounds root path=Art\\Sounds\r\n" + b"test.wav\r\n" * count
+            entries["WAV", "TEST"] = pcm_clip(bytes((count, 1)))
+            (folder / f"{name}.chest").write_bytes(resource_pe(entries)[0])
+        output = self.root / "house.html"
+        self.write(output)
+        html = output.read_text(encoding="utf-8")
+        page = Page(html)
+        self.assertEqual(len(page.having("id", "babyz-chest")), 1)
+        self.assertEqual(len(page.having("id", "babyz-chest-choice")), 1)
+        options = [(attrs["value"], "selected" in attrs) for tag, attrs in page.tags
+                   if tag == "option" and attrs.get("value") in ("Frog", "Hippo", "Chest")]
+        self.assertEqual(options, [("Chest", False), ("Frog", True), ("Hippo", False)])
+        for name, selected in options:
+            ((_, group),) = page.having("data-chest", name)
+            ((_, image),) = page.having("data-chest-preview", name)
+            self.assertEqual("display" not in group, selected)
+            self.assertEqual("hidden" not in image, selected)
+            color = b"\x80\x80\x80\xff" if name == "Chest" else b"\0\0\xff\xff"
+            self.assertEqual(image["src"], image_source(png(1, 1, color)))
+        red = page.having("data-chest", "Chest")[0][1]
+        hippo = page.having("data-chest", "Hippo")[0][1]
+        self.assertEqual((red["data-toggle"], red["data-open-toggle"], red["data-accept-closed"]),
+                         ("0,0,74,60", "-4,-10,74,60", "0"))
+        self.assertEqual((hippo["data-toggle"], hippo["data-open-toggle"], hippo["data-accept-closed"]),
+                         ("0,0,74,120", "-4,-10,74,160", "1"))
+        self.assertEqual([len(json.loads(g["data-slots"])) for g in (red, hippo)], [4, 9])
+        self.assertEqual(len(page.having("data-chest-frame", "GrabbedA")), 2)
+        self.assertEqual(len(page.having("data-chest-frame", "Belch")), 1)
+        self.assertNotIn("visibility", page.having("data-chest-frame", "RestingEar")[0][1])
+        self.assertEqual(page.having("data-chest-frame", "GrabEar")[0][1]["visibility"], "hidden")
+        sounds = json.loads(re.search(r'<script type="application/json" id="house-audio">(.*?)</script>', html)[1])
+        for g, counts in ((red, {"pickup": 2, "drop": 4, "open": 3, "close": 4}),
+                          (hippo, {"noise": 9, "chomp": 6, "open": 6, "close": 5})):
+            self.assertEqual(json.loads(g["data-sounds"]), counts)
+            bank = sounds["chest"][g["data-chest"]]
+            for sound, count in counts.items():
+                self.assertEqual(bank[sound], [0] * count)
+        self.assertIn("houseSounds.chest?.[event.detail.name]", html)
+
+        # Without the Frog, use the first installed name in the list.
+        (folder / "Frog.chest").unlink()
+        view, banks = chest_view(self.root, ["#ffffff"] * 256, 64, 48, "1033")
+        self.assertEqual(list(banks), ["Chest", "Hippo"])
+        self.assertIn('<option value="Chest" selected>', view)
+        self.assertNotIn("display", Page(view).having("data-chest", "Chest")[0][1])
 
     def test_page_draws_the_upright_bar_and_the_house_of_a_small_room(self):
         output = self.root / "house.html"
         self.write(output)
         html = output.read_text(encoding="utf-8")
         page = Page(html)
+        self.assertFalse(page.having("id", "babyz-chest"))
         controls = page.having("id", "house-controls")[0][1]
         self.assertEqual((controls["data-size"], controls["data-first-room"], "hidden" in controls),
                          ("64,48", "Playroom", True))
+        banner = page.having("id", "house-banner")[0][1]
+        self.assertIn("hidden", banner)
+        self.assertIn(f"top:{100 * 44 / 48}%;width:100.0%;height:{100 * 4 / 48}%", banner["style"])
+        self.assertIn('x="5" y="1" width="53" height="3"', html)
+        self.assertIn('id="house-banner-label"', html)
+        self.assertEqual(controls["data-corner"], "TL")
+        corners = json.loads(re.search(r'id="house-bar-corners">(.*?)</script>', html).group(1))
+        self.assertEqual(set(corners), {"TL", "LL", "TR", "LR"})
+        self.assertEqual(corners["TL"]["grip"], page.having("id", "house-bar-grip")[0][1]["style"])
+        self.assertEqual(corners["TR"]["nav"][1], [71, 33, 106, 68])
+        for corner, face in corners.items():
+            self.assertEqual(set(face["rooms"]), set(ROOM_NAMES))
+            self.assertEqual(len(face["pictures"]), 5)
+            self.assertTrue(all(src.startswith("data:image/png;base64,") for _, src in face["pictures"]))
         # The 20 by 40 bar's middle lies at (-6, 17), so the bar spans (-16, -3)-(4, 37). Its Nav button lies 49 right
         # and 36 below, and the 96 by 64 house's middle 25 right of the bar and 25 below its top.
         self.assertEqual(page.having("id", "house-nav-button")[0][1]["data-rect"], "33,33,68,68")
@@ -287,6 +608,12 @@ class HousePageTests(unittest.TestCase):
                                         f"height:{100 * 37 / 40}%") for state in ("1", "2")])
         self.assertLess(html.index("data-camera-state"), html.index("data-bar-state"))
         sounds = json.loads(re.search(r'<script type="application/json" id="house-audio">(.*?)</script>', html)[1])
+        intercom = sounds.pop("intercom")
+        self.assertEqual(len(intercom["clips"]), 3)
+        for index, (sound, count) in enumerate((("awake", 14), ("asleep", 12), ("crying", 37))):
+            self.assertEqual(intercom[sound], [index] + [None] * (count - 2) + [index])
+        self.assertIn('document.addEventListener("babyz-crib-intercom", event =>', html)
+        self.assertIn("playFoley(houseSounds.intercom, event.detail.sound, event.detail.index)", html)
         self.assertEqual({key: (bank.get("press", bank.get("shutter")), len(bank["clips"]))
                           for key, bank in sounds.items()},
                          {"bar": ([0], 1), "house": ([0], 1), "camera": ([0], 1)})
@@ -300,6 +627,10 @@ class HousePageTests(unittest.TestCase):
         hosted = (site / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("data:image/png", hosted)
         self.assertNotIn("importmap", hosted)
+        corners = json.loads(re.search(r'id="house-bar-corners">(.*?)</script>', hosted).group(1))
+        for face in corners.values():
+            for _, url in face["pictures"]:
+                self.assertTrue((site / url).is_file(), url)
         listing = json.loads(re.search(r'<script type="application/json" data-page-modules>(.*?)</script>', hosted)[1])
         self.assertTrue(listing)
         for name in [*listing, *re.findall(r'src="\./assets/([0-9a-f]{64}\.\w+)"', hosted)]:
@@ -311,7 +642,9 @@ class HousePageTests(unittest.TestCase):
                                                     "entries": [{"talk": [[0, [0]]], "words": [[0, "</script>"]]}]}]}
         with patch("tools.babyz.house_browser.voice_words", return_value=words) as read:
             self.write(self.root / "voice.html", voice=True)
+            self.assertTrue(self.pose_call.kwargs["speech"])
             self.write(self.root / "plain.html")
+            self.assertFalse(self.pose_call.kwargs["speech"])
         read.assert_called_once_with(self.root)
         html = (self.root / "voice.html").read_text(encoding="utf-8")
         carried = re.search(r'<script type="application/json" id="babyz-voice-words">(.*?)</script>', html)[1]
@@ -349,6 +682,11 @@ class HousePageTests(unittest.TestCase):
         self.assertIn("hidden", line)
         self.assertEqual([len(page.having("id", name)) for name in ("babyz-voice-options", "babyz-voice-heard")],
                          [1, 1])
+        for control in ("babyz-say", "babyz-say-yes", "babyz-say-no", "babyz-say-shh", "babyz-say-go"):
+            self.assertIn("hidden", page.having("id", control)[0][1])
+        tag, selector = page.having("id", "babyz-say-word")[0]
+        self.assertEqual((tag, selector["aria-label"], "hidden" in selector), ("select", "Word to say", True))
+        self.assertNotIn("babyz-say", (self.root / "plain.html").read_text(encoding="utf-8"))
         # The voice module runs after the travel's, from the page's import map.
         self.assertLess(html.index('import "babyz-module/babyz/house-travel.mjs";'),
                         html.index('import "babyz-module/babyz/voice.mjs";'))

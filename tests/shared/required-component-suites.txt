@@ -54,13 +54,17 @@ tests/babyz/nursery-entry-playback.test.mjs
 tests/babyz/kitchen-feeding.test.mjs
 tests/babyz/bottle-cry.test.mjs
 tests/babyz/kitchen-fridge.test.mjs
+tests/babyz/kitchen-magnets.test.mjs
 tests/babyz/kitchen-spoon.test.mjs
+tests/babyz/kitchen-sink.test.mjs
 tests/babyz/nursery-intercom.test.mjs
 tests/babyz/nursery-picture-frame.test.mjs
 tests/babyz/nursery-save-copy.test.mjs
 tests/babyz/babyz-storage.test.mjs
+tests/babyz/sound-options.test.mjs
 tests/babyz/babyz-backup.test.mjs
 tests/babyz/house-travel.test.mjs
+tests/babyz/chest.test.mjs
 tests/babyz/nursery-crib.test.mjs
 tests/babyz/clothing.test.mjs
 tests/babyz/room-toys.test.mjs
@@ -76,9 +80,11 @@ tests/babyz/falling-toy.test.mjs
 tests/babyz/toy-used.test.mjs
 tests/babyz/pillows.test.mjs
 tests/babyz/picture-frames.test.mjs
+tests/babyz/picture-books.test.mjs
 tests/babyz/toy-car.test.mjs
 tests/babyz/bubbles.test.mjs
 tests/babyz/butterflies.test.mjs
+tests/babyz/bunny.test.mjs
 tests/babyz/block-bucket.test.mjs
 tests/babyz/blocks.test.mjs
 tests/babyz/cuckoo-clock.test.mjs
@@ -100,6 +106,7 @@ tests/babyz/babyz-book.test.mjs
 tests/babyz/babyz-book-window.test.mjs
 tests/babyz/babyz-local-files.test.mjs
 tests/babyz/doll-drawing.test.mjs
+tests/babyz/doll.test.mjs
 tests/babyz/baby-drawing.test.mjs
 tests/babyz/live-models.test.mjs
 tests/babyz/face-layers.test.mjs

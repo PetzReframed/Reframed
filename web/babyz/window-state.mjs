@@ -25,7 +25,10 @@ export function restoreNurseryWindows(doc, getStorage) {
       }
     }, {passive: false});
     const imported = control.dataset.importedWindow;
-    const key = "babyz:Nursery:window:" + control.dataset.nurseryWindow +
+    const room = control.closest?.(".scene")?.dataset.room ?? "Nursery";
+    const audio = control.dataset.windowAudio;
+    const sounds = audio && JSON.parse(doc.getElementById(audio).textContent);
+    const key = "babyz:" + room + ":window:" + control.dataset.nurseryWindow +
       (imported === undefined ? "" : ":import:" + imported);
     control.checked = imported === "1";
     try {
@@ -35,6 +38,7 @@ export function restoreNurseryWindows(doc, getStorage) {
       // Local HTML can run in a browser that disables storage for file origins.
     }
     control.addEventListener("change", () => {
+      if (sounds) playFoley(sounds, control.checked ? "open" : "close");
       try {
         getStorage().setItem(key, control.checked ? "1" : "0");
       } catch {

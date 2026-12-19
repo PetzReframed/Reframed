@@ -191,10 +191,10 @@ test("a bubble under the hand's point pops three times in four, the smaller clas
 test("a bubble wanders by its own speed and angle and by the wind the bubbles share", () => {
   still();
   // Every draw of two is 1: the speed and the wind's rise by their steps to their tops, and the angles turn.
-  const {views, advance, drain, state} = machine({pick: range => range === 2 ? 1 : 0});
+  const {views, events, advance, drain, state} = machine({pick: range => range === 2 ? 1 : 0});
   advance();
   state.away = true;
-  const [view] = views;
+  const [view] = views, sprite = events[0][1];
   let speed = 0, angle = 0, x = 290, y = 182;
   const wind = {speed: 0, angle: 0};
   for (let update = 1; update <= 60; update++) {
@@ -206,6 +206,7 @@ test("a bubble wanders by its own speed and angle and by the wind the bubbles sh
     x += Math.cos(angle) * speed + Math.cos(wind.angle) * wind.speed;
     y += Math.sin(angle) * speed + Math.sin(wind.angle) * wind.speed;
     assert.ok(Number.isInteger(view.at[0]) && Number.isInteger(view.at[1]), `update ${update}`);
+    assert.deepEqual(sprite.rect, view.rect(view.at));
     // The draw point stays within the parts of a pixel that the remainders keep.
     assert.ok(Math.abs(view.at[0] - x) < 2 && Math.abs(view.at[1] - y) < 2, `update ${update}`);
   }
@@ -266,7 +267,7 @@ test("the machine sends event 5 about its new bubble at a draw below 20 in 100, 
   // The bubble is a sprite of toy type 10, Flies 10 and Mouselike 20, which the hand cannot take.
   assert.deepEqual(BUBBLE_SPRITE, {type: 10, flies: 10, mouselike: 20, grabable: false});
   // The bubble draws its life and its class, and the machine then its chance (0x100015fb-0x1000160f).
-  for (const [chance, events] of [[20, []], [19, [[5, BUBBLE_SPRITE]]]]) {
+  for (const [chance, events] of [[20, []], [19, [[5, {...BUBBLE_SPRITE, rect: [287, 179, 293, 185]}]]]]) {
     still();
     const fixture = machine({pick: range => range === 100 ? chance : 0});
     fixture.advance();
@@ -290,7 +291,9 @@ test("a bubble inside the shell's rectangle sends event 19 at a draw below 10 in
   chance = 9;
   let before = asked.length;
   advance();
-  assert.deepEqual([asked.slice(before), events], [[100, 2, 2, 2, 2], [[19, BUBBLE_SPRITE]]]);
+  const sprite = events[0][1];
+  assert.deepEqual(sprite, {...BUBBLE_SPRITE, rect: [287, 179, 293, 185]});
+  assert.deepEqual([asked.slice(before), events], [[100, 2, 2, 2, 2], [[19, sprite]]]);
   // A rectangle that only meets the shell's edge lies outside it, and a draw of 10 fails the chance.
   state.shell = [293, 0, 640, 480];
   before = asked.length;
@@ -302,8 +305,10 @@ test("a bubble inside the shell's rectangle sends event 19 at a draw below 10 in
   assert.equal(events.length, 1);
   chance = 9;
   run(42);
-  assert.deepEqual(events, [[19, BUBBLE_SPRITE], [19, BUBBLE_SPRITE]]);
+  assert.deepEqual(events, [[19, sprite], [19, sprite]]);
+  assert.equal(events[1][1], sprite);
   drain();
+  assert.equal(sprite.rect, null);
 });
 
 // A bubble layer as the preparer writes it: a group that holds a hidden group for each size class, each with four Used
@@ -368,8 +373,9 @@ test("a bubble of the page is a copy of its class's model in the room's bubble l
   advance();
   assert.deepEqual(copy.frames.map(frame => "display" in frame.attributes), [true, true, true, true, false]);
   assert.deepEqual(heard, [["babyz-event-to-all", true], ["babyz-bubble-pop", true]]);
-  assert.deepEqual(sent, [{event: 5, sprite: BUBBLE_SPRITE}]);
+  assert.deepEqual(sent, [{event: 5, sprite: {...BUBBLE_SPRITE, rect: [285, 177, 295, 187]}}]);
   advance();
+  assert.equal(sent[0].sprite.rect, null);
   assert.equal(root.children.length, 4);
   drain();
 });
@@ -386,7 +392,10 @@ test("the room's view box is the shell's rectangle of the page's bubbles", () =>
   advance();
   state.away = true;
   run(42);
-  assert.deepEqual(sent, [{event: 5, sprite: BUBBLE_SPRITE}, {event: 19, sprite: BUBBLE_SPRITE}]);
+  const sprite = sent[0].sprite;
+  assert.deepEqual(sprite, {...BUBBLE_SPRITE, rect: [87, 79, 93, 85]});
+  assert.deepEqual(sent, [{event: 5, sprite}, {event: 19, sprite}]);
+  assert.equal(sent[1].sprite, sprite);
   assert.deepEqual(heard, [["babyz-event-to-all", true], ["babyz-event-to-all", true]]);
   // A room whose right edge meets the bubble's left one holds it no longer.
   root.ownerSVGElement.viewBox.baseVal.width = 87;

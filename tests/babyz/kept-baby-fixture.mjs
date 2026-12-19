@@ -7,6 +7,9 @@
 const ROLES = Object.freeze({kept: "Kept baby", other: "Other baby"});
 export const CARE_OFFSETS = Object.freeze({lastMeal: 0x435 + 9 + 50, saved: 0x435 + 9 + 66, brains: 0x435 + 9 + 74 + 0x960});
 const encoder = new TextEncoder();
+const cache = encoder.encode("pfmagic1\0Linez cache with pfmagic2\0 inside a field");
+// Like the page preparer, give the care reader the offset after the stages and diaper fields.
+export const SPOT_LISTS = CARE_OFFSETS.brains + 36 + cache.length + 16 + 9;
 
 function joined(...parts) {
   const bytes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
@@ -21,17 +24,33 @@ function joined(...parts) {
 const sum = bytes => bytes.reduce((total, byte) => total + byte, 0) & 0xffff;
 
 export function authoredBaby({role = "kept", loadType = 2, brains = [99, 47, 50, 3, 4, 5, 6, 7, 12], lastMeal = 0,
-  saved = 1_000_000_000, portraits = 1, bodyEnd = null} = {}) {
+  saved = 1_000_000_000, portraits = 1, bodyEnd = null, illnessData = null, diaperFlag = 0, development,
+  wordMemory = [], diaperCountdown = 8400, diaperTime = 998_000_000} = {}) {
   const header = new Uint8Array(0x435).fill(0xa7);
   header.set(encoder.encode(ROLES[role] + "\0"), 2);
   const scalars = Uint8Array.from({length: 74}, (_, index) => index + 1);
+  if (development) {
+    const time = new DataView(scalars.buffer);
+    time.setInt32(1, development.minutes, true);
+    time.setInt32(5, development.days, true);
+  }
   new DataView(scalars.buffer).setInt32(50, lastMeal, true);
   new DataView(scalars.buffer).setInt32(66, saved, true);
   const block = Uint8Array.from({length: 0x960}, (_, index) => index * 7 & 0xff);
   const values = new Uint8Array(36);
   brains.forEach((value, index) => new DataView(values.buffer).setInt32(4 * index, value, true));
-  let body = joined(encoder.encode("pfmagic1\0"), scalars, block, values,
-    encoder.encode("pfmagic1\0Linez cache with pfmagic2\0 inside a field"));
+  let body = joined(encoder.encode("pfmagic1\0"), scalars, block, values, cache);
+  if (illnessData) {
+    const fields = new Uint8Array(16 + 9);
+    const view = new DataView(fields.buffer);
+    development?.stages.forEach((stage, i) => view.setInt32(i * 4, stage, true));
+    view.setInt32(16, diaperCountdown, true);
+    fields[20] = diaperFlag;
+    view.setInt32(21, diaperTime, true);
+    const words = new Uint8Array(4 * wordMemory.length);
+    wordMemory.forEach((value, i) => new DataView(words.buffer).setInt32(4 * i, value, true));
+    body = joined(body, words, fields, illnessData);
+  }
   // A body that ends early: a save the reader frames but whose brain values are cut off.
   if (bodyEnd !== null) body = joined(encoder.encode("pfmagic1\0"), new Uint8Array(bodyEnd - 0x435 - 9));
   const view = new DataView(header.buffer);

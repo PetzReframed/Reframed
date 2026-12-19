@@ -304,6 +304,34 @@ test("a block let go gently away from every block lies by itself, and a thrown o
   assert.equal(sounds.includes("babyz-block-stack"), false);
 });
 
+test("a baby places a block on its own base and can reach the new top", () => {
+  const {doc, scene, drop, take, sounds, records} = room();
+  const base = drop(100, 300), top = take();
+  assert.equal(top.dataset.toyHold, "300,300");
+  doc.dispatchEvent({type: "babyz-toy-baby-hold", detail: {toy: top.id, offered: true}});
+  top.setAttribute("transform", "translate(100 270)");
+  doc.dispatchEvent({type: "babyz-toy-baby-drop", detail: {toy: top.id, base: base.id}});
+  assert.deepEqual(place(top), [100, 275]);
+  assert.equal(record(records, top).stack, base.id);
+  assert.equal(sounds.at(-1), "babyz-block-stack");
+  const detail = {base, x: 150};
+  scene.dispatchEvent({type: "babyz-block-top", detail});
+  assert.equal(detail.top, top);
+});
+
+test("a falling tower sends event 17 about the block that checked its support", () => {
+  const {scene, drop} = room();
+  const events = [];
+  scene.addEventListener("babyz-event-to-all", ({detail, bubbles}) => {
+    events.push([detail, bubbles, inStructure(detail.toy)]);
+  });
+  const base = drop(100, 300), top = drop(100, 270);
+  assert.deepEqual(events, []);
+  // ReHost makes the top the new host. Its check finds no support at the old base's line.
+  base.listeners.pointerdown({...HAND, clientX: 116, clientY: 316});
+  assert.deepEqual(events, [[{event: 17, toy: top, sprite: {type: 6, kind: 6, concept: 96, toy: top}}, true, false]]);
+});
+
 test("a structure whose base the hand takes lets its upper block fall, which bounces with a falling recording", () => {
   const {sounds, scene, run, drop} = room();
   const base = drop(100, 300), top = drop(100, 270);
@@ -323,6 +351,38 @@ test("a structure whose base the hand takes lets its upper block fall, which bou
   const [name] = shown(top), [group, index] = name.split(" ");
   assert.ok(isFace(group, group.endsWith("L29") || group.endsWith("R29") ? 11 : 4, Number(index)), name);
   assert.equal(fallen.fallFloor, -1);
+});
+
+test("a crawl's use frees the base before its nudge moves it and tests the remaining blocks", () => {
+  const {doc, scene, run, drop, records} = room();
+  const base = drop(100, 300), top = drop(100, 270);
+  assert.deepEqual([base, top].map(toy => toy.attributes["data-block-structure"]), ["host", "member"]);
+  doc.dispatchEvent({type: "babyz-toy-nudge", detail: {toy: base.id, dx: 10, dy: 0}});
+  assert.deepEqual([inStructure(base), inStructure(top)], [true, true]);
+  doc.dispatchEvent({type: "babyz-toy-used", detail: {toy: base.id, room: true}});
+  assert.deepEqual([inStructure(base), inStructure(top)], [false, false]);
+  const fallen = roomBlocks(scene).find(({body}) => body.toy === top);
+  assert.deepEqual([fallen.fallFloor, fallen.dropped], [328, true]);
+  run(300);
+  assert.ok(place(base)[0] > 100);
+  assert.ok(place(top)[1] >= 300);
+  assert.equal("stack" in record(records, top), false);
+});
+
+test("without the use a nudged base keeps its blocks until it moves", () => {
+  const {doc, advance, run, drop, records} = room();
+  const base = drop(100, 300), middle = drop(100, 270), top = drop(100, 245);
+  doc.dispatchEvent({type: "babyz-toy-nudge", detail: {toy: base.id, dx: 10, dy: 0}});
+  assert.deepEqual([place(base), record(records, middle).stack, record(records, top).stack],
+                   [[100, 300], base.id, base.id]);
+  advance();
+  assert.ok(place(base)[0] > 100);
+  assert.deepEqual([base, middle, top].map(inStructure), [false, false, false]);
+  run(300);
+  // Without the stability check they use the room floor at 300. The middle block's bottom is already at 308.
+  assert.deepEqual(place(middle), [100, 275]);
+  assert.ok(place(top)[1] > 250);
+  for (const block of [middle, top]) assert.equal("stack" in record(records, block), false);
 });
 
 test("a block that the baby takes leaves its structure", () => {
