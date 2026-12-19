@@ -2,6 +2,10 @@
   "changes": [
     {
       "type": "fix",
+      "message": "Petz can finish loading if the browser stops saving a large game file to its cache."
+    },
+    {
+      "type": "fix",
       "message": "File Manager now counts saved breed drafts under Breeds and the matching species. The AI Asset Editor opens the species list when you select a breed and shows the exact numbered copy after saving."
     },
     {
