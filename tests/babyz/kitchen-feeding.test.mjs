@@ -152,6 +152,11 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false, live =
       group("chair-eat-held-44-42-", "44,42");
       group("chair-44-45-", "44,45");
       group("chair-45-44-", "45,44");
+      group("chair-42-46-", "42,46", [1 << 24]);
+      group("chair-46-42-", "46,42");
+      variants[460] = [group("chair-460-", "46,46", Array(8).fill(0))];
+      variants[462] = [group("chair-462-", "46,44", [0, 4, 0])];
+      for (let i = 0; i < 8; i++) nodes["chair-460-" + i].dataset.handBall = "0,10";
       nodes["events-452-0"] = {children: [{dataset: {at: "1", layeredAction: "109", count: "0,1"}}]};
       nodes["layered-109"] = {dataset: {frames: "2"}, children: []};
       nodes["layered-hand-bite"] = {dataset: {frames: "0"}, children: [
@@ -247,6 +252,10 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false, live =
   bindBabyPicking(doc, room, () => {}, clock, () => { baby.cues++; }, () => {},
                   goal => baby.events.push(["resume", goal]), (type, detail) => {
                     if (type === "toy-baby-hold") delete nodes[detail.toy].dataset.chairSlot;
+                    if (type === "toy-fumble" || (type === "toy-baby-hold" && detail.offered)) {
+                      delete scene.dataset.heldToy;
+                      delete nodes[detail.toy].dataset.held;
+                    }
                     if (type === "suckle-sprite-dose") nodes[detail.toy].dataset.dose = "0";
                     baby.events.push([type, detail]);
                   }, state);
@@ -514,6 +523,59 @@ function trayBaby(slot = 1, stage = 7, kind = "cracker", tray = false) {
   baby.draw = (...draws) => baby.words.push(...draws.map(value => value * 4));
   return Object.assign(baby, {state, toy});
 }
+
+function offerChairToy(stage, size = 20) {
+  const baby = trayBaby(1, stage, "rag");
+  delete baby.toy.dataset.chairSlot;
+  Object.assign(baby.toy.dataset, {held: "", toySize: String(size)});
+  baby.scene.dataset.heldToy = baby.toy.id;
+  baby.toy.position = "translate(150 105)";
+  baby.draw(...Array(300).fill(80));
+  return baby;
+}
+
+test("a seated baby takes an offered toy after six updates of reaching and keeps it on ball 119", () => {
+  const baby = offerChairToy(7);
+  // The seventh update offers the Rag to the baby. The toy never occupied a place on the tray.
+  assert.deepEqual([baby.tick(), baby.tick(), baby.tick()], ["chair-sit-0", "chair-sit-1", "chair-42-46-0"]);
+  for (let i = 0; i < 6; i++) assert.equal(baby.tick(), "chair-460-" + i);
+  assert.equal(baby.scene.dataset.heldToy, "rag");
+  assert.equal(baby.tick(), "chair-462-0");
+  assert.deepEqual(baby.events.at(-1), ["toy-baby-hold", {toy: "rag", offered: true}]);
+  assert.equal(baby.scene.dataset.heldToy, undefined);
+  assert.equal(baby.room.dataset.heldBall, "119");
+  assert.equal(baby.toy.position, "translate(154 103)");
+  assert.equal(baby.state.tickleLock, true);
+  assert.deepEqual([baby.tick(), baby.tick(), baby.tick()], ["chair-462-1", "chair-462-2", "chair-449-0"]);
+  assert.equal(baby.toy.position, "translate(154 103)");
+  baby.press(150, 95);
+  assert.deepEqual(baby.events.at(-1), ["toy-baby-drop", {toy: "rag"}]);
+});
+
+test("the chair checks grasping skill both before reaching and on contact", () => {
+  for (const baby of [offerChairToy(0), offerChairToy(7, 100)]) {
+    assert.ok(Array.from({length: 16}, () => baby.tick()).every(id => id.startsWith("chair-sit-")));
+    assert.equal(baby.scene.dataset.heldToy, "rag");
+  }
+  const baby = offerChairToy(4);
+  // An 80 passes the first fumble check. At the hand a draw of 19 fails the 20 percent check.
+  assert.equal(Array.from({length: 9}, () => baby.tick()).at(-1), "chair-460-5");
+  baby.words.fill(19 * 4);
+  assert.equal(baby.tick(), "chair-460-6");
+  assert.deepEqual(baby.events.at(-1), ["toy-fumble", {toy: "rag"}]);
+  assert.equal(baby.scene.dataset.heldToy, undefined);
+  assert.equal(baby.room.dataset.heldBall, undefined);
+  assert.deepEqual([baby.tick(), baby.tick(), baby.tick()], ["chair-460-7", "chair-46-42-0", "chair-sit-0"]);
+});
+
+test("moving the offered toy over 400 pixels away brings the chair reach back to sitting", () => {
+  const baby = offerChairToy(7);
+  assert.equal(Array.from({length: 4}, () => baby.tick()).at(-1), "chair-460-0");
+  baby.toy.position = "translate(551 95)";
+  assert.deepEqual(Array.from({length: 9}, () => baby.tick()).slice(-2), ["chair-46-42-0", "chair-sit-0"]);
+  assert.equal(baby.scene.dataset.heldToy, "rag");
+  assert.equal(baby.room.dataset.heldBall, undefined);
+});
 
 test("the three tray places choose different reaches and attach one update after cue 2", () => {
   for (const [slot, action] of [448, 446, 447].entries()) {

@@ -13,8 +13,9 @@ import unittest
 from server.petz.assets import PeFile, lnz_sections
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.care_fields import BRAINS, POD_FIELDS, fed_copy, read_care_fields
-from tools.babyz.entry_animation import (CHAIR_IDLE_GROUPS, REFUSAL_GROUPS, chair_frames, chair_tray_groups,
-                                         eat_held_groups, metascripts, transition_action, vocal_actions)
+from tools.babyz.entry_animation import (CHAIR_HANDOFF_GROUPS, CHAIR_IDLE_GROUPS, REFUSAL_GROUPS, chair_frames,
+                                         chair_tray_groups, eat_held_groups, metascripts, table_groups,
+                                         transition_action, vocal_actions)
 from tools.babyz.nursery_inventory import sound_paths
 from tools.babyz.nursery_preview import toy_filmstrip
 from tools.babyz.pose_preview import TRAY_BALL, added_ball
@@ -528,6 +529,63 @@ class InstalledFeedingTests(unittest.TestCase):
                     self.assertEqual(variants, {str(action): [prefix, prefix]})
                     self.assertEqual(events, {f"{action}-1": [(shut, "aim", 16, 100), (shut, "aim", 15, 100),
                                                                (open_at, "aim", 16, 32), (open_at, "aim", 15, 32)]})
+
+    def test_a_chair_offer_checks_grasp_twice_and_times_the_reach(self):
+        # State 25 excludes the spoon and size 100 before ShouldWeFumbleGrasp. State 40 repeats the
+        # check once ball 91 touches the offer. The latter fumble fails the step and releases the toy.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x630), 0x44a0c8)
+        self.same([(0x5c59b6, "push", "2"), (0x5c59cc, "cmp", "eax, 0x32"), (0x5c59cf, "je", "0x5c5a2a"),
+                   (0x5c59ec, "push", "8"), (0x5c5a02, "cmp", "eax, 0x64"), (0x5c5a05, "jge", "0x5c5a2a"),
+                   (0x5c5a0f, "call", "dword ptr [edx + 0x630]"), (0x5c5a1c, "jne", "0x5c5a2a"),
+                   (0x5c5a70, "cmp", "dword ptr [ecx + 0x7564], 3"), (0x5c5a77, "jle", "0x5c5aa9"),
+                   (0x55e7c9, "cmp", "dword ptr [edx + 0x761c], 5"), (0x55e7e0, "push", "7"),
+                   (0x55e8a6, "call", "dword ptr [eax + 0x630]"), (0x55e8b3, "je", "0x55e902"),
+                   (0x55e8e4, "push", "0x29a"), (0x55e8f3, "call", "dword ptr [edx + 0x4a8]"),
+                   (0x55ed77, "push", "8"), (0x55ed81, "call", "dword ptr [edx + 0x5b8]"),
+                   (0x55ed93, "push", "4"), (0x55f11a, "push", "3"), (0x55f1cf, "push", "0x11")])
+        # Plan 15, steps 48 to 51. Only once after seven seconds of the step does the baby draw for
+        # a cry. IsThisSpriteComforting adds 30 to the chance of 20. Otherwise it gets emotion 2.
+        steps = self.read(0x56e18c, 52)
+        targets = struct.unpack("<17I", self.read(0x56e148, 68))
+        self.assertEqual([targets[step] for step in steps[48:]], [0x56dcce, 0x56dd0e, 0x56e09e, 0x56e09e])
+        self.same([(0x56dd02, "mov", "byte ptr [eax + 0x8c], 0"), (0x56dd11, "cmp", "dword ptr [ecx + 0x40], 7"),
+                   (0x56dd28, "jne", "0x56e049"), (0x56dd31, "mov", "byte ptr [ecx + 0x8c], 1"),
+                   (0x56dd64, "cmp", "eax, -1"), (0x56dd88, "call", "dword ptr [edx + 0x9d0]"),
+                   (0x56dd97, "and", "eax, 0x1e"), (0x56dd9a, "add", "eax, 0x14"),
+                   (0x56ddff, "call", "dword ptr [edx + 0x878]"), (0x56de60, "push", "0x19"),
+                   (0x56dead, "push", "2"), (0x56e064, "call", "dword ptr [edx + 0x41c]"),
+                   (0x56e06a, "cmp", "eax, 0x190"), (0x56e06f, "jg", "0x56e07a"),
+                   (0x56e074, "cmp", "dword ptr [eax + 0x40], 0xa"), (0x56e078, "jle", "0x56e09c"),
+                   (0x56e07a, "push", "0"), (0x56e09e, "push", "0")])
+
+    def test_prepared_chair_reach_for_a_toy_in_the_hand(self):
+        # Step 48 requests state 40. A seated baby with core pose 433 reaches with action 460 and grabs
+        # with 462, ending in the same hold (44) as a toy taken from the tray.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x818), 0x52cf9c)
+        self.same([(0x56dcf9, "call", "dword ptr [edx + 0x818]"), (0x52d068, "push", "0x28"),
+                   (0x55de9d, "call", "dword ptr [edx + 0x994]"), (0x55df59, "cmp", "dword ptr [ebp - 0x1dc], 0x1b1"),
+                   (0x55df63, "je", "0x55dfd9"), (0x55dfdc, "mov", "dword ptr [ecx + 0x5420], 0x1cc"),
+                   (0x55dfe9, "mov", "dword ptr [edx + 0x7624], 0x2e"),
+                   (0x55dff6, "mov", "dword ptr [eax + 0x7628], 0x1ce"),
+                   (0x55e003, "mov", "dword ptr [ecx + 0x762c], 0x2c")])
+        # Picking up a reaching baby still uses lift 442.
+        self.assertEqual(self.read(0x59450a + 46 - 2, 1), bytes([7]))
+        self.assertEqual(self.slot(0x5944d2, 4 * 7), 0x5943cb)
+        self.same([(0x5943d1, "mov", "eax, 0x1ba")])
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        specs = command_table(self.exe.data)
+        master = ScpFile(module.get("SCP", "BABY"), specs)
+        self.assertEqual((transition_action(master, 42, 46), transition_action(master, 46, 42)), (459, 461))
+        for child in ("CU", "SH", "CR"):
+            with self.subTest(child=child):
+                sources = [("BABY", master), (child, ScpFile(module.get("SCP", child), specs))]
+                groups, variants = table_groups(sources, master, {}, CHAIR_HANDOFF_GROUPS, cues=(2, 24))
+                self.assertEqual(variants, {"460": ["chair-460-"], "462": ["chair-462-"]})
+                self.assertEqual([(name, start, end, frames[0][0], frames[-1][0]) for name, start, end, frames in groups],
+                                 [("chair-42-46-", 42, 46, 2871, 2883), ("chair-460-", 46, 46, 3153, 3170),
+                                  ("chair-46-42-", 46, 42, 3123, 3135), ("chair-462-", 46, 44, 3136, 3152)])
+                self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask],
+                                 [(2874, 1 << 24), (3140, 1 << 2)])
 
     def test_prepared_chair_tray_reaches_holds_throws_and_taps(self):
         module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")

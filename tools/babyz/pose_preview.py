@@ -358,6 +358,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             raise AssetError("Missing or invalid BABYMASTER line draw order")
         draw_before = bool(lines and numbers(before[0])[0])
 
+    # State 40 tests ball 91 against the offered toy in a high chair as well as on the floor.
+    hand_point = bool(candidate.get("reachGroups")) or "460" in candidate.get("chairScripts", {}).get("variants", {})
     # Both a toy offered on the floor and a full baby's food refusal test the direction from ball 63.
     head_point = len(materials) > 63 and (candidate.get("reachGroups") or
                                          "463" in candidate.get("chairScripts", {}).get("actions", {}))
@@ -548,7 +550,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 if head_point:
                     hx, hy, _ = placed(63)
                     hit_attribute += f' data-head-ball="{hx-cx},{hy-cy}"'
-                if candidate.get("reachGroups") and len(moved) > 91:
+                if hand_point and len(moved) > 91:
                     ax, ay, _ = placed(91)
                     hit_attribute += f' data-hand-ball="{ax-cx},{ay-cy}"'
                 if glue >= 0:
@@ -661,7 +663,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         ball_points = {name: ball for name, ball, wanted in (
             ("data-landing-ball", 70, len(materials) > 70), ("data-grab-center", 81, len(materials) > 81),
             ("data-head-ball", 63, head_point),
-            ("data-hand-ball", 91, bool(candidate.get("reachGroups")) and len(materials) > 91),
+            ("data-hand-ball", 91, hand_point and len(materials) > 91),
             ("data-glue-ball", glue, glue >= 0), ("data-paws", list(PAW_BALLS), glue >= 0),
             ("data-pivots", list(pivot_balls), bool(pivot_balls)),
             ("data-suckle-ball", SUCKLE_BALL, bool(suckle_ball))) if wanted}

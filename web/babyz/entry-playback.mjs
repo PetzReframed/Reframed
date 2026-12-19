@@ -593,15 +593,28 @@ function faceUserFirst(goals, plan, page) {
   }
   goals.setupGoToStep(plan, 4);
 }
+// Plans 29 and 15 draw once for a cry after seven seconds of reaching (0x573541, 0x56dd11).
+// Plan 29 counts from the start of the plan, the chair from the start of step 48.
+function waitingForToy(plan, page, sprite, seconds) {
+  if (seconds <= 7 || plan.cryDrawn) return;
+  plan.cryDrawn = true;
+  const concept = toyConcept(sprite);
+  const chance = concept >= 0 ? (page.comforting(sprite) ? 50 : 20) : 0;
+  if (chance && percent(page) < chance) page.cryFor(concept);
+  else {
+    const duration = percent(page) < 50 ? rand2(2, 4, page.random) : rand2(3, 10, page.random);
+    page.feel?.(2, 25, {seconds: duration, about: sprite});
+  }
+}
 // The walk of the suckle plan's step 0 (PLANS[37]): ResetLocomoteVariables0 leaves a reach of 100 and screen area 1
 // (VA 0x52d84a), and the plan sets the angle tolerance, field 0x4614, to 64 and the range of turns, fields 0x460c and
 // 0x4610, to -64 to 64 (0x57646a-0x576487).
 const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
 
 // The plans' steps that the page plays. A plan counts 4 x step + phase, the phase 0 when a step starts, 1 while it
-// runs, 2 when it succeeded and 3 when it failed. `start` is true in the Execute that finds the plan's status 0. The
-// crib and the high chair go on when their state reports how a step ended, which those states on the page do not yet
-// do, so their later steps are left out. The last step of Babble, LookAroundAtToys and the idle goal calls
+// runs, 2 when it succeeded and 3 when it failed. `start` is true in the Execute that finds the plan's status 0.
+// In the high chair, an offered toy takes plan 15 through steps 48 to 51 when the seated state reports a reach.
+// The last step of Babble, LookAroundAtToys and the idle goal calls
 // HandleRewarded with the goal's sprite and the empty sprite (0x5cf0e8), which changes nothing when both are the empty
 // sprite, and the plan succeeds. The page's drawn goals carry no sprite, and it leaves the reward out.
 const PLANS = {
@@ -773,8 +786,23 @@ const PLANS = {
       if (!page.inHand(sprite) || !page.feedOnFloor(sprite)) goals.planFailure();
     } else if (plan.step === 8) goals.planSuccess();
   },
+  // State 25 handles feeding and the tray directly. An offered toy takes step 2 to 48 (0x56d9ad).
+  // Step 49 watches the distance even after the hand lets go. Both the grab and a fumble return to step 0
+  // (0x56e049-0x56e0b8). A toy removed from the page also ends the reach.
   15(goals, plan, page) {
     if (plan.step === 0) page.highchair();
+    else if (plan.step === 2) {
+      plan.toy = page.offered();
+      goals.setupGoToStep(plan, 48);
+    } else if (plan.step === 48) {
+      goals.free.look = 0;
+      page.reach(plan.toy);
+      plan.cryDrawn = false;
+    } else if (plan.step === 49) {
+      if (!page.toyThere(plan.toy)) return goals.setupGoToStep(plan, 0);
+      waitingForToy(plan, page, plan.toy, plan.stepSeconds);
+      if (page.toyDistance(plan.toy) > 400 || plan.stepSeconds > 10) goals.setupGoToStep(plan, 0);
+    } else if (plan.step === 50 || plan.step === 51) goals.setupGoToStep(plan, 0);
   },
   17(goals, plan, page) {
     if (plan.step === 0) page.inCrib();
@@ -1113,17 +1141,7 @@ const PLANS = {
       page.reach(goal.sprite);
       plan.cryDrawn = false;
     } else if (plan.step === 1) {
-      if (plan.seconds > 7 && !plan.cryDrawn) {
-        plan.cryDrawn = true;
-        const sprite = goal.sprite;
-        const concept = toyConcept(sprite);
-        const chance = concept >= 0 ? (page.comforting(sprite) ? 50 : 20) : 0;
-        if (chance && percent(page) < chance) page.cryFor(concept);
-        else {
-          const seconds = percent(page) < 50 ? rand2(2, 4, page.random) : rand2(3, 10, page.random);
-          page.feel?.(2, 25, {seconds, about: sprite});
-        }
-      }
+      waitingForToy(plan, page, goal.sprite, plan.seconds);
       if (page.reachFails(goal.sprite, plan.seconds)) goals.planFailure();
     } else if (plan.step === 4) {
       // A completed grab takes step 4, HandleRewarded then PlanSuccess (0x573817-0x57387a). The reward is not played.
@@ -1917,6 +1935,7 @@ const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-",
                      "walk-3-23-", "walk-4-23-", "walk-23-26-", "walk-26-23-", "walk-23-4-", "pick-17-4-",
                      "pick-18-4-", "pick-19-4-", "pick-20-4-", "pick-21-4-", "swat-4-40-", "swat-40-4-",
                      "eat-held-9-11-", "eat-held-11-9-", "chair-eat-held-44-42-", "chair-44-45-", "chair-45-44-",
+                     "chair-42-46-", "chair-46-42-",
                      "hold-17-7-", "hold-18-7-", "hold-19-7-", "hold-20-7-", "hold-21-7-", "hold-7-9-", "hold-9-7-",
                      "hold-9-12-", "hold-12-9-", "hold-9-14-", "hold-14-9-", "hold-7-59-", "hold-59-7-", "hold-7-4-",
                      "hold-9-2-", "tickle-3-69-", "tickle-69-3-", "tickle-3-67-", "tickle-67-3-", "tickle-3-70-",
@@ -3380,22 +3399,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function offer() {
     // Every 7th update (0x556516-0x55652c) the sprite the hand holds becomes the offered sprite, baby field 0x5430,
-    // while it lies near the baby, and stops being it when it does not. An empty hand clears it (0x5570cc). The page
-    // offers the spoon, and a movable toy to a baby on the floor, whose offer it tests from the 14th update after the
-    // toy became the offered sprite (0x5566a1, babyz/toys.md#the-offer-test). It offers a treat, a toy with an edible
-    // adjective, only to a baby off the floor, whose high chair eats it from the hand: what a baby on the floor does with
-    // food is not on the page (babyz/feeding.md#a-treat-from-the-hand).
+    // while it lies near the baby. An empty hand clears it (0x5570cc). On the floor, test a movable toy from
+    // the 14th update after it became the offer (0x5566a1, babyz/toys.md#the-offer-test). A seated baby has
+    // priority 100 and tests the offer in state 25 instead.
     const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
     const edible = toy?.dataset.edible !== undefined;
-    const movable = seat.state === "floor" && Boolean(toy?.dataset.toyKind) && !edible;
-    if (seat.offered?.dataset.mouthBall && seat.offered !== toy) seat.offered = null;
+    const chairToy = seat.state === "seated" && variants[460] && pick && !toy?.dataset.nippleBall &&
+      Number(toy?.dataset.toySize) < 100;
+    const movable = (seat.state === "floor" || chairToy) && Boolean(toy?.dataset.toyKind) && !edible;
+    if (seat.offered !== toy && (seat.offered?.dataset.mouthBall || seat.state === "seated")) seat.offered = null;
     if (!toy?.dataset.mouthBall && !movable && !edible) {
       seat.offered = null;
       return;
     }
     if (seat.ticks % 7) return;
     if (!offeredPoint(drawRect(), drawPoint(heldRect(toy)))) seat.offered = null;
-    else if (movable && seat.offered === toy && seat.ticks - seat.offeredAt > 13) testOffer(toy);
+    else if (movable && seat.state === "floor" && seat.offered === toy && seat.ticks - seat.offeredAt > 13) testOffer(toy);
     else if (!seat.offered) Object.assign(seat, {offered: toy, offeredAt: seat.ticks});
   }
   // Whether the page can measure a toy: one drawn from a filmstrip needs a frame that is shown.
@@ -3983,6 +4002,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     resetStack();
     goals.free.look = 0;
     seat.state = "seated";
+    seat.reach = null;
     seat.counter = 0;
     seat.wantsOut = false;
     seat.trayLook = false;
@@ -4145,6 +4165,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const food = seat.offered?.dataset.food || treat;
     if (!carried && seat.counter > 3 && food && doc.getElementById("spoon-bite-0")) {
       enterHandFed();
+      return;
+    }
+    // A small non-food offer other than the spoon must pass ShouldWeFumbleGrasp before the reach.
+    // The test comes before the counter, and state 40 checks again at the hand (0x5c595a-0x5c5aa1).
+    const offered = seat.offered;
+    if (!carried && offered && !food && !offered.dataset.mouthBall && Number(offered.dataset.toySize) < 100 &&
+        variants[460] && pick && !fumblesOffer(offered) && seat.counter > 3) {
+      goals.setPlanStepStatus(3);
       return;
     }
     if (!carried && reachForTray()) return;
@@ -5970,40 +5998,51 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // shown action and state 40 starts (0x52cfa8-0x52d068). Its entry pushes action 372 for a baby sitting in state 3
     // or 24 (0x55de93-0x55df6e) and pops as the state's updates do until the reach begins (0x55e1c5-0x55e2ad,
     // 0x55edbd). UpdateState then runs the state's first update, whose pop is refused in this update. The page always
-    // uses action 372 for an ordinary offer. Plan 25 asks for concept 96 with no interactor, forcing
-    // action 268 and a grab with 281 (0x55df08-0x55df18, 0x55e00f). The state's entry looks at the toy
+    // uses action 372 for an ordinary floor offer. In the chair step 48 of plan 15 selects action 460,
+    // then 462 for a grab, in states 46 and 44 (0x55dfdc-0x55e003). Plan 25 asks for concept 96 with no
+    // interactor, forcing action 268 and a grab with 281 (0x55df08-0x55df18, 0x55e00f). The state's entry looks at the toy
     // (VA 0x55e093) and clears byte 0x7568 (VA 0x55e15d).
     interactorToy = toy;
     keepRest();
     turnedBack = false;
-    Object.assign(seat, {reach: {toy, blocks: !toy, inReach: false, count: 0}, look: null});
-    endLocomotion();
+    const chair = seat.state === "seated";
+    const reach = {toy, chair, blocks: !toy, inReach: false, count: 0,
+                   reachState: chair ? 46 : toy ? 30 : 22, grabState: chair ? 44 : toy ? 35 : 9};
+    Object.assign(seat, {reach, look: null});
+    if (chair) {
+      leavePlace();
+      seat.state = "chairreach";
+    } else endLocomotion();
     if (!toy) {
       pushPlay(268);
       lookAtTarget({hand: true});
     } else {
-      push("reach-");
+      push(chair ? variants[460][0] : "reach-");
       if (toy.rect) lookAtTarget({sprite: toy});
       else lookAt(toy);
     }
-    reachPop(seat.reach);
+    reachPop(reach);
+  }
+  function finishReach(reach, status) {
+    seat.reach = null;
+    goals.setPlanStepStatus(status);
+    if (reach.chair) seated();
   }
   function reachPop(reach) {
     // State 40 pops at 0x55edbd, and a refused pop ends its update (0x55edca). The reach begins once a pop leaves the
-    // script state at 30 (0x55f00d-0x55f044), and at a completed action short of the grab's end state the state pushes
+    // script in its reach state (0x55f00d-0x55f044). At a completed action short of the grab's end state it pushes
     // the reach again and pops in the same update (0x55f112, 0x55f14a, 0x55f18b).
     const done = popFloor();
     if (done === null) return;
-    if (seat.script === (reach.blocks ? 22 : 30)) reach.inReach = true;
-    if (done && seat.script === (reach.blocks ? 9 : 35)) {
-      // Action 281 or 374 has reached the grab's end state (0x55f112-0x55f132).
-      seat.reach = null;
-      goals.setPlanStepStatus(3);
-    } else if (done) {
+    if (seat.script === reach.reachState) reach.inReach = true;
+    if (done && seat.script === reach.grabState) return finishReach(reach, 3);
+    if (done) {
       if (reach.blocks) pushPlay(268);
-      else push("reach-");
+      else push(reach.chair ? variants[460][0] : "reach-");
       popFloor();
     }
+    // In the chair state 40 keeps ball 70 at the seat after each pop (0x55f19f-0x55f2bd).
+    if (reach.chair) align();
   }
   function handInToy(toy) {
     // The point of universal ball 7, ball 91, in the toy's draw rectangle, left and top edges included
@@ -6218,7 +6257,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function fumblesOffer(toy) {
     // ShouldWeFumbleGrasp (0x44a0c8) reads skill 3. Keep the fresh baby's fumble when the page lacks the grab
     // or the following play, including the block's goal 21.
-    if (!grabsLive || (!blocksLive && toy.dataset?.toyKind === "block")) return true;
+    if (seat.state === "floor" && (!grabsLive || (!blocksLive && toy.dataset?.toyKind === "block"))) return true;
     const stage = baby.development[3];
     if (stage === 0) return true;
     if (stage <= 3) return percentChance(50);
@@ -6799,25 +6838,31 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (scriptPop()) goals.setPlanStepStatus(3);
       return;
     }
-    // State 40 counts the updates it starts in the reach state 30 once the reach has begun, and from the sixth tests
-    // the hand (0x55e793-0x55e869). A fumble attaches the toy at ball 119 and lets it go at once with
-    // DetachSprites(-1, 666). Status 4 fails plan 29 and goal 26 and the state returns without a pop of its own.
+    reachUpdate(reach);
+  }
+  function reachUpdate(reach) {
+    // State 40 counts the updates it starts in its reach state, and from the sixth tests the hand
+    // (0x55e793-0x55e869). A fumble attaches the toy at ball 119 and lets it go at once with
+    // DetachSprites(-1, 666). Status 4 fails plan 29 on the floor or returns plan 15 to sitting in the chair.
     // Without an interactor state 40 samples the cursor anew each update, matching the wanted concept
     // before testing universal ball 7 against the toy (0x55e738-0x55e7e0).
     if (reach.blocks && !reach.grabbed) reach.toy = offeredBlock();
-    if (!reach.grabbed && reach.inReach && seat.script === (reach.blocks ? 22 : 30) &&
+    if (!reach.grabbed && reach.inReach && seat.script === reach.reachState &&
         ++reach.count >= 6 && reach.toy && handInToy(reach.toy)) {
       // The grab sets byte 0x51e5 (VA 0x55ec98), which keeps the baby from being tickled from then on
       // (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
       baby.tickleLock = true;
       // Both calls of AttachSprite set argument 7 (0x55e8b5, 0x55e902). It refuses a sprite the hand
       // cannot take (0x5d7d37-0x5d7d52), so a bubble or butterfly keeps flying even on a successful grab.
+      if (reach.chair && pendingVoice.token === -1) {
+        requestSound(109);  // Vocalization 8 with either outcome (0x55ed75).
+        seat.seatSoundAt = baby.ticks;
+      }
       if (fumblesOffer(reach.toy)) {
         if (reach.toy.grabable !== false) onFeeding?.("toy-fumble", {toy: reach.toy.id});
-        goals.setPlanStepStatus(4);
-        return;
+        return finishReach(reach, 4);
       }
-      // A take keeps the toy on ball 119, clears the reach with ResetStack(2, 5) and pushes action 374
+      // A take keeps the toy on ball 119, clears the reach with ResetStack(2, 5) and pushes the grab action
       // (0x55e902-0x55e967). Cue 2 attaches it again at ball 121, at the same point. For an ordinary offer
       // the baby draws the duration and strength of emotion 0 about the toy (0x55ea2a-0x55eaf3).
       reach.grabbed = true;
@@ -6826,9 +6871,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         onFeeding?.("toy-baby-hold", {toy: reach.toy.id, offered: true});
       }
       seat.queue.length = 0;
-      seat.neutral = reach.blocks ? 22 : 30;
+      seat.neutral = reach.reachState;
       if (reach.blocks) pushPlay(281);
-      else push("grab-");
+      else push(reach.chair ? variants[462][0] : "grab-");
       // The happy expression lasts longer after answering a cry or a want (0x55ea0a-0x55ea28).
       const seconds = gotToy(reach.toy) ? rand2(5, 15, random) : aWhile();
       feel(0, rand2(25, 75, random), {seconds, about: reach.toy});
@@ -7577,6 +7622,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         seated();
       } else glide();
     } else if (seat.state === "seated") seated();
+    else if (seat.state === "chairreach") reachUpdate(seat.reach);
     else if (seat.state === "traypick") pickFromTray();
     else if (seat.state === "handfed") handFed();
     else if (seat.state === "suckle") suckle();
@@ -7646,7 +7692,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     toyFirst = detail.toyFirst;
     if (partUses.size === 2) orderParts();
   });
-  const inChair = () => ["drop", "seated", "traypick", "handfed", "suckle"].includes(seat?.state);
+  const inChair = () => ["drop", "seated", "chairreach", "traypick", "handfed", "suckle"].includes(seat?.state);
   function drawPart(name, id) {
     if (!id || roomPose.getAttribute("display") === "none") {
       for (const use of partUses.get(name) ?? []) use.setAttribute("display", "none");

@@ -104,6 +104,13 @@ CHAIR_IDLE_GROUPS = (
     ("chair-43-42-", None, 43, 42),
 )
 
+# State 40 selects 460 to reach from a high chair and 462 for a successful grab (VA 0x55dfdc).
+# The baby returns to sitting on a miss, or to the tray's hold in state 44 with the offered toy.
+CHAIR_HANDOFF_GROUPS = (
+    ("chair-42-46-", None, 42, 46), ("chair-460-", 460, 46, 46),
+    ("chair-46-42-", None, 46, 42), ("chair-462-", 462, 46, 44),
+)
+
 
 def chair_frames(sources, master, rows=CHAIR_GROUPS, **options):
     """Every group's frames as (prefix, start state, end state, [(frame, cue mask, scuffle, sounds)]), the high chair's
@@ -1234,13 +1241,18 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     chair = chair[:-1] + tray + chair[-1:]
                                     candidate["chairScripts"]["variants"].update(tray_variants)
                                     candidate["frameEvents"].update(tray_events)
+                                    if tray:
+                                        handoff, hand_actions = table_groups(sources, master, {}, CHAIR_HANDOFF_GROUPS,
+                                                                             cues=(2, 24))
+                                        chair = chair[:-1] + handoff + chair[-1:]
+                                        candidate["chairScripts"]["variants"].update(hand_actions)
                             if chair and candidate.get("stateSixPickup"):
                                 lift_state = chair[-1][1]
                                 candidate["chairGroups"] = {}
                                 for prefix, start, end, frames in chair:
-                                    # Frames from states 42 to 45 lift with action 442, those in 6 or 16 with 17
+                                    # Frames from states 42 to 46 lift with action 442, those in 6 or 16 with 17
                                     # (GetNearestActionForCorePose, 0x5943cb, 0x5944ad).
-                                    pickup = chair[-1][0] if end in (lift_state, 43, 44, 45) else candidate["stateSixPickup"]
+                                    pickup = chair[-1][0] if end in (lift_state, 43, 44, 45, 46) else candidate["stateSixPickup"]
                                     candidate["chairGroups"][prefix] = {"states": (start, end), "pickup": pickup}
                                     for index, (frame, mask, scuffle, sound) in enumerate(frames):
                                         if sound:

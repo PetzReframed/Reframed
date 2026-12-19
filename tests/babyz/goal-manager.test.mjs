@@ -190,6 +190,43 @@ test("the high chair's goal starts its state and goes when the baby is lifted", 
   assert.equal(goals.active().id, -1);
 });
 
+test("the high chair draws once for a cry by the time spent reaching and sits again after ten seconds", () => {
+  const toy = {dataset: {toyKind: "rattle"}};
+  for (const [comforting, draw, cries] of [[true, 49, true], [true, 50, false], [false, 19, true], [false, 20, false]]) {
+    const view = page();
+    view.offered = () => toy;
+    view.toyThere = sprite => sprite === toy;
+    view.toyDistance = () => 400;
+    view.comforting = () => comforting;
+    view.cryFor = concept => view.calls.push(["cry", concept]);
+    view.feel = (id, strength, detail) => view.calls.push(["feel", id, strength, detail]);
+    const goals = createGoalManager(view);
+    goals.held();
+    goals.addGoal({id: 12, priority: 100});
+    goals.resumeAfterHeld(true);
+    view.tick(30 * 14);  // Time already spent sitting does not shorten step 49.
+    goals.setPlanStepStatus(3);
+    assert.equal(goals.active().plan.step, 49);
+    assert.deepEqual(view.calls.at(-1), ["reach", toy]);
+    view.calls.length = 0;
+    view.tick(8 * 14 - 1);
+    goals.update();
+    assert.deepEqual(view.calls, []);
+    view.words.push(draw * 4);
+    if (!cries) view.words.push(0, 8);  // rand2(2, 4) gives four seconds for emotion 2.
+    view.tick();
+    goals.update();
+    view.tick(3 * 14 - 1);
+    goals.update();
+    assert.deepEqual(view.calls, [cries ? ["cry", 90] : ["feel", 2, 25, {seconds: 4, about: toy}]]);
+    assert.deepEqual(view.words, []);
+    view.tick();
+    goals.update();
+    assert.equal(goals.active().plan.step, 1);
+    assert.deepEqual(view.calls.at(-1), ["highchair"]);
+  }
+});
+
 test("AddGoal places a goal by priority, refuses repeats and priority 0, and trims goals at 50", () => {
   const goals = createGoalManager(page());
   goals.addGoal({id: 14, priority: 75});
