@@ -853,8 +853,8 @@ that fails says why on the window's error line until a later one succeeds; the b
 not have, and reopening the window shows what it has.
 
 The window has four tabs, **Dogz**, **Catz**, **Pigz** and **Bunnyz**, with the
-same tab row as Cheat Options (one shared control,
-`classicTabs` in `web/shared/browser-classic-dialog-style.js`). Each tab has
+same `classicTabs` control as the Breed window when Pregnancy is available
+(see [the shared dialog controls](../../../web/shared/browser-classic-dialog-style.js)). Each tab has
 one scrolling list, **Goals**. "Goal" is the original program's own word for
 what a pet decides to do (its levels are Goal, then Plan, then State); the
 names shown are the program's class names made readable, with the `Goal`

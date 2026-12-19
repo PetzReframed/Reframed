@@ -3,8 +3,8 @@ import {NATIVE_BEHAVIOR_SPECIES,nativeBehaviorGoals,nativeAffinityGoal} from './
 import {nativeAffinityRulesOf} from './native-affinity-rules.js';
 import {BROWSER_CATS_EAT_MICE_CONTROL,BROWSER_CATS_EAT_FISH_CONTROL,BROWSER_NEGLECT_PUT_AWAY_CONTROL,BROWSER_NEGLECT_OFFLINE_CONTROL,BROWSER_GROW_WHILE_AWAY_CONTROL} from './browser-general-options-extension.js';
 // Options > Behavior Options (port addition): the controls of the classic port panel made by
-// browser-options-panels.js (its helpers are passed in). One tab for each kind of pet, with the tab row Cheat
-// Options has (classicTabs). A tab lists the Goals a search can choose for that kind (native-behavior-options.js):
+// browser-options-panels.js (its helpers are passed in). One tab for each kind of pet, using the same tab control
+// as Breed (classicTabs). A tab lists the Goals a search can choose for that kind (native-behavior-options.js):
 // a cleared box means that kind of pet no longer starts the goal by itself; a locked goal is ticked and greyed.
 // Below them in the same list, each under a heading: Toyz and Rooms (the goals toys and rooms bring, listed whether
 // or not they are loaded) and Started by the game (reactions the game starts; a cleared one is refused).
