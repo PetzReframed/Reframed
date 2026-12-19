@@ -723,7 +723,7 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-sponge" '
                       'data-toy-kind="sponge" tabindex="0" role="button" aria-label="Sponge" aria-pressed="false" '
                       'data-room="Kitchen" data-toy-size="100" transform=', scene)
-        self.assertEqual(re.findall(r'data-toy-frame="(\w+)"', scene), ["RestingA", "GrabbedA", "GrabbedA", "DroppedA"])
+        self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene), ["RestingA", "GrabbedA", "GrabbedA", "DroppedA"])
         self.assertEqual(html.count("bindMovableToys(document)"), 1)
         # One of its five drops for a pickup and a slow drop, and flavor 8's contact, which the authored installation
         # does not hold.
@@ -773,7 +773,7 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-rag" '
                       'data-toy-kind="rag" tabindex="0" role="button" aria-label="Rag" aria-pressed="false" '
                       'data-room="Kitchen" transform=', scene)
-        self.assertEqual(re.findall(r'data-toy-frame="(\w+)"', scene),
+        self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
                          ["RestingA", "GrabbedA", "DroppedA", "Scrubbing", "Scrubbing"])
         # One of its five drops for a pickup and a slow drop, one of its six wipes for a scrub, and flavor 8's
         # contact, which the authored installation does not hold.
@@ -840,7 +840,7 @@ class KitchenSceneTests(unittest.TestCase):
             self.assertIn(f'<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-cracker-{n}" '
                           'data-toy-kind="cracker" tabindex="0" role="button" aria-label="Cracker" aria-pressed="false" '
                           'data-room="Kitchen" data-edible="100" data-flavor="-1" transform=', scene)
-        self.assertEqual(re.findall(r'data-toy-frame="(\w+)"', scene),
+        self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
                          ["RestingA", "GrabbedA", "DroppedA", "DroppedA", *(["RestingA", "GrabbedA", "DroppedA"] * 4)])
         # One of the box's two pickups, and one of its four drops for a slow drop, a contact and a new treat. A
         # cracker's global slots 26 and 27 are not in the authored installation.
@@ -901,7 +901,7 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-cookie" '
                       'data-toy-kind="cookie" tabindex="0" role="button" aria-label="Cookie" aria-pressed="false" '
                       'data-room="Kitchen" data-edible="100" data-flavor="-1" transform=', scene)
-        self.assertEqual(re.findall(r'data-toy-frame="(\w+)"', scene),
+        self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
                          ["RestingA", "GrabbedA", "DroppedA", "DroppedA", "FloorLidOpen", "RestingA", "GrabbedA",
                           "DroppedA"])
         # One of the jar's four pickups, and one of its eight drops for a slow drop, a contact and a new cookie. The
