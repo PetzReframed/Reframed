@@ -15,7 +15,7 @@ from tests.shared.scp_fixture import END, START, descriptors, fixture as script_
 from tools.babyz.ball_raster import (LineFill, Material, Texture, TEXTURE_SHADES, ball_pixels, circle_block,
                                      circle_offsets, circle_rows, line_pixels, load_texture, paint_pixels, rect_block,
                                      run_path, run_pixels, svg_runs, texture_turn)
-from tools.babyz.doll_model import doll_model
+from tools.babyz.doll_model import doll_model, has_doll_actions
 from tools.babyz.milk_materials import doll_materials, toy_materials
 from tools.babyz.nursery_browser import SavedToyPlacement, movable_toy_view, write_browser_preview
 from tools.babyz.nursery_preview import draw_resting_toys, draw_shapes, first_fill_points, resting_3d_toy
@@ -611,6 +611,37 @@ class NurseryPropTests(unittest.TestCase):
         self.assertEqual(paint_pixels(parent, (3, 3, 6, 6), "paint", Material(), COLORS), {})
         with self.assertRaisesRegex(AssetError, "without an outline"):
             paint_pixels(parent, (-2, -2, 4, 4), "paint", Material(1, "edge"), COLORS)
+
+    def test_full_doll_script_gives_the_nursery_two_movable_models_and_centres_a_saved_copy(self):
+        self.write_resting_2d_toys()
+        self.write_dolls()
+
+        # One variant of each action. The short script with only action 4 still supplies the resting pictures.
+        def write_actions(numbers):
+            script = script_fixture([[START, 2, END] for _ in numbers])
+            for index, number in enumerate(numbers):
+                struct.pack_into("<I", script, 82 + 32 * index, number)
+            self.entries["SCP", "DOLL"] = bytes(script)
+            (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe(self.entries)[0])
+
+        self.assertFalse(has_doll_actions(self.root))
+        write_actions([3, 4, 7])
+        with self.assertRaisesRegex(AssetError, "DOLL script is missing"):
+            has_doll_actions(self.root)
+        write_actions([*range(3, 10), *range(11, 25)])
+        layers = self.playable_layers(1024, 768)
+        self.assertEqual(layers[-3:], ["Pink Rag Doll", "Rattle", "Panda Bear"])
+        html = (self.root / "nursery.html").read_text(encoding="utf-8")
+        self.assertNotIn('id="live-dolls"', html)
+        self.assertEqual(html.count('id="movable-dolls"'), 1)
+        data = json.loads(html.split('id="movable-dolls">')[1].split("</script>")[0])
+        self.assertEqual(set(data["models"]), {"Pink Rag Doll", "Panda Bear"})
+        self.assertEqual(data["actions"]["7"], [2])
+        self.assertEqual(html.count('toyScene.addEventListener("babyz-panda-bear-pickup"'), 1)
+        placement = SavedToyPlacement(8, (99, 201, 122, 240), 40, 85, 50, 0, 75)
+        toy = ET.fromstring(movable_toy_view(self.root, 480, 275, COLORS, "Panda Bear", placement, "-8", (425, 545)))[0]
+        self.assertEqual((toy.get("id"), toy.get("data-doll"), toy.get("transform"), toy.get("data-toy-size")),
+                         ("panda-bear-8", "Panda Bear", "translate(110 220)", "75"))
 
     def test_playable_dolls_join_the_first_fill_order_with_their_hit_rectangles(self):
         self.write_resting_2d_toys()

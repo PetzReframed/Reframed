@@ -17,7 +17,7 @@ from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.clothing import CACHE_END, KINDS, RECORD_SIZE, WHITE_DIAPER, AddedGarment, Garment, saved_clothes
-from tools.babyz.doll_model import doll_model
+from tools.babyz.doll_model import doll_model, has_doll_actions
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, energy_output
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
@@ -330,9 +330,9 @@ class SavedToyPlacement(NamedTuple):
     book_page: int = 1
 
 
-# The Nursery's first fill and any books taken from the shelf (babyz/nursery.md).
-SAVED_TOYS = ("Red Picture Frame", "Rubber Star Ball", "Milk Bottle", "Intercom", "Panda Bear", "Pink Rag Doll",
-              "Rattle", *PICTURE_BOOKS)
+# The Nursery's first fill, each of the six doll modules and any books taken from the shelf (babyz/nursery.md).
+SAVED_TOYS = ("Red Picture Frame", "Rubber Star Ball", "Milk Bottle", "Intercom", *sorted(DOLLS), "Rattle",
+              *PICTURE_BOOKS)
 
 
 def saved_toy_placements(data: bytes, names=SAVED_TOYS, room: str = "Nursery") -> dict[str, list[SavedToyPlacement]]:
@@ -381,7 +381,7 @@ def saved_center(rect: tuple[int, int, int, int], name: str) -> tuple[int, int]:
 def saved_toy_bottom(game_dir: Path, colors: list[str], toy_name: str, rect: tuple[int, int, int, int], width: int,
                      height: int) -> int:
     """The bottom of a saved carried toy's drawn rectangle, where movable_toy_view places it."""
-    if toy_name in TURNING_TOYS:
+    if toy_name in TURNING_TOYS or toy_name in DOLLS:
         return resting_3d_toy(game_dir, colors, toy_name, saved_center(rect, toy_name), width, height)["rect"][3]
     frame = resting_2d_toy(game_dir, toy_name, (0, 0))[0]
     return frame["bottom"] + saved_frame_offset(frame, rect, width, height, toy_name, clip_to_playpen=True)[1]
@@ -569,6 +569,8 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         settings += f' data-gravity="{NEW_TOY_GRAVITY[toy_name]}"'
     if toy_name in DOLLS:
         # The page draws each pose about its centre, with ball 6 as the moving grip (web/babyz/doll.mjs).
+        if placement is not None:
+            center = saved_center(placement.rect, toy_name)
         return movable_toy_element(width, height, toy_name, RESTING_3D_TOYS[toy_name][1], instance, room,
                                    settings + f' data-doll="{toy_name}"', *center, [], hidden)
     if toy_name in TURNING_TOYS:
@@ -804,6 +806,27 @@ def bubble_layer(game_dir: Path, room: str, width: int, height: int, colors: lis
             f'data-room="{room}" aria-hidden="true">' + "".join(groups) + "</g></svg>")
 
 
+def doll_sounds(resources: Path, language: str, names) -> tuple[dict, list]:
+    """The doll modules' own recordings for each room's pickup, drop and contact events."""
+    sounds, calls = {}, []
+    for index, doll in enumerate(("Teddy Bear", "Big Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll",
+                                  "Brown Rag Doll"), 1):
+        if doll not in names:
+            continue
+        module = PeFile(resources / f"Toyz/{doll}.toy")
+        kind = RESTING_3D_TOYS[doll][1]
+        groups = {"own": range(7)}
+        call = f'playFoley(toySounds["{kind}"], "own")'
+        if doll == "Clown Doll":
+            # Clown Doll's PlayFoleySound also tries slots 7 to 15 before the ordinary seven (RVA 0x12bc-0x1317).
+            groups["extra"] = range(7, 16)
+            call = ('{ if (((Math.random() * 32768) >> 2) % 100 < 75) playFoley(toySounds["clown-doll"], "extra"); '
+                    + call + '; }')
+        sounds[kind] = sound_bank(module, module, language, f"SOUNDS_DOLL_T{index}", groups)
+        calls += [(f"{kind}-{event}", call) for event in ("pickup", "drop", "contact")]
+    return sounds, calls
+
+
 def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]], width: int, height: int,
               colors: list[str], language: str, models: list[str] = (),
               garments: dict[str, Garment | AddedGarment] | None = None, *,
@@ -841,7 +864,8 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
     listing, waves = resources / "BabyzRez.dll", resources / "BabyzSnd.dll"
     shared = listing.is_file() and waves.is_file()
     names = [toy for toy, _ in toys] + list(models)
-    sounds, calls, state = {}, [], ""
+    sounds, calls = doll_sounds(resources, language, names)
+    state = ""
     if {"Rubber Star Ball", "Rubber Duo Ball"} & set(names):
         sounds["pickup"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                        {"pickup": STAR_BALL_PICKUP}) if shared else {})
@@ -1215,6 +1239,11 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("block-fall", 'playFoley(toySounds.block, "fall")')]
         stacker = Path(__file__).resolve().parents[2] / "web/babyz/blocks.mjs"
         layer += f'\n<script type="module">{stacker.read_text(encoding="utf-8")}</script>'
+    data, lines = toy_audio(room, sounds, calls, state)
+    return layer, data, lines
+
+
+def toy_audio(room: str, sounds: dict, calls: list, state: str = "") -> tuple[str, str]:
     slug = room.lower().replace(" ", "-")
     data = f'<script type="application/json" id="{slug}-toy-audio">{json.dumps(sounds)}</script>\n'
     listeners = "".join(f'  toyScene.addEventListener("babyz-{event}", () => {call});\n' for event, call in calls)
@@ -1222,7 +1251,7 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
   const toyScene = document.querySelector('.scene[data-room="{room}"]');
   const toySounds = JSON.parse(document.getElementById("{slug}-toy-audio").textContent);
 {state}{listeners}}}"""
-    return layer, data, lines
+    return data, lines
 
 
 def resting_toy_view(toy: dict, width: int, height: int, live: bool = False) -> str:
@@ -1235,6 +1264,15 @@ def resting_toy_view(toy: dict, width: int, height: int, live: bool = False) -> 
     return (f'<svg class="nursery-prop" viewBox="0 0 {width} {height}"><g id="{toy["id"]}" role="img" '
             f'aria-label="{toy["name"]}" data-hit-rect="{left},{top},{right},{bottom}" '
             f'transform="translate({x} {y})"{content}</g></svg>')
+
+
+def movable_dolls(game_dir: Path, colors: list[str], names) -> str:
+    """One DOLL skeleton per appearance across the rooms of a prepared page."""
+    from tools.babyz.doll_model import playable_dolls
+    if not names:
+        return ""
+    data = json.dumps(playable_dolls(game_dir, colors, sorted(names)), separators=(",", ":")).replace("<", "\\u003c")
+    return f'<script type="application/json" id="movable-dolls">{data}</script>'
 
 
 def live_dolls(game_dir: Path, colors: list[str], names) -> str:
@@ -1376,6 +1414,7 @@ class RoomParts(NamedTuple):
     data: str = ""
     lines: str = ""
     scripts: str = ""
+    dolls: tuple[str, ...] = ()
 
 
 class HouseRoom(NamedTuple):
@@ -1388,9 +1427,9 @@ class HouseRoom(NamedTuple):
 def room_page(title: str, width: int, main: str, tail: str, modules=()) -> str:
     """A prepared room's page: the import map of its modules that import others, the shared style, the room's main
     element, then its data blocks and scripts. The map comes first: a browser can refuse one added after a module."""
-    # The first room's movable-toy module binds toys throughout a house. Register the Playroom's live doll drawing
+    # The first room's movable-toy module binds toys throughout a house. Register the live doll drawing
     # before that module starts, whichever room comes first.
-    dolls = inline_module(LIVE_MODULE.with_name("doll.mjs")) if 'id="playroom-dolls"' in tail else ""
+    dolls = inline_module(LIVE_MODULE.with_name("doll.mjs")) if 'id="movable-dolls"' in tail else ""
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {import_map(modules) if modules else ""}<title>{title}</title>
@@ -1637,6 +1676,14 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                     and (name not in TURNING_TOYS or (game_dir / "Resource/Toyz" / f"{name}.toy").is_file())]
     fill = first_fill_points(*((min(width, 1000), min(height, 680)) if smaller_layout else (width, height)))
     points = dict(fill)
+    # A Nursery with the full DOLL script uses the same movable dolls as the other rooms. A model with only
+    # action 4 still has the original resting view.
+    doll_source = points if toy_placements is None else placements
+    dolls = tuple(name for name in doll_source if play_nursery and name in DOLLS and
+                  (game_dir / "Resource/Toyz" / f"{name}.toy").is_file())
+    if dolls and not has_doll_actions(game_dir):
+        dolls = ()
+    movable_toys.extend(dolls)
     picture_records = placements.get("Red Picture Frame", [None]) if has_picture else []
     for number, (picture, suffix) in enumerate(toy_instances(picture_records), start=1):
         photo_key = f"babyz:Nursery:picture:red{suffix}"
@@ -1687,7 +1734,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
             # A first fill draws each toy in the order Host::FixZOrder gives it (VA 0x5e61fc).
             toys = []
             for creation, (toy_name, center) in enumerate(fill):
-                if toy_name in TURNING_TOYS and toy_name in views:
+                if toy_name in views and (toy_name in TURNING_TOYS or toy_name in DOLLS):
                     rect = resting_3d_toy(game_dir, colors, toy_name, center, width, height)["rect"]
                     toys.append((rect[3], creation, views[toy_name][0]))
                 elif toy_name in views:
@@ -1711,6 +1758,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                     toys.append((saved_toy_bottom(game_dir, colors, toy_name, record.rect, width, height),
                                  record.record, view))
             for toy_name in ("Milk Bottle", "Panda Bear", "Pink Rag Doll"):
+                if toy_name in views:
+                    continue
                 for record, suffix in toy_instances(placements.get(toy_name, [])):
                     center = saved_center(record.rect, toy_name)
                     if toy := resting_3d_toy(game_dir, colors, toy_name, center, width, height):
@@ -1752,6 +1801,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     if books:
         instructions += (" Drag a book off the shelf and let go to open it. Press its left or right edge to turn a "
                          "page. Drag the middle to move it or put it back on the shelf.")
+    if dolls:
+        instructions += " Pick up a doll and drag it to carry it. Let go to put it down or throw it."
     if has_picture:
         instructions += " Press the red picture frame to choose a picture for it. It takes an 8-bit BMP file."
     if play_nursery:
@@ -1800,6 +1851,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         data += f'<script type="application/json" id="crib-audio">{json.dumps(crib_sounds)}</script>\n'
     if live_names:
         data += live_dolls(game_dir, colors, live_names)
+    if house is None:
+        data += movable_dolls(game_dir, colors, dolls)
     if "Rattle" in movable_toys:
         rattle = PeFile(game_dir / "Resource/Toyz/Rattle.toy")
         rattle_sounds = sound_bank(rattle, rattle, language, "SOUNDS_RATTLE_X1", RATTLE_SOUNDS)
@@ -1822,6 +1875,10 @@ for (const control of nurseryToys.querySelectorAll("input[type=checkbox]")) {
   });
 }
 document.addEventListener("babyz-mobile-spin", () => playFoley(propSounds, "spin"));"""
+    if dolls:
+        doll_data, doll_lines = toy_audio("Nursery", *doll_sounds(game_dir / "Resource", language, dolls))
+        data += doll_data
+        lines += "\n" + doll_lines
     if crib:
         lines += """
 const cribSounds = JSON.parse(document.getElementById("crib-audio").textContent);
@@ -1863,7 +1920,7 @@ nurseryToys.addEventListener("babyz-rattle-shake", () => {
         scripts += module_script(LIVE_MODULE)
     if house is not None:
         house.append(HouseRoom(RoomParts("Nursery", (width, height), instructions, scene, below=energy + picture_controls,
-                                         data=data, lines=lines, scripts=scripts), pose_view, held_sounds))
+                                         data=data, lines=lines, scripts=scripts, dolls=dolls), pose_view, held_sounds))
         return
     main = f"""<main><h1>Nursery</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_controls}
 {scene}{'<output id="baby-touch" aria-live="polite"></output>' if play_nursery else ''}{energy}{picture_controls}{pose_view}{save_controls}</main>"""

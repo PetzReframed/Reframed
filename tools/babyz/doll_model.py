@@ -60,6 +60,21 @@ def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
     return toy_model(module, colors, toy, report)
 
 
+# 0 is empty. 1, 2 and 10 are idle variants, separate from the poses and their transitions.
+DOLL_ACTIONS = tuple(n for n in range(3, 25) if n != 10)
+
+
+def has_doll_actions(game_dir: Path) -> bool:
+    """A resting-only model can still be shown on a Nursery page. A partial movement script is an error."""
+    module = PeFile(game_dir / "Resource/BabyzRez.dll")
+    script = ScpFile(module.get("SCP", "DOLL"), command_table((game_dir / "Babyz.exe").read_bytes()))
+    if set(script.actions) == {4}:
+        return False
+    if not all(n in script.actions and script.actions[n].scripts for n in DOLL_ACTIONS):
+        raise AssetError("The DOLL script is missing a pose or transition")
+    return True
+
+
 def playable_dolls(game_dir: Path, colors: list[str], names) -> dict:
     """Keep only the resting, carried and transition scripts, with each pose stored once per appearance."""
     from tools.babyz.baby_model import pack_frame
@@ -67,9 +82,7 @@ def playable_dolls(game_dir: Path, colors: list[str], names) -> dict:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     executable = (game_dir / "Babyz.exe").read_bytes()
     script = ScpFile(module.get("SCP", "DOLL"), command_table(executable))
-    # 0 is empty. 1, 2 and 10 are the idle variants, separate from the poses and their transitions.
-    actions = {n: motion_frames(script.scripts[script.actions[n].scripts[0]])
-               for n in range(3, 25) if n != 10}
+    actions = {n: motion_frames(script.scripts[script.actions[n].scripts[0]]) for n in DOLL_ACTIONS}
     header = module.get("BHD", "DOLL")
     _, ends = animation_layout(header)
     poses = {}

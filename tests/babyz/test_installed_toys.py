@@ -1653,7 +1653,7 @@ class InstalledToyTests(unittest.TestCase):
                     write_room_page(self.game, "Playroom", page, smaller_layout=smaller)
                     html = page.read_text(encoding="utf-8")
                     tags = Tags(html).tags
-                    models = json.loads(re.search(r'id="playroom-dolls">(.*?)</script>', html)[1])["models"]
+                    models = json.loads(re.search(r'id="movable-dolls">(.*?)</script>', html)[1])["models"]
                     shelf = {"Teddy Bear", "Panda Bear", "Brown Rag Doll", "Pink Rag Doll", "Clown Doll"}
                     self.assertEqual(set(models), shelf if smaller else set(DOLLS))
                     dolls = {attrs["data-doll"]: attrs for _, attrs in tags if "data-doll" in attrs}

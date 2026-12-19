@@ -34,7 +34,7 @@ function playroom(records = new Map(), large = false) {
   }
   const doc = {
     ...events(), documentElement: {dataset: {}},
-    getElementById: id => id === "playroom-dolls" ? {textContent: "{}"} : toys.find(toy => toy.id === id),
+    getElementById: id => id === "movable-dolls" ? {textContent: "{}"} : toys.find(toy => toy.id === id),
     querySelectorAll: selector => selector.startsWith("template") || selector.startsWith("section") ? []
       : selector.includes(":not") ? toys.filter(toy => toy.dataset.bound === undefined) : [...toys],
   };

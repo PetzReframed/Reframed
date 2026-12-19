@@ -62,7 +62,7 @@ function controller({name, draw, normalizeAngle, aimStep}, render) {
 // One prepared set of poses serves every copy in the room. The hand module runs separately in each room and
 // requests one controller synchronously when it binds a new toy, including on a reload.
 export function bindDolls(doc, render = playableDollFrame) {
-  const data = JSON.parse(doc.getElementById("playroom-dolls").textContent);
+  const data = JSON.parse(doc.getElementById("movable-dolls").textContent);
   doc.addEventListener("babyz-doll", ({detail}) => {
     detail.doll = controller(detail, options => render(doc, data, options));
   });

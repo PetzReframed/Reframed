@@ -24,8 +24,8 @@ from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
 from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (BLOCKS, SEEDS, WINDOW_SCRIPT, HouseRoom, RoomParts, frame_source, held_audio,
-                                         image_source, matching_saved_appearance, play_foley, room_page, room_toys,
-                                         saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
+                                         image_source, matching_saved_appearance, movable_dolls, play_foley, room_page,
+                                         room_toys, saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
                                          saved_center, saved_toy_placements, script_sounds, storage_panel, window_audio)
 from tools.babyz.nursery_preview import DOLLS
 from tools.babyz.page_modules import BUNNY_MODULE, BUTTERFLY_MODULE, ROOM_MODULES, inline_module
@@ -41,7 +41,8 @@ CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattl
            "White Pillow": "the white pillow", "Blue Pillow": "the blue pillow", "Blue Brush": "the blue brush",
            "Rag": "the rag", "Towel": "the towel", "Watering Can": "the watering can",
            "Tulip Seeds": "the box of tulip seeds", "Cuckoo Clock": "the cuckoo clock",
-           "Big Teddy Bear": "the big teddy bear"}
+           "Big Teddy Bear": "the big teddy bear", "Teddy Bear": "the teddy bear",
+           "Brown Rag Doll": "the brown rag doll"}
 # The toys the pages carry from a closet or a saved room.
 CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Yellow Picture Frame": "the yellow picture frame", "Red Picture Frame": "the red picture frame",
@@ -49,8 +50,8 @@ CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Thermometer": "the thermometer", "Medicine Bottle": "the medicine bottle", "Intercom": "the intercom",
                "Daisy Seeds": "the box of daisy seeds", "Rose Seeds": "the box of rose seeds",
                "Bubble Machine": "the bubble machine", "Block Bucket": "the block bucket",
-               "Flowers": "the bowl of flowers", "Panda Bear": "the panda bear", "Teddy Bear": "the teddy bear",
-               "Clown Doll": "the clown doll", "Pink Rag Doll": "the pink rag doll", "Brown Rag Doll": "the brown rag doll"}
+               "Flowers": "the bowl of flowers", "Panda Bear": "the panda bear",
+               "Clown Doll": "the clown doll", "Pink Rag Doll": "the pink rag doll"}
 TOY_LABELS = CARRIED | CLOSET_ONLY
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
@@ -178,11 +179,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         # image and let room_toys draw each saved copy of a movable toy separately.
         spec = ROOMS[room]
         still = {toy for toy, _ in (*spec.larger, *spec.smaller) if toy not in CARRIED}
-        # The other rooms still draw their resting dolls in the foreground.
-        movable = [toy for toy in TOY_LABELS if room == "Playroom" or toy not in DOLLS]
-        placements = saved_toy_placements(toy_placements.read_bytes(), (*movable, *still), room)
+        placements = saved_toy_placements(toy_placements.read_bytes(), (*TOY_LABELS, *still), room)
         carried = [(toy, saved_center(records[0].rect, toy)) for toy, records in placements.items()
-                   if toy in movable and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
+                   if toy in TOY_LABELS and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
         saved = sorted((p.record, toy, p.rect) for toy, records in placements.items() if toy in still for p in records)
         layers = room_layers(game_dir, room, module, colors, width, height, larger,
                              saved=[(toy, saved_center(rect, toy), rect) for _, toy, rect in saved])
@@ -209,11 +208,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if carried or models or garments:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
                                                    models + seeds + blocks + droppers, garments, placements=placements)
-    dolls = sorted({*dict(carried), *models} & DOLLS)
-    if dolls:
-        from tools.babyz.doll_model import playable_dolls
-        data = json.dumps(playable_dolls(game_dir, colors, dolls), separators=(",", ":"))
-        toy_data += f'<script type="application/json" id="playroom-dolls">{data}</script>'
+    dolls = tuple(sorted({*dict(carried), *models} & DOLLS))
+    if house is None:
+        toy_data += movable_dolls(game_dir, colors, dolls)
     # The records draw above the room's image and the needle above the record on the player, so with the songs the
     # player's needle leaves that image.
     record_layer = record_scripts = ""
@@ -409,7 +406,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     scene = f'<div class="scene" data-room="{room}"{table}{bathtub}{ground}>{content}</div>'
     if house is not None:
         house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,
-                                         scripts=record_scripts), pose_view, held_sounds))
+                                         scripts=record_scripts, dolls=dolls), pose_view, held_sounds))
         return
     main = f"""<main><h1>{room}</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{prepared}{instructions}</p>{storage_panel(room, save)}
 {scene}<output id="baby-touch" aria-live="polite"></output>{pose_view}</main>"""

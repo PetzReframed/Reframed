@@ -313,6 +313,37 @@ class HousePageTests(unittest.TestCase):
         # pose view leaves out, and the page adds none.
         self.assertNotIn("babyz-baby-voice", html)
 
+    def test_dolls_of_five_rooms_share_one_house_model_per_appearance(self):
+        output, keys = self.root / "house.html", self.root / "Resource/Keys"
+        keys.mkdir()
+        names = ["Brown Rag Doll", "Clown Doll", "Pink Rag Doll", "Teddy Bear"]
+        for name in names:
+            (self.root / f"Resource/Toyz/{name}.toy").write_bytes(resource_pe({("TXT", "NONE"): b""})[0])
+        # The small rooms place the Attic and Family Room dolls on first fill. The same appearance in two
+        # other rooms and two copies in the Kitchen still need just one set of ball records.
+        pink = saved(r"\Resource\Toyz\Pink Rag Doll.toy", "Pink Rag Doll", 7, (8, 8, 12, 14))
+        clown = saved(r"\Resource\Toyz\Clown Doll.toy", "Clown Doll", 1, (24, 8, 28, 14))
+        for room, records in (("Kitchen", pink + clown + pink), ("Nursery", clown + pink), ("Playroom", pink)):
+            (keys / f"Host {room}'s AlpoInfo.lkv").write_bytes(records)
+        doll = {"rect": (8, 8, 12, 14), "origin": (10, 11), "shapes": ""}
+        with (patch("tools.babyz.kitchen_preview.resting_3d_toy", return_value=doll),
+              patch("tools.babyz.nursery_browser.resting_3d_toy", return_value=doll),
+              patch("tools.babyz.nursery_browser.has_doll_actions", return_value=True),
+              patch("tools.babyz.doll_model.playable_dolls", return_value={"models": names}) as prepare):
+            self.write(output, toy_placements_dir=keys)
+        self.assertEqual(prepare.call_count, 1)
+        self.assertEqual(prepare.call_args.args[2], names)
+        html = output.read_text(encoding="utf-8")
+        self.assertEqual(html.count('id="movable-dolls"'), 1)
+        self.assertEqual(html.count("export function bindDolls"), 1)
+        self.assertNotIn('id="live-dolls"', html)
+        sections = dict(re.findall(r'<section class="house-room" data-room="([^"]+)"[^>]*>(.*?)</section>', html, re.S))
+        for room, name, count in (("Attic", "Brown Rag Doll", 1), ("Family Room", "Teddy Bear", 1),
+                                  ("Kitchen", "Pink Rag Doll", 2), ("Nursery", "Pink Rag Doll", 1),
+                                  ("Playroom", "Pink Rag Doll", 1), ("Kitchen", "Clown Doll", 1),
+                                  ("Nursery", "Clown Doll", 1)):
+            self.assertEqual(sections[room].count(f'data-toy="{name}"'), count, room)
+
     def test_saved_room_files_only_replace_their_own_first_fills(self):
         output = self.root / "house.html"
         keys = self.root / "Resource/Keys"

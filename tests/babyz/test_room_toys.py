@@ -863,7 +863,7 @@ class RoomToyTests(unittest.TestCase):
         self.assertEqual(prepare.call_count, 1)
         self.assertEqual(prepare.call_args.args[2], sorted(names))
         self.assertEqual(drawn, ["PLAYROOM_STATIC_WINDOW"])
-        self.assertEqual(html.count('id="playroom-dolls"'), 1)
+        self.assertEqual(html.count('id="movable-dolls"'), 1)
         self.assertLess(html.index("export function bindDolls"), html.index("export function bindMovableToys"))
         self.assertIn('from "babyz-module/babyz/live-models.mjs"', html)
         tags = Tags(html).tags
