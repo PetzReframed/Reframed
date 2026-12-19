@@ -162,6 +162,31 @@ def read_garments(game_dir: Path, names: list[str] | None = None) -> dict[str, G
     return garments
 
 
+def adoption_clothes(names: Sequence[str], garments: dict[str, Garment | AddedGarment]) -> list[str]:
+    """Which pieces of an adoption outfit fit, in the order CreateBaby tries them."""
+    # PutOnNearestEmptySlot (0x441d49) asks IsBeingWorn (0x440afb) about the kind and the kinds
+    # it conflicts with. These are the same rules as web/babyz/clothing.mjs for dressing by hand.
+    refused = {1: DIAPERED, 2: range(2, 7), 3: range(2, 7), 4: range(2, 7),
+               5: range(2, 6), 6: (2, 3, 4, 6), 7: (3, 7)}
+    worn = {}
+    for name in names:
+        if name not in garments:
+            continue
+        kind = garments[name].kind
+        if any(other in worn for other in refused.get(kind, (kind,))):
+            continue
+        # A lower garment takes off the diaper, and a jumper also the socks (0x441e74, 0x441f2c).
+        if 2 <= kind <= 5:
+            worn.pop(1, None)
+        if kind == 3:
+            worn.pop(7, None)
+        worn[kind] = name
+    # CreateBaby finishes with ForceADiaperOnIfNeeded (0x610fa4).
+    if WHITE_DIAPER in garments and not any(kind in worn for kind in DIAPERED):
+        worn[1] = WHITE_DIAPER
+    return list(worn.values())
+
+
 def saved_clothes(body: bytes, appearance: bytes | None) -> list[str]:
     """The names of the garments a saved baby wears, from its body and its appearance cache
     (tools/babyz/nursery_browser.py matching_saved_appearance). A baby that wears no diaper and nothing else over the

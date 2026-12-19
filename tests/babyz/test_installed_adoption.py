@@ -1,6 +1,6 @@
 """Compare appearance selection and overrides with a supplied Babyz installation.
 
-These checks read Babyz.exe, baby.dat, BabyzRez.dll and the Nursery palette. No saved baby is used.
+These checks read Babyz.exe, baby.dat, BabyzRez.dll, clothes and the Nursery palette. No saved baby is used.
 """
 import os
 from pathlib import Path
@@ -11,6 +11,7 @@ from server.petz.assets import PeFile, numbers
 from server.petz.textures import indexed_bitmap
 from tools.babyz.adoption import ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_outfit
 from tools.babyz.baby_model import baby_form
+from tools.babyz.clothing import adoption_clothes, read_garments
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -40,6 +41,14 @@ EXE_CODE = (
     (0x610871, "83bdd4f9ffffff0f8462010000"), (0x610fa4, "ff92140a0000"), (0x58f574, "6a4b"),
     (0x58f584, "ff929403000025ff00000085c00f84c50100006a746a6ce8c59bf6ff83c4088945f0837df06c0f84ac010000"),
     (0x58f5c8, "81c2c4540900"),
+    # CreateBaby's garment loader calls PutOnNearestEmptySlot. IsBeingWorn checks four conflicts.
+    # A successful fit can remove kind 1, and a jumper (3) can also remove kind 7.
+    (0x60e604, "e89f36e3ff"), (0x441d49, "6a018b8d3cfeffff518b8d10feffffe89eedffff"),
+    (0x440beb, "837dc4027c0f837dc4057e02"), (0x440c57, "837dc0027c0f837dc0067e02"),
+    (0x440cbd, "837dbc027c0c837dbc047e02"), (0x440d17, "837db8037402"),
+    (0x441df4, "6a016a018b8d28feffff8b89c83e0000e8f2ecffff"), (0x441e74, "e878010000"),
+    (0x441e8d, "83bd20feffff030f8597000000"),
+    (0x441eac, "6a016a078b851cfeffff8b88c83e0000e83aecffff"), (0x441f2c, "e8c0000000"),
     # Added-ball texture default, fills, size and outline tables and the two direct stores in DoGenOverride.
     (0x4bca6e, "c74030ffffffff"), (0x4c3624, "837dfc000f95c28b8548ffffff885044"),
     (0x4be688, "89948160d80100"), (0x4be6f3, "898c1084760200"),
@@ -79,6 +88,15 @@ class InstalledAdoptionTests(unittest.TestCase):
                          ["Pink Triangle Onesie", "Pink Socks"])
         self.assertEqual(adoption_outfit(text, AdoptionCode("BRG", 1, (0, 1, -1, -1, -1), 50, False)),
                          ["Pink Socks", "Pink Bow Hat"])
+
+    def test_the_mixed_outfit_keeps_the_hat_and_jumper_only(self):
+        game = Path(GAME_DIR)
+        code = AdoptionCode("BRG", 1, (0, 1, 1, 3, 11), 50, False)
+        outfit = adoption_outfit((game / "baby.dat").read_text(encoding="cp1252"), code)
+        self.assertEqual(outfit, ["Pink Socks", "Pink Bow Hat", "Pink Jumper", "Yellow TShirt", "Diamond Shorts"])
+        garments = read_garments(game, outfit)
+        self.assertEqual(set(garments), set(outfit))
+        self.assertEqual(adoption_clothes(outfit, garments), ["Pink Bow Hat", "Pink Jumper"])
 
     def test_the_live_model_reads_all_sixteen_resolved_appearances_without_a_body_cache(self):
         game = Path(GAME_DIR)

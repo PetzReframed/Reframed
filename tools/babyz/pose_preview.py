@@ -17,7 +17,7 @@ from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paint
                                          shown_texture)
 from tools.babyz.ball_raster import Material, texture_turn
 from tools.babyz.base_pose import animation_layout
-from tools.babyz.clothing import DIAPERED, WHITE_DIAPER, dressed_sections, read_garments
+from tools.babyz.clothing import WHITE_DIAPER, adoption_clothes, dressed_sections, read_garments
 from tools.babyz.entry_animation import (BABBLE_ACTIONS, LANDING_STATES, PLANNER_STATES, candidate_poses,
                                         entry_animation)
 from tools.babyz.page_modules import LIVE_MODULE, WEB, inline_module, module_script
@@ -211,10 +211,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     # keeps the baby without clothes and the garments beside it, every one where the baby can change them, on the
     # Clothes Closet's `table` (tools/babyz/clothing.py, babyz/clothing.md#in-the-browser).
     garments = read_garments(game_dir, None if table or adoption else worn)
-    worn = [name for name in worn if name in garments]
-    # CreateBaby finishes dressing with ForceADiaperOnIfNeeded (0x610fa4).
-    if adoption and WHITE_DIAPER in garments and not any(garments[name].kind in DIAPERED for name in worn):
-        worn.append(WHITE_DIAPER)
+    worn = adoption_clothes(worn, garments) if adoption else [name for name in worn if name in garments]
     sections = dressed_sections(undressed, [garments[name] for name in worn],
                                 animation_layout(module.get("BHD", "BABY"))[0]) if garments else undressed
     # With `live` the page draws the baby's frames itself, unturned and without a gaze the frames do not convert

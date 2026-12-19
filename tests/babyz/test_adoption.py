@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from server.petz.assets import AssetError, numbers
 from tools.babyz.adoption import AdoptionCode, adoption_appearance, adoption_outfit, new_baby, parse_adoption_code
+from tools.babyz.clothing import FLAT_KINDS, WHITE_DIAPER, Garment, adoption_clothes
 
 
 # Small authored sections. The seeded choices affect separate, shared and inherited rows.
@@ -139,6 +140,23 @@ Clot_Pants.clz = \Resource\Clothes\Pants.clo
         self.assertEqual(adoption_outfit(text, code._replace(outfit=())), [])
         with self.assertRaises(AssetError):
             adoption_outfit(text, girl._replace(outfit=(7,)))
+
+    def test_clothes_go_on_in_order_and_a_jumper_takes_off_socks_and_blocks_a_shirt(self):
+        garments = {name: Garment(kind, [], [], []) for kind, name in enumerate(FLAT_KINDS, 1)}
+        garments[WHITE_DIAPER] = garments["Diaper"]
+        for outfit, worn in (
+            (["Socks", "Jumper", "Shirt", "Pants", "Socks"], ["Jumper"]),
+            (["Socks", "Onesie", "Shirt", "Diaper"], ["Socks", "Onesie"]),
+            (["Diaper", "Coveralls", "Pants"], ["Coveralls"]),
+            (["Shirt", "Jumper", "Pants"], ["Shirt", "Pants"]),
+            (["Pants", "Shirt", "Diaper"], ["Pants", "Shirt"]),
+            (["Socks", "Shirt", "Socks"], ["Socks", "Shirt", WHITE_DIAPER]),
+            (["Diaper"], ["Diaper"]),
+            (["Missing", "Socks"], ["Socks", WHITE_DIAPER]),
+            ([], [WHITE_DIAPER]),
+        ):
+            with self.subTest(outfit=outfit):
+                self.assertEqual(adoption_clothes(outfit, garments), worn)
 
     def test_zero_seed_draws_once_and_uses_at_least_one(self):
         code = AdoptionCode("WGX", 0, (), 50, False)
