@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
+import {memoryIndexedDB} from './local-files-idb-model.mjs';
 import {inspectItemFile,itemResources,stockItemById,ItemFileError} from '../../web/petz/browser-item-file.js';
 import {NATIVE_ITEM_CODE_EVIDENCE} from '../../web/petz/native-item-code-evidence.js';
 import {readItemModule,customBreedSha256} from '../../web/petz/custom-breed-file.js';
@@ -103,7 +105,8 @@ test('a busy game leaves a clothing replacement available to retry and keeps the
   put:async entry=>{file={...entry,key:'clothes\\'+name.toLowerCase(),size:entry.bytes.length,id:customBreedSha256(entry.bytes)};}};
  const game={snapshot:async()=>({pets:[],mounted:[],folders:[{id:'clothes',originals:[{name}]}],failed:[]}),
   sync:async entry=>entry.checkItem?{verified:true}:{applied:!busy}};
- const panel=createBrowserLocalFilesPanel({container,game:()=>game,openStore:async()=>store});
+ const bin=createRecycleBin('files',memoryIndexedDB());
+ const panel=createBrowserLocalFilesPanel({container,bin,game:()=>game,openStore:async()=>store});
  await panel.open({folder:'clothes'});
  async function replace(){
   view.upload([new File([bytes],name)]);
@@ -121,6 +124,7 @@ test('a busy game leaves a clothing replacement available to retry and keeps the
   view.row(name).click();view.button('Delete').click();
   view.question().buttons[0].click();await localFilesIdle(view);
   if(!retry){assert.equal(view.status().dataset.code,'busy');assert.equal(file.id,initial);}
+  assert.deepEqual((await bin.list()).map(row=>row.name),retry?[name]:[]);
  }
  assert.equal(file,null);
  panel.close();

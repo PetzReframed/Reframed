@@ -137,6 +137,7 @@ tests/petz/browser-frame-motion-row-reuse.test.mjs
 tests/petz/browser-frame-motion-small-clips.test.mjs
 tests/petz/browser-pet-portrait-store.test.mjs
 tests/petz/browser-phone-view.test.mjs
+tests/petz/browser-recycle-bin.test.mjs
 tests/petz/browser-rehome-transport.test.mjs
 tests/petz/browser-rehoming-files.test.mjs
 tests/petz/browser-rehoming-install.test.mjs
