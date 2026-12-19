@@ -75,6 +75,8 @@ def run(browser,origin,runtime):
         assert cheat.locator('.nd-caption').inner_text()=='Toy Case'
         assert cheat.get_by_role('tab',include_hidden=True).count()==0
         assert cheat.get_by_role('group',name='Toy Case',exact=True).is_visible()
+        keep=cheat.get_by_role('checkbox',name='Always keep default Toyz unlocked',exact=True)
+        assert keep.is_checked() and initial['inventory']['keepDefaults']
         for label in ('Neglect...','Restore'):
             assert cheat.get_by_role('button',name=label,exact=True,include_hidden=True).count()==0
         for label in ('Hosts','Room Items','Room Access','Pregnancy','Pet','Pets Out','Cannot Be Undone','Pets That Left'):
@@ -100,13 +102,23 @@ def run(browser,origin,runtime):
         assert unlocked['inventory']['toys']['available']==unlocked['inventory']['toys']['total']>initial['inventory']['toys']['available'],unlocked
         assert set(before_case['rows'])<set(after_case['rows']) and len(after_case['rows'])==len(set(after_case['rows'])),after_case
         unlock_supported_toys(cheat);settled();assert native(page,CASE)['rows']==after_case['rows'],'Repeated unlock duplicated Case rows'
+        starters={item['id'] for item in unlocked['inventory']['items'] if item.get('starter')}
+        assert 0<len(starters)<total
+        apply(cheat,'Lock All')
+        inventory=native(page,CHEATS)['inventory']
+        assert {item['id'] for item in inventory['items'] if item['unlocked']}==starters
+        assert cheat.get_by_text(f"Toys: {len(starters)} of {total} available",exact=True).is_visible()
+        keep.uncheck();tool_ready(cheat)
         apply(cheat,'Lock All')
         assert native(page,CHEATS)['inventory']['toys']=={'available':0,'total':total}
         dismiss(cheat)
         cheat=open_toy_case(page)
+        assert not keep.is_checked() and not native(page,CHEATS)['inventory']['keepDefaults']
         assert cheat.get_by_text(f"Toys: 0 of {total} available",exact=True).is_visible()
         apply(cheat,'Unlock All')
         assert cheat.get_by_text(f"Toys: {total} of {total} available",exact=True).is_visible()
+        keep.check();tool_ready(cheat)
+        assert keep.is_checked()
         assert native(page,CHEATS)['inventory']==unlocked['inventory']
         assert native(page,CASE)['rows']==after_case['rows']
         unlocked_details=native(page,CASE_DETAILS)

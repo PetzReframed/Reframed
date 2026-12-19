@@ -73,8 +73,9 @@ retain every path, selector and ID with original catalog ordering.
 The browser scenario opens Tools > Toy Case, selects a locked toy, unlocks
 and locks it again and refreshes after both actions. It checks the selected
 label, the membership of the unlocked set and the displayed count before
-unlocking all supported toys. It then presses **Lock All**, reopens Toy Case
-with zero toys available and checks that **Unlock All** restores the same inventory.
+unlocking all supported toys. It checks that **Lock All** keeps only starter toys
+available by default. With starter protection off, it locks all toys, reopens the
+empty Case and checks that **Unlock All** restores the same inventory.
 The inventory unit tests also cover saved locks on starter toys, custom IDs,
 empty shelves, repeated bulk actions and File Manager filters.
 The check verifies

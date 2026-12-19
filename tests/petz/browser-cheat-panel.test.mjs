@@ -58,6 +58,34 @@ test('Toy Case keeps the chosen toy, changes the action and forgets a removed se
  f.api.dispose();
 });
 
+test('default Toyz protection follows the saved setting and only disables Lock for starter toys',async()=>{
+ const f=fixture([]),items=[{id:'starter',name:'First',starter:true,unlocked:true},{id:'extra',name:'Second',starter:false,unlocked:true}];
+ const inventory={ready:true,keepDefaults:true,items,toys:{available:2,total:2}};
+ f.cheats.snapshot=async()=>({ready:true,inventory});
+ f.cheats.apply=async command=>{f.calls.push(command);inventory.keepDefaults=command.enabled;return f.cheats.snapshot();};
+ await f.api.open('cheat');
+ const box=f.input('Always keep default Toyz unlocked');
+ assert.equal(box.type,'checkbox');assert.equal(box.checked,true);
+ f.choose('Toy','extra');assert.equal(f.button('Lock').disabled,false);
+ f.choose('Toy','starter');assert.equal(f.button('Lock').disabled,true);
+ box.checked=false;box.fire('change');await settle();
+ assert.deepEqual(f.calls,[{action:'set-default-toys',enabled:false}]);
+ assert.equal(f.input('Toy').value,'starter');assert.equal(f.button('Lock').disabled,false);
+ f.cheats.apply=async()=>{throw Error('Busy');};
+ box.checked=true;box.fire('change');await settle();
+ assert.equal(box.checked,false);f.api.dispose();
+});
+
+test('deployments can hide or disable the default Toyz checkbox',async()=>{
+ for(const policy of ['hidden','disabled']){
+  const f=fixture([],{[policy]:[key('unlock_toys.defaults')]});await f.api.open('cheat');
+  const box=f.input('Always keep default Toyz unlocked');
+  if(policy==='hidden')assert.equal(box,undefined);
+  else{assert.equal(box.disabled,true);box.fire('change');}
+  assert.deepEqual(f.calls,[]);f.api.dispose();
+ }
+});
+
 test('both bulk toy actions respect hidden and disabled controls without requiring tab navigation',async()=>{
  for(const policy of ['hidden','disabled'])for(const [name,control] of [['Unlock All','unlock_toys'],['Lock All','unlock_toys.lock_all']]){
   const f=fixture([],{[policy]:[key(control)]});await f.api.open('cheat');

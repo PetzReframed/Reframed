@@ -692,8 +692,9 @@ Pet Manager reminds players to use File > Save Petz to keep changes. The [Help b
 at the right end of the Refresh row opens the page for the current window. Close, the title-bar X and Escape close the window.
 
 **[Toy Case](tools-menu.md#toy-case).** **Unlock All** adds every supported Case toy,
-including mini-game prizes. **Lock All** hides every available toy from the
-Case and search results. Both leave toys in the room and File Manager settings alone.
+including mini-game prizes. **Lock All** hides toys from the Case and search
+results. Starter toys stay unlocked unless **Always keep default Toyz unlocked**
+is cleared. Both actions leave toys in the room and File Manager settings alone.
 
 **Tools > Pet Manager.** These controls require an explicitly selected live adopted pet. Each
 one writes the field the original game uses for that state:

@@ -33,7 +33,7 @@ export const browserCheatWords=(object,field,i18n)=>object?.said?.[field]?browse
 // Each action's control key (PETZ_UI_HIDDEN / PETZ_UI_DISABLED), below
 // menu.options.cheat_options, and the request arguments it takes.
 export const BROWSER_CHEAT_CONTROLS=Object.freeze({
- 'unlock-toys':'unlock_toys','lock-toys':'unlock_toys.lock_all','set-toy-lock':'unlock_toys.single','satisfy-needs':'satisfy_needs','heal':'heal_pet','set-age':'set_age','grow-up':'grow_up',
+ 'unlock-toys':'unlock_toys','lock-toys':'unlock_toys.lock_all','set-default-toys':'unlock_toys.defaults','set-toy-lock':'unlock_toys.single','satisfy-needs':'satisfy_needs','heal':'heal_pet','set-age':'set_age','grow-up':'grow_up',
  'set-need':'set_need','set-trait':'set_personality','spay':'spay','unspay':'reverse_spay','award-certificate':'award_certificate',
  'revoke-certificate':'revoke_certificate','set-mini-game':'set_mini_game','finish-pregnancy':'finish_pregnancy',
  'speed-up-pregnancy':'speed_up_pregnancy','love':'love','make-pregnant':'make_pregnant',
@@ -43,13 +43,15 @@ export const BROWSER_CHEAT_CONTROLS=Object.freeze({
  'neglect-pet':'neglect_pet','reset-neglect':'reset_neglect','restore-pet':'restore_pet',
 });
 export const browserCheatControlKey=action=>'menu.options.cheat_options.'+BROWSER_CHEAT_CONTROLS[action];
+const inventoryActions=new Set(['unlock-toys','lock-toys','set-toy-lock','set-default-toys']);
+export const isBrowserToyCaseAction=action=>inventoryActions.has(action);
 const ARGUMENTS={'set-age':['value'],'grow-up':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId','litterSize']};
 // Explicit player actions run at the Application's existing exclusive boundary.
 // Pet mutations remain in memory until the ordinary native save workflow runs.
 export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,actionAllowed=()=>true,run,inventory,pets,rooms=null,commit=()=>{}}={}){
  for(const [name,value]of Object.entries({runtimeSnapshot,isBusy,allowed,actionAllowed,run,commit}))if(typeof value!=='function')throw TypeError(`Cheat options requires ${name}.`);
  for(const [name,value]of Object.entries({inventory,pets}))if(typeof value?.snapshot!=='function'||typeof value?.apply!=='function')throw TypeError(`Cheat options requires ${name} controls.`);
- const inventoryActions=new Set(['unlock-toys','lock-toys','set-toy-lock']),roomActions=new Set(['set-room-weather','set-room-time','call-host','send-host','bring-room-item']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)&&!roomActions.has(action)));let pending=false;
+ const roomActions=new Set(['set-room-weather','set-room-time','call-host','send-host','bring-room-item']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)&&!roomActions.has(action)));let pending=false;
  function ready(){const s=runtimeSnapshot();return s?.state==='initialized'&&s.phase===2;}
  // message: what a cheat said, an English sentence or one with its record (browserCheatSaid).
  function current(message){
@@ -72,9 +74,10 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
   // Call takes the room and a host of it (hostId), Send back the room and optionally which host, Bring the room and an
   // item of it (itemId), the others a room and mode.
   if(isRoom){if(action==='send-host'&&request.hostId!==undefined&&(typeof request.hostId!=='string'||!request.hostId))throw TypeError('Choose a host of the current room.');const keys=action==='call-host'?['action','roomId','hostId']:action==='bring-room-item'?['action','roomId','itemId']:action==='send-host'?['action','roomId',...(request.hostId!==undefined?['hostId']:[])]:['action','roomId','mode'];if(Object.keys(request).some(key=>!keys.includes(key))||keys.slice(1).some(key=>typeof request[key]!=='string'||!request[key]))throw TypeError(action==='call-host'?'Choose a host of the current room.':action==='bring-room-item'?'Choose an item of the current room.':action==='send-host'?'Choose the current room.':'Choose a room and supported mode.');return{...request};}
-  const singleToy=action==='set-toy-lock';
-  const keys=singleToy?['action','toyId','locked']:isInventory||allPets.has(action)?['action']:['action','petId',...(ARGUMENTS[action]??[])];
-  if(Object.keys(request).some(key=>!keys.includes(key))||singleToy&&(typeof request.toyId!=='string'||!request.toyId||typeof request.locked!=='boolean'))throw TypeError('Unsupported cheat argument.');
+  const singleToy=action==='set-toy-lock',defaults=action==='set-default-toys';
+  const keys=singleToy?['action','toyId','locked']:defaults?['action','enabled']:isInventory||allPets.has(action)?['action']:['action','petId',...(ARGUMENTS[action]??[])];
+  if(Object.keys(request).some(key=>!keys.includes(key))||defaults&&typeof request.enabled!=='boolean'||singleToy&&(typeof request.toyId!=='string'||!request.toyId||typeof request.locked!=='boolean'))throw TypeError('Unsupported cheat argument.');
+  if(defaults)return{action,enabled:request.enabled};
   if(singleToy)return{action,toyId:request.toyId,locked:request.locked};
   if(isPet&&!allPets.has(action)&&(typeof request.petId!=='string'||!request.petId))throw TypeError('Select a pet first.');
   if((action==='set-age'||action==='grow-up')&&(!Number.isFinite(request.value)||!Number.isInteger(request.value)))throw TypeError('Enter a whole-number age / growth value.');

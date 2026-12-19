@@ -1468,8 +1468,8 @@ For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the 
 Use `menu.tools.toy_case` to hide or disable only the Toy Case tool.
 `menu.options.cheat_options.unlock_toys` controls the individual toy
 selector, **Unlock All** and **Lock All**. Append `.single` to restrict only
-the selector and its Lock or Unlock button, or `.lock_all` to restrict only
-**Lock All**. The former Cheat Options
+the selector and its Lock or Unlock button, `.lock_all` for **Lock All** or
+`.defaults` for **Always keep default Toyz unlocked**. The former Cheat Options
 key and command still restrict the other tools that used them.
 
 Each action of the cheat service has its own key below `menu.options.cheat_options`:

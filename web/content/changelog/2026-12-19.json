@@ -42,7 +42,7 @@
     },
     {
       "type": "add",
-      "message": "In Tools > Toy Case, lock or unlock one toy at a time, or use Unlock All and Lock All to change the whole Case. The game remembers your choices and leaves toys in the room alone."
+      "message": "In Tools > Toy Case, lock or unlock one toy at a time, or use Unlock All and Lock All. Starter toys stay unlocked by default. Clear “Always keep default Toyz unlocked” to lock them too. The game remembers your choices and leaves toys in the room alone."
     }
   ]
 }
