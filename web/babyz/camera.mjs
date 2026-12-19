@@ -333,7 +333,14 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
         }
       }
       ctx.putImageData(data, 0, 0);
-      image.setAttribute("href", canvas.toDataURL());
+      // Hosted pages permit blob: pictures. Keep the URL live so another photo of the room
+      // can draw this one too, until the frame leaves the room or the document closes.
+      const blob = await new Promise(resolve => canvas.toBlob(resolve));
+      if (!image.isConnected) return;
+      if (!blob) throw new Error("Unable to draw the picture.");
+      const url = doc.defaultView.URL.createObjectURL(blob);
+      image.setAttribute("href", url);
+      image.removeAttribute("display");
     } catch (error) {
       say("The framed photo could not be shown: " + error.message);
     }

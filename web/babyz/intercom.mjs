@@ -1336,6 +1336,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (!inside) return;
     const [, , width, height] = inside.split(",").map(Number);
     inset = toy.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "image");
+    inset.setAttribute("display", "none");
     inset.setAttribute("width", width);
     inset.setAttribute("height", height);
     positionInset();
@@ -2091,6 +2092,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
       changeMembership(room, clock, kept => kept.away.includes(entry) || kept.away.push(entry));
       return;
     }
+    const url = inset?.getAttribute("href");
+    if (url) toy.ownerDocument.defaultView.URL.revokeObjectURL(url);
     svg.remove();
     changeMembership(room, clock, kept => { kept.copies = kept.copies.filter(copy => copy !== entry); });
     try {

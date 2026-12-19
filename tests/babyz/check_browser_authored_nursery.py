@@ -2672,7 +2672,7 @@ def check_camera_frame(browser, url):
             copy = page.locator("#nursery-camera-frame-closet-1")
             expect(copy).to_have_attribute("transform", "translate(20 12)")
             inset = copy.locator("image:not([data-toy-frame])")
-            expect(inset).to_have_attribute("href", re.compile("^data:image/png"), timeout=15000)
+            expect(inset).to_have_attribute("href", re.compile("^blob:"), timeout=15000)
             samples = inset.evaluate("""async image => {
                 const picture = new Image();
                 picture.src = image.getAttribute("href");
