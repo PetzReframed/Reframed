@@ -17,7 +17,7 @@ const WRITABLE_BRAINS = {energy: 0, fullness: 1, fatness: 2, sickness: 3, medici
 
 // A prepared page has the appearance and script of one save. Accept a downloaded copy only if the
 // care writer can reproduce it from that save, including both checksums and every portrait byte.
-export function checkBabyCopy(original, copy, spotLists, wardrobe) {
+export function checkBabyCopy(original, copy, spotLists, wardrobe, memory) {
   const before = readCareFields(original), after = readCareFields(copy);
   const fields = {};
   for (const [name, i] of Object.entries(WRITABLE_BRAINS)) {
@@ -27,7 +27,10 @@ export function checkBabyCopy(original, copy, spotLists, wardrobe) {
     if (after[name] !== before[name]) fields[name] = after[name];
   }
   const care = readSavedCare(copy, spotLists);
-  const save = editCareFields(original, fields, spotLists, care ?? {});
+  let save = editCareFields(original, fields, spotLists, care ?? {});
+  // Reproduce just the strengths at the original offsets. The final comparison also checks every
+  // token id, count and phoneme, even when this room has no dictionary.
+  if (memory?.length) save = memory.write(save, memory.read(copy));
   const clothes = wardrobe?.read(copy);
   const expected = clothes ? wardrobe.dress(save, clothes) : save;
   if (expected.length !== copy.length || expected.some((byte, i) => copy[i] !== byte)) {
@@ -62,6 +65,50 @@ function careOffsets(view, end, at) {
     previous = paint;
   }
   return {sick, sizes};
+}
+
+export const validStrength = n => Number.isInteger(n) && n >= 0 && n <= 100;
+
+// BabyTalkWordMemory::StreamOut (0x5997dc) writes the number of tokens and, for each, the id,
+// strength and a counted list of phonemes. The preparer supplies the start after a complete read.
+// The list ends immediately before the four development stages and nine diaper bytes.
+export function nativeWordMemory(original, at, spotLists) {
+  const end = spotLists - 25;
+  if (!Number.isSafeInteger(at) || at < BRAINS + BRAIN_COUNT * 4 || !Number.isSafeInteger(end) ||
+      at + 4 > end || end > checkedBody(original)) return null;
+  const view = new DataView(original.buffer, original.byteOffset, original.byteLength);
+  const count = view.getUint32(at, true), slots = [];
+  at += 4;
+  for (let i = 0; i < count; i++) {
+    if (at + 12 > end) return null;
+    const id = view.getInt32(at, true), size = view.getUint32(at + 8, true);
+    if (id < 0 || !validStrength(view.getInt32(at + 4, true)) || !size || at + 12 + 4 * size > end) return null;
+    const phonemes = [];
+    slots.push({id, phonemes, offset: at + 4});
+    at += 12;
+    for (let j = 0; j < size; j++, at += 4) {
+      const phoneme = view.getUint32(at, true);
+      if (phoneme >= 22) return null;
+      phonemes.push(phoneme);
+    }
+  }
+  if (at !== end) return null;
+  function read(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return slots.map(({id, phonemes, offset}) => [id, phonemes, view.getInt32(offset, true)]);
+  }
+  function write(bytes, words) {
+    const copy = new Uint8Array(bytes), view = new DataView(copy.buffer);
+    for (const [i, slot] of slots.entries()) {
+      const [id, phonemes, strength] = words[i];
+      if (id !== slot.id || phonemes !== slot.phonemes || !validStrength(strength)) {
+        throw new Error("Invalid saved word strength.");
+      }
+      view.setInt32(slot.offset, strength, true);
+    }
+    return finishCopy(copy, checkedBody(bytes));
+  }
+  return {length: slots.length, read, write};
 }
 
 export function validFoodChoice(concept) {

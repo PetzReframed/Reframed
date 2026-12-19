@@ -9,6 +9,7 @@
 // - A babyz-diaper event, detail {status}, keeps whether the baby's diaper is dirty under babyz:diaper:<id>, which the
 //   next load puts on #held-audio.
 // - A babyz-development event keeps the four stages, minutes out today and days out for at least five minutes.
+// - A babyz-word-strength event keeps one heard word's changes to the baby's word strengths.
 // - A babyz-favorite-food event, detail {concept}, updates the favorite on the next visit. The separate food
 //   want lasts only during play (babyz/feeding.md#hunger-and-fatness-over-time).
 // - A babyz-favorite-toy event, detail {concept, time}, keeps the toy choice and its time in seconds.
@@ -26,13 +27,13 @@
 //   (local-files.mjs). A page opened from disk has none of these.
 import {bindBabyzBook} from "./book.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
-import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, readCareFields, readSavedCare, validAge, validDevelopment,
-  validFoodChoice, validToyChoice, validVisits} from "./care-fields.mjs";
+import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWordMemory, readCareFields, readSavedCare,
+  validAge, validDevelopment, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {ADOPTION_PREFIX, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
-  babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord}
+  babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord}
   from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
@@ -40,6 +41,61 @@ const NOTICE = "babyz:restore-notice";
 const UNAVAILABLE = "This browser keeps nothing for this page: its storage is not available.";
 const UNUSABLE = "The baby this browser keeps for this page cannot be read, so the page shows the baby it was " +
   "prepared with and keeps nothing of it. Restore a backup to replace it.";
+
+// InitBabyTalkWordMemory (0x44db2d–0x44dc05) matches the entire phoneme sequence, assigning the
+// last matching dictionary id. GetStrength and SetStrength stop at the first saved token for that id.
+// Keep the original ids on disk. Only an initially empty list takes the dictionary's default scores.
+function bindWordStrengths(doc, section, saved, prior, keep) {
+  const data = doc.getElementById("babyz-voice-words");
+  if (!data) return;
+  const dictionary = new Map(), bySound = new Map(), words = new Map();
+  for (const row of JSON.parse(data.textContent).concepts) {
+    for (const entry of row.entries) {
+      for (const [id, phonemes] of entry.talk) {
+        dictionary.set(id, phonemes);
+        bySound.set(phonemes.join(), id);
+      }
+    }
+  }
+  function matches(id, phonemes, strength) {
+    const sound = dictionary.get(id);
+    return sound && Array.isArray(phonemes) && sound.length === phonemes.length &&
+      sound.every((p, i) => p === phonemes[i]) && validStrength(strength);
+  }
+  if (saved.length) {
+    for (const word of saved) {
+      const id = bySound.get(word[1].join());
+      if (id !== undefined && !words.has(id)) words.set(id, word);
+    }
+  } else if (prior) {
+    try {
+      const list = JSON.parse(prior);
+      if (Array.isArray(list)) {
+        for (const word of list) {
+          if (Array.isArray(word) && matches(word[0], word[1], word[2])) words.set(word[0], word);
+        }
+      }
+    } catch {
+      // Unreadable browser scores leave the dictionary defaults intact.
+    }
+  }
+  function publish() {
+    const json = JSON.stringify(Array.from(words, ([id, [, phonemes, strength]]) => [id, phonemes, strength]));
+    section.dataset[saved.length ? "wordStrengths" : "wordStrengthChanges"] = json;
+    return json;
+  }
+  if (saved.length || words.size) publish();
+  doc.addEventListener("babyz-word-strength", event => {
+    const changes = event.detail?.changes;
+    if (!Array.isArray(changes) || !changes.length || !changes.every(change => change &&
+        matches(change.id, change.phonemes, change.strength) && (!saved.length || words.has(change.id)))) return;
+    for (const {id, strength} of changes) {
+      if (!words.has(id)) words.set(id, [id, dictionary.get(id), strength]);
+      words.get(id)[2] = strength;
+    }
+    keep(publish());
+  });
+}
 
 function downloadFile(doc, file) {
   const view = doc.defaultView;
@@ -161,7 +217,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
   let hasCare = false, illness = null, spotLists, diaper, savedCare = null, favoriteFood, favoriteToy, development;
-  let age, visits, keepProgress;
+  let age, visits, keepProgress, memory;
   const audio = doc.getElementById("held-audio");
   // A second tab can restore a backup or care for this baby before this page saves again.
   // Remember the bytes actually kept, including the settings outside the .baby file.
@@ -249,6 +305,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (savedCare) {
           spotLists = at;
           illness = savedCare.illness;
+          memory = nativeWordMemory(original, Number(section.dataset.wordsAt), spotLists);
         }
       }
       if (!illness && (initialSick === "0" || initialSick === "1")) {
@@ -269,7 +326,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (found && (adoptionId ? found.name !== adoptionName : !sameBaby(found.save, baby.save))) found = undefined;
         // Never apply the prepared offsets to different records from a ZIP or another page.
         if (found?.save && spotLists !== undefined) {
-          savedCare = checkBabyCopy(original, found.save, spotLists);
+          savedCare = checkBabyCopy(original, found.save, spotLists, undefined, memory);
           illness = savedCare.illness;
         }
       } catch {
@@ -310,6 +367,19 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
       }
     }
+  }
+  if (baby && (adoptionId || memory)) {
+    const key = babyzWordsKey(baby.id), saved = memory ? memory.read(baby.save) : [];
+    bindWordStrengths(doc, section, saved, previous.get(key), json => {
+      try {
+        if (saved.length) {
+          baby.save = memory.write(baby.save, saved);
+          saveNative(null);
+        } else if (kept) write(key, json);
+      } catch {
+        // A failed write leaves the learned word with this visit.
+      }
+    });
   }
   if (baby && (adoptionId || savedCare)) {
     const key = babyzDevelopmentKey(baby.id), day = launchDay(now());
@@ -543,7 +613,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (!original) throw new Error("Open the page prepared with this baby to restore a .baby file.");
         if (file.size !== original.length) throw new Error("The file size does not match this page's baby.");
         const copy = new Uint8Array(await file.arrayBuffer());
-        const care = checkBabyCopy(original, copy, spotLists, wardrobe);
+        const care = checkBabyCopy(original, copy, spotLists, wardrobe, memory);
         const choices = [care?.favoriteFood != null && "favorite food", care?.favoriteToy && "favorite toy and its time"]
           .filter(Boolean).join(" and ");
         const name = readBabySaveParts(copy).name;
@@ -551,6 +621,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           (care ? "This also replaces the illness and spots. Older downloads can carry the original values. " : "") +
           (care?.diaper != null ? "The diaper status comes from the file. " : "") +
           (care?.development ? "The file sets the skill levels and time out today and on previous days. " : "") +
+          (memory?.length ? "The file replaces the baby's learned word strengths. " : "") +
           (care?.age != null ? "The file sets the age. " : "") +
           (care?.visits != null ? "The visit count starts from the file. " : "") +
           (choices ? "The file also sets the current " + choices + ". " : "") +

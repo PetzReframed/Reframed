@@ -24,7 +24,8 @@ function joined(...parts) {
 const sum = bytes => bytes.reduce((total, byte) => total + byte, 0) & 0xffff;
 
 export function authoredBaby({role = "kept", loadType = 2, brains = [99, 47, 50, 3, 4, 5, 6, 7, 12], lastMeal = 0,
-  saved = 1_000_000_000, portraits = 1, bodyEnd = null, illnessData = null, diaperFlag = 0, development} = {}) {
+  saved = 1_000_000_000, portraits = 1, bodyEnd = null, illnessData = null, diaperFlag = 0, development,
+  wordMemory = []} = {}) {
   const header = new Uint8Array(0x435).fill(0xa7);
   header.set(encoder.encode(ROLES[role] + "\0"), 2);
   const scalars = Uint8Array.from({length: 74}, (_, index) => index + 1);
@@ -46,7 +47,9 @@ export function authoredBaby({role = "kept", loadType = 2, brains = [99, 47, 50,
     view.setInt32(16, 8400, true);
     fields[20] = diaperFlag;
     view.setInt32(21, 998_000_000, true);
-    body = joined(body, fields, illnessData);
+    const words = new Uint8Array(4 * wordMemory.length);
+    wordMemory.forEach((value, i) => new DataView(words.buffer).setInt32(4 * i, value, true));
+    body = joined(body, words, fields, illnessData);
   }
   // A body that ends early: a save the reader frames but whose brain values are cut off.
   if (bodyEnd !== null) body = joined(encoder.encode("pfmagic1\0"), new Uint8Array(bodyEnd - 0x435 - 9));

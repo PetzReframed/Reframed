@@ -43,9 +43,12 @@ export const babyzFavoriteFoodKey = id => BABYZ_STORAGE_PREFIX + "favorite-food:
 export const babyzFavoriteToyKey = id => BABYZ_STORAGE_PREFIX + "favorite-toy:" + id;
 // Last launch day for the baby's page. A code adoption also keeps its stages and time out here.
 export const babyzDevelopmentKey = id => BABYZ_STORAGE_PREFIX + "development:" + id;
+// Learned strengths when the baby has no native word slots. Existing slots stay in the save itself.
+export const babyzWordsKey = id => BABYZ_STORAGE_PREFIX + "words:" + id;
 // Include the same settings in stale tab checks and when keeping an adoption absent from a backup.
 export const babyzBabySettingsKeys = id => [babyzClothesKey(id), babyzDiaperKey(id), babyzIllnessKey(id),
-                                           babyzFavoriteFoodKey(id), babyzFavoriteToyKey(id), babyzDevelopmentKey(id)];
+                                           babyzFavoriteFoodKey(id), babyzFavoriteToyKey(id), babyzDevelopmentKey(id),
+                                           babyzWordsKey(id)];
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;

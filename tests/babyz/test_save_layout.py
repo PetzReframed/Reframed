@@ -91,6 +91,18 @@ class SaveLayoutTests(unittest.TestCase):
         for invalid in (framed(data, portraits=1), framed(data[:-1], portraits=2), save[:-1], None):
             self.assertNotIn("data-spot-lists", storage_panel("Nursery", invalid))
 
+    def test_the_word_offset_is_for_the_playable_baby_only_in_a_complete_save(self):
+        data = body(dependent=body())
+        save = framed(data, portraits=2)
+        layout = save_layout.save_layout(save)
+        at = layout["words"].start
+        self.assertEqual(save[at:layout["development"].start], counted(word(4) + word(3) + counted(word(7), word(2))))
+        panel = storage_panel("Kitchen", save)
+        self.assertIn(f'data-words-at="{at}"', panel)
+        self.assertNotIn(f'data-words-at="{layout["dependent.words"].start}"', panel)
+        for invalid in (framed(data, portraits=1), framed(data[:-1], portraits=2), save[:-1], None):
+            self.assertNotIn("data-words-at", storage_panel("Kitchen", invalid))
+
     def test_feeding_reads_the_first_babys_first_goal_attitude_only_with_a_complete_save(self):
         data = bytearray(body(dependent=body()))
         layout = save_layout.save_layout(framed(bytes(data), 2))

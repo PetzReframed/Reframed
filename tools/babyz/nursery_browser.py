@@ -126,7 +126,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
             pass  # The shorter read-only path can still supply the initial values.
         else:
             lists_at = layout["careAndPreferences"].start + 9
-            development += f' data-spot-lists="{lists_at}"'
+            development += f' data-spot-lists="{lists_at}" data-words-at="{layout["words"].start}"'
             # PetzInfo::StreamOut (0x601794) keeps both names even under a jumper.
             names = layout["careAndPreferences"].stop - 256
             # Use only the same paired appearance caches the live page dresses (matching_saved_appearance).

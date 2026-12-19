@@ -257,6 +257,7 @@ function roomPage(room, save, id) {
   return {doc, nodes, status: () => nodes["babyz-storage-status"].textContent,
     feed: detail => listeners["babyz-care-fields"]({detail}),
     develop: detail => listeners["babyz-development"]({detail}),
+    learn: changes => listeners["babyz-word-strength"]?.({detail: {changes}}),
     age: () => listeners["babyz-age"](),
     travel: room => listeners["babyz-room-enter"]({detail: {room}}),
     diaper: status => listeners["babyz-diaper"]({detail: {status}}),
@@ -839,6 +840,114 @@ test("the first visit keeps a save's minutes and only a different day of launch 
   same.develop({minutes: 9, days: 2, stages: [1, 1, 4, 4]});
   assert.match(same.status(), /Another tab/);
   assert.deepEqual(readSavedCare(readKeptBaby(storage, id).save, SPOT_LISTS).development, {...next, minutes: 0});
+});
+
+function withSpeech(page, talk = [[7, [3, 5]], [9, [3]], [10, [5]]]) {
+  page.nodes["babyz-voice-words"] = {textContent: JSON.stringify({concepts: [{entries: [{talk}]}]})};
+  return page;
+}
+
+const learned = [{id: 7, phonemes: [3, 5], strength: 60}, {id: 9, phonemes: [3], strength: 20}];
+const scores = [[7, [3, 5], 60], [9, [3], 20]];
+const words = [3, 17, 40, 2, 3, 5, 3, 25, 1, 3, 9, 4, 1, 9];
+const afterLearning = [3, 17, 60, 2, 3, 5, 3, 20, 1, 3, 9, 4, 1, 9];
+const speechStage = {minutes: 0, days: 0, stages: [0, 1, 0, 0]};
+const speechSave = (wordMemory = words, options = {}) => illnessSave({portraits: 2, wordMemory,
+  development: {...speechStage, stages: [0, 0, 0, 0]}, ...options});
+
+function speechPage(save, id, storage, {length = words.length, voice = true, talk, ...options} = {}) {
+  const page = roomPage("Nursery", save, id);
+  Object.assign(page.nodes["babyz-storage"].dataset,
+    {wordsAt: String(SPOT_LISTS - 25), spotLists: String(SPOT_LISTS + 4 * length)});
+  return bound(voice ? withSpeech(page, talk) : page, storage, options);
+}
+
+test("word learning remaps whole phoneme sequences and downloads only the scores and earned stage", async () => {
+  const save = speechSave(), id = await sha256(save), storage = memoryStorage(), downloads = [];
+  const page = speechPage(save, id, storage, {download: file => downloads.push(file)});
+  // The last saved token has a current id but different phonemes. Leave that slot untouched.
+  assert.deepEqual(JSON.parse(page.nodes["babyz-storage"].dataset.wordStrengths), [[7, [3, 5], 40], [9, [3], 25]]);
+  page.learn(learned);
+  page.develop(speechStage);
+  page.nodes["babyz-download-baby"].click();
+  const copy = new Uint8Array(await downloads[0].arrayBuffer());
+  assert.deepEqual(copy, speechSave(afterLearning, {visits: 10, development: speechStage}));
+  assert.deepEqual(readKeptBaby(storage, id).save, copy);
+  // A room with no dictionary still needs to recognize a changed save.
+  assert.match(speechPage(save, id, storage, {voice: false}).status(), /is kept in this browser/);
+  const later = speechPage(save, id, storage, {confirm: text => text.includes("word strengths"), reload() {}});
+  later.learn([{...learned[0], strength: 80}]);
+  const chooser = later.nodes["babyz-restore-file"];
+  chooser.files = downloads;
+  await chooser.change();
+  const data = speechPage(save, id, storage).nodes["babyz-storage"].dataset;
+  assert.deepEqual(JSON.parse(data.wordStrengths), scores);
+  assert.equal(data.development, "0,1,0,0");
+});
+
+test("a word update must match a saved token and the page dictionary before either score changes", async () => {
+  const save = speechSave(), id = await sha256(save), storage = memoryStorage();
+  const page = speechPage(save, id, storage, {confirm: () => true, reload() {}});
+  const before = readKeptBaby(storage, id).save;
+  for (const change of [{id: 10, phonemes: [5]}, {id: 17}, {phonemes: [3]}, {phonemes: [5, 3]},
+                        {strength: -1}, {strength: 101}, {strength: 1.5}]) {
+    page.learn([learned[1], {...learned[0], ...change}]);
+    assert.deepEqual(readKeptBaby(storage, id).save, before);
+  }
+  const chooser = page.nodes["babyz-restore-file"];
+  for (const [index, value] of [[0, 1], [1, 16], [2, 101], [3, 1], [4, 4]]) {
+    const copy = speechSave(words.with(index, value));
+    chooser.files = [{name: readBabySaveParts(save).name + ".baby", size: copy.length, arrayBuffer: () => copy.buffer}];
+    await chooser.change();
+    assert.match(page.status(), /other edits|strength/);
+    assert.deepEqual(readKeptBaby(storage, id).save, before);
+  }
+});
+
+test("duplicate phonemes use the last matching dictionary id and only the first saved strength", async () => {
+  const duplicates = [2, 17, 40, 2, 3, 5, 18, 65, 2, 3, 5];
+  const save = speechSave(duplicates), id = await sha256(save), storage = memoryStorage();
+  const talk = [[8, [3, 5]], [7, [3, 5]]];
+  const page = speechPage(save, id, storage, {length: duplicates.length, talk});
+  assert.deepEqual(JSON.parse(page.nodes["babyz-storage"].dataset.wordStrengths), [[7, [3, 5], 40]]);
+  page.learn([learned[0]]);
+  page.learn([{...learned[0], id: 8, strength: 80}]);
+  assert.deepEqual(readKeptBaby(storage, id).save, speechSave(duplicates.with(2, 60), {visits: 10}));
+});
+
+test("malformed original word lists stay intact while the baby can still gain a stage", async () => {
+  for (const [index, value] of [[0, 2], [0, -1], [1, -1], [2, 101], [3, 0], [3, -1], [5, 22], [5, -1]]) {
+    const invalid = words.with(index, value), save = speechSave(invalid), id = await sha256(save);
+    const storage = memoryStorage(), page = speechPage(save, id, storage);
+    page.learn(learned);
+    page.develop(speechStage);
+    const data = page.nodes["babyz-storage"].dataset;
+    assert.equal(data.wordStrengths, undefined);
+    assert.equal(data.wordStrengthChanges, undefined);
+    assert.deepEqual(readKeptBaby(storage, id).save, speechSave(invalid, {visits: 10, development: speechStage}));
+  }
+});
+
+test("a code adoption or empty native list keeps word changes in this baby's browser backup", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const save = speechSave([0]), id = await sha256(save), other = await sha256(authoredBaby({role: "other"}));
+  for (const adopted of [false, true]) {
+    const storage = memoryStorage(), restored = memoryStorage();
+    const load = store => adopted ? bound(withSpeech(adoptionPage(id)), store) : speechPage(save, id, store, {length: 1});
+    const page = load(storage), stale = load(storage);
+    page.learn(learned);
+    stale.learn([{...learned[0], strength: 80}]);
+    assert.match(stale.status(), /Another tab/);
+    assert.equal(bound(withSpeech(adoptionPage(other)), storage).nodes["babyz-storage"].dataset.wordStrengthChanges, undefined);
+    page.develop(speechStage);
+    const {file} = await exportBabyzBackup({storage});
+    await restoreBabyzBackup({file, storage: restored});
+    const data = load(restored).nodes["babyz-storage"].dataset;
+    assert.equal(data.wordStrengths, undefined);
+    assert.deepEqual(JSON.parse(data.wordStrengthChanges), scores);
+    assert.equal(data.development, "0,1,0,0");
+    if (!adopted) assert.deepEqual(readKeptBaby(storage, id).save, speechSave([0], {visits: 10, development: speechStage}));
+  }
 });
 
 test("a downloaded baby restores the file's stages and counters over a later visit", async () => {

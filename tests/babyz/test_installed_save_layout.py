@@ -60,6 +60,28 @@ class InstalledSaveLayoutTests(unittest.TestCase):
                 with self.subTest(address=hex(at)):
                     self.assertEqual(self.read(at, 5), b"\xe8" + struct.pack("<i", target - (at + 5)))
 
+    def test_word_memory_keeps_an_index_strength_and_counted_phonemes_in_each_direction(self):
+        for at, expected in (
+            # PetzInfo calls both stream methods on the memory at +0x9543c.
+            (0x60139a, "81c13c540900"), (0x601d1a, "81c13c540900"),
+            # Write token +4 and +0x14, then the count at +0xc and the four-byte entries at +8.
+            (0x59982e, "8d440204508b4d08ff1508836c00"), (0x599849, "8d4c0814518b4d08ff1508836c00"),
+            (0x599862, "8b54110c"), (0x5998a5, "8b4c08088b55f08d0491"),
+            # StreamIn stores the same two values and reads the vector length and entries.
+            (0x5999b8, "8d541104528b4d08ff1504836c00"), (0x5999d3, "8d440214508b4d08ff1504836c00"),
+            (0x5999e1, "6a048d4df4518b4d08ff1504836c00"), (0x599ae3, "8b4c08088b55f08d0491"),
+            # GetStrength and SetStrength match +4 and access +0x14. The setter clamps to 0 through 100.
+            (0x599738, "3b5408047511"), (0x599749, "8b440214"),
+            (0x599762, "837d0c007d07c7450c00000000837d0c647e07c7450c64000000"),
+            (0x5997ad, "3b5408047514"), (0x5997be, "8b4d0c894c0214eb02"),
+            # InitBabyTalkWordMemory matches the length and every phoneme before remapping the id.
+            # Only an initially empty list gets the default tokens.
+            (0x44db2d, "3b45dc0f85cf000000"), (0x44dba2, "3b0cb27404c645d800"),
+            (0x44dbfd, "8b54100489540e04"), (0x44dc19, "8b45ec25ff00000085c00f8405030000"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)
+
     def test_header_and_record_boundaries(self):
         for at, expected in (
             # LoadInfo's prefix and four serialized extension fields.
