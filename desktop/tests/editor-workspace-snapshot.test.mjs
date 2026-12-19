@@ -7,11 +7,11 @@ import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {createWorkspace} from '../src/editor-workspace.js';
 
-function editor(){
+function editor(recycle){
  const events=[];
  const workspace=createWorkspace({
   templates:{palette:async()=>new Uint8Array(1024)},application:()=>null,pen:{clear(){}},trial:{stop(){}},
-  change:(event,id)=>events.push([event,id])
+  recycle,change:(event,id)=>events.push([event,id])
  });
  const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
  return {workspace,events,call};
@@ -56,6 +56,55 @@ test('a player save keeps only the selected revision with its voice and palette 
  assert.deepEqual(workspace.get(id).bytes,copy);
  await assert.rejects(call('snapshot',{assetId:id}),/Unknown tool/);
  await assert.rejects(call('restore',saved),/Unknown tool/);
+});
+
+test('discard keeps a private copy with its links and recovery adds just those files without changing the target',async()=>{
+ let row,copy;
+ const {workspace,call,events}=editor(async(entry,snapshot)=>{row=entry;copy=snapshot;});
+ const id=await workspace.restore(await petSnapshot()),pet=workspace.get(id);
+ const remaining=await call('discard_draft',{assetId:id});
+ assert.deepEqual(remaining.map(item=>item.kind),['sound','palette']);
+ assert.throws(()=>workspace.get(id),/existing/);
+ assert.deepEqual(row,{kind:'pet',name:pet.name,size:copy.assets.reduce((n,item)=>n+item.bytes.length,0)});
+ assert.notEqual(copy.assets.at(-1).bytes.buffer,pet.bytes.buffer);
+ workspace.setTarget('petz4');
+ events.length=0;
+ const restored=await workspace.recover(copy);
+ const [, ,voice,palette,opened]=workspace.list();
+ assert.deepEqual(events,[voice,palette,opened].map(item=>['added',item.assetId]));
+ assert.equal(restored,opened.assetId);
+ assert.deepEqual(workspace.get(restored).bytes,pet.bytes);
+ assert.equal(workspace.get(restored).soundDraft,voice.assetId);
+ assert.equal(workspace.get(restored).paletteDraft,palette.assetId);
+ assert.equal((await call('editor_target')).target,'petz4');
+ await assert.rejects(call('recover',copy),/Unknown tool/);
+});
+
+test('a failed bin write keeps the draft active and prevents duplicate discards and new dependencies while pending',async()=>{
+ let reject;
+ const {workspace,call}=editor(()=>new Promise((_,fail)=>{reject=fail;}));
+ const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ const {assetId:paletteId}=await call('create_palette',{name:'Lagoon',changes:[{index:7,color:'#123456'}]});
+ const before=workspace.list(),moving=workspace.drop(paletteId);
+ assert.throws(()=>workspace.drop(paletteId),/already moving/);
+ await assert.rejects(call('pet_set_traits',{assetId,paletteId}),/moving to the Recycle Bin/);
+ reject(Error('Storage full'));
+ await assert.rejects(moving,/Storage full/);
+ assert.deepEqual(workspace.list(),before);
+ const edited=await call('pet_set_traits',{assetId,paletteId});
+ assert.equal(workspace.get(edited.assetId).paletteDraft,paletteId);
+});
+
+test('recovery checks the combined draft limit and rejects concurrent changes before publishing',async()=>{
+ const saved=await petSnapshot(),{workspace,call}=editor();
+ const {assetId}=await call(...texture);
+ const interrupted=workspace.recover(saved);
+ workspace.drop(assetId);
+ await assert.rejects(interrupted,/editor changed/);
+ for(let i=0;i<30;i++)await call(...texture);
+ const before=workspace.list();
+ await assert.rejects(workspace.recover(saved),/storage is full/);
+ assert.deepEqual(workspace.list(),before);
 });
 
 test('invalid saved drafts publish no files or changes to the selected game',async()=>{

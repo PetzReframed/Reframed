@@ -9,7 +9,7 @@
 // - read: a pet's file as the folder holds it now, which is the game's last save of the pet.
 // - neglect: match the selected file, GUID and roster ID again before the game's runaway check.
 // - restore: use the saved filename from Returned Petz or RunAway Petz to bring the pet back to the Case.
-// - remove: the pet leaves the game for good, exactly as Cheat Options' Delete pet... did before it moved here
+// - remove: File Manager keeps the last save in the Recycle Bin before removing the pet from play
 //   (browser-cheat-neglect.js remove: put away if out, then the Petz Profile's Return with the file deleted,
 //   native-pet-removal.js). A file that is not one of this game's pets is refused (pet-not-loaded).
 // A file is named by its name in the folder, which is looked up in the folder's own list and never used as a path.
@@ -152,5 +152,9 @@ export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persiste
   await cheatPets.rescan();
   return{ok:true,ready:list().some(row=>row.file.toLowerCase()===name.toLowerCase()&&row.id!==null)};
  }
- return Object.freeze({list,read,remove,neglect,restore,switchPets,import5});
+ async function restoreReturned({file,bytes}){
+  try{return await persistence.restoreReturned(file,bytes)?{ok:true}:{ok:false,code:'pet-exists'};}
+  catch{return{ok:false,code:'pet-store'};}
+ }
+ return Object.freeze({list,read,remove,neglect,restore,restoreReturned,switchPets,import5});
 }

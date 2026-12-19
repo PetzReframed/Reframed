@@ -284,6 +284,32 @@ test('Returned Petz deletes only the selected saved copy, even with an identical
  assert.equal((await backup()).pets,1);
  assert.deepEqual((await store.loadFiles()).map(row=>row.path),[ADOPTED+'\\'+file]);
 });
+test('recycling a returned copy preserves its numbered filename and never overwrites an existing pet',async()=>{
+ const returned='C:\\Petz\\Returned Petz',file=FIRST+'2.pet',bytes=buildPet(),other=buildPet({guid:2});
+ const filesystem=createBrowserRuntimeFilesystem({directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz',files:[{path:ADOPTED+'\\'+file,bytes:other}]});
+ let writes=0,saved,removed;
+ const store={loadFiles:async()=>[],restoreFiles:async([entry])=>{
+  saved=entry;
+  return {imported:writes++===0?0:1};
+ },remove:async request=>{removed=request;return true;}};
+ const persistence=await createBrowserNativePetPersistence({store,filesystem});
+ const pets=createBrowserLocalFilesPets({world:{},filesystem,persistence,cheatPets:{remove:()=>assert.fail(),owned:()=>[]}});
+ const restore=(name=file,data=bytes)=>pets.restoreReturned({file:name,bytes:data});
+ assert.equal((await restore('..\\'+file)).code,'pet-store');
+ assert.equal((await restore(file,bytes.slice(0,20))).code,'pet-store');
+ assert.equal(writes,0);
+ assert.equal((await restore()).code,'pet-exists','another tab already filled the slot');
+ assert.equal(pets.read({file,returned:true}).code,'missing');
+ assert.deepEqual(await restore(),{ok:true});
+ assert.equal(saved.key,'returned petz/'+file.toLowerCase());
+ assert.equal(saved.directory,'Returned Petz');
+ assert.deepEqual(pets.read({file,returned:true}).bytes,bytes);
+ assert.deepEqual(pets.read({file}).bytes,other);
+ assert.equal((await restore(file.toUpperCase(),other)).code,'pet-exists');
+ assert.equal(writes,2);
+ assert.equal((await pets.remove({file,returned:true})).ok,true);
+ assert.deepEqual(removed,{path:returned+'\\'+file,expectedId:saved.id});
+});
 test('Local Files lists only each mounted pet header and downloads the complete independent file',()=>{
  const entries=[SECOND,FIRST].map((name,i)=>{
   const bytes=new Uint8Array(0x330+1024*(i+1));

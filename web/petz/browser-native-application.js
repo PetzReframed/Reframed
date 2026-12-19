@@ -783,7 +783,7 @@ function localFilePets(action,request){
    return afterAutosave(()=>{if(answer&&localPetAnswer===answer)localPetAnswer=null;return{ok:true,imported:Math.max(0,(world.global66aa04|0)-before)};});
   });
  }
- if(!['list','read','remove','neglect','restore','switchPets','import5'].includes(action))return Promise.resolve({ok:false,code:'other'});
+ if(!['list','read','remove','neglect','restore','restoreReturned','switchPets','import5'].includes(action))return Promise.resolve({ok:false,code:'other'});
  localPetsOwner??=import('./browser-local-files-pets.js').then(m=>m.createBrowserLocalFilesPets({world,filesystem:fs,cheatPets,persistence}));
  if(action==='read'||action==='list')return localPetsOwner.then(owner=>owner[action](request));
  return localPetsOwner.then(owner=>afterAutosave(()=>state!=='initialized'||closingOperation!==null||saveBoundary.saving||debugBusy()||!cheatDrive||world.getShlGlobals()?.field550?{ok:false,code:'busy'}:debugPause.run(()=>saveBoundary.run(()=>runBrowserCheatOperation(()=>owner[action](request),{stackDiagnostics:()=>heap.stackDiagnostics(),onFailure:applicationFailure})))));

@@ -1,4 +1,6 @@
 import {classicDialogSheet} from '../../web/shared/browser-classic-dialog-style.js';
+import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
 import {editorDrafts} from './editor-drafts.js';
 import {createTrial,PEN_SIZE} from './editor-trial.js';
 import {penColorButton} from './editor-pen-color.js';
@@ -254,16 +256,22 @@ function openEditor(env,templates,installer,library,snapshot){
  files.classList.add('file-actions');
  files.setAttribute('role','group');
  files.setAttribute('aria-label','Draft actions');
+ const {t}=createBrowserI18n(),bin=createRecycleBin('drafts');
+ const draftHint='Select a draft or open a file to preview it.';
  const list=editorDrafts(sidebar,count,()=>{
   select(true,true);
-  if(!list.value)report('Select a draft or open a file to preview it.');
+  if(!list.value)report(list.folder==='recycle'?'Choose Restore to return a draft to the workspace.':draftHint);
+ },()=>{
+  controls(!end.hidden);
+  if(list.folder!=='recycle')report(draftHint);
  });
+ const refreshBin=()=>bin.list().then(list.setRecycled).catch(fail);
  const layout=new ResizeObserver(list.resize);
  layout.observe(list.element);
  layout.observe(host);
  const choose=element(files,'input');
  choose.type='file';choose.hidden=true;
- button(files,'Open File…',()=>{
+ const openFile=button(files,'Open File…',()=>{
   choose.accept=workspace.accept;
   choose.click();
  });
@@ -281,7 +289,26 @@ function openEditor(env,templates,installer,library,snapshot){
    await saveCopy(snapshot);
   }finally{saveDraft.disabled=!list.value||!canSave(workspace.get(list.value));}
  });
- const discard=button(files,'Discard',()=>workspace.drop(list.value));
+ let changingDraft=false;
+ const discard=button(files,'Discard',async()=>{
+  changingDraft=discard.disabled=true;
+  try{await workspace.drop(list.value);}
+  finally{changingDraft=false;controls(!end.hidden);}
+ });
+ const restore=button(files,t('localFiles.action.restore'),async()=>{
+  changingDraft=restore.disabled=true;
+  try{
+   const id=await bin.restore(list.recycled,async snapshot=>{
+    const id=await workspace.recover(snapshot);
+    if(closing)throw Error('The editor closed before the draft was restored.');
+    return id;
+   });
+   if(list.value!==id){list.select(id);select(true);}
+   list.focus();
+   report('Restored '+workspace.get(id).name+'.');
+  }finally{changingDraft=false;controls(!end.hidden);await refreshBin();}
+ });
+ restore.style.gridColumn='1 / -1';
  const scene=element(body,'section');
  const penTitle=bar(scene);
  penTitle.classList.add('pen-title');
@@ -436,7 +463,11 @@ function openEditor(env,templates,installer,library,snapshot){
   showZoom();
   background.disabled=live;
   saveDraft.disabled=!canSave(asset);
-  discard.disabled=!asset;
+  const recycling=list.folder==='recycle';
+  openFile.hidden=saveDraft.hidden=discard.hidden=recycling;
+  restore.hidden=!recycling;
+  restore.disabled=changingDraft||!list.recycled;
+  discard.disabled=changingDraft||!asset;
   save.disabled=live||saveDraft.disabled||!!asset.previewOnly;
   keep.disabled=save.disabled||asset.petz4===true||asset.kind==='wallpaper';
  }
@@ -556,13 +587,16 @@ function openEditor(env,templates,installer,library,snapshot){
  }
  helpArea.addEventListener('click',afterHelp);
  let credentials,playing,audioURL;
- const workspace=createWorkspace({templates,pen,trial,saveDraft:saveCopy,application:env.application,change(event,id){
+ const workspace=createWorkspace({templates,pen,trial,saveDraft:saveCopy,application:env.application,async recycle(meta,snapshot){
+  await bin.add(meta,snapshot);
+  await refreshBin();
+ },change(event,id){
   showZoom();
   if(event==='added')list.add(workspace.get(id));
   if(event==='removed'){
    const selected=list.value===id;
    list.remove(id);
-   if(selected){select(true);report('Draft discarded.');}
+   if(selected){select(true);report('Moved to '+t('localFiles.folder.recycle')+'. '+t('localFiles.note.recycle'));}
    return;
   }
   const changed=list.value!==id;
@@ -576,6 +610,8 @@ function openEditor(env,templates,installer,library,snapshot){
  }});
  workspace.setTarget(target.value);
  list.setTarget(target.value);
+ const unwatch=bin.watch(refreshBin);
+ void refreshBin();
  target.onchange=()=>{
   workspace.setTarget(target.value);
   list.setTarget(target.value);
@@ -742,6 +778,7 @@ function openEditor(env,templates,installer,library,snapshot){
  };
  const dispose=()=>{
   win.onclose=null;
+  unwatch();
   closeHelp();
   penFrame(null);
   if(gameMenu)gameMenu.inert=wasInert;
@@ -793,7 +830,7 @@ globalThis.__REFRAMED_ASSET_WORKBENCH__=async env=>{
  const library=editorLibrary(env,installer,templates);
  let win;
  return {
-  list:library.list,remove:library.remove,
+  list:library.list,remove:library.remove,read:library.read,save:library.save,
   async open(entry){
    const snapshot=entry?await library.read(entry):null;
    if(entry&&win?.open)throw Error('Close the open editor before starting another trial.');

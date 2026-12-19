@@ -7,6 +7,14 @@ kept in this browser. Petz, Oddballz and Babyz share the window. This page descr
 the game. Petz 5's File > Import From, which the port runs from that window, has
 [a page of its own](../petz/interface/import-from.md).
 
+In Petz, choose **Recycle Bin** to see files deleted in File Manager. Select a file and
+choose **Restore**, double-click it or press Enter. Each file expires 72 hours after
+deletion. When the game is closed, cleanup resumes at the next start. The
+[Recycle Bin](../../web/petz/browser-recycle-bin.js) keeps deleted files locally,
+outside the active folders and backups. It keeps both versions when a newer
+file prevents a restore. Rename the newer file or move it out of the way first.
+A downloaded voice engine is a cache and is still removed immediately.
+
 On a narrow screen each row puts the filename and size above its type and status.
 Tap **Folders** to change categories or **Upload** to add files. **File Actions**
 opens the remaining commands and export settings. Tap a folder in the path
@@ -490,18 +498,16 @@ back into the main **Petz** folder and the Case with neglect reset. If the
 same pet is already in Petz, including in a disabled folder, the copy stays
 where it is.
 
-Both folders allow downloads. Only **Returned** allows permanent deletion.
-Check the filename and confirm **Delete**.
+Both folders allow downloads. Only **Returned** allows deletion.
+Confirm **Delete** to move the returned copy to the Recycle Bin.
 A pet in **Petz** with the same name stays in the game. Future backups
 omit the deleted copy. Existing backup archives keep their contents.
 
 *Download and Delete.* **Download** (or Enter) gives the pet's saved file, as the
-game last saved it. **Delete** (or the Delete key) removes the pet for good, after
-a question in the window: "Delete <name> for good? <name> leaves the game and its
-saved file is deleted from this browser: it does not go to RunAway Petz or Returned
-Petz, so it cannot come back. A pet that is out is put away first. This cannot be
-undone." A pet that is out is put away as the game puts pets away (Pet `+6c(1)`,
-then the scene changes save it); the pet is then removed as the Petz Profile's
+game last saved it. **Delete** (or the Delete key) asks for confirmation and
+keeps the pet's last saved file in the Recycle Bin for three days. A pet that
+is out is put away as the game puts pets away (Pet `+6c(1)`, then the scene
+changes save it). The pet is then removed as the Petz Profile's
 **Return** removes a pet (`40def0`): its roster rows are erased and the Case is
 re-indexed (`4e4ff0`), but its file is deleted instead of moved to Returned Petz.
 It is gone from the room, the Case's slots, the roster and the saved pets.

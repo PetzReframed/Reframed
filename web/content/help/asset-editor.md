@@ -56,6 +56,8 @@ The app can set a toy or garment’s game traits, including color, material and 
 
 Click **Save Draft** to keep the selected version with its linked files. In **File → File Manager**, open the matching category and then **Editor**. Open **Breeds** to choose **Catz**, **Dogz**, **Pigz** or **Bunnyz**. Each has its own **Editor** folder. Look for garments in **Clothes → Editor** and Petz 4 Playpen wallpapers in **Wallpapers → Editor**. Double-click a saved draft or an installed item to open a copy. Choose **All Drafts** to see its linked files. MCP stays off until you start it.
 
+Use **Drafts → Recycle Bin** to restore a discarded working copy with its linked files. If you deleted a saved draft in File Manager, restore it from **File Manager → Recycle Bin**. Each item stays in its bin for 3 days.
+
 ## Export or install
 
 - **Export** saves a copy for your chosen game. Choose **Include files** to pack linked files in a ZIP.

@@ -81,7 +81,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
  const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null;
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const megabytes=n=>(Math.max(0,n)/MiB).toFixed(1),size=n=>localFilesSize(t,n);
- function close(){const p=active;if(!p)return true;active=null;p.stopPreview?.();try{p.store?.close();}catch{}p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();return true;}
+ function close(){const p=active;if(!p)return true;active=null;p.stopWatching?.();p.stopPreview?.();try{p.store?.close();}catch{}p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();return true;}
  // place: what a Reload game left, to open the window as it was; null for a plain open.
  async function open(place=null){
   close();tree?.reload();const back=reopened(place);
@@ -109,7 +109,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const linked=()=>{const link=links.get(p.subfolder);return link?.to===p.folder?link:null;};
   const parentFolder=()=>linked()?.from??p.folder;
   const base=id=>children.has(id)||id==='base'||id.startsWith('base/')||id.startsWith('pack/')||links.has(id);
-  const fixed=entry=>entry.directory?base(entry.directory):original(entry)||Boolean(entry.inside);
+  const fixed=entry=>entry.directory?base(entry.directory):entry.fixed||original(entry)||Boolean(entry.inside);
   // Game hooks expect a single chosen file. Keep that contract separate from
   // the range anchor and the keyboard cursor, which can be on an unselected row.
   let group=null,anchor=null,cursor=null,visibleRows=[];

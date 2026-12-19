@@ -69,6 +69,23 @@ test('Open File can preview custom Petz 4 filmstrips without trusting the module
  assert.equal(workspace.list().length,0);
 });
 
+test('a discarded custom filmstrip returns to the workspace as a read-only preview',async()=>{
+ let saved;
+ const workspace=createWorkspace({templates:{},pen:{clear(){}},change(){},recycle:async(_,copy)=>{saved=copy;}});
+ for(const kind of ['toy','clothes']){
+  workspace.setTarget('petz4');
+  const {name,bytes}=fixture(kind);
+  const {assetId}=await workspace.openFile(name,bytes);
+  workspace.setTarget('reframed');
+  await workspace.drop(assetId);
+  const id=await workspace.recover(saved);
+  assert.equal(workspace.get(id).previewOnly,true);
+  assert.deepEqual(workspace.get(id).bytes,bytes);
+  assert.throws(()=>workspace.snapshot(id),/preview only/);
+  await assert.rejects(workspace.exportFile(id),/preview only/);
+ }
+});
+
 test('filmstrip inspection preserves blank frames and exposes top-down indices and shared pixels',()=>{
  const asset=fixture();
  assert.deepEqual(inspectFilmstrip(asset,{}).resources,[{resource:'1',maxWidth:3,maxHeight:2,frames:4}]);

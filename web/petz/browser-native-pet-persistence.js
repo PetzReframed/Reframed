@@ -1,4 +1,5 @@
 import {nativeStorageName} from '../shared/browser-storage-filename.js';
+import {browserReturnedPetEntry} from './browser-native-pet-storage.js';
 import {nativeUnixTime} from '../shared/browser-system-time.js';
 // Drives native 4d9d20 yielded writes across the durable browser boundary.
 // Files become visible to the native scanner only after the head transaction.
@@ -117,5 +118,17 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   remember(pathKey(nativeStorageName(file.path)),file);
   filesystem.mountFile({path:file.path,stat:file.stat,bytes});
  }
- return{save,importPet,hostServices:{nativePetRenameAtomic:typeof store.rename==='function',moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
+ // Keep the restored copy separate from the roster, including when an
+ // adopted pet has the same filename. A different tab may have filled the slot.
+ async function restoreReturned(name,bytes){
+  const seconds=nativeUnixTime(now()),file=await browserReturnedPetEntry(name,bytes.slice(),{ctime:seconds,mtime:seconds});
+  const folder=file.path.slice(0,file.path.lastIndexOf('\\'));
+  if(filesystem.fileExists(file.path)||filesystem.directoryExists(file.path))return false;
+  if(!filesystem.directoryExists(folder)&&!filesystem.createDirectory(folder))throw Error('Native pet restore requires its saved directory.');
+  if((await store.restoreFiles([file])).imported!==1)return false;
+  remember(pathKey(file.path),file);
+  filesystem.mountFile(file);
+  return true;
+ }
+ return{save,importPet,restoreReturned,hostServices:{nativePetRenameAtomic:typeof store.rename==='function',moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
 }

@@ -266,6 +266,11 @@ async def check_imported_items(page, manager, workers, errors, out):
         await manager.get_by_role('button', name='Delete', exact=True).last.click()
         await row.wait_for(state='detached')
     assert await catalog(worker) == []
+    await manager.locator('[data-local-files-folder=recycle]').click()
+    for _, _, name, _ in items:
+        await manager.locator('[data-local-files-row]').filter(has_text=name).wait_for()
+    if out:
+        await page.screenshot(path=out / 'file-recycle-bin.png')
     await manager.get_by_role('button', name='Close', exact=True).click()
     await manager.wait_for(state='detached')
 
@@ -848,6 +853,17 @@ async def check(page, origin, bundle_path, out):
     await call('pen_end')
     assert await primary.evaluate(ROOM) == empty
     await call('discard_draft', assetId=edited['assetId'])
+    await dialog.locator('[data-local-files-folder=recycle]').click()
+    discarded = dialog.locator('[data-recycle-id]')
+    await discarded.click()
+    restore = dialog.get_by_role('button', name='Restore', exact=True)
+    if out:
+        await page.screenshot(path=out / 'draft-recycle-bin.png')
+    await restore.click()
+    await dialog.get_by_role('status').filter(has_text='Restored ').wait_for()
+    await discarded.wait_for(state='detached')
+    await dialog.get_by_role('button', name='Discard', exact=True).click()
+    await dialog.get_by_role('status').filter(has_text='Moved to Recycle Bin').wait_for()
     packet = next(t['id'] for t in toys if t['name'] == 'Daisy Seeds.toy' and t['liveTrial'])
     await check_planting(page, primary, client, call, draft, packet, out)
     assert await primary.evaluate(ROOM) == empty
