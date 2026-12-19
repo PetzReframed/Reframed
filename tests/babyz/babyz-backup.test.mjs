@@ -4,7 +4,7 @@
 // tests/babyz/check_browser_authored_nursery.py --storage-only (babyz/storage.md).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {BABYZ_BACKUP_FORMAT, exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
+import {BABYZ_BACKUP_FORMAT, BABYZ_BACKUP_LIMITS, exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
 import {babyzBabyKey, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {restoreOddballzBackup} from "../../web/oddballz/backup.js";
 import {oddballzSettingsBackupStore, resetOddballzStorage} from "../../web/oddballz/storage.js";
@@ -173,6 +173,16 @@ test("a write the browser refuses puts the previous names back", async () => {
   };
   await assert.rejects(restoreBabyzBackup({file: made.file, storage: target}), {name: "QuotaExceededError"});
   assert.deepEqual([...target.values], before);
+});
+
+test("Back Up stops before offering a ZIP with a baby too large for Restore", async () => {
+  const storage = memoryStorage();
+  const save = authoredBaby({bodyEnd: BABYZ_BACKUP_LIMITS.babyBytes});
+  const id = await sha256(save);
+  keepBaby(storage, id, {room: "Nursery", save});
+  const before = storage.getItem(babyzBabyKey(id));
+  await assert.rejects(exportBabyzBackup({storage}), /baby.*1 MiB/i);
+  assert.equal(storage.getItem(babyzBabyKey(id)), before);
 });
 
 test("Back Up says when there is nothing to keep and leaves out a kept baby it cannot read", async () => {

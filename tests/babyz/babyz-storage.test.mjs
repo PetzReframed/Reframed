@@ -376,6 +376,28 @@ test("an older backup of the rooms leaves an unlisted adoption and its belonging
   assert.deepEqual(babyzEntries(storage), before);
 });
 
+test("restoring a code adoption keeps another baby's native save, clothes and learned words together", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const source = memoryStorage([["babyz:area", "Kitchen"]]), storage = memoryStorage();
+  const adoption = await sha256(authoredBaby({role: "other"}));
+  bound(adoptionPage(adoption), source).feed({fullness: 73});
+  const {file} = await exportBabyzBackup({storage: source});
+
+  const save = speechSave([0]), id = await sha256(save);
+  const page = speechPage(save, id, storage, {length: 1});
+  page.clothes({worn: ["Shirt"], diaper: "White Diaper", socks: ""});
+  page.learn(learned);
+  const before = babyzEntries(storage);
+  assert.ok(storage.getItem(babyzClothesKey(id)));
+  storage.setItem("babyz:area", "Nursery");
+  await restoreBabyzBackup({file, storage});
+  for (const [key, value] of before) assert.equal(storage.getItem(key), value, key);
+  assert.equal(storage.getItem("babyz:area"), "Kitchen");
+  assert.equal(bound(adoptionPage(adoption), storage).nodes["baby-care"].dataset.fullness, "73");
+  const next = speechPage(save, id, storage, {length: 1});
+  assert.deepEqual(JSON.parse(next.nodes["babyz-storage"].dataset.wordStrengthChanges), scores);
+});
+
 test("a stale adoption cannot overwrite a newer meal, and a damaged record stays untouched", async () => {
   const id = await sha256(authoredBaby()), storage = memoryStorage();
   const first = bound(adoptionPage(id), storage), other = bound(adoptionPage(id), storage);

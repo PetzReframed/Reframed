@@ -24,7 +24,7 @@ import {backupArchiveFilename, createBackupArchiveWriter} from "../shared/browse
 import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExactKeys as exactKeys, backupSettingsBytes,
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {ADOPTION_PREFIX, BABYZ_ROOMS, babyRecord, babyzBabyKey, babyzBabySettingsKeys,
+import {ADOPTION_PREFIX, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
   babyzRoomStateKey, babyzStorageKey, keptBabies, readAdoption} from "./storage.mjs";
 
 export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
@@ -69,6 +69,9 @@ export async function exportBabyzBackup({storage, photos = null}) {
   const settings = createBackupSettingsStore(storage, babyzRoomStateKey).loadEntries();
   for (const [key, value] of settings) {
     if (key.startsWith(ADOPTION_PREFIX)) readAdoption(key, value);
+  }
+  if (babies.some(baby => baby.save.length > BABYZ_BACKUP_LIMITS.babyBytes)) {
+    throw new Error("Back Up stopped because a saved baby exceeds the 1 MiB limit for Restore.");
   }
   const photoFiles = await keptPhotos(photos);
   if (!babies.length && !settings.length && !photoFiles.length) throw new Error("This browser keeps nothing of Babyz to back up.");
@@ -186,16 +189,25 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
   function replaceRecords() {
     if (!records.length) return;
     const current = store.loadEntries();
-    // A backup of another house (including older backups of rooms alone) has no
-    // record for this adoption. Keep its care and belongings together.
     const next = new Map(records);
+    // Care that has no place in the native save lives among the settings. Keep
+    // it with any baby left in place by a restore of another house.
+    function keepSettings(id) {
+      for (const name of babyzBabySettingsKeys(id)) {
+        const kept = storage.getItem(name);
+        if (kept === null) next.delete(name);
+        else next.set(name, kept);
+      }
+    }
     for (const [key, value] of current) {
       if (!key.startsWith(ADOPTION_PREFIX) || next.has(key)) continue;
       next.set(key, value);
-      const id = key.slice(ADOPTION_PREFIX.length);
-      for (const name of babyzBabySettingsKeys(id)) {
-        const kept = storage.getItem(name);
-        if (kept !== null) next.set(name, kept);
+      keepSettings(key.slice(ADOPTION_PREFIX.length));
+    }
+    if (withSettings && !withBabies) {
+      for (let i = 0; i < storage.length; i++) {
+        const id = babyzBabyId(storage.key(i));
+        if (id !== null) keepSettings(id);
       }
     }
     store.restoreEntries(next);
