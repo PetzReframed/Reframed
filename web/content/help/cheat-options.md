@@ -24,9 +24,10 @@ Note: Neglect... makes a Petz run away, just as a neglected Petz does. It asks y
 
 ## Toyz and Play Scenes
 
-On the Toys tab, Unlock supported toys puts every toy the game supports in your Carrying Case. On the Rooms tab you can:
+On the Toys tab, Unlock supported toys puts every toy the game supports in your Carrying Case.
 
-- Unlock travel rooms, so that the Go To button takes you to every Play Scene the game supports.
-- Change the weather and the time of day of the Play Scene you are in. Natural weather gives the weather back to the game, and Default the time of day to General Options.
-- Call a Host to visit now, or send a visiting Host away. Hosts Options chooses which Hosts visit.
-- Bring one of the Play Scene's own items now, just as the Play Scene would bring it by itself.
+Use Go To for travel rooms. Choose weather and time of day in the Scene menu.
+
+On the Rooms tab, use **Hosts** to call a Host or send a visitor home. Hosts Options controls which Hosts can visit.
+
+Use **Room Items** to bring in one of the current Play Scene's own items.

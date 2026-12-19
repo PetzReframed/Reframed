@@ -542,7 +542,7 @@ Audio is processed in the browser and never stored or sent. The item is command
 Debug Options shares the same pause state. Resume uses the last playing speed, and choosing a playing speed while paused resumes at that speed. Saving and closing work at every speed. Real Time day-night, weather and other calendar-based events follow the real clock. Sounds keep their pitch and length. See [Game speed](../performance/presentation.md#game-speed) for timing details and [deployment settings](../../setup/deployment-settings.md) for control restrictions.
 
 **Cheat Options** separates actions into **Pets**, **Toys** and **Rooms** tabs.
-Rooms shows the current scene, room access, hosts and room items. For weather
+Rooms shows the current scene, hosts and room items. For weather
 and time of day, use [Scene settings](scene-menu.md#weather-and-lighting).
 See [room weather and lighting checks](../testing/cheats.md#room-weather-and-lighting).
 
@@ -702,9 +702,8 @@ buttons of the port's windows](help-and-profile.md#help-buttons-of-the-ports-win
 **Toys.** **Unlock supported toys** adds missing, implemented toy entries to
 the suitcase through its native catalog and persistence path. It neither
 spawns live toys nor enables unsupported modules. Mini-game prizes are
-ordinary toys, so this also unlocks every implemented prize. The panel
-reports the available travel rooms; all supported travel rooms are already
-available through Go To, so their unlock button is disabled.
+ordinary toys, so this also unlocks every implemented prize. Go To already
+lists all available travel rooms.
 
 **Pet.** These controls require an explicitly selected live adopted pet. Each
 one writes the field the original game uses for that state:

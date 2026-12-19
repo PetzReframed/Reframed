@@ -1465,7 +1465,7 @@ hides and never shows one of them.
 For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 
 Each Cheat Options action has its own key below `menu.options.cheat_options`:
-`unlock_toys`, `unlock_rooms`, `satisfy_needs`, `heal_pet`, `set_age`,
+`unlock_toys`, `satisfy_needs`, `heal_pet`, `set_age`,
 `grow_up`, `set_need`, `set_personality`, `spay`, `reverse_spay`,
 `award_certificate`, `revoke_certificate`, `set_mini_game`,
 `finish_pregnancy`, `speed_up_pregnancy`, `love`, `make_pregnant`,

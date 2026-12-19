@@ -53,7 +53,7 @@ test('Rooms leaves weather and time to Scene even after refreshing a supported r
 });
 
 test('Cheat Options separates pet, toy and room groups; pet values fill from the selected pet',async()=>{
- const f=fixture([row('a',maleCat.name,false),row('b',femaleCat.name,true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot Be Undone','Pets That Left','Pregnancy','Toy Case','Room Access','Hosts','Room Items']);
+ const f=fixture([row('a',maleCat.name,false),row('b',femaleCat.name,true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot Be Undone','Pets That Left','Pregnancy','Toy Case','Hosts','Room Items']);
  for(const label of ['Set Need','Set Trait','Spay / Neuter','Award Certificate','Set Results','Speed Up Pregnancy'])assert.equal(f.button(label).disabled,true,label);
  // The pair cheats left the window for Tools > Breed (browser-breed-panel.js).
  for(const label of ['Love','Make pregnant'])assert.equal(f.button(label),undefined,label);assert.equal(f.input('Partner'),undefined);assert.equal(f.input('Litter size'),undefined);
@@ -177,11 +177,11 @@ test('translated Cheat choices retain growth eligibility and exact payloads unde
 });
 
 test('translated Cheat status formats preserve service messages and escaped-looking values as literal text',async()=>{
- const messages={'cheats.inventoryCount':'{available}/{total} {label}','cheats.travelRooms':'Destinations','cheats.allRooms':' (complete)','cheats.ageWithStage':'Age {age}: {stage}','cheats.pregnancyProgress':'{elapsed}/{due} hours','cheats.needValue':'{need}={value}','cheats.detailsWithNeeds':'{details}; {needs}','cheats.unavailable':'Tools unavailable','cheats.refresh':'Read tools'};
+ const messages={'cheats.inventoryCount':'{available}/{total} {label}','cheats.ageWithStage':'Age {age}: {stage}','cheats.pregnancyProgress':'{elapsed}/{due} hours','cheats.needValue':'{need}={value}','cheats.detailsWithNeeds':'{details}; {needs}','cheats.unavailable':'Tools unavailable','cheats.refresh':'Read tools'};
  const f=fixture([row('a','<script>{age}</script>',true,{stage:'Adult {age}',pregnant:true,pregnancy:{elapsedSeconds:7200,dueSeconds:172800}})],{i18n:createBrowserI18n({messages})});
- const state={ready:true,pets:[row('a','<script>{age}</script>',true,{stage:'Adult {age}',pregnant:true,pregnancy:{elapsedSeconds:7200,dueSeconds:172800}})],inventory:{toys:{available:2,total:8},rooms:{available:3,total:3}}};f.cheats.snapshot=async()=>state;await f.api.open('cheat');f.choose('Pet','a');
+ const state={ready:true,pets:[row('a','<script>{age}</script>',true,{stage:'Adult {age}',pregnant:true,pregnancy:{elapsedSeconds:7200,dueSeconds:172800}})],inventory:{toys:{available:2,total:8}}};f.cheats.snapshot=async()=>state;await f.api.open('cheat');f.choose('Pet','a');
  const texts=()=>{const out=[];function visit(n){out.push(n.textContent);for(const c of n.children)visit(c);}visit(f.container);return out;};
- assert.ok(texts().includes('2/8 Toys'));assert.ok(texts().includes('3/3 Destinations (complete)'));assert.ok(texts().some(s=>s.includes('<script>{age}</script>')&&s.includes('Age 40: Adult {age}')&&s.includes('Energy=1')));assert.ok(texts().includes('2/48 hours'));
+ assert.ok(texts().includes('2/8 Toys'));assert.ok(texts().some(s=>s.includes('<script>{age}</script>')&&s.includes('Age 40: Adult {age}')&&s.includes('Energy=1')));assert.ok(texts().includes('2/48 hours'));
  state.message='native <message> {elapsed}';f.button('Read tools').fire('click');await settle();assert.ok(texts().includes(state.message));state.message='';state.ready=false;state.reason='';f.button('Read tools').fire('click');await settle();assert.ok(texts().includes('Tools unavailable'));state.reason='native reason {age}';f.button('Read tools').fire('click');await settle();assert.ok(texts().includes(state.reason));f.api.dispose();
 });
 

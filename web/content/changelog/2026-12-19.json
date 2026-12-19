@@ -11,6 +11,10 @@
     {
       "type": "fix",
       "message": "Goals and Affinity Goals now have the same height in Behavior Options, even when you resize the window."
+    },
+    {
+      "type": "fix",
+      "message": "Removed the unused Room Access section from Cheat Options. All travel rooms are already available through Go To."
     }
   ]
 }

@@ -9,8 +9,6 @@ import {createNativeOptionStorage} from '../../web/petz/native-option-storage.js
 import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
 import {createBrowserOptionFilePlatform} from '../../web/petz/browser-option-file-platform.js';
 import {createBrowserOptionCheckpoint} from '../../web/petz/browser-option-checkpoint.js';
-import {nativeOberonSceneReferences} from '../../web/petz/native-oberon-construction.js';
-import {registerNativeSceneAreaTables} from '../../web/petz/native-scene-area-tables.js';
 const ansi=s=>new TextEncoder().encode(s+'\0');
 const text=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const namespace='cheat-test';
@@ -42,17 +40,16 @@ test('repeat unlock is idempotent and does not allocate thumbnails or dirty dura
 test('unpublished paths, secondary actors, native non-Case flags and high IDs never become unlock candidates',()=>{const f=setup();f.rows[7].field202.fill(0);f.rows[7].field202.set(ansi('\\Resource\\Toyz\\Unpublished Candidate.toy'));assert.deepEqual(f.api.snapshot().toys,{available:7,total:8});f.api.apply({action:'unlock-toys'});assert.equal(f.actor.execution.field3dcc,8);});
 // The Hermit Crab has no Case picture and the Case refuses it (petz/world/bugs/original/case-takes-a-hermit-crab-and-crashes.md), so Unlock never lists it.
 test('the Hermit Crab is never an unlock candidate',()=>{const f=setup();f.rows[7].field202.fill(0);f.rows[7].field202.set(ansi('\\Resource\\Toyz\\Hermit Crab.toy'));assert.deepEqual(f.api.snapshot().toys,{available:7,total:8});f.api.apply({action:'unlock-toys'});assert.equal(f.actor.execution.field3dcc,8);assert.ok(!persisted(f).some(n=>n.endsWith('Hermit Crab.toy')));});
-test('rooms count only installed visible canonical travel Areas and do not change hidden flags or catalogs',()=>{const f=setup(),names=['Beach','Hidden room','Internal room','Absent room','Home room','Unknown class'],root=Object.freeze({});registerNativeSceneAreaTables('test-travel',{root,download:Object.freeze({}),banner:Object.freeze({})});
- f.world.global66a578=f.world.allocateNativePetConstruction(names.length*0x430);f.world.global66a57c=names.length;const rows=nativeLoadInfoRows(f.world.global66a578),ctor=createNativeBreedLoadInfo(f.world),backing=f.world.allocateNativePetConstruction(names.length*16),refs=nativeOberonSceneReferences(backing),areas=[];
- names.forEach((name,i)=>{ctor.construct(rows[i],200+i);rows[i].field102.set(ansi(name));rows[i].field314=i===2?0x60:i===4?0:0x40;const area={field0:i===5?{...root}:root,field32a:ansi(name),field53c:i===1?4:0};areas.push(area);refs[i].fieldc=i===3?null:area;});f.world.global66a810={field34:backing,field38:names.length};
- assert.deepEqual(f.api.snapshot().rooms,{available:1,total:1});const before=areas.map(a=>a.field53c),result=f.api.apply({action:'unlock-rooms'});assert.match(result.message,/already available/);assert.deepEqual(areas.map(a=>a.field53c),before);assert.equal(f.checkpoint.dirty,false);
+test('the toy inventory does not read the room catalog',()=>{
+ const f=setup();
+ Object.defineProperty(f.world,'global66a810',{get(){throw Error('Unexpected room lookup');}});
+ assert.deepEqual(f.api.snapshot().toys,{available:7,total:9});
 });
 // What it says is a sentence of the catalog (browser-cheat-options.js): the English one and its record.
 test('the Case results, its reason and its refusal carry the record of their catalog sentence',()=>{
  const f=setup(),added=f.api.apply({action:'unlock-toys'});
  assert.equal(added.message,'Added 2 supported toys to the Case.');assert.deepEqual(added.said,{message:{key:'cheats.result.toysAdded',values:{count:2}}});
  assert.deepEqual(f.api.apply({action:'unlock-toys'}).said,{message:{key:'cheats.result.toysUnlocked',values:{}}});
- assert.deepEqual(f.api.apply({action:'unlock-rooms'}).said,{message:{key:'cheats.result.roomsAvailable',values:{}}});
  f.world.global66ab54=null;const {reason,said}=f.api.snapshot();
  assert.deepEqual([reason,said],['The native toy Case is not ready.',{reason:{key:'cheats.refusal.caseNotReady',values:{}}}]);
  assert.throws(()=>f.api.apply({action:'unlock-toys'}),error=>error.said.message.key==='cheats.refusal.caseNotReady');

@@ -235,12 +235,13 @@ test('Cheat snapshot failures stay visible and late completion cannot replace a 
 });
 
 
-test('Cheat unlock actions use exact requests, disable during apply and show returned availability',async()=>{
- const f=fixture();let finish;f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30},rooms:{available:3,total:17}}});
+test('Unlock Supported Toys ignores a second click during apply and shows the new count',async()=>{
+ const f=fixture();let finish;f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30}}});
  f.cheats.apply=value=>{f.calls.push(['cheat',value]);return new Promise(resolve=>{finish=resolve;});};await f.api.open('cheat');
- f.button('Unlock Supported Toys').fire('click');assert.equal(f.button('Unlock Supported Toys').disabled,true);assert.equal(f.button('Unlock Travel Rooms').disabled,true);f.button('Unlock Travel Rooms').fire('click');assert.deepEqual(f.calls,[['cheat',{action:'unlock-toys'}]]);
- finish({ready:true,pets:[],inventory:{toys:{available:30,total:30},rooms:{available:3,total:17}},message:'Supported toys unlocked.'});await settle();assert.equal(f.button('Unlock Travel Rooms').disabled,false);
- f.button('Unlock Travel Rooms').fire('click');assert.deepEqual(f.calls.at(-1),['cheat',{action:'unlock-rooms'}]);finish({ready:false,reason:'Wait for this action.',pets:[],inventory:{}});await settle();assert.equal(f.button('Unlock Supported Toys').disabled,true);assert.equal(f.button('Unlock Travel Rooms').disabled,true);f.api.dispose();
+ const unlock=f.button('Unlock Supported Toys');unlock.fire('click');assert.equal(unlock.disabled,true);unlock.fire('click');
+ assert.deepEqual(f.calls,[['cheat',{action:'unlock-toys'}]]);
+ finish({ready:true,pets:[],inventory:{toys:{available:30,total:30}},message:'Supported toys unlocked.'});await settle();
+ assert.equal(unlock.disabled,false);assert.ok(unlock.parentElement.children.some(e=>e.textContent==='Toys: 30 of 30 available'));f.api.dispose();
 });
 
 
@@ -260,14 +261,15 @@ test('Pending pet changes retain their requested identity and closed panels igno
 });
 
 
-test('Cheat travel unlock is disabled when every supported room is already available',async()=>{
- const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30},rooms:{available:17,total:17}}});await f.api.open('cheat');assert.equal(f.button('Unlock Travel Rooms').disabled,true);assert.equal(f.button('Unlock Supported Toys').disabled,false);f.button('Unlock Travel Rooms').fire('click');assert.deepEqual(f.calls,[]);
- const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Room Access'));assert.ok(inventory.children.some(e=>e.textContent.includes('All supported travel rooms are already available.')));f.api.dispose();
+test('Cheat Options leaves travel to Go To and keeps the toy unlock available',async()=>{
+ const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30}}});await f.api.open('cheat');
+ assert.ok(!f.button('Unlock Travel Rooms'));
+ assert.equal(f.button('Unlock Supported Toys').disabled,false);f.api.dispose();
 });
 
 
 test('Cheat inventory readiness disables unlock controls and explains the unavailable native Case',async()=>{
- const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{ready:false,reason:'The native toy Case is not ready.',toys:{available:0,total:0},rooms:{available:17,total:17}}});await f.api.open('cheat');assert.equal(f.button('Unlock Supported Toys').disabled,true);assert.equal(f.button('Unlock Travel Rooms').disabled,true);
+ const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{ready:false,reason:'The native toy Case is not ready.',toys:{available:0,total:0}}});await f.api.open('cheat');assert.equal(f.button('Unlock Supported Toys').disabled,true);
  const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Toy Case'));assert.ok(inventory.children.some(e=>e.textContent==='The native toy Case is not ready.'));f.button('Unlock Supported Toys').fire('click');assert.deepEqual(f.calls,[]);f.api.dispose();
 });
 

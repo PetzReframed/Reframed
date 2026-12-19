@@ -46,8 +46,7 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  }
  const toys=section(t('cheats.toyCase'),panels.toys),inventorySummary=add(toys,node('p'));
  act(toys,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false));
- const roomSummary=add(panels.rooms,node('p')),roomAccess=section(t('cheats.roomAccess'),panels.rooms),roomAccessSummary=add(roomAccess,node('p'));
- act(roomAccess,t('cheats.unlockRooms'),'unlock-rooms',async()=>show(await cheats.apply({action:'unlock-rooms'})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false&&p.status.inventory?.rooms?.available!==p.status.inventory?.rooms?.total));
+ const roomSummary=add(panels.rooms,node('p'));
  const hostSection=buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive,visible:()=>!panels.rooms.hidden,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state),refresh:()=>refresh()});
  const itemSection=buildBrowserCheatRoomItemSection(p,{node,button,enabled,isActive,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state)});
  function showRoom(){const room=p.status?.room;roomSummary.textContent=room?.name?t('cheats.room.current',{room:room.name}):t('cheats.room.unavailable');
@@ -111,7 +110,9 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   if(row?.needs)details.textContent=t('cheats.detailsWithNeeds',{details:details.textContent,needs:NEEDS.map((name,i)=>t('cheats.needValue',{need:t('cheats.need.'+name),value:row.needs[i]})).join(t('list.separator'))});
   const time=row?.pregnancy;pregnancyDetails.textContent=!row?'':typeof row.pregnant==='boolean'&&!row.pregnant?t('cheats.notPregnant'):time?t('cheats.pregnancyProgress',{elapsed:Math.floor(time.elapsedSeconds/3600),due:time.dueSeconds/3600}):row.pregnant?t('cheats.incompletePregnancy'):'';
  }
- const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;showLimit();showRoom();const counts=(label,value)=>Number.isInteger(value?.available)&&Number.isInteger(value?.total)?t('cheats.inventoryCount',{label,available:value.available,total:value.total}):'';inventorySummary.textContent=counts(t('cheats.tab.toys'),state.inventory?.toys);roomAccessSummary.textContent=counts(t('cheats.travelRooms'),state.inventory?.rooms);if(state.inventory?.rooms&&state.inventory.rooms.available===state.inventory.rooms.total)roomAccessSummary.textContent+=t('cheats.allRooms');if(state.inventory?.ready===false&&state.inventory.reason)inventorySummary.textContent=words(state.inventory,'reason');summary.textContent=words(state,'message')||(state.ready?t('cheats.summary'):words(state,'reason')||t('cheats.unavailable'));
+ const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;showLimit();showRoom();const inventory=state.inventory?.toys;
+  inventorySummary.textContent=Number.isInteger(inventory?.available)&&Number.isInteger(inventory?.total)?t('cheats.inventoryCount',{label:t('cheats.tab.toys'),available:inventory.available,total:inventory.total}):'';
+  if(state.inventory?.ready===false&&state.inventory.reason)inventorySummary.textContent=words(state.inventory,'reason');summary.textContent=words(state,'message')||(state.ready?t('cheats.summary'):words(state,'reason')||t('cheats.unavailable'));
   const rows=[...(state.pets??[]),...(state.awayPets??[])];options(pet,[['',rows.length?t('cheats.choosePet'):t('cheats.noPets')],...rows.map(row=>[row.id,row.away?t('cheats.petInCase',{name:row.name}):row.name])],false);pet.value=rows.some(row=>String(row.id)===previous)?previous:'';
   if(gone)options(gone,state.leftPets?.length?state.leftPets.map(row=>[row.id,t(row.kind==='returned'?'cheats.leftReturned':'cheats.leftRunaway',{name:row.name})]):[['',t('cheats.noLeftPets')]]);refill();
  };

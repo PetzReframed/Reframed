@@ -73,11 +73,10 @@ def run(browser,origin,runtime):
         initial=native(page,CHEATS);before_case=native(page,CASE);assert initial['ready'] and initial['pets']==[],initial
         cheat=panel();assert cheat.get_by_label('Pet',exact=True).is_disabled()
         for label in ['Satisfy Needs','Heal Pet','Set Age','Finish Current Pregnancy']:assert cheat.get_by_role('button',name=label,exact=True).is_disabled()
-        assert initial['inventory']['rooms']['available']==initial['inventory']['rooms']['total']>0,initial
-        # The panel opens on its Pets tab: the travel rooms are on the Rooms tab and the toys on the Toys tab.
         cheat.get_by_role('tab',name='Rooms',exact=True).click()
-        assert cheat.get_by_role('button',name='Unlock Travel Rooms',exact=True).is_disabled()
-        assert 'All supported travel rooms are already available.' in cheat.inner_text()
+        assert cheat.get_by_role('group',name='Hosts',exact=True).is_visible()
+        assert cheat.get_by_role('group',name='Room Items',exact=True).is_visible()
+        assert cheat.get_by_role('group',name='Room Access',exact=True).count()==0
         unlock_supported_toys(cheat);settled();unlocked=native(page,CHEATS);after_case=native(page,CASE)
         assert unlocked['inventory']['toys']['available']==unlocked['inventory']['toys']['total']>initial['inventory']['toys']['available'],unlocked
         assert set(before_case['rows'])<set(after_case['rows']) and len(after_case['rows'])==len(set(after_case['rows'])),after_case

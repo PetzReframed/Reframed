@@ -68,12 +68,9 @@ not a complete browser birth or natural mating outcome.
 `python -m tests.petz.check_browser_cheat_options --runtime main` and `--runtime worker`
 both pass on the actual page with isolated browser profiles and the pre-Circus
 catalog. In that catalog, the native Case expands from 8 to 82 entries; a repeated unlock adds none, and two fresh startups
-retain every path, selector and ID with original catalog ordering. The four
-supported travel rooms (Arabia, AsianTemple, South Seas and Snow Scene) are
-already available, and the room-unlock control is disabled. Their original
-metadata carries the Go To travel bit `0x40`; other available themed rooms
-belong to its Home group. That run preceded Circus publication; Wild West remains
-excluded. No-pet controls remain disabled until an explicit selection.
+retain every path, selector and ID with original catalog ordering.
+The Rooms tab check looks for Hosts and Room Items and verifies that the
+redundant Room Access group is absent. No-pet controls remain disabled until an explicit selection.
 
 Each run imports a copy of the test male cat, built through the port's adoption
 (`tests/petz/built_pets.py`), travels through Go To to the Family

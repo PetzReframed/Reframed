@@ -17,11 +17,11 @@ test('cheat snapshots are detached and do not mutate; inventory commits inside t
  f.calls.length=0;await f.api.apply({action:'heal',petId:'pet-1'});assert.deepEqual(f.calls,['enter',['pet',{action:'heal',petId:'pet-1'}],'leave']);
 });
 test('deployment, busy and inactive game gates prevent mutations',async()=>{
- const f=fixture();f.gates.allowed=false;await assert.rejects(f.api.apply({action:'unlock-rooms'}),/disabled/);f.gates.allowed=true;f.gates.busy=true;await assert.rejects(f.api.snapshot(),/busy/);assert.deepEqual(f.calls,[]);
+ const f=fixture();f.gates.allowed=false;await assert.rejects(f.api.apply({action:'unlock-toys'}),/disabled/);f.gates.allowed=true;f.gates.busy=true;await assert.rejects(f.api.snapshot(),/busy/);assert.deepEqual(f.calls,[]);
  f.gates.busy=false;f.state.state='closed';const status=await f.api.snapshot();assert.equal(status.ready,false);assert.deepEqual(status.pets,[]);await assert.rejects(f.api.apply({action:'heal',petId:'pet-1'}),/Start the game/);assert.ok(!f.calls.some(Array.isArray));
 });
 test('invalid or ambiguous action arguments never enter the runtime',()=>{
- const f=fixture();for(const request of[null,[],{}, {action:'execute'}, {action:'heal'}, {action:'heal',petId:1}, {action:'unlock-toys',petId:'pet-1'}, {action:'set-age',petId:'pet-1',value:1.5}, {action:'set-age',petId:'pet-1',value:Infinity}])assert.throws(()=>f.api.apply(request),TypeError);assert.deepEqual(f.calls,[]);
+ const f=fixture();for(const request of[null,[],{}, {action:'execute'}, {action:'unlock-rooms'}, {action:'heal'}, {action:'heal',petId:1}, {action:'unlock-toys',petId:'pet-1'}, {action:'set-age',petId:'pet-1',value:1.5}, {action:'set-age',petId:'pet-1',value:Infinity}])assert.throws(()=>f.api.apply(request),TypeError);assert.deepEqual(f.calls,[]);
 });
 test('queued requests copy their target, reject overlapping actions and recheck live readiness',async()=>{
  const f=fixture();let release;f.boundary.run=op=>new Promise(resolve=>{release=()=>resolve(op());});const request={action:'set-age',petId:'pet-1',value:10},first=f.api.apply(request);request.petId='pet-2';request.value=20;
