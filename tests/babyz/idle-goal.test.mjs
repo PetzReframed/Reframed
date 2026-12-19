@@ -446,7 +446,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     nodes["baby-voice"] = {dataset: {babble: BABBLE.join(",")}};
     if (dictionary) {
       nodes["babyz-voice-words"] = {textContent: JSON.stringify(dictionary)};
-      nodes["baby-voice"].dataset.phonemes = JSON.stringify([[27, 28, 29, 30, 31, 33], [120, 126, 132, 138, 144, 150]]);
+      nodes["baby-voice"].dataset.phonemes = lessonTones;
     }
     for (const action of [22, 23, 24, 25, 26, 111, 112, ...BABBLE, 105, 106, 107, 350, 353, 481, 482,
                           ...(cry ? [108, 118, 109] : [])]) {
@@ -3029,6 +3029,7 @@ test("praise makes the baby giggle while it may look around, and a no says sound
   assert.deepEqual(baby.stages(), []);
 });
 
+const lessonTones = JSON.stringify([[27, 28, 29, 30, 31, 33], [120, 126, 132, 138, 144, 150]]);
 const lesson = {concepts: [{concept: 93, entries: [
   {words: [[0, "ball"]], talk: [[0, [0, 1]]]}, {words: [[1, "bounce"]], talk: [[1, [1]]]},
 ]}]};
@@ -3269,8 +3270,10 @@ test("a tear of an eye that the face turns away does not start, and one that fal
 
 // The baby's state for a room with the poop, with `diaper` as its loaded diaper, or null for the first update to load
 // it. Making the state draws the talk wait, the baby's own sound and the draw of DumbDownVocalization (words 0, 0 and 0).
-function poopState(diaper, stored = null) {
-  const doc = {getElementById: id => id === "baby-voice" ? {dataset: {babble: BABBLE.join(",")}} :
+function poopState(diaper, stored = null, dictionary = null) {
+  const doc = {getElementById: id => id === "baby-voice" ? {dataset: {babble: BABBLE.join(","),
+                 phonemes: dictionary && lessonTones}} :
+                 id === "babyz-voice-words" && dictionary ? {textContent: JSON.stringify(dictionary)} :
                  id === "babyz-storage" && stored ? {dataset: stored} : null,
                addEventListener() {}};
   const state = createBabyState(doc, draws([0, 0, 0]), () => null);
@@ -4147,4 +4150,57 @@ test("a garment put on within 30 seconds of the last reaction starts another onl
   assert.equal(reacts(29, 4, 196), true);
   assert.equal(reacts(29, 4, 200), false);
   assert.equal(reacts(31, 0, 396), true);
+});
+
+test("the fourth complete word can be followed by a fresh sound, even when the word has two syllables", () => {
+  const state = poopState(null, {development: "0,7,0,0"}, lesson);
+  const baby = idleBaby({voice: true, entry: "24,24", state, words: [0, 0, 0, ...Array(1000).fill(1004)]});
+  baby.entered();
+  baby.updates(4);
+  baby.voices();
+  Object.assign(state.voice, {wanted: 93, vary: false, repeats: 0});
+  for (let i = 1; i <= 4; i++) {
+    state.voice.wait = 1;
+    baby.update();
+    assert.equal(state.voice.wait, 48);
+    assert.equal(state.voice.repeats, i);
+    assert.equal(state.voice.token, 27);
+    baby.updates(5);
+    assert.deepEqual(baby.voices(), ["27b", "126b"]);
+    assert.equal(state.voice.repeats, i);
+  }
+  state.voice.wait = 1;
+  baby.words.fill(0);
+  baby.words[0] = 1004;
+  baby.update();
+  assert.deepEqual([state.voice.wanted, state.voice.repeats, state.voice.token], [-1, 0, 25]);
+});
+
+test("the periodic care check can choose a word without hearing the player and keeps it between checks", () => {
+  const state = poopState({status: 0, time: 0, countdown: 5000, block: 0}, {development: "0,7,0,0"}, lesson);
+  const baby = idleBaby({voice: true, poop: true, entry: "24,24", state, words: Array(1000).fill(0)});
+  baby.entered();
+  baby.update();
+  assert.deepEqual([state.voice.wanted, state.voice.vary, state.voice.repeats], [35, true, 0]);
+  state.voice.repeats = 2;
+  state.diaper.block = 0;
+  baby.update();
+  assert.equal(state.voice.repeats, 2);
+});
+
+test("a cry replaces a pending sound with its own word and waits for both syllables before resuming", () => {
+  const state = poopState(null, {development: "0,7,0,0"}, lesson);
+  const baby = idleBaby({voice: true, cry: true, entry: "24,24", state, words: [0, 0, 0, ...Array(300).fill(1004)]});
+  baby.entered();
+  baby.updates(4);
+  baby.voices();
+  Object.assign(state.voice, {token: 112, remaining: [25], wanted: 33, repeats: 2});
+  const cry = state.voice.cry = cryingState({concept: 93, chance: 100}).voice.cry;
+  baby.words.fill(0);
+  baby.update();
+  assert.deepEqual([cry.speaking, cry.plays, state.voice.token, state.voice.remaining], [true, 0, 27, [126]]);
+  baby.updates(5);
+  assert.deepEqual(baby.voices(), ["27a", "126a"]);
+  assert.deepEqual([cry.speaking, cry.plays, state.voice.token, state.voice.wanted, state.voice.repeats],
+                   [false, 0, -1, 33, 2]);
 });

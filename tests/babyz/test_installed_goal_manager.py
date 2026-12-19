@@ -281,6 +281,162 @@ class InstalledGoalManagerTests(unittest.TestCase):
                     break
         self.assertEqual(tuple(actions), BABBLE_ACTIONS)
 
+    def test_set_current_word_and_spontaneous_choices_before_drama_four(self):
+        # SetCurrentWordIWantToSay always resets the count. A lesson keeps the strongest
+        # word. ReactToSound, a dirty diaper and the two spontaneous choices ask for variety.
+        self.assertEqual(self.at(0x43580a, 0x435816, 0x43581f),
+                         [("mov", "dword ptr [eax + 0x74d8], ecx"), ("mov", "byte ptr [edx + 0x74dc], al"),
+                          ("mov", "dword ptr [ecx + 0x74e0], 0")])
+        self.assertEqual(self.at(0x577b47, 0x577b4c, 0x575bbc, 0x575bc1, 0x55a980, 0x55a989, 0x55a9a8, 0x55a9aa,
+                                 0x55a9ba),
+                         [("push", "0"), ("mov", "ecx, dword ptr [eax + 0x28]"), ("push", "1"),
+                          ("mov", "eax, dword ptr [edx + 0x7638]"), ("cmp", "dword ptr [eax + 0x74d8], -1"),
+                          ("push", "5"), ("push", "1"), ("push", "0x21"), ("call", "dword ptr [edx + 0x614]")])
+        # If no word is pending, 25 percent then 50 percent for babble1 or babble2.
+        # On the other half 10 percent gives any concept from ball through veggie.
+        self.assertEqual(self.at(0x55ac84, 0x55ac8b, 0x55ac91, 0x55acae, 0x55acb4, 0x55acd1, 0x55acd3, 0x55acd5,
+                                 0x55acd7, 0x55acd9, 0x55acf0),
+                         [("cmp", "dword ptr [ecx + 0x74d8], -1"), ("jne", "0x55ad3a"), ("push", "0x19"),
+                          ("je", "0x55ad3a"), ("push", "0x32"), ("je", "0x55acf8"), ("push", "1"),
+                          ("push", "0x24"), ("push", "0x23"), ("call", "0x4f8f5f"),
+                          ("call", "dword ptr [edx + 0x614]")])
+        self.assertEqual(self.at(0x55acf8, 0x55ad15, 0x55ad17, 0x55ad19, 0x55ad1b, 0x55ad1d, 0x55ad34, 0x55ad3a),
+                         [("push", "0xa"), ("je", "0x55ad3a"), ("push", "1"), ("push", "0x74"), ("push", "0x58"),
+                          ("call", "0x4f9165"), ("call", "dword ptr [edx + 0x614]"), ("push", "4")])
+
+    def test_a_wanted_word_uses_personal_memory_and_the_current_tone(self):
+        self.assertEqual(self.slot(BABY_VTABLE, 0x5c4), 0x434a50)
+        self.assertEqual(self.at(0x43486f, 0x43487d, 0x434a57, 0x434886, 0x43490c, 0x434925, 0x434927, 0x43492e,
+                                 0x43493e),
+                         [("cmp", "dword ptr [ebp + 0x10], -1"), ("call", "dword ptr [edx + 0x5c4]"),
+                          ("xor", "eax, eax"),
+                          ("cmp", "dword ptr [ebp + 0xc], 0"), ("cmp", "dword ptr [ebp + 0xc], 0xa6"), ("push", "-1"),
+                          ("mov", "cl, byte ptr [ebp + 0x14]"), ("add", "edx, 0x9543c"), ("call", "0x44e500")])
+        # GetBabyTalkWordForConcept returns a sole pronunciation directly. With several, one
+        # missing word prevents a choice. Keep the first strongest or vary over all of them.
+        self.assertEqual(self.at(0x44e672, 0x44e707, 0x44e70b, 0x44e719, 0x44e7a5, 0x44e7f7, 0x44e803, 0x44e809),
+                         [("cmp", "dword ptr [ebp - 0x3c], 0"), ("cmp", "dword ptr [ebp - 0x3c], 1"),
+                          ("jne", "0x44e7aa"), ("mov", "eax, dword ptr [edx + ecx + 4]"), ("jmp", "0x44eb5f"),
+                          ("call", "0x59969a"), ("jne", "0x44e8e7"), ("mov", "dword ptr [ebp - 0x88], 0xffffffff")])
+        self.assertEqual(self.at(0x44e8ea, 0x44e8ed, 0x44e953, 0x44e95e, 0x44e963, 0x44e967, 0x44e969),
+                         [("cmp", "eax, dword ptr [ebp - 0x38]"), ("jle", "0x44e8fb"),
+                          ("mov", "edx, dword ptr [ebp + 0x10]"),
+                          ("je", "0x44e976"), ("sub", "eax, 1"), ("push", "0"), ("call", "0x4f9165")])
+        self.assertEqual(self.at(0x434972, 0x434977, 0x434985, 0x43499d, 0x4349a8, 0x434a3a),
+                         [("call", "0x59969a"), ("cmp", "dword ptr [ebp - 0x24], -1"),
+                          ("call", "dword ptr [eax + 0x5cc]"),
+                          ("call", "0x47500e"), ("mov", "dword ptr [eax + 0x20], ecx"),
+                          ("call", "dword ptr [edx + 0x5c0]")])
+
+    def test_a_wanted_word_is_chosen_before_its_wait_and_counted_on_copy(self):
+        # A token in progress keeps the wait still. Its last syllable sets a fresh
+        # wait, just as finishing a generic sound does, and returns without decrementing.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x59c), 0x434098)
+        self.assertEqual(self.at(0x58518c, 0x4341bd, 0x4342a0, 0x4342b9, 0x4342bb, 0x4342ca, 0x4342cf,
+                                 0x4342e2, 0x43438d, 0x4343c6, 0x4343dc),
+                         [("mov", "dword ptr [eax + 0x5478], 1"), ("je", "0x434392"), ("push", "0x50"),
+                          ("push", "0x32"), ("push", "0x14"), ("push", "0x96"), ("push", "0x64"),
+                          ("mov", "dword ptr [ecx + 0x74e4], edx"), ("jmp", "0x43463f"), ("sub", "edx, 1"),
+                          ("jg", "0x43463f")])
+        # From the fifth attempt, 20 percent clears the word and forces the other branch.
+        self.assertEqual(self.at(0x4344c1, 0x4344c8, 0x4344ca, 0x4344e7, 0x4344e9, 0x4344f3, 0x4344f9),
+                         [("cmp", "dword ptr [eax + 0x74e0], 4"), ("jl", "0x4344fd"), ("push", "0x14"),
+                          ("push", "0"), ("push", "-1"), ("call", "dword ptr [edx + 0x614]"),
+                          ("mov", "byte ptr [ebp - 0x14], 1")])
+        self.assertEqual(self.at(0x43450e, 0x434515, 0x43451a, 0x434533, 0x434539, 0x43453b, 0x43453d, 0x434548),
+                         [("mov", "dl, byte ptr [ecx + 0x74dc]"), ("push", "-1"),
+                          ("mov", "ecx, dword ptr [eax + 0x74d8]"),
+                          ("call", "dword ptr [edx + 0x5a0]"), ("push", "0x78"), ("push", "0x28"),
+                          ("call", "0x4f9165"),
+                          ("mov", "dword ptr [ecx + 0x74e4], eax")])
+        self.assertEqual(self.at(0x4345ed, 0x434604, 0x434619, 0x434628, 0x434633, 0x434639),
+                         [("jne", "0x43463f"), ("je", "0x43463f"), ("call", "0x5992e4"), ("je", "0x43463f"),
+                          ("add", "edx, 1"), ("mov", "dword ptr [eax + 0x74e0], edx")])
+
+    def test_a_cry_clears_the_pending_sound_and_requests_its_own_word(self):
+        # Start the clock at frame zero. The 20 percent branch excludes 105 and 107.
+        # Clear the pending token and ask for the cry's concept, current tone and drama 1.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x5ac), 0x4351e4)
+        self.assertEqual(self.at(0x52edbe, 0x52f124, 0x52f13c, 0x52f5a6, 0x52f5ad, 0x52f5b2, 0x52f5b9, 0x52f5de),
+                         [("mov", "dword ptr [edx + 0x54b4], 0"), ("mov", "ecx, dword ptr [eax + 0x54b4]"),
+                          ("jl", "0x52f677"), ("cmp", "dword ptr [eax + 0x54a8], 0x69"), ("je", "0x52f62b"),
+                          ("cmp", "dword ptr [ecx + 0x54a8], 0x6b"), ("je", "0x52f62b"), ("je", "0x52f62b")])
+        self.assertEqual(self.at(0x52f5e3, 0x52f5e9, 0x52f5ee, 0x52f5f0, 0x52f5f5, 0x52f604, 0x52f619, 0x52f622,
+                                 0x52f629, 0x52f668),
+                         [("add", "ecx, 0x7514"), ("call", "0x5993ab"), ("push", "1"), ("push", "-1"),
+                          ("mov", "ecx, dword ptr [eax + 0x54b0]"), ("call", "dword ptr [eax + 0x5ac]"),
+                          ("mov", "dword ptr [ecx + 0x54b4], eax"), ("mov", "byte ptr [ecx + 0x54b8], 1"),
+                          ("jmp", "0x52f65c"), ("call", "dword ptr [edx + 0x394]")])
+        # RequestBabyVocalization asks for the strongest pronunciation. HandleVocalization
+        # bypasses crying until the last syllable or the single fallback sound is pushed.
+        self.assertEqual(self.at(0x43522c, 0x435244, 0x435246, 0x43525c, 0x435269, 0x43526f, 0x43527a),
+                         [("call", "dword ptr [edx + 0x5c4]"), ("push", "0"), ("push", "0"),
+                          ("call", "dword ptr [edx + 0x5a0]"), ("add", "ecx, 0x7514"), ("call", "0x5992e4"),
+                          ("mov", "dword ptr [ecx + 0x753c], edx")])
+        self.assertEqual(self.at(0x434193, 0x434299, 0x43433e),
+                         [("jne", "0x4341a8"), ("mov", "byte ptr [ecx + 0x54b8], 0"),
+                          ("mov", "byte ptr [ecx + 0x54b8], 0")])
+
+    def test_a_previous_word_forces_a_new_sound_without_a_sprite(self):
+        # Only a real sprite counts. With none, the word ID inside the automatic token
+        # forces a new sound without the 3 percent draw. A generic sound can repeat.
+        self.assertEqual(self.at(0x434418, 0x43441c, 0x434421, 0x434427, 0x43444a, 0x43444f, 0x434456, 0x434458),
+                         [("cmp", "dword ptr [ebp - 0xc], 0"), ("je", "0x434432"),
+                          ("cmp", "edx, dword ptr [0x7c8c10]"), ("je", "0x434432"), ("jne", "0x434461"),
+                          ("cmp", "dword ptr [edx + 0x74f4], -1"), ("je", "0x434461"),
+                          ("mov", "dword ptr [ebp - 0x38], 1")])
+        self.assertEqual(self.at(0x43455e, 0x434560, 0x43456a, 0x434583, 0x4345ab, 0x434609, 0x434613),
+                         [("jne", "0x434585"), ("mov", "eax, dword ptr [ebp - 0x14]"), ("jne", "0x434585"),
+                          ("je", "0x4345d8"), ("add", "edx, 0x74e8"), ("add", "edx, 0x74e8"), ("add", "ecx, 0x7514")])
+        # The stage 0, 1 and 4 shortcuts all discard the word ID, even for phoneme actions.
+        for address in (0x434abe, 0x434b1a, 0x434ba1):
+            self.assertEqual(self.at(address), [("mov", "dword ptr [edx + 0xc], 0xffffffff")])
+
+    def test_automatic_speech_about_a_sprite_uses_certainty_and_practices_after_twelve_days_out(self):
+        # The sprite overload always takes its 100 percent draw. No concept or no talk
+        # word requests concept zero. A confident baby copies the whole word and tone.
+        self.assertEqual([self.slot(BABY_VTABLE, off) for off in (0x5a4, 0x3d4, 0x5c8)],
+                         [0x434643, 0x43563b, 0x435764])
+        self.assertEqual(self.at(0x43466d, 0x4346a1, 0x4346c5, 0x4346d9, 0x4346ee, 0x4346fa, 0x434825, 0x434833),
+                         [("call", "dword ptr [edx + 0x394]"), ("call", "dword ptr [edx + 0x240]"),
+                          ("je", "0x43481f"), ("push", "0"), ("call", "0x44e500"), ("je", "0x43481f"),
+                          ("push", "0"), ("call", "dword ptr [edx + 0x5a0]")])
+        self.assertEqual(self.at(0x43470c, 0x434719, 0x43474b, 0x43475a, 0x434765, 0x4347d5),
+                         [("call", "dword ptr [eax + 0x3d4]"), ("jne", "0x4347d7"), ("call", "0x59969a"),
+                          ("call", "0x47500e"), ("mov", "dword ptr [eax + 0x20], ecx"), ("jmp", "0x434839")])
+        # Always unsure at stage 0, below strength 40 at stage 1, below 75 thereafter.
+        # When unsure, leave the old token intact even when practicing the word.
+        self.assertEqual(self.at(0x4356db, 0x43578a, 0x435790, 0x435794, 0x43579a, 0x43579e, 0x4357a5, 0x4357a9),
+                         [("call", "dword ptr [edx + 0x5c8]"), ("je", "0x435794"), ("je", "0x435798"),
+                          ("mov", "al, 1"), ("cmp", "dword ptr [ebp + 8], 0x28"), ("setl", "al"),
+                          ("cmp", "dword ptr [ebp + 8], 0x4b"), ("setl", "al")])
+        self.assertEqual(self.at(0x4347d7, 0x4347ea, 0x4347ee, 0x4347ff, 0x434803, 0x434811, 0x434818, 0x43481d),
+                         [("push", "1"), ("cmp", "dword ptr [ebp - 0x30], 7"), ("jl", "0x43481d"),
+                          ("cmp", "dword ptr [edx + 0xc], 0xc"), ("jle", "0x43481d"), ("push", "1"),
+                          ("call", "0x44df3f"), ("jmp", "0x434839")])
+
+    def test_a_disliked_toy_or_food_sets_tone_two_for_automatic_speech(self):
+        # DoIHateConcept checks a different current favorite, then explicit dislikes.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x9d4), 0x590a30)
+        self.assertEqual(self.at(0x434487, 0x434496, 0x43449c, 0x434585, 0x434591, 0x434594),
+                         [("call", "dword ptr [eax + 0x240]"), ("call", "dword ptr [edx + 0x9d4]"),
+                          ("mov", "byte ptr [ebp - 0x10], al"), ("mov", "eax, dword ptr [ebp - 0x10]"),
+                          ("and", "eax, 2"), ("push", "eax")])
+        self.assertEqual(self.at(0x590a39, 0x590a43, 0x590a5c, 0x590a7a, 0x590a7d, 0x590a7f, 0x590aa7, 0x590ac7,
+                                 0x590ad3, 0x590ad8),
+                         [("cmp", "dword ptr [ebp + 8], 0x58"), ("cmp", "dword ptr [ebp + 8], 0x6b"),
+                          ("cmp", "dword ptr [edx + 0x95488], -1"), ("cmp", "eax, dword ptr [ebp + 8]"),
+                          ("je", "0x590a86"), ("mov", "al, 1"),
+                          ("mov", "edx, dword ptr [ecx + 0x954bc]"), ("mov", "ecx, dword ptr [eax + 0x954b8]"),
+                          ("cmp", "eax, dword ptr [ecx + edx*4]"), ("mov", "al, 1")])
+        self.assertEqual(self.at(0x590ae1, 0x590aeb, 0x590b04, 0x590b22, 0x590b25, 0x590b27, 0x590b4c, 0x590b6c,
+                                 0x590b78, 0x590b7d, 0x590b83),
+                         [("cmp", "dword ptr [ebp + 8], 0x6c"), ("cmp", "dword ptr [ebp + 8], 0x74"),
+                          ("cmp", "dword ptr [eax + 0x95490], -1"), ("cmp", "ecx, dword ptr [ebp + 8]"),
+                          ("je", "0x590b2b"), ("mov", "al, 1"),
+                          ("mov", "eax, dword ptr [edx + 0x954c8]"), ("mov", "edx, dword ptr [ecx + 0x954c4]"),
+                          ("cmp", "ecx, dword ptr [edx + eax*4]"), ("mov", "al, 1"), ("xor", "al, al")])
+
     def test_a_sound_without_a_word_drama_variable_1_and_the_layer_s_queue(self):
         for offset, target in HEARD_SLOTS:
             self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
@@ -935,8 +1091,8 @@ VOICE_CODE = (
     (0x5733db, ("call", "dword ptr [edx + 0x514]")),
     # HandleVocalization: a waiting vocalization without a word plays with a count of 1 once no layered frame is left,
     # and the talk wait becomes rand2(20, 50) at 80 percent, else rand2(100, 150). Free to talk, the wait counts down,
-    # and when it runs out a word to say, a sprite or 3 percent choose a new vocalization with a wait of
-    # rand2(40, 200), which is then copied to wait to be said.
+    # and when it runs out a wanted word sets a wait of rand2(40, 120). The sprite or 3 percent branch uses
+    # rand2(40, 200). Both copy the chosen vocalization to the waiting slot.
     (0x4341b1, ("call", "0x5993e8")), (0x4341cd, ("call", "dword ptr [edx + 0xa8]")),
     (0x434303, ("call", "dword ptr [eax + 0x8ec]")), (0x434345, ("push", "0x50")), (0x43435e, ("push", "0x32")),
     (0x434360, ("push", "0x14")), (0x43436f, ("push", "0x96")), (0x434374, ("push", "0x64")),

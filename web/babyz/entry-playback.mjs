@@ -1,4 +1,4 @@
-import {babySound, beginTeaching, genericBabySound, practiceWord, speechMemory, talkActions, teachWord}
+import {aboutSprite, babySound, beginTeaching, genericBabySound, practiceWord, speechMemory, talkToken, teachWord, wantedToken}
   from "./speech.mjs";
 
 export function sampleEntryPoint(firstX, floors, rand15) {
@@ -658,7 +658,7 @@ const PLANS = {
     } else if (plan.step === 1 || plan.step === 5) {
       if (percent(page) < 2) {
         page.lookAtUserEarCock();
-        if (percent(page) < 60) page.requestSound(percent(page) < 75 ? 112 : babySound(page.random), true);
+        if (percent(page) < 60) page.requestSound(percent(page) < 75 ? 112 : babySound(page.random, page.speechStage?.()), true);
       }
     } else if (plan.step === 6) {
       if (plan.seconds < 5 || percent(page) < 10) goals.setupGoToStep(plan, 4);
@@ -805,7 +805,7 @@ const PLANS = {
       if (concept === -1) return goals.planFailure();
       plan.value = (percent(page) < 50 || player) && Math.abs(page.turn()) < 50 ? 294 : page.corePose();
       // Without a learned word GetABabyVocalization keeps a generic sound (0x434977-0x434991).
-      const sound = babySound(page.random), upset = percent(page) < 20;
+      const sound = babySound(page.random, page.speechStage?.()), upset = percent(page) < 20;
       if (player) page.markPlayerWant();
       const happy = player && !page.crying() && percent(page) < 75;
       plan.emotion = page.feel(happy ? 0 : upset ? 2 : 1, happy ? rand2(25, 100, page.random) : 10);
@@ -2495,7 +2495,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
       voice.words = speechMemory(JSON.parse(dictionary.textContent), stored);
       voice.tones = JSON.parse(doc.getElementById("baby-voice").dataset.phonemes ?? "null");
     }
-    voice.said = babySound(random, development[1]);
+    voice.said = {actions: [babySound(random, development[1])]};
     doc.addEventListener("babyz-voice-word", event => {
       voice.handled = true;
       shown()?.hear(event.detail.concept, event.detail.word);
@@ -2928,7 +2928,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     beginLesson(phrase) {
       setJustOccurred(voice.dramaTwo, baby.ticks, 60);
       const attempt = beginTeaching(phrase, voice.tones, random);
-      if (attempt) voice.wanted = phrase.concept;
+      if (attempt) wantWord(phrase.concept, false);
       return attempt;
     },
     continueLesson(phrase, word, feedback) {
@@ -2943,9 +2943,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     speechStage: () => baby.development[1],
     phrase: () => voice.phrase, loud: () => voice.loud,
     listen, reply, listenEyes: wide => askEyes(wide ? "wide" : "normal", tiredLevel(), false, wide),
-    wantWord(concept) {
-      if (voice) voice.wanted = concept;
-    },
+    wantWord,
     // The cry's plan (PLANS[6]): the crying stage at field 0x5490 and the crying sound at 0x54a8, the layered frames
     // left, RequestBabyVocalization, ResetStack(0, 5) on the floor, the offered sprite and the script state, and
     // SetJustOccured of drama variable 3.
@@ -4001,16 +3999,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
     pendingVoice.token = -1;
     pendingVoice.drama = -1;
+    if (voice?.cry) voice.cry.speaking = false;
     pendingVoice.wait = (random() >> 2) % 100 < 80 ? rand2(20, 50, random) : rand2(100, 150, random);
+  }
+  function wantWord(wanted, vary = true) {
+    if (voice) Object.assign(voice, {wanted, vary, repeats: 0});
   }
   function vocalization() {
     // The rest of HandleVocalization (0x434098), which RunUpdate calls in every update whatever the state (call at
     // 0x5880d4): on the floor, in the crib, in the high chair and on the changing table alike, as each state gives or
     // takes the baby's freedom to talk (babyz/autonomous-play.md#the-voice-off-the-floor). A crying baby whose byte
-    // 0x54b8 is clear cries instead (HandleCrying, slot +0x5e4, 0x43417d-0x43419d). Only the word of a cry's concept
-    // sets that byte, and the page's baby says no word, so it stays clear (handleCrying).
+    // 0x54b8 is clear cries instead (HandleCrying, slot +0x5e4, 0x43417d-0x43419d).
     if (baby.bite) return;
-    if (voice?.cry) {
+    if (voice?.cry && !voice.cry.speaking) {
       handleCrying();
       return;
     }
@@ -4027,16 +4028,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 0x585487-0x585497), a sound about the active goal's sprite, or at a percentChance(3) a sound of its own through
     // GetABabyVocalization(token, null, 100, 0), whose percentChance(100) draws too, and a talk wait of
     // rand2(40, 200) (0x434576-0x4345d2). Then the vocalization at 0x74e8 waits to be said (0x4345db-0x434619).
-    // 0x74e8 is never cleared, so the baby says its last sound again each time the wait runs out. The page leaves out
-    // the sound about a sprite, which needs the baby's words for the toys' concepts, and says nothing while the active
-    // goal has one.
-    if (!voice || !goals.free.talk || --voice.wait >= 1 || goals.active().sprite) return;
-    if ((random() >> 2) % 100 < 3) {
-      random();
-      voice.said = babySound(random, baby.development[1]);
+    // 0x74e8 persists across requests. Only copying a wanted word to the free voice counts as a repetition.
+    if (!voice || !goals.free.talk || --voice.wait >= 1) return;
+    const sprite = goals.active().sprite;
+    if (sprite && !voice.words) return;
+    const release = voice.words && voice.repeats >= 4 && percentChance(20);
+    if (release) wantWord(-1, false);
+    if (voice.words && voice.wanted !== -1) {
+      voice.said = wantedToken(voice.words, voice.wanted, voice.vary, baby.development[1],
+                               voice.babble, voice.tones, tiredLevel(), random);
+      voice.wait = rand2(40, 120, random);
+      voice.repeats++;
+    } else if (sprite || release || voice.said.word || percentChance(3)) {
+      const concept = wantConcept(sprite);
+      const {token, changes} = aboutSprite(voice.words, concept, baby.development[1], baby.daysOut, voice.tones,
+                                           dislikesConcept(concept), random);
+      if (token) voice.said = token;
+      if (changes?.length) onFeeding?.("word-strength", {changes});
       voice.wait = rand2(40, 200, random);
     }
-    voice.token = voice.said;
+    [voice.token, ...voice.remaining] = voice.said.actions;
   }
   function listen(phrase) {
     // The skill test for training uses the stage from before promotion (0x57541e–0x575485).
@@ -4053,8 +4064,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function reply(word, sound) {
     if (voice.token !== -1) return;
-    const [first, ...remaining] = talkActions(baby.development[1], word?.syllables, voice.babble, random, sound,
-                                              voice.tones, word?.tone, tiredLevel());
+    const [first, ...remaining] = talkToken(baby.development[1], word?.syllables, voice.babble, random, sound,
+                                            voice.tones, word?.tone, tiredLevel()).actions;
     requestSound(first);
     voice.remaining = remaining;
     seat.refusalAt = baby.ticks;
@@ -4085,7 +4096,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A baby free to look around first glances at the player with its head cocked, each time with such a sound
     // (0x59a0ef, 0x59a38a).
     if (word !== undefined && voice.words) {
-      const phrase = voice.words.get(word);
+      const phrase = voice.words.heard.get(word);
       if (phrase?.concept === concept) {
         voice.phrase = {...phrase, frame: baby.ticks};
         // The sound gate (+0x15d) can be closed while a No (+0x15e) is still allowed.
@@ -4322,13 +4333,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A cry about a concept, the dirty diaper's 33, the butterfly's 101 or the bottle's 108, says its word at a
     // percentChance(20) unless its sound is 105 or 107: it clears the vocalization that waits, asks for the word with
     // RequestBabyVocalization(concept, -1, 1) (slot +0x5ac), keeps the frame and sets byte 0x54b8, which hands the next
-    // updates to the word (0x52f5a6-0x52f629). The page's baby knows no word, so it asks for none and leaves the byte
-    // clear, and the cry goes on. Otherwise the sound goes on the layer with a count of 1 and counts as a play
+    // updates to the word (0x52f5a6-0x52f629). Pages without speech data keep the gap in the cry.
+    // Otherwise the sound goes on the layer with a count of 1 and counts as a play
     // (0x52f641), and a percentChance of the eyes' value decides how they look (0x52f668).
     if (cry.concept !== -1 && cry.sound !== 105 && cry.sound !== 107 && percentChance(20)) {
       voice.token = -1;
       voice.remaining = null;
       voice.drama = -1;
+      if (voice.words) {
+        const token = wantedToken(voice.words, cry.concept, false, baby.development[1],
+                                  voice.babble, voice.tones, tiredLevel(), random);
+        [voice.token, ...voice.remaining] = token.actions;
+        voice.drama = 1;
+        cry.speaking = true;
+      }
       cry.wordAt = baby.ticks;
     } else if (sound !== -1) {
       pushLayered(String(sound), 1);
@@ -4630,6 +4648,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function feederConcept() {
     const {food, toyKind} = seat.feeder.dataset;
     return HAND_FOOD_CONCEPT[food || toyKind];
+  }
+  function dislikesConcept(concept) {
+    if (concept >= 88 && concept <= 107) {
+      return dislikedToys.includes(concept) || (baby.favoriteToy !== -1 && baby.favoriteToy !== concept);
+    }
+    return concept >= 108 && concept <= 116 && dislikesFood(concept);
   }
   function dislikesFood(concept) {
     // DoIHateConcept (0x590ae1-0x590b88). A current favorite rules out every other food.
@@ -8236,6 +8260,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // At its end the block gives a baby awake the hiccups at percentChance(1) and then percentChance(30)
     // (0x55ac16-0x55ac77).
     if (percentChance(1) && percentChance(30) && !areWeAsleep()) baby.hiccups = true;
+    // A baby with no word in mind may choose a family word or one about an object (0x55ac84).
+    if (voice?.words && voice.wanted === -1 && percentChance(25)) {
+      if (percentChance(50)) wantWord(rand2(35, 36, random));
+      else if (percentChance(10)) wantWord(rand2(88, 116, random));
+    }
     // The last check in the block asks for something at the urgency of drama variable 4, then at
     // 20 percent (0x55ad3a-0x55ada0). The page starts the variable with live toy play on entry.
     if (baby.dramaFour) {
@@ -8251,7 +8280,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Otherwise a baby that cries about concept 33 stops at percentChance(10) (IsThisWhatIAmCryingAbout, slot +0x5e8,
     // 0x52fa05, called at 0x55aa5d).
     if (diaper.status === 1 && voice) {
-      if (voice.wanted === -1 && percentChance(5)) voice.wanted = 33;
+      if (voice.wanted === -1 && percentChance(5)) wantWord(33);
       if (Math.trunc((now() - diaper.time) / 60) > 15 && percentChance(5)) setCryingStage(0, 33);
       else if (voice.cry?.concept === 33 && percentChance(10)) setCryingStage(-1);
     }
@@ -8858,7 +8887,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           driftCare();
           carriedUpdate();
           // RunUpdate handles the waiting sound before the held state makes its next request (0x5880d4).
-          if (pendingVoice.token !== -1 && !voice?.cry && !eating()) playRequestedSound();
+          if (pendingVoice.token !== -1 && (!voice?.cry || voice.cry.speaking) && !eating()) playRequestedSound();
         }
         const moving = sampleHand();
         // Each update first frees the baby to talk at a held sleep level of 60 or below and takes that freedom from one

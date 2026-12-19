@@ -39,16 +39,24 @@ function phonemeAction(syllable, final, tone, tones, babble) {
 // The layer takes one syllable at a time (HandleVocalization, 0x4341de–0x43425e). At stage 4
 // a 70 percent draw replaces the word with one attempt or its first syllable in its original
 // position, before tiredness can change the tone (0x434b26–0x434bf0). Only tones 1 and 4 change.
-export function talkActions(stage, syllables, babble, random, fallback, tones, tone, tired) {
-  if (stage < 2 || !tones || !syllables?.length) return [speechAction(stage, syllables, babble, random, fallback)];
+export function talkToken(stage, syllables, babble, random, fallback, tones, tone, tired) {
+  if (stage < 2 || !tones || !syllables?.length) {
+    return {actions: [speechAction(stage, syllables, babble, random, fallback)]};
+  }
   if (stage === 4 && (random() >> 2) % 100 < 70) {
     const action = (random() >> 2) % 100 < 50 ? (babble[syllables[0]] ?? 31)
       : phonemeAction(syllables[0], syllables.length === 1, tone, tones, babble);
     random();
-    return [action];
+    return {actions: [action]};
   }
   if ((random() >> 2) % 100 < tired && (tone === 1 || tone === 4)) tone = 0;
-  return syllables.map((syllable, i) => phonemeAction(syllable, i === syllables.length - 1, tone, tones, babble));
+  return spokenWord(syllables, tone, tones, babble);
+}
+
+// Even a one-syllable word keeps its word ID. A first attempt at a longer word loses it.
+function spokenWord(syllables, tone, tones, babble) {
+  const actions = syllables.map((syllable, i) => phonemeAction(syllable, i === syllables.length - 1, tone, tones, babble));
+  return {actions, word: true};
 }
 
 // InitBabyTalkWordMemory (0x44d9c6) fills only an empty list. A nonempty save may
@@ -57,7 +65,7 @@ export function speechMemory(dictionary, stored) {
   const recalled = stored?.wordStrengths !== undefined;
   const known = JSON.parse(stored?.wordStrengths ?? stored?.wordStrengthChanges ?? "[]");
   const strengths = new Map(known.map(([id, , strength]) => [id, strength]));
-  const heard = new Map();
+  const heard = new Map(), concepts = new Map();
   for (const {concept, entries} of dictionary.concepts) {
     const familiar = (concept > 30 && concept < 88) || concept === 93 || concept === 94;
     const alternatives = [];
@@ -77,8 +85,11 @@ export function speechMemory(dictionary, stored) {
       const phrase = {concept, id, alternatives, entry, entries};
       for (let i = 0; i < entry.words.length; i++) heard.set(heard.size, phrase);
     }
+    // A talk-only concept (grandma) has no recognized word. Both lookups use the
+    // same alternatives so practice changes what the baby says next.
+    concepts.set(concept, {entries, alternatives});
   }
-  return heard;
+  return {heard, concepts};
 }
 
 // TrainBabyTalkWordForConcept (0x44df3f) changes every pronunciation of this concept.
@@ -109,13 +120,45 @@ function teachingAttempt({phonemes, strength}, tones, random) {
   return {syllables: phonemes, tone: strength >= 75 && (random() >> 2) % 100 < 50 ? 4 : 0};
 }
 
-// GetBabyTalkWordForConcept keeps the first strongest word in personal memory (0x44e8ed).
-// The goal takes its entry's first recognized word, then the plan takes that entry's first
-// pronunciation (0x59a5c3–0x59a5d4, 0x577841). Missing words stop the conversation.
-export function beginTeaching(phrase, tones, random) {
+// GetBabyTalkWordForConcept requires every pronunciation in personal memory (0x44e7f7).
+// It keeps the first strongest unless asked to vary a choice of two or more (0x44e8ed–0x44e969).
+function wordForConcept(phrase, vary, random) {
+  if (!phrase) return null;
   const {alternatives, entries} = phrase;
   if (!alternatives.length || entries.reduce((n, entry) => n + entry.talk.length, 0) !== alternatives.length) return null;
-  const best = alternatives.reduce((a, b) => b.strength > a.strength ? b : a);
+  if (vary && alternatives.length > 1) return alternatives[(random() >> 2) % alternatives.length];
+  return alternatives.reduce((a, b) => b.strength > a.strength ? b : a);
+}
+
+// GetABabyVocalization takes the selected word directly in the current tone (0 at
+// 0x434a57). A missing word always uses a generic sound followed by the tiredness draw.
+export function wantedToken(words, concept, vary, stage, babble, tones, tired, random) {
+  if (concept === 0) return {actions: [babySound(random, stage)]};
+  const word = wordForConcept(words?.concepts.get(concept), vary, random);
+  if (!word) return {actions: [babySound(random)]};
+  return talkToken(stage, word.phonemes, babble, random, 25, tones, 0, tired);
+}
+
+// GetABabyVocalization for a sprite (0x434643) keeps the last sound on uncertainty, even
+// if this attempt teaches the baby enough to speak the word next time (0x4347d7).
+export function aboutSprite(words, concept, stage, daysOut, tones, hates, random) {
+  random(); // percentChance(100)
+  const phrase = words?.concepts.get(concept);
+  const word = wordForConcept(phrase, false, random);
+  if (!word || !tones) return {token: {actions: [babySound(random, stage)]}};
+  if (stage === 0 || word.strength < (stage === 1 ? 40 : 75)) {
+    const changes = stage >= 7 && daysOut > 12 ? practiceWord({...phrase, id: word.id}, stage) : [];
+    return {changes};
+  }
+  return {token: spokenWord(word.phonemes, hates ? 2 : 0, tones)};
+}
+
+// For the entry with the strongest word the goal uses its first recognized word
+// and the plan uses its first pronunciation (0x59a5c3–0x59a5d4, 0x577841).
+export function beginTeaching(phrase, tones, random) {
+  const best = wordForConcept(phrase, false, random);
+  if (!best) return null;
+  const {alternatives, entries} = phrase;
   const entry = entries.find(row => row.talk.some(([id]) => id === best.id));
   if (!entry.words.length) return null;
   const word = alternatives.find(item => item.id === entry.talk[0][0]);

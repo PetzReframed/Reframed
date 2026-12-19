@@ -155,6 +155,15 @@ The original turns the microphone back on when the game starts with `VoiceRecMic
 
 [The installed comparison](../../tests/babyz/test_installed_goal_manager.py) checks the choices against the program and the three child scripts. [The voice tests](../../tests/babyz/babyz-voice.test.mjs) check the order of the syllables and the effect of development and tiredness on the attempted word.
 
+### Speaking without a prompt
+
+With `--voice` a baby can repeat a word learned from the player, ask for something while crying, or name a toy during play. The baby can also choose a word without hearing it first. Some pronunciations in the original list have no corresponding microphone command.
+
+- `SetCurrentWordIWantToSay` (`0x4357fd`) starts a count at zero. At a care check, a baby with no word in mind has a 25 percent chance to consider one. Half those draws choose between concepts 35 and 36. In the other half, one draw in ten picks a concept from 88 to 116 (`0x55ac84`).
+- The word takes precedence over the toy. After four copies, each new attempt has a 20 percent chance to release it. A full word stays in the last-sound slot even if it has just one syllable. Without a target, that slot prompts a fresh sound on the next free turn (`0x434418–0x434639`). The ordinary post-speech wait replaces the initial wait when the final syllable starts.
+- A baby that knows a target's name says the whole word. At speech stage 1 it needs strength 40. Later it needs 75. A disliked toy or food gets tone 2. When unsure, the baby repeats the previous sound. From stage 7, after more than twelve days with at least five minutes out, that try also trains the word for next time (`0x434643–0x434839`).
+- A [cry](autonomous-play.md#a-crying-babys-voice) can replace a pending sound with its own request. It uses the strongest pronunciation and keeps the other word in mind. The baby's speech stage affects how many syllables come out.
+
 ### Listening and repeating words
 
 Give a baby time to answer before saying the word again. A baby free to listen turns to the player and blinks. The newest phrase must be more than two updates newer than the last accepted phrase. At the first stage there is a 50 percent chance of advancing to speech stage 1. Only subsequent phrases count as practice. At stage 1 the baby usually tries the first syllable. At stage 4 a word can shorten to an attempt. A more experienced baby can say several syllables in order, with the tone on the last one. The listening plan itself can shorten a word to one syllable at a 30 percent draw.

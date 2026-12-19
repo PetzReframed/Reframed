@@ -6,7 +6,7 @@ import test from "node:test";
 import {createBrowserVoiceCommands} from "../../web/shared/browser-voice-capture.js";
 import {createBrowserI18n} from "../../web/shared/browser-i18n.js";
 import {BABYZ_VOICE_KEY} from "../../web/babyz/storage.mjs";
-import {babySound, beginTeaching, genericBabySound, practiceWord, speechAction, speechMemory, talkActions, teachWord}
+import {aboutSprite, babySound, beginTeaching, genericBabySound, practiceWord, speechAction, speechMemory, talkToken, teachWord, wantedToken}
   from "../../web/babyz/speech.mjs";
 import {babyzVoiceGame, bindBabyzVoice, heardWord, meterStep, voiceEngineCanRun, voiceWords}
   from "../../web/babyz/voice.mjs";
@@ -331,20 +331,20 @@ test("a requested word uses the current speech stage and at stage 1 usually atte
 test("each spoken syllable gets an action and only the last one takes the word's tone", () => {
   const tones = [[74, 75, 76, 78, 77, 215], [124, 121, 122, 119, 123, 221]];
   const speak = (stage, tone, ...words) =>
-    drawnSound(words, random => talkActions(stage, [0, 1, 0], [27, 120], random, 25, tones, tone, 50));
+    drawnSound(words, random => talkToken(stage, [0, 1, 0], [27, 120], random, 25, tones, tone, 50).actions);
   for (const [tone, final] of [75, 76, 78, 77, 215, 27].entries()) {
     assert.deepEqual(speak(2, tone, 200), [74, 124, final]);
     assert.deepEqual(speak(3, tone, 196), [74, 124, tone === 1 || tone === 4 ? 75 : final]);
   }
   assert.deepEqual(speak(0, 4, 12, 0), [24]);
   assert.deepEqual(speak(1, 4, 0, 0), [27]);
-  assert.deepEqual(drawnSound([0], random => talkActions(2, [1], [27, 120], random, 25, null, 4, 50)), [25]);
+  assert.deepEqual(drawnSound([0], random => talkToken(2, [1], [27, 120], random, 25, null, 4, 50).actions), [25]);
 });
 
 test("stage 4 can replace a word by an attempt or by its first syllable before the tiredness draw", () => {
   const tones = [[74, 75, 76, 78, 77, 215], [124, 121, 122, 119, 123, 221]];
   const speak = (syllables, ...words) =>
-    drawnSound(words, random => talkActions(4, syllables, [27, 120], random, 25, tones, 4, 50));
+    drawnSound(words, random => talkToken(4, syllables, [27, 120], random, 25, tones, 4, 50).actions);
   assert.deepEqual(speak([1, 0], 276, 196, 0), [120]);
   assert.deepEqual(speak([1, 0], 276, 200, 0), [124]);
   assert.deepEqual(speak([1], 276, 200, 0), [221]);
@@ -364,7 +364,7 @@ test("speech memory uses flat recognition order for skipped or reordered words a
     {words: [[8, "ball"], [2, "bounce"]], talk: [[19, [3, 4]]]},
     {words: [[0, "roll"]], talk: [[9, [5]]]},
   ]}]};
-  const memory = speechMemory(dictionary, {wordStrengths: "[[9,[5],12],[19,[3,4],44]]"});
+  const memory = speechMemory(dictionary, {wordStrengths: "[[9,[5],12],[19,[3,4],44]]"}).heard;
   const words = voiceWords(dictionary);
   assert.deepEqual(words.map(({id}) => memory.get(id).id), [19, 19, 9]);
   assert.equal(memory.has(8), false);
@@ -374,7 +374,7 @@ test("speech memory uses flat recognition order for skipped or reordered words a
 });
 
 test("practice strengthens the matched pronunciation and weakens its alternatives within the baby's limits", () => {
-  const memory = speechMemory(phrases);
+  const memory = speechMemory(phrases).heard;
   const word = memory.get(5);
   assert.equal(word.id, 2);
   assert.deepEqual(memory.get(6).alternatives.map(w => w.strength), [0]);
@@ -391,10 +391,10 @@ test("practice strengthens the matched pronunciation and weakens its alternative
 
 test("a baby's saved word list limits practice while a browser-only change keeps the dictionary defaults", () => {
   const saved = JSON.stringify([[1, [5], 7]]);
-  const native = speechMemory(phrases, {wordStrengths: saved});
+  const native = speechMemory(phrases, {wordStrengths: saved}).heard;
   assert.deepEqual(practiceWord(native.get(3), 7), [{id: 1, phonemes: [5], strength: 2}]);
   assert.deepEqual(native.get(7).alternatives, []);
-  const fresh = speechMemory(phrases, {wordStrengthChanges: saved});
+  const fresh = speechMemory(phrases, {wordStrengthChanges: saved}).heard;
   assert.deepEqual(practiceWord(fresh.get(3), 7).map(w => w.strength), [70, 2, 15]);
 });
 
@@ -404,7 +404,7 @@ teachingTones[5] = [136, 133, 134, 131, 135, 223];
 teachingTones[7] = [142, 139, 140, 137, 141, 224];
 
 test("teaching starts from the strongest entry in memory and speaks its first pronunciation", () => {
-  const phrase = speechMemory(phrases).get(4);
+  const phrase = speechMemory(phrases).heard.get(4);
   const begin = (...draws) => drawnSound(draws, random => beginTeaching(phrase, teachingTones, random));
   assert.deepEqual(begin(), {word: phrase.alternatives[0], token: {syllables: [3, 4], tone: 0}, changes: []});
   phrase.alternatives[2].strength = 50;
@@ -414,12 +414,12 @@ test("teaching starts from the strongest entry in memory and speaks its first pr
   phrase.alternatives[1].strength = 75;
   assert.deepEqual(begin(196).token, {syllables: [3, 4], tone: 4});
   assert.deepEqual(begin(200).token, {syllables: [3, 4], tone: 0});
-  const sparse = speechMemory(phrases, {wordStrengths: "[[0,[3,4],70]]"});
+  const sparse = speechMemory(phrases, {wordStrengths: "[[0,[3,4],70]]"}).heard;
   assert.equal(drawnSound([], random => beginTeaching(sparse.get(3), teachingTones, random)), null);
 });
 
 test("an uncertain baby tries the first syllable as a final sound and can keep the whole word from 30", () => {
-  const phrase = speechMemory(phrases).get(3);
+  const phrase = speechMemory(phrases).heard.get(3);
   const attempt = (strength, ...draws) => {
     phrase.alternatives[0].strength = strength;
     return drawnSound(draws, random => beginTeaching(phrase, teachingTones, random)).token;
@@ -433,7 +433,7 @@ test("an uncertain baby tries the first syllable as a final sound and can keep t
 });
 
 test("correction changes the attempted pronunciation and praise uses its strength before training", () => {
-  const memory = speechMemory(phrases), phrase = memory.get(3);
+  const memory = speechMemory(phrases).heard, phrase = memory.get(3);
   const word = phrase.alternatives[0];
   const corrected = drawnSound([], random => teachWord(phrase, word, memory.get(5), 1, teachingTones, random));
   assert.deepEqual(corrected.token, {action: 111});
@@ -450,7 +450,7 @@ test("correction changes the attempted pronunciation and praise uses its strengt
 });
 
 test("No skips a drawn position equal to the talk ID and the same entry accepts a second pronunciation", () => {
-  const phrase = speechMemory(phrases).get(3);
+  const phrase = speechMemory(phrases).heard.get(3);
   const no = drawnSound([0], random => teachWord(phrase, phrase.alternatives[0], {concept: 4}, 7, teachingTones, random));
   assert.equal(no.word.id, 1);
   assert.deepEqual(no.token, {action: 111});
@@ -461,7 +461,7 @@ test("No skips a drawn position equal to the talk ID and the same entry accepts 
 });
 
 test("unknown words, unrelated words and the end of a lesson leave a beginner's strengths alone", () => {
-  const memory = speechMemory(phrases), phrase = memory.get(6);
+  const memory = speechMemory(phrases).heard, phrase = memory.get(6);
   const first = drawnSound([], random => beginTeaching(phrase, teachingTones, random));
   assert.deepEqual(first.token, {action: 117});
   const answer = (concept, ...draws) => drawnSound(draws, random =>
@@ -473,4 +473,67 @@ test("unknown words, unrelated words and the end of a lesson leave a beginner's 
   assert.deepEqual(answer(31, 196).token, {syllables: [2], tone: 1});
   assert.deepEqual(answer(31, 200, 16).token, {action: 25});
   assert.equal(answer(2), null);
+});
+
+const wants = {concepts: [
+  {concept: 32, entries: [{words: [], talk: [[0, [3, 7]]]}]},
+  {concept: 88, entries: [{words: [[0, "ball"]], talk: [[1, [7, 5]], [2, [3]]]},
+                          {words: [[1, "bounce"]], talk: [[3, [5]]]}]},
+]};
+
+function wanted(memory, concept, vary, stage, ...draws) {
+  return drawnSound(draws, random => wantedToken(memory, concept, vary, stage, [27, 120, 28, 33],
+                                                 teachingTones, 50, random).actions);
+}
+
+test("a wanted word keeps the first pronunciation in a tie and follows practice across entries", () => {
+  const memory = speechMemory(wants);
+  assert.deepEqual(wanted(memory, 88, false, 7, 0), [142, 133]);
+  practiceWord(memory.heard.get(1), 7);
+  assert.deepEqual(wanted(memory, 88, false, 7, 0), [133]);
+  const saved = speechMemory(wants, {wordStrengthChanges: "[[2,[3],30],[3,[5],30]]"});
+  assert.deepEqual(wanted(saved, 88, false, 7, 0), [86]);
+  assert.deepEqual(wanted(saved, 88, true, 7, 0, 0), [142, 133]);
+  assert.deepEqual(wanted(saved, 88, true, 7, 11, 0), [133]);
+});
+
+test("a single talk-only word skips the variation draw and still follows the baby's speech stage", () => {
+  const memory = speechMemory(wants);
+  assert.equal(memory.heard.size, 2);
+  assert.deepEqual(wanted(memory, 32, true, 0, 12, 0), [24]);
+  assert.deepEqual(wanted(memory, 32, true, 1, 356, 0), [33]);
+  assert.deepEqual(wanted(memory, 32, true, 4, 276, 200, 0), [84]);
+  assert.deepEqual(wanted(memory, 32, true, 7, 0), [84, 139]);
+});
+
+test("a missing wanted pronunciation gives a generic sound even when stage 1 can babble for concept zero", () => {
+  const memory = speechMemory(wants, {wordStrengths: "[[1,[7,5],50],[3,[5],40]]"});
+  assert.deepEqual(wanted(memory, 88, true, 1, 16, 0), [22]);
+  assert.deepEqual(wanted(memory, 32, false, 7, 12, 0), [24]);
+  assert.deepEqual(wanted(memory, 36, true, 1, 12, 0), [24]);
+  assert.deepEqual(wanted(undefined, 33, true, 7, 12, 0), [24]);
+  assert.deepEqual(wanted(memory, 0, false, 1, 200, 4, 0), [28]);
+});
+
+test("naming a target uses the whole word at strength 40 for stage one or 75 later, with tone two for dislikes", () => {
+  const say = (stage, strength, hates = false) => {
+    const memory = speechMemory(wants, {wordStrengthChanges: JSON.stringify([[1, [7, 5], strength]])});
+    return drawnSound([0], random => aboutSprite(memory, 88, stage, 12, teachingTones, hates, random));
+  };
+  assert.deepEqual(say(0, 100), {changes: []});
+  assert.deepEqual(say(1, 39), {changes: []});
+  assert.deepEqual(say(1, 40), {token: {actions: [142, 133], word: true}});
+  assert.deepEqual(say(7, 74), {changes: []});
+  assert.deepEqual(say(7, 75, true), {token: {actions: [142, 131], word: true}});
+});
+
+test("after twelve days out an uncertain baby practices before it can name a toy next time", () => {
+  const memory = speechMemory(wants, {wordStrengthChanges: "[[1,[7,5],60]]"});
+  const speak = (stage, days) => drawnSound([0], r => aboutSprite(memory, 88, stage, days, teachingTones, false, r));
+  assert.deepEqual(speak(7, 12), {changes: []});
+  assert.deepEqual(speak(4, 13), {changes: []});
+  assert.deepEqual(speak(7, 13), {changes: [{id: 1, phonemes: [7, 5], strength: 80}]});
+  assert.deepEqual(speak(7, 13), {token: {actions: [142, 133], word: true}});
+  assert.deepEqual(drawnSound([0, 12, 0], r => aboutSprite(memory, undefined, 7, 13, teachingTones, false, r)),
+                   {token: {actions: [24]}});
 });
