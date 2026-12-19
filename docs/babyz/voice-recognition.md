@@ -147,16 +147,21 @@ The original turns the microphone back on when the game starts with `VoiceRecMic
 
 **A heard word.** The engine listens for the page's flat list of recognized words and hands back the places of the words it heard. The page takes the last one, as `RealRecoWordCB` keeps one word, and gives it the concept of the word at that place. The original looks the place up as a word's number instead, and the two agree for every installed list (see [what a heard word does](#what-a-heard-word-does)). The page then sends the event `babyz-voice-word` with the word's place, text, concept number and concept name, and a line on the page says `Heard “ball”.` with the word. The engine listens for no baby's name, because the original defines none (`DefinePetNameVocabulary` answers 0). The shared matcher's filler words and spelling aliases are Petz 5's.
 
+### Saying No
+
+While the baby is free to respond, **No** adds goal 28 at priority 98 or the active priority, whichever is higher. A baby facing at least 60 degrees away turns towards the pointer and cocks its head. The first pose otherwise starts immediately. The baby cocks its head in that pose, asks for sound 112 and repeats the pose for five seconds including the time spent turning. Each later repetition has a ten percent chance. The plan holds off automatic talking and looking until it ends.
+
+[Plan 31](../../web/babyz/entry-playback.mjs) uses the current core pose and the usual turn towards the pointer. While waiting it has a two percent chance per update of cocking the head. A sound follows 60 percent of these looks, usually action 112. The other choice uses the generic sound of a baby that has not learned the word for the player. [Installed checks](../../tests/babyz/test_installed_goal_manager.py) cover the instructions at `0x59a174–0x59a227` and `0x574a81–0x57521e`. [Goal tests](../../tests/babyz/goal-manager.test.mjs) cover the turn boundary, waiting, completion and interruption.
+
 ### What remains
 
 Where the house page's pose view holds [the baby's voice](autonomous-play.md#the-babys-voice), [entry playback](../../web/babyz/entry-playback.mjs) listens for the event `babyz-voice-word`. For a baby on the floor it tests whether goal 28 may start, from the active goal, its priority and the baby's place against the room. Concept 3 soothes the baby once (`HandleRewarded`) and concept 7 three times. Concept 4 runs `HandleDisciplined`, whose draws may start a cry, most often from the third no on. Free to look around, the baby then glances at the player with an ear cocked and asks for a giggle at concept 3, and for action 112 at concept 4 when goal 28 may not start. The microphone sends `babyz-voice-sound` when its level reaches 3 without a word and when it drops below 3, and while it is 3 or more the page makes event 42 once every 28 updates. The next update that handles no word reacts as to concept −2: the soothing draw, which soothes the baby once when it passes, then the glance and action 111 or a curious sound by the urgency of drama variable 1. The page then clears byte `0x51de`, where the original's code was found to clear it only in `InitBabySprite`, which would make the baby react in every update after one sound. That reading was not confirmed in the running game, and its effect on a player is large, so the page gives one reaction to each event. Concepts 0 and 2 react the same way, but the page's microphone never gives them. The vocalization plays on the baby's layer in a later update. The other reactions need machinery the prepared pages do not have:
 
-- Goals 28, 29 and 36 need walking to a sprite or the cursor, turning, looking at the player, the actions `PlayScript3` picks by core pose, and baby sounds by type and by word.
+- Goals 29 and 36 need the baby's words and voiced syllables.
 - Goal 36 also needs the word memory and `GetBabyTalkWordForConcept`, `ReactToUserTeaching`, the development stages of skills, and goal 23 with the sprite it is about.
-- Negative feedback also adds goal 28, which the page leaves out ([crying on the pages](autonomous-play.md#crying-on-the-pages)).
 - The addressed baby, and every reaction in the crib, the high chair or the hand.
 
-A reaction that moves the baby would need frames at every turn, which the prepared pages do not hold ([what remains](autonomous-play.md#what-remains)), so goals 28, 29 and 36 are not built. Events 44 to 46 are not sent either: no routine that pushes them has been found.
+Events 44 to 46 are not sent: no routine that pushes them has been found.
 
 ## Checks
 

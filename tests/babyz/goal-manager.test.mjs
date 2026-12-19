@@ -120,6 +120,60 @@ test("Babble vocalizes at 5 percent once its wait has run out and looks at 5 per
 });
 
 // Plan 43 faces the player, picks 294 and sound 25 and asks twice, then starts its search.
+function reaction(turn = 0) {
+  const view = page({words: [156]});
+  Object.assign(view, {
+    turn: () => turn, corePose: () => 3, locomoteToCursor() { view.calls.push(["turn"]); return true; },
+    requestSound: sound => view.calls.push(["request", sound]),
+    feel(...data) { view.calls.push(["feel", ...data]); return 5; },
+    unfeel(token) { if (token) view.calls.push(["unfeel", token]); },
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 28, priority: 98});
+  goals.update();
+  return {goals, view};
+}
+
+test("a no from the player turns the baby first at 60 degrees, then repeats its core pose for five seconds", () => {
+  const {goals, view} = reaction(-60);
+  assert.deepEqual(view.calls.splice(0), [["started", "reactToNo"], ["feel", 1, 40], ["turn"], ["lookAtUserEarCock"]]);
+  assert.equal(goals.active().plan.id, 31);
+  assert.equal(goals.active().plan.step, 1);
+  assert.equal(goals.free.look, 0);
+  assert.equal(goals.free.talk, false);
+  const pose = [["playScript", 3], ["lookAtUserEarCock"], ["request", 112]];
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.splice(0), pose);
+  view.tick(69);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.splice(0), pose);
+  view.tick();
+  view.words.push(36);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.splice(0), pose);
+  view.words.push(40, 12);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["unfeel", 5], ["feel", 1, 1, {seconds: 6}], ["generate"]]);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(view.words, []);
+});
+
+test("while reacting to no a baby already facing the player can look up and repeat its sound", () => {
+  const {goals, view} = reaction(59);
+  assert.equal(goals.active().plan.step, 5);
+  assert.deepEqual(view.calls.splice(0).slice(2), [["playScript", 3], ["lookAtUserEarCock"], ["request", 112]]);
+  view.words.push(8, 4, 240, 0, 236, 296);
+  goals.update();
+  assert.deepEqual(view.calls, []);
+  goals.update();
+  assert.deepEqual(view.calls.splice(0), [["lookAtUserEarCock"]]);
+  goals.update();
+  assert.deepEqual(view.calls.splice(0), [["lookAtUserEarCock"], ["request", 112]]);
+  goals.setPlanStepStatus(4);
+  assert.deepEqual(view.calls, [["unfeel", 5], ["generate"]]);
+  assert.deepEqual(view.words, []);
+});
+
 function seekingPlan({concept = 108, fullness = 9, offered = null} = {}) {
   const view = page({words: [0, 0, 0, 100, 0, 0, 200, 200]});
   Object.assign(view, {

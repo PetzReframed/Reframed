@@ -571,10 +571,10 @@ const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, chaseSprite: 4, cry: 
                   idle: 14, inCrib: 15,
                   lookAroundAtToys: 17, onPillow: 18, pictureBook: 20, playBlocks: 21, playMusic: 22,
                   playWithSprite: 23, poop: 24, reactToClothing: 25,
-                  reactToMusic: 27, sitOnCouch: 31, sleep: 32, slideDownSlide: 33, suckleSprite: 34,
+                  reactToMusic: 27, reactToNo: 28, sitOnCouch: 31, sleep: 32, slideDownSlide: 33, suckleSprite: 34,
                   throwSpriteAtSprite: 37, wantAndSeekSprite: 39};
 const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 18: 22, 20: 24, 21: 25, 22: 26,
-                 24: 28, 25: 30, 26: 29, 27: 7, 31: 34, 32: 35, 33: 36, 34: 37, 39: 43};
+                 24: 28, 25: 30, 26: 29, 27: 7, 28: 31, 31: 34, 32: 35, 33: 36, 34: 37, 39: 43};
 
 function emptyGoal() {
   // GoalToken::InternalInitialize (0x5aa24c) and the plan token's initialization (0x5a89a3, 0x5a9730). Babble keeps its
@@ -640,6 +640,39 @@ const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, h
 // HandleRewarded with the goal's sprite and the empty sprite (0x5cf0e8), which changes nothing when both are the empty
 // sprite, and the plan succeeds. The page's drawn goals carry no sprite, and it leaves the reward out.
 const PLANS = {
+  // BabyPlanReactToNo (0x574a81). A large turn looks up twice, once as the turn starts and
+  // once on reaching the core pose. The five seconds include time spent turning.
+  31(goals, plan, page, goal, start) {
+    if (start) plan.emotion = page.feel(1, rand2(1, 40, page.random));
+    goals.free.talk = false;
+    goals.free.look = 0;
+    if (plan.step === 0) {
+      if (Math.abs(page.turn()) >= 60) {
+        const turning = page.locomoteToCursor();
+        if (!turning) page.faceUser();
+        page.lookAtUserEarCock();
+        if (turning) return;
+      }
+      goals.setupGoToStep(plan, 4);
+    } else if (plan.step === 4) {
+      page.playScript(page.corePose());
+      page.lookAtUserEarCock();
+      page.requestSound(112, true);
+    } else if (plan.step === 1 || plan.step === 5) {
+      if (percent(page) < 2) {
+        page.lookAtUserEarCock();
+        if (percent(page) < 60) page.requestSound(percent(page) < 75 ? 112 : babySound(page.random), true);
+      }
+    } else if (plan.step === 6) {
+      if (plan.seconds < 5 || percent(page) < 10) goals.setupGoToStep(plan, 4);
+    } else if (plan.step === 8) {
+      page.unfeel(plan.emotion);
+      plan.emotion = null;
+      page.feel(1, 1, {seconds: rand2(3, 6, page.random)});
+      goals.planSuccess();
+    }
+  },
+
   // BabyPlanWantAndSeekSprite (0x579b1e, step table at 0x57ab4a). The first actions
   // address the player. The next ones look for the toy and can lead into a short walk.
   43(goals, plan, page, goal, start) {
@@ -1810,7 +1843,7 @@ export function createGoalManager(page) {
   function cleanUp(plan) {
     if (plan.id === 14) page.stopFloorFeeding?.();
     // DispatchPlans with its second argument set calls the plan's CleanUp, which takes away the emotion that
-    // plan 7, 24, 25, 28, 29 or 43 gave the baby (0x56ba43, 0x5702de, 0x57323b, 0x573c6f, 0x57abc4).
+    // plan 7, 24, 25, 28, 29, 31 or 43 gave the baby (0x56ba43, 0x5702de, 0x57323b, 0x573c6f, 0x57abc4).
     // A goal that is only deleted leaves its plan's emotion to the baby.
     page.unfeel?.(plan.emotion);
     // Plan 7's CleanUp then draws a percent below the urgency of drama variable 4 and one below 50, which would set
@@ -3829,10 +3862,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       handleCrying();
       return;
     }
-    // Otherwise a vocalization that waits at 0x7514 plays on the layer once no layered frame is left, with a count of 1
-    // (PushLayeredScript, slot +0x8ec), marks the drama variable it names (SetJustOccured, 0x43430c-0x434328), and
-    // the talk wait starts again: rand2(20, 50) at a percentChance(80), else rand2(100, 150) (0x4341ab-0x4341cd,
-    // 0x4342ed-0x434387).
     if (pendingVoice.token !== -1) {
       // RunUpdate handles the voice before UpdateGoals and the state (0x5880d4, 0x5881a7, 0x5881df).
       // A new request from plan 28, feeding or sleep waits for the next update.
@@ -3867,14 +3896,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const goal = goals.active();
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
     const [left, , right, bottom] = drawRect();
-    const mayStart = ![8, 12, 15, 32].includes(goal.id) && goal.priority < 100 && left - box.x >= -20
+    const mayStart = ![8, 12, 15, 28, 32].includes(goal.id) && goal.priority < 100 && left - box.x >= -20
       && right - (box.x + box.width) <= 20 && bottom - (box.y + box.height) <= 20;
     // Positive feedback, concept 3: HandleRewarded(cursor, empty sprite, false, true) (0x59a12d-0x59a14c), which
     // soothes the baby once (0x5cf118-0x5cf128), then, free to look around, a giggle, PickFrom4(24, 24, 24, 26)
     // (GetAGiggle, 0x435869), through RequestBabyVocalization(int, 1) (0x434cc7, 0x59a345-0x59a3c7). Negative
     // feedback, concept 4: HandleDisciplined (disciplined), then goal 28 where a goal may start, and otherwise, free to
-    // look around, sound type 20, action 112 (0x434d05, 0x59a3cf-0x59a3e1). The page leaves out goal 28, which turns
-    // and moves the baby.
+    // look around, sound type 20, action 112 (0x434d05, 0x59a3cf-0x59a3e1).
     //
     // An unrecognized phrase, a general sound or another baby's name, concepts -2, 0 and 2: a percentChance(25) for
     // IncrementSoothed(1), then action 111 while drama variable 1's urgency is 100, and otherwise a curious sound,
@@ -3899,7 +3927,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     } else if (concept === 4) {
       disciplined();
-      if (!mayStart && goals.free.look) {
+      if (mayStart) goals.addGoal({id: 28, priority: Math.max(98, goal.priority)});
+      else if (goals.free.look) {
         divert("player", true);
         requestSound(112);
       }

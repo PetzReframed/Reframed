@@ -3000,10 +3000,7 @@ test("praise makes the baby giggle while it may look around, and a no says sound
   baby.words.push(0, 0);
   baby.update();
   assert.deepEqual(baby.voices(), ["23a"]);
-  // During Babble goal 28 may start, which the page leaves out: the second no only draws (words 0 and 0). Praise
-  // draws a giggle, action 26 for word 12.
-  baby.words.push(0, 0);
-  baby.hear(4);
+  // During Babble praise draws a giggle, action 26 for word 12.
   baby.words.push(12);
   baby.hear(3);
   assert.deepEqual(baby.words, []);
@@ -3013,8 +3010,8 @@ test("praise makes the baby giggle while it may look around, and a no says sound
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.voices(), ["26b"]);
   // A baby more than 20 pixels past the room's right edge may start no goal, so a no asks for sound type 20, action
-  // 112, which the layer takes when the giggle shows its last frame (word 0) and says after that frame. The third no
-  // passes the percentChance(10) for word 0 and only draws rand2(3, 5) (word 0).
+  // 112, which the layer takes when the giggle shows its last frame (word 0) and says after that frame. The second no
+  // passes the percentChance(90) for word 0 and only draws rand2(3, 5) (word 0).
   baby.moveTo(1100, 300);
   baby.words.push(0, 0);
   baby.hear(4);
@@ -3026,6 +3023,33 @@ test("praise makes the baby giggle while it may look around, and a no says sound
   assert.deepEqual(baby.voices(), ["112a"]);
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.stages(), []);
+});
+
+test("a no during Babble starts the reaction and plays its sound after the first pose", () => {
+  const baby = idleBaby({voice: true, entry: "24,24", words: [0, 0, 0]});
+  baby.words.push(0, 0, 0);
+  baby.entered();
+  baby.words.push(0, 0);
+  baby.update();
+  assert.deepEqual(baby.voices(), ["23a"]);
+  // The first no only gives a timed emotion. Plan 31 then draws its strength and five head angles.
+  baby.words.push(0, 0);
+  baby.hear(4);
+  baby.words.push(0, 0, 0, 0, 0, 0);
+  baby.update();
+  assert.equal(baby.resumes().at(-1), "reactToNo");
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.voices(), []);
+  // After the one-frame sit the next ear cock takes five more draws. The queued action
+  // starts on the free layer, and its cue plays on the next update.
+  baby.words.push(8, 0, 0, 0, 0, 0, 0, 0, 0);
+  baby.update();
+  assert.deepEqual(baby.voices(), []);
+  assert.deepEqual(baby.words, []);
+  baby.words.push(8, 0, 0, 0, 0, 0);
+  baby.update();
+  assert.deepEqual(baby.voices(), ["112a"]);
+  assert.deepEqual(baby.words, []);
 });
 
 test("a baby told no often enough cries with sounds 112, 106 and 105 until soothing ends the cry", () => {

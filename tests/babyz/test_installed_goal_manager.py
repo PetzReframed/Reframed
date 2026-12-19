@@ -287,6 +287,39 @@ class InstalledGoalManagerTests(unittest.TestCase):
         for address, expected in HEARD_CODE:
             self.assertEqual(self.at(address), [expected], hex(address))
 
+    def test_hearing_no_can_add_goal_28_at_the_active_priority_or_98(self):
+        # Concept 4 uses the feedback handler. Discipline runs even when the current goal, priority
+        # or draw bounds block a new reaction. The fallback glance and sound are in VOICE_CODE.
+        self.assertEqual(self.slot(0x59ab65, 4 * (4 + 2)), 0x59a114)
+        self.assertEqual(self.at(0x599cdd, 0x599d1c, 0x599d30, 0x599d44, 0x599d4d),
+                         [("mov", "al, byte ptr [eax + 0x15e]"), ("cmp", "ecx, -0x14"), ("cmp", "eax, 0x14"),
+                          ("cmp", "edx, 0x14"), ("mov", "byte ptr [ebp - 0x34], 0")])
+        self.assertEqual(self.at(0x599d74, 0x599d78, 0x599d7a, 0x599d80, 0x599d8d),
+                         [("cmp", "dword ptr [ebp - 0x3c], 0x64"), ("jge", "0x599d89"),
+                          ("cmp", "dword ptr [ebp - 0x3c], 0x62"), ("mov", "dword ptr [ebp - 0x3c], 0x62"),
+                          ("mov", "byte ptr [ebp - 0x34], 0")])
+        self.assertEqual(self.at(0x59a174, 0x59a17a, 0x59a185, 0x59a1db, 0x59a1df, 0x59a1eb, 0x59a227),
+                         [("call", "dword ptr [eax + 0x8e0]"), ("mov", "ecx, dword ptr [ebp - 0x34]"),
+                          ("je", "0x59a345"), ("mov", "eax, dword ptr [ebp - 0x3c]"), ("push", "0x1c"),
+                          ("call", "0x5a9f57"), ("call", "dword ptr [edx + 0x10]")])
+        # The filter never nominates this goal. Once active it blocks new voice goals and starts plan 31.
+        self.assertEqual([self.slot(0x6ce08c, off) for off in (0xc, 4)], [0x54cafc, 0x54cb0b])
+        self.assertEqual(self.at(0x54cb03, 0x54cb34, 0x54cb3e, 0x54cb48, 0x54cb52, 0x54cb5c, 0x54cb68),
+                         [("xor", "eax, eax"), ("mov", "byte ptr [edx + 0x15c], 1"),
+                          ("mov", "byte ptr [eax + 0x15d], 0"), ("mov", "byte ptr [ecx + 0x15e], 0"),
+                          ("mov", "byte ptr [edx + 0x15f], 1"), ("mov", "dword ptr [eax + 0x44], 0x1f"),
+                          ("mov", "dword ptr [ecx + 0x34], 5")])
+
+    def test_plan_31_turns_to_the_player_and_repeats_the_core_pose_and_sound(self):
+        self.assertEqual([self.slot(0x6ce518, off) for off in (4, 8)], [0x574a81, 0x5751dd])
+        self.assertEqual(struct.unpack("<9I", self.read(0x5751b9, 36)),
+                         (0x574c22, 0x574f85, 0x574f85, 0x574f85, 0x574cda, 0x574f85, 0x574d44, 0x574f85, 0x574d96))
+        self.assertEqual([self.slot(BABY_VTABLE, off) for off in (0xf8, 0x514, 0x524, 0x7ec, 0x814, 0x994)],
+                         [0x4db896, 0x5db136, 0x5db168, 0x52c36c, 0x52cdf1, 0x5942ad])
+        self.assertEqual(self.slot(0x434ee4, 4 * (20 - 1)), 0x434eb6)
+        for address, expected in REACT_TO_NO_PLAN:
+            self.assertEqual(self.at(address), [expected], hex(address))
+
     def test_a_no_starts_a_cry_and_the_crying_voice_and_soothing(self):
         for offset, target in CRY_SLOTS:
             self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
@@ -667,6 +700,46 @@ VOICE_CODE = (
     (0x5aa295, ("mov", "byte ptr [eax + 0x15e], 1")), (0x545ad7, ("mov", "byte ptr [edx + 0x15e], 0")),
 )
 # A sound without a word and drama variable 1 (babyz/autonomous-play.md#a-heard-word): ScriptSprite's PushScript,
+REACT_TO_NO_PLAN = (
+    # Permanent emotion 1 at strength rand2(1, 40) and priority 75. Every Execute disables automatic speech and looks.
+    (0x574ae2, ("push", "1")), (0x574ae4, ("push", "2")), (0x574ae8, ("push", "0x28")), (0x574aea, ("push", "1")),
+    (0x574aec, ("call", "0x4f9165")), (0x574af5, ("push", "0x4b")), (0x574b44, ("push", "1")),
+    (0x574b92, ("mov", "dword ptr [ecx + 0x50], eax")), (0x574bdc, ("push", "0")),
+    (0x574be6, ("call", "dword ptr [edx + 0x524]")), (0x574bec, ("push", "0")),
+    (0x574bf6, ("call", "dword ptr [edx + 0x514]")),
+    # Step 0 goes straight to 4 below an absolute turn of 60. Only the mode 11 turn to the cursor
+    # calls LookAtUserEarCock here. The normal successful step advances to 4 through UpdatePlan.
+    (0x574c2e, ("call", "dword ptr [edx + 0x47c]")), (0x574c40, ("neg", "eax")),
+    (0x574c53, ("cmp", "dword ptr [ebp - 0x128], 0x3c")), (0x574c5a, ("jge", "0x574c7e")),
+    (0x574c5c, ("push", "4")), (0x574c76, ("call", "dword ptr [edx + 0x68]")), (0x574c79, ("jmp", "0x5751a9")),
+    (0x574c86, ("call", "dword ptr [edx + 0x858]")), (0x574c8f, ("mov", "dword ptr [eax + 0x462c], 0xb")),
+    (0x574c9c, ("mov", "dword ptr [ecx + 0x460c], 0xffffffe2")), (0x574ca9, ("mov", "dword ptr [edx + 0x4610], 0x1e")),
+    (0x574cb3, ("mov", "eax, dword ptr [0x7c71a0]")), (0x574cc1, ("call", "dword ptr [edx + 0x7ec]")),
+    (0x574ccf, ("call", "dword ptr [edx + 0xf8]")),
+    # Step 4 plays the nearest action for core pose 0, looks with the head cocked and asks for sound type 20.
+    # Step 6 repeats below five seconds of the plan, then at a 10 percent draw.
+    (0x574d00, ("push", "0")), (0x574d0a, ("call", "dword ptr [edx + 0x994]")),
+    (0x574d19, ("call", "dword ptr [edx + 0x814]")), (0x574d27, ("call", "dword ptr [edx + 0xf8]")),
+    (0x574d2d, ("push", "1")), (0x574d2f, ("push", "0x14")), (0x574d39, ("call", "dword ptr [edx + 0x5b8]")),
+    (0x574d47, ("cmp", "dword ptr [eax + 0x3c], 5")), (0x574d4b, ("jl", "0x574d6f")),
+    (0x574d60, ("cmp", "edx, 0xa")), (0x574d6f, ("push", "4")), (0x574d89, ("call", "dword ptr [eax + 0x68]")),
+    # Steps 1 and 5 can look again and request type 20 or concept 31 in tone 3. With no word for it,
+    # GetABabyVocalization picks a generic sound before the tiredness draw.
+    (0x574fa7, ("cmp", "eax, 1")), (0x574fc3, ("cmp", "edx, 2")), (0x574fde, ("call", "dword ptr [edx + 0xf8]")),
+    (0x574ff7, ("cmp", "edx, 0x3c")), (0x57501d, ("cmp", "edx, 0x4b")), (0x57502a, ("je", "0x575043")),
+    (0x57502e, ("push", "0x14")), (0x575038, ("call", "dword ptr [edx + 0x5b8]")),
+    (0x575056, ("push", "3")), (0x575058, ("push", "0x1f")), (0x575066, ("call", "dword ptr [edx + 0x5a0]")),
+    (0x57507a, ("call", "dword ptr [edx + 0x5a8]")), (0x434977, ("cmp", "dword ptr [ebp - 0x24], -1")),
+    (0x434985, ("call", "dword ptr [eax + 0x5cc]")), (0x434bbf, ("call", "dword ptr [edx + 0x394]")),
+    # Step 8 deletes the initial emotion as CleanUp does, then adds emotion 1 at strength 1 for rand2(3, 6)
+    # seconds, calls HandleRewarded and succeeds. The empty sprites and third argument of 1 skip soothing.
+    (0x574db1, ("call", "dword ptr [edx + 0x18]")), (0x57521e, ("call", "dword ptr [edx + 0x18]")),
+    (0x574db8, ("push", "6")), (0x574dba, ("push", "3")), (0x574dc4, ("imul", "eax, eax, 0xe")),
+    (0x574dc8, ("push", "1")), (0x574dca, ("push", "0x4b")), (0x574e18, ("push", "1")),
+    (0x574f4b, ("push", "1")), (0x574f63, ("call", "dword ptr [edx + 0x8dc]")),
+    (0x5cf116, ("jne", "0x5cf149")), (0x5cf15f, ("jmp", "0x5cf51d")), (0x574f7d, ("call", "dword ptr [edx + 0x54]")),
+)
+
 # InitDramaManager, HandleVoiceRecognition, ReactToVoiceInterpretation and IncrementSoothed of BabySprite.
 HEARD_SLOTS = ((0xbc, 0x4d9e77), (0x63c, 0x45388f), (0x79c, 0x599b04), (0x7a0, 0x599c76), (0x87c, 0x52f68f))
 HEARD_CODE = (
