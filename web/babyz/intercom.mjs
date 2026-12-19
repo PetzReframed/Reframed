@@ -255,7 +255,7 @@ function caseUnder(toy, scene, [left, top, right, bottom]) {
   // GetRooted (slot +0x334) answers yes for a live plant only (Sprite_Seed).
   const rooted = other => /-seed$/.test(other.dataset.toyKind ?? "") &&
     Array.from(other.querySelectorAll?.("[data-toy-frame]") ?? []).some(frame =>
-      frame.getAttribute("display") !== "none" && /^(Used|Bloom)[ABC][A-F]$/.test(frame.dataset.toyFrame));
+      frame.getAttribute("display") !== "none" && /^(Used|Bloom|Planted)[ABC][A-F]$/.test(frame.dataset.toyFrame));
   for (const view of scene.querySelectorAll?.(":scope > svg") ?? []) {
     const other = view.firstElementChild, at = level(view);
     if (!view.matches?.(".movable-toy, .nursery-prop") || !other?.id || other === toy || other === baby.holds ||
@@ -962,12 +962,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // A seed's variety, 0 to 2, what it is, a seed, a live plant or a picked one, the stage of a live plant, 5 down to
   // its bloom at 0, and the updates it still waits (Sprite_Seed's fields 0x4528, 0x452c, 0x452d, 0x4534 and 0x4540,
   // babyz/toys.md#the-seed-boxes-and-their-seeds).
-  let variety = 0, phase = "seed", stage = SEED_STAGES, wait = 0;
+  let variety = 0, phase = "seed", stage = SEED_STAGES, wait = 0, planted = null;
+  // SetUsed's table at 0x7b5890 spells the first variety's earliest rests PlantedDE and PlantedDF.
+  // GetCommentIndex returns -1 and the group is skipped (0x6a904f, 0x4ab117).
+  const plantedFrame = () => frames("Planted" + (!variety && stage >= 4 ? "D" : "ABC"[variety]) + "ABCDEF"[stage])[0];
   // A seed shows its A groups and a picked plant its B groups (Sprite_Seed::RunClicksGrabbed and RunClicksDropped,
-  // VA 0x6a8ecc, 0x6a8f12). A live plant keeps the last frame of the group its stage pushed.
+  // VA 0x6a8ecc, 0x6a8f12). A live plant keeps the last frame of its growth or of a touch.
   function seedLook() {
     const letter = phase === "dead" ? "B" : "A";
-    [rest] = phase === "live" ? frames(bloomGroup(variety, stage)).slice(-1) : frames("Resting" + letter);
+    rest = phase === "live" ? planted ?? frames(bloomGroup(variety, stage)).at(-1) : frames("Resting" + letter)[0];
     grabbed = frames("Grabbed" + letter);
     dropped = frames("Dropped" + letter);
   }
@@ -1015,6 +1018,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     Number.isInteger(saved.wait) && saved.wait >= 0 && saved.wait < 0x3f0;
   if (keptSeed) {
     ({variety, phase, stage, wait} = saved);
+    if (phase === "live" && saved.planted === true) planted = plantedFrame();
     seedLook();
   }
   const {left, top, right, bottom} = frameBounds(rest);
@@ -1240,6 +1244,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (magnet) record.stuck = !physical;
     if (photo) record.photo = photo;
     if (sown) Object.assign(record, {variety, phase, stage, wait});
+    if (phase === "live" && planted) record.planted = true;
     // A block's record keeps the face it shows and the structure it stands in (web/babyz/blocks.mjs).
     if (stacker) Object.assign(record, stacker.record());
     try {
@@ -2050,16 +2055,22 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // Can's update rushes none, and no other caller of SetRush is established (babyz/toys.md#the-watering-can), so the
   // page rushes none. The page counts while it shows the room.
   let growTimer = null, phaseBeforeGrab = phase;
-  function grow(group) {
-    // Filmstrip::PushGroup shows the group's frames, one in each update, and keeps the last (VA 0x4ab297).
-    const sequence = frames(group);
-    [rest] = sequence.slice(-1);
-    const next = index => {
-      show(sequence[index]);
-      if (index + 1 < sequence.length) nextTick("filmstrip", () => next(index + 1));
+  function plantFrames(touched = false) {
+    // Filmstrip::PushGroup appends the next stage even if a touch is still playing (VA 0x4ab297).
+    const busy = queue.length;
+    const group = touched ? "Used" + "ABC"[variety] + "ABCDEF"[stage] : bloomGroup(variety, stage);
+    queue.push(...frames(group));
+    planted = touched ? plantedFrame() : null;
+    if (planted) queue.push(planted);
+    rest = queue.at(-1);
+    positionDirty = true;
+    if (busy) return;
+    const next = () => {
+      show(queue.shift());
+      if (queue.length) nextTick("filmstrip", next);
       else savePosition();
     };
-    next(0);
+    next();
   }
   function growSoon() {
     // A picked plant and a plant in bloom wait for nothing, and a seed sprouts only in a room that fills the row.
@@ -2080,8 +2091,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
         const [left, top, right, bottom] = drawRect();
         if (!wait && inRegion([Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)], soil)) {
           [phase, stage, wait] = ["live", SEED_STAGES, seedWait(draw)];
-          positionDirty = true;
-          grow(bloomGroup(variety, stage));
+          plantFrames();
         }
       }
       // The update that makes a seed a plant counts the plant's first wait down once as well.
@@ -2090,8 +2100,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
         if (stage && !wait) {
           stage--;
           wait = seedWait(draw);
-          positionDirty = true;
-          grow(bloomGroup(variety, stage));
+          plantFrames();
         }
       }
     }
@@ -2855,9 +2864,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // pushes UsedA whenever no frame is to come, so its use finds one to come. The Red Toy Car's filmstrip names
     // neither group, and the Rattle has no filmstrip.
     // A swat or the crawl can use a rooted plant. With no frame to come Sprite_Seed::SetUsed pushes
-    // the Used and Planted groups of its stage and plays no sound (VA 0x6a8f74), which the pages leave out, as they
-    // show a plant by the last frame of its stage's growth.
-    if (seed && phase === "live" && noFrameToCome()) return;
+    // the Used and Planted groups of its stage without a sound. Otherwise it plays a slow drop (VA 0x6a8f74).
+    if (seed && phase === "live" && noFrameToCome()) return plantFrames(true);
     // A toy in a room whose filmstrip does not name UsedA plays its slow drop only when it moves at 30 or faster
     // (AlpoSprite::SetUsed, VA 0x642f7b), and the crawl's nudge gives it 15 at most.
     const usedA = frames("UsedA");

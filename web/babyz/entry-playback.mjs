@@ -6095,7 +6095,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function rootedToy(toy) {
     // GetRooted (slot +0x334) of a toy: true only for a live plant (playFilter).
     return /-seed$/.test(toy.dataset.toyKind) && Array.from(toy.querySelectorAll?.("[data-toy-frame]") ?? []).some(
-      image => image.getAttribute("display") !== "none" && /^(Used|Bloom)[ABC][A-F]$/.test(image.dataset.toyFrame));
+      image => image.getAttribute("display") !== "none" && /^(Used|Bloom|Planted)[ABC][A-F]$/.test(image.dataset.toyFrame));
   }
   function okToDoStuff() {
     // AmIOKToDoStuff (slot +0x8c8, 0x560933) makes each of its three tests and needs all of them: energy of at least 11

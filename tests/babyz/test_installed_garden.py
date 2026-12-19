@@ -87,6 +87,14 @@ EXE_CODE = (
     # RestingA through ToySprite's routine, and another sprite DroppedB and RestingB.
     (0x6a8f12, "558bec51894dfc8b45fc33c98a882c45000085c97434ff152c846c00c1f80299b970000000f7f981c2800300008b45fc8990"
                "4045000068305d7b00683c5d7b008b4dfce8670efdffeb1268485d7b0068545d7b008b4dfce8530efdff8be55dc20800"),
+    # Sprite_Seed::SetUsed checks live (+0x452d) and the filmstrip's pending frames. It pushes Used, then Planted,
+    # each indexed by variety * 6 + stage and skipped for a negative comment index. Otherwise it plays foley 1.
+    (0x6a8f74, "558bec83ec18894de88b45e833c98a882d45000085c90f84e40000008b55e88b82b44400008b4818894dfc8b55fc8b45fc8b"
+               "8a9000000033d23b88980000000f9ec281e2ff00000085d20f84b00000008b45e88b88284500006bc9068b55e88b82344500"
+               "0003c18b0c8500587b00894df48b55e88b82b44400008945f88b4df4518b4df8e87620e0ff0fbfd085d27c176a008b45f450"
+               "8b4df8e86120e0ff508b4df8e87c22e0ff8b4de88b91284500006bd2068b45e88b883445000003ca8b148d90587b008955ec"
+               "8b45e88b88b4440000894df08b55ec528b4df0e81f20e0ff0fbfc085c07c176a008b4dec518b4df0e80a20e0ff508b4df0e8"
+               "2522e0ffeb126aff6a018b55e88b028b4de8ff90840300008be55dc20400"),
     # Sprite_Seed::SetLive clears bytes 0x3dd1 and 0x3dd2, so no box takes the plant, and makes it live and no seed.
     (0x6a91f5, "558bec51894dfc8b45fcc680ce3d0000008b4dfcc681d13d0000008b55fcc682d23d0000008b45fcc680cc3d0000018b4dfc"
                "c681cd3d0000018b55fcc682ce3d0000018b45fcc680d03d0000018b4dfcc681e03d0000018b55fcc682db3d0000008b45fc"
@@ -328,6 +336,37 @@ class InstalledGardenTests(unittest.TestCase):
                               for pointer in pointers], names, hex(table))
         # The table RunAlways reads names each variety's bloom and then the stages' own groups, B to F.
         self.assertEqual(EXE_TABLES[0x7b5848][:6], ["BloomAA", "UsedAB", "UsedAC", "UsedAD", "UsedAE", "UsedAF"])
+
+        # A seed under the water takes the toy branch (+0x30 only). SetUsed and SetRush are different slots.
+        for slot, address in ((0x18, 0x419810), (0x2c, 0x419810), (0x30, 0x67e920),
+                              (0x354, 0x6a8f74), (0x3fc, 0x6a908c)):
+            self.assertEqual(exe.get_dword_at_rva(0x6eec44 + slot - base), address)
+        self.assertEqual(exe.get_data(0x419817 - base, 2).hex(), "32c0")
+        self.assertEqual(exe.get_data(0x67e927 - base, 2).hex(), "b001")
+        # GetCommentIndex returns the signed short -1 after exhausting the comments. The two misspelled
+        # Planted names never reach PushGroup.
+        self.assertEqual(exe.get_data(0x4ab117 - base, 6).hex(), "66c745e4ffff")
+        self.assertEqual(exe.get_data(0x4ab12c - base, 4).hex(), "668b45e4")
+        self.assertEqual(set(SEED_GROUPS[6:]), set().union(*EXE_TABLES.values()) - {"PlantedDE", "PlantedDF"})
+
+    def test_garden_updates_follow_the_room_timer(self):
+        exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
+        base = exe.OPTIONAL_HEADER.ImageBase
+        imports = {item.address: item.name for entry in exe.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+        self.assertEqual(imports[0x6c86d4], b"SetTimer")
+        for address, code in (
+            # PetzApp::Run requests 30 ms for timer 0x3eb. DoWndProc routes it to DoWM_TIMER and the two
+            # DoDrawFrame routines run the frame, increment the frame counter and call Oberon::Run.
+            (0x50a9a9, "6a006a1e68eb030000a158487c008b88f407000051ff15d4866c00"),
+            (0x50b2b7, "817d10eb030000750f8b4da8e877070000"), (0x50bb2f, "e806efffff"),
+            (0x50aa8c, "e8a86b1000"), (0x6116c7, "8b827c06000083c0018b0d58487c0089817c060000"),
+            (0x6117ae, "e8d41afeff"),
+            # The room's RunAlways and RunUpdate, then Host's calls to those two slots of its sprites.
+            (0x5f32cd, "ff5204"), (0x5f32e7, "ff5208"), (0x5e39cf, "ff5204"), (0x5e3a87, "ff5008"),
+        ):
+            self.assertEqual(exe.get_data(address - base, len(code) // 2).hex(), code, hex(address))
+        self.assertEqual(exe.get_dword_at_rva(0x6eec0c + 4 - base), 0x6a89ae)  # Sprite_Seed::RunAlways
+        self.assertEqual(exe.get_dword_at_rva(0x6efddc + 8 - base), 0x6aa9a8)  # Sprite_WCan::RunUpdate
 
     def test_watering_can_module(self):
         game = Path(GAME_DIR)

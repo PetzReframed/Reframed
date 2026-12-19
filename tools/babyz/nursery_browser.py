@@ -495,11 +495,13 @@ BLOCK_GROUPS = ("StackNeutral", "KnockL", "KnockR", "KnockB", "KnockF",
                 "ShortRollB29", "ShortRollF29", "ShortRollL29", "ShortRollR29")
 BLOCK_FACES = (1, 4, 7, 10)
 BLOCK_ROLLS = ("ShortRollL29", "ShortRollR29")
-# The groups a seed's model holds: a seed's, a picked plant's, and for each of the three varieties the five groups it
-# grows through and its bloom (Sprite_Seed's table at VA 0x7b5848, web/babyz/intercom.mjs).
+# The seed and picked plant, growth through to bloom and the response to a touch. SetUsed's second table
+# names PlantedDE and PlantedDF in place of AE and AF. Neither name resolves in the original filmstrips
+# (Sprite_Seed tables at VAs 0x7b5800, 0x7b5848 and 0x7b5890, babyz/toys.md#the-seed-boxes-and-their-seeds).
 SEED_GROUPS = ("RestingA", "GrabbedA", "DroppedA", "RestingB", "GrabbedB", "DroppedB",
-               *(f"Used{variety}{stage}" for variety in "ABC" for stage in "BCDEF"),
-               *(f"Bloom{variety}A" for variety in "ABC"))
+               *(f"Used{variety}{stage}" for variety in "ABC" for stage in "ABCDEF"),
+               *(f"Bloom{variety}A" for variety in "ABC"),
+               *(f"Planted{variety}{stage}" for variety in "ABC" for stage in ("ABCD" if variety == "A" else "ABCDEF")))
 # The Rattle turns in the hand and on the floor (babyz/toys.md#the-rattle), so its element holds one frame for each
 # roll, 256 to a turn, with its element id and the roll it rests at (Sprite_Rattle::RunUpdate, VA 0x6a81cf).
 TURNING_TOYS = {"Rattle": ("rattle", -64)}
