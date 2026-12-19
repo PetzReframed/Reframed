@@ -548,10 +548,11 @@ export function drawGoal(todo, rand15) {
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
 const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, chaseSprite: 4, cry: 5, dropSprite: 6, eat: 7, highchair: 12,
                   idle: 14, inCrib: 15,
-                  lookAroundAtToys: 17, pictureBook: 20, playBlocks: 21, playMusic: 22, playWithSprite: 23, poop: 24, reactToClothing: 25,
+                  lookAroundAtToys: 17, onPillow: 18, pictureBook: 20, playBlocks: 21, playMusic: 22,
+                  playWithSprite: 23, poop: 24, reactToClothing: 25,
                   reactToMusic: 27, sitOnCouch: 31, sleep: 32, slideDownSlide: 33, suckleSprite: 34,
                   throwSpriteAtSprite: 37};
-const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 20: 24, 21: 25, 22: 26,
+const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 18: 22, 20: 24, 21: 25, 22: 26,
                  24: 28, 25: 30, 26: 29, 27: 7, 31: 34, 32: 35, 33: 36, 34: 37};
 
 function emptyGoal() {
@@ -816,6 +817,11 @@ const PLANS = {
   // either, so the plan stays there while the baby is in the tub (babyz/clothing.md#the-bath-on-the-pages).
   1(goals, plan, page) {
     if (plan.step === 0) page.bathtub();
+  },
+  // BabyPlanOnPillow calls OnPillow1 through slot +0x7f8, then succeeds after a quiet sit (VA 0x56f712, 0x56f771).
+  22(goals, plan, page, goal) {
+    if (plan.step === 0) page.onPillow(goal.sprite);
+    else if (plan.step === 4) goals.planSuccess();
   },
   // BabyPlanSitOnCouch calls SitOnCouch0 to enter state 42 (VA 0x575e31, 0x52d0b8).
   // Like the changing table, the couch stays in step 0 until the hand lifts the baby.
@@ -1455,9 +1461,9 @@ export function createGoalManager(page) {
     }
     if (goal.status === 3 || goal.status === 4) goal.status = 5;
     if (goal.status !== 0) return;
-    // The book and the reaction to music leave the byte clear (0x54810d, 0x54ca89). The suckle sets
-    // byte 0x15d in its place (0x54e318).
-    goal.ends = ![20, 27, 34].includes(goal.id);
+    // The pillow, book and reaction to music leave the byte clear (0x54783f, 0x54810d, 0x54ca89).
+    // The suckle sets byte 0x15d in its place (0x54e318).
+    goal.ends = ![18, 20, 27, 34].includes(goal.id);
     goal.plan.id = PLAN_OF[goal.id];
     // A loose block starts the ordinary pickup with value 0, a held one starts phase 2 directly.
     // Phase 1 keeps its goal through the pickup and runs Execute again (0x549115-0x5491fb).
@@ -2257,7 +2263,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // A held baby's sleep: its held sleep level, 100 while it sleeps in the hand, the shake count and the state its last
   // held action ended in (BabyStateHeld, VA 0x539c4c).
   let heldSleep = null;
-  // Whether the hand let the baby go asleep, field 0x4730 still at 100 until state 13 ends (VA 0x53c8ab).
+  // Whether the hand let the baby go asleep, field 0x4730 still at 100 until state 7 ends (VA 0x53c8ab).
   let droppedAsleep = false;
   // Byte 0x51ec, which the push to the horizon needs (clip): InitBabySprite and ResetCharacter set it (VA 0x58261f,
   // 0x58e338), BabyStateHeld clears it (VA 0x539c4c), and no other routine sets it again, so a baby lifted once is not
@@ -2475,7 +2481,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The turn BabyStateDropped aims at from the landing on, which it draws as the hand lets the baby go (release).
   let landingTurn = 0;
   function playLanding(fell = false) {
-    // Every update of state 13 looks at the player, and every one after the fall aims the baby at the drawn turn (VA
+    // Every update of state 7 looks at the player, and every one after the fall aims the baby at the drawn turn (VA
     // 0x53ca14-0x53cac0). The one that ends a fall pushes action 20 instead (0x53c9ca-0x53ca07), so that its first
     // frame comes at the turn the baby fell with (babyz/autonomous-play.md#the-turn-in-the-hand).
     aimTurn(landingTurn);
@@ -2526,7 +2532,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       searchAndAdd(goalsHere(3));
     },
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
-    sitOnCouch: enterCouch, slideDownSlide: enterSlide, bathtub: enterBath, reach: reachFor, reachFails, random,
+    onPillow: enterPillow, sitOnCouch: enterCouch, slideDownSlide: enterSlide, bathtub: enterBath, reach: reachFor, reachFails, random,
     locomoteToCursor,
     setWant, offeredBlock, baseMoved, playBlocks,
     canCrawl: () => baby.development[0] >= 1, comforting, cryFor: concept => voice && setCryingStage(0, concept),
@@ -2774,7 +2780,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function carriedUpdate() {
     // An update of the baby in the hand, in its fall or in its landing. A baby let go asleep keeps its eyes closed, as
-    // each update of state 13 asks (VA 0x53c8b9-0x53c8d6). A toy it threw flies on (fly).
+    // each update of state 7 asks (VA 0x53c8b9-0x53c8d6). A toy it threw flies on (fly).
     faceUpdate();
     attend();
     fallTears();
@@ -3619,7 +3625,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // RunUpdate handles the voice before UpdateGoals and the state (0x5880d4, 0x5881a7, 0x5881df).
       // A new request from plan 28, feeding or sleep waits for the next update.
       if (seat.refusalAt === baby.ticks || seat.eatingSoundAt === baby.ticks || seat.snoreAt === baby.ticks ||
-          seat.slideSoundAt === baby.ticks || layerLeft() > 0) return;
+          seat.seatSoundAt === baby.ticks || layerLeft() > 0) return;
       pushLayered(String(pendingVoice.token), 1);
       if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
       pendingVoice.token = -1;
@@ -3984,12 +3990,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return true;
   }
   function glide(motion = seat) {
-    // One step of HandleMiscEnvironment's glide of ball 70, the chair's, the crib's or a sleeping baby's back to its
-    // place in the crib, which keeps its glide and the ball's place in the frame it started from.
+    // One step of HandleMiscEnvironment's glide. A baby put on a pillow asleep glides by ball 4,
+    // a baby on a chair or ledge by ball 70. The motion keeps the ball's point in the frame it started from.
     let step = motion.glide.next();
     if (step.done) return false;
     if (reduced()) for (let next = motion.glide.next(); !next.done; next = motion.glide.next()) step = next;
-    const [bx, by] = pairOf(shownId(), "landingBall");
+    const [bx, by] = pairOf(shownId(), motion.glideBall ?? "landingBall");
     const [x, y] = step.value;
     roomPose.setAttribute("transform", `translate(${x + motion.release[0] - bx} ${y + motion.release[1] - by})`);
     return true;
@@ -4635,7 +4641,90 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The page takes the step after the pop, as for the high chair, so that the shown frame's ball 70 is on the glide.
     glide();
   }
-  function pushCouch() {
+  function dropOnPillow(frameId, asleep) {
+    // GetPillowWeAreDroppedOn tests the bottom of the held baby's rectangle at its middle x, once that
+    // bottom reaches the room's horizon. The White and Blue Pillows meet the size and softness tests
+    // (VA 0x5da1ac-0x5da232, 0x5da2cf-0x5da39d, 0x5da402-0x5da46d).
+    if (!scripts?.pillow) return false;
+    const box = drawRect(), [x] = drawPoint(box);
+    if (box[3] < floorAt(x)) return false;
+    const pillow = shownToys().find(toy => {
+      if (TOY_TYPES[toy.dataset.toyKind] !== 40) return false;
+      const [left, top, right, bottom] = heldRect(toy);
+      return x >= left - 40 && x < right + 40 && box[3] >= top - 50 && box[3] < bottom;
+    });
+    if (!pillow) return false;
+    // State 13 pushes action 20 awake and 431 asleep. It glides universal ball 17 or 16 to twenty pixels
+    // above the pillow's center in 25 updates, even if 431 finishes first (0x5ca24c-0x5ca3d5).
+    const glideBall = asleep ? "pillowBall" : "landingBall";
+    const release = pairOf(frameId, glideBall), [px, py] = drawPoint(heldRect(pillow));
+    const angle = asleep ? (turn > 0 ? 60 : -60) : turn > 0 ? rand2(0, 32, random) : rand2(-32, 0, random);
+    seat = {state: "pillowdrop", pillow, asleep, angle, contact: 0, ticks: 0, queue: [], neutral: null, shown: null,
+            offered: null, glideBall, release, glide: descentPositions(translation(), [px - release[0], py - 20 - release[1]], 25)};
+    goals.free.look = 1;
+    push(asleep ? "table-drop-" : "landing-");
+    pillowDrop();
+    descentTimer = clock.setTimeout(seatUpdate, seatDelay());
+    return true;
+  }
+  function pillowDrop() {
+    // The first overlap of the two draw rectangles starts a count. At ten, SetUsed presses the pillow
+    // (0x5ca526-0x5ca654). The target of the glide stays where the pillow was when the hand let go.
+    if (!seat.contact && toyThere(seat.pillow)) {
+      const [left, top, right, bottom] = heldRect(seat.pillow);
+      const [l, t, r, b] = drawRect();
+      if (l < right && t < bottom && r > left && b > top) seat.contact = 1;
+    } else if (seat.contact && ++seat.contact === 10 && toyThere(seat.pillow)) {
+      onFeeding?.("toy-used", {toy: seat.pillow.id, room: true});
+    }
+    aimTurn(seat.angle);
+    look("user");
+    if (!pop()) return;
+    // DeleteAllGoalsBeyondIndex(-1), then goal 18 with the pillow or goal 32 with the sleepy value 1
+    // (0x5ca6e0-0x5ca9e2). Plan 35 starts the same sleep as a baby put down on the floor.
+    goals.deleteAll(-1);
+    goals.addGoal({id: seat.asleep ? 32 : 18, priority: 99, sprite: seat.pillow});
+    goals.resumeAfterHeld(true);
+    if (seat.state === "pillow") onPillow();
+  }
+  function enterPillow(pillow) {
+    // State 32 keeps the pillow's center as it starts 577 (0x5cab7c-0x5cabcd). A lift leaves goal 18
+    // waiting, so the plan can start again after an ordinary landing with the pillow it remembers.
+    const origin = toyThere(pillow) ? drawPoint(heldRect(pillow)) : null;
+    Object.assign(seat, {state: "pillow", action: 577, pillow, origin});
+    goals.free.look = 2;
+    pushSeatScript();
+  }
+  function onPillow() {
+    // A movement of more than ten pixels, rounded, interrupts the sit. The baby looks at the player
+    // and asks for type 1, 18 or 12, with emotion 2, 7 or 6 of strength 25 for 56 updates (0x5cac2d-0x5cae93).
+    if (seat.origin && toyThere(seat.pillow)) {
+      const [x, y] = drawPoint(heldRect(seat.pillow));
+      if (Math.round(Math.hypot(x - seat.origin[0], y - seat.origin[1])) > 10) {
+        look("user");
+        const [sound, emotion] = percentChance(33) ? [118, 2] : percentChance(33) ? [111, 7] : [34, 6];
+        requestSound(sound);
+        feel(emotion, 25, {seconds: 4});
+        // ResetStack(0, 5) leaves the current action to finish on the floor. Step status 4 fails the plan.
+        keepRest();
+        const {queue, shown} = seat;
+        enterFloor();
+        Object.assign(seat, {queue, shown, seatSoundAt: baby.ticks});
+        goals.setPlanStepStatus(4);
+        return;
+      }
+    }
+    // A completed script ends the step at a 50 percent chance, or starts 577 again (0x5cb019-0x5cb07f).
+    if (!pop()) return;
+    if (percentChance(50)) {
+      enterFloor();
+      goals.setPlanStepStatus(3);
+    } else {
+      pushSeatScript();
+      pop();
+    }
+  }
+  function pushSeatScript() {
     const action = seat.action;
     seat.queue.push(metascript(action, (random() >> 2) % actions[action].length));
   }
@@ -4644,7 +4733,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     resetStack();
     goals.free.look = 2;
     Object.assign(seat, {state: "couch", action: 577, count: 0, wantsOut: false});
-    pushCouch();
+    pushSeatScript();
     seat.wait = rand2(60, 120, random);
   }
   function onCouch() {
@@ -4678,7 +4767,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         }
       }
       feelInPlace(seat.action === 628);
-      pushCouch();
+      pushSeatScript();
       pop();
     }
     // After each pop put universal ball 17, ball 70, on the chosen ledge's sit point (0x5c7ecb-0x5c7fa1).
@@ -4709,7 +4798,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (step === seat.cheer && percentChance(80) && !voice?.cry) {
         // Sound type 19 maps to action 681 (0x565254-0x56529c, 0x434ea7).
         requestSound(681);
-        seat.slideSoundAt = baby.ticks;
+        seat.seatSoundAt = baby.ticks;
       }
       roomPose.setAttribute("transform", `translate(${x + dx} ${y + dy})`);
       if (y + by + dy > 500) {
@@ -4730,7 +4819,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The last landing frame leads back to the floor and ends the plan step (0x56552d-0x565663).
     clothesSound();
     enterFloor();
-    seat.slideSoundAt = baby.ticks;
+    seat.seatSoundAt = baby.ticks;
     goals.setPlanStepStatus(3);
   }
   function setStatus(status) {
@@ -5337,7 +5426,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.deleteAll(-1);
     goals.addGoal({id: 32, priority: 99});
     seat = {state: "sleepdrop", queue: [], neutral: null, shown: null, ticks: 0, offered: null};
-    // State 13 aims and looks as it does with an awake baby (playLanding).
+    // State 7 aims and looks as it does with an awake baby (playLanding).
     aimTurn(landingTurn);
     look("user");
     push("drop-asleep-");
@@ -7680,6 +7769,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else if (seat.state === "traypick") pickFromTray();
     else if (seat.state === "handfed") handFed();
     else if (seat.state === "suckle") suckle();
+    else if (seat.state === "pillowdrop") pillowDrop();
+    else if (seat.state === "pillow") onPillow();
     else if (seat.state === "ledgedrop") ledgeDrop();
     else if (seat.state === "couch") onCouch();
     else if (seat.state === "slide") slideDown();
@@ -7695,6 +7786,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (pop()) goals.resumeAfterHeld(true);
     } else if (seat.state === "floor") floor();
     else floorSleep();
+    if (seat?.pillow && seat.glide && !glide()) seat.glide = null;
     // RunUpdate calls HandleDodging and HandleCollisions after the state (VA 0x5881fa, 0x588218). On the pages byte
     // 0x51ec, which both need, is set only on the floor, as every other seat follows a lift.
     if (seat?.state === "floor") {
@@ -8186,8 +8278,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         // (0x53be49, 0x5c3d8d, 0x5c33f3), which their next update clears.
         goals.free.look = 2;
         baby.attention.dropped = true;
-        if (!seatInChair(frameId) && !seatInTub(frameId) && !seatOnLedge(frameId)) {
-          // State 13 draws the turn it lands at, which a baby held asleep replaces by the one it has, and whether it
+        if (!seatInChair(frameId) && !seatInTub(frameId) && !seatOnLedge(frameId) && !dropOnPillow(frameId, asleep)) {
+          // State 7 draws the turn it lands at, which a baby held asleep replaces by the one it has, and whether it
           // looks at a toy block near by, which the page leaves out (VA 0x53be5f, 0x53bf25, 0x53c888-0x53c891).
           landingTurn = rand2(-10, 10, random);
           random();

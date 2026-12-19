@@ -390,7 +390,8 @@ BATH_GROUPS = (
 # BabyStateSitOnCouch uses the sitting and looking scripts 577 and 578, 635 for a tickle, 628 and 630 to cry.
 # Their actions 46, 64 and 390 already play on the floor. The bath also uses 294 and 535 and the transitions
 # between states 3 and 25, so the house can use its groups (babyz/rooms.md#the-family-room-couch).
-COUCH_METASCRIPTS = (577, 578, 628, 630, 635, 66)
+PILLOW_METASCRIPTS = (577, 578)
+COUCH_METASCRIPTS = (*PILLOW_METASCRIPTS, 628, 630, 635, 66)
 COUCH_GROUPS = tuple(row for row in BATH_GROUPS if row[1] in (294, 535) or row[0] in ("bath-3-25-", "bath-25-3-"))
 
 
@@ -1146,7 +1147,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     include_crib: bool = False, include_reach: bool = False, include_table: bool = False,
                     include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False,
                     include_grab: bool = False, include_books: bool = False, include_tray: bool = False,
-                    include_blocks: bool = False, include_slide: bool = False, include_couch: bool = False) -> dict:
+                    include_blocks: bool = False, include_slide: bool = False, include_couch: bool = False,
+                    include_pillow: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1285,7 +1287,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                             # The crib's and sleep's groups join only when all of them play, and the crib's drop
                             # plays the landing (babyz/sleep.md).
                             crib = (chair_frames(sources, master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True)
-                                    if include_crib and complete_landing and candidate.get("stateSixPickup") else [])
+                                    if (include_crib or include_pillow) and complete_landing
+                                    and candidate.get("stateSixPickup") else [])
                             if crib:
                                 candidate["cribGroups"] = {}
                                 for prefix, start, end, frames in crib:
@@ -1585,6 +1588,20 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         scripts.update(couch_scripts)
                                         candidate["vocalActions"].update(couch_voice)
                                         idle += couch
+                                # A baby held asleep lands on a pillow with the table's 431 then sleeps on its
+                                # tummy. An awake one sits with 577 and can react if the player moves the pillow.
+                                if (include_pillow and crib and "64" in sitting and {"46", "390"} <= variants.keys()
+                                        and "vocalActions" in candidate):
+                                    pillow_scripts = metascripts(sources, PILLOW_METASCRIPTS)
+                                    pillow_voice = vocal_actions(sources, (34, 118))
+                                    shared = "table-drop-" in candidate.get("tableGroups", {})
+                                    drop = [] if shared else chair_frames(
+                                        sources, master, [row for row in TABLE_GROUPS if row[1] == 431])
+                                    if (shared or drop) and pillow_scripts and pillow_voice:
+                                        candidate["scripts"]["pillow"] = True
+                                        scripts.update(pillow_scripts)
+                                        candidate["vocalActions"].update(pillow_voice)
+                                        idle += drop
                                 if include_slide:
                                     played = {row[0] for row in idle} | candidate.get("cribGroups", {}).keys()
                                     rows = [row for row in (*WALK_GROUPS, *CRIB_GROUPS)

@@ -202,7 +202,7 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual(pose_view.call_count, 1)
         self.pose_call = pose_view.call_args
         self.assertEqual((room_pose_view.call_count, nursery_pose_view.call_count), (0, 0))
-        for feature in ("crib", "reach", "table", "live", "crawl", "slide", "couch"):
+        for feature in ("crib", "reach", "table", "live", "crawl", "slide", "couch", "pillow"):
             self.assertTrue(pose_view.call_args.kwargs[feature], feature)
 
     def test_adoption_code_prepares_a_single_house_identity_without_a_saved_baby(self):

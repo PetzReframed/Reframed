@@ -186,7 +186,7 @@ const TUB_RECT = "381,545,619,655", DRIP = 3;
 // out of the tub blow.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
-                  bubbles, brain6, slide = false, couch = false} = {}) {
+                  bubbles, brain6, slide = false, couch = false, pillow = null} = {}) {
   const handlers = {}, listeners = {}, children = [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
@@ -195,7 +195,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
       : couch ? {room: "Family Room", couch: "100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36"}
       : slide ? {room: "Back Yard", slide: "150,100,325,225,250,220,-26"} : {cribLedges: LEDGES}, children,
     addEventListener: (type, handler) => { handlers[type] = handler; },
-    querySelectorAll: () => [], setPointerCapture() {},
+    querySelectorAll: selector => pillow && selector === ".movable-toy:not([display]) [data-toy-kind]" ? [pillow] : [],
+    setPointerCapture() {},
     querySelector: selector => !closet && selector === "img[data-crib-front]" ? front
       : selector === ".toy-bubbles [data-bubble-layer]" ? bubbles ?? null : null,
     insertBefore(node, before) { remove(node); children.splice(children.indexOf(before), 0, node); },
@@ -226,7 +227,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   };
   const hitBalls = closet ? "[[81,0,0,12],[70,0,5,6]]" : "[[81,0,0,12]]";
   const frame = extra => ({dataset: {hitBalls, grabCenter: "0,0", holdCenter: "0,0", landingBall: "0,5",
-                                     frameHeight: "24", ...extra}});
+                                     frameHeight: "24", ...pillow && {pillowBall: "3,9"}, ...extra}});
   // The page that binds the entry makes the baby's state itself, so it draws no eyes and its baby never glances.
   const nodes = {"baby-touch": {}, ...(entry ? {} : {"baby-eyes": {}}),
                  "baby-energy": {dataset: {energy: String(energy), brain3: String(brain3)}, textContent: ""}};
@@ -237,6 +238,16 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
                   ...(bath || couch ? BATH_GROUPS : {}), ...(scrub || couch ? SCRUB_GROUPS : {})};
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame({pickupSequence, ...(i ? {} : {states})});
+  }
+  if (pillow) {
+    const actions = {577: [[["playAction2", 2, 3]]]};
+    nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({pillow: true, actions, frames: {2: "crib-sit-"}})}};
+    nodes["planner-0"].dataset.states = "3,24";
+    for (let i = 0; i < 17; i++) nodes["table-drop-" + i] = frame({states: "6,27", pickupSequence: "crib-lift-tummy-"});
+    for (const action of [34, 111, 118]) {
+      nodes["layered-" + action] = {dataset: {frames: "0", voice: ""},
+                                    children: [{dataset: {layerFrame: "0", script: "0", sound: String(action)}}]};
+    }
   }
   if (couch) {
     // The couch shares the bath's groups. Play one short script per action, with the first sit of 577
@@ -295,7 +306,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   const clock = {
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) {
-      if (slide || couch) clock.delay = delay;
+      if (slide || couch || pillow) clock.delay = delay;
       else assert.equal(delay, 30);
       timers.push(callback);
       return callback;
@@ -444,6 +455,97 @@ test("a baby let go above the crib glides to the ledge's sit point during action
   assert.deepEqual(baby.ticks(5), Array(5).fill("crib-sit-0"));
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.layers(), ["backdrop", "baby", "crib front", "toy"]);
+});
+
+function roomPillow(kind = "blue-pillow") {
+  return {id: "attic-" + kind, dataset: {toyKind: kind, drawRect: "-50,-20,50,20"}, x: 300, y: 635,
+          getAttribute(key) { return key === "transform" ? `translate(${this.x} ${this.y})` : null; }};
+}
+
+function sitOnPillow(pillow, x = 300, y = 605) {
+  const baby = nursery({pillow, words: Array(500).fill(244)});
+  baby.press(500, 300);
+  baby.move(x, y);
+  baby.release(x, y);
+  return baby;
+}
+
+test("a pillow takes the bottom of the baby's rectangle only once it reaches the horizon", () => {
+  // The bottom is 17 pixels below the hand. The horizon is 600 and the extended rectangle is (210,565)-(390,655).
+  for (const [x, y] of [[210, 583], [389, 637]]) {
+    assert.equal(sitOnPillow(roomPillow(), x, y).clock.delay, 1000 / 14);
+  }
+  for (const [x, y] of [[209, 605], [390, 605], [300, 582], [300, 638]]) {
+    assert.equal(sitOnPillow(roomPillow(), x, y).clock.delay, 30);
+  }
+  assert.equal(sitOnPillow(roomPillow("floor-piano")).clock.delay, 30);
+});
+
+test("a landing presses the pillow on the tenth contact update and the baby can repeat the sit", () => {
+  const pillow = roomPillow("white-pillow"), baby = sitOnPillow(pillow);
+  assert.equal(baby.href(), "landing-0");
+  baby.ticks(8);
+  assert.deepEqual(baby.kinds("toy-used"), []);
+  baby.tick();
+  assert.deepEqual(baby.kinds("toy-used"), [{toy: pillow.id, room: true}]);
+  assert.equal(baby.ticks(16).at(-1), "landing-25");
+  assert.equal(baby.transform(), "translate(300 610)");
+  assert.equal(baby.tick(), "planner-0");
+  // The first 577 plays three sitting frames. Word 244 draws 61 percent and starts another 577.
+  assert.deepEqual(baby.ticks(4), Array(4).fill("crib-sit-0"));
+  assert.deepEqual(baby.kinds("resume"), ["onPillow"]);
+  baby.words.fill(0);
+  baby.ticks(4);
+  assert.deepEqual(baby.kinds("resume"), ["onPillow", "babble"]);
+  assert.equal(baby.kinds("toy-used").length, 1);
+  assert.equal(baby.clock.delay, 30);
+});
+
+test("a lift from a pillow keeps goal 18 so a floor landing resumes the sit without a second glide", () => {
+  const pillow = roomPillow(), baby = sitOnPillow(pillow);
+  baby.nodes["reach-0"] = baby.nodes["planner-0"];
+  baby.ticks(27);
+  baby.press(300, 610);
+  baby.move(500, 590);
+  baby.release(500, 590);
+  assert.equal(baby.ticks(27).at(-1), "planner-0");
+  assert.equal(baby.tick(), "crib-sit-0");
+  assert.equal(baby.clock.delay, 1000 / 14);
+  assert.equal(baby.kinds("toy-used").length, 1);
+  assert.deepEqual(baby.kinds("resume"), ["onPillow"]);
+});
+
+test("moving the pillow over ten pixels interrupts the sit and the baby's voice follows one update later", () => {
+  const pillow = roomPillow(), baby = sitOnPillow(pillow);
+  baby.ticks(26);
+  pillow.x += 10;
+  assert.equal(baby.tick(), "crib-sit-0");
+  assert.deepEqual(baby.kinds("resume"), ["onPillow"]);
+  pillow.x++;
+  baby.words.fill(0);
+  baby.tick();
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  baby.tick();
+  assert.deepEqual(baby.kinds("baby-voice"), ["118"]);
+  assert.deepEqual(baby.kinds("resume"), ["onPillow", "babble"]);
+});
+
+test("a sleeping baby lands on its tummy and finishes gliding by ball 4 after the landing action ends", () => {
+  const pillow = roomPillow();
+  const baby = putToBed(nursery({pillow, words: [...TO_SLEEP, ...Array(100).fill(0)], energy: 20}));
+  baby.ticks(36);
+  baby.press(785, 280);
+  baby.ticks(3);
+  baby.move(300, 605);
+  baby.tick();
+  baby.release(300, 605);
+  assert.equal(baby.href(), "table-drop-0");
+  assert.equal(baby.ticks(17).at(-1), "crib-27-50-0");
+  assert.equal(baby.tick(), "crib-sleep-tummy-0");
+  baby.ticks(7);
+  assert.equal(baby.transform(), "translate(297 606)");
+  assert.deepEqual(baby.kinds("toy-used"), [{toy: pillow.id, room: true}]);
+  assert.deepEqual(baby.kinds("resume").slice(-1), ["sleep"]);
 });
 
 function sitOnCouch(x, y, options = {}) {

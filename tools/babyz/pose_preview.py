@@ -201,7 +201,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     saved_appearance: bytes | None = None, chair: bool = False, crib: bool = False,
                     reach: bool = False, table: bool = False, live: bool = False, crawl: bool = False,
                     music: bool = False, books: bool = False, blocks: bool = False, slide: bool = False,
-                    couch: bool = False,
+                    couch: bool = False, pillow: bool = False,
                     worn: Sequence[str] = (WHITE_DIAPER,),
                     adoption: AdoptionCode | None = None) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
@@ -238,7 +238,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
                             include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live),
                             include_grab=grab, include_blocks=blocks and grab, include_slide=slide,
-                            include_tray=chair and drawn_live, include_couch=couch,
+                            include_tray=chair and drawn_live, include_couch=couch, include_pillow=pillow,
                             # As the crawl, the tickle joins a pose view asked to draw live only where it draws the
                             # baby live: as prepared shapes its frames would add about fourteen times as much to the
                             # page (babyz/live-drawing.md#the-size-of-the-pages).
@@ -246,6 +246,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             # The reaction to music joins the walk, which only a pose view with the crawl holds.
                             include_music=music, include_books=books)
     candidate = entry["candidates"][variant]
+    # A sleeping baby landing on a pillow glides by universal ball 16, ball 4 (VA 0x5ca34c-0x5ca36b).
+    pillow_point = candidate.get("scripts", {}).get("pillow", False)
     reference_frames, lids = [], ""
     if room_pose:
         trig = entry_trig(entry_rotation)
@@ -551,6 +553,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 if len(moved) > 70:
                     lx, ly, _ = placed(70)
                     hit_attribute += f' data-landing-ball="{lx-cx},{ly-cy}" data-frame-height="{bottom-top}"'
+                if pillow_point and len(moved) > 4:
+                    px, py, _ = placed(4)
+                    hit_attribute += f' data-pillow-ball="{px-cx},{py-cy}"'
                 # BabySprite::MapFromUBall(2) maps the pickup center to base ball 81.
                 if len(moved) > 81:
                     gx, gy, _ = placed(81)
@@ -672,6 +677,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         # ball and the paws, with the spins their pivot balls, and with the high chair the mouth's ball.
         ball_points = {name: ball for name, ball, wanted in (
             ("data-landing-ball", 70, len(materials) > 70), ("data-grab-center", 81, len(materials) > 81),
+            ("data-pillow-ball", 4, pillow_point and len(materials) > 4),
             ("data-head-ball", 63, head_point),
             ("data-hand-ball", 91, hand_point and len(materials) > 91),
             ("data-glue-ball", glue, glue >= 0), ("data-paws", list(PAW_BALLS), glue >= 0),

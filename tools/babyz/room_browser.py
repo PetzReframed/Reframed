@@ -283,7 +283,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
                                     saved_appearance=saved_appearance, reach=reach,
                                     table=room == "Clothes Closet", live=True, crawl=bool(blocks),
                                     blocks=bool(blocks), slide=room == "Back Yard", couch=room == "Family Room",
-                                    worn=worn)
+                                    pillow=room == "Attic", worn=worn)
     # The Clothes Closet's changing table takes the baby when the pose view holds its frames
     # (babyz/clothing.md#the-changing-table-on-the-pages), and so does its tub, whose sounds the bath plays. The tub's
     # front, which shows the slosh, then leaves the room's image for a layer above it, which the page draws again over
@@ -361,6 +361,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
             instructions += MEDICINE_INSTRUCTIONS
     if set(PILLOWS) & {*dict(carried), *models}:
         instructions += PILLOW_INSTRUCTIONS
+        if '"pillow":true' in pose_view:
+            instructions += " Lower the baby close to the floor over a pillow and let go to sit or sleep there."
     if "Red Toy Car" in {*dict(carried), *models}:
         instructions += CAR_INSTRUCTIONS
     if "Bubble Machine" in {*dict(carried), *models}:
