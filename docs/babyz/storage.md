@@ -170,6 +170,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [Back Up could miss the latest care after a refused write](bugs/port/backup-unsaved-care.md)
 - [A backup of rooms could erase a saved baby's belongings](bugs/port/restore-kept-belongings.md)
 - [A backup could contain a baby too large to restore](bugs/port/backup-baby-size.md)
 - [A failed restore could leave photos in the gallery](bugs/port/partial-photo-restore.md)

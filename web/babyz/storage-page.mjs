@@ -227,18 +227,23 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const audio = doc.getElementById("held-audio");
   // A second tab can restore a backup or care for this baby before this page saves again.
   // Remember the bytes actually kept, including the settings outside the .baby file.
-  const previous = new Map();
+  // A refused write leaves this visit ahead of storage. Back Up can retry the
+  // latest value of each record under the same cross-tab check.
+  const previous = new Map(), pending = new Map();
+  const stale = adoptionId ? "Another tab changed this baby. Reload to pick up those changes." :
+    "Another tab changed this baby. Download this copy if you want to keep it, then reload.";
   function write(key, value) {
+    pending.set(key, value);
     for (const [name, expected] of previous) {
       if (storage.getItem(name) !== expected) {
         kept = false;
-        status.textContent = adoptionId ? "Another tab changed this baby. Reload to pick up those changes." :
-          "Another tab changed this baby. Download this copy if you want to keep it, then reload.";
+        status.textContent = stale;
         return;
       }
     }
     storage.setItem(key, value);
     previous.set(key, value);
+    pending.delete(key);
   }
   const careFields = () => adoptionId ? adoptionFields(baby.care) : readCareFields(baby.save);
   function saveBaby(changes, savedTime = now()) {
@@ -619,8 +624,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     busy(true);
     show("Preparing the backup…");
     try {
-      if (kept) keepProgress?.();
       const {exportBabyzBackup} = await loadBackup();
+      if (kept) keepProgress?.();
+      for (const [key, value] of pending) {
+        if (kept) write(key, value);
+        if (!kept) throw new Error(stale);
+      }
       const result = await exportBabyzBackup({storage, photos});
       download(result.file);
       const left = result.leftOut === 1 ? " 1 kept baby cannot be read and was left out." :

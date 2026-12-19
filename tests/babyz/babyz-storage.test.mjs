@@ -398,6 +398,50 @@ test("restoring a code adoption keeps another baby's native save, clothes and le
   assert.deepEqual(JSON.parse(next.nodes["babyz-storage"].dataset.wordStrengthChanges), scores);
 });
 
+test("Back Up retries a refused care change and keeps the latest value of each setting", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const save = authoredBaby(), id = await sha256(save);
+  for (const adopted of [true, false]) {
+    const storage = memoryStorage(), downloads = [];
+    const page = bound(adopted ? adoptionPage(id) : roomPage("Nursery", save, id), storage,
+      {download: file => downloads.push(file)});
+    const write = storage.setItem;
+    storage.setItem = () => { throw new Error("Storage full"); };
+    page.feed({fullness: 71});
+    page.clothes({worn: []});
+    page.clothes({worn: ["Shirt"]});
+    await page.nodes["babyz-back-up"].click();
+    assert.equal(downloads.length, 0);
+    assert.match(page.status(), /Storage full/);
+    assert.equal(page.nodes["babyz-back-up"].disabled, false);
+
+    storage.setItem = write;
+    await page.nodes["babyz-back-up"].click();
+    assert.equal(downloads.length, 1);
+    const restored = memoryStorage();
+    await restoreBabyzBackup({file: downloads[0], storage: restored});
+    const fullness = adopted ? JSON.parse(restored.getItem("babyz:adoption:" + id)).care.fullness :
+      readCareFields(readKeptBaby(restored, id).save).fullness;
+    assert.equal(fullness, 71);
+    assert.deepEqual(JSON.parse(restored.getItem(babyzClothesKey(id))), {worn: ["Shirt"]});
+  }
+});
+
+test("a pending meal cannot overwrite another tab during Back Up", async () => {
+  const storage = memoryStorage(), downloads = [], id = await sha256(authoredBaby());
+  const page = bound(adoptionPage(id), storage, {download: file => downloads.push(file)});
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("Storage full"); };
+  page.feed({fullness: 72});
+  storage.setItem = write;
+  bound(adoptionPage(id), storage).feed({fullness: 68});
+  const before = babyzEntries(storage);
+  await page.nodes["babyz-back-up"].click();
+  assert.deepEqual(babyzEntries(storage), before);
+  assert.match(page.status(), /Another tab/);
+  assert.equal(downloads.length, 0);
+});
+
 test("a stale adoption cannot overwrite a newer meal, and a damaged record stays untouched", async () => {
   const id = await sha256(authoredBaby()), storage = memoryStorage();
   const first = bound(adoptionPage(id), storage), other = bound(adoptionPage(id), storage);
