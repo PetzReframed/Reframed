@@ -434,6 +434,43 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x549ffd, "jne", "0x54a006"), (0x549fff, "xor", "eax, eax"),
                    (0x54a191, "call", "dword ptr [edx + 0x8c8]")])
 
+    def test_releasing_the_baby_over_a_book_or_an_instrument(self):
+        # BabyStateHeld asks for a Drum and a Floor Piano before it asks for a book.
+        # Both skip the drop when the held sleep level is 100.
+        self.same([(0x53abf3, "push", "0x19"), (0x53ac12, "push", "0x25"),
+                   (0x53ac38, "cmp", "dword ptr [eax + 0x4730], 0x64"), (0x53ad3d, "push", "0xb"),
+                   (0x53af46, "call", "dword ptr [edx + 0x9a4]"),
+                   (0x53af62, "cmp", "dword ptr [eax + 0x4730], 0x64"), (0x53b067, "push", "9")])
+        # GetSpecialSpriteDroppedOn checks the draw point and another holder of the instrument.
+        self.same([(0x5930fa, "sub", "eax, 0x64"), (0x593103, "add", "ecx, 0x64"),
+                   (0x59310c, "sub", "edx, 0xc8"), (0x593118, "add", "eax, 0xa"),
+                   (0x593124, "jl", "0x59314a"), (0x59312c, "jge", "0x59314a"),
+                   (0x593134, "jl", "0x59314a"), (0x59313c, "jge", "0x59314a"),
+                   (0x593180, "call", "dword ptr [edx + 0x444]")])
+        # GetBookWeAreDroppedAt tests type 39, IsSpriteInShelf1, the two bottom edges, center x and
+        # GetDistanceToSprite1. A tie leaves the first book in place.
+        self.same([(0x5933c8, "cmp", "eax, 0x27"), (0x5933f9, "call", "dword ptr [eax + 0x450]"),
+                   (0x59354a, "cmp", "dword ptr [ebp - 0x54], -0x64"), (0x59354e, "jle", "0x5935c2"),
+                   (0x593550, "cmp", "dword ptr [ebp - 0x54], 0xc8"), (0x593557, "jge", "0x5935c2"),
+                   (0x593559, "cmp", "dword ptr [ebp - 0x50], 0xc8"), (0x593560, "jge", "0x5935c2"),
+                   (0x59358a, "call", "dword ptr [eax + 0x41c]"), (0x5935a6, "jge", "0x5935c2")])
+        # Both states push action 538 and start the 25-update glide by ball 122 on cue 0.
+        self.assertEqual(struct.unpack("<I", self.read(0x794694 + 24 * 4, 4)), (122,))
+        self.same([(0x5bbd4d, "push", "0x21a"), (0x5bbd76, "push", "0x7f"), (0x5bbd78, "push", "0x78"),
+                   (0x5bbd8a, "push", "-0x78"), (0x5bbd8c, "push", "-0x7f"), (0x5bbe0f, "add", "eax, 0x1e"),
+                   (0x5bc44c, "push", "0"), (0x5bc451, "call", "0x4d4774"), (0x5bc481, "push", "0x18"),
+                   (0x5bc4fb, "mov", "dword ptr [eax + 0x7474], 0x19"),
+                   (0x604f39, "push", "0x21a"), (0x604f7a, "call", "dword ptr [eax + 0x424]"),
+                   (0x604f8e, "mov", "dword ptr [edx + 0x7614], 0xfffffff6"),
+                   (0x6050f2, "push", "0"), (0x6050f7, "call", "0x4d4774"), (0x605163, "sub", "eax, 0x32"),
+                   (0x60516f, "push", "0x18"), (0x6051e6, "mov", "dword ptr [eax + 0x7474], 0x19"),
+                   (0x605238, "call", "dword ptr [edx + 0x49c]"), (0x6050d1, "call", "dword ptr [edx + 0x4a8]")])
+        # The book's parameter 1 starts plan 24 at step 4. The instrument at +0x47b8 starts plan 26 at step 12.
+        self.same([(0x5bc5fe, "push", "1"), (0x5bc652, "push", "0x63"), (0x5bc654, "push", "0x14"),
+                   (0x56fcaa, "cmp", "dword ptr [edx + 0x28], 0"), (0x56fcb0, "push", "4"),
+                   (0x60533d, "push", "0x63"), (0x60533f, "push", "0x16"),
+                   (0x571740, "mov", "eax, dword ptr [edx + 0x47b8]"), (0x57175b, "push", "0xc")])
+
     def test_the_picture_book_events_and_plan(self):
         # BabyGoalPictureBook checks the baby's energy, event and toy type. Both events give priority 98,
         # parameter 0, weight 500 and plan 24.

@@ -133,14 +133,33 @@ class InstalledLocomotionTests(unittest.TestCase):
         self.assertEqual(self.at(0x5875f0, 0x5875fe, 0x587618, 0x587629, 0x58764c),
                          [("jne", "0x587652"), ("jne", "0x587652"), ("add", "edx, 0xc"), ("add", "ecx, 1"),
                           ("call", "dword ptr [edx + 0x638]")])
-        # AdvanceDevelopment reads field +0xc for skill 0's random thresholds and skill 3's fixed thresholds.
+        # AdvanceDevelopment reads +0xc in order for skills 0, 1 and 3. The music routines handle skill 2.
         self.assertEqual(self.at(0x44a173, 0x44a1a1, 0x44a1a3, 0x44a1b2, 0x44a1b4, 0x44a1d6),
                          [("push", "0"), ("push", "3"), ("push", "2"), ("push", "0xa"), ("push", "8"),
                           ("mov", "ecx, dword ptr [eax + 0xc]")])
+        self.assertEqual(self.at(0x44a1fc, 0x44a230, 0x44a232, 0x44a241, 0x44a243, 0x44a252, 0x44a254,
+                                 0x44a276, 0x44a27c, 0x44a2a4, 0x44a2ae),
+                         [("push", "1"), ("push", "3"), ("push", "2"), ("push", "5"), ("push", "4"),
+                          ("push", "7"), ("push", "6"), ("mov", "ecx, dword ptr [eax + 0xc]"), ("jl", "0x44a2b4"),
+                          ("push", "1"), ("call", "dword ptr [edx + 0x628]")])
         self.assertEqual(self.at(0x44a2b4, 0x44a2e8, 0x44a2f1, 0x44a2fa, 0x44a316, 0x44a34e),
                          [("push", "3"), ("mov", "dword ptr [ebp - 0xc], 1"), ("mov", "dword ptr [ebp - 0xc], 2"),
                           ("mov", "dword ptr [ebp - 0xc], 3"), ("mov", "ecx, dword ptr [eax + 0xc]"),
                           ("call", "dword ptr [edx + 0x628]")])
+
+    def test_launch_clears_the_saved_minutes_on_a_different_local_day_of_year(self):
+        # The shell compares tm_yday of the two local times and LoadAdoptedPets reads the flag.
+        self.assertEqual(self.read(0x784b84, 19), b"Time Last Launched\0")
+        self.assertEqual(self.at(0x4cc982, 0x4cc99a, 0x4cc9a3, 0x4cc9b3, 0x4cc9bc, 0x4cc9ca, 0x4cc9d0),
+                         [("push", "0x784b84"), ("call", "dword ptr [0x6c8428]"), ("mov", "ecx, dword ptr [eax + 0x1c]"),
+                          ("call", "dword ptr [0x6c8428]"), ("mov", "eax, dword ptr [eax + 0x1c]"), ("setne", "dl"),
+                          ("mov", "byte ptr [eax + 0x678], dl")])
+        self.assertEqual(self.at(0x5fee09, 0x5fee11, 0x5fef31),
+                         [("mov", "dl, byte ptr [ecx + 0x678]"), ("je", "0x5fef38"), ("mov", "dword ptr [ecx + 8], 0")])
+        # POD::StreamOut puts the counters after the nine-byte marker and one byte.
+        self.assertEqual(self.at(0x603b7b, 0x603b8b, 0x603b90, 0x603b9d, 0x603ba2, 0x603baf, 0x603bb4),
+                         [("push", "9"), ("push", "1"), ("add", "eax, 4"), ("push", "4"), ("add", "ecx, 8"),
+                          ("push", "4"), ("add", "edx, 0xc")])
 
     def test_the_locomotion_action(self):
         # AreWeAbleToCrawl: a stage of at least 1 in skill 0, read from PetzInfo offset 0x95448.

@@ -125,6 +125,27 @@ class InstalledCrawlTests(unittest.TestCase):
         master = ScpFile(self.module.get("SCP", "BABY"), specs)
         return [("BABY", master), ("CU", ScpFile(self.module.get("SCP", "CU"), specs))], master
 
+    def test_the_nursery_and_house_share_the_book_and_instrument_landing_with_the_floor(self):
+        from tools.babyz.entry_animation import held_motion_prefix
+
+        sources, _ = self.sources()
+        frames, complete = held_motion_prefix(538, sources, start_state=6, end_state=3)
+        self.assertTrue(complete)
+        self.assertEqual([number for number, _, _ in frames], list(range(2391, 2417)))
+        self.assertEqual([(i, mask) for i, (_, mask, _) in enumerate(frames) if mask],
+                         [(1, 1), (3, 1 << 24), (14, 1 << 24)])
+        for house in (False, True):
+            with self.subTest(house=house):
+                entry = entry_animation(self.module, self.executable, 0, 0, pose_variant=0, include_held=True,
+                                        include_crib=True, include_chair=house, include_table=house,
+                                        include_music=house, include_books=True, include_reach=True,
+                                        include_crawl=True, include_grab=True)
+                candidate = entry["candidates"][0]
+                self.assertEqual(candidate["scripts"]["toyLanding"], {"cue": 1})
+                self.assertIn("401", candidate["scripts"]["actions"])
+                self.assertEqual("drum" in candidate["scripts"], house)
+                self.assertEqual(sum(name.startswith("landing-") for name in candidate["heldIds"]), 26)
+
     def test_the_house_and_a_room_without_music_both_prepare_one_set_of_block_transitions(self):
         for house in (False, True):
             with self.subTest(house=house):
@@ -470,7 +491,13 @@ class InstalledCrawlTests(unittest.TestCase):
         prepared, form, numbers = self.live_view()
         # The page works out the glue ball, the paws, the spins' pivot balls, the belly the walk aims from and the two
         # balls of the pick-up. It carries each frame's records packed, 9 bytes for each of the 120 base balls.
-        self.assertEqual(len(form["frames"]), 2218)
+        self.assertEqual((len(numbers), len(form["frames"])), (2468, 2363))
+        # A fresh baby can learn the grab during the visit. Its five groups are all on the page.
+        sources, master = self.sources()
+        grasps = {f"{prefix}{i}": str(frame[0])
+                  for prefix, _, _, poses in chair_frames(sources, master, GRAB_GROUPS, cues=(2,))
+                  for i, frame in enumerate(poses)}
+        self.assertEqual({name: number for name, number in numbers.items() if name.startswith("grab-")}, grasps)
         self.assertEqual({len(frame["frame"]) for frame in form["frames"].values()}, {12 * 120})
         self.assertEqual(form["ballPoints"], {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63,
                                               "data-hand-ball": 91, "data-glue-ball": 10,
@@ -525,8 +552,11 @@ class InstalledCrawlTests(unittest.TestCase):
         shared = ("frames", "groups", "layers", "layerScripts", "ballPoints", "clothing")
         rest = lambda data: {key: value for key, value in data.items() if key not in shared}
         self.assertEqual(rest(house), rest(nursery))
-        for key in ("layers", "layerScripts", "ballPoints"):
+        for key in ("layers", "layerScripts"):
             self.assertEqual(house[key], {**nursery[key], **kitchen[key]}, key)
+        # Without floor movement the Kitchen keeps just ball 119. The house needs all the crawl pivots.
+        self.assertEqual(kitchen["ballPoints"]["data-pivots"], [119])
+        self.assertEqual(house["ballPoints"], {**kitchen["ballPoints"], **nursery["ballPoints"]})
         reaction = {name: (str(number), data) for name, number, data in house["groups"] if name.startswith("clothes-")}
         reacting = {number: house["frames"][number] for number, _ in reaction.values()}
         self.assertEqual(house["frames"], {**nursery["frames"], **kitchen["frames"], **reacting})
@@ -534,7 +564,7 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual([(view["clothing"]["worn"], len(view["clothing"]["garments"])) for view in (house, nursery)],
                          [(["White Diaper"], 123), (["White Diaper"], 1)])
         self.assertEqual(set(house["layerScripts"]) - set(nursery["layerScripts"]),
-                         {"bite", "chew", "swallow", "hand-bite", "113"})
+                         {"bite", "chew", "swallow", "hand-bite"})
         self.assertEqual({key: value for key, value in house["ballPoints"].items() if key not in nursery["ballPoints"]},
                          {"data-suckle-ball": 123})
         # Only a view with the crawl marks the headings and the paws in the air, so the groups that the Kitchen alone
@@ -546,7 +576,7 @@ class InstalledCrawlTests(unittest.TestCase):
         added = {name: (number, {key: value for key, value in data.items() if key not in by_crawl})
                  for name, (number, data) in groups.items() if name not in known and name not in reaction}
         self.assertEqual(added, {name: group for name, group in others.items() if name not in known})
-        self.assertEqual((len(groups) + 1, len(house["frames"])), (3220, 2942))
+        self.assertEqual((len(groups) + 1, len(house["frames"])), (3710, 3432))
         self.compare_reaction(house, colors, {**options, "live": False}, reaction)
 
     def compare_reaction(self, house, colors, options, reaction):

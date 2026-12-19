@@ -339,6 +339,18 @@ class InstalledPlayMusicTests(unittest.TestCase):
         self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [1040, 1049, 1058])
         self.assertEqual(commands, {f"{n}-0": [(1, "cue24", 50)] for n in (505, 517, 518)})
 
+    def test_practice_checks_grasp_after_picking_the_phrase_and_skips_the_roll_on_exit(self):
+        self.assertEqual(self.at(0x607378, 0x607382, 0x60738b, 0x607395, 0x6073e9, 0x607423, 0x607429,
+                                 0x607442, 0x607444, 0x60744e, 0x6074a4, 0x607585, 0x60758b,
+                                 0x6075a4, 0x6075b0, 0x6075ef, 0x6075f5, 0x60760e, 0x60761a),
+                         [("push", "2"), ("call", "dword ptr [eax + 0x624]"), ("push", "3"),
+                          ("call", "dword ptr [edx + 0x624]"), ("jmp", "0x607620"),
+                          ("cmp", "dword ptr [ebp - 8], 1"), ("push", "0x19"), ("push", "1"), ("push", "2"),
+                          ("call", "dword ptr [edx + 0x628]"), ("jmp", "0x607620"),
+                          ("cmp", "dword ptr [ebp - 8], 1"), ("push", "0xa"), ("push", "4"),
+                          ("call", "dword ptr [edx + 0x628]"), ("cmp", "dword ptr [ebp - 8], 7"), ("push", "0x1e"),
+                          ("push", "7"), ("call", "dword ptr [edx + 0x628]")])
+
     def test_only_the_floor_piano_and_the_drum_are_noisy(self):
         # Of the installed toy modules only the Floor Piano and the Drum call SetAdjValue (slot +0x23c) with adjective
         # 34, NiceNoisy, as the last argument they push, so they are the only toys goal 22 answers.

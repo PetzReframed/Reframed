@@ -9,6 +9,7 @@ Every name starts with `babyz:`, in the page's `localStorage`. Petz 5's names st
 | Name | Value | Written by |
 | --- | --- | --- |
 | `babyz:baby:<id>` | `{"version":1,"room":"Nursery","save":"<base64>"}`: the baby's `.baby` file as last saved and the room it is in: `Nursery`, `Kitchen`, `Attic`, `Back Yard`, `Clothes Closet`, `Family Room` or `Playroom` | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through [`storage.mjs`](../../web/babyz/storage.mjs) |
+| `babyz:development:<id>` | The local day of year when this baby's page last opened with time out. A code adoption also keeps the four [development stages](autonomous-play.md#the-development-stages), minutes out today and days with at least five minutes of play here. | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzDevelopmentKey` |
 | `babyz:favorite-toy:<id>` | The current [favorite toy](autonomous-play.md#what-the-baby-wants), concept 88 through 107 or −1 for none, and the time of the choice in seconds. A baby's next food choice on load can depend on that time. | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzFavoriteToyKey` |
 | `babyz:favorite-food:<id>` | The current [favorite food](feeding.md#hunger-and-fatness-over-time), concept 108 through 116 or −1 for none. Temporary wants last only during play. | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzFavoriteFoodKey` |
 | `babyz:diaper:<id>` | `1` for a dirty diaper, `0` for a clean one: the diaper of the baby kept under `babyz:baby:<id>`, which the next load puts on `#held-audio` for the movement sounds and the poop ([poop on the pages](autonomous-play.md#poop-on-the-pages)). This setting takes precedence over an explicit Nursery `--diaper-status` and then the [saved dirty flag](save-layout.md#illness-in-an-existing-file). With none available, the baby starts clean | [`storage-page.mjs`](../../web/babyz/storage-page.mjs) through `babyzDiaperKey` in [`storage.mjs`](../../web/babyz/storage.mjs) |
@@ -48,11 +49,13 @@ The preparer writes the save it was given into the page as a data block (`babyz-
 
 The status line beside the buttons then says `<name> is kept in this browser, in the Nursery.` with the saved name. A page with neither a save nor an adoption code starts its baby afresh on reload. It still backs up the rooms.
 
+The shell stores `Time Last Launched` separately from the save. Each prepared baby has its own launch day in the browser. On first use the page keeps the file's minutes out. Opening it on a different local day of the year clears the minutes and keeps the stages and days out. The [original](autonomous-play.md#the-development-stages) also updates brain value 8, age, at launch. The page leaves age unchanged.
+
 ### A baby adopted from a code
 
 The [prepared house](poses-and-saves.md#what-the-adoption-code-determines) keeps this baby's room, name and care under `babyz:adoption:<id>`. The identifier comes from the resolved appearance, name, outfit, starting fatness, child script and food choices. The wardrobe, diaper, illness, favorite toy and [favorite food](feeding.md#hunger-and-fatness-over-time) use the same keys by identifier as for a saved baby. After more than three hours away the same rest and illness rules apply. If another tab changes the baby, reload to pick up its changes.
 
-Keep the prepared page as well as the ZIP. **Back Up** includes these records with the room settings. Restore them in a copy of the same house. Preparing another page with the same code can draw a different script, food or appearance and give the baby a different identifier. Restoring a ZIP that leaves out this adoption keeps its care, diaper, clothes, illness and favorites. A code alone supplies no original `.baby` record for **Download .baby**.
+Keep the prepared page as well as the ZIP. **Back Up** includes these records with the room settings. Restore them in a copy of the same house. Preparing another page with the same code can draw a different script, food or appearance and give the baby a different identifier. Restoring a ZIP that leaves out this adoption keeps its care, diaper, clothes, illness, development and favorites. A code alone supplies no original `.baby` record for **Download .baby**.
 
 ### Returning to a room
 
@@ -70,13 +73,15 @@ The browser writes the time of the last save in whole Unix seconds when it first
 
 ## Playing in two tabs
 
-Before saving a baby, the page checks the baby file, clothes, diaper, illness and favorites against the last values it read or wrote. If another tab has since changed or removed any of them, the older page stops saving that baby and offers a way to keep its progress. Choose **Download .baby** for a separate copy, then reload to see the newer progress. A successful restore stops the old page from saving the baby during the reload.
+Before saving a baby, the page checks the baby file, clothes, diaper, illness, development and favorites against the last values it read or wrote. If another tab has since changed or removed any of them, the older page stops saving that baby and offers a way to keep its progress. Choose **Download .baby** for a separate copy, then reload to see the newer progress. A successful restore stops the old page from saving the baby during the reload.
 
 ## Download the current baby
 
 On a page prepared with `--saved-baby`, **Download .baby** gives you a copy of the baby you are playing with. It includes the latest care changes, even if the browser cannot store them. The file keeps the original name in the header, the portraits and all bytes outside the edited fields and checksums. The download name starts with `Babyz-` and uses up to 80 characters of the saved name, replacing characters Windows refuses in filenames. Downloading leaves the saved time and browser data alone.
 
 For a [fully parsed save](save-layout.md), the page updates the dirty diaper flag and the [illness flag and spot sizes](illness.md#on-the-pages) in the same copy used for **Download .baby** and **Back Up**. Each existing spot keeps its size and paint number. Only the sign changes to show or hide it. Empty lists stay empty. A baby with no usable list keeps the exact choice of spots in the browser and its ZIP backup. Changing just these flags or spots leaves the save time intact. Taking off a diaper without replacing it clears the dirty flag for the next load.
+
+The `babyz-development` event saves all four stages and both time counters when a game minute passes or a skill changes. In a [fully parsed save](save-layout.md), the two counters start at file offsets `0x43f` and `0x443`. The stages start 25 bytes before the spot lists. The page checks for nonnegative signed counters and stages from 0 to 9 before writing. A single-file restore uses the downloaded values for the day of the restore. A ZIP also carries the launch day.
 
 The copy also keeps the current [favorite food](feeding.md#hunger-and-fatness-over-time), [favorite toy](autonomous-play.md#what-the-baby-wants) and the time the baby chose that toy when the original fields are readable. Existing browser choices take precedence over the prepared values. A toy time outside the original signed 32-bit range stays together with its choice in browser storage. The lists of likes and dislikes stay intact.
 
@@ -97,7 +102,7 @@ A section with nothing in it has neither an entry nor a member. The Baby Books a
 
 ## Restore
 
-To return to an earlier point with the same baby, choose **Restore**, select a **.baby** file from **Download .baby** and confirm the replacement. The page reloads with the care values and save time from that file. Confirmation also replaces the browser settings for any illness, spots, dirty diaper and current favorites the page can read from the file. Older downloads may hold the original values. A failed save puts the previous settings back. Time away still counts. Other babies, clothes, room settings, photos and books stay in this browser.
+To return to an earlier point with the same baby, choose **Restore**, select a **.baby** file from **Download .baby** and confirm the replacement. The page reloads with the care values and save time from that file. Confirmation also replaces the browser settings for any illness, spots, dirty diaper and current favorites the page can read from the file. It restores the skill levels and time out when present. Older downloads may hold the original values. A failed save puts the previous settings back. Time away still counts. Other babies, clothes, room settings, photos and books stay in this browser.
 
 A prepared room has the appearance and child script of one baby. [The care reader](../../web/babyz/care-fields.mjs) checks both checksums and the portrait records, then reproduces the copy from the prepared file using only the fields the page can change. Every byte must match. A different baby with the same name cannot take its place. Pages prepared without a baby accept only ZIP backups.
 

@@ -7,8 +7,7 @@ import {checkBabyCopy, editCareFields, readCareFields, readSavedCare} from "../.
 import {readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
 import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
-  babyzIllnessKey,
-  babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
+  babyzDevelopmentKey, babyzIllnessKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
   from "../../web/babyz/storage.mjs";
 import {CARE_OFFSETS, SPOT_LISTS, authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
@@ -29,6 +28,29 @@ function illnessSave({sizes = range(2, 17).map(n => -n), numbers = range(5, 18),
   view.setInt32(data.length - 33 + 17, food, true);
   return authoredBaby({illnessData: data, ...rest});
 }
+
+test("development copies only the six verified counters and stages in a complete body", () => {
+  const start = {minutes: 4, days: 1, stages: [0, 0, 1, 1]}, next = {minutes: 5, days: 2, stages: [1, 1, 4, 4]};
+  const save = illnessSave({portraits: 2, development: start});
+  assert.deepEqual(readSavedCare(save, SPOT_LISTS).development, start);
+  const copy = editCareFields(save, {}, SPOT_LISTS, {development: next});
+  assert.deepEqual(copy, illnessSave({portraits: 2, development: next}));
+  assert.deepEqual(changedOffsets(save, copy).filter(i => i >= 0x435),
+                   [0x43f, 0x443, ...[25, 21, 17, 13].map(n => SPOT_LISTS - n)]);
+  assert.deepEqual(checkBabyCopy(save, copy, SPOT_LISTS).development, next);
+  assert.throws(() => checkBabyCopy(save, copy), /other edits/);
+  for (const bad of [{minutes: -1}, {days: 2 ** 31}, {stages: [1, 2, 3, 10]}, {stages: [7, 4, 1]}]) {
+    const development = {...start, ...bad};
+    assert.throws(() => editCareFields(save, {}, SPOT_LISTS, {development}), /development/);
+    if (development.stages.length < 4) continue;
+    const invalid = illnessSave({portraits: 2, development});
+    assert.equal(readSavedCare(invalid, SPOT_LISTS).development, null);
+    assert.deepEqual(editCareFields(invalid, {}, SPOT_LISTS, {development: next}), invalid);
+    assert.throws(() => checkBabyCopy(save, invalid, SPOT_LISTS), /other edits/);
+  }
+  const short = authoredBaby();
+  assert.deepEqual(editCareFields(short, {}, undefined, {development: next}), short);
+});
 
 test("the saved food, toy and toy time change only their own three fields and the checksums", () => {
   const original = illnessSave({portraits: 2});
@@ -215,6 +237,7 @@ function roomPage(room, save, id) {
     addEventListener: (type, handler) => { listeners[type] = handler; }};
   return {doc, nodes, status: () => nodes["babyz-storage-status"].textContent,
     feed: detail => listeners["babyz-care-fields"]({detail}),
+    develop: detail => listeners["babyz-development"]({detail}),
     travel: room => listeners["babyz-room-enter"]({detail: {room}}),
     diaper: status => listeners["babyz-diaper"]({detail: {status}}),
     favorite: concept => listeners["babyz-favorite-food"]({detail: {concept}}),
@@ -270,6 +293,7 @@ test("adoption backups restore the prepared baby's progress and reject damaged c
   const id = await sha256(authoredBaby()), storage = memoryStorage(), restored = memoryStorage();
   const page = bound(adoptionPage(id), storage);
   page.feed({fullness: 78, energy: 40});
+  page.develop({minutes: 6, days: 3, stages: [1, 1, 4, 7]});
   page.favorite(108);
   page.toy(90, 1_000_000_000);
   const key = "babyz:adoption:" + id;
@@ -277,6 +301,8 @@ test("adoption backups restore the prepared baby's progress and reject damaged c
   await restoreBabyzBackup({file, storage: restored});
   const next = bound(adoptionPage(id), restored);
   assert.equal(next.nodes["baby-care"].dataset.fullness, "78");
+  const {development, minutesOut, daysOut} = next.nodes["babyz-storage"].dataset;
+  assert.deepEqual([development, minutesOut, daysOut], ["1,1,4,7", "6", "3"]);
   assert.equal(next.nodes["babyz-storage"].dataset.favoriteFood, "108");
   assert.equal(next.nodes["babyz-storage"].dataset.favoriteToy, "90");
   assert.equal(next.nodes["babyz-storage"].dataset.favoriteToyTime, "1000000000");
@@ -733,6 +759,47 @@ function illnessPage(save, id, storage, {diaperStatus, ...options} = {}) {
   page.nodes["held-audio"] = {dataset: {diaperStatus: String(diaperStatus ?? 0)}};
   return bound(page, storage, options);
 }
+
+test("the first visit keeps a save's minutes and only a different day of launch resets them", async () => {
+  const start = {minutes: 4, days: 1, stages: [0, 0, 0, 1]};
+  const next = {minutes: 5, days: 2, stages: [1, 1, 0, 4]};
+  const save = illnessSave({development: start}), id = await sha256(save), storage = memoryStorage();
+  const stamp = (year, month, day) => Math.trunc(new Date(year, month, day, 12).getTime() / 1000);
+  const visit = (...date) => illnessPage(save, id, storage, {now: () => stamp(...date), random: () => 396});
+  const values = page => {
+    const {development, minutesOut, daysOut} = page.nodes["babyz-storage"].dataset;
+    return [development, minutesOut, daysOut];
+  };
+  const first = visit(2001, 2, 1);
+  assert.deepEqual(values(first), ["0,0,0,1", "4", "1"]);
+  first.develop(next);
+  const same = visit(2001, 2, 1);
+  assert.deepEqual(values(same), ["1,1,0,4", "5", "2"]);
+  // The shell compares just tm_yday, even when the year differs. The leap day then changes that value.
+  assert.deepEqual(values(visit(2002, 2, 1)), ["1,1,0,4", "5", "2"]);
+  assert.deepEqual(values(visit(2004, 2, 1)), ["1,1,0,4", "0", "2"]);
+  same.develop({minutes: 9, days: 2, stages: [1, 1, 4, 4]});
+  assert.match(same.status(), /Another tab/);
+  assert.deepEqual(readSavedCare(readKeptBaby(storage, id).save, SPOT_LISTS).development, {...next, minutes: 0});
+});
+
+test("a downloaded baby restores the file's stages and counters over a later visit", async () => {
+  const save = illnessSave({development: {minutes: 0, days: 0, stages: [0, 0, 0, 0]}});
+  const id = await sha256(save), storage = memoryStorage(), downloads = [];
+  const earlier = {minutes: 5, days: 1, stages: [0, 0, 1, 1]};
+  const offline = illnessPage(save, id, null, {download: file => downloads.push(file)});
+  offline.develop(earlier);
+  offline.nodes["babyz-download-baby"].click();
+  const page = illnessPage(save, id, storage, {confirm: text => text.includes("skill levels"), reload() {}});
+  page.develop({minutes: 7, days: 2, stages: [1, 1, 4, 4]});
+  const chooser = page.nodes["babyz-restore-file"];
+  chooser.files = downloads;
+  await chooser.change();
+  const data = illnessPage(save, id, storage).nodes["babyz-storage"].dataset;
+  assert.deepEqual([data.development, data.minutesOut, data.daysOut], ["0,0,1,1", "5", "1"]);
+  assert.deepEqual(readSavedCare(readKeptBaby(storage, id).save, SPOT_LISTS).development, earlier);
+  assert.ok(Number.isInteger(JSON.parse(storage.getItem(babyzDevelopmentKey(id))).day));
+});
 
 test("the saved dirty flag drives both movement sounds and the illness draw after a long absence", async () => {
   const save = illnessSave({diaperFlag: 1, sick: 0, brains: [99, 47, 50, 3, 4, 0, 0, 7, 12],

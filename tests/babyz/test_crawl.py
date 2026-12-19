@@ -571,9 +571,9 @@ class NurseryPageTests(unittest.TestCase):
                     with self.subTest(options=options, refusal=refusal), self.assertRaises(AssetError):
                         entry_pose_view(root, [], 0, 0, 0, blocks=True, **{**page, **options})
                     self.assertIs(read.call_args.kwargs["include_crawl"], crawl)
-                    # The extra grab frames are reserved for a saved baby the page can draw live.
-                    self.assertIs(read.call_args.kwargs["include_grab"], options == saved and refusal is None)
-                    self.assertIs(read.call_args.kwargs["include_blocks"], options == saved and refusal is None)
+                    # Both a new and a saved baby can learn to grasp during a live visit.
+                    self.assertIs(read.call_args.kwargs["include_grab"], crawl)
+                    self.assertIs(read.call_args.kwargs["include_blocks"], crawl and options.get("live", True))
                     # The converter is asked about a saved appearance only, with the sections the baby is drawn from
                     # and no pose.
                     if "saved_appearance" in options:

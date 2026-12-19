@@ -1567,6 +1567,15 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                     sitting.update(strikes)
                                                     candidate["scripts"]["drum"] = {"align": dock}
                                                 idle = idle + music + moves + piano + drum
+                                # A release at a book or an instrument uses action 538. It shares action 20's
+                                # frames and movement sounds, with cue 0 before the frame that starts the glide.
+                                if "401" in scripts or "536" in scripts:
+                                    drop, complete = held_motion_prefix(538, sources, start_state=LANDING_STATES[0],
+                                                                        end_state=LANDING_STATES[1])
+                                    cues = [i for i, (_, mask, _) in enumerate(drop) if mask & 1]
+                                    if complete and len(cues) == 1 and [
+                                            (frame, mask & ~1, scuffle) for frame, mask, scuffle in drop] == landing:
+                                        candidate["scripts"]["toyLanding"] = {"cue": cues[0]}
                                 if include_blocks and "hold" in candidate["scripts"]:
                                     blocks, block_frames, block_scripts = block_groups(
                                         sources, master, {row[0] for row in idle})

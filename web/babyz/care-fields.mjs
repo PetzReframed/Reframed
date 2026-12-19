@@ -5,6 +5,7 @@
 import {babySaveHeaderSum, readBabySaveParts} from "./save-copy.mjs";
 
 const BODY = 0x435;
+const MINUTES_OUT = 0x43f, DAYS_OUT = 0x443; // POD +8 and +0xc, after the marker and one byte (0x603b7b-0x603bbb).
 const LAST_MEAL_TIME = 0x470; // POD field 0x40: BabySprite::BabyJustAteSomething stores time() (0x5a1abd).
 const SAVED_TIME = 0x480; // POD field 0x50: BabySprite::SavePetzInfo stores time() (0x59119f).
 const BRAINS = 0xde8;
@@ -76,6 +77,21 @@ function savedFavorites(view, sick) {
   return {favoriteToy: validToyChoice(toy) ? toy : null, favoriteFood: validFoodChoice(food) ? food : null};
 }
 
+export function validDevelopment(value) {
+  return Array.isArray(value?.stages) && value.stages.length === 4 &&
+    [0, 1, 2, 3].every(i => Number.isInteger(value.stages[i]) && value.stages[i] >= 0 && value.stages[i] <= 9) &&
+    [value.minutes, value.days].every(n => Number.isInteger(n) && n >= 0 && n <= 0x7fffffff);
+}
+
+// PetzInfo::StreamOut writes four stages after word memory, immediately before nine diaper bytes
+// and the spot lists (0x60138e-0x601419). Only a fully parsed body supplies that offset.
+function savedDevelopment(view, spotLists) {
+  if (spotLists - 25 < BRAINS + 4 * BRAIN_COUNT) return null;
+  const stages = Array.from({length: 4}, (_, i) => view.getInt32(spotLists - 25 + 4 * i, true));
+  const value = {stages, minutes: view.getInt32(MINUTES_OUT, true), days: view.getInt32(DAYS_OUT, true)};
+  return validDevelopment(value) ? value : null;
+}
+
 export function readSavedCare(bytes, spotLists) {
   if (spotLists === undefined) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -86,7 +102,7 @@ export function readSavedCare(bytes, spotLists) {
   const spots = at.sizes ? Array.from({length: 17}, (_, i) =>
     view.getInt32(at.sizes + i * 4, true) > 0 ? "1" : "0").join("") : null;
   return {diaper: flag <= 1 ? flag : null, illness: {sick: Boolean(bytes[at.sick]), spots},
-          ...savedFavorites(view, at.sick)};
+          development: savedDevelopment(view, spotLists), ...savedFavorites(view, at.sick)};
 }
 
 export function readCareFields(bytes) {
@@ -129,7 +145,7 @@ export function adoptionFields(care) {
 // A copy with the given fields ({energy, fullness, fatness, sickness, medicine, illness, chickenPox, lastMealTime,
 // savedTime}, each optional) and both checksums updated. For a prepared save with illness data,
 // SetChickenPoxLevel changes just the sign of each existing spot size (0x598028-0x5982ee).
-export function editCareFields(bytes, changes, spotLists, {illness, diaper, favoriteFood, favoriteToy} = {}) {
+export function editCareFields(bytes, changes, spotLists, {illness, diaper, favoriteFood, favoriteToy, development} = {}) {
   const bodyEnd = checkedBody(bytes);
   const copy = new Uint8Array(bytes);
   const view = new DataView(copy.buffer);
@@ -140,6 +156,12 @@ export function editCareFields(bytes, changes, spotLists, {illness, diaper, favo
     view.setInt32(at, value, true);
   }
   const at = spotLists === undefined ? null : careOffsets(view, bodyEnd, spotLists);
+  if (at && development != null && savedDevelopment(view, spotLists)) {
+    if (!validDevelopment(development)) throw new Error("Invalid development stages or time out.");
+    view.setInt32(MINUTES_OUT, development.minutes, true);
+    view.setInt32(DAYS_OUT, development.days, true);
+    development.stages.forEach((stage, i) => view.setInt32(spotLists - 25 + i * 4, stage, true));
+  }
   if (at && (favoriteFood != null || favoriteToy != null)) {
     const original = savedFavorites(view, at.sick);
     if (favoriteFood != null && original.favoriteFood !== null) {

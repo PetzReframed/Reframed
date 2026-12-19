@@ -534,6 +534,42 @@ function offerChairToy(stage, size = 20) {
   return baby;
 }
 
+test("the fifth minute out lets a baby learn to take the offered toy during play", () => {
+  const baby = offerChairToy(0);
+  Object.assign(baby.state, {minutesOut: 4, developmentTicks: 838});
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.equal(baby.state.development[3], 0);
+  assert.equal(baby.tick(), "chair-sit-1");
+  assert.deepEqual(baby.events.at(-1), ["development", {minutes: 5, days: 1, stages: [0, 0, 0, 1]}]);
+  assert.equal(baby.tick(), "chair-42-46-0");
+  for (let i = 0; i < 7; i++) baby.tick();
+  assert.equal(baby.room.dataset.heldBall, "119");
+  baby.state.developmentTicks = 1679;
+  baby.tick();
+  assert.deepEqual(baby.events.at(-1), ["development", {minutes: 6, days: 1, stages: [0, 0, 0, 1]}]);
+});
+
+test("daily practice draws movement then speech thresholds, leaving music alone", () => {
+  for (const [stages, days, draws, next] of [
+    [[0, 0, 1, 1], 2, [0, 1], [1, 0, 1, 4]],
+    [[0, 0, 4, 4], 2, [1, 0], [0, 1, 4, 4]],
+    [[0, 0, 4, 4], 3, [1, 1], [1, 1, 4, 7]],
+    [[0, 1, 0, 7], 4, [1, 1], [1, 1, 0, 7]],
+    [[1, 1, 7, 4], 5, [2, 1], [1, 4, 7, 7]],
+    [[1, 4, 1, 7], 6, [0, 1], [1, 4, 1, 7]],
+    [[1, 4, 1, 7], 8, [0, 1], [4, 7, 1, 7]],
+    [[1, 7, 1, 0], 9, [2], [1, 7, 1, 1]],
+    [[1, 7, 1, 0], 10, [2], [4, 7, 1, 1]],
+    [[2, 2, 2, 2], 10, [], [2, 2, 2, 2]],
+  ]) {
+    const baby = offerChairToy(0);
+    Object.assign(baby.state, {development: stages, minutesOut: 4, daysOut: days - 1, developmentTicks: 839});
+    baby.words.unshift(...draws.map(word => word * 4));
+    baby.tick();
+    assert.deepEqual(baby.events.at(-1), ["development", {minutes: 5, days, stages: next}]);
+  }
+});
+
 test("a seated baby takes an offered toy after six updates of reaching and keeps it on ball 119", () => {
   const baby = offerChairToy(7);
   // The seventh update offers the Rag to the baby. The toy never occupied a place on the tray.

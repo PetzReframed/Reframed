@@ -63,8 +63,9 @@ SUCKLE_BALL = 123
 # (MapFromUBall's table at VA 0x794694, babyz/toys.md#playing-with-the-toy).
 HOLD_BALL = 119
 MEASURE_BALL = 120
-# Universal ball 24 is the drum attachment on the belly (MapFromUBall at 0x58b9c8).
-DRUM_BALL = 122
+# Universal ball 24 is the drum attachment and the glide point at a book or an instrument
+# (MapFromUBall at 0x58b9c8, BabyStateDroppedAtBook at 0x5bc48b and BabyStateDroppedAtMusicalInstrument at 0x605179).
+TOY_LANDING_BALL = 122
 # Sprite_HighChair_X1::MoveAlpoInside gives a baby it takes in the chair and ball 4, the belly of BABYMASTER's
 # [Key Balls], at fields 0x150 and 0x14c of its ball state (Babyz.exe VA 0x62d0ad-0x62d0d4). XBallz::DisplayBallzFrame
 # draws that ball with its paint balls and faces, then the chair's tray, then the lines after the ball and the rest of
@@ -232,13 +233,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             baby_form(module, colors, [], undressed)
         except AssetError:
             drawn_live = False
-    # A fresh baby fumbles. A saved baby drawn live can take a block or any other offer.
-    grab = bool(saved_appearance) and drawn_live and reach and crawl
+    # A fresh baby can learn to grasp during play, so prepare the grab before it reaches stage 1.
+    grab = reach and crawl and (drawn_live or not live)
     entry = entry_animation(module, executable, entry_index, load_type,
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
                             include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live),
-                            include_grab=grab, include_blocks=blocks and grab, include_slide=slide,
-                            include_tray=chair and drawn_live, include_couch=couch, include_pillow=pillow,
+                            include_grab=grab, include_blocks=blocks and grab and drawn_live, include_slide=slide,
+                            include_tray=chair and (drawn_live or not live), include_couch=couch, include_pillow=pillow,
                             # As the crawl, the tickle joins a pose view asked to draw live only where it draws the
                             # baby live: as prepared shapes its frames would add about fourteen times as much to the
                             # page (babyz/live-drawing.md#the-size-of-the-pages).
@@ -346,12 +347,15 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         measure_ball = added_ball(sections, len(materials), MEASURE_BALL)
         pivot_offsets = {MEASURE_BALL: measure_ball}
         drum = candidate.get("scripts", {}).get("drum")
-        if drum and pivot_balls and any(ball.index == DRUM_BALL for ball in attachments):
-            pivot_offsets[DRUM_BALL] = added_ball(sections, len(materials), DRUM_BALL)
-            if pivot_offsets[DRUM_BALL]:
-                pivot_balls = sorted({*pivot_balls, DRUM_BALL})
+        landing = candidate.get("scripts", {}).get("toyLanding")
+        if (drum or landing) and pivot_balls and any(ball.index == TOY_LANDING_BALL for ball in attachments):
+            pivot_offsets[TOY_LANDING_BALL] = added_ball(sections, len(materials), TOY_LANDING_BALL)
+            if pivot_offsets[TOY_LANDING_BALL]:
+                pivot_balls = sorted({*pivot_balls, TOY_LANDING_BALL})
                 candidate["scripts"]["pivotBalls"] = pivot_balls
-                drum["ball"] = DRUM_BALL
+                for action in (drum, landing):
+                    if action:
+                        action["ball"] = TOY_LANDING_BALL
         pick = candidate.get("scripts", {}).get("pickUp")
         if (pick and pivot_balls and measure_ball and len(materials) > HOLD_BALL
                 and any(ball.index == MEASURE_BALL for ball in attachments)):
@@ -572,12 +576,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     gx, gy, _ = placed(glue)
                     paws = " ".join(f"{px-cx},{py-cy}" for px, py, _ in map(placed, PAW_BALLS))
                     hit_attribute += f' data-glue-ball="{gx-cx},{gy-cy}" data-paws="{paws}"'
-                    if pivot_balls:
-                        pivots = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
-                            placed(ball, None if ball < len(moved)
-                                   else attached_position(moved[pivot_offsets[ball][0]], pivot_offsets[ball][1]))
-                            for ball in pivot_balls))
-                        hit_attribute += f' data-pivots="{pivots}"'
+                # The standalone Kitchen uses the hold ball even without the crawl's glue ball.
+                if pivot_balls:
+                    pivots = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
+                        placed(ball, None if ball < len(moved)
+                               else attached_position(moved[pivot_offsets[ball][0]], pivot_offsets[ball][1]))
+                        for ball in pivot_balls))
+                    hit_attribute += f' data-pivots="{pivots}"'
                 # Ball 123, which food and drink are measured from in the high chair. The stock one shows no pixel of
                 # its texture, so no frame draws it (tools/babyz/baby_appearance.py baby_attachments).
                 if suckle_ball:

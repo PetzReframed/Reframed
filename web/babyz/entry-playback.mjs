@@ -1326,7 +1326,8 @@ const PLANS = {
       return;
     }
     if (start) plan.sung = false;
-    if (plan.step === 0) {
+    if (start && page.landedAt?.(book)) goals.setupGoToStep(plan, 4);
+    else if (plan.step === 0) {
       if (!page.locomoteToSprite(book, {reach: 200, tolerance: 128, area: 1, sit: false})) goals.planFailure();
     } else if (plan.step === 1) soundOnTheWay(plan, page, book);
     else if (plan.step === 4) page.readBook(book);
@@ -1338,9 +1339,8 @@ const PLANS = {
   // BabyPlanPlayMusic (0x57167f, its steps by the byte at 0x5722bb of the counter into the table at 0x57228b,
   // babyz/autonomous-play.md#playing-music), the plan of goal 22, whose sprite is the instrument that sent the event.
   // Step 0 goes to step 12 at once for a baby that holds the instrument or keeps it at field 0x47b8
-  // (0x57170b-0x571778), which the page's baby never does: both instruments are of size 100, for which the swat
-  // stands in for the pick-up (executePlay) and the offer adds no reach (testOffer), and the page does not keep the
-  // field. It goes to step 68, the jam, while another baby whose active goal is goal 22 plays the same instrument
+  // (0x57170b-0x571778), as while finishing a landing at the instrument (toyDrop).
+  // It goes to step 68, the jam, while another baby whose active goal is goal 22 plays the same instrument
   // (0x57177d-0x571a1c), which a room of the pages, with one baby, never has. Otherwise it goes to a point beside the
   // instrument with its look on the instrument (goToInstrument, 0x571a86-0x571c27). Step 4 fails the plan for an
   // instrument whose draw point lies less than 100 pixels below the horizon (0x571c8f-0x571d21), and otherwise resets
@@ -1358,7 +1358,8 @@ const PLANS = {
   26(goals, plan, page, goal) {
     const instrument = goal.sprite, toy = instrument.toy;
     if (plan.step === 0) {
-      if (!page.toyThere(toy) || !page.goToInstrument(toy)) goals.planFailure();
+      if (page.landedAt?.(toy)) goals.setupGoToStep(plan, 12);
+      else if (!page.toyThere(toy) || !page.goToInstrument(toy)) goals.planFailure();
     } else if (plan.step === 4) {
       if (!page.toyThere(toy) || page.toyAboveHorizon(toy, 100) ||
           !page.locomoteToSprite(toy, {reach: 86, tolerance: 32, area: 1, sit: false})) goals.planFailure();
@@ -2236,7 +2237,9 @@ export function createBabyState(doc, random, shown) {
   const favoriteFood = Number(stored?.favoriteFood ?? -1);
   const favoriteToy = Number(stored?.favoriteToy ?? -1);
   const favoriteToyTime = stored?.favoriteToyTime === undefined ? null : Number(stored.favoriteToyTime);
-  return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, development, diaper: null, hiccups: false, touchedAt: -Infinity,
+  return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, development, developmentTicks: 0,
+          minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
+          diaper: null, hiccups: false, touchedAt: -Infinity,
           tickleLock: false, bite: null, layer: null, favoriteFood, favoriteToy, favoriteToyTime, want: null, dramaFour: null,
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
@@ -2673,7 +2676,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     },
     // How far the bottom of the baby's draw rectangle lies below the instrument's (slot +0x38, 0x571e97-0x571eb3).
     bottomBelow: toy => drawRect()[3] - heldRect(toy)[3],
-    dockToDrum, playMusic, readBook,
+    dockToDrum, playMusic, readBook, landedAt: toy => seat?.landedAt === toy,
     facingBook(book) {
       const [left, top, right] = drawRect(), [l, t, r, b] = heldRect(book);
       return Math.abs(turn) >= 90 && top >= t - 50 && top <= b + 200 && right >= l - 50 && left <= r + 50;
@@ -2788,6 +2791,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (droppedAsleep) askEyes("closed");
   }
   function faceUpdate() {
+    developmentUpdate();
     // RunUpdate calls HandleVocalization before the state (0x5880d4), including in the hand and during a fall.
     express();
     advanceLayer();
@@ -3309,6 +3313,28 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const tiredLevel = () => Math.max(4 * Math.max(0, 25 - energy()), brain3());
   // Brain values 4 to 6 go with brain value 3 (babyz/illness.md#on-the-pages).
   const brain = number => Number(rest?.["brain" + number] ?? 0);
+  function keepDevelopment() {
+    onFeeding?.("development", {stages: [...baby.development], minutes: baby.minutesOut, days: baby.daysOut});
+  }
+  function developmentUpdate() {
+    // RunUpdate (0x587553-0x58764c) counts one minute out every 840 shell updates. Only the change
+    // from 4 to 5 minutes increments the days out and calls AdvanceDevelopment (0x598b37, 0x44a16a).
+    if (++baby.developmentTicks % 840) return;
+    if (++baby.minutesOut === 5) {
+      const days = ++baby.daysOut, stages = baby.development;
+      // Each eligible skill draws a fresh threshold even when the day count cannot reach it.
+      // A single call advances at most one stage per skill. Music advances through practice.
+      if (stages[0] === 0 && days >= rand2(2, 3, random)) stages[0] = 1;
+      else if (stages[0] === 1 && days >= rand2(8, 10, random)) stages[0] = 4;
+      if (stages[1] === 0 && days >= rand2(2, 3, random)) stages[1] = 1;
+      else if (stages[1] === 1 && days >= rand2(4, 5, random)) stages[1] = 4;
+      else if (stages[1] === 4 && days >= rand2(6, 7, random)) stages[1] = 7;
+      if (stages[3] === 0 && days >= 1) stages[3] = 1;
+      else if (stages[3] === 1 && days >= 2) stages[3] = 4;
+      else if (stages[3] === 4 && days >= 3) stages[3] = 7;
+    }
+    keepDevelopment();
+  }
   function setCare(changes) {
     if (changes.energy !== undefined && rest) {
       rest.energy = String(changes.energy);
@@ -3995,7 +4021,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     let step = motion.glide.next();
     if (step.done) return false;
     if (reduced()) for (let next = motion.glide.next(); !next.done; next = motion.glide.next()) step = next;
-    const [bx, by] = pairOf(shownId(), motion.glideBall ?? "landingBall");
+    const [bx, by] = typeof motion.glideBall === "number" ? pivotPoint(shownId(), motion.glideBall)
+      : pairOf(shownId(), motion.glideBall ?? "landingBall");
     const [x, y] = step.value;
     roomPose.setAttribute("transform", `translate(${x + motion.release[0] - bx} ${y + motion.release[1] - by})`);
     return true;
@@ -4564,7 +4591,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                   ...(tableActions ? ledgeList(scene.dataset?.changingTable, 3) : []),
                   ...(couchActions ? ledgeList(scene.dataset?.couch, 31) : []),
                   ...(doc.getElementById("slide-down-0") ? ledgeList(scene.dataset?.slide, 33) : [])];
-  const seatDelay = () => [31, 33].includes(seat.ledge?.goal) || seat.pillow || seat.play?.music || seat.play?.docking ? 1000 / 14 : 30;
+  const seatDelay = () => [31, 33].includes(seat.ledge?.goal) || seat.pillow || seat.state === "toydrop" ||
+    seat.play?.book || seat.play?.music || seat.play?.docking ? 1000 / 14 : 30;
   const now = () => Math.floor(clock.Date.now() / 1000);
   const setEnergy = value => setCare({energy: value});
   // While BabyStateDroppedOntoTableCouch and BabyStateInCrib tie the baby to the Nursery's crib, Host::FixZFixes draws
@@ -4640,6 +4668,81 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     // The page takes the step after the pop, as for the high chair, so that the shown frame's ball 70 is on the glide.
     glide();
+  }
+  function dropAtToy() {
+    // BabyStateHeld tries an unheld Drum, then a Floor Piano and (after the tower test) a book
+    // (0x53abf3-0x53ad42, 0x53af46-0x53b06c). An asleep baby skips these drops.
+    const ball = scripts?.toyLanding?.ball;
+    if (ball === undefined || !(playsMusic || readsBooks)) return false;
+    const rect = drawRect(), [x, y] = drawPoint(rect), toys = shownToys();
+    // GetSpecialSpriteDroppedOn tests the baby's draw point in the instrument's box (0x5930e9-0x59318e).
+    function instrument(kind) {
+      return toys.find(toy => {
+        if (toy.dataset.toyKind !== kind || toy.id === scene.dataset?.heldToy || !measurable(toy)) return false;
+        const [tx, ty] = drawPoint(heldRect(toy));
+        return x >= tx - 100 && x < tx + 100 && y >= ty - 200 && y < ty + 10;
+      });
+    }
+    let toy = playsMusic && ((scripts.drum?.ball && instrument("drum")) || instrument("floor-piano"));
+    if (!toy && readsBooks) {
+      // GetBookWeAreDroppedAt measures bottom edges and center x. The nearest book off the shelf
+      // wins, by rounded distance between draw points (0x5933c8-0x5935be, 0x5d582e).
+      let nearest = Infinity;
+      for (const book of toys) {
+        if (book.dataset.pictureBook === undefined || !measurable(book)) continue;
+        const box = heldRect(book), [bx, by] = drawPoint(box), dy = rect[3] - box[3];
+        if (dy <= -100 || dy >= 200 || Math.abs(x - bx) >= 200) continue;
+        const distance = Math.round(Math.hypot(x - bx, y - by));
+        if (distance < nearest) {
+          nearest = distance;
+          toy = book;
+        }
+      }
+    }
+    if (!toy) return false;
+    // A lone reader sits 30 pixels below the book. The Drum turns the baby toward it, and the
+    // Floor Piano gives a fixed turn (0x5bbd6c-0x5bbe12, 0x5bc293, 0x604f58-0x604f98).
+    const book = toy.dataset.pictureBook !== undefined, drum = toy.dataset.toyKind === "drum";
+    const box = heldRect(toy), point = drawPoint(box);
+    const angle = book ? (turn > 0 ? rand2(120, 127, random) : rand2(-127, -120, random))
+      : drum ? pointAngle([x, y], point) : -10;
+    seat = {state: "toydrop", toy, book, drum, angle: angle === 0x7fff ? 0 : angle, glideBall: ball,
+            target: book ? [point[0], box[3] + 30] : null, ticks: 0, queue: [], neutral: null, shown: null, offered: null};
+    goals.free.look = book ? 0 : 1;
+    push("landing-");
+    toyDrop();
+    descentTimer = clock.setTimeout(seatUpdate, seatDelay());
+    return true;
+  }
+  function toyDrop() {
+    // States 9 and 11 check action 538's cue 0 before the next pop. The book's target is fixed on
+    // entry, the instrument's at the cue. Only the Drum attaches while universal ball 24 glides
+    // (0x5bc44c-0x5bc54d, 0x6050f2-0x605238).
+    const {toy, book, drum, glideBall} = seat;
+    if (seat.shown?.id === "landing-" + scripts.toyLanding.cue && toyThere(toy)) {
+      const [x, y] = seat.target ?? drawPoint(heldRect(toy));
+      const [bx, by] = seat.release = pivotPoint(shownId(), glideBall);
+      seat.glide = descentPositions(translation(), [x - bx, y - by - (book || drum ? 0 : 50)], 25);
+      if (drum && scene.dataset?.heldToy !== toy.id) {
+        carry(toy, glideBall);
+        onFeeding?.("toy-baby-hold", {toy: toy.id});
+      }
+    }
+    aimTurn(seat.angle);
+    const done = pop();
+    if (seat.glide) glide();
+    if (!done) return;
+    // A landing replaces the goals with 20 or 22 at priority 99. The book's token carries 1.
+    // The instrument remains at +0x47b8 through ResumeAfterHeld (0x5bc5df-0x5bc745,
+    // 0x6052ca-0x605476). Both start playing immediately, without a walk.
+    if (drum) letGo();
+    enterFloor();
+    seat.landedAt = toy;
+    goals.deleteAll(-1);
+    const sprite = book ? toy : {type: drum ? 25 : 37, kind: 6, noisy: 100, toy};
+    goals.addGoal({id: book ? 20 : 22, priority: 99, sprite});
+    goals.resumeAfterHeld(true);
+    seat.landedAt = null;
   }
   function dropOnPillow(frameId, asleep) {
     // GetPillowWeAreDroppedOn tests the bottom of the held baby's rectangle at its middle x, once that
@@ -6301,7 +6404,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // BabyStateHeld detaches it on a lift (VA 0x539c4c). The hand or a room change can take it away too.
     if (!carried) return;
     if (!toyThere(carried) || scene.dataset?.heldToy === carried.id) carry(null);
-    else if (seat?.state !== "floor" && !inChair()) letGo();
+    else if (seat?.state !== "floor" && seat?.state !== "toydrop" && !inChair()) letGo();
     else {
       const point = pivotAt(shownId(), Number(roomPose.dataset.heldBall));
       if (!point) return;
@@ -6883,9 +6986,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (percentChance(50)) music.action = music.drum ? drumStrike() : 505;
       else if (percentChance(80)) music.action = music.drum ? 540 : 548;
       else music.action = music.drum ? 537 : 536;
+    } else if (music.stage > 1) music.action = music.drum ? 544 : 545;
+    // PickNextSoloMusicalScript selects this phrase at the old level, then rolls
+    // for practice if the baby can grasp (0x607423, 0x607585, 0x6075ef).
+    const grasp = baby.development[3];
+    if (music.drum || scripts.actions[545]) {
+      if (music.stage === 0 && grasp >= 1 && percentChance(25)) learnMusic(music, 1);
+      else if (music.stage === 1 && grasp >= 1 && percentChance(10)) learnMusic(music, 4);
+      else if (music.stage > 1 && grasp >= 7 && percentChance(30)) learnMusic(music, 7);
     }
     pushPlay(music.action);
     popFloor();
+  }
+  function learnMusic(music, stage) {
+    if (music.stage === stage) return;
+    music.stage = baby.development[2] = stage;
+    keepDevelopment();
   }
   function musicEmotion(strength) {
     return feel([0, 0, 0, 5, 8][rand2(0, 4, random)], strength);
@@ -7758,6 +7874,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // state showed its frame.
     seat.ticks++;
     baby.ticks++;
+    developmentUpdate();
     // The tub that holds the baby runs its RunAlways before the baby's update and its own part of RunUpdate after it.
     tubAlways();
     express();
@@ -7790,6 +7907,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else if (seat.state === "traypick") pickFromTray();
     else if (seat.state === "handfed") handFed();
     else if (seat.state === "suckle") suckle();
+    else if (seat.state === "toydrop") toyDrop();
     else if (seat.state === "pillowdrop") pillowDrop();
     else if (seat.state === "pillow") onPillow();
     else if (seat.state === "ledgedrop") ledgeDrop();
@@ -8299,7 +8417,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         // (0x53be49, 0x5c3d8d, 0x5c33f3), which their next update clears.
         goals.free.look = 2;
         baby.attention.dropped = true;
-        if (!seatInChair(frameId) && !seatInTub(frameId) && !seatOnLedge(frameId) && !dropOnPillow(frameId, asleep)) {
+        if (!seatInChair(frameId) && !seatInTub(frameId) && !seatOnLedge(frameId) &&
+            (asleep || !dropAtToy()) && !dropOnPillow(frameId, asleep)) {
           // State 7 draws the turn it lands at, which a baby held asleep replaces by the one it has, and whether it
           // looks at a toy block near by, which the page leaves out (VA 0x53be5f, 0x53bf25, 0x53c888-0x53c891).
           landingTurn = rand2(-10, 10, random);

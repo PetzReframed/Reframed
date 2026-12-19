@@ -41,9 +41,11 @@ export const babyzIllnessKey = id => BABYZ_STORAGE_PREFIX + "illness:" + id;
 export const babyzFavoriteFoodKey = id => BABYZ_STORAGE_PREFIX + "favorite-food:" + id;
 // The current favorite toy and the time that choice was made (PetzInfo +0x95488 and +0x9548c).
 export const babyzFavoriteToyKey = id => BABYZ_STORAGE_PREFIX + "favorite-toy:" + id;
+// Last launch day for the baby's page. A code adoption also keeps its stages and time out here.
+export const babyzDevelopmentKey = id => BABYZ_STORAGE_PREFIX + "development:" + id;
 // Include the same settings in stale tab checks and when keeping an adoption absent from a backup.
 export const babyzBabySettingsKeys = id => [babyzClothesKey(id), babyzDiaperKey(id), babyzIllnessKey(id),
-                                           babyzFavoriteFoodKey(id), babyzFavoriteToyKey(id)];
+                                           babyzFavoriteFoodKey(id), babyzFavoriteToyKey(id), babyzDevelopmentKey(id)];
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;

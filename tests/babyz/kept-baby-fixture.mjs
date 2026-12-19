@@ -24,10 +24,15 @@ function joined(...parts) {
 const sum = bytes => bytes.reduce((total, byte) => total + byte, 0) & 0xffff;
 
 export function authoredBaby({role = "kept", loadType = 2, brains = [99, 47, 50, 3, 4, 5, 6, 7, 12], lastMeal = 0,
-  saved = 1_000_000_000, portraits = 1, bodyEnd = null, illnessData = null, diaperFlag = 0} = {}) {
+  saved = 1_000_000_000, portraits = 1, bodyEnd = null, illnessData = null, diaperFlag = 0, development} = {}) {
   const header = new Uint8Array(0x435).fill(0xa7);
   header.set(encoder.encode(ROLES[role] + "\0"), 2);
   const scalars = Uint8Array.from({length: 74}, (_, index) => index + 1);
+  if (development) {
+    const time = new DataView(scalars.buffer);
+    time.setInt32(1, development.minutes, true);
+    time.setInt32(5, development.days, true);
+  }
   new DataView(scalars.buffer).setInt32(50, lastMeal, true);
   new DataView(scalars.buffer).setInt32(66, saved, true);
   const block = Uint8Array.from({length: 0x960}, (_, index) => index * 7 & 0xff);
@@ -37,6 +42,7 @@ export function authoredBaby({role = "kept", loadType = 2, brains = [99, 47, 50,
   if (illnessData) {
     const fields = new Uint8Array(16 + 9);
     const view = new DataView(fields.buffer);
+    development?.stages.forEach((stage, i) => view.setInt32(i * 4, stage, true));
     view.setInt32(16, 8400, true);
     fields[20] = diaperFlag;
     view.setInt32(21, 998_000_000, true);

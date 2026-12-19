@@ -365,7 +365,8 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
-                   stored = null, music = false, instrument = false, book = false, suckle = false, blocks = false,
+                   stored = null, music = false, instrument = false, book = false, toyLanding = false,
+                   suckle = false, blocks = false,
                    glance = false} = {}) {
   const handlers = {};
   const scene = {
@@ -431,6 +432,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     ...(voice ? {followUp: 73} : {}),
     ...(spins ? {spins: SPINS, pivotBalls: play ? [71, 72, 4, 119, 120] : walk ? [71, 72, 4] : [71, 72]} : {}),
     ...(instrument ? {drum: {ball: 122, align: 1}, pivotBalls: [71, 72, 4, 122]} : {}),
+    ...(toyLanding ? {toyLanding: {ball: 122, cue: 1}, pivotBalls: [71, 72, 4, 122]} : {}),
     ...(walk ? {walk: WALK} : {}), ...(play ? {pickUp: PICK, swat: SWAT} : {}),
     ...(followUps || poop || cry || crawl || (hold && suckle) ? {variants: {
                                                         ...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
@@ -507,6 +509,11 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       if (count > 1) nodes[prefix + "0"].dataset.align = "";
     }
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall ??= "0,0";
+  }
+  if (toyLanding) {
+    for (let i = 0; i < 26; i++) {
+      nodes["landing-" + i] = frame({states: "6,3", pivots: "0,0 0,0 0,0 0,35", liveFrame: String(2391 + i)});
+    }
   }
   if (suckle || glance) nodes["baby-eyes"] = {};
   if (suckle) {
@@ -606,11 +613,12 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.liveFrame ??= "500";
   }
   const timers = [];
-  let musicTicks = 0;
+  let musicTicks = 0, bookTicks = 0;
   const clock = {
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) {
       if (instrument && delay === 1000 / 14) ++musicTicks;
+      else if (book && delay === 1000 / 14) ++bookTicks;
       else assert.equal(delay, 30);
       timers.push(callback);
       return callback;
@@ -688,7 +696,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       binding.entered();
       return [...shown];
     },
-    timers, musicTicks: () => musicTicks,
+    timers, musicTicks: () => musicTicks, bookTicks: () => bookTicks,
     resumes: () => events.filter(([type]) => type === "resume").map(([, goal]) => goal),
     // What the page sent of one type, as the toy's events of the pick-up and the swat.
     sent: kind => events.filter(([type]) => type === kind).map(([, detail]) => detail),
@@ -1151,7 +1159,7 @@ test("the baby aligns with the Drum, plays its saved skill and drops the instrum
                   transform: "translate(500 720)", getAttribute(name) { return this[name] ?? null; },
                   setAttribute(name, value) { this[name] = value; }};
     const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, instrument: true, entry: "24,24",
-                           toys: [drum], words: Array(500).fill(0), stored: {development: "1,0," + stage + ",3"}});
+                           toys: [drum], words: Array(500).fill(0), stored: {development: "1,0," + stage + ",0"}});
     for (const {group} of WALK.groups) baby.nodes[group + "3"].dataset.glueBall = "0,5";
     baby.moveTo(500, 620);
     baby.entered();
@@ -1171,19 +1179,41 @@ test("the baby aligns with the Drum, plays its saved skill and drops the instrum
   }
 });
 
+function atPiano(stage, grasp) {
+  const keys = [];
+  const piano = {id: "piano", dataset: {toyKind: "floor-piano", drawRect: "-60,-30,60,30", toySize: "100"},
+                 dispatchEvent(event) { if (event.type === "babyz-piano-hit") keys.push(event.detail.key); },
+                 getAttribute: name => name === "transform" ? "translate(500 720)" : null};
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, instrument: true, entry: "24,24",
+                         toys: [piano], words: Array(500).fill(0), stored: {development: "1,0," + stage + "," + grasp}});
+  // Walk toward the instrument at the front of the room.
+  for (const {group} of WALK.groups) baby.nodes[group + "3"].dataset.glueBall = "0,5";
+  baby.moveTo(500, 620);
+  baby.entered();
+  baby.binding.pushed({event: 17, toy: piano, sprite: {type: 37, kind: 6, noisy: 100, toy: piano}});
+  return {baby, keys, piano};
+}
+
+test("practice at the Floor Piano changes the next phrase after the skill draw and saves each advance once", () => {
+  for (const [grasp, stages] of [[0, []], [1, [1, 4]], [7, [1, 4, 7]]]) {
+    const {baby, keys} = atPiano(0, grasp);
+    const notes = [];
+    for (let i = 0; i < 120 && keys.length < 5; ++i) {
+      baby.update();
+      if (keys.length > notes.length) notes.push(baby.href());
+    }
+    assert.deepEqual(baby.sent("development").map(event => event.stages), stages.map(level => [1, 0, level, grasp]));
+    if (!grasp) assert.deepEqual(keys, []);
+    else {
+      assert.equal(notes[0], "#piano-505-1");
+      assert.ok(notes.includes("#piano-517-1"));
+    }
+  }
+});
+
 test("a baby at the Floor Piano listens at stage zero, tries a middle key at one and plays a solo at two", () => {
   for (const [stage, key, draw = 0] of [[0, null], [1, 3], [1, 5, 8], [2, 1], [2, 7, 24]]) {
-    const keys = [];
-    const piano = {id: "piano", dataset: {toyKind: "floor-piano", drawRect: "-60,-30,60,30", toySize: "100"},
-                   dispatchEvent(event) { if (event.type === "babyz-piano-hit") keys.push(event.detail.key); },
-                   getAttribute: name => name === "transform" ? "translate(500 720)" : null};
-    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, instrument: true, entry: "24,24",
-                           toys: [piano], words: Array(500).fill(0), stored: {development: "1,0," + stage + ",3"}});
-    // Walk toward the instrument at the front of the room.
-    for (const {group} of WALK.groups) baby.nodes[group + "3"].dataset.glueBall = "0,5";
-    baby.moveTo(500, 620);
-    baby.entered();
-    baby.binding.pushed({event: 17, toy: piano, sprite: {type: 37, kind: 6, noisy: 100, toy: piano}});
+    const {baby, keys} = atPiano(stage, 0);
     const frames = [];
     for (let i = 0; i < 120 && !keys.length; i++) {
       baby.update();
@@ -2515,6 +2545,84 @@ test("the Block Bucket and the potted plants stop a crawling hand that crosses t
   }
 });
 
+function placeAtToy(toys, x, y, options = {}) {
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, toyLanding: true,
+                         toys, words: Array(600).fill(80), stored: {development: "1,0,1,0"}, ...options});
+  baby.press();
+  baby.pointer("pointermove", x, y);
+  baby.pointer("pointerup", x, y);
+  return baby;
+}
+
+function pictureBook(id, x, y) {
+  const book = roomToy(id, "alphabet-book", x, y);
+  book.dataset.pictureBook = "1";
+  return book;
+}
+
+test("a baby released at a book turns toward the nearest pictures and starts reading without a walk", () => {
+  const book = pictureBook("near", 520, 660);
+  const baby = placeAtToy([pictureBook("far", 640, 630), book], 500, 610, {book: true});
+  assert.equal(baby.href(), "#landing-0");
+  assert.deepEqual(baby.update(), ["landing-1"]);
+  assert.equal(baby.at(), "translate(500 610)");
+  assert.equal(baby.updates(24).at(-1).at(-1), "landing-25");
+  baby.update();
+  // The book's bottom is 670. Ball 122, 35 pixels below the origin, comes to 700.
+  assert.equal(baby.at(), "translate(520 665)");
+  assert.ok(Number(baby.turn()) <= -90);
+  assert.deepEqual(baby.resumes(), ["pictureBook"]);
+  book.dataset.pictureBook = "2";
+  assert.ok(baby.updates(10).flat().includes("book-504-0-0"));
+});
+
+test("the book uses strict distances from the bottom edges and the instrument includes its top and left", () => {
+  // Book (500,500) has bottom 510. The baby's bottom lies 17 pixels below the hand.
+  for (const [x, y, takes] of [[300, 500, false], [301, 500, true], [500, 393, false], [500, 394, true],
+                                [500, 693, false], [500, 692, true]]) {
+    const baby = placeAtToy([pictureBook("book", 500, 500)], x, y, {book: true});
+    assert.equal(baby.bookTicks() > 0, takes, String([x, y]));
+  }
+  for (const [x, y, takes] of [[400, 480, true], [600, 480, false], [500, 690, false], [500, 479, false]]) {
+    const baby = placeAtToy([roomToy("piano", "floor-piano", 500, 680)], x, y, {instrument: true});
+    assert.equal(baby.musicTicks() > 0, takes, String([x, y]));
+  }
+});
+
+test("the Floor Piano takes a release before a book and the baby starts playing 50 pixels above the keys", () => {
+  const piano = roomToy("piano", "floor-piano", 500, 680), keys = [];
+  piano.dispatchEvent = event => { if (event.type === "babyz-piano-hit") keys.push(event.detail); };
+  const baby = placeAtToy([pictureBook("book", 510, 620), piano], 510, 620, {instrument: true, book: true});
+  baby.updates(26);
+  assert.equal(baby.at(), "translate(500 595)");
+  assert.equal(baby.turn(), "-10");
+  assert.deepEqual(baby.resumes(), ["playMusic"]);
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  baby.updates(6);
+  assert.ok(keys.length);
+});
+
+test("a Drum takes the landing before the piano, attaches at the cue and starts playing without docking", () => {
+  const beats = [];
+  const drum = {id: "drum", dataset: {toyKind: "drum", drawRect: "-60,-30,60,30"},
+                dispatchEvent(event) { if (event.type === "babyz-drum-hit") beats.push(event.type); },
+                transform: "translate(500 680)", getAttribute(name) { return this[name] ?? null; },
+                setAttribute(name, value) { this[name] = value; }};
+  const toys = [roomToy("piano", "floor-piano", 500, 680), drum];
+  const baby = placeAtToy(toys, 500, 600, {instrument: true});
+  baby.update();
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  baby.update();
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: drum.id}]);
+  const frames = baby.updates(30).flat();
+  assert.deepEqual(baby.resumes(), ["playMusic"]);
+  assert.ok(!frames.includes("drum-dock-0"));
+  assert.equal(baby.at(), "translate(500 645)");
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: drum.id}]);
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: drum.id}, {toy: drum.id}]);
+  assert.ok(beats.length);
+});
+
 test("a baby facing a book looks at a picture and reacts to a page turn without restarting the walk", () => {
   const toys = [], book = roomToy("book", "alphabet-book", 500, 575);
   book.dataset.pictureBook = "1";
@@ -2534,6 +2642,7 @@ test("a baby facing a book looks at a picture and reacts to a page turn without 
   send(17);
   baby.updates(15);
   assert.equal(baby.resumes().at(-1), "pictureBook");
+  assert.ok(baby.bookTicks() > 0);
   assert.ok(baby.looks().some(([kind, point]) => kind === "follow" && point[0] === 450 && point[1] === 575));
   // The even draw takes 675 with the first script of 504.
   book.dataset.pictureBook = "2";
