@@ -42,7 +42,7 @@ function hushYardRecording(audio) {{
 }}
 document.addEventListener("babyz-back-yard-sound", event => {{
   if (!yardAudio) return;
-  const audio = playFoley(yardSounds, event.detail.action, event.detail.index);
+  const audio = playFoley(yardSounds, event.detail.action, event.detail.index, "area");
   if (!audio) return;
   const source = yardAudio.createMediaElementSource(audio), merger = yardAudio.createChannelMerger(2);
   event.detail.gains.forEach((gain, channel) =>

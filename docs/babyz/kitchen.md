@@ -458,7 +458,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 
 | Bug | Summary |
 | --- | --- |
-| [Confirming the General Options turns the area sounds off](bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md) | The dialog's OK saves the Play Area Sounds setting from a check box that Babyz's dialog does not have, so it always turns the setting off, and the refrigerator's hum stays silent from then on. |
+| [Confirming the General Options turns the area sounds off](bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md) | OK reads a missing check box as unchecked and saves Play Area Sounds as off. This silences the refrigerator compressor and faucets. |
 
 ### Port
 

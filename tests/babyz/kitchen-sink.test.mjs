@@ -39,7 +39,8 @@ function kitchen({storage = new Map(), hidden = false, activated = true} = {}) {
       observe(section) { section.changed = this.callback; }
     },
     localStorage: {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)},
-    playFoley(bank, action, index) {
+    playFoley(bank, action, index, group) {
+      assert.equal(group, "area");
       assert.equal(bank.areaSound, true);
       const sound = {action, index, pause() { this.paused = true; }};
       sounds.push(sound);

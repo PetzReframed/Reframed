@@ -96,7 +96,7 @@ export function bindCompressor(doc, sounds, clock = globalThis) {
   doc.addEventListener("keydown", unlock, {capture: true});
   function play(action) {
     if (clock.AudioContext && !context) return;
-    const audio = clock.playFoley(sounds, action, 0);
+    const audio = clock.playFoley(sounds, action, 0, "area");
     if (!audio || !context) return audio;
     const source = context.createMediaElementSource(audio), right = context.createGain();
     const merger = context.createChannelMerger(2);

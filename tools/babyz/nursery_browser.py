@@ -168,6 +168,10 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <button type="button" id="babyz-restore" disabled>Restore</button><input hidden id="babyz-restore-file" type="file" accept="{accept}">{download}
 <button type="button" id="babyz-photos-open" aria-haspopup="dialog" aria-controls="babyz-photos" hidden>Picture Gallery</button>
 <output id="babyz-storage-status" aria-live="polite"></output></p>{baby}
+<details class="sound-options"><summary>Sound Options</summary>
+<label><input id="babyz-sounds" type="checkbox" checked> Babyz Sounds On</label>
+<label><input id="babyz-area-sounds" type="checkbox" checked> Play Area Sounds</label>
+<label><input id="babyz-front-sounds" type="checkbox"> Play Sound Effects Only if Front Window</label></details>
 <dialog id="babyz-photos" aria-label="Picture Gallery"><p id="babyz-photos-status" role="status"></p>
 <button type="button" id="babyz-photos-close">Close</button></dialog>
 {module_script(STORAGE_MODULE)}"""
@@ -1434,12 +1438,13 @@ def held_audio(game_dir: Path, room: PeFile, language: str, load_type: int = 0,
 def play_foley(room: str) -> str:
     """The page's player for one recording of a sound bank action, or a random one of its slots. It returns the
     playing recording."""
-    return f"""function playFoley(bank, action, index) {{
+    return f"""function playFoley(bank, action, index, group = "effect") {{
   const slots = bank[action];
   if (!slots) return;
   const clip = slots[index ?? ((Math.floor(Math.random() * 32768) >> 2) % slots.length)];
   if (clip === null) return;
   const audio = new Audio(bank.clips[clip]);
+  document.dispatchEvent(new CustomEvent("babyz-audio", {{detail: {{audio, group}}}}));
   const playing = audio.play();
   if (bank.areaSound) document.dispatchEvent(new CustomEvent("babyz-area-sound", {{detail: {{audio, playing}}}}));
   playing.catch(error => {{
@@ -1484,6 +1489,9 @@ body {{ margin:0; padding:1rem; background:#f6f2e9; color:#332c24; font:1rem sys
 main {{ max-width:{width}px; margin:auto }}
 h1 {{ font:normal 2rem Georgia,serif; margin:.25em 0 }}
 p {{ margin:.4em 0 1em }}
+.sound-options {{ margin:.4em 0 1em }}
+.sound-options summary {{ width:fit-content; cursor:pointer }}
+.sound-options label {{ display:inline-block; padding:.35em 1em .25em 0; cursor:pointer }}
 .scene {{ position:relative; overflow:hidden; isolation:isolate; user-select:none; -webkit-user-select:none }}
 .scene img {{ display:block; position:absolute; pointer-events:none; image-rendering:pixelated }}
 .scene .backdrop {{ position:static; width:100%; height:auto }}

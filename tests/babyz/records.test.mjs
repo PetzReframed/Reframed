@@ -122,6 +122,10 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     pushes.push([event.detail.event, event.detail.at]);
     sprites.push(event.detail.sprite);
   });
+  doc.addEventListener("babyz-audio", ({detail}) => {
+    assert.equal(detail.audio.paused, true);
+    detail.audio.group = detail.group;
+  });
   bindRecords(doc, clock);
   // The page's module of the movable toys runs the fall that a record asks for with babyz-toy-motion.
   bindToyMotion(doc, clock);
@@ -238,7 +242,7 @@ test("a record released gently on the player plays its song, and a press on the 
   room.move([55, 163], 1100);
   room.release([55, 163], 1200);
   assert.deepEqual(room.events, ["pickup", "scratch"]);
-  assert.deepEqual(room.audios.map(audio => [audio.src, audio.paused]), [[record.dataset.audio, false]]);
+  assert.deepEqual(room.audios.map(audio => [audio.src, audio.paused, audio.group]), [[record.dataset.audio, false, "music"]]);
   // The record rests on the player for an update, then spins through Play, and the needle plays.
   assert.deepEqual([room.href(record), record.getAttribute("transform"), room.title(record)],
                    ["#record-0-4", "translate(-245 -137)", ""]);

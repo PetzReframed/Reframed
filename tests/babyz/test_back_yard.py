@@ -81,7 +81,7 @@ class BackYardTests(unittest.TestCase):
                      'document.addEventListener("pointerup", () => { (yardAudio ??= new AudioContext()).resume(); }, '
                      "{capture: true});",
                      'document.addEventListener("babyz-back-yard-sound", event => {',
-                     "  const audio = playFoley(yardSounds, event.detail.action, event.detail.index);",
+                     '  const audio = playFoley(yardSounds, event.detail.action, event.detail.index, "area");',
                      "    source.connect(new GainNode(yardAudio, {gain})).connect(merger, 0, channel));",
                      '  audio.addEventListener("ended", () => hushYardRecording(audio));',
                      "  event.detail.recording = audio;",

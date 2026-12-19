@@ -10,9 +10,8 @@
 //   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs), the Kitchen's foods
 //   (kitchen-fridge.mjs), the colours of the Family Room's records (records.mjs), the Baby Books (book-plan.mjs),
 //   what a kept baby wears, its diaper, illness and favorites (storage-page.mjs) and, on the house page,
-//   the room the player is in (house-travel.mjs). The
-//   Picture Gallery's choices (babyzPreferences) and the voice option (BABYZ_VOICE_KEY) are kept and backed up with
-//   them.
+//   the room the player is in (house-travel.mjs). The Picture Gallery's choices (babyzPreferences), sound
+//   settings (BABYZ_SOUND_KEY) and voice option (BABYZ_VOICE_KEY) are kept and backed up with them.
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
 import {adoptionFields} from "./care-fields.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
@@ -26,6 +25,7 @@ export const BABYZ_ROOMS = Object.freeze(["Nursery", "Kitchen", "Attic", "Back Y
 export const BABYZ_AREA_KEY = BABYZ_STORAGE_PREFIX + "area";
 export const BABYZ_BAR_KEY = BABYZ_STORAGE_PREFIX + "bar-corner";
 export const BABYZ_GALLERY_DATABASE = BABYZ_STORAGE_PREFIX + "gallery.v1";
+export const BABYZ_SOUND_KEY = BABYZ_STORAGE_PREFIX + "sound";
 // Whether voice commands are on and with which speech engine, in the form browser-voice-capture.js keeps (voice.mjs).
 export const BABYZ_VOICE_KEY = BABYZ_STORAGE_PREFIX + "voice";
 // Whether the diaper of the baby kept under an id is dirty, "1", or clean, "0", as the original saves its dirty flag

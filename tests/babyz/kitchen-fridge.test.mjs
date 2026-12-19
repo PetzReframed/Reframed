@@ -170,7 +170,8 @@ function compressor({house = false} = {}) {
       createChannelMerger(count) { assert.equal(count, 2); return {connect() {}}; }
       createGain() { return {gain: {}, connect() { gains.push(this.gain.value); }}; }
     },
-    playFoley(bank, action, index) {
+    playFoley(bank, action, index, group) {
+      assert.equal(group, "area");
       assert.equal(bank, sounds);
       assert.equal(index, 0);
       actions.push(action);

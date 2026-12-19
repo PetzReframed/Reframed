@@ -32,6 +32,7 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
+import {bindSoundOptions} from "./sound-options.mjs";
 import {ADOPTION_PREFIX, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
   babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord}
   from "./storage.mjs";
@@ -202,6 +203,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     // Local HTML can run in a browser that disables storage for file origins.
     storage = null;
   }
+  bindSoundOptions(doc, storage);
   let indexedDB = null;
   try {
     indexedDB = getIndexedDB();

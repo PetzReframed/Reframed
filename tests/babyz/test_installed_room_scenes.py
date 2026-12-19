@@ -1,6 +1,6 @@
 """Compare the prepared Attic, Back Yard, Clothes Closet, Family Room and Playroom with a supplied Babyz installation
 (babyz/rooms.md), the butterflies at their windows (babyz/toys.md#the-flowers-and-the-butterflies) and the Back
-Yard's outdoor recordings (babyz/rooms.md#the-outdoor-recordings)."""
+Yard's outdoor recordings and the sound settings (babyz/rooms.md#sound-settings)."""
 
 from hashlib import sha256
 import json
@@ -529,15 +529,6 @@ YARD_EXE_CODE = (
     # sprite to play them for.
     (0x689c3a, "mov cl, byte ptr [eax + 0x6a9]"), (0x689c42, "je 0x689c7b"), (0x689c64, "call dword ptr [eax + 0x12c]"),
     (0x689bf5, "push 0"), (0x689c0c, "call 0x4f29ff"),
-    # The globals' constructor sets Play Area Sounds, and LoadGlobals and SaveGlobals keep it under its name. General
-    # Options, dialog 128 with the procedure at 0x45b882, checks control 0x401 by it as it opens, and at OK writes
-    # whether control 0x401 is checked back into it and saves the settings
-    # (babyz/bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md).
-    (0x4caf98, "mov byte ptr [ecx + 0x6a9], 1"), (0x4cc60e, "add ecx, 0x6a9"), (0x4cc615, "push 0x78497c"),
-    (0x4cd125, "add eax, 0x6a9"), (0x4cd12b, "push 0x784d80"), (0x45b0dc, "push 0x45b882"), (0x45b0ee, "push 0x80"),
-    (0x45b0ff, "call dword ptr [0x6c86a8]"), (0x45b963, "mov dl, byte ptr [ecx + 0x6a9]"), (0x45b96a, "push 0x401"),
-    (0x45be97, "push 0x401"), (0x45bea0, "call dword ptr [0x6c86fc]"), (0x45beb1, "mov byte ptr [edx + 0x6a9], cl"),
-    (0x45c117, "call 0x4ccf3d"),
     # XSoundPlay gives DirectSound the frequency times 10, the pan's cube over 100, which idiv truncates toward 0, and
     # the attenuation -(100 - volume) * 100.
     (0x4f2c7e, "imul eax, eax, 0xa"), (0x4f2c8d, "mov eax, dword ptr [ecx + 4]"),
@@ -577,6 +568,63 @@ YARD_RECORDINGS = {
     "chainsaw": ["ENV_CHAINSAW00"], "hammering": [f"ENV_HAMMERING{n:02}" for n in (2, 10, 11)],
     "lawnmower": ["ENV_LAWNMOWERS03"], "plane": ["ENV_PLANEOVERHEAD00"], "sprinkler": ["ENV_SPRINKLER00"],
 }
+# CShlGlobals' constructor, LoadGlobals and SaveGlobals keep the three bytes together. The two copies of each
+# setting's name are in the same order as the globals and controls below.
+SOUND_OPTIONS = (
+    (0x4caf8b, "mov byte ptr [eax + 0x6a8], 1"), (0x4caf98, "mov byte ptr [ecx + 0x6a9], 1"),
+    (0x4cafa5, "mov byte ptr [edx + 0x6aa], 0"),
+    (0x4cc5f0, "add eax, 0x6a8"), (0x4cc5f6, "push 0x784968"), (0x4cc600, "call 0x4c9d77"),
+    (0x4cc60e, "add ecx, 0x6a9"), (0x4cc615, "push 0x78497c"), (0x4cc61f, "call 0x4c9d77"),
+    (0x4cc62d, "add edx, 0x6aa"), (0x4cc634, "push 0x784990"), (0x4cc63e, "call 0x4c9d77"),
+    (0x4cd108, "add edx, 0x6a8"), (0x4cd10f, "push 0x784d6c"), (0x4cd119, "call 0x4c9a37"),
+    (0x4cd125, "add eax, 0x6a9"), (0x4cd12b, "push 0x784d80"), (0x4cd135, "call 0x4c9a37"),
+    (0x4cd141, "add ecx, 0x6aa"), (0x4cd148, "push 0x784d94"), (0x4cd152, "call 0x4c9a37"),
+    # General Options checks all three controls as it opens and reads them at OK, even the missing 0x401.
+    (0x45b0dc, "push 0x45b882"), (0x45b0ee, "push 0x80"), (0x45b0ff, "call dword ptr [0x6c86a8]"),
+    (0x45b945, "mov dl, byte ptr [ecx + 0x6a8]"), (0x45b94c, "push 0x3f8"), (0x45b955, "call dword ptr [0x6c8700]"),
+    (0x45b963, "mov dl, byte ptr [ecx + 0x6a9]"), (0x45b96a, "push 0x401"), (0x45b973, "call dword ptr [0x6c8700]"),
+    (0x45b981, "mov dl, byte ptr [ecx + 0x6aa]"), (0x45b988, "push 0x409"), (0x45b991, "call dword ptr [0x6c8700]"),
+    (0x45be77, "push 0x3f8"), (0x45be80, "call dword ptr [0x6c86fc]"), (0x45be91, "mov byte ptr [edx + 0x6a8], cl"),
+    (0x45be97, "push 0x401"), (0x45bea0, "call dword ptr [0x6c86fc]"), (0x45beb1, "mov byte ptr [edx + 0x6a9], cl"),
+    (0x45beb7, "push 0x409"), (0x45bec0, "call dword ptr [0x6c86fc]"), (0x45bed1, "mov byte ptr [edx + 0x6aa], cl"),
+    (0x45c117, "call 0x4ccf3d"),
+    # Changing Babyz Sounds On enables or disables the other controls.
+    (0x45c277, "push 0x3f8"), (0x45c287, "push 0x401"), (0x45c297, "call dword ptr [0x6c8670]"),
+    (0x45c29d, "push 0x3f8"), (0x45c2ad, "push 0x409"), (0x45c2bd, "call dword ptr [0x6c8670]"),
+)
+SOUND_PLAYBACK = (
+    # AlpoSprite::PlaySoundIndex goes to XSoundPlay without the DownloadArea setting. In the ordinary shell
+    # (+0x2b clear), both the slot and the path overload skip playback if sounds are off, or front-only and
+    # the application is inactive or in shell mode 4.
+    (0x643775, "call 0x4f29ff"), (0x4f2a6e, "mov al, byte ptr [edx + 0x2b]"), (0x4f2a99, "je 0x4f2ac1"),
+    (0x4f2ad2, "mov dl, byte ptr [ecx + 0x6a8]"), (0x4f2ada, "jne 0x4f2ae5"),
+    (0x4f2adc, "mov byte ptr [ebp - 0xc8c], 1"), (0x4f2af5, "mov cl, byte ptr [eax + 0x6aa]"),
+    (0x4f2afd, "je 0x4f2b1d"), (0x4f2b07, "mov al, byte ptr [edx + 0x28]"), (0x4f2b0c, "je 0x4f2b29"),
+    (0x4f2b14, "cmp dword ptr [ecx + 0x594], 4"), (0x4f2b1b, "je 0x4f2b29"),
+    (0x4f2b1d, "mov dword ptr [ebp - 0xccc], 0"), (0x4f2b29, "mov dword ptr [ebp - 0xccc], 1"),
+    (0x4f2b4c, "je 0x4f2b63"), (0x4f2b5e, "jmp 0x4f2f5f"),
+    (0x4f2fbe, "mov al, byte ptr [edx + 0x2b]"), (0x4f2fe0, "je 0x4f3002"),
+    (0x4f3013, "mov dl, byte ptr [ecx + 0x6a8]"), (0x4f301b, "jne 0x4f3023"),
+    (0x4f301d, "mov byte ptr [ebp - 0x3c], 1"), (0x4f3033, "mov cl, byte ptr [eax + 0x6aa]"),
+    (0x4f303b, "je 0x4f305b"), (0x4f3045, "mov al, byte ptr [edx + 0x28]"), (0x4f304a, "je 0x4f3064"),
+    (0x4f3052, "cmp dword ptr [ecx + 0x594], 4"), (0x4f3059, "je 0x4f3064"),
+    (0x4f305b, "mov dword ptr [ebp - 0x58], 0"), (0x4f3064, "mov dword ptr [ebp - 0x58], 1"),
+    (0x4f307b, "je 0x4f3092"), (0x4f308d, "jmp 0x4f313b"),
+    # DoWM_ACTIVATEAPP stores the active flag and, only with front-only set, passes its inverse to
+    # XSoundMuteAll. CDxSound::MuteAll sets buffer volume to -10,000 or 0 without stopping playback.
+    (0x50bd05, "mov byte ptr [ecx + 0x28], al"), (0x50bd10, "mov al, byte ptr [edx + 0x6aa]"),
+    (0x50bd18, "je 0x50bd33"), (0x50bd22, "mov dl, byte ptr [ecx + 0x28]"), (0x50bd25, "neg edx"),
+    (0x50bd27, "sbb edx, edx"), (0x50bd29, "inc edx"), (0x50bd2b, "call 0x4f31c3"),
+    (0x4f31ca, "call 0x4574d3"), (0x45755a, "and ecx, 0xffffd8f0"), (0x457582, "call dword ptr [ecx + 0x3c]"),
+    # DirectMusicEngine::play starts the song, then mutes it if the master is off. The dialog changes
+    # the volume of a song that is already playing, both on a click and at OK.
+    (0x45282a, "call dword ptr [edx + 0x10]"), (0x452834, "mov cl, byte ptr [eax + 0x6a8]"),
+    (0x45283c, "jne 0x452846"), (0x452841, "call 0x4529e0"),
+    (0x45c2d8, "push 0x3f8"), (0x45c2e9, "je 0x45c2fb"), (0x45c2ee, "call 0x452a3b"),
+    (0x45c2fe, "call 0x4529e0"), (0x45bf5e, "mov cl, byte ptr [eax + 0x6a8]"),
+    (0x45bf66, "je 0x45bf78"), (0x45bf6b, "call 0x452a3b"), (0x45bf7b, "call 0x4529e0"),
+    (0x452a32, "call 0x452a57"), (0x452a4e, "call 0x452a57"),
+)
 # The check boxes of General Options, dialog 128, by control. None is control 0x401.
 GENERAL_OPTIONS = {0x3fd: "Show &On-screen Tips", 0x3f8: "Babyz &Sounds On",
                    0x409: "Play Sound &Effects Only if Front Window", 0x3fa: "&Auto Save Photos",
@@ -934,14 +982,17 @@ class InstalledRoomSceneTests(unittest.TestCase):
                 self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
                 self.assertIn(BUTTERFLY_INSTRUCTIONS.strip(), html)
 
-    def test_back_yard_recordings_and_bunny_code(self):
+    def check_instructions(self, name: str, rows: tuple):
         import capstone
         decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        for name, rows in ((BACK_YARD, YARD_CODE), (EXE, YARD_EXE_CODE)):
-            pe = self.module(name)
-            for address, expected in rows:
-                found = next(decoder.disasm(pe.get_data(address - pe.OPTIONAL_HEADER.ImageBase, 16), address))
-                self.assertEqual(f"{found.mnemonic} {found.op_str}".strip(), expected, f"{name} {address:#x}")
+        pe = self.module(name)
+        for address, expected in rows:
+            found = next(decoder.disasm(pe.get_data(address - pe.OPTIONAL_HEADER.ImageBase, 16), address))
+            self.assertEqual(f"{found.mnemonic} {found.op_str}".strip(), expected, f"{name} {address:#x}")
+
+    def test_back_yard_recordings_and_bunny_code(self):
+        self.check_instructions(BACK_YARD, YARD_CODE)
+        self.check_instructions(EXE, YARD_EXE_CODE)
         yard = self.module(BACK_YARD)
         base = yard.OPTIONAL_HEADER.ImageBase
         for address, size, digest in YARD_ROUTINES:
@@ -990,17 +1041,48 @@ class InstalledRoomSceneTests(unittest.TestCase):
                          YARD_RECORDINGS)
         self.assertLessEqual({name for names in YARD_RECORDINGS.values() for name in names},
                              {r.name for r in room.resources if r.kind == "WAV"})
-        # Play Area Sounds is kept under its name, and General Options reads it from a control that the dialog does not
-        # have (babyz/bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md).
+
+    def test_sound_settings_in_the_globals_and_general_options(self):
+        self.check_instructions(EXE, SOUND_OPTIONS)
         exe = self.module(EXE)
-        self.assertEqual([text_at(exe, address) for address in (0x78497c, 0x784d80)], ["Play Area Sounds"] * 2)
+        for names in ((0x784968, 0x78497c, 0x784990), (0x784d6c, 0x784d80, 0x784d94)):
+            self.assertEqual([text_at(exe, address) for address in names],
+                             ["Play Sound Effects", "Play Area Sounds", "Only Sound in Front"])
         exe_imports = self.imports(EXE)
-        self.assertEqual((exe_imports[0x6c86a8], exe_imports[0x6c86fc]), ("DialogBoxParamA", "IsDlgButtonChecked"))
+        self.assertEqual([exe_imports[k] for k in (0x6c86a8, 0x6c8700, 0x6c86fc, 0x6c8670)],
+                         ["DialogBoxParamA", "CheckDlgButton", "IsDlgButtonChecked", "EnableWindow"])
+        # General Options reads the missing 0x401 at OK.
+        # See babyz/bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md.
         dialog = dialogs.decode(PeFile(GAME / EXE).get("5", "128"))
         controls = {control["id"]: control["text"] for control in dialog["controls"]}
         self.assertEqual(dialog["caption"], "General Options")
         self.assertEqual({ident: controls.get(ident) for ident in GENERAL_OPTIONS}, GENERAL_OPTIONS)
         self.assertNotIn(0x401, controls)
+
+    def test_effects_follow_focus_and_the_song_follows_the_master(self):
+        self.check_instructions(EXE, SOUND_PLAYBACK)
+
+    def test_play_area_sounds_covers_the_yard_compressor_and_faucets(self):
+        kitchen = "Resource/Area/Kitchen.env"
+        # Direct calls through Host slot +0x130 in the stock modules. The Back Yard check follows its
+        # thunk and each recording. The Kitchen also goes through PlaySoundIndexMaybe, even on entry.
+        expected = {BACK_YARD: [0x1534, 0x15c9, 0x1665, 0x16ff, 0x1793, 0x1835, 0x18ee, 0x1942, 0x197f, 0x19ce],
+                    kitchen: [0x45f5, 0x462f, 0x472f, 0x47c0, 0x4812, 0x48d9, 0x4921, 0x5f9d]}
+        for name in (ATTIC, BACK_YARD, CLOSET, FAMILY, kitchen, "Resource/Area/Nursery.env", PLAYROOM):
+            code = next(s for s in self.module(name).sections if s.Name.startswith(b".text"))
+            calls = re.finditer(rb"\xff[\x90-\x93\x95-\x97]\x30\x01\x00\x00", code.get_data())
+            self.assertEqual([code.VirtualAddress + call.start() for call in calls], expected.get(name, []), name)
+        room = self.module(kitchen)
+        thunk, = struct.unpack("<I", room.get_data(0xb5f0 + 0x130, 4))
+        self.assertEqual(room.get_data(thunk - room.OPTIONAL_HEADER.ImageBase, 6), bytes.fromhex("ff2510950010"))
+        self.assertEqual(self.imports(kitchen)[0x10009510], "?PlaySoundIndexMaybe@DownloadArea@@UBE?AVDxSHandle@@H_NHHH@Z")
+        # RunUpdate starts, loops and stops the compressor, then starts, loops and stops the running water,
+        # and sometimes plays a drip. InitTempAlpo resumes the same loop for a tap already on.
+        self.check_instructions(kitchen, (
+            (0x100046fe, "push 0x103"), (0x100045e3, "push 0x104"), (0x10004627, "push 0x105"),
+            (0x100048a8, "push 0x106"), (0x100047b8, "push 0x107"), (0x10004805, "add eax, 0x108"),
+            (0x10004914, "add eax, 0x10a"), (0x10005f95, "push 0x107"),
+        ))
 
 
 if __name__ == "__main__":

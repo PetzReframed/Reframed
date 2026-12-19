@@ -2420,12 +2420,25 @@ def check_storage(browser, url):
         assert (fields.brains, fields.last_meal_time) == ((100, 60, 50, 3, 0, 0, 50, 7, 12), 1_200_000_000), fields
         assert fields.saved_time >= initial.saved_time
         assert saved_baby_identity(fed) == saved_baby_identity(save)
+        page.locator(".sound-options summary").click()
+        sounds = page.locator("#babyz-sounds")
+        area = page.locator("#babyz-area-sounds")
+        front = page.locator("#babyz-front-sounds")
+        expect(area).to_be_checked()
+        area.uncheck()
+        sounds.uncheck()
+        expect(area).to_be_disabled()
+        expect(front).to_be_disabled()
+        sounds.check()
+        expect(area).to_be_enabled()
+        expect(area).not_to_be_checked()
         left.press("Space")
         expect(left).to_be_checked()
         page.reload()
         expect(status).to_have_text(kept_line)
         expect(left).to_be_checked()
         assert kept() == ("Nursery", fed)
+        expect(area).not_to_be_checked()
         with page.expect_download() as pending:
             page.get_by_role("button", name="Back Up").click()
         download = pending.value
@@ -2440,11 +2453,14 @@ def check_storage(browser, url):
             settings = json.loads(archive.read("Babyz/Settings/storage.json"))
             assert ["babyz:Nursery:window:NURSERY_L_WIND", "1"] in settings["entries"], settings
         # After another meal and a closed window, Restore loads the page again with the backup's baby and window.
+        page.locator(".sound-options summary").click()
+        area.check()
         feed({"fullness": 70})
         left.press("Space")
         expect(left).not_to_be_checked()
         restore(backup, reloads=True)
         expect(status).to_have_text("Restored 1 baby and the rooms. " + kept_line)
+        expect(area).not_to_be_checked()
         expect(left).to_be_checked()
         assert kept() == ("Nursery", fed)
         # A second tab opened before a meal must not write its stale copy back over the meal.

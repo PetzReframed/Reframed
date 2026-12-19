@@ -417,7 +417,6 @@ The Back Yard's sound list, `SOUNDS_AREA_BACKYARD`, appends 36 outdoor recording
 **What differs.** The pages part from the original in these cases:
 
 - The [butterflies](toys.md#the-flowers-and-the-butterflies) use their own 14 Hz timer, so the order of their draws relative to the yard's can differ.
-- The pages have no Play Area Sounds setting and play the recordings as the original does while it is set.
 - Before the player's first press the page plays nothing.
 - The yard's draws are not kept: a reloaded page draws them anew, as a new start of the game does.
 
@@ -427,6 +426,31 @@ The Back Yard's sound list, `SOUNDS_AREA_BACKYARD`, appends 36 outdoor recording
 
 - **Every room.** The `NewLabel` marks, which no stock entry shows. A slot of a toy the page cannot carry gives nothing ([the closets](#the-closets)). The room sounds other than the baby's, the windows', the fireplace's and the Back Yard's outdoor recordings ([the outdoor recordings](#the-outdoor-recordings)). Carrying the toys, apart from the Playroom's Rubber Star Ball, Rattle, Firetruck, Floor Piano and Drum, the Family Room's Train, Plane and Tall Green Plant, the Clothes Closet's Rubber Ducky, Rag, Towel and Blue Brush, the toys its medicine cabinet gives and the clothes, the Back Yard's Beach Ball, Rubber Duo Ball, Watering Can and Tulip Seeds, the Attic's White and Blue Pillow and the copies the Playroom's toy closet, the Kitchen's food closet and the Attic storage closet give ([Toys](toys.md#the-hand-and-a-toy)).
 - **Family Room.** In the room's picture the clock shows neither its hands nor its pendulum. The room's page draws both ([the Cuckoo Clock](toys.md#the-cuckoo-clock)). Without `--songs`, the records of the record cabinet, which depend on the installed songs ([the prepared Family Room](songs.md#the-prepared-family-room)). The sofa filmstrip, whose user is not established.
+
+## Sound settings
+
+Open **Sound Options** on a page with the [Back Up menu](storage.md#back-up). **Babyz Sounds On** controls both sound effects and [songs](songs.md#the-record-player). Leave it on to use the two other controls. Turning off **Play Area Sounds** quiets the Back Yard and the Kitchen as listed below. Turning on **Play Sound Effects Only if Front Window** keeps effects quiet while the page is in the background. A record keeps playing when the window loses focus. Switching off the sound mutes the song without stopping the needle or the baby's response to it.
+
+| Control | Saved name in the original | Shell byte | Default |
+| --- | --- | --- | --- |
+| Babyz Sounds On (`0x3f8`) | `Play Sound Effects` | `+0x6a8` | On |
+| Play Area Sounds (missing `0x401`) | `Play Area Sounds` | `+0x6a9` | On |
+| Play Sound Effects Only if Front Window (`0x409`) | `Only Sound in Front` | `+0x6aa` | Off |
+
+`CShlGlobals` sets these defaults at VA `0x4caf8b–0x4cafa5`. Its `LoadGlobals` and `SaveGlobals` use the three names at VA `0x4cc5f0–0x4cc63e` and `0x4cd108–0x4cd152`. The procedure for General Options, dialog 128, reads the flags on entry, enables the other controls according to Babyz Sounds On and saves all three at OK (VA `0x45b945–0x45b991`, `0x45c277–0x45c2bd`, `0x45be77–0x45bed1` and `0x45c117`). The dialog lacks the middle check box, so [confirming the dialog switches area sounds off](bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md). The port supplies the missing control.
+
+**Play Area Sounds.** Only two of the seven stock room modules call `DownloadArea::PlaySoundIndexMaybe` through Host slot `+0x130`. It checks byte `+0x6a9` before calling `PlaySoundIndex` (VA `0x689c3a–0x689c64`).
+
+- The [Back Yard](#the-outdoor-recordings) uses it for all 36 outdoor recordings, slots 259–294 (module RVAs `0x1534–0x19ce`). The dog's chance to send event 13 still follows the call, even if no bark plays.
+- The Kitchen uses it for the [refrigerator compressor](kitchen.md#the-refrigerator) starting, humming and stopping, slots 259–261 (RVAs `0x472f`, `0x45f5` and `0x462f`). The [faucets](kitchen.md#sink-and-windows) use it as the water starts, runs, stops and drips, slots 262–267 (RVAs `0x48d9`, `0x47c0`, `0x4812` and `0x4921`). Returning to a running faucet also uses it for slot 263 (`0x5f9d`).
+
+The [windows](nursery.md) and [fireplace](#the-fireplace) play their own sounds through `AlpoSprite::PlaySoundIndex`, which calls `XSoundPlay` directly (VA `0x643775`). Such recordings can stop on leaving a room without being subject to Play Area Sounds.
+
+**Effects and songs.** With shell byte `+0x2b` clear, both forms of `XSound::XSoundPlay` skip a new recording when Babyz Sounds On is off. With front-only effects they also skip it if the application is inactive or shell field `+0x594` is 4 (VA `0x4f2ad2–0x4f2b5e` by slot and `0x4f3013–0x4f308d` by path). `PetzApp::DoWM_ACTIVATEAPP` stores the active flag at `+0x28` and, with front-only effects, calls `XSoundMuteAll` (VA `0x50bd05–0x50bd2b`). That sets the volume of existing sound buffers to −10,000 or 0 without stopping them (VA `0x4f31ca`, `0x45755a–0x457582`). The pages also apply changes to the sound controls to loops already playing. The meanings of `+0x2b` and mode 4 are unconfirmed.
+
+`DirectMusicEngine::play` starts the song and mutes it if Babyz Sounds On is off (VA `0x45282a–0x452841`). General Options calls `mute` or `un_mute` on a click and again on OK (VA `0x45c2d8–0x45c2fe`, `0x45bf5e–0x45bf7b`). Neither uses the front-window setting for songs.
+
+With `BABYZ_GAME_DIR` set, the [installation comparison](../../tests/babyz/test_installed_room_scenes.py) checks the dialog, saved names, playback decisions, room calls and music volume changes. These checks read instructions and resources. They do not compare playback with a running original game.
 
 ## Travel
 
@@ -484,7 +508,7 @@ The Towel sets its chest flag at module RVAs `0x11ce` and `0x17df`. The clock in
 | --- | --- |
 | [Quick presses on the fireplace switch queue the fire's frames without limit](bugs/original/quick-presses-on-the-fireplace-switch-queue-the-fires-frames-without-limit.md) | Every press adds the fire's lighting or going out after the frames it still has to show, so quick presses leave the fire lighting and going out after the last press, and nothing keeps the queue within its 256 entries. The pages keep the delay. |
 | [The goal for the distant dog's barks never runs](bugs/original/the-goal-for-the-distant-dogs-barks-never-runs.md) | The Back Yard registers a goal for the dog that barks far away, but its filter answers no event and its action does nothing, so the barks turn a baby's head, and only the cry and the poop answer them. |
-| [Confirming the General Options turns the area sounds off](bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md) | The dialog's OK saves the Play Area Sounds setting from a check box that Babyz's dialog does not have, so it always turns the setting off, and the Back Yard's outdoor recordings and the Kitchen's refrigerator hum stay silent from then on. |
+| [Confirming the General Options turns the area sounds off](bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md) | OK reads a missing check box as unchecked and saves Play Area Sounds as off. This silences the Back Yard's outdoor recordings and the Kitchen's compressor and faucets. |
 
 ### Port
 

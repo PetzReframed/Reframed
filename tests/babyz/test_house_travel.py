@@ -279,6 +279,10 @@ class HousePageTests(unittest.TestCase):
         html = output.read_text(encoding="utf-8")
         page = Page(html)
         self.assertIn("<title>Babyz House</title>", html)
+        for name, checked in (("sounds", True), ("area-sounds", True), ("front-sounds", False)):
+            (tag, control), = page.having("id", "babyz-" + name)
+            self.assertEqual((tag, control["type"], "checked" in control), ("input", "checkbox", checked))
+        self.assertIn('new CustomEvent("babyz-audio", {detail: {audio, group}})', html)
         self.assertIn('<h1 id="house-room">Playroom</h1>', html)
         # The rooms in the order of the house's buttons, the Playroom shown first.
         sections = [(attrs["data-room"], "hidden" in attrs) for tag, attrs in page.tags if tag == "section" and

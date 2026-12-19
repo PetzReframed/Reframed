@@ -23,7 +23,7 @@ export function bindKitchenSink(doc, clock = globalThis) {
   }
 
   function startFlow() {
-    loop = clock.playFoley(sounds, "flow", 0);
+    loop = clock.playFoley(sounds, "flow", 0, "area");
     if (loop) loop.loop = true;
   }
 
@@ -43,12 +43,12 @@ export function bindKitchenSink(doc, clock = globalThis) {
       running = on;
       if (on) {
         queue.push(...start);
-        clock.playFoley(sounds, "on", 0);
+        clock.playFoley(sounds, "on", 0, "area");
         flowAt = now + 2;
         dripAt = -1;
       } else {
         queue.push(...stop);
-        clock.playFoley(sounds, "off");
+        clock.playFoley(sounds, "off", undefined, "area");
         loop?.pause();
         loop = null;
         flowAt = -1;
@@ -61,7 +61,7 @@ export function bindKitchenSink(doc, clock = globalThis) {
       flowAt = -1;
     }
     if (now === dripAt) {
-      clock.playFoley(sounds, "drip");
+      clock.playFoley(sounds, "drip", undefined, "area");
       dripAt = -1;
     }
     if (queue.length) show(queue.shift());
