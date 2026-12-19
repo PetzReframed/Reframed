@@ -408,6 +408,7 @@ NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100,
                 "Towel": 100, "Thermometer": 100, "Medicine Bottle": 100, "Watering Can": 100, "Tulip Seeds": 100,
                 "Daisy Seeds": 100, "Rose Seeds": 100, "Bubble Machine": 100, "Beach Ball": 100,
                 "Block Bucket": 100, "Cuckoo Clock": 100, "Flowers": 100, "Intercom": 100,
+                **{toy: 100 if toy == "Big Teddy Bear" else 75 for toy in DOLLS},
                 **dict.fromkeys(PICTURE_BOOKS, 100)}
 # Sprite_Cloc::FixRects takes the clock's face from the frame 14 places after the one it shows, or after HangingA for
 # a later frame (VA 0x6980d3), and DrawFace draws the hands in palette index 0xf4 (VA 0x6983ae). The module draws a
@@ -550,6 +551,10 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         settings += f' data-friction="{friction}" data-elasticity="{elasticity}"'
     elif toy_name in NEW_TOY_GRAVITY:
         settings += f' data-gravity="{NEW_TOY_GRAVITY[toy_name]}"'
+    if toy_name in DOLLS:
+        # The page draws each pose about its centre, with ball 6 as the moving grip (web/babyz/doll.mjs).
+        return movable_toy_element(width, height, toy_name, RESTING_3D_TOYS[toy_name][1], instance, room,
+                                   settings + f' data-doll="{toy_name}"', *center, [], hidden)
     if toy_name in TURNING_TOYS:
         toy_id = TURNING_TOYS[toy_name][0]
         images, (dx, dy) = turning_toy_frames(game_dir, width, height, colors, toy_name, center,
@@ -903,6 +908,21 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                                             {"pickup": CLOTH_PICKUP}) if shared else {})
         sounds["cloth"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                       {"contact": CLOTH_DROP}) if shared else {})
+    for index, doll in enumerate(("Teddy Bear", "Big Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll",
+                                  "Brown Rag Doll"), 1):
+        if doll not in names:
+            continue
+        module = PeFile(resources / f"Toyz/{doll}.toy")
+        kind = RESTING_3D_TOYS[doll][1]
+        groups = {"own": range(7)}
+        call = f'playFoley(toySounds["{kind}"], "own")'
+        if doll == "Clown Doll":
+            # Clown Doll's PlayFoleySound also tries slots 7 to 15 before the ordinary seven (RVA 0x12bc-0x1317).
+            groups["extra"] = range(7, 16)
+            call = ('{ if (((Math.random() * 32768) >> 2) % 100 < 75) playFoley(toySounds["clown-doll"], "extra"); '
+                    + call + '; }')
+        sounds[kind] = sound_bank(module, module, language, f"SOUNDS_DOLL_T{index}", groups)
+        calls += [(f"{kind}-{event}", call) for event in ("pickup", "drop", "contact")]
     for plush, kind, bank, listing_name in (("Dogz Plush", "dogz-plush", "dogzPlush", "SOUNDS_CHEW_D1"),
                                             ("Catz Plush", "catz-plush", "catzPlush", "SOUNDS_CHEW_C1")):
         if plush not in names:
@@ -1352,6 +1372,9 @@ class HouseRoom(NamedTuple):
 def room_page(title: str, width: int, main: str, tail: str, modules=()) -> str:
     """A prepared room's page: the import map of its modules that import others, the shared style, the room's main
     element, then its data blocks and scripts. The map comes first: a browser can refuse one added after a module."""
+    # The first room's movable-toy module binds toys throughout a house. Register the Playroom's live doll drawing
+    # before that module starts, whichever room comes first.
+    dolls = inline_module(LIVE_MODULE.with_name("doll.mjs")) if 'id="playroom-dolls"' in tail else ""
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {import_map(modules) if modules else ""}<title>{title}</title>
@@ -1388,7 +1411,7 @@ p {{ margin:.4em 0 1em }}
 #babyz-photos > p, #babyz-photos > button {{ pointer-events:auto }}
 #babyz-book-open, #babyz-local-files-open {{ margin-left:.25em }}
 </style>
-{main}
+{dolls}{main}
 {tail}</html>
 """
 

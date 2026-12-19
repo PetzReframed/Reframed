@@ -104,6 +104,7 @@ tests/babyz/babyz-book.test.mjs
 tests/babyz/babyz-book-window.test.mjs
 tests/babyz/babyz-local-files.test.mjs
 tests/babyz/doll-drawing.test.mjs
+tests/babyz/doll.test.mjs
 tests/babyz/baby-drawing.test.mjs
 tests/babyz/live-models.test.mjs
 tests/babyz/face-layers.test.mjs

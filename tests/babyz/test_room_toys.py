@@ -837,6 +837,55 @@ class RoomToyTests(unittest.TestCase):
                             ("contact", 'toySounds.duoBall, "drop", 0')):
             self.assertIn(f'toyScene.addEventListener("babyz-duo-ball-{event}", () => playFoley({call}));', html)
 
+    def test_playroom_closet_dolls_and_saved_copies_share_the_models_but_keep_their_own_sizes_and_foley(self):
+        self.playroom_closet()
+        names = ("Teddy Bear", "Big Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll")
+        for index, name in enumerate(names, 1):
+            film = f"DOLL_T{index}"
+            count = 16 if index == 4 else 7
+            (self.toys / f"{name}.toy").write_bytes(resource_pe({
+                (10, 1003): catalogue((f"Sprite_Doll_T{index}", 10022 + index, 0x81 if index == 2 else 0x1081)),
+                (6, 63): string_block(f"Doll_T{index}"),
+                ("TXT", f"SOUNDS_{film}"): "\r\n".join(["Sounds root path=."]
+                                                       + [f"slot{n}.wav" for n in range(count)]).encode(),
+                **{("WAV", f"SLOT{n}"): pcm_clip(bytes([index, n])) for n in range(count)},
+                **filmstrip(f"{film}_AWAY", (("AwayA", (0, 0, 4, 6), index),))})[0])
+        host = self.root / "Host Playroom's AlpoInfo.lkv"
+        records = bytearray()
+        for name, x, size in (("Big Teddy Bear", 7, 100), ("Clown Doll", 19, 71), ("Clown Doll", 31, 75)):
+            record = bytearray(saved(f"\\Resource\\Toyz\\{name}.toy", name, 3, (x - 3, 23, x + 3, 33)))
+            for adjective, value in ((8, size), (10, 40), (21, 50), (26, 82)):
+                struct.pack_into("<i", record, 0x220 + adjective * 4, value)
+            records.extend(record)
+        host.write_bytes(records)
+        with patch("tools.babyz.doll_model.playable_dolls", return_value={"actions": {4: [297]}}) as prepare:
+            html, drawn = self.page(toy_placements=host)
+        self.assertEqual(prepare.call_count, 1)
+        self.assertEqual(prepare.call_args.args[2], sorted(names))
+        self.assertEqual(drawn, ["PLAYROOM_STATIC_WINDOW"])
+        self.assertEqual(html.count('id="playroom-dolls"'), 1)
+        self.assertLess(html.index("export function bindDolls"), html.index("export function bindMovableToys"))
+        self.assertIn('from "babyz-module/babyz/live-models.mjs"', html)
+        tags = Tags(html).tags
+        slots = {attrs["data-takes"] for _, attrs in tags if "data-takes" in attrs}
+        self.assertEqual(slots, {"clown-doll", "brown-rag-doll", "pink-rag-doll", "panda-bear", "teddy-bear"})
+        toys = {attrs["id"]: attrs for _, attrs in tags if "data-doll" in attrs}
+        self.assertEqual(len(toys), len(slots) + 3)
+        for kind in slots:
+            group = toys[f"playroom-{kind}"]
+            self.assertEqual(tags[tags.index(("g", group)) - 1][1]["display"], "none")
+            self.assertEqual(group["data-toy-size"], "75")
+            self.assertNotIn("data-placement", group)
+        for kind, x, size in (("big-teddy-bear-3", 7, "100"), ("clown-doll-3", 19, "71"), ("clown-doll-3-2", 31, "75")):
+            group = toys[f"playroom-{kind}"]
+            self.assertEqual((group["transform"], group["data-toy-size"]), (f"translate({x} 28)", size))
+        sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
+        for kind in slots | {"big-teddy-bear"}:
+            self.assertEqual(sounds[kind]["own"], list(range(7)))
+            for event in ("pickup", "drop", "contact"):
+                self.assertEqual(html.count(f'toyScene.addEventListener("babyz-{kind}-{event}",'), 1)
+        self.assertEqual(sounds["clown-doll"]["extra"], list(range(7, 16)))
+
     def test_playroom_closet_gives_the_plushes_from_hidden_models_with_cloth_and_their_own_sounds(self):
         # The Playroom with its toy closet, and the Dogz and Catz Plush in its catalogue, each with its away frame, its
         # hand's groups and a chewing group, and a list of six recordings.

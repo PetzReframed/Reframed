@@ -235,8 +235,9 @@ class InstalledClosetTests(unittest.TestCase):
         # babyz/toys.md#the-flowers-and-the-butterflies). The Nursery's shelf takes all five picture books.
         for key, takes, expected in (
                 ("playroom-closet", TOY_KINDS,
-                 ' data-keeps="beach-ball,block-bucket,bubble-machine,catz-plush,dogz-plush,drum,duo-ball,firetruck,'
-                 'floor-piano,plane,rattle,star-ball,toy-car,train" '
+                 ' data-keeps="beach-ball,block-bucket,brown-rag-doll,bubble-machine,catz-plush,clown-doll,'
+                 'dogz-plush,drum,duo-ball,firetruck,floor-piano,panda-bear,pink-rag-doll,plane,rattle,'
+                 'star-ball,teddy-bear,toy-car,train" '
                  'data-drop="411,0,697,352"'),
                 ("kitchen-closet", {"Spoon": "spoon"}, ' data-keeps="spoon" data-drop="681,210,923,358"'),
                 ("nursery-bookshelf", TOY_KINDS,
