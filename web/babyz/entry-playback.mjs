@@ -5296,8 +5296,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 0x4618 (screenArea). The original then starts state 54 for a target it moved below the horizon, which the page
     // does not play. A baby that goes on sets the rotation fudger's aim rate to 100 (Fudger::SetAimRate, VA 0x4ae5f2),
     // makes the tired draw, pushes targetSprite4 with the target and action 432, whose script the page draws as it
-    // pushes it (pushPlay), and PetGetsTiredAndHungry(1, 1) draws for the brain values it changes, which the page
-    // leaves as they are (slot +0x8f0, 0x58bbc3). A baby that holds a sprite and cannot crawl ends the step with status
+    // pushes it (pushPlay), then calls PetGetsTiredAndHungry(1, 1) (slot +0x8f0, 0x5634dc-0x5634e8).
+    // A baby that holds a sprite and cannot crawl ends the step with status
     // 4 after the tired draw instead (locomote). The page fails the step for a toy that is no longer shown in the room.
     // It answers whether the walk goes on, and keeps the rounded distance from the baby's location to the target's for
     // the look (lookOnTheWay).
@@ -5329,9 +5329,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const group = walk.groups[walk.groups.length > 1 ? (random() >> 2) % walk.groups.length : 0];
     push(group.group, null, {aim: group.aim, pivot: [], walk: true});
     move.walkFirst = false;  // State 33 counts a walk at 0x5634ca-0x5634d6.
+    // PetGetsTiredAndHungry (0x58bbc3). Half the walks cost nothing. Otherwise energy and fullness
+    // each have a 10 percent chance to fall by one (XBrain::Decrement, 0x49311b). A successful
+    // fullness draw also draws for fatness, even with fullness already at zero.
     if (!percentChance(50)) {
-      percentChance(10);
-      if (percentChance(10)) percentChance(50);
+      const changes = {};
+      if (percentChance(10) && rest && energy() > 0) changes.energy = energy() - 1;
+      if (percentChance(10)) {
+        if (food && fullness() > 0) changes.fullness = fullness() - 1;
+        percentChance(50);
+      }
+      if (Object.keys(changes).length) setCare(changes);
     }
     return true;
   }

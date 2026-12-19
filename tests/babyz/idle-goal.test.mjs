@@ -1600,6 +1600,24 @@ test("a baby swats a toy of size 100: the hand that comes down on it pushes it t
   assert.equal(baby.sent("toy-swat").length, 1);
 });
 
+test("each walk toward a toy can lower energy and fullness independently", () => {
+  // State 33 draws for tiredness and action 432 (words 0), then for the costs of the walk, and last for a
+  // new look (word 360). It draws for fatness only if the fullness draw succeeds.
+  for (const [costs, changes] of [
+    [[196], {}], [[200, 40, 40], {}], [[200, 36, 40], {energy: 24}],
+    [[200, 40, 36, 200], {fullness: 29}], [[200, 36, 36, 200], {energy: 24, fullness: 29}],
+  ]) {
+    const stored = {energy: "25", fullness: "30"};
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", stored,
+                           toys: [floorToy(700, 650)], words: [...PLAY_WORDS, 0, 0, ...costs, 360]});
+    baby.moveTo(300, 650);
+    assert.deepEqual(baby.entered(), ["reach-24-3-0"]);
+    assert.deepEqual(baby.words, []);
+    assert.deepEqual(stored, {energy: String(changes.energy ?? 25), fullness: String(changes.fullness ?? 30)});
+    assert.deepEqual(baby.sent("care-fields"), Object.keys(changes).length ? [changes] : []);
+  }
+});
+
 test("a baby walks to a toy with action 432, turning toward it as it goes, until it is within reach", () => {
   // The toy lies 400 pixels to the baby's right. State 33 makes the tired draw, draws the script of action 432 and
   // the draw of PetGetsTiredAndHungry (words 0) and pushes the action behind the transitions from state 24 to 26.

@@ -211,6 +211,26 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual([keys[9].split()[0], keys[1].split()[0]], ["4", "10"])
         self.assertEqual(struct.unpack("<i", self.read(0x794694 + 15 * 4, 4))[0], 10)
 
+    def test_the_walk_draws_to_lower_energy_and_fullness(self):
+        # State 33 calls PetGetsTiredAndHungry(1, 1). A 50 percent draw skips both decrements.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x8f0, 4))[0], 0x58bbc3)
+        self.assertEqual(self.at(0x5634dc, 0x5634de, 0x5634e8, 0x58bbcc, 0x58bbd6, 0x58bbe5),
+                         [("push", "1"), ("push", "1"), ("call", "dword ptr [edx + 0x8f0]"),
+                          ("push", "0x32"), ("call", "dword ptr [edx + 0x394]"), ("jmp", "0x58bd1c")])
+        # Energy and fullness have separate draws, both 10 percent when the second argument is 1.
+        self.assertEqual(self.at(0x58bbea, 0x58bbf4, 0x58bc01, 0x58bc13, 0x58bc2e),
+                         [("push", "0xa"), ("call", "dword ptr [edx + 0x394]"), ("je", "0x58bc31"),
+                          ("xor", "eax, eax"), ("call", "dword ptr [edx + 0x18]")])
+        self.assertEqual(self.at(0x58bc31, 0x58bc34, 0x58bc3b, 0x58bc3e, 0x58bc4a, 0x58bc57, 0x58bc6d, 0x58bc8b),
+                         [("mov", "eax, dword ptr [ebp + 0xc]"), ("sub", "eax, 1"), ("and", "eax, 5"),
+                          ("add", "eax, 0xa"), ("call", "dword ptr [edx + 0x394]"), ("je", "0x58bd1c"),
+                          ("mov", "eax, 1"), ("call", "dword ptr [edx + 0x18]")])
+        # XBrain::Decrement subtracts the argument, then SetVal clamps to 0 through 100.
+        self.assertEqual(struct.unpack("<3I", self.read(0x6c8784 + 0x10, 12)), (0x492f81, 0x4930f9, 0x49311b))
+        self.assertEqual(self.at(0x493128, 0x493134, 0x492f8a, 0x492f97),
+                         [("sub", "ecx, dword ptr [ebp + 8]"), ("call", "dword ptr [eax + 0x10]"),
+                          ("cmp", "dword ptr [ebp + 8], 0"), ("cmp", "dword ptr [ebp + 8], 0x64")])
+
     def test_the_pick_up_and_the_swat_play_their_actions_from_state_4(self):
         # BabyStatePickUpSprite pushes action 247, 250, 253, 256 or 259, each from state 4 to a state of its own, from
         # which BuildTransition takes the baby back with the action two IDs on. Each carries cue 2 before the hands
