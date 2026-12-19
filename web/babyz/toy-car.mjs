@@ -245,6 +245,8 @@ export function driveCar(body, keys) {
     if (body.hidden()) return;
     const held = body.held();
     if (!held) {
+      // AlpoSprite::RunUpdate handles a fall or throw before the car advances its own goals (0x100016ff).
+      body.physics?.();
       if (userGoal() && !car.user && !car.needGoal) car.needGoal = true;
       if (queue.length) running();
       else if (!car.needGoal) finished();

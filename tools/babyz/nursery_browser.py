@@ -1209,9 +1209,8 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   *((f"{seed}-{event}", 'playFoley(toySounds.pickup, "pickup")')
                     for event in ("pickup", "drop", "contact"))]
     if "Red Toy Car" in names:
-        # The car's own foley and update play its own list: a pickup, a slow drop, a crash for a bump, its engine and
-        # its beep, one of twelve. It never runs the default physics, so no contact sounds. Its own update runs in a
-        # module of its own (babyz/toys.md#the-red-toy-car).
+        # The car's own foley and update play its pickup, slow drop, engine and one of twelve beeps.
+        # Floor contacts and bumps share the three crash sounds (babyz/toys.md#the-red-toy-car).
         car = PeFile(resources / "Toyz/Red Toy Car.toy")
         sounds["toyCar"] = sound_bank(car, car, language, "SOUNDS_AUTO_R1", CAR_SOUNDS)
         calls += [*((f"toy-car-{event}", f'playFoley(toySounds.toyCar, "{event}")')

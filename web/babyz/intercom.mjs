@@ -43,14 +43,14 @@ export function swingRoll(fudger, x) {
 
 // ScriptSprite::InitScriptSprite gives the roll fudger the angle mode and SetDefaultAimRate(1000, 3, 90, 0): a top
 // speed of 10 units, reached in 3 updates, kept at 90 percent after each (VA 0x4d0fa3-0x4d0fe4, 0x4ae569-0x4ae5f2).
-const AIM_TOP = 10, AIM_STEP = 10 / 3, AIM_KEEP = 0.9;
+const AIM_TOP = 10, AIM_KEEP = 0.9;
 // The Rattle swings on ScriptSprite's default length of 147 with a damping of 0.2 (VA 0x4cf750-0x4cf771).
 const SWING_LENGTH = 147, SWING_DAMPING = 0.2;
 
-function aimStep(fudger, roll, top = AIM_TOP, gain = AIM_STEP) {
+function aimStep(fudger, roll) {
   // Fudger::DoFudgeModeAim (VA 0x4ae85b) with no lead: it speeds up toward the target, the shorter way round, until
   // the distance it would take to stop reaches the target, then slows down. The bounds compare the plain values.
-  const {target} = fudger;
+  const {target, top = AIM_TOP} = fudger, gain = top / 3;
   let speed = fudger.velocity, stopping = 0, next;
   if (speed !== 0) {
     let step = speed, count = 0;
@@ -1172,6 +1172,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const motionTime = magnet || doll || wallFrame || plant ? 1000 / 14 : 30;
   const frameTime = book ? 1000 / 14 : motionTime;
   function nextTick(kind, callback, delay = kind === "filmstrip" ? frameTime : motionTime) {
+    // The Red Toy Car takes its physics step before it drives and only while its room is shown.
+    if (car && kind === "motion") {
+      pending.set(kind, {callback});
+      return;
+    }
     const id = clock.setTimeout(() => {
       pending.delete(kind);
       callback();
@@ -1187,7 +1192,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // draw point, and its state before a grab that may be cancelled.
   const restRoll = turning ? Number(rest.getAttribute("data-roll")) : 0;
   let shownRoll = restRoll, speed = 0, bounced = false, heldAt = null, drawn = null, turnTimer = null;
-  let beforeGrab = null;
+  let beforeGrab = null, rattleDropped = false;
   const fudger = {mode: "none", target: restRoll, velocity: 0, drift: 0, anchor: 0, omega: 0};
   // The grabbed frame that shows next, the Floor Piano's key that plays, 0 for none, and the press that plays its keys
   // with the point where that press is.
@@ -1423,16 +1428,24 @@ export function bindNurseryToy(toy, clock = globalThis) {
     },
     contact() {
       groundContact(4);
-      toy.dispatchEvent(new Event("babyz-" + foley + "-contact", {bubbles: true}));
+      toy.dispatchEvent(new Event("babyz-" + foley + (car ? "-crash" : "-contact"), {bubbles: true}));
     },
   };
-  function startToyMotion(origin, dx, dy) {
-    // The Red Toy Car's own DoPhysics runs the default physics only for a car that GetDropped calls dropped, which
-    // needs a field that nothing in Babyz sets, so a car keeps the place where the hand let it go or a push found it
-    // (Red Toy Car RVA 0x1610-0x16e2, babyz/bugs/original/the-red-toy-car-never-falls.md).
+  function startToyMotion(origin, dx, dy, moveCar = false) {
+    // Only a drop can start the Red Toy Car's physics (RVA 0x165a-0x16e2). The room clips the drawn
+    // rectangle, so a still car falls only with its bottom at or above the smooth horizon, the mean
+    // of the room's floor columns (SurfaceMap::ComputeSmoothHorizon, VA 0x609e81).
+    if (car) {
+      if (!moveCar || !horizons?.length) return;
+      if (Math.hypot(dx, dy) < 0.5) {
+        const horizon = Math.trunc(horizons.reduce((sum, y) => sum + y, 0) / horizons.length);
+        if (drawRect()[3] > horizon) return;
+        dx = dy = 0;
+      }
+    }
     // A clock that hangs is not physical and keeps its place, as the room's props do, whose flag it shares
     // (AlpoSprite's field 0x3ddf).
-    if (car || ((wallToy || magnet) && !physical)) return;
+    if ((wallToy || magnet) && !physical) return;
     startMotion(motionBody, origin, dx, dy);
   }
   function sampleHand(event, at) {
@@ -1558,6 +1571,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
       } else if (bounced) tossTurn();
     }
     turnTo(updateRoll(fudger, shownRoll));
+    // On the release update GetDropped still sees the previous holder. Sprite_Rattle::RunUpdate reads
+    // the roll after ToySprite3D has shown its frame and doubles the aim rate (VA 0x6a8273-0x6a82e1).
+    if (rattleDropped && pointer === null) {
+      fudger.top = 20;
+      aimRoll(fudger, shownRoll > 0 ? 64 : -64);
+    }
+    rattleDropped = false;
     // The Rattle shakes when its draw point moved more than 25 pixels since the last update (VA 0x6a82e6-0x6a843f).
     const [x, y] = translation();
     if (!modelled && roundAway(Math.hypot(x - drawn[0], y - drawn[1])) > 25) {
@@ -2225,7 +2245,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     // RunClicksDropped sends the previous holder after a gentle drop's foley or directly on a throw
     // (VA 0x641230-0x64128f). A return to storage or a transfer bypasses the room release.
-    if (slow !== null && !away && toy.dataset?.chairSlot === undefined) handEvent(slow ? 3 : 5);
+    if (slow !== null && !away && toy.dataset?.chairSlot === undefined) {
+      if (kind === "rattle") rattleDropped = true;
+      handEvent(slow ? 3 : 5);
+    }
     function advance(index) {
       // The Rattle has no dropped frames: it keeps the roll the hand left it at and turns from there. A block has
       // neither a dropped nor a resting group, so ToySprite's release keeps the frame it shows. Neither has the bowl:
@@ -2542,7 +2565,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (turning || doll) letGo(Math.hypot(dx, dy));
     if (beach) beachRelease(dx, dy);
     if (placed) savePosition();
-    if (prior && (!tray || toy.dataset.chairSlot === undefined)) startToyMotion(lastFreePosition, dx, dy);
+    if (prior && (!tray || toy.dataset.chairSlot === undefined)) startToyMotion(lastFreePosition, dx, dy, true);
     stillBall();
   });
   for (const type of ["pointercancel", "lostpointercapture"]) {
@@ -2571,7 +2594,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       release("keyboard", false, stacked ? null : true);
       if (turning || doll) letGo(0);
       if (beach) beachRelease(0, 0);
-      if (lastFreePosition && !stacked) startToyMotion(lastFreePosition, 0, 0);
+      if (lastFreePosition && !stacked) startToyMotion(lastFreePosition, 0, 0, true);
       stillBall();
     } else pick("keyboard");
   });
@@ -2641,7 +2664,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // toy lies, in place of any motion it had. AlpoSprite::SetUsed then shows UsedA and RestingA when the filmstrip
   // names UsedA and no frame is to come, and plays a slow drop. Without UsedA it plays one when the toy moves at 30 or
   // faster (VA 0x642f7b). The pages' toys that a car can push are the balls, whose motion shows the frames they
-  // queue, the Rattle and other cars, which a push does not move (startToyMotion).
+  // queue, the Rattle and other cars. A push only changes the flight of a car already in motion.
   function pushed(dx, dy, use = false) {
     // Sprite_Block_X1::SetUsed takes a block out of its structure as a grab does (VA 0x61952b).
     stacker?.leave();
@@ -2664,7 +2687,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (doll) nextDollFrame();
       else if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
     }
-    startToyMotion(lastFreePosition, dx, dy);
+    startToyMotion(lastFreePosition, dx, dy, Boolean(motion));
     if (use) used(true, speed);
   }
   // The baby's own pick-up, let-go and swat reach the toy as document events that name its id
@@ -2748,7 +2771,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     lastFreePosition = translation();
     positionDirty = true;
-    startToyMotion(lastFreePosition, event.detail.dx, event.detail.dy);
+    startToyMotion(lastFreePosition, event.detail.dx, event.detail.dy, Boolean(motion));
   });
   // A garment the tub takes off the baby flies out of the tub (babyz/clothing.md#the-bath-on-the-pages):
   // CreateClothingTakenOffBaby moves the new garment's draw point, the middle of its draw rectangle, to `point` and
@@ -2863,6 +2886,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
         positionDirty = true;
       },
       held: () => pointer !== null, away: () => away,
+      physics() {
+        const motion = pending.get("motion");
+        pending.delete("motion");
+        motion?.callback();
+      },
       // A room that the house page hides, and the hidden model of the closet's copies, keep the car still.
       hidden: () => svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
       // DownloadArea::GetHorizonAt answers the floor's horizon in the column of a point inside the room (VA 0x416420).

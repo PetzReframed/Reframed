@@ -261,6 +261,15 @@ EXE_CODE = (
     # rectangle (slot +0x3c).
     (0x641de3, "8b45dc33c98a882844000085c90f84fc0000008b55dcc68228440000008b45dc83b8b4440000000f84d20000008d4df0518b55"
                "dc8b8ab4440000e87596e6ff25ff00000085c00f84b30000008d45f0508b4ddc8b118b4ddcff523c"),
+    # Oberon::Run calls the room's RunClicks, RunAlways and RunUpdate in that order. Host calls the sprite's
+    # RunClicks before its RunUpdate, leaving the previous holder in place for the release update.
+    (0x5f32b4, "ff128b45d08945b08b4db88b51108955b08b45b08b108b4db0ff52048b45cc8945ac8b4db88b51108955ac8b45ac8b108b4d"
+               "acff5208"),
+    (0x5e3919, "ff10"), (0x5e3a87, "ff5008"),
+    # GetSmoothHorizonAt uses SurfaceMap::ComputeSmoothHorizon, the sum divided by the column count.
+    (0x416898, "837a04ff75088b4dfce8db351f008b45fc8b4804"),
+    (0x609e81, "558bec83ec0c894df4c745f800000000c745fc00000000eb098b45fc83c0018945fc8b4df48b55fc3b511073148b45f48b48"
+               "188b55fc8b45f80304918945f8ebd88b4df48b45f833d2f771108b55f48942048be55dc3"),
     # AlpoSprite::RunUpdate runs the physics, slot +0x398, of a sprite that nothing grabs (field 0x990 of its Host
     # part), that is physical (slot +0x1fc) and whose host is an Area.
     (0x641120, "c745fc000000008b4dec8b919009000033c03b55fc0f94c025ff00000085c00f848f0000008b4dec81e9503b00008b55ec8b82"

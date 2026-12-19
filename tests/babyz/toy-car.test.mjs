@@ -242,15 +242,15 @@ test("a car in a hidden room keeps still", () => {
 });
 
 // A Playroom page with a closet's car, whose record a reload reads, bound by the movable toy module and then driven.
-test("a reload brings the car back facing its heading with its beep, size and physics, and a push leaves it", () => {
-  const listeners = {}, records = new Map(), handlers = {};
+function loadedCar(floors = Array(16).fill(100)) {
+  const listeners = {}, records = new Map(), handlers = {}, pointers = {};
   const on = registry => (type, fn) => { (registry[type] ??= []).push(fn); };
   const send = registry => event => {
     for (const fn of registry[event.type] ?? []) fn(event);
     return true;
   };
   const doc = {addEventListener: on(listeners), dispatchEvent: send(listeners)};
-  const surface = {dataset: {floorCell: "64", roomFloors: Array(16).fill(100).join(","),
+  const surface = {dataset: {floorCell: "64", roomFloors: floors.join(","),
                              roomMaterials: Array(12).fill("d".repeat(16)).join(",")}};
   const scene = {dataset: {}, addEventListener: on(handlers), dispatchEvent: send(handlers), querySelectorAll: () => []};
   const element = attributes => ({attributes, getAttribute: key => attributes[key] ?? null,
@@ -266,13 +266,14 @@ test("a reload brings the car back facing its heading with its beep, size and ph
   const car = {
     ...element({transform: "translate(450 300)"}), id: "playroom-toy-car-closet-1",
     dataset: {toyKind: "toy-car", room: "Playroom"}, ownerDocument: doc, closest: () => scene,
-    addEventListener() {}, dispatchEvent: event => events.push(event.type), setPointerCapture() {},
+    addEventListener: on(pointers), dispatchEvent: event => events.push(event.type), setPointerCapture() {},
     querySelectorAll(selector) {
       const [, group] = /^\[data-toy-frame="(.*)"\]$/.exec(selector);
       return frames.filter(({attributes}) => attributes["data-toy-frame"] === group);
     },
   };
-  car.ownerSVGElement = {...element({}), viewBox: {baseVal: {width: 1024, height: 768}}};
+  car.ownerSVGElement = {...element({}), viewBox: {baseVal: {width: 1024, height: 768}},
+                         getScreenCTM: () => ({inverse() {}}), createSVGPoint: () => ({matrixTransform() { return this; }})};
   scene.querySelector = selector => selector === "[data-room-floors]" ? surface
     : selector.includes('data-toy-kind="toy-car"') ? car : null;
   records.set("babyz:Playroom:toy:playroom-toy-car-closet-1",
@@ -299,14 +300,59 @@ test("a reload brings the car back facing its heading with its beep, size and ph
       fn();
     }
   };
+  const release = (y, dx = 0) => {
+    // Hold point (128, 90). Release the frame at x = 300 with the given horizontal speed.
+    const hand = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1, clientY: 90 + y};
+    send(pointers)({...hand, type: "pointerdown", clientX: 428 - dx});
+    send(pointers)({...hand, type: "pointerup", clientX: 428});
+  };
+  return {car, scene, update, shown, events, pagehide, records, release};
+}
+
+test("a still car falls through the smooth horizon boundary and the floor contact sounds", () => {
+  // At x = 300 the local floor is 240, the room's mean is 170 and the NE frame ends at y + 78.
+  const floors = Array(16).fill(160).fill(240, 4, 6);
+  const {car, release, update, shown, events, pagehide, records} = loadedCar(floors);
+  release(92);
+  car.ownerSVGElement.setAttribute("display", "none");
+  update();
+  assert.equal(car.getAttribute("transform"), "translate(300 92)");
+  car.ownerSVGElement.removeAttribute("display");
+  update();
+  assert.deepEqual(shown(), ["DroppedNE 0"]);
+  // Gravity advances the logical y by 6, leaving 64 to the floor. Depth 1 adds 2 pixels on screen.
+  assert.equal(car.dataset.fall, "64");
+  assert.equal(car.getAttribute("transform"), "translate(300 100)");
+  pagehide();
+  assert.ok(events.includes("babyz-toy-car-crash"));
+  assert.ok(JSON.parse(records.get("babyz:Playroom:toy:playroom-toy-car-closet-1")).rect[3] >= 240);
+
+  const below = loadedCar(floors);
+  below.release(93);
+  below.update();
+  assert.equal(below.car.getAttribute("transform"), "translate(300 93)");
+});
+
+test("throwing the car along the floor moves it before its own drive starts", () => {
+  const {car, release, update, shown, events} = loadedCar();
+  release(200, 40);
+  update();
+  assert.deepEqual(shown(), ["DroppedNE 0"]);
+  assert.equal(car.getAttribute("transform"), "translate(340 200)");
+  assert.deepEqual(events, ["babyz-toy-car-pickup"]);
+  update();
+  assert.equal(car.getAttribute("transform"), "translate(367 200)");
+});
+
+test("a reload keeps the car's heading, beep, size and physics and a push alone cannot start a fall", () => {
+  const {car, scene, update, shown, events, pagehide, records} = loadedCar();
   // Two updates: list 0, [1, 4, 1, 4, 1, 4], shows its Driving group, and the speed of 0.5 moves nothing yet.
   update();
   update();
   assert.deepEqual(shown(), ["DrivingNE 1"]);
   assert.deepEqual(events, ["babyz-toy-car-start"]);
-  // Another car that runs into it pushes it as a toy of its size, which plays its drop. Its own physics never run
-  // (babyz/bugs/original/the-red-toy-car-never-falls.md), so only its drive moves it: the third update's speed of 1
-  // takes it a pixel up and right.
+  // A bump plays the drop sound, but without a release it leaves the car's physics flag clear.
+  // The third update's driving speed of 1 takes it a pixel up and right.
   const hits = [];
   scene.dispatchEvent({type: "babyz-toy-bump", detail: {toy: {}, rect: [0, 0, 1024, 768], hits}});
   assert.equal(hits.length, 1);

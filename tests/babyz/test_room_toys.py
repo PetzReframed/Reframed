@@ -1005,7 +1005,7 @@ class RoomToyTests(unittest.TestCase):
                               ("run", "run"), ("stop", "stop")):
             self.assertIn(f'toyScene.addEventListener("babyz-toy-car-{event}", () => '
                           f'playFoley(toySounds.toyCar, "{action}"));', html)
-        # The car never runs the default physics, so nothing raises a contact (babyz/toys.md#the-red-toy-car).
+        # The driver and the floor contact share the same crash event (babyz/toys.md#the-red-toy-car).
         self.assertNotIn("babyz-toy-car-contact", html)
         for beep in range(12):
             self.assertIn(f'toyScene.addEventListener("babyz-toy-car-beep{beep}", () => '

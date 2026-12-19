@@ -595,6 +595,12 @@ RATTLE_EXE_CODE = (
     # (slot +0x400) ...
     (0x6a821c, "8b4dc0e8d729fdff8b4dc081e9503b00008b55c08b82b0c4ffffff908c0200003b05a0717c00751d8b4dc081e9503b00008b"
                "55c08b82b0c4ffffff9000040000"),
+    # ... or on the release update (GetDropped, slot +0x2a0) sets the rate to 2000 and aims at +64
+    # for a positive roll and -64 otherwise. PopScriptOnHoldPoint has already updated the roll.
+    (0x67ad96, "e836b1e5ff"), (0x4d5f07, "e889740000"), (0x4dd400, "ff9298010000"), (0x4e5c4b, "e83d96fcff"),
+    (0x6a8261, "8b4dc081e9503b00008b55c08b82b0c4ffffff90a002000025ff00000085c0746468d0070000b90100000069c9b8000000"
+               "8b55c08d8c0a80c6ffffe85163e0ffb80100000069c0b80000008b4dc08b9401a0c6ffff8955fc33c0837dfc000f9ec048"
+               "258000000083c0c050b90100000069c9b80000008b55c08d8c0a80c6ffffe81f62e0ff"),
     # ... measures how far the draw point (slot +0x40) moved since the last update, kept at 0xa20, rounds the distance
     # with the constants 0 and 0.5 below, plays foley type 5 (slot +0x384) beyond 25 and keeps the new point.
     (0x6a82e6, "8b45c005200a00008945c48d4df4518b4dc081e9503b00008b55c08b82b0c4ffffff50408945c88b4dc88b55c48b012b0289"
