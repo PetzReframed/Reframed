@@ -2026,8 +2026,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     for (const control of controls) control.disabled = false;
     controls = [];
     toy.setAttribute("aria-pressed", "false");
-    const slot = toy.dataset.cabinetSlot;
-    delete toy.dataset.cabinetSlot;
+    const slot = toy.dataset?.cabinetSlot;
+    delete toy.dataset?.cabinetSlot;
     if (cancel && slot !== undefined) {
       putAway();
       scene.dispatchEvent(new CustomEvent("babyz-cabinet-cancel", {detail: {kind, slot: Number(slot)}}));
