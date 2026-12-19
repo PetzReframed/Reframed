@@ -45,7 +45,7 @@ function clockWith(storage, random, interval = 30) {
   const advance = () => {
     for (const fn of [...timers]) { timers.delete(fn); fn(); }
   };
-  return {clock, advance, pagehide: () => hides.forEach(fn => fn())};
+  return {clock, advance, pending: () => timers.size, pagehide: () => hides.forEach(fn => fn())};
 }
 
 function keptIn(records) {
@@ -283,21 +283,22 @@ test("a plush plays its own recordings now and then, each with event 13, and kee
     // Each value gives (rand() >> 2) the value named: friction 0 of 5 and bounce 10 of 11, then the plays below.
     const draws = [0, 10, 19, 0, 0, 20, 5, 5].map(value => value * 4 / 32768);
     let now = 1000;
-    const {clock, advance, pagehide} = clockWith(keptIn(records), () => draws.shift());
+    const {clock, advance, pending, pagehide} = clockWith(keptIn(records), () => draws.shift());
     clock.performance = {now: () => now};
     const events = [];
     const toy = ballToy("playroom-" + kind, {toyKind: kind, room: "Playroom"}, sounds, events);
     bindNurseryToy(toy, clock);
-    // A pickup within the 20 percent chance plays slot 0, whose count keeps the plush quiet for that many updates of
-    // 30 ms.
+    // No Blue Brush shares the room, so the quiet count takes no timer.
+    assert.equal(pending(), 0);
+    // A pickup within the 20 percent chance plays slot 0 and starts its quiet count at 14 Hz.
     toy.pointerdown({...HAND, clientX: 216, clientY: 244});
     // ToySprite's hold anchor, (128, 90).
     assert.equal(toy.transform, "translate(88 154)");
-    now += quiet * 30 - 1;
+    now += quiet * 1000 / 14 - 1;
     // A slow drop inside the chance but before the count is spent plays only flavor 10's drop.
     toy.pointerup({...HAND, clientX: 216, clientY: 244});
     advance();
-    now += 1;
+    now += 2;
     // Outside the chance a pickup plays nothing of its own, and the next slow drop plays slot 5.
     toy.pointerdown({...HAND, clientX: 216, clientY: 244});
     toy.pointerup({...HAND, clientX: 216, clientY: 244});
@@ -315,6 +316,56 @@ test("a plush plays its own recordings now and then, each with event 13, and kee
     // InitToyExtraCode draws friction 28 to 32 and bounce 25 to 35.
     assert.deepEqual(JSON.parse(records.get(`babyz:Playroom:toy:playroom-${kind}`)),
                      {rect: [88, 154, 124, 190], friction: 28, elasticity: 35});
+  }
+});
+
+test("a Blue Brush sounds each plush on update 15 and again after that plush's quiet count", () => {
+  for (const [kind, quiet] of [["dogz-plush", 45], ["catz-plush", 20]]) {
+    const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0, 1000 / 14);
+    const sounds = [], events = [];
+    const toy = ballToy(kind, {toyKind: kind, room: "Playroom"}, sounds, events);
+    toy.transform = "translate(100 20)";
+    const brush = ballToy("brush", {toyKind: "blue-brush", room: "Playroom", drawRect: "0,0,30,12"});
+    brush.transform = "translate(135 20)";
+    const scene = toy.closest(), query = scene.querySelector;
+    const brushes = kind === "dogz-plush" ? [brush] : [];
+    let hidden = false;
+    scene.closest = selector => selector === "[hidden]" && hidden ? scene : null;
+    scene.querySelector = selector => selector.includes("blue-brush") ? brushes[0] : query(selector);
+    scene.querySelectorAll = selector => selector.includes("blue-brush") ? brushes :
+      selector.includes("-plush") ? [toy] : [];
+    bindNurseryToy(toy, clock);
+    if (!brushes.length) {
+      // A brush taken out after the plush also starts the count.
+      assert.equal(pending(), 0);
+      const send = toy.dispatchEvent;
+      toy.dispatchEvent = event => event.type === "babyz-brush-present" ? toy[event.type](event) : send(event);
+      brush.closest = () => scene;
+      brushes.push(brush);
+      bindNurseryToy(brush, clock);
+    }
+    assert.equal(pending(), 1);
+    const run = count => { for (let i = 0; i < count; i++) advance(); };
+    run(14);
+    // Touching edges breaks contact just before the sound.
+    brush.transform = "translate(136 20)";
+    advance();
+    brush.transform = "translate(135 20)";
+    run(14);
+    assert.deepEqual(sounds, []);
+    advance();
+    assert.deepEqual(sounds, [`babyz-${kind}-own5`]);
+    hidden = true;
+    run(quiet + 1);
+    hidden = false;
+    run(quiet);
+    assert.equal(events.length, 1);
+    advance();
+    assert.deepEqual(sounds, Array(2).fill(`babyz-${kind}-own5`));
+    assert.deepEqual(events.map(([event, id, sprite]) => [event, id, sprite.toy]), [[13, kind, toy], [13, kind, toy]]);
+    brushes.pop();
+    advance();
+    assert.equal(pending(), 0);
   }
 });
 
@@ -520,6 +571,58 @@ function putBack(toy, clock, advance) {
   toy.pointerup({...HAND, clientX: 216, clientY: 244});
   advance();
 }
+
+test("moving a plush keeps its brush count through a cancel and a drop, and putting it away stops its timer", () => {
+  const records = new Map(), timers = new Map(), sounds = [];
+  const clock = {
+    localStorage: {...keptIn(records), removeItem: key => records.delete(key)},
+    Math: {random: () => 0.5},  // No pickup or drop plays a recording of its own.
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout: fn => timers.delete(fn),
+  };
+  const advance = (ms = 30) => {
+    for (const [fn, delay] of [...timers]) if (delay === ms) { timers.delete(fn); fn(); }
+  };
+  const watching = () => [...timers.values()].filter(delay => delay === 1000 / 14).length;
+  const run = count => { for (let i = 0; i < count; i++) advance(1000 / 14); };
+  const brush = {dataset: {hitRect: "100,160,130,175"}};
+  function withBrush(view) {
+    const toy = view.querySelector("[role=button]"), scene = toy.closest(), query = scene.querySelector;
+    view.getAttribute = name => view[name] ?? null;
+    scene.querySelector = selector => selector.includes("blue-brush") ? brush : query(selector);
+    scene.querySelectorAll = selector => selector.includes("blue-brush") ? [brush] : [];
+    toy.transform = "translate(88 154)";
+    toy.dispatchEvent = event => { if (event.type === "babyz-dogz-plush-own5") sounds.push(toy.id); };
+    return view;
+  }
+  const page = playroomPage("dogz-plush"), toy = page.own;
+  const view = withBrush(toy.ownerSVGElement), clone = view.cloneNode;
+  view.cloneNode = () => withBrush(clone());
+  const pointer = {...HAND, clientX: 216, clientY: 244, target: {closest: () => ({querySelector: () => toy})}};
+  bindMovableToys(page.doc, clock);
+  run(4);
+  toy.pointerdown(pointer);
+  run(5);
+  toy.pointercancel(pointer);
+  assert.equal(watching(), 1);
+  toy.pointerdown(pointer);
+  run(5);
+  toy.pointerup(pointer);
+  advance();
+  assert.deepEqual(sounds, []);
+  run(1);
+  assert.deepEqual(sounds, [toy.id]);
+  putBack(toy, clock, advance);
+  assert.equal(watching(), 0);
+  assert.equal(view.display, "none");
+  assert.ok(takeFromCloset(page.doc, {toy: "dogz-plush", pointer}, clock));
+  const copy = page.toys[1];
+  assert.equal(watching(), 1);
+  run(15);
+  assert.deepEqual(sounds, [toy.id, copy.id]);
+  putBack(copy, clock, advance);
+  assert.equal(watching(), 0);
+});
 
 test("a reload keeps a closet's copy where it was left and a toy put back in the closet", () => {
   const records = new Map();

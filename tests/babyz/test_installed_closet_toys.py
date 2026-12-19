@@ -670,9 +670,12 @@ PLUSH_CODE = {
                      "0200005f5d33c0"),
         # RunUpdate, after ToySprite::RunUpdate: while the quiet count, field 0x4530, is not 0, it takes one from it.
         (0x100013d6, "8b87e00900003bc6740c488987e0090000e9a2010000"),
-        # Of the area's sprites whose draw rectangle overlaps its own, one of type 9, the Blue Brush, counts up to 14
-        # updates. Then the plush keeps quiet for 45, plays slot 5 of its own list and sends event 13 to every
-        # character.
+        # Both GetDrawRect calls precede four strict edge tests. No overlap resets the count.
+        (0x10001475, "8b5424108b0c9a8b01ff50388b55008bcd8bf0ff52388b088b56083bca7d338b50048b4e0c3bd17d29"
+                     "8b48088b163bca7e208b500c8b46043bd07e16"),
+        (0x10001531, "89b7dc090000"),
+        # At type 9, the Blue Brush, the count must already be 14. The next overlap plays slot 5
+        # and sends event 13. The count stays at 14 during the 45 quiet updates.
         (0x100014b1, "8b4424106a028b0c988b11ff923802000083f80974054b7865eba98b87dc09000083f80e7d0e4033f68987dc090000e9a900"
                      "0000c787e409000005000000a15c3500106a006a008987e00900008b55006a646a008d44242c6a05508bcdff92800300008b"
                      "0d703400106a008b1152556a0dff156c34001083c41033f6eb5f"),
@@ -688,9 +691,13 @@ PLUSH_CODE = {
     "Catz Plush": (
         # The quiet count is field 0x4534.
         (0x100013d6, "8b85e40900003bc7740c488985e4090000e9a9010000"),
+        # The same edge tests and reset for the Catz Plush.
+        (0x1000144a, "8b4424108b0cb08b11ff52388bf88b038bcbff50388b088b57083bca7d5f8b50048b4f0c3bd17d55"
+                     "8b48088b173bca7e4c8b500c8b47043bd07e42"),
+        (0x10001534, "89bde0090000"),
         # Of the overlapping sprites, a toy (adjective 0 at 6) of type 9 gives slot 5 and a sprite with adjective 0 at 0
-        # that answers yes to slot +0x2c, which only MouseSprite overrides, slot 0. After 14 updates the plush keeps
-        # quiet for that slot's entry of the table, plays it and sends event 13.
+        # that answers yes to slot +0x2c, which only MouseSprite overrides, slot 0. Update 15 plays
+        # that slot and sends event 13. Slot 5 gives this plush 20 quiet updates.
         (0x10001485, "8b4424106a008b0cb08b11ff923802000085c0741d83f80675288b4424106a028b0cb08b11ff923802000083f809741aeb10"
                      "8b4424108b0cb08b11ff522c84c0750f4e7868e97bffffffbe05000000eb0233f68b85e009000083f80e7d09408985e00900"
                      "00eb4289b5e80900008b04b5483500106a006a008985e40900008b136a646a008d44242c56508bcbff92800300008b0d7034"

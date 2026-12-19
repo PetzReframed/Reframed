@@ -1839,15 +1839,60 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // spent, one of the six recordings of its own list, which sets that count again, and sends event 13 about the plush
   // with the empty sprite. Its update spends the count, one in each update (Dogz Plush RVA 0x1640-0x16d7 and
   // 0x13d6-0x13e7, babyz/toys.md#the-dogz-and-catz-plush).
-  let quietUntil = -Infinity;
-  function plushFoley() {
-    if (!plush || draw(100) >= 20) return;
-    const now = (clock.performance ?? globalThis.performance).now();
-    if (now < quietUntil) return;
-    const slot = draw(6);
-    quietUntil = now + PLUSH_QUIET[kind][slot] * 30;
+  // This timer belongs to the plush, including while it is held. A grab suspends the
+  // motion and filmstrip in pending, and a release can discard them.
+  let quietUntil = -Infinity, plushTicks = null, brushed = 0, plushTimer = null;
+  // Without a brush there is no timer. Count elapsed updates at the same rate.
+  const plushTime = () => plushTicks ?? Math.floor((clock.performance ?? globalThis.performance).now() * 14 / 1000);
+  function playPlush(slot) {
+    quietUntil = plushTime() + PLUSH_QUIET[kind][slot];
     toy.dispatchEvent(new Event("babyz-" + kind + "-own" + slot, {bubbles: true}));
     pushEvent(13);
+  }
+  function plushFoley() {
+    if (plush && draw(100) < 20 && plushTime() >= quietUntil) playPlush(draw(6));
+  }
+  if (plush) {
+    const brushes = '.movable-toy:not([display]) [data-toy-kind="blue-brush"]';
+    function watchBrush() {
+      if (plushTicks !== null || away || svg.getAttribute?.("display") === "none") return;
+      plushTicks = plushTime();
+      plushTimer = clock.setTimeout(plushTick, 1000 / 14);
+    }
+    function plushTick() {
+      plushTimer = null;
+      // Restoring closet membership can hide a room's own toy after it was bound.
+      if (away || svg.getAttribute?.("display") === "none") return;
+      const toys = scene.querySelectorAll(brushes);
+      if (!toys.length) {
+        const remaining = quietUntil - plushTicks;
+        plushTicks = null;
+        quietUntil = plushTime() + remaining;
+        brushed = 0;
+        return;
+      }
+      plushTimer = clock.setTimeout(plushTick, 1000 / 14);
+      if (scene.closest?.("[hidden]") || plushTicks++ < quietUntil) return;
+      // RunUpdate tests the count before adding one. While the brush stays, the first
+      // update after the quiet count plays again (Dogz RVA 0x14cc, Catz 0x14d8).
+      const [left, top, right, bottom] = drawRect();
+      for (const other of toys) {
+        const rect = shownRect(other);
+        if (rect && left < rect[2] && top < rect[3] && right > rect[0] && bottom > rect[1]) {
+          if (brushed < 14) brushed++;
+          else playPlush(5);
+          return;
+        }
+      }
+      brushed = 0;
+    }
+    toy.addEventListener("babyz-brush-present", watchBrush);
+    if (scene.querySelector(brushes)) watchBrush();
+  } else if (brush && svg.getAttribute?.("display") !== "none") {
+    // A brush taken from the medicine cabinet can arrive after the plush.
+    for (const other of scene.querySelectorAll('.movable-toy:not([display]) [data-toy-kind$="-plush"]')) {
+      other.dispatchEvent(new Event("babyz-brush-present"));
+    }
   }
   // The baby the room shows, with the draw rectangle entry playback gives it: the balls of its frame plus five pixels
   // about its translation (web/babyz/entry-playback.mjs). A room the baby is not in hides it.
@@ -2245,6 +2290,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // room's own toy stays hidden, as the model of the closet's copies, also after a reload
     // (babyz/rooms.md#the-closets).
     stacker?.remove();
+    if (plushTimer !== null) clock.clearTimeout(plushTimer);
     for (const {id} of pending.values()) clock.clearTimeout(id);
     pending.clear();
     clock.clearTimeout(turnTimer);
