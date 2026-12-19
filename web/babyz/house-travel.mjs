@@ -66,6 +66,17 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   let babyRoom = current;
   let barPointer = null, cameraPointer = null, housePointer = null, pending = null, timer = null;
 
+  // DownloadArea::RealExitArea stops the room's sounds before moving the baby (VA 0x689bb1).
+  // The navigation bar, toys, music and the baby's voice use other sound players.
+  const recordings = new Set();
+  doc.addEventListener("babyz-area-sound", ({detail: {audio, playing}}) => {
+    recordings.add(audio);
+    const forget = () => recordings.delete(audio);
+    audio.addEventListener("ended", forget, {once: true});
+    audio.addEventListener("pause", forget, {once: true});
+    playing.catch(forget);
+  });
+
   function handFree() {
     // The bar and the house act only for a free hand (AlpoSprite::s_UserGrab and s_UserStop empty,
     // VA 0x66f988-0x66f9b5 and 0x6555f7-0x655624).
@@ -156,6 +167,8 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     // the baby, and arriving moves it in with the player (Area::RealExitArea, Area::RealGoToArea, Area::MoveChrz,
     // VA 0x687e4a, 0x687a8a, 0x6885c8). A baby that may stay behind is neither reset nor moved, and stays where it is
     // (VA 0x687fdf-0x688068, 0x6886ed-0x688723).
+    for (const audio of recordings) audio.pause();
+    recordings.clear();
     const leaving = baby(current);
     let carried = false;
     if (babyRoom === current) {

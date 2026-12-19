@@ -102,7 +102,7 @@ class RoomToyTests(unittest.TestCase):
                 self.assertEqual(frames, ["RestingA", "GrabbedA", "DroppedA"])
                 # The ball is drawn on its own above the room's image and below the baby, and the image holds only the
                 # props.
-                self.assertEqual(sorted(drawn), ["PLAYROOM_STATIC_WINDOW", "PLAYROOM_WIND"])
+                self.assertEqual(drawn, ["PLAYROOM_STATIC_WINDOW"])
                 self.assertLess(html.index('<img style="inset:0;width:100%;height:100%"'), html.index('class="movable-toy"'))
                 self.assertLess(html.index('class="movable-toy"'), html.index('aria-label="Baby in the Playroom"'))
                 self.assertIn('<div class="scene" data-room="Playroom">', html)
@@ -165,7 +165,7 @@ class RoomToyTests(unittest.TestCase):
         self.assertEqual(frames, ["RestingA", "GrabbedA", "DroppedA"] * 2)
         # Both toys are drawn on their own in Host::FixZOrder's order, by the bottom of their rectangles (603 and 617),
         # above the room's image, which holds only the props, and below the baby. One copy of the module binds them.
-        self.assertEqual(sorted(drawn), ["PLAYROOM_STATIC_WINDOW", "PLAYROOM_WIND"])
+        self.assertEqual(drawn, ["PLAYROOM_STATIC_WINDOW"])
         self.assertLess(html.index('id="playroom-star-ball"'), html.index('id="playroom-firetruck"'))
         self.assertLess(html.index('id="playroom-firetruck"'), html.index('aria-label="Baby in the Playroom"'))
         self.assertEqual(html.count("export function bindMovableToys"), 1)
@@ -223,7 +223,7 @@ class RoomToyTests(unittest.TestCase):
                           shown["data-hold"]), ("-64", "-20", "-11", "40", "22", "-11,0"))
         # Host::FixZOrder draws by the bottom of each toy's rectangle: the clipped Rattle ends at 48 and the ball at
         # 465, so the Rattle comes first although the first fill creates it second. Neither is in the room's image.
-        self.assertEqual(sorted(drawn), ["PLAYROOM_STATIC_WINDOW", "PLAYROOM_WIND"])
+        self.assertEqual(drawn, ["PLAYROOM_STATIC_WINDOW"])
         self.assertLess(html.index('id="playroom-rattle"'), html.index('id="playroom-star-ball"'))
         self.assertLess(html.index('id="playroom-star-ball"'), html.index('aria-label="Baby in the Playroom"'))
         self.assertEqual(html.count("export function bindMovableToys"), 1)
@@ -284,7 +284,7 @@ class RoomToyTests(unittest.TestCase):
                                   *(f"Key{key}" for key in range(1, 8)), "RestingA", "GrabbedA", "DroppedA"])
         # Host::FixZOrder draws the piano before the ball by the bottoms of their rectangles, 519 and 603. Neither is in
         # the room's image.
-        self.assertEqual(sorted(drawn), ["PLAYROOM_STATIC_WINDOW", "PLAYROOM_WIND"])
+        self.assertEqual(drawn, ["PLAYROOM_STATIC_WINDOW"])
         self.assertLess(html.index('id="playroom-floor-piano"'), html.index('id="playroom-star-ball"'))
         self.assertLess(html.index('id="playroom-star-ball"'), html.index('aria-label="Baby in the Playroom"'))
         self.assertEqual(html.count("export function bindMovableToys"), 1)
@@ -342,7 +342,7 @@ class RoomToyTests(unittest.TestCase):
                                           "RestingA", "GrabbedA", "DroppedA"])
                 # Host::FixZOrder draws the drum before the ball by the bottoms of their rectangles, 410 and 465 in the
                 # smaller layout and 527 and 603 in the larger. Neither is in the room's image.
-                self.assertEqual(sorted(drawn), ["PLAYROOM_STATIC_WINDOW", "PLAYROOM_WIND"])
+                self.assertEqual(drawn, ["PLAYROOM_STATIC_WINDOW"])
                 self.assertLess(html.index('id="playroom-drum"'), html.index('id="playroom-star-ball"'))
                 self.assertLess(html.index('id="playroom-star-ball"'), html.index('aria-label="Baby in the Playroom"'))
                 self.assertEqual(html.count("export function bindMovableToys"), 1)
@@ -1123,7 +1123,9 @@ class RoomToyTests(unittest.TestCase):
                                            ("", (1, 0, 9, 10), 72, 4), ("DroppedA", (0, 0, 8, 10), 73, 6),
                                            ("RestingA", (0, 1, 8, 11), 74, 6)))}
         for kind, color in (("BFLY_O1", 40), ("BFLY_Y1", 50)):
-            flowers.update(filmstrip(kind, (("FlyA", (1, 2, 5, 6), color, 6), ("FlyB", (0, 1, 8, 4), color + 1, 6))))
+            flowers.update(filmstrip(kind, (("FlyA", (1, 2, 5, 6), color, 6), ("FlyB", (0, 1, 8, 4), color + 1, 6),
+                                            ("RestingA", (1, 2, 5, 6), color + 2, 6),
+                                            ("RestingB", (0, 1, 8, 4), color + 3, 6))))
         (self.toys / "Flowers.toy").write_bytes(resource_pe(flowers)[0])
         # The global list's wooden drops of slots 32 to 34 and wooden pickups of slots 45 to 47.
         rows = (["Sounds root path=."] + ["unused.wav"] * 32 + [f"wood{n}.wav" for n in (1, 2, 3)]
@@ -1303,7 +1305,7 @@ class RoomToyTests(unittest.TestCase):
         self.assertIs(self.pose_options["reach"], False)
         self.assertNotIn("playroom-toy-audio", html)
         self.assertNotIn("Press the ball", html)
-        self.assertEqual(sorted(drawn), ["PLAYROOM_STATIC_WINDOW", "PLAYROOM_WIND"])
+        self.assertEqual(drawn, ["PLAYROOM_STATIC_WINDOW"])
         (self.root / "Resource/Area/Back Yard.env").write_bytes(resource_pe({
             ("BMP", "BACKYARD"): bitmap(64, 48, [bytes(64)] * 48),
             ("SRF", "BACKYARD"): surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8,

@@ -277,6 +277,7 @@ class NurseryInventoryTests(unittest.TestCase):
             ("WAV", "A"): opened, ("WAV", "B"): closed,
         })[0])
         bank = window_audio(PeFile(self.module))
+        self.assertIs(bank["areaSound"], True)
         self.assertEqual(bank["open"], [0, 1, None, 0])
         self.assertEqual(bank["close"], [1, 0, 1])
         self.assertEqual([b64decode(uri.removeprefix("data:audio/wav;base64,")) for uri in bank["clips"]],
@@ -317,6 +318,7 @@ class NurseryInventoryTests(unittest.TestCase):
             ("WAV", "DIAPER"): clip, ("WAV", "SQUISH"): squish})[0])
         room = PeFile(self.module)
         bank = held_audio(self.root, room, room.resources[0].language)
+        self.assertNotIn("areaSound", bank)
         self.assertEqual(bank["diaper"], [0] * 14 + [None])
         self.assertEqual(bank["squish"], [1, None, 1, 0])
         self.assertEqual(b64decode(bank["clips"][1].split(",", 1)[1]), squish)

@@ -27,7 +27,7 @@ from tools.babyz.nursery_preview import (CRIB_FRONT, DOLLS, RESTING_3D_TOYS, STA
                                         first_fill_points, named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy,
                                         saved_frame_offset)
 from tools.babyz.page_modules import (LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map,
-                                      module_script)
+                                      inline_module, module_script)
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.petz.assets import sounds_flac
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -35,6 +35,13 @@ from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 def image_source(png: bytes) -> str:
     return "data:image/png;base64," + b64encode(png).decode("ascii")
+
+
+def frame_source(frame: dict, colors: list[str]) -> str:
+    w, h = frame["width"], frame["height"]
+    pixels = [None] * (w * h)
+    draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
+    return image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
 
 
 def saved_window_states(data: bytes) -> dict[str, bool]:
@@ -1100,12 +1107,19 @@ def sound_bank(list_module: PeFile, wave_module: PeFile, language: str, list_nam
                 clip_ids[name] = len(clips)
                 clips.append(pcm)
             groups[action].append(clip_ids.get(name))
+    # A room plays its own WAVs on its area sound player. The baby's movement slots also come from
+    # a SOUNDS_AREA list, but use the shared sound library and follow the baby to the next room.
+    if list_name.startswith("SOUNDS_AREA_") and wave_module is list_module:
+        groups["areaSound"] = True
     return {"clips": clip_sources(clips), **groups}
 
 
-def window_audio(room: PeFile) -> dict:
-    language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
-    return sound_bank(room, room, language, "SOUNDS_AREA_NURSERY_WINDOW", WINDOW_FOLEY_SLOTS)
+WINDOW_SCRIPT = Path(__file__).resolve().parents[2] / "web/babyz/window-state.mjs"
+
+
+def window_audio(room: PeFile, backdrop: str = "NURSERY") -> dict:
+    language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", backdrop))
+    return sound_bank(room, room, language, f"SOUNDS_AREA_{backdrop}_WINDOW", WINDOW_FOLEY_SLOTS)
 
 
 SOUND_LIBRARIES = ("BabyzSnd", "Babyz2Snd", "Babyz3Snd", "Babyz4Snd", "Babyz5Snd")
@@ -1154,7 +1168,11 @@ def play_foley(room: str) -> str:
   const clip = slots[index ?? ((Math.floor(Math.random() * 32768) >> 2) % slots.length)];
   if (clip === null) return;
   const audio = new Audio(bank.clips[clip]);
-  audio.play().catch(error => console.warn("{room} audio:", error));
+  const playing = audio.play();
+  if (bank.areaSound) document.dispatchEvent(new CustomEvent("babyz-area-sound", {{detail: {{audio, playing}}}}));
+  playing.catch(error => {{
+    if (error.name !== "AbortError" || !audio.paused) console.warn("{room} audio:", error);
+  }});
   return audio;
 }}"""
 
@@ -1205,6 +1223,7 @@ p {{ margin:.4em 0 1em }}
 .scene .toy-bubbles {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .nursery-prop {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
 .scene .fridge-contents, .scene .closet-contents, .scene .diaper-genie, .scene .mirror, .scene .butterflies, .scene .fireplace {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
+.scene .butterflies[data-butterfly-foreground] {{ z-index:998 }}
 .scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
 .scene .house-bar, .scene .house-nav {{ position:absolute; z-index:999 }}
 .scene .house-nav {{ overflow:hidden }}
@@ -1380,9 +1399,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
 
     def frame_image(frame, attributes=""):
         w, h = frame["width"], frame["height"]
-        pixels = [None] * (w * h)
-        draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
-        src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+        src = frame_source(frame, colors)
         return f'<img {attributes} style="{placement(frame["left"], frame["top"], w, h)}" src="{src}" alt="">'
 
     has_spin = False
@@ -1417,8 +1434,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         for frame in (initial, alternate):
             layers.append(frame_image(frame))
 
-    window_script = ((Path(__file__).resolve().parents[2] / "web/babyz/window-state.mjs").read_text(encoding="utf-8")
-                     if play_nursery else "")
+    window_script = inline_module(WINDOW_SCRIPT) if play_nursery else ""
     picture_controls = picture_script = ""
     has_picture = first_fill_toys and (toy_placements is None or "Red Picture Frame" in placements)
     # The Rattle is carried too, at its first-fill point or at its saved rectangle (babyz/toys.md#the-rattle).
@@ -1595,7 +1611,7 @@ nurseryToys.addEventListener("babyz-star-ball-pickup", () => playFoley(propSound
 const starSounds = JSON.parse(document.getElementById("star-ball-audio").textContent);
 nurseryToys.addEventListener("babyz-star-ball-drop", () => playFoley(starSounds, "drop", 0));
 nurseryToys.addEventListener("babyz-star-ball-contact", () => playFoley(starSounds, "drop", 0));
-for (const control of document.querySelectorAll(".scene input[type=checkbox]")) {
+for (const control of nurseryToys.querySelectorAll("input[type=checkbox]")) {
   control.addEventListener("change", () => {
     playFoley(sounds, control.checked ? "open" : "close");
   });
@@ -1621,7 +1637,7 @@ nurseryToys.addEventListener("babyz-rattle-shake", () => {
   if (nurseryRattleShake?.paused !== false) nurseryRattleShake = playFoley(rattleSounds, "pickup");
 });"""
     scripts = (f'<script type="module">{mobile_script}</script><script type="module">{picture_script}</script>'
-               f'<script type="module">{window_script}</script>')
+               + window_script)
     if bookshelf:
         scripts += closet_scripts(game_dir, language)
     if live_names:

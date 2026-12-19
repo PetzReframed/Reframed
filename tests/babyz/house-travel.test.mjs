@@ -110,7 +110,7 @@ function housePage(entries = [], {camera = false} = {}) {
   }
   return {
     storage, rooms, bar, barImages, house, images, buttons, navButton, controls, heading, storageLine, events, timers,
-    pointer, cameraButton,
+    doc, pointer, cameraButton,
     cameraState: () => cameraImages.find(image => !image.hidden)?.dataset.cameraState ?? "0",
     tick() {
       assert.equal(timers.length, 1);
@@ -212,6 +212,40 @@ test("the bar's camera button lights under the pointer and a press on it asks fo
   plain.cameraButton.fire("click", {detail: 0});
   assert.equal(plain.cameraState(), "0");
   assert.deepEqual(plain.types(), []);
+});
+
+test("changing rooms stops only the room recordings still playing, even if the baby stays behind", async () => {
+  const page = housePage();
+  const record = (playing = Promise.resolve()) => {
+    const audio = element();
+    audio.pauses = 0;
+    audio.pause = () => { audio.pauses++; };
+    page.doc.fire("babyz-area-sound", {detail: {audio, playing}});
+    return audio;
+  };
+  const move = (room, point) => {
+    page.pointer("pointerdown", page.bar, [40, 700], page.navButton);
+    page.pointer("pointerup", page.bar, [40, 700]);
+    page.pointer("pointerdown", page.house, point, page.buttons.get(room));
+    page.tick();
+    page.tick();
+  };
+  const refused = Promise.reject(new Error("Playback blocked"));
+  refused.catch(() => {});
+  const playing = record(), other = record(), ended = record(), paused = record(), blocked = record(refused);
+  ended.fire("ended");
+  paused.fire("pause");
+  await Promise.resolve();
+  move("Playroom", [155, 580]);
+  assert.equal(playing.pauses, 0);
+  const dispatch = page.doc.dispatchEvent;
+  page.doc.dispatchEvent = event => event.type === "babyz-baby-leave" ? false : dispatch(event);
+  move("Kitchen", [130, 620]);
+  assert.deepEqual(page.shown(), ["Kitchen"]);
+  assert.deepEqual([playing, other, ended, paused, blocked].map(audio => audio.pauses), [1, 1, 0, 0, 0]);
+  const door = record();
+  move("Playroom", [155, 580]);
+  assert.deepEqual([playing.pauses, door.pauses], [1, 1]);
 });
 
 test("a press on a room lights it pressed, plays the house's sound and moves the player two updates later", () => {

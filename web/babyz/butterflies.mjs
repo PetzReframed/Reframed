@@ -1,8 +1,7 @@
 // The butterflies that come to the Attic's window: DownloadArea::RunUpdate of Babyz.exe sends for them, and
 // Sprite_BFly_X1 of Flowers.toy is their class (babyz/toys.md#the-flowers-and-the-butterflies). The room's butterfly
-// layer holds, hidden, a model of each of the two kinds with its flying frames, and names the window's rectangle and
-// the points on its sill (tools/babyz/butterflies.py). The pages never open the window, so every rule below is the
-// one for a window that stays shut. The random walk, the wrapped angle and the smooth offset are the bubbles'
+// layer holds a model of each kind with its flying and resting frames and names the window's rectangle and
+// the points on its sill (tools/babyz/butterflies.py). The random walk, the wrapped angle and the smooth offset are the bubbles'
 // (web/babyz/bubbles.mjs). The copy of that module imported here also listens for Bubble Machines, and a page that
 // writes its own copy into itself has each machine blown by one of the two (bindBubbleMachines). Addresses below
 // 0x10000000 are Babyz.exe's VAs, and the others the module's.
@@ -60,18 +59,18 @@ export function flyButterflies(room, clock = globalThis) {
   const butterflies = [];
   let tick = 0, next = LOADED;
 
-  // Sprite_BFly_X1's constructor draws the kind and the updates the butterfly waits, 210 to 419
+  // Sprite_BFly_X1's constructor draws the kind, the life (1680 to 2519) and the wait (210 to 419)
   // (0x1000120e-0x10001254). InitToyResources loads the kind's filmstrip and asks for FlyA or FlyB
   // (0x10001464-0x100014a6). InitToyExtraCode takes a window of the room and one of its points (ChooseWindow,
   // 0x10002960), and puts the butterfly's draw point on the window's left or right edge at a height inside it
   // (0x100017ce-0x100018aa). That moves a draw rectangle of no size, as XSprite's constructor leaves it
-  // (VA 0x4f3640), because no frame has been shown yet. The page leaves out two draws whose results change nothing
-  // on it: the updates the butterfly lives, 1680 to 2519, and the window, of which the Attic has one.
+  // (VA 0x4f3640), because no frame has been shown yet. The Attic has just one window to choose from.
   function make() {
-    const variety = draw(2), wait = 210 + draw(210), view = room.butterfly(variety);
+    const variety = draw(2), life = 1680 + draw(840), wait = 210 + draw(210), view = room.butterfly(variety);
     const queue = [...view.groups[draw(2)]], point = draw(sill.length);
     const x = draw(2) ? windowRight : windowLeft, y = windowTop + draw(windowBottom - windowTop + 1);
-    return {view, rect: [x, y, x, y], frame: null, queue, rest: [0, 0], speed: 0, angle: 0, pull: 0, wait, point};
+    return {view, rect: [x, y, x, y], frame: null, queue, rest: [0, 0], speed: 0, angle: 0, pull: 0, wait, life,
+            point, aim: null, perch: null, resting: null, inside: false, leaving: false};
   }
 
   // Sprite_BFly_X1::Flutter (0x100026e0): the butterfly's own speed and angle take a step of 0.2 each way, and it moves
@@ -84,16 +83,85 @@ export function flyButterflies(room, clock = globalThis) {
     move(fly, butterflyWind.speed, butterflyWind.angle);
   }
 
-  // Sprite_BFly_X1::RunUpdate (0x100019b0) for a butterfly at a shut window. It never rests on the sill, which only an
-  // open window allows (0x100022d1-0x10002314), so it never takes off or comes in. The end of its life, which also
-  // comes one time in ten near its point (0x10002475-0x10002496), sends off only a resting butterfly
-  // (0x10001c7e-0x10001cfd), so it stays at the window
-  // (babyz/bugs/original/a-butterfly-at-a-shut-window-never-leaves.md). The page draws neither.
+  // TakeOff (0x10002860) cuts the resting group short and chooses another point if still at the window.
+  function takeOff(fly) {
+    fly.resting = null;
+    fly.perch = null;
+    fly.pull = 0;
+    fly.wait = 70 + draw(70);
+    fly.queue = [...fly.view.groups[draw(2)]];
+    if (fly.point !== null) fly.point = draw(sill.length);
+  }
+
+  // A butterfly indoors flutters without a pull between visits to stationary sprites (0x10001d70-0x10002037).
+  function roam(fly) {
+    if (fly.wait) {
+      fly.wait--;
+      flutter(fly);
+      return;
+    }
+    const perches = room.perches();
+    if (!perches.length) {
+      fly.wait = 70 + draw(70);
+      return;
+    }
+    fly.wait = 350 + draw(350);
+    fly.perch = perches[draw(perches.length)];
+  }
+
+  function approach(fly, [px, py]) {
+    const [x, y] = drawPoint(fly.rect);
+    const same = fly.aim?.[0] === px && fly.aim[1] === py;
+    fly.aim = [px, py];
+    const window = fly.point !== null, shut = window && !room.open();
+    if (fly.resting !== null) {
+      // Every fifth update a nearby hand or baby can startle it (0x100020fc, 0x100029d0).
+      if (!fly.wait || shut || !same || (!(tick % 5) && room.startled(x, y))) {
+        takeOff(fly);
+        return;
+      }
+      fly.wait--;
+      if (window && draw(100) < 4) {
+        // Coming inside gives it a fresh life and releases it from the window bounds (0x100021d4).
+        fly.point = null;
+        fly.inside = true;
+        fly.life = 1680 + draw(840);
+        takeOff(fly);
+      }
+      return;
+    }
+    if (!fly.wait) {
+      fly.wait = 70 + draw(70);
+      fly.perch = null;
+      fly.pull = 0;
+      return;
+    }
+    fly.wait--;
+    const near = same && Math.hypot(px - x, py - y) <= 15;
+    if (near && !shut) {
+      // Keep the flight frames already queued. A landing on the sill places the frame's bottom there
+      // (0x1000224c-0x100023e0). A landing on a toy keeps the current position.
+      fly.wait = 140 + draw(140);
+      fly.resting = draw(2);
+      if (window) setDrawPoint(fly, [px, py - Math.trunc((fly.rect[3] - fly.rect[1]) / 2)]);
+      fly.view.foreground();
+      return;
+    }
+    flutter(fly);
+    if (fly.pull < STRONGEST) fly.pull += PULL;
+    const [fx, fy] = drawPoint(fly.rect);
+    move(fly, fly.pull, Math.atan2(py - fy, px - fx));
+    if (near && draw(100) < 10) fly.life = 0;
+  }
+
+  // Sprite_BFly_X1::RunUpdate (0x100019b0).
   function update(fly) {
-    // The window keeps the butterfly's draw rectangle inside its own (0x10001a16-0x10001ae7).
-    const [left, top, right, bottom] = fly.rect, [x, y] = drawPoint(fly.rect);
-    setDrawPoint(fly, [x + Math.max(windowLeft - left, 0) + Math.min(windowRight - right, 0),
-                       y + Math.max(windowTop - top, 0) + Math.min(windowBottom - bottom, 0)]);
+    if (!fly.inside) {
+      // The window keeps the butterfly's draw rectangle inside its own (0x10001a16-0x10001ae7).
+      const [left, top, right, bottom] = fly.rect, [x, y] = drawPoint(fly.rect);
+      setDrawPoint(fly, [x + Math.max(windowLeft - left, 0) + Math.min(windowRight - right, 0),
+                         y + Math.max(windowTop - top, 0) + Math.min(windowBottom - bottom, 0)]);
+    }
     // The wind takes a step of 0.1 each way (0x10001b1c-0x10001c6a).
     if (butterflyWind.tick !== tick) {
       const speed = wander(butterflyWind.speed, 0.1, draw), angle = wander(butterflyWind.angle, 0.1, draw);
@@ -101,22 +169,37 @@ export function flyButterflies(room, clock = globalThis) {
       butterflyWind.angle = wrapAngle(angle);
       butterflyWind.tick = tick;
     }
-    if (fly.wait > 0) {
-      // While it waits it flutters, and is pulled ever harder toward its point (0x1000224c-0x10002475).
-      fly.wait--;
+    if (fly.leaving) {
+      // The next flight ends on either side of the window (0x10002561-0x100025ff).
+      if (fly.rect[0] <= windowLeft || fly.rect[2] >= windowRight) {
+        fly.view.remove();
+        return false;
+      }
       flutter(fly);
-      if (fly.pull < STRONGEST) fly.pull += PULL;
-      const [px, py] = sill[fly.point], [fx, fy] = drawPoint(fly.rect);
-      move(fly, fly.pull, Math.atan2(py - fy, px - fx));
     } else {
-      // Its wait spent, it keeps still for this update, waits 70 to 139 updates again and loses its pull
-      // (0x100024a2-0x100024ef).
-      fly.wait = 70 + draw(70);
-      fly.pull = 0;
+      if (fly.life) fly.life--;
+      // An expired butterfly heads for the window but only a resting one leaves (0x10001c7e-0x10001cfd).
+      // At a shut window it can therefore stay forever (babyz/bugs/original/a-butterfly-at-a-shut-window-never-leaves.md).
+      if (!fly.life) {
+        if (fly.point === null) fly.point = draw(sill.length);
+        if (fly.resting !== null) {
+          fly.inside = false;
+          fly.leaving = true;
+          takeOff(fly);
+        }
+      }
+      const target = fly.point === null ? fly.perch?.() : sill[fly.point];
+      if (target) approach(fly, target);
+      else if (fly.perch) takeOff(fly);
+      else roam(fly);
     }
-    // Whenever it has no frame to come it asks for FlyA or FlyB (0x100025ff-0x1000268f).
-    if (!fly.queue.length) fly.queue = [...fly.view.groups[draw(2)]];
+    // Once the queue empties, repeat the chosen resting group or draw a new flying group (0x100025ff-0x1000268f).
+    if (!fly.queue.length) {
+      const group = fly.resting === null ? fly.view.groups[draw(2)] : fly.view.resting[fly.resting];
+      fly.queue = [...group];
+    }
     show(fly, fly.queue.shift());
+    return true;
   }
 
   // Each look chooses the next, 30 to 200 times 14 updates later (rand2, VA 0x4f9165). Then, five times in a hundred,
@@ -137,7 +220,10 @@ export function flyButterflies(room, clock = globalThis) {
     // the room the player is in (Oberon::Run, VA 0x5f3287). The count of updates goes on, as the game's does, so a look
     // that came due meanwhile comes at the first 14th update after the player comes back.
     if (room.hidden()) return;
-    for (const fly of butterflies) update(fly);
+    for (let index = 0; index < butterflies.length;) {
+      if (update(butterflies[index])) index++;
+      else butterflies.splice(index, 1);
+    }
     look();
   }
   clock.setTimeout(step, 30);
@@ -145,8 +231,8 @@ export function flyButterflies(room, clock = globalThis) {
 }
 
 // A butterfly of the page: a copy of its kind's model in the room's butterfly layer, shown from its first update,
-// whose frames are its FlyA and FlyB pictures, each at its frame's rectangle.
-function layerButterfly(layer, variety) {
+// first behind the glass, then above the props when it lands on the sill and takes off (0x10002320, 0x1000286c).
+function layerButterfly(layer, foreground, variety) {
   const node = layer.querySelector(`[data-butterfly-variety="${variety}"]`).cloneNode(true);
   node.removeAttribute("data-butterfly-variety");
   node.setAttribute("data-butterfly", "");
@@ -159,6 +245,9 @@ function layerButterfly(layer, variety) {
   let shown = null;
   return {
     groups: [frames("FlyA"), frames("FlyB")],
+    resting: [frames("RestingA"), frames("RestingB")],
+    foreground() { foreground.append(node); },
+    remove() { node.remove(); },
     draw(frame, [x, y]) {
       node.removeAttribute("display");
       shown?.image.setAttribute("display", "none");
@@ -172,12 +261,50 @@ function layerButterfly(layer, variety) {
 // The room of a butterfly layer, whose drawing is as wide as the room.
 function layerRoom(layer, clock) {
   const numbers = text => text.split(",").map(Number);
+  const scene = layer.closest(".scene"), window = scene.querySelector("[data-nursery-window]");
+  const foreground = scene.querySelector("[data-butterfly-foreground]");
+  const width = layer.ownerSVGElement.viewBox.baseVal.width;
+  let hand = null;
+  scene.addEventListener("pointermove", event => {
+    const box = scene.getBoundingClientRect(), scale = width / box.width;
+    hand = [Math.round((event.clientX - box.left) * scale), Math.round((event.clientY - box.top) * scale)];
+  });
+  for (const event of ["pointerleave", "pointercancel"]) scene.addEventListener(event, () => { hand = null; });
+
+  // A butterfly aims halfway across and a quarter down the target (0x1000209e-0x100020ee).
+  function perch(toy) {
+    if (!toy.isConnected || toy.closest('[display="none"]') || toy.dataset.held || scene.dataset.heldToy === toy.id ||
+        Number(toy.dataset.fall)) return null;
+    const box = scene.getBoundingClientRect(), scale = width / box.width, rect = toy.getBoundingClientRect();
+    return [Math.round((rect.left - box.left) * scale) + Math.trunc(rect.width * scale / 2),
+            Math.round((rect.top - box.top) * scale) + Math.trunc(rect.height * scale / 4)];
+  }
+
   return {
-    width: layer.ownerSVGElement.viewBox.baseVal.width,
+    width,
+    open: () => window.checked,
+    startled(x, y) {
+      const near = ([px, py], radius) => Math.round(Math.hypot(px - x, py - y)) < radius;
+      if (hand && near(hand, 50)) return true;
+      const baby = {};
+      scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: baby}));
+      return baby.rect && near(drawPoint(baby.rect), 200);
+    },
+    perches() {
+      const choices = [];
+      for (const toy of scene.querySelectorAll(".movable-toy > [data-toy-kind]")) {
+        if (!perch(toy)) continue;
+        const target = () => perch(toy);
+        choices.push(target);
+        // A toy of type 8 or 52 and flavor 12 gets two more entries (0x10001ea4-0x10001f82).
+        if (toy.dataset.toyKind === "flowers") choices.push(target, target);
+      }
+      return choices;
+    },
     window: numbers(layer.getAttribute("data-window")),
     sill: layer.getAttribute("data-sill").split(" ").map(numbers),
     hidden: () => Boolean(layer.closest("[hidden]")),
-    butterfly: variety => layerButterfly(layer, variety),
+    butterfly: variety => layerButterfly(layer, foreground, variety),
     draw: range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range,
   };
 }

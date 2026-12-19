@@ -22,10 +22,11 @@ from tools.babyz.fireplace import FIRE, fireplace_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
 from tools.babyz.mirror import mirror_view
-from tools.babyz.nursery_browser import (BLOCKS, SEEDS, HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
-                                         play_foley, room_page, room_toys, saved_baby_identity, saved_baby_portrait,
-                                         saved_body_and_portraits, script_sounds, storage_panel)
-from tools.babyz.page_modules import BUTTERFLY_MODULE, ROOM_MODULES
+from tools.babyz.nursery_browser import (BLOCKS, SEEDS, WINDOW_SCRIPT, HouseRoom, RoomParts, frame_source, held_audio,
+                                         image_source, matching_saved_appearance, play_foley, room_page, room_toys,
+                                         saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
+                                         script_sounds, storage_panel, window_audio)
+from tools.babyz.page_modules import BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view, holds_frames
 from tools.babyz.record_player import needleless_player, records_view
 from tools.babyz.room_preview import MIRRORS, ROOMS, first_fill_points, room_layers, room_module
@@ -53,7 +54,8 @@ CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or do
 # (babyz/toys.md#the-bubble-machine).
 BUBBLE_INSTRUCTIONS = " The bubble machine blows bubbles. Move the pointer over a bubble to pop it."
 # Once in a while a butterfly comes to the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies).
-BUTTERFLY_INSTRUCTIONS = " Once in a while a butterfly comes to the window and flutters outside it."
+BUTTERFLY_INSTRUCTIONS = (" Once in a while a butterfly comes to the window and flutters outside it."
+                          " Open the window to let it land on the sill. It may even fly inside.")
 # The Back Yard plays birds and its other outdoor recordings now and then (babyz/rooms.md#the-outdoor-recordings).
 YARD_INSTRUCTIONS = (" Now and then you hear birds and other sounds around the yard, such as a dog barking far "
                      "away or a lawnmower. They start after your first press on the page.")
@@ -216,6 +218,22 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # The butterflies fly outside the window, behind the room's props (babyz/toys.md#the-flowers-and-the-butterflies).
     butterfly_layer, butterfly_script = butterfly_view(game_dir, room, colors, width, height)
     record_scripts += butterfly_script
+    # Sprite_Window draws both frames at the open frame's top-left (VA 0x67820a). The Playroom's static window
+    # stays in the room's picture. The house already runs the window script once, with the Nursery.
+    window = next((layer for layer in layers if "window" in layer), None)
+    window_layer = ""
+    if window:
+        closed, opened = window["window"]
+        x, y, w, h = (opened[key] for key in ("left", "top", "width", "height"))
+        hit = f"left:{100 * x / width}%;top:{100 * y / height}%;width:{100 * w / width}%;height:{100 * h / height}%"
+        audio = f"{backdrop_name}-window-audio"
+        toy_data += f'<script type="application/json" id="{audio}">{json.dumps(window_audio(module, backdrop_name))}</script>'
+        window_layer = (f'<input type="checkbox" aria-label="{room} window" data-nursery-window="{window["name"]}" '
+                        f'data-window-audio="{audio}" style="{hit}">'
+                        + "".join(f'<img style="{hit}" src="{frame_source(frame, colors)}" alt="">'
+                                  for frame in (closed, opened)))
+        if house is None:
+            record_scripts += inline_module(WINDOW_SCRIPT)
     # The fire burns and goes out at its switch, so it leaves the room's image and draws above it with the switch.
     # No other prop of the room reaches either (babyz/rooms.md#the-fireplace).
     fire_layer = ""
@@ -228,7 +246,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # The other props and toys do not move, so they share one image above the backdrop.
     layers = [layer for layer in layers
               if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)
-              and layer["name"] not in doors and layer["name"] != FIRE]
+              and layer["name"] not in doors and layer["name"] != FIRE and layer is not window]
     if pose_view is None:
         pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                     saved_appearance=saved_appearance, reach=bool(carried or models),
@@ -249,6 +267,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="{room}">',
         *([butterfly_layer] if butterfly_layer else []),
+        *([window_layer] if window_layer else []),
         f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([mirror_layer] if mirror_layer else []),
         *([tub_front] if tub_front else []),
         *([genie_layer] if genie_layer else []),
@@ -319,6 +338,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     clock = "Cuckoo Clock" in {*dict(carried), *models}
     if clock:
         instructions += CLOCK_INSTRUCTIONS + (WALL_INSTRUCTIONS if room in WALLS else NO_WALL_INSTRUCTIONS)
+    if window:
+        instructions += " Press the window to open or close it."
     if butterfly_layer:
         instructions += BUTTERFLY_INSTRUCTIONS
     if yard_scripts:

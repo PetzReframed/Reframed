@@ -192,6 +192,9 @@ def room_layers(game_dir: Path, room: str, module: PeFile, colors: list[str], wi
         # DrawFilmstripImage puts a frame's top-left at the top-left of the rectangle it is given
         # (VA 0x4abd77-0x4abdbd).
         layer = frame_layer(prop.filmstrip, frame, bounds["left"] - frame["left"], bounds["top"] - frame["top"])
+        if prop.frame == "Window_State0":
+            # The playable page swaps the two frames at this same position.
+            layer["window"] = frame, bounds
         if prop.filmstrip in MIRRORS:
             # The mirror reflects what is drawn before it. Nothing drawn after it reaches its strip in a first visit,
             # so this is the copy Oberon::Run takes once the whole room is drawn.

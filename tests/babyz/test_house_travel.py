@@ -239,6 +239,7 @@ class HousePageTests(unittest.TestCase):
         self.assertNotIn('document.addEventListener("babyz-star-ball', html)
         self.assertIn('document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));',
                       html)
+        self.assertIn('if (bank.areaSound) document.dispatchEvent(new CustomEvent("babyz-area-sound",', html)
         # The baby's voice plays from the pose view's own listener (tools/babyz/pose_preview.py), which this test's
         # pose view leaves out, and the page adds none.
         self.assertNotIn("babyz-baby-voice", html)

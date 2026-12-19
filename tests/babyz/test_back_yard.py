@@ -66,6 +66,7 @@ class BackYardTests(unittest.TestCase):
                                       scripts)[1])
         # The 13 and the 5 birds, the six barks, the frogs, the insects, the wind, the chainsaw, the hammering, the
         # lawnmower, the plane and the sprinkler by slot of the list: clip k is the recording of slot 259 + k.
+        self.assertIs(sounds.pop("areaSound"), True)
         self.assertEqual({key: value for key, value in sounds.items() if key != "clips"},
                          {"birds": list(range(13)), "other-birds": list(range(13, 18)), "barks": list(range(18, 24)),
                           "frogs": [24], "insects": [25, 26], "wind": [27, 28], "chainsaw": [29],

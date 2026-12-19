@@ -720,6 +720,14 @@ class InstalledRoomSceneTests(unittest.TestCase):
                     surface = room_module(GAME, room).get("SRF", ROOMS[room].backdrop)
                     self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1],
                                      ",".join(map(str, decode_surface_map(surface)["horizon"])))
+                    # The three movable windows keep the four open and three close slots from their own rooms.
+                    window = re.search(r'data-window-audio="([^"]+)"', html)
+                    self.assertEqual(bool(window), room in ("Attic", "Family Room", "Playroom"))
+                    if window:
+                        self.assertEqual(window[1], f"{ROOMS[room].backdrop}-window-audio")
+                        bank = json.loads(re.search(f'id="{window[1]}">(.*?)</script>', html)[1])
+                        self.assertEqual((bank["open"], bank["close"]), ([0] * 4, [1] * 3))
+                        self.assertTrue(all((site / clip).is_file() for clip in bank["clips"]))
                     # Only the Back Yard plays its outdoor recordings, each slot a recording of its own and a file of
                     # the site (babyz/rooms.md#the-outdoor-recordings).
                     yard = re.search(r'id="back-yard-audio">(.*?)</script>', html)
@@ -864,7 +872,7 @@ class InstalledRoomSceneTests(unittest.TestCase):
                     found = re.findall(r'<image data-butterfly-frame="(\w+)" display="none" x="(-?\d+)" y="(-?\d+)" '
                                        r'width="(\d+)" height="(\d+)"', images)
                     self.assertEqual([(group, *map(int, numbers)) for group, *numbers in found], expected, name)
-                    self.assertEqual(len(found), 40)
+                    self.assertEqual(len(found), 80)
                 self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
                 self.assertIn(BUTTERFLY_INSTRUCTIONS.strip(), html)
 
