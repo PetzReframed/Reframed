@@ -105,7 +105,8 @@ TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it ther
 # The tub (babyz/clothing.md#the-bath-on-the-pages).
 BATH_INSTRUCTIONS = (" Release the baby above the bathtub to give it a bath. The bath takes its clothes off, and when "
                      "you lift it out it wears a suit of soap bubbles. Now and then a bubble floats off the suit. "
-                     "Move the pointer over a bubble to pop it.")
+                     "Move the pointer over a bubble to pop it. Gently release a Rubber Ducky in the water to float "
+                     "it on either side of the tub.")
 GENIE_INSTRUCTIONS = (" Keep pressing after the diaper comes off to carry it. Carry a dirty diaper over the diaper pail to "
                       "open it, and release it slowly there to throw it away. Press the pail to open or close it.")
 # The Watering Can pours while the hand holds it over the baby or a toy (babyz/toys.md#the-watering-can).

@@ -143,6 +143,23 @@ test("a frame hangs behind toys and comes to the front in the hand", () => {
   assert.deepEqual(order(scene), ["toy", "frame"]);
 });
 
+test("the tub draws its front over floating toys and the hand lifts a toy above the water", () => {
+  const tub = drawing("front", {kind: "nursery-prop"}), duck = drawing("duck"), other = drawing("other", {at: [50, 0]});
+  const {scene} = room([tub, duck, other, drawing("rag", {at: [10, 20]})]);
+  scene.querySelector = selector => selector === "#bathtub-front" ? {ownerSVGElement: tub} : null;
+  duck.firstElementChild.dataset.tubSlot = "0";
+  other.firstElementChild.dataset.tubSlot = "1";
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["duck", "other", "front", "rag"]);
+  delete duck.firstElementChild.dataset.tubSlot;
+  scene.dataset.heldToy = "duck";
+  update();
+  assert.deepEqual(order(scene), ["other", "front", "rag", "duck"]);
+  delete other.firstElementChild.dataset.tubSlot;
+  update();
+  assert.deepEqual(order(scene), ["other", "rag", "duck"]);
+});
+
 test("a hidden toy, a closet and a baby that the crib or the chair holds have no level", () => {
   const toy = drawing("toy"), closet = drawing("closet", {kind: "closet-contents"});
   const {scene} = room([closet, toy, drawing("baby", {kind: "entry-centers"})], {rect: [0, 0, 50, 100], offset: 50});

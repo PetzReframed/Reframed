@@ -5830,9 +5830,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else push(groups[script]);
   }
   function completedInBath(scrubbed) {
-    // At a completed action a scrubbed baby looks at the player. Any other looks at each toy that floats in the tub at
-    // a 10 percent chance, which the pages do not have, and otherwise, at a 50 percent chance, at the player at 70
-    // percent and else at a random point (VA 0x5c9663-0x5c9b5c). It wants out once its wait has passed, counted at 14
+    // At a completed action test each occupied slot from left to right. The first look that passes
+    // suppresses both the next slot and the ordinary glance (VA 0x5c9663-0x5c9b5c).
+    // The baby wants out once its wait has passed, counted at 14
     // updates a second, or within 30 seconds of its last crying (VA 0x5c9b5f-0x5c9bb2). A scrubbed baby then takes
     // metascript 501 as its action, and one that plays 501 unscrubbed takes 500 again (VA 0x5c9bb9-0x5c9c0e). Then
     // its action becomes metascript 629 at a 75 percent chance,
@@ -5840,9 +5840,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // turns the talking on again (VA 0x5c9c13-0x5c9cd9). Its emotion changes as on the changing table, and a baby that
     // does not cry and gets one asks for a sound of type PickFrom3(11, 5, 18) (VA 0x5c9cd9-0x5c9ff1, clothesSound).
     if (scrubbed) look("user");
-    else if (percentChance(50)) {
-      if (percentChance(70)) look("user");
-      else lookAtRandomPoint();
+    else {
+      const toy = [0, 1].map(slot => scene.querySelector(`[data-tub-slot="${slot}"]`))
+        .find(candidate => candidate && percentChance(10));
+      if (toy) lookAt(toy);
+      else if (percentChance(baby.follows?.dataset?.tubSlot !== undefined ? 90 : 50)) {
+        if (percentChance(70)) look("user");
+        else lookAtRandomPoint();
+      }
     }
     if (!seat.wantsOut && (seat.count > seat.wait * 14 ||
                            (seat.lastCry > 0 && Math.trunc((seat.ticks - seat.lastCry) / 14) < 30))) {
@@ -6313,7 +6318,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return [box.x, box.y, box.x + box.width, box.y + box.height];
   };
   // The movable toys shown in the baby's room, which the page takes for GetAllToys (lookAround).
-  const shownToys = () => Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? []);
+  const shownToys = () => Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? [])
+    .filter(toy => toy.dataset?.tubSlot === undefined);
   function toyThere(toy) {
     // The Kitchen draws its bottles separately from the toys the baby can play with. Plan 37 walks to the
     // one in the hand, including a fresh copy from the refrigerator or the food closet.

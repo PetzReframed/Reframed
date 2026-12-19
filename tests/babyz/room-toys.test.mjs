@@ -201,6 +201,116 @@ test("the Clothes Closet's Rubber Ducky hangs from (300, 300) and keeps the fric
   assert.equal(reopened.transform, "translate(100 100)");
 });
 
+// The tub's two places are (105,80) and (213,80). Give the Ducky its actual odd width and its
+// different grabbed and resting origins, so the draw point and the pointer cannot be confused.
+function bathRoom(records = new Map(), random = () => 0) {
+  const toys = [], time = clockWith(keptIn(records), random);
+  const scene = ballToy("fixture", {}).closest();
+  scene.dataset.bathtubRect = "40,50,278,160";
+  scene.closest = () => scene.hidden ? scene : null;
+  const query = scene.querySelector;
+  scene.querySelector = selector => toys.find(t => t.dataset.tubSlot !== undefined &&
+    selector === `[data-tub-slot="${t.dataset.tubSlot}"]`) ?? query(selector);
+  function add(id, toyKind = "ducky", toySize = "35") {
+    const toy = ballToy(id, {toyKind, toySize, room: "Clothes Closet"});
+    toy.closest = () => scene;
+    toy.ownerSVGElement.viewBox.baseVal.width = 320;
+    toy.querySelectorAll = selector => [{
+      getAttribute: key => ({x: 269, y: selector.includes("Resting") ? 293 : 284, width: 45, height: 44})[key],
+      setAttribute() {}, removeAttribute() {},
+    }];
+    toys.push(toy);
+    bindNurseryToy(toy, time.clock);
+    return toy;
+  }
+  function drop(toy, x, y, speed = 0) {
+    const hand = {...HAND, clientX: x + 9, clientY: y - 6};
+    toy.pointerdown({...hand, clientX: hand.clientX - speed});
+    toy.pointerup(hand);
+  }
+  return {...time, add, drop, scene};
+}
+
+test("a Ducky floats at the waterline through a frame change, a room visit, a cancelled lift and a reload", () => {
+  const records = new Map(), bath = bathRoom(records);
+  const duck = bath.add("ducky");
+  bath.drop(duck, 40, 40); // Inclusive left and top edges of GetDropTest.
+  assert.equal(duck.dataset.tubSlot, "0");
+  assert.equal(duck.transform, "translate(-186 -226)");
+  bath.advance();
+  assert.equal(duck.transform, "translate(-186 -235)");
+  bath.advance();
+  assert.equal(duck.transform, "translate(-186 -236)");
+  bath.scene.hidden = true;
+  for (let i = 0; i < 10; i++) bath.advance();
+  assert.equal(duck.transform, "translate(-186 -236)");
+  bath.scene.hidden = false;
+  duck.pointerdown(HAND);
+  assert.equal(duck.dataset.tubSlot, undefined);
+  assert.equal(bath.pending(), 0);
+  duck.pointercancel(HAND);
+  assert.equal(duck.dataset.tubSlot, "0");
+  for (let i = 0; i < 8; i++) bath.advance();
+  assert.equal(duck.transform, "translate(-186 -239)");
+  // At four pixels the next 5 percent draw succeeds. After two inward steps the visible offset is three.
+  for (let i = 0; i < 3; i++) bath.advance();
+  assert.equal(duck.transform, "translate(-186 -238)");
+  bath.pagehide();
+  const key = "babyz:Clothes Closet:toy:ducky";
+  assert.deepEqual(JSON.parse(records.get(key)), {rect: [83, 58, 128, 102], tub: 0, friction: 28, elasticity: 15});
+  const again = bathRoom(records, () => 200 / 32768);
+  const back = again.add("ducky");
+  assert.equal(back.dataset.tubSlot, "0");
+  again.advance();
+  again.advance();
+  assert.equal(back.transform, "translate(-186 -234)");
+  again.drop(back, 100, 180);
+  assert.equal(back.dataset.tubSlot, undefined);
+  again.pagehide();
+  assert.equal(JSON.parse(records.get(key)).tub, undefined);
+});
+
+test("the tub chooses the nearer free place only, with ties on the right, and a lifted toy frees its place", () => {
+  const {add, drop} = bathRoom();
+  const right = add("ducky"), other = add("ducky-closet-1");
+  drop(right, 159, 80);
+  assert.equal(right.dataset.tubSlot, "1");
+  assert.equal(right.transform, "translate(-78 -226)");
+  drop(other, 220, 80);
+  assert.equal(other.dataset.tubSlot, undefined);
+  drop(other, 158, 80);
+  assert.equal(other.dataset.tubSlot, "0");
+  drop(right, 200, 160);
+  drop(other, 200, 80);
+  assert.equal(right.dataset.tubSlot, undefined);
+  assert.equal(other.dataset.tubSlot, "1");
+});
+
+test("a throw, a release outside the tub, a large toy or one without both flags falls normally", () => {
+  for (const [kind, size, x, y, speed] of [
+    ["ducky", "35", 100, 80, 30], ["ducky", "35", 100, 130], ["ducky", "35", 278, 80],
+    ["ducky", "100", 105, 80], ["sponge", "35", 105, 80],
+  ]) {
+    const {add, drop, advance} = bathRoom();
+    const toy = add("toy", kind, size);
+    drop(toy, x, y, speed);
+    assert.equal(toy.dataset.tubSlot, undefined);
+    advance();
+    assert.equal(toy.dataset.tubSlot, undefined);
+  }
+});
+
+test("a duplicated, invalid or unmarked bath place leaves the stored toy at its ordinary position", () => {
+  const ids = ["first", "second", "invalid", "old"];
+  const records = new Map(ids.map((id, i) => ["babyz:Clothes Closet:toy:" + id,
+    JSON.stringify({rect: [50, 150, 95, 194], tub: [0, 0, 2, undefined][i]})]));
+  const {add, pending} = bathRoom(records);
+  const toys = ids.map(id => add(id));
+  assert.deepEqual(toys.map(toy => toy.dataset.tubSlot), ["0", undefined, undefined, undefined]);
+  assert.equal(pending(), 1);
+  assert.ok(toys.slice(1).every(toy => toy.transform === "translate(-219 -143)"));
+});
+
 test("the Kitchen's Sponge from the food closet hangs from (300, 300) and keeps the friction and bounce it draws", () => {
   const records = new Map(), sounds = [];
   // (rand() >> 2) gives 8183: 3 of 5 and 10 of 11, the Sponge's highest bounce.

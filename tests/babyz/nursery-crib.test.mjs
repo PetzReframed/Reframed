@@ -186,7 +186,7 @@ const TUB_RECT = "381,545,619,655", DRIP = 3;
 // out of the tub blow.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
-                  bubbles, brain6, slide = false, couch = false, pillow = null, biorhythms = false} = {}) {
+                  bubbles, brain6, slide = false, couch = false, pillow = null, biorhythms = false, floating = []} = {}) {
   const handlers = {}, listeners = {}, children = [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
@@ -198,7 +198,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     querySelectorAll: selector => pillow && selector === ".movable-toy:not([display]) [data-toy-kind]" ? [pillow] : [],
     setPointerCapture() {},
     querySelector: selector => !closet && selector === "img[data-crib-front]" ? front
-      : selector === ".toy-bubbles [data-bubble-layer]" ? bubbles ?? null : null,
+      : selector === ".toy-bubbles [data-bubble-layer]" ? bubbles ?? null
+      : floating.find(toy => selector === `[data-tub-slot="${toy.dataset.tubSlot}"]`) ?? null,
     insertBefore(node, before) { remove(node); children.splice(children.indexOf(before), 0, node); },
     append(node) { remove(node); children.push(node); },
   };
@@ -1790,6 +1791,26 @@ test("a baby let go above the tub glides into it during action 435, and the tub 
   assert.equal(baby.transform(), "translate(500 605)");
   assert.deepEqual(baby.front(), [["#bathtub-front", null]]);
   assert.deepEqual(baby.words, []);
+});
+
+test("a baby looking at a floating toy tries the left slot first and follows the water", () => {
+  for (const [choice, slot] of [[[36], 0], [[40, 36], 1], [[40, 40, 320], null]]) {
+    const floating = [0, 1].map(tubSlot => ({
+      dataset: {tubSlot: String(tubSlot), drawRect: "-5,-5,5,5"},
+      getAttribute: () => `translate(${446 + tubSlot * 108} 575)`,
+    }));
+    const words = [0, 200, 20, 0, 0, 8, 0, ...choice, 320, 4];
+    const baby = putInTub(nursery({words, bath: true, floating}));
+    baby.ticks(21);
+    baby.looks();
+    assert.equal(baby.tick(), "bath-535-1-0");
+    assert.equal(baby.state.follows, floating[slot] ?? null);
+    if (slot !== null) {
+      floating[slot].getAttribute = () => "translate(500 579)";
+      assert.deepEqual(baby.looks().filter(([kind]) => kind === "follow"), [["follow", [500, 579]]]);
+    }
+    assert.deepEqual(words, []);
+  }
 });
 
 test("a drip that falls as the hand lifts the baby out of the tub ends at the lift", () => {

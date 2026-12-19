@@ -75,13 +75,16 @@ export function bindDrawOrder(doc, clock = globalThis) {
     // while the crib or the high chair holds the baby, which is then drawn where the document has it, below the toys.
     const baby = {};
     scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: baby}));
-    const sprites = new Map(), views = Array.from(scene.querySelectorAll(":scope > svg"));
+    const sprites = new Map(), floating = [], views = Array.from(scene.querySelectorAll(":scope > svg"));
     for (const view of views) {
       const toy = view.firstElementChild;
       let sprite = null;
       if (view.matches(".entry-centers")) sprite = baby.rect && babySprite(view, baby);
       else if (view.matches(".movable-toy, .nursery-prop") && toy?.id && toy !== baby.holds &&
-               [view, toy].every(node => node.getAttribute("display") !== "none")) sprite = toySprite(view, toy);
+               [view, toy].every(node => node.getAttribute("display") !== "none")) {
+        if (toy.dataset.tubSlot !== undefined) floating.push(view);
+        else sprite = toySprite(view, toy);
+      }
       if (sprite) sprites.set(view, sprite);
     }
     // A sprite that joins the room comes last (Host::AddAlpo, VA 0x5e669c).
@@ -91,6 +94,8 @@ export function bindDrawOrder(doc, clock = globalThis) {
     // A toy in the baby's hands is drawn with the baby, and the bubbles, whose offset is 20,000, lie over the toys.
     const drawn = order.flatMap(view => view.matches(".entry-centers") && baby.holds
       ? [view, baby.holds.ownerSVGElement] : [view]);
+    // Sprite_BathTub_X1::Draw draws its guests before the tub's front (BathTub RVA 0x2f44–0x2fb0).
+    if (floating.length) drawn.unshift(...floating, scene.querySelector("#bathtub-front").ownerSVGElement);
     drawn.push(...views.filter(view => view.matches(".toy-bubbles")));
     let changed = false;
     for (const view of views) {

@@ -747,6 +747,19 @@ export function bindToyMotion(doc, clock = globalThis) {
   });
 }
 
+// Sprite_BathTub_X1::SloshToyUpAndDown (BathTub RVA 0x2da0). A toy slows as it approaches
+// either crest. From four pixels out, each update has a 5 percent chance to send it back.
+function sloshToy(float, draw) {
+  const {offset, up} = float, distance = Math.abs(offset);
+  const outward = up ? offset >= 0 : offset <= 0;
+  if (outward && distance >= 4) {
+    if (draw(100) < 5) float.up = !up;
+    return;
+  }
+  const step = distance < 2.5 ? 0.5 : (5 - distance) * 0.2;
+  float.offset += up ? step : -step;
+}
+
 export function bindNurseryToy(toy, clock = globalThis) {
   if (!toy) return;
   const svg = toy.ownerSVGElement;
@@ -806,6 +819,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const treat = Object.values(BOX_TREATS).includes(kind);
   // These Kitchen toys set GetBaskable's byte 0x3dcc (babyz/kitchen.md#high-chairs).
   const tray = (box || treat || sponge || kind === "rag") && scene.dataset.chairTray;
+  // BathTub.toy GetDropTest (RVA 0x21f0) asks GetTubbable and GetBaskable, then tests size.
+  // These toys set both flags. The Medicine Bottle normally has size 100, and the Dropper lacks GetBaskable.
+  const tub = (ducky || ball || plush || bottle || kind === "rattle") && Number(toy.dataset.toySize) < 100 &&
+    scene.dataset.bathtubRect?.split(",").map(Number);
   // The Cookie Jar is a Sprite_TBox too, with a lid that its own clicks open and shut
   // (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
   const jar = kind === "cookie-jar";
@@ -1171,7 +1188,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // the friction it rests with.
   let {friction} = physics;
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
-  let previousSlot;
+  let previousSlot, previousFloat, floating = null;
   const pending = new Map();
   const motionTime = magnet || doll || wallFrame || plant ? 1000 / 14 : 30;
   const frameTime = book ? 1000 / 14 : motionTime;
@@ -1235,6 +1252,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const y = Math.max(-top, Math.min(height - bottom, lastFreePosition[1]));
     const record = {rect: [x + left, y + top, x + right, y + bottom]};
     if (tray && toy.dataset.chairSlot !== undefined) record.tray = Number(toy.dataset.chairSlot);
+    if (floating) record.tub = floating.slot;
     if (materials) Object.assign(record, {friction: physics.friction, elasticity});
     if (drawnSize !== null) record.size = drawnSize;
     if (car) Object.assign(record, {heading, beep});
@@ -1274,6 +1292,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     current.setAttribute("display", "none");
     frame.removeAttribute("display");
     current = frame;
+    if (floating) positionInTub();
     if (inset) positionInset();
     if (tray && toy.dataset.chairSlot !== undefined) {
       // PositionToysOnTray keeps the bottom of each dropped or resting frame at the tray place (VA 0x62c59f).
@@ -1450,7 +1469,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     // A clock that hangs is not physical and keeps its place, as the room's props do, whose flag it shares
     // (AlpoSprite's field 0x3ddf).
-    if ((wallToy || magnet) && !physical) return;
+    if (floating || ((wallToy || magnet) && !physical)) return;
     startMotion(motionBody, origin, dx, dy);
   }
   function sampleHand(event, at) {
@@ -1492,6 +1511,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (Number(current.getAttribute("data-roll")) === roll) return;
     const frame = byRoll.get(roll) ?? garmentFrame(toy, roll), before = frameBounds(current);
     showTurn(frame);
+    if (floating) return;
     if (pointer !== null) {
       place(carry(heldAt));
       return;
@@ -1610,6 +1630,44 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const [x, y] = translation(), {left, top, right, bottom} = frameBounds(current);
     return [x + left, y + top, x + right, y + bottom];
   }
+  // FixRects gives the tub two places 65 pixels in from each side, 30 below the top (RVA 0x29ca).
+  // PositionToysInTub sets the draw point of the current frame on each update (RVA 0x2ce0).
+  function tubOrigin(frame) {
+    const {left, top, right, bottom} = frameBounds(frame);
+    return [floating.x - Math.floor((left + right) / 2), tub[1] + 30 - Math.floor((top + bottom) / 2)];
+  }
+  function positionInTub() {
+    const [x, y] = tubOrigin(current);
+    toy.setAttribute("transform", `translate(${x} ${y - Math.trunc(floating.offset)})`);
+  }
+  function floatTick() {
+    if (toy.dataset.tubSlot === undefined) return;
+    if (!scene.closest?.("[hidden]")) {
+      const before = Math.trunc(floating.offset);
+      sloshToy(floating, draw);
+      if (Math.trunc(floating.offset) !== before) positionInTub();
+    }
+    nextTick("tub", floatTick);
+  }
+  function floatAt(slot) {
+    // MoveAlpoInside refuses a busy place even if the other one is free (RVA 0x2474–0x259d).
+    if (scene.querySelector(`[data-tub-slot="${slot}"]`)) return;
+    floating = {slot, x: slot ? tub[2] - 65 : tub[0] + 65, offset: 0, up: draw(100) < 50};
+    toy.dataset.tubSlot = String(slot);
+    // Keep the resting frame at the waterline, independent of the drop animation and the current bob.
+    lastFreePosition = tubOrigin(rest);
+    positionInTub();
+    nextTick("tub", floatTick);
+  }
+  function dropInTub() {
+    const [l, t, r, b] = drawRect(), x = Math.trunc((l + r) / 2), y = Math.trunc((t + b) / 2);
+    const [left, top, right, bottom] = tub;
+    if (!within([x, y], [left, top - 10, right, bottom - 30])) return;
+    // Compare the rounded distances. A tie goes to the right (RVA 0x237e–0x2483).
+    const distance = at => Math.round(Math.hypot(x - at, y - (top + 30)));
+    floatAt(distance(left + 65) < distance(right - 65) ? 0 : 1);
+  }
+  if (tub && validRect && [0, 1].includes(saved.tub)) floatAt(saved.tub);
   // Kitchen Magnet.toy, RunClicksDropped (RVA 0x1ae0). Use the centre of GrabbedA, even for a fast throw.
   // A letter sticks only to a shut door, even when both cabinets are in reach.
   const [freezer, refrigerator] = magnet ? rectangles(scene.dataset.magnetZones) : [];
@@ -2133,6 +2191,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
       previousSlot = toy.dataset.chairSlot;
       delete toy.dataset.chairSlot;
     }
+    previousFloat = floating;
+    if (floating) {
+      floating = null;
+      delete toy.dataset.tubSlot;
+    }
     queueBeforeGrab = queue;
     queue = [];
     controls = Array.from(scene.querySelectorAll("#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled"));
@@ -2207,6 +2270,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (cancel) {
       toy.setAttribute("transform", previous);
       if (previousSlot !== undefined) toy.dataset.chairSlot = previousSlot;
+      if (previousFloat) {
+        floating = previousFloat;
+        toy.dataset.tubSlot = String(floating.slot);
+      }
       if (phase !== phaseBeforeGrab) {
         phase = phaseBeforeGrab;
         seedLook();
@@ -2242,6 +2309,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       nextDollFrame();
     }
     if (magnet) dropMagnet();
+    if (tub && slow && !away) dropInTub();
     // Sprite_Seed::RunClicksDropped draws a seed's wait again (VA 0x6a8f12).
     if (sown && phase === "seed") {
       wait = seedWait(draw);
@@ -2263,7 +2331,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // neither a dropped nor a resting group, so ToySprite's release keeps the frame it shows. Neither has the bowl:
       // it keeps the frame the hand left it on (Sprite_Bowl::RunClicksDropped, VA 0x696598).
       show(dropped[index] ?? (turning || block || bowl ? current : rest));
-      if (lastFreePosition && (!tray || toy.dataset.chairSlot === undefined)) {
+      if (lastFreePosition && !floating && (!tray || toy.dataset.chairSlot === undefined)) {
         const [x, y] = lastFreePosition;
         const {left, top, right, bottom} = frameBounds(current);
         const clippedX = Math.max(-left, Math.min(width - right, x));
@@ -3112,6 +3180,7 @@ function copyToy(model, id, clock, above = model.ownerSVGElement) {
   toy.removeAttribute("data-held");
   if (toy.dataset.chairSlot !== undefined) toy.style.translate = "";
   delete toy.dataset.chairSlot;
+  delete toy.dataset.tubSlot;
   toy.setAttribute("aria-pressed", "false");
   // The copy is a new toy at rest. The model may show the last frame of a roll, a drop or a beat, and the Rattle any
   // roll, so the copy shows only the frame its model rested on when it was bound
@@ -3193,6 +3262,7 @@ export function restoreMembership(doc, clock = globalThis) {
       const toy = toys.get(room + "\n" + entry);
       if (!toy) continue;
       delete toy.dataset.chairSlot;
+      delete toy.dataset.tubSlot;
       toy.ownerSVGElement.setAttribute("display", "none");
     }
     for (const entry of copies) {
