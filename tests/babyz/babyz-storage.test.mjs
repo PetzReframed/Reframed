@@ -176,18 +176,18 @@ test("a reload puts the kept baby's care fields on the Kitchen's care line", asy
   assert.equal(page.nodes["babyz-storage"].dataset.energy, "99");
 });
 
-test("a room without visible care lines reads both saved values and downloads the played baby after reload", async () => {
+test("a room without visible care lines reads the saved care fields and downloads the played baby after reload", async () => {
   const save = authoredBaby({portraits: 2}), id = await sha256(save);
   const storage = memoryStorage(), downloads = [];
   const open = () => bound(roomPage("Playroom", save, id), storage, {download: file => downloads.push(file)});
   const page = open();
-  assert.deepEqual(page.nodes["babyz-storage"].dataset, {room: "Playroom", fullness: "47", energy: "99", brain3: "3",
-    brain4: "4", brain5: "5", brain6: "6"});
+  assert.deepEqual(page.nodes["babyz-storage"].dataset, {room: "Playroom", fullness: "47", fatness: "50", energy: "99",
+    brain3: "3", brain4: "4", brain5: "5", brain6: "6"});
   page.feed({energy: 98, fullness: 46});
   page.feed({fullness: 50, fatness: 51, lastMealTime: 1_000_000_000});
   const reload = open();
-  assert.deepEqual(reload.nodes["babyz-storage"].dataset, {room: "Playroom", fullness: "50", energy: "98", brain3: "3",
-    brain4: "4", brain5: "5", brain6: "6"});
+  assert.deepEqual(reload.nodes["babyz-storage"].dataset, {room: "Playroom", fullness: "50", fatness: "51", energy: "98",
+    brain3: "3", brain4: "4", brain5: "5", brain6: "6"});
   const before = [...storage.values];
   assert.equal(reload.nodes["babyz-download-baby"].disabled, false);
   reload.nodes["babyz-download-baby"].click();

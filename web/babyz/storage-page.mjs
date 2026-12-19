@@ -234,11 +234,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   if (baby) {
     try {
       const fields = readCareFields(baby.save);
+      // A walk in a standalone Nursery can lower both values even without the Kitchen's care line.
+      Object.assign(care?.dataset ?? section.dataset,
+                    {fullness: String(fields.fullness), fatness: String(fields.fatness)});
       if (care) {
-        Object.assign(care.dataset, {fullness: String(fields.fullness), fatness: String(fields.fatness),
-          lastMealTime: String(fields.lastMealTime)});
+        care.dataset.lastMealTime = String(fields.lastMealTime);
         care.textContent = "Fullness: " + fields.fullness;
-      } else section.dataset.fullness = String(fields.fullness);
+      }
       Object.assign(rest?.dataset ?? section.dataset, {energy: String(fields.energy), brain3: String(fields.brains[3])});
       if (rest) rest.textContent = "Energy: " + fields.energy;
       // The illness's brain values go with brain value 3, and with them the illness kept (entry-playback.mjs).

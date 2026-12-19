@@ -221,6 +221,7 @@ class HousePageTests(unittest.TestCase):
         self.assertFalse(page.having("id", "babyz-saved-baby"))
         self.assertFalse(page.having("id", "babyz-download-baby"))
         self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-disliked-foods"], "112")
+        self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-initial-fatness"], "25")
         fields = page.having("id", "baby-care")[0][1]
         self.assertEqual((fields["data-fullness"], fields["data-fatness"]), ("50", "25"))
 
@@ -263,6 +264,7 @@ class HousePageTests(unittest.TestCase):
                      "kitchen-fridge", "house-controls", "house-nav", "house-nav-button"):
             self.assertEqual(ids[name], 1, name)
         self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-room"], "Playroom")
+        self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-initial-fatness"], "50")
         # The Baby Book's bitmaps follow the storage controls, hidden until the book draws them.
         self.assertTrue("hidden" in page.having("id", "babyz-book-art")[0][1])
         self.assertEqual([int(attrs["data-book-bitmap"]) for _, attrs in page.having("data-book-bitmap")],

@@ -3065,6 +3065,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       food.fullness = String(changes.fullness);
       if (careLine) careLine.textContent = `Fullness: ${changes.fullness}`;
     }
+    if (changes.fatness !== undefined && food) food.fatness = String(changes.fatness);
     for (const [name, number] of Object.entries(ILLNESS_BRAINS)) {
       if (changes[name] !== undefined && rest) rest["brain" + number] = String(changes[name]);
     }
@@ -5337,7 +5338,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (percentChance(10) && rest && energy() > 0) changes.energy = energy() - 1;
       if (percentChance(10)) {
         if (food && fullness() > 0) changes.fullness = fullness() - 1;
-        percentChance(50);
+        // The adoption value, PetzInfo +0x95484, is the lower limit (0x58bc8e-0x58bd19).
+        // A save without that field still takes the draw and leaves fatness alone.
+        const fatness = Number(food?.fatness);
+        if (percentChance(50) && fatness > Number(stored?.initialFatness)) changes.fatness = fatness - 1;
       }
       if (Object.keys(changes).length) setCare(changes);
     }

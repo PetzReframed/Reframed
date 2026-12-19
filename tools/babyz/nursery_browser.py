@@ -87,7 +87,8 @@ def save_copy_panel() -> str:
 {module_script(SAVE_COPY_MODULE)}"""
 
 
-def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = ()) -> str:
+def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = (),
+                  initial_fatness: int | None = None) -> str:
     """Back Up and Restore in the page's text, the Picture Gallery button and its dialog, shown only where the page
     keeps photos (web/babyz/photos.mjs, babyz/photos-and-baby-book.md), and the save the page was prepared with, kept
     by its SHA-256 (web/babyz/storage-page.mjs, babyz/storage.md)."""
@@ -95,6 +96,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
     accept = ".zip,application/zip"
     if save is not None:
         info = saved_development(saved_body_and_portraits(save)[0])
+        initial_fatness = info.initial_fatness if info else None
         if info is not None:
             development = f' data-development="{",".join(map(str, info.stages))}"'
             disliked_foods = info.disliked_foods
@@ -102,6 +104,8 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
         download = '<button type="button" id="babyz-download-baby" disabled>Download .baby</button>'
+    if initial_fatness is not None:
+        development += f' data-initial-fatness="{initial_fatness}"'
     if disliked_foods:
         development += f' data-disliked-foods="{",".join(map(str, disliked_foods))}"'
     return f"""<p id="babyz-storage" data-room="{room}"{development}><button type="button" id="babyz-back-up" disabled>Back Up</button>
@@ -194,17 +198,13 @@ def matching_saved_appearance(body: bytes) -> bytes | None:
 class SavedDevelopment(NamedTuple):
     stages: tuple[int, ...]
     disliked_foods: tuple[int, ...]
+    initial_fatness: int | None
 
 
 def saved_food_dislikes(body: bytes, at: int) -> tuple[int, ...]:
-    """Read the current favorite and food list after the four stages (babyz/feeding.md)."""
-    # PetzInfo::StreamOut (0x6013d8-0x6016d9) writes the diaper fields, two counted lists, 33 bytes
-    # including the current favorite at +0x95490, then four more lists. The last is +0x954c4.
-    at += 9
+    """Read the favorite and food list from the block after the two spot lists (babyz/feeding.md)."""
+    # The 33 bytes from +0x9547c include the favorite at +0x95490, then four lists end at +0x954c4.
     try:
-        for _ in range(2):
-            count, = struct.unpack_from("<I", body, at)
-            at += 4 + count * 4
         favorite, = struct.unpack_from("<i", body, at + 17)
         at += 33
         for _ in range(3):
@@ -224,7 +224,7 @@ def saved_food_dislikes(body: bytes, at: int) -> tuple[int, ...]:
 
 
 def saved_development(body: bytes) -> SavedDevelopment | None:
-    """Read the four stages and food preferences after the appearance caches and the word memory."""
+    """Read the stages, food preferences and initial fatness after the appearance caches and word memory."""
     appearance = matching_saved_appearance(body)
     if appearance is None:
         return None
@@ -249,7 +249,17 @@ def saved_development(body: bytes) -> SavedDevelopment | None:
         return None
     if not all(0 <= value < 10 for value in stages):
         return None
-    return SavedDevelopment(stages, saved_food_dislikes(body, at + 16))
+    # PetzInfo::StreamOut follows the stages with nine diaper bytes, two counted lists of spot data,
+    # the load count and the illness byte, then the initial fatness at +0x95484 (0x6013d8-0x6014fe).
+    at += 16 + 9
+    try:
+        for _ in range(2):
+            count, = struct.unpack_from("<I", body, at)
+            at += 4 + count * 4
+        initial, = struct.unpack_from("<i", body, at + 5)
+    except struct.error:
+        return SavedDevelopment(stages, (), None)
+    return SavedDevelopment(stages, saved_food_dislikes(body, at), initial if 0 <= initial <= 100 else None)
 
 
 def filmstrip_group(frames: list[dict], start: int) -> list[dict]:

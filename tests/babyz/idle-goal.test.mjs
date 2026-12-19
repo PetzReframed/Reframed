@@ -1600,22 +1600,38 @@ test("a baby swats a toy of size 100: the hand that comes down on it pushes it t
   assert.equal(baby.sent("toy-swat").length, 1);
 });
 
+// State 33 draws for tiredness and action 432 (words 0), then for the costs of the walk, and last for a
+// new look (word 360). It draws for fatness only if the fullness draw succeeds.
+function walkCosts(stored, costs) {
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", stored,
+                         toys: [floorToy(700, 650)], words: [...PLAY_WORDS, 0, 0, ...costs, 360]});
+  baby.moveTo(300, 650);
+  assert.deepEqual(baby.entered(), ["reach-24-3-0"]);
+  assert.deepEqual(baby.words, []);
+  return baby.sent("care-fields");
+}
+
 test("each walk toward a toy can lower energy and fullness independently", () => {
-  // State 33 draws for tiredness and action 432 (words 0), then for the costs of the walk, and last for a
-  // new look (word 360). It draws for fatness only if the fullness draw succeeds.
   for (const [costs, changes] of [
     [[196], {}], [[200, 40, 40], {}], [[200, 36, 40], {energy: 24}],
     [[200, 40, 36, 200], {fullness: 29}], [[200, 36, 36, 200], {energy: 24, fullness: 29}],
   ]) {
     const stored = {energy: "25", fullness: "30"};
-    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", stored,
-                           toys: [floorToy(700, 650)], words: [...PLAY_WORDS, 0, 0, ...costs, 360]});
-    baby.moveTo(300, 650);
-    assert.deepEqual(baby.entered(), ["reach-24-3-0"]);
-    assert.deepEqual(baby.words, []);
+    assert.deepEqual(walkCosts(stored, costs), Object.keys(changes).length ? [changes] : []);
     assert.deepEqual(stored, {energy: String(changes.energy ?? 25), fullness: String(changes.fullness ?? 30)});
-    assert.deepEqual(baby.sent("care-fields"), Object.keys(changes).length ? [changes] : []);
   }
+});
+
+test("walking can lower fatness only above the starting value and on a successful fullness draw", () => {
+  // 49 percent passes and 50 percent fails. A missing starting value leaves fatness where it was.
+  for (const [start, draw, lowers] of [["24", 196, true], ["24", 200, false], ["25", 196, false],
+                                       ["26", 196, false], [undefined, 196, false]]) {
+    const stored = {fatness: "25", fullness: "30", initialFatness: start};
+    assert.deepEqual(walkCosts(stored, [200, 40, 36, draw]), [lowers ? {fullness: 29, fatness: 24} : {fullness: 29}]);
+    assert.equal(stored.fatness, lowers ? "24" : "25");
+    assert.equal(stored.initialFatness, start);
+  }
+  assert.deepEqual(walkCosts({fatness: "25", initialFatness: "24"}, [200, 40, 40]), []);
 });
 
 test("a baby walks to a toy with action 432, turning toward it as it goes, until it is within reach", () => {

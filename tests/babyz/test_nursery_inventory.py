@@ -1140,6 +1140,7 @@ class NurseryInventoryTests(unittest.TestCase):
         struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
         save = bytes(header) + body + b"pfmagic2\0" + struct.pack("<I", 1) + b"x"
         self.assertIn('data-development="1,7,0,4"', storage_panel("Nursery", save))
+        self.assertNotIn("data-initial-fatness", storage_panel("Nursery", save))
         self.assertNotIn("data-development", storage_panel("Nursery", save[:-1]))
         self.assertNotIn("data-development", storage_panel("Nursery", None))
         for data in (body[40:], prefix + names[:-1], prefix + names + words[:-1],
@@ -1155,14 +1156,19 @@ class NurseryInventoryTests(unittest.TestCase):
         lists = struct.pack("<6I", 2, 6, 7, 0, 1, 88)
         dislikes = struct.pack("<3I", 2, 112, 109)
 
-        def panel(favorite=-1, tail=lists + dislikes):
-            fields = struct.pack("<iB7i", 12, 0, 7, 90, 100, favorite, 8, 3, 4)
+        def panel(favorite=-1, tail=lists + dislikes, initial=7):
+            fields = struct.pack("<iB7i", 12, 0, initial, 90, 100, favorite, 8, 3, 4)
             body = prefix + fields + tail
             header = bytearray(0x435)
             struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
             save = bytes(header) + body + b"pfmagic2\0" + struct.pack("<I", 1) + b"x"
             return storage_panel("Kitchen", save)
 
+        for initial in (0, 7, 100):
+            self.assertIn(f'data-initial-fatness="{initial}"', panel(initial=initial))
+        for initial in (-1, 101):
+            self.assertNotIn("data-initial-fatness", panel(initial=initial))
+            self.assertIn('data-disliked-foods="109,112"', panel(initial=initial))
         self.assertIn('data-disliked-foods="109,112"', panel())
         self.assertIn('data-disliked-foods="108,109,110,112,113,114,115,116"', panel(111))
         self.assertIn('data-disliked-foods="108,109,110,111,112,113,114,115,116"', panel(112))

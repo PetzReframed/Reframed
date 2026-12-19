@@ -181,9 +181,11 @@ The food's own state stays outside the `.baby` save. Jar portions are kept in th
 
 ## Hunger and fatness over time
 
-Every 140 updates `HandleBiorhythms` makes a baby with fullness below 10, or below 30 at a 5 percent chance, pick something to want (`PickSomethingToWant(1)`, `0x55a5a8–0x55a621`). What it then wants was not traced. Locomotion calls `PetGetsTiredAndHungry(1, 1)` (`0x5634dc–0x5634e8`). Unless a first 50 percent draw succeeds, that routine lowers energy by 1 at a 10 percent chance and fullness by 1 at a 10 percent chance. After lowering fullness it lowers fatness by 1 at a 50 percent chance while fatness is above PetzInfo field `0x95484` (`0x58bbcc–0x58bd19`). When fatness changes, `HandleBiorhythms` passes `50 + (v − 75) / 25 × 50` above 75, `50 − (20 − v) / 20 × 50` below 20 and 50 otherwise to `XBallz::SetFatness`, truncating each result (`0x55a40b–0x55a4b5`).
+Every 141 updates (the check and its 140-update countdown, `0x55a524–0x55a5a8`), `HandleBiorhythms` makes a baby with fullness below 10, or below 30 at a 5 percent chance, pick something to want (`PickSomethingToWant(1)`, `0x55a5a8–0x55a621`). What it then wants was not traced. Locomotion calls `PetGetsTiredAndHungry(1, 1)` (`0x5634dc–0x5634e8`). Unless a first 50 percent draw succeeds, that routine lowers energy by 1 at a 10 percent chance and fullness by 1 at a 10 percent chance. A successful fullness draw, even at fullness zero, gives a 50 percent chance to lower fatness by 1 while it is above PetzInfo field `0x95484` (`0x58bbcc–0x58bd19`). When fatness changes, `HandleBiorhythms` passes `50 + (v − 75) / 25 × 50` above 75, `50 − (20 − v) / 20 × 50` below 20 and 50 otherwise to `XBallz::SetFatness`, truncating each result (`0x55a40b–0x55a4b5`).
 
-[Walking toward a toy](autonomous-play.md#walking-toward-a-toy) lowers energy and fullness on the pages. Each new walk action makes the draws once. The baby uses its new values on the next check for a goal, a meal or sleep. The [page checks](../../tests/babyz/idle-goal.test.mjs) give the two draws separate outcomes. The [installed comparison](../../tests/babyz/test_installed_crawl.py) checks the call, the draws and the decrements.
+`CreateBaby` puts the same [adoption value](poses-and-saves.md#what-the-adoption-code-determines) into brain 2 and `PetzInfo+0x95484` (`0x610247–0x610296`). `PetzInfo::StreamOut` writes that starting value as four bytes after the two spot lists, the four-byte load count and the illness byte (`0x6014c6–0x6014fe`). The [save reader](../../tools/babyz/nursery_browser.py) reads it beside the food preferences.
+
+[Walking toward a toy](autonomous-play.md#walking-toward-a-toy) can lower energy, fullness and fatness on the pages. The last draw affects fatness only above its starting value, 50 for a fresh house without a code. A saved baby whose starting value is missing or outside 0 to 100 keeps its fatness on a walk. The page does not resize the drawing as this value changes. Each new walk action makes the draws once. The baby uses its new values on the next check for a goal, a meal or sleep. The [page checks](../../tests/babyz/idle-goal.test.mjs) cover the separate draws and the lower limit. The [installed comparison](../../tests/babyz/test_installed_crawl.py) checks the call, the draws and the decrements.
 
 ## Temperature
 
@@ -381,7 +383,7 @@ These deviations follow from what the page has:
 - Which player action sets the interactor in baby field `0x540c` for a baby in the high chair, and how step 48 and the tray steps continue.
 - `PossiblyVomitOrThrowFood`, `BabyStatePickFoodBlobInHighchair`, `BabyStateEatSprite`, the food fight, and the reward step of plan 14.
 - The want that `PickSomethingToWant(1)` sets for a hungry baby, and how crying for food starts and stops outside the states above.
-- The meaning of trait 0, of PetzInfo field `0x95484`, of the shell byte `0x2b` and of the shell field `0x594` in `LoadBabyBiorhythms`.
+- The meaning of trait 0, of the shell byte `0x2b` and of the shell field `0x594` in `LoadBabyBiorhythms`.
 - Which variants a recorded session plays. The page draws from its own generator for actions with several scripts. The original takes a number from the baby's `ScriptRand` table.
 - The adjective values of freshly created food toys. The values above are the reference installation's saved ones.
 - Whether any routine besides the steam effect reads a toy's temperature.

@@ -231,6 +231,19 @@ class InstalledCrawlTests(unittest.TestCase):
                          [("sub", "ecx, dword ptr [ebp + 8]"), ("call", "dword ptr [eax + 0x10]"),
                           ("cmp", "dword ptr [ebp + 8], 0"), ("cmp", "dword ptr [ebp + 8], 0x64")])
 
+    def test_walking_can_lower_fatness_to_its_initial_value(self):
+        # After the fullness draw, PetGetsTiredAndHungry tests 50 percent, then compares brain 2 to
+        # the value that CreateBaby takes from the adoption code (test_installed_adoption.py).
+        self.assertEqual(self.at(0x58bc8e, 0x58bc98, 0x58bca5, 0x58bcb3, 0x58bcdd, 0x58bce3, 0x58bce9, 0x58bd19),
+                         [("push", "0x32"), ("call", "dword ptr [edx + 0x394]"), ("je", "0x58bd1c"),
+                          ("mov", "edx, 2"), ("call", "dword ptr [edx + 0xc]"),
+                          ("cmp", "eax, dword ptr [ecx + 0x95484]"), ("jle", "0x58bd1c"),
+                          ("call", "dword ptr [eax + 0x18]")])
+        # PetzInfo::StreamOut writes the initial value after a four-byte load count and a one-byte illness flag.
+        self.assertEqual(self.at(0x6014c6, 0x6014cb, 0x6014da, 0x6014df, 0x6014ef, 0x6014f4, 0x6014fe),
+                         [("push", "4"), ("add", "eax, 0x9547c"), ("push", "1"), ("add", "ecx, 0x95480"),
+                          ("push", "4"), ("add", "edx, 0x95484"), ("call", "dword ptr [0x6c8308]")])
+
     def test_the_pick_up_and_the_swat_play_their_actions_from_state_4(self):
         # BabyStatePickUpSprite pushes action 247, 250, 253, 256 or 259, each from state 4 to a state of its own, from
         # which BuildTransition takes the baby back with the action two IDs on. Each carries cue 2 before the hands
