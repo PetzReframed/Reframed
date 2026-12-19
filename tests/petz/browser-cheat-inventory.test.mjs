@@ -80,6 +80,26 @@ test('an individual unlock adds one saved toy and bulk unlock also clears explic
  assert.equal(again.heap.stackDiagnostics().frames,0);
 });
 
+test('Lock All hides every available toy in one update and survives reopening without changing native rows',()=>{
+ const f=setup(),before=persisted(f),loads=f.loads.length,ids=f.actor.execution.field43a0;
+ let redraws=0;
+ f.world.nativeCaseSearch={invalidate(){redraws++;}};
+ const result=f.api.apply({action:'lock-toys'});
+ assert.deepEqual(result.toys,{available:0,total:9});
+ assert.ok(result.items.every(item=>!item.unlocked));
+ assert.equal(result.said.message.key,'cheats.result.toysLocked');
+ assert.deepEqual(persisted(f),before);assert.equal(f.loads.length,loads);assert.equal(f.actor.execution.field43a0,ids);
+ f.checkpoint.commit();
+ f.api.apply({action:'lock-toys'});
+ assert.equal(f.checkpoint.dirty,false);assert.equal(redraws,1);
+ const again=setup(f.storage),search=createNativeCaseSearch(again.world);
+ assert.equal(again.api.snapshot().toys.available,0);
+ assert.deepEqual(search.view(again.actor).rows,[]);
+ assert.equal(again.api.apply({action:'unlock-toys'}).toys.available,9);
+ again.checkpoint.commit();
+ assert.equal(setup(again.storage).api.snapshot().toys.available,9);
+});
+
 test('Case locks combine with name search and File Manager filters, including an empty Case',()=>{
  const f=setup(),search=f.world.nativeCaseSearch=createNativeCaseSearch(f.world);
  const s=f.actor.execution;
@@ -93,7 +113,8 @@ test('Case locks combine with name search and File Manager filters, including an
  const all=f.api.snapshot().items;
  assert.equal(f.api.snapshot().toys.available,6);
  assert.throws(()=>toggle(all.find(item=>item.off)),e=>e.said.message.key==='cheats.refusal.toyChanged');
- for(const item of all)if(item.unlocked&&!item.off)toggle(item);
+ const locked=f.api.apply({action:'lock-toys'});
+ assert.equal(locked.items.find(item=>item.off).unlocked,true,'Lock All skips toys turned off in File Manager');
  search.input(f.actor,()=>{});assert.equal(search.view(f.actor).count,0);
  search.setText('');search.input(f.actor,()=>{});assert.equal(search.view(f.actor).count,0);
  assert.equal(f.api.apply({action:'unlock-toys'}).toys.available,8);search.input(f.actor,()=>{});

@@ -1466,9 +1466,10 @@ hides and never shows one of them.
 For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 
 Use `menu.tools.toy_case` to hide or disable only the Toy Case tool.
-`menu.options.cheat_options.unlock_toys` controls both the individual toy
-selector and **Unlock Supported Toys**. Append `.single` to restrict only
-the selector and its Lock or Unlock button. The former Cheat Options
+`menu.options.cheat_options.unlock_toys` controls the individual toy
+selector, **Unlock All** and **Lock All**. Append `.single` to restrict only
+the selector and its Lock or Unlock button, or `.lock_all` to restrict only
+**Lock All**. The former Cheat Options
 key and command still restrict the other tools that used them.
 
 Each action of the cheat service has its own key below `menu.options.cheat_options`:

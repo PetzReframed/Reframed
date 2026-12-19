@@ -64,22 +64,21 @@ export function createBrowserCheatInventory(world){
    toys:{available:items.filter(item=>item.unlocked&&!item.off).length,total:items.length}};
  }
  function apply(request){
-  const single=request?.action==='set-toy-lock';
-  if(!single&&request?.action!=='unlock-toys')throw Error('Unknown inventory cheat action.');
+  const single=request?.action==='set-toy-lock',locking=single?request.locked:request?.action==='lock-toys';
+  if(!single&&!locking&&request?.action!=='unlock-toys')throw Error('Unknown inventory cheat action.');
   const actor=caseActor(),blocked=locks();
   if(!actor||!blocked||!Number.isInteger(world.global66a34c))throw new BrowserCheatRefusal('cheats.refusal.caseNotReady');
   const list=toys(),selected=single?list.find(row=>key(row.field202)===request.toyId):null;
   if(single&&(!selected||typeof request.locked!=='boolean'||world.nativeContentSwitch?.pathOff(selected.field202)))throw new BrowserCheatRefusal('cheats.refusal.toyChanged');
   const existing=known(actor),api=createNativeCaseHostAdd(world);
   let added=0,changed=false;
-  if(single&&request.locked){
-   if(existing.has(request.toyId)&&!blocked.has(selected.field0)){
-    blocked.add(selected.field0);
-    changed=true;
-   }
-  }else for(const row of single?[selected]:list){
+  for(const row of single?[selected]:list){
    if(world.nativeContentSwitch?.pathOff(row.field202))continue;
    const missing=!existing.has(key(row.field202));
+   if(locking){
+    if(!missing&&!blocked.has(row.field0)){blocked.add(row.field0);changed=true;}
+    continue;
+   }
    if(missing)api.addLoadInfo(actor,row);
    const unlocked=blocked.delete(row.field0);
    if(unlocked)changed=true;
@@ -88,6 +87,7 @@ export function createBrowserCheatInventory(world){
   if(changed)saveLocks();
   if(changed||added)world.nativeCaseSearch?.invalidate?.();
   if(single)return{...snapshot(),...browserCheatSaid('message',request.locked?'cheats.result.toyLocked':'cheats.result.toyUnlocked',{name:toyName(selected)})};
+  if(locking)return{...snapshot(),...browserCheatSaid('message','cheats.result.toysLocked')};
   return{...snapshot(),...(added?browserCheatSaid('message','cheats.result.toysAdded',{count:added}):browserCheatSaid('message','cheats.result.toysUnlocked'))};
  }
  return Object.freeze({snapshot,apply});

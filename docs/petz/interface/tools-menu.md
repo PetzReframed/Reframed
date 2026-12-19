@@ -37,8 +37,9 @@ for **Neglect...** and **Move to Petz**.
 Choose **Tools > Toy Case...** and select a toy. The list shows its name and
 whether it is locked, unlocked or off in File Manager. **Lock** removes it
 from the Case shelves and search results. It leaves copies already in a
-room alone. **Unlock** offers it again. **Unlock Supported Toys** clears
-the locks on enabled toys and adds any missing ones to the Case.
+room alone. **Unlock** offers it again. **Unlock All** adds missing toys and
+clears locks. **Lock All** hides every available toy, including starter toys.
+Both buttons leave toys turned off in File Manager alone.
 **Refresh** keeps the selection if the toy is still present.
 
 The game always supplies its starter toys at startup. To remember locks on

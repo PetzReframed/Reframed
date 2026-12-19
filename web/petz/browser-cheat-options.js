@@ -33,7 +33,7 @@ export const browserCheatWords=(object,field,i18n)=>object?.said?.[field]?browse
 // Each action's control key (PETZ_UI_HIDDEN / PETZ_UI_DISABLED), below
 // menu.options.cheat_options, and the request arguments it takes.
 export const BROWSER_CHEAT_CONTROLS=Object.freeze({
- 'unlock-toys':'unlock_toys','set-toy-lock':'unlock_toys.single','satisfy-needs':'satisfy_needs','heal':'heal_pet','set-age':'set_age','grow-up':'grow_up',
+ 'unlock-toys':'unlock_toys','lock-toys':'unlock_toys.lock_all','set-toy-lock':'unlock_toys.single','satisfy-needs':'satisfy_needs','heal':'heal_pet','set-age':'set_age','grow-up':'grow_up',
  'set-need':'set_need','set-trait':'set_personality','spay':'spay','unspay':'reverse_spay','award-certificate':'award_certificate',
  'revoke-certificate':'revoke_certificate','set-mini-game':'set_mini_game','finish-pregnancy':'finish_pregnancy',
  'speed-up-pregnancy':'speed_up_pregnancy','love':'love','make-pregnant':'make_pregnant',
@@ -49,7 +49,7 @@ const ARGUMENTS={'set-age':['value'],'grow-up':['value'],'set-need':['need','val
 export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,actionAllowed=()=>true,run,inventory,pets,rooms=null,commit=()=>{}}={}){
  for(const [name,value]of Object.entries({runtimeSnapshot,isBusy,allowed,actionAllowed,run,commit}))if(typeof value!=='function')throw TypeError(`Cheat options requires ${name}.`);
  for(const [name,value]of Object.entries({inventory,pets}))if(typeof value?.snapshot!=='function'||typeof value?.apply!=='function')throw TypeError(`Cheat options requires ${name} controls.`);
- const inventoryActions=new Set(['unlock-toys','set-toy-lock']),roomActions=new Set(['set-room-weather','set-room-time','call-host','send-host','bring-room-item']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)&&!roomActions.has(action)));let pending=false;
+ const inventoryActions=new Set(['unlock-toys','lock-toys','set-toy-lock']),roomActions=new Set(['set-room-weather','set-room-time','call-host','send-host','bring-room-item']),allPets=new Set(['retake-pictures']),petActions=new Set(Object.keys(BROWSER_CHEAT_CONTROLS).filter(action=>!inventoryActions.has(action)&&!roomActions.has(action)));let pending=false;
  function ready(){const s=runtimeSnapshot();return s?.state==='initialized'&&s.phase===2;}
  // message: what a cheat said, an English sentence or one with its record (browserCheatSaid).
  function current(message){

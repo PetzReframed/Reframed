@@ -96,7 +96,9 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
     show(await cheats.apply({action:'set-toy-lock',toyId:item.id,locked:item.unlocked}));
    },()=>ready()&&!!selected()&&!selected().off);
   }
-  act(toys,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),ready);
+  const bulk=line(toys);
+  act(bulk,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),ready);
+  act(bulk,t('cheats.lockToys'),'lock-toys',async()=>show(await cheats.apply({action:'lock-toys'})),ready);
   return reload=>{
    const {inventory}=p.status,toys=inventory?.toys;
    if(select){

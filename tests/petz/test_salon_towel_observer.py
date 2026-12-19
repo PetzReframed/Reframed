@@ -56,7 +56,7 @@ class TowelObserver(unittest.TestCase):
         self.assertFalse(towel.activate_if_waiting(Container(),{'phase':'playing'}))
         self.assertTrue(towel.activate_if_waiting(Container(),{'phase':'awaiting-audio'}))
         towel.unlock_supported_toys(Container())
-        self.assertEqual(calls,['Start game','Unlock Supported Toys'])
+        self.assertEqual(calls,['Start game','Unlock All'])
 
     def test_failure_cleanup_preserves_primary_and_continues(self):
         calls=[]

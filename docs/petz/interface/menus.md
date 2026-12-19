@@ -671,7 +671,7 @@ second, and the Salon always holds exactly one Sponge and one Towel. The South
 Seas never digs its treasure holes (see
 [quirks](../world/bugs/original/south-seas-never-buries-its-treasure.md)); what a hole would
 hold is in the list anyway. Many of these items are not Case toys, so **Toy Case >
-Unlock Supported Toys** cannot give them: of the South Seas' 22 only the Parrot
+Unlock All** cannot give them: of the South Seas' 22 only the Parrot
 Plush is a Case toy, and the gems, scarabs, Snake Basket, Desert Tortoise,
 Tumbleweedz, Carrot and Butterfly are not (their toy files carry no Case flag).
 The other Arabia, Wild West, Beach, Fantasy Castle and Circus items are Case
@@ -691,11 +691,9 @@ Love and Make pregnant remain actions of the cheat service without a button (the
 Pet Manager reminds players to use File > Save Petz to keep changes. The [Help button](help-and-profile.md#help-buttons-of-the-ports-windows)
 at the right end of the Refresh row opens the page for the current window. Close, the title-bar X and Escape close the window.
 
-**Toy Case.** **Unlock Supported Toys** adds missing, implemented toy entries to
-the suitcase through its native catalog and persistence path. It neither
-spawns live toys nor enables unsupported modules. Mini-game prizes are
-ordinary toys, so this also unlocks every implemented prize. Go To already
-lists all available travel rooms.
+**[Toy Case](tools-menu.md#toy-case).** **Unlock All** adds every supported Case toy,
+including mini-game prizes. **Lock All** hides every available toy from the
+Case and search results. Both leave toys in the room and File Manager settings alone.
 
 **Tools > Pet Manager.** These controls require an explicitly selected live adopted pet. Each
 one writes the field the original game uses for that state:

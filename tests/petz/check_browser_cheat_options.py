@@ -100,6 +100,15 @@ def run(browser,origin,runtime):
         assert unlocked['inventory']['toys']['available']==unlocked['inventory']['toys']['total']>initial['inventory']['toys']['available'],unlocked
         assert set(before_case['rows'])<set(after_case['rows']) and len(after_case['rows'])==len(set(after_case['rows'])),after_case
         unlock_supported_toys(cheat);settled();assert native(page,CASE)['rows']==after_case['rows'],'Repeated unlock duplicated Case rows'
+        apply(cheat,'Lock All')
+        assert native(page,CHEATS)['inventory']['toys']=={'available':0,'total':total}
+        dismiss(cheat)
+        cheat=open_toy_case(page)
+        assert cheat.get_by_text(f"Toys: 0 of {total} available",exact=True).is_visible()
+        apply(cheat,'Unlock All')
+        assert cheat.get_by_text(f"Toys: {total} of {total} available",exact=True).is_visible()
+        assert native(page,CHEATS)['inventory']==unlocked['inventory']
+        assert native(page,CASE)['rows']==after_case['rows']
         unlocked_details=native(page,CASE_DETAILS)
         screenshot=ROOT/f'local/cheat-options-{runtime}-inventory.png';page.screenshot(path=str(screenshot))
         last=cheat.get_by_role('button',name='Help',exact=True);last.focus();last.press('Tab');assert cheat.evaluate('(e)=>e.contains(document.activeElement)')

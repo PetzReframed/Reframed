@@ -90,7 +90,7 @@ def panels(page):
         return {'refreshed': node.locator('[role=dialog] > div > p').first.inner_text(), 'diagnostics': len(before) > 0}
     def act_cheat(node):
         node.get_by_role('button', name='Refresh', exact=True).click(); busy('cheat')
-        assert node.get_by_role('button', name='Unlock Supported Toys', exact=True).is_visible()
+        assert node.get_by_role('button', name='Unlock All', exact=True).is_visible()
         return {'refreshed': node.locator('[role=status]').first.inner_text()}
     def act_local(node):
         folder = node.locator('[data-local-files-folder=songz]'); folder.click(); page.wait_for_timeout(150)

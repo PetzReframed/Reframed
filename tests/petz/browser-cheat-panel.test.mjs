@@ -58,12 +58,12 @@ test('Toy Case keeps the chosen toy, changes the action and forgets a removed se
  f.api.dispose();
 });
 
-test('the toy unlock action respects hidden and disabled controls without requiring tab navigation',async()=>{
- for(const policy of ['hidden','disabled']){
-  const f=fixture([],{[policy]:[key('unlock_toys')]});await f.api.open('cheat');
-  const unlock=f.button('Unlock Supported Toys');
-  if(policy==='hidden')assert.ok(!unlock);
-  else{assert.equal(unlock.disabled,true);unlock.fire('click');}
+test('both bulk toy actions respect hidden and disabled controls without requiring tab navigation',async()=>{
+ for(const policy of ['hidden','disabled'])for(const [name,control] of [['Unlock All','unlock_toys'],['Lock All','unlock_toys.lock_all']]){
+  const f=fixture([],{[policy]:[key(control)]});await f.api.open('cheat');
+  const button=f.button(name);
+  if(policy==='hidden')assert.ok(!button);
+  else{assert.equal(button.disabled,true);button.fire('click');}
   assert.deepEqual(f.calls,[]);f.api.dispose();
  }
 });
@@ -80,7 +80,7 @@ test('Toy Case leaves room items, weather and time to Scene even after refreshin
 test('Toy Case opens directly without tabs or pet selectors',async()=>{
  const f=fixture([row('a',maleCat.name,false)]);await f.api.open('cheat');
  assert.deepEqual(f.legends(),['Toy Case']);assert.ok(!f.container.querySelectorAll('button').some(b=>b.getAttribute('role')==='tab'));
- assert.ok(!f.input('Pet')&&!f.input('Pet That Left'));assert.equal(f.button('Unlock Supported Toys').disabled,false);
+ assert.ok(!f.input('Pet')&&!f.input('Pet That Left'));assert.equal(f.button('Unlock All').disabled,false);
  for(const label of ['Neglect...','Restore','Heal Pet','Reset Neglect','Set Need','Set Age','Set Trait','Swap Sex','Retake Picture','Set Results','Save Pet Limit'])assert.ok(!f.button(label),label);
  f.api.dispose();
 });
@@ -88,7 +88,7 @@ test('Toy Case opens directly without tabs or pet selectors',async()=>{
 test('Pet Manager fills values from the selected pet and keeps other tools separate',async()=>{
  const f=fixture([row('a',maleCat.name,false),row('b',femaleCat.name,true)]);await f.api.open('pet-manager');
  assert.deepEqual(f.legends(),['Pet']);assert.ok(!f.container.querySelectorAll('button').some(b=>b.getAttribute('role')==='tab'));
- for(const label of ['Neglect...','Restore','Unlock Supported Toys','Save Pet Limit'])assert.ok(!f.button(label),label);
+ for(const label of ['Neglect...','Restore','Unlock All','Lock All','Save Pet Limit'])assert.ok(!f.button(label),label);
  for(const label of ['Set Need','Set Trait','Spay / Neuter','Award Certificate','Set Results'])assert.equal(f.button(label).disabled,true,label);
  // Pair and pregnancy controls belong to Tools > Breed.
  for(const label of ['Love','Make pregnant','Finish Current Pregnancy','Stop Pregnancy','Speed Up Pregnancy'])assert.ok(!f.button(label),label);
@@ -192,7 +192,7 @@ test('translated Pet Manager and Breed controls preserve need indices, trait/gam
 for(const [kind,title]of [['cheat','cheats.title'],['pet-manager','petManager.title']])test(kind+' uses its service catalog for the title and panel',async()=>{
  const f=fixture([],{i18n:createBrowserI18n({messages:{[title]:'Page title','cheats.refresh':'Page refresh'}})});
  f.cheats.i18n=createBrowserI18n({messages:{[title]:'Service title','cheats.refresh':'Service refresh','dialog.closeWindow':'Service close'}});await f.api.open(kind);
- assert.equal(f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog').getAttribute('aria-label'),'Service title');assert.ok(f.button('Service refresh'));assert.equal(f.button('Page refresh'),undefined);assert.ok(kind==='cheat'?f.button('Unlock Supported Toys'):f.input('Pet'),'English fallback remains available');f.input('Service close').fire('click');assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+ assert.equal(f.container.querySelectorAll('section').find(e=>e.getAttribute('role')==='dialog').getAttribute('aria-label'),'Service title');assert.ok(f.button('Service refresh'));assert.equal(f.button('Page refresh'),undefined);assert.ok(kind==='cheat'?f.button('Unlock All'):f.input('Pet'),'English fallback remains available');f.input('Service close').fire('click');assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });
 
 test('translated Pet Manager choices retain growth eligibility and exact payloads under policy',async()=>{

@@ -19,6 +19,14 @@ test('a single toy lock takes an explicit state and a catalog key through the in
  assert.equal(browserCheatControlKey(request.action),'menu.options.cheat_options.unlock_toys.single');
 });
 
+test('Lock All saves once through the Toy Case action without accepting a target',async()=>{
+ const f=fixture(),command={action:'lock-toys'};
+ assert.equal(browserCheatControlKey(command.action),'menu.options.cheat_options.unlock_toys.lock_all');
+ assert.throws(()=>f.api.apply({...command,toyId:'catalog-entry'}),TypeError);
+ await f.api.apply(command);
+ assert.deepEqual(f.calls,['enter',['inventory',command],'commit','leave']);
+});
+
 test('cheat snapshots are detached and do not mutate; inventory commits inside the exclusive boundary',async()=>{
  const f=fixture(),snapshot=await f.api.snapshot();snapshot.pets[0].name=ADOPTION_NAMES.secondAdopted;assert.equal(f.rows[0].name,ADOPTION_NAMES.adopted);assert.deepEqual(f.calls,['enter','leave']);
  f.calls.length=0;const result=await f.api.apply({action:'unlock-toys'});assert.equal(result.message,'Toys unlocked.');assert.deepEqual(f.calls,['enter',['inventory',{action:'unlock-toys'}],'commit','leave']);
