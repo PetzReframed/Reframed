@@ -26,7 +26,7 @@ from tools.babyz.nursery_preview import (BOOK_SPREADS, CRIB_FRONT, DOLLS, PICTUR
                                         centering_offset, draw_frame, draw_red_picture_frame, draw_resting_toys, draw_shapes,
                                         first_fill_points, named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy,
                                         saved_frame_offset, toy_filmstrip)
-from tools.babyz.page_modules import (LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map,
+from tools.babyz.page_modules import (DOLL_MODULE, LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map,
                                       inline_module, module_script)
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.petz.assets import sounds_flac
@@ -1439,7 +1439,7 @@ def room_page(title: str, width: int, main: str, tail: str, modules=()) -> str:
     element, then its data blocks and scripts. The map comes first: a browser can refuse one added after a module."""
     # The first room's movable-toy module binds toys throughout a house. Register the live doll drawing
     # before that module starts, whichever room comes first.
-    dolls = inline_module(LIVE_MODULE.with_name("doll.mjs")) if 'id="movable-dolls"' in tail else ""
+    dolls = inline_module(DOLL_MODULE) if 'id="movable-dolls"' in tail else ""
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {import_map(modules) if modules else ""}<title>{title}</title>

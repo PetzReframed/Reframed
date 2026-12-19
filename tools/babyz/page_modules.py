@@ -22,6 +22,7 @@ CLOSET_MODULE = WEB / "babyz/closet.mjs"
 # The dolls and the baby's frames drawn live with the shared ball renderer, whose modules it imports
 # (babyz/live-drawing.md#on-the-pages).
 LIVE_MODULE = WEB / "babyz/live-models.mjs"
+DOLL_MODULE = WEB / "babyz/doll.mjs"
 # The entries of a playable room's import map: the renaming form, the storage controls, the Back Up and Restore
 # that the controls load at their first use, the closets and the live drawing.
 ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs", CLOSET_MODULE, LIVE_MODULE)

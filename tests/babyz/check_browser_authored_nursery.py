@@ -35,7 +35,7 @@ from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (clip_sources, image_source, movable_toy_element, play_foley, save_copy_panel,
                                          saved_baby_identity, saved_body_parts, storage_panel)
-from tools.babyz.page_modules import CLOSET_MODULE, LIVE_MODULE, ROOM_MODULES, import_map, inline_module, module_script
+from tools.babyz.page_modules import CLOSET_MODULE, DOLL_MODULE, LIVE_MODULE, ROOM_MODULES, import_map, inline_module, module_script
 from tools.babyz.pose_preview import BABY_VOICE_LISTENER
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
@@ -3041,7 +3041,7 @@ def authored_closet_server():
   {doll}
 </div>
 <script type="application/json" id="movable-dolls">{json.dumps(dolls)}</script>
-{inline_module(LIVE_MODULE.with_name("doll.mjs"))}
+{inline_module(DOLL_MODULE)}
 <script type="module">{intercom}</script>
 {module_script(CLOSET_MODULE)}
 </html>
