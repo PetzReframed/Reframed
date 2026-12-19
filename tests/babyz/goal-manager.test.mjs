@@ -440,6 +440,46 @@ test("a successful offer clears the waiting goals and starts held play at priori
   assert.deepEqual(view.calls, [["reach", view.toy], ["playScript", 53]]);
 });
 
+test("goal 21 and ordinary play can both answer a glance at a loose block", () => {
+  const toy = {dataset: {toyKind: "block"}};
+  function glance(event, options = {}, crying = false) {
+    return searchEventGoals(event, toy, [200, 200, 300, 300], [0, 0, 1024, 768], crying, false, null,
+                            () => true, options);
+  }
+  const build = {name: "playBlocks", weight: 26, priority: 25, sprite: toy};
+  const play = {name: "playWithSprite", weight: 26, priority: 25, sprite: toy};
+  assert.deepEqual(glance(19, {energy: 15}), [build, play]);
+  assert.deepEqual(glance(21), [{...build, priority: 98}, {...play, priority: 98}]);
+  assert.deepEqual(glance(19, {energy: 14}), [play]);
+  assert.deepEqual(glance(19, {building: true}), [play]);
+  assert.deepEqual(glance(19, {playingWithBlock: true}), [build]);
+  assert.deepEqual(glance(19, {}, true), []);
+  assert.deepEqual(glance(19, {cryConcept: 96}, true), [build, play]);
+  toy.dataset.blockStructure = "host";
+  assert.deepEqual(glance(19), [play]);
+});
+
+test("the block goal keeps its place from the ordinary pickup into plan 25", () => {
+  const view = holdPage({turn: -1, words: [40]});
+  view.toy.dataset = {toyKind: "block"};
+  view.inHand = () => false;
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 21, priority: 25, sprite: view.toy});
+  goals.update();
+  const current = () => {
+    const {id, priority, phase, ends, plan} = goals.active();
+    return [id, priority, phase, ends, plan.id, plan.step];
+  };
+  assert.deepEqual(current(), [21, 99, 1, false, 23, 1]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["pickUp", true]);
+  view.toy.held = true;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(current(), [21, 99, 2, true, 25, 5]);
+  assert.deepEqual(view.calls.at(-1), ["locomoteToCursor", -60, -55]);
+  assert.deepEqual(view.words, []);
+});
+
 test("a block handoff raises goal 21 to 99 and a nearby offer can extend its request to 30 seconds", () => {
   for (const distance of [399, 400]) {
     const view = holdPage({turn: 1});

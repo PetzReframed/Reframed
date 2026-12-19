@@ -608,6 +608,48 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x55fc50, "call", "dword ptr [edx + 0x374]"), (0x55fc62, "mov", "edx, dword ptr [ecx + 0x540c]"),
                    (0x55fc71, "push", "eax"), (0x55fc80, "call", "dword ptr [edx + 0x354]")])
 
+    def test_goal_21_finds_the_nearest_loose_block_when_no_sprite_is_offered(self):
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x62c, 0x9f4)], [0x44a0bb, 0x5955c3])
+        self.same([(0x548217, "cmp", "dword ptr [ebp + 0xc], 0"), (0x54821d, "cmp", "dword ptr [ebp + 0xc], 3"),
+                   (0x548327, "call", "dword ptr [edx + 0x8c8]"), (0x548345, "push", "0x15"),
+                   (0x54835f, "call", "dword ptr [edx + 8]"), (0x548383, "call", "dword ptr [eax + 0x588]"),
+                   (0x5483a1, "call", "dword ptr [edx + 0x62c]"), (0x44a0c2, "mov", "al, 1"),
+                   (0x5483cb, "cmp", "eax, 0xf"), (0x5483ce, "jge", "0x5483d7"),
+                   (0x54841b, "push", "0"), (0x54841d, "push", "0"), (0x548427, "call", "dword ptr [edx + 0x9f4]"),
+                   (0x548506, "cmp", "eax, 6"), (0x5485be, "call", "0x5e4978"),
+                   (0x548613, "call", "dword ptr [eax + 0x464]")])
+        # FindBlockToy screens the room's toys for type 6 and skips a block holding other blocks.
+        # The first result survives a tie in rounded draw-point distance.
+        self.same([(0x595633, "mov", "dword ptr [ebp - 0xac], 6"),
+                   (0x595647, "mov", "dword ptr [ebp - 0xa4], 2"),
+                   (0x5956db, "call", "dword ptr [edx + 0x488]"), (0x5957ad, "call", "0x5ec20e"),
+                   (0x595909, "call", "0x40b660"), (0x59592a, "je", "0x59597e"),
+                   (0x5959b6, "call", "dword ptr [edx + 0x40]"), (0x595a16, "call", "dword ptr [edx + 0x40]"),
+                   (0x595a88, "call", "0x6b50fe"), (0x595aa4, "call", "0x492cb0"), (0x595ab5, "jge", "0x595ac3")])
+
+    def test_a_glance_halves_the_block_weight_and_event_21_raises_its_priority(self):
+        # Priority 25 otherwise, 75 + 23 with event 21 and the cursor. A matching want gets 98 too.
+        self.same([(0x548884, "cmp", "dword ptr [ebp + 0x10], 0x15"),
+                   (0x548890, "mov", "dword ptr [ebp - 0x1c4], 0x19"),
+                   (0x5488a4, "cmp", "edx, dword ptr [0x7c71a0]"), (0x5488b6, "and", "eax, 0x17"),
+                   (0x5488b9, "add", "eax, 0x4b"), (0x548902, "call", "dword ptr [edx + 0x60c]"),
+                   (0x548914, "mov", "dword ptr [eax], 0x62"), (0x548dfc, "fmul", "qword ptr [0x6cae98]")])
+        self.assertEqual(struct.unpack("<d", self.read(0x6cae98, 8)), (0.5,))
+        # A cry match replaces the three attitude terms with 200. The toy's own term remains.
+        self.same([(0x548e1b, "mov", "dword ptr [ebp - 0x18], 0xc8"), (0x548e25, "mov", "dword ptr [edx], 0x62"),
+                   (0x548e30, "push", "1"), (0x548e32, "push", "0x4b"), (0x548e34, "push", "0x64"),
+                   (0x548e99, "push", "0"), (0x548f02, "push", "2"), (0x548f04, "push", "0x32"),
+                   (0x548f06, "push", "0"), (0x548fc4, "mov", "esi, 3"), (0x548fee, "fmul", "qword ptr [ebp - 0x20]")])
+
+    def test_an_unheld_block_takes_plan_23_before_the_building_phase(self):
+        self.same([(0x549132, "mov", "dword ptr [eax + 0x3c], 1"), (0x54913e, "mov", "dword ptr [ecx + 0x3c], 2"),
+                   (0x549174, "mov", "byte ptr [edx + 0x15d], 1"), (0x54917e, "mov", "dword ptr [eax + 0x44], 0x17"),
+                   (0x549188, "mov", "dword ptr [ecx + 0x68], 0"), (0x549197, "mov", "byte ptr [edx + 0x15c], 1"),
+                   (0x5491a1, "mov", "byte ptr [eax + 0x15f], 1"), (0x5491c3, "cmp", "dword ptr [eax + 0x3c], 2"),
+                   (0x5491e0, "mov", "dword ptr [eax + 0x34], 0"), (0x5491fb, "call", "dword ptr [edx + 0x14]")])
+        self.same([(0x56f9d3, "call", "dword ptr [eax + 0x7ec]"), (0x56fa64, "call", "dword ptr [edx + 0x800]"),
+                   (0x56fb4f, "call", "dword ptr [edx + 0x460]"), (0x56fb72, "call", "dword ptr [edx + 0x58]")])
+
     def test_taking_a_block_starts_goal_21_and_turns_for_plan_25(self):
         # Goal 26 tests toy type 6, then adds goal 21 at priority 98. That goal raises its priority
         # to 99 and enters plan 25 directly when the block is the held sprite.
