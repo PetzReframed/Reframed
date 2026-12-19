@@ -26,6 +26,7 @@ from deploy.server import GameServer, babyz_compression, load_babyz_nursery, pro
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import handler_for
 from server.petz.textures import png_image
+from tools.babyz.adoption import new_baby
 from tools.babyz.baby_book import BOOK_BITMAPS, photo_palette
 from tools.babyz.care_fields import read_care_fields
 from tools.babyz.diaper_genie import genie_layer, genie_scripts
@@ -2505,7 +2506,7 @@ def camera_expected(background):
 
 
 @contextmanager
-def authored_house_server(book=False, local_files=False, mirror=False, frames=False):
+def authored_house_server(book=False, local_files=False, mirror=False, frames=False, adoption=None):
     """A room of the house page with the bar's camera and the storage panel, served through the production handler
     with the repository's web folder, whose /shared/ modules and JPEG XL codec the photos need. With `book` the page
     keeps a baby and carries the Baby Book's bitmaps as tools/babyz/baby_book.py writes them, here each a gray square.
@@ -2561,7 +2562,8 @@ def authored_house_server(book=False, local_files=False, mirror=False, frames=Fa
 </div></section>
 <svg width="0" height="0" aria-hidden="true"><defs><g id="camera-pose">
   <rect width="6" height="8" fill="{CAMERA_COLORS["baby"]}"/></g></defs></svg>
-{storage_panel("Nursery", authored_kept_save() if book else None)}{art}
+{storage_panel("Nursery", authored_kept_save() if book else None,
+               initial_fatness=adoption.code.fatness if adoption else None, adoption=adoption)}{art}
 </html>
 """
     with TemporaryDirectory() as temp:
@@ -2579,6 +2581,41 @@ def authored_house_server(book=False, local_files=False, mirror=False, frames=Fa
             finally:
                 server.shutdown()
                 thread.join()
+
+
+def check_adoption_storage(browser, url):
+    """Keep a meal in the prepared house and restore the same care in an empty profile."""
+    from playwright.sync_api import expect
+
+    archive = None
+    for fresh in (False, True):
+        context = browser.new_context(accept_downloads=True)
+        try:
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(url)
+            status = page.locator("#babyz-storage")
+            expect(status).to_have_attribute("data-fullness", "50")
+            expect(page.locator("#babyz-download-baby")).to_have_count(0)
+            if fresh:
+                with page.expect_navigation():
+                    page.locator("#babyz-restore-file").set_input_files(
+                        {"name": "backup.zip", "mimeType": "application/zip", "buffer": archive})
+            else:
+                page.evaluate("""document.dispatchEvent(new CustomEvent('babyz-care-fields',
+                    {detail: {fullness: 77, energy: 33}}))""")
+                page.reload()
+            expect(status).to_have_attribute("data-fullness", "77")
+            expect(status).to_have_attribute("data-energy", "33")
+            assert not page.evaluate("Object.keys(localStorage).some(key => key.startsWith('babyz:baby:'))")
+            if not fresh:
+                with page.expect_download() as pending:
+                    page.locator("#babyz-back-up").click()
+                archive = pending.value.path().read_bytes()
+            assert not errors, errors
+        finally:
+            context.close()
 
 
 def check_camera(browser, url):
@@ -3889,6 +3926,9 @@ def main():
                         or args.turn_back_only or args.walk_only or args.spoon_only or args.mirror_only)
             if full or args.storage_only:
                 check_storage(browser, url)
+                adoption = new_baby(saved_baby_identity(authored_kept_save())[0], "9-jdbc-daem-dgd")
+                with authored_house_server(adoption=adoption) as house:
+                    check_adoption_storage(browser, house)
             if args.save_only:
                 page = browser.new_page()
                 page.goto(url)

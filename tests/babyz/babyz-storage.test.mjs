@@ -133,6 +133,98 @@ function bound(page, storage, options = {}) {
   return page;
 }
 
+function adoptionPage(id) {
+  const page = roomPage("Nursery");
+  const name = readBabySaveParts(authoredBaby()).name;
+  Object.assign(page.nodes["babyz-storage"].dataset, {adoptionId: id, adoptionName: name, initialFatness: "25"});
+  page.nodes["baby-energy"] = {dataset: {}};
+  page.nodes["baby-care"] = {dataset: {}};
+  page.nodes["baby-live"] = {dataset: {}};
+  page.nodes["held-audio"] = {dataset: {}};
+  return page;
+}
+
+test("a code adoption keeps care, clothes, diaper and illness without a native save or a second baby's data", async () => {
+  const storage = memoryStorage(), id = await sha256(authoredBaby());
+  const page = bound(adoptionPage(id), storage);
+  assert.match(page.status(), /is kept in this browser/);
+  assert.equal(page.nodes["baby-care"].dataset.fatness, "25");
+  page.feed({fullness: 76, energy: 35, fatness: 27, lastMealTime: 100, medicine: 7});
+  page.travel("Kitchen");
+  assert.equal(JSON.parse(storage.getItem("babyz:adoption:" + id)).room, "Kitchen");
+  page.diaper(1);
+  page.illness({sick: true, spots: null});
+  const clothes = {worn: [], dropped: []};
+  page.clothes(clothes);
+  const next = bound(adoptionPage(id), storage);
+  assert.deepEqual(next.nodes["baby-care"].dataset, {fullness: "76", fatness: "27", lastMealTime: "100"});
+  assert.equal(next.nodes["baby-energy"].dataset.energy, "35");
+  assert.equal(next.nodes["baby-energy"].dataset.brain4, "7");
+  assert.equal(next.nodes["baby-energy"].dataset.sick, "1");
+  assert.equal(next.nodes["held-audio"].dataset.diaperStatus, "1");
+  assert.deepEqual(JSON.parse(next.nodes["baby-live"].dataset.clothes), clothes);
+  const other = bound(adoptionPage("0".repeat(64)), storage);
+  assert.equal(other.nodes["baby-care"].dataset.fullness, "50");
+  assert.equal(other.nodes["baby-live"].dataset.clothes, undefined);
+  assert.deepEqual(keptBabies(storage), {babies: [], unreadable: 0});
+});
+
+test("adoption backups restore the prepared baby's progress and reject damaged care before changing any room", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const id = await sha256(authoredBaby()), storage = memoryStorage(), restored = memoryStorage();
+  const page = bound(adoptionPage(id), storage);
+  page.feed({fullness: 78, energy: 40});
+  const key = "babyz:adoption:" + id;
+  const {file} = await exportBabyzBackup({storage});
+  await restoreBabyzBackup({file, storage: restored});
+  assert.equal(bound(adoptionPage(id), restored).nodes["baby-care"].dataset.fullness, "78");
+  const resting = bound(adoptionPage(id), restored, {now: () => 1_000_010_801, random: () => 30000});
+  assert.equal(resting.nodes["baby-energy"].dataset.energy, "100");
+  const malformed = JSON.parse(storage.getItem(key));
+  malformed.care.fullness = 150;
+  storage.setItem(key, JSON.stringify(malformed));
+  const before = babyzEntries(restored);
+  await assert.rejects(async () => {
+    const damaged = await exportBabyzBackup({storage});
+    await restoreBabyzBackup({file: damaged.file, storage: restored});
+  }, /fullness|adoption/);
+  assert.deepEqual(babyzEntries(restored), before);
+});
+
+test("an older backup of the rooms leaves an unlisted adoption and its belongings alone", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const storage = memoryStorage([["babyz:area", "Nursery"]]);
+  const {file} = await exportBabyzBackup({storage});
+  const id = await sha256(authoredBaby());
+  const page = bound(adoptionPage(id), storage);
+  page.feed({fullness: 78});
+  page.diaper(1);
+  page.illness({sick: true, spots: null});
+  page.clothes({worn: [], dropped: []});
+  const before = babyzEntries(storage);
+  storage.setItem("babyz:area", "Kitchen");
+  await restoreBabyzBackup({file, storage});
+  assert.deepEqual(babyzEntries(storage), before);
+});
+
+test("a stale adoption cannot overwrite a newer meal, and a damaged record stays untouched", async () => {
+  const id = await sha256(authoredBaby()), storage = memoryStorage();
+  const first = bound(adoptionPage(id), storage), other = bound(adoptionPage(id), storage);
+  first.feed({fullness: 75});
+  other.feed({fullness: 12});
+  assert.match(other.status(), /Another tab/);
+  assert.doesNotMatch(other.status(), /Download/);
+  assert.equal(bound(adoptionPage(id), storage).nodes["baby-care"].dataset.fullness, "75");
+  const key = "babyz:adoption:" + id;
+  storage.setItem(key, "bad");
+  const broken = bound(adoptionPage(id), storage);
+  assert.match(broken.status(), /cannot be read/);
+  broken.diaper(1);
+  broken.feed({energy: 25});
+  assert.equal(storage.getItem(key), "bad");
+  assert.equal(storage.getItem(babyzDiaperKey(id)), null);
+});
+
 test("a load restores energy strictly after three hours from the last care or room save", async () => {
   const save = authoredBaby(), id = await sha256(save);
   const storage = memoryStorage();

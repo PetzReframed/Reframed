@@ -88,7 +88,7 @@ def save_copy_panel() -> str:
 
 
 def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = (),
-                  initial_fatness: int | None = None) -> str:
+                  initial_fatness: int | None = None, *, adoption=None) -> str:
     """Back Up and Restore in the page's text, the Picture Gallery button and its dialog, shown only where the page
     keeps photos (web/babyz/photos.mjs, babyz/photos-and-baby-book.md), and the save the page was prepared with, kept
     by its SHA-256 (web/babyz/storage-page.mjs, babyz/storage.md)."""
@@ -104,6 +104,11 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
         download = '<button type="button" id="babyz-download-baby" disabled>Download .baby</button>'
+    if adoption is not None:
+        # Include the child script and the resolved appearance in the key. No original
+        # code, native save or adoption data apart from the display name goes into it as text.
+        identity = sha256(json.dumps(adoption).encode("ascii")).hexdigest()
+        development += f' data-adoption-id="{identity}" data-adoption-name="{escape(adoption.name)}"'
     if initial_fatness is not None:
         development += f' data-initial-fatness="{initial_fatness}"'
     if disliked_foods:

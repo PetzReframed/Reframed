@@ -158,6 +158,12 @@ Clot_Pants.clz = \Resource\Clothes\Pants.clo
             with self.subTest(outfit=outfit):
                 self.assertEqual(adoption_clothes(outfit, garments), worn)
 
+    def test_new_baby_resolves_zero_seed_before_storing_the_adoption(self):
+        with patch("tools.babyz.adoption.randrange", side_effect=[0, 300, 0]) as draw:
+            baby = new_baby(self.id().split(".")[-1], "0-bbaa-aaaq-gbd")
+        self.assertEqual(baby.code.seed, 1)
+        self.assertEqual(draw.call_count, 3)
+
     def test_zero_seed_draws_once_and_uses_at_least_one(self):
         code = AdoptionCode("WGX", 0, (), 50, False)
         module = AppearanceModule("WGX")

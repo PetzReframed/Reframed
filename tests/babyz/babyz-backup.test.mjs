@@ -149,6 +149,16 @@ test("a section the backup lacks leaves this browser's as it is, from a version 
   assert.deepEqual(babyzEntries(target), babyzEntries(storage));
 });
 
+test("a malformed code adoption in a correctly listed archive cannot replace room state", async () => {
+  const entries = [["babyz:adoption:" + "1".repeat(64), JSON.stringify({version: 1, room: "Nursery"})]];
+  const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
+  const file = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
+    settings: {id: await sha256(bytes), size: bytes.length, keys: 1}}, {[SETTINGS]: bytes});
+  const storage = memoryStorage([["babyz:area", "Kitchen"]]);
+  await assert.rejects(restoreBabyzBackup({file, storage}), /adoption/);
+  assert.equal(storage.getItem("babyz:area"), "Kitchen");
+});
+
 test("a write the browser refuses puts the previous names back", async () => {
   const {storage} = await household();
   const made = await exportBabyzBackup({storage});

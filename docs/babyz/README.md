@@ -4,7 +4,7 @@ The Babyz tools prepare the Nursery, the Kitchen and the house's other five room
 
 - [Nursery resources, furnishings and toys](nursery.md) covers the inventory, filmstrips, placement records, sound, prop behavior, and how balls, lines, paint and textures are drawn.
 - [Baby poses, actions and saves](poses-and-saves.md) covers pickup, landing, appearance, identity and native save fields.
-- [Open the house with an adoption code](poses-and-saves.md#opening-the-house-with-an-adoption-code) to choose a name and play with a new baby for one visit. The house reads the original appearance and outfit without creating a save.
+- [Open the house with an adoption code](poses-and-saves.md#opening-the-house-with-an-adoption-code) to name a baby and play with the appearance and outfit from the code. The [house keeps care and clothes](storage.md#a-baby-adopted-from-a-code) across visits and in browser backups.
 - [Baby action scheduling and autonomous play](autonomous-play.md) covers the script queue, the planner hand-off after a landing and the fresh-entry goal.
 - [Babyz rooms: contents, closets and interaction points](rooms.md) inventories the Attic, Back Yard, Clothes Closet, Family Room and Playroom modules, the closets, the saved room records and which installed content is stock, and describes how the prepared rooms draw them.
 - [Kitchen furniture, food storage and high chairs](kitchen.md) covers the Kitchen's doors, cabinets, food closet, microwave, sink, high chairs and first fill, and how the prepared Kitchen draws them.

@@ -44,7 +44,17 @@ The preparer writes the save it was given into the page as a data block (`babyz-
 - If the kept value cannot be read, or holds another baby, the page shows the baby it was prepared with and keeps nothing of it. The value stays as it is until a restore replaces it.
 - If the page cannot use the browser's storage (a page opened from disk in a browser that refuses storage to files), it says so and offers neither Back Up nor Restore.
 
-The status line beside the buttons then says `<name> is kept in this browser, in the Nursery.` with the saved name. A page prepared without `--saved-baby` keeps nothing of its baby, neither its care fields nor its clothes nor a dirty diaper nor its illness, so a reload starts the baby again as the page was prepared, and the page still backs up the rooms. The page draws the baby from the appearance it was prepared with: the kept save decides what is saved, and the browser does not draw a baby from a save.
+The status line beside the buttons then says `<name> is kept in this browser, in the Nursery.` with the saved name. A page with neither a save nor an adoption code starts its baby afresh on reload. It still backs up the rooms.
+
+### A baby adopted from a code
+
+The [prepared house](poses-and-saves.md#what-the-adoption-code-determines) keeps this baby's room, name and care under `babyz:adoption:<id>`. The identifier comes from the resolved appearance, name, outfit, starting fatness, child script and food choices. The wardrobe, diaper and illness use the same keys by identifier as for a saved baby. After more than three hours away the same rest and illness rules apply. If another tab changes the baby, reload to pick up its changes.
+
+Keep the prepared page as well as the ZIP. **Back Up** includes these records with the room settings. Restore them in a copy of the same house. Preparing another page with the same code can draw a different script, food or appearance and give the baby a different identifier. Restoring a ZIP that leaves out this adoption keeps its care, diaper, clothes and illness. A code alone supplies no original `.baby` record for **Download .baby**.
+
+### Returning to a room
+
+The page draws the baby from the appearance it was prepared with: the kept save decides what is saved, and the browser does not draw a baby from a save.
 
 On the house page a `babyz-room-enter` event on the document, with `detail` `{room}`, keeps the baby in that room. The travel between the rooms sends it as the player arrives ([Travel between the Babyz rooms](travel.md#the-prepared-house-page)).
 

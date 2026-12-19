@@ -188,7 +188,7 @@ python -m tools.babyz.house_browser local/house.html --adoption-code "<your code
 
 Use either these two options or `--saved-baby`. With a twin code the house shows the first baby. The original asks for each name and calls `CreateBaby` a second time with the same code (`0x518f36–0x518fa0`, `0x60fc86–0x60fcd1`). The name appears on the page. The code stays out of the page, though it can remain in shell history. Keep the output private if the name is private.
 
-The original creates a sprite, draws its portrait and dresses it before calling `SaveAnAdoptedPet` (`0x61016e`, `0x610181`, `0x610fa4`, `0x611404`). The page prepares the appearance directly. It creates no `.baby`, portrait or record for a second baby. Care and wardrobe changes to this baby last for this visit. To resume a saved baby, back it up or download its changed care values, [open its save](#open-the-nursery-with-a-saved-babys-identity).
+The original creates a sprite, draws its portrait and dresses it before calling `SaveAnAdoptedPet` (`0x61016e`, `0x610181`, `0x610fa4`, `0x611404`). The page prepares the appearance directly. It creates no `.baby`, portrait or record for a second baby. The house [keeps care and clothing in this browser](storage.md#a-baby-adopted-from-a-code) and includes them in **Back Up**. Return to the same prepared house to resume. To download a changed original save, [start with that save](#open-the-nursery-with-a-saved-babys-identity).
 
 ### What the adoption code determines
 

@@ -44,28 +44,46 @@ export function readCareFields(bytes) {
     lastMealTime: view.getInt32(LAST_MEAL_TIME, true), savedTime: view.getInt32(SAVED_TIME, true)};
 }
 
-// A copy with the given fields ({energy, fullness, fatness, sickness, medicine, illness, chickenPox, lastMealTime,
-// savedTime}, each optional) and both checksums updated; every other byte is kept.
-export function editCareFields(bytes, changes) {
-  const bodyEnd = checkedBody(bytes);
-  const copy = new Uint8Array(bytes);
-  const view = new DataView(copy.buffer);
+function checkChanges(changes) {
   for (const [name, value] of Object.entries(changes)) {
     if (value === undefined) continue;
     if (name === "lastMealTime" || name === "savedTime") {
       if (!Number.isInteger(value) || value < 0 || value > 0x7fffffff) {
         throw new Error(`The ${name === "savedTime" ? "save time" : "last meal time"} must be a whole number of seconds from 0 to 2147483647.`);
       }
-      view.setInt32(name === "savedTime" ? SAVED_TIME : LAST_MEAL_TIME, value, true);
     } else if (Object.hasOwn(WRITABLE_BRAINS, name)) {
       // XBrain::SetVal keeps 0-100 (0x492f8a-0x492f9d); the stream reader copies any value unchecked.
       if (!Number.isInteger(value) || value < 0 || value > 100) {
         throw new Error(`The ${name} must be a whole number from 0 to 100.`);
       }
-      view.setInt32(BRAINS + 4 * WRITABLE_BRAINS[name], value, true);
     } else {
       throw new Error(`The ${name} is not a care field of the save.`);
     }
+  }
+}
+
+// Code adoptions keep the same editable values without manufacturing a .baby body or portraits.
+export function adoptionFields(care) {
+  if (!care || !["savedTime", "lastMealTime", ...Object.keys(WRITABLE_BRAINS)].every(key => Number.isInteger(care[key]))) {
+    throw new Error("The adoption has incomplete care fields.");
+  }
+  checkChanges(care);
+  const brains = [];
+  for (const [name, index] of Object.entries(WRITABLE_BRAINS)) brains[index] = care[name];
+  return {...care, brains};
+}
+
+// A copy with the given fields ({energy, fullness, fatness, sickness, medicine, illness, chickenPox, lastMealTime,
+// savedTime}, each optional) and both checksums updated; every other byte is kept.
+export function editCareFields(bytes, changes) {
+  const bodyEnd = checkedBody(bytes);
+  const copy = new Uint8Array(bytes);
+  const view = new DataView(copy.buffer);
+  checkChanges(changes);
+  for (const [name, value] of Object.entries(changes)) {
+    if (value === undefined) continue;
+    const at = name === "savedTime" ? SAVED_TIME : name === "lastMealTime" ? LAST_MEAL_TIME : BRAINS + 4 * WRITABLE_BRAINS[name];
+    view.setInt32(at, value, true);
   }
   let sum = 0;
   for (let at = BODY; at < bodyEnd; at++) sum += copy[at];

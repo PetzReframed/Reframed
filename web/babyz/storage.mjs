@@ -4,6 +4,7 @@
 // - babyz:baby:<id>, a baby as last saved, {"version":1,"room":"Nursery","save":"<the .baby file in base64>"}. Its
 //   id is the SHA-256 of the save its page was prepared with, so each page finds its own baby. The save is kept whole,
 //   every byte the page does not change as it was.
+// - babyz:adoption:<id> holds a code adoption's care with the room settings in a backup.
 // - Every other babyz: name is a room's state, written by the module that draws it: the windows (window-state.mjs),
 //   the diaper genie (diaper-genie.mjs),
 //   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs), the Kitchen's foods
@@ -13,6 +14,7 @@
 //   Picture Gallery's choices (babyzPreferences) and the voice option (BABYZ_VOICE_KEY) are kept and backed up with
 //   them.
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
+import {adoptionFields} from "./care-fields.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 
 export const BABYZ_STORAGE_PREFIX = "babyz:";
@@ -59,6 +61,25 @@ export function encodeBabySave(bytes) {
 export function decodeBabySave(text) {
   if (typeof text !== "string" || !BASE64.test(text)) throw new Error("The kept baby is not a saved file.");
   return Uint8Array.from(atob(text), ch => ch.charCodeAt(0));
+}
+
+export const ADOPTION_PREFIX = BABYZ_STORAGE_PREFIX + "adoption:";
+
+export function readAdoption(key, value) {
+  let record;
+  try {
+    record = JSON.parse(value);
+  } catch {
+    throw new Error("The adoption cannot be read.");
+  }
+  if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(key.slice(ADOPTION_PREFIX.length)) ||
+      record?.version !== 1 || Object.keys(record).sort().join() !== "care,name,room,version" ||
+      !BABYZ_ROOMS.includes(record.room) || typeof record.name !== "string" ||
+      !record.name.trim() || record.name.length > 255 || record.name.includes("\0")) {
+    throw new Error("The adoption cannot be read.");
+  }
+  adoptionFields(record.care);
+  return record;
 }
 
 // A kept baby's value; the save must be one the game reads.

@@ -24,7 +24,8 @@ import {backupArchiveFilename, createBackupArchiveWriter} from "../shared/browse
 import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExactKeys as exactKeys, backupSettingsBytes,
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {BABYZ_ROOMS, babyRecord, babyzBabyKey, babyzRoomStateKey, babyzStorageKey, keptBabies} from "./storage.mjs";
+import {ADOPTION_PREFIX, BABYZ_ROOMS, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzIllnessKey,
+  babyzRoomStateKey, babyzStorageKey, keptBabies, readAdoption} from "./storage.mjs";
 
 export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
 export const BABYZ_BACKUP_SETTINGS_MEMBER = "Babyz/Settings/storage.json", BABYZ_BACKUP_SETTINGS_FORMAT = "babyz-browser-settings";
@@ -66,6 +67,9 @@ async function keptPhotos(photos) {
 export async function exportBabyzBackup({storage, photos = null}) {
   const {babies, unreadable} = keptBabies(storage);
   const settings = createBackupSettingsStore(storage, babyzRoomStateKey).loadEntries();
+  for (const [key, value] of settings) {
+    if (key.startsWith(ADOPTION_PREFIX)) readAdoption(key, value);
+  }
   const photoFiles = await keptPhotos(photos);
   if (!babies.length && !settings.length && !photoFiles.length) throw new Error("This browser keeps nothing of Babyz to back up.");
   if (babies.length > BABYZ_BACKUP_LIMITS.babies) throw new Error("This browser keeps more babies than a backup carries.");
@@ -169,6 +173,10 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
   const settings = withSettings ? readBackupSettingsMember(manifest.settings, bytesOf.get(BABYZ_BACKUP_SETTINGS_MEMBER),
     ids.get(BABYZ_BACKUP_SETTINGS_MEMBER), {format: BABYZ_BACKUP_SETTINGS_FORMAT, accepts: babyzRoomStateKey}) : null;
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
+  // Code adoptions are small care records in settings, separate from the native saves.
+  for (const [key, value] of settings ?? []) {
+    if (key.startsWith(ADOPTION_PREFIX)) readAdoption(key, value);
+  }
   // The last synchronous step of the photo transaction writes the baby's and rooms' records. A localStorage
   // exception aborts the transaction. If IndexedDB then fails to commit, put the previous records back.
   const store = createBackupSettingsStore(storage, key => babyzStorageKey(key) &&
@@ -178,7 +186,19 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
   function replaceRecords() {
     if (!records.length) return;
     const current = store.loadEntries();
-    store.restoreEntries(records);
+    // A backup of another house (including older backups of rooms alone) has no
+    // record for this adoption. Keep its care and belongings together.
+    const next = new Map(records);
+    for (const [key, value] of current) {
+      if (!key.startsWith(ADOPTION_PREFIX) || next.has(key)) continue;
+      next.set(key, value);
+      const id = key.slice(ADOPTION_PREFIX.length);
+      for (const name of [babyzClothesKey(id), babyzDiaperKey(id), babyzIllnessKey(id)]) {
+        const kept = storage.getItem(name);
+        if (kept !== null) next.set(name, kept);
+      }
+    }
+    store.restoreEntries(next);
     previous = current;
   }
   if (photoEntries.length) {

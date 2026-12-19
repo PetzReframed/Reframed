@@ -69,6 +69,9 @@ def new_baby(name: str, code: str) -> NewBaby:
     # food, but a draw of the bottle adds nothing (0x58f574-0x58f5c8).
     load_type = 1 + (randrange(32768) >> 2) % 3
     food = 108 + (randrange(32768) >> 2) % 9 if (randrange(32768) >> 2) % 100 < 75 else 108
+    # Keep the generated appearance and its storage identity on the same seed.
+    if decoded.seed == 0:
+        decoded = decoded._replace(seed=max(1, randrange(32768)))
     return NewBaby(name, decoded, load_type, () if food == 108 else (food,))
 
 

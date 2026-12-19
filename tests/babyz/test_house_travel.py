@@ -218,6 +218,9 @@ class HousePageTests(unittest.TestCase):
         page = Page(html)
         self.assertIn(f"<p>Baby: {self.root.name}&amp;</p>", html)
         self.assertNotIn(code, html)
+        panel = page.having("id", "babyz-storage")[0][1]
+        self.assertEqual(panel["data-adoption-name"], name)
+        self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
         self.assertFalse(page.having("id", "babyz-saved-baby"))
         self.assertFalse(page.having("id", "babyz-download-baby"))
         self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-disliked-foods"], "112")
