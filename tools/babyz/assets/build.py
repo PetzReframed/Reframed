@@ -8,10 +8,9 @@ from tempfile import TemporaryDirectory
 from tools.babyz.assets.source import read_stock, stock
 from tools.babyz.assets.tree import BUILD, FORMAT, TREE, descriptors
 from tools.babyz.baby_book import BOOK_BITMAPS
-from tools.babyz.house_browser import write_house_page
 from tools.babyz.program import BITMAPS, SCRIPT_COMMANDS
 from tools.petz.assets import pictures, sounds_flac, tables
-from tools.petz.assets.build import module_bytes, program_parts, write
+from tools.petz.assets.build import module_bytes, program_parts, tree_signature, write
 from tools.petz.assets.extract import read_module
 from tools.petz.assets.kinds import kinds
 
@@ -85,6 +84,24 @@ def reconstruct(tree: Path, output: Path | None = None, game_dir: Path | None = 
     return len(sources)
 
 
+def source_directory(tree: Path = TREE, out: Path = BUILD) -> Path:
+    """The house command can use the same rebuilt files until a named input changes."""
+    if not (tree / "index.json").is_file():
+        raise ValueError("Check out resources/babyz or set BABYZ_GAME_DIR to use a local installation.")
+    marker = out / "babyz-build.json"
+    record = json.loads(marker.read_bytes()) if marker.is_file() else {}
+    source = out / "source"
+    if record.get("format") == FORMAT and record.get("tree") == tree_signature(tree):
+        saved = record["source"]
+        actual = {p.relative_to(source).as_posix(): p for p in source.rglob("*") if p.is_file()}
+        if actual.keys() == saved.keys() and all(
+                not p.is_symlink() and sha256(p.read_bytes()).hexdigest() == saved[name]
+                for name, p in actual.items()):
+            return source
+    build(tree, out, bundle=(out / "house").is_dir())
+    return source
+
+
 def build(tree: Path = TREE, out: Path = BUILD, *, bundle: bool = True) -> int:
     """Build in a clean directory so a stray installed toy or saved room cannot enter the house."""
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -92,10 +109,13 @@ def build(tree: Path = TREE, out: Path = BUILD, *, bundle: bool = True) -> int:
         stage = Path(temp) / "built"
         count = reconstruct(tree, stage / "source")
         if bundle:
+            from tools.babyz.house_browser import write_house_page
             write_house_page(stage / "source", stage / "house", hosted=True, voice=True)
         marker = "babyz-build.json"
         files = sorted(p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_file())
-        record = {"format": FORMAT, "sources": count, "files": files}
+        hashes = {path.removeprefix("source/"): sha256((stage / path).read_bytes()).hexdigest()
+                  for path in files if path.startswith("source/")}
+        record = {"format": FORMAT, "tree": tree_signature(tree), "source": hashes, "files": files}
         (stage / marker).write_bytes((json.dumps(record, indent=1) + "\n").encode())
         previous = Path(temp) / "previous"
         if out.exists():

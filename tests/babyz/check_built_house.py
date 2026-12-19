@@ -3,6 +3,7 @@
 import argparse
 from urllib.parse import urljoin
 
+from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
 from playwright.sync_api import expect, sync_playwright
 
 

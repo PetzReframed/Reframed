@@ -11,7 +11,7 @@ from unittest.mock import patch
 from tests.babyz.test_nursery_props import bitmap
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import descriptors
-from tools.babyz.assets.build import build, reconstruct
+from tools.babyz.assets.build import reconstruct, source_directory
 from tools.babyz.assets.tree import extract
 from tools.babyz.program import script_source
 from tools.petz.assets.kinds import _graphics, sounds
@@ -47,23 +47,27 @@ class AssetBuildTests(unittest.TestCase):
                   patch("tools.babyz.assets.build.BOOK_BITMAPS", (227,))):
                 self.assertEqual(reconstruct(tree, game_dir=game), 3)
                 game.rename(root / "offline")
-                self.assertEqual(build(tree, output, bundle=False), 3)
-                source = output / "source"
+                source = source_directory(tree, output)
+                self.assertEqual(source, output / "source")
                 self.assertEqual((source / "program/bitmaps/227.dib").read_bytes(), image[14:])
                 self.assertEqual(script_source(source), descriptors()[64:])
                 self.assertFalse((source / "Babyz.exe").exists())
                 self.assertFalse((source / "private.baby").exists())
                 self.assertEqual((source / "Resource/Area/Nursery.env").read_bytes(), room)
                 self.assertEqual((source / "baby.dat").read_bytes(), b"choices\r\n")
-                self.assertEqual(build(tree, output, bundle=False), 3)
-                extra = output / "personal.baby"
+                with patch("tools.babyz.assets.build.build") as run:
+                    self.assertEqual(source_directory(tree, output), source)
+                    run.assert_not_called()
+                (source / "baby.dat").write_bytes(b"modified")
+                self.assertEqual((source_directory(tree, output) / "baby.dat").read_bytes(), b"choices\r\n")
+                extra = source / "personal.baby"
                 extra.write_bytes(b"keep")
                 with self.assertRaisesRegex(ValueError, "new Babyz build directory"):
-                    build(tree, output, bundle=False)
+                    source_directory(tree, output)
                 self.assertEqual(extra.read_bytes(), b"keep")
                 (tree / "adoption/baby.txt").write_bytes(b"invalid")
                 with self.assertRaisesRegex(ValueError, "baby.txt"):
-                    build(tree, output, bundle=False)
+                    source_directory(tree, output)
                 self.assertEqual((source / "baby.dat").read_bytes(), b"choices\r\n")
                 index = json.loads((tree / "index.json").read_bytes())
                 index["files"] = []

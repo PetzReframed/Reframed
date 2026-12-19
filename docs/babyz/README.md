@@ -1,6 +1,6 @@
 # Babyz Nursery
 
-The Babyz tools prepare the Nursery, the Kitchen and the house's other five rooms from a locally supplied installation, each on its own page or all seven on one page that the player travels through. The browser can animate and pick up one baby, keep the baby and the rooms' settings, back them up and restore them, download the baby with its current care values and export a renamed save. A prepared room can also be served at `/babyz/` through an opt-in production mount. The [game chooser](../interface/page-and-windows.md#the-game-chooser) shows Babyz Reframed as a greyed Coming soon card, with no link or downloads, until the game is ready for public testing.
+You can [build and play the seven-room house](assets.md) from a fresh checkout. The individual room tools can also use a local Babyz installation. The browser can animate and pick up one baby, keep the baby and the rooms' settings, back them up and restore them, download the baby with its current care values and export a renamed save. A prepared room can also be served at `/babyz/` through an opt-in production mount. The [game chooser](../interface/page-and-windows.md#the-game-chooser) shows Babyz Reframed as a greyed Coming soon card, with no link or downloads, until the game is ready for public testing.
 
 - [Nursery resources, furnishings and toys](nursery.md) covers the inventory, filmstrips, placement records, sound, prop behavior, and how balls, lines, paint and textures are drawn.
 - [Baby poses, actions and saves](poses-and-saves.md) covers pickup, landing, appearance, identity and native save fields.
@@ -149,7 +149,7 @@ Press the switch on the wall to the left of the Family Room's fireplace to light
 
 ## Prepare and open the house
 
-The house tool puts the seven rooms on one page, each as its own page prepares it, with one baby. Set `BABYZ_GAME_DIR` to the installation directory, or pass `--game-dir`, and choose a new output path in an existing local directory:
+The house tool puts the seven rooms and one baby on a single page. It rebuilds the [named assets](assets.md) automatically. To use an installation, set `BABYZ_GAME_DIR` or pass `--game-dir`. Choose a new output path in an existing local directory.
 
 - `python -m tools.babyz.house_browser local/house.html` writes a self-contained page to open from disk. Press the House Navigation button on the bar at the lower left to open the house, then press a room to go there. The baby comes along and walks in from the room's left edge. In every room the baby crawls about by itself, goes to a toy on the floor, picks it up or swats it, plays with it, and throws it or brings it to the hand, as on the playable Nursery.
 - `python -m tools.babyz.house_browser local/host/house --hosted` writes the page with content-hashed resources into a new directory. Run `python -m http.server 8080 --bind 127.0.0.1 --directory local/host` and open `http://127.0.0.1:8080/house/`.
