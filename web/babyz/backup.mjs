@@ -24,7 +24,7 @@ import {backupArchiveFilename, createBackupArchiveWriter} from "../shared/browse
 import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExactKeys as exactKeys, backupSettingsBytes,
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {ADOPTION_PREFIX, BABYZ_ROOMS, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzIllnessKey,
+import {ADOPTION_PREFIX, BABYZ_ROOMS, babyRecord, babyzBabyKey, babyzBabySettingsKeys,
   babyzRoomStateKey, babyzStorageKey, keptBabies, readAdoption} from "./storage.mjs";
 
 export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
@@ -193,7 +193,7 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
       if (!key.startsWith(ADOPTION_PREFIX) || next.has(key)) continue;
       next.set(key, value);
       const id = key.slice(ADOPTION_PREFIX.length);
-      for (const name of [babyzClothesKey(id), babyzDiaperKey(id), babyzIllnessKey(id)]) {
+      for (const name of babyzBabySettingsKeys(id)) {
         const kept = storage.getItem(name);
         if (kept !== null) next.set(name, kept);
       }

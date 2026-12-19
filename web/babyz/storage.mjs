@@ -9,7 +9,7 @@
 //   the diaper genie (diaper-genie.mjs),
 //   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs), the Kitchen's foods
 //   (kitchen-fridge.mjs), the colours of the Family Room's records (records.mjs), the Baby Books (book-plan.mjs),
-//   what a kept baby wears, whether its diaper is dirty and its illness (storage-page.mjs) and, on the house page,
+//   what a kept baby wears, its diaper, illness and favorite food (storage-page.mjs) and, on the house page,
 //   the room the player is in (house-travel.mjs). The
 //   Picture Gallery's choices (babyzPreferences) and the voice option (BABYZ_VOICE_KEY) are kept and backed up with
 //   them.
@@ -37,6 +37,11 @@ export const babyzClothesKey = id => BABYZ_STORAGE_PREFIX + "clothes:" + id;
 // {"sick":true or false,"spots":null or seventeen "0" or "1"}: whether it has caught the illness and which of its
 // spots show, as the original keeps a byte and the spots' sizes in the baby's information.
 export const babyzIllnessKey = id => BABYZ_STORAGE_PREFIX + "illness:" + id;
+// The current favorite food at PetzInfo +0x95490, concept 108 through 116, or -1 for none.
+export const babyzFavoriteFoodKey = id => BABYZ_STORAGE_PREFIX + "favorite-food:" + id;
+// Include the same settings in stale tab checks and when keeping an adoption absent from a backup.
+export const babyzBabySettingsKeys = id => [babyzClothesKey(id), babyzDiaperKey(id), babyzIllnessKey(id),
+                                           babyzFavoriteFoodKey(id)];
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;

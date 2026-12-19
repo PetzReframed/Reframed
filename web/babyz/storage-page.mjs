@@ -8,6 +8,8 @@
 // - A babyz-room-enter event, detail {room}, keeps the baby in that room: the house page's way to carry it along.
 // - A babyz-diaper event, detail {status}, keeps whether the baby's diaper is dirty under babyz:diaper:<id>, which the
 //   next load puts on #held-audio.
+// - A babyz-favorite-food event, detail {concept}, updates the favorite on the next visit. The separate food
+//   want lasts only during play (babyz/feeding.md#hunger-and-fatness-over-time).
 // - A babyz-clothes event, detail the state of the baby's wardrobe (clothing.mjs), keeps what the baby wears under
 //   babyz:clothes:<id>, which the next load puts on #baby-live for live-models.mjs. It runs after this module.
 // - A babyz-illness event, detail {sick, spots}, keeps the baby's illness under babyz:illness:<id>, which the next load
@@ -26,8 +28,8 @@ import {adoptionFields, checkBabyCopy, editCareFields, readCareFields} from "./c
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {ADOPTION_PREFIX, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzIllnessKey, decodeBabySave,
-  keepBaby, readAdoption, readBabyRecord} from "./storage.mjs";
+import {ADOPTION_PREFIX, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDiaperKey,
+  babyzFavoriteFoodKey, babyzIllnessKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord} from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
 const NOTICE = "babyz:restore-notice";
@@ -149,7 +151,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
   let hasCare = false, illness = null;
   // A second tab can restore a backup or care for this baby before this page saves again.
-  // Remember the bytes actually kept, including the three records outside the .baby file.
+  // Remember the bytes actually kept, including the settings outside the .baby file.
   const previous = new Map();
   function write(key, value) {
     for (const [name, expected] of previous) {
@@ -211,7 +213,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (storage) {
       let found;
       try {
-        for (const key of [recordKey, babyzClothesKey(baby.id), babyzDiaperKey(baby.id), babyzIllnessKey(baby.id)]) {
+        for (const key of [recordKey, ...babyzBabySettingsKeys(baby.id)]) {
           previous.set(key, storage.getItem(key));
         }
         const record = previous.get(recordKey);
@@ -290,6 +292,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       write(babyzDiaperKey(baby.id), event.detail?.status === 1 ? "1" : "0");
     } catch {
       // A refused write keeps the status for this visit alone.
+    }
+  });
+  // The earlier favorite from the prepared save stands until hunger changes it. A stored -1 clears it.
+  const favoriteFood = /^(?:-1|10[89]|11[0-6])$/;
+  if (kept && baby) {
+    const keptFood = previous.get(babyzFavoriteFoodKey(baby.id));
+    if (favoriteFood.test(keptFood)) section.dataset.favoriteFood = keptFood;
+  }
+  doc.addEventListener("babyz-favorite-food", event => {
+    const concept = event.detail?.concept;
+    if (!kept || !baby || !Number.isInteger(concept) || !favoriteFood.test(concept)) return;
+    try {
+      write(babyzFavoriteFoodKey(baby.id), String(concept));
+    } catch {
+      // A refused write leaves the favorite with the baby for this visit.
     }
   });
   // What the baby wears (babyz/clothing.md#in-the-browser) is kept in the same way.

@@ -48,9 +48,9 @@ The status line beside the buttons then says `<name> is kept in this browser, in
 
 ### A baby adopted from a code
 
-The [prepared house](poses-and-saves.md#what-the-adoption-code-determines) keeps this baby's room, name and care under `babyz:adoption:<id>`. The identifier comes from the resolved appearance, name, outfit, starting fatness, child script and food choices. The wardrobe, diaper and illness use the same keys by identifier as for a saved baby. After more than three hours away the same rest and illness rules apply. If another tab changes the baby, reload to pick up its changes.
+The [prepared house](poses-and-saves.md#what-the-adoption-code-determines) keeps this baby's room, name and care under `babyz:adoption:<id>`. The identifier comes from the resolved appearance, name, outfit, starting fatness, child script and food choices. The wardrobe, diaper, illness and [favorite food](feeding.md#hunger-and-fatness-over-time) use the same keys by identifier as for a saved baby. After more than three hours away the same rest and illness rules apply. If another tab changes the baby, reload to pick up its changes.
 
-Keep the prepared page as well as the ZIP. **Back Up** includes these records with the room settings. Restore them in a copy of the same house. Preparing another page with the same code can draw a different script, food or appearance and give the baby a different identifier. Restoring a ZIP that leaves out this adoption keeps its care, diaper, clothes and illness. A code alone supplies no original `.baby` record for **Download .baby**.
+Keep the prepared page as well as the ZIP. **Back Up** includes these records with the room settings. Restore them in a copy of the same house. Preparing another page with the same code can draw a different script, food or appearance and give the baby a different identifier. Restoring a ZIP that leaves out this adoption keeps its care, diaper, clothes, illness and favorite food. A code alone supplies no original `.baby` record for **Download .baby**.
 
 ### Returning to a room
 

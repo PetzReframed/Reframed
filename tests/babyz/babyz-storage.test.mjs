@@ -6,8 +6,8 @@ import test from "node:test";
 import {editCareFields, readCareFields} from "../../web/babyz/care-fields.mjs";
 import {readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
-import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzIllnessKey, babyzRoomStateKey,
-  decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
+import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzIllnessKey,
+  babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
   from "../../web/babyz/storage.mjs";
 import {CARE_OFFSETS, authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
@@ -123,6 +123,7 @@ function roomPage(room, save, id) {
     feed: detail => listeners["babyz-care-fields"]({detail}),
     travel: room => listeners["babyz-room-enter"]({detail: {room}}),
     diaper: status => listeners["babyz-diaper"]({detail: {status}}),
+    favorite: concept => listeners["babyz-favorite-food"]({detail: {concept}}),
     clothes: detail => listeners["babyz-clothes"]({detail}),
     illness: detail => listeners["babyz-illness"]({detail})};
 }
@@ -174,10 +175,13 @@ test("adoption backups restore the prepared baby's progress and reject damaged c
   const id = await sha256(authoredBaby()), storage = memoryStorage(), restored = memoryStorage();
   const page = bound(adoptionPage(id), storage);
   page.feed({fullness: 78, energy: 40});
+  page.favorite(108);
   const key = "babyz:adoption:" + id;
   const {file} = await exportBabyzBackup({storage});
   await restoreBabyzBackup({file, storage: restored});
-  assert.equal(bound(adoptionPage(id), restored).nodes["baby-care"].dataset.fullness, "78");
+  const next = bound(adoptionPage(id), restored);
+  assert.equal(next.nodes["baby-care"].dataset.fullness, "78");
+  assert.equal(next.nodes["babyz-storage"].dataset.favoriteFood, "108");
   const resting = bound(adoptionPage(id), restored, {now: () => 1_000_010_801, random: () => 30000});
   assert.equal(resting.nodes["baby-energy"].dataset.energy, "100");
   const malformed = JSON.parse(storage.getItem(key));
@@ -198,6 +202,7 @@ test("an older backup of the rooms leaves an unlisted adoption and its belonging
   const id = await sha256(authoredBaby());
   const page = bound(adoptionPage(id), storage);
   page.feed({fullness: 78});
+  page.favorite(116);
   page.diaper(1);
   page.illness({sick: true, spots: null});
   page.clothes({worn: [], dropped: []});
@@ -316,11 +321,12 @@ test("a stale room preserves the newer baby's meal and side records but can down
   assert.deepEqual([kept.fullness, kept.fatness, kept.energy], [72, 60, 99]);
 });
 
-test("a stale page cannot recreate a removed baby or overwrite a diaper, wardrobe or illness change", async () => {
+test("a stale page cannot recreate a removed baby or overwrite a change to its care or wardrobe", async () => {
   const save = authoredBaby(), id = await sha256(save);
   for (const change of [
     (page, storage) => storage.removeItem(babyzBabyKey(id)),
     page => page.diaper(1),
+    page => page.favorite(112),
     page => page.clothes({worn: ["Shirt"]}),
     page => page.illness({sick: true, spots: null}),
   ]) {
@@ -346,6 +352,31 @@ test("a failed browser write still leaves the latest care fields available for d
   page.nodes["babyz-download-baby"].click();
   assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), editCareFields(save, {fullness: 51}));
   assert.deepEqual(readKeptBaby(storage, id).save, save);
+});
+
+test("a favorite food overrides or clears the prepared choice without editing a saved baby", async () => {
+  const save = authoredBaby(), id = await sha256(save), key = babyzFavoriteFoodKey(id);
+  const storage = memoryStorage();
+  const open = () => {
+    const page = roomPage("Kitchen", save, id);
+    page.nodes["babyz-storage"].dataset.favoriteFood = "111";
+    return bound(page, storage);
+  };
+  assert.equal(open().nodes["babyz-storage"].dataset.favoriteFood, "111");
+  assert.equal(storage.getItem(key), null);
+  const page = open();
+  page.favorite(116);
+  for (const invalid of [107, 117, 111.5, "109", null]) page.favorite(invalid);
+  assert.equal(storage.getItem(key), "116");
+  assert.equal(babyzRoomStateKey(key), true);
+  assert.equal(open().nodes["babyz-storage"].dataset.favoriteFood, "116");
+  assert.equal(bound(adoptionPage("0".repeat(64)), storage).nodes["babyz-storage"].dataset.favoriteFood, undefined);
+  open().favorite(-1);
+  bound(roomPage("Nursery"), storage).favorite(108);
+  assert.equal(open().nodes["babyz-storage"].dataset.favoriteFood, "-1");
+  assert.deepEqual(readKeptBaby(storage, id).save, save);
+  storage.setItem(key, "110x");
+  assert.equal(open().nodes["babyz-storage"].dataset.favoriteFood, "111");
 });
 
 // The poop's dirty diaper (entry-playback.mjs, babyz/autonomous-play.md#poop-on-the-pages) is kept for the baby, and
