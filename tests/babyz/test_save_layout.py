@@ -14,7 +14,7 @@ from tests.babyz.test_care_fields import authored_save
 from tests.babyz.test_nursery_props import bitmap
 from tools.babyz import save_layout
 from tools.babyz.care_fields import read_care_fields
-from tools.babyz.nursery_browser import saved_body_and_portraits
+from tools.babyz.nursery_browser import saved_body_and_portraits, storage_panel
 
 
 def word(value):
@@ -82,6 +82,14 @@ class SaveLayoutTests(unittest.TestCase):
         self.assertEqual(save[layout["genome"]], GENOME)
         self.assertIn(NOTE, save[layout["textAndComments"]])
         self.assertEqual(save[layout["tail"]], TAIL)
+
+    def test_only_a_fully_framed_save_gives_the_page_the_first_babys_spot_lists(self):
+        data = body(dependent=body())
+        save = framed(data, portraits=2)
+        lists_at = save_layout.save_layout(save)["development"].stop + 9
+        self.assertIn(f'data-spot-lists="{lists_at}"', storage_panel("Nursery", save))
+        for invalid in (framed(data, portraits=1), framed(data[:-1], portraits=2), save[:-1], None):
+            self.assertNotIn("data-spot-lists", storage_panel("Nursery", invalid))
 
     def test_two_ancestry_branches_and_a_dependent_end_before_the_first_babys_tail(self):
         node = bytes(16) + text(b"a") + text(b"") + text(b"bc") + bytes(13)

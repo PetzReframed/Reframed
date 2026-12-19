@@ -25,7 +25,7 @@
 //   (local-files.mjs). A page opened from disk has none of these.
 import {bindBabyzBook} from "./book.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
-import {adoptionFields, checkBabyCopy, editCareFields, readCareFields} from "./care-fields.mjs";
+import {adoptionFields, checkBabyCopy, editCareFields, readCareFields, readSavedIllness} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
@@ -151,7 +151,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     // Without session storage the reload after a restore says nothing.
   }
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
-  let hasCare = false, illness = null;
+  let hasCare = false, illness = null, spotLists;
   // A second tab can restore a backup or care for this baby before this page saves again.
   // Remember the bytes actually kept, including the settings outside the .baby file.
   const previous = new Map();
@@ -176,7 +176,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (kept) write(recordKey, JSON.stringify({version: 1, name: adoptionName, room, care}));
       return;
     }
-    const save = hasCare || changes ? editCareFields(baby.save, {...changes, savedTime}) : baby.save;
+    const save = hasCare || changes ? editCareFields(baby.save, {...changes, savedTime}, spotLists, illness) : baby.save;
     // Keep a downloadable copy even if the browser has run out of storage.
     baby.save = save;
     if (kept) write(recordKey, babyRecord({room, save}));
@@ -191,7 +191,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
   }
   function keepIllness(record) {
+    const changed = illness?.sick !== record.sick || illness?.spots !== record.spots;
+    illness = record;
     try {
+      // Keep the downloadable bytes current even without storage. A change to the spots alone
+      // leaves the last care time intact. The separate record also covers babies without spot lists.
+      if (changed && spotLists !== undefined) saveBaby({}, readCareFields(baby.save).savedTime);
       if (kept) write(babyzIllnessKey(baby.id), JSON.stringify(record));
     } catch {
       // A refused write keeps the illness for this visit alone.
@@ -210,7 +215,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const supplied = JSON.parse(block.textContent);
       original = decodeBabySave(supplied.save);
       const {initialSick, initialSpots} = section.dataset;
-      if (initialSick === "0" || initialSick === "1") {
+      if (section.dataset.spotLists !== undefined) {
+        const at = Number(section.dataset.spotLists);
+        illness = readSavedIllness(original, at);
+        if (illness) spotLists = at;
+      }
+      if (!illness && (initialSick === "0" || initialSick === "1")) {
         illness = {sick: initialSick === "1", spots: SPOTS.test(initialSpots) ? initialSpots : null};
       }
       baby = {id: supplied.id, save: original};
@@ -225,6 +235,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const record = previous.get(recordKey);
         found = record === null ? null : adoptionId ? readAdoption(recordKey, record) : readBabyRecord(record);
         if (found && (adoptionId ? found.name !== adoptionName : !sameBaby(found.save, baby.save))) found = undefined;
+        // Never apply the prepared offsets to different records from a ZIP or another page.
+        if (found?.save && spotLists !== undefined) illness = checkBabyCopy(original, found.save, spotLists);
       } catch {
         found = undefined;
       }
@@ -240,7 +252,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         } catch {
           // A framed save with a shorter body can still be kept and backed up.
         }
-        illness = readIllness(storage, baby.id) ?? illness;
+        const browser = readIllness(storage, baby.id);
+        const updateCopy = spotLists !== undefined && browser && (browser.sick !== illness.sick ||
+          (illness.spots && browser.spots && browser.spots !== illness.spots));
+        illness = browser ?? illness;
         try {
           const savedTime = now();
           // LoadBabyBiorhythms restores energy after more than 180 minutes since SavePetzInfo.
@@ -249,6 +264,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           let changes = null;
           if (rested) ({changes, illness} = restedIllness(fields, before, dirty(), random));
           if (!found || found.room !== room || rested) saveBaby(rested ? {...changes, energy: 100} : null, savedTime);
+          else if (updateCopy) saveBaby(null, fields.savedTime);
           if (illness && illness.sick !== before.sick) keepIllness(illness);
           said = kept ? keptLine() : status.textContent;
         } catch (error) {
@@ -360,7 +376,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   });
   doc.addEventListener("babyz-illness", event => {
     const {sick, spots} = event.detail ?? {};
-    if (kept && baby && typeof sick === "boolean" && (spots === null || SPOTS.test(spots))) keepIllness({sick, spots});
+    if (baby && typeof sick === "boolean" && (spots === null || SPOTS.test(spots))) keepIllness({sick, spots});
   });
   const show = text => { status.textContent = text; };
   const busy = value => {
@@ -443,15 +459,27 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (!original) throw new Error("Open the page prepared with this baby to restore a .baby file.");
         if (file.size !== original.length) throw new Error("The file size does not match this page's baby.");
         const copy = new Uint8Array(await file.arrayBuffer());
-        checkBabyCopy(original, copy);
+        const restoredIllness = checkBabyCopy(original, copy, spotLists);
         const name = readBabySaveParts(copy).name;
         if (!confirm("Replace the saved care progress for " + name + " with this copy? " +
+          (restoredIllness ? "This also replaces the illness and spots. Older downloads can carry the original values. " : "") +
           "The room, clothes, diaper, photos and books will stay as they are.")) {
           show("Restore cancelled.");
           busy(false);
           return;
         }
-        keepBaby(storage, baby.id, {room, save: copy});
+        // An earlier browser record must not mask the restored illness. Roll it back if the save fails.
+        const key = babyzIllnessKey(baby.id), before = restoredIllness && storage.getItem(key);
+        if (restoredIllness) storage.setItem(key, JSON.stringify(restoredIllness));
+        try {
+          keepBaby(storage, baby.id, {room, save: copy});
+        } catch (error) {
+          if (restoredIllness) {
+            if (before === null) storage.removeItem(key);
+            else storage.setItem(key, before);
+          }
+          throw error;
+        }
         result = "Restored care progress for " + name + ".";
       } else {
         const {restoreBabyzBackup} = await loadBackup();

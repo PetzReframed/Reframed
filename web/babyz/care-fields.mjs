@@ -15,7 +15,7 @@ const WRITABLE_BRAINS = {energy: 0, fullness: 1, fatness: 2, sickness: 3, medici
 
 // A prepared page has the appearance and script of one save. Accept a downloaded copy only if the
 // care writer can reproduce it from that save, including both checksums and every portrait byte.
-export function checkBabyCopy(original, copy) {
+export function checkBabyCopy(original, copy, spotLists) {
   const before = readCareFields(original), after = readCareFields(copy);
   const fields = {};
   for (const [name, i] of Object.entries(WRITABLE_BRAINS)) {
@@ -24,16 +24,49 @@ export function checkBabyCopy(original, copy) {
   for (const name of ["lastMealTime", "savedTime"]) {
     if (after[name] !== before[name]) fields[name] = after[name];
   }
-  const expected = editCareFields(original, fields);
+  const illness = readSavedIllness(copy, spotLists);
+  const expected = editCareFields(original, fields, spotLists, illness);
   if (expected.length !== copy.length || expected.some((byte, i) => copy[i] !== byte)) {
     throw new Error("This file belongs to a different baby or has other edits. Choose a copy downloaded from this page.");
   }
+  return illness;
 }
 
 function checkedBody(bytes) {
   const {bodyEnd} = readBabySaveParts(bytes);
   if (bodyEnd < BRAINS + 4 * BRAIN_COUNT) throw new Error("The Babyz body ends before its brain values.");
   return bodyEnd;
+}
+
+// The preparer supplies the first list offset only for a fully parsed save. PetzInfo::StreamOut
+// (0x601419-0x6014e9) writes two counted lists of integers, then 33 bytes starting with the load
+// count and the illness flag. A baby can have a flag before it has any spots (babyz/illness.md).
+function illnessOffsets(view, end, at) {
+  if (!Number.isSafeInteger(at) || at < BRAINS + 4 * BRAIN_COUNT || at + 8 + 33 > end) return null;
+  const sizes = at + 4, sizeCount = view.getUint32(at, true);
+  const paints = sizes + 4 * sizeCount + 4;
+  if (paints + 33 > end) return null;
+  const paintCount = view.getUint32(paints - 4, true);
+  const sick = paints + 4 * paintCount + 4;
+  if (sick + 29 > end || view.getUint8(sick) > 1) return null;
+  if (sizeCount !== 17 || paintCount < 17) return {sick};
+  let previous = -1;
+  for (let i = 0; i < 17; i++) {
+    const size = view.getInt32(sizes + i * 4, true), paint = view.getInt32(paints + i * 4, true);
+    if (!size || size === -0x80000000 || paint <= previous) return {sick};
+    previous = paint;
+  }
+  return {sick, sizes};
+}
+
+export function readSavedIllness(bytes, spotLists) {
+  if (spotLists === undefined) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const at = illnessOffsets(view, checkedBody(bytes), spotLists);
+  if (!at) return null;
+  const spots = at.sizes ? Array.from({length: 17}, (_, i) =>
+    view.getInt32(at.sizes + i * 4, true) > 0 ? "1" : "0").join("") : null;
+  return {sick: Boolean(bytes[at.sick]), spots};
 }
 
 export function readCareFields(bytes) {
@@ -74,8 +107,9 @@ export function adoptionFields(care) {
 }
 
 // A copy with the given fields ({energy, fullness, fatness, sickness, medicine, illness, chickenPox, lastMealTime,
-// savedTime}, each optional) and both checksums updated; every other byte is kept.
-export function editCareFields(bytes, changes) {
+// savedTime}, each optional) and both checksums updated. For a prepared save with illness data,
+// SetChickenPoxLevel changes just the sign of each existing spot size (0x598028-0x5982ee).
+export function editCareFields(bytes, changes, spotLists, illness) {
   const bodyEnd = checkedBody(bytes);
   const copy = new Uint8Array(bytes);
   const view = new DataView(copy.buffer);
@@ -84,6 +118,20 @@ export function editCareFields(bytes, changes) {
     if (value === undefined) continue;
     const at = name === "savedTime" ? SAVED_TIME : name === "lastMealTime" ? LAST_MEAL_TIME : BRAINS + 4 * WRITABLE_BRAINS[name];
     view.setInt32(at, value, true);
+  }
+  if (illness && spotLists !== undefined) {
+    const at = illnessOffsets(view, bodyEnd, spotLists);
+    const {sick, spots} = illness;
+    if (typeof sick !== "boolean" || (spots !== null && !/^[01]{17}$/.test(spots))) {
+      throw new Error("Invalid Babyz illness or spot visibility.");
+    }
+    if (at) copy[at.sick] = Number(sick);
+    if (at?.sizes && spots !== null) {
+      for (let i = 0; i < 17; i++) {
+        const pos = at.sizes + i * 4, size = Math.abs(view.getInt32(pos, true));
+        view.setInt32(pos, spots[i] === "1" ? size : -size, true);
+      }
+    }
   }
   let sum = 0;
   for (let at = BODY; at < bodyEnd; at++) sum += copy[at];

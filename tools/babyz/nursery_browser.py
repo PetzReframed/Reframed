@@ -95,6 +95,10 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
     baby = download = development = ""
     accept = ".zip,application/zip"
     if save is not None:
+        # save_layout uses this module's framing readers. Authorize writes after the diaper bytes only
+        # when the full record, any dependent and the portraits agree (babyz/save-layout.md).
+        from tools.babyz.save_layout import save_layout
+
         info = saved_development(saved_body_and_portraits(save)[0])
         initial_fatness = info.initial_fatness if info else None
         if info is not None:
@@ -115,6 +119,12 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
                     development += f' data-favorite-toys="{",".join(map(str, preferences.favorite_toys))}"'
                 if preferences.disliked_toys:
                     development += f' data-disliked-toys="{",".join(map(str, preferences.disliked_toys))}"'
+        try:
+            lists_at = save_layout(save)["careAndPreferences"].start + 9
+        except AssetError:
+            pass  # The shorter read-only path can still supply the initial values.
+        else:
+            development += f' data-spot-lists="{lists_at}"'
         accept += ",.baby"
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
