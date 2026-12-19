@@ -369,6 +369,15 @@ async def check(page, origin, bundle_path, out):
     await page.locator('dialog[data-asset-trial="true"]:not([inert])').wait_for()
     assert await dialog.evaluate("dialog => !dialog.matches(':modal') && dialog.getBoundingClientRect().left > innerWidth / 2")
     await menu.wait_for(state='hidden')
+
+    async def pen_edges():
+        return await menu.evaluate("""bar => {
+            const frame = bar.closest('[data-petz-main-window]');
+            const page = frame.closest('[data-game-view]').parentElement;
+            return [getComputedStyle(frame).borderRightColor, getComputedStyle(page).backgroundColor];
+        }""")
+
+    original_edges = await pen_edges()
     empty = await primary.evaluate(ROOM)
     assert empty['area'] == 'Test Pen' and not empty['pets'] and not empty['caseHere'], empty
     if out:
@@ -712,6 +721,7 @@ async def check(page, origin, bundle_path, out):
     trial_layout = await draft_layout()
     await dialog.get_by_role('button', name='Case Picture').click()
     await pen.wait_for()
+    assert await pen_edges() == original_edges
     assert await draft_layout() == trial_layout
     await dialog.get_by_role('button', name='Run in Game', exact=True).click()
     await dialog.locator('canvas[data-trial-ready=true]').wait_for(state='attached')
@@ -754,6 +764,8 @@ async def check(page, origin, bundle_path, out):
                     break
                 await asyncio.sleep(0.1)
         assert abs(sidebar['width'] - min(640, width * 0.35)) <= 1
+        color = await pen.evaluate("canvas => getComputedStyle(canvas.parentElement).backgroundColor")
+        assert await pen_edges() == [color, color]
         assert not await menu.is_visible()
         await client.click(position={'x': 70, 'y': 5}, timeout=3000)
 
@@ -789,6 +801,9 @@ async def check(page, origin, bundle_path, out):
     }"""), 'Expected the chosen background and a visible subject in the live pen.'
     if out:
         await page.screenshot(path=out / 'workbench.png')
+    # A fractional sidebar width leaves space between the native frame and the editor.
+    await page.set_viewport_size({'width': 1278, 'height': 920})
+    await check_layout(1278, 920)
     await page.set_viewport_size({'width': 960, 'height': 640})
     await check_layout(960, 640)
     if out:

@@ -6,7 +6,7 @@
     },
     {
       "type": "fix",
-      "message": "The AI Asset Editor keeps the Test Pen buttons and draft list in place when you open files, change folders or switch between a live trial and a preview."
+      "message": "The AI Asset Editor keeps the Test Pen buttons and draft list in place when you open files, change folders or switch between a live trial and a preview. Starting a trial no longer adds a pale line beside the sidebar."
     },
     {
       "type": "fix",

@@ -394,8 +394,17 @@ function openEditor(env,templates,installer,library,snapshot){
   report('Trial ended. Choose another draft or close the editor to return.');
  });
  end.hidden=rotate.hidden=true;
- const gameMenu=document.querySelector('[data-petz-main-window] [data-desktop-menu]');
+ const gameWindow=document.querySelector('[data-petz-main-window]');
+ const gameMenu=gameWindow?.querySelector('[data-desktop-menu]');
  const wasInert=gameMenu?.inert;
+ // A live trial exposes the 2px window frame and the space left by the Playpen's four-pixel width steps.
+ // Match the preview background without moving the client or changing pointer coordinates.
+ const gamePage=gameWindow?.closest('[data-game-view]')?.parentElement;
+ const border=gameWindow?.style.borderColor,pageColor=gamePage?.style.backgroundColor;
+ function penFrame(color){
+  if(gameWindow)gameWindow.style.borderColor=color??border;
+  if(gamePage)gamePage.style.backgroundColor=color??pageColor;
+ }
  function trialKeys(event){
   if(event.isComposing||document.querySelector('dialog:modal')||root.querySelector('dialog:modal'))return;
   if(event.composedPath().includes(helpArea)&&viewer.diagnostics().open)return;
@@ -422,6 +431,7 @@ function openEditor(env,templates,installer,library,snapshot){
   canvas.title=pet&&!live?hint.textContent:'';
   rotate.hidden=end.hidden=!live;
   rotate.textContent=pet?'Rotate View':'Case Picture';
+  penFrame(live?pen.background:null);
   view.hidden=live;
   showZoom();
   background.disabled=live;
@@ -733,6 +743,7 @@ function openEditor(env,templates,installer,library,snapshot){
  const dispose=()=>{
   win.onclose=null;
   closeHelp();
+  penFrame(null);
   if(gameMenu)gameMenu.inert=wasInert;
   window.removeEventListener('keydown',trialKeys,true);
   window.removeEventListener('keyup',trialKeys,true);
