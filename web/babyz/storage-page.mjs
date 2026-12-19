@@ -108,13 +108,17 @@ function downloadFile(doc, file) {
   view.setTimeout(() => view.URL.revokeObjectURL(url), 60000);
 }
 
-function restored({babies, settings, photos}) {
+function restored({babies, settings, photos, adoptions = []}, adoptionId) {
   const parts = [];
   if (babies) parts.push(babies === 1 ? "1 baby" : babies + " babies");
-  if (settings) parts.push("the rooms");
+  if (adoptions.length) parts.push(adoptions.length === 1 ? "1 code adoption" : adoptions.length + " code adoptions");
+  if (settings) parts.push(adoptions.length ? "settings" : "the rooms");
   if (photos) parts.push(photos === 1 ? "1 photo" : photos + " photos");
   if (!parts.length) return "Restored nothing new: this browser already keeps the backup's photos.";
-  return "Restored " + (parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0]) + ".";
+  const summary = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0];
+  const otherHouse = adoptionId && adoptions.length && !adoptions.includes(adoptionId);
+  return "Restored " + summary + "." + (otherHouse ?
+    " This baby was absent from the backup. Open the house prepared for the restored adoption to see its progress." : "");
 }
 
 // Which of the baby's seventeen spots show, "1" for a spot that shows (entry-playback.mjs chickenPoxSpots).
@@ -634,7 +638,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       download(result.file);
       const left = result.leftOut === 1 ? " 1 kept baby cannot be read and was left out." :
         result.leftOut ? ` ${result.leftOut} kept babies cannot be read and were left out.` : "";
-      show("The download has started. Keep the file outside this browser." + left);
+      show("The download has started. " + (adoptionId ? "Keep the prepared house with the backup." :
+        "Keep the file outside this browser.") + left);
     } catch (error) {
       show(error.message);
     } finally {
@@ -701,7 +706,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         result = "Restored care progress for " + name + ".";
       } else {
         const {restoreBabyzBackup} = await loadBackup();
-        result = restored(await restoreBabyzBackup({file, storage, photos}));
+        result = restored(await restoreBabyzBackup({file, storage, photos}), adoptionId);
       }
       // The old page can still receive a care event while navigation is pending.
       kept = false;

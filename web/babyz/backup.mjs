@@ -127,7 +127,7 @@ function listedPhotos(list) {
 }
 
 // Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
-// settings, photos}: the number of babies and room-state names it wrote from the backup and of photos it added.
+// settings, photos} counts and, when present, the IDs of the code adoptions restored from settings.
 export async function restoreBabyzBackup({file, storage, photos = null}) {
   const {manifest: listed, members} = await openGameBackupArchive(file, MEMBER, foreign);
   const manifest = listed ?? {}, withBabies = Object.hasOwn(manifest, "babies"), withSettings = Object.hasOwn(manifest, "settings");
@@ -177,8 +177,11 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
     ids.get(BABYZ_BACKUP_SETTINGS_MEMBER), {format: BABYZ_BACKUP_SETTINGS_FORMAT, accepts: babyzRoomStateKey}) : null;
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
   // Code adoptions are small care records in settings, separate from the native saves.
+  const adoptions = [];
   for (const [key, value] of settings ?? []) {
-    if (key.startsWith(ADOPTION_PREFIX)) readAdoption(key, value);
+    if (!key.startsWith(ADOPTION_PREFIX)) continue;
+    readAdoption(key, value);
+    adoptions.push(key.slice(ADOPTION_PREFIX.length));
   }
   // The last synchronous step of the photo transaction writes the baby's and rooms' records. A localStorage
   // exception aborts the transaction. If IndexedDB then fails to commit, put the previous records back.
@@ -224,5 +227,6 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
       album.close();
     }
   } else replaceRecords();
-  return {babies: babies?.length ?? 0, settings: settings?.length ?? 0, photos: added};
+  return {babies: babies?.length ?? 0, settings: settings?.length ?? 0, photos: added,
+          ...(adoptions.length ? {adoptions} : {})};
 }

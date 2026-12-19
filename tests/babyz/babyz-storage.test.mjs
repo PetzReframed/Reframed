@@ -358,6 +358,27 @@ test("adoption backups restore the prepared baby's progress and reject damaged c
   assert.deepEqual(babyzEntries(restored), before);
 });
 
+test("the restore notice distinguishes the adoption on this page from one kept in a different house", async () => {
+  const source = memoryStorage(), downloads = [], id = await sha256(authoredBaby());
+  const page = bound(adoptionPage(id), source, {download: file => downloads.push(file)});
+  page.feed({fullness: 73});
+  await page.nodes["babyz-back-up"].click();
+  assert.match(page.status(), /Keep the prepared house/);
+
+  for (const current of [id, await sha256(authoredBaby({role: "other"}))]) {
+    const storage = memoryStorage(), session = memoryStorage();
+    const target = bound(adoptionPage(current), storage, {session, reload() {}});
+    target.feed({fullness: 61});
+    const chooser = target.nodes["babyz-restore-file"];
+    chooser.files = downloads;
+    await chooser.change();
+    const next = bound(adoptionPage(current), storage, {session});
+    assert.match(next.status(), /Restored 1 code adoption/);
+    assert.equal(next.status().includes("This baby was absent"), current !== id);
+    assert.equal(next.nodes["baby-care"].dataset.fullness, current === id ? "73" : "61");
+  }
+});
+
 test("an older backup of the rooms leaves an unlisted adoption and its belongings alone", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const storage = memoryStorage([["babyz:area", "Nursery"]]);
