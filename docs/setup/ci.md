@@ -655,8 +655,13 @@ every file.
 Earlier scans timed out on the prototype-polluting assignment and unvalidated dynamic method call queries when
 analysing [the browser runtime](../../web/petz/browser-native-application.js). Both queries completed in
 [the hosted analysis with CodeQL 2.27.7](https://github.com/PetzReframed/Reframed/actions/runs/50395419404/job/155484025791).
-If a timeout returns, inspect the extraction and query logs before changing the code. The component tests check
-startup behavior independently of the scanner's file classification.
+Check whether the job computed diff ranges before comparing timings. With
+[280 changed files](https://github.com/PetzReframed/Reframed/actions/runs/50416006236/job/155554085164),
+the scan used incremental analysis. With
+[304 changed files](https://github.com/PetzReframed/Reframed/actions/runs/50417756461/job/155560063160),
+the action reported a 300-file limit and fell back to a full scan. Both
+extracted the browser runtime and ran the same 89 queries. The last two
+queries accounted for most of the extra time in the full scan.
 
 ## Verification limits
 
