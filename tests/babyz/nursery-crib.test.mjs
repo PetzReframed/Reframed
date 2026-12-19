@@ -917,6 +917,47 @@ test("a hand that moves more than 100 pixels in an update shakes the baby, and w
   assert.deepEqual(baby.words, []);
 });
 
+test("the Intercom relays each crib status before it changes, only while the second toy is out", () => {
+  const baby = putToBed(nursery({words: [9, 0, 0, 0]}));
+  baby.ticks(26);
+  const toy = '.movable-toy:not([display]) [data-toy-kind="intercom"]';
+  baby.room.closest(".scene").querySelector = selector => selector === toy ? {} : null;
+  let receiver = null;
+  const room = {querySelector: selector => selector === toy ? receiver : null};
+  baby.nodes["house-controls"] = {closest: () => room};
+  assert.equal(baby.binding.staysBehind(), true);
+  // The first check has no receiver. The only draws are the look and the failed chance to change status.
+  baby.words.push(0, 20);
+  baby.tick();
+  assert.deepEqual(baby.kinds("crib-intercom"), []);
+  // A copy comes out of the cabinet. An awake baby plays slot 31 (index 13), then falls asleep.
+  receiver = {};
+  baby.later(660);
+  baby.words.push(0, 52, 0, 0, 200);
+  baby.ticks(21);
+  assert.deepEqual(baby.kinds("crib-intercom"), [{sound: "awake", index: 13}]);
+  // After a change there are 50 extra updates before the next check. The sleeping baby plays slot 43, then
+  // starts crying. The crying baby plays slot 80 and stays awake.
+  baby.words.push(0, 44, 0, 0, 0, 0, 144, 4);
+  baby.ticks(142);
+  assert.deepEqual(baby.kinds("crib-intercom").slice(1), [{sound: "asleep", index: 11}, {sound: "crying", index: 36}]);
+  receiver = null;
+  baby.words.push(0, 4);
+  baby.ticks(21);
+  assert.equal(baby.kinds("crib-intercom").length, 3);
+  assert.deepEqual(baby.words, []);
+});
+
+test("an Intercom in the player's room alone cannot relay the crib", () => {
+  const baby = putToBed(nursery({words: [9, 0, 0, 0, 0, 20]}));
+  baby.ticks(26);
+  baby.nodes["house-controls"] = {closest: () => ({querySelector: () => ({})})};
+  assert.equal(baby.binding.staysBehind(), true);
+  baby.tick();
+  assert.deepEqual(baby.kinds("crib-intercom"), []);
+  assert.deepEqual(baby.words, []);
+});
+
 test("a baby in its crib stays behind, and takes up the status the cursor gave it when the player returns", () => {
   // The drop's draws, the look and its second chance, rand2(5, 10) and the failed 50 percent crying chance, then the
   // asleep baby's turn, 25 for word 0 behind a percent draw, its back or tummy (word 0, the tummy) and action 575's

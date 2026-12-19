@@ -285,7 +285,7 @@ export function sleepyAt(energy, rand15) {
   return energy < 25 || (energy < 50 && (rand15() >> 2) % 100 < Math.trunc((100 - energy) / 4));
 }
 
-export function ageCribList(list, ticks, now, rand15) {
+export function ageCribList(list, ticks, now, rand15, intercom) {
   // While the player is in another room, the cursor looks at the crib list each update (CursorSprite::RunUpdate,
   // VA 0x5dcd0a-0x5dd367): more than 20 updates after its last look, at a 5 percent chance. Asleep, status 1, a baby
   // changes at a second 5 percent chance once more than rand2(10, 20) minutes have passed since its state last set the
@@ -295,6 +295,8 @@ export function ageCribList(list, ticks, now, rand15) {
   // time() in seconds.
   if (list.next + 20 >= ticks || (rand15() >> 2) % 100 >= 5) return;
   list.next = ticks;
+  // The Intercom plays the current status before the draw that can change it (VA 0x5dcff7, 0x5dd150, 0x5dd2b2).
+  intercom?.(list.status);
   const chance = percent => (rand15() >> 2) % 100 < percent;
   if (list.status === 3) {
     if (chance(1)) Object.assign(list, {status: 1, next: ticks + 50});
@@ -4814,17 +4816,28 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       } else onFeeding?.("bathtub-sound", {sound: "hand", index: (random() >> 2) % 2});
     }
   }
+  const intercom = '.movable-toy:not([display]) [data-toy-kind="intercom"]';
+  function hearCrib(status) {
+    // The bar goes with the player. Look for a second Intercom in its room on each successful poll, so taking one
+    // from the medicine cabinet or putting it back takes effect while the baby stays in the Nursery.
+    const room = doc.getElementById("house-controls")?.closest(".scene");
+    if (!room?.querySelector(intercom)) return;
+    const [sound, count] = status === 1 ? ["asleep", 12] : status === 2 ? ["awake", 14] : ["crying", 37];
+    onFeeding?.("crib-intercom", {sound, index: (random() >> 2) % count});
+  }
   function staysBehind() {
     // A baby in its crib stays behind when the player leaves (BabyStateInCrib, VA 0x5c8056). The Nursery stops running,
     // and the cursor looks at the crib list in the room the player goes to.
     if (seat?.state !== "crib") return false;
+    // The Nursery's exit sets the cursor's flag for an Intercom left out in the room (VA 0x68df51–0x68e0ab).
+    seat.intercom = Boolean(scene.querySelector(intercom));
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = clock.setTimeout(away, 30);
     return true;
   }
   function away() {
     seat.ticks++;
-    ageCribList(seat.list, seat.ticks, now(), random);
+    ageCribList(seat.list, seat.ticks, now(), random, seat.intercom ? hearCrib : null);
     descentTimer = clock.setTimeout(away, 30);
   }
   function resume() {

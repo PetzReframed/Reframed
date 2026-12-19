@@ -20,7 +20,8 @@ from server.petz.scp import Expression, ScpFile, command_table
 from tests.babyz.test_house_travel import Page
 from tools.babyz.entry_animation import (CRIB_GROUPS, CRIB_LIFTS, LANDING_STATES, SLEEP_CUES, chair_frames,
                                          SNORE_ACTIONS, held_motion_prefix, vocal_actions)
-from tools.babyz.nursery_browser import write_browser_preview
+from tools.babyz.house_browser import INTERCOM_SOUNDS
+from tools.babyz.nursery_browser import sound_bank, write_browser_preview
 from tools.babyz.nursery_crib import (CRIB_ACTION, CRIB_GOAL, CRIB_LEDGES, CRIB_SOUNDS, CRIB_TURNS, FRESH_BRAIN,
                                       FRESH_BRAIN3)
 from tools.babyz.room_inventory import sound_paths
@@ -553,6 +554,48 @@ class InstalledCribTests(unittest.TestCase):
             _, rows = sound_paths(module, listing)
             self.assertEqual([PureWindowsPath(row.strip()).stem.lower() for row in rows[323:335]],
                              [f"snore{phase}{index}" for phase in ("in", "out") for index in range(1, 7)])
+
+    def test_intercom_uses_the_crib_status_and_the_cursor_recordings(self):
+        # The cursor starts with an empty crib list. Its +0x4571 flag is +0xa21 on RunUpdate's secondary receiver.
+        self.assertEqual(self.code(0x5dcb10, 28).hex(), "81c174450000894de08b55e0c702000000008b45e0c7400400000000")
+        self.assertEqual(self.code(0x5dcccc, 7).hex(), "c6807145000000")
+        self.assertEqual(self.code(0x5dccb7, 5), b"\x68" + struct.pack("<I", 0x79a274))
+        self.assertEqual(self.code(0x79a274, 41), b"\\Art\\Sprites\\Toyz\\Curs\\Sounds_Cursor.txt\0")
+        # The toy sets adjective 2 to 32. The Nursery clears the flag on entry, and checks that kind on exit,
+        # excluding g_Case before setting it. Both the original modules and the executable have these instructions.
+        with pefile.PE(str(GAME / "Resource/Toyz/Intercom.toy"), fast_load=True) as toy:
+            self.assertEqual(toy.get_data(0x1993, 10).hex(), "6a206a02ff903c020000")
+        with pefile.PE(str(GAME / NURSERY), fast_load=True) as room:
+            self.assertEqual(room.get_data(0x25d7, 7).hex(), "c6827145000000")
+            self.assertEqual(room.get_data(0x261b, 6).hex(), "889971450000")
+            self.assertEqual(room.get_data(0x26ca, 9).hex(), "6a20894c2420536a02")
+            self.assertEqual(room.get_data(0x27a5, 19).hex(), "3b420c740ea14c4400108b08c6817145000001")
+        self.assertEqual(self.code(0x62f923, 4).hex(), "6a206a02")
+        self.assertEqual(self.code(0x68e0a4, 7).hex(), "c6827145000001")
+        for match, append, search in ((0x68df51, 0x68df5a, 0x68df86), (0x5dcdea, 0x5dcdf3, 0x5dce2b)):
+            self.assertEqual(self.code(match, 6).hex(), "6a206a006a02")
+            self.assertEqual((self.called(append), self.called(search)), (0x4087e0, 0x506140))
+        self.assertEqual(self.code(0x5dcebf, 7).hex(), "837de0000f9fc0")
+        self.assertEqual(self.code(0x5dced1, 22).hex(), "8a91210a000085d274188b45d825ff00000085c0740c")
+        # Each call plays first + (rand() >> 2) % count. Read the actual group bounds from those instructions.
+        library = PeFile(GAME / LIBRARY)
+        listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_CURSOR"))
+        _, rows = sound_paths(library, listing)
+        bank = sound_bank(library, library, listing.language, listing.name, INTERCOM_SOUNDS)
+        self.assertEqual(len(bank["clips"]), 63)
+        for group, draw, play, prefixes in (
+            ("awake", 0x5dd164, 0x5dd198, ("INT_GIGGLE", "INT_IDLE")),
+            ("asleep", 0x5dd00c, 0x5dd03d, ("INT_SNOREIN", "INT_SNOREOUT")),
+            ("crying", 0x5dd2c6, 0x5dd2fa, ("INT_WHIMPER", "INT_WHINE")),
+        ):
+            code = self.code(draw, 21)
+            self.assertEqual((code[:11] + code[15:19] + code[-1:]).hex(), "ff152c846c00c1f80299b9f7f983c252")
+            count, first = int.from_bytes(code[11:15], "little"), code[19]
+            self.assertEqual(self.code(play, 6).hex(), "ff9280030000")
+            self.assertEqual(INTERCOM_SOUNDS[group], range(first, first + count))
+            self.assertEqual(bank[group], list(range(first - 18, first + count - 18)))
+            names = [PureWindowsPath(rows[i].strip()).stem.upper() for i in INTERCOM_SOUNDS[group]]
+            self.assertTrue(all(name.startswith(prefixes) for name in names))
 
     def test_crib_sound_list_names_the_crib_recordings(self):
         room = PeFile(GAME / NURSERY)

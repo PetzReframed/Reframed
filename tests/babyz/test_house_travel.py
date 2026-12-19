@@ -157,6 +157,12 @@ class HousePageTests(unittest.TestCase):
         library.update(filmstrip("HOUSENAV", house))
         library["TXT", "SOUNDS_BBAR_X1"] = b"Sounds root path=Art\\Sprites\\BBar_X1\\Sounds\r\nbutton01.wav\r\n"
         library["TXT", "SOUNDS_HOUSENAV"] = b"Sounds root path=Art\\Sprites\\HouseNav\\Sounds\r\nhousebutton.wav\r\n"
+        # Both ends of each Intercom group. The cursor keeps the sounds in the same module as its list.
+        cursor = [b"unused.wav"] * 81
+        for index, (start, end, name) in enumerate(((18, 31, "GIGGLE"), (32, 43, "SNORE"), (44, 80, "WHINE"))):
+            cursor[start] = cursor[end] = f"{name}.wav".encode()
+            library["WAV", name] = pcm_clip(bytes([index, index + 1]))
+        library["TXT", "SOUNDS_CURSOR"] = b"Sounds root path=Art\\Sprites\\Toyz\\Curs\r\n" + b"\r\n".join(cursor) + b"\r\n"
         # The global sound list, whose sound 62 is the camera's shutter.
         library["TXT", "SOUNDS_GLOBAL"] = (b"Sounds root path=Art\\Sounds\r\n" + b"unused.wav\r\n" * 62 +
                                            b"camera.wav\r\n")
@@ -404,6 +410,12 @@ class HousePageTests(unittest.TestCase):
                                         f"height:{100 * 37 / 40}%") for state in ("1", "2")])
         self.assertLess(html.index("data-camera-state"), html.index("data-bar-state"))
         sounds = json.loads(re.search(r'<script type="application/json" id="house-audio">(.*?)</script>', html)[1])
+        intercom = sounds.pop("intercom")
+        self.assertEqual(len(intercom["clips"]), 3)
+        for index, (sound, count) in enumerate((("awake", 14), ("asleep", 12), ("crying", 37))):
+            self.assertEqual(intercom[sound], [index] + [None] * (count - 2) + [index])
+        self.assertIn('document.addEventListener("babyz-crib-intercom", event =>', html)
+        self.assertIn("playFoley(houseSounds.intercom, event.detail.sound, event.detail.index)", html)
         self.assertEqual({key: (bank.get("press", bank.get("shutter")), len(bank["clips"]))
                           for key, bank in sounds.items()},
                          {"bar": ([0], 1), "house": ([0], 1), "camera": ([0], 1)})

@@ -553,6 +553,11 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual(len(page.having("data-house-baby")), len(HOUSE_BUTTONS))
         self.assertEqual(page.having("id", "room-entry-pose"), [])
         sounds = json.loads(re.search(r'<script type="application/json" id="house-audio">(.*?)</script>', html)[1])
+        # The Intercom's three groups cover the 63 recordings of the cursor for a baby in its crib.
+        intercom = sounds.pop("intercom")
+        self.assertEqual(len(intercom.pop("clips")), 63)
+        self.assertEqual(intercom, {"awake": list(range(14)), "asleep": list(range(14, 26)),
+                                    "crying": list(range(26, 63))})
         # The bar and the house each have their press, and the camera its shutter.
         self.assertEqual({key: ({action: slots for action, slots in bank.items() if action != "clips"},
                                 len(bank["clips"])) for key, bank in sounds.items()},

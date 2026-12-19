@@ -57,6 +57,9 @@ NAV_OFFSET = {"TL": (49, 36), "LL": (37, 11), "TR": (11, 36), "LR": (173, 11)}
 # The camera's shutter, foley sound 15 of the hand, which the global sound list plays as its sound 62, camera.wav
 # (AlpoSprite::PlayFoleySound, VA 0x643791).
 CAMERA_SOUND = 62
+# CursorSprite::RunUpdate plays a baby's status through the Intercom from the cursor's own list and recordings
+# (VA 0x5dd00c, 0x5dd164, 0x5dd2c6). The script chooses an index within the status before the next status draw.
+INTERCOM_SOUNDS = {"awake": range(18, 32), "asleep": range(32, 44), "crying": range(44, 81)}
 # The constructor's offsets from the bar's top-left of the microphone button, the bar's sixth, and of the level meter,
 # its seventh, for the upright bar and the other (VA 0x650ba7, the fields at 0x45bc and 0x45e0). FixRects gives the
 # button the bar's 35-pixel square there (VA 0x651bca).
@@ -275,6 +278,7 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
               for key, name, actions in (("bar", "SOUNDS_BBAR_X1", {"press": [0]}),
                                          ("house", "SOUNDS_HOUSENAV", {"press": [0]}),
                                          ("camera", "SOUNDS_GLOBAL", {"shutter": [CAMERA_SOUND]}))}
+    sounds["intercom"] = sound_bank(library, library, language, "SOUNDS_CURSOR", INTERCOM_SOUNDS)
     return controls, sounds
 
 
@@ -379,6 +383,8 @@ const houseSounds = JSON.parse(document.getElementById("house-audio").textConten
 document.addEventListener("babyz-house-bar-press", () => playFoley(houseSounds.bar, "press", 0));
 document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));
 document.addEventListener("babyz-camera-shutter", () => playFoley(houseSounds.camera, "shutter", 0));
+document.addEventListener("babyz-crib-intercom", event =>
+  playFoley(houseSounds.intercom, event.detail.sound, event.detail.index));
 {lines}
 </script>{scripts}"""
     # The voice module comes last: it binds the bar that the travel has put into the room.
