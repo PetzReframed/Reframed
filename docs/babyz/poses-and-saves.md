@@ -178,9 +178,38 @@ A saved appearance that the converter cannot draw keeps its prepared frames, whi
 
 The rules of this section were read in the decompiled reading aid, in the installed appearance resources and, for the columns that the writer fills with 0, in the bytes of its format strings (VA `0x783ce8–0x783d00`). The installed save's portrait, which the original drew, agrees with these rules where it was read by hand. Its hair is a cap of the hair texture on the head. Each eyebrow line has its two long sides in the plain color of its ball and the hair texture between them. Each iris is 11 pixels across, with a ring of two pixels in the eye color around a black center, and each freckle is a paint ball of two by two pixels. The portrait shows another frame, turned, with a lid in `[256 Eyelid Color]` over the upper part of each eye, so the pages' frames were not compared with it pixel by pixel, and the picture is not kept in this repository. No browser check shows a baby with an appearance of its own, and nothing here was compared with a room of the running original game.
 
+## Opening the house with an adoption code
+
+Use an original adoption code and choose a name to [prepare the house](../../tools/babyz/house_browser.py) with one new baby. Replace both quoted placeholders.
+
+```sh
+python -m tools.babyz.house_browser local/house.html --adoption-code "<your code>" --baby-name "<chosen name>"
+```
+
+Use either these two options or `--saved-baby`. With a twin code the house shows the first baby. The original asks for each name and calls `CreateBaby` a second time with the same code (`0x518f36–0x518fa0`, `0x60fc86–0x60fcd1`). The name appears on the page. The code stays out of the page, though it can remain in shell history. Keep the output private if the name is private.
+
+The original creates a sprite, draws its portrait and dresses it before calling `SaveAnAdoptedPet` (`0x61016e`, `0x610181`, `0x610fa4`, `0x611404`). The page prepares the appearance directly. It creates no `.baby`, portrait or record for a second baby. Care and wardrobe changes to this baby last for this visit. To resume a saved baby, back it up or download its changed care values, [open its save](#open-the-nursery-with-a-saved-babys-identity).
+
+### What the adoption code determines
+
+The [reader](../../tools/babyz/adoption.py) checks the complete code, including its version and check value (`0x4f9e99–0x4fa1ed`). It keeps the original letter case. The name and child script are separate fields.
+
+| Selection | Original behavior |
+| --- | --- |
+| Appearance | `InitBabySprite` reads the code at `LoadInfo+0x430` and maps its first selection to one of the 16 LNZ files listed in `baby.dat` (`0x582691–0x5826b3`, table at `0x4fa400`). |
+| Variation seed | The numeric prefix goes to sprite field `+0x46bc`. `LoadLinezFileStuff` uses it for a new baby and uses `PetzInfo+0x54` for an adopted baby (`0x583f3e`, `0x58bd6c–0x58bdc7`). A zero seed draws a replacement of at least one (`0x4bc279–0x4bc2eb`). |
+| [Clothing](clothing.md#a-new-babys-clothes) | The code selects no outfit, one full outfit or five separate garment indices. The appearance picks the boys' or girls' lists in `baby.dat`. The page uses the available garments and adds a White Diaper if needed. |
+| Initial care | `CreateBaby` sets age to zero and puts the coded fatness in brain value 2 and `PetzInfo+0x95484` (`0x610209–0x610296`). The page starts with fullness and energy 50 from `PetzInfoPOD` (`0x5fb7b5–0x5fb7f5`). It has no elapsed time from a save to apply. |
+
+For a nonzero seed the same code gives the same LNZ choices. The [shared LNZ reader](../../server/petz/assets.py) restarts the sequential draws for the selected file and `BABYMASTER`. The first draw for each letter comes from a separate table filled from Z to A using seed plus one. The original takes `rand() >> 2`, divides by the number of choices and adds one to the remainder (`0x46036c–0x4603ae`, `0x45fe85–0x45fe98`, `0x45fcf3–0x45fd06`, `0x45fe67–0x45fe73`). This keeps corresponding hair, paint and line choices together. The baby's sections take precedence over the master's. The selected color, size and outline overrides replace the fields of the base or added balls before the [pose view](../../tools/babyz/pose_preview.py) draws them.
+
+Preparing the page again can change two other choices. `CreateBaby` picks one of CU, SH and CR independently of the code (`0x6100b1–0x6100bf`). `InitNewBabySprite` has a 75 percent chance of picking a food from 108 through 116. Picking the bottle leaves no dislike. Any other choice gives one [disliked food](feeding.md#the-spoon-in-the-browser) (`0x58f574–0x58f5c8`). The house makes these choices once per preparation and shares them across all rooms.
+
+The [authored tests](../../tests/babyz/test_adoption.py) cover code and outfit selection, shared and sequential variations and both kinds of ball. The [house tests](../../tests/babyz/test_house_travel.py) check the shared pose and voice, initial care, naming and conflicts with a save. With `BABYZ_GAME_DIR` set, the [installation comparison](../../tests/babyz/test_installed_adoption.py) checks the instructions, LNZ paths, clothing and selected rows for a fixed seed. These checks cover resource and instruction agreement. They do not compare a rendered adoption to a running original session.
+
 ## Babyz code reference
 
-The Babyz Codes spreadsheet pairs codes with gender, skin tone, hair style and color, eye color, freckles, rosy cheeks, eyebrows and outfit. Use its entries to choose examples for local adoption-code checks. Verify which traits the original game derives from a code before implementing its decoder. [Babyz Codes spreadsheet](https://docs.google.com/spreadsheets/d/1LglwaCh9rpywd3PquTZ1WuUmf53vkVQVzYDzlPxUnjQ/edit?gid=0#gid=0)
+The Babyz Codes spreadsheet pairs codes with gender, skin tone, hair style and color, eye color, freckles, rosy cheeks, eyebrows and outfit. It is a community reference. The reader above uses the original program and resources. The spreadsheet's examples have not been checked against the generated page. [Babyz Codes spreadsheet](https://docs.google.com/spreadsheets/d/1LglwaCh9rpywd3PquTZ1WuUmf53vkVQVzYDzlPxUnjQ/edit?gid=0#gid=0)
 
 ## Bugs
 

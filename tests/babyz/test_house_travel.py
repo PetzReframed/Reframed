@@ -15,9 +15,11 @@ from tests.babyz.test_baby_book import book_executable
 from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, filmstrip
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import MILK, bitmap, filmstrip_toy, single_pose
+from tests.babyz.test_room_inventory import saved
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.baby_book import BOOK_BITMAPS, EXECUTABLE
 from tools.babyz.house_browser import HOUSE_BUTTONS, house_baby, house_layout, placed, write_house_page
+from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.page_modules import HOUSE_MODULES, module_sources
 from tools.babyz.room_preview import ROOMS, first_fill_points
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
@@ -168,7 +170,9 @@ class HousePageTests(unittest.TestCase):
     def write(self, output: Path, **options) -> None:
         pose = '<section id="pose"><g id="entry-reference-0"></g></section>'
 
-        def undrawn_toys(game_dir, room, module, colors, width, height, larger):
+        def undrawn_toys(game_dir, room, module, colors, width, height, larger, *, saved=None):
+            if saved is not None:
+                return []
             # The first-fill toys whose modules exist, in creation order and drawing nothing. The page orders the toys
             # it carries by their place in this list.
             return [{"name": toy, "draws": []} for toy, _ in first_fill_points(room, larger)
@@ -189,9 +193,46 @@ class HousePageTests(unittest.TestCase):
         # (babyz/live-drawing.md#on-the-pages). It also holds the crawl, and with it the walk toward a toy and the
         # play with it, so the baby moves in every room (babyz/autonomous-play.md#the-crawl).
         self.assertEqual(pose_view.call_count, 1)
+        self.pose_call = pose_view.call_args
         self.assertEqual((room_pose_view.call_count, nursery_pose_view.call_count), (0, 0))
         self.assertEqual([pose_view.call_args.kwargs[name] for name in ("crib", "reach", "table", "live", "crawl")],
                          [True, True, True, True, True])
+
+    def test_adoption_code_prepares_a_single_house_identity_without_a_saved_baby(self):
+        output = self.root / "house.html"
+        name, code = self.root.name + "&", "9-jdbc-daem-dgd"
+        # Pick the SH child, then a dislike of peas. Supply the seat that exposes the Kitchen's meal fields.
+        with (patch("tools.babyz.adoption.randrange", side_effect=[4, 0, 16]),
+              patch("tools.babyz.kitchen_browser.scene_attribute", return_value=' data-chair-sit="10,10"'),
+              patch("tools.babyz.kitchen_browser.feeding_scripts", return_value=""),
+              patch("tools.babyz.kitchen_browser.held_audio", return_value={}) as kitchen,
+              patch("tools.babyz.nursery_browser.held_audio", return_value={}) as nursery,
+              patch("tools.babyz.room_browser.held_audio", return_value={}) as other):
+            self.write(output, adoption_code=code, baby_name=name)
+        self.assertEqual(self.pose_call.args[3], 2)
+        self.assertEqual(self.pose_call.kwargs["adoption"].appearance, "BRB")
+        self.assertEqual(self.pose_call.kwargs["adoption"].seed, 9)
+        self.assertIsNone(self.pose_call.kwargs["saved_appearance"])
+        self.assertEqual([call.args[3] for sound in (kitchen, nursery, other) for call in sound.call_args_list], [2] * 7)
+        html = output.read_text(encoding="utf-8")
+        page = Page(html)
+        self.assertIn(f"<p>Baby: {self.root.name}&amp;</p>", html)
+        self.assertNotIn(code, html)
+        self.assertFalse(page.having("id", "babyz-saved-baby"))
+        self.assertFalse(page.having("id", "babyz-download-baby"))
+        self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-disliked-foods"], "112")
+        fields = page.having("id", "baby-care")[0][1]
+        self.assertEqual((fields["data-fullness"], fields["data-fatness"]), ("50", "25"))
+
+    def test_an_adoption_needs_a_name_and_code_and_cannot_replace_a_saved_baby(self):
+        output = self.root / "house.html"
+        pair = {"adoption_code": "1-bbaa-aaar-gbd", "baby_name": self.root.name}
+        for options in ({"adoption_code": pair["adoption_code"]}, {"baby_name": pair["baby_name"]},
+                        {**pair, "saved_baby": self.root / "unread.baby"}, {**pair, "baby_name": " "},
+                        {**pair, "adoption_code": "incomplete"}):
+            with self.assertRaises(AssetError):
+                write_house_page(self.root, output, **options)
+            self.assertFalse(output.exists())
 
     def test_page_holds_the_seven_rooms_with_one_baby_and_one_set_of_storage_controls(self):
         output = self.root / "house.html"
@@ -260,6 +301,34 @@ class HousePageTests(unittest.TestCase):
         # The baby's voice plays from the pose view's own listener (tools/babyz/pose_preview.py), which this test's
         # pose view leaves out, and the page adds none.
         self.assertNotIn("babyz-baby-voice", html)
+
+    def test_saved_room_files_only_replace_their_own_first_fills(self):
+        output = self.root / "house.html"
+        keys = self.root / "Resource/Keys"
+        keys.mkdir()
+        (keys / "Host Limbo's AlpoInfo.lkv").write_bytes(b"unrelated")
+        with self.assertRaisesRegex(AssetError, "toy-placements-dir"):
+            write_house_page(self.root, output, toy_placements_dir=keys)
+        (keys / "Host Playroom's AlpoInfo.lkv").write_bytes(b"")
+        ball = saved(r"\Resource\Toyz\Rubber Star Ball.toy", "Rubber Star Ball", 7, (8, 8, 8, 8))
+        (keys / "Host Back Yard's AlpoInfo.lkv").write_bytes(ball + ball)
+        self.write(output, toy_placements_dir=keys)
+        html = output.read_text(encoding="utf-8")
+        sections = dict(re.findall(r'<section class="house-room" data-room="([^"]+)"[^>]*>(.*?)</section>', html, re.S))
+        balls = {room: section.count('data-toy="Rubber Star Ball"') for room, section in sections.items()}
+        self.assertEqual(balls, {room: {"Nursery": 1, "Back Yard": 2}.get(room, 0) for room in ROOM_NAMES})
+
+    def test_saved_refrigerator_can_load_without_the_kitchen_host_file(self):
+        output = self.root / "house.html"
+        keys = self.root / "Resource/Keys"
+        keys.mkdir()
+        fridge = keys / "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv"
+        fridge.write_bytes(bytes(9 * 736))
+        with patch("tools.babyz.house_browser.write_kitchen_page", wraps=write_kitchen_page) as kitchen:
+            self.write(output, toy_placements_dir=keys)
+        self.assertEqual(kitchen.call_args.kwargs["fridge_placements"], fridge)
+        self.assertIsNone(kitchen.call_args.kwargs["toy_placements"])
+        self.assertEqual(output.read_text(encoding="utf-8").count('data-toy="Rubber Star Ball"'), 2)
 
     def test_page_draws_the_upright_bar_and_the_house_of_a_small_room(self):
         output = self.root / "house.html"

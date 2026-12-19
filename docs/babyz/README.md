@@ -4,6 +4,7 @@ The Babyz tools prepare the Nursery, the Kitchen and the house's other five room
 
 - [Nursery resources, furnishings and toys](nursery.md) covers the inventory, filmstrips, placement records, sound, prop behavior, and how balls, lines, paint and textures are drawn.
 - [Baby poses, actions and saves](poses-and-saves.md) covers pickup, landing, appearance, identity and native save fields.
+- [Open the house with an adoption code](poses-and-saves.md#opening-the-house-with-an-adoption-code) to choose a name and play with a new baby for one visit. The house reads the original appearance and outfit without creating a save.
 - [Baby action scheduling and autonomous play](autonomous-play.md) covers the script queue, the planner hand-off after a landing and the fresh-entry goal.
 - [Babyz rooms: contents, closets and interaction points](rooms.md) inventories the Attic, Back Yard, Clothes Closet, Family Room and Playroom modules, the closets, the saved room records and which installed content is stock, and describes how the prepared rooms draw them.
 - [Kitchen furniture, food storage and high chairs](kitchen.md) covers the Kitchen's doors, cabinets, food closet, microwave, sink, high chairs and first fill, and how the prepared Kitchen draws them.
@@ -74,6 +75,8 @@ The Kitchen tools draw the Kitchen as its first visit leaves it: every door shut
 
 Add `--smaller-layout` to any of them for the first fill of a window 1000 pixels wide or less, or 680 high or less. Add `--saved-baby "path/to/adopted.baby"` to the page commands to name and draw that baby as the Nursery does. A Kitchen and a Nursery prepared from the same save keep one baby in the browser, which records the room it was last in ([Babyz browser storage](storage.md)). The rules behind the drawing, and what they leave open, are described in [the prepared Kitchen](kitchen.md#the-prepared-kitchen). Keep files made from an original installation in local storage.
 
+On a Kitchen page, add `--toy-placements "<Babyz installation>/Resource/Keys/Host Kitchen's AlpoInfo.lkv"` for [saved toys](kitchen.md#saved-records) and `--fridge-placements "<Babyz installation>/Resource/Keys/C Kitchen_Fridge_Cabinet.flm's Sprites.lkv"` for the refrigerator. You can supply either file on its own.
+
 ## Prepare and open the other rooms
 
 The room tools draw the Attic, Back Yard, Clothes Closet, Family Room or Playroom as its first visit leaves it: the props at rest, the first-fill toys and the toys the room places on every entry. Set `BABYZ_GAME_DIR` to the installation directory, or pass `--game-dir`, name the room with `--room` and choose a new output path in an existing local directory:
@@ -85,6 +88,8 @@ The room tools draw the Attic, Back Yard, Clothes Closet, Family Room or Playroo
 `--room` takes `Attic`, `Back Yard`, `Clothes Closet`, `Family Room` or `Playroom`. Add `--smaller-layout` to any of them for the first fill of a window 1000 pixels wide or less, or 680 high or less, and `--saved-baby "path/to/adopted.baby"` to the page commands to name and draw that baby. Every room page prepared from one save keeps the same baby in the browser, in the room it was last opened in. The rules behind the drawing, and what the prepared rooms leave out, are described in [Prepared rooms](rooms.md#prepared-rooms).
 
 Press the Attic window, the Family Room window or the right window in the Playroom to open or close it. Each keeps its setting when you reload. An occasional butterfly can land on the open Attic sill and fly inside. Try setting out the bowl of flowers from the storage closet to give it a place to rest. In the Back Yard a passing butterfly can fly in from any edge and land on a toy.
+
+To start with [saved toys](rooms.md#saved-room-records), give `room_browser` the matching room file. For example, use `--room Playroom --toy-placements "<Babyz installation>/Resource/Keys/Host Playroom's AlpoInfo.lkv"`. Each saved copy has its own place. The closets still give you fresh toys.
 
 A [bunny](toys.md#the-bunny) sometimes hops into the Back Yard and stops to watch the baby. It runs off if the baby, the pointer or a Watering Can in your hand gets too close. A visit can take several minutes to start.
 
@@ -108,6 +113,8 @@ The house tool puts the seven rooms on one page, each as its own page prepares i
 - `python -m tools.babyz.house_browser local/host/house --hosted` writes the page with content-hashed resources into a new directory. Run `python -m http.server 8080 --bind 127.0.0.1 --directory local/host` and open `http://127.0.0.1:8080/house/`.
 
 Add `--saved-baby "path/to/adopted.baby"` to name and draw that baby. It has the hair, the eyebrows, the eye color and the freckles of its save and moves about the house as the stock baby does ([the saved appearance](poses-and-saves.md#the-saved-appearance)). The page starts in the room it was left in, which the browser keeps, or in the Playroom, and keeps the same baby as the single room pages prepared from that save. The rules behind the travel, and what the page leaves out, are described in [Travel between the Babyz rooms](travel.md#the-prepared-house-page).
+
+Add `--toy-placements-dir "<Babyz installation>/Resource/Keys"` to start the house with its [saved toys](rooms.md#saved-room-records) and refrigerator. A folder with just the files you want to import also works. The other rooms start with their usual toys.
 
 ### Size of the house page
 

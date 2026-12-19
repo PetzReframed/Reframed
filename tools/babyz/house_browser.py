@@ -10,6 +10,7 @@ from pathlib import Path
 from server.petz.assets import AssetError, PeFile
 from server.petz.textures import indexed_bitmap
 from server.petz.ui_assets import sprite_png
+from tools.babyz.adoption import new_baby
 from tools.babyz.baby_book import book_artwork, photo_palette
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_browser import write_kitchen_page
@@ -285,18 +286,41 @@ def house_baby(scene: str) -> str:
 
 
 def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, saved_baby: Path | None = None,
-                     songs: Path | None = None, voice: bool = False) -> None:
+                     songs: Path | None = None, voice: bool = False, toy_placements_dir: Path | None = None,
+                     adoption_code: str | None = None, baby_name: str | None = None) -> None:
     """The seven rooms in the layout the backdrop's shell takes, each as its own page prepares it, with one baby,
     one pose view and one set of storage controls. With `songs` the Family Room plays its records. With `voice` the
-    page carries the game's voice words (voice_words.py)."""
+    page carries the game's voice words (voice_words.py). With `toy_placements_dir`, each room uses its own host
+    file if present and otherwise keeps its first fill. A supplied code and name prepare a new baby for the page."""
+    if adoption_code is not None and saved_baby is not None:
+        raise AssetError("Choose either --adoption-code or --saved-baby")
+    if (adoption_code is None) != (baby_name is None):
+        raise AssetError("Supply --adoption-code and --baby-name together")
+    adoption = new_baby(baby_name, adoption_code) if adoption_code is not None else None
+    load_type = adoption.load_type if adoption else 0
+    placements = {}
+    fridge_placements = None
+    if toy_placements_dir is not None:
+        for room, *_ in HOUSE_BUTTONS:
+            path = toy_placements_dir / f"Host {room}'s AlpoInfo.lkv"
+            if path.is_file():
+                placements[room] = path
+        path = toy_placements_dir / "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv"
+        if path.is_file():
+            fridge_placements = path
+        if not placements and fridge_placements is None:
+            raise AssetError("No room or refrigerator files found in --toy-placements-dir")
     rooms = []
     # The Kitchen comes first: its pose view also holds the high chair's frames, the Nursery's crib's and the Clothes
     # Closet's changing table's, and every room shows that one.
-    write_kitchen_page(game_dir, None, saved_baby=saved_baby, house=rooms, crib=True)
+    write_kitchen_page(game_dir, None, saved_baby=saved_baby, house=rooms, crib=True,
+                       toy_placements=placements.get("Kitchen"), fridge_placements=fridge_placements, adoption=adoption)
     pose_view, held_sounds = rooms[0].pose_view, rooms[0].held_sounds
-    write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view)
+    write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view,
+                          toy_placements=placements.get("Nursery"), load_type=load_type)
     for room in ROOMS:
-        write_room_page(game_dir, room, None, saved_baby=saved_baby, house=rooms, pose_view=pose_view, songs=songs)
+        write_room_page(game_dir, room, None, saved_baby=saved_baby, house=rooms, pose_view=pose_view, songs=songs,
+                        toy_placements=placements.get(room), load_type=load_type)
     parts = {entry.parts.room: entry.parts for entry in rooms}
     sizes = {part.size for part in parts.values()}
     if len(sizes) != 1:
@@ -311,7 +335,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
         frame = movable_toy_view(game_dir, width, height, colors, "Red Picture Frame", instance="-camera",
                                  center=(width // 2, height // 2))
         frame_model = f'<template id="babyz-photo-frame">{frame}</template>'
-    save = baby_name = None
+    save = None
     portraits = ()
     if saved_baby is not None:
         save = saved_baby.read_bytes()
@@ -329,7 +353,8 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     # The travel's module comes before the storage's, so that the storage keeps the baby in the room the player starts
     # in, and the pose view's module binds the baby in every room before the rooms' own modules.
     rooms_html = "\n".join(sections)
-    main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage_panel(FIRST_ROOM, save)}{book_artwork(game_dir)}{photo_palette(colors)}
+    storage = storage_panel(FIRST_ROOM, save, adoption.disliked_foods if adoption else ())
+    main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage}{book_artwork(game_dir)}{photo_palette(colors)}
 {rooms_html}
 {frame_model}{controls}<output id="baby-touch" aria-live="polite"></output>{POSE_VIEW.format(pose_view)}{save_copy_panel()}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
@@ -369,7 +394,12 @@ def main() -> None:
     parser.add_argument("--hosted", action="store_true",
                         help="Prepare a static HTTP directory with separately cacheable resources")
     parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR"))
-    parser.add_argument("--saved-baby", type=Path, help="Open the house with the name, appearance and child script of a local .baby")
+    identity = parser.add_mutually_exclusive_group()
+    identity.add_argument("--saved-baby", type=Path, help="Open the house with a local .baby")
+    identity.add_argument("--adoption-code", help="Prepare one baby from an original code, the first baby for twins")
+    parser.add_argument("--baby-name", help="Name to show with --adoption-code")
+    parser.add_argument("--toy-placements-dir", type=Path,
+                        help="Read the saved rooms and refrigerator from this directory of original .lkv files")
     parser.add_argument("--songs", type=Path,
                         help="Play the Family Room's records with the songs tools/babyz/render_songs.mjs rendered here")
     parser.add_argument("--voice", action="store_true",
@@ -380,7 +410,8 @@ def main() -> None:
         parser.error("Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation")
     try:
         write_house_page(args.game_dir, args.output, hosted=args.hosted, saved_baby=args.saved_baby, songs=args.songs,
-                         voice=args.voice)
+                         voice=args.voice, toy_placements_dir=args.toy_placements_dir,
+                         adoption_code=args.adoption_code, baby_name=args.baby_name)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
 
