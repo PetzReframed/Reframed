@@ -74,7 +74,13 @@ A frame drawn alone is sorted at threshold 0 from ball order, as the first drawi
 
 `InitAddedBallz` gives group 0 the level 100 and groups 1 to 15 the level −1, then sets the level of each group that an added ball names to 0 and gives that group's balls no offset and no diameter. It then morphs group 0 to 100 and sets the fatness 50. `MorphAddedBallz` scales a group's offsets, and the diameters of its balls without a size reference, by the group's level over 100. A ball of a group whose level is not above 0 is inactive, and `GetCartesianCoordinates` parks it (VA `0x487a00–0x487a1f`). `ScriptSprite::UpdateFudgers` (VA `0x4e5b6b`) carries the level of each of groups 1 to 15 through fudgers `0x34` to `0x42` and morphs the group to the fudger's value. In a fresh baby group 0 is active, with `CU`'s balls 120, 121, 123, 130 and 131.
 
-`XBallz::SetFatness` (VA `0x4889e9`) adds the `[Thin/Fat]` change of each ball for a fatness other than 50, and none at 50. `BABYMASTER` declares 25 `[Thin/Fat]` rows. `HandleBiorhythms` passes 50 for a fatness from 20 to 75 ([hunger and fatness over time](feeding.md#hunger-and-fatness-over-time)), and the converter applies no change.
+### Body size
+
+`XBallz::SetFatness` (VA `0x4889e9`) adds the `[Thin/Fat]` change of each ball for a fatness other than 50, and none at 50. `BABYMASTER` declares 25 `[Thin/Fat]` rows. `HandleBiorhythms` passes 50 for a fatness from 20 to 75 ([hunger and fatness over time](feeding.md#hunger-and-fatness-over-time)), so a meal or a walk within that range leaves the shape alone.
+
+The [live model](../../web/babyz/live-models.mjs) uses the care value at load and after each change. At level `L` below 50, add the thin adjustment `t − trunc(t × L / 50)` to each listed ball's diameter. Above 50, use the fat adjustment `f − trunc(f × (100 − L) / 50)`. The signed division happens before subtraction (`0x488ac1–0x488b5f`). The page starts from the underlying sizes each time and keeps garment changes and each pose's own size differences. The same diameters determine which part of the baby the hand touches.
+
+A valid saved `[Thin/Fat]` list takes the place of the stock one. The [frame tests](../../tests/babyz/live-models.test.mjs) compare the drawn paths and pickup circles at the boundaries, after repeated changes and in a pose with its own sizes. The [installation tests](../../tests/babyz/test_installed_adoption.py) check all sixteen appearances. The fixed pose preview uses ordinary sizes.
 
 ### The tears
 
@@ -697,7 +703,7 @@ The pages update every 30 milliseconds, where the original counts 14 updates a s
 - Which levels fudgers `0x34` to `0x42` give groups 1 to 15 in a fresh baby's first frame, and so whether the original draws ball 122 or the teeth there. Both pictures draw group 0 only.
 - Whether a press on ball 123, which draws nothing, reaches the baby in the original. Both hit lists leave it out.
 - What the original draws for a line to an iris. Both pictures leave it out.
-- The fatness a fresh baby is drawn at. Outside 20 to 75 the original adds `[Thin/Fat]` changes that neither picture applies.
+- Which size a newly created baby uses before the first biorhythm update in a running original game.
 - Whether the baby's two outline bytes stay set for as long as the baby is drawn. The executable's code holds the offsets of the two bytes in a sprite only where the four routines set them, and in the routines that the decompiled reading aid lists a state's own offsets `0x105` and `0x106` are only read, by `DisplayBallzFrame` and `HandleOutlineDraw`. A state is also written whole, by its assignment and by `BallState::Clear` (VA `0x480690`, `0x4806a5–0x4806b5`), which `ScriptSprite::InitScriptSprite` (VA `0x4d0cea`) calls on a sprite's state (`0x4d0d2f–0x4d0d38`). The other calls of the two were not followed. The pages draw [the outline around the baby](#the-outline-around-the-baby) on every frame.
 - Whether the rectangle that the original copies with the outline is the frame's bounds in every frame, which the pages take for it. The rectangle decides only the runs that touch its edge.
 - How the outline looks in a room of the running original. `BabySprite::CreateHeadShot` drew the saved portrait, which the live drawing matches ([compared with the saved portrait](#compared-with-the-saved-portrait)).

@@ -430,6 +430,41 @@ test("a frame shown at a turn is drawn there at once, with its data, and answers
                    liveFrameAttributes(baby, 11, {"data-landing-ball": 1})["data-hit-balls"]);
 });
 
+test("the saved body and later meals resize live pixels and hits without accumulating diameter changes", () => {
+  const baby = form({groups: [["crawl-0", 10, {}]], thinFat: [[0, -8, 24], [1, 0, 25]]});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}, "baby-care": {dataset: {fatness: "0"}}};
+  const {place, listeners} = shownPlace(elements);
+  place.attributes.href = "#crawl-0";
+  listeners["babyz-baby-frame"]({detail: {place}});
+  const check = (first, second) => {
+    const plain = form({balls: [ball({diameter: first}), ball({fill: 90, diameter: second})]});
+    const expected = pictureMarkup(drawBabyFrame(plain, 10), {clipId: "live-eye-crawl-0"});
+    assert.equal(elements["crawl-0"].innerHTML, expected);
+    assert.equal(elements["crawl-0"].dataset.hitBalls, liveFrameAttributes(plain, 10)["data-hit-balls"]);
+  };
+  check(2, 10);
+  for (const [fatness, first, second] of [[19, 9, 10], [20, 10, 10], [75, 10, 10], [76, 11, 11],
+                                         [85, 20, 20], [100, 34, 35], [7, 4, 10], [50, 10, 10]]) {
+    listeners["babyz-care-fields"]({detail: {fatness}});
+    check(first, second);
+  }
+});
+
+test("the storage panel supplies body size with a pose's own diameters and clothing adjustments", () => {
+  const baby = form({groups: [["crawl-0", 10, {}]], thinFat: [[0, -6, 12]], grown: {0: 4}});
+  baby.frames[10].diameters = [20, 12];
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}, "babyz-storage": {dataset: {fatness: "100"}}};
+  const {place, listeners} = shownPlace(elements);
+  place.attributes.href = "#crawl-0";
+  listeners["babyz-baby-frame"]({detail: {place}});
+  const plain = form({balls: [ball({diameter: 36}), ball({fill: 90, diameter: 12})]});
+  assert.equal(elements["crawl-0"].dataset.hitBalls, liveFrameAttributes(plain, 10)["data-hit-balls"]);
+});
+
 // The spots of the chicken pox (babyz/illness.md#the-spots), which tools/babyz/baby_model.py keeps in the form with the
 // place among the paint balls where each is drawn, or null for one that is not drawn.
 test("the spots the last babyz-illness event names are drawn among the paint balls where the form places them", () => {

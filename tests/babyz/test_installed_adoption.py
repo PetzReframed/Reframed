@@ -108,6 +108,8 @@ class InstalledAdoptionTests(unittest.TestCase):
                 form, _ = baby_form(module, colors, [], sections)
                 self.assertEqual(form["baseBallCount"], 120)
                 self.assertEqual(len(form["eyes"]), 2)
+                self.assertEqual(len(form["thinFat"]), 25)
+                self.assertIn([4, -8, 24], form["thinFat"])
                 self.assertEqual(len(form["spots"]), 17)
                 self.assertFalse(form["spots"][0]["project"])
 

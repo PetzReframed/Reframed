@@ -423,6 +423,16 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x55a5a8, "mov", "dword ptr [eax + 0x46e4], 0x8c"), (0x55a5e6, "cmp", "dword ptr [ebp - 0x40], 0xa"),
                    (0x55a5ec, "cmp", "dword ptr [ebp - 0x40], 0x1e"), (0x55a5f2, "push", "5"),
                    (0x55a611, "push", "1"), (0x55a621, "call", "dword ptr [edx + 0x604]")])
+        # XBallz starts with the ordinary sizes, then subtracts the signed integer quotient
+        # from each adjustment. The two sides use different tables.
+        self.same([(0x488a99, "cmp", "dword ptr [ebp + 8], 0x32"),
+                   (0x488adc, "mov", "eax, dword ptr [eax + edx*4 + 0x22fdc]"),
+                   (0x488ae3, "imul", "eax, dword ptr [ebp + 8]"),
+                   (0x488aed, "idiv", "esi"), (0x488af9, "sub", "ecx, eax"),
+                   (0x488b09, "mov", "edx, 0x64"), (0x488b0e, "sub", "edx, dword ptr [ebp + 8]"),
+                   (0x488b1d, "mov", "eax, dword ptr [eax + esi*4 + 0x239f0]"),
+                   (0x488b2d, "idiv", "esi"), (0x488b39, "sub", "ecx, eax"),
+                   (0x488b59, "add", "ecx, dword ptr [ebp - 0xc]")])
         # Fatness above 75 or below 20 changes the drawn body.
         self.same([(0x55a3b7, "mov", "eax, 2"), (0x55a40b, "mov", "dword ptr [ebp - 0x1c], 0x4b"),
                    (0x55a412, "mov", "dword ptr [ebp - 0x18], 0x14"), (0x55a4b5, "call", "0x4889e9")])

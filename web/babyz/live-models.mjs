@@ -373,6 +373,28 @@ function publishLayers(doc, form) {
   parent.append(face);
 }
 
+// HandleBiorhythms (0x55a40b) truncates the distance from the ordinary range before
+// adding it to or subtracting it from 50. Missing care data leaves the body unchanged.
+function bodyLevel(value) {
+  if (!(value >= 0 && value <= 100)) return 50;
+  if (value < 20) return 50 - Math.trunc((20 - value) * 50 / 20);
+  return value > 75 ? 50 + (value - 75) * 2 : 50;
+}
+
+// XBallz::SetFatness (0x488a99) starts from the original diameters on each change.
+// Frames with their own diameters add the same adjustment alongside garment growth.
+function sizedBody(form, level) {
+  if (level === 50 || !form.thinFat) return form;
+  const balls = form.balls.slice(), grown = {...form.grown};
+  for (const [index, thin, fat] of form.thinFat) {
+    const change = level < 50 ? thin : fat;
+    const delta = change - Math.trunc(change * (level < 50 ? level : 100 - level) / 50);
+    balls[index] = {...form.balls[index], diameter: form.balls[index].diameter + delta};
+    grown[index] = (form.grown?.[index] ?? 0) + delta;
+  }
+  return {...form, balls, grown};
+}
+
 // The baby's form with the spots of the chicken pox that `shown` names, a "1" for each of form.spots that shows, among
 // its paint balls where the original's list holds them: each spot's `at` counts the paint balls before it
 // (tools/babyz/baby_model.py, babyz/illness.md#the-spots).
@@ -457,8 +479,15 @@ export function bindLiveModels(doc, clock = globalThis) {
     // (BabySprite::SwitchToNewEnvironment, VA 0x58e93a-0x58ea39, babyz/clothing.md#the-bath-on-the-pages).
     wardrobe.need();
   }
-  let spots = "";
-  let dressed = form && dressedForm(spottedForm(form, spots), wardrobe?.state().worn), dressing = 0;
+  const care = doc.getElementById("baby-care") ?? doc.getElementById("babyz-storage");
+  let level = bodyLevel(Number(care?.dataset?.fatness)), spots = "";
+  const appearance = () => sizedBody(dressedForm(spottedForm(form, spots), wardrobe?.state().worn), level);
+  let dressed = form && appearance(), dressing = 0;
+  function redraw() {
+    dressed = appearance();
+    dressing++;
+    for (const place of Array.from(shown.keys())) show(place);
+  }
   const layersOf = place => place.getAttribute("data-layers") ?? "";
   // A frame of the high chair's names the ball the chair's tray is drawn after (data-tray-ball,
   // tools/babyz/pose_preview.py TRAY_BALL). Its drawing ends with what follows that ball in a group named after the
@@ -599,11 +628,9 @@ export function bindLiveModels(doc, clock = globalThis) {
                              suited: wardrobe.suited()});
       detail.kinds = detail.state.worn.map(name => form.clothing.garments[name].kind);
       if (String(detail.state.worn) === before) return;
-      dressed = dressedForm(spottedForm(form, spots), detail.state.worn);
-      dressing++;
       // XBallz::ClothesAddBallzChanged starts the depth order afresh with the new number of balls (VA 0x48480a).
       depthOrder = null;
-      for (const place of Array.from(shown.keys())) show(place);
+      redraw();
       doc.dispatchEvent(new CustomEvent("babyz-clothes", {detail: detail.state}));
     });
     doc.addEventListener("babyz-garment-frame", ({detail}) => {
@@ -615,9 +642,16 @@ export function bindLiveModels(doc, clock = globalThis) {
     doc.addEventListener("babyz-illness", ({detail}) => {
       if ((detail.spots ?? "") === spots) return;
       spots = detail.spots ?? "";
-      dressed = dressedForm(spottedForm(form, spots), wardrobe?.state().worn);
-      dressing++;
-      for (const place of Array.from(shown.keys())) show(place);
+      redraw();
+    });
+  }
+  if (form?.thinFat) {
+    doc.addEventListener("babyz-care-fields", ({detail}) => {
+      if (!Number.isInteger(detail?.fatness)) return;
+      const next = bodyLevel(detail.fatness);
+      if (next === level) return;
+      level = next;
+      redraw();
     });
   }
   gaze?.addEventListener("change", () => {

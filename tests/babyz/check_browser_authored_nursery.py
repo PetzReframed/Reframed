@@ -316,6 +316,14 @@ def check_live_baby(browser, url):
         shown = page.evaluate(attributes)
         assert shown == {**made, "data-hit-balls": "[[0,0,0,5],[1,4,0,5]]", "data-hold-center": "2,0",
                          "data-landing-ball": "4,0", "data-frame-height": "20", "data-grab-center": "0,0"}, shown
+        # Keep the same pose. The drawing and the pickup circles must change together.
+        body = page.locator("#entry-reference-1")
+        original = body.inner_html()
+        for fatness, radius in ((100, 8), (0, 3), (75, 5)):
+            page.evaluate("""fatness => document.dispatchEvent(new CustomEvent("babyz-care-fields",
+                              {detail: {fatness}}))""", fatness)
+            assert json.loads(body.get_attribute("data-hit-balls"))[0] == [0, 0, 0, radius]
+            assert (body.inner_html() == original) == (radius == 5)
         assert not errors, errors
     finally:
         page.close()
@@ -4002,7 +4010,8 @@ def main():
                 with authored_voice_server() as voice:
                     check_baby_voice(browser, voice)
             if full or args.live_baby_only:
-                live = (f'<script type="application/json" id="baby-live">{json.dumps(LIVE_BABY, separators=(",", ":"))}'
+                changing = {**LIVE_BABY, "thinFat": [[0, -4, 6]]}
+                live = (f'<script type="application/json" id="baby-live">{json.dumps(changing, separators=(",", ":"))}'
                         f'</script>{module_script(LIVE_MODULE)}')
                 with authored_nursery_server(live) as served:
                     check_live_baby(browser, served)
