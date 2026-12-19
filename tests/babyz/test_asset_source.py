@@ -26,6 +26,8 @@ class AssetSourceTests(unittest.TestCase):
             self.assertGreater(row["size"], 0)
             self.assertRegex(row["sha256"], r"^[0-9a-f]{64}$")
             path = PurePosixPath(row["install"])
+            self.assertEqual(row.get("origin", "installation"),
+                             "reframed" if path.suffix == ".mid" else "installation")
             if path.parent == PurePosixPath("."):
                 continue
             folder = {".env": "rooms", ".dll": "library", ".clo": "clothes", ".toy": "toys",
@@ -77,5 +79,7 @@ class AssetSourceTests(unittest.TestCase):
     def test_all_reference_files_match_the_supplied_installation(self):
         root = Path(os.environ["BABYZ_GAME_DIR"])
         for row in stock():
+            if row.get("origin") == "reframed":
+                continue
             with self.subTest(file=row["install"]):
                 read_stock(root, row)

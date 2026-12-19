@@ -1671,121 +1671,121 @@
    "tree": "songs/Bingo.mid",
    "install": "Resource/Songz/Bingo.mid",
    "target": "source/Resource/Songz/Bingo.mid",
-   "origin": "installation",
-   "size": 21536,
-   "sha256": "7f2022842e563911a586355df09974613bf533536501706d6b3c683f0f16d075"
+   "origin": "reframed",
+   "size": 3563,
+   "sha256": "df65f7ea829a72d5a03012e2d8c0c7a775d811149c7fff0eae794d106c7e49ba"
   },
   {
    "tree": "songs/Brahms.mid",
    "install": "Resource/Songz/Brahms.mid",
    "target": "source/Resource/Songz/Brahms.mid",
-   "origin": "installation",
-   "size": 5406,
-   "sha256": "d5dfd3e23f067e2ed942d42fa1dc5987ed502d7e7bd124dbf08d1dfbcfacc098"
+   "origin": "reframed",
+   "size": 2211,
+   "sha256": "7876ab11cbcdd14f575b84b38ab9936d999c6e2925044d82dd069f9098477778"
   },
   {
    "tree": "songs/Good Fellow.mid",
    "install": "Resource/Songz/Good Fellow.mid",
    "target": "source/Resource/Songz/Good Fellow.mid",
-   "origin": "installation",
-   "size": 18222,
-   "sha256": "6e6d05bd1f04c1957d4f3c84fe536374deb9fcb184e0bf58521c9ef7353e0687"
+   "origin": "reframed",
+   "size": 4837,
+   "sha256": "69868e15a31386b07b3495afd63baf95c522e685edae9d0f5c93635b52141206"
   },
   {
    "tree": "songs/London Bridge.mid",
    "install": "Resource/Songz/London Bridge.mid",
    "target": "source/Resource/Songz/London Bridge.mid",
-   "origin": "installation",
-   "size": 9054,
-   "sha256": "4a6b6b32db4f619024f610ae0196ca0c7f92039a96ac81ae8c958cfa3f06da7d"
+   "origin": "reframed",
+   "size": 2779,
+   "sha256": "027501f5627c1609ae591a5307cc459f68076eab95ddcb54f76c19f86f700800"
   },
   {
    "tree": "songs/Mary Had.mid",
    "install": "Resource/Songz/Mary Had.mid",
    "target": "source/Resource/Songz/Mary Had.mid",
-   "origin": "installation",
-   "size": 7819,
-   "sha256": "2dad0f603d4785874c5f2fb26639968e53e8d7d604b603b62be6b959bedeb773"
+   "origin": "reframed",
+   "size": 2387,
+   "sha256": "5704289d781b38426c6ff96a26432e5a3e482c6a0b5a2afa32d81472f16f3310"
   },
   {
    "tree": "songs/Minuet G.mid",
    "install": "Resource/Songz/Minuet G.mid",
    "target": "source/Resource/Songz/Minuet G.mid",
-   "origin": "installation",
-   "size": 4871,
-   "sha256": "8240ebb85d8bef83afb0ae62a9a94502d37c4b66304e8c3bf0c242153f12cb3e"
+   "origin": "reframed",
+   "size": 3473,
+   "sha256": "4051e147afad41133b1dcbf930ad619d0f73c724bd43f502af5486f4532c9199"
   },
   {
    "tree": "songs/Old MacDonald.mid",
    "install": "Resource/Songz/Old MacDonald.mid",
    "target": "source/Resource/Songz/Old MacDonald.mid",
-   "origin": "installation",
-   "size": 27389,
-   "sha256": "afb9f1f2849ac56f1cb16a2fe330e8ea135d5ce3eda8a97b76bf6e9d0041905a"
+   "origin": "reframed",
+   "size": 5595,
+   "sha256": "cda2f2376691442e95e9a5a4da7159d1b583d39b9307491107431d894ed568ba"
   },
   {
    "tree": "songs/Polly Wolly.mid",
    "install": "Resource/Songz/Polly Wolly.mid",
    "target": "source/Resource/Songz/Polly Wolly.mid",
-   "origin": "installation",
-   "size": 13251,
-   "sha256": "acd5c703a41c5ca9bb4d1758b01e73591b6e85c43423082a67910117902b8514"
+   "origin": "reframed",
+   "size": 4657,
+   "sha256": "638388b289b4edd9593fdddb03f96505fa17b2c5ddbdecd0ffdc80fb33676bd5"
   },
   {
    "tree": "songs/Pop Goes.mid",
    "install": "Resource/Songz/Pop Goes.mid",
    "target": "source/Resource/Songz/Pop Goes.mid",
-   "origin": "installation",
-   "size": 6918,
-   "sha256": "91eabd0942dd156f60b726b7ed4013a4901928fb89df9a7f2bd5902445970f0a"
+   "origin": "reframed",
+   "size": 3604,
+   "sha256": "b2ff51226ab14ad5255c517468cbc304659209f7e94356547811c97294fc0895"
   },
   {
    "tree": "songs/Rockabye.mid",
    "install": "Resource/Songz/Rockabye.mid",
    "target": "source/Resource/Songz/Rockabye.mid",
-   "origin": "installation",
-   "size": 7691,
-   "sha256": "48e2a894419eba23cd5b7aaf702e05c00ba096be17aff0511b43cc832ee8146b"
+   "origin": "reframed",
+   "size": 2287,
+   "sha256": "6c23d139347571076936f2a44d8d10fc821502e0685460d56cef76eeb37cd33a"
   },
   {
    "tree": "songs/Row Row.mid",
    "install": "Resource/Songz/Row Row.mid",
    "target": "source/Resource/Songz/Row Row.mid",
-   "origin": "installation",
-   "size": 7547,
-   "sha256": "7d74fc9b50e6b6b362c9f8dcd429cf84ebf27e10ab99598900127dbc3c264b9b"
+   "origin": "reframed",
+   "size": 2446,
+   "sha256": "2495eb92822bd246727e517cfef66c1472d276588c0a21c0c0d40a99e56d71a1"
   },
   {
    "tree": "songs/Skip To.mid",
    "install": "Resource/Songz/Skip To.mid",
    "target": "source/Resource/Songz/Skip To.mid",
-   "origin": "installation",
-   "size": 19352,
-   "sha256": "8246062897673fc39022386270f5e55a62a49990b4055fb9529d8c48965fda6c"
+   "origin": "reframed",
+   "size": 4590,
+   "sha256": "89d3e212fbc816ed5984b1188a510ec6f9c46061d3ec0fb3591d1a4f24ccdad2"
   },
   {
    "tree": "songs/Sonatina.mid",
    "install": "Resource/Songz/Sonatina.mid",
    "target": "source/Resource/Songz/Sonatina.mid",
-   "origin": "installation",
-   "size": 4106,
-   "sha256": "c687f22077d83612aa55bcfbe55c8c2ca68aeb78a0459e77f0100a376b2d6491"
+   "origin": "reframed",
+   "size": 4353,
+   "sha256": "58f3abe5b27e782623449a36a7e89b29456434db9f7fb76bebff52b12eb51342"
   },
   {
    "tree": "songs/This Old Man.mid",
    "install": "Resource/Songz/This Old Man.mid",
    "target": "source/Resource/Songz/This Old Man.mid",
-   "origin": "installation",
-   "size": 19154,
-   "sha256": "5bfd8a21db21068486e9f5558bff4abbf40b0aae423d9dfd1dfc55889d4542b2"
+   "origin": "reframed",
+   "size": 3880,
+   "sha256": "469211d69391e9b8af384bc06f2a3c3066ec2e14263fbaadc360816b33611baa"
   },
   {
    "tree": "songs/Twinkle.mid",
    "install": "Resource/Songz/Twinkle.mid",
    "target": "source/Resource/Songz/Twinkle.mid",
-   "origin": "installation",
-   "size": 6951,
-   "sha256": "aca53201d2baa27db352461b0362426bcac847d822d292bd87024953efe83f4e"
+   "origin": "reframed",
+   "size": 2008,
+   "sha256": "97ecb3c8bf85b439541260efb19c51cc2578257b6fc0ab3ee614fdc4911d2f6e"
   }
  ],
  "assets": [

@@ -4,13 +4,13 @@ from pathlib import Path
 import json
 
 from server.petz.scp import command_table
-from tools.babyz.assets.source import read_stock, stock
+from tools.babyz.assets.source import REFRAMED, read_stock, stock
 from tools.petz.assets import pictures, sounds_flac, tables
 from tools.petz.assets.extract import Placer, put, read_module
 from tools.petz.assets.kinds import _graphics, kinds
 
 ROOT = Path(__file__).resolve().parents[3]
-TREE = ROOT / "resources/babyz"
+TREE = REFRAMED
 BUILD = ROOT / "build/resources/babyz"
 FORMAT = "babyz-game-index-v1"
 
@@ -28,6 +28,8 @@ def extract(game_dir: Path, out: Path = TREE) -> dict:
     files = stock()
     modules = {}
     for row in files:
+        if row.get("origin") == "reframed":
+            continue
         data = read_stock(game_dir, row)
         if data[:2] == b"MZ":
             modules[row["tree"]] = read_module(row["tree"], row["install"], data)
@@ -47,7 +49,7 @@ def extract(game_dir: Path, out: Path = TREE) -> dict:
             program = descriptors(module.data) if tree == "program" else None
             placer.module(tree, key, module.data, "installation", None, module, {}, program_data=program)
         else:
-            placer.plain(tree, key, read_stock(game_dir, row), "installation", None)
+            placer.plain(tree, key, read_stock(game_dir, row), row.get("origin", "installation"), None)
     index = {"format": FORMAT, **placer.rows,
              "pictures": {"format": pictures.FORMAT, "palettes": dict(sorted(placer.palettes.items()))},
              "sounds": {"format": sounds_flac.FORMAT}}

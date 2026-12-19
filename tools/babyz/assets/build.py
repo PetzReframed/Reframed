@@ -74,7 +74,7 @@ def reconstruct(tree: Path, output: Path | None = None, game_dir: Path | None = 
             data = (tree / row["tree"]).read_bytes()
             if len(data) != row["size"] or sha256(data).hexdigest() != row["sha256"]:
                 raise ValueError(f"{row['tree']} differs from its recorded bytes")
-            if game_dir and data != read_stock(game_dir, row):
+            if game_dir and row.get("origin") != "reframed" and data != read_stock(game_dir, row):
                 raise ValueError(f"{row['tree']} differs from the installation")
             if output:
                 write(output / row["install"], data)

@@ -19,7 +19,7 @@ To make a single file instead, run `python -m tools.babyz.house_browser house.ht
 
 ## What the build reads
 
-The [source list](../../tools/babyz/assets/stock.json) pins the path, size and SHA-256 of 223 reference files. Import reads only that list. An installed add-on, a room record, a photo or an adopted baby cannot enter the stock house through folder discovery.
+The [source list](../../tools/babyz/assets/stock.json) pins the paths, sizes and SHA-256 hashes of 208 installation files and 15 Reframed scores. Extraction takes the scores from the project, even if the installation contains files with the same names. An installed add-on, a room record, a photo or an adopted baby cannot enter the stock house through folder discovery.
 
 | Folder under `resources/babyz` | Contents |
 | --- | --- |
@@ -27,7 +27,7 @@ The [source list](../../tools/babyz/assets/stock.json) pins the path, size and S
 | `library` | Shared models, scripts, animation data, filmstrips and five sound libraries |
 | `program` | Program resources and the command table used to read action scripts |
 | `adoption` | The outfit choices used by adoption codes |
-| `songs` | Fifteen original MIDI scores. For record playback, follow the [music setup](songs.md) with `--game-dir build/resources/babyz/source` and pass the rendered folder to the house command with `--songs`. |
+| `songs` | Fifteen [CC0 MIDI arrangements](songs.md#reframed-arrangements). For record playback, follow the [music setup](songs.md#rendering-the-songs) and pass the rendered folder to the house command with `--songs`. |
 
 [Extraction](../../tools/babyz/assets/tree.py) uses the [Petz converters](../formats/asset-layout.md). Bitmaps and filmstrip sheets use lossless JPEG XL. Each filmstrip's frame table tells the build how to split the sheet. Six unused case images lack a matching frame table and stay as raw frame bytes. Audio uses FLAC where it saves space and reconstructs the original WAV. Other recordings keep their WAV containers.
 
@@ -35,7 +35,7 @@ The [source list](../../tools/babyz/assets/stock.json) pins the path, size and S
 
 ## Check or refresh the assets
 
-`python -m tools.babyz.assets verify` checks the conversions without writing a house. Add `--game-dir "<installation>"` to compare the program resources and every reconstructed file with the supported installation.
+`python -m tools.babyz.assets verify` checks the conversions without writing a house. Add `--game-dir "<installation>"` to compare the program resources and the other installation inputs with the supported game. The MIDI files are always checked against the project hashes.
 
 Only a fresh extraction needs that installation and the external encoders. Set `PETZ_JXL_TOOLS` to the directory containing `cjxl` and `djxl` and `PETZ_FLAC_TOOLS` to the directory containing `flac`. Use a separate output directory to review the result.
 

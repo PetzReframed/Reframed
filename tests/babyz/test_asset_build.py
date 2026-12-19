@@ -34,21 +34,35 @@ class AssetBuildTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
                 rows.append(dict(install=name, tree=folder, size=len(data), sha256=sha256(data).hexdigest()))
+            # A refresh must keep the project arrangement even with a same-named installed record.
+            record = "Resource/Songz/Record.mid"
+            song = b"MThd" + b"CC0-1.0"
+            (game / "Resource/Songz").mkdir()
+            (game / record).write_bytes(b"other arrangement")
+            (root / "songs").mkdir()
+            (root / "songs/Record.mid").write_bytes(song)
+            rows.append(dict(install=record, tree="songs/Record.mid", origin="reframed", size=len(song),
+                             sha256=sha256(song).hexdigest()))
             (game / "private.baby").write_bytes(b"private")
             with (patch("tools.babyz.assets.tree.stock", return_value=rows),
+                  patch("tools.babyz.assets.source.REFRAMED", root),
                   patch.dict(os.environ, PETZ_JXL_TOOLS="", PETZ_FLAC_TOOLS="", PETZ_JXL_ENCODER="vendored",
                              PETZ_FLAC_ENCODER="own"),
                   patch.object(_graphics, "_game_palette", None), patch.object(sounds, "_table", None)):
-                extract(game, tree)
+                manifest = extract(game, tree)
+                self.assertEqual(manifest["files"][-1]["origin"], "reframed")
+                self.assertEqual((tree / "songs/Record.mid").read_bytes(), song)
+                self.assertEqual((game / record).read_bytes(), b"other arrangement")
             self.assertFalse((root / "shared").exists())
             self.assertFalse((tree / "program/pe").exists())
             self.assertTrue((tree / "rooms/Nursery/bitmaps/NURSERY.jxl").is_file())
             with (patch("tools.babyz.assets.build.stock", return_value=rows),
                   patch("tools.babyz.assets.build.BOOK_BITMAPS", (227,))):
-                self.assertEqual(reconstruct(tree, game_dir=game), 3)
+                self.assertEqual(reconstruct(tree, game_dir=game), 4)
                 game.rename(root / "offline")
                 source = source_directory(tree, output)
                 self.assertEqual(source, output / "source")
+                self.assertEqual((source / record).read_bytes(), song)
                 self.assertEqual((source / "program/bitmaps/227.dib").read_bytes(), image[14:])
                 self.assertEqual(script_source(source), descriptors()[64:])
                 self.assertFalse((source / "Babyz.exe").exists())
