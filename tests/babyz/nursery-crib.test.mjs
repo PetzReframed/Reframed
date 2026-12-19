@@ -943,7 +943,8 @@ test("cue 9 starts a snore below 10 percent, alternates breaths and stops below 
 });
 
 test("a baby asleep on its tummy on the floor can snore on action 485", () => {
-  const baby = putToBed(nursery({words: [...TO_SLEEP, 0, 0, ...DROP, 0, 0, 0, 0, 0], energy: 20}));
+  // Three completed actions in the hand draw neither breath nor wake.
+  const baby = putToBed(nursery({words: [...TO_SLEEP, 120, 40, 120, 40, 120, 40, ...DROP, 0, 0, 0, 0], energy: 20}));
   sleepSounds(baby, "tummy");
   baby.ticks(36);
   baby.press(785, 280);
@@ -954,6 +955,39 @@ test("a baby asleep on its tummy on the floor can snore on action 485", () => {
   assert.deepEqual(baby.ticks(3), ["drop-asleep-1", "crib-sleep-tummy-0", "crib-sleep-tummy-1"]);
   assert.deepEqual(baby.kinds("baby-voice"), []);
   assert.equal(baby.tick(), "crib-sleep-tummy-2");
+  assert.deepEqual(baby.kinds("baby-voice"), ["323,324,325"]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("a sleeping baby in the hand chooses each breath independently and can wake only on a missed breath", () => {
+  // Three rises to level 100. At 29 the hand requests a breath, in at 49 and out at 50. Each starts on
+  // the next update, drawing its script and the talk wait. At 30 the 9 percent draw wakes the baby.
+  for (const [choice, slots] of [[196, "323,324,325"], [200, "329,330,331"]]) {
+    const baby = nursery({energy: 20, words: [0, 0, 0, 116, choice, 0, 0, 0, 116, choice, 0, 0, 0, 120, 36]});
+    sleepSounds(baby, "back");
+    baby.press(500, 300);
+    baby.ticks(3);
+    assert.equal(baby.tick(), "held-6-62-0");
+    assert.deepEqual(baby.kinds("baby-voice"), []);
+    assert.equal(baby.tick(), "held-asleep-still-0");
+    assert.deepEqual(baby.kinds("baby-voice"), [slots]);
+    baby.move(520, 300);
+    assert.deepEqual(baby.ticks(2), ["held-asleep-moving-0", "held-asleep-moving-0"]);
+    assert.deepEqual(baby.kinds("baby-voice"), [slots, slots]);
+    assert.deepEqual(baby.asks().at(-1), ["normal", 50]);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("a breath waiting in the hand keeps its place while a layered action finishes", () => {
+  const baby = nursery({energy: 20, words: [0, 0, 0, 0, 0, 0, 200, 0, 0, 0, 120, 40]});
+  sleepSounds(baby, "back");
+  baby.press(500, 300);
+  baby.ticks(3);
+  baby.state.layer = {name: "111", frames: 5, shown: 0, sounds: [], pairs: [], count: 1};
+  baby.ticks(3);
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  baby.tick();
   assert.deepEqual(baby.kinds("baby-voice"), ["323,324,325"]);
   assert.deepEqual(baby.words, []);
 });
@@ -1237,6 +1271,31 @@ test("a hand that moves more than 100 pixels in an update shakes the baby, and w
   assert.deepEqual(baby.looks().filter(([kind]) => kind === "aim"), [["aim", 5, 0]]);
   assert.deepEqual(baby.kinds("care-fields"), []);
   assert.deepEqual(baby.words, []);
+});
+
+test("a sharp movement asks for a different voice action when it wakes a baby", () => {
+  for (const waking of [false, true]) {
+    const baby = waking ? putToBed(nursery({energy: 20, brain3: 10, words: [...TO_SLEEP, 40, 40, 0, 160, 0, 0, 160, 160]}))
+      : nursery({brain3: 10, words: [100, 0, 0, 100, 100]});
+    for (const [action, frames, sound] of [[111, "11", "345"], [681, "14", "2452"]]) {
+      baby.nodes["layered-" + action] = {dataset: {frames, voice: ""},
+        children: [{dataset: {layerFrame: "1", script: "0", sound}}]};
+    }
+    if (waking) {
+      baby.ticks(36);
+      baby.press(785, 280);
+      baby.tick();
+    } else baby.press(500, 300);
+    baby.move(985, 280);
+    assert.equal(baby.tick(), "held-shaken-0");
+    assert.equal(baby.state.layer, null);
+    baby.tick();
+    assert.equal(baby.state.layer.name, waking ? "111" : "681");
+    assert.deepEqual(baby.kinds("baby-voice"), []);
+    baby.tick();
+    assert.deepEqual(baby.kinds("baby-voice"), [waking ? "345" : "2452"]);
+    assert.deepEqual(baby.words, []);
+  }
 });
 
 test("the Intercom relays each crib status before it changes, only while the second toy is out", () => {

@@ -3808,6 +3808,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   // GetCanIDoVocalScripts (0x4357b2): no layered frame left, or the baby not free to talk.
   const canTalk = () => layerLeft() < 1 || !goals.free.talk;
+  function playRequestedSound() {
+    // A pending vocalization at 0x7514 plays once the layer is free, even when automatic speech is off. It marks
+    // its drama variable and restarts the talk wait (HandleVocalization, 0x4341ab-0x4341cd, 0x4342ed-0x434387).
+    if (layerLeft() > 0) return;
+    pushLayered(String(pendingVoice.token), 1);
+    if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
+    pendingVoice.token = -1;
+    pendingVoice.drama = -1;
+    pendingVoice.wait = (random() >> 2) % 100 < 80 ? rand2(20, 50, random) : rand2(100, 150, random);
+  }
   function vocalization() {
     // The rest of HandleVocalization (0x434098), which RunUpdate calls in every update whatever the state (call at
     // 0x5880d4): on the floor, in the crib, in the high chair and on the changing table alike, as each state gives or
@@ -3827,12 +3837,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // RunUpdate handles the voice before UpdateGoals and the state (0x5880d4, 0x5881a7, 0x5881df).
       // A new request from plan 28, feeding or sleep waits for the next update.
       if (seat.refusalAt === baby.ticks || seat.eatingSoundAt === baby.ticks || seat.snoreAt === baby.ticks ||
-          seat.seatSoundAt === baby.ticks || layerLeft() > 0) return;
-      pushLayered(String(pendingVoice.token), 1);
-      if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
-      pendingVoice.token = -1;
-      pendingVoice.drama = -1;
-      pendingVoice.wait = (random() >> 2) % 100 < 80 ? rand2(20, 50, random) : rand2(100, 150, random);
+          seat.seatSoundAt === baby.ticks) return;
+      playRequestedSound();
       return;
     }
     // Free to talk, the baby counts the talk wait down, and when it runs out (0x43439a-0x4343e5) it may choose a new
@@ -5209,6 +5215,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     } else if (baby.emotions && percentChance(50)) settle();
     return true;
   }
+  const canSnore = () => doc.getElementById("layered-616") && doc.getElementById("layered-617");
   function sleepCue() {
     // HandleSleepCues (VA 0x53e64d) after the pop in states 26 and 43: cue 0 of lying down, action 568 or 570, draws
     // the turn the baby sleeps at, and cue 0 of waking, 569 or 571, takes the ledge's turn back. The crib aims the baby
@@ -5224,7 +5231,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     // Cue 9 of 476 or 485 starts a snore on a 10 percent draw. Otherwise the 5 percent stop draw runs even
     // when quiet. Field 0x7624 alternates 1 and 2 even if a waiting voice prevents the request (0x53e8fc–0x53e9b2).
-    if (!(seat.cues & (1 << 9)) || !doc.getElementById("layered-616") || !doc.getElementById("layered-617")) return;
+    if (!(seat.cues & (1 << 9)) || !canSnore()) return;
     if (!seat.snore && percentChance(10)) seat.snore = 1;
     else if (percentChance(5)) seat.snore = 0;
     if (seat.snore) {
@@ -8581,10 +8588,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         // Then the sleep level (VA 0x53b951-0x53bc96). The tiredness is 100 less the energy, and at least 20 while
         // the hand rocks the baby with a moving action other than 598. A baby below energy 25 is at level 70 at least.
         // Below level 100 a baby that does not cry rises by 10 at a chance of half the tiredness in percent, and
-        // sleeps at 100, its eyes closed. A baby held asleep gains one point of energy instead and, unless a 30 percent
-        // draw passes, wakes at a 10 percent chance with normal eyes (0x53bc2e). Any other with a level above 0 asks
-        // for normal eyes at that level, if it is above its tired level (0x53bca2-0x53bd0c), so the lids come down as
-        // it falls asleep. The page plays no vocalization.
+        // sleeps at 100, its eyes closed. A baby held asleep gains one point of energy and on a 30 percent draw
+        // asks for one breath with an even choice of direction (0x53bb98-0x53bbf0). Otherwise it wakes at a 10
+        // percent chance with normal eyes. Any other with a level above 0 asks for normal eyes at that level if
+        // it is above its tired level (0x53bca2-0x53bd0c), so the lids come down as it falls asleep.
         let tired = 100 - energy();
         if (tired > 75) heldSleep.level = Math.max(heldSleep.level, 70);
         if (rocked) tired = Math.max(tired, 20);
@@ -8596,7 +8603,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           }
         } else if (heldSleep.level === 100) {
           setEnergy(Math.min(energy() + 1, 100));
-          if ((random() >> 2) % 100 >= 30 && (random() >> 2) % 100 < 10) wakeInHand();
+          if (percentChance(30)) {
+            if (canSnore()) requestSound(percentChance(50) ? 616 : 617);
+          } else if (percentChance(10)) wakeInHand();
         } else if (heldSleep.level > 0) askEyes("normal", Math.max(tiredLevel(), heldSleep.level));
       }
       function shake() {
@@ -8609,7 +8618,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         }
         const [previous, last] = history.slice(-2);
         if (last && previous && Math.round(Math.hypot(last.x - previous.x, last.y - previous.y)) > 100) {
-          if (heldSleep.level === 100) wakeInHand();
+          const waking = heldSleep.level === 100;
+          if (waking) wakeInHand();
+          // Sound type 18 when woken, 19 otherwise (0x53a92d-0x53a94d).
+          const sound = waking ? 111 : 681;
+          if (doc.getElementById("layered-" + sound)) requestSound(sound);
           heldSleep.shake = 35;
         }
       }
@@ -8618,11 +8631,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (heldTimer !== null) {
           driftCare();
           carriedUpdate();
+          // RunUpdate handles the waiting sound before the held state makes its next request (0x5880d4).
+          if (pendingVoice.token !== -1 && !voice?.cry && !eating()) playRequestedSound();
         }
         const moving = sampleHand();
         // Each update first frees the baby to talk at a held sleep level of 60 or below and takes that freedom from one
-        // above it (0x53a711-0x53a729). The landing keeps it. The page plays no voice in the hand
-        // (babyz/autonomous-play.md#the-voice-off-the-floor).
+        // above it (0x53a711-0x53a729). The landing keeps it (babyz/autonomous-play.md#the-voice-off-the-floor).
         goals.free.talk = !heldSleep || heldSleep.level <= 60;
         if (heldSleep) shake();
         if (!sequence) {

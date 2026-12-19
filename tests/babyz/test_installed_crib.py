@@ -202,7 +202,8 @@ CODE = (
                "8b45e883b828760000007d0d8b4de8c78128760000000000008b55e883ba28760000000f85f30100008b45e883b890540000ff"
                "0f85e30100006a038b4de8518b55e88b028b4de8ff904c08000083f8140f8dc60100008b4de883b930470000327c26ff152c84"
                "6c00c1f80299b964000000f7f933c083fa0a0f9cc025ff00000085c00f8494010000"),
-    # ... a hand that moved more than 100 since the last update wakes a baby at level 100 and starts the count at 35.
+    # ... a hand that moved more than 100 wakes a baby at level 100 and asks for type 18 then, 19 otherwise
+    # (0x53a92d, 0x53a941). Both set drama variable 1 and start the count at 35.
     (0x53a894, "83c40883f8640f8ec00000008b4de883b930470000640f85910000008b55e8c78230470000000000008b45e88b882476000051"
                "8b55e88b8a004600008b45e88b90004600008b02ff5018b90500000069c9b80000008b55e8c6840a04020000006a00b8050000"
                "0069c0b80000008b4de88d8c01d0010000e8f53bf7ff8b55e88b028b4de8ff90d8090000508b4de88b118b4de8ff9210010000"
@@ -231,7 +232,8 @@ CODE = (
     (0x53ba66, "8b55e883ba30470000640f8d830000008b45e883b890540000ff75778b85b0fcffff992bc2d1f8898530fbffffff152c846c00"
                "c1f80299b964000000f7f933c03b9530fbffff0f9cc025ff00000085c074418b4de88b913047000083c20a8b45e88990304700"
                "008b4de883b930470000647c1b8b55e8c78230470000640000008b45e88b108b4de8ff927c060000e919020000"),
-    # ... and at level 100 adds one to the energy up to 100, then vocalizes at a 30 percent chance or wakes at 10.
+    # ... and at level 100 adds one to energy up to 100. At 30 percent the next draw below 50 requests type
+    # 16, otherwise 17, each with drama variable 1 (0x53bb98–0x53bbf0). Only a missed 30 percent draw can wake.
     (0x53baf9, "8b45e883b830470000640f858d010000c7851cfcffff640000008b8dacfcffff83c101898d18fcffff8b9518fcffff3b951cfc"
                "ffff7d0e8d8518fcffff8985c8faffffeb0c8d8d1cfcffff898dc8faffff8b95c8faffff89952cfbffff8b45e88b8860750000"
                "898d28fbffff8b952cfbffff8b025033c96bc92c8b9528fbffff8b82b809000003c18985c4faffff8b8dc4faffff8b118b8dc4"
@@ -627,6 +629,28 @@ class InstalledCribTests(unittest.TestCase):
             _, rows = sound_paths(module, listing)
             self.assertEqual([PureWindowsPath(row.strip()).stem.lower() for row in rows[323:335]],
                              [f"snore{phase}{index}" for phase in ("in", "out") for index in range(1, 7)])
+            # Sound types 18 and 19 use surprise and whee on a shake. The CR list borrows three CU sounds.
+            self.assertTrue(all("_surprise" in row.lower() for row in rows[345:353]))
+            self.assertEqual([PureWindowsPath(row.strip()).stem.lower() for row in rows[2452:2474]],
+                             [f"whee{index:02d}" for index in range(1, 23)])
+
+    def test_the_held_babys_voice_keeps_a_waiting_sound_and_uses_the_two_shake_actions(self):
+        # BabyStateHeld requests types 16 and 17 as cue 9 does, and 18 or 19 on a shake. The code ranges for
+        # these calls are at 0x53baf9 and 0x53a894 above. RequestBabyVocalization tests the token at 0x7514
+        # and returns before setting the sound or the drama variable if an action or word already waits.
+        self.assertEqual(self.code(0x434d11, 25).hex(), "81c114750000e8cc46160025ff00000085c07405e9b4010000")
+        self.assertEqual(self.code(0x5993f1, 34).hex(),
+                         "8b45fc837804ff75128b4dfc83790cff7509c745f800000000eb07c745f801000000")
+        self.assertEqual(self.code(0x434ed2, 12).hex(), "8b45fc8b4d0c89883c750000")
+        for kind, action in ((18, 111), (19, 681)):
+            branch, = struct.unpack("<I", self.code(0x434ee4 + 4 * (kind - 1), 4))
+            self.assertEqual(self.code(branch + 9, 4), struct.pack("<I", action))
+        played = vocal_actions(self.sources, (111, 681))
+        for name, first, slots in (("111", (11, ((1, (345,)),)), range(345, 353)),
+                                   ("681", (14, ((1, (2452,)),)), range(2452, 2474))):
+            self.assertEqual(played[name][0], first)
+            self.assertEqual(sorted(slot for _, sounds in played[name] for _, ids in sounds for slot in ids),
+                             list(slots))
 
     def test_intercom_uses_the_crib_status_and_the_cursor_recordings(self):
         # The cursor starts with an empty crib list. Its +0x4571 flag is +0xa21 on RunUpdate's secondary receiver.
@@ -698,6 +722,8 @@ class InstalledCribTests(unittest.TestCase):
         live = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>', html)[1])
         frames.update({group: {"id": group, **data} for group, _, data in live["groups"]})
         self.assertIn("crib-sit-0", {group for group, *_ in live["groups"]})
+        for action in (111, 616, 617, 681):
+            self.assertIn("data-voice", frames[f"layered-{action}"])
         for prefix, _, start, end, *_ in CRIB_GROUPS:
             with self.subTest(prefix=prefix):
                 first, last = FRAMES[prefix]

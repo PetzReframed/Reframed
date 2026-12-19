@@ -1355,6 +1355,9 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     vocal.update(vocal_actions(sources, BLINK_ACTIONS))
                                     if crib:
                                         vocal.update(vocal_actions(sources, SNORE_ACTIONS))
+                                        # Shaking a baby awake uses 111. An already awake baby asks for 681,
+                                        # shared with the slide (BabyStateHeld, 0x53a92d–0x53a94d).
+                                        vocal.update(vocal_actions(sources, (681,)))
                                 follow_up = (metascripts(sources, (VOCAL_METASCRIPT, FOLLOW_UPS[action_id]))
                                              if vocal and action_id in FOLLOW_UPS else {})
                                 follow_groups, variants = (follow_up_groups(sources, master, FOLLOW_UPS[action_id])
@@ -1630,7 +1633,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     if slide:
                                         idle += slide
                                         lifts[23] = WALK_LIFT
-                                        if "vocalActions" in candidate:
+                                        if "vocalActions" in candidate and not crib:
                                             candidate["vocalActions"].update(vocal_actions(sources, (681,)))
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
