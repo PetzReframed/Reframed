@@ -16,7 +16,7 @@ from server.petz.audio import decode_wave
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
-from tools.babyz.clothing import KINDS, WHITE_DIAPER, AddedGarment, Garment, saved_clothes
+from tools.babyz.clothing import CACHE_END, KINDS, RECORD_SIZE, WHITE_DIAPER, AddedGarment, Garment, saved_clothes
 from tools.babyz.doll_model import doll_model
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, energy_output
@@ -91,14 +91,17 @@ def storage_panel(room: str, save: bytes | None) -> str:
     """Back Up and Restore in the page's text, the Picture Gallery button and its dialog, shown only where the page
     keeps photos (web/babyz/photos.mjs, babyz/photos-and-baby-book.md), and the save the page was prepared with, kept
     by its SHA-256 (web/babyz/storage-page.mjs, babyz/storage.md)."""
-    baby = download = ""
+    baby = download = development = ""
     accept = ".zip,application/zip"
     if save is not None:
+        stages = saved_development(saved_body_and_portraits(save)[0])
+        if stages is not None:
+            development = f' data-development="{",".join(map(str, stages))}"'
         accept += ",.baby"
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
         download = '<button type="button" id="babyz-download-baby" disabled>Download .baby</button>'
-    return f"""<p id="babyz-storage" data-room="{room}"><button type="button" id="babyz-back-up" disabled>Back Up</button>
+    return f"""<p id="babyz-storage" data-room="{room}"{development}><button type="button" id="babyz-back-up" disabled>Back Up</button>
 <button type="button" id="babyz-restore" disabled>Restore</button><input hidden id="babyz-restore-file" type="file" accept="{accept}">{download}
 <button type="button" id="babyz-photos-open" aria-haspopup="dialog" aria-controls="babyz-photos" hidden>Picture Gallery</button>
 <output id="babyz-storage-status" aria-live="polite"></output></p>{baby}
@@ -171,7 +174,7 @@ def saved_baby_portrait(dib: bytes) -> bytes | None:
 def matching_saved_appearance(body: bytes) -> bytes | None:
     # LnzInfo::StreamIn reads two consecutive NUL-terminated Linez caches.
     marker = b"pfmagic1\0"
-    delimiter = b"\0\xaa\xcc\xbb\x03"
+    delimiter = CACHE_END
     offset = body.find(marker + b"[Texture List]")
     if offset < 0:
         return None
@@ -183,6 +186,33 @@ def matching_saved_appearance(body: bytes) -> bytes | None:
     if body.startswith(first + delimiter, end + len(delimiter)):
         return first
     return None
+
+
+def saved_development(body: bytes) -> tuple[int, ...] | None:
+    """Read the four development stages after the paired appearance caches and the word memory."""
+    appearance = matching_saved_appearance(body)
+    if appearance is None:
+        return None
+    # LnzInfo::StreamOut (0x5e89b9) follows the caches with field 0x93cf0, 21 clothing records and a list of
+    # two-byte IDs with counted strings. The counts and lengths below are bounded by the end of the body.
+    at = body.index(b"pfmagic1\0[Texture List]") + len(b"pfmagic1\0") + 2 * (len(appearance) + len(CACHE_END))
+    at += 4 + 21 * RECORD_SIZE
+    try:
+        names, = struct.unpack_from("<I", body, at)
+        at += 4
+        for _ in range(names):
+            size, = struct.unpack_from("<I", body, at + 2)
+            at += 6 + size
+        # Each word has two fields followed by a counted list of four-byte entries (0x5997dc).
+        words, = struct.unpack_from("<I", body, at)
+        at += 4
+        for _ in range(words):
+            count, = struct.unpack_from("<I", body, at + 8)
+            at += 12 + count * 4
+        stages = struct.unpack_from("<4i", body, at)  # PetzInfo::StreamIn, 0x601d43-0x601d77.
+    except struct.error:
+        return None
+    return stages if all(0 <= value < 10 for value in stages) else None
 
 
 def filmstrip_group(frames: list[dict], start: int) -> list[dict]:

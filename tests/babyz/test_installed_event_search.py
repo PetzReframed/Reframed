@@ -79,6 +79,40 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x8c8, 0x84c, 0x624)],
                          [0x560933, 0x52dc30, 0x44a03c])
 
+    def test_a_chase_at_stage_zero_walks_at_least_once_watches_and_goes_again_below_200(self):
+        # BabyGoalChaseSprite sets byte 0x15c. The plan dispatches by its step counter. It turns automatic
+        # talking off, sets automatic look mode 1 and walks with tolerance 32 and the reset reach of 100.
+        self.assertEqual(struct.unpack("<9I", self.read(0x569ccf, 36)),
+                         (0x5698eb, 0x569a2b, 0x569a2b, 0x569a2b, 0x569930, 0x569961, 0x5699aa, 0x569a2b, 0x5699cc))
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x858, 0x7ec, 0x994, 0x840, 0x41c)],
+                         [0x52d84a, 0x52c36c, 0x5942ad, 0x52d57e, 0x5d582e])
+        self.same([(0x543d2d, "mov", "byte ptr [eax + 0x15c], 1"), (0x543d4b, "jl", "0x543d9b"),
+                   (0x5698ae, "push", "0"), (0x5698b8, "call", "dword ptr [eax + 0x524]"),
+                   (0x5698be, "push", "1"), (0x5698c8, "call", "dword ptr [edx + 0x514]"),
+                   (0x5698e4, "jmp", "dword ptr [edx*4 + 0x569ccf]"), (0x5698f3, "call", "dword ptr [edx + 0x858]"),
+                   (0x52d856, "mov", "dword ptr [eax + 0x4608], 0x64"),
+                   (0x5698fc, "mov", "dword ptr [eax + 0x4614], 0x20"),
+                   (0x569909, "mov", "byte ptr [ecx + 0x461f], 1"), (0x569925, "call", "dword ptr [eax + 0x7ec]")])
+        # State 33 skips completion until the walk count at 0x7564 is nonzero.
+        self.same([(0x56172a, "mov", "dword ptr [eax + 0x7564], 0"),
+                   (0x562bb8, "mov", "al, byte ptr [edx + 0x461f]"), (0x562bc0, "je", "0x562bd2"),
+                   (0x562bc5, "cmp", "dword ptr [ecx + 0x7564], 0"), (0x562bcc, "je", "0x562d53"),
+                   (0x562cd6, "push", "3"), (0x562cec, "call", "dword ptr [eax + 0x5c]"),
+                   (0x5634ca, "mov", "edx, dword ptr [ecx + 0x7564]"), (0x5634d0, "add", "edx, 1"),
+                   (0x5634d6, "mov", "dword ptr [eax + 0x7564], edx")])
+        # WaitAndWatchSprite2 with GetNearestActionForCorePose(0). Step 5 goes to 0 below 200, step 6 to 4.
+        self.same([(0x569939, "push", "0"), (0x569943, "call", "dword ptr [edx + 0x994]"),
+                   (0x569956, "call", "dword ptr [edx + 0x840]"), (0x569976, "call", "dword ptr [edx + 0x41c]"),
+                   (0x56997c, "cmp", "eax, 0xc8"), (0x569981, "jge", "0x5699a5"),
+                   (0x569983, "push", "0"), (0x56999d, "call", "dword ptr [edx + 0x68]"),
+                   (0x5699aa, "push", "4"), (0x5699c4, "call", "dword ptr [edx + 0x68]")])
+        # The running phase can succeed from 15 seconds on every 14th update. Otherwise it draws for a word.
+        self.same([(0x569a99, "cmp", "dword ptr [eax + 0x3c], 0xf"), (0x569a9d, "jl", "0x569b40"),
+                   (0x569aa9, "mov", "eax, dword ptr [ecx + 0x67c]"), (0x569ab0, "mov", "ecx, 0xe"),
+                   (0x569ab9, "jne", "0x569b40"), (0x569ad2, "cmp", "edx, 5"),
+                   (0x569b38, "call", "dword ptr [edx + 0x54]"), (0x569b53, "cmp", "edx, 1"),
+                   (0x569b90, "call", "dword ptr [edx + 0x240]"), (0x569b98, "cmp", "eax, 0x1e")])
+
     def test_handle_events_takes_neither_the_distant_dog_nor_a_bubble_for_a_toy_a_mouse_or_a_baby(self):
         # A sprite of adjective 0 of 6 goes the way of an unfamiliar sprite, and any other only when IsThisAMouse, slot
         # +0x344, answers yes, which asks the sprite's GetIsMice, slot +0x2c. XSprite's answers no, and the bubble keeps

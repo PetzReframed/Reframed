@@ -74,8 +74,6 @@ function bubbleField(body) {
   // The updates of the room's bubbles, hidden or not, which the page counts in place of the shell's count of the
   // game's updates (g_ShlGlobals + 0x67c), whose value as a room's first bubble appears is not established.
   let timer = null, updates = 0;
-  // An event about a bubble, which goes to every character (PushEventToAllChrz, VA 0x5f4c66).
-  const send = event => make.event(event, BUBBLE_SPRITE);
   // Sprite_Bubble::RunUpdate (VA 0x65a31c). A bubble is no physical sprite (its constructor clears the byte that
   // GetPhysical answers, VA 0x659d48, 0x40e760), so nothing but this update moves it.
   function update(bubble, first, looks) {
@@ -83,7 +81,7 @@ function bubbleField(body) {
     // while its draw rectangle overlaps the shell's rectangle (0x65a330-0x65a40b), whatever the baby does.
     if (looks && draw(100) < 10) {
       const [left, top, right, bottom] = bubble.view.rect(bubble.at), shell = make.shell();
-      if (left < shell[2] && top < shell[3] && right > shell[0] && bottom > shell[1]) send(19);
+      if (left < shell[2] && top < shell[3] && right > shell[0] && bottom > shell[1]) make.event(19, bubble.sprite);
     }
     bubble.speed = Math.max(0, Math.min(TOP_SPEED, wander(bubble.speed, 0.2, draw)));
     bubble.angle = wrapAngle(wander(bubble.angle, 0.2, draw));
@@ -124,6 +122,7 @@ function bubbleField(body) {
       for (const [index, bubble] of [...bubbles].entries()) {
         if (update(bubble, index === 0, looks)) continue;
         bubble.view.remove();
+        bubble.view = null;
         bubbles.splice(bubbles.indexOf(bubble), 1);
         count--;
       }
@@ -139,13 +138,17 @@ function bubbleField(body) {
       const life = 100 + draw(300), size = bubbleClass(draw), [dx, dy] = offset();
       const bubble = {at: [at[0] + dx, at[1] + dy], rest: [0, 0], speed: 0, angle: 0, life, size, popped: false,
                       queue: [], view: make.bubble(size)};
+      // PushEventToAllChrz (VA 0x5f4c66) sends the same sprite each time. A chase keeps following this
+      // bubble until its last pop frame goes away (babyz/autonomous-play.md#chasing-a-flying-sprite).
+      bubble.sprite = {...BUBBLE_SPRITE, get rect() { return bubble.view?.rect(bubble.at) ?? null; }};
       bubble.view.place(bubble.at);
       bubble.view.show(bubble.view.used[0]);
       bubbles.push(bubble);
       count++;
       if (timer === null) timer = clock.setTimeout(tick, 30);
+      return bubble.sprite;
     },
-    send,
+    send: make.event,
     bubbles,
   };
 }
@@ -244,9 +247,9 @@ export function blowBubbles(body) {
         const [left, top, right, bottom] = body.drawRect();
         if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body));
         const field = fields.get(body.scene);
-        field.add([Math.trunc((left + right) / 2) + NOZZLE[0], Math.trunc((top + bottom) / 2) + NOZZLE[1]]);
+        const sprite = field.add([Math.trunc((left + right) / 2) + NOZZLE[0], Math.trunc((top + bottom) / 2) + NOZZLE[1]]);
         // The machine then sends event 5 about the new bubble at a draw of 20 in 100 (0x100015fb-0x1000160f).
-        if (body.draw(100) < 20) field.send(5);
+        if (body.draw(100) < 20) field.send(5, sprite);
       }
       body.dispatch("pump");
     }

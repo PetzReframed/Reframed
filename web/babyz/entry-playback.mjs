@@ -492,10 +492,11 @@ export function drawGoal(todo, rand15) {
 
 // The goals the page plays by registry index, with the name its babyz-resume-after-held event gives, and the plan each
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
-const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, cry: 5, dropSprite: 6, highchair: 12, idle: 14, inCrib: 15,
+const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, chaseSprite: 4, cry: 5, dropSprite: 6, highchair: 12,
+                  idle: 14, inCrib: 15,
                   lookAroundAtToys: 17, playMusic: 22, playWithSprite: 23, poop: 24, reactToClothing: 25,
                   reactToMusic: 27, sleep: 32, suckleSprite: 34, throwSpriteAtSprite: 37};
-const PLAN_OF = {0: 0, 1: 1, 3: 3, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 22: 26, 24: 28, 25: 30,
+const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 22: 26, 24: 28, 25: 30,
                  26: 29, 27: 7, 32: 35, 34: 37};
 
 function emptyGoal() {
@@ -757,8 +758,8 @@ const PLANS = {
   // 0 with one right of it (0x5789cb-0x578a27). Otherwise it resets the locomotion variables and turns the baby in
   // place in locomotion mode 11, with the turns from 10 to 30 for a target on the left and from -30 to -10 for one on
   // the right as its range (0x578a37-0x578a9c): LocomoteToSprite1 with the cursor (locomoteToCursor), which state 33
-  // fails for a baby that holds a sprite and cannot crawl, as the page's baby, and a page without the spins fails the
-  // plan there at once. Step 4 fails the plan for a baby that holds nothing, and otherwise keeps the held sprite and
+  // fails for a baby that holds a sprite and cannot crawl. A page without the spins fails the plan there at once.
+  // Step 4 fails the plan for a baby that holds nothing, and otherwise keeps the held sprite and
   // calls ThrowHeldSpriteAtSprite1 with the target (slot +0x834, 0x578ab3-0x578b82), whose state 48 throws the toy and
   // ends the step with status 3 when its actions have played (throwHeld). Step 6 goes to step 16 at a percent draw
   // below 50 for a plan without a target (0x578e09-0x578e5f). Step 8 watches the thrown toy with WaitAndWatchSprite2
@@ -830,6 +831,33 @@ const PLANS = {
     else if (plan.step === 36) page.watch(plan.held);
     else if (plan.step === 38) goals.setupGoToStep(plan, 16);
     else if (plan.step === 16) goals.planSuccess();
+  },
+  // BabyPlanChaseSprite (0x56986c, babyz/autonomous-play.md#chasing-a-flying-sprite). Goal 4 selects plan 4
+  // for a baby at stage 0 in skill 0 (0x543d2a-0x543da8). The page ends a chase when its target disappears.
+  4(goals, plan, page, goal) {
+    goals.free.talk = false;
+    goals.free.look = 1;
+    const sprite = goal.sprite;
+    if (!sprite.rect) {
+      goals.planFailure();
+      return;
+    }
+    if (plan.step === 0) {
+      // ResetLocomoteVariables0 leaves reach 100. Angle tolerance 32 and byte 0x461f require a first walk
+      // even if the target is already close enough (0x5698f3-0x569925, 0x562bb8-0x562bcc).
+      if (!page.goToSprite(sprite, {reach: 100, tolerance: 32, walkFirst: true})) goals.planFailure();
+    } else if (plan.step === 4) page.watch(sprite);
+    // While watching, go after the sprite again at LESS than 200. At 200 or more finish the action and
+    // watch again (0x569976-0x5699c4).
+    else if (plan.step === 5 && page.toyDistance(sprite) < 200) goals.setupGoToStep(plan, 0);
+    else if (plan.step === 6) goals.setupGoToStep(plan, 4);
+    else if (plan.step === 8) goals.planSuccess();
+    else if (plan.step % 4 === 1) {
+      // After 15 seconds a draw on every 14th update can end the chase. The remaining draw is for a
+      // word about a concept above 30 (0x569a99-0x569b98), which these sprites lack.
+      if (plan.seconds >= 15 && page.frames() % 14 === 0 && percent(page) < 5) goals.planSuccess();
+      else percent(page);
+    }
   },
   // BabyPlanSwatSprite (0x576c4e, babyz/autonomous-play.md#walking-toward-a-toy). Its first Execute draws rand2(30, 50)
   // for the seconds it may take. Step 0 fails the plan for a toy whose draw point lies less than 100 pixels below the
@@ -1922,7 +1950,9 @@ export function createBabyState(doc, random, shown) {
   // layer 0 with the voice. Both the bite and the layer follow the baby out of the chair (babyz/feeding.md).
   const face = doc.getElementById("baby-face")?.dataset.face;
   const feels = face || doc.getElementById("baby-eyes");
-  return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, diaper: null, hiccups: false, touchedAt: -Infinity,
+  // PetzInfo +0x95448 holds four stages. Without a readable saved set use InitDevelopment's fresh values (0x449ff8).
+  const development = doc.getElementById("babyz-storage")?.dataset.development?.split(",").map(Number) ?? [0, 0, 0, 0];
+  return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, development, diaper: null, hiccups: false, touchedAt: -Infinity,
           tickleLock: false, bite: null, layer: null,
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
@@ -2277,7 +2307,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     throwHeld, watch: watchSprite,
     toyDistance(toy) {
       const [bx, by] = drawPoint(drawRect());
-      const [tx, ty] = drawPoint(heldRect(toy));
+      const [tx, ty] = drawPoint(toy.rect ?? heldRect(toy));
       return Math.round(Math.hypot(tx - bx, ty - by));
     },
     // The turn the plans' step 0 tests, and the turn back to the player that stands in for their locomotion to the
@@ -2336,8 +2366,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The reaction to music (PLANS[7], babyz/autonomous-play.md#reacting-to-music): LocomoteToSprite1 with the Record
     // Player after ResetLocomoteVariables0 and a reach of 200, which goes to its drawn rectangle as to a toy's, the
     // energy, brain value 0, and its SetVal. Its WaitAndWatchSprite2 is the throw's (watch).
-    goToSprite: sprite => locomoteToSprite(null, {reach: 200, tolerance: 128, area: 1, sit: false,
-                                                  point: drawPoint(sprite.rect), rect: sprite.rect}),
+    // The chase uses the same walk with the flying sprite's current rectangle and a shorter reach.
+    goToSprite: (sprite, options = {reach: 200, tolerance: 128}) =>
+      locomoteToSprite(null, {area: 1, sit: false, point: drawPoint(sprite.rect), sprite, ...options}),
     energy: () => energy(),
     setEnergy: value => setCare({energy: value}),
     // The play at an instrument (PLANS[26], babyz/autonomous-play.md#playing-music). Step 0 puts the baby's location
@@ -4932,9 +4963,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     //
     // State 33 would first turn a baby whose rectangle lies outside the shell toward its target at once, which the
     // page leaves out, as its rule that turns a crawling baby back keeps the baby in the room (animateOnscreen). After
-    // the tired draw a baby that holds a sprite, its control sprite at field 0x39fc, and cannot crawl, as the page's
-    // baby at development stage 0 (AreWeAbleToCrawl, VA 0x44a141), ends the step with status 4 instead of moving or
-    // turning (VA 0x5630ac-0x563104), so it turns in place only into a range it is already in.
+    // the tired draw a baby that holds a sprite (field 0x39fc) and cannot crawl ends the step with status 4
+    // (0x5630ac-0x563104). AreWeAbleToCrawl (0x44a141) accepts stage 1 and above in skill 0.
     const move = seat.locomote;
     for (;;) {
       if (!popFloor()) return;
@@ -4955,7 +4985,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         return;
       }
       random();
-      if (carried) {
+      if (carried && baby.development[0] < 1) {
         endLocomotion();
         goals.setPlanStepStatus(4);
         return;
@@ -4983,8 +5013,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (move.toUser) look("user");
     else lookAtTarget(move);
   }
-  function lookAtTarget({toy, point, hand}) {
+  function lookAtTarget({toy, point, hand, sprite}) {
     if (toy) lookAt(toy);
+    else if (sprite) look("follow", {at: () => sprite.rect && drawPoint(sprite.rect)});
     else look("follow", {at: () => hand ? handPoint() : point});
   }
   // The walk toward a toy (babyz/autonomous-play.md#walking-toward-a-toy), where the pose view holds action 432 with
@@ -5065,8 +5096,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       : [4, 5, 8, 17, 18, 19, 20, 21, 28, 40].includes(state) ? 3
       : [23, 26, 48, 49, 51, 61].includes(state) ? 283 : state === 52 ? 525 : state === 55 ? 529 : 2;
   }
-  function locomoteToSprite(toy, {reach, tolerance, area, sit, point = null, watch = null, rect = null, hand = false,
-                                  low = -128, high = 128}) {
+  function locomoteToSprite(toy, {reach, tolerance, area, sit, point = null, watch = null, sprite = null, hand = false,
+                                  low = -128, high = 128, walkFirst = false}) {
     // LocomoteToSprite1 with a toy, in locomotion mode 0: it keeps the rest of the shown action and enters state 27
     // (ResetStack(0, 5), VA 0x52c36c), as with the cursor (locomoteToCursor). BabyStateLocomote's entry (VA 0x560eb3)
     // tests byte 0x461c, which plan 23 sets at its 10 percent draw (`sit`), and without it draws a percent for a baby
@@ -5075,8 +5106,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // at a percent draw below 75, and otherwise at the player (0x5615c2, 0x5615d2). The page answers false where it
     // cannot play the walk. LocomoteToSprite1 keeps the toy at field 0x4680 (VA 0x52c3f5), and a move to a point leaves
     // the location sprite there (locomoteToPoint). The diaper's draw needs a baby that holds no sprite
-    // (0x561195-0x5611ab). `rect` is the drawn rectangle of a sprite that the page does not show as a toy, the Record
-    // Player (goToSprite). With `hand` the target is the cursor, whose point the page takes from the hand (handPoint),
+    // (0x561195-0x5611ab). `sprite` gives the current draw rectangle of the Record Player or a flying target
+    // (goToSprite). With `hand` the target is the cursor, whose point the page takes from the hand (handPoint),
     // and `low` and `high` give the move's range of turns, fields 0x460c and 0x4610 (targetReached).
     if (seat?.state !== "floor" || !walksLive) return false;
     locomotionTarget = toy;
@@ -5090,7 +5121,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const core = corePose();
       if (core !== 283) pushPlay(core);
     }
-    const move = {state: 27, toy, point, rect, hand, reach, tolerance, area, watch, low, high,
+    const move = {state: 27, toy, point, sprite, hand, reach, tolerance, area, watch, low, high, walkFirst,
                   toUser: !percentChance(75)};
     if (move.toUser) look("user");
     else lookAtTarget(move);
@@ -5127,10 +5158,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     playScript(480, [mirror[0], drawRect()[1] + (seat?.script === 2 ? 30 : 5)]);
   }
   // The draw rectangle of the target a move goes to: the toy's, the point of a move to a point (locomoteToPoint), or
-  // the hand's point of a move to the cursor, or the rectangle a move to the Record Player keeps (goToSprite).
+  // the hand's point of a move to the cursor, or the current rectangle of a moving target (goToSprite).
   const targetRect = move => {
     const point = move.hand ? handPoint() : move.point;
-    return move.rect ?? (point ? [...point, ...point] : heldRect(move.toy));
+    return move.sprite?.rect ?? (point ? [...point, ...point] : heldRect(move.toy));
   };
   function walkTarget(move) {
     // The point state 33 goes to (VA 0x561687): the target's draw point, moved to the shell rectangle's edge on a side
@@ -5192,7 +5223,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!(rect[0] < shellRight && rect[1] < shellBottom && shellLeft < rect[2] && shellTop < rect[3])) {
       const angle = pointAngle(drawPoint(rect), drawPoint(targetRect(move)));
       turn = angle === 0x7fff ? 0 : angle;
-    } else if (targetReached(move, target) && [1, move.area].includes(screenArea(drawPoint(rect)))) {
+    } else if (!move.walkFirst && targetReached(move, target) && [1, move.area].includes(screenArea(drawPoint(rect)))) {
       endLocomotion();
       goals.setPlanStepStatus(3);
       return false;
@@ -5206,6 +5237,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.assign(rotation, {top: 1, step: 1 / 3});
     const group = walk.groups[walk.groups.length > 1 ? (random() >> 2) % walk.groups.length : 0];
     push(group.group, null, {aim: group.aim, pivot: [], walk: true});
+    move.walkFirst = false;  // State 33 counts a walk at 0x5634ca-0x5634d6.
     if (!percentChance(50)) {
       percentChance(10);
       if (percentChance(10)) percentChance(50);
@@ -5651,11 +5683,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 5)) and enters state 31, whose entry pushes that action (0x52d74c-0x52d763, 0x539739), and the state ends the
     // plan's step with status 3 when the action has played (playScript). For the cursor the baby looks at the player
     // instead at a percentChance(90) (0x52d58a-0x52d5b3), and the pages' plans watch toys and the Record Player alone.
-    // The Record Player, which the page does not show as a toy, carries its drawn rectangle.
+    // The Record Player and the flying sprites carry their own draw rectangles.
     if (sprite.rect) {
-      const point = drawPoint(sprite.rect);
-      look("follow", {at: () => point});
-      playScript(action, point);
+      lookAtTarget({sprite});
+      playScript(action, drawPoint(sprite.rect));
     } else {
       lookAt(sprite);
       playScript(action);
@@ -6235,11 +6266,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The goal a search draws goes in at its filter's priority: the one the music's filter or the play's gives, 99 for
     // the cry, the poop, the reaction to music and the suckle, and 75 for the others, with the toy its filter found.
     // The play with the Record Player and the play with the toy in the hand, at priority 98, which the search of an
-    // event may draw, are left out (searchEventGoals). So is the chase of goal 4, whose Execute selects plan 4,
-    // BabyPlanChaseSprite, for a baby at development stage 0 in skill 0 (BabyGoalChaseSprite::Execute, VA 0x543cdc,
-    // 0x543d34-0x543da8), which the pages do not play.
+    // event may draw, are left out (searchEventGoals).
     const goal = drawGoal(todo, random);
-    if (!goal || goal.name === "chaseSprite" || (goal.name === "playWithSprite" &&
+    if (!goal || (goal.name === "playWithSprite" &&
                   (!toyThere(goal.sprite) || scene.dataset?.heldToy === goal.sprite.id))) return;
     goals.addGoal({id: GOAL_IDS[goal.name],
                    priority: goal.priority ??

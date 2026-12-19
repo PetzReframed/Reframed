@@ -22,7 +22,8 @@ from tools.babyz.milk_materials import resting_milk_points
 from tools.babyz.nursery_inventory import bookshelf_inventory, nursery_inventory
 from tools.babyz.nursery_picture import draw_framed_picture, frame_photo
 from tools.babyz.nursery_browser import (global_prop_audio, held_audio, movable_toy_view, matching_saved_appearance, saved_baby_identity,
-                                        saved_baby_portrait, saved_body_and_portraits, saved_body_parts, saved_toy_placements, window_audio, write_browser_preview)
+                                        saved_baby_portrait, saved_body_and_portraits, saved_body_parts, saved_development,
+                                        saved_toy_placements, storage_panel, window_audio, write_browser_preview)
 from tools.babyz.nursery_preview import centering_offset, draw_red_picture_frame, draw_resting_toys, write_preview
 from tools.babyz.rename_save import rename_saved_baby
 from tools.babyz.pose_preview import (SCRIPT_SOUND_LISTENER, added_ball, entry_center_overlay, entry_point, entry_pose_view,
@@ -1125,6 +1126,26 @@ class NurseryInventoryTests(unittest.TestCase):
             self.assertEqual(ball.attrib, {"data-ball": "0", "cx": x, "cy": "4", "r": radius, "fill": "#445566"})
         with self.assertRaisesRegex(AssetError, "no variant"):
             entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 1)
+
+    def test_saved_development_follows_the_clothing_strings_and_word_memory(self):
+        cache = b"[Texture List]\n[Ballz Info]\n" + bytes.fromhex("00 aa cc bb 03")
+        prefix = b"pfmagic1\0POD data pfmagic1\0" + cache * 2 + bytes(4 + 21 * 196)
+        names = struct.pack("<IHI3sHI", 2, 7, 3, b"hat", 9, 0)
+        words = struct.pack("<9I", 2, 5, 3, 2, 12, 24, 4, 7, 0)
+        stages = struct.pack("<4i", 1, 7, 0, 4)
+        body = prefix + names + words + stages + struct.pack("<i", 850)
+        self.assertEqual(saved_development(body), (1, 7, 0, 4))
+        self.assertEqual(saved_development(prefix + bytes(8) + stages), (1, 7, 0, 4))
+        header = bytearray(0x435)
+        struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
+        save = bytes(header) + body + b"pfmagic2\0" + struct.pack("<I", 1) + b"x"
+        self.assertIn('data-development="1,7,0,4"', storage_panel("Nursery", save))
+        self.assertNotIn("data-development", storage_panel("Nursery", save[:-1]))
+        self.assertNotIn("data-development", storage_panel("Nursery", None))
+        for data in (body[40:], prefix + names[:-1], prefix + names + words[:-1],
+                     prefix + names + words + stages[:-1], prefix + names + words + struct.pack("<4i", 1, 7, 0, 10),
+                     prefix + names + struct.pack("<4I", 1, 0, 0, 0xffffffff) + stages):
+            self.assertIsNone(saved_development(data))
 
     def test_saved_linez_pair_supplies_base_ball_colors_and_size_to_entry_pose(self):
         self.write_entry_animation_fixture()

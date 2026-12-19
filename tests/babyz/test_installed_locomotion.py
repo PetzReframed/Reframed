@@ -105,6 +105,41 @@ class InstalledLocomotionTests(unittest.TestCase):
         self.assertEqual(self.at(0x563e34, 0x563e3a), [("cmp", "dword ptr [ebp - 0xc], 0x40"),
                                                        ("cmp", "dword ptr [ebp - 0xc], -0x40")])
 
+    def test_saved_stages_follow_the_variable_word_memory(self):
+        # PetzInfo::StreamOut writes LnzInfo and the baby's word memory before the four stages.
+        self.assertEqual(self.at(0x60138e, 0x6013a0, 0x6013b7, 0x6013bd, 0x6013c5, 0x6013d0),
+                         [("call", "0x5e89b9"), ("call", "0x5997dc"), ("cmp", "dword ptr [ebp - 4], 4"),
+                          ("push", "4"), ("lea", "eax, [edx + ecx*4 + 0x95448]"), ("call", "dword ptr [0x6c8308]")])
+        # A word contributes fields +4 and +0x14, then a count at +0xc and that many four-byte entries from +8.
+        self.assertEqual(self.at(0x5997e8, 0x59982e, 0x599849, 0x599862, 0x5998a5, 0x5998ac),
+                         [("mov", "ecx, dword ptr [eax + 4]"), ("lea", "eax, [edx + eax + 4]"),
+                          ("lea", "ecx, [eax + ecx + 0x14]"), ("mov", "edx, dword ptr [ecx + edx + 0xc]"),
+                          ("mov", "ecx, dword ptr [eax + ecx + 8]"), ("lea", "eax, [ecx + edx*4]")])
+        self.assertEqual(self.at(0x5997f4, 0x599821, 0x59983c, 0x59986f, 0x599898), [("push", "4")] * 5)
+        self.assertEqual(self.at(0x601d20, 0x601d55, 0x601d5b, 0x601d66, 0x601d71),
+                         [("call", "0x5998c6"), ("cmp", "dword ptr [ebp - 0x10], 4"), ("push", "4"),
+                          ("lea", "ecx, [eax + edx*4 + 0x95448]"), ("call", "dword ptr [0x6c8304]")])
+        self.assertEqual(self.at(0x44a08b, 0x44a091), [("cmp", "dword ptr [ebp + 0xc], 0"),
+                                                      ("cmp", "dword ptr [ebp + 0xc], 0xa")])
+
+    def test_development_advances_when_the_time_out_counter_reaches_five(self):
+        # RunUpdate tests OutForAtLeast10MinutesToday before and after incrementing field +8.
+        self.assertEqual(self.at(0x587560, 0x587587, 0x5875a8, 0x5875b9, 0x5875dc),
+                         [("mov", "ecx, 0x348"), ("call", "dword ptr [eax + 0x8fc]"), ("add", "eax, 8"),
+                          ("add", "edx, 1"), ("call", "dword ptr [eax + 0x8fc]")])
+        self.assertEqual(self.at(0x598b37, 0x598b3b), [("cmp", "dword ptr [edx + 8], 5"), ("setge", "al")])
+        self.assertEqual(self.at(0x5875f0, 0x5875fe, 0x587618, 0x587629, 0x58764c),
+                         [("jne", "0x587652"), ("jne", "0x587652"), ("add", "edx, 0xc"), ("add", "ecx, 1"),
+                          ("call", "dword ptr [edx + 0x638]")])
+        # AdvanceDevelopment reads field +0xc for skill 0's random thresholds and skill 3's fixed thresholds.
+        self.assertEqual(self.at(0x44a173, 0x44a1a1, 0x44a1a3, 0x44a1b2, 0x44a1b4, 0x44a1d6),
+                         [("push", "0"), ("push", "3"), ("push", "2"), ("push", "0xa"), ("push", "8"),
+                          ("mov", "ecx, dword ptr [eax + 0xc]")])
+        self.assertEqual(self.at(0x44a2b4, 0x44a2e8, 0x44a2f1, 0x44a2fa, 0x44a316, 0x44a34e),
+                         [("push", "3"), ("mov", "dword ptr [ebp - 0xc], 1"), ("mov", "dword ptr [ebp - 0xc], 2"),
+                          ("mov", "dword ptr [ebp - 0xc], 3"), ("mov", "ecx, dword ptr [eax + 0xc]"),
+                          ("call", "dword ptr [edx + 0x628]")])
+
     def test_the_locomotion_action(self):
         # AreWeAbleToCrawl: a stage of at least 1 in skill 0, read from PetzInfo offset 0x95448.
         self.assertEqual(self.at(0x44a14a, 0x44a154, 0x44a15f),

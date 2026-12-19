@@ -941,6 +941,24 @@ test("the Floor Piano's event 17 draws goal 22 from context 0, and event 13 puts
   assert.deepEqual(play(17, false), [false, ["babble"]]);
 });
 
+test("event 5 starts a chase that follows its bubble until the bubble goes", () => {
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", words: Array(200).fill(80)});
+  const sprite = {type: 10, flies: 10, mouselike: 20, grabable: false, rect: [695, 645, 705, 655]};
+  baby.moveTo(300, 650);
+  baby.entered();
+  baby.looks();
+  baby.binding.pushed({event: 5, sprite});
+  baby.update();
+  assert.equal(baby.resumes().at(-1), "chaseSprite");
+  assert.ok(baby.looks().some(([kind, point]) => kind === "follow" && point[0] === 700));
+  sprite.rect = [795, 600, 805, 610];
+  baby.updates(10);
+  assert.ok(baby.looks().some(([kind, point]) => kind === "follow" && point[0] === 800 && point[1] === 605));
+  sprite.rect = null;
+  baby.update();
+  assert.notEqual(baby.resumes().at(-1), "chaseSprite");
+});
+
 test("a crying baby below fullness 30 can walk toward a Floor Piano it hears", () => {
   const toy = movableToy(700, 720, 100);
   Object.assign(toy.dataset, {toyKind: "floor-piano", drawRect: "-60,-30,60,30"});
@@ -1223,9 +1241,9 @@ test("a held toy drawn from a filmstrip lies with the point (128, 90) of its fra
 
 // The baby beside its toy, up to the last frame of the pick-up with the toy in its hands (the pick-up above). Every
 // later draw is word 200, a 50: the goal draws phase 2 for the held toy, and plan 27 draws no point to go to.
-function holdingBaby(toy) {
+function holdingBaby(toy, stored = null) {
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, hold: true, entry: "24,24",
-                         toys: [toy], words: [...PLAY_WORDS, ...Array(200).fill(0)]});
+                         stored, toys: [toy], words: [...PLAY_WORDS, ...Array(200).fill(0)]});
   baby.moveTo(500, 650);
   baby.entered();
   assert.deepEqual(baby.updates(6).at(-1), ["pick-247-5"]);
@@ -1269,7 +1287,7 @@ test("a baby that picked its toy up keeps it, plays its metascript with it in it
   assert.deepEqual([baby.sent("toy-baby-drop"), baby.sent("toy-used")], [[{toy: "ball"}], []]);
 });
 
-test("a baby that faces the player cannot turn with the toy, and goal 37 throws it before the next goal", () => {
+test("a baby that cannot crawl cannot turn with the toy, and goal 37 throws it before the next goal", () => {
   const toy = movableToy(500, 690);
   const baby = holdingBaby(toy);
   baby.updates(3);
@@ -1287,6 +1305,34 @@ test("a baby that faces the player cannot turn with the toy, and goal 37 throws 
   baby.update();
   assert.deepEqual(baby.resumes().slice(-2), ["throwSpriteAtSprite", "babble"]);
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
+});
+
+test("a saved baby that can crawl turns to the hand with its toy before throwing it", () => {
+  const toy = movableToy(500, 690);
+  const baby = holdingBaby(toy, {development: "1,0,0,0"});
+  baby.updates(3);
+  baby.pointer("pointermove", 400, 650);
+  // Mode 11 takes the baby from state 9 through 2 to the spin in state 4, still holding the toy.
+  assert.deepEqual(baby.updates(3), [["hold-9-2-0"], ["idle-2-4-0"], ["spin-364-1"]]);
+  assert.deepEqual(baby.sent("toy-baby-drop"), []);
+  // Cue 3 starts the flight while the baby faces the hand. The drop comes only on arrival.
+  const frames = [];
+  while (frames.length < 24 && baby.href() !== "#hold-392-1") frames.push([baby.update(), baby.turn()]);
+  assert.equal(baby.href(), "#hold-392-1", JSON.stringify(frames));
+  assert.ok(Number(baby.turn()) >= 10 && Number(baby.turn()) <= 30, JSON.stringify(frames));
+  assert.deepEqual(baby.sent("toy-baby-drop"), []);
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+  baby.updates(2);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
+  assert.equal(toy.getAttribute("transform"), "translate(400 650)");
+});
+
+test("a high grasping stage alone does not let a baby turn with a toy", () => {
+  const baby = holdingBaby(movableToy(500, 690), {development: "0,0,0,7"});
+  baby.updates(3);
+  baby.pointer("pointermove", 400, 650);
+  assert.deepEqual(baby.update(), ["hold-392-1"]);
+  assert.deepEqual(baby.resumes(), ["playWithSprite", "throwSpriteAtSprite"]);
 });
 
 test("a baby brings its toy to the hand within its reach and puts it down there, and the hand does not take it", () => {

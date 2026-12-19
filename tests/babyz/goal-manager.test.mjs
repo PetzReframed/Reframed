@@ -1026,6 +1026,57 @@ function reactToMusic(view) {
   return goals;
 }
 
+test("a chase walks at least once, watches at 200 pixels and walks again below 200", () => {
+  const view = page(), goals = createGoalManager(view);
+  const sprite = {type: 10, rect: [295, 395, 305, 405]};
+  let distance = 200;
+  view.toyDistance = () => distance;
+  view.goToSprite = (target, settings) => view.calls.push(["walk", target, settings]);
+  view.watch = target => view.calls.push(["watch", target]);
+  goals.addGoal({id: 4, priority: 98, sprite});
+  goals.update();
+  const walk = ["walk", sprite, {reach: 100, tolerance: 32, walkFirst: true}];
+  assert.deepEqual(view.calls, [["started", "chaseSprite"], walk]);
+  assert.deepEqual([goals.active().ends, goals.active().plan.id, goals.active().plan.step], [true, 4, 1]);
+  assert.deepEqual(goals.free, {look: 1, talk: false});
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["watch", sprite]]);
+  view.words.push(0);
+  goals.update();
+  assert.deepEqual(view.words, []);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["watch", sprite], ["watch", sprite]]);
+  distance = 199;
+  goals.update();
+  assert.deepEqual(view.calls.at(-1), walk);
+  assert.equal(goals.active().plan.step, 1);
+  // Another event about this sprite keeps the chase. Removing it ends the plan.
+  goals.addGoal({id: 4, priority: 98, sprite});
+  assert.deepEqual(goalsOf(goals), [[4, 98, 1]]);
+  sprite.rect = null;
+  goals.update();
+  assert.deepEqual(goalsOf(goals), []);
+});
+
+test("a chase can end on every 14th update from 15 seconds at a draw below 5", () => {
+  const view = page(), goals = createGoalManager(view);
+  view.goToSprite = () => true;
+  goals.addGoal({id: 4, priority: 98, sprite: {rect: [290, 100, 310, 120]}});
+  goals.update();
+  for (const [updates, draws] of [[196, [0]], [14, [20, 0]], [1, [0]]]) {
+    view.tick(updates);
+    view.words.push(...draws);
+    goals.update();
+    assert.deepEqual(view.words, []);
+    assert.equal(goals.active().plan.step, 1);
+  }
+  view.tick(13);
+  view.words.push(16);
+  goals.update();
+  assert.deepEqual(goalsOf(goals), []);
+});
+
 test("the reaction to music walks to the Record Player, dances, sings along and watches it when the song ends", () => {
   const view = musicPage();
   const goals = reactToMusic(view);
