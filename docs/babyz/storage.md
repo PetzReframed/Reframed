@@ -91,7 +91,7 @@ For a full backup, select the **ZIP** from **Back Up**. The whole archive is che
 - A backup with photos is refused on a page that keeps none, with "This backup has photos, which this page cannot keep. Open the page from the game's server, then restore again."
 - A backup holds at most 16 babies of 1 MiB each, 256 room-state names in a member of 16 MiB and 256 photos of 64 MiB each, the photo store's own bound.
 
-The page first adds the photos to the gallery's database, all in one transaction. A photo whose name the gallery holds already is kept as it is, as Petz 5's and Oddballz's restores keep a stored photo. It then replaces every `babyz:` name as one set, through the shared `createBackupSettingsStore`: the backup's babies, or the ones this browser keeps when the backup has none, and the backup's room states, or the ones this browser keeps when it has none. A write the browser refuses (its storage allowance) puts the previous names back, and the line gives the browser's reason. The photos added before stay. After a restore the page loads again and says what was restored, for example "Restored 1 baby and the rooms." or "Restored 1 baby, the rooms and 2 photos." Restore asks no question first.
+A ZIP replaces only the sections it contains. If it has no babies, the browser keeps its babies. The same rule applies to room settings. A photo whose name already exists in the gallery stays as it is. Restore adds the new photos together, writing the baby and room records before the gallery transaction finishes. A refused write cancels the additions and puts back the previous records. After a successful restore the page reloads and lists what it restored.
 
 ## Kept apart from Petz 5 and Oddballz
 
@@ -129,6 +129,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [A failed restore could leave photos in the gallery](bugs/port/partial-photo-restore.md)
 - [An older tab could overwrite a saved baby](bugs/port/stale-baby-save.md)
 
 ## Not established
@@ -138,4 +139,4 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - Two tabs can still write at the same instant. Checking the current records and writing a new value are separate browser operations.
 - No browser check opens a page from disk: its import map of `data:` modules is checked by the Python test alone, and the browser check runs the hosted files in Chromium. Firefox and Safari were not checked. The pages with an installation-backed baby and the production container were not run with these modules.
 - How close a real household comes to the browser's storage allowance was not measured.
-- No browser check backs up or restores photos, deletes the photo database or loads the gallery from `/shared/` on a Babyz page. That the production `/babyz/` mount answers `/shared/` paths through the shared handler was read from the code, not run. A restore that adds photos and then fails to write the names leaves the photos added.
+- No browser check backs up or restores photos, deletes the photo database or loads the gallery from `/shared/` on a Babyz page. That the production `/babyz/` mount answers `/shared/` paths through the shared handler was read from the code, not run.

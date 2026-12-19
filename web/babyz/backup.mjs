@@ -18,11 +18,8 @@
 //
 // Restore checks the whole archive before it writes: backup.json's shape, every member against its entry (size and
 // SHA-256), every baby with the save reader's checks, every photo with the photo store's checks and every key; a member
-// backup.json does not list refuses the backup, as does one it lists that is missing. It then adds the photos to the
-// gallery's store, each whole or not at all, a name the gallery holds already kept as it is. Last it replaces this
-// browser's Babyz names as one set: the backup's babies, or the ones kept here when the backup has none, and the
-// backup's room states, or the ones kept here when it has none. A failed write (the browser's storage quota) puts the
-// previous names back; the photos added before stay.
+// backup.json does not list refuses the backup, as does one it lists that is missing. Existing photos stay.
+// The browser replaces the included sections while the photo transaction can still be aborted.
 import {backupArchiveFilename, createBackupArchiveWriter} from "../shared/browser-file-backup.js";
 import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExactKeys as exactKeys, backupSettingsBytes,
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
@@ -172,21 +169,28 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
   const settings = withSettings ? readBackupSettingsMember(manifest.settings, bytesOf.get(BABYZ_BACKUP_SETTINGS_MEMBER),
     ids.get(BABYZ_BACKUP_SETTINGS_MEMBER), {format: BABYZ_BACKUP_SETTINGS_FORMAT, accepts: babyzRoomStateKey}) : null;
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
-  // Nothing was written so far. The photos are added first, in one transaction of their store.
-  let added = 0;
+  // The last synchronous step of the photo transaction writes the baby's and rooms' records. A localStorage
+  // exception aborts the transaction. If IndexedDB then fails to commit, put the previous records back.
+  const store = createBackupSettingsStore(storage, key => babyzStorageKey(key) &&
+    (babyzRoomStateKey(key) ? withSettings : withBabies));
+  const records = [...(babies ?? []).map(baby => [babyzBabyKey(baby.id), babyRecord(baby)]), ...(settings ?? [])];
+  let previous, added = 0;
+  function replaceRecords() {
+    if (!records.length) return;
+    const current = store.loadEntries();
+    store.restoreEntries(records);
+    previous = current;
+  }
   if (photoEntries.length) {
     const album = await photos.open({create: true});
     try {
-      added = (await album.restoreFiles(photoEntries)).imported;
+      added = (await album.restoreFiles(photoEntries, {beforeCommit: replaceRecords})).imported;
+    } catch (error) {
+      if (previous) store.restoreEntries(previous);
+      throw error;
     } finally {
       album.close();
     }
-  }
-  // The Babyz names are now replaced as one set.
-  const store = createBackupSettingsStore(storage, babyzStorageKey);
-  const current = store.loadEntries();
-  store.restoreEntries([
-    ...(babies ? babies.map(baby => [babyzBabyKey(baby.id), babyRecord(baby)]) : current.filter(([key]) => !babyzRoomStateKey(key))),
-    ...(settings ?? current.filter(([key]) => babyzRoomStateKey(key)))]);
+  } else replaceRecords();
   return {babies: babies?.length ?? 0, settings: settings?.length ?? 0, photos: added};
 }

@@ -208,6 +208,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [A failed restore could leave photos in the gallery](bugs/port/partial-photo-restore.md) | A storage error during Restore cancels photo additions and restores the earlier records. |
 | [An older tab could overwrite a saved baby](bugs/port/stale-baby-save.md) | A room checks for care changes made in another tab before saving. |
 | [The record player accepted text as a needle frame](bugs/port/record-player-needle-frame.md) | Only numeric frame indices can select the needle image. |
 | [The baby was drawn back to front](bugs/port/the-baby-was-drawn-back-to-front.md) | The room pose drew the deepest balls last, so the back of the head covered the face. |
