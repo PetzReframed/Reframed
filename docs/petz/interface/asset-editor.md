@@ -222,6 +222,10 @@ Call `pet_poses` with the pet draft ID. Pass each `nextOffset` as `offset` until
 
 Playback loops at 15 frames per second. Set `speed` to 0.5, 1 or 2, or use 0 to hold a frame. Set `loop` to false for one pass. The first response includes a PNG and the playback position. Call `pen_view` for the current image and read the pet's `position.frame` and `position.playing`. One clip plays at a time. `pen_end` holds the current frame and `pen_clear` removes the preview. A live trial, changing drafts or stopping MCP also ends playback.
 
+Choose **Child** or **Adult** beside Zoom to compare the two life stages. **Saved Age** restores the pet's current growth level. These buttons switch a live trial to Rotate View. A still pose keeps its angle and frame, and a playing clip continues at the same speed. The draft and its saved age stay unchanged.
+
+The MCP tool `pen_stage` takes the draft ID and a stage. Use `{"assetId":"draft-1","stage":"juvenile"}` for Child, `adult` for Adult or `saved` for Saved Age. The response includes the preview position and a 640 by 400 PNG.
+
 ### Measuring and resizing a pet
 
 `pet_measure` returns a 1:1 PNG, width and height. It measures the visible pet at its saved age without the ground shadow. The square thumbnails in `pet_views` fit each pose to the image and cannot show a change in absolute size. Use the same animation, frame and rotation for each measurement. A running pet can change height as it moves.

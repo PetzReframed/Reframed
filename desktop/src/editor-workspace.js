@@ -44,6 +44,9 @@ const penTools=[
   resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
   ...petPlacement
  },['assetId']),
+ tool('pen_stage','Preview a pet as a child (juvenile), adult or at its saved age (saved). Keeps the pose, rotation and clip playback. Ends a live trial and returns the new Test Pen position and PNG. The draft is unchanged.',{
+  assetId,stage:{type:'string',enum:['juvenile','adult','saved']}
+ },['assetId','stage']),
  tool('pen_play','Play any nonempty numbered clip from pet_poses in the Test Pen at 15 fps. Starts on frame 0 and loops by default. Choose speed 0 to hold a frame, 0.5, 1 or 2 to play. Set loop false to stop on the last frame. Returns the first PNG and playback position. Use pen_view for current frames and pen_end to stop. Use pet_measure to check actual game dimensions.',{
   ...petPlacement,speed:{type:'number',enum:[0,0.5,1,2]},loop:{type:'boolean'}
  },['assetId','animation']),
@@ -386,8 +389,9 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   }
   return {...describe(asset),target:game,dependencies:linked.map(describe),hexOptions:hexSetup(game,[asset,...linked]),name:file.name,size:file.bytes.length,lost:file.lost,sha256:await assetHash(file.bytes)};
  }
- async function place(args,signal=idle,play=false){
-  const asset=get(args.assetId,play?'pet':undefined);
+ async function place(args,signal=idle,mode='pen_place'){
+  const play=mode==='pen_play',switching=mode==='pen_stage';
+  const asset=get(args.assetId,play||switching?'pet':undefined);
   if(play&&args.loop!==undefined&&typeof args.loop!=='boolean')throw Error('Expected a boolean for loop.');
   const current=++revision;
   if(asset.kind==='sound'||asset.kind==='music')throw Error('Select this sound pack in the workbench and press Play.');
@@ -397,7 +401,8 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   const previous=positions.get(args.assetId);
   if(!previous&&positions.size>=12)throw Error('Clear space in the pen first.');
   const options={...centeredPet,size:asset.kind==='pet'?centeredPet.size:asset.kind==='toy'?72:148,...previous,...args};
-  if(asset.kind==='pet'){
+  if(switching&&args.stage==='saved')delete options.stage;
+  if(asset.kind==='pet'&&!switching){
    delete options.playing;
    delete options.loop;
    delete options.speed;
@@ -417,15 +422,27 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   const texture=textureId===undefined?undefined:get(textureId,'texture');
   const pose={width:size,height:size,nativeView:options.x===centeredPet.x&&options.y===centeredPet.y&&size===centeredPet.size,
    stage:options.stage,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll};
-  if(play){
+  if(play||switching&&previous?.playing!==undefined){
    const clip=await pet.prepareClip(asset,pose);
    if(current!==revision||signal.aborted){clip.dispose();throw Error('Playback was cancelled.');}
-   stopPlayback();
-   const position={...options,loop:args.loop??true,speed:args.speed??1};
-   playback=playClip(clip,position,pen,signal,fail);
-   positions.set(args.assetId,position);
+   // The old clip may have advanced or ended while the other stage loaded.
+   if(switching){
+    playback?.sync();
+    options.frame=previous.frame;
+    options.playing=previous.playing;
+   }else{
+    options.loop=args.loop??true;
+    options.speed=args.speed??1;
+   }
+   if(options.playing===false){
+    try{pen.place(options,clip.draw(options.frame));}finally{clip.dispose();}
+   }else{
+    stopPlayback();
+    playback=playClip(clip,options,pen,signal,fail);
+   }
+   positions.set(args.assetId,options);
    change('placed',args.assetId);
-   return position;
+   return options;
   }
   const image=asset.kind==='pet'
    ?await pet.renderPet(asset,pose)
@@ -438,6 +455,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   pen.place(options,image);
   positions.set(args.assetId,{...options,frames:image.frames,source:image.source,swatches:image.swatches?.filter(entry=>entry.changed)});
   change('placed',args.assetId);
+  return options;
  }
  async function invoke(name,args={},signal=idle){
   abortIfClosed(signal);
@@ -537,9 +555,11 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    const {tick,data}=trial.view(args);
    return {content:[text({tick}),{type:'image',mimeType:'image/png',data}]};
   }
-  if(name==='pen_play'){
-   const position=await place(args,signal,true);
-   return {content:[text(position),{type:'image',mimeType:'image/png',data:pen.image()}]};
+  if(name==='pen_play'||name==='pen_stage'){
+   const position=await place(args,signal,name);
+   if(!position)throw Error('The preview changed.');
+   const result=name==='pen_stage'?{...position,stage:position.stage??'saved'}:position;
+   return {content:[text(result),{type:'image',mimeType:'image/png',data:pen.image()}]};
   }
   if(name==='pen_view'||name==='list_drafts')playback?.sync();
   if(name==='pen_place')await place(args,signal);

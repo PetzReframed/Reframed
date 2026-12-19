@@ -44,6 +44,20 @@ test('the client can test and request installation without writing a file',async
  await assert.rejects(call('request_install',{assetId}),/existing/);
 });
 
+test('the preview stage is available for every game and only accepts pet drafts',async()=>{
+ const {workspace,call,layers}=fixture();
+ const {assetId}=await call(...create);
+ for(const game of ['reframed','petz4','petz5']){
+  workspace.setTarget(game);
+  const tool=workspace.tools.find(tool=>tool.name==='pen_stage');
+  assert.deepEqual(tool.inputSchema.properties.stage.enum,['juvenile','adult','saved']);
+  await assert.rejects(call('pen_stage',{assetId,stage:'adult'}),/pet draft/);
+  await assert.rejects(call('pen_stage',{assetId,stage:'invalid'}),/Unsupported stage/);
+  await assert.rejects(call('pen_stage',{assetId}),/Missing stage/);
+ }
+ assert.equal(layers.size,0);
+});
+
 test('MCP filters open drafts by File Manager folder without changing the workspace',async()=>{
  const {workspace,call,events}=fixture();
  const {assetId}=await call(...create);

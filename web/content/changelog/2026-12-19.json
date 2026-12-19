@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Use Child, Adult and Saved Age in the AI Asset Editor to compare life stages while a pet poses or plays an animation. Connected AI apps can switch the preview too. The pet’s saved age stays the same."
+    },
+    {
       "type": "fix",
       "message": "Petz Profile now uses the date a pet first joined your Petz folder if its adoption date is missing. When no date is available, the profile, Family Tree and rehoming details show unknown instead of January 1, 1970."
     },

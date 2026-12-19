@@ -99,7 +99,12 @@ button:active{border-style:inset}
 .pen-toggle svg{width:16px;height:16px;fill:currentColor}
 .connection,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .connection input{grid-column:1/-1;grid-row:1;font:12px monospace;border:0;padding:5px}
-.zoom,.recordings,.details{flex-wrap:nowrap}
+.zoom>.bar{flex:1 0 150px;flex-wrap:nowrap}
+.zoom .ages{flex-basis:168px;gap:2px}
+.panel .ages button.nd-push{padding-inline:2px}
+.ages button:last-child{flex:1.55}
+.panel .zoom .ages button.nd-push[aria-pressed=true]{box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
+.recordings,.details{flex-wrap:nowrap}
 .recordings button,.details button{flex:none}
 .actions [aria-haspopup] span{display:inline-block;width:14px;height:14px;margin-right:5px;border:2px inset #eee;vertical-align:middle}
 main,section{display:flex;flex-direction:column;gap:5px}
@@ -383,14 +388,34 @@ function openEditor(env,templates,installer,library,snapshot){
  const reset=button(actions,'Reset View',()=>{setZoom(1);input.reset();});
  const zoomBar=bar(scene);
  zoomBar.classList.add('zoom');
- element(zoomBar,'span','Zoom');
- const smaller=button(zoomBar,'−',()=>setZoom(pen.zoom-1));
- const actual=button(zoomBar,'100%',()=>setZoom(1));
- const larger=button(zoomBar,'+',()=>setZoom(pen.zoom+1));
+ const zoom=bar(zoomBar);
+ element(zoom,'span','Zoom');
+ const smaller=button(zoom,'−',()=>setZoom(pen.zoom-1));
+ const actual=button(zoom,'100%',()=>setZoom(1));
+ const larger=button(zoom,'+',()=>setZoom(pen.zoom+1));
  smaller.setAttribute('aria-label','Zoom out');
  actual.setAttribute('aria-label','Actual size');
  larger.setAttribute('aria-label','Zoom in');
+ const ages=bar(zoomBar);
+ ages.classList.add('ages');
+ ages.setAttribute('role','group');
+ ages.setAttribute('aria-label','Preview age');
+ const selectedDraft=()=>workspace.list().find(item=>item.assetId===list.value);
+ const stageButtons=[['juvenile','Child'],['adult','Adult'],['saved','Saved Age']].map(([stage,label])=>{
+  const control=button(ages,label,async()=>{
+   input.cancel();
+   selection++;
+   await workspace.place({assetId:list.value,stage},undefined,'pen_stage');
+  });
+  control.title='Show this age in Rotate View. This ends a live trial and leaves the draft unchanged.';
+  return {stage,control};
+ });
  function showZoom(){
+  const selected=selectedDraft(),pet=selected?.kind==='pet';
+  for(const {stage,control} of stageButtons){
+   control.disabled=!pet;
+   control.setAttribute('aria-pressed',String(pet&&!view.hidden&&(selected.position?.stage??'saved')===stage));
+  }
   const enabled=!view.hidden&&pen.native;
   actual.textContent=(enabled?pen.zoom:1)*100+'%';
   actual.disabled=!enabled;
@@ -621,12 +646,12 @@ function openEditor(env,templates,installer,library,snapshot){
   report('Exports use '+targetNames[target.value]+'. Install adds a copy to Reframed.');
  };
  const input=penInput(canvas,{
-  selected:()=>workspace.list().find(item=>item.assetId===list.value),
+  selected:selectedDraft,
   place:workspace.place,fail
  });
  const server=editorConnection({tools:workspace.tools,invoke:async(...args)=>{
   if(closing)throw Error('The editor is closing.');
-  if(['pen_place','pen_play','pen_end','pen_run','pen_clear'].includes(args[0]))input.cancel();
+  if(['pen_place','pen_play','pen_stage','pen_end','pen_run','pen_clear'].includes(args[0]))input.cancel();
   if(args[0]==='pen_run'&&workspace.list().some(item=>(item.kind==='pet'||item.liveTrial)&&item.assetId===args[1]?.assetId)){
    list.select(args[1].assetId);
    select();

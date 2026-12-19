@@ -330,8 +330,13 @@ async def check_pet_scale_and_playback(call, asset_id, clip):
     last = await position(picture=(640, 400), label='pet-play-end')
     assert not last['playing'] and first['frame'] < last['frame'] == clip['frames'] - 1
 
-    replay = await call('pen_play', assetId=scaled['assetId'], animation=clip['animation'], speed=.5)
+    held = await call('pen_stage', assetId=scaled['assetId'], stage='juvenile')
+    assert held['frame'] == last['frame'] and not held['playing'] and held['animation'] == last['animation']
+    replay = await call('pen_play', assetId=scaled['assetId'], animation=clip['animation'], speed=.5, yaw=35)
     assert replay['playing'] and replay['loop'] and replay['speed'] == .5
+    switched = await call('pen_stage', assetId=scaled['assetId'], stage='adult')
+    assert switched['playing'] and switched['loop'] and switched['speed'] == .5
+    assert switched['yaw'] == 35 and switched['animation'] == clip['animation']
     await call('pen_end')
     stopped = await position()
     assert not stopped['playing'] and 0 <= stopped['frame'] < clip['frames']
@@ -581,6 +586,38 @@ async def check(page, origin, bundle_path, out):
     native = await subject()
     assert await draft_layout() == empty_layout
     assert 50 < max(native[:2]) < 200
+    child = dialog.get_by_role('button', name='Child', exact=True)
+    adult = dialog.get_by_role('button', name='Adult', exact=True)
+    saved = dialog.get_by_role('button', name='Saved Age', exact=True)
+
+    async def active_stage(button):
+        async with asyncio.timeout(20):
+            while await button.get_attribute('aria-pressed') != 'true':
+                await asyncio.sleep(.1)
+        assert await draft_layout() == empty_layout
+
+    await active_stage(saved)
+    await child.click()
+    await active_stage(child)
+    young = await subject()
+    assert (await call('pen_view'))[0]['position']['stage'] == 'juvenile'
+    if out:
+        await page.screenshot(path=out / 'stage-child.png')
+    await adult.click()
+    await active_stage(adult)
+    grown = await subject()
+    assert young != grown
+    if out:
+        await page.screenshot(path=out / 'stage-adult.png')
+    await saved.click()
+    await active_stage(saved)
+    assert await subject() == native
+    for stage, button, expected in [('juvenile', child, young), ('adult', adult, grown), ('saved', saved, native)]:
+        result = await call('pen_stage', assetId=draft, stage=stage, picture=(640, 400), label='stage-' + stage + '-mcp')
+        assert result['stage'] == stage and result['assetId'] == draft
+        await active_stage(button)
+        assert await subject() == expected
+    assert (await call('pet_inspect', assetId=draft, limit=1))['age'] == 30
     if out:
         await page.screenshot(path=out / 'preview.png')
     await page.set_viewport_size({'width': 1620, 'height': 994})
