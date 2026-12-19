@@ -381,7 +381,8 @@ function spriteComforts(sprite, fullness, percent, milk = false) {
 
 export function searchEventGoals(event, sprite, rect, shell, crying = false, poop = false, cry = null,
                                  ok = () => true, {playing = false, energy = 100, fullness = 50, cryConcept = -1,
-                                                   favoriteFood = -1, favoriteFoods = [], percent = () => 0} = {}) {
+                                                   favoriteFood = -1, favoriteFoods = [], favoriteToys = [],
+                                                   percent = () => 0} = {}) {
   // The search of context 0 that BabySprite::HandleEvents makes for each event a sprite sends to the baby
   // (SearchAndAddGoal(0, event, sprite, second sprite), slot +0x3c of the goal manager, VA 0x531036-0x531062,
   // babyz/autonomous-play.md#reacting-to-music). The page sends the events of the Record Player, 17 as its song starts
@@ -401,7 +402,10 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // FilterCryingForIt (VA 0x551748) asks IsThisSpriteComforting afresh for each goal. Only the
   // Milk Bottle has Edible 1 (module VA 0x100011db) and also passes a cry for its concept (0x5518fa).
   const milk = event === 20 && Boolean(sprite.dataset?.nippleBall);
-  const passesComfort = () => !crying || spriteComforts(sprite, fullness, percent, milk) ||
+  // IsThisSpriteAFavorite (0x59088c-0x5909cf) accepts a saved toy or food by its word concept.
+  // A favorite still draws for comfort and hunger. The Record Player shares concept 104 with the records.
+  const concept = sprite.concept ?? (sprite.type === 47 ? 104 : toyConcept(sprite.toy ?? sprite));
+  const passesComfort = () => !crying || spriteComforts(sprite, fullness, percent, milk) || favoriteToys.includes(concept) ||
     (milk && (favoriteFood === BOTTLE_CONCEPT || favoriteFoods.includes(BOTTLE_CONCEPT) || cryConcept === BOTTLE_CONCEPT));
   const inset = rect[0] >= shell[0] + 100 && rect[2] <= shell[2] - 100 && rect[3] <= shell[3] - 100;
   const found = [];
@@ -1704,6 +1708,11 @@ const SPOONFUL_FLAVOR = 13;
 // and the bottle module's slot +0x240 is AlpoSprite::GetWordConceptIndex (VA 0x40f570), which returns that field
 // (babyz/feeding.md#the-bottle-and-the-cry).
 const BOTTLE_CONCEPT = 108;
+// The word concepts of movable toys, field +0x3e08. Sprite_Ball (0x691c6f) and the picture book base
+// (0x6a43c5) supply a shared concept. The other toys set theirs in the modules (babyz/autonomous-play.md).
+const TOY_CONCEPT = {"star-ball": 88, "duo-ball": 88, "beach-ball": 88, rattle: 90, ducky: 95, block: 96,
+                     "floor-piano": 97, drum: 98, firetruck: 99, "toy-car": 105, "dogz-plush": 106, "catz-plush": 107};
+const toyConcept = toy => toy.dataset?.pictureBook !== undefined ? 103 : TOY_CONCEPT[toy.dataset?.toyKind];
 // The jars, bowls and treats set field +0x3e08 in their toy modules. SetFood copies a container's
 // concept to the spoon (0x63cad9, 0x63e251-0x63e25d). It is separate from the swallowed flavor.
 const HAND_FOOD_CONCEPT = {cracker: 109, cookie: 110, "banana-food-jar": 111, "peas-food-jar": 112,
@@ -3050,6 +3059,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const stored = doc.getElementById("babyz-storage")?.dataset;
   const dislikedFoods = stored?.dislikedFoods?.split(",").map(Number) ?? [];
   const favoriteFoods = stored?.favoriteFoods?.split(",").map(Number) ?? [];
+  const favoriteToys = stored?.favoriteToys?.split(",").map(Number) ?? [];
   const careLine = doc.getElementById("baby-care"), energyLine = doc.getElementById("baby-energy");
   const food = careLine?.dataset ?? stored, rest = energyLine?.dataset ?? stored;
   const fullness = () => Number(food?.fullness ?? 50);
@@ -5190,14 +5200,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 0x6a94e7), which on the page shows a frame of its Used or Bloom groups (web/babyz/intercom.mjs bloomGroup). The
     // list holds a toy wherever it lies in the room, on furniture above the horizon as well: state 33 then goes to the
     // point below it (walkTarget). The page leaves out the test of the sprites the baby knows
-    // (RemoveSpritesWeDontKnowAbout, slot +0x974) and the favourite sprite that GenericFindToyMatch returns before it
-    // lists the toys (GetAFavoriteSprite, slot +0x9c8), as it has no personality. The filter's tests of the baby's
+    // (RemoveSpritesWeDontKnowAbout, slot +0x974) and the association a personality can add to the favorites
+    // (GetFavoriteAssociation, slot +0x774), as it has no personality. The filter's tests of the baby's
     // feelings about the toy pass for such a baby (IFeelOKAbout, IFeelFinickyAbout).
     if (!walksLive || seat?.state !== "floor" || voice?.cry || !okToDoStuff()) return null;
     percentChance(50);
     // A toy takes part while the page can measure it.
     const toys = shownToys().filter(toy => scene.dataset?.heldToy !== toy.id && !rootedToy(toy) && measurable(toy));
     if (!toys.length) return null;
+    // GetAFavoriteConcept(1, 1) takes a draw among the matching toys, one entry per toy (0x59005f-0x590185).
+    // GetAFavoriteSprite then draws among all copies with that concept (0x590566-0x590647). A 25 percent
+    // draw sends GenericFindToyMatch on to the ordinary search (0x5945ea-0x594601).
+    if (favoriteToys.length) {
+      const favorites = toys.filter(toy => favoriteToys.includes(toyConcept(toy)));
+      if (favorites.length) {
+        const concept = toyConcept(favorites[rand2(0, favorites.length - 1, random)]);
+        const copies = favorites.filter(toy => toyConcept(toy) === concept);
+        const favorite = copies[rand2(0, copies.length - 1, random)];
+        if (!percentChance(25)) return favorite;
+      }
+    }
     percentChance(50);
     return toys[(random() >> 2) % toys.length];
   }
@@ -6473,7 +6495,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return searchEventGoals(event, sprite, drawRect(), shellRect(), Boolean(voice?.cry), poopDue(),
                             cries ? () => cryFilter(0) : null, okToDoStuff,
                             {playing: goals.active().id === 22, energy: energy(), fullness: fullness(),
-                             cryConcept: voice?.cry?.concept, favoriteFood: baby.favoriteFood, favoriteFoods,
+                             cryConcept: voice?.cry?.concept, favoriteFood: baby.favoriteFood, favoriteFoods, favoriteToys,
                              percent: () => (random() >> 2) % 100});
   }
   function cryFilter(context) {

@@ -312,6 +312,49 @@ class InstalledEventSearchTests(unittest.TestCase):
                     found.append(int(index, 0))
             self.assertEqual(found, expected, name)
 
+    def test_favorites_in_the_room_can_precede_the_ordinary_play_toy_search(self):
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x9f0, 0x9e0, 0x9c8, 0x9c4, 0x460)],
+                         [0x5952d4, 0x59454b, 0x5903f9, 0x58fc91, 0x5d6528])
+        # PetzInfo::StreamOut writes the single concept before the counted list. IsThisSpriteAFavorite
+        # accepts either when the baby asks whether the sprite comforts it.
+        self.same([(0x601509, "add", "eax, 0x95488"), (0x601583, "mov", "ecx, dword ptr [eax + 0x954a4]"),
+                   (0x6015c0, "mov", "ecx, dword ptr [eax + 0x954a0]"),
+                   (0x5908b2, "cmp", "dword ptr [ecx + 0x95488], eax"),
+                   (0x590952, "mov", "esi, dword ptr [edx + 0x954a0]"),
+                   (0x590969, "cmp", "dword ptr [esi + ecx*4], eax")])
+        # FindPlayToy enables favorites. GenericFindToyMatch skips its ordinary search if the selected
+        # favorite is outside a container and its 25 percent draw fails.
+        self.same([(0x595508, "push", "1"), (0x59551c, "call", "dword ptr [edx + 0x9e0]"),
+                   (0x5945b6, "push", "1"), (0x5945c0, "call", "dword ptr [edx + 0x9c8]"),
+                   (0x5945db, "call", "dword ptr [edx + 0x460]"), (0x5945e8, "jne", "0x594607"),
+                   (0x5945ea, "push", "0x19"), (0x5945f4, "call", "dword ptr [edx + 0x394]"),
+                   (0x594601, "je", "0x5947e2")])
+        # GetAFavoriteConcept marks a toy once on its first matching concept. GetAFavoriteSprite
+        # makes a second draw among copies sharing the chosen concept.
+        self.same([(0x59041d, "push", "1"), (0x590431, "call", "dword ptr [edx + 0x9c4]"),
+                   (0x58fd11, "add", "eax, 0x954a0"), (0x58fd31, "cmp", "dword ptr [eax + 0x95488], -1"),
+                   (0x58fd5a, "mov", "edx, dword ptr [ecx + 0x95488]"),
+                   (0x58ff43, "call", "dword ptr [edx + 0x488]"), (0x59005f, "call", "dword ptr [edx + 0x240]"),
+                   (0x5900ad, "cmp", "eax, dword ptr [edx + ecx*4]"), (0x5900cb, "mov", "byte ptr [ebp - 0x48], 1"),
+                   (0x590185, "call", "0x4f9165"), (0x59049b, "call", "dword ptr [edx + 0x488]"),
+                   (0x590566, "call", "dword ptr [edx + 0x240]"), (0x590578, "cmp", "eax, dword ptr [ebp - 0x24]"),
+                   (0x590647, "call", "0x4f9165")])
+
+    def test_favorite_toys_use_the_word_concept_in_each_module(self):
+        # Sprite_Ball and Sprite_Picture_Book_Base in the executable supply their shared concepts.
+        self.same([(0x691c6f, "mov", "dword ptr [eax + 0x3e08], 0x58"),
+                   (0x6a43c5, "mov", "dword ptr [ecx + 0x3e08], 0x67")])
+        for name, offset, concept in (
+            ("Rattle", 0x126e, 90), ("Rubber Ducky", 0x125b, 95), ("Block", 0x1215, 96),
+            ("Floor Piano", 0x120f, 97), ("Drum", 0x1211, 98), ("Firetruck", 0x11e0, 99),
+            ("Record Player", 0x15bf, 104), ("Red Toy Car", 0x1288, 105),
+            ("Dogz Plush", 0x1239, 106), ("Catz Plush", 0x1239, 107),
+        ):
+            with self.subTest(toy=name):
+                toy = PeFile(Path(GAME_DIR) / "Resource/Toyz" / (name + ".toy"))
+                self.same([(MODULE_BASE + offset, "mov", f"dword ptr [esi + 0x3e08], {concept:#x}")],
+                          toy, MODULE_BASE)
+
     def test_the_comfort_test_for_a_crying_baby(self):
         # FilterCryingForIt asks a crying baby's IsThisSpriteComforting, which draws percentChance of the sprite's
         # Comforting, adjective 29, and for a baby whose fullness, GetBabyBiorhythm2(1), lies below 30

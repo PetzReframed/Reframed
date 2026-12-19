@@ -1153,11 +1153,11 @@ class NurseryInventoryTests(unittest.TestCase):
         prefix = b"pfmagic1\0POD data pfmagic1\0" + cache * 2 + bytes(4 + 21 * 196 + 8)
         prefix += struct.pack("<4iiBi", 1, 7, 0, 4, 850, 1, 96) + struct.pack("<5I", 1, 3, 2, 4, 5)
         # Two favorite toys, three favorite foods and a disliked toy precede the food dislikes.
-        lists = struct.pack("<9I", 2, 6, 7, 3, 111, 108, 111, 1, 88)
+        lists = struct.pack("<9I", 2, 107, 97, 3, 111, 108, 111, 1, 88)
         dislikes = struct.pack("<3I", 2, 112, 109)
 
-        def panel(favorite=-1, tail=lists + dislikes, initial=7):
-            fields = struct.pack("<iB7i", 12, 0, initial, 90, 100, favorite, 8, 3, 4)
+        def panel(favorite=-1, tail=lists + dislikes, initial=7, toy=90):
+            fields = struct.pack("<iB7i", 12, 0, initial, toy, 100, favorite, 8, 3, 4)
             body = prefix + fields + tail
             header = bytearray(0x435)
             struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
@@ -1173,11 +1173,16 @@ class NurseryInventoryTests(unittest.TestCase):
             self.assertIn(f'data-favorite-food="{current}"', panel(current))
             self.assertIn('data-favorite-foods="111,108,111"', panel(current))
             self.assertIn('data-disliked-foods="109,112"', panel(current))
+        self.assertIn('data-favorite-toys="107,97,90"', panel())
+        self.assertIn('data-favorite-toys="107,97"', panel(toy=-1))
+        self.assertIn('data-favorite-toys="88"', panel(tail=bytes(16), toy=88))
+        self.assertNotIn("data-favorite-toys", panel(tail=bytes(16), toy=108))
         self.assertNotIn("data-disliked-foods", panel(tail=lists + bytes(4)))
         self.assertNotIn("data-favorite-foods", panel(tail=bytes(16)))
         for data in (panel(0), panel(111, lists + dislikes[:-1]), panel(tail=lists[:20]),
                      panel(111, lists + struct.pack("<I", 0xffffffff)), panel(111, lists[:-1])):
             self.assertNotIn("data-favorite-food", data)
+            self.assertNotIn("data-favorite-toys", data)
             self.assertNotIn("data-disliked-foods", data)
             self.assertIn('data-development="1,7,0,4"', data)
 

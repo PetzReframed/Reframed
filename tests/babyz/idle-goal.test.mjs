@@ -893,6 +893,29 @@ test("the goal that plays with a toy joins the draw with the toy its filter find
   assert.equal(searchGoals([200, 200, 300, 300], shell, false, false, null, () => null).length, 3);
 });
 
+test("the baby picks up its favorite toy unless the ordinary search wins", () => {
+  function pick(favoriteToys, draws) {
+    const toys = ["rattle", "duo-ball", "star-ball"].map(kind => {
+      const toy = movableToy(500, 690);
+      toy.id = toy.dataset.toyKind = kind;
+      return toy;
+    });
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, entry: "24,24", toys,
+                           stored: {favoriteToys}, words: [0, ...draws, ...PLAY_WORDS.slice(3), ...Array(20).fill(0)]});
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.updates(5);
+    return baby.sent("toy-baby-hold");
+  }
+  // The favorite concept is drawn in room order, one entry per matching toy. Word 8 picks the last
+  // ball, then word 0 the first copy of that concept. A 25 percent draw keeps the favorite.
+  assert.deepEqual(pick("88,90", [8, 0, 100]), [{toy: "duo-ball"}]);
+  assert.deepEqual(pick("88", [0, 4, 100]), [{toy: "star-ball"}]);
+  // A draw of 24 falls through to the ordinary shelf and toy draws, as does a room with no favorite.
+  assert.deepEqual(pick("88", [0, 4, 96, 0, 0]), [{toy: "rattle"}]);
+  assert.deepEqual(pick("107", [0, 0]), [{toy: "rattle"}]);
+});
+
 test("a baby next to the toy it wants ends its walk at once, and the page ends the goal there", () => {
   // The baby's chest lies 40 pixels above the toy's draw point, within the reach of 100 halved at turn 0, the toy lies
   // straight below it, and the baby's draw point lies in screen area 1: state 33 ends the step without a frame. Step

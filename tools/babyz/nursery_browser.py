@@ -99,11 +99,14 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         initial_fatness = info.initial_fatness if info else None
         if info is not None:
             development = f' data-development="{",".join(map(str, info.stages))}"'
-            if info.food is not None:
-                disliked_foods = info.food.dislikes
-                development += f' data-favorite-food="{info.food.current}"'
-                if info.food.favorites:
-                    development += f' data-favorite-foods="{",".join(map(str, info.food.favorites))}"'
+            preferences = info.preferences
+            if preferences is not None:
+                disliked_foods = preferences.disliked_foods
+                development += f' data-favorite-food="{preferences.current_food}"'
+                if preferences.favorite_foods:
+                    development += f' data-favorite-foods="{",".join(map(str, preferences.favorite_foods))}"'
+                if preferences.favorite_toys:
+                    development += f' data-favorite-toys="{",".join(map(str, preferences.favorite_toys))}"'
         accept += ",.baby"
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
@@ -204,47 +207,50 @@ def matching_saved_appearance(body: bytes) -> bytes | None:
     return None
 
 
-class FoodPreferences(NamedTuple):
-    current: int
-    favorites: tuple[int, ...]
-    dislikes: tuple[int, ...]
+class SavedPreferences(NamedTuple):
+    current_food: int
+    favorite_foods: tuple[int, ...]
+    disliked_foods: tuple[int, ...]
+    favorite_toys: tuple[int, ...]
 
 
 class SavedDevelopment(NamedTuple):
     stages: tuple[int, ...]
-    food: FoodPreferences | None
+    preferences: SavedPreferences | None
     initial_fatness: int | None
 
 
-def saved_food_preferences(body: bytes, at: int) -> FoodPreferences | None:
-    """Keep the current favorite separate from the two lists (babyz/feeding.md)."""
-    # The 33 bytes from +0x9547c include the favorite at +0x95490, then four lists end at +0x954c4.
-    foods = range(108, 117)
+def saved_preferences(body: bytes, at: int) -> SavedPreferences | None:
+    """Read favorite toys and foods from the fields and lists after the two spot lists (babyz/feeding.md)."""
+    # The 33 bytes from +0x9547c include the toy at +0x95488 and food at +0x95490, with a time between them.
+    toys, foods = range(88, 108), range(108, 117)
     try:
-        current, = struct.unpack_from("<i", body, at + 17)
-        if current != -1 and current not in foods:
+        toy, _, food = struct.unpack_from("<3i", body, at + 9)
+        if food != -1 and food not in foods:
             return None
         at += 33
         lists = []
-        for _ in range(2):
-            toys, = struct.unpack_from("<I", body, at)
-            at += 4 + toys * 4
+        for _ in range(4):
             count, = struct.unpack_from("<I", body, at)
             at += 4
             if count > (len(body) - at) // 4:
                 return None
-            records = struct.iter_unpack("<i", memoryview(body)[at:at + 4 * count])
-            lists.append(tuple(value for value, in records if value in foods))
+            lists.append(struct.iter_unpack("<i", memoryview(body)[at:at + 4 * count]))
             at += count * 4
     except struct.error:
         return None
-    # GetAFavoriteConcept chooses by index, so repeated entries and their order matter.
-    favorites, dislikes = lists
-    return FoodPreferences(current, favorites, tuple(sorted(set(dislikes))))
+    # GetAFavoriteConcept appends the current toy to the first list. Food can change during play,
+    # so the page appends it to its own list at each draw, retaining repeated entries and their order.
+    liked_toys, liked_foods, _, disliked_foods = lists
+    favorites = tuple(value for value, in liked_toys if value in toys)
+    if toy in toys:
+        favorites += (toy,)
+    return SavedPreferences(food, tuple(value for value, in liked_foods if value in foods),
+                            tuple(sorted({value for value, in disliked_foods if value in foods})), favorites)
 
 
 def saved_development(body: bytes) -> SavedDevelopment | None:
-    """Read the stages, food preferences and initial fatness after the appearance caches and word memory."""
+    """Read stages, preferences and initial fatness after the appearance caches and word memory."""
     appearance = matching_saved_appearance(body)
     if appearance is None:
         return None
@@ -279,7 +285,7 @@ def saved_development(body: bytes) -> SavedDevelopment | None:
         initial, = struct.unpack_from("<i", body, at + 5)
     except struct.error:
         return SavedDevelopment(stages, None, None)
-    return SavedDevelopment(stages, saved_food_preferences(body, at), initial if 0 <= initial <= 100 else None)
+    return SavedDevelopment(stages, saved_preferences(body, at), initial if 0 <= initial <= 100 else None)
 
 
 def filmstrip_group(frames: list[dict], start: int) -> list[dict]:

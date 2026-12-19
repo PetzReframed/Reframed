@@ -1511,6 +1511,25 @@ test("a hungry crying baby can take comfort from an instrument, the Record Playe
   assert.deepEqual(choices(20, dropper, 9, [0, 10, 0, 10, 0, 10, 0, 10]), []);
 });
 
+test("a favorite toy comforts a crying baby even when all four comfort draws miss", () => {
+  const shell = [0, 0, 1024, 768], inside = [200, 200, 300, 300];
+  function choices(sprite, concept) {
+    let draws = 0;
+    const found = searchEventGoals(13, sprite, inside, shell, true, false, null, () => true,
+      {favoriteToys: [concept], percent: () => { draws++; return 99; }});
+    assert.equal(draws, 4);
+    return found.map(goal => goal.name);
+  }
+  for (const [type, toyKind, concept] of [[23, "dogz-plush", 106], [13, "catz-plush", 107],
+                                         [37, "floor-piano", 97], [25, "drum", 98]]) {
+    const instrument = type === 37 || type === 25;
+    const sprite = {type, kind: 6, noisy: instrument ? 100 : 0, toy: {dataset: {toyKind}}};
+    assert.deepEqual(choices(sprite, concept), [instrument ? "playMusic" : "playWithSprite"]);
+    assert.deepEqual(choices(sprite, 88), []);
+  }
+  assert.deepEqual(choices({type: 47}, 104), ["playWithSprite", "reactToMusic"]);
+});
+
 test("the Milk Bottle can comfort a crying baby through hunger or a cry for milk", () => {
   const bottle = {dataset: {suckle: "", nippleBall: "0,-24"}};
   function search(fullness, cryConcept, draws, ok = () => true, favoriteFood = -1, favoriteFoods = []) {
