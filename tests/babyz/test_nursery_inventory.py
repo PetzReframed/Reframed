@@ -1148,6 +1148,33 @@ class NurseryInventoryTests(unittest.TestCase):
                      prefix + names + struct.pack("<4I", 1, 0, 0, 0xffffffff) + stages):
             self.assertIsNone(saved_development(data))
 
+    def test_saved_illness_and_spots_follow_the_two_counted_vectors(self):
+        cache = b"[Texture List]\n[Ballz Info]\n" + bytes.fromhex("00 aa cc bb 03")
+        prefix = b"pfmagic1\0POD data pfmagic1\0" + cache * 2 + bytes(4 + 21 * 196 + 8)
+        prefix += struct.pack("<4iiBi", 1, 7, 0, 4, 850, 1, 96)
+
+        def body(sizes=(12,) + (-6,) * 15 + (7,), numbers=range(5, 22), sick=1):
+            lists = b"".join(struct.pack(f"<I{len(values)}i", len(values), *values) for values in (sizes, numbers))
+            return prefix + lists + struct.pack("<iBi", 12, sick, 17)
+
+        data = body()
+        header = bytearray(0x435)
+        struct.pack_into("<H", header, 0x31e, sum(data) & 0xffff)
+        save = bytes(header) + data + b"pfmagic2\0" + struct.pack("<I", 1) + b"x"
+        panel = storage_panel("Kitchen", save)
+        self.assertIn('data-initial-sick="1"', panel)
+        self.assertIn('data-initial-spots="10000000000000001"', panel)
+        hidden = saved_development(body((-7,) * 17, range(18), sick=0))
+        self.assertEqual((hidden.sick, hidden.spots, hidden.initial_fatness), (False, "0" * 17, 17))
+        for malformed in (body((), ()), body((-6,) * 16), body((0,) * 17), body(numbers=range(16)),
+                          body(numbers=range(17, 0, -1))):
+            info = saved_development(malformed)
+            self.assertEqual((info.sick, info.spots, info.initial_fatness), (True, None, 17))
+        for malformed in (body(sick=2), data[:-1], prefix + struct.pack("<I", 0xffffffff)):
+            info = saved_development(malformed)
+            self.assertIsNone(info.sick)
+            self.assertEqual(info.stages, (1, 7, 0, 4))
+
     def test_saved_food_preferences_keep_current_favorite_separate_from_lists(self):
         cache = b"[Texture List]\n[Ballz Info]\n" + bytes.fromhex("00 aa cc bb 03")
         prefix = b"pfmagic1\0POD data pfmagic1\0" + cache * 2 + bytes(4 + 21 * 196 + 8)

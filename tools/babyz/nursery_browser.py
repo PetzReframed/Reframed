@@ -99,6 +99,10 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         initial_fatness = info.initial_fatness if info else None
         if info is not None:
             development = f' data-development="{",".join(map(str, info.stages))}"'
+            if info.sick is not None:
+                development += f' data-initial-sick="{int(info.sick)}"'
+                if info.spots is not None:
+                    development += f' data-initial-spots="{info.spots}"'
             preferences = info.preferences
             if preferences is not None:
                 disliked_foods = preferences.disliked_foods
@@ -225,6 +229,8 @@ class SavedDevelopment(NamedTuple):
     stages: tuple[int, ...]
     preferences: SavedPreferences | None
     initial_fatness: int | None
+    sick: bool | None = None
+    spots: str | None = None
 
 
 def saved_preferences(body: bytes, at: int) -> SavedPreferences | None:
@@ -255,7 +261,7 @@ def saved_preferences(body: bytes, at: int) -> SavedPreferences | None:
 
 
 def saved_development(body: bytes) -> SavedDevelopment | None:
-    """Read stages, preferences and initial fatness after the appearance caches and word memory."""
+    """Read stages, illness, preferences and initial fatness after the appearance caches and word memory."""
     appearance = matching_saved_appearance(body)
     if appearance is None:
         return None
@@ -284,13 +290,23 @@ def saved_development(body: bytes) -> SavedDevelopment | None:
     # the load count and the illness byte, then the initial fatness at +0x95484 (0x6013d8-0x6014fe).
     at += 16 + 9
     try:
-        for _ in range(2):
-            count, = struct.unpack_from("<I", body, at)
-            at += 4 + count * 4
-        initial, = struct.unpack_from("<i", body, at + 5)
+        size_count, = struct.unpack_from("<I", body, at)
+        sizes_at = at + 4
+        paint_count, = struct.unpack_from("<I", body, sizes_at + size_count * 4)
+        numbers_at = sizes_at + size_count * 4 + 4
+        at = numbers_at + paint_count * 4
+        sick, initial = struct.unpack_from("<Bi", body, at + 4)
     except struct.error:
         return SavedDevelopment(stages, None, None)
-    return SavedDevelopment(stages, saved_preferences(body, at), initial if 0 <= initial <= 100 else None)
+    # The paint indices follow model order (0x597e39). Positive sizes mark visible spots (0x598058).
+    spots = None
+    if size_count == 17 and paint_count >= 17:
+        sizes = struct.unpack_from("<17i", body, sizes_at)
+        numbers = struct.unpack_from("<17i", body, numbers_at)
+        if all(sizes) and numbers[0] >= 0 and all(a < b for a, b in zip(numbers, numbers[1:])):
+            spots = "".join("1" if size > 0 else "0" for size in sizes)
+    return SavedDevelopment(stages, saved_preferences(body, at), initial if 0 <= initial <= 100 else None,
+                            bool(sick) if sick in (0, 1) else None, spots)
 
 
 def filmstrip_group(frames: list[dict], start: int) -> list[dict]:

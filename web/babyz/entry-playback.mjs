@@ -3216,6 +3216,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     baby.illness.spots = spots;
     return true;
   }
+  function spotsAfterTakeOff() {
+    // CreateClothingTakenOffBaby reads value 6 again after handing over a garment or tossing it out of the
+    // tub (0x598ae1-0x598b11). Reapply that level without advancing the illness clock.
+    if (rest?.brain6 === undefined) return;
+    const before = baby.illness.spots;
+    if (poxLevel(brain(6)) && before !== baby.illness.spots) onFeeding?.("illness", {...baby.illness});
+  }
   function handleSickness() {
     // HandleSickness (slot +0x9dc, VA 0x55ae2a), which the biorhythms' block calls first (0x55a5c0). The illness,
     // value 5, counts up by 1 to 100 while the baby has caught it and down by 1 to 0 once it has not
@@ -4910,6 +4917,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const [dx, dy] = projectPoint(direction, rand2(25, 50, random));
       const toy = (kind === 1 && dirty ? "dirty-" : "") + name.toLowerCase().replaceAll(" ", "-");
       onFeeding?.("garment-toss", {scene, toy, point: [x, y + 30], dx, dy});
+      spotsAfterTakeOff();
       const next = Math.abs(direction) + rand2(5, 15, random);
       direction = direction > 0 ? -next : next;
     }
@@ -7447,6 +7455,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           (baby.diaper?.status ?? Number(doc.getElementById("held-audio")?.dataset.diaperStatus)) === 1;
         onFeeding?.("closet-take", {toy: (dirty ? "dirty-" : "") + taken.toLowerCase().replaceAll(" ", "-"),
                                     pointer: event});
+        spotsAfterTakeOff();
         return;
       }
     }

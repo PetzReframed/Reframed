@@ -530,6 +530,38 @@ test("a load after three hours away ends the illness, mostly, and moves the chic
                    [undefined, 1, undefined, 50, 50, 51, undefined, 100, 76, 100, 100]);
 });
 
+test("an original illness and its visible spots load until a newer browser record replaces both", async () => {
+  const save = authoredBaby(), id = await sha256(save), storage = memoryStorage();
+  const spots = "10000000000000001";
+  const open = (store, initialSpots = spots) => {
+    const page = roomPage("Nursery", save, id);
+    Object.assign(page.nodes["babyz-storage"].dataset, {initialSick: "1", initialSpots});
+    page.nodes["baby-energy"] = {dataset: {}};
+    return bound(page, store);
+  };
+  const first = open(storage);
+  for (const page of [first, open(null)]) {
+    const values = page.nodes["baby-energy"].dataset;
+    assert.deepEqual([values.sick, values.spots], ["1", spots]);
+  }
+  assert.equal(open(null, "101").nodes["baby-energy"].dataset.spots, undefined);
+  first.illness({sick: false, spots: null});
+  const next = open(storage).nodes["baby-energy"].dataset;
+  assert.deepEqual([next.sick, next.spots], ["0", undefined]);
+});
+
+test("a long absence uses the original illness byte and counts even a fully hidden set of spots", async () => {
+  const save = authoredBaby({brains: [99, 47, 50, 3, 4, 18, 0, 7, 12], saved: 1_000_000_000 - 180 * 60 - 1});
+  const id = await sha256(save), storage = memoryStorage(), page = roomPage("Kitchen", save, id);
+  const spots = "0".repeat(17), words = [0, 0];
+  Object.assign(page.nodes["babyz-storage"].dataset, {initialSick: "1", initialSpots: spots});
+  // The first draw clears the flag while the illness remains. The second starts chicken pox at level 1.
+  bound(page, storage, {random: draws(words)});
+  assert.deepEqual(words, []);
+  assert.deepEqual(readCareFields(readKeptBaby(storage, id).save).brains, [100, 50, 50, 3, 0, 18, 1, 7, 12]);
+  assert.deepEqual(JSON.parse(storage.getItem(babyzIllnessKey(id))), {sick: false, spots});
+});
+
 test("the page keeps what a load after three hours away does to the illness", async () => {
   const save = authoredBaby({brains: [99, 47, 50, 3, 4, 0, 0, 7, 12], saved: 1_000_000_000 - 180 * 60 - 1});
   const id = await sha256(save), storage = memoryStorage([[babyzDiaperKey(id), "1"]]);

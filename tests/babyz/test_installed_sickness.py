@@ -132,6 +132,22 @@ class InstalledSicknessTests(unittest.TestCase):
         self.assertEqual(self.read(IMAGE_BASE + name + 2, 7), b"calloc\0")
         self.assertEqual(sorted(self.naming(0x46f0) | self.naming(0x46f4) | self.naming(0x46f8)), NEGLECT)
 
+    def test_the_save_keeps_signed_spot_sizes_paint_indices_and_the_illness_byte(self):
+        self.same([
+            # PetzInfo::StreamOut writes two counted lists, a four-byte load count, then the illness byte.
+            (0x601419, "mov", "edx, dword ptr [ecx + 0x95468]"), (0x601456, "mov", "edx, dword ptr [ecx + 0x95464]"),
+            (0x601466, "call", "dword ptr [0x6c8308]"), (0x601471, "mov", "eax, dword ptr [edx + 0x95474]"),
+            (0x6014ae, "mov", "eax, dword ptr [edx + 0x95470]"), (0x6014be, "call", "dword ptr [0x6c8308]"),
+            (0x6014c6, "push", "4"), (0x6014cb, "add", "eax, 0x9547c"), (0x6014da, "push", "1"),
+            (0x6014df, "add", "ecx, 0x95480"), (0x6014e9, "call", "dword ptr [0x6c8308]"),
+            (0x6014f4, "add", "edx, 0x95484"),
+            # SetChickenPoxLevel records paint indices in order and counts only positive sizes as visible.
+            (0x597e39, "add", "ecx, 0x95470"), (0x597e3f, "call", "0x5e28f0"),
+            (0x597e4a, "mov", "eax, dword ptr [ebp - 0x38]"), (0x597e4d, "mov", "dword ptr [edx], eax"),
+            (0x598058, "mov", "eax, dword ptr [edx + 0x95464]"), (0x598061, "cmp", "dword ptr [eax + ecx*4], 0"),
+            (0x598065, "jle", "0x598082"), (0x59829e, "mov", "edx, dword ptr [ecx + 0x95470]"),
+            (0x5982d7, "mov", "ecx, dword ptr [eax + 0x95464]"), (0x5982ee, "call", "0x489240")])
+
     def test_set_chicken_pox_level_shows_a_share_of_seventeen_spots(self):
         self.same([
             # trunc(trunc(2 * 3 * near / 4) * 17 / 100) spots show, `near` being the level's distance from 0 or 100.
@@ -154,6 +170,16 @@ class InstalledSicknessTests(unittest.TestCase):
             (0x598061, "cmp", "dword ptr [eax + ecx*4], 0"), (0x5980dc, "call", "dword ptr [edx + 0xa20]"),
             (0x5981be, "call", "dword ptr [eax + 0xa20]"), (0x5982ee, "call", "0x489240"),
             (0x59830b, "mov", "edx, 6"), (0x598335, "call", "dword ptr [eax + 0x10]")])
+
+    def test_a_garment_taken_off_by_hand_or_in_the_tub_reapplies_the_current_level(self):
+        self.same([
+            # RunClicks and the bath both make a sprite of the garment. The tub draws the next direction after it.
+            (0x586f86, "call", "dword ptr [eax + 0xa24]"), (0x5c4317, "call", "dword ptr [edx + 0xa24]"),
+            (0x5c4343, "call", "0x4f9165"),
+            # CreateClothingTakenOffBaby passes the current value of brain 6 to SetChickenPoxLevel.
+            (0x598ae1, "mov", "edx, 6"), (0x598ae6, "imul", "edx, edx, 0x2c"),
+            (0x598aec, "mov", "ecx, dword ptr [eax + 0x9b8]"), (0x598aff, "call", "dword ptr [eax + 0xc]"),
+            (0x598b08, "push", "ecx"), (0x598b11, "call", "dword ptr [eax + 0xa1c]")])
 
     def test_the_baby_applies_its_level_as_it_starts_and_counts_its_loads(self):
         self.same([

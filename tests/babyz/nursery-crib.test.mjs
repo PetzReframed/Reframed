@@ -183,7 +183,7 @@ const TUB_RECT = "381,545,619,655", DRIP = 3;
 // out of the tub blow.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
-                  bubbles} = {}) {
+                  bubbles, brain6} = {}) {
   const handlers = {}, listeners = {}, children = [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
@@ -226,6 +226,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   // The page that binds the entry makes the baby's state itself, so it draws no eyes and its baby never glances.
   const nodes = {"baby-touch": {}, ...(entry ? {} : {"baby-eyes": {}}),
                  "baby-energy": {dataset: {energy: String(energy), brain3: String(brain3)}, textContent: ""}};
+  if (brain6 !== undefined) nodes["baby-energy"].dataset.brain6 = String(brain6);
   for (const id of ["entry-reference-0", "held-reference-0", "held-repickup-0", "held-still-0", "held-moving-0",
                     "planner-0"]) nodes[id] = frame({});
   const groups = {...GROUPS, ...(table ? TABLE_GROUPS : {}), ...(cry ? TABLE_CRY_GROUPS : {}),
@@ -293,6 +294,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
       if (suit) answer.done = clothes.suit();
       Object.assign(event.detail, answer, {kind: CLOTHES[put ?? answer.taken]?.kind, state: clothes.state(),
                                            balls: clothes.balls(), diapered: clothes.diapered(),
+                                           kinds: clothes.state().worn.map(name => CLOTHES[name].kind),
                                            suited: clothes.suited()});
       return true;
     }
@@ -1230,6 +1232,17 @@ const CLOTHES = {"White Diaper": {kind: 1, balls: [[70]]}, "Other Diaper": {kind
                  "Left Bubble Hip Pants": {kind: 18, balls: []}, "Bubble Pants Center": {kind: 19, balls: []},
                  "Right Bubble Hip Pants": {kind: 20, balls: []}};
 
+test("taking off the shirt sets up the spots at the saved level without advancing the illness", () => {
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper", "Plaid Shirt"]});
+  const baby = nursery({words: [0, 4], table: true, clothes, brain6: 8});
+  assert.deepEqual(baby.kinds("illness"), [{sick: false, spots: null}]);
+  // The shirt kept the spots from being set up. At level 8 two spots show, drawn from 17 then 16 places.
+  baby.press(500, 286);
+  assert.deepEqual(clothes.state().worn, ["White Diaper"]);
+  assert.deepEqual(baby.kinds("illness").at(-1), {sick: false, spots: "101" + "0".repeat(14)});
+  assert.deepEqual([baby.line.dataset.brain6, baby.kinds("care-fields"), baby.words], ["8", [], []]);
+});
+
 test("in the Clothes Closet a garment goes on where it is let go over the baby, and a press takes it off", () => {
   const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
   const baby = nursery({words: [80, 0, 0, 320, ...DROP, 0, 0], table: true, clothes});
@@ -1388,6 +1401,17 @@ test("a drip that falls as the hand lifts the baby out of the tub ends at the li
   baby.press(500, 605);
   assert.equal(baby.href(), "held-repickup-0");
   assert.deepEqual([baby.drip(), baby.words], [[], []]);
+});
+
+test("the tub reapplies the level after the first garment flies out, before drawing the next direction", () => {
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper", "Plaid Shirt"]});
+  // The draw of 8 after the shirt's speed chooses the third spot. The next direction and speed both draw 0.
+  const baby = putInTub(nursery({words: [0, 200, 20, 0, 8, 0, 0, 0], bath: true, clothes, brain6: 4}));
+  baby.ticks(9);
+  assert.deepEqual(baby.kinds("garment-toss").map(({toy, dx, dy}) => [toy, dx, dy]),
+                   [["plaid-shirt", 0, 25], ["dirty-white-diaper", -3, 24]]);
+  assert.deepEqual(baby.kinds("illness"), [{sick: false, spots: null}, {sick: false, spots: "001" + "0".repeat(14)}]);
+  assert.deepEqual([baby.line.dataset.brain6, baby.words], ["4", []]);
 });
 
 test("the hand lifts the baby out of the tub in the bubble suit, which a lift from elsewhere leaves on", () => {

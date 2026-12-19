@@ -209,6 +209,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     } else {
       const supplied = JSON.parse(block.textContent);
       original = decodeBabySave(supplied.save);
+      const {initialSick, initialSpots} = section.dataset;
+      if (initialSick === "0" || initialSick === "1") {
+        illness = {sick: initialSick === "1", spots: SPOTS.test(initialSpots) ? initialSpots : null};
+      }
       baby = {id: supplied.id, save: original};
       recordKey = babyzBabyKey(baby.id);
     }
@@ -236,7 +240,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         } catch {
           // A framed save with a shorter body can still be kept and backed up.
         }
-        illness = readIllness(storage, baby.id);
+        illness = readIllness(storage, baby.id) ?? illness;
         try {
           const savedTime = now();
           // LoadBabyBiorhythms restores energy after more than 180 minutes since SavePetzInfo.
