@@ -276,6 +276,30 @@ for (const moved of [false, true]) {
   });
 }
 
+test("switching chests reassigns stored toys and releases excess toys into the active room", () => {
+  const records = new Map(), key = "babyz:Playroom:toy:playroom-star-ball";
+  const hand = {...HAND, clientX: 178, clientY: 152};
+  const first = travellingBall(records);
+  first.ball.pointerdown(hand);
+  first.ball.pointerup(hand);
+  const moved = travellingBall(records);
+  moved.ball.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail: {scene: moved.family, slot: 3}}));
+  assert.equal(moved.ball.dataset.chestSlot, "3");
+  assert.equal(JSON.parse(records.get(key)).chest, 3);
+  const smaller = travellingBall(records);
+  smaller.ball.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail: {scene: smaller.family, slot: null}}));
+  assert.equal(smaller.ball.dataset.chestSlot, undefined);
+  assert.equal(smaller.view.display, undefined);
+  assert.equal(smaller.view.parentElement, smaller.family);
+  smaller.pagehide();
+  assert.equal(JSON.parse(records.get(key)).destination, "Family Room");
+  assert.equal(JSON.parse(records.get(key)).chest, undefined);
+  const next = travellingBall(records);
+  assert.equal(next.view.parentElement, next.family);
+  assert.equal(next.ball.transform, smaller.ball.transform);
+  assert.deepEqual(next.restores, []);
+});
+
 test("an unknown chest destination keeps the ball in its prepared room", () => {
   const records = new Map([["babyz:Playroom:toy:playroom-star-ball",
     JSON.stringify({rect: [100, 30, 136, 66], elasticity: 92, friction: 33, destination: "Missing room"})]]);

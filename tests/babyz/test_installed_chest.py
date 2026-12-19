@@ -6,7 +6,7 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile
-from tools.babyz.chest import FROG, SLOTS, SOUNDS, STRIP
+from tools.babyz.chest import CHEST_FOLDER, CHESTS, SLOTS
 from tools.babyz.house_browser import HOUSE_BUTTONS
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import filmstrip_group, sound_bank
@@ -22,7 +22,7 @@ class InstalledChestTests(unittest.TestCase):
         import capstone
         cls.game = Path(GAME_DIR)
         cls.exe = PeFile(cls.game / "Babyz.exe")
-        cls.frog = PeFile(cls.game / FROG)
+        cls.frog = PeFile(cls.game / CHEST_FOLDER / "Frog.chest")
         cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
     def same(self, rows, module=None):
@@ -51,6 +51,92 @@ class InstalledChestTests(unittest.TestCase):
         self.same([(0x687b86, "call dword ptr [edx + 0xcc]"), (0x67e927, "mov al, 1"),
                    (0x687b9a, "call 0x5f3ce9"), (0x5f3d0d, "call 0x683284"), (0x5f3d23, "call 0x5f3a73"),
                    (0x5f3d4d, "call 0x68329f")])
+
+    def test_general_options_selects_a_chest_by_name_and_paints_its_thumbnail(self):
+        options = self.exe.get("5", "128")
+        for caption in ("General Options", "Choose a ToyChest"):
+            self.assertIn(caption.encode("utf-16-le"), options)
+        self.assertEqual(self.names(0x78098c, 0x784e0c), ["THUMBNAIL", "Last Toy Chest Type"])
+        # The dialog sorts the downloaded names, selects on horizontal scroll and commits the current choice on close.
+        self.same([(0x45b0dc, "push 0x45b882"), (0x45b0ee, "push 0x80"), (0x45bb90, "mov ecx, dword ptr [0x7c71a8]"),
+                   (0x45bbba, "push 0x45b86c"), (0x45b877, "call dword ptr [0x6c846c]"),
+                   (0x45bbd1, "call dword ptr [0x6c8470]"), (0x45b194, "push 0x78098c"),
+                   (0x45b1a0, "call 0x524020"), (0x45b1bf, "push 0x40b"), (0x45b1d7, "call 0x524a10"),
+                   (0x45b8e2, "cmp dword ptr [ebp - 0x1b0], 0x114"), (0x45b8ec, "je 0x45bcc1"),
+                   (0x45bd34, "call 0x680dc6"), (0x45bd56, "call 0x680dc6"),
+                   (0x4cd1e6, "push 0x7c9070"), (0x4cd1eb, "push 0x784e0c")])
+        compare, sort = struct.unpack("<2I", at_rva(self.exe, 0x2c846c, 8))
+        self.assertEqual(self.names(0x400002 + compare, 0x400002 + sort), ["_stricmp", "qsort"])
+        self.assertEqual(list(CHESTS), ["Chest", "Frog", "Hippo"])
+        for name in CHESTS:
+            bmp = PeFile(self.game / CHEST_FOLDER / f"{name}.chest").get("BMP", "THUMBNAIL")
+            self.assertEqual(struct.unpack_from("<ii2xH", bmp, 18), (112, 96, 8 if name == "Chest" else 24))
+
+    def test_switching_preserves_the_centre_and_size_and_returns_excess_toys_to_the_room(self):
+        self.assertEqual(self.names(0x7ad544), ["Limbo"])
+        # One idle removes the old chest and the next fills the replacement from the old Host list.
+        self.same([(0x5f3290, "call 0x680f4e"), (0x681120, "add edx, 0x4140"), (0x68112c, "call 0x6b4fcc"),
+                   (0x68120f, "call 0x5e458f"), (0x68125b, "push 0x7ad544"), (0x681274, "call 0x5f3c95"),
+                   (0x681287, "mov eax, dword ptr [edx + 0x4544]"), (0x68128d, "mov dword ptr [0x7ad29c], eax"),
+                   (0x6812b7, "call dword ptr [edx + 0x7c]"), (0x680ac7, "add ecx, 0x140"),
+                   (0x680adf, "sar eax, 1"), (0x680af2, "sar eax, 1"), (0x680b38, "push 0x7ad2a0"),
+                   (0x680b4f, "push 0x7ad2ac"), (0x680f7b, "call 0x680ddc"), (0x680f9f, "call 0x682cff"),
+                   (0x681010, "call dword ptr [eax + 0x18]"), (0x681030, "push -1"), (0x68103b, "call 0x5f3a73"),
+                   (0x681100, "and eax, dword ptr [0x7ad29c]"), (0x68110a, "call 0x68329f")])
+        self.assertEqual(struct.unpack("<I", at_rva(self.exe, 0x2e4f04 + 0x18, 4))[0], 0x68217b)
+
+    def test_the_red_chest_and_hippo_supply_their_own_slots_lids_and_sounds(self):
+        red = PeFile(self.game / CHEST_FOLDER / "Chest.chest")
+        hippo = PeFile(self.game / CHEST_FOLDER / "Hippo.chest")
+        self.same([(0x113f, "xor ecx, ecx"), (0x118a, "push ecx"), (0x118b, "push 0x3c"), (0x118d, "push 0x46"),
+                   (0x118f, "push 0x1000712c"), (0x1194, "push 0x1000711c"), (0x1199, "push 0x1000713c")], red)
+        self.same([(0x118a, "push 1"), (0x118c, "push 0x78"), (0x118e, "push 0xaa"), (0x1193, "push 0x10007140"),
+                   (0x1198, "push 0x1000711c"), (0x119d, "push 0x10007164")], hippo)
+        for name, module, count, length in (("Chest", red, 4, 15), ("Hippo", hippo, 9, 48)):
+            spec = CHESTS[name]
+            xy = struct.unpack(f"<{2 * count + 1}i", at_rva(module, 0x711c, 8 * count + 4))
+            self.assertEqual(xy[-1], count)
+            self.assertEqual(tuple(zip(xy[:count], xy[count:-1])), spec.slots)
+            frames = frames_of(module, spec.strip)
+            self.assertEqual(len(frames), length)
+            self.assertTrue({"GrabbedA", "DroppedA", "Open", "OpenFront", "RestingA"} <= {f["name"] for f in frames})
+            bank = sound_bank(module, module, "1033", spec.sound_list, spec.sounds)
+            self.assertEqual(len(bank.pop("clips")), 13 if name == "Chest" else 26)
+            self.assertEqual(bank, {action: list(slots) for action, slots in spec.sounds.items()})
+
+    def test_the_hippo_ear_layers_use_the_exact_comment_not_the_ear_wiggle_group(self):
+        hippo = PeFile(self.game / CHEST_FOLDER / "Hippo.chest")
+        # The two longer names come earlier, but Filmstrip::GetCommentIndex compares the complete
+        # string with _stricmp. Both the module and the game's built-in Hippo draw a single still image.
+        ears = frames_of(hippo, CHESTS["Hippo"].strip)
+        self.assertEqual([(i, f["name"]) for i, f in enumerate(ears) if "Ear" in f["name"]],
+                         [(16, "GrabEarWiggle"), (25, "GrabEar"), (26, "RestingEarWiggle"), (42, "RestingEar")])
+        methods = {s["rva"]: s["name"].split("@")[0] for s in coff_symbols(hippo)}
+        self.assertEqual(methods[0x2264], "__imp_?GetCommentIndex")
+        self.assertEqual(methods[0x248c], "__imp_?DrawFilmstripImage")
+        self.assertEqual(self.names(0x7ade38, 0x7ade4c), ["GrabEar", "RestingEar"])
+        self.same([(0x684846, "push 0x7ade38"), (0x684854, "call 0x4ab073"), (0x684899, "push 0x7ade4c"),
+                   (0x6848a7, "call 0x4ab073"), (0x4ab0eb, "call dword ptr [0x6c846c]"),
+                   (0x4ab0f6, "jne 0x4ab115"), (0x6848f5, "call 0x4abc89")])
+        self.assertEqual([at_rva(hippo, rva, 16).split(b"\0")[0] for rva in (0x7558, 0x7550, 0x7544, 0x7538)],
+                         [b"GrabbedA", b"GrabEar", b"RestingA", b"RestingEar"])
+        self.same([(0x123f, "mov edi, dword ptr [0x10002264]"), (0x1249, "push 0x10007558"),
+                   (0x127a, "push 0x10007550"), (0x127f, "call edi"), (0x1292, "push 0x10007544"),
+                   (0x12a4, "push 0x10007538"), (0x12a9, "call edi"), (0x12e2, "call dword ptr [0x1000248c]")], hippo)
+
+    def test_chest_has_separate_pickup_and_drop_sounds_and_hippo_shares_noises(self):
+        hippo = PeFile(self.game / CHEST_FOLDER / "Hippo.chest")
+        red = PeFile(self.game / CHEST_FOLDER / "Chest.chest")
+        self.assertEqual(struct.unpack("<8I", at_rva(red, 0x1358, 32)),
+                         (0x1000128b, 0x100012c0) + (0x10001350,) * 4 + (0x10001326, 0x100012f5))
+        self.same([(0x129b, "and eax, 0x80000001"), (0x12a7, "add eax, 0xb"), (0x12d0, "and eax, 0x80000003"),
+                   (0x12dc, "add eax, 4"), (0x1306, "mov ecx, 3"), (0x130f, "add edx, 8"),
+                   (0x1336, "and eax, 0x80000003")], red)
+        self.assertEqual(struct.unpack("<8I", at_rva(hippo, 0x141c, 32)),
+                         (0x1000135b,) * 2 + (0x10001414,) * 3 + (0x100013eb, 0x100013ba, 0x1000138c))
+        self.same([(0x136c, "mov ecx, 9"), (0x1375, "add edx, 0x11"), (0x139d, "mov ecx, 6"),
+                   (0x13cb, "mov ecx, 5"), (0x13d4, "add edx, 6"), (0x13fc, "mov ecx, 6"),
+                   (0x1405, "add edx, 0xb")], hippo)
 
     def test_initial_centre_and_the_two_lid_buttons(self):
         self.assertEqual(self.names(0x7ad2a0, 0x7ad2ac), ["Case Size", "Case Spot"])
@@ -130,7 +216,7 @@ class InstalledChestTests(unittest.TestCase):
                    (0x68312d, "sub ecx, eax"), (0x683165, "add eax, dword ptr [ebp - 8]")])
 
     def test_animations_and_the_frog_foley_switch(self):
-        frames = frames_of(self.frog, STRIP)
+        frames = frames_of(self.frog, CHESTS["Frog"].strip)
         self.assertEqual([(f["name"], len(filmstrip_group(frames, i))) for i, f in enumerate(frames) if f["name"]],
                          [("DroppedA", 12), ("Belch", 15), ("Chomp", 14), ("OpenFront", 1), ("Open", 1), ("RestingA", 1)])
         self.assertEqual([bounds(f) for f in frames[-3:]],
@@ -150,7 +236,7 @@ class InstalledChestTests(unittest.TestCase):
             self.same([(call, "call dword ptr [0x100024b4]"), (call + 6, "cdq"),
                        (call + 7, f"mov ecx, {count}"), (call + 12, "idiv ecx")], self.frog)
         self.same([(0x12b5, "add edx, 0xf"), (0x1312, "add edx, ecx"), (0x1344, "add edx, 0xa")], self.frog)
-        bank = sound_bank(self.frog, self.frog, "1033", "SOUNDS_FROG", SOUNDS)
+        bank = sound_bank(self.frog, self.frog, "1033", "SOUNDS_FROG", CHESTS["Frog"].sounds)
         self.assertEqual(len(bank.pop("clips")), 21)
         self.assertEqual(bank, {"open": list(range(5)), "close": list(range(5, 10)),
                                 "chomp": list(range(10, 15)), "noise": list(range(15, 21))})

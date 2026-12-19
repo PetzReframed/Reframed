@@ -2537,6 +2537,7 @@ def authored_chest(width=1024, height=768):
             f'<g data-chest="Frog" transform="translate({x} {y})" data-rect="{x},{y},{x + 173},{y + 180}" '
             f'data-open-rect="0,-52,173,180" data-toggle="20,0,153,120" data-open-toggle="30,-52,143,78" '
             f'data-slots="{json.dumps(SLOTS)}" data-accept-closed="1" role="button" tabindex="0" '
+            f'data-sounds=\'{json.dumps(dict(open=5, close=5, chomp=5, noise=6))}\' '
             f'aria-label="Frog toy chest" aria-expanded="false" pointer-events="visiblePainted">'
             f'{"".join(layers)}</g></svg>{inline_module(CHEST_MODULE)}')
 

@@ -1,7 +1,7 @@
-// The Frog travels with the house. Each toy keeps its own identity, sounds and storage record.
+// One toy chest travels with the house. Each toy keeps its own identity, sounds and storage record.
 // The chest displays only its picture while the toy's original view stays hidden.
 export function chestSlot(slots, occupied, [x, y]) {
-  // Sprite_Case uses dx * dx + dy + dy (0x682dba). Clamp a negative radicand to zero
+  // Sprite_Case uses dx * dx + dy + dy (0x682e7b). Clamp a negative radicand to zero
   // so a point above a slot can still select it. Strict comparison keeps the first tie.
   let best = -1, nearest = Infinity;
   slots.forEach(([left, top], slot) => {
@@ -19,38 +19,60 @@ const KEY = "babyz:toy-chest";
 export function bindToyChest(doc, clock = globalThis) {
   const view = doc.getElementById("babyz-chest");
   if (!view) return;
-  const chest = view.querySelector("[data-chest]");
-  const items = chest.querySelector("[data-chest-items]");
-  const frames = Array.from(chest.querySelectorAll("[data-chest-frame]"));
-  for (const image of frames) {
-    if (image.dataset.chestFrame === "OpenFront") image.setAttribute("pointer-events", "none");
-  }
-  const slots = JSON.parse(chest.dataset.slots), occupied = new Map();
-  const [left, top, right, bottom] = numbers(chest.dataset.rect);
-  const closed = [0, 0, right - left, bottom - top], opened = numbers(chest.dataset.openRect);
+  const choice = doc.getElementById("babyz-chest-choice");
+  const chests = new Map(Array.from(view.querySelectorAll("[data-chest]"), node => [node.dataset.chest, node]));
+  const occupied = new Map();
   const [, , width, height] = view.getAttribute("viewBox").split(" ").map(Number);
-  let x = left, y = top, open = false, drag = null, timer = null;
+  let chest, items, frames, slots, sounds, opened, closed;
+  let x, y, open = false, drag = null, timer = null;
+
+  function select(next) {
+    chest = next;
+    for (const node of chests.values()) {
+      if (node === chest) node.removeAttribute("display");
+      else node.setAttribute("display", "none");
+    }
+    if (choice) {
+      choice.value = chest.dataset.chest;
+      for (const picture of doc.querySelectorAll("[data-chest-preview]")) {
+        picture.hidden = picture.dataset.chestPreview !== choice.value;
+      }
+    }
+    items = chest.querySelector("[data-chest-items]");
+    frames = Array.from(chest.querySelectorAll("[data-chest-frame]"));
+    for (const image of frames) {
+      if (image.dataset.chestFrame === "OpenFront") image.setAttribute("pointer-events", "none");
+    }
+    slots = JSON.parse(chest.dataset.slots);
+    sounds = JSON.parse(chest.dataset.sounds);
+    const [left, top, right, bottom] = numbers(chest.dataset.rect);
+    closed = [0, 0, right - left, bottom - top];
+    opened = numbers(chest.dataset.openRect);
+    move(left, top);
+  }
 
   function save() {
     try {
-      clock.localStorage?.setItem(KEY, JSON.stringify({x, y, open}));
+      clock.localStorage?.setItem(KEY, JSON.stringify({name: chest.dataset.chest, x, y, open}));
     } catch {
       // The chest still moves when storage is unavailable.
     }
   }
   function move(a, b) {
-    x = Math.min(width - closed[2], Math.max(0, a));
-    y = Math.min(height - closed[3], Math.max(-opened[1], b));
+    x = Math.min(width - Math.max(closed[2], opened[2]), Math.max(0, -opened[0], a));
+    y = Math.min(height - Math.max(closed[3], opened[3]), Math.max(0, -opened[1], b));
     chest.setAttribute("transform", `translate(${x} ${y})`);
   }
   function sound(sound) {
-    const index = Math.floor((clock.Math ?? Math).random() * 32768) % (sound === "noise" ? 6 : 5);
-    doc.dispatchEvent(new CustomEvent("babyz-chest-sound", {detail: {sound, index}}));
+    if (!sounds[sound]) sound = "noise";
+    const index = Math.floor((clock.Math ?? Math).random() * 32768) % sounds[sound];
+    doc.dispatchEvent(new CustomEvent("babyz-chest-sound", {detail: {name: chest.dataset.chest, sound, index}}));
   }
   function draw(frame) {
+    const grabbed = drag?.moved && frames.some(image => image.dataset.chestFrame === "GrabbedA");
+    const groups = open ? ["Open", "OpenFront"] : grabbed ? ["GrabbedA", "GrabEar"] : ["RestingA", "RestingEar"];
     for (const image of frames) {
-      const show = image === frame || (!frame && (open ? ["Open", "OpenFront"].includes(image.dataset.chestFrame)
-        : image.dataset.chestFrame === "RestingA"));
+      const show = frame ? image === frame : groups.includes(image.dataset.chestFrame);
       image.setAttribute("visibility", show ? "visible" : "hidden");
     }
     items.setAttribute("display", open ? "inline" : "none");
@@ -99,15 +121,16 @@ export function bindToyChest(doc, clock = globalThis) {
       group.remove();
     });
     items.append(group);
-    occupied.set(slot, toy);
+    occupied.set(slot, {toy, frame, group});
   }
 
   doc.addEventListener("babyz-chest-drop", ({detail}) => {
+    if (!open && chest.dataset.acceptClosed !== "1") return;
     const rect = open ? opened : closed;
     if (drag || timer !== null || !inside([detail.point[0] - x, detail.point[1] - y], rect)) return;
     const positions = slots.map(([a, b]) => [x + rect[0] + a, y + rect[1] + b]);
     const slot = chestSlot(positions, occupied, detail.hand);
-    if (slot < 0) return sound("noise");
+    if (slot < 0) return sound("drop");
     add(detail, slot);
     detail.slot = slot;
     if (!open) {
@@ -127,12 +150,12 @@ export function bindToyChest(doc, clock = globalThis) {
     return [Math.round((event.clientX - bounds.left) * width / bounds.width),
             Math.round((event.clientY - bounds.top) * height / bounds.height)];
   }
-  chest.addEventListener("keydown", event => {
+  function keydown(event) {
     if (event.target !== chest || event.repeat || !["Enter", " "].includes(event.key)) return;
     event.preventDefault();
     if (!busy()) toggle();
-  });
-  chest.addEventListener("pointerdown", event => {
+  }
+  function press(event) {
     if (!event.isPrimary || event.button !== 0 || busy()) return;
     const [a, b] = point(event);
     const button = inside([a - x, b - y], numbers(open ? chest.dataset.openToggle : chest.dataset.toggle));
@@ -142,38 +165,76 @@ export function bindToyChest(doc, clock = globalThis) {
     drag = {id: event.pointerId, x, y, a, b, button, moved: false};
     chest.setPointerCapture(event.pointerId);
     view.closest(".scene").dataset.heldToy = view.id;
-  });
-  chest.addEventListener("pointermove", event => {
+  }
+  function slide(event) {
     if (event.pointerId !== drag?.id || open) return;
     const [a, b] = point(event), dx = a - drag.a, dy = b - drag.b;
     if (!drag.moved) {
       if (Math.hypot(dx, dy) < 3) return;
       drag.moved = true;
-      sound("noise");
+      sound("pickup");
+      draw();
     }
     move(drag.x + dx, drag.y + dy);
-  });
+  }
   function release(event) {
     if (event.pointerId !== drag?.id) return;
     const before = drag;
     drag = null;
     delete view.closest(".scene").dataset.heldToy;
-    if (event.type !== "pointerup") move(before.x, before.y);
-    else if (before.moved) {
-      sound("noise");
+    if (event.type !== "pointerup") {
+      move(before.x, before.y);
+      draw();
+    } else if (before.moved) {
+      sound("drop");
       play("DroppedA");
       save();
     } else if (before.button) toggle();
   }
-  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) chest.addEventListener(type, release);
-  try {
-    const stored = JSON.parse(clock.localStorage?.getItem(KEY) ?? "null");
-    if (Number.isInteger(stored?.x) && Number.isInteger(stored?.y)) {
-      move(stored.x, stored.y);
-      open = stored.open === true;
+  for (const node of chests.values()) {
+    node.addEventListener("keydown", keydown);
+    node.addEventListener("pointerdown", press);
+    node.addEventListener("pointermove", slide);
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) node.addEventListener(type, release);
+  }
+
+  function centre() {
+    const [a, b, c, d] = open ? opened : closed;
+    return [Math.trunc((a + c) / 2), Math.trunc((b + d) / 2)];
+  }
+  choice?.addEventListener("change", () => {
+    const next = chests.get(choice.value);
+    if (!next || busy() || next === chest) {
+      choice.value = chest.dataset.chest;
+      return;
     }
+    // Save the displayed centre and the order of the toys before replacing the case.
+    const [cx, cy] = centre(), px = x + cx, py = y + cy;
+    const contents = Array.from(occupied).sort(([a], [b]) => a - b);
+    occupied.clear();
+    select(next);
+    const [dx, dy] = centre();
+    move(px - dx, py - dy);
+    const scene = view.closest(".scene");
+    contents.forEach(([, item], index) => {
+      item.group.remove();
+      const slot = index < slots.length ? index : null;
+      if (slot !== null) add(item, slot);
+      item.toy.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail: {scene, slot}}));
+    });
+    draw();
+    save();
+  });
+  let stored;
+  try {
+    stored = JSON.parse(clock.localStorage?.getItem(KEY) ?? "null");
   } catch {
     // Start at the prepared position.
+  }
+  select(chests.get(stored?.name) ?? chests.get("Frog") ?? chests.values().next().value);
+  if (Number.isInteger(stored?.x) && Number.isInteger(stored?.y)) {
+    move(stored.x, stored.y);
+    open = stored.open === true;
   }
   draw();
   view.dataset.ready = "";

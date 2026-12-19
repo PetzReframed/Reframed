@@ -2774,6 +2774,27 @@ export function bindNurseryToy(toy, clock = globalThis) {
   if (caseable) {
     if (validRect && Number.isInteger(saved.chest) && svg.getAttribute("display") !== "none") restoreSlot(saved.chest);
     toy.addEventListener("babyz-chest-sync", () => restoreSlot(Number(toy.dataset.chestSlot)));
+    toy.addEventListener("babyz-chest-transfer", ({detail: {scene: target, slot}}) => {
+      if (slot !== null) {
+        storeInSlot(slot);
+        place(translation());
+        savePosition();
+        return;
+      }
+      // A smaller chest returns excess toys to the active room. Spread them across the floor.
+      arriveIn(target);
+      delete toy.dataset.chestSlot;
+      svg.removeAttribute("display");
+      if (wallToy) settle(true);
+      show(rest);
+      const {left, top, right, bottom} = frameBounds(rest);
+      const x = draw(Math.max(1, width - (right - left) + 1)) - left;
+      const y = Math.max(-top, Math.trunc(height / 2) - bottom);
+      place([x, y]);
+      savePosition();
+      checkBrush();
+      startToyMotion(lastFreePosition, 0, 0);
+    });
     toy.addEventListener("babyz-chest-take", ({detail}) => {
       const {scene: target, pointer: press} = detail;
       if (toy.dataset.chestSlot === undefined || target.dataset.heldToy || target.querySelector('[data-held="true"]')) return;

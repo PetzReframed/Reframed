@@ -419,7 +419,7 @@ document.addEventListener("babyz-house-bar-press", () => playFoley(houseSounds.b
 document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));
 document.addEventListener("babyz-camera-shutter", () => playFoley(houseSounds.camera, "shutter", 0));
 document.addEventListener("babyz-chest-sound", event =>
-  playFoley(houseSounds.chest ?? {{}}, event.detail.sound, event.detail.index));
+  playFoley(houseSounds.chest?.[event.detail.name] ?? {{}}, event.detail.sound, event.detail.index));
 document.addEventListener("babyz-crib-intercom", event =>
   playFoley(houseSounds.intercom, event.detail.sound, event.detail.index));
 {lines}

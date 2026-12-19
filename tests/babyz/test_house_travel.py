@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+import struct
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -18,10 +19,13 @@ from tests.babyz.test_nursery_props import MILK, bitmap, filmstrip_toy, single_p
 from tests.babyz.test_room_inventory import saved
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.baby_book import BOOK_BITMAPS, EXECUTABLE
+from tools.babyz.chest import chest_view
 from tools.babyz.house_browser import HOUSE_BUTTONS, house_baby, house_layout, placed, write_house_page
 from tools.babyz.kitchen_browser import write_kitchen_page
+from tools.babyz.nursery_browser import image_source
 from tools.babyz.page_modules import HOUSE_MODULES, module_sources
 from tools.babyz.room_preview import ROOMS, first_fill_points
+from tools.petz.assets.kinds._graphics import png
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
 
 
@@ -474,10 +478,72 @@ class HousePageTests(unittest.TestCase):
         self.assertLess(html.index('data-chest-frame="Open"'), items)
         self.assertLess(items, html.index('data-chest-frame="OpenFront"'))
         sounds = json.loads(re.search(r'<script type="application/json" id="house-audio">(.*?)</script>', html)[1])
-        bank = sounds["chest"]
+        bank = sounds["chest"]["Frog"]
+        self.assertFalse(page.having("id", "babyz-chest-choice"))
+        self.assertEqual(json.loads(chest["data-sounds"]), {"open": 5, "close": 5, "chomp": 5, "noise": 6})
         self.assertEqual(len(bank.pop("clips")), 4)
         self.assertEqual(bank, {"open": [0] * 5, "close": [1] * 5, "chomp": [2] * 5, "noise": [3] * 6})
         self.assertIn("playFoley(houseSounds.chest", html)
+
+    def test_chest_choice_shows_the_selected_thumbnail_and_keeps_each_lid_and_foley(self):
+        folder = self.root / "Resource/ToyChestz"
+        folder.mkdir()
+        for name, strip, sounds, count, extra in (
+                ("Hippo", "CHEST_H1", "HIPPO", 26, ("GrabbedA", "GrabEar", "RestingEar", "Chomp")),
+                ("Chest", "CHEST_H3", "RED", 13, ("GrabbedA",)),
+                ("Frog", "CHEST_H2", "FROG", 21, ("Chomp", "Belch"))):
+            groups = ("RestingA", "DroppedA", "Open", "OpenFront", *extra)
+            entries = filmstrip(strip, [(group, (536, 550, 614, 590) if group == "Open" else (540, 560, 614, 590),
+                                         1 + index, 4) for index, group in enumerate(groups)])
+            # A grey 8-bit pixel for Chest and a blue 24-bit pixel for each animal.
+            entries["BMP", "THUMBNAIL"] = (bitmap(1, 1, [b"\x80"]) if name == "Chest" else
+                                            struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 0, 0, 0, 0) +
+                                            b"\xff\0\0\0")
+            entries["TXT", f"SOUNDS_{sounds}"] = b"Sounds root path=Art\\Sounds\r\n" + b"test.wav\r\n" * count
+            entries["WAV", "TEST"] = pcm_clip(bytes((count, 1)))
+            (folder / f"{name}.chest").write_bytes(resource_pe(entries)[0])
+        output = self.root / "house.html"
+        self.write(output)
+        html = output.read_text(encoding="utf-8")
+        page = Page(html)
+        self.assertEqual(len(page.having("id", "babyz-chest")), 1)
+        self.assertEqual(len(page.having("id", "babyz-chest-choice")), 1)
+        options = [(attrs["value"], "selected" in attrs) for tag, attrs in page.tags
+                   if tag == "option" and attrs.get("value") in ("Frog", "Hippo", "Chest")]
+        self.assertEqual(options, [("Chest", False), ("Frog", True), ("Hippo", False)])
+        for name, selected in options:
+            ((_, group),) = page.having("data-chest", name)
+            ((_, image),) = page.having("data-chest-preview", name)
+            self.assertEqual("display" not in group, selected)
+            self.assertEqual("hidden" not in image, selected)
+            color = b"\x80\x80\x80\xff" if name == "Chest" else b"\0\0\xff\xff"
+            self.assertEqual(image["src"], image_source(png(1, 1, color)))
+        red = page.having("data-chest", "Chest")[0][1]
+        hippo = page.having("data-chest", "Hippo")[0][1]
+        self.assertEqual((red["data-toggle"], red["data-open-toggle"], red["data-accept-closed"]),
+                         ("0,0,74,60", "-4,-10,74,60", "0"))
+        self.assertEqual((hippo["data-toggle"], hippo["data-open-toggle"], hippo["data-accept-closed"]),
+                         ("0,0,74,120", "-4,-10,74,160", "1"))
+        self.assertEqual([len(json.loads(g["data-slots"])) for g in (red, hippo)], [4, 9])
+        self.assertEqual(len(page.having("data-chest-frame", "GrabbedA")), 2)
+        self.assertEqual(len(page.having("data-chest-frame", "Belch")), 1)
+        self.assertNotIn("visibility", page.having("data-chest-frame", "RestingEar")[0][1])
+        self.assertEqual(page.having("data-chest-frame", "GrabEar")[0][1]["visibility"], "hidden")
+        sounds = json.loads(re.search(r'<script type="application/json" id="house-audio">(.*?)</script>', html)[1])
+        for g, counts in ((red, {"pickup": 2, "drop": 4, "open": 3, "close": 4}),
+                          (hippo, {"noise": 9, "chomp": 6, "open": 6, "close": 5})):
+            self.assertEqual(json.loads(g["data-sounds"]), counts)
+            bank = sounds["chest"][g["data-chest"]]
+            for sound, count in counts.items():
+                self.assertEqual(bank[sound], [0] * count)
+        self.assertIn("houseSounds.chest?.[event.detail.name]", html)
+
+        # Without the Frog, use the first installed name in the list.
+        (folder / "Frog.chest").unlink()
+        view, banks = chest_view(self.root, ["#ffffff"] * 256, 64, 48, "1033")
+        self.assertEqual(list(banks), ["Chest", "Hippo"])
+        self.assertIn('<option value="Chest" selected>', view)
+        self.assertNotIn("display", Page(view).having("data-chest", "Chest")[0][1])
 
     def test_page_draws_the_upright_bar_and_the_house_of_a_small_room(self):
         output = self.root / "house.html"
