@@ -101,7 +101,9 @@ test("Nursery windows restore independently and remain usable when storage is bl
 });
 
 test("house windows save by room and filmstrip and restore independently", () => {
-  const values = new Map([["babyz:Family Room:window:FAMILYROOM_WIND", "1"]]);
+  // A malformed setting or the right filmstrip in another room cannot open a window.
+  const values = new Map([["babyz:Family Room:window:FAMILYROOM_WIND", "1"],
+                          ["babyz:Attic:window:ATTIC_WINDOW", "true"], ["babyz:Nursery:window:PLAYROOM_WIND", "1"]]);
   const storage = {getItem: key => values.get(key), setItem: (key, value) => values.set(key, value)};
   function enter() {
     const windows = [["Nursery", "NURSERY_L_WIND"], ["Attic", "ATTIC_WINDOW"], ["Family Room", "FAMILYROOM_WIND"],

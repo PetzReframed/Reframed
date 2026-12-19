@@ -209,8 +209,41 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertTrue((site / "assets" / f"{backdrop[1]}.png").is_file())
         self.assertNotIn("data:image/png", hosted)
         # Without the chair's frames the page has no seat, care fields or bottle to carry.
+        self.assertNotIn('id="kitchen-sink"', html)
         self.assertNotIn("data-chair-sit", html)
         self.assertNotIn('id="baby-care"', html)
+
+    def test_sink_separates_the_two_faucets_and_keeps_the_water_frames_and_area_sounds(self):
+        surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 6], "lowest": [0, 0]})
+        rows = ["Sounds root path=."] + ["unused.wav"] * 262 + [f"sink{i}.wav" for i in range(6)]
+        self.room({
+            ("BMP", "KITCHEN"): bitmap(16, 8, [bytes(16)] * 8), ("SRF", "KITCHEN"): surface,
+            **filmstrip("KITCHEN_FAUCET", (("RFaucet_State1", (12, 1, 16, 4), 2), ("LFaucet_State1", (0, 1, 4, 4), 3))),
+            **filmstrip("KITCHEN_FAUCET_WATER", (
+                ("Water_Start", (7, 1, 9, 2), 4, 6), ("Water_Stop", (7, 4, 9, 6), 5, 6),
+                ("Water_State1", (7, 1, 9, 6), 6, 2), ("", (7, 1, 9, 6), 7, 4),
+                ("Water_Dripping", (7, 3, 9, 4), 8, 2), ("", (0, 0, 0, 0), 0), ("", (6, 5, 10, 6), 9, 4),
+                ("Water_Fix", (7, 1, 9, 7), 10, 7))),
+            ("TXT", "SOUNDS_AREA_KITCHEN"): "\r\n".join(rows).encode(),
+            **{("WAV", f"SINK{i}"): pcm_clip(bytes([i, 21])) for i in range(6)},
+        })
+        page = self.root / "kitchen-sink.html"
+        with patch("tools.babyz.kitchen_browser.entry_pose_view", return_value='<section id="pose"></section>'):
+            write_kitchen_page(self.root, page)
+        html = page.read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r'data-faucet="([^"]+)" aria-label="([^"]+)" aria-pressed="false" '
+                                    r'style="left:([.0-9]+)%;top:12.5%;width:25.0%;height:37.5%"', html),
+                         [("LFaucet", "Left faucet", "0.0"), ("RFaucet", "Right faucet", "75.0")])
+        self.assertEqual(re.findall(r'data-faucet-on="(\w+)" display="none" x="(\d+)"', html),
+                         [("LFaucet", "0"), ("RFaucet", "12")])
+        frames = re.findall(r'<(image|g) data-water-frame="Water_(\w+)" display="none"', html)
+        self.assertEqual(frames, [("image", "Start"), ("image", "State1"), ("image", "State1"), ("image", "Stop"),
+                                  ("image", "Dripping"), ("g", "Dripping"), ("image", "Dripping"), ("image", "Fix")])
+        bank = json.loads(re.search(r'id="sink-audio">(.*?)</script>', html)[1])
+        self.assertEqual(len(bank.pop("clips")), 6)
+        self.assertEqual(bank, {"on": [0], "flow": [1], "off": [2, 3], "drip": [4, 5], "areaSound": True})
+        self.assertIn("Press either faucet to run the water.", html)
+        self.assertEqual(html.count("export function bindKitchenSink("), 1)
 
     def test_chair_tray_lists_only_the_six_type_five_recordings(self):
         self.write_toys()

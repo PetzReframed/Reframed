@@ -17,6 +17,7 @@ from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottl
 from tools.babyz.kitchen_fridge import CABINET, food_models, frame_image, fridge_scripts, fridge_view, layers_image
 from tools.babyz.kitchen_preview import (KITCHEN_MODULE, MAGNET_FILMSTRIPS, TRAY_DROP, draw_layers, first_fill_points,
                                          kitchen_layers, larger_layout)
+from tools.babyz.kitchen_sink import sink_view
 from tools.babyz.nursery_browser import (TREATS, HouseRoom, RoomParts, held_audio, image_source,
                                          matching_saved_appearance, play_foley, room_page, room_toys,
                                          saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
@@ -24,6 +25,7 @@ from tools.babyz.nursery_browser import (TREATS, HouseRoom, RoomParts, held_audi
 from tools.babyz.page_modules import ROOM_MODULES
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 
+SINK_INSTRUCTIONS = " Press either faucet to run the water. Turn both off to stop it."
 SPONGE_INSTRUCTIONS = (" Drag the sponge out of the open food closet too, and release it slowly over the closet to put "
                        "it back.")
 RAG_INSTRUCTIONS = " Take the rag from the food closet too, and hold it over the baby to give the baby a wipe."
@@ -85,6 +87,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     magnets = [layer for layer in after if layer["name"] in MAGNET_FILMSTRIPS]
     toys = [layer for layer in after if layer["name"] not in MAGNET_FILMSTRIPS]
     fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index])
+    sink, sink_script = sink_view(room, colors, width, height, language)
     bottle_point = dict(first_fill_points(larger)).get("Milk Bottle")
     chair_rect = next((layer["rect"] for layer in layers if layer["name"] == "High Chair"), None)
     chair = chair_rect if bottle_point else None
@@ -132,7 +135,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     # The baby enters as the playable Nursery's does: adopted index 0 of one baby, action variant 0, unturned.
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="Kitchen">',
-        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', closet, fridge["images"],
+        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', sink, closet, fridge["images"],
         layers_image(magnets, colors, width, height, ' data-fridge-shown="shut"') if magnets else "",
         f'<img style="inset:0;width:100%;height:100%" src="{toy_image}" alt="">', tray,
         entry_center_overlay(room, width, height, 0, 1, room_pose=True, play_nursery=True, room_name="Kitchen"),
@@ -144,6 +147,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
                 "with its doors shut and one high chair. ")
     instructions = ("Press the baby near the neck and drag to carry it. Release to let go." +
                     (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS + (SPOON_INSTRUCTIONS if closet else "") +
+                    (SINK_INSTRUCTIONS if sink else "") +
                     (SPONGE_INSTRUCTIONS if "Sponge" in carried else "") +
                     (RAG_INSTRUCTIONS if "Rag" in carried else "") +
                     (CRACKER_INSTRUCTIONS if box else "") +
@@ -158,7 +162,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     scene = f'<div class="scene" data-room="Kitchen"{feeding}{case}>{content}</div>'
     below = care_output(save) if feeding else ""
     scripts = (f'{feeding_scripts(game_dir, language, spoon=bool(closet)) if feeding else ""}{fridge_scripts(fridge["sounds"])}'
-               f'{closet_script(game_dir, room, language) if closet else ""}')
+               f'{closet_script(game_dir, room, language) if closet else ""}{sink_script}')
     if not carried:
         # The Milk Bottle, the Spoon and the foods fall by the movable toys' module, which the closet's carried toys
         # bring with them (room_toys, babyz/kitchen.md#the-fall-of-the-kitchens-toys). A Kitchen without them holds the

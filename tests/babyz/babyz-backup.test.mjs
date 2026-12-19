@@ -41,6 +41,19 @@ function archive(manifest, members = {}) {
 const unzip = async file => unzipSync(new Uint8Array(await file.arrayBuffer()));
 const parsed = bytes => JSON.parse(new TextDecoder().decode(bytes));
 
+test("the house windows and both Kitchen faucets make a settings-only round trip", async () => {
+  const settings = [
+    ["babyz:Attic:window:ATTIC_WINDOW", "1"], ["babyz:Family Room:window:FAMILYROOM_WIND", "0"],
+    ["babyz:Kitchen:faucet:LFaucet", "1"], ["babyz:Kitchen:faucet:RFaucet", "0"],
+    ["babyz:Nursery:window:NURSERY_L_WIND:import:missing", "0"], ["babyz:Playroom:window:PLAYROOM_WIND", "1"],
+  ];
+  const {file} = await exportBabyzBackup({storage: memoryStorage(settings)});
+  const target = memoryStorage([...OTHERS, ["babyz:Kitchen:faucet:RFaucet", "1"]]);
+  assert.deepEqual(await restoreBabyzBackup({file, storage: target}), {babies: 0, settings: settings.length, photos: 0});
+  assert.deepEqual(babyzEntries(target), settings);
+  for (const [key, value] of OTHERS) assert.equal(target.getItem(key), value);
+});
+
 test("a backup holds each kept baby as its file and the rooms' states, and Restore puts them back exactly", async () => {
   const {save, id, storage} = await household();
   const made = await exportBabyzBackup({storage});

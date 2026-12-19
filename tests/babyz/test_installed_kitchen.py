@@ -62,6 +62,22 @@ CODE = (
     (KITCHEN_MODULE, 0x1000654d, "6aff50"), (KITCHEN_MODULE, 0x100067da, "5350"),
     (KITCHEN_MODULE, 0x100068e1, "6a0150"), (KITCHEN_MODULE, 0x100069e9, "6a0250"),
     *((KITCHEN_MODULE, address, "ff96f4030000") for address in (0x10006569, 0x100067f5, 0x100068fd, 0x10006a05)),
+    # InitTempAlpo links the water to RFaucet and LFaucet and passes the four transition names. If either
+    # faucet was left on the Kitchen starts the flow loop on entry.
+    (KITCHEN_MODULE, 0x100060fe, "68bc39011068a83c0110538d4c242c6a018d54242c8b85640a0000518b8d680a0000526a0168ac390110"
+                                 "68a039011068a83c01106894390110536a0150515353688c390110"),
+    (KITCHEN_MODULE, 0x10005f75, "b801000000eb0233c03ac38885a80a0000743a8b450053536a646a018d4c24786807010000518bcdff9030010000"),
+    # The Kitchen plays slot 262 and schedules the loop, slot 263, once now + 2 has passed.
+    (KITCHEN_MODULE, 0x100048a8, "68060100008b917c06000083c2028995ac0a0000"),
+    (KITCHEN_MODULE, 0x10004794, "8b85ac0a00008b113b827c0600007d3b83f8ff7436"),
+    (KITCHEN_MODULE, 0x100047b8, "6807010000518bcdff9030010000"),
+    # Turning both off plays one of slots 264 and 265, then one of 266 and 267 at now + 13.
+    (KITCHEN_MODULE, 0x10004805, "0508010000"), (KITCHEN_MODULE, 0x1000484a, "8b917c06000083c20d8995b00a0000"),
+    (KITCHEN_MODULE, 0x100048ec, "8b8db00a00008b023b887c060000752b"), (KITCHEN_MODULE, 0x10004914, "050a010000"),
+    # Sprite_Bi_State_Alpo::RunUpdate tests both linked props' states and calls switch_state.
+    (EXE, 0x659991, "8b95f0feffff8b824c0a000083b8104500000174248b8df0feffff83b9500a000000742c8b95f0feffff8b82500a0000"
+                    "83b810450000017517c785fcfeffff01000000"),
+    (EXE, 0x659a5c, "8b8df0feffff81e9503b0000e87be9ffff"),
     # Sprite_Bi_State_Alpo::Draw draws only in state 1 or during a transition.
     (EXE, 0x659b41, "83b8104500000174278b4dfc33d28a910c45000085d274308b45fc83b89c45000000750c8b4dfc83b9a04500"
                     "000074188b5514528b4510508b4d0c518b5508528b4dfce8b9fdfeff8be55dc21000"),
@@ -324,6 +340,13 @@ class InstalledKitchenTests(unittest.TestCase):
             write_kitchen_page(GAME, site, hosted=True)
             html = (site / "index.html").read_text(encoding="utf-8")
         self.assertIn('aria-label="Baby in the Kitchen"', html)
+        self.assertEqual(re.findall(r'data-faucet="(\w+)"', html), ["LFaucet", "RFaucet"])
+        self.assertEqual(html.count('<image data-water-frame="Water_State1"'), 6)
+        self.assertEqual(html.count('<image data-water-frame="Water_Dripping"'), 11)
+        self.assertEqual(html.count('<g data-water-frame="Water_Dripping"'), 2)
+        bank = json.loads(re.search(r'id="sink-audio">(.*?)</script>', html)[1])
+        self.assertEqual([bank[group] for group in ("on", "flow", "off", "drip")], [[0], [1], [2, 3], [4, 5]])
+        self.assertEqual(len(bank["clips"]), 6)
         # The baby enters around x 512 over the Kitchen's own floor, which lies at 376 and 384 there.
         self.assertEqual(re.search(r'data-first-x="([^"]+)"', html)[1], "487")
         floors = {int(value) for value in re.search(r'data-entry-floors="([^"]+)"', html)[1].split(",")}
