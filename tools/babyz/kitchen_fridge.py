@@ -1,4 +1,4 @@
-"""The prepared Kitchen's refrigerator: the door a press opens and shuts, the slots of its cabinet with their first
+"""The Kitchen's refrigerator and freezer, the doors a press opens and shuts, the slots of both cabinets with their first
 contents, and the foods the hand takes out, sets down and puts back (babyz/kitchen.md#the-refrigerator)."""
 
 import json
@@ -13,6 +13,7 @@ from tools.babyz.nursery_preview import draw_frame, named_frame
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
 DOOR, CABINET = "KITCHEN_FRIDGE", "KITCHEN_FRIDGE_CABINET"
+FREEZER = "KITCHEN_FREEZER_CABINET"
 # Area_Kitchen::InitTempAlpo builds the refrigerator's SpriteCabinet with three slots to a row and three rows. Each
 # slot's left, top, right and bottom edges count from the top-left of the EntireArea frame (Kitchen RVA 0x6590-0x6713,
 # constructor call 0x67a8). The last argument gives each row's frame offset from AwayA (RVA 0x657e-0x6595).
@@ -20,6 +21,9 @@ COLUMNS = 3
 SLOT_EDGES = tuple(zip((76, 137, 207, 79, 140, 210, 85, 145, 215), (20, 20, 19, 112, 110, 108, 208, 204, 200),
                        (136, 206, 268, 139, 209, 271, 144, 214, 278), (92, 91, 90, 183, 181, 179, 275, 271, 267)))
 ROW_FRAMES = (1, 2, 2)
+# The freezer has one row of three, initially empty (Kitchen RVA 0x641d–0x651b). Its row offset is zero.
+# In browser storage its slots follow the refrigerator's nine, so earlier shelf numbers stay the same.
+FREEZER_SLOT_EDGES = ((67, 3, 129, 77), (130, 3, 200, 77), (201, 3, 267, 77))
 # initfill_contained_sprites(0) fills the refrigerator on a first visit (Babyz.exe VA 0x65c44c).
 FIRST_CONTENTS = ((0, "Milk Bottle"), (2, "Veggies Food Bowl"), (4, "Banana Food Jar"), (5, "Carrot Food Jar"))
 # The filmstrip each module's string 1002 names. ToySprite::InitToyResources and its Sprite_Food_Container
@@ -80,28 +84,31 @@ def bounds(frame: dict) -> tuple[int, int, int, int]:
     return frame["left"], frame["top"], frame["right"], frame["bottom"]
 
 
-def door_regions(rect: tuple[int, int, int, int]):
+def door_regions(rect: tuple[int, int, int, int], *, freezer: bool = False):
     """Where a press opens the shut door, and the two strips where one shuts the open door."""
     left, top, right, bottom = rect
     # Kitchen_Fridge::RunClicks: shut, from the right edge plus three quarters of (left - right), truncated, to the
     # right edge (Kitchen RVA 0x24a6-0x24fd). Open, the left and the right seventh, (right - left) / 7 truncated
-    # (RVA 0x2304-0x23c4).
-    opening = (right + int((left - right) * 3 / 4), top, right, bottom)
+    # (RVA 0x2304-0x23c4). Kitchen_Freezer::RunClicks opens over the last four fifths and closes over the same
+    # sevenths (RVAs 0x1f26, 0x1dc2).
+    start = int((left - right) * 4 / 5) if freezer else int((left - right) * 3 / 4)
+    opening = (right + start, top, right, bottom)
     seventh = int((right - left) / 7)
     return opening, ((left, top, left + seventh, bottom), (right - seventh, top, right, bottom))
 
 
-def slot_rects(area: dict) -> list[tuple[int, int, int, int]]:
+def slot_rects(area: dict, edges=SLOT_EDGES) -> list[tuple[int, int, int, int]]:
     """SpriteContainer::FixRects adds each slot's edges to EntireArea's top-left (VA 0x6655fc-0x6657c5)."""
     return [(area["left"] + left, area["top"] + top, area["left"] + right, area["top"] + bottom)
-            for left, top, right, bottom in SLOT_EDGES]
+            for left, top, right, bottom in edges]
 
 
 def away_place(frames: list[dict], slot: int, rect: tuple[int, int, int, int]) -> tuple[int, int, int]:
     """The frame a stored toy shows in a slot and the offset that puts it there."""
     # SpriteCabinet::Draw takes AwayA plus the row's offset, at most the last frame. With justification 1 it puts the
     # frame's bottom on the slot's bottom and its middle on the slot's, both halved toward zero (VA 0x65cf55-0x65d134).
-    index = min(named_frame(frames, "away filmstrip", "AwayA") + ROW_FRAMES[slot // COLUMNS], len(frames) - 1)
+    offset = ROW_FRAMES[slot // COLUMNS] if slot < len(SLOT_EDGES) else 0
+    index = min(named_frame(frames, "away filmstrip", "AwayA") + offset, len(frames) - 1)
     frame = frames[index]
     left, _, right, bottom = rect
     return index, int((left + right) / 2) - int((frame["left"] + frame["right"]) / 2), bottom - frame["bottom"]
@@ -190,9 +197,8 @@ def food_view(toy: str, module: PeFile, name: str, colors: list[str], width: int
 
 
 def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, language: str,
-                cabinet: dict) -> dict:
-    """The refrigerator's parts of the page: the cabinet shut (its layer of the first visit) and open, its slots with
-    their first contents, the foods the hand carries, and the sounds of the door and of the foods."""
+                cabinet: dict, freezer: dict) -> dict:
+    """Both doors, their shelf places, the stored and movable foods, and the recordings of the doors and foods."""
     frames = frames_of(room, CABINET)
     area = frames[named_frame(frames, CABINET, "EntireArea")]
     door = frames_of(room, DOOR)
@@ -200,17 +206,33 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
     # VA 0x658d11-0x658dde).
     opening, closing = door_regions(bounds(door[named_frame(door, DOOR, "Fridge_State1")]))
     slots = slot_rects(area)
-    stored, foods = stored_toys(game_dir, colors, slots)
+    frames = frames_of(room, FREEZER)
+    ice = frames[named_frame(frames, FREEZER, "EntireArea")]
+    # The freezer's EntireArea also gives the bounds of Freezer_State1.
+    top_open, top_close = door_regions(bounds(ice), freezer=True)
+    top_slots = slot_rects(ice, FREEZER_SLOT_EDGES)
+    stored, foods = stored_toys(game_dir, colors, slots + top_slots)
     # Open, SpriteCabinet::Draw shows EntireArea at the cabinet's rectangle, that frame's bounds, then each stored toy
     # clipped to it (VA 0x65ce12-0x65cec6, 0x65d212).
     left, top, right, bottom = container = bounds(area)
-    shut = layers_image([cabinet], colors, width, height, ' data-fridge-shown="shut"')
-    opened = layers_image([{"rect": container, "draws": [(draw_frame, (area, 0, 0))]}], colors, width, height,
-                          ' data-fridge-shown="open" hidden')
+
+    def door_images(name, layer, frame):
+        shut = layers_image([layer], colors, width, height, f' data-{name}-shown="shut"')
+        opened = layers_image([{"rect": bounds(frame), "draws": [(draw_frame, (frame, 0, 0))]}], colors, width, height,
+                              f' data-{name}-shown="open" hidden')
+        return shut + opened
+
+    images = door_images("freezer", freezer, ice) + door_images("fridge", cabinet, area)
     contents = (f'<svg class="fridge-contents" id="kitchen-fridge" viewBox="0 0 {width} {height}" data-open="false" '
                 f'data-container="{rect_list([container])}" data-opening="{rect_list([opening])}" '
-                f'data-closing="{rect_list(closing)}" data-slots="{rect_list(slots)}"><defs><clipPath id="fridge-clip">'
-                f'<rect x="{left}" y="{top}" width="{right - left}" height="{bottom - top}"/></clipPath></defs>'
+                f'data-closing="{rect_list(closing)}" data-slots="{rect_list(slots)}" data-freezer-open="false" '
+                f'data-freezer-container="{rect_list([bounds(ice)])}" data-freezer-opening="{rect_list([top_open])}" '
+                f'data-freezer-closing="{rect_list(top_close)}" data-freezer-slots="{rect_list(top_slots)}">'
+                f'<defs><clipPath id="fridge-clip">'
+                f'<rect x="{left}" y="{top}" width="{right - left}" height="{bottom - top}"/></clipPath>'
+                f'<clipPath id="freezer-clip"><rect x="{ice["left"]}" y="{ice["top"]}" width="{ice["width"]}" '
+                f'height="{ice["height"]}"/></clipPath></defs>'
+                f'<g data-freezer-shown="open" display="none" clip-path="url(#freezer-clip)"></g>'
                 f'<g data-fridge-shown="open" display="none" clip-path="url(#fridge-clip)">{"".join(stored)}</g></svg>')
     listing, waves = game_dir / "Resource/BabyzRez.dll", game_dir / "Resource/BabyzSnd.dll"
     sounds = {"door": sound_bank(room, room, language, "SOUNDS_AREA_KITCHEN_FRIDGE", DOOR_SOUNDS),
@@ -220,18 +242,17 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
               "contact": (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", FOOD_CONTACT_SOUNDS)
                           if listing.is_file() and waves.is_file() else {})}
     # The colors of every installed food, those the food closet gives included.
-    return {"images": shut + opened + contents, "sounds": sounds,
+    return {"images": images + contents, "sounds": sounds, "slots": slots + top_slots,
             "foods": "".join(food_view(toy, module, name, colors, width, height) for toy, module, name in foods),
             "colors": {slug(toy): FOOD_COLORS[toy] for toy in FOODS
                        if (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()}}
 
 
-def food_models(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, language: str) -> dict:
+def food_models(game_dir: Path, slots: list[tuple[int, int, int, int]], colors: list[str], width: int, height: int,
+                language: str) -> dict:
     """The foods the food closet gives that the refrigerator's first contents leave out: a hidden model of each,
     which the refrigerator module copies into the hand with its stored frames, and their sounds. The closet copies the
     refrigerator's own foods from the room's first food of their kind (web/babyz/kitchen-fridge.mjs)."""
-    frames = frames_of(room, CABINET)
-    slots = slot_rects(frames[named_frame(frames, CABINET, "EntireArea")])
     views, sounds = [], {}
     for toy in FOODS:
         path = game_dir / "Resource/Toyz" / f"{toy}.toy"

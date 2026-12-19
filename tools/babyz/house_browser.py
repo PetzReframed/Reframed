@@ -300,22 +300,24 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     adoption = new_baby(baby_name, adoption_code) if adoption_code is not None else None
     load_type = adoption.load_type if adoption else 0
     placements = {}
-    fridge_placements = None
+    cabinets = {}
     if toy_placements_dir is not None:
         for room, *_ in HOUSE_BUTTONS:
             path = toy_placements_dir / f"Host {room}'s AlpoInfo.lkv"
             if path.is_file():
                 placements[room] = path
-        path = toy_placements_dir / "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv"
-        if path.is_file():
-            fridge_placements = path
-        if not placements and fridge_placements is None:
-            raise AssetError("No room or refrigerator files found in --toy-placements-dir")
+        for name in ("Fridge", "Freezer"):
+            path = toy_placements_dir / f"C Kitchen_{name}_Cabinet.flm's Sprites.lkv"
+            if path.is_file():
+                cabinets[name] = path
+        if not placements and not cabinets:
+            raise AssetError("No room, refrigerator or freezer files found in --toy-placements-dir")
     rooms = []
     # The Kitchen comes first: its pose view also holds the high chair's frames, the Nursery's crib's and the Clothes
     # Closet's changing table's, and every room shows that one.
     write_kitchen_page(game_dir, None, saved_baby=saved_baby, house=rooms, crib=True,
-                       toy_placements=placements.get("Kitchen"), fridge_placements=fridge_placements, adoption=adoption)
+                       toy_placements=placements.get("Kitchen"), fridge_placements=cabinets.get("Fridge"),
+                       freezer_placements=cabinets.get("Freezer"), adoption=adoption)
     pose_view, held_sounds = rooms[0].pose_view, rooms[0].held_sounds
     write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view,
                           toy_placements=placements.get("Nursery"), load_type=load_type)
@@ -401,7 +403,7 @@ def main() -> None:
     identity.add_argument("--adoption-code", help="Prepare one baby from an original code, the first baby for twins")
     parser.add_argument("--baby-name", help="Name to show with --adoption-code")
     parser.add_argument("--toy-placements-dir", type=Path,
-                        help="Read the saved rooms and refrigerator from this directory of original .lkv files")
+                        help="Read saved rooms, refrigerator and freezer from this directory of original .lkv files")
     parser.add_argument("--songs", type=Path,
                         help="Play the Family Room's records with the songs tools/babyz/render_songs.mjs rendered here")
     parser.add_argument("--voice", action="store_true",

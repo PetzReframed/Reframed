@@ -36,7 +36,9 @@ function kitchen({records = new Map(), second = false, placement, loose = false}
     getScreenCTM: () => ({inverse() {}}), createSVGPoint: () => ({matrixTransform() { return this; }}),
   });
   const view = svg(), fridge = svg();
-  fridge.dataset = {open: "false", container: "0,85,298,448", opening: "75,85,298,448", closing: "0,85,42,448"};
+  fridge.dataset = {open: "false", container: "0,85,298,448", opening: "75,85,298,448", closing: "0,85,42,448",
+    freezerOpen: "false", freezerContainer: "1,0,293,86", freezerOpening: "60,0,293,86",
+    freezerClosing: "1,0,42,86;252,0,293,86"};
   fridge.closest = () => scene;
   fridge.querySelector = () => null;
   scene.querySelector = selector => ({"#kitchen-fridge": fridge, "[data-room-floors]": surface})[selector] ?? null;
@@ -65,6 +67,7 @@ function kitchen({records = new Map(), second = false, placement, loose = false}
   doc.getElementById = id => id === "kitchen-fridge" ? fridge : null;
   doc.querySelectorAll = selector => {
     if (selector === "[data-fridge-shown]" && view.dataset.fridgeShown) return [view];
+    if (selector === "[data-freezer-shown]" && view.dataset.freezerShown) return [view];
     return selector.includes("[role=button]") && letter.dataset.bound === undefined ? [letter] : [];
   };
   bindKitchenFridge(doc, clock);
@@ -79,7 +82,7 @@ function kitchen({records = new Map(), second = false, placement, loose = false}
   };
   return {
     view, letter, scene, fridge, sounds, timers, tick, press, records, key,
-    door: x => press("pointerdown", x, 140, 0, scene),
+    door: (x, y = 140) => press("pointerdown", x, y, 0, scene),
     shown: () => frames.filter(f => f.getAttribute("display") !== "none").map(f => f.dataset.toyFrame),
     position: () => letter.getAttribute("transform"), kept: () => JSON.parse(records.get(key)),
   };
@@ -114,6 +117,43 @@ test("a press lifts the letter instead of opening the door and a fast release ca
   again.door(10);
   assert.equal(again.view.getAttribute("display"), null);
   assert.deepEqual(again.shown(), ["Stuck"]);
+});
+
+test("the freezer's strips hide only its own letters and both doors can open at once", () => {
+  const k = kitchen();
+  k.press("pointerdown", 130, 120);
+  k.press("pointerup", 100, 25, 80);
+  assert.equal(k.view.dataset.freezerShown, "shut");
+  k.door(59, 40);
+  assert.equal(k.fridge.dataset.freezerOpen, "false");
+  k.door(60, 40);
+  assert.equal(k.fridge.dataset.freezerOpen, "true");
+  assert.equal(k.fridge.dataset.open, "false");
+  assert.equal(k.view.getAttribute("display"), "none");
+  k.door(150, 85);
+  assert.equal(k.fridge.dataset.open, "true");
+  k.door(42, 40);
+  k.door(251, 40);
+  assert.equal(k.fridge.dataset.freezerOpen, "true");
+  k.door(252, 40);
+  assert.equal(k.fridge.dataset.open, "true");
+  assert.equal(k.fridge.dataset.freezerOpen, "false");
+  assert.equal(k.view.getAttribute("display"), null);
+  k.door(100, 40);
+  k.door(41, 40);
+  assert.equal(k.fridge.dataset.freezerOpen, "false");
+});
+
+test("a letter released over an open freezer falls in front of it", () => {
+  const k = kitchen();
+  k.door(200, 40);
+  assert.equal(k.view.getAttribute("display"), null);
+  k.press("pointerdown", 130, 120);
+  k.press("pointerup", 100, 25, 80);
+  assert.deepEqual(k.shown(), ["DroppedA"]);
+  assert.equal(k.kept().stuck, false);
+  assert.equal(k.view.dataset.freezerShown, undefined);
+  assert.equal(k.view.dataset.fridgeShown, undefined);
 });
 
 test("neither inset accepts its right or bottom edge, even with the door shut", () => {

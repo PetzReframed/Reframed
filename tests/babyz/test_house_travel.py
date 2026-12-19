@@ -332,8 +332,24 @@ class HousePageTests(unittest.TestCase):
         with patch("tools.babyz.house_browser.write_kitchen_page", wraps=write_kitchen_page) as kitchen:
             self.write(output, toy_placements_dir=keys)
         self.assertEqual(kitchen.call_args.kwargs["fridge_placements"], fridge)
+        self.assertIsNone(kitchen.call_args.kwargs["freezer_placements"])
         self.assertIsNone(kitchen.call_args.kwargs["toy_placements"])
         self.assertEqual(output.read_text(encoding="utf-8").count('data-toy="Rubber Star Ball"'), 2)
+
+    def test_saved_freezer_alone_keeps_the_default_refrigerator_and_floor(self):
+        output = self.root / "house.html"
+        keys = self.root / "Resource/Keys"
+        keys.mkdir()
+        freezer = keys / "C Kitchen_Freezer_Cabinet.flm's Sprites.lkv"
+        freezer.write_bytes(bytes(2 * 736) + saved(r"\Resource\Toyz\Milk Bottle.toy", "Milk Bottle", 8, (0, 0, 0, 0)))
+        with patch("tools.babyz.house_browser.write_kitchen_page", wraps=write_kitchen_page) as kitchen:
+            self.write(output, toy_placements_dir=keys)
+        self.assertEqual(kitchen.call_args.kwargs["freezer_placements"], freezer)
+        self.assertIsNone(kitchen.call_args.kwargs["fridge_placements"])
+        self.assertIsNone(kitchen.call_args.kwargs["toy_placements"])
+        page = Page(output.read_text(encoding="utf-8"))
+        foods = json.loads(page.having("data-kitchen-foods")[0][1]["data-kitchen-foods"])
+        self.assertIn({"id": "milk-bottle", "slots": [0, 11]}, foods)
 
     def test_page_draws_the_upright_bar_and_the_house_of_a_small_room(self):
         output = self.root / "house.html"

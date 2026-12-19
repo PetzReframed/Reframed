@@ -127,14 +127,19 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
                                       children: [shelves]});
   if (coldBottle) {
     Object.assign(fridge.dataset, {container: "0,0,100,100", opening: "0,0,100,100",
-                                  slots: "10,30,35,55;40,30,65,55;10,60,35,85"});
-    const places = "[[1,20,40],[1,50,40],[2,20,70]]";
+                                  slots: "10,30,35,55;40,30,65,55;10,60,35,85", freezerOpen: "false",
+                                  freezerContainer: "100,0,210,100", freezerOpening: "122,0,210,100",
+                                  freezerClosing: "100,0,115,100;195,0,210,100",
+                                  freezerSlots: "110,30,135,55;140,30,165,55;170,30,195,55"});
+    fridge.append(new FakeNode("g", {dataset: {freezerShown: "open"}, attributes: {display: "none"}}));
+    const places = "[[1,20,40],[1,50,40],[2,20,70],[0,120,40],[0,150,40],[0,180,40]]";
     Object.assign(stored.dataset, {slot: "1", places});
     stored.removeAttribute("display");
     jar.setAttribute("display", "none");
     shelves.append(new FakeNode("g", {dataset: {stored: "milk-bottle", slot: "0", places},
       attributes: {transform: "translate(20 40)"}, children: [
-        image({awayFrame: "1"}, [0, 0, 5, 7]), image({awayFrame: "2"}, [0, 0, 6, 8], "none")]}));
+        image({awayFrame: "0"}, [0, 0, 4, 6], "none"), image({awayFrame: "1"}, [0, 0, 5, 7]),
+        image({awayFrame: "2"}, [0, 0, 6, 8], "none")]}));
   }
   // The model of the Peas Food Jar: hidden, with its stored frames beside it.
   const peasFrames = ["grabbed", "dropped", "resting"].map(foodFrame => image({foodFrame}, [0, 0, 20, 30], "none"));
@@ -1156,6 +1161,37 @@ test("saved Kitchen copies take independent shelf and floor places and keep work
       assert.equal(k.scene.dataset.heldToy, bottles[1].id);
     }
   }
+});
+
+test("a bottle can travel between the freezer and refrigerator and return to the freezer on cancel", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  function opened() {
+    const k = kitchen(storage, true, null, true);
+    k.press([5, 5]);
+    k.press([130, 5]);
+    const freezer = k.scene.querySelector('[data-freezer-shown="open"]');
+    const hit = () => k.doc.getElementById(k.scene.dataset.heldToy).querySelector("rect");
+    return {...k, freezer, hit};
+  }
+  let k = opened();
+  k.press([20, 40]);
+  trayPointer(k.hit(), "pointermove", [150, 40]);
+  trayPointer(k.hit(), "pointerup", [150, 40], 30);
+  assert.equal(k.shelves.querySelector('[data-stored="milk-bottle"]'), null);
+  assert.equal(k.freezer.children[0].getAttribute("transform"), "translate(150 40)");
+  assert.equal(k.freezer.children[0].querySelector('[data-away-frame="0"]').getAttribute("display"), null);
+  k = opened();
+  assert.equal(k.freezer.children[0].dataset.slot, "4");
+  k.press([150, 40]);
+  assert.equal(k.freezer.children.length, 0);
+  trayPointer(k.hit(), "pointercancel", [150, 40]);
+  assert.equal(k.freezer.children[0].dataset.slot, "4");
+  k.press([150, 40]);
+  trayPointer(k.hit(), "pointermove", [20, 70]);
+  trayPointer(k.hit(), "pointerup", [20, 70], 30);
+  assert.equal(k.freezer.children.length, 0);
+  assert.equal(k.shelves.querySelector('[data-stored="milk-bottle"]').dataset.slot, "2");
 });
 
 test("a refrigerated bottle returns on cancel and shares empty shelf positions with food across a reload", () => {

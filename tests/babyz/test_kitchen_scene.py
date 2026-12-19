@@ -141,6 +141,12 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(entries["banana-food-jar-closet-2"]["center"], (62, 29))
         self.assertEqual(entries["peas-food-jar-closet-1"]["slot"], 4)
         self.assertEqual(len(entries), 6)
+        freezer = row("Milk Bottle") + row("Banana Food Jar") + row("Peas Food Jar")
+        entries = {entry["id"]: entry for entry in saved_foods(room, fridge, freezer)}
+        self.assertEqual(entries["milk-bottle"]["slots"], [0, 8, 9])
+        self.assertEqual(entries["banana-food-jar-closet-2"]["slot"], 10)
+        self.assertEqual(entries["banana-food-jar-closet-3"]["center"], (62, 29))
+        self.assertEqual(entries["peas-food-jar-closet-2"]["slot"], 11)
 
     def test_absent_and_empty_kitchen_saves_have_different_meanings(self):
         only_shelves = saved_foods(None, bytes(736 * 9))
@@ -152,6 +158,10 @@ class KitchenSceneTests(unittest.TestCase):
             saved_foods({}, bytes(736 * 8))
         with self.assertRaisesRegex(AssetError, "refrigerator"):
             saved_foods({}, bytes(736 * 9 + 1))
+        self.assertEqual(saved_foods(None, None, bytes(736 * 3)), saved_foods(None, None))
+        for malformed in (b"", bytes(736 * 2), bytes(736 * 3 + 1)):
+            with self.assertRaisesRegex(AssetError, "freezer"):
+                saved_foods(None, None, malformed)
 
     def test_first_fill_follows_both_shell_thresholds(self):
         self.assertTrue(larger_layout(1001, 681))
@@ -399,6 +409,8 @@ class KitchenSceneTests(unittest.TestCase):
         # wide.
         self.assertEqual(door_regions((0, 85, 298, 448)),
                          ((75, 85, 298, 448), ((0, 85, 42, 448), (256, 85, 298, 448))))
+        self.assertEqual(door_regions((1, 0, 293, 86), freezer=True),
+                         ((60, 0, 293, 86), ((1, 0, 42, 86), (252, 0, 293, 86))))
         # Both widths truncate toward zero: three quarters of -13 is -9.75 and a seventh of 13 is 1.
         self.assertEqual(door_regions((5, 0, 18, 10)), ((9, 0, 18, 10), ((5, 0, 6, 10), (17, 0, 18, 10))))
         slots = slot_rects({"left": 0, "top": 85})
@@ -412,6 +424,8 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(away_place(frames, 0, slots[0]), (1, 90, 146))
         self.assertEqual(away_place(frames, 4, slots[4]), (2, 157, 234))
         self.assertEqual(away_place(frames, 8, (-5, 0, 0, 10)), (2, -19, -22))
+        # The freezer uses AwayA itself for all three slots.
+        self.assertEqual(away_place(frames, 9, (68, 3, 130, 77)), (0, 84, 47))
         # A filmstrip without the frame a row asks for shows its last one.
         self.assertEqual(away_place(frames[:2], 4, slots[4])[0], 1)
 
@@ -458,7 +472,7 @@ class KitchenSceneTests(unittest.TestCase):
             '<svg class="movable-toy"', '<g id="milk-bottle"', '<svg class="movable-toy"', '<g id="banana-food-jar"'])
         self.assertEqual([[layer["name"] for layer in call.args[3]] for call in drawn.call_args_list], [
             ["KITCHEN_FR_WIND", "KITCHEN_R_WIND", "KITCHEN_L_WIND", "KITCHEN_MWAVE", "KITCHEN_L_CABINET",
-             "KITCHEN_FREEZER_CABINET", "KITCHEN_M_CABINET", "KITCHEN_CLOSET"],
+             "KITCHEN_M_CABINET", "KITCHEN_CLOSET"],
             ["Yellow Flowers Plant", "Cracker Box", "High Chair"]])
 
         def placed(attributes):
@@ -467,6 +481,8 @@ class KitchenSceneTests(unittest.TestCase):
             return tuple(round(float(value) * size / 100) for value, size in zip(style, (400, 300, 400, 300)))
 
         # CabClosed and EntireArea at the cabinet's rectangle. Each letter keeps the preview's artwork origin.
+        self.assertEqual(placed('data-freezer-shown="shut"'), (20, 20, 10, 5))
+        self.assertEqual(placed('data-freezer-shown="open" hidden'), (20, 20, 10, 5))
         self.assertEqual(placed('data-fridge-shown="shut"'), (20, 22, 10, 9))
         self.assertEqual(placed('data-fridge-shown="open" hidden'), (20, 22, 10, 9))
         self.assertEqual(scene.count('data-magnet="fridge"'), 5)
@@ -481,19 +497,28 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('data-open="false" data-container="20,22,30,31" data-opening="23,22,30,31" '
                       'data-closing="20,22,21,31;29,22,30,31" data-slots="96,42,156,114;157,42,226,113;', fridge)
         self.assertIn('<clipPath id="fridge-clip"><rect x="20" y="22" width="10" height="9"/></clipPath>', scene)
-        # Both the stored bottle and the jar can go back into any slot. Each carries both row frames.
+        self.assertIn('data-freezer-open="false" data-freezer-container="20,20,30,25" '
+                      'data-freezer-opening="22,20,30,25" data-freezer-closing="20,20,21,25;29,20,30,25" '
+                      'data-freezer-slots="87,23,149,97;150,23,220,97;221,23,287,97"', fridge)
+        self.assertIn('<clipPath id="freezer-clip"><rect x="20" y="20" width="10" height="5"/></clipPath>', scene)
+        self.assertIn('<g data-freezer-shown="open" display="none" clip-path="url(#freezer-clip)"></g>', scene)
+        # Both the stored bottle and the jar can go back into either cabinet. Each carries all three row frames.
         self.assertRegex(scene, r'<g data-fridge-shown="open" display="none" clip-path="url\(#fridge-clip\)">'
                                 r'<g data-stored="milk-bottle" data-slot="0" data-places="\[\[1,123,107\],'
                                 r'\[1,188,106\],\[1,254,105\],\[2,125,197\],\[2,190,195\],\[2,256,193\],'
-                                r'\[2,130,289\],\[2,195,285\],\[2,262,281\]\]" transform="translate\(123 107\)">'
+                                r'\[2,130,289\],\[2,195,285\],\[2,262,281\],\[0,116,91\],\[0,183,91\],\[0,252,91\]\]" '
+                                r'transform="translate\(123 107\)">'
+                                r'<image data-away-frame="0" display="none" x="0" y="0" width="4" height="6" '
+                                r'href="data:image/png;base64,[^"]+"/>'
                                 r'<image data-away-frame="1" x="1" y="0" width="4" height="7" href="data:image/png;'
                                 r'base64,[^"]+"/><image data-away-frame="2" display="none" x="2" y="0" width="4" '
                                 r'height="8" href="data:image/png;'
                                 r'base64,[^"]+"/></g><g data-stored="banana-food-jar"')
         self.assertIn('<g data-stored="banana-food-jar" data-slot="4" data-food="banana-food-jar" data-places="'
                       '[[1,122,107],[1,187,106],[1,253,105],[2,124,197],[2,189,195],[2,255,193],[2,129,289],'
-                      '[2,194,285],[2,261,281]]" transform="translate(189 195)"><image data-away-frame="1" '
-                      'display="none" x="1" y="0" width="6" height="7" href=', scene)
+                      '[2,194,285],[2,261,281],[0,115,91],[0,182,91],[0,251,91]]" transform="translate(189 195)">'
+                      '<image data-away-frame="0" display="none" x="0" y="0" width="6" height="6" href=', scene)
+        self.assertIn('<image data-away-frame="1" display="none" x="1" y="0" width="6" height="7" href=', scene)
         self.assertRegex(scene, r'base64,[^"]+"/><image data-away-frame="2" x="2" y="0" width="6" height="8" href=')
         # The jar out of the refrigerator: hidden, held at (300, 300), with its ten portions, grabbed by its resting
         # rectangle, with its Grabbed0, Dropped0 and Resting0 groups.
@@ -713,8 +738,10 @@ class KitchenSceneTests(unittest.TestCase):
                       'data-food-model="" display="none" transform="translate(0 0)">', scene)
         self.assertEqual(re.findall(r'data-food-frame="(\w+)"', scene), ["grabbed", "dropped", "resting"])
         self.assertIn('<g data-food="peas-food-jar" data-places="[[1,122,107],[1,187,106],[1,253,105],[2,124,197],'
-                      '[2,189,195],[2,255,193],[2,129,289],[2,194,285],[2,261,281]]" display="none">'
-                      '<image data-away-frame="1" display="none" x="1" y="0" width="6" height="7" href=', scene)
+                      '[2,189,195],[2,255,193],[2,129,289],[2,194,285],[2,261,281],[0,115,91],[0,182,91],[0,251,91]]" '
+                      'display="none"><image data-away-frame="0" display="none" x="0" y="0" width="6" height="6" href=',
+                      scene)
+        self.assertIn('<image data-away-frame="1" display="none" x="1" y="0" width="6" height="7" href=', scene)
         self.assertRegex(scene, r'<image data-away-frame="2" display="none" x="2" y="0" width="6" height="8" href='
                                 r'"data:image/png;base64,[^"]+"/></g></svg>')
         # Its pickup, drop and dip sounds, and the Spoon's full pose in its color.

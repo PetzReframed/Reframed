@@ -30,6 +30,11 @@ class FakeNode {
     }
     return true;
   }
+  append(child) {
+    if (child.parent) child.parent.children.splice(child.parent.children.indexOf(child), 1);
+    child.parent = this;
+    this.children.push(child);
+  }
   descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
   matches(selector) {
     return selector.split(",").some(part => {
@@ -59,18 +64,27 @@ const image = (dataset, [x, y, width, height], display) =>
 // the browser's storage the page keeps its foods in, if any. `materials` gives the room the rows of materials of its
 // surface map, which the real page has and with which a toy rebounds and rolls. `words` are the random words a food
 // draws its friction and bounce from.
-function kitchen(localStorage = undefined, {materials, words, placement} = {}) {
+function kitchen(localStorage = undefined, {materials, words, placement, freezer = false} = {}) {
   const places = [[1, -100, -40], [1, -85, -40], [1, -70, -40], [2, -100, 0], [2, -85, 0], [2, -70, 0]];
+  if (freezer) places.push([0, -30, 0], [0, 0, 0], [0, 30, 0]);
+  const awayZero = image({awayFrame: "0"}, [170, 45, 10, 10], "none");
   const awayOne = image({awayFrame: "1"}, [170, 60, 10, 10]), awayTwo = image({awayFrame: "2"}, [170, 90, 12, 10], "none");
   const jarStored = new FakeNode("g", {dataset: {stored: "banana-food-jar", slot: "2", food: "banana-food-jar",
                                              places: JSON.stringify(places)},
-                                   attributes: {transform: "translate(-70 -40)"}, children: [awayOne, awayTwo]});
+                                   attributes: {transform: "translate(-70 -40)"}, children: [awayZero, awayOne, awayTwo]});
   const bottleStored = new FakeNode("g", {dataset: {stored: "milk-bottle", slot: "0"}, attributes: {transform: "translate(1 2)"}});
   const contents = new FakeNode("g", {dataset: {fridgeShown: "open"}, attributes: {display: "none"},
                                   children: [bottleStored, jarStored]});
   const fridge = new FakeNode("svg", {id: "kitchen-fridge", dataset: {
     open: "false", container: "10,20,80,120", opening: "28,20,80,120", closing: "10,20,20,120;70,20,80,120",
     slots: "30,30,45,60;46,30,60,60;61,30,75,60;30,70,45,100;46,70,60,100;61,70,75,100"}, children: [contents]});
+  const topShelf = new FakeNode("g", {dataset: {freezerShown: "open"}, attributes: {display: "none"}});
+  if (freezer) {
+    fridge.append(topShelf);
+    Object.assign(fridge.dataset, {freezerOpen: "false", freezerContainer: "100,0,240,90",
+      freezerOpening: "128,0,240,90", freezerClosing: "100,0,120,90;220,0,240,90",
+      freezerSlots: "130,20,160,80;160,20,190,80;190,20,220,80"});
+  }
   fridge.viewBox = {baseVal: {width: 400, height: 300}};
   fridge.getScreenCTM = () => ({inverse: () => ({})});
   fridge.createSVGPoint = () => ({matrixTransform() { return {x: this.x, y: this.y}; }});
@@ -115,7 +129,7 @@ function kitchen(localStorage = undefined, {materials, words, placement} = {}) {
   const at = (node, type, point, timeStamp) => node.dispatchEvent(pointer(type, point, timeStamp, node));
   return {
     fridge, contents, jarStored, bottleStored, awayOne, awayTwo, shut, opened, magnets, jar, hit, frames, scene,
-    carried, timers, events,
+    carried, timers, events, topShelf, awayZero,
     press: (point, time = 0) => at(scene, "pointerdown", point, time),
     pressOn: (node, point) => at(node, "pointerdown", point, 0),
     pressJar: (point, time = 0) => at(jar, "pointerdown", point, time),
@@ -273,6 +287,56 @@ test("a cancelled hold returns the food to its slot while a bottle without a car
 
 // A model of the browser's storage over the records of `records`, a Map.
 const storage = records => ({getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, String(value))});
+
+test("the hand can move a jar between cabinets and the freezer keeps its own shelf across a reload", () => {
+  const records = new Map();
+  let k = kitchen(storage(records), {freezer: true});
+  k.press([40, 50]);
+  k.press([145, 50]);
+  assert.deepEqual(k.events, [["door", {open: true}], ["door", {open: true}]]);
+  k.press([62, 40], 100);
+  k.move([145, 50], 200);
+  k.release([145, 50], 300);
+  assert.equal(k.jarStored.parent, k.topShelf);
+  assert.equal(k.jarStored.getAttribute("transform"), "translate(-30 0)");
+  assert.deepEqual([k.awayZero, k.awayOne, k.awayTwo].map(frame => frame.getAttribute("display")), [null, "none", "none"]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")), [{id: "banana-food-jar", slot: 6}]);
+  k.press([220, 50]);
+  assert.equal(k.topShelf.getAttribute("display"), "none");
+  assert.equal(k.contents.getAttribute("display"), null);
+  assert.deepEqual(k.events.at(-1), ["door", {open: false}]);
+
+  k = kitchen(storage(records), {freezer: true});
+  assert.equal(k.jarStored.parent, k.topShelf);
+  assert.equal(k.topShelf.getAttribute("display"), "none");
+  k.press([145, 50]);
+  assert.equal(k.jar.dataset.held, undefined);
+  assert.equal(k.topShelf.getAttribute("display"), null);
+  k.press([145, 50], 400);
+  assert.equal(k.jar.dataset.held, "true");
+  k.cancel(450);
+  assert.equal(k.jarStored.dataset.slot, "6");
+  assert.equal(k.jarStored.getAttribute("display"), null);
+  k.press([40, 50]);
+  k.press([145, 50], 500);
+  k.move([50, 80], 600);
+  k.release([50, 80], 700);
+  assert.equal(k.jarStored.parent, k.contents);
+  assert.equal(k.jarStored.dataset.slot, "4");
+  assert.equal(k.awayZero.getAttribute("display"), "none");
+  assert.equal(k.awayTwo.getAttribute("display"), null);
+  assert.equal(k.topShelf.children.length, 0);
+});
+
+test("a closed freezer accepts no food even with the refrigerator open", () => {
+  const k = kitchen(undefined, {freezer: true});
+  k.press([40, 50]);
+  k.press([62, 40], 100);
+  k.move([145, 50], 200);
+  k.release([145, 50], 300);
+  assert.deepEqual(k.visibleFrames(), ["dropped"]);
+  assert.equal(k.topShelf.children.length, 0);
+});
 
 test("the Kitchen uses prepared food positions only until the first browser save", () => {
   const placement = [{id: "banana-food-jar", center: [138, 113]}];

@@ -1511,7 +1511,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     return [x + left, y + top, x + right, y + bottom];
   }
   // Kitchen Magnet.toy, RunClicksDropped (RVA 0x1ae0). Use the centre of GrabbedA, even for a fast throw.
-  // The freezer stays shut on the page. An open refrigerator cannot take a letter.
+  // A letter sticks only to a shut door, even when both cabinets are in reach.
   const [freezer, refrigerator] = magnet ? rectangles(scene.dataset.magnetZones) : [];
   const fridge = magnet ? scene.querySelector("#kitchen-fridge") : null;
   function magnetPoint() {
@@ -1520,18 +1520,20 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   function dropMagnet() {
     const point = magnetPoint();
-    settle(!within(point, freezer) && (fridge.dataset.open === "true" || !within(point, refrigerator)));
+    const onFreezer = fridge.dataset.freezerOpen !== "true" && within(point, freezer);
+    const onFridge = fridge.dataset.open !== "true" && within(point, refrigerator);
+    settle(!onFreezer && !onFridge);
     positionDirty = true;
   }
   function followDoor() {
     // Draw checks the complete refrigerator door against Stuck, whose centre can differ from GrabbedA's
     // (RVA 0x1dd0). The refrigerator toggles the display of the letters on it (kitchen-fridge.mjs).
     const point = magnetPoint();
-    if (!physical && within(point, rectangles(fridge.dataset.container)[0])) svg.dataset.fridgeShown = "shut";
-    else {
-      delete svg.dataset.fridgeShown;
-      svg.removeAttribute("display");
-    }
+    delete svg.dataset.fridgeShown;
+    delete svg.dataset.freezerShown;
+    if (physical) svg.removeAttribute("display");
+    else if (within(point, rectangles(fridge.dataset.container)[0])) svg.dataset.fridgeShown = "shut";
+    else svg.dataset.freezerShown = "shut";
     // RunAlways lets go after three consecutive updates outside both insets (RVAs 0x13d6–0x14a5).
     // A stuck letter stays still, so only one already outside the insets needs the countdown.
     if (physical || within(point, freezer) || within(point, refrigerator)) return;

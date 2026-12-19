@@ -1,8 +1,8 @@
-// The Kitchen's refrigerator (babyz/kitchen.md#the-refrigerator). A press on the shut door's opening region opens it
-// and a press on one of the open door's strips shuts it (Kitchen_Fridge::RunClicks, Kitchen RVA 0x2190). A press on
-// a filled slot of the open refrigerator puts that food in the hand (SpriteCabinet::check_run_clicks_on_rect,
-// Babyz.exe VA 0x65c7ca), which holds it at its hold magic. A gentle release over an empty slot of the open
-// refrigerator puts it back (AlpoSprite::RunClicks, SpriteContainer::GetDropTest, SpriteCabinet::MoveAlpoInside), and
+// The Kitchen's refrigerator and freezer (babyz/kitchen.md#the-refrigerator). A press on the shut door's opening
+// region opens it and a press on one of the open door's strips shuts it (Kitchen_Fridge::RunClicks and
+// Kitchen_Freezer::RunClicks, Kitchen RVAs 0x2190 and 0x1c10). A filled slot of either open cabinet puts that food
+// in the hand at its hold magic (SpriteCabinet::check_run_clicks_on_rect, Babyz.exe VA 0x65c7ca). A gentle release
+// over an empty slot puts it back (AlpoSprite::RunClicks, SpriteContainer::GetDropTest, SpriteCabinet::MoveAlpoInside), and
 // a gentle release over the high chair can set it on the tray. The food closet's slots give the hand a new food, and a
 // gentle release over the open food closet puts a food away (kitchen-closet.mjs). A food let go anywhere else falls,
 // rebounds and rolls by the default physics of the movable toys, which it asks for with babyz-toy-motion
@@ -117,12 +117,16 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   if (tray) scene.addEventListener("babyz-chair-position", ({detail}) => positionOnTray(detail.toy, detail.rect));
   const [container] = rects(fridge.dataset.container), [opening] = rects(fridge.dataset.opening);
   const closing = rects(fridge.dataset.closing), slots = rects(fridge.dataset.slots);
+  const [freezer] = rects(fridge.dataset.freezerContainer), [topOpening] = rects(fridge.dataset.freezerOpening);
+  const topClosing = rects(fridge.dataset.freezerClosing);
+  // The freezer starts empty. Appending its three places keeps the original refrigerator slot numbers on reload.
+  const firstFrozen = slots.length;
+  slots.push(...rects(fridge.dataset.freezerSlots));
   const contents = slots.map(() => null);
   for (const stored of fridge.querySelectorAll("[data-stored]")) contents[Number(stored.dataset.slot)] = stored;
   const {width, height} = fridge.viewBox.baseVal;
   // (rand() >> 2) % count, as the food modules draw.
   const draw = count => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % count;
-  let open = false;
   function roomPoint(event) {
     const matrix = fridge.getScreenCTM();
     if (!matrix) return null;
@@ -132,15 +136,22 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const local = point.matrixTransform(matrix.inverse());
     return [Math.floor(local.x), Math.floor(local.y)];
   }
-  function setOpen(next) {
-    open = next;
-    fridge.dataset.open = String(open);
-    // Shut, the cabinet shows CabClosed and the magnets on the door draw. Open, it shows EntireArea and its stored
-    // toys, and the magnets do not draw (SpriteCabinet::Draw, VA 0x65cd76; Sprite_Kitchen_Magnet::Draw, 0x633422).
-    for (const node of doc.querySelectorAll("[data-fridge-shown]")) {
-      shown(node, node.dataset.fridgeShown === (open ? "open" : "shut"));
+  function setOpen(open, top) {
+    fridge.dataset[top ? "freezerOpen" : "open"] = String(open);
+    // Only the cabinet behind this door changes. Its letters disappear while it is open
+    // (SpriteCabinet::Draw, VA 0x65cd76, Sprite_Kitchen_Magnet::Draw, 0x633422).
+    const selector = top ? "[data-freezer-shown]" : "[data-fridge-shown]";
+    for (const node of doc.querySelectorAll(selector)) {
+      shown(node, node.dataset[top ? "freezerShown" : "fridgeShown"] === (open ? "open" : "shut"));
     }
+    // InitTempAlpo binds both doors to Sounds_Area_Kitchen_Fridge (Kitchen RVAs 0x5733 and 0x57ca).
     doc.dispatchEvent(new CustomEvent("babyz-fridge-door", {detail: {open}}));
+  }
+  function openSlot(hand, point) {
+    // The hand selects a slot, but the food's draw point has to be inside the same open cabinet.
+    return slots.findIndex((rect, index) => inside(rect, hand) && (index < firstFrozen
+      ? fridge.dataset.open === "true" && inside(container, point)
+      : fridge.dataset.freezerOpen === "true" && inside(freezer, point)));
   }
   function putOnShelf(stored, slot) {
     // MoveAlpoInside keeps the toy in the slot (VA 0x65ccdf-0x65cd2a). Draw uses the row's away frame.
@@ -148,6 +159,9 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     for (const image of stored.querySelectorAll("[data-away-frame]")) {
       shown(image, Number(image.dataset.awayFrame) === index);
     }
+    // Keep one drawing per food and move it between the two clipped shelves.
+    const shelf = slot < firstFrozen ? '[data-fridge-shown="open"]' : '[data-freezer-shown="open"]';
+    if (!stored.closest(shelf)) fridge.querySelector(shelf).append(stored);
     stored.setAttribute("transform", `translate(${dx} ${dy})`);
     stored.dataset.slot = String(slot);
     contents[slot] = stored;
@@ -309,8 +323,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
       const [fx, fy, fw, fh] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
       const drawPoint = [Math.trunc((2 * (x + fx) + fw) / 2), Math.trunc((2 * (y + fy) + fh) / 2)];
-      const slot = slots.findIndex(rect => inside(rect, point));
-      if (slow && open && inside(container, drawPoint) && slot >= 0 && !contents[slot]) {
+      const slot = slow ? openSlot(point, drawPoint) : -1;
+      if (slot >= 0 && !contents[slot]) {
         store(slot);
         event("babyz-fridge-food-drop");
         return;
@@ -421,14 +435,12 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   const shelves = fridge.querySelector('[data-fridge-shown="open"]');
   const bottle = contents.find(item => item?.dataset.stored === "milk-bottle" && item.dataset.places);
   function storeBottle(slot) {
-    const stored = bottle.cloneNode(true);
-    shelves.append(stored);
-    putOnShelf(stored, slot);
+    putOnShelf(bottle.cloneNode(true), slot);
   }
   if (bottle) scene.addEventListener("babyz-fridge-bottle-drop", event => {
     // As for a jar, test the draw point against the cabinet but use the hand to choose a free slot.
     const {from, cancel, hand, point} = event.detail;
-    const slot = cancel ? from : open && hand && inside(container, point) ? slots.findIndex(r => inside(r, hand)) : -1;
+    const slot = cancel ? from : hand ? openSlot(hand, point) : -1;
     if (slot >= 0 && !contents[slot]) {
       storeBottle(slot);
       event.preventDefault();
@@ -548,15 +560,16 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         scene.dataset.heldToy || scene.querySelector('[data-held="true"]')) return;
     const point = roomPoint(event);
     if (!point) return;
-    if (!open) {
-      if (inside(opening, point)) setOpen(true);
+    // The cabinets share row 85. The refrigerator, drawn last, gets that row.
+    const top = freezer && inside(freezer, point) && !inside(container, point);
+    if (fridge.dataset[top ? "freezerOpen" : "open"] !== "true") {
+      if (inside(top ? topOpening : opening, point)) setOpen(true, top);
       return;
     }
     // SpriteContainer::RunClicks asks the slots in turn for a press inside the cabinet's rectangle (VA 0x664d8c), and
     // the door's routine then looks at its strips.
-    const slot = inside(container, point)
-      ? slots.findIndex((rect, index) => contents[index] && inside(rect, point)) : -1;
-    if (slot >= 0) {
+    const slot = openSlot(point, point);
+    if (slot >= 0 && contents[slot]) {
       const stored = contents[slot];
       if (bottle && stored.dataset.stored === "milk-bottle") {
         const take = new CustomEvent("babyz-fridge-bottle-take", {cancelable: true, detail: {pointer: event, slot}});
@@ -568,7 +581,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       } else foods.get(stored.dataset.food)?.take(event, point, slot);
       return;
     }
-    if (closing.some(rect => inside(rect, point))) setOpen(false);
+    if ((top ? topClosing : closing).some(rect => inside(rect, point))) setOpen(false, top);
   });
 }
 

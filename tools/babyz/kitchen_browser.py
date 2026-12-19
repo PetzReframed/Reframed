@@ -15,8 +15,8 @@ from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_closet import CARRIED, CLOSET, closet_script, closet_view
 from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottle_view, care_output,
                                          draw_point, feeding_scripts, scene_attribute, script_sounds, spoon_view)
-from tools.babyz.kitchen_fridge import (CABINET, FIRST_CONTENTS, FOODS, SLOT_EDGES, food_models, frame_image,
-                                        fridge_scripts, fridge_view, rect_list, slug)
+from tools.babyz.kitchen_fridge import (CABINET, FIRST_CONTENTS, FOODS, FREEZER, FREEZER_SLOT_EDGES, SLOT_EDGES,
+                                        food_models, frame_image, fridge_scripts, fridge_view, rect_list, slug)
 from tools.babyz.kitchen_preview import (KITCHEN_MODULE, TRAY_DROP, draw_layers, first_fill_points,
                                          kitchen_layers, larger_layout)
 from tools.babyz.kitchen_sink import sink_view
@@ -39,8 +39,9 @@ CRACKER_INSTRUCTIONS = (" Press the top of the cracker box to take out a cracker
 COOKIE_INSTRUCTIONS = (" Take the cookie jar from the food closet too. Press the top of the jar to open or shut its "
                        "lid, and press just below the open lid to take out a cookie. Release a cookie slowly "
                        "there to put it back.")
-FRIDGE_INSTRUCTIONS = (" Press the refrigerator door to open or shut it, and drag a food out of the open refrigerator. "
-                       "Release it slowly over an empty place on a shelf to put it back.")
+FRIDGE_INSTRUCTIONS = (" Press the refrigerator door to open or shut it. The freezer opens separately above it."
+                       " Drag a food out and release it slowly over an empty place in either open cabinet."
+                       " Press either outer edge of an open door to close it.")
 MAGNET_INSTRUCTIONS = (" Drag a letter onto the middle of the shut refrigerator or freezer door to stick it there."
                        " Release it elsewhere to let it fall.")
 
@@ -95,14 +96,18 @@ def tray_view(layer: dict, colors: list[str], width: int, height: int) -> str:
             f'<use href="#chair-tray-frames"/></svg>')
 
 
-def saved_foods(room, cabinet: bytes | None) -> list[dict]:
+def saved_foods(room, cabinet: bytes | None, freezer: bytes | None = None) -> list[dict]:
     """Seed the Kitchen's existing food records. A missing file keeps that part of the first fill."""
-    shelves = FIRST_CONTENTS
-    if cabinet is not None:
-        if len(cabinet) != len(SLOT_EDGES) * ALPO_INFO_SIZE:
-            raise AssetError("Expected one saved Kitchen refrigerator record for each slot")
-        saved = saved_toy_placements(cabinet, ("Milk Bottle", *FOODS), "Kitchen refrigerator")
-        shelves = sorted((row.record, name) for name, rows in saved.items() for row in rows)
+    def shelf_records(data, name, count, start):
+        if len(data) != count * ALPO_INFO_SIZE:
+            raise AssetError(f"Expected one saved Kitchen {name} record for each slot")
+        saved = saved_toy_placements(data, ("Milk Bottle", *FOODS), f"Kitchen {name}")
+        return sorted((start + row.record, toy) for toy, rows in saved.items() for row in rows)
+
+    shelves = (list(FIRST_CONTENTS) if cabinet is None else
+               shelf_records(cabinet, "refrigerator", len(SLOT_EDGES), 0))
+    if freezer is not None:
+        shelves.extend(shelf_records(freezer, "freezer", len(FREEZER_SLOT_EDGES), len(SLOT_EDGES)))
     milk = {"id": "milk-bottle", "slots": [slot for slot, name in shelves if name == "Milk Bottle"]}
     foods = [milk]
     # The original shelf foods have room drawings. The other kinds begin as hidden models,
@@ -135,7 +140,7 @@ def saved_foods(room, cabinet: bytes | None) -> list[dict]:
 def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: bool = False, hosted: bool = False,
                        saved_baby: Path | None = None, house: list | None = None, crib: bool = False,
                        toy_placements: Path | None = None, fridge_placements: Path | None = None,
-                       adoption: NewBaby | None = None) -> None:
+                       freezer_placements: Path | None = None, adoption: NewBaby | None = None) -> None:
     """Write the Kitchen's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
     Kitchen joins it instead. With `crib` its pose view also holds the frames of the Nursery's crib and of sleep, the
     reach for an offered toy and the Clothes Closet's changing table, for a page that holds those rooms too, and the
@@ -163,7 +168,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     after = [layer for layer in layers[index + 1:] if layer["name"] != "Milk Bottle"]
     magnets = "".join(magnet_view(layer, colors, width, height) for layer in after if "magnet" in layer)
     toys = [layer for layer in after if "magnet" not in layer]
-    fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index])
+    freezer = next(layer for layer in layers if layer["name"] == FREEZER)
+    fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index], freezer)
     sink, sink_script = sink_view(room, colors, width, height, language)
     bottle_point = dict(first_fill_points(larger)).get("Milk Bottle")
     chair_rect = next((layer["rect"] for layer in layers if layer["name"] == "High Chair"), None)
@@ -183,7 +189,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
              if feeding and closet_layer and 'id="layered-bite"' in pose_view else "")
     closet = closet_view(game_dir, room, colors, width, height, closet_layer) if spoon else ""
     # The foods the closet gives that the refrigerator does not hold come as models (babyz/kitchen.md#the-food-closet).
-    models = food_models(game_dir, room, colors, width, height, language) if closet else {"foods": "", "sounds": {}}
+    models = (food_models(game_dir, fridge["slots"], colors, width, height, language)
+              if closet else {"foods": "", "sounds": {}})
     fridge["sounds"]["foods"].update(models["sounds"])
     # The closet's toys the hand carries as the other rooms' toys come as hidden models of the closet's copies
     # (babyz/kitchen.md#the-food-closet).
@@ -202,11 +209,11 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     zones = ""
     if magnets:
         # Kitchen_Freezer and Kitchen_Fridge keep these insets at +0x4738 (Kitchen RVAs 0x1c53 and 0x21d3).
-        left, top, right, bottom = next(layer["door"] for layer in layers if layer["name"] == "KITCHEN_FREEZER_CABINET")
-        freezer = (left + 70, top + 15, right - 40, bottom - 15)
+        left, top, right, bottom = freezer["door"]
+        freezer_inset = (left + 70, top + 15, right - 40, bottom - 15)
         left, top, right, bottom = layers[index]["door"]
         door = (left + 90, top + 15, right - 50, bottom - 80)
-        zones = f' data-magnet-zones="{rect_list([freezer, door])}"'
+        zones = f' data-magnet-zones="{rect_list([freezer_inset, door])}"'
         listing, waves = game_dir / "Resource/BabyzRez.dll", game_dir / "Resource/BabyzSnd.dll"
         if listing.is_file() and waves.is_file():
             # Flavor 8 uses the global plastic pickup and drop (Kitchen Magnet RVA 0x14ff).
@@ -223,7 +230,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
 }"""
     backdrop = image_source(png_image(width, height, indices, colors))
     below = [None] * (width * height)
-    draw_layers(below, width, height, [layer for layer in layers[:index] if not closet or layer is not closet_layer])
+    draw_layers(below, width, height, [layer for layer in layers[:index]
+                                       if layer is not freezer and (not closet or layer is not closet_layer)])
     props = image_source(sprite_png({"width": width, "height": height, "indices": below}, colors))
     foreground = [None] * (width * height)
     tray = ""
@@ -248,8 +256,9 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     # How this page prepared the room. The house page, whose rooms are the game's, leaves it out.
     prepared = (f"The Kitchen after its first fill in the {'larger' if larger else 'smaller'} window layout, "
                 "with its doors shut and one high chair. ")
-    if host is not None or fridge_placements is not None:
-        prepared = "The Kitchen with the supplied toy or refrigerator records and one high chair. "
+    has_saved_foods = host is not None or fridge_placements is not None or freezer_placements is not None
+    if has_saved_foods:
+        prepared = "The Kitchen with the supplied toy or shelf records and one high chair. "
     instructions = ("Press the baby near the neck and drag to carry it. Release to let go." +
                     (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS + (SPOON_INSTRUCTIONS if closet else "") +
                     (MAGNET_INSTRUCTIONS if magnets else "") + (SINK_INSTRUCTIONS if sink else "") +
@@ -265,9 +274,10 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     case = f' data-chair-rect="{",".join(map(str, chair_rect))}"' if chair_rect else ""
     # The care line starts from the saved baby's fields when the page is prepared with one.
     foods = ""
-    if host is not None or fridge_placements is not None:
+    if has_saved_foods:
         cabinet = fridge_placements.read_bytes() if fridge_placements is not None else None
-        data = json.dumps(saved_foods(placements, cabinet), separators=(",", ":"))
+        frozen = freezer_placements.read_bytes() if freezer_placements is not None else None
+        data = json.dumps(saved_foods(placements, cabinet, frozen), separators=(",", ":"))
         foods = f' data-kitchen-foods="{escape(data)}"'
     scene = f'<div class="scene" data-room="Kitchen"{feeding}{case}{foods}{zones}>{content}</div>'
     below = care_output(save, adoption.code.fatness if adoption else None) if feeding else ""
@@ -312,13 +322,14 @@ def main() -> None:
     parser.add_argument("--saved-baby", type=Path, help="Open the Kitchen with the name, appearance and child script of a local .baby")
     parser.add_argument("--toy-placements", type=Path, help="Load the Kitchen host's saved AlpoInfo records")
     parser.add_argument("--fridge-placements", type=Path, help="Load the nine saved Kitchen refrigerator slots")
+    parser.add_argument("--freezer-placements", type=Path, help="Load the three saved Kitchen freezer slots")
     args = parser.parse_args()
     if not args.game_dir:
         parser.error("Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation")
     try:
         write_kitchen_page(args.game_dir, args.output, smaller_layout=args.smaller_layout, hosted=args.hosted,
                            saved_baby=args.saved_baby, toy_placements=args.toy_placements,
-                           fridge_placements=args.fridge_placements)
+                           fridge_placements=args.fridge_placements, freezer_placements=args.freezer_placements)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
 
