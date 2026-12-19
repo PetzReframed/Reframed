@@ -1269,11 +1269,12 @@ nap of two buddies in play.
 
 ## The Scene menu
 
-The menu is described in [The Scene menu](../interface/scene-menu.md).
+See [The Scene menu](../interface/scene-menu.md) for its controls and
+[Room Items checks](cheats.md#room-items-cheat) for the item list and **Bring**.
 
-Component tests (Node), which pass:
+Component tests (Node) cover the following behavior.
 
-- `tests/petz/browser-scene-menu.test.mjs`: the five rows with their commands and keys, the menu's place after Tools
+- `tests/petz/browser-scene-menu.test.mjs`: the rows with their commands and keys, the menu's place after Tools
   and only where the game gives rows, the greyed-out menu in a room without settings and its change from room to
   room, a row's check box state and tick, a click that changes the setting and closes the menu, a row of a room the
   game has left, and the deployment keys that hide or disable the menu or one row.

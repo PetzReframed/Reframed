@@ -53,8 +53,8 @@ export function createNativeWildWestRoomContents(world){
   if(rand()%100<10)tortoise(area,f);
   if(rand()%100<10)area.fieldc9c=tumbleweedz(area,f,rect);
  });}
- // InitTemp's three conditional toys, each in InitTemp's frame: for its own draws, or for Cheat Options > Rooms > Room
- // items (browser-cheat-room-items.js), which asks for one of them now (makeToy; null when it cannot be loaded).
+ // InitTemp's three conditional toys, each in InitTemp's frame: for its own draws, or for Scene > Room Items
+ // (browser-cheat-room-items.js), which asks for one of them now (makeToy; null when it cannot be loaded).
  function found(area,f,rect,path){area.fieldc90=loadToy(f.h,path);if(!nil(area.fieldc90)){
    const toy=area.fieldc90;actorVirtual(toy,area.fieldc90.execution.field0,0x2d8,1,0);
    const p=placement(rect,f.v.record(164,8)),y=p.field4,x=p.field0,receiver=area.fieldc90,table=area.fieldc90.execution.field0;
@@ -72,7 +72,7 @@ export function createNativeWildWestRoomContents(world){
   if(!nil(area.fieldc94)){const receiver=area.fieldc94,table=area.fieldc94.execution.field0;actorVirtual(receiver,table,0x6c,1);}
   dispose('fieldc98');
  });}
- // KillTemp's found-toy step (in its frame on leaving). Cheat Options > Rooms > Room items (browser-cheat-room-items.js)
+ // KillTemp's found-toy step (in its frame on leaving). Scene > Room Items (browser-cheat-room-items.js)
  // asks for it too, before it makes another found toy: the earlier one goes as it goes on leaving.
  function killFound(area){
   const found=area.fieldc90;if(!nil(found)){const first=found.execution.field3b64,host=nil(first)?null:found.execution.field3b64,parent=nil(host)?null:castNativeStartupArea(host,world),heap=nativeRuntimeMemoryFor(area);

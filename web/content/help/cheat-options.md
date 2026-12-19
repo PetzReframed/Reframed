@@ -1,6 +1,6 @@
 # Cheat Options
 
-Cheat Options lets you change your Petz, the Toyz in your Carrying Case and the Play Scene you are in. Each change works at once. Use Save Petz in the File menu to keep the changes you make to your Petz.
+Cheat Options lets you change your Petz and the Toyz in your Carrying Case. Each change works at once. Use Save Petz in the File menu to keep the changes you make to your Petz.
 
 ## Changing Your Petz
 
@@ -28,6 +28,6 @@ On the Toys tab, Unlock supported toys puts every toy the game supports in your 
 
 Use Go To for travel rooms. Choose weather and time of day in the Scene menu.
 
-On the Rooms tab, use **Room Items** to bring in one of the current Play Scene's own items.
+Choose **Scene > Room Items...** to bring in one of the current Play Scene's own items.
 
 To call a Host or send a visitor home, open **Hosts Options** in the Options menu.

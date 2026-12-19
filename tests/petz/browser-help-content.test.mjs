@@ -142,7 +142,7 @@ test('a kind of paragraph the help file does not have is drawn as its body text'
 test('the shipped help pages: each listed page is written for players, and each window\'s Help button names one of them',async()=>{
  const text=async name=>(await readFile(new URL('../../web/'+name,import.meta.url),'utf8')).replace(/\r\n/g,'\n');
  const names=validateBrowserHelpPages(JSON.parse(await text('content/help/contents.json')));
- assert.deepEqual(names,['welcome','saving-your-petz','sound-and-general-options','playpen','keybind-options','hosts-options','behavior-options','mutation-options','hex-options','cheat-options','breed-tool','pet-editor','asset-editor','debug-options','resetting-the-game','problems']);
+ assert.deepEqual(names,['welcome','saving-your-petz','sound-and-general-options','playpen','keybind-options','hosts-options','room-items','behavior-options','mutation-options','hex-options','cheat-options','breed-tool','pet-editor','asset-editor','debug-options','resetting-the-game','problems']);
  for(const name of names){
   const source=await text(`content/help/${name}.md`),topic=browserHelpPortTopic(source,helpFile(),name);
   assert.ok(source.startsWith('# ')&&topic.title!==name,name);
@@ -150,9 +150,9 @@ test('the shipped help pages: each listed page is written for players, and each 
   assert.doesNotMatch(source,/\.(?:md|js|json)\b|0x[0-9a-f]|\b[0-9a-f]{6}\b|\bport\b|`/i,name);
  }
  // Each Help button is a footer(p,{help:'<page>'}) of a panel (shared/browser-options-panels.js).
- const panels=(await Promise.all(['petz/browser-options-panels.js','petz/browser-breed-panel.js','petz/browser-pet-editor-panel.js','petz/browser-cheat-panel.js','shared/browser-options-panels.js'].map(text))).join('\n');
+ const panels=(await Promise.all(['petz/browser-options-panels.js','petz/browser-breed-panel.js','petz/browser-pet-editor-panel.js','petz/browser-cheat-panel.js','petz/browser-cheat-room-items-panel.js','shared/browser-options-panels.js'].map(text))).join('\n');
  const named=[...panels.matchAll(/footer\(p,\{[^}]*help:'([a-z-]+)'/g)].map(m=>m[1]).sort();
- assert.deepEqual(named,['behavior-options','breed-tool','cheat-options','debug-options','hex-options','hosts-options','keybind-options','mutation-options','pet-editor','sound-and-general-options']);
+ assert.deepEqual(named,['behavior-options','breed-tool','cheat-options','debug-options','hex-options','hosts-options','keybind-options','mutation-options','pet-editor','room-items','sound-and-general-options']);
  for(const name of named)assert.ok(names.includes(name),name);
 });
 

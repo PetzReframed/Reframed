@@ -315,7 +315,7 @@ to its previous value if no host comes. `world.nativeHostCharacterCall` makes
 Above 1 Call is allowed while fewer hosts than the limit are here (the pointer
 first lets its host go, as in RunUpdate) and Send back takes the host chosen.
 
-Cheat Options > Rooms > **Room items** brings one of the toys a room itself brings in
+[Scene > Room Items...](../interface/scene-menu.md#room-items) requests one of the current room's own toys
 (`web/petz/browser-cheat-room-items.js`). Each room module offers its own steps for
 one chosen toy: the South Seas' themed-toy steps (`makeThemedToy`), the Wild
 West's and the Beach's entry branches (`makeToy`), the Snow Scene's Carrot

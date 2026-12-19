@@ -270,6 +270,7 @@ hyphens; the page's first `# ` heading is the topic's title (its name, when it h
 | `sound-and-general-options` | Sound and General Options | |
 | `playpen` | The Playpen | |
 | `keybind-options` | Keybind Options | its window's Help button |
+| `room-items` | Room Items | Help in Scene > Room Items... |
 | `behavior-options` | Behavior Options | its window's Help button |
 | `hex-options` | Hex Options | its window's Help button |
 | `mutation-options` | Mutation Options | its window's Help button |
@@ -327,16 +328,17 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 | `hex-options` | [Options > Hex Options](options-windows.md#hex-options) | after Cancel | Where to add palette files and what changes for eyelid genes. |
 | `mutation-options` | [Options > Mutation Options](options-windows.md#mutation-options) | after Cancel | "Each number is the chance, for every kitten or puppy born, that this part may come out different from its parents. It counts for natural litters and for Tools > Breed." |
 | `cheat-options` | Options > Cheat Options ([its actions](menus.md#native-page-menus-go-to-and-options)) | at the right end of the Refresh row | "Use File > Save Petz to keep pet changes." |
+| `room-items` | [Scene > Room Items...](scene-menu.md#room-items) | after Close | The current room, item list and reason if an item is unavailable. |
 | `keybind-options` | [Options > Keybind Options](options-windows.md#options--keybind-options) | after Cancel | "Choose a single key for each control." |
 
 Help follows OK and Cancel, or Close for windows without a rollback.
-Breed, the Editor chooser and Cheat Options keep Refresh at the left end of the row.
+Breed, the Editor chooser, Cheat Options and Room Items keep Refresh at the left end of the row.
 Debug opens `debug-options`. Sound opens `sound-and-general-options` and Hosts opens `hosts-options`.
 Buttons are 23 pixels high and at least 75 pixels wide with 6-pixel gaps.
 
 The texts the windows had (the Breed window's notes on parents, the mother, the amount, the age, the sex and the
 family tree; the chooser's notes on the pause, the copy and the template pet; Behavior Options' notes on goals and on
-the reactions the game starts, Cheat Options' notes on Neglect, Pets that left, pregnancy, rooms and room items,
+the reactions the game starts, Cheat Options' notes on Neglect, Pets that left and pregnancy,
 and Keybind Options' note on keeping and Cancel) are their pages' text now, written for players.
 Hosts Options explains how to call a visitor and send one home. The Cheat Options page
 also holds the cheat notes the former single help page had, so that each window is explained in one place.

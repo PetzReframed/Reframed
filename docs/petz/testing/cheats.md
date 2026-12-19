@@ -2,9 +2,9 @@
 
 [Documentation](../../README.md) | [Testing](README.md)
 
-What is verified about the Cheat Options window and each cheat: the pet limit and litter size, needs and growth,
-pregnancy and sex, neglect and room items. This page also covers visitors in Hosts Options and Scene weather and lighting. The window is described in
-[Options windows](../interface/options-windows.md).
+These checks cover [Cheat Options](../interface/options-windows.md), including the pet limit, litter size,
+needs, growth, pregnancy, sex and neglect. They also cover visitors in Hosts Options and the
+[Scene menu](../interface/scene-menu.md) controls for room items, weather and lighting.
 
 Node tests named `*-original.test.mjs` run on the imported assets with pets the fixture builds. Browser checks run
 the published page in headless Edge with their own storage and real input, end with the game's Close (no native
@@ -66,10 +66,12 @@ This establishes the due-time transition,
 not a complete browser birth or natural mating outcome.
 
 `python -m tests.petz.check_browser_cheat_options --runtime main` and `--runtime worker`
-both pass on the actual page with isolated browser profiles and the pre-Circus
+both passed on the actual page with isolated browser profiles and the pre-Circus
 catalog. In that catalog, the native Case expands from 8 to 82 entries; a repeated unlock adds none, and two fresh startups
 retain every path, selector and ID with original catalog ordering.
-The Rooms tab check looks for Room Items and verifies that Hosts and Room Access are absent. No-pet controls remain disabled until an explicit selection.
+The current check expects only **Pets** and **Toys** tabs and verifies that Hosts,
+Room Items and Room Access are absent.
+Pet controls remain disabled until an explicit selection.
 
 Each run imports a copy of the test male cat, built through the port's adoption
 (`tests/petz/built_pets.py`), travels through Go To to the Family
@@ -325,7 +327,7 @@ python -m tests.petz.check_browser_room_cheats --runtime main|worker --out <new 
 
 The browser check starts with the Petz 5 room set on both launches. It reads
 the native lighting controller, which restored rooms can omit when switching
-between day and night artwork. It opens Cheat Options > Rooms to check that the old selectors
+between day and night artwork. It opens Cheat Options to check that the old selectors
 are absent. It then uses Scene > Weather Effects and Scene > Day-Night Effects
 in an empty profile. It checks Back Yard rain, snow and Clear against the native
 makers and backdrop. Natural Weather restores the scheduler and can leave
@@ -457,7 +459,7 @@ python tests/petz/check_browser_cheat_room_items.py --runtime main
 The check launches its browser headless with `--disable-gpu`. Each run starts
 three servers of its own (skip-pregame, a fresh profile in the Adoption Center,
 no pets; two of them with the policy key from a `.env` read through
-`server.shared.runtime_config`) and drives Cheat Options > Rooms > **Room items**
+`server.shared.runtime_config`) and drives [Scene > Room Items...](../interface/scene-menu.md#room-items)
 through the page:
 
 - The Adoption Center brings no items of its own: the drop-down holds "This
@@ -495,22 +497,23 @@ through the page:
   visit, which the run records and then does not bring); a second gift in
   Arabia while its host is here; a butterfly once two are in the Back Yard. A
   host that came by itself before the gift was asked for is first
-  sent back with Hosts > Send back, and that is recorded too.
+  sent back with Hosts Options > Send Back, and that is recorded too.
 - A touch context (Chromium emulation with `is_mobile` and `has_touch`; no
   physical phone) at 390x844 and 844x390, in the Wild West with the touch bar
   showing: the drop-down and Bring are 44 pixels high and lie inside the game
   frame (the stage below the game's menu bar), and a touch on Bring brings the
   chosen toy.
-- `menu.options.cheat_options.room_item` disabled: the group shows with the
-  drop-down and Bring off and "Disabled for this game."; hidden: there is no
-  Room items group. The game refuses the request in both ("This cheat is
-  disabled for this game.").
+- Disabling `menu.options.cheat_options.room_item` greys out **Room Items...** in
+  **Scene**. Hiding it removes the row. The game refuses a direct **Bring**
+  request in both cases.
 
 The game of the rooms part is closed with zero owners, and the check fails if a
-source file changed while it ran. Both runtimes pass:
-each refusal worded as above, the drop-down and Bring 44 pixels high inside the
-frame at both phone sizes, both policy pages as described, and the Haunted
-Mansion offering nothing. The main run brought 44 toys. The worker run brought
+source file changed while it ran.
+
+Earlier runs in both runtimes used the controls inside Cheat Options. They covered
+the refusals, the 44-pixel drop-down and Bring button at both phone sizes and the
+empty Haunted Mansion list. Those results predate the Scene dialog and its menu
+restrictions. The main run brought 44 toys. The worker run brought
 42: there the Wild West and the Beach had made their own Desert Tortoise and
 Hermit Crab on entering, so those two were refused rather than brought, and a
 Circus host that had come by itself was sent back (one press) before the gift

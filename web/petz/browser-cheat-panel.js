@@ -3,11 +3,10 @@ import {classicTabs} from '../shared/browser-classic-dialog-style.js';
 import {BROWSER_PET_LIMIT_CONTROL,BROWSER_PET_LIMIT_DEFAULT_CAP} from '../shared/browser-pet-limit-setting.js';
 import {browserCheatControlKey,browserCheatWords} from './browser-cheat-options.js';
 import {browserCheatConfirm} from './browser-cheat-confirm.js';
-import {buildBrowserCheatRoomItemSection} from './browser-cheat-room-items-panel.js';
 // Options > Cheat Options: the controls of the classic port panel made by
 // browser-options-panels.js (its helpers are passed in). Every action has its
 // own control key (browserCheatControlKey); a hidden action is left out and a
-// disabled one stays disabled. Tabs separate pet, toy and room actions.
+// disabled one stays disabled. Tabs separate pet and toy actions.
 // What each action does is in its Help page (web/content/help/cheat-options.md), which the Help button opens; the
 // window keeps one line, Save Petz's. The caption's X and Escape close it.
 const NEEDS=['energy','fullness','fatness','sickness','catnip','fleas','breeding','neglect'];
@@ -28,7 +27,7 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  const number=(parent,label,max,allowed)=>{const e=input(p,label,'number',parent);e.min='0';e.max=String(max);e.step='1';e.style.width='70px';p.controls.at(-1).allowed=allowed;e.addEventListener('input',()=>enabled(p));return e;};
  const valid=(e,max=100)=>e.value.trim()!==''&&Number.isInteger(Number(e.value))&&Number(e.value)>=0&&Number(e.value)<=max;
  const summary=node('p');summary.setAttribute('role','status');summary.setAttribute('aria-live','polite');p.body.appendChild(summary);
- const {panels,select:selectTab}=classicTabs(node,p.body,{name:'cheat',label:t('cheats.categories'),keys:['pets','toys','rooms'],text:key=>t('cheats.tab.'+key)}); //the tab row is the shared one (browser-classic-dialog-style.js)
+ const {panels,select:selectTab}=classicTabs(node,p.body,{name:'cheat',label:t('cheats.categories'),keys:['pets','toys'],text:key=>t('cheats.tab.'+key)}); //the tab row is the shared one (browser-classic-dialog-style.js)
  selectTab('pets');
  const section=(label,parent=panels.pets)=>{const e=node('fieldset');e.style.margin='8px 0';e.appendChild(node('legend',label));parent.appendChild(e);return e;};
  let showLimit=()=>{};
@@ -45,11 +44,6 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  }
  const toys=section(t('cheats.toyCase'),panels.toys),inventorySummary=add(toys,node('p'));
  act(toys,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false));
- const roomSummary=add(panels.rooms,node('p'));
- const itemSection=buildBrowserCheatRoomItemSection(p,{node,button,enabled,isActive,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state)});
- function showRoom(){const room=p.status?.room;roomSummary.textContent=room?.name?t('cheats.room.current',{room:room.name}):t('cheats.room.unavailable');
-  itemSection.show();
- }
  const petSection=section(t('cheats.pet'));petSection.appendChild(node('p',t('cheats.saveNote')));
  // Pets in the Case (awayPets) are listed too, for the neglect cheats only.
  const owned=()=>[...(p.status?.pets??[]),...(p.status?.awayPets??[])];
@@ -108,7 +102,7 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
   if(row?.needs)details.textContent=t('cheats.detailsWithNeeds',{details:details.textContent,needs:NEEDS.map((name,i)=>t('cheats.needValue',{need:t('cheats.need.'+name),value:row.needs[i]})).join(t('list.separator'))});
   const time=row?.pregnancy;pregnancyDetails.textContent=!row?'':typeof row.pregnant==='boolean'&&!row.pregnant?t('cheats.notPregnant'):time?t('cheats.pregnancyProgress',{elapsed:Math.floor(time.elapsedSeconds/3600),due:time.dueSeconds/3600}):row.pregnant?t('cheats.incompletePregnancy'):'';
  }
- const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;showLimit();showRoom();const inventory=state.inventory?.toys;
+ const show=state=>{if(!isActive())return;const previous=pet.value;p.status=state;showLimit();const inventory=state.inventory?.toys;
   inventorySummary.textContent=Number.isInteger(inventory?.available)&&Number.isInteger(inventory?.total)?t('cheats.inventoryCount',{label:t('cheats.tab.toys'),available:inventory.available,total:inventory.total}):'';
   if(state.inventory?.ready===false&&state.inventory.reason)inventorySummary.textContent=words(state.inventory,'reason');summary.textContent=words(state,'message')||(state.ready?t('cheats.summary'):words(state,'reason')||t('cheats.unavailable'));
   const rows=[...(state.pets??[]),...(state.awayPets??[])];options(pet,[['',rows.length?t('cheats.choosePet'):t('cheats.noPets')],...rows.map(row=>[row.id,row.away?t('cheats.petInCase',{name:row.name}):row.name])],false);pet.value=rows.some(row=>String(row.id)===previous)?previous:'';

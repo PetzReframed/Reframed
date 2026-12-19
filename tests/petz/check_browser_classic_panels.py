@@ -237,10 +237,13 @@ def run(browser, origin, runtime):
         def tools(item):
             page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
             page.get_by_role('menuitem', name=re.compile(item)).click()
+        def room_items():
+            page.get_by_role('menubar').get_by_role('menuitem', name='Scene', exact=True).click()
+            page.locator('[data-port-command="scene-room-items"]').click()
         out['helpRows'] = rows = {}
         for kind, open_window, first in (('keybind', lambda: menu(page, '^Keybind Options'), 'OK'), ('behavior', lambda: menu(page, '^Behavior Options'), 'OK'),
                                          ('mutation', lambda: menu(page, '^Mutation Options'), 'OK'),
-                                         ('hex', lambda: menu(page, '^Hex Options'), 'OK'),
+                                         ('hex', lambda: menu(page, '^Hex Options'), 'OK'), ('room-items', room_items, 'Refresh'),
                                          ('cheat', lambda: menu(page, '^Cheat Options'), 'Refresh'), ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Editor'), 'Refresh')):
             open_window(); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000)
             if kind == 'behavior':
@@ -261,9 +264,8 @@ def run(browser, origin, runtime):
                 assert len(lefts) == 10 and len(boxes['info']) == 10 and max(lefts) - min(lefts) <= .5 and max(boxes['info']) - min(boxes['info']) <= .5, boxes
                 assert all(abs(b['width'] - 60) <= .5 and abs(b['height'] - 21) <= .5 and b['radius'] == '0px' and b['padding'] == '3px' and b['digits'] <= b['room'] for b in boxes['boxes']), boxes
             if kind == 'cheat':
-                for tab in ('Toys', 'Rooms'):
-                    node.get_by_role('tab', name=tab, exact=True).click(); page.wait_for_timeout(300)
-                    rows['cheat ' + tab] = help_row(page, kind, first, fits=False)
+                node.get_by_role('tab', name='Toys', exact=True).click(); page.wait_for_timeout(300)
+                rows['cheat Toys'] = help_row(page, kind, first, fits=False)
             game_shot(page, f'{kind}-help-row-{runtime}.png')
             node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
         # The caption close button closes a panel as Close does; before that, a

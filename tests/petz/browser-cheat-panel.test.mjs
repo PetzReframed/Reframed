@@ -37,23 +37,23 @@ const key=name=>'menu.options.cheat_options.'+name;
 test('category tabs support keyboard navigation without resetting the selected pet or running actions',async()=>{
  const f=fixture([row('a',maleCat.name,false)]);await f.api.open('cheat');f.choose('Pet','a');
  const tabs=f.container.querySelectorAll('button').filter(n=>n.getAttribute('role')==='tab'),panels=f.container.querySelectorAll('div').filter(n=>n.dataset.cheatPanel);
- assert.deepEqual(tabs.map(n=>n.textContent),['Pets','Toys','Rooms']);assert.deepEqual(panels.map(n=>n.hidden),[false,true,true]);
- tabs[0].fire('keydown',{key:'End'});assert.equal(f.doc.activeElement,tabs[2]);assert.deepEqual(panels.map(n=>n.hidden),[true,true,false]);
- tabs[2].fire('keydown',{key:'ArrowRight'});assert.equal(f.doc.activeElement,tabs[0]);assert.equal(f.input('Pet').value,'a');assert.deepEqual(f.calls,[]);
- assert.deepEqual(tabs.map(n=>n.tabIndex),[0,-1,-1]);f.api.dispose();
+ assert.deepEqual(tabs.map(n=>n.textContent),['Pets','Toys']);assert.deepEqual(panels.map(n=>n.hidden),[false,true]);
+ tabs[0].fire('keydown',{key:'End'});assert.equal(f.doc.activeElement,tabs[1]);assert.deepEqual(panels.map(n=>n.hidden),[true,false]);
+ tabs[1].fire('keydown',{key:'ArrowRight'});assert.equal(f.doc.activeElement,tabs[0]);assert.equal(f.input('Pet').value,'a');assert.deepEqual(f.calls,[]);
+ assert.deepEqual(tabs.map(n=>n.tabIndex),[0,-1]);f.api.dispose();
 });
 
-test('Rooms leaves weather and time to Scene even after refreshing a supported room',async()=>{
+test('Cheat Options leaves room items, weather and time to Scene even after refreshing a supported room',async()=>{
  const f=fixture([]),room={id:'backYard',name:'Back Yard',weather:{supported:true,enabled:true,mode:'rain'},time:{supported:true,mode:'night'}};
  f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{},room});
- await f.api.open('cheat');const tab=f.container.querySelectorAll('button').find(n=>n.dataset.cheatTab==='rooms');tab.fire('click');
+ await f.api.open('cheat');
  await f.button('Refresh').fire('click');await settle();
- assert.equal(tab.getAttribute('aria-selected'),'true');assert.equal(f.input('Weather'),undefined);assert.equal(f.input('Time Of Day'),undefined);
+ assert.ok(!f.button('Bring')&&!f.input('Item'));assert.equal(f.input('Weather'),undefined);assert.equal(f.input('Time Of Day'),undefined);
  assert.deepEqual(f.calls,[]);f.api.dispose();
 });
 
-test('Cheat Options separates pet, toy and room groups; pet values fill from the selected pet',async()=>{
- const f=fixture([row('a',maleCat.name,false),row('b',femaleCat.name,true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot Be Undone','Pets That Left','Pregnancy','Toy Case','Room Items']);
+test('Cheat Options separates pet and toy groups; pet values fill from the selected pet',async()=>{
+ const f=fixture([row('a',maleCat.name,false),row('b',femaleCat.name,true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot Be Undone','Pets That Left','Pregnancy','Toy Case']);
  for(const label of ['Set Need','Set Trait','Spay / Neuter','Award Certificate','Set Results','Speed Up Pregnancy'])assert.equal(f.button(label).disabled,true,label);
  // The pair cheats left the window for Tools > Breed (browser-breed-panel.js).
  for(const label of ['Love','Make pregnant'])assert.equal(f.button(label),undefined,label);assert.equal(f.input('Partner'),undefined);assert.equal(f.input('Litter size'),undefined);

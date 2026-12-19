@@ -8,6 +8,7 @@ import {createBrowserOptionsPanels as createOptionsPanels,browserLatestWrites} f
 import {buildBrowserHostPanel} from './browser-host-options.js';
 import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
 import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
+import {buildBrowserRoomItemsPanel} from './browser-cheat-room-items-panel.js';
 import {buildBrowserCheatHostSection} from './browser-cheat-hosts-panel.js';
 import {buildBrowserBehaviorPanel} from './browser-behavior-panel.js';
 import {buildBrowserMutationPanel} from './browser-mutation-panel.js';
@@ -71,6 +72,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    for(const [value,text]of [['',t('debug.resetChoose')],['rooms',t('debug.resetRooms')],['all',t('debug.resetAll')]]){const option=node('option',text);option.value=value;scope.appendChild(option);}scope.value='';resetLabel.appendChild(scope);p.body.appendChild(resetLabel);p.controls.push({element:scope,allowed:()=>true});scope.addEventListener('change',()=>enabled(p));
    p.body.appendChild(button(p,t('debug.reset'),async()=>{await reset(scope.value);if(isActive())await refresh();},()=>['rooms','all'].includes(scope.value)));footer(p,{help:'debug-options'});await run(p,refresh);
   }},
+  'room-items':{title:()=>t('cheats.items.group'),build:(p,tools)=>buildBrowserRoomItemsPanel(p,{...tools,cheats,i18n:cheats.i18n??i18n})},
   cheat:{title:()=>(cheats?.i18n??i18n).t('cheats.title'),closeLabel:()=>(cheats?.i18n??i18n).t('dialog.closeWindow'),async build(p,{node,button,input,run,enabled,footer,isActive}){
    await buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats,i18n:cheats.i18n??i18n});
   }},

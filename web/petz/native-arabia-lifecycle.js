@@ -75,7 +75,7 @@ export function createNativeArabiaLifecycle(world){
  function exit(area){for(let i=0;i<4;i++){const lid=area[lidKey(i)];if(!nil(lid)){lids.deleteActor(lid,1);area[lidKey(i)]=null;}}invoke(area,area.field0,0x13c);return createNativeFamilyRoomLifecycle(world).exit(area);}
  // InitTempAlpo 10001aa0: one of five themed toys at a random point below max(bottom-250, horizon), deflated by 50.
 // Test hook (documented in petz/testing/rooms-general.md, "Scene module travel"): world.forceNativeArabiaThemedToy
-// names the toy to load; the CRT draw is still made, so the sequence is unchanged. Cheat Options > Rooms > Room items
+// names the toy to load; the CRT draw is still made, so the sequence is unchanged. Scene > Room Items
 // (browser-cheat-room-items.js) sets it around one InitTempAlpo to make a chosen toy of the table now.
  function initTemp(area){if(world.restoredRoomSet?.Arabia)return;return frame(area,0x20,(h,raw,v)=>{const r=shell(),left=typeof r.field2ac==="object"?r.field2ac.field0??r.field2ac.left:r.field2ac,top=r.field2b0,right=r.field2b4,bottom=r.field2b8,point=v.record(0,8);
   point.field0=Math.trunc((right+left)/2);point.field4=Math.trunc((top+bottom)/2);const horizon=invoke(area,area.field0,0xbc,point);
@@ -144,7 +144,7 @@ export function createNativeArabiaLifecycle(world){
  // MakeHostCharacter 10001cf0.
  function makeHost(area){if((area.flagc84&255)&&rand()%100<80)return;
   const pet=invoke(area,area.field0,0x134,...HOST);assign(area.fieldc6c,nil(pet)?null:pet);const host=area.fieldc6c.fieldc;if(nil(host))return;area.flagc84=1;
-  world.nativeHostGiftCall?.(GEMS); //Cheat Options > Rooms > Room items (browser-cheat-room-items.js): a called host's three gift draws come next
+  world.nativeHostGiftCall?.(GEMS); //Scene > Room Items (browser-cheat-room-items.js): a called host's three gift draws come next
   // Port deviation (bug-fixes.md, "Arabia's host almost never brings a gem or a Scarab"):
   // the original compares both draws with 1 (the gates at 10001dca and 10001de0; Petz 4 the same at 10001c0a and 10001c20), so one
   // host in 100 walks up to the player (goal 0x2a) and one in 10,000 brings a gift. The gates here are 5 and 100: the walk-up

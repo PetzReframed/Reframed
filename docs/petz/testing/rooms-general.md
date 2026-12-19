@@ -186,7 +186,7 @@ Further scenes:
   leaves: they answer the Area-exit `+1b0`.
 
 The test hooks. Each leaves the original random draw in place and changes only what follows it, so the random
-sequence of a run is unchanged; the game itself sets some of them from Cheat Options (Rooms > Room items).
+sequence of a run is unchanged. The game also uses some of these hooks for **Scene > Room Items...**.
 
 | Option | Hook | Effect and what the check then requires |
 | --- | --- | --- |

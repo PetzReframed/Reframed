@@ -9,8 +9,8 @@ strips) leaves a pending holder that RunClicks (4a7070, +1d4 420740) takes for a
 visit goes on without a stop.
 
 Its own server on a free port with skipPregame; every browser is headless with --disable-gpu. The check adopts an
-Orange Shorthair through Pick A Pet and goes to the South Seas through the Case's Go To. Cheat
-Options > Rooms > Room items brings DoubloonA with a host (the room's own MakeHostCharacter with its gift draws
+Orange Shorthair through Pick A Pet and goes to the South Seas through the Case's Go To. Scene >
+Room Items brings DoubloonA with a host (the room's own MakeHostCharacter with its gift draws
 accepted). World hooks record every named filmstrip group a toy selects (the port's own selectNative... seams,
 forwarding to the real playback). Required:
 - a host that came by itself is sent back first (Hosts > Send back);

@@ -17,8 +17,8 @@ window dismisses them as well.
 The main window's bar is File, Options, Tools, Scene, Web, Help. Tools is a port menu
 after Options with one row, Breed...; it has no menu of the game's resources
 behind it. See [the Tools menu and the Breed window](tools-menu.md). Scene is a
-port menu after Tools with the settings of the room the game is in, greyed out
-in a room that has none. See [the Scene menu](scene-menu.md).
+port menu after Tools. It lists settings for the current room and opens **Room Items...**.
+See [the Scene menu](scene-menu.md).
 
 **Oddballz uses this bar.** The Oddballz page's menu bar is this
 same code (`createBrowserApplicationMenuPlatform().attachMenu` with `main: true`
@@ -541,9 +541,9 @@ Audio is processed in the browser and never stored or sent. The item is command
 
 Debug Options shares the same pause state. Resume uses the last playing speed, and choosing a playing speed while paused resumes at that speed. Saving and closing work at every speed. Real Time day-night, weather and other calendar-based events follow the real clock. Sounds keep their pitch and length. See [Game speed](../performance/presentation.md#game-speed) for timing details and [deployment settings](../../setup/deployment-settings.md) for control restrictions.
 
-**Cheat Options** separates actions into **Pets**, **Toys** and **Rooms** tabs.
-Rooms shows the current scene and room items. Use **Hosts Options** to manage visitors. For weather
-and time of day, use [Scene settings](scene-menu.md#weather-and-lighting).
+**Cheat Options** has **Pets** and **Toys** tabs. Use **Hosts Options** to manage visitors.
+Open [Scene > Room Items...](scene-menu.md#room-items) to bring an item into the current room.
+For weather and time of day, use [Scene settings](scene-menu.md#weather-and-lighting).
 See [room weather and lighting checks](../testing/cheats.md#room-weather-and-lighting).
 
 **Hosts Options > Hosts** (port addition) controls visits to the current room (see
@@ -589,12 +589,9 @@ With **Most Hosts At Once** set to 2, **Host** offers only
 the host not yet here, the line names every host here, and **Visiting host**
 chooses which one Send back sends.
 
-**Cheat Options > Rooms > Room Items** (port addition) brings one of the toys the current room itself
-brings in, now instead of by chance. **Item** lists the room's own items under
-the names the game gives its toys, and **Bring** makes the chosen one come the
-way the room brings it by itself: the same loading, first state, place and
-sounds, taken from the room's own code and tables (see
-[room contents](../world/room-contents.md)).
+**Scene > Room Items...** (port addition) lets you request a toy the current room can bring in.
+Choose a toy under **Item** and press **Bring**. The room uses its usual loading steps,
+initial state, placement and sounds (see [room contents](../world/room-contents.md)).
 
 | Room | Items | How Bring brings one |
 | --- | --- | --- |
@@ -609,8 +606,8 @@ sounds, taken from the room's own code and tables (see
 
 The Adoption Center, Family Room, Nursery, Kitchen, Asian Temple, Salon and
 Haunted Mansion bring no items of their own, and neither do the Editor and
-custom playscenes: the group says so and offers nothing. (The mansion lays out
-a toy on each hour, but those are ordinary Case toys, so it has no list.)
+custom playscenes. In these rooms, the window explains why **Item** and **Bring** are disabled.
+The mansion lays out an ordinary Case toy each hour. These toys have no entry in the list.
 
 An item marked **(a host brings it)** is a host's gift and comes as the room
 gives gifts. Bring calls the first host of the room that the game can make,
@@ -682,8 +679,7 @@ toys, which the Case can also give once unlocked, except the Hermit Crab,
 which the Case refuses.
 
 On a phone the drop-down and Bring are 44 pixels high, as in the other
-panels. The key is `room_item` (see
-[deployment settings](../../setup/deployment-settings.md)); see
+panels. See [Scene deployment keys](scene-menu.md#deployment-keys) and
 [the room items check](../testing/cheats.md#room-items-cheat).
 
 **Cheat Options** contains explicit actions for the current browser game. Its
@@ -1023,8 +1019,7 @@ never does; at 2 that count is of the player's pets only, not of hosts already
 here. Until the player changes them they follow the deployment's
 `PETZ_MAX_HOSTS` and `PETZ_HOSTS_WITH_MANY_PETS`; a changed value is kept with
 the room choices, and a value set back to the one the window opened with
-gives back what was stored then. A choice made in Cheat Options > Rooms > Hosts, where the two settings
-were before, carries over. Their keys are
+gives back what was stored then. Earlier choices made in Cheat Options carry over. Their keys are
 `menu.options.hosts_options.most_hosts` and
 `menu.options.hosts_options.many_pets` (see
 [deployment settings](../../setup/deployment-settings.md)); a hidden one is left out and

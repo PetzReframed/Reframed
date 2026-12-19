@@ -19,6 +19,10 @@
     {
       "type": "tweak",
       "message": "Call hosts, see who is visiting and send visitors back in Hosts Options, alongside the settings for each room."
+    },
+    {
+      "type": "tweak",
+      "message": "Choose Scene > Room Items to bring an item into the current room. Cheat Options now has just the Pets and Toys tabs."
     }
   ]
 }

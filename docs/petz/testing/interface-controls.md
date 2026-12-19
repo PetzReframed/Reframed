@@ -429,9 +429,9 @@ dropped at the end of the update. `tests/petz/test_runtime_config.py` checks the
   slot `Shirt`), clicks it off and drops it on the shelves. Escape in the
   field and in the list empties both, gives the focus back to the game and
   leaves the shown cells, column, rows and rectangles identical to those
-  before the first query, with the strip still shown. Cheat Options > Rooms >
-  Time of day > Always night: after the fade (the strip's brightness level
-  passes through every level from 8 to 0 and back) the strip has no shade
+  before the first query, with the strip still shown. Selecting **Scene > Day-Night Effects >
+  Always Night** fades the strip through every brightness level from 8 to 0 and back.
+  After the fade the strip has no shade
   filter, keeps the opening's edges, and its colours again equal the canvas
   pixels, which are other than the day's (the post's wood is `rgb(138, 73,
   47)` by day and `rgb(123, 64, 51)` at night); Always day brings the day

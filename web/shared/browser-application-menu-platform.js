@@ -69,8 +69,8 @@ export function browserPetEditorState(policy){
 // Port addition: a Scene menu after Tools on the main window's bar, with the settings of the room the game is in. Like
 // Tools it is the port's own and has no native menu behind it. The game gives it through sceneMenu: rows() answers the
 // room's settings, each {kind, checked, toggle()} with kind one of BROWSER_SCENE_ROWS, and subscribe(listener) tells when
-// that list changes. Effect rows instead give a room, selection and select(mode). In a room without a setting the menu is greyed
-// out. A game that gives no sceneMenu (Oddballz) has no Scene menu.
+// that list changes. Effect rows give a selection and select(mode). Room Items opens a dialog for the current room.
+// An empty menu is greyed out. A game that gives no sceneMenu (Oddballz) has no Scene menu.
 // - mouse-holes, Mouse Holes Closed (command 61220): the original's option, which was a box of General Options; in a
 //   room with mouse holes.
 // - ants, Disable Ants (61221): in the room the ants visit.
@@ -81,8 +81,15 @@ export function browserPetEditorState(policy){
 export const BROWSER_SCENE_MENU='menu.scene';
 export const BROWSER_SCENE_ROWS=Object.freeze([{kind:'mouse-holes',id:61220,text:'Mouse Holes Closed',caption:'menu.scene.mouseHoles'},{kind:'ants',id:61221,text:'Disable Ants',caption:'menu.scene.disableAnts'},{kind:'cockroaches',id:61222,text:'Disable Cockroaches',caption:'menu.scene.disableCockroaches'},{kind:'leaking-faucet',id:61223,text:'Leaking Faucet',caption:'menu.scene.leakingFaucet'},{kind:'mosquito',id:61224,text:'Disable Mosquito',caption:'menu.scene.disableMosquito'},{kind:'ship',id:61225,text:'Disable Ship',caption:'menu.scene.disableShip'},{kind:'waves',id:61226,text:'Disable Waves',caption:'menu.scene.disableWaves'},
  {kind:'weather',id:61227,text:'Weather Effects',caption:'menu.scene.weather',choices:Object.freeze(['default','enabled','disabled'])},
- {kind:'lighting',id:61228,text:'Day-Night Effects',caption:'menu.scene.lighting',choices:Object.freeze(['default','compressed','real-time','night','day'])}].map(Object.freeze));
-export const browserSceneRowKeys=kind=>{const row=BROWSER_SCENE_ROWS.find(row=>row.kind===kind);return row?[BROWSER_SCENE_MENU,menuControlKey(BROWSER_SCENE_MENU,row.text),'command.'+row.id]:[];};
+ {kind:'lighting',id:61228,text:'Day-Night Effects',caption:'menu.scene.lighting',choices:Object.freeze(['default','compressed','real-time','night','day'])},
+ {kind:'room-items',id:61229,text:'Room Items',caption:'menu.scene.roomItems'}].map(Object.freeze));
+export const browserSceneRowKeys=kind=>{
+ const row=BROWSER_SCENE_ROWS.find(row=>row.kind===kind);if(!row)return [];
+ const keys=[BROWSER_SCENE_MENU,menuControlKey(BROWSER_SCENE_MENU,row.text),'command.'+row.id];
+ // Keep existing restrictions on Bring when the command moves to Scene.
+ if(kind==='room-items')keys.push('menu.options.cheat_options.room_item','menu.options.cheat_options','command.61202');
+ return keys;
+};
 export const browserSelectSkinzKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.parent+'.select_skinz','command.'+BROWSER_LOCAL_FILES_COMMAND.after];
 export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,'menu.file.local_files','command.'+BROWSER_LOCAL_FILES_COMMAND.id];
 export const browserPlayerFileCaption=(kind,t)=>t('action.'+kind)+(kind==='save'?'':'...');
@@ -250,9 +257,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     item.dataset.portCommand='scene-'+kind;parent.appendChild(item);
     const current=()=>sceneRows().find(row=>row.kind===kind&&row.room===room);
     if(!choices){
-     sceneMark(item,checked===true,'menuitemcheckbox');
+     const dialog=kind==='room-items';
+     if(dialog){item.style.paddingLeft='22px';item.setAttribute('aria-haspopup','dialog');}
+     else sceneMark(item,checked===true,'menuitemcheckbox');
      item.addEventListener('pointerenter',hideSide);
-     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();current()?.toggle();});
+     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();if(dialog)current()?.open();else current()?.toggle();});
      continue;
     }
     item.setAttribute('aria-haspopup','menu');item.setAttribute('aria-expanded','false');

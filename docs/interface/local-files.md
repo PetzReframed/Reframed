@@ -644,7 +644,7 @@ the game lets the player choose that content anew:
   host visits the room. A box is never refused: a host that is in the room when
   its box is unticked stays until it leaves by itself. Hosts Options applies
   first (a room set to No hosts has no visitor whatever is ticked here), and
-  Cheat Options > Rooms > Hosts offers only ticked hosts to call: when none is
+  Hosts Options offers only ticked hosts to call: when none is
   left to call for that reason alone, its drop-down reads "Switched off in File >
   Local Files" and the line beside Call "This room's other hosts are switched
   off in File > File Manager (the Hosts folder)." Help > About Host still

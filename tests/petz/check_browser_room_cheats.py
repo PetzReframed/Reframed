@@ -28,7 +28,7 @@ def run(browser,origin,runtime,out):
     page.wait_for_timeout(100)
    raise AssertionError({'timedOut':value})
   def panel():
-   menu(page,'^Cheat Options');p=page.locator('[data-browser-options="cheat"]');p.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");p.get_by_role('tab',name='Rooms',exact=True).click();return p
+   menu(page,'^Cheat Options');p=page.locator('[data-browser-options="cheat"]');p.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");assert p.get_by_role('tab',name='Rooms',exact=True).count()==0;return p
   p=panel()
   for label in ('Weather','Time Of Day'):
    assert p.get_by_label(label,exact=True).count()==0
