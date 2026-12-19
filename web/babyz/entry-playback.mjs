@@ -366,6 +366,16 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
   return found;
 }
 
+// IsThisSpriteComforting (0x52fc6e). There are no favorites on the page. The hunger draw comes even
+// after a successful Comforting draw, except for food below fullness 10 (0x52fcdd-0x52fd70).
+function spriteComforts(sprite, fullness, percent, milk = false) {
+  const comfort = sprite.comforting ??
+    (sprite.type === 23 || sprite.type === 13 ? 50 : sprite.type === 10 || sprite.type === 5 ? 100 : 0);
+  const comforted = percent() < comfort;
+  const hungry = (milk && fullness < 10) || (fullness < 30 && percent() < 10);
+  return comforted || hungry;
+}
+
 export function searchEventGoals(event, sprite, rect, shell, crying = false, poop = false, cry = null,
                                  ok = () => true, {playing = false, energy = 100, fullness = 50, cryConcept = -1,
                                                    percent = () => 0} = {}) {
@@ -385,20 +395,11 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // which the page takes as clear and set, as executePlay takes the field. `ok` runs AmIOKToDoStuff (slot +0x8c8,
   // VA 0x560933) with its draws and answers whether all its tests pass. `playing` says whether the active goal is goal
   // 22, `energy` and `fullness` are brain values 0 and 1, and `percent` draws (rand() >> 2) % 100.
-  // FilterCryingForIt (VA 0x551748) asks IsThisSpriteComforting (0x52fc6e) afresh for each goal. A plush has
-  // Comforting 50, a bubble, butterfly or bunny 100 and the others -1, clamped to 0. Below fullness 30 a second draw
-  // follows even if the first passed, except that food always comforts below 10 (0x52fcdd-0x52fd70). Only the
-  // Milk Bottle has Edible 1 (module VA 0x100011db) and also passes a cry for its concept (0x5518fa). The page
-  // has no favorites (babyz/autonomous-play.md#other-events).
+  // FilterCryingForIt (VA 0x551748) asks IsThisSpriteComforting afresh for each goal. Only the
+  // Milk Bottle has Edible 1 (module VA 0x100011db) and also passes a cry for its concept (0x5518fa).
   const milk = event === 20 && Boolean(sprite.dataset?.nippleBall);
-  const comfort = sprite.comforting ??
-    (sprite.type === 23 || sprite.type === 13 ? 50 : sprite.type === 10 || sprite.type === 5 ? 100 : 0);
-  function passesComfort() {
-    if (!crying) return true;
-    const comforted = percent() < comfort;
-    const hungry = (milk && fullness < 10) || (fullness < 30 && percent() < 10);
-    return comforted || hungry || (milk && cryConcept === BOTTLE_CONCEPT);
-  }
+  const passesComfort = () => !crying || spriteComforts(sprite, fullness, percent, milk) ||
+    (milk && cryConcept === BOTTLE_CONCEPT);
   const inset = rect[0] >= shell[0] + 100 && rect[2] <= shell[2] - 100 && rect[3] <= shell[3] - 100;
   const found = [];
   // A prop or a fixture, adjective 0 of 4 or 5 (babyz/toys.md#the-cuckoo-clock), such as the DistantDog.
@@ -954,12 +955,16 @@ const PLANS = {
   // (0x573796) or for a toy out of reach. Before that test, once the plan has run more than 7 seconds, step 1 draws
   // once for a cry, as byte 0x8c of the plan token, which step 0 clears, records (0x57353e-0x573561): a toy with a word
   // concept starts a cry about it at a percentChance(50) when it comforts the baby, and otherwise at a
-  // percentChance(20) (IsThisSpriteComforting, slot +0x9d0, SetCryingStage at 0x57362f). The page's toys carry no
-  // concept, so the step does what the original does for a concept of -1: percentChance(50) for rand2(2, 4), else
+  // percentChance(20) (IsThisSpriteComforting, slot +0x9d0, SetCryingStage at 0x57362f). A butterfly has concept
+  // 101. A failed draw or no concept takes percentChance(50) for rand2(2, 4), else
   // rand2(3, 10), the seconds of emotion 2 about the toy (0x57363a-0x5736f2). Step 0 gives the baby emotion 4 about it
   // (0x57343d), for as long as the plan runs (babyz/live-drawing.md#the-emotions). Step 0's request for action 23 or
   // 111 is left out.
   29(goals, plan, page, goal) {
+    if (goal.id === 4 && !goal.sprite.rect) {
+      goals.planFailure();
+      return;
+    }
     if (plan.step === 0) {
       goals.free.look = 0;
       plan.emotion = page.feel?.(4, 50, {about: goal.sprite}) ?? null;
@@ -968,8 +973,13 @@ const PLANS = {
     } else if (plan.step === 1) {
       if (plan.seconds > 7 && !plan.cryDrawn) {
         plan.cryDrawn = true;
-        const seconds = percent(page) < 50 ? rand2(2, 4, page.random) : rand2(3, 10, page.random);
-        page.feel?.(2, 25, {seconds, about: goal.sprite});
+        const sprite = goal.sprite;
+        const chance = sprite?.concept >= 0 ? (page.comforting(sprite) ? 50 : 20) : 0;
+        if (chance && percent(page) < chance) page.cryFor(sprite.concept);
+        else {
+          const seconds = percent(page) < 50 ? rand2(2, 4, page.random) : rand2(3, 10, page.random);
+          page.feel?.(2, 25, {seconds, about: sprite});
+        }
       }
       if (page.reachFails(goal.sprite, plan.seconds)) goals.planFailure();
     } else if (plan.step === 4) {
@@ -1267,6 +1277,8 @@ export function createGoalManager(page) {
     // byte 0x15d in its place (0x54e318).
     goal.ends = ![27, 34].includes(goal.id);
     goal.plan.id = PLAN_OF[goal.id];
+    // BabyGoalChaseSprite draws before it tests Flies, so even the bunny takes the draw (0x543d34-0x543da8).
+    if (goal.id === 4 && page.canCrawl?.() && percent(page) < 50 && goal.sprite.flies > 0) goal.plan.id = 29;
     // BabyGoalIdle stores action 10 for its plan (0x546fb9), and BabyGoalCry deletes every goal after it
     // (DeleteAllGoalsBeyondIndex(0, false), 0x5443b4).
     if (goal.id === 14) goal.plan.value = 10;
@@ -1660,6 +1672,11 @@ const SPOONFUL_FLAVOR = 13;
 // and the bottle module's slot +0x240 is AlpoSprite::GetWordConceptIndex (VA 0x40f570), which returns that field
 // (babyz/feeding.md#the-bottle-and-the-cry).
 const BOTTLE_CONCEPT = 108;
+// The jars, bowls and treats set field +0x3e08 in their toy modules. SetFood copies a container's
+// concept to the spoon (0x63cad9, 0x63e251-0x63e25d). It is separate from the swallowed flavor.
+const HAND_FOOD_CONCEPT = {cracker: 109, cookie: 110, "banana-food-jar": 111, "peas-food-jar": 112,
+                           "carrot-food-jar": 113, "oatmeal-food-bowl": 114, "bowl-of-meat-with-gravy": 115,
+                           "veggies-food-bowl": 116};
 // The transition groups the pose view may hold: the high chair's between states 42 and 16, those of the crib and of
 // sleep (babyz/sleep.md), those of the reach for an offered toy (babyz/toys.md), those between the idle goal's
 // sitting states (babyz/autonomous-play.md#metascripts) and to its crawl's state 5 and back
@@ -2269,6 +2286,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     },
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
     bathtub: enterBath, reach: reachFor, reachFails, random, locomoteToCursor,
+    canCrawl: () => baby.development[0] >= 1, comforting, cryFor: concept => voice && setCryingStage(0, concept),
     // AddEmotion and DeleteEmotionByID for the emotions of plans 7, 28, 29 and 30 (babyz/live-drawing.md#the-emotions).
     feel, unfeel,
     // The walk toward a toy (babyz/autonomous-play.md#walking-toward-a-toy): LocomoteToSprite1 with the toy, whether
@@ -2989,6 +3007,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // A standalone room may lack the Kitchen's fullness line or the Nursery's energy line. The storage panel
   // carries the missing values so that every room starts from the same baby (babyz/storage.md).
   const stored = doc.getElementById("babyz-storage")?.dataset;
+  const dislikedFoods = stored?.dislikedFoods?.split(",").map(Number) ?? [];
   const careLine = doc.getElementById("baby-care"), energyLine = doc.getElementById("baby-energy");
   const food = careLine?.dataset ?? stored, rest = energyLine?.dataset ?? stored;
   const fullness = () => Number(food?.fullness ?? 50);
@@ -3571,7 +3590,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (voice.tears.aim === 100) tearsWellUp(false);
       }
     }
-    // A cry about a concept, the dirty diaper's concept 33 or the bottle's 108 on the pages, says the concept's word at a
+    // A cry about a concept, the dirty diaper's 33, the butterfly's 101 or the bottle's 108, says its word at a
     // percentChance(20) unless its sound is 105 or 107: it clears the vocalization that waits, asks for the word with
     // RequestBabyVocalization(concept, -1, 1) (slot +0x5ac), keeps the frame and sets byte 0x54b8, which hands the next
     // updates to the word (0x52f5a6-0x52f629). The page's baby knows no word, so it asks for none and leaves the byte
@@ -3745,7 +3764,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return true;
   }
   function leavePlace() {
-    // The exit of state 25 for the bottle or the spoon takes its emotion away (0x5c5766).
+    // State 25 takes its emotion away on exit (0x5c5766). State 23 removes its dislike emotion
+    // when opening the mouth (0x59fa00) or leaving the state (0x59ea6e).
     unfeel(seat.emotion);
     seat.emotion = null;
   }
@@ -3795,6 +3815,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     align();
   }
+  function dislikesFeeder() {
+    const {food, toyKind} = seat.feeder.dataset;
+    return dislikedFoods.includes(HAND_FOOD_CONCEPT[food || toyKind]);
+  }
   function enterHandFed() {
     // Plan 15's step 2 takes the offered spoon (edible 99, 0x56d992-0x56d9ad) to step 4, which calls HandFed1 with it
     // (0x56da73-0x56da8e). HandFed1 keeps the rest of the current action and enters state 23 (0x52c093), whose entry
@@ -3808,6 +3832,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.state = "handfed";
     seat.spoon = seat.offered.dataset.mouthBall ? seat.offered : null;
     seat.feeder = seat.offered;
+    seat.disliked = dislikesFeeder(); // State 23 stores DoIHateConcept in byte 0x760e (0x59e9c0-0x59e9d8).
     seat.mouthOpen = false;
     seat.refusing = false;
     seat.inMouth = false;
@@ -3828,36 +3853,41 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // state restores the spoon.
     if (seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
     shutOpenMouth();
+    leavePlace();
     Object.assign(goals.free, {look: 2, talk: true});
     enterSeated();
     seated();
   }
   function openMouth(food, near, full) {
-    // PossiblyOpenMouthForFood (0x59f906) opens the mouth for a spoon with food closer than 100 while the baby does not
-    // chew, a full baby only on every 14th update at a 10 percent chance. It asks for the open mouth's layer 18 and,
-    // for a food the baby does not hate, as every food is on the page, the brows' layer 3 (0x59fa3a-0x59fa68). Its
-    // third layer, 19, asks for normal eyes.
+    // PossiblyOpenMouthForFood (0x59f906) tests a disliked food or a full baby only every 14th update.
+    // The check for action 463 follows this opening draw (0x59f9b6). A dislike changes the brows and eyes
+    // from layers 3 and 19 to 1 and 23 (0x59fa3a-0x59fa8c).
     if (!food || baby.bite || seat.mouthOpen || near > 99) return;
-    if (full && (seat.ticks % 14 || (random() >> 2) % 100 >= 10)) return;
-    // The check for action 463 follows the full baby's opening draw (0x59f9b6).
+    if ((seat.disliked || full) && (seat.ticks % 14 || !percentChance(10))) return;
     if (seat.refusing) return;
+    leavePlace();
     seat.mouthOpen = true;
     setAnimLayer(baby.face, 18);
-    setAnimLayer(baby.face, 3);
-    askEyes("normal");
+    setAnimLayer(baby.face, seat.disliked ? 1 : 3);
+    askEyes(seat.disliked ? "mean" : "normal");
     baby.expression = null;
   }
   function eatingSound() {
-    // DoEatingTalkingAndSound (0x59fab0) counts only updates with a shut, empty mouth. The page's baby has no
-    // learned food word or dislike. A spoon or treat picks kind 4 or 8, the cursor after a treat picks 4, 10 or 10.
+    // DoEatingTalkingAndSound (0x59fab0) counts only updates with a shut, empty mouth. Without a learned
+    // word a disliked food gets the refusal sounds (0x59fed3). After a treat the cursor takes over.
     // RequestBabyVocalization (0x434d05) draws the action only if no request waits (babyz/feeding.md).
-    if (!feedingVoice || seat.mouthOpen || seat.inMouth || --seat.speechWait > 0) return;
-    const kind = seat.feeder ? [4, 8][(random() >> 2) % 2] : [4, 10, 10][(random() >> 2) % 3];
-    if (pendingVoice.token === -1) {
-      if (kind === 4) requestSound([22, 22, 22, 22, 25][(random() >> 2) % 5]);
-      else requestSound(kind === 8 ? 109 : genericBabySound(random));
-      seat.eatingSoundAt = baby.ticks;
+    if (seat.mouthOpen || seat.inMouth || --seat.speechWait > 0) return;
+    // Before speaking, add emotion 2 about the player once and keep its token at +0x7620 (0x59fb24-0x59fbde).
+    if (seat.disliked && !seat.emotion) seat.emotion = feel(2, 25, {about: "player"});
+    if (!feedingVoice) return;
+    const waiting = pendingVoice.token !== -1;
+    if (seat.feeder && seat.disliked) requestSound(refusalSound(random));
+    else {
+      const kind = seat.feeder ? [4, 8][(random() >> 2) % 2] : [4, 10, 10][(random() >> 2) % 3];
+      if (!waiting && kind === 4) requestSound([22, 22, 22, 22, 25][(random() >> 2) % 5]);
+      else if (!waiting) requestSound(kind === 8 ? 109 : genericBabySound(random));
     }
+    if (!waiting) seat.eatingSoundAt = baby.ticks;
     seat.speechWait = rand2(2, 5, random) * 14;
   }
   function chompDown(food, near) {
@@ -3909,7 +3939,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       seat.inMouth = false;
       if (seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
     }
-    if (seat.mouthOpen && near >= 201) {
+    // With a disliked food still near the open mouth, a second 10 percent draw can close it
+    // even on the update it opened (0x5a0c73-0x5a0cbc).
+    if (seat.mouthOpen && (near >= 201 || (seat.disliked && seat.ticks % 14 === 0 && percentChance(10)))) {
       seat.mouthOpen = false;
       setAnimLayer(baby.face, 11);
       baby.expression = null;
@@ -3922,6 +3954,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const spoon = seat.spoon;
     const {toy: near, hand, held} = spoon ? spoonDistances(spoon) : {toy: feederDistance(seat.feeder)};
     const food = spoon ? Boolean(spoon.dataset.food) : Boolean(seat.feeder);
+    // State 23 can notice a different food on the same spoon (0x59eecc-0x59ef68). ClearFood leaves
+    // the concept in place. Skip the recheck when the baby has no dislikes.
+    if (dislikedFoods.length && seat.feeder && seat.ticks % 14 === 0 && percentChance(25) && food) {
+      seat.disliked = dislikesFeeder();
+    }
     if (!baby.bite && ++seat.waited > 140) {
       leaveHandFed();
       return;
@@ -3954,9 +3991,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       leaveHandFed();
       return;
     }
-    // With no hated food, the first draw needs fullness over 95. The second needs a shut mouth. Only then does
-    // state 23 rule out the cursor and test the feeder's location against the face (0x59f688-0x59f753).
-    seat.refusing = actions[463] && level > 95 && percentChance(50) && !seat.mouthOpen && percentChance(50) &&
+    // A dislike skips the fullness test and its draw. Both routes need a shut mouth, the second draw
+    // and a feeder in front of the face (0x59f688-0x59f753).
+    seat.refusing = actions[463] && (seat.disliked || (level > 95 && percentChance(50))) &&
+      !seat.mouthOpen && percentChance(50) &&
       seat.feeder && inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(seat.feeder)), faceTurn());
     if (seat.refusing) {
       seat.queue.push(metascript(463, (random() >> 2) % actions[463].length));
@@ -5295,8 +5333,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.deleteAll(-1);
     goals.addGoal({id: 26, priority: 99, sprite: toy});
   }
+  function comforting(sprite) {
+    return spriteComforts(sprite, fullness(), () => (random() >> 2) % 100);
+  }
   function reachFor(toy) {
-    // Goal 26 selects plan 29 in the update the offer test adds it, whose first step calls
+    // Goals 26 and 4 select plan 29, whose first step calls
     // ReachOutForCursorHeldSprite1 (0x573529). The toy becomes the interactor, ResetStack(0, 5) keeps the rest of the
     // shown action and state 40 starts (0x52cfa8-0x52d068). Its entry pushes action 372 for a baby sitting in state 3
     // or 24 (0x55de93-0x55df6e) and pops as the state's updates do until the reach begins (0x55e1c5-0x55e2ad,
@@ -5310,7 +5351,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.assign(seat, {reach: {toy, inReach: false, count: 0}, look: null});
     endLocomotion();
     push("reach-");
-    lookAt(toy);
+    if (toy.rect) lookAtTarget({sprite: toy});
+    else lookAt(toy);
     reachPop(seat.reach);
   }
   function reachPop(reach) {
@@ -5333,15 +5375,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The point of universal ball 7, ball 91, in the toy's draw rectangle, left and top edges included
     // (0x55e7d6-0x55e869).
     const [x, y] = ballPoint("handBall");
-    const [left, top, right, bottom] = heldRect(toy);
+    const [left, top, right, bottom] = toy.rect ?? heldRect(toy);
     return x >= left && x < right && y >= top && y < bottom;
   }
   function reachFails(toy, seconds) {
     // Plan 29 fails after more than 10 seconds of 14 updates since it started (0x573796), for a toy more than 400
     // pixels away from draw point to draw point (GetDistanceToSprite1, 0x5737b7), and for one that neither the hand nor
-    // the baby holds (0x573b4f-0x573bcb). Adjective 35 would exempt a toy from the last two, and every toy of the first
-    // fills has -1.
-    if (seconds > 10 || (scene.dataset?.heldToy !== toy.id && carried !== toy)) return true;
+    // the baby holds (0x573b4f-0x573bcb). Flies above 0 exempts bubbles and butterflies from the last two.
+    if (seconds > 10) return true;
+    if (toy.flies > 0) return false;
+    if (scene.dataset?.heldToy !== toy.id && carried !== toy) return true;
     const [bx, by] = drawPoint(drawRect());
     const [tx, ty] = drawPoint(heldRect(toy));
     return Math.round(Math.hypot(tx - bx, ty - by)) > 400;
@@ -5527,7 +5570,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function fumblesOffer(toy) {
     // ShouldWeFumbleGrasp (0x44a0c8) reads skill 3. Keep the fresh baby's fumble when the page lacks the grab
     // or the following play, including the block's goal 21.
-    if (!grabsLive || toy.dataset.toyKind === "block") return true;
+    if (!grabsLive || toy.dataset?.toyKind === "block") return true;
     const stage = baby.development[3];
     if (stage === 0) return true;
     if (stage <= 3) return percentChance(50);
@@ -5896,8 +5939,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // The grab sets byte 0x51e5 (VA 0x55ec98), which keeps the baby from being tickled from then on
       // (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
       baby.tickleLock = true;
+      // Both calls of AttachSprite set argument 7 (0x55e8b5, 0x55e902). It refuses a sprite the hand
+      // cannot take (0x5d7d37-0x5d7d52), so a bubble or butterfly keeps flying even on a successful grab.
       if (fumblesOffer(reach.toy)) {
-        onFeeding?.("toy-fumble", {toy: reach.toy.id});
+        if (reach.toy.grabable !== false) onFeeding?.("toy-fumble", {toy: reach.toy.id});
         goals.setPlanStepStatus(4);
         return;
       }
@@ -5905,12 +5950,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // (0x55e902-0x55e967). Cue 2 attaches it again at ball 121, at the same point. For an ordinary offer
       // the baby draws the duration and strength of emotion 0 about the toy (0x55ea2a-0x55eaf3).
       reach.grabbed = true;
-      carry(reach.toy);
-      onFeeding?.("toy-baby-hold", {toy: reach.toy.id, offered: true});
+      if (reach.toy.grabable !== false) {
+        carry(reach.toy);
+        onFeeding?.("toy-baby-hold", {toy: reach.toy.id, offered: true});
+      }
       seat.queue.length = 0;
       seat.neutral = 30;
       push("grab-");
-      const seconds = aWhile();
+      // GotWhatIAmCryingAbout sets sub-stage 4. The happy expression lasts longer (0x55e974-0x55ea28).
+      const soothed = voice?.cry && reach.toy.flies > 0 && comforting(reach.toy);
+      if (soothed) voice.cry.sub = 4;
+      const seconds = soothed ? rand2(5, 15, random) : aWhile();
       feel(0, rand2(25, 75, random), {seconds, about: reach.toy});
     }
     reachPop(reach);
@@ -6296,8 +6346,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // a percent draw of 25 or more (0x543fce-0x543fe1).
     const urgency = urgencyOfOccurring(voice.dramaThree, baby.ticks, DRAMA_THREE.period, DRAMA_THREE.low,
                                        DRAMA_THREE.high, random);
-    if (urgency < 100 && (context !== 3 ||
-        (voice.cry.concept === BOTTLE_CONCEPT && goals.active().sprite?.dataset?.nippleBall))) return false;
+    const target = goals.active().sprite;
+    if (urgency < 100 && (context !== 3 || (target?.concept >= 0 && voice.cry.concept === target.concept) ||
+        (voice.cry.concept === BOTTLE_CONCEPT && target?.dataset?.nippleBall))) return false;
     return !percentChance(urgency < 100 ? 100 - urgency : 25);
   }
   function searchAndAdd(todo) {

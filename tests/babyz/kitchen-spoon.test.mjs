@@ -860,7 +860,7 @@ const GROUPS = {
   "spoon-bite-": [2, "42,42", "chair-lift-"], "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function seatedBaby({words = [], fullness, speech = false, shared = false, scripts = false, bowls} = {}) {
+function seatedBaby({words = [], fullness, speech = false, shared = false, scripts = false, bowls, dislikedFoods} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -924,6 +924,7 @@ function seatedBaby({words = [], fullness, speech = false, shared = false, scrip
                    querySelectorAll: () => [{getAttribute: name => frameOf[name] ?? null}]};
   nodes[cracker.id] = cracker;
   if (fullness !== undefined) nodes["baby-care"] = {dataset: {fullness: String(fullness)}};
+  if (dislikedFoods) nodes["babyz-storage"] = {dataset: {dislikedFoods}};
   const screen = (left, top) => () => ({inverse: () => ({left, top})});
   const room = {
     href: "#entry-reference-0", transform: "translate(60 90)", dataset: {floorCell: "320", roomFloors: "100"},
@@ -1867,6 +1868,54 @@ test("a full baby leaves state 23 by the full rule and opens its mouth only on e
   assert.equal(baby.of("spoon-restore").length, 1);
   assert.deepEqual(baby.of("spoon-bite"), []);
   assert.deepEqual(baby.words, []);
+});
+
+test("a saved dislike follows the particular food on the spoon or treat held by the hand", () => {
+  const foods = ["cracker", "cookie", "banana-food-jar", "peas-food-jar", "carrot-food-jar",
+                 "oatmeal-food-bowl", "bowl-of-meat-with-gravy", "veggies-food-bowl"];
+  for (const [i, food] of foods.entries()) {
+    for (const disliked of [true, false]) {
+      const dislikedFoods = disliked ? String(i + 109) : "108";
+      const baby = seatedBaby({words: Array(16).fill(396), dislikedFoods});
+      if (i < 2) {
+        baby.cracker.dataset.toyKind = food;
+        baby.feed([150, 85]);
+      } else baby.hold([150, 85], food);
+      for (let update = 5; update <= 7; update++) baby.tick();
+      assert.equal(baby.of(i < 2 ? "treat-eaten" : "spoon-bite").length, disliked ? 0 : 1, food);
+    }
+  }
+});
+
+test("the same spoon can lose a dislike on the 14th update after a different dip", () => {
+  for (const [recheck, bites] of [[96, 1], [100, 0]]) {
+    const baby = seatedBaby({words: Array(16).fill(396), dislikedFoods: "109,112"});
+    baby.hold([150, 85], "peas-food-jar");
+    for (let update = 5; update <= 12; update++) baby.tick();
+    baby.hold([150, 85], "banana-food-jar");
+    baby.tick();
+    assert.deepEqual(baby.of("spoon-bite"), []);
+    // A draw of 24 notices the new food. At 25 the old response lasts and the opening draw fails.
+    baby.words.splice(0, baby.words.length, recheck, 396, 396, 396, 396);
+    baby.tick();
+    assert.equal(baby.of("spoon-bite").length, bites);
+  }
+});
+
+test("a dislike alone can turn the baby away in the chair or prompt a disgusted voice", () => {
+  // At ordinary fullness one 49 percent refusal draw follows the look, then script 1 of action 463.
+  const baby = seatedBaby({dislikedFoods: "111", scripts: true, fullness: 50,
+                           words: [0, 396, 396, 0, 396, 0, 196, 4, 8, 0, 16]});
+  baby.hold([150, 85], "banana-food-jar");
+  for (let update = 5; update <= 9; update++) baby.tick();
+  assert.equal(baby.room.href, "#chair-444-4-0");
+  assert.deepEqual(baby.words, []);
+  const speaking = seatedBaby({dislikedFoods: "109", scripts: true, speech: true,
+                               words: [0, 396, 396, 0, 396, 0, 0, 0, 0]});
+  speaking.feed([150, 85]);
+  for (let update = 5; update <= 8; update++) speaking.tick();
+  assert.deepEqual(speaking.of("treat-eaten"), []);
+  assert.deepEqual(speaking.of("baby-voice"), ["108"]);
 });
 
 function fullAtTheSpoon(draws, point = [150, 85]) {

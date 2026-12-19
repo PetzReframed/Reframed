@@ -94,9 +94,11 @@ def storage_panel(room: str, save: bytes | None) -> str:
     baby = download = development = ""
     accept = ".zip,application/zip"
     if save is not None:
-        stages = saved_development(saved_body_and_portraits(save)[0])
-        if stages is not None:
-            development = f' data-development="{",".join(map(str, stages))}"'
+        info = saved_development(saved_body_and_portraits(save)[0])
+        if info is not None:
+            development = f' data-development="{",".join(map(str, info.stages))}"'
+            if info.disliked_foods:
+                development += f' data-disliked-foods="{",".join(map(str, info.disliked_foods))}"'
         accept += ",.baby"
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
@@ -188,8 +190,40 @@ def matching_saved_appearance(body: bytes) -> bytes | None:
     return None
 
 
-def saved_development(body: bytes) -> tuple[int, ...] | None:
-    """Read the four development stages after the paired appearance caches and the word memory."""
+class SavedDevelopment(NamedTuple):
+    stages: tuple[int, ...]
+    disliked_foods: tuple[int, ...]
+
+
+def saved_food_dislikes(body: bytes, at: int) -> tuple[int, ...]:
+    """Read the current favorite and food list after the four stages (babyz/feeding.md)."""
+    # PetzInfo::StreamOut (0x6013d8-0x6016d9) writes the diaper fields, two counted lists, 33 bytes
+    # including the current favorite at +0x95490, then four more lists. The last is +0x954c4.
+    at += 9
+    try:
+        for _ in range(2):
+            count, = struct.unpack_from("<I", body, at)
+            at += 4 + count * 4
+        favorite, = struct.unpack_from("<i", body, at + 17)
+        at += 33
+        for _ in range(3):
+            count, = struct.unpack_from("<I", body, at)
+            at += 4 + count * 4
+        count, = struct.unpack_from("<I", body, at)
+        at += 4
+    except struct.error:
+        return ()
+    foods = range(108, 117)
+    if (favorite != -1 and favorite not in foods) or count > (len(body) - at) // 4:
+        return ()
+    records = struct.iter_unpack("<i", memoryview(body)[at:at + 4 * count])
+    disliked = {value for value, in records if value in foods}
+    # DoIHateConcept (0x590ae1-0x590b88) also rejects every other food while a favorite is set.
+    return tuple(value for value in foods if value in disliked or (favorite != -1 and value != favorite))
+
+
+def saved_development(body: bytes) -> SavedDevelopment | None:
+    """Read the four stages and food preferences after the appearance caches and the word memory."""
     appearance = matching_saved_appearance(body)
     if appearance is None:
         return None
@@ -212,7 +246,9 @@ def saved_development(body: bytes) -> tuple[int, ...] | None:
         stages = struct.unpack_from("<4i", body, at)  # PetzInfo::StreamIn, 0x601d43-0x601d77.
     except struct.error:
         return None
-    return stages if all(0 <= value < 10 for value in stages) else None
+    if not all(0 <= value < 10 for value in stages):
+        return None
+    return SavedDevelopment(stages, saved_food_dislikes(body, at + 16))
 
 
 def filmstrip_group(frames: list[dict], start: int) -> list[dict]:

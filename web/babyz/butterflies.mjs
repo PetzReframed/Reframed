@@ -87,7 +87,7 @@ export function flyButterflies(room, clock = globalThis) {
       y = windowTop + draw(windowBottom - windowTop + 1);
     }
     return {view, rect: [x, y, x, y], frame: null, queue, rest: [0, 0], speed: 0, angle: 0, pull: 0, wait, life,
-            type: 5, kind: 6, flies: 10, grabable: false, nonGrabbableFlyingSprite: true,
+            type: 5, kind: 6, flies: 10, concept: 101, grabable: false, nonGrabbableFlyingSprite: true,
             point, aim: null, perch: null, resting: null, inside: false, leaving: false};
   }
 

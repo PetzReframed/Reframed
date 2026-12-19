@@ -985,6 +985,60 @@ test("a butterfly can start a chase and the next event from the same butterfly l
   assert.equal(send({...fly}, 0), 2);
 });
 
+test("a crawling baby can reach for a distant butterfly and close its hand without taking it", () => {
+  for (const stage of [0, 7]) {
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, hold: true, entry: "24,24",
+                           stored: {development: "1,0,0," + stage}, words: Array(200).fill(80)});
+    for (const node of Object.values(baby.nodes)) if (node.dataset?.hitBalls) node.dataset.handBall = "0,20";
+    const fly = {type: 5, kind: 6, flies: 10, concept: 101, grabable: false, nonGrabbableFlyingSprite: true,
+                 rect: [380, 100, 420, 130]};
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.binding.pushed({event: 19, sprite: fly});
+    for (let i = 0; i < 12 && baby.href() !== "#reach-3-30-0"; i++) baby.update();
+    assert.equal(baby.href(), "#reach-3-30-0");
+    assert.deepEqual(baby.updates(6).at(-1), ["reach-2"]);
+    // It was over 400 pixels away, and the cursor never held it. Now it crosses the hand.
+    fly.rect = [495, 665, 505, 675];
+    const grab = baby.update();
+    assert.equal(grab.includes("grab-1"), stage === 7);
+    baby.updates(3);
+    assert.deepEqual([baby.heldBall(), baby.sent("toy-baby-hold"), baby.sent("toy-fumble")], [undefined, [], []]);
+    assert.deepEqual(fly.rect, [495, 665, 505, 675]);
+    assert.notEqual(baby.resumes().at(-1), "chaseSprite");
+  }
+});
+
+test("a reach can start a cry for a butterfly and touching it can soothe the baby", () => {
+  const state = cryingState(null);
+  state.development = [1, 0, 0, 7];
+  const baby = idleBaby({state, voice: true, cry: true, crawl: true, live: true, spins: true, walk: true,
+                         play: true, hold: true, entry: "24,24", words: Array(1000).fill(80)});
+  for (const node of Object.values(baby.nodes)) if (node.dataset?.hitBalls) node.dataset.handBall = "0,20";
+  const fly = {type: 5, kind: 6, flies: 10, concept: 101, grabable: false, nonGrabbableFlyingSprite: true,
+               rect: [380, 100, 420, 130]};
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.binding.pushed({event: 19, sprite: fly});
+  // A voiced entry plays its follow-up before goal 4 starts. Plan 29 counts from its own first update.
+  for (let i = 0; i < 12 && baby.resumes().at(-1) !== "chaseSprite"; i++) baby.update();
+  assert.equal(baby.resumes().at(-1), "chaseSprite");
+  baby.updates(8 * 14 - 1);
+  assert.equal(state.voice.cry, null);
+  baby.update();
+  assert.equal(state.voice.cry?.concept, 101);
+  // HandleCrying runs after the grab. Keep its 30 percent draw from ending sub-stage 4 in that same update.
+  baby.words.fill(160);
+  fly.rect = [495, 665, 505, 675];
+  assert.deepEqual(baby.update(), ["grab-1"]);
+  assert.deepEqual([state.voice.cry?.sub, state.voice.cry?.chance], [4, 15]);
+  // The next sound must pass the new 15 percent chance before the 30 percent draw can end the cry.
+  baby.words.fill(14 * 4);
+  baby.update();
+  assert.equal(state.voice.cry, null);
+  assert.equal(baby.heldBall(), undefined);
+});
+
 test("a crying baby below fullness 30 can walk toward a Floor Piano it hears", () => {
   const toy = movableToy(700, 720, 100);
   Object.assign(toy.dataset, {toyKind: "floor-piano", drawRect: "-60,-30,60,30"});

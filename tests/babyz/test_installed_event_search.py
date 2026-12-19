@@ -113,6 +113,37 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x569b38, "call", "dword ptr [edx + 0x54]"), (0x569b53, "cmp", "edx, 1"),
                    (0x569b90, "call", "dword ptr [edx + 0x240]"), (0x569b98, "cmp", "eax, 0x1e")])
 
+    def test_a_baby_that_can_crawl_can_reach_for_a_flying_sprite_without_taking_it(self):
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x624, 0x818, 0x49c, 0x9d0, 0x5ec)],
+                         [0x44a03c, 0x52cf9c, 0x5d7cea, 0x52fc6e, 0x52fa4d])
+        # Goal 4 requires stage 1 in skill 0, draws below 50 and then tests adjective 35, Flies.
+        self.same([(0x543d34, "push", "0"), (0x543d3e, "call", "dword ptr [edx + 0x624]"),
+                   (0x543d47, "cmp", "dword ptr [ebp - 8], 1"), (0x543d4b, "jl", "0x543d9b"),
+                   (0x543d60, "cmp", "edx, 0x32"), (0x543d6d, "je", "0x543d9b"),
+                   (0x543d7e, "push", "0x23"), (0x543d88, "call", "dword ptr [edx + 0x238]"),
+                   (0x543d90, "jle", "0x543d9b"), (0x543d92, "mov", "dword ptr [ebp - 0x1c], 0x1d"),
+                   (0x543d9b, "mov", "dword ptr [ebp - 0x1c], 4")])
+        # Plan 29 can cry once for a named target after seven seconds. A flying sprite is exempt from both
+        # the distance and holder tests, but the ten-second limit still applies.
+        self.same([(0x573529, "call", "dword ptr [edx + 0x818]"), (0x573541, "cmp", "dword ptr [ecx + 0x3c], 7"),
+                   (0x573561, "mov", "byte ptr [ecx + 0x8c], 1"), (0x57358e, "call", "dword ptr [eax + 0x240]"),
+                   (0x573594, "cmp", "eax, -1"), (0x5735b8, "call", "dword ptr [edx + 0x9d0]"),
+                   (0x5735c7, "and", "eax, 0x1e"), (0x5735ca, "add", "eax, 0x14"),
+                   (0x57362f, "call", "dword ptr [edx + 0x878]"), (0x573796, "cmp", "dword ptr [edx + 0x3c], 0xa"),
+                   (0x57379a, "jg", "0x5737f6"), (0x5737bd, "cmp", "eax, 0x190"),
+                   (0x5737dc, "push", "0x23"), (0x5737f4, "jg", "0x573812"), (0x573b9b, "push", "0x23"),
+                   (0x573bb3, "jg", "0x573bce")])
+        # State 40 passes 1 as argument 7 on either outcome of ShouldWeFumbleGrasp. AttachSprite then returns
+        # without taking a sprite whose GetGrabable is false. The successful reach can still soothe a cry.
+        self.same([(0x55e8a6, "call", "dword ptr [eax + 0x630]"), (0x55e8b3, "je", "0x55e902"),
+                   (0x55e8b7, "push", "1"), (0x55e8de, "call", "dword ptr [edx + 0x49c]"),
+                   (0x55e904, "push", "1"), (0x55e92b, "call", "dword ptr [edx + 0x49c]"),
+                   (0x5d7d37, "call", "dword ptr [edx + 0x294]"), (0x5d7d44, "jne", "0x5d7d57"),
+                   (0x5d7d46, "mov", "eax, dword ptr [ebp + 0x20]"), (0x5d7d50, "je", "0x5d7d57"),
+                   (0x5d7d52, "jmp", "0x5d810d"), (0x55e989, "call", "dword ptr [edx + 0x9d0]"),
+                   (0x55e9c6, "call", "dword ptr [edx + 0x5ec]"), (0x52fa63, "mov", "dword ptr [ecx + 0x5494], 4"),
+                   (0x55ea16, "push", "0xf"), (0x55ea18, "push", "5")])
+
     def test_handle_events_takes_neither_the_distant_dog_nor_a_bubble_for_a_toy_a_mouse_or_a_baby(self):
         # A sprite of adjective 0 of 6 goes the way of an unfamiliar sprite, and any other only when IsThisAMouse, slot
         # +0x344, answers yes, which asks the sprite's GetIsMice, slot +0x2c. XSprite's answers no, and the bubble keeps

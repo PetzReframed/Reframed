@@ -286,7 +286,8 @@ test("event 19 follows one live sprite every 56 updates while it overlaps the sc
   const [fly] = attic.butterflies;
   assert.equal(attic.events[0][0], 19);
   assert.equal(attic.events[0][1], fly);
-  assert.deepEqual([fly.type, fly.kind, fly.flies, fly.grabable, fly.nonGrabbableFlyingSprite], [5, 6, 10, false, true]);
+  assert.deepEqual([fly.type, fly.kind, fly.flies, fly.concept, fly.grabable, fly.nonGrabbableFlyingSprite],
+                   [5, 6, 10, 101, false, true]);
   attic.run(56);
   assert.equal(attic.events[1][1], fly);
 

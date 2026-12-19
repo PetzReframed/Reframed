@@ -1076,6 +1076,55 @@ test("a chase walks at least once, watches at 200 pixels and walks again below 2
   assert.deepEqual(goalsOf(goals), []);
 });
 
+test("a baby that can crawl draws for a reach before it checks whether the target flies", () => {
+  for (const [canCrawl, draw, flies, expected] of [
+    [false, null, 10, 4], [true, 49, 10, 29], [true, 50, 10, 4], [true, 0, -1, 4],
+  ]) {
+    const view = page({words: draw === null ? [] : [draw * 4]});
+    view.canCrawl = () => canCrawl;
+    view.goToSprite = () => true;
+    const goals = createGoalManager(view), sprite = {flies, rect: [100, 50, 110, 60]};
+    goals.addGoal({id: 4, priority: 98, sprite});
+    goals.update();
+    assert.equal(goals.active().plan.id, expected);
+    assert.deepEqual(view.words, []);
+    if (expected === 29) {
+      assert.deepEqual(view.calls.at(-1), ["reach", sprite]);
+      assert.equal(goals.free.look, 0);
+      sprite.rect = null;
+      goals.update();
+      assert.deepEqual(goalsOf(goals), []);
+    }
+  }
+});
+
+test("after seven seconds the reach can start one cry for the butterfly", () => {
+  for (const draw of [49, 50]) {
+    const view = page({words: [0, 396, draw * 4, 0, 0]});
+    const sprite = {flies: 10, rect: [100, 50, 110, 60], concept: 101};
+    const cries = [];
+    view.canCrawl = () => true;
+    view.comforting = toy => {
+      assert.equal(toy, sprite);
+      assert.equal(view.random(), 396);
+      return true;
+    };
+    view.cryFor = concept => cries.push(concept);
+    const goals = createGoalManager(view);
+    goals.addGoal({id: 4, priority: 98, sprite});
+    goals.update();
+    view.tick(7 * 14);
+    goals.update();
+    assert.equal(view.words.length, 4);
+    view.tick(14);
+    goals.update();
+    view.tick(14);
+    goals.update();
+    assert.deepEqual(cries, draw === 49 ? [101] : []);
+    assert.equal(view.words.length, draw === 49 ? 2 : 0);
+  }
+});
+
 test("a chase can end on every 14th update from 15 seconds at a draw below 5", () => {
   const view = page(), goals = createGoalManager(view);
   view.goToSprite = () => true;

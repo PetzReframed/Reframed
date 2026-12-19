@@ -1134,8 +1134,8 @@ class NurseryInventoryTests(unittest.TestCase):
         words = struct.pack("<9I", 2, 5, 3, 2, 12, 24, 4, 7, 0)
         stages = struct.pack("<4i", 1, 7, 0, 4)
         body = prefix + names + words + stages + struct.pack("<i", 850)
-        self.assertEqual(saved_development(body), (1, 7, 0, 4))
-        self.assertEqual(saved_development(prefix + bytes(8) + stages), (1, 7, 0, 4))
+        self.assertEqual(saved_development(body).stages, (1, 7, 0, 4))
+        self.assertEqual(saved_development(prefix + bytes(8) + stages).stages, (1, 7, 0, 4))
         header = bytearray(0x435)
         struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
         save = bytes(header) + body + b"pfmagic2\0" + struct.pack("<I", 1) + b"x"
@@ -1146,6 +1146,30 @@ class NurseryInventoryTests(unittest.TestCase):
                      prefix + names + words + stages[:-1], prefix + names + words + struct.pack("<4i", 1, 7, 0, 10),
                      prefix + names + struct.pack("<4I", 1, 0, 0, 0xffffffff) + stages):
             self.assertIsNone(saved_development(data))
+
+    def test_saved_food_dislikes_and_current_favorite_restrict_hand_feeding(self):
+        cache = b"[Texture List]\n[Ballz Info]\n" + bytes.fromhex("00 aa cc bb 03")
+        prefix = b"pfmagic1\0POD data pfmagic1\0" + cache * 2 + bytes(4 + 21 * 196 + 8)
+        prefix += struct.pack("<4iiBi", 1, 7, 0, 4, 850, 1, 96) + struct.pack("<5I", 1, 3, 2, 4, 5)
+        # Three lists before food dislikes include a toy (88) in the third.
+        lists = struct.pack("<6I", 2, 6, 7, 0, 1, 88)
+        dislikes = struct.pack("<3I", 2, 112, 109)
+
+        def panel(favorite=-1, tail=lists + dislikes):
+            fields = struct.pack("<iB7i", 12, 0, 7, 90, 100, favorite, 8, 3, 4)
+            body = prefix + fields + tail
+            header = bytearray(0x435)
+            struct.pack_into("<H", header, 0x31e, sum(body) & 0xffff)
+            save = bytes(header) + body + b"pfmagic2\0" + struct.pack("<I", 1) + b"x"
+            return storage_panel("Kitchen", save)
+
+        self.assertIn('data-disliked-foods="109,112"', panel())
+        self.assertIn('data-disliked-foods="108,109,110,112,113,114,115,116"', panel(111))
+        self.assertIn('data-disliked-foods="108,109,110,111,112,113,114,115,116"', panel(112))
+        for data in (panel(0), panel(tail=lists + bytes(4)), panel(111, lists + dislikes[:-1]),
+                     panel(111, lists + struct.pack("<I", 0xffffffff)), panel(111, lists[:-1])):
+            self.assertNotIn("data-disliked-foods", data)
+            self.assertIn('data-development="1,7,0,4"', data)
 
     def test_saved_linez_pair_supplies_base_ball_colors_and_size_to_entry_pose(self):
         self.write_entry_animation_fixture()
