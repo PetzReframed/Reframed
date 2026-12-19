@@ -1749,6 +1749,23 @@ test("the baby goes to a picture book, reads until it moves away and watches onc
   }
 });
 
+test("the Red Toy Car can draw a chase or ordinary toy play on a turn or a beep", () => {
+  const toy = {dataset: {toyKind: "toy-car"}}, sprite = {type: 1, kind: 6, mouselike: 60, concept: 105, toy};
+  const chase = {name: "chaseSprite", weight: 500, priority: 98, sprite};
+  const play = {name: "playWithSprite", weight: 52, priority: 25, sprite: toy};
+  const search = (event, energy, crying = false, cryConcept = -1) =>
+    searchEventGoals(event, sprite, [200, 200, 300, 300], [0, 0, 1024, 768], crying, false, null, () => true,
+                     {energy, cryConcept});
+  for (const event of [19, 9]) {
+    assert.deepEqual(search(event, 25), [chase, play]);
+    assert.deepEqual(search(event, 24), [play]);
+    assert.deepEqual(search(event, 25, true), [chase]);
+    assert.deepEqual(search(event, 25, true, 105), [chase, play]);
+  }
+  sprite.mouselike = 50;
+  assert.deepEqual(search(19, 25), [play]);
+});
+
 test("event 19 draws a chase for the bunny by toy type, with no ordinary play share", () => {
   const sprite = {type: 12, kind: 6, grabable: false, concept: 102, comforting: 100};
   const chase = {name: "chaseSprite", weight: 500, priority: 98, sprite};

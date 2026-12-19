@@ -79,6 +79,32 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x8c8, 0x84c, 0x624)],
                          [0x560933, 0x52dc30, 0x44a03c])
 
+    def test_the_red_toy_car_qualifies_for_a_chase_until_the_hand_takes_it(self):
+        # The car announces itself when turning or beeping. Its Mouselike of 60 clears
+        # the strict 50 in BabyGoalChaseSprite, independently of the event number.
+        car = PeFile(Path(GAME_DIR) / "Resource/Toyz/Red Toy Car.toy")
+        self.same([(0x10001288, "mov", "dword ptr [esi + 0x3e08], 0x69"),
+                   (0x100014aa, "push", "1"), (0x100014ac, "push", "2"),
+                   (0x10001585, "push", "0x3c"), (0x10001587, "push", "0x25"),
+                   (0x1000158b, "call", "dword ptr [edx + 0x23c]"),
+                   (0x10002121, "push", "0x13"), (0x10002123, "call", "dword ptr [0x10005490]"),
+                   (0x100021e8, "cmp", "dword ptr [esi + 0x9e4], 0xb"),
+                   (0x100021fc, "mov", "cl, byte ptr [eax + 0x2b]"),
+                   (0x10002203, "mov", "eax, 9"), (0x1000220a, "mov", "eax, 0x13"),
+                   (0x1000221c, "call", "dword ptr [0x10005490]")], car, MODULE_BASE)
+        self.same([(0x543a0f, "push", "0x25"), (0x543a1f, "call", "dword ptr [edx + 0x238]"),
+                   (0x543a25, "cmp", "eax, 0x32"), (0x543a28, "jg", "0x543a60")])
+        # Plan 4 ends the chase for IsSpriteInContainer1. A cursor host answers false
+        # to GetIsChrz at slot 0x18, so the car in the hand is in a container.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x460), 0x5d6528)
+        self.assertIn("??_7CursorSprite@@6BXSound@@@", self.exports[0x6d034c])
+        self.assertEqual(self.slot(0x6d034c, 0x18), 0x419810)
+        self.assertIn("?GetIsChrz@XSprite@@UBE_NXZ", self.exports[0x419810])
+        self.same([(0x569a6b, "call", "dword ptr [edx + 0x460]"), (0x569a78, "je", "0x569a96"),
+                   (0x569a8e, "call", "dword ptr [edx + 0x58]"), (0x5d659e, "call", "0x6b4fde"),
+                   (0x5d660a, "call", "dword ptr [eax + 0x18]"), (0x419817, "xor", "al, al"),
+                   (0x5d6614, "je", "0x5d6636"), (0x5d6636, "mov", "dword ptr [ebp - 0x28], 1")])
+
     def test_a_chase_at_stage_zero_walks_at_least_once_watches_and_goes_again_below_200(self):
         # BabyGoalChaseSprite sets byte 0x15c. The plan dispatches by its step counter. It turns automatic
         # talking off, sets automatic look mode 1 and walks with tolerance 32 and the reset reach of 100.

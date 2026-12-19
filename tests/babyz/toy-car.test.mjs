@@ -26,8 +26,10 @@ function carGroups() {
 
 // A room 1024 by 768 whose floor's horizon lies at 100, and a car at `at` facing SW whose draws give `draws` in turn
 // and 0 after them. `others` are the toys a bump asks, each with its drawn rectangle.
-function carBody({at = [600, 150], draws = [], keys = new Set(), others = []} = {}) {
-  const groups = carGroups(), timers = new Set(), sounds = [];
+function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], beep = 7} = {}) {
+  const groups = carGroups(), timers = new Set(), sounds = [], events = [];
+  const toy = new EventTarget();
+  toy.addEventListener("babyz-event-to-all", event => events.push(event));
   const state = {at, heading: 1, current: groups.RestingSW[0], held: false, hidden: false, saved: 0, driver: null};
   const clock = {
     setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
@@ -44,7 +46,7 @@ function carBody({at = [600, 150], draws = [], keys = new Set(), others = []} = 
     querySelectorAll: () => others.map(other => other.toy),
   };
   const body = {
-    clock, toy: {}, scene, beep: 7, room: [1024, 768], frames: name => groups[name] ?? [],
+    clock, toy, scene, beep, room: [1024, 768], frames: name => groups[name] ?? [],
     bounds: frame => frame.bounds, show: frame => { state.current = frame; }, translation: () => [...state.at],
     place: at => { state.at = at; }, savePosition: () => { state.saved++; },
     draw(range) {
@@ -67,7 +69,7 @@ function carBody({at = [600, 150], draws = [], keys = new Set(), others = []} = 
       }
     }
   };
-  return {state, groups, sounds, tick, shown: () => state.current.name};
+  return {state, groups, sounds, tick, events, toy, shown: () => state.current.name};
 }
 
 test("an arrow key gives its goal and twenty goals of control, which then pass as rests", () => {
@@ -127,6 +129,25 @@ test("the car drives, speeds up, turns and centres its next frame on the turn's 
   assert.deepEqual(car.sounds, ["start", "run"]);
 });
 
+test("the turn announces the car before the turning frames and tracks its current rectangle", () => {
+  const car = carBody({keys: new Set(["ArrowRight"])});
+  car.tick();
+  assert.equal(car.shown(), "RestingSW 0");
+  assert.equal(car.events.length, 1);
+  const {detail, bubbles} = car.events[0], {sprite} = detail;
+  assert.deepEqual([bubbles, detail.event, detail.toy, sprite.toy], [true, 19, car.toy, car.toy]);
+  assert.deepEqual([sprite.kind, sprite.type, sprite.concept, sprite.mouselike], [6, 1, 105, 60]);
+  assert.deepEqual(sprite.rect, [600, 150, 680, 230]);
+  car.tick(2);
+  assert.deepEqual(sprite.rect, [599, 151, 679, 231]);
+  car.state.hidden = true;
+  assert.equal(sprite.rect, null);
+  car.state.hidden = false;
+  car.state.driver.grab();
+  car.state.held = true;
+  assert.equal(sprite.rect, null);
+});
+
 test("a car that drives by itself backs off from the room's edge, beeps and drives back", () => {
   const car = carBody({at: [10, 150], draws: [2, 0, 0, 0]});
   car.tick(7);
@@ -140,6 +161,7 @@ test("a car that drives by itself backs off from the room's edge, beeps and driv
   car.tick();
   // The beep its constructor drew plays at the second frame of the Beeping group.
   assert.deepEqual(car.sounds, ["start", "crash", "beep7"]);
+  assert.deepEqual(car.events.map(event => event.detail.event), [19]);
   car.tick(5);
   // It backs away from the edge.
   assert.deepEqual(car.state.at, [1, 161]);
@@ -190,6 +212,20 @@ test("the hand stops the car, its engine runs down, and a release shows the drop
   assert.equal(car.shown(), "RestingSW 0");
   car.tick(4);
   assert.deepEqual(car.sounds, ["start", "stop", "beep7"]);
+});
+
+test("the loud beep sends event 9 about the same car as its turn", () => {
+  const keys = new Set(["ArrowLeft"]), car = carBody({keys, beep: 11});
+  car.tick();
+  keys.clear();
+  car.state.driver.grab();
+  car.state.driver.drop();
+  car.tick(5);
+  assert.deepEqual(car.events.map(event => event.detail.event), [19]);
+  car.tick();
+  assert.equal(car.sounds.at(-1), "beep11");
+  assert.deepEqual(car.events.map(event => event.detail.event), [19, 9]);
+  assert.equal(car.events[1].detail.sprite, car.events[0].detail.sprite);
 });
 
 test("a car in a hidden room keeps still", () => {

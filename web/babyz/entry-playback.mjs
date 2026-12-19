@@ -404,7 +404,8 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // A plush sends event 13 about itself with its own sound, the Back Yard's dog event 13 about the DistantDog, whose
   // adjective 0 is 5 (web/babyz/back-yard.mjs), and a bubble event 5 as the Bubble Machine makes it and event 19
   // while it lies inside the shell's rectangle (web/babyz/bubbles.mjs, babyz/autonomous-play.md#bubbles-and-the-baby).
-  // A butterfly (Flowers.toy 0x10001d67) and the Back Yard's bunny (0x6227f7) also send event 19.
+  // A butterfly (Flowers.toy 0x10001d67), the Back Yard's bunny (0x6227f7) and the Red Toy Car also
+  // send event 19. The car's loud beep sends event 9 (Red Toy Car.toy 0x10002203).
   // Of the filters that answer context 0, in registry order, these make draws or answer, and the others refuse such a
   // sprite without a draw. The filters of goals 4, 20, 22 and 27 first test the shell's byte 0x2b and its field 0x30,
   // which the page takes as clear and set, as executePlay takes the field. `ok` runs AmIOKToDoStuff (slot +0x8c8,
@@ -419,7 +420,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   const concept = food ?? sprite.concept ?? (sprite.type === 47 ? 104 : toyConcept(sprite.toy ?? sprite));
   const block = sprite.type === 6 || sprite.dataset?.toyKind === "block" ? sprite.toy ?? sprite : null;
   const passesComfort = () => !crying || spriteComforts(sprite, fullness, percent, milk) || favoriteToys.includes(concept) ||
-    (block && cryConcept === 96) ||
+    ((block || sprite.type === 1) && cryConcept === concept) ||
     (milk && (favoriteFood === BOTTLE_CONCEPT || favoriteFoods.includes(BOTTLE_CONCEPT) || cryConcept === BOTTLE_CONCEPT)) ||
     (food !== undefined && (favoriteFood === food || favoriteFoods.includes(food) || cryConcept === food));
   const inset = rect[0] >= shell[0] + 100 && rect[2] <= shell[2] - 100 && rect[3] <= shell[3] - 100;
@@ -429,7 +430,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // BabyGoalChaseSprite (4) refuses a prop or a fixture before AmIOKToDoStuff (0x5438e1-0x543953), and after it a baby
   // whose tests fail or whose energy lies below 25 (GetBabyBiorhythm2(0), slot +0x84c, 0x543977-0x543980). It answers
   // a sprite of toy type 12, of Mouselike, adjective 37, above 50 or of Flies, adjective 35, above 0
-  // (0x5439df-0x543a57), so the bunny, a bubble or a butterfly, at priority 98 with 500 (0x543c3b-0x543c41).
+  // (0x5439df-0x543a57), so the bunny, car, bubble or butterfly, at priority 98 with 500 (0x543c3b-0x543c41).
   if (!prop && ok() && energy >= 25 && (sprite.type === 12 || sprite.mouselike > 50 || sprite.flies > 0)) {
     found.push({name: "chaseSprite", weight: 500, priority: 98, sprite});
   }
@@ -961,7 +962,8 @@ const PLANS = {
     else if (plan.step === 16) goals.planSuccess();
   },
   // BabyPlanChaseSprite (0x56986c, babyz/autonomous-play.md#chasing-a-flying-sprite). Goal 4 selects plan 4
-  // for a baby at stage 0 in skill 0 (0x543d2a-0x543da8). The page ends a chase when its target disappears.
+  // for a baby at stage 0 in skill 0 or a target that does not fly (0x543d2a-0x543da8). A chase ends
+  // when its target disappears or the hand takes the car (IsSpriteInContainer1, 0x569a6b).
   4(goals, plan, page, goal) {
     goals.free.talk = false;
     goals.free.look = 1;
@@ -982,7 +984,7 @@ const PLANS = {
     else if (plan.step === 8) goals.planSuccess();
     else if (plan.step % 4 === 1) {
       // After 15 seconds a draw on every 14th update can end the chase. The remaining draw is for a
-      // word about a concept above 30 (0x569a99-0x569b98). A bubble has none. For a butterfly (101) or bunny (102),
+      // word about a concept above 30 (0x569a99-0x569b98). A bubble has none. For a butterfly, bunny or car,
       // IsUnsureWordStrength always answers yes at stage 0 of skill 1 (0x43576d-0x435796).
       if (plan.seconds >= 15 && page.frames() % 14 === 0 && percent(page) < 5) goals.planSuccess();
       else percent(page);
