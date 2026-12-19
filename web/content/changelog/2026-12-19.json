@@ -18,7 +18,7 @@
     },
     {
       "type": "fix",
-      "message": "Connected editor tools can save up to 32 copies or 32 MiB of drafts per workbench. You can still use Save Draft yourself after reaching the limit."
+      "message": "Connected editor tools can save or discard up to 32 drafts totaling 32 MiB per workbench. You can still use Save Draft and Discard yourself after reaching the limit."
     },
     {
       "type": "fix",

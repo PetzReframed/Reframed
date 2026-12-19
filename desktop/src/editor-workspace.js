@@ -32,7 +32,7 @@ const adjectives={type:'object',minProperties:1,additionalProperties:false,
 const penTools=[
  tool('inspect_item_adjectives','Read Reframed default game traits and staged overrides. Choose assetId or a stock templateId and kind. Random values show their range or choices. A missing default is unknown.',itemSelector),
  tool('edit_item_adjectives','Stage a new toy or garment revision with game traits matching the artwork. Choose assetId or a stock templateId and kind. Supply adjectives such as {"color":5,"material":9} for blue rubber. Omitted fields keep their values. Use save_draft to keep these in File Manager. Raw .toy and .clo exports omit overrides.',{...itemSelector,adjectives},['adjectives']),
- tool('save_draft','Keep the finished asset and its linked drafts in File Manager under its category > Editor. Each call saves a new local copy, up to 32 copies and 32 MiB per workbench. This does not install or export it.',{assetId},['assetId']),
+ tool('save_draft','Keep the finished asset and its linked drafts in File Manager under its category > Editor. Saves and discards share a limit of 32 copies and 32 MiB per workbench. This does not install or export it.',{assetId},['assetId']),
  tool('list_drafts','List editable copies in this workbench and their positions. Installed files and player saves are private.'),
  tool('validate_asset','Check the draft and linked files for the selected game. Returns the main file size, format and SHA-256.',{assetId},['assetId']),
  tool('pen_place','Place or move a still preview in a 640 by 400 test pen. For a live toy use pen_run with its assetId. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. For filmstrips pass resource from inspect_filmstrip and frame without a sequence. Breed icons are static. Returns the resulting PNG.',{
@@ -56,7 +56,7 @@ const penTools=[
  tool('pen_end','Remove the live pet and toy, discard trial changes and keep the Test Pen open.'),
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
  tool('pen_clear','Take one draft or every draft out of the pen. Keep their files.',{assetId}),
- tool('discard_draft','Discard an unlinked staged copy. Remove dependent drafts first. Files kept by the player are unaffected.',{assetId},['assetId']),
+ tool('discard_draft','Move an unlinked staged copy to the Recycle Bin. Counts toward the save_draft limit. Remove dependent drafts first. Files kept by the player are unaffected.',{assetId},['assetId']),
  tool('request_install','Select a verified draft for player review. Only the player can click Install. Review linked files separately. No files are written by this call.',{assetId},['assetId'])
 ];
 const text=value=>({type:'text',text:JSON.stringify(value)});
@@ -165,7 +165,18 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(!asset||kind&&asset.kind!==kind)throw Error('Choose an existing '+(kind??'asset')+' draft.');
   return asset;
  }
- function drop(id){
+ function copySize(copy){
+  return copy.assets.reduce((sum,item)=>sum+item.bytes.length+(item.legacyOriginal?.length??0),0);
+ }
+ async function clientWrite(size,write){
+  if(savedCopies>=limits.drafts||savedBytes+size>limits.draftBytes)throw Error('The workbench save limit was reached. Use the editor controls instead.');
+  // Reserve space before the asynchronous write so overlapping calls count.
+  savedCopies++;
+  savedBytes+=size;
+  try{return await write();}
+  catch(error){savedCopies--;savedBytes-=size;throw error;}
+ }
+ function drop(id,connected=false){
   const item=get(id);
   const users=[...drafts.values()].filter(draft=>supportFor(draft).includes(item));
   if(users.length)throw Error('Still linked to '+users.map(draft=>draft.name+' ('+draft.assetId+')').join(', ')+'. Discard those drafts first.');
@@ -178,9 +189,9 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(!recycle)return remove();
   if(discarding.has(id))throw Error('This draft is already moving to the Recycle Bin.');
   const copy=snapshot(id,true);
-  const size=copy.assets.reduce((sum,file)=>sum+file.bytes.length+(file.legacyOriginal?.length??0),0);
+  const size=copySize(copy),write=()=>recycle({name:item.name,kind:item.kind,size},copy);
   discarding.add(id);
-  return Promise.resolve().then(()=>recycle({name:item.name,kind:item.kind,size},copy))
+  return Promise.resolve().then(()=>connected?clientWrite(size,write):write())
    .then(remove).finally(()=>discarding.delete(id));
  }
  function supportFor(asset,ids=[],toy){
@@ -442,14 +453,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(name==='save_draft'){
    if(!saveDraft)throw Error('File Manager is unavailable.');
    const copy=snapshot(id);
-   const size=copy.assets.reduce((sum,item)=>sum+item.bytes.length+(item.legacyOriginal?.length??0),0);
-   if(savedCopies>=limits.drafts||savedBytes+size>limits.draftBytes)throw Error('The workbench save limit was reached. Use Save Draft in the editor.');
-   // Reserve space before the asynchronous write so overlapping calls count.
-   savedCopies++;
-   savedBytes+=size;
-   let location;
-   try{location=await saveDraft(copy);}
-   catch(error){savedCopies--;savedBytes-=size;throw error;}
+   const location=await clientWrite(copySize(copy),()=>saveDraft(copy));
    return {content:[text({assetId:id,saved:true,location,target:copy.target,files:copy.assets.length})]};
   }
   if(name==='pen_run'){
@@ -487,7 +491,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    return {content:[text({tick}),{type:'image',mimeType:'image/png',data}]};
   }
   if(name==='pen_place')await place(args,signal);
-  if(name==='discard_draft')await drop(id);
+  if(name==='discard_draft')await drop(id,true);
   if(name==='pen_clear'){if(id!==undefined)get(id);clear(id);}
   if(name==='validate_asset'||name==='request_install'){
    const item=get(id),install=name==='request_install';
