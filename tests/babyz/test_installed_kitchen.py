@@ -14,7 +14,8 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tools.babyz.kitchen_browser import write_kitchen_page
-from tools.babyz.kitchen_fridge import COMPRESSOR_SOUNDS, MICROWAVE_SOUNDS, bounds, frames_of, microwave_view
+from tools.babyz.kitchen_fridge import (COMPRESSOR_SOUNDS, MICROWAVE_SOUNDS, bounds, frames_of, microwave_view,
+                                        steam_view)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE, MAGNET_FILMSTRIPS, MAGNETS, kitchen_layers, write_preview
 from tools.babyz.nursery_browser import sound_bank
 from tools.babyz.room_inventory import saved_keys, sound_paths
@@ -392,6 +393,8 @@ class InstalledKitchenTests(unittest.TestCase):
             # A press beside the item sets 40. Opening stops the hum and clears both counters.
             (0x41c9, "8b863c47000085c0740ac7864047000028000000"),
             (0x42d7, "558bceff15e89400108b2e57576a645789be4047000089be44470000"),
+            # The food runs its own RunAlways before the microwave checks either counter.
+            (0x303d, "8b85ec0b000033db3bc3740f8d88503b00008b80503b0000ff5004"),
             # RunAlways beeps at 30. At 12 it heats, plays 5, then schedules four hums 26 updates apart.
             (0x3058, "83bdf00b00001e751d"), (0x307e, "83bdf00b00000c0f8594000000"),
             (0x30e4, "c744241001000000ff1584940010"), (0x3107, "6a0550ff92800300008b8df00b000083c168898df40b0000"),
@@ -415,6 +418,40 @@ class InstalledKitchenTests(unittest.TestCase):
         self.assertEqual(len(bank.pop("clips")), 9)
         self.assertEqual(bank, {"beep": [0], "close": [1, 2], "hum": [3], "off": [4], "on": [5], "open": [6, 7, 8],
                                 "areaSound": True})
+
+    def test_hot_food_temperature_steam_groups_and_offsets(self):
+        for address, expected in (
+            # RunAlways alters the temperature then checks whether to push another loop.
+            (0x64107d, "e8ff8703008b4d9c81e9503b0000e8d4880300"),
+            # A negative delta needs percentChance(20). Clamp to 0–100 and start or stop at a crossing of 50.
+            (0x6798a9, "83b820450000007d456a148b4df88b118b4df8ff929403000025ff00000085c0"),
+            (0x4113d7, "ff152c846c00c1f80299b964000000f7f933c03b55080f9cc0"),
+            (0x6798f7, "8b55f88b821c4500008b4df80381204500008b55f889821c4500008b45f883b81c450000647e0f8b4df8"
+                       "c7811c45000064000000eb19"),
+            (0x679930, "83ba1c450000007d0d8b45f8c7801c45000000000000"),
+            (0x679844, "83b81c450000327c128b4d088339327d0a8b4dfce88cfdffffeb1c8b55fc83ba1c450000327d108b45"
+                       "088338327c088b4dfce84fffffff"),
+            # SteamSprite loads SteamLines. FixRects aligns the steam at the middle of the top edge and
+            # get_current_frame_offset_point mode 2 uses the change of bottom from Start.
+            (0x678778, "686ca07a008b8d74faffff8b89b4440000e82e24e3ff"),
+            (0x6788cc, "8b45d00345d8992bc2d1f88945cc8b45d48945c8"),
+            (0x678916, "8b4dcc2b4dec894de48b55c82b55e08955e8"),
+            (0x67894c, "c745bc0200000068c8a07a008d4dbc518d55b4528b45a08b88b4440000e8152fe3ff"),
+            (0x4ab969, "8b55fc2b55ec"),
+            # PushGroup for Loop and Stop. Cabinet entry and area exit remove an active steam sprite.
+            (0x679a02, "681ca57a008b4de8e86416e3ff508b4de8e87f18e3ff"),
+            (0x679820, "6814a57a008b4df4e84618e3ff508b4df4e8611ae3ff"),
+            (0x65cbf6, "e885c90100"), (0x687f6e, "e8f014ffff"), (0x679572, "c7811c45000000000000"),
+        ):
+            code = self.exe.get_data(address - self.exe.OPTIONAL_HEADER.ImageBase, len(expected) // 2)
+            self.assertEqual(code.hex(), expected, hex(address))
+        self.assertEqual(text_at(self.exe, 0x7aa06c), r"\Art\Sprites\Steam\SteamLines.flm")
+        self.assertEqual([text_at(self.exe, address) for address in (0x7aa4fc, 0x7aa51c, 0x7aa514)],
+                         ["Start", "Loop", "Stop"])
+        _, _, _, colors = indexed_bitmap(self.room.get("BMP", "KITCHEN"))
+        markup = steam_view(PeFile(GAME / "Resource/BabyzRez.dll"), colors)
+        self.assertEqual(re.findall(r'data-steam-frame="(\w+)"', markup),
+                         ["Start"] * 21 + ["Loop"] * 22 + ["Stop"] * 17)
 
     def test_magnet_letter_types_load_their_filmstrips(self):
         base = self.exe.OPTIONAL_HEADER.ImageBase

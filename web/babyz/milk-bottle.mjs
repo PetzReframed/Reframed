@@ -204,7 +204,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
     if (slow || from !== null) {
       // The refrigerator takes a gentle drop in an empty slot. Cancelling a take puts the bottle back.
       const shelf = new CustomEvent("babyz-fridge-bottle-drop", {cancelable: true,
-        detail: {from, cancel, hand: slow ? lastHand : null, point}});
+        detail: {from, cancel, hand: slow ? lastHand : null, point, toy}});
       scene.dispatchEvent(shelf);
       if (shelf.defaultPrevented) {
         if (cancel) toy.remove();

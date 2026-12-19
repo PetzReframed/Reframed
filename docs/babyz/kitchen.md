@@ -261,9 +261,9 @@ On a first visit the microwave is shut and off. Its constructor clears the door 
 
 **The food.** The stored item's second `AwayA` frame, or its first if there is only one, sits in the middle of the opening with its bottom 15 pixels above the bottom of `MWave_Entire`. The pickup rectangle always uses the first frame at that alignment. Taking the item back sets its temperature delta to −1 (RVAs `0x3650–0x388d`, `0x3ef9–0x4154`).
 
-**On the pages.** The [preparer](../../tools/babyz/kitchen_fridge.py) supplies the frames and all nine recordings to the [Kitchen controls](../../web/babyz/kitchen-fridge.mjs). The page plays the light and sounds and handles the food. Temperature and steam are still to add. Leaving the room or reloading ends the cycle and shuts the door. Keeping the one item inside the [microwave](storage.md#what-the-browser-keeps) across visits is a port addition. The original moves it into Limbo and deletes the temporary microwave on exit (RVA `0x6e65–0x6e75`).
+**On the pages.** The [preparer](../../tools/babyz/kitchen_fridge.py) supplies the frames and all nine recordings to the [Kitchen controls](../../web/babyz/kitchen-fridge.mjs). A heated item gives off [steam](feeding.md#temperature), which follows it out of the microwave and fades as it cools. Leaving the room or reloading ends the cycle, clears the heat and shuts the door. Keeping the one item inside the [microwave](storage.md#what-the-browser-keeps) across visits is a port addition. The original moves it into Limbo and deletes the temporary microwave on exit (RVA `0x6e65–0x6e75`).
 
-The [control tests](../../tests/babyz/kitchen-spoon.test.mjs) cover the timed cycle, interruption, pickup rectangle and a stored Milk Bottle or separate food closet copy over a reload. The [installation comparison](../../tests/babyz/test_installed_kitchen.py) checks the original instructions, frames and sound slots.
+The [control tests](../../tests/babyz/kitchen-spoon.test.mjs) cover the timed cycle, interruption, pickup rectangle, heating and cooling, and a stored Milk Bottle or separate food closet copy over a reload. The [installation comparison](../../tests/babyz/test_installed_kitchen.py) checks the original instructions, frames and sound slots.
 
 ## Sink and windows
 

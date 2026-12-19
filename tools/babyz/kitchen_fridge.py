@@ -224,6 +224,18 @@ def food_colors(game_dir: Path) -> dict:
     return {slug(toy): FOOD_COLORS[toy] for toy in FOODS if (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()}
 
 
+def steam_view(library: PeFile, colors: list[str]) -> str:
+    """SteamSprite uses one shared filmstrip for the start, loop and finish (Babyz.exe VA 0x678778)."""
+    if not any(r.kind == "FLH" and r.name == "STEAMLINES" for r in library.resources):
+        return ""
+    frames = frames_of(library, "STEAMLINES")
+    groups = []
+    for name in ("Start", "Loop", "Stop"):
+        for frame in filmstrip_group(frames, named_frame(frames, "STEAMLINES", name)):
+            groups.append(frame_image(frame, colors, f'data-steam-frame="{name}" pointer-events="none"'))
+    return f'<g data-steam-lines="">{"".join(groups)}</g>'
+
+
 def microwave_view(frames: list[dict], colors: list[str]) -> str:
     """Kitchen_Microwave::Draw puts the food behind the door and in front of the light (RVA 0x3a20–0x3c48)."""
     parts = {frame["name"]: frame for frame in frames}
@@ -285,6 +297,9 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
         clips += (f'<clipPath id="kitchen-{name}-clip"><rect x="{frame["left"]}" y="{frame["top"]}" '
                   f'width="{frame["width"]}" height="{frame["height"]}"/></clipPath>')
         shelves += f'<g data-{name}-shown="open" display="none" clip-path="url(#kitchen-{name}-clip)"></g>'
+    listing, waves = game_dir / "Resource/BabyzRez.dll", game_dir / "Resource/BabyzSnd.dll"
+    library = PeFile(listing) if listing.is_file() and (microwave or waves.is_file()) else None
+    steam = steam_view(library, colors) if microwave and library else ""
     oven = microwave_view(microwave, colors) if microwave else ""
     models = "".join(cabinet_model(game_dir, toy, colors, all_slots) for toy in caseable)
     stored, foods = stored_toys(game_dir, colors, all_slots)
@@ -296,17 +311,16 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
                 f'<defs><clipPath id="fridge-clip">'
                 f'<rect x="{left}" y="{top}" width="{right - left}" height="{bottom - top}"/></clipPath>'
                 f'<clipPath id="freezer-clip"><rect x="{ice["left"]}" y="{ice["top"]}" width="{ice["width"]}" '
-                f'height="{ice["height"]}"/></clipPath>{clips}{models}</defs>{oven}{shelves}'
+                f'height="{ice["height"]}"/></clipPath>{clips}{models}{steam}</defs>{oven}{shelves}'
                 f'<g data-freezer-shown="open" display="none" clip-path="url(#freezer-clip)"></g>'
                 f'<g data-fridge-shown="open" display="none" clip-path="url(#fridge-clip)">{"".join(stored)}</g></svg>')
-    listing, waves = game_dir / "Resource/BabyzRez.dll", game_dir / "Resource/BabyzSnd.dll"
     sounds = {"door": sound_bank(room, room, language, "SOUNDS_AREA_KITCHEN_FRIDGE", DOOR_SOUNDS),
               "compressor": sound_bank(room, room, language, "SOUNDS_AREA_KITCHEN", COMPRESSOR_SOUNDS),
               "foods": {slug(toy): sound_bank(module, module, language, f"SOUNDS_{name}",
                                               {**FOODS[toy][0], "dip": FOOD_DIP_SOUNDS[toy]})
                         for toy, module, name in foods},
-              "contact": (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", FOOD_CONTACT_SOUNDS)
-                          if listing.is_file() and waves.is_file() else {})}
+              "contact": (sound_bank(library, PeFile(waves), language, "SOUNDS_GLOBAL", FOOD_CONTACT_SOUNDS)
+                          if library and waves.is_file() else {})}
     if microwave:
         sounds["microwave"] = sound_bank(room, room, language, "SOUNDS_AREA_KITCHEN_MICROWAVE", MICROWAVE_SOUNDS)
     return {"images": images + contents, "sounds": sounds, "slots": all_slots,

@@ -158,14 +158,101 @@ export function bindCompressor(doc, sounds, clock = globalThis) {
   }
 }
 
+// Each hot food owns its own SteamSprite. The page keeps the temperature while switching between
+// the shelf drawing in the oven and the food the player carries (babyz/feeding.md#temperature).
+function kitchenSteam(lines, clock) {
+  if (!lines) return null;
+  const frames = name => Array.from(lines.querySelectorAll(`[data-steam-frame="${name}"]`));
+  const start = frames("Start"), loop = frames("Loop"), stop = frames("Stop");
+  const bottom = Number(start[0].getAttribute("y")) + Number(start[0].getAttribute("height"));
+  const active = new Map();
+  let timer = null;
+  function draw(item, state) {
+    state.image?.remove();
+    state.image = null;
+    const source = state.group?.[state.index];
+    if (!source) return;
+    // FixRects centres each frame on the top edge and applies the change in bottom from Start.
+    // Bottles turn in the hand. Jars and bowls can change frame while carried or resting.
+    let center, top;
+    if (item.dataset.drawRect) {
+      const [left, y, right] = item.dataset.drawRect.split(",").map(Number);
+      center = Math.trunc((left + right) / 2);
+      top = y;
+    } else {
+      const frame = Array.from(item.querySelectorAll("[data-away-frame],[data-food-frame]"))
+        .find(node => node.getAttribute("display") !== "none");
+      if (!frame) return;
+      center = Math.trunc(Number(frame.getAttribute("x")) + Number(frame.getAttribute("width")) / 2);
+      top = Number(frame.getAttribute("y"));
+    }
+    const image = state.image = source.cloneNode(false);
+    image.setAttribute("x", center - Math.trunc(Number(source.getAttribute("width")) / 2));
+    image.setAttribute("y", top + Number(source.getAttribute("y")) - bottom);
+    item.append(image);
+  }
+  function remove(item) {
+    active.get(item)?.image?.remove();
+    active.delete(item);
+    if (!active.size) {
+      clock.clearTimeout(timer);
+      timer = null;
+    }
+  }
+  function update() {
+    for (const [item, state] of active) {
+      if (!item.closest(".scene")) {
+        remove(item);
+        continue;
+      }
+      // ToySprite::alter_temperature adds one each update during heating. Once taken, a draw below
+      // 20 subtracts one. Crossing 50 queues Start or Stop (Babyz.exe VAs 0x67983a–0x679963).
+      const before = state.temperature;
+      if (state.heating) state.temperature = Math.min(100, before + 1);
+      else if ((Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 100 < 20) {
+        state.temperature = Math.max(0, before - 1);
+      }
+      if (before < 50 && state.temperature >= 50) {
+        state.group = start;
+        state.index = 0;
+      } else if (state.group && ++state.index === state.group.length) {
+        // Finish the current group before showing Stop. At 50 or warmer refill the queue with Loop.
+        state.group = state.group === stop ? null : state.temperature >= 50 ? loop : stop;
+        state.index = 0;
+      }
+      draw(item, state);
+      if (!state.heating && !state.temperature && !state.group) remove(item);
+    }
+    timer = active.size ? clock.setTimeout(update, 1000 / 14) : null;
+  }
+  return {
+    heat(item) {
+      const old = active.get(item);
+      old?.image?.remove();
+      active.set(item, {heating: true, temperature: old?.temperature ?? 0});
+      if (timer === null) timer = clock.setTimeout(update, 1000 / 14);
+    },
+    move(from, to, taken = false) {
+      const state = active.get(from);
+      if (!state) return;
+      active.delete(from);
+      active.set(to, state);
+      if (taken) state.heating = false;
+      draw(to, state);
+    },
+    remove,
+    leave() { for (const item of active.keys()) remove(item); },
+  };
+}
+
 // Kitchen_Microwave holds one edible toy. RunClicks uses the whole appliance as the switch, except
 // for a press on the toy behind an open door (Kitchen RVAs 0x3ea7–0x4317, babyz/kitchen.md#microwave).
-function bindMicrowave(doc, oven, clock) {
+function bindMicrowave(doc, oven, steam, clock) {
   if (!oven) return null;
   const [box] = rects(oven.dataset.microwave);
   const section = oven.closest("section.house-room");
   const chamber = oven.querySelector("[data-oven-food]");
-  let takeRect, start = 0, remaining = 0, hum = null, timer = null;
+  let food, takeRect, start = 0, remaining = 0, hum = null, timer = null;
 
   function play(action, count = 1) {
     // The door draws rand() % 3 to open and rand() % 2 to shut (no right shift).
@@ -191,6 +278,7 @@ function bindMicrowave(doc, oven, clock) {
     new clock.MutationObserver(() => {
       if (!section.hidden) return;
       interrupt();
+      steam?.leave();
       show("off");
     }).observe(section, {attributes: true, attributeFilter: ["hidden"]});
   }
@@ -199,6 +287,7 @@ function bindMicrowave(doc, oven, clock) {
   function update() {
     if (start === 30) play("beep");
     if (start === 12) {
+      steam?.heat(food);
       play("on");
       remaining = start + 104;
     }
@@ -230,6 +319,7 @@ function bindMicrowave(doc, oven, clock) {
       takeRect = position(frames[0]).rect;
       const {dx, dy} = position(drawing);
       for (const frame of frames) shown(frame, frame === drawing);
+      food = stored;
       chamber.append(stored);
       stored.setAttribute("transform", `translate(${dx} ${dy})`);
       delete stored.dataset.slot;
@@ -304,7 +394,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     doors.push(door);
     for (const rect of rects(fridge.dataset[key("slots")])) slots.push({door, rect});
   }
-  const oven = bindMicrowave(doc, fridge.querySelector("[data-microwave]"), clock);
+  const steam = kitchenSteam(fridge.querySelector("[data-steam-lines]"), clock);
+  const oven = bindMicrowave(doc, fridge.querySelector("[data-microwave]"), steam, clock);
   // Only a jar, bowl or Milk Bottle uses this extra place. It has no cabinet slot number in storage.
   const ovenSlot = slots.length;
   const contents = slots.map(() => null);
@@ -341,12 +432,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   function foodSlot(hand, point) {
     return oven?.accepts(point) ? ovenSlot : openSlot(hand, point);
   }
-  function putOnShelf(stored, slot) {
+  function putOnShelf(stored, slot, toy) {
     if (slot === ovenSlot) {
       oven.put(stored);
+      steam?.move(toy, stored);
       contents[slot] = stored;
       return;
     }
+    // Entering a cabinet immediately removes steam (ToySprite::on_add_to_toy_chest, VA 0x679580).
+    steam?.remove(toy);
     // MoveAlpoInside keeps the toy in the slot (VA 0x65ccdf-0x65cd2a). Draw uses the row's away frame.
     const [index, dx, dy] = JSON.parse(stored.dataset.places)[slot];
     for (const image of stored.querySelectorAll("[data-away-frame]")) {
@@ -442,7 +536,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       event("babyz-fridge-food-pickup");
     }
     function store(slot) {
-      putOnShelf(stored, slot);
+      putOnShelf(stored, slot, toy);
       clock.clearTimeout(timer);
       timer = null;
       shown(toy, false);
@@ -452,6 +546,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       clock.clearTimeout(timer);
       timer = null;
       shown(toy, false);
+      steam?.remove(toy);
       toy.dataset.putAway = "";
     }
     function clip([x, y]) {
@@ -649,15 +744,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   scene.addEventListener("babyz-cabinet-cancel", ({detail}) => {
     if (storeToy(detail.kind, detail.slot)) saveFoods();
   });
-  function storeBottle(slot) {
-    putOnShelf(bottle.cloneNode(true), slot);
+  function storeBottle(slot, toy) {
+    putOnShelf(bottle.cloneNode(true), slot, toy);
   }
   if (bottle) scene.addEventListener("babyz-fridge-bottle-drop", event => {
     // As for a jar, test the draw point against the cabinet but use the hand to choose a free slot.
     const {from, cancel, hand, point} = event.detail;
     const slot = cancel ? from : hand ? foodSlot(hand, point) : -1;
     if (slot >= 0 && !contents[slot]) {
-      storeBottle(slot);
+      storeBottle(slot, event.detail.toy);
       if (slot === ovenSlot) event.detail.microwave = true;
       event.preventDefault();
     }
@@ -678,6 +773,9 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     copied.append(toy);
     view.after(copied);
     const stored = scene.querySelector(`[data-food="${template.id}"]`).cloneNode(true);
+    // A new copy from the food closet starts cold even if the template is steaming.
+    toy.querySelector("[data-steam-frame]")?.remove();
+    stored.querySelector("[data-steam-frame]")?.remove();
     stored.dataset.food = toy.id;
     delete stored.dataset.stored;
     delete stored.dataset.slot;
@@ -825,6 +923,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
           saveFoods();
         }
       } else foods.get(stored.dataset.food)?.take(event, point, slot);
+      if (atOven && !contents[slot]) steam?.move(stored, doc.getElementById(scene.dataset.heldToy), true);
       return;
     }
     if (door.closing.some(rect => inside(rect, point))) setOpen(false, door);

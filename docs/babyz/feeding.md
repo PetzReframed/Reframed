@@ -223,7 +223,11 @@ Locomotion calls `PetGetsTiredAndHungry(1, 1)` (`0x5634dc–0x5634e8`). Unless a
 
 ## Temperature
 
-`AlpoSprite::RunAlways` calls `ToySprite::alter_temperature` (`0x64107d`). It adds the toy's temperature delta at offset `0x4520` to its temperature at `0x451c`, a negative delta only at a 20 percent chance, and keeps the result from 0 to 100 (`0x67988d–0x679930`). Crossing 50 starts or stops the steam sprite (`on_temperature_changed`, `0x679844–0x679876`). The Kitchen microwave sets the delta to 1, as described in [Kitchen furniture, food storage and high chairs](kitchen.md#microwave). None of the routines on this page reads the temperature, so a warm or cold bottle feeds the baby in the same way as far as they are concerned.
+`AlpoSprite::RunAlways` calls `ToySprite::alter_temperature` (`0x64107d`). It adds the toy's temperature delta at offset `0x4520` to its temperature at `0x451c`, a negative delta only at a 20 percent chance, and keeps the result from 0 to 100 (`0x67988d–0x679930`). Crossing 50 starts or stops the steam sprite (`on_temperature_changed`, `0x679844–0x679876`). The [Kitchen microwave](kitchen.md#microwave) runs the food's own update first (Kitchen RVA `0x303d`), sets the delta to 1 on update 29 and sets it to −1 when the hand takes the food out (RVAs `0x30e4`, `0x4134`). Food that starts at zero first steams on update 79. The feeding routines here give a warm bottle and a cold one the same effect.
+
+The original steam filmstrip, `STEAMLINES` in `BabyzRez.dll`, has 21 frames under `Start`, 22 under `Loop` and 17 under `Stop`. At 50 or warmer the toy queues another loop when the strip runs out. Below 50 it finishes the current group and the stop group (VAs `0x6797ca–0x679839`, `0x679964–0x679a89`). `SteamSprite::FixRects` centres the steam on the top edge of the food. The change in the frame's bottom relative to the first frame makes the last wisps rise off it (VAs `0x6788cc–0x6789d6`, `0x4ab969`).
+
+On the [Kitchen page](kitchen.md#the-prepared-kitchen), each heated food uses its own temperature and animation. In the microwave the steam sits over the food as drawn there. That position is a port choice because the original stores the toy in Limbo while drawing a shelf frame. In the hand the steam follows the food's current frame, including a turning bottle. Putting it on a cabinet shelf or leaving the Kitchen clears the steam immediately (`kill_steam_immediately`, VAs `0x67959e`, `0x687f6e`). A food restored on reload starts cold.
 
 ## Sounds
 

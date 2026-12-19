@@ -296,6 +296,9 @@ class KitchenSceneTests(unittest.TestCase):
                 ("TXT", "SOUNDS_AREA_KITCHEN_MICROWAVE"): "\r\n".join(rows).encode(),
                 **{("WAV", f"OVEN{i}"): pcm_clip(bytes([i, 35])) for i in range(9)},
             })
+        steam = filmstrip("STEAMLINES", (("Start", (1, 8, 4, 10), 25, 2), ("", (1, 6, 5, 10), 26, 4),
+                                        ("Loop", (1, 2, 6, 10), 27, 6), ("Stop", (1, 1, 5, 6), 28, 6)))
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe(steam)[0])
         page = self.root / "kitchen-microwave.html"
         with patch("tools.babyz.kitchen_browser.entry_pose_view", return_value='<section id="pose"></section>'):
             write_kitchen_page(self.root, page)
@@ -310,6 +313,8 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(bank, {"beep": [0], "close": [1, 2], "hum": [3], "off": [4], "on": [5], "open": [6, 7, 8],
                                 "areaSound": True})
         self.assertIn("Press the microwave to open it.", html)
+        self.assertEqual(re.findall(r'data-steam-frame="(\w+)" pointer-events="none"', html),
+                         ["Start", "Start", "Loop", "Stop"])
 
     def test_sink_separates_the_two_faucets_and_keeps_the_water_frames_and_area_sounds(self):
         surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 6], "lowest": [0, 0]})

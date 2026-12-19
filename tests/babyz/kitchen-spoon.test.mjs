@@ -1305,7 +1305,7 @@ test("cabinet restoration ignores bad slots, unknown kinds and duplicates withou
   assert.equal(k.shelves.querySelector('[data-stored="sponge"]'), null);
 });
 
-function withMicrowave(records = new Map()) {
+function withMicrowave(records = new Map(), steam = false) {
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
   const chamber = new FakeNode("g", {dataset: {ovenFood: ""}});
   const light = image({ovenFrame: "On"}, [255, 28, 50, 60], "none");
@@ -1313,6 +1313,14 @@ function withMicrowave(records = new Map()) {
   const shut = image({ovenFrame: "Closed"}, [255, 28, 50, 60]);
   const oven = new FakeNode("g", {dataset: {microwave: "220,20,340,100", mode: "off"},
     children: [light, chamber, open, shut]});
+  if (steam) {
+    const steamFrame = (steamFrame, width, y, height) => image({steamFrame}, [15, y, width, height]);
+    oven.append(new FakeNode("g", {dataset: {steamLines: ""}, children: [
+      steamFrame("Start", 6, 18, 2), steamFrame("Start", 8, 16, 4),
+      steamFrame("Loop", 10, 12, 8), steamFrame("Loop", 8, 11, 9),
+      steamFrame("Stop", 8, 12, 5), steamFrame("Stop", 4, 11, 2),
+    ]}));
+  }
   const section = {hidden: false};
   oven.closest = selector => selector === "section.house-room" ? section : null;
   const k = kitchen(storage, true, null, true, null, null, 0, oven);
@@ -1440,6 +1448,80 @@ test("a Milk Bottle in the microwave survives reload and a cancelled take withou
   k.put([20, 40]);
   assert.equal(k.chamber.children.length, 0);
   assert.deepEqual(k.record("milk-bottle"), {id: "milk-bottle", slots: [0], room: [{at: [10, 10]}]});
+});
+
+test("a jar starts steaming at 50, moves with the hand and cools only on draws below 20", () => {
+  const k = withMicrowave(new Map(), true);
+  const steam = item => {
+    const frame = item.querySelector("[data-steam-frame]");
+    return frame ? [frame.dataset.steamFrame, frame.getAttribute("x"), frame.getAttribute("y")] : null;
+  };
+  k.press([225, 25]);
+  k.press([5, 5]);
+  k.press([50, 40]);
+  k.put([280, 55]);
+  k.press([225, 25]);
+  // The microwave calls RunAlways on the food before setting the heating delta on update 29.
+  k.wait(78);
+  assert.equal(steam(k.chamber), null);
+  k.wait(1);
+  assert.deepEqual(steam(k.chamber), ["Start", "24", "8"]);
+  k.wait(2);
+  assert.deepEqual(steam(k.chamber), ["Loop", "22", "2"]);
+  k.press([225, 25]);
+  k.press([280, 80]);
+  assert.equal(steam(k.chamber), null);
+  assert.deepEqual(steam(k.held()), ["Loop", "5", "-8"]);
+  k.clock.Math.random = () => 80 / 32768;
+  k.wait(6);
+  assert.deepEqual(steam(k.held()), ["Loop", "5", "-8"]);
+  k.clock.Math.random = () => 76 / 32768;
+  k.wait(3);
+  // At 49 the loop finishes before Stop. The last two steam frames rise off the top of the jar.
+  assert.deepEqual(steam(k.held()), ["Loop", "6", "-9"]);
+  k.wait(1);
+  assert.deepEqual(steam(k.held()), ["Stop", "6", "-8"]);
+  k.wait(1);
+  assert.deepEqual(steam(k.held()), ["Stop", "8", "-9"]);
+  k.wait(1);
+  assert.equal(steam(k.held()), null);
+  k.wait(50);
+  assert.equal(k.timers.length, 0);
+});
+
+test("a hot bottle uses its turned rectangle, caps at 100 and loses steam on a shelf or room change", () => {
+  for (const shelf of [true, false]) {
+    const k = withMicrowave(new Map(), true);
+    k.press([225, 25]);
+    k.press([5, 5]);
+    k.press([20, 40]);
+    k.put([280, 55]);
+    k.press([225, 25]);
+    k.wait(165);
+    k.press([225, 25]);
+    k.press([280, 80]);
+    const bottle = k.held();
+    const steam = () => bottle.querySelector("[data-steam-frame]");
+    bottle.dataset.drawRect = "-10,-15,20,18";
+    k.wait(1);
+    assert.equal(Number(steam().getAttribute("x")) + Number(steam().getAttribute("width")) / 2, 5);
+    assert.ok(Number(steam().getAttribute("y")) < -15);
+    if (shelf) {
+      k.put([20, 70]);
+      assert.equal(steam(), null);
+      assert.equal(k.timers.length, 0);
+    } else {
+      // All cooling draws succeed. Even after a long heating the 51st degree lost ends the loop.
+      k.wait(49);
+      assert.equal(steam().dataset.steamFrame, "Loop");
+      k.wait(2);
+      assert.equal(steam().dataset.steamFrame, "Stop");
+      k.section.hidden = true;
+      k.section.changed();
+      assert.equal(steam(), null);
+      assert.equal(k.timers.length, 0);
+    }
+  }
 });
 
 test("a bottle can travel between the freezer and refrigerator and return to the freezer on cancel", () => {
