@@ -609,7 +609,7 @@ const PLANS = {
   // play, then ask the player for another. The request's timeout tests the block in the player's hand.
   25(goals, plan, page, goal, start) {
     if (start) {
-      plan.tower = {base: null, point: null, anchor: null};
+      plan.tower = {base: null, point: null, anchor: null, fell: false};
       goals.setupGoToStep(plan, 4);
     } else if (plan.step === 0) {
       goals.free.look = 0;
@@ -618,18 +618,31 @@ const PLANS = {
       page.letGo();
       page.setWant(96, 50);
       page.reach(null);
-    } else if (plan.step === 1) {
-      if (plan.stepSeconds > 20 && percent(page) < 2) {
-        const offered = page.offeredBlock();
-        if (plan.stepSeconds >= 30 || !offered || page.toyDistance(offered) >= 400) return goals.planFailure();
+      plan.tower.fell = false;
+    } else if (plan.step === 1 || plan.step === 9) {
+      if (plan.step === 1) {
+        if (plan.stepSeconds > 20 && percent(page) < 2) {
+          const offered = page.offeredBlock();
+          if (plan.stepSeconds >= 30 || !offered || page.toyDistance(offered) >= 400) return goals.planFailure();
+        }
+        if (page.baseMoved(plan.tower)) return goals.planFailure();
       }
-      if (page.baseMoved(plan.tower)) goals.planFailure();
+      // Both steps hear a tower fall (0x570c35, 0x57102e). The brief expression replaces the
+      // plan's own emotion and stays after the plan ends. PickFrom4(6, 21, 1, 1) asks for a sound.
+      if (!plan.tower.fell) return;
+      page.requestSound([108, 112, 118, 118][(page.random() >> 2) % 4]);
+      page.unfeel?.(plan.emotion);
+      plan.emotion = null;
+      const seconds = rand2(3, 5, page.random), strength = rand2(1, 75, page.random);
+      page.feel?.(2, strength, {seconds});
+      goals.planFailure();
     } else if (plan.step === 4) {
       plan.held = page.heldSprite();
       if (!plan.held || !page.locomoteToCursor(...(page.turn() > 0 ? [55, 60] : [-60, -55]))) goals.planFailure();
     } else if (plan.step === 8) {
       goals.free.look = 1;
       if (!page.holding(plan.held) || page.baseMoved(plan.tower)) return goals.planFailure();
+      plan.tower.fell = false;
       page.playBlocks(plan.tower);
     } else if (plan.step === 10) {
       if (plan.tower.base && plan.seconds > 45 && percent(page) < 20) goals.planFailure();
@@ -2715,9 +2728,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // floor, where it draws the walk live that the play with a plush needs (babyz/autonomous-play.md#other-events).
     const here = sprite?.type === 47 ? dances : sprite?.noisy > 0 ? playsMusic : walksLive && seat?.state === "floor";
     if (!sprite || !here || (sprite.type === 39 && !readsBooks)) return;
-    // A collapse can leave a different block on the floor. Only a block still there and free of
-    // either hand can start another approach. The bucket itself is type 7 (0x615a2a).
-    if (sprite.type === 6 && (!blocksLive || !toyThere(toy) || toy === carried || scene.dataset?.heldToy === toy.id)) return;
+    if (sprite.type === 6) {
+      // HandleEvents sets byte 0x7611 and skips the search while building (0x530fd8-0x531006).
+      // The fall can come from any tower, even while this baby asks for another block.
+      const {plan} = goals.active();
+      if (event === 17 && plan.id === 25) {
+        if (plan.tower) plan.tower.fell = true;
+        return;
+      }
+      if (!blocksLive || !toyThere(toy) || toy === carried || scene.dataset?.heldToy === toy.id) return;
+    }
     if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) goals.deleteAll(-1);
     searchAndAdd(eventGoalsHere(event, sprite));
   }

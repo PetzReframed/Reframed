@@ -527,6 +527,47 @@ test("a block handoff raises goal 21 to 99 and a nearby offer can extend its req
   }
 });
 
+test("the builder hears a fall during play or a request and keeps the brief expression after stopping", () => {
+  for (const [choice, action] of [108, 112, 118, 118].entries()) {
+    const view = holdPage({turn: 1});
+    Object.assign(view.toy, {held: true, dataset: {toyKind: "block"}});
+    const expressions = [];
+    Object.assign(view, {
+      baseMoved: () => false, playBlocks() {}, setWant() {},
+      feel(emotion, strength, options) {
+        const token = {emotion, strength, ...options};
+        expressions.push(token);
+        return token;
+      },
+      unfeel(token) {
+        if (token) expressions.splice(expressions.indexOf(token), 1);
+      },
+    });
+    const goals = createGoalManager(view);
+    goals.addGoal({id: 21, priority: 98, sprite: view.toy});
+    goals.update();
+    const {plan} = goals.active();
+    plan.tower.fell = true; // A fall while turning is forgotten as step 8 starts.
+    goals.setPlanStepStatus(3);
+    assert.equal(plan.step, 9);
+    assert.equal(plan.tower.fell, false);
+    view.toy.held = false;
+    if (choice % 2) {
+      goals.setPlanStepStatus(3);
+      assert.equal(plan.step, 1);
+      assert.deepEqual(expressions, [{emotion: 4, strength: 50}]);
+    }
+    plan.tower.fell = true;
+    const longest = choice >= 2;
+    view.words.push(choice * 4, longest ? 8 : 0, longest ? 296 : 0);
+    goals.update();
+    assert.equal(goals.active().id, -1);
+    assert.deepEqual(view.calls.filter(([name]) => name === "requestSound"), [["requestSound", action]]);
+    assert.deepEqual(expressions, [{emotion: 2, strength: longest ? 75 : 1, seconds: longest ? 5 : 3}]);
+    assert.deepEqual(view.words, []);
+  }
+});
+
 // The goal that plays with the toy, up to the pick-up's last step with the toy in the baby's hands.
 function pickedUp(view) {
   const goals = createGoalManager(view);

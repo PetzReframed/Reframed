@@ -681,6 +681,32 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x54a640, "cmp", "dword ptr [ebp + 0xc], 0"), (0x54a644, "jne", "0x54a670"),
                    (0x54a71a, "cmp", "edx, dword ptr [0x7c8c10]"), (0x54a969, "jmp", "0x54ac26")])
 
+    def test_a_fall_during_plan_25_sets_a_flag_instead_of_searching_the_goals(self):
+        # HandleEvents tests the active plan, event 17 and type 6. It then skips SearchAndAddGoal.
+        self.same([(0x530fd8, "cmp", "dword ptr [eax + 0x44], 0x19"), (0x530fdc, "jne", "0x53100b"),
+                   (0x530fde, "cmp", "dword ptr [ebp - 0x2c], 0x11"), (0x530fe4, "push", "2"),
+                   (0x530ff4, "cmp", "eax, 6"), (0x530fff, "mov", "byte ptr [eax + 0x7611], 1"),
+                   (0x531006, "jmp", "0x53039e"), (0x531062, "call", "dword ptr [eax + 0x3c]")])
+        # Entry, the reach for another block and the start of play clear the flag. Steps 1 and 9 test it.
+        self.assertEqual([self.slot(0x571577, self.read(0x57159b + step, 1)[0] * 4) for step in (0, 1, 8, 9)],
+                         [0x570806, 0x570954, 0x570f9e, 0x571029])
+        self.same([(0x570508, "mov", "byte ptr [eax + 0x7611], 0"), (0x570933, "mov", "byte ptr [eax + 0x7611], 0"),
+                   (0x570fe9, "mov", "byte ptr [ecx + 0x7611], 0"), (0x570c35, "mov", "dl, byte ptr [ecx + 0x7611]"),
+                   (0x570c3d, "je", "0x570dbe"), (0x57102e, "mov", "dl, byte ptr [ecx + 0x7611]"),
+                   (0x571036, "je", "0x5712af")])
+        # Both request a sound, remove the old emotion, add emotion 2 and fail the plan.
+        self.same([(0x570c43, "push", "1"), (0x570c45, "push", "1"), (0x570c47, "push", "1"),
+                   (0x570c49, "push", "0x15"), (0x570c4b, "push", "6"), (0x570c4d, "call", "0x4f8fdc"),
+                   (0x570c5e, "call", "dword ptr [edx + 0x5b8]"), (0x570c7f, "call", "dword ptr [eax + 0x18]"),
+                   (0x570c86, "push", "5"), (0x570c88, "push", "3"), (0x570c8a, "call", "0x4f9165"),
+                   (0x570c92, "imul", "eax, eax, 0xe"), (0x570c96, "push", "0x4b"), (0x570c98, "push", "1"),
+                   (0x570c9a, "call", "0x4f9165"), (0x570ca3, "push", "0x4b"), (0x570cf2, "push", "2"),
+                   (0x570d3a, "call", "dword ptr [eax + 0x10]"), (0x570db6, "call", "dword ptr [eax + 0x58]"),
+                   (0x571046, "call", "0x4f8fdc"), (0x571057, "call", "dword ptr [edx + 0x5b8]"),
+                   (0x571078, "call", "dword ptr [eax + 0x18]"), (0x571083, "call", "0x4f9165"),
+                   (0x571093, "call", "0x4f9165"), (0x5710eb, "push", "2"),
+                   (0x571133, "call", "dword ptr [eax + 0x10]"), (0x5712a7, "call", "dword ptr [edx + 0x58]")])
+
     def test_a_glance_halves_the_block_weight_and_event_21_raises_its_priority(self):
         # Priority 25 for event 19, 75 + 23 with event 21 and the cursor. A matching want gets 98 too.
         self.same([(0x548884, "cmp", "dword ptr [ebp + 0x10], 0x15"),

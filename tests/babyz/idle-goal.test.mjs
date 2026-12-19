@@ -1918,6 +1918,22 @@ test("a baby turns with an offered block, sets it down and reaches specifically 
   assert.equal(baby.heldBall(), undefined);
 });
 
+test("another tower falling interrupts building without drawing a competing goal", () => {
+  for (const frame of ["block-559-2", "block-268-1"]) {
+    const {baby, toys} = offeredBall(7, "block", true);
+    untilBlockFrame(baby, frame);
+    const toy = movableToy(740, 680, 35);
+    toy.id = "other-block";
+    toy.dataset.toyKind = "block";
+    toys.push(toy);
+    const before = baby.words.length;
+    baby.binding.pushed({event: 17, toy, sprite: {type: 6, kind: 6, concept: 96, toy}});
+    assert.equal(baby.words.length, before);
+    baby.update();
+    assert.notEqual(baby.resumes().at(-1), "playBlocks", frame);
+  }
+});
+
 test("moving, taking or removing the base ends the request for another block", () => {
   for (const change of ["move", "take", "remove"]) {
     const {baby, toy, toys} = offeredBall(7, "block", true);
