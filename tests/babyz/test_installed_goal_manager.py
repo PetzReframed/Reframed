@@ -298,6 +298,41 @@ class InstalledGoalManagerTests(unittest.TestCase):
         for address, expected in CRY_CODE:
             self.assertEqual(self.at(address), [expected], hex(address))
 
+    def test_a_new_baby_starts_at_zero_visits_and_loading_biorhythms_counts_one(self):
+        # InitNewBabySprite clears the saved counter. InitBabySprite calls LoadBabyBiorhythms.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x904), 0x58bf8d)
+        self.assertEqual(self.at(0x58f7b2, 0x5846fe, 0x58cbf3, 0x58cc04, 0x58cc06, 0x58cc0f),
+                         [("mov", "dword ptr [eax + 0x9547c], 0"), ("call", "dword ptr [eax + 0x904]"),
+                          ("add", "eax, 0x9547c"), ("mov", "edx, dword ptr [ecx]"), ("add", "edx, 1"),
+                          ("mov", "dword ptr [eax], edx")])
+        # The other counter is RunUpdate's clock in the baby's Host, +0x3b50 + 0xb78.
+        self.assertEqual(self.at(0x5874cf, 0x5874d5, 0x5874de),
+                         [("mov", "ecx, dword ptr [eax + 0xb78]"), ("add", "ecx, 1"),
+                          ("mov", "dword ptr [edx + 0xb78], ecx")])
+
+    def test_the_want_filter_can_ask_for_the_player_before_it_draws_goal_39(self):
+        # SetWhatICurrentlyWant, a playing record and the two drama variables' period, low and high.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x608), 0x52fbd0)
+        self.assertEqual(self.slot(BABY_VTABLE, 0xa0c), 0x596163)
+        self.assertEqual(self.at(0x453b61, 0x453b7a, 0x453b93, 0x453a80, 0x453a99, 0x453ab2),
+                         [("mov", "dword ptr [edx + eax + 0x14], 0x1e"), ("mov", "dword ptr [edx + eax + 0x18], 1"),
+                          ("mov", "dword ptr [edx + eax + 0x1c], 1"), ("mov", "dword ptr [edx + eax + 0x14], 0x78"),
+                          ("mov", "dword ptr [edx + eax + 0x18], 1"), ("mov", "dword ptr [edx + eax + 0x1c], 2")])
+        for address, expected in WANT_FILTER:
+            self.assertEqual(self.at(address), [expected], hex(address))
+
+    def test_plan_43_asks_searches_and_sends_the_match_to_another_goal(self):
+        # IsThisWhatIWant and GenericFindDesktopConceptMatch. The step table selects
+        # 0, 4, 6, 8, 10, 12, 13, 14 and 16, with the common running steps after it.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x60c), 0x52fc1a)
+        self.assertEqual(self.slot(BABY_VTABLE, 0x9e8), 0x594b40)
+        self.assertEqual(list(self.read(0x57ab72, 17)), [0, 9, 9, 9, 1, 9, 2, 9, 3, 9, 4, 9, 5, 6, 7, 9, 8])
+        self.assertEqual(struct.unpack("<10I", self.read(0x57ab4a, 40)),
+                         (0x579ee5, 0x579f9d, 0x57a07c, 0x57a0d8, 0x57a2ae, 0x57a350, 0x57a553, 0x57a58a,
+                          0x57a5b6, 0x57a5e2))
+        for address, expected in WANT_PLAN:
+            self.assertEqual(self.at(address), [expected], hex(address))
+
     def test_the_poop_plan_its_filter_and_the_diaper(self):
         for offset, target in POOP_SLOTS:
             self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
@@ -869,6 +904,82 @@ CRY_GOAL_CODE = (
 CRY_FRAMES = {"cry-691-": 12, "cry-692-": 15, "cry-391-": 14, "cry-280-0-": 24, "cry-280-2-": 24, "cry-280-4-": 21,
               "cry-285-": 16, "cry-71-3-": 12}
 CRY_SOB_FRAMES = {"cry-390-0-": 16, "cry-390-1-": 13}
+
+
+WANT_FILTER = (
+    # Context 0 or 3, no cry and awake. With no want, check urgency 8 and the first 2,520 updates
+    # and rand2(5, 10) visits, or a 10 percent chance, before asking for the player at strength 50.
+    (0x5509b1, ("cmp", "dword ptr [ebp + 0xc], 0")), (0x5509b7, ("cmp", "dword ptr [ebp + 0xc], 3")),
+    (0x5509c7, ("cmp", "dword ptr [ecx + 0x5490], -1")), (0x5509d8, ("call", "dword ptr [eax + 0x418]")),
+    (0x5509f1, ("cmp", "dword ptr [ecx + 0x74cc], -1")), (0x5509fe, ("push", "8")), (0x550a09, ("call", "0x453851")),
+    (0x550a0e, ("cmp", "eax, 0x64")), (0x550a1c, ("cmp", "dword ptr [edx + 0x46c8], 0x9d8")),
+    (0x550a26, ("setl", "al")), (0x550a38, ("push", "0xa")), (0x550a3a, ("push", "5")),
+    (0x550a3c, ("call", "0x4f9165")), (0x550a49, ("cmp", "dword ptr [ecx + 0x9547c], eax")),
+    (0x550a4f, ("setl", "dl")), (0x550a81, ("cmp", "edx, 0xa")), (0x550a90, ("push", "0x32")),
+    (0x550a92, ("push", "0x1f")), (0x550a9c, ("call", "dword ptr [edx + 0x608]")),
+    # A want must remain. Check the busy flag, current target, blocks, fullness and music, then
+    # the inset and urgency 5. The cutoff is 90 plus -40 for a nonzero context. A lower draw fails.
+    (0x550aa5, ("cmp", "dword ptr [eax + 0x74cc], -1")), (0x550ace, ("mov", "cl, byte ptr [eax + 0x15f]")),
+    (0x550b13, ("call", "dword ptr [edx + 0x240]")), (0x550b1c, ("cmp", "dword ptr [ecx + 0x74cc], eax")),
+    (0x550b2e, ("cmp", "dword ptr [edx + 0x74cc], 0x60")), (0x550b4e, ("cmp", "dword ptr [eax + 4], 0x15")),
+    (0x550b69, ("call", "dword ptr [edx + 0x84c]")), (0x550b72, ("cmp", "dword ptr [ebp - 0x2c], 0xa")),
+    (0x550b80, ("call", "dword ptr [edx + 0xa0c]")), (0x550ba8, ("cmp", "dword ptr [eax + 4], 0x18")),
+    (0x550bcc, ("cmp", "dword ptr [eax + 4], 0xa")), (0x550bf6, ("add", "edx, 0x64")),
+    (0x550c1b, ("sub", "edx, 0x64")), (0x550c41, ("sub", "edx, 0x64")), (0x550c50, ("push", "5")),
+    (0x550c5b, ("call", "0x453851")), (0x550c63, ("cmp", "dword ptr [ebp - 0x18], 0x64")),
+    (0x550c70, ("and", "esi, 0xffffffd8")), (0x550c73, ("add", "esi, 0x5a")), (0x550c89, ("cmp", "edx, esi")),
+    (0x550c95, ("je", "0x550c9e")), (0x55105f, ("mov", "dword ptr [ecx], 0x63")),
+    (0x551065, ("mov", "dword ptr [ebp - 0x14], 0x64")),
+)
+
+WANT_PLAN = (
+    # Select plan 43. Start with action 294 or a core pose and a vocalization, mark requests to
+    # the player, then turn and play at least twice, requesting the sound and looking at the player.
+    (0x551174, ("mov", "byte ptr [eax + 0x15c], 1")), (0x55117e, ("mov", "dword ptr [ecx + 0x44], 0x2b")),
+    (0x579b82, ("cmp", "dword ptr [edx + 0x74cc], -1")), (0x579bda, ("cmp", "dword ptr [ebp - 0xfc], 0x32")),
+    (0x579bfa, ("cmp", "edx, 0x32")), (0x579c0c, ("cmp", "dword ptr [ecx + 0x74cc], 0x1f")),
+    (0x579c22, ("mov", "dword ptr [ebp - 0x100], 0x126")), (0x579c38, ("call", "dword ptr [edx + 0x994]")),
+    (0x579c75, ("call", "dword ptr [eax + 0x5a0]")), (0x579c98, ("cmp", "edx, 0x14")),
+    (0x579cc8, ("call", "0x453870")), (0x579cf8, ("cmp", "edx, 0x4b")), (0x579d12, ("call", "0x4f9165")),
+    (0x579f16, ("cmp", "dword ptr [ebp - 0x11c], 0x3c")), (0x579fd5, ("call", "dword ptr [eax + 0x814]")),
+    (0x57a063, ("call", "dword ptr [edx + 0x5a8]")), (0x57a071, ("call", "dword ptr [edx + 0xf4]")),
+    (0x57a07f, ("cmp", "dword ptr [eax + 0x54], 2")), (0x57a098, ("cmp", "edx, 0x32")),
+    # The wrong offer gets 347. Steps 8 and 10 repeat through the seventh action. A walk
+    # projects two offsets, clamps the point and times out after five whole seconds.
+    (0x57a1a7, ("call", "dword ptr [edx + 0x60c]")), (0x57a1b9, ("mov", "dword ptr [eax + 0xd4], 0x15b")),
+    (0x57a1ea, ("cmp", "edx, 0x14")), (0x57a215, ("mov", "dword ptr [eax + 0xd4], 0x126")),
+    (0x57a234, ("cmp", "edx, 0x1e")), (0x57a2b1, ("cmp", "dword ptr [eax + 0x54], 6")),
+    (0x57a2ca, ("cmp", "edx, 0x5a")), (0x57a30e, ("cmp", "edx, 0x32")),
+    (0x57a35e, ("push", "0x12c")), (0x57a363, ("push", "0xfffffed4")), (0x57a368, ("call", "0x4f9165")),
+    (0x57a37d, ("call", "0x4f9165")), (0x57a3cd, ("call", "dword ptr [edx + 0x4c8]")),
+    (0x57a3e9, ("add", "ecx, 0x64")), (0x57a437, ("sub", "eax, 0x64")), (0x57a4a6, ("add", "eax, 0x32")),
+    (0x57a4f3, ("sub", "ecx, 0x96")), (0x57a548, ("call", "dword ptr [edx + 0x7e8]")),
+    (0x57a556, ("cmp", "dword ptr [eax + 0x40], 5")), (0x57a5b6, ("push", "5")),
+    (0x57a5c1, ("call", "0x453870")), (0x57a5da, ("call", "dword ptr [edx + 0x58]")),
+    # Every tenth frame after the initial request, GetAllToys and GetWordConceptIndex supply
+    # candidates. Only a smaller distance replaces the first match. Mark variable 5 on success.
+    (0x57a610, ("cmp", "dword ptr [ecx + 0x74cc], -1")), (0x57a638, ("cmp", "dword ptr [ecx + 0x38], 8")),
+    (0x57a65e, ("mov", "ecx, 0xa")), (0x57a67f, ("call", "dword ptr [edx + 0x9e8]")),
+    (0x594bcc, ("call", "dword ptr [edx + 0x488]")), (0x594c56, ("call", "dword ptr [edx + 0x240]")),
+    (0x594e12, ("call", "0x492cb0")), (0x594e20, ("cmp", "edx, dword ptr [ebp - 0x3c]")),
+    (0x594e23, ("jge", "0x594e31")), (0x57a77a, ("push", "5")), (0x57a785, ("call", "0x453870")),
+    (0x57a7ed, ("call", "dword ptr [edx + 0x54]")),
+    # Missing food and the voice and look waits.
+    (0x57a7f8, ("cmp", "dword ptr [eax + 0x74cc], 0x6b")), (0x57a804, ("cmp", "dword ptr [ecx + 0x74cc], 0x74")),
+    (0x57a824, ("cmp", "dword ptr [ebp - 0x40], 0xa")), (0x57a82a, ("cmp", "dword ptr [ebp - 0x40], 0x1e")),
+    (0x57a843, ("cmp", "edx, 0xa")), (0x57a866, ("call", "dword ptr [edx + 0x878]")),
+    (0x57a88c, ("cmp", "edx, 5")), (0x57a8b2, ("cmp", "edx, 0x42")),
+    (0x57a961, ("mov", "dword ptr [ecx + 0x78], 0x1c")), (0x57a974, ("cmp", "ecx, 2")),
+    (0x57a990, ("cmp", "edx, 5")), (0x57a9b6, ("cmp", "edx, 0x19")),
+    # Goal 39 clears the queue and posts event 21 before it adds goal 22 for a noisy
+    # instrument or goal 23 otherwise at priority 98.
+    (0x5511ea, ("call", "dword ptr [eax + 0x34]")), (0x5511f0, ("mov", "dword ptr [ecx + 0x38], 0x64")),
+    (0x551203, ("mov", "ecx, dword ptr [0x7c8c10]")), (0x551211, ("push", "0x15")),
+    (0x55121b, ("call", "dword ptr [edx + 0x410]")), (0x551239, ("push", "0x22")),
+    (0x551249, ("call", "dword ptr [edx + 0x238]")), (0x5512a9, ("push", "0x62")),
+    (0x5512ab, ("push", "0x16")), (0x55140f, ("push", "0x62")), (0x551411, ("push", "0x17")),
+    (0x55163d, ("mov", "dword ptr [eax + 0x34], 5")),
+)
 
 
 if __name__ == "__main__":

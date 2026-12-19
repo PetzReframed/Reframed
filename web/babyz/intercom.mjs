@@ -1764,6 +1764,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
   if (sprite) toy.addEventListener("babyz-toy-sprite", event => { event.detail.sprite = sprite; });
   const pushEvent = event => toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {bubbles: true,
                                                                                      detail: {event, toy, sprite}}));
+  // The document's hand also sends a toy event, with the cursor as its second sprite. Playback looks up the
+  // toy's own sprite, including the Red Toy Car's moving target, when it handles the event.
+  const handEvent = event => toy.ownerDocument.dispatchEvent?.(
+    new CustomEvent("babyz-event-to-all", {detail: {event, toy, fromHand: true}}));
   // The keys or beats the hand played, field 0x45a0 of the piano and 0x4538 of the drum, which their constructors
   // clear. Each key or beat sends event 13 with the cursor as the second sprite, or event 17 once the count reaches 3,
   // which starts it again (Floor Piano RVA 0x1869-0x189d, Drum RVA 0x1579-0x15c0).
@@ -2138,9 +2142,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (thermometer) thermometerTimer = clock.setTimeout(thermometerTick, 30);
     plushFoley();
     toy.dispatchEvent(new Event("babyz-" + foley + "-" + sound, {bubbles: true}));
+    // AlpoSprite::RunClicksGrabbed (VA 0x641201). A shelf gives its copy through RemInHostExtraCode instead.
+    if (!sequence) handEvent(2);
     return true;
   }
-  function release(id, cancel, slow = false) {
+  function release(id, cancel, slow = null) {
     if (pointer !== id) return;
     if (liftTimer !== null) clock.clearTimeout(liftTimer);
     liftTimer = null;
@@ -2217,6 +2223,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
       groundContact();
       toy.dispatchEvent(new Event("babyz-" + foley + "-drop", {bubbles: true}));
     }
+    // RunClicksDropped sends the previous holder after a gentle drop's foley or directly on a throw
+    // (VA 0x641230-0x64128f). A return to storage or a transfer bypasses the room release.
+    if (slow !== null && !away && toy.dataset?.chairSlot === undefined) handEvent(slow ? 3 : 5);
     function advance(index) {
       // The Rattle has no dropped frames: it keeps the roll the hand left it at and turns from there. A block has
       // neither a dropped nor a resting group, so ToySprite's release keeps the frame it shows. Neither has the bowl:
@@ -2559,7 +2568,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // A block that the keyboard lets go stands on a structure as one that the hand lets go gently.
       const stacked = stacker?.drop() === "stack";
       if (wallToy) hangOrFall(0, 0);
-      release("keyboard", false, !stacked);
+      release("keyboard", false, stacked ? null : true);
       if (turning || doll) letGo(0);
       if (beach) beachRelease(0, 0);
       if (lastFreePosition && !stacked) startToyMotion(lastFreePosition, 0, 0);

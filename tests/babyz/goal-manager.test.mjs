@@ -119,6 +119,77 @@ test("Babble vocalizes at 5 percent once its wait has run out and looks at 5 per
   assert.deepEqual(view.words, []);
 });
 
+// Plan 43 faces the player, picks 294 and sound 25 and asks twice, then starts its search.
+function seekingPlan({concept = 108, fullness = 9, offered = null} = {}) {
+  const view = page({words: [0, 0, 0, 100, 0, 0, 200, 200]});
+  Object.assign(view, {
+    want: () => concept, turn: () => 0, corePose: () => 2, feel: () => null, offered: () => offered,
+    requestWant: sound => view.calls.push(["request", sound]),
+    markSearch: () => view.calls.push(["mark"]),
+    findWant: word => { view.calls.push(["search", word]); return null; },
+    fullness: () => fullness, cryFor: word => view.calls.push(["cry", word]),
+    searchPoint: () => [100, 200],
+    locomoteToPoint(point) { view.calls.push(["move", point]); return true; },
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 39, priority: 99});
+  goals.update();
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  assert.equal(goals.active().plan.step, 9);
+  return {goals, view};
+}
+
+test("a search refuses the wrong offer with action 347 and keeps asking at the sight of a matching toy", () => {
+  const offered = {dataset: {toyKind: "star-ball"}};
+  for (const [concept, action, remaining] of [[108, 347, [200]], [88, 294, []]]) {
+    const {view} = seekingPlan({offered, concept});
+    assert.deepEqual(view.calls.slice(1), [["playScript", 294], ["lookAtUser"], ["playScript", 294],
+                                           ["request", 25], ["lookAtUser"], ["playScript", action]]);
+    assert.deepEqual(view.words, remaining);
+  }
+});
+
+test("a missing food starts a cry below 10 fullness or at a draw below 10 percent up to fullness 29", () => {
+  for (const [concept, fullness, draws, cry] of [[108, 9, [], true], [116, 10, [36], true], [109, 29, [40], false],
+                                                [108, 30, [], false], [107, 0, [], false]]) {
+    const {goals, view} = seekingPlan({concept, fullness});
+    view.calls.length = 0;
+    view.tick(9);
+    view.words.push(200);
+    goals.update();
+    assert.deepEqual(view.calls, []);
+    view.tick();
+    view.words.push(...draws, 200);
+    goals.update();
+    assert.deepEqual(view.calls, cry ? [["search", concept], ["cry", concept]] : [["search", concept]]);
+    assert.deepEqual(view.words, []);
+  }
+});
+
+test("after seven actions the search can move, ask again after five seconds away and give up", () => {
+  const {goals, view} = seekingPlan();
+  const finish = (...words) => {
+    view.words.push(...words);
+    goals.setPlanStepStatus(3);
+  };
+  // Word 360 gives a 90, ending the repetitions. A 50 chooses a walk.
+  for (let i = 0; i < 6; i++) finish(200);
+  finish(360, 200);
+  assert.deepEqual(view.calls.at(-1), ["move", [100, 200]]);
+  assert.equal(goals.active().plan.step, 13);
+  view.tick(84);
+  view.words.push(200);
+  goals.update();
+  assert.equal(goals.active().plan.step, 9);
+  assert.equal(goals.active().plan.seek.count, 4);
+  for (let i = 0; i < 3; i++) finish(200);
+  finish(360, 196);
+  assert.deepEqual(view.calls.slice(-2), [["mark"], ["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
 test("LookAroundAtToys and the idle goal start action 2 and action 10", () => {
   for (const [goal, calls] of [[17, [["started", "lookAroundAtToys"], ["lookAround", 2]]],
                                [14, [["started", "idle"], ["playScript", 10]]]]) {
@@ -496,6 +567,28 @@ test("goal 21 and ordinary play can both answer a glance at a loose block", () =
   assert.deepEqual(glance(19, {cryConcept: 96}, true), [build, play]);
   toy.dataset.blockStructure = "host";
   assert.deepEqual(glance(19), [play]);
+});
+
+test("the cursor halves play weight on pickup and release and a throw raises priority", () => {
+  const search = (event, sprite, options = {}) =>
+    searchEventGoals(event, sprite, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null, () => true,
+                     {fromHand: true, inHand: event === 2, ...options})
+      .map(({name, priority, weight}) => [name, priority, weight]);
+  const ball = {dataset: {toyKind: "star-ball"}};
+  const drum = {type: 25, kind: 6, noisy: 100, toy: {}};
+  const block = {dataset: {toyKind: "block"}};
+  const treat = {dataset: {toyKind: "cookie", edible: "100"}};
+  for (const event of [2, 3, 5]) {
+    const priority = event === 5 ? 98 : 25;
+    const play = ["playWithSprite", priority, 26];
+    assert.deepEqual(search(event, ball), [play]);
+    assert.deepEqual(search(event, drum), [["playMusic", priority, 117]]);
+    assert.deepEqual(search(event, block), event === 2 ? [play] : [["playBlocks", priority, 26], play]);
+    assert.deepEqual(search(event, treat), [event === 2 ? ["eat", 98, 840] : ["eat", 75, 84], play]);
+    assert.deepEqual(search(event, {type: 39, kind: 6, toy: {}}), []);
+  }
+  assert.deepEqual(search(2, treat, {fullness: 95, activeTarget: treat}), [["playWithSprite", 25, 26]]);
+  assert.deepEqual(search(5, ball, {fromHand: false}), [["playWithSprite", 75, 52]]);
 });
 
 test("looking around can suggest playing an instrument but cannot start reading an untouched book", () => {

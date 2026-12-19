@@ -367,7 +367,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
                    stored = null, music = false, instrument = false, book = false, toyLanding = false,
                    suckle = false, blocks = false,
-                   glance = false} = {}) {
+                   glance = false, seeking = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -423,6 +423,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
               ...(book ? {401: [[["playTransitionToAction1", 391], ["playAction2", 391, 1]]],
                           675: [[["playAction2", 676, 1], ["playAction2", 504, 1]]],
                           676: [[["playLayeredVocalAction3", 23, 1, 0]]]} : {}),
+              ...(seeking ? {347: [[["playAction2", 2, 1]]]} : {}),
               ...(suckle ? {346: [[["playAction2", 2, 1]]], 347: [[["playAction2", 2, 1]]]} : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry || book ? CRY_FRAMES : {}),
              ...(instrument ? {505: "piano-505-", 516: "piano-516-", 517: "piano-517-",
@@ -438,6 +439,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                                                         ...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
                                                         ...(cry ? CRY_VARIANTS : {}),
                                                         ...(book ? {504: ["book-504-0-", "book-504-1-"]} : {}),
+                                                        ...(seeking ? {294: [0, 1, 2, 3].map(i => `bath-294-${i}-`)} : {}),
                                                         ...(hold && suckle ? {376: ["eat-held-", "eat-held-"]} : {}),
                                                         ...(crawl ? CRAWL_VARIANTS : {})}} : {})})}}};
   if (voice) {
@@ -513,6 +515,12 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   if (toyLanding) {
     for (let i = 0; i < 26; i++) {
       nodes["landing-" + i] = frame({states: "6,3", pivots: "0,0 0,0 0,0 0,35", liveFrame: String(2391 + i)});
+    }
+  }
+  if (seeking) {
+    for (const [name, states] of [["3-25", "3,25"], ["25-3", "25,3"], ...[0, 1, 2, 3].map(i => ["294-" + i, "25,25"])]) {
+      nodes["bath-" + name + "-0"] = frame({states, liveFrame: "790", glueBall: "0,0"});
+      nodes["bath-" + name + "-1"] = frame({liveFrame: "791", glueBall: "0,0"});
     }
   }
   if (suckle || glance) nodes["baby-eyes"] = {};
@@ -1416,6 +1424,28 @@ test("a plush's event 13 draws goal 23 from context 0 on the floor, and the Dist
   };
   assert.deepEqual(push({event: 13, toy: plush, sprite: {type: 23, kind: 6, toy: plush}}), [true, ["babble"]]);
   assert.deepEqual(push({event: 13, at: [0, 0], sprite: {kind: 5}}), [false, ["babble"]]);
+});
+
+test("a hand throw can interrupt babbling while a gentle release waits", () => {
+  function moved(event, shown = true) {
+    const toy = movableToy(700, 720);
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, entry: "24,24",
+                           toys: shown ? [toy] : [], words: Array(20).fill(0)});
+    baby.moveTo(300, 650);
+    baby.entered();
+    if (event === 2) baby.handTakes(toy.id);
+    baby.words.length = 0;
+    baby.words.push(0);
+    baby.binding.pushed({event, toy, fromHand: true});
+    const drew = !baby.words.length;
+    baby.words.push(...Array(200).fill(0));
+    baby.update();
+    return [drew, baby.resumes()];
+  }
+  assert.deepEqual(moved(2), [true, ["babble"]]);
+  assert.deepEqual(moved(3), [true, ["babble"]]);
+  assert.deepEqual(moved(5), [true, ["babble", "playWithSprite"]]);
+  assert.deepEqual(moved(5, false), [false, ["babble"]]);
 });
 
 test("a crying baby hears a comforting plush during entry and walks to it after the last frame", () => {
@@ -2728,6 +2758,76 @@ test("LookAroundAtToys plays action 2 again by its chance, turns to the next toy
   assert.deepEqual(baby.update(), ["idle-sit-0"]);
   assert.deepEqual(baby.resumes(), ["lookAroundAtToys", "babble"]);
   assert.deepEqual(baby.words, []);
+});
+
+function seekingBaby(words, {ticks = 0, visits = 1, concept, toys = []} = {}) {
+  const doc = {getElementById: id => id === "babyz-storage" ? {dataset: {visits: String(visits)}} : null};
+  const state = createBabyState(doc, () => 0, () => null);
+  state.ticks = ticks;
+  if (concept !== undefined) state.want = {concept, strength: 50, start: ticks};
+  const baby = idleBaby({state, toys, words, seeking: true, entry: "24,24", sit: 3,
+                         crawl: true, live: true, spins: true, walk: true, play: true, hold: true});
+  baby.moveTo(500, 650);
+  baby.entered();
+  return {state, baby};
+}
+
+test("a new baby can ask to be held and the pickup answers the request", () => {
+  // The toy search finds nothing. The visit limit is 5. At 50 percent the search
+  // includes goal 39, then word 1804 passes the other goals' total of 450.
+  const {baby, state} = seekingBaby([0, 0, 200, 1804, ...Array(100).fill(0)]);
+  assert.deepEqual(state.want, {concept: 31, strength: 50, start: 0});
+  assert.deepEqual(state.dramaEight, [0]);
+  assert.deepEqual(baby.resumes(), ["wantAndSeekSprite"]);
+  assert.ok(baby.updates(5).flat().includes("bath-294-0-0"));
+  baby.pointer("pointerdown", 500, 650);
+  assert.equal(state.want, null);
+});
+
+test("the early player request stops at either the draw's visit limit or 2520 updates", () => {
+  for (const options of [{visits: 5}, {ticks: 2520}]) {
+    // Word 40 misses the extra 10 percent chance. Word 36 still wants the player,
+    // though the 49 percent draw keeps that goal out of this search.
+    const missed = seekingBaby([0, 0, 40, 0, 0], options);
+    assert.equal(missed.state.want, null);
+    assert.deepEqual(missed.baby.words, []);
+    const {baby, state} = seekingBaby([0, 0, 36, 196, 0, 0], options);
+    assert.equal(state.want.concept, 31);
+    assert.deepEqual(baby.resumes(), ["babble"]);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("the search for a want has a ten percent chance on an event and waits after a recent search", () => {
+  const {baby, state} = seekingBaby([0, 196, 0, 0], {concept: 31});
+  const heard = () => baby.binding.pushed({event: 13, at: [430, 320], sprite: {kind: 5}});
+  state.dramaFive.push(0);
+  baby.words.push(0); // The urgency draw sees the recent search.
+  heard();
+  assert.deepEqual(baby.words, []);
+  state.ticks = 120 * 14;
+  baby.words.push(0, 356); // At the boundary the urgency is 100 but 89 percent still fails.
+  heard();
+  assert.deepEqual(baby.words, []);
+  baby.words.push(0, 360, 0, ...Array(30).fill(0));
+  heard();
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["babble", "wantAndSeekSprite"]);
+});
+
+test("a search on the tenth update finds the nearer ball and switches to play", () => {
+  const toys = [movableToy(750, 650), movableToy(500, 690)];
+  for (const [i, toy] of toys.entries()) Object.assign(toy, {id: "ball-" + i, dataset: {...toy.dataset, toyKind: "star-ball"}});
+  // The ordinary toy search picks the distant ball. Draw 503 chooses to seek a want instead.
+  const {baby, state} = seekingBaby([0, 0, 0, 200, 2012, ...Array(300).fill(200)], {concept: 88, toys});
+  baby.updates(9);
+  assert.deepEqual(baby.resumes(), ["wantAndSeekSprite"]);
+  baby.update();
+  assert.deepEqual(state.dramaFive, [10]);
+  assert.deepEqual(baby.resumes(), ["wantAndSeekSprite", "playWithSprite"]);
+  baby.updates(10);
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: toys[1].id}]);
+  assert.equal(state.want, null);
 });
 
 // State 28 watches the first toy, then picks the second for event 21. Word 1004 starts

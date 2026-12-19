@@ -73,6 +73,36 @@ test("the Playroom's ball keeps where it was left under the Playroom's name and 
   assert.equal(reopened.transform, "translate(58 177)");
 });
 
+test("a hand pickup reports its toy and a release at exactly 30 pixels per update is a throw", () => {
+  for (const [dx, dy, release] of [[18, 23, 3], [18, 24, 5], [30, 0, 5]]) {
+    const events = [], sounds = [];
+    const toy = ballToy("playroom-firetruck", {toyKind: "firetruck", room: "Playroom"}, sounds);
+    const scene = toy.closest();
+    toy.ownerDocument.dispatchEvent = ({type, detail}) => {
+      if (type !== "babyz-event-to-all") return;
+      assert.equal(detail.toy, toy);
+      assert.equal(detail.fromHand, true);
+      events.push([detail.event, scene.dataset.heldToy, sounds.at(-1)]);
+    };
+    bindNurseryToy(toy, clockWith(keptIn(new Map()), () => 0).clock);
+    const hand = {...HAND, clientX: 180, clientY: 200};
+    toy.pointerdown(hand);
+    toy.pointerup({...hand, clientX: hand.clientX + dx, clientY: hand.clientY + dy});
+    assert.deepEqual(events, [[2, toy.id, "babyz-firetruck-pickup"],
+                              [release, undefined, release === 3 ? "babyz-firetruck-drop" : "babyz-firetruck-pickup"]]);
+    // Cancelling restores the old position. Taking a copy from a shelf skips the room pickup.
+    toy.pointerdown(hand);
+    toy.pointercancel(hand);
+    toy["babyz-closet-grab"]({detail: hand});
+    toy.pointerup(hand);
+    assert.deepEqual(events.map(([event]) => event), [2, release, 2, 3]);
+    const key = {key: "Enter", preventDefault() {}};
+    toy.keydown(key);
+    toy.keydown(key);
+    assert.deepEqual(events.slice(-2).map(([event]) => event), [2, 3]);
+  }
+});
+
 test("the Playroom's Firetruck hangs from the ball's anchor and keeps the friction and bounce its module draws", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0);
@@ -398,6 +428,10 @@ test("a gentle release over a closet that keeps the toy puts it back, and a copy
     const sounds = [], asked = [];
     const {clock, advance, pagehide} = clockWith(store, () => 0);
     const truck = ballToy(id, {toyKind: "firetruck", room: "Playroom"}, sounds);
+    const events = [];
+    truck.ownerDocument.dispatchEvent = ({type, detail}) => {
+      if (type === "babyz-event-to-all") events.push(detail.event);
+    };
     // The room holds a closet that keeps toys, and this one takes the toy: it cancels the toy's question.
     const scene = truck.closest(), floors = scene.querySelector("[data-room-floors]");
     scene.querySelector = s => s === "[data-room-floors]" ? floors : s === ".closet-contents[data-keeps]" ? {} : null;
@@ -418,6 +452,7 @@ test("a gentle release over a closet that keeps the toy puts it back, and a copy
     // The closet takes the draw point, the middle of the drawn rectangle (88, 154)-(124, 190), and the toy plays its
     // slow drop. It keeps no place: the room's own toy is hidden and a copy goes with its record.
     assert.deepEqual(asked, [["firetruck", [106, 172], true]]);
+    assert.deepEqual(events, [2]);
     assert.deepEqual(sounds, ["babyz-firetruck-pickup", "babyz-closet-drop", "babyz-firetruck-drop"]);
     if (id === "playroom-firetruck") {
       assert.deepEqual([view.display, view.removed, records.get("babyz:Playroom:toy:" + id)],

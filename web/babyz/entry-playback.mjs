@@ -20,6 +20,9 @@ const DRAMA_ONE = {period: 240, low: 5, high: 8};
 const DRAMA_THREE = {period: 30, low: 1, high: 2};
 // SetWhatICurrentlyWant marks variable 4 (0x52fc04). Its period is ten minutes (0x453a35-0x453a67).
 const DRAMA_FOUR = {period: 600, low: 1, high: 2};
+// The search for a want and the request for the player (0x453a6f-0x453ab2, 0x453b50-0x453b93).
+const DRAMA_FIVE = {period: 120, low: 1, high: 2};
+const DRAMA_EIGHT = {period: 30, low: 1, high: 1};
 // Drama variable 6, which the reaction to clothes marks, has the same period and draw (writes at 0x453acb-0x453afd,
 // babyz/clothing.md#the-reaction-on-the-pages).
 const DRAMA_SIX = {period: 30, low: 1, high: 2};
@@ -393,7 +396,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
                                                    favoriteFood = -1, favoriteFoods = [], favoriteToys = [],
                                                    eating = false, activeTarget = null, inHand = false,
                                                    building = false, playingWithBlock = false, afterLook = false,
-                                                   percent = () => 0} = {}) {
+                                                   fromHand = false, percent = () => 0} = {}) {
   // The search of context 0 that BabySprite::HandleEvents makes for each event a sprite sends to the baby
   // (SearchAndAddGoal(0, event, sprite, second sprite), slot +0x3c of the goal manager, VA 0x531036-0x531062,
   // babyz/autonomous-play.md#reacting-to-music). The page sends the events of the Record Player, 17 as its song starts
@@ -442,21 +445,25 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   const treat = Number(sprite.dataset?.edible) === 100;
   if (passesComfort() && !prop && !strong && food !== undefined) {
     if (event === 20) found.push({name: "eat", weight: 2034, priority: 98, sprite});
-    else if (event === 19 || event === 21) {
-      // At a room glance the hungriest babies can make a snack their first priority.
+    else if (fromHand || event === 19 || event === 21) {
+      // At a room glance or while the hand moves a treat, the hungriest babies can make it their first priority.
       // A trainable treat remains eligible even after a full meal (0x544fe3-0x545175).
       const urgent = fullness < 10 && energy > 10;
-      const priority = urgent ? 99 : fullness < 95 && inHand ? 98 : treat && activeTarget === sprite ? 99 : 75;
-      if (priority > 75 || treat || fullness < 20) {
+      // The trainable food table at 0x545218 includes a drop and a throw. A pickup only passes the
+      // earlier hunger or cursor checks (0x545011-0x54507b).
+      const snack = treat && event !== 2;
+      const priority = urgent ? 99 : fullness < 95 && inHand ? 98 : snack && activeTarget === sprite ? 99 : 75;
+      if (priority > 75 || snack || (!treat && fullness < 20)) {
         found.push({name: "eat", priority, weight: priority > 75 ? 840 : 84, sprite});
       }
     }
   }
-  // A cursor glance halves both play weights (0x548dfc, 0x54ac14). State 28 also sends event 21,
-  // with the empty sprite second (0x53d700), so it has ordinary weight and priority 75.
+  // The cursor as second sprite halves both play weights (0x548dfc, 0x54ac14). A hand throw has priority
+  // 98. A new bubble's event 5 names the machine second. State 28's event 21 has an empty second sprite.
   const glance = !afterLook && (treat || block) && (event === 19 || event === 21);
-  const playWeight = event === 20 || glance ? 26 : 52;
-  const playPriority = event === 20 || (glance && event === 21) ? 98 : [4, 5, 6, 21].includes(event) ? 75 : 25;
+  const cursor = event === 20 || glance || fromHand;
+  const playWeight = cursor ? 26 : 52;
+  const playPriority = [4, 5, 6, 20, 21].includes(event) ? (cursor ? 98 : 75) : 25;
   // BabyGoalPictureBook (20) and BabyGoalPlayBlocks (21) refuse a prop or a fixture as well (0x547d44-0x547d78,
   // 0x5482ac-0x5482f5) and ask AmIOKToDoStuff (0x547da1, 0x548327). Goal 20 needs energy 25, event 17
   // or 13 and a book of type 39 (0x547dcb-0x547e59). The page number lives on the toy across events.
@@ -466,7 +473,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
     }
     // Goal 21 passes over a second block goal before checking comfort.
     if (ok() && !building && passesComfort() && energy >= 15 && block && !strong && !inHand &&
-        !block.dataset?.blockStructure && (event === 17 || event === 19 || event === 21)) {
+        !block.dataset?.blockStructure && (fromHand || event === 17 || event === 19 || event === 21)) {
       found.push({name: "playBlocks", weight: playWeight, priority: playPriority, sprite: block});
     }
   }
@@ -480,7 +487,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // cMidDataValueValue), as the page has no personality, so the goal weighs 517 or 117.
   if (sprite.noisy > 0 && !playing && passesComfort() && ok() && energy >= 15) {
     found.push(event === 17 ? {name: "playMusic", weight: 517, priority: 98, sprite}
-      : {name: "playMusic", weight: 117, priority: event === 21 ? 75 : 25, sprite});
+      : {name: "playMusic", weight: 117, priority: playPriority, sprite});
   }
   // BabyGoalPlayWithSprite (23) refuses a sprite whose adjective 34 is above 0 before any draw (0x549f1c-0x549f38), and
   // a crying baby that it fails to comfort (0x549fb6). It then rules out a picture book (0x549ffa),
@@ -489,11 +496,9 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // 0x54a3b5). That routine answers yes for a sprite that the hand cannot take (GetGrabable, slot +0x294) and whose
   // GetNonGrabbableFlyingSprite, slot +0x338, answers no (0x5d66ce-0x5d66f2, 0x5d6868). Bubbles and bunnies answer no
   // (0x419810) and butterflies yes (Flowers.toy 0x10001350). Otherwise the goal answers at priority 25
-  // with the weight of a baby whose attitudes all lie at the middle value, 52 (0x54a664), and events 4, 5, 6 and 21
-  // whose second sprite is not the cursor at priority 75. It answers event 20, whose second sprite is the
-  // cursor, at priority 98 with half that weight, 26 (0x54a640-0x54a690, 0.5 at VA 0x6cae98 multiplied at 0x54ac14).
-  // A movable toy that sends itself, a plush, names its toy (web/babyz/intercom.mjs), which searchAndAdd adds where the
-  // room shows it and the hand does not hold it, and the page takes the other answers into the draw only.
+  // with the weight of a baby whose attitudes all lie at the middle value, 52. Events 4, 5, 6, 20 and 21 get
+  // priority 75 or 98 depending on the second sprite (0x54a640-0x54a690). The cursor halves the weight to 26
+  // (0.5 at VA 0x6cae98 multiplied at 0x54ac14). searchAndAdd takes a visible toy the hand no longer holds.
   // Edible above zero and fullness below 30 keep the sprite eligible even if AmIOKToDoStuff failed (0x54a13d-0x54a1aa).
   const edible = milk || food !== undefined;
   // A block already targeted by a goal 23 for a block precludes another such goal (0x549f6b-0x549f9d).
@@ -551,9 +556,9 @@ const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, chaseSprite: 4, cry: 
                   lookAroundAtToys: 17, onPillow: 18, pictureBook: 20, playBlocks: 21, playMusic: 22,
                   playWithSprite: 23, poop: 24, reactToClothing: 25,
                   reactToMusic: 27, sitOnCouch: 31, sleep: 32, slideDownSlide: 33, suckleSprite: 34,
-                  throwSpriteAtSprite: 37};
+                  throwSpriteAtSprite: 37, wantAndSeekSprite: 39};
 const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 18: 22, 20: 24, 21: 25, 22: 26,
-                 24: 28, 25: 30, 26: 29, 27: 7, 31: 34, 32: 35, 33: 36, 34: 37};
+                 24: 28, 25: 30, 26: 29, 27: 7, 31: 34, 32: 35, 33: 36, 34: 37, 39: 43};
 
 function emptyGoal() {
   // GoalToken::InternalInitialize (0x5aa24c) and the plan token's initialization (0x5a89a3, 0x5a9730). Babble keeps its
@@ -565,7 +570,7 @@ function emptyGoal() {
   return {id: -1, priority: 0, status: 0, sprite: null, ends: false, phase: 0, tries: 0,
           plan: {id: -1, status: 0, step: -1, start: 0, stepStart: 0, seconds: 0, stepSeconds: 0, resume: -1,
                  value: 0, phoneme: 0, talkWait: 0, lookedAt: 0, aimed: false, marked: false, sobbed: false,
-                 sobbing: false, emotion: null, point: null, target: null, held: null, tower: null}};
+                 sobbing: false, emotion: null, point: null, target: null, held: null, tower: null, seek: null}};
 }
 
 // The plans' percent draws, rand() >> 2 modulo 100.
@@ -619,6 +624,85 @@ const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, h
 // HandleRewarded with the goal's sprite and the empty sprite (0x5cf0e8), which changes nothing when both are the empty
 // sprite, and the plan succeeds. The page's drawn goals carry no sprite, and it leaves the reward out.
 const PLANS = {
+  // BabyPlanWantAndSeekSprite (0x579b1e, step table at 0x57ab4a). The first actions
+  // address the player. The next ones look for the toy and can lead into a short walk.
+  43(goals, plan, page, goal, start) {
+    const concept = page.want(), player = concept === 31;
+    if (start) {
+      if (concept === -1) return goals.planFailure();
+      plan.value = (percent(page) < 50 || player) && Math.abs(page.turn()) < 50 ? 294 : page.corePose();
+      // Without a learned word GetABabyVocalization keeps a generic sound (0x434977-0x434991).
+      const sound = babySound(page.random), upset = percent(page) < 20;
+      if (player) page.markPlayerWant();
+      const happy = player && !page.crying() && percent(page) < 75;
+      plan.emotion = page.feel(happy ? 0 : upset ? 2 : 1, happy ? rand2(25, 100, page.random) : 10);
+      plan.seek = {sound, happy, left: percent(page) < 50, count: 0};
+    }
+    const seek = plan.seek;
+    goals.free.talk = false;
+    goals.free.look = 0;
+    plan.talkWait--;
+    if (plan.step === 0) return faceUserFirst(goals, plan, page);
+    if (plan.step === 4) {
+      page.playScript(plan.value);
+      if (seek.count++ % 2) {
+        // PickFrom2 or PickFrom3 draws a word tone even when the token has no word.
+        page.random();
+        page.requestWant(seek.sound);
+      }
+      page.lookAtUser();
+    } else if (plan.step === 6) {
+      if (seek.count < 2 || percent(page) < 50) return goals.setupGoToStep(plan, 4);
+      seek.count = 0;
+    } else if (plan.step === 8) {
+      const facing = Math.abs(page.turn()) < 50, offered = page.offered();
+      if (facing && plan.value !== 347 && offered && wantConcept(offered) !== concept) plan.value = 347;
+      else if (plan.value !== 294 && (percent(page) < 20 || player) && facing) plan.value = 294;
+      else if (percent(page) < 30) plan.value = page.corePose();
+      page.playScript(plan.value);
+      seek.count++;
+    } else if (plan.step === 10) {
+      if (seek.count <= 6 || percent(page) < 90) return goals.setupGoToStep(plan, 8);
+      if (percent(page) < 50 || player) return goals.setupGoToStep(plan, 16);
+    } else if (plan.step === 12) {
+      if (!page.locomoteToPoint(page.searchPoint())) goals.planFailure();
+    } else if (plan.step === 14 || (plan.step === 13 && plan.stepSeconds > 5)) {
+      seek.count = 3;
+      goals.setupGoToStep(plan, 8);
+    } else if (plan.step === 16) {
+      page.markSearch();
+      goals.planFailure();
+    } else if (plan.step % 4 === 1) {
+      if (concept === -1) return goals.planFailure();
+      if (plan.step < 8) return;
+      // At every tenth shell update an unsuccessful search for food can start a cry
+      // (0x57a645-0x57a866). Success supplies the toy to the goal's Execute.
+      if (!player && page.frames() % 10 === 0) {
+        plan.target = page.findWant(concept);
+        if (plan.target) {
+          page.markSearch();
+          return goals.planSuccess();
+        }
+        if (concept >= 108 && concept <= 116 &&
+            (page.fullness() < 10 || (page.fullness() < 30 && percent(page) < 10))) page.cryFor(concept);
+      }
+      if (plan.talkWait < 1 && percent(page) < 5) {
+        if (percent(page) < 66 || seek.happy) {
+          page.random();
+          page.requestWant(seek.sound);
+        } else page.requestSound(112);
+        plan.talkWait = 28;
+      }
+      if (plan.seconds - plan.lookedAt >= 2 && percent(page) < 5) {
+        if (percent(page) < 25 || player) page.lookAtUser();
+        else {
+          page.lookAside(seek.left);
+          seek.left = !seek.left;
+        }
+        plan.lookedAt = plan.seconds;
+      }
+    }
+  },
   // BabyPlanPlayBlocks with one block already held (0x570379, jump table at 0x571577). Turn side-on,
   // play, then ask the player for another. The request's timeout tests the block in the player's hand.
   25(goals, plan, page, goal, start) {
@@ -1454,6 +1538,14 @@ export function createGoalManager(page) {
     if (goal.id === 23) executePlay(goal);
     if (goal.id === 37) executeThrow(goal);
     if (!(goal.id in PLAN_OF)) return;
+    if (goal.id === 39 && goal.status === 3 && goal.plan.target) {
+      // BabyGoalWantAndSeekSprite::Execute keeps slot 0 until it has posted event 21
+      // and added the instrument or ordinary play goal behind it (0x5511d2-0x551459).
+      deleteAll(0);
+      goal.priority = 100;
+      const sprite = page.foundWant(goal.plan.target);
+      addGoal({id: sprite.noisy > 0 ? 22 : 23, priority: 98, sprite});
+    }
     if (goal.id === 26 && goal.status === 3) {
       // BabyGoalReactToCursorHeldSprite clears the waiting goals and adds goal 21 for a block, 23 otherwise
       // (0x54c168-0x54c237, 0x54c39b-0x54c3e5). Both keep the toy in the baby's hand.
@@ -1702,8 +1794,8 @@ export function createGoalManager(page) {
   function cleanUp(plan) {
     if (plan.id === 14) page.stopFloorFeeding?.();
     // DispatchPlans with its second argument set calls the plan's CleanUp, which takes away the emotion that
-    // plan 7, 24, 25, 28 or 29 gave the baby (0x56ba43, 0x5702de, 0x57323b, 0x573c6f). A goal that is only deleted
-    // leaves its plan's emotion to the baby.
+    // plan 7, 24, 25, 28, 29 or 43 gave the baby (0x56ba43, 0x5702de, 0x57323b, 0x573c6f, 0x57abc4).
+    // A goal that is only deleted leaves its plan's emotion to the baby.
     page.unfeel?.(plan.emotion);
     // Plan 7's CleanUp then draws a percent below the urgency of drama variable 4 and one below 50, which would set
     // the baby's want to concept 104 (0x56ba51-0x56bab5). Only that want marks the variable (SetWhatICurrentlyWant,
@@ -1915,6 +2007,10 @@ const TOY_CONCEPT = {"star-ball": 88, "duo-ball": 88, "beach-ball": 88, "teddy-b
                      "panda-bear": 91, "clown-doll": 92, "pink-rag-doll": 93, "brown-rag-doll": 94, ducky: 95, block: 96,
                      "floor-piano": 97, drum: 98, firetruck: 99, "toy-car": 105, "dogz-plush": 106, "catz-plush": 107};
 const toyConcept = toy => toy?.concept ?? (toy?.dataset?.pictureBook !== undefined ? 103 : TOY_CONCEPT[toy?.dataset?.toyKind]);
+function wantConcept(sprite) {
+  const toy = sprite?.toy ?? sprite;
+  return toy?.dataset?.nippleBall ? BOTTLE_CONCEPT : handFood(toy) ?? toyConcept(sprite) ?? toyConcept(toy);
+}
 // The jars, bowls and treats set field +0x3e08 in their toy modules. SetFood copies a container's
 // concept to the spoon (0x63cad9, 0x63e251-0x63e25d). It is separate from the swallowed flavor.
 const HAND_FOOD_CONCEPT = {cracker: 109, cookie: 110, "banana-food-jar": 111, "peas-food-jar": 112,
@@ -2246,6 +2342,7 @@ export function createBabyState(doc, random, shown) {
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
           diaper: null, hiccups: false, touchedAt: -Infinity,
           tickleLock: false, bite: null, layer: null, favoriteFood, favoriteToy, favoriteToyTime, want: null, dramaFour: null,
+          visits: Number(stored?.visits ?? 1), dramaFive: [], dramaEight: [],
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
 }
@@ -2543,6 +2640,29 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     onPillow: enterPillow, sitOnCouch: enterCouch, slideDownSlide: enterSlide, bathtub: enterBath, reach: reachFor, reachFails, random,
     locomoteToCursor,
     setWant, offeredBlock, baseMoved, playBlocks,
+    // Plan 43. Mark the request to the player separately from the search itself.
+    want: () => baby.want?.concept ?? -1,
+    markPlayerWant: () => setJustOccurred(baby.dramaEight, baby.ticks, DRAMA_EIGHT.period),
+    markSearch: () => setJustOccurred(baby.dramaFive, baby.ticks, DRAMA_FIVE.period),
+    corePose, findWant, searchPoint, fullness: () => fullness(),
+    foundWant(toy) {
+      seat.lookedAtToy = toy;
+      const sprite = toySprite(toy);
+      return sprite.noisy > 0 ? sprite : toy;
+    },
+    requestWant(action) {
+      // Without learned words the stored vocalization has a generic sound. Copying it
+      // calls DumbDownVocalization again only if no request waits (0x43531f-0x43535e).
+      if (voice && voice.token === -1) {
+        requestSound(action);
+        random();
+      }
+    },
+    lookAside(left) {
+      look("forward");
+      look("aim", {fudger: 3, target: left ? rand2(30, 40, random) : rand2(-40, -30, random)});
+      look("aim", {fudger: 4, target: rand2(0, 20, random)});
+    },
     canCrawl: () => baby.development[0] >= 1, comforting, cryFor: concept => voice && setCryingStage(0, concept),
     // AddEmotion and DeleteEmotionByID for the emotions of plans 7, 28, 29 and 30 (babyz/live-drawing.md#the-emotions).
     feel, unfeel,
@@ -2738,7 +2858,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     baby.follows = toy;
   }
   const inView = toy => !toy.closest?.('[display="none"]') && measurable(toy);
-  function pushed({event, toy, at, sprite}) {
+  let recordPlayer = null;
+  function pushed({event, toy, at, sprite, fromHand = false}) {
+    if (sprite?.type === 47) recordPlayer = sprite;
     // BabySprite::HandleEvents turns a baby free to look, as GetFreeToAutoLook answers (slot +0x510), toward the
     // sprite of event 13 or 17 with LookAtSprite1 (VA 0x5308c6-0x53094a), whose look follows the sprite's draw point
     // (babyz/rooms.md#the-outdoor-recordings).
@@ -2763,6 +2885,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // context 0 (babyz/autonomous-play.md#other-events). EventList::PushEvent lists an event
     // only for a character whose host is an Area (VA 0x5a39ac-0x5a39d9), so the page searches theirs for a baby on the
     // floor, where it draws the walk live that the play with a plush needs (babyz/autonomous-play.md#other-events).
+    if (fromHand) {
+      // RunClicks sends the pickup (2), gentle release (3) or throw (5) with the cursor as holder.
+      // The toy can already be in a different room, carried by the baby or back in storage.
+      if (!walksLive || seat?.state !== "floor" || !toyThere(toy) || toy === carried ||
+          (toy.dataset.toyKind === "block" && !blocksLive) || (handFood(toy) !== undefined && !eatsLoose)) return;
+      sprite = toySprite(toy);
+    }
     const here = sprite?.type === 47 ? dances : sprite?.noisy > 0 ? playsMusic : walksLive && seat?.state === "floor";
     if (!sprite || !here || (sprite.type === 39 && !readsBooks)) return;
     if (sprite.type === 6) {
@@ -2776,7 +2905,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (!blocksLive || !toyThere(toy) || toy === carried || scene.dataset?.heldToy === toy.id) return;
     }
     if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) goals.deleteAll(-1);
-    searchAndAdd(eventGoalsHere(event, sprite));
+    searchAndAdd(eventGoalsHere(event, sprite, {fromHand}));
   }
   // The glance (babyz/live-drawing.md#the-glance), on a page that draws where the baby looks. `cursor` is the pointer's
   // last event over the room (moveHeld).
@@ -5908,16 +6037,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                   worn <= 49 || percentChance(100 - worn)];
     return !fine.includes(false);
   }
-  function blockFilter() {
-    // FindBlockToy(NULL, false) takes the first nearest free block by rounded draw-point distance
-    // (0x5955c3, 0x595909-0x595ac3). AreWeAbleToGrasp always answers true (0x44a0c2).
-    if (!blocksLive || seat?.state !== "floor" || goals.slots.some(goal => goal.id === 21)) return null;
-    const blocks = shownToys().filter(toy => toy.dataset.toyKind === "block" && !toy.dataset.blockStructure &&
-      toy !== carried && scene.dataset?.heldToy !== toy.id && measurable(toy));
-    if (!blocks.length || !okToDoStuff() || energy() < 15 || (voice?.cry && voice.cry.concept !== 96)) return null;
+  function findWant(concept) {
+    // GenericFindDesktopConceptMatch takes the first nearest matching draw point
+    // (0x594b40-0x594e43). Only free toys on the page can start the play that follows.
+    return nearestToy(shownToys().filter(toy => toy !== carried && scene.dataset?.heldToy !== toy.id &&
+      toy.dataset.blockStructure !== "member" && (handFood(toy) ?? toyConcept(toy)) === concept && measurable(toy)));
+  }
+  function nearestToy(toys) {
     const [x, y] = drawPoint(drawRect());
     let nearest = null, distance = Infinity;
-    for (const toy of blocks) {
+    for (const toy of toys) {
       const [tx, ty] = drawPoint(heldRect(toy));
       const d = Math.round(Math.hypot(tx - x, ty - y));
       if (d < distance) {
@@ -5925,6 +6054,25 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         distance = d;
       }
     }
+    return nearest;
+  }
+  function searchPoint() {
+    // Two offsets at right angles (ProjectPointGivenRotation, 0x5d8d10-0x5d8d42).
+    // Step 12 bounds the result within the room and below the horizon (0x57a35e-0x57a548).
+    const [x, y] = drawPoint(drawRect()), [left, , right, bottom] = shellRect();
+    const [ax, ay] = projectPoint(turn + 64, rand2(-300, 300, random));
+    const [bx, by] = projectPoint(turn, rand2(-300, 300, random));
+    const px = Math.min(right - 100, Math.max(left + 100, x + ax + bx));
+    return [px, Math.min(bottom - 150, Math.max(floorAt(px) + 50, y + ay + by))];
+  }
+  function blockFilter() {
+    // FindBlockToy(NULL, false) takes the first nearest free block by rounded draw-point distance
+    // (0x5955c3, 0x595909-0x595ac3). AreWeAbleToGrasp always answers true (0x44a0c2).
+    if (!blocksLive || seat?.state !== "floor" || goals.slots.some(goal => goal.id === 21)) return null;
+    const blocks = shownToys().filter(toy => toy.dataset.toyKind === "block" && !toy.dataset.blockStructure &&
+      toy !== carried && scene.dataset?.heldToy !== toy.id && measurable(toy));
+    if (!blocks.length || !okToDoStuff() || energy() < 15 || (voice?.cry && voice.cry.concept !== 96)) return null;
+    const nearest = nearestToy(blocks);
     // FilterCryingForIt found the concept before the ordinary search. The filter then replaces the
     // three personality matches with 200 and keeps one third of the toy match (0x548e1b-0x548e2b).
     if (voice?.cry) {
@@ -7530,9 +7678,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The goals the page draws from in a search of `context`, for the draw rectangle in the prepared room, the shell
     // rectangle at g_ShlGlobals + 0x5c0.
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
-    return searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height], Boolean(voice?.cry),
-                       poopDue(), cries ? () => cryFilter(context) : null, context === 3 ? playFilter : null,
-                       context === 3 ? blockFilter : null);
+    const todo = searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height], Boolean(voice?.cry),
+                             poopDue(), cries ? () => cryFilter(context) : null, context === 3 ? playFilter : null,
+                             context === 3 ? blockFilter : null);
+    if (context === 3) considerWant(todo, context);
+    return todo;
   }
   // The reaction to music (babyz/autonomous-play.md#reacting-to-music), where the pose view holds the dance's
   // metascript 382 and the page draws the walk live.
@@ -7540,11 +7690,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The play at an instrument (babyz/autonomous-play.md#playing-music), where the pose view holds metascript 536, which
   // a baby at development stage 0 plays at the Floor Piano, and the page draws the walk live.
   const playsMusic = walksLive && Boolean(scripts?.actions["536"]);
-  function eventGoalsHere(event, sprite, afterLook = false) {
+  function eventGoalsHere(event, sprite, {afterLook = false, fromHand = false} = {}) {
     // The goals the page draws from in the search of context 0 that an event about `sprite` makes, as goalsHere.
-    return searchEventGoals(event, sprite, drawRect(), shellRect(), Boolean(voice?.cry), poopDue(),
+    const todo = searchEventGoals(event, sprite, drawRect(), shellRect(), Boolean(voice?.cry), poopDue(),
                             cries ? () => cryFilter(0) : null, okToDoStuff,
-                            {afterLook, playing: goals.active().id === 22, energy: energy(), fullness: fullness(),
+                            {afterLook, fromHand, playing: goals.active().id === 22, energy: energy(), fullness: fullness(),
                              cryConcept: voice?.cry?.concept, favoriteFood: baby.favoriteFood, favoriteFoods,
                              favoriteToys: toyFavorites(), activeTarget: goals.active().sprite,
                              eating: goals.slots.some(goal => goal.id === 7 && goal.priority >= 98),
@@ -7552,6 +7702,30 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                              playingWithBlock: goals.slots.some(goal => goal.id === 23 && goal.sprite?.dataset?.toyKind === "block"),
                              inHand: scene.dataset?.heldToy === sprite.id && Boolean(sprite.id),
                              percent: () => (random() >> 2) % 100});
+    considerWant(todo, 0);
+    return todo;
+  }
+  const seeksLive = walksLive && scripts?.actions[347] && scripts.variants?.[294]?.length &&
+    [...scripts.variants[294], "bath-3-25-", "bath-25-3-"].every(liveGroup);
+  function considerWant(todo, context) {
+    // The last filter in searches 0 and 3 (BabyGoalWantAndSeekSprite, 0x55092f).
+    // The chance of wanting the player comes before the active goal and inset tests.
+    if (!seeksLive || seat?.state !== "floor" || voice?.cry) return;
+    const urgent = (times, {period, low, high}) =>
+      urgencyOfOccurring(times, baby.ticks, period, low, high, random) === 100;
+    if (!baby.want && urgent(baby.dramaEight, DRAMA_EIGHT)) {
+      const early = baby.visits < rand2(5, 10, random);
+      if ((baby.ticks < 2520 && early) || percentChance(10)) setWant(31, 50);
+    }
+    const active = goals.active();
+    if (!baby.want || [6, 8, 20, 22, 26].includes(active.id) || (active.id === 21 && active.phase === 2) ||
+        wantConcept(active.sprite) === baby.want.concept || (baby.want.concept === 96 && active.id === 21) ||
+        (fullness() > 10 && recordPlayer?.playing?.()) || [10, 24].includes(active.id)) return;
+    const [left, , right, bottom] = drawRect(), [l, , r, b] = shellRect();
+    if (left < l + 100 || right > r - 100 || bottom > b - 100 || !urgent(baby.dramaFive, DRAMA_FIVE)) return;
+    if (!percentChance(context === 0 ? 90 : 50)) {
+      todo.push({name: "wantAndSeekSprite", weight: 100, priority: 99});
+    }
   }
   function cryFilter(context) {
     // The rest of BabyGoalCry::Filter: the urgency of drama variable 3 (DramaManager::GetUrgencyOfOccuring, 0x543f1e).
@@ -7598,12 +7772,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat.state !== "floor" || !toyThere(toy) || toy === carried || scene.dataset?.heldToy === toy.id ||
         toy.dataset.blockStructure === "member" || !measurable(toy) ||
         (toy.dataset.toyKind === "block" && !blocksLive) || (handFood(toy) !== undefined && !eatsLoose)) return;
+    const sprite = toySprite(toy);
+    if (sprite.noisy > 0 && !playsMusic) return;
+    searchAndAdd(eventGoalsHere(21, sprite, {afterLook: true}));
+  }
+  function toySprite(toy) {
     // Reuse the sprite the toy sends with its own events, including a moving car's live rectangle.
     const detail = {};
     toy.dispatchEvent?.(new CustomEvent("babyz-toy-sprite", {detail}));
-    const sprite = detail.sprite ?? toy;
-    if (sprite.noisy > 0 && !playsMusic) return;
-    searchAndAdd(eventGoalsHere(21, sprite, true));
+    return detail.sprite ?? toy;
   }
   function glanceEvent() {
     // BabySprite::HandleEvents (VA 0x53012b), which RunUpdate calls after HandleBiorhythms (0x58816a), takes the event

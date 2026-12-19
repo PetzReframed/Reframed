@@ -304,6 +304,42 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x530015, "call", "0x5a3954"), (0x58816a, "call", "dword ptr [edx + 0x8a0]"),
                    (0x5881a7, "call", "dword ptr [edx + 0x14]"), (0x5881df, "call", "dword ptr [edx + 0x10]")])
 
+    def test_the_hand_sends_the_toy_and_holder_on_a_pickup_a_drop_and_a_throw(self):
+        # RunClicks works on the Host part. Its +0x990 is the current holder at +0x44e0.
+        # Writing the next link's target at +0x994 + 12 sets the previous holder at +0x44f0.
+        self.same([(0x64030e, "mov", "ecx, dword ptr [eax + 0x990]"), (0x64031b, "add", "ecx, 0x994"),
+                   (0x640321, "call", "0x611ef0"), (0x640352, "add", "ecx, 0x994"), (0x640358, "call", "0x611ef0"),
+                   (0x611f6e, "mov", "dword ptr [edx + 0xc], eax"), (0x4100c8, "mov", "ecx, dword ptr [eax + 0x44f0]"),
+                   (0x640be3, "call", "dword ptr [edx + 0x2a0]"), (0x640c5e, "cmp", "dword ptr [ebp - 0x114], 3"),
+                   (0x640c71, "sub", "ecx, 0x3b50"), (0x640c83, "call", "dword ptr [eax + 0x254]")])
+        # ToySprite3D runs ToySprite, which runs AlpoSprite. A drop at the speed boundary skips the foley.
+        self.same([(0x67ae41, "call", "0x679cce"), (0x67af37, "call", "0x679dc1"),
+                   (0x679ce0, "call", "0x6411e3"), (0x679dd5, "call", "0x641224"),
+                   (0x641201, "mov", "ecx, dword ptr [eax + 0x44e0]"), (0x641214, "push", "2"),
+                   (0x641216, "call", "0x5f4c66"), (0x641230, "fld", "qword ptr [eax + 0x4460]"),
+                   (0x641236, "fcomp", "qword ptr [0x6daa08]"), (0x641241, "je", "0x641277"),
+                   (0x64124f, "call", "dword ptr [edx + 0x384]"), (0x641258, "mov", "ecx, dword ptr [eax + 0x44f0]"),
+                   (0x64126b, "push", "3"), (0x64126d, "call", "0x5f4c66"),
+                   (0x64127a, "mov", "edx, dword ptr [ecx + 0x44f0]"), (0x64128d, "push", "5"),
+                   (0x64128f, "call", "0x5f4c66")])
+        self.assertEqual(struct.unpack("<d", self.read(0x6daa08, 8))[0], 30)
+
+    def test_a_hand_throw_raises_play_priority_and_the_cursor_halves_play_weight(self):
+        # HandleEvents passes over the baby's own pickups and gentle drops.
+        self.same([(0x5306c8, "cmp", "dword ptr [ebp - 0x2c], 2"), (0x5306ce, "cmp", "dword ptr [ebp - 0x2c], 3"),
+                   (0x5306ec, "cmp", "ecx, dword ptr [ebp - 0x238]"), (0x5306ff, "jmp", "0x53039e")])
+        # Goal 23, building and music all take event 5 to the second sprite check.
+        self.same([(0x54a64c, "cmp", "dword ptr [ebp + 0x10], 5"), (0x54a650, "je", "0x54a670"),
+                   (0x54a664, "mov", "dword ptr [ebp - 0x1d8], 0x19"), (0x54a678, "cmp", "edx, dword ptr [0x7c71a0]"),
+                   (0x54a68a, "and", "eax, 0x17"), (0x54a68d, "add", "eax, 0x4b"),
+                   (0x54a976, "cmp", "edx, dword ptr [0x7c71a0]"), (0x54ac14, "fmul", "qword ptr [0x6cae98]"),
+                   (0x548878, "cmp", "dword ptr [ebp + 0x10], 5"), (0x54887c, "je", "0x54889c"),
+                   (0x549cb0, "cmp", "dword ptr [ebp + 0x10], 5"), (0x549cb4, "je", "0x549cd4")])
+        self.assertEqual(struct.unpack("<d", self.read(0x6cae98, 8))[0], 0.5)
+        # Goal 7's trainable food table admits a gentle drop and a throw, starting at event 3.
+        self.same([(0x5450bd, "sub", "edx, 3"), (0x5450db, "mov", "al, byte ptr [ecx + 0x545218]")])
+        self.assertEqual(self.read(0x545218, 3), bytes([0, 1, 0]))
+
     def test_event_21_with_the_empty_sprite_is_distinct_from_a_cursor_glance(self):
         # EventList compares the event name and both sprites. HandleEvents visits the list
         # from index 0, skips the cursor's GotPlayedWith and still searches context 0.
