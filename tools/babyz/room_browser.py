@@ -279,9 +279,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
               and layer["name"] not in doors and layer["name"] != FIRE and layer is not window]
     if pose_view is None:
         pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                    saved_appearance=saved_appearance, reach=bool(carried or models),
+                                    saved_appearance=saved_appearance, reach=bool(carried or models or room == "Back Yard"),
                                     table=room == "Clothes Closet", live=True, crawl=bool(blocks),
-                                    blocks=bool(blocks), worn=worn)
+                                    blocks=bool(blocks), slide=room == "Back Yard", worn=worn)
     # The Clothes Closet's changing table takes the baby when the pose view holds its frames
     # (babyz/clothing.md#the-changing-table-on-the-pages), and so does its tub, whose sounds the bath plays. The tub's
     # front, which shows the slosh, then leaves the room's image for a layer above it, which the page draws again over
@@ -378,6 +378,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += YARD_BUTTERFLY_INSTRUCTIONS if room == "Back Yard" else BUTTERFLY_INSTRUCTIONS
     if bunny_layer:
         instructions += BUNNY_INSTRUCTIONS
+    slide = room == "Back Yard" and holds_frames(pose_view, "slide-down-")
+    if slide:
+        instructions += " Let go of the baby over the top of the dinosaur slide for a ride."
     if 'id="back-yard-audio"' in yard_scripts:
         instructions += YARD_INSTRUCTIONS
     if table:
@@ -392,6 +395,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # A room with seeds names the ground they sprout on.
     ground = (f' data-seed-ground="{";".join(",".join(map(str, rect)) for rect in SEED_GROUND[room])}"'
               if seeds and room in SEED_GROUND else "")
+    # Back Yard RealInitArea's tall ledge, with its sit point and turn (babyz/rooms.md).
+    if slide:
+        ground += ' data-slide="150,100,325,225,250,220,-26"'
     # A room with a Cuckoo Clock names the walls it hangs on and the rectangles of the toys that the
     # room's image holds, which block it as the carried toys do.
     if clock and room in WALLS:

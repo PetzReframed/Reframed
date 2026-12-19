@@ -1,10 +1,11 @@
 // The Nursery's crib and sleep (web/babyz/entry-playback.mjs), the crib left behind on the house page
 // (web/babyz/house-travel.mjs) and the energy the page keeps (web/babyz/storage-page.mjs), on document models of the
 // pages that tools/babyz/nursery_browser.py and house_browser.py prepare (babyz/sleep.md), and the Clothes Closet's
-// changing table, the other tall ledge the pages play (babyz/clothing.md#the-changing-table-on-the-pages), where the
+// changing table (babyz/clothing.md#the-changing-table-on-the-pages), where the
 // hand takes the diaper it takes off (babyz/clothing.md#a-garment-in-the-hand) and a baby that wants off the table
 // cries (babyz/clothing.md#the-cry-on-the-changing-table), and its tub, where the baby takes a bath and whose own
-// update blows bubbles, splashes and drips (babyz/clothing.md#the-bath-on-the-pages).
+// update blows bubbles, splashes and drips (babyz/clothing.md#the-bath-on-the-pages). The Back Yard's slide uses
+// the same ledge drop as the crib.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {ageCribList, bindBabyPicking, bindEntryPlayback, createBabyState, descentPositions, dropFrameIds,
@@ -183,13 +184,13 @@ const TUB_RECT = "381,545,619,655", DRIP = 3;
 // out of the tub blow.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
-                  bubbles, brain6} = {}) {
+                  bubbles, brain6, slide = false} = {}) {
   const handlers = {}, listeners = {}, children = [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
     dataset: closet ? {...table && {changingTable: TABLE}, ...bath && {bathtub: TUB, bathtubSlosh: SLOSH},
                        ...tub && {bathtubRect: TUB_RECT, bathtubDrip: String(DRIP)}, room: "Clothes Closet"}
-      : {cribLedges: LEDGES}, children,
+      : slide ? {room: "Back Yard", slide: "150,100,325,225,250,220,-26"} : {cribLedges: LEDGES}, children,
     addEventListener: (type, handler) => { handlers[type] = handler; },
     querySelectorAll: () => [], setPointerCapture() {},
     querySelector: selector => !closet && selector === "img[data-crib-front]" ? front
@@ -234,6 +235,16 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame({pickupSequence, ...(i ? {} : {states})});
   }
+  if (slide) {
+    for (const [prefix, count, states] of [["slide-3-60-", 9, "3,60"], ["slide-down-", 9, "60,60"],
+                                           ["slide-sit-", 20, "60,3"], ["slide-back-", 20, "60,23"],
+                                           ["walk-23-4-", 1, "23,4"]]) {
+      for (let i = 0; i < count; i++) nodes[prefix + i] = frame({states, pickupSequence: "held-repickup-"});
+    }
+    nodes["planner-0"].dataset.states = "3,24";
+    nodes["layered-681"] = {dataset: {frames: "0", voice: ""},
+                            children: [{dataset: {layerFrame: "0", script: "0", sound: "2452"}}]};
+  }
   if (table) {
     nodes["table-actions"] = {dataset: {actions: JSON.stringify({...TABLE_ACTIONS, ...(cry ? TABLE_CRY_ACTIONS : {})})}};
     nodes["held-audio"] = {dataset: {diaperStatus: "1"}};
@@ -271,7 +282,12 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   let time = 1_800_000_000_000;
   const clock = {
     matchMedia: () => ({matches: false}),
-    setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
+    setTimeout(callback, delay) {
+      if (slide) clock.delay = delay;
+      else assert.equal(delay, 30);
+      timers.push(callback);
+      return callback;
+    },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random: () => (feels && !words.length ? 0 : draws(words)()) / 32768},
     Date: {now: () => time},
@@ -325,7 +341,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               target: {closest: () => null}});
   const baby = {
-    room, nodes, events, timers, words, binding, listeners, looks, state, line: nodes["baby-energy"],
+    room, nodes, events, timers, words, binding, listeners, looks, state, clock, line: nodes["baby-energy"],
     layers: () => children.map(node => node.name),
     href: () => attributes.get("href").slice(1), transform: () => attributes.get("transform"),
     // The turn the page shows the baby at, which it gives the place once it changes, and so its roll.
@@ -416,6 +432,93 @@ test("a baby let go above the crib glides to the ledge's sit point during action
   assert.deepEqual(baby.ticks(5), Array(5).fill("crib-sit-0"));
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.layers(), ["backdrop", "baby", "crib front", "toy"]);
+});
+
+function slideRide(word, height = 768, x = 150, y = 95) {
+  const baby = nursery({slide: true, words: Array(400).fill(word)});
+  baby.room.ownerSVGElement.viewBox.baseVal.height = height;
+  baby.press(500, 300);
+  baby.move(x, y);
+  baby.release(x, y);
+  return baby;
+}
+
+test("the dinosaur slide takes ball 70 on its upper left edge, glides to the seat and accelerates down", () => {
+  // Word 396 draws 99 percent and a multiplier of 2. The ledge takes ball 70 at (150, 100).
+  const baby = slideRide(396);
+  assert.equal(baby.clock.delay, 1000 / 14);
+  assert.equal(baby.ticks(25).at(-1), "landing-25");
+  assert.equal(baby.transform(), "translate(250 215)");
+  assert.deepEqual(baby.kinds("crib-sound"), []);
+  assert.equal(baby.binding.staysBehind(), false);
+  assert.equal(baby.tick(), "slide-3-60-0");
+  assert.deepEqual(baby.kinds("resume"), ["slideDownSlide"]);
+  assert.equal(baby.transform(), "translate(251 217)");
+  assert.equal(baby.tick(), "slide-3-60-1");
+  assert.equal(baby.transform(), "translate(253 221)");
+  baby.ticks(5);
+  assert.equal(baby.transform(), "translate(269 253)");
+  baby.tick();
+  assert.equal(baby.transform(), "translate(279 263)");
+  assert.equal(baby.ticks(2).at(-1), "slide-down-0");
+  assert.equal(baby.ticks(9).at(-1), "slide-down-0");
+  // Update 22 crosses y 500. The extra sideways step on updates 8 through 15 adds 52 pixels.
+  assert.equal(baby.ticks(3).at(-1), "slide-back-0");
+  assert.equal(baby.transform(), "translate(445 501)");
+  assert.equal(baby.ticks(19).at(-1), "slide-back-19");
+  assert.equal(baby.transform(), "translate(445 501)");
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  baby.words.fill(0);
+  baby.tick();
+  assert.deepEqual(baby.kinds("resume"), ["slideDownSlide", "babble"]);
+  assert.equal(baby.clock.delay, 30);
+});
+
+test("the slide cheer waits for the next update and a short shell always lands the baby sitting", () => {
+  // Word 196 draws update 2, a cheer and the sitting landing. At 99 percent only a shell under 700 forces it.
+  const baby = slideRide(196);
+  baby.ticks(27);
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+  baby.tick();
+  assert.deepEqual(baby.kinds("baby-voice"), ["2452"]);
+  assert.equal(baby.ticks(19).at(-1), "slide-sit-0");
+  assert.equal(slideRide(396, 699).ticks(47).at(-1), "slide-sit-0");
+  assert.equal(slideRide(396, 700).ticks(47).at(-1), "slide-back-0");
+});
+
+test("leaving the Back Yard takes the baby along during the glide, ride and landing", () => {
+  for (const [ticks, frame] of [[5, "landing-5"], [35, "slide-down-0"], [50, "slide-back-3"]]) {
+    const baby = nursery({slide: true, entry: true, live: true, words: Array(400).fill(396)});
+    baby.press(500, 300);
+    baby.move(250, 150);
+    baby.release(250, 150);
+    baby.ticks(ticks);
+    // Each phase updates the displayed baby's own pose and position, which the camera reads at the shutter.
+    assert.equal(baby.room.getAttribute("href"), "#" + frame);
+    assert.equal(baby.kinds("baby-frame").at(-1).place, baby.room);
+    // The body is still turning to the ledge on the fifth update.
+    assert.equal(baby.turn(), ticks === 5 ? "-3" : "-26");
+    const leave = new CustomEvent("babyz-baby-leave", {detail: {baby: baby.room}, cancelable: true});
+    baby.listeners["babyz-baby-leave"](leave);
+    assert.equal(leave.defaultPrevented, false);
+    assert.deepEqual(baby.timers, []);
+  }
+});
+
+test("the slide excludes the right and bottom edges and a lift during a ride clears its goal", () => {
+  for (const [x, y] of [[325, 150], [250, 220]]) {
+    const outside = slideRide(396, 768, x, y);
+    assert.equal(outside.clock.delay, 30);
+    assert.deepEqual(outside.kinds("resume"), []);
+  }
+  const baby = slideRide(396);
+  baby.ticks(26);
+  baby.press(251, 217);
+  baby.words.fill(0);
+  baby.move(300, 590);
+  baby.release(300, 590);
+  assert.equal(baby.ticks(27).at(-1), "planner-0");
+  assert.deepEqual(baby.kinds("resume"), ["slideDownSlide", "babble"]);
 });
 
 test("a baby let go elsewhere is not put to bed, and one outside its crib does not stay behind", () => {

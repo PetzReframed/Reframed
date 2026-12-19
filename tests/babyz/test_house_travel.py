@@ -174,7 +174,7 @@ class HousePageTests(unittest.TestCase):
         (self.root / EXECUTABLE).write_bytes(book_executable())
 
     def write(self, output: Path, **options) -> None:
-        pose = '<section id="pose"><g id="entry-reference-0"></g></section>'
+        pose = '<section id="pose"><g id="entry-reference-0"></g><g id="slide-down-0"></g></section>'
 
         def undrawn_toys(game_dir, room, module, colors, width, height, larger, *, saved=None):
             if saved is not None:
@@ -201,8 +201,8 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual(pose_view.call_count, 1)
         self.pose_call = pose_view.call_args
         self.assertEqual((room_pose_view.call_count, nursery_pose_view.call_count), (0, 0))
-        self.assertEqual([pose_view.call_args.kwargs[name] for name in ("crib", "reach", "table", "live", "crawl")],
-                         [True, True, True, True, True])
+        self.assertEqual([pose_view.call_args.kwargs[name] for name in ("crib", "reach", "table", "live", "crawl", "slide")],
+                         [True, True, True, True, True, True])
 
     def test_adoption_code_prepares_a_single_house_identity_without_a_saved_baby(self):
         output = self.root / "house.html"
@@ -255,6 +255,8 @@ class HousePageTests(unittest.TestCase):
         sections = [(attrs["data-room"], "hidden" in attrs) for tag, attrs in page.tags if tag == "section" and
                     attrs.get("class") == "house-room"]
         self.assertEqual(sections, [(room, room != "Playroom") for room in ROOM_NAMES])
+        self.assertEqual([(attrs["data-room"], attrs["data-slide"]) for _, attrs in page.having("data-slide")],
+                         [("Back Yard", "150,100,325,225,250,220,-26")])
         # A room's text says what the player can do there. The line on how a room's own page was prepared, which
         # names the window layout, stays on that page.
         self.assertNotIn("window layout", html)

@@ -193,6 +193,10 @@ WALK_GROUPS = (("walk-3-23-", None, 3, 23), ("walk-4-23-", None, 4, 23), ("walk-
 # GetNearestActionForCorePose lifts a baby in script state 23 or 26 with action 290, the crib's lift from state 23
 # (VA 0x594381, case table at 0x59450a).
 WALK_LIFT = "crib-lift-back-"
+# BabyStateSlideDownSlide plays 610 from the ledge's sitting pose through the transition to 60.
+# It ends in state 3 or 23, which needs the walk's way back to sitting and the crib's lift.
+SLIDE_GROUPS = (("slide-3-60-", None, 3, 60), ("slide-down-", 610, 60, 60),
+                ("slide-sit-", 611, 60, 3), ("slide-back-", 612, 60, 23))
 # The pick-up (babyz/toys.md#playing-with-the-toy): BabyStatePickUpSprite pushes one of five actions by the angle from
 # the baby to the toy (VA 0x55c443), each from state 4 to a state of its own, from which BuildTransition takes the
 # baby back to state 4. Their scripts carry cue 2 before the hands close, cue 0 after it and cue 3 where the toy must
@@ -1050,7 +1054,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     include_crib: bool = False, include_reach: bool = False, include_table: bool = False,
                     include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False,
                     include_grab: bool = False, include_books: bool = False, include_tray: bool = False,
-                    include_blocks: bool = False) -> dict:
+                    include_blocks: bool = False, include_slide: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1450,6 +1454,16 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     sitting.update(block_frames)
                                     scripts.update(block_scripts)
                                     idle = idle + blocks
+                                if include_slide:
+                                    played = {row[0] for row in idle} | candidate.get("cribGroups", {}).keys()
+                                    rows = [row for row in (*WALK_GROUPS, *CRIB_GROUPS)
+                                            if row[0] in ("walk-23-4-", WALK_LIFT) and row[0] not in played]
+                                    slide = chair_frames(sources, master, (*SLIDE_GROUPS, *rows), layered=True)
+                                    if slide:
+                                        idle += slide
+                                        lifts[23] = WALK_LIFT
+                                        if "vocalActions" in candidate:
+                                            candidate["vocalActions"].update(vocal_actions(sources, (681,)))
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
                                 # A frame in state 23 or 26 is lifted with the crib's lift from state 23 where the

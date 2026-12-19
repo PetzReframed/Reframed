@@ -225,11 +225,16 @@ class RoomSceneTests(unittest.TestCase):
         with patch("tools.babyz.room_browser.entry_pose_view",
                    return_value='<section id="pose"></section>') as pose_view:
             write_room_page(self.root, "Back Yard", page)
+            pose_view.return_value = ('<script type="application/json" id="baby-live">'
+                                      '{"groups":[["slide-down-0",6135,{}]]}</script>')
             write_room_page(self.root, "Back Yard", site, hosted=True)
         html = page.read_text(encoding="utf-8")
         # Only the Clothes Closet's pose view holds the changing table.
         self.assertFalse(pose_view.call_args.kwargs["table"])
+        self.assertTrue(pose_view.call_args.kwargs["slide"])
+        self.assertTrue(pose_view.call_args.kwargs["reach"])
         self.assertIn('<div class="scene" data-room="Back Yard">', html)
+        self.assertNotIn("top of the dinosaur slide", html)
         self.assertIn("<title>Babyz Back Yard</title>", html)
         self.assertIn("<h1>Back Yard</h1>", html)
         self.assertIn("in the smaller window layout", html)
@@ -245,6 +250,8 @@ class RoomSceneTests(unittest.TestCase):
         self.assertIn('<script type="application/json" id="held-audio" data-diaper-status="0">{}</script>', html)
         self.assertIn('console.warn("Back Yard audio:", error)', html)
         hosted = (site / "index.html").read_text(encoding="utf-8")
+        self.assertIn(' data-slide="150,100,325,225,250,220,-26"', hosted)
+        self.assertIn("top of the dinosaur slide", hosted)
         backdrop = re.search(r'<img class="backdrop"[^>]*src="\./assets/([0-9a-f]{64})\.png"', hosted)
         self.assertIsNotNone(backdrop)
         self.assertTrue((site / "assets" / f"{backdrop[1]}.png").is_file())
