@@ -1757,6 +1757,20 @@ function suckle(view) {
 // Step 0's walk: a reach of 100, an angle tolerance of 64, screen area 1 and the turns from -64 to 64.
 const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
 
+test("a loose treat competes with play at the hunger and energy boundaries", () => {
+  const sprite = {dataset: {toyKind: "cookie", edible: "100"}};
+  const goals = (event, options) => searchEventGoals(event, sprite, [0, 0, 50, 50], [0, 0, 1024, 768],
+                                                     false, false, null, () => true, options)
+    .map(({name, priority, weight}) => [name, priority, weight]);
+  assert.deepEqual(goals(19, {fullness: 9, energy: 11}), [["eat", 99, 840], ["playWithSprite", 25, 26]]);
+  assert.deepEqual(goals(21, {fullness: 9, energy: 10}), [["eat", 75, 84], ["playWithSprite", 98, 26]]);
+  assert.deepEqual(goals(19, {fullness: 10, eating: true}), [["eat", 75, 84]]);
+  assert.deepEqual(goals(19, {fullness: 100, activeTarget: sprite, eating: true}), [["eat", 99, 840]]);
+  assert.deepEqual(goals(21, {fullness: 94, inHand: true, eating: true}), [["eat", 98, 840]]);
+  sprite.grabable = false;
+  assert.deepEqual(goals(21, {fullness: 9}), []);
+});
+
 test("a full baby can notice a filled Spoon in the hand, but an empty Spoon offers no food", () => {
   const sprite = {dataset: {mouthBall: "0,-4", food: "carrot-food-jar"}};
   const eat = event => searchEventGoals(event, sprite, [0, 0, 50, 50], [0, 0, 1024, 768],

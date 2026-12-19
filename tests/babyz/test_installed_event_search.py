@@ -262,6 +262,89 @@ class InstalledEventSearchTests(unittest.TestCase):
             self.assertEqual(len(groups[0][3]), 19, child)
             self.assertEqual(len(metascripts(sources, (346,))["346"]), 3, child)
 
+    def test_the_glance_checks_all_toys_every_42_updates_or_when_the_baby_is_put_down(self):
+        # HandleSocialAwareness takes event 19 or, with the release flag, 21. Only 19 must wait until after
+        # the last notice plus the interval. A later toy that the baby cries for or wants replaces the first.
+        self.same([(0x57f9a1, "mov", "dl, byte ptr [ecx + 0x51e4]"), (0x57f9a9, "jne", "0x57f9c3"),
+                   (0x57f9b8, "mov", "ecx, 0x2a"), (0x57f9c1, "jne", "0x57fa03"),
+                   (0x57f9dd, "call", "dword ptr [edx + 0x488]"), (0x57f9f5, "and", "ecx, 2"),
+                   (0x57f9f8, "add", "ecx, 0x13"), (0x57fba8, "call", "dword ptr [eax + 0x450]"),
+                   (0x57fbdf, "call", "dword ptr [eax + 0x464]"), (0x57fc5e, "call", "dword ptr [edx + 0x420]"),
+                   (0x57fdae, "call", "dword ptr [eax + 0x794]"), (0x57fdc5, "cmp", "edx, dword ptr [eax + 0xc]"),
+                   (0x57fdc8, "jg", "0x57fdda"), (0x57fdd0, "cmp", "dword ptr [ebp - 0x68], 0x15"),
+                   (0x57fdd4, "jne", "0x57fe96"), (0x57fdde, "je", "0x57fe86"),
+                   (0x57fe26, "call", "dword ptr [edx + 0x5e8]"), (0x57fe33, "jne", "0x57fe86"),
+                   (0x57fe77, "call", "dword ptr [edx + 0x60c]"), (0x57fe84, "je", "0x57fe96")])
+
+    def test_goal_7_raises_priority_for_hunger_and_for_a_treat_already_targeted(self):
+        # After the shared food and cursor checks, any event except 20 reaches the biorhythms. Fullness < 10
+        # and energy > 10 give priority 99. Otherwise a cursor holding the food with fullness < 95 gives 98.
+        self.same([(0x544fe3, "push", "1"), (0x544ff1, "call", "dword ptr [eax + 0x84c]"),
+                   (0x544ffa, "push", "0"), (0x545008, "call", "dword ptr [eax + 0x84c]"),
+                   (0x545011, "cmp", "dword ptr [ebp - 0x44], 0xa"), (0x545015, "jge", "0x545037"),
+                   (0x545017, "cmp", "dword ptr [ebp - 0x40], 0xa"), (0x54501b, "jle", "0x545037"),
+                   (0x545020, "mov", "dword ptr [ecx], 0x63"), (0x545029, "fmul", "qword ptr [0x6cbcc8]"),
+                   (0x545037, "cmp", "dword ptr [ebp - 0x44], 0x5f"), (0x54503b, "jge", "0x545080"),
+                   (0x545058, "call", "dword ptr [eax + 0x444]"), (0x54505e, "cmp", "eax, dword ptr [0x7c71a0]"),
+                   (0x545064, "jne", "0x545080"), (0x545069, "mov", "dword ptr [ecx], 0x62"),
+                   (0x545072, "fmul", "qword ptr [0x6cbcc8]")])
+        # IsThisATrainableTreat means Edible exactly 100. A loose treat qualifies even when the baby is full.
+        # Its weight gets the same factor of ten if it is the active goal's first sprite. Other food needs
+        # fullness below 20. All these weights start at 50 before adding the thirds of the two attitudes.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x8a4), 0x531126)
+        self.assertEqual(struct.unpack("<d", self.read(0x6cbcc8, 8))[0], 10)
+        self.same([(0x531137, "push", "0xc"), (0x531141, "call", "dword ptr [edx + 0x238]"),
+                   (0x531149, "cmp", "eax, 0x64"), (0x53114c, "sete", "cl"),
+                   (0x54509b, "call", "dword ptr [eax + 0x8a4]"), (0x5450a8, "je", "0x54515d"),
+                   (0x5450bd, "sub", "edx, 3"), (0x5450c6, "cmp", "dword ptr [ebp - 0x180], 0x12"),
+                   (0x5450cd, "ja", "0x545154"), (0x545108, "call", "dword ptr [edx + 0xc]"),
+                   (0x54510b, "add", "eax, 8"), (0x54511f, "cmp", "ecx, dword ptr [ebp - 0x140]"),
+                   (0x545130, "je", "0x545149"), (0x545135, "mov", "dword ptr [eax], 0x63"),
+                   (0x54513e, "fmul", "qword ptr [0x6cbcc8]"), (0x54514c, "mov", "dword ptr [ecx], 0x4b"),
+                   (0x545154, "xor", "eax, eax"), (0x54515d, "cmp", "dword ptr [ebp - 0x44], 0x14"),
+                   (0x545161, "jge", "0x54516e"), (0x545166, "mov", "dword ptr [edx], 0x4b"),
+                   (0x545175, "mov", "dword ptr [ebp - 0x14], 0x32"), (0x5451f6, "fmul", "qword ptr [ebp - 0x1c]")])
+        events = self.read(0x545218, 19)
+        self.assertEqual([event for event, index in enumerate(events, 3)
+                          if self.slot(0x545210, index * 4) == 0x5450e8], [3, 5, 6, 19, 21])
+
+    def test_goal_7_picks_up_a_loose_treat_then_rechecks_who_holds_it(self):
+        # A loose treat uses the ordinary walk and pickup plan in phase 1. A successful pickup resets
+        # the attempt count. A failure retries without the reset. A fourth attempt ends the goal.
+        self.assertEqual([self.slot(0x5459f0, i * 4) for i in (1, 2)], [0x54546d, 0x545498])
+        self.same([(0x545291, "cmp", "dword ptr [eax + 0x3c], 2"), (0x5452a0, "add", "edx, 1"),
+                   (0x5452af, "cmp", "dword ptr [ecx + 0x158], 3"), (0x5452b6, "jle", "0x5452c7"),
+                   (0x5452bb, "mov", "dword ptr [edx + 0x34], 5"), (0x545330, "call", "dword ptr [eax + 0x464]"),
+                   (0x545389, "call", "dword ptr [edx + 0x460]"), (0x545396, "je", "0x5453d6"),
+                   (0x5453f6, "mov", "dword ptr [eax + 0x3c], 2"), (0x545431, "mov", "dword ptr [ecx + 0x3c], 1"),
+                   (0x54546d, "push", "5"), (0x54546f, "push", "0"), (0x545479, "call", "dword ptr [edx + 0x98]"),
+                   (0x545482, "mov", "dword ptr [eax + 0x44], 0x17"), (0x54548c, "mov", "dword ptr [ecx + 0x68], 0"),
+                   (0x54549b, "mov", "dword ptr [edx + 0x44], 9"), (0x56f9d3, "call", "dword ptr [eax + 0x7ec]"),
+                   (0x56fa64, "call", "dword ptr [edx + 0x800]"), (0x545940, "cmp", "dword ptr [eax + 0x3c], 2"),
+                   (0x545949, "mov", "dword ptr [ecx + 0x158], 0"), (0x54596a, "mov", "dword ptr [eax + 0x34], 0"),
+                   (0x545985, "call", "dword ptr [edx + 0x14]"), (0x545999, "cmp", "dword ptr [ecx + 0x3c], 2"),
+                   (0x5459b6, "mov", "dword ptr [eax + 0x34], 0"), (0x5459d1, "call", "dword ptr [edx + 0x14]")])
+
+    def test_goal_23_competes_for_a_glanced_at_treat_unless_eating_already_has_priority_98(self):
+        # BabyGoalPlayWithSprite refuses any edible, a spoon or a bottle with goal 7 at priority 98 or above.
+        # Otherwise a baby below fullness 30 can still answer for an edible when AmIOKToDoStuff fails.
+        self.same([(0x54a008, "push", "0x62"), (0x54a00e, "push", "7"),
+                   (0x54a028, "call", "dword ptr [edx + 8]"), (0x54a03b, "je", "0x54a0f9"),
+                   (0x54a072, "push", "0xc"), (0x54a08a, "jg", "0x54a0f2"), (0x54a0ba, "cmp", "eax, 0x32"),
+                   (0x54a0bd, "je", "0x54a0f2"), (0x54a0ed, "cmp", "eax, 0x23"), (0x54a0f2, "xor", "eax, eax"),
+                   (0x54a13d, "push", "0xc"), (0x54a157, "setg", "cl"), (0x54a164, "cmp", "dword ptr [ebp - 0x2c], 0x1e"),
+                   (0x54a168, "jge", "0x54a176"), (0x54a186, "mov", "byte ptr [ebp - 0x24], dl"),
+                   (0x54a191, "call", "dword ptr [edx + 0x8c8]"), (0x54a1a0, "mov", "eax, dword ptr [ebp - 0x24]")])
+        # With the cursor second, 19 starts at priority 25 and 20 and 21 at 98. A wanted concept raises
+        # the priority to 98. The cursor halves the weight for all three events.
+        self.assertEqual(struct.unpack("<d", self.read(0x6cae98, 8))[0], 0.5)
+        self.same([(0x54a646, "cmp", "dword ptr [ebp + 0x10], 0x14"), (0x54a64a, "je", "0x54a670"),
+                   (0x54a658, "cmp", "dword ptr [ebp + 0x10], 0x15"), (0x54a65c, "je", "0x54a670"),
+                   (0x54a664, "mov", "dword ptr [ebp - 0x1d8], 0x19"), (0x54a678, "cmp", "edx, dword ptr [0x7c71a0]"),
+                   (0x54a68a, "and", "eax, 0x17"), (0x54a68d, "add", "eax, 0x4b"),
+                   (0x54a6d6, "call", "dword ptr [edx + 0x60c]"), (0x54a6e8, "mov", "dword ptr [eax], 0x62"),
+                   (0x54a976, "cmp", "edx, dword ptr [0x7c71a0]"), (0x54ac14, "fmul", "qword ptr [0x6cae98]")])
+
     def test_goals_20_21_23_27_and_32_refuse_a_fixture_and_a_sprite_in_a_strong_container(self):
         # Goals 20, 21, 27 and 23 refuse a sprite whose adjective 0 is 4 or 5, goal 23 after AmIOKToDoStuff, and goal 23
         # then one in a strong container (IsSpriteInStrongContainer1, slot +0x464).

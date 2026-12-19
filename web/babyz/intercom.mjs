@@ -1551,11 +1551,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     check(3);
   }
-  if (magnet) {
-    // The baby's grip follows the same GetHoldMagic point (entry-playback.mjs carryToy).
-    toy.dataset.toyHold = holdPoint(rest).join(",");
-    followDoor();
-  }
+  if (magnet || treat) toy.dataset.toyHold = holdPoint(rest).join(",");
+  if (magnet) followDoor();
   // A treat box's band: its draw rectangle's top TREAT_BAND rows (Sprite_TBox::FixRects, VA 0x6aa29e). The Cookie
   // Jar's FixRects then makes its own band, which the treat takes as its grab rectangle at the next FixRects of a jar
   // that has not moved: while the lid is open, the part below the top third, 3/10 of the jar's height, and while it is
@@ -2442,6 +2439,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.ownerDocument.addEventListener("babyz-treat-eaten", event => {
       if (event.detail?.toy !== toy.id || away) return;
       away = true;
+      babyHolds = false;
       if (pointer !== null) release(pointer, false);
       putAway();
     });

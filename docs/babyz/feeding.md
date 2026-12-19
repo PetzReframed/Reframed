@@ -388,11 +388,17 @@ Remaining differences include the following.
 
 **Checks.** The [spoon's Node test](../../tests/babyz/kitchen-spoon.test.mjs) drives a cracker held at the seated baby's mouth on authored frames: the offer, the bite with action 344's chomp and the treat's deletion, the chews, the meal of flavor −1 and no spoon's return. The [offer test](../../tests/babyz/toy-offer.test.mjs) checks that a baby on the floor is not offered an edible toy. The [room toys' Node test](../../tests/babyz/room-toys.test.mjs) checks the Cracker Box's crackers. The authored preparer test checks that action 344 joins the layered actions when the scripts hold it, and with `BABYZ_GAME_DIR` set the [spoon comparison](../../tests/babyz/test_installed_spoon.py) checks it in the installation's scripts. With `--treat-only`, the [authored browser check](../../tests/babyz/check_browser_authored_nursery.py) seats an authored baby in Chromium and holds a cracker from an authored Cracker Box at its mouth. It checks `babyz-treat-eaten` with the cracker's id, the cracker's removal with its entry, and the meal of flavor −1 with the fullness shown ([authored browser checks](README.md#authored-browser-checks)). The installation's treats have not run in a browser.
 
+### A snack on the floor
+
+A baby can pick up a loose cracker or cookie. A room glance on update 42 or after a drop sends event 19 or 21. The eating goal has priority 99 below fullness 10 with energy above 10. A trainable treat can still interest a full baby, normally at priority 75. A separate play goal competes for the same snack.
+
+The baby approaches and picks it up with plan 23, then eats it with plan 9. State 16 plays action 376, checks the grip and bites on cue 3 at frame 4307. Taking the treat before that cue cancels the bite. Afterwards the snack is gone and the baby can finish the meal even if lifted. The [original feeding checks](../../tests/babyz/test_installed_feeding.py) compare both bite scripts and their eye movements. The [goal tests](../../tests/babyz/goal-manager.test.mjs) cover the thresholds and [floor tests](../../tests/babyz/idle-goal.test.mjs) follow the snack from first glance to swallowing.
+
 ## Not established
 
 - The original's names for brain values 3 to 7, which [the illness](illness.md#the-values) names by what the game does with them.
 - Which player action sets the interactor in baby field `0x540c` for a baby in the high chair, and how step 48 and the tray steps continue.
-- `PossiblyVomitOrThrowFood`, `BabyStatePickFoodBlobInHighchair`, `BabyStateEatSprite`, the food fight, and the reward step of plan 14.
+- `PossiblyVomitOrThrowFood`, `BabyStatePickFoodBlobInHighchair`, the food fight, and the reward step of plan 14.
 - How crying for food starts and stops outside the states above.
 - The meaning of trait 0, of the shell byte `0x2b` and of the shell field `0x594` in `LoadBabyBiorhythms`.
 - Which variants a recorded session plays. The page draws from its own generator for actions with several scripts. The original takes a number from the baby's `ScriptRand` table.

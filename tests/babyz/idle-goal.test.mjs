@@ -411,9 +411,11 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     ...(voice ? {followUp: 73} : {}),
     ...(spins ? {spins: SPINS, pivotBalls: play ? [71, 72, 4, 119, 120] : walk ? [71, 72, 4] : [71, 72]} : {}),
     ...(walk ? {walk: WALK} : {}), ...(play ? {pickUp: PICK, swat: SWAT} : {}),
-    ...(followUps || poop || cry || crawl ? {variants: {...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
+    ...(followUps || poop || cry || crawl || (hold && suckle) ? {variants: {
+                                                        ...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
                                                         ...(cry ? CRY_VARIANTS : {}),
                                                         ...(book ? {504: ["book-504-0-", "book-504-1-"]} : {}),
+                                                        ...(hold && suckle ? {376: ["eat-held-", "eat-held-"]} : {}),
                                                         ...(crawl ? CRAWL_VARIANTS : {})}} : {})})}}};
   if (voice) {
     nodes["baby-voice"] = {dataset: {babble: BABBLE.join(",")}};
@@ -460,6 +462,14 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     nodes["grab-2"].dataset.cueMask = String(1 << 2);
     nodes["hold-602-1"].dataset.cueMask = String(1 << 3);
     nodes["hold-392-1"].dataset.cueMask = String(1 << 3);
+    if (suckle) {
+      nodes["eat-held-9-11-0"] = frame({states: "9,11", liveFrame: "3945"});
+      nodes["eat-held-11-9-0"] = frame({states: "11,9", liveFrame: "4284"});
+      for (let i = 0; i < 17; i++) {
+        nodes["eat-held-" + i] = frame({liveFrame: String(4301 + i), ...(i ? {} : {states: "11,2", align: ""})});
+      }
+      nodes["eat-held-6"].dataset.cueMask = String(1 << 3);
+    }
   }
   if (walk) {
     for (const [prefix, [count]] of Object.entries(WALK_GROUPS)) {
@@ -1432,6 +1442,73 @@ const heldPlace = baby => {
   const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.at()).map(Number);
   return `translate(${x} ${y - 20})`;
 };
+
+// The baby notices the snack on the floor at the regular 42-update glance and picks it up before eating.
+function readyToBite(kind) {
+  const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+  const snack = movableToy(500, 690, 8);
+  snack.id = "kitchen-" + kind + "-1";
+  Object.assign(snack.dataset, {toyKind: kind, edible: "100", flavor: "-1"});
+  const toys = [snack];
+  const baby = idleBaby({state, toys, stored: {fullness: "9", energy: "50"}, entry: "24,24", sit: 3,
+                         crawl: true, live: true, spins: true, walk: true, play: true, hold: true, suckle: true,
+                         words: Array(800).fill(120)});
+  baby.nodes[snack.id] = snack;
+  baby.moveTo(500, 650);
+  baby.entered();
+  for (let i = 0; i < 100 && baby.href() !== "#eat-held-5"; i++) baby.update();
+  assert.ok(baby.resumes().includes("eat"));
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: snack.id}]);
+  assert.equal(baby.heldBall(), "119");
+  assert.equal(baby.href(), "#eat-held-5");
+  assert.deepEqual(baby.sent("treat-eaten"), []);
+  assert.deepEqual(baby.sent("meal"), []);
+  return {baby, snack, remove() {
+    toys.length = 0;
+    delete baby.nodes[snack.id];
+  }};
+}
+
+test("a hungry baby picks up a floor snack and bites it on cue 3 of action 376", () => {
+  for (const kind of ["cracker", "cookie"]) {
+    const {baby, snack, remove} = readyToBite(kind);
+    baby.update();
+    assert.equal(baby.href(), "#eat-held-6");
+    assert.deepEqual(baby.sent("treat-eaten"), [{toy: snack.id}]);
+    assert.deepEqual(baby.sent("meal"), []);
+    remove();
+    baby.updates(20);
+    assert.deepEqual(baby.sent("meal"), [{flavor: -1}]);
+    assert.equal(baby.sent("treat-eaten").length, 1);
+    assert.deepEqual(baby.sent("toy-baby-drop"), []);
+    assert.equal(baby.heldBall(), undefined);
+  }
+});
+
+test("losing the floor snack before cue 3 cancels the baby's bite", () => {
+  const {baby, remove} = readyToBite("cookie");
+  remove();
+  baby.updates(20);
+  assert.equal(baby.heldBall(), undefined);
+  assert.deepEqual(baby.sent("treat-eaten"), []);
+  assert.deepEqual(baby.sent("meal"), []);
+});
+
+test("lifting the baby after biting a floor snack lets the baby finish one meal", () => {
+  const {baby, snack, remove} = readyToBite("cracker");
+  baby.update();
+  assert.deepEqual(baby.sent("treat-eaten"), [{toy: snack.id}]);
+  remove();
+  const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.at()).map(Number);
+  baby.pointer("pointerdown", x, y);
+  assert.equal(baby.href(), "#held-reference-0");
+  for (let i = 0; i < 20 && !baby.sent("meal").length; i++) baby.update();
+  assert.deepEqual(baby.sent("meal"), [{flavor: -1}]);
+  baby.pointer("pointerup", x, y);
+  baby.updates(12);
+  assert.deepEqual(baby.sent("meal"), [{flavor: -1}]);
+  assert.equal(baby.sent("treat-eaten").length, 1);
+});
 
 // A ball offered just below the baby's head. The reach loops until the sixth update that starts in state 30.
 function offeredBall(stage, kind = "ball") {
