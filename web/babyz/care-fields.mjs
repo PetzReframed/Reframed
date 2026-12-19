@@ -13,6 +13,23 @@ const BRAIN_COUNT = 9;
 // (babyz/illness.md); value 7 and the age (value 8) are read only.
 const WRITABLE_BRAINS = {energy: 0, fullness: 1, fatness: 2, sickness: 3, medicine: 4, illness: 5, chickenPox: 6};
 
+// A prepared page has the appearance and script of one save. Accept a downloaded copy only if the
+// care writer can reproduce it from that save, including both checksums and every portrait byte.
+export function checkBabyCopy(original, copy) {
+  const before = readCareFields(original), after = readCareFields(copy);
+  const fields = {};
+  for (const [name, i] of Object.entries(WRITABLE_BRAINS)) {
+    if (after.brains[i] !== before.brains[i]) fields[name] = after.brains[i];
+  }
+  for (const name of ["lastMealTime", "savedTime"]) {
+    if (after[name] !== before[name]) fields[name] = after[name];
+  }
+  const expected = editCareFields(original, fields);
+  if (expected.length !== copy.length || expected.some((byte, i) => copy[i] !== byte)) {
+    throw new Error("This file belongs to a different baby or has other edits. Choose a copy downloaded from this page.");
+  }
+}
+
 function checkedBody(bytes) {
   const {bodyEnd} = readBabySaveParts(bytes);
   if (bodyEnd < BRAINS + 4 * BRAIN_COUNT) throw new Error("The Babyz body ends before its brain values.");

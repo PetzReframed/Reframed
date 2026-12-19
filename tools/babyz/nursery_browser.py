@@ -85,12 +85,14 @@ def storage_panel(room: str, save: bytes | None) -> str:
     keeps photos (web/babyz/photos.mjs, babyz/photos-and-baby-book.md), and the save the page was prepared with, kept
     by its SHA-256 (web/babyz/storage-page.mjs, babyz/storage.md)."""
     baby = download = ""
+    accept = ".zip,application/zip"
     if save is not None:
+        accept += ",.baby"
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
         download = '<button type="button" id="babyz-download-baby" disabled>Download .baby</button>'
     return f"""<p id="babyz-storage" data-room="{room}"><button type="button" id="babyz-back-up" disabled>Back Up</button>
-<button type="button" id="babyz-restore" disabled>Restore</button><input hidden id="babyz-restore-file" type="file" accept=".zip,application/zip">{download}
+<button type="button" id="babyz-restore" disabled>Restore</button><input hidden id="babyz-restore-file" type="file" accept="{accept}">{download}
 <button type="button" id="babyz-photos-open" aria-haspopup="dialog" aria-controls="babyz-photos" hidden>Picture Gallery</button>
 <output id="babyz-storage-status" aria-live="polite"></output></p>{baby}
 <dialog id="babyz-photos" aria-label="Picture Gallery"><p id="babyz-photos-status" role="status"></p>

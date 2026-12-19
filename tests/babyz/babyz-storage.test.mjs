@@ -403,6 +403,62 @@ test("without storage the page keeps nothing and offers no Back Up or Restore", 
   assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), editCareFields(save, {energy: 98}));
 });
 
+test("Restore reopens a downloaded baby in its prepared room without replacing other data", async () => {
+  const save = authoredBaby({portraits: 2}), id = await sha256(save);
+  const other = authoredBaby({role: "other"}), otherId = await sha256(other);
+  const storage = memoryStorage([[babyzBabyKey(otherId), babyRecord({room: "Kitchen", save: other})],
+    [babyzDiaperKey(id), "1"], ["babyz:Nursery:window:NURSERY_L_WIND", "1"], ["petz-port.language", "en"]]);
+  const session = memoryStorage(), downloads = [];
+  let reloads = 0, allow = false;
+  const options = {session, download: file => downloads.push(file), reload: () => { reloads++; },
+    confirm: message => { assert.ok(message.includes(readBabySave(save))); return allow; }};
+  const page = bound(roomPage("Nursery", save, id), storage, options);
+  page.feed({fullness: 79, fatness: 55, energy: 40, lastMealTime: 998_000_000, chickenPox: 25});
+  page.nodes["babyz-download-baby"].click();
+  const downloaded = new Uint8Array(await downloads[0].arrayBuffer());
+  const before = [...storage.values];
+  page.feed({fullness: 23});
+  const chooser = page.nodes["babyz-restore-file"];
+  chooser.files = [downloads[0]];
+  await chooser.change();
+  assert.equal(reloads, 0);
+  assert.equal(readCareFields(readKeptBaby(storage, id).save).fullness, 23);
+  assert.equal(page.nodes["babyz-restore"].disabled, false);
+  allow = true;
+  chooser.files = [downloads[0]];
+  await chooser.change();
+  assert.equal(reloads, 1);
+  assert.deepEqual([...storage.values], before);
+  const reloaded = bound(roomPage("Nursery", save, id), storage, options);
+  assert.match(reloaded.status(), /Restored/);
+  assert.deepEqual(readKeptBaby(storage, id).save, downloaded);
+  assert.equal(reloaded.nodes["babyz-storage"].dataset.fullness, "79");
+});
+
+test("Restore refuses a different baby, altered appearance, damaged copy or invalid care before confirmation", async () => {
+  const save = authoredBaby(), id = await sha256(save), storage = memoryStorage();
+  const page = bound(roomPage("Nursery", save, id), storage,
+    {confirm: () => assert.fail("must refuse before confirmation"), reload: () => assert.fail("must not reload")});
+  const chooser = page.nodes["babyz-restore-file"];
+  const unchanged = [...storage.values];
+  const portrait = save.slice();
+  portrait[portrait.length - 1] ^= 1;
+  for (const [bytes, message] of [
+    [authoredBaby({role: "other"}), /different baby/i],
+    [authoredBaby({loadType: 3}), /different baby/i],
+    [authoredBaby({brains: [99, 47, 50, 3, 4, 5, 6, 7, 13]}), /different baby/i],
+    [portrait, /different baby/i],
+    [save.slice(0, -1), /size|portrait/i],
+    [authoredBaby({brains: [99, 101]}), /fullness/],
+  ]) {
+    chooser.files = [new File([bytes], "copy.BABY")];
+    await chooser.change();
+    assert.match(page.status(), message);
+    assert.deepEqual([...storage.values], unchanged);
+    assert.equal(page.nodes["babyz-restore"].disabled, false);
+  }
+});
+
 test("Back Up downloads the backup, and Restore loads the page again with what it held", async () => {
   const save = authoredBaby(), id = await sha256(save), name = readBabySave(save);
   const storage = memoryStorage([["babyz:Nursery:window:NURSERY_R_WIND", "1"], ["petz-port.language", "en"]]);

@@ -2375,10 +2375,11 @@ def check_storage(browser, url):
             page.evaluate("""changes => document.dispatchEvent(new CustomEvent('babyz-care-fields', {detail: changes}))""",
                           changes)
 
-        def restore(archive, reloads=False):
+        def restore(archive, reloads=False, *, filename="backup.zip"):
             with page.expect_file_chooser() as chooser:
                 page.get_by_role("button", name="Restore").click()
-            file = {"name": "backup.zip", "mimeType": "application/zip", "buffer": archive}
+            mime = "application/zip" if filename.endswith(".zip") else "application/octet-stream"
+            file = {"name": filename, "mimeType": mime, "buffer": archive}
             if reloads:
                 with page.expect_navigation():
                     chooser.value.set_files(file)
@@ -2426,6 +2427,23 @@ def check_storage(browser, url):
         restore(backup, reloads=True)
         expect(status).to_have_text("Restored 1 baby and the rooms. " + kept_line)
         expect(left).to_be_checked()
+        assert kept() == ("Nursery", fed)
+        # A .baby replaces the care progress of this baby alone. Cancelling leaves the later meal intact.
+        with page.expect_download() as pending:
+            page.get_by_role("button", name="Download .baby").click()
+        copy = pending.value
+        assert copy.path().read_bytes() == fed
+        feed({"fullness": 72})
+        left.press("Space")
+        expect(left).not_to_be_checked()
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        restore(fed, filename=copy.suggested_filename)
+        expect(status).to_have_text("Restore cancelled.")
+        assert read_care_fields(kept()[1]).brains[1] == 72
+        page.once("dialog", lambda dialog: dialog.accept())
+        restore(fed, reloads=True, filename=copy.suggested_filename)
+        expect(status).to_have_text(f"Restored care progress for {name}. " + kept_line)
+        expect(left).not_to_be_checked()
         assert kept() == ("Nursery", fed)
         before = page.evaluate("() => JSON.stringify(Object.entries(localStorage).sort())")
         for archive, said in (

@@ -14,15 +14,15 @@
 //   puts on the line of the brain values (babyz/illness.md#on-the-pages). A load after more than 180 minutes away runs
 //   the original's rules for the illness and the chicken pox (restedIllness).
 // - Download .baby saves the current copy of the page's baby, including care changes made during this visit.
-// - Back Up downloads the ZIP of backup.mjs, which is loaded at the first press. Restore checks a chosen ZIP, replaces
-//   what this browser keeps of Babyz and loads the page again; the page that starts next says what was restored.
+// - Back Up downloads the ZIP of backup.mjs. Restore accepts a ZIP or the prepared baby's own downloaded
+//   .baby file. Restoring a single baby leaves the other babies and room settings in place.
 // - A page the game's server serves (http or https) with IndexedDB keeps photos (photos.mjs): Back Up and Restore carry
 //   them, and the Picture Gallery button opens them. On the house page the bar's camera takes them (camera.mjs) and
 //   the Baby Book shows them (book.mjs), and Local Files takes photos and books in and gives them out
 //   (local-files.mjs). A page opened from disk has none of these.
 import {bindBabyzBook} from "./book.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
-import {editCareFields, readCareFields} from "./care-fields.mjs";
+import {checkBabyCopy, editCareFields, readCareFields} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
@@ -109,6 +109,7 @@ function sameBaby(kept, own) {
 // getIndexedDB answers the browser's IndexedDB; loadShared(name), a module of the game's server's /shared/ (photos.mjs).
 export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = () => null, loadShared,
   loadBackup = () => import("./backup.mjs"), reload = () => doc.location.reload(), download = file => downloadFile(doc, file),
+  confirm = message => doc.defaultView.confirm(message),
   now = () => Math.floor(Date.now() / 1000), random = () => Math.floor(Math.random() * 32768)}) {
   const section = doc.getElementById("babyz-storage");
   if (!section) return;
@@ -143,7 +144,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   } catch {
     // Without session storage the reload after a restore says nothing.
   }
-  let baby = null, kept = false, said = storage ? "" : UNAVAILABLE;
+  let original = null, baby = null, kept = false, said = storage ? "" : UNAVAILABLE;
   let hasCare = false, illness = null;
   function saveBaby(changes, savedTime = now()) {
     const save = hasCare || changes ? editCareFields(baby.save, {...changes, savedTime}) : baby.save;
@@ -170,7 +171,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const keptLine = () => readBabySaveParts(baby.save).name + " is kept in this browser, in the " + room + ".";
   if (block) {
     const supplied = JSON.parse(block.textContent);
-    baby = {id: supplied.id, save: decodeBabySave(supplied.save)};
+    original = decodeBabySave(supplied.save);
+    baby = {id: supplied.id, save: original};
     if (storage) {
       let found;
       try {
@@ -344,12 +346,29 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     chooser.value = "";
     if (!file) return;
     busy(true);
-    show("Checking the backup…");
+    show("Checking the file…");
     try {
-      const {restoreBabyzBackup} = await loadBackup();
-      const result = await restoreBabyzBackup({file, storage, photos});
+      let result;
+      if (/\.baby$/i.test(file.name)) {
+        if (!baby) throw new Error("Open the page prepared with this baby to restore a .baby file.");
+        if (file.size !== original.length) throw new Error("The file size does not match this page's baby.");
+        const copy = new Uint8Array(await file.arrayBuffer());
+        checkBabyCopy(original, copy);
+        const name = readBabySaveParts(copy).name;
+        if (!confirm("Replace the saved care progress for " + name + " with this copy? " +
+          "The room, clothes, diaper, photos and books will stay as they are.")) {
+          show("Restore cancelled.");
+          busy(false);
+          return;
+        }
+        keepBaby(storage, baby.id, {room, save: copy});
+        result = "Restored care progress for " + name + ".";
+      } else {
+        const {restoreBabyzBackup} = await loadBackup();
+        result = restored(await restoreBabyzBackup({file, storage, photos}));
+      }
       try {
-        getSession().setItem(NOTICE, restored(result));
+        getSession().setItem(NOTICE, result);
       } catch {
         // The restored page still shows what it keeps.
       }
