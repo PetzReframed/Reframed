@@ -99,6 +99,8 @@ Press the Attic window, the Family Room window or the right window in the Playro
 
 To start with [saved toys](rooms.md#saved-room-records), give `room_browser` the matching room file. For example, use `--room Playroom --toy-placements "<Babyz installation>/Resource/Keys/Host Playroom's AlpoInfo.lkv"`. Each saved copy has its own place. The closets still give you fresh toys.
 
+Let go of the baby over the [Family Room couch](rooms.md#the-family-room-couch). There are three places to sit. Try brushing the baby with a Rag or Towel from the Clothes Closet on the house page. When the baby wants out, lift it off the couch.
+
 In the Back Yard, let go of the baby over the top of the [dinosaur slide](rooms.md#the-dinosaur-slide). The baby settles onto the seat, picks up speed and lands sitting up or on its back. You can lift the baby again during the ride.
 
 A [bunny](toys.md#the-bunny) sometimes hops into the Back Yard and stops to watch the baby. It runs off if the baby, the pointer or a Watering Can in your hand gets too close. A visit can take several minutes to start.

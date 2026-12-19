@@ -440,6 +440,51 @@ class InstalledRoomTests(unittest.TestCase):
                 self.assertEqual(exports[name], routine)
                 self.assertEqual(exe.get_data(read - base, len(expected) // 2).hex(), expected)
 
+    def test_the_family_room_couch_state_and_its_reactions(self):
+        exe = pefile.PE(str(GAME / "Babyz.exe"), fast_load=True)
+        base = exe.OPTIONAL_HEADER.ImageBase
+        # Goal 31 selects plan 34, calls SitOnCouch0 through slot 0x820 and enters state 42.
+        # BabyStateHeld deletes goal 31 when the player lifts the baby.
+        for address, expected in (
+                (0x54cd63, "c7424422000000"), (0x575e31, "ff9220080000"), (0x52d0b8, "6a2a"),
+                (0x53a1a0, "8378041f743a"),
+                # Start 577 with a 60 to 120 second wait, turn at rate 400 and check for tickling.
+                (0x5c789f, "c7822054000041020000"), (0x5c78d8, "6a786a3c"), (0x5c7994, "6890010000"),
+                (0x5c79ba, "ff9014070000"), (0x5c79d3, "81ba20540000410200007512"),
+                # More than wait * 14 updates or fewer than 30 seconds since the last cry. A tickle gets 635.
+                # Start crying with 628 at 75 percent, go back to 577 at 20 percent, switching auto-talk off and on.
+                (0x5c7a3b, "6bc90e8b55c8398a647500007f29"), (0x5c7a6d, "83f81e7d0a"),
+                (0x5c7a8c, "c782205400007b020000"), (0x5c7b19, "83fa4b"),
+                (0x5c7b2b, "c78120540000740200006a00"), (0x5c7b7e, "83fa14"),
+                (0x5c7b90, "c78120540000410200006a01"), (0x5c7910, "ff9224050000"),
+                # Read the ledge's sit point, map universal ball 17 and reposition the draw rectangle.
+                (0x5c7ee0, "8b420c8b4a10"), (0x5c7eec, "6a11"), (0x5c7ef6, "ff9054010000"),
+                (0x5c7f0c, "ff906c010000"), (0x5c7fa1, "ff523c")):
+            self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+
+    def test_the_couch_prepares_all_scripts_and_shares_the_house_bath_groups(self):
+        module = PeFile(GAME / "Resource/BabyzRez.dll")
+        executable = (GAME / "Babyz.exe").read_bytes()
+        for house in (False, True):
+            with self.subTest(house=house):
+                entry = entry_animation(module, executable, 0, 0, pose_variant=0, include_held=True,
+                                        include_crib=house, include_table=house, include_reach=True, include_couch=True)
+                candidate = entry["candidates"][0]
+                scripts = candidate["scripts"]["actions"]
+                for action, count in ((577, 6), (578, 4), (628, 5), (630, 2), (635, 3)):
+                    self.assertEqual(len(scripts[str(action)]), count)
+                self.assertEqual(set(candidate["couchActions"]), {"294", "535"})
+                for action, count in (("294", 4), ("535", 2)):
+                    groups = candidate["couchActions"][action]
+                    self.assertEqual(len(groups), count)
+                    if house:
+                        self.assertEqual(groups, candidate["bathActions"][action])
+                    for prefix in groups:
+                        self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1)
+                self.assertLessEqual({"112", "113"}, candidate["vocalActions"].keys())
+                self.assertEqual(candidate["heldIds"].count("bath-3-25-0"), 1)
+                self.assertEqual(candidate["heldIds"].count("bath-25-3-0"), 1)
+
     def test_the_back_yard_slide_goal_plan_and_movement(self):
         exe = pefile.PE(str(GAME / "Babyz.exe"), fast_load=True)
         base = exe.OPTIONAL_HEADER.ImageBase

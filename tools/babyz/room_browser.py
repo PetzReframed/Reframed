@@ -278,10 +278,12 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
               if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)
               and layer["name"] not in doors and layer["name"] != FIRE and layer is not window]
     if pose_view is None:
+        reach = bool(carried or models or room in ("Back Yard", "Family Room"))
         pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                    saved_appearance=saved_appearance, reach=bool(carried or models or room == "Back Yard"),
+                                    saved_appearance=saved_appearance, reach=reach,
                                     table=room == "Clothes Closet", live=True, crawl=bool(blocks),
-                                    blocks=bool(blocks), slide=room == "Back Yard", worn=worn)
+                                    blocks=bool(blocks), slide=room == "Back Yard", couch=room == "Family Room",
+                                    worn=worn)
     # The Clothes Closet's changing table takes the baby when the pose view holds its frames
     # (babyz/clothing.md#the-changing-table-on-the-pages), and so does its tub, whose sounds the bath plays. The tub's
     # front, which shows the slosh, then leaves the room's image for a layer above it, which the page draws again over
@@ -378,6 +380,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += YARD_BUTTERFLY_INSTRUCTIONS if room == "Back Yard" else BUTTERFLY_INSTRUCTIONS
     if bunny_layer:
         instructions += BUNNY_INSTRUCTIONS
+    couch = room == "Family Room" and 'id="couch-actions"' in pose_view
+    if couch:
+        instructions += " Let go of the baby over the couch to sit it down. Lift it again when it wants out."
     slide = room == "Back Yard" and holds_frames(pose_view, "slide-down-")
     if slide:
         instructions += " Let go of the baby over the top of the dinosaur slide for a ride."
@@ -395,6 +400,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # A room with seeds names the ground they sprout on.
     ground = (f' data-seed-ground="{";".join(",".join(map(str, rect)) for rect in SEED_GROUND[room])}"'
               if seeds and room in SEED_GROUND else "")
+    # Family Room RealInitArea appends three overlapping ledges. The first match takes the baby.
+    if couch:
+        ground += ' data-couch="100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36"'
     # Back Yard RealInitArea's tall ledge, with its sit point and turn (babyz/rooms.md).
     if slide:
         ground += ' data-slide="150,100,325,225,250,220,-26"'

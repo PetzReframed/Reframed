@@ -186,12 +186,13 @@ const TUB_RECT = "381,545,619,655", DRIP = 3;
 // out of the tub blow.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
-                  bubbles, brain6, slide = false} = {}) {
+                  bubbles, brain6, slide = false, couch = false} = {}) {
   const handlers = {}, listeners = {}, children = [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
     dataset: closet ? {...table && {changingTable: TABLE}, ...bath && {bathtub: TUB, bathtubSlosh: SLOSH},
                        ...tub && {bathtubRect: TUB_RECT, bathtubDrip: String(DRIP)}, room: "Clothes Closet"}
+      : couch ? {room: "Family Room", couch: "100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36"}
       : slide ? {room: "Back Yard", slide: "150,100,325,225,250,220,-26"} : {cribLedges: LEDGES}, children,
     addEventListener: (type, handler) => { handlers[type] = handler; },
     querySelectorAll: () => [], setPointerCapture() {},
@@ -233,9 +234,18 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   for (const id of ["entry-reference-0", "held-reference-0", "held-repickup-0", "held-still-0", "held-moving-0",
                     "planner-0"]) nodes[id] = frame({});
   const groups = {...GROUPS, ...(table ? TABLE_GROUPS : {}), ...(cry ? TABLE_CRY_GROUPS : {}),
-                  ...(bath ? BATH_GROUPS : {}), ...(scrub ? SCRUB_GROUPS : {})};
+                  ...(bath || couch ? BATH_GROUPS : {}), ...(scrub || couch ? SCRUB_GROUPS : {})};
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame({pickupSequence, ...(i ? {} : {states})});
+  }
+  if (couch) {
+    // The couch shares the bath's groups. Play one short script per action, with the first sit of 577
+    // behind the transition in planner-0 and the tickle's 64 behind the transition to state 13.
+    const actions = {577: [[["playAction2", 578, 1], ["playAction2", 2, 3]]], 578: [[["lookAtUser0"]]],
+                     628: [[["playAction2", 294, 1]]], 635: [[["playAction2", 64, 1]]]};
+    nodes["couch-actions"] = {dataset: {actions: JSON.stringify({294: BATH_ACTIONS[294], 535: BATH_ACTIONS[535]})}};
+    nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({actions, frames: {2: "crib-sit-", 64: "poop-64-"}})}};
+    nodes["planner-0"].dataset.states = "3,24";
   }
   if (slide) {
     for (const [prefix, count, states] of [["slide-3-60-", 9, "3,60"], ["slide-down-", 9, "60,60"],
@@ -285,7 +295,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   const clock = {
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) {
-      if (slide) clock.delay = delay;
+      if (slide || couch) clock.delay = delay;
       else assert.equal(delay, 30);
       timers.push(callback);
       return callback;
@@ -434,6 +444,69 @@ test("a baby let go above the crib glides to the ledge's sit point during action
   assert.deepEqual(baby.ticks(5), Array(5).fill("crib-sit-0"));
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.layers(), ["backdrop", "baby", "crib front", "toy"]);
+});
+
+function sitOnCouch(x, y, options = {}) {
+  const baby = nursery({couch: true, live: true, words: Array(4000).fill(244), ...options});
+  baby.press(500, 300);
+  baby.move(x, y);
+  baby.release(x, y);
+  return baby;
+}
+
+test("the Family Room couch takes the first overlapping ledge and keeps ball 70 on that seat", () => {
+  // Ball 70 is five pixels below the pointer. The first point lies on all three seats, the second on two.
+  for (const [x, y, seat, turn] of [[110, 180, [195, 275], -26], [90, 180, [105, 290], -32],
+                                    [90, 310, [50, 325], -36]]) {
+    const baby = sitOnCouch(x, y);
+    assert.equal(baby.clock.delay, 1000 / 14);
+    assert.equal(baby.ticks(25).at(-1), "landing-25");
+    assert.equal(baby.transform(), `translate(${seat[0]} ${seat[1] - 5})`);
+    assert.equal(baby.tick(), "planner-0");
+    assert.deepEqual(baby.kinds("resume"), ["sitOnCouch"]);
+    assert.deepEqual(baby.kinds("crib-sound"), []);
+    assert.equal(baby.turn(), String(turn));
+    baby.nodes["crib-sit-0"].dataset.landingBall = "2,7";
+    assert.equal(baby.tick(), "crib-sit-0");
+    assert.equal(baby.transform(), `translate(${seat[0] - 2} ${seat[1] - 7})`);
+    assert.equal(baby.binding.staysBehind(), false);
+  }
+});
+
+test("an overlapping brush interrupts the couch sit and a lift puts the baby back under the floor planner", () => {
+  const baby = sitOnCouch(200, 200);
+  baby.ticks(26);
+  // The baby's right edge is x 212. The brush touching the edge does nothing.
+  baby.hold("blue-brush", 212, 260);
+  assert.equal(baby.tick(), "crib-sit-0");
+  baby.hold("blue-brush", 211, 260);
+  assert.deepEqual(baby.ticks(4), ["crib-24-3-0", "follow-3-13-0", "poop-64-0", "poop-64-1"]);
+  baby.letGo();
+  assert.deepEqual(baby.ticks(2), ["follow-13-3-0", "planner-0"]);
+  baby.press(195, 270);
+  baby.words.fill(0);
+  baby.move(300, 590);
+  baby.release(300, 590);
+  assert.equal(baby.ticks(27).at(-1), "planner-0");
+  assert.deepEqual(baby.kinds("resume"), ["sitOnCouch", "babble"]);
+});
+
+test("the couch cry starts after the wait and a return within 30 seconds can start it again", () => {
+  // Word 244 draws a 60 second wait, then 61 percent starts action 628 and does not end it.
+  const baby = sitOnCouch(200, 200);
+  baby.ticks(25);
+  assert.equal(baby.tick(), "planner-0");
+  assert.deepEqual(new Set(baby.ticks(839)), new Set(["crib-sit-0"]));
+  const cry = ["crib-24-3-0", "bath-3-25-0", "bath-294-1-0"];
+  assert.deepEqual(baby.ticks(4), [...cry, "bath-294-1-0"]);
+  baby.words.fill(0);
+  assert.deepEqual(baby.ticks(2), ["bath-25-3-0", "planner-0"]);
+  baby.press(195, 270);
+  baby.words.fill(244);
+  baby.move(100, 200);
+  baby.release(100, 200);
+  assert.equal(baby.ticks(28).at(-1), "crib-sit-0");
+  assert.deepEqual(baby.ticks(3), cry);
 });
 
 function slideRide(word, height = 768, x = 150, y = 95) {

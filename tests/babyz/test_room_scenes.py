@@ -257,6 +257,23 @@ class RoomSceneTests(unittest.TestCase):
         self.assertTrue((site / "assets" / f"{backdrop[1]}.png").is_file())
         self.assertNotIn("data:image/png", hosted)
 
+    def test_the_family_room_offers_its_three_couch_seats_only_with_their_actions(self):
+        surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 2], "lowest": [0, 0]})
+        backdrop = ROOMS["Family Room"].backdrop
+        self.room("Family Room", FAMILY_ROOM, {
+            ("BMP", backdrop): bitmap(16, 8, [bytes(16)] * 8), ("SRF", backdrop): surface})
+        ledges = "100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36"
+        for ready in (False, True):
+            page = self.root / f"couch-{ready}.html"
+            pose = '<section id="pose">' + ('<g id="couch-actions"></g>' if ready else '') + '</section>'
+            with patch("tools.babyz.room_browser.entry_pose_view", return_value=pose) as prepare:
+                write_room_page(self.root, "Family Room", page)
+            self.assertTrue(prepare.call_args.kwargs["couch"])
+            self.assertTrue(prepare.call_args.kwargs["reach"])
+            html = page.read_text(encoding="utf-8")
+            self.assertEqual(f' data-couch="{ledges}"' in html, ready)
+            self.assertEqual("over the couch" in html, ready)
+
     def test_each_window_swaps_its_two_frames_at_the_open_rectangle_and_plays_its_own_sounds(self):
         surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 2], "lowest": [0, 0]})
         frames = FAMILY_ROOM["FAMILYROOM_WIND"]

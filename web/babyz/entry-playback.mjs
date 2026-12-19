@@ -548,9 +548,10 @@ export function drawGoal(todo, rand15) {
 const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, chaseSprite: 4, cry: 5, dropSprite: 6, eat: 7, highchair: 12,
                   idle: 14, inCrib: 15,
                   lookAroundAtToys: 17, pictureBook: 20, playBlocks: 21, playMusic: 22, playWithSprite: 23, poop: 24, reactToClothing: 25,
-                  reactToMusic: 27, sleep: 32, slideDownSlide: 33, suckleSprite: 34, throwSpriteAtSprite: 37};
+                  reactToMusic: 27, sitOnCouch: 31, sleep: 32, slideDownSlide: 33, suckleSprite: 34,
+                  throwSpriteAtSprite: 37};
 const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 20: 24, 21: 25, 22: 26,
-                 24: 28, 25: 30, 26: 29, 27: 7, 32: 35, 33: 36, 34: 37};
+                 24: 28, 25: 30, 26: 29, 27: 7, 31: 34, 32: 35, 33: 36, 34: 37};
 
 function emptyGoal() {
   // GoalToken::InternalInitialize (0x5aa24c) and the plan token's initialization (0x5a89a3, 0x5a9730). Babble keeps its
@@ -773,6 +774,11 @@ const PLANS = {
   // either, so the plan stays there while the baby is in the tub (babyz/clothing.md#the-bath-on-the-pages).
   1(goals, plan, page) {
     if (plan.step === 0) page.bathtub();
+  },
+  // BabyPlanSitOnCouch calls SitOnCouch0 to enter state 42 (VA 0x575e31, 0x52d0b8).
+  // Like the changing table, the couch stays in step 0 until the hand lifts the baby.
+  34(goals, plan, page) {
+    if (plan.step === 0) page.sitOnCouch();
   },
   // BabyPlanSlideDownSlide enters state 44 through SlideDownSlide1, then succeeds after the landing
   // (VA 0x576187, 0x576199, 0x52d1b9). As with sleep the page leaves out the reward.
@@ -1711,10 +1717,10 @@ export function createGoalManager(page) {
     },
     held() {
       // BabyStateHeld turns goal processing off (0x539ccb-0x539ce1). A baby lifted from a seat loses an active goal 12,
-      // the high chair's, or 1, the tub's. The ledges lose goal 15 for the crib, 3 for the changing table and
-      // 33 for the slide (0x53a071-0x53a0ac, 0x53a183-0x53a1f8). Those goals run only there.
+      // the high chair's, or 1, the tub's. The ledges lose goal 15 for the crib, 3 for the changing table,
+      // 31 for the couch and 33 for the slide (0x53a071-0x53a0ac, 0x53a183-0x53a1f8).
       manager.setProcessing(false);
-      if ([1, 3, 12, 15, 33].includes(slots[0].id)) deleteGoal(0);
+      if ([1, 3, 12, 15, 31, 33].includes(slots[0].id)) deleteGoal(0);
     },
     resumeAfterHeld(off) {
       // ResumeAfterHeld (0x53dfd9).
@@ -2324,9 +2330,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     unfeel(seat?.emotion);
     droppedAsleep = false;
     if (voice?.cry) askEyes("sad");
-    // The exits of the high chair's states, the crib's, sleep's and the tub's free the baby to talk (0x5c5753,
-    // 0x58afbe, 0x59eaf6, 0x5c817e, 0x564c6d, 0x5c9451-0x5c945b).
-    if (["seated", "suckle", "handfed", "crib", "sleep", "bath"].includes(seat?.state)) goals.free.talk = true;
+    // The exits of the high chair's states, the crib's, sleep's, the tub's and the couch's free the baby to talk
+    // (0x5c5753, 0x58afbe, 0x59eaf6, 0x5c817e, 0x564c6d, 0x5c9451-0x5c945b, 0x5c7910).
+    if (["seated", "suckle", "handfed", "crib", "sleep", "bath", "couch"].includes(seat?.state)) goals.free.talk = true;
     // Those of the bottle's state, the hand-feeding's, the crib's, sleep's and the drop onto a ledge turn its automatic
     // look on (0x58afce, 0x59eb06, 0x5c816e, 0x564c5d, 0x5c35bb).
     if (["suckle", "handfed", "crib", "sleep", "ledgedrop"].includes(seat?.state)) goals.free.look = 2;
@@ -2485,7 +2491,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       searchAndAdd(goalsHere(3));
     },
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
-    slideDownSlide: enterSlide, bathtub: enterBath, reach: reachFor, reachFails, random, locomoteToCursor,
+    sitOnCouch: enterCouch, slideDownSlide: enterSlide, bathtub: enterBath, reach: reachFor, reachFails, random,
+    locomoteToCursor,
     setWant, offeredBlock, baseMoved, playBlocks,
     canCrawl: () => baby.development[0] >= 1, comforting, cryFor: concept => voice && setCryingStage(0, concept),
     // AddEmotion and DeleteEmotionByID for the emotions of plans 7, 28, 29 and 30 (babyz/live-drawing.md#the-emotions).
@@ -2926,8 +2933,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const variants = {...scripts?.variants, ...chairScripts?.variants};
   const playable = {...variants, ...actions};
   const metascript = (action, variant) => ({program: {ops: actions[action][variant], pos: 0, loops: []}});
-  // The groups of the actions that the changing table and the tub play as their own.
-  const placeActions = () => seat.state === "table" ? tableActions : seat.state === "bath" ? bathActions : null;
+  // The groups of the actions that the changing table, the couch and the tub play as their own.
+  const placeActions = () => seat.state === "table" ? tableActions : seat.state === "couch" ? couchActions
+    : seat.state === "bath" ? bathActions : null;
   function expand(plays) {
     // The plays of a metascript go before the rest of the queue. Each pushes a new list whose neutral state is the
     // script state, the end state of the action shown last (PushStackList, 0x4d69c8), and its action behind the
@@ -4455,6 +4463,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // (Area_Nursery::RealInitArea, Nursery module RVA 0x1a29-0x1c58, and Area_ClothesCloset::RealInitArea, Clothes Closet
   // module RVA 0x26f4-0x2778). The changing table's actions come with the groups that play each of them.
   const tableActions = JSON.parse(doc.getElementById("table-actions")?.dataset.actions ?? "null");
+  const couchActions = JSON.parse(doc.getElementById("couch-actions")?.dataset.actions ?? "null");
   // The Clothes Closet's tub (babyz/clothing.md#the-bath-on-the-pages): the groups that play the bath's actions, and
   // the tub's sit point, which the scene names where the pose view holds them.
   const bathActions = JSON.parse(doc.getElementById("bath-actions")?.dataset.actions ?? "null");
@@ -4496,6 +4505,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   });
   const ledges = [...(doc.getElementById("crib-sit-0") ? ledgeList(scene.dataset?.cribLedges, 15) : []),
                   ...(tableActions ? ledgeList(scene.dataset?.changingTable, 3) : []),
+                  ...(couchActions ? ledgeList(scene.dataset?.couch, 31) : []),
                   ...(doc.getElementById("slide-down-0") ? ledgeList(scene.dataset?.slide, 33) : [])];
   const seatDelay = () => [31, 33].includes(seat.ledge?.goal) || seat.play?.music ? 1000 / 14 : 30;
   const now = () => Math.floor(clock.Date.now() / 1000);
@@ -4532,8 +4542,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [x, y] = translation();
     const ledge = ledgeAt([x + bx, y + by]);
     if (!ledge) return false;
-    // State 14 resets the queue without a transition, pushes the ledge's action, the crib's or slide's 20 or the table's
-    // 431, and glides ball 70 to the ledge's sit point in 25 updates, or 15 for action 431 (BabyStateDroppedOntoTableCouch
+    // State 14 resets the queue without a transition and pushes the ledge's action, 431 on the table and 20 elsewhere.
+    // It glides ball 70 to the ledge's sit point in 25 updates, or 15 for action 431 (BabyStateDroppedOntoTableCouch
     // ::Execute, VA 0x5c33c0-0x5c3557, the count at 0x5c351e-0x5c3545). It ties the baby to the crib only in the Nursery.
     // Each of its updates aims the baby at the ledge's turn and looks at the player before its pop (0x5c38cf-0x5c392b).
     // Its entry turns the automatic look to mode 1 (0x5c33ca).
@@ -4561,16 +4571,69 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (pop()) {
       // The update that finds the ledge's action finished adds the ledge's goal at priority 100 and resumes the
       // planner (VA 0x5c39c2-0x5c3a1f, 0x5c3b01). Goal 15 puts the baby in the crib (0x54706a, 0x56e62d),
-      // goal 3 on the changing table (0x54375e, 0x5696c9) and goal 33 on the slide (0x54d7ba, 0x57612e).
+      // goal 3 on the changing table (0x54375e, 0x5696c9), 31 on the couch (0x54cd1c, 0x575dd0) and 33 on the
+      // slide (0x54d7ba, 0x57612e).
       goals.addGoal({id: seat.ledge.goal, priority: 100});
       goals.resumeAfterHeld(true);
       if (table) onTable();
+      else if (seat.ledge.goal === 31) onCouch();
       else if (seat.ledge.goal === 33) slideDown();
       else inCrib();
       return;
     }
     // The page takes the step after the pop, as for the high chair, so that the shown frame's ball 70 is on the glide.
     glide();
+  }
+  function pushCouch() {
+    const action = seat.action;
+    seat.queue.push(metascript(action, (random() >> 2) % actions[action].length));
+  }
+  function enterCouch() {
+    // BabyStateSitOnCouch starts by looking around, then draws a wait of 60 to 120 seconds (VA 0x5c789c-0x5c78f0).
+    resetStack();
+    goals.free.look = 2;
+    Object.assign(seat, {state: "couch", action: 577, count: 0, wantsOut: false});
+    pushCouch();
+    seat.wait = rand2(60, 120, random);
+  }
+  function onCouch() {
+    // State 42 aims the body at the ledge and checks for a tickle before each pop. A tickle during 577 keeps the
+    // rest of the action on screen and discards the ones after it (0x5c793c-0x5c79fd).
+    seat.count++;
+    aimTurn(seat.ledge.turn);
+    const tickled = scrubbed(635);
+    if (tickled && seat.action === 577) resetStack();
+    if (pop()) {
+      // Test the wait only at the end of the script. Field 0x51b0 holds the last crying frame across lifts, so
+      // putting the baby back within 30 seconds can bring the crying back at once (0x5c7a1f-0x5c7b54).
+      if (!seat.wantsOut) {
+        seat.wantsOut = seat.count > seat.wait * 14 ||
+          (baby.lastCouchCry > 0 && baby.ticks - baby.lastCouchCry < 30 * 14);
+        if (tickled) {
+          seat.action = 635;
+          look("user");
+        } else if (seat.action === 635) seat.action = 577;
+      }
+      if (seat.wantsOut) {
+        if (seat.action === 628) {
+          if (percentChance(20)) {
+            seat.action = 577;
+            goals.free.talk = true;
+          }
+        } else if (percentChance(75)) {
+          seat.action = 628;
+          goals.free.talk = false;
+          baby.lastCouchCry = baby.ticks;
+        }
+      }
+      feelInPlace(seat.action === 628);
+      pushCouch();
+      pop();
+    }
+    // After each pop put universal ball 17, ball 70, on the chosen ledge's sit point (0x5c7ecb-0x5c7fa1).
+    const [px, py] = seat.ledge.point;
+    const [bx, by] = pairOf(shownId(), "landingBall");
+    roomPose.setAttribute("transform", `translate(${px - bx} ${py - by})`);
   }
   function enterSlide() {
     // BabyStateSlideDownSlide enters from the end of action 20, through transition 605 into 610 (VA 0x564e3a).
@@ -7496,6 +7559,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else if (seat.state === "handfed") handFed();
     else if (seat.state === "suckle") suckle();
     else if (seat.state === "ledgedrop") ledgeDrop();
+    else if (seat.state === "couch") onCouch();
     else if (seat.state === "slide") slideDown();
     else if (seat.state === "crib") inCrib();
     else if (seat.state === "table") onTable();

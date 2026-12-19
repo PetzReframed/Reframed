@@ -380,6 +380,13 @@ BATH_GROUPS = (
 )
 
 
+# BabyStateSitOnCouch uses the sitting and looking scripts 577 and 578, 635 for a tickle, 628 and 630 to cry.
+# Their actions 46, 64 and 390 already play on the floor. The bath also uses 294 and 535 and the transitions
+# between states 3 and 25, so the house can use its groups (babyz/rooms.md#the-family-room-couch).
+COUCH_METASCRIPTS = (577, 578, 628, 630, 635, 66)
+COUCH_GROUPS = tuple(row for row in BATH_GROUPS if row[1] in (294, 535) or row[0] in ("bath-3-25-", "bath-25-3-"))
+
+
 # The spoon's bite in a high chair: PossiblyChompDownOnFood pushes action 443, then 464 (VA 0x5a003d-0x5a0062). 443
 # plays from the seated state 42 back to it. 464 is a metascript of action 433, which the page already has.
 SPOON_GROUPS = (("spoon-bite-", 443, 42, 42),)
@@ -1109,7 +1116,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     include_crib: bool = False, include_reach: bool = False, include_table: bool = False,
                     include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False,
                     include_grab: bool = False, include_books: bool = False, include_tray: bool = False,
-                    include_blocks: bool = False, include_slide: bool = False) -> dict:
+                    include_blocks: bool = False, include_slide: bool = False, include_couch: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1523,6 +1530,21 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     sitting.update(block_frames)
                                     scripts.update(block_scripts)
                                     idle = idle + blocks
+                                if (include_couch and "64" in sitting and {"46", "390"} <= variants.keys()
+                                        and "vocalActions" in candidate):
+                                    couch_scripts = metascripts(sources, COUCH_METASCRIPTS)
+                                    couch_voice = vocal_actions(sources, (113,))
+                                    if "bathActions" in candidate:
+                                        couch = []
+                                        couch_actions = {key: candidate["bathActions"][key] for key in ("294", "535")}
+                                    else:
+                                        couch, couch_actions = table_groups(sources, master, {}, COUCH_GROUPS,
+                                                                            cues=BATH_CUES)
+                                    if couch_actions and couch_scripts and couch_voice:
+                                        candidate["couchActions"] = couch_actions
+                                        scripts.update(couch_scripts)
+                                        candidate["vocalActions"].update(couch_voice)
+                                        idle += couch
                                 if include_slide:
                                     played = {row[0] for row in idle} | candidate.get("cribGroups", {}).keys()
                                     rows = [row for row in (*WALK_GROUPS, *CRIB_GROUPS)

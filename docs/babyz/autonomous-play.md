@@ -181,7 +181,7 @@ These deviations follow from what the page plays:
 - The plans stop where the page's states stop. State 26 and the high chair's state on the page do not report how their step ended, so the later steps of the crib and the high chair are not played. States 31 and 28 report it only on the floor, where the pose view holds the reach.
 - Without the idle goal's metascripts in the pose view its action 10 plays nothing, so on the floor the next update ends the plan and the goal manager draws again.
 - `CleanUpAfterPreviousGoal` (baby slot `+0x3e0`), `FilterGoal` (baby slot `+0x3e4`, `0x5606ba`, which turns other goals of priority 75 to 60), the goal history, `PrintOutGoals` and the rewards are left out. The free-to-look and free-to-talk flags are kept only for [the baby's voice](#the-babys-voice), and the mood flag is left out. So are the container test of `DeleteAllGoalsBeyondIndex` (`IsSpriteInContainer1`, baby slot `+0x460`), because the page's baby is never in a container, and the `UpdateGoals` branch that reads baby fields `0x3aac` and `0x4588`.
-- A pickup clears an active goal 1, 3, 12, 15 or 33 without reading fields `0x5444` and `0x5454`. Each runs only in its own place, the tub, changing table, high chair, crib or [Back Yard slide](rooms.md#the-dinosaur-slide).
+- A pickup clears an active goal 1, 3, 12, 15, 31 or 33 without reading fields `0x5444` and `0x5454`. Each runs only in its own place, the tub, changing table, high chair, crib, [Family Room couch](rooms.md#the-family-room-couch) or [Back Yard slide](rooms.md#the-dinosaur-slide).
 - Goal 23, which an offered toy of size 100 starts, is not added, and goal 26's success, which adds a play goal at priority 98, is not played. A fresh baby fumbles every reach.
 
 [`goal-manager.test.mjs`](../../tests/babyz/goal-manager.test.mjs) checks the slots, `AddGoal`, the asleep rule, a displaced goal's return, the plans of the page's goals, the reach's seconds and fumble and the floor sleep's end against a recording page. [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs) checks the draw an update after a lift from the crib. With `BABYZ_GAME_DIR` set, `python -m unittest tests.babyz.test_installed_goal_manager` decodes the manager's routines, the goals' marks and plans and the page's hand-offs in the installed executable ([`test_installed_goal_manager.py`](../../tests/babyz/test_installed_goal_manager.py)). The tests of [the crib](../../tests/babyz/test_installed_crib.py) and [the toys](../../tests/babyz/test_installed_toys.py) pin the crib's drop and `MaybeAddPauseGoal`. `python -m tests.babyz.check_browser_authored_nursery --goals-only` lands a baby twice in Chromium on an authored room and checks the goals drawn and the frames that follow, Babble's action 2 played again among them. The full run includes this case.
@@ -864,7 +864,7 @@ The crawl turns the baby, and the prepared pictures exist at turn 0 only, so the
 
 These deviations remain:
 
-- The page reads the first frame of an action for the alignment only on the floor ([the script queue](#the-script-queue)). In the crib, in the high chair, on the changing table, on the slide and in a floor sleep it shows that frame, so an action there lasts one update longer than in the original.
+- The page reads the first frame of an action for the alignment only on the floor ([the script queue](#the-script-queue)). In the crib, in the high chair, on the changing table, on the couch, on the slide and in a floor sleep it shows that frame, so an action there lasts one update longer than in the original.
 - The page aligns each action on the floor by the glue ball, as the original does, and adds the difference of the headings to the turn when it is more than 6 either way. Only the steps of the crawl's path were compared with the frames read: at the idle goal's other steps the chest lies at the same point in both frames. The headings at the steps of the other groups, the reach's, the follow-up's, the poop's and the cry's, were not listed, so a turn that the alignment gives the baby there was not checked.
 - The nudge of the toys at the paws and the stop at the Block Bucket keep deviations of their own ([toys in the way](#toys-in-the-way)).
 - The baby's place is not kept across a reload. The entry samples it again, as before.
@@ -943,7 +943,8 @@ The baby turns while the hand holds it, and turns back where it is put. The stat
 | Held | −64 for a baby at a turn of 0 or below, and else 64 | Kept | `0x53a42b–0x53a47b`, `0x53b3fd–0x53b421` |
 | Dropped, from the update after a fall | `rand2(−10, 10)`, or the turn it has for a baby let go asleep | 400 | `0x53be5f`, `0x53c888–0x53c891`, `0x53ca14–0x53ca54` |
 | Into the first high chair | 30 | 400 | `0x5c406a–0x5c40aa` |
-| Onto the crib, changing table or slide | The turn of the ledge | 400 | `0x5c38cf–0x5c392b` |
+| Onto the crib, changing table, couch or slide | The turn of the ledge | 400 | `0x5c38cf–0x5c392b` |
+| Sitting on the couch | The turn of the ledge | 400 | `0x5c7951–0x5c79ab` |
 | In the crib | The ledge's turn awake, and asleep a turn it drew | 400 | `0x5c850d–0x5c854d` |
 | On the changing table | 60 | 400 | `0x5c4cbb–0x5c4dda` |
 
@@ -951,7 +952,7 @@ The baby turns while the hand holds it, and turns back where it is put. The stat
 
 **The landing.** The entry of the dropped state sets a drift of 0 as well (`0x53be1e`) and draws the turn it will aim at. While the baby falls it keeps the turn of the hand. The update that ends the fall pushes action 20 (`0x53c9ca–0x53ca07`), and each later one aims at the drawn turn and looks at the player, at 4 units an update at most. A baby let go near the floor aims from its first landing frame on.
 
-**The ledges.** The three ledges of the crib have the turns 2, −7 and 7. The changing table uses 60 and the dinosaur slide uses −26 ([ledges and adjacency regions](rooms.md#ledges-and-adjacency-regions)). In the crib the baby takes another turn as it lies down and the ledge's again as it wakes ([the turn in the crib](sleep.md#in-the-crib)).
+**The ledges.** The three ledges of the crib have the turns 2, −7 and 7. The changing table uses 60, the couch −26, −32 or −36 and the dinosaur slide −26 ([ledges and adjacency regions](rooms.md#ledges-and-adjacency-regions)). In the crib the baby takes another turn as it lies down and the ledge's again as it wakes ([the turn in the crib](sleep.md#in-the-crib)).
 
 **On the pages.** [Entry playback](../../web/babyz/entry-playback.mjs) aims the turn in each of these states (`aimTurn`, `showHeld`) and steps it with each frame that it shows, in `showFrame`. An action's first frame in the hand keeps the turn of the frame before it, as `actionDone0` has switched the aim off there. The move of the model's origin that a new turn brings goes into the baby's place, and in the hand the baby stays at the cursor. The preparers write each ledge's turn into the scene's `data-crib-ledges` and `data-changing-table`. A page whose frames are prepared keeps its baby at turn 0, and so does the lift where the page holds a prepared frame.
 

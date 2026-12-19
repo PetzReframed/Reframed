@@ -199,6 +199,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     saved_appearance: bytes | None = None, chair: bool = False, crib: bool = False,
                     reach: bool = False, table: bool = False, live: bool = False, crawl: bool = False,
                     music: bool = False, books: bool = False, blocks: bool = False, slide: bool = False,
+                    couch: bool = False,
                     worn: Sequence[str] = (WHITE_DIAPER,),
                     adoption: AdoptionCode | None = None) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
@@ -235,7 +236,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
                             include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live),
                             include_grab=grab, include_blocks=blocks and grab, include_slide=slide,
-                            include_tray=chair and drawn_live,
+                            include_tray=chair and drawn_live, include_couch=couch,
                             # As the crawl, the tickle joins a pose view asked to draw live only where it draws the
                             # baby live: as prepared shapes its frames would add about fourteen times as much to the
                             # page (babyz/live-drawing.md#the-size-of-the-pages).
@@ -635,6 +636,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     if candidate.get("tableActions"):
         reference_frames.append(f"<g id=\"table-actions\" data-actions='"
                                 f"{json.dumps(candidate['tableActions'], separators=(',', ':'))}'></g>")
+    # The couch shares actions 294 and 535 with the bath (babyz/rooms.md#the-family-room-couch).
+    if candidate.get("couchActions"):
+        reference_frames.append(f"<g id=\"couch-actions\" data-actions='"
+                                f"{json.dumps(candidate['couchActions'], separators=(',', ':'))}'></g>")
     # And of the tub's (babyz/clothing.md#the-bath-on-the-pages).
     if candidate.get("bathActions"):
         reference_frames.append(f"<g id=\"bath-actions\" data-actions='"
