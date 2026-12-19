@@ -309,7 +309,7 @@ test("a vocal action's frames reach the baby's place in updates that show no new
   assert.deepEqual(baby.words, []);
 });
 
-test("a baby lifted out of the high chair asks for the rest mouth again", () => {
+test("a lift shuts an open mouth but a baby with a bite keeps chewing until the swallow", () => {
   // The spoon 50 below the mouth opens it, and no bite follows.
   const open = seatedBaby({words: [0]});
   open.hold([150, 135], "banana-food-jar");
@@ -320,7 +320,7 @@ test("a baby lifted out of the high chair asks for the rest mouth again", () => 
   assert.equal(open.room.href, "#chair-lift-0");
   assert.equal(open.state.face.mouth.requested, 50);
   assert.deepEqual(open.words, []);
-  // A baby lifted while it chews loses its chews on the page, and with them the swallow that asks for the rest mouth.
+  // Lift the baby at the second frame of a chew. Its first pickup frame keeps that pose and the bite's mouth.
   const chewing = seatedBaby({words: [0, 0, 0, 4, 0]});
   chewing.hold([150, 85], "banana-food-jar");
   for (let update = 5; update <= 8; update++) chewing.tick();
@@ -329,8 +329,15 @@ test("a baby lifted out of the high chair asks for the rest mouth again", () => 
   chewing.hold(null);
   chewing.press(150, 95);
   assert.equal(chewing.room.href, "#chair-lift-0");
-  // The chew's frame leaves the place with the seat.
-  assert.equal(chewing.room.dataset.layers, REST);
+  assert.equal(chewing.room.dataset.layers, "700:701 " + REST);
+  assert.equal(chewing.state.face.mouth.requested, 57);
+  chewing.words.push(0, 0, 0);
+  for (let i = 0; i < 4; i++) chewing.tick();
+  assert.deepEqual(chewing.of("meal"), []);
+  assert.equal(chewing.state.face.mouth.requested, 57);
+  chewing.tick();
+  assert.deepEqual(chewing.of("meal"), [{flavor: 13}]);
+  assert.match(chewing.room.dataset.layers, /^710:711 /);
   assert.equal(chewing.state.face.mouth.requested, 50);
   assert.deepEqual(chewing.words, []);
 });

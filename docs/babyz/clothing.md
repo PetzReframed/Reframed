@@ -273,7 +273,7 @@ The page leaves out:
 - The looks at toys that float in the tub, which the pages do not have. The chance of a look of a baby that is not scrubbed is therefore always 50 percent.
 - The answer for an empty hand that pets a ball of the baby in the tub. On the pages a press with an empty hand lifts the baby out. The cursor's own animations are left out too.
 - The draws of a suit's bubble that nothing on the pages reads: the eight that `InitBubble` makes for the bubble's adjectives after its size class (VA `0x65a0ba–0x65a226`) and the two of its speed. The page draws the bubble's life, its size class and its two offsets. A bubble of the tub makes all of them.
-- What the pages leave out for the bubbles of [the Bubble Machine](toys.md#the-bubble-machine). The baby's collisions use a bubble at its paws, where a suit's bubble pops at one use in ten ([bubbles and the baby](autonomous-play.md#bubbles-and-the-baby)), but the pages' collisions do not reach bubbles.
+- What the pages leave out for the bubbles of [the Bubble Machine](toys.md#the-bubble-machine). The baby's [collision search](autonomous-play.md#bubbles-and-the-baby) excludes bubbles in both games.
 - The pickup sound that each garment plays as it flies out of the tub.
 - The arrival in another room of the house page, where the baby keeps the suit's garments and status 2. The suit blows no more bubbles once the baby leaves the Clothes Closet, where the original sends it away as the baby arrives in the next room, and the next load takes the garments off.
 - The last cry before the drop. The page counts it from the drop into the tub, as on the changing table.

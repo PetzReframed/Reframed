@@ -1366,6 +1366,26 @@ test("the search of event 20 about the Medicine Dropper in the hand answers goal
   assert.deepEqual(found(searchEventGoals(20, dropper, inside, shell, true, false, () => false)), []);
 });
 
+test("the Milk Bottle can comfort a crying baby through hunger or a cry for milk", () => {
+  const bottle = {dataset: {suckle: "", nippleBall: "0,-24"}};
+  function search(fullness, cryConcept, draws, ok = () => true) {
+    const percent = () => { assert.ok(draws.length); return draws.shift(); };
+    const result = searchEventGoals(20, bottle, [200, 200, 300, 300], [0, 0, 1024, 768], true, false, null, ok,
+                                    {fullness, cryConcept, percent});
+    assert.deepEqual(draws, []);
+    return result.map(goal => goal.name);
+  }
+  const both = ["playWithSprite", "suckleSprite"];
+  // Below ten the edible bottle passes after its draw at zero percent, even when goal 21 fails its first test.
+  assert.deepEqual(search(9, -1, [99, 99, 99], () => false), both);
+  // At ten, goal 23 misses and goal 34 passes its own ten percent chance.
+  assert.deepEqual(search(10, -1, [0, 10, 0, 10, 0, 10, 0, 9]), ["suckleSprite"]);
+  // A cry for the bottle passes even when every comfort draw misses.
+  assert.deepEqual(search(29, 108, Array(8).fill(99)), both);
+  assert.deepEqual(search(30, 108, Array(4).fill(99)), both);
+  assert.deepEqual(search(30, 33, Array(4).fill(0)), []);
+});
+
 test("the search of an event answers a plush, the Back Yard's DistantDog and a bubble filter by filter", () => {
   // A plush, toy type 23 or 13 and adjective 0 of 6, is asked of by goals 4, 20, 21, 23 and 27 and answered by goal
   // 23 at priority 25 with weight 52 for its toy. The DistantDog, adjective 0 of 5, a fixture's, is refused by goals 4,
@@ -1396,10 +1416,10 @@ test("the search of an event answers a plush, the Back Yard's DistantDog and a b
     assert.deepEqual(search(13, {type, kind: 6, toy}), [["playWithSprite", 52, 25, toy]]);
     assert.deepEqual(asked, Array(5).fill("ok"));
   }
-  // The poop and the cry answer the DistantDog's event as any other, and goal 23 refuses a crying baby before
-  // AmIOKToDoStuff.
-  for (const [baby, goals, asks] of [[{}, [], ["ok"]], [{poop: true}, [["poop", 500, undefined, undefined]], ["ok"]],
-                                     [{crying: true}, [["cry", 500, undefined, undefined]], ["cry"]]]) {
+  // For the DistantDog, goals 7, 23 and 34 draw comfort at zero percent. Goal 21 rules out a fixture first.
+  const dogCases = [[{}, [], ["ok"]], [{poop: true}, [["poop", 500, undefined, undefined]], ["ok"]],
+                    [{crying: true}, [["cry", 500, undefined, undefined]], ["cry", "percent", "percent", "percent"]]];
+  for (const [baby, goals, asks] of dogCases) {
     assert.deepEqual(search(13, dog, baby), goals, JSON.stringify(baby));
     assert.deepEqual(asked, asks);
   }
@@ -1414,9 +1434,31 @@ test("the search of an event answers a plush, the Back Yard's DistantDog and a b
     assert.deepEqual(asked, [...Array(5).fill("ok"), "percent"]);
   }
   assert.deepEqual(search(5, bubble, {energy: 25}), [chase]);
-  // A crying baby: the cry answers after the chase, and goal 23 and goal 35 refuse it before their draws.
+  // The bubble passes every comfort check. Goal 23 still refuses it after AmIOKToDoStuff, and goal 35 draws nothing.
   assert.deepEqual(search(19, bubble, {crying: true}), [chase, ["cry", 500, undefined, undefined]]);
-  assert.deepEqual(asked, ["ok", "cry", "ok", "ok", "ok"]);
+  assert.deepEqual(asked, ["ok", "cry", "percent", "ok", "ok", "percent", "percent", "ok", "ok", "percent"]);
+});
+
+test("a crying baby can play with a plush that comforts it on goal 23's own draw", () => {
+  const shell = [0, 0, 1024, 768], inside = [200, 200, 300, 300], toy = {};
+  const play = [{name: "playWithSprite", weight: 52, priority: 25, sprite: toy}];
+  function search(type, fullness, draws, ok = () => true) {
+    const sprite = {kind: 6, type, toy};
+    const result = searchEventGoals(13, sprite, inside, shell, true, false, null, ok,
+                                    {fullness, percent: () => { assert.ok(draws.length); return draws.shift(); }});
+    assert.deepEqual(draws, []);
+    return result;
+  }
+  for (const type of [23, 13]) {
+    // In registry order, goals 7, 21, 23 and 34 draw independently. Only goal 23 can act on a plush.
+    assert.deepEqual(search(type, 30, [50, 50, 49, 50]), play);
+    assert.deepEqual(search(type, 30, [49, 49, 50, 49]), []);
+    // Below 30 each gets a second chance, including a goal that passed the first one.
+    assert.deepEqual(search(type, 29, [0, 0, 0, 0, 50, 9, 0, 0]), play);
+    assert.deepEqual(search(type, 29, [0, 0, 0, 0, 50, 10, 0, 0]), []);
+    // Failed tests stop goal 21 before its comfort draw and goal 23 after it.
+    assert.deepEqual(search(type, 30, [0, 0, 0], () => false), []);
+  }
 });
 
 // The page of the suckle (babyz/illness.md#the-medicine-on-the-pages): the Medicine Dropper in the hand as the goal's

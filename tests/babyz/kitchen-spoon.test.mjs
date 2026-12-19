@@ -938,12 +938,12 @@ function seatedBaby({words = [], fullness, speech = false, shared = false, scrip
   }});
   const timers = [];
   const clock = {
-    matchMedia: () => ({matches: false}),
+    matchMedia: () => ({matches: baby.reduced}),
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
   };
-  const baby = {room, scene, spoon, cracker, timers, words, events: []};
+  const baby = {room, scene, spoon, cracker, nodes, timers, words, reduced: false, events: []};
   // The spoon module's part: the bite empties the spoon. The movable toy module's: an eaten treat leaves the hand.
   const onFeeding = (type, detail) => {
     baby.events.push([type, detail]);
@@ -965,6 +965,7 @@ function seatedBaby({words = [], fullness, speech = false, shared = false, scrip
   const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                         target: {closest: () => null}});
   baby.press = (x, y) => handlers.pointerdown(event(x, y));
+  baby.release = (x, y) => handlers.pointerup(event(x, y));
   baby.tick = () => {
     assert.equal(timers.length, 1);
     timers.shift()();
@@ -1741,6 +1742,51 @@ test("a cracker held at the seated baby's mouth is bitten from the hand, leaves 
   baby.words.push(...Array(16).fill(0));
   for (let update = 0; update < 8; update++) baby.tick();
   assert.deepEqual([baby.of("spoon-restore"), baby.of("spoon-bite"), baby.of("treat-eaten").length], [[], [], 1]);
+});
+
+test("a cracker bitten before a lift is swallowed once after landing, with or without the floor's action queue", () => {
+  for (const floor of [true, false]) {
+    const baby = seatedBaby({words: Array(80).fill(0)});
+    const {nodes} = baby;
+    // The house has the reach and keeps running its goals. A standalone Kitchen stops after its sitting action.
+    Object.assign(baby.room.ownerSVGElement.viewBox.baseVal, {width: 500, height: 360});
+    nodes["entry-reference-0"].dataset.states = "24,24";
+    nodes["landing-0"].dataset.states = "6,3";
+    nodes["planner-0"] = {dataset: {...nodes["landing-0"].dataset, states: "3,24"}};
+    if (floor) nodes["reach-0"] = {dataset: {states: "30,30"}};
+    baby.feed([150, 85]);
+    for (let i = 0; i < 3; i++) baby.tick();
+    assert.deepEqual(baby.of("treat-eaten"), [{toy: baby.cracker.id}]);
+    baby.press(150, 95);
+    assert.deepEqual(baby.of("meal"), []);
+    baby.release(300, 100);
+    assert.equal(baby.room.href, "#landing-0");
+    assert.equal(baby.tick(), "landing-1");
+    assert.deepEqual(baby.of("script-sound"), ["2420", "2400"]);
+    for (let i = 0; i < 12 && baby.timers.length; i++) baby.tick();
+    assert.deepEqual(baby.of("script-sound"), ["2420", "2400", "2400", "2400", "2440"]);
+    assert.deepEqual(baby.of("meal"), [{flavor: -1}]);
+    assert.equal(baby.timers.length, Number(floor));
+  }
+});
+
+test("a reduced-motion lift lets a spoonful finish, including the swallow's later sound", () => {
+  const baby = seatedBaby({words: Array(20).fill(0)});
+  baby.nodes["layered-swallow"].children[0].dataset.layerFrame = "1";
+  baby.hold([150, 85], "banana-food-jar");
+  for (let i = 0; i < 3; i++) baby.tick();
+  baby.hold(null);
+  baby.reduced = true;
+  baby.press(150, 95);
+  assert.deepEqual(baby.of("spoon-restore"), [{toy: baby.spoon.id}]);
+  for (let i = 0; i < 6; i++) assert.equal(baby.tick(), "chair-lift-0");
+  assert.deepEqual(baby.of("meal"), [{flavor: 13}]);
+  assert.deepEqual(baby.of("script-sound"), ["2430,2431", "2420", "2400", "2400", "2400"]);
+  baby.tick();
+  assert.equal(baby.of("script-sound").at(-1), "2440");
+  baby.tick();
+  assert.deepEqual(baby.of("meal"), [{flavor: 13}]);
+  assert.equal(baby.timers.length, 0);
 });
 
 test("a shut mouth requests a sound on entry and again after 28 eligible feeding updates", () => {

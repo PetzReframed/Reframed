@@ -3,8 +3,7 @@ supplied Babyz installation (babyz/autonomous-play.md#other-events).
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_event_search`. Each case decodes the
 instructions at the addresses that `searchEventGoals` in `web/babyz/entry-playback.mjs`, `web/babyz/bubbles.mjs` and the
-section cite in `Babyz.exe`, `Bubble Machine.toy` and `Flowers.toy`, so a different build fails instead of passing
-silently.
+section cite in `Babyz.exe`, `Bubble Machine.toy`, `Flowers.toy`, `Milk Bottle.toy` and the two plush toys.
 """
 import os
 from pathlib import Path
@@ -129,7 +128,29 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x54e584, "call", "dword ptr [edx + 0x624]"), (0x54e58d, "cmp", "dword ptr [ebp - 0x58], 1"),
                    (0x54e591, "jge", "0x54e59a"), (0x54e593, "xor", "eax, eax")])
 
-    def test_the_comfort_test_that_the_pages_leave_out(self):
+    def test_both_plush_types_give_fifty_for_comforting(self):
+        for name, toy_type in (("Dogz Plush", 23), ("Catz Plush", 13)):
+            plush = PeFile(Path(GAME_DIR) / "Resource/Toyz" / (name + ".toy"))
+            self.same([(0x1000124d, "push", hex(toy_type)), (0x10001353, "push", "0x32"),
+                       (0x10001355, "push", "0x1d")], plush, MODULE_BASE)
+
+    def test_the_milk_bottle_passes_the_food_and_cry_tests(self):
+        # The bottle sets Edible to 1. Below fullness 10 this skips the extra draw.
+        milk = PeFile(Path(GAME_DIR) / "Resource/Toyz/Milk Bottle.toy")
+        self.same([(0x100011db, "push", "1"), (0x100011dd, "push", "0xc"),
+                   (0x100011e1, "call", "dword ptr [edx + 0x23c]")], milk, MODULE_BASE)
+        self.same([(0x52fd0f, "jle", "0x52fd17"), (0x52fd15, "jl", "0x52fd3f"),
+                   (0x52fd3f, "mov", "dword ptr [ebp - 0x28], 1")])
+        # Goal 23 allows food below fullness 30 even when the baby's tests fail.
+        self.same([(0x54a13d, "push", "0xc"), (0x54a157, "setg", "cl"), (0x54a164, "cmp", "dword ptr [ebp - 0x2c], 0x1e"),
+                   (0x54a191, "call", "dword ptr [edx + 0x8c8]"), (0x54a1a0, "mov", "eax, dword ptr [ebp - 0x24]"),
+                   (0x54a1aa, "je", "0x54a254")])
+        # A cry for concept 108 matches the bottle. Below full urgency the cry goal skips a matching active sprite.
+        self.same([(0x69ffd0, "mov", "dword ptr [edx + 0x3e08], 0x6c"), (0x52fa2f, "cmp", "eax, dword ptr [ebp + 8]"),
+                   (0x551907, "jne", "0x55190d"), (0x543f86, "call", "dword ptr [edx + 0x5e8]"),
+                   (0x543f95, "xor", "eax, eax")])
+
+    def test_the_comfort_test_for_a_crying_baby(self):
         # FilterCryingForIt asks a crying baby's IsThisSpriteComforting, which draws percentChance of the sprite's
         # Comforting, adjective 29, and for a baby whose fullness, GetBabyBiorhythm2(1), lies below 30
         # percentChance(10).
@@ -145,6 +166,9 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x52fcf4, "call", "dword ptr [edx + 0x84c]"), (0x52fcfd, "push", "0xc"),
                    (0x52fd11, "cmp", "dword ptr [ebp - 8], 0xa"), (0x52fd17, "cmp", "dword ptr [ebp - 8], 0x1e"),
                    (0x52fd1d, "push", "0xa"), (0x52fd27, "call", "dword ptr [edx + 0x394]")])
+        # The checks for a favorite, the first draw and the hunger result all come after the second chance.
+        self.same([(0x52fd57, "jne", "0x52fd7b"), (0x52fd64, "jne", "0x52fd7b"), (0x52fd70, "jne", "0x52fd7b"),
+                   (0x52fd7b, "mov", "dword ptr [ebp - 0x2c], 1")])
 
     def test_an_event_is_listed_only_for_a_character_whose_host_is_an_area(self):
         # EventList::PushEvent casts the character's host, field 0x43f0, to an Area (its type descriptor at 0x77b8d0)

@@ -966,6 +966,22 @@ test("a plush's event 13 draws goal 23 from context 0 on the floor, and the Dist
   assert.deepEqual(push({event: 13, at: [0, 0], sprite: {kind: 5}}), [false, ["babble"]]);
 });
 
+test("a crying baby hears a comforting plush during entry and walks to it after the last frame", () => {
+  const toy = movableToy(700, 650);
+  toy.dataset.toyKind = "dogz-plush";
+  const baby = idleBaby({voice: true, cry: true, state: cryingState({}), crawl: true, live: true, spins: true,
+                         walk: true, entry: "24,24", toys: [toy], words: [0, 0, 0], stored: {fullness: "29"}});
+  baby.moveTo(500, 640);
+  baby.entered();
+  // The cry fails at 0. Only goal 23 passes its second chance (word 36 gives 9), then the goal draw picks it.
+  baby.words.push(0, 200, 40, 200, 40, 200, 36, 200, 40, 0);
+  baby.binding.pushed({event: 13, toy, sprite: {type: 23, kind: 6, toy}});
+  assert.deepEqual([baby.words, baby.resumes()], [[], []]);
+  baby.words.push(...Array(30).fill(80));
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+});
+
 // A movable toy the page can move, of a size from 0 to 100.
 function movableToy(x, y, size = 50) {
   let transform = `translate(${x} ${y})`;
@@ -974,17 +990,38 @@ function movableToy(x, y, size = 50) {
           setAttribute(name, value) { if (name === "transform") transform = value; }};
 }
 
-// The house Kitchen's bottle is separate from the toys the baby can pick up. The hand holds ball 0,
-// initially 44 below the mouth, putting ball 3 exactly 20 away. Word 120 draws goal 34 over goal 23.
-function floorBottle(fullness = 50) {
-  const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
-  const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, suckle: true, entry: "24,24",
-                         sit: 3, words: Array(300).fill(120), stored: {fullness: String(fullness)}});
+// The house Kitchen's bottle is separate from the toys the baby can pick up. The hand holds ball 0.
+function milkBottle(baby) {
   const bottle = {id: "milk-bottle-fridge-1", dataset: {suckle: "", medicine: "-1", flavor: "5", holdBall: "0,0",
                                                        nippleBall: "0,-24", drawRect: "-10,-25,10,25", hand: "500,674"},
                   getAttribute: name => name === "transform" ? `translate(${bottle.dataset.hand.replace(",", " ")})` : null};
   baby.nodes[bottle.id] = bottle;
   baby.nodes["bottle-live"] = {};
+  return bottle;
+}
+
+test("a baby crying for milk notices the offered bottle and stops crying when it reaches the mouth", () => {
+  // Word 2460 gives 15 percent, so the cry goal fails. Its draw of 615 modulo 561 gives 54, selecting goal 34.
+  const state = unmindful(cryingState({concept: 108}));
+  const baby = idleBaby({state, voice: true, cry: true, crawl: true, live: true, spins: true, walk: true,
+                         suckle: true, entry: "24,24", sit: 3, words: Array(400).fill(2460)});
+  const bottle = milkBottle(baby);
+  baby.moveTo(500, 640);
+  baby.entered();
+  baby.handTakes(bottle.id);
+  bottle.dataset.hand = "500,654";
+  for (let i = 0; i < 40 && !baby.sent("suckle-start").length; i++) baby.update();
+  assert.ok(baby.resumes().includes("suckleSprite"));
+  assert.equal(baby.sent("suckle-start").length, 1);
+  assert.equal(state.voice.cry, null);
+});
+
+// The bottle starts 44 below the mouth, putting ball 3 exactly 20 away. Word 120 draws goal 34 over goal 23.
+function floorBottle(fullness = 50) {
+  const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+  const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, suckle: true, entry: "24,24",
+                         sit: 3, words: Array(300).fill(120), stored: {fullness: String(fullness)}});
+  const bottle = milkBottle(baby);
   baby.moveTo(500, 640);
   baby.entered();
   baby.handTakes(bottle.id);
