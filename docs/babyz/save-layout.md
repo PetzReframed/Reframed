@@ -48,6 +48,12 @@ The send dialog checks for a dependent and refuses to send the only adopted baby
 5. `pfmagic3` precedes an integer, a counted text field, a comment and a list of comments. A comment has counted text and one integer (`0x5dc56a`, `0x5dc717`). A presence byte introduces an optional dependent's complete `PetzInfo`. The reader labels those sections with `dependent.`. Each body ends with 13 bytes and three lists of 24-byte entries (`0x601aa3–0x601bfc`).
 6. `SaveAPet` writes `pfmagic2` outside the body checksum and a size-prefixed DIB for the baby. A dependent adds a second DIB (`0x5fdc7b–0x5fdd0b`, `0x499d37–0x499d57`). The reader accepts one dependent, matching those two portrait slots. Adopting twins runs the creation procedure twice.
 
+## Clothing in a downloaded copy
+
+The [transfer](clothing.md#taking-an-outfit-with-a-saved-baby) can change slots 1 through 17 of the first baby's garment records. The kind occupies the first four bytes, the module path the next 64 and the description path the last 128. An emptied slot becomes zero. A changed garment starts with a cleared slot. Unchanged slots keep their exact bytes. The two remembered names are separate, at the end of `careAndPreferences`. A new name overwrites only its bytes and terminating NUL. Both checksums follow the changed bytes.
+
+[Restore](storage.md#restore) reconstructs the same records and names from the prepared catalog and compares every byte of the downloaded copy. It keeps the outfit in the browser's clothing setting and the original clothing bytes in the browser's care record. This keeps ZIP backups usable across rooms with different clothing selections.
+
 ## Illness in an existing file
 
 After a complete read, [page preparation](../../tools/babyz/nursery_browser.py) passes the offset of the first counted list in `careAndPreferences` to [the care writer](../../web/babyz/care-fields.mjs). It uses the first baby's record even when a dependent follows.

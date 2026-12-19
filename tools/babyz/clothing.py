@@ -11,6 +11,7 @@ saved_clothes names the garments a saved baby wears.
 from collections.abc import Sequence
 from contextlib import suppress
 import re
+import struct
 from pathlib import Path, PureWindowsPath
 from typing import NamedTuple
 
@@ -160,6 +161,31 @@ def read_garments(game_dir: Path, names: list[str] | None = None) -> dict[str, G
             with suppress(AssetError):
                 garments[path.stem] = read_garment(path)
     return garments
+
+
+def wardrobe_catalog(game_dir: Path, garments: dict[str, Garment | AddedGarment]) -> dict:
+    """The installed module and art names that fit the two paths in a ClothingSpec."""
+    from tools.babyz.closet import module_string
+
+    catalog = {}
+    for name, garment in garments.items():
+        if garment.kind > len(KINDS):
+            continue
+        path = game_dir / "Resource/Clothes" / f"{name}.clo"
+        if not path.is_file():
+            continue
+        with suppress(AssetError, UnicodeDecodeError, struct.error):
+            module = PeFile(path)
+            art = module_string(module, 1002)
+            # Clot::InitClot (0x698e82) uses the art name twice. Limit the transfer to plain
+            # components and ASCII names, which the browser can write as Windows-1252 bytes.
+            if (not all(re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_ .&'()-]*", part) for part in (name, art))
+                    or len(fr"\Resource\Clothes\{name}.clo") >= MODULE_SIZE
+                    or len(fr"\Art\Sprites\Toyz\{art}\{art}.clz") >= RECORD_SIZE - 4 - MODULE_SIZE
+                    or [entry.name for entry in module.resources if entry.kind == "CLZ"] != [art.upper()]):
+                continue
+            catalog[name] = {"kind": garment.kind, "art": art}
+    return catalog
 
 
 def adoption_clothes(names: Sequence[str], garments: dict[str, Garment | AddedGarment]) -> list[str]:

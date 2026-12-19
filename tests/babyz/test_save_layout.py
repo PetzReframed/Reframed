@@ -108,6 +108,17 @@ class SaveLayoutTests(unittest.TestCase):
                     self.assertIn(f'data-trait-zero="{expected}"', panel)
                     self.assertNotIn("data-trait-zero", storage_panel("Kitchen", framed(bytes(data))))
 
+    def test_wardrobe_offsets_need_the_complete_save_and_the_live_babys_matching_caches(self):
+        data = body(dependent=body())
+        self.assertNotIn("data-wardrobe-at", storage_panel("Nursery", framed(data, 2)))
+        caches = b"[Texture List]\n\0\xaa\xcc\xbb\x03" * 2
+        data = data.replace(CACHES, caches, 1)
+        records = 0x435 + data.index(caches) + len(caches) + 4
+        names = 0x435 + data.index(MARKER + bytes((1, 0, 0, 0))) - 256
+        panel = storage_panel("Nursery", framed(data, 2))
+        self.assertIn(f'data-wardrobe-at="{records},{names}"', panel)
+        self.assertNotIn("data-wardrobe-at", storage_panel("Nursery", framed(data)))
+
     def test_the_last_diaper_and_socks_are_terminated_names_before_the_history_marker(self):
         data = bytearray(body(dependent=body()))
         at = data.index(MARKER + bytes((1, 0, 0, 0))) - 256

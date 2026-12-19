@@ -87,6 +87,8 @@ The `babyz-development` event saves all four stages and both time counters when 
 
 The copy also keeps the current [favorite food](feeding.md#hunger-and-fatness-over-time), [favorite toy](autonomous-play.md#what-the-baby-wants) and the time the baby chose that toy when the original fields are readable. Existing browser choices take precedence over the prepared values. A toy time outside the original signed 32-bit range stays together with its choice in browser storage. The lists of likes and dislikes stay intact.
 
+A live house or Clothes Closet with a supported wardrobe also transfers the [outfit](clothing.md#taking-an-outfit-with-a-saved-baby) and the last diaper and socks. Other pages and unsupported outfits keep the original clothing records. The browser keeps clothes in a separate setting so a room with fewer garments can still use the same care record.
+
 Use **Back Up** to keep room settings, the baby's clothes, diaper status, illness and favorites, photos and books with the baby. To rename a separate local file, use [the renaming form](poses-and-saves.md#open-the-nursery-with-a-saved-babys-identity).
 
 ## Back Up
@@ -104,7 +106,7 @@ A section with nothing in it has neither an entry nor a member. The Baby Books a
 
 ## Restore
 
-To return to an earlier point with the same baby, choose **Restore**, select a **.baby** file from **Download .baby** and confirm the replacement. The page reloads with the care values and save time from that file. Confirmation also replaces the browser settings for any illness, spots, dirty diaper and current favorites the page can read from the file. It restores the skill levels, time out, age and visit count when present. Older downloads may hold the original values. A failed save puts the previous settings back. Time away still counts. Other babies, clothes, room settings, photos and books stay in this browser.
+To return to an earlier point with the same baby, choose **Restore**, select a **.baby** file from **Download .baby** and confirm the replacement. The page reloads with the care values and save time from that file. Confirmation also replaces the browser settings for any illness, spots, dirty diaper and current favorites the page can read from the file. It restores the skill levels, time out, age and visit count when present. Older downloads may hold the original values. A failed save puts the previous settings back. Time away still counts. When the confirmation includes clothes, the file also replaces the browser outfit and its remembered diaper and socks. An older download may bring back the original outfit. Otherwise the browser keeps the existing wardrobe. Other babies, room settings, photos and books stay in this browser.
 
 A prepared room has the appearance and child script of one baby. [The care reader](../../web/babyz/care-fields.mjs) checks both checksums and the portrait records, then reproduces the copy from the prepared file using only the fields the page can change. Every byte must match. A different baby with the same name cannot take its place. Pages prepared without a baby accept only ZIP backups.
 

@@ -26,7 +26,7 @@
 //   (local-files.mjs). A page opened from disk has none of these.
 import {bindBabyzBook} from "./book.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
-import {adoptionFields, checkBabyCopy, editCareFields, readCareFields, readSavedCare, validAge, validDevelopment,
+import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, readCareFields, readSavedCare, validAge, validDevelopment,
   validFoodChoice, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
@@ -430,19 +430,24 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
   });
   // What the baby wears (babyz/clothing.md#in-the-browser) is kept in the same way.
-  const live = doc.getElementById("baby-live");
+  const live = doc.getElementById("baby-live"), catalog = doc.getElementById("babyz-wardrobe");
+  const wardrobe = live && catalog && spotLists !== undefined && section.dataset.wardrobeAt ?
+    nativeWardrobe(original, spotLists, section.dataset.wardrobeAt, JSON.parse(catalog.textContent)) : null;
+  let clothes;
   if (live && kept && baby) {
     try {
-      const clothes = JSON.parse(storage.getItem(babyzClothesKey(baby.id)));
+      clothes = JSON.parse(previous.get(babyzClothesKey(baby.id)));
       if (clothes) live.dataset.clothes = JSON.stringify(clothes);
     } catch {
       // Without a readable state the baby wears what the page was prepared with.
     }
   }
   doc.addEventListener("babyz-clothes", event => {
-    if (!kept || !baby) return;
+    if (!baby) return;
+    clothes = event.detail;
+    if (!kept) return;
     try {
-      write(babyzClothesKey(baby.id), JSON.stringify(event.detail));
+      write(babyzClothesKey(baby.id), JSON.stringify(clothes));
     } catch {
       // A refused write keeps the clothes for this visit alone.
     }
@@ -465,8 +470,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const filename = "Babyz-" + name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 80) + ".baby";
       // Include this visit even before the first care change, including on pages without storage.
       const bytes = spotLists !== undefined ? editCareFields(baby.save, {}, spotLists, transferFields()) : baby.save;
-      download(new File([bytes], filename, {type: "application/octet-stream"}));
-      show("Started downloading " + filename + ".");
+      const dressed = clothes && wardrobe?.dress(bytes, clothes);
+      download(new File([dressed || bytes], filename, {type: "application/octet-stream"}));
+      show("Started downloading " + filename + "." +
+        (clothes && !dressed ? " This copy keeps the original outfit. Back Up keeps browser clothes." : ""));
     } catch (error) {
       show(error.message);
     }
@@ -535,7 +542,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (!original) throw new Error("Open the page prepared with this baby to restore a .baby file.");
         if (file.size !== original.length) throw new Error("The file size does not match this page's baby.");
         const copy = new Uint8Array(await file.arrayBuffer());
-        const care = checkBabyCopy(original, copy, spotLists);
+        const care = checkBabyCopy(original, copy, spotLists, wardrobe);
         const choices = [care?.favoriteFood != null && "favorite food", care?.favoriteToy && "favorite toy and its time"]
           .filter(Boolean).join(" and ");
         const name = readBabySaveParts(copy).name;
@@ -546,7 +553,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           (care?.age != null ? "The file sets the age. " : "") +
           (care?.visits != null ? "The visit count starts from the file. " : "") +
           (choices ? "The file also sets the current " + choices + ". " : "") +
-          "The room, clothes, photos and books will stay as they are.")) {
+          (care?.clothes ? "This replaces the outfit, including the last diaper and socks. Older downloads have the " +
+            "original clothes. The room, photos and books will stay as they are." :
+            "The room, clothes, photos and books will stay as they are."))) {
           show("Restore cancelled.");
           busy(false);
           return;
@@ -554,6 +563,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         // An earlier browser setting must not mask the restored care. Roll back each completed write on failure.
         const settings = [], replaced = [];
         if (care) settings.push([babyzIllnessKey(baby.id), JSON.stringify(care.illness)]);
+        if (care?.clothes) settings.push([babyzClothesKey(baby.id), JSON.stringify(care.clothes)]);
         if (care?.diaper != null) settings.push([babyzDiaperKey(baby.id), String(care.diaper)]);
         if (care?.development || care?.age != null) {
           settings.push([babyzDevelopmentKey(baby.id), JSON.stringify({day: launchDay(now())})]);
@@ -566,7 +576,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             storage.setItem(key, value);
             replaced.push([key, before]);
           }
-          keepBaby(storage, baby.id, {room, save: copy});
+          keepBaby(storage, baby.id, {room, save: care?.save ?? copy});
         } catch (error) {
           for (const [key, before] of replaced.reverse()) {
             if (before === null) storage.removeItem(key);

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {checkBabyCopy, editCareFields, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
-import {readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
+import {babySaveHeaderSum, readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
 import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
   babyzDevelopmentKey, babyzIllnessKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
@@ -1000,6 +1000,127 @@ test("a local download carries changes without storage and restores over a newer
   assert.equal(storage.getItem(babyzDiaperKey(id)), "1");
   assert.equal(storage.getItem(babyzFavoriteFoodKey(id)), "116");
   assert.deepEqual(JSON.parse(storage.getItem(babyzFavoriteToyKey(id))), {concept: -1, time: 12_345});
+});
+
+// Add the two ranges the preparer verifies on either side of the existing care fixture.
+async function wardrobeFixture() {
+  const source = illnessSave({portraits: 2}), end = readBabySaveParts(source).bodyEnd;
+  const slots = SPOT_LISTS - 25, extra = 21 * 196 + 8, names = end + extra + 24, bodyEnd = names + 256;
+  const save = new Uint8Array(bodyEnd + source.length - end);
+  save.set(source.subarray(0, slots));
+  save.set(source.subarray(slots, end), slots + extra);
+  save.set(source.subarray(end), bodyEnd);
+  const catalog = {"White Diaper": {kind: 1, art: "Clot_DiaperWhite"}, "Blue Diaper": {kind: 1, art: "Clot_Blue"},
+    Jumper: {kind: 3, art: "Clot_Jumper"}, Socks: {kind: 7, art: "Clot_Socks"}, Hat: {kind: 8, art: "Clot_Hat"}};
+  function checksums(bytes) {
+    const view = new DataView(bytes.buffer);
+    view.setUint16(0x31e, bytes.subarray(0x435, bodyEnd).reduce((sum, byte) => sum + byte, 0), true);
+    view.setUint16(0x31c, babySaveHeaderSum(bytes), true);
+    return bytes;
+  }
+  const text = (bytes, at, value) => bytes.set(new TextEncoder().encode(value + "\0"), at);
+  function wear(bytes, name) {
+    const {kind, art} = catalog[name], at = slots + kind * 196;
+    new DataView(bytes.buffer).setInt32(at, kind, true);
+    text(bytes, at + 4, "\\Resource\\Clothes\\" + name + ".clo");
+    text(bytes, at + 68, "\\Art\\Sprites\\Toyz\\" + art + "\\" + art + ".clz");
+  }
+  wear(save, "White Diaper");
+  wear(save, "Hat");
+  save[slots + 9 * 196 - 1] = 0x52; // A byte after the hat's description.
+  save.fill(0x43, names, bodyEnd);
+  text(save, names, "White Diaper");
+  text(save, names + 128, "");
+  const id = await sha256(checksums(save));
+  const page = (storage, options = {}) => {
+    const room = roomPage("Nursery", save, id);
+    room.nodes["baby-live"] = {dataset: {}};
+    room.nodes["babyz-wardrobe"] = {textContent: JSON.stringify(catalog)};
+    Object.assign(room.nodes["babyz-storage"].dataset, {spotLists: String(SPOT_LISTS + extra), wardrobeAt: [slots, names].join(",")});
+    return bound(room, storage, options);
+  };
+  return {save, id, slots, names, checksums, text, wear, page, catalog};
+}
+
+test("a wardrobe transfer changes only worn slots, remembered names and checksums and can restore earlier clothes", async () => {
+  const {page, save, id, slots, names, checksums, text, wear} = await wardrobeFixture();
+  const storage = memoryStorage(), downloads = [], options = {download: file => downloads.push(file)};
+  const wearing = {worn: ["Jumper", "Hat"], diaper: "Blue Diaper", socks: "Socks"};
+  const first = page(storage, options);
+  first.nodes["babyz-download-baby"].click();
+  const original = new Uint8Array(await downloads[0].arrayBuffer());
+  first.clothes(wearing);
+  first.nodes["babyz-download-baby"].click();
+  const dressed = new Uint8Array(await downloads[1].arrayBuffer());
+  const expected = original.slice();
+  expected.fill(0, slots + 196, slots + 392);
+  wear(expected, "Jumper");
+  text(expected, names, "Blue Diaper");
+  text(expected, names + 128, "Socks");
+  assert.deepEqual(dressed, checksums(expected));
+  assert.equal(readBabySaveParts(dressed).bodyEnd, readBabySaveParts(save).bodyEnd);
+  assert.deepEqual(readKeptBaby(storage, id).save, original);
+  const key = babyzClothesKey(id);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), wearing);
+  let confirm = false, reloads = 0;
+  const updated = page(storage, {confirm: message => {
+    assert.match(message, /replaces the outfit.*last diaper and socks.*[Oo]lder downloads/);
+    return confirm;
+  }, reload: () => reloads++});
+  assert.deepEqual(JSON.parse(updated.nodes["baby-live"].dataset.clothes), wearing);
+  updated.clothes({worn: ["White Diaper"], diaper: "White Diaper", socks: ""});
+  const input = updated.nodes["babyz-restore-file"], before = [...storage.values];
+  input.files = [downloads[1]];
+  await input.change();
+  assert.deepEqual([...storage.values], before);
+  confirm = true;
+  const set = storage.setItem;
+  storage.setItem = (name, value) => {
+    if (name === babyzBabyKey(id)) throw new Error("full");
+    set(name, value);
+  };
+  await input.change();
+  assert.deepEqual([...storage.values], before);
+  storage.setItem = set;
+  await input.change();
+  assert.equal(reloads, 1);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), wearing);
+  assert.deepEqual(readKeptBaby(storage, id).save, original);
+  const earlier = page(storage, {confirm: () => true, reload: () => reloads++}).nodes["babyz-restore-file"];
+  earlier.files = [downloads[0]];
+  await earlier.change();
+  assert.equal(reloads, 2);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), {worn: ["White Diaper", "Hat"], diaper: "White Diaper", socks: ""});
+});
+
+test("wardrobe transfers preserve unrecognized outfits and refuse other edits before confirmation", async () => {
+  const {page, save, slots, names, checksums, catalog} = await wardrobeFixture();
+  const downloads = [], options = {download: file => downloads.push(file), confirm: () => assert.fail("invalid file")};
+  const visit = page(null, options);
+  for (const worn of [["Jumper", "Hat"], ["Missing"], ["Socks", "Jumper"]]) {
+    visit.clothes({worn, diaper: "White Diaper", socks: ""});
+    visit.nodes["babyz-download-baby"].click();
+  }
+  const bytes = async i => new Uint8Array(await downloads[i].arrayBuffer());
+  const changed = await bytes(0);
+  assert.equal(changed[slots + 3 * 196], 3);
+  assert.equal((await bytes(1))[slots + 3 * 196], 0);
+  assert.deepEqual(await bytes(2), await bytes(1));
+  const current = page(memoryStorage(), options), chooser = current.nodes["babyz-restore-file"];
+  for (const at of [slots, slots + 3 * 196 + 4, slots + 3 * 196 + 68, slots + 4 * 196 - 1,
+                    slots + 18 * 196, names, names + 127, names + 255]) {
+    const altered = changed.slice();
+    altered[at] ^= 1;
+    chooser.files = [new File([checksums(altered)], "copy.baby")];
+    await chooser.change();
+    assert.match(current.status(), /other edits/);
+  }
+  delete catalog.Hat;
+  const missing = page(null, options);
+  missing.clothes({worn: ["Jumper"], diaper: "White Diaper", socks: ""});
+  missing.nodes["babyz-download-baby"].click();
+  assert.match(missing.status(), /keeps the original outfit/);
+  assert.deepEqual((await bytes(3)).subarray(slots, slots + 21 * 196), save.subarray(slots, slots + 21 * 196));
 });
 
 test("Restore reopens a downloaded baby in its prepared room without replacing other data", async () => {

@@ -3,6 +3,7 @@
 // pfmagic1 at the body's start, file offset 0x435, then 20 packed fields in 74 bytes, a 0x960-byte block and nine
 // XBrain values of four bytes each (XBrain::StreamOut, 0x493426). The offsets below follow from that field table.
 import {babySaveHeaderSum, readBabySaveParts} from "./save-copy.mjs";
+import {createWardrobe} from "./clothing.mjs";
 
 const BODY = 0x435;
 const MINUTES_OUT = 0x43f, DAYS_OUT = 0x443; // POD +8 and +0xc, after the marker and one byte (0x603b7b-0x603bbb).
@@ -16,7 +17,7 @@ const WRITABLE_BRAINS = {energy: 0, fullness: 1, fatness: 2, sickness: 3, medici
 
 // A prepared page has the appearance and script of one save. Accept a downloaded copy only if the
 // care writer can reproduce it from that save, including both checksums and every portrait byte.
-export function checkBabyCopy(original, copy, spotLists) {
+export function checkBabyCopy(original, copy, spotLists, wardrobe) {
   const before = readCareFields(original), after = readCareFields(copy);
   const fields = {};
   for (const [name, i] of Object.entries(WRITABLE_BRAINS)) {
@@ -26,11 +27,14 @@ export function checkBabyCopy(original, copy, spotLists) {
     if (after[name] !== before[name]) fields[name] = after[name];
   }
   const care = readSavedCare(copy, spotLists);
-  const expected = editCareFields(original, fields, spotLists, care ?? {});
+  const save = editCareFields(original, fields, spotLists, care ?? {});
+  const clothes = wardrobe?.read(copy);
+  const expected = clothes ? wardrobe.dress(save, clothes) : save;
   if (expected.length !== copy.length || expected.some((byte, i) => copy[i] !== byte)) {
     throw new Error("This file belongs to a different baby or has other edits. Choose a copy downloaded from this page.");
   }
-  return care;
+  // Keep the outfit in the existing browser setting. A room without a full wardrobe can read the same care record.
+  return clothes ? {...care, clothes, save} : care;
 }
 
 function checkedBody(bytes) {
@@ -206,6 +210,11 @@ export function editCareFields(bytes, changes, spotLists,
       }
     }
   }
+  return finishCopy(copy, bodyEnd);
+}
+
+function finishCopy(copy, bodyEnd) {
+  const view = new DataView(copy.buffer);
   let sum = 0;
   for (let at = BODY; at < bodyEnd; at++) sum += copy[at];
   view.setUint16(0x31e, sum & 0xffff, true);
@@ -213,4 +222,66 @@ export function editCareFields(bytes, changes, spotLists,
   // A pfmagic2 inside the body could now meet the new checksum first and cut the body short.
   if (readBabySaveParts(copy).bodyEnd !== bodyEnd) throw new Error("The edited Babyz body no longer frames its portraits.");
   return copy;
+}
+
+// Clothing::SaveClothingSpec (0x441a26) stores a kind, a 64-byte module path and a 128-byte CLZ path in each slot.
+// Only the first baby's verified slots and two remembered names are transferable (babyz/clothing.md).
+export function nativeWardrobe(original, spotLists, offsets, garments) {
+  const [slots, names] = offsets.split(",").map(Number), end = checkedBody(original), size = 196;
+  if (!Number.isInteger(slots) || !Number.isInteger(names) || slots < BRAINS + 4 * BRAIN_COUNT ||
+      slots + 21 * size > spotLists - 25 || names < spotLists + 65 || names + 256 > end) return null;
+  // Do not rewrite a wardrobe with reserved or bubble suit slots in use.
+  if (original.subarray(slots, slots + size).some(Boolean) ||
+      original.subarray(slots + 18 * size, slots + 21 * size).some(Boolean)) return null;
+  const module = name => `\\Resource\\Clothes\\${name}.clo`;
+  const description = art => `\\Art\\Sprites\\Toyz\\${art}\\${art}.clz`;
+  const modules = new Map(Object.keys(garments).map(name => [module(name), name]));
+  const text = (bytes, start, width) => {
+    const field = bytes.subarray(start, start + width), stop = field.indexOf(0);
+    return stop < 0 ? null : String.fromCharCode(...field.subarray(0, stop));
+  };
+  const matches = (name, kind) => name === "" || (Object.hasOwn(garments, name) && garments[name].kind === kind);
+  function valid(state) {
+    if (!matches(state.diaper, 1) || !matches(state.socks, 7)) return false;
+    const wardrobe = createWardrobe({garments, worn: []}, 0);
+    // A jumper can displace other pieces during dressing. Reject incompatible sets instead of losing a piece.
+    return wardrobe.wear(state) && wardrobe.state().worn.length === state.worn.length;
+  }
+  function read(bytes) {
+    const state = {worn: [], diaper: text(bytes, names, 128), socks: text(bytes, names + 128, 128)};
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let kind = 1; kind <= 17; kind++) {
+      const at = slots + kind * size;
+      if (!bytes.subarray(at, at + size).some(Boolean)) continue;
+      const name = modules.get(text(bytes, at + 4, 64));
+      if (!name || view.getInt32(at, true) !== kind || garments[name].kind !== kind ||
+          text(bytes, at + 68, 128) !== description(garments[name].art)) return null;
+      state.worn.push(name);
+    }
+    return valid(state) ? state : null;
+  }
+  const before = read(original);
+  if (!before) return null;
+  function dress(save, state) {
+    if (!valid(state)) return null;
+    const copy = save.slice();
+    // The prepared catalog contains only ASCII paths that fit, including their terminating NUL.
+    const write = (at, value) => copy.set(new TextEncoder().encode(value + "\0"), at);
+    for (let kind = 1; kind <= 17; kind++) {
+      const sameKind = name => garments[name].kind === kind;
+      const name = state.worn.find(sameKind);
+      if (name === before.worn.find(sameKind)) continue;
+      const at = slots + kind * size;
+      copy.fill(0, at, at + size);
+      if (!name) continue;
+      copy[at] = kind;
+      write(at + 4, module(name));
+      write(at + 68, description(garments[name].art));
+    }
+    // DropOnChrz and RunClicks copy a NUL-terminated name. Bytes past the terminator stay intact.
+    if (state.diaper !== before.diaper) write(names, state.diaper);
+    if (state.socks !== before.socks) write(names + 128, state.socks);
+    return finishCopy(copy, end);
+  }
+  return {read, dress};
 }

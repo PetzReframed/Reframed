@@ -18,7 +18,7 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.scp import Expression, ScpFile, command_table
 from tools.babyz.changing_table import CHANGING_TABLE, TABLE_ACTION, TABLE_GOAL, TABLE_TURN
-from tools.babyz.clothing import saved_clothes
+from tools.babyz.clothing import read_garments, saved_clothes, wardrobe_catalog
 from tools.babyz.entry_animation import (CLOTHES_GROUPS, CLOTHES_METASCRIPTS, chair_frames, metascripts, table_groups,
                                          transition_action)
 from tools.babyz.nursery_browser import matching_saved_appearance, saved_body_and_portraits
@@ -1184,6 +1184,23 @@ class InstalledClothingTests(unittest.TestCase):
                 picked = self.code(index, 17)
                 targets = [struct.unpack("<I", self.code(cases + 4 * case, 4))[0] for case in picked]
                 self.assertEqual(targets, [STEP_CASES[plan].get(step, SHARED_TAILS[plan]) for step in range(17)])
+
+    def test_wardrobe_transfers_identify_clothing_by_its_module_and_description(self):
+        # ForceFlatClothingOn constructs the module path, InitClot the description from its art name twice.
+        def strings(*addresses):
+            return [self.data_string(self.operand(at)) for at in addresses]
+
+        self.assertEqual(strings(0x59788f, 0x597898, 0x59789d), [".clo", "\\Resource\\Clothes\\", "%s%s%s"])
+        self.assertEqual(strings(0x698e82, 0x698e8f, 0x698e94), [".clz", "\\Art\\Sprites\\Toyz\\", "%s%s\\%s%s"])
+        # Clear fills both paths with zero. LoadClothingSpec reads the module at 4 and the description at 68.
+        self.assertEqual(self.code(0x42a30a, 10), bytes.fromhex("c700000000006a406a00"))
+        self.assertEqual(self.code(0x42a323, 7), bytes.fromhex("68800000006a00"))
+        self.assertEqual(self.code(0x4415d2, 3), bytes.fromhex("83c004"))
+        self.assertEqual(self.code(0x4415ff, 3), bytes.fromhex("83c044"))
+        self.assertEqual(self.called(0x441603), 0x43cd2b)
+        expected = {name: {"kind": KINDS.index(item["lines"][1]) + 1, "art": item["strings"][1002]}
+                    for name, item in self.garments.items() if item["lines"][1] in KINDS[:17]}
+        self.assertEqual(wardrobe_catalog(GAME, read_garments(GAME)), expected)
 
     def test_clothing_modules(self):
         sections, classes, flags, ids, texts = Counter(), Counter(), Counter(), [], {}

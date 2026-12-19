@@ -321,11 +321,18 @@ The pages leave out:
 
 - The new head shot and the banner's texts. The baby's reaction plays in the Clothes Closet of the house page alone ([the reaction on the pages](#the-reaction-on-the-pages)).
 - What [the bath on the pages](#the-bath-on-the-pages) leaves out.
-- The garments of the baby's downloaded `.baby` file, which keeps the records it was prepared with.
 
 When a baby arrives in a jumper, taking it off can reveal the diaper and socks from its [original save](save-layout.md#variable-records). The page reads the two names separately from what the baby wears. A visible garment takes precedence over a remembered name. A later outfit kept in the browser has its own remembered names. A missing, unterminated or unreadable name, or one that does not match a garment of the right kind on the page, leaves the default of White Diaper if available and no socks.
 
 A [fully parsed save](save-layout.md#illness-in-an-existing-file) supplies the dirty flag for [movement sounds](poses-and-saves.md#pickup-and-landing), the first update and the [illness check after a long absence](illness.md#loading). The page writes that flag back to the downloaded copy. Status 2 clears the flag, so the next load starts clean. Where the pose view holds the poop, plan 28 makes the diaper dirty as in the original, a dirty diaper can start a cry, and the storage keeps it for the next load ([poop on the pages](autonomous-play.md#poop-on-the-pages)). A fresh diaper makes it clean, and the diaper genie takes the dirty one ([the changing table on the pages](#the-changing-table-on-the-pages), [the diaper genie on the pages](#the-diaper-genie-on-the-pages)).
+
+## Taking an outfit with a saved baby
+
+In the house or the standalone Clothes Closet, **Download .baby** can carry what the baby wears, including the last diaper and socks under a jumper. This requires a [complete save](save-layout.md#variable-records) with matching appearance caches and a live drawing with the wardrobe. The page offers the current outfit even when browser storage is unavailable. If **Restore** will replace the outfit, the confirmation says so. A copy downloaded before clothing transfers can bring back the original outfit.
+
+The [catalog](../../tools/babyz/clothing.py) pairs each converted garment's module name with its art name from string 1002. Both paths must fit the original buffers. `ForceFlatClothingOn` (`0x59788f–0x5978a9`) builds the module path from the file name. `Clot::InitClot` (`0x698e82–0x698ea0`) uses the art name for both the directory and the description. `LoadClothingSpec` checks the module and loads that description (`0x4415cf–0x441603`).
+
+The [writer](../../web/babyz/care-fields.mjs) handles garment kinds 1 through 17 with recognized ASCII module and art names. It keeps the original outfit if a required garment is missing, the source has an unknown record or uses a reserved or bubble suit slot, or the current clothes cannot be worn together. A bubble suit worn during a bath stays out of transfers. Use [Back Up](storage.md#back-up) for the browser's wardrobe. The original game's acceptance of changed files has not been tested.
 
 ## Checks
 

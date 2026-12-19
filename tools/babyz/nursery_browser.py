@@ -129,6 +129,12 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
             development += f' data-spot-lists="{lists_at}"'
             # PetzInfo::StreamOut (0x601794) keeps both names even under a jumper.
             names = layout["careAndPreferences"].stop - 256
+            # Use only the same paired appearance caches the live page dresses (matching_saved_appearance).
+            first = layout["appearanceAndClothing"].start + 9
+            second = save.index(CACHE_END, first) + len(CACHE_END)
+            if save.startswith(b"[Texture List]", first) and save.startswith(save[first:second], second):
+                records = second + (second - first) + 4
+                development += f' data-wardrobe-at="{records},{names}"'
             for kind, start in (("diaper", names), ("socks", names + 128)):
                 name, end, _ = save[start:start + 128].partition(b"\0")
                 if end and name:

@@ -17,7 +17,7 @@ from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paint
                                          shown_texture)
 from tools.babyz.ball_raster import Material, texture_turn
 from tools.babyz.base_pose import animation_layout
-from tools.babyz.clothing import WHITE_DIAPER, adoption_clothes, dressed_sections, read_garments
+from tools.babyz.clothing import WHITE_DIAPER, adoption_clothes, dressed_sections, read_garments, wardrobe_catalog
 from tools.babyz.entry_animation import (BABBLE_ACTIONS, LANDING_STATES, PLANNER_STATES, candidate_poses,
                                         entry_animation)
 from tools.babyz.page_modules import LIVE_MODULE, WEB, inline_module, module_script
@@ -702,6 +702,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                            "ballPoints": ball_points},
                           separators=(",", ":")).replace("<", "\\u003c")
         live_data = f'<script type="application/json" id="baby-live">{form}</script>'
+        if table and saved_appearance and live_form.get("clothing"):
+            catalog = json.dumps(wardrobe_catalog(game_dir, garments), separators=(",", ":"))
+            live_data += f'<script type="application/json" id="babyz-wardrobe">{catalog}</script>'
     if live_form or lids:
         # The module also draws the eyelids of a baby whose frames stay prepared.
         live_data += module_script(LIVE_MODULE)
