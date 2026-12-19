@@ -784,6 +784,50 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertIn('data-storage-key="babyz:Nursery:picture:red-0"', html)
         self.assertIn(f'data-storage-key="babyz:Nursery:picture:red-19:import:{sha256(backdrop()).hexdigest()}"', html)
 
+    def test_movable_red_frame_keeps_the_imported_picture_and_each_poses_own_inset(self):
+        from tests.babyz.test_kitchen_scene import filmstrip
+
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        toy = self.root / "Resource/Toyz/Red Picture Frame.toy"
+        toy.parent.mkdir()
+        frames = []
+        for side in ("A", "B"):
+            for group, y, flags in (("Grabbed", 0, 4), ("Dropped", 0, 4), ("Resting", 0, 4),
+                                    ("Mounted", 0, 0), ("", 1, 0), ("", 2, 0), ("", 3, 0), ("", 2, 4),
+                                    ("Hanging", 2, 4)):
+                rect = (0, y, 16, 16 + y) if side == "A" else (1, y + 2, 14, y + 14)
+                frames.append((group + side if group else "", rect, 1, flags))
+        toy.write_bytes(resource_pe(filmstrip("PICT_R1", frames))[0])
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({("BMP", "PICTURE2"): b"unused stock"})[0])
+        room = ["#000000"] * 256
+        room[1], room[247] = "#445566", "#1e2e3e"
+        record = bytearray(736)
+        name = rb"\Resource\Toyz\Red Picture Frame.toy"
+        record[:len(name)] = name
+        struct.pack_into("<h", record, 0x20c, 19)
+        struct.pack_into("<4i", record, 0x210, 4, 3, 20, 19)
+        host = self.root / "frames.lkv"
+        host.write_bytes(record)
+        bmp = self.root / "photo.bmp"
+        bmp.write_bytes(backdrop())
+        page = self.root / "nursery.html"
+        with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+              patch("tools.babyz.nursery_browser.entry_center_overlay", return_value=""),
+              patch("tools.babyz.nursery_browser.entry_pose_view", return_value=""),
+              patch("tools.babyz.nursery_browser.indexed_bitmap", return_value=(24, 24, bytes(576), room)),
+              patch("tools.babyz.nursery_browser.sprite_png", return_value=b"png") as encode):
+            write_browser_preview(self.root, page, toy_placements=host, frame_pictures={19: bmp})
+        html = page.read_text(encoding="utf-8")
+        self.assertIn('data-wall="548,0,992,138"', html)
+        self.assertIn('id="red-picture-frame-19"', html)
+        self.assertIn('data-wall-frame="" transform="translate(4 1)"', html)
+        self.assertIn('id="choose-picture-19"', html)
+        self.assertIn('data-storage-key="babyz:Nursery:picture:red-19:import:' + sha256(backdrop()).hexdigest(), html)
+        self.assertEqual(re.findall(r'data-inset="([0-9,]+)"', html), [f"1,{y},13,12" for y in (4, 2, 2, 2, 2, 3, 4, 5, 4)])
+        self.assertEqual(len(encode.call_args_list), 9)
+        for call in encode.call_args_list:
+            self.assertEqual(call.args[0]["indices"][7 * 16 + 6:7 * 16 + 9], [247, 1, 247])
+
     def test_a_picture_frames_picture_fills_the_inset_of_the_frame_nine_on_and_is_cut_to_the_frame(self):
         # The Attic's picture frames (babyz/toys.md#the-yellow-red-and-blue-picture-frame): the inset, 9 by 4 at (3, -1)
         # from the frame's corner, gets the picture fitted as a photo, cut to the frame's 8 by 6 image.

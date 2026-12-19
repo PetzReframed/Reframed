@@ -25,7 +25,7 @@ from tools.babyz.nursery_picture import draw_framed_picture, frame_photo
 from tools.babyz.nursery_preview import (BOOK_SPREADS, CRIB_FRONT, DOLLS, PICTURE_BOOKS, RESTING_3D_TOYS, STARTUP_PROPS,
                                         centering_offset, draw_frame, draw_red_picture_frame, draw_resting_toys, draw_shapes,
                                         first_fill_points, named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy,
-                                        saved_frame_offset)
+                                        saved_frame_offset, toy_filmstrip)
 from tools.babyz.page_modules import (LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map,
                                       inline_module, module_script)
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
@@ -553,7 +553,7 @@ def dropper_frames(game_dir: Path, colors: list[str]) -> list[str]:
 
 def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str], toy_name: str, placement=None,
                      instance: str = "", center: tuple[int, int] | None = None, room: str = "Nursery", *,
-                     hidden: bool = False, garment: str | None = None) -> str:
+                     hidden: bool = False, garment: str | None = None, nursery_picture: bytes | None = None) -> str:
     """A toy the hand carries (web/babyz/intercom.mjs), centred on its Nursery first-fill point or on `center`. A toy of
     another `room` carries that room's name and starts its id with it, so that each room keeps its own toys and the
     house page holds each id once. A `hidden` toy is the model of the copies a closet gives the hand. A `garment` is
@@ -693,6 +693,10 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
                           tuple(group + state for group in ("Resting", "Grabbed", "Dropped")))
         settings += f' data-gravity="{GARMENT_GRAVITY}" data-garment="{garment}"'
     toy_id, name, center_point, groups = toys[toy_name]
+    if nursery_picture is not None:
+        # Sprite_Pict starts hanging. The paired B frames move the chosen picture during mounting.
+        groups = ("HangingA", *groups)
+        settings += ' data-wall-frame=""'
     center = center or center_point
     module, kind = {**TREATS, **SEEDS, **BLOCKS}.get(toy_name, (toy_name, None))
     if toy_name in TREATS:
@@ -721,8 +725,9 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
     else:
         dx, dy = saved_frame_offset(rest, placement.rect, width, height, toy_name, clip_to_playpen=True)
     images = []
-    picture = (PeFile(game_dir / "Resource/BabyzRez.dll").get("BMP", FRAME_PICTURES[toy_name])
-               if toy_name in FRAME_PICTURES else None)
+    picture = nursery_picture
+    if picture is None and toy_name in FRAME_PICTURES:
+        picture = PeFile(game_dir / "Resource/BabyzRez.dll").get("BMP", FRAME_PICTURES[toy_name])
     for page, group in enumerate(groups, 1):
         start = named_frame(frames, name, group)
         for index, frame in enumerate(filmstrip_group(frames, start)):
@@ -748,12 +753,15 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             if picture is not None:
                 inset = frames[start + index + 9]
                 draw_framed_picture(pixels, frame, inset, picture, colors)
-                if instance == "-camera":
+                if instance == "-camera" or nursery_picture is not None:
                     face = f' data-inset="{inset["left"]},{inset["top"]},{inset["width"]},{inset["height"]}"'
             src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
             visible = "" if page == initial_group and index == 0 else ' display="none"'
             images.append(f'<image data-toy-frame="{group}"{face} x="{frame["left"]}" y="{frame["top"]}" '
                           f'width="{w}" height="{h}" href="{src}"{visible}/>')
+    if nursery_picture is not None:
+        inside = frames[named_frame(frames, name, "HangingA") + 9]
+        images.append(f'<image data-picture-inset="" display="none" width="{inside["width"]}" height="{inside["height"]}"/>')
     if toy_name == "Cuckoo Clock":
         # The hands, which the clock's update draws over the frame, and then the pendulum's frames, of which it shows
         # one (web/babyz/cuckoo-clock.mjs).
@@ -958,21 +966,6 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                                             {"pickup": CLOTH_PICKUP}) if shared else {})
         sounds["cloth"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                       {"contact": CLOTH_DROP}) if shared else {})
-    for index, doll in enumerate(("Teddy Bear", "Big Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll",
-                                  "Brown Rag Doll"), 1):
-        if doll not in names:
-            continue
-        module = PeFile(resources / f"Toyz/{doll}.toy")
-        kind = RESTING_3D_TOYS[doll][1]
-        groups = {"own": range(7)}
-        call = f'playFoley(toySounds["{kind}"], "own")'
-        if doll == "Clown Doll":
-            # Clown Doll's PlayFoleySound also tries slots 7 to 15 before the ordinary seven (RVA 0x12bc-0x1317).
-            groups["extra"] = range(7, 16)
-            call = ('{ if (((Math.random() * 32768) >> 2) % 100 < 75) playFoley(toySounds["clown-doll"], "extra"); '
-                    + call + '; }')
-        sounds[kind] = sound_bank(module, module, language, f"SOUNDS_DOLL_T{index}", groups)
-        calls += [(f"{kind}-{event}", call) for event in ("pickup", "drop", "contact")]
     for plush, kind, bank, listing_name in (("Dogz Plush", "dogz-plush", "dogzPlush", "SOUNDS_CHEW_D1"),
                                             ("Catz Plush", "catz-plush", "catzPlush", "SOUNDS_CHEW_C1")):
         if plush not in names:
@@ -1566,7 +1559,8 @@ def room_grounds(game_dir: Path, room: str) -> dict:
     return {ground: slots for ground, slots in GROUND_SOUNDS.items() if GROUND_MATERIALS[ground] & materials}
 
 
-def global_prop_audio(game_dir: Path, language: str, *, mobile: bool, movable_toys: bool) -> dict:
+def global_prop_audio(game_dir: Path, language: str, *, mobile: bool, movable_toys: bool,
+                      wall_frame: bool = False) -> dict:
     actions = {}
     if mobile:
         actions["spin"] = range(63, 67)
@@ -1574,6 +1568,9 @@ def global_prop_audio(game_dir: Path, language: str, *, mobile: bool, movable_to
         actions["intercomPickup"] = range(42, 45)
         actions["intercomDrop"] = PLASTIC_DROP
         actions["starBallPickup"] = STAR_BALL_PICKUP
+    if wall_frame:
+        actions["framePickup"] = WOOD_PICKUP
+        actions["frameDrop"] = WOOD_DROP
     resources = game_dir / "Resource"
     listing, waves = resources / "BabyzRez.dll", resources / "BabyzSnd.dll"
     if not actions or not listing.is_file() or not waves.is_file():
@@ -1695,28 +1692,45 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         dolls = ()
     movable_toys.extend(dolls)
     picture_records = placements.get("Red Picture Frame", [None]) if has_picture else []
+    frame_path = game_dir / "Resource/Toyz/Red Picture Frame.toy"
+    # A preview or a filmstrip with only the hanging picture keeps the fixed chooser.
+    pictures = (toy_filmstrip(game_dir, "Red Picture Frame", "PICT_R1")
+                if picture_records and play_nursery and frame_path.is_file() else [])
+    wall_frame = any(frame["name"] == "GrabbedA" for frame in pictures)
+    if wall_frame:
+        inside = pictures[named_frame(pictures, "PICT_R1", "HangingA") + 9]
+        stock = PeFile(game_dir / "Resource/BabyzRez.dll").get("BMP", "PICTURE2")
     for number, (picture, suffix) in enumerate(toy_instances(picture_records), start=1):
         photo_key = f"babyz:Nursery:picture:red{suffix}"
-        foreground = [None] * (width * height)
-        frame, inset = draw_red_picture_frame(game_dir, foreground, width, height, colors, (639, 68),
-                                              saved_rect=picture.rect if picture else None)
+        source = None
         if picture and picture.session_id in frame_pictures:
-            x, y, w, h = inset
             source = frame_pictures[picture.session_id].read_bytes()
-            photo = frame_photo(source, w, h, colors)
             photo_key += ":import:" + sha256(source).hexdigest()
-            for row in range(h):
-                start = (y + row) * width + x
-                foreground[start:start + w] = photo[row * w:(row + 1) * w]
-        frame_png = image_source(sprite_png({"width": width, "height": height, "indices": foreground}, colors))
-        layers.append(f'<img style="inset:0;width:100%;height:100%" src="{frame_png}" alt="">')
-        picture_key = f' data-storage-key="{photo_key}"' if play_nursery else ""
-        layers.append(f'<canvas hidden id="chosen-picture{suffix}"{picture_key} width="{inset[2]}" height="{inset[3]}" '
-                      f'data-mat="{colors[40]}" data-border="{colors[96]}" data-palette="{",".join(colors)}" '
-                      f'style="{placement(*inset)}"></canvas>')
         label = "Choose a picture for the red frame" + (f" {number}" if len(picture_records) > 1 else "")
-        layers.append(f'<button id="choose-picture{suffix}" data-picture-frame="{suffix}" type="button" aria-label="{label}" '
-                      f'style="{placement(*frame)}"></button>')
+        button = f'<button id="choose-picture{suffix}" data-picture-frame="{suffix}" type="button"'
+        if wall_frame:
+            layers.append(movable_toy_view(game_dir, width, height, colors, "Red Picture Frame", picture, suffix,
+                                           points["Red Picture Frame"], nursery_picture=stock if source is None else source))
+            w, h = inside["width"], inside["height"]
+            style = ""
+            picture_controls += f'{button}>{label}</button>'
+        else:
+            foreground = [None] * (width * height)
+            frame, inset = draw_red_picture_frame(game_dir, foreground, width, height, colors, points["Red Picture Frame"],
+                                                  saved_rect=picture.rect if picture else None)
+            x, y, w, h = inset
+            if source is not None:
+                photo = frame_photo(source, w, h, colors)
+                for row in range(h):
+                    start = (y + row) * width + x
+                    foreground[start:start + w] = photo[row * w:(row + 1) * w]
+            frame_png = image_source(sprite_png({"width": width, "height": height, "indices": foreground}, colors))
+            layers.append(f'<img style="inset:0;width:100%;height:100%" src="{frame_png}" alt="">')
+            layers.append(f'{button} aria-label="{label}" style="{placement(*frame)}"></button>')
+            style = f' style="{placement(*inset)}"'
+        picture_key = f' data-storage-key="{photo_key}"' if play_nursery else ""
+        layers.append(f'<canvas hidden id="chosen-picture{suffix}"{picture_key} width="{w}" height="{h}" '
+                      f'data-mat="{colors[40]}" data-border="{colors[96]}" data-palette="{",".join(colors)}"{style}></canvas>')
         picture_controls += (f'<input hidden id="picture-file{suffix}" type="file" accept=".bmp,image/bmp">'
                              f'<span role="status" id="picture-status{suffix}"></span>')
     if has_picture:
@@ -1782,7 +1796,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         layers.extend(movable_toy_view(game_dir, width, height, colors, book, center=(width // 2, height // 2),
                                        hidden=True) for book in books)
         layers.extend(view for _, _, view in sorted(toys, key=lambda toy: toy[:2]))
-    if movable_toys or books:
+    if movable_toys or books or wall_frame:
         intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
         layers.append(f'<script type="module">{intercom.read_text(encoding="utf-8")}</script>')
     if first_fill_toys and not play_nursery:
@@ -1802,7 +1816,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                                      tear_level=tear_level, look_at_user=look_at_user,
                                      gaze_target=gaze_target, interactive=play_nursery,
                                      saved_appearance=saved_appearance, crib=play_nursery,
-                                     reach=bool(movable_toys or books), live=play_nursery, crawl=crawl, worn=worn,
+                                     reach=bool(movable_toys or books or wall_frame), live=play_nursery, crawl=crawl, worn=worn,
                                      books=bool(book_names))
                      if entry_index is not None else "")
     # The crib takes the baby when the pose view holds its frames (babyz/sleep.md).
@@ -1813,7 +1827,10 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                          "page. Drag the middle to move it or put it back on the shelf.")
     if dolls:
         instructions += " Pick up a doll and drag it to carry it. Let go to put it down or throw it."
-    if has_picture:
+    if wall_frame:
+        instructions += (" Drag the red picture frame. Hold it still high on the right wall and let go to hang it. "
+                         "Right-click the frame or use the button below to choose an 8-bit BMP picture.")
+    elif has_picture:
         instructions += " Press the red picture frame to choose a picture for it. It takes an 8-bit BMP file."
     if play_nursery:
         instructions += " Press the baby near the neck and drag to carry it. Release to let go."
@@ -1834,7 +1851,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         if gaze_target is not None:
             instructions += f" Gaze target relative to the entry center: ({gaze_target[0]}, {gaze_target[1]}) pixels."
     language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
-    prop_sounds = global_prop_audio(game_dir, language, mobile=has_spin, movable_toys=bool(movable_toys or books))
+    prop_sounds = global_prop_audio(game_dir, language, mobile=has_spin, movable_toys=bool(movable_toys or books),
+                                    wall_frame=wall_frame)
     star_sounds = {}
     if "Rubber Star Ball" in movable_toys:
         star_ball = PeFile(game_dir / "Resource/Toyz/Rubber Star Ball.toy")
@@ -1850,7 +1868,9 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     save_controls = save_copy_panel() if play_nursery else ""
     storage_controls = storage_panel("Nursery", save) if play_nursery else ""
     mobile_script = (Path(__file__).resolve().parents[2] / "web/babyz/mobile.mjs").read_text(encoding="utf-8") if has_spin else ""
-    scene = f'<div class="scene" data-room="Nursery"{crib}>{content}</div>'
+    # Area_Nursery::SetAdjRegion appends this rectangle to row 3 (Nursery.env RVA 0x1e00).
+    wall = ' data-wall="548,0,992,138"' if wall_frame else ""
+    scene = f'<div class="scene" data-room="Nursery"{crib}{wall}>{content}</div>'
     energy = energy_output(save) if crib else ""
     data = f"""<script type="application/json" id="window-audio">{json.dumps(window_audio(room))}</script>
 <script type="application/json" id="prop-audio">{json.dumps(prop_sounds)}</script>
@@ -1885,10 +1905,18 @@ for (const control of nurseryToys.querySelectorAll("input[type=checkbox]")) {
   });
 }
 document.addEventListener("babyz-mobile-spin", () => playFoley(propSounds, "spin"));"""
-    if dolls:
-        doll_data, doll_lines = toy_audio("Nursery", *doll_sounds(game_dir / "Resource", language, dolls))
-        data += doll_data
-        lines += "\n" + doll_lines
+    if dolls or wall_frame:
+        sounds, calls = doll_sounds(game_dir / "Resource", language, dolls)
+        if wall_frame:
+            frame_module = PeFile(frame_path)
+            sounds["frame"] = sound_bank(frame_module, frame_module, language, "SOUNDS_PICT_R1", {"hook": range(3)})
+            calls += [("red-picture-frame-hook", 'playFoley(toySounds.frame, "hook")'),
+                      ("red-picture-frame-pickup", 'playFoley(propSounds, "framePickup")'),
+                      ("red-picture-frame-drop", 'playFoley(propSounds, "frameDrop")'),
+                      ("red-picture-frame-contact", 'playFoley(propSounds, "frameDrop")')]
+        toy_data, toy_lines = toy_audio("Nursery", sounds, calls)
+        data += toy_data
+        lines += "\n" + toy_lines
     if crib:
         lines += """
 const cribSounds = JSON.parse(document.getElementById("crib-audio").textContent);

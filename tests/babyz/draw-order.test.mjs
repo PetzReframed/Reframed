@@ -132,6 +132,17 @@ test("the Floor Piano, the pillows and a clock on the wall lie below the other t
   assert.deepEqual(order(scene), ["clock", "ball", "piano"]);
 });
 
+test("a frame hangs behind toys and comes to the front in the hand", () => {
+  const frame = drawing("frame", {toyKind: "red-picture-frame", at: [100, 90], frame: "HangingA"});
+  frame.firstElementChild.dataset.wallFrame = "";
+  const {scene} = room([drawing("toy", {at: [200, 10]}), frame]);
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["frame", "toy"]);
+  scene.dataset.heldToy = "frame";
+  update();
+  assert.deepEqual(order(scene), ["toy", "frame"]);
+});
+
 test("a hidden toy, a closet and a baby that the crib or the chair holds have no level", () => {
   const toy = drawing("toy"), closet = drawing("closet", {kind: "closet-contents"});
   const {scene} = room([closet, toy, drawing("baby", {kind: "entry-centers"})], {rect: [0, 0, 50, 100], offset: 50});

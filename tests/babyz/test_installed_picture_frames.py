@@ -222,6 +222,26 @@ class InstalledPictureFrameTests(unittest.TestCase):
         self.assertEqual(re.findall(r'data-inset="([^"]*)"', model),
                          [f"79,{top},100,70" for top in (91, 91, 91, 91, 94, 97, 98, 97)])
 
+    def test_nursery_wall_and_paired_picture_insets(self):
+        from tools.babyz.nursery_browser import movable_toy_view
+
+        game = Path(GAME_DIR)
+        path = game / "Resource/Area/Nursery.env"
+        nursery = pefile.PE(str(path), fast_load=True)
+        try:
+            # SetAdjRegion puts (548, 0, 992, 138) at +0x84, row 3 of the room's regions.
+            self.assertEqual(nursery.get_data(0x1e00, 0x3c), bytes.fromhex(
+                "83ec10535657688a00000033db8bf168e00300005368240200008d4c241ce82d0d00008b8e9c0700008b3dc4450010"
+                "8d44240c81c18400000050ffd7"))
+        finally:
+            nursery.close()
+        colors = indexed_bitmap(PeFile(path).get("BMP", "NURSERY"))[3]
+        picture = PeFile(game / "Resource/BabyzRez.dll").get("BMP", "PICTURE2")
+        model = movable_toy_view(game, 1024, 768, colors, "Red Picture Frame", center=(639, 68), nursery_picture=picture)
+        self.assertIn('data-wall-frame="" transform="translate(511 -63)"', model)
+        self.assertEqual(re.findall(r'data-inset="([^"]*)"', model),
+                         [f"79,{top},100,70" for top in (97, 91, 91, 91, 91, 94, 97, 98, 97)])
+
     def test_picture_frame_code_of_babyz_exe(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
         base = exe.OPTIONAL_HEADER.ImageBase

@@ -12,11 +12,11 @@ const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, ti
 // installed filmstrips hold.
 const GROUPS = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["MountedA", 3]];
 
-function clockWith(storage, random = () => 0) {
+function clockWith(storage, random = () => 0, interval = 30) {
   const timers = new Set();
   const clock = {
     Math: {random}, localStorage: storage, addEventListener() {},
-    setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
+    setTimeout(fn, ms) { assert.equal(ms, interval); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
   };
   // One update: each timer due runs once.
@@ -40,6 +40,7 @@ function attic() {
   const doc = {addEventListener() {}, getElementById: id => toys.find(toy => toy.id === id) ?? null};
   const scene = {
     dataset: {},
+    dispatchEvent(event) { for (const fn of heard[event.type] ?? []) fn(event); },
     addEventListener(type, fn) { (heard[type] ??= []).push(fn); },
     querySelector(selector) {
       if (selector === "[data-room-floors]") return surface;
@@ -108,7 +109,7 @@ function attic() {
   const shown = toy => toy.frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name);
   // The pickups, drops and contacts of the frames, which the page plays.
   const foley = () => sounds.filter(type => /^babyz-\w+-picture-frame-(pickup|drop|contact)$/.test(type));
-  return {doc, scene, model, shown, foley, asked};
+  return {doc, scene, model, shown, foley, asked, sounds};
 }
 
 // The hand, holding the toy by AlpoSprite's anchor (128, 90), moves it to `[x, y]` in one update and lets it go there
@@ -128,6 +129,84 @@ function fromCloset(page, kind, clock) {
   assert.equal(takeFromCloset(page.doc, {toy: kind, pointer}, clock), true);
   return page.doc.getElementById(`attic-${kind}-closet-1`);
 }
+
+// A 36-pixel Red Picture Frame with the six-pixel shift between GrabbedA and HangingA. The inset follows
+// the frame through each step of MountedA. The wall stops at 80, so the bottom of the grab can reach 73.
+function nurseryFrame(records, blockers = "") {
+  const page = attic();
+  page.scene.dataset.wall = "70,0,230,80";
+  page.scene.dataset.wallBlockers = blockers;
+  const toy = page.model("red-picture-frame");
+  toy.id = "red-picture-frame-19";
+  toy.dataset = {room: "Nursery", toyKind: "red-picture-frame", wallFrame: "", placement: "100,100,136,136,30,20"};
+  toy.ownerSVGElement.removeAttribute("display");
+  const inset = {};
+  toy.querySelector = selector => selector === "[data-picture-inset]" ? {
+    setAttribute(key, value) { inset[key] = value; },
+  } : null;
+  const rest = toy.frames[0];
+  rest.setAttribute("display", "none");
+  const hanging = {...rest.attributes, "data-toy-frame": "HangingA", y: "6"};
+  delete hanging.display;
+  toy.frames.push({name: "HangingA 0", attributes: hanging, getAttribute: key => hanging[key] ?? null,
+    setAttribute(key, value) { hanging[key] = value; }, removeAttribute(key) { delete hanging[key]; }});
+  toy.frames.forEach((frame, index) => {
+    const y = [0, 0, 0, 0, 3, 6, 6][index];
+    frame.setAttribute("y", String(y));
+    frame.setAttribute("data-inset", `4,${y + 5},28,26`);
+  });
+  const {clock, advance, pending} = clockWith(keptIn(records), () => 0, 1000 / 14);
+  bindNurseryToy(toy, clock);
+  function drop(y, dx = 0) {
+    toy.listeners.pointerdown({...HAND, clientX: 110, clientY: 116});
+    toy.listeners.pointermove({...HAND, timeStamp: 73, clientX: 238 - dx, clientY: y + 90});
+    toy.listeners.pointerup({...HAND, timeStamp: 145, clientX: 238, clientY: y + 90});
+  }
+  return {...page, toy, drop, advance, pending, inset,
+    read: () => JSON.parse(records.get("babyz:Nursery:toy:" + toy.id + ":" + toy.dataset.placement))};
+}
+
+test("a Nursery picture mounts on the wall, carries its inset and reloads where the hand left it", () => {
+  const records = new Map();
+  const {toy, shown, drop, inset, read, advance, pending, sounds} = nurseryFrame(records);
+  assert.deepEqual(shown(toy), ["HangingA 0"]);
+  assert.deepEqual(inset, {x: "4", y: "11"});
+  drop(37, 1);
+  assert.deepEqual(shown(toy), ["MountedA 0"]);
+  assert.deepEqual(inset, {x: "4", y: "5"});
+  assert.ok(sounds.includes("babyz-red-picture-frame-hook"));
+  advance();
+  assert.equal(inset.y, "8");
+  advance();
+  advance();
+  assert.equal(pending(), 0);
+  assert.deepEqual(shown(toy), ["HangingA 0"]);
+  assert.equal(inset.y, "11");
+  assert.equal(read().physical, false);
+  assert.deepEqual(read().rect, [110, 43, 146, 79]);
+  const next = nurseryFrame(records);
+  assert.deepEqual(next.shown(next.toy), ["HangingA 0"]);
+  assert.deepEqual(translation(next.toy), [110, 37]);
+});
+
+test("a frame needs seven pixels of clear wall below it and a speed of at most one to hang", () => {
+  for (const [y, speed, blockers] of [[38, 0, ""], [37, 2, ""], [37, 0, "110,79,120,100"]]) {
+    const records = new Map();
+    const {toy, shown, drop, read, advance, pending, sounds} = nurseryFrame(records, blockers);
+    drop(y, speed);
+    assert.deepEqual(shown(toy), ["DroppedA 0"]);
+    assert.ok(!sounds.includes("babyz-red-picture-frame-hook"));
+    for (let i = 0; pending() && i < 100; i++) advance();
+    assert.equal(pending(), 0);
+    assert.deepEqual(shown(toy), ["RestingA 0"]);
+    assert.equal(read().physical, true);
+    assert.ok(read().rect[3] >= 180);
+    const next = nurseryFrame(records);
+    assert.deepEqual(next.shown(next.toy), ["RestingA 0"]);
+    assert.deepEqual(translation(next.toy), read().rect.slice(0, 2));
+    assert.equal(next.inset.y, "5");
+  }
+});
 
 test("the camera puts a separate Red Picture Frame at the middle horizon plus 50 and keeps the photo on pickup", () => {
   const records = new Map(), {clock, advance} = clockWith(keptIn(records)), page = attic();

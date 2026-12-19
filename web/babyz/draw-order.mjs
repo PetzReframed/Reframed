@@ -4,9 +4,10 @@
 // place, and gives each one a level, its z-index inside the scene. The room's pictures, its props and the closets have
 // none and lie below.
 
-// A sprite that the cursor grabs takes the offset 10,000 (AlpoSprite::SetGrabbing, VA 0x642b58). A clock on the wall
-// has -40,000 (Sprite_Cloc::RunClicksDropped, VA 0x697b97), and so have the Floor Piano and the two pillows while
-// nothing holds them (babyz/toys.md#the-floor-piano, babyz/toys.md#the-white-and-blue-pillow). The other toys have 0.
+// A sprite that the cursor grabs takes the offset 10,000 (AlpoSprite::SetGrabbing, VA 0x642b58). A clock or picture
+// frame on the wall has -40,000 (Sprite_Cloc and Sprite_Pict::RunClicksDropped, VA 0x697b97, 0x6a31f4), and so have
+// the Floor Piano and the two pillows while nothing holds them (babyz/toys.md#the-floor-piano,
+// babyz/toys.md#the-white-and-blue-pillow). The other toys have 0.
 const HELD = 10000, LOW = -40000;
 const FLAT = new Set(["floor-piano", "white-pillow", "blue-pillow"]);
 const ON_WALL = /^(Hanging|Bird|Mounted)A$/;
@@ -53,7 +54,8 @@ export function bindDrawOrder(doc, clock = globalThis) {
     const rect = drawnRect(toy), kind = toy.dataset.toyKind;
     if (!rect) return null;
     const held = scene.dataset.heldToy === toy.id || toy.dataset.held;
-    const hangs = kind === "cuckoo-clock" && ON_WALL.test(shownFrame(toy).dataset.toyFrame);
+    const hangs = (kind === "cuckoo-clock" || toy.dataset.wallFrame !== undefined) &&
+      ON_WALL.test(shownFrame(toy).dataset.toyFrame);
     const offset = held ? HELD : hangs || FLAT.has(kind) ? LOW : 0;
     const now = (held || hangs) && offset !== offsets.get(view);
     offsets.set(view, offset);
