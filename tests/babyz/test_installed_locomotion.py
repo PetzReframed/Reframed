@@ -11,6 +11,8 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile, lnz_sections
+from server.petz.scp import ScpFile, command_table
+from tools.babyz.entry_animation import FUSS_METASCRIPTS, fuss_groups, metascripts, vocal_actions
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -214,8 +216,45 @@ class InstalledLocomotionTests(unittest.TestCase):
                          [("push", "0x32"), ("push", "0x1e"), ("call", "0x4f9165"),
                           ("mov", "dword ptr [eax + 0x4614], 0x20"), ("mov", "eax, dword ptr [ecx + 0x46b0]"),
                           ("shl", "eax, 1"), ("mov", "ecx, 3")])
-        # State 27 pushes action 695 for a baby that fusses in a dirty diaper.
-        self.assertEqual(self.at(0x561293), [("push", "0x2b7")])
+
+    def test_the_dirty_diaper_fuss_before_locomotion(self):
+        # State 27 tests the sit flag or a 50 percent draw with status 1 and no held sprite. In area 1
+        # the goal can still veto the reaction. Check the second diaper and sprite test before 695 as well.
+        self.assertEqual(self.at(0x561174, 0x56117c, 0x561186, 0x56118c, 0x561198, 0x5611ab, 0x5611c4, 0x5611d1),
+                         [("mov", "dl, byte ptr [ecx + 0x461c]"), ("jne", "0x5611d7"),
+                          ("call", "dword ptr [edx + 0x160]"), ("cmp", "eax, 1"),
+                          ("mov", "ecx, dword ptr [eax + 0x39fc]"), ("jne", "0x561511"),
+                          ("cmp", "edx, 0x32"), ("je", "0x561511")])
+        self.assertEqual(self.at(0x5611e3, 0x5611e9, 0x5611ec, 0x56121e, 0x561235, 0x561268, 0x56126e,
+                                 0x561271, 0x56127a, 0x56128d, 0x561293, 0x5612a0),
+                         [("call", "dword ptr [eax + 0x6b0]"), ("cmp", "eax, 1"), ("jne", "0x561511"),
+                          ("mov", "cl, byte ptr [eax + 0x19]"), ("jne", "0x561511"),
+                          ("call", "dword ptr [edx + 0x160]"), ("cmp", "eax, 1"), ("jne", "0x561484"),
+                          ("mov", "ecx, dword ptr [eax + 0x39fc]"), ("jne", "0x561484"),
+                          ("push", "0x2b7"), ("call", "dword ptr [eax + 0x8e8]")])
+        # rand2(3, 6) * 14 updates, strength 25, priority 75, emotion 1 + percentChance(75).
+        self.assertEqual(self.at(0x5612aa, 0x5612ac, 0x5612ae, 0x5612b6, 0x5612ba, 0x5612bc, 0x561315, 0x561317,
+                                 0x56132a, 0x561338, 0x561371),
+                         [("push", "6"), ("push", "3"), ("call", "0x4f9165"), ("imul", "eax, eax, 0xe"),
+                          ("push", "0x19"), ("push", "0x4b"), ("push", "0x4b"), ("call", "0x555400"),
+                          ("add", "eax, 1"), ("call", "0x5a24f0"), ("call", "dword ptr [edx + 0x10]")])
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        specs = command_table(self.exe.data)
+        sources = [(name, ScpFile(module.get("SCP", name), specs)) for name in ("BABY", "CU")]
+        look = ["lookAtUser0"]
+        motion = [["playAction2", 644, 1], look, ["playAction2", 2, 1]]
+        self.assertEqual(metascripts(sources, FUSS_METASCRIPTS), {
+            "695": [[look, ["playAction2", 630, 1], *motion, ["startBlockLoop1", ["rand2", 0, 2]],
+                     look, ["playAction2", 104, 1], *motion, ["endBlock0"]]],
+            "630": [[["playLayeredVocalAction3", action, 1, 0]] for action in (112, 113)],
+            "104": [[["playLayeredVocalAction3", 112, 1, 0]]]})
+        self.assertEqual(set(vocal_actions(sources, (112, 113))), {"112", "113"})
+        groups, choices = fuss_groups(sources, sources[0][1])
+        self.assertEqual(choices, ["fuss-644-0-"] * 3 + ["fuss-644-3-"])
+        self.assertEqual(groups, [(prefix, 3, 3, [(frame, (1 << 24) if frame in cues else 0, False, ())
+                                                for frame in frames])
+                                  for prefix, frames, cues in (("fuss-644-0-", range(7205, 7227), (7206, 7214, 7222)),
+                                                               ("fuss-644-3-", range(7227, 7242), (7228, 7235)))])
 
     def test_the_frames_move_the_baby_and_each_action_aligns_to_the_last(self):
         # After a frame PopScript moves the rectangle with MoveFrameRect, or a glued frame with MoveFrameRectBall

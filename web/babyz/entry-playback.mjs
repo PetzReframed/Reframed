@@ -5432,13 +5432,30 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     leaveTickle();
     leaveSuckleSprite();
   }
+  function beforeLocomotion(sit = false) {
+    // State 27 tests plan 23's sit flag (+0x461c), otherwise a 50 percent chance for a baby in a dirty diaper
+    // with both hands free. Either path needs screen area 1 and a clear +0x19 on the goal, as on the page
+    // (0x561174-0x561235). It checks the diaper and the held sprite again before choosing 695 over the core pose.
+    const fuss = baby.diaper?.status === 1 && !carried;
+    if (!sit && !(fuss && percentChance(50))) return;
+    if (screenArea(drawPoint(drawRect())) !== 1) return;
+    if (fuss) {
+      if (!scripts?.actions[695]) return;
+      pushPlay(695);
+      // The duration and the emotion are drawn before aiming the head and popping the script (0x5612aa-0x561371).
+      const seconds = rand2(3, 6, random);
+      feel(percentChance(75) ? 2 : 1, 25, {seconds});
+    } else {
+      const core = corePose();
+      if (core !== 283) pushPlay(core);
+    }
+  }
   function locomoteToCursor(low = -30, high = 30) {
     // Step 0 of a plan whose baby is turned 60 units or more away (faceUserFirst), or of the throw (PLANS[41]):
     // locomotion mode 11 with the turns from `low` to `high` as its range, -30 to 30 for the former, and
     // LocomoteToSprite1 with the cursor, which keeps the rest of the shown action and enters state 27 (ResetStack(0,
-    // 5), VA 0x52c36c). BabyStateLocomote's entry (VA 0x560eb3) draws a percent for a baby in a dirty diaper that holds
-    // no sprite (0x561186-0x5611d1), whose fussing action the page leaves out, and another for the way the baby looks,
-    // at the cursor or the player, which the plan's own look then replaces. Its update runs in the same call
+    // 5), VA 0x52c36c). After beforeLocomotion, BabyStateLocomote's entry (VA 0x560eb3) draws a percent for the way
+    // the baby looks, at the cursor or the player, which the plan's own look then replaces. Its update runs in the same call
     // (locomote). The page answers false where it cannot play the spins.
     if (seat?.state !== "floor" || !spinsLive) return false;
     locomotionTarget = null;
@@ -5447,7 +5464,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     leaveTickle();
     leaveSuckleSprite();
     keepRest();
-    if (!carried && (baby.diaper?.status ?? 0) === 1) random();
+    beforeLocomotion();
     random();
     rotation.target = null;
     seat.locomote = {state: 27, low, high};
@@ -5642,14 +5659,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function locomoteToSprite(toy, {reach, tolerance, area, sit, point = null, watch = null, sprite = null, hand = false,
                                   low = -128, high = 128, walkFirst = false}) {
     // LocomoteToSprite1 with a toy, in locomotion mode 0: it keeps the rest of the shown action and enters state 27
-    // (ResetStack(0, 5), VA 0x52c36c), as with the cursor (locomoteToCursor). BabyStateLocomote's entry (VA 0x560eb3)
-    // tests byte 0x461c, which plan 23 sets at its 10 percent draw (`sit`), and without it draws a percent for a baby
-    // in a dirty diaper. With either, a baby in screen area 1 fusses in a dirty diaper with action 695, which the page
-    // does not hold, and otherwise pushes GetNearestActionForCorePose(0) (corePose). The entry then looks at the target
-    // at a percent draw below 75, and otherwise at the player (0x5615c2, 0x5615d2). The page answers false where it
+    // (ResetStack(0, 5), VA 0x52c36c), as with the cursor (locomoteToCursor). Plan 23 sets the sit flag at its 10
+    // percent draw (beforeLocomotion). The entry then looks at the target at a percent draw below 75, and otherwise
+    // at the player (0x5615c2, 0x5615d2). The page answers false where it
     // cannot play the walk. LocomoteToSprite1 keeps the toy at field 0x4680 (VA 0x52c3f5), and a move to a point leaves
-    // the location sprite there (locomoteToPoint). The diaper's draw needs a baby that holds no sprite
-    // (0x561195-0x5611ab). `sprite` gives the current draw rectangle of the Record Player or a flying target
+    // the location sprite there (locomoteToPoint). `sprite` gives the current draw rectangle of the Record Player or a flying target
     // (goToSprite). With `hand` the target is the cursor, whose point the page takes from the hand (handPoint),
     // and `low` and `high` give the move's range of turns, fields 0x460c and 0x4610 (targetReached).
     if (seat?.state !== "floor" || !walksLive) return false;
@@ -5659,11 +5673,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     leaveTickle();
     leaveSuckleSprite();
     keepRest();
-    const dirty = (baby.diaper?.status ?? 0) === 1;
-    if ((sit || (dirty && !carried && percentChance(50))) && !dirty && screenArea(drawPoint(drawRect())) === 1) {
-      const core = corePose();
-      if (core !== 283) pushPlay(core);
-    }
+    beforeLocomotion(sit);
     const move = {state: 27, toy, point, sprite, hand, reach, tolerance, area, watch, low, high, walkFirst,
                   toUser: !percentChance(75)};
     if (move.toUser) look("user");

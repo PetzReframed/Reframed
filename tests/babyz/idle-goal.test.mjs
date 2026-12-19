@@ -48,6 +48,12 @@ const BABBLE = [27, 120, 28, 29, 126, 132, 30, 138, 33, 144, 150, 156, 31, 162, 
 // whose action 645 says the vocal action 109 before its second frame here, and the transition from state 24 to 3 for
 // action 287 (tools/babyz/entry_animation.py POOP_GROUPS, babyz/autonomous-play.md#poop-on-the-pages).
 const POOP_SCRIPTS = {
+  // Action 695 before a move, including its optional repeats. The first three scripts of 644 share their frames.
+  695: [[["lookAtUser0"], ["playAction2", 630, 1], ["playAction2", 644, 1], ["lookAtUser0"], ["playAction2", 2, 1],
+         ["startBlockLoop1", ["rand2", 0, 2]], ["lookAtUser0"], ["playAction2", 104, 1], ["playAction2", 644, 1],
+         ["lookAtUser0"], ["playAction2", 2, 1], ["endBlock0"]]],
+  630: [[["playLayeredVocalAction3", 112, 1, 0]], [["playLayeredVocalAction3", 113, 1, 0]]],
+  104: [[["playLayeredVocalAction3", 112, 1, 0]]],
   360: [[["startBlockChance1", 70], ["lookAtUser0"], ["endBlock0"], ["startBlockElse0"], ["lookForward0"], ["endBlock0"],
          ["playAction2", 13, 1], ["playAction2", 2, ["rand2", 1, 2]], ["playAction2", 12, 1], ["startBlockChance1", 50],
          ["startBlockChance1", 50], ["setFudgerTarget2", 4, ["rand2", -20, 20]], ["setFudgerTarget2", 5, ["rand2", -3, 3]],
@@ -62,8 +68,10 @@ const POOP_SCRIPTS = {
         ["setFudgerTarget2", 17, 15]]],
 };
 const POOP_FRAMES = {645: "poop-sit-", 64: "poop-64-", 287: "reach-24-3-"};
-const POOP_VARIANTS = {662: ["poop-sit-", "poop-sit-"], 642: ["poop-642-", "poop-642-"]};
-const POOP_GROUPS = {"poop-sit-": [2, "3,3"], "poop-642-": [2, "2,2"], "poop-64-": [1, "13,13"]};
+const POOP_VARIANTS = {662: ["poop-sit-", "poop-sit-"], 642: ["poop-642-", "poop-642-"],
+                       644: ["fuss-644-0-", "fuss-644-0-", "fuss-644-0-", "fuss-644-3-"]};
+const POOP_GROUPS = {"poop-sit-": [2, "3,3"], "poop-642-": [2, "2,2"], "poop-64-": [1, "13,13"],
+                     "fuss-644-0-": [22, "3,3"], "fuss-644-3-": [15, "3,3"]};
 // The cry's metascripts 358, 347, 50 and 348 as the preparer reads them from the game's scripts, the groups of its
 // actions, one frame each here, and the transition from state 71 back to 3 (tools/babyz/entry_animation.py CRY_GROUPS,
 // babyz/autonomous-play.md#crying-on-the-pages).
@@ -439,7 +447,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                                         {dataset: {at: "0", aim: "16,100"}}, {dataset: {at: "0", aim: "4,-12"}}]};
   }
   if (poop) {
-    for (const action of [21, 109, 361]) {
+    for (const action of [21, 109, 113, 361]) {
       nodes["layered-" + action] = {dataset: {frames: "2", voice: ""}, children: [
         {dataset: {layerFrame: "1", sound: action + "a", script: "0"}}]};
     }
@@ -457,6 +465,11 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                   ...(book ? {"book-504-0-": [1, "52,52"], "book-504-1-": [1, "52,52"]} : {})};
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
+  }
+  if (poop) {
+    for (const id of ["fuss-644-0-1", "fuss-644-0-9", "fuss-644-0-17", "fuss-644-3-1", "fuss-644-3-8"]) {
+      nodes[id].dataset.cueMask = String(1 << 24);
+    }
   }
   if (hold) {
     for (const [prefix, [count]] of Object.entries(HOLD_GROUPS)) {
@@ -903,6 +916,33 @@ test("a baby turned away spins in place toward the player before its plan goes o
   assert.equal(baby.turn(), "0");
 });
 
+test("turning to the player waits for the dirty diaper fuss and its repeat", () => {
+  // The idle crawl turns the baby away at the room's edge. Once back inside the room, Babble needs a turn.
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  state.diaper = {status: 1, time: 0, countdown: 100_000, block: 140};
+  const baby = idleBaby({state, poop: true, crawl: true, live: true, spins: true, words: [804, 0, 0, 0, 0, 4, 0, 8, 8]});
+  // A prepared frame without live drawing faces forward. Keep the turn through the fuss and sitting transitions.
+  for (const node of Object.values(baby.nodes)) if (node.dataset?.hitBalls) node.dataset.liveFrame ??= "500";
+  baby.land();
+  baby.update();
+  baby.moveTo(500, 741);
+  baby.update();
+  baby.moveTo(500, 400);
+  assert.deepEqual(baby.update(), ["idle-crawl-2-1"]);
+  // The first fuss uses the long script. Feed the repeat draw once action 2 has sat the baby again.
+  baby.words.push(...Array(30).fill(0));
+  const frames = [];
+  for (let i = 0; i < 32 && baby.href() !== "#planner-1"; i++) frames.push(...baby.update());
+  assert.ok(frames.includes("fuss-644-0-21"), frames.join(" "));
+  assert.deepEqual([baby.href(), baby.turn()], ["#planner-1", "128"]);
+  // Word 4 repeats the fuss once with 104 and the shorter script of 644 (word 12).
+  baby.words.unshift(4, 12);
+  const repeat = baby.updates(24).flat();
+  const last = repeat.indexOf("fuss-644-3-14");
+  assert.ok(last >= 0 && repeat.indexOf("spin-363-1") > last, repeat.join(" "));
+  assert.deepEqual(baby.resumes().slice(-1), ["babble"]);
+});
+
 test("a page without the spins turns a baby turned away to the player at once", () => {
   // As above without the spins: the babble's step 0 turns the baby to 0 and goes on to action 2 in the same update,
   // behind the transitions from the crawl's state 5 to state 3.
@@ -928,6 +968,47 @@ const floorToy = (x, y) => ({id: "ball", dataset: {toyKind: "ball", drawRect: "-
 // pick-up, word 200, a 50, asks for no sound, word 40, a 10, leaves byte 0x461c clear, and state 27 draws for its look
 // (word 0).
 const PLAY_WORDS = [0, 0, 0, 1804, 80, 200, 40, 0];
+
+test("a baby in a dirty diaper fusses before picking up the same toy", () => {
+  const toy = movableToy(500, 690);
+  const state = poopState({status: 1, time: 0, countdown: 100_000, block: 140});
+  state.emotions = [];
+  // The ordinary pick-up leaves the sit flag clear. A draw of 49 starts 695 for six seconds of emotion 2
+  // (draw 74). After the look, 630 picks voice 113 and 644 takes its fourth script.
+  const baby = idleBaby({state, poop: true, crawl: true, live: true, spins: true, walk: true, play: true,
+                         entry: "24,24", toys: [toy], words: [...PLAY_WORDS.slice(0, -1), 196, 12, 296, 0, 4, 12]});
+  baby.moveTo(500, 650);
+  assert.deepEqual(baby.entered(), ["reach-24-3-0"]);
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(state.emotions, [{emotion: 2, about: null, priority: 75, strength: 25, updates: 84}]);
+  baby.words.push(...Array(100).fill(0));
+  assert.deepEqual(baby.updates(15).flat(), Array.from({length: 15}, (_, i) => "fuss-644-3-" + i));
+  assert.equal(baby.cues(), 2);
+  assert.deepEqual(baby.voices(), ["113a"]);
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  // No repeat. The baby sits, then reaches for the toy without drawing a new goal.
+  for (let i = 0; i < 15 && !baby.sent("toy-baby-hold").length; i++) baby.update();
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: toy.id}]);
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+  assert.equal(state.diaper.status, 1);
+});
+
+test("a draw of 50 skips a diaper fuss and a pick-up's sit flag bypasses the draw", () => {
+  for (const sit of [false, true]) {
+    const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+    state.diaper = {status: 1, time: 0, countdown: 100_000, block: 140};
+    state.emotions = [];
+    // A sit (draw 9) goes straight to the duration (three seconds) and emotion (draw 75).
+    const words = [...PLAY_WORDS.slice(0, -2), ...(sit ? [36, 0, 300, 0, 0, 8] : [40, 200, 0])];
+    const baby = idleBaby({state, poop: true, crawl: true, live: true, spins: true, walk: true, play: true,
+                           entry: "24,24", toys: [movableToy(500, 690)], words});
+    baby.moveTo(500, 650);
+    assert.deepEqual(baby.entered(), ["reach-24-3-0"]);
+    assert.deepEqual(state.emotions, sit ? [{emotion: 1, about: null, priority: 75, strength: 25, updates: 42}] : []);
+    baby.words.push(...Array(20).fill(0));
+    assert.deepEqual(baby.update(), [sit ? "fuss-644-0-0" : "idle-3-4-0"]);
+  }
+});
 
 test("the goal that plays with a toy joins the draw with the toy its filter finds, before the poop", () => {
   const shell = [0, 0, 1024, 768];
