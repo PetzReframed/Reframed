@@ -34,6 +34,7 @@ export const browserCheatWords=(object,field,i18n)=>object?.said?.[field]?browse
 // menu.options.cheat_options, and the request arguments it takes.
 export const BROWSER_CHEAT_CONTROLS=Object.freeze({
  'unlock-toys':'unlock_toys','lock-toys':'unlock_toys.lock_all','set-default-toys':'unlock_toys.defaults','set-toy-lock':'unlock_toys.single','satisfy-needs':'satisfy_needs','heal':'heal_pet','set-age':'set_age','grow-up':'grow_up',
+ 'set-affinity':'set_affinity','set-relationship':'set_relationship',
  'set-need':'set_need','set-trait':'set_personality','spay':'spay','unspay':'reverse_spay','award-certificate':'award_certificate',
  'revoke-certificate':'revoke_certificate','set-mini-game':'set_mini_game','finish-pregnancy':'finish_pregnancy',
  'speed-up-pregnancy':'speed_up_pregnancy','love':'love','make-pregnant':'make_pregnant',
@@ -45,7 +46,7 @@ export const BROWSER_CHEAT_CONTROLS=Object.freeze({
 export const browserCheatControlKey=action=>'menu.options.cheat_options.'+BROWSER_CHEAT_CONTROLS[action];
 const inventoryActions=new Set(['unlock-toys','lock-toys','set-toy-lock','set-default-toys']);
 export const isBrowserToyCaseAction=action=>inventoryActions.has(action);
-const ARGUMENTS={'set-age':['value'],'grow-up':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId','litterSize']};
+const ARGUMENTS={'set-affinity':['partnerId','value','mutual'],'set-relationship':['partnerId','value','mutual'],'set-age':['value'],'grow-up':['value'],'set-need':['need','value'],'set-trait':['trait','value'],'set-mini-game':['game','wins','played'],'speed-up-pregnancy':['seconds'],'love':['partnerId'],'make-pregnant':['partnerId','litterSize']};
 // Explicit player actions run at the Application's existing exclusive boundary.
 // Pet mutations remain in memory until the ordinary native save workflow runs.
 export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allowed=()=>true,actionAllowed=()=>true,run,inventory,pets,rooms=null,commit=()=>{}}={}){
@@ -82,7 +83,7 @@ export function createBrowserCheatOptions({runtimeSnapshot,isBusy=()=>false,allo
   if(isPet&&!allPets.has(action)&&(typeof request.petId!=='string'||!request.petId))throw TypeError('Select a pet first.');
   if((action==='set-age'||action==='grow-up')&&(!Number.isFinite(request.value)||!Number.isInteger(request.value)))throw TypeError('Enter a whole-number age / growth value.');
   if(action==='make-pregnant'&&request.litterSize!=null&&(!Number.isInteger(request.litterSize)||request.litterSize<1||request.litterSize>4))throw TypeError('Choose a litter size from 1 to 4, or natural.');
-  for(const key of keys.slice(2))if(key!=='litterSize'&&(key==='partnerId'?typeof request.partnerId!=='string'||!request.partnerId:!Number.isInteger(request[key])))throw TypeError(key==='partnerId'?'Select the other pet first.':'Enter whole numbers.');
+  for(const key of keys.slice(2))if(key!=='litterSize'&&(key==='mutual'?typeof request.mutual!=='boolean':key==='partnerId'?typeof request.partnerId!=='string'||!request.partnerId:!Number.isInteger(request[key])))throw TypeError(key==='partnerId'?'Select the other pet first.':'Enter whole numbers.');
   // Copy before queuing so changes to the caller's form cannot retarget an action.
   return{...request};
  }

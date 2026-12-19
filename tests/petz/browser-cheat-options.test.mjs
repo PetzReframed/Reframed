@@ -144,6 +144,14 @@ test('a record is said in the words of the catalog given: English by default, in
  assert.equal(browserCheatWords({message:'native <b>{name}</b>'},'message',injected),'native <b>{name}</b>');assert.equal(browserCheatWords(undefined,'reason',injected),undefined);
 });
 
+test('the two Pet Manager relationship actions accept only an explicit partner, value and direction',async()=>{
+ const f=fixture(),api=createBrowserCheatOptions({runtimeSnapshot:()=>f.state,run:op=>f.boundary.run(op),inventory:f.inventory,pets:f.pets});
+ for(const action of ['set-affinity','set-relationship']){
+  const command={action,petId:'p',partnerId:'q',value:1,mutual:true};
+  for(const patch of [{partnerId:''},{value:1.5},{mutual:1},{mutual:'false'}])assert.throws(()=>api.apply({...command,...patch}),TypeError);
+  await api.apply(command);assert.deepEqual(f.calls.filter(Array.isArray).at(-1)[1],command);
+ }
+});
 // Every sentence of the Cheat Options service is an entry of the catalog and every entry is said. The English left in
 // its modules is what the window never shows: a request it checks before it asks, a guard of the deployment's keys
 // that also hide or disable the control, Love and Make pregnant (no control since Tools > Breed), a fault of the port.

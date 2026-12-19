@@ -1,5 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createNativePetSaveWriting} from '../../web/petz/native-pet-save-writing.js';
+import {createNativePetSaveInput,nativePetSaveInputHostServices} from '../../web/petz/native-pet-save-input.js';
+import {createNativePetSaveOutput,nativePetSaveOutputHostServices} from '../../web/petz/native-pet-save-output.js';
+import {createNativeRelationshipReading} from '../../web/petz/native-relationship-reading.js';
+import {createNativePersonalityGoalScoring} from '../../web/petz/native-personality-goal-scoring.js';
+import {createNativeRelationshipManager} from '../../web/petz/native-relationship-manager.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
+import {createNativePersonalityPairWriting} from '../../web/petz/native-personality-pair-writing.js';
 import {createBrowserCheatPets} from '../../web/petz/browser-cheat-pets.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
@@ -26,6 +34,80 @@ function personality(f,info){
  const owner=f.alloc(16),values=f.alloc(22*32),d=new DataView(f.heap.bytes(owner).buffer,f.heap.bytes(owner).byteOffset,16),v=new DataView(f.heap.bytes(values).buffer,f.heap.bytes(values).byteOffset,22*32);
  f.heap.writePointer(owner,4,values);d.setInt32(8,22,true);d.setInt32(12,22,true);for(let i=0;i<22;i++){v.setInt32(i*32+4,10+i,true);v.setInt32(i*32+0x14,3,true);}f.heap.bytes(values)[21*32+0x12]=1;info.field5bb84=owner;return v;
 }
+// Give each live actor its own identity, personality and native AssociationMatrix.
+function socialPets(){
+ const f=fixture(),other=addPet(f,{id:3001,name:DOG,female:false,table:0x5b92d8}),third=addPet(f,{id:3002,name:TEST_PETS.femaleCat.name,female:true});
+ Object.assign(f.world,f.heap.hostServices,{uuidEqual:(a,b)=>Number(a.every((v,i)=>v===b[i])),getNativePersonalityPairWriteStackBytes:n=>new Uint8Array(n),resolveReferenceLinkHead:actor=>actor.links});
+ for(const [i,{actor,info}] of [f,other,third].entries()){
+  const p=f.alloc(24);f.heap.writePointer(p,20,actor);
+  actor.execution.field3d44=p;actor.execution.field3692=100+i;
+  actor.execution.field39b4=f.heap.bytes(actor,0x39b4,16).fill(i+1);
+  actor.field130={field4:0};actor.links={};actor.links.field4=actor.links.field8=actor.links;
+  info.field5bb7c=f.alloc(72);
+ }
+ const pair=(a,b)=>f.api.snapshot().find(r=>r.id===a.id()).affinities.find(p=>p.id===b.id());
+ const edit=(action,value,mutual=false)=>f.api.apply({action,petId:f.id(),partnerId:other.id(),value,mutual});
+ return {f,other,third,pair,edit};
+}
+test('Pet Manager edits numeric affinity independently of a buddy pair and the other pet',()=>{
+ const {f,other,third,pair,edit}=socialPets();
+ assert.deepEqual(pair(f,other),{id:other.id(),value:50,relationship:1,stage:0});
+ assert.deepEqual(f.api.snapshot()[0].affinities.map(p=>p.id),[other.id(),third.id()]);
+ assert.equal(f.info.field5bb7c.every(x=>x===0),true);
+ edit('set-affinity',85);
+ assert.equal(pair(f,other).value,85);assert.equal(pair(other,f).value,50);assert.equal(pair(f,third).value,50);
+ assert.equal(other.actor.links.field4,other.actor.links);
+ edit('set-relationship',2,true);
+ assert.equal(pair(f,other).relationship,2);assert.equal(pair(other,f).relationship,2);
+ assert.equal(pair(f,third).relationship,1);
+ const guid=f.heap.bytes(other.actor,0x39b4,16);
+ createNativePersonalityPairWriting(f.world).setTemporary(f.actor.execution.field3d44,guid,{field0:2,field4:3});
+ edit('set-affinity',0,true);assert.equal(pair(other,f).value,0);assert.equal(pair(f,other).stage,3);
+ edit('set-relationship',0);assert.equal(pair(f,other).relationship,0);assert.equal(pair(f,other).stage,0);
+ assert.equal(pair(other,f).relationship,2);assert.equal(pair(f,other).value,0);
+ edit('set-affinity',100);assert.equal(pair(f,other).value,100);assert.equal(pair(other,f).value,0);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('the game reads the requested affinity and relationship after a native stream round trip',()=>{
+ const {f,other,third,pair,edit}=socialPets(),world=f.world;
+ Object.assign(world,nativePetSaveInputHostServices,nativePetSaveOutputHostServices,{getNativePetSaveStackBytes:n=>new Uint8Array(n)});
+ const matrix=f.info.field5bb7c,peer=other.actor;
+ // Two learned categories near opposite limits force the adjustment to distribute the remainder.
+ for(const [category,score] of [[17,95],[18,-95]]){
+  const ref=constructNativeSpriteReference({});
+  createNativeReferenceLink(world).assign(ref,peer);
+  createNativeRelationshipManager(world).add(matrix,ref,category,score,{isPet:()=>true,identifier:t=>t.execution.field3692,guid:t=>t.execution.field39b4,equal:world.uuidEqual});
+ }
+ f.api.apply({action:'set-affinity',petId:f.id(),partnerId:third.id(),value:17});
+ edit('set-affinity',95);edit('set-relationship',2);
+ const output=createNativePetSaveOutput();createNativePetSaveWriting(world).writeRelationships(matrix,output);
+ const reader=createNativeRelationshipReading(world),loaded=reader.construct();
+ reader.read(loaded,createNativePetSaveInput(output.copyBytes()));
+ f.info.field5bb7c=loaded;
+ assert.equal(createNativePersonalityGoalScoring(world).lookup(loaded,{fieldc:peer},{}),45);
+ assert.deepEqual(pair(f,other),{id:other.id(),value:95,relationship:2,stage:0});
+ assert.equal(pair(f,third).value,17);
+ edit('set-affinity',5);assert.equal(createNativePersonalityGoalScoring(world).lookup(loaded,{fieldc:peer},{}),-45);
+ assert.equal(pair(f,third).value,17);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('two siblings still sharing a GUID cannot receive an ambiguous affinity edit',()=>{
+ const {f,other,third,edit}=socialPets();
+ other.actor.execution.field39b4.set(third.actor.execution.field39b4);
+ assert.deepEqual(f.api.snapshot()[0].affinities,[]);
+ assert.throws(()=>edit('set-affinity',80,true));
+ assert.equal(f.info.field5bb7c.every(x=>x===0),true);
+});
+test('invalid or stale pet pair changes never create social records',()=>{
+ const {f,other,edit}=socialPets();
+ for(const value of [-1,101,1.5])assert.throws(()=>edit('set-affinity',value));
+ assert.throws(()=>edit('set-relationship',3));
+ for(const partnerId of [f.id(),'stale'])assert.throws(()=>f.api.apply({action:'set-affinity',petId:f.id(),partnerId,value:80,mutual:true}));
+ const id=other.id();other.actor.execution.field39a8=0x200;
+ assert.throws(()=>f.api.apply({action:'set-relationship',petId:f.id(),partnerId:id,value:2,mutual:true}));
+ assert.equal(f.info.field5bb7c.every(x=>x===0),true);
+ assert.equal(other.info.field5bb7c.every(x=>x===0),true);
+});
 const scores=info=>new DataView(info.field5bc44.buffer,info.field5bc44.byteOffset,40);
 test('snapshot reports the native needs, sex, species, spay, certificate, personality and mini-game fields without mutation',()=>{
  const f=fixture(),traits=personality(f,f.info);f.info.flag5bbb1=1;f.info.flag5bc80=1;scores(f.info).setInt32(8,7,true);

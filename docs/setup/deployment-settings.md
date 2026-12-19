@@ -1474,7 +1474,7 @@ key and command still restrict the other tools that used them.
 
 Each action of the cheat service has its own key below `menu.options.cheat_options`:
 `unlock_toys`, `satisfy_needs`, `heal_pet`, `set_age`,
-`grow_up`, `set_need`, `set_personality`, `spay`, `reverse_spay`,
+`grow_up`, `set_need`, `set_personality`, `set_affinity`, `set_relationship`, `spay`, `reverse_spay`,
 `award_certificate`, `revoke_certificate`, `set_mini_game`,
 `finish_pregnancy`, `speed_up_pregnancy`, `love`, `make_pregnant`,
 `retake_picture`, `retake_pictures`, `stop_pregnancy`, `swap_sex`, `reset_neglect`, `neglect_pet`,

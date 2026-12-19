@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Pet Manager can now set one pet’s affinity for another from 0 to 100 and change their relationship to Enemy, Neutral or Buddy. Bring both pets out and check Both Directions to change how they feel about each other."
+    },
+    {
       "type": "tweak",
       "message": "The Family Tree now highlights the selected pet and shows portraits against pink or blue backgrounds. Large families open in an overview. Click a branch to see it at actual size, drag to move around, or choose Fit Tree to see the whole family again."
     },

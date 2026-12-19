@@ -18,7 +18,7 @@ the Intro) do not have it, and Oddballz has no Tools menu: the bar shows it only
 | Row | Command | Opens |
 | --- | --- | --- |
 | Breed... | 61208 | The Breed window |
-| Pet Manager... | 61230 | Needs, growth, personality, health, pictures and records |
+| Pet Manager... | 61230 | Needs, growth, personality, relationships, health, pictures and records |
 | Toy Case... | 61202 | Lock or unlock toys in the Carrying Case |
 | Basic Petz Editor... | 61209 | The chooser of [the pet editor](pet-editor.md) |
 
@@ -31,6 +31,21 @@ Choose **Tools > Pet Manager...** and select a pet. [Pet actions](menus.md#nativ
 take effect immediately. The game keeps running. Use **File > Save Petz** to keep the changes.
 Pets in the Carrying Case can have their neglect reset without coming out. Use [File Manager](../../interface/local-files.md#file--file-manager)
 for **Neglect...** and **Move to Petz**.
+
+### Affinity and relationships
+
+Bring two pets out of the Case. Choose **Pet** and **Other Pet** to see how the first pet feels about the second.
+**Both Directions** applies the next change to both pets. The list omits pets with a shared litter identity
+until the game assigns each sibling its own identifier.
+
+- **Set Affinity** sets the 0 to 100 score the personality system reads. The neutral score is 50.
+  The game averages learned values for the other pet's identity and sprite type. Pet Manager shifts
+  those values together within their bounds, using the ordinary learning category for a new entry.
+- **Set Relationship** writes Enemy, Neutral or Buddy through the [social pair writer](../../../web/petz/native-personality-pair-writing.js).
+  It clears the active temporary stage for the selected direction. It leaves the numeric score alone.
+  See [Affinity Goals](../pets/affinity.md) for how these relationships affect social behaviour.
+
+The ordinary pet save includes both records. The game can still change them through play.
 
 ## Toy Case
 
