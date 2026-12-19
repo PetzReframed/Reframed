@@ -148,7 +148,7 @@ METASCRIPT_COMMANDS = ("cueCode1", "playAction2", "playActionStore2", "playActio
                        "startBlockChance1", "startBlockElse0", "endBlock0", "lookAtUser0", "lookForward0",
                        "lookAtRandomPtEyes0", "lookAtRandomPt0", "lookAtUserEarCock0", "lookAtLocationEyes2",
                        "setFudgerTarget2", "setFudgerRate2", "playVocalAction2", "playLayeredVocalAction3",
-                       "playLayeredAction3")
+                       "playLayeredAction3", "playTransitionToAction1")
 # The entry's follow-up by entry action (InitBabySprite, VA 0x58606c-0x586189) and action 66, the vocal metascript the
 # follow-ups play (babyz/autonomous-play.md#fresh-entry).
 FOLLOW_UPS = {2: 73, 1: 696, 3: 697}
@@ -280,9 +280,14 @@ CRY_TRANSITION = ("cry-71-3-", 71, 3)
 # 285 they play action 525 in state 52 and actions 417 and 413 in states 39 and 38, which BuildTransition reaches from
 # state 3 and from state 2 and leaves the same way.
 CLOTHES_METASCRIPTS = (479, 480)
-CLOTHES_GROUPS = (("clothes-3-52-", None, 3, 52), ("clothes-525-", 525, 52, 52), ("clothes-52-3-", None, 52, 3),
+SITTING_52 = (("clothes-3-52-", None, 3, 52), ("clothes-525-", 525, 52, 52), ("clothes-52-3-", None, 52, 3))
+CLOTHES_GROUPS = (*SITTING_52,
                   ("clothes-2-39-", None, 2, 39), ("clothes-417-", 417, 39, 39), ("clothes-39-2-", None, 39, 2),
                   ("clothes-2-38-", None, 2, 38), ("clothes-413-", 413, 38, 38), ("clothes-38-2-", None, 38, 2))
+# State 37 reacts to a turn of the page with 675 or 401 (0x5bcdb4). The last script of 675 plays
+# action 504, which shares the sitting pose and transitions of action 525.
+BOOK_METASCRIPTS = (401, 675, 676)
+BOOK_GROUPS = (("book-504-0-", 504, 52, 52, 0), ("book-504-1-", 504, 52, 52, 1))
 CRY_REQUESTS = (108, 118, 109)
 # The crib's and sleep's page groups (babyz/sleep.md), in the order of CHAIR_GROUPS, with the script of action 2 and of
 # action 483, which have several. BabyStateInCrib, BabyStateSleep and HandleSleepScripts push these actions directly or
@@ -954,7 +959,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     *, pose_variant: int | None = None, include_held: bool = False, include_chair: bool = False,
                     include_crib: bool = False, include_reach: bool = False, include_table: bool = False,
                     include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False,
-                    include_grab: bool = False) -> dict:
+                    include_grab: bool = False, include_books: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1269,6 +1274,16 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                 sitting.update({str(action): prefix for prefix, action, *_
                                                                 in CLOTHES_GROUPS if action is not None})
                                                 idle = idle + clothes
+                                            if (include_books and "46" in variants and "390" in variants
+                                                    and "64" in sitting and "391" in sitting):
+                                                rows = BOOK_GROUPS if clothes_scripts else (*SITTING_52, *BOOK_GROUPS)
+                                                book = chair_frames(sources, master, rows)
+                                                reactions = metascripts(sources, BOOK_METASCRIPTS) if book else {}
+                                                if reactions:
+                                                    scripts.update(reactions)
+                                                    variants["504"] = [row[0] for row in BOOK_GROUPS]
+                                                    sitting["525"] = "clothes-525-"
+                                                    idle = idle + book
                                             # The pick-up and the swat join the walk, each when all its groups play.
                                             picks, pick_scripts = pick_groups(sources, master)
                                             if picks:

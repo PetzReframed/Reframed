@@ -1646,7 +1646,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                                      tear_level=tear_level, look_at_user=look_at_user,
                                      gaze_target=gaze_target, interactive=play_nursery,
                                      saved_appearance=saved_appearance, crib=play_nursery,
-                                     reach=bool(movable_toys or books), live=play_nursery, crawl=crawl, worn=worn)
+                                     reach=bool(movable_toys or books), live=play_nursery, crawl=crawl, worn=worn,
+                                     books=bool(book_names))
                      if entry_index is not None else "")
     # The crib takes the baby when the pose view holds its frames (babyz/sleep.md).
     crib = crib_attribute(pose_view) if play_nursery else ""

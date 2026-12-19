@@ -220,6 +220,9 @@ export function runMetascript(program, scripts, stored, rand15, voice, eyes) {
       if (voice && (command === "playLayeredAction3" || voice.canTalk())) voice.layered(action, count);
       continue;
     }
+    // A null variant requests just the transition to the action's starting pose (PushTransitionToAction,
+    // 0x4d8330). The rest of the script runs when the transition finishes, including 401's layered sound.
+    if (command === "playTransitionToAction1") return [[value(args[0]), null]];
     if (command.startsWith("playAction") || command === "playVocalAction2") {
       const action = value(args[0]);
       const count = value(args[1]);
@@ -416,10 +419,12 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // BabyGoalEat (7) checks comfort before it rules out these sprites (0x544587).
   passesComfort();
   // BabyGoalPictureBook (20) and BabyGoalPlayBlocks (21) refuse a prop or a fixture as well (0x547d44-0x547d78,
-  // 0x5482ac-0x5482f5) and ask AmIOKToDoStuff (0x547da1, 0x548327). The page leaves out the reading plan
-  // of goal 20 for toy type 39. Goal 21 needs a block of type 6 (0x548506).
+  // 0x5482ac-0x5482f5) and ask AmIOKToDoStuff (0x547da1, 0x548327). Goal 20 needs energy 25, event 17
+  // or 13 and a book of type 39 (0x547dcb-0x547e59). The page number lives on the toy across events.
   if (!prop) {
-    ok();
+    if (ok() && energy >= 25 && (event === 17 || event === 13) && sprite.type === 39) {
+      found.push({name: "pictureBook", weight: 500, priority: 98, sprite: sprite.toy});
+    }
     if (ok()) passesComfort();  // Goal 21 checks comfort after AmIOKToDoStuff (0x548383).
   }
   // BabyGoalPlayMusic (22) refuses a sprite whose adjective 34 is not above 0 (0x54930b-0x549327), a baby whose active
@@ -501,10 +506,10 @@ export function drawGoal(todo, rand15) {
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
 const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, chaseSprite: 4, cry: 5, dropSprite: 6, highchair: 12,
                   idle: 14, inCrib: 15,
-                  lookAroundAtToys: 17, playMusic: 22, playWithSprite: 23, poop: 24, reactToClothing: 25,
+                  lookAroundAtToys: 17, pictureBook: 20, playMusic: 22, playWithSprite: 23, poop: 24, reactToClothing: 25,
                   reactToMusic: 27, sleep: 32, suckleSprite: 34, throwSpriteAtSprite: 37};
-const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 22: 26, 24: 28, 25: 30,
-                 26: 29, 27: 7, 32: 35, 34: 37};
+const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 20: 24, 22: 26,
+                 24: 28, 25: 30, 26: 29, 27: 7, 32: 35, 34: 37};
 
 function emptyGoal() {
   // GoalToken::InternalInitialize (0x5aa24c) and the plan token's initialization (0x5a89a3, 0x5a9730). Babble keeps its
@@ -521,6 +526,13 @@ function emptyGoal() {
 
 // The plans' percent draws, rand() >> 2 modulo 100.
 const percent = page => (page.random() >> 2) % 100;
+// On the way to a record player or a book the baby can vocalize once (0x56a76a, 0x56fe11).
+function soundOnTheWay(plan, page, about) {
+  if (plan.sung || percent(page) >= 5) return;
+  page.requestSound([23, 23, 111][(page.random() >> 2) % 3]);
+  plan.sung = true;
+  plan.emotion = page.feel?.(0, 100, {seconds: 3, about}) ?? null;
+}
 // Step 0 of the babble, the cry, LookAroundAtToys and the poop goes on to step 4 for a turn below 60 either way
 // (GetSpriteRotation1, slot +0x47c, VA 0x568ab9, 0x569f7e-0x569fbd, 0x56f074-0x56f0b3, 0x572915-0x57295d). A larger
 // turn resets the locomotion variables, sets locomotion mode 11 with the turns from -30 to 30 as its range and calls
@@ -1112,11 +1124,8 @@ const PLANS = {
       if (!page.goToSprite(player)) goals.planFailure();
       return;
     }
-    if (plan.step === 1 && !plan.sung && percent(page) < 5) {
-      page.requestSound([23, 23, 111][(page.random() >> 2) % 3]);
-      plan.sung = true;
-      plan.emotion = page.feel?.(0, 100, {seconds: 3, about: player}) ?? null;
-    } else if (plan.step === 2) {
+    if (plan.step === 1) soundOnTheWay(plan, page, player);
+    else if (plan.step === 2) {
       const style = player.style();
       plan.dances = style === 0 || style === 1;
       plan.value = Number(style === 1);
@@ -1151,6 +1160,27 @@ const PLANS = {
       }
     }
     if (plan.step !== 17 && page.frames() % 14 === 0 && !player.playing()) goals.setupGoToStep(plan, 16);
+  },
+  // BabyPlanPictureBook (0x56fc4a). The filter clears the parameter at 0x548046, so step 0 walks to the
+  // book. Step 4 starts state 37. If the baby faces away from the pictures, the book moves out of range
+  // or someone picks it up, step 36 watches it once before finishing (0x570066-0x5700e3, 0x570158-0x5701a6).
+  24(goals, plan, page, goal, start) {
+    const book = goal.sprite;
+    goals.free.look = 0;
+    goals.free.talk = false;
+    if (!page.toyThere(book)) {
+      goals.planFailure();
+      return;
+    }
+    if (start) plan.sung = false;
+    if (plan.step === 0) {
+      if (!page.locomoteToSprite(book, {reach: 200, tolerance: 128, area: 1, sit: false})) goals.planFailure();
+    } else if (plan.step === 1) soundOnTheWay(plan, page, book);
+    else if (plan.step === 4) page.readBook(book);
+    else if (plan.step === 5 && (page.inHand(book) || !page.facingBook(book))) goals.setupGoToStep(plan, 36);
+    else if (plan.step === 8) goals.planSuccess();
+    else if (plan.step === 36) page.watch(book);
+    else if (plan.step === 38) goals.setupGoToStep(plan, 8);
   },
   // BabyPlanPlayMusic (0x57167f, its steps by the byte at 0x5722bb of the counter into the table at 0x57228b,
   // babyz/autonomous-play.md#playing-music), the plan of goal 22, whose sprite is the instrument that sent the event.
@@ -1275,9 +1305,9 @@ export function createGoalManager(page) {
     }
     if (goal.status === 3 || goal.status === 4) goal.status = 5;
     if (goal.status !== 0) return;
-    // BabyGoalReactToMusic::Execute leaves the byte clear (0x54ca89-0x54cabe), and BabyGoalSuckleSprite::Execute sets
+    // The book and the reaction to music leave the byte clear (0x54810d, 0x54ca89). The suckle sets
     // byte 0x15d in its place (0x54e318).
-    goal.ends = ![27, 34].includes(goal.id);
+    goal.ends = ![20, 27, 34].includes(goal.id);
     goal.plan.id = PLAN_OF[goal.id];
     // BabyGoalChaseSprite draws before it tests Flies, so even the bunny takes the draw (0x543d34-0x543da8).
     if (goal.id === 4 && page.canCrawl?.() && percent(page) < 50 && goal.sprite.flies > 0) goal.plan.id = 29;
@@ -1471,9 +1501,9 @@ export function createGoalManager(page) {
     update();
   }
   function cleanUp(plan) {
-    // DispatchPlans with its second argument set calls the plan's CleanUp, which takes away the emotion that plan 7, 28
-    // or 29 gave the baby (0x56ba43, 0x57323b, 0x573c6f). A goal that is only deleted leaves its plan's emotion to the
-    // baby.
+    // DispatchPlans with its second argument set calls the plan's CleanUp, which takes away the emotion that
+    // plan 7, 24, 28 or 29 gave the baby (0x56ba43, 0x5702de, 0x57323b, 0x573c6f). A goal that is only deleted
+    // leaves its plan's emotion to the baby.
     page.unfeel?.(plan.emotion);
     // Plan 7's CleanUp then draws a percent below the urgency of drama variable 4 and one below 50, which would set
     // the baby's want to concept 104 (0x56ba51-0x56bab5). Only that want marks the variable (SetWhatICurrentlyWant,
@@ -2422,7 +2452,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     },
     // How far the bottom of the baby's draw rectangle lies below the instrument's (slot +0x38, 0x571e97-0x571eb3).
     bottomBelow: toy => drawRect()[3] - heldRect(toy)[3],
-    playMusic,
+    playMusic, readBook,
+    facingBook(book) {
+      const [left, top, right] = drawRect(), [l, t, r, b] = heldRect(book);
+      return Math.abs(turn) >= 90 && top >= t - 50 && top <= b + 200 && right >= l - 50 && left <= r + 50;
+    },
     // The suckle (PLANS[37], babyz/illness.md#the-medicine-on-the-pages): brain values 3 and 4, whether the hand holds
     // the sprite, IsLocomotionTargetReached with its second argument set, GetToyDistFromChrzMouth and SuckleSprite1.
     brain: number => brain(number),
@@ -2498,7 +2532,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // only for a character whose host is an Area (VA 0x5a39ac-0x5a39d9), so the page searches theirs for a baby on the
     // floor, where it draws the walk live that the play with a plush needs (babyz/autonomous-play.md#other-events).
     const here = sprite?.type === 47 ? dances : sprite?.noisy > 0 ? playsMusic : walksLive && seat?.state === "floor";
-    if (!sprite || !here) return;
+    if (!sprite || !here || (sprite.type === 39 && !readsBooks)) return;
     if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) goals.deleteAll(-1);
     searchAndAdd(eventGoalsHere(event, sprite));
   }
@@ -2657,7 +2691,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const groupStates = prefix => doc.getElementById(prefix + "0").dataset.states.split(",").map(Number);
   // The end state of the last action queued, or the neutral state.
   const queuedEnd = () => seat.queue.findLast(entry => entry.action)?.action.end ?? seat.neutral;
-  function push(prefix, events = null, spin = null) {
+  function push(prefix, events = null, spin = null, transitionOnly = false) {
     // PushScript appends the action behind the transition from the neutral state (babyz/autonomous-play.md). After an
     // action still queued, as the actions of a metascript follow one another, the page takes that action's end state,
     // and after a suppressed transition none. `events` holds the commands between the action's frames, each marked
@@ -2670,7 +2704,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const steps = TRANSITIONS.filter(name => doc.getElementById(name + "0")).map(name => [name, ...groupStates(name)]);
     const path = seat.suppress || from === null || from === start ? [] : transitionPath(steps, from, start);
     seat.suppress = false;
-    for (const name of [...path, prefix]) {
+    for (const name of transitionOnly ? path : [...path, prefix]) {
       const ids = frameGroup(name);
       const [start, end] = groupStates(name);
       const action = {start, end, last: ids.at(-1)};
@@ -2719,7 +2753,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.neutral = seat.shown.action.end;
     for (const [action, variant] of plays) {
       const events = doc.getElementById(`events-${action}-${variant}`);
-      if (actions[action]) seat.queue.push(metascript(action, variant));
+      if (variant === null) push(variants[action]?.[0] ?? scripts.frames[action], null, null, true);
+      else if (actions[action]) seat.queue.push(metascript(action, variant));
       // On the changing table and in the tub a metascript's actions play by their groups (pushTable, pushBath).
       else if (placeActions()?.[action]) push(placeActions()[action][variant]);
       else if (action === 2) push(actionTwo(queuedEnd()));
@@ -5811,6 +5846,55 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     push(percentChance(50) ? swat.again : swat.group);
     popFloor();
   }
+  // PictureBook1 keeps the rest of the shown action, sets the interactor and enters state 37
+  // (0x52c852-0x52c923). A new baby has no words for the pictures. The page plays the reactions that
+  // do not require a learned word or a voice phrase (babyz/autonomous-play.md#reading-a-picture-book).
+  const readsBooks = walksLive && [401, 675, 676].every(action => scripts.actions[action]) &&
+    scripts.variants?.[504]?.every(liveGroup);
+  function readBook(toy) {
+    interactorToy = toy;
+    Object.assign(seat, {reach: null, look: null});
+    endLocomotion();
+    keepRest();
+    pushPlay(2);
+    seat.play = {toy, book: {page: toy.dataset.pictureBook, sinceTurn: 0, count: 0, side: 2, look: true}};
+    bookUpdate();
+  }
+  function bookUpdate() {
+    const {toy, book} = seat.play;
+    book.count++;
+    book.sinceTurn++;
+    // Without a word for the picture, a vocalization at an even draw (0x5bca69-0x5bcd00).
+    if (((book.sinceTurn < 56 && percentChance(3)) || percentChance(2)) && percentChance(50)) {
+      requestSound([22, 22, 25, 111][(random() >> 2) % 4]);
+    }
+    // A turn can queue a reaction while fewer than ten entries remain (0x5bcd82-0x5bcdcf).
+    if (book.page !== toy.dataset.pictureBook) {
+      book.page = toy.dataset.pictureBook;
+      book.sinceTurn = 0;
+      if (seat.queue.length < 10) pushPlay((random() >> 2) % 2 ? 401 : 675);
+    }
+    // After looking at the player choose either picture. Otherwise switch sides or look up (0x5bd208).
+    if (book.look) {
+      book.side = book.side === 2 ? Number(!percentChance(50)) : percentChance(25) ? 2 : 1 - book.side;
+      if (book.side === 2) look("user");
+      else {
+        const [x, y] = drawPoint(heldRect(toy));
+        lookAtTarget({point: [x + (book.side ? 50 : -50), y]});
+      }
+    }
+    book.look = percentChance(1);
+    if (!popFloor()) return;
+    // On an empty stack try to finish after 210 updates on this spread and 420 in all
+    // (0x5bd401-0x5bd465). Otherwise sit or react again (0x5bd4ac-0x5bd50f).
+    if (book.sinceTurn > 210 && book.count > 420 && percentChance(25)) {
+      seat.play = null;
+      goals.setPlanStepStatus(3);
+      return;
+    }
+    pushPlay(percentChance(10) ? 401 : 2);
+    popFloor();
+  }
   function playMusic(toy) {
     // PlayMusic2 (slot +0x810, VA 0x52cc65) makes the instrument the interactor (field 0x540c), keeps the rest of the
     // shown action (ResetStack(0, 5), 0x52cddb) and enters state 39, BabyStatePlayMusic (VA 0x6055b0, 0x52cde1). Its
@@ -5904,13 +5988,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       else mayEndUpdate();
       return;
     }
-    // States 36, 47, 15, 48 and 39, the pick-up, the swat, the drop, the throw and the play at an instrument
-    // (pickUpdate, swatUpdate, dropUpdate, throwUpdate, musicUpdate).
+    // States 36, 47, 15, 48, 39 and 37, the pick-up, the swat, the drop, the throw, music and reading
+    // (pickUpdate, swatUpdate, dropUpdate, throwUpdate, musicUpdate, bookUpdate).
     if (seat.play) {
       if (seat.play.swat) swatUpdate();
       else if (seat.play.drop) dropUpdate();
       else if (seat.play.throw) throwUpdate();
       else if (seat.play.music) musicUpdate();
+      else if (seat.play.book) bookUpdate();
       else pickUpdate();
       return;
     }
@@ -6390,12 +6475,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function poopDue() {
     // BabyGoalPoop::Filter (0x54bafc) needs the poop countdown run out, the active goal's byte 0x15f clear, which the
-    // entry's goal 8, the music's goal 22 and the reach's goal 26 set among the page's goals (0x545a4b, 0x549e0a,
-    // 0x54c0ca), and a diaper status other than 2 (0x54bbc9, 0x54bbe2). The page plays the poop only on the floor,
-    // where its plans play their scripts.
+    // entry, book, music and reach set among the page's goals (0x545a4b, 0x548124, 0x549e0a, 0x54c0ca), and a diaper
+    // status other than 2 (0x54bbc9, 0x54bbe2). The page plays the poop only on the floor, where its plans play
+    // their scripts.
     const diaper = baby.diaper;
     return Boolean(diaper) && seat?.state === "floor" && diaper.countdown < 1 && diaper.status !== 2 &&
-      ![8, 22, 26].includes(goals.active().id);
+      ![8, 20, 22, 26].includes(goals.active().id);
   }
   function setDiaper(status) {
     // SetDiaperStatus (slot +0x164, 0x590b8b): status 1 keeps the time, time(), and restarts the poop countdown at

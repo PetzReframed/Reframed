@@ -193,6 +193,68 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x549ffd, "jne", "0x54a006"), (0x549fff, "xor", "eax, eax"),
                    (0x54a191, "call", "dword ptr [edx + 0x8c8]")])
 
+    def test_the_picture_book_events_and_plan(self):
+        # BabyGoalPictureBook checks the baby's energy, event and toy type. Both events give priority 98,
+        # parameter 0, weight 500 and plan 24.
+        self.same([(0x547da1, "call", "dword ptr [edx + 0x8c8]"), (0x547dcb, "cmp", "eax, 0x19"),
+                   (0x547dd7, "cmp", "dword ptr [ebp + 0x10], 0x11"),
+                   (0x547ddd, "cmp", "dword ptr [ebp + 0x10], 0xd"), (0x547e56, "cmp", "eax, 0x27"),
+                   (0x54803d, "mov", "dword ptr [eax], 0x62"), (0x548046, "mov", "dword ptr [ecx], 0"),
+                   (0x54804c, "mov", "dword ptr [ebp - 0x14], 0x1f4"),
+                   (0x54812e, "mov", "dword ptr [edx + 0x44], 0x18")])
+        # BabyPlanPictureBook walks to 200 pixels, starts state 37 and checks the turn and both rectangles.
+        # Step 36 watches once, then step 38 goes to 8.
+        self.assertEqual(struct.unpack("<8I", self.read(0x570297, 32)),
+                         (0x56fd20, 0x56fe11, 0x56ffc9, 0x56ffef, 0x5700ed, 0x570158, 0x57018c, 0x5701ae))
+        self.assertEqual([i for i, case in enumerate(self.read(0x5702b7, 39)) if case != 7], [0, 1, 4, 5, 8, 36, 38])
+        self.same([(0x56fdd7, "mov", "dword ptr [eax + 0x4608], 0xc8"), (0x56fe06, "call", "dword ptr [eax + 0x7ec]"),
+                   (0x56fe37, "cmp", "edx, 5"), (0x56fe4c, "push", "0x6f"), (0x56fe4e, "push", "0x17"),
+                   (0x56fe50, "push", "0x17"), (0x56fe77, "push", "0x2a"),
+                   (0x56ffe4, "call", "dword ptr [eax + 0x804]"), (0x52c91e, "push", "0x25"),
+                   (0x570066, "cmp", "dword ptr [ebp - 0x38], -0x5a"), (0x57006c, "cmp", "dword ptr [ebp - 0x38], 0x5a"),
+                   (0x570075, "sub", "eax, 0x32"), (0x570080, "add", "ecx, 0xc8"), (0x57008e, "sub", "edx, 0x32"),
+                   (0x570099, "add", "eax, 0x32"), (0x5700bc, "call", "dword ptr [edx + 0x444]"),
+                   (0x5700c6, "push", "0x24"), (0x570184, "call", "dword ptr [eax + 0x840]"), (0x57018c, "push", "8")])
+
+    def test_reading_and_turning_the_pages(self):
+        # BabyStatePictureBook counts the updates since the page turn and since entry. A page turn resets
+        # only the first count and, with fewer than ten entries left, draws 675 or 401.
+        self.same([(0x5bc958, "push", "2"), (0x5bc9a4, "call", "dword ptr [edx + 0x3f0]"),
+                   (0x5bc9ce, "mov", "dword ptr [edx + 0x7620], 0"), (0x5bc9db, "mov", "dword ptr [eax + 0x7624], 0"),
+                   (0x5bca6c, "cmp", "dword ptr [eax + 0x7620], 0x38"), (0x5bca88, "cmp", "edx, 3"),
+                   (0x5bcaaa, "cmp", "edx, 2"), (0x5bccd6, "cmp", "edx, 0x32"),
+                   (0x5bcce7, "push", "0x6f"), (0x5bcce9, "push", "0x19"), (0x5bcceb, "push", "0x16"),
+                   (0x5bcced, "push", "0x16"), (0x5bcd82, "cmp", "edx, dword ptr [ecx + 0x761c]"),
+                   (0x5bcd99, "mov", "dword ptr [edx + 0x7620], 0"), (0x5bcda6, "call", "0x4dbfde"),
+                   (0x5bcdae, "cmp", "dword ptr [ebp - 0x7c], 0xa"),
+                   (0x5bcdb4, "push", "0x191"), (0x5bcdb9, "push", "0x2a3")])
+        # The three looks, the two time limits at the end of the stack and the draw to keep sitting or react.
+        self.same([(0x5bd244, "cmp", "edx, 0x32"), (0x5bd272, "cmp", "edx, 0x19"),
+                   (0x5bd326, "sub", "ecx, 0x32"), (0x5bd337, "add", "edx, 0x32"), (0x5bd3ba, "cmp", "edx, 1"),
+                   (0x5bd412, "cmp", "dword ptr [ecx + 0x7620], 0xd2"), (0x5bd41c, "jle", "0x5bd47b"),
+                   (0x5bd421, "cmp", "dword ptr [edx + 0x7624], 0x1a4"), (0x5bd42b, "jle", "0x5bd47b"),
+                   (0x5bd440, "cmp", "edx, 0x19"), (0x5bd4bf, "cmp", "edx, 0xa"),
+                   (0x5bd4da, "mov", "dword ptr [ebp - 0x18c], 0x191"),
+                   (0x5bd4ce, "mov", "dword ptr [ebp - 0x18c], 2")])
+
+    def test_picture_book_reactions(self):
+        from server.petz.scp import ScpFile, command_table
+        from tools.babyz.entry_animation import BOOK_GROUPS, BOOK_METASCRIPTS, SITTING_52, chair_frames, metascripts
+
+        library = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        specs = command_table(self.exe.data)
+        sources = [(name, ScpFile(library.get("SCP", name), specs)) for name in ("BABY", "CU")]
+        groups = chair_frames(sources, sources[0][1], (*SITTING_52, *BOOK_GROUPS))
+        self.assertEqual([len(frames) for _, _, _, frames in groups], [4, 15, 5, 8, 8])
+        self.assertEqual([frames[4][3] for *_, frames in groups[3:]], [(198, 199, 200, 201), (202, 203, 204)])
+        scripts = metascripts(sources, BOOK_METASCRIPTS)
+        self.assertEqual([ops[0] for ops in scripts["401"]],
+                         [["playTransitionToAction1", 391], ["playTransitionToAction1", 64]])
+        self.assertEqual(scripts["675"], [[["playAction2", 676, 1], ["playAction2", action, count]]
+                                          for action, count in [(46, 1), (64, 1), (390, 1), (504, ["rand2", 2, 4])]])
+        self.assertEqual(scripts["676"], [[["playLayeredVocalAction3", sound, 1, 0] for sound in sounds]
+                                          for sounds in [(23,), (26,), (26, 26)]])
+
     def test_goal_35_draws_for_event_19_and_refuses_a_baby_below_stage_1(self):
         # BabyGoalTalkAboutSprite::Filter refuses a crying baby, lets event 20 on, draws (rand() >> 2) % 100 for event
         # 19 and refuses it below 90, and then refuses a baby below development stage 1 in skill 1.

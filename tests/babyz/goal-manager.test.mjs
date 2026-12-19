@@ -1584,15 +1584,58 @@ test("the search of an event answers a plush, the Back Yard's DistantDog and a b
   assert.deepEqual(asked, ["ok", "cry", "percent", "ok", "ok", "percent", "percent", "ok", "ok", "percent"]);
 });
 
-test("a picture book never draws ordinary play from a page turn or a drop", () => {
+test("an energetic baby answers a book's page turn or drop with reading alone", () => {
   const book = {kind: 6, type: 39, concept: 103, toy: {}};
   for (const event of [13, 17]) {
     const calls = [];
     const ok = () => { calls.push("ok"); return true; };
-    const goals = searchEventGoals(event, book, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null, ok);
-    assert.equal(goals.some(goal => goal.name === "playWithSprite"), false);
+    const search = (energy, number = event) =>
+      searchEventGoals(number, book, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null, ok, {energy});
+    assert.deepEqual(search(25), [{name: "pictureBook", weight: 500, priority: 98, sprite: book.toy}]);
     // Chase, picture book, blocks and reaction to music. Goal 23 rules out a book before this test.
     assert.equal(calls.length, 4);
+    assert.deepEqual(search(24), []);
+    assert.deepEqual(search(25, 19), []);
+  }
+});
+
+test("the baby goes to a picture book, reads until it moves away and watches once when it does", () => {
+  for (const change of ["held", "distant", "gone", "done"]) {
+    const view = page({words: [16, 8]}), book = {}, goals = createGoalManager(view);
+    const record = name => (...args) => { view.calls.push([name, ...args]); };
+    Object.assign(view, {
+      toyThere: () => true, readBook: record("read"), watch: record("watch"),
+      requestSound: record("sound"), feel: record("feel"), inHand: () => false, facingBook: () => true,
+    });
+    view.locomoteToSprite = (...args) => { view.calls.push(["walk", ...args]); return true; };
+    goals.addGoal({id: 20, priority: 98, sprite: book});
+    goals.update();
+    assert.deepEqual(view.calls, [["started", "pictureBook"], ["walk", book, {reach: 200, tolerance: 128,
+                                                                             area: 1, sit: false}]]);
+    assert.deepEqual([goals.active().ends, goals.active().plan.id, goals.active().plan.step], [false, 24, 1]);
+    assert.deepEqual(goals.free, {look: 0, talk: false});
+    view.calls.length = 0;
+    // A 4 percent draw on the way to the book. The sound is drawn only once.
+    goals.update();
+    goals.update();
+    assert.deepEqual(view.calls, [["sound", 111], ["feel", 0, 100, {seconds: 3, about: book}]]);
+    goals.setPlanStepStatus(3);
+    goals.addGoal({id: 20, priority: 98, sprite: book});
+    goals.update();
+    assert.deepEqual(goalsOf(goals), [[20, 98, 1]]);
+    assert.equal(goals.active().plan.step, 5);
+    assert.deepEqual(view.calls.at(-1), ["read", book]);
+    view.inHand = () => change === "held";
+    view.facingBook = () => change !== "distant";
+    view.toyThere = () => change !== "gone";
+    if (change === "done") goals.setPlanStepStatus(3);
+    else goals.update();
+    if (change === "held" || change === "distant") {
+      assert.deepEqual(view.calls.at(-1), ["watch", book]);
+      assert.equal(goals.active().plan.step, 37);
+      goals.setPlanStepStatus(3);
+    }
+    assert.deepEqual(goalsOf(goals), []);
   }
 });
 

@@ -107,6 +107,13 @@ test("a script's rand2 always draws, and a low above the high draws from the hig
   assert.equal(resolveRand(4, 1, draws([8])), 1 + 2 % 2);
 });
 
+test("a picture book can request the transition to an action without playing the action", () => {
+  const run = program([["playTransitionToAction1", 391], ["playTransitionToAction1", 64]]);
+  assert.deepEqual(runMetascript(run, {}, {}, draws([])), [[391, null]]);
+  assert.deepEqual(runMetascript(run, {}, {}, draws([])), [[64, null]]);
+  assert.equal(runMetascript(run, {}, {}, draws([])), null);
+});
+
 test("metascript 10 plays action 11, stores the script action 9 plays and plays it again", () => {
   const stored = {};
   const run = program(SCRIPTS[10][0]);
@@ -350,7 +357,7 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
-                   stored = null, music = false, instrument = false, suckle = false} = {}) {
+                   stored = null, music = false, instrument = false, book = false, suckle = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -394,8 +401,11 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {}),
               ...(clothes ? CLOTHES_SCRIPTS : {}), ...(music ? {382: [[["playAction2", 2, 1]]]} : {}),
               ...(instrument ? {536: [[["playAction2", 3, 1]]]} : {}),
+              ...(book ? {401: [[["playTransitionToAction1", 391], ["playAction2", 391, 1]]],
+                          675: [[["playAction2", 676, 1], ["playAction2", 504, 1]]],
+                          676: [[["playLayeredVocalAction3", 23, 1, 0]]]} : {}),
               ...(suckle ? {347: [[["playAction2", 2, 1]]]} : {})},
-    frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry ? CRY_FRAMES : {}),
+    frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry || book ? CRY_FRAMES : {}),
              ...(hold ? HOLD_FRAMES : {}), ...(clothes ? {525: "clothes-525-", 417: "clothes-417-"} : {})},
     ...(hold ? {hold: HOLD} : {}),
     ...(voice ? {followUp: 73} : {}),
@@ -403,6 +413,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     ...(walk ? {walk: WALK} : {}), ...(play ? {pickUp: PICK, swat: SWAT} : {}),
     ...(followUps || poop || cry || crawl ? {variants: {...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
                                                         ...(cry ? CRY_VARIANTS : {}),
+                                                        ...(book ? {504: ["book-504-0-", "book-504-1-"]} : {}),
                                                         ...(crawl ? CRAWL_VARIANTS : {})}} : {})})}}};
   if (voice) {
     nodes["baby-voice"] = {dataset: {babble: BABBLE.join(",")}};
@@ -430,9 +441,10 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   for (const id of ["held-reference-0", "held-still-0", "held-moving-0"]) nodes[id] = frame({});
   nodes["entry-reference-0"] = frame(entry ? {states: entry} : {});
   const groups = {...GROUPS, "idle-sit-": [sit, "24,24"], ...(followUps ? FOLLOW_UP_GROUPS : {}),
-                  ...(poop ? POOP_GROUPS : {}), ...(cry ? CRY_GROUPS : {}), ...(crawl ? CRAWL_GROUPS : {}),
+                  ...(poop ? POOP_GROUPS : {}), ...(cry || book ? CRY_GROUPS : {}), ...(crawl ? CRAWL_GROUPS : {}),
                   ...(spins ? SPIN_GROUPS : {}), ...(walk ? WALK_GROUPS : {}), ...(play ? PLAY_GROUPS : {}),
-                  ...(hold ? HOLD_GROUPS : {}), ...(clothes ? CLOTHES_GROUPS : {})};
+                  ...(hold ? HOLD_GROUPS : {}), ...(clothes || book ? CLOTHES_GROUPS : {}),
+                  ...(book ? {"book-504-0-": [1, "52,52"], "book-504-1-": [1, "52,52"]} : {})};
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
   }
@@ -514,7 +526,9 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       if (node.dataset?.hitBalls) node.dataset.hitBalls = "[[81,0,0,12],[35,9,-32,9],[36,-16,-34,9]]";
     }
   }
-  if (clothes) for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.liveFrame ??= "500";
+  if (clothes || book) {
+    for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.liveFrame ??= "500";
+  }
   const timers = [];
   const clock = {
     matchMedia: () => ({matches: false}),
@@ -1816,6 +1830,45 @@ test("a crawling hand that comes down across the Block Bucket's depth line puts 
   assert.deepEqual(stopped.updates(6).at(-1), ["idle-crawl-2-0"]);
   assert.deepEqual([stopped.at(), stopped.sent("toy-nudge"), stopped.sent("toy-used")],
                    ["translate(500 640)", [], []]);
+});
+
+test("a baby facing a book looks at a picture and reacts to a page turn without restarting the walk", () => {
+  const toys = [], book = roomToy("book", "alphabet-book", 500, 575);
+  book.dataset.pictureBook = "1";
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, book: true, toys,
+                         words: [804, 0, 0, 0, 0, 4, 0, 8, 8]});
+  // Crawling to the room's bottom edge turns the baby toward the top of the room.
+  baby.land();
+  baby.update();
+  baby.moveTo(500, 741);
+  baby.update();
+  assert.equal(baby.turn(), "128");
+  baby.moveTo(500, 650);
+  toys.push(book);
+  const send = event => baby.binding.pushed({event, toy: book, sprite: {type: 39, kind: 6, concept: 103, toy: book}});
+  // Word 80 draws 20 percent, so the baby looks left and keeps sitting between turns.
+  baby.words.push(...Array(3000).fill(80));
+  send(17);
+  baby.updates(15);
+  assert.equal(baby.resumes().at(-1), "pictureBook");
+  assert.ok(baby.looks().some(([kind, point]) => kind === "follow" && point[0] === 450 && point[1] === 575));
+  // The even draw takes 675 with the first script of 504.
+  book.dataset.pictureBook = "2";
+  send(13);
+  assert.ok(baby.updates(10).flat().includes("book-504-0-0"));
+  baby.updates(275);
+  // At 300 updates turn again. Word 84 takes 401. It asks for just the transition before playing 391 once.
+  baby.words.fill(84);
+  book.dataset.pictureBook = "3";
+  send(13);
+  const reaction = baby.updates(10).flat();
+  assert.deepEqual(reaction.filter(id => ["reach-24-3-0", "cry-391-0"].includes(id)), ["reach-24-3-0", "cry-391-0"]);
+  // Now over 420 updates in all, the reader stays until over 210 on the last spread. Word 84 draws 21 percent.
+  baby.updates(180);
+  assert.equal(baby.resumes().at(-1), "pictureBook");
+  baby.updates(40);
+  assert.notEqual(baby.resumes().at(-1), "pictureBook");
+  assert.equal(baby.resumes().filter(goal => goal === "pictureBook").length, 1);
 });
 
 test("a picture book stops a crawling hand unless the player holds the book", () => {
