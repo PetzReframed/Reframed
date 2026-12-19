@@ -376,7 +376,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     }} : {}),
     addEventListener: (type, handler) => { handlers[type] = handler; },
     querySelectorAll: selector => selector === ".movable-toy:not([display]) [data-toy-kind]" ? toys : [],
-    querySelector: () => null, setPointerCapture() {},
+    querySelector: selector => selector === "#babyz-chest" ? nodes["babyz-chest"] ?? null : null,
+    setPointerCapture() {},
   };
   const overlay = {
     getScreenCTM: () => ({inverse: () => ({left: 0, top: 0})}),
@@ -2612,6 +2613,59 @@ test("the Block Bucket and the potted plants stop a crawling hand that crosses t
     assert.deepEqual(stopped.updates(6).at(-1), ["idle-crawl-2-0"]);
     assert.deepEqual([stopped.at(), stopped.sent("toy-nudge"), stopped.sent("toy-used")],
                      ["translate(500 640)", [], []]);
+  }
+});
+
+function bringChest(baby, rect, display = null) {
+  const bumps = [];
+  baby.nodes["babyz-chest"] = {
+    id: "babyz-chest", dataset: {drawRect: rect.join(",")}, getAttribute: key => key === "display" ? display : null,
+    dispatchEvent({type, detail}) { assert.equal(type, "babyz-chest-bump"); bumps.push(detail); },
+  };
+  return bumps;
+}
+
+test("the open chest stops the baby and takes a one-pixel push on a 3% draw only past 75 below the horizon", () => {
+  // The leading hand moves from (500,600) to (504,620), crossing the depth line at 617 or 618.
+  // A failed height test still spends its draw. A turn of zero allows a push to the right.
+  for (const [bottom, word, pushes] of [[675, 0, []], [676, 12, []], [676, 11, [{dx: 1, dy: 1}]]]) {
+    const baby = crawlingBaby([], [word]);
+    baby.nodes["idle-crawl-2-0"].dataset.paws = "4,-28 4,-28 0,-40 0,-40";
+    const bumps = bringChest(baby, [416, bottom - 232, 589, bottom]);
+    baby.updates(5);
+    assert.equal(baby.drawn().chestFront, true);
+    baby.update();
+    assert.equal(baby.at(), "translate(500 640)");
+    assert.equal(baby.drawn().chestFront, true);
+    assert.deepEqual([bumps, baby.words, baby.sent("toy-nudge"), baby.sent("toy-used")], [pushes, [], [], []]);
+  }
+});
+
+test("coming up across the chest bottom keeps the baby in front and the push follows the hand", () => {
+  const baby = crawlingBaby([], [0]);
+  baby.nodes["idle-crawl-0-1"].dataset.paws = "5,40 5,40 0,-40 0,-40";
+  baby.updates(5);
+  // Moving the chest into the path brings its bottom between the hand's old y of 680 and new y of 608.
+  // The hand also moved left, against the turn, so only the upward step reaches the chest.
+  const bumps = bringChest(baby, [416, 496, 589, 676]);
+  baby.update();
+  assert.equal(baby.at(), "translate(500 640)");
+  assert.equal(baby.drawn().chestFront, false);
+  assert.deepEqual(bumps, [{dx: 0, dy: -1}]);
+  baby.nodes["babyz-chest"].dataset.drawRect = "40,496,213,676";
+  baby.update();
+  assert.equal(baby.drawn().chestFront, undefined);
+});
+
+test("the crawl ignores a held or hidden chest and a hand on its exact side passes it", () => {
+  for (const mode of ["held", "hidden", "edge"]) {
+    const baby = crawlingBaby([], [], mode === "held" ? "babyz-chest" : null);
+    const left = mode === "edge" ? 500 : 416;
+    const bumps = bringChest(baby, [left, 470, left + 173, 650], mode === "hidden" ? "none" : null);
+    baby.updates(6);
+    assert.equal(baby.at(), "translate(500 648)", mode);
+    assert.equal(baby.drawn().chestFront, mode === "edge" ? true : undefined, mode);
+    assert.deepEqual(bumps, []);
   }
 });
 

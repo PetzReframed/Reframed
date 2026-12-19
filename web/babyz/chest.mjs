@@ -58,10 +58,15 @@ export function bindToyChest(doc, clock = globalThis) {
       // The chest still moves when storage is unavailable.
     }
   }
+  function bounds() {
+    const [left, top, right, bottom] = open ? opened : closed;
+    view.dataset.drawRect = [x + left, y + top, x + right, y + bottom].join(",");
+  }
   function move(a, b) {
     x = Math.min(width - Math.max(closed[2], opened[2]), Math.max(0, -opened[0], a));
     y = Math.min(height - Math.max(closed[3], opened[3]), Math.max(0, -opened[1], b));
     chest.setAttribute("transform", `translate(${x} ${y})`);
+    bounds();
   }
   function sound(sound) {
     if (!sounds[sound]) sound = "noise";
@@ -95,6 +100,7 @@ export function bindToyChest(doc, clock = globalThis) {
   }
   function toggle() {
     open = !open;
+    bounds();
     sound(open ? "open" : "close");
     draw();
     save();
@@ -198,6 +204,12 @@ export function bindToyChest(doc, clock = globalThis) {
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) node.addEventListener(type, release);
   }
 
+  view.addEventListener("babyz-chest-bump", ({detail: {dx, dy}}) => {
+    if (drag) return;
+    move(x + dx, y + dy);
+    save();
+  });
+
   function centre() {
     const [a, b, c, d] = open ? opened : closed;
     return [Math.trunc((a + c) / 2), Math.trunc((b + d) / 2)];
@@ -233,8 +245,8 @@ export function bindToyChest(doc, clock = globalThis) {
   }
   select(chests.get(stored?.name) ?? chests.get("Frog") ?? chests.values().next().value);
   if (Number.isInteger(stored?.x) && Number.isInteger(stored?.y)) {
-    move(stored.x, stored.y);
     open = stored.open === true;
+    move(stored.x, stored.y);
   }
   draw();
   view.dataset.ready = "";

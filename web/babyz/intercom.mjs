@@ -258,6 +258,12 @@ function caseUnder(toy, scene, [left, top, right, bottom]) {
       frame.getAttribute("display") !== "none" && /^(Used|Bloom|Planted)[ABC][A-F]$/.test(frame.dataset.toyFrame));
   for (const view of scene.querySelectorAll?.(":scope > svg") ?? []) {
     const other = view.firstElementChild, at = level(view);
+    if (view.id === "babyz-chest") {
+      // Kind 4 participates even though it is not a movable toy (0x644f27).
+      if (at && at < own && view.dataset.drawRect && scene.dataset?.heldToy !== view.id &&
+          view.getAttribute("display") !== "none") rects.push(view.dataset.drawRect.split(",").map(Number));
+      continue;
+    }
     if (!view.matches?.(".movable-toy, .nursery-prop") || !other?.id || other === toy || other === baby.holds ||
         !at || at >= own || [view, other].some(node => node.getAttribute("display") === "none")) continue;
     const {dataset} = other;

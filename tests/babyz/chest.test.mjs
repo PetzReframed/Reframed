@@ -112,9 +112,25 @@ function house(storage = memoryStorage(), multiple = false) {
   }
   const drop = (point = [680, 550]) => send("babyz-chest-drop", {point, hand: [746, 599], slot: null});
   const restore = slot => send("babyz-chest-restore", {slot, accepted: false});
-  return {...models.Frog, models, scene, choice, previews, choose, key, press, drop, restore, sounds,
+  return {...models.Frog, models, view, scene, choice, previews, choose, key, press, drop, restore, sounds,
           tick: () => timers.shift()()};
 }
+
+test("the travelling chest publishes its room bounds and takes a baby's nudge unless held", () => {
+  const storage = memoryStorage();
+  const {view, key, press} = house(storage);
+  const bump = () => view.dispatchEvent(new CustomEvent("babyz-chest-bump", {detail: {dx: 1, dy: -1}}));
+  assert.equal(view.dataset.drawRect, "631,465,804,645");
+  press("pointerdown", 680, 550);
+  bump();
+  assert.equal(view.dataset.drawRect, "631,465,804,645");
+  press("pointercancel", 680, 550);
+  key("Enter");
+  assert.equal(view.dataset.drawRect, "631,413,804,645");
+  bump();
+  assert.equal(view.dataset.drawRect, "632,412,805,644");
+  assert.equal(house(storage).view.dataset.drawRect, "632,412,805,644");
+});
 
 test("a closed Frog checks the toy's point, chooses by the hand and chomps before belching", () => {
   const {chest, items, shown, drop, key, sounds, tick} = house();

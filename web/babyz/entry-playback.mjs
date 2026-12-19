@@ -2574,6 +2574,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // hand and draw point of the update before (fields 0x4694 and 0x469c). InitBabySprite clears all four (VA 0x58261f).
   // The page keeps no draw point until an update stores one, where the original keeps 0.
   let locomotionTarget = null, interactorToy = null, leadHand = [0, 0], lastPlace = null;
+  let dodgeSide = 0, chestFront;
   // The baby's turn, the rotation fudger's value in 256ths of a turn, 0 facing the player
   // (babyz/autonomous-play.md#turning-back-into-the-room). The rule that turns a baby crawling out of the room back
   // into it sets another (animateOnscreen), the spins of state 45 turn it step by step (locomote), the hand, a drop and
@@ -8318,7 +8319,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function dodge() {
     // HandleDodging (slot +0x68c, VA 0x557a76) stops the crawling baby at a dodgeable sprite of the room, on the pages
-    // the Block Bucket, plants or books (babyz/autonomous-play.md#toys-in-the-way). While byte 0x51ec is set and the
+    // the chest, Block Bucket, plants or books (babyz/autonomous-play.md#toys-in-the-way). While byte 0x51ec is set and the
     // baby's rectangle lies at least 50 pixels inside the shell's left, right and bottom (VA 0x557ae4-0x557b80), it
     // takes the point of the leading hand (handBorderPoint) and each such sprite whose host is the room and that the
     // hand does not hold (slot +0x438). A sprite's depth line lies a quarter of its height, truncated, above its
@@ -8327,29 +8328,50 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // or when it lies from the depth line to just above the bottom (VA 0x5580b6-0x5581cb). The baby then goes back to
     // its draw point of the update before (SetDrawPoint, slot +0x44, VA 0x558631). Each update keeps the hand's point
     // after that and the draw point, and one with the rectangle nearer an edge the draw point alone (VA 0x557c94,
-    // 0x559044-0x55908a). The page leaves out the links to the sprite at fields 0x5200 and 0x5210, the draw order that
-    // the sprite gets where GetDodgeZFixable answers true (slot +0x230, VA 0x558cda), and the clip to the shell after
-    // the move back (ClipToPlaypen, VA 0x64268f), which a place one step from 50 pixels inside the shell does not
-    // need. The push of a pixel at percentChance(3) that the sprite takes needs GetBumpable to answer true
-    // (VA 0x558726-0x558745), which neither does. The page stores nothing while the byte is clear. Only arrive
-    // and restart set it again, and they clear the place.
+    // 0x559044-0x55908a). The page leaves out the links to the sprite at fields 0x5200 and 0x5210 and the clip
+    // after the move back (ClipToPlaypen, VA 0x64268f). Only arrive and restart set the byte again.
+    chestFront = undefined;
     if (!horizonPush || !doc.getElementById(shownId()).dataset.paws) return;
-    const [left, , right, bottom] = drawRect();
+    const [left, top, right, bottom] = drawRect();
     const [shellLeft, , shellRight, shellBottom] = shellRect();
     if (left >= shellLeft + 50 && right <= shellRight - 50 && bottom <= shellBottom - 50) {
-      const [hx, hy] = handBorderPoint(), [, before] = leadHand;
-      for (const toy of shownToys()) {
-        if (!dodgeable(toy) || toy === carried || scene.dataset?.heldToy === toy.id ||
-            !measurable(toy)) continue;
-        const [l, t, r, b] = heldRect(toy);
+      const [hx, hy] = handBorderPoint(), [beforeX, beforeY] = leadHand;
+      // InitCase makes the chest a prop, kind 4 (VA 0x6812ec), so it participates in dodging alone.
+      const chest = scene.querySelector?.("#babyz-chest");
+      const obstacles = shownToys().filter(toy => dodgeable(toy) && toy !== carried &&
+        scene.dataset?.heldToy !== toy.id && measurable(toy));
+      if (chest?.dataset?.drawRect && scene.dataset?.heldToy !== chest.id &&
+          chest.getAttribute("display") !== "none") obstacles.push(chest);
+      let touching = false;
+      for (const toy of obstacles) {
+        const [l, t, r, b] = toy === chest ? chest.dataset.drawRect.split(",").map(Number) : heldRect(toy);
         const depth = b - Math.trunc((b - t) / 4);
-        const crossed = (hy >= depth - 2 && before <= depth + 2) || (hy <= b + 2 && before >= b - 2) ||
-          (hy >= depth && hy < b);
-        if (lastPlace && hx > l && hx < r && crossed) {
+        const down = hy >= depth - 2 && beforeY <= depth + 2, up = hy <= b + 2 && beforeY >= b - 2;
+        const hit = lastPlace && hx > l && hx < r && (down || up || (hy >= depth && hy < b));
+        if (hit) {
+          // A hand already inside the band uses the baby's turn. Keep the first side until clear
+          // (field 0x5218, VA 0x5581e5-0x558247, 0x5585c6-0x558602, 0x559013-0x559025).
+          dodgeSide ||= up || (!down && Math.abs(turn) > 64) ? 1 : 2;
           const [x, y] = translation(), [px, py] = drawPoint(drawRect());
           roomPose.setAttribute("transform", `translate(${x + lastPlace[0] - px} ${y + lastPlace[1] - py})`);
+          // Of these sprites only the chest is bumpable. Draw before testing its height below the
+          // horizon. The hand may push one pixel per axis in the direction of the turn and approach
+          // (VA 0x558726-0x558758, 0x5588a1-0x5589bd, 0x558a45).
+          if (toy === chest && percentChance(3) && b - floorAt(Math.trunc((l + r) / 2)) > 75) {
+            let dx = Math.sign(hx - beforeX), dy = Math.sign(hy - beforeY);
+            if (dx !== (turn > 0 ? -1 : 1)) dx = 0;
+            if (dy !== (dodgeSide === 1 ? -1 : 1)) dy = 0;
+            if (dx || dy) chest.dispatchEvent(new CustomEvent("babyz-chest-bump", {detail: {dx, dy}}));
+          }
+        }
+        // On a stop or an overlap the chest draws in front for side 2 and behind for side 1.
+        // Before a stop use the hand relative to its bottom (VA 0x558bde-0x558d72).
+        if (hit || (l < right && t < bottom && left < r && top < b)) {
+          touching = true;
+          if (toy === chest) chestFront = dodgeSide ? dodgeSide === 2 : hy < b;
         }
       }
+      if (!touching) dodgeSide = 0;
       leadHand = handBorderPoint();
     }
     lastPlace = drawPoint(drawRect());
@@ -8705,6 +8727,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (roomPose.getAttribute("display") === "none" || untiedBefore !== undefined || inChair() || inTub()) return;
     const raised = heldPointer !== null || (lifted && (!seat || seat.state === "sleepdrop"));
     Object.assign(detail, {rect: drawRect(), offset: raised ? 20000 : 50, holds: carried});
+    if (horizonPush && chestFront !== undefined && scene.dataset?.heldToy !== "babyz-chest") detail.chestFront = chestFront;
   });
   // A garment that the hand lets go over the baby in the Clothes Closet goes on it, at any speed: its draw point must
   // lie in the baby's draw rectangle (Clot::DropOnChrz, VA 0x698f31), and a dirty diaper does not go on (VA 0x589a80,
@@ -9011,6 +9034,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // SwitchToNewEnvironment keeps the place it draws as HandleDodging's draw point of the update before (VA
     // 0x58e8f0-0x58e8f9). The page keeps none, so the first update stores the baby's own (dodge).
     lastPlace = null;
+    dodgeSide = 0;
+    chestFront = undefined;
     const updates = arrivalUpdates(random);
     // SwitchToNewEnvironment calls ForceADiaperOnIfNeeded before the baby appears (0x58e942).
     // Only a newly fitted diaper clears the status. A prepared room shares the status alone.
@@ -9103,6 +9128,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     baby.tickleLock = false;
     baby.attention = freshAttention();
     [locomotionTarget, interactorToy, leadHand, lastPlace] = [null, null, [0, 0], null];
+    dodgeSide = 0;
+    chestFront = undefined;
     look("fresh");
   }
   function leave() {

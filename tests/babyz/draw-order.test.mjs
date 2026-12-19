@@ -92,6 +92,27 @@ test("a toy in the hand is drawn over the baby, and stays there after its releas
   assert.deepEqual(order(scene), ["toy", "baby"]);
 });
 
+test("the chest sorts with the toys and keeps the baby on the side of its approach", () => {
+  const chest = Object.assign(drawing("chest", {kind: "case"}),
+                              {id: "babyz-chest", dataset: {drawRect: "30,30,155,160"}});
+  const baby = drawing("baby", {kind: "entry-centers"}), near = drawing("near", {at: [30, 220]});
+  const {scene} = room([near, chest, baby], {rect: [0, 0, 50, 100], offset: 50});
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["baby", "chest", "near"]);
+  scene.baby.chestFront = false;
+  update();
+  assert.deepEqual(order(scene), ["chest", "baby", "near"]);
+  scene.baby.chestFront = true;
+  update();
+  assert.deepEqual(order(scene), ["baby", "chest", "near"]);
+  scene.dataset.heldToy = chest.id;
+  update();
+  assert.deepEqual(order(scene), ["baby", "near", "chest"]);
+  chest.shown = false;
+  update();
+  assert.deepEqual(order(scene), ["baby", "near"]);
+});
+
 test("a baby in the hand is drawn over every toy", () => {
   const {scene} = room([drawing("toy", {at: [10, 300]}), drawing("baby", {kind: "entry-centers"})],
                        {rect: [0, 250, 50, 350], offset: 50});

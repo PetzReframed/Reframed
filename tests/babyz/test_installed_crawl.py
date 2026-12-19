@@ -708,6 +708,31 @@ class InstalledCrawlTests(unittest.TestCase):
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x20], 0x3c"),
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x188], 0x3c")])
 
+    def test_the_toy_chest_stops_the_baby_and_can_be_pushed_a_pixel(self):
+        # Sprite_Case is a prop (kind 4), bumpable and dodgeable but not used on contact.
+        self.assertEqual(self.at(0x680645, 0x68097e, 0x68098b, 0x680998, 0x6812ec, 0x681308),
+                         [("mov", "dword ptr [edx], 0x6e4f3c"), ("mov", "byte ptr [eax + 0x3dd7], 1"),
+                          ("mov", "byte ptr [ecx + 0x3dd8], 0"), ("mov", "byte ptr [edx + 0x3dd9], 1"),
+                          ("push", "4"), ("call", "dword ptr [edx + 0x2c8]")])
+        self.assertEqual(struct.unpack("<4I", self.read(0x6e4f3c + 0x224, 16)),
+                         (0x40f0b0, 0x40f0d0, 0x40f0f0, 0x40f110))
+        # HandleDodging restores the baby's previous place and draws PercentChance(3) before the horizon test.
+        self.assertEqual(self.at(0x558631, 0x5586fe, 0x558726, 0x558735, 0x558745, 0x558754, 0x558758),
+                         [("call", "dword ptr [edx + 0x44]"), ("call", "dword ptr [edx + 0x78]"),
+                          ("call", "dword ptr [eax + 0x224]"), ("push", "3"), ("call", "dword ptr [edx + 0x394]"),
+                          ("cmp", "dword ptr [ebp - 0x80], 0x4b"), ("jle", "0x558766")])
+        # Cap each hand displacement at one, check the side and turn, then set the chest's draw point.
+        self.assertEqual(self.at(0x55875a, 0x5588aa, 0x5588f6, 0x558945, 0x558963, 0x558975, 0x558a45),
+                         [("mov", "dword ptr [ebp - 0x260], 1"), ("sub", "ecx, dword ptr [eax + 0x4694]"),
+                          ("sub", "edx, dword ptr [ecx + 0x4698]"), ("cmp", "dword ptr [edx + 0x5218], 1"),
+                          ("cmp", "dword ptr [eax + 0x5218], 2"), ("cmp", "dword ptr [ebp - 0x7c], 0"),
+                          ("call", "dword ptr [eax + 0x44]")])
+        # Overlap or a stop keeps the approach side for drawing until both clear.
+        self.assertEqual(self.at(0x558602, 0x558cda, 0x558d03, 0x558d1b, 0x558d58, 0x559025),
+                         [("mov", "dword ptr [eax + 0x5218], edx"), ("call", "dword ptr [edx + 0x230]"),
+                          ("cmp", "dword ptr [ecx + 0x5218], 2"), ("cmp", "dword ptr [edx + 0x5218], 1"),
+                          ("cmp", "eax, dword ptr [ebp - 0x58]"), ("mov", "dword ptr [ecx + 0x5218], 0")])
+
     def test_the_addresses_the_crawl_cites(self):
         # GetNearestActionForCorePose lifts a baby in script state 5 with the case of state 4, action 18
         # (byte table at VA 0x59450a by state less 2, jump table at VA 0x5944d2).
