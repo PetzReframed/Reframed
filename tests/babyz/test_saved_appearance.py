@@ -157,17 +157,18 @@ class SavedSectionTests(unittest.TestCase):
         own = lnz_sections(SAVED)
         self.assertEqual(baby_sections(self.module, COLORS, SAVED), {**self.stock, **own})
         self.assertNotEqual(own["ballz info"], self.stock["ballz info"])
-        # [Key Balls], the eyelids' color and how far the head turns and nods are taken with them. The sections the
-        # pages do not draw from stay out: the fatness changes and the portrait's pose.
+        # Keep the body size changes with the saved skeleton. The portrait's pose stays out.
         more = (SAVED + b"[Key Balls]\n0\n1\n1\n[256 Eyelid Color]\n48\n[Head Rotation Limits]\n-30 35\n"
                 b"[Head Tilt Limits]\n-20, 5\n[Thin/Fat]\n0, 5, 5\n[Head Shot]\n1123, -43\n")
         self.assertEqual(baby_sections(self.module, COLORS, more),
                          {**self.stock, **own, "key balls": ["0", "1", "1"], "256 eyelid color": ["48"],
-                          "head rotation limits": ["-30 35"], "head tilt limits": ["-20, 5"]})
+                          "head rotation limits": ["-30 35"], "head tilt limits": ["-20, 5"],
+                          "thin/fat": ["0, 5, 5"]})
 
     def test_a_saved_section_that_does_not_read_keeps_the_stock_one(self):
         count = len(BALLS)
         unread = (
+            b"[Thin/Fat]\n0, 5\n", b"[Thin/Fat]\n-1, -2, 1\n", b"[Thin/Fat]\n1, 0, 0.5\n",
             # [Ballz Info]: another number of rows than the skeleton's balls, a color outside the palette and rows of
             # seven fields.
             b"[Ballz Info]\n45, 244, -1, -1, 3, 0, 8, -1\n",
@@ -359,6 +360,15 @@ class SavedBabyPageTests(unittest.TestCase):
                     self.assertEqual(entry_pose_view(root, COLORS, 0, 0, 0, live=live,
                                                      saved_appearance=b"[Ballz Info]\n45\n", **options), stock)
                     self.assertEqual('id="baby-live"' in stock, live)
+
+    def test_saved_body_size_adjustments_reach_the_live_form(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_saved_baby(root)
+            page = entry_pose_view(root, COLORS, 0, 0, 0, room_pose=True, interactive=True, live=True,
+                                   saved_appearance=SAVED + b"[Thin/Fat]\n0, -3, 7\n2, 0, 10\n")
+        data = page.split('<script type="application/json" id="baby-live">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(data)["thinFat"], [[0, -3, 7], [2, 0, 10]])
 
     def test_the_live_form_alone_carries_the_lashes_of_a_saved_appearance(self):
         with TemporaryDirectory() as folder:

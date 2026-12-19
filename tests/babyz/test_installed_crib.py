@@ -19,8 +19,9 @@ from server.petz.assets import PeFile
 from server.petz.scp import Expression, ScpFile, command_table
 from tests.babyz.test_house_travel import Page
 from tools.babyz.entry_animation import (CRIB_GROUPS, CRIB_LIFTS, LANDING_STATES, SLEEP_CUES, chair_frames,
-                                         held_motion_prefix)
-from tools.babyz.nursery_browser import write_browser_preview
+                                         SNORE_ACTIONS, held_motion_prefix, vocal_actions)
+from tools.babyz.house_browser import INTERCOM_SOUNDS
+from tools.babyz.nursery_browser import sound_bank, write_browser_preview
 from tools.babyz.nursery_crib import (CRIB_ACTION, CRIB_GOAL, CRIB_LEDGES, CRIB_SOUNDS, CRIB_TURNS, FRESH_BRAIN,
                                       FRESH_BRAIN3)
 from tools.babyz.room_inventory import sound_paths
@@ -201,7 +202,8 @@ CODE = (
                "8b45e883b828760000007d0d8b4de8c78128760000000000008b55e883ba28760000000f85f30100008b45e883b890540000ff"
                "0f85e30100006a038b4de8518b55e88b028b4de8ff904c08000083f8140f8dc60100008b4de883b930470000327c26ff152c84"
                "6c00c1f80299b964000000f7f933c083fa0a0f9cc025ff00000085c00f8494010000"),
-    # ... a hand that moved more than 100 since the last update wakes a baby at level 100 and starts the count at 35.
+    # ... a hand that moved more than 100 wakes a baby at level 100 and asks for type 18 then, 19 otherwise
+    # (0x53a92d, 0x53a941). Both set drama variable 1 and start the count at 35.
     (0x53a894, "83c40883f8640f8ec00000008b4de883b930470000640f85910000008b55e8c78230470000000000008b45e88b882476000051"
                "8b55e88b8a004600008b45e88b90004600008b02ff5018b90500000069c9b80000008b55e8c6840a04020000006a00b8050000"
                "0069c0b80000008b4de88d8c01d0010000e8f53bf7ff8b55e88b028b4de8ff90d8090000508b4de88b118b4de8ff9210010000"
@@ -230,7 +232,8 @@ CODE = (
     (0x53ba66, "8b55e883ba30470000640f8d830000008b45e883b890540000ff75778b85b0fcffff992bc2d1f8898530fbffffff152c846c00"
                "c1f80299b964000000f7f933c03b9530fbffff0f9cc025ff00000085c074418b4de88b913047000083c20a8b45e88990304700"
                "008b4de883b930470000647c1b8b55e8c78230470000640000008b45e88b108b4de8ff927c060000e919020000"),
-    # ... and at level 100 adds one to the energy up to 100, then vocalizes at a 30 percent chance or wakes at 10.
+    # ... and at level 100 adds one to energy up to 100. At 30 percent the next draw below 50 requests type
+    # 16, otherwise 17, each with drama variable 1 (0x53bb98–0x53bbf0). Only a missed 30 percent draw can wake.
     (0x53baf9, "8b45e883b830470000640f858d010000c7851cfcffff640000008b8dacfcffff83c101898d18fcffff8b9518fcffff3b951cfc"
                "ffff7d0e8d8518fcffff8985c8faffffeb0c8d8d1cfcffff898dc8faffff8b95c8faffff89952cfbffff8b45e88b8860750000"
                "898d28fbffff8b952cfbffff8b025033c96bc92c8b9528fbffff8b82b809000003c18985c4faffff8b8dc4faffff8b118b8dc4"
@@ -465,6 +468,79 @@ class InstalledCribTests(unittest.TestCase):
         # The cursor divides difftime's seconds by the 60.0 at 0x6c8b40.
         self.assertEqual(struct.unpack("<d", self.code(0x6c8b40, 8))[0], 60.0)
 
+    def test_startup_clears_the_crib_status_and_sleep_needs_a_sleeping_state(self):
+        # InitBabySprite clears the same field that state 26 takes from the cursor on a return.
+        self.assertEqual(self.code(0x583f02, 10).hex(), "c7802c52000000000000")
+        self.assertEqual(self.code(0x5c81ed, 6).hex(), "89812c520000")
+        # AreWeAsleep also requires state 26 or 43 and the asleep byte at +0x760c.
+        self.assertEqual(self.exports["?AreWeAsleep@BabySprite@@UBE_NXZ"], 0x58e202)
+        self.assertEqual(self.code(0x58e20e, 51).hex(),
+                         "83b8b44500001a750f8b4dfc33d28a910c76000085d275248b45fc83b8b44500002b750f"
+                         "8b4dfc33d28a910c76000085d27509")
+
+    def test_sleep_with_a_toy_requires_softness_and_adds_a_third_of_the_attitude_match(self):
+        # No strong container. IFeelOKAbout must pass and IFeelFinickyAbout must fail.
+        # The latter tests whether trait 5 is above 50. The second sprite must be empty.
+        for at, expected in (
+            (0x54d093, "ff906404000025ff00000085c0740733c0e953060000"),
+            (0x54d0c4, "ff92d008000025ff00000085c0742a"), (0x54d0ee, "ff92d408000025ff00000085c0740733c0e9f8050000"),
+            (0x560ac1, "ff92fc04000033c983f8320f9fc1"),
+            (0x54d373, "3b0d108c7c000f94c281e2ff00000085d20f8486020000"),
+            # MatchAttitude compares DataValue(100, 100) with DataValue(attitude, 0).
+            # The match is 100 minus the truncated absolute difference times 100 over 101.
+            (0x54d1f0, "6a646a648d8d78ffffffe8d24d0900"),
+            (0x54d236, "ff90f00300008bc8e83b9206008985f8feffff8b8df8feffff894dd8"),
+            (0x5b649c, "6a008b450c508b4dcce894eaffff508d4dd4e81ebb0200"),
+            (0x5e224e, "2bf056e8a62d0d0083c4046bc0648b4de88b55ec8d4c0a0199f7f9ba640000002bd08955fc"),
+            (0x54d6c6, "8b45d899be03000000f7fe"), (0x54d6ee, "db85dcfeffffdc4de4e8e8781600"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.code(at, len(expected) // 2), bytes.fromhex(expected))
+        # Each module sets adjective 23 to the base plus (rand() >> 2) % 11, always at least 75.
+        dolls = ("Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll")
+        for names, address, base in ((dolls, 0x1258, 90), (("White Pillow", "Blue Pillow"), 0x1378, 90),
+                                     (("Sponge",), 0x12f8, 80), (("Rag",), 0x13b7, 80), (("Towel",), 0x13b8, 80)):
+            for name in names:
+                with self.subTest(toy=name):
+                    toy = PeFile(GAME / "Resource/Toyz" / (name + ".toy"))
+                    offset = toy.rva_offset(address, 25)
+                    self.assertEqual(toy.data[offset:offset + 25].hex(),
+                                     f"c1f80299b90b000000f7f98bce83c2{base:02x}526a17ff933c020000")
+        # The large bear has twelve SetAdjValue calls in this block. Its push ecx is
+        # adjective 11, the divisor, and none of the remaining calls pushes 23.
+        bear = PeFile(GAME / "Resource/Toyz/Big Teddy Bear.toy")
+        offset = bear.rva_offset(0x1150, 0x123a - 0x1150)
+        setters = bear.data[offset:offset + 0x123a - 0x1150]
+        self.assertEqual(setters.count(bytes.fromhex("3c020000")), 12)
+        self.assertIn(bytes.fromhex("b90b000000f7f983c25a52518bceff933c020000"), setters)
+        self.assertNotIn(bytes.fromhex("6a17"), setters)
+
+    def test_the_biorhythm_search_can_put_a_tired_baby_to_sleep_without_a_lift(self):
+        goal = "?Filter@BabyGoalSleep@@UAEHAAVCharacterSprite@@W4GoalSearchContext@@W4EventName@@"
+        self.assertEqual(self.exports[goal + "AAHAAV?$XTSmartPtr@PAVAlpoSprite@@@@4333@Z"], 0x54cdad)
+        self.assertEqual(self.code(0x6c9b30 + 0x3c, 4), struct.pack("<I", 0x5ad095))
+        for at, expected in (
+            # HandleBiorhythms searches context 1 with no event and two empty sprites.
+            (0x55ab64, "6a00a1108c7c00508b0d108c7c00516aff6a01"), (0x55ab8f, "8b02ff503c"),
+            # Context 0 or 1. Check the left, right and bottom insets and shell field +0x30.
+            (0x54ce39, "837d0c00740d837d0c01740733c0e9b0080000"),
+            (0x54ce71, "83c26439107c58"), (0x54ce9c, "83ea643950087f2c"),
+            (0x54cec8, "83ea6439500c7e0733c0e925080000a158487c00837830000f84a4000000"),
+            # The empty first sprite skips the attitude and Soft checks. The second must be empty.
+            (0x54cfbd, "3b15108c7c000f94c025ff00000085c00f84a5000000"), (0x54d073, "e9ce020000"),
+            (0x54d324, "6a178b8de8feffff8b118b8de8feffffff923802000083f84b7d0733c0e9b6030000"),
+            (0x54d373, "3b0d108c7c000f94c281e2ff00000085d20f8486020000"),
+            # Energy below 10 gives weight 25 times 10 and priority 99, below 30 gives 25 and 75.
+            (0x54d617, "6a008b45cc508b4dcc8b118b4dccff924c0800008945dc837ddc0a7d1ec745ec190000008b4514"
+                       "c70063000000dd45e4dc0dc8bc6c00dd5de4eb1f837ddc1e7d12c745ec190000008b4d14c7014b000000eb07"),
+            # Sleepy value 0, so state 43 starts with action 2 and follows it with HandleSleepScripts(true).
+            (0x54d671, "8b5520c70200000000"), (0x564a1f, "33c98a880e76000085c90f84a9010000"),
+            (0x564bd8, "8b55ecc7822054000002000000"), (0x564d48, "6a018b4dec8b118b4decff9278060000"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.code(at, len(expected) // 2), bytes.fromhex(expected))
+        self.assertEqual(struct.unpack("<d", self.code(0x6cbcc8, 8))[0], 10.0)
+
     def test_nursery_ledges_and_crib(self):
         pe = pefile.PE(str(GAME / NURSERY), fast_load=True)
         for rva, expected in NURSERY_CODE:
@@ -524,6 +600,100 @@ class InstalledCribTests(unittest.TestCase):
         # 578 and 12 only look and turn.
         self.assertEqual([self.played(578, variant) for variant in range(4)] + [self.played(12)], [[]] * 5)
 
+    def test_sleep_cue_9_alternates_the_two_snore_actions_and_their_recordings(self):
+        # The crib, returning asleep to the crib and the floor clear 0x7624. On cue 9 a 10 percent
+        # start or 5 percent stop draw controls the alternating requests for types 16 and 17.
+        for at, expected in (
+            (0x5c8100, "c7812476000000000000"), (0x5c829f, "c7812476000000000000"),
+            (0x564c1c, "c7822476000000000000"), (0x53e8fc, "6a098b4da0e86e5ef9ff"),
+            (0x53e916, "83ba247600000075286a0a"), (0x53e93b, "c7802476000001000000eb266a05"),
+            (0x53e963, "c7802476000000000000"), (0x53e979, "6a018b55a033c083ba24760000010f95c083c010"),
+            (0x53e996, "ff92b8050000"), (0x53e9a5, "83e901f7d91bc983c1028b55a0898a24760000"),
+            (0x434d33, "83e901894df8837df814"), (0x434d46, "ff2495e44e4300"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.code(at, len(expected) // 2), bytes.fromhex(expected))
+        self.assertEqual(self.code(0x6ce744 + 0x5b8, 4), struct.pack("<I", 0x434d05))
+        self.assertEqual(SNORE_ACTIONS, (616, 617))
+        for kind, action in enumerate(SNORE_ACTIONS, 16):
+            branch, = struct.unpack("<I", self.code(0x434ee4 + 4 * (kind - 1), 4))
+            self.assertEqual(self.code(branch + 3 + 6, 4), struct.pack("<I", action))
+        # The master's scripts play just their sound, on frame zero of a zero-frame layer.
+        self.assertEqual(vocal_actions(self.sources, SNORE_ACTIONS), {
+            "616": [(0, ((0, (323, 324, 325)),)), (0, ((0, (326, 327, 328)),))],
+            "617": [(0, ((0, (329, 330, 331)),)), (0, ((0, (332, 333, 334)),))],
+        })
+        module = PeFile(GAME / LIBRARY)
+        for name in ("CUSND", "SHSND", "CRSND"):
+            listing = next(r for r in module.resources if (r.kind, r.name) == ("TXT", name))
+            _, rows = sound_paths(module, listing)
+            self.assertEqual([PureWindowsPath(row.strip()).stem.lower() for row in rows[323:335]],
+                             [f"snore{phase}{index}" for phase in ("in", "out") for index in range(1, 7)])
+            # Sound types 18 and 19 use surprise and whee on a shake. The CR list borrows three CU sounds.
+            self.assertTrue(all("_surprise" in row.lower() for row in rows[345:353]))
+            self.assertEqual([PureWindowsPath(row.strip()).stem.lower() for row in rows[2452:2474]],
+                             [f"whee{index:02d}" for index in range(1, 23)])
+
+    def test_the_held_babys_voice_keeps_a_waiting_sound_and_uses_the_two_shake_actions(self):
+        # BabyStateHeld requests types 16 and 17 as cue 9 does, and 18 or 19 on a shake. The code ranges for
+        # these calls are at 0x53baf9 and 0x53a894 above. RequestBabyVocalization tests the token at 0x7514
+        # and returns before setting the sound or the drama variable if an action or word already waits.
+        self.assertEqual(self.code(0x434d11, 25).hex(), "81c114750000e8cc46160025ff00000085c07405e9b4010000")
+        self.assertEqual(self.code(0x5993f1, 34).hex(),
+                         "8b45fc837804ff75128b4dfc83790cff7509c745f800000000eb07c745f801000000")
+        self.assertEqual(self.code(0x434ed2, 12).hex(), "8b45fc8b4d0c89883c750000")
+        for kind, action in ((18, 111), (19, 681)):
+            branch, = struct.unpack("<I", self.code(0x434ee4 + 4 * (kind - 1), 4))
+            self.assertEqual(self.code(branch + 9, 4), struct.pack("<I", action))
+        played = vocal_actions(self.sources, (111, 681))
+        for name, first, slots in (("111", (11, ((1, (345,)),)), range(345, 353)),
+                                   ("681", (14, ((1, (2452,)),)), range(2452, 2474))):
+            self.assertEqual(played[name][0], first)
+            self.assertEqual(sorted(slot for _, sounds in played[name] for _, ids in sounds for slot in ids),
+                             list(slots))
+
+    def test_intercom_uses_the_crib_status_and_the_cursor_recordings(self):
+        # The cursor starts with an empty crib list. Its +0x4571 flag is +0xa21 on RunUpdate's secondary receiver.
+        self.assertEqual(self.code(0x5dcb10, 28).hex(), "81c174450000894de08b55e0c702000000008b45e0c7400400000000")
+        self.assertEqual(self.code(0x5dcccc, 7).hex(), "c6807145000000")
+        self.assertEqual(self.code(0x5dccb7, 5), b"\x68" + struct.pack("<I", 0x79a274))
+        self.assertEqual(self.code(0x79a274, 41), b"\\Art\\Sprites\\Toyz\\Curs\\Sounds_Cursor.txt\0")
+        # The toy sets adjective 2 to 32. The Nursery clears the flag on entry, and checks that kind on exit,
+        # excluding g_Case before setting it. Both the original modules and the executable have these instructions.
+        with pefile.PE(str(GAME / "Resource/Toyz/Intercom.toy"), fast_load=True) as toy:
+            self.assertEqual(toy.get_data(0x1993, 10).hex(), "6a206a02ff903c020000")
+        with pefile.PE(str(GAME / NURSERY), fast_load=True) as room:
+            self.assertEqual(room.get_data(0x25d7, 7).hex(), "c6827145000000")
+            self.assertEqual(room.get_data(0x261b, 6).hex(), "889971450000")
+            self.assertEqual(room.get_data(0x26ca, 9).hex(), "6a20894c2420536a02")
+            self.assertEqual(room.get_data(0x27a5, 19).hex(), "3b420c740ea14c4400108b08c6817145000001")
+        self.assertEqual(self.code(0x62f923, 4).hex(), "6a206a02")
+        self.assertEqual(self.code(0x68e0a4, 7).hex(), "c6827145000001")
+        for match, append, search in ((0x68df51, 0x68df5a, 0x68df86), (0x5dcdea, 0x5dcdf3, 0x5dce2b)):
+            self.assertEqual(self.code(match, 6).hex(), "6a206a006a02")
+            self.assertEqual((self.called(append), self.called(search)), (0x4087e0, 0x506140))
+        self.assertEqual(self.code(0x5dcebf, 7).hex(), "837de0000f9fc0")
+        self.assertEqual(self.code(0x5dced1, 22).hex(), "8a91210a000085d274188b45d825ff00000085c0740c")
+        # Each call plays first + (rand() >> 2) % count. Read the actual group bounds from those instructions.
+        library = PeFile(GAME / LIBRARY)
+        listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_CURSOR"))
+        _, rows = sound_paths(library, listing)
+        bank = sound_bank(library, library, listing.language, listing.name, INTERCOM_SOUNDS)
+        self.assertEqual(len(bank["clips"]), 63)
+        for group, draw, play, prefixes in (
+            ("awake", 0x5dd164, 0x5dd198, ("INT_GIGGLE", "INT_IDLE")),
+            ("asleep", 0x5dd00c, 0x5dd03d, ("INT_SNOREIN", "INT_SNOREOUT")),
+            ("crying", 0x5dd2c6, 0x5dd2fa, ("INT_WHIMPER", "INT_WHINE")),
+        ):
+            code = self.code(draw, 21)
+            self.assertEqual((code[:11] + code[15:19] + code[-1:]).hex(), "ff152c846c00c1f80299b9f7f983c252")
+            count, first = int.from_bytes(code[11:15], "little"), code[19]
+            self.assertEqual(self.code(play, 6).hex(), "ff9280030000")
+            self.assertEqual(INTERCOM_SOUNDS[group], range(first, first + count))
+            self.assertEqual(bank[group], list(range(first - 18, first + count - 18)))
+            names = [PureWindowsPath(rows[i].strip()).stem.upper() for i in INTERCOM_SOUNDS[group]]
+            self.assertTrue(all(name.startswith(prefixes) for name in names))
+
     def test_crib_sound_list_names_the_crib_recordings(self):
         room = PeFile(GAME / NURSERY)
         listing = next(r for r in room.resources if (r.kind, r.name) == ("TXT", "SOUNDS_AREA_NURSERY_CRIB"))
@@ -552,6 +722,8 @@ class InstalledCribTests(unittest.TestCase):
         live = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>', html)[1])
         frames.update({group: {"id": group, **data} for group, _, data in live["groups"]})
         self.assertIn("crib-sit-0", {group for group, *_ in live["groups"]})
+        for action in (111, 616, 617, 681):
+            self.assertIn("data-voice", frames[f"layered-{action}"])
         for prefix, _, start, end, *_ in CRIB_GROUPS:
             with self.subTest(prefix=prefix):
                 first, last = FRAMES[prefix]

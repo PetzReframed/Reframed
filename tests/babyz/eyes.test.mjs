@@ -198,3 +198,14 @@ test("closed lids cover the whole eye, and an eye that faces the player has no l
   assert.notDeepEqual(drawnEyes({...eye, turn: 60}, both(32, 15)).lids.side, []);
   assert.notDeepEqual(drawnEyes({...eye, left: false, turn: -60}, both(32, 15)).lids.side, []);
 });
+
+test("listening for a word can bring a blink forward without closing the lids between updates", () => {
+  const heard = [];
+  const eyes = createEyes(RARE, (blink, countdown) => { heard.push(blink); return countdown; });
+  steps(eyes, 6);
+  eyes.ask("wide");
+  eyes.blink();
+  assert.deepEqual(heard, ["closed", "opened"]);
+  eyes.step();
+  assert.deepEqual(heard, ["closed", "opened", "closed"]);
+});

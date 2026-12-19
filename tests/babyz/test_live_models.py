@@ -225,6 +225,31 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         drawing = live_drawings(form, ["0", "1"], yaw=30)[1]
         compare_frame(self, drawing, frames_of(turned)["chair-drop-0"])
 
+    def test_the_standalone_live_chair_keeps_the_hands_pivot_and_nonvocal_throw_event(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            entry = chair_entry(root)
+            candidate = entry["candidates"][0]
+            candidate["chairScripts"] = {"variants": {"446": ["chair-446-"]}, "actions": {}}
+            candidate["frameEvents"] = {"452-0": [(4, "action", 109, ("rand2", 0, 1))]}
+            options = {"room_pose": True, "interactive": True, "chair": True}
+            # Ball 1 of this small form stands for the hand, 14 for the mouth. There are no floor actions.
+            with (patch("tools.babyz.pose_preview.entry_animation", return_value=entry) as prepare,
+                  patch("tools.babyz.pose_preview.SUCKLE_BALL", 14), patch("tools.babyz.pose_preview.HOLD_BALL", 1)):
+                prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
+                self.assertTrue(prepare.call_args.kwargs["include_tray"])
+                live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+                self.assertTrue(prepare.call_args.kwargs["include_tray"])
+        form = live_form(self, prepared, live)
+        self.assertEqual(live_frame_numbers(self, prepared, live, form)["chair-drop-0"], "1")
+        self.assertEqual(form["ballPoints"]["data-pivots"], [1])
+        self.assertRegex(frames_of(prepared)["chair-drop-0"].get("data-pivots"), r"^-?\d+,-?\d+$")
+        groups = frames_of(live)
+        chair = json.loads(groups["chair-scripts"].get("data-scripts"))
+        self.assertEqual((chair["holdBall"], chair["pivotBalls"]), (1, [1]))
+        self.assertEqual(groups["events-452-0"][0].attrib,
+                         {"data-at": "4", "data-layered-action": "109", "data-count": "0,1"})
+
     def test_a_chair_frame_ends_with_what_it_draws_after_the_ball_the_tray_follows(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

@@ -26,8 +26,8 @@ from server.petz.textures import indexed_bitmap
 from tests.babyz.test_baby_drawing import prepared_frame
 from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_live_models import COMPUTED, frames_of, live_drawings, live_form, live_frame_numbers
-from tools.babyz.entry_animation import (HOLD_TRANSITIONS, IDLE_GROUPS, chair_frames, crawl_groups, entry_animation,
-                                        frame_poses, hold_groups, metascripts, pick_groups, spin_groups,
+from tools.babyz.entry_animation import (GRAB_GROUPS, HOLD_TRANSITIONS, IDLE_GROUPS, chair_frames, crawl_groups, entry_animation,
+                                        block_groups, frame_poses, hold_groups, metascripts, pick_groups, spin_groups,
                                         swat_groups, tickle_groups, transition_action, walk_groups)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_inventory import NURSERY_MODULE
@@ -125,6 +125,70 @@ class InstalledCrawlTests(unittest.TestCase):
         master = ScpFile(self.module.get("SCP", "BABY"), specs)
         return [("BABY", master), ("CU", ScpFile(self.module.get("SCP", "CU"), specs))], master
 
+    def test_asking_to_be_picked_up_uses_one_copy_of_each_gesture_and_its_transitions(self):
+        from tools.babyz.entry_animation import BATH_CUES, REQUEST_GROUPS
+
+        sources, master = self.sources()
+        originals = chair_frames(sources, master, REQUEST_GROUPS, cues=BATH_CUES)
+        self.assertEqual(len(originals), 6)
+        expected = {f"{prefix}{i}": frame[0] for prefix, _, _, frames in originals for i, frame in enumerate(frames)}
+        for table, couch in ((False, False), (False, True), (True, True)):
+            with self.subTest(table=table, couch=couch):
+                entry = entry_animation(self.module, self.executable, 0, 0, pose_variant=0, include_held=True,
+                                        include_crib=True, include_table=table, include_couch=couch,
+                                        include_reach=True, include_crawl=True)
+                view = entry["candidates"][0]
+                self.assertEqual(view["scripts"]["variants"]["294"], [f"bath-294-{i}-" for i in range(4)])
+                self.assertIn("347", view["scripts"]["actions"])
+                frames = [(name, pose[0]) for name, pose in zip(view["heldIds"], view["heldFrames"]) if name in expected]
+                self.assertCountEqual(frames, expected.items())
+
+    def test_the_nursery_and_house_share_the_book_and_instrument_landing_with_the_floor(self):
+        from tools.babyz.entry_animation import held_motion_prefix
+
+        sources, _ = self.sources()
+        frames, complete = held_motion_prefix(538, sources, start_state=6, end_state=3)
+        self.assertTrue(complete)
+        self.assertEqual([number for number, _, _ in frames], list(range(2391, 2417)))
+        self.assertEqual([(i, mask) for i, (_, mask, _) in enumerate(frames) if mask],
+                         [(1, 1), (3, 1 << 24), (14, 1 << 24)])
+        for house in (False, True):
+            with self.subTest(house=house):
+                entry = entry_animation(self.module, self.executable, 0, 0, pose_variant=0, include_held=True,
+                                        include_crib=True, include_chair=house, include_table=house,
+                                        include_music=house, include_books=True, include_reach=True,
+                                        include_crawl=True, include_grab=True)
+                candidate = entry["candidates"][0]
+                self.assertEqual(candidate["scripts"]["toyLanding"], {"cue": 1})
+                self.assertIn("401", candidate["scripts"]["actions"])
+                self.assertEqual("drum" in candidate["scripts"], house)
+                self.assertEqual(sum(name.startswith("landing-") for name in candidate["heldIds"]), 26)
+
+    def test_the_house_and_a_room_without_music_both_prepare_one_set_of_block_transitions(self):
+        for house in (False, True):
+            with self.subTest(house=house):
+                entry = entry_animation(self.module, self.executable, 0, 0, pose_variant=0, include_held=True,
+                                        include_crib=house, include_chair=house, include_table=house,
+                                        include_music=house, include_books=house, include_reach=True,
+                                        include_crawl=True, include_grab=True, include_blocks=True)
+                candidate = entry["candidates"][0]
+                self.assertEqual(candidate["scripts"]["frames"]["281"], "block-281-")
+                for prefix in ("grab-", "music-2-22-", "block-268-", "music-22-2-", "block-281-", "block-565-"):
+                    self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1, prefix)
+
+    def test_every_block_row_changes_hands_on_its_original_cue(self):
+        groups, actions, scripts = block_groups(*self.sources())
+        self.assertEqual(scripts["620"], [[["playAction2", 551, 3]]])
+        by_prefix = {prefix: frames for prefix, _, _, frames in groups}
+
+        def transfers(cue, *numbers):
+            return [frame for n in numbers for frame, mask, *_ in by_prefix[actions[str(n)]] if mask & (1 << cue)]
+
+        self.assertEqual(transfers(2, 552, 553, 554, 556, 557, 558, 281),
+                         [3386, 3405, 3424, 3469, 3491, 3516, 4477])
+        self.assertEqual(transfers(3, 559, 560, 561, 563, 564, 565), [3540, 3559, 3578, 3623, 3652, 3680])
+        self.assertEqual([frame for frame, *_ in by_prefix[actions["268"]]], list(range(4492, 4511)))
+
     def test_the_crawl_plays_action_15_behind_transitions_14_and_16(self):
         groups, scripts = crawl_groups(*self.sources())
         self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
@@ -211,6 +275,39 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual([keys[9].split()[0], keys[1].split()[0]], ["4", "10"])
         self.assertEqual(struct.unpack("<i", self.read(0x794694 + 15 * 4, 4))[0], 10)
 
+    def test_the_walk_draws_to_lower_energy_and_fullness(self):
+        # State 33 calls PetGetsTiredAndHungry(1, 1). A 50 percent draw skips both decrements.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x8f0, 4))[0], 0x58bbc3)
+        self.assertEqual(self.at(0x5634dc, 0x5634de, 0x5634e8, 0x58bbcc, 0x58bbd6, 0x58bbe5),
+                         [("push", "1"), ("push", "1"), ("call", "dword ptr [edx + 0x8f0]"),
+                          ("push", "0x32"), ("call", "dword ptr [edx + 0x394]"), ("jmp", "0x58bd1c")])
+        # Energy and fullness have separate draws, both 10 percent when the second argument is 1.
+        self.assertEqual(self.at(0x58bbea, 0x58bbf4, 0x58bc01, 0x58bc13, 0x58bc2e),
+                         [("push", "0xa"), ("call", "dword ptr [edx + 0x394]"), ("je", "0x58bc31"),
+                          ("xor", "eax, eax"), ("call", "dword ptr [edx + 0x18]")])
+        self.assertEqual(self.at(0x58bc31, 0x58bc34, 0x58bc3b, 0x58bc3e, 0x58bc4a, 0x58bc57, 0x58bc6d, 0x58bc8b),
+                         [("mov", "eax, dword ptr [ebp + 0xc]"), ("sub", "eax, 1"), ("and", "eax, 5"),
+                          ("add", "eax, 0xa"), ("call", "dword ptr [edx + 0x394]"), ("je", "0x58bd1c"),
+                          ("mov", "eax, 1"), ("call", "dword ptr [edx + 0x18]")])
+        # XBrain::Decrement subtracts the argument, then SetVal clamps to 0 through 100.
+        self.assertEqual(struct.unpack("<3I", self.read(0x6c8784 + 0x10, 12)), (0x492f81, 0x4930f9, 0x49311b))
+        self.assertEqual(self.at(0x493128, 0x493134, 0x492f8a, 0x492f97),
+                         [("sub", "ecx, dword ptr [ebp + 8]"), ("call", "dword ptr [eax + 0x10]"),
+                          ("cmp", "dword ptr [ebp + 8], 0"), ("cmp", "dword ptr [ebp + 8], 0x64")])
+
+    def test_walking_can_lower_fatness_to_its_initial_value(self):
+        # After the fullness draw, PetGetsTiredAndHungry tests 50 percent, then compares brain 2 to
+        # the value that CreateBaby takes from the adoption code (test_installed_adoption.py).
+        self.assertEqual(self.at(0x58bc8e, 0x58bc98, 0x58bca5, 0x58bcb3, 0x58bcdd, 0x58bce3, 0x58bce9, 0x58bd19),
+                         [("push", "0x32"), ("call", "dword ptr [edx + 0x394]"), ("je", "0x58bd1c"),
+                          ("mov", "edx, 2"), ("call", "dword ptr [edx + 0xc]"),
+                          ("cmp", "eax, dword ptr [ecx + 0x95484]"), ("jle", "0x58bd1c"),
+                          ("call", "dword ptr [eax + 0x18]")])
+        # PetzInfo::StreamOut writes the initial value after a four-byte load count and a one-byte illness flag.
+        self.assertEqual(self.at(0x6014c6, 0x6014cb, 0x6014da, 0x6014df, 0x6014ef, 0x6014f4, 0x6014fe),
+                         [("push", "4"), ("add", "eax, 0x9547c"), ("push", "1"), ("add", "ecx, 0x95480"),
+                          ("push", "4"), ("add", "edx, 0x95484"), ("call", "dword ptr [0x6c8308]")])
+
     def test_the_pick_up_and_the_swat_play_their_actions_from_state_4(self):
         # BabyStatePickUpSprite pushes action 247, 250, 253, 256 or 259, each from state 4 to a state of its own, from
         # which BuildTransition takes the baby back with the action two IDs on. Each carries cue 2 before the hands
@@ -253,6 +350,14 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual(len(appearance["ballz info"]), 120)
         self.assertEqual([[int(value) for value in re.split(r"[,\s]+", row.strip())[:4]]
                           for row in appearance["add ball"][:2]], [[119, 0, 0, 130], [119, 0, 0, 0]])
+
+    def test_a_grab_plays_action_374_and_leaves_state_35_through_its_own_transitions(self):
+        sources, master = self.sources()
+        groups = chair_frames(sources, master, GRAB_GROUPS, cues=(2,))
+        self.assertEqual([(start, end, frames[0][0], frames[-1][0]) for _, start, end, frames in groups],
+                         [(30, 35, 6124, 6134), (35, 3, 6013, 6023), (35, 7, 5938, 5969),
+                          (35, 9, 5970, 6012), (35, 30, 6038, 6048)])
+        self.assertEqual([(frame, mask) for frame, mask, *_ in groups[0][3] if mask], [(6129, 4)])
 
     def test_the_held_toy_s_actions_play_from_state_7_and_the_drops_let_go_at_cue_3(self):
         # BuildTransition takes the baby from each end state of the pick-up to state 7 and on to the states of the
@@ -404,7 +509,13 @@ class InstalledCrawlTests(unittest.TestCase):
         prepared, form, numbers = self.live_view()
         # The page works out the glue ball, the paws, the spins' pivot balls, the belly the walk aims from and the two
         # balls of the pick-up. It carries each frame's records packed, 9 bytes for each of the 120 base balls.
-        self.assertEqual(len(form["frames"]), 2218)
+        self.assertEqual((len(numbers), len(form["frames"])), (2562, 2438))
+        # A fresh baby can learn the grab during the visit. Its five groups are all on the page.
+        sources, master = self.sources()
+        grasps = {f"{prefix}{i}": str(frame[0])
+                  for prefix, _, _, poses in chair_frames(sources, master, GRAB_GROUPS, cues=(2,))
+                  for i, frame in enumerate(poses)}
+        self.assertEqual({name: number for name, number in numbers.items() if name.startswith("grab-")}, grasps)
         self.assertEqual({len(frame["frame"]) for frame in form["frames"].values()}, {12 * 120})
         self.assertEqual(form["ballPoints"], {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63,
                                               "data-hand-ball": 91, "data-glue-ball": 10,
@@ -459,8 +570,11 @@ class InstalledCrawlTests(unittest.TestCase):
         shared = ("frames", "groups", "layers", "layerScripts", "ballPoints", "clothing")
         rest = lambda data: {key: value for key, value in data.items() if key not in shared}
         self.assertEqual(rest(house), rest(nursery))
-        for key in ("layers", "layerScripts", "ballPoints"):
+        for key in ("layers", "layerScripts"):
             self.assertEqual(house[key], {**nursery[key], **kitchen[key]}, key)
+        # Without floor movement the Kitchen keeps just ball 119. The house needs all the crawl pivots.
+        self.assertEqual(kitchen["ballPoints"]["data-pivots"], [119])
+        self.assertEqual(house["ballPoints"], {**kitchen["ballPoints"], **nursery["ballPoints"]})
         reaction = {name: (str(number), data) for name, number, data in house["groups"] if name.startswith("clothes-")}
         reacting = {number: house["frames"][number] for number, _ in reaction.values()}
         self.assertEqual(house["frames"], {**nursery["frames"], **kitchen["frames"], **reacting})
@@ -468,7 +582,7 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual([(view["clothing"]["worn"], len(view["clothing"]["garments"])) for view in (house, nursery)],
                          [(["White Diaper"], 123), (["White Diaper"], 1)])
         self.assertEqual(set(house["layerScripts"]) - set(nursery["layerScripts"]),
-                         {"bite", "chew", "swallow", "hand-bite", "113"})
+                         {"bite", "chew", "swallow", "hand-bite"})
         self.assertEqual({key: value for key, value in house["ballPoints"].items() if key not in nursery["ballPoints"]},
                          {"data-suckle-ball": 123})
         # Only a view with the crawl marks the headings and the paws in the air, so the groups that the Kitchen alone
@@ -480,7 +594,7 @@ class InstalledCrawlTests(unittest.TestCase):
         added = {name: (number, {key: value for key, value in data.items() if key not in by_crawl})
                  for name, (number, data) in groups.items() if name not in known and name not in reaction}
         self.assertEqual(added, {name: group for name, group in others.items() if name not in known})
-        self.assertEqual((len(groups) + 1, len(house["frames"])), (3220, 2942))
+        self.assertEqual((len(groups) + 1, len(house["frames"])), (3710, 3432))
         self.compare_reaction(house, colors, {**options, "live": False}, reaction)
 
     def compare_reaction(self, house, colors, options, reaction):
@@ -593,6 +707,31 @@ class InstalledCrawlTests(unittest.TestCase):
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x48], 0x3c"),
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x20], 0x3c"),
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x188], 0x3c")])
+
+    def test_the_toy_chest_stops_the_baby_and_can_be_pushed_a_pixel(self):
+        # Sprite_Case is a prop (kind 4), bumpable and dodgeable but not used on contact.
+        self.assertEqual(self.at(0x680645, 0x68097e, 0x68098b, 0x680998, 0x6812ec, 0x681308),
+                         [("mov", "dword ptr [edx], 0x6e4f3c"), ("mov", "byte ptr [eax + 0x3dd7], 1"),
+                          ("mov", "byte ptr [ecx + 0x3dd8], 0"), ("mov", "byte ptr [edx + 0x3dd9], 1"),
+                          ("push", "4"), ("call", "dword ptr [edx + 0x2c8]")])
+        self.assertEqual(struct.unpack("<4I", self.read(0x6e4f3c + 0x224, 16)),
+                         (0x40f0b0, 0x40f0d0, 0x40f0f0, 0x40f110))
+        # HandleDodging restores the baby's previous place and draws PercentChance(3) before the horizon test.
+        self.assertEqual(self.at(0x558631, 0x5586fe, 0x558726, 0x558735, 0x558745, 0x558754, 0x558758),
+                         [("call", "dword ptr [edx + 0x44]"), ("call", "dword ptr [edx + 0x78]"),
+                          ("call", "dword ptr [eax + 0x224]"), ("push", "3"), ("call", "dword ptr [edx + 0x394]"),
+                          ("cmp", "dword ptr [ebp - 0x80], 0x4b"), ("jle", "0x558766")])
+        # Cap each hand displacement at one, check the side and turn, then set the chest's draw point.
+        self.assertEqual(self.at(0x55875a, 0x5588aa, 0x5588f6, 0x558945, 0x558963, 0x558975, 0x558a45),
+                         [("mov", "dword ptr [ebp - 0x260], 1"), ("sub", "ecx, dword ptr [eax + 0x4694]"),
+                          ("sub", "edx, dword ptr [ecx + 0x4698]"), ("cmp", "dword ptr [edx + 0x5218], 1"),
+                          ("cmp", "dword ptr [eax + 0x5218], 2"), ("cmp", "dword ptr [ebp - 0x7c], 0"),
+                          ("call", "dword ptr [eax + 0x44]")])
+        # Overlap or a stop keeps the approach side for drawing until both clear.
+        self.assertEqual(self.at(0x558602, 0x558cda, 0x558d03, 0x558d1b, 0x558d58, 0x559025),
+                         [("mov", "dword ptr [eax + 0x5218], edx"), ("call", "dword ptr [edx + 0x230]"),
+                          ("cmp", "dword ptr [ecx + 0x5218], 2"), ("cmp", "dword ptr [edx + 0x5218], 1"),
+                          ("cmp", "eax, dword ptr [ebp - 0x58]"), ("mov", "dword ptr [ecx + 0x5218], 0")])
 
     def test_the_addresses_the_crawl_cites(self):
         # GetNearestActionForCorePose lifts a baby in script state 5 with the case of state 4, action 18

@@ -1,0 +1,199 @@
+// The Nursery bookshelf and a picture book with the original thirds and five spreads, but short animations
+// (babyz/toys.md#the-picture-books).
+import assert from "node:assert/strict";
+import test from "node:test";
+import {bindNurseryToy, restoreMembership, takeFromCloset} from "../../web/babyz/intercom.mjs";
+
+const kind = "alphabet-book", id = kind + "-closet-1", key = "babyz:Nursery:toy:" + id;
+const hand = (clientX, clientY, timeStamp = 1) =>
+  ({isPrimary: true, pointerType: "touch", pointerId: 1, button: 0, clientX, clientY, timeStamp});
+
+function nursery(records = new Map(), importedPage = null) {
+  const timers = new Set(), sounds = [], events = [], copies = new Map();
+  const clock = {
+    Math: {random: () => 0}, localStorage: {getItem: key => records.get(key) ?? null,
+      setItem: (key, value) => records.set(key, value), removeItem: key => records.delete(key)},
+    setTimeout(fn, delay) { assert.equal(delay, 1000 / 14); timers.add(fn); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+  };
+  function tick() {
+    for (const fn of [...timers]) { timers.delete(fn); fn(); }
+  }
+  const surface = {dataset: {floorCell: "768", roomFloors: "400", roomMaterials: "d"}};
+  const scene = {dataset: {}, querySelectorAll: () => [], querySelector(selector) {
+    if (selector === "[data-room-floors]") return surface;
+    if (selector === ".closet-contents[data-keeps]") return {};
+    if (selector === '.movable-toy [data-toy-kind="alphabet-book"]') return model;
+    return null;
+  }};
+  const doc = {addEventListener() {}, getElementById: id => copies.get(id),
+               querySelectorAll: selector => selector === ".movable-toy [role=button]" ? [model] : []};
+  const node = attrs => ({attrs, getAttribute: key => attrs[key] ?? null,
+    setAttribute(key, value) { attrs[key] = value; }, removeAttribute(key) { delete attrs[key]; }});
+  function make(frames) {
+    const toy = {
+      ...node({transform: "translate(0 140)"}), id: kind, dataset: {toyKind: kind, pictureBook: "", toySize: "100"},
+      frames, ownerDocument: doc, closest: () => scene, setPointerCapture() {},
+      querySelectorAll(selector) {
+        const [, attr, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
+        return frames.filter(({attrs}) => attr in attrs && (value === undefined || attrs[attr] === value));
+      },
+      addEventListener(type, fn) { this[type] = fn; },
+      dispatchEvent(event) {
+        if (event.type === "babyz-event-to-all") events.push(event.detail);
+        if (event.type.startsWith("babyz-" + kind + "-")) sounds.push(event.type.slice(7 + kind.length));
+        if (event.type === "babyz-closet-drop") {
+          const [x, y] = event.detail.point;
+          if (event.detail.kind === kind && x >= 153 && x < 513 && y >= 276 && y < 379) event.preventDefault();
+        }
+        this[event.type]?.(event);
+      },
+      shown() { return frames.flatMap(({attrs}, i) => attrs.display ? [] : [i]); },
+    };
+    toy.ownerSVGElement = {
+      ...node({display: "none"}), viewBox: {baseVal: {width: 768, height: 640}},
+      getScreenCTM: () => ({inverse() {}}), createSVGPoint: () => ({matrixTransform() { return this; }}),
+      querySelector: () => toy, cloneNode: () => make(frames.map(({attrs}) => node({...attrs}))).ownerSVGElement,
+      after(view) { const copy = view.querySelector(); copies.set(copy.id, copy); },
+      remove() { copies.delete(toy.id); },
+    };
+    return toy;
+  }
+  const model = make(["FrontRest", "MiddleRest", "MiddleRest", "MiddleRest", "BackRest",
+                      "ForePage", "ForePage", "BackPage", "PreGrabbed", "GrabbedA", "DroppedA"].map((group, i) =>
+    node({"data-toy-frame": group, x: 185, y: 337, width: 247, height: 133, ...(i ? {display: "none"} : {})})));
+  if (importedPage) {
+    model.id = "alphabet-book-7";
+    model.dataset.pictureBook = String(importedPage);
+    model.dataset.placement = "185,477,432,610,62,54,p" + importedPage;
+    model.dataset.friction = "62";
+    model.dataset.elasticity = "54";
+    model.ownerSVGElement.removeAttribute("display");
+    model.frames[0].setAttribute("display", "none");
+    model.frames[importedPage - 1].removeAttribute("display");
+  }
+  bindNurseryToy(model, clock);
+  restoreMembership(doc, clock);
+  function take() {
+    const pointer = {...hand(210, 300), target: {closest: () => scene}};
+    assert.equal(takeFromCloset(doc, {toy: kind, pointer}, clock), true);
+    return copies.get(kind + "-closet-" + copies.size);
+  }
+  return {records, copies, scene, take, tick, sounds, events, model};
+}
+
+function drop(toy, y = 440) {
+  toy.pointermove(hand(300, y, 31));
+  toy.pointerup(hand(300, y, 61));
+}
+
+test("a shelf copy opens on release, turns once per press and stops at both ends", () => {
+  const {take, tick, records, scene, sounds, events} = nursery();
+  const toy = take();
+  assert.deepEqual(toy.shown(), [9]);  // GrabbedA straight from the shelf
+  assert.equal(toy.dataset.pictureBook, "1");
+  assert.equal(toy.getAttribute("transform"), "translate(-90 0)");
+  drop(toy);
+  assert.deepEqual(toy.shown(), [10]);
+  const next = () => toy.pointerdown(hand(350, 477));
+  next();  // still opening
+  tick();
+  assert.deepEqual(toy.shown(), [0]);
+  assert.deepEqual(JSON.parse(records.get(key)), {rect: [185, 477, 432, 610], page: 1, friction: 60, elasticity: 50});
+  toy.pointerdown(hand(266, 609));  // first page, no previous spread
+  toy.pointerdown(hand(432, 477));  // exclusive right edge
+  toy.pointerdown(hand(350, 610));  // exclusive bottom edge
+  assert.deepEqual(sounds, ["pickup", "drop"]);
+  for (let spread = 2; spread <= 5; spread++) {
+    next();
+    assert.deepEqual(toy.shown(), [5]);
+    assert.equal(toy.dataset.pictureBook, String(spread));
+    assert.equal(scene.dataset.heldToy, undefined);
+    tick();
+    next();  // second turn frame still showing
+    assert.deepEqual(toy.shown(), [6]);
+    tick();
+    assert.deepEqual(toy.shown(), [spread - 1]);
+    assert.equal(JSON.parse(records.get(key)).page, spread);
+  }
+  next();
+  assert.deepEqual(toy.shown(), [4]);
+  toy.pointerdown(hand(266, 609));
+  assert.deepEqual(toy.shown(), [7]);
+  assert.equal(toy.dataset.pictureBook, "4");
+  tick();
+  assert.deepEqual(toy.shown(), [3]);
+  assert.deepEqual(sounds, ["pickup", "drop", ...Array(5).fill("turn")]);
+  assert.deepEqual(events.map(({event}) => event), [17, 13, 13, 13, 13, 13]);
+  for (const detail of events) {
+    assert.equal(detail.toy, toy);
+    assert.deepEqual(detail.sprite, {type: 39, kind: 6, concept: 103, toy});
+  }
+});
+
+test("each copy remembers its own page through a lift, cancellation and reload, and forgets it on shelf return", () => {
+  const {take, tick, records} = nursery();
+  const first = take();
+  drop(first);
+  tick();
+  first.pointerdown(hand(431, 500));
+  tick();
+  tick();
+  first.pointerdown(hand(267, 500));  // first pixel of the grip
+  assert.deepEqual(first.shown(), [8]);
+  tick();
+  assert.deepEqual(first.shown(), [9]);
+  first.pointercancel(hand(267, 500));
+  assert.deepEqual(first.shown(), [1]);
+  first.pointerdown(hand(349, 500));  // last pixel of the grip
+  drop(first);
+  tick();
+  assert.deepEqual(first.shown(), [1]);
+  const second = take();
+  drop(second);
+  tick();
+  const reloaded = nursery(records);
+  const copy = reloaded.copies.get(id);
+  assert.deepEqual(copy.shown(), [1]);
+  assert.equal(copy.dataset.pictureBook, "2");
+  assert.deepEqual(reloaded.copies.get(second.id).shown(), [0]);
+  copy.pointerdown(hand(300, 500));
+  drop(copy, 210);
+  reloaded.tick();
+  assert.deepEqual(reloaded.events, []);
+  assert.deepEqual(reloaded.sounds, ["pickup", "drop"]);
+  assert.equal(reloaded.copies.has(id), false);
+  assert.equal(records.has(key), false);
+  assert.deepEqual(JSON.parse(records.get("babyz:Nursery:toys")), {away: [], copies: [second.id]});
+});
+
+test("a native book starts on its saved spread, then remembers a turn and a return to the shelf", () => {
+  const {model, records, tick} = nursery(new Map(), 4);
+  assert.equal(model.dataset.pictureBook, "4");
+  assert.deepEqual(model.shown(), [3]);
+  model.pointerdown(hand(431, 500));
+  tick();
+  tick();
+  const entry = model.id + ":" + model.dataset.placement;
+  assert.deepEqual(JSON.parse(records.get("babyz:Nursery:toy:" + entry)),
+                   {rect: [185, 477, 432, 610], page: 5, friction: 62, elasticity: 54});
+  const reloaded = nursery(records, 4);
+  assert.deepEqual(reloaded.model.shown(), [4]);
+  // A different starting spread identifies a different import even when the session and rectangle match.
+  assert.deepEqual(nursery(records, 2).model.shown(), [1]);
+  reloaded.model.pointerdown(hand(300, 500));
+  drop(reloaded.model, 210);
+  assert.deepEqual(JSON.parse(records.get("babyz:Nursery:toys")), {away: [entry], copies: []});
+  assert.equal(nursery(records, 4).model.ownerSVGElement.getAttribute("display"), "none");
+  assert.equal(nursery(records, 2).model.ownerSVGElement.getAttribute("display"), null);
+});
+
+test("a corrupt page number or wrong-sized record cannot select a spread", () => {
+  const {take, records} = nursery();
+  drop(take());
+  const good = JSON.parse(records.get(key));
+  for (const invalid of [{page: 0}, {page: 6}, {page: 2.5}, {page: "3"}, {page: 4, rect: [1, 1, 2, 2]}]) {
+    records.set(key, JSON.stringify({...good, ...invalid}));
+    assert.deepEqual(nursery(records).copies.get(id).shown(), [0]);
+  }
+});

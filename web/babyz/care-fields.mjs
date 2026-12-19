@@ -3,20 +3,175 @@
 // pfmagic1 at the body's start, file offset 0x435, then 20 packed fields in 74 bytes, a 0x960-byte block and nine
 // XBrain values of four bytes each (XBrain::StreamOut, 0x493426). The offsets below follow from that field table.
 import {babySaveHeaderSum, readBabySaveParts} from "./save-copy.mjs";
+import {createWardrobe} from "./clothing.mjs";
 
 const BODY = 0x435;
+const MINUTES_OUT = 0x43f, DAYS_OUT = 0x443; // POD +8 and +0xc, after the marker and one byte (0x603b7b-0x603bbb).
 const LAST_MEAL_TIME = 0x470; // POD field 0x40: BabySprite::BabyJustAteSomething stores time() (0x5a1abd).
 const SAVED_TIME = 0x480; // POD field 0x50: BabySprite::SavePetzInfo stores time() (0x59119f).
 const BRAINS = 0xde8;
 const BRAIN_COUNT = 9;
 // Energy, fullness and fatness, which locomotion and a meal change, and values 3 to 6, which the illness changes
-// (babyz/illness.md); value 7 and the age (value 8) are read only.
+// (babyz/illness.md). The age (value 8) changes only in a validated development record. Value 7 is read only.
 const WRITABLE_BRAINS = {energy: 0, fullness: 1, fatness: 2, sickness: 3, medicine: 4, illness: 5, chickenPox: 6};
+
+// A prepared page has the appearance and script of one save. Accept a downloaded copy only if the
+// care writer can reproduce it from that save, including both checksums and every portrait byte.
+export function checkBabyCopy(original, copy, spotLists, wardrobe, memory) {
+  const before = readCareFields(original), after = readCareFields(copy);
+  const fields = {};
+  for (const [name, i] of Object.entries(WRITABLE_BRAINS)) {
+    if (after.brains[i] !== before.brains[i]) fields[name] = after.brains[i];
+  }
+  for (const name of ["lastMealTime", "savedTime"]) {
+    if (after[name] !== before[name]) fields[name] = after[name];
+  }
+  const care = readSavedCare(copy, spotLists);
+  let save = editCareFields(original, fields, spotLists, care ?? {});
+  // Reproduce just the strengths at the original offsets. The final comparison also checks every
+  // token id, count and phoneme, even when this room has no dictionary.
+  if (memory?.length) save = memory.write(save, memory.read(copy));
+  const clothes = wardrobe?.read(copy);
+  const expected = clothes ? wardrobe.dress(save, clothes) : save;
+  if (expected.length !== copy.length || expected.some((byte, i) => copy[i] !== byte)) {
+    throw new Error("This file belongs to a different baby or has other edits. Choose a copy downloaded from this page.");
+  }
+  // Keep the outfit in the existing browser setting. A room without a full wardrobe can read the same care record.
+  return clothes ? {...care, clothes, save} : care;
+}
 
 function checkedBody(bytes) {
   const {bodyEnd} = readBabySaveParts(bytes);
   if (bodyEnd < BRAINS + 4 * BRAIN_COUNT) throw new Error("The Babyz body ends before its brain values.");
   return bodyEnd;
+}
+
+// The preparer supplies the first list offset only for a fully parsed save. PetzInfo::StreamOut
+// (0x601419-0x6014e9) writes two counted lists of integers, then 33 bytes starting with the load
+// count and the illness flag. A baby can have a flag before it has any spots (babyz/illness.md).
+function careOffsets(view, end, at) {
+  if (!Number.isSafeInteger(at) || at < BRAINS + 4 * BRAIN_COUNT + 9 || at + 8 + 33 > end) return null;
+  const sizes = at + 4, sizeCount = view.getUint32(at, true);
+  const paints = sizes + 4 * sizeCount + 4;
+  if (paints + 33 > end) return null;
+  const paintCount = view.getUint32(paints - 4, true);
+  const sick = paints + 4 * paintCount + 4;
+  if (sick + 29 > end || view.getUint8(sick) > 1) return null;
+  if (sizeCount !== 17 || paintCount < 17) return {sick};
+  let previous = -1;
+  for (let i = 0; i < 17; i++) {
+    const size = view.getInt32(sizes + i * 4, true), paint = view.getInt32(paints + i * 4, true);
+    if (!size || size === -0x80000000 || paint <= previous) return {sick};
+    previous = paint;
+  }
+  return {sick, sizes};
+}
+
+export const validStrength = n => Number.isInteger(n) && n >= 0 && n <= 100;
+
+// BabyTalkWordMemory::StreamOut (0x5997dc) writes the number of tokens and, for each, the id,
+// strength and a counted list of phonemes. The preparer supplies the start after a complete read.
+// The list ends immediately before the four development stages and nine diaper bytes.
+export function nativeWordMemory(original, at, spotLists) {
+  const end = spotLists - 25;
+  if (!Number.isSafeInteger(at) || at < BRAINS + BRAIN_COUNT * 4 || !Number.isSafeInteger(end) ||
+      at + 4 > end || end > checkedBody(original)) return null;
+  const view = new DataView(original.buffer, original.byteOffset, original.byteLength);
+  const count = view.getUint32(at, true), slots = [];
+  at += 4;
+  for (let i = 0; i < count; i++) {
+    if (at + 12 > end) return null;
+    const id = view.getInt32(at, true), size = view.getUint32(at + 8, true);
+    if (id < 0 || !validStrength(view.getInt32(at + 4, true)) || !size || at + 12 + 4 * size > end) return null;
+    const phonemes = [];
+    slots.push({id, phonemes, offset: at + 4});
+    at += 12;
+    for (let j = 0; j < size; j++, at += 4) {
+      const phoneme = view.getUint32(at, true);
+      if (phoneme >= 22) return null;
+      phonemes.push(phoneme);
+    }
+  }
+  if (at !== end) return null;
+  function read(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return slots.map(({id, phonemes, offset}) => [id, phonemes, view.getInt32(offset, true)]);
+  }
+  function write(bytes, words) {
+    const copy = new Uint8Array(bytes), view = new DataView(copy.buffer);
+    for (const [i, slot] of slots.entries()) {
+      const [id, phonemes, strength] = words[i];
+      if (id !== slot.id || phonemes !== slot.phonemes || !validStrength(strength)) {
+        throw new Error("Invalid saved word strength.");
+      }
+      view.setInt32(slot.offset, strength, true);
+    }
+    return finishCopy(copy, checkedBody(bytes));
+  }
+  return {length: slots.length, read, write};
+}
+
+export function validFoodChoice(concept) {
+  return Number.isInteger(concept) && (concept === -1 || concept >= 108 && concept <= 116);
+}
+
+export function validToyChoice(choice) {
+  return Number.isInteger(choice?.concept) && (choice.concept === -1 || choice.concept >= 88 && choice.concept <= 107) &&
+    Number.isSafeInteger(choice.time) && choice.time >= 0;
+}
+
+// PetzInfo::StreamOut writes the toy, its time in seconds and the food after the initial fatness
+// (0x601509, 0x60151d, 0x601532). The counted lists of likes and dislikes follow separately.
+function savedFavorites(view, sick) {
+  const toy = {concept: view.getInt32(sick + 5, true), time: view.getInt32(sick + 9, true)};
+  const food = view.getInt32(sick + 13, true);
+  return {favoriteToy: validToyChoice(toy) ? toy : null, favoriteFood: validFoodChoice(food) ? food : null};
+}
+
+export const validAge = age => Number.isInteger(age) && age >= 0 && age <= 100;
+export const validVisits = visits => Number.isInteger(visits) && visits >= 0 && visits <= 0x7fffffff;
+
+export function validDevelopment(value) {
+  return Array.isArray(value?.stages) && value.stages.length === 4 &&
+    [0, 1, 2, 3].every(i => Number.isInteger(value.stages[i]) && value.stages[i] >= 0 && value.stages[i] <= 9) &&
+    [value.minutes, value.days].every(n => Number.isInteger(n) && n >= 0 && n <= 0x7fffffff);
+}
+
+// PetzInfo::StreamOut writes four stages after word memory, immediately before nine diaper bytes
+// and the spot lists (0x60138e-0x601419). Only a fully parsed body supplies that offset.
+function savedDevelopment(view, spotLists) {
+  if (spotLists - 25 < BRAINS + 4 * BRAIN_COUNT) return null;
+  const stages = Array.from({length: 4}, (_, i) => view.getInt32(spotLists - 25 + 4 * i, true));
+  const value = {stages, minutes: view.getInt32(MINUTES_OUT, true), days: view.getInt32(DAYS_OUT, true)};
+  return validDevelopment(value) ? value : null;
+}
+
+// SetDiaperStatus draws at most 90 minutes of 14 updates per second. The following time
+// is time() at the last dirty diaper, still present after the diaper is changed.
+export function validDiaperClock(clock) {
+  return Number.isInteger(clock?.countdown) && clock.countdown >= 0 && clock.countdown <= 90 * 840 &&
+    Number.isInteger(clock.time) && clock.time >= 0 && clock.time <= 0x7fffffff;
+}
+
+function savedDiaperClock(view, spotLists) {
+  const clock = {countdown: view.getInt32(spotLists - 9, true), time: view.getInt32(spotLists - 4, true)};
+  return view.getUint8(spotLists - 5) <= 1 && validDiaperClock(clock) ? clock : null;
+}
+
+export function readSavedCare(bytes, spotLists) {
+  if (spotLists === undefined) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const at = careOffsets(view, checkedBody(bytes), spotLists);
+  if (!at) return null;
+  // A dirty flag lies between the countdown and time immediately before the lists (0x6013d8-0x601410).
+  const flag = bytes[spotLists - 5];
+  const age = view.getInt32(BRAINS + 8 * 4, true), visits = view.getInt32(at.sick - 4, true);
+  const spots = at.sizes ? Array.from({length: 17}, (_, i) =>
+    view.getInt32(at.sizes + i * 4, true) > 0 ? "1" : "0").join("") : null;
+  return {diaper: flag <= 1 ? flag : null, diaperClock: savedDiaperClock(view, spotLists),
+          illness: {sick: Boolean(bytes[at.sick]), spots},
+          age: validAge(age) ? age : null, visits: validVisits(visits) ? visits : null,
+          development: savedDevelopment(view, spotLists), ...savedFavorites(view, at.sick)};
 }
 
 export function readCareFields(bytes) {
@@ -27,29 +182,104 @@ export function readCareFields(bytes) {
     lastMealTime: view.getInt32(LAST_MEAL_TIME, true), savedTime: view.getInt32(SAVED_TIME, true)};
 }
 
-// A copy with the given fields ({energy, fullness, fatness, sickness, medicine, illness, chickenPox, lastMealTime,
-// savedTime}, each optional) and both checksums updated; every other byte is kept.
-export function editCareFields(bytes, changes) {
-  const bodyEnd = checkedBody(bytes);
-  const copy = new Uint8Array(bytes);
-  const view = new DataView(copy.buffer);
+function checkChanges(changes) {
   for (const [name, value] of Object.entries(changes)) {
     if (value === undefined) continue;
     if (name === "lastMealTime" || name === "savedTime") {
       if (!Number.isInteger(value) || value < 0 || value > 0x7fffffff) {
         throw new Error(`The ${name === "savedTime" ? "save time" : "last meal time"} must be a whole number of seconds from 0 to 2147483647.`);
       }
-      view.setInt32(name === "savedTime" ? SAVED_TIME : LAST_MEAL_TIME, value, true);
     } else if (Object.hasOwn(WRITABLE_BRAINS, name)) {
       // XBrain::SetVal keeps 0-100 (0x492f8a-0x492f9d); the stream reader copies any value unchecked.
       if (!Number.isInteger(value) || value < 0 || value > 100) {
         throw new Error(`The ${name} must be a whole number from 0 to 100.`);
       }
-      view.setInt32(BRAINS + 4 * WRITABLE_BRAINS[name], value, true);
     } else {
       throw new Error(`The ${name} is not a care field of the save.`);
     }
   }
+}
+
+// Code adoptions keep the same editable values without manufacturing a .baby body or portraits.
+export function adoptionFields(care) {
+  if (!care || !["savedTime", "lastMealTime", ...Object.keys(WRITABLE_BRAINS)].every(key => Number.isInteger(care[key]))) {
+    throw new Error("The adoption has incomplete care fields.");
+  }
+  checkChanges(care);
+  const brains = [];
+  for (const [name, index] of Object.entries(WRITABLE_BRAINS)) brains[index] = care[name];
+  return {...care, brains};
+}
+
+// A copy with the given fields ({energy, fullness, fatness, sickness, medicine, illness, chickenPox, lastMealTime,
+// savedTime}, each optional) and both checksums updated. For a prepared save with illness data,
+// SetChickenPoxLevel changes just the sign of each existing spot size (0x598028-0x5982ee).
+export function editCareFields(bytes, changes, spotLists,
+                               {illness, diaper, diaperClock, favoriteFood, favoriteToy, development, age, visits} = {}) {
+  const bodyEnd = checkedBody(bytes);
+  const copy = new Uint8Array(bytes);
+  const view = new DataView(copy.buffer);
+  checkChanges(changes);
+  for (const [name, value] of Object.entries(changes)) {
+    if (value === undefined) continue;
+    const at = name === "savedTime" ? SAVED_TIME : name === "lastMealTime" ? LAST_MEAL_TIME : BRAINS + 4 * WRITABLE_BRAINS[name];
+    view.setInt32(at, value, true);
+  }
+  const at = spotLists === undefined ? null : careOffsets(view, bodyEnd, spotLists);
+  if (at && age != null && validAge(view.getInt32(BRAINS + 8 * 4, true))) {
+    if (!validAge(age)) throw new Error("Invalid saved age.");
+    view.setInt32(BRAINS + 8 * 4, age, true);
+  }
+  // PetzInfo::StreamOut writes the visit count at +0x9547c just before the illness flag.
+  if (at && visits != null && validVisits(view.getInt32(at.sick - 4, true))) {
+    if (!validVisits(visits)) throw new Error("Invalid saved visit count.");
+    view.setInt32(at.sick - 4, visits, true);
+  }
+  if (at && development != null && savedDevelopment(view, spotLists)) {
+    if (!validDevelopment(development)) throw new Error("Invalid development stages or time out.");
+    view.setInt32(MINUTES_OUT, development.minutes, true);
+    view.setInt32(DAYS_OUT, development.days, true);
+    development.stages.forEach((stage, i) => view.setInt32(spotLists - 25 + i * 4, stage, true));
+  }
+  if (at && (favoriteFood != null || favoriteToy != null)) {
+    const original = savedFavorites(view, at.sick);
+    if (favoriteFood != null && original.favoriteFood !== null) {
+      if (!validFoodChoice(favoriteFood)) throw new Error("Invalid saved food choice.");
+      view.setInt32(at.sick + 13, favoriteFood, true);
+    }
+    if (favoriteToy != null && original.favoriteToy !== null) {
+      if (!validToyChoice(favoriteToy) || favoriteToy.time > 0x7fffffff) throw new Error("Invalid saved toy choice.");
+      view.setInt32(at.sick + 5, favoriteToy.concept, true);
+      view.setInt32(at.sick + 9, favoriteToy.time, true);
+    }
+  }
+  if (at && diaperClock != null && savedDiaperClock(view, spotLists)) {
+    if (!validDiaperClock(diaperClock)) throw new Error("Invalid saved diaper countdown or time.");
+    view.setInt32(spotLists - 9, diaperClock.countdown, true);
+    view.setInt32(spotLists - 4, diaperClock.time, true);
+  }
+  if (at && diaper != null && bytes[spotLists - 5] <= 1) {
+    if (diaper !== 0 && diaper !== 1) throw new Error("Invalid saved diaper flag.");
+    copy[spotLists - 5] = diaper;
+  }
+  if (at && illness) {
+    const {sick, spots} = illness;
+    if (typeof sick !== "boolean" || (spots !== null && !/^[01]{17}$/.test(spots))) {
+      throw new Error("Invalid Babyz illness or spot visibility.");
+    }
+    copy[at.sick] = Number(sick);
+    if (at.sizes && spots !== null) {
+      for (let i = 0; i < 17; i++) {
+        const pos = at.sizes + i * 4, size = Math.abs(view.getInt32(pos, true));
+        view.setInt32(pos, spots[i] === "1" ? size : -size, true);
+      }
+    }
+  }
+  return finishCopy(copy, bodyEnd);
+}
+
+function finishCopy(copy, bodyEnd) {
+  const view = new DataView(copy.buffer);
   let sum = 0;
   for (let at = BODY; at < bodyEnd; at++) sum += copy[at];
   view.setUint16(0x31e, sum & 0xffff, true);
@@ -57,4 +287,77 @@ export function editCareFields(bytes, changes) {
   // A pfmagic2 inside the body could now meet the new checksum first and cut the body short.
   if (readBabySaveParts(copy).bodyEnd !== bodyEnd) throw new Error("The edited Babyz body no longer frames its portraits.");
   return copy;
+}
+
+// Clothing::SaveClothingSpec (0x441a26) stores a kind, a 64-byte module path and a 128-byte CLZ path in each slot.
+// Only the first baby's verified slots and two remembered names are transferable (babyz/clothing.md).
+export function nativeWardrobe(original, spotLists, offsets, garments) {
+  const [slots, names] = offsets.split(",").map(Number), end = checkedBody(original), size = 196;
+  if (!Number.isInteger(slots) || !Number.isInteger(names) || slots < BRAINS + 4 * BRAIN_COUNT ||
+      slots + 21 * size > spotLists - 25 || names < spotLists + 65 || names + 256 > end) return null;
+  if (original.subarray(slots, slots + size).some(Boolean)) return null; // Slot zero is reserved.
+  const module = name => `\\Resource\\Clothes\\${name}.clo`;
+  const description = art => `\\Art\\Sprites\\Toyz\\${art}\\${art}.clz`;
+  const modules = new Map(Object.keys(garments).map(name => [module(name), name]));
+  const text = (bytes, start, width) => {
+    const field = bytes.subarray(start, start + width), stop = field.indexOf(0);
+    return stop < 0 ? null : String.fromCharCode(...field.subarray(0, stop));
+  };
+  const matches = (name, kind) => name === "" || (Object.hasOwn(garments, name) && garments[name].kind === kind);
+  function checked(state) {
+    if (!matches(state.diaper, 1) || !matches(state.socks, 7)) return null;
+    const wardrobe = createWardrobe({garments, worn: []}, 0);
+    // A jumper can displace other pieces during dressing. Reject incompatible sets instead of losing a piece.
+    if (!wardrobe.wear(state) || wardrobe.state().worn.length !== state.worn.length) return null;
+    // The bath replaces lower clothes with all three installed pieces. A partial suit is not transferable.
+    if (wardrobe.suited() && (wardrobe.diapered() || state.worn.filter(name => garments[name].kind >= 18).length !== 3)) {
+      return null;
+    }
+    return wardrobe;
+  }
+  function read(bytes) {
+    const state = {worn: [], diaper: text(bytes, names, 128), socks: text(bytes, names + 128, 128)};
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let kind = 1; kind <= 20; kind++) {
+      const at = slots + kind * size;
+      if (!bytes.subarray(at, at + size).some(Boolean)) continue;
+      const name = modules.get(text(bytes, at + 4, 64));
+      if (!name || view.getInt32(at, true) !== kind || garments[name].kind !== kind ||
+          text(bytes, at + 68, 128) !== description(garments[name].art)) return null;
+      state.worn.push(name);
+    }
+    return checked(state) ? state : null;
+  }
+  const before = read(original);
+  if (!before) return null;
+  // InitBabySprite (0x585d1b) removes the suit on load. Match the live drawing for the next download,
+  // leaving the browser setting alone until someone changes the clothes.
+  function afterLoad(state) {
+    const wardrobe = checked(state ?? before);
+    if (!wardrobe?.suited()) return state;
+    wardrobe.need();
+    return wardrobe.diapered() ? wardrobe.state() : null;
+  }
+  function dress(save, state) {
+    if (!checked(state)) return null;
+    const copy = save.slice();
+    // The prepared catalog contains only ASCII paths that fit, including their terminating NUL.
+    const write = (at, value) => copy.set(new TextEncoder().encode(value + "\0"), at);
+    for (let kind = 1; kind <= 20; kind++) {
+      const sameKind = name => garments[name].kind === kind;
+      const name = state.worn.find(sameKind);
+      if (name === before.worn.find(sameKind)) continue;
+      const at = slots + kind * size;
+      copy.fill(0, at, at + size);
+      if (!name) continue;
+      copy[at] = kind;
+      write(at + 4, module(name));
+      write(at + 68, description(garments[name].art));
+    }
+    // DropOnChrz and RunClicks copy a NUL-terminated name. Bytes past the terminator stay intact.
+    if (state.diaper !== before.diaper) write(names, state.diaper);
+    if (state.socks !== before.socks) write(names + 128, state.socks);
+    return finishCopy(copy, end);
+  }
+  return {read, afterLoad, dress};
 }

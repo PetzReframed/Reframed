@@ -39,6 +39,7 @@ def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None)
     `colors`, and otherwise the stock section stays:
 
     - [Ballz Info] with a row of eight integers for each base ball, its colors in the palette.
+    - [Thin/Fat] with the ball and its two signed diameter changes.
     - [Add Ball], which also holds the six tear balls (tools/babyz/pose_tears.py tear_balls). A saved section without
       them stays out where the stock section has them, so that one section answers the added balls and the tears.
     - [Project Ball], [Omissions] and [Linez], whose balls are the base balls and the added balls of the [Add Ball]
@@ -80,6 +81,9 @@ def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None)
         and -1 <= row[1] < len(colors) and -32768 <= row[5] <= 32767 for row in map(numbers, read["ballz info"]))))
     take("add ball", lambda read: require(tears(read) or not tears(stock)))
     count = base + len(sections.get("add ball", []))
+    take("thin/fat", lambda read: require(all(
+        len(row) == 3 and all(value.is_integer() for value in row) and 0 <= row[0] < count
+        and all(-32768 <= delta <= 32767 for delta in row[1:]) for row in map(numbers, read["thin/fat"]))))
     take("project ball", lambda read: project_ball_specs(read, count))
     take("omissions", lambda read: require(all(len(row) == 1 and row[0].is_integer() and 0 <= row[0] < count
                                                for row in map(numbers, read["omissions"]))))

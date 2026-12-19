@@ -215,6 +215,7 @@ export function bindRecords(doc, clock = globalThis) {
     dispatch("babyz-record-scratch");
     audio?.pause();
     audio = new clock.Audio(onTurntable.audio);
+    doc.dispatchEvent(new CustomEvent("babyz-audio", {detail: {audio, group: "music"}}));
     audio.play().catch(error => console.warn("Family Room song:", error));
     needlePlays();
     // It then sends event 17 about the player (VA 0x639615-0x639627).

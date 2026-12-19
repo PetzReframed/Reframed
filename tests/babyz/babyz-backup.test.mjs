@@ -4,7 +4,7 @@
 // tests/babyz/check_browser_authored_nursery.py --storage-only (babyz/storage.md).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {BABYZ_BACKUP_FORMAT, exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
+import {BABYZ_BACKUP_FORMAT, BABYZ_BACKUP_LIMITS, exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
 import {babyzBabyKey, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {restoreOddballzBackup} from "../../web/oddballz/backup.js";
 import {oddballzSettingsBackupStore, resetOddballzStorage} from "../../web/oddballz/storage.js";
@@ -40,6 +40,19 @@ function archive(manifest, members = {}) {
 // An independent reader: every member in order, with its bytes.
 const unzip = async file => unzipSync(new Uint8Array(await file.arrayBuffer()));
 const parsed = bytes => JSON.parse(new TextDecoder().decode(bytes));
+
+test("the house windows and both Kitchen faucets make a settings-only round trip", async () => {
+  const settings = [
+    ["babyz:Attic:window:ATTIC_WINDOW", "1"], ["babyz:Family Room:window:FAMILYROOM_WIND", "0"],
+    ["babyz:Kitchen:faucet:LFaucet", "1"], ["babyz:Kitchen:faucet:RFaucet", "0"],
+    ["babyz:Nursery:window:NURSERY_L_WIND:import:missing", "0"], ["babyz:Playroom:window:PLAYROOM_WIND", "1"],
+  ];
+  const {file} = await exportBabyzBackup({storage: memoryStorage(settings)});
+  const target = memoryStorage([...OTHERS, ["babyz:Kitchen:faucet:RFaucet", "1"]]);
+  assert.deepEqual(await restoreBabyzBackup({file, storage: target}), {babies: 0, settings: settings.length, photos: 0});
+  assert.deepEqual(babyzEntries(target), settings);
+  for (const [key, value] of OTHERS) assert.equal(target.getItem(key), value);
+});
 
 test("a backup holds each kept baby as its file and the rooms' states, and Restore puts them back exactly", async () => {
   const {save, id, storage} = await household();
@@ -136,6 +149,16 @@ test("a section the backup lacks leaves this browser's as it is, from a version 
   assert.deepEqual(babyzEntries(target), babyzEntries(storage));
 });
 
+test("a malformed code adoption in a correctly listed archive cannot replace room state", async () => {
+  const entries = [["babyz:adoption:" + "1".repeat(64), JSON.stringify({version: 1, room: "Nursery"})]];
+  const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
+  const file = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
+    settings: {id: await sha256(bytes), size: bytes.length, keys: 1}}, {[SETTINGS]: bytes});
+  const storage = memoryStorage([["babyz:area", "Kitchen"]]);
+  await assert.rejects(restoreBabyzBackup({file, storage}), /adoption/);
+  assert.equal(storage.getItem("babyz:area"), "Kitchen");
+});
+
 test("a write the browser refuses puts the previous names back", async () => {
   const {storage} = await household();
   const made = await exportBabyzBackup({storage});
@@ -150,6 +173,16 @@ test("a write the browser refuses puts the previous names back", async () => {
   };
   await assert.rejects(restoreBabyzBackup({file: made.file, storage: target}), {name: "QuotaExceededError"});
   assert.deepEqual([...target.values], before);
+});
+
+test("Back Up stops before offering a ZIP with a baby too large for Restore", async () => {
+  const storage = memoryStorage();
+  const save = authoredBaby({bodyEnd: BABYZ_BACKUP_LIMITS.babyBytes});
+  const id = await sha256(save);
+  keepBaby(storage, id, {room: "Nursery", save});
+  const before = storage.getItem(babyzBabyKey(id));
+  await assert.rejects(exportBabyzBackup({storage}), /baby.*1 MiB/i);
+  assert.equal(storage.getItem(babyzBabyKey(id)), before);
 });
 
 test("Back Up says when there is nothing to keep and leaves out a kept baby it cannot read", async () => {

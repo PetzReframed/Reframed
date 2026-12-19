@@ -74,14 +74,34 @@ async def check_planting(page, primary, client, call, draft, template, out):
     packet = await call('edit_asset', kind='toy', templateId=template,
                         colors=[{'from': color, 'to': 86 if color == 85 else 85}])
     await call('pen_run', assetId=draft, toyId=packet['assetId'])
-    rows = await seeds()
-    seed = next(row for row in rows if row['seed'] and row not in before)
-    rect = await client.bounding_box()
-    await page.mouse.move(rect['x'] + seed['x'] * rect['width'], rect['y'] + seed['y'] * rect['height'])
-    await page.mouse.down()
-    async with asyncio.timeout(5):
-        while not any(row['held'] for row in await seeds()):
-            await asyncio.sleep(.05)
+
+    async def advance(ticks):
+        tick = await primary.evaluate('self.nativeApplicationRuntime.currentTick()')
+        await page.wait_for_function("t=>entryModule.applicationSession.snapshot().application.tick >= t", arg=tick+ticks)
+
+    # The pet can push the packet while it settles. As in the garden check,
+    # aim after two stable readings and let the game process each pointer event.
+    async with asyncio.timeout(15):
+        for _ in range(5):
+            rows = await seeds()
+            while True:
+                seed = next(row for row in rows if row['seed'] and row not in before)
+                await advance(2)
+                rows = await seeds()
+                if seed in rows:
+                    break
+            rect = await client.bounding_box()
+            await page.mouse.move(rect['x'] + seed['x'] * rect['width'], rect['y'] + seed['y'] * rect['height'])
+            await advance(2)
+            await page.mouse.down()
+            await advance(3)
+            rows = await seeds()
+            if any(row['held'] for row in rows):
+                break
+            await page.mouse.up()
+            await advance(2)
+        else:
+            raise AssertionError({'seed pickup': rows})
     await page.mouse.move(rect['x'] + 45, rect['y'] + 45, steps=12)
     async with asyncio.timeout(5):
         while not any(s['held'] and s['x'] < .25 and s['y'] < .25 for s in await seeds()):

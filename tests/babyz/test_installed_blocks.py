@@ -116,6 +116,41 @@ class InstalledBlockTests(unittest.TestCase):
         address, names = EXE_NAMES
         self.assertEqual(exe.get_data(address - base, len(names)), names)
 
+    def test_crawling_into_a_block_structure(self):
+        exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
+
+        def same(address, code):
+            size = len(code) // 2
+            p = exe.rva_offset(address - 0x400000, size)
+            self.assertEqual(exe.data[p:p + size].hex(), code, hex(address))
+
+        # HandleCollisions skips type 6 for goal 21 or state 8. Otherwise the sprite's host must be an Area.
+        same(0x559696, "83780415741b8b8560feffff83b8b445000008740c")
+        same(0x559b4e, "743c")
+        same(0x559b7f, "ff923802000083f8067502eb84")
+        same(0x559cec, "68d0b87700")
+        same(0x559d19, "83bd00feffff000f8455040000")
+        # Both bump flags start set. GetBumpable also requires GetHostSize(0) > 0. A failure skips the
+        # velocity but leaves the separate GetBumpuseable and percentChance(80) test of SetUsed.
+        same(0x63f143, "c680d73d0000018b8d24ffffffc681d83d000001")
+        same(0x554e1e, "8a88d73d000085c9742a")
+        same(0x554e2d, "81c1503b0000e82868ebff33d285c00f9fc2")
+        same(0x559fc9, "ff922402000025ff00000085c00f840a010000")
+        same(0x55a0e0, "ff9274030000")
+        same(0x55a113, "ff9228020000")
+        same(0x55a122, "6a50")
+        same(0x55a175, "ff9054030000")
+        # SetUsed calls ReHost(1). Otherwise, once the host's draw point changes, FixRects returns its
+        # members to the room with MoveAlpoToHere(-1). It lowers the counter that guards both checks.
+        same(0x619555, "6a018b4dece8caddffff")
+        same(0x6197ce, "ff920c03000025ff00000085c00f8431010000")
+        same(0x619833, "ff50408945888b4d888b51042b55d089558c8b45888b082b4dcc")
+        same(0x619874, "837ddc007512837de000750c")
+        same(0x6198d1, "83e9018b1558487c00898a780500006aff")
+        same(0x6198f1, "e87da1fdffa158487c008b887805000083c1018b1558487c00898a78050000")
+        same(0x61b37b, "83b878050000017d05e96b1d0000")
+        same(0x61d12d, "83b878050000017d05e9b8080000")
+
     def test_block_module_carries_its_own_copy_of_the_class(self):
         module = pefile.PE(str(Path(GAME_DIR) / MODULE))
         address, size, digest = TEXT

@@ -36,6 +36,9 @@ MODULE_CODE = (
     # target (0x452c) and the state (0x4530) to -1, clears the speed (0x4548), the arrow countdown (0x4550), the left
     # turn (0x4554), the bump's wait (0x4558) and the engine (0x4566, 0x4568), asks for a goal (0x4544) and draws the
     # beep, field 0x4534, as (rand() >> 2) % 12.
+    # GetSprite calls this constructor. It zeroes ebx, calls ToySprite's constructor and clears byte
+    # 0x3dd5 with bl at 0x1000121b, so the car passes through ledges.
+    (0x10003324, "e8f7ddffff"), (0x1000113e, "33db"), (0x10001196, "ff1558540010"),
     (0x1000118e, "bf01000000"),
     (0x100011c5, "c706fc550010c786503b0000c4550010"),
     (0x100011e2, "83c8ff83c404c7843130010000a455001089be284500008b3de0540010c686cd3d000001c686cc3d000001c686ce3d000001"
@@ -187,6 +190,10 @@ MODULE_CODE = (
     # UserGoal (slot +0x400): any of the four arrow keys held.
     (0x10003280, "568b35705200106a26ffd683c40484c075256a28ffd683c40484c0751a6a25ffd683c40484c0750f6a27ffd683c40484c075"
                  "0433c05ec3b8010000005ec3"),
+    # BumpLove's list helper calls GetHostList and appends each pointer in ascending index order.
+    (0x1000376f, "8b4e048b542434508d442414894c24108b4c24305250ff1508500010"),
+    (0x10003809, "8b46048b5424148b4e08408b2c9a3bc1"),
+    (0x1000382b, "8b4e046a0141894e048bc18b0e8d7c81fc8bce57e86c000000892f8b442418433bd87cba33db5d"),
 )
 # The jump tables of the update's two state cases, with and without frames to come, of the turn by heading, of the
 # move by heading, of the first four goal lists and of the push angle by heading.
@@ -221,13 +228,14 @@ VTABLES = {
                  0x2d4: "?UpdateFilmstripAndRect@AlpoSprite@@UAEXXZ", 0x334: "?GetRooted@AlpoSprite@@UAE_NXZ",
                  0x354: "?SetUsed@AlpoSprite@@UAEXPAV1@@Z", 0x378: "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z",
                  0x380: "?PlaySoundIndex@AlpoSprite@@UBE?AVDxSHandle@@H_NHHH@Z",
-                 0x388: "?PlaySurfaceContactSound@AlpoSprite@@UAEXXZ"},
+                 0x388: "?PlaySurfaceContactSound@AlpoSprite@@UAEXXZ",
+                 0x39c: "?DoDefaultPhysics@AlpoSprite@@UAEX_N@Z", 0x3c8: "?InitToy@ToySprite@@UAEX_NPAVHost@@@Z"},
     0x100055c4: {0x0: "?RunClicks@AlpoSprite@@UAEXXZ", 0x4: "?RunAlways@ToySprite@@UAEXXZ", 0x8: 0x100016f0}}
 MODULE_IMPORTS = {0x10005270: "?NonTestingKeyIsPressed@XSystem@@SA_NH@Z",
                   0x10005008: "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z",
                   0x10005020: "??0Match@@QAE@W4EMatch@@@Z", 0x10005024: "?g_Case@@3V?$XTSmartPtr@PAVSprite_Case@@@@A",
                   0x10005404: "?GetHoldPoint@AlpoSprite@@UBE?AU?$XTPoint@H@@XZ",
-                  0x10005488: "?DoPhysics@AlpoSprite@@UAEXXZ",
+                  0x10005458: "??0ToySprite@@QAE@XZ", 0x10005488: "?DoPhysics@AlpoSprite@@UAEXXZ",
                   0x10005028: "?GetSpriteHoldingThis@@YAPAVAlpoSprite@@PAV1@@Z", 0x1000502c: "?rand2@@YAHHH@Z",
                   0x10005034: "?RemInHostExtraCode@ToySprite@@UAEXAAVHost@@PBD1@Z",
                   0x10005038: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
@@ -241,6 +249,22 @@ MODULE_IMPORTS = {0x10005270: "?NonTestingKeyIsPressed@XSystem@@SA_NH@Z",
                   0x100054a0: "?RunClicksDropped@ToySprite@@UAEXPBD0@Z", 0x100054d8: "sprintf", 0x100054e0: "rand"}
 # Babyz.exe, by virtual address.
 EXE_CODE = (
+    # MoveCase puts g_Case in the current room through MoveAlpoToHere and AddAlpo. Its size adjective
+    # is 100, so BumpLove can stop on the chest but cannot push it or call SetUsed on it.
+    (0x5f3d12, "a15c907c008945f46aff8b4df4518b4de4e84bfdffff"),
+    (0x5f3c06, "8b55a08b42108945b48b4d0c518b5508528b4db4e87d2affff"),
+    (0x68133e, "6a646a088b8548ffffff8b108b8d48ffffffff923c020000"),
+    # RealInitArea passes 3 to InitHost. SetSize writes host mode 0 or 2 for the closed or open chest.
+    (0x6863aa, "6a006a006a038b4dfce85bcff5ff"), (0x5e33c9, "8b4d0889880c010000"),
+    (0x6832cc, "8b55e88b8244450000f7d81bc083e0028945f88b4de881c1503b0000894dfc"),
+    (0x683321, "8b4dfc8b55f889910c010000"),
+    # GetHostList(8) walks only mode 3. It starts at zero in the +0x110 array written by FixZOrder,
+    # screens each sprite, appends it, then recurses with the same flags. The chest's contents stay out.
+    (0x5e3f88, "8b551083e20885d20f8456010000"), (0x5e3f9c, "83b80c010000030f853e010000c745f800000000"),
+    (0x5e3fb2, "8b4df883c101894df8"), (0x5e3ff5, "8b82100100008b4df88b1488528b450c8b108b4d0cff520c85c0747b"),
+    (0x5e4088, "8b028901"), (0x5e40b9, "8b4d10518b550c528b4508508b8d08ffffff8b91100100008b45f88b0c8281c1503b0000"
+                                       "e8bdf9ffffe9cbfeffff"),
+    (0x5e63be, "8b82100100008b4dec8b55ec8b75dc8b1496891488"),
     # AlpoSprite::SetUsed: a toy whose filmstrip names UsedA pushes UsedA and RestingA when no frame is to come (the
     # stack's count at +0x90 no more than its read position at +0x98), plays foley type 1 (slot +0x384) and returns.
     (0x642f94, "6818447a008b4dd88b89b4440000e8cc80e6ff0fbfd085d20f8cb60000008b45d88b88b44400008b51188955f88b45f88b4df8"
@@ -261,12 +285,29 @@ EXE_CODE = (
     # rectangle (slot +0x3c).
     (0x641de3, "8b45dc33c98a882844000085c90f84fc0000008b55dcc68228440000008b45dc83b8b4440000000f84d20000008d4df0518b55"
                "dc8b8ab4440000e87596e6ff25ff00000085c00f84b30000008d45f0508b4ddc8b118b4ddcff523c"),
+    # Oberon::Run calls the room's RunClicks, RunAlways and RunUpdate in that order. Host calls the sprite's
+    # RunClicks before its RunUpdate, leaving the previous holder in place for the release update.
+    (0x5f32b4, "ff128b45d08945b08b4db88b51108955b08b45b08b108b4db0ff52048b45cc8945ac8b4db88b51108955ac8b45ac8b108b4d"
+               "acff5208"),
+    (0x5e3919, "ff10"), (0x5e3a87, "ff5008"),
+    # GetSmoothHorizonAt uses SurfaceMap::ComputeSmoothHorizon, the sum divided by the column count.
+    (0x416898, "837a04ff75088b4dfce8db351f008b45fc8b4804"),
+    (0x609e81, "558bec83ec0c894df4c745f800000000c745fc00000000eb098b45fc83c0018945fc8b4df48b55fc3b511073148b45f48b48"
+               "188b55fc8b45f80304918945f8ebd88b4df48b45f833d2f771108b55f48942048be55dc3"),
     # AlpoSprite::RunUpdate runs the physics, slot +0x398, of a sprite that nothing grabs (field 0x990 of its Host
     # part), that is physical (slot +0x1fc) and whose host is an Area.
     (0x641120, "c745fc000000008b4dec8b919009000033c03b55fc0f94c025ff00000085c00f848f0000008b4dec81e9503b00008b55ec8b82"
                "b0c4ffffff90fc01000025ff00000085c0746e8b4dec81e9503b0000894df08b55f08b82f04300008945f8837df800742b8b4d"
                "f08b91f04300008955f46a0068d0b877006848b777006a008b45f450e8373e070083c4148945e8eb07c745e800000000837de8"
                "0074188b4dec81e9503b00008b55ec8b82b0c4ffffff9098030000"),
+    # ToySprite calls AlpoSprite's constructor, which initially allows landings on ledges. Once the
+    # car clears the flag, DoDefaultPhysics skips the ledge checks on release and during a fall.
+    (0x678de1, "e8765efcff"), (0x63f866, "c681d53d000001"),
+    (0x645741, "8a91d53d000085d20f84ff010000"), (0x64642f, "8a82d53d000085c00f846b010000"),
+    # A reload restores the 39 adjectives through SetAdjValue and calls InitToy(false, host).
+    # Its call to InitToyExtraCode does not repeat construction or set the ledge flag.
+    (0x5e2d6e, "837dfc277d228b55fc8b45f48b8c9020020000518b55fc528b45088b108b4d08ff923c020000ebcf"),
+    (0x5e52be, "e857daffff8b854cfeffff506a008b4dc88b118b4dc8ff92c8030000"), (0x679158, "ff90e8030000"),
     # AlpoSprite::DoPhysics hands the sprite to the room's slot +0xb8, Area::DoPhysics, which runs the sprite's default
     # physics, slot +0x39c.
     (0x6440df, "558bec83ec0c894df8a120747c008945fc8b4df8518b55fc8955f48b45f48b108b4df4ff92b80000008be55dc3"),
@@ -282,6 +323,9 @@ EXE_EXPORTS = {"?RunUpdate@AlpoSprite@@UAEXXZ": 0x641094, "?UpdateFilmstripAndRe
                "?DoPhysics@Area@@UBEXPAVAlpoSprite@@@Z": 0x414d90,
                "?GetSmoothHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z": 0x416880,
                "?GetIsPetz@BabySprite@@UBE_NXZ": 0x419810,
+               "?GetHostList@Host@@QAEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z": 0x5e3a9f,
+               "?FixZOrder@Host@@QAEX_N@Z": 0x5e6015, "?AddAlpo@Host@@QAEAAVAlpoSprite@@AAV2@H@Z": 0x5e669c,
+               "?SetSize@Sprite_Case@@QAE?AW4ECaseSize@@W42@@Z": 0x68329f,
                "?SetUsed@AlpoSprite@@UAEXPAV1@@Z": 0x642f7b,
                "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z": 0x643620,
                "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z": 0x643791,
@@ -352,6 +396,9 @@ class InstalledToyCarTests(unittest.TestCase):
 
         for value in (0x44f0, 0x44e4, 0x44f0 - 0x3b50, 0x44e4 - 0x3b50):
             self.assertEqual(named(value), [], hex(value))
+        # Only the constructor names the ledge flag, including from the Host part.
+        self.assertEqual(named(0x3dd5), [0x1000121d])
+        self.assertEqual(named(0x3dd5 - 0x3b50), [])
         self.assertEqual(named(0x456c), [0x1000129d])
         self.assertEqual(named(0x456d), [0x1000127e, 0x10001671, 0x100016a6, 0x100016ad, 0x100016d4, 0x100016da])
         imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT

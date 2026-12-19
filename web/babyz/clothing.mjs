@@ -109,9 +109,12 @@ export function garmentModel({palette, scales, clothing: {garments, textures}}, 
 // which come back when the garment that took them off goes (PetzInfo fields 0x954e8 and 0x95568,
 // babyz/clothing.md#putting-clothes-on). `garments` holds the form's garments, and `count` is the number of balls the
 // baby has of its own, which those of the added garments follow (dressedForm).
-export function createWardrobe({garments, worn}, count) {
-  let state = {worn: [...worn], diaper: worn.find(name => garments[name].kind === DIAPER) ?? WHITE_DIAPER,
-               socks: worn.find(name => garments[name].kind === SOCKS) ?? ""};
+export function createWardrobe({garments, worn}, count, {lastDiaper, lastSocks} = {}) {
+  // A jumper can hide the previous diaper and socks. Only use a saved name for a matching garment on this page.
+  const remembered = (kind, saved, fallback) => worn.find(name => garments[name].kind === kind) ??
+    (Object.hasOwn(garments, saved) && garments[saved].kind === kind ? saved : fallback);
+  let state = {worn: [...worn], diaper: remembered(DIAPER, lastDiaper, WHITE_DIAPER),
+               socks: remembered(SOCKS, lastSocks, "")};
   const kindOf = name => garments[name].kind;
   const wears = kinds => state.worn.some(name => kinds.includes(kindOf(name)));
   const diapered = () => state.worn.some(name => diapers(kindOf(name)));

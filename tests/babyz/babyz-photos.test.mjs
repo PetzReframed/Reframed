@@ -134,6 +134,47 @@ test("a backup carries the photos as their files, and Restore adds them to anoth
   assert.deepEqual(await names(restored), ["babyz0.jxl", "babyz1.jxl"]);
 });
 
+test("a room write refused by the browser rolls back the new photos and keeps the existing gallery", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser(), album = await source.gallery();
+  await album.save(RED);
+  await album.save(BLUE);
+  const {file} = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  const target = await browser(), existing = await target.gallery();
+  await existing.save(BLUE);
+  const before = await existing.items();
+  const window = "babyz:Nursery:window:NURSERY_L_WIND";
+  target.storage.setItem(window, "0");
+  const original = [...target.storage.values].sort(), write = target.storage.setItem;
+  target.storage.setItem = (key, value) => {
+    if (key === window && value === "1") throw new Error("Room storage is full.");
+    write(key, value);
+  };
+  await assert.rejects(restoreBabyzBackup({file, storage: target.storage, photos: target.photos}), /Room storage is full/);
+  assert.deepEqual([...target.storage.values].sort(), original);
+  assert.deepEqual(await existing.items(), before);
+});
+
+test("a failed gallery commit puts the previous room and baby records back", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser();
+  await (await source.gallery()).save(RED);
+  const {file} = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  const target = await browser(), window = "babyz:Nursery:window:NURSERY_L_WIND";
+  target.storage.setItem(window, "0");
+  const before = [...target.storage.values].sort();
+  const photos = {...target.photos, open: async () => ({
+    restoreFiles(_entries, {beforeCommit}) {
+      beforeCommit();
+      assert.equal(target.storage.getItem(window), "1");
+      throw new Error("Gallery storage is full.");
+    },
+    close() {},
+  })};
+  await assert.rejects(restoreBabyzBackup({file, storage: target.storage, photos}), /Gallery storage is full/);
+  assert.deepEqual([...target.storage.values].sort(), before);
+});
+
 test("Restore refuses a photo the store refuses, and a browser without photos backs up none", async () => {
   await loadBrowserPictureJxl({encoder: true});
   const source = await browser(), empty = await exportBabyzBackup({storage: source.storage, photos: source.photos});

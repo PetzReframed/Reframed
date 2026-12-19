@@ -13,7 +13,7 @@ from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_live_models import compare_frame, frames_of, live_drawings, live_form, live_frame_numbers
 from tests.babyz.test_saved_appearance import SAVED, write_saved_baby
 from tools.babyz.clothing import (AddedGarment, Garment, dressed_sections, read_garment, read_garments, rounded,
-                                  saved_clothes)
+                                  saved_clothes, wardrobe_catalog)
 from tools.babyz.pose_preview import entry_pose_view
 
 # A shirt for the authored baby's head, ball 1, and its hand, ball 10, with a texture for the hand, which recolors by
@@ -34,6 +34,23 @@ class GarmentTests(unittest.TestCase):
     def garment(self, *args, **options) -> Garment | AddedGarment:
         write_garment(self.root, "Plaid Shirt", "Clot_Shirt", *args, **options)
         return read_garment(self.root / "Resource/Clothes/Plaid Shirt.clo")
+
+    def test_wardrobe_transfers_use_the_module_art_name_only_when_both_paths_fit(self):
+        for name, art in (("Plaid Shirt", "Clot_Shirt"), ("Long" * 12, "Clot_Long"), ("Tall", "Clot_" + "X" * 54),
+                          ("Other", "../Other"), ("Café", "Alternate")):
+            write_garment(self.root, name, art, "Shirt", **SHIRT)
+        garments = read_garments(self.root)
+        garments["Missing"] = garments["Plaid Shirt"]
+        self.assertEqual(wardrobe_catalog(self.root, garments), {"Plaid Shirt": {"kind": 6, "art": "Clot_Shirt"}})
+
+    def test_only_the_baths_own_module_can_supply_each_bubble_suit_kind(self):
+        write_garment(self.root, "Left Bubble Hip Pants", "Clot_Left", "Bubble1", **TAIL)
+        write_garment(self.root, "Right Bubble Hip Pants", "Clot_Right", "Bubble2", **TAIL)
+        write_garment(self.root, "Other", "Clot_Alternate", "Bubble3", **TAIL)
+        garments = read_garments(self.root)
+        self.assertEqual(len(garments), 3)
+        self.assertEqual(wardrobe_catalog(self.root, garments),
+                         {"Left Bubble Hip Pants": {"kind": 18, "art": "Clot_Left"}})
 
     def test_a_flat_description_gives_its_kind_and_rows(self):
         # FlatClothingInfo::Parse (VA 0x43d40b) changes the colors 0, 255, 8 and 9 of a ball and of its outline.

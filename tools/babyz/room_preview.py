@@ -11,7 +11,7 @@ from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap, png_image
 from tools.babyz.kitchen_preview import PROP_DEPTH, draw_layers, frame_layer, larger_layout
 from tools.babyz.nursery_preview import (RESTING_3D_TOYS, centering_offset, draw_frame, draw_shapes, named_frame,
-                                        resting_3d_toy, toy_filmstrip)
+                                        resting_3d_toy, saved_frame_offset, toy_filmstrip)
 
 
 class Prop(NamedTuple):
@@ -147,7 +147,7 @@ def first_fill_points(room: str, larger: bool) -> list[tuple[str, tuple[int, int
 
 
 def toy_layer(game_dir: Path, colors: list[str], toy: str, point: tuple[int, int], width: int,
-              height: int, *, with_needle: bool = True) -> dict | None:
+              height: int, *, with_needle: bool = True, saved_rect=None) -> dict | None:
     """One toy leaving Limbo at its point: its drawn rectangle, sort key and drawing calls. Without `with_needle` the
     Record Player leaves its needle to the page that moves it (record_player.py)."""
     # Host::InitFillToyz creates no toy whose module is missing (VA 0x5e3709).
@@ -164,7 +164,9 @@ def toy_layer(game_dir: Path, colors: list[str], toy: str, point: tuple[int, int
     # Leaving Limbo, an unheld toy shows its resting group (ToySprite::RemInHostExtraCode, VA 0x67a2fc), centred on the
     # point InitFillToyz gave it. ToySprite::InitToy gives a toy the depth offset 0 (VA 0x679118).
     frame = frames[named_frame(frames, name, RESTING_GROUPS.get(toy, "RestingA"))]
-    layer = frame_layer(toy, frame, *centering_offset(frame, point))
+    offset = (centering_offset(frame, point) if saved_rect is None else
+              saved_frame_offset(frame, saved_rect, width, height, toy, clip_to_playpen=True))
+    layer = frame_layer(toy, frame, *offset)
     if toy == "Cuckoo Clock":
         layer["key"] += HANGING_DEPTH
     if toy == "BathTub":
@@ -182,8 +184,9 @@ def toy_layer(game_dir: Path, colors: list[str], toy: str, point: tuple[int, int
 
 
 def room_layers(game_dir: Path, room: str, module: PeFile, colors: list[str], width: int, height: int,
-                larger: bool) -> list[dict]:
-    """The props and toys of a first visit in draw order, each with its drawn rectangle and its drawing calls."""
+                larger: bool, *, saved=None) -> list[dict]:
+    """The props and toys in draw order. An optional list of saved (name, centre, rectangle) triples replaces the
+    first fill, keeping the Record Player or BathTub that InitTempAlpo places on every entry."""
     layers = []
     for prop in ROOMS[room].props:
         frames = decode_legacy_filmstrip(module.get("FLH", prop.filmstrip), module.get("FLM", prop.filmstrip))["frames"]
@@ -192,6 +195,9 @@ def room_layers(game_dir: Path, room: str, module: PeFile, colors: list[str], wi
         # DrawFilmstripImage puts a frame's top-left at the top-left of the rectangle it is given
         # (VA 0x4abd77-0x4abdbd).
         layer = frame_layer(prop.filmstrip, frame, bounds["left"] - frame["left"], bounds["top"] - frame["top"])
+        if prop.frame == "Window_State0":
+            # The playable page swaps the two frames at this same position.
+            layer["window"] = frame, bounds
         if prop.filmstrip in MIRRORS:
             # The mirror reflects what is drawn before it. Nothing drawn after it reaches its strip in a first visit,
             # so this is the copy Oberon::Run takes once the whole room is drawn.
@@ -199,8 +205,10 @@ def room_layers(game_dir: Path, room: str, module: PeFile, colors: list[str], wi
         # Host::FixZOrder sorts by the draw rectangle's bottom plus the depth offset (VA 0x5e61fc).
         layer["key"] = bounds["bottom"] + PROP_DEPTH
         layers.append(layer)
-    for toy, point in first_fill_points(room, larger):
-        if layer := toy_layer(game_dir, colors, toy, point, width, height):
+    entry = {toy for toy, _, _ in ROOMS[room].entry}
+    toys = [(toy, point, None) for toy, point in first_fill_points(room, larger) if saved is None or toy in entry]
+    for toy, point, rect in [*(saved or ()), *toys]:
+        if layer := toy_layer(game_dir, colors, toy, point, width, height, saved_rect=rect):
             layers.append(layer)
     # FixZOrder swaps neighbours only when the later key is smaller, so equal keys keep creation order (VA 0x5e6250).
     return sorted(layers, key=lambda layer: layer["key"])

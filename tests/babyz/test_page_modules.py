@@ -8,7 +8,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from tools.babyz.hosted_nursery import write_hosted_nursery
-from tools.babyz.page_modules import (BUTTERFLY_MODULE, HOUSE_MODULES, ROOM_MODULES, SPECIFIER, import_map,
+from tools.babyz.page_modules import (BUTTERFLY_MODULE, HOUSE_MODULES, ROOM_MODULES, SPECIFIER, SPEECH_MODULE,
+                                      import_map, inline_module,
                                       module_script, module_sources)
 
 ENTRY = """import {b} from "./b.mjs";
@@ -120,6 +121,13 @@ class PageModuleTests(unittest.TestCase):
                 with self.subTest(name=name):
                     # What stays relative is a dynamic import outside the graph, which the Babyz pages never reach.
                     self.assertTrue(all("(" in match[1] for match in SPECIFIER.finditer(text)))
+
+    def test_playback_can_import_speech_in_standalone_and_house_pages(self):
+        name = "babyz-module/babyz/speech.mjs"
+        script = inline_module(SPEECH_MODULE.with_name("entry-playback.mjs"))
+        self.assertIn(f'from "{name}"', script)
+        for modules in ((SPEECH_MODULE,), ROOM_MODULES, HOUSE_MODULES):
+            self.assertIn(name, module_sources(modules))
 
     def test_the_butterflies_reach_the_bubbles_walks_through_a_bare_name(self):
         # The house page's map carries the Attic's butterflies, which take their random walks from the bubbles'
