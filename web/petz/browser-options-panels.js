@@ -8,6 +8,7 @@ import {createBrowserOptionsPanels as createOptionsPanels,browserLatestWrites} f
 import {buildBrowserHostPanel} from './browser-host-options.js';
 import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
 import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
+import {buildBrowserCheatHostSection} from './browser-cheat-hosts-panel.js';
 import {buildBrowserBehaviorPanel} from './browser-behavior-panel.js';
 import {buildBrowserMutationPanel} from './browser-mutation-panel.js';
 import {buildBrowserBreedPanel} from './browser-breed-panel.js';
@@ -74,9 +75,14 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    await buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats,i18n:cheats.i18n??i18n});
   }},
   // Hosts Options (browser-host-options.js): no OK, and Close only closes. A reopened window reads after the writes.
-  hosts:{title:()=>i18n?.t('hosts.title')??'Hosts Options',async build(p,{node,footer,isActive}){
-   const service={rooms:hosts.rooms,control:hosts.control,flush:hostWrites.flush,snapshot:async()=>{await hostWrites.flush();return hosts.snapshot();},apply:hostWrites.write};
-   const loading=buildBrowserHostPanel(p,{node,hosts:service,isActive,i18n});footer(p,{help:'hosts-options',closeLabel:i18n?.t('hosts.close')??'Close'});await loading;
+  hosts:{title:()=>i18n?.t('hosts.title')??'Hosts Options',async build(p,{node,button,enabled,footer,isActive}){
+   const service={rooms:hosts.rooms,control:hosts.control,flush:hostWrites.flush,snapshot:async()=>{await hostWrites.flush();return hosts.snapshot();},
+    apply:async value=>{await hostWrites.write(value);await visitors?.refresh();}};
+   const loading=buildBrowserHostPanel(p,{node,hosts:service,isActive,i18n});
+   const visitors=buildBrowserCheatHostSection(p,{node,button,enabled,isActive,cheats,i18n,flush:hostWrites.flush});
+   footer(p,{help:'hosts-options',closeLabel:i18n?.t('hosts.close')??'Close'});
+   await loading;
+   if(isActive())await visitors?.start();
   }},
   // Behavior Options (browser-behavior-panel.js): written as Hosts Options' choices are.
   behavior:{title:()=>t('behavior.title'),async build(p,{node,footer,isActive,close}){

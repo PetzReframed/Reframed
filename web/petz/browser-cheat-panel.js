@@ -3,7 +3,6 @@ import {classicTabs} from '../shared/browser-classic-dialog-style.js';
 import {BROWSER_PET_LIMIT_CONTROL,BROWSER_PET_LIMIT_DEFAULT_CAP} from '../shared/browser-pet-limit-setting.js';
 import {browserCheatControlKey,browserCheatWords} from './browser-cheat-options.js';
 import {browserCheatConfirm} from './browser-cheat-confirm.js';
-import {buildBrowserCheatHostSection} from './browser-cheat-hosts-panel.js';
 import {buildBrowserCheatRoomItemSection} from './browser-cheat-room-items-panel.js';
 // Options > Cheat Options: the controls of the classic port panel made by
 // browser-options-panels.js (its helpers are passed in). Every action has its
@@ -47,10 +46,9 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  const toys=section(t('cheats.toyCase'),panels.toys),inventorySummary=add(toys,node('p'));
  act(toys,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false));
  const roomSummary=add(panels.rooms,node('p'));
- const hostSection=buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive,visible:()=>!panels.rooms.hidden,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state),refresh:()=>refresh()});
  const itemSection=buildBrowserCheatRoomItemSection(p,{node,button,enabled,isActive,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state)});
  function showRoom(){const room=p.status?.room;roomSummary.textContent=room?.name?t('cheats.room.current',{room:room.name}):t('cheats.room.unavailable');
-  hostSection.show();itemSection.show();
+  itemSection.show();
  }
  const petSection=section(t('cheats.pet'));petSection.appendChild(node('p',t('cheats.saveNote')));
  // Pets in the Case (awayPets) are listed too, for the neglect cheats only.

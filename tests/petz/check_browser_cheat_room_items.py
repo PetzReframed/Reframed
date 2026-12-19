@@ -20,7 +20,7 @@ browser is launched headless with --disable-gpu.
   West) and a second Hermit Crab (Beach) while the first is there (the brought one, or one the room made by its own
   draw on this visit, which is recorded); a second gift asked for at once, while the first one's host is coming in (Arabia); a
   butterfly once two are in the Back Yard.
-  A host that came by itself before the gift was asked for is sent back first (Hosts > Send back), which is recorded.
+  A host that came by itself before the gift was asked for is sent back first (Hosts Options > Send back), which is recorded.
 - Phone sizes, in a touch context (Chromium emulation: is_mobile, has_touch; no physical phone) at 390x844 and 844x390:
   the drop-down and Bring are at least 44 pixels high and lie inside the game frame (the stage below the game's menu
   bar), and a touch on Bring brings the chosen item.
@@ -106,7 +106,6 @@ class Panel:
     def __init__(self, page, poll, tick):
         self.page, self.poll, self.tick = page, poll, tick; self.panel = page.locator(PANEL)
         self.group = self.panel.locator('fieldset').filter(has=page.locator('legend', has_text='Room Items'))
-        self.hosts = self.panel.locator('fieldset').filter(has=page.locator('legend', has_text='Hosts'))
         self.select = self.group.get_by_label('Item', exact=True); self.bring = self.group.get_by_role('button', name='Bring', exact=True)
     def settled(self): self.poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
     def open(self, group=True):
@@ -174,13 +173,23 @@ def refused(page, panel, item, sentence, record):
 
 
 def send_host_back(page, panel, result):
-    """A host that came by itself is sent back (Hosts > Send back, pressed again if the walk stops short) and awaited."""
-    line = panel.hosts.locator('p[role=status]'); send = panel.hosts.get_by_role('button', name='Send Back', exact=True); presses = 0; until = time.monotonic() + 300
+    """A host that came by itself is sent back (Hosts Options > Send back, pressed again if the walk stops short) and awaited."""
+    panel.close(); menu(page, '^Hosts Options')
+    hosts = page.locator('[data-browser-options="hosts"]')
+    group = hosts.get_by_role('group', name='Hosts', exact=True)
+    line = group.locator('p[role=status]'); send = group.get_by_role('button', name='Send Back', exact=True)
+    hosts.locator('[data-host-room-name]').wait_for(state='visible')
+    line.wait_for(state='visible')
+    presses = 0; until = time.monotonic() + 300
     while line.inner_text() != 'No host is here.':
         assert time.monotonic() < until, ('the host did not leave', line.inner_text())
-        if send.is_enabled() and line.inner_text().endswith(' is here.') and presses < 5: send.click(); panel.settled(); presses += 1
+        if send.is_enabled() and line.inner_text().endswith(' is here.') and presses < 5:
+            send.click(); presses += 1
+            panel.poll("()=>document.querySelector('[data-browser-options=hosts] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         page.wait_for_timeout(500)
     result.setdefault('hostsSentBack', []).append(presses)
+    hosts.get_by_role('button', name='Close', exact=True).click(); hosts.wait_for(state='detached')
+    panel.open()
 
 
 def gift(page, panel, item, record, result):
@@ -311,7 +320,7 @@ def run_policy(browser, origin, runtime, out, mode, result):
     context = browser.new_context(viewport={'width': 1200, 'height': 900}); row = result[mode] = {}
     try:
         page, errors, poll, tick = start(context, origin, runtime); panel = Panel(page, poll, tick); panel.open(group=False)
-        panel.hosts.wait_for(state='visible')
+        panel.panel.locator('[data-cheat-panel=rooms]').wait_for(state='visible')
         row['group'] = panel.group.count()
         if mode == 'disabled': row['state'] = panel.state()
         page.screenshot(path=str(out / f'policy-{mode}.png'))

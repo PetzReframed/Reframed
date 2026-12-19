@@ -506,7 +506,7 @@ It has no recorded run yet. **Limits.** The stand-in initialization loads no
 real bunny: what the scope does to a real `bn.lnz` load is covered by the coat
 checks above. A visiting bunny with a coat has not been seen in the Back Yard
 in either runtime. To see one in the game, go to the Back Yard, open Options >
-Cheat Options and, under Rooms > Hosts, choose Cotton (Bunny) and press Call.
+Hosts Options, choose Cotton (Bunny) from Host and press Call.
 Send back and Call again bring another bunny with a look of its own.
 
 ## Bugs

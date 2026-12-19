@@ -336,8 +336,9 @@ Buttons are 23 pixels high and at least 75 pixels wide with 6-pixel gaps.
 
 The texts the windows had (the Breed window's notes on parents, the mother, the amount, the age, the sex and the
 family tree; the chooser's notes on the pause, the copy and the template pet; Behavior Options' notes on goals and on
-the reactions the game starts; Cheat Options' notes on Neglect, Pets that left, pregnancy, rooms, hosts and room items;
-Keybind Options' note on keeping and Cancel) are their pages' text now, written for players. The Cheat Options page
+the reactions the game starts, Cheat Options' notes on Neglect, Pets that left, pregnancy, rooms and room items,
+and Keybind Options' note on keeping and Cancel) are their pages' text now, written for players.
+Hosts Options explains how to call a visitor and send one home. The Cheat Options page
 also holds the cheat notes the former single help page had, so that each window is explained in one place.
 
 **How a page is opened.**

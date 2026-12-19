@@ -1,17 +1,23 @@
-// Cheat Options > Rooms > Hosts (browser-cheat-hosts.js does the work in the game): who is visiting the current
-// room and whether each is arriving or leaving, a drop-down of the hosts that can come, Call and Send back (with the
-// host to send when several may be here), each with the short reason it cannot work. Most hosts at once and Hosts
-// visit even with many pets out are in Hosts Options (browser-host-options.js). While the Rooms tab shows, the line
-// follows the game: the host state is read twice a second through cheats.hostStatus, which is read only and never
-// stops the game (a full snapshot would).
-const REASONS=new Set(['changing','noHosts','policy','allOff','present','full','miniGame','pets','none','arriving','leaving','held']);
-export function buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive,visible,cheats,t,control,section,summary,show,refresh}){
- const callGate=control('call-host'),sendGate=control('send-host');
- if(callGate.hidden&&sendGate.hidden)return Object.freeze({show(){}});
- const group=section(t('cheats.hosts.group')),line=node('p');line.setAttribute('role','status');line.setAttribute('aria-live','polite');group.appendChild(line);
+import {browserCheatControlKey,browserCheatWords} from './browser-cheat-options.js';
+
+// Hosts Options uses the same action permissions and native host service as the room commands.
+// Read just the current visitors while the window is open. A full cheat snapshot pauses the game.
+const REASONS=new Set(['changing','noHosts','policy','allOff','localFiles','present','full','miniGame','pets','none','arriving','leaving','held']);
+export function buildBrowserCheatHostSection(p,{node,button,enabled,isActive,cheats,i18n,flush}){
+ if(!cheats?.hostStatus)return;
+ const {t}=i18n,gate=key=>cheats.control?.(key)??{hidden:false,allowed:true};
+ if(!gate('menu.options.cheat_options').allowed||!gate('command.61202').allowed)return;
+ const callGate=gate(browserCheatControlKey('call-host')),sendGate=gate(browserCheatControlKey('send-host'));
+ if(callGate.hidden&&sendGate.hidden)return;
+ const group=node('fieldset');group.style.margin='8px 0';group.appendChild(node('legend',t('cheats.hosts.group')));p.body.appendChild(group);
+ const header=node('div'),roomName=node('strong'),line=node('p'),summary=node('div');
+ Object.assign(header.style,{display:'flex',flexWrap:'wrap',gap:'4px 12px'});
+ roomName.dataset.hostRoomName='true';header.appendChild(roomName);header.appendChild(summary);group.appendChild(header);
+ line.setAttribute('role','status');line.setAttribute('aria-live','polite');group.appendChild(line);
+ summary.dataset.hostAction='true';summary.setAttribute('aria-live','polite');
  const name=id=>id?t('cheats.hosts.name.'+id):t('cheats.hosts.unknown');
  let live=null,select=null,target=null;const shown={choices:'',hosts:''};
- const ready=()=>Boolean(p.status?.ready),hosts=()=>ready()?live?.hosts??null:null,here=()=>hosts()?.hosts??[],visits=()=>live?.visits??null;
+ const ready=()=>live!==null,hosts=()=>live?.hosts??null,here=()=>hosts()?.hosts??[],visits=()=>live?.visits??null;
  const set=(element,text)=>{if(element&&element.textContent!==text)element.textContent=text;};
  // Every control sits on a line of its own, its label beside it.
  const row=e=>{Object.assign(e.style,{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'6px',margin:'6px 0'});return e;};
@@ -20,7 +26,17 @@ export function buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive
  const chosen=()=>here().find(host=>host.id===target?.value)??here()[0]??null;
  // A refusal from the game is its reason code (or changed / noArrival); other errors keep their own words.
  const word=error=>{const code=String(error?.message??error);return REASONS.has(code)?t('cheats.hosts.reason.'+code,{host:name(chosen()?.id)}):code==='changed'||code==='noArrival'?t('cheats.hosts.error.'+code):code;};
- async function act(request,done){let state;try{state=await cheats.apply(request);}catch(error){throw Error(word(error));}show(state);if(isActive()&&done)summary.textContent=done;}
+ async function act(request,done){
+  revision++;set(summary,'');
+  await flush();
+  if(!active())return;
+  let state;
+  try{state=await cheats.apply(request);}catch(error){throw Error(error?.said?.message?browserCheatWords(error,'message',i18n):word(error));}
+  if(!active())return;
+  const room=state.room;
+  update({room,hosts:room?.hosts,visits:room?.hosts?.visits});
+  set(summary,done);
+ }
  // Each button has the reason it is disabled beside it (aria-describedby).
  function action(gate,id,label,handler,allowed){
   if(gate.hidden)return null;const e=row(node('div')),why=node('span');why.id=id;
@@ -40,23 +56,33 @@ export function buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive
   ()=>Boolean(chosen()?.send?.allowed));
  function render(){
   const h=hosts(),room=live?.room??null,list=here(),v=visits();
+  set(roomName,room?.name?t('cheats.room.current',{room:room.name}):'');
   set(line,!ready()?'':!room?t('cheats.hosts.reason.room'):!list.length?t('cheats.hosts.none'):list.map(host=>t('cheats.hosts.'+host.state,{host:name(host.id)})).join(' '));
   if(select)fill(select,h?.choices?.length?h.choices.map(choice=>[choice.id,name(choice.id)]):[['',t(h?.unticked?'cheats.hosts.offChoice':list.length?'cheats.hosts.allHere':'cheats.hosts.noChoice')]],'choices');
   if(target){fill(target,list.length?list.map(host=>[host.id??'',name(host.id)]):[['',t('cheats.hosts.noneVisiting')]],'hosts');visitor.hidden=!(v?.mostAtOnce>1||list.length>1);visitor.style.display=visitor.hidden?'none':'flex';}
   const why=(gate,part,host)=>!gate.allowed?t('cheats.hosts.reason.disabled'):!ready()?'':!room?t('cheats.hosts.reason.room'):part&&!part.allowed?t('cheats.hosts.reason.'+part.reason,{host:name(host?.id)}):'';
   const one=chosen();set(callWhy,why(callGate,h?.call,one));set(sendWhy,why(sendGate,one?.send??h?.send,one));
  }
- // The live line: skipped while an action runs or another tab shows; a new room refreshes the whole panel.
- function poll(){
-  if(!isActive())return;
-  const next=()=>{if(isActive())setTimeout(poll,500);};
-  if(p.busy||!visible()||!ready()){next();return;}
-  Promise.resolve().then(()=>cheats.hostStatus()).then(value=>{
-   if(!isActive()||p.busy||!value)return;
-   if((value.room?.id??null)!==(p.status?.room?.id??null))return run(p,refresh);
-   live=value;render();enabled(p);
-  },()=>{}).finally(next);
+ const active=()=>isActive()&&!p.closing;
+ let revision=0;
+ function update(value){
+  const before=line.textContent,room=live?.room?.id;
+  live=value;render();enabled(p);
+  if(room!==live.room?.id||before!==line.textContent)set(summary,'');
  }
- if(typeof cheats.hostStatus==='function')setTimeout(poll,500);
- return Object.freeze({show(){const room=p.status?.room;live={room:room?{id:room.id,name:room.name}:null,hosts:room?.hosts??null,visits:room?.hosts?.visits??live?.visits??null};render();}});
+ // A late worker reply must not undo a newer setting change or host action.
+ async function refresh(){
+  if(!active()||p.busy)return;
+  const current=++revision;
+  try{
+   const value=await cheats.hostStatus();
+   if(active()&&!p.busy&&current===revision&&value)update(value);
+  }catch(error){if(active()&&current===revision)p.error.textContent=word(error);}
+ }
+ async function poll(){
+  await refresh();
+  if(active())setTimeout(poll,500);
+ }
+ render();enabled(p);p.dialog.setAttribute('aria-busy','true');
+ return {async start(){await poll();if(active())enabled(p);},refresh};
 }

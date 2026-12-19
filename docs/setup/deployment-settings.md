@@ -1486,13 +1486,15 @@ earlier name `restore_runaway` is still accepted) ask nothing. `delete_pet` is n
 action of the panel any more: it restricts the Delete of File > File Manager' Petz
 folder (above), which removes a pet and its saved file for good. With
 `neglect_pet` hidden the panel has no **Cannot be undone**
-group, and with `restore_pet` hidden no **Pets that left** group. On the Rooms tab,
-`host_call` (Call: a host of the current room comes now) and `host_send` (Send back:
-the visiting host leaves) each hide or disable their own button; hiding `host_call`
-also leaves out the host drop-down and hiding `host_send` the Visiting host drop-down.
-With both hidden there is no **Hosts** group. `room_item` (Bring: an item of the
-current room comes now) hides the **Room items** group, or keeps its drop-down and
-button disabled. See
+group, and with `restore_pet` hidden no **Pets that left** group.
+
+In **Hosts Options**, **Call** and **Send Back** keep the existing `host_call` and
+`host_send` keys under `menu.options.cheat_options`. Hiding either action also hides
+its host list. Hiding both actions or disabling Cheat Options leaves the visit settings
+available without the live controls.
+
+On the Rooms tab of **Cheat Options**, `room_item` hides **Room Items** or disables
+its list and **Bring** button. See
 [Cheat Options](../petz/interface/menus.md#native-page-menus-go-to-and-options).
 Example: `PETZ_UI_HIDDEN=menu.options.cheat_options.neglect_pet`.
 

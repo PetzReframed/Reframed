@@ -3,7 +3,7 @@
 [Documentation](../../README.md) | [Testing](README.md)
 
 What is verified about the Cheat Options window and each cheat: the pet limit and litter size, needs and growth,
-pregnancy and sex, neglect, hosts and room items. This page also covers Scene weather and lighting. The window is described in
+pregnancy and sex, neglect and room items. This page also covers visitors in Hosts Options and Scene weather and lighting. The window is described in
 [Options windows](../interface/options-windows.md).
 
 Node tests named `*-original.test.mjs` run on the imported assets with pets the fixture builds. Browser checks run
@@ -69,8 +69,7 @@ not a complete browser birth or natural mating outcome.
 both pass on the actual page with isolated browser profiles and the pre-Circus
 catalog. In that catalog, the native Case expands from 8 to 82 entries; a repeated unlock adds none, and two fresh startups
 retain every path, selector and ID with original catalog ordering.
-The Rooms tab check looks for Hosts and Room Items and verifies that the
-redundant Room Access group is absent. No-pet controls remain disabled until an explicit selection.
+The Rooms tab check looks for Room Items and verifies that Hosts and Room Access are absent. No-pet controls remain disabled until an explicit selection.
 
 Each run imports a copy of the test male cat, built through the port's adoption
 (`tests/petz/built_pets.py`), travels through Go To to the Family
@@ -350,12 +349,12 @@ python -m tests.petz.check_browser_cheat_hosts --runtime worker|main --out <new 
 ```
 
 Each run starts its own server (skip-pregame, a fresh profile in the Adoption
-Center, no pets) and drives Cheat Options > Rooms > **Hosts** through the page:
+Center, no pets) and drives **Hosts Options** through the page. The runtime results
+below were recorded when Call and Send Back were still in Cheat Options.
 
 - The Adoption Center has no hosts: "No hosts visit this room." stands beside
   Call and Send back, both off, and the drop-down offers nothing.
-- The Hosts group has no Most hosts at once or Hosts visit even with many pets
-  out: they are in Hosts Options.
+- Most Hosts At Once and Hosts Visit Even With Many Pets Out share the window with Call and Send Back.
 - Arabia (its first-visit help notice is answered): Pharoah (Siamese) is chosen
   and called. At once the line says he is arriving, Call says one host visits at
   a time (Most hosts at once is 1 in Hosts Options) and Send back that he is
@@ -377,8 +376,8 @@ Center, no pets) and drives Cheat Options > Rooms > **Hosts** through the page:
 - At 390x844 and 844x390 the Host drop-down, Call and Send back are 44 pixels
   high and inside the screen.
 - A second server, whose keys come from a `.env` read through
-  `server.shared.runtime_config`, hides `host_call` and disables `host_send`: the Rooms
-  tab has no Call and no drop-down, Send back is off with "Disabled for this
+  `server.shared.runtime_config`, hides `host_call` and disables `host_send`. In Hosts Options,
+  Call and its drop-down are absent. Send Back is off with "Disabled for this
   game.", and the game refuses both requests ("This cheat is disabled for this
   game."). The same `.env` names the two host settings by their earlier Cheat
   Options keys (`max_hosts` hidden, `hosts_many_pets` disabled): Hosts Options
@@ -436,14 +435,12 @@ automatic frames left, and the unchanged original rejection without the
 cheat), Send back's call sequence (`+984`, utility `+38`, GoalManager `+34(-1,
 0)`, `+3a0(5, 0x29a)`, `+4b8a`, goal 34 at 99 with the utility, Empty and
 `+3e04`), the routing by room and the control keys and arguments.
-`tests/petz/browser-cheat-hosts-panel.test.mjs` (5) covers the panel: names in the
-drop-down, the line and reasons per state, the requests, worded refusals, hidden
-and disabled keys, no host settings in the group, and the live line (polled only
-on the Rooms tab, no full snapshot, a new room refreshing the panel, stopped on
-close).
+`tests/petz/browser-cheat-hosts-panel.test.mjs` covers host names, status and reasons,
+requests, refusals and hidden or disabled controls. It checks that Hosts Options
+follows visitors through `hostStatus` while open and stops polling on close.
 
-With the Hosts section in place the earlier Cheat Options checks still pass in
-both runtimes:
+The earlier Cheat Options checks passed with the Hosts section in that window
+in both runtimes.
 `check_browser_cheat_options --part pet` (main and worker),
 `check_browser_cheat_neglect --runtime both` and `check_browser_room_cheats`
 (main and worker). `check_browser_classic_panels` also passes in both runtimes
@@ -550,8 +547,7 @@ worded refusals, the rooms without items, the control key).
 ## Most hosts at once
 
 Port addition: two hosts in one room (see
-[Scene host characters](../world/hosts.md#scene-host-characters-1), and Hosts
-Options and the Hosts paragraphs of Cheat Options in
+[Scene host characters](../world/hosts.md#scene-host-characters-1) and Hosts Options in
 [Menus](../interface/menus.md#native-page-menus-go-to-and-options)).
 
 ```
@@ -560,21 +556,20 @@ python tests/petz/check_browser_more_hosts.py --runtime main
 ```
 
 Each run starts two servers of its own (skip-pregame, fresh profiles in the
-Adoption Center, no pets), sets the two settings in Options > **Hosts
-Options** and calls hosts through Cheat Options > Rooms > **Hosts**, all
-through the page:
+Adoption Center, no pets). It changes the settings and calls hosts through **Hosts Options**.
+The recorded runs below predate the move of Call and Send Back into that window.
 
 - On a server configured with Most hosts at once 2 and Hosts visit even with
   many pets out on (`PETZ_MAX_HOSTS=2`, `PETZ_HOSTS_WITH_MANY_PETS=true`), a
   fresh profile starts with both, in Hosts Options and in the game
-  (`world.nativeHostLimit`, `world.nativeHostsWithManyPets`); Cheat Options
-  shows Visiting host and no setting, and closing Hosts Options stores no choice
+  (`world.nativeHostLimit`, `world.nativeHostsWithManyPets`). Visiting Host is visible.
+  Closing Hosts Options stores no choice
   (`mostAtOnce` and `withManyPets` stay `null` in `petz-port.host-options`).
 - A profile holding the choice Cheat Options stored before the settings moved
   (`petz-port.host-visits`, 2 and on) starts with it, in the game and in Hosts
   Options, and Hosts Options keeps it in its own record.
 - Defaults: Most hosts at once 1 (of 1 and 2), the many-pets option off, no
-  Visiting host and no setting in Cheat Options' Hosts group. Changing both in
+  Visiting Host selector. Changing both in
   Hosts Options reaches the game at once; set back to 1 and off in the window
   they store no choice; set to 2 and on, Close keeps them in
   `petz-port.host-options` beside the room choices, and after a reload they are
@@ -658,9 +653,8 @@ another panel keeping, reopening; hidden and disabled keys).
 `tests/petz/browser-cheat-hosts.test.mjs` (7) checks that the cheat reads the two as
 the game does and publishes nothing, that `set-host-limit` and
 `set-host-many-pets` are no cheat actions any more, and the full reason;
-`tests/petz/browser-cheat-hosts-panel.test.mjs` (5) Visiting host at 2, the Host
-placeholder when every host is here, the per-host reasons, the reasons that
-point to Hosts Options and a Hosts group without settings;
+`tests/petz/browser-cheat-hosts-panel.test.mjs` checks Visiting Host at 2, the Host
+placeholder when every host is here and the reasons shown beside each action.
 `tests/petz/test_runtime_config.py` the two deployment keys (1 or 2, default 1; on
 or off, default off) and the two settings' control keys with their earlier
 Cheat Options names.

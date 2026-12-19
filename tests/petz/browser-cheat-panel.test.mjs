@@ -53,7 +53,7 @@ test('Rooms leaves weather and time to Scene even after refreshing a supported r
 });
 
 test('Cheat Options separates pet, toy and room groups; pet values fill from the selected pet',async()=>{
- const f=fixture([row('a',maleCat.name,false),row('b',femaleCat.name,true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot Be Undone','Pets That Left','Pregnancy','Toy Case','Hosts','Room Items']);
+ const f=fixture([row('a',maleCat.name,false),row('b',femaleCat.name,true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot Be Undone','Pets That Left','Pregnancy','Toy Case','Room Items']);
  for(const label of ['Set Need','Set Trait','Spay / Neuter','Award Certificate','Set Results','Speed Up Pregnancy'])assert.equal(f.button(label).disabled,true,label);
  // The pair cheats left the window for Tools > Breed (browser-breed-panel.js).
  for(const label of ['Love','Make pregnant'])assert.equal(f.button(label),undefined,label);assert.equal(f.input('Partner'),undefined);assert.equal(f.input('Litter size'),undefined);

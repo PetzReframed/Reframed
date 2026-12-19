@@ -28,6 +28,6 @@ On the Toys tab, Unlock supported toys puts every toy the game supports in your 
 
 Use Go To for travel rooms. Choose weather and time of day in the Scene menu.
 
-On the Rooms tab, use **Hosts** to call a Host or send a visitor home. Hosts Options controls which Hosts can visit.
+On the Rooms tab, use **Room Items** to bring in one of the current Play Scene's own items.
 
-Use **Room Items** to bring in one of the current Play Scene's own items.
+To call a Host or send a visitor home, open **Hosts Options** in the Options menu.

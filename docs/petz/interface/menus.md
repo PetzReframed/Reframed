@@ -542,15 +542,14 @@ Audio is processed in the browser and never stored or sent. The item is command
 Debug Options shares the same pause state. Resume uses the last playing speed, and choosing a playing speed while paused resumes at that speed. Saving and closing work at every speed. Real Time day-night, weather and other calendar-based events follow the real clock. Sounds keep their pitch and length. See [Game speed](../performance/presentation.md#game-speed) for timing details and [deployment settings](../../setup/deployment-settings.md) for control restrictions.
 
 **Cheat Options** separates actions into **Pets**, **Toys** and **Rooms** tabs.
-Rooms shows the current scene, hosts and room items. For weather
+Rooms shows the current scene and room items. Use **Hosts Options** to manage visitors. For weather
 and time of day, use [Scene settings](scene-menu.md#weather-and-lighting).
 See [room weather and lighting checks](../testing/cheats.md#room-weather-and-lighting).
 
-**Hosts** (port addition) acts on the visiting hosts of the current room (see
-[Scene host characters](../world/hosts.md#scene-host-characters-1)). A line says
-who is here and whether each host is arriving or leaving; while the Rooms tab
-is open it follows the game twice a second without Refresh (a read that does
-not pause the game). **Host** lists the hosts that can visit the room, by the
+**Hosts Options > Hosts** (port addition) controls visits to the current room (see
+[Scene host characters](../world/hosts.md#scene-host-characters-1)). While Hosts Options is open,
+the status line checks twice a second for arrivals and departures without pausing the game.
+**Host** lists the hosts that can visit the room, by the
 names the game's own hints give them: Jones (Mutt) and Pharoah (Siamese) in
 Arabia, Bear (Sheepdog) and Mitzy (Chinchilla Persian) in the Snow Scene, Clown
 (Dachshund) and Ringmaster Bailey (Russian Blue) in the Circus, The Admiral
@@ -582,17 +581,15 @@ next update, so a called host could not stay; set the room to Original hosts
 only to call one. A called host is a visit like any other: it sets the room's
 visit flag, and after it leaves the room's own visits go on as before. On a
 phone the drop-downs and buttons are 44 pixels high, as in the other panels.
-The keys are `host_call` and `host_send` (see
-[deployment settings](../../setup/deployment-settings.md)); see
-[the host cheat check](../testing/cheats.md#host-cheats-call-and-send-back).
+The controls retain the `menu.options.cheat_options.host_call` and `menu.options.cheat_options.host_send`
+[deployment keys](../../setup/deployment-settings.md). See
+[the host controls check](../testing/cheats.md#host-cheats-call-and-send-back).
 
-The Hosts group has no settings of its own: **Most hosts at once** and **Hosts
-visit even with many pets out** are in **Hosts Options...** (below), and the
-group's explanation says so. With Most hosts at once at 2, **Host** offers only
+With **Most Hosts At Once** set to 2, **Host** offers only
 the host not yet here, the line names every host here, and **Visiting host**
 chooses which one Send back sends.
 
-**Room items** (port addition) brings one of the toys the current room itself
+**Cheat Options > Rooms > Room Items** (port addition) brings one of the toys the current room itself
 brings in, now instead of by chance. **Item** lists the room's own items under
 the names the game gives its toys, and **Bring** makes the chosen one come the
 way the room brings it by itself: the same loading, first state, place and
@@ -1033,8 +1030,7 @@ were before, carries over. Their keys are
 [deployment settings](../../setup/deployment-settings.md)); a hidden one is left out and
 the game keeps the stored choice or the default. On a phone each is 44 pixels
 high and scrolls with the room list in the panel, which stays within the
-screen. Cheat Options' Hosts group calls and sends back hosts under these
-settings. See [Scene host characters](../world/hosts.md#scene-host-characters-1)
+screen. **Call** and **Send Back** in the same window follow these settings. See [Scene host characters](../world/hosts.md#scene-host-characters-1)
 and [the more-hosts check](../testing/cheats.md#most-hosts-at-once).
 
 Each choice applies at once, and the window has no OK and no Cancel: **Close**, Escape, the title-bar close button

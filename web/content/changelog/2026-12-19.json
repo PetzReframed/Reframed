@@ -15,6 +15,10 @@
     {
       "type": "fix",
       "message": "Removed the unused Room Access section from Cheat Options. All travel rooms are already available through Go To."
+    },
+    {
+      "type": "tweak",
+      "message": "Call hosts, see who is visiting and send visitors back in Hosts Options, alongside the settings for each room."
     }
   ]
 }
