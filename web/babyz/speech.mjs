@@ -50,3 +50,101 @@ export function talkActions(stage, syllables, babble, random, fallback, tones, t
   if ((random() >> 2) % 100 < tired && (tone === 1 || tone === 4)) tone = 0;
   return syllables.map((syllable, i) => phonemeAction(syllable, i === syllables.length - 1, tone, tones, babble));
 }
+
+// InitBabyTalkWordMemory (0x44d9c6) fills only an empty list. A nonempty save may
+// have no match for some of this dictionary's talk words (see storage-page.mjs).
+export function speechMemory(dictionary, stored) {
+  const recalled = stored?.wordStrengths !== undefined;
+  const known = JSON.parse(stored?.wordStrengths ?? stored?.wordStrengthChanges ?? "[]");
+  const strengths = new Map(known.map(([id, , strength]) => [id, strength]));
+  const heard = new Map();
+  for (const {concept, entries} of dictionary.concepts) {
+    const familiar = (concept > 30 && concept < 88) || concept === 93 || concept === 94;
+    const alternatives = [];
+    for (const entry of entries) {
+      for (const [id, phonemes] of entry.talk) {
+        if (!recalled && !strengths.has(id)) {
+          const first = entry === entries[0] && id === entry.talk[0][0];
+          strengths.set(id, familiar ? (first ? 50 : 20) : 0);
+        }
+        if (strengths.has(id)) alternatives.push({id, phonemes, strength: strengths.get(id)});
+      }
+      // GetBabyTalkWordForVoiceRecWord picks the first in a tie between dictionary
+      // tokens (0x44eccf), independently of the baby's personal strengths.
+      const id = entry.talk[0]?.[0];
+      // The microphone and the selector both send the place in the flat list, even
+      // after an entry was dropped. Talk IDs remain the dictionary's original numbers.
+      const phrase = {concept, id, alternatives, entry, entries};
+      for (let i = 0; i < entry.words.length; i++) heard.set(heard.size, phrase);
+    }
+  }
+  return heard;
+}
+
+// TrainBabyTalkWordForConcept (0x44df3f) changes every pronunciation of this concept.
+// Copy results so another phrase cannot change a pending save.
+export function practiceWord(phrase, stage, positive = true) {
+  const changes = [];
+  if (stage < 1) return changes;
+  for (const word of phrase.alternatives) {
+    const change = (word.id === phrase.id ? 20 : -5) * (positive ? 1 : -1);
+    const next = Math.min(stage === 1 ? 50 : 100, Math.max(0, word.strength + change));
+    if (next !== word.strength) {
+      word.strength = next;
+      changes.push({...word});
+    }
+  }
+  return changes;
+}
+
+// AdjustVocalization (0x434bf6) uses the strength before training. A weak word can
+// become just its first phoneme, treated as final even in a longer word.
+function teachingAttempt({phonemes, strength}, tones, random) {
+  if (!strength) return {action: 117};
+  if (strength < 50) {
+    if (strength >= 30 && (random() >> 2) % 100 >= 50) return {syllables: phonemes, tone: 1};
+    const tone = (random() >> 2) % 100 < 50 ? 1 : 0;
+    return {action: phonemeAction(phonemes[0], true, tone, tones)};
+  }
+  return {syllables: phonemes, tone: strength >= 75 && (random() >> 2) % 100 < 50 ? 4 : 0};
+}
+
+// GetBabyTalkWordForConcept keeps the first strongest word in personal memory (0x44e8ed).
+// The goal takes its entry's first recognized word, then the plan takes that entry's first
+// pronunciation (0x59a5c3–0x59a5d4, 0x577841). Missing words stop the conversation.
+export function beginTeaching(phrase, tones, random) {
+  const {alternatives, entries} = phrase;
+  if (!alternatives.length || entries.reduce((n, entry) => n + entry.talk.length, 0) !== alternatives.length) return null;
+  const best = alternatives.reduce((a, b) => b.strength > a.strength ? b : a);
+  const entry = entries.find(row => row.talk.some(([id]) => id === best.id));
+  if (!entry.words.length) return null;
+  const word = alternatives.find(item => item.id === entry.talk[0][0]);
+  const token = teachingAttempt({phonemes: word.phonemes, strength: best.strength}, tones, random);
+  return {word, token, changes: []};
+}
+
+// ReactToUserTeaching (0x59b002). Praise or any recognized word paired with the
+// attempted pronunciation confirms it. A correction chooses another pronunciation.
+export function teachWord(phrase, word, feedback, stage, tones, random) {
+  const {concept, alternatives} = phrase;
+  if (feedback.concept === 2) return null;
+  if (feedback.concept === 3 || (feedback.concept === concept && feedback.entry?.talk.some(([id]) => id === word.id))) {
+    const token = teachingAttempt(word, tones, random);
+    const changes = practiceWord({id: word.id, alternatives}, stage);
+    return {word, token, changes};
+  }
+  if (feedback.concept === concept || feedback.concept === 4) {
+    const changes = practiceWord({id: word.id, alternatives}, stage, false);
+    if (feedback.concept === concept) word = alternatives.find(item => item.id === feedback.id) ?? word;
+    else if (alternatives.length > 1) {
+      // The original compares the drawn list position with the word ID (0x44e993).
+      const i = (random() >> 2) % alternatives.length;
+      word = alternatives[i === word.id ? (i + 1) % alternatives.length : i];
+    }
+    return {word, token: {action: 111}, changes};
+  }
+  if (!word.strength) return {word, token: {action: 117}, changes: []};
+  const token = (random() >> 2) % 100 < 50 ? {syllables: word.phonemes, tone: 1}
+    : {action: [22, 22, 22, 22, 25][(random() >> 2) % 5]};
+  return {word, token, changes: []};
+}

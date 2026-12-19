@@ -271,6 +271,8 @@ PHONEME_ACTIONS = (
     (196, 193, 194, 191, 195, 233), (202, 199, 200, 197, 201, 234), (208, 205, 206, 203, 207, 235),
     (214, 211, 212, 209, 213, 236),
 )
+# AdjustVocalization uses 117 for a word with zero strength during teaching (0x434c10).
+SPEECH_ACTIONS = (117, *(action for row in PHONEME_ACTIONS for action in row))
 CRY_ACTIONS = (105, 106, 107)
 VOCAL_ACTIONS = (22, 23, 24, 25, 26, 111, 112, *BABBLE_ACTIONS, *CRY_ACTIONS)
 # The burp, the hiccup and the two yawns, sound types 2, 9, 3 and 15 of RequestBabyVocalization, that
@@ -1381,7 +1383,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     candidate["vocalActions"] = vocal
                                     # Only a house with the microphone carries the recordings for whole words.
                                     if include_speech:
-                                        speech = vocal_actions(sources, (a for row in PHONEME_ACTIONS for a in row))
+                                        speech = vocal_actions(sources, SPEECH_ACTIONS)
                                         if speech:
                                             vocal.update(speech)
                                             candidate["phonemeActions"] = PHONEME_ACTIONS

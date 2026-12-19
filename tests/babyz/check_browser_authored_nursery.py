@@ -30,14 +30,16 @@ from tools.babyz.adoption import new_baby
 from tools.babyz.baby_book import BOOK_BITMAPS, photo_palette
 from tools.babyz.care_fields import read_care_fields
 from tools.babyz.diaper_genie import genie_layer, genie_scripts
-from tools.babyz.entry_animation import BABBLE_ACTIONS, VOCAL_ACTIONS
+from tools.babyz.entry_animation import BABBLE_ACTIONS, PHONEME_ACTIONS, VOCAL_ACTIONS
 from tools.babyz.hosted_nursery import write_hosted_nursery
+from tools.babyz.house_browser import VOICE_LINE, VOICE_MODULE
 from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (clip_sources, image_source, movable_toy_element, play_foley, save_copy_panel,
                                          saved_baby_identity, saved_body_parts, storage_panel)
 from tools.babyz.page_modules import (CLOSET_MODULE, DOLL_MODULE, LIVE_MODULE, ROOM_MODULES, SPEECH_MODULE,
                                       import_map, inline_module, module_script)
 from tools.babyz.pose_preview import BABY_VOICE_LISTENER
+from tools.babyz.voice_words import build_dictionary, converted
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
 # One red pixel, in a bottom-up 24-bit DIB with a padded scanline.
@@ -3793,7 +3795,7 @@ def check_cookie_jar(browser, url):
 # baby on the floor, action 2 plays the sitting group, and the entry's follow-up 73 plays action 66, which puts action
 # 23 on the baby's layer. Each vocal action has one script of two frames that says its own slot, named by the action,
 # after its first frame. The giggles 24 and 26 say one recording, the reactions to a sound, 111 and the curious sound
-# 22, another, and the other actions a third.
+# 22, another, and the other actions a third. The two syllables of the spoken reply each have their own recording.
 VOICE_GROUPS = {"entry-reference-": (1, "24,24"), "held-reference-": (1, None), "landing-": (2, "6,3"),
                 "planner-": (2, "3,24"), "reach-24-3-": (1, "24,3"), "reach-3-30-": (1, "3,30"), "reach-": (3, "30,30"),
                 "reach-30-3-": (1, "30,3"), "idle-3-2-": (1, "3,2"), "idle-2-": (1, "2,2"), "idle-2-3-": (1, "2,3"),
@@ -3810,14 +3812,21 @@ def authored_voice_server():
     root = Path(__file__).resolve().parents[2]
     frames = "".join(kitchen_frame(prefix + str(index), "teal", states=None if index else states)
                      for prefix, (count, states) in VOICE_GROUPS.items() for index in range(count))
+    # The house's word picker and dictionary format, with an authored pronunciation for "milk bottle".
+    words = converted(build_dictionary([b'eWordConceptIndex_positiveFeedback "" good ""\n'
+                                        b'eWordConceptIndex_ball ba "" ball ""\n'
+                                        b'eWordConceptIndex_milkBottle "bee ba" "" "milk bottle" ""']))
+    reply = (PHONEME_ACTIONS[1][0], PHONEME_ACTIONS[0][1])
     layered = "".join(f'<g id="layered-{action}" data-frames="2" data-voice=""><g data-layer-frame="1" '
-                      f'data-sound="{action}" data-script="0"></g></g>' for action in VOCAL_ACTIONS)
+                      f'data-sound="{action}" data-script="0"></g></g>' for action in (*VOCAL_ACTIONS, *reply))
     scripts = {"actions": {**IDLE_SCRIPTS["actions"], **VOICE_SCRIPTS}, "frames": IDLE_SCRIPTS["frames"],
                "followUp": 73}
-    clips = clip_sources([authored_tone(880), authored_tone(330), authored_tone(550)])
+    clips = clip_sources([authored_tone(hz) for hz in (880, 330, 550, 660, 440)])
     script = {"clips": clips, **{str(action): [0 if str(action) in GIGGLES else 1 if str(action) in REACTIONS else 2]
-                                 for action in VOCAL_ACTIONS}}
-    playback = import_map((SPEECH_MODULE,)) + inline_module(root / "web/babyz/entry-playback.mjs")
+                                 for action in VOCAL_ACTIONS},
+              **{str(action): [slot] for slot, action in enumerate(reply, 3)}}
+    playback = (import_map((SPEECH_MODULE, VOICE_MODULE)) + inline_module(root / "web/babyz/entry-playback.mjs")
+                + module_script(VOICE_MODULE))
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Authored baby voice fixture</title>
@@ -3832,9 +3841,12 @@ def authored_voice_server():
     <use id="room-entry-pose" href="#entry-reference-0" transform="translate(160 150)" data-floor-cell="320"
          data-room-floors="250"/></svg>
 </div>
+{VOICE_LINE}
+<script type="application/json" id="babyz-voice-words">{json.dumps(words)}</script>
+<p id="babyz-storage" data-development="0,7,0,0" hidden></p>
 <output id="baby-touch"></output>
 <svg width="0" height="0" aria-hidden="true"><defs>{layered}
-  <g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}"></g>
+  <g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}" data-phonemes="{json.dumps(PHONEME_ACTIONS)}"></g>
   <g id="baby-scripts" data-scripts="{escape(json.dumps(scripts))}"></g></defs></svg>
 <svg id="baby-pose" width="0" height="0"><g data-frame="0"></g></svg>
 <label>Frame <input id="pose-frame" type="range" min="0" max="0" value="0"></label>
@@ -3854,13 +3866,13 @@ const heldSounds = JSON.parse(document.getElementById("held-audio").textContent)
 def check_baby_voice(browser, url):
     """The baby's voice while it plays on the floor: the entry's follow-up and the babble say their sounds as
     babyz-baby-voice. A loud sound without a word makes the baby say one reaction, and a word of praise, concept 3, a
-    giggle, each with its recording."""
+    giggle, each with its recording. Selecting a phrase without a microphone plays the baby's two-syllable reply."""
     context = browser.new_context(viewport={"width": 400, "height": 400})
     try:
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        # Every draw is word 0, which draws Babble after the follow-up and keeps the order of the reactions' choices.
+        # Start with draw 0 for Babble after the follow-up and the order of the reactions' choices.
         page.add_init_script(PLAY_LOG + """
 window.voices = [];
 document.addEventListener('babyz-baby-voice', event => window.voices.push(event.detail), true);
@@ -3919,6 +3931,23 @@ Math.random = () => 0;""")
         assert updates(20, lambda: any(voice in GIGGLES for voice in voices()[heard:])), f"no giggle: {voices()}"
         updates(2)
         assert clips[0] in page.evaluate("window.plays"), page.evaluate("window.plays")
+        # Praise is word 0, so the second repeatable phrase still has its full dictionary index of 2.
+        picker = page.get_by_role("combobox", name="Word to say")
+        assert picker.locator("option").all_text_contents() == ["ball", "milk bottle"]
+        assert picker.select_option(label="milk bottle") == ["2"]
+        assert page.locator("#babyz-voice").is_hidden()
+        said()
+        heard, played = len(voices()), len(page.evaluate("window.plays"))
+        # Draw 180 gives 45 after the shift, selecting tone 0 and keeping both syllables at speech stage 7.
+        page.evaluate("""() => {
+          Math.random = () => 180 / 32768;
+          document.addEventListener("babyz-voice-word", event => window.phrase = event.detail, {once: true});
+        }""")
+        page.get_by_role("button", name="Say", exact=True).click()
+        assert page.evaluate("window.phrase") == {"word": 2, "text": "milk bottle", "concept": 108, "name": "milkBottle"}
+        assert updates(40, lambda: len(voices()) >= heard + 2), voices()
+        assert voices()[heard:] == ["124", "75"], voices()
+        assert page.evaluate("window.plays")[played:] == clips[3:5], page.evaluate("window.plays")
         assert not errors, errors
     finally:
         context.close()
@@ -3963,7 +3992,7 @@ def main():
     group.add_argument("--sponge-only", action="store_true",
                        help="Take the Sponge from the Kitchen's food closet, set it down and put it back")
     group.add_argument("--baby-voice-only", action="store_true",
-                       help="Hear the baby's voice, its one reaction to a loud sound and its giggle at praise")
+                       help="Hear babbling, a reaction to a loud sound, a giggle at praise and a reply to a chosen phrase")
     group.add_argument("--foods-reload-only", action="store_true",
                        help="Let a food from the Kitchen's food closet fall and find it on the floor after a reload")
     group.add_argument("--changing-table-only", action="store_true",

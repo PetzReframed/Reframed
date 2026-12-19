@@ -13,8 +13,8 @@ from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.entry_animation import (BABBLE_ACTIONS, CRY_ACTIONS, CRY_METASCRIPTS, CRY_REQUESTS, FOLLOW_UP_GROUPS,
                                          FOLLOW_UPS, IDLE_GROUPS, PHONEME_ACTIONS, POOP_LAYERED, POOP_METASCRIPTS,
-                                         POOP_TRANSITION, VOCAL_ACTIONS, chair_frames, cry_groups, follow_up_groups,
-                                         metascripts, poop_groups, transition_action, vocal_actions)
+                                         POOP_TRANSITION, SPEECH_ACTIONS, VOCAL_ACTIONS, chair_frames, cry_groups,
+                                         follow_up_groups, metascripts, poop_groups, transition_action, vocal_actions)
 from tools.babyz.nursery_browser import SOUND_LIBRARIES
 from tools.babyz.nursery_inventory import sound_paths
 
@@ -320,6 +320,40 @@ class InstalledGoalManagerTests(unittest.TestCase):
         for address, expected in REACT_TO_NO_PLAN:
             self.assertEqual(self.at(address), [expected], hex(address))
 
+    def test_the_active_goal_can_allow_no_while_blocking_words(self):
+        # ReactToVoiceInterpretation keeps the two flags separately. The first gates
+        # teaching and then goal 29, the second gates the reaction to negative feedback.
+        self.assertEqual(self.at(0x599cbd, 0x599ce3, 0x59a417, 0x59a421, 0x59a811, 0x59a17a),
+                         [("mov", "byte ptr [ebp - 0x38], al"), ("mov", "byte ptr [ebp - 0x34], al"),
+                          ("mov", "eax, dword ptr [ebp - 0x38]"), ("je", "0x59a811"),
+                          ("mov", "edx, dword ptr [ebp - 0x38]"), ("mov", "ecx, dword ptr [ebp - 0x34]")])
+        # Goals clearing both in order. Bathtub, changing table, drop, emotion, high chair, crib,
+        # picture book, No, couch, sleep, slide and teaching.
+        for address, first, second in ((0x5432d9, "eax", "ecx"), (0x543791, "eax", "ecx"),
+                                       (0x544454, "eax", "ecx"), (0x545acd, "ecx", "edx"),
+                                       (0x546236, "eax", "ecx"), (0x547059, "eax", "ecx"),
+                                       (0x548110, "edx", "eax"), (0x54cb3e, "eax", "ecx"),
+                                       (0x54cd4f, "eax", "ecx"), (0x54d741, "eax", "ecx"),
+                                       (0x54d7f7, "ecx", "edx"), (0x54f0aa, "ecx", "edx")):
+            self.assertEqual(self.at(address, address + 10),
+                             [("mov", f"byte ptr [{first} + 0x15d], 0"),
+                              ("mov", f"byte ptr [{second} + 0x15e], 0")], hex(address))
+        # PlayBlocks allows words for the approach (plan 23), then blocks them for construction
+        # (25). The handoff and standing goals also block words when setting their plans.
+        self.assertEqual(self.at(0x549174, 0x54917e, 0x5491ab, 0x5491b5, 0x54c148, 0x54c15c, 0x5508d4, 0x5508de),
+                         [("mov", "byte ptr [edx + 0x15d], 1"), ("mov", "dword ptr [eax + 0x44], 0x17"),
+                          ("mov", "byte ptr [ecx + 0x15d], 0"), ("mov", "dword ptr [edx + 0x44], 0x19"),
+                          ("mov", "byte ptr [ecx + 0x15d], 0"), ("mov", "dword ptr [eax + 0x44], 0x1d"),
+                          ("mov", "byte ptr [edx + 0x15d], 0"), ("mov", "dword ptr [eax + 0x44], 0x2a")])
+        # HandFed and SuckleSprite allow words at step 0, then clear the flag at steps 4 and 8.
+        for indices, branches, step, targets in ((0x56d627, 0x56d603, 4, [0x56cfea, 0x56d0bc]),
+                                                (0x576bc9, 0x576ba5, 8, [0x576429, 0x576721])):
+            self.assertEqual([self.slot(branches, 4 * self.read(indices + i, 1)[0]) for i in (0, step)], targets)
+        self.assertEqual(self.at(0x54e318, 0x56d045, 0x56d0d3, 0x576440, 0x576738),
+                         [("mov", "byte ptr [edx + 0x15d], 1"), ("mov", "byte ptr [eax + 0x15d], 1"),
+                          ("mov", "byte ptr [eax + 0x15d], 0"), ("mov", "byte ptr [eax + 0x15d], 1"),
+                          ("mov", "byte ptr [eax + 0x15d], 0")])
+
     def test_a_known_word_can_start_goal_29_when_teaching_does_not(self):
         # Concept >30 must be in the dictionary. The active goal's byte 0x15d permits goals 29 and 36.
         self.assertEqual(self.at(0x599cb7, 0x599d49, 0x599d89, 0x599da0, 0x599db7, 0x599dc3),
@@ -422,20 +456,132 @@ class InstalledGoalManagerTests(unittest.TestCase):
 
     def test_all_three_child_scripts_supply_the_spoken_syllables(self):
         # The 22 actions of tone 5 and the six stage 1 attempts already belong to the ordinary voice.
-        # Only the other six columns join the house with the microphone.
+        # The other six columns and action 117 join the house with the microphone.
         self.assertTrue({27, 28, 33, 29, 30, 31, *BABBLE_ACTIONS} <= set(VOCAL_ACTIONS))
         actions = {action for row in PHONEME_ACTIONS for action in row}
         self.assertEqual(len(actions), 132)
-        self.assertTrue(actions.isdisjoint(VOCAL_ACTIONS))
+        self.assertEqual(set(SPEECH_ACTIONS), actions | {117})
+        self.assertTrue(set(SPEECH_ACTIONS).isdisjoint(VOCAL_ACTIONS))
         module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
         specs = command_table(self.exe.data)
-        for name, count in (("CU", 1248), ("SH", 1140), ("CR", 1246)):
+        for name, count in (("CU", 1255), ("SH", 1149), ("CR", 1253)):
             with self.subTest(name=name):
                 child = ScpFile(module.get("SCP", name), specs)
-                scripts = vocal_actions([(name, child)], actions)
+                scripts = vocal_actions([(name, child)], SPEECH_ACTIONS)
                 self.assertEqual(sum(map(len, scripts.values())), count)
                 self.assertTrue(all(len(sounds) == 1 and len(sounds[0][1]) == 1
                                     for variants in scripts.values() for _, sounds in variants))
+
+    def test_the_microphone_and_a_matching_object_can_start_a_teaching_conversation(self):
+        self.assertEqual(self.slot(BABY_VTABLE, 0x528), 0x5db181)
+        self.assertEqual(self.at(0x5db18f), [("mov", "cl, byte ptr [eax + 9]")])
+        # The earlier offered and desktop match tests lead here. Goal 36 uses the same
+        # priority as 29 and passes the concept and a recognition word to plan 40.
+        self.assertEqual(self.at(0x59a5c3, 0x59a5d4, 0x59a62c, 0x59a630, 0x59a63c, 0x59a678),
+                         [("call", "0x44e500"), ("call", "0x44ed1c"), ("mov", "eax, dword ptr [ebp - 0x3c]"),
+                          ("push", "0x24"), ("call", "0x5a9f57"), ("call", "dword ptr [edx + 0x10]")])
+        self.assertEqual([self.slot(0x6ce12c, off) for off in (0xc, 4)], [0x54f01d, 0x54f02c])
+        self.assertEqual(self.at(0x54f024, 0x54f0c8, 0x54f0d8, 0x54f0e4),
+                         [("xor", "eax, eax"), ("mov", "dword ptr [ecx + 0x44], 0x28"),
+                          ("mov", "dword ptr [edx + 0x68], ecx"), ("mov", "dword ptr [edx + 0x6c], ecx")])
+        # Success searches again, drops the queue and adds goal 23 at priority 98.
+        self.assertEqual(self.at(0x54f108, 0x54f133, 0x54f139, 0x54f190, 0x54f192, 0x54f438),
+                         [("call", "dword ptr [eax + 0x9e8]"), ("call", "dword ptr [edx + 0x34]"),
+                          ("mov", "dword ptr [eax + 0x38], 0x64"), ("push", "0x62"), ("push", "0x17"),
+                          ("mov", "dword ptr [ecx + 0x75c4], 0x2a")])
+
+    def test_teaching_uses_the_preferred_entry_and_adjusts_the_attempt_to_its_strength(self):
+        # The strongest talk word's first recognition word selects the entry. The plan
+        # starts with its first talk word and the preferred word's strength.
+        self.assertEqual(self.at(0x44e8ed, 0x44edd5, 0x44ee11, 0x44ee1a, 0x577841, 0x577875, 0x577881),
+                         [("jle", "0x44e8fb"), ("cmp", "eax, dword ptr [ebp + 8]"), ("xor", "edx, edx"),
+                          ("mov", "eax, dword ptr [eax + edx + 4]"), ("call", "0x44eb6f"), ("call", "0x59969a"),
+                          ("jne", "0x5778f3")])
+        self.assertEqual(self.at(0x57792b, 0x5779d4, 0x5779ec, 0x577a43),
+                         [("call", "0x44e500"), ("call", "0x5996fe"), ("call", "0x44ee3d"),
+                          ("call", "dword ptr [edx + 0x7ac]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x7ac), 0x434bf6)
+        self.assertEqual(self.at(0x434bff, 0x434c10, 0x434c1c, 0x434c22, 0x434c28),
+                         [("cmp", "dword ptr [ebp + 0xc], 0"), ("mov", "dword ptr [eax + 4], 0x75"),
+                          ("cmp", "dword ptr [ebp + 0xc], 0x32"), ("cmp", "dword ptr [ebp + 0xc], 0x1e"),
+                          ("push", "0x32")])
+        self.assertEqual(self.at(0x434c41, 0x434c43, 0x434c70, 0x434c8f, 0x434c98, 0x434c9e, 0x434cba),
+                         [("push", "1"), ("push", "0x32"), ("call", "dword ptr [edx + 0x5e0]"),
+                          ("mov", "dword ptr [edx + 0x20], 1"), ("cmp", "dword ptr [ebp + 0xc], 0x4b"),
+                          ("push", "0x32"), ("mov", "dword ptr [eax + 0x20], 4")])
+
+    def test_praise_reinforces_the_word_and_correction_can_suggest_another_one(self):
+        self.assertEqual(self.slot(BABY_VTABLE, 0x7a8), 0x59b002)
+        self.assertEqual(self.at(0x59b04a, 0x59b050, 0x59b0e7, 0x59b0ec, 0x59b0f2, 0x59b10c, 0x44ef58, 0x44ef5d),
+                         [("cmp", "dword ptr [ebp - 0x14], 2"), ("mov", "byte ptr [ebp - 0x24], 0"),
+                          ("cmp", "edx, dword ptr [ebp + 8]"), ("cmp", "dword ptr [ebp - 0x14], 3"),
+                          ("cmp", "dword ptr [ebp - 0x14], 4"), ("call", "0x44ee3d"),
+                          ("cmp", "eax, dword ptr [ebp + 0xc]"), ("mov", "al, 1")])
+        # Adjust before positive training. Negative training reverses both amounts.
+        self.assertEqual(self.at(0x59b170, 0x59b185, 0x59b18c, 0x59b1a5, 0x59b1ac, 0x44dfb6, 0x44e11a),
+                         [("call", "dword ptr [eax + 0x7ac]"), ("push", "1"), ("call", "0x44df3f"),
+                          ("push", "0"), ("call", "0x44df3f"), ("sub", "edx, 0x14"), ("add", "edx, 5")])
+        # A corrected pronunciation follows the new word. No draws by position and
+        # increments a position equal to the old ID. Both replies start with action 111.
+        self.assertEqual(self.at(0x59b1c2, 0x59b1f3, 0x44e985, 0x44e993, 0x44e99b, 0x59b21b, 0x59b223),
+                         [("call", "0x44eb6f"), ("call", "0x44e500"), ("call", "0x4f9165"),
+                          ("cmp", "edx, dword ptr [ebp + 0x14]"), ("add", "eax, 1"), ("call", "0x59969a"),
+                          ("mov", "dword ptr [eax + 4], 0x6f")])
+        self.assertEqual(self.at(0x59b271, 0x59b27a, 0x59b2a8, 0x59b2b9, 0x435853, 0x435855, 0x43585d),
+                         [("mov", "dword ptr [edx + 4], 0x75"), ("push", "0x32"),
+                          ("mov", "dword ptr [ecx + 0x20], 1"), ("call", "dword ptr [eax + 0x5d0]"),
+                          ("push", "0x19"), ("push", "0x16"), ("call", "0x4f9033")])
+
+    def test_plan_40_approaches_the_named_sprite_and_can_go_back_to_it(self):
+        self.assertEqual([self.slot(0x6ce5cc, off) for off in (4, 8)], [0x5777b6, 0x5787ff])
+        branches = struct.unpack("<9I", self.read(0x5787b0, 36))
+        self.assertEqual({i: branches[j] for i, j in enumerate(self.read(0x5787d4, 43)) if branches[j] != 0x578262},
+                         {0: 0x577de9, 4: 0x577eaf, 5: 0x577efc, 6: 0x577f8b, 8: 0x5780ba,
+                          40: 0x578195, 41: 0x5781f7, 42: 0x578232})
+        # Drama 2 counts occurrences in the last 60 seconds. The first deadline is 10 to 20 seconds.
+        self.assertEqual(self.at(0x45398e, 0x45399f, 0x4539b8, 0x4539d1, 0x577817, 0x577822),
+                         [("mov", "eax, 2"), ("mov", "dword ptr [edx + eax + 0x14], 0x3c"),
+                          ("mov", "dword ptr [edx + eax + 0x18], 0"), ("mov", "dword ptr [edx + eax + 0x1c], 1"),
+                          ("push", "2"), ("call", "0x453870")])
+        self.assertEqual(self.at(0x577b58, 0x577b5e, 0x577b60, 0x577b62, 0x577b7f, 0x577b9a, 0x577c07, 0x577c21),
+                         [("call", "dword ptr [eax + 0x614]"), ("push", "0x14"), ("push", "0xa"), ("call", "0x4f9165"),
+                          ("mov", "byte ptr [edx + 0x8c], 1"), ("call", "dword ptr [edx + 0x994]"),
+                          ("push", "0x28"), ("call", "dword ptr [edx + 0x68]")])
+        # Walk to the object, turn toward the player and check reach during the core action.
+        self.assertEqual(self.at(0x5781a6, 0x5781b3, 0x5781bd, 0x5781ef, 0x5781fa, 0x578200, 0x578232),
+                         [("mov", "dword ptr [eax + 0x4614], 0x20"), ("mov", "byte ptr [ecx + 0x461c], 1"),
+                          ("mov", "byte ptr [edx + 0x4629], 1"), ("call", "dword ptr [edx + 0x7ec]"),
+                          ("cmp", "dword ptr [eax + 0x40], 0x1e"), ("push", "8"), ("push", "0")])
+        self.assertEqual(self.at(0x577e1a, 0x577e64, 0x577ee7, 0x577f34, 0x577f3f, 0x577f56),
+                         [("cmp", "dword ptr [ebp - 0xf8], 0x3c"), ("mov", "dword ptr [eax + 0x462c], 0xb"),
+                          ("call", "dword ptr [eax + 0x814]"), ("call", "dword ptr [eax + 0x6b4]"),
+                          ("cmp", "eax, 1"), ("push", "0x28")])
+        self.assertEqual(self.at(0x577f94, 0x577f97, 0x577fb7, 0x577fbb, 0x57803b, 0x57805a, 0x57806f, 0x57808a),
+                         [("cmp", "edx, dword ptr [ecx + 0x54]"), ("jg", "0x578008"),
+                          ("cmp", "dword ptr [eax + 0x3c], 0xa"), ("jg", "0x578008"),
+                          ("cmp", "dword ptr [ecx + 0x60], 0x46"), ("cmp", "edx, 0xa"),
+                          ("call", "0x4f8f9a"), ("push", "4")])
+        self.assertEqual(self.at(0x57810c, 0x578116, 0x578165, 0x57817f),
+                         [("push", "0x15"), ("call", "dword ptr [edx + 0x410]"),
+                          ("call", "dword ptr [edx + 0x8dc]"), ("call", "dword ptr [edx + 0x54]")])
+
+    def test_teaching_looks_between_the_player_and_the_sprite_and_listens_for_corrections(self):
+        self.assertEqual(self.at(0x577d3d, 0x577d94, 0x578293, 0x5782b7, 0x5782ec, 0x57830f),
+                         [("call", "0x599055"), ("sub", "ecx, 1"), ("cmp", "ecx, 1"),
+                          ("call", "dword ptr [eax + 0x460]"), ("call", "dword ptr [edx + 0x334]"),
+                          ("call", "dword ptr [edx + 0x58]")])
+        self.assertEqual(self.at(0x5783b0, 0x5783c9, 0x5783e0, 0x57840e, 0x578427, 0x578453),
+                         [("cmp", "dword ptr [edx + 0x5c], 0x1c"), ("cmp", "edx, 5"), ("call", "dword ptr [edx + 0xf8]"),
+                          ("cmp", "dword ptr [edx + 0x5c], 0xe"), ("cmp", "edx, 5"), ("call", "dword ptr [edx + 0x7f4]")])
+        # Requests wait 28 updates. A recent phrase can change the reply and extends
+        # the deadline by 5 to 8 seconds. After action 111 the next attempt uses tone 1.
+        self.assertEqual(self.at(0x578500, 0x578513, 0x578545, 0x57855d, 0x578569, 0x5785bf),
+                         [("call", "dword ptr [edx + 0x5a8]"), ("mov", "dword ptr [ecx + 0x78], 0x1c"),
+                          ("cmp", "dword ptr [ebp - 0x10], 1"), ("cmp", "edx, dword ptr [ecx + 0x44]"),
+                          ("cmp", "dword ptr [eax + 0x78], 0"), ("call", "dword ptr [eax + 0x7a8]")])
+        self.assertEqual(self.at(0x5785d4, 0x5785d6, 0x5785d8, 0x5785f9, 0x578641, 0x578673),
+                         [("push", "8"), ("push", "5"), ("call", "0x4f9165"), ("push", "8"),
+                          ("cmp", "dword ptr [ecx + 0x759c], 0x6f"), ("mov", "dword ptr [eax + 0x75b8], 1")])
 
     def test_a_no_starts_a_cry_and_the_crying_voice_and_soothing(self):
         for offset, target in CRY_SLOTS:
@@ -816,7 +962,7 @@ VOICE_CODE = (
     (0x59a3e1, ("call", "dword ptr [edx + 0x5b8]")), (0x5aa28b, ("mov", "byte ptr [edx + 0x15d], 1")),
     (0x5aa295, ("mov", "byte ptr [eax + 0x15e], 1")), (0x545ad7, ("mov", "byte ptr [edx + 0x15e], 0")),
 )
-# A sound without a word and drama variable 1 (babyz/autonomous-play.md#a-heard-word): ScriptSprite's PushScript,
+
 HEARD_WORD = (
     # The latest phrase must be more than two updates newer than the last one. A concept
     # above 30 can promote stage 0 at 50 percent. Training needs stage 1 before promotion.
@@ -936,6 +1082,7 @@ REACT_TO_NO_PLAN = (
     (0x5cf116, ("jne", "0x5cf149")), (0x5cf15f, ("jmp", "0x5cf51d")), (0x574f7d, ("call", "dword ptr [edx + 0x54]")),
 )
 
+# A sound without a word and drama variable 1 (babyz/autonomous-play.md#a-heard-word): ScriptSprite's PushScript,
 # InitDramaManager, HandleVoiceRecognition, ReactToVoiceInterpretation and IncrementSoothed of BabySprite.
 HEARD_SLOTS = ((0xbc, 0x4d9e77), (0x63c, 0x45388f), (0x79c, 0x599b04), (0x7a0, 0x599c76), (0x87c, 0x52f68f))
 HEARD_CODE = (

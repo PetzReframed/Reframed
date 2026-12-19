@@ -72,7 +72,9 @@ VOICE_MODULE = Path(__file__).resolve().parents[2] / "web/babyz/voice.mjs"
 VOICE_LINE = ('<p id="babyz-say" hidden>Say to the baby '
               '<button type="button" id="babyz-say-yes" hidden>Yes</button> '
               '<button type="button" id="babyz-say-no" hidden>No</button> '
-              '<button type="button" id="babyz-say-shh" hidden>Shh</button></p>'
+              '<button type="button" id="babyz-say-shh" hidden>Shh</button> '
+              '<select id="babyz-say-word" aria-label="Word to say" hidden></select> '
+              '<button type="button" id="babyz-say-go" hidden>Say</button></p>'
               '<p id="babyz-voice" hidden>Press the microphone on the bar and talk to the baby. '
               '<button type="button" id="babyz-voice-options">Voice Rec…</button> '
               '<output id="babyz-voice-heard" aria-live="polite"></output></p>')

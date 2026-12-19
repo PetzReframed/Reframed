@@ -701,6 +701,7 @@ export function bindLiveModels(doc, clock = globalThis) {
   });
   if (!eyes) return;
   doc.addEventListener("babyz-baby-eyes", ({detail}) => {
+    if (detail.blink) eyes.blink();
     if (detail.fudger === undefined) eyes.ask(detail.expression, detail.tired, detail.now);
     else eyes.aim(detail.fudger, detail.target);
   });

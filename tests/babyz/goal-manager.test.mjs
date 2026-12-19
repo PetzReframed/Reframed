@@ -120,6 +120,110 @@ test("Babble vocalizes at 5 percent once its wait has run out and looks at 5 per
 });
 
 // Plan 43 faces the player, picks 294 and sound 25 and asks twice, then starts its search.
+test("a spoken word turns the baby to listen, then limits replies to one every 28 updates", () => {
+  const view = page({words: [0, 0, 0]});
+  let phrase = {frame: 3, concept: 94}, turn = 60;
+  Object.assign(view, {
+    turn: () => turn, corePose: () => 2, locomoteToCursor() { view.calls.push(["turn"]); return true; },
+    phrase: () => phrase, loud: () => true,
+    listen: word => { view.calls.push(["learn", word.frame]); return {syllables: [word.frame], tone: 4}; },
+    listenEyes: wide => view.calls.push(["eyes", wide]),
+    reply: token => view.calls.push(["say", token.syllables[0]]),
+    wantWord: concept => view.calls.push(["want", concept]),
+  });
+  const goals = createGoalManager(view);
+  view.tick(3);
+  goals.addGoal({id: 29, priority: 98});
+  view.words.push(0);
+  goals.update();
+  assert.deepEqual(view.calls.splice(0), [["started", "reactToSound"], ["eyes", true], ["learn", 3],
+                                         ["turn"], ["lookAtUserEarCock"]]);
+  assert.deepEqual(goals.free, {look: 0, talk: false});
+  turn = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.splice(0), [["playScript", 2]]);
+  phrase = {frame: 5, concept: 93};
+  view.tick(2);
+  goals.update();
+  assert.deepEqual(view.calls.splice(0), [["lookAtUserEarCock"], ["say", 3]]);
+  phrase = {frame: 6, concept: 93};
+  view.words.push(0);
+  for (let i = 1; i <= 28; i++) {
+    view.tick();
+    goals.update();
+    assert.deepEqual(view.calls.splice(0), [...(i === 1 ? [["learn", 6]] : []),
+                                           ["lookAtUserEarCock"], ...(i === 28 ? [["say", 6]] : [])]);
+  }
+  view.tick(40);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["eyes", false], ["want", 93], ["generate"]]);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(view.words, []);
+});
+
+function teachingConversation() {
+  const view = page({words: [0]});
+  const toy = {dataset: {toySize: "50"}}, phrase = {frame: 1, concept: 88};
+  Object.assign(view, {
+    turn: () => 0, corePose: () => 2,
+    beginLesson: word => ({token: {action: 117}, word}),
+    continueLesson: (lesson, attempt, feedback) => {
+      view.calls.push(["feedback", feedback.concept]);
+      return {word: attempt, token: {action: 111}};
+    },
+    phrase: () => phrase, loud: () => false, looksAt: () => false, listenEyes: wide => view.calls.push(["eyes", wide]),
+    reply: token => view.calls.push(["say", token.action ?? token.tone]),
+    toyThere: target => target === toy, reached: () => true, findWant: () => toy,
+    locomoteToSprite(target, options) { view.calls.push(["walk", target, options.tolerance]); return true; },
+    lessonFinished: target => view.calls.push(["finish", target]), holding: () => false,
+    toySize: () => 50, crying: () => true, toyAboveHorizon: () => false,
+    pickUp: () => true, inHand: () => false,
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 36, priority: 98, sprite: toy, lesson: phrase});
+  goals.update();
+  return {goals, view, toy};
+}
+
+test("teaching follows a moved toy, listens to a correction and waits before trying again", () => {
+  const {goals, view, toy} = teachingConversation();
+  assert.deepEqual(view.calls.splice(0), [["started", "teach"], ["eyes", true], ["walk", toy, 32]]);
+  assert.equal(goals.free.look, 1);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.splice(0), [["playScript", 2]]);
+  view.tick();
+  goals.update();
+  assert.deepEqual(view.calls.splice(0), [["say", 117]]);
+  view.tick(28);
+  view.phrase = () => ({frame: 29, concept: 4});
+  view.words.push(...Array(70).fill(200));
+  for (let i = 0; i < 29; i++) goals.update();
+  assert.deepEqual(view.calls.splice(0), [["feedback", 4], ["say", 111], ["lookAtUserEarCock"]]);
+  view.tick(15);
+  for (let i = 0; i < 30; i++) goals.update();
+  assert.deepEqual(view.calls.splice(0), [["say", 1]]);
+  view.reached = () => false;
+  goals.update();
+  assert.deepEqual(view.calls.splice(0), [["walk", toy, 32]]);
+  assert.equal(goals.active().plan.step, 41);
+  view.toyThere = () => false;
+  goals.update();
+  assert.deepEqual(goalsOf(goals), []);
+});
+
+test("after naming a toy the baby looks for it again to play", () => {
+  const {goals, view, toy} = teachingConversation();
+  goals.setPlanStepStatus(3);
+  goals.addGoal({id: 0, priority: 50});
+  view.words.push(200, 200);
+  view.tick(11 * 14);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(0, 3), [["eyes", false], ["finish", toy], ["started", "playWithSprite"]]);
+  assert.equal(goals.active().sprite, toy);
+  assert.deepEqual(goalsOf(goals), [[23, 98, 1]]);
+});
+
 function reaction(turn = 0) {
   const view = page({words: [156]});
   Object.assign(view, {

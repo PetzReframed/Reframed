@@ -367,7 +367,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
                    stored = null, music = false, instrument = false, book = false, toyLanding = false,
                    suckle = false, blocks = false,
-                   glance = false, seeking = false, sleep = false} = {}) {
+                   glance = false, seeking = false, sleep = false, dictionary = null} = {}) {
   const handlers = {};
   const scene = {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -444,6 +444,10 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                                                         ...(crawl ? CRAWL_VARIANTS : {})}} : {})})}}};
   if (voice) {
     nodes["baby-voice"] = {dataset: {babble: BABBLE.join(",")}};
+    if (dictionary) {
+      nodes["babyz-voice-words"] = {textContent: JSON.stringify(dictionary)};
+      nodes["baby-voice"].dataset.phonemes = JSON.stringify([[27, 28, 29, 30, 31, 33], [120, 126, 132, 138, 144, 150]]);
+    }
     for (const action of [22, 23, 24, 25, 26, 111, 112, ...BABBLE, 105, 106, 107, 350, 353, 481, 482,
                           ...(cry ? [108, 118, 109] : [])]) {
       nodes["layered-" + action] = {dataset: {frames: "2,2", voice: ""}, children: [
@@ -722,7 +726,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       voiced = events.length;
       return sent;
     },
-    hear: concept => docHandlers["babyz-voice-word"]({detail: {concept}}),
+    hear: (concept, word) => docHandlers["babyz-voice-word"]({detail: {concept, word}}),
     // The start or the end of a loud sound without a word, as voice.mjs sends it.
     noise: (loud = true) => docHandlers["babyz-voice-sound"]({detail: {loud}}),
     moveTo: (x, y) => room.setAttribute("transform", `translate(${x} ${y})`),
@@ -3023,6 +3027,64 @@ test("praise makes the baby giggle while it may look around, and a no says sound
   assert.deepEqual(baby.voices(), ["112a"]);
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.stages(), []);
+});
+
+const lesson = {concepts: [{concept: 93, entries: [
+  {words: [[0, "ball"]], talk: [[0, [0, 1]]]}, {words: [[1, "bounce"]], talk: [[1, [1]]]},
+]}]};
+
+function listeningBaby(stage = 0) {
+  const baby = idleBaby({voice: true, entry: "24,24", words: Array(1000).fill(0),
+                         stored: {development: "0," + stage + ",0,0"}, dictionary: lesson});
+  baby.entered();
+  baby.updates(4);
+  baby.voices();
+  return baby;
+}
+
+test("a first word can advance speech and only the next phrase trains its pronunciation", () => {
+  const baby = listeningBaby();
+  baby.hear(93, 1);
+  baby.updates(5);
+  assert.equal(baby.resumes().at(-1), "reactToSound");
+  assert.deepEqual(baby.sent("development").map(event => event.stages), [[0, 1, 0, 0]]);
+  assert.deepEqual(baby.sent("word-strength"), []);
+  assert.ok(baby.voices().includes("120a"));
+  baby.hear(93, 1);
+  baby.updates(5);
+  assert.deepEqual(baby.sent("word-strength"), [{changes: [
+    {id: 0, phonemes: [0, 1], strength: 45}, {id: 1, phonemes: [1], strength: 40},
+  ]}]);
+  assert.deepEqual(baby.voices(), []);
+});
+
+test("an older baby says two syllables on consecutive free voice layers", () => {
+  const baby = listeningBaby(7);
+  baby.words.fill(180);
+  baby.hear(93, 0);
+  baby.updates(12);
+  // Each variant draw picks the second recording (180 >> 2 is odd).
+  assert.deepEqual(baby.voices(), ["27b", "126b"]);
+});
+
+test("only a live microphone and matching room toy turn the word into a teaching conversation", () => {
+  for (const [mic, kind, expected] of [["on", "pink-rag-doll", "teach"], ["on", "teddy-bear", "reactToSound"],
+                                      ["off", "pink-rag-doll", "reactToSound"]]) {
+    const toys = [];
+    const baby = idleBaby({voice: true, entry: "24,24", sit: 3, words: Array(2000).fill(180),
+                           stored: {development: "1,7,0,1"}, dictionary: lesson, toys,
+                           crawl: true, live: true, spins: true, walk: true, play: true, hold: true});
+    baby.nodes["babyz-say"] = {dataset: {mic}};
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.updates(5);
+    const toy = movableToy(500, 666);
+    toy.dataset.toyKind = kind;
+    toys.push(toy);
+    baby.hear(93, 0);
+    baby.updates(12);
+    assert.ok(baby.resumes().includes(expected), baby.resumes().join(", "));
+  }
 });
 
 test("a no during Babble starts the reaction and plays its sound after the first pose", () => {

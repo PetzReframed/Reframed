@@ -1,4 +1,5 @@
-import {babySound, genericBabySound} from "./speech.mjs";
+import {babySound, beginTeaching, genericBabySound, practiceWord, speechMemory, talkActions, teachWord}
+  from "./speech.mjs";
 
 export function sampleEntryPoint(firstX, floors, rand15) {
   // Babyz rand2 shifts the CRT result before taking the inclusive range modulus.
@@ -572,10 +573,10 @@ const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, chaseSprite: 4, cry: 
                   idle: 14, inCrib: 15,
                   lookAroundAtToys: 17, onPillow: 18, pictureBook: 20, playBlocks: 21, playMusic: 22,
                   playWithSprite: 23, poop: 24, reactToClothing: 25,
-                  reactToMusic: 27, reactToNo: 28, sitOnCouch: 31, sleep: 32, slideDownSlide: 33, suckleSprite: 34,
-                  throwSpriteAtSprite: 37, wantAndSeekSprite: 39};
+                  reactToMusic: 27, reactToNo: 28, reactToSound: 29, sitOnCouch: 31, sleep: 32, slideDownSlide: 33, suckleSprite: 34,
+                  teach: 36, throwSpriteAtSprite: 37, wantAndSeekSprite: 39};
 const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 18: 22, 20: 24, 21: 25, 22: 26,
-                 24: 28, 25: 30, 26: 29, 27: 7, 28: 31, 31: 34, 32: 35, 33: 36, 34: 37, 39: 43};
+                 24: 28, 25: 30, 26: 29, 27: 7, 28: 31, 29: 32, 31: 34, 32: 35, 33: 36, 34: 37, 36: 40, 39: 43};
 
 function emptyGoal() {
   // GoalToken::InternalInitialize (0x5aa24c) and the plan token's initialization (0x5a89a3, 0x5a9730). Babble keeps its
@@ -584,10 +585,10 @@ function emptyGoal() {
   // plans in the goal token (+0x3c, +0x158, executePlay). Plan 27 keeps the point it goes to (+0x94, +0x98), and plans
   // 2 and 41 the sprite they bring the toy or throw it to, "hand" for the cursor (+0x24), and the sprite the baby held
   // (+0x14 in plan 2, +0x64 in plan 41).
-  return {id: -1, priority: 0, status: 0, sprite: null, ends: false, phase: 0, tries: 0, sleepy: false,
+  return {id: -1, priority: 0, status: 0, sprite: null, ends: false, phase: 0, tries: 0, sleepy: false, lesson: null,
           plan: {id: -1, status: 0, step: -1, start: 0, stepStart: 0, seconds: 0, stepSeconds: 0, resume: -1,
                  value: 0, phoneme: 0, talkWait: 0, lookedAt: 0, aimed: false, marked: false, sobbed: false,
-                 sobbing: false, emotion: null, point: null, target: null, held: null, tower: null, seek: null}};
+                 sobbing: false, emotion: null, point: null, target: null, held: null, tower: null, seek: null, listening: null}};
 }
 
 // The plans' percent draws, rand() >> 2 modulo 100.
@@ -607,11 +608,12 @@ function soundOnTheWay(plan, page, about) {
 // turn lies in the range, and state 33 then ends step 0 with status 3, so the plan goes on to step 4
 // (babyz/autonomous-play.md#turning-in-place). A page that does not hold the spins turns the baby back to 0 at once and
 // goes on.
-function faceUserFirst(goals, plan, page) {
+function faceUserFirst(goals, plan, page, cockEar = false) {
   if (Math.abs(page.turn?.() ?? 0) >= 60) {
     const turning = page.locomoteToCursor?.();
     if (!turning) page.faceUser();
-    page.lookAtUser();
+    if (cockEar) page.lookAtUserEarCock();
+    else page.lookAtUser();
     if (turning) return;
   }
   goals.setupGoToStep(plan, 4);
@@ -632,6 +634,7 @@ function waitingForToy(plan, page, sprite, seconds) {
 // The walk of the suckle plan's step 0 (PLANS[37]): ResetLocomoteVariables0 leaves a reach of 100 and screen area 1
 // (VA 0x52d84a), and the plan sets the angle tolerance, field 0x4614, to 64 and the range of turns, fields 0x460c and
 // 0x4610, to -64 to 64 (0x57646a-0x576487).
+const LESSON_WALK = {reach: 100, tolerance: 32, area: 1, sit: true, low: -128, high: 128};
 const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
 
 // The plans' steps that the page plays. A plan counts 4 x step + phase, the phase 0 when a step starts, 1 while it
@@ -647,15 +650,8 @@ const PLANS = {
     if (start) plan.emotion = page.feel(1, rand2(1, 40, page.random));
     goals.free.talk = false;
     goals.free.look = 0;
-    if (plan.step === 0) {
-      if (Math.abs(page.turn()) >= 60) {
-        const turning = page.locomoteToCursor();
-        if (!turning) page.faceUser();
-        page.lookAtUserEarCock();
-        if (turning) return;
-      }
-      goals.setupGoToStep(plan, 4);
-    } else if (plan.step === 4) {
+    if (plan.step === 0) return faceUserFirst(goals, plan, page, true);
+    if (plan.step === 4) {
       page.playScript(page.corePose());
       page.lookAtUserEarCock();
       page.requestSound(112, true);
@@ -676,6 +672,133 @@ const PLANS = {
 
   // BabyPlanWantAndSeekSprite (0x579b1e, step table at 0x57ab4a). The first actions
   // address the player. The next ones look for the toy and can lead into a short walk.
+  // A named toy with the microphone on starts a conversation (0x5777b6). Moving
+  // it can interrupt a pose, but never starts a second lesson for the same word.
+  40(goals, plan, page, {lesson, sprite}, start) {
+    if (start) {
+      const attempt = page.beginLesson(lesson);
+      if (!attempt) return goals.planFailure();
+      plan.listening = {attempt, ready: true, until: rand2(10, 20, page.random), gaze: 0, pose: 0};
+      plan.value = page.corePose();
+      page.listenEyes(true);
+      return goals.setupGoToStep(plan, 40);
+    }
+    goals.free.talk = false;
+    goals.free.look = 0;
+    const listening = plan.listening;
+    const phrase = page.phrase();
+    const quiet = phrase ? Math.trunc((page.frames() - phrase.frame) / 14) : plan.seconds + 1;
+    plan.talkWait--;
+    listening.gaze++;
+    listening.pose++;
+    if (plan.step === 40) {
+      goals.free.look = 1;
+      if (!page.toyThere(sprite) || !page.locomoteToSprite(sprite, LESSON_WALK)) goals.planFailure();
+      return;
+    }
+    if (plan.step === 41 && plan.stepSeconds >= 30) return goals.setupGoToStep(plan, 8);
+    if (plan.step === 42) return goals.setupGoToStep(plan, 0);
+    if (plan.step === 0) return faceUserFirst(goals, plan, page, true);
+    if (plan.step === 4) {
+      listening.pose = 0;
+      page.playScript(plan.value);
+    } else if (plan.step === 6) {
+      if (plan.seconds > listening.until || plan.seconds > 10) return goals.setupGoToStep(plan, 8);
+      if (listening.pose > 70 && quiet > 4 && percent(page) < 10) plan.value = [2, 3, 1][(page.random() >> 2) % 3];
+      goals.setupGoToStep(plan, 4);
+    } else if (plan.step === 8) {
+      page.listenEyes(false);
+      page.lessonFinished(sprite);
+      goals.planSuccess();
+    } else if (plan.step % 4 === 1) {
+      if (!page.toyThere(sprite)) return goals.planFailure();
+      if (plan.step === 5 && !page.reached(sprite, LESSON_WALK)) return goals.setupGoToStep(plan, 40);
+      const loud = page.loud(), watching = page.looksAt(sprite);
+      if (loud || (listening.gaze > (watching ? 28 : 14) && percent(page) < 5)) {
+        if (loud || watching) page.lookAtUserEarCock();
+        else page.lookAt(sprite);
+        listening.gaze = 0;
+      }
+      const {token, word} = listening.attempt;
+      if (listening.ready) {
+        if (plan.talkWait > 0) return;
+        page.reply(token, token.action);
+        if (token.action === 111) page.lookAtUserEarCock();
+        listening.ready = false;
+        plan.talkWait = 28;
+      } else if (quiet < 1 && phrase?.frame > plan.start && plan.talkWait <= 0) {
+        const next = page.continueLesson(lesson, word, phrase);
+        listening.until = plan.seconds + rand2(5, 8, page.random);
+        if (!next) return goals.setupGoToStep(plan, 8);
+        listening.attempt = next;
+        listening.ready = true;
+      } else if (quiet >= 1 && token.action === 111) {
+        listening.attempt.token = {syllables: word.phonemes, tone: 1};
+        listening.ready = true;
+      } else if (!loud) {
+        if (quiet > 4 && percent(page) < 1 && percent(page) < 50) listening.ready = true;
+        if (quiet > 5) page.listenEyes(false);
+      }
+    }
+  },
+  // BabyPlanReactToSound (0x575278). The same phrase stays available through the
+  // turn and each replay of the pose. Practice once, even if the voice layer is busy.
+  32(goals, plan, page, goal, start) {
+    if (start) {
+      plan.listening = {sound: babySound(page.random, page.speechStage?.()), ready: true,
+                        until: rand2(5, 12, page.random), frame: 0, concept: -1};
+      plan.value = page.corePose();
+      page.listenEyes(true);
+    }
+    const listening = plan.listening, phrase = page.phrase();
+    if (phrase && phrase.frame > listening.frame + 2) {
+      listening.frame = phrase.frame;
+      listening.ready = true;
+      if (phrase.concept > 30) {
+        listening.word = page.listen(phrase);
+        listening.concept = phrase.concept;
+        listening.until = plan.seconds + rand2(5, 8, page.random);
+      } else {
+        listening.sound = babySound(page.random, page.speechStage?.());
+        listening.word = null;
+      }
+    }
+    const quiet = phrase ? Math.trunc((page.frames() - phrase.frame) / 14) : plan.seconds + 1;
+    goals.free.talk = false;
+    goals.free.look = 0;
+    plan.talkWait--;
+    if (plan.step === 0) return faceUserFirst(goals, plan, page, true);
+    if (plan.step === 4) page.playScript(plan.value);
+    else if (plan.step === 5) {
+      const loud = page.loud();
+      if ((loud && page.frames() > plan.start) || (percent(page) < 5 && plan.seconds - plan.lookedAt >= 2)) {
+        page.lookAtUserEarCock();
+        plan.lookedAt = plan.seconds;
+      }
+      if (listening.ready) {
+        if (plan.talkWait <= 0) {
+          page.reply(listening.word, listening.sound);
+          listening.ready = false;
+          plan.talkWait = 28;
+        }
+      } else if (!loud) {
+        if (quiet > 4 && percent(page) < 1 && percent(page) < 50) listening.ready = true;
+        if (quiet > 5) page.listenEyes(false);
+      }
+    } else if (plan.step === 6) {
+      if (plan.seconds >= listening.until) {
+        page.listenEyes(false);
+        goals.setupGoToStep(plan, 8);
+      } else {
+        if (quiet > 4 && percent(page) < 10) plan.value = [2, 3, 1, 1, 1][(page.random() >> 2) % 5];
+        goals.setupGoToStep(plan, 4);
+      }
+    } else if (plan.step === 8) {
+      // Both sprites are empty. HandleRewarded skips the soothing and reward paths
+      // for this call (0x5cf116, 0x5cf149–0x5cf15f).
+      goals.planSuccess();
+    }
+  },
   43(goals, plan, page, goal, start) {
     const concept = page.want(), player = concept === 31;
     if (start) {
@@ -1539,7 +1662,7 @@ export function createGoalManager(page) {
     }
     for (let i = first; i < first + count - keep; i++) deleteGoal(i);
   }
-  function addGoal({id, priority, sprite = null, sleepy = false}) {
+  function addGoal({id, priority, sprite = null, sleepy = false, lesson = null}) {
     // AddGoal (0x5ab607). An asleep baby takes only priority 100, goal 9 or a goal into an empty manager, priority 0 is
     // refused, and so is a goal of the same ID and sprite as one at the same or a higher priority. Lower ones go.
     if (page.asleep() && priority !== 100 && id !== 9 && slots[0].id !== -1) return;
@@ -1560,7 +1683,7 @@ export function createGoalManager(page) {
     }
     if (index !== 0 || !slots[0].ends) for (let i = 8; i >= index; i--) assign(slots[i + 1], slots[i]);
     clearGoal(index);
-    Object.assign(slots[index], {id, priority, sprite, sleepy});
+    Object.assign(slots[index], {id, priority, sprite, sleepy, lesson});
     // TrimGoals(50, 2) and TrimGoals(25, 2) (0x5abbca-0x5abbf4).
     trimGoals(50, 2);
     trimGoals(25, 2);
@@ -1588,6 +1711,15 @@ export function createGoalManager(page) {
     if (goal.id === 23) executePlay(goal);
     if (goal.id === 37) executeThrow(goal);
     if (!(goal.id in PLAN_OF)) return;
+    if (goal.id === 36 && goal.status === 3) {
+      // Recheck the room after teaching. A second copy can now be closest.
+      const toy = page.findWant(goal.lesson.concept);
+      if (toy) {
+        deleteAll(0);
+        goal.priority = 100;
+        addGoal({id: 23, priority: 98, sprite: toy});
+      }
+    }
     if (goal.id === 39 && goal.status === 3 && goal.plan.target) {
       // BabyGoalWantAndSeekSprite::Execute keeps slot 0 until it has posted event 21
       // and added the instrument or ordinary play goal behind it (0x5511d2-0x551459).
@@ -1843,6 +1975,7 @@ export function createGoalManager(page) {
   }
   function cleanUp(plan) {
     if (plan.id === 14) page.stopFloorFeeding?.();
+    if (plan.id === 32 && plan.listening && plan.listening.concept !== -1) page.wantWord(plan.listening.concept);
     // DispatchPlans with its second argument set calls the plan's CleanUp, which takes away the emotion that
     // plan 7, 24, 25, 28, 29, 31 or 43 gave the baby (0x56ba43, 0x5702de, 0x57323b, 0x573c6f, 0x57abc4).
     // A goal that is only deleted leaves its plan's emotion to the baby.
@@ -2348,18 +2481,24 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   // loads (biorhythms in bindBabyPicking, babyz/autonomous-play.md#poop-on-the-pages). `hiccups` is byte 0x46dc,
   // which that block sets and a blink clears (blinked in bindBabyPicking), and a new baby has none.
   const stored = doc.getElementById("babyz-storage")?.dataset;
+  // PetzInfo +0x95448 holds four stages. Without a readable saved set use InitDevelopment's fresh values (0x449ff8).
   const development = stored?.development?.split(",").map(Number) ?? [0, 0, 0, 0];
   const babble = doc.getElementById("baby-voice")?.dataset.babble;
   const voice = babble ? {babble: babble.split(",").map(Number), token: -1, drama: -1, wait: rand2(10, 30, random),
-                          dramaOne: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false,
+                          dramaOne: [], dramaTwo: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false,
                           cry: null, soothed: 0, soothedAt: -Infinity, disciplined: 0, wanted: -1,
                           tears: {aim: 0, level: 0, up: false, due: false, shown: false}, dramaThree: [],
                           dramaSix: []} : null;
   if (voice) {
+    const dictionary = doc.getElementById("babyz-voice-words");
+    if (dictionary) {
+      voice.words = speechMemory(JSON.parse(dictionary.textContent), stored);
+      voice.tones = JSON.parse(doc.getElementById("baby-voice").dataset.phonemes ?? "null");
+    }
     voice.said = babySound(random, development[1]);
     doc.addEventListener("babyz-voice-word", event => {
       voice.handled = true;
-      shown()?.hear(event.detail.concept);
+      shown()?.hear(event.detail.concept, event.detail.word);
     });
     doc.addEventListener("babyz-voice-sound", event => { voice.loud = Boolean(event.detail?.loud); });
   }
@@ -2385,7 +2524,6 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   // layer 0 with the voice. Both the bite and the layer follow the baby out of the chair (babyz/feeding.md).
   const face = doc.getElementById("baby-face")?.dataset.face;
   const feels = face || doc.getElementById("baby-eyes");
-  // PetzInfo +0x95448 holds four stages. Without a readable saved set use InitDevelopment's fresh values (0x449ff8).
   // A new baby starts with no current favorite (0x58f548). A saved baby keeps it at PetzInfo +0x95490.
   const favoriteFood = Number(stored?.favoriteFood ?? -1);
   // Personality::GetBehavioralAttitude supplies DataValue(50, 0) without a goal descriptor (0x5b59e4).
@@ -2787,6 +2925,24 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     diaper: () => baby.diaper?.status ?? 0,
     hasRefusal: () => Boolean(scripts?.actions[347]),
     soil,
+    beginLesson(phrase) {
+      setJustOccurred(voice.dramaTwo, baby.ticks, 60);
+      const attempt = beginTeaching(phrase, voice.tones, random);
+      if (attempt) voice.wanted = phrase.concept;
+      return attempt;
+    },
+    continueLesson(phrase, word, feedback) {
+      const next = teachWord(phrase, word, feedback, baby.development[1], voice.tones, random);
+      if (next?.changes.length) onFeeding?.("word-strength", {changes: next.changes});
+      return next;
+    },
+    looksAt: toy => baby.follows === toy, lookAt,
+    lessonFinished(toy) {
+      seat.lookedAtToy = toy;
+    },
+    speechStage: () => baby.development[1],
+    phrase: () => voice.phrase, loud: () => voice.loud,
+    listen, reply, listenEyes: wide => askEyes(wide ? "wide" : "normal", tiredLevel(), false, wide),
     wantWord(concept) {
       if (voice) voice.wanted = concept;
     },
@@ -2882,11 +3038,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // the live frames steps and draws them (web/babyz/live-models.mjs). Some states ask in each of their updates for what
   // they asked before, so a request goes out only when it differs from the last one.
   const drawsLids = Boolean(doc.getElementById("baby-eyes"));
-  function askEyes(expression, tired = tiredLevel(), now = false) {
+  function askEyes(expression, tired = tiredLevel(), now = false, blink = false) {
     const asked = `${expression} ${tired}`;
-    if (!drawsLids || asked === baby.eyes) return;
+    if (!drawsLids || (!blink && asked === baby.eyes)) return;
     baby.eyes = asked;
-    doc.dispatchEvent(new CustomEvent("babyz-baby-eyes", {detail: {place: roomPose, expression, tired, now}}));
+    const detail = {place: roomPose, expression, tired, now};
+    if (blink) detail.blink = true;
+    doc.dispatchEvent(new CustomEvent("babyz-baby-eyes", {detail}));
   }
   function aimLid(fudger, target) {
     if (!drawsLids) return;
@@ -3836,6 +3994,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // its drama variable and restarts the talk wait (HandleVocalization, 0x4341ab-0x4341cd, 0x4342ed-0x434387).
     if (layerLeft() > 0) return;
     pushLayered(String(pendingVoice.token), 1);
+    if (pendingVoice.remaining?.length) {
+      pendingVoice.token = pendingVoice.remaining.shift();
+      return;
+    }
     if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
     pendingVoice.token = -1;
     pendingVoice.drama = -1;
@@ -3876,7 +4038,28 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     voice.token = voice.said;
   }
-  function hearWord(concept) {
+  function listen(phrase) {
+    // The skill test for training uses the stage from before promotion (0x57541e–0x575485).
+    const stage = baby.development[1];
+    if (stage === 0 && percentChance(50)) {
+      baby.development[1] = 1;
+      keepDevelopment();
+    }
+    const changes = practiceWord(phrase, stage);
+    if (changes.length) onFeeding?.("word-strength", {changes});
+    const tone = [0, 0, 1, 1, 4][(random() >> 2) % 5];
+    const syllables = phrase.alternatives.find(word => word.id === phrase.id)?.phonemes;
+    return {tone, syllables: syllables?.length > 1 && percentChance(30) ? syllables.slice(0, 1) : syllables};
+  }
+  function reply(word, sound) {
+    if (voice.token !== -1) return;
+    const [first, ...remaining] = talkActions(baby.development[1], word?.syllables, voice.babble, random, sound,
+                                              voice.tones, word?.tone, tiredLevel());
+    requestSound(first);
+    voice.remaining = remaining;
+    seat.refusalAt = baby.ticks;
+  }
+  function hearWord(concept, word) {
     // ReactToVoiceInterpretation (0x599c76) for the concept of a heard word (voice.mjs), for a baby on the floor. A goal
     // may start while the active goal's byte 0x15e allows it, which InternalInitialize sets and the entry's goal 8, the
     // high chair's, the crib's and sleep's clear (0x5aa24c, 0x545a4b, 0x546203, 0x547026, 0x54d70e), the draw
@@ -3886,7 +4069,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const goal = goals.active();
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
     const [left, , right, bottom] = drawRect();
-    const mayStart = ![8, 12, 15, 28, 32].includes(goal.id) && goal.priority < 100 && left - box.x >= -20
+    const mayStart = ![1, 3, 6, 8, 12, 15, 20, 28, 31, 32, 33, 36].includes(goal.id)
+      && goal.priority < 100 && left - box.x >= -20
       && right - (box.x + box.width) <= 20 && bottom - (box.y + box.height) <= 20;
     // Positive feedback, concept 3: HandleRewarded(cursor, empty sprite, false, true) (0x59a12d-0x59a14c), which
     // soothes the baby once (0x5cf118-0x5cf128), then, free to look around, a giggle, PickFrom4(24, 24, 24, 26)
@@ -3900,6 +4084,24 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x59a030-0x59a109). The shh of concept 7 soothes the baby three times (IncrementSoothed(3), 0x59a3f2-0x59a402).
     // A baby free to look around first glances at the player with its head cocked, each time with such a sound
     // (0x59a0ef, 0x59a38a).
+    if (word !== undefined && voice.words) {
+      const phrase = voice.words.get(word);
+      if (phrase?.concept === concept) {
+        voice.phrase = {...phrase, frame: baby.ticks};
+        // The sound gate (+0x15d) can be closed while a No (+0x15e) is still allowed.
+        const plan = goal.plan;
+        if (concept > 30 && mayStart && goal.id !== 26 && goal.id !== 38 && ![25, 41].includes(plan.id)
+            && !(plan.id === 14 && plan.step >= 4) && !(plan.id === 37 && plan.step >= 8)) {
+          const priority = Math.max(98, goal.priority);
+          const teaching = voice.tones && walksLive && !voice.cry && doc.getElementById("babyz-say")?.dataset.mic === "on";
+          const offered = seat.offered;
+          const target = teaching && (offered && wantConcept(offered) === concept ? offered : findWant(concept));
+          if (target && !(goal.id === 23 && goal.sprite === target)) {
+            goals.addGoal({id: 36, priority, sprite: target, lesson: phrase});
+          } else goals.addGoal({id: 29, priority});
+        }
+      }
+    }
     if (concept === -2 || concept === 0 || concept === 2) {
       if (percentChance(25)) soothe(1);
       const urgency = urgencyOfOccurring(voice.dramaOne, baby.ticks, DRAMA_ONE.period, DRAMA_ONE.low, DRAMA_ONE.high,
@@ -4125,6 +4327,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x52f641), and a percentChance of the eyes' value decides how they look (0x52f668).
     if (cry.concept !== -1 && cry.sound !== 105 && cry.sound !== 107 && percentChance(20)) {
       voice.token = -1;
+      voice.remaining = null;
       voice.drama = -1;
       cry.wordAt = baby.ticks;
     } else if (sound !== -1) {
