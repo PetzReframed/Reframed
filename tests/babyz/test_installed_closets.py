@@ -10,11 +10,11 @@ import unittest
 
 from server.petz.assets import PeFile
 from tools.babyz.closet import (CLOSETS, ROOM_CLOSETS, TOY_KINDS, closet_buttons, closet_entries, closet_keeps,
-                                scroll_limit)
+                                module_string, scroll_limit)
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.record_player import CABINET_CLOSET
-from tools.babyz.room_inventory import closet_names
+from tools.babyz.room_inventory import catalogue, closet_names
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -32,6 +32,19 @@ EXE_CODE = (
     (0x66080a, "8a889047000085c90f84ac04"), (0x660886, "68986b7a00"), (0x6609e9, "689c6b7a00"),
     # RunAlways reloads the catalogue while byte 0x47f8 is set, and plays a slot whose count is 1.
     (0x660d0b, "83f801"), (0x660e30, "833c8201"),
+    # LoadInfo::ExtraToyDllItem increments the class number and sets the extra entry's own flags.
+    (0x5ebbf9, "8b55fc8b820803000083c0018b4dfc8981080300008b55fc8b4510898214030000"),
+    # LoadToyzData and check_run_clicks_on_rect both read that number from the selected entry. The former
+    # asks DLLNew for a filmstrip (3), the latter for the sprite (2).
+    (0x66219d, "8b55e869d2380500008b85dcfdffff8b88d44700008b941108030000"),
+    (0x6621ef, "8b8d24feffff518b9528feffff526a03e89edbe3ff"),
+    (0x660fef, "8b45fc69c0380500008b8d70ffffff8b91d44700008b840208030000"),
+    (0x66103b, "8b5598528b459c506a02e858ede3ff"),
+    # GetFilmstripFromDLL skips "Sprite_" and passes the rest twice to the Away path format.
+    (0x4a0a23, "8b450883c0078985e4feffff"), (0x4a0a4e, "8b95e4feffff528b85e4feffff5068c035780068d4357800"),
+    # Draw looks up AwayA on the selected filmstrip, then adds the offset from slot +0x3e4.
+    (0x6628cd, "68c46b7a008b8df0feffff8b91c84700008b45d48b0c82e88a87e4ff0fbff08d4ddc518b95f0feffff8b028b8df0feffff"
+               "ff90e403000003f0"),
     # SpriteContainer::get_away_frame_offset: the row table at 0x4550 at slot / columns, or that quotient.
     (0x664d3d, "558bec83ec0856894df88b45f883b8504500000074238b4d088b75f88b0199f7be744500008945fc8b55f88b82504500008b"
                "4dfc8b0488eb0f8b55088b4df88b0299f7b9744500005e8be55dc20400"),
@@ -171,6 +184,29 @@ class InstalledClosetTests(unittest.TestCase):
                 self.assertEqual(self.code(self.exe, address - IMAGE_BASE, len(text)), text)
         self.assertEqual(struct.unpack("<5i", self.code(self.exe, 0x7abb04 - IMAGE_BASE, 20)),
                          CLOSETS["misc-closet"].away)
+
+    def test_multi_record_modules_use_the_catalogue_sprite_table(self):
+        self.assertEqual(self.code(self.exe, 0x7835d4 - IMAGE_BASE, 17), b"%s%s\\%s_Away.flm\0")
+        self.assertEqual(self.code(self.exe, 0x7a6bc4 - IMAGE_BASE, 6), b"AwayA\0")
+        # RVAs of GetFilmstrip and GetSprite's class-number load in all seven multi-record modules.
+        for name, film, sprite in (("Cookie Jar", 0x1f10, 0x1cdc), ("Cracker Box", 0x2720, 0x2289),
+                                   ("Daisy Seeds", 0x1790, 0x1531), ("Rose Seeds", 0x1790, 0x1531),
+                                   ("Tulip Seeds", 0x1790, 0x1531), ("Flowers", 0x3340, 0x3258),
+                                   ("Surprise", 0x1850, 0x15be)):
+            with self.subTest(module=name):
+                module = PeFile(self.game / "Resource/Toyz" / f"{name}.toy")
+                records = catalogue(module)
+                self.assertEqual(self.code(module, sprite + 2, 4), struct.pack("<I", 0x308))
+                self.assertEqual(self.code(module, film, 18).hex(), "8b4c24048b442408508b91080300008b0495")
+                table, = struct.unpack("<I", self.code(module, film + 18, 4))
+                for index, record in enumerate(records):
+                    address, = struct.unpack("<I", self.code(module, table - 0x10000000 + 4 * index, 4))
+                    expected = record["name"].encode("ascii") + b"\0"
+                    self.assertEqual(self.code(module, address - 0x10000000, len(expected)), expected)
+                    if index:
+                        self.assertEqual(record["flags"], 1)
+                    else:
+                        self.assertEqual(record["name"][7:].upper(), module_string(module, 1002).upper())
 
     def test_putting_a_toy_back(self):
         for address, expected in DROP_CODE:

@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from server.petz.assets import AssetError, PeFile
 from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of, rect_list, slug
-from tools.babyz.nursery_browser import sound_bank
+from tools.babyz.nursery_browser import SEEDS, sound_bank
 from tools.babyz.nursery_inventory import WINDOW_FOLEY_SLOTS
 from tools.babyz.nursery_preview import PICTURE_BOOKS, named_frame
 from tools.babyz.page_modules import CLOSET_MODULE, module_script
@@ -130,6 +130,27 @@ class Entry(NamedTuple):
     native: str
     id: int
     flags: int
+    number: int = 0
+    sprite: str = ""
+
+    def kind(self, takes: dict[str, str]) -> str | None:
+        primary = takes.get(self.path.stem)
+        if not self.number or not primary:
+            return primary
+        # The three seeds have their own movable models beside the boxes. An extra class without a model
+        # must never give the hand a copy of the module's first class.
+        for flower, (box, seed) in SEEDS.items():
+            if self.path.stem == box and self.sprite == f"Sprite_Seed_{flower[0]}1":
+                return seed
+        return None
+
+
+def module_entries(game_dir: Path, path: Path, closet: Closet | None = None) -> list[Entry]:
+    # ExtraToyDllItem increments LoadInfo+0x308 before the closet filters and sorts the records (VA 0x5ebbf9).
+    native = "\\" + path.relative_to(game_dir).as_posix().replace("/", "\\")
+    return [Entry(path, native, record["id"], record["flags"], index, record["name"])
+            for index, record in enumerate(catalogue(PeFile(path)) or ())
+            if closet is None or closet_accepts(record, closet.category, closet.clothing)]
 
 
 def module_string(module: PeFile, number: int) -> str:
@@ -157,12 +178,9 @@ def closet_entries(game_dir: Path, closet: Closet) -> list[Entry]:
     for folder, pattern in FOLDERS:
         for path in sorted((game_dir / folder).glob(pattern)):
             try:
-                records = catalogue(PeFile(path)) or ()
+                entries.extend(module_entries(game_dir, path, closet))
             except AssetError:
                 continue
-            native = "\\" + path.relative_to(game_dir).as_posix().replace("/", "\\")
-            entries.extend(Entry(path, native, record["id"], record["flags"]) for record in records
-                           if closet_accepts(record, closet.category, closet.clothing))
     entries.sort(key=lambda entry: -entry.id)
     return closet_order(entries, closet_names(game_dir)[1])
 
@@ -198,12 +216,18 @@ def closet_items(game_dir: Path, colors: list[str], key: str, slots: list[tuple[
     for number, entry in enumerate(entries):
         try:
             module = PeFile(entry.path)
-            away = frames_of(module, module_string(module, 1002).upper() + "_AWAY")
+            # GetFilmstrip indexes the module's Sprite_* table by class number. GetFilmstripFromDLL skips
+            # the seven-byte prefix (VA 0x4a0a23). String 1002 names only the first class.
+            name = entry.sprite[7:] if entry.number else module_string(module, 1002)
+            away = frames_of(module, name.upper() + "_AWAY")
             start = named_frame(away, entry.path.stem, "AwayA")
         except (AssetError, KeyError):
             # SpriteCloset::Draw leaves out an entry whose away filmstrip is not loaded.
             continue
         drawn = set()
+        item = slug(entry.path.stem) + (f"-{entry.number}" if entry.number else "")
+        kind = entry.kind(takes)
+        taken = f' data-takes="{kind}"' if kind else ""
         for position in range(max(limit, 1)):
             slot = number - position * closet.columns
             if not 0 <= slot < len(slots):
@@ -214,9 +238,8 @@ def closet_items(game_dir: Path, colors: list[str], key: str, slots: list[tuple[
                 drawn.add(index)
                 defs.append(f'<g id="{key}-{number}-{index}">{frame_image(away[index], colors, "")}</g>')
             dx, dy = placed(away[index], slots[slot], closet.standing)
-            taken = f' data-takes="{takes[entry.path.stem]}"' if entry.path.stem in takes else ""
             shown = "" if position == 0 else ' display="none"'
-            items.append(f'<use data-closet-item="{slug(entry.path.stem)}" data-slot="{slot}" data-entry="{number}"'
+            items.append(f'<use data-closet-item="{item}" data-slot="{slot}" data-entry="{number}"'
                          f'{taken} href="#{key}-{number}-{index}" transform="translate({dx} {dy})"{shown}/>')
     return "".join(defs), "".join(items), limit
 
@@ -249,12 +272,13 @@ def closet_keeps(game_dir: Path, closet: Closet, area: dict, takes: dict[str, st
     VA 0x63ff80) share a bit with the closet's category or with its second mask. The diaper closet's own test refuses a
     dirty diaper (VA 0x67e3cc), which has a kind of its own here that no closet's `takes` holds."""
     kinds = []
-    for stem, kind in takes.items():
+    for stem in takes:
         path = next((path for folder, pattern in FOLDERS
                      if (path := game_dir / folder / f"{stem}{pattern[1:]}").is_file()), None)
-        records = catalogue(PeFile(path)) if path else None
-        if any(record["flags"] & (closet.category | closet.also) for record in records or ()):
-            kinds.append(kind)
+        if path:
+            for entry in module_entries(game_dir, path):
+                if entry.flags & (closet.category | closet.also) and (kind := entry.kind(takes)):
+                    kinds.append(kind)
     return f' data-keeps="{",".join(sorted(kinds))}" data-drop="{rect_list([bounds(area)])}"' if kinds else ""
 
 
