@@ -1,5 +1,6 @@
 import {nativeRuntimeMemoryFor,nativeByteDataView} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {selectNativePartPalette} from './native-palette-spans.js';
 import {createNativeBallzPen} from './native-ballz-pen.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
@@ -78,7 +79,13 @@ export function createNativeBallzIris(world){
   circle(destination,pen);
   if(textured){pen.field10=null;pen.field14=0;pen.flag18=0;pen.field30=null;}
   pen.field20=i(parent,0x20);pen.field28=i(parent,0x28);pen.field24=i(parent,0x24);pen.field2c=i(parent,0x2c);pen.field4=i(ballz.field184,0x35c0);pen.fieldc=0;pen.field3c=null;pen.field38=height;pen.field8=244;pen.field1c=-4;pen.field34=rotation;
-  circle(destination,pen);heap.releaseStackStorage(stack);
+  const parts=world.nativePetPalettes?.parts;
+  if(parts?.eyelid){
+   const previous=world.global662cd8;
+   selectNativePartPalette(world,parts,parts.eyelid);
+   try{circle(destination,pen);}finally{selectNativePartPalette(world,parts,previous);}
+  }else circle(destination,pen);
+  heap.releaseStackStorage(stack);
  }
  return {draw,hostServices:{drawNativeBallzIris459ba0:draw}};
 }

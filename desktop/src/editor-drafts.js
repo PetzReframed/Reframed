@@ -4,11 +4,11 @@ import {editorFileCategory,editorFileType,LOCAL_FILE_FOLDERS} from '../../web/pe
 import {profile} from './editor-target.js';
 
 const parentOf=kind=>LOCAL_FILE_FOLDERS.find(f=>f.accepts===kind)?.parent;
-const matches=(folder,kind)=>!folder||folder===kind||folder===parentOf(kind);
+const matches=(folder,kind)=>folder===kind||kind!=='recycle'&&(!folder||folder===parentOf(kind));
 
 // A folder filters the workspace. Draft IDs and links between files are
 // independent of the folder and survive switching the export target.
-export function editorDrafts(parent,count,preview){
+export function editorDrafts(parent,count,preview,updateActions){
  const {t}=createBrowserI18n(),rows=new Map(),folders=new Map();
  function node(tag,text){
   const el=parent.ownerDocument.createElement(tag);
@@ -28,7 +28,9 @@ export function editorDrafts(parent,count,preview){
  list.setAttribute('aria-label','Drafts');
  const empty=node('div');
  empty.className='empty';
- list.append(header,empty);
+ const notice=node('div',t('localFiles.note.recycle'));
+ notice.className='empty';
+ list.append(header,notice,empty);
  parent.append(pane,list);
  let folder='',value='',search='',last=0,breedsOpen=false;
  function refresh(){
@@ -40,16 +42,18 @@ export function editorDrafts(parent,count,preview){
    if(parent)counts.set(parent,(counts.get(parent)??0)+1);
    row.hidden=!matches(folder,kind);
   }
+  const active=rows.size-(counts.get('recycle')??0);
   for(const [kind,option] of folders){
    option.hidden=!!parentOf(kind)&&!breedsOpen;
    if(kind==='breeds')option.dataset.expanded=String(breedsOpen);
-   const n=kind?counts.get(kind):rows.size;
+   const n=kind?counts.get(kind):active;
    option.textContent=option.dataset.label+(n?' ('+n+')':'');
    selectFileOption(option,kind===folder);
   }
-  const total=folder?counts.get(folder)??0:rows.size;
+  const total=folder?counts.get(folder)??0:active;
   count.textContent=t('localFiles.explorer.items',{count:total});
   toggle.textContent=[t('localFiles.explorer.folders'),...(parentOf(folder)?[folders.get('breeds').dataset.label]:[]),folders.get(folder).dataset.label].join(' › ');
+  notice.hidden=folder!=='recycle';
   empty.hidden=total>0;
   empty.textContent=folder?'No drafts in this folder.':'Open a file or create a draft with MCP.';
   list.tabIndex=value?-1:0;
@@ -81,12 +85,14 @@ export function editorDrafts(parent,count,preview){
   if(kind==='breeds')breedsOpen=!breedsOpen;
   else if(!parentOf(kind))breedsOpen=false;
   if(kind===folder){refresh();return;}
+  const leavingBin=folder==='recycle';
   folder=kind;
   const previous=rows.get(value);
-  if(previous&&!matches(kind,previous.dataset.kind)){
-   select('');
-   preview();
-  }else refresh();
+  const clear=previous&&!matches(kind,previous.dataset.kind);
+  if(clear)select('');
+  else refresh();
+  if(leavingBin)updateActions();
+  else if(clear||kind==='recycle')preview();
   list.scrollTop=0;
   rows.get(value)?.scrollIntoView?.({block:'nearest'});
  }
@@ -115,6 +121,7 @@ export function editorDrafts(parent,count,preview){
    if(parent&&!folders.has(parent))addFolder(parent,parent,t('localFiles.folder.'+parent));
    addFolder(accepts,id,t('localFiles.folder.'+id));
   }
+  addFolder('recycle','recycle',t('localFiles.folder.recycle'));
   folder=folders.has(initialFolder)?initialFolder:'';
   breedsOpen=folder==='breeds'||!!parentOf(folder);
   refresh();
@@ -142,23 +149,42 @@ export function editorDrafts(parent,count,preview){
  function choose(id){
   if(value!==id){
    select(id);
-   preview();
+   if(folder==='recycle')updateActions();
+   else preview();
   }
   rows.get(id).focus({preventScroll:true});
  }
- function add({assetId,kind,name,bytes}){
-  const type=editorFileType(t,kind),size=localFilesSize(t,bytes.length);
-  const row=fileOption(node,'',false,()=>choose(assetId));
-  row.dataset.assetId=assetId;
-  row.dataset.kind=kind;
+ function add({assetId,kind,name,bytes,id,size,expires}){
+  const key=assetId??'recycle-'+id;
+  const type=editorFileType(t,kind),length=localFilesSize(t,bytes?.length??size);
+  const row=fileOption(node,'',false,()=>choose(key));
+  row.dataset.kind=assetId?kind:'recycle';
   row.dataset.localFilesRow=name;
-  row.title=[name,assetId,type,size].join(' · ');
-  appendCells(row,[name,type,size]);
-  // Keep the number visible even when two long names are truncated.
-  const label=row.querySelector('[data-column=name]');
-  label.replaceChildren(node('span',name),' ('+assetId.slice(6)+')');
-  rows.set(assetId,row);
+  appendCells(row,[name,type,length]);
+  if(assetId){
+   row.dataset.assetId=assetId;
+   row.title=[name,assetId,type,length].join(' · ');
+   // Keep the number visible even when two long names are truncated.
+   const label=row.querySelector('[data-column=name]');
+   label.replaceChildren(node('span',name),' ('+assetId.slice(6)+')');
+  }else{
+   row.dataset.recycleId=id;
+   row.title=[name,type,length,'Expires '+new Date(expires).toLocaleString()].join(' · ');
+  }
+  rows.set(key,row);
   list.append(row);
+ }
+ function setRecycled(items){
+  const retained=new Set(items.map(item=>item.id));
+  for(const [key,row] of rows){
+   if(row.dataset.kind!=='recycle'||retained.has(row.dataset.recycleId))continue;
+   row.remove();
+   rows.delete(key);
+   if(value===key)value='';
+  }
+  for(const item of items)if(!rows.has('recycle-'+item.id))add(item);
+  refresh();
+  if(folder==='recycle')updateActions();
  }
  function remove(id){
   rows.get(id).remove();
@@ -198,8 +224,11 @@ export function editorDrafts(parent,count,preview){
   }else search='';
   if(to<0)return;
   event.preventDefault();
-  choose(items[to].dataset.assetId);
+  const {assetId,recycleId}=items[to].dataset;
+  choose(assetId??'recycle-'+recycleId);
  });
  const location=kind=>[t('localFiles.title'),...[parentOf(kind),editorFileCategory(kind),'editor'].filter(Boolean).map(id=>t('localFiles.folder.'+id))].join(' → ');
- return {location,get value(){return value;},get folder(){return folder;},add,select,remove,setTarget,focus,element:list,resize};
+ // A discarded item has no active draft ID and cannot be passed to a tool.
+ return {location,get value(){return folder==='recycle'?'':value;},get recycled(){return rows.get(value)?.dataset.recycleId;},
+  get folder(){return folder;},add,select,remove,setTarget,setRecycled,focus,element:list,resize};
 }

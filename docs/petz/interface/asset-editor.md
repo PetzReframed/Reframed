@@ -51,9 +51,14 @@ Select a pet to play with it. Choose **Rotate View** to see the current pose at 
 
 ### Run a live trial
 
+**Discard** moves a draft and a copy of its linked files to **Drafts > Recycle Bin**.
+Select an item and choose **Restore** to return it to the open workspace with
+fresh draft numbers. Discarded drafts stay out of the client’s draft list.
+The bin retains each item for three days, including time spent outside the editor.
+
 The [draft list](../../../desktop/src/editor-drafts.js) uses File Manager’s folders, file types and sizes. Choose a folder to filter open drafts or **All Drafts** to see them together. **Build for** determines the available folders. Changing targets keeps open drafts and their links. A number after each filename identifies the draft in the current session.
 
-Choose **Open File** or select a pet or supported toy in **Drafts** to play with a temporary copy in the Test Pen. A toy can play on its own. **Case Picture** shows its still preview. From a still preview, choose **Run in Game**. Widen the window to give draft names more room. The sidebar grows up to 640 pixels wide and the Test Pen fills the remaining space. Cats skip hairballs during trials. This leaves their normal behavior settings unchanged. Your pets, toys and Case stay in their own room, even if you start from the regular Playpen. The Test Pen never appears in **Go To**.
+Choose **Open File** or select a pet or supported toy in **Drafts** to play with a temporary copy in the Test Pen. A toy can play on its own. **Case Picture** shows its still preview. From a still preview, choose **Run in Game**. Widen the window to give draft names more room. The sidebar grows up to 640 pixels wide and the Test Pen fills the remaining space. The background color extends to the sidebar in both still previews and live trials. Cats skip hairballs during trials. This leaves their normal behavior settings unchanged. Your pets, toys and Case stay in their own room, even if you start from the regular Playpen. The Test Pen never appears in **Go To**.
 
 Use the pause icon beside **Test Pen** to hold the live pose while inspecting it. Click play to resume. The five-minute trial limit keeps counting while paused. Ending the trial releases the pause. The speaker icon mutes game audio and recording previews across drafts until you turn sound back on or close the editor. Your saved volume settings stay the same.
 
@@ -73,7 +78,7 @@ Open **File > File Manager** in a running desktop game. Choose the category show
 
 Double-click a row or select it and choose **Open in Editor**. A saved draft opens in its matching editor folder. Choose **All Drafts** to see the linked files too. An installed item opens as a copy of that file in Reframed. The editor starts with MCP stopped. Starting it lets the client see the open drafts.
 
-**Delete** removes only a saved draft. To remove a game file, use its regular File Manager category. For installed appearances, use **Restore Original** in the editor. The folder lists existing appearance overrides and tracks other installations from the editor going forward.
+**Delete** moves a saved draft to **File Manager > Recycle Bin** for three days. Choose **Restore** there to return it to its Editor folder. To remove a game file, use its regular File Manager category. For installed appearances, use **Restore Original** in the editor. The folder lists existing appearance overrides and tracks other installations from the editor going forward.
 
 The [draft store](../../../desktop/src/editor-library.js) uses the desktop profile’s IndexedDB. Drafts stay outside the game’s mounted folders and game backups. Use **Export** to keep a separate copy.
 

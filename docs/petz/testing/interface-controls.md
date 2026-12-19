@@ -556,7 +556,7 @@ inside it. General Options, a native dialog, is centred on the 1024 by 768
 workspace instead: the dialog and its browser settings group together within
 2 pixels of its centre, and the dialog's untransformed window box still
 centred by `DS_CENTER` (within 1 pixel). Every window with a Help button
-(Keybind, Behavior and Cheat Options, Tools > Breed... and Tools > Editor...)
+(Keybind, Behavior and Cheat Options, Tools > Breed... and Tools > Basic Petz Editor...)
 must have it on a row the window already has: last in the footer after Cancel
 (and OK) with the footer's 6-pixel gaps, or at the right end of the Refresh row
 with Refresh at its left; every button of that row 23 pixels high, at least 75

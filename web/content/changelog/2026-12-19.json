@@ -2,11 +2,35 @@
   "changes": [
     {
       "type": "add",
+      "message": "Right-click the Paint Can or Coal Bag and choose Custom Color... to use the Toy Case color picker. Preview the closest Petz 4 and Petz 5 shade beside your color. Pet exports use that shade automatically. Reframed backups keep your exact colors."
+    },
+    {
+      "type": "tweak",
+      "message": "The Adoption Center’s Pick a Pet menu groups breeds under Dogz, Catz, Pigz and Bunnyz. Choose Random at the top for any available breed, or open a group and choose Random for that species."
+    },
+    {
+      "type": "add",
+      "message": "Pet Manager can now set one pet’s affinity for another from 0 to 100 and change their relationship to Enemy, Neutral or Buddy. Bring both pets out and check Both Directions to change how they feel about each other."
+    },
+    {
+      "type": "tweak",
+      "message": "The Family Tree now highlights the selected pet and shows portraits against pink or blue backgrounds. Large families open in an overview. Click a branch to see it at actual size, drag to move around, or choose Fit Tree to see the whole family again."
+    },
+    {
+      "type": "fix",
+      "message": "Pick a Pet now fills each icon box with pink or blue. Breed icons at the Adoption Center have a pale gold background. The colors stay visible when you point to a row."
+    },
+    {
+      "type": "add",
+      "message": "File Manager and the AI Asset Editor’s Drafts panel now have a Recycle Bin. Select a deleted file or discarded draft and choose Restore within 3 days."
+    },
+    {
+      "type": "add",
       "message": "Choose which Playpen wallpapers appear in General Options under File Manager > Wallpapers > Base Game. Turn off the current wallpaper to show Logo temporarily. Turn it back on to restore it."
     },
     {
       "type": "fix",
-      "message": "The AI Asset Editor keeps the Test Pen buttons and draft list in place when you open files, change folders or switch between a live trial and a preview."
+      "message": "The AI Asset Editor keeps the Test Pen buttons and draft list in place when you open files, change folders or switch between a live trial and a preview. Starting a trial no longer adds a pale line beside the sidebar."
     },
     {
       "type": "fix",
@@ -42,7 +66,11 @@
     },
     {
       "type": "add",
-      "message": "Choose Tools > Toy Case to lock or unlock individual toys in the Carrying Case. Locks survive a restart and leave toys in the room alone. Unlock Supported Toys is here too."
+      "message": "In Tools > Toy Case, lock or unlock one toy at a time, or use Unlock All and Lock All. Starter toys stay unlocked by default. Clear “Always keep default Toyz unlocked” to lock them too. The game remembers your choices and leaves toys in the room alone."
+    },
+    {
+      "type": "tweak",
+      "message": "In the Tools menu, Editor... is now called Basic Petz Editor... to distinguish it from AI Asset Editor..."
     }
   ]
 }

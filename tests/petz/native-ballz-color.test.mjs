@@ -8,6 +8,48 @@ import {createNativeBallzColor} from '../../web/petz/native-ballz-color.js';
 import {nativeLnzClothingPointerView as pointers} from '../../web/petz/native-lnz-clothing-construction.js';
 import {createNativeTextureStorage,createNativeTextureOwnership,NATIVE_TEXTURE_VTABLE,NATIVE_TEXTURE_LINK_VTABLE} from '../../web/petz/native-texture-ownership.js';
 
+import {createNativeBallzAppearance,createNativeBallzAppearanceOverride} from '../../web/petz/native-ballz-appearance.js';
+import {createNativePetColorRestore} from '../../web/petz/native-pet-color-restore.js';
+import {createNativePetPalettes} from '../../web/petz/native-pet-palettes.js';
+import {readPetPaint} from '../../web/petz/pet-paint-storage.js';
+import {packToyPaint,toyPaintIndex,toyPaintRamp} from '../../web/petz/toy-paint-color.js';
+
+test('custom paint keeps exact per-group colors while saving classic palette shades and preserving unpainted parts',()=>{
+ const f=fixture(),{world,heap,node,lnz}=f;
+ const pet={execution:{field0:{address:0x5b7e28,module:{}},field4b64:{field5bbb4:{field1c:new Uint8Array(16).fill(1)}}}};
+ const api=createNativeBallzColor(pet,world),palette=world.global662cd8=new Uint8Array(1024);
+ const rgb=[48,192,134],first=packToyPaint(rgb),second=packToyPaint([51,195,133]);
+ palette.set([130,190,50],77*4);
+ // An exact match in the system colors is not a valid shade for paint.
+ palette.set([134,192,48],245*4);
+ assert.equal(toyPaintIndex(world,first),77);assert.equal(toyPaintIndex(world,second),77);
+ const tables=world.nativePetPalettes=createNativePetPalettes({world,heap});tables.assign(pet.execution.field0.module,null);
+ lnz.fieldf7d4.set([2,2,3,4]);lnz.fielddfd4.set([12,18,32,77]);lnz.field35c8=2;
+ lnz.field37d0=1;lnz.field37d4.set([0,1,0,0,0,-1]);
+ api.setGroupColor(node,2,first);api.setGroupColor(node,3,second);
+ assert.deepEqual(readPetPaint(world,pet),{2:first,3:second});
+ const info=createNativeBallzAppearanceOverride(new Uint8Array(0xa44));
+ createNativeBallzAppearance(pet,world).capture(node,info);
+ assert.deepEqual(info.field208.slice(2,4),[77,77]);assert.equal(info.field4,77);
+ assert.deepEqual(info.field244.slice(0,3),[77,79,77]);
+ assert.deepEqual([...info.field8.slice(0,4)],[1,1,1,0]);
+ tables.around(pet,()=>{
+  const {balls,lines,eyelid}=tables.parts;
+  assert.equal(eyelid,balls[0]);
+  assert.equal(balls[3],undefined);assert.equal(lines[0],balls[0]);assert.equal(balls[1],balls[0]);
+  assert.deepEqual([...balls[0].subarray(77*4,78*4)],[134,192,48,0]);
+  assert.deepEqual([...balls[2].subarray(77*4,78*4)],[133,195,51,0]);
+  assert.deepEqual([...balls[0].subarray(79*4,80*4)],[...toyPaintRamp(first).subarray(16,20)]);
+ },node);
+ assert.equal(world.global662cd8,palette);assert.deepEqual([...palette.subarray(77*4,78*4)],[130,190,50,0]);
+ api.setGroupColor(node,2,0);
+ assert.deepEqual(readPetPaint(world,pet),{3:second});
+ createNativePetColorRestore(world).resetBallz(node,pet);
+ assert.deepEqual(readPetPaint(world,pet),{});
+ tables.around(pet,()=>assert.equal(tables.parts,null),node);
+ f.close();
+});
+
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2b:0},world={...heap.hostServices,getShlGlobals:()=>shell},owned=[];
  const alloc=n=>{const p=world.allocateNativePetConstruction(n);owned.push(p);return p;};

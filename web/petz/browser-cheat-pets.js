@@ -5,6 +5,8 @@ import {createNativePetLnzGeometry} from './native-pet-lnz-geometry.js';
 import {createNativePetMating} from './native-pet-mating.js';
 import {createNativePetGoalTargetInfo} from './native-pet-goal-target-info.js';
 import {createNativePetSocialPair} from './native-pet-social-pair.js';
+import {createNativeRelationshipManager} from './native-relationship-manager.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from './native-reference-link.js';
 import {createNativePersonalityPairWriting} from './native-personality-pair-writing.js';
 import {nativeGenomeValueAt} from './native-genome-startup.js';
 import {BEHAVIOR_TRAIT_NAMES} from './goal-selection.js';
@@ -111,7 +113,82 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   x.row.canStopPregnancy=safe&&x.row.canFinishPregnancy;
   x.row.canSwapSex=safe&&!nil(x.info.field5bbb4)&&(!x.row.pregnant||x.row.canStopPregnancy);
  }return all;}
- function snapshot(){return reproductiveRows(live()).map(x=>x.row);}
+ // A shared litter GUID does not identify a single sibling. Wait for registration
+ // to give each pet its own identity before offering an edit for that pair.
+ const guid=actor=>heapOf(actor).bytes(actor,0x39b4,16);
+ const equal=(a,b)=>world.uuidEqual(a,b,{})!==0;
+ const identifier=actor=>actor.execution.field3692&65535;
+ function socialPets(all){
+  const ready=all.filter(x=>x.info.field5bb7c&&x.actor.execution.field3d44&&guid(x.actor).some(Boolean));
+  return ready.filter(x=>!ready.some(y=>x!==y&&equal(guid(x.actor),guid(y.actor))));
+ }
+ // Affinity (52fba0) averages one identity's learned values. The social pair
+ // (enemy, neutral or buddy) is a separate row keyed by GUID alone.
+ const pairs=createNativePetGoalTargetInfo(world),relationships=createNativeRelationshipManager(world);
+ function learned(matrix,peer){
+  const h=heapOf(matrix),raw=h.bytes(matrix),count=new DataView(raw.buffer,raw.byteOffset).getInt32(16,true);
+  const rows=h.readPointer(matrix,12),identity=guid(peer);
+  for(let i=0;i<count;i++){
+   if(!equal(identity,h.bytes(rows,36*i+16,16)))continue;
+   const row=relationships.row(rows,i,36);
+   if((row.field20&65535)!==identifier(peer))continue;
+   const words=offset=>{const bytes=h.bytes(h.readPointer(matrix,offset));return new DataView(bytes.buffer,bytes.byteOffset,bytes.length);};
+   const ids=h.bytes(row.field4,0,row.field8*4),indexes=new DataView(ids.buffer,ids.byteOffset,ids.length);
+   const entries=Array.from({length:row.field8},(_,j)=>indexes.getInt32(4*j,true)*4);
+   return {entries,values:words(36),times:words(48)};
+  }
+  return null;
+ }
+ const total=({entries,values})=>entries.reduce((sum,i)=>sum+values.getInt32(i,true),0);
+ const score=data=>data?.entries.length?Math.max(0,Math.min(100,50+Math.trunc(total(data)/data.entries.length))):50;
+ function snapshot(){
+  const all=reproductiveRows(live()),out=socialPets(all);
+  for(const x of out)x.row.affinities=out.filter(y=>y!==x).map(y=>{
+   const pair={};pairs.pair(x.actor.execution.field3d44,guid(y.actor),pair);
+   return {id:y.row.id,value:score(learned(x.info.field5bb7c,y.actor)),relationship:pair.field0,stage:pair.field4};
+  });
+  return all.map(x=>x.row);
+ }
+ function setAffinity(matrix,peer,value){
+  const data=learned(matrix,peer);
+  if(score(data)===value)return;
+  if(!data){
+   // The ordinary learning category (20000) creates both indexes and the timestamp.
+   const ref=constructNativeSpriteReference({});
+   createNativeReferenceLink(world).assign(ref,peer);
+   relationships.add(matrix,ref,20000,value-50,{isPet:()=>true,identifier,guid,equal});
+   return;
+  }
+  // Shift the existing scores together without disturbing another pet's values.
+  const {entries,values,times}=data,now=world.nextUnixTime(null);
+  let delta=(value-50)*entries.length-total(data);
+  // Visit the entries nearest the limit first. The rest can absorb the remaining shift.
+  const sign=Math.sign(delta);
+  entries.sort((a,b)=>sign*(values.getInt32(b,true)-values.getInt32(a,true)));
+  for(const [i,at] of entries.entries()){
+   const old=values.getInt32(at,true),shift=Math.trunc(delta/(entries.length-i));
+   const next=Math.max(-100,Math.min(100,old+shift));
+   if(old===next)continue;
+   values.setInt32(at,next,true);times.setInt32(at,now,true);delta-=next-old;
+  }
+ }
+ function editPair(all,selected,partnerId,action,value,mutual){
+  const out=socialPets(all),other=out.find(x=>x.row.id===partnerId),affinity=action==='set-affinity';
+  if(!out.includes(selected)||!other||other===selected)throw new BrowserCheatRefusal('cheats.refusal.otherPet');
+  whole(value,0,affinity?100:2,affinity?'Affinity':'Relationship');
+  const writer=createNativePersonalityPairWriting(world);
+  for(const [x,y] of mutual?[[selected,other],[other,selected]]:[[selected,other]]){
+   if(affinity)setAffinity(x.info.field5bb7c,y.actor,value);
+   else{
+    const p=x.actor.execution.field3d44,id=guid(y.actor);
+    writer.clearTemporary(p,id);writer.set(p,id,{field0:value,field4:0});
+   }
+  }
+  const actors={name:selected.row.name,other:other.row.name};
+  if(affinity)return kept(mutual?'cheats.result.affinityBoth':'cheats.result.affinity',{...actors,value});
+  const relationship={key:['cheats.enemy','cheats.neutral','cheats.buddy'][value]};
+  return kept(mutual?'cheats.result.relationshipBoth':'cheats.result.relationship',{...actors,relationship});
+ }
  function stopPregnancy(x){
   createNativePetLifecycle(x.actor,world).retirePregnancyOwners();
   x.info.field5bb8c=0;x.info.field5bb98=0;x.info.flag5bb9c=0;x.actor.execution.flag4bcd=0;
@@ -160,7 +237,6 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
  }
  function love(a,b){
   const pair=couple(a,b,'Love'),target=createNativePetGoalTargetInfo(world),social=createNativePetSocialPair(world),writer=createNativePersonalityPairWriting(world);
-  const guid=x=>nativeRuntimeMemoryFor(x).bytes(x,0x39b4,16);
   // 52a630 first gives a pet without a relationship row one through Pet+764
   // (575400); its writes then change only existing rows, in both pets.
   for(const [x,y] of [[a.actor,b.actor],[b.actor,a.actor]])if(!target.pair(x.execution.field3d44,guid(y),{field0:1,field4:0}))social.initialize(x,y);
@@ -247,13 +323,14 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   return said('cheats.result.retook',{count:targets.length,pets:{key:'count.pet',values:{count:saved}}});
  }
  const neglect=createBrowserCheatNeglect(world,{live,drive});
- function apply({action,petId,partnerId,value,need,trait,game,wins,played,seconds,litterSize=null}={}){
+ function apply({action,petId,partnerId,mutual=false,value,need,trait,game,wins,played,seconds,litterSize=null}={}){
   if(BROWSER_CHEAT_NEGLECT_ACTIONS.includes(action))return neglect.apply(action,petId);
   if(action==='make-pregnant'&&litterSize!==null&&(!Number.isInteger(litterSize)||litterSize<1||litterSize>4))throw TypeError('Choose a litter size from 1 to 4, or natural.');
   if(action==='retake-pictures'){const all=live();if(!all.length)throw new BrowserCheatRefusal('cheats.refusal.noPetsOut');return retake(all,all);}
   const all=reproductiveRows(live()),selected=all.find(x=>x.row.id===petId);
   if(!selected)throw new BrowserCheatRefusal('cheats.refusal.notOut');
   const {actor,info,row}=selected;
+  if(action==='set-affinity'||action==='set-relationship')return editPair(all,selected,partnerId,action,value,mutual);
   if(action==='love'||action==='make-pregnant'){const partner=all.find(x=>x.row.id===partnerId);return action==='love'?love(selected,partner):makePregnant(selected,partner,litterSize);}
   if(action==='satisfy-needs'){
    // Native LoadBiorhythms57db10 establishes these refreshed channels; do not

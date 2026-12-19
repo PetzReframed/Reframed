@@ -48,6 +48,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import choose_adoption
 from tests.petz.check_browser_native_options import start
 from tests.petz.check_browser_native_goto import AREA, travel, press_until
 from tests.petz.native_application_context import native, application_worker, wait_native
@@ -249,8 +250,7 @@ def adopt_two(page, poll, tick, formats):
             except AssertionError:
                 if attempt == 3: raise
                 wait_ticks(page, poll, 20)
-        page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
-        page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
+        choose_adoption(page, 3015)
         wait_native(page, formats.SLOT_TAKEN, 0); wait_ticks(page, poll, 40)
     return formats.adopt(page, poll, tick, names()['adopted'])
 

@@ -14,6 +14,19 @@ function pair({serving=true,view,canvasFactory}={}){
  return {worker,page,posted,awaited,requests:()=>requests,remote:value=>worker.proxy(page.register(value),{f:typeof value==='function'?1:undefined})};
 }
 
+test('copied records preserve special own keys without changing the prototype in either direction',()=>{
+ const {worker,page}=pair();
+ const input=JSON.parse('{"nested":{"__proto__":{"flag":true},"constructor":"value"}}');
+ const encoded=worker.encode(input);
+ assert.equal(Object.hasOwn(encoded.v.nested.v,'__proto__'),true);
+ for(const decode of [worker.decode,page.decode]){
+  const copy=decode(JSON.parse(JSON.stringify(encoded)));
+  assert.deepEqual(copy,input);
+  assert.equal(Object.getPrototypeOf(copy.nested),Object.prototype);
+  assert.equal(copy.nested.flag,undefined);
+ }
+});
+
 test('reads, method calls and constructors act on the live page object',()=>{
  const {remote}=pair();
  class Box{constructor(v){this.v=v;}}

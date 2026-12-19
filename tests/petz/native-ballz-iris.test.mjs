@@ -15,6 +15,14 @@ function fixture(){
 test('open iris clamps animated offset and publishes original parent without eyelid draw',()=>{
  const f=fixture();f.data(f.points).setInt16(20,30,true);f.data(f.points).setInt16(22,40,true);f.draw();assert.equal(f.calls.length,1);assert.deepEqual(f.calls[0].rect,[24,36,28,40]);assert.equal(f.calls[0].parent,f.parent);assert.equal(f.calls[0].color,23);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
+test('an exact paint override colors the eyelid separately from the iris',()=>{
+ const f=fixture(),base=new Uint8Array(1024),eyelid=base.slice(),seen=[];
+ f.data(f.state).setInt32(0x70,50,true);
+ f.world.global662cd8=base;f.world.nativePetPalettes={parts:{base,eyelid}};
+ f.world.drawNativeSurfaceCircle467500=()=>seen.push(f.world.global662cd8);
+ f.draw();assert.equal(seen.length,2);assert.equal(seen[0],base);assert.equal(seen[1],eyelid);
+ assert.equal(f.world.global662cd8,base);
+});
 test('closed iris reuses actual pen and reloads parent rectangle and model after iris draw',()=>{
  const f=fixture();f.data(f.state).setInt32(0x70,50,true);const original=f.world.drawNativeSurfaceCircle467500;f.world.drawNativeSurfaceCircle467500=(s,p)=>{original(s,p);if(f.calls.length===1){f.parent.field20=13;f.data(f.model).setInt32(0x35c0,44,true);}};f.draw();assert.equal(f.calls.length,2);assert.equal(f.calls[0].pen,f.calls[1].pen);assert.equal(f.calls[1].mode,-4);assert.equal(f.calls[1].color,44);assert.equal(f.calls[1].parent,null);assert.deepEqual(f.calls[1].rect,[13,20,30,40]);assert.equal(f.calls[1].closure,10);assert.equal(f.calls[1].angle,0);
 });

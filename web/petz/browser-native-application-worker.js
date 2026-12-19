@@ -226,13 +226,19 @@ const commands={
  failCloseRequest:(id,error)=>{const request=closeRequests.get(id);closeRequests.delete(id);const failure=Object.assign(Error(error.m),{name:error.n});if(request)request.commands.fail(failure);else application.fail(failure);},
 };
 
+// Only registered commands may enter the game. Map lookup also rejects keys
+// that would be coerced to a method name by a property lookup.
+const handlers=new Map(Object.entries(commands));
 self.onmessage=async({data})=>{
+ if(!data||typeof data!=='object')return;
  if(data.k==='posePort'){poseLink.attach(data.port);return;}
  if(data.k==='pictureResult'||data.k==='openFileResult'||data.k==='rehomeConfirmResult'){const pending=pictureRequests.get(data.i);if(!pending)return;pictureRequests.delete(data.i);if(data.e)pending.reject(Object.assign(Error(data.e.m),{name:data.e.n}));else pending.resolve(data.v);return;}
  if(data.w!==undefined){bridge.dispatch(data);return;}
  if(data.k!=='command')return;
  try{
-  const value=await commands[data.name](...data.args);bridge?.flush();publishSnapshot();
+  const run=handlers.get(data.name);
+  if(!run||!Array.isArray(data.args))throw Error('Invalid application command.');
+  const value=await run(...data.args);bridge?.flush();publishSnapshot();
   if((data.name==='localFilesPlayscene'||data.name==='localFilesPets')&&data.args[0]==='read'&&value?.ok===true&&value.bytes instanceof Uint8Array){
    // Both file readers return a private fileBytes() snapshot. If a provider
    // returns a window or shared storage, give the page only that byte range.

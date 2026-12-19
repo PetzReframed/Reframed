@@ -51,6 +51,53 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
   trait.style.minWidth='112px';
   const currentTrait=()=>selected()?.personality?.[Number(trait.value)];
   act(traitLine,t('cheats.setTrait'),'set-trait',()=>applyPet('set-trait',{trait:Number(trait.value),value:Number(traitValue.value)}),()=>Boolean(canAct()&&currentTrait()&&!currentTrait().categorical&&valid(traitValue)));
+  // Both actions use the same ordered pair. Changing either selection starts a fresh edit.
+  const affinityGate=control('set-affinity'),relationshipGate=control('set-relationship');
+  function socialControls(){
+   const first=line(petSection),second=line(petSection);
+   const peers=()=>canAct()?(selected().affinities??[]):[];
+   const other=combo(first,t('cheats.otherPet'),()=>peers().length>0);
+   other.style.width='145px';
+   const pair=()=>peers().find(item=>item.id===other.value);
+   const apply=(action,value)=>applyPet(action,{partnerId:other.value,value,mutual:both.checked});
+   let affinity,relationship;
+   if(!affinityGate.hidden){
+    affinity=number(first,t('cheats.affinity'),100,()=>affinityGate.allowed&&!!pair());
+    act(first,t('cheats.setAffinity'),'set-affinity',()=>apply('set-affinity',Number(affinity.value)),()=>!!pair()&&valid(affinity));
+   }
+   if(!relationshipGate.hidden){
+    relationship=combo(second,t('cheats.relationship'),()=>relationshipGate.allowed&&!!pair());
+    relationship.style.width='122px';
+    options(relationship,['enemy','neutral','buddy'].map((key,i)=>[i,t('cheats.'+key)]));
+    act(second,t('cheats.setRelationship'),'set-relationship',()=>apply('set-relationship',Number(relationship.value)),()=>!!pair()&&['0','1','2'].includes(relationship.value));
+   }
+   const both=input(p,t('cheats.bothDirections'),'checkbox',second);
+   both.checked=false;p.controls.at(-1).allowed=()=>!!pair()&&(affinityGate.allowed||relationshipGate.allowed);
+   const note=add(petSection,node('div'));
+   let primary,partner;
+   function hint(){
+    const reverse=both.checked&&p.status?.pets?.find(pet=>pet.id===other.value)?.affinities?.find(peer=>peer.id===primary);
+    note.textContent=relationship&&(pair()?.stage>0||reverse?.stage>0)?t('cheats.courtshipNote'):'';
+   }
+   both.addEventListener('change',hint);
+   return refresh=>{
+    const row=selected();
+    if(primary!==row?.id)other.value='';
+    if(refresh||primary!==row?.id){
+     const ids=new Set(peers().map(item=>item.id));
+     const choices=(p.status.pets??[]).filter(item=>ids.has(item.id)&&item.id!==row?.id);
+     options(other,[['',t(!row?'cheats.choosePetFirst':choices.length?'cheats.choosePet':'cheats.twoPets')],...choices.map(item=>[item.id,item.name])]);
+    }
+    if(primary!==row?.id||partner!==other.value)both.checked=false;
+    if(refresh||primary!==row?.id||partner!==other.value){
+     const peer=pair();
+     if(affinity)affinity.value=String(peer?.value??'');
+     if(relationship)relationship.value=String(peer?.relationship??'');
+    }
+    primary=row?.id;partner=other.value;hint();
+   };
+  }
+  const social=affinityGate.hidden&&relationshipGate.hidden?null:socialControls();
   const flags=line(petSection);
   act(flags,t('cheats.spay'),'spay',()=>applyPet('spay'),has(row=>!row.spayed&&!row.pregnant));
   act(flags,t('cheats.unspay'),'unspay',()=>applyPet('unspay'),has(row=>row.spayed));
@@ -71,6 +118,7 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
     options(pet,[['',rows.length?t('cheats.choosePet'):t('cheats.noPets')],...rows.map(row=>[row.id,row.away?t('cheats.petInCase',{name:row.name}):row.name])]);
    }
    const row=selected();
+   social?.(refresh);
    age.value=Number.isFinite(row?.age)?String(row.age):'';
    options(grow,row?.growUp?.length?row.growUp.map(choice=>[choice.value,t(row.dependent&&choice.value>=12?'cheats.growthIndependent':'cheats.growth',{stage:choice.stage,value:choice.value})]):[['',!row?t('cheats.choosePetFirst'):t('cheats.alreadyAdult')]]);
    needValue.value=row?String(row.needs?.[Number(need.value)]??''):'';
@@ -84,7 +132,7 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
   const toys=section(t('cheats.toyCase')),inventorySummary=add(toys,node('p'));
   const ready=()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false);
   const gate=control('set-toy-lock');
-  let select,toggle;
+  let select,toggle,defaults;
   const selected=()=>p.status?.inventory?.items?.find(item=>item.id===select.value);
   if(!gate.hidden){
    const row=line(toys);
@@ -94,11 +142,27 @@ async function buildPanel(p,{node,button,input,run,enabled,footer,isActive,cheat
    toggle=act(row,t('cheats.unlockToy'),'set-toy-lock',async()=>{
     const item=selected();
     show(await cheats.apply({action:'set-toy-lock',toyId:item.id,locked:item.unlocked}));
-   },()=>ready()&&!!selected()&&!selected().off);
+   },()=>ready()&&!!selected()&&!selected().off&&!(p.status.inventory.keepDefaults&&selected().starter));
   }
-  act(toys,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),ready);
+  const bulk=line(toys);
+  act(bulk,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),ready);
+  act(bulk,t('cheats.lockToys'),'lock-toys',async()=>show(await cheats.apply({action:'lock-toys'})),ready);
+  const setting=control('set-default-toys');
+  if(!setting.hidden){
+   defaults=input(p,t('cheats.keepDefaults'),'checkbox',toys);
+   p.controls.at(-1).allowed=()=>ready()&&setting.allowed;
+   defaults.addEventListener('change',()=>{
+    if(defaults.disabled)return;
+    const enabled=defaults.checked;
+    void run(p,async()=>{
+     try{show(await cheats.apply({action:'set-default-toys',enabled}));}
+     finally{defaults.checked=!!p.status.inventory?.keepDefaults;}
+    });
+   });
+  }
   return reload=>{
    const {inventory}=p.status,toys=inventory?.toys;
+   if(defaults)defaults.checked=!!inventory?.keepDefaults;
    if(select){
     if(reload)options(select,[['',t('cheats.chooseToy')],...(inventory?.items??[]).map(item=>[
      item.id,t(item.off?'cheats.offToy':item.unlocked?'cheats.unlockedToy':'cheats.lockedToy',{name:item.name}),

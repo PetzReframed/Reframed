@@ -324,7 +324,7 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 | Page | Window | Help button | What the window keeps |
 | --- | --- | --- | --- |
 | `breed-tool` | [Tools > Breed...](tools-menu.md#the-breed-window) | at the right end of the Refresh row | The chosen parents on Breed or the selected pet and its pregnancy progress on Pregnancy. |
-| `pet-editor` | [Tools > Editor...](pet-editor.md#the-chooser) chooser | at the right end of the Refresh row | "Opens a copy of a pet in the editor, which pauses the game." |
+| `pet-editor` | [Tools > Basic Petz Editor...](pet-editor.md#the-chooser) chooser | at the right end of the Refresh row | "Opens a copy of a pet in the editor, which pauses the game." |
 | `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Cancel | "Untick a goal and that kind of pet no longer starts it by itself." |
 | `hex-options` | [Options > Hex Options](options-windows.md#hex-options) | after Cancel | Where to add palette files and what changes for eyelid genes. |
 | `mutation-options` | [Options > Mutation Options](options-windows.md#mutation-options) | after Cancel | "Each number is the chance, for every kitten or puppy born, that this part may come out different from its parents. It counts for natural litters and for Tools > Breed." |
@@ -922,8 +922,16 @@ The remaining profile commands, all in `web/petz/native-petz-profile.js`:
   destroying it (the window and class stay registered); scroll repaints are not
   erased; a node with only one known parent would recurse into a null
   AncestryInfo (the port fails explicitly there; bred pets always have both).
-  The browser window platform hosts the window (frame, caption, window scroll
-  bars, ScrollWindowEx, fErase from WM_ERASEBKGND); the surface platform adds
+  The browser uses the same family lookup with a separate display in
+  [browser-family-tree.js](../../../web/petz/browser-family-tree.js). It uses
+  the profile's classic controls, a 192-pixel row and 32 pixels of vertical
+  padding. The selected name is highlighted. The display copy uses the
+  portrait mask over the pink or blue backdrop. Initials stand in for missing
+  portraits. Short rows in the overview omit details that remain available
+  at actual size or by pointing at the pet. Click in the overview to centre
+  that part of the tree at actual size. Drag or scroll to move around and
+  choose Fit Tree to return. These controls leave saved ancestry untouched.
+  The browser window platform hosts the window. The surface platform adds
   SetWindowOrgEx/GetWindowOrgEx, solid pens and axis-aligned LineTo with
   Windows-measured footprints; the font platform draws the SYSTEM_FONT default
   (converted with `native_font_resources.py --system`). PostMessageA to a modal

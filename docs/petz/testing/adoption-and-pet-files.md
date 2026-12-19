@@ -476,7 +476,17 @@ the same eligible descriptor rows as the named breed list, draws one CRT
 random sample only when selected in the active Adoption Center, and calls
 the normal insertion path with the resulting `3000 + row` command. Original
 breed IDs, thumbnail construction and insertion behavior remain unchanged.
-This is a port feature, not an original-game bug fix.
+The species menus use commands `0xef03` through `0xef06` in
+[species table](../../../web/petz/species.js) order. Each builds its list of
+enabled descriptor indices at selection time. No draw occurs for an empty
+group. Command `0xef02` still selects the Mostly Flealess variant.
+
+The [browser check](../../../tests/petz/check_browser_native_adoption_menu.py)
+walks both stock species menus and verifies their breed commands. Use
+`--group Dogz` or `--group Catz` to exercise a species choice. Omit the
+option to exercise the main Random row.
+
+### Earlier flat menu checks
 
 The menu, application Case-message, adoption insertion and Pig/Bunny suites
 finish with 24 passing tests, one pre-existing resource-environment genome

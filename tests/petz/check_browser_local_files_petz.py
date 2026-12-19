@@ -223,7 +223,7 @@ def run(browser, server, handlers, origin, runtime, out):
         question = panel.locator('[data-local-files-confirm]')
         button('Delete').click(); question.wait_for(state='visible')
         result['deleteQuestion'] = question.inner_text()
-        assert f'Delete {second} for good?' in result['deleteQuestion'] and 'cannot come back' in result['deleteQuestion'] and 'This cannot be undone' in result['deleteQuestion'], result['deleteQuestion']
+        assert f'Delete {second}?' in result['deleteQuestion'] and 'Recycle Bin for 3 days' in result['deleteQuestion'], result['deleteQuestion']
         assert page.evaluate(GEOMETRY) == sizes['petz'], 'the question lies over the lists: the window keeps its size'
         page.screenshot(path=str(out / f'desktop-{runtime}-delete-question.png'))
         question.get_by_role('button', name='Cancel', exact=True).click(); question.wait_for(state='hidden')

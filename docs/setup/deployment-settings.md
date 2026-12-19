@@ -1454,7 +1454,7 @@ hides and never shows one of them.
 | Tools (a port menu after Options; see [the Tools menu](../petz/interface/tools-menu.md)) | `menu.tools` | Container |
 | Tools > Breed... | `menu.tools.breed` (also `menu.options.cheat_options.love`, `menu.options.cheat_options.make_pregnant`) | `command.61208` |
 | Tools > Pet Manager... | `menu.tools.pet_manager` | `command.61230` |
-| Tools > Editor... (see [the pet editor](../petz/interface/pet-editor.md)) | `menu.tools.editor` | `command.61209` |
+| Tools > Basic Petz Editor... (see [the pet editor](../petz/interface/pet-editor.md)) | `menu.tools.editor` | `command.61209` |
 | Scene (a port menu after Tools; see [the Scene menu](../petz/interface/scene-menu.md)) | `menu.scene` | Container |
 | Scene > Mouse Holes Closed | `menu.scene.mouse_holes_closed` | `command.61220` |
 | Scene > Disable Ants | `menu.scene.disable_ants` | `command.61221` |
@@ -1466,14 +1466,15 @@ hides and never shows one of them.
 For example, `PETZ_UI_HIDDEN=menu.options.general_options.game_speed` hides the slider, and the legacy `menu.options.game_speed` key also hides or disables the whole control. Individual legacy keys and command IDs restrict their matching stops. For example, `PETZ_UI_DISABLED=command.61303` prevents choosing 3×. Debug Options keeps its own Pause and Resume controls. Each game session starts at 1× (Normal).
 
 Use `menu.tools.toy_case` to hide or disable only the Toy Case tool.
-`menu.options.cheat_options.unlock_toys` controls both the individual toy
-selector and **Unlock Supported Toys**. Append `.single` to restrict only
-the selector and its Lock or Unlock button. The former Cheat Options
+`menu.options.cheat_options.unlock_toys` controls the individual toy
+selector, **Unlock All** and **Lock All**. Append `.single` to restrict only
+the selector and its Lock or Unlock button, `.lock_all` for **Lock All** or
+`.defaults` for **Always keep default Toyz unlocked**. The former Cheat Options
 key and command still restrict the other tools that used them.
 
 Each action of the cheat service has its own key below `menu.options.cheat_options`:
 `unlock_toys`, `satisfy_needs`, `heal_pet`, `set_age`,
-`grow_up`, `set_need`, `set_personality`, `spay`, `reverse_spay`,
+`grow_up`, `set_need`, `set_personality`, `set_affinity`, `set_relationship`, `spay`, `reverse_spay`,
 `award_certificate`, `revoke_certificate`, `set_mini_game`,
 `finish_pregnancy`, `speed_up_pregnancy`, `love`, `make_pregnant`,
 `retake_picture`, `retake_pictures`, `stop_pregnancy`, `swap_sex`, `reset_neglect`, `neglect_pet`,
@@ -1514,7 +1515,7 @@ For example, `PETZ_UI_HIDDEN=menu.options.cheat_options.room_item` hides it.
 
 `menu.tools` restricts the Tools menu. Hiding every tool hides the menu.
 Pet Manager also honors the restrictions on Cheat Options (`menu.options.cheat_options`
-and `command.61202`) and the existing keys of its individual actions. Editor... is also shown but unavailable
+and `command.61202`) and the existing keys of its individual actions. Basic Petz Editor... is also shown but unavailable
 while File > Save Petz is hidden or disabled (`menu.file`, `menu.file.save_petz`,
 `toolbar.save_pets`, `command.61402`): the editor opens on that save. See
 [the pet editor](../petz/interface/pet-editor.md#deployment-keys).

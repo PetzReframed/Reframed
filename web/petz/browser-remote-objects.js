@@ -58,6 +58,8 @@ function decodeTyped(value){
  }
 }
 const plain=value=>{const p=Object.getPrototypeOf(value);return p===Object.prototype||p===null;};
+// Define own data properties even for a key named __proto__.
+const copyRecord=(record,convert)=>Object.fromEntries(Object.entries(record).map(([key,value])=>[key,convert(value)]));
 // A page array marked here crosses to the worker by copy (each item encoded)
 // instead of by handle, so one call can return several page objects.
 const copies=new WeakSet();
@@ -89,7 +91,7 @@ export function createBrowserRemoteWorkerObjects({call,post=null,release=null,ca
   if(typeof value==='function'){let id=functionIds.get(value);if(id===undefined){id=nextFunction++;functionIds.set(value,id);}functions.set(id,value);functionsSent.set(id,(functionsSent.get(id)??0)+1);return {[MARK]:'w',i:id};}
   if(ArrayBuffer.isView(value)&&typedArrays.get(value.constructor.name)===value.constructor)return encodeTyped(value);
   if(Array.isArray(value))return value.map(encode);
-  if(typeof value==='object'&&plain(value)){const out={};for(const [k,v] of Object.entries(value))out[k]=encode(v);return {[MARK]:'o',v:out};}
+  if(typeof value==='object'&&plain(value))return {[MARK]:'o',v:copyRecord(value,encode)};
   throw TypeError(`Value cannot cross to the page: ${Object.prototype.toString.call(value)}.`);
  }
  function decode(value){
@@ -99,7 +101,7 @@ export function createBrowserRemoteWorkerObjects({call,post=null,release=null,ca
    case 'u':return undefined;
    case 'n':return decodeNumber(value.v);
    case 't':return decodeTyped(value);
-   case 'o':{const out={};for(const [k,v] of Object.entries(value.v))out[k]=decode(v);return out;}
+   case 'o':return copyRecord(value.v,decode);
    case 'w':{const fn=functions.get(value.i);if(!fn)throw Error('Unknown worker function handle.');return fn;}
    case 'h':received.set(value.i,(received.get(value.i)??0)+1);return proxy(value.i,value);
    case 'm':return methodMarker;
@@ -218,7 +220,7 @@ export function createBrowserRemotePageObjects({view=globalThis,nested,isServing
    case 'u':return undefined;
    case 'n':return decodeNumber(value.v);
    case 't':return decodeTyped(value);
-   case 'o':{const out={};for(const [k,v] of Object.entries(value.v))out[k]=decode(v);return out;}
+   case 'o':return copyRecord(value.v,decode);
    case 'h':return object(value.i);
    case 'w':return stub(value.i);
   }

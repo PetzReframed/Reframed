@@ -230,19 +230,24 @@ test('Pet Manager retains an explicit pet selection until the pet disappears',as
 });
 
 test('Cheat snapshot failures stay visible and late completion cannot replace a closed panel',async()=>{
- const f=fixture();f.cheats.snapshot=async()=>{throw Error('Cheat service unavailable');};await f.api.open('cheat');assert.equal(f.button('Unlock Supported Toys').disabled,true);
+ const f=fixture();f.cheats.snapshot=async()=>{throw Error('Cheat service unavailable');};await f.api.open('cheat');assert.equal(f.button('Unlock All').disabled,true);assert.equal(f.button('Lock All').disabled,true);
  const body=f.overlay().children[0].children[1];assert.equal(body.children.find(e=>e.getAttribute('role')==='alert').textContent,'Cheat service unavailable');
  let finish;f.cheats.snapshot=()=>new Promise(resolve=>{finish=resolve;});f.button('Refresh').fire('click');assert.equal(f.button('Refresh').disabled,true);f.overlay().fire('keydown',{key:'Escape'});assert.equal(f.doc.activeElement,f.prior);await f.api.open('sound');const current=f.overlay();finish({ready:true,pets:[{id:'one',name:CAT}],inventory:{}});await settle();assert.equal(f.overlay(),current);f.api.dispose();
 });
 
 
-test('Unlock Supported Toys ignores a second click during apply and shows the new count',async()=>{
+test('Toy Case blocks overlapping bulk actions and shows the refreshed count for each',async()=>{
  const f=fixture();let finish;f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30}}});
  f.cheats.apply=value=>{f.calls.push(['cheat',value]);return new Promise(resolve=>{finish=resolve;});};await f.api.open('cheat');
- const unlock=f.button('Unlock Supported Toys');unlock.fire('click');assert.equal(unlock.disabled,true);unlock.fire('click');
+ const unlock=f.button('Unlock All'),lock=f.button('Lock All');
+ unlock.fire('click');assert.equal(unlock.disabled,true);assert.equal(lock.disabled,true);unlock.fire('click');lock.fire('click');
  assert.deepEqual(f.calls,[['cheat',{action:'unlock-toys'}]]);
  finish({ready:true,pets:[],inventory:{toys:{available:30,total:30}},message:'Supported toys unlocked.'});await settle();
- assert.equal(unlock.disabled,false);assert.ok(unlock.parentElement.children.some(e=>e.textContent==='Toys: 30 of 30 available'));f.api.dispose();
+ const summary=unlock.parentElement.parentElement.children.find(e=>e.tag==='p');
+ assert.equal(summary.textContent,'Toys: 30 of 30 available');assert.equal(lock.disabled,false);
+ lock.fire('click');assert.deepEqual(f.calls.at(-1),['cheat',{action:'lock-toys'}]);
+ finish({ready:true,pets:[],inventory:{toys:{available:0,total:30}}});await settle();
+ assert.equal(summary.textContent,'Toys: 0 of 30 available');assert.equal(unlock.disabled,false);f.api.dispose();
 });
 
 
@@ -268,13 +273,13 @@ test('Pending pet changes retain their requested identity and closed panels igno
 test('Toy Case leaves travel to Go To and keeps the toy unlock available',async()=>{
  const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{toys:{available:8,total:30}}});await f.api.open('cheat');
  assert.ok(!f.button('Unlock Travel Rooms'));
- assert.equal(f.button('Unlock Supported Toys').disabled,false);f.api.dispose();
+ assert.equal(f.button('Unlock All').disabled,false);f.api.dispose();
 });
 
 
 test('Cheat inventory readiness disables unlock controls and explains the unavailable native Case',async()=>{
- const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{ready:false,reason:'The native toy Case is not ready.',toys:{available:0,total:0}}});await f.api.open('cheat');assert.equal(f.button('Unlock Supported Toys').disabled,true);
- const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Toy Case'));assert.ok(inventory.children.some(e=>e.textContent==='The native toy Case is not ready.'));f.button('Unlock Supported Toys').fire('click');assert.deepEqual(f.calls,[]);f.api.dispose();
+ const f=fixture();f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{ready:false,reason:'The native toy Case is not ready.',toys:{available:0,total:0}}});await f.api.open('cheat');assert.equal(f.button('Unlock All').disabled,true);assert.equal(f.button('Lock All').disabled,true);
+ const inventory=f.overlay().querySelectorAll('fieldset').find(e=>e.children.some(n=>n.tag==='legend'&&n.textContent==='Toy Case'));assert.ok(inventory.children.some(e=>e.textContent==='The native toy Case is not ready.'));f.button('Unlock All').fire('click');f.button('Lock All').fire('click');assert.deepEqual(f.calls,[]);f.api.dispose();
 });
 
 test('every panel is a classic dialog like General Options: frame, caption with close button, dialog font and classic controls',async()=>{

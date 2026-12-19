@@ -4,6 +4,11 @@ import {createBrowserMenuPlatform} from '../../web/petz/browser-menu-platform.js
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
+import {exportTargetFile,editablePetForPetz5} from '../../web/petz/browser-export-target.js';
+import {toyPaintIndex,packToyPaint} from '../../web/petz/toy-paint-color.js';
+import {browserSettingsBackupKey} from '../../web/petz/browser-player-backup.js';
+import {createPetPaintStorage,readPetPaint,savePetPaint} from '../../web/petz/pet-paint-storage.js';
+import {createNativePetSaveFraming} from '../../web/petz/native-pet-save-framing.js';
 import {createBrowserOptionPlatform} from '../../web/petz/browser-option-platform.js';
 import {createBrowserUuidPlatform} from '../../web/petz/browser-uuid-platform.js';
 import {saveBrowserNativePets} from '../../web/petz/browser-native-save-pets.js';
@@ -80,6 +85,87 @@ test('restored pet data can be released after mounting and later saves keep the 
  for(const byte of [7,8])assert.equal(await persistence.save(write(byte)),true);
  assert.deepEqual(requests.map(({expectedId,stat})=>[expectedId,stat]),[['old',{ctime:10,mtime:99}],['saved-1',{ctime:10,mtime:99}]]);
  assert.deepEqual(filesystem.fileBytes(origin.path),Uint8Array.of(8));
+});
+test('Petz 4 and 5 exports keep the compatible painted shade through native readback',()=>{
+ const source=setupAuthoredSave(authoredCurrentSave(TEST_PETS.maleCat,{breed:'Calico'}));
+ assert.equal(source.read(false),true);
+ const palette=new Uint8Array(1024);palette.set([206,156,24],157*4);
+ const index=toyPaintIndex({global662cd8:palette},packToyPaint([18,238,255]));
+ assert.equal(index,157);
+ const paint=source.info.field9c0;
+ paint.field0=1;paint.field1=0;paint.field4=index;paint.field208[2]=index;
+ paint.field8[3]=1;paint.field244[3]=index;
+ const {bytes}=createNativePetSaveFraming(source.world).frame(source.header,source.info);
+ source.retire();
+ const original=bytes.slice();
+ for(const target of ['petz4','petz5']){
+  const result=exportTargetFile(target,'petz',{name:FILE,bytes});
+  assert.equal(new DataView(result.bytes.buffer,result.bytes.byteOffset).getUint32(0x318,true),target==='petz4'?0xacb0002:0xacb0003);
+  const reopened=setupAuthoredSave(editablePetForPetz5(result.bytes));
+  assert.equal(reopened.read(false),true);
+  const stored=reopened.info.field9c0;
+  assert.deepEqual([stored.field4,stored.field208[2],stored.field8[3],stored.field244[3]],[157,157,1,157]);
+  reopened.retire();
+ }
+ assert.deepEqual(bytes,original);
+});
+
+test('exact pet paint follows committed saves and only matching native paint groups on import',async t=>{
+ const guid=Uint8Array.from({length:16},(_,i)=>i+1),source=setupAuthoredSave(authoredCurrentSave(TEST_PETS.maleCat,{guid}));
+ assert.equal(source.read(false),true);
+ function painted(index,suppressed=0){
+  const paint=source.info.field9c0;
+  paint.field0=1;paint.field1=suppressed;paint.field208[0]=index;paint.field208[14]=108;
+  const result=createNativePetSaveFraming(source.world).frame(source.header,source.info);
+  assert.equal(result.success,true);
+  return result.bytes;
+ }
+ const bytes=painted(23),changed=painted(24),hidden=painted(23,1);
+ source.retire();
+ const actor={execution:{field0:{address:0x5b7e28},field4b64:{field5bbb4:{field1c:guid}}}};
+ const settings=new Map(),storage={getItem:key=>settings.get(key)??null,setItem:(key,value)=>settings.set(key,value),removeItem:key=>settings.delete(key)};
+ let fail=true;
+ async function open(files){
+  const petPaint=createPetPaintStorage(storage),world={nativePetPaint:petPaint};
+  const store={loadFiles:async()=>files,move:async()=>prior,async commit(request){
+   if(fail)throw Error('refused write');
+   return {...prior,stat:request.stat};
+  }};
+  const persistence=await createBrowserNativePetPersistence({store,filesystem:moveFilesystem(),petPaint});
+  function* write(){return yield {kind:'write',name:NAME,relativePath:'\\Adopted Petz\\'+FILE,bytes};}
+  return {world,read:()=>readPetPaint(world,actor),save:()=>persistence.save(write()),importPet:input=>persistence.importPet(FILE,input),
+   restore:()=>persistence.save(persistence.hostServices.moveNativePetFileTask(target,prior.path))};
+ }
+ const first=await open([]),colors={0:0x1000000,14:0x1ffffff};
+ savePetPaint(first.world,actor,{...colors,1:12,2:0x2000000,15:0x1234567});
+ assert.deepEqual(first.read(),colors);
+ assert.equal(await first.save(),false);assert.equal(settings.size,0);
+ fail=false;
+ const denied=Error('Settings unavailable'),log=t.mock.method(console,'error',()=>{});
+ const refused=t.mock.method(storage,'setItem',()=>{throw denied;});
+ assert.equal(await first.save(),true);
+ assert.equal(log.mock.calls[0].arguments[0],denied);
+ assert.equal(settings.size,0);
+ assert.deepEqual(first.read(),colors);
+ refused.mock.restore();log.mock.restore();
+ assert.equal(await first.save(),true);assert.equal(settings.size,1);
+ assert.equal(browserSettingsBackupKey([...settings.keys()][0]),true);
+ const reopened=await open([{...prior,bytes},{...prior,path:target,directory:'RunAway Petz',bytes:changed}]);
+ assert.deepEqual(reopened.read(),colors);
+ const runaway=await open([{...prior,path:target,directory:'RunAway Petz',bytes}]);
+ assert.deepEqual(runaway.read(),{});
+ assert.equal(await runaway.restore(),1);
+ assert.deepEqual(runaway.read(),colors);
+ guid[0]++;assert.deepEqual(reopened.read(),{});guid[0]--;
+ const imported=await open([]);
+ assert.deepEqual(imported.read(),{});
+ await imported.importPet(changed);
+ assert.deepEqual(imported.read(),{14:colors[14]});
+ assert.deepEqual((await open([{...prior,bytes:hidden}])).read(),{});
+ savePetPaint(reopened.world,actor,{});
+ assert.deepEqual(reopened.read(),{});
+ assert.equal(await reopened.save(),true);assert.equal(settings.size,0);
+ assert.deepEqual((await open([{...prior,bytes}])).read(),{});
 });
 test('Windows-1252 pet names keep their save identity across a reload and native deletion',async()=>{
  const stem='Œ€',name=stem+'.pet',relativePath='\\Adopted Petz\\'+name;

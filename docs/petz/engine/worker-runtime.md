@@ -18,6 +18,11 @@ snapshot (at most about one update old). `owners` lives in the worker as
 on the main thread as before; see
 [deployment settings](../../setup/deployment-settings.md#cross-origin-isolation-headers).
 
+- **Application commands.** The worker looks up the command name in a map
+  of registered handlers and requires an array of arguments. Unknown names
+  and malformed argument lists return an error for that request. The next
+  command can still run. Plain records copied across the bridge preserve
+  their own keys, including `__proto__`, without altering the prototype.
 - **Remote DOM.** The existing `browser-*` platform modules run unchanged
   against synchronous proxies of page objects (`web/petz/browser-remote-objects.js`).
   Calls travel over one `SharedArrayBuffer` slot

@@ -449,6 +449,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   const right=Math.min(frame.right,(visual?.offsetLeft||0)+(visual?.width??view.innerWidth));
   const bottom=Math.min(frame.bottom,(visual?.offsetTop||0)+(visual?.height??view.innerHeight));
   if(right<=left||bottom<=top)return;
+  let adoptionRow;
   for(const popup of popups){
    let box=popup.getBoundingClientRect();
    if(!(box.width>0&&box.height>0&&popup.offsetWidth>0&&popup.offsetHeight>0))continue;
@@ -457,9 +458,18 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    const extraY=computed.boxSizing==='border-box'?0:popup.offsetHeight-parseFloat(computed.height);
    style(popup,{maxWidth:Math.max(0,(right-left)/sx-extraX)+'px',maxHeight:Math.max(0,(bottom-top)/sy-extraY)+'px',overflow:'auto'});
    box=popup.getBoundingClientRect();
-   const x=Math.max(left,Math.min(box.left,right-box.width))-box.left;
-   const y=Math.max(top,Math.min(box.top,bottom-box.height))-box.top;
+   // The workspace scales the anchor coordinates while Pick a Pet keeps its
+   // own row sizes. Attach each panel to the highlighted row after fitting.
+   let px=box.left,py=box.top;
+   if(popup.dataset.nativeAdoptionMenu&&adoptionRow){
+    const after=right-adoptionRow.right,before=adoptionRow.left-left;
+    px=after>=box.width||after>=before?adoptionRow.right:adoptionRow.left-box.width;
+    py=adoptionRow.top-((popup.clientTop||0)+(parseFloat(computed.paddingTop)||0))*sy;
+   }
+   const x=Math.max(left,Math.min(px,right-box.width))-box.left;
+   const y=Math.max(top,Math.min(py,bottom-box.height))-box.top;
    if(x||y){const transform=popup.style.transform;style(popup,{transform:(transform&&transform!=='none'?transform+' ':'')+`translate(${x/sx}px,${y/sy}px)`});}
+   adoptionRow=popup.dataset.nativeAdoptionMenu&&popup.querySelector('[data-menu-highlight="true"]')?.getBoundingClientRect();
   }
  }
  function refresh(){
@@ -636,9 +646,8 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    if(g&&zoom.scale>1&&left>=g.left&&up>=g.top&&left<=g.left+g.cw*fit.scale&&up<=g.top+g.ch*fit.scale){left=g.left+((left-g.left)*zoom.scale+zoom.x*fit.scale);up=g.top+((up-g.top)*zoom.scale+zoom.y*fit.scale);}
    // A Windows popup menu's plain rows are 44 pixels high on a small screen (browser-native-popup-look.js); its owner-drawn
    // rows keep their drawing (Go To's rows with their icons, 29 pixels: gotoRowSize there). Such a menu, and a submenu of
-   // one, is drawn larger as a whole instead, by k, until its lowest row is 44 pixels high on the screen. The Pick A Pet
-   // window (data-native-popup alone: not a Windows menu) keeps its size.
-   const low=popup.dataset.nativeTrackPopup||popup.dataset.nativeSubmenuPanel?Math.min(...[...popup.children].filter(row=>row.getAttribute('role')==='menuitem').map(row=>row.offsetHeight)):0,k=low>0&&low<44?44/low:1;
+   // one, is enlarged until its lowest row is 44 screen pixels high. Pick a Pet and its breed lists keep their size.
+   const low=popup.dataset.nativeTrackPopup||popup.dataset.nativeSubmenuPanel&&!popup.dataset.nativeAdoptionMenu?Math.min(...[...popup.children].filter(row=>row.getAttribute('role')==='menuitem').map(row=>row.offsetHeight)):0,k=low>0&&low<44?44/low:1;
    const x=Math.min(Math.max(0,left),Math.max(0,fit.width-popup.offsetWidth*k)),y=Math.min(Math.max(menuRow,up),Math.max(menuRow,roomHeight-popup.offsetHeight*k));
    style(popup,{transformOrigin:'0 0',transform:`translate(${x/fit.scale-popup.offsetLeft}px,${y/fit.scale+gameTop-popup.offsetTop}px) scale(${k/fit.scale})`,maxWidth:fit.width/k+'px',maxHeight:frameHeight/k+'px',overflow:'auto'});
    // The limit is the list's own height: the menu's frame around it (its border and padding) has to fit in the frame too.

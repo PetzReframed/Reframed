@@ -2,6 +2,7 @@ import { copyNativeTextureBytes } from "./native-texture-images.js";
 import { runNativeTextureSpriteKernel } from "./native-texture-sprite-pixels-kernel.js";
 import { nativeByteDataView } from "../shared/native-runtime-memory.js";
 import {cancelStackedPortrait} from './native-pet-portrait-coverage.js';
+import {nativeToySpriteTint} from './native-filmstrip-color-remap.js';
 
 // Borrow the whole fixed byte view; readers still use the live frame offset.
 // Delegated metadata and growable or shared storage keep the native window.
@@ -90,15 +91,19 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
     // before blending each source colour, preserving the original opacity.
     const lookup = itemWorld && (mode === 2 || mode === 3) ? itemWorld.getNativeBitmapPaletteLookup() : null;
     const desktopBlend = mode === 3 && desktopSpriteCoverage === true;
-    if (mode >= 1 && mode <= 4 && (lookup || crop || desktopBlend || !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
+    const tint = mode === 1 && nativeToySpriteTint(source);
+    if (mode >= 1 && mode <= 4 && (tint || lookup || crop || desktopBlend || !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
         sourceOffset, destinationOffset, length, stride, mode, at))) {
       let column = 0, row = 0, palette = null, runs = 0;
       const read = () => bytes(source, sourceOffset)[sourceOffset++];
       const skip = count => { destinationOffset = add(destinationOffset, Math.imul(count, 3)); };
       function writeIndex(index) {
-        palette ??= views.palette();
+        // The literal was just read, including any source offsets skipped by clipping.
+        const shade = tint && tint.shades[sourceOffset - 1];
+        const colors = shade ? tint.ramp : (palette ??= views.palette());
+        const offset = (shade ? shade - 1 : index) * 4;
         for (let component = 0; component < 3; component++) {
-          const value = bytes(palette, index * 4 + component)[index * 4 + component];
+          const value = bytes(colors, offset + component)[offset + component];
           bytes(destination, destinationOffset)[destinationOffset] = value;
           destinationOffset = add(destinationOffset, 1);
         }

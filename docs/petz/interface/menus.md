@@ -671,7 +671,7 @@ second, and the Salon always holds exactly one Sponge and one Towel. The South
 Seas never digs its treasure holes (see
 [quirks](../world/bugs/original/south-seas-never-buries-its-treasure.md)); what a hole would
 hold is in the list anyway. Many of these items are not Case toys, so **Toy Case >
-Unlock Supported Toys** cannot give them: of the South Seas' 22 only the Parrot
+Unlock All** cannot give them: of the South Seas' 22 only the Parrot
 Plush is a Case toy, and the gems, scarabs, Snake Basket, Desert Tortoise,
 Tumbleweedz, Carrot and Butterfly are not (their toy files carry no Case flag).
 The other Arabia, Wild West, Beach, Fantasy Castle and Circus items are Case
@@ -691,11 +691,10 @@ Love and Make pregnant remain actions of the cheat service without a button (the
 Pet Manager reminds players to use File > Save Petz to keep changes. The [Help button](help-and-profile.md#help-buttons-of-the-ports-windows)
 at the right end of the Refresh row opens the page for the current window. Close, the title-bar X and Escape close the window.
 
-**Toy Case.** **Unlock Supported Toys** adds missing, implemented toy entries to
-the suitcase through its native catalog and persistence path. It neither
-spawns live toys nor enables unsupported modules. Mini-game prizes are
-ordinary toys, so this also unlocks every implemented prize. Go To already
-lists all available travel rooms.
+**[Toy Case](tools-menu.md#toy-case).** **Unlock All** adds every supported Case toy,
+including mini-game prizes. **Lock All** hides toys from the Case and search
+results. Starter toys stay unlocked unless **Always keep default Toyz unlocked**
+is cleared. Both actions leave toys in the room and File Manager settings alone.
 
 **Tools > Pet Manager.** These controls require an explicitly selected live adopted pet. Each
 one writes the field the original game uses for that state:
@@ -1066,12 +1065,16 @@ from Petz 5.exe (WinMenu `406b00`, `406db0`, `407540`), in the same Windows
   or breed's picture under its text. The menu grows to fit the picture and
   moves to stay on screen, as the original "dynaSize" menu does. A pet
   already in the scene is disabled; its grey text sits at the top of the row,
-  an original quirk. The Case marks each pet's sex with a pink or blue box and
-  a runaway pet with the red stamp. The Adoption Center's list starts with the
+  an original quirk. Pick A Pet fills the icon box behind each silhouette
+  with pink or blue. The Adoption Center uses pale gold because each row
+  represents a breed. The fill stays visible when the row is highlighted.
+  The Case marks a runaway pet with the red stamp. The Adoption Center's list starts with the
   port's [Random row](../pets/adoption.md#adoption-breed-list), which the
   original list does not have (`406b00` and `406db0` would give its command,
   `0xef01`, neither a size nor a drawing): a plain 18-pixel text row with
-  neither icon nor picture.
+  neither icon nor picture. The [species menus](../pets/adoption.md#adoption-breed-list)
+  use the same row for their own Random choice. Each species heading shows its
+  silhouette and an arrow. Only the breed rows expand to show a preview.
 - Menus scale with the game area and stay sharp: icons and pictures use
   nearest-neighbour scaling; text and frames are drawn by the browser. The
   frame, separators and submenu arrow are drawn by Windows in the original, so
@@ -1095,10 +1098,11 @@ windows (pet pictures; rows of 18 and 19 pixels with 11-pixel text) retain
 their dimensions. See the
 [isolated touch-menu checks](../testing/mobile-layout.md#mobile-native-plain-command-menus) and
 [the frame check](../testing/touch-input.md#dialogs-and-panels-inside-the-game-frame-in-phone-mode).
-The Paint Can and Coal Bag colour-only chooser also uses 16-pixel text and 44-pixel rows
-on small screens, with scrolling to reach all eighteen colours. Each swatch
-keeps its ten original palette shades and original command identity; desktop
-sizing restores 11-pixel text and 18-pixel rows. See
+The Paint Can and Coal Bag use 16-pixel text and 44-pixel rows on small screens.
+Scroll past the eighteen presets to **Custom Color...** for the
+[Toy Case colour picker and classic preview](../world/toys.md#paint-can-and-brush).
+Each swatch keeps its ten original palette shades and original command.
+Desktop sizing restores 11-pixel text and 18-pixel rows. See
 [paint chooser checks](../testing/mobile-layout.md#mobile-paint-can-colour-chooser) for the
 adapter-only verification and physical-device limits.
 
@@ -1195,6 +1199,10 @@ own window procedure, not the menu rules:
 - The Pick A Pet builders (`412e50`, `4dddc0`, `4e3420`) insert string rows only,
   so the original's Enter on a separator (a `WM_COMMAND` with the separator's id)
   never arises.
+
+In the Adoption Center, Right, Enter or Space on a species or a breed with
+variants opens its submenu. The first choice is highlighted. Left or Escape
+returns to the previous menu. Alt closes all levels.
 
 **Shared behaviour.**
 

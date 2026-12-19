@@ -96,6 +96,7 @@ def run(args, out):
     from server.petz.import_assets import load_project_assets
     from server.shared.server import handler_for, PetzHTTPServer
     from tests.petz.check_browser_native_pig_bunny_appearance import start, adopt, assert_appearance_equal, ROSTER
+    from tests.petz.check_browser_native_adoption_menu import choose_adoption
     from tests.petz.check_browser_native_pigs_bunnies import press_adoption
     from tests.petz.check_browser_native_goto import AREA
     from tests.petz.check_browser_native_pet_portrait import save_png
@@ -193,8 +194,7 @@ def run(args, out):
         count = fixture(page, '(R,C,G,a)=>C.armPick(R,a)', arm) + 1
         press_adoption(page, poll, tick, slot)
         poll("()=>document.querySelector('[data-native-popup=true]')!==null", timeout=30)
-        rows = page.locator('[data-native-popup=true] [data-command-id]')
-        next(row for row in rows.all() if row.text_content() == 'Bunny').click()
+        choose_adoption(page, 'Bunny')
         until = time.monotonic() + 60
         while not fixture(page, '(R,C,G,a)=>C.picked(R,a)', {'slot': slot, 'count': count}):
             assert time.monotonic() < until, ('The picked bunny did not arrive', arm)

@@ -3,7 +3,7 @@ General Options groups and browser controls stay inside one window, with a
 shared horizontal footer below the content, at a desktop viewport; at a small
 one (phone mode) they are one tidy scrollable column with the footer below.
 Sound, Debug, Toy Case and Voice panels retain their classic frame and controls.
-Every window with a Help button (Keybind and Behavior Options, Tools > Pet Manager..., Toy Case..., Breed... and Editor...) has it
+Every window with a Help button (Keybind and Behavior Options, Tools > Pet Manager..., Toy Case..., Breed... and Basic Petz Editor...) has it
 on a row of buttons the window already has, never on a row of its own: Help adds no height and the window does not
 scroll; the row's buttons keep the classic size, a footer its spacing, and a Refresh row has Refresh at its left and
 Help at its right end.
@@ -245,7 +245,7 @@ def run(browser, origin, runtime):
                                          ('mutation', lambda: menu(page, '^Mutation Options'), 'OK'),
                                          ('hex', lambda: menu(page, '^Hex Options'), 'OK'), ('room-items', room_items, 'Refresh'),
                                          ('cheat', lambda: open_toy_case(page), 'Refresh'), ('pet-manager', lambda: tools('^Pet Manager'), 'Refresh'),
-                                         ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Editor'), 'Refresh')):
+                                         ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Basic Petz Editor'), 'Refresh')):
             open_window(); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000)
             if kind == 'behavior':
                 node.locator('[data-behavior-all="on"]:not([disabled])').first.wait_for(state='visible', timeout=60000)
@@ -263,7 +263,8 @@ def run(browser, origin, runtime):
                 assert len(lefts) == 10 and len(boxes['info']) == 10 and max(lefts) - min(lefts) <= .5 and max(boxes['info']) - min(boxes['info']) <= .5, boxes
                 assert all(abs(b['width'] - 60) <= .5 and abs(b['height'] - 21) <= .5 and b['radius'] == '0px' and b['padding'] == '3px' and b['digits'] <= b['room'] for b in boxes['boxes']), boxes
             if kind == 'cheat':
-                assert node.get_by_role('button', name='Unlock Supported Toys', exact=True).is_visible()
+                for label in ('Unlock All', 'Lock All'):
+                    assert node.get_by_role('button', name=label, exact=True).is_visible()
             if kind == 'breed':
                 frame = node.get_by_role('dialog')
                 refresh = node.get_by_role('button', name='Refresh', exact=True)

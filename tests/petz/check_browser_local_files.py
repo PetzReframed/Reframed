@@ -63,6 +63,7 @@ sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
+from tests.petz.check_browser_native_adoption_menu import adoption_rows, choose_adoption
 from tests.petz.check_browser_native_salon_towel import activated_start as start
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_scene_soak import Session
@@ -420,11 +421,11 @@ def pick_a_pet(game, choose=None):
             if attempt == 5:
                 raise
             game.wait(20)
-    rows = page.evaluate("()=>[...document.querySelectorAll('[data-native-popup=true] [data-command-id]')].map(e=>[Number(e.dataset.commandId),e.textContent.trim(),e.disabled])")
+    rows = adoption_rows(page, with_disabled=True)
     if choose is None:
         page.keyboard.press('Escape')
     else:
-        page.locator(f'[data-native-popup="true"] [data-command-id="{next(r[0] for r in rows if r[1] == choose)}"]').click()
+        choose_adoption(page, next(r[0] for r in rows if r[1] == choose))
     poll("()=>document.querySelector('[data-native-popup=true]')===null")
     game.wait(6)
     return rows if choose is None else (rows, free)
@@ -490,7 +491,7 @@ def run(browser, origin, runtime, out, fixtures, served):
 
         g.open()
         folders = [t.strip() for t in panel.locator('[data-local-files-folder]').all_inner_texts()]
-        assert folders == ['Petz', 'Returned', 'Runaway', 'Skinz', 'Songz', 'Sounds', 'Breeds', 'Palettes', 'Textures', 'Toyz', 'Clothes', 'Playscenes', 'Wallpapers', 'Hosts', 'Voice Commands Engine'], folders
+        assert folders == ['Petz', 'Returned', 'Runaway', 'Skinz', 'Songz', 'Sounds', 'Breeds', 'Palettes', 'Textures', 'Toyz', 'Clothes', 'Playscenes', 'Wallpapers', 'Hosts', 'Voice Commands Engine', 'Recycle Bin'], folders
         g.close()
         page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
         file_rows = [t.strip() for t in page.get_by_role('menubar').get_by_role('menu').get_by_role('menuitem').all_inner_texts()]

@@ -66,7 +66,8 @@ export function browserToyCaseState(policy){
  const keys=[menuControlKey(parent,text),'command.'+id,'menu.options.cheat_options'];
  return{hidden:keys.some(policy.hidden),allowed:keys.every(policy.allowed)};
 }
-// Port addition: Tools > Editor... (command 61209, petz/browser-pet-editor-panel.js), the pet editor's
+// Keep the original command text for the menu.tools.editor deployment key. The catalog supplies the visible label.
+// Port addition: Tools > Basic Petz Editor... (command 61209, petz/browser-pet-editor-panel.js), the pet editor's
 // chooser, which the row asks the page for through optionsPanels.editor. The editor opens on the game's save (File >
 // Save Petz, petz/browser-pet-editor-session.js), so a deployment that disables that save disables the row too.
 export const BROWSER_PET_EDITOR_COMMAND=Object.freeze({id:61209,text:'Editor...',parent:'menu.tools'});
