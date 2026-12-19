@@ -436,6 +436,7 @@ NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100,
                 "Towel": 100, "Thermometer": 100, "Medicine Bottle": 100, "Watering Can": 100, "Tulip Seeds": 100,
                 "Daisy Seeds": 100, "Rose Seeds": 100, "Bubble Machine": 100, "Beach Ball": 100,
                 "Block Bucket": 100, "Cuckoo Clock": 100, "Flowers": 100, "Intercom": 100,
+                "Tall Green Plant": 100, "Yellow Flowers Plant": 100,
                 **{toy: 100 if toy == "Big Teddy Bear" else 75 for toy in DOLLS},
                 **dict.fromkeys(PICTURE_BOOKS, 100)}
 # Sprite_Cloc::FixRects takes the clock's face from the frame 14 places after the one it shows, or after HangingA for
@@ -612,6 +613,8 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # The Beach Ball's update shows only UsedG and UsedH of its rolling groups (babyz/toys.md#the-beach-ball).
             "Beach Ball": ("beach-ball", "BALL_B2", None, ("RestingA", "GrabbedA", "DroppedA", "UsedG", "UsedH")),
             "Rubber Ducky": ("ducky", "DUCKY_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            "Tall Green Plant": ("tall-green-plant", "PLANT_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            "Yellow Flowers Plant": ("yellow-flowers-plant", "PLANT_X2", None, ("RestingA", "GrabbedA", "DroppedA")),
             "Dogz Plush": ("dogz-plush", "CHEW_D1", None, ("RestingA", "GrabbedA", "DroppedA")),
             "Catz Plush": ("catz-plush", "CHEW_C1", None, ("RestingA", "GrabbedA", "DroppedA")),
             # The Sponge's Scrubbing group answers only stains, which the pages do not have
@@ -913,17 +916,19 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("beach-ball-contact", 'playFoley(toySounds.beachBall, "drop")')]
     balls = {"Rubber Star Ball", "Rubber Duo Ball", "Beach Ball"} & set(names)
     garden = ({"Watering Can"} | {f"{flower} Seeds" for flower in SEEDS} | set(SEEDS)) & set(names)
-    grounds = room_grounds(game_dir, room) if shared and (balls or garden) else {}
+    plants = {"Tall Green Plant", "Yellow Flowers Plant"} & set(names)
+    grounds = room_grounds(game_dir, room) if shared and (balls or garden or plants) else {}
     if grounds:
         # A ball's slow drop and contact play the ground's contact first, for the grounds the room has
         # (babyz/toys.md#the-ground-under-a-toy), and so do the Watering Can's and a seed box's, and a seed's slow
         # drop (babyz/toys.md#the-watering-can, babyz/toys.md#the-seed-boxes-and-their-seeds).
         sounds["ground"] = sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", grounds)
         calls += [(f"surface-{ground}", f'playFoley(toySounds.ground, "{ground}")') for ground in grounds]
-    if {"Firetruck", "Rattle", "Floor Piano", "Drum", "Train", "Plane", "Block Bucket", "Intercom"} & set(names):
+    plastic = {"Floor Piano", "Drum", "Train", "Plane", "Block Bucket", "Intercom"} & set(names) | plants
+    if plastic or {"Firetruck", "Rattle"} & set(names):
         sounds["plastic"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                         {"contact": PLASTIC_DROP}) if shared else {})
-    if {"Floor Piano", "Drum", "Train", "Plane", "Block Bucket", "Intercom"} & set(names):
+    if plastic:
         sounds["plasticPickup"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                               {"pickup": PLASTIC_PICKUP}) if shared else {})
     if "Floor Piano" in names:
@@ -943,7 +948,7 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("drum-drop", 'playFoley(toySounds.plastic, "contact")'),
                   ("drum-contact", 'playFoley(toySounds.plastic, "contact")'),
                   ("drum-beat", 'playFoley(toySounds.drum, "beat", 0)')]
-    for kind in ("train", "plane", "block-bucket", "intercom"):
+    for kind in ("train", "plane", "block-bucket", "intercom", "tall-green-plant", "yellow-flowers-plant"):
         # Like the Nursery's Intercom, the cabinet's copy plays flavor 8's pickup, drop and contact
         # (babyz/nursery.md, babyz/toys.md#the-train-and-the-plane, babyz/toys.md#the-block-bucket).
         if kind.replace("-", " ").title() in names:

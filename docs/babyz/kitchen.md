@@ -279,7 +279,7 @@ A Kitchen page prepared with `--toy-placements` draws each saved Kitchen Magnet 
 
 For an attached magnet, the loader turns off physics, pushes `Stuck` and calls `SetDrawPoint` with the coordinates at `0x2c8` and `0x2cc` (`0x5e500c–0x5e50bc`). `RunAlways` sets the point again after three updates (`0x6327f7–0x632848`). The page shows that settled frame immediately. A loose letter uses `RestingA` at its ordinary saved rectangle. Opening either door hides only letters attached to that door. Loose letters stay visible.
 
-Each Yellow Flowers Plant draws at its saved rectangle. The Pink Rag Doll's resting pose is centred on the midpoint of its saved rectangle. The plant stays there. The player can [move the letters](#moving-the-magnets) and pick up the [doll](toys.md#the-dolls). The room can load separate copies of any of the six installed dolls. An empty host file omits them all. The high chair still appears on entry. The [authored tests](../../tests/babyz/test_kitchen_magnets.py) cover repeated letters and the two door layers. The [installation comparison](../../tests/babyz/test_installed_kitchen.py) checks the five letters and the saved plant and doll against the original records.
+Each Yellow Flowers Plant draws at its saved rectangle. The Pink Rag Doll's resting pose is centred on the midpoint of its saved rectangle. The player can move the [plant](toys.md#the-potted-plants), the [letters](#moving-the-magnets) and the [doll](toys.md#the-dolls). The room can load separate copies of any of the six installed dolls. An empty host file omits them all. The high chair still appears on entry. The [authored tests](../../tests/babyz/test_kitchen_magnets.py) cover repeated letters and the two door layers. The [installation comparison](../../tests/babyz/test_installed_kitchen.py) checks the five letters and the saved plant and doll against the original records.
 
 ## The prepared Kitchen
 
@@ -330,7 +330,7 @@ These deviations follow from what the page has:
 - The page's room is 1024 pixels wide, so the door's shell test always passes, and the page does not model a narrower shell.
 - The page tests the cabinet's slots before the door's strips. In the original that order depends on the sprite list `Host::RunClicks` walks.
 - A page without the carry model leaves the stored Milk Bottle in slot 0.
-- The Yellow Flowers Plant stays in the room image. The Pink Rag Doll can be picked up, offered to the baby and dropped or thrown. The larger layout starts with one on the floor at (799, 536).
+- Drag the Yellow Flowers Plant off the counter. Hold the pot just above the ledge and let go to set it back down. The Pink Rag Doll can be picked up, offered to the baby and dropped or thrown. The larger layout starts with one on the floor at (799, 536).
 - The door starts shut on every page load, and the page does not keep the door's state.
 - For foods the hand's move is measured from the pointer's last position in an earlier 30-millisecond tick, as for the Nursery's toys.
 

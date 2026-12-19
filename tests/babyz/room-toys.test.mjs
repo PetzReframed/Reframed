@@ -34,12 +34,12 @@ function ballToy(id, dataset, sounds = [], events = []) {
   };
 }
 
-function clockWith(storage, random) {
+function clockWith(storage, random, interval = 30) {
   const timers = new Set(), hides = [];
   const clock = {
     Math: {random}, localStorage: storage,
     addEventListener(type, fn) { if (type === "pagehide") hides.push(fn); },
-    setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
+    setTimeout(fn, ms) { assert.equal(ms, interval); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
   };
   const advance = () => {
@@ -111,6 +111,42 @@ test("the Family Room's Train and Plane hang from their own (300, 300) and keep 
     assert.deepEqual(JSON.parse(records.get(`babyz:Family Room:toy:family-room-${kind}`)),
                      {rect: [100, 100, 136, 136], friction: 60, elasticity: 50});
   }
+});
+
+test("a potted plant hangs from (300, 300), sounds on pickup and keeps its own position and physics", () => {
+  for (const [room, kind] of [["Family Room", "tall-green-plant"], ["Kitchen", "yellow-flowers-plant"]]) {
+    const records = new Map(), sounds = [];
+    const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0, 1000 / 14);
+    const id = room.toLowerCase().replace(" ", "-") + "-" + kind;
+    const toy = ballToy(id, {toyKind: kind, room}, sounds);
+    bindNurseryToy(toy, clock);
+    toy.pointerdown({...HAND, clientX: 400, clientY: 400});
+    assert.equal(toy.transform, "translate(100 100)");
+    toy.pointerup({...HAND, clientX: 400, clientY: 400});
+    advance();
+    pagehide();
+    assert.deepEqual(sounds, [`babyz-${kind}-pickup`, `babyz-${kind}-drop`]);
+    assert.deepEqual(JSON.parse(records.get(`babyz:${room}:toy:${id}`)),
+                     {rect: [100, 100, 136, 136], friction: 70, elasticity: 5});
+    const restored = ballToy(id, {toyKind: kind, room});
+    bindNurseryToy(restored, clock);
+    assert.equal(restored.transform, "translate(100 100)");
+  }
+});
+
+test("a Yellow Flowers Plant set down above the counter stays on it with the saved friction and bounce", () => {
+  const records = new Map();
+  const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0, 1000 / 14);
+  const plant = ballToy("kitchen-yellow-flowers-plant-7",
+    {toyKind: "yellow-flowers-plant", room: "Kitchen", placement: "3,4,39,40,73,12", friction: "73", elasticity: "12"});
+  plant.closest().querySelector("[data-room-floors]").dataset.roomLedges = "72,60,160,66";
+  bindNurseryToy(plant, clock);
+  plant.pointerdown({...HAND, clientX: 400, clientY: 319});
+  plant.pointerup({...HAND, clientX: 400, clientY: 319});
+  advance();
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:toy:kitchen-yellow-flowers-plant-7:3,4,39,40,73,12")),
+                   {rect: [100, 30, 136, 66], friction: 73, elasticity: 12});
 });
 
 test("the Clothes Closet's Rubber Ducky hangs from (300, 300) and keeps the friction and bounce it draws", () => {

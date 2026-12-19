@@ -93,7 +93,9 @@ class KitchenSceneTests(unittest.TestCase):
         # A decoy frame comes first, so each toy has to pick its named frame. `library` adds entries to BabyzRez.dll.
         module(self.toys / "Cracker Box.toy",
                {"CRACKER_BOX_X1": (("DroppedA", (0, 0, 4, 4), 20), ("RestingA", (0, 0, 10, 6), 21))})
-        module(self.toys / "Yellow Flowers Plant.toy", {"PLANT_X2": (("RestingA", (0, 0, 6, 20), 22),)})
+        module(self.toys / "Yellow Flowers Plant.toy",
+               {"PLANT_X2": (("RestingA", (0, 0, 6, 20), 22, 4), ("GrabbedA", (0, -2, 6, 18), 23, 4),
+                             ("DroppedA", (0, -2, 6, 18), 24, 2), ("", (0, 0, 6, 20), 25, 4))})
         # Each letter's Stuck frame lies above its RestingA frame, like the installed magnets.
         module(self.toys / "Kitchen Magnet.toy", {
             name: (("RestingA", (0, 20, 10, 26), 30 + letter, 6), ("Stuck", (2, 0, 8, 12), 40 + letter, 7),
@@ -464,6 +466,32 @@ class KitchenSceneTests(unittest.TestCase):
             ("TXT", "SOUNDS_JAR_X1"): "\r\n".join(rows).encode(),
             **{("WAV", f"J{slot}"): pcm_clip(bytes([slot, 7])) for slot in range(13)}})[0])
 
+    def test_saved_yellow_flowers_plants_leave_the_counter_and_keep_separate_physics(self):
+        self.write_toys()
+        surface = surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8, "lowest": [0] * 8})
+        self.room({("BMP", "KITCHEN"): bitmap(64, 48, [bytes(64)] * 48), ("SRF", "KITCHEN"): surface})
+        host = self.root / "kitchen.lkv"
+        name = rb"\Resource\Toyz\Yellow Flowers Plant.toy"
+        records = bytearray(736 * 2)
+        for offset, session, x, friction in ((0, 7, 10, 73), (736, 8, 32, 71)):
+            records[offset:offset + len(name)] = name
+            struct.pack_into("<h", records, offset + 0x20c, session)
+            struct.pack_into("<4i", records, offset + 0x210, x, 10, x + 6, 30)
+            for adj, value in ((8, 100), (10, friction), (21, 50), (26, 12)):
+                struct.pack_into("<i", records, offset + 0x220 + 4 * adj, value)
+        host.write_bytes(records)
+        page = self.root / "kitchen.html"
+        with (patch("tools.babyz.kitchen_browser.entry_pose_view", return_value=""),
+              patch("tools.babyz.kitchen_browser.draw_layers", wraps=draw_layers) as drawn):
+            write_kitchen_page(self.root, page, toy_placements=host)
+        html = page.read_text(encoding="utf-8")
+        self.assertNotIn("Yellow Flowers Plant", [layer["name"] for layer in drawn.call_args.args[3]])
+        self.assertEqual(html.count('data-toy-kind="yellow-flowers-plant"'), 2)
+        for session, x, friction in ((7, 10, 73), (8, 32, 71)):
+            plant = re.search(rf'<g id="kitchen-yellow-flowers-plant-{session}"[^>]*>', html)[0]
+            self.assertIn(f'data-placement="{x},10,{x + 6},30,{friction},12"', plant)
+            self.assertIn(f'transform="translate({x} 10)"', plant)
+
     def test_page_shows_the_fridge_contents_and_the_food_the_hand_takes_out(self):
         rows = ["Sounds root path=.", *(f"g{slot}.wav" for slot in range(28))]
         self.write_toys({("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})
@@ -493,11 +521,16 @@ class KitchenSceneTests(unittest.TestCase):
             *(tag for letter in ("y", "b1", "b2", "a", "z")
               for tag in ('<svg class="movable-toy"', f'<g id="kitchen-magnet-{letter}"')),
             '<img style="inset:0;width:100%;height:100%"', '<svg class="entry-centers"',
-            '<svg class="movable-toy"', '<g id="milk-bottle"', '<svg class="movable-toy"', '<g id="banana-food-jar"'])
+            '<svg class="movable-toy"', '<g id="milk-bottle"', '<svg class="movable-toy"', '<g id="banana-food-jar"',
+            '<svg class="movable-toy"', '<g id="kitchen-yellow-flowers-plant"'])
+        plant = re.search(r'<g id="kitchen-yellow-flowers-plant".*?</g>', scene)[0]
+        self.assertIn('data-toy-size="100" transform="translate(340 170)"', plant)
+        self.assertEqual(re.findall(r'data-toy-frame="(\w+)"', plant),
+                         ["RestingA", "GrabbedA", "DroppedA", "DroppedA"])
         self.assertEqual([[layer["name"] for layer in call.args[3]] for call in drawn.call_args_list], [
             ["KITCHEN_FR_WIND", "KITCHEN_R_WIND", "KITCHEN_L_WIND", "KITCHEN_MWAVE", "KITCHEN_L_CABINET",
              "KITCHEN_M_CABINET", "KITCHEN_CLOSET"],
-            ["Yellow Flowers Plant", "Cracker Box", "High Chair"]])
+            ["Cracker Box", "High Chair"]])
 
         def placed(attributes):
             style = re.search(rf'<img {re.escape(attributes)} style="left:([\d.]+)%;top:([\d.]+)%;width:([\d.]+)%;'

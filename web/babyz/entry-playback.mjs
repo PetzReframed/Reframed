@@ -1886,12 +1886,13 @@ const CHAIR_TURN = 30;
 // which AlpoSprite::AlpoSprite sets to 1 and 0 (VA 0x63f143, 0x63f15d). The Block Bucket clears the first and sets the
 // second (Sprite_Block_Bucket_X1, VA 0x6159de and 0x6159f2, and its module at RVA 0x120b-0x1218), and the pillows and
 // the Floor Piano clear the first (Sprite_Pill, VA 0x6a5830, Sprite_Piano, VA 0x633add, and the piano's module at RVA
-// 0x11db). Every toy keeps byte 0x3dd8, which GetBumpuseable (slot +0x228) answers, at 1. The toy type, adjective 2
+// 0x11db). The potted plants clear both bump bytes and set dodgeable (RVA 0x11bc). The toy type, adjective 2
 // (GetAdjValue, slot +0x238), is 40 for the pillows and 37 for the Floor Piano, which their modules set (SetAdjValue,
 // slot +0x23c, White and Blue Pillow RVA 0x12e3, Floor Piano RVA 0x1b81).
 const UNBUMPABLE = new Set(["block-bucket", "white-pillow", "blue-pillow", "floor-piano"]);
 // Sprite_Picture_Book_Base sets the same bump and dodge flags as the Block Bucket (0x6a4303, 0x6a4317).
-const dodgeable = toy => toy.dataset.toyKind === "block-bucket" || toy.dataset.pictureBook !== undefined;
+const DODGEABLE = new Set(["block-bucket", "tall-green-plant", "yellow-flowers-plant"]);
+const dodgeable = toy => DODGEABLE.has(toy.dataset.toyKind) || toy.dataset.pictureBook !== undefined;
 const TOY_TYPES = {"white-pillow": 40, "blue-pillow": 40, "floor-piano": 37};
 
 function genericBabySound(random) {
@@ -7207,7 +7208,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function dodge() {
     // HandleDodging (slot +0x68c, VA 0x557a76) stops the crawling baby at a dodgeable sprite of the room, on the pages
-    // the Block Bucket or a picture book (babyz/autonomous-play.md#toys-in-the-way). While byte 0x51ec is set and the
+    // the Block Bucket, plants or books (babyz/autonomous-play.md#toys-in-the-way). While byte 0x51ec is set and the
     // baby's rectangle lies at least 50 pixels inside the shell's left, right and bottom (VA 0x557ae4-0x557b80), it
     // takes the point of the leading hand (handBorderPoint) and each such sprite whose host is the room and that the
     // hand does not hold (slot +0x438). A sprite's depth line lies a quarter of its height, truncated, above its

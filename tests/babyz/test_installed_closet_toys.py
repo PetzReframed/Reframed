@@ -934,6 +934,49 @@ class InstalledClosetToyTests(unittest.TestCase):
                 self.assertEqual(frames and [frame["name"] for frame in frames if frame["name"]], groups)
         self.assertEqual(found, set(CLOSET_TOYS))
 
+    def test_potted_plants_use_the_shared_grab_and_dodge_the_crawling_baby(self):
+        game = Path(GAME_DIR)
+        with pefile.PE(str(game / "Babyz.exe"), fast_load=True) as exe:
+            # AlpoSprite starts grabable. Its getters read the plant's grab and dodge flags.
+            self.assertEqual(exe.get_data(0x63f0f5 - 0x400000, 7).hex(), "c680dd3d000001")
+            for address, offset in ((0x40fe40, 0x3ddd), (0x40f0f0, 0x3dd9)):
+                self.assertEqual(exe.get_data(address - 0x400000 + 12, 4), struct.pack("<I", offset))
+        for name, room, film, drops, rect in (
+                ("Tall Green Plant", "Family Room", "PLANT_X1", 7, (939, 278, 939, 278)),
+                ("Yellow Flowers Plant", "Kitchen", "PLANT_X2", 8, (311, 45, 376, 190))):
+            path = game / "Resource/Toyz" / f"{name}.toy"
+            with self.subTest(plant=name), pefile.PE(str(path)) as module:
+                def target(slot):
+                    return struct.unpack("<I", module.get_data(0x25c4 + slot, 4))[0] - 0x10000000
+
+                imports = {i.address: short(i.name.decode()) for entry in module.DIRECTORY_ENTRY_IMPORT
+                           for i in entry.imports if i.name}
+                for slot, method in ((0x250, "RunClicksGrabbed@ToySprite"), (0x254, "RunClicksDropped@ToySprite"),
+                                     (0x2dc, "RemInHostExtraCode@ToySprite"), (0x384, "PlayFoleySound@AlpoSprite"),
+                                     (0x22c, "GetDodgeable@AlpoSprite"), (0x294, "GetGrabable@AlpoSprite")):
+                    thunk = module.get_data(target(slot), 6)
+                    self.assertEqual(thunk[:2], b"\xff\x25")
+                    self.assertEqual(imports[struct.unpack_from("<I", thunk, 2)[0]], method)
+                self.assertEqual(target(0x2e8), 0x1160)
+                self.assertEqual(module.get_data(0x1160, 19).hex(), "8b442404b92c0100008bd18908895004c20400")
+                # InitToyExtraCode clears the bump flags, sets dodgeable and draws friction and bounce.
+                for rva, code in ((0x11bc, "889ed73d0000889ed83d0000c686d93d000001"),
+                                  (0x123c, "b905000000f7f98bce83c246526a0a"),
+                                  (0x12b0, "b90b000000f7f98bce83c205526a1a")):
+                    self.assertEqual(module.get_data(rva, len(code) // 2).hex(), code)
+                toy = PeFile(path)
+                frames = decode_legacy_filmstrip(toy.get("FLH", film), toy.get("FLM", film))["frames"]
+                self.assertEqual([len(filmstrip_group(frames, named_frame(frames, film, group)))
+                                  for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 1, drops])
+                host = (game / f"Resource/Keys/Host {room}'s AlpoInfo.lkv").read_bytes()
+                offset, = [start for start in range(0, len(host), 736)
+                           if host[start:start + 260].partition(b"\0")[0].endswith(f"\\{name}.toy".encode())]
+                self.assertEqual(struct.unpack_from("<4i", host, offset + 0x210), rect)
+                adj = struct.unpack_from("<39i", host, offset + 0x220)
+                self.assertEqual((adj[2], adj[7], adj[8]), (41, 8, 100))
+                self.assertIn(adj[10], range(70, 75))
+                self.assertIn(adj[26], range(5, 16))
+
     def test_train_and_plane_by_their_own_code_and_on_the_family_room_page(self):
         game = Path(GAME_DIR)
         base = 0x10000000
@@ -1013,10 +1056,11 @@ class InstalledClosetToyTests(unittest.TestCase):
         # Host::FixZOrder draws the Plane, whose rectangle ends higher, before the Train.
         self.assertLess(html.index('id="family-room-plane"'), html.index('id="family-room-train"'))
         sounds = json.loads(re.search(r'id="family-room-toy-audio">(.*?)</script>', html)[1])
-        # The room's Cuckoo Clock adds its own five recordings and flavor 12's wooden ones
-        # (babyz/toys.md#the-cuckoo-clock).
+        # The plant shares the Train and Plane's plastic recordings, while the clock and bear add their own.
+        self.assertIn('toyScene.addEventListener("babyz-tall-green-plant-pickup",', html)
         self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in sounds},
-                         {"plastic": 3, "plasticPickup": 3, "cuckooClock": 5, "wood": 3, "woodPickup": 3})
+                         {"plastic": 3, "plasticPickup": 3, "cuckooClock": 5, "wood": 3, "woodPickup": 3,
+                          "teddy-bear": 7})
 
     def test_duo_ball_by_its_own_code_and_from_the_playroom_closet(self):
         game = Path(GAME_DIR)

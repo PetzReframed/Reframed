@@ -433,14 +433,15 @@ class RoomToyTests(unittest.TestCase):
             **{("WAV", f"LIFT{n}"): pcm_clip(bytes([n, 10])) for n in (1, 2, 3)}})[0])
 
     def test_family_room_carries_its_train_and_plane_of_the_larger_layout_with_flavor_8_sounds(self):
-        # The Family Room's props, and the Train and the Plane, each with its three groups, ten by six pixels, and no
+        # The Family Room's props, Train, Plane and Tall Green Plant, each with three groups, ten by six pixels and no
         # sound list the page plays.
         (self.root / "Resource/Area/Family Room.env").write_bytes(resource_pe({
             ("BMP", "FAMILYROOM"): bitmap(64, 48, [bytes(64)] * 48),
             ("SRF", "FAMILYROOM"): surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8,
                                                 "lowest": [0] * 8}),
             **{key: data for name, frames in FAMILY_ROOM.items() for key, data in filmstrip(name, frames).items()}})[0])
-        for name, strip, color in (("Train", "TRAIN_X1", 70), ("Plane", "PLANE_X1", 80)):
+        for name, strip, color in (("Train", "TRAIN_X1", 70), ("Plane", "PLANE_X1", 80),
+                                   ("Tall Green Plant", "PLANT_X1", 90)):
             (self.toys / f"{name}.toy").write_bytes(resource_pe(filmstrip(strip, (
                 ("RestingA", (0, 0, 10, 6), color), ("GrabbedA", (0, 0, 10, 6), color + 1),
                 ("DroppedA", (0, 0, 10, 6), color + 2))))[0])
@@ -451,7 +452,7 @@ class RoomToyTests(unittest.TestCase):
         (self.root / "family-room.html").unlink()
         html, drawn = self.page("Family Room", larger=True)
         tags = Tags(html).tags
-        for name, kind in (("Train", "train"), ("Plane", "plane")):
+        for name, kind in (("Train", "train"), ("Plane", "plane"), ("Tall Green Plant", "tall-green-plant")):
             point, = [point for toy, point in ROOMS["Family Room"].larger if toy == name]
             group, = [attrs for tag, attrs in tags if tag == "g" and attrs.get("data-toy-kind") == kind]
             # SetDrawPoint centres RestingA on the first-fill point, and InitToyExtraCode gives the size 100.
@@ -460,15 +461,15 @@ class RoomToyTests(unittest.TestCase):
                              (f"family-room-{kind}", "Family Room", "button", name, "100",
                               f"translate({point[0] - 5} {point[1] - 3})"))
         self.assertEqual([attrs["data-toy-frame"] for tag, attrs in tags if tag == "image" and "data-toy-frame" in attrs],
-                         ["RestingA", "GrabbedA", "DroppedA"] * 2)
-        # Host::FixZOrder draws the Plane before the Train by the bottoms of their rectangles, 440 and 516, and neither
-        # is in the room's image.
+                         ["RestingA", "GrabbedA", "DroppedA"] * 3)
+        # Host::FixZOrder draws the plant, Plane and Train by the bottoms of their rectangles, 281, 440 and 516.
+        self.assertNotIn("Tall Green Plant", drawn)
+        self.assertLess(html.index('id="family-room-tall-green-plant"'), html.index('id="family-room-plane"'))
         self.assertNotIn("Train", drawn)
         self.assertNotIn("Plane", drawn)
         self.assertLess(html.index('id="family-room-plane"'), html.index('id="family-room-train"'))
         self.assertLess(html.index('id="family-room-train"'), html.index('aria-label="Baby in the Family Room"'))
-        self.assertIn("Press the plane or the train and drag to carry it. Let go to drop it, or let go while you move it "
-                      "to throw it.", html)
+        self.assertIn("Press the tall green plant, the plane or the train and drag to carry it.", html)
         self.assertIs(self.pose_options["reach"], True)
         # Without a foley of their own they play flavor 8's plastic pickups, drops and contacts
         # (babyz/toys.md#the-train-and-the-plane).
@@ -477,7 +478,7 @@ class RoomToyTests(unittest.TestCase):
         self.assertEqual((sounds["plastic"]["contact"], len(sounds["plastic"]["clips"])), ([0, 1, 2], 3))
         self.assertEqual(set(sounds), {"plastic", "plasticPickup"})
         self.assertIn("""const toyScene = document.querySelector('.scene[data-room="Family Room"]');""", html)
-        for kind in ("train", "plane"):
+        for kind in ("train", "plane", "tall-green-plant"):
             for event, call in (("pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
                                 ("drop", 'playFoley(toySounds.plastic, "contact")'),
                                 ("contact", 'playFoley(toySounds.plastic, "contact")')):

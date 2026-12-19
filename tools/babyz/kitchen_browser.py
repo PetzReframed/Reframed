@@ -180,8 +180,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", "KITCHEN"))
     larger = not smaller_layout and larger_layout(width, height)
     host = toy_placements.read_bytes() if toy_placements is not None else None
-    placements = (saved_toy_placements(host, (*CARRIED, "Medicine Bottle", "Milk Bottle", "Spoon", *sorted(DOLLS),
-                                              *FOODS), "Kitchen")
+    placements = (saved_toy_placements(host, (*CARRIED, "Medicine Bottle", "Milk Bottle", "Spoon", "Yellow Flowers Plant",
+                                              *sorted(DOLLS), *FOODS), "Kitchen")
                   if host is not None else None)
     layers = kitchen_layers(game_dir, room, colors, width, height, larger, saved=host)
     # The refrigerator's cabinet is the last prop. Each magnet draws separately above it so it can move between doors.
@@ -239,6 +239,12 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     hidden += [treat for treat, (module, _) in TREATS.items() if module in carried]
     if "Medicine Bottle" in carried and (game_dir / "Resource/Toyz/Medicine Dropper.toy").is_file():
         hidden.append("Medicine Dropper")
+    # The preview puts the Yellow Flowers Plant's bottom on the counter. Use that rectangle's centre so that
+    # picking up the plant reveals the counter without leaving another copy in the room's picture.
+    plant = next((layer for layer in toys if layer["name"] == "Yellow Flowers Plant"), None)
+    if plant:
+        loose.append((plant["name"], draw_point(plant["rect"])))
+        carried.append(plant["name"])
     # A doll comes from the room's first fill or saved floor. Neither the food closet nor the cabinets supply it.
     points = dict(first_fill_points(larger))
     dolls = tuple(name for name in (points if placements is None else placements) if name in DOLLS and
@@ -312,6 +318,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
                     (MAGNET_INSTRUCTIONS if magnets else "") + (SINK_INSTRUCTIONS if sink else "") +
                     (SPONGE_INSTRUCTIONS if closet and "Sponge" in carried else "") +
                     (RAG_INSTRUCTIONS if "Rag" in carried else "") +
+                    (" Drag the yellow flowers plant to move it off the counter or put it back." if plant else "") +
                     (" Drag a doll to carry it. Let go to drop or throw it." if dolls else "") +
                     (CRACKER_INSTRUCTIONS if "Cracker Box" in carried else "") +
                     (COOKIE_INSTRUCTIONS if "Cookie Jar" in carried else ""))

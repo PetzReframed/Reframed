@@ -2214,7 +2214,7 @@ test("the crawl passes over a held toy, toys whose lower half misses the box and
                    [[{toy: "high", dx: 5, dy: 0}], [{toy: "high", room: true}]]);
 });
 
-test("a crawling hand that comes down across the Block Bucket's depth line puts the baby back where it was", () => {
+test("the Block Bucket and the potted plants stop a crawling hand that crosses their depth line", () => {
   // The crawl's next lap carries the baby 8 pixels down in the sixth update, and its leading hand, the paws' point,
   // from y 600 to 608. The bucket's rectangle, (490, 590)-(510, 610), has its depth line a quarter of its height
   // above its bottom, at y 605, which the hand crosses between the bucket's sides: the baby goes back to its draw
@@ -2222,10 +2222,12 @@ test("a crawling hand that comes down across the Block Bucket's depth line puts 
   const free = crawlingBaby([], []);
   assert.deepEqual(free.updates(6).at(-1), ["idle-crawl-2-0"]);
   assert.equal(free.at(), "translate(500 648)");
-  const stopped = crawlingBaby([roomToy("bucket", "block-bucket", 500, 600)], []);
-  assert.deepEqual(stopped.updates(6).at(-1), ["idle-crawl-2-0"]);
-  assert.deepEqual([stopped.at(), stopped.sent("toy-nudge"), stopped.sent("toy-used")],
-                   ["translate(500 640)", [], []]);
+  for (const kind of ["block-bucket", "tall-green-plant", "yellow-flowers-plant"]) {
+    const stopped = crawlingBaby([roomToy("obstacle", kind, 500, 600)], []);
+    assert.deepEqual(stopped.updates(6).at(-1), ["idle-crawl-2-0"]);
+    assert.deepEqual([stopped.at(), stopped.sent("toy-nudge"), stopped.sent("toy-used")],
+                     ["translate(500 640)", [], []]);
+  }
 });
 
 test("a baby facing a book looks at a picture and reacts to a page turn without restarting the walk", () => {

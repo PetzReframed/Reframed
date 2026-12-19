@@ -243,11 +243,13 @@ class InstalledCuckooClockTests(unittest.TestCase):
         # It draws before the room's other carried toys, and the scene names the walls and the toys of the room's
         # image, which block a clock.
         self.assertLess(start, family.index('id="family-room-plane"'))
-        self.assertIn("Press the cuckoo clock, the plane or the train and drag to carry it.", family)
+        self.assertIn("Press the cuckoo clock, the tall green plant, the teddy bear, the plane or the train "
+                      "and drag to carry it.", family)
+        self.assertIn('id="family-room-tall-green-plant"', family)
         self.assertIn(CLOCK_INSTRUCTIONS + WALL_INSTRUCTIONS, family)
         scene = re.search(r'<div class="scene" data-room="Family Room"[^>]*>', family)[0]
         self.assertIn(' data-wall="410,-100,760,102;761,-100,1023,265;857,266,1023,366" ', scene)
-        blockers = re.search(r' data-wall-blockers="([^"]*)"', scene)[1].split(";")
+        blockers = re.findall(r'[^;]+', re.search(r' data-wall-blockers="([^"]*)"', scene)[1])
         fixed = [toy for toy, _ in first_fill_points("Family Room", True)
                  if toy not in CARRIED and (game / "Resource/Toyz" / f"{toy}.toy").is_file()]
         self.assertEqual(len(blockers), len(fixed))

@@ -855,11 +855,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // and use name groups that its filmstrip does not hold, so only its own update changes its frame: it pushes GrabbedA
   // whenever no frame is to come while the hand holds the bowl (babyz/toys.md#the-flowers-and-the-butterflies).
   const bowl = kind === "flowers";
+  // Both potted plants inherit ToySprite's grab, release and rest (babyz/toys.md#the-potted-plants).
+  const plant = kind === "tall-green-plant" || kind === "yellow-flowers-plant";
   // A seed that a box gives the hand is a new seed. The hidden model of those copies is no seed of the room.
   const sown = seed && toy.id.includes("-closet-");
   const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
     box || treat || garment || pillow || pictureFrame || car || brush || thermometer || bottle || can || seedBox ||
-    seed || machine || bucket || block || cuckoo || bowl || book || magnet;
+    seed || machine || bucket || block || cuckoo || bowl || book || magnet || plant;
   // The car's groups end in the name of its heading, 1, SW, as its constructor sets it (Red Toy Car RVA 0x11f3).
   let heading = 1;
   const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : bottle ? "CapOn" : "A";
@@ -1147,7 +1149,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // (Bubble Machine RVA 0x13da-0x13f6, 0x13f7-0x1413). The Block Bucket's draws the Intercom's (VA 0x615a13,
     // babyz/toys.md#the-block-bucket), and a block's 28 to 32 and 35 to 45 (VA 0x6164cb). The Cuckoo Clock's draws 28
     // to 32 and 15 to 25 (Cuckoo Clock RVA 0x1240). A Kitchen Magnet draws 70 to 74 and 45 to 55 (RVAs 0x1540, 0x15b4).
-    const [low, bounce] = magnet ? [70, 45] : block ? [28, 35]
+    // Both potted plants draw 70 to 74 and 5 to 15 (module RVAs 0x1234, 0x12a8).
+    const [low, bounce] = magnet ? [70, 45] : plant ? [70, 5] : block ? [28, 35]
       : kind === "firetruck" || ducky || treat || pictureFrame || can || cuckoo ? [28, 15]
       : plush ? [28, 25] : sponge || rag ? [80, 10] : brush ? [29, 15] : box || seedBox ? [28, 5] : pillow ? [30, 15]
         : car ? [30, 25] : machine ? [21, 25] : [60, 50];
@@ -1166,7 +1169,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
   let previousSlot;
   const pending = new Map();
-  const motionTime = magnet || doll || wallFrame ? 1000 / 14 : 30;
+  const motionTime = magnet || doll || wallFrame || plant ? 1000 / 14 : 30;
   const frameTime = book ? 1000 / 14 : motionTime;
   function nextTick(kind, callback) {
     const id = clock.setTimeout(() => {
@@ -1322,7 +1325,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // Daisy and Rose Seeds RVA 0x1470-0x1479), and AlpoSprite::PlayFoleySound, which a seed keeps, for a slow drop alone
   // (VA 0x643791).
   function groundContact(type = 1) {
-    if (!(ball || can || seedBox || machine || (seed && type === 1)) || !materials || !lastFreePosition) return;
+    if (!(ball || can || seedBox || machine || ((seed || plant) && type === 1)) || !materials || !lastFreePosition) return;
     const [x, y] = lastFreePosition, {left, top, right, bottom} = frameBounds(current);
     const material = materialAt(materials, cell, Math.trunc((2 * x + left + right) / 2),
                                 Math.trunc((2 * y + top + bottom) / 2));
@@ -1351,11 +1354,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // Block Bucket's slot holds that routine too, a block's and a Kitchen Magnet's.
     if (kind === "cookie") return [315, 308];
     // The Towel's is (300, 350) and the Thermometer's (330, 300) (Towel RVA 0x11f0, Thermometer GetHoldMagic). The
-    // Medicine Bottle's is (300, 300) (Medicine Bottle RVA 0x1210).
+    // Medicine Bottle and both potted plants use (300, 300) (Medicine Bottle RVA 0x1210, plant modules RVA 0x1160).
     if (towel) return [300, 350];
     if (thermometer) return [330, 300];
     return toySprite && !drum && !trainOrPlane && !ducky && !sponge && !rag && !box && !treat && !garment && !bottle &&
-      !bucket && !block && !book && !magnet ? [128, 90] : [300, 300];
+      !bucket && !block && !book && !magnet && !plant ? [128, 90] : [300, 300];
   }
   function carry([x, y]) {
     const [holdX, holdY] = holdPoint(current);

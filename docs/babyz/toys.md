@@ -8,7 +8,7 @@ The player picks up the toys of a room with the hand, and holds them out to the 
 
 | Room | Toy | Type | Size | Edible | NiceNoisy | The prepared pages |
 | --- | --- | --- | --- | --- | --- | --- |
-| Nursery | Red Picture Frame | 38 | 100 | −1 | −1 | hangs, and a press chooses its picture |
+| Nursery | Red Picture Frame | 38 | 100 | −1 | −1 | [carried and hung](#the-yellow-red-and-blue-picture-frame), right-click to choose a picture |
 | Nursery | Rubber Star Ball | 2 | 41 | −1 | −1 | carried, thrown, rolled and kept, and reached for |
 | Nursery | Milk Bottle | 36 | 58 | 1 | −1 | at rest |
 | Nursery | Intercom | 32 | 100 | −1 | −1 | carried, thrown and kept, and not reached for |
@@ -21,6 +21,8 @@ The player picks up the toys of a room with the hand, and holds them out to the 
 | Playroom | Firetruck | 57 | 100 | −1 | −1 | carried, thrown and kept, and not reached for |
 | Playroom | Big Teddy Bear | 24 | 100 | −1 | −1 | [carried](#the-dolls) |
 | Family Room | Train, Plane | −1 | 100 | −1 | −1 | carried, thrown and kept in the larger layout, and not reached for |
+| Family Room | Tall Green Plant | 41 | 100 | −1 | −1 | [carried and kept](#the-potted-plants) |
+| Kitchen | Yellow Flowers Plant | 41 | 100 | −1 | −1 | [carried and kept](#the-potted-plants) |
 
 The two rooms' Rubber Star Balls are one module, `Rubber Star Ball.toy`. Their saved records differ in some adjectives, the size among them, which each toy keeps for itself, and the module draws the friction and bounce of each ball it creates ([first-entry toy placement](nursery.md#first-entry-toy-placement)).
 
@@ -263,6 +265,14 @@ The first fill of the Family Room's larger layout places a Train at (943, 513) a
 **Sounds.** Neither module has a foley of its own, so `AlpoSprite::PlayFoleySound` plays flavor 8's recordings: one of global slots 42 to 44, `fo_pickplastic04.wav` to `fo_pickplastic06.wav`, for a pickup and one of slots 29 to 31, `fo_dropplastic01.wav` to `fo_dropplastic03.wav`, for a slow drop and a contact, as for the [Floor Piano](#the-floor-piano). Their sound lists, `SOUNDS_TRAIN_X1` and `SOUNDS_PLANE_X1`, hold `bang.wav` alone, which no code of the modules plays.
 
 **On the pages.** The Family Room's page in the larger layout, and so the house page, carries the Train and the Plane at their first-fill points with the [movable toy module](../../web/babyz/intercom.mjs) and leaves them out of the image of the room's other props and toys ([the prepared pages](#the-prepared-pages)). The Playroom's toy closet gives the hand a copy of either ([the closets](rooms.md#the-closets)). Each element holds the resting frame and the grabbed and dropped frames. The hand holds the toy by (300, 300) and carries, drops and throws it as it does the ball, with the friction of 60 to 64 and the bounce of 50 to 60 that the module draws, which the page keeps with the toy's place. Of size 100, neither is reached for ([the offer test](#the-offer-test)). The page does not show the `UsedA` frames.
+
+### The potted plants
+
+The larger layout places the Tall Green Plant in the Family Room at (939, 278) and the [Yellow Flowers Plant on the Kitchen counter](kitchen.md#the-prepared-kitchen) with its bottom at (343, 190). Drag either plant to move it. Let go above the counter to set a plant down on the ledge. The room keeps each plant where it settles. Both plants also come from saved room records in either layout.
+
+The two plant modules use `ToySprite`'s grab, drop and rest (vtable RVA `0x25c4`, slots `+0x250`, `+0x254` and `+0x2dc`). `AlpoSprite` starts grabable (VA `0x63f0f5`). Both plants' `GetHoldMagic` returns (300, 300) (RVA `0x1160`). The hand shows `GrabbedA`. On release, `PLANT_X1` plays the seven frames of `DroppedA` and `PLANT_X2` plays eight before `RestingA`. Both use the shared [plastic sounds](#the-train-and-the-plane) through `AlpoSprite::PlayFoleySound` (slot `+0x384`).
+
+`InitToyExtraCode` (RVA `0x11b0–0x12ca`) sets type 41, flavor 8 and size 100 for a new plant. It draws friction 70–74 and bounce 5–15. It clears the bump and bump-use flags and sets dodgeable, so a [crawling baby stops](autonomous-play.md#toys-in-the-way) when a hand crosses the plant's depth line. The [installation comparison](../../tests/babyz/test_installed_closet_toys.py) follows the original slots and checks the group lengths and host records. The [room toy tests](../../tests/babyz/room-toys.test.mjs) cover the hand position, the counter and reloading.
 
 ### The Rubber Ducky
 

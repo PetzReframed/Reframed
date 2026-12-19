@@ -42,7 +42,7 @@ CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattl
            "Rag": "the rag", "Towel": "the towel", "Watering Can": "the watering can",
            "Tulip Seeds": "the box of tulip seeds", "Cuckoo Clock": "the cuckoo clock",
            "Big Teddy Bear": "the big teddy bear", "Teddy Bear": "the teddy bear",
-           "Brown Rag Doll": "the brown rag doll"}
+           "Brown Rag Doll": "the brown rag doll", "Tall Green Plant": "the tall green plant"}
 # The toys the pages carry from a closet or a saved room.
 CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Yellow Picture Frame": "the yellow picture frame", "Red Picture Frame": "the red picture frame",
@@ -51,7 +51,8 @@ CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Daisy Seeds": "the box of daisy seeds", "Rose Seeds": "the box of rose seeds",
                "Bubble Machine": "the bubble machine", "Block Bucket": "the block bucket",
                "Flowers": "the bowl of flowers", "Panda Bear": "the panda bear",
-               "Clown Doll": "the clown doll", "Pink Rag Doll": "the pink rag doll"}
+               "Clown Doll": "the clown doll", "Pink Rag Doll": "the pink rag doll",
+               "Yellow Flowers Plant": "the yellow flowers plant"}
 TOY_LABELS = CARRIED | CLOSET_ONLY
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
