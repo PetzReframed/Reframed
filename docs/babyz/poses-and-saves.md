@@ -195,9 +195,21 @@ Use an original adoption code and choose a name to [prepare the house](../../too
 python -m tools.babyz.house_browser local/house.html --adoption-code "<your code>" --baby-name "<chosen name>"
 ```
 
-Use either these two options or `--saved-baby`. With a twin code the house shows the first baby. The original asks for each name and calls `CreateBaby` a second time with the same code (`0x518f36–0x518fa0`, `0x60fc86–0x60fcd1`). The name appears on the page. The code stays out of the page, though it can remain in shell history. Keep the output private if the name is private.
+Use either these two options or `--saved-baby`. The name appears on the page. The code stays out of the page, though it can remain in shell history. Keep the output private if the name is private.
 
-The original creates a sprite, draws its portrait and dresses it before calling `SaveAnAdoptedPet` (`0x61016e`, `0x610181`, `0x610fa4`, `0x611404`). The page prepares the appearance directly. It creates no `.baby`, portrait or record for a second baby. The house [keeps care and clothing in this browser](storage.md#a-baby-adopted-from-a-code) and includes them in **Back Up**. Return to the same prepared house to resume. To download a changed original save, [start with that save](#open-the-nursery-with-a-saved-babys-identity).
+The original creates a sprite, draws its portrait and dresses it before calling `SaveAnAdoptedPet` (`0x61016e`, `0x610181`, `0x610fa4`, `0x611404`). The page prepares the appearance directly. It creates no `.baby` or portrait. The house [keeps care and clothing in this browser](storage.md#a-baby-adopted-from-a-code) and includes them in **Back Up**. Return to the same prepared house to resume. To download a changed original save, [start with that save](#open-the-nursery-with-a-saved-babys-identity).
+
+### Preparing both twins
+
+For a twin code, keep the house you prepared above. Use the same code with a different name and output file for the other twin.
+
+```sh
+python -m tools.babyz.house_browser local/twin.html --adoption-code "<your code>" --baby-name "<another name>"
+```
+
+Open each page to play with that baby. Each house shows one baby at a time. The twins cannot play together. Different names keep their care and clothing separate even when all the other choices match. Keep both pages to resume each baby's progress. Preparing a page again can change the random choices and start a new record.
+
+The original checks the twin flag and asks for two names (`0x60fa73–0x60fac0`, `0x518f36–0x518fa0`). It calls `CreateBaby` twice with the same argument and code, copying the other name from `+0x372` to `+0x272` between calls (`0x60fc86–0x60fcd1`, `0x61006e–0x6100a8`). Both twins get the coded outfit and starting fatness. A nonzero seed gives both the same appearance choices. Each creation draws its own child script and possible food dislike, and replaces a zero seed separately.
 
 ### What the adoption code determines
 
@@ -214,7 +226,7 @@ For a nonzero seed the same code gives the same LNZ choices. The [shared LNZ rea
 
 Preparing the page again can change two other choices. `CreateBaby` picks one of CU, SH and CR independently of the code (`0x6100b1–0x6100bf`). `InitNewBabySprite` has a 75 percent chance of picking a food from 108 through 116. Picking the bottle leaves no dislike. Any other choice gives one [disliked food](feeding.md#the-spoon-in-the-browser) (`0x58f574–0x58f5c8`). The house makes these choices once per preparation and shares them across all rooms.
 
-The [authored tests](../../tests/babyz/test_adoption.py) cover code and outfit selection, shared and sequential variations and both kinds of ball. The [house tests](../../tests/babyz/test_house_travel.py) check the shared pose and voice, initial care, naming and conflicts with a save. With `BABYZ_GAME_DIR` set, the [installation comparison](../../tests/babyz/test_installed_adoption.py) checks the instructions, LNZ paths, clothing and selected rows for a fixed seed. These checks cover resource and instruction agreement. They do not compare a rendered adoption to a running original session.
+The [authored tests](../../tests/babyz/test_adoption.py) cover code and outfit selection, separate identities for twins, shared and sequential variations and both kinds of ball. The [house tests](../../tests/babyz/test_house_travel.py) check the shared pose and voice, initial care, naming and conflicts with a save. With `BABYZ_GAME_DIR` set, the [installation comparison](../../tests/babyz/test_installed_adoption.py) checks the instructions, LNZ paths, clothing and selected rows for a fixed seed. These checks cover resource and instruction agreement. They do not compare a rendered adoption to a running original session.
 
 ## Babyz code reference
 

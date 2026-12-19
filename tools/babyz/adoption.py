@@ -57,7 +57,7 @@ class NewBaby(NamedTuple):
 
 
 def new_baby(name: str, code: str) -> NewBaby:
-    """Prepare the first baby of the code, including its own name and the choices outside the code."""
+    """Prepare one baby with the chosen name and its own draws for the child script and food."""
     if not name.strip() or len(name) > 255 or "\0" in name:
         raise AssetError("Choose a baby name of 1 to 255 characters without a NUL")
     try:

@@ -21,6 +21,17 @@ EXE_CODE = (
     (0x4f9f3f, "8b550c8902"), (0x4f9f50, "8b4d0c894108"), (0x4f9fbc, "6bc00a8b4d0c894118"),
     (0x4f9feb, "83e0018b550c88421c"), (0x4fa000, "d1f883f8017407"),
     (0x4fa1b6, "b929000000f7f18955e8837de40c75148b55e83b55dc750c"),
+    # CheckForAdoptedBabyz reads the twin bit and sets +0x573 to collect another name.
+    # The dialog selects the name at +0x372 or +0x272 according to this flag.
+    (0x60fa73, "a158487c00057204000050e816a4eeff"), (0x60fa86, "8b4dd881e1ff00000085c90f84c1010000"),
+    (0x60fab3, "c6817305000001"), (0x5194f9, "8a917305000085d27412"),
+    (0x519508, "0572030000"), (0x51951b, "81c172020000"),
+    # Both calls to CreateBaby pass 1. Between calls the game copies 256 bytes of name
+    # from +0x372 to +0x272. CreateBaby takes the same code at +0x472 and the current name.
+    (0x60fc86, "6a018b8de8faffffe824030000"), (0x60fc9a, "8a887305000085c974326800010000"),
+    (0x60fcaf, "81c27203000052"), (0x60fcbb, "057202000050e824530a00"),
+    (0x60fcc9, "6a018b8de8faffffe8e1020000"), (0x61006e, "a158487c00057204000050"),
+    (0x610091, "a158487c00057202000050"),
     # InitBabySprite reads LoadInfo+0x430, selects the LNZ and passes its seed through +0x46bc.
     # LoadLinezFileStuff uses that seed or the adopted baby's +0x54. CreateBaby writes brain value 2.
     (0x582695, "8b4d0881c13004000051e8f577f7ff83c4088b55d452e8c07cf7ff"),

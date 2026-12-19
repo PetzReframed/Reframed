@@ -437,7 +437,9 @@ def main() -> None:
                         help="Use the smaller starting arrangements and upright button bar over the full backdrops")
     identity = parser.add_mutually_exclusive_group()
     identity.add_argument("--saved-baby", type=Path, help="Open the house with a local .baby")
-    identity.add_argument("--adoption-code", help="Prepare one baby from an original code, the first baby for twins")
+    identity.add_argument("--adoption-code",
+                          help="Prepare one baby from an original code. For twins, use the same code with "
+                               "distinct names and output files.")
     parser.add_argument("--baby-name", help="Name to show with --adoption-code")
     parser.add_argument("--toy-placements-dir", type=Path,
                         help="Read saved rooms and all four Kitchen cabinets from this directory of original .lkv files")

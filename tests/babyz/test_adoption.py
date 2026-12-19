@@ -1,11 +1,16 @@
 """Authored inputs for the Babyz adoption appearance reader."""
+from hashlib import sha256
+import json
 import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError, numbers
 from tools.babyz.adoption import AdoptionCode, adoption_appearance, adoption_outfit, new_baby, parse_adoption_code
 from tools.babyz.clothing import FLAT_KINDS, WHITE_DIAPER, Garment, adoption_clothes
+from tools.babyz.nursery_browser import storage_panel
 
+
+TWIN_CODE = "20-rcba-aaaP-eie"
 
 # Small authored sections. The seeded choices affect separate, shared and inherited rows.
 MASTER = b"""[Project Ball]
@@ -67,8 +72,25 @@ class AppearanceModule:
 class AdoptionTests(unittest.TestCase):
     def test_authored_descriptors_keep_the_seed_outfit_fatness_and_twin_flag_separate(self):
         self.assertEqual(parse_adoption_code("1-bbaa-aaar-gbd"), AdoptionCode("AB", 1, (), 50, False))
-        self.assertEqual(parse_adoption_code("20-rcba-aaaP-eie"), AdoptionCode("WGX", 20, (0,), 37, True))
+        self.assertEqual(parse_adoption_code(TWIN_CODE), AdoptionCode("WGX", 20, (0,), 37, True))
         self.assertEqual(parse_adoption_code("9-jdbc-daem-dgd"), AdoptionCode("BRB", 9, (0, 1, 2, -1, 3), 25, False))
+
+    def test_twins_keep_separate_storage_identities_even_when_the_child_and_food_draws_match(self):
+        names = [f"{self.id().split('.')[-1]}-{slot}" for slot in (1, 2)]
+        with patch("tools.babyz.adoption.randrange", side_effect=[4, 0, 16] * 2):
+            twins = [new_baby(name, TWIN_CODE) for name in names]
+        self.assertEqual(twins[0].code, twins[1].code)
+        identifiers = []
+        for baby, name in zip(twins, names, strict=True):
+            panel = storage_panel("Nursery", None, adoption=baby)
+            # Existing pages key each baby by name, resolved code, child script and dislikes.
+            fields = [name, ["WGX", 20, [0], 37, True], 2, [112]]
+            identity = sha256(json.dumps(fields).encode("ascii")).hexdigest()
+            self.assertIn(f'data-adoption-id="{identity}"', panel)
+            self.assertIn(f'data-adoption-name="{name}"', panel)
+            self.assertNotIn(TWIN_CODE, panel)
+            identifiers.append(identity)
+        self.assertNotEqual(*identifiers)
 
     def test_invalid_or_partial_input_is_rejected_without_echoing_the_code(self):
         for code in ("", "1", "1-bbaa-aaar-gb", "1-bbaa-aaar-gbd!", "1-bbaa-aaar-gbl",
