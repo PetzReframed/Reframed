@@ -19,7 +19,7 @@ from tests.babyz.test_installed_rooms import FINGERPRINTS as ROOM_FINGERPRINTS
 from tools.babyz.back_yard import SOUND_LIST as YARD_SOUND_LIST, SOUNDS as YARD_SOUNDS
 from tools.babyz.butterflies import GROUPS as FLIGHT_GROUPS, KINDS as BUTTERFLY_KINDS, WINDOWS as BUTTERFLY_WINDOWS
 from tools.babyz.kitchen_fridge import frames_of
-from tools.babyz.nursery_browser import filmstrip_group
+from tools.babyz.nursery_browser import filmstrip_group, saved_toy_placements
 from tools.babyz.nursery_preview import RESTING_3D_TOYS, named_frame
 from tools.babyz.room_browser import BUTTERFLY_INSTRUCTIONS, write_room_page
 from tools.babyz.room_inventory import saved_keys, sound_paths
@@ -691,6 +691,21 @@ class InstalledRoomSceneTests(unittest.TestCase):
                         l, t, r, b = later["rect"]
                         for strip in ((left - MIRROR_STRIP, right - MIRROR_STRIP), (left, right)):
                             self.assertFalse(l < strip[1] and strip[0] < r and t < bottom and top < b, later["name"])
+
+    def test_host_loader_takes_each_saved_toy_by_module_and_class_in_record_order(self):
+        exe = self.module(EXE)
+        # Host::load_contained_sprites reads the class number at +0x208 for DLLNew.
+        self.assertEqual(exe.get_data(0x5e5276 - exe.OPTIONAL_HEADER.ImageBase, 6).hex(), "8b9108020000")
+        saved = saved_keys(GAME)["hosts"]
+        for room, spec in ROOMS.items():
+            with self.subTest(room=room):
+                path = GAME / "Resource/Keys" / f"Host {room}'s AlpoInfo.lkv"
+                placements = saved_toy_placements(path.read_bytes(), dict(spec.larger), room)
+                ordered = sorted((p.record, name, p.session_id, list(p.rect))
+                                 for name, copies in placements.items() for p in copies)
+                self.assertEqual(ordered, [(i, row["name"], row["sessionId"], row["rect"])
+                                           for i, row in enumerate(saved[room]) if row])
+                self.assertEqual(set(placements), dict(spec.larger).keys())
 
     def test_first_fill_matches_the_reference_saved_rooms(self):
         saved = saved_keys(GAME)["hosts"]

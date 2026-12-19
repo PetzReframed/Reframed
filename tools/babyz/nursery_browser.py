@@ -278,13 +278,18 @@ SAVED_TOYS = ("Red Picture Frame", "Rubber Star Ball", "Milk Bottle", "Intercom"
               "Rattle", *PICTURE_BOOKS)
 
 
-def saved_toy_placements(data: bytes) -> dict[str, list[SavedToyPlacement]]:
+def saved_toy_placements(data: bytes, names=SAVED_TOYS, room: str = "Nursery") -> dict[str, list[SavedToyPlacement]]:
+    """Each installed kind in `names` matched by its module path. The record order breaks ties at equal depths."""
     if len(data) % 736:
-        raise AssetError("Incomplete Nursery AlpoInfo record")
+        raise AssetError(f"Incomplete {room} AlpoInfo record")
     placements = {}
     for offset in range(0, len(data), 736):
+        # Host::load_contained_sprites gives DLLNew the class number at 0x208 (VA 0x5e5276). These are the
+        # modules' default classes. A seed of class 1, for example, must not load as a second box of seeds.
+        if struct.unpack_from("<i", data, offset + 0x208)[0] != 0:
+            continue
         path = data[offset:offset + 260].split(b"\0", 1)[0].lower()
-        for name in SAVED_TOYS:
+        for name in names:
             if path != f"\\resource\\toyz\\{name.lower()}.toy".encode("ascii"):
                 continue
             instances = placements.setdefault(name, [])
@@ -739,17 +744,28 @@ def bubble_layer(game_dir: Path, room: str, width: int, height: int, colors: lis
 
 def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]], width: int, height: int,
               colors: list[str], language: str, models: list[str] = (),
-              garments: dict[str, Garment | AddedGarment] | None = None) -> tuple[str, str, str]:
+              garments: dict[str, Garment | AddedGarment] | None = None, *,
+              placements: dict[str, list[SavedToyPlacement]] | None = None) -> tuple[str, str, str]:
     """The carried toys of a room's first fill, each at its point and in the given draw order, carried, thrown and kept
     as the Nursery's ball (babyz/toys.md#the-hand-and-a-toy): their layers with the module that binds them, the data
     block of their sounds and the page lines that play them. The lines listen on the room's own scene, so that on the
     house page each room plays its own toys. Each of `models` is a hidden toy above them, the model of the copies that
     the room's closet gives the hand of a toy its first fill does not place (babyz/rooms.md#the-closets). The models of
     the `garments`, by their modules' names, and of their dirty diapers lie in a template, so that a browser loads a
-    garment's pictures only once the hand takes one."""
-    views = [movable_toy_view(game_dir, width, height, colors, toy, None, "", point, room) for toy, point in toys]
+    garment's pictures only once the hand takes one. With `placements`, each name in `toys` draws its saved copies in
+    record order, which the full sort on room entry keeps at equal depths (web/babyz/draw-order.mjs). Put the hidden
+    models before them so the closet always gives a new toy without a saved copy's session ID or physics."""
+    views = []
+    if placements is None:
+        views = [movable_toy_view(game_dir, width, height, colors, toy, None, "", point, room) for toy, point in toys]
     views += [movable_toy_view(game_dir, width, height, colors, toy, None, "", (width // 2, height // 2), room,
                                hidden=True) for toy in models]
+    if placements is not None:
+        copies = [(record.record, toy, record, suffix) for toy, _ in toys
+                  for record, suffix in toy_instances(placements[toy])]
+        views.extend(movable_toy_view(game_dir, width, height, colors, toy, record, suffix,
+                                      saved_center(record.rect, toy), room)
+                     for _, toy, record, suffix in sorted(copies))
     if garments:
         worn = [(name, name) for name in garments] + [(f"Dirty {name}", name) for name, garment in garments.items()
                                                       if garment.kind == KINDS.index("Diaper") + 1]

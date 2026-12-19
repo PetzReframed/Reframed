@@ -9,15 +9,17 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+import struct
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from server.petz.assets import AssetError
 from tests.babyz.test_kitchen_scene import filmstrip, string_block
 from tests.babyz.clothing_fixture import HAT, write_garment
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import RATTLE, bitmap, single_pose
-from tests.babyz.test_room_inventory import catalogue
+from tests.babyz.test_room_inventory import catalogue, saved
 from tests.babyz.test_room_scenes import FAMILY_ROOM, pixel_filmstrip
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz import room_browser
@@ -67,7 +69,8 @@ class RoomToyTests(unittest.TestCase):
         (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
             ("WAV", "PICK1"): pcm_clip(b"\x03\x04"), ("WAV", "PICK2"): pcm_clip(b"\x05\x06")})[0])
 
-    def page(self, room: str = "Playroom", *, larger: bool = False, pose: str = POSE) -> tuple[str, list[str]]:
+    def page(self, room: str = "Playroom", *, larger: bool = False, pose: str = POSE,
+             toy_placements: Path | None = None) -> tuple[str, list[str]]:
         """The room's page with the pose view `pose` and the layers its one image above the backdrop draws. The options
         the page gave its pose view are kept in `pose_options`."""
         drawn = []
@@ -81,7 +84,7 @@ class RoomToyTests(unittest.TestCase):
         with (patch("tools.babyz.room_browser.entry_pose_view", return_value=pose) as pose_view,
               patch("tools.babyz.room_browser.larger_layout", return_value=larger),
               patch("tools.babyz.room_browser.draw_layers", side_effect=record)):
-            write_room_page(self.root, room, output)
+            write_room_page(self.root, room, output, toy_placements=toy_placements)
         self.pose_options = pose_view.call_args.kwargs
         return output.read_text(encoding="utf-8"), drawn
 
@@ -109,6 +112,60 @@ class RoomToyTests(unittest.TestCase):
                 self.assertEqual(html.count("export function bindMovableToys"), 1)
                 self.assertIn("Press the ball and drag to carry it.", html)
                 self.assertIn(f"in the {'larger' if larger else 'smaller'} window layout", html)
+
+    def test_saved_playroom_keeps_the_copies_apart_and_the_closet_gives_fresh_toys(self):
+        self.playroom_closet()
+        self.beach_ball()
+        host = self.root / "Host Playroom's AlpoInfo.lkv"
+        # Two Beach Balls with the same session, separated in the host by the room's Star Ball. All three
+        # rectangles end on the same row, where the draw order keeps creation order.
+        beach = bytearray(saved(r"\Resource\Toyz\Beach Ball.toy", "Beach Ball", 7, (20, 30, 20, 30)))
+        for adjective, value in ((8, 67), (10, 62), (21, 29), (22, -2), (26, 84)):
+            struct.pack_into("<i", beach, 0x220 + adjective * 4, value)
+        star = saved(r"\RESOURCE\TOYZ\RUBBER STAR BALL.TOY", "Rubber Star Ball", -3, (43, 29, 49, 35))
+        other = bytearray(beach)
+        struct.pack_into("<4i", other, 0x210, 54, 25, 64, 35)
+        struct.pack_into("<i", other, 0x220 + 8 * 4, 45)
+        host.write_bytes(beach + star + other)
+        html, drawn = self.page(toy_placements=host)
+        self.assertEqual(drawn, ["PLAYROOM_STATIC_WINDOW"])
+        self.assertIn("The Playroom with its saved toys", html)
+        self.assertIn('data-closet-item="beach-ball"', html)
+        tags = Tags(html).tags
+        models = [attrs for tag, attrs in tags if tag == "g" and "data-toy-kind" in attrs]
+        self.assertEqual([g["id"] for g in models], ["playroom-beach-ball", "playroom-beach-ball-7",
+                                                     "playroom-star-ball--3", "playroom-beach-ball-7-2"])
+        model, first, star, other = models
+        self.assertEqual(tags[tags.index(("g", model)) - 1][1]["display"], "none")
+        self.assertNotIn("data-placement", model)
+        self.assertNotIn("data-friction", model)
+        self.assertEqual((model["data-toy-size"], model["data-gravity"]), ("100", "30"))
+        self.assertEqual([g["transform"] for g in (first, star, other)],
+                         ["translate(15 25)", "translate(43 29)", "translate(54 25)"])
+        self.assertEqual((first["data-toy-size"], other["data-toy-size"]), ("67", "45"))
+        self.assertEqual(first["data-placement"], "20,30,20,30,62,84,29,-2")
+        self.assertEqual((first["data-gravity"], first["data-floor-offset"]), ("29", "-2"))
+        self.assertEqual(html.count('toyScene.addEventListener("babyz-beach-ball-drop",'), 1)
+
+    def test_saved_playroom_replaces_the_first_fill_and_skips_missing_or_other_classes(self):
+        host = self.root / "Host Playroom's AlpoInfo.lkv"
+        ball = bytearray(saved(r"\Resource\Toyz\Rubber Star Ball.toy", "Rubber Star Ball", 1, (6, 6, 6, 6)))
+        struct.pack_into("<i", ball, 0x208, 1)
+        missing = saved(r"\Resource\Toyz\Drum.toy", "Drum", 2, (0, 0, 0, 0))
+        unknown = saved(r"\Resource\Toyz\Unknown.toy", "Rubber Star Ball", 3, (0, 0, 0, 0))
+        host.write_bytes(ball + missing + unknown)
+        html, _ = self.page(toy_placements=host)
+        self.assertNotIn('data-toy-kind="star-ball"', html)
+        self.assertFalse(self.pose_options["reach"])
+        self.assertNotIn("Press the ball", html)
+        host.write_bytes(ball[:-1])
+        with self.assertRaisesRegex(AssetError, "Incomplete Playroom AlpoInfo record"):
+            self.page(toy_placements=host)
+        struct.pack_into("<i", ball, 0x208, 0)
+        struct.pack_into("<4i", ball, 0x210, 23, 8, 19, 12)
+        host.write_bytes(ball)
+        with self.assertRaisesRegex(AssetError, "Unsupported saved draw rectangle"):
+            self.page(toy_placements=host)
 
     def test_baby_reaches_for_the_ball_by_the_size_the_playroom_keeps(self):
         # The offer test reads the ball's size, adjective 8, which the Playroom's saved room keeps as 50, and the pose

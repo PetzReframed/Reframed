@@ -26,7 +26,7 @@ from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (BLOCKS, SEEDS, WINDOW_SCRIPT, HouseRoom, RoomParts, frame_source, held_audio,
                                          image_source, matching_saved_appearance, play_foley, room_page, room_toys,
                                          saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
-                                         script_sounds, storage_panel, window_audio)
+                                         saved_center, saved_toy_placements, script_sounds, storage_panel, window_audio)
 from tools.babyz.page_modules import BUNNY_MODULE, BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view, holds_frames
 from tools.babyz.record_player import needleless_player, records_view
@@ -40,7 +40,7 @@ CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattl
            "White Pillow": "the white pillow", "Blue Pillow": "the blue pillow", "Blue Brush": "the blue brush",
            "Rag": "the rag", "Towel": "the towel", "Watering Can": "the watering can",
            "Tulip Seeds": "the box of tulip seeds", "Cuckoo Clock": "the cuckoo clock"}
-# The toys the pages carry only from a closet.
+# The toys the pages carry from a closet or a saved room.
 CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Yellow Picture Frame": "the yellow picture frame", "Red Picture Frame": "the red picture frame",
                "Blue Picture Frame": "the blue picture frame", "Red Toy Car": "the red toy car",
@@ -48,6 +48,7 @@ CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Daisy Seeds": "the box of daisy seeds", "Rose Seeds": "the box of rose seeds",
                "Bubble Machine": "the bubble machine", "Block Bucket": "the block bucket",
                "Flowers": "the bowl of flowers"}
+TOY_LABELS = CARRIED | CLOSET_ONLY
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
                     "back, and the left or right arrow key to turn it.")
@@ -141,13 +142,13 @@ def either(names: list[str]) -> str:
 
 def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_layout: bool = False, hosted: bool = False,
                     saved_baby: Path | None = None, house: list | None = None, pose_view: str | None = None,
-                    songs: Path | None = None) -> None:
+                    songs: Path | None = None, toy_placements: Path | None = None, load_type: int = 0) -> None:
     """Write the room's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
     room joins it instead, showing the house's `pose_view`. With `songs`, the folder of the songs render_songs.mjs
     rendered, the Family Room's records play on its Record Player (record_player.py)."""
     # A saved baby is named and drawn as the Nursery does it, and every room's page keeps it under one name.
     baby_name = save = saved_appearance = None
-    load_type, portraits, worn = 0, (), [WHITE_DIAPER]
+    portraits, worn = (), [WHITE_DIAPER]
     if saved_baby is not None:
         save = saved_baby.read_bytes()
         baby_name, load_type = saved_baby_identity(save)
@@ -162,15 +163,28 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # A first-fill toy of CARRIED is carried as the Nursery's ball.
     # Host::InitFillToyz creates no toy whose module is missing (VA 0x5e3709). The carried toys keep the order
     # Host::FixZOrder gives them (VA 0x5e61fc), above the room's image.
-    layers = room_layers(game_dir, room, module, colors, width, height, larger)
-    order = [layer["name"] for layer in layers]
-    carried = sorted(((toy, point) for toy, point in first_fill_points(room, larger)
-                      if toy in CARRIED and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()),
-                     key=lambda toy: order.index(toy[0]))
+    placements = None
+    if toy_placements is None:
+        layers = room_layers(game_dir, room, module, colors, width, height, larger)
+        order = [layer["name"] for layer in layers]
+        carried = sorted(((toy, point) for toy, point in first_fill_points(room, larger)
+                          if toy in CARRIED and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()),
+                         key=lambda toy: order.index(toy[0]))
+    else:
+        # Host::load_contained_sprites replaces the first fill. Keep the room's still toys in the foreground
+        # image and let room_toys draw each saved copy of a movable toy separately.
+        spec = ROOMS[room]
+        still = {toy for toy, _ in (*spec.larger, *spec.smaller) if toy not in CARRIED}
+        placements = saved_toy_placements(toy_placements.read_bytes(), (*TOY_LABELS, *still), room)
+        carried = [(toy, saved_center(records[0].rect, toy)) for toy, records in placements.items()
+                   if toy in TOY_LABELS and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
+        saved = sorted((p.record, toy, p.rect) for toy, records in placements.items() if toy in still for p in records)
+        layers = room_layers(game_dir, room, module, colors, width, height, larger,
+                             saved=[(toy, saved_center(rect, toy), rect) for _, toy, rect in saved])
     # A toy that the room's closets give the hand and its first fill does not place comes as a hidden model of the
     # closet's copies (babyz/rooms.md#the-closets).
     held = closet_toys(game_dir, room, module)
-    models = [toy for toy in held if toy not in dict(carried)]
+    models = [toy for toy in held if placements is not None or toy not in dict(carried)]
     # The Medicine Bottle gives the hand copies of the hidden model of its Medicine Dropper, which the medicine cabinet
     # takes back (babyz/toys.md#the-medicine-dropper).
     droppers = (["Medicine Dropper"] if "Medicine Bottle" in {*dict(carried), *models}
@@ -189,7 +203,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     toy_layer = toy_data = toy_lines = ""
     if carried or models or garments:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
-                                                   models + seeds + blocks + droppers, garments)
+                                                   models + seeds + blocks + droppers, garments, placements=placements)
     # The records draw above the room's image and the needle above the record on the player, so with the songs the
     # player's needle leaves that image.
     record_layer = record_scripts = ""
@@ -289,14 +303,16 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     held_sounds = held_audio(game_dir, module, language, load_type, sound_list=f"SOUNDS_AREA_{backdrop_name}",
                              script_sounds=script_sounds(pose_view))
     # How this page prepared the room. The house page, whose rooms are the game's, leaves it out.
-    prepared = f"The {room} as its first visit leaves it, in the {'larger' if larger else 'smaller'} window layout. "
+    toys = "as its first visit leaves it" if placements is None else "with its saved toys"
+    prepared = f"The {room} {toys}, in the {'larger' if larger else 'smaller'} window layout. "
     instructions = "Press the baby near the neck and drag to carry it. Release to let go."
     if carried:
         # The hand takes the Floor Piano only by its top and the Drum only by its lower part, and a press on the
         # piano's keys plays them and one on the drum's top beats it (babyz/toys.md#the-floor-piano,
         # babyz/toys.md#the-drum). It takes a seed box only by its lower part
         # (babyz/toys.md#the-seed-boxes-and-their-seeds).
-        names = [CARRIED[toy] for toy, _ in carried if toy not in ("Floor Piano", "Drum", "Tulip Seeds")]
+        names = [TOY_LABELS[toy] for toy, _ in carried
+                 if toy not in ("Floor Piano", "Drum", "Medicine Bottle", "Block Bucket") and not toy.endswith(" Seeds")]
         if names:
             instructions += (f" Press {either(names)} and drag to carry it. Let go to drop it, or let go while you move "
                              "it to throw it.")
@@ -316,7 +332,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if any(int(limit) > 1 for limit in re.findall(r'data-limit="(-?\d+)"', closets)):
         instructions += CLOSET_INSTRUCTIONS
     if held and closets:
-        instructions += CLOSET_TOY_INSTRUCTIONS.format(either([{**CARRIED, **CLOSET_ONLY}[toy] for toy in held]))
+        instructions += CLOSET_TOY_INSTRUCTIONS.format(either([TOY_LABELS[toy] for toy in held]))
     if garments and closets:
         instructions += CLOTHES_INSTRUCTIONS
     if doors:
@@ -367,10 +383,12 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # A room with seeds names the ground they sprout on.
     ground = (f' data-seed-ground="{";".join(",".join(map(str, rect)) for rect in SEED_GROUND[room])}"'
               if seeds and room in SEED_GROUND else "")
-    # A room with a Cuckoo Clock names the walls it hangs on and the rectangles of the first fill's toys that the
+    # A room with a Cuckoo Clock names the walls it hangs on and the rectangles of the toys that the
     # room's image holds, which block it as the carried toys do.
     if clock and room in WALLS:
         placed = {toy for toy, _ in first_fill_points(room, larger)}
+        if placements is not None:
+            placed.update(placements)
         walls, blockers = (";".join(",".join(map(str, rect)) for rect in rows)
                            for rows in (WALLS[room], [layer["rect"] for layer in layers if layer["name"] in placed]))
         ground += f' data-wall="{walls}" data-wall-blockers="{blockers}"'
@@ -412,6 +430,7 @@ def main() -> None:
     parser.add_argument("--smaller-layout", action="store_true",
                         help="Place the first fill of a shell no wider than 1000 or no taller than 680 pixels")
     parser.add_argument("--saved-baby", type=Path, help="Open the room with the name, appearance and child script of a local .baby")
+    parser.add_argument("--toy-placements", type=Path, help="Use this room's Host AlpoInfo.lkv for its saved toys")
     parser.add_argument("--songs", type=Path,
                         help="Play the Family Room's records with the songs tools/babyz/render_songs.mjs rendered here")
     args = parser.parse_args()
@@ -421,7 +440,7 @@ def main() -> None:
         parser.error("Only the Family Room plays songs")
     try:
         write_room_page(args.game_dir, args.room, args.output, smaller_layout=args.smaller_layout, hosted=args.hosted,
-                        saved_baby=args.saved_baby, songs=args.songs)
+                        saved_baby=args.saved_baby, songs=args.songs, toy_placements=args.toy_placements)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
 

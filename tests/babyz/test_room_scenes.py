@@ -166,6 +166,23 @@ class RoomSceneTests(unittest.TestCase):
         # The first SloshSmall frame lies 15 below the tub's top-left, whatever its own bounds.
         self.assertEqual([at(490, 594), at(490, 608), at(490, 609), at(509, 617)], [30, 0, 32, 32])
 
+    def test_saved_still_toys_are_clipped_and_sorted_without_repeating_the_entry_furniture(self):
+        module(self.toys / "Tall Green Plant.toy", {"PLANT_X1": (("RestingA", (0, 0, 10, 20), 21),)})
+        module(self.toys / "Record Player.toy", {
+            "RECORD_PLAYER_X1": (("RestingA", (0, 0, 20, 10), 25),),
+            "RECORD_PLAYER_NEEDLE_X1": (("RestingA", (0, 0, 6, 4), 26),)})
+        room = self.room("Family Room", FAMILY_ROOM)
+        # The smaller layout has no plant. Restore both copies around its Record Player, a saved point and a
+        # full rectangle, and keep the player even when the room file is empty.
+        saved = [("Tall Green Plant", (1023, 760), (1023, 760, 1023, 760)),
+                 ("Tall Green Plant", (12, 110), (7, 100, 17, 120))]
+        layers = room_layers(self.root, "Family Room", room, COLORS, 1024, 768, False, saved=saved)
+        self.assertEqual(self.drawn(layers)[3:], [("Tall Green Plant", (7, 100, 17, 120)),
+                                                 ("Record Player", (435, 434, 455, 444)),
+                                                 ("Tall Green Plant", (1014, 748, 1024, 768))])
+        empty = room_layers(self.root, "Family Room", room, COLORS, 1024, 768, True, saved=[])
+        self.assertEqual(self.drawn(empty)[3:], [("Record Player", (619, 485, 639, 495))])
+
     def test_dolls_rest_through_the_shared_renderer_with_their_own_models(self):
         script = script_fixture([[START, 1, 2, END]])
         struct.pack_into("<I", script, 82, 4)
