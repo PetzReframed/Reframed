@@ -25,14 +25,18 @@ function ball(id, dataset, random, storage, materials = "dddd,d55d,dddd,dddd") {
     clearTimeout(fn) { timers.delete(fn); },
   };
   const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: materials}};
-  const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null, querySelectorAll: () => []};
+  const scene = Object.assign(new EventTarget(), {
+    dataset: {}, querySelectorAll: () => [],
+    querySelector: s => s === "[data-room-floors]" ? surface : s === '.movable-toy [data-toy-kind="toy-car"]' ? {} : null,
+  });
   const groups = Object.fromEntries(GROUPS.map(([group, count]) => [group, Array.from({length: count}, (_, index) => ({
     getAttribute: key => ({x: 0, y: 0, width: 36, height: 36})[key],
     setAttribute() {}, removeAttribute() { shown.push(group + " " + index); },
   }))]));
   const toy = {
     id, dataset, ownerDocument: {addEventListener(type, fn) { (heard[type] ??= []).push(fn); }}, closest: () => scene,
-    ownerSVGElement: {viewBox: {baseVal: {width: 256, height: 240}}, getScreenCTM: () => ({inverse() {}}),
+    ownerSVGElement: {viewBox: {baseVal: {width: 256, height: 240}}, getAttribute: () => null,
+                      getScreenCTM: () => ({inverse() {}}),
                       createSVGPoint: () => ({matrixTransform() { return this; }})},
     querySelectorAll: selector => groups[selector.split('"')[1]] ?? [],
     setPointerCapture() {}, dispatchEvent(event) { sounds.push(event.type); },
@@ -58,7 +62,14 @@ function ball(id, dataset, random, storage, materials = "dddd,d55d,dddd,dddd") {
   const tell = (type, detail = {}) => {
     for (const fn of heard[type] ?? []) fn({type, detail: {toy: id, ...detail}});
   };
-  return {toy, shown, sounds, advance, updates, tell, pagehide: () => hides.forEach(fn => fn())};
+  function bump(dx, dy) {
+    const hits = [];
+    scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: {}, rect: [0, 0, 256, 240], hits}}));
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].free, true);
+    hits[0].push(dx, dy);
+  }
+  return {toy, shown, sounds, advance, updates, tell, bump, pagehide: () => hides.forEach(fn => fn())};
 }
 
 // The draws give the ball bounce 92 and friction 33, so the roll keeps 67 percent of its speed in each update.
@@ -238,6 +249,45 @@ test("a ball in the hand ignores the baby's use", () => {
   shown.length = sounds.length = 0;
   tell("babyz-toy-used");
   assert.deepEqual([shown, sounds], [[], []]);
+});
+
+test("a car bump adds to a ball's remaining roll and clears its fractional travel", () => {
+  const {toy, advance, bump, sounds} = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS);
+  roll(toy, 20, 10);
+  advance();
+  advance();
+  assert.deepEqual(at(toy), [133, 170]);
+  // Two steps at 67% leave (8.978, 4.489) and remainders (0.4, 0.7). Adding (3, 2)
+  // gives a step of (11, 6). Keeping the old remainders would move one pixel farther on each axis.
+  sounds.length = 0;
+  bump(3, 2);
+  assert.deepEqual(sounds, ["babyz-star-ball-drop"]);
+  advance();
+  assert.deepEqual(at(toy), [144, 176]);
+});
+
+test("a car adds to a falling ball's velocity without restarting its descent", () => {
+  const {toy, advance, tell, bump} = heldBall();
+  tell("babyz-toy-baby-drop", {dx: 20, dy: 0});
+  advance();
+  assert.deepEqual(at(toy), [120, 28]);
+  bump(4, 0);
+  advance();
+  // Gravity has run twice and the second depth step projects the ball five pixels down.
+  assert.deepEqual(at(toy), [144, 43]);
+});
+
+test("a car can cancel a roll, while a baby's swat replaces the roll", () => {
+  const {toy, advance, bump, tell} = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS);
+  roll(toy, 12);
+  bump(-12, 0);
+  assert.equal(toy.dataset.moving, undefined);
+  advance();
+  assert.deepEqual(at(toy), [100, 154]);
+  roll(toy, 12);
+  tell("babyz-toy-swat", {dx: -8, dy: 0});
+  advance();
+  assert.deepEqual(at(toy), [92, 154]);
 });
 
 test("a swat right after the baby lets a ball go throws the ball with the swat's push", () => {

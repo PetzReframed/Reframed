@@ -226,7 +226,8 @@ VTABLES = {
                  0x238: "?GetAdjValue@AlpoSprite@@UBEHW4EAdj@@@Z", 0x23c: "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z",
                  0x28c: "?GetGrabbing@AlpoSprite@@UBEPAV1@XZ", 0x2b0: "?GetFalling@AlpoSprite@@UBE_NXZ",
                  0x2d4: "?UpdateFilmstripAndRect@AlpoSprite@@UAEXXZ", 0x334: "?GetRooted@AlpoSprite@@UAE_NXZ",
-                 0x354: "?SetUsed@AlpoSprite@@UAEXPAV1@@Z", 0x378: "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z",
+                 0x354: "?SetUsed@AlpoSprite@@UAEXPAV1@@Z", 0x370: "?SetVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@U2@@Z",
+                 0x378: "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z",
                  0x380: "?PlaySoundIndex@AlpoSprite@@UBE?AVDxSHandle@@H_NHHH@Z",
                  0x388: "?PlaySurfaceContactSound@AlpoSprite@@UAEXXZ",
                  0x39c: "?DoDefaultPhysics@AlpoSprite@@UAEX_N@Z", 0x3c8: "?InitToy@ToySprite@@UAEX_NPAVHost@@@Z"},
@@ -272,6 +273,19 @@ EXE_CODE = (
                "0fbfc085c07c186a006820447a008b4df4e86380e6ff508b4df4e87e82e6ff8b4dd88b91b44400008955f06828447a008b4df0"
                "e84180e6ff0fbfc085c07c186a006828447a008b4df0e82b80e6ff508b4df0e84682e6ff6aff6a018b4dd88b118b4dd8ff9284"
                "030000e96d010000"),
+    # BumpLove calls AddVelocity before SetUsed. The old heading and speed (+0x4468, +0x4460)
+    # give the first vector. Add the push's components with the same cos and sin and pass the
+    # sum to SetVelocity (+0x370), which writes the speed and heading and clears both remainders.
+    (0x643645, "8b45cc8b8868440000894dd08b906c4400008955d48b45cc8b8860440000894dd88b90644400008955dc"),
+    (0x64366f, "8b45d4508b4dd051e8881a070083c408dc4dd8dc45f0dd5df0"),
+    (0x643688, "8b55d4528b45d050e8631a070083c408dc4dd88d4df8dc018d55f8dd1a"),
+    (0x6436a5, "8b4518508b4d1451e8521a070083c408dc4d0cdc45f0dd5df0"),
+    (0x6436be, "8b5518528b451450e82d1a070083c408dc4d0c8d4df8dc018d55f8dd1a"),
+    (0x6436db, "83ec108bc48b4df089088b55f48950048b4df88948088b55fc89500c8d45e0508b4dcc8b118b4dccff9270030000"),
+    (0x6b5104, "ff25b4836c00"), (0x6b50f8, "ff25bc836c00"),
+    (0x6433b2, "8b4de8dd9960440000"),
+    (0x64340b, "d945f08b4de8dd99684400008b55e881c2704400008955ec8b45ecc70000000000c74004000000008b4decc7410800000000"
+               "c7410c00000000"),
     # Without UsedA, a toy in an Area plays foley type 1 only at a speed (field 0x4460) of 30.0 (0x6daa08) or more.
     (0x6431a0, "8b4dd8dd8160440000dc1d08aa6d00dfe0f6c401740d8b55fc81e2ff00000085d275126aff6a018b45d88b108b4dd8ff928403"
                "00008be55dc20400"),
@@ -328,6 +342,7 @@ EXE_EXPORTS = {"?RunUpdate@AlpoSprite@@UAEXXZ": 0x641094, "?UpdateFilmstripAndRe
                "?SetSize@Sprite_Case@@QAE?AW4ECaseSize@@W42@@Z": 0x68329f,
                "?SetUsed@AlpoSprite@@UAEXPAV1@@Z": 0x642f7b,
                "?AddVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@NN@Z": 0x643620,
+               "?SetVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@U2@@Z": 0x643379,
                "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z": 0x643791,
                "?GetWorldBoundary@Area@@UBEXAAU?$XTRect@HJ@@@Z": 0x68722e,
                "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z": 0x416420,
@@ -372,6 +387,8 @@ class InstalledToyCarTests(unittest.TestCase):
         for address, text in EXE_STRINGS.items():
             self.assertEqual(exe.get_data(address - base, len(text) + 1), text.encode("ascii") + b"\0", hex(address))
         self.assertEqual(struct.unpack("<d", exe.get_data(0x6daa08 - base, 8)), (30.0,))
+        imports = {item.address: item.name for entry in exe.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+        self.assertEqual((imports[0x6c83b4], imports[0x6c83bc]), (b"cos", b"sin"))
         exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
                    if symbol.name}
         self.assertEqual({name: exports.get(name) for name in EXE_EXPORTS}, EXE_EXPORTS)
