@@ -59,13 +59,17 @@ const adoptionForms = ["AB", "ABX", "AG", "AGX", "BB", "BBX", "BG", "BGX",
   "BRB", "BRBX", "BRG", "BRGX", "WB", "WBX", "WG", "WGX"];
 const adoptionAlphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ0123456789";
 
-export function savedBabyAppearance(bytes) {
+export function savedBabyCode(bytes) {
   readBabySaveParts(bytes);
   const slot = bytes.subarray(0x330, 0x430);
   const end = slot.indexOf(0);
   if (end < 0) return null;
   const code = String.fromCharCode(...slot.subarray(0, end)).trim();
-  return parseAdoptionCode(code)?.appearance ?? null;
+  return parseAdoptionCode(code);
+}
+
+export function savedBabyAppearance(bytes) {
+  return savedBabyCode(bytes)?.appearance ?? null;
 }
 
 export function parseAdoptionCode(code) {

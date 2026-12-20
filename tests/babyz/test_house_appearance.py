@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from server.petz.assets import PeFile
+from tests.babyz.baby_fixture import bitmap
 from tests.babyz.clothing_fixture import HAT, write_garment
 from tests.babyz.test_baby_drawing import COLORS, CU, HEAD, MASTER, write_baby
 from tests.babyz.test_face_layers import write_layer_frames
@@ -70,6 +71,76 @@ class HouseAppearanceTests(unittest.TestCase):
                      b"#2\n0, 42\n#1\n##\n#2\n0, 43\n#1\n##"):
             with self.subTest(rows=rows):
                 self.assertEqual(adoption_variants(CU + b"[Color Info Override]\n" + rows, 13, len(COLORS)), [])
+
+    def test_hairstyles_share_texture_slots_and_keep_their_line_and_paint_order(self):
+        # A lock and its untextured tip share a draw with their line and scalp paint.
+        # A different draw selects the bitmap. The other branch has no added hair.
+        lock = b"1, 3, -20, 4, 43, 244, 0, 0, 0, -1, 10, 8, 0, 0\n"
+        hair = b"#2.B\n" + lock + b"1, 5, -28, 3, 43, 244, 0, 0, 0, -1, 3, 8, 0,\n#1.A\n##\n"
+        strand = b"#2.B\n17, 18, -1, -1, 244, 244, 100, 90, 1, 0\n#1.A\n##\n"
+        data = CU.replace(b"[Linez]", hair + b"[Linez]").replace(
+            b"[Polygons]", strand + b"1, 10, 0, -1, 244, 244, 90, 90, 1, 0\n[Polygons]") + b"""[256 Eyelid Color]
+41
+[Paint Ballz]
+#1
+1, 8, 1, 0, 1, 22, -1, 0, -1, -1, -1, 0, 0
+##
+#2.B
+1, 45, 0, -1, 0, 12, -1, 0, -1, -1, 0, 0, 0
+#1.A
+##
+[Texture List]
+#2
+Dark.bmp 0
+#1
+Light.bmp 0
+##
+[Color Info Override]
+#2.W
+16, 51
+#1.X
+16, 41
+##
+"""
+        with TemporaryDirectory() as temp:
+            path = write_layer_frames(Path(temp))
+            module = PeFile(path)
+            parts = {(r.kind, r.name): module.get(r.kind, r.name) for r in module.resources}
+            parts["LNZ", "BABYMASTER"] = MASTER + HEAD
+            for name in APPEARANCES:
+                parts["LNZ", name] = data
+            # Unsupported layouts fall back to the prepared form, without affecting later forms.
+            parts["LNZ", APPEARANCES[1]] = data.replace(strand, strand.replace(b"#2.B", b"#2.C"))
+            parts["LNZ", APPEARANCES[2]] = data.replace(lock, lock * 17)
+            parts["LNZ", APPEARANCES[3]] = data.replace(b"Dark.bmp 0", b"Dark.bmp 1")
+            parts["BMP", "DARK"] = bitmap(2, 1, [bytes((12, 13))])
+            parts["BMP", "LIGHT"] = bitmap(2, 1, [bytes((18, 19))])
+            path.write_bytes(resource_pe(parts)[0])
+            module = PeFile(path)
+            pose, = frame_poses(module, [1])
+            stock = live_frames(module, COLORS, {1: pose})
+            house = house_appearances(module, COLORS, {"frames": [1], "poses": [pose]}, stock)
+
+        self.assertEqual(len(house["textures"]), 2)
+        for name in APPEARANCES[1:4]:
+            self.assertNotIn("details", house["forms"][name])
+        item = house["forms"][APPEARANCES[0]]
+        details = item["details"]
+        self.assertEqual(details, house["forms"][APPEARANCES[-1]]["details"])
+        self.assertEqual(details["start"], 17)
+        self.assertEqual(details["lineAt"] + details["lineCount"], len(item["form"]["lines"]) - 1)
+        self.assertEqual(details["textures"], [[1, [0, 1]]])
+        self.assertEqual(details["fills"], [["W", [16], [41, 51]]])
+        self.assertEqual(details["hair"][0], "B")
+        plain, lock = details["hair"][1]
+        self.assertEqual(plain, {"balls": [], "groups": [], "attached": {}, "head": [], "lines": []})
+        self.assertEqual(lock["head"], [17, 18])
+        self.assertEqual(lock["attached"], {"17": [1, 3, -20, 4], "18": [1, 5, -28, 3]})
+        self.assertEqual([ball["texture"] for ball in lock["balls"]], [0, None])
+        self.assertEqual(lock["lines"][0]["end"], 18)
+        self.assertEqual([draw for draw, _ in details["paints"]], [0, "B"])
+        self.assertEqual(details["paints"][1][1][0], [])
+        self.assertEqual(details["paints"][1][1][1][0]["texture"], 0)
 
     def test_projection_only_compiles_one_final_draw_for_one_base_ball(self):
         rows = b"#3\n0, 12, 0\n#2\n0, 12, 50\n#1\n0, 12, 100\n##"

@@ -1,4 +1,5 @@
 """Compare adoption with rebuilt stock data or an installation. Only the code reader check needs Babyz.exe."""
+from itertools import islice
 import json
 import os
 from pathlib import Path
@@ -7,7 +8,7 @@ import struct
 import subprocess
 import unittest
 
-from server.petz.assets import PeFile, numbers
+from server.petz.assets import PeFile, _lnz_random_values, numbers
 from server.petz.textures import indexed_bitmap
 from tools.babyz.adoption import (ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_catalog,
                                   adoption_outfit)
@@ -155,9 +156,22 @@ class RebuiltAdoptionTests(unittest.TestCase):
 
         self.assertEqual(house["projection"]["ball"], 63)
         self.assertEqual(len(house["projection"]["choices"]), 3)
-        # Only send one appearance to the browser selector. The projections are shared by all sixteen.
-        house["forms"] = {"AB": house["forms"]["AB"]}
-        del house["forms"]["AB"]["form"]["textures"]
+        details = {name: item["details"] for name, item in house["forms"].items()}
+        self.assertEqual({row["start"] for row in details.values()}, {138})
+        self.assertEqual(sum(len(row["hair"][1]) for row in details.values()), 63)
+        self.assertLessEqual(len(house["textures"]), 17)
+        self.assertLess(sum(len(bitmap["pixels"]) for bitmap in house["textures"]), 400_000)
+        # Include a non-default example of each letter draw, including a short lock with a
+        # cotton texture, a ponytail, a painted style and an afro. No player files are involved.
+        samples = []
+        for name, branch in (("BRB", 3), ("BGX", 4), ("WB", 4), ("AG", 2), ("BB", 5), ("AB", 6)):
+            letter, choices = details[name]["hair"]
+            offset = ord("Z") - ord(letter)
+            seed = next(s for s in range(2, 257) if
+                        next(islice(_lnz_random_values(s + 1), offset, None)) % len(choices) == branch - 1)
+            selected = adoption_appearance(module, AdoptionCode(name, seed, (), 50, False))
+            reference, _ = baby_form(module, colors, poses[:1], selected)
+            samples.append([name, seed, reference])
         source = {"frames": stock["frames"], "balls": stock["balls"], "palette": colors, "appearances": house}
         expected = {}
         for seed in (1, 2, 3):
@@ -170,8 +184,26 @@ class RebuiltAdoptionTests(unittest.TestCase):
         script = """
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
 import {houseAppearance} from "./web/babyz/live-models.mjs";
-const {source, expected} = JSON.parse(readFileSync(0));
+const {source, expected, samples} = JSON.parse(readFileSync(0));
+function details(form) {
+  // Compare the used bitmaps and palette mappings, independent of their pooled indices.
+  const textures = form.textures.map(value => createHash("sha256").update(JSON.stringify(value)).digest("hex"));
+  const material = ball => ({...ball, texture: ball.texture === null ? null : textures[ball.texture]});
+  const {head, attached, addedGroups, tears, lines} = form;
+  return {head, attached, addedGroups, tears, lines, balls: form.balls.slice(120).map(material),
+          paint: form.paintBalls.map(material)};
+}
+for (const [name, {form}] of Object.entries(source.appearances.forms)) {
+  const original = details(form);
+  const view = houseAppearance(source, name, undefined, 1);
+  assert.deepEqual(details(view), original, name + " seed 1");
+}
+for (const [name, seed, form] of samples) {
+  const view = houseAppearance(source, name, undefined, seed);
+  assert.deepEqual(details(view), details(form), name + " seed " + seed);
+}
 for (const seed of [1, 2, 3, 1]) {
   const view = houseAppearance(source, "AB", undefined, seed);
   for (const [number, {frame, positions}] of Object.entries(view.frames)) {
@@ -184,7 +216,8 @@ for (const seed of [1, 2, 3, 1]) {
 """
         node = os.environ.get("NODE") or shutil.which("node")
         self.assertTrue(node, "The rebuilt appearance comparison needs Node.js.")
-        subprocess.run([node, "--input-type=module", "-e", script], input=json.dumps({"source": source, "expected": expected}),
+        data = json.dumps({"source": source, "expected": expected, "samples": samples})
+        subprocess.run([node, "--input-type=module", "-e", script], input=data,
                        text=True, cwd=Path(__file__).resolve().parents[2], check=True, timeout=15)
 
     def test_the_house_material_draws_match_the_seeded_appearance_reader(self):

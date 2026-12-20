@@ -390,6 +390,7 @@ test("a saved baby joins the roster with native care, keeps its portraits and ca
   assert.equal(loaded.nodes["babyz-storage"].dataset.favoriteFood, "111");
   assert.equal(loaded.appearance.value, "BRB");
   assert.equal(loaded.nodes["baby-live"].dataset.appearance, "BRB");
+  assert.equal(loaded.nodes["baby-live"].dataset.seed, "9");
   assert.equal(loaded.nodes["baby-live"].savedMaterials.lid, 51);
   assert.equal(loaded.nodes["babyz-storage"].dataset.materials, undefined);
   assert.equal(loaded.nodes["baby-care"].dataset.lastMealTime, "456");
@@ -408,6 +409,7 @@ test("a saved baby joins the roster with native care, keeps its portraits and ca
   const restoredPage = open(restored);
   assert.equal(restoredPage.list.value, id);
   assert.equal(restoredPage.appearance.value, "AGX");
+  assert.equal(restoredPage.nodes["baby-live"].dataset.seed, undefined);
   assert.equal(restoredPage.nodes["baby-live"].savedMaterials, undefined);
   assert.equal(restoredPage.nodes["babyz-storage"].dataset.room, "Nursery");
   assert.equal(restoredPage.nodes["babyz-storage"].dataset.favoriteFood, "110");

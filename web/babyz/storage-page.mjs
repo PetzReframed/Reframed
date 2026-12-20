@@ -32,7 +32,7 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
   validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
-import {parseAdoptionCode, readBabySaveParts, renameBabySave, savedBabyAppearance} from "./save-copy.mjs";
+import {parseAdoptionCode, readBabySaveParts, renameBabySave, savedBabyCode} from "./save-copy.mjs";
 import {savedBabyLayout} from "./save-layout.mjs";
 import {adoptionClothes, importHouseBaby} from "./house-import.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
@@ -209,7 +209,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const naming = doc.getElementById("babyz-stock-form");
   const nameInput = doc.getElementById("babyz-stock-name");
   const appearanceInput = doc.getElementById("babyz-stock-appearance");
-  let appearance = "", savedMaterials;
+  let appearance = "", savedMaterials, importedSeed;
   let storage = null;
   try {
     storage = getStorage();
@@ -233,10 +233,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (imported) {
       adoptionName = active.name;
       appearance = active.appearance;
+      const code = savedBabyCode(active.save);
+      if (appearance === code?.appearance) importedSeed = code.seed;
       const layout = savedBabyLayout(active.save);
       if (layout) {
         const {materials, ...fields} = layout;
-        if (materials && appearance === savedBabyAppearance(active.save)) savedMaterials = materials;
+        if (appearance === code?.appearance) savedMaterials = materials;
         for (const [key, value] of Object.entries(fields)) section.dataset[key] = String(value);
       }
     }
@@ -593,7 +595,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   let clothes;
   if (live && kept && baby) {
     if (appearance) live.dataset.appearance = appearance;
-    if (baby?.seed) live.dataset.seed = String(baby.seed);
+    const seed = imported ? importedSeed : baby.seed;
+    if (seed) live.dataset.seed = String(seed);
     if (savedMaterials) live.savedMaterials = savedMaterials;
     try {
       clothes = JSON.parse(previous.get(babyzClothesKey(baby.id)));

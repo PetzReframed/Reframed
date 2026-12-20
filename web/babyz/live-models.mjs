@@ -238,6 +238,27 @@ function variationDraw(seed) {
   return index => typeof index === "string" ? letters(90 - index.charCodeAt(0)) : numbered(index);
 }
 
+// The hairstyle replaces only the suffix after the fixed attachments. Its paint and
+// texture choices share the same draws as the face, even when a branch is empty.
+function adoptionDetails(form, details, textures, draw) {
+  const choose = ([index, options]) => options[draw(index) % options.length];
+  const {start, lineAt, lineCount} = details, hair = choose(details.hair);
+  const material = item => item.texture == null ? item : {...item, texture: form.textures.length + item.texture};
+  const balls = form.balls.slice(0, start);
+  for (const [index, targets, colors] of details.fills) {
+    const fill = choose([index, colors]);
+    for (const ball of targets) balls[ball] = {...balls[ball], fill};
+  }
+  const attached = Object.fromEntries(Object.entries(form.attached).filter(([ball]) => Number(ball) < start));
+  const lines = form.lines.slice();
+  lines.splice(lineAt, lineCount, ...hair.lines);
+  return {...form, lines, balls: balls.concat(hair.balls.map(material)), attached: {...attached, ...hair.attached},
+    addedGroups: form.addedGroups.slice(0, start - form.baseBallCount).concat(hair.groups),
+    head: form.head && {...form.head, balls: form.head.balls.filter(ball => ball < start).concat(hair.head)},
+    paintBalls: details.paints.flatMap(choose).map(material),
+    textures: form.textures.concat(details.textures.map(slot => textures[choose(slot)]))};
+}
+
 // The house carries a single animation. The adoption forms share its frame angles and size changes,
 // with their own materials, attached balls and projected positions (tools/babyz/baby_model.py).
 export function houseAppearance(source, name, saved, seed) {
@@ -282,6 +303,7 @@ export function houseAppearance(source, name, saved, seed) {
     form = {...form, balls};
     if (headBall >= 0) lids = {...lids, skin: stock.palette[balls[headBall].fill]};
   }
+  if (choice.details && draw) form = adoptionDetails(form, choice.details, appearances.textures, draw);
   if (saved?.lid !== undefined) lids = {...lids, upper: stock.palette[saved.lid]};
   const frames = {};
   for (const [number, entry] of Object.entries(stock.frames)) {

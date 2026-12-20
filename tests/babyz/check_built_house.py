@@ -310,6 +310,7 @@ def check_import(page):
     assert imported != before
     expect(page.locator("#babyz-stock-name")).to_have_value(name)
     expect(live).to_have_attribute("data-appearance", "BRB")
+    expect(live).to_have_attribute("data-seed", source[0x330:0x430].split(b"-", 1)[0].decode("ascii"))
     assert live.evaluate("data => JSON.parse(data.dataset.clothes).worn") == [socks]
     eyes = page.locator("#baby-eyes")
     expect(eyes).to_have_attribute("data-skin", skin)

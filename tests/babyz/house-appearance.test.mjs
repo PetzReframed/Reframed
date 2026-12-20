@@ -62,6 +62,43 @@ test("code variations share numbered and letter draws without changing the sourc
   assert.deepEqual(source, before);
 });
 
+test("the same draw picks hair, paint, nose color and texture without stale attachments", () => {
+  const source = house(), choice = source.appearances.forms.AB;
+  const empty = {balls: [], attached: {}, groups: [], head: [], lines: []};
+  const hair = {balls: [{...ball(9, 71), texture: 0}], attached: {3: [1, 0, 7, 0]},
+    groups: [0], head: [3], lines: [[1, 3]]};
+  const paint = {ball: 1, texture: 0};
+  const {form} = choice;
+  form.balls.push(ball(2, 82), ball(6, 13), ball(7, 21));
+  Object.assign(form, {head: {balls: [1, 2, 3, 4]}, addedGroups: [1, 2, 3],
+    attached: {2: [1, 1, 0, 0], 3: [0, 0, 2, 2], 4: [1, 5, 8, 2]},
+    lines: [[0, 1], [1, 4], [0, 2]], textures: ["base"], tears: [1]});
+  source.appearances.textures = ["first", "second"];
+  choice.details = {start: 3, lineAt: 1, lineCount: 1, fills: [[0, [2], [40, 41, 42]]],
+    hair: [0, [empty, hair, empty]], paints: [[0, [[], [paint], []]]], textures: [[0, [0, 1, 0]]]};
+  const initial = structuredClone(source);
+  const view = seed => houseAppearance(source, "AB", undefined, seed);
+  const full = view(20);
+  assert.deepEqual(full.head.balls, [1, 2, 3]);
+  assert.deepEqual(full.attached, {2: form.attached[2], 3: hair.attached[3]});
+  assert.deepEqual(full.lines, [[0, 1], [1, 3], [0, 2]]);
+  assert.equal(full.balls[2].fill, 41);
+  assert.equal(full.balls[3].texture, 1);
+  assert.deepEqual(full.paintBalls, [{...paint, texture: 1}]);
+  assert.deepEqual(full.textures, ["base", "second"]);
+  const bare = view(3);
+  assert.deepEqual(bare.addedGroups, [1]);
+  assert.deepEqual(bare.head.balls, [1, 2]);
+  assert.deepEqual(bare.attached, {2: form.attached[2]});
+  assert.deepEqual(bare.lines, [[0, 1], [0, 2]]);
+  assert.deepEqual(bare.paintBalls, []);
+  assert.deepEqual(bare.tears, [1]);
+  assert.equal(bare.balls[2].fill, 40);
+  assert.equal(bare.balls.length, 3);
+  assert.deepEqual(view(20), full);
+  assert.deepEqual(source, initial);
+});
+
 test("a changed head projection updates face layers without moving the original baby", () => {
   const source = house();
   source.appearances.projection = {ball: 1, choices: [
