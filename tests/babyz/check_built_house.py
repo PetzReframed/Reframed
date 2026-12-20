@@ -201,6 +201,16 @@ def check_progress(page):
     assert stamp != first_stamp
     page.reload(timeout=60000)
     check_kept("Kitchen", new_name, stamp, selected)
+    # The entry page revalidates, but a hashed module must still be available without a network request.
+    cached = page.locator('script[type="module"][src]').first.evaluate("""async script => {
+      const response = await fetch(script.src, {cache: "only-if-cached", mode: "same-origin"});
+      const bytes = await response.arrayBuffer();
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const hash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
+      return [response.status, response.headers.get("cache-control"), script.src, hash];
+    }""")
+    status, policy, url, digest = cached
+    assert status == 200 and "immutable" in (policy or "") and f"/babyz/assets/{digest}." in url, cached
     fed = back_up(page)
     visit(page, "Family Room")
     page.evaluate("""value => {
@@ -804,7 +814,9 @@ def check_touch(browser, house):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.clock.install()
-    page.goto(house, timeout=60000)
+    page.goto(urljoin(house, "/games/"))
+    with page.expect_navigation(url=house, timeout=60000):
+        page.locator('a[data-game="babyz"]').tap()
     expect(page.locator("#house-room")).to_have_text("Playroom")
     name_baby(page, "touch")
     pose = page.locator("#room-entry-pose")

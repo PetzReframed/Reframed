@@ -53,7 +53,15 @@ mount because the server serves only the current house.
 
 In **Actions > Browser tests > Run workflow**, choose **Run only the rebuilt Babyz resource and browser checks** to test this game on its own. The workflow rebuilds the committed files, runs every resource comparison and plays through the house in Chromium. The browser uses the [same server](../../tests/babyz/check_browser_authored_nursery.py) as the small generated rooms. The [house check](../../tests/babyz/check_built_house.py) makes a new baby, two portraits and a wardrobe on each run. It needs no saved baby or room from an installation.
 
-The container workflow still runs the browser check against the production image.
+The container workflow runs the same checks against the production image. Chromium enters the
+house through the chooser by mouse and by touch. After a reload, it reads a module from the
+browser cache with networking disallowed for that request and checks its bytes against its filename.
+
+The [resource runner](../../tests/babyz/check_rebuilt.py) discovers the `Rebuilt*Tests` classes.
+It fails if a module cannot load, the suite is empty or a comparison skips. The tests generate
+their own babies, closet order and room state. Checks that read the original program's instructions
+remain separate. The build contains the script descriptors the game needs, so the resource tests
+can still play back the animation data.
 
 ## What the build reads
 
