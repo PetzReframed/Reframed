@@ -608,8 +608,8 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   }
   // Deleting a breed: the running game is asked whether one of the player's pets is of it, and the question says so.
   // True: the question (or the refusal) is made here; false: the window asks its plain question.
-  function askDelete(){
-   if(petsFolder(p.folder)){askDeletePet();return true;}
+  function askDelete(entries){
+   if(petsFolder(p.folder)){askDeletePet(entries??[chosen()]);return true;}
    const entry=chosen();if(!entry?.key||p.busy)return false;
    const owner=game();
    if(prepared(p.folder)&&offered(p.folder)&&entry.status==='own'&&typeof owner?.switch==='function'){p.renaming=null;void Promise.resolve().then(()=>owner.switch({ask:true,untick:{folder:p.folder,name:entry.name}})).then(made=>made?.code==='breed-pet',()=>false).then(pets=>{if(alive()&&!p.busy&&chosen()?.id===entry.id)ask({kind:'delete',entry,pets});});return true;}
@@ -617,11 +617,17 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   }
   // Deleting a pet: what the game would refuse is said at once (the game asks again when it removes the pet); otherwise
   // the question, with the warning Cheat Options' Delete pet... gave.
-  function askDeletePet(){
-   const entry=chosen();if(!entry||p.busy)return;p.renaming=null;
-   const why=entry.status==='runaway'||!petDeletion()?'pet-delete-not-allowed':!entry.key?'pet-waiting':entry.pet?.id===null?'pet-not-loaded':entry.pet?.leave===false?'pet-mother':null;
-   if(why){p.question=null;render();refuse(new LocalFileError(why));return;}
-   ask({kind:'delete',entry,pets:false});
+  function askDeletePet(entries){
+   if(!entries[0]||p.busy)return;p.renaming=null;
+   for(const entry of entries){
+    const why=entry.status==='runaway'||!petDeletion()?'pet-delete-not-allowed':!entry.key?'pet-waiting':entry.pet?.id===null?'pet-not-loaded':entry.pet?.leave===false?'pet-mother':null;
+    if(why){
+     p.question=null;render();refuse(new LocalFileError(why));
+     if(entries.length>1)status.textContent=t('localFiles.result.notDeleted',{name:entry.file,reason:status.textContent});
+     return;
+    }
+   }
+   ask(entries.length===1?{kind:'delete',entry:entries[0]}:{kind:'delete',entries});
   }
   const petRequest=entry=>entry.status==='returned'?{file:entry.file,returned:true}:entry.status==='runaway'?{file:entry.file,runaway:true}:{file:entry.file};
   // Archive the original file before asking its own store to remove it. The
@@ -629,6 +635,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   async function remove(q){
    const folder=p.folder,{entry}=q;
    if(folder===VOICE)return removeFile(q);
+   if(petsFolder(folder)&&!petDeletion())throw new LocalFileError('pet-delete-not-allowed');
    const name=entry.file??entry.name,subfolder=tree.category(folder).folder(entry.editor?.id??name);
    let data,source;
    if(folder===EDITOR)data=await editor.read(entry.editor);
@@ -695,7 +702,15 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
     await editor.remove(q.entry.editor);p.chosen=null;return t('localFiles.done.deleted',{name:q.entry.name});
    }
    if(p.folder===VOICE){const freed=await voiceEngine.remove();p.chosen=null;return t('localFiles.done.deletedVoice',{size:size(freed?.bytes??q.entry.size)});}
-   if(petsFolder(p.folder)){const owner=game();if(typeof owner?.pets!=='function')throw new LocalFileError('game-unavailable');const made=await owner.pets('remove',petRequest(q.entry));if(made?.ok!==true)throw new LocalFileError(typeof made?.code==='string'?made.code:'other');await carry(p.folder,q.entry.file);p.chosen=null;return t(q.entry.status==='returned'?'localFiles.done.deleted':'localFiles.done.deletedPet',{name:made.name??q.entry.name});}
+   if(petsFolder(p.folder)){
+    const owner=game();if(typeof owner?.pets!=='function')throw new LocalFileError('game-unavailable');
+    const {entry}=q,request=petRequest(entry);
+    if(entry.pet){request.id=entry.pet.id;request.hexPetKey=entry.pet.hexPetKey;}
+    const made=await owner.pets('remove',request);
+    if(made?.ok!==true)throw new LocalFileError(typeof made?.code==='string'?made.code:'other');
+    await carry(p.folder,entry.file);p.chosen=null;
+    return t(entry.status==='returned'?'localFiles.done.deleted':'localFiles.done.deletedPet',{name:made.name??entry.name});
+   }
    if(external(p.folder)){await scene('remove',{name:q.entry.name});await carry(p.folder,q.entry.name);p.chosen=null;return t('localFiles.done.deletedScene',{name:q.entry.name});}
    // A new ID has no stock file to fall back to. Keep it until the
    // player puts away the toy or removes the garment from the pet.
@@ -863,7 +878,11 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    if(!entry.key){message(t(entry.status==='mod'?'localFiles.readonlyMod':entry.status==='worn'?'localFiles.readonlyWorn':entry.status==='host'?'localFiles.readonlyHost':external(p.folder)?'localFiles.readonlyScene':'localFiles.readonly'));return true;}
    return false;
   }
-  const deleteQuestion=q=>q.permanent?t('localFiles.confirm.deleteDamaged',{name:q.entry.name}):p.folder===EDITOR?t('localFiles.confirm.deleteDraft',{name:q.entry.name}):p.folder===VOICE?t(voiceEngine.on()?'localFiles.confirm.deleteVoiceOn':'localFiles.confirm.deleteVoice',{size:size(q.entry.size)}):t(q.entry.status==='returned'?'localFiles.confirm.deleteReturned':petsFolder(p.folder)?'localFiles.confirm.deletePet':q.pets?'localFiles.confirm.deleteBreedPets':external(p.folder)?'localFiles.confirm.deleteScene':q.entry.status==='replaced'?'localFiles.confirm.deleteReplaced':'localFiles.confirm.recycle',{name:q.entry.name});
+  function deleteQuestion(q){
+   if(q.entries)return t(p.folder==='returned'?'localFiles.confirm.deleteReturnedSelection':'localFiles.confirm.deletePetSelection',
+    {count:q.entries.length,names:i18n.list(q.entries.map(entry=>entry.file))});
+   return q.permanent?t('localFiles.confirm.deleteDamaged',{name:q.entry.name}):p.folder===EDITOR?t('localFiles.confirm.deleteDraft',{name:q.entry.name}):p.folder===VOICE?t(voiceEngine.on()?'localFiles.confirm.deleteVoiceOn':'localFiles.confirm.deleteVoice',{size:size(q.entry.size)}):t(q.entry.status==='returned'?'localFiles.confirm.deleteReturned':petsFolder(p.folder)?'localFiles.confirm.deletePet':q.pets?'localFiles.confirm.deleteBreedPets':external(p.folder)?'localFiles.confirm.deleteScene':q.entry.status==='replaced'?'localFiles.confirm.deleteReplaced':'localFiles.confirm.recycle',{name:q.entry.name});
+  }
   function usage(){
    if(p.folder===EDITOR&&editorFailed)return t('localFiles.editor.failedList');
    if(p.folder===EDITOR&&!editor.allowed())return t('localFiles.editor.start');
@@ -882,6 +901,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    rowName:entry=>entry.collection?entry.label:entry.file??entry.name,
    statusColumn:folder=>folder===RECYCLE?'localFiles.column.expires':folder===EDITOR?'localFiles.column.editorStatus':petsFolder(folder)?'localFiles.column.where':'localFiles.column.status', //a pet's place, not whose it is
    decorate:(row,entry)=>{if(entry.breed)row.dataset.breed=entry.breed.failed?'failed:'+entry.breed.failed.code:'mounted';},
+   deletesMultiple:folder=>folder==='petz'||folder==='returned',
    downloads:folder=>folder!==EDITOR&&folder!==VOICE,renames:folder=>folder!==EDITOR&&!petsFolder(folder)&&folder!==VOICE&&!localFileFolder(folder)?.item,deletes:folder=>!petsFolder(folder)||folder!=='runaway'&&petDeletion()};
  };
  // A store that cannot be opened is said by the window; the storage summary adds its sentence. So is a write the browser

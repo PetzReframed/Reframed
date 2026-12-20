@@ -136,8 +136,8 @@ to clear the selection. Escape clears a multiple selection.
 
 Right-click a selected row for group actions. Drag the selection or use Move To
 to move personal files and folders together. Space switches eligible items off
-together if any are on, or on if all are off. Rename, Download and Delete
-work on one item at a time.
+together if any are on, or on if all are off. Rename and Download work on one
+item at a time. Delete also accepts multiple files in **Petz** and **Returned**.
 
 Folders are an index in each game's settings. Moving a file between subfolders
 does not change its game path, switch it off or allow two files with the same
@@ -403,8 +403,15 @@ The item keeps the built-in behavior. Compatible changes to sprites, textures,
 colors and model data are read from the file. Petz 4 shelf pictures keep
 their transparency. Simple toy models can replace painted markings with
 extra balls and connecting lines while keeping their original skeleton.
-Incompatible original host costumes
-can use the built-in definition. Select the file to see a compatibility notice.
+Incompatible original host costumes can use the built-in definition.
+Select the file to see a compatibility notice.
+
+A garment with its own ID can replace one Add Clothing model with another.
+It can use a different clothing slot, one shared anchor or separate dog
+and cat anchors, and its own connected geometry. This import path accepts
+up to 16 textures, 64 balls including the anchor and 128 lines. It uses
+three size values and no remap table. Stock replacements still keep the
+original slot and attachments.
 
 **Pigz and Bunnyz.** Add a pig or bunny breed as `.pig` or `.bunny`. A breed made
 from the original Pig.dog or Bunny.cat can also use its original extension.
@@ -502,6 +509,18 @@ Both folders allow downloads. Only **Returned** allows deletion.
 Confirm **Delete** to move the returned copy to the Recycle Bin.
 A pet in **Petz** with the same name stays in the game. Future backups
 omit the deleted copy. Existing backup archives keep their contents.
+
+*Deleting several pets.* Select pet rows with Ctrl or Command, or use Shift
+for a range. Choose **Delete** on the toolbar or the right-click menu, or
+press the Delete key. Check the count and filenames before confirming.
+Even with Select All, only selected files in the current folder are included.
+Folders and their contents stay in place.
+
+If a selected pet cannot leave, File Manager names the pet before asking for
+confirmation. After confirmation each file goes through the Recycle Bin
+separately. If the game refuses a deletion, the results list gives the reason
+and processing continues. Closing File Manager stops the remaining deletions
+after the current file.
 
 *Download and Delete.* **Download** (or Enter) gives the pet's saved file, as the
 game last saved it. **Delete** (or the Delete key) asks for confirmation and
@@ -988,6 +1007,8 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 - [Desktop File Manager could reject custom textures](bugs/port/desktop-texture-folder.md)
 - [Loose toys and clothes could stop the game during a palette swap](bugs/port/item-palette-drawing.md)
 - [Disabled pets remained in the running game](bugs/port/file-manager-live-switches.md)
+- [File Manager refused custom clothing with a different shape](bugs/port/custom-clothing-geometry.md)
+- [Delete was unavailable for multiple selected Petz](bugs/port/file-manager-pet-selection.md)
 - [Returned Petz was missing from File Manager](bugs/port/returned-pet-files.md)
 - [A pet could stay silent after choosing a voice](bugs/port/muted-pet-voice.md)
 - [Sound folder errors hid the failing file](bugs/port/sound-folder-errors.md)
