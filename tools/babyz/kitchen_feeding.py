@@ -142,10 +142,16 @@ def portion_views(game_dir: Path, colors: list[str], width: int, height: int, fo
         left, top, right, bottom = blob["rect"]
         models.append(f'<template data-food-portion="{kind}">'
                       f'<svg class="movable-toy" viewBox="0 0 {width} {height}">'
-                      f'<g data-toy-kind="food-blob" data-edible="100" transform="translate(0 0)" '
+                      f'<g data-toy-kind="food-blob" data-edible="100" data-food-color="{color}" transform="translate(0 0)" '
                       f'data-draw-rect="{left - x},{top - y},{right - x},{bottom - y}">'
                       f'{blob["shapes"]}</g></svg></template>')
-    return "".join(models)
+    if not models:
+        return ""
+    # RunUpdate changes both scales of the same model after it lands. Each serving keeps its own palette index.
+    module = PeFile(game_dir / "Resource/BabyzRez.dll")
+    report = toy_materials(module, colors, "FOODBLOB", "Food Blob", 0)
+    model = json.dumps(toy_model(module, colors, "Food Blob", report), separators=(",", ":")).replace("<", "\\u003c")
+    return f'<script type="application/json" id="food-blob-live">{model}</script>' + "".join(models)
 
 
 def scene_attribute(chair: tuple[int, int, int, int] | None, pose_view: str) -> str:

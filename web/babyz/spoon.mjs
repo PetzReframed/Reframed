@@ -63,7 +63,29 @@ export function spoonFrame(model, {yaw, rotationYZ, roll = model.roll, distance}
           data: {holdBall: point(2), mouthBall: point(4), dipBall: point(18), drawRect: bounds.join(",")}};
 }
 
+// A Food Blob keeps its draw point as the balls move apart and shrink. Recompute its rectangle
+// for ball 18 of the Spoon, which can scoop it up while the splat is still visible.
+function splat(model, {portion, step, width, height}) {
+  // UpdateFudgers adds 27 to the default point scale and 26 to the ball scale (0x4e5d20–0x4e5e6e).
+  const scales = {points: model.scales.points + 150 * step, balls: model.scales.balls - 9 * step};
+  const fill = Number(portion.dataset.foodColor);
+  const picture = drawBallModel({...model, scales, balls: model.balls.map(ball => ({...ball, fill}))});
+  const shown = portion.dataset.drawRect.split(",").map(Number);
+  const at = /^translate\((\S+) (\S+)\)$/.exec(portion.getAttribute("transform")).slice(1).map(Number);
+  const {shift: [dx, dy], rect} = turnedPlace(shown, picture.bounds, true, at);
+  // PopScriptOnHoldPoint keeps the middle on both axes. Clip the new rectangle inside the room.
+  const {place: [x, y]} = turnedPlace(rect, rect, false, at, [width, height]);
+  portion.innerHTML = pictureMarkup(picture, {dx, dy});
+  portion.dataset.drawRect = rect.join(",");
+  portion.setAttribute("transform", `translate(${x} ${y})`);
+}
+
 export function bindSpoon(doc, clock = globalThis) {
+  const food = doc.getElementById("food-blob-live");
+  if (food) {
+    const model = JSON.parse(food.textContent);
+    doc.addEventListener("babyz-food-frame", ({detail}) => splat(model, detail));
+  }
   const first = doc.getElementById("spoon");
   if (!first) return;
   const svg = first.ownerSVGElement;

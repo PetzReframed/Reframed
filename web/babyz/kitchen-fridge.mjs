@@ -512,21 +512,26 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       toy.setAttribute("transform", `translate(${x} ${y})`);
     }
     toy.dataset.looseServing = "";
-    let timer;
+    let timer, step = 0;
+    function settle() {
+      // RunUpdate sounds the stationary blob and sets five updates left (0x62670a–0x6267b5).
+      // PopScriptOnHoldPoint precedes the two SetFudgerNow calls, so each new scale shows on
+      // the next update. The fifth frame draws before the sprite is deleted (0x5f331b, 0x5f34bb).
+      if (step === 0) doc.dispatchEvent(new Event("babyz-food-splat"));
+      else if (step === 6) {
+        toy.ownerSVGElement.remove();
+        return;
+      } else if (step >= 2) {
+        doc.dispatchEvent(new CustomEvent("babyz-food-frame", {detail: {portion: toy, step, width, height}}));
+      }
+      step++;
+      timer = clock.setTimeout(settle, 30);
+    }
     const motion = {
       toy, scene, width, height, dx: detail.dx ?? 0, dy: detail.dy ?? 0, elasticity: 0,
       bounds: () => ({left, top, right, bottom}),
       contact() {},
-      rest() {
-        // RunUpdate (0x6264f6) sounds a stationary blob once and removes it after five updates.
-        doc.dispatchEvent(new Event("babyz-food-splat"));
-        let ticks = 5;
-        function settle() {
-          if (--ticks === 0) toy.ownerSVGElement.remove();
-          else timer = clock.setTimeout(settle, 30);
-        }
-        timer = clock.setTimeout(settle, 30);
-      },
+      rest() { timer = clock.setTimeout(settle, 30); },
     };
     toy.addEventListener("babyz-food-lift", () => {
       motion.stop?.();
@@ -535,6 +540,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       toy.ownerSVGElement.remove();
     }, {once: true});
     doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: motion}));
+    // A portion already on the floor may have no movement and no scheduled rest callback.
+    if (!motion.stop && timer === undefined) motion.rest();
   }
   function bindFood(toy) {
     const stored = fridge.querySelector(`[data-food="${toy.id}"]`);

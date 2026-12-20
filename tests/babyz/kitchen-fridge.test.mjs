@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindToyMotion} from "../../web/babyz/intercom.mjs";
+import {bindSpoon} from "../../web/babyz/spoon.mjs";
 import {bindCompressor, bindKitchenFridge, gentle, inside} from "../../web/babyz/kitchen-fridge.mjs";
 
 test("rectangles take their left and top edges, and a release is gentle below 30", () => {
@@ -141,10 +142,10 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
   };
 }
 
-function portionTemplate(scene, foodPortion) {
+function portionTemplate(scene, foodPortion, color = 184) {
   const model = new FakeNode("template", {dataset: {foodPortion}});
   model.content = {firstElementChild: {cloneNode() {
-    const portion = new FakeNode("g", {dataset: {toyKind: "food-blob", drawRect: "-6,-7,6,7"},
+    const portion = new FakeNode("g", {dataset: {toyKind: "food-blob", foodColor: String(color), drawRect: "-6,-7,6,7"},
       attributes: {transform: "translate(150 100)"}});
     const view = new FakeNode("svg", {children: [portion]});
     view.remove = () => scene.children.splice(scene.children.indexOf(view), 1);
@@ -213,6 +214,54 @@ test("a jar gives its flavor to a serving that can be eaten or thrown without mo
   assert.equal(sounds, 1);
   assert.equal(doc.getElementById(last.id), null);
   assert.equal(events.filter(([type]) => type === "food-drop").length, 2);
+});
+
+test("a portion dropped without motion spreads its balls and shrinks them before it disappears", () => {
+  const {doc, scene, tick, timers} = kitchen();
+  const live = new FakeNode("script", {id: "food-blob-live"});
+  // Two balls 32 units apart, with the Food Blob's default scales and an authored palette.
+  const frame = [-16, 16].map(x => [x, 0, 0, 0, 0, 0]);
+  live.textContent = JSON.stringify({
+    frame, roll: 0, tilt: 0, scales: {points: 55, balls: 80},
+    balls: frame.map(() => ({diameter: 40, shown: true, fill: 80, outline: -1, outlineColor: -1, fuzz: 0, texture: null})),
+    palette: Array.from({length: 256}, (_, i) => "#" + i.toString(16).padStart(2, "0").repeat(3)),
+    lines: [], paintBalls: [], textures: [], drawLinesBeforeBalls: true,
+  });
+  scene.append(live);
+  bindSpoon(doc);
+  scene.append(portionTemplate(scene, "treat"));
+  scene.append(portionTemplate(scene, "banana-food-jar", 100));
+  const sounds = [];
+  for (const type of ["grab", "splat"]) doc.addEventListener("babyz-food-" + type, () => sounds.push(type));
+  function drop(food, x) {
+    doc.dispatchEvent(new CustomEvent("babyz-food-fling", {detail: {food, point: [x, 200]}}));
+    return scene.querySelector("[data-loose-serving]");
+  }
+  const serving = drop("cookie", 145);
+  assert.deepEqual(sounds, []);
+  tick();
+  assert.deepEqual(sounds, ["splat"]);
+  tick();
+  assert.equal(serving.dataset.drawRect, "-6,-7,6,7");
+  // Fudgers set after a pop take effect at the next pop. All four sizes keep the middle of the rectangle.
+  for (const rect of ["-31,-9,32,9", "-40,-9,41,9", "-48,-8,49,8", "-57,-7,58,7"]) {
+    tick();
+    assert.equal(serving.dataset.drawRect, rect);
+    assert.equal(serving.getAttribute("transform"), "translate(145 200)");
+    assert.match(serving.innerHTML, /#b8b8b8/);
+  }
+  tick();
+  assert.equal(doc.getElementById(serving.id), null);
+  assert.equal(timers.length, 0);
+  // At the left edge, the spreading drawing stays in the room. A scoop cancels the remaining frames.
+  const other = drop("banana-food-jar", 8);
+  for (let i = 0; i < 3; i++) tick();
+  assert.match(other.innerHTML, /#646464/);
+  assert.equal(other.getAttribute("transform"), "translate(31 200)");
+  other.dispatchEvent(new Event("babyz-food-lift"));
+  assert.equal(doc.getElementById(other.id), null);
+  assert.deepEqual(sounds, ["splat", "splat", "grab"]);
+  assert.equal(timers.length, 0);
 });
 
 test("picking up a loose portion stops its flight or the five-update wait after landing", () => {

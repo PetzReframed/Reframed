@@ -3,17 +3,22 @@
 The scripts, drawings and toy modules work with both sources. The original program comparisons
 need Babyz.exe and Capstone. The saved Kitchen comparison reads the original room records.
 """
+import json
 import os
 from pathlib import Path
 import struct
 import unittest
+import xml.etree.ElementTree as ET
 
 from server.petz.assets import PeFile, lnz_sections
 from server.petz.scp import ScpFile, command_table
+from server.petz.textures import indexed_bitmap
 from tools.babyz.care_fields import POD_FIELDS
 from tools.babyz.entry_animation import (CHAIR_HANDOFF_GROUPS, CHAIR_IDLE_GROUPS, REFUSAL_GROUPS, chair_frames,
                                          chair_tray_groups, eat_held_groups, food_reaction_groups, layered_poses,
                                          metascripts, table_groups, transition_action, vocal_actions)
+from tools.babyz.kitchen_feeding import portion_views
+from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_inventory import sound_paths
 from tools.babyz.nursery_preview import toy_filmstrip
 from tools.babyz.pose_preview import TRAY_BALL, added_ball
@@ -194,6 +199,47 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5a0adf, "push", "0x50"), (0x5a0b3f, "mov", "dword ptr [eax + 0x7618], 0xf")])
         for address in (0x7959d0, 0x7959f0):
             self.assertEqual(self.literal(address), "\\Resource\\Toyz\\Food Blob.toy")
+
+    def test_a_stopped_food_blob_spreads_its_balls_before_deletion(self):
+        # Sprite_FoodBlob::RunUpdate pops first, then checks the draw point against both copies
+        # of its last position. A match starts the five-update countdown and plays foley 5.
+        table = 0x6d3fd4
+        self.assertEqual([self.slot(table, at) for at in (0x40, 0x78, 0x7c, 0x198, 0x384)],
+                         [0x42c6e0, 0x42cb70, 0x642af6, 0x4e5b6b, 0x643791])
+        self.same([(0x6265d4, "call", "0x4d5ed1"), (0x6265dc, "cmp", "dword ptr [eax + 0xa20], 0"),
+                   (0x62670a, "call", "dword ptr [edx + 0x40]"), (0x626716, "cmp", "edx, dword ptr [eax]"),
+                   (0x626740, "cmp", "edx, dword ptr [eax + 4]"), (0x626767, "cmp", "edx, dword ptr [eax]"),
+                   (0x62678d, "cmp", "edx, dword ptr [eax + 4]"), (0x626795, "mov", "dword ptr [eax + 0xa20], 5"),
+                   (0x6267a1, "push", "5"), (0x6267b5, "call", "dword ptr [eax + 0x384]"),
+                   (0x6267ff, "mov", "dword ptr [eax + 0xa24], ecx"), (0x62681d, "mov", "dword ptr [ecx + 0xa2c], edx")])
+        # Decrement, delete at zero, otherwise give fudgers 27 and 26 offsets of 150 and -9
+        # times six minus the remaining count. Oberon draws before collecting deleted sprites.
+        self.same([(0x626613, "sub", "edx, 1"), (0x626619, "mov", "dword ptr [eax + 0xa20], edx"),
+                   (0x626629, "jg", "0x626647"), (0x62663f, "call", "dword ptr [eax + 0x7c]"),
+                   (0x62664a, "mov", "edx, 6"), (0x62664f, "sub", "edx, dword ptr [ecx + 0xa20]"),
+                   (0x626655, "imul", "edx, edx, 0x96"), (0x62665c, "mov", "eax, 0x1b"), (0x626671, "call", "0x4ae3f7"),
+                   (0x626679, "mov", "eax, 6"), (0x62667e, "sub", "eax, dword ptr [edx + 0xa20]"),
+                   (0x626684, "imul", "eax, eax, 9"), (0x626689, "sub", "ecx, eax"),
+                   (0x62668c, "mov", "edx, 0x1a"), (0x6266a1, "call", "0x4ae3f7"),
+                   (0x5f331b, "call", "0x4f599e"), (0x5f34bb, "call", "0x5f3d88")])
+        # PopScriptOnHoldPoint calls UpdateFudgers before MoveFrameRect, using both default scales.
+        self.same([(0x4d5f07, "call", "0x4dd395"), (0x4dd400, "call", "dword ptr [edx + 0x198]"),
+                   (0x4dd42c, "call", "0x485102"), (0x4e5d20, "mov", "ecx, 0x1a"),
+                   (0x4e5d94, "mov", "ecx, dword ptr [eax + 0x22fd8]"), (0x4e5da6, "mov", "dword ptr [edx + 0x38b8], ecx"),
+                   (0x4e5de8, "mov", "ecx, 0x1b"), (0x4e5e5c, "mov", "ecx, dword ptr [eax + 0x22fd4]"),
+                   (0x4e5e6e, "mov", "dword ptr [edx + 0x3890], ecx")])
+
+    def test_the_spoon_and_food_blob_copy_texture_entries_and_paint_with_the_palette_color(self):
+        # Both SetFood methods copy 0x108-byte entries, then use SetBallColor. The Food Blob's
+        # filmstrip and the stain use RemapColor with the ten colors starting at 135.
+        self.same([(0x63e283, "add", "ecx, 0x3d98"), (0x63e33c, "imul", "edx, edx, 0x108"),
+                   (0x63e3a7, "mov", "dword ptr [eax + 0x3da4], ecx"), (0x63e3c7, "mov", "dword ptr [ebp - 4], 0x13"),
+                   (0x63e3d9, "cmp", "dword ptr [ebp - 4], 0x16"), (0x63e3fc, "call", "0x48916f"),
+                   (0x627c08, "add", "ecx, 0x3d98"), (0x627cdd, "imul", "edx, edx, 0x108"),
+                   (0x627d3e, "mov", "dword ptr [edx + 0x3da4], eax"), (0x627d44, "mov", "dword ptr [ebp - 4], 0"),
+                   (0x627d56, "cmp", "dword ptr [ebp - 4], 0xa"), (0x627d79, "call", "0x48916f"),
+                   (0x627d80, "push", "0xa"), (0x627d8c, "push", "0x87"), (0x627d9a, "call", "0x4ad6d1"),
+                   (0x628abb, "push", "0xa"), (0x628aca, "push", "0x87"), (0x628adb, "call", "0x4ad6d1")])
 
     def test_bottle_feeding_alternates_two_actions_until_the_baby_is_full(self):
         # The suckle goal answers event 20 at priority 99; its plan refuses an unneeded medicine, walks, then suckles.
@@ -1307,6 +1353,18 @@ class RebuiltFeedingTests(unittest.TestCase):
         table = command_table(script_source(cls.game))
         cls.master = ScpFile(cls.library.get("SCP", "BABY"), table)
         cls.children = {name: ScpFile(cls.library.get("SCP", name), table) for name in ("CU", "CR", "SH")}
+
+    def test_the_portions_share_one_food_blob_model_with_their_own_colors(self):
+        _, _, _, colors = indexed_bitmap(PeFile(self.game / KITCHEN_MODULE).get("BMP", "KITCHEN"))
+        html = portion_views(self.game, colors, 400, 300, {"banana-food-jar": 160})
+        page = ET.fromstring(f"<g>{html}</g>")
+        model = json.loads(page.find("script[@id='food-blob-live']").text)
+        self.assertEqual(model["scales"], {"points": 55, "balls": 80})
+        self.assertEqual([i for i, ball in enumerate(model["balls"]) if ball["shown"]], [0, 5, 6, 7, 8, 9, 10])
+        self.assertEqual([ball["diameter"] for ball in model["balls"][5:]], [40] * 6)
+        self.assertEqual([ball["texture"] for ball in model["balls"]], [None] * 11)
+        self.assertEqual({item.get("data-food-portion"): item.find("svg/g").get("data-food-color")
+                          for item in page.findall("template")}, {"banana-food-jar": "160", "treat": "184"})
 
     def test_the_chair_refusal_scripts_choose_the_face_gestures(self):
         master = self.master
