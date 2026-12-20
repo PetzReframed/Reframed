@@ -4,6 +4,7 @@ import {editorConnection} from '../src/editor-connection.js';
 import {createWorkspace} from '../src/editor-workspace.js';
 import {editorInstaller} from '../src/editor-install.js';
 import {createTrial,trialConfiguration} from '../src/editor-trial.js';
+import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 
@@ -42,6 +43,24 @@ test('the client can test and request installation without writing a file',async
  assert.equal(layers.size,0);
  assert.deepEqual(await call('list_drafts'),[]);
  await assert.rejects(call('request_install',{assetId}),/existing/);
+});
+
+test('pen_run applies the requested life stage only to the temporary pet',async()=>{
+ const seen=[];
+ const {workspace,call}=fixture({async run(pet){
+  seen.push((await trialConfiguration(pet,null,{})).assetTrial.pet.bytes);
+  return {ready:true};
+ }});
+ const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ for(const stage of ['juvenile','adult','saved'])await call('pen_run',{assetId,stage});
+ const [young,grown]=seen.map(bytes=>inspectPetAppearance(bytes));
+ assert.equal(young.biorhythms[8].value,12);
+ assert.equal(grown.biorhythms[8].value,100);
+ assert.equal(young.appearance.adult.text,young.appearance.juvenile.text);
+ for(const file of seen)readLocalSavedPet(file);
+ assert.deepEqual(seen[2],bytes);
+ assert.deepEqual(workspace.get(assetId).bytes,bytes);
+ await assert.rejects(call('pen_run',{assetId,stage:'unknown'}),/stage/);
 });
 
 test('pet render tools accept native angles, independent eyelids and gaze, and reject malformed poses',async()=>{

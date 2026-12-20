@@ -201,6 +201,23 @@ code positions with one to five events each, mostly a record or actor shape a fu
 function is optimised and de-optimised in a loop, so there is nothing to fix at one place. The long updates of that
 run do not hold a collection either, apart from one full collection of 27 ms.
 
+### Keeping script commands in their packed storage
+
+The [SCP loader](../../../web/petz/native-pet-script-loading.js) writes and
+validates the pool through the same checked signed DWORD accessors used by
+[Ballz storage](../../../web/petz/native-ballz-storage.js). It defers creating
+an indexed array until a caller asks for one. Playback has its own stack
+view over those bytes. A callback that exposes or extends the array keeps
+its slots. The [loader checks](../../../tests/petz/native-pet-script-loading.test.mjs)
+cover this case, shared writes, access after free and the allocation count.
+
+A Node check held four constructed actors with one generated action and
+46,000 command words each. With collection before each reading, the increase
+in JS heap after loading went from 52.9 MiB to less than 0.1 MiB. After
+opening all four playback views it went from 69.1 to 52.9 MiB. The first
+array in a heap also builds reusable accessor descriptors, so the savings
+at load and playback differ. These are isolated heap measurements.
+
 ## Goal requests
 
 Timers around update phases and traced CPU profiles explain the 230–295 ms updates that are not collections. In

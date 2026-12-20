@@ -29,6 +29,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 - [File Manager changed size in the Editor folder](bugs/port/editor-folder-window-size.md)
 
 - [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
+- [The Test Pen started at the saved age after selecting Child or Adult](bugs/port/editor-trial-age.md)
 - [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)
 - [The room shifted sideways after closing the AI Asset Editor](bugs/port/asset-editor-room-return.md)
 

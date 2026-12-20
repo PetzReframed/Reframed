@@ -38,7 +38,7 @@ ROOM = """async () => {
         const sprite = actor?.execution;
         if (!sprite || !isNativeBreedVtable(sprite.field0) || sprite.field3b58?.fieldc !== area) continue;
         const row = rows.find(item => (item.field0 & 65535) === (sprite.field3694 & 65535));
-        if (row) pets.push({name: text(row.field2), temporary: !!(sprite.field39a8 & 0x200)});
+        if (row) pets.push({name: text(row.field2), temporary: !!(sprite.field39a8 & 0x200), age: sprite.field3e44});
     }
     return {area: text(area.field32a), pets, roster: rows.length, hasCase: !!box, caseHere: box?.execution?.field3b58?.fieldc === area};
 }"""
@@ -650,12 +650,33 @@ async def check(page, origin, bundle_path, out):
     assert (await call('pen_view'))[0]['position']['stage'] == 'juvenile'
     if out:
         await page.screenshot(path=out / 'stage-child.png')
+    trial_canvas = dialog.locator('canvas[data-trial-ready=true]')
+    await dialog.get_by_role('button', name='Run in Game', exact=True).click()
+    await trial_canvas.wait_for(state='attached')
+    await active_stage(child)
+    assert (await primary.evaluate(ROOM))['pets'] == [{'name': name, 'temporary': True, 'age': 12}]
+    if out:
+        await page.screenshot(path=out / 'trial-child.png')
+    await dialog.get_by_role('button', name='Rotate View', exact=True).click()
+    await trial_canvas.wait_for(state='detached')
+    await active_stage(child)
+    await changed(blank)
+    assert await subject() == young
     await adult.click()
     await active_stage(adult)
     grown = await subject()
     assert young != grown
     if out:
         await page.screenshot(path=out / 'stage-adult.png')
+    await call('pen_run', assetId=draft)
+    assert (await primary.evaluate(ROOM))['pets'] == [{'name': name, 'temporary': True, 'age': 100}]
+    if out:
+        await page.screenshot(path=out / 'trial-adult.png')
+    await call('pen_end')
+    await call('pen_run', assetId=draft, stage='saved')
+    assert (await primary.evaluate(ROOM))['pets'] == [{'name': name, 'temporary': True, 'age': 30}]
+    await call('pen_end')
+    assert (await call('pet_inspect', assetId=draft, limit=1))['age'] == 30
     await saved.click()
     await active_stage(saved)
     assert await subject() == native
@@ -923,7 +944,7 @@ async def check(page, origin, bundle_path, out):
     assert await page.evaluate("entryModule.applicationSession.snapshot().application.assetTrial")
     room = await primary.evaluate(ROOM)
     assert room['area'] == 'Test Pen' and room['hasCase'] and not room['caseHere'], room
-    assert room['pets'] == [{'name': name, 'temporary': True}], room
+    assert room['pets'] == [{'name': name, 'temporary': True, 'age': 30}], room
     assert await primary.evaluate("""() => {
         const {world, manager} = self.nativeApplicationRuntime.owners;
         const {area, box, host, count} = self.originalRoom;

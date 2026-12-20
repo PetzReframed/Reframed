@@ -222,9 +222,9 @@ Call `pet_poses` with the pet draft ID. Pass each `nextOffset` as `offset` until
 
 Playback loops at 15 frames per second. Set `speed` to 0.5, 1 or 2, or use 0 to hold a frame. Set `loop` to false for one pass. The first response includes a PNG and the playback position. Call `pen_view` for the current image and read the pet's `position.frame` and `position.playing`. One clip plays at a time. `pen_end` holds the current frame and `pen_clear` removes the preview. A live trial, changing drafts or stopping MCP also ends playback.
 
-Choose **Child** or **Adult** beside Zoom to compare the two life stages. **Saved Age** restores the pet's current growth level. These buttons switch a live trial to Rotate View. A still pose keeps its angle and frame, and a playing clip continues at the same speed. The draft and its saved age stay unchanged.
+Choose **Child** or **Adult** beside Zoom to compare the two life stages. **Saved Age** restores the pet's current growth level. These buttons switch a live trial to Rotate View. **Run in Game** starts the next trial at the selected age. A still pose keeps its angle and frame, and a playing clip continues at the same speed. The draft and its saved age stay unchanged.
 
-The MCP tool `pen_stage` takes the draft ID and a stage. Use `{"assetId":"draft-1","stage":"juvenile"}` for Child, `adult` for Adult or `saved` for Saved Age. The response includes the preview position and a 640 by 400 PNG.
+The MCP tool `pen_stage` takes the draft ID and a stage. Use `{"assetId":"draft-1","stage":"juvenile"}` for Child, `adult` for Adult or `saved` for Saved Age. The response includes the preview position and a 640 by 400 PNG. `pen_run` uses the preview age for that pet. Supply `stage` to override it for a single trial.
 
 ### Native poses
 
@@ -295,5 +295,6 @@ The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover stag
 
 - [Rotate View enlarged the pet when the window grew](bugs/port/asset-editor-preview-scale.md)
 - [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
+- [The Test Pen started at the saved age after selecting Child or Adult](bugs/port/editor-trial-age.md)
 - [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)
 - [The room shifted sideways after closing the AI Asset Editor](bugs/port/asset-editor-room-return.md)
