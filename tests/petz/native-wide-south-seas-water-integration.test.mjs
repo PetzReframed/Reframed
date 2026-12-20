@@ -5,6 +5,7 @@ import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platf
 import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
 import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer-construction.js';
 import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {createNativeDownloadAreaFootstep} from '../../web/petz/native-download-area-footstep.js';
 import {createNativeWideRoom} from '../../web/petz/native-wide-room.js';
 import {NATIVE_BEACH_MODULE_SHA256} from '../../web/petz/native-beach-construction.js';
 import {createNativeMemoryLoading} from '../../web/petz/native-memory-loading.js';
@@ -108,6 +109,48 @@ test('missing or unusable native Beach waves leave the installed background inta
  f.wide.dispose();assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
+test('wide South Seas paw prints and step sounds use the wave under the paw instead of the Classic waterline',()=>{
+ const f=fixture(),{world,heap}=f,steps=createNativeDownloadAreaFootstep(world);
+ const area=world.global66a820,raw=heap.registerStaticStorage(new Uint8Array(0xd00));
+ heap.bindView(area,raw);
+ const data=new DataView(raw.buffer,raw.byteOffset);
+ for(const surface of [1,11,12])data.setInt32(0xc2c+surface*4,surface,true);
+ let material,sound,print;
+ world.invokeNativeDownloadAreaFootstepVirtual=(_area,_table,slot,_point,id)=>{
+  if(slot===0xb4)return material;
+  assert.equal(slot,0x12c);sound=id;
+ };
+ world.constructNativeFootprint4e8140=allocation=>allocation;
+ world.allocateNativeFootprintId4ac930=()=>4001;
+ world.initializeNativeFootprint4e8220=(_actor,_id,_point,name)=>{print=String.fromCharCode(name[0],name[1]);};
+ world.addNativeFootprint4cdf00=(_manager,actor)=>world.freeNativePetConstruction(actor);
+ function step(surface,x=735,y=1000){
+  material=surface;sound=print=null;
+  const draws=f.state.randomDraws;
+  steps.play(area,{field0:x-448,field4:y},0,0,0);
+  assert.equal(f.state.randomDraws,draws+1);
+  return [print,sound];
+ }
+ assert.equal(f.wide.install('p4-southseas',f.art),true);
+ assert.deepEqual(step(12),['S1',110],'dry sand before the first wave');
+ f.startWave();
+ assert.deepEqual(step(11),['W1',120],'water over a sand cell');
+ assert.deepEqual(step(12,735,650),['S1',110],'above the crest');
+ assert.deepEqual(step(12,0),['S1',110],'beside the active wash');
+ assert.deepEqual(step(1),['D1',10],'other materials are unchanged');
+ f.shell.field368=151;f.update();
+ assert.deepEqual(step(12),['S1',110],'sand after retreat');
+ f.shell.field368=340;world.updateWideSouthSeasWaveTiming(area);
+ f.shell.field368=354;f.update();
+ assert.deepEqual(step(11),['W1',120]);
+ world.nativeSceneOptions={wavesDisabled:()=>true};
+ world.updateWideSouthSeasWaveTiming(area);f.update();
+ assert.deepEqual(step(12),['S1',110],'disabled waves leave dry sand');
+ f.wide.end();
+ assert.deepEqual(step(12),['W1',120],'Classic keeps the authored surface');
+ f.wide.dispose();assert.equal(heap.stackDiagnostics().frames,0);
+});
+
 test('native South Seas waves prime backgrounds, replace lighting and restore dry shore between cycles',()=>{
  const f=fixture(),wash={field0:-448,field4:560,field8:1472,fieldc:1080};
  assert.equal(f.notifications.at(-1)[0],'p4-southseas');
@@ -134,6 +177,9 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  f.world.global668e30.flag10=0;
  assert.equal(f.wide.install('p4-southseasn',f.art,undefined,f.night),true);
  assert.equal(f.world.holdWideRoomFrame(),false);assert.equal(f.world.global668e30.flag10,1);
+ const paw={field0:735-448,field4:1000};
+ assert.equal(f.world.wideSouthSeasWaterAt(f.world.global66a820,paw),true);
+ assert.equal(f.world.wideSouthSeasWaterAt({},paw),undefined);
  const night=f.pixel(735,1000);
  assert.notDeepEqual(night,day,'night relighting is composed before installation returns');
  assert.deepEqual(f.update(),[]);
@@ -142,6 +188,7 @@ test('native South Seas waves prime backgrounds, replace lighting and restore dr
  assert.equal(f.notifications.at(-1)[0],'p4-southseasr');assert.deepEqual(f.update(),[]);
  f.world.global668e30.flag10=0;
  assert.equal(f.wide.install('p4-southseasr',f.art,undefined,f.rain),true);
+ assert.equal(f.world.wideSouthSeasWaterAt(f.world.global66a820,paw),true);
  const rain=f.pixel(735,1000);assert.notDeepEqual(rain,night,'rain replaces the previous lighting at the same tick');
  assert.equal(f.world.global668e30.flag10,1);assert.deepEqual(f.update(),[]);
  assert.deepEqual(f.leases.map(({locks,frees})=>[locks,frees]),[[1,1]],'lighting reuses the acquired native source without a live resource lease');
