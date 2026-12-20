@@ -28,7 +28,7 @@ import {BABYZ_PHOTO_PREFIX, BABYZ_PHOTO_LIMIT} from "./photos.mjs";
 import {readCareFields} from "./care-fields.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
-  babyzEntries, babyzRoomStateKey, babyzStorageKey, keptBabies, readAdoption,
+  babyzEntries, babyzRoomStateKey, babyzStorageKey, houseBaby, keptBabies, readAdoption,
   HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT, IMPORT_PREFIX, validAppearance} from "./storage.mjs";
 
 export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
@@ -266,8 +266,7 @@ function placePhotos(entries, catalog, records) {
 
 // Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
 // settings, photos} counts and, when present, the IDs of the code adoptions restored from settings.
-export async function restoreBabyzBackup({file, storage, photos = null, savedHere}) {
-  const atStart = new Map(babyzEntries(storage));
+export async function restoreBabyzBackup({file, storage, photos = null, savedHere, atStart = new Map(babyzEntries(storage))}) {
   const {manifest: listed, members} = await openGameBackupArchive(file, MEMBER, foreign);
   const manifest = listed ?? {}, withBabies = Object.hasOwn(manifest, "babies"), withSettings = Object.hasOwn(manifest, "settings");
   const withPhotos = Object.hasOwn(manifest, "photos");
@@ -353,17 +352,13 @@ export async function restoreBabyzBackup({file, storage, photos = null, savedHer
         else next.set(name, kept);
       }
     }
+    let firstAway = false;
     for (const [key, value] of current) {
       if (!key.startsWith(ADOPTION_PREFIX) || next.has(key)) continue;
       next.set(key, value);
       const id = key.slice(ADOPTION_PREFIX.length);
       keepSettings(id);
-      // A rooms-only archive may predate the house. Keep the selection if the
-      // first baby is still visiting and the archive supplies no replacement.
-      if (!next.has(HOUSE_BABY_KEY) && next.has(GRANDMA_PREFIX + id) && !readAdoption(key, value).house) {
-        const selected = storage.getItem(HOUSE_BABY_KEY);
-        if (selected) next.set(HOUSE_BABY_KEY, selected);
-      }
+      if (next.has(GRANDMA_PREFIX + id) && !readAdoption(key, value).house) firstAway = true;
     }
     // Like a later adoption, a house import absent from an older backup stays
     // playable with its own settings. Private prepared saves keep their replacement rules.
@@ -383,6 +378,14 @@ export async function restoreBabyzBackup({file, storage, photos = null, savedHer
         const id = babyzBabyId(storage.key(i));
         if (id !== null) keepSettings(id);
       }
+    }
+    // A stock backup selects the first baby by omitting the selection key. Room settings
+    // alone carry no such choice. A first baby kept at Grandma's cannot take over either.
+    if (withSettings && !next.has(HOUSE_BABY_KEY) &&
+        (firstAway || (!adoptions.length && !settings.some(([key]) => key.startsWith(IMPORT_PREFIX))))) {
+      const active = houseBaby(storage, null);
+      if (active && !next.has(GRANDMA_PREFIX + active.id)) next.set(HOUSE_BABY_KEY, active.id);
+      else if (firstAway) throw new Error("Restoring this backup would leave the active baby at Grandma's House.");
     }
     if (withSettings) checkedSettingsBytes([...next].filter(([key]) => babyzRoomStateKey(key)));
     // The ZIP and photos are read asynchronously. An intentional restore may replace the

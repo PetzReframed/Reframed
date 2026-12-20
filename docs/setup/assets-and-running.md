@@ -348,8 +348,8 @@ the program's first icon group) in the installation `BABYZ_GAME_DIR` names, or
 function of the Petz tool, drawn 44 pixels wide around the icon's 32 pixels, and keep
 the icon's own pixels: `icon-192.png` and `icon-512.png` hold it framed, four and
 eleven times as large, and `icon-32.png` and `favicon.ico` hold it alone, since 32
-pixels leave no room for the frame. Babyz has no tracked asset tree, so its written
-files are the icon's tracked form; the chooser's route table (`CHOOSER_STATIC` in
+pixels leave no room for the frame. The icons are separate from the [Babyz asset tree](../babyz/assets.md).
+The chooser's route table (`CHOOSER_STATIC` in
 `server/shared/server.py`) serves `web/babyz/icons/` with the chooser on, from the
 `web/` folder the image holds whole.
 

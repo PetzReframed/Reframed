@@ -70,7 +70,7 @@ To keep another baby, enter a different name, choose an appearance and click **A
 
 **Adopt Another** can give a new baby [one disliked food](feeding.md#the-spoon-in-the-browser). The adoption stores its concept in the optional `dislikedFood` field. Switching babies, changing appearance, renaming and restoring a backup keep that choice. Earlier adoptions without this field keep their existing preferences. A backup with a dislike requires a build that reads this field.
 
-**Back Up** saves all the house babies, their appearances and the current selection with the room settings. Open the stock house in another browser and choose **Restore** to continue from the ZIP. A baby created with **Adopt Another** has a browser care record but no native file to download.
+**Back Up** saves all the house babies, their appearances and the current selection with the room settings. Restoring a ZIP of room settings alone keeps the baby you are playing with. Open the stock house in another browser and choose **Restore** to continue from the ZIP. A baby created with **Adopt Another** has a browser care record but no native file to download.
 
 ### Grandma's House
 
@@ -210,6 +210,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [A moving toy could overwrite its restored place](bugs/port/restored-toy-motion.md)
 
 - [A selected house baby could still look like the default baby](bugs/port/appearance-before-storage.md)
+- [Restoring room settings could switch babies](bugs/port/restore-active-baby.md)
 - [Restore could remove the Baby Book of a baby it kept](bugs/port/restore-retained-book.md)
 - [Restore could lose a saved baby after a refused write](bugs/port/restore-refused-write.md)
 

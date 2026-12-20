@@ -335,16 +335,14 @@ yellow frame of the site icon: **Petz Reframed** (the paw), **Oddballz Reframed*
 **Babyz Reframed** (the icon of `Babyz.exe`, a rattle). The Oddballz and Babyz
 icons keep their own pixels, enlarged by whole factors.
 
-- Under each playable game, **Download** links to its Windows x64 installer, universal macOS disk image, and Linux x64 Debian package on GitHub Releases.
+- Petz and Oddballz each have **Download** links to their Windows x64 installer, universal macOS disk image and Linux x64 Debian package on GitHub Releases.
 - Each playable game's tile is a plain link, so the page works without its script and with the
   keyboard: Tab reaches the tiles in order with a yellow focus ring, Enter opens
   one. The tiles are a list inside a navigation region named by the heading.
-- Babyz Reframed is greyed until the game is ready for public testing: its tile
-  and icon without colour, its name muted, and a **Coming soon** label in place
-  of the play button. The card is no link and has no downloads, so neither the
-  keyboard nor a tap can open it; it is a group marked `aria-disabled="true"` and
-  named by its name and label. A comment in `web/games/index.html` says what
-  makes it playable: a link to `/babyz/`, the play label and its downloads.
+- Babyz Reframed defaults to a grey **Coming soon** card marked `aria-disabled="true"`.
+  With a [stock house](../babyz/assets.md#offer-the-house-in-the-game-chooser) mounted
+  through `BABYZ_HOUSE_DIR`, the server gives it a **Play in browser** link to `/babyz/`.
+  The preview has no desktop downloads.
 - On a wide screen the three cards stand in one row; at a phone's width (640
   pixels or less) they are stacked, with nothing to scroll sideways. A longer
   name such as Oddballz Reframed wraps inside its card.

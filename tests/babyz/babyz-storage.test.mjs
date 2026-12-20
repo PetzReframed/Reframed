@@ -473,6 +473,45 @@ test("import checks framing, bounds, permissions and a refused selection before 
   assert.equal(imported.nodes["baby-care"].dataset.fullness, String(readCareFields(bytes).fullness));
 });
 
+test("a rooms-only restore keeps the active adoption or import and a stock backup can select the first baby", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), bytes = authoredBaby({role: "other"});
+  const name = readBabySaveParts(bytes).name;
+  const rooms = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Kitchen"]])});
+  for (const imported of [false, true]) {
+    const storage = memoryStorage();
+    const open = () => bound(stockHouse(first), storage, {reload() {}, confirm: () => true});
+    const page = open(), original = await exportBabyzBackup({storage});
+    if (imported) await page.importBaby(new File([bytes], name + ".baby"));
+    else page.add(name);
+    const selected = storage.getItem(HOUSE_BABY_KEY);
+    assert.ok(selected && selected !== first);
+    await restoreBabyzBackup({storage, file: rooms.file});
+    assert.equal(storage.getItem("babyz:area"), "Kitchen");
+    assert.equal(storage.getItem(HOUSE_BABY_KEY), selected);
+    assert.equal(open().list.value, selected);
+    await restoreBabyzBackup({storage, file: original.file});
+    assert.equal(storage.getItem(HOUSE_BABY_KEY), null);
+    const back = open();
+    assert.equal(back.list.value, first);
+    assert.equal(back.list.options.length, 2);
+  }
+});
+
+test("a partial restore cannot send the selected baby to Grandma while the first baby is visiting", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => bound(stockHouse(first), storage, {reload() {}});
+  open().add(readBabySaveParts(authoredBaby({role: "other"})).name);
+  open().switch(first);
+  open().send.click();
+  const selected = storage.getItem(HOUSE_BABY_KEY), key = "babyz:adoption:" + selected;
+  const partial = memoryStorage([[key, storage.getItem(key)], ["babyz:grandma:" + selected, "1"]]);
+  const {file} = await exportBabyzBackup({storage: partial}), before = babyzEntries(storage);
+  await assert.rejects(restoreBabyzBackup({storage, file}), /Grandma/);
+  assert.deepEqual(babyzEntries(storage), before);
+});
+
 test("a visit to Grandma keeps the baby's care and book across a backup and leaves someone home", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), storage = memoryStorage();
@@ -2214,22 +2253,28 @@ test("Restore refuses a different baby, altered appearance, damaged copy or inva
 
 test("Restore distinguishes this running page's care ticks from a second tab's save", async () => {
   const save = authoredBaby(), id = await sha256(save);
-  for (const concurrent of [false, true]) {
+  for (const during of ["load", "read"]) for (const concurrent of [false, true]) {
     const storage = memoryStorage(), downloads = [];
-    let reloads = 0;
+    let reloads = 0, latest;
+    function advance() {
+      page.feed({fullness: 70});
+      if (concurrent) keepBaby(storage, id, {room: "Kitchen", save});
+      latest = storage.getItem(babyzBabyKey(id));
+    }
     const page = bound(roomPage("Nursery", save, id), storage, {
       download: file => downloads.push(file), reload: () => { reloads++; },
+      async loadBackup() {
+        if (downloads.length && during === "load") advance();
+        return import("../../web/babyz/backup.mjs");
+      },
     });
     page.feed({fullness: 60});
     await page.nodes["babyz-back-up"].click();
     const initial = storage.getItem(babyzBabyKey(id));
     const file = downloads[0], slice = file.slice.bind(file);
-    let latest;
-    file.slice = (...args) => {
+    if (during === "read") file.slice = (...args) => {
       file.slice = slice;
-      page.feed({fullness: 70});
-      if (concurrent) keepBaby(storage, id, {room: "Kitchen", save});
-      latest = storage.getItem(babyzBabyKey(id));
+      advance();
       return slice(...args);
     };
     const chooser = page.nodes["babyz-restore-file"];

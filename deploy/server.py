@@ -344,13 +344,18 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 return self.send_prepared_file(path, raw, 'text/html; charset=utf-8')
             self.send_revalidated(page, 'text/html; charset=utf-8')
 
-        def send_verified_file(self, path, content_type):
+        def send_verified_file(self, path, content_type, *, snapshot=None):
             """A file whose bytes and representations were hashed when the server started (the content-addressed
             bundle files, the help packet): served from that verification, without hashing it on every request."""
-            index, _, encoding = self.negotiate(path)
+            index, accepted, encoding = self.negotiate(path)
             prepared = index.verified_body(path, encoding) if index is not None and encoding is not None else None
             if prepared is None:
-                # Not prepared, changed since the start, or nothing acceptable: the general path decides.
+                if snapshot is not None:
+                    # The Babyz route table and ETags belong to the house loaded at startup. A replacement
+                    # index can already name files the running server does not have.
+                    if negotiate_encoding(accepted, False) is None:
+                        return self.send_data(406, b'{"error":"No acceptable content encoding"}', 'application/json', vary='Accept-Encoding')
+                    return self.send_data(200, snapshot, content_type, vary='Accept-Encoding')
                 return self.send_prepared_file(path, path.read_bytes(), content_type)
             self.prepared_etag = '"' + prepared[1] + '"'
             try:
@@ -445,7 +450,7 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                     # The page and its text files go as the bundle files do: brotli or gzip from the startup check
                     # of the prepared directory's http-compression/, else plain.
                     if any(index.codings(file) for index in compression):
-                        self.send_verified_file(file, content_type)
+                        self.send_verified_file(file, content_type, snapshot=body)
                         return
                     # Safari plays a song from an audio element only when the server answers its byte ranges.
                     part = requested_part(self.headers.get('Range'), len(body)) if content_type.startswith('audio/') else None

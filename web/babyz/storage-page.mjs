@@ -37,7 +37,7 @@ import {savedBabyLayout} from "./save-layout.mjs";
 import {adoptionClothes, importHouseBaby} from "./house-import.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
-  babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord, readKeptBaby}
+  babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord, readKeptBaby}
   from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
@@ -1000,9 +1000,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         result = "Restored care progress for " + name + ".";
       } else {
-        const {restoreBabyzBackup} = await loadBackup();
+        // Another tab can save during the first download of the backup module.
+        const atStart = new Map(babyzEntries(storage));
         savesDuringRestore = new Map();
-        const counts = await restoreBabyzBackup({file, storage, photos, savedHere: savesDuringRestore});
+        const {restoreBabyzBackup} = await loadBackup();
+        const counts = await restoreBabyzBackup({file, storage, photos, atStart, savedHere: savesDuringRestore});
         // Pending toy motion belongs to the outgoing house, including the final steps on pagehide.
         if (counts.settings) section.dataset.roomsRestored = "true";
         result = restored(counts, adoptionId, naming && houseBabies(storage, first));
