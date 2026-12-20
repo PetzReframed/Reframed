@@ -563,7 +563,8 @@ export function createPetTools(context) {
     if (targetHeight !== undefined) return fitPetHeight(scales, targetHeight, measure);
     const image = measure(1);
     if (!image) throw new Error("The native pose exceeds the 1024 pixel preview.");
-    return { ...image, globalFrame };
+    // ImageData exposes its size and pixels through prototype getters.
+    return { width: image.width, height: image.height, data: image.data, globalFrame };
   }
 
   async function call(tool, args = {}) {
