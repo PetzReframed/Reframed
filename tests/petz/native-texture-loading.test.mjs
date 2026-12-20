@@ -216,6 +216,14 @@ test("native bitmap constructor failure frees unpublished receiver before source
   assert.equal(f.events.filter(e => e[0] === "free-object" && e[1] === bitmap).length, 1);
 });
 
+test("a fully transparent texture reports a failed load before tiling", () => {
+  const f = fixture(4, 4, 0, 0);
+  assert.throws(() => f.api.load(f.data, f.texture), error => error.nativeCode === 9);
+  assert.equal(f.state.code, 9);
+  assert.equal(f.events.some(event => event[0] === "draw"), false);
+  assert.equal(f.events.filter(event => event[0] === "free-object" && event[1] === allocatedBitmap(f)).length, 1);
+});
+
 test("zero-width tile fails explicitly rather than hanging or fabricating successful pixels", () => {
   const f = fixture(4, 4, 0, 2);
   assert.throws(() => f.api.load(f.data, f.texture), /positive bitmap tile width/);

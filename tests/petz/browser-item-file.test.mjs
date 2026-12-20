@@ -135,6 +135,152 @@ test('A custom garment can use its own slot, species anchors and connected balls
  }
 });
 
+test('a renamed Petz 4 garment can identify its shared program by the original export name',t=>{
+ const name='Clown Pants.clo',other='Elephant Pants.clo';
+ const source=garmentModule(t,name,flat('Pant',29));
+ garmentModule(t,other,flat('Pant',19));
+ const bytes=Buffer.from(alias(new Uint8Array(source),30001)),key='Clot_PantsCheck';
+ // Rename the CLZ, string 1002 and sprite together without resizing the module.
+ bytes.write(key.toUpperCase(),1442,'utf16le');
+ bytes.write(key,1558+2*(name.length-4),'utf16le');
+ bytes.write('Sprite_'+key,row(bytes,'10','1003').offset+4);
+ // The .rsrc gap between resource data entries and names holds a 40-byte
+ // export directory followed by its terminated module name. No code is run.
+ const offset=1344,rva=8192+offset-1024;
+ bytes.writeUInt32LE(rva,248);bytes.writeUInt32LE(40+name.length+1,252);
+ bytes.writeUInt32LE(rva+40,offset+12);bytes.write(name,offset+40);
+ const inspect=file=>inspectItemFile('Edited.clo',file);
+ const info=inspect(bytes);
+ assert.equal(info.templateId,'Clothes/'+name);
+ assert.equal(info.replaces,null);
+ assert.equal(info.source,'Petz 4');
+ const [edit]=itemResources(info,bytes,garmentRows(info,flat('Pant',19)));
+ assert.equal(edit.name,info.key.toUpperCase());
+ assert.equal(new TextDecoder().decode(edit.bytes),flat('Pant',29));
+ for(const corrupt of [
+  file=>file.write('Arrow Hat.clo\0',offset+40),
+  file=>file.writeUInt32LE(0xffffffff,offset+12),
+  file=>file.writeUInt32LE(40,252),
+  file=>file.writeUInt32LE(15013,row(file,'10','1003').offset+68),
+  file=>file.write('X',1442,'utf16le'),
+  file=>{file[512]^=1;}
+ ]){
+  const invalid=Buffer.from(bytes);
+  corrupt(invalid);
+  assert.throws(()=>inspect(invalid),refusal('program'));
+ }
+});
+
+test('custom clothing checks both species scales and anchors before accepting trailing commas',async t=>{
+ const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
+ const name='Arrow Hat.clo',base='[Add Clothing]\nHat2\nend\n100 100 60\n-24 0 0 0 20 35 0 0 1 5 -1\nend\nend\n';
+ const model='[Add Clothing]\nShirt\nend\n#2.A\n123 117 83\n#1\n120 114 80\n'+
+  '#2.A\n-50 0 20 0 -1 -1 1 0 -1 -3 -1,\n#1\n-6 0 14 0 -1 -1 1 0 -1 -3 -1,\n##\n'+
+  '0, 4, 8, 0, 70, 0, -1, 0, -1, 15, -1,\nend\n0 1 0 -1 25 25 100 100 -1 -1,\nend\n';
+ const custom=alias(garmentModule(t,name,model),30001),info=inspectItemFile(name,custom);
+ const resources=file=>itemResources(info,file,garmentRows(info,base));
+ const [edit]=resources(custom);
+ for(const species of ['cat','dog']){
+  const outfit=decodeClothingDefinition({bytes:edit.bytes,species,resolveTexture:()=>null});
+  const dog=species==='dog';
+  assert.deepEqual(outfit.scale,dog?{pet:123,ball:117,baseBallSize:83}:{pet:120,ball:114,baseBallSize:80});
+  assert.deepEqual(outfit.addedBalls.map(ball=>ball.parent),[dog?-50:-6,0]);
+  assert.deepEqual(outfit.addedBalls[0].position,[0,dog?20:14,0]);
+  assert.equal(outfit.addedBalls[1].color,70);
+  assert.deepEqual(outfit.lines[0].slice(0,2),[0,1]);
+ }
+ for(const [from,to] of [
+  ['#1\n120','#3\n120'],['123 117 83','123 117 00'],['120 114 80','120 114 -1'],
+  ['#2.A\n-50','#2.B\n-50'],['-50','-99'],['-6 ','87 '],['0, 4,','0,,4,'],['0 1 0 -1','0 2 0 -1']
+ ]){
+  const invalid=new Uint8Array(custom);
+  changeText(invalid,'CLZ',from,to);
+  assert.throws(()=>resources(invalid),refusal('appearance'),to);
+ }
+});
+
+// A Petz 4 garment can contain a private BMP absent from its stock program.
+function texturedGarment(t,definition){
+ const source=garmentModule(t,'Arrow Hat.clo',definition);
+ const bytes=Buffer.alloc(4096);
+ bytes.set(alias(new Uint8Array(source),30002));
+ const u16=(at,n)=>bytes.writeUInt16LE(n,at),u32=(at,n)=>bytes.writeUInt32LE(n,at);
+ u32(424,3072);u32(432,3072);u32(268,3072);
+ // Add a named resource to the same directory, before the two numbered types.
+ u16(1036,2);bytes.copyWithin(1056,1048,1064);
+ u32(1048,0x800001c0);u32(1052,0x80000140);
+ u16(1472,3);bytes.write('BMP',1474,'utf16le');
+ u16(1488,4);bytes.write('TILE',1490,'utf16le');
+ u16(1356,1);u32(1360,0x800001d0);u32(1364,0x80000160);
+ u16(1390,1);u32(1392,1033);u32(1396,304);
+ u32(1328,9216);u32(1332,1082);
+ const bmp=2048;
+ bytes.write('BM',bmp);u32(bmp+2,1082);u32(bmp+10,1078);u32(bmp+14,40);
+ u32(bmp+18,4);u32(bmp+22,1);u16(bmp+26,1);u16(bmp+28,8);
+ u32(bmp+34,4);u32(bmp+46,256);
+ bytes.set([12,34,56,78],bmp+1078);
+ return bytes;
+}
+
+test('added garment BMPs follow the clothing texture list and stay separate between patterns',async t=>{
+ const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
+ const path='\\art\\textures\\tile.bmp';
+ const model='[Add Clothing]\nShirt\n'+path+' 0\nend\n110 104 60\n-6 0 0 0 20 35 0 0 1 5 0\nend\nend\n';
+ const file=texturedGarment(t,model),original=Buffer.from(file),info=inspectItemFile('Pattern.clo',file);
+ const read=bytes=>itemResources(info,bytes,garmentRows(info,model.replace('tile','coat')));
+ const [definition,bitmap]=read(file);
+ for(const invalid of ['endpaper.bmp','x'.repeat(250)+'\\extra.bmp']){
+  const bad=Buffer.from(file),text=model.replace(path,invalid);
+  // Move the longer definition past the bitmap.
+  bad.writeUInt32LE(8192+3200-1024,1280);bad.writeUInt32LE(text.length,1284);
+  bad.write(text,3200);
+  assert.throws(()=>read(bad),refusal('appearance'));
+ }
+ assert.equal(bitmap?.name,'TILE');
+ assert.equal(bitmap.language,'1033');
+ assert.deepEqual(bitmap.bytes,new Uint8Array(file.subarray(2048,3130)));
+ const texture=def=>decodeClothingDefinition({bytes:def.bytes,species:'dog',resolveTexture:()=>null}).materials[0].path;
+ assert.match(texture(definition),/\\tile\.bmp$/i);
+ const second=Buffer.from(file);
+ second[3126]++;
+ assert.notEqual(texture(read(second)[0]),texture(definition));
+ // A new pattern can also replace a bitmap that the stock garment already has.
+ const stock=[bitmap,...garmentRows(info,model)];
+ assert.deepEqual(itemResources(info,file,stock),[]);
+ const changed=itemResources(info,second,stock);
+ assert.equal(changed.length,2);
+ assert.equal(changed.find(row=>row.type==='BMP').bytes[1078],second[3126]);
+ assert.equal(texture(changed.find(row=>row.type==='CLZ')),texture(read(second)[0]));
+ const unrelated=Buffer.from(file);
+ changeText(unrelated,'CLZ','tile.bmp','hair.bmp');
+ assert.deepEqual(read(unrelated).map(r=>r.type),['CLZ']);
+ second.writeUInt32LE(1024,2048+18);
+ assert.throws(()=>read(second),refusal('appearance'));
+ assert.deepEqual(file,original);
+});
+
+test('an unchanged garment definition can use an added top-down DIB with a short palette',async t=>{
+ const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
+ const model='[Add Clothing]\nShirt\n\\art\\textures\\tile.bmp 0\nend\n110 104 60\n-6 0 0 0 20 35 0 0 1 5 0\nend\nend\n';
+ const file=texturedGarment(t,model);
+ file.fill(0,2048,2104);
+ file.writeUInt32LE(56,1332);
+ const dib=new DataView(file.buffer,file.byteOffset+2048,56);
+ dib.setUint32(0,40,true);dib.setInt32(4,2,true);dib.setInt32(8,-2,true);
+ dib.setUint16(12,1,true);dib.setUint16(14,8,true);dib.setUint32(32,2,true);
+ file.set([3,4,5,0,6,7,8,0,0,1,99,99,1,0,99,99],2088);
+ const info=inspectItemFile('Pattern.clo',file);
+ const read=()=>itemResources(info,file,garmentRows(info,model));
+ const edits=read(),definition=edits.find(row=>row.type==='CLZ'),bitmap=edits.find(row=>row.type==='BMP');
+ const clothing=decodeClothingDefinition({bytes:definition.bytes,species:'cat',resolveTexture:()=>null});
+ assert.match(clothing.materials[0].path,/^\\Clothes\\[a-f0-9]{64}\\tile\.bmp$/i);
+ assert.equal(bitmap.bytes.length,1086);
+ assert.deepEqual([...bitmap.bytes.subarray(54,62)],[3,4,5,0,6,7,8,0]);
+ assert.deepEqual([...bitmap.bytes.subarray(1078)],[1,0,0,0,0,1,0,0]);
+ file[2096]=2;
+ assert.throws(read,refusal('appearance'));
+});
+
 test('File Manager publishes toys and clothing while the game is running',async()=>{
  const {localFileFolder,localFileNeedsBreedTools}=await import('../../web/petz/browser-local-files-types.js');
  for(const folder of ['toyz','clothes']){

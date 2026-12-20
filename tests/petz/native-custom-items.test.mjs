@@ -22,7 +22,7 @@ const art=(...bytes)=>({type:'SPR',name:'ART',language:'1033',bytes:Uint8Array.f
 
 // Exercise the real catalog, loader and factories with small synthetic
 // descriptor and appearance rows. No original installation is needed.
-function fixture(templateId='Toyz/Tennis Ball.toy',overrides){
+function fixture(templateId='Toyz/Tennis Ball.toy',overrides,trial){
  const toy=templateId.endsWith('.toy'),kind=toy?'toy':'clothes';
  const legacy=NATIVE_LEGACY_TOY_LOAD_INFO.find(row=>row.container===templateId)?.records[0];
  const stock=(legacy?NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY:toy?NATIVE_TOY_RESOURCE_INVENTORY:NATIVE_GARMENT_RESOURCE_INVENTORY).find(row=>row.container===templateId);
@@ -33,7 +33,7 @@ function fixture(templateId='Toyz/Tennis Ball.toy',overrides){
  const bytes=new Uint8Array(76),descriptor=new DataView(bytes.buffer);
  if(legacy)bytes.set(new TextEncoder().encode(legacy.internalName),4);
  descriptor.setInt32(0,1,true);descriptor.setInt32(68,originalId,true);descriptor.setInt32(72,3,true);
- const registry=createNativeResourceModuleRegistry(overrides),resources=[
+ const registry=createNativeResourceModuleRegistry(overrides,trial),resources=[
   {type:'6',name:'63',bytes:block},{type:'10',name:'1003',bytes},art(1)
  ].map(({bytes,...metadata})=>({bytes,metadata:Object.freeze({...metadata,container:templateId,size:bytes.length})}));
  const modules=registerNativeResourceModules(registry,[{module:stock,resources}]);
@@ -127,6 +127,68 @@ for(const template of ['Toyz/Tennis Ball.toy','Clothes/Red Sweater.clo','Clothes
   assert.equal(registry.diagnostics().outstandingLoads,0);
  });
 }
+
+function pattern(blue){
+ const bytes=new Uint8Array(52),view=new DataView(bytes.buffer);
+ view.setUint32(0,40,true);view.setUint32(4,1,true);view.setUint32(8,1,true);
+ view.setUint16(12,1,true);view.setUint16(14,8,true);view.setUint32(32,2,true);
+ bytes[44]=blue;bytes[48]=1;
+ return {type:'BMP',name:'PATTERN',language:'1033',bytes};
+}
+
+test('added garment textures stay with their own copies across a trial, removal and rollback',()=>{
+ const trial=new Map(),template='Clothes/Red Sweater.clo';
+ const {world,registry,original,alias,stock}=fixture(template,undefined,trial);
+ const find=module=>world.findResource(module,'pattern','BMP');
+ const read=module=>{
+  const handle=world.loadResource(module,find(module));
+  try{return world.lockResource(handle)[44];}finally{world.freeResource(handle);}
+ };
+ const replacement=pattern(17);
+ installNativeItem(registry,original,[replacement]);
+ replacement.bytes.fill(0);
+ assert.equal(read(stock),17);
+ assert.deepEqual(nativeItemTemplateResources(registry,template),[art(1)]);
+ installNativeItem(registry,alias,[]);
+ const inherited=world.loadLibraryA('.'+path(alias.container));
+ assert.equal(find(inherited),null);
+ world.freeLibrary(inherited);
+ detachNativeItem(registry,alias);
+ installNativeItem(registry,alias,[pattern(32)]);
+ const module=world.loadLibraryA('.'+path(alias.container));
+ assert.equal(read(module),32);
+ assert.throws(()=>world.loadResource(module,find(stock)),/foreign/);
+ trial.set(template,[]);
+ assert.equal(find(stock),null);
+ assert.equal(read(module),32);
+ trial.clear();
+ const texture=find(stock),lease=world.loadResource(stock,texture);
+ const restore=detachNativeItem(registry,original);
+ assert.equal(find(stock),null);
+ assert.equal(world.lockResource(lease)[44],17);
+ world.freeResource(lease);
+ restore();
+ assert.equal(find(stock),texture);
+ assert.equal(read(stock),17);
+ detachNativeItem(registry,alias);
+ assert.equal(read(module),32);
+ world.freeLibrary(module);
+ assert.equal(registry.diagnostics().outstandingLoads,0);
+});
+
+test('only valid new clothing bitmaps can extend an item without publishing partial edits',()=>{
+ const {registry,original,alias,stock,world,read}=fixture('Clothes/Antlers.clo');
+ const row=pattern(42);
+ for(const invalid of [[row,{...row,name:'Pattern'}],[{...row,language:'65536'}],[{...row,type:'CLZ'}],[{...row,bytes:Uint8Array.of(1)}]]){
+  assert.throws(()=>installNativeItem(registry,original,[art(7),...invalid]));
+  assert.throws(()=>installNativeItem(registry,alias,invalid));
+ }
+ assert.equal(world.findResource(stock,row.name,row.type),null);
+ assert.deepEqual(read(stock),[1]);
+ installNativeItem(registry,alias,[row]);
+ const toy=fixture();
+ for(const item of [toy.alias,toy.original])assert.throws(()=>installNativeItem(toy.registry,item,[row]),/invalid item/);
+});
 
 test('a custom Dogbed keeps its own ID alongside the original compatibility ID',()=>{
  const {registry,original,alias,catalog,scan}=fixture('Toyz/Dogbed.toy');
