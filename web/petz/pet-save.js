@@ -215,6 +215,13 @@ export function patchPetLnz(bytes, patches, options = {}) {
   return sealPetCopy(result, inspection.payloadOffset + inspection.payloadBytes, options);
 }
 
+export function copyPetAtAge(bytes, age) {
+  if (!Number.isInteger(age) || age < 0 || age > 100) throw new RangeError("Invalid preview age.");
+  const pet = inspectPetAppearance(bytes), result = new Uint8Array(bytes);
+  new DataView(result.buffer).setInt32(BRAIN_OFFSET + 8 * 4, age, true);
+  return sealPetCopy(result, pet.payloadOffset + pet.payloadBytes);
+}
+
 export function clearPetEyelidOverride(bytes, options = {}) {
   const pet = inspectPetAppearance(bytes, options);
   if (pet.appearance.eyelidOverride === null) return bytes;

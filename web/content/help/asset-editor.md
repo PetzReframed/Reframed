@@ -39,7 +39,7 @@ Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows e
 - If a connected client locks the Test Pen for a trial, click **Unlock Pen** to play with the pet or toy again. You can also end the trial.
 - Click the speaker to mute the game and recording previews. Click again to unmute. Closing the editor restores your usual sound settings.
 - Choose **Rotate View** to see the pet at game size. Drag to turn or tilt it. Hold Shift to spin it.
-- Click **Child** or **Adult** beside Zoom to compare life stages. **Saved Age** returns to the pet's actual age. These buttons end a live trial and open Rotate View. They keep a preview animation playing and leave the draft unchanged.
+- Click **Child** or **Adult** beside Zoom to compare life stages. **Saved Age** returns to the pet's actual age. These buttons end a live trial and open Rotate View. **Run in Game** starts the next trial at the selected age. They keep a preview animation playing and leave the draft unchanged.
 - Ask your AI app to play a numbered clip from the Basic Petz Editor. It can loop the clip, slow it down or hold one frame.
 - Ask your AI app to turn the head independently, aim the eyes, adjust each eyelid or apply the game's depth order and shading to a still or moving pet.
 - Ask for a pet’s size in game pixels, then resize a copy by percentage or target height. Check the same pose again at **100%**. Rounding and the game’s size limits can affect the final height.

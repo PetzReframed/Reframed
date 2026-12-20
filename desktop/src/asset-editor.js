@@ -404,17 +404,19 @@ function openEditor(env,templates,installer,library,snapshot){
  const stageButtons=[['juvenile','Child'],['adult','Adult'],['saved','Saved Age']].map(([stage,label])=>{
   const control=button(ages,label,async()=>{
    input.cancel();
-   selection++;
-   await workspace.place({assetId:list.value,stage},undefined,'pen_stage');
+   const next=++selection;
+   run.disabled=true;
+   try{await workspace.place({assetId:list.value,stage},undefined,'pen_stage');}
+   finally{if(next===selection)controls(!end.hidden);}
   });
-  control.title='Show this age in Rotate View. This ends a live trial and leaves the draft unchanged.';
+  control.title='Choose the age for Rotate View and Run in Game. This ends any live trial and leaves the draft unchanged.';
   return {stage,control};
  });
  function showZoom(){
   const selected=selectedDraft(),pet=selected?.kind==='pet';
   for(const {stage,control} of stageButtons){
    control.disabled=!pet;
-   control.setAttribute('aria-pressed',String(pet&&!view.hidden&&(selected.position?.stage??'saved')===stage));
+   control.setAttribute('aria-pressed',String(pet&&(trial.stage??selected.position?.stage??'saved')===stage));
   }
   const enabled=!view.hidden&&pen.native;
   actual.textContent=(enabled?pen.zoom:1)*100+'%';
@@ -435,16 +437,17 @@ function openEditor(env,templates,installer,library,snapshot){
   input.cancel();
   const asset=workspace.get(list.value),toy=asset.kind==='toy';
   workspace.stopPlayback();
-  await trial.run(toy?null:asset,toy?asset:null,new AbortController().signal,workspace.supportFor(asset));
+  await trial.run(toy?null:workspace.trialPet(asset),toy?asset:null,new AbortController().signal,workspace.supportFor(asset));
  }
  const run=button(actions,'Run in Game',playDraft);
  const rotate=button(actions,'Rotate View',()=>{
-  select(true);
+  select(true,false,trial.stage);
   if(list.value)report(rotate.textContent+' · '+workspace.get(list.value).name);
  });
  const end=button(actions,'End Trial',async()=>{
+  const stage=trial.stage;
   await trial.stop();
-  select(true);
+  select(true,false,stage);
   report('Trial ended. Choose another draft or close the editor to return.');
  });
  end.hidden=rotate.hidden=true;
@@ -752,7 +755,7 @@ function openEditor(env,templates,installer,library,snapshot){
   playing=audioURL=null;
  }
  let selection=0,openingFile=false;
- function select(preview=false,live=false){
+ function select(preview=false,live=false,stage){
   silence();
   const asset=list.value&&workspace.get(list.value),sound=asset?.kind==='sound'||asset?.kind==='music';
   const next=++selection;
@@ -770,7 +773,7 @@ function openEditor(env,templates,installer,library,snapshot){
      input.show({assetId:asset.assetId});
      report('Showing a still preview. '+error.message);
     });
-    input.show({assetId:asset.assetId});
+    input.show({assetId:asset.assetId,...(stage&&stage!=='saved'?{stage}:{})});
    }).catch(fail);
   }
   zoomBar.hidden=sound;

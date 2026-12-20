@@ -3,6 +3,10 @@
     {
       "type": "add",
       "message": "Connected AI apps can pose a pet’s body and head separately, aim its eyes, adjust each eyelid and use the game’s depth order and shading in the AI Asset Editor. The Test Pen also checks the frame number against the pet’s animation catalog."
+    },
+    {
+      "type": "fix",
+      "message": "Run in Game and connected apps now use the age selected in the Test Pen. Try Child or Adult without changing the saved pet."
     }
   ]
 }

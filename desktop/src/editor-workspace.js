@@ -32,6 +32,7 @@ const itemSelector={assetId,kind:{type:'string',enum:['toy','clothes']},template
 const adjectives={type:'object',minProperties:1,additionalProperties:false,
  properties:Object.fromEntries(Object.keys(itemAdjectiveFields).map(key=>[key,integer(...itemAdjectiveRange(key))]))};
 const draftFolders=['breeds',...LOCAL_FILE_FOLDERS.filter(f=>f.accepts||f.editorKind).map(f=>f.id)];
+const trialStage={type:'string',enum:['juvenile','adult','saved']};
 const petPlacement={assetId,...poseFields,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),
  animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),
  paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)};
@@ -46,13 +47,13 @@ const penTools=[
   ...petPlacement
  },['assetId']),
  tool('pen_stage','Preview a pet as a child (juvenile), adult or at its saved age (saved). Keeps the pose, rotation and clip playback. Ends a live trial and returns the new Test Pen position and PNG. The draft is unchanged.',{
-  assetId,stage:{type:'string',enum:['juvenile','adult','saved']}
+  assetId,stage:trialStage
  },['assetId','stage']),
  tool('pen_play','Play any nonempty numbered clip from pet_poses in the Test Pen at 15 fps. Starts on frame 0 and loops by default. Choose speed 0 to hold a frame, 0.5, 1 or 2 to play. Set loop false to stop on the last frame. Returns the first PNG and playback position. Pass pose for native body and head turns in 1/256 turns, gaze and separate eyelids. Use pen_view for current frames and pen_end to stop. Use pet_measure to check actual game dimensions.',{
   ...petPlacement,speed:{type:'number',enum:[0,0.5,1,2]},loop:{type:'boolean'}
  },['assetId','animation']),
- tool('pen_run','Pass a toy draft as assetId to play with it alone and get a PNG from the game renderer. Or pass a pet draft as assetId and optionally a toy marked liveTrial. Use toyId for an edited draft or toyTemplateId to try a stock toy with a palette. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. In itemPalettes use a selected toy or worn clothing templateId. Pass paletteId for the item and optionally addballzId for its extra balls. Each takes a palette draft ID or "original". Omitted extra balls follow the item. Use hexOptions to try transparency, textured irises and pet palette swaps. Explicit false overrides automatic choices. These settings apply only to the trial. Use pen_watch to view the trial and pen_end to remove the live drafts.',{
-  assetId,lockInput:{type:'boolean',description:'Block player pointer input in the live Test Pen until Unlock Pen or the trial ends. Off by default.'},
+ tool('pen_run','Pass a toy draft as assetId to play with it alone and get a PNG from the game renderer. Or pass a pet draft as assetId and optionally a toy marked liveTrial. Use toyId for an edited draft or toyTemplateId to try a stock toy with a palette. Drag seeds out to plant them anywhere in the pen. The trial uses the pet’s selected preview age unless stage overrides it. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. In itemPalettes use a selected toy or worn clothing templateId. Pass paletteId for the item and optionally addballzId for its extra balls. Each takes a palette draft ID or "original". Omitted extra balls follow the item. Use hexOptions to try transparency, textured irises and pet palette swaps. Explicit false overrides automatic choices. These settings apply only to the trial. Use pen_watch to view the trial and pen_end to remove the live drafts.',{
+  assetId,stage:trialStage,lockInput:{type:'boolean',description:'Block player pointer input in the live Test Pen until Unlock Pen or the trial ends. Off by default.'},
   hexOptions:{type:'object',additionalProperties:false,description:'Temporary Reframed rendering options for this trial only.',
    properties:{enableTransparency:{type:'boolean',description:'Leave palette index 253 transparent.'},
     texturedIrises:{type:'boolean',description:'Apply the iris ball texture behind the eyelid.'},
@@ -390,6 +391,9 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   }
   return {...describe(asset),target:game,dependencies:linked.map(describe),hexOptions:hexSetup(game,[asset,...linked]),name:file.name,size:file.bytes.length,lost:file.lost,sha256:await assetHash(file.bytes)};
  }
+ function trialPet(asset,stage=positions.get(asset.assetId)?.stage??'saved'){
+  return {...asset,trialStage:stage};
+ }
  async function place(args,signal=idle,mode='pen_place'){
   const play=mode==='pen_play',switching=mode==='pen_stage';
   const asset=get(args.assetId,play||switching?'pet':undefined);
@@ -539,6 +543,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
     throw Error('Choose a stock toy marked liveTrial.');
    const asset=get(id),alone=asset.kind==='toy';
    if(!alone&&asset.kind!=='pet')throw Error('Choose a pet or toy draft.');
+   if(alone&&args.stage!==undefined)throw Error('Choose a pet to set the trial age.');
    if(alone&&(toyId!==undefined||toyTemplateId!==undefined))throw Error('Choose one toy per trial.');
    const toy=alone?asset:toyTemplateId!==undefined?{kind:'toy',templateId:toyTemplateId,stock:true}:toyId===undefined?undefined:get(toyId,'toy');
    if(toy&&!toy.stock&&!toy.liveTrial)throw Error('This toy only supports a still preview.');
@@ -554,7 +559,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
    const support=supportFor(asset,supportIds,toy);
    if(alone&&support.some(file=>file.kind!=='texture'))throw Error('Only textures can support a toy on its own. Use itemPalettes for colors.');
    stopPlayback();
-   const result=await trial.run(alone?null:asset,toy,signal,support,items,hexOptions,lockInput);
+   const result=await trial.run(alone?null:trialPet(asset,args.stage),toy,signal,support,items,hexOptions,lockInput);
    const content=[text(result)];
    if(alone)content.push({type:'image',mimeType:'image/png',data:trial.view().data});
    return {content};
@@ -589,7 +594,7 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(name==='pen_place'||name==='pen_view')content.push({type:'image',mimeType:'image/png',data:trial.running?trial.view().data:pen.image()});
   return {content};
  }
- return {tools,invoke,get,drop,place,clear,list,stopPlayback,validate,setTarget,supportFor,snapshot,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
+ return {tools,invoke,get,drop,place,clear,list,trialPet,stopPlayback,validate,setTarget,supportFor,snapshot,restore,recover:copy=>restore(copy,true),clearUploads:transfers.clear,
   get accept(){return Object.keys(openTypes(target)).join(',');},
   async openFile(name,bytes,folder){
    const selected=target,kind=openTypes(target,folder)[name.slice(name.lastIndexOf('.')).toLowerCase()];

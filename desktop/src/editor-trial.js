@@ -1,9 +1,24 @@
 import {folders,overrideKind} from './editor-install.js';
 import {paletteFileName} from '../../web/shared/browser-palette-file.js';
 import {copyTrialHexOptions} from '../../web/petz/browser-asset-trial-files.js';
+import {BROWSER_PET_EDITOR_AGES} from '../../web/petz/browser-pet-editor-options.js';
+import {copyPetAtAge,inspectPetAppearance,replacePetLnz} from '../../web/petz/pet-save.js';
 import {changedResources} from './editor-assets.js';
 
 export const PEN_SIZE=Object.freeze({width:640,height:400});
+
+function trialBytes({bytes,trialStage}){
+ if(!trialStage||trialStage==='saved')return bytes.slice();
+ const young=trialStage==='juvenile';
+ // Live blending uses the adult coat even at the youngest age. Match Rotate
+ // View by giving the temporary actor the selected coat and geometry together.
+ if(young){
+  const {adult,juvenile}=inspectPetAppearance(bytes).appearance;
+  const definition=row=>bytes.subarray(row.offset,row.offset+row.byteLength);
+  bytes=replacePetLnz(bytes,[{stage:'adult',before:definition(adult),after:definition(juvenile)}]);
+ }
+ return copyPetAtAge(bytes,BROWSER_PET_EDITOR_AGES[young?0:1]);
+}
 
 export async function trialConfiguration(pet,toy,templates,support=[],items=[],hexOptions){
  const files=[],names=new Set(),assetOverrides=new Map();
@@ -25,7 +40,7 @@ export async function trialConfiguration(pet,toy,templates,support=[],items=[],h
   }
  }
  const assetTrial={files};
- if(pet)assetTrial.pet={name:pet.name,bytes:pet.bytes.slice()};
+ if(pet)assetTrial.pet={name:pet.name,bytes:trialBytes(pet)};
  if(toyFile)assetTrial.toyFile=toyFile;
  else if(toy)assetTrial.toy=toy.templateId;
  // A palette staged only for a garment or toy never enables pet swaps.
@@ -106,7 +121,7 @@ export function createTrial({container:canvas,application,templates,report,activ
   if(current)throw Error('Another trial is already starting.');
   const game=application();
   if(!game?.assetTrial)throw Error('Return to a running Petz room to start a trial.');
-  const trial=current={game,abort:new AbortController()};
+  const trial=current={game,stage:pet?.trialStage,abort:new AbortController()};
   const {signal:session}=trial.abort;
   function ended(message){
    if(session.aborted)return;
@@ -171,5 +186,5 @@ export function createTrial({container:canvas,application,templates,report,activ
   }
   return {tick:current.game.currentTick(),data:canvas.toDataURL('image/png').split(',')[1]};
  }
- return {run,stop,view,get running(){return !!canvas.dataset.trialReady;}};
+ return {run,stop,view,get stage(){return current?.stage;},get running(){return !!canvas.dataset.trialReady;}};
 }
