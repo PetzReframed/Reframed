@@ -6,40 +6,23 @@ from pathlib import Path
 import unittest
 
 
-def check(source: Path):
-    # These modules read the asset directory at import time. Select the resource cases separately
-    # from executable checks, saved rooms and the full sweeps of every room animation.
-    os.environ["BABYZ_GAME_DIR"] = str(source.resolve(strict=True))
-    from tests.babyz.test_installed_adoption import RebuiltAdoptionTests
-    from tests.babyz.test_installed_baby_drawing import InstalledBabyDrawingTests
-    from tests.babyz.test_installed_block_bucket import InstalledBlockBucketTests
-    from tests.babyz.test_installed_blocks import RebuiltBlockTests
-    from tests.babyz.test_installed_bubble_machine import InstalledBubbleMachineTests
-    from tests.babyz.test_installed_clothing import RebuiltClothingTests
-    from tests.babyz.test_installed_doll_drawing import InstalledDollDrawingTests
-    from tests.babyz.test_installed_feeding import RebuiltFeedingTests
-    from tests.babyz.test_installed_kitchen import RebuiltKitchenTests
-    from tests.babyz.test_installed_live_baby import RebuiltLiveEntryTests
-    from tests.babyz.test_installed_nursery_props import RebuiltNurseryPropTests
-    from tests.babyz.test_installed_sound_bank_format import InstalledSoundBankFlacTests
-    from tests.babyz.test_installed_spoon import RebuiltSpoonTests
-    from tests.babyz.test_installed_toy_car import InstalledToyCarTests
+def rebuilt_suite():
+    """Discover resource tests separately from executable comparisons and saved rooms."""
+    folder = Path(__file__).resolve().parent
+    loader = unittest.TestLoader()
+    loader.testNamePatterns = ["*.Rebuilt*Tests.test_*"]
+    suite = loader.discover(str(folder), pattern="test_installed_*.py", top_level_dir=str(folder.parents[1]))
+    if loader.errors:
+        raise SystemExit("\n".join(loader.errors))
+    if not suite.countTestCases():
+        raise SystemExit("No rebuilt Babyz comparisons were found.")
+    return suite
 
-    suite = unittest.TestSuite()
-    for group in (RebuiltAdoptionTests, InstalledBabyDrawingTests, RebuiltBlockTests, RebuiltClothingTests,
-                  InstalledDollDrawingTests, RebuiltFeedingTests, RebuiltKitchenTests, RebuiltLiveEntryTests,
-                  RebuiltNurseryPropTests, RebuiltSpoonTests):
-        tests = unittest.defaultTestLoader.loadTestsFromTestCase(group)
-        if not tests.countTestCases():
-            raise SystemExit(f"No tests in {group.__name__}")
-        suite.addTests(tests)
-    # These classes also have tests that need Babyz.exe or a separate reference encoder.
-    suite.addTests((
-        InstalledSoundBankFlacTests("test_the_game_codec_preserves_the_crib_recordings_in_slot_order"),
-        InstalledBlockBucketTests("test_block_bucket_and_block_catalogues_filmstrip_and_sounds"),
-        InstalledBubbleMachineTests("test_bubble_machine_catalogue_filmstrips_and_sounds"),
-        InstalledToyCarTests("test_red_toy_car_catalogue_filmstrip_sounds_and_banner"),
-    ))
+
+def check(source: Path):
+    # Test modules read the asset directory at import time.
+    os.environ["BABYZ_GAME_DIR"] = str(source.resolve(strict=True))
+    suite = rebuilt_suite()
     expected = suite.countTestCases()
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     if result.testsRun != expected or result.skipped or not result.wasSuccessful():

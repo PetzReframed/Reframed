@@ -26,7 +26,7 @@ DOLLS = tuple(sorted(ALL_DOLLS))
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the live dolls.")
 @unittest.skipUnless(NODE, "Node.js draws the converted dolls with web/babyz/ball-model-drawing.mjs")
-class InstalledDollDrawingTests(unittest.TestCase):
+class RebuiltDollDrawingTests(unittest.TestCase):
     def test_the_live_dolls_match_the_prepared_pictures_of_their_resting_frame(self):
         game = Path(GAME_DIR)
         # The pictures take the Nursery backdrop's palette, as the page does.

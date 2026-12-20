@@ -2295,6 +2295,62 @@ test("a food offer below 500 goes straight to hand feeding and a more distant on
   }
 });
 
+test("a long refusal moves the baby away before the feeding goal ends", () => {
+  for (const end of ["arrival", "timeout", "normal"]) {
+    const view = sucklePage({words: [396]});
+    const food = {dataset: {toyKind: "cracker", edible: "100"}};
+    const goals = createGoalManager(view);
+    Object.assign(view, {
+      inHand: toy => toy === food, toyDistance: () => 20, feedOnFloor: () => true,
+      feedingResult: () => end === "normal" ? 0 : 1,
+      feel(...args) { view.calls.push(["feel", ...args]); },
+      moveFromFood() { view.calls.push(["moveFromFood"]); return true; },
+    });
+    goals.addGoal({id: 7, priority: 98, sprite: food});
+    goals.update();
+    view.calls.length = 0;
+    goals.setPlanStepStatus(3);
+    if (end !== "normal") {
+      assert.deepEqual(view.calls, [["feel", 2, 25, {seconds: 3}], ["moveFromFood"]]);
+      assert.equal(goals.active().plan.step, 9);
+      assert.equal(goals.active().plan.resume, 12);
+      view.tick(83);
+      goals.update();
+      assert.equal(goals.active().id, 7);
+      if (end === "timeout") {
+        view.tick();
+        goals.update();
+      } else goals.setPlanStepStatus(3);
+    }
+    assert.equal(goals.active().id, -1);
+    assert.equal(view.words.length, 0);
+    assert.equal(view.calls.filter(([call]) => call === "moveFromFood").length, Number(end !== "normal"));
+  }
+});
+
+test("the baby throws food taken from its mouth before returning to an offered Spoon", () => {
+  const view = sucklePage({words: [396, 396, 0]});
+  const spoon = {dataset: {food: "banana", mouthBall: "1"}}, portion = {dataset: {toyKind: "food-blob"}};
+  const goals = createGoalManager(view);
+  Object.assign(view, {
+    inHand: toy => toy === spoon, toyDistance: () => 20, feedOnFloor: () => true,
+    feedingResult: () => 2, takeFoodOnFloor() { view.calls.push(["takeFoodOnFloor"]); },
+    heldSprite: () => goals.active().phase === 4 ? portion : null,
+    throwHeld(target) { view.calls.push(["throwHeld", target]); return true; },
+  });
+  goals.addGoal({id: 7, priority: 98, sprite: spoon});
+  goals.update();
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["takeFoodOnFloor"]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["throwHeld", null]);
+  assert.equal(goals.active().phase, 4);
+  goals.setPlanStepStatus(3);
+  assert.equal(goals.active().phase, 3);
+  assert.equal(goals.active().plan.step, 5);
+  assert.equal(view.words.length, 0);
+});
+
 test("an ill baby walks to the dropper in the hand, watches it and suckles it once its tip is at the mouth", () => {
   const view = sucklePage();
   const goals = suckle(view);

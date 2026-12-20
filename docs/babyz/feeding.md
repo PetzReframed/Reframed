@@ -441,6 +441,16 @@ Every 15th update, a baby with at least two chews left can spit food out. The ch
 
 The [chair](../../tests/babyz/kitchen-spoon.test.mjs), [floor](../../tests/babyz/idle-goal.test.mjs) and [Kitchen](../../tests/babyz/kitchen-fridge.test.mjs) checks follow the cues through pickup, release and cleanup. [Script tests](../../tests/babyz/test_food_reactions.py) build short action lists and check both complete and missing reactions.
 
+### After hand feeding on the floor
+
+State 23 checks for a long refusal after an action finishes (`0x59f39b–0x59f3fe`). If the baby dislikes the food and has waited more than 168 updates, there is a 25 percent chance of ending the offer. The high chair has a shorter limit of 140 updates.
+
+Plan 14 (`0x56cf55`, `0x56d183–0x56d3ac`) reads the result at step 6.
+
+- The usual path goes to step 12. A long refusal goes through step 8 first. The baby reacts for three seconds and walks toward a point 200 units behind it. Arrival or a wait longer than five seconds ends the walk.
+- When the baby takes food from its mouth, step 36 plays action 393. Step 38 advances to 40 while the baby holds the serving. The eating goal then switches to plan 41 (`0x5458a0`). In the single-baby house there is no other baby to aim at. Cue 3 of action 392 launches the serving. The baby can return to the same offer if the player still holds it.
+- Steps 12 and 40 check whether the feeder is present. With no partner, `HandleRewarded` makes the reinforcement draw but the original learning routine returns without changing a value (`0x5cf0e8`, `0x5cfd9e`). The [planner](autonomous-play.md#after-a-completed-landing) can then choose the next activity.
+
 ### A snack on the floor
 
 A baby can pick up a loose cracker or cookie. A room glance on update 42 or after a drop sends event 19 or 21. The eating goal has priority 99 below fullness 10 with energy above 10. A trainable treat can still interest a full baby, normally at priority 75. A separate play goal competes for the same snack.
@@ -450,7 +460,7 @@ The baby approaches and picks it up with plan 23, then eats it with plan 9. Stat
 ## Not established
 
 - The original's names for brain values 3 to 7, which [the illness](illness.md#the-values) names by what the game does with them.
-- The food fight and the reward step of plan 14.
+- Target selection and reactions in a food fight between babies.
 - How crying for food starts and stops outside the states above.
 - The meaning of trait 0, of the shell byte `0x2b` and of the shell field `0x594` in `LoadBabyBiorhythms`.
 - Which variants a recorded session plays. The page draws from its own generator for actions with several scripts. The original takes a number from the baby's `ScriptRand` table.
@@ -463,7 +473,7 @@ The baby approaches and picks it up with plan 23, then eats it with plan 9. Stat
 
 ## What the browser feeding loop needs next
 
-Check how plan 14 rewards a successful feeding and returns the baby to play through the [planner](autonomous-play.md#after-a-completed-landing). Compare the timing of chewing and the transfer of food textures with the original.
+Compare the timing of chewing and the transfer of food textures with the original.
 
 ## Bugs
 

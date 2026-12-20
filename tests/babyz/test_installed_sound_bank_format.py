@@ -20,15 +20,7 @@ GAME = os.environ.get("BABYZ_GAME_DIR")
 
 @unittest.skipUnless(GAME, "Set BABYZ_GAME_DIR to the rebuilt source or the Babyz installation.")
 @unittest.skipUnless(NODE, "Node.js runs the game's FLAC codec.")
-class InstalledSoundBankFlacTests(unittest.TestCase):
-    def test_the_game_codec_preserves_the_crib_recordings_in_slot_order(self):
-        self.check_crib({sounds_flac.OWN: "own"})
-
-    @unittest.skipUnless(os.environ.get(sounds_flac.TOOLS),
-                         "Set PETZ_FLAC_TOOLS to the folder of the reference flac program.")
-    def test_the_crib_s_flac_streams_hold_its_decoded_recordings(self):
-        self.check_crib({sounds_flac.TOOLS: os.environ[sounds_flac.TOOLS]})
-
+class CribRecordings(unittest.TestCase):
     def check_crib(self, encoder):
         room = PeFile(Path(GAME) / NURSERY_MODULE)
         language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
@@ -52,6 +44,18 @@ class InstalledSoundBankFlacTests(unittest.TestCase):
                 self.assertEqual(samples(wav), samples(original))
                 self.assertLess(len(flac), len(wav))
                 self.assertEqual(samples(sounds_flac.decode(flac)), samples(wav))
+
+
+class RebuiltSoundBankFlacTests(CribRecordings):
+    def test_the_game_codec_preserves_the_crib_recordings_in_slot_order(self):
+        self.check_crib({sounds_flac.OWN: "own"})
+
+
+class InstalledSoundBankFlacTests(CribRecordings):
+    @unittest.skipUnless(os.environ.get(sounds_flac.TOOLS),
+                         "Set PETZ_FLAC_TOOLS to the folder of the reference flac program.")
+    def test_the_crib_s_flac_streams_hold_its_decoded_recordings(self):
+        self.check_crib({sounds_flac.TOOLS: os.environ[sounds_flac.TOOLS]})
 
 
 if __name__ == "__main__":

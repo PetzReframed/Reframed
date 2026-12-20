@@ -99,6 +99,39 @@ class InstalledBlockBucketTests(unittest.TestCase):
         self.assertEqual([exe.get_data(address - base + 10 * number, 10).partition(b"\0")[0].decode("ascii")
                           for number in range(12)], names)
 
+    def test_playroom_pages_carry_the_block_bucket_from_the_closet(self):
+        game = Path(GAME_DIR)
+        expected = [group for group in ("RestingA", "GrabbedA", "DroppedA") for _ in range(GROUPS[group][1])]
+        pages = {}
+        with TemporaryDirectory() as temp:
+            for layout in ("larger", "smaller"):
+                page = Path(temp) / f"playroom-{layout}.html"
+                write_room_page(game, "Playroom", page, smaller_layout=layout == "smaller")
+                pages[layout] = page.read_text(encoding="utf-8")
+        for layout, html in pages.items():
+            with self.subTest(layout=layout):
+                start = html.index('id="playroom-block-bucket"')
+                element = html[start:html.index("</svg>", start)]
+                # No first fill places a bucket, so the element is the hidden model of the closet's copies.
+                tag = html[html.rindex("<g", 0, start):html.index(">", start)]
+                for attribute in ('data-toy-kind="block-bucket"', 'aria-label="Block Bucket"',
+                                  'data-room="Playroom"', 'data-toy-size="100"'):
+                    self.assertIn(attribute, tag)
+                self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
+                self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), expected)
+                self.assertEqual(element.count('display="none"'), len(expected) - 1)
+                self.assertRegex(html, 'data-closet-item="block-bucket"[^>]*data-takes="block-bucket"')
+                self.assertRegex(html, r' data-keeps="[^"]*\bblock-bucket\b')
+                for event, call in LINES:
+                    self.assertIn(f'toyScene.addEventListener("babyz-block-bucket-{event}", () => '
+                                  f'playFoley({call}));', html)
+                self.assertRegex(html, r"Drag [^.]*\bthe block bucket\b[^.]* out of the closet to take one\.")
+                # The bucket gives the hand the blocks of Block.toy (tests/babyz/test_installed_blocks.py).
+                self.assertIn(" Press the top of the block bucket to take a block out,", html)
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltBlockBucketTests(unittest.TestCase):
     def test_block_bucket_and_block_catalogues_filmstrip_and_sounds(self):
         game = Path(GAME_DIR)
         toy = PeFile(game / MODULE)
@@ -131,36 +164,6 @@ class InstalledBlockBucketTests(unittest.TestCase):
         # The list ends with an empty row.
         self.assertEqual([PureWindowsPath(path.strip()).stem.upper() for path in sound_paths(block, listing)[1]],
                          [*BLOCK_SOUNDS, ""])
-
-    def test_playroom_pages_carry_the_block_bucket_from_the_closet(self):
-        game = Path(GAME_DIR)
-        expected = [group for group in ("RestingA", "GrabbedA", "DroppedA") for _ in range(GROUPS[group][1])]
-        pages = {}
-        with TemporaryDirectory() as temp:
-            for layout in ("larger", "smaller"):
-                page = Path(temp) / f"playroom-{layout}.html"
-                write_room_page(game, "Playroom", page, smaller_layout=layout == "smaller")
-                pages[layout] = page.read_text(encoding="utf-8")
-        for layout, html in pages.items():
-            with self.subTest(layout=layout):
-                start = html.index('id="playroom-block-bucket"')
-                element = html[start:html.index("</svg>", start)]
-                # No first fill places a bucket, so the element is the hidden model of the closet's copies.
-                tag = html[html.rindex("<g", 0, start):html.index(">", start)]
-                for attribute in ('data-toy-kind="block-bucket"', 'aria-label="Block Bucket"',
-                                  'data-room="Playroom"', 'data-toy-size="100"'):
-                    self.assertIn(attribute, tag)
-                self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
-                self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), expected)
-                self.assertEqual(element.count('display="none"'), len(expected) - 1)
-                self.assertRegex(html, 'data-closet-item="block-bucket"[^>]*data-takes="block-bucket"')
-                self.assertRegex(html, r' data-keeps="[^"]*\bblock-bucket\b')
-                for event, call in LINES:
-                    self.assertIn(f'toyScene.addEventListener("babyz-block-bucket-{event}", () => '
-                                  f'playFoley({call}));', html)
-                self.assertRegex(html, r"Drag [^.]*\bthe block bucket\b[^.]* out of the closet to take one\.")
-                # The bucket gives the hand the blocks of Block.toy (tests/babyz/test_installed_blocks.py).
-                self.assertIn(" Press the top of the block bucket to take a block out,", html)
 
 
 if __name__ == "__main__":

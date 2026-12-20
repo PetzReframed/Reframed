@@ -1,4 +1,4 @@
-"""Compare the house page's travel between the rooms with a supplied Babyz installation (babyz/travel.md)."""
+"""Compare house navigation with rebuilt resources and the original program (babyz/travel.md)."""
 
 from hashlib import sha256
 import json
@@ -387,7 +387,8 @@ def added(code: bytes) -> int:
     return struct.unpack_from("<i", code, 1)[0]
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
 class InstalledTravelTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -507,37 +508,6 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual([self.text(at) for at in (0x65525d, 0x654ef5, 0x65553c)],
                          ["House Navigation", "Digital Camera", "Voice Recognition Microphone"])
 
-    def test_bar_and_house_frames_are_the_reference_ones(self):
-        library = PeFile(GAME / LIBRARY)
-        bar, house = frames_of(library, BAR_FILMSTRIP), frames_of(library, HOUSE_FILMSTRIP)
-        for reference, frames in ((BAR, bar), (HOUSE, house)):
-            named = {frame["name"]: bounds(frame) for frame in frames}
-            self.assertEqual({frame["name"]: named.get(frame["name"]) for frame in reference},
-                             {frame["name"]: bounds(frame) for frame in reference})
-        drawn = {*TILES, *(name for _, _, _, lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed))}
-        self.assertEqual(drawn - {frame["name"] for frame in house}, set())
-        used = {f"{button}_{corner}_{state}" for corner in NAV_OFFSET for button in ("Pic", "Nav", "Mic")
-                for state in "LD"}
-        self.assertLessEqual(used, {frame["name"] for frame in bar})
-        # Of the buttons' frames only the Back Yard's pressed one is larger than its button, so the page cuts it.
-        sizes = {frame["name"]: (frame["width"], frame["height"]) for frame in house}
-        larger = [name for _, _, (width, height), lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed)
-                  if sizes[name][0] > width or sizes[name][1] > height]
-        self.assertEqual(larger, ["HouseNavYard_L"])
-        # The authored layout tests' rooms come out the same from the installation's frames.
-        for size in ((1024, 768), (800, 600)):
-            for corner in (None, *NAV_OFFSET):
-                self.assertEqual(house_layout(bar, house, *size, corner), house_layout(BAR, HOUSE, *size, corner), size)
-
-    def test_bar_and_house_play_slot_0_of_their_lists(self):
-        library, waves = PeFile(GAME / LIBRARY), PeFile(GAME / WAVES)
-        for name, recording in (("SOUNDS_BBAR_X1", "BUTTON01"), ("SOUNDS_HOUSENAV", "HOUSEBUTTON")):
-            with self.subTest(name=name):
-                listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", name))
-                self.assertEqual(PureWindowsPath(sound_paths(library, listing)[1][0].strip()).stem.upper(), recording)
-                bank = sound_bank(library, waves, listing.language, name, {"press": [0]})
-                self.assertEqual((bank["press"], len(bank["clips"])), ([0], 1))
-
     def test_page_from_the_installation(self):
         with TemporaryDirectory() as temp:
             output = Path(temp) / "house.html"
@@ -579,6 +549,40 @@ class InstalledTravelTests(unittest.TestCase):
         # Local Files' palette: the game's 256 colours, white at 245, the fill of a photo without its background.
         colors = page.having("id", "babyz-photo-palette")[0][1]["data-palette"].split(",")
         self.assertEqual((len(colors), colors[245]), (256, "#ffffff"))
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltTravelTests(unittest.TestCase):
+    def test_bar_and_house_frames_are_the_reference_ones(self):
+        library = PeFile(GAME / LIBRARY)
+        bar, house = frames_of(library, BAR_FILMSTRIP), frames_of(library, HOUSE_FILMSTRIP)
+        for reference, frames in ((BAR, bar), (HOUSE, house)):
+            named = {frame["name"]: bounds(frame) for frame in frames}
+            self.assertEqual({frame["name"]: named.get(frame["name"]) for frame in reference},
+                             {frame["name"]: bounds(frame) for frame in reference})
+        drawn = {*TILES, *(name for _, _, _, lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed))}
+        self.assertEqual(drawn - {frame["name"] for frame in house}, set())
+        used = {f"{button}_{corner}_{state}" for corner in NAV_OFFSET for button in ("Pic", "Nav", "Mic")
+                for state in "LD"}
+        self.assertLessEqual(used, {frame["name"] for frame in bar})
+        # Of the buttons' frames only the Back Yard's pressed one is larger than its button, so the page cuts it.
+        sizes = {frame["name"]: (frame["width"], frame["height"]) for frame in house}
+        larger = [name for _, _, (width, height), lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed)
+                  if sizes[name][0] > width or sizes[name][1] > height]
+        self.assertEqual(larger, ["HouseNavYard_L"])
+        # The authored layout tests' rooms come out the same from the resource frames.
+        for size in ((1024, 768), (800, 600)):
+            for corner in (None, *NAV_OFFSET):
+                self.assertEqual(house_layout(bar, house, *size, corner), house_layout(BAR, HOUSE, *size, corner), size)
+
+    def test_bar_and_house_play_slot_0_of_their_lists(self):
+        library, waves = PeFile(GAME / LIBRARY), PeFile(GAME / WAVES)
+        for name, recording in (("SOUNDS_BBAR_X1", "BUTTON01"), ("SOUNDS_HOUSENAV", "HOUSEBUTTON")):
+            with self.subTest(name=name):
+                listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", name))
+                self.assertEqual(PureWindowsPath(sound_paths(library, listing)[1][0].strip()).stem.upper(), recording)
+                bank = sound_bank(library, waves, listing.language, name, {"press": [0]})
+                self.assertEqual((bank["press"], len(bank["clips"])), ([0], 1))
 
 
 if __name__ == "__main__":

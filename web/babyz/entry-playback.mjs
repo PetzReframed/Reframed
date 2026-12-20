@@ -1043,9 +1043,22 @@ const PLANS = {
       }
     } else if (plan.step === 4) {
       if (!page.inHand(sprite) || !page.feedOnFloor(sprite)) goals.planFailure();
-    } else if (plan.step === 6 && page.takingFood?.()) goals.setupGoToStep(plan, 36);
-    else if (plan.step === 36) page.takeFoodOnFloor();
-    else if (plan.step === 8 || plan.step === 38) goals.planSuccess();
+    } else if (plan.step === 6) {
+      // State 23 returns 1 for a long refusal, 2 to take the serving in hand.
+      goals.setupGoToStep(plan, [12, 8, 36][page.feedingResult()]);
+    } else if (plan.step === 8) {
+      plan.resume = 12;
+      page.feel(2, 25, {seconds: 3});
+      if (!page.moveFromFood()) goals.setupGoToStep(plan, 12);
+    } else if (plan.step === 9 && plan.stepSeconds > 5) {
+      goals.setupGoToStep(plan, 12);
+    } else if (plan.step === 36) page.takeFoodOnFloor();
+    else if (plan.step === 12 || plan.step === 40) {
+      // HandleRewarded with an empty partner (0x5cf0e8) draws for reinforcement
+      // when the feeder is still there. The original learning routine is empty.
+      if (page.inHand(sprite) || page.toyThere(sprite)) percent(page);
+      goals.planSuccess();
+    }
   },
   // State 25 handles feeding and the tray directly. An offered toy takes step 2 to 48 (0x56d9ad).
   // Step 49 watches the distance even after the hand lets go. Both the grab and a fumble return to step 0
@@ -1775,7 +1788,16 @@ export function createGoalManager(page) {
     // Goal 7 keeps its place through pickup. A fresh goal here would make the
     // baby choose whether to put the snack down before it could take the bite.
     if (goal.status === 3 || goal.status === 4) {
-      if (goal.phase !== 1) {
+      // Step 40 marks the serving for a throw (0x5458a0). The same goal
+      // resumes hand feeding after the throw if the original offer remains.
+      if (goal.status === 3 && goal.phase === 3 && goal.plan.step === 40) {
+        again(goal);
+        goal.phase = 4;
+        percent(page); // FindABabyOrWallToThrowAt finds no other baby and skips walls.
+        Object.assign(goal.plan, {id: 41, target: null});
+        return;
+      }
+      if (goal.phase !== 1 && !(goal.status === 3 && goal.phase === 4 && page.inHand(goal.sprite))) {
         goal.status = 5;
         return;
       }
@@ -3028,7 +3050,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     reached: (toy, move) => targetReached({...move, toy}, drawPoint(heldRect(toy)), true),
     mouthDistance: toy => suckleDistances(toy).toy,
     suckleSprite, feedOnFloor, stopFloorFeeding, eatHeld,
-    takingFood: () => Boolean(seat?.fromMouth), takeFoodOnFloor,
+    feedingResult: () => seat.fromMouth ? 2 : seat.refusedFood ? 1 : 0,
+    takeFoodOnFloor,
+    moveFromFood() {
+      const [x, y] = drawPoint(drawRect()), [dx, dy] = projectPoint(turn, -200);
+      return locomoteToPoint([x + dx, y + dy]);
+    },
   });
   // The baby's update count, stored scripts and voice (createBabyState). A place bound without the pose view keeps
   // its own and hears every word.
@@ -4698,7 +4725,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function feedOnFloor(toy) {
     if (seat?.state !== "floor" || !eatsOffered || handFood(toy) === undefined) return false;
     interactorToy = toy;
-    Object.assign(seat, {reach: null, look: null, offered: toy, floorFed: true});
+    Object.assign(seat, {reach: null, look: null, offered: toy, floorFed: true, refusedFood: false});
     endLocomotion();
     enterHandFed();
     return true;
@@ -4755,7 +4782,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function stopFloorFeeding() {
     if (seat?.floorFed) finishFeeding();
-    if (seat?.state === "floor") seat.fromMouth = false;
+    if (seat?.state === "floor") {
+      if (seat.refusedFood && seat.locomote) endLocomotion();
+      seat.fromMouth = seat.refusedFood = false;
+    }
   }
   function takeFoodOnFloor() {
     keepRest();
@@ -4781,6 +4811,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     carry(serving.portion);
     onFeeding?.("toy-baby-hold", {toy: serving.portion.id});
     carryToy();
+    if (percentChance(50)) look("user");
   }
   function leaveHandFed(status = 3) {
     // Plan 15 returns to the chair. Plan 14 gives the floor back to the goal manager.
@@ -4960,6 +4991,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat.spitting) {
       if (percentChance(50)) leavePlace();
       seat.spitting = null;
+    }
+    // Test after a completed action (0x59f39b). A seated feeding times out at 140.
+    if (seat.floorFed && seat.disliked && seat.waited > 168 && percentChance(25)) {
+      seat.refusedFood = true;
+      leaveHandFed();
+      return;
     }
     // At a completed action: an open mouth with nothing offered ends the state with status 3. The baby looks at what
     // feeds it at a 75 percent chance, and otherwise at the player. With the cursor as the feeder it looks only at a 50
@@ -7332,10 +7369,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const [dx, dy] = [at[0] - from[0], at[1] - from[1]];
       const count = Math.max(Math.trunc(Math.round(Math.sqrt(dx * dx + dy * dy)) / 50), 2);
       flight = {toy, from, to: at, count, done: 0, velocity: null};
-    } else onFeeding?.("toy-baby-drop", {toy: toy.id});
+    } else if (toy.dataset.toyKind !== "food-blob") onFeeding?.("toy-baby-drop", {toy: toy.id});
     const velocity = projectPoint(rand2(96, 128, random) * (turn > -15 ? 1 : -1), rand2(60, 100, random));
     rand2(4, 15, random);
     if (aimed) flight.velocity = velocity;
+    // A food serving starts moving on release. It has no second swat handler.
+    else if (toy.dataset.toyKind === "food-blob") onFeeding?.("toy-baby-drop", {toy: toy.id, dx: velocity[0], dy: velocity[1]});
     else onFeeding?.("toy-swat", {toy: toy.id, dx: velocity[0], dy: velocity[1]});
     lookAt(toy);
   }

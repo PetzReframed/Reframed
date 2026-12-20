@@ -263,7 +263,7 @@ FIELD_USES = {EXE: (4, 4), TOYZ + "Rattle.toy": (1, 1), TOYZ + "Spoon.toy": (1, 
 
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
-class InstalledBabyDrawingTests(unittest.TestCase):
+class RebuiltBabyDrawingTests(unittest.TestCase):
     def test_the_outline_color_is_black_in_the_palette_of_every_room(self):
         for room in ROOMS:
             module = PeFile(Path(GAME_DIR) / f"Resource/Area/{room}.env")

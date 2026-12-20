@@ -4,7 +4,8 @@
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_play_music`. Each case decodes the
 instructions at the addresses that `searchEventGoals`, `PLANS[26]`, `playMusic` and `musicUpdate` in
 `web/babyz/entry-playback.mjs` and the section of the documentation cite, or reads the metascripts and the toy modules
-they rely on, so a different build fails instead of passing silently.
+they rely on, so a different build fails instead of passing silently. The scripts for the Floor Piano and Drum
+also run against rebuilt files.
 """
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ import unittest
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.entry_animation import MUSIC_METASCRIPTS, drum_groups, metascripts, piano_groups
+from tools.babyz.program import EXECUTABLE, script_source
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -21,18 +23,14 @@ BABY_VTABLE = 0x6ce744
 GOAL_MANAGER_VTABLE = 0x6c9b30
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to compare the play at an instrument with a Babyz installation")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / EXECUTABLE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
 class InstalledPlayMusicTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import capstone
-        game = Path(GAME_DIR)
-        cls.exe = PeFile(game / "Babyz.exe")
+        cls.exe = PeFile(Path(GAME_DIR) / EXECUTABLE)
         cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        module = PeFile(game / "Resource/BabyzRez.dll")
-        specs = command_table((game / "Babyz.exe").read_bytes())
-        cls.master = ScpFile(module.get("SCP", "BABY"), specs)
-        cls.sources = [("BABY", cls.master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
 
     def read(self, address, size):
         offset = self.exe.rva_offset(address - IMAGE_BASE, size)
@@ -281,21 +279,6 @@ class InstalledPlayMusicTests(unittest.TestCase):
                          [("call", "dword ptr [0x6c842c]"), ("sar", "eax, 2"), ("mov", "ecx, 0x64"),
                           ("cmp", "edx, dword ptr [ebp + 8]"), ("setl", "al")])
 
-    def test_metascript_536_sits_without_the_cue_that_sounds_the_instrument(self):
-        # Metascript 536 looks at the instrument with cue 4 and plays action 3, and 537, the Drum's, action 2. Neither
-        # carries cue 6, and neither action carries a cue: they are single sequences of frames, action 3 in state 4.
-        self.assertIn(536, MUSIC_METASCRIPTS)
-        scripts = metascripts(self.sources, (536, 537))
-        for name, action in (("536", 3), ("537", 2)):
-            script, = scripts[name]
-            self.assertEqual(script[0], ["cueCode1", 4])
-            self.assertEqual({op[1] for op in script if op[0] == "playAction2"}, {action})
-            self.assertEqual({op[1] for op in script if op[0] == "cueCode1"}, {4})
-        for action in (2, 3):
-            self.assertEqual({tuple(ins.command for ins in self.master.scripts[offset].instructions)
-                              for offset in self.master.actions[action].scripts}, {("startPos", "sequence2", "endPos")})
-        self.assertEqual((self.master.actions[3].start_state, self.master.actions[3].end_state), (4, 4))
-
     def test_the_drum_docks_and_attaches_at_universal_ball_24_and_beats_on_the_strike_frames(self):
         self.assertEqual(self.at(0x6067c0, 0x6067ea, 0x60680f, 0x606819, 0x60684e,
                                  0x60685b, 0x60687b, 0x6068a0, 0x605881, 0x60588b, 0x6058a1),
@@ -309,13 +292,6 @@ class InstalledPlayMusicTests(unittest.TestCase):
                          [("push", "0x212"), ("push", "0x210"), ("call", "0x4f8f5f"),
                           ("add", "ecx, 0x221"), ("call", "0x626008"), ("push", "0x212"),
                           ("push", "0x210"), ("add", "eax, 0x219")])
-        groups, scripts, names, align = drum_groups(self.sources, self.master)
-        self.assertEqual(set(scripts), {"537", "540", "544", "546", "547"})
-        self.assertEqual(set(names), {"528", "529", "530"})
-        self.assertEqual([(a, b, len(frames)) for _, a, b, frames in groups],
-                         [(55, 55, 10), (55, 55, 14), (55, 55, 10), (4, 3, 26)])
-        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [5839, 5849])
-        self.assertEqual(groups[-1][-1][align][0], 1576)
 
     def test_the_saved_music_stage_selects_the_key_range_and_solo_actions(self):
         self.assertEqual(self.at(0x6059c3, 0x6059ef, 0x605a48, 0x6065c0, 0x6065df, 0x6065e1, 0x6065e3,
@@ -331,13 +307,6 @@ class InstalledPlayMusicTests(unittest.TestCase):
                          [("push", "0x64"), ("push", "0x14"), ("push", "8"), ("push", "5"),
                           ("call", "0x4f9033"), ("push", "0x32"), ("mov", "dword ptr [eax + 0x5420], 0x1f9"),
                           ("push", "0x50"), ("and", "eax, 0xc"), ("add", "eax, 0x218"), ("add", "edx, 0x221")])
-        groups, scripts, names, commands = piano_groups(self.sources, self.master)
-        self.assertEqual({key: len(value) for key, value in scripts.items()},
-                         {"545": 1, "546": 7, "547": 3, "548": 1})
-        self.assertEqual([group[1:3] for group in groups[:2]], [(4, 53), (53, 4)])
-        self.assertEqual(set(names), {"505", "516", "517", "518"})
-        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [1040, 1049, 1058])
-        self.assertEqual(commands, {f"{n}-0": [(1, "cue24", 50)] for n in (505, 517, 518)})
 
     def test_hits_on_the_current_instrument_restart_one_timer_and_can_advance_a_beginner(self):
         self.assertEqual(self.at(0x5308c6, 0x5308cc, 0x5308e9, 0x5308f8, 0x530906, 0x606058, 0x606976,
@@ -398,6 +367,50 @@ class InstalledPlayMusicTests(unittest.TestCase):
                         if pushes and pushes[-1] == "0x22":
                             found.add(path.name)
         self.assertEqual(found, {"Drum.toy", "Floor Piano.toy"})
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltPlayMusicTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        specs = command_table(script_source(game))
+        cls.master = ScpFile(module.get("SCP", "BABY"), specs)
+        cls.sources = [("BABY", cls.master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
+
+    def test_metascript_536_sits_without_the_cue_that_sounds_the_instrument(self):
+        # Metascript 536 looks at the instrument with cue 4 and plays action 3, and 537, the Drum's, action 2. Neither
+        # carries cue 6, and neither action carries a cue: they are single sequences of frames, action 3 in state 4.
+        self.assertIn(536, MUSIC_METASCRIPTS)
+        scripts = metascripts(self.sources, (536, 537))
+        for name, action in (("536", 3), ("537", 2)):
+            script, = scripts[name]
+            self.assertEqual(script[0], ["cueCode1", 4])
+            self.assertEqual({op[1] for op in script if op[0] == "playAction2"}, {action})
+            self.assertEqual({op[1] for op in script if op[0] == "cueCode1"}, {4})
+        for action in (2, 3):
+            self.assertEqual({tuple(ins.command for ins in self.master.scripts[offset].instructions)
+                              for offset in self.master.actions[action].scripts}, {("startPos", "sequence2", "endPos")})
+        self.assertEqual((self.master.actions[3].start_state, self.master.actions[3].end_state), (4, 4))
+
+    def test_the_drum_strike_and_alignment_frames(self):
+        groups, scripts, names, align = drum_groups(self.sources, self.master)
+        self.assertEqual(set(scripts), {"537", "540", "544", "546", "547"})
+        self.assertEqual(set(names), {"528", "529", "530"})
+        self.assertEqual([(a, b, len(frames)) for _, a, b, frames in groups],
+                         [(55, 55, 10), (55, 55, 14), (55, 55, 10), (4, 3, 26)])
+        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [5839, 5849])
+        self.assertEqual(groups[-1][-1][align][0], 1576)
+
+    def test_the_floor_piano_solo_actions_and_cues(self):
+        groups, scripts, names, commands = piano_groups(self.sources, self.master)
+        self.assertEqual({key: len(value) for key, value in scripts.items()},
+                         {"545": 1, "546": 7, "547": 3, "548": 1})
+        self.assertEqual([group[1:3] for group in groups[:2]], [(4, 53), (53, 4)])
+        self.assertEqual(set(names), {"505", "516", "517", "518"})
+        self.assertEqual([f for *_, frames in groups for f, mask, *_ in frames if mask & 64], [1040, 1049, 1058])
+        self.assertEqual(commands, {f"{n}-0": [(1, "cue24", 50)] for n in (505, 517, 518)})
 
 
 if __name__ == "__main__":

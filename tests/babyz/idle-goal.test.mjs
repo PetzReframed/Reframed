@@ -549,7 +549,10 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       });
     }
     nodes["reach-24-3-0"].dataset.liveFrame = "502";
-    for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.suckleBall ??= "0,-10";
+    for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) {
+      node.dataset.suckleBall ??= "0,-10";
+      node.dataset.headBall ??= "0,-10";
+    }
   }
   if (instrument) {
     const dock = {pivots: "0,0 0,0 0,0 0,35", glueBall: "0,0", liveFrame: "515"};
@@ -1519,11 +1522,11 @@ test("a baby crying for milk notices the offered bottle and stops crying when it
 });
 
 // The bottle starts 44 below the mouth, putting ball 3 exactly 20 away. Word 120 draws goal 34 over goal 23.
-function floorSnack(kind, y, {reactions = false, foodPortion} = {}) {
+function floorSnack(kind, y, {reactions = false, foodPortion, stored} = {}) {
   const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
   if (reactions) state.development[3] = 4;
   const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, suckle: true, entry: "24,24",
-                         play: reactions, hold: reactions, foodPortion, sit: 3, words: Array(500).fill(120)});
+                         play: reactions, hold: reactions, foodPortion, stored, sit: 3, words: Array(500).fill(120)});
   const snack = {id: kind, dataset: {toyKind: kind, edible: "100", flavor: "-1", drawRect: "-5,-5,5,5"},
                  getAttribute: name => name === "transform" ? `translate(500 ${y})` : null};
   baby.nodes[kind] = snack;
@@ -1548,6 +1551,22 @@ test("a baby on the floor notices the offered snack and takes one bite within te
     assert.deepEqual(baby.sent("meal"), [{flavor: -1}]);
     assert.equal(baby.sent("treat-eaten").length, 1);
     assert.equal(baby.at(), "translate(500 640)");
+  }
+});
+
+test("a baby moves away from a prolonged offer of disliked food on a draw below 25 percent", () => {
+  for (const draw of [24, 25]) {
+    // Leave room to back up. The horizon clips the target to y 630, within reach from the usual y 640.
+    const {baby} = floorSnack("cookie", 735, {stored: {dislikedFoods: "110"}});
+    baby.moveTo(500, 710);
+    baby.words.length = 0;
+    baby.words.push(...Array(2000).fill(draw * 4));
+    const start = baby.at();
+    baby.updates(160);
+    assert.equal(baby.at(), start);
+    baby.updates(60);
+    assert.equal(baby.at() !== start, draw < 25);
+    assert.deepEqual(baby.sent("meal"), []);
   }
 });
 
@@ -1603,6 +1622,13 @@ test("a floor-fed baby takes the bite in hand on cue 2 of action 393 only when a
       assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: portion.id}]);
       assert.equal(baby.heldBall(), "119");
       assert.equal(portion.getAttribute("transform"), heldPlace(baby));
+      for (let i = 0; i < 16 && !baby.sent("toy-baby-drop").length; i++) baby.update();
+      const [drop] = baby.sent("toy-baby-drop");
+      assert.equal(drop?.toy, portion.id);
+      assert.ok(drop.dy < 0 && Math.abs(drop.dx) > 0);
+      assert.equal(baby.heldBall(), undefined);
+      assert.deepEqual(baby.sent("toy-swat"), []);
+      assert.deepEqual(baby.sent("meal"), []);
     } else {
       assert.ok(state.bite);
       assert.deepEqual(baby.sent("toy-baby-hold"), []);

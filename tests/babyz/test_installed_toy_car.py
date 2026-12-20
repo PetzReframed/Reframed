@@ -364,6 +364,64 @@ CAR_EVENTS = (("pickup", "pickup"), ("drop", "drop"), ("crash", "crash"), ("star
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the Red Toy Car.")
 class InstalledToyCarTests(unittest.TestCase):
+    def test_red_toy_car_code_of_babyz_exe(self):
+        exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
+        base = exe.OPTIONAL_HEADER.ImageBase
+        for address, expected in EXE_CODE:
+            self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+        for address, text in EXE_STRINGS.items():
+            self.assertEqual(exe.get_data(address - base, len(text) + 1), text.encode("ascii") + b"\0", hex(address))
+        self.assertEqual(struct.unpack("<d", exe.get_data(0x6daa08 - base, 8)), (30.0,))
+        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        self.assertEqual({name: exports.get(name) for name in EXE_EXPORTS}, EXE_EXPORTS)
+
+    def test_playroom_pages_carry_the_red_toy_car_from_the_closet(self):
+        game = Path(GAME_DIR)
+        driver = (Path(__file__).resolve().parents[2] / "web/babyz/toy-car.mjs").read_text(encoding="utf-8")
+        # The model shows each group of each heading, SW first, then the turns, with RestingSW alone shown.
+        expected = [group + heading for heading in ("SW", "SE", "NW", "NE")
+                    for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping")
+                    for _ in range(GROUPS[group + heading][1])]
+        expected += ["Turning" + turn for turn in TURNS for _ in range(GROUPS["Turning" + turn][1])]
+        pages = {}
+        with TemporaryDirectory() as temp:
+            for layout in ("larger", "smaller"):
+                page = Path(temp) / f"playroom-{layout}.html"
+                write_room_page(game, "Playroom", page, smaller_layout=layout == "smaller")
+                pages[layout] = page.read_text(encoding="utf-8")
+        for layout, html in pages.items():
+            with self.subTest(layout=layout):
+                start = html.index('id="playroom-toy-car"')
+                element = html[start:html.index("</svg>", start)]
+                # No first fill places a car, so the element is the hidden model of the closet's copies, and each copy
+                # draws its size.
+                self.assertIn('data-toy-kind="toy-car" tabindex="0" role="button" aria-label="Red Toy Car" '
+                              'aria-pressed="false" data-room="Playroom" transform="', element)
+                self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
+                self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), expected)
+                self.assertEqual(element.count('display="none"'), len(expected) - 1)
+                self.assertRegex(html, 'data-closet-item="red-toy-car"[^>]*data-takes="toy-car"')
+                self.assertRegex(html, r' data-keeps="[^"]*\btoy-car\b')
+                sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
+                self.assertEqual(len(sounds["toyCar"]["clips"]), 31)
+                self.assertEqual({action: sounds["toyCar"][action] for action in CAR_ACTIONS}, CAR_ACTIONS)
+                for event, action in CAR_EVENTS:
+                    self.assertIn(f'toyScene.addEventListener("babyz-toy-car-{event}", () => '
+                                  f'playFoley(toySounds.toyCar, "{action}"));', html)
+                for beep in range(12):
+                    self.assertIn(f'toyScene.addEventListener("babyz-toy-car-beep{beep}", () => '
+                                  f'playFoley(toySounds.toyCar, "beep", {beep}));', html)
+                # The driver follows the movable toy module, both written into the page as they are.
+                self.assertLess(html.index("export function bindNurseryToy"),
+                                html.index(f'<script type="module">{driver}</script>'))
+                self.assertEqual(html.count("export function bindToyCars"), 1)
+                self.assertIn(CAR_INSTRUCTIONS, html)
+                self.assertRegex(html, r"Drag [^.]*\bthe red toy car\b[^.]* out of the closet to take one\.")
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltToyCarTests(unittest.TestCase):
     def test_red_toy_car_module(self):
         module = pefile.PE(str(Path(GAME_DIR) / MODULE))
         base = module.OPTIONAL_HEADER.ImageBase
@@ -413,18 +471,6 @@ class InstalledToyCarTests(unittest.TestCase):
                     target = imports.get(struct.unpack("<I", jump[2:])[0])
                 self.assertEqual(target, expected, f"{table:#x}+{slot:#x}")
 
-    def test_red_toy_car_code_of_babyz_exe(self):
-        exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
-        base = exe.OPTIONAL_HEADER.ImageBase
-        for address, expected in EXE_CODE:
-            self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
-        for address, text in EXE_STRINGS.items():
-            self.assertEqual(exe.get_data(address - base, len(text) + 1), text.encode("ascii") + b"\0", hex(address))
-        self.assertEqual(struct.unpack("<d", exe.get_data(0x6daa08 - base, 8)), (30.0,))
-        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
-                   if symbol.name}
-        self.assertEqual({name: exports.get(name) for name in EXE_EXPORTS}, EXE_EXPORTS)
-
     def test_red_toy_car_catalogue_filmstrip_sounds_and_banner(self):
         game = Path(GAME_DIR)
         toy = PeFile(game / MODULE)
@@ -448,49 +494,6 @@ class InstalledToyCarTests(unittest.TestCase):
         # The banner the original shows for the car.
         self.assertTrue(toy.get("TXT", f"BEVENT_{FILM}").startswith(
             b"Drive the Red Toy Car by using the arrow keys on your keyboard!\t"))
-
-    def test_playroom_pages_carry_the_red_toy_car_from_the_closet(self):
-        game = Path(GAME_DIR)
-        driver = (Path(__file__).resolve().parents[2] / "web/babyz/toy-car.mjs").read_text(encoding="utf-8")
-        # The model shows each group of each heading, SW first, then the turns, with RestingSW alone shown.
-        expected = [group + heading for heading in ("SW", "SE", "NW", "NE")
-                    for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping")
-                    for _ in range(GROUPS[group + heading][1])]
-        expected += ["Turning" + turn for turn in TURNS for _ in range(GROUPS["Turning" + turn][1])]
-        pages = {}
-        with TemporaryDirectory() as temp:
-            for layout in ("larger", "smaller"):
-                page = Path(temp) / f"playroom-{layout}.html"
-                write_room_page(game, "Playroom", page, smaller_layout=layout == "smaller")
-                pages[layout] = page.read_text(encoding="utf-8")
-        for layout, html in pages.items():
-            with self.subTest(layout=layout):
-                start = html.index('id="playroom-toy-car"')
-                element = html[start:html.index("</svg>", start)]
-                # No first fill places a car, so the element is the hidden model of the closet's copies, and each copy
-                # draws its size.
-                self.assertIn('data-toy-kind="toy-car" tabindex="0" role="button" aria-label="Red Toy Car" '
-                              'aria-pressed="false" data-room="Playroom" transform="', element)
-                self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
-                self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), expected)
-                self.assertEqual(element.count('display="none"'), len(expected) - 1)
-                self.assertRegex(html, 'data-closet-item="red-toy-car"[^>]*data-takes="toy-car"')
-                self.assertRegex(html, r' data-keeps="[^"]*\btoy-car\b')
-                sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
-                self.assertEqual(len(sounds["toyCar"]["clips"]), 31)
-                self.assertEqual({action: sounds["toyCar"][action] for action in CAR_ACTIONS}, CAR_ACTIONS)
-                for event, action in CAR_EVENTS:
-                    self.assertIn(f'toyScene.addEventListener("babyz-toy-car-{event}", () => '
-                                  f'playFoley(toySounds.toyCar, "{action}"));', html)
-                for beep in range(12):
-                    self.assertIn(f'toyScene.addEventListener("babyz-toy-car-beep{beep}", () => '
-                                  f'playFoley(toySounds.toyCar, "beep", {beep}));', html)
-                # The driver follows the movable toy module, both written into the page as they are.
-                self.assertLess(html.index("export function bindNurseryToy"),
-                                html.index(f'<script type="module">{driver}</script>'))
-                self.assertEqual(html.count("export function bindToyCars"), 1)
-                self.assertIn(CAR_INSTRUCTIONS, html)
-                self.assertRegex(html, r"Drag [^.]*\bthe red toy car\b[^.]* out of the closet to take one\.")
 
 
 if __name__ == "__main__":

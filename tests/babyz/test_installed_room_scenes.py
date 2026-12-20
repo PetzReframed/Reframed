@@ -1,6 +1,8 @@
 """Compare the prepared Attic, Back Yard, Clothes Closet, Family Room and Playroom with a supplied Babyz installation
 (babyz/rooms.md), the butterflies at their windows (babyz/toys.md#the-flowers-and-the-butterflies) and the Back
-Yard's outdoor recordings and the sound settings (babyz/rooms.md#sound-settings)."""
+Yard's outdoor recordings and the sound settings (babyz/rooms.md#sound-settings).
+The outdoor sound list also runs against rebuilt files.
+"""
 
 from hashlib import sha256
 import json
@@ -646,7 +648,8 @@ def string_resource(module: PeFile, ident: int) -> str:
     return data[pos + 2:pos + 2 + 2 * length].decode("utf-16-le")
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
 class InstalledRoomSceneTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1033,14 +1036,6 @@ class InstalledRoomSceneTests(unittest.TestCase):
         goal_name, = struct.unpack("<I", yard.get_data(0x1000a11c - base, 4))
         self.assertEqual([text_at(yard, address) for address in (goal_name, 0x1000a5cc, 0x1000a654)],
                          ["backyard_distantDogBarking", "DistantDog", r"\Resource\Toyz\Bunny.toy"])
-        # The slots RunUpdate plays name these recordings of the room's own module.
-        room = PeFile(GAME / BACK_YARD)
-        entry = next(r for r in room.resources if (r.kind, r.name) == ("TXT", YARD_SOUND_LIST))
-        rows = [PureWindowsPath(row.strip()).stem.upper() for row in sound_paths(room, entry)[1]]
-        self.assertEqual({kind: [rows[slot] for slot in slots] for kind, slots in YARD_SOUNDS.items()},
-                         YARD_RECORDINGS)
-        self.assertLessEqual({name for names in YARD_RECORDINGS.values() for name in names},
-                             {r.name for r in room.resources if r.kind == "WAV"})
 
     def test_sound_settings_in_the_globals_and_general_options(self):
         self.check_instructions(EXE, SOUND_OPTIONS)
@@ -1083,6 +1078,19 @@ class InstalledRoomSceneTests(unittest.TestCase):
             (0x100048a8, "push 0x106"), (0x100047b8, "push 0x107"), (0x10004805, "add eax, 0x108"),
             (0x10004914, "add eax, 0x10a"), (0x10005f95, "push 0x107"),
         ))
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltRoomSceneTests(unittest.TestCase):
+    def test_back_yard_sound_slots_name_the_outdoor_recordings(self):
+        # The slots RunUpdate plays name these recordings of the room's own module.
+        room = PeFile(GAME / BACK_YARD)
+        entry = next(r for r in room.resources if (r.kind, r.name) == ("TXT", YARD_SOUND_LIST))
+        rows = [PureWindowsPath(row.strip()).stem.upper() for row in sound_paths(room, entry)[1]]
+        self.assertEqual({kind: [rows[slot] for slot in slots] for kind, slots in YARD_SOUNDS.items()},
+                         YARD_RECORDINGS)
+        self.assertLessEqual({name for names in YARD_RECORDINGS.values() for name in names},
+                             {r.name for r in room.resources if r.kind == "WAV"})
 
 
 if __name__ == "__main__":

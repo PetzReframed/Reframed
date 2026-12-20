@@ -235,6 +235,116 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x63e241, "push", "0xc"), (0x63e24b, "call", "dword ptr [edx + 0x23c]"),
                    (0x69dcae, "cmp", "edx, dword ptr [ecx + 0x455c]"), (0x69dcbf, "add", "ecx, 1")])
 
+    def test_a_long_refusal_on_the_floor_sends_the_baby_away_from_the_food(self):
+        # State 23 counts updates without chews. Only a finished action checks the dislike after 168.
+        self.same([(0x59ea05, "mov", "dword ptr [edx + 0x761c], 0"), (0x59ea1f, "mov", "dword ptr [ecx + 0x7624], 0"),
+                   (0x59f223, "cmp", "dword ptr [ecx + 0x7540], 0"), (0x59f22a, "jg", "0x59f27a"),
+                   (0x59f235, "add", "eax, 1"), (0x59f23b, "mov", "dword ptr [ecx + 0x761c], eax"),
+                   (0x59f30e, "call", "dword ptr [eax + 0x578]"), (0x59f325, "and", "ecx, 1"), (0x59f32a, "je", "0x59f825"),
+                   (0x59f3a0, "mov", "dl, byte ptr [ecx + 0x760e]"), (0x59f3a8, "je", "0x59f406"),
+                   (0x59f3ad, "cmp", "dword ptr [eax + 0x761c], 0xa8"), (0x59f3b7, "jle", "0x59f406"),
+                   (0x59f3b9, "call", RAND), (0x59f3bf, "sar", "eax, 2"), (0x59f3c3, "mov", "ecx, 0x64"),
+                   (0x59f3c8, "idiv", "ecx"), (0x59f3cc, "cmp", "edx, 0x19"), (0x59f3cf, "setl", "al"),
+                   (0x59f3d9, "je", "0x59f406"), (0x59f3de, "mov", "dword ptr [ecx + 0x7624], 1"),
+                   (0x59f3e8, "push", "3"), (0x59f3fe, "call", "dword ptr [eax + 0x5c]")])
+        # Step 6 of plan 14 routes a refusal to 8, a mouth pickup to 36 and an ordinary finish to 12.
+        steps = self.read(0x56d627, 41)
+        self.assertEqual([self.slot(0x56d603, steps[i] * 4) for i in (6, 8, 9, 12, 36, 38, 40)],
+                         [0x56d10a, 0x56d188, 0x56d3b7, 0x56d3e7, 0x56d470, 0x56d51b, 0x56d492])
+        self.same([(0x56d10d, "cmp", "dword ptr [eax + 0x7624], 1"), (0x56d114, "jne", "0x56d138"),
+                   (0x56d116, "push", "8"), (0x56d130, "call", "dword ptr [eax + 0x68]"),
+                   (0x56d13b, "cmp", "dword ptr [ecx + 0x7624], 2"), (0x56d142, "jne", "0x56d166"),
+                   (0x56d144, "push", "0x24"), (0x56d15e, "call", "dword ptr [edx + 0x68]"),
+                   (0x56d166, "push", "0xc"), (0x56d180, "call", "dword ptr [edx + 0x68]")])
+        # Step 8 adds emotion 2 at priority 75, strength 25 for 42 updates. It projects (0, -200)
+        # from the baby's draw point at its own turn and starts LocomoteToPoint2 with the reset limits.
+        self.assertEqual([self.slot(BABY_VTABLE, at) for at in (0x47c, 0x40, 0x4c8, 0x858, 0x7e8)],
+                         [0x5d6aa5, 0x42c6e0, 0x5d8cf5, 0x52d84a, 0x52c272])
+        self.same([(0x56d18b, "mov", "dword ptr [eax + 0x4c], 0xc"), (0x56d196, "push", "0x2a"),
+                   (0x56d198, "push", "0x19"), (0x56d19a, "push", "0x4b"), (0x56d1e5, "push", "2"),
+                   (0x56d1f1, "call", "0x5a24f0"), (0x56d22a, "call", "dword ptr [eax + 0x10]"),
+                   (0x56d330, "mov", "dword ptr [ebp - 0x1c], 0"), (0x56d337, "mov", "dword ptr [ebp - 0x18], 0xffffff38"),
+                   (0x56d33e, "push", "0"), (0x56d354, "call", "dword ptr [eax + 0x47c]"),
+                   (0x56d367, "call", "dword ptr [eax + 0x40]"), (0x56d37d, "call", "dword ptr [edx + 0x4c8]"),
+                   (0x5d8d0e, "je", "0x5d8d30"), (0x5d8d42, "call", "0x4f8da1"),
+                   (0x56d396, "call", "dword ptr [edx + 0x858]"), (0x56d3ac, "call", "dword ptr [eax + 0x7e8]")])
+        # Step 9 skips to 12 once the step's own elapsed seconds exceed five.
+        self.same([(0x5adf26, "sub", "eax, dword ptr [ecx + 0x48]"), (0x5adf2a, "mov", "ecx, 0xe"),
+                   (0x5adf2f, "idiv", "ecx"), (0x5adf34, "mov", "dword ptr [edx + 0x40], eax"),
+                   (0x56d3ba, "cmp", "dword ptr [ecx + 0x40], 5"), (0x56d3be, "jle", "0x56d3e2"),
+                   (0x56d3c0, "push", "0xc"), (0x56d3da, "call", "dword ptr [edx + 0x68]")])
+
+    def test_taking_a_bite_from_the_mouth_requires_the_blob_then_a_grip_at_the_end(self):
+        # Result 2 leaves fifteen chews. Step 36 enters state 20, which starts action 393.
+        self.assertEqual([self.slot(BABY_VTABLE, at) for at in (0x7d8, 0x154, 0x49c, 0xf4)],
+                         [0x52c05e, 0x58b9c8, 0x5d7cea, 0x4db7c6])
+        self.same([(0x5a1049, "mov", "dword ptr [eax + 0x7540], 0xf"), (0x5a1056, "mov", "dword ptr [ecx + 0x7624], 2"),
+                   (0x5a1060, "push", "3"), (0x5a1076, "call", "dword ptr [eax + 0x5c]"),
+                   (0x56d487, "call", "dword ptr [eax + 0x7d8]"), (0x52c085, "push", "0x14"),
+                   (0x52c08a, "call", NEW_STATE), (0x55f6ec, "push", "0x189"), (0x55f6f9, "call", "dword ptr [eax + 0x8e8]"),
+                   (0x55f707, "call", "dword ptr [edx + 0xf0]"), (0x55f70d, "push", "0"),
+                   (0x55f717, "call", "dword ptr [edx + 0x514]")])
+        # Cue 2 attaches the type 28 sprite at universal ball 20. Half the time the baby looks at the player.
+        self.assertEqual(self.slot(0x794694, 20 * 4), 119)
+        self.same([(0x55f76f, "mov", "eax, dword ptr [edx + 0x7550]"), (0x55f77c, "je", "0x55f7a5"),
+                   (0x55f790, "push", "2"), (0x55f79a, "call", "dword ptr [edx + 0x238]"),
+                   (0x55f7a0, "cmp", "eax, 0x1c"), (0x55f7a3, "je", "0x55f7c3"), (0x55f7a5, "push", "4"),
+                   (0x55f7c3, "push", "2"), (0x55f7c8, "call", "0x4d4774"), (0x55f7f1, "call", "0x5f3a73"),
+                   (0x55f80e, "push", "0x14"), (0x55f818, "call", "dword ptr [eax + 0x154]"),
+                   (0x55f82b, "call", "dword ptr [eax + 0x49c]"), (0x55f8eb, "mov", "dword ptr [eax + 0x7540], 0"),
+                   (0x55f8f8, "mov", "byte ptr [ecx + 0x7568], 1"), (0x55f8ff, "call", RAND),
+                   (0x55f912, "cmp", "edx, 0x32"), (0x55f915, "setl", "al"), (0x55f929, "call", "dword ptr [edx + 0xf4]")])
+        # Only the last pop tests the grip. Success takes the ordinary completed step 38 to 40.
+        self.same([(0x55f932, "and", "eax, 1"), (0x55f937, "je", "0x55f985"),
+                   (0x55f93c, "mov", "edx, dword ptr [ecx + 0x39fc]"), (0x55f94f, "jne", "0x55f96c"),
+                   (0x55f951, "push", "4"), (0x55f967, "call", "dword ptr [edx + 0x5c]"),
+                   (0x55f96c, "push", "3"), (0x55f982, "call", "dword ptr [edx + 0x5c]"),
+                   (0x56d598, "cmp", "ecx, 2"), (0x56d5a0, "mov", "dword ptr [edx + 0x34], 5"),
+                   (0x56d5bf, "call", "dword ptr [edx + 0x50]")])
+
+    def test_hand_feeding_rewards_mark_only_the_mouth_pickup_for_a_throw(self):
+        # Steps 12 and 40 write different values to the goal. Both reward its sprite, then succeed.
+        for start, value in ((0x56d3fe, 0), (0x56d4a9, 1)):
+            self.same([(start, "mov", f"dword ptr [eax + 0x30], {value}"),
+                       (start + 0x1e, "add", "eax, 8"), (start + 0x2d, "mov", "ecx, dword ptr [eax + 0xc]"),
+                       (start + 0x36, "push", "0"), (start + 0x38, "push", "1"),
+                       (start + 0x3a, "mov", "edx, dword ptr [0x7c8c10]"),
+                       (start + 0x50, "call", "dword ptr [edx + 0x8dc]"),
+                       (start + 0x6a, "call", "dword ptr [edx + 0x54]")])
+        # HandleRewarded skips soothing and draws only with a sprite. LearnByReinforcement returns immediately.
+        self.assertEqual([self.slot(BABY_VTABLE, at) for at in (0x8dc, 0x8e4)], [0x5cf0e8, 0x5cfd9e])
+        self.same([(0x5cf10c, "mov", "eax, dword ptr [ebp + 0x10]"), (0x5cf116, "jne", "0x5cf149"),
+                   (0x5cf128, "call", "dword ptr [edx + 0x87c]"), (0x5cf14c, "cmp", "eax, dword ptr [0x7c8c10]"),
+                   (0x5cf157, "cmp", "ecx, dword ptr [0x7c8c10]"), (0x5cf15f, "jmp", "0x5cf51d"),
+                   (0x5cf171, "push", "0x5f"), (0x5cf181, "call", "dword ptr [edx + 0x394]"),
+                   (0x5cf1d1, "call", "dword ptr [edx + 0x8e4]"), (0x5cf384, "call", "dword ptr [edx + 0x8e4]"),
+                   (0x5cfda8, "ret", "0x10")])
+
+    def test_the_eat_goal_throws_the_grabbed_portion_then_returns_to_hand_feeding(self):
+        # A successful phase 3 with the pickup flag restarts in phase 4. A successful phase 4 restarts in phase 3.
+        self.same([(0x545275, "cmp", "dword ptr [ebp - 0x7c], 3"), (0x545279, "je", "0x54589d"),
+                   (0x5458a0, "cmp", "dword ptr [edx + 0x3c], 3"), (0x5458a9, "cmp", "dword ptr [eax + 0x30], 1"),
+                   (0x5458ad, "jne", "0x5458f3"), (0x5458b2, "mov", "dword ptr [ecx + 0x3c], 4"),
+                   (0x5458d0, "mov", "dword ptr [eax + 0x34], 0"), (0x5458eb, "call", "dword ptr [edx + 0x14]"),
+                   (0x5458f6, "cmp", "dword ptr [eax + 0x3c], 4"), (0x5458ff, "mov", "dword ptr [ecx + 0x3c], 3"),
+                   (0x54591d, "mov", "dword ptr [eax + 0x34], 0"), (0x545938, "call", "dword ptr [edx + 0x14]")])
+        # Phases 3 and 4 skip the ordinary food search. Only a draw below 50 looks for another baby.
+        self.assertEqual([self.slot(0x5459f0, i * 4) for i in (3, 4)], [0x5454a7, 0x5454b6])
+        self.assertEqual([self.slot(BABY_VTABLE, at) for at in (0x448, 0x718, 0x834, 0x618)],
+                         [0x5d699c, 0x5cb874, 0x52d381, 0x55fcdf])
+        self.same([(0x5452ca, "cmp", "dword ptr [eax + 0x3c], 2"), (0x5452ce, "jg", "0x545438"),
+                   (0x5454c0, "call", RAND), (0x5454d3, "cmp", "edx, 0x32"), (0x5454d6, "setl", "al"),
+                   (0x5454e0, "je", "0x5457ca"), (0x5454f2, "call", "dword ptr [eax + 0x448]"),
+                   (0x5455bf, "push", "1"), (0x5455d1, "call", "dword ptr [eax + 0x718]"),
+                   (0x545710, "mov", "eax, dword ptr [0x7c8c10]"), (0x5457ca, "mov", "eax, dword ptr [0x7c8c10]")])
+        # Plan 41 skips aiming when the target is empty. State 48 releases the portion on cue 3 of action 392.
+        self.same([(0x5788fd, "cmp", "edx, dword ptr [0x7c8c10]"), (0x57890f, "push", "4"),
+                   (0x578929, "call", "dword ptr [eax + 0x68]"), (0x578b82, "call", "dword ptr [edx + 0x834]"),
+                   (0x52d520, "push", "0x30"), (0x52d525, "call", NEW_STATE), (0x55f363, "push", "0x188"),
+                   (0x55f376, "push", "1"), (0x55f42e, "push", "3"), (0x55f433, "call", "0x4d4774"),
+                   (0x55f43f, "je", "0x55f47d"), (0x55f450, "call", "dword ptr [edx + 0x4a8]"),
+                   (0x55f45c, "push", "0xfffffd66"), (0x55f46d, "call", "dword ptr [edx + 0x618]")])
+
     def test_hand_feeding_counts_shut_empty_updates_and_requests_a_sound(self):
         self.same([(0x5880d4, "call", "dword ptr [edx + 0x59c]"), (0x5881cd, "add", "ecx, 0xa60"),
                    (0x5881df, "call", "dword ptr [edx + 0x10]")])

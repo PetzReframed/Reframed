@@ -4,7 +4,7 @@
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_music_goal`. Each case decodes the
 instructions at the addresses that `searchEventGoals` and `PLANS[7]` in `web/babyz/entry-playback.mjs` and the section
 of the documentation cite, or reads the scripts and groups the preparer takes for the dance, so a different build fails
-instead of passing silently.
+instead of passing silently. The dance and singing scripts also run against rebuilt files.
 """
 import itertools
 import os
@@ -17,6 +17,7 @@ from server.petz.scp import ScpFile, command_table
 from tools.babyz.entry_animation import (LIFT_STATES, MUSIC_CUES, MUSIC_FOLLOW_UP, MUSIC_GROUPS, MUSIC_METASCRIPTS,
                                          MUSIC_MOVES, MUSIC_VOCAL, follow_up_groups, metascripts, table_groups,
                                          transition_action, vocal_actions)
+from tools.babyz.program import EXECUTABLE, script_source
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -26,18 +27,14 @@ RECORD_PLAYER_VTABLE = 0x6d9b48
 RECORD_VTABLE = 0x6da064
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to compare the reaction to music with a Babyz installation")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / EXECUTABLE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
 class InstalledMusicGoalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import capstone
-        game = Path(GAME_DIR)
-        cls.exe = PeFile(game / "Babyz.exe")
+        cls.exe = PeFile(Path(GAME_DIR) / EXECUTABLE)
         cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        module = PeFile(game / "Resource/BabyzRez.dll")
-        specs = command_table((game / "Babyz.exe").read_bytes())
-        cls.master = ScpFile(module.get("SCP", "BABY"), specs)
-        cls.sources = [("BABY", cls.master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
 
     def read(self, address, size):
         offset = self.exe.rva_offset(address - IMAGE_BASE, size)
@@ -247,6 +244,17 @@ class InstalledMusicGoalTests(unittest.TestCase):
         # The lift of the dance's states 22 and 61 is that of states 2 and 23.
         for state in (22, 61):
             self.assertEqual(self.pose_actions(state)[0], self.pose_actions(LIFT_STATES[state])[0], state)
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltMusicGoalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        specs = command_table(script_source(game))
+        cls.master = ScpFile(module.get("SCP", "BABY"), specs)
+        cls.sources = [("BABY", cls.master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
 
     def test_the_dance_s_metascripts_moves_and_groups(self):
         scripts = metascripts(self.sources, MUSIC_METASCRIPTS)
