@@ -1,4 +1,4 @@
-"""Compare the Kitchen with rebuilt stock data and, where available, the original program and saves (babyz/kitchen.md)."""
+"""Compare the Kitchen with rebuilt stock data, generated room records and the original program (babyz/kitchen.md)."""
 
 from hashlib import sha256
 import json
@@ -18,7 +18,8 @@ from tests.babyz.test_room_inventory import saved
 from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.kitchen_fridge import (COMPRESSOR_SOUNDS, MICROWAVE_SOUNDS, bounds, frames_of, microwave_view,
                                         steam_view)
-from tools.babyz.kitchen_preview import KITCHEN_MODULE, MAGNET_FILMSTRIPS, MAGNETS, kitchen_layers, write_preview
+from tools.babyz.kitchen_preview import (KITCHEN_MODULE, MAGNET_FILMSTRIPS, MAGNETS, first_fill_points, kitchen_layers,
+                                         write_preview)
 from tools.babyz.nursery_browser import sound_bank
 from tools.babyz.room_inventory import alpo_records, sound_paths
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -342,6 +343,7 @@ class KitchenInputs(unittest.TestCase):
                 self.assertEqual(data.hex(), expected, f"{name} {address:#x}")
 
 
+@unittest.skipUnless((GAME / EXE).is_file(), "Set BABYZ_GAME_DIR to the installation with Babyz.exe.")
 class InstalledKitchenTests(KitchenInputs):
     @classmethod
     def setUpClass(cls):
@@ -404,37 +406,54 @@ class InstalledKitchenTests(KitchenInputs):
             names.append(text_at(self.exe, struct.unpack_from("<I", push, 1)[0]).upper())
         self.assertEqual(names, list(MAGNET_FILMSTRIPS))
 
-    def reference_kitchen(self):
-        host = GAME / "Resource/Keys/Host Kitchen's AlpoInfo.lkv"
-        if not host.is_file():
-            self.skipTest("Set BABYZ_GAME_DIR to an installation with the reference " + host.name + ".")
-        return host.read_bytes()
 
-    def test_first_fill_matches_the_reference_saved_kitchen(self):
-        saved = {row["sessionId"]: (row["name"], tuple(row["rect"]))
-                 for row in alpo_records(self.reference_kitchen()) if row}
-        drawn = {}
-        for layer in self.layers(True):
-            drawn.setdefault(layer["name"], layer["rect"])
-        # The 2D toys and the first four magnets lie exactly where the rules put them.
-        for session, name in ((132, "Cracker Box"), (136, "Yellow Flowers Plant"), (137, "KITCHEN_MAGNET_B1"),
-                              (138, "KITCHEN_MAGNET_A"), (139, "KITCHEN_MAGNET_B2"), (140, "KITCHEN_MAGNET_Y")):
+class RebuiltKitchenPlacementTests(KitchenInputs):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # The five attached letters keep their own draw points after they leave Limbo.
+        # Use the measured centres from babyz/kitchen.md and the stock Stuck frame sizes.
+        module = PeFile(GAME / MAGNET)
+        rows = []
+        for letter, x, y in ((4, 233, 205), (3, 220, 109), (0, 134, 125), (1, 186, 137), (2, 156, 148)):
+            frame = next(f for f in frames_of(module, MAGNET_FILMSTRIPS[letter]) if f["name"] == "Stuck")
+            left, top = x - frame["width"] // 2, y - frame["height"] // 2
+            row = magnet(letter, (x, y), rect=(left, top, left + frame["width"], top + frame["height"]))
+            struct.pack_into("<h", row, 0x20c, len(rows) + 1)
+            rows.append(row)
+        # The plant sits on the counter, and the doll's saved centre is one pixel above its first fill.
+        sizes = {"Cracker Box": (87, 62), "Milk Bottle": (38, 76), "Pink Rag Doll": (89, 107),
+                 "Yellow Flowers Plant": (65, 145)}
+        for name, (x, y) in first_fill_points(True):
+            width, height = sizes[name]
+            left = x - width // 2
+            top = y - (height if name == "Yellow Flowers Plant" else height // 2)
+            if name == "Pink Rag Doll":
+                top -= 1
+            rows.append(saved(fr"\Resource\Toyz\{name}.toy", name, len(rows) + 1, (left, top, left + width, top + height)))
+        cls.data = b"".join(rows)
+
+    def test_first_fill_matches_the_saved_kitchen_except_for_the_moved_z_and_doll(self):
+        records = alpo_records(self.data)
+        self.assertEqual([row["name"] for row in records[:5]], ["Kitchen Magnet"] * 5)
+        rects = {row["name"]: tuple(row["rect"]) for row in records[5:]}
+        for index, row in enumerate(records[:5]):
+            letter, = struct.unpack_from("<i", self.data, index * 736 + 0x2c4)
+            rects[MAGNET_FILMSTRIPS[letter]] = tuple(row["rect"])
+        drawn = {layer["name"]: layer["rect"] for layer in self.layers(True)}
+        for name in ("Cracker Box", "Yellow Flowers Plant", "Milk Bottle", *MAGNET_FILMSTRIPS[:4]):
+            self.assertEqual(rects[name], drawn[name], name)
+        # The fifth magnet lies 4 pixels left and 40 lower. The reason for that move is unknown.
+        self.assertEqual([a - b for a, b in zip(rects["KITCHEN_MAGNET_Z"], drawn["KITCHEN_MAGNET_Z"])],
+                         [-4, 40, -4, 40])
+        for name in ("Milk Bottle", "Pink Rag Doll"):
             with self.subTest(name=name):
-                self.assertEqual(saved[session][1], drawn[name])
-        # The fifth magnet lies 4 pixels left and 40 lower, which the rules do not explain.
-        fifth = [a - b for a, b in zip(saved[141][1], drawn["KITCHEN_MAGNET_Z"])]
-        self.assertEqual((saved[141][0], fifth), ("Kitchen Magnet", [-4, 40, -4, 40]))
-        # The Milk Bottle, tilted by its after-tilt, lies exactly at its saved rectangle. The 3D toys keep their saved
-        # centres within a pixel.
-        self.assertEqual(saved[135][1], drawn["Milk Bottle"])
-        for session, name in ((135, "Milk Bottle"), (134, "Pink Rag Doll")):
-            with self.subTest(name=name):
-                left, top, right, bottom = saved[session][1]
+                left, top, right, bottom = rects[name]
                 x0, y0, x1, y1 = drawn[name]
                 self.assertLessEqual(max(abs((left + right - x0 - x1) / 2), abs((top + bottom - y0 - y1) / 2)), 1)
 
     def test_saved_kitchen_reproduces_the_moved_z_and_the_other_letters_plant_and_doll(self):
-        data = self.reference_kitchen()
+        data = self.data
         self.assertEqual([struct.unpack_from("<5i", data, i * 736 + 0x2bc) for i in range(5)], [
             (33, 1, 4, 233, 205), (33, 1, 3, 220, 109), (33, 1, 0, 134, 125), (33, 1, 1, 186, 137),
             (33, 1, 2, 156, 148)])

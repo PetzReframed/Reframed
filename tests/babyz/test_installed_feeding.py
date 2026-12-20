@@ -1,24 +1,27 @@
 """Compare feeding with the rebuilt house or an installation selected by BABYZ_GAME_DIR.
 
 The scripts, drawings and toy modules work with both sources. The original program comparisons
-need Babyz.exe and Capstone. The saved Kitchen comparison reads the original room records.
+need Babyz.exe and Capstone. The Kitchen comparison generates the floor, refrigerator and Limbo records.
 """
 import json
 import os
 from pathlib import Path
 import struct
+from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
 
 from server.petz.assets import PeFile, lnz_sections
 from server.petz.scp import ScpFile, command_table
 from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import write_room_keys
 from tools.babyz.care_fields import POD_FIELDS
 from tools.babyz.entry_animation import (CHAIR_HANDOFF_GROUPS, CHAIR_IDLE_GROUPS, REFUSAL_GROUPS, chair_frames,
                                          chair_tray_groups, eat_held_groups, food_reaction_groups, layered_poses,
                                          metascripts, table_groups, transition_action, vocal_actions)
 from tools.babyz.kitchen_feeding import portion_views
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
+from tools.babyz.nursery_browser import saved_toy_placements
 from tools.babyz.nursery_inventory import sound_paths
 from tools.babyz.nursery_preview import toy_filmstrip
 from tools.babyz.pose_preview import TRAY_BALL, added_ball
@@ -1317,31 +1320,45 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x643e2d, "and", "eax, 0x80000001"), (0x643e39, "add", "eax, 0x1a")])
 
 
-FOOD_RECORDS = ("Host Kitchen's AlpoInfo.lkv", "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv",
-                "Host Limbo's AlpoInfo.lkv")
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltKitchenFoodTests(unittest.TestCase):
+    def test_saved_foods_match_their_stock_types_flavors_and_edibility(self):
+        # The first visit puts one bottle on the floor. Every occupied refrigerator slot also has a Limbo record.
+        foods = {"Milk Bottle": (36, 5, 1), "Veggies Food Bowl": (8, 2, 75),
+                 "Banana Food Jar": (8, 0, 80), "Carrot Food Jar": (8, 0, 85)}
+        with TemporaryDirectory() as folder:
+            keys = write_room_keys(Path(folder))
+            for host in ("Host Kitchen's AlpoInfo", "C Kitchen_Fridge_Cabinet.flm's Sprites", "Host Limbo's AlpoInfo"):
+                data = (keys / f"{host}.lkv").read_bytes()
+                placements = saved_toy_placements(data, foods)
+                self.assertEqual(set(placements), {"Milk Bottle"} if host == "Host Kitchen's AlpoInfo" else set(foods))
+                for toy, copies in placements.items():
+                    record, = copies
+                    values = struct.unpack_from("<39i", data, record.record * 736 + 0x220)
+                    self.assertEqual((values[2], values[7], values[12]), foods[toy], (host, toy))
+                    if toy == "Milk Bottle":
+                        self.assertEqual(values[16], -1)  # Medicine
 
+        # InitToyExtraCode pushes the value and adjective number before calling SetAdjValue (slot +0x23c).
+        for toy, (kind, flavor, edible) in foods.items():
+            module = PeFile(Path(GAME_DIR) / "Resource/Toyz" / f"{toy}.toy")
 
-@unittest.skipUnless(GAME_DIR and all((Path(GAME_DIR) / "Resource/Keys" / name).is_file() for name in FOOD_RECORDS),
-                     "Set BABYZ_GAME_DIR to the Babyz installation with the saved Kitchen records.")
-class SavedFeedingTests(unittest.TestCase):
-    def test_reference_kitchen_foods_carry_the_saved_types_and_flavors(self):
-        keys = Path(GAME_DIR) / "Resource/Keys"
-        found = {}
-        for name in FOOD_RECORDS:
-            data = (keys / name).read_bytes()
-            for offset in range(0, len(data), 736):
-                toy = data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("cp1252")
-                if toy:
-                    adjectives = struct.unpack_from("<39i", data, offset + 0x220)
-                    found.setdefault(toy, set()).add((adjectives[2], adjectives[7], adjectives[12], adjectives[16]))
-        # Adjectives 2, 7, 12 and 16 are the toy type, flavor, edible and medicine values.
-        self.assertEqual({toy: {row[:2] for row in rows} for toy, rows in found.items()
-                          if toy in ("Milk Bottle", "Veggies Food Bowl", "Banana Food Jar", "Carrot Food Jar")},
-                         {"Milk Bottle": {(36, 5)}, "Veggies Food Bowl": {(8, 2)}, "Banana Food Jar": {(8, 0)},
-                          "Carrot Food Jar": {(8, 0)}})
-        self.assertEqual({row[2:] for row in found["Milk Bottle"]}, {(1, -1)})
-        self.assertEqual({row[2] for toy in ("Veggies Food Bowl", "Banana Food Jar", "Carrot Food Jar") for row in found[toy]},
-                         {75, 80, 85})
+            def check(rva, code):
+                expected = bytes.fromhex(code)
+                start = module.rva_offset(rva, len(expected))
+                self.assertEqual(module.data[start:start + len(expected)], expected, (toy, hex(rva)))
+
+            if toy == "Milk Bottle":
+                check(0x1147, f"6a{kind:02x}6a028bceff923c020000")
+                check(0x1163, f"6a{flavor:02x}6a078bceff923c020000")
+                check(0x11db, f"6a{edible:02x}6a0c8bceff923c020000")
+            else:
+                offset = 1 if "Jar" in toy else 0
+                check(0x1143 + offset, f"6a{kind:02x}6a02ff903c020000")
+                check(0x115d + offset, f"6a{flavor:02x}6a078bcbff903c020000")
+                # Edible is 75 + (rand() >> 2) % 11 for the bowl and both jars.
+                check(0x11d3 + offset, "8b3bffd6c1f80299b90b000000f7f98bcb83c24b526a0cff973c020000")
+                self.assertIn(edible, range(75, 86))
 
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")

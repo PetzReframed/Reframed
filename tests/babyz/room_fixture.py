@@ -14,6 +14,12 @@ ATTIC_TOYS = ("White Pillow", "Blue Pillow", "Yellow Picture Frame", "Red Pictur
               "Watering Can", "Daisy Seeds", "Rose Seeds", "Tulip Seeds", "Cuckoo Clock", "Flowers")
 
 
+# Fixed draws from the food modules' InitToyExtraCode ranges (babyz/feeding.md).
+# Adjectives 2, 7, 12 and 16 are type, flavor, edibility and medicine.
+FOOD_FIELDS = {"Milk Bottle": {2: 36, 7: 5, 12: 1, 16: -1}, "Veggies Food Bowl": {2: 8, 7: 2, 12: 75},
+               "Banana Food Jar": {2: 8, 7: 0, 12: 80}, "Carrot Food Jar": {2: 8, 7: 0, 12: 85}}
+
+
 def attic_names(_game):
     """The saved list shared by all closets after visiting the Attic."""
     return True, [fr"\Resource\Toyz\{name}.toy" for name in ATTIC_TOYS]
@@ -39,6 +45,7 @@ def room_records(room: str, *, adjectives=None, rectangles=None) -> bytes:
             # InitToyExtraCode with fixed draws in the original friction and bounce ranges.
             values.update({2: 40, 6: 5 if name == "Blue Pillow" else 0, 7: 10, 9: 38, 10: 32, 19: 76,
                            23: 93, 24: 16, 26: 22})
+        values.update(FOOD_FIELDS.get(name, {}))
         values.update((adjectives or {}).get(name, {}))
         for index, value in values.items():
             struct.pack_into("<i", data, 0x220 + 4 * index, value)
@@ -64,9 +71,8 @@ def write_room_keys(root: Path) -> Path:
     limbo = []
     for slot, name in FIRST_CONTENTS:
         data = bytearray(saved(fr"\Resource\Toyz\{name}.toy", name, 100 + slot, (0, 0, 0, 0)))
-        # Adjective 7 is the flavor set by each module's InitToyExtraCode. Both jars have flavor 0.
-        flavor = {"Milk Bottle": 5, "Veggies Food Bowl": 2}.get(name, 0)
-        struct.pack_into("<i", data, 0x220 + 4 * 7, flavor)
+        for index, value in FOOD_FIELDS[name].items():
+            struct.pack_into("<i", data, 0x220 + 4 * index, value)
         fridge[slot] = data
         limbo.append(data)
     for session, (_, side, _, toy) in enumerate(WALL_CABINETS, 110):
