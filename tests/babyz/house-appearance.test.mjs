@@ -145,6 +145,35 @@ test("a generated save supplies body colors, iris outlines and size differences 
   assert.equal(savedBabyLayout(fullBaby({cacheText, matchingCaches: false})).materials, undefined);
 });
 
+test("named stock textures from a paired save override seeded brows without changing the stock form", () => {
+  const source = house(), choice = source.appearances.forms.AB;
+  const empty = {balls: [], attached: {}, groups: [], head: [], lines: []};
+  Object.assign(choice.form, {lines: [], textures: ["original"]});
+  choice.sizeDifferences = [0, 0];
+  source.appearances.textureNames = ["B_BLOND1", "B_DARKBROWN1_TRANS"];
+  source.appearances.textures = ["blond", "brown"];
+  choice.details = {start: 2, lineAt: 0, lineCount: 0, fills: [], hair: [0, [empty]], paints: [],
+    textures: [[0, [1]]], baseTextures: [[1, 0]]};
+  const original = structuredClone(source);
+  const seeded = houseAppearance(source, "AB", undefined, 20);
+  assert.equal(seeded.textures[seeded.balls[1].texture], "brown");
+  const read = (name, mode, fill = 66) => {
+    const cacheText = "missing.bmp 0\n\\art\\autobuild\\" + name + ".bmp " + mode +
+      "\n[Ballz Info]\n" + fill + " 60 -1 0 0 2 8 1\n" + fill + " 66 -1 0 0 0 8 1\n";
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText})).materials, 20);
+  };
+  const saved = read("B_Blond1", "00");
+  assert.deepEqual(saved.textures, ["original", "brown", "blond"]);
+  assert.deepEqual(saved.balls.map(ball => ball.texture), [2, 2]);
+  assert.equal(saved.balls[0].diameter, 16);
+  assert.deepEqual(read("b_darkbrown1_trans", "0 256 256").textures, seeded.textures);
+  assert.deepEqual(read("b_blond1", "0", 230).balls.map(ball => ball.texture), [null, null]);
+  assert.deepEqual(read("unlisted", "0").balls, seeded.balls);
+  assert.deepEqual(read("b_blond1", "0 128 128").balls, seeded.balls);
+  assert.deepEqual(read("b_blond1", "1").balls, seeded.balls);
+  assert.deepEqual(source, original);
+});
+
 test("an unsupported saved section leaves that part of the selected house form intact", () => {
   const source = house();
   const choice = source.appearances.forms.AB;

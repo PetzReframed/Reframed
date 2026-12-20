@@ -347,7 +347,7 @@ def layer_form(module: PeFile, groups: dict, face: dict | None, sections: dict |
 
 
 def _house_details(module: PeFile, colors: list[str], data: bytes, sections: dict, form: dict, pool: dict) -> dict | None:
-    """Convert just the added suffix of each hairstyle and the independently chosen paint rows.
+    """Convert the base textures, the added suffix of each hairstyle and the independently chosen paint rows.
 
     Texture choices are a separate list. All stock hair materials use mode zero, so every
     displayed ball color uses the same palette mapping and every house can share one bitmap.
@@ -424,8 +424,18 @@ def _house_details(module: PeFile, colors: list[str], data: bytes, sections: dic
         options = [paints(branch) for branch in choices]
         if any(options):
             groups.append([draw, options])
-    return {"start": start, "lineAt": len(before), "lineCount": end - len(before),
-            "hair": [rows["draw"], shapes], "paints": groups, "textures": textures, "fills": rows["fills"]}
+    # The eyebrows are base balls. Resolve their original [Texture List] slots
+    # through the same draws as the hair, even when only the brows use a slot.
+    base = []
+    for index, row in enumerate(sections["ballz info"]):
+        ball = form["balls"][index]
+        if ball["texture"] is not None:
+            base.append([index, texture(int(numbers(row)[7]), ball["fill"])])
+    result = {"start": start, "lineAt": len(before), "lineCount": end - len(before),
+              "hair": [rows["draw"], shapes], "paints": groups, "textures": textures, "fills": rows["fills"]}
+    if base:
+        result["baseTextures"] = base
+    return result
 
 
 def _house_projection(module: PeFile, candidate: dict, sections: dict, stock: dict, house: dict) -> dict | None:
@@ -519,6 +529,7 @@ def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock:
         layered = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"), sections)
     result = {"forms": forms, "positions": positions, "layers": layered.get("layers", {})}
     if texture_pool:
+        result["textureNames"] = list(texture_pool)
         result["textures"] = [entry for _, entry in texture_pool.values()]
     if shared_projection:
         # An unsupported alternate layer must not invalidate the prepared house.

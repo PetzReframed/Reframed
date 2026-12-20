@@ -6,16 +6,23 @@ const encoder = new TextEncoder();
 const marker = encoder.encode("pfmagic1\0"), comments = encoder.encode("pfmagic3\0");
 const textures = encoder.encode("[Texture List]"), cacheEnd = Uint8Array.of(0, 0xaa, 0xcc, 0xbb, 3);
 
-// Read only the two numeric sections used by the stock animation. File paths,
-// variation directives and extra geometry never become part of the house model.
+// Keep original slot numbers, even for textures the house cannot draw. Only a
+// resource name is used to match a converted stock tile. Never open a saved path.
 function savedMaterials(cache) {
-  const balls = [], lids = [];
+  const balls = [], lids = [], names = [];
   let rows;
   for (const raw of new TextDecoder("windows-1252").decode(cache).split(/[\r\n]+/)) {
     const line = raw.split(/;|\/\//, 1)[0].trim();
     if (line.startsWith("[")) {
       const section = line.toLowerCase();
-      rows = section === "[ballz info]" ? balls : section === "[256 eyelid color]" ? lids : null;
+      rows = section === "[ballz info]" ? balls : section === "[256 eyelid color]" ? lids :
+        section === "[texture list]" ? names : null;
+    } else if (line && rows === names) {
+      if (names.length >= 256) continue;
+      const [file, mode, width = "256", height = "256"] = line.split(/[,\s]+/, 5);
+      const stem = file.split(/[\\/]/).pop().replace(/\.bmp$/i, "");
+      names.push(/^0+$/.test(mode) && width === "256" && height === "256" && /^[\w-]{1,64}$/.test(stem)
+        ? stem.toUpperCase() : null);
     } else if (line && rows && rows.length <= (rows === balls ? 120 : 1)) {
       const values = line.split(/[,\s]+/, 9);
       rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
@@ -26,6 +33,7 @@ function savedMaterials(cache) {
   if (balls.length && balls.every(row => row.length === 8 && row[0] >= 0 && row[0] <= 255 &&
       row[1] >= -1 && row[1] <= 255 && row[3] >= -1 && row[3] <= 8 && row[4] >= -2 && row[4] <= 3 &&
       Math.abs(row[5]) <= 32 && row[7] >= -1)) result.balls = balls;
+  if (result.balls && names.length) result.textureNames = names;
   if (lids.length === 1 && [1, 2].includes(lids[0].length) && lids[0][0] >= 0 && lids[0][0] <= 255) {
     const index = lids[0][0];
     result.lid = ({0: 244, 255: 245, 8: 248, 9: 7})[index] ?? index;

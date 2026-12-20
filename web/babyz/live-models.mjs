@@ -245,6 +245,9 @@ function adoptionDetails(form, details, textures, draw) {
   const {start, lineAt, lineCount} = details, hair = choose(details.hair);
   const material = item => item.texture == null ? item : {...item, texture: form.textures.length + item.texture};
   const balls = form.balls.slice(0, start);
+  for (const [index, texture] of details.baseTextures ?? []) {
+    balls[index] = material({...balls[index], texture});
+  }
   for (const [index, targets, colors] of details.fills) {
     const fill = choose([index, colors]);
     for (const ball of targets) balls[ball] = {...balls[ball], fill};
@@ -272,6 +275,7 @@ export function houseAppearance(source, name, saved, seed) {
   const projection = appearances.projection;
   const patch = draw && projection && projection.choices[draw(0) % projection.choices.length];
   let {form, lids, garmentSizes} = choice;
+  if (choice.details && draw) form = adoptionDetails(form, choice.details, appearances.textures, draw);
   const materials = saved?.balls?.length === form.baseBallCount && saved.balls;
   if (sizeDifferences && (materials || (seed && choice.variants?.length))) {
     garmentSizes = {...garmentSizes};
@@ -282,14 +286,24 @@ export function houseAppearance(source, name, saved, seed) {
       balls[index].diameter += change;
     }
     if (materials) {
-      // Texture numbers refer to this save's own list. Keep the converted texture
-      // on those rows and leave the form's attachments and tears alone.
+      // Slot numbers belong to the saved list. A name must resolve to a
+      // converted stock bitmap before it can override a seeded material.
+      const textures = [...(form.textures ?? [])];
       for (const [index, row] of materials.entries()) {
-        if (!row || row[7] >= 0) continue;
-        const [fill, outlineColor, , fuzz, outline, difference] = row;
-        Object.assign(balls[index], {fill, outlineColor, fuzz, outline, texture: null});
+        if (!row) continue;
+        const [fill, outlineColor, , fuzz, outline, difference, , slot] = row;
+        let texture = null;
+        if (slot >= 0 && fill >= 10 && fill <= 229) {
+          const tile = appearances.textureNames?.indexOf(saved.textureNames?.[slot]) ?? -1;
+          if (tile < 0) continue;
+          const entry = appearances.textures[tile];
+          texture = textures.indexOf(entry);
+          if (texture < 0) texture = textures.push(entry) - 1;
+        }
+        Object.assign(balls[index], {fill, outlineColor, fuzz, outline, texture});
         resize(index, difference);
       }
+      if (textures.length) form = {...form, textures};
     } else {
       for (const [index, field, targets, values] of choice.variants) {
         const value = values[draw(index) % values.length];
@@ -303,7 +317,6 @@ export function houseAppearance(source, name, saved, seed) {
     form = {...form, balls};
     if (headBall >= 0) lids = {...lids, skin: stock.palette[balls[headBall].fill]};
   }
-  if (choice.details && draw) form = adoptionDetails(form, choice.details, appearances.textures, draw);
   if (saved?.lid !== undefined) lids = {...lids, upper: stock.palette[saved.lid]};
   const frames = {};
   for (const [number, entry] of Object.entries(stock.frames)) {
