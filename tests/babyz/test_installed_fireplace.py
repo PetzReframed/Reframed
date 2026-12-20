@@ -12,6 +12,7 @@ import pefile
 from server.petz.assets import AssetError, PeFile
 from server.petz.textures import indexed_bitmap
 from tests.babyz.test_installed_rooms import FINGERPRINTS as ROOM_FINGERPRINTS
+from tools.babyz.assets.source import stock
 from tools.babyz.fireplace import FIRE, GROUPS, SOUND_LIST, SOUNDS, SWITCH, SWITCH_FRAME, fireplace_view
 from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of
 from tools.babyz.nursery_browser import filmstrip_group
@@ -220,10 +221,11 @@ class InstalledFireplaceTests(FireplaceInputs):
                                                                             0x4f43f3)]
         self.assertIn("dword ptr [eax + 0x94], ecx", initialized)
 
-    def test_the_switch_has_no_sound_list_in_the_installation(self):
-        # Neither a file nor a module of the installation holds the switch's own list, none.txt.
+    def test_the_switch_has_no_sound_list_in_the_stock_files(self):
+        # Look for none.txt only among shipped resources. A save folder or mod can contain unrelated files.
         held = []
-        for path in GAME.rglob("*"):
+        for row in stock():
+            path = GAME / row["install"]
             if path.name.lower() == "none.txt":
                 held.append(path)
             elif path.suffix.lower() in (".env", ".toy", ".dll", ".exe"):

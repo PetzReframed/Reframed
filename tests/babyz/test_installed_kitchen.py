@@ -8,11 +8,13 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_kitchen_magnets import magnet
 from tests.babyz.test_room_inventory import saved
 from tools.babyz.kitchen_browser import write_kitchen_page
@@ -578,6 +580,7 @@ class RebuiltKitchenTests(KitchenInputs):
                 self.assertEqual([(layer["stuck"], layer["fridge"]) for layer in layers if "magnet" in layer],
                                  [(True, fridge)])
 
+    @patch("tools.babyz.closet.closet_names", attic_names)
     def test_preview_and_hosted_page_from_the_installation(self):
         with TemporaryDirectory() as temp:
             picture = Path(temp) / "kitchen.png"

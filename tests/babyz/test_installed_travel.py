@@ -8,10 +8,12 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
+from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_house_travel import BAR, HOUSE, Page
 from tests.babyz.test_installed_rooms import immediate
 from tools.babyz.baby_book import BOOK_BITMAPS
@@ -508,7 +510,11 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual([self.text(at) for at in (0x65525d, 0x654ef5, 0x65553c)],
                          ["House Navigation", "Digital Camera", "Voice Recognition Microphone"])
 
-    def test_page_from_the_installation(self):
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltTravelTests(unittest.TestCase):
+    @patch("tools.babyz.closet.closet_names", attic_names)
+    def test_house_page_from_stock_files(self):
         with TemporaryDirectory() as temp:
             output = Path(temp) / "house.html"
             write_house_page(GAME, output)
@@ -535,6 +541,9 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual(len(intercom.pop("clips")), 63)
         self.assertEqual(intercom, {"awake": list(range(14)), "asleep": list(range(14, 26)),
                                     "crying": list(range(26, 63))})
+        # Each selectable chest has its own bank, unlike the controls below.
+        self.assertEqual({name: len(bank["clips"]) for name, bank in sounds.pop("chest").items()},
+                         {"Chest": 13, "Hippo": 26, "Frog": 21})
         # The bar and the house each have their press, and the camera its shutter.
         self.assertEqual({key: ({action: slots for action, slots in bank.items() if action != "clips"},
                                 len(bank["clips"])) for key, bank in sounds.items()},
@@ -550,9 +559,6 @@ class InstalledTravelTests(unittest.TestCase):
         colors = page.having("id", "babyz-photo-palette")[0][1]["data-palette"].split(",")
         self.assertEqual((len(colors), colors[245]), (256, "#ffffff"))
 
-
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
-class RebuiltTravelTests(unittest.TestCase):
     def test_bar_and_house_frames_are_the_reference_ones(self):
         library = PeFile(GAME / LIBRARY)
         bar, house = frames_of(library, BAR_FILMSTRIP), frames_of(library, HOUSE_FILMSTRIP)

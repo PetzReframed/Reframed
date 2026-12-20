@@ -614,7 +614,9 @@ def move_ball(page, *, stow):
       toy.addEventListener("babyz-chest-drop", e => releaseTrace.push(["drop", e.detail.point]));
     }""")
     page.mouse.move(*target)
+    # Hold steady for a full motion sample on both the room timer and Chromium's pointer timestamps.
     page.clock.run_for(100)
+    page.wait_for_timeout(65)
     page.mouse.up()
     if stow:
         assert ball.get_attribute("data-chest-slot") in list("012345"), (
@@ -840,7 +842,10 @@ def check_touch(browser, house):
     expect(pose).to_have_attribute("data-held", "true")
     # Aim between the instruments so the baby lands on the floor.
     target = floor_point(pose)
+    lifted = pose.get_attribute("transform")
     cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [target]})
+    # Pickup already set data-held. Wait for Chromium to deliver the move before measuring the grip.
+    expect(pose).not_to_have_attribute("transform", lifted)
     expect(pose).to_have_attribute("data-held", "true")
     offset = pose.evaluate("""(pose, touch) => {
       const frame = document.getElementById(pose.getAttribute("href").slice(1));

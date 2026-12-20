@@ -21,6 +21,7 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from tests.babyz.room_fixture import attic_names
+from tests.babyz.test_house_travel import Page
 from tools.babyz.closet import CLOSETS, closet_entries, closet_toys
 from tools.babyz.nursery_browser import CLOCK_FACE_STEP, CLOCK_SOUNDS, filmstrip_group
 from tools.babyz.nursery_preview import centering_offset, named_frame
@@ -118,7 +119,8 @@ def sha256(module: pefile.PE, start: int, end: int) -> str:
     return hashlib.sha256(module.get_data(start - module.OPTIONAL_HEADER.ImageBase, end - start)).hexdigest()
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the Cuckoo Clock.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to the Babyz installation to compare the Cuckoo Clock.")
 class InstalledCuckooClockTests(unittest.TestCase):
     def test_clock_code_of_babyz_exe(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
@@ -131,6 +133,10 @@ class InstalledCuckooClockTests(unittest.TestCase):
         for address, value in EXE_DOUBLES.items():
             self.assertEqual(struct.unpack("<d", exe.get_data(address - base, 8)), (value,), hex(address))
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltCuckooClockTests(unittest.TestCase):
+    @patch("tools.babyz.closet.closet_names", attic_names)
     def test_family_room_page_hangs_the_clock_and_the_attic_closet_gives_one(self):
         game = Path(GAME_DIR)
         driver = (Path(__file__).resolve().parents[2] / "web/babyz/cuckoo-clock.mjs").read_text(encoding="utf-8")
@@ -142,7 +148,7 @@ class InstalledCuckooClockTests(unittest.TestCase):
             for name, room, smaller in (("family", "Family Room", False), ("smaller", "Family Room", True),
                                         ("attic", "Attic", False)):
                 page = Path(temp) / f"{name}.html"
-                write_room_page(game, room, page, smaller_layout=smaller)
+                write_room_page(game, room, page, smaller_layout=smaller, pose_view="")
                 pages[name] = page.read_text(encoding="utf-8")
         for name, slug in (("family", "family-room"), ("attic", "attic")):
             with self.subTest(page=name):
@@ -202,8 +208,9 @@ class InstalledCuckooClockTests(unittest.TestCase):
         for rect in blockers:
             left, top, right, bottom = map(int, rect.split(","))
             self.assertFalse(clock[0] < right and clock[1] < bottom and left < clock[2] and top < clock[3], rect)
-        # The smaller layout's first fill places no clock.
-        self.assertNotIn('data-toy-kind="cuckoo-clock"', pages["smaller"])
+        # The wall hit test mentions the clock in its script even if the room contains none.
+        smaller = Page(pages["smaller"])
+        self.assertEqual(smaller.having("data-toy-kind", "cuckoo-clock"), [])
         self.assertNotIn(CLOCK_INSTRUCTIONS, pages["smaller"])
         # The Attic's closet gives the clock, the hidden model of its copies, and the Attic has no wall for it.
         attic = pages["attic"]
@@ -216,9 +223,6 @@ class InstalledCuckooClockTests(unittest.TestCase):
         self.assertIn("the box of rose seeds, the cuckoo clock or the bowl of flowers out of the closet to take one.",
                       attic)
 
-
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
-class RebuiltCuckooClockTests(unittest.TestCase):
     def test_cuckoo_clock_module(self):
         path = Path(GAME_DIR) / MODULE
         self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), MODULE_HASH)
