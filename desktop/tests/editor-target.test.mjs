@@ -31,6 +31,8 @@ test('a selected game changes the MCP contract and the exported bytes without re
   assert.equal(create.required.includes('breed'),target==='petz4');
   const modules=workspace.tools.find(t=>t.name==='edit_asset').inputSchema;
   assert.ok(modules.properties.kind.enum.includes('toy'));
+  assert.equal('breedDisplayName' in modules.properties,target!=='petz4');
+  assert.ok(modules.properties.breedPicture.properties.petAssetId);
   assert.ok(tools.includes('edit_filmstrip'));
   const strip=workspace.tools.find(t=>t.name==='inspect_filmstrip').inputSchema;
   assert.equal('templateId' in strip.properties,target!=='petz4');

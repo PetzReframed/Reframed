@@ -213,13 +213,16 @@ test('chunked Petz 4 upload, portrait edit and export stay scoped to the selecte
  const {kind,assetId}=await call('import_breed_template',{uploadId:upload.uploadId});
  await call('discard_upload',{uploadId:upload.uploadId});
  const info=await call('inspect_asset',{kind,assetId});
- const {resource}=info.bitmaps.find(item=>item.editable);
+ const {resource}=info.breedPicture;
  const tile=await call('extract_bitmap',{kind,assetId,resource,name:'Portrait'});
  const {pixels,colorTable}=await call('inspect_texture',{assetId:tile.assetId});
  const first=Buffer.from(pixels,'base64')[0];
  const color=colorTable.find((value,index)=>index!==253&&value!==colorTable[first]);
  const patch=await call('edit_texture',{assetId:tile.assetId,rows:['x'],colors:{x:color}});
- const edited=await call('edit_asset',{kind,assetId,bitmaps:[{resource,textureId:patch.assetId}]});
+ const generic=await call('edit_asset',{kind,assetId,bitmaps:[{resource,textureId:patch.assetId}]});
+ await assert.rejects(call('edit_asset',{kind,assetId,breedDisplayName:'Other'}),/Unexpected argument/);
+ const edited=await call('edit_asset',{kind,assetId,breedPicture:{textureId:patch.assetId}});
+ assert.deepEqual(workspace.get(edited.assetId).bytes,workspace.get(generic.assetId).bytes);
  const draft={assetId:edited.assetId};
  const checked=await call('validate_asset',draft);
  assert.equal(checked.name,name);

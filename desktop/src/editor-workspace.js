@@ -483,14 +483,15 @@ export function createWorkspace({application,templates,pen,trial,change,saveDraf
   if(definition.properties.pose)checkPose(args);
   if(name==='editor_target')return {content:[text(profile(target))]};
   if(name==='pen_end'){playback?.sync();stopPlayback();}
-  if(['pen_end','pen_clear','discard_draft','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses','pet_measure'].includes(name)||name==='pet_scale'&&args.height!==undefined){
+  if(name==='edit_asset'&&args.breedPicture?.petAssetId!==undefined||
+     ['pen_end','pen_clear','discard_draft','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses','pet_measure'].includes(name)||name==='pet_scale'&&args.height!==undefined){
    await trial.stop();
    abortIfClosed(signal);
   }
   const group=groups.find(group=>group.tools.some(tool=>tool.name===name));
   // A late response from a stopped client must not publish a new draft.
   const {adjectives:values,...artwork}=args;
-  const session={...context,measurePet:pet.measurePet,stage:asset=>{
+  const session={...context,measurePet:pet.measurePet,renderPet:pet.renderPet,stage:asset=>{
    abortIfClosed(signal);
    if(values===undefined)return stage(asset);
    return stage({...asset,adjectives:{...asset.adjectives,...checkedItemAdjectives(asset.kind,values)}});

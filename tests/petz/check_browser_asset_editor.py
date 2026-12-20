@@ -870,7 +870,14 @@ async def check(page, origin, bundle_path, out):
     # Generate a pet from a new breed and verify that neither its template
     # nor the live trial leaves a breed in the regular adoption catalog.
     custom = await call('edit_asset', kind='cat', templateId=base, breedName='Midnight Dapple', breedId=22010,
+                        breedDisplayName='Midnight Dapple Cat', breedPicture={'petAssetId': current, 'stage': 'adult'},
                         colors=[{'from': 15, 'to': 145}])
+    summary = await call('inspect_asset', kind='cat', assetId=custom['assetId'])
+    assert summary['breedDisplayName'] == 'Midnight Dapple Cat' and summary['breedId'] == 22010
+    assert (summary['breedPicture']['width'], summary['breedPicture']['height']) == (105, 89)
+    layers = await call('pen_place', assetId=custom['assetId'], picture=(640, 400), label='breed-picture')
+    assert next(row for row in layers if row['assetId'] == custom['assetId'])['position']['source'] == 'portrait'
+    await call('pen_clear', assetId=custom['assetId'])
     generated = await call('pet_create', breedAssetId=custom['assetId'], age=30, sex='female', name=name)
     generated_id = generated['assetId']
     staged = next(row for row in await call('list_drafts', folder='petz') if row['assetId'] == generated_id)

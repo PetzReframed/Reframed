@@ -52,6 +52,12 @@ Ask your AI app to “Make a sea-green palette, use it to make a scale texture w
 
 The Test Pen can try these effects without changing your settings. After installing, select the pet in **File Manager → Petz** to turn on **Enable Transparency** or **Textured Irises**. The original games may need a patch for these effects and custom palettes.
 
+## Name a breed and choose its picture
+
+For a Reframed or Petz 5 cat or dog, ask your connected app to change the breed name shown in **Pick a Pet** and **Petz Profile**. It can keep the filename and ID so your saved pets still find their breed.
+
+Ask for an Adoption Center picture from a pet draft at its saved age, as a child or as an adult. You can also supply a PNG up to 256 by 256 pixels. Check the breed draft in the Test Pen before installing it. Petz 4 templates can change pictures and keep their original names.
+
 ## Reopen a draft
 
 You can ask your AI app to save the draft in File Manager. Each save makes a separate copy. It stays out of the game until you approve installation. Custom toys opened for a Test Pen preview stay preview-only.

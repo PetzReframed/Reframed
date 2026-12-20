@@ -210,7 +210,24 @@ Read `pet_inspect` with the `anatomy` and `colors` sections for each stage. The 
 
 Call `pet_traits` to check head, ears, feet, legs and body scales. Use `pet_set_traits` to change juvenile and adult proportions independently or set numeric personality traits. This preserves inherited genes and existing modifiers. Use `soundId` for a matching voice and `paletteId` for a palette at both ages.
 
-For a new breed, set both `breedName` and an unused `breedId` in `edit_asset`. The name can be longer than the original. Without both fields, editing a stock breed keeps its identity.
+### Naming and picturing a breed
+
+For a new Reframed or Petz 5 cat or dog, give `edit_asset` a `breedName` for the filename and an unused `breedId`. To change just the label in Pick a Pet and Petz Profile, set `breedDisplayName` on the draft. Use 1 to 63 printable ASCII characters. This keeps the internal breed name, ID and references from saved pets intact. Petz 4 templates keep their original names.
+
+Use `inspect_asset` to read those fields and the Adoption Center picture's resource name and dimensions. For example, to label an existing cat breed draft and use a staged pet for its picture, call `edit_asset` with the IDs from those drafts.
+
+```json
+{
+  "kind": "cat",
+  "assetId": "draft-1",
+  "breedDisplayName": "Silver Longhair",
+  "breedPicture": {"petAssetId": "draft-2", "stage": "adult"}
+}
+```
+
+Omit `stage` to render the pet at its saved age, or use `juvenile` for the younger version. For your own image, pass just an `uploadId` for a PNG up to 256 by 256 pixels or a `textureId` for an indexed texture matching the picture dimensions. PNGs fit inside the original frame. Alpha below 128 becomes transparent. The editor matches colors to the original palette.
+
+Use `pen_place` with the returned breed draft to check its picture. The picture is embedded, so you can discard the upload after editing. Existing pets and their portraits stay unchanged. Make new pets with the updated breed draft ID.
 
 The `pet_breeds` list contains enabled built-in breeds. A custom replacement hides its stock entry while installed. To share a custom breed, open the file as a draft or supply it to the editor through your client. For Reframed and Petz 5, give `pet_create` a `breedAssetId` instead of a breed index to try a cat or dog breed draft. The editor uses the breed only while generating the pet and during live trials. Keep both drafts if you want to use the new breed again. Export the pet with its linked breed or install the breed first.
 
