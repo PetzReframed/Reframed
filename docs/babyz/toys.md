@@ -10,7 +10,7 @@ The player picks up the toys of a room with the hand, and holds them out to the 
 | --- | --- | --- | --- | --- | --- | --- |
 | Nursery | Red Picture Frame | 38 | 100 | −1 | −1 | [carried and hung](#the-yellow-red-and-blue-picture-frame), right-click to choose a picture |
 | Nursery | Rubber Star Ball | 2 | 41 | −1 | −1 | carried, thrown, rolled and kept, and reached for |
-| Nursery | Milk Bottle | 36 | 58 | 1 | −1 | at rest |
+| Nursery | Milk Bottle | 36 | 58 | 1 | −1 | carried, thrown, kept and [offered for feeding](feeding.md#the-milk-bottle-on-the-floor) in the house |
 | Nursery | Intercom | 32 | 100 | −1 | −1 | carried, thrown and kept, and not reached for |
 | Nursery | Panda Bear, Pink Rag Doll | 24 | 75 | −1 | −1 | [carried](#the-dolls) |
 | Nursery | Rattle | 45 | 50 | −1 | −1 | carried, thrown, shaken and kept, and reached for |

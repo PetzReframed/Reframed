@@ -5,14 +5,35 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError, numbers
-from tests.babyz.baby_fixture import baby_name
-from tools.babyz.adoption import AdoptionCode, adoption_appearance, adoption_outfit, new_baby, parse_adoption_code
+from tests.babyz.baby_fixture import TWIN_CODE, baby_name
+from tools.babyz.adoption import (AdoptionCode, adoption_appearance, adoption_catalog, adoption_outfit, new_baby,
+                                  parse_adoption_code)
 from tools.babyz.clothing import FLAT_KINDS, WHITE_DIAPER, Garment, adoption_clothes
 from tools.babyz.nursery_browser import storage_panel
 
 
-TWIN_CODE = "20-rcba-aaaP-eie"
-
+MIX = """# Select each garment separately
+MixAndMatchSocks= 25 {Clot_Socks.clz}
+MixAndMatchHats= 10 {Clot_Hat.clz, Clot_Bow.clz}
+MixAndMatchOveralls= 25 {Clot_Overall.clz}
+MixAndMatchSweaters= 25 {Clot_Top.clz}
+MixAndMatchPants= 25 {Clot_Pants.clz}
+"""
+OUTFITS = r"""[BoyClothing]
+FullOutfits= { &!&
+{Clot_Top.clz, Clot_Socks.clz}}
+""" + MIX + r"""[GirlClothing]
+FullOutfits= { &!&
+{Clot_Socks.clz}, &!&
+{Clot_Pants.clz}}
+""" + MIX + r"""[Clothing]
+Clot_Socks.clz = \Resource\Clothes\Socks.clo
+Clot_Top.clz = \Resource\Clothes\Top.clo
+Clot_Hat.clz = \Resource\Clothes\Hat.clo
+Clot_Bow.clz = \Resource\Clothes\Bow.clo
+Clot_Overall.clz = \Resource\Clothes\Overall.clo
+Clot_Pants.clz = \Resource\Clothes\Pants.clo
+"""
 # Small authored sections. The seeded choices affect separate, shared and inherited rows.
 MASTER = b"""[Project Ball]
 #3
@@ -135,25 +156,7 @@ class AdoptionTests(unittest.TestCase):
                 self.assertEqual(draw.call_count, len(words))
 
     def test_both_clothing_lists_and_separate_garment_indices_follow_the_code(self):
-        text = r"""[BoyClothing]
-FullOutfits= { &!&
-{Clot_Top.clz, Clot_Socks.clz}}
-[GirlClothing]
-FullOutfits= { &!&
-{Clot_Socks.clz}, &!&
-{Clot_Pants.clz}}
-# Select each garment separately
-MixAndMatchSocks= 25 {Clot_Socks.clz}
-MixAndMatchHats= 10 {Clot_Hat.clz, Clot_Bow.clz}
-MixAndMatchOveralls= 25 {Clot_Overall.clz}
-MixAndMatchSweaters= 25 {Clot_Top.clz}
-MixAndMatchPants= 25 {Clot_Pants.clz}
-[Clothing]
-Clot_Socks.clz = \Resource\Clothes\Socks.clo
-Clot_Top.clz = \Resource\Clothes\Top.clo
-Clot_Bow.clz = \Resource\Clothes\Bow.clo
-Clot_Pants.clz = \Resource\Clothes\Pants.clo
-"""
+        text = OUTFITS
         code = AdoptionCode("ABX", 1, (0,), 50, False)
         self.assertEqual(adoption_outfit(text, code), ["Top", "Socks"])
         girl = code._replace(appearance="BGX", outfit=(1,))
@@ -163,6 +166,22 @@ Clot_Pants.clz = \Resource\Clothes\Pants.clo
         self.assertEqual(adoption_outfit(text, code._replace(outfit=())), [])
         with self.assertRaises(AssetError):
             adoption_outfit(text, girl._replace(outfit=(7,)))
+
+    def test_browser_catalog_keeps_the_clothing_slots_in_code_order(self):
+        mix = [["Socks"], ["Hat", "Bow"], ["Overall"], ["Top"], ["Pants"]]
+        self.assertEqual(adoption_catalog(OUTFITS), {
+            "boy": {"full": [["Top", "Socks"]], "mix": mix},
+            "girl": {"full": [["Socks"], ["Pants"]], "mix": mix},
+        })
+
+    def test_only_the_browser_catalog_needs_every_outfit_and_garment(self):
+        code = AdoptionCode("BGX", 1, (0, 1, -1, 0, 0), 50, False)
+        for incomplete in (OUTFITS.replace(MIX, "", 1), OUTFITS.replace("Clot_Hat.clz =", "Unknown ="),
+                           OUTFITS.replace("MixAndMatchHats= 10 {Clot_Hat.clz, Clot_Bow.clz}", "MixAndMatchHats=", 1),
+                           OUTFITS.replace("Overall.clo", "Overall.txt"), OUTFITS.replace("Clot_Hat.clz,", ",")):
+            with self.assertRaises(AssetError):
+                adoption_catalog(incomplete)
+            self.assertEqual(adoption_outfit(incomplete, code), ["Socks", "Bow", "Top", "Pants"])
 
     def test_clothes_go_on_in_order_and_a_jumper_takes_off_socks_and_blocks_a_shirt(self):
         garments = {name: Garment(kind, [], [], []) for kind, name in enumerate(FLAT_KINDS, 1)}

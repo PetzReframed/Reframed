@@ -9,6 +9,10 @@ def baby_name(role):
     return f"{role.capitalize()}-{token_hex(4)}"
 
 
+# A pair with appearance WGX, the first full outfit and initial fatness 37.
+TWIN_CODE = "20-rcba-aaaP-eie"
+
+
 def bitmap(width: int, height: int, rows: list[bytes]) -> bytes:
     """An 8-bit bottom-up Windows bitmap with the gray palette."""
     stride = (width + 3) & ~3

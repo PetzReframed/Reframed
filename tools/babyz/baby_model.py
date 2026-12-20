@@ -32,6 +32,7 @@ from server.petz.assets import (AssetError, PeFile, _key_ball_references, defaul
                                 eye_specs, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
 from tools.babyz.adoption import APPEARANCES, AdoptionCode, adoption_appearance
+from tools.babyz.adoption_variants import adoption_variants
 from tools.babyz.baby_appearance import (baby_attachments, baby_eyelashes, baby_head, baby_paints, baby_sections,
                                          baby_spots, baby_textures, shown_texture)
 from tools.babyz.base_pose import animation_layout
@@ -341,7 +342,7 @@ def layer_form(module: PeFile, groups: dict, face: dict | None, sections: dict |
 def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock: dict) -> dict:
     """The original adoption forms for the stock house, sharing CU's animation and garment data.
 
-    One fixed seed keeps a choice stable across visits. It also gives every form the same BABYMASTER
+    The common seed fixes the starting materials and gives every form the same BABYMASTER
     projection, which moves the head in the base frames and in the layers relative to unseeded CU.
     Only changed positions and one set of layer moves need to accompany the forms.
     """
@@ -366,6 +367,9 @@ def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock:
                        "sizeDifferences": [int(row[5]) for row in materials],
                        "garmentSizes": {parent: sizes[parent] + int(materials[parent][5]) for parent in parents}}
         count = form["baseBallCount"]
+        variants = adoption_variants(module.get("LNZ", name), count, len(colors))
+        if variants:
+            forms[name]["variants"] = variants
         rules = move_specs(sections, count), project_ball_specs(sections, len(form["balls"]))
         if geometry is not None:
             if rules != geometry:

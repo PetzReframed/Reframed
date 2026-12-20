@@ -210,7 +210,7 @@ function keepBabyBooks(storage, current, next, babies) {
 
 // Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
 // settings, photos} counts and, when present, the IDs of the code adoptions restored from settings.
-export async function restoreBabyzBackup({file, storage, photos = null}) {
+export async function restoreBabyzBackup({file, storage, photos = null, savedHere}) {
   const atStart = new Map(babyzEntries(storage));
   const {manifest: listed, members} = await openGameBackupArchive(file, MEMBER, foreign);
   const manifest = listed ?? {}, withBabies = Object.hasOwn(manifest, "babies"), withSettings = Object.hasOwn(manifest, "settings");
@@ -320,12 +320,13 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
     }
     if (withSettings) checkedSettingsBytes([...next].filter(([key]) => babyzRoomStateKey(key)));
     // The ZIP and photos are read asynchronously. An intentional restore may replace the
-    // values we started with, but must not undo a save made while we checked the files.
+    // active page’s automatic care updates. Another tab’s newer values still take precedence.
     const before = new Map(current);
     const affected = new Set([...atStart.keys(), ...before.keys(), ...next.keys()]);
     for (const key of affected) {
       if (babyzRoomStateKey(key) ? !withSettings : !withBabies) continue;
-      if (before.get(key) !== atStart.get(key) && next.get(key) !== before.get(key)) {
+      const expected = savedHere?.has(key) ? savedHere.get(key) : atStart.get(key);
+      if (before.get(key) !== expected && next.get(key) !== before.get(key)) {
         throw new Error("Babyz changed while the backup was being checked. Review the latest progress and try again.");
       }
     }

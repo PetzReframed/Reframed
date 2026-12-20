@@ -221,27 +221,61 @@ function attachedRecord(records, [parent, ...offset]) {
   return record.map((value, axis) => axis < 3 ? short(value + turned[axis]) : value);
 }
 
+// _parseFile restarts the same sequence for every LNZ. Letter choices share a
+// separate table filled from Z to A (0x46036c). Neither consumes gameplay draws.
+function variationDraw(seed) {
+  function sequence(state) {
+    const values = [];
+    return index => {
+      while (index >= values.length) {
+        state = (Math.imul(state, 214013) + 2531011) >>> 0;
+        values.push((state >>> 18) & 8191);
+      }
+      return values[index];
+    };
+  }
+  const numbered = sequence(seed), letters = sequence(seed + 1);
+  return index => typeof index === "string" ? letters(90 - index.charCodeAt(0)) : numbered(index);
+}
+
 // The house carries a single animation. The adoption forms share its frame angles and size changes,
 // with their own materials, attached balls and projected positions (tools/babyz/baby_model.py).
-export function houseAppearance(source, name, saved) {
+export function houseAppearance(source, name, saved, seed) {
   if (!source.appearances) return source;
   const {appearances, ...stock} = source;
   if (!Object.hasOwn(appearances.forms, name)) return stock;
   const choice = appearances.forms[name];
   const {headBall, sizeDifferences} = choice;
   let {form, lids, garmentSizes} = choice;
-  if (saved?.balls?.length === form.baseBallCount && sizeDifferences) {
+  const materials = saved?.balls?.length === form.baseBallCount && saved.balls;
+  if (sizeDifferences && (materials || (seed && choice.variants?.length))) {
     garmentSizes = {...garmentSizes};
-    const balls = form.balls.map((ball, index) => {
-      // Texture numbers refer to this save's own list. Keep the converted texture
-      // on those rows and leave the form's attachments and tears alone.
-      const row = saved.balls[index];
-      if (!row || row[7] >= 0) return ball;
-      const [fill, outlineColor, , fuzz, outline, difference] = row;
+    const balls = form.balls.map(ball => ({...ball}));
+    function resize(index, difference) {
       const change = difference - sizeDifferences[index];
       if (Object.hasOwn(garmentSizes, index)) garmentSizes[index] += change;
-      return {...ball, fill, outlineColor, fuzz, outline, texture: null, diameter: ball.diameter + change};
-    });
+      balls[index].diameter += change;
+    }
+    if (materials) {
+      // Texture numbers refer to this save's own list. Keep the converted texture
+      // on those rows and leave the form's attachments and tears alone.
+      for (const [index, row] of materials.entries()) {
+        if (!row || row[7] >= 0) continue;
+        const [fill, outlineColor, , fuzz, outline, difference] = row;
+        Object.assign(balls[index], {fill, outlineColor, fuzz, outline, texture: null});
+        resize(index, difference);
+      }
+    } else {
+      const draw = variationDraw(seed);
+      for (const [index, field, targets, values] of choice.variants) {
+        const value = values[draw(index) % values.length];
+        if (field === "upper") lids = {...lids, upper: stock.palette[value]};
+        for (const target of targets) {
+          if (field === "size") resize(target, value);
+          else balls[target][field] = value;
+        }
+      }
+    }
     form = {...form, balls};
     if (headBall >= 0) lids = {...lids, skin: stock.palette[balls[headBall].fill]};
   }
@@ -530,7 +564,8 @@ export function bindLiveModels(doc, clock = globalThis) {
   }
   const data = doc.getElementById("baby-live"), lidColors = doc.getElementById("baby-eyes")?.dataset;
   if (!data && !lidColors) return;
-  const form = data && houseAppearance(JSON.parse(data.textContent), data.dataset?.appearance, data.savedMaterials);
+  const form = data && houseAppearance(JSON.parse(data.textContent), data.dataset?.appearance, data.savedMaterials,
+                                       Number(data.dataset?.seed));
   if (form) {
     if (form.lids && lidColors) Object.assign(lidColors, form.lids);
     // CU's unused ball 122 becomes the drum and book landing pivot on the adoption forms.

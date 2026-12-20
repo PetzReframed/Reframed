@@ -234,8 +234,11 @@ class HousePageTests(unittest.TestCase):
         html = output.read_text(encoding="utf-8")
         self.assertIn('data-corner="TL"', html)
         self.assertIn('id="house-bar-corners"', html)
+        self.assertEqual([tag["id"] for _, tag in Page(html).having("data-nursery-bottle")], ["nursery-milk-bottle"])
 
     def test_stock_house_keeps_one_browser_identity_in_both_layouts(self):
+        from tests.babyz.test_adoption import OUTFITS
+        (self.root / "baby.dat").write_bytes(OUTFITS.encode("cp1252"))
         identities = set()
         for small in (False, True):
             output = self.root / f"house-{small}.html"
@@ -247,6 +250,8 @@ class HousePageTests(unittest.TestCase):
             self.assertTrue(panel["data-adoption-name"])
             self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
             self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
+            for panel_id in ("babyz-code-form", "babyz-code-name", "babyz-code-twin", "babyz-outfits"):
+                self.assertEqual(len(page.having("id", panel_id)), 1)
             for control in ("appearance", "list", "switch", "add", "import"):
                 self.assertEqual(len(page.having("id", f"babyz-stock-{control}")), 1)
             self.assertFalse(page.having("id", "babyz-saved-baby"))
@@ -327,10 +332,18 @@ class HousePageTests(unittest.TestCase):
         self.assertIn("<details id=\"baby-pose-view\"><summary>Look at the baby's poses one by one</summary>"
                       '<section id="pose">', html)
         self.assertLess(html.index('data-room="Back Yard"'), html.index('<details id="baby-pose-view">'))
-        # No id twice: the Nursery's resting Milk Bottle gives the Kitchen's carried one its id.
+        # Both bottles use the same feeding actions, but the hand picks up just one by its id.
         ids = Counter(attrs["id"] for _, attrs in page.having("id"))
         self.assertEqual([name for name, count in ids.items() if count > 1], [])
         self.assertEqual((ids["milk-bottle"], ids["nursery-milk-bottle"], ids["room-entry-pose"]), (1, 1, 0))
+        (_, nursery), = page.having("data-nursery-bottle")
+        (_, kitchen), = page.having("id", "milk-bottle")
+        self.assertEqual(nursery["id"], "nursery-milk-bottle")
+        for key in ("data-hold-ball", "data-nipple-ball", "data-suckle", "data-flavor", "data-medicine"):
+            self.assertEqual(nursery[key], kitchen[key], key)
+        self.assertEqual((nursery["data-flavor"], nursery["data-medicine"]), ("5", "-1"))
+        self.assertEqual(Counter(attrs["data-bottle-pose"] for _, attrs in page.having("data-bottle-pose")),
+                         {"whole": 2, "suckled": 2})
         for name in ("babyz-storage", "baby-touch", "held-audio", "house-audio", "pose", "baby-save-copy",
                      "kitchen-fridge", "house-controls", "house-nav", "house-nav-button"):
             self.assertEqual(ids[name], 1, name)
@@ -421,6 +434,31 @@ class HousePageTests(unittest.TestCase):
         sections = dict(re.findall(r'<section class="house-room" data-room="([^"]+)"[^>]*>(.*?)</section>', html, re.S))
         balls = {room: section.count('data-toy="Rubber Star Ball"') for room, section in sections.items()}
         self.assertEqual(balls, {room: {"Nursery": 1, "Back Yard": 2}.get(room, 0) for room in ROOM_NAMES})
+
+    def test_imported_nursery_bottles_keep_separate_grips_and_placements(self):
+        output = self.root / "house.html"
+        keys = self.root / "Resource/Keys"
+        keys.mkdir()
+        def record(x, bounce):
+            data = bytearray(saved(r"\Resource\Toyz\Milk Bottle.toy", "Milk Bottle", 8, (x, 18, x, 18)))
+            for index, value in ((10, 40), (21, 50), (22, 2), (26, bounce)):
+                struct.pack_into("<i", data, 0x220 + index * 4, value)
+            return data
+
+        # Two distinct records can have the same session id. Neither takes the Kitchen model's place.
+        (keys / "Host Nursery's AlpoInfo.lkv").write_bytes(record(16, 76) + record(44, 84))
+        self.write(output, toy_placements_dir=keys)
+        page = Page(output.read_text(encoding="utf-8"))
+        first, second = [tag for _, tag in page.having("data-nursery-bottle")]
+        self.assertEqual([first["id"], second["id"]], ["nursery-milk-bottle-8", "nursery-milk-bottle-8-2"])
+        self.assertNotEqual(first["transform"], second["transform"])
+        self.assertEqual(first["data-placement"], "16,18,16,18,40,76,50,2")
+        self.assertEqual(second["data-placement"], "44,18,44,18,40,84,50,2")
+        for tag, bounce in ((first, "76"), (second, "84")):
+            self.assertEqual((tag["data-elasticity"], tag["data-gravity"], tag["data-floor-offset"]), (bounce, "50", "2"))
+            self.assertIn("data-suckle", tag)
+        self.assertEqual(len(page.having("id", "milk-bottle")), 1)
+        self.assertEqual(len(page.having("data-bottle-pose", "suckled")), 3)
 
     def test_saved_refrigerator_can_load_without_the_kitchen_host_file(self):
         output = self.root / "house.html"

@@ -91,7 +91,7 @@ def save_copy_panel() -> str:
 
 def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = (),
                   initial_fatness: int | None = None, *, adoption=None, diaper_status: int | None = None,
-                  stock_house: bool = False) -> str:
+                  stock_house: bool = False, outfits: dict | None = None) -> str:
     """Back Up and Restore in the page's text, the Picture Gallery button and its dialog, shown only where the page
     keeps photos (web/babyz/photos.mjs, babyz/photos-and-baby-book.md), and the save the page was prepared with, kept
     by its SHA-256 (web/babyz/storage-page.mjs, babyz/storage.md)."""
@@ -175,6 +175,19 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <button type="button" id="babyz-stock-add" disabled>Adopt Another</button>
 <button type="button" id="babyz-stock-import" disabled>Import .baby...</button>
 <input type="file" hidden id="babyz-stock-file" accept=".baby"></form>"""
+        if outfits:
+            catalog = json.dumps(outfits, separators=(",", ":")).replace("<", "\\u003c")
+            naming += f"""<details><summary>Adopt with a code</summary>
+<form id="babyz-code-form"><fieldset id="babyz-code-controls" disabled>
+<legend>Adoption code</legend>
+<label>Code <input id="babyz-code" required maxlength="28" spellcheck="false" autocomplete="off"></label>
+<label>Name <input id="babyz-code-name" required maxlength="255"></label>
+<label hidden>Twin's name <input id="babyz-code-twin" maxlength="255"></label>
+<button type="submit">Adopt</button>
+<output id="babyz-code-info" aria-live="polite"></output>
+<p>The code selects a stock appearance, outfit and starting size. Hair and voices may differ.
+Use Switch Baby to play with each twin.</p></fieldset></form></details>
+<script type="application/json" id="babyz-outfits">{catalog}</script>"""
     elif adoption is not None:
         # Include the child script and the resolved appearance in the key. No original
         # code, native save or adoption data apart from the display name goes into it as text.
@@ -1821,7 +1834,27 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         layers.insert(1, bookshelf)
     # The dolls are drawn live from their converted models (babyz/doll-models.md#on-the-nursery-page).
     live_names = set()
+    has_bottle = False
     if play_nursery:
+        def nursery_toy(toy, suffix="", record=None):
+            nonlocal has_bottle
+            name = toy["name"]
+            toy = {**toy, "id": toy["id"] + suffix}
+            if house is not None and name == "Milk Bottle":
+                # The house supplies the Kitchen's feeding actions, sounds and one live bottle drawing.
+                from tools.babyz.kitchen_feeding import carried_bottle
+                has_bottle = True
+                toy["id"] = "nursery-" + toy["id"]
+                settings = ' data-nursery-bottle=""'
+                if record:
+                    key = (*record.rect, record.friction, record.elasticity, record.gravity, record.floor_offset)
+                    settings += (f' data-placement="{",".join(map(str, key))}" data-elasticity="{record.elasticity}"'
+                                 f' data-gravity="{record.gravity}" data-floor-offset="{record.floor_offset}"')
+                return carried_bottle(game_dir, colors, width, height, toy, settings=settings)
+            if house is not None and record is None:
+                toy["id"] = "nursery-" + toy["id"]
+            return resting_toy_view(toy, width, height, name in DOLLS)
+
         views = {}
         for toy_name in movable_toys:
             instances = placements.get(toy_name, [None])
@@ -1840,10 +1873,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                     toys.append((frame["bottom"] + dy, creation, views[toy_name][0]))
                 elif toy_name in RESTING_3D_TOYS and (toy := resting_3d_toy(game_dir, colors, toy_name, center,
                                                                             width, height)):
-                    # On the house page the Kitchen's carried Milk Bottle has the bottle's own id.
-                    if house is not None:
-                        toy = {**toy, "id": "nursery-" + toy["id"]}
-                    toys.append((toy["rect"][3], creation, resting_toy_view(toy, width, height, toy_name in DOLLS)))
+                    toys.append((toy["rect"][3], creation, nursery_toy(toy)))
                     live_names |= {toy_name} & DOLLS
         else:
             # A saved Nursery's records hold its toys (babyz/rooms.md#saved-room-records). Oberon::Run sorts them by
@@ -1861,9 +1891,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                 for record, suffix in toy_instances(placements.get(toy_name, [])):
                     center = saved_center(record.rect, toy_name)
                     if toy := resting_3d_toy(game_dir, colors, toy_name, center, width, height):
-                        toy = {**toy, "id": toy["id"] + suffix}
-                        toys.append((toy["rect"][3], record.record,
-                                     resting_toy_view(toy, width, height, toy_name in DOLLS)))
+                        toys.append((toy["rect"][3], record.record, nursery_toy(toy, suffix, record)))
                         live_names |= {toy_name} & DOLLS
         # The shelf copies the first model of its kind. Keep the new book ahead of saved books of the same kind
         # so a fresh copy cannot inherit a saved spread, session ID or physics.
@@ -1908,6 +1936,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         instructions += " Press the red picture frame to choose a picture for it. It takes an 8-bit BMP file."
     if play_nursery:
         instructions += " Press the baby near the neck and drag to carry it. Release to let go."
+    if has_bottle:
+        instructions += " Hold the Milk Bottle at the baby's mouth while the baby is on the floor."
     if crib:
         instructions += (" Release the baby above the crib to put it to bed. A tired baby falls asleep there, and the "
                          "line below the room shows its energy. Press the baby to lift it out.")

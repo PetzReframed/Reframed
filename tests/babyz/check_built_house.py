@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import struct
 from urllib.parse import urljoin
 
-from tests.babyz.baby_fixture import baby_name, house_save
+from tests.babyz.baby_fixture import TWIN_CODE, baby_name, house_save
 from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
@@ -20,7 +20,7 @@ def visit(page, room):
 def name_baby(page, role):
     name = baby_name(role)
     page.locator("#babyz-stock-name").fill(name)
-    page.locator("#babyz-stock-form button[type=submit]").click()
+    page.locator("#babyz-stock-form button[type=submit]").press("Enter")
     expect(page.locator("#babyz-storage-status")).to_contain_text(name)
     return name
 
@@ -110,7 +110,7 @@ def feed(page):
 
 def back_up(page):
     with page.expect_download() as pending:
-        page.locator("#babyz-back-up").click()
+        page.locator("#babyz-back-up").press("Enter")
     archive = pending.value
     return {"name": archive.suggested_filename, "mimeType": "application/zip", "buffer": archive.path().read_bytes()}
 
@@ -118,8 +118,18 @@ def back_up(page):
 def restore(page, archive):
     with page.expect_file_chooser() as chooser:
         page.locator("#babyz-restore").click()
-    with page.expect_navigation(timeout=60000):
-        chooser.value.set_files(archive)
+    # A later care tick can replace the reason a restore was refused.
+    page.locator("#babyz-storage-status").evaluate("""status => {
+      window.restoreMessages = [];
+      new MutationObserver(() => window.restoreMessages.push(status.textContent))
+        .observe(status, {childList: true});
+    }""")
+    try:
+        with page.expect_navigation(timeout=60000):
+            chooser.value.set_files(archive)
+    except PlaywrightTimeoutError as error:
+        messages = page.evaluate("window.restoreMessages?.slice(0, 6)")
+        raise RuntimeError(f"Restore did not reload the house. Storage messages {messages!r}") from error
 
 
 def check_progress(page):
@@ -251,7 +261,7 @@ def check_import(page):
       const {form, sizeDifferences, headBall, lids} = appearances.forms.BRB;
       const rows = form.balls.slice(0, form.baseBallCount).map((b, i) =>
         [i === headBall ? 43 : b.fill, b.outlineColor, -1, b.fuzz, b.outline, sizeDifferences[i],
-         8, b.texture == null ? -1 : 1].join(", "));
+         8, i === headBall || b.texture == null ? -1 : 1].join(", "));
       if (palette[43] === lids.skin || palette[41] === lids.upper) throw Error("Choose distinct saved colors.");
       return [rows, palette[43], palette[41]];
     }""")
@@ -315,6 +325,50 @@ def check_import(page):
     check, body = struct.unpack_from("<HH", result, 0x31c)
     assert sum(result[:0x31c] + result[0x31e:0x435]) & 0xffff == check
     assert sum(result[0x435:portraits]) & 0xffff == body
+
+
+def check_code_adoption(page):
+    first, other = baby_name("first twin"), baby_name("second twin")
+    roster = page.locator("#babyz-stock-list")
+    before = roster.input_value()
+    count = roster.locator("option").count()
+    page.get_by_text("Adopt with a code", exact=True).click()
+    page.locator("#babyz-code").fill(TWIN_CODE)
+    expect(page.locator("#babyz-code-info")).to_contain_text("Twins")
+    page.locator("#babyz-code-name").fill(first)
+    page.locator("#babyz-code-twin").fill(other)
+    adopt = page.locator("#babyz-code-form button")
+    # Refuse the second wardrobe write on this page only. Publishing either twin would orphan its sibling.
+    page.evaluate("""() => {
+      const write = Storage.prototype.setItem;
+      let outfits = 0;
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith("babyz:clothes:") && ++outfits === 2) {
+          Storage.prototype.setItem = write;
+          throw new Error("Wardrobe quota");
+        }
+        write.call(this, key, value);
+      };
+    }""")
+    adopt.click()
+    expect(page.locator("#babyz-code-info")).to_have_text("Wardrobe quota")
+    expect(roster).to_have_value(before)
+    with page.expect_navigation(timeout=60000):
+        adopt.click()
+    expect(roster.locator("option")).to_have_count(count + 2)
+    identity = roster.input_value()
+    for name in (first, other):
+        if name == other:
+            roster.select_option(label=other)
+            with page.expect_navigation(timeout=60000):
+                page.locator("#babyz-stock-switch").click()
+            assert roster.input_value() != identity
+        expect(page.locator("#babyz-stock-name")).to_have_value(name)
+        expect(page.locator("#babyz-stock-appearance")).to_have_value("WGX")
+        expect(page.locator("#baby-live")).to_have_attribute("data-seed", TWIN_CODE.split("-")[0])
+        expect(page.locator("#babyz-storage")).to_have_attribute("data-initial-fatness", "37")
+        assert page.locator("#baby-live").evaluate("data => JSON.parse(data.dataset.clothes).worn") == [
+            "Yellow TShirt", "Diamond Shorts", "Yellow Socks"]
 
 
 def check_records(page):
@@ -419,6 +473,7 @@ def check(url):
             try:
                 check_progress(page)
                 check_import(page)
+                check_code_adoption(page)
             except PlaywrightTimeoutError as error:
                 status = page.evaluate('document.getElementById("babyz-storage-status")?.textContent')
                 raise RuntimeError(f"House check timed out. Storage reported {status!r}. Load errors {errors[:5]}") from error

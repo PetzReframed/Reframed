@@ -97,12 +97,15 @@ export function readAdoption(key, value) {
   // Stock house records without an appearance use the original CU model. The other choices are
   // the sixteen adoption forms in baby.dat, one of two variants per outfit and base appearance.
   const selected = record?.appearance !== undefined;
-  const dislike = record?.dislikedFood;
+  const dislike = record?.dislikedFood, initial = record?.initialFatness, seed = record?.seed;
   const fields = (selected ? "appearance," : "") + "care," + (dislike !== undefined ? "dislikedFood," : "") +
-    (record?.house === true ? "house," : "") + "name,room,version";
+    (record?.house === true ? "house," : "") + (initial !== undefined ? "initialFatness," : "") + "name,room," +
+    (seed !== undefined ? "seed," : "") + "version";
   if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(key.slice(ADOPTION_PREFIX.length)) ||
       record?.version !== 1 || Object.keys(record).sort().join() !== fields ||
       (selected && !validAppearance(record.appearance)) ||
+      (seed !== undefined && (record.house !== true || !Number.isInteger(seed) || seed < 1 || seed > 0x7fffffff)) ||
+      (initial !== undefined && (record.house !== true || !Number.isInteger(initial) || initial < 0 || initial > 100)) ||
       (dislike !== undefined && (record.house !== true || !Number.isInteger(dislike) || dislike < 109 || dislike > 116)) ||
       !BABYZ_ROOMS.includes(record.room) || typeof record.name !== "string" ||
       !record.name.trim() || record.name.length > 255 || record.name.includes("\0")) {

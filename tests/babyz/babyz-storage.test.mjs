@@ -10,7 +10,7 @@ import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs"
 import {HOUSE_BABY_KEY, IMPORT_PREFIX, HOUSE_SAVE_BYTES, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
   babyzDevelopmentKey, babyzIllnessKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
   from "../../web/babyz/storage.mjs";
-import {CARE_OFFSETS, SPOT_LISTS, authoredBaby, fullBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+import {BABY_NAMES, CARE_OFFSETS, SPOT_LISTS, authoredBaby, fullBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const changedOffsets = (a, b) => [...a.keys()].filter(index => a[index] !== b[index]);
 const range = (start, length) => Array.from({length}, (_, index) => start + index);
@@ -312,6 +312,25 @@ function stockHouse(id) {
     options: [], replaceChildren() { this.options.length = 0; }, append(option) { this.options.push(option); },
   };
   const listen = node => Object.assign(node, {addEventListener(type, handler) { this[type] = handler; }});
+  const adoption = page.nodes["babyz-code-form"] = listen({});
+  const code = page.nodes["babyz-code"] = listen({value: ""});
+  const name = page.nodes["babyz-code-name"] = {};
+  const twin = page.nodes["babyz-code-twin"] = {parentElement: {}};
+  page.nodes["babyz-code-controls"] = {};
+  page.nodes["babyz-code-info"] = {};
+  page.nodes["babyz-outfits"] = {textContent: JSON.stringify({
+    girl: {full: [["Socks", "Hat"]]}, boy: {full: [], mix: [["Socks"], ["Hat"], ["Overall"], ["Top"], ["Pants"]]},
+  })};
+  page.nodes["babyz-wardrobe"] = {textContent: JSON.stringify({
+    Socks: {kind: 7}, Hat: {kind: 8}, Overall: {kind: 3}, Top: {kind: 6}, Pants: {kind: 5}, "White Diaper": {kind: 1},
+  })};
+  page.code = (value, first, other = "") => {
+    code.value = value;
+    code.input();
+    name.value = first;
+    twin.value = other;
+    adoption.submit({preventDefault() {}});
+  };
   page.take = page.nodes["babyz-download-baby"] = listen({hidden: true, disabled: true});
   const chooser = page.nodes["babyz-stock-file"] = listen({files: [], value: "", click() {}});
   page.importBaby = async file => {
@@ -504,6 +523,107 @@ test("house babies keep separate rooms, appearances and care through a switch an
     previous.switch(second);
     assert.equal(open(source).nodes["baby-care"].dataset.lastMealTime, "222");
   }
+});
+
+test("a twin code creates independent names, starting outfits and food preferences in one operation", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const storage = memoryStorage(), first = await sha256(authoredBaby()), words = [296, 4, 300];
+  const {other, source} = BABY_NAMES;
+  let reloads = 0;
+  const open = target => bound(stockHouse(first), target, {reload() { reloads++; }, random: draws(words)});
+  const page = open(storage);
+  const code = "20-rcba-aaaP-eie";
+  page.code(code, other, other.toUpperCase());
+  assert.match(page.status(), /different/i);
+  page.code(code, other, BABY_NAMES.kept);
+  assert.match(page.status(), /another name/i);
+  page.code(code, other);
+  assert.match(page.status(), /name/i);
+  assert.equal(reloads, 0);
+  page.code(" " + code + " ", other, source);
+  assert.equal(reloads, 1, page.status());
+  assert.deepEqual(words, []);
+  const loaded = open(storage);
+  const a = loaded.list.value, b = loaded.list.options.find(option => option.textContent === source).value;
+  assert.notEqual(a, b);
+  assert.equal(loaded.nodes["babyz-stock-name"].value, other);
+  assert.equal(loaded.nodes["babyz-storage"].dataset.initialFatness, "37");
+  assert.equal(loaded.nodes["babyz-storage"].dataset.dislikedFoods, "109");
+  assert.equal(loaded.appearance.value, "WGX");
+  for (const id of [a, b]) {
+    const json = storage.getItem("babyz:adoption:" + id);
+    assert.equal(JSON.parse(json).care.fatness, 37);
+    assert.equal(JSON.parse(json).seed, 20);
+    assert.ok(!json.includes(code));
+    assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))).worn, ["Socks", "Hat", "White Diaper"]);
+  }
+  loaded.feed({fatness: 51, lastMealTime: 107});
+  loaded.switch(b);
+  const backup = await exportBabyzBackup({storage}), restored = memoryStorage();
+  await restoreBabyzBackup({file: backup.file, storage: restored});
+  const sibling = open(restored);
+  assert.equal(sibling.list.value, b);
+  assert.equal(sibling.nodes["babyz-storage"].dataset.dislikedFoods, undefined);
+  assert.equal(sibling.nodes["baby-care"].dataset.fatness, "37");
+  sibling.switch(a);
+  const again = open(restored);
+  assert.equal(again.nodes["baby-care"].dataset.fatness, "51");
+  assert.equal(again.nodes["baby-live"].dataset.seed, "20");
+  assert.equal(again.nodes["babyz-storage"].dataset.initialFatness, "37");
+  words.push(300);
+  again.add(source + " 2");
+  assert.equal(open(restored).nodes["baby-care"].dataset.fatness, "25");
+});
+
+test("a mixed outfit fits the requested slots and a zero seed draws once for that baby", async () => {
+  const first = await sha256(authoredBaby());
+  const storage = memoryStorage(), words = [300, 300, 21];
+  let reloads = 0;
+  const open = () => bound(stockHouse(first), storage, {reload() { reloads++; }, random: draws(words)});
+  const page = open();
+  const code = "9-jdbc-daem-dgd";
+  page.code(code, BABY_NAMES.other);
+  assert.match(page.nodes["babyz-code-info"].textContent, /missing/);
+  assert.equal(reloads, 0);
+  page.nodes["babyz-outfits"].textContent = JSON.stringify({
+    boy: {mix: [["Socks"], ["", "Hat"], ["", "", "Overall"], [], ["", "", "", "Pants"]]},
+  });
+  page.code(code, BABY_NAMES.other);
+  assert.equal(reloads, 1);
+  const loaded = open();
+  assert.equal(loaded.appearance.value, "BRB");
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(loaded.list.value))).worn, ["Hat", "Overall"]);
+  loaded.code("0-bbaa-aaaq-gbd", BABY_NAMES.source);
+  assert.equal(reloads, 2, loaded.nodes["babyz-code-info"].textContent);
+  assert.equal(open().nodes["baby-live"].dataset.seed, "21");
+  assert.deepEqual(words, []);
+});
+
+test("invalid codes and an interrupted twin adoption leave no partial records or clothes", async () => {
+  const storage = memoryStorage(), first = await sha256(authoredBaby());
+  let reloads = 0;
+  const page = bound(stockHouse(first), storage, {reload() { reloads++; }});
+  const {other, source} = BABY_NAMES;
+  page.code("20-rcba-aaaQ-eie", other, source);
+  assert.match(page.status(), /code/i);
+  page.code("9-jdbc-daem-dgd", other);
+  assert.match(page.status(), /outfit|garment/i);
+  const entries = () => Array.from({length: storage.length}, (_, i) => storage.key(i)).sort();
+  const keys = entries(), write = storage.setItem;
+  let count = 0;
+  storage.setItem = (key, value) => {
+    if (key.startsWith("babyz:clothes:") && ++count === 2) throw new Error("Quota");
+    write(key, value);
+  };
+  page.code("20-rcba-aaaP-eie", other, source);
+  assert.match(page.status(), /Quota/);
+  assert.deepEqual(entries(), keys);
+  assert.equal(reloads, 0);
+  page.code("1-bbaa-aaar-gbd", other);
+  assert.equal(reloads, 1, page.status());
+  const loaded = bound(stockHouse(first), storage);
+  assert.equal(loaded.appearance.value, "AB");
+  assert.equal(loaded.list.options.length, 2);
 });
 
 test("Adopt Another draws at most one food dislike and skips the bottle", async () => {
@@ -2017,6 +2137,36 @@ test("Restore refuses a different baby, altered appearance, damaged copy or inva
     assert.match(page.status(), message);
     assert.deepEqual([...storage.values], unchanged);
     assert.equal(page.nodes["babyz-restore"].disabled, false);
+  }
+});
+
+test("Restore distinguishes this running page's care ticks from a second tab's save", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  for (const concurrent of [false, true]) {
+    const storage = memoryStorage(), downloads = [];
+    let reloads = 0;
+    const page = bound(roomPage("Nursery", save, id), storage, {
+      download: file => downloads.push(file), reload: () => { reloads++; },
+    });
+    page.feed({fullness: 60});
+    await page.nodes["babyz-back-up"].click();
+    const initial = storage.getItem(babyzBabyKey(id));
+    const file = downloads[0], slice = file.slice.bind(file);
+    let latest;
+    file.slice = (...args) => {
+      file.slice = slice;
+      page.feed({fullness: 70});
+      if (concurrent) keepBaby(storage, id, {room: "Kitchen", save});
+      latest = storage.getItem(babyzBabyKey(id));
+      return slice(...args);
+    };
+    const chooser = page.nodes["babyz-restore-file"];
+    chooser.files = [file];
+    await chooser.change();
+    assert.ok(latest && latest !== initial);
+    assert.equal(reloads, concurrent ? 0 : 1, page.status());
+    if (concurrent) assert.match(page.status(), /changed/);
+    assert.equal(storage.getItem(babyzBabyKey(id)), concurrent ? latest : initial);
   }
 });
 

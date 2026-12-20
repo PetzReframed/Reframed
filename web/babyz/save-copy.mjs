@@ -54,8 +54,7 @@ export function readBabySave(bytes) {
   return readBabySaveParts(bytes).name;
 }
 
-// InitBabySprite selects the form in baby.dat order (0x4fa400). The stock house
-// uses one seed per form. Keep the private code and its variation in the file.
+// InitBabySprite selects the form in baby.dat order (0x4fa400).
 const adoptionForms = ["AB", "ABX", "AG", "AGX", "BB", "BBX", "BG", "BGX",
   "BRB", "BRBX", "BRG", "BRGX", "WB", "WBX", "WG", "WGX"];
 const adoptionAlphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ0123456789";
@@ -66,7 +65,11 @@ export function savedBabyAppearance(bytes) {
   const end = slot.indexOf(0);
   if (end < 0) return null;
   const code = String.fromCharCode(...slot.subarray(0, end)).trim();
-  const match = /^(\d{1,10})-([a-zA-Z0-9]{4})-([a-zA-Z0-9]{4})-([a-zA-Z0-9]{3})$/.exec(code);
+  return parseAdoptionCode(code)?.appearance ?? null;
+}
+
+export function parseAdoptionCode(code) {
+  const match = /^(\d{1,10})-([a-zA-Z0-9]{4})-([a-zA-Z0-9]{4})-([a-zA-Z0-9]{3})$/.exec(code.trim());
   if (!match) return null;
   const seed = Number(match[1]);
   const values = Array.from(match[2] + match[3] + match[4], letter => adoptionAlphabet.indexOf(letter) - 1);
@@ -78,7 +81,8 @@ export function savedBabyAppearance(bytes) {
   const total = seed + style + mode + garments + fatness + (version & 1);
   if (seed > 0x7fffffff || style < 0 || style >= adoptionForms.length || mode < 0 || mode > 2 ||
       fatness < 0 || fatness > 100 || (version >> 1) !== 1 || total % 41 !== check) return null;
-  return adoptionForms[style];
+  return {appearance: adoptionForms[style], seed, outfit: values.slice(2, 2 + [0, 1, 5][mode]),
+    fatness, twins: Boolean(version & 1)};
 }
 
 export function renameBabySave(bytes, name) {

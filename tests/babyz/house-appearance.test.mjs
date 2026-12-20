@@ -42,6 +42,26 @@ test("a selected baby gets its own projected, layered frame and keeps the animat
   assert.deepEqual(source, house());
 });
 
+test("code variations share numbered and letter draws without changing the source or another baby", () => {
+  const source = house(), choice = source.appearances.forms.AB;
+  choice.sizeDifferences = [2, -2];
+  choice.headBall = 0;
+  choice.variants = [
+    [0, "fill", [0], [61, 62, 63]], [0, "size", [1], [-1, 2, 3]],
+    ["Z", "outlineColor", [0, 1], [44, 45, 46]], [7, "upper", [], [71, 72, 73, 74, 75, 76, 77]],
+  ];
+  const before = structuredClone(source);
+  const view = seed => houseAppearance(source, "AB", undefined, seed);
+  const first = view(20);
+  assert.deepEqual(first.lids, {skin: source.palette[62], upper: source.palette[74], left: 3});
+  assert.deepEqual(first.balls.map(ball => ball.outlineColor), [46, 46]);
+  assert.deepEqual(first.frames[1].diameters, [16, 11]);
+  assert.equal(first.clothing.garments.hat.size, 12);
+  assert.notEqual(view(21).lids.skin, first.lids.skin);
+  assert.deepEqual(view(20), first);
+  assert.deepEqual(source, before);
+});
+
 test("a generated save supplies body colors, iris outlines and size differences before frame and clothing changes", () => {
   const source = house(), choice = source.appearances.forms.AB;
   choice.sizeDifferences = [2, -2];

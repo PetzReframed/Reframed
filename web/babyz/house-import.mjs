@@ -1,10 +1,28 @@
 // Import a copy into the stock house. A private page prepared for a specific save
 // still owns its own copy, offsets and exact appearance (babyz/storage.md).
 import {bookNames, typedBookName} from "./book-plan.mjs";
+import {createWardrobe} from "./clothing.mjs";
 import {readCareFields} from "./care-fields.mjs";
 import {readBabySaveParts, renameBabySave, savedBabyAppearance} from "./save-copy.mjs";
 import {savedBabyLayout} from "./save-layout.mjs";
 import {bookOwners, HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT, keptBabies} from "./storage.mjs";
+
+// CreateBaby puts on the garments in list order. A jumper can displace socks
+// and prevent pants from going on. Use the same checks as a change by hand.
+export function adoptionClothes({appearance, outfit}, outfits, garments) {
+  const {full, mix} = appearance.endsWith("G") || appearance.endsWith("GX") ? outfits.girl : outfits.boy;
+  const worn = createWardrobe({garments, worn: []}, 0);
+  for (const [slot, index] of outfit.entries()) {
+    if (index < 0) continue;
+    const names = outfit.length === 1 ? full[index] : [mix[slot][index]];
+    if (!names || names.some(name => !Object.hasOwn(garments, name))) {
+      throw new Error("This code needs an outfit or garment missing from this house.");
+    }
+    for (const name of names) worn.put(name);
+  }
+  worn.need();
+  return worn.state();
+}
 
 export async function importHouseBaby(file, storage, selected, confirm) {
   if (!/\.baby$/i.test(file.name)) throw new Error("Choose a .baby file.");

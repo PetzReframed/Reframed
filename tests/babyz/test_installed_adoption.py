@@ -1,12 +1,17 @@
 """Compare adoption with rebuilt stock data or an installation. Only the code reader check needs Babyz.exe."""
+import json
 import os
 from pathlib import Path
+import shutil
 import struct
+import subprocess
 import unittest
 
 from server.petz.assets import PeFile, numbers
 from server.petz.textures import indexed_bitmap
-from tools.babyz.adoption import ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_outfit
+from tools.babyz.adoption import (ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_catalog,
+                                  adoption_outfit)
+from tools.babyz.adoption_variants import adoption_variants
 from tools.babyz.baby_model import baby_form
 from tools.babyz.clothing import adoption_clothes, read_garments
 from tools.babyz.nursery_inventory import NURSERY_MODULE
@@ -100,6 +105,23 @@ class RebuiltAdoptionTests(unittest.TestCase):
         self.assertEqual(adoption_outfit(text, AdoptionCode("BRG", 1, (0, 1, -1, -1, -1), 50, False)),
                          ["Pink Socks", "Pink Bow Hat"])
 
+    def test_the_house_catalog_preserves_each_outfit_and_garment_index(self):
+        text = (Path(GAME_DIR) / "baby.dat").read_text(encoding="cp1252")
+        catalog = adoption_catalog(text)
+        for group, appearance, sizes in (("boy", "AB", [12, 1, 17, 16, 18]), ("girl", "WGX", [11, 2, 15, 15, 16])):
+            with self.subTest(group=group):
+                full, mix = catalog[group]["full"], catalog[group]["mix"]
+                self.assertEqual(len(full), 58)
+                self.assertEqual([len(options) for options in mix], sizes)
+                for index, outfit in enumerate(full):
+                    self.assertEqual(outfit, adoption_outfit(text, AdoptionCode(appearance, 1, (index,), 50, False)))
+                for slot, options in enumerate(mix):
+                    for index, name in enumerate(options):
+                        selected = [-1] * 5
+                        selected[slot] = index
+                        code = AdoptionCode(appearance, 1, tuple(selected), 50, False)
+                        self.assertEqual([name], adoption_outfit(text, code))
+
     def test_the_mixed_outfit_keeps_the_hat_and_jumper_only(self):
         game = Path(GAME_DIR)
         code = AdoptionCode("BRG", 1, (0, 1, 1, 3, 11), 50, False)
@@ -123,6 +145,45 @@ class RebuiltAdoptionTests(unittest.TestCase):
                 self.assertIn([4, -8, 24], form["thinFat"])
                 self.assertEqual(len(form["spots"]), 17)
                 self.assertFalse(form["spots"][0]["project"])
+
+    def test_the_house_material_draws_match_the_seeded_appearance_reader(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        cases = {}
+        for name in APPEARANCES:
+            def materials(seed):
+                style = adoption_appearance(module, AdoptionCode(name, seed, (), 50, False))
+                balls = [numbers(row) for row in style["ballz info"]]
+                return {"lid": numbers(style["256 eyelid color"][0])[0],
+                        "balls": [[row[0], row[1], row[5]] for row in balls]}
+
+            stock = materials(1)
+            variants = adoption_variants(module.get("LNZ", name), len(stock["balls"]), 256)
+            self.assertIn("outlineColor", {field for _, field, _, _ in variants}, name)
+            cases[name] = [variants, stock, {seed: materials(seed) for seed in (1, 2, 20, 0x7fffffff)}]
+
+        # Apply the compiled choices in the house renderer. A second Python
+        # implementation of the random stream would miss errors in the browser.
+        script = """
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {houseAppearance} from "./web/babyz/live-models.mjs";
+const palette = Array.from({length: 256}, (_, i) => i);
+for (const [name, [variants, stock, expected]] of Object.entries(JSON.parse(readFileSync(0)))) {
+  const balls = stock.balls.map(([fill, outlineColor, size]) => ({fill, outlineColor, diameter: size + 100}));
+  const form = {baseBallCount: balls.length, balls};
+  const choice = {form, variants, lids: {upper: stock.lid}, sizeDifferences: stock.balls.map(row => row[2])};
+  const source = {palette, frames: {}, appearances: {forms: {[name]: choice}}};
+  for (const [seed, reference] of Object.entries(expected)) {
+    const view = houseAppearance(source, name, undefined, Number(seed));
+    const result = view.balls.map(b => [b.fill, b.outlineColor, b.diameter - 100]);
+    assert.deepEqual({lid: view.lids.upper, balls: result}, reference, name + " seed " + seed);
+  }
+}
+"""
+        node = os.environ.get("NODE") or shutil.which("node")
+        self.assertTrue(node, "The rebuilt appearance comparison needs Node.js.")
+        subprocess.run([node, "--input-type=module", "-e", script], input=json.dumps(cases),
+                       text=True, cwd=Path(__file__).resolve().parents[2], check=True, timeout=15)
 
     def test_each_appearance_in_the_installed_order_resolves_its_own_and_master_rows(self):
         game = Path(GAME_DIR)

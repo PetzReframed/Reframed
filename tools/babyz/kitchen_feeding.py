@@ -68,13 +68,18 @@ def live_toy(name: str, model: dict) -> str:
 
 def bottle_view(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int] | None,
                 *, live: bool = False) -> str:
-    """The Milk Bottle the hand carries: the whole bottle and the bottle without ball 3, at its first-fill point."""
+    """The Kitchen's first Milk Bottle, also the model for a new one from the food closet or refrigerator."""
     whole = resting_3d_toy(game_dir, colors, "Milk Bottle", point, width, height) if point else None
-    if whole is None:
-        return ""
+    return carried_bottle(game_dir, colors, width, height, whole, live=live) if whole else ""
+
+
+def carried_bottle(game_dir: Path, colors: list[str], width: int, height: int, whole: dict, *,
+                   live: bool = False, settings: str = "") -> str:
+    """The bottle the hand carries and its pose without ball 3. The house shares one live model between rooms."""
     if len(whole["points"]) <= BOTTLE_NIPPLE_BALL:
         raise AssetError("The Milk Bottle model has no ball 3")
-    suckled = resting_3d_toy(game_dir, colors, "Milk Bottle", point, width, height, hidden=(BOTTLE_NIPPLE_BALL,))
+    suckled = resting_3d_toy(game_dir, colors, "Milk Bottle", draw_point(whole["rect"]), width, height,
+                             hidden=(BOTTLE_NIPPLE_BALL,))
     left, top, right, bottom = whole["rect"]
     ox, oy = whole["origin"]
     hold, nipple = whole["points"][BOTTLE_HOLD_BALL], whole["points"][BOTTLE_NIPPLE_BALL]
@@ -82,7 +87,7 @@ def bottle_view(game_dir: Path, colors: list[str], width: int, height: int, poin
     if live:
         module = PeFile(game_dir / "Resource/BabyzRez.dll")
         drawing = live_toy("bottle", toy_model(module, colors, "Milk Bottle", milk_materials(module, colors)))
-    return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="milk-bottle" role="img" '
+    return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="{whole["id"]}" role="img"{settings} '
             f'aria-label="Milk Bottle" data-hold-ball="{hold[0]},{hold[1]}" data-nipple-ball="{nipple[0]},{nipple[1]}" '
             f'data-suckle="" data-flavor="{BOTTLE_FLAVOR}" data-medicine="{BOTTLE_MEDICINE}" '
             f'transform="translate({ox} {oy})">'
