@@ -942,6 +942,23 @@ class InstalledFeedingTests(unittest.TestCase):
     def test_the_treat_container_sets_the_tray_flag(self):
         self.same([(0x6a9fe3, "mov", "byte ptr [edx + 0x3dcc], 1")])
 
+    def test_the_car_checks_tray_bottles_but_only_room_bottles_run_physics(self):
+        # InitToyHostStuff sets the chair's host mode to 3. The car's GetHostList(8) recurses into
+        # that host. The watering can passes zero and stays in the room (test_installed_garden.py).
+        self.assertEqual(self.slot(HIGH_CHAIR_VTABLE, 0x3ec), 0x62d6cf)
+        self.same([(0x62d6da, "push", "3"), (0x62d6e5, "call", "0x5e3313"),
+                   (0x5e33b6, "mov", "byte ptr [eax + 8], 1"), (0x5e33cc, "mov", "dword ptr [eax + 0x10c], ecx"),
+                   (0x5e3f8b, "and", "edx, 8"), (0x5e3f9c, "cmp", "dword ptr [eax + 0x10c], 3"),
+                   (0x5e409e, "mov", "dl, byte ptr [ecx + 0x3b58]"), (0x5e40dd, "call", "0x5e3a9f"),
+                   (0x6aab3e, "push", "0"), (0x5e4105, "and", "eax, 1"), (0x5e410a, "je", "0x5e41ef")])
+        # The Area cast enables DoPhysics. In SetUsed the same cast makes foley 1 require speed >= 30.
+        self.assertEqual(self.read(0x77b8d8, 10), b".?AVArea@@")
+        self.assertEqual(struct.unpack("<d", self.read(0x6daa08, 8)), (30.0,))
+        self.same([(0x641192, "push", "0x77b8d0"), (0x6411ba, "je", "0x6411d4"),
+                   (0x6411ce, "call", "dword ptr [eax + 0x398]"), (0x64308c, "push", "0x77b8d0"),
+                   (0x6430ca, "mov", "byte ptr [ebp - 4], 1"), (0x6431a9, "fcomp", "qword ptr [0x6daa08]"),
+                   (0x6431b4, "je", "0x6431c3"), (0x6431c1, "jne", "0x6431d5"), (0x6431c5, "push", "1")])
+
     def test_state_25_looks_at_tray_objects_and_checks_each_one_on_a_tap(self):
         # The baby's reach for a tray toy needs at least development stage 4 in skill 3.
         self.assertEqual(self.slot(BABY_VTABLE, 0x624), 0x44a03c)
@@ -1618,9 +1635,20 @@ class RebuiltFeedingTests(unittest.TestCase):
         # GetSprite installs the module's vtable. Its slot +0x350 answers true, and slot +0x384 is its foley.
         self.assertEqual(code(0x100013ff, 6), bytes.fromhex("c706f0250010"))
         self.assertEqual(code(0x10001405, 10), bytes.fromhex("c786503b0000b8250010"))
-        # The host's update and the bottle's attachment slots jump to these Babyz.exe imports.
+        # The car tests size < 100. InitToyExtraCode sets adjective 8 to 55 + (rand() >> 2) % 11.
+        self.assertEqual(slot(0x3e8), 0x10001120)
+        self.assertEqual(code(0x1000116f, 35), bytes.fromhex(
+            "8b3dd02400108b1effd7c1f80299b90b000000f7f98bce83c237526a08ff933c020000"))
+        # The car and watering can both ask for a toy's draw rectangle. The bottle is not rooted,
+        # so the car can add velocity before SetUsed. It keeps AlpoSprite's normal physics.
         host_update = struct.unpack("<I", code(0x100025b8 + 8, 4))[0]
         for thunk, address, name in ((host_update, 0x1000206c, b"?RunUpdate@Sprite_Milk"),
+                                     (slot(0x30), 0x1000247c, b"?GetIsToyz@ToySprite"),
+                                     (slot(0x38), 0x10002474, b"?GetDrawRect@XSprite"),
+                                     (slot(0x334), 0x10002178, b"?GetRooted@AlpoSprite"),
+                                     (slot(0x354), 0x1000215c, b"?SetUsed@AlpoSprite"),
+                                     (slot(0x378), 0x10002138, b"?AddVelocity@AlpoSprite"),
+                                     (slot(0x398), 0x1000211c, b"?DoPhysics@AlpoSprite"),
                                      (slot(0x3f0), 0x100020c8, b"?RunUpdateTugging@ToySprite3D"),
                                      (slot(0x3f8), 0x100020c0, b"?FindClosetSpriteToAimAt@ToySprite3D"),
                                      (slot(0x400), 0x100020b8, b"?PutToyInHand@ToySprite3D"),

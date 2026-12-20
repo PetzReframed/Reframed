@@ -686,7 +686,7 @@ export function toyTurns({rotation, resting, freeAim = []}, draw) {
 //   `moving` and the bottom of that rectangle once it lies still. The listener goes on turning the toy after the motion
 //   ends until each rotation has reached its aim, and calls rest() then.
 // When an update is to come the listener gives the detail `stop`, which holds the motion as a grab does, and `resume`,
-// which lets a held motion go on. Without them the toy stays where it is.
+// which lets a held motion go on. While the toy moves, a car can also add to its velocity through addVelocity.
 export function bindToyMotion(doc, clock = globalThis) {
   // The motions under way, each as the function that runs its next update, and the 3D toys that have bounced.
   const moving = new Set(), bouncedToys = new WeakSet();
@@ -701,8 +701,9 @@ export function bindToyMotion(doc, clock = globalThis) {
       waiting = null;
       update();
     }
-    function next(update) {
+    function next(update, addVelocity) {
       waiting = update;
+      detail.addVelocity = addVelocity;
       moving.add(run);
       timer = clock.setTimeout(run, 30);
     }
@@ -760,7 +761,7 @@ export function bindToyMotion(doc, clock = globalThis) {
       moving.delete(run);
       delete toy.dataset?.moving;
     };
-    detail.resume = () => next(waiting);
+    detail.resume = () => next(waiting, detail.addVelocity);
   });
   // A page that closes runs each motion to its end at once, so the Kitchen keeps the place where the toy comes to rest.
   clock.addEventListener?.("pagehide", () => {

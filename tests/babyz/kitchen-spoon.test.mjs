@@ -1277,6 +1277,88 @@ test("ball 3 of a suckled Milk Bottle follows the mouth until ball 0 rejoins the
   assert.equal(bottle.getAttribute("transform"), dropped);
 });
 
+// The car asks for hits on its inset rectangle. The can asks the same room which toys lie under its spout.
+function bottleTargets(scene, rect) {
+  const hits = [], under = [];
+  scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: {}, rect, hits}}));
+  scene.dispatchEvent(new CustomEvent("babyz-toy-pour", {detail: {toy: {}, rect, under}}));
+  return {hits, under};
+}
+
+test("the car and watering can see only the overlapping bottle in their own room", () => {
+  const k = kitchen(undefined, true, null, true, null, null, 0, null, {});
+  const first = k.doc.getElementById("milk-bottle"), bottle = k.doc.getElementById("nursery-milk-bottle");
+  const nursery = bottle.closest(".scene"), rect = [14, 29, 30, 50];
+  // Both bottles cover (5,0) to (15,30). Touching an edge is not enough.
+  for (const edge of [[15, 0, 30, 50], [5, 30, 30, 50]]) {
+    assert.deepEqual(bottleTargets(nursery, edge), {hits: [], under: []});
+  }
+  const {hits, under} = bottleTargets(nursery, rect);
+  assert.deepEqual(under, [bottle]);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].toy, bottle);
+  assert.ok(hits[0].free && hits[0].size < 100);
+  bottle.setAttribute("display", "none");
+  assert.deepEqual(bottleTargets(nursery, rect), {hits: [], under: []});
+  k.scene.hidden = false;
+  assert.deepEqual(bottleTargets(k.scene, rect).under, [first]);
+  // The live drawing can change the rectangle without changing the original hit area.
+  first.dataset.drawRect = "20,0,40,10";
+  assert.deepEqual(bottleTargets(k.scene, rect), {hits: [], under: []});
+  assert.deepEqual(bottleTargets(k.scene, [30, 10, 31, 11]).under, [first]);
+});
+
+test("a car adds to the Nursery bottle's roll after a cancelled grab and the combined speed plays the drop", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  const k = kitchen(storage, true, null, true, null, null, 0, null, {});
+  const bottle = k.doc.getElementById("nursery-milk-bottle"), hit = bottle.querySelector("rect");
+  const nursery = bottle.closest(".scene"), foods = records.get("babyz:Kitchen:foods");
+  nursery.querySelector("[data-room-floors]").dataset.roomMaterials = "ddd,ddd";
+  bottle.setAttribute("transform", "translate(220 180)");
+  let drops = 0;
+  nursery.addEventListener("babyz-milk-bottle-drop", () => drops++);
+  const bump = () => bottleTargets(nursery, [215, 170, 225, 200]).hits[0];
+  bump().push(29, 0);
+  assert.equal(drops, 0);
+  trayPointer(hit, "pointerdown", [220, 180]);
+  assert.equal(bump().free, false);
+  trayPointer(hit, "pointercancel", [220, 180]);
+  bump().push(1, 0);
+  assert.equal(drops, 1);
+  k.tick();
+  assert.deepEqual(placeOf(bottle), [250, 180]);
+  k.settle();
+  const [x, y] = placeOf(bottle);
+  assert.ok(x > 250);
+  assert.deepEqual(JSON.parse(records.get("babyz:Nursery:toy:nursery-milk-bottle")).rect,
+                   [x - 5, y - 10, x + 5, y + 20]);
+  assert.equal(records.get("babyz:Kitchen:foods"), foods);
+});
+
+test("the car reaches a tray bottle without knocking it off and neither query keeps a returned closet copy", () => {
+  const k = kitchen(undefined, true);
+  const bottle = k.doc.getElementById("milk-bottle"), hit = bottle.querySelector("rect");
+  trayPointer(hit, "pointerdown", [160, 135]);
+  trayPointer(hit, "pointerup", [160, 135]);
+  let taps = 0;
+  bottle.addEventListener("babyz-milk-bottle-drop", () => taps++);
+  const {hits, under} = bottleTargets(k.scene, [150, 100, 170, 140]);
+  assert.deepEqual(under, []);
+  assert.equal(hits[0].toy, bottle);
+  hits[0].push(2, 1);
+  assert.equal(taps, 1);
+  assert.equal(bottle.dataset.chairSlot, "0");
+  assert.deepEqual(placeOf(bottle), [160, 120]);
+  k.press([520, 110]);
+  k.press([470, 95]);
+  const copy = k.doc.getElementById(k.scene.dataset.heldToy), area = [400, 20, 540, 120];
+  assert.equal(bottleTargets(k.scene, area).hits[0].toy, copy);
+  trayPointer(copy.querySelector("rect"), "pointermove", [430, 45]);
+  trayPointer(copy.querySelector("rect"), "pointerup", [430, 45], 30);
+  assert.deepEqual(bottleTargets(k.scene, area), {hits: [], under: []});
+});
+
 test("the Nursery bottle follows the mouth with the Kitchen hidden and settles in its own room", () => {
   const records = new Map();
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};

@@ -311,8 +311,47 @@ export function bindMilkBottle(doc, clock = globalThis) {
     });
     for (const type of ["pointercancel", "lostpointercapture"]) hit.addEventListener(type, event => release(event, true));
   }
-  bind(first);
-  for (const bottle of doc.querySelectorAll("[data-nursery-bottle]")) bind(bottle);
+  // The car adds to the velocity before SetUsed tests for speed 30. A bottle on the tray plays
+  // its drop sound at any speed, but only one in the room runs its own physics (0x643068, 0x641190).
+  function pushed(bottle, dx, dy) {
+    if (bottle.dataset.chairSlot !== undefined) return dropSound(bottle);
+    const motion = bodies.get(bottle).motion;
+    if (motion?.addVelocity) {
+      if (motion.addVelocity(dx, dy) >= 30) dropSound(bottle);
+      return;
+    }
+    motion?.stop();
+    if (Math.hypot(dx, dy) >= 30) dropSound(bottle);
+    fall(bottle, dx, dy);
+  }
+  const prepared = [first, ...doc.querySelectorAll("[data-nursery-bottle]")];
+  for (const bottle of prepared) bind(bottle);
+  // Ask each room for its current bottles so that newly taken copies count and put-away ones leave the list.
+  for (const scene of new Set(prepared.map(bottle => bodies.get(bottle).scene))) {
+    function overlapping([l, t, r, b]) {
+      return Array.from(scene.querySelectorAll("[data-nipple-ball]")).filter(bottle => {
+        if (bottle.getAttribute("display") === "none" || bottle.closest("svg").getAttribute("display") === "none") {
+          return false;
+        }
+        const [x, y] = translation(bottle);
+        const [left, top, right, bottom] = bottle.dataset.drawRect.split(",").map(Number);
+        return l < x + right && t < y + bottom && r > x + left && b > y + top;
+      });
+    }
+    scene.addEventListener("babyz-toy-bump", ({detail: {rect, hits}}) => {
+      // BumpLove tests only size < 100. Even the largest bottle is 65 (Milk Bottle RVA 0x1177).
+      for (const toy of overlapping(rect)) {
+        const free = !toy.dataset.held && toy.closest("svg").getAttribute("opacity") !== "0";
+        hits.push({toy, size: 65, free, push: (dx, dy) => pushed(toy, dx, dy)});
+      }
+    });
+    scene.addEventListener("babyz-toy-pour", ({detail: {rect, under}}) => {
+      // GetHostList(0) stays in the room. Unlike the car's flag 8 it never visits the chair's tray.
+      for (const toy of overlapping(rect)) {
+        if (toy.dataset.chairSlot === undefined && toy.closest("svg").getAttribute("opacity") !== "0") under.push(toy);
+      }
+    });
+  }
   // The closet makes a new bottle even when the first one is on the tray. Keep a clean model for later takes,
   // including after the player has put every bottle away (SpriteCloset::check_run_clicks_on_rect, 0x660ec8).
   const model = first.cloneNode(true);
