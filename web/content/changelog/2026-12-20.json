@@ -7,6 +7,10 @@
     {
       "type": "fix",
       "message": "Run in Game and connected apps now use the age selected in the Test Pen. Try Child or Adult without changing the saved pet."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager now lets you delete several selected Petz or returned copies at once. Review the filenames before confirming. You can restore each file from the Recycle Bin for 3 days."
     }
   ]
 }
