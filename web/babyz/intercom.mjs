@@ -673,6 +673,9 @@ export function toyTurns({rotation, resting, freeAim = []}, draw) {
   };
 }
 
+// A ZIP with room settings replaces the house before the old page finishes closing.
+const roomsRestored = doc => doc?.getElementById?.("babyz-storage")?.dataset?.roomsRestored === "true";
+
 // The Kitchen's Milk Bottle, Spoon and foods are bound by their own modules and fall, rebound and roll by the same
 // physics (babyz/kitchen.md#the-fall-of-the-kitchens-toys). Such a module asks for a motion with a babyz-toy-motion
 // event on the document, whose detail gives
@@ -699,7 +702,7 @@ export function bindToyMotion(doc, clock = globalThis) {
       moving.delete(run);
       const update = waiting;
       waiting = null;
-      update();
+      if (!roomsRestored(doc)) update();
     }
     function next(update, addVelocity) {
       waiting = update;
@@ -765,6 +768,7 @@ export function bindToyMotion(doc, clock = globalThis) {
   });
   // A page that closes runs each motion to its end at once, so the Kitchen keeps the place where the toy comes to rest.
   clock.addEventListener?.("pagehide", () => {
+    if (roomsRestored(doc)) return;
     for (const run of [...moving]) while (moving.has(run)) run();
   });
 }
@@ -1288,7 +1292,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function savePosition() {
     // The Medicine Dropper's constructor makes it not saveable, byte 0x3de0 (VA 0x6243ce), so the room keeps no record
     // of it.
-    if (away || !positionDirty || !lastFreePosition || toy.dataset?.unsaved !== undefined) return;
+    if (away || !positionDirty || !lastFreePosition || toy.dataset?.unsaved !== undefined ||
+        roomsRestored(toy.ownerDocument)) return;
     if (doll && (turnTimer !== null || pointer !== null || babyHolds || pending.has("motion"))) return;
     // Reload shows the resting artwork, which may extend beyond the last dropped frame. A car's is that of its heading,
     // and a bottle's that of its cap, which comes back with a reload.
@@ -1322,6 +1327,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // A page that closes runs the toy's motion to its end at once, so the room keeps the place where the toy comes to
   // rest, as the Kitchen keeps its toys', and not a place in the air.
   clock.addEventListener?.("pagehide", () => {
+    if (roomsRestored(toy.ownerDocument)) return;
     for (let motion = pending.get("motion"); motion; motion = pending.get("motion")) {
       clock.clearTimeout(motion.id);
       pending.delete("motion");

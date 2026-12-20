@@ -186,6 +186,23 @@ test("a page that closes while a ball still rolls keeps the place where the ball
   assert.equal(whole.records.size, 1);
 });
 
+test("the old room cannot roll a ball back out of the restored Toy Chest", () => {
+  const key = "babyz:Playroom:toy:playroom-star-ball";
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  const room = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS, storage);
+  const panel = {dataset: {}};
+  room.toy.ownerDocument.getElementById = id => id === "babyz-storage" ? panel : null;
+  roll(room.toy, -8);
+  room.advance();
+  const stowed = JSON.stringify({rect: [112, 110, 148, 146], chest: 0});
+  records.set(key, stowed);
+  panel.dataset.roomsRestored = "true";
+  room.pagehide();
+  room.updates();
+  assert.deepEqual([...records], [[key, stowed]]);
+});
+
 // A ball that has rolled to rest, which the baby then holds 134 rows above the floor line of its columns, 130.
 function heldBall() {
   const made = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS);

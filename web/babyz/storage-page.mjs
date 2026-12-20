@@ -1003,6 +1003,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const {restoreBabyzBackup} = await loadBackup();
         savesDuringRestore = new Map();
         const counts = await restoreBabyzBackup({file, storage, photos, savedHere: savesDuringRestore});
+        // Pending toy motion belongs to the outgoing house, including the final steps on pagehide.
+        if (counts.settings) section.dataset.roomsRestored = "true";
         result = restored(counts, adoptionId, naming && houseBabies(storage, first));
       }
       // The old page can still receive a care event while navigation is pending.

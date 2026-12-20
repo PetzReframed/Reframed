@@ -2265,6 +2265,7 @@ test("Back Up downloads the backup, and Restore loads the page again with what i
   await page.nodes["babyz-restore-file"].change();
   assert.equal(reloads, 1);
   assert.deepEqual([...storage.values].sort(), before.sort());
+  assert.equal(page.nodes["babyz-storage"].dataset.roomsRestored, "true");
   const restored = bound(roomPage("Nursery", save, id), storage, options);
   assert.equal(restored.status(), `Restored 1 baby and the rooms. ${name} is kept in this browser, in the Nursery.`);
   assert.equal(session.getItem("babyz:restore-notice"), null);
@@ -2272,6 +2273,7 @@ test("Back Up downloads the backup, and Restore loads the page again with what i
   restored.nodes["babyz-restore-file"].files = [new File([Uint8Array.of(1, 2, 3)], "notes.zip")];
   await restored.nodes["babyz-restore-file"].change();
   assert.match(restored.status(), /^Invalid file library backup: /);
+  assert.equal(restored.nodes["babyz-storage"].dataset.roomsRestored, undefined);
   assert.equal(reloads, 1);
   assert.equal(restored.nodes["babyz-restore"].disabled, false);
   assert.deepEqual([...storage.values].sort(), before.sort());

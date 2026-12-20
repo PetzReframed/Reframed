@@ -207,6 +207,8 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [A moving toy could overwrite its restored place](bugs/port/restored-toy-motion.md)
+
 - [A selected house baby could still look like the default baby](bugs/port/appearance-before-storage.md)
 - [Restore could remove the Baby Book of a baby it kept](bugs/port/restore-retained-book.md)
 - [Restore could lose a saved baby after a refused write](bugs/port/restore-refused-write.md)

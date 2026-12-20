@@ -2358,6 +2358,23 @@ test("the hand catches a bottle or a Spoon in the air, and a cancelled catch let
   }
 });
 
+test("a Kitchen jar still falling when rooms are restored cannot replace the restored shelf", () => {
+  const records = new Map();
+  const k = floored({getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)});
+  k.press([5, 5]);
+  k.press([50, 40]);
+  trayPointer(k.jarHit, "pointermove", [200, 60]);
+  trayPointer(k.jarHit, "pointerup", [200, 60], 30);
+  k.tick();
+  assert.ok(k.timers.length);
+  const get = k.doc.getElementById;
+  k.doc.getElementById = id => id === "babyz-storage" ? {dataset: {roomsRestored: "true"}} : get(id);
+  records.clear();
+  k.close();
+  k.settle();
+  assert.equal(records.size, 0);
+});
+
 test("a page that closes during a fall keeps the places where the toys come to rest", () => {
   const records = new Map();
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
