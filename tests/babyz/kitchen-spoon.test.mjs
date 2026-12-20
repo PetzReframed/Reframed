@@ -2391,6 +2391,32 @@ test("a seated baby can spit a spoonful from its mouth exactly once without swal
   assert.deepEqual(baby.of("food-hand"), []);
 });
 
+test("a baby seated again spits or takes back the original spoonful when offered different food", () => {
+  for (const spit of [true, false]) {
+    const baby = chewingBaby();
+    baby.hold(null);
+    baby.press(150, 95);
+    baby.release(150, 60);
+    assert.equal(baby.room.href, "#chair-drop-0");
+    baby.hold([150, 85], "peas-food-jar");
+    // Keep missing the chew draw until the new chair's fifteenth update.
+    for (let i = 1; i <= 4; i++) baby.tick();
+    assert.equal(baby.room.href, "#chair-sit-1");
+    baby.words[3] = 0; // On update 5 miss the chew, look and tap draws, then sit again with 433.
+    for (let i = 5; i < 15; i++) baby.tick();
+    assert.equal(baby.of("spoon-bite").length, 1);
+    baby.words[1] = spit ? 0 : 20;
+    baby.words[2] = 0;
+    const event = spit ? "food-fling" : "food-hand";
+    for (let i = 0; i < 12 && !baby.of(event).length; i++) baby.tick();
+    assert.equal(baby.of(event).length, 1);
+    const {food, flavor} = baby.of(event)[0];
+    assert.deepEqual({food, flavor}, {food: "banana-food-jar", flavor: 13});
+    assert.equal(baby.spoon.dataset.food, "peas-food-jar");
+    assert.deepEqual(baby.of("meal"), []);
+  }
+});
+
 test("only a baby at skill four can take back a bite, and cue three keeps it in the hand", () => {
   for (const stage of [3, 4]) {
     const baby = chewingBaby(stage);

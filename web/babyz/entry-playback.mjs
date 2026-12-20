@@ -2544,7 +2544,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   // its look (field 0x3a74, lookAt), or null, and `attention` what it noticed by itself (attend). `emotions` is the
   // list of what it feels, on a page that shows a face, and null on any other, and `expression` the type and the
   // strength of the expression its face shows (field 0x547c, express), null while none is kept.
-  // The bite keeps the baby's chew count (field 0x7540) and the flavor of the chewed sprite. Its action shares
+  // The bite keeps the baby's chew count (field 0x7540), food and flavor. Its action shares
   // layer 0 with the voice. Both the bite and the layer follow the baby out of the chair (babyz/feeding.md).
   const face = doc.getElementById("baby-face")?.dataset.face;
   const feels = face || doc.getElementById("baby-eyes");
@@ -4806,7 +4806,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function takeBiteInHand() {
     if (!baby.bite || carried) return;
-    const serving = {food: seat.biteFood, flavor: baby.bite.flavor};
+    const serving = {food: baby.bite.food, flavor: baby.bite.flavor};
     onFeeding?.("food-hand", serving);
     if (!serving.portion) return;
     baby.bite = null;
@@ -4866,6 +4866,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!waiting) seat.eatingSoundAt = baby.ticks;
     seat.speechWait = rand2(2, 5, random) * 14;
   }
+  function startBite(toy, spoon) {
+    // The chewing sprite stays with the baby (SetChewingSprite, 0x5a1876). A later offer can
+    // make the baby spit it out or take it back in hand after the original seat is gone.
+    const food = spoon ? spoon.dataset.food : toy.dataset.serving || toy.dataset.toyKind;
+    baby.bite = {food, flavor: spoon ? SPOONFUL_FLAVOR : Number(toy.dataset.flavor),
+                 chews: rand2(3, 7, random) + 1};
+  }
   function chompDown(food, near) {
     // PossiblyChompDownOnFood (0x59ff67) bites a spoon with food closer than 10 to the open mouth (0x5a001a). It
     // clears the queue with ResetStack(2, 5), pushes action 443 and then 464, whose first variant plays action 433
@@ -4880,9 +4887,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x5a0071, 0x5a017f, 0x4d8cbe). The basic chair has just the first script's repeats.
     const follow = seat.floorFed ? 346 : 464;
     const later = actions[follow] && metascript(follow, (random() >> 2) % actions[follow].length);
-    seat.biteFood = seat.spoon?.dataset.food || seat.feeder.dataset.serving || seat.feeder.dataset.toyKind;
-    baby.bite = {chews: 3 + (random() >> 2) % 5 + 1,
-                 flavor: seat.spoon ? SPOONFUL_FLAVOR : Number(seat.feeder.dataset.flavor)};
+    startBite(seat.feeder, seat.spoon);
     // The bite asks for the mouth's layer 17 and forgets the expression before either bite's branch
     // (0x5a0197-0x5a01ad).
     setAnimLayer(baby.face, 17);
@@ -4932,7 +4937,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!baby.bite || baby.bite.chews < 2 || seat.ticks % 15 || !actions[script]) return false;
     const level = fullness(), reluctant = (seat.disliked || level > 95) && level >= 30;
     if (percentChance(reluctant ? 20 : 5)) {
-      seat.spitting = {food: seat.biteFood, flavor: baby.bite.flavor};
+      seat.spitting = {food: baby.bite.food, flavor: baby.bite.flavor};
       baby.bite = null;
       setAnimLayer(baby.face, 11);
       resetStack();
@@ -7720,7 +7725,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function biteHeldTreat(toy) {
     // Cue 3 of the chair's 451 and the floor's 376 uses the same chew count, chomp and deletion (0x5c63ef-0x5c643a).
-    baby.bite = {chews: rand2(3, 7, random) + 1, flavor: Number(toy.dataset.flavor)};
+    startBite(toy);
     pushLayered("hand-bite", 1);
     carry(null);
     onFeeding?.("treat-eaten", {toy: toy.id});

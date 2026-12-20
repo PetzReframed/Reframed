@@ -841,6 +841,7 @@ test("a seated baby can eat its own cookie with 451 and finish chewing through l
   assert.deepEqual(baby.events.slice(-2), [["script-sound", "chomp"], ["treat-eaten", {toy: "cookie"}]]);
   assert.equal(baby.room.dataset.heldBall, undefined);
   assert.equal(baby.state.bite.chews, 4);
+  assert.equal(baby.state.bite.food, "cookie");
   baby.draw(0, 50, 30, 89, 75, 0, 0, 50, 30, 89, 75, 0);
   for (const chews of [3, 2, 1]) {
     baby.tick();
