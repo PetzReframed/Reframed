@@ -107,14 +107,14 @@ The plan walks the baby to the player. A baby that does not cry dances to a song
 
 ## Rendering the songs
 
-A browser has no MIDI synthesizer of its own: the Web MIDI API passes MIDI to a device and plays nothing itself. The project gives every original format a converted form, so each song is rendered to audio once, before a Family Room page is prepared.
+The [stock house build](assets.md#try-the-house) renders all fifteen Reframed arrangements with [instruments generated in memory](../../tools/babyz/record_instruments.mjs). The melodic instruments use a short loop tuned to A3, with different harmonics and volume envelopes for each instrument family. The percussion uses short, unlooped strikes. The house build ignores private SoundFont settings. The browser plays the finished recordings.
 
-[`render_songs.mjs`](../../tools/babyz/render_songs.mjs) renders the Reframed scores with [spessasynth_core](https://www.npmjs.com/package/spessasynth_core/v/4.4.16) 4.4.16 and the [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) v2.0.3 instrument set by S. Christian Collins. It writes `<song>.flac` for each `<song>.mid`, 16-bit stereo at 22,050 Hz, with the project's own FLAC encoder (`encodeBrowserFlac` in [`browser-sound-flac.js`](../../web/shared/browser-sound-flac.js)). A render starts at the file's start, as the original's playback does, so any silence before the first note stays, and it ends two seconds after the file's last event, for the last notes' release and the reverb.
+[`render_songs.mjs`](../../tools/babyz/render_songs.mjs) renders the Reframed scores with [spessasynth_core](https://www.npmjs.com/package/spessasynth_core/v/4.4.16) 4.4.16. For a private render you can also use the [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) v2.0.3 instrument set by S. Christian Collins. It writes `<song>.flac` for each `<song>.mid`, 16-bit stereo at 22,050 Hz, with the project's own FLAC encoder (`encodeBrowserFlac` in [`browser-sound-flac.js`](../../web/shared/browser-sound-flac.js)). A render starts at the file's start, as the original's playback does, so any silence before the first note stays, and it ends two seconds after the file's last event, for the last notes' release and the reverb.
 
-Run `npm ci` and set `BABYZ_SOUNDFONT` to the [pinned GeneralUser GS file](../setup/browser-dependencies.md#build-tools-development-only). Render into a fresh folder, then prepare the house with those songs.
+To prepare a separate page, run `npm ci --ignore-scripts`, render into a fresh folder and point the page at the songs. For GeneralUser GS, omit `--builtin` and set `BABYZ_SOUNDFONT` to the [pinned file](../setup/browser-dependencies.md#build-tools-development-only).
 
 ```sh
-node tools/babyz/render_songs.mjs local/reframed-songs
+node tools/babyz/render_songs.mjs local/reframed-songs --builtin
 python -m tools.babyz.house_browser house.html --voice --songs local/reframed-songs
 ```
 
@@ -147,9 +147,9 @@ What the page leaves out:
 - [`test_record_player.py`](../../tests/babyz/test_record_player.py) builds an authored record module, Record Player, Family Room and three songs. It checks the banners, the scroll step, the scroll limit, the slots, the order of the songs, the data and the drawing the page gets, the refusal of colour filmstrips that do not match, the player drawn without its needle, the page and the hosted page with their `.flac` files, and that only the Family Room takes `--songs`. Run it with `python -m unittest tests.babyz.test_record_player`.
 - [`records.test.mjs`](../../tests/babyz/records.test.mjs) runs `records.mjs` on a document model of the page: the colour pick and the song table, the kept colours, taking a record, its fall with its rebound, contacts and a catch in the air, putting it on the player with its scratch, song and needle, the right press, taking it off, a busy player, a fast release that throws it, a cancelled drag, the presses it leaves to a held or carried toy, the context menu over the player and the player's events 17 and 13 with the player as their sprite, which a hidden room and an ended song do not send, and the music style of each song. Run it with `node --test tests/babyz/records.test.mjs`.
 - The checks of the baby's reaction are listed with [reacting to music](autonomous-play.md#reacting-to-music).
-- [`render-songs.test.mjs`](../../tests/babyz/render-songs.test.mjs) checks the 16-bit samples, the order of the songs, the sentence without `BABYZ_SOUNDFONT` and the refusal of another instrument set. With `BABYZ_SOUNDFONT` set it also renders an authored one-note song and decodes its FLAC, and without it that case skips with the sentence. Run it with `node --test tests/babyz/render-songs.test.mjs`.
+- [`render-songs.test.mjs`](../../tests/babyz/render-songs.test.mjs) checks the 16-bit samples, the order of the songs, the sentence without `BABYZ_SOUNDFONT` and the refusal of another instrument set. It generates a one-note song, renders it with the built-in instruments and checks the decoded FLAC against both PCM channels. Run it with `node --test tests/babyz/render-songs.test.mjs`.
 - [`test_hosted_nursery.py`](../../tests/babyz/test_hosted_nursery.py) checks that a hosted page stores a record's song as a `.flac` file named by its SHA-256, and the server test [`deploy/test_server.py`](../../deploy/test_server.py) that the production server serves it as `audio/flac`. Run them with `python -m unittest tests.babyz.test_hosted_nursery deploy.test_server`.
-- No song was played in the running original game, and no browser played a rendered song: the page's checks run on a document model.
+- The [house browser check](../../tests/babyz/check_built_house.py) looks for fifteen distinct FLAC files, puts a record on the player, waits for the audio clock to advance and lifts it to check that playback stops. It does not compare the sound with the original game.
 
 ## Not established
 

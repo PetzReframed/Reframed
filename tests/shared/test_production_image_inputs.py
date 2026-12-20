@@ -199,6 +199,8 @@ class ImageInputsTests(unittest.TestCase):
         self.assertTrue({'ready', 'runtime_assets', 'web-build', 'web-compression', 'runtime', 'asset-brotli-check'} <= dependencies('default'))
         self.assertNotIn('runtime_assets', dependencies('runtime'))
         self.assertNotIn('web-build', dependencies('asset-brotli-check'))
+        self.assertIn('web-build', dependencies('record-tools'))
+        self.assertNotIn('record-tools', dependencies('default'))
         check = (ROOT / 'Dockerfile').read_text().split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
         self.assertIn('COPY tools/shared/http_brotli.mjs tools/shared/', check)
         self.assertNotIn('COPY --from=runtime_assets', check)

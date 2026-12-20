@@ -207,6 +207,7 @@ jobs:
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr "${suites[@]}"
       - name: Rebuild the Babyz house from the committed assets
         run: |
+          docker buildx build --platform linux/amd64 --target record-tools --output type=local,dest=node_modules .
           "$READY_WORK/venv/bin/python" -m tools.babyz.assets build --out "$READY_WORK/babyz"
           "$READY_WORK/venv/bin/python" -m tests.babyz.check_rebuilt "$READY_WORK/babyz/source"
       - name: Build and validate the Oddballz bundle

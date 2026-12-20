@@ -1,10 +1,10 @@
 // Renders the Babyz songs for the Family Room's Record Player (docs/babyz/songs.md#rendering-the-songs).
 // The original plays each MIDI file of Resource\Songz through DirectMusic with the instruments Windows supplies,
 // which a browser does not have and the project may not ship. Each song is therefore rendered once, when the room's
-// page is prepared: spessasynth_core plays it with the GeneralUser GS v2.0.3 instrument set, and the project's own
+// page is prepared. spessasynth_core uses generated instruments or a private GeneralUser GS set. The project's own
 // encoder stores the result as 16-bit stereo FLAC at 22,050 Hz, one <song>.flac file for each <song>.mid.
 //
-//   node tools/babyz/render_songs.mjs OUTPUT [--soundfont FILE] [--game-dir DIR]
+//   node tools/babyz/render_songs.mjs OUTPUT [--builtin | --soundfont FILE] [--game-dir DIR]
 //
 // The instrument set is never committed or shipped. BABYZ_SOUNDFONT or --soundfont names GeneralUser-GS.sf2, which
 // must have the SHA-256 below. Only an explicit --game-dir selects a private collection of songs.
@@ -76,19 +76,22 @@ export const songFlac = channels => encodeBrowserFlac(channels, {bits: 16, rate:
 async function main(args, env) {
   const {values, positionals} = parseArgs({
     args, allowPositionals: true,
-    options: {soundfont: {type: "string"}, "game-dir": {type: "string"}},
+    options: {builtin: {type: "boolean"}, soundfont: {type: "string"}, "game-dir": {type: "string"}},
   });
   if (positionals.length !== 1) throw new Error("Name one output folder for the rendered songs.");
   const soundfont = values.soundfont ?? env.BABYZ_SOUNDFONT;
-  if (!soundfont) throw new Error(MISSING_SOUNDFONT);
+  if (values.builtin && values.soundfont) throw new Error("Choose either --builtin or --soundfont.");
+  if (!values.builtin && !soundfont) throw new Error(MISSING_SOUNDFONT);
   const songs = values["game-dir"] ? path.join(values["game-dir"], "Resource", "Songz") : ARRANGEMENTS;
   const output = positionals[0];
   const files = songFiles(songs);
   if (!files.length) throw new Error(`${songs} holds no MIDI file.`);
-  const instruments = await loadInstruments(soundfont);
+  const instruments = values.builtin ? (await import("./record_instruments.mjs")).recordInstruments()
+                                     : await loadInstruments(soundfont);
   mkdirSync(output, {recursive: true});
   for (const file of files) {
     const channels = await renderSong(instruments, readFileSync(path.join(songs, file)), file);
+    if (!channels.every(samples => samples.some(x => x !== 0))) throw new Error(`${file} rendered a silent channel.`);
     writeFileSync(path.join(output, `${file.slice(0, -4)}.flac`), songFlac(channels));
     console.log(`${file}: ${(channels[0].length / SONG_RATE).toFixed(1)} s`);
   }

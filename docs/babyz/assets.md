@@ -9,11 +9,12 @@ A fresh checkout contains the [named Babyz files](../../resources/babyz/index.js
 From the repository root, run the following commands.
 
 ```sh
+npm ci --ignore-scripts
 python -m tools.babyz.assets build
 python -m http.server 8080 --bind 127.0.0.1 --directory build/resources/babyz/house
 ```
 
-Open [the house](http://127.0.0.1:8080/) on the same computer. Use the house button in the Playroom to visit the other rooms. Choose an appearance and name the baby with **Save**. Return to the same address to continue, or use **Back Up** and **Restore** to move to another browser. The prepared house includes the voice controls. Serve only the `house` directory.
+Open [the house](http://127.0.0.1:8080/) on the same computer. Use the house button in the Playroom to visit the other rooms. Choose an appearance and name the baby with **Save**. Return to the same address to continue, or use **Back Up** and **Restore** to move to another browser. The prepared house includes the voice controls and fifteen playable records in the Family Room. Serve only the `house` directory.
 
 To make a single file instead, run `python -m tools.babyz.house_browser house.html --voice` and open it in the browser. Choose a new filename. The command rebuilds missing or changed inputs and reuses the verified files between runs. An explicit `--game-dir` or `BABYZ_GAME_DIR` selects a local installation instead. See [house options](README.md#prepare-and-open-the-house) to start with an adoption code or a copy of a save. Keep personalized pages private.
 
@@ -31,7 +32,7 @@ The [source list](../../tools/babyz/assets/stock.json) pins the paths, sizes and
 
 [Extraction](../../tools/babyz/assets/tree.py) uses the [Petz converters](../formats/asset-layout.md). Bitmaps and filmstrip sheets use lossless JPEG XL. Each filmstrip's frame table tells the build how to split the sheet. Six unused case images lack a matching frame table and stay as raw frame bytes. Audio uses FLAC where it saves space and reconstructs the original WAV. Other recordings keep their WAV containers.
 
-[Build](../../tools/babyz/assets/build.py) checks the reconstructed resources, joins module sections and checks the complete module bytes. It reads the program's bitmap data and script descriptors separately. It never recreates or runs `Babyz.exe`. Generated files go under `build/resources/babyz`. Use `--no-bundle` for just the reconstructed inputs. Keep saves outside the build directory.
+[Build](../../tools/babyz/assets/build.py) checks the reconstructed resources, joins module sections and checks the complete module bytes. It reads the program's bitmap data and script descriptors separately. It never recreates or runs `Babyz.exe`. Generated files go under `build/resources/babyz`. The build renders records with the [project instruments](../../tools/babyz/record_instruments.mjs) in a temporary folder. Only the converted recordings are served. Use `--no-bundle` for just the reconstructed inputs, without rendering records. Keep saves outside the build directory.
 
 ## Check or refresh the assets
 
@@ -46,4 +47,4 @@ python -m tools.babyz.assets verify --tree build/babyz-import --game-dir "<insta
 
 After the build, run `python -m tests.babyz.check_rebuilt build/resources/babyz/source` to check appearance choices, clothing, nursery props, dolls, outlines, live drawing, all twelve blocks, Playroom toys, Crib audio, Spoon poses and Kitchen resources. This group fails on a skipped comparison. It needs Node.js and the rebuilt files. Save tests create their babies in memory or temporary folders. Checks that inspect original program instructions or a specific played room remain separate.
 
-The [container check](../../.github/workflows/game-container.yml) builds from the committed tree and runs [those comparisons](../../tests/babyz/check_rebuilt.py). It mounts only the prepared house read-only and [visits the seven rooms](../../tests/babyz/check_built_house.py) through the opt-in `/babyz/` route. The check changes the baby's name and appearance, seats the baby in the high chair, feeds it with the mouse and restores ZIPs from before and after the meal. The [authored Kitchen check](../../tests/babyz/check_browser_authored_nursery.py) covers dragging and feeding with a bottle. The public game chooser remains unchanged.
+The [container check](../../.github/workflows/game-container.yml) builds from the committed tree and runs [those comparisons](../../tests/babyz/check_rebuilt.py). It mounts only the prepared house read-only and [visits the seven rooms](../../tests/babyz/check_built_house.py) through the opt-in `/babyz/` route. The check changes the baby's name and appearance, seats the baby in the high chair, feeds it with the mouse and restores ZIPs from before and after the meal. It also checks that lifting a playing record stops the song. The [authored Kitchen check](../../tests/babyz/check_browser_authored_nursery.py) covers dragging and feeding with a bottle. The public game chooser remains unchanged.

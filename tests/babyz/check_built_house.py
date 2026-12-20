@@ -1,4 +1,4 @@
-"""Feed a baby in the rebuilt house and recover both sides of a meal from browser backups."""
+"""Check care, backups and record playback in the rebuilt house."""
 
 import argparse
 from datetime import datetime, timedelta, timezone
@@ -167,6 +167,74 @@ def check_progress(page):
             new_name, new_name]
 
 
+def check_records(page):
+    visit(page, "Family Room")
+    cabinet = page.locator("#family-room-records")
+    slots = cabinet.locator('[data-slot]:not([display="none"])')
+    expect(slots).to_have_count(15)
+    urls = cabinet.locator("[data-record]").evaluate_all("rows => rows.map(row => row.dataset.audio)")
+    assert len(urls) == len(set(urls)) == 15 and all(
+        url and url.startswith("./assets/") and url.endswith(".flac") for url in urls
+    ), f"Unexpected record files: {urls}"
+
+    warnings = []
+    page.on("console", lambda message: warnings.append(message.text) if "Family Room song:" in message.text else None)
+    # Aim the centre of the grabbed frame at the player. The pointer holds the record at its hold magic.
+    slot, player = cabinet.evaluate("""svg => {
+      svg.scrollIntoView({block: "center"});
+      const data = JSON.parse(document.getElementById("family-room-record-data").textContent);
+      const center = ([l,t,r,b], dx = 0, dy = 0) => {
+        const point = new DOMPoint((l+r)/2 + dx, (t+b)/2 + dy).matrixTransform(svg.getScreenCTM());
+        return [point.x, point.y];
+      };
+      const [x,y,w,h] = data.rects[data.groups.grabbed[0]];
+      const [hx,hy] = data.holdMagic;
+      document.addEventListener("babyz-audio", ({detail}) => {
+        if (detail.group === "music") window.recordMusic = detail.audio;
+      });
+      svg.addEventListener("babyz-event-to-all", ({detail}) => {
+        if (detail.event === 17) window.recordStart = detail.sprite.type;
+      });
+      return [center(data.slots[0]), center(data.player, hx-x-w/2, hy-y-h/2)];
+    }""")
+    page.mouse.move(*slot)
+    page.mouse.down()
+    held = cabinet.locator('[data-record][data-held="true"]')
+    expect(held).to_have_count(1)
+    url = held.get_attribute("data-audio")
+    page.mouse.move(*player)
+    page.wait_for_timeout(65)  # Release gently after a full 30 ms hand update.
+    page.mouse.up()
+    try:
+        page.wait_for_function("() => window.recordMusic?.currentTime > 0.1", timeout=8000)
+    except PlaywrightTimeoutError as error:
+        state = page.evaluate("""() => {
+          const a = window.recordMusic;
+          return a ? {src: a.src, ready: a.readyState, network: a.networkState, paused: a.paused,
+                      time: a.currentTime, error: a.error?.message} : "no music requested";
+        }""")
+        raise RuntimeError(f"Record {url} failed to play: {state}. Playback warnings: {warnings}") from error
+    assert page.evaluate("""url => {
+      const a = window.recordMusic;
+      return window.recordStart === 47 && a.currentSrc === new URL(url, document.baseURI).href &&
+             !a.paused && !a.muted && a.volume > 0;
+    }""", url), f"The player did not start the selected record {url} with sound"
+
+    # Lift the spinning record and put it back into the cabinet.
+    record = cabinet.locator('[data-record]:not([display="none"])')
+    page.mouse.move(*record.evaluate("""node => {
+      const box = node.getBoundingClientRect();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    }"""))
+    page.mouse.down()
+    expect(held).to_have_attribute("data-audio", url)
+    assert page.evaluate("window.recordMusic.paused"), f"Record {url} continued playing after pickup"
+    page.mouse.move(*slot)
+    page.wait_for_timeout(65)
+    page.mouse.up()
+    expect(slots).to_have_count(15)
+
+
 def check(url):
     house = urljoin(url, "/babyz/")
     resources = (house, urljoin(url, "/shared/"), urljoin(url, "/vendor/"))
@@ -189,6 +257,7 @@ def check(url):
                 raise RuntimeError(f"House check timed out. Storage reported {status!r}. Load errors {errors[:5]}") from error
             for room in ("Clothes Closet", "Back Yard", "Attic", "Family Room", "Playroom"):
                 visit(page, room)
+            check_records(page)
             if errors:
                 raise RuntimeError(f"Babyz house failed to load: {errors[:5]}")
         finally:
