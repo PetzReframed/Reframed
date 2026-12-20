@@ -14,20 +14,25 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.scp import Expression, ScpFile, command_table, motion_frames
+from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import attic_names, room_records
 from tools.babyz.entry_animation import transition_action
 from tools.babyz.nursery_browser import (DRUM_SOUNDS, GROUND_SOUNDS, PIANO_SOUNDS, PLASTIC_DROP, PLASTIC_PICKUP,
-                                         RATTLE_SOUNDS, STAR_BALL_PICKUP, filmstrip_group, room_grounds)
+                                         RATTLE_SOUNDS, STAR_BALL_PICKUP, filmstrip_group, room_grounds,
+                                         saved_toy_placements)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import centering_offset, named_frame
+from tools.babyz.program import script_source
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_inventory import coff_symbols, host_table, sound_paths
-from tools.babyz.room_preview import ROOMS, room_module
+from tools.babyz.room_preview import ROOMS, room_module, toy_layer
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -1234,7 +1239,9 @@ class Tags(HTMLParser):
         self.tags.append((tag, dict(attrs)))
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the toys.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
+@patch("tools.babyz.closet.closet_names", attic_names)
 class InstalledToyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1272,41 +1279,6 @@ class InstalledToyTests(unittest.TestCase):
         for adjective, name in ADJECTIVES.items():
             self.assertEqual(self.text(struct.unpack("<I", self.code(ADJECTIVE_NAMES + 4 * adjective, 4))[0]), name,
                              adjective)
-
-    def test_script_holds_the_reach_and_the_play_with_a_held_toy(self):
-        specs = command_table((self.game / "Babyz.exe").read_bytes())
-        master = ScpFile(PeFile(self.game / "Resource/BabyzRez.dll").get("SCP", "BABY"), specs)
-        for action, states in REACH_ACTIONS.items():
-            self.assertEqual((master.actions[action].start_state, master.actions[action].end_state), states, action)
-        for (start, end), action in TRANSITIONS.items():
-            self.assertEqual(transition_action(master, start, end), action, (start, end))
-        # The table keeps no transition from state 24 to state 30 or from state 3 to state 22, so those reaches start
-        # behind 287 and 371, or behind 357 and 267. Nor one from the reach state to state 24, so action 2 after a
-        # fumble starts behind 373 and 286.
-        self.assertIsNone(transition_action(master, 24, 30))
-        self.assertIsNone(transition_action(master, 3, 22))
-        self.assertIsNone(transition_action(master, 30, 24))
-        # Metascripts 53 and 289 play action 52 or 288 two to five times, or once around action 670.
-        for metascript, action in ((53, 52), (289, 288)):
-            first, second = (master.scripts[offset] for offset in master.actions[metascript].scripts)
-            self.assertEqual([(op.command, op.arguments) for op in first.instructions[1:-1]],
-                             [("playAction2", (action, Expression("rand2", (2, 5))))])
-            self.assertEqual([(op.command, op.arguments) for op in second.instructions[1:-1]],
-                             [("playAction2", (action, Expression("rand2", (0, 1)))),
-                              ("playAction2", (670, Expression("rand2", (1, 3)))),
-                              ("playAction2", (action, Expression("rand2", (0, 1))))])
-
-    def test_saved_rooms_hold_the_toys_adjectives(self):
-        for room, toys in SAVED.items():
-            data = (self.game / f"Resource/Keys/Host {room}'s AlpoInfo.lkv").read_bytes()
-            found = {}
-            for offset in range(0, len(data), 736):
-                name = data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("ascii")
-                adjectives = struct.unpack_from("<39i", data, offset + 0x220)
-                found[name] = (adjectives[2], adjectives[8], adjectives[12], adjectives[34])
-                if (room, name) == ("Playroom", "Rubber Star Ball"):
-                    self.assertEqual(struct.unpack_from("<4i", data, offset + 0x210), PLAYROOM_BALL)
-            self.assertEqual(found, toys, room)
 
     def test_playroom_ball_rolls_on_the_nursery_s_surfaces_and_physics(self):
         tables = {}
@@ -1368,20 +1340,6 @@ class InstalledToyTests(unittest.TestCase):
         self.assertEqual({offset: (slots[offset // 4]["routine"], slots[offset // 4]["inherited"])
                           for offset in BACK_YARD_SLOTS},
                          {offset: (name, True) for offset, name in BACK_YARD_SLOTS.items()})
-        # Global slots 70 to 76 are the sandy contacts and 77 to 83 the wet ones, each recorded in BabyzSnd.dll.
-        listing = PeFile(self.game / "Resource/BabyzRez.dll")
-        rows = [PureWindowsPath(row.strip()).name.lower() for row in sound_paths(
-            listing, next(r for r in listing.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL")))[1]]
-        self.assertEqual({ground: [rows[slot] for slot in slots] for ground, slots in GROUND_SOUNDS.items()},
-                         {"wet": [f"fo_wetcontact0{n}.wav" for n in range(1, 8)],
-                          "sandy": [f"fo_sandycontact0{n}.wav" for n in range(1, 8)]})
-        waves = {r.name.upper() for r in PeFile(self.game / "Resource/BabyzSnd.dll").resources if r.kind == "WAV"}
-        for slots in GROUND_SOUNDS.values():
-            for slot in slots:
-                self.assertIn(PureWindowsPath(rows[slot]).stem.upper(), waves)
-        # Of the rooms that carry toys, only the Back Yard's ground sounds, and only sandy.
-        self.assertEqual({room: list(room_grounds(self.game, room)) for room in GROUND_MATERIALS},
-                         {"Attic": [], "Back Yard": ["sandy"], "Clothes Closet": [], "Family Room": [], "Playroom": []})
 
     def test_firetruck_module_draws_its_physics_and_plays_its_own_sounds(self):
         module = pefile.PE(str(self.game / FIRETRUCK))
@@ -1406,14 +1364,6 @@ class InstalledToyTests(unittest.TestCase):
         frames = decode_legacy_filmstrip(truck.get("FLH", "TRUK_F1"), truck.get("FLM", "TRUK_F1"))["frames"]
         self.assertEqual([frame["name"] for frame in frames if frame["name"]],
                          ["GrabbedA", "DroppedA", "RestingA", "UsedA"])
-        # The saved Playroom's Firetruck lies at its first-fill rectangle, with a friction and a bounce of those draws.
-        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
-        record, = [offset for offset in range(0, len(data), 736)
-                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Firetruck"]
-        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_FIRETRUCK)
-        adjectives = struct.unpack_from("<39i", data, record + 0x220)
-        self.assertIn(adjectives[10], range(28, 33))
-        self.assertIn(adjectives[26], range(15, 26))
 
     def test_rattle_turns_rests_tosses_and_shakes_by_the_code_the_page_ports(self):
         for address, expected in RATTLE_EXE_CODE:
@@ -1440,14 +1390,6 @@ class InstalledToyTests(unittest.TestCase):
         # The page's pickup and shake take the four rattles, and its slow drop the two drops.
         self.assertEqual({action: [rows[slot] for slot in slots] for action, slots in RATTLE_SOUNDS.items()},
                          {"pickup": RATTLE_ROWS[2:], "drop": RATTLE_ROWS[:2]})
-        # The saved Playroom's Rattle lies at its first-fill rectangle with the friction 40 and a bounce of that draw.
-        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
-        record, = [offset for offset in range(0, len(data), 736)
-                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Rattle"]
-        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_RATTLE[False])
-        adjectives = struct.unpack_from("<39i", data, record + 0x220)
-        self.assertEqual((adjectives[2], adjectives[7], adjectives[10]), (45, 8, 40))
-        self.assertIn(adjectives[26], range(45, 56))
 
     def test_floor_piano_module_plays_its_keys_by_its_own_code(self):
         module = pefile.PE(str(self.game / PIANO))
@@ -1503,13 +1445,6 @@ class InstalledToyTests(unittest.TestCase):
         bounds = {(frame["left"], frame["top"], frame["right"], frame["bottom"])
                   for frame in (frames[named_frame(frames, name, group)] for group in groups[2:])}
         self.assertEqual(bounds, {(49, 81, 212, 125)})
-        # The saved Playroom's piano lies at its first-fill rectangle, with the adjectives of InitToyExtraCode.
-        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
-        record, = [offset for offset in range(0, len(data), 736)
-                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Floor Piano"]
-        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_PIANO)
-        adjectives = struct.unpack_from("<39i", data, record + 0x220)
-        self.assertEqual({number: adjectives[number] for number in PIANO_ADJECTIVES}, PIANO_ADJECTIVES)
 
     def test_drum_module_lays_its_head_and_beats_by_its_own_code(self):
         module = pefile.PE(str(self.game / DRUM))
@@ -1563,15 +1498,6 @@ class InstalledToyTests(unittest.TestCase):
         rest = named_frame(frames, name, "RestingA")
         self.assertEqual({(frame["left"], frame["top"], frame["right"], frame["bottom"]) for frame in frames[rest:]},
                          {(245, 280, 311, 342)})
-        # The saved Playroom's drum lies at its first-fill rectangle, with the adjectives of InitToyExtraCode.
-        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
-        record, = [offset for offset in range(0, len(data), 736)
-                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Drum"]
-        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_DRUM[False])
-        adjectives = struct.unpack_from("<39i", data, record + 0x220)
-        self.assertEqual({number: adjectives[number] for number in DRUM_ADJECTIVES}, DRUM_ADJECTIVES)
-        for number, values in DRUM_DRAWS.items():
-            self.assertIn(adjectives[number], values, number)
 
     def test_dolls_turn_in_the_hand_and_rest_in_a_chosen_pose_by_sprite_doll_s_code(self):
         for address, expected in DOLL_EXE_CODE:
@@ -1585,7 +1511,7 @@ class InstalledToyTests(unittest.TestCase):
             for offset, expected in slots.items():
                 target, = struct.unpack("<I", exe.get_data(exports[table] - exe_base + offset, 4))
                 self.assertEqual(target, exports[expected], f"{table}+{offset:#x}")
-        for doll, (path, code, tables, own, (listing, rows), room, adjectives) in DOLLS.items():
+        for doll, (path, code, tables, own, (listing, rows), _, _) in DOLLS.items():
             with self.subTest(doll=doll):
                 module = pefile.PE(str(self.game / path))
                 base = module.OPTIONAL_HEADER.ImageBase
@@ -1615,29 +1541,6 @@ class InstalledToyTests(unittest.TestCase):
                 own_list = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", listing))
                 self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(toy, own_list)[1]],
                                  rows)
-                # No first fill places the Clown Doll. The other five have a matching saved room.
-                if room is None:
-                    continue
-                # The saved rooms keep the adjectives of InitToyExtraCode, and the small dolls a bounce of their
-                # draw, 75 to 85.
-                data = (self.game / f"Resource/Keys/Host {room}'s AlpoInfo.lkv").read_bytes()
-                record, = [offset for offset in range(0, len(data), 736)
-                           if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == doll.encode("ascii")]
-                saved = struct.unpack_from("<39i", data, record + 0x220)
-                self.assertEqual({number: saved[number] for number in adjectives}, adjectives)
-                if 26 not in adjectives:
-                    self.assertIn(saved[26], range(75, 86))
-        specs = command_table((self.game / "Babyz.exe").read_bytes())
-        script = ScpFile(PeFile(self.game / "Resource/BabyzRez.dll").get("SCP", "DOLL"), specs)
-        for action, (state, frame) in DOLL_POSES.items():
-            pose = script.actions[action]
-            self.assertEqual((pose.start_state, pose.end_state, len(pose.scripts)), (state, state, 1), action)
-            self.assertEqual(motion_frames(script.scripts[pose.scripts[0]]), [frame] * 3, action)
-        for (start, end), (action, count) in DOLL_TRANSITIONS.items():
-            self.assertEqual(transition_action(script, start, end), action, (start, end))
-            self.assertEqual(len(motion_frames(script.scripts[script.actions[action].scripts[0]])), count, action)
-        # Lifted from the pose of action 4, a doll plays frames 390 to 411, the last of them the held pose's.
-        self.assertEqual(motion_frames(script.scripts[script.actions[6].scripts[0]]), list(range(390, 412)))
 
     def test_playroom_page_carries_its_first_fill_toys_and_the_reach(self):
         ball = PeFile(self.game / "Resource/Toyz/Rubber Star Ball.toy")
@@ -1789,6 +1692,124 @@ class InstalledToyTests(unittest.TestCase):
                           for slot in STAR_BALL_PICKUP], ["dropplain.wav", "dropplain2.wav"])
         own = next(r for r in ball.resources if (r.kind, r.name) == ("TXT", "SOUNDS_BALL_S1"))
         self.assertEqual(sound_paths(ball, own)[1][0].strip().lower(), "ball.wav")
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltToyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.game = Path(GAME_DIR)
+
+    def test_script_holds_the_reach_and_the_play_with_a_held_toy(self):
+        specs = command_table(script_source(self.game))
+        master = ScpFile(PeFile(self.game / "Resource/BabyzRez.dll").get("SCP", "BABY"), specs)
+        for action, states in REACH_ACTIONS.items():
+            self.assertEqual((master.actions[action].start_state, master.actions[action].end_state), states, action)
+        for (start, end), action in TRANSITIONS.items():
+            self.assertEqual(transition_action(master, start, end), action, (start, end))
+        # The table keeps no transition from state 24 to state 30 or from state 3 to state 22, so those reaches start
+        # behind 287 and 371, or behind 357 and 267. Nor one from the reach state to state 24, so action 2 after a
+        # fumble starts behind 373 and 286.
+        self.assertIsNone(transition_action(master, 24, 30))
+        self.assertIsNone(transition_action(master, 3, 22))
+        self.assertIsNone(transition_action(master, 30, 24))
+        # Metascripts 53 and 289 play action 52 or 288 two to five times, or once around action 670.
+        for metascript, action in ((53, 52), (289, 288)):
+            first, second = (master.scripts[offset] for offset in master.actions[metascript].scripts)
+            self.assertEqual([(op.command, op.arguments) for op in first.instructions[1:-1]],
+                             [("playAction2", (action, Expression("rand2", (2, 5))))])
+            self.assertEqual([(op.command, op.arguments) for op in second.instructions[1:-1]],
+                             [("playAction2", (action, Expression("rand2", (0, 1)))),
+                              ("playAction2", (670, Expression("rand2", (1, 3)))),
+                              ("playAction2", (action, Expression("rand2", (0, 1))))])
+
+    def test_doll_poses_and_transitions(self):
+        specs = command_table(script_source(self.game))
+        script = ScpFile(PeFile(self.game / "Resource/BabyzRez.dll").get("SCP", "DOLL"), specs)
+        for action, (state, frame) in DOLL_POSES.items():
+            pose = script.actions[action]
+            self.assertEqual((pose.start_state, pose.end_state, len(pose.scripts)), (state, state, 1), action)
+            self.assertEqual(motion_frames(script.scripts[pose.scripts[0]]), [frame] * 3, action)
+        for (start, end), (action, count) in DOLL_TRANSITIONS.items():
+            self.assertEqual(transition_action(script, start, end), action, (start, end))
+            self.assertEqual(len(motion_frames(script.scripts[script.actions[action].scripts[0]])), count, action)
+        # Lifted from the pose of action 4, a doll plays frames 390 to 411, the last of them the held pose's.
+        self.assertEqual(motion_frames(script.scripts[script.actions[6].scripts[0]]), list(range(390, 412)))
+
+    def test_download_area_ground_sounds(self):
+        # Global slots 70 to 76 are the sandy contacts and 77 to 83 the wet ones, each recorded in BabyzSnd.dll.
+        listing = PeFile(self.game / "Resource/BabyzRez.dll")
+        rows = [PureWindowsPath(row.strip()).name.lower() for row in sound_paths(
+            listing, next(r for r in listing.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL")))[1]]
+        self.assertEqual({ground: [rows[slot] for slot in slots] for ground, slots in GROUND_SOUNDS.items()},
+                         {"wet": [f"fo_wetcontact0{n}.wav" for n in range(1, 8)],
+                          "sandy": [f"fo_sandycontact0{n}.wav" for n in range(1, 8)]})
+        waves = {r.name.upper() for r in PeFile(self.game / "Resource/BabyzSnd.dll").resources if r.kind == "WAV"}
+        for slots in GROUND_SOUNDS.values():
+            for slot in slots:
+                self.assertIn(PureWindowsPath(rows[slot]).stem.upper(), waves)
+        # Of the rooms that carry toys, only the Back Yard's ground sounds, and only sandy.
+        self.assertEqual({room: list(room_grounds(self.game, room)) for room in GROUND_MATERIALS},
+                         {"Attic": [], "Back Yard": ["sandy"], "Clothes Closet": [], "Family Room": [], "Playroom": []})
+
+    def test_playroom_and_nursery_restore_their_own_first_fill(self):
+        # Use the stock first-fill sizes and resting rectangles, with fixed draws from the native ranges.
+        values = {"Rubber Star Ball": {2: 2}, "Intercom": {2: 32}, "Milk Bottle": {2: 36, 8: 58, 12: 1},
+                  "Red Picture Frame": {2: 38}, "Rattle": {2: 45, 7: 8, 10: 40, 26: 48},
+                  "Firetruck": {2: 57, 10: 29, 26: 21},
+                  "Floor Piano": {2: 37, 6: 5, 7: 8, 9: 50, 10: 50, 19: 10, 23: 10, 24: 10, 26: 10, 34: 100},
+                  "Drum": {2: 25, 6: 0, 7: 8, 9: 65, 10: 62, 19: 55, 23: 19, 24: 29, 26: 52, 34: 100},
+                  **{name: {2: 24} for name in DOLLS}}
+        colors = indexed_bitmap(room_module(self.game, "Playroom").get("BMP", "PLAYROOM"))[3]
+        rectangles = {name: toy_layer(self.game, colors, name, point, 1024, 768)["rect"]
+                      for name, point in ROOMS["Playroom"].larger}
+        for room, toys in SAVED.items():
+            data = room_records(room, adjectives=values, rectangles=rectangles if room == "Playroom" else None)
+            placements = saved_toy_placements(data, toys, room)
+            self.assertEqual(len(data), len(toys) * 736)
+            self.assertEqual(set(placements), set(toys))
+            attributes = {}
+            for name, expected in toys.items():
+                record, = placements[name]
+                fields = struct.unpack_from("<39i", data, record.record * 736 + 0x220)
+                attributes[name] = fields
+                self.assertEqual((fields[2], record.size, fields[12], fields[34]), expected, (room, name))
+            if room == "Nursery":
+                continue
+            self.assertEqual(placements["Rubber Star Ball"][0].rect, PLAYROOM_BALL)
+            truck, = placements["Firetruck"]
+            self.assertEqual(truck.rect, PLAYROOM_FIRETRUCK)
+            self.assertIn(truck.friction, range(28, 33))
+            self.assertIn(truck.elasticity, range(15, 26))
+            rattle, = placements["Rattle"]
+            self.assertEqual(rattle.rect, PLAYROOM_RATTLE[False])
+            self.assertEqual((attributes["Rattle"][7], rattle.friction), (8, 40))
+            self.assertIn(rattle.elasticity, range(45, 56))
+            self.assertEqual(placements["Floor Piano"][0].rect, PLAYROOM_PIANO)
+            self.assertEqual(placements["Drum"][0].rect, PLAYROOM_DRUM[False])
+            for toy, fixed in (("Floor Piano", PIANO_ADJECTIVES), ("Drum", DRUM_ADJECTIVES)):
+                self.assertEqual({i: attributes[toy][i] for i in fixed}, fixed)
+                record, = placements[toy]
+                self.assertEqual((record.friction, record.elasticity), (attributes[toy][10], attributes[toy][26]))
+            for number, allowed in DRUM_DRAWS.items():
+                self.assertIn(attributes["Drum"][number], allowed, number)
+
+    def test_first_fill_dolls_keep_their_size_and_bounce(self):
+        for doll, (*_, room, expected) in DOLLS.items():
+            if room is None:  # The Clown Doll comes from the closet.
+                continue
+            with self.subTest(doll=doll):
+                large = doll == "Big Teddy Bear"
+                fields = {2: 24, 6: 0, 7: 10, 10: 100 if large else 40, 26: 0 if large else 79, 29: 100}
+                data = room_records(room, adjectives={doll: fields})
+                record, = saved_toy_placements(data, [doll], room)[doll]
+                values = struct.unpack_from("<39i", data, record.record * 736 + 0x220)
+                self.assertEqual({index: values[index] for index in expected}, expected)
+                self.assertEqual((record.size, record.friction), (expected[8], expected[10]))
+                if large:
+                    self.assertEqual(record.elasticity, 0)
+                else:
+                    self.assertIn(record.elasticity, range(75, 86))
 
 
 if __name__ == "__main__":

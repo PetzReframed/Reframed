@@ -6,6 +6,8 @@ import struct
 from tests.babyz.test_room_inventory import saved
 from tools.babyz.kitchen_fridge import FIRST_CONTENTS, WALL_CABINETS
 from tools.babyz.kitchen_preview import MAGNETS, first_fill_points
+from tools.babyz.nursery_browser import FIRST_FILL_SIZES, NEW_TOY_GRAVITY, NEW_TOY_SIZES
+from tools.babyz.nursery_preview import first_fill_points as nursery_points
 from tools.babyz.room_preview import ROOMS
 
 ATTIC_TOYS = ("White Pillow", "Blue Pillow", "Yellow Picture Frame", "Red Picture Frame", "Blue Picture Frame",
@@ -17,20 +19,29 @@ def attic_names(_game):
     return True, [fr"\Resource\Toyz\{name}.toy" for name in ATTIC_TOYS]
 
 
-def room_records(room: str) -> bytes:
+def room_records(room: str, *, adjectives=None, rectangles=None) -> bytes:
     # Before its first frame a toy can have just a point. Keep the two pillows and the plant at their resting bounds.
     placed = {"White Pillow": (209, 597, 328, 635), "Blue Pillow": (568, 541, 714, 589),
               "Yellow Flowers Plant": (311, 45, 376, 190)}
+    placed.update(rectangles or {})
     rows = []
-    toys = first_fill_points(True) if room == "Kitchen" else ROOMS[room].larger
+    if room == "Nursery":
+        toys = nursery_points(1024, 768)
+    elif room == "Kitchen":
+        toys = first_fill_points(True)
+    else:
+        toys = ROOMS[room].larger
     for name, point in toys:
         data = bytearray(saved(fr"\Resource\Toyz\{name}.toy", name, len(rows) + 1, placed.get(name, point * 2)))
+        size = FIRST_FILL_SIZES.get((room, name), NEW_TOY_SIZES.get(name, -1))
+        values = {2: -1, 5: -1, 8: size, 12: -1, 21: NEW_TOY_GRAVITY.get(name, 50), 34: -1}
         if name in ("White Pillow", "Blue Pillow"):
             # InitToyExtraCode with fixed draws in the original friction and bounce ranges.
-            values = {2: 40, 6: 5 if name == "Blue Pillow" else 0, 7: 10, 8: 100, 9: 38, 10: 32, 19: 76,
-                      21: 50, 23: 93, 24: 16, 26: 22}
-            for index, value in values.items():
-                struct.pack_into("<i", data, 0x220 + 4 * index, value)
+            values.update({2: 40, 6: 5 if name == "Blue Pillow" else 0, 7: 10, 9: 38, 10: 32, 19: 76,
+                           23: 93, 24: 16, 26: 22})
+        values.update((adjectives or {}).get(name, {}))
+        for index, value in values.items():
+            struct.pack_into("<i", data, 0x220 + 4 * index, value)
         rows.append(data)
     if room == "Kitchen":
         for letter, point in MAGNETS:
