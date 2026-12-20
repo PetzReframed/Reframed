@@ -28,6 +28,60 @@ export function buttonAt(buttons, point) {
   return point ? buttons.find(button => inside(button.rect, point)) ?? null : null;
 }
 
+// Oberon::Run updates the active area (VA 0x5f32a3). Keep the unfinished part of each delay so returning
+// neither skips a frame nor repeats the action that started it. The house bar and the crib use their own clocks.
+export function createHouseTimers(clock) {
+  const pending = new Set();
+  const now = () => clock.performance?.now() ?? 0;
+  let active;
+
+  function sync(task) {
+    if (task.group.scene !== active) {
+      if (task.id === null) return;
+      clock.clearTimeout(task.id);
+      task.id = null;
+      task.remaining = Math.max(0, task.remaining - (now() - task.started));
+    } else if (task.id === null) {
+      task.started = now();
+      task.id = clock.setTimeout(() => {
+        pending.delete(task);
+        task.callback();
+      }, task.remaining);
+    }
+  }
+
+  function forScene(scene) {
+    const group = {
+      scene,
+      Date: clock.Date, // The Cuckoo Clock still reads local time when its room resumes.
+      setTimeout(callback, delay) {
+        const task = {group, callback, remaining: delay, id: null};
+        pending.add(task);
+        sync(task);
+        return task;
+      },
+      clearTimeout(task) {
+        if (pending.delete(task) && task.id !== null) clock.clearTimeout(task.id);
+      },
+      // A toy taken from the chest in another room brings only its own work with it.
+      forToy() { return forScene(group.scene); },
+      moveTo(target) {
+        group.scene = target;
+        for (const task of pending) if (task.group === group) sync(task);
+      },
+    };
+    return group;
+  }
+
+  return {
+    forScene,
+    enter(scene) {
+      active = scene;
+      for (const task of pending) sync(task);
+    },
+  };
+}
+
 const rectOf = node => node.dataset.rect.split(",").map(Number);
 
 export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
@@ -49,6 +103,11 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
                              button => ({button, room: button.dataset.room, rect: rectOf(button)}));
   const [width, height] = controls.dataset.size.split(",").map(Number);
   const scene = room => sections.get(room).querySelector(".scene");
+  const timers = createHouseTimers(clock);
+  for (const section of sections.values()) {
+    const area = section.querySelector(".scene");
+    area.babyzTimers = timers.forScene(area);
+  }
   const baby = room => sections.get(room).querySelector("use[data-house-baby]");
   let storage = null;
   try {
@@ -175,6 +234,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   function enter(room) {
     for (const [name, section] of sections) section.hidden = name !== room;
     current = room;
+    timers.enter(scene(room));
     const chest = doc.getElementById("babyz-chest");
     if (chest) {
       scene(room).append(chest);
@@ -202,6 +262,8 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     }
     leaving.removeAttribute("id");
     const arriving = enter(room);
+    if (carried || babyRoom === room) delete arriving.dataset.babyAbsent;
+    else arriving.dataset.babyAbsent = "true";
     if (carried) {
       babyRoom = room;
       doc.dispatchEvent(new CustomEvent("babyz-room-enter", {detail: {room}}));

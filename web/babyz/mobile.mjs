@@ -1,6 +1,7 @@
 // Nursery mobile RunClicks queues Spin twice followed by Normal.
 const button = document.getElementById("spin-mobile");
 if (button) {
+  const timers = button.closest(".scene")?.babyzTimers ?? globalThis;
   const normal = document.querySelectorAll('[data-mobile-frame="normal"]');
   const spin = document.querySelectorAll('[data-mobile-frame="spin"]');
   const sequence = [...spin, ...spin, ...normal];
@@ -15,7 +16,7 @@ if (button) {
       current.hidden = true;
       current = sequence[index++];
       current.hidden = false;
-      if (index < sequence.length) setTimeout(advance, 30);
+      if (index < sequence.length) timers.setTimeout(advance, 30);
       else playing = false;
     }
     advance();

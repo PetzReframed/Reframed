@@ -354,8 +354,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   }};
   let binding, state;
   if (entry) {
-    const control = {addEventListener() {}};
-    Object.assign(nodes, {"pose-frame": control, "pose-play": control, "pose-number": {}, "room-entry-pose": room});
+    const control = () => ({addEventListener(type, handler) { this[type] = handler; }});
+    Object.assign(nodes, {"pose-frame": control(), "pose-play": control(), "pose-number": {}, "room-entry-pose": room});
     const poses = [{dataset: {frame: "0"}, setAttribute() {}, removeAttribute() {}}];
     Object.assign(doc, {
       querySelectorAll: selector => selector === "#baby-pose g[data-frame]" ? poses : [],
@@ -1375,6 +1375,31 @@ test("the pose view cancels the leave announcement of a baby in its crib and res
   assert.deepEqual(baby.words, []);
 });
 
+test("Play entry in another room cannot run a second timer over the returning crib baby", () => {
+  const baby = putToBed(nursery({words: [9, 0, 0, 0, 20], entry: true}));
+  baby.ticks(26);
+  const leave = new CustomEvent("babyz-baby-leave", {detail: {baby: baby.room}, cancelable: true});
+  baby.listeners["babyz-baby-leave"](leave);
+  assert.equal(leave.defaultPrevented, true);
+  const play = baby.nodes["pose-play"], slider = baby.nodes["pose-frame"];
+  const empty = {dataset: {babyAbsent: "true"}, setAttribute() { assert.fail("The room has no baby to move"); }};
+  baby.nodes["room-entry-pose"] = empty;
+  assert.equal(play.disabled, true);
+  play.click();
+  assert.equal(baby.timers.length, 1);
+  slider.valueAsNumber = 0;
+  slider.input();
+  // The cursor alone checks the crib, then the room resumes its one timer.
+  assert.equal(baby.tick(), "crib-3-24-0");
+  baby.nodes["room-entry-pose"] = baby.room;
+  baby.listeners["babyz-baby-return"]({detail: {baby: baby.room}});
+  assert.equal(baby.tick(), "crib-sit-0");
+  assert.equal(play.disabled, false);
+  play.click();
+  assert.equal(baby.href(), "entry-reference-0");
+  assert.equal(baby.timers.length, 1);
+});
+
 function element({dataset = {}, hidden = false} = {}) {
   return {
     dataset: {...dataset}, hidden, attributes: new Map(), listeners: {}, children: [], textContent: "",
@@ -1445,16 +1470,19 @@ test("the house leaves a baby that stays behind where it is and announces the pl
   assert.deepEqual(page.announced(), [["babyz-baby-leave", {baby: nursery}]]);
   assert.deepEqual([nursery.getAttribute("id"), nursery.getAttribute("display")], [null, null]);
   assert.deepEqual([kitchen.getAttribute("id"), kitchen.getAttribute("display")], ["room-entry-pose", "none"]);
+  assert.equal(kitchen.dataset.babyAbsent, "true");
   // Back in the Nursery the player finds it, and nothing leaves the Kitchen.
   page.go("Nursery");
   assert.deepEqual(page.announced().slice(1), [["babyz-baby-return", {baby: nursery}]]);
   assert.equal(nursery.getAttribute("id"), "room-entry-pose");
+  assert.equal(nursery.dataset.babyAbsent, undefined);
   // Out of its crib it goes with the player again.
   staying = false;
   page.go("Kitchen");
   assert.deepEqual(page.announced().slice(2), [["babyz-baby-leave", {baby: nursery}],
     ["babyz-room-enter", {room: "Kitchen"}], ["babyz-baby-arrive", {baby: kitchen, room: "Kitchen"}]]);
   assert.equal(nursery.getAttribute("display"), "none");
+  assert.equal(kitchen.dataset.babyAbsent, undefined);
 });
 
 test("a reload puts the kept baby's energy and brain value 3 on the Nursery's energy line", async () => {

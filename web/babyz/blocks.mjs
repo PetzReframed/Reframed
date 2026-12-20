@@ -166,7 +166,8 @@ function tidy(scene) {
   }
   const waiting = blocks.find(leaving);
   if (waiting && !departures.has(scene)) {
-    departures.set(scene, waiting.body.clock.setTimeout(() => {
+    const timers = scene.babyzTimers ?? waiting.body.clock;
+    departures.set(scene, timers.setTimeout(() => {
       departures.delete(scene);
       depart(scene);
     }, 30));

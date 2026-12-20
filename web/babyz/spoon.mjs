@@ -143,6 +143,7 @@ export function bindSpoon(doc, clock = globalThis) {
 
 function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
   const scene = spoon.closest(".scene");
+  const timers = scene.babyzTimers ?? clock;
   const hit = spoon.querySelector("rect");
   const pair = key => spoon.dataset[key].split(",").map(Number);
   const rect = pair("drawRect");
@@ -276,7 +277,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
       }
       updateHand = hand;
     }
-    if (pointer !== null || dipWait) timer = clock.setTimeout(update, 30);
+    if (pointer !== null || dipWait) timer = timers.setTimeout(update, 30);
   }
   function sample(event, point) {
     // The hand's position at the previous update: the last pointer position of an earlier 30 ms tick.
@@ -317,7 +318,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     updateHand = point;
     place(holdTranslation(point, pair("holdBall")));
     sound("pickup");
-    if (timer === null) timer = clock.setTimeout(update, 30);
+    if (timer === null) timer = timers.setTimeout(update, 30);
   }
   // Sprite_Spoon keeps Sprite_Bone's GetRestingX and GetRestingY, which answer 0 for a gentle rest and otherwise draw
   // -8 to 8, or after an even draw 120 to 136, which turns the Spoon over, and its GetRestingZ, which draws -8 to 8
@@ -404,7 +405,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
   }
   spoon.addEventListener("babyz-chair-fall", ({detail}) => fall(detail.dx ?? 0, detail.dy ?? 0));
   function putAway() {
-    clock.clearTimeout(timer);
+    timers.clearTimeout(timer);
     const view = spoon.closest("svg");
     (view === svg ? spoon : view).remove();
   }
@@ -421,7 +422,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     live?.remove();
     pointer = null;
     if (!dipWait) {
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       timer = null;
     }
     delete scene.dataset.heldToy;

@@ -3427,7 +3427,7 @@ def translation(page, toy_id):
 
 
 def authored_travel_page():
-    """Two floors, one ball and the same travelling chest as a seven-room house."""
+    """Three rooms, the Nursery mobile, one ball and the same travelling chest as a seven-room house."""
     root = Path(__file__).resolve().parents[2] / "web/babyz"
     width, height = 800, 600
     groups = ("RestingA", "GrabbedA", "DroppedA", *(f"Used{letter}" for letter in "ABCDEFGH"))
@@ -3436,6 +3436,13 @@ def authored_travel_page():
     ball = movable_toy_element(width, height, "Rubber Duo Ball", "duo-ball", "", "Back Yard",
                                ' data-friction="33" data-elasticity="92"', 40, 98,
                                toy_frames(groups, 116, 78, 24, source))
+
+    mobile = """<button type="button" id="spin-mobile">Spin the mobile</button>
+<span data-mobile-frame="normal">Rest</span>
+<span data-mobile-frame="spin" hidden>First</span>
+<span data-mobile-frame="spin" hidden>Second</span>
+<span data-mobile-frame="spin" hidden>Third</span>
+<span data-mobile-frame="spin" hidden>Fourth</span>"""
 
     def room(name, contents=""):
         return f"""<section class="house-room" data-room="{name}"><div class="scene" data-room="{name}">
@@ -3452,17 +3459,69 @@ def authored_travel_page():
   .movable-toy image {{ pointer-events: all }}
 </style>
 {import_map((HOUSE_MODULE,))}
-{room("Back Yard", ball)}{room("Playroom")}
+{room("Back Yard", ball)}{room("Playroom")}{room("Nursery", mobile)}
 <div id="house-controls" data-size="{width},{height}" data-first-room="Back Yard">
   <div class="house-bar"><button id="house-nav-button" data-rect="0,0,50,30">Go</button></div>
-  <div id="house-nav" hidden><button data-room="Playroom" data-rect="0,30,90,60">Playroom</button></div>
+  <div id="house-nav" hidden>
+    <button data-room="Playroom" data-rect="0,30,90,60">Playroom</button>
+    <button data-room="Nursery" data-rect="90,30,180,60">Nursery</button>
+  </div>
 </div>
 <output id="house-room"></output>
 {authored_chest(width, height, picture)}
 {inline_module(HOUSE_MODULE)}
+{inline_module(root / "mobile.mjs")}
 {inline_module(root / "intercom.mjs")}
 {inline_module(root / "draw-order.mjs")}
 </html>"""
+
+
+def check_mobile_travel(browser, url):
+    """The mobile keeps its place in the two spins while the player visits the Playroom."""
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={"width": 830, "height": 650})
+    try:
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+
+        def travel(room):
+            page.locator("#house-nav-button").press("Enter")
+            page.locator(f'#house-nav [data-room="{room}"]').press("Enter")
+            page.clock.run_for(60)  # The house takes two updates to change rooms.
+            expect(page.locator("#house-room")).to_have_text(room)
+
+        travel("Nursery")
+        frame = page.locator("[data-mobile-frame]:not([hidden])")
+        expect(frame).to_have_text("Rest")
+        page.evaluate("""() => {
+          window.spinSounds = 0;
+          document.addEventListener('babyz-mobile-spin', () => window.spinSounds++);
+        }""")
+        page.get_by_role("button", name="Spin the mobile").press("Space")
+        expect(frame).to_have_text("First")
+        # Leave between frame changes. The first two updates still run in the Nursery.
+        page.clock.run_for(10)
+        travel("Playroom")
+        expect(frame).to_be_hidden()
+        expect(frame).to_have_text("Third")
+        page.clock.run_for(600)  # Longer than both spins combined.
+        expect(frame).to_have_text("Third")
+        travel("Nursery")
+        expect(frame).to_be_visible()
+        expect(frame).to_have_text("Third")
+        for step in ("Fourth", "First", "Second", "Third", "Fourth", "Rest"):
+            page.clock.run_for(30)
+            expect(frame).to_have_text(step)
+        assert page.evaluate("window.spinSounds") == 1
+        assert not errors, errors
+    finally:
+        context.close()
 
 
 def check_chest(browser, url):
@@ -4100,7 +4159,7 @@ def main():
     from playwright.sync_api import sync_playwright
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--mobile-only", action="store_true", help="Check mobile playback across baby pickup and release")
+    group.add_argument("--mobile-only", action="store_true", help="Check mobile playback across baby pickup, release and travel")
     group.add_argument("--landing-only", action="store_true",
                        help="Check landing completion, elevated release, the resume, the drawn goal's first frames "
                             "and interruption by a second pickup")
@@ -4235,8 +4294,12 @@ def main():
             if full or args.yard_balls_only:
                 with authored_yard_server() as yard:
                     check_yard_balls(browser, yard)
+            if full or args.yard_balls_only or args.mobile_only:
                 with served_page(authored_travel_page()) as travel:
-                    check_chest(browser, travel)
+                    if full or args.yard_balls_only:
+                        check_chest(browser, travel)
+                    if full or args.mobile_only:
+                        check_mobile_travel(browser, travel)
             if full or args.sponge_only or args.foods_reload_only or args.rag_only or args.cookie_jar_only:
                 with authored_food_closet_server() as kitchen:
                     if full or args.sponge_only:

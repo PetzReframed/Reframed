@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {bindToyMotion} from "../../web/babyz/intercom.mjs";
 import {bindSpoon} from "../../web/babyz/spoon.mjs";
 import {bindCompressor, bindKitchenFridge, gentle, inside} from "../../web/babyz/kitchen-fridge.mjs";
@@ -65,7 +66,7 @@ const image = (dataset, [x, y, width, height], display) =>
 // the browser's storage the page keeps its foods in, if any. `materials` gives the room the rows of materials of its
 // surface map, which the real page has and with which a toy rebounds and rolls. `words` are the random words a food
 // draws its friction and bounce from.
-function kitchen(localStorage = undefined, {materials, words, placement, freezer = false} = {}) {
+function kitchen(localStorage = undefined, {materials, words, placement, freezer = false, house = false} = {}) {
   const places = [[1, -100, -40], [1, -85, -40], [1, -70, -40], [2, -100, 0], [2, -85, 0], [2, -70, 0]];
   if (freezer) places.push([0, -30, 0], [0, 0, 0], [0, 30, 0]);
   const awayZero = image({awayFrame: "0"}, [170, 45, 10, 10], "none");
@@ -121,6 +122,14 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
                       "babyz-fridge-food-contact"]) {
     doc.addEventListener(type, event => events.push([type.replace("babyz-fridge-", ""), event.detail]));
   }
+  const rooms = house && createHouseTimers(clock);
+  if (rooms) {
+    scene.babyzTimers = rooms.forScene(scene);
+    rooms.enter(scene);
+    scene.dataset.chairTray = "100,100,290,160";
+    jar.style = {};
+    for (let i = 0; i < 12; i++) scene.append(image({chairFrame: String(i)}, [130, 125, 160, 60], i < 11 ? "none" : null));
+  }
   if (placement) scene.dataset.kitchenFoods = JSON.stringify(placement);
   bindKitchenFridge(doc, clock);
   // The page's module of the movable toys runs the motion that a food asks for with babyz-toy-motion.
@@ -130,7 +139,7 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
   const at = (node, type, point, timeStamp) => node.dispatchEvent(pointer(type, point, timeStamp, node));
   return {
     doc, fridge, contents, jarStored, bottleStored, awayOne, awayTwo, shut, opened, magnets, jar, hit, frames, scene,
-    carried, timers, events, topShelf, awayZero,
+    carried, timers, events, topShelf, awayZero, rooms,
     press: (point, time = 0) => at(scene, "pointerdown", point, time),
     pressOn: (node, point) => at(node, "pointerdown", point, 0),
     pressJar: (point, time = 0) => at(jar, "pointerdown", point, time),
@@ -262,6 +271,53 @@ test("a portion dropped without motion spreads its balls and shrinks them before
   assert.equal(doc.getElementById(other.id), null);
   assert.deepEqual(sounds, ["splat", "splat", "grab"]);
   assert.equal(timers.length, 0);
+});
+
+test("travel holds a tray tap and a jar's dropped frames until the Kitchen returns", () => {
+  const k = kitchen(undefined, {house: true});
+  k.press([40, 50]);
+  k.press([62, 40], 1000);
+  k.move([171, 140], 1100);
+  k.release([171, 140], 1200);
+  assert.equal(k.jar.dataset.chairSlot, "0");
+  const tray = k.scene.querySelectorAll("[data-chair-frame]");
+  k.doc.dispatchEvent(new Event("babyz-chair-tray"));
+  k.rooms.enter({});
+  assert.equal(k.timers.length, 0);
+  assert.equal(k.frames[2].getAttribute("display"), null);
+  assert.equal(tray[0].getAttribute("display"), null);
+
+  k.rooms.enter(k.scene);
+  assert.equal(k.timers.length, 2);
+  k.tick();
+  k.tick();
+  assert.equal(k.frames[3].getAttribute("display"), null);
+  assert.equal(tray[1].getAttribute("display"), null);
+  for (let i = 0; i < 12; i++) k.tick();
+  assert.deepEqual(k.visibleFrames(), ["resting"]);
+  assert.equal(tray[11].getAttribute("display"), null);
+  assert.equal(k.jar.style.translate, "");
+  assert.equal(k.timers.length, 0);
+});
+
+test("a landed serving waits for the Kitchen before sounding and a scoop cancels its remaining frames", () => {
+  const k = kitchen(undefined, {house: true});
+  k.scene.append(portionTemplate(k.scene, "treat"));
+  let splats = 0;
+  k.doc.addEventListener("babyz-food-splat", () => splats++);
+  k.doc.dispatchEvent(new CustomEvent("babyz-food-fling", {detail: {food: "cookie", point: [145, 200]}}));
+  const serving = k.scene.querySelector("[data-loose-serving]");
+  k.rooms.enter({});
+  assert.deepEqual([k.timers.length, splats], [0, 0]);
+  k.rooms.enter(k.scene);
+  k.tick();
+  assert.equal(splats, 1);
+  k.rooms.enter({});
+  assert.equal(k.timers.length, 0);
+  k.rooms.enter(k.scene);
+  serving.dispatchEvent(new Event("babyz-food-lift"));
+  assert.equal(k.timers.length, 0);
+  assert.equal(k.doc.getElementById(serving.id), null);
 });
 
 test("picking up a loose portion stops its flight or the five-update wait after landing", () => {

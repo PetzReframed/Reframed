@@ -40,6 +40,7 @@ function shown(node, visible) {
 function bindTrayMotion(doc, scene, clock) {
   const frames = Array.from(scene.querySelectorAll("[data-chair-frame]"));
   if (frames.length !== 12) return;
+  const timers = scene.babyzTimers ?? clock;
   // PositionToysOnTray (0x62c59f) keeps one offset per place. Each occupied place moves half the time,
   // by a pixel in each axis with the signs chosen independently. The inactive tray clears both offsets.
   const half = () => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 100 < 50;
@@ -66,7 +67,7 @@ function bindTrayMotion(doc, scene, clock) {
       }
       toy.style.translate = `${pair[0]}px ${pair[1]}px`;
     }
-    timer = clock.setTimeout(() => advance(index + 1), 30);
+    timer = timers.setTimeout(() => advance(index + 1), 30);
   }
   scene.addEventListener("pointerdown", event => {
     const toy = event.target.closest?.("[data-chair-slot]");
@@ -74,7 +75,7 @@ function bindTrayMotion(doc, scene, clock) {
   }, {capture: true});
   doc.addEventListener("babyz-chair-tray", () => {
     // SetUsed resets the frame counter, even during an earlier tap (0x62c297, 0x62e794-0x62e865).
-    if (timer !== null) clock.clearTimeout(timer);
+    if (timer !== null) timers.clearTimeout(timer);
     advance(0);
   });
 }
@@ -349,6 +350,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   const fridge = doc.getElementById("kitchen-fridge");
   if (!fridge) return;
   const scene = fridge.closest(".scene");
+  const timers = scene.babyzTimers ?? clock;
   // Sprite_HighChair_X1::FixRects gives the first chair's three points relative to the tray's left and bottom
   // (VA 0x62e0a8-0x62e132). The Milk Bottle, Spoon and food containers all set GetBaskable's byte 0x3dcc.
   const tray = scene.dataset.chairTray?.split(",").map(Number);
@@ -525,17 +527,17 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         doc.dispatchEvent(new CustomEvent("babyz-food-frame", {detail: {portion: toy, step, width, height}}));
       }
       step++;
-      timer = clock.setTimeout(settle, 30);
+      timer = timers.setTimeout(settle, 30);
     }
     const motion = {
       toy, scene, width, height, dx: detail.dx ?? 0, dy: detail.dy ?? 0, elasticity: 0,
       bounds: () => ({left, top, right, bottom}),
       contact() {},
-      rest() { timer = clock.setTimeout(settle, 30); },
+      rest() { timer = timers.setTimeout(settle, 30); },
     };
     toy.addEventListener("babyz-food-lift", () => {
       motion.stop?.();
-      if (timer !== undefined) clock.clearTimeout(timer);
+      if (timer !== undefined) timers.clearTimeout(timer);
       doc.dispatchEvent(new Event("babyz-food-grab"));
       toy.ownerSVGElement.remove();
     }, {once: true});
@@ -581,13 +583,13 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }
     function play(frames, then) {
       // One frame each update, then the next group.
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       timer = null;
       let index = 0;
       const step = () => {
         if (index < frames.length) {
           show(frames[index++]);
-          timer = clock.setTimeout(step, 30);
+          timer = timers.setTimeout(step, 30);
         } else {
           timer = null;
           then?.();
@@ -627,13 +629,13 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }
     function store(slot) {
       putOnShelf(stored, slot, toy);
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       timer = null;
       shown(toy, false);
     }
     function putAway() {
       // The page keeps the food hidden for the food closet to give again as a new food.
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       timer = null;
       shown(toy, false);
       steam?.remove(toy);
@@ -680,7 +682,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         else if (from !== null && !contents[from]) store(from);
         else {
           place(previous ?? translation());
-          clock.clearTimeout(timer);
+          timers.clearTimeout(timer);
           show(resting());
           // A motion that the grab held goes on.
           motion?.resume();
