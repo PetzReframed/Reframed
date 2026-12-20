@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from server.petz.assets import AssetError
 from tests.babyz.baby_fixture import authored_save
+from tests.babyz.check_original_meals import MEALS, browser_meals
 from tools.babyz import care_fields
 from tools.babyz.care_fields import fed_copy, read_care_fields
 from tools.babyz.nursery_browser import saved_baby_identity, saved_body_and_portraits
@@ -21,6 +22,9 @@ BRAINS = 0x435 + 9 + 74 + 0x960
 
 
 class CareFieldTests(unittest.TestCase):
+    def test_house_meals_change_only_the_observed_fields_and_checksums(self):
+        self.assertEqual(sum(1 for _ in browser_meals()), len(MEALS))
+
     def test_reader_returns_the_brain_values_and_the_meal_and_save_times(self):
         for portraits in (1, 2):
             save = authored_save(last_meal=1_200_000_000, saved=1_300_000_000, portraits=portraits)

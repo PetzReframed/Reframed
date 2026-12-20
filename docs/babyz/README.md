@@ -27,9 +27,9 @@ The [Reframed project board](https://github.com/orgs/PetzReframed/projects/1) tr
 
 | Area | What works in the house | What remains |
 | --- | --- | --- |
-| [Care and saves](https://github.com/PetzReframed/Reframed/issues/34) | Switch babies, import a saved baby, download a copy with care changes, and restore a ZIP with separate rooms, preferences and books | One baby plays at a time. Imports can use saved colors and sizes on a stock model. Only babies with an existing native file can download one. |
-| [Feeding](https://github.com/PetzReframed/Reframed/issues/35) | Bottle and Spoon feeding, treats, tray reaches, learned food words, spitting, [throwing food and walking away](feeding.md#after-hand-feeding-on-the-floor) | [Chewing and food textures](feeding.md#what-the-browser-feeding-loop-needs-next) |
-| [Rooms](https://github.com/PetzReframed/Reframed/issues/38) | Travel between seven rooms and play [fifteen records](songs.md#reframed-arrangements) in the Family Room, where a baby can ask for another song | Check music reactions and replay across room changes in the hosted house. |
+| [Care and saves](https://github.com/PetzReframed/Reframed/issues/34) | Switch babies, send one to Grandma's House, import a saved baby, download a copy with care changes, and restore a ZIP with separate rooms, preferences and books | One baby plays at a time. Imports can use saved colors and sizes on a stock model. Only babies with an existing native file can download one. |
+| [Feeding](https://github.com/PetzReframed/Reframed/issues/35) | Bottle and Spoon feeding, treats, tray reaches, learned food words, spitting, [throwing food and walking away](feeding.md#after-hand-feeding-on-the-floor) | [Meal and save calculations](feeding.md#comparing-a-meal-with-the-original) match the original routines. Compare the timing of chews and splats during live play. |
+| [Rooms](https://github.com/PetzReframed/Reframed/issues/38) | Travel between seven rooms and play [fifteen records](songs.md#reframed-arrangements) in the Family Room, where a baby can ask for another song | Check the baby's music requests in the room. The hosted house tests record pickup, playback, travel and replay. |
 
 ## Prepare and serve a room
 

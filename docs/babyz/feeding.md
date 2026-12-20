@@ -488,6 +488,27 @@ The baby approaches and picks it up with plan 23, then eats it with plan 9. Stat
 - What the field `0x4568` changes for the bottle and Spoon, and how the bottle turns and changes size as the hand moves.
 - In which update a plan acts on the status a state sets, and how the neutral state follows an action in the middle of the queue.
 
+## Comparing a meal with the original
+
+[The care tests](../../tests/babyz/test_care_fields.py) build seven saves and feed each baby with
+the house's JavaScript. They compare the complete result with the expected copy, including
+checksums. The cases cover milk draws on either side of the 50 percent threshold, solid
+food, and the limits on both values. Some saves include a dependent with a second portrait.
+
+To repeat the [original comparison](../../tests/babyz/check_original_meals.py), install
+`unicorn==2.1.4` in a Python test environment with the project dependencies and Node.js
+on the path. Set `BABYZ_GAME_DIR` to the original installation and run
+`python -m tests.babyz.check_original_meals`. The check reads only `Babyz.exe` there.
+It runs a bounded set of x86 routines in memory. The generated baby goes through the
+original care reader at `0x603d72`, the meal routine at `0x5a19e4` and the writer at
+`0x603b72`. The food flavor getter, chance calculation and brain limits run from the
+program. Memory streams, a fixed clock and known random words supply their inputs.
+
+The original writer must produce the browser's care bytes, from the first body marker
+through all nine brain values. The check then clears those fields and loads the browser
+copy with the original reader. This comparison covers the fixed care block. It stops
+before the appearance data and does not launch the installed game.
+
 ## What the browser feeding loop needs next
 
 Compare the chew and splat timing with playback in the running original. Check whether a collision with a baby ever uses a texture from the copied list.

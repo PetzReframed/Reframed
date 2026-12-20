@@ -189,7 +189,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <label hidden>Twin's name <input id="babyz-code-twin" maxlength="255"></label>
 <button type="submit">Adopt</button>
 <output id="babyz-code-info" aria-live="polite"></output>
-<p>The code selects a stock appearance, outfit and starting size. Hair and voices may differ.
+<p>The code selects a look, hairstyle, outfit and starting size. The voice may differ.
 Use Switch Baby to play with each twin.</p></fieldset></form></details>
 <script type="application/json" id="babyz-outfits">{catalog}</script>"""
     elif adoption is not None:
