@@ -2,6 +2,7 @@
 
 import argparse
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 import struct
 from urllib.parse import urljoin
 
@@ -210,8 +211,25 @@ def check_progress(page):
     expect(roster.locator("option")).to_have_count(2)
     expect(roster).to_have_value(other_id)
 
-    page.locator("#house-camera-button").press("Enter")
+    # A newly loaded room can name the active baby before its first pose has appeared.
+    expect(page.locator("#room-entry-pose")).to_be_visible()
+    shutter = page.locator("#house-camera-button")
+    expect(shutter).to_be_visible()
+    page.evaluate("""() => {
+      window.cameraEvents = [];
+      for (const type of ["babyz-house-camera-press", "babyz-camera-shutter"]) {
+        document.addEventListener(type, () => cameraEvents.push(type), {once: true});
+      }
+      const status = document.getElementById("babyz-storage-status");
+      new MutationObserver(() => cameraEvents.push(status.textContent)).observe(status, {childList: true});
+    }""")
+    shutter.press("Enter")
     camera = page.locator("#babyz-camera")
+    try:
+        camera.wait_for(state="visible")
+    except PlaywrightTimeoutError as error:
+        events = page.evaluate("window.cameraEvents.slice(0, 6)")
+        raise RuntimeError(f"Camera did not open after the baby entered. Events {events!r}") from error
     camera.get_by_role("button", name="Put in Babybook").click()
     book = page.locator("#babyz-book")
     expect(book).to_have_accessible_name(f"Baby Book for {other_name}")
@@ -488,5 +506,13 @@ def check(url):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--url", required=True)
-    check(parser.parse_args().url)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--url", help="Game server with a /babyz/ route")
+    source.add_argument("--house", type=Path, help="The hosted house directory from the asset build")
+    args = parser.parse_args()
+    if args.house:
+        from tests.babyz.check_browser_authored_nursery import serve_house
+        with serve_house(args.house.resolve(strict=True)) as url:
+            check(url)
+    else:
+        check(args.url)

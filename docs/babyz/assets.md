@@ -18,6 +18,12 @@ Open [the house](http://127.0.0.1:8080/) on the same computer. Use the house but
 
 To make a single file instead, run `python -m tools.babyz.house_browser house.html --voice` and open it in the browser. Choose a new filename. The command rebuilds missing or changed inputs and reuses the verified files between runs. An explicit `--game-dir` or `BABYZ_GAME_DIR` selects a local installation instead. See [house options](README.md#prepare-and-open-the-house) to start with an adoption code or a copy of a save. Keep personalized pages private.
 
+## Check the rebuilt house
+
+In **Actions > Browser tests > Run workflow**, choose **Run only the rebuilt Babyz resource and browser checks** to test this game on its own. The workflow rebuilds the committed files, runs every resource comparison and plays through the house in Chromium. The browser uses the [same server](../../tests/babyz/check_browser_authored_nursery.py) as the small generated rooms. The [house check](../../tests/babyz/check_built_house.py) makes a new baby, two portraits and a wardrobe on each run. It needs no saved baby or room from an installation.
+
+The container workflow still runs the browser check against the production image.
+
 ## What the build reads
 
 The [source list](../../tools/babyz/assets/stock.json) pins the paths, sizes and SHA-256 hashes of 208 installation files and 15 Reframed scores. Extraction takes the scores from the project, even if the installation contains files with the same names. An installed add-on, a room record, a photo or an adopted baby cannot enter the stock house through folder discovery.

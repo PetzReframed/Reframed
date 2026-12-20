@@ -2627,6 +2627,15 @@ def authored_house_server(book=False, local_files=False, mirror=False, frames=Fa
     with TemporaryDirectory() as temp:
         route = Path(temp) / "babyz"
         write_hosted_nursery(page, route)
+        with serve_house(route) as url:
+            yield url
+
+
+@contextmanager
+def serve_house(route: Path):
+    """Serve a prepared house with the same web modules, policy and compression as the game."""
+    root = Path(__file__).resolve().parents[2]
+    with TemporaryDirectory() as temp:
         store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
         base = handler_for(store, runtime_config={}, web_root=root / "web",
                            crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))

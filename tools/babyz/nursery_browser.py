@@ -545,6 +545,7 @@ SEED_GROUPS = ("RestingA", "GrabbedA", "DroppedA", "RestingB", "GrabbedB", "Drop
 # The Rattle turns in the hand and on the floor (babyz/toys.md#the-rattle), so its element holds one frame for each
 # roll, 256 to a turn, with its element id and the roll it rests at (Sprite_Rattle::RunUpdate, VA 0x6a81cf).
 TURNING_TOYS = {"Rattle": ("rattle", -64)}
+TOY_ROLLS = range(-128, 128)
 # The balls, Sprite_Ball's toys, roll through these groups by their heading and speed
 # (babyz/toys.md#the-roll-of-the-balls).
 BALLS = ("star-ball", "duo-ball")
@@ -568,7 +569,7 @@ def turning_toy_frames(game_dir: Path, width: int, height: int, colors: list[str
     the resting frame centred on `center` and clipped into the room, as resting_3d_toy places it. A `saved_rect`
     places it as the other saved toys are placed."""
     rest = TURNING_TOYS[toy_name][1]
-    rolls = range(-128, 128)
+    rolls = TOY_ROLLS
     images, point = [], None
     for roll, pose in zip(rolls, posed_3d_toys(game_dir, colors, toy_name, rolls), strict=True):
         left, top, right, bottom = pose["bounds"]

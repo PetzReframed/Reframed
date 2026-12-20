@@ -1,7 +1,7 @@
 """Compare the prepared Attic, Back Yard, Clothes Closet, Family Room and Playroom with a supplied Babyz installation
 (babyz/rooms.md), the butterflies at their windows (babyz/toys.md#the-flowers-and-the-butterflies) and the Back
 Yard's outdoor recordings and the sound settings (babyz/rooms.md#sound-settings).
-The outdoor sound list also runs against rebuilt files.
+Room layouts, generated toy placements, butterfly filmstrips and the outdoor sound list also run against rebuilt files.
 """
 
 from hashlib import sha256
@@ -17,11 +17,12 @@ import pefile
 
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import room_records, write_room_keys
 from tests.babyz.test_installed_rooms import FINGERPRINTS as ROOM_FINGERPRINTS
 from tools.babyz.back_yard import SOUND_LIST as YARD_SOUND_LIST, SOUNDS as YARD_SOUNDS
 from tools.babyz.butterflies import GROUPS as FLIGHT_GROUPS, KINDS as BUTTERFLY_KINDS, WINDOWS as BUTTERFLY_WINDOWS
 from tools.babyz.kitchen_fridge import frames_of
-from tools.babyz.nursery_browser import filmstrip_group, saved_toy_placements
+from tools.babyz.nursery_browser import filmstrip_group, saved_center, saved_toy_placements
 from tools.babyz.nursery_preview import RESTING_3D_TOYS, named_frame
 from tools.babyz.room_browser import BUTTERFLY_INSTRUCTIONS, write_room_page
 from tools.babyz.room_inventory import saved_keys, sound_paths
@@ -664,11 +665,6 @@ class InstalledRoomSceneTests(unittest.TestCase):
         return {item.address: item.name.decode() for entry in self.module(name).DIRECTORY_ENTRY_IMPORT
                 for item in entry.imports if item.name}
 
-    def layers(self, room: str, larger: bool) -> list[dict]:
-        module = room_module(GAME, room)
-        width, height, _, colors = indexed_bitmap(module.get("BMP", ROOMS[room].backdrop))
-        return room_layers(GAME, room, module, colors, width, height, larger)
-
     def test_original_code_behind_the_prepared_rooms(self):
         for name in (EXE, ATTIC, BACK_YARD, CLOSET, FAMILY, PLAYROOM):
             self.assertEqual(sha256((GAME / name).read_bytes()).hexdigest(), ROOM_FINGERPRINTS[name], name)
@@ -729,54 +725,10 @@ class InstalledRoomSceneTests(unittest.TestCase):
                                  RESTING_3D_TOYS[toy][0])
                 self.assertEqual(pe.get_data(call - base, 6).hex(), "ff9040040000")
 
-    def test_first_visit_layers_in_both_layouts(self):
-        for (room, larger), expected in LAYERS.items():
-            with self.subTest(room=room, larger=larger):
-                layers = self.layers(room, larger)
-                self.assertEqual([(layer["name"], layer["rect"]) for layer in layers], expected)
-                # The mirror reflects what is drawn before it. Nothing drawn after it reaches its strip or its glass.
-                names = [layer["name"] for layer in layers]
-                if "CHANGEROOM_MIRROR" in names:
-                    left, top, right, bottom = layers[names.index("CHANGEROOM_MIRROR")]["rect"]
-                    for later in layers[names.index("CHANGEROOM_MIRROR") + 1:]:
-                        l, t, r, b = later["rect"]
-                        for strip in ((left - MIRROR_STRIP, right - MIRROR_STRIP), (left, right)):
-                            self.assertFalse(l < strip[1] and strip[0] < r and t < bottom and top < b, later["name"])
-
-    def test_host_loader_takes_each_saved_toy_by_module_and_class_in_record_order(self):
+    def test_host_loader_passes_the_saved_class_number_to_the_module(self):
         exe = self.module(EXE)
         # Host::load_contained_sprites reads the class number at +0x208 for DLLNew.
         self.assertEqual(exe.get_data(0x5e5276 - exe.OPTIONAL_HEADER.ImageBase, 6).hex(), "8b9108020000")
-        saved = saved_keys(GAME)["hosts"]
-        for room, spec in ROOMS.items():
-            with self.subTest(room=room):
-                path = GAME / "Resource/Keys" / f"Host {room}'s AlpoInfo.lkv"
-                placements = saved_toy_placements(path.read_bytes(), dict(spec.larger), room)
-                ordered = sorted((p.record, name, p.session_id, list(p.rect))
-                                 for name, copies in placements.items() for p in copies)
-                self.assertEqual(ordered, [(i, row["name"], row["sessionId"], row["rect"])
-                                           for i, row in enumerate(saved[room]) if row])
-                self.assertEqual(set(placements), dict(spec.larger).keys())
-
-    def test_first_fill_matches_the_reference_saved_rooms(self):
-        saved = saved_keys(GAME)["hosts"]
-        for room in ROOMS:
-            with self.subTest(room=room):
-                drawn = {layer["name"]: layer["rect"] for layer in self.layers(room, True)}
-                records = [row for row in saved[room] if row]
-                self.assertEqual(sorted(row["name"] for row in records), sorted(toy for toy, _ in ROOMS[room].larger))
-                for row in records:
-                    left, top, right, bottom = row["rect"]
-                    x0, y0, x1, y1 = drawn[row["name"]]
-                    if row["name"] in RESTING_3D_TOYS:
-                        # The 3D toys keep their saved centres within a pixel.
-                        self.assertLessEqual(max(abs((left + right - x0 - x1) / 2), abs((top + bottom - y0 - y1) / 2)),
-                                             1, row)
-                    elif (left, top) == (right, bottom):
-                        # A toy saved before its first frame keeps the point its rectangle is centred on.
-                        self.assertEqual((int((x0 + x1) / 2), int((y0 + y1) / 2)), (left, top), row)
-                    else:
-                        self.assertEqual((left, top, right, bottom), (x0, y0, x1, y1), row)
 
     def test_preview_and_hosted_page_from_the_installation(self):
         poop = []
@@ -942,19 +894,6 @@ class InstalledRoomSceneTests(unittest.TestCase):
                 rect = tuple(struct.unpack("<i", area.get_data(address, 4))[0] for address in edges)
                 self.assertEqual(BUTTERFLY_WINDOWS[room], (rect, ((area.get_dword_at_rva(point), rect[3]),)))
 
-    def test_butterfly_filmstrips(self):
-        flowers = PeFile(GAME / FLOWERS)
-        for name in BUTTERFLY_KINDS:
-            with self.subTest(filmstrip=name):
-                frames = frames_of(flowers, name)
-                self.assertEqual(len(frames), 80)
-                self.assertEqual({group: (named_frame(frames, name, group),
-                                          len(filmstrip_group(frames, named_frame(frames, name, group))))
-                                  for group in BUTTERFLY_FILM_GROUPS}, BUTTERFLY_FILM_GROUPS)
-                for group, rect in BUTTERFLY_FILM_RECTS[name].items():
-                    frame = frames[named_frame(frames, name, group)]
-                    self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, group)
-
     def test_attic_pages_fly_the_butterflies_behind_the_props(self):
         flowers = PeFile(GAME / FLOWERS)
         pages = {}
@@ -1082,6 +1021,77 @@ class InstalledRoomSceneTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 class RebuiltRoomSceneTests(unittest.TestCase):
+    def layers(self, room: str, larger: bool, *, saved=None) -> list[dict]:
+        module = room_module(GAME, room)
+        width, height, _, colors = indexed_bitmap(module.get("BMP", ROOMS[room].backdrop))
+        return room_layers(GAME, room, module, colors, width, height, larger, saved=saved)
+
+    def test_first_visit_layers_in_both_layouts(self):
+        for (room, larger), expected in LAYERS.items():
+            with self.subTest(room=room, larger=larger):
+                layers = self.layers(room, larger)
+                self.assertEqual([(layer["name"], layer["rect"]) for layer in layers], expected)
+                # The mirror reflects what is drawn before it. Nothing drawn after it reaches its strip or its glass.
+                names = [layer["name"] for layer in layers]
+                if "CHANGEROOM_MIRROR" in names:
+                    left, top, right, bottom = layers[names.index("CHANGEROOM_MIRROR")]["rect"]
+                    for later in layers[names.index("CHANGEROOM_MIRROR") + 1:]:
+                        l, t, r, b = later["rect"]
+                        for strip in ((left - MIRROR_STRIP, right - MIRROR_STRIP), (left, right)):
+                            self.assertFalse(l < strip[1] and strip[0] < r and t < bottom and top < b, later["name"])
+
+    def test_host_loader_takes_each_saved_toy_by_module_and_class_in_record_order(self):
+        with TemporaryDirectory() as temp:
+            keys = write_room_keys(Path(temp))
+            saved = saved_keys(Path(temp))["hosts"]
+            for room, spec in ROOMS.items():
+                with self.subTest(room=room):
+                    data = (keys / f"Host {room}'s AlpoInfo.lkv").read_bytes()
+                    # A second class from the same module must not load as another default toy.
+                    other = bytearray(data[:736])
+                    struct.pack_into("<i", other, 0x208, 1)
+                    placements = saved_toy_placements(data + other, dict(spec.larger), room)
+                    ordered = sorted((p.record, name, p.session_id, list(p.rect))
+                                     for name, copies in placements.items() for p in copies)
+                    self.assertEqual(ordered, [(i, row["name"], row["sessionId"], row["rect"])
+                                               for i, row in enumerate(saved[room]) if row])
+                    self.assertEqual(set(placements), dict(spec.larger).keys())
+
+    def test_generated_first_fill_restores_the_same_layers(self):
+        for room, spec in ROOMS.items():
+            with self.subTest(room=room):
+                placements = saved_toy_placements(room_records(room), dict(spec.larger), room)
+                ordered = sorted((p.record, name, p.rect) for name, copies in placements.items() for p in copies)
+                self.assertEqual([name for _, name, _ in ordered], [name for name, _ in spec.larger])
+                toys = [(name, saved_center(rect, name), rect) for _, name, rect in ordered]
+                layers = self.layers(room, True, saved=toys)
+                self.assertEqual([(layer["name"], layer["rect"]) for layer in layers], LAYERS[room, True])
+                drawn = dict(LAYERS[room, True])
+                for name, (x, y), rect in toys:
+                    left, top, right, bottom = rect
+                    x0, y0, x1, y1 = drawn[name]
+                    if name in RESTING_3D_TOYS:
+                        # A 3D toy keeps its saved centre within a pixel of its resting frame's centre.
+                        self.assertLessEqual(max(abs((left + right - x0 - x1) / 2), abs((top + bottom - y0 - y1) / 2)),
+                                             1, name)
+                    elif (left, top) == (right, bottom):
+                        self.assertEqual(((x0 + x1) // 2, (y0 + y1) // 2), (x, y), name)
+                    else:
+                        self.assertEqual(rect, drawn[name], name)
+
+    def test_butterfly_filmstrips(self):
+        flowers = PeFile(GAME / FLOWERS)
+        for name in BUTTERFLY_KINDS:
+            with self.subTest(filmstrip=name):
+                frames = frames_of(flowers, name)
+                self.assertEqual(len(frames), 80)
+                self.assertEqual({group: (named_frame(frames, name, group),
+                                          len(filmstrip_group(frames, named_frame(frames, name, group))))
+                                  for group in BUTTERFLY_FILM_GROUPS}, BUTTERFLY_FILM_GROUPS)
+                for group, rect in BUTTERFLY_FILM_RECTS[name].items():
+                    frame = frames[named_frame(frames, name, group)]
+                    self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, group)
+
     def test_back_yard_sound_slots_name_the_outdoor_recordings(self):
         # The slots RunUpdate plays name these recordings of the room's own module.
         room = PeFile(GAME / BACK_YARD)
