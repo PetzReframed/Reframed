@@ -66,6 +66,11 @@ def image_tests(root=ROOT, changed_tests=frozenset()):
     workflow = (root / IMAGE_WORKFLOW).read_text(encoding='utf-8')
     pending = [name.replace('.', '/') + '.py' for name in re.findall(r'\b(?:deploy|tests)(?:\.\w+)+', workflow)]
     pending += re.findall(r'\b(?:deploy|tests)(?:/[\w.-]+)+\.(?:py|[cm]?js)\b', workflow)
+    # check_rebuilt uses unittest discovery, so there is no import for each comparison module.
+    if 'tests/babyz/check_rebuilt.py' in pending:
+        pattern = 'tests/babyz/test_installed_*.py'
+        pending.extend(path.relative_to(root).as_posix() for path in root.glob(pattern))
+        pending.extend(path for path in changed_tests if Path(path).match(pattern))
     found = set()
     while pending:
         path = pending.pop()

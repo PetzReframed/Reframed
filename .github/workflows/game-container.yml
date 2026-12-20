@@ -278,8 +278,11 @@ jobs:
           done
           if (( failed )); then exit 1; fi
           docker rm -f "$READY_CONTAINER"
-          start_image -e PETZ_GAME_CHOOSER=false
-          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/babyz/)" = 404
+          start_image -e PETZ_GAME_CHOOSER=false -e BABYZ_HOUSE_DIR=/babyz \
+            --mount "type=bind,src=$READY_WORK/babyz/house,dst=/babyz,readonly"
+          for route in /babyz /babyz/; do
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:18080$route")" = 404
+          done
           "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled
           "$READY_WORK/venv/bin/python" deploy/smoke.py --url http://127.0.0.1:18080
       # Each browser reports independently against the same running image.

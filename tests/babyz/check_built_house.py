@@ -142,7 +142,7 @@ def back_up(page):
 
 def restore(page, archive):
     with page.expect_file_chooser() as chooser:
-        page.locator("#babyz-restore").click()
+        page.locator("#babyz-restore").press("Enter")
     # A later care tick can replace the reason a restore was refused.
     page.locator("#babyz-storage-status").evaluate("""status => {
       window.restoreMessages = [];
@@ -587,7 +587,12 @@ def move_ball(page, *, stow):
     lift_toy(page, ball)
     target = chest.evaluate("""(view, stow) => {
       const [l,t,r,b] = view.dataset.drawRect.split(",").map(Number);
-      const point = stow ? new DOMPoint((l+r)/2, (t+b)/2) : new DOMPoint(500, 70);
+      // A gentle release over the closet puts the ball away. Drop it above open floor.
+      const closet = document.getElementById("playroom-closet");
+      const [left,,right] = closet.dataset.drop.split(",").map(Number);
+      const {width} = closet.viewBox.baseVal;
+      const x = left > width - right ? left / 2 : (width + right) / 2;
+      const point = stow ? new DOMPoint((l+r)/2, (t+b)/2) : new DOMPoint(x, 35);
       const p = point.matrixTransform(view.getScreenCTM());
       return [p.x, p.y];
     }""", stow)
@@ -608,7 +613,11 @@ def move_ball(page, *, stow):
         visit(page, "Nursery")
     else:
         page.clock.run_for(90)
-        expect(ball).to_have_attribute("data-moving", "")
+        assert ball.get_attribute("data-moving") == "" and int(ball.get_attribute("data-fall") or 0) > 0, (
+            target, page.evaluate("releaseTrace.slice(-6)"),
+            ball.evaluate("""toy => [toy.getAttribute("transform"), toy.getAttribute("display"),
+              toy.dataset.fall, toy.dataset.moving, document.getElementById("playroom-closet").dataset.drop,
+              toy.closest(".scene").querySelector("[data-room-floors]")?.dataset.roomLedges]"""))
         # Keep the ball in the air until Restore closes the old page.
 
 

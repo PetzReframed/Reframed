@@ -225,7 +225,7 @@ class RouteTableTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'one Babyz'):
             production_handler(base(True), babyz_nursery=private, babyz_house_dir=house)
         for chooser, stock, nursery in ((True, True, False), (True, False, True),
-                                        (True, False, False), (False, True, False)):
+                                        (True, False, False), (False, True, False), (False, False, True)):
             with self.subTest(chooser=chooser, stock=stock, nursery=nursery):
                 get = start(production_handler(base(chooser), babyz_house_dir=house if stock else None,
                                                babyz_nursery=private if nursery else None), GameServer)
@@ -238,7 +238,9 @@ class RouteTableTests(unittest.TestCase):
                     self.assertEqual(games.count(b'data-i18n="chooser.play"'), 2 + int(stock))
                     self.assertNotIn(b'Babyz-Reframed-', games)
                     self.assertEqual(headers['ETag'], '"' + sha256(games).hexdigest() + '"')
-                self.assertEqual(get('/babyz/')[0], 200 if chooser and (stock or nursery) else 404)
+                enabled = (chooser and stock) or nursery
+                self.assertEqual(get('/babyz')[0], 308 if enabled else 404)
+                self.assertEqual(get('/babyz/')[0], 200 if enabled else 404)
                 self.assertEqual(get('/babyz/stock-house.sha256')[0], 404)
         index.write_bytes(index.read_bytes() + b'<!-- changed -->')
         with self.assertRaisesRegex(ValueError, 'stock house'):
