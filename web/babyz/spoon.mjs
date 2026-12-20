@@ -1,3 +1,4 @@
+import {nativeAngleTrig} from "../shared/texture-orientation.js";
 import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
 import {pictureMarkup, turnedPlace} from "./live-models.mjs";
 
@@ -5,7 +6,7 @@ import {pictureMarkup, turnedPlace} from "./live-models.mjs";
 // Babyz.exe VA 0x63d727). While the hand holds it, Sprite_Spoon::RunUpdate (VA 0x63c774) dips ball 18 into the food
 // container under it once at least 28 updates have passed since its last dip. An empty spoon takes a portion while the
 // container has one left, and a full spoon loses its food. Each Spoon from the food closet (kitchen-closet.mjs)
-// keeps its own portion until another dip or the baby's bite (entry-playback.mjs). data-food names the kind of food
+// keeps its own portion until another dip, a fling or the baby's bite (entry-playback.mjs). data-food names the food
 // it carries, data-hand gives the hand while it is held.
 export function holdTranslation(hand, holdBall) {
   return [hand[0] - holdBall[0], hand[1] - holdBall[1]];
@@ -25,6 +26,14 @@ export function dipResult(full, taken, capacity) {
 
 // RunUpdate dips when the shell counter is at least 28 past the last dip (VA 0x63c857-0x63c873).
 export const DIP_UPDATES = 28;
+
+// PtToPtAngle (VA 0x649222) followed by ProjectPoint (0x4f8da1 at 0x63d3b2). Round the heading
+// to a 256th of a turn, then project 100 pixels with the integer sine and cosine tables.
+function flingVelocity([x, y], [toX, toY]) {
+  const angle = Math.atan2(y - toY, x - toX) * 128 / Math.PI;
+  const [cos, sin] = nativeAngleTrig(64 + (angle < 0 ? -Math.round(-angle) : Math.round(angle)));
+  return [0 - Math.trunc(sin * 100 / 256), Math.trunc(cos * 100 / 256)];
+}
 
 export function spoonFrame(model, {yaw, rotationYZ, roll = model.roll, distance}, food, bitten, previousTransform,
                            room) {
@@ -123,13 +132,16 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
   let motion = null;
   let pointer = null, previous = null, timer = null, dipWait = 0, bitten = false;
   let hand = null, handTick = -1, previousHand = null;
+  let updateHand = null, flavor = 13;
   let aim = null, drawn = null, mouth = null, pointTransform;
   const translationOf = node => /^translate\((\S+) (\S+)\)$/.exec(node.getAttribute("transform")).slice(1).map(Number);
   const place = ([x, y]) => spoon.setAttribute("transform", `translate(${x} ${y})`);
   function pose() {
     // SetFood shows the four food balls in the food's color (VA 0x63e221), the bite hides balls 5 to 18 until
     // RestoreSpoon (VA 0x5a1722). A dip while the spoon is in the mouth shows the whole spoon with its food.
-    const name = spoon.dataset.food ? `full-${spoon.dataset.food}` : bitten ? "bitten" : "empty";
+    const food = spoon.dataset.food;
+    const kind = food === "cookie" || food === "cracker" ? "treat" : food;
+    const name = kind ? `full-${kind}` : bitten ? "bitten" : "empty";
     if (aim) {
       // A refill can leave the same full drawing on both sides of RestoreSpoon. The anchor changes anyway.
       const key = `${name},${aim.yaw},${aim.rotationYZ},${bitten},${aim.distance}`;
@@ -176,14 +188,16 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     const [fx, fy, fw, fh] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
     return [x + fx, y + fy, x + fx + fw, y + fy + fh];
   }
+  function dipPoint() {
+    const [x, y] = translationOf(spoon), [bx, by] = pair("dipBall");
+    return [x + bx, y + by];
+  }
   function update() {
     timer = null;
     // The shell counter advances on the floor and tray too. Only a Spoon in the hand can dip (0x63c833).
     if (dipWait) dipWait--;
     if (!dipWait && pointer !== null) {
-      const [x, y] = translationOf(spoon);
-      const dipBall = pair("dipBall");
-      const ball = [x + dipBall[0], y + dipBall[1]];
+      const ball = dipPoint();
       // Each food container in the room whose food rectangle holds ball 18, in turn, until one gives a portion.
       for (const food of doc.querySelectorAll("[data-capacity]")) {
         if (food.getAttribute("display") === "none" || food.dataset.held) continue;
@@ -196,6 +210,8 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
           // SetFood with the container's color, flavor and textures, then on_grab_food counts the portion
           // (VA 0x63cad6-0x63cb2f).
           spoon.dataset.food = food.dataset.foodKind;
+          spoon.dataset.foodConcept = food.dataset.foodKind; // ClearFood keeps the concept at +0x3e08.
+          flavor = Number(food.dataset.flavor);
           food.dataset.taken = String(taken + 1);
         } else spoon.dataset.food = "";
         pose();
@@ -206,6 +222,37 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
                                                                        portion: result === "portion"}}));
         if (result === "portion") break;
       }
+      // After the containers, an empty Spoon can recover a loose Food Blob at ball 18
+      // (0x63cc82–0x63cf58). Even a full Spoon cleared by the last dip can do this.
+      if (!spoon.dataset.food) {
+        for (const blob of scene.querySelectorAll("[data-loose-serving]")) {
+          const [x, y] = translationOf(blob);
+          if (!inside(blob.dataset.drawRect.split(",").map(Number), [ball[0] - x, ball[1] - y])) continue;
+          spoon.dataset.food = spoon.dataset.foodConcept = blob.dataset.serving;
+          flavor = Number(blob.dataset.flavor);
+          dipWait = DIP_UPDATES;
+          blob.dispatchEvent(new Event("babyz-food-lift"));
+          pose();
+          break;
+        }
+      }
+    }
+    if (pointer !== null) {
+      // RunUpdate checks for a fling after the dip, even while the next dip is blocked (0x63d229–0x63d3e3).
+      // Use consecutive updates here. Pointer moves between them still count toward the release velocity.
+      const food = spoon.dataset.food;
+      if (food && Math.round(Math.hypot(hand[0] - updateHand[0], hand[1] - updateHand[1])) > 150) {
+        const [dx, dy] = flingVelocity(updateHand, hand);
+        const fling = new CustomEvent("babyz-food-fling", {cancelable: true,
+          detail: {food, flavor, point: dipPoint(), dx, dy}});
+        doc.dispatchEvent(fling);
+        if (fling.defaultPrevented) {
+          doc.dispatchEvent(new Event("babyz-food-grab"));
+          spoon.dataset.food = "";
+          pose();
+        }
+      }
+      updateHand = hand;
     }
     if (pointer !== null || dipWait) timer = clock.setTimeout(update, 30);
   }
@@ -245,6 +292,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     hand = null;
     handTick = -1;
     sample(event, point);
+    updateHand = point;
     place(holdTranslation(point, pair("holdBall")));
     sound("pickup");
     if (timer === null) timer = clock.setTimeout(update, 30);

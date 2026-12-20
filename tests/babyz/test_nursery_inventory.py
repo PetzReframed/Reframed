@@ -162,7 +162,8 @@ class NurseryInventoryTests(unittest.TestCase):
         source = self.root / f"{saved_baby_identity(original)[0]}.baby"
         output = source.with_name("export-" + source.name)
         source.write_bytes(original)
-        for name in (baby_name("short")[-2:], baby_name("copy") + "é", "a" * 255):
+        retry = baby_name("retry")
+        for name in (baby_name("short")[-2:], baby_name("copy") + "é", baby_name("long").ljust(255, "a")):
             rename_saved_baby(source, output, name)
             changed = output.read_bytes()
             self.assertEqual(saved_baby_identity(output), (name, 3))
@@ -171,7 +172,7 @@ class NurseryInventoryTests(unittest.TestCase):
             self.assertEqual(changed[3 + len(name):0x31c], original[3 + len(name):0x31c])
             self.assertEqual(changed[0x31e:], original[0x31e:])
             with self.assertRaises(FileExistsError):
-                rename_saved_baby(source, output, "New")
+                rename_saved_baby(source, output, retry)
             self.assertEqual(output.read_bytes(), changed)
             output.unlink()
         for invalid in ("", "a\0b", "b" * 256, "猫"):
@@ -184,7 +185,7 @@ class NurseryInventoryTests(unittest.TestCase):
             corrupt[offset] ^= 1
             source.write_bytes(corrupt)
             with self.assertRaises(AssetError):
-                rename_saved_baby(source, output, "New")
+                rename_saved_baby(source, output, retry)
             self.assertFalse(output.exists())
 
     def test_saved_baby_portrait_verifies_body_sum_and_sized_dib_trailer(self):

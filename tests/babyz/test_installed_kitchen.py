@@ -575,7 +575,8 @@ class RebuiltKitchenTests(KitchenInputs):
         self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', html)[1],
                          "712,54,832,74;641,164,704,184;295,170,437,190")
         self.assertEqual(html.count("<image data-chair-frame="), 12)
-        self.assertEqual(html.count("<template data-food-portion="), 6)
+        self.assertEqual(html.count("<template data-food-portion="), 7)
+        self.assertIn('data-food-portion="treat"', html)
         self.assertIn('data-food-portion="veggies-food-bowl"', html)
         self.assertIn('data-chair-frame="11" transform="translate(314 47)" x="187" y="284"', html)
         groups = {"chair-drop-": "6,42", "chair-sit-": "42,42", "suckle-start-": "42,16", "suckle-a-": "16,16",
@@ -614,7 +615,8 @@ class RebuiltKitchenTests(KitchenInputs):
         self.assertIn('<g id="spoon-live" data-model=', html)
         self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', html),
                          ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar",
-                          "full-peas-food-jar", "full-bowl-of-meat-with-gravy", "full-oatmeal-food-bowl"])
+                          "full-peas-food-jar", "full-bowl-of-meat-with-gravy", "full-oatmeal-food-bowl",
+                          "full-treat"])
         self.assertIn('id="kitchen-closet" viewBox="0 0 1024 768" data-open="false" data-opening="681,210,923,358" '
                       'data-closing="681,210,707,358;850,210,862,358;906,210,923,358" '
                       'data-slots="698,220,751,264;751,217,804,261;804,214,857,258;', html)

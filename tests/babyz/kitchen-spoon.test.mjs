@@ -536,6 +536,37 @@ test("a reload skips invalid Spoon locations and tray places already claimed by 
   assert.equal(spoons[0].dataset.chairSlot, "2");
 });
 
+test("ball 18 can recover a loose serving after a dip, keeping its flavor and starting another wait", () => {
+  const k = kitchen();
+  k.press([520, 110]);
+  k.press([425, 40]);
+  const serving = new FakeNode("g", {dataset: {serving: "banana-food-jar", flavor: "2",
+    looseServing: "", drawRect: "-5,-6,5,6"}, attributes: {transform: "translate(410 50)"}});
+  k.scene.append(serving);
+  let picked = 0;
+  serving.addEventListener("babyz-food-lift", () => { picked++; });
+  k.move([415, 40]); // Right edge excluded.
+  k.tick();
+  assert.equal(picked, 0);
+  k.move([405, 34]); // Left and top edges included.
+  k.tick();
+  assert.equal(picked, 1);
+  assert.equal(k.spoon.dataset.foodConcept, "banana-food-jar");
+  assert.equal(k.pose(), "full-banana-food-jar");
+  let flight;
+  k.doc.addEventListener("babyz-food-fling", event => { flight = event.detail; event.preventDefault(); });
+  k.move([180, 40]);
+  k.tick();
+  assert.equal(flight.flavor, 2);
+  k.move([295, 40]);
+  k.tick();
+  k.move([410, 40]);
+  for (let i = 2; i < DIP_UPDATES - 1; i++) k.tick();
+  assert.equal(picked, 1);
+  k.tick();
+  assert.equal(picked, 2);
+});
+
 test("the spoon dips into the food on the floor, takes its portions and loses a full spoonful", () => {
   const k = kitchen();
   // The hand lets the jar go at (100, 170). On the fourth update its resting frame meets the floor and goes to 251,
@@ -629,6 +660,68 @@ function spoonModel() {
   return {frame, balls, palette, roll: 0, tilt: 0, scales: {points: 256, balls: 256},
           foods: {"banana-food-jar": 160}, lines: [], paintBalls: [], textures: [], drawLinesBeforeBalls: true};
 }
+
+test("a fast dip can fling its new serving on the same update and leaves the empty Spoon in the hand", () => {
+  const k = kitchen(), flings = [], sounds = [];
+  k.doc.addEventListener("babyz-food-grab", () => sounds.push("grab"));
+  k.doc.addEventListener("babyz-food-fling", event => {
+    assert.equal(k.spoon.dataset.food, event.detail.food);
+    assert.equal(k.jar.dataset.taken, "1");
+    flings.push(event.detail);
+    event.preventDefault();
+  });
+  k.doc.addEventListener("babyz-spoon-sound", event => sounds.push(event.detail));
+  k.pressJar([110, 185]);
+  k.releaseJar([110, 185]);
+  k.settle();
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.move([105, 50]);
+  k.tick();
+  k.move([105, 225]);
+  k.tick();
+  assert.deepEqual(flings, [{food: "banana-food-jar", flavor: 0, point: [105, 235], dx: 0, dy: 100}]);
+  assert.deepEqual(sounds, ["pickup", "grab"]);
+  assert.equal(k.scene.dataset.heldToy, k.spoon.id);
+  assert.equal(k.pose(), "empty");
+  k.move([310, 225]);
+  k.tick();
+  assert.equal(flings.length, 1);
+});
+
+test("a turned Spoon flings from ball 18 during dip cooldown, only above 150 pixels per update", () => {
+  const k = kitchen(undefined, false, spoonModel()), flings = [];
+  k.doc.addEventListener("babyz-food-fling", event => {
+    flings.push(event.detail);
+    // The first request has no receiver that can show the serving.
+    if (flings.length > 1) event.preventDefault();
+  });
+  k.pressJar([110, 185]);
+  k.releaseJar([110, 185]);
+  k.settle();
+  k.jar.dataset.flavor = "2";
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.move([105, 225]);
+  k.tick();
+  assert.equal(flings.length, 1);
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  k.jar.dataset.flavor = "0";
+  k.tick();
+  assert.equal(flings.length, 1);
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-turn", {detail: {yaw: 64, rotationYZ: 0}}));
+  // (150, 12) rounds to 150. (-150, 13) rounds to 151 and projects at 60/256 of a turn.
+  k.move([255, 237]);
+  k.tick();
+  assert.equal(flings.length, 1);
+  k.move([200, 242]);
+  k.move([105, 250]);
+  k.tick();
+  assert.deepEqual(flings[1], {food: "banana-food-jar", flavor: 2, point: [118, 250], dx: -99, dy: 9});
+  assert.equal(k.spoon.dataset.food, "");
+  assert.doesNotMatch(k.doc.getElementById("spoon-live").innerHTML, /#a0a0a0/);
+  assert.equal(k.jar.dataset.taken, "1");
+});
 
 test("a turned Spoon draws the held food and updates the grip, bite and dip points from the same model", () => {
   const k = kitchen(undefined, false, spoonModel());
@@ -902,7 +995,7 @@ const GROUPS = {
   "spoon-bite-": [2, "42,42", "chair-lift-"], "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function seatedBaby({words = [], fullness, speech = false, shared = false, scripts = false, bowls, dislikedFoods,
+function seatedBaby({words = [], fullness, speech = false, shared = false, scripts = false, reactions = false, bowls, dislikedFoods,
                      state} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -935,7 +1028,22 @@ function seatedBaby({words = [], fullness, speech = false, shared = false, scrip
                             ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]],
                            [["playAction2", 433, 1], ["startBlockLoop1", ["rand2", 1, 2]], ["lookAtRandomPt0"],
                             ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]]]};
-    nodes["chair-scripts"] = {dataset: {scripts: JSON.stringify({variants, actions})}};
+    const chair = {variants, actions};
+    if (reactions) {
+      Object.assign(chair, {holdBall: 20, pivotBalls: [20]});
+      actions[465] = [[["playAction2", 12, 1], ["playAction2", 445, 1], ["playAction2", 348, 1]]];
+      nodes["layered-351"] = layer(2, [[0, "351"]]);
+      for (const [id, cues, end] of [[445, [0, 1, 0, 8, 0], 42], [677, [0, 8, 0], 44], [449, [0, 0], 44]]) {
+        const prefix = "chair-" + id + "-";
+        variants[id] = [prefix];
+        cues.forEach((cue, i) => {
+          nodes[prefix + i] = frame({suckleBall: "3,-10", pivots: "6,-3", cueMask: String(cue),
+                                    pickupSequence: "chair-lift-", ...(i ? {} : {states: "42," + end})});
+        });
+      }
+      scene.querySelectorAll = selector => selector.includes("[data-toy-kind]") && nodes.blob ? [nodes.blob] : [];
+    }
+    nodes["chair-scripts"] = {dataset: {scripts: JSON.stringify(chair)}};
     for (const prefix of variants[444]) {
       for (let i = 0; i < 7; i++) nodes[prefix + i] = frame({suckleBall: "0,-10", pickupSequence: "chair-lift-",
                                                              ...(i ? {} : {states: "42,42"})});
@@ -992,6 +1100,11 @@ function seatedBaby({words = [], fullness, speech = false, shared = false, scrip
   const onFeeding = (type, detail) => {
     baby.events.push([type, detail]);
     if (type === "spoon-bite") spoon.dataset.food = "";
+    if (type === "food-hand") {
+      detail.portion = nodes.blob = {id: "blob", dataset: {toyKind: "food-blob", edible: "100", drawRect: "-3,-2,3,2"},
+        transform: "translate(0 0)", getAttribute(name) { return this[name]; },
+        setAttribute(name, value) { this[name] = value; }};
+    }
     if (type === "treat-eaten") delete scene.dataset.heldToy;
   };
   const {hear: hearLook, looks} = lookList();
@@ -2160,6 +2273,52 @@ test("the Spoon aims at the first nearest bowl on a tie and turns toward the mou
   assert.deepEqual(baby.of("spoon-turn").slice(2), [{yaw: 0, rotationYZ: 0, distance: 40},
                                                     {yaw: -3, rotationYZ: -3, distance: 40},
                                                     {yaw: -9, rotationYZ: -9, distance: 40}]);
+});
+
+function chewingBaby(stage = 4) {
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  state.development[3] = stage;
+  const baby = seatedBaby({state, scripts: true, reactions: true, words: [0, 396, 396, 0, ...Array(200).fill(396)]});
+  baby.hold([150, 85], "banana-food-jar");
+  for (let tick = 5; tick < 15; tick++) baby.tick();
+  assert.equal(baby.of("spoon-bite").length, 1);
+  assert.ok(state.bite.chews >= 2);
+  return baby;
+}
+
+test("a seated baby can spit a spoonful from its mouth exactly once without swallowing", () => {
+  const baby = chewingBaby();
+  baby.words[0] = 0;
+  for (let i = 0; i < 12; i++) baby.tick();
+  assert.equal(baby.state.bite, null);
+  assert.equal(baby.of("script-sound").filter(sound => sound === "351").length, 1);
+  assert.equal(baby.of("food-fling").length, 1);
+  const {food, flavor, point, dx, dy} = baby.of("food-fling")[0];
+  assert.deepEqual({food, flavor, point}, {food: "banana-food-jar", flavor: 13, point: [153, 85]});
+  assert.ok(Math.hypot(dx, dy) >= 19 && Math.hypot(dx, dy) <= 41);
+  assert.deepEqual(baby.of("meal"), []);
+  assert.deepEqual(baby.of("food-hand"), []);
+});
+
+test("only a baby at skill four can take back a bite, and cue three keeps it in the hand", () => {
+  for (const stage of [3, 4]) {
+    const baby = chewingBaby(stage);
+    baby.words[0] = 20; // Miss the five percent spit draw by one.
+    baby.words[1] = 0;
+    for (let i = 0; i < 7; i++) baby.tick();
+    assert.deepEqual(baby.of("food-fling"), []);
+    assert.deepEqual(baby.of("meal"), []);
+    if (stage === 3) {
+      assert.deepEqual(baby.of("food-hand"), []);
+      assert.ok(baby.state.bite);
+    } else {
+      assert.equal(baby.state.bite, null);
+      assert.equal(baby.of("food-hand")[0].food, "banana-food-jar");
+      assert.deepEqual(baby.of("toy-baby-hold"), [{toy: "blob"}]);
+      assert.equal(baby.nodes.blob.transform, "translate(156 92)");
+      assert.deepEqual(baby.of("toy-baby-drop"), []);
+    }
+  }
 });
 
 test("a bite selects its spoon sound, takes the ear-cock loop after 443 and times each chew by its script", () => {

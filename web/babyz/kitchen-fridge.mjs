@@ -456,18 +456,26 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // State 34 takes a single serving, never the container. Only one portion can be in the baby's hand.
   // A thrown portion keeps its own drawing until the Kitchen floor motion finishes.
   let heldPortion = null;
-  function scoop(container, detail) {
-    const {foodKind, taken, capacity, flavor} = container.dataset;
-    if (heldPortion || !(Number(taken) < Number(capacity))) return;
-    const model = scene.querySelector(`[data-food-portion="${foodKind}"]`);
+  function makePortion(food, flavor) {
+    const kind = food === "cookie" || food === "cracker" ? "treat" : food;
+    const model = Array.from(scene.querySelectorAll("[data-food-portion]"))
+      .find(item => item.dataset.foodPortion === kind);
     if (!model) return;
     const view = model.content.firstElementChild.cloneNode(true);
     const portion = view.firstElementChild;
     let index = 1;
     while (doc.getElementById("food-blob-" + index)) index++;
     portion.id = "food-blob-" + index;
-    portion.dataset.flavor = flavor;
+    portion.dataset.flavor = String(flavor);
+    portion.dataset.serving = food;
     scene.append(view);
+    return portion;
+  }
+  function scoop(container, detail) {
+    const {foodKind, taken, capacity, flavor} = container.dataset;
+    if (heldPortion || !(Number(taken) < Number(capacity))) return;
+    const portion = makePortion(foodKind, flavor);
+    if (!portion) return;
     heldPortion = detail.portion = portion;
     // SetUsed requests the container's drop foley before on_grab_food advances its filmstrip.
     container.dispatchEvent(new Event("babyz-chair-tap"));
@@ -483,10 +491,29 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     if (!heldPortion || heldPortion.id !== detail.toy) return;
     const toy = heldPortion;
     heldPortion = null;
+    throwPortion(toy, detail);
+  });
+  doc.addEventListener("babyz-food-hand", ({detail}) => {
+    if (!heldPortion) heldPortion = detail.portion = makePortion(detail.food, detail.flavor);
+  });
+  doc.addEventListener("babyz-food-fling", event => {
+    const {food, flavor, point} = event.detail;
+    const portion = makePortion(food, flavor);
+    if (!portion) return;
+    event.preventDefault();
+    throwPortion(portion, event.detail, point);
+  });
+  function throwPortion(toy, detail, point) {
     // Once released, a portion is in flight, outside the set of toys available for pickup.
     delete toy.dataset.toyKind;
     const [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
-    doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: {
+    if (point) {
+      const x = point[0] - Math.trunc((left + right) / 2), y = point[1] - Math.trunc((top + bottom) / 2);
+      toy.setAttribute("transform", `translate(${x} ${y})`);
+    }
+    toy.dataset.looseServing = "";
+    let timer;
+    const motion = {
       toy, scene, width, height, dx: detail.dx ?? 0, dy: detail.dy ?? 0, elasticity: 0,
       bounds: () => ({left, top, right, bottom}),
       contact() {},
@@ -496,12 +523,19 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         let ticks = 5;
         function settle() {
           if (--ticks === 0) toy.ownerSVGElement.remove();
-          else clock.setTimeout(settle, 30);
+          else timer = clock.setTimeout(settle, 30);
         }
-        clock.setTimeout(settle, 30);
+        timer = clock.setTimeout(settle, 30);
       },
-    }}));
-  });
+    };
+    toy.addEventListener("babyz-food-lift", () => {
+      motion.stop?.();
+      if (timer !== undefined) clock.clearTimeout(timer);
+      doc.dispatchEvent(new Event("babyz-food-grab"));
+      toy.ownerSVGElement.remove();
+    }, {once: true});
+    doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: motion}));
+  }
   function bindFood(toy) {
     const stored = fridge.querySelector(`[data-food="${toy.id}"]`);
     const magic = toy.dataset.holdMagic.split(",").map(Number);

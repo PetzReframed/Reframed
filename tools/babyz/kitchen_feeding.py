@@ -35,6 +35,8 @@ CHAIR_SOUNDS = {"tray": range(7, 13)}
 # it takes the default case for flavor 0 or 2 (VA 0x643bf0, 0x643c27, 0x643d2c, 0x643d67). A floor contact, type 4,
 # plays the drop's slots in both cases (VA 0x643cca, 0x643e18).
 SPOON_SOUNDS = {"pickup": range(39, 42), "drop": range(23, 26), "food": range(26, 28)}
+# Both Cracker Box and Cookie Jar initialize their treats with this palette index (RVA 0x1324).
+TREAT_COLOR = 184
 # Without a save the page starts from the 50 that XBrain::XBrain gives a brain value (VA 0x492f1b) and the zero meal
 # time that InitNewBabySprite stores.
 FRESH_CARE = (50, 50, 0)
@@ -103,7 +105,7 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
                                                           hidden=SPOON_BITTEN_BALLS))]
     poses += [(f"full-{food}", resting_3d_toy(game_dir, colors, "Spoon", point, width, height, groups=(0, 1),
                                               fills=dict.fromkeys(SPOON_FOOD_BALLS, color)))
-              for food, color in foods.items()]
+              for food, color in [*foods.items(), ("treat", TREAT_COLOR)]]
     left, top, right, bottom = empty["rect"]
     ox, oy = empty["origin"]
     balls = {key: empty["points"][ball] for key, ball in (("hold", SPOON_HOLD_BALL), ("mouth", SPOON_MOUTH_BALL),
@@ -115,7 +117,7 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
         # Group 1 gives all four food balls their positions. The drawing hides them until a dip fills the Spoon.
         module = PeFile(game_dir / "Resource/BabyzRez.dll")
         report = toy_materials(module, colors, "SPOON", "Spoon", 0, groups=(0, 1))
-        model = {**toy_model(module, colors, "Spoon", report), "foods": foods}
+        model = {**toy_model(module, colors, "Spoon", report), "foods": {**foods, "cookie": TREAT_COLOR, "cracker": TREAT_COLOR}}
         shapes += live_toy("spoon", model)
     return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="spoon" role="img" aria-label="Spoon" '
             f'display="none" data-hold-ball="{balls["hold"][0]},{balls["hold"][1]}" '
@@ -131,7 +133,7 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
 def portion_views(game_dir: Path, colors: list[str], width: int, height: int, foods: dict[str, int]) -> str:
     """One detached model per food. SetFood colors all five base balls and six additions (VA 0x627bb8)."""
     models = []
-    for kind, color in foods.items():
+    for kind, color in [*foods.items(), ("treat", TREAT_COLOR)]:
         blob = resting_3d_toy(game_dir, colors, "Food Blob", (0, 0), width, height,
                               fills=dict.fromkeys(range(11), color))
         if not blob:
@@ -179,23 +181,28 @@ def feeding_scripts(game_dir: Path, language: str, *, spoon=False) -> str:
     chair = PeFile(game_dir / "Resource/Toyz/High Chair.toy")
     tray = sound_bank(chair, chair, language, "SOUNDS_HIGHCHAIR_X1", CHAIR_SOUNDS)
     blob = game_dir / "Resource/Toyz/Food Blob.toy"
+    portions = {}
     if blob.is_file():
         module = PeFile(blob)
-        tray.update(sound_bank(module, module, language, "SOUNDS_FOODBLOB_X1", {"splat": range(3, 9)}))
+        portions = sound_bank(module, module, language, "SOUNDS_FOODBLOB_X1",
+                              {"grab": range(3), "splat": range(3, 9)})
     waves = game_dir / "Resource/BabyzSnd.dll"
     spoon_sounds = (sound_bank(PeFile(game_dir / "Resource/BabyzRez.dll"), PeFile(waves), language, "SOUNDS_GLOBAL",
                                SPOON_SOUNDS) if spoon and waves.is_file() else {})
     modules = "".join(inline_module(WEB / name) for name in ("milk-bottle.mjs", "spoon.mjs", "meals.mjs"))
     return f"""<script type="application/json" id="bottle-audio">{json.dumps(sounds)}</script>
 <script type="application/json" id="chair-audio">{json.dumps(tray)}</script>
+<script type="application/json" id="portion-audio">{json.dumps(portions)}</script>
 <script type="application/json" id="spoon-audio">{json.dumps(spoon_sounds)}</script>
 <script>
 const bottleSounds = JSON.parse(document.getElementById("bottle-audio").textContent);
 const chairSounds = JSON.parse(document.getElementById("chair-audio").textContent);
+const portionSounds = JSON.parse(document.getElementById("portion-audio").textContent);
 const spoonSounds = JSON.parse(document.getElementById("spoon-audio").textContent);
 document.addEventListener("babyz-spoon-sound", event => playFoley(spoonSounds, event.detail));
 document.addEventListener("babyz-chair-tray", () => playFoley(chairSounds, "tray"));
-document.addEventListener("babyz-food-splat", () => playFoley(chairSounds, "splat"));
+document.addEventListener("babyz-food-grab", () => playFoley(portionSounds, "grab"));
+document.addEventListener("babyz-food-splat", () => playFoley(portionSounds, "splat"));
 document.addEventListener("babyz-milk-bottle-pickup", () => playFoley(bottleSounds, "pickup"));
 document.addEventListener("babyz-milk-bottle-drop", () => playFoley(bottleSounds, "drop"));
 document.addEventListener("babyz-milk-bottle-contact", () => playFoley(bottleSounds, "drop"));

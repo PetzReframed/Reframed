@@ -28,7 +28,7 @@ The [Reframed project board](https://github.com/orgs/PetzReframed/projects/1) tr
 | Area | What works in the house | What remains |
 | --- | --- | --- |
 | [Care and saves](https://github.com/PetzReframed/Reframed/issues/34) | One named house baby, the default look and 16 adoption appearances, care across visits, ZIP backup and restore | Selecting an appearance keeps the same baby. It does not create a retail save or replace code-based adoption. |
-| [Feeding](https://github.com/PetzReframed/Reframed/issues/35) | Bottle and spoon feeding, treats, reaching for utensils and scooping food from the tray | [Feeding reactions and learned words](feeding.md#what-the-browser-feeding-loop-needs-next) |
+| [Feeding](https://github.com/PetzReframed/Reframed/issues/35) | Bottle and Spoon feeding, treats, tray reaches, learned food words, spitting and recovering food | [Meal rewards and the return to play](feeding.md#what-the-browser-feeding-loop-needs-next) |
 | [Rooms](https://github.com/PetzReframed/Reframed/issues/38) | Travel between seven rooms with one shared baby | Record playback needs [rendered songs](songs.md#reframed-arrangements). |
 
 ## Prepare and serve a room

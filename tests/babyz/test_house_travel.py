@@ -2,6 +2,7 @@
 with one baby (tools/babyz/house_browser.py, babyz/travel.md)."""
 
 from collections import Counter
+from html import escape
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -12,6 +13,7 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError
+from tests.babyz.baby_fixture import baby_name
 from tests.babyz.test_baby_book import book_executable
 from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, filmstrip
 from tests.babyz.test_nursery_inventory import pcm_clip
@@ -252,7 +254,7 @@ class HousePageTests(unittest.TestCase):
 
     def test_adoption_code_prepares_a_single_house_identity_without_a_saved_baby(self):
         output = self.root / "house.html"
-        name, code = self.root.name + "&", "9-jdbc-daem-dgd"
+        name, code = baby_name("adopted") + "&", "9-jdbc-daem-dgd"
         # Pick the SH child, then a dislike of peas. Supply the seat that exposes the Kitchen's meal fields.
         with (patch("tools.babyz.adoption.randrange", side_effect=[4, 0, 16]),
               patch("tools.babyz.kitchen_browser.scene_attribute", return_value=' data-chair-sit="10,10"'),
@@ -268,7 +270,7 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual([call.args[3] for sound in (kitchen, nursery, other) for call in sound.call_args_list], [2] * 7)
         html = output.read_text(encoding="utf-8")
         page = Page(html)
-        self.assertIn(f"<p>Baby: {self.root.name}&amp;</p>", html)
+        self.assertIn(f"<p>Baby: {escape(name)}</p>", html)
         self.assertNotIn(code, html)
         panel = page.having("id", "babyz-storage")[0][1]
         self.assertEqual(panel["data-adoption-name"], name)
@@ -283,9 +285,10 @@ class HousePageTests(unittest.TestCase):
 
     def test_an_adoption_needs_a_name_and_code_and_cannot_replace_a_saved_baby(self):
         output = self.root / "house.html"
-        pair = {"adoption_code": "1-bbaa-aaar-gbd", "baby_name": self.root.name}
+        pair = {"adoption_code": "1-bbaa-aaar-gbd", "baby_name": baby_name("adopted")}
+        saved_path = self.root / f"{baby_name('source')}.baby"
         for options in ({"adoption_code": pair["adoption_code"]}, {"baby_name": pair["baby_name"]},
-                        {**pair, "saved_baby": self.root / "unread.baby"}, {**pair, "baby_name": " "},
+                        {**pair, "saved_baby": saved_path}, {**pair, "baby_name": " "},
                         {**pair, "adoption_code": "incomplete"}):
             with self.assertRaises(AssetError):
                 write_house_page(self.root, output, **options)

@@ -141,10 +141,8 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
   };
 }
 
-test("a jar gives its flavor to a serving that can be eaten or thrown without moving the jar", () => {
-  const {jar, scene, doc, events, tick, timers} = kitchen();
-  Object.assign(jar.dataset, {capacity: "10", taken: "8"});
-  const model = new FakeNode("template", {dataset: {foodPortion: jar.dataset.foodKind}});
+function portionTemplate(scene, foodPortion) {
+  const model = new FakeNode("template", {dataset: {foodPortion}});
   model.content = {firstElementChild: {cloneNode() {
     const portion = new FakeNode("g", {dataset: {toyKind: "food-blob", drawRect: "-6,-7,6,7"},
       attributes: {transform: "translate(150 100)"}});
@@ -154,6 +152,44 @@ test("a jar gives its flavor to a serving that can be eaten or thrown without mo
     view.firstElementChild = portion;
     return view;
   }}};
+  return model;
+}
+
+test("a spoon can fling food while the baby holds a different serving", () => {
+  const {scene, jar, doc, timers, tick} = kitchen();
+  const fling = () => {
+    const event = new CustomEvent("babyz-food-fling", {cancelable: true,
+      detail: {point: [134, 76], food: jar.dataset.foodKind, flavor: 0, dx: 20, dy: -7}});
+    doc.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(fling(), false);
+  scene.append(portionTemplate(scene, "treat"));
+  scene.append(portionTemplate(scene, jar.dataset.foodKind));
+  const hand = {food: "cookie", flavor: 2};
+  doc.dispatchEvent({type: "babyz-food-hand", detail: hand});
+  assert.equal(hand.portion.dataset.flavor, "2");
+  const second = {...hand, portion: null};
+  doc.dispatchEvent({type: "babyz-food-hand", detail: second});
+  assert.equal(second.portion, null);
+  let flight;
+  doc.addEventListener("babyz-toy-motion", ({detail}) => { flight = detail; });
+  assert.equal(fling(), true);
+  assert.deepEqual([flight.dx, flight.dy, flight.toy.getAttribute("transform")], [20, -7, "translate(134 76)"]);
+  assert.notEqual(flight.toy.id, hand.portion.id);
+  assert.equal(flight.toy.dataset.toyKind, undefined);
+  for (let i = 0; timers.length && i < 100; i++) tick();
+  assert.equal(doc.getElementById(flight.toy.id), null);
+  assert.equal(doc.getElementById(hand.portion.id), hand.portion);
+  assert.equal(jar.dataset.taken, undefined);
+  doc.dispatchEvent({type: "babyz-treat-eaten", detail: {toy: hand.portion.id}});
+  assert.equal(doc.getElementById(hand.portion.id), null);
+});
+
+test("a jar gives its flavor to a serving that can be eaten or thrown without moving the jar", () => {
+  const {jar, scene, doc, events, tick, timers} = kitchen();
+  Object.assign(jar.dataset, {capacity: "10", taken: "8"});
+  const model = portionTemplate(scene, jar.dataset.foodKind);
   const take = () => {
     const detail = {portion: null};
     jar.dispatchEvent({type: "babyz-food-scoop", detail});
@@ -177,6 +213,24 @@ test("a jar gives its flavor to a serving that can be eaten or thrown without mo
   assert.equal(sounds, 1);
   assert.equal(doc.getElementById(last.id), null);
   assert.equal(events.filter(([type]) => type === "food-drop").length, 2);
+});
+
+test("picking up a loose portion stops its flight or the five-update wait after landing", () => {
+  for (const landed of [false, true]) {
+    const {doc, scene, tick, timers} = kitchen();
+    scene.append(portionTemplate(scene, "treat"));
+    const sounds = [];
+    for (const type of ["grab", "splat"]) doc.addEventListener("babyz-food-" + type, () => sounds.push(type));
+    doc.dispatchEvent(new CustomEvent("babyz-food-fling", {detail: {
+      food: "cookie", flavor: -1, point: [145, 125], dx: 10, dy: 0}}));
+    const serving = scene.querySelector("[data-loose-serving]");
+    assert.equal(serving.dataset.serving, "cookie");
+    if (landed) for (let i = 0; !sounds.length && i < 100; i++) tick();
+    serving.dispatchEvent(new Event("babyz-food-lift"));
+    assert.equal(doc.getElementById(serving.id), null);
+    assert.deepEqual(sounds, landed ? ["splat", "grab"] : ["grab"]);
+    assert.equal(timers.length, 0);
+  }
 });
 
 function compressor({house = false} = {}) {

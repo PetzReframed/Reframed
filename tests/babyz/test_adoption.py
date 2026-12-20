@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError, numbers
+from tests.babyz.baby_fixture import baby_name
 from tools.babyz.adoption import AdoptionCode, adoption_appearance, adoption_outfit, new_baby, parse_adoption_code
 from tools.babyz.clothing import FLAT_KINDS, WHITE_DIAPER, Garment, adoption_clothes
 from tools.babyz.nursery_browser import storage_panel
@@ -76,7 +77,7 @@ class AdoptionTests(unittest.TestCase):
         self.assertEqual(parse_adoption_code("9-jdbc-daem-dgd"), AdoptionCode("BRB", 9, (0, 1, 2, -1, 3), 25, False))
 
     def test_twins_keep_separate_storage_identities_even_when_the_child_and_food_draws_match(self):
-        names = [f"{self.id().split('.')[-1]}-{slot}" for slot in (1, 2)]
+        names = [baby_name(f"twin-{slot}") for slot in (1, 2)]
         with patch("tools.babyz.adoption.randrange", side_effect=[4, 0, 16] * 2):
             twins = [new_baby(name, TWIN_CODE) for name in names]
         self.assertEqual(twins[0].code, twins[1].code)
@@ -129,7 +130,7 @@ class AdoptionTests(unittest.TestCase):
         # The 75 percent draw fails at 75. At 74 it can select the bottle or a hand-fed food.
         for words, script, dislikes in (([0, 300], 1, ()), ([4, 296, 0], 2, ()), ([8, 296, 32], 3, (116,))):
             with patch("tools.babyz.adoption.randrange", side_effect=words) as draw:
-                baby = new_baby(self.id().split(".")[-1], "1-bbaa-aaar-gbd")
+                baby = new_baby(baby_name(f"script-{script}"), "1-bbaa-aaar-gbd")
                 self.assertEqual((baby.load_type, baby.disliked_foods), (script, dislikes))
                 self.assertEqual(draw.call_count, len(words))
 
@@ -182,7 +183,7 @@ Clot_Pants.clz = \Resource\Clothes\Pants.clo
 
     def test_new_baby_resolves_zero_seed_before_storing_the_adoption(self):
         with patch("tools.babyz.adoption.randrange", side_effect=[0, 300, 0]) as draw:
-            baby = new_baby(self.id().split(".")[-1], "0-bbaa-aaaq-gbd")
+            baby = new_baby(baby_name("zero-seed"), "0-bbaa-aaaq-gbd")
         self.assertEqual(baby.code.seed, 1)
         self.assertEqual(draw.call_count, 3)
 

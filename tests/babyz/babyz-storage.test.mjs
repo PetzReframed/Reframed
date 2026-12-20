@@ -291,9 +291,9 @@ function bound(page, storage, options = {}) {
   return page;
 }
 
-function adoptionPage(id) {
+function adoptionPage(id, baby = authoredBaby()) {
   const page = roomPage("Nursery");
-  const name = readBabySaveParts(authoredBaby()).name;
+  const name = readBabySaveParts(baby).name;
   Object.assign(page.nodes["babyz-storage"].dataset, {adoptionId: id, adoptionName: name, initialFatness: "25"});
   page.nodes["baby-energy"] = {dataset: {}};
   page.nodes["baby-care"] = {dataset: {}};
@@ -440,7 +440,8 @@ test("a code adoption keeps care, clothes, diaper and illness without a native s
   assert.equal(next.nodes["baby-energy"].dataset.sick, "1");
   assert.equal(next.nodes["held-audio"].dataset.diaperStatus, "1");
   assert.deepEqual(JSON.parse(next.nodes["baby-live"].dataset.clothes), clothes);
-  const other = bound(adoptionPage("0".repeat(64)), storage);
+  const second = authoredBaby({role: "other"});
+  const other = bound(adoptionPage(await sha256(second), second), storage);
   assert.equal(other.nodes["baby-care"].dataset.fullness, "50");
   assert.equal(other.nodes["baby-live"].dataset.clothes, undefined);
   assert.deepEqual(keptBabies(storage), {babies: [], unreadable: 0});
@@ -743,7 +744,9 @@ test("a favorite food overrides the prepared choice without editing a save with 
   assert.equal(storage.getItem(key), "116");
   assert.equal(babyzRoomStateKey(key), true);
   assert.equal(open().nodes["babyz-storage"].dataset.favoriteFood, "116");
-  assert.equal(bound(adoptionPage("0".repeat(64)), storage).nodes["babyz-storage"].dataset.favoriteFood, undefined);
+  const second = authoredBaby({role: "other"});
+  const other = bound(adoptionPage(await sha256(second), second), storage);
+  assert.equal(other.nodes["babyz-storage"].dataset.favoriteFood, undefined);
   open().favorite(-1);
   bound(roomPage("Nursery"), storage).favorite(108);
   assert.equal(open().nodes["babyz-storage"].dataset.favoriteFood, "-1");

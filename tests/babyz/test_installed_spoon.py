@@ -333,6 +333,7 @@ process.stdout.write(JSON.stringify({
   empty: spoonFrame(model, rest, null, false),
   bitten: spoonFrame(model, rest, null, true),
   "full-banana-food-jar": spoonFrame(model, rest, "banana-food-jar", false),
+  "full-treat": spoonFrame(model, rest, "cookie", false),
   turned: spoonFrame(model, {yaw: 30, rotationYZ: 6}, null, false).data,
   near: spoonFrame(model, {yaw: 30, rotationYZ: 6, distance: 16}, null, false).data
 }));
@@ -342,7 +343,7 @@ process.stdout.write(JSON.stringify({
                               capture_output=True, text=True, check=True, timeout=30)
         live = json.loads(done.stdout)
         poses = spoon.findall("./g[@data-spoon-pose]")
-        self.assertEqual([node.get("data-spoon-pose") for node in poses], ["empty", "bitten", "full-banana-food-jar"])
+        self.assertEqual([node.get("data-spoon-pose") for node in poses], ["empty", "bitten", "full-banana-food-jar", "full-treat"])
         for node in poses:
             with self.subTest(pose=node.get("data-spoon-pose")):
                 prepared = prepared_picture(ET.tostring(node, encoding="unicode"))

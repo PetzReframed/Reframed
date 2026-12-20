@@ -310,7 +310,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         f'<img style="inset:0;width:100%;height:100%" src="{toy_image}" alt="">', tray,
         entry_center_overlay(room, width, height, 0, 1, room_pose=True, play_nursery=True, room_name="Kitchen"),
         bottle, fridge["foods"], models["foods"], toy_layer, spoon if closet else "",
-        portion_views(game_dir, colors, width, height, foods) if feeding else ""])
+        portion_views(game_dir, colors, width, height, foods) if feeding and (foods or closet) else ""])
     held_sounds = held_audio(game_dir, room, language, load_type, sound_list="SOUNDS_AREA_KITCHEN",
                              script_sounds=script_sounds(pose_view))
     # How this page prepared the room. The house page, whose rooms are the game's, leaves it out.
