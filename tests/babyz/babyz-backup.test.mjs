@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {BABYZ_BACKUP_FORMAT, BABYZ_BACKUP_LIMITS, exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
-import {babyzBabyKey, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {HOUSE_BABY_KEY, babyzBabyKey, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {restoreOddballzBackup} from "../../web/oddballz/backup.js";
 import {oddballzSettingsBackupStore, resetOddballzStorage} from "../../web/oddballz/storage.js";
 import {resetBrowserGame} from "../../web/petz/browser-game-reset.js";
@@ -147,6 +147,22 @@ test("a section the backup lacks leaves this browser's as it is, from a version 
   // The rooms' states are replaced as one set; the baby stays.
   assert.deepEqual(await restoreBabyzBackup({file: roomsOnly, storage: target}), {babies: 0, settings: 2, photos: 0});
   assert.deepEqual(babyzEntries(target), babyzEntries(storage));
+});
+
+test("a selection cannot make a prepared code adoption playable on the stock page", async () => {
+  const id = await sha256(authoredBaby()), name = BABY_NAMES.kept;
+  const care = {energy: 45, fullness: 68, fatness: 30, sickness: 0, illness: 0,
+    medicine: 0, chickenPox: 0, savedTime: 123, lastMealTime: 100};
+  const records = [["babyz:adoption:" + id, JSON.stringify({version: 1, name, room: "Kitchen", care})]];
+  const storage = memoryStorage(records);
+  for (const entries of [[[HOUSE_BABY_KEY, id]], [...records, [HOUSE_BABY_KEY, id]]]) {
+    await assert.rejects(exportBabyzBackup({storage: memoryStorage(entries)}), /selected house baby/);
+    const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
+    const file = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
+      settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {[SETTINGS]: bytes});
+    await assert.rejects(restoreBabyzBackup({file, storage}), /selected house baby/);
+    assert.deepEqual(babyzEntries(storage), records);
+  }
 });
 
 test("a malformed code adoption in a correctly listed archive cannot replace room state", async () => {

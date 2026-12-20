@@ -24,7 +24,7 @@ import {backupArchiveFilename, createBackupArchiveWriter} from "../shared/browse
 import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExactKeys as exactKeys, backupSettingsBytes,
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {ADOPTION_PREFIX, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
+import {ADOPTION_PREFIX, HOUSE_BABY_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
   babyzEntries, babyzRoomStateKey, babyzStorageKey, keptBabies, readAdoption} from "./storage.mjs";
 
 export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
@@ -61,15 +61,30 @@ async function keptPhotos(photos) {
   }
 }
 
+// Only a house baby can be selected in the public house. A prepared code adoption needs
+// its own page. Check the pointer against this ZIP, never against the receiving browser.
+function checkAdoptions(settings) {
+  const ids = [];
+  const selected = settings.find(([key]) => key === HOUSE_BABY_KEY)?.[1];
+  let included = false;
+  for (const [key, value] of settings) {
+    if (!key.startsWith(ADOPTION_PREFIX)) continue;
+    const record = readAdoption(key, value);
+    const id = key.slice(ADOPTION_PREFIX.length);
+    ids.push(id);
+    if (record.house && selected === id) included = true;
+  }
+  if (selected !== undefined && !included) throw new Error("The selected house baby is missing from the backup.");
+  return ids;
+}
+
 // Back Up. photos: as above. Answers {file, babies, settings, photos, leftOut}: the ZIP and the number of babies,
 // room-state names and photos it holds; leftOut counts the babyz:baby: names that cannot be read, which stay in this
 // browser as they are.
 export async function exportBabyzBackup({storage, photos = null}) {
   const {babies, unreadable} = keptBabies(storage);
   const settings = createBackupSettingsStore(storage, babyzRoomStateKey).loadEntries();
-  for (const [key, value] of settings) {
-    if (key.startsWith(ADOPTION_PREFIX)) readAdoption(key, value);
-  }
+  checkAdoptions(settings);
   if (babies.some(baby => baby.save.length > BABYZ_BACKUP_LIMITS.babyBytes)) {
     throw new Error("Back Up stopped because a saved baby exceeds the 1 MiB limit for Restore.");
   }
@@ -178,12 +193,7 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
     ids.get(BABYZ_BACKUP_SETTINGS_MEMBER), {format: BABYZ_BACKUP_SETTINGS_FORMAT, accepts: babyzRoomStateKey}) : null;
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
   // Code adoptions are small care records in settings, separate from the native saves.
-  const adoptions = [];
-  for (const [key, value] of settings ?? []) {
-    if (!key.startsWith(ADOPTION_PREFIX)) continue;
-    readAdoption(key, value);
-    adoptions.push(key.slice(ADOPTION_PREFIX.length));
-  }
+  const adoptions = checkAdoptions(settings ?? []);
   // The last synchronous step of the photo transaction writes the baby's and rooms' records. A localStorage
   // exception aborts the transaction. If IndexedDB then fails to commit, put the previous records back.
   const store = createBackupSettingsStore(storage, key => babyzStorageKey(key) &&

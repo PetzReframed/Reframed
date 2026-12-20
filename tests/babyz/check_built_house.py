@@ -19,7 +19,7 @@ def visit(page, room):
 def name_baby(page, role):
     name = baby_name(role)
     page.locator("#babyz-stock-name").fill(name)
-    page.locator("#babyz-stock-form button").click()
+    page.locator("#babyz-stock-form button[type=submit]").click()
     expect(page.locator("#babyz-storage-status")).to_contain_text(name)
     return name
 
@@ -113,6 +113,13 @@ def back_up(page):
     return {"name": archive.suggested_filename, "mimeType": "application/zip", "buffer": archive.path().read_bytes()}
 
 
+def restore(page, archive):
+    with page.expect_file_chooser() as chooser:
+        page.locator("#babyz-restore").click()
+    with page.expect_navigation(timeout=60000):
+        chooser.value.set_files(archive)
+
+
 def check_progress(page):
     panel = page.locator("#babyz-storage")
     identity = panel.get_attribute("data-adoption-id")
@@ -120,51 +127,86 @@ def check_progress(page):
 
     choices = page.locator("#babyz-stock-appearance")
     options = choices.locator("option").evaluate_all("list => list.map(option => option.value)")
-    forms = page.locator("#baby-live").evaluate("data => Object.keys(JSON.parse(data.textContent).appearances.forms)")
-    assert len(forms) == 16 and sorted(options) == ["", *sorted(forms)]
+    lids = page.locator("#baby-live").evaluate("""data => {
+      const forms = JSON.parse(data.textContent).appearances.forms;
+      return Object.fromEntries(Object.entries(forms).map(([code, entry]) => [code, entry.lids]));
+    }""")
+    assert len(lids) == 16 and sorted(options) == ["", *sorted(lids)]
     selected = options[-1]
 
-    def check_kept(room, name, stamp):
+    def check_kept(room, name, stamp, appearance, baby_id=identity):
         expect(page.locator("#house-room")).to_have_text(room)
-        expect(panel).to_have_attribute("data-adoption-id", identity)
+        expect(panel).to_have_attribute("data-adoption-id", baby_id)
         expect(page.locator("#babyz-stock-name")).to_have_value(name)
-        expect(choices).to_have_value(selected if room == "Kitchen" else "")
+        expect(choices).to_have_value(appearance)
         expect(page.locator("#baby-care")).to_have_attribute("data-last-meal-time", stamp)
+        if appearance:
+            expect(page.locator("#baby-live")).to_have_attribute("data-appearance", appearance)
+            for color in ("upper", "skin"):
+                expect(page.locator("#baby-eyes")).to_have_attribute(f"data-{color}", lids[appearance][color])
 
     first_name = name_baby(page, "house")
     visit(page, "Nursery")
     first_stamp = page.locator("#baby-care").get_attribute("data-last-meal-time")
     initial = back_up(page)
     choices.select_option(selected)
+    new_name = baby_name("renamed")
+    page.locator("#babyz-stock-name").fill(new_name)
     with page.expect_navigation(timeout=60000):
-        new_name = baby_name("renamed")
-        page.locator("#babyz-stock-name").fill(new_name)
-        page.locator("#babyz-stock-form button").click()
-    expect(page.locator("#baby-live")).to_have_attribute("data-appearance", selected)
-    assert page.evaluate("""code => {
-      const chosen = JSON.parse(document.getElementById("baby-live").textContent).appearances.forms[code];
-      const eyes = document.getElementById("baby-eyes").dataset;
-      return eyes.upper === chosen.lids.upper && eyes.skin === chosen.lids.skin;
-    }""", selected)
+        page.locator("#babyz-stock-form button[type=submit]").click()
+    check_kept("Nursery", new_name, first_stamp, selected)
     visit(page, "Kitchen")
     stamp = feed(page)
     assert stamp != first_stamp
     page.reload(timeout=60000)
-    check_kept("Kitchen", new_name, stamp)
+    check_kept("Kitchen", new_name, stamp, selected)
     fed = back_up(page)
     visit(page, "Family Room")
     page.evaluate("""value => {
       localStorage.setItem("petz-check", value);
       localStorage.setItem("oddballz.check", value);
     }""", new_name)
-    for archive, room, name, meal in ((initial, "Nursery", first_name, first_stamp), (fed, "Kitchen", new_name, stamp)):
-        with page.expect_file_chooser() as chooser:
-            page.locator("#babyz-restore").click()
-        with page.expect_navigation(timeout=60000):
-            chooser.value.set_files(archive)
-        check_kept(room, name, meal)
+    for archive, room, name, meal, appearance in (
+        (initial, "Nursery", first_name, first_stamp, ""),
+        (fed, "Kitchen", new_name, stamp, selected),
+    ):
+        restore(page, archive)
+        check_kept(room, name, meal, appearance)
         assert page.evaluate("[localStorage.getItem('petz-check'), localStorage.getItem('oddballz.check')]") == [
             new_name, new_name]
+
+    other_name = baby_name("second")
+    other_look = options[1]
+    page.locator("#babyz-stock-name").fill(other_name)
+    choices.select_option(other_look)
+    with page.expect_navigation(timeout=60000):
+        page.locator("#babyz-stock-add").click()
+    other_id = panel.get_attribute("data-adoption-id")
+    assert other_id and other_id != identity
+    if page.locator("#house-room").inner_text() != "Nursery":
+        visit(page, "Nursery")
+    check_kept("Nursery", other_name, first_stamp, other_look, other_id)
+    roster = page.locator("#babyz-stock-list")
+    expect(roster.locator("option")).to_have_count(2)
+    expect(roster).to_have_value(other_id)
+    both = back_up(page)
+
+    def switch_to_first():
+        roster.select_option(value=identity)
+        expect(roster.locator("option:checked")).to_contain_text(new_name)
+        with page.expect_navigation(timeout=60000):
+            page.locator("#babyz-stock-switch").click()
+        check_kept("Kitchen", new_name, stamp, selected)
+
+    # Change both names and the active baby so keeping existing browser records cannot pass as a restore.
+    name_baby(page, "second renamed")
+    switch_to_first()
+    name_baby(page, "first renamed")
+    restore(page, both)
+    expect(roster).to_have_value(other_id)
+    expect(roster.locator("option:checked")).to_contain_text(other_name)
+    check_kept("Nursery", other_name, first_stamp, other_look, other_id)
+    switch_to_first()
 
 
 def check_records(page):
@@ -219,6 +261,22 @@ def check_records(page):
       return window.recordStart === 47 && a.currentSrc === new URL(url, document.baseURI).href &&
              !a.paused && !a.muted && a.volume > 0;
     }""", url), f"The player did not start the selected record {url} with sound"
+
+    visit(page, "Playroom")
+    assert page.evaluate("window.recordMusic.paused"), "A record kept playing after leaving the Family Room"
+    visit(page, "Family Room")
+    assert page.evaluate("window.recordMusic.paused"), "A record restarted on its own"
+    expect(slots).to_have_count(14)
+    slot, player = cabinet.evaluate("""svg => {
+      svg.scrollIntoView({block: "center"});
+      const data = JSON.parse(document.getElementById("family-room-record-data").textContent);
+      return [data.slots[0], data.player].map(([l,t,r,b]) => {
+        const point = new DOMPoint((l+r)/2, (t+b)/2).matrixTransform(svg.getScreenCTM());
+        return [point.x, point.y];
+      });
+    }""")
+    page.mouse.click(*player, button="right")
+    page.wait_for_function("() => !window.recordMusic.paused && window.recordMusic.currentTime > 0.1", timeout=8000)
 
     # Lift the spinning record and put it back into the cabinet.
     record = cabinet.locator('[data-record]:not([display="none"])')

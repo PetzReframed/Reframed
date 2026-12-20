@@ -6,8 +6,8 @@ import test from "node:test";
 import {arrivalPlacement, arrivalUpdates, bindBabyPicking, bindEntryPlayback, rand2} from "../../web/babyz/entry-playback.mjs";
 import {bindHouseTravel, buttonAt, inside} from "../../web/babyz/house-travel.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
-import {BABYZ_AREA_KEY, encodeBabySave, readKeptBaby} from "../../web/babyz/storage.mjs";
-import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+import {ADOPTION_PREFIX, BABYZ_AREA_KEY, HOUSE_BABY_KEY, encodeBabySave, readKeptBaby} from "../../web/babyz/storage.mjs";
+import {authoredBaby, BABY_NAMES, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 // The house of a 1024 by 768 room: the Nav button at (34, 697)-(69, 732) on the bar at the lower left, and the
 // buttons of the house at (47, 521)-(207, 681) in the order the house tests them.
@@ -37,7 +37,7 @@ function element({dataset = {}, hidden = false} = {}) {
 // shows it where the page keeps photos.
 const CAMERA = "10,729,45,764";
 
-function housePage(entries = [], {camera = false, movable = false} = {}) {
+function housePage(entries = [], {camera = false, movable = false, first} = {}) {
   const storage = memoryStorage(entries);
   const rooms = new Map(BUTTONS.map(([room]) => {
     const scene = element(), baby = element({dataset: {houseBaby: ""}}), section = element({dataset: {room}});
@@ -99,6 +99,10 @@ function housePage(entries = [], {camera = false, movable = false} = {}) {
     ids["house-bar-corners"] = {textContent: JSON.stringify(corners)};
   }
   const events = [];
+  if (first) {
+    ids["babyz-stock-form"] = element();
+    storageLine.dataset.adoptionId = first;
+  }
   const doc = element();
   doc.getElementById = id => ids[id] ?? null;
   doc.querySelectorAll = selector => {
@@ -271,6 +275,19 @@ test("without a kept room the player starts in the Playroom, and a kept room is 
   assert.equal(kitchen.rooms.get("Playroom").baby.getAttribute("id"), null);
   // A name that is no room of the house leaves the start in the Playroom.
   assert.deepEqual(housePage([[BABYZ_AREA_KEY, "Garage"]]).shown(), ["Playroom"]);
+});
+
+test("the selected house baby's saved room takes priority over the last room visited", async () => {
+  const first = await sha256(authoredBaby()), other = await sha256(authoredBaby({role: "other"}));
+  const care = {energy: 45, fullness: 68, fatness: 30, sickness: 0, illness: 0,
+    medicine: 0, chickenPox: 0, savedTime: 123, lastMealTime: 100};
+  const entries = [[BABYZ_AREA_KEY, "Back Yard"],
+    [ADOPTION_PREFIX + first, JSON.stringify({version: 1, name: BABY_NAMES.kept, room: "Kitchen", care})],
+    [ADOPTION_PREFIX + other, JSON.stringify({version: 1, name: BABY_NAMES.other, room: "Nursery", care, house: true})]];
+  assert.deepEqual(housePage(entries, {first}).shown(), ["Kitchen"]);
+  entries.push([HOUSE_BABY_KEY, other]);
+  assert.deepEqual(housePage(entries, {first}).shown(), ["Nursery"]);
+  assert.deepEqual(housePage(entries).shown(), ["Back Yard"]);
 });
 
 test("the bar's Nav button lights under the pointer, and a press on it plays the bar's sound and opens the house", () => {

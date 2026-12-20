@@ -76,6 +76,9 @@ export function decodeBabySave(text) {
 }
 
 export const ADOPTION_PREFIX = BABYZ_STORAGE_PREFIX + "adoption:";
+// The original house baby keeps its fixed ID. Only additional house babies carry the house
+// flag. A code adoption belongs to a separately prepared page with its own model and scripts.
+export const HOUSE_BABY_KEY = BABYZ_STORAGE_PREFIX + "house-baby";
 
 export function readAdoption(key, value) {
   let record;
@@ -87,7 +90,7 @@ export function readAdoption(key, value) {
   // Stock house records without an appearance use the original CU model. The other choices are
   // the sixteen adoption forms in baby.dat, one of two variants per outfit and base appearance.
   const selected = record?.appearance !== undefined;
-  const fields = selected ? "appearance,care,name,room,version" : "care,name,room,version";
+  const fields = (selected ? "appearance," : "") + "care," + (record?.house === true ? "house," : "") + "name,room,version";
   if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(key.slice(ADOPTION_PREFIX.length)) ||
       record?.version !== 1 || Object.keys(record).sort().join() !== fields ||
       (selected && (typeof record.appearance !== "string" || !/^(?:A|B|BR|W)[BG]X?$/.test(record.appearance))) ||
@@ -97,6 +100,40 @@ export function readAdoption(key, value) {
   }
   adoptionFields(record.care);
   return record;
+}
+
+// Read the active baby before the travel bar chooses the starting room. Missing or
+// unreadable selections cannot give an unrelated prepared baby the house's care changes.
+export function houseBaby(storage, first) {
+  if (!storage) return null;
+  try {
+    const id = storage.getItem(HOUSE_BABY_KEY) ?? first, key = ADOPTION_PREFIX + id;
+    const value = storage.getItem(key);
+    if (value !== null) {
+      const record = readAdoption(key, value);
+      if (id === first || record.house) return {id, ...record};
+    }
+  } catch {
+    // The storage panel handles inaccessible or damaged records.
+  }
+  return null;
+}
+
+export function houseBabies(storage, first) {
+  const babies = new Map();
+  if (!storage) return babies;
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (!key?.startsWith(ADOPTION_PREFIX)) continue;
+    const id = key.slice(ADOPTION_PREFIX.length);
+    try {
+      const record = readAdoption(key, storage.getItem(key));
+      if (id === first || record.house) babies.set(id, record.name);
+    } catch {
+      // Leave damaged records in storage, but never offer them for play.
+    }
+  }
+  return babies;
 }
 
 // A kept baby's value; the save must be one the game reads.

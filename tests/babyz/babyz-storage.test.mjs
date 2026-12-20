@@ -6,7 +6,7 @@ import test from "node:test";
 import {checkBabyCopy, editCareFields, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
 import {babySaveHeaderSum, readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
-import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
+import {HOUSE_BABY_KEY, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
   babyzDevelopmentKey, babyzIllnessKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
   from "../../web/babyz/storage.mjs";
 import {CARE_OFFSETS, SPOT_LISTS, authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
@@ -306,6 +306,21 @@ function stockHouse(id) {
   const page = adoptionPage(id);
   const input = page.nodes["babyz-stock-name"] = {};
   page.appearance = page.nodes["babyz-stock-appearance"] = {};
+  page.doc.createElement = () => ({});
+  page.list = page.nodes["babyz-stock-list"] = {
+    options: [], replaceChildren() { this.options.length = 0; }, append(option) { this.options.push(option); },
+  };
+  for (const action of ["add", "switch"]) {
+    page.nodes["babyz-stock-" + action] = {addEventListener(type, fn) { this[type] = fn; }};
+  }
+  page.add = name => {
+    input.value = name;
+    page.nodes["babyz-stock-add"].click();
+  };
+  page.switch = id => {
+    page.list.value = id;
+    page.nodes["babyz-stock-switch"].click();
+  };
   const form = page.nodes["babyz-stock-form"] = {
     addEventListener(type, listener) { this[type] = listener; },
     querySelector() { return this.button; }, button: {},
@@ -316,6 +331,92 @@ function stockHouse(id) {
   };
   return page;
 }
+
+test("house babies keep separate rooms, appearances and care through a switch and a ZIP", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const storage = memoryStorage(), first = await sha256(authoredBaby());
+  const otherName = readBabySaveParts(authoredBaby({role: "other"})).name;
+  const code = await sha256(authoredBaby({role: "source"}));
+  bound(adoptionPage(code), storage);
+  let reloads = 0;
+  const open = target => bound(stockHouse(first), target, {reload() { reloads++; }});
+  const page = open(storage);
+  const original = page.nodes["babyz-stock-name"].value;
+  assert.deepEqual(page.list.options.map(item => item.value), [first]);
+  page.travel("Kitchen");
+  page.feed({fullness: 87, lastMealTime: 111});
+  page.favorite(108);
+  page.appearance.value = "ABX";
+  page.add(original.toUpperCase());
+  assert.match(page.status(), /another name/i);
+  assert.equal(reloads, 0);
+  page.add(otherName);
+  assert.equal(reloads, 1);
+  const second = storage.getItem(HOUSE_BABY_KEY);
+  assert.match(second, /^[a-f0-9]{64}$/);
+  assert.notEqual(second, first);
+  const next = open(storage);
+  assert.equal(next.list.value, second);
+  assert.equal(next.nodes["babyz-stock-name"].value, otherName);
+  assert.equal(next.appearance.value, "ABX");
+  assert.equal(next.nodes["baby-care"].dataset.lastMealTime, "0");
+  assert.notEqual(next.nodes["babyz-storage"].dataset.favoriteFood, "108");
+  next.travel("Nursery");
+  next.feed({fullness: 56, lastMealTime: 222});
+  next.rename(original);
+  assert.match(next.status(), /another name/i);
+  const {file} = await exportBabyzBackup({storage});
+  const restored = memoryStorage();
+  await restoreBabyzBackup({storage: restored, file});
+  for (const source of [storage, restored]) {
+    const other = open(source);
+    assert.equal(other.list.options.length, 2);
+    assert.equal(other.list.value, second);
+    assert.equal(other.nodes["babyz-storage"].dataset.room, "Nursery");
+    assert.equal(other.nodes["baby-care"].dataset.fullness, "56");
+    other.switch(code);
+    assert.equal(source.getItem(HOUSE_BABY_KEY), second);
+    other.switch(first);
+    const previous = open(source);
+    assert.equal(previous.list.value, first);
+    assert.equal(previous.nodes["babyz-stock-name"].value, original);
+    assert.equal(previous.appearance.value, "");
+    assert.equal(previous.nodes["babyz-storage"].dataset.room, "Kitchen");
+    assert.equal(previous.nodes["baby-care"].dataset.lastMealTime, "111");
+    assert.equal(previous.nodes["babyz-storage"].dataset.favoriteFood, "108");
+    previous.switch(second);
+    assert.equal(open(source).nodes["baby-care"].dataset.lastMealTime, "222");
+  }
+});
+
+test("a refused switch leaves the current baby playable and the latest meal available for retry", async () => {
+  const storage = memoryStorage(), first = await sha256(authoredBaby());
+  const name = readBabySaveParts(authoredBaby({role: "other"})).name;
+  let reloads = 0;
+  const open = () => bound(stockHouse(first), storage, {reload() { reloads++; }});
+  const page = open(), write = storage.setItem;
+  storage.setItem = (key, value) => {
+    if (key === HOUSE_BABY_KEY) throw new Error("Storage is full.");
+    write(key, value);
+  };
+  page.add(name);
+  assert.match(page.status(), /full/);
+  assert.equal(reloads, 0);
+  assert.equal(open().list.options.length, 1);
+  storage.setItem = write;
+  page.add(name);
+  const other = open();
+  storage.setItem = () => { throw new Error("Storage is full."); };
+  other.feed({lastMealTime: 333});
+  other.switch(first);
+  assert.equal(reloads, 1);
+  assert.match(other.status(), /full/);
+  storage.setItem = write;
+  other.switch(first);
+  assert.equal(reloads, 2);
+  assert.equal(open().list.value, first);
+  assert.equal(JSON.parse(storage.getItem("babyz:adoption:" + other.nodes["babyz-storage"].dataset.adoptionId)).care.lastMealTime, 333);
+});
 
 test("naming the house baby keeps its meal and wardrobe through a reload and backup", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");

@@ -56,7 +56,7 @@ The constructor keeps each button's place and the name of the room it goes to (V
 
 The toys lying in the room stay where they were left, in the room's host list. Nothing in the hand travels, because the bar and the house act only for a free hand.
 
-Leaving a room stops its recordings. `DownloadArea::RealExitArea` passes the room's sound player at +0x7c4 to the stop routine before handing off to `Area::RealExitArea` (VA 0x689bb1, 0x4f32d3, 0x687e4a). The house page tracks clips from the room's own sound banks until they end, pause or fail to play. Sounds from the bar, toys, music and the baby's voice have separate players.
+Leaving a room stops its recordings. `DownloadArea::RealExitArea` passes the room's sound player at +0x7c4 to the stop routine before handing off to `Area::RealExitArea` (VA 0x689bb1, 0x4f32d3, 0x687e4a). The house page tracks clips from the room's own sound banks until they end, pause or fail to play. Sounds from the bar, toys, music and the baby's voice have separate players. The [record player](songs.md) stops its song on room exit through its own sound hook.
 
 `BabySprite::ResetCharacter` (VA `0x58e338`) empties the baby's action stack (`ResetStack(2, 5)`) and its layered actions, lets go of the sprites attached to it (`DetachSprites`), looks forward, takes away its permission to stay behind and takes it off the crib list. A baby with that permission is left in the room. `BabyStateInCrib::Execute` gives it to a baby in its crib (VA `0x5c8056–0x5c8065`), so a baby in the Nursery's crib stays in the Nursery. While the player is elsewhere the cursor changes the baby's status in its crib list, as described under [the crib and travel](sleep.md#the-crib-and-travel).
 

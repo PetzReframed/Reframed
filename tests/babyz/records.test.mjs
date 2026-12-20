@@ -64,7 +64,7 @@ const withLabel = () => [new FakeNode("title"), new FakeNode("use")];
 // An authored Family Room: three songs, a cabinet (200, 0)-(380, 100) of two columns and two rows of slots, a player
 // (40, 150)-(120, 210) and a floor at y 250. A record's frames lie around its hold magic (300, 300): grabbed (0),
 // dropped (1, 2), resting (3), and on the player resting (4) and Play (5, 6), with the offset that puts each there.
-function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11} = {}) {
+function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11, house = false} = {}) {
   const files = ["One.mid", "Two.mid", "Three.mid"];
   const songs = files.map(file => ({file, banner: `Song: "${file.slice(0, -4)}"`}));
   const data = {
@@ -94,7 +94,10 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [floors, svg, carried]});
   const source = Object.assign(new FakeNode("script", {id: "family-room-record-data"}),
                                {textContent: JSON.stringify(data)});
-  const doc = new FakeNode("document", {children: [scene, source]});
+  const observers = [];
+  const section = new FakeNode("section", {children: [scene]});
+  section.matches = selector => selector === "section.house-room" || (selector === "[hidden]" && section.hidden);
+  const doc = new FakeNode("document", {children: [house ? section : scene, source]});
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
   const pending = new Set(), audios = [], saves = [], events = [], pushes = [], sprites = [];
   class Audio {
@@ -105,6 +108,14 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   const memory = new Map(stored === null ? [] : [[COLORS_KEY, JSON.stringify(stored)]]);
   const clock = {
     Audio, Math: {random: () => random},
+    MutationObserver: class {
+      constructor(callback) { this.callback = callback; }
+      observe(target, options) {
+        assert.equal(target, section);
+        assert.deepEqual(options, {attributes: true, attributeFilter: ["hidden"]});
+        observers.push(this.callback);
+      }
+    },
     localStorage: storage ?? {getItem: key => memory.get(key) ?? null,
                               setItem(key, value) { saves.push(value); memory.set(key, value); }},
     setTimeout(callback, delay) {
@@ -149,6 +160,10 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
       for (let step = 0; step < count; step++) {
         for (const timer of [...pending]) if (pending.delete(timer)) timer.callback();
       }
+    },
+    hide(hidden) {
+      section.hidden = hidden;
+      for (const callback of observers) callback();
     },
     pending: () => pending.size,
     href: node => node.querySelector("use").getAttribute("href"),
@@ -278,6 +293,41 @@ test("a record released gently on the player plays its song, and a press on the 
   room.rightPress([100, 200]);
   assert.equal(room.audios.length, 2);
   assert.deepEqual([room.contextMenu([100, 200]).prevented, room.contextMenu([130, 200]).prevented], [true, false]);
+});
+
+test("leaving the Family Room stops the song and returning resumes only the record's spin", () => {
+  const room = familyRoom({house: true}), record = room.records[0];
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  const [player] = room.sprites;
+  room.update();
+  assert.equal(room.href(record), "#record-0-5");
+  assert.equal(player.playing(), true);
+
+  // The room changes without a baby leaving event when the baby is in its crib.
+  room.hide(true);
+  assert.equal(room.audios[0].paused, true);
+  assert.deepEqual([player.playing(), player.style()], [false, 0]);
+  assert.equal(room.href(room.needle), "#record-needle-10");
+  room.update(98);
+  assert.equal(room.pending(), 0);
+  assert.equal(room.href(record), "#record-0-5");
+  assert.deepEqual(room.events, ["pickup", "scratch"]);
+
+  room.hide(false);
+  assert.equal(room.shown(room.slots[0]), false);
+  room.update();
+  assert.equal(room.href(record), "#record-0-6");
+  room.update(98);
+  assert.equal(room.href(room.needle), "#record-needle-10");
+  assert.equal(room.audios.length, 1);
+  assert.deepEqual(room.pushes, [[17, [80, 180]]]);
+  room.rightPress([100, 200]);
+  assert.deepEqual(room.audios.map(audio => audio.paused), [true, false]);
+  assert.equal(room.href(room.needle), "#record-needle-11");
+  room.update(98);
+  assert.deepEqual(room.pushes, [[17, [80, 180]], [17, [80, 180]], [13, [80, 180]]]);
 });
 
 test("the player sends event 17 as a song starts and event 13 every 98th update while it plays", () => {

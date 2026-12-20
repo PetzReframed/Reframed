@@ -1,6 +1,6 @@
 # Babyz Nursery
 
-You can [build and play the seven-room house](assets.md) from a fresh checkout. Choose an appearance, enter a name and press **Save**. The house [keeps its care and clothes](storage.md#the-stock-house-baby) automatically. The individual room tools can also use a local Babyz installation. The browser can animate and pick up one baby, keep the baby and the rooms' settings, back them up and restore them, download the baby with its current care values and export a renamed save. A prepared room can also be served at `/babyz/` through an opt-in production mount. The [game chooser](../interface/page-and-windows.md#the-game-chooser) shows Babyz Reframed as a greyed Coming soon card, with no link or downloads, until the game is ready for public testing.
+You can [build and play the seven-room house](assets.md) from a fresh checkout. Choose an appearance, enter a name and press **Save**. Use **Adopt Another** to add a baby and **Switch Baby** to play with one you already have. The house [keeps its care and clothes](storage.md#the-stock-house-baby) automatically. The individual room tools can also use a local Babyz installation. The browser can animate and pick up one baby, keep the baby and the rooms' settings, back them up and restore them, download the baby with its current care values and export a renamed save. A prepared room can also be served at `/babyz/` through an opt-in production mount. The [game chooser](../interface/page-and-windows.md#the-game-chooser) shows Babyz Reframed as a greyed Coming soon card, with no link or downloads, until the game is ready for public testing.
 
 - [Nursery resources, furnishings and toys](nursery.md) covers the inventory, filmstrips, placement records, sound, prop behavior, and how balls, lines, paint and textures are drawn.
 - [Baby poses, actions and saves](poses-and-saves.md) covers pickup, landing, appearance, identity and native save fields.
@@ -27,9 +27,9 @@ The [Reframed project board](https://github.com/orgs/PetzReframed/projects/1) tr
 
 | Area | What works in the house | What remains |
 | --- | --- | --- |
-| [Care and saves](https://github.com/PetzReframed/Reframed/issues/34) | One named house baby, the default look and 16 adoption appearances, care across visits, ZIP backup and restore | Selecting an appearance keeps the same baby. It does not create a retail save or replace code-based adoption. |
+| [Care and saves](https://github.com/PetzReframed/Reframed/issues/34) | Multiple saved house babies with separate care, room and appearance, switching and ZIP restore | One baby plays at a time. Browser adoptions do not produce retail saves. |
 | [Feeding](https://github.com/PetzReframed/Reframed/issues/35) | Bottle and Spoon feeding, treats, tray reaches, learned food words, spitting and recovering food | [Meal rewards and the return to play](feeding.md#what-the-browser-feeding-loop-needs-next) |
-| [Rooms](https://github.com/PetzReframed/Reframed/issues/38) | Travel between seven rooms and play [fifteen records](songs.md#reframed-arrangements) in the Family Room | Compare playback and the return to play after leaving the room. |
+| [Rooms](https://github.com/PetzReframed/Reframed/issues/38) | Travel between seven rooms and play [fifteen records](songs.md#reframed-arrangements) in the Family Room | Check music reactions and replay across room changes in the hosted house. |
 
 ## Prepare and serve a room
 

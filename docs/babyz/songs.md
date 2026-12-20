@@ -131,7 +131,7 @@ Add `--songs <folder>`, the folder the songs were rendered into, to the room too
 - **Taking it off.** A press on the record on the player takes it into the hand, stops the song and rests the needle.
 - **Putting it back or down.** Released gently over the cabinet, the record goes back and its slot shows it again. Released anywhere else it shows `DroppedS` and then `RestingS` and falls from where the hand let it go, with the hand's move since the previous update, by the default physics that the [movable toy module](../../web/babyz/intercom.mjs) runs for it (`bindToyMotion`). A gentle release plays a plastic drop, and so does each contact with the floor. The hand can catch a falling record. A cancelled drag puts the record back where the hand took it: into the cabinet, onto the floor or into the air, where its fall goes on, or onto the player, which plays the song from its start.
 - **Banners and drawing.** A record on the floor has its banner as its tooltip, and a record in the hand or on the player has none. The records draw above the room's image, which holds the props and the Record Player, the needle above the record on the player, and the baby above them all. The loose records draw in the order of the songs, where the original sorts sprites by the bottoms of their rectangles ([the prepared rooms' toys](rooms.md#toys)).
-- **Pages.** A page opened from disk holds every song as a data URL, so it grows by the size of the rendered songs. A hosted page stores each song as a `.flac` file named by its SHA-256, which the browser fetches when the song first plays, and the production server serves it as `audio/flac`. It answers a request for one byte range of a song with that part, which Safari requires before an audio element plays. This was not tried in Safari. On the house page a song keeps playing when the player goes to another room, until it ends.
+- **Pages.** A page opened from disk holds every song as a data URL, so it grows by the size of the rendered songs. A hosted page stores each song as a `.flac` file named by its SHA-256, which the browser fetches when the song first plays, and the production server serves it as `audio/flac`. It answers a request for one byte range of a song with that part, which Safari requires before an audio element plays. This was not tried in Safari. Leaving the Family Room stops the music and rests the needle. The record stays on the player. Right-click the player on return to hear the song from the start. `Area::RealExitArea` calls the sprite sound hook at `0x687fd9`. The Record Player's hook at `0x63917e` calls `stop_playing`.
 
 What the page leaves out:
 
@@ -149,7 +149,7 @@ What the page leaves out:
 - The checks of the baby's reaction are listed with [reacting to music](autonomous-play.md#reacting-to-music).
 - [`render-songs.test.mjs`](../../tests/babyz/render-songs.test.mjs) checks the 16-bit samples, the order of the songs, the sentence without `BABYZ_SOUNDFONT` and the refusal of another instrument set. It generates a one-note song, renders it with the built-in instruments and checks the decoded FLAC against both PCM channels. Run it with `node --test tests/babyz/render-songs.test.mjs`.
 - [`test_hosted_nursery.py`](../../tests/babyz/test_hosted_nursery.py) checks that a hosted page stores a record's song as a `.flac` file named by its SHA-256, and the server test [`deploy/test_server.py`](../../deploy/test_server.py) that the production server serves it as `audio/flac`. Run them with `python -m unittest tests.babyz.test_hosted_nursery deploy.test_server`.
-- The [house browser check](../../tests/babyz/check_built_house.py) looks for fifteen distinct FLAC files, puts a record on the player, waits for the audio clock to advance and lifts it to check that playback stops. It does not compare the sound with the original game.
+- The [house browser check](../../tests/babyz/check_built_house.py) looks for fifteen distinct FLAC files, puts a record on the player, waits for the audio clock to advance, changes rooms, replays it and lifts it to check that playback stops. It does not compare the sound with the original game.
 
 ## Not established
 
@@ -160,10 +160,11 @@ What the page leaves out:
 - How the game decides that it has been bought.
 - Whether the host list that `toy_can_be_instantiated` walks holds a record in the hand or on the player. The prepared page leaves a slot empty while its record is anywhere out of the cabinet.
 - Whether the Family Room's mask prop, `Record_Closet_Mask.flm`, draws above the cabinet's records, and which sound, if any, a record makes when it goes on the player.
-- Whether the song stops when the player leaves the Family Room.
 - Which routine, if any, plays `Record.toy`'s own sound list and its `RECORD_DROP` recording.
 - How close a rendered song sounds to the original's DirectMusic playback.
 
 ## Bugs
+
+- [A record could keep playing outside the Family Room](bugs/port/record-on-exit.md)
 
 - [The record player accepted text as a needle frame](bugs/port/record-player-needle-frame.md)

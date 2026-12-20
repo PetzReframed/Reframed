@@ -156,7 +156,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
         download = '<button type="button" id="babyz-download-baby" disabled>Download .baby</button>'
     if stock_house:
-        # One slot across rebuilds, layout changes and renames. Private saves and codes have their own identities.
+        # Keep the first baby's identity across rebuilds, layout changes and renames.
         identity = sha256(b"Babyz Reframed stock house").hexdigest()
         development += f' data-adoption-id="{identity}" data-adoption-name="Baby"'
         # baby.dat gives the appearances in code order and uses a different outfit list for each sex.
@@ -165,10 +165,13 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
             choices = (name for name in APPEARANCES if name.endswith(suffixes))
             options.extend(f'<option value="{name}">{sex} {index} ({name})</option>'
                            for index, name in enumerate(choices, 1))
-        naming = f"""<form id="babyz-stock-form"><label>Name your baby
+        naming = f"""<form id="babyz-stock-form"><label>Baby <select id="babyz-stock-list" disabled></select></label>
+<button type="button" id="babyz-stock-switch" disabled>Switch Baby</button>
+<label>Name
 <input id="babyz-stock-name" maxlength="255" required disabled></label>
 <label>Appearance <select id="babyz-stock-appearance" disabled>{"".join(options)}</select></label>
-<button type="submit" disabled>Save</button></form>"""
+<button type="submit" disabled>Save</button>
+<button type="button" id="babyz-stock-add" disabled>Adopt Another</button></form>"""
     elif adoption is not None:
         # Include the child script and the resolved appearance in the key. No original
         # code, native save or adoption data apart from the display name goes into it as text.

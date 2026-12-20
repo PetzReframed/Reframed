@@ -15,7 +15,7 @@
 // Oberon::InitOberon starts in the room the game was left in, which KillOberon keeps under "Oberon's Area"
 // (VA 0x5f2136, 0x5f2885). The page keeps the room the player arrives in under babyz:area and starts there, or in
 // the room the preparer names as the original's first (data-first-room, tools/babyz/house_browser.py).
-import {BABYZ_AREA_KEY, BABYZ_BAR_KEY} from "./storage.mjs";
+import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, houseBaby} from "./storage.mjs";
 
 export function inside([left, top, right, bottom], [x, y]) {
   // The bar's and the house's tests take the left and top edges and leave out the right and bottom ones.
@@ -58,7 +58,8 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   }
   let kept = null;
   try {
-    kept = storage?.getItem(BABYZ_AREA_KEY) ?? null;
+    const active = doc.getElementById("babyz-stock-form") && houseBaby(storage, storageLine.dataset.adoptionId);
+    kept = active?.room ?? storage?.getItem(BABYZ_AREA_KEY) ?? null;
   } catch {
     kept = null;
   }
