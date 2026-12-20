@@ -65,6 +65,7 @@ import {createNativeAdoptionBallUpdate} from './native-adoption-ball-update.js';
 import {createNativeWorldUpdate} from './native-world-update.js';
 import { isNativeAdoptionSpriteTable, NATIVE_ADOPTION_SPRITE_TABLES } from './native-adoption-sprite-construction.js';
 import { NATIVE_DOOR_TABLES } from './native-adoption-door.js';
+import { registerNativeActionReader } from './native-stored-actions.js';
 import { createNativeBreedConstruction } from './native-breed-construction.js';
 import { createNativeResourceModuleRegistry, loadNativeStartupResources } from './native-texture-resources.js';
 import { createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE,
@@ -477,6 +478,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       externalLeases.delete(lease); return result;
     },
   };
+  registerNativeActionReader(hostServices.getPrimaryActionWords);
   Object.freeze(hostServices);
   function registerActor(actor, factory) {
     if (!nil(actor) && actor.execution) {
