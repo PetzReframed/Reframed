@@ -1,0 +1,6 @@
+{
+  "items": [
+    {"sprite": "Sprite_Cookie_Jar_X1", "name": "Cookie Jar", "id": 10016, "flags": "0x00008083"},
+    {"sprite": "Sprite_Cookie_X1", "name": "Cookie", "id": 10017, "flags": "0x00000001"}
+  ]
+}

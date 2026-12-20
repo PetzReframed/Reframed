@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Bunny Tail.clo",
+  "origin": "installation",
+  "size": 94544,
+  "sha256": "96afaef7c4bf4513b9792d5e7fddd61fb26ea4fb4ecf0b08bd35fde52d7808f6",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 4096,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 36864,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 40960,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 2720
+    },
+    "sha256": {
+      "pe/headers.bin": "797c189414a56266328b1b70eb457096f678404725f25e0180efb09f292958e4",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "57298625454ffd8ab3901a69d8e2d23e129ac998ba894b47b0fcf35044ff2419",
+      "pe/.data.bin": "983d996a1c3c07d0d91a618595782aca07aa3ef699e846512b8d4c89d7154eb9",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "25b7863ebde1ab2c9d9e8a60de8f2efa17d671d2678ee9ed948d5bd3308fd786"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_TAILBUNNY", "language": 1033, "codepage": 0, "rva": 33584, "size": 653, "sha256": "07a8162ac084627db157ed875f66620164b56f6eb0e0105f23eaeb51610c0bed", "kind": "lnz", "file": "lnz/CLOT_TAILBUNNY.clz"},
+    {"type": "FLH", "name": "CLOT_TAILBUNNY_AWAY", "language": 1033, "codepage": 0, "rva": 34240, "size": 52, "sha256": "4efef9e91e3987250ec8e4b40f30725a35563f87bc0107839c279851bd5aa3a4", "kind": "filmstrips", "file": "filmstrips/CLOT_TAILBUNNY_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_TAILBUNNY_AWAY", "language": 1033, "codepage": 0, "rva": 34296, "size": 864, "sha256": "ea667131519ff6147aff7cf5994fff36c18541138c66024b377e31ee24d5311c", "kind": "filmstrips", "file": "filmstrips/CLOT_TAILBUNNY_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_TAILBUNNY_AWAY.flh", "palette": "game"}, "picture": {"sha256": "8f35846cfcbc2738e947899eec640f5719ca3c6b5312b944d7f28a14a006373b", "size": 1942, "width": 32, "height": 27, "bits": 8, "head": "424d96070000000000003604000028000000200000001b00000001000800000000006003000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_TAILBUNNY", "language": 1033, "codepage": 0, "rva": 35160, "size": 80, "sha256": "dad7bf79d9a29ddba151565598be17c2045561234963e16bd7d4c9586b5e823a", "kind": "text", "file": "text/BEVENT_CLOT_TAILBUNNY.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_TAILBUNNY", "language": 1033, "codepage": 0, "rva": 35240, "size": 63, "sha256": "19e823adc9f7cf45661effd1bad306b423a3f325dedb6b936e6754c3f700164a", "kind": "text", "file": "text/SOUNDS_CLOT_TAILBUNNY.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 35304, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 35384, "size": 100, "sha256": "db0ee73d3d16c49241b9e9312546766089410dbe6b52f0618d4846ba60224978", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33504, "size": 76, "sha256": "f608a59c934004f867c428aaf9a062050452e527f0a61dd8993b6f917439a3f1", "kind": "load info", "file": "load info.json"}
+  ]
+}

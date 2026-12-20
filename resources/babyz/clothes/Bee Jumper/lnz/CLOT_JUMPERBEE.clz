@@ -1,0 +1,47 @@
+[Flat Clothing] ; Jumper Bee	
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Jumper
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\bee2.bmp  	          0
+\art\AutoBuild\blacknoise.bmp             0
+\art\AutoBuild\yellownoise.bmp            0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;diaper
+66      166     50     2      -1      1         0       1
+67      166    50     2      -1      1         0       1
+70      166    50     2      -1      1         0       2
+;pants (include diapers above)
+71      53    53     2      0       1         0       2
+72	53    53     2      0       1         0       2
+0      	53   53     2      0       1         0       1
+1      	53    53     2      0       1         0       1
+;shirt short sleeve
+4      	53    50     2      -1       1         0       0
+94      53    50     2     -1       1         0       2
+95      53    50     2     -1       1         0       2
+10      53    50     2     -1       1         0       1
+11      53    50     2     -1       1         0       1
+;sleeves
+30      166     50     3     -1       1         0       1
+31      166     50     3     -1       1         0       1
+116     166    50     1     -1       1         0       2
+117     166    50     1     -1       1         0       2
+;socks
+2       166    50     2     -1       1         0       2
+3       166   50     2     -1       1         0       2
+5       166   50     2     -1       5         0       2
+6       166   50     2     -1       5         0       2
+59      166   53     2      0       1         0       2
+60      166   53     2     -2       1         0       2
+61      166   50     2     -1       1         0       2
+62      166   50     2     -1       1         0       2
+64      166    50     2     -1       1         0       2
+65      166   50     2     -1       1         0       2
+102     166   50     2     -1       13        0       1
+103     166   50     2     -1       13        0       1
+104     166   50     2     -1       13        0       1
+105     166   50     2     -1       13        0       1
+106     166   53     2      0       13        0       1
+107     166   53     2     -2       13        0       1
+end ; ballinfo

@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Blue Hawaiian TShirt.clo",
+  "origin": "installation",
+  "size": 173294,
+  "sha256": "df57a10e51367653b67787e9d9816d0ea31298db50dc9c497e47ebc55120f811",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 86016,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 83520
+    },
+    "sha256": {
+      "pe/headers.bin": "45cb483abe05e00cdd4c24f09d077d9c80080fafeeed17775f16191a73660e13",
+      "pe/.text.bin": "e491e017f429038e8ec7f0c83f0b1ffaa1ff5fa1c3f7c39948e05f4d866be477",
+      "pe/.rdata.bin": "cc44f309e6e5fce55bae46a127c0fe5da1cca48e39ee7b1f2246bab7bd183aea",
+      "pe/.data.bin": "653d678323ee9a53ad9b0b1d4bba5ceffce5b74cc8e3d87a2a86ad9ec8788b08",
+      "pe/.reloc.bin": "9a565c9d0fd9177fcd451f6553acbab3a896eab7dc1caea8809be165947073ed",
+      "pe/debug.bin": "6a5621340f7cf0a5747cee3b0d7c60054ed1d6e10dcaf4179b2e6dd84ab9a9de"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Bubbles TShirt/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Bubbles TShirt/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_TSHIRTHAWAIIAN", "language": 1033, "codepage": 0, "rva": 33728, "size": 807, "sha256": "a5e53896e0a2d784e7b0daf9805686320ca098dc501c2bcf37096a487fa8a6bd", "kind": "lnz", "file": "lnz/CLOT_TSHIRTHAWAIIAN.clz"},
+    {"type": "FLH", "name": "CLOT_TSHIRTHAWAIIAN", "language": 1033, "codepage": 0, "rva": 34536, "size": 412, "sha256": "79d6c3d6cfae454098851c796ebeafce480751d7a0505fdc65d7940145be1ec7", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTHAWAIIAN.flh", "note": {"label": "Blue Hawaiian TShirt"}},
+    {"type": "FLH", "name": "CLOT_TSHIRTHAWAIIAN_AWAY", "language": 1033, "codepage": 0, "rva": 34952, "size": 52, "sha256": "a5791d00fe8f182681f79b2a9ca280cb7ba2b20c423c08644b8c551e575603cd", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTHAWAIIAN_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_TSHIRTHAWAIIAN", "language": 1033, "codepage": 0, "rva": 35008, "size": 73464, "sha256": "5a604a83baca87b30a508c2cb50bb7196cb5416289881126063e59e9f86d33c4", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTHAWAIIAN.jxl", "note": {"frames": "filmstrips/CLOT_TSHIRTHAWAIIAN.flh", "palette": "game", "label": "Blue Hawaiian TShirt"}, "picture": {"sha256": "631cf98504cc26728f81bee4d8d9b9f1f2b5c7aeb11d5334895e2200df135264", "size": 80306, "width": 116, "height": 683, "bits": 8, "head": "424db239010000000000360400002800000074000000ab02000001000800000000007c35010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CLOT_TSHIRTHAWAIIAN_AWAY", "language": 1033, "codepage": 0, "rva": 108472, "size": 7448, "sha256": "7fb0fa4d1b2a1ca39ee9d9ee3458cd55fdc88cb9a9f4bdc41b6d5e87df0bf075", "kind": "filmstrips", "file": "filmstrips/CLOT_TSHIRTHAWAIIAN_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_TSHIRTHAWAIIAN_AWAY.flh", "palette": "game"}, "picture": {"sha256": "523ee595f287593fadf41edc5c529d465bea63aebe7da4d7b97e93d30591f4c8", "size": 8526, "width": 76, "height": 98, "bits": 8, "head": "424d4e2100000000000036040000280000004c000000620000000100080000000000181d000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_TSHIRTHAWAIIAN", "language": 1033, "codepage": 0, "rva": 115920, "size": 60, "sha256": "318f8e40aee410e7146a2187bb34949514038606299c0e4756af2f66f0aea478", "kind": "text", "file": "text/BEVENT_CLOT_TSHIRTHAWAIIAN.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_TSHIRTHAWAIIAN", "language": 1033, "codepage": 0, "rva": 115984, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_TSHIRTHAWAIIAN.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 116056, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 116136, "size": 150, "sha256": "715652e67525d9682cffa95f300a3a44eaedb6a511c05a3ef86466eea1f7fe97", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33648, "size": 76, "sha256": "1b8c4f5e790ae7130c311cb403ebe091c4fbbe4e0a1b98ed393bc984858d9947", "kind": "load info", "file": "load info.json"}
+  ]
+}

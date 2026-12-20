@@ -1,0 +1,8 @@
+Sounds root path=Art\Sprites\Toyz\Dropper_X1\Sounds
+droppercontact1.wav
+droppercontact2.wav
+droppercontact3.wav
+dropperin1.wav
+dropperin2.wav
+dropperout1.wav
+dropperout2.wav

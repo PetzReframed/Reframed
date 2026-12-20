@@ -1,0 +1,8 @@
+{
+ "CATBOWL1": {"file": "sounds/CATBOWL1.wav", "label": "CatBowl1", "format": "Microsoft ADPCM, 22050 Hz, mono, 2.032 s", "lists": {"Toyz/Catz Plush.toy SOUNDS_CHEW_C1": [2]}},
+ "CATBOWL2": {"file": "sounds/CATBOWL2.wav", "label": "CatBowl2", "format": "Microsoft ADPCM, 22050 Hz, mono, 1.936 s", "lists": {"Toyz/Catz Plush.toy SOUNDS_CHEW_C1": [3]}},
+ "CATBOWL3": {"file": "sounds/CATBOWL3.wav", "label": "CatBowl3", "format": "Microsoft ADPCM, 22050 Hz, mono, 1.387 s", "lists": {"Toyz/Catz Plush.toy SOUNDS_CHEW_C1": [4]}},
+ "CATBRUS1": {"file": "sounds/CATBRUS1.wav", "label": "CatBrus1", "format": "Microsoft ADPCM, 22050 Hz, mono, 1.241 s", "lists": {"Toyz/Catz Plush.toy SOUNDS_CHEW_C1": [5]}},
+ "CATMOUSE1": {"file": "sounds/CATMOUSE1.wav", "label": "CatMouse1", "format": "Microsoft ADPCM, 22050 Hz, mono, 3.030 s", "lists": {"Toyz/Catz Plush.toy SOUNDS_CHEW_C1": [0]}},
+ "CATMOUSE2": {"file": "sounds/CATMOUSE2.wav", "label": "CatMouse2", "format": "Microsoft ADPCM, 22050 Hz, mono, 2.055 s", "lists": {"Toyz/Catz Plush.toy SOUNDS_CHEW_C1": [1]}}
+}

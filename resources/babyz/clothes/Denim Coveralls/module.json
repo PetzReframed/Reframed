@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Denim Coveralls.clo",
+  "origin": "installation",
+  "size": 148713,
+  "sha256": "7b3e650a03727c97b6309afdb97b33048211cb9c44be1eb4b01ebc8b39c75a62",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 61440,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 94208,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 98304,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 59296
+    },
+    "sha256": {
+      "pe/headers.bin": "6f9ee4a3533bd06d9497c0d736a4b429db23c84abec0d5836eaac797a6655dca",
+      "pe/.text.bin": "e491e017f429038e8ec7f0c83f0b1ffaa1ff5fa1c3f7c39948e05f4d866be477",
+      "pe/.rdata.bin": "0511ba641507fdbdd682fa2610cd00650e5789a78f911765d585150161ba14cc",
+      "pe/.data.bin": "140922a514ae032ea874024c9f757b3df7a6a4031e043d48b053c25156c1cf17",
+      "pe/.reloc.bin": "9a565c9d0fd9177fcd451f6553acbab3a896eab7dc1caea8809be165947073ed",
+      "pe/debug.bin": "d0a006365abfed72ede67ee172dfc934b3ea7ac883e87041a2df1e0f26580481"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Blue Bubbles TShirt/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Blue Bubbles TShirt/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_COVERALLSDENIM", "language": 1033, "codepage": 0, "rva": 33728, "size": 1121, "sha256": "41aa90c7eeb9adc406c0f092fd505b93e344fb267bf62482cf15b508a1122797", "kind": "lnz", "file": "lnz/CLOT_COVERALLSDENIM.clz"},
+    {"type": "FLH", "name": "CLOT_COVERALLSDENIM", "language": 1033, "codepage": 0, "rva": 34856, "size": 412, "sha256": "412717af23445c36a969a892b14b4dffdc6b0eb4724d4697c1bf5b1e72ffaa6a", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSDENIM.flh", "note": {"label": "Denim Coveralls"}},
+    {"type": "FLH", "name": "CLOT_COVERALLSDENIM_AWAY", "language": 1033, "codepage": 0, "rva": 35272, "size": 52, "sha256": "c6571782274f7888dbd9444c84eedeb2767adf2f6f2e1d6282bfae7fc0322d46", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSDENIM_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_COVERALLSDENIM", "language": 1033, "codepage": 0, "rva": 35328, "size": 50032, "sha256": "0e6fbd332d1e05ae76175436cc6f57a72acabf0a8a7f40aad3beeaf03ee34ac4", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSDENIM.jxl", "note": {"frames": "filmstrips/CLOT_COVERALLSDENIM.flh", "palette": "game", "label": "Denim Coveralls"}, "picture": {"sha256": "575d25e376f2fc5fb0dd4d406b4c504a95430247d4c1cd33554ecb67c63ad80f", "size": 55478, "width": 80, "height": 680, "bits": 8, "head": "424db6d8000000000000360400002800000050000000a8020000010008000000000080d4000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CLOT_COVERALLSDENIM_AWAY", "language": 1033, "codepage": 0, "rva": 85360, "size": 6360, "sha256": "3814daa73cbcdfe694e27cf9750c9961550f140410df98fe28bac93d87c3dc4f", "kind": "filmstrips", "file": "filmstrips/CLOT_COVERALLSDENIM_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_COVERALLSDENIM_AWAY.flh", "palette": "game"}, "picture": {"sha256": "f737dc16a2e5cf0fb910745f346bd01a3e74f50e62663b41a2877a8cd4f3684d", "size": 7438, "width": 60, "height": 106, "bits": 8, "head": "424d0e1d00000000000036040000280000003c0000006a0000000100080000000000d818000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_COVERALLSDENIM", "language": 1033, "codepage": 0, "rva": 91720, "size": 54, "sha256": "9016bba524be1258a66d5cf130cb4f07a8cb760ca415a9dfee4de8a3b3a3fdc1", "kind": "text", "file": "text/BEVENT_CLOT_COVERALLSDENIM.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_COVERALLSDENIM", "language": 1033, "codepage": 0, "rva": 91776, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_COVERALLSDENIM.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 91848, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 91928, "size": 130, "sha256": "d9c1ff449d1d74248d5976035112595e3a5f8cf7315d4ae3de20626d9a640c1e", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33648, "size": 76, "sha256": "07c6c0b9336ef6ca324f24ab7c5ccdb3ad9468614b98b017a3115cad012e91a0", "kind": "load info", "file": "load info.json"}
+  ]
+}

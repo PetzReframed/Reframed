@@ -13,6 +13,7 @@ from tools.babyz.ball_raster import Material, load_texture, run_pixels
 from tools.babyz.milk_materials import doll_materials, toy_materials
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import PoseLine, room_shapes
+from tools.babyz.program import script_source
 
 
 CRIB_FRONT = ("NURSERY_CRIB", "Front")
@@ -106,12 +107,12 @@ def posed_3d_toys(game_dir: Path, colors: list[str], toy: str, rolls, hidden: tu
     relative to the model origin, and its `shapes` drawn around that origin."""
     model = RESTING_3D_TOYS[toy][0]
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    executable = (game_dir / "Babyz.exe").read_bytes() if toy in DOLLS else None
+    commands = script_source(game_dir) if toy in DOLLS else None
     loaded = {}
     poses = []
     for roll in rolls:
         if toy in DOLLS:
-            report = doll_materials(module, executable, colors, model, toy, roll)
+            report = doll_materials(module, commands, colors, model, toy, roll)
         else:
             report = toy_materials(module, colors, model, toy, roll, groups=groups, frame=skeleton_frame)
         frame = report["restingFrame"]

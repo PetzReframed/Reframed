@@ -1,0 +1,18 @@
+{
+ "CLOWNDOLL1": {"file": "sounds/CLOWNDOLL1.wav", "label": "clowndoll1", "format": "IMA ADPCM, 22050 Hz, mono, 0.751 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [7]}},
+ "CLOWNDOLL2": {"file": "sounds/CLOWNDOLL2.wav", "label": "clowndoll2", "format": "IMA ADPCM, 22050 Hz, mono, 0.499 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [8]}},
+ "CLOWNDOLL3": {"file": "sounds/CLOWNDOLL3.wav", "label": "clowndoll3", "format": "IMA ADPCM, 22050 Hz, mono, 0.936 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [9]}},
+ "CLOWNDOLL4": {"file": "sounds/CLOWNDOLL4.wav", "label": "clowndoll4", "format": "IMA ADPCM, 22050 Hz, mono, 0.412 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [10]}},
+ "CLOWNDOLL5": {"file": "sounds/CLOWNDOLL5.wav", "label": "clowndoll5", "format": "IMA ADPCM, 22050 Hz, mono, 0.682 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [11]}},
+ "CLOWNDOLL6": {"file": "sounds/CLOWNDOLL6.wav", "label": "clowndoll6", "format": "IMA ADPCM, 22050 Hz, mono, 1.756 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [12]}},
+ "CLOWNDOLL7": {"file": "sounds/CLOWNDOLL7.wav", "label": "clowndoll7", "format": "IMA ADPCM, 22050 Hz, mono, 1.192 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [13]}},
+ "CLOWNDOLL8": {"file": "sounds/CLOWNDOLL8.wav", "label": "clowndoll8", "format": "IMA ADPCM, 22050 Hz, mono, 0.246 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [14]}},
+ "CLOWNDOLL9": {"file": "sounds/CLOWNDOLL9.wav", "label": "clowndoll9", "format": "IMA ADPCM, 22050 Hz, mono, 0.088 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [15]}},
+ "DOLL4_01": {"file": "sounds/DOLL4_01.wav", "label": "doll4_01", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [0]}},
+ "DOLL4_02": {"file": "sounds/DOLL4_02.wav", "label": "doll4_02", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [1]}},
+ "DOLL4_03": {"file": "sounds/DOLL4_03.wav", "label": "doll4_03", "format": "IMA ADPCM, 22050 Hz, mono, 0.323 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [2]}},
+ "DOLL4_04": {"file": "sounds/DOLL4_04.wav", "label": "doll4_04", "format": "IMA ADPCM, 22050 Hz, mono, 0.461 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [3]}},
+ "DOLL4_05": {"file": "sounds/DOLL4_05.wav", "label": "doll4_05", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [4]}},
+ "DOLL4_06": {"file": "sounds/DOLL4_06.wav", "label": "doll4_06", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [5]}},
+ "DOLL4_07": {"file": "sounds/DOLL4_07.wav", "label": "doll4_07", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Clown Doll.toy SOUNDS_DOLL_T4": [6]}}
+}

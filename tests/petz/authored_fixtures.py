@@ -36,6 +36,8 @@ SELECTIONS = (
     "tests.babyz.test_voice_words",
     "tests.babyz.test_baby_voice",
     "tests.babyz.test_baby_book",
+    "tests.babyz.test_asset_build",
+    "tests.babyz.test_rebuilt_program",
     "tests.babyz.test_sound_bank_format",
     "tests.babyz.test_doll_drawing",
     "tests.babyz.test_baby_drawing",

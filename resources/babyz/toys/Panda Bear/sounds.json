@@ -1,0 +1,9 @@
+{
+ "DOLL3_01": {"file": "sounds/DOLL3_01.wav", "label": "doll3_01", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Panda Bear.toy SOUNDS_DOLL_T3": [0]}},
+ "DOLL3_02": {"file": "sounds/DOLL3_02.wav", "label": "doll3_02", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Panda Bear.toy SOUNDS_DOLL_T3": [1]}},
+ "DOLL3_03": {"file": "sounds/DOLL3_03.wav", "label": "doll3_03", "format": "IMA ADPCM, 22050 Hz, mono, 0.323 s", "lists": {"Toyz/Panda Bear.toy SOUNDS_DOLL_T3": [2]}},
+ "DOLL3_04": {"file": "sounds/DOLL3_04.wav", "label": "doll3_04", "format": "IMA ADPCM, 22050 Hz, mono, 0.461 s", "lists": {"Toyz/Panda Bear.toy SOUNDS_DOLL_T3": [3]}},
+ "DOLL3_05": {"file": "sounds/DOLL3_05.wav", "label": "doll3_05", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Panda Bear.toy SOUNDS_DOLL_T3": [4]}},
+ "DOLL3_06": {"file": "sounds/DOLL3_06.wav", "label": "doll3_06", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Panda Bear.toy SOUNDS_DOLL_T3": [5]}},
+ "DOLL3_07": {"file": "sounds/DOLL3_07.wav", "label": "doll3_07", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Panda Bear.toy SOUNDS_DOLL_T3": [6]}}
+}

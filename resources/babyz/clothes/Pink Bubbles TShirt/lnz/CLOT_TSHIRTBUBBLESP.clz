@@ -1,0 +1,16 @@
+[Flat Clothing] ; Bubbles Pink TShirt		
+; kind: Diaper,Coveralls,Jumper,Onesie,Pants,Shirt,Socks,Hat,Hat2,NoseThing,NoseThing2,Glasses
+Shirt
+; textures                           isremapable    width height (optional)
+\art\AutoBuild\BubblesP.bmp		0
+end ; textures
+; ball  color  outCol  fuzz  outType  sizeDiff  pgroup  texture
+;(shirt short sleeve)
+4      	65     224     0      1       1         0       0
+10      65     52     0     -1       1         0       0
+11      65     52     0     -1       1         0       0
+94      65     53     0     -1       1         0       0
+95      65     53     0     -1       1         0       0
+end ; ballinfo
+;ball  diam% direction   color  outCol  fuzz  outType  pgroup  texture  scaleHak
+end ; paintballs

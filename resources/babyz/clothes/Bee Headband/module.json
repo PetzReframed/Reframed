@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Bee Headband.clo",
+  "origin": "installation",
+  "size": 102810,
+  "sha256": "764c1d00dc1e2faf899bba4e1a9d64a4d93c986d5c9f144c66c267ff0f0cbe13",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 11032
+    },
+    "sha256": {
+      "pe/headers.bin": "c974a8691a99424664d0babb222d130ef2cee6793867170ce6446495527310fd",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "4fb165bf82a56c57acfb55a5055b9fe2d9c80c3428c31044541d9e9b621f5f99",
+      "pe/.data.bin": "b2849a9e45ac57a344336f04fe1cd5f183efb8a75db01a4430f9c21a8ff8f507",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "cbf9ee67cd421bb612c92b8732f1e12eaba30806834d49d3813c240a8839585e"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HEADBAND_BEE", "language": 1033, "codepage": 0, "rva": 33616, "size": 2724, "sha256": "ae510a3bf80f2161e12b5565a3adedcf391a21ceb95d4c1f6cfa60af23351f7a", "kind": "lnz", "file": "lnz/CLOT_HEADBAND_BEE.clz"},
+    {"type": "FLH", "name": "CLOT_HEADBAND_BEE_AWAY", "language": 1033, "codepage": 0, "rva": 36344, "size": 132, "sha256": "ff0d85c3a87579efae0ca48ee98ba08850ca02f885860eb889dcb1bc6e5ef66f", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_BEE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HEADBAND_BEE_AWAY", "language": 1033, "codepage": 0, "rva": 36480, "size": 6960, "sha256": "5a501cc369850618dd42502d313cc9db4c520b3cc0f07dee9fd1d349ef5b97fb", "kind": "filmstrips", "file": "filmstrips/CLOT_HEADBAND_BEE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HEADBAND_BEE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "80bf613fc013c185f4663d4d3efe8e770df19b47caed23a9092a0441e64c5208", "size": 8038, "width": 48, "height": 145, "bits": 8, "head": "424d661f000000000000360400002800000030000000910000000100080000000000301b000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HEADBAND_BEE", "language": 1033, "codepage": 0, "rva": 43440, "size": 82, "sha256": "9792a8ef413d6e03a01596446b09d496b7ec7d0f764dff542dddc0369ee43b17", "kind": "text", "file": "text/BEVENT_CLOT_HEADBAND_BEE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HEADBAND_BEE", "language": 1033, "codepage": 0, "rva": 43528, "size": 66, "sha256": "c5fc1be253bc367618f46dd0f629ce570cbf528c3245659861d319e7eba15195", "kind": "text", "file": "text/SOUNDS_CLOT_HEADBAND_BEE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 43600, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 43680, "size": 114, "sha256": "5581e2790af4aab8a60df98fd1fdae64d7fad04edda34799a5e6066d1f0c99e0", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33536, "size": 76, "sha256": "9d74889a62ce173b039a91c10fdde9992cfcfd27a6bf46eeb671c444e80d7d4d", "kind": "load info", "file": "load info.json"}
+  ]
+}

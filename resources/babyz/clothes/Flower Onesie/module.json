@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Flower Onesie.clo",
+  "origin": "installation",
+  "size": 173239,
+  "sha256": "d1eb84db99db1d4204ba4b1a2254d27e28019272e37f4deead4a69c8a5e88bc6",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 86016,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 118784,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 122880,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 82752
+    },
+    "sha256": {
+      "pe/headers.bin": "12cea70ae68973842837a54090998779c2e74b112fe61211746cafe571439cec",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "5d806318a415d4c71f2c0fb8979b1f353596390b74fd05cc217957af3022ad43",
+      "pe/.data.bin": "d5756820cc8fc37b02edce9a271afcd333489fd8e758f4b27d3e638aebd1fcda",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "db496551cf0885a0a352ac3ed0cf821fd4ef8ca2466b7481b81892d3fcafa009"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_ONESIEFLOWER", "language": 1033, "codepage": 0, "rva": 33712, "size": 1062, "sha256": "9a7c1e63077b91bdb03e3f932cbd45c7c5276a16fc069f62d49ee67e251b7cab", "kind": "lnz", "file": "lnz/CLOT_ONESIEFLOWER.clz"},
+    {"type": "FLH", "name": "CLOT_ONESIEFLOWER", "language": 1033, "codepage": 0, "rva": 34776, "size": 412, "sha256": "d6497ca608191f23ea3cd41277c74508fda01178b9e28715ebd68717e5bd0f00", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEFLOWER.flh", "note": {"label": "Flower Onesie"}},
+    {"type": "FLH", "name": "CLOT_ONESIEFLOWER_AWAY", "language": 1033, "codepage": 0, "rva": 35192, "size": 52, "sha256": "311ffae8d1e1f08e01d14f2b12104f47cb2aa75a68b9f9069d5284e035d3c31b", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEFLOWER_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_ONESIEFLOWER", "language": 1033, "codepage": 0, "rva": 35248, "size": 73004, "sha256": "59ff0f7d0e27f3b342e4049c15596a573337747b2c2628e35784e706e9708340", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEFLOWER.jxl", "note": {"frames": "filmstrips/CLOT_ONESIEFLOWER.flh", "palette": "game", "label": "Flower Onesie"}, "picture": {"sha256": "8228f092d2f05f2bc2eadb57623ef4ab82916bf316b7d1020c61719e9463da3c", "size": 79594, "width": 108, "height": 727, "bits": 8, "head": "424dea3601000000000036040000280000006c000000d70200000100080000000000b432010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "FLM", "name": "CLOT_ONESIEFLOWER_AWAY", "language": 1033, "codepage": 0, "rva": 108256, "size": 6936, "sha256": "ee889a4242dff1e54d175b184ab0418ab0b3dd55a19181d304e58a1eece42536", "kind": "filmstrips", "file": "filmstrips/CLOT_ONESIEFLOWER_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_ONESIEFLOWER_AWAY.flh", "palette": "game"}, "picture": {"sha256": "c08a12853eff145dc88add3f4650954b9d26a88fa65b89fad7ea451d91484bd8", "size": 8014, "width": 68, "height": 102, "bits": 8, "head": "424d4e1f000000000000360400002800000044000000660000000100080000000000181b000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_ONESIEFLOWER", "language": 1033, "codepage": 0, "rva": 115192, "size": 52, "sha256": "0c67c103075d9e320ace2fcac0628182a3f516cd4385a0246a4c4468ea39d587", "kind": "text", "file": "text/BEVENT_CLOT_ONESIEFLOWER.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_ONESIEFLOWER", "language": 1033, "codepage": 0, "rva": 115248, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_ONESIEFLOWER.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 115320, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 115400, "size": 118, "sha256": "526bbb412bed63fe8d14ae2fa82ac323906be80a112efa50930d3a488bf5e2f2", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33632, "size": 76, "sha256": "9cdfa6216b2730d5fc4b414ac8e11881efdeb6c526a833ce650ac60defedc56f", "kind": "load info", "file": "load info.json"}
+  ]
+}

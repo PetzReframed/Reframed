@@ -1,0 +1,3 @@
+Sounds root path=Art\Sprites\Toyz\Chew_W1\Sounds
+TSqueeze1.wav
+TSqueeze2.wav

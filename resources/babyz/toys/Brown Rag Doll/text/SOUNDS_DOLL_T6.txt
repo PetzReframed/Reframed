@@ -1,0 +1,8 @@
+Sounds root path=Art\Sprites\Toyz\Doll_T6\Sounds
+doll6_01.wav
+doll6_02.wav
+doll6_03.wav
+doll6_04.wav
+doll6_05.wav
+doll6_06.wav
+doll6_07.wav

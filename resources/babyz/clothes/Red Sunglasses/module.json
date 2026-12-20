@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Red Sunglasses.clo",
+  "origin": "installation",
+  "size": 98764,
+  "sha256": "885e94ec21bab29ef0cb031e838f0267d9eaca805f32e1a6476fa159d3e72351",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 8192,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 40960,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 45056,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 7336
+    },
+    "sha256": {
+      "pe/headers.bin": "6a13a3515b5d5afa08d534df00fd512d117caeff3892b26eba1d8c4c849c090e",
+      "pe/.text.bin": "9dccaa73c9cbbe673d942442dad1f91ab92543c6ef0c878721eade6c1d2123c7",
+      "pe/.rdata.bin": "c7eba5a4442f3009e7a59162051b9fcc6ef54545dbb3be9fd7f2cba52f7223c4",
+      "pe/.data.bin": "12799e7384fbc0de5d22b994f4101bbd457b8de9ff2d86e0e68eb2f67b718564",
+      "pe/.reloc.bin": "cf1ee3b5a338ec6a62916fe310fb00c3daac346a815a529dc353b26e95e82151",
+      "pe/debug.bin": "05b2b92970ff17f9b1e817639c1a2b007e66e2b82d56907e563e23c1c29dbd2a"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Angel Headband/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Angel Headband/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_GLASSESSUN_RED", "language": 1033, "codepage": 0, "rva": 33632, "size": 3338, "sha256": "e9726c3559c7381ed1162c6f82a3367569ba573fdc1c7a9d57abe7ac0ea4cc73", "kind": "lnz", "file": "lnz/CLOT_GLASSESSUN_RED.clz"},
+    {"type": "FLH", "name": "CLOT_GLASSESSUN_RED_AWAY", "language": 1033, "codepage": 0, "rva": 36976, "size": 132, "sha256": "6fc08164a0df9d6d36d552989e8040e63587b10d81997d11c470004c5ba44e03", "kind": "filmstrips", "file": "filmstrips/CLOT_GLASSESSUN_RED_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_GLASSESSUN_RED_AWAY", "language": 1033, "codepage": 0, "rva": 37112, "size": 2652, "sha256": "efc50ab250d6fdbf39dbb73d15526b91cd263f86cc640a505096ea08fd74616f", "kind": "filmstrips", "file": "filmstrips/CLOT_GLASSESSUN_RED_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_GLASSESSUN_RED_AWAY.flh", "palette": "game"}, "picture": {"sha256": "cae0b749ab0629974e59bd86dc3f75355055a99c4a31856dab9937d1431de158", "size": 3730, "width": 52, "height": 51, "bits": 8, "head": "424d920e0000000000003604000028000000340000003300000001000800000000005c0a000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_GLASSESSUN_RED", "language": 1033, "codepage": 0, "rva": 39768, "size": 53, "sha256": "4ed1d37a7504708e44651670737521a2aef443fc3ae472c5f8fc6c2dcc8d2f99", "kind": "text", "file": "text/BEVENT_CLOT_GLASSESSUN_RED.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_GLASSESSUN_BLACK", "language": 1033, "codepage": 0, "rva": 39824, "size": 68, "sha256": "008565672426002655caae95ffa1800972cdca79237e01163344490c91d87e11", "kind": "text", "file": "text/SOUNDS_CLOT_GLASSESSUN_BLACK.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 39896, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 39976, "size": 126, "sha256": "45ab3c7c2aed27c354d02a50421194bbcca4691adef8fe75cdd1f065b2942dc4", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33552, "size": 76, "sha256": "805f57cbcddb602ad55d315c6b1ba17ce20b71e6541c8e8ca9f8613f69bf7058", "kind": "load info", "file": "load info.json"}
+  ]
+}

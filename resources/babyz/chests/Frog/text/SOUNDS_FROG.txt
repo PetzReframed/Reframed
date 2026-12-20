@@ -1,0 +1,22 @@
+Sounds root path=Art\Sprites\Toychestz\Frog\Sounds
+frogopen1.wav
+frogopen2.wav
+frogopen3.wav
+frogopen4.wav
+frogopen5.wav
+frogclose1.wav
+frogclose2.wav
+frogclose3.wav
+frogclose4.wav
+frogclose5.wav
+frogchomp1.wav
+frogchomp2.wav
+frogchomp3.wav
+frogchomp4.wav
+frogchomp5.wav
+frognoise1.wav
+frognoise2.wav
+frognoise3.wav
+frognoise4.wav
+frognoise5.wav
+frognoise6.wav

@@ -1,0 +1,71 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Toyz/Drum.toy",
+  "origin": "installation",
+  "size": 162194,
+  "sha256": "40b3745f5b9736d185e7019ff67e8b9e717d9b4497bd45fb5e458d6b87eb9110",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 8192,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 12288,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 32768,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 36864,
+        "size": 69632,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 106496,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 110592,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 36864,
+      "size": 68920
+    },
+    "sha256": {
+      "pe/headers.bin": "af84673380a883f9bcf4f9065b8e0efbe7e58efd88c506ca96d99711a68fe553",
+      "pe/.text.bin": "16d0fc59467c66c223a18e752c4353dfa740184b7710bdae0a378bb698f62eed",
+      "pe/.rdata.bin": "a59952813ec913047cb969ee6bbf83831052b8624bb6dc6bc467e43abc448814",
+      "pe/.data.bin": "8567254239951369d03355e523801c930e127fbeb5bcdde4cfd773747a0cd99c",
+      "pe/.reloc.bin": "6c6000a933cba981873c0c31208a75a671a2f2dca0a689a4276dfa4e557dcf27",
+      "pe/debug.bin": "7b8f0e28a4ddd2cb06aa1bad3a5c2381288c5ff1741f94217c0cc9be8c36b082"
+    }
+  },
+  "entries": [
+    {"type": "FLH", "name": "DRUM_X1", "language": 1033, "codepage": 0, "rva": 37824, "size": 452, "sha256": "57c6548c4b08f3c79676f83483bd54f3c62048e68495a89975a8eca77c09c88c", "kind": "filmstrips", "file": "filmstrips/DRUM_X1.flh", "note": {"label": "Drum"}},
+    {"type": "FLH", "name": "DRUM_X1_AWAY", "language": 1033, "codepage": 0, "rva": 38280, "size": 212, "sha256": "78873c470522eefc803e1ea8a126e20b8ab7e66dabc6518db8a3fa56a7e47763", "kind": "filmstrips", "file": "filmstrips/DRUM_X1_AWAY.flh"},
+    {"type": "FLM", "name": "DRUM_X1", "language": 1033, "codepage": 0, "rva": 38496, "size": 37808, "sha256": "ca7725b7272ad87214ac79f77901fc4a21c641ce41e855b9d9c6249848338286", "kind": "filmstrips", "file": "filmstrips/DRUM_X1.jxl", "note": {"frames": "filmstrips/DRUM_X1.flh", "palette": "game", "label": "Drum"}, "picture": {"sha256": "3b74b5823b44624b25a121022f1032cf9626a7d0e839d3eac21ac5198db90dfe", "size": 38886, "width": 68, "height": 556, "bits": 8, "head": "424de6970000000000003604000028000000440000002c0200000100080000000000b093000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "FLM", "name": "DRUM_X1_AWAY", "language": 1033, "codepage": 0, "rva": 76304, "size": 9984, "sha256": "19ff09561446d3aabcea9cc7020938b6710e4d8be82481de034e23b6ae1f9f2b", "kind": "filmstrips", "file": "filmstrips/DRUM_X1_AWAY.jxl", "note": {"frames": "filmstrips/DRUM_X1_AWAY.flh", "palette": "game"}, "picture": {"sha256": "81703fda320e58a14fd0544f2d2fe0a961957f6cfdf9b5bfeb8a11876ea9292d", "size": 11062, "width": 52, "height": 192, "bits": 8, "head": "424d362b000000000000360400002800000034000000c000000001000800000000000027000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_DRUM_X1", "language": 1033, "codepage": 0, "rva": 86288, "size": 96, "sha256": "d26545397f6be29c8f182aff472318237b58099f98ea5b37362ba27cd6d8c22b", "kind": "text", "file": "text/BEVENT_DRUM_X1.txt"},
+    {"type": "TXT", "name": "SOUNDS_DRUM_X1", "language": 1033, "codepage": 0, "rva": 86384, "size": 60, "sha256": "cfe97b5e7e004daa971b4ad54e5168c5b04f3c435f69576fea17dc189734d069", "kind": "text", "file": "text/SOUNDS_DRUM_X1.txt"},
+    {"type": "TXT", "name": "VOICEREC_DRUM_X1", "language": 1033, "codepage": 0, "rva": 86448, "size": 976, "sha256": "6f09dc925efa7b8d2fb9da6ece540eb4ccdf9024c590c90bff799d989c58f4af", "kind": "text", "file": "text/VOICEREC_DRUM_X1.txt"},
+    {"type": "WAV", "name": "BANG", "language": 1033, "codepage": 0, "rva": 87424, "size": 18216, "sha256": "13a2a92c881c68238123848a95de7407fa873e701cd19fad12dee916a24be1ab", "kind": "sounds", "file": "sounds/BANG.flac", "note": {"label": "bang"}, "sound": {"sha256": "13a2a92c881c68238123848a95de7407fa873e701cd19fad12dee916a24be1ab", "size": 18216, "head": "524946462047000057415645666d7420100000000100020022560000885801000400100064617461fc460000"}},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 105640, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 105720, "size": 62, "sha256": "00aeac2d8871f7b11e33b854782c393e48c0f309b532493e25b26828577ab3e9", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 37744, "size": 76, "sha256": "5928192f75c619e0f4d9580ac527e4927259a1085e47d184b3429cd40963e57f", "kind": "load info", "file": "load info.json"}
+  ]
+}

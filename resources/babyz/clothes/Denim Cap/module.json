@@ -1,0 +1,72 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Denim Cap.clo",
+  "origin": "installation",
+  "size": 110975,
+  "sha256": "29dc899fa92f33a34fbd7d2e497ba4a2b36ef26c290c9b82e14c79d32d279284",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 20480,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 53248,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 57344,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 19576
+    },
+    "sha256": {
+      "pe/headers.bin": "ebbfe29062ba900e2af24ab40063c10b8c5a6376728e222907bccdbd751320ee",
+      "pe/.text.bin": "7b8f84871a78a1dbd85f57f6df49a0004533728533917f83188e530f3cd207c2",
+      "pe/.rdata.bin": "a4271559c4b336033ebd8d6bc67e3cb4a27489aef4243954de25dc2fbc8ecc64",
+      "pe/.data.bin": "5a0f4c4120536f9b66a651a7c5af717e44082d0bbfb422d107818cf713d81b0f",
+      "pe/.reloc.bin": "6369b7ae9f335ac95051dc4bd49e102172b5dde5489e9b5dde2934f2395c384d",
+      "pe/debug.bin": "11607bb51457e430bbf9a82edf51550ea24b8bce1ff3221d2663fa8807091bf9"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Baseball Hat/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Baseball Hat/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_HATCAPDENIM", "language": 1033, "codepage": 0, "rva": 33600, "size": 12135, "sha256": "39a26bd1ccc1ccbc7053d80e4f40fd33b9730024558892e49e14ee0e1eeafdb1", "kind": "lnz", "file": "lnz/CLOT_HATCAPDENIM.clz"},
+    {"type": "FLH", "name": "CLOT_HATCAPDENIM_AWAY", "language": 1033, "codepage": 0, "rva": 45736, "size": 212, "sha256": "f4f3f1dc51d296a8c4664465983338a7fa7b8fa7e84c6758b983f5719f4d43ec", "kind": "filmstrips", "file": "filmstrips/CLOT_HATCAPDENIM_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_HATCAPDENIM_AWAY", "language": 1033, "codepage": 0, "rva": 45952, "size": 6072, "sha256": "183d945d1076da390672936d802c234edd152e44d36aad83dbf36fcc7ae3341b", "kind": "filmstrips", "file": "filmstrips/CLOT_HATCAPDENIM_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_HATCAPDENIM_AWAY.flh", "palette": "game"}, "picture": {"sha256": "93de64e2c82a21cc3c7d3ac200f9fa56bd1d47255d7dede08ec31e6690d744aa", "size": 7150, "width": 44, "height": 138, "bits": 8, "head": "424dee1b00000000000036040000280000002c0000008a0000000100080000000000b817000000000000000000000000000000000000", "palette": "9a7a548ed3dd"}},
+    {"type": "TXT", "name": "BEVENT_CLOT_HATCAPDENIM", "language": 1033, "codepage": 0, "rva": 52024, "size": 57, "sha256": "64032b7211293bac09132d21e193e7d0377616b6f1cdb5f046166e3c7b1d3497", "kind": "text", "file": "text/BEVENT_CLOT_HATCAPDENIM.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_HATCAPDENIM", "language": 1033, "codepage": 0, "rva": 52088, "size": 65, "sha256": "5841db53af36daae4b99750843db368876dc3cbd0f895a53907d9810013c1899", "kind": "text", "file": "text/SOUNDS_CLOT_HATCAPDENIM.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 52160, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 52240, "size": 100, "sha256": "45eae10de9dc758ea180fbd08b445dbe4c06ac9d4199f4325b912068aaeec164", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33520, "size": 76, "sha256": "16fc600d67b84400932c48b67a904c1ad78a0fdaf414bb12d4412963f57fa8f6", "kind": "load info", "file": "load info.json"}
+  ]
+}

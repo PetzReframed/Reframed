@@ -42,11 +42,13 @@ jobs:
             server
             tools
             tests/petz
+            tests/babyz
             tests/shared
             wasm
             deploy
             resources/petz
             resources/oddballz
+            resources/babyz
             resources/restored-rooms
             resources/shared
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -203,6 +205,9 @@ jobs:
           export REQUIRED_NODE_TEST_FILES
           node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr "${suites[@]}"
+      - name: Rebuild the Babyz house from the committed assets
+        run: |
+          "$READY_WORK/venv/bin/python" -m tools.babyz.assets build --out "$READY_WORK/babyz"
       - name: Build and validate the Oddballz bundle
         run: |
           "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"
@@ -257,7 +262,9 @@ jobs:
               -e PETZ_UI_HIDDEN= -e PETZ_UI_DISABLED= -e PETZ_LOG_DIR=/var/log/petz "$@" "$READY_IMAGE"
             "$READY_WORK/venv/bin/python" -m deploy.wait_container "$READY_CONTAINER"
           }
-          start_image -e PETZ_GAME_CHOOSER=true
+          start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_NURSERY_DIR=/babyz \
+            --mount "type=bind,src=$READY_WORK/babyz/house,dst=/babyz,readonly"
+          docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
           timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
           failed=0
           for browser in chromium firefox; do

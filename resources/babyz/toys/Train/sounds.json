@@ -1,0 +1,12 @@
+{
+ "TRAIN_DROP00": {"file": "sounds/TRAIN_DROP00.wav", "label": "TRAIN_DROP00", "format": "IMA ADPCM, 22050 Hz, mono, 0.356 s"},
+ "TRAIN_DROP01": {"file": "sounds/TRAIN_DROP01.wav", "label": "TRAIN_DROP01", "format": "IMA ADPCM, 22050 Hz, mono, 0.414 s"},
+ "TRAIN_DROP02": {"file": "sounds/TRAIN_DROP02.wav", "label": "TRAIN_DROP02", "format": "IMA ADPCM, 22050 Hz, mono, 0.400 s"},
+ "TRAIN_DROP03": {"file": "sounds/TRAIN_DROP03.wav", "label": "TRAIN_DROP03", "format": "IMA ADPCM, 22050 Hz, mono, 0.402 s"},
+ "TRAIN_DROP04": {"file": "sounds/TRAIN_DROP04.wav", "label": "TRAIN_DROP04", "format": "IMA ADPCM, 22050 Hz, mono, 0.293 s"},
+ "TRAIN_PIKUP00": {"file": "sounds/TRAIN_PIKUP00.wav", "label": "TRAIN_PIKUP00", "format": "IMA ADPCM, 22050 Hz, mono, 0.235 s"},
+ "TRAIN_PIKUP01": {"file": "sounds/TRAIN_PIKUP01.wav", "label": "TRAIN_PIKUP01", "format": "IMA ADPCM, 22050 Hz, mono, 0.222 s"},
+ "TRAIN_PIKUP02": {"file": "sounds/TRAIN_PIKUP02.wav", "label": "TRAIN_PIKUP02", "format": "IMA ADPCM, 22050 Hz, mono, 0.195 s"},
+ "TRAIN_PIKUP03": {"file": "sounds/TRAIN_PIKUP03.wav", "label": "TRAIN_PIKUP03", "format": "IMA ADPCM, 22050 Hz, mono, 0.232 s"},
+ "TRAIN_PIKUP04": {"file": "sounds/TRAIN_PIKUP04.wav", "label": "TRAIN_PIKUP04", "format": "IMA ADPCM, 22050 Hz, mono, 0.278 s"}
+}

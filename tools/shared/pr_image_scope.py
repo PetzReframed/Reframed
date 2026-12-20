@@ -15,16 +15,7 @@ IMAGE_WORKFLOW = '.github/workflows/game-container.yml'
 # Changed files that cannot reach the image job. Everything else outside tests/ can.
 UNRELATED = ('.github/dependabot.yml', '.gitignore', '.env.example', 'AGENTS.md', 'README.md', 'start.ps1',
              'tools/shared/browser_test_scope.py', 'tools/shared/test_migration_inventory.py', 'tools/shared/ci_unittest.py',
-             'tools/shared/node-component-skips.mjs', 'tools/shared/required-node-test.mjs',
-             'tools/babyz/base_pose.py', 'tools/babyz/milk_materials.py', 'tools/babyz/nursery_browser.py',
-             'tools/babyz/nursery_inventory.py', 'tools/babyz/nursery_preview.py', 'tools/babyz/picture_frame.mjs',
-             'tools/babyz/entry_animation.py', 'tools/babyz/hosted_nursery.py', 'tools/babyz/pose_preview.py',
-             'tools/babyz/kitchen_feeding.py', 'tools/babyz/kitchen_fridge.py', 'tools/babyz/kitchen_closet.py',
-             'tools/babyz/pose_lines.py', 'tools/babyz/pose_tears.py', 'tools/babyz/rename_save.py',
-             'tools/babyz/room_inventory.py', 'tools/babyz/care_fields.py', 'tools/babyz/ball_raster.py',
-             'tools/babyz/nursery_picture.py', 'tools/babyz/kitchen_preview.py', 'tools/babyz/kitchen_browser.py',
-             'tools/babyz/page_modules.py', 'tools/babyz/room_preview.py', 'tools/babyz/room_browser.py',
-             'tools/babyz/diaper_genie.py')
+             'tools/shared/node-component-skips.mjs', 'tools/shared/required-node-test.mjs')
 # Folders whose files cannot reach it either: the documentation and its wiki converter, which .dockerignore leaves out.
 UNRELATED_FOLDERS = ('docs/', '.github/wiki/')
 UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/workflows/browser-tests.yml',

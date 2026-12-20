@@ -548,9 +548,10 @@ class ImageInputsTests(unittest.TestCase):
                 change = ('tools/shared/' + tool).encode() + b'\0'
                 self.assertEqual(answer(request, change)[0], 'image=false\n')
                 self.assertEqual(answer(request, change + b'tools/shared/http_brotli.mjs\0')[0], 'image=true\n')
-            self.assertEqual(answer(request, nursery)[0], 'image=false\n')
-            for runtime in (b'tools/babyz/build_bundle.py', b'server/babyz/assets.py', b'web/babyz/app.js'):
-                self.assertEqual(answer(request, nursery + runtime + b'\0')[0], 'image=true\n')
+            self.assertEqual(answer(request, nursery)[0], 'image=true\n')
+            for runtime in (b'tools/babyz/assets/build.py', b'resources/babyz/index.json', b'web/babyz/house-travel.mjs',
+                            b'tests/babyz/check_built_house.py'):
+                self.assertEqual(answer(request, runtime + b'\0')[0], 'image=true\n')
             text, git = answer(request, b'tests/shared/test_changelog.py\0.github/dependabot.yml\0')
             self.assertEqual(text, 'image=false\n')
             self.assertEqual(git.call_args.args[0], ['git', 'diff', '--name-only', '--no-renames', '-z', base + '...' + head, '--'])

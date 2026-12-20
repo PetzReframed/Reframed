@@ -1,0 +1,9 @@
+{
+ "TEDDY01": {"file": "sounds/TEDDY01.wav", "label": "teddy01", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Teddy Bear.toy SOUNDS_DOLL_T1": [0]}},
+ "TEDDY02": {"file": "sounds/TEDDY02.wav", "label": "teddy02", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Teddy Bear.toy SOUNDS_DOLL_T1": [1]}},
+ "TEDDY03": {"file": "sounds/TEDDY03.wav", "label": "teddy03", "format": "IMA ADPCM, 22050 Hz, mono, 0.323 s", "lists": {"Toyz/Teddy Bear.toy SOUNDS_DOLL_T1": [2]}},
+ "TEDDY04": {"file": "sounds/TEDDY04.wav", "label": "teddy04", "format": "IMA ADPCM, 22050 Hz, mono, 0.461 s", "lists": {"Toyz/Teddy Bear.toy SOUNDS_DOLL_T1": [3]}},
+ "TEDDY05": {"file": "sounds/TEDDY05.wav", "label": "teddy05", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Teddy Bear.toy SOUNDS_DOLL_T1": [4]}},
+ "TEDDY06": {"file": "sounds/TEDDY06.wav", "label": "teddy06", "format": "IMA ADPCM, 22050 Hz, mono, 0.415 s", "lists": {"Toyz/Teddy Bear.toy SOUNDS_DOLL_T1": [5]}},
+ "TEDDY07": {"file": "sounds/TEDDY07.wav", "label": "teddy07", "format": "IMA ADPCM, 22050 Hz, mono, 0.369 s", "lists": {"Toyz/Teddy Bear.toy SOUNDS_DOLL_T1": [6]}}
+}

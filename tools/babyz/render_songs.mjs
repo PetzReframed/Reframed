@@ -7,7 +7,7 @@
 //   node tools/babyz/render_songs.mjs OUTPUT [--soundfont FILE] [--game-dir DIR]
 //
 // The instrument set is never committed or shipped. BABYZ_SOUNDFONT or --soundfont names GeneralUser-GS.sf2, which
-// must have the SHA-256 below, and BABYZ_GAME_DIR or --game-dir the Babyz installation.
+// must have the SHA-256 below. Only an explicit --game-dir selects a private collection of songs.
 import {createHash} from "node:crypto";
 import {mkdirSync, readdirSync, readFileSync, writeFileSync} from "node:fs";
 import path from "node:path";
@@ -21,7 +21,7 @@ export const SONG_TAIL = 2;
 export const SOUNDFONT_SHA256 = "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe";
 export const MISSING_SOUNDFONT =
   "Set BABYZ_SOUNDFONT or pass --soundfont to name the GeneralUser GS v2.0.3 instrument set (GeneralUser-GS.sf2).";
-const MISSING_GAME = "Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation.";
+const ARRANGEMENTS = fileURLToPath(new URL("../../resources/babyz/songs/", import.meta.url));
 // spessasynth_core renders at most 128 samples a call.
 const QUANTUM = 128;
 
@@ -81,9 +81,8 @@ async function main(args, env) {
   if (positionals.length !== 1) throw new Error("Name one output folder for the rendered songs.");
   const soundfont = values.soundfont ?? env.BABYZ_SOUNDFONT;
   if (!soundfont) throw new Error(MISSING_SOUNDFONT);
-  const game = values["game-dir"] ?? env.BABYZ_GAME_DIR;
-  if (!game) throw new Error(MISSING_GAME);
-  const songs = path.join(game, "Resource", "Songz"), output = positionals[0];
+  const songs = values["game-dir"] ? path.join(values["game-dir"], "Resource", "Songz") : ARRANGEMENTS;
+  const output = positionals[0];
   const files = songFiles(songs);
   if (!files.length) throw new Error(`${songs} holds no MIDI file.`);
   const instruments = await loadInstruments(soundfont);

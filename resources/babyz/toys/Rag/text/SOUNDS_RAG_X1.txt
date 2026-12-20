@@ -1,0 +1,12 @@
+Sounds root path=Art\Sprites\Toyz\Rag_X1\Sounds
+ragdrop1.wav
+ragdrop2.wav
+ragdrop3.wav
+ragdrop4.wav
+ragdrop5.wav
+ragwipe1.wav
+ragwipe2.wav
+ragwipe3.wav
+ragwipe4.wav
+ragwipe5.wav
+ragwipe6.wav

@@ -17,6 +17,7 @@ from tools.babyz.base_pose import animation_layout, decode_animation_group
 from tools.babyz.milk_materials import doll_materials, frame_angles
 from tools.babyz.pose_preview import moved_pose_balls
 from tools.babyz.nursery_preview import DOLLS, OUTLINED_TOYS, RESTING_3D_TOYS
+from tools.babyz.program import script_source
 
 
 def _index(color: dict | None) -> int:
@@ -56,7 +57,7 @@ def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
         raise AssetError(f"{toy} is not a doll")
     model, _, roll = RESTING_3D_TOYS[toy]
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    report = doll_materials(module, (game_dir / "Babyz.exe").read_bytes(), colors, model, toy, roll)
+    report = doll_materials(module, script_source(game_dir), colors, model, toy, roll)
     return toy_model(module, colors, toy, report)
 
 
@@ -67,7 +68,7 @@ DOLL_ACTIONS = tuple(n for n in range(3, 25) if n != 10)
 def has_doll_actions(game_dir: Path) -> bool:
     """A resting-only model can still be shown on a Nursery page. A partial movement script is an error."""
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    script = ScpFile(module.get("SCP", "DOLL"), command_table((game_dir / "Babyz.exe").read_bytes()))
+    script = ScpFile(module.get("SCP", "DOLL"), command_table(script_source(game_dir)))
     if set(script.actions) == {4}:
         return False
     if not all(n in script.actions and script.actions[n].scripts for n in DOLL_ACTIONS):
@@ -80,8 +81,8 @@ def playable_dolls(game_dir: Path, colors: list[str], names) -> dict:
     from tools.babyz.baby_model import pack_frame
 
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    executable = (game_dir / "Babyz.exe").read_bytes()
-    script = ScpFile(module.get("SCP", "DOLL"), command_table(executable))
+    commands = script_source(game_dir)
+    script = ScpFile(module.get("SCP", "DOLL"), command_table(commands))
     actions = {n: motion_frames(script.scripts[script.actions[n].scripts[0]]) for n in DOLL_ACTIONS}
     header = module.get("BHD", "DOLL")
     _, ends = animation_layout(header)
@@ -102,7 +103,7 @@ def playable_dolls(game_dir: Path, colors: list[str], names) -> dict:
         if toy not in DOLLS:
             raise AssetError(f"{toy} is not a doll")
         name, _, roll = RESTING_3D_TOYS[toy]
-        report = doll_materials(module, executable, colors, name, toy, roll)
+        report = doll_materials(module, commands, colors, name, toy, roll)
         model = toy_model(module, colors, toy, report)
         del model["palette"], model["frame"]
         sections = lnz_sections(module.get("LNZ", name))

@@ -1,0 +1,68 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Angel Wings.clo",
+  "origin": "installation",
+  "size": 102977,
+  "sha256": "27523f8617368258d45bfbe854bd2f85d540062ff4e6455d6dfd94787ab4bd05",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 12288,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 45056,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 49152,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 11568
+    },
+    "sha256": {
+      "pe/headers.bin": "3289503653e48f11d126790109bf26bb0a844889c9dd3e2b3055c3d9be3010b3",
+      "pe/.text.bin": "c3c512e5835ce3a18833431bd6cc61681a9dccd32769977becc0e0f0bccca0ca",
+      "pe/.rdata.bin": "ddecafe6f34d7574d1ac8388ca59f3eba740847373b03f9536e120736c1b1eee",
+      "pe/.data.bin": "d2b0a6d239fdea00f056dceebc691e0bdd9afa7896862a6fc1a21e6854696b8f",
+      "pe/.reloc.bin": "f250df15c5877480c5492ca5d7d3707f174b54436fd0d1380a00d3d425a1d646",
+      "pe/debug.bin": "05dcc62836e0b3a3a8c6bc3719982098b5fb654c617fe2ef0efa975b5924c40b"
+    }
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_ANGELWINGS", "language": 1033, "codepage": 0, "rva": 33600, "size": 3435, "sha256": "bf22a9e8ba78e9fba4e38785da16ee71297088572c29e42f745a3e4ffca865cb", "kind": "lnz", "file": "lnz/CLOT_ANGELWINGS.clz"},
+    {"type": "FLH", "name": "CLOT_ANGELWINGS_AWAY", "language": 1033, "codepage": 0, "rva": 37040, "size": 132, "sha256": "12c3d4a358ec5d87e7be6069ba2729ed215f4915cfca6a10bd6285d3858307aa", "kind": "filmstrips", "file": "filmstrips/CLOT_ANGELWINGS_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_ANGELWINGS_AWAY", "language": 1033, "codepage": 0, "rva": 37176, "size": 6812, "sha256": "9ab9c8a4d26d5f688e2b4d59e6545632561ffe77c8dab8016262ff73b9bfa821", "kind": "filmstrips", "file": "filmstrips/CLOT_ANGELWINGS_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_ANGELWINGS_AWAY.flh", "palette": "game"}, "picture": {"sha256": "1ee0c890a57272bcef3feb78454cabaa9bab1da530bb9cb6fd16e4d1c9d82a5d", "size": 7890, "width": 52, "height": 131, "bits": 8, "head": "424dd21e0000000000003604000028000000340000008300000001000800000000009c1a000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_ANGELWINGS", "language": 1033, "codepage": 0, "rva": 43992, "size": 81, "sha256": "3a98cd42dbfc4833deb59202638ac028128d357f5216d8f01b828a53ffcaa9bc", "kind": "text", "file": "text/BEVENT_CLOT_ANGELWINGS.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_ANGELWINGS", "language": 1033, "codepage": 0, "rva": 44080, "size": 64, "sha256": "fb139e4e54c7dfbdc889141e4b5897e5ed1ab7942443faaa6d3fd71e3ac64076", "kind": "text", "file": "text/SOUNDS_CLOT_ANGELWINGS.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 44144, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 44224, "size": 106, "sha256": "88323e16bc226b03b83f6807de8d5e68b7581ddaa8a79c7e256956f416ad1c01", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33520, "size": 76, "sha256": "1d4da4ad32fef636d6718aa4ec25411b3f470c3904a252d89d121ff2b560265f", "kind": "load info", "file": "load info.json"}
+  ]
+}

@@ -1,0 +1,5 @@
+Sounds root path=Art\Sprites\Toyz\Pres_W1\Sounds
+gift_lidpickup01.wav
+gift_lidpickup02.wav
+gift_liddrop01.wav
+gift_liddrop02.wav

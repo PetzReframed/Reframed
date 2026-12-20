@@ -1,0 +1,74 @@
+{
+  "format": "petz-module-v1",
+  "install": "Resource/Clothes/Bee Jumper.clo",
+  "origin": "installation",
+  "size": 210028,
+  "sha256": "7b67dab6bbbb086a69205c57b8f252c224cc314e2e6822f210b63fee28de4630",
+  "pe": {
+    "headers": "pe/headers.bin",
+    "sections": [
+      {
+        "name": ".text",
+        "offset": 4096,
+        "size": 4096,
+        "file": "pe/.text.bin"
+      },
+      {
+        "name": ".rdata",
+        "offset": 8192,
+        "size": 20480,
+        "file": "pe/.rdata.bin"
+      },
+      {
+        "name": ".data",
+        "offset": 28672,
+        "size": 4096,
+        "file": "pe/.data.bin"
+      },
+      {
+        "name": ".rsrc",
+        "offset": 32768,
+        "size": 122880,
+        "resources": true
+      },
+      {
+        "name": ".reloc",
+        "offset": 155648,
+        "size": 4096,
+        "file": "pe/.reloc.bin"
+      }
+    ],
+    "debug": {
+      "offset": 159744,
+      "file": "pe/debug.bin"
+    },
+    "resources": {
+      "rva": 32768,
+      "size": 119584
+    },
+    "sha256": {
+      "pe/headers.bin": "8772cfa688753b72885ca54ece212f2c8233238fbd2054091946f51651f11f8d",
+      "pe/.text.bin": "e0d61acefb7d29c63983ee80ead92911209cb8d27b0b5d9bc5199c15989c9248",
+      "pe/.rdata.bin": "a7445b77b660355c44bfc33ba2e36d26e778d8022ae3a18fbc17426ed7ca6d8c",
+      "pe/.data.bin": "600e7325d83b33368fb41afe6c76e8d162f9ac588125a0cd31b12e16013ab973",
+      "pe/.reloc.bin": "8372278bdc59223a106f1ba9e4028a0b0a8f2577e750b764d876299bab73a6ba",
+      "pe/debug.bin": "6c55d37471e78ee1f1c33c720ea9ecb6b360b7c4d091b4f3045a7f7c811ec46f"
+    }
+  },
+  "shared": {
+    "pe/.reloc.bin": "clothes/Amoeba Onesie/pe/.reloc.bin",
+    "pe/.text.bin": "clothes/Amoeba Onesie/pe/.text.bin"
+  },
+  "entries": [
+    {"type": "CLZ", "name": "CLOT_JUMPERBEE", "language": 1033, "codepage": 0, "rva": 33680, "size": 2349, "sha256": "568bb073410cab1015d3730b106eed6adc59f69649b8fc9e9baf16af9a97425c", "kind": "lnz", "file": "lnz/CLOT_JUMPERBEE.clz"},
+    {"type": "FLH", "name": "CLOT_JUMPERBEE", "language": 1033, "codepage": 0, "rva": 36032, "size": 412, "sha256": "5a9097ec27a35f2a8ab8c0c51c00fdc223166a1d4471296b011e9b54619bfbaf", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERBEE.flh", "note": {"label": "Bee Jumper"}},
+    {"type": "FLH", "name": "CLOT_JUMPERBEE_AWAY", "language": 1033, "codepage": 0, "rva": 36448, "size": 52, "sha256": "bd6e5237010f368213482b801ba9356cdee84115abd32ff122c72502a3d5dab5", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERBEE_AWAY.flh"},
+    {"type": "FLM", "name": "CLOT_JUMPERBEE", "language": 1033, "codepage": 0, "rva": 36504, "size": 105448, "sha256": "f76eb7c3755807398ae38efcf80a006860949021c1b3d8939e18bcaf111b172c", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERBEE.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERBEE.flh", "palette": "game", "label": "Bee Jumper"}, "picture": {"sha256": "3b0428da4c43fe38bea3ab6ccc1631bcf523a3b26bf0c409ccaddea3afcd9d3f", "size": 114178, "width": 116, "height": 975, "bits": 8, "head": "424d02be010000000000360400002800000074000000cf0300000100080000000000ccb9010000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50]}},
+    {"type": "FLM", "name": "CLOT_JUMPERBEE_AWAY", "language": 1033, "codepage": 0, "rva": 141952, "size": 10080, "sha256": "bf0cb5b854e10a1110a6a237616ea1a9084b3b260b61909b511dbad4001a1322", "kind": "filmstrips", "file": "filmstrips/CLOT_JUMPERBEE_AWAY.jxl", "note": {"frames": "filmstrips/CLOT_JUMPERBEE_AWAY.flh", "palette": "game"}, "picture": {"sha256": "0395af24dc855b78c627ab02ce7e1991fe20f13969450c19f5f611e8d4ccfd2f", "size": 11158, "width": 80, "height": 126, "bits": 8, "head": "424d962b0000000000003604000028000000500000007e00000001000800000000006027000000000000000000000000000000000000", "palette": "9a7a548ed3dd", "defaults": [50, 66]}},
+    {"type": "TXT", "name": "BEVENT_CLOT_JUMPERBEE", "language": 1033, "codepage": 0, "rva": 152032, "size": 63, "sha256": "5c2c91c903bbd7c3cf068d576aaad3de0cbddb13a035d4044957fab6ee3848ad", "kind": "text", "file": "text/BEVENT_CLOT_JUMPERBEE.txt"},
+    {"type": "TXT", "name": "SOUNDS_CLOT_JUMPERBEE", "language": 1033, "codepage": 0, "rva": 152096, "size": 67, "sha256": "382c36c65ac18676dc0edd5889cba10b20ec14ebc20a5e079e236048e4c79482", "kind": "text", "file": "text/SOUNDS_CLOT_JUMPERBEE.txt"},
+    {"type": 6, "name": 1, "language": 1033, "codepage": 0, "rva": 152168, "size": 78, "sha256": "4b376482760fa4cb3fffce69ff3709ea09d70f8f0c8f77550087d411e82361ca", "kind": "strings", "file": "strings.json"},
+    {"type": 6, "name": 63, "language": 1033, "codepage": 0, "rva": 152248, "size": 100, "sha256": "54b554ede74d904648415591b2e3a9f1d3a15ad7eb6ae3de141f4345f21b4db8", "kind": "strings", "file": "strings.json"},
+    {"type": 10, "name": 1003, "language": 1033, "codepage": 0, "rva": 33600, "size": 76, "sha256": "dd11a74299f0b0cd02c656766e4229f95dfd6bcfa43fdf59e7bfde6b2ab86fa8", "kind": "load info", "file": "load info.json"}
+  ]
+}

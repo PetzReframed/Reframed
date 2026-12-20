@@ -57,6 +57,8 @@ The [mod catalog](https://github.com/PetzReframed/Reframed-Mods), [Rehome bot](h
 
 The [MIT licence](LICENSE) covers Reframed’s code and documentation. The original games, artwork, sounds and other game content belong to their respective rights holders.
 
+The 15 [Babyz MIDI arrangements](docs/babyz/songs.md#reframed-arrangements) created for Reframed are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
 [petz-win]: https://github.com/PetzReframed/Reframed/releases/latest/download/Petz-Reframed-windows-x64.exe
 [petz-mac]: https://github.com/PetzReframed/Reframed/releases/latest/download/Petz-Reframed-macos-universal.dmg
 [petz-linux]: https://github.com/PetzReframed/Reframed/releases/latest/download/Petz-Reframed-linux-x64.deb

@@ -2,6 +2,32 @@
 
 The Family Room's Record Player plays the songs of the game's `Resource\Songz` folder, one coloured record for each song, and a baby who hears it may dance, sing or listen. This page traces how `Babyz.exe` lists the songs and colours their records, how the record cabinet hands the records out, how the player plays them and how the baby hears them, then how the prepared Family Room renders the songs and plays them. The original's songs need DirectX 6.1's DirectMusic and a sound card.
 
+## Reframed arrangements
+
+The [15 MIDI files](../../resources/babyz/songs/) are new instrumental arrangements of public-domain tunes. The [CC0 1.0 dedication](../../resources/babyz/songs/LICENSE.txt) applies to the arrangements and their MIDI sequences. The original game's files and the GeneralUser GS instrument set have their own terms.
+
+The Record Player identifies records by filename. Keeping the names preserves the colours saved for the cabinet and the baby's responses to particular songs. Each score has new accompaniment, dynamics and instrument parts. For example, the voices enter in turn in *Row, Row, Row Your Boat* and a short percussion accent marks the pop in *Pop Goes the Weasel*.
+
+The references below identify the tunes and particular historical variants. The folk tunes vary between editions. The arrangements take liberties with keys, phrasing, repeats and endings.
+
+| Record | Tune and source |
+| --- | --- |
+| `Bingo.mid` | The Derbyshire tune in [Gomme, *The Traditional Games of England, Scotland, and Ireland*, vol. I, p. 29](https://www.gutenberg.org/cache/epub/41727/pg41727-images.html#GameI_48) |
+| `Brahms.mid` | Brahms, *Wiegenlied*, Op. 49 No. 4, [first edition, p. 11](https://brahmsinstitut.de/Archiv/web/bihl_digital/jb_erstdrucke/op_049_s_011.jpg) |
+| `Good Fellow.mid` | *For He's a Jolly Good Fellow* combines the [Malbrough tune in Grove](https://en.wikisource.org/wiki/A_Dictionary_of_Music_and_Musicians/Malbrough) with the [Remick folio, no. 26, p. 14](https://s9.imslp.org/files/imglnks/usimg/a/a5/IMSLP729142-PMLP1160522-remickfolioofmov00newy.pdf#page=16) |
+| `London Bridge.mid` | [Bancroft, *Games for the Playground, Home, School and Gymnasium*, p. 278](https://www.gutenberg.org/files/25660/25660-h/25660-h.htm#Page_278) |
+| `Mary Had.mid` | *Mary Had a Little Lamb* uses the familiar *Merrily We Roll Along* refrain from [*Good-Night, Ladies*, no. 38](https://commons.wikimedia.org/wiki/File:38_Good-Night,_Ladies.png) |
+| `Minuet G.mid` | Beethoven, [Minuet in G, WoO 10 No. 2, Breitkopf & Härtel, p. 106](https://ks15.imslp.org/files/imglnks/usimg/6/63/IMSLP58214-PMLP30934-Beethoven_Werke_Breitkopf_Serie_18_No_194_WoO_10.pdf#page=2) |
+| `Old MacDonald.mid` | *Old MacDonald Had a Farm*, a folk variant of [*Ohio* in Nettleingham, *Tommy's Tunes*, no. 89](https://urresearch.rochester.edu/fileDownloadForInstitutionalItem.action?itemFileId=65495&itemId=19700#page=84) |
+| `Polly Wolly.mid` | *Polly Wolly Doodle* from the [*Northwestern University Song Book*, p. 93](https://archive.org/details/northwesternuniv00robe/page/93/mode/1up) |
+| `Pop Goes.mid` | *Pop Goes the Weasel*, [J. W. Porter edition, Library of Congress](https://tile.loc.gov/storage-services/public/music/mussm2-sm1853-220280/mussm2-sm1853-220280.pdf) |
+| `Rockabye.mid` | The lullaby chorus of [Effie I. Canning, *Rock-a-Bye Baby*, p. 4](https://levysheetmusic.mse.jhu.edu/sites/default/files/collection-images/106-143-002.jpg) |
+| `Row Row.mid` | [*Row, Row, Row Your Boat*, no. 28 in *I Hear America Singing*](https://commons.wikimedia.org/wiki/File:28_Row_Row_Row_Your_Boat.png) |
+| `Skip To.mid` | *Skip to My Lou*, [Wolford, *The Play-Party in Indiana*, p. 89](https://archive.org/details/playpartyinindia00wolfiala/page/89/mode/1up) |
+| `Sonatina.mid` | Moderato, [Sonatina in G, Anh. 5 No. 1, Breitkopf & Härtel, p. 183](https://ks15.imslp.org/files/imglnks/usimg/e/ee/IMSLP51816-PMLP96125-Beethoven_Werke_Breitkopf_Serie_16_No_160_Zwei_Leichte_Sonaten_No_1_in_G.pdf#page=1), attributed to Beethoven |
+| `This Old Man.mid` | [Baring-Gould and Sharp, *English Folk-Songs for Schools*, no. 46, p. 94](https://archive.org/details/englishfolksongs00bari/page/94/mode/1up) |
+| `Twinkle.mid` | *Twinkle, Twinkle, Little Star* uses the traditional *Ah, vous dirai-je maman* tune heard in the [theme of Mozart's variations, K. 265](https://www.bach-cantatas.com/Uni/Mozart_12_Variations_K.265.pdf#page=1) |
+
 ## The songs
 
 The installation's `Resource\Songz` folder holds fifteen MIDI files: `Bingo.mid`, `Brahms.mid`, `Good Fellow.mid`, `London Bridge.mid`, `Mary Had.mid`, `Minuet G.mid`, `Old MacDonald.mid`, `Polly Wolly.mid`, `Pop Goes.mid`, `Rockabye.mid`, `Row Row.mid`, `Skip To.mid`, `Sonatina.mid`, `This Old Man.mid` and `Twinkle.mid`. It holds no instrument set: DirectMusic supplies the instruments.
@@ -83,9 +109,16 @@ The plan walks the baby to the player. A baby that does not cry dances to a song
 
 A browser has no MIDI synthesizer of its own: the Web MIDI API passes MIDI to a device and plays nothing itself. The project gives every original format a converted form, so each song is rendered to audio once, before a Family Room page is prepared.
 
-[`render_songs.mjs`](../../tools/babyz/render_songs.mjs) renders every `*.mid` file of the installation's `Resource\Songz` with [spessasynth_core](https://www.npmjs.com/package/spessasynth_core/v/4.4.16) 4.4.16 and the [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) v2.0.3 instrument set by S. Christian Collins. It writes `<song>.flac` for each `<song>.mid`, 16-bit stereo at 22,050 Hz, with the project's own FLAC encoder (`encodeBrowserFlac` in [`browser-sound-flac.js`](../../web/shared/browser-sound-flac.js)). A render starts at the file's start, as the original's playback does, so any silence before the first note stays, and it ends two seconds after the file's last event, for the last notes' release and the reverb.
+[`render_songs.mjs`](../../tools/babyz/render_songs.mjs) renders the Reframed scores with [spessasynth_core](https://www.npmjs.com/package/spessasynth_core/v/4.4.16) 4.4.16 and the [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) v2.0.3 instrument set by S. Christian Collins. It writes `<song>.flac` for each `<song>.mid`, 16-bit stereo at 22,050 Hz, with the project's own FLAC encoder (`encodeBrowserFlac` in [`browser-sound-flac.js`](../../web/shared/browser-sound-flac.js)). A render starts at the file's start, as the original's playback does, so any silence before the first note stays, and it ends two seconds after the file's last event, for the last notes' release and the reverb.
 
-After `npm ci`, run `node tools/babyz/render_songs.mjs <folder>`. `BABYZ_SOUNDFONT` or `--soundfont` names `GeneralUser-GS.sf2`, which the tool accepts only with the SHA-256 `9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe`, and `BABYZ_GAME_DIR` or `--game-dir` names the installation. Without either the tool stops with one sentence that names the variable. The instrument set is not in the repository and is not shipped, and the package is a development dependency ([browser dependencies](../setup/browser-dependencies.md#build-tools-development-only)). The rendered songs come from the installation, so they stay in local storage like the other files made from it.
+Run `npm ci` and set `BABYZ_SOUNDFONT` to the [pinned GeneralUser GS file](../setup/browser-dependencies.md#build-tools-development-only). Render into a fresh folder, then prepare the house with those songs.
+
+```sh
+node tools/babyz/render_songs.mjs local/reframed-songs
+python -m tools.babyz.house_browser house.html --voice --songs local/reframed-songs
+```
+
+The renderer always starts with the Reframed scores, even if `BABYZ_GAME_DIR` is set. To render a private collection instead, pass `--game-dir "<installation>"` to the renderer. It reads the MIDI files in that installation's `Resource/Songz`. Keep those renders in a separate private folder and use the same game directory to prepare the house.
 
 ## The prepared Family Room
 
