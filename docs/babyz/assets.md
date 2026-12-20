@@ -49,6 +49,11 @@ Rebuild the house and recreate the container together when updating. The browser
 the entry page and reuses unchanged files by their hashes. Reload open tabs after changing the
 mount because the server serves only the current house.
 
+## Bugs
+
+- [An incomplete Babyz card could replace the wrong part of the chooser](bugs/port/chooser-card-markers.md)
+- [A house replacement could break the running game](bugs/port/house-replacement.md)
+
 ## Check the rebuilt house
 
 In **Actions > Browser tests > Run workflow**, choose **Run only the rebuilt Babyz resource and browser checks** to test this game on its own. The workflow rebuilds the committed files, runs every resource comparison and plays through the house in Chromium. The browser uses the [same server](../../tests/babyz/check_browser_authored_nursery.py) as the small generated rooms. The [house check](../../tests/babyz/check_built_house.py) makes a new baby, two portraits and a wardrobe on each run. It needs no saved baby or room from an installation.

@@ -242,6 +242,11 @@ class RouteTableTests(unittest.TestCase):
                 self.assertEqual(get('/babyz')[0], 308 if enabled else 404)
                 self.assertEqual(get('/babyz/')[0], 200 if enabled else 404)
                 self.assertEqual(get('/babyz/stock-house.sha256')[0], 404)
+        get = start(production_handler(base(True), babyz_house_dir=house), GameServer)
+        opening, closing = b'<!-- babyz-card -->', b'<!-- /babyz-card -->'
+        for malformed in (opening, closing, closing + opening, opening * 2 + closing, opening + closing * 2):
+            with self.subTest(markers=malformed), patch('server.shared.server.with_public_url', return_value=malformed):
+                self.assertEqual(get(GAMES_PAGE)[2], malformed)
         index.write_bytes(index.read_bytes() + b'<!-- changed -->')
         with self.assertRaisesRegex(ValueError, 'stock house'):
             production_handler(base(True), babyz_house_dir=house)

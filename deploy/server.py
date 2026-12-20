@@ -277,13 +277,20 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             page = super().entry_page(raw)
             if not babyz_house_dir or not self.game_chooser or urlsplit(self.path).path != GAMES_PAGE:
                 return page
+            opening, closing = b'<!-- babyz-card -->', b'<!-- /babyz-card -->'
+            if page.count(opening) != 1 or page.count(closing) != 1:
+                return page
+            before, _, rest = page.partition(opening)
+            _, end, after = rest.partition(closing)
+            if not end:
+                return page
             # Keep the chooser a plain link even before the language catalogue loads.
             card = (b'<li><a href="/babyz/" data-game="babyz"><span class="tile">'
                     b'<img src="/babyz/icons/icon-192.png" alt="" width="96" height="96"></span>'
                     b'<span class="card-heading"><span class="name" id="babyz-name">Babyz Reframed</span>'
                     b'<span class="play"><span data-i18n="chooser.play">Play in browser</span>'
                     b'<span aria-hidden="true">&#8599;</span></span></span></a></li>')
-            return re.sub(b'<!-- babyz-card -->.*?<!-- /babyz-card -->', card, page, count=1, flags=re.S)
+            return before + card + after
 
         def is_voice_worker_response(self):
             return (super().is_voice_worker_response() or

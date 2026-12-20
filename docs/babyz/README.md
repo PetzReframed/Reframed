@@ -289,6 +289,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [An incomplete Babyz card could replace the wrong part of the chooser](bugs/port/chooser-card-markers.md) | The server leaves the page unchanged when the card markers are missing, repeated or reversed. |
 | [A house replacement could break the running game](bugs/port/house-replacement.md) | If a prepared file changes while the server is running, the browser can still load the version the server verified at startup. |
 | [A rooms-only restore could switch babies](bugs/port/restore-active-baby.md) | Restoring room settings keeps the active baby when the backup contains no roster. |
 | [A selected house baby could still look like the default baby](bugs/port/appearance-before-storage.md) | The house reads the baby's appearance and clothes before it starts drawing. |
