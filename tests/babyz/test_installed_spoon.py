@@ -1,8 +1,8 @@
 """Compare the prepared Kitchen's spoon feeding and food closet with a supplied Babyz installation
 (babyz/feeding.md#spoon-and-hand-feeding, babyz/kitchen.md#the-food-closet).
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_spoon`. Each case compares the bytes at
-the addresses the pages cite, so a different build fails instead of passing silently. Nothing is written.
+Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_spoon`. The live poses and eating
+sounds also run against rebuilt files. The code comparisons need the original executable. Nothing is written.
 """
 import json
 import os
@@ -279,53 +279,6 @@ class InstalledSpoonTests(unittest.TestCase):
         self.assertEqual(len(empty["points"]), 23)
         self.assertNotEqual(full["shapes"], empty["shapes"])
 
-    @unittest.skipUnless(NODE, "Node.js draws the converted Spoon")
-    def test_the_held_spoon_projects_the_same_balls_as_its_prepared_poses(self):
-        _, _, _, colors = indexed_bitmap(self.room.get("BMP", "KITCHEN"))
-        view = spoon_view(self.game, colors, 400, 300, (200, 150),
-                          {"banana-food-jar": FOOD_COLORS["Banana Food Jar"]}, live=True)
-        spoon = ET.fromstring(view).find("./g")
-        encoded = spoon.find("./g[@id='spoon-live']").get("data-model")
-        script = """
-import {spoonFrame} from %s;
-let text = "";
-for await (const chunk of process.stdin) text += chunk;
-const model = JSON.parse(text), rest = {yaw: 0, rotationYZ: 0};
-process.stdout.write(JSON.stringify({
-  empty: spoonFrame(model, rest, null, false),
-  bitten: spoonFrame(model, rest, null, true),
-  "full-banana-food-jar": spoonFrame(model, rest, "banana-food-jar", false),
-  turned: spoonFrame(model, {yaw: 30, rotationYZ: 6}, null, false).data,
-  near: spoonFrame(model, {yaw: 30, rotationYZ: 6, distance: 16}, null, false).data
-}));
-"""
-        module = json.dumps((ROOT / "web/babyz/spoon.mjs").as_uri())
-        done = subprocess.run([NODE, "--input-type=module", "-e", script % module], input=encoded, cwd=ROOT,
-                              capture_output=True, text=True, check=True, timeout=30)
-        live = json.loads(done.stdout)
-        for node in spoon.findall("./g[@data-spoon-pose]"):
-            with self.subTest(pose=node.get("data-spoon-pose")):
-                prepared = prepared_picture(ET.tostring(node, encoding="unicode"))
-                self.assertEqual(prepared_picture(live[node.get("data-spoon-pose")]["markup"]), prepared)
-        self.assertEqual(live["empty"]["data"]["drawRect"], spoon.get("data-draw-rect"))
-        model = json.loads(encoded)
-
-        def turned(index, depth):
-            x, y, z = model["frame"][index][:3]
-            x, y, z = x * 100 >> 8, y * 100 >> 8, z * depth >> 8
-            x, z = rotate_pair(x, z, rotation_coefficients(30))
-            y, z = rotate_pair(y, z, rotation_coefficients(6))
-            y, _ = rotate_pair(y, z, rotation_coefficients(after_tilt(30)))
-            return f"{x},{y}"
-
-        # The projected length rounds to 26 at both 100 and 61. A hand 16 away therefore takes the Z
-        # scale to 61 on the first pass and 37 on the second, leaving the other two axes at 100.
-        self.assertEqual(model["scales"]["points"], 100)
-        for name, index in (("hold", 2), ("mouth", 4), ("dip", 18)):
-            self.assertEqual(live["empty"]["data"][name + "Ball"], spoon.get(f"data-{name}-ball"))
-            self.assertEqual(live["turned"][name + "Ball"], turned(index, 100))
-            self.assertEqual(live["near"][name + "Ball"], turned(index, 37))
-
     def test_scripts_hold_the_bite_and_the_layered_eating_actions(self):
         module = PeFile(self.game / "Resource/BabyzRez.dll")
         specs = command_table((self.game / "Babyz.exe").read_bytes())
@@ -350,17 +303,6 @@ process.stdout.write(JSON.stringify({
             "chew": [(count, ((1 if count == 8 else 2, tuple(range(slot, slot + 5))),)) for count, slot in chews],
             "swallow": [(13, ((2, (2440,)),))] * 2, "hand-bite": [(0, (chomp,))]})
 
-    def test_eating_slots_name_recordings_of_the_baby_sound_library(self):
-        module = PeFile(self.game / "Resource/BabyzRez.dll")
-        entry = next(r for r in module.resources if (r.kind, r.name) == ("TXT", "CUSND"))
-        _, rows = sound_paths(module, entry)
-        self.assertEqual({slot: rows[slot].strip() for slot in (2400, 2404, 2420, 2423, 2430, 2433, 2440)}, {
-            2400: "shared\\chewsoft01.wav", 2404: "shared\\chewsoft05.wav", 2420: "shared\\chomp01.wav",
-            2423: "shared\\chomp04.wav", 2430: "shared\\spoonmouth01.wav", 2433: "shared\\spoonmouth04.wav",
-            2440: "shared\\swallow01.wav"})
-        waves = {r.name for r in PeFile(self.game / "Resource/Babyz2Snd.dll").resources if r.kind == "WAV"}
-        self.assertLessEqual({"CHEWSOFT01", "CHOMP01", "SPOONMOUTH01", "SWALLOW01"}, waves)
-
     def test_food_closet_lists_the_spoon_first(self):
         order = catalogue_order(self.game)
         self.assertEqual(order[:6], FIRST_STEP)
@@ -370,3 +312,68 @@ process.stdout.write(JSON.stringify({
         self.assertEqual(ids[:6], [10071, 10070, 10060, 10043, 10040, 10039])
         self.assertEqual(ids, sorted(ids, reverse=True))
         self.assertEqual(AWAY_OFFSET, 2)
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltSpoonTests(unittest.TestCase):
+    @unittest.skipUnless(NODE, "Node.js draws the converted Spoon")
+    def test_the_held_spoon_projects_the_same_balls_as_its_prepared_poses(self):
+        game = Path(GAME_DIR)
+        _, _, _, colors = indexed_bitmap(PeFile(game / KITCHEN_MODULE).get("BMP", "KITCHEN"))
+        view = spoon_view(game, colors, 400, 300, (200, 150),
+                          {"banana-food-jar": FOOD_COLORS["Banana Food Jar"]}, live=True)
+        spoon = ET.fromstring(view).find("./g")
+        encoded = spoon.find("./g[@id='spoon-live']").get("data-model")
+        script = """
+import {spoonFrame} from %s;
+let text = "";
+for await (const chunk of process.stdin) text += chunk;
+const model = JSON.parse(text), rest = {yaw: 0, rotationYZ: 0};
+process.stdout.write(JSON.stringify({
+  empty: spoonFrame(model, rest, null, false),
+  bitten: spoonFrame(model, rest, null, true),
+  "full-banana-food-jar": spoonFrame(model, rest, "banana-food-jar", false),
+  turned: spoonFrame(model, {yaw: 30, rotationYZ: 6}, null, false).data,
+  near: spoonFrame(model, {yaw: 30, rotationYZ: 6, distance: 16}, null, false).data
+}));
+"""
+        module = json.dumps((ROOT / "web/babyz/spoon.mjs").as_uri())
+        done = subprocess.run([NODE, "--input-type=module", "-e", script % module], input=encoded, cwd=ROOT,
+                              capture_output=True, text=True, check=True, timeout=30)
+        live = json.loads(done.stdout)
+        poses = spoon.findall("./g[@data-spoon-pose]")
+        self.assertEqual([node.get("data-spoon-pose") for node in poses], ["empty", "bitten", "full-banana-food-jar"])
+        for node in poses:
+            with self.subTest(pose=node.get("data-spoon-pose")):
+                prepared = prepared_picture(ET.tostring(node, encoding="unicode"))
+                self.assertEqual(prepared_picture(live[node.get("data-spoon-pose")]["markup"]), prepared)
+        self.assertEqual(live["empty"]["data"]["drawRect"], spoon.get("data-draw-rect"))
+        model = json.loads(encoded)
+
+        def turned(index, depth):
+            x, y, z = model["frame"][index][:3]
+            x, y, z = x * 100 >> 8, y * 100 >> 8, z * depth >> 8
+            x, z = rotate_pair(x, z, rotation_coefficients(30))
+            y, z = rotate_pair(y, z, rotation_coefficients(6))
+            y, _ = rotate_pair(y, z, rotation_coefficients(after_tilt(30)))
+            return f"{x},{y}"
+
+        # The projected length rounds to 26 at both 100 and 61. A hand 16 away therefore takes the Z
+        # scale to 61 on the first pass and 37 on the second, leaving the other two axes at 100.
+        self.assertEqual(model["scales"]["points"], 100)
+        for name, index in (("hold", 2), ("mouth", 4), ("dip", 18)):
+            self.assertEqual(live["empty"]["data"][name + "Ball"], spoon.get(f"data-{name}-ball"))
+            self.assertEqual(live["turned"][name + "Ball"], turned(index, 100))
+            self.assertEqual(live["near"][name + "Ball"], turned(index, 37))
+
+    def test_eating_slots_name_recordings_of_the_baby_sound_library(self):
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        entry = next(r for r in module.resources if (r.kind, r.name) == ("TXT", "CUSND"))
+        _, rows = sound_paths(module, entry)
+        self.assertEqual({slot: rows[slot].strip() for slot in (2400, 2404, 2420, 2423, 2430, 2433, 2440)}, {
+            2400: "shared\\chewsoft01.wav", 2404: "shared\\chewsoft05.wav", 2420: "shared\\chomp01.wav",
+            2423: "shared\\chomp04.wav", 2430: "shared\\spoonmouth01.wav", 2433: "shared\\spoonmouth04.wav",
+            2440: "shared\\swallow01.wav"})
+        waves = {r.name for r in PeFile(game / "Resource/Babyz2Snd.dll").resources if r.kind == "WAV"}
+        self.assertLessEqual({"CHEWSOFT01", "CHOMP01", "SPOONMOUTH01", "SWALLOW01"}, waves)

@@ -1033,6 +1033,36 @@ def eat_held_groups(sources, master, *, chair=False):
     return groups, {str(action): [prefix, prefix]}, events
 
 
+def food_reaction_groups(sources, candidate, *, chair=False):
+    """Prepare the two exits from chewing in state 23. The spit plays a layer before cue 0 and releases
+    food on cue 3 (0x5a1085–0x5a1170). Taking it back into the hand uses cue 3 in the chair (0x5c6a1f)
+    or cue 2 on the floor (0x55f6b9). Keep the ordinary bite if either action is incomplete."""
+    if chair:
+        name, meta, spit, take = "chair", 465, (445, 42, 42, [1, 1 << 3]), (677, 42, 44, [1 << 3])
+    else:
+        name, meta, spit, take = "floor", 352, (349, 3, 3, [1, 1 << 3]), (393, 2, 11, [1 << 2])
+    actions = metascripts(sources, (meta, 12, 348))
+    voices = vocal_actions(sources, (110, 351))
+    if not actions or not voices:
+        return []
+    groups, variants, events = [], {}, {}
+    for action, start, end, masks in (spit, take):
+        found = frame_events(action, sources, start, end, cues=(0, 2, 3), layered=True)
+        if not found or [mask for _, mask, *_ in found[0] if mask] != masks:
+            return []
+        frames, commands = found
+        prefix = f"{name}-{action}-"
+        groups.append((prefix, start, end, frames))
+        variants[str(action)] = [prefix]
+        events[f"{action}-0"] = commands
+    scripts = candidate["chairScripts" if chair else "scripts"]
+    scripts["actions"].update(actions)
+    scripts["variants"].update(variants)
+    candidate["chairVocal" if chair else "vocalActions"].update(voices)
+    candidate.setdefault("frameEvents", {}).update(events)
+    return groups
+
+
 def chair_tray_groups(sources, master):
     """The reach to each tray slot (0x55c782-0x55c7fa), the hold, return, throws and taps. Action 451 and
     transition 455 are in eat_held_groups. A throw may play action 109 over its frames without a vocal request.
@@ -1264,6 +1294,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                 candidate.setdefault("chairVocal", {}).update(vocal_actions(sources, (22, 24, 25, 109)))
                                 if "chairScripts" in candidate:
                                     candidate["chairScripts"]["actions"].update(metascripts(sources, (464,)))
+                                    reactions = food_reaction_groups(sources, candidate, chair=True)
+                                    chair = chair[:-1] + reactions + chair[-1:]
                                     gestures = chair_frames(sources, master, REFUSAL_GROUPS, cues=(24,))
                                     refusal = metascripts(sources, (463, 12, 348))
                                     sounds_for_refusal = vocal_actions(sources, (108, 112, 118, 109))
@@ -1434,6 +1466,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                             if snack and follow:
                                                 idle += snack
                                                 scripts.update(follow)
+                                                idle += food_reaction_groups(sources, candidate)
                                     # The tickle joins where the page asks for it, the follow-up plays action 46, the
                                     # poop action 64 and the giggles are among the vocal actions, when all its groups
                                     # play (babyz/autonomous-play.md#tickling).

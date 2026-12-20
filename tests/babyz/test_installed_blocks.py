@@ -168,24 +168,6 @@ class InstalledBlockTests(unittest.TestCase):
         for address, value in MODULE_DOUBLES.items():
             self.assertEqual(struct.unpack("<d", module.get_data(address, 8))[0], value, hex(address))
 
-    def test_block_filmstrips_hold_the_groups_the_class_names(self):
-        toy = PeFile(Path(GAME_DIR) / MODULE)
-        counts = []
-        for letter in LETTERS:
-            name = f"BLOCK_{letter}"
-            frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
-            counts.append(len(frames))
-            self.assertEqual({group: len(filmstrip_group(frames, named_frame(frames, name, group)))
-                              for group in GROUPS}, GROUPS, name)
-            self.assertEqual(named_frame(frames, name, "StackNeutral"), 0, name)
-            if len(frames) == 61:
-                # The groups in the filmstrip's order, and the frame a new block shows.
-                self.assertEqual([frame["name"] for frame in frames if frame["name"]], list(GROUPS), name)
-                first = frames[0]
-                self.assertEqual((first["left"], first["top"], first["right"], first["bottom"]), NEW_BLOCK, name)
-        # Eleven filmstrips hold only those groups, 61 frames. One holds 141, with groups the class does not name.
-        self.assertEqual(sorted(counts), [61] * 11 + [141])
-
     def test_playroom_pages_hold_a_hidden_model_of_each_block(self):
         game = Path(GAME_DIR)
         rules = (Path(__file__).resolve().parents[2] / "web/babyz/blocks.mjs").read_text(encoding="utf-8")
@@ -216,6 +198,27 @@ class InstalledBlockTests(unittest.TestCase):
                     self.assertIn(f'toyScene.addEventListener("babyz-block-{event}", () => playFoley({call}));', html)
                 self.assertIn(" Press the top of the block bucket to take a block out,", html)
                 self.assertEqual(html.count(f'<script type="module">{rules}</script>'), 1)
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltBlockTests(unittest.TestCase):
+    def test_block_filmstrips_hold_the_groups_the_class_names(self):
+        toy = PeFile(Path(GAME_DIR) / MODULE)
+        counts = []
+        for letter in LETTERS:
+            name = f"BLOCK_{letter}"
+            frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
+            counts.append(len(frames))
+            self.assertEqual({group: len(filmstrip_group(frames, named_frame(frames, name, group)))
+                              for group in GROUPS}, GROUPS, name)
+            self.assertEqual(named_frame(frames, name, "StackNeutral"), 0, name)
+            if len(frames) == 61:
+                # The groups in the filmstrip's order, and the frame a new block shows.
+                self.assertEqual([frame["name"] for frame in frames if frame["name"]], list(GROUPS), name)
+                first = frames[0]
+                self.assertEqual((first["left"], first["top"], first["right"], first["bottom"]), NEW_BLOCK, name)
+        # Eleven filmstrips hold only those groups, 61 frames. One holds 141, with groups the class does not name.
+        self.assertEqual(sorted(counts), [61] * 11 + [141])
 
 
 if __name__ == "__main__":

@@ -44,7 +44,7 @@ class InstalledLiveBabyTests(unittest.TestCase):
         # the house. The house page shows it in every room with the crawl besides, and
         # tests.babyz.test_installed_crawl compares the frames the crawl adds.
         self.compare_room(KITCHEN_MODULE, "KITCHEN", {"chair": True, "crib": True, "reach": True, "table": True},
-                          2297)
+                          2396)
 
     def compare_room(self, module: str, backdrop: str, group_options: dict[str, bool], count: int) -> None:
         """Compares every frame of a room's pose view with the `group_options`, which shows `count` frames of the

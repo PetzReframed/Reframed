@@ -12,15 +12,18 @@ def check(source: Path):
     os.environ["BABYZ_GAME_DIR"] = str(source.resolve(strict=True))
     from tests.babyz.test_installed_adoption import RebuiltAdoptionTests
     from tests.babyz.test_installed_baby_drawing import InstalledBabyDrawingTests
+    from tests.babyz.test_installed_blocks import RebuiltBlockTests
     from tests.babyz.test_installed_clothing import RebuiltClothingTests
     from tests.babyz.test_installed_doll_drawing import InstalledDollDrawingTests
     from tests.babyz.test_installed_kitchen import RebuiltKitchenTests
     from tests.babyz.test_installed_live_baby import RebuiltLiveEntryTests
     from tests.babyz.test_installed_nursery_props import RebuiltNurseryPropTests
+    from tests.babyz.test_installed_spoon import RebuiltSpoonTests
 
     suite = unittest.TestSuite()
-    for group in (RebuiltAdoptionTests, InstalledBabyDrawingTests, RebuiltClothingTests, InstalledDollDrawingTests,
-                  RebuiltKitchenTests, RebuiltLiveEntryTests, RebuiltNurseryPropTests):
+    for group in (RebuiltAdoptionTests, InstalledBabyDrawingTests, RebuiltBlockTests, RebuiltClothingTests,
+                  InstalledDollDrawingTests, RebuiltKitchenTests, RebuiltLiveEntryTests, RebuiltNurseryPropTests,
+                  RebuiltSpoonTests):
         tests = unittest.defaultTestLoader.loadTestsFromTestCase(group)
         if not tests.countTestCases():
             raise SystemExit(f"No tests in {group.__name__}")

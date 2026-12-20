@@ -14,8 +14,8 @@ from server.petz.assets import PeFile, lnz_sections
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.care_fields import POD_FIELDS
 from tools.babyz.entry_animation import (CHAIR_HANDOFF_GROUPS, CHAIR_IDLE_GROUPS, REFUSAL_GROUPS, chair_frames,
-                                         chair_tray_groups, eat_held_groups, metascripts, table_groups,
-                                         transition_action, vocal_actions)
+                                         chair_tray_groups, eat_held_groups, food_reaction_groups, layered_poses,
+                                         metascripts, table_groups, transition_action, vocal_actions)
 from tools.babyz.nursery_inventory import sound_paths
 from tools.babyz.nursery_preview import toy_filmstrip
 from tools.babyz.pose_preview import TRAY_BALL, added_ball
@@ -380,6 +380,38 @@ class InstalledFeedingTests(unittest.TestCase):
                               for _, start, end, frames in gestures],
                              [(42, 42, 2639, 2662, 1 << 24)] * 2 + [(42, 42, 2663, 2678, 1 << 24)] * 2 +
                              [(42, 42, 2679, 2702, 0)])
+
+    def test_prepared_spit_and_mouth_pickup_actions(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        specs = command_table(self.exe.data)
+        master = ScpFile(module.get("SCP", "BABY"), specs)
+        for child in ("CU", "SH", "CR"):
+            with self.subTest(child=child):
+                sources = [("BABY", master), (child, ScpFile(module.get("SCP", child), specs))]
+                candidate = {"scripts": {"actions": {}, "variants": {}}, "vocalActions": {},
+                             "chairScripts": {"actions": {}, "variants": {}}, "chairVocal": {}}
+                groups = food_reaction_groups(sources, candidate, chair=True) + food_reaction_groups(sources, candidate)
+                self.assertEqual([(name, start, end, frames[0][0], frames[-1][0])
+                                  for name, start, end, frames in groups], [
+                    ("chair-445-", 42, 42, 2719, 2759), ("chair-677-", 42, 44, 2989, 2967),
+                    ("floor-349-", 3, 3, 5434, 5474), ("floor-393-", 2, 11, 4317, 4301)])
+                self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask], [
+                    (2739, 1), (2743, 8), (2977, 8), (5454, 1), (5458, 8), (4306, 4)])
+                self.assertEqual(candidate["frameEvents"], {
+                    "445-0": [(8, "action", 110, 1)], "349-0": [(8, "action", 110, 1)],
+                    "677-0": [(10, "sound", (2420, 2421, 2422, 2423))],
+                    "393-0": [(9, "sound", (2420, 2421, 2422, 2423))]})
+                for key, meta, number in (("chairScripts", "465", 445), ("scripts", "352", 349)):
+                    self.assertEqual(candidate[key]["actions"][meta],
+                                     [[["playAction2", action, 1] for action in (12, number, 348)]])
+                voices = candidate["chairVocal"]
+                self.assertEqual(voices, candidate["vocalActions"])
+                self.assertEqual([slots for _, events in voices["110"] for _, slots in events],
+                                 [(slot,) for slot in range(335, 341)])
+                self.assertEqual(voices["351"], [(7, ((1, (20, 21, 22, 23)),)), (7, ((1, (24, 25, 26)),))])
+                poses = layered_poses(sources, voices)
+                self.assertEqual(poses["110"][0][0], 4927 if child == "SH" else 4914)
+                self.assertEqual(poses["351"], [(4698, (4698, 4702, 4703, 4704, 4705, 4706, 4707))] * 2)
 
     def test_hand_feeding_vocal_actions_select_the_childs_recordings(self):
         module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
