@@ -2198,13 +2198,49 @@ test("a turned toy keeps its middle while it moves, its bottom once still, and a
   assert.deepEqual(turnedPlace([-10, -20, 10, 0], [-30, -5, 30, 5], false, [25, 400], [50, 768]).place, [30, 400]);
 });
 
-test("a thrown bottle spins in the air, turns back up as it slows and stands where its last frame lay", () => {
+function kitchenWithTurningBottle() {
   const model = spoonModel();
   model.frame = [[-4, 0, 0], [-8, 0, 0], [0, 0, 0], [12, 0, 16]].map(point => [...point, 0, 0, 0]);
   model.balls.length = 4;
   model.roll = 64;
   const k = kitchen(undefined, true, null, false, model);
   k.doc.getElementById("room-entry-pose").dataset.roomMaterials = "000,000";
+  return k;
+}
+
+test("a car nudging a stopped bottle mid-turn starts from its current roll and leaves it upright", () => {
+  const k = kitchenWithTurningBottle(), bottle = k.doc.getElementById("milk-bottle");
+  const whole = bottle.querySelector('[data-bottle-pose="whole"]');
+  const motions = [];
+  let roll = 64;
+  k.doc.addEventListener("babyz-toy-motion", ({detail}) => {
+    motions.push(detail);
+    const {turn} = detail;
+    detail.turn = (angles, moving) => {
+      roll = angles.roll;
+      turn(angles, moving);
+    };
+  });
+  // A hard push along the floor spins the bottle through half a turn before it slows to 30.
+  bottle.setAttribute("transform", "translate(100 260)");
+  const push = dx => bottleTargets(k.scene, [0, 0, 600, 300]).hits[0].push(dx, 0);
+  push(39);
+  for (let i = 0; i < 24 && motions[0].addVelocity; i++) k.tick();
+  assert.equal(motions[0].addVelocity, undefined);
+  assert.notEqual(roll, 64);
+  assert.equal(whole.getAttribute("display"), "none");
+  push(0);
+  assert.equal(motions.length, 1);
+  push(5);
+  assert.equal(motions[1].rotation.roll, roll);
+  k.settle();
+  assert.equal(roll, 64);
+  assert.equal(whole.getAttribute("display"), null);
+  assert.equal(bottle.dataset.drawRect, "-5,-10,5,20");
+});
+
+test("a thrown bottle spins in the air, turns back up as it slows and stands where its last frame lay", () => {
+  const k = kitchenWithTurningBottle();
   const bottle = k.doc.getElementById("milk-bottle"), hit = bottle.querySelector("rect");
   const whole = bottle.querySelector('[data-bottle-pose="whole"]');
   const rectOf = () => ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));

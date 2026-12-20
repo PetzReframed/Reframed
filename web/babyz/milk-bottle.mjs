@@ -162,6 +162,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
     body.turned.setAttribute("transform", `translate(${dx} ${dy})`);
     whole.setAttribute("display", "none");
     body.shown = shown;
+    body.roll = roll;
     showRect(bottle, shown);
   }
   // The hand holds the bottle in its resting drawing.
@@ -169,7 +170,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
     const body = bodies.get(bottle);
     if (!body.turned) return;
     body.turned.remove();
-    body.turned = body.shown = null;
+    body.turned = body.shown = body.roll = null;
     bottle.querySelector('[data-bottle-pose="whole"]').removeAttribute("display");
     showRect(bottle, rect);
   }
@@ -187,10 +188,11 @@ export function bindMilkBottle(doc, clock = globalThis) {
       contact: () => bottle.dispatchEvent(new Event("babyz-milk-bottle-contact", {bubbles: true})),
       rest() {
         body.motion = null;
+        if (body.turned) turnFree(bottle, RESTING, false);
         placed(bottle);
       },
-      // Without its model the page draws the bottle at its resting turns only.
-      ...drawing && {rotation: RESTING, resting: () => RESTING,
+      // A car can start a new roll while the stopped bottle is still turning upright.
+      ...drawing && {rotation: {...RESTING, roll: body.roll ?? RESTING.roll}, resting: () => RESTING,
                      turn: (angles, moving) => turnFree(bottle, angles, moving)},
     };
     doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
@@ -320,6 +322,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
       if (motion.addVelocity(dx, dy) >= 30) dropSound(bottle);
       return;
     }
+    if (!dx && !dy) return;
     motion?.stop();
     if (Math.hypot(dx, dy) >= 30) dropSound(bottle);
     fall(bottle, dx, dy);
