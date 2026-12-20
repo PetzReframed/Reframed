@@ -1,5 +1,5 @@
 """The baby's frames, drawn live by the Nursery page and by the Kitchen's page, whose pose view the house page shows in
-every room (web/babyz/live-models.mjs), against the prepared frames they replace, from a supplied Babyz installation
+every room (web/babyz/live-models.mjs), against the prepared frames they replace, from rebuilt files or a Babyz installation
 (babyz/live-drawing.md#on-the-pages).
 
 Every group of the two rooms' pose views is compared pixel for pixel with its prepared frame, drawn from ball order as
@@ -32,9 +32,9 @@ from tools.babyz.pose_tears import rotation_coefficients
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the baby's live frames.")
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 @unittest.skipUnless(NODE, "Node.js draws the baby's live frames with web/babyz/live-models.mjs")
-class InstalledLiveBabyTests(unittest.TestCase):
+class RebuiltLiveBabyTests(unittest.TestCase):
     def test_every_frame_the_nursery_draws_live_matches_its_prepared_frame(self):
         # The Nursery page's pose view, with the crib's and the reach's groups.
         self.compare_room(NURSERY_MODULE, "NURSERY", {"crib": True, "reach": True}, 1327)
@@ -74,10 +74,11 @@ class InstalledLiveBabyTests(unittest.TestCase):
         # A chair frame is outlined in two parts about the ball the tray follows
         # (babyz/live-drawing.md#the-outline-around-the-baby), so it is compared below, drawn with that ball.
         drawings = live_drawings(form, frames + frames)
-        for number, drawing in zip(frames, drawings):
-            for name in sorted(name for name, shown in numbers.items() if shown == number and name not in chair):
+        by_number = dict(zip(frames, drawings))
+        for name, number in numbers.items():
+            if name not in chair:
                 with self.subTest(group=name):
-                    compare_frame(self, drawing, groups[name])
+                    compare_frame(self, by_number[number], groups[name])
         # On the carried order balls of one depth keep the order the frame before left them in, so that a frame can
         # differ from its prepared picture where such balls overlap, as the game's frames do.
         orders = [drawing["order"] for drawing in drawings]
