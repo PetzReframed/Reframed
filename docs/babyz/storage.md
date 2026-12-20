@@ -180,6 +180,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [A selected house baby could still look like the default baby](bugs/port/appearance-before-storage.md)
 - [Restore could lose a saved baby after a refused write](bugs/port/restore-refused-write.md)
 
 - [Back Up could miss the latest care after a refused write](bugs/port/backup-unsaved-care.md)

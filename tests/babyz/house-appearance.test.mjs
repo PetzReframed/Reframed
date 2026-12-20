@@ -39,6 +39,17 @@ test("a selected baby gets its own projected, layered frame and keeps the animat
   assert.deepEqual(source, house());
 });
 
+test("loading a renderer for the toys waits for storage before reading the baby", async t => {
+  // A doll, Spoon or bottle imports the shared renderer before the house has chosen a baby.
+  const reads = [];
+  globalThis.document = {getElementById(id) { reads.push(id); return null; }};
+  t.after(() => { delete globalThis.document; });
+  await import("../../web/babyz/live-models.mjs?before-storage");
+  assert.deepEqual(reads, []);
+  await import("../../web/babyz/live-models-page.mjs");
+  assert.equal(reads.filter(id => id === "baby-live").length, 1);
+});
+
 test("an existing house keeps the original appearance and its own extra balls", () => {
   const source = house();
   for (const name of ["", undefined, "constructor"]) {

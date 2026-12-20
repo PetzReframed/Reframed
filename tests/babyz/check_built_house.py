@@ -132,7 +132,11 @@ def check_progress(page):
       return Object.fromEntries(Object.entries(forms).map(([code, entry]) => [code, entry.lids]));
     }""")
     assert len(lids) == 16 and sorted(options) == ["", *sorted(lids)]
-    selected = options[-1]
+    # Several styles use the default baby's lid colors. Pick two that expose a stale drawing.
+    default_lid = page.locator("#baby-eyes").get_attribute("data-upper")
+    selected = next(code for code in options if code and lids[code]["upper"] != default_lid)
+    other_look = next(code for code in options if code and
+                      lids[code]["upper"] not in (default_lid, lids[selected]["upper"]))
 
     def check_kept(room, name, stamp, appearance, baby_id=identity):
         expect(page.locator("#house-room")).to_have_text(room)
@@ -176,7 +180,6 @@ def check_progress(page):
             new_name, new_name]
 
     other_name = baby_name("second")
-    other_look = options[1]
     page.locator("#babyz-stock-name").fill(other_name)
     choices.select_option(other_look)
     with page.expect_navigation(timeout=60000):

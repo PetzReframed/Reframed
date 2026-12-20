@@ -764,5 +764,3 @@ export function bindLiveModels(doc, clock = globalThis) {
     clock.setTimeout(step, 30);
   }, 30);
 }
-
-if (typeof document !== "undefined") bindLiveModels(document);
