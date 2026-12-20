@@ -4,6 +4,10 @@ The Nursery generator reads pose sequences and saved appearance data to draw the
 
 ## Pickup and landing
 
+[The generated action test](../../tests/babyz/test_goal_planner.py) checks 30 pickup and four sitting choices. It builds a baby skeleton, scripts and animation groups in memory. For each state the expected action comes from the original pose selector. These checks run without an installation.
+
+To repeat the [comparison against the original](../../tests/babyz/check_original_pickups.py), install `unicorn==2.1.4` alongside the test dependencies, set `BABYZ_GAME_DIR` and run `python -m tests.babyz.check_original_pickups`. It runs `GetNearestActionForCorePose` at `0x5942ad` in isolation with a generated sprite. All 34 choices matched. This checks the action selected for a given script state. Checking how a running game chooses the state when a pickup interrupts a transition still requires a gameplay comparison.
+
 Picking the baby up again after a state-six held loop or its ordinary descent starts action 17. In `GetNearestActionForCorePose`, state 6 selects jump-table index 13 at VA `0x59450e`, whose target `0x5944ad` returns action 17 for core pose 1. This applies even if the initial room pickup used action 54 or 18. The Nursery preserves the grip through the new animation and then resumes choosing between the awake moving and still loops.
 
 Releasing and picking up the baby partway through action 17 restarts that action at frame 5328. The held initializer calls `ResetStack(2,5)` at VA `0x539ef2–0x539efe`. For an active action the reset selects its declared start or end state and writes that value at `0x4d5034–0x4d5150`. Action 17 starts in state 3 and ends in state 6. Both dispatch to `0x5944ad` for the next core-pose request. Actions 54 and 18 have different starting-state mappings; restarting those actions during the initial transition still requires tracing the remaining stack records at release.
