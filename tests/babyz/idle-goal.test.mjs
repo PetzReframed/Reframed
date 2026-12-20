@@ -1560,14 +1560,20 @@ function floorSnack(kind, y, {reactions = false, foodPortion, stored} = {}) {
 
 test("a baby on the floor notices the offered snack and takes one bite within ten units", () => {
   for (const kind of ["cookie", "cracker"]) {
-    const {baby, move} = floorSnack(kind, 640);
+    const {baby, state, move} = floorSnack(kind, 640);
     baby.updates(3);
     assert.deepEqual(baby.sent("treat-eaten"), []);
     move(639);
     baby.update();
     assert.deepEqual(baby.sent("treat-eaten"), [{toy: kind}]);
     assert.deepEqual(baby.sent("meal"), []);
-    baby.updates(16);
+    // This authored bite occupies two frames. The first chew waits until both have been shown.
+    assert.equal(state.bite.chews, 4);
+    baby.update();
+    assert.equal(state.bite.chews, 4);
+    baby.update();
+    assert.equal(state.bite.chews, 3);
+    baby.updates(14);
     assert.deepEqual(baby.sent("meal"), [{flavor: -1}]);
     assert.equal(baby.sent("treat-eaten").length, 1);
     assert.equal(baby.at(), "translate(500 640)");

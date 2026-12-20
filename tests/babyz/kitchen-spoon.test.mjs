@@ -2221,8 +2221,8 @@ test("a food copied from the closet keeps its tray place on reload and leaves it
 
 test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed as one meal", () => {
   // State 25's draw, then the chew count (word 0 gives 4), the eyes, the repeats of action 433 (word 4 gives 2) and
-  // four chews, one at the completed action with the look's word before it.
-  const baby = seatedBaby({words: [0, 0, 0, 4, 0, 0, 0, 0, 0]});
+  // four chews among the looks at the feeder on updates 13, 15 and 17.
+  const baby = seatedBaby({words: [0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0]});
   baby.hold([150, 85], "banana-food-jar");
   // The 5th and 6th updates do not test the offer. The 7th offers the spoon and state 25 ends after its third update.
   assert.equal(baby.tick(), "chair-sit-1");
@@ -2237,9 +2237,12 @@ test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed
   // Each chew's layered action 341 counts three frames and plays its sound with the second.
   assert.equal(baby.tick(), "spoon-bite-1");
   assert.deepEqual(baby.of("spoon-mouth"), [[150, 85], [154, 82]]);
-  assert.deepEqual(baby.of("script-sound").at(-1), "2400");
-  assert.deepEqual(["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"].map(() => baby.tick()),
-                   ["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"]);
+  assert.deepEqual(baby.of("script-sound"), ["2430,2431", "2420"]);
+  for (let update = 9; update <= 16; update++) {
+    assert.equal(baby.tick(), "chair-sit-" + (update - 9) % 2);
+    const chews = baby.of("script-sound").filter(sound => sound === "2400");
+    assert.equal(chews.length, 1 + Math.floor((update - 9) / 3));
+  }
   assert.deepEqual(baby.of("meal"), []);
   // The completed action pushes 433 again, and the last chew swallows the Food Blob of flavor 13.
   assert.equal(baby.tick(), "chair-sit-0");
@@ -2249,7 +2252,7 @@ test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed
   assert.deepEqual(baby.of("spoon-restore"), []);
   // The spoon comes back out of the mouth 15 updates after the bite.
   baby.words.push(...Array(8).fill(0));
-  for (let update = 0; update < 7; update++) baby.tick();
+  for (let update = 0; update < 3; update++) baby.tick();
   assert.equal(baby.of("spoon-restore").length, 0);
   baby.tick();
   assert.deepEqual(baby.of("spoon-restore"), [{toy: baby.spoon.id}]);
@@ -2288,7 +2291,7 @@ function chewingBaby(stage = 4) {
 
 test("a seated baby can spit a spoonful from its mouth exactly once without swallowing", () => {
   const baby = chewingBaby();
-  baby.words[0] = 0;
+  baby.words[1] = 0; // The chew draw precedes the state's spit draw.
   for (let i = 0; i < 12; i++) baby.tick();
   assert.equal(baby.state.bite, null);
   assert.equal(baby.of("script-sound").filter(sound => sound === "351").length, 1);
@@ -2303,8 +2306,8 @@ test("a seated baby can spit a spoonful from its mouth exactly once without swal
 test("only a baby at skill four can take back a bite, and cue three keeps it in the hand", () => {
   for (const stage of [3, 4]) {
     const baby = chewingBaby(stage);
-    baby.words[0] = 20; // Miss the five percent spit draw by one.
-    baby.words[1] = 0;
+    baby.words[1] = 20; // After the chew draw, miss the five percent spit draw by one.
+    baby.words[2] = 0;
     for (let i = 0; i < 7; i++) baby.tick();
     assert.deepEqual(baby.of("food-fling"), []);
     assert.deepEqual(baby.of("meal"), []);
@@ -2322,30 +2325,36 @@ test("only a baby at skill four can take back a bite, and cue three keeps it in 
 });
 
 test("a bite selects its spoon sound, takes the ear-cock loop after 443 and times each chew by its script", () => {
-  // State 25's wait and second sit. On update 7 choose script 1 of 464, four chews, bite script 1, eyes,
-  // and a two-frame chew. Update 8's chew takes the longer script.
-  const baby = seatedBaby({scripts: true, words: [0, 396, 396, 0, 396, 4, 0, 4, 0, 0, 4, 0, 0]});
+  // State 25's wait and second sit. On update 7 choose script 1 of 464, four chews, bite script 1 and eyes.
+  // Update 8 starts a two-frame chew. Its second frame plays the sound before the next chew can start.
+  const baby = seatedBaby({scripts: true, words: [0, 396, 396, 0, 396, 4, 0, 4, 0, 0, 4]});
   baby.hold([150, 85], "banana-food-jar");
   for (let update = 5; update <= 8; update++) baby.tick();
   assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.of("script-sound"), ["2434", "2420"]);
+  // One pass with five head and ear draws, then two sits.
+  baby.words.push(0, 0, 0, 0, 0, 0, 4);
+  assert.equal(baby.tick(), "chair-sit-0");
   assert.deepEqual(baby.of("script-sound"), ["2434", "2420", "2410"]);
-  // One pass with five head and ear draws, then two sits. The third chew uses the first script, the
-  // swallow the second. Only the chosen swallow plays its sound.
-  baby.words.push(0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 4);
-  for (const id of ["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"]) assert.equal(baby.tick(), id);
+  assert.deepEqual(baby.words, []);
+  // The next two chews take three frames each. Two looks follow and the swallow uses script 1.
+  baby.words.push(0, 0, 0, 0, 0, 0, 0, 4);
+  for (let update = 10; update <= 15; update++) assert.equal(baby.tick(), "chair-sit-" + (update - 9) % 2);
+  assert.deepEqual(baby.of("meal"), []);
+  assert.equal(baby.tick(), "chair-sit-1");
   assert.deepEqual(baby.of("script-sound"), ["2434", "2420", "2410", "2400", "2400", "2440"]);
   assert.deepEqual(baby.of("meal"), [{flavor: 13}]);
   assert.deepEqual(baby.words, []);
 });
 
 test("the third post-bite script sits once before each random look and its repeat count", () => {
-  const baby = seatedBaby({scripts: true, words: [0, 396, 396, 0, 396, 8, 0, 0, 396, 396, 396, 396]});
+  const baby = seatedBaby({scripts: true, words: [0, 396, 396, 0, 396, 8, 0, 0, 396, 396, 396]});
   baby.feed([150, 85]);
   for (let update = 5; update <= 10; update++) baby.tick();
   assert.equal(baby.room.href, "#chair-sit-1");
   assert.deepEqual(baby.words, []);
   // Two loops with a point's two draws and one then two sits. All chew draws fail.
-  baby.words.push(4, 0, 0, 0, 396, 396, 0, 0, 4, 396, 396, 396, 396);
+  baby.words.push(396, 4, 0, 0, 0, 396, 396, 0, 0, 4, 396, 396, 396);
   for (let frame = 0; frame < 6; frame++) assert.equal(baby.tick(), "chair-sit-" + frame % 2);
   assert.deepEqual(baby.of("script-sound"), ["2420"]);
   assert.deepEqual(baby.words, []);
@@ -2367,8 +2376,8 @@ test("the spoon's bite sounds play while a feeding voice still occupies layer ze
 
 test("a cracker held at the seated baby's mouth is bitten from the hand, leaves it and is swallowed as one meal", () => {
   // The draws of the spoonful's test: state 25's, the chew count, the eyes, the repeats of action 433 and four chews,
-  // one at the completed action behind the look's word and the two of a baby that the hand feeds.
-  const baby = seatedBaby({words: [0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0]});
+  // with three draws for each look at the player on updates 13, 15 and 17.
+  const baby = seatedBaby({words: [0, 0, 0, 4, ...Array(13).fill(0)]});
   baby.feed([150, 85]);
   // The 7th update offers the cracker, edible 100, and state 25 ends after its third update.
   assert.equal(baby.tick(), "chair-sit-1");
@@ -2379,8 +2388,7 @@ test("a cracker held at the seated baby's mouth is bitten from the hand, leaves 
   assert.deepEqual(baby.events, [["script-sound", "2420"], ["treat-eaten", {toy: "kitchen-cracker-1-closet-1"}]]);
   assert.equal(baby.scene.dataset.heldToy, undefined);
   assert.equal(baby.tick(), "spoon-bite-1");
-  assert.deepEqual(["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"].map(() => baby.tick()),
-                   ["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"]);
+  for (let update = 9; update <= 16; update++) assert.equal(baby.tick(), "chair-sit-" + (update - 9) % 2);
   assert.deepEqual(baby.of("meal"), []);
   // The last chew swallows the Food Blob, which took the cracker's flavor, -1.
   assert.equal(baby.tick(), "chair-sit-0");
@@ -2410,12 +2418,32 @@ test("a cracker bitten before a lift is swallowed once after landing, with or wi
     baby.release(300, 100);
     assert.equal(baby.room.href, "#landing-0");
     assert.equal(baby.tick(), "landing-1");
+    assert.deepEqual(baby.of("script-sound"), ["2420"]);
+    baby.tick();
     assert.deepEqual(baby.of("script-sound"), ["2420", "2400"]);
     for (let i = 0; i < 12 && baby.timers.length; i++) baby.tick();
     assert.deepEqual(baby.of("script-sound"), ["2420", "2400", "2400", "2400", "2440"]);
     assert.deepEqual(baby.of("meal"), [{flavor: -1}]);
     assert.equal(baby.timers.length, Number(floor));
   }
+});
+
+test("a fall keeps chewing on free updates, with a miss at 90 and a chew at 89", () => {
+  const baby = seatedBaby({words: Array(12).fill(0)});
+  baby.feed([150, 85]);
+  for (let i = 0; i < 3; i++) baby.tick();
+  baby.press(150, 95);
+  baby.release(300, 5); // Twelve updates of descent before the landing.
+  baby.words.splice(0, baby.words.length, 360, 356, 0, 0, 0);
+  for (let update = 1; update <= 10; update++) {
+    assert.equal(baby.tick(), "chair-lift-1");
+    assert.equal(baby.of("script-sound").length, 1 + Math.floor(update / 3));
+  }
+  assert.deepEqual(baby.of("meal"), []);
+  baby.tick();
+  assert.deepEqual(baby.of("meal"), [{flavor: -1}]);
+  assert.deepEqual(baby.of("script-sound"), ["2420", "2400", "2400", "2400", "2440"]);
+  assert.deepEqual(baby.words, []);
 });
 
 test("a reduced-motion lift lets a spoonful finish, including the swallow's later sound", () => {
@@ -2427,7 +2455,9 @@ test("a reduced-motion lift lets a spoonful finish, including the swallow's late
   baby.reduced = true;
   baby.press(150, 95);
   assert.deepEqual(baby.of("spoon-restore"), [{toy: baby.spoon.id}]);
-  for (let i = 0; i < 6; i++) assert.equal(baby.tick(), "chair-lift-0");
+  for (let i = 0; i < 9; i++) assert.equal(baby.tick(), "chair-lift-0");
+  assert.deepEqual(baby.of("meal"), []);
+  assert.equal(baby.tick(), "chair-lift-0");
   assert.deepEqual(baby.of("meal"), [{flavor: 13}]);
   assert.deepEqual(baby.of("script-sound"), ["2430,2431", "2420", "2400", "2400", "2400"]);
   baby.tick();

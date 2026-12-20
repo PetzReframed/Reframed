@@ -3175,10 +3175,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     developmentUpdate();
     // RunUpdate calls HandleVocalization before the state (0x5880d4), including in the hand and during a fall.
     express();
-    advanceLayer();
     if (baby.face) stepFace(baby.face);
+    advanceLayer();
     if (baby.emotions) stepEmotions(baby.emotions);
-    chew();
     showLayers();
   }
   function feel(emotion, strength, {seconds = null, about = null, priority = 75} = {}) {
@@ -3972,6 +3971,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     for (const [at, slots, type] of baby.layer.sounds) if (at === baby.layer.shown) onFeeding?.(type, slots);
   }
   function advanceLayer() {
+    // HandleVocalization checks the stack before the state's PopScript takes another frame. A chew
+    // starts on the update after the previous action's last frame, at the earliest (0x4340b1-0x4340e0).
+    if (baby.bite && layerLeft() < 1 && percentChance(90)) {
+      baby.layer = null;
+      chew(baby.bite);
+      return;
+    }
     if (!baby.layer) return;
     if (++baby.layer.shown < baby.layer.frames) {
       layerSounds();
@@ -4000,13 +4006,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (heldPointer !== null) heldTimer = timer;
     else descentTimer = timer;
   }
-  function chew() {
+  function chew(bite) {
     // HandleVocalization (0x4340a4-0x43416f): while chews remain and no layered frame is left, a 90 percent draw chews
     // once, with action 341 while chews remain and action 342 at the last, which swallows the Food Blob as a meal
     // through BabyJustAteSomething. The swallow asks for the rest mouth, layer 11 (0x434137-0x434141), and the next
     // update puts the baby's expression back on its face, which the bite cleared (express).
-    const bite = baby.bite;
-    if (!bite || layerLeft() > 0 || (random() >> 2) % 100 >= 90) return;
     if (--bite.chews > 0) {
       pushLayered("chew", 1);
       return;
@@ -8630,19 +8634,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function seatUpdate() {
     descentTimer = null;
-    // The page runs the baby's layer, HandleMiscEnvironment's offer, search and tears, HandleBiorhythms,
-    // UpdateEmotions, UpdateGoals, the state and HandleVoiceRecognition before HandleVocalization: its chew, or the
-    // baby's voice. The expression asks for the layers of the mouth and the brows before they step with the baby's
-    // layer (stepFace), and the place names the layers again at the end, for a layered action that started after the
-    // state showed its frame.
+    // RunUpdate handles the face and any chew before the state (0x5880b6, 0x5880d4, 0x5881df).
+    // The page still handles speech after the state. A chew, including the swallow, takes the
+    // whole voice update (0x434175). A new bite cannot start chewing until the next update.
     seat.ticks++;
     baby.ticks++;
     developmentUpdate();
     // The tub that holds the baby runs its RunAlways before the baby's update and its own part of RunUpdate after it.
     tubAlways();
     express();
-    advanceLayer();
     if (baby.face) stepFace(baby.face);
+    const chewing = Boolean(baby.bite);
+    advanceLayer();
     offer();
     environment();
     fly();
@@ -8708,8 +8711,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     voiceRecognition();
-    chew();
-    vocalization();
+    if (!chewing) vocalization();
     tubUpdate();
     // A burst that has just started joins the front of the sprites, which have run by then (Host::AddAlpo).
     fallTears(behind.filter(tear => tear.start !== baby.ticks));

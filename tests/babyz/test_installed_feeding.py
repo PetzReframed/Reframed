@@ -173,11 +173,17 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5a1abd, "mov", "dword ptr [eax + 0x40], edx")])
 
     def test_chewing_swallows_once_the_chew_count_runs_out(self):
-        # HandleVocalization: one chew per free update at 90 percent, layered actions 341 and 342.
-        self.same([(0x4340a4, "cmp", "dword ptr [eax + 0x7540], 0"), (0x4340bb, "call", "dword ptr [edx + 0xa8]"),
-                   (0x4340c9, "push", "0x5a"), (0x4340ef, "sub", "ecx, 1"), (0x43410b, "push", "0x155"),
+        # RunUpdate calls HandleVocalization before the state can bite or pop a frame. A bite at
+        # the start of this update skips ordinary speech, including on the swallow.
+        self.assertEqual([self.slot(BABY_VTABLE, at) for at in (0x59c, 0xa8)], [0x434098, 0x4d86ae])
+        self.same([(0x5880d4, "call", "dword ptr [edx + 0x59c]"), (0x5881df, "call", "dword ptr [edx + 0x10]"),
+                   (0x4340a4, "cmp", "dword ptr [eax + 0x7540], 0"), (0x4340ab, "jle", "0x43417a"),
+                   (0x4340b1, "push", "0"), (0x4340bb, "call", "dword ptr [edx + 0xa8]"),
+                   (0x4340c3, "jg", "0x434175"), (0x4340c9, "push", "0x5a"),
+                   (0x4340d3, "call", "dword ptr [edx + 0x394]"), (0x4340e0, "je", "0x434175"),
+                   (0x4340ef, "sub", "ecx, 1"), (0x43410b, "push", "0x155"),
                    (0x434124, "push", "0x156"), (0x434137, "push", "0xb"), (0x43415f, "call", "dword ptr [edx + 0x65c]"),
-                   (0x43416f, "call", "dword ptr [edx + 0x658]")])
+                   (0x43416f, "call", "dword ptr [edx + 0x658]"), (0x434175, "jmp", "0x43463f")])
         # PossiblyChompDownOnFood: food within 10 of the open mouth, actions 279 and 346 (443 and 464 in a chair).
         self.same([(0x5a001a, "cmp", "dword ptr [ebp + 0x10], 0xa"), (0x5a003d, "and", "ecx, 0xa4"),
                    (0x5a0043, "add", "ecx, 0x117"), (0x5a005f, "and", "ecx, 0x76"), (0x5a0062, "add", "ecx, 0x15a"),
