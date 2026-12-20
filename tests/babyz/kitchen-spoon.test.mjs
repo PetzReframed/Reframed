@@ -2366,12 +2366,36 @@ test("the Spoon aims at the first nearest bowl on a tie and turns toward the mou
                                                     {yaw: -9, rotationYZ: -9, distance: 40}]);
 });
 
+test("a baby able to grasp ends hand feeding at the completed action with an empty spoon still offered", () => {
+  for (const [stage, draw, ends] of [[0, 99, false], [1, 49, false], [3, 50, true], [4, 19, false],
+                                     [6, 20, true], [7, 0, true]]) {
+    const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+    state.development[3] = stage;
+    // Four chews. Action 443 then two sits keep the baby in state 23 through update 12.
+    const baby = seatedBaby({state, words: [0, 0, 0, 4, 0, 0, draw * 4, ...Array(16).fill(0)]});
+    baby.hold([150, 85], "banana-food-jar");
+    for (let update = 5; update <= 12; update++) baby.tick();
+    assert.equal(baby.spoon.dataset.food, "");
+    assert.deepEqual(baby.of("spoon-restore"), []);
+    baby.tick();
+    assert.deepEqual(baby.of("spoon-restore"), ends ? [{toy: baby.spoon.id}] : [], String(stage));
+    assert.equal(state.bite.chews, 2);
+    assert.deepEqual(baby.of("meal"), []);
+    for (let update = 14; update <= 17; update++) baby.tick();
+    assert.deepEqual(baby.of("meal"), [{flavor: 13}]);
+    assert.equal(baby.of("spoon-bite").length, 1);
+  }
+});
+
 function chewingBaby(stage = 4) {
   const state = createBabyState({getElementById: () => null}, () => 0, () => null);
   state.development[3] = stage;
   const baby = seatedBaby({state, scripts: true, reactions: true, words: [0, 396, 396, 0, ...Array(200).fill(396)]});
   baby.hold([150, 85], "banana-food-jar");
-  for (let tick = 5; tick < 15; tick++) baby.tick();
+  for (let tick = 5; tick <= 7; tick++) baby.tick();
+  // Take the empty Spoon away before the action ends so the baby can still react to its bite.
+  baby.hold(null);
+  for (let tick = 8; tick < 15; tick++) baby.tick();
   assert.equal(baby.of("spoon-bite").length, 1);
   assert.ok(state.bite.chews >= 2);
   return baby;

@@ -5006,14 +5006,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       leaveHandFed();
       return;
     }
-    // At a completed action: an open mouth with nothing offered ends the state with status 3. The baby looks at what
-    // feeds it at a 75 percent chance, and otherwise at the player. With the cursor as the feeder it looks only at a 50
-    // percent chance, at the player at 70 percent and else at a random point (0x59f500-0x59f5e7). The eyes open again
-    // (0x59f60a), and a full baby can end the state by the full rule.
-    if (seat.mouthOpen && !seat.offered) {
+    // At an action end, Edible exactly zero tests grasp even while chewing (0x59f406-0x59f48d).
+    // ClearFood gives the offered Spoon that value. Only the open-mouth exit needs a chair.
+    const offer = seat.offered?.dataset;
+    const empty = offer?.mouthBall ? !offer.food : Number(offer?.edible) === 0;
+    if ((empty && !fumblesGrasp()) || (!seat.floorFed && seat.mouthOpen && !offer)) {
       leaveHandFed();
       return;
     }
+    // The baby looks at the feeder at a 75 percent chance, and otherwise at the player. With the cursor as the
+    // feeder it looks only at a 50 percent chance, at the player at 70 percent and else at a random point
+    // (0x59f500-0x59f5e7). The eyes open again (0x59f60a), and a full baby can end the state by the full rule.
     if (percentChance(75) && seat.feeder) lookAt(seat.feeder);
     else if (seat.feeder) look("user");
     else if (percentChance(50)) {
@@ -7112,6 +7115,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // ShouldWeFumbleGrasp (0x44a0c8) reads skill 3. Keep the fresh baby's fumble when the page lacks the grab
     // or the following play, including the block's goal 21.
     if (seat.state === "floor" && (!grabsLive || (!blocksLive && toy.dataset?.toyKind === "block"))) return true;
+    return fumblesGrasp();
+  }
+  function fumblesGrasp() {
     const stage = baby.development[3];
     if (stage === 0) return true;
     if (stage <= 3) return percentChance(50);

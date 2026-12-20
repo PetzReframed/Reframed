@@ -1580,6 +1580,20 @@ test("a baby on the floor notices the offered snack and takes one bite within te
   }
 });
 
+test("a baby on the floor waits with an open mouth when the hand moves the snack out of the offer area", () => {
+  const {baby, move} = floorSnack("cracker", 640);
+  baby.updates(3);
+  const goals = baby.resumes();
+  // Ball 123 is at y 630. The cracker is outside the offer rectangle but within 200 of the mouth.
+  move(770);
+  baby.updates(14);
+  assert.deepEqual(baby.resumes(), goals);
+  assert.deepEqual(baby.sent("treat-eaten"), []);
+  move(639);
+  baby.update();
+  assert.deepEqual(baby.sent("treat-eaten"), [{toy: "cracker"}]);
+});
+
 test("a baby moves away from a prolonged offer of disliked food on a draw below 25 percent", () => {
   for (const draw of [24, 25]) {
     // Leave room to back up. The horizon clips the target to y 630, within reach from the usual y 640.

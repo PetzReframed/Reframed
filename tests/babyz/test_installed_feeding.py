@@ -290,6 +290,28 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x63e241, "push", "0xc"), (0x63e24b, "call", "dword ptr [edx + 0x23c]"),
                    (0x69dcae, "cmp", "edx, dword ptr [ecx + 0x455c]"), (0x69dcbf, "add", "ecx, 1")])
 
+    def test_hand_feeding_tests_grasp_on_an_empty_spoon_at_a_completed_action(self):
+        # A bite calls ClearFood. Its Edible is exactly zero, unlike a Milk Bottle (1) or a Rattle (-1).
+        self.assertEqual(self.slot(SPOON_VTABLE, 0x444), 0x63e1cc)
+        self.same([(0x5a0130, "call", "dword ptr [eax + 0x444]"), (0x63e1df, "push", "0"),
+                   (0x63e1e1, "push", "0xc"), (0x63e1eb, "call", "dword ptr [edx + 0x23c]")])
+        # After the pop and long refusal, test the offered sprite at +0x5430. A successful grasp
+        # ends state 23 with status 3 even when the mouth is shut and the baby has chews left.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x630), 0x44a0c8)
+        self.same([(0x59f30e, "call", "dword ptr [eax + 0x578]"), (0x59f325, "and", "ecx, 1"),
+                   (0x59f32a, "je", "0x59f825"), (0x59f3d9, "je", "0x59f406"),
+                   (0x59f409, "mov", "edx, dword ptr [ecx + 0x5430]"), (0x59f41c, "je", "0x59f492"),
+                   (0x59f439, "push", "0xc"), (0x59f449, "call", "dword ptr [edx + 0x238]"),
+                   (0x59f44f, "neg", "eax"), (0x59f451, "sbb", "eax, eax"), (0x59f453, "inc", "eax"),
+                   (0x59f45b, "je", "0x59f492"), (0x59f465, "call", "dword ptr [edx + 0x630]"),
+                   (0x59f472, "jne", "0x59f492"), (0x59f474, "push", "3"),
+                   (0x59f48a, "call", "dword ptr [edx + 0x5c]"), (0x59f48d, "jmp", "0x59f8fe")])
+        # Only the following open-mouth check requires a chair (toy type 30).
+        self.same([(0x59e64a, "cmp", "eax, 0x1e"), (0x59e66f, "mov", "dword ptr [ebp - 8], ecx"),
+                   (0x59f497, "mov", "cl, byte ptr [eax + 0x760c]"), (0x59f49f, "je", "0x59f4ed"),
+                   (0x59f4a1, "cmp", "dword ptr [ebp - 8], 0"), (0x59f4a5, "je", "0x59f4ed"),
+                   (0x59f4b4, "mov", "eax, dword ptr [edx + 0x5430]"), (0x59f4cf, "push", "3")])
+
     def test_a_long_refusal_on_the_floor_sends_the_baby_away_from_the_food(self):
         # State 23 counts updates without chews. Only a finished action checks the dislike after 168.
         self.same([(0x59ea05, "mov", "dword ptr [edx + 0x761c], 0"), (0x59ea1f, "mov", "dword ptr [ecx + 0x7624], 0"),
