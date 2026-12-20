@@ -8,11 +8,13 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from tests.babyz.baby_fixture import authored_save
 from tests.babyz.test_nursery_props import bitmap
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import descriptors
 from tools.babyz.assets.build import reconstruct, source_directory
 from tools.babyz.assets.tree import extract
+from tools.babyz.nursery_browser import saved_baby_identity
 from tools.babyz.program import script_source
 from tools.petz.assets.kinds import _graphics, sounds
 
@@ -43,7 +45,9 @@ class AssetBuildTests(unittest.TestCase):
             (root / "songs/Record.mid").write_bytes(song)
             rows.append(dict(install=record, tree="songs/Record.mid", origin="reframed", size=len(song),
                              sha256=sha256(song).hexdigest()))
-            (game / "private.baby").write_bytes(b"private")
+            baby = authored_save()
+            filename = f"{saved_baby_identity(baby)[0]}.baby"
+            (game / filename).write_bytes(baby)
             with (patch("tools.babyz.assets.tree.stock", return_value=rows),
                   patch("tools.babyz.assets.source.REFRAMED", root),
                   patch.dict(os.environ, PETZ_JXL_TOOLS="", PETZ_FLAC_TOOLS="", PETZ_JXL_ENCODER="vendored",
@@ -66,7 +70,7 @@ class AssetBuildTests(unittest.TestCase):
                 self.assertEqual((source / "program/bitmaps/227.dib").read_bytes(), image[14:])
                 self.assertEqual(script_source(source), descriptors()[64:])
                 self.assertFalse((source / "Babyz.exe").exists())
-                self.assertFalse((source / "private.baby").exists())
+                self.assertFalse((source / filename).exists())
                 self.assertEqual((source / "Resource/Area/Nursery.env").read_bytes(), room)
                 self.assertEqual((source / "baby.dat").read_bytes(), b"choices\r\n")
                 with patch("tools.babyz.assets.build.build") as run:
@@ -74,11 +78,11 @@ class AssetBuildTests(unittest.TestCase):
                     run.assert_not_called()
                 (source / "baby.dat").write_bytes(b"modified")
                 self.assertEqual((source_directory(tree, output) / "baby.dat").read_bytes(), b"choices\r\n")
-                extra = source / "personal.baby"
-                extra.write_bytes(b"keep")
+                extra = source / filename
+                extra.write_bytes(baby)
                 with self.assertRaisesRegex(ValueError, "new Babyz build directory"):
                     source_directory(tree, output)
-                self.assertEqual(extra.read_bytes(), b"keep")
+                self.assertEqual(extra.read_bytes(), baby)
                 (tree / "adoption/baby.txt").write_bytes(b"invalid")
                 with self.assertRaisesRegex(ValueError, "baby.txt"):
                     source_directory(tree, output)

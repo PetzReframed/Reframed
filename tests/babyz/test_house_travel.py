@@ -15,7 +15,7 @@ from unittest.mock import patch
 from server.petz.assets import AssetError
 from tests.babyz.baby_fixture import baby_name
 from tests.babyz.test_baby_book import book_executable
-from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, filmstrip
+from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, filmstrip, module
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import MILK, bitmap, filmstrip_toy, single_pose
 from tests.babyz.test_room_inventory import saved
@@ -181,9 +181,19 @@ class HousePageTests(unittest.TestCase):
         # The executable's Baby Book bitmaps (test_baby_book.py).
         (self.root / EXECUTABLE).write_bytes(book_executable())
 
-    def write(self, output: Path, **options) -> None:
+    def add_chair(self):
+        module(self.root / "Resource/Toyz/High Chair.toy", {
+            "HIGHCHAIR_X1": (("RestingA", (0, 0, 10, 20), 50),),
+            "HIGHCHAIR_TRAY_X1": (("RestingA", (0, 0, 10, 4), 51),)})
+
+    def write(self, output: Path, *, live_feeding=False, **options) -> None:
         pose = ('<section id="pose"><g id="entry-reference-0"></g><g id="slide-down-0"></g>'
                 '<g id="couch-actions"></g></section>')
+        if (self.root / "Resource/Toyz/High Chair.toy").is_file():
+            pose += '<g id="chair-drop-0"></g><g id="suckle-a-0"></g><g id="suckle-b-0"></g>'
+        if live_feeding:
+            pose += ('<script type="application/json" id="baby-live">'
+                     '{"groups":[["music-3-16-0"],["music-16-3-0"],["walk-23-26-0"],["crib-24-3-0"]]}</script>')
 
         def undrawn_toys(game_dir, room, module, colors, width, height, larger, *, saved=None):
             if saved is not None:
@@ -217,16 +227,17 @@ class HousePageTests(unittest.TestCase):
         from tools.babyz import house_browser
 
         output = self.root / "house.html"
+        self.add_chair()
         # Model a full-sized backdrop with the small layout selected. Leave the actual layers and
         # the assembled controls in the check, including all four draggable bar corners.
         with (patch.object(house_browser, "larger_layout", return_value=True),
               patch.object(house_browser, "write_kitchen_page", wraps=house_browser.write_kitchen_page) as kitchen,
               patch.object(house_browser, "write_browser_preview", wraps=house_browser.write_browser_preview) as nursery,
               patch.object(house_browser, "write_room_page", wraps=house_browser.write_room_page) as others):
-            self.write(output)
+            self.write(output, live_feeding=True)
             self.assertIn('data-corner="LL"', output.read_text(encoding="utf-8"))
             output = self.root / "smaller.html"
-            self.write(output, smaller_layout=True)
+            self.write(output, live_feeding=True, smaller_layout=True)
         self.assertTrue(kitchen.call_args.kwargs["smaller_layout"])
         self.assertTrue(nursery.call_args.kwargs["smaller_layout"])
         small = others.call_args_list[len(ROOMS):]
@@ -306,9 +317,28 @@ class HousePageTests(unittest.TestCase):
                 write_house_page(self.root, output, **options)
             self.assertFalse(output.exists())
 
+    def test_nursery_shows_a_resting_bottle_without_shared_feeding(self):
+        # A live baby without a High Chair gets a bottle model but no feeding scripts. The chair alone
+        # can supply those scripts without the live model and the actions for a baby on the floor.
+        for live in (True, False):
+            if not live:
+                self.add_chair()
+            output = self.root / f"house-{live}.html"
+            self.write(output, live_feeding=live)
+            html = output.read_text(encoding="utf-8")
+            page = Page(html)
+            self.assertEqual(bool(page.having("id", "bottle-live")), live)
+            self.assertEqual("bindMilkBottle(document)" in html, not live)
+            (_, bottle), = page.having("id", "nursery-milk-bottle")
+            self.assertIn("data-hit-rect", bottle)
+            self.assertNotIn("data-nipple-ball", bottle)
+            self.assertFalse(page.having("data-nursery-bottle"))
+            self.assertNotIn("Hold the Milk Bottle at the baby's mouth", html)
+
     def test_page_holds_the_seven_rooms_with_one_baby_and_one_set_of_storage_controls(self):
         output = self.root / "house.html"
-        self.write(output)
+        self.add_chair()
+        self.write(output, live_feeding=True)
         html = output.read_text(encoding="utf-8")
         page = Page(html)
         self.assertIn("<title>Babyz House</title>", html)
@@ -341,6 +371,9 @@ class HousePageTests(unittest.TestCase):
         (_, nursery), = page.having("data-nursery-bottle")
         (_, kitchen), = page.having("id", "milk-bottle")
         self.assertEqual(nursery["id"], "nursery-milk-bottle")
+        self.assertEqual(ids["bottle-live"], 1)
+        self.assertIn("bindMilkBottle(document)", html)
+        self.assertIn("Hold the Milk Bottle at the baby's mouth", html)
         for key in ("data-hold-ball", "data-nipple-ball", "data-suckle", "data-flavor", "data-medicine"):
             self.assertEqual(nursery[key], kitchen[key], key)
         self.assertEqual((nursery["data-flavor"], nursery["data-medicine"]), ("5", "-1"))
@@ -449,7 +482,8 @@ class HousePageTests(unittest.TestCase):
 
         # Two distinct records can have the same session id. Neither takes the Kitchen model's place.
         (keys / "Host Nursery's AlpoInfo.lkv").write_bytes(record(16, 76) + record(44, 84))
-        self.write(output, toy_placements_dir=keys)
+        self.add_chair()
+        self.write(output, live_feeding=True, toy_placements_dir=keys)
         page = Page(output.read_text(encoding="utf-8"))
         first, second = [tag for _, tag in page.having("data-nursery-bottle")]
         self.assertEqual([first["id"], second["id"]], ["nursery-milk-bottle-8", "nursery-milk-bottle-8-2"])

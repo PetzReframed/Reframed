@@ -1679,7 +1679,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                           hosted: bool = False, toy_placements: Path | None = None,
                           frame_pictures: dict[int, Path] | None = None, window_settings: Path | None = None,
                           house: list | None = None, pose_view: str | None = None,
-                          smaller_layout: bool = False, crawl: bool = True) -> None:
+                          smaller_layout: bool = False, crawl: bool = True, floor_bottle: bool = False) -> None:
     """Write the Nursery's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
     Nursery joins it instead, showing the house's `pose_view`. With `smaller_layout` the first fill is that of a shell
     no wider than 1000 or no taller than 680 pixels, on the whole backdrop, as the other rooms' pages take it. With
@@ -1845,19 +1845,17 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
             nonlocal has_bottle
             name = toy["name"]
             toy = {**toy, "id": toy["id"] + suffix}
-            if house is not None and name == "Milk Bottle":
-                # The house supplies the Kitchen's feeding actions, sounds and one live bottle drawing.
+            if house is not None and (record is None or name == "Milk Bottle"):
+                toy["id"] = "nursery-" + toy["id"]
+            if floor_bottle and name == "Milk Bottle":
                 from tools.babyz.kitchen_feeding import carried_bottle
                 has_bottle = True
-                toy["id"] = "nursery-" + toy["id"]
                 settings = ' data-nursery-bottle=""'
                 if record:
                     key = (*record.rect, record.friction, record.elasticity, record.gravity, record.floor_offset)
                     settings += (f' data-placement="{",".join(map(str, key))}" data-elasticity="{record.elasticity}"'
                                  f' data-gravity="{record.gravity}" data-floor-offset="{record.floor_offset}"')
                 return carried_bottle(game_dir, colors, width, height, toy, settings=settings)
-            if house is not None and record is None:
-                toy["id"] = "nursery-" + toy["id"]
             return resting_toy_view(toy, width, height, name in DOLLS)
 
         views = {}

@@ -26,6 +26,19 @@ def name_baby(page, role):
     return name
 
 
+def mouth_target(pose, held):
+    return pose.evaluate("""(pose, bottle) => {
+      const href = pose.getAttribute("href");
+      const mouth = document.getElementById(href.slice(1)).dataset.suckleBall;
+      if (!mouth || pose.getAttribute("display") === "none") return [href, null];
+      const [x, y] = mouth.split(",").map(Number);
+      const [hx, hy] = bottle.dataset.holdBall.split(",").map(Number);
+      const [nx, ny] = bottle.dataset.nippleBall.split(",").map(Number);
+      const p = new DOMPoint(x + hx - nx, y + hy - ny).matrixTransform(pose.getScreenCTM());
+      return [href, [p.x, p.y]];
+    }""", held)
+
+
 def feed(page):
     # As in the authored Kitchen, step the clock so the baby cannot turn between aiming and pressing.
     # The stock room and the baby's frames supply the positions, including the random walk into the room.
@@ -80,15 +93,8 @@ def feed(page):
     page.locator("#milk-bottle > rect").hover()
     page.mouse.down()
     expect(bottle).to_have_attribute("data-held", "true")
-    page.mouse.move(*pose.evaluate("""pose => {
-      const frame = document.getElementById(pose.getAttribute("href").slice(1)).dataset;
-      const bottle = document.getElementById("milk-bottle").dataset;
-      const [x, y] = frame.suckleBall.split(",").map(Number);
-      const [hx, hy] = bottle.holdBall.split(",").map(Number);
-      const [nx, ny] = bottle.nippleBall.split(",").map(Number);
-      const p = new DOMPoint(x + hx - nx, y + hy - ny).matrixTransform(pose.getScreenCTM());
-      return [p.x, p.y];
-    }"""))
+    _, point = mouth_target(pose, bottle.element_handle())
+    page.mouse.move(*point)
     # Record fullness right before the real meal. A biorhythm update can change it during the animation.
     care.evaluate("""output => document.addEventListener("babyz-meal", event => {
       window.meal = [Number(output.dataset.fullness), event.detail.flavor];
@@ -405,6 +411,53 @@ def check_code_adoption(page):
             "Yellow TShirt", "Diamond Shorts", "Yellow Socks"]
 
 
+def check_nursery_bottle(page):
+    """Offer the Nursery bottle to the baby on the floor. Leave the Kitchen's own bottle in place."""
+    visit(page, "Nursery")
+    bottle = page.locator("[data-nursery-bottle]").first
+    kitchen = page.locator("#milk-bottle")
+    before = kitchen.get_attribute("transform")
+    care = page.locator("#baby-care")
+    pose = page.locator("#room-entry-pose")
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=2))
+    bottle.locator(":scope > rect").hover()
+    page.mouse.down()
+    expect(bottle).to_have_attribute("data-held", "true")
+    care.evaluate("""output => {
+      window.nurseryMeal = null;
+      document.addEventListener("babyz-meal", event => {
+        window.nurseryMeal = [Number(output.dataset.fullness), event.detail.flavor];
+      }, {capture: true, once: true});
+    }""")
+    # Unlike the seated baby, a baby on the floor can walk towards the bottle.
+    # Follow the drawn mouth until the first completed suckle action.
+    held = bottle.element_handle()
+    poses = set()
+    for _ in range(240):
+        frame, point = mouth_target(pose, held)
+        poses.add(frame)
+        if point:
+            page.mouse.move(*point)
+        page.clock.run_for(30)
+        meal = page.evaluate("window.nurseryMeal")
+        if meal:
+            break
+    else:
+        raise AssertionError(f"No Nursery meal in {len(poses)} poses, last {frame} at {point}, "
+                             f"hand {bottle.get_attribute('data-hand')}")
+    page.mouse.up()
+    assert meal[1] == 5
+    expect(care).to_have_attribute("data-fullness", str(meal[0] + 4))
+    expect(kitchen).to_have_attribute("transform", before)
+    stamp = care.get_attribute("data-last-meal-time")
+    assert int(stamp) > 0
+    page.clock.resume()
+    page.reload(timeout=60000)
+    expect(page.locator("#house-room")).to_have_text("Nursery")
+    expect(care).to_have_attribute("data-last-meal-time", stamp)
+
+
 def check_records(page):
     visit(page, "Family Room")
     cabinet = page.locator("#family-room-records")
@@ -508,6 +561,7 @@ def check(url):
                 check_progress(page)
                 check_import(page)
                 check_code_adoption(page)
+                check_nursery_bottle(page)
             except (PlaywrightTimeoutError, AssertionError) as error:
                 status = page.evaluate('document.getElementById("babyz-storage-status")?.textContent')
                 raise RuntimeError(f"House check failed. Storage reported {status!r}. Load errors {errors[:5]}") from error

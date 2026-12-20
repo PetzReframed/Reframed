@@ -525,6 +525,7 @@ Compare the chew and splat timing with playback in the running original. Check w
 
 | Bug | Summary |
 | --- | --- |
+| [An unresponsive bottle in the Nursery](bugs/port/nursery-bottle-without-feeding.md) | A house prepared without feeding actions offered a bottle that could not feed the baby. |
 | [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md) | Counting whole minutes also keeps energy and illness from changing up to 59 seconds early. |
 | [Lifting the baby lost a bite](bugs/port/lifting-the-baby-lost-a-bite.md) | Picking the baby up while it chewed used up the spoonful or treat without feeding the baby. |
 | [The baby forgot which food it was chewing](bugs/port/the-baby-forgot-which-food-it-was-chewing.md) | After a lift and a new offer, a baby could spit out the first bite without any food appearing. |
