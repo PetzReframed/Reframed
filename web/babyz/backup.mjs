@@ -25,7 +25,7 @@ import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExa
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {ADOPTION_PREFIX, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
-  babyzRoomStateKey, babyzStorageKey, keptBabies, readAdoption} from "./storage.mjs";
+  babyzEntries, babyzRoomStateKey, babyzStorageKey, keptBabies, readAdoption} from "./storage.mjs";
 
 export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
 export const BABYZ_BACKUP_SETTINGS_MEMBER = "Babyz/Settings/storage.json", BABYZ_BACKUP_SETTINGS_FORMAT = "babyz-browser-settings";
@@ -129,6 +129,7 @@ function listedPhotos(list) {
 // Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
 // settings, photos} counts and, when present, the IDs of the code adoptions restored from settings.
 export async function restoreBabyzBackup({file, storage, photos = null}) {
+  const atStart = new Map(babyzEntries(storage));
   const {manifest: listed, members} = await openGameBackupArchive(file, MEMBER, foreign);
   const manifest = listed ?? {}, withBabies = Object.hasOwn(manifest, "babies"), withSettings = Object.hasOwn(manifest, "settings");
   const withPhotos = Object.hasOwn(manifest, "photos");
@@ -188,7 +189,7 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
   const store = createBackupSettingsStore(storage, key => babyzStorageKey(key) &&
     (babyzRoomStateKey(key) ? withSettings : withBabies));
   const records = [...(babies ?? []).map(baby => [babyzBabyKey(baby.id), babyRecord(baby)]), ...(settings ?? [])];
-  let previous, added = 0;
+  let rollback, added = 0;
   function replaceRecords() {
     if (!records.length) return;
     const current = store.loadEntries();
@@ -213,15 +214,34 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
         if (id !== null) keepSettings(id);
       }
     }
+    // The ZIP and photos are read asynchronously. An intentional restore may replace the
+    // values we started with, but must not undo a save made while we checked the files.
+    const before = new Map(current);
+    const affected = new Set([...atStart.keys(), ...before.keys(), ...next.keys()]);
+    for (const key of affected) {
+      if (babyzRoomStateKey(key) ? !withSettings : !withBabies) continue;
+      if (before.get(key) !== atStart.get(key) && next.get(key) !== before.get(key)) {
+        throw new Error("Babyz changed while the backup was being checked. Review the latest progress and try again.");
+      }
+    }
     store.restoreEntries(next);
-    previous = current;
+    rollback = () => {
+      // A different tab can save between the last gallery request and its commit.
+      const undo = new Map(store.loadEntries());
+      for (const key of affected) {
+        if (undo.get(key) !== next.get(key)) continue;
+        if (before.has(key)) undo.set(key, before.get(key));
+        else undo.delete(key);
+      }
+      store.restoreEntries(undo);
+    };
   }
   if (photoEntries.length) {
     const album = await photos.open({create: true});
     try {
       added = (await album.restoreFiles(photoEntries, {beforeCommit: replaceRecords})).imported;
     } catch (error) {
-      if (previous) store.restoreEntries(previous);
+      rollback?.();
       throw error;
     } finally {
       album.close();

@@ -35,7 +35,7 @@ import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {ADOPTION_PREFIX, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
-  babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord}
+  babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord, readKeptBaby}
   from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
@@ -308,17 +308,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       (oldToy && favoriteToy?.time <= 0x7fffffff &&
        (favoriteToy.concept !== oldToy.concept || favoriteToy.time !== oldToy.time));
   }
+  function keepSetting(key, value, copyToSave) {
+    try {
+      // Update the downloadable copy even without storage, leaving the last care time intact.
+      if (copyToSave) saveNative({});
+      if (kept) write(key, value);
+    } catch {
+      // A refused native save can stop us before write() queues the setting. On reload the
+      // browser setting takes precedence over the file, so Back Up must retry both.
+      if (kept) pending.set(key, value);
+    }
+  }
   function keepIllness(record) {
     const changed = illness?.sick !== record.sick || illness?.spots !== record.spots;
     illness = record;
-    try {
-      // Keep the downloadable bytes current even without storage. A change to the spots alone
-      // leaves the last care time intact. The separate record also covers babies without spot lists.
-      if (changed && spotLists !== undefined) saveNative({});
-      if (kept) write(babyzIllnessKey(baby.id), JSON.stringify(record));
-    } catch {
-      // A refused write keeps the illness for this visit alone.
-    }
+    keepSetting(babyzIllnessKey(baby.id), JSON.stringify(record), changed && spotLists !== undefined);
   }
   const babyLabel = () => adoptionName ?? readBabySaveParts(baby.save).name;
   const keptLine = () => babyLabel() + " is kept in this browser, in the " + room + ".";
@@ -396,9 +400,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           const before = illness ?? {sick: false, spots: null};
           let changes = null;
           if (rested) ({changes, illness} = restedIllness(fields, before, diaper === 1, random));
+          if (illness && illness.sick !== before.sick) keepIllness(illness);
           if (!found || found.room !== room || rested) saveBaby(rested ? {...changes, energy: 100} : null, savedTime);
           else if (updateCopy) saveNative({});
-          if (illness && illness.sick !== before.sick) keepIllness(illness);
           said = kept ? keptLine() : status.textContent;
         } catch (error) {
           said = "This browser could not keep the baby: " + error.message;
@@ -519,13 +523,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   doc.addEventListener("babyz-diaper", event => {
     if (!baby || ![0, 1, 2].includes(event.detail?.status)) return;
     diaper = Number(event.detail.status === 1);
-    try {
-      if (spotLists !== undefined) saveNative({});
-      else if (adoptionId && kept) keepProgress();
-      if (kept) write(babyzDiaperKey(baby.id), String(diaper));
-    } catch {
-      // A refused write keeps the status for this visit alone.
-    }
+    if (adoptionId && kept) keepProgress();
+    keepSetting(babyzDiaperKey(baby.id), String(diaper), spotLists !== undefined);
   });
   // A stored -1 explicitly clears a prepared favorite. Even an empty toy choice has its own time.
   const food = favoriteFood ?? savedCare?.favoriteFood, toy = favoriteToy ?? savedCare?.favoriteToy;
@@ -538,23 +537,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const concept = event.detail?.concept;
     if (!baby || !validFoodChoice(concept)) return;
     favoriteFood = concept;
-    try {
-      if (savedCare?.favoriteFood != null) saveNative({});
-      if (kept) write(babyzFavoriteFoodKey(baby.id), String(concept));
-    } catch {
-      // A refused write leaves the favorite with the baby for this visit.
-    }
+    keepSetting(babyzFavoriteFoodKey(baby.id), String(concept), savedCare?.favoriteFood != null);
   });
   doc.addEventListener("babyz-favorite-toy", event => {
     if (!baby || !validToyChoice(event.detail)) return;
     const {concept, time} = event.detail;
     favoriteToy = {concept, time};
-    try {
-      if (savedCare?.favoriteToy && time <= 0x7fffffff) saveNative({});
-      if (kept) write(babyzFavoriteToyKey(baby.id), JSON.stringify(favoriteToy));
-    } catch {
-      // A refused write leaves the choice with the baby for this visit.
-    }
+    keepSetting(babyzFavoriteToyKey(baby.id), JSON.stringify(favoriteToy), savedCare?.favoriteToy && time <= 0x7fffffff);
   });
   // What the baby wears (babyz/clothing.md#in-the-browser) is kept in the same way.
   const live = doc.getElementById("baby-live"), catalog = doc.getElementById("babyz-wardrobe");
@@ -728,6 +717,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           return;
         }
         // An earlier browser setting must not mask the restored care. Roll back each completed write on failure.
+        const savedRoom = readKeptBaby(storage, baby.id)?.room ?? room;
         const settings = [], replaced = [];
         if (care) settings.push([babyzIllnessKey(baby.id), JSON.stringify(care.illness)]);
         if (care?.clothes) settings.push([babyzClothesKey(baby.id), JSON.stringify(care.clothes)]);
@@ -743,7 +733,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             storage.setItem(key, value);
             replaced.push([key, before]);
           }
-          keepBaby(storage, baby.id, {room, save: care?.save ?? copy});
+          keepBaby(storage, baby.id, {room: savedRoom, save: care?.save ?? copy});
         } catch (error) {
           for (const [key, before] of replaced.reverse()) {
             if (before === null) storage.removeItem(key);

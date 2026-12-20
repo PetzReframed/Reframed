@@ -13,7 +13,7 @@ import {createBrowserSettingsBackupStore, restoreBrowserPlayerBackup} from "../.
 import {createBackupSettingsStore} from "../../web/shared/browser-backup-core.js";
 import {createBackupArchiveWriter} from "../../web/shared/browser-file-backup.js";
 import {unzipSync} from "../../web/vendor/fflate.js";
-import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+import {authoredBaby, BABY_NAMES, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const encoder = new TextEncoder();
 const PICTURE = "data:image/png;base64,iVBORw0KGgo=";
@@ -173,6 +173,38 @@ test("a write the browser refuses puts the previous names back", async () => {
   };
   await assert.rejects(restoreBabyzBackup({file: made.file, storage: target}), {name: "QuotaExceededError"});
   assert.deepEqual([...target.values], before);
+});
+
+test("a persistent refusal cannot erase a saved baby or adoption during Restore", async () => {
+  const {storage, save, id} = await household();
+  const adoption = "babyz:adoption:" + await sha256(authoredBaby({role: "other"}));
+  const care = {savedTime: 1000, lastMealTime: 900, energy: 77, fullness: 80, fatness: 32,
+    sickness: 0, medicine: 0, illness: 0, chickenPox: 0};
+  const record = room => JSON.stringify({version: 1, name: BABY_NAMES.other, room, care});
+  storage.setItem(adoption, record("Kitchen"));
+  const {file} = await exportBabyzBackup({storage});
+  for (const refused of [babyzBabyKey(id), adoption]) {
+    const target = memoryStorage([...OTHERS, [adoption, record("Nursery")], ["babyz:area", "Nursery"]]);
+    keepBaby(target, id, {room: "Nursery", save});
+    const before = babyzEntries(target), write = target.setItem;
+    target.setItem = (key, value) => {
+      if (key === refused) throw new Error("Storage refused this baby.");
+      write(key, value);
+    };
+    await assert.rejects(restoreBabyzBackup({file, storage: target}), /Storage refused/);
+    assert.deepEqual(babyzEntries(target), before);
+    assert.deepEqual([...target.values].filter(([key]) => !key.startsWith("babyz:")), OTHERS);
+  }
+});
+
+test("Restore cannot overwrite a meal saved while the ZIP is being checked", async () => {
+  const {storage, id} = await household();
+  const {file} = await exportBabyzBackup({storage});
+  const restoring = restoreBabyzBackup({file, storage});
+  keepBaby(storage, id, {room: "Kitchen", save: authoredBaby({lastMeal: 100})});
+  const newer = babyzEntries(storage);
+  await assert.rejects(restoring, /changed/);
+  assert.deepEqual(babyzEntries(storage), newer);
 });
 
 test("Back Up stops before offering a ZIP with a baby too large for Restore", async () => {

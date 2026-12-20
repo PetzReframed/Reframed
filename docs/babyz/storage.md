@@ -138,7 +138,7 @@ For a full backup, select the **ZIP** from **Back Up**. The whole archive is che
 - A backup with photos is refused on a page that keeps none, with "This backup has photos, which this page cannot keep. Open the page from the game's server, then restore again."
 - A backup holds at most 16 babies of 1 MiB each, 256 room-state names in a member of 16 MiB and 256 photos of 64 MiB each, the photo store's own bound.
 
-A ZIP replaces only the sections it contains. When a ZIP has no native saves, the browser keeps its saved babies and their individual settings, including outfits and learned words. A code adoption absent from the ZIP also keeps its belongings. The same rule applies to room settings. A photo whose name already exists in the gallery stays as it is. Restore adds the new photos together, writing the baby and room records before the gallery transaction finishes. A refused write cancels the additions and puts back the previous records. After a successful restore the page reloads and lists what it restored.
+A ZIP replaces only the sections it contains. When a ZIP has no native saves, the browser keeps its saved babies and their individual settings, including outfits and learned words. A code adoption absent from the ZIP also keeps its belongings. The same rule applies to room settings. A photo whose name already exists in the gallery stays as it is. Restore adds the new photos together, writing the baby and room records before the gallery transaction finishes. Restore updates records in place before deleting obsolete ones. If space runs out, it cancels the additions and rolls back the writes. If progress changes while the archive is being read, Restore stops before overwriting the newer save. After a successful restore the page reloads and lists what it restored.
 
 ## Kept apart from Petz 5 and Oddballz
 
@@ -175,6 +175,8 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - The [authored browser check](../../tests/babyz/check_browser_authored_nursery.py) serves the authored Nursery through the production handler. With `--storage-only` Chromium keeps the authored baby, the area sound choice and an open window across a reload, sends a meal through the event, backs up, changes the meal and the window, restores the backup, and checks the kept save with the Python care-field reader. It downloads the baby, cancels a restore, then accepts the same copy and verifies that the window stays closed. It then refuses a Petz 5 backup, an Oddballz backup and a truncated archive without a write. With `--diaper-changing-only` it leaves an authored Clothes Closet's diaper genie open and finds it open after a reload. [`test_hosted_nursery.py`](../../tests/babyz/test_hosted_nursery.py) fetches every module file the hosted page lists and checks its SHA-256 and media type.
 
 ## Bugs
+
+- [Restore could lose a saved baby after a refused write](bugs/port/restore-refused-write.md)
 
 - [Back Up could miss the latest care after a refused write](bugs/port/backup-unsaved-care.md)
 - [A backup of rooms could erase a saved baby's belongings](bugs/port/restore-kept-belongings.md)

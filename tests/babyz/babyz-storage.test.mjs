@@ -568,6 +568,55 @@ test("Back Up retries a refused care change and keeps the latest value of each s
   }
 });
 
+test("Back Up retries the diaper, illness and favorites together after a refused native save", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const save = illnessSave(), id = await sha256(save), storage = memoryStorage(), downloads = [];
+  const page = illnessPage(save, id, storage, {download: file => downloads.push(file)});
+  page.diaper(1);
+  page.illness({sick: true, spots: hidden});
+  page.favorite(116);
+  page.toy(91, 1_000);
+
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("Storage full"); };
+  const illness = {sick: false, spots: visible}, toy = {concept: 106, time: 2_000};
+  page.diaper(2);
+  page.illness(illness);
+  page.favorite(-1);
+  page.toy(toy.concept, toy.time);
+  storage.setItem = write;
+  await page.nodes["babyz-back-up"].click();
+
+  const target = memoryStorage();
+  await restoreBabyzBackup({file: downloads[0], storage: target});
+  const copy = readKeptBaby(target, id).save, care = readSavedCare(copy, SPOT_LISTS);
+  assert.deepEqual([care.diaper, care.illness, care.favoriteFood, care.favoriteToy], [0, illness, -1, toy]);
+  assert.equal(target.getItem(babyzDiaperKey(id)), "0");
+  assert.deepEqual(JSON.parse(target.getItem(babyzIllnessKey(id))), illness);
+  assert.equal(target.getItem(babyzFavoriteFoodKey(id)), "-1");
+  assert.deepEqual(JSON.parse(target.getItem(babyzFavoriteToyKey(id))), toy);
+  const next = illnessPage(save, id, target).nodes;
+  assert.equal(next["held-audio"].dataset.diaperStatus, "0");
+  const data = next["babyz-storage"].dataset;
+  assert.deepEqual([data.sick, data.spots, data.favoriteFood, data.favoriteToy, data.favoriteToyTime],
+                   ["0", visible, "-1", "106", "2000"]);
+  assert.deepEqual(readKeptBaby(target, id).save, copy);
+});
+
+test("Back Up retries recovery from illness when the first save after a long absence fails", async () => {
+  const save = illnessSave({saved: 1_000_000_000 - 181 * 60}), id = await sha256(save), storage = memoryStorage();
+  keepBaby(storage, id, {room: "Nursery", save});
+  storage.setItem(babyzIllnessKey(id), JSON.stringify({sick: true, spots: hidden}));
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("Storage full"); };
+  const page = illnessPage(save, id, storage, {random: draws([0]), download() {}});
+  assert.equal(page.nodes["babyz-storage"].dataset.sick, "0");
+  storage.setItem = write;
+  await page.nodes["babyz-back-up"].click();
+  assert.deepEqual(JSON.parse(storage.getItem(babyzIllnessKey(id))), {sick: false, spots: hidden});
+  assert.equal(illnessPage(save, id, storage).nodes["babyz-storage"].dataset.sick, "0");
+});
+
 test("a pending meal cannot overwrite another tab during Back Up", async () => {
   const storage = memoryStorage(), downloads = [], id = await sha256(authoredBaby());
   const page = bound(adoptionPage(id), storage, {download: file => downloads.push(file)});
@@ -1605,6 +1654,23 @@ test("Restore reopens a downloaded baby in its prepared room without replacing o
   assert.match(reloaded.status(), /Restored/);
   assert.deepEqual(readKeptBaby(storage, id).save, downloaded);
   assert.equal(reloaded.nodes["babyz-storage"].dataset.fullness, "79");
+});
+
+test("a confirmed care restore leaves the baby in the room saved by another tab", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  const storage = memoryStorage(), downloads = [];
+  const page = bound(roomPage("Nursery", save, id), storage, {
+    download: file => downloads.push(file), confirm: () => true, reload() {},
+  });
+  page.feed({fullness: 65});
+  page.nodes["babyz-download-baby"].click();
+  keepBaby(storage, id, {room: "Kitchen", save});
+  const chooser = page.nodes["babyz-restore-file"];
+  chooser.files = downloads;
+  await chooser.change();
+  const restored = readKeptBaby(storage, id);
+  assert.equal(restored.room, "Kitchen");
+  assert.equal(readCareFields(restored.save).fullness, 65);
 });
 
 test("Restore refuses a different baby, altered appearance, damaged copy or invalid care before confirmation", async () => {

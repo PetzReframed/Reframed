@@ -175,6 +175,29 @@ test("a failed gallery commit puts the previous room and baby records back", asy
   assert.deepEqual([...target.storage.values].sort(), before);
 });
 
+test("a failing gallery commit leaves a later save intact", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser();
+  await (await source.gallery()).save(RED);
+  const {file} = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  const target = await browser(), window = "babyz:Nursery:window:NURSERY_L_WIND";
+  const id = await sha256(authoredBaby()), newer = authoredBaby({lastMeal: 75});
+  target.storage.setItem(window, "0");
+  const photos = {...target.photos, open: async () => ({
+    restoreFiles(_entries, {beforeCommit}) {
+      beforeCommit();
+      keepBaby(target.storage, id, {room: "Kitchen", save: newer});
+      throw new Error("Gallery storage is full.");
+    },
+    close() {},
+  })};
+  await assert.rejects(restoreBabyzBackup({file, storage: target.storage, photos}), /Gallery storage is full/);
+  const expected = await browser();
+  expected.storage.setItem(window, "0");
+  keepBaby(expected.storage, id, {room: "Kitchen", save: newer});
+  assert.deepEqual([...target.storage.values].sort(), [...expected.storage.values].sort());
+});
+
 test("Restore refuses a photo the store refuses, and a browser without photos backs up none", async () => {
   await loadBrowserPictureJxl({encoder: true});
   const source = await browser(), empty = await exportBabyzBackup({storage: source.storage, photos: source.photos});
