@@ -66,7 +66,7 @@ const frames = Array.from({ length: 100 }, (_, index) => {
 const packed = used();
 let sum = 0;
 for (const frame of frames) {
-  for (let i = 0; i < balls; i++) sum += frame.points[i][0] + frame.rotations[i][2];
+  for (let i = 0; i < balls; i++) sum += frame.points[i][0] + frame.rotations[i][2] + frame.trailingBytes[i];
 }
 assert.equal(sum, -frames.length * balls * (frames.length + balls - 2) / 2);
 const expanded = used();

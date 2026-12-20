@@ -232,10 +232,12 @@ and [layered](../../../tests/petz/native-script-action-storage.test.mjs) tests
 check the resulting queues.
 
 [Cartesian frames](../../../web/petz/native-cartesian-buffers.js) store each ball's
-position and rotation in ten bytes including the trailing byte. Code that reads
-the packed frame no longer builds two arrays per ball. Indexed reads create a
-stable row on demand. The rows for a table share three axis accessors.
-These expect a row from their own table as the receiver.
+position and rotation in ten bytes including the trailing byte. A
+[heap-backed frame](../../../web/petz/native-ballz-storage.js) keeps dense
+position rows. Packed pose and bounds calculations use these rows to find
+the DataView. Each frame builds its rotation and trailing-byte tables only
+on the first read of each table. Indexed code still gets dense rows. A write
+before the first read supplies the replacement table.
 [Pose checks](../../../tests/petz/native-pose-raw-paths.test.mjs) compare the
 packed calculations with the indexed calculations, including partial writes.
 
@@ -250,12 +252,13 @@ the same values in baseline, candidate, candidate, baseline order on Node 26.
 | Increase in JS heap after collection | Baseline (`48d547893`) | With deferred views |
 | --- | ---: | ---: |
 | First primary and layered actions for four actors | 25.51 MiB | 1.55 MiB |
-| 100 frames with packed access | 11.46 MiB | 4.55 MiB |
-| The same 100 frames after reading every row | 11.47 MiB | 8.33 MiB |
+| 100 frames with packed access | 11.46 MiB | 5.24 MiB |
+| The same 100 frames after reading all tables | 11.47 MiB | 11.50 MiB |
 
-The last two readings share a baseline. These are retained JS heap sizes in a
-generated workload. They exclude backing buffers, browser process overhead
-and the rest of the game.
+The last two readings share a baseline. Reading all tables removes the saving
+and costs another 0.03 MiB across 100 frames in this sample. These numbers
+measure retained JS heap in a generated workload. They exclude backing
+buffers, browser process overhead and the rest of the game.
 
 [Bitmap storage](../../../web/petz/native-texture-bitmap-storage.js) shares
 one DataView between bitmap fields and the embedded DIB while the underlying
