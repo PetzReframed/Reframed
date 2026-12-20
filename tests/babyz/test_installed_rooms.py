@@ -1,4 +1,7 @@
-"""Compare the room inventory with a supplied Babyz installation (babyz/rooms.md, babyz/kitchen.md)."""
+"""Compare room modules and scripts on rebuilt Babyz files or an installation (babyz/rooms.md, babyz/kitchen.md).
+
+The executable and the inventory reports that fingerprint it require the installation.
+"""
 
 from collections import Counter
 from hashlib import sha256
@@ -14,6 +17,7 @@ import pefile
 from server.petz.assets import PeFile
 from tests.babyz.room_fixture import write_room_keys
 from tools.babyz.entry_animation import entry_animation
+from tools.babyz.program import script_source
 from tools.babyz.room_inventory import (CLOSETS, catalogue, closet_names, coff_symbols, content_inventory,
                                         content_modules, host_table, room_inventory, saved_keys)
 
@@ -290,18 +294,15 @@ def generated_keys():
         return saved_keys(root), closet_names(root)
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / "Babyz.exe").is_file(),
-                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
-class InstalledRoomTests(unittest.TestCase):
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltRoomModuleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.modules = {room: PeFile(GAME / f"Resource/Area/{room}.env") for room in HOST_SLOTS}
-        keys, names = generated_keys()
-        # Keep the original executable and module readers, isolating just the mutable room files.
-        with patch("tools.babyz.room_inventory.saved_keys", return_value=keys), \
-                patch("tools.babyz.room_inventory.closet_names", return_value=names):
-            cls.reports = {room: room_inventory(GAME, room) for room in HOST_SLOTS}
-            cls.content = content_inventory(GAME)
+
+    @classmethod
+    def tearDownClass(cls):
+        del cls.modules
 
     def code(self, room: str, rva: int, size: int = 16) -> bytes:
         module = self.modules[room]
@@ -340,9 +341,10 @@ class InstalledRoomTests(unittest.TestCase):
                 rva += 3
         return tuple(values)
 
-    def test_reference_builds(self):
-        for name, digest in FINGERPRINTS.items():
-            self.assertEqual(sha256((GAME / name).read_bytes()).hexdigest(), digest, name)
+    def test_reference_room_modules(self):
+        for room, module in self.modules.items():
+            name = f"Resource/Area/{room}.env"
+            self.assertEqual(sha256(module.data).hexdigest(), FINGERPRINTS[name], name)
 
     def test_host_tables_name_each_room_routine(self):
         for room, expected in HOST_SLOTS.items():
@@ -354,7 +356,6 @@ class InstalledRoomTests(unittest.TestCase):
                 area_class = catalogue(module)[0]["name"]
                 self.assertEqual(area_class, "Area_" + room.replace(" ", ""))
                 slots = host_table(module, symbols, area_class)
-                self.assertEqual(self.reports[room]["room"]["hostTable"], slots)
                 self.assertEqual({row["slot"]: (row["rva"], row["routine"]) for row in slots if not row["inherited"]}, expected)
                 # The inherited InitArea slot shows that thunks keep their imported name.
                 self.assertEqual(slots[0x34 // 4]["routine"], "?InitArea@DownloadArea@@UAEXXZ")
@@ -388,23 +389,7 @@ class InstalledRoomTests(unittest.TestCase):
             self.assertEqual([self.value("Kitchen", rva) for rva in (letter_at, x_at, y_at)], [letter, x, y])
         self.assertEqual(self.code("Kitchen", 0x4fd3, 6).hex(), "81fae8030000")
 
-    def test_closets_take_their_category_and_grid_from_the_executable(self):
-        exe = pefile.PE(str(GAME / "Babyz.exe"), fast_load=True)
-        exe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
-        base = exe.OPTIONAL_HEADER.ImageBase
-        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
-        for name, (constructor, *stores) in CLOSET_CODE.items():
-            with self.subTest(closet=name):
-                self.assertIn(constructor, {va for symbol, va in exports.items() if symbol.startswith(f"??0{name}@@QAE")})
-                self.assertEqual([immediate(exe.get_data(va - base, 16), 0) for va in stores], list(CLOSETS[name]))
-
-    def test_rooms_construct_their_closets_and_kitchen_cabinets(self):
-        for room, expected in ROOM_CLOSETS.items():
-            with self.subTest(room=room):
-                closets = self.reports[room]["closets"]
-                self.assertEqual(sorted(row["class"] for row in closets), expected)
-                self.assertEqual({row["class"]: len(row["categoryModules"]) for row in closets},
-                                 {name: CATEGORY_COUNTS[name] for name in expected})
+    def test_the_kitchen_constructs_its_cabinets_and_food_closet(self):
         pe = pefile.PE(str(GAME / "Resource/Area/Kitchen.env"), fast_load=True)
         pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
         imports = {item.address: item.name.decode() for entry in pe.DIRECTORY_ENTRY_IMPORT for item in entry.imports if item.name}
@@ -446,6 +431,47 @@ class InstalledRoomTests(unittest.TestCase):
                     found.append(row)
                 self.assertEqual(found, expected)
 
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
+class InstalledRoomTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        keys, names = generated_keys()
+        # Keep the original executable and module readers, isolating just the mutable room files.
+        with patch("tools.babyz.room_inventory.saved_keys", return_value=keys), \
+                patch("tools.babyz.room_inventory.closet_names", return_value=names):
+            cls.reports = {room: room_inventory(GAME, room) for room in HOST_SLOTS}
+            cls.content = content_inventory(GAME)
+
+    def test_reference_executable(self):
+        self.assertEqual(sha256((GAME / "Babyz.exe").read_bytes()).hexdigest(), FINGERPRINTS["Babyz.exe"])
+
+    def test_inventory_reports_include_the_room_host_tables(self):
+        for room, report in self.reports.items():
+            with self.subTest(room=room):
+                module = PeFile(GAME / f"Resource/Area/{room}.env")
+                slots = host_table(module, coff_symbols(module), catalogue(module)[0]["name"])
+                self.assertEqual(report["room"]["hostTable"], slots)
+
+    def test_closets_take_their_category_and_grid_from_the_executable(self):
+        exe = pefile.PE(str(GAME / "Babyz.exe"), fast_load=True)
+        exe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
+        base = exe.OPTIONAL_HEADER.ImageBase
+        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
+        for name, (constructor, *stores) in CLOSET_CODE.items():
+            with self.subTest(closet=name):
+                self.assertIn(constructor, {va for symbol, va in exports.items() if symbol.startswith(f"??0{name}@@QAE")})
+                self.assertEqual([immediate(exe.get_data(va - base, 16), 0) for va in stores], list(CLOSETS[name]))
+
+    def test_inventory_reports_include_the_room_closets(self):
+        for room, expected in ROOM_CLOSETS.items():
+            with self.subTest(room=room):
+                closets = self.reports[room]["closets"]
+                self.assertEqual(sorted(row["class"] for row in closets), expected)
+                self.assertEqual({row["class"]: len(row["categoryModules"]) for row in closets},
+                                 {name: CATEGORY_COUNTS[name] for name in expected})
+
     def test_the_executable_reads_the_ledge_flags_and_both_lists(self):
         exe = pefile.PE(str(GAME / "Babyz.exe"), fast_load=True)
         exe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
@@ -479,29 +505,6 @@ class InstalledRoomTests(unittest.TestCase):
                 (0x5c7f0c, "ff906c010000"), (0x5c7fa1, "ff523c")):
             self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
 
-    def test_the_couch_prepares_all_scripts_and_shares_the_house_bath_groups(self):
-        module = PeFile(GAME / "Resource/BabyzRez.dll")
-        executable = (GAME / "Babyz.exe").read_bytes()
-        for house in (False, True):
-            with self.subTest(house=house):
-                entry = entry_animation(module, executable, 0, 0, pose_variant=0, include_held=True,
-                                        include_crib=house, include_table=house, include_reach=True, include_couch=True)
-                candidate = entry["candidates"][0]
-                scripts = candidate["scripts"]["actions"]
-                for action, count in ((577, 6), (578, 4), (628, 5), (630, 2), (635, 3)):
-                    self.assertEqual(len(scripts[str(action)]), count)
-                self.assertEqual(set(candidate["couchActions"]), {"294", "535"})
-                for action, count in (("294", 4), ("535", 2)):
-                    groups = candidate["couchActions"][action]
-                    self.assertEqual(len(groups), count)
-                    if house:
-                        self.assertEqual(groups, candidate["bathActions"][action])
-                    for prefix in groups:
-                        self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1)
-                self.assertLessEqual({"112", "113"}, candidate["vocalActions"].keys())
-                self.assertEqual(candidate["heldIds"].count("bath-3-25-0"), 1)
-                self.assertEqual(candidate["heldIds"].count("bath-25-3-0"), 1)
-
     def test_the_back_yard_slide_goal_plan_and_movement(self):
         exe = pefile.PE(str(GAME / "Babyz.exe"), fast_load=True)
         base = exe.OPTIONAL_HEADER.ImageBase
@@ -524,30 +527,6 @@ class InstalledRoomTests(unittest.TestCase):
                 # The landing asks for type PickFrom3(11, 5, 18) and sets step status 3.
                 (0x56552d, "6a016a126a056a0b"), (0x565663, "6a03")):
             self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
-
-    def test_the_slide_actions_and_the_return_from_state_23_are_prepared_once(self):
-        module = PeFile(GAME / "Resource/BabyzRez.dll")
-        executable = (GAME / "Babyz.exe").read_bytes()
-        for house in (False, True):
-            with self.subTest(house=house):
-                entry = entry_animation(module, executable, 0, 0, pose_variant=0, include_held=True,
-                                        include_reach=True, include_crib=house, include_crawl=house, include_slide=True)
-                candidate = entry["candidates"][0]
-                ids = candidate["heldIds"]
-                for prefix, first, last, states in (("slide-3-60-", 5572, 5580, (3, 60)),
-                                                    ("slide-down-", 6135, 6143, (60, 60)),
-                                                    ("slide-sit-", 6144, 6163, (60, 3)),
-                                                    ("slide-back-", 6171, 6190, (60, 23))):
-                    group = candidate["idleGroups"][prefix]
-                    self.assertEqual(group["states"], states)
-                    self.assertEqual(group["pickup"], candidate["stateSixPickup"])
-                    frames = [frame for name, (frame, _) in zip(ids, candidate["heldFrames"], strict=True)
-                              if name.startswith(prefix)]
-                    self.assertEqual(frames, list(range(first, last + 1)))
-                for name in ("walk-23-4-0", "crib-lift-back-0"):
-                    self.assertEqual(ids.count(name), 1, name)
-                self.assertEqual(candidate["idleGroups"]["walk-23-4-"]["pickup"], "crib-lift-back-")
-                self.assertIn("681", candidate["vocalActions"])
 
     def test_a_falling_toy_meets_the_short_ledges_and_the_case(self):
         import capstone
@@ -585,6 +564,63 @@ class InstalledRoomTests(unittest.TestCase):
         for room, report in self.reports.items():
             saved = [{key: value for key, value in row.items() if key != "namedByRoom"} for row in report["savedRoom"]]
             self.assertEqual(saved, self.content["keys"]["hosts"][room], room)
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltRoomActionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.module = PeFile(GAME / "Resource/BabyzRez.dll")
+        cls.commands = script_source(GAME)
+
+    @classmethod
+    def tearDownClass(cls):
+        del cls.module, cls.commands
+
+    def test_the_couch_prepares_all_scripts_and_shares_the_house_bath_groups(self):
+        for house in (False, True):
+            with self.subTest(house=house):
+                entry = entry_animation(self.module, self.commands, 0, 0, pose_variant=0,
+                                        include_held=True,
+                                        include_crib=house, include_table=house, include_reach=True, include_couch=True)
+                candidate = entry["candidates"][0]
+                scripts = candidate["scripts"]["actions"]
+                for action, count in ((577, 6), (578, 4), (628, 5), (630, 2), (635, 3)):
+                    self.assertEqual(len(scripts[str(action)]), count)
+                self.assertEqual(set(candidate["couchActions"]), {"294", "535"})
+                for action, count in (("294", 4), ("535", 2)):
+                    groups = candidate["couchActions"][action]
+                    self.assertEqual(len(groups), count)
+                    if house:
+                        self.assertEqual(groups, candidate["bathActions"][action])
+                    for prefix in groups:
+                        self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1)
+                self.assertLessEqual({"112", "113"}, candidate["vocalActions"].keys())
+                self.assertEqual(candidate["heldIds"].count("bath-3-25-0"), 1)
+                self.assertEqual(candidate["heldIds"].count("bath-25-3-0"), 1)
+
+    def test_the_slide_actions_and_the_return_from_state_23_are_prepared_once(self):
+        for house in (False, True):
+            with self.subTest(house=house):
+                entry = entry_animation(self.module, self.commands, 0, 0, pose_variant=0,
+                                        include_held=True,
+                                        include_reach=True, include_crib=house, include_crawl=house, include_slide=True)
+                candidate = entry["candidates"][0]
+                ids = candidate["heldIds"]
+                for prefix, first, last, states in (("slide-3-60-", 5572, 5580, (3, 60)),
+                                                    ("slide-down-", 6135, 6143, (60, 60)),
+                                                    ("slide-sit-", 6144, 6163, (60, 3)),
+                                                    ("slide-back-", 6171, 6190, (60, 23))):
+                    group = candidate["idleGroups"][prefix]
+                    self.assertEqual(group["states"], states)
+                    self.assertEqual(group["pickup"], candidate["stateSixPickup"])
+                    frames = [frame for name, (frame, _) in zip(ids, candidate["heldFrames"], strict=True)
+                              if name.startswith(prefix)]
+                    self.assertEqual(frames, list(range(first, last + 1)))
+                for name in ("walk-23-4-0", "crib-lift-back-0"):
+                    self.assertEqual(ids.count(name), 1, name)
+                self.assertEqual(candidate["idleGroups"]["walk-23-4-"]["pickup"], "crib-lift-back-")
+                self.assertIn("681", candidate["vocalActions"])
 
 
 @unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
