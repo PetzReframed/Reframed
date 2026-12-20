@@ -291,6 +291,7 @@ The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover stag
 - [MCP warning lost its title bar](bugs/port/asset-editor-warning-layout.md)
 - [The Test Pen repeated an old image in the background](bugs/port/asset-editor-hidden-frames.md)
 - [Toys only showed a Case picture in the Test Pen](bugs/port/asset-editor-toy-trials.md)
+- [A seed could stay registered after a Test Pen trial](bugs/port/editor-trial-seed-cleanup.md)
 - [Installed breeds appeared in the MCP catalog](bugs/port/mcp-installed-breeds.md)
 
 - [Rotate View enlarged the pet when the window grew](bugs/port/asset-editor-preview-scale.md)

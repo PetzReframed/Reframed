@@ -1,5 +1,3 @@
-import {nativeRuntimeOptionalOwner} from '../shared/native-runtime-memory.js';
-import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativeAreaHeadDeletion} from './native-area-head-deletion.js';
 import {createNativePlaypenArea} from './native-playpen-area.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
@@ -93,11 +91,4 @@ export function spawnTrialToy(world,name,point){
  const toy=createNativeHostToyInitialization(world).initialize(world.global66a820,bytes,0,point);
  if(!toy)throw Error('Could not load the selected toy in the Test Pen.');
  return toy;
-}
-
-// Edibles may already be gone. The trial pet's close drains scene changes.
-export function removeTrialToy({world,heap},toy){
- if(toy&&nativeRuntimeOptionalOwner(heap,toy)&&!toy.execution.flag1c8){
-  createNativeActorRemoval(world).invoke(toy,toy.execution.field0,0x6c,1);
- }
 }

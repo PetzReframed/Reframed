@@ -19,6 +19,10 @@
     {
       "type": "fix",
       "message": "Restore Original Colors now brings back your pet's fur texture and updates the Petz Profile picture right away. You no longer need to put your pet back in the Case."
+    },
+    {
+      "type": "fix",
+      "message": "Ending a toy trial in the AI Asset Editor now clears the seed packet, its refill and any seed you planted before the next trial starts."
     }
   ]
 }

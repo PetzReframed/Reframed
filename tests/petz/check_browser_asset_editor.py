@@ -123,7 +123,8 @@ async def check_planting(page, primary, client, call, template, out):
     if out:
         await page.screenshot(path=out / 'planting.png')
     await call('pen_end')
-    assert await seeds() == before
+    after = await seeds()
+    assert after == before, {'before': before, 'after': after}
 
 
 async def wait_for_game(page, errors):
