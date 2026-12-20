@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from server.petz.assets import PeFile
+from tests.babyz.clothing_fixture import HAT, write_garment
 from tests.babyz.test_baby_drawing import COLORS, CU, HEAD, MASTER, write_baby
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.adoption import APPEARANCES, AdoptionCode
@@ -36,6 +37,13 @@ class HouseAppearanceTests(unittest.TestCase):
             original = model()
             house = model(stock_house=True)
             adopted = model(adoption=AdoptionCode(APPEARANCES[0], 1, (), 50, False))
+
+            write_garment(root, "Party Hat", "Clot_Hat", "Hat", **HAT)
+            room = entry_pose_view(root, COLORS, 0, 0, 0, room_pose=True, interactive=True, live=True,
+                                   table=True, stock_house=True)
+            self.assertTrue('id="babyz-wardrobe"' in room, "The stock house needs the catalog to read imported outfits")
+            catalog = json.loads(room.split('id="babyz-wardrobe">', 1)[1].split("</script>", 1)[0])
+            self.assertEqual(catalog["Party Hat"]["art"], "Clot_Hat")
 
         choices = house.pop("appearances")
         self.assertEqual(house, original)

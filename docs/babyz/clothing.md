@@ -383,6 +383,8 @@ The [writer](../../web/babyz/care-fields.mjs) handles garment kinds 1 through 17
 
 ## Bugs
 
+- [Imported babies arrived without their saved outfit](bugs/port/stock-house-wardrobe.md)
+
 ### Original
 
 | Bug | Summary |

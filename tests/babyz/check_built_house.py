@@ -256,7 +256,9 @@ def check_import(page):
       return [rows, palette[43], palette[41]];
     }""")
     cache = ("[Texture List]\n[Ballz Info]\n" + "\n".join(rows) + "\n[256 Eyelid Color]\n41\n").encode("ascii")
-    source = house_save(page.evaluate("Math.floor(Date.now() / 1000)"), cache=cache)
+    socks = "Dark Blue Socks"
+    art = page.locator("#babyz-wardrobe").evaluate("(data, name) => JSON.parse(data.textContent)[name].art", socks)
+    source = house_save(page.evaluate("Math.floor(Date.now() / 1000)"), cache=cache, worn={7: (socks, art)})
     name = source[2:0x102].split(b"\0", 1)[0].decode("cp1252")
     roster = page.locator("#babyz-stock-list")
     before = roster.input_value()
@@ -280,6 +282,7 @@ def check_import(page):
     assert imported != before
     expect(page.locator("#babyz-stock-name")).to_have_value(name)
     expect(live).to_have_attribute("data-appearance", "BRB")
+    assert live.evaluate("data => JSON.parse(data.dataset.clothes).worn") == [socks]
     eyes = page.locator("#baby-eyes")
     expect(eyes).to_have_attribute("data-skin", skin)
     expect(eyes).to_have_attribute("data-upper", upper)
@@ -293,6 +296,9 @@ def check_import(page):
     expect(download).to_be_hidden()
     restore(page, saved)
     expect(roster).to_have_value(imported)
+    assert live.evaluate("data => JSON.parse(data.dataset.clothes).worn") == [socks]
+    visit(page, "Nursery")
+    visit(page, "Kitchen")
     expect(eyes).to_have_attribute("data-skin", skin)
     expect(eyes).to_have_attribute("data-upper", upper)
     expect(page.locator("#baby-care")).to_have_attribute("data-last-meal-time", stamp)
@@ -305,6 +311,7 @@ def check_import(page):
     portraits = source.rindex(b"pfmagic2\0")
     assert result[portraits:] == source[portraits:]
     assert result.count(cache) == 2
+    assert fr"\Resource\Clothes\{socks}.clo".encode("ascii") in result
     check, body = struct.unpack_from("<HH", result, 0x31c)
     assert sum(result[:0x31c] + result[0x31e:0x435]) & 0xffff == check
     assert sum(result[0x435:portraits]) & 0xffff == body

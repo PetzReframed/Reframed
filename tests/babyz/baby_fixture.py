@@ -91,11 +91,20 @@ def framed(data, portraits=1, *, code=None):
     return bytes(header) + data + b"pfmagic2\0" + text(dib) * portraits
 
 
-def house_save(now, *, cache=None):
+def wardrobe_records(worn):
+    records = bytearray(21 * 196)
+    for kind, (name, art) in worn.items():
+        module = fr"\Resource\Clothes\{name}.clo".encode("cp1252")
+        description = fr"\Art\Sprites\Toyz\{art}\{art}.clz".encode("cp1252")
+        struct.pack_into("<I64s128s", records, kind * 196, kind, module, description)
+    return records
+
+
+def house_save(now, *, cache=None, worn=None):
     """A dependent, two portraits and either distinct caches or a pair with generated materials."""
     appearance = APPEARANCE
     if cache is not None:
-        appearance = (cache + b"\0\xaa\xcc\xbb\x03") * 2 + APPEARANCE[len(CACHES):]
+        appearance = (cache + b"\0\xaa\xcc\xbb\x03") * 2 + word(6) + wardrobe_records(worn or {}) + counted()
     data = bytearray(body(dependent=body(), appearance=appearance))
     struct.pack_into("<ii", data, 0x43f - 0x435, 6, 2)
     struct.pack_into("<i", data, 0x470 - 0x435, now - 3600)

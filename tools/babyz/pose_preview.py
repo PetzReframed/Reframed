@@ -717,7 +717,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                            "ballPoints": ball_points},
                           separators=(",", ":")).replace("<", "\\u003c")
         live_data = f'<script type="application/json" id="baby-live">{form}</script>'
-        if table and saved_appearance and live_form.get("clothing"):
+        if table and (stock_house or saved_appearance) and live_form.get("clothing"):
             catalog = json.dumps(wardrobe_catalog(game_dir, garments), separators=(",", ":"))
             live_data += f'<script type="application/json" id="babyz-wardrobe">{catalog}</script>'
     if live_form or lids:

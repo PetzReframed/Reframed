@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from server.petz.assets import AssetError
 from tests.babyz.baby_fixture import (APPEARANCE, CACHES, GENOME, MARKER, NOTE, STAGES, TAIL,
-                                      body, counted, framed, house_save, rows, text, word)
+                                      body, counted, framed, house_save, rows, text, wardrobe_records, word)
 from tools.babyz import save_layout
 from tools.babyz.care_fields import fed_copy, read_care_fields
 from tools.babyz.clothing import saved_clothes
@@ -34,7 +34,9 @@ class SaveLayoutTests(unittest.TestCase):
 
     def test_the_house_import_can_carry_its_own_paired_appearance(self):
         cache = b"[Texture List]\n[256 Eyelid Color]\n41\n"
-        source = house_save(1_000_000_000, cache=cache)
+        source = house_save(1_000_000_000, cache=cache, worn={7: ("Dark Blue Socks", "Clot_SocksBlue2")})
+        self.assertEqual(saved_clothes(saved_body_and_portraits(source)[0], cache),
+                         ["Dark Blue Socks", "White Diaper"])
         layout = save_layout.save_layout(source)
         self.assertEqual(matching_saved_appearance(source[layout["appearanceAndClothing"]]), cache)
         self.assertIn("dependent.pod", layout)
@@ -72,11 +74,7 @@ class SaveLayoutTests(unittest.TestCase):
                 worn = {1: (diaper, diaper_art)}
                 if socks:
                     worn[7] = (socks, "Clot_SocksBlue2")
-                records = bytearray(21 * 196)
-                for kind, (name, art) in worn.items():
-                    module = fr"\Resource\Clothes\{name}.clo".encode("cp1252")
-                    description = fr"\Art\Sprites\Toyz\{art}\{art}.clz".encode("cp1252")
-                    struct.pack_into("<I64s128s", records, kind * 196, kind, module, description)
+                records = wardrobe_records(worn)
                 remembered = struct.pack("<128s128s", diaper.encode("cp1252"), socks.encode("cp1252"))
                 appearance = cache * 2 + word(6) + records + counted()
                 save = framed(body(appearance=appearance, remembered=remembered))
