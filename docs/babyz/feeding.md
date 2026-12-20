@@ -504,6 +504,12 @@ original care reader at `0x603d72`, the meal routine at `0x5a19e4` and the write
 `0x603b72`. The food flavor getter, chance calculation and brain limits run from the
 program. Memory streams, a fixed clock and known random words supply their inputs.
 
+The three solid portions also pass through the house's chew update and the original
+`HandleVocalization` at `0x434098`. Both wait for layer 0, check random words 360 and
+359 at the 90 percent threshold, play action 341 three times and swallow with 342 once.
+They request mouth layer 11 and count exactly one meal. The check supplies frame counts.
+It does not measure playback time or reproduce removal of the food sprite.
+
 The original writer must produce the browser's care bytes, from the first body marker
 through all nine brain values. The check then clears those fields and loads the browser
 copy with the original reader. This comparison covers the fixed care block. It stops

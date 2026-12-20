@@ -39,16 +39,17 @@ def mouth_target(pose, held):
     }""", held)
 
 
-def feed(page):
-    # As in the authored Kitchen, step the clock so the baby cannot turn between aiming and pressing.
-    # The stock room and the baby's frames supply the positions, including the random walk into the room.
-    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
-    page.clock.pause_at(now + timedelta(seconds=5))
-    pose = page.locator("#room-entry-pose")
-    bottle = page.locator("#milk-bottle")
-    care = page.locator("#baby-care")
-    scene = page.locator('.scene[data-room="Kitchen"]')
-    scene.evaluate('room => room.scrollIntoView({block: "center"})')
+def floor_point(pose):
+    return pose.evaluate("""pose => {
+      const svg = pose.ownerSVGElement;
+      const x = Math.floor(svg.viewBox.baseVal.width * 0.4);
+      const floor = Number(pose.dataset.roomFloors.split(",")[Math.floor(x / pose.dataset.floorCell)]);
+      const p = new DOMPoint(x, floor + 30).matrixTransform(svg.getScreenCTM());
+      return {x:p.x, y:p.y};
+    }""")
+
+
+def pickup_point(page, pose):
     for _ in range(60):
         page.clock.run_for(120)
         point = pose.evaluate("""pose => {
@@ -58,7 +59,7 @@ def feed(page):
           const [cx, cy] = frame.grabCenter.split(",").map(Number);
           const room = pose.closest(".scene");
           const matrix = pose.getScreenCTM();
-          for (const [, x, y, radius] of JSON.parse(frame.hitBalls)) {
+          for (const [, x, y, radius] of JSON.parse(frame.hitBalls).sort((a, b) => b[3] - a[3])) {
             if (radius < 4 || Math.abs(x - cx) > 70 || Math.abs(y - cy) > 70) continue;
             const p = new DOMPoint(x, y).matrixTransform(matrix);
             const target = document.elementFromPoint(p.x, p.y);
@@ -69,7 +70,21 @@ def feed(page):
         }""")
         if point:
             break
-    assert point, f"No reachable baby in the Kitchen at {pose.get_attribute('transform')}"
+    assert point, f"No reachable baby in the room at {pose.get_attribute('transform')}"
+    return point
+
+
+def feed(page):
+    # As in the authored Kitchen, step the clock so the baby cannot turn between aiming and pressing.
+    # The stock room and the baby's frames supply the positions, including the random walk into the room.
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=5))
+    pose = page.locator("#room-entry-pose")
+    bottle = page.locator("#milk-bottle")
+    care = page.locator("#baby-care")
+    scene = page.locator('.scene[data-room="Kitchen"]')
+    scene.evaluate('room => room.scrollIntoView({block: "center"})')
+    point = pickup_point(page, pose)
     page.mouse.move(*point)
     page.mouse.down()
     expect(pose).to_have_attribute("data-held", "true")
@@ -421,6 +436,20 @@ def check_nursery_bottle(page):
     pose = page.locator("#room-entry-pose")
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
     page.clock.pause_at(now + timedelta(seconds=2))
+    # Goal 34 needs the whole baby 100 pixels inside the sides and bottom.
+    # A fresh arrival can still be crossing that margin when the bottle appears.
+    pose.evaluate('p => p.closest(".scene").scrollIntoView({block: "center"})')
+    page.mouse.move(*pickup_point(page, pose))
+    page.mouse.down()
+    expect(pose).to_have_attribute("data-held", "true")
+    target = floor_point(pose)
+    page.mouse.move(target["x"], target["y"])
+    page.mouse.up()
+    expect(pose).to_have_attribute("href", "#landing-0")
+    page.evaluate("""() => {
+      window.floorGoals = [];
+      document.addEventListener("babyz-resume-after-held", e => floorGoals.push(e.detail.goal));
+    }""")
     bottle.locator(":scope > rect").hover()
     page.mouse.down()
     expect(bottle).to_have_attribute("data-held", "true")
@@ -445,7 +474,8 @@ def check_nursery_bottle(page):
             break
     else:
         raise AssertionError(f"No Nursery meal in {len(poses)} poses, last {frame} at {point}, "
-                             f"hand {bottle.get_attribute('data-hand')}")
+                             f"hand {bottle.get_attribute('data-hand')}, goals {page.evaluate('floorGoals')}, "
+                             f"transform {pose.get_attribute('transform')}")
     page.mouse.up()
     assert meal[1] == 5
     expect(care).to_have_attribute("data-fullness", str(meal[0] + 4))
@@ -542,6 +572,63 @@ def check_records(page):
     expect(slots).to_have_count(15)
 
 
+def check_touch(browser, house):
+    """Pick up the house baby on a phone, drag to clear floor and watch play resume."""
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.clock.install()
+    page.goto(house, timeout=60000)
+    expect(page.locator("#house-room")).to_have_text("Playroom")
+    name_baby(page, "touch")
+    pose = page.locator("#room-entry-pose")
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=1))
+    scene = page.locator('.scene[data-room="Playroom"]')
+    scene.evaluate('room => room.scrollIntoView({block: "center"})')
+    expect(scene).to_have_css("touch-action", "none")
+    point = pickup_point(page, pose)
+    page.evaluate("""() => {
+      window.touches = [];
+      for (const type of ["pointerdown", "pointerup", "pointercancel"]) {
+        document.addEventListener(type, e => {
+          if (e.isTrusted && e.pointerType === "touch") touches.push([type, e.pointerId]);
+        }, true);
+      }
+    }""")
+    top = page.evaluate("visualViewport.pageTop")
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": point[0], "y": point[1]}]})
+    expect(pose).to_have_attribute("data-held", "true")
+    # Aim between the instruments so the baby lands on the floor.
+    target = floor_point(pose)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [target]})
+    expect(pose).to_have_attribute("data-held", "true")
+    offset = pose.evaluate("""(pose, touch) => {
+      const frame = document.getElementById(pose.getAttribute("href").slice(1));
+      const [x, y] = frame.dataset.holdCenter.split(",").map(Number);
+      const p = new DOMPoint(x, y).matrixTransform(pose.getScreenCTM());
+      return Math.hypot(p.x - touch.x, p.y - touch.y);
+    }""", target)
+    assert offset < 2, (point, target, offset)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    expect(pose).not_to_have_attribute("data-held", "true")
+    assert page.evaluate("visualViewport.pageTop") == top
+    trace = page.evaluate("touches")
+    assert len(trace) == 2 and trace == [["pointerdown", trace[0][1]], ["pointerup", trace[0][1]]], trace
+    expect(pose).to_have_attribute("href", "#landing-0")
+    frames = set()
+    for _ in range(150):
+        page.clock.run_for(60)
+        frame = pose.get_attribute("href")
+        if frame and not frame.startswith(("#landing-", "#held-")) and pose.get_attribute("display") != "none":
+            frames.add(frame)
+            if len(frames) > 1:
+                break
+    assert len(frames) > 1 and not errors, (frames, frame, errors)
+    page.close()
+
+
 def check(url):
     house = urljoin(url, "/babyz/")
     resources = (house, urljoin(url, "/shared/"), urljoin(url, "/vendor/"))
@@ -570,6 +657,8 @@ def check(url):
             check_records(page)
             if errors:
                 raise RuntimeError(f"Babyz house failed to load: {errors[:5]}")
+            page.close()
+            check_touch(browser, house)
         finally:
             browser.close()
 

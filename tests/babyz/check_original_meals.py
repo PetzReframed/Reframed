@@ -1,4 +1,4 @@
-"""Compare generated meals with Babyz.exe's care reader, feeding and writer in an isolated CPU."""
+"""Compare generated meals with the original care reader, chewing, feeding and writer in an isolated CPU."""
 
 import argparse
 from base64 import b64decode, b64encode
@@ -24,6 +24,17 @@ MEALS = (
     (0, 0, 2, 0, 4, 3),
     (97, 96, 1, 0, 100, 99),
 )
+# One bite of solid food. Layer 0 frames left, random word (if drawn), remaining chews, new action.
+# The first frame blocks a draw. The next two words straddle percentChance(90), as do the last two.
+CHEWS = (
+    (1, None, 4, None),
+    (0, 360, 4, None),
+    (0, 359, 3, 341),
+    (0, 359, 2, 341),
+    (0, 359, 1, 341),
+    (0, 360, 1, None),
+    (0, 359, 0, 342),
+)
 NOW = 1_800_000_000
 CARE_END = BRAINS + BRAIN_COUNT * 4
 
@@ -37,19 +48,51 @@ def browser_meals():
         save = fed_copy(source, fullness=fullness, fatness=fatness, last_meal_time=NOW - 300)
         rows.append([b64encode(save).decode("ascii"), flavor, draw, NOW + index])
     script = """
+import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {asksForLayer, bindBabyPicking, createBabyState, createFace} from "./web/babyz/entry-playback.mjs";
 import {readCareFields, editCareFields} from "./web/babyz/care-fields.mjs";
 import {babyJustAteSomething} from "./web/babyz/meals.mjs";
-const after = JSON.parse(readFileSync(0, "utf8")).map(([data, flavor, draw, now]) => {
+const [rows, chews] = JSON.parse(readFileSync(0, "utf8"));
+function chew(flavor) {
+  const layer = {dataset: {frames: "1"}, children: []};
+  const nodes = {"baby-touch": {}, "layered-chew": layer, "layered-swallow": layer};
+  const doc = {getElementById: id => nodes[id], addEventListener() {}};
+  const scene = {dataset: {}, addEventListener() {}};
+  const place = {dataset: {}, closest: () => scene};
+  const words = [], meals = [];
+  const clock = {Math: {random() { assert.ok(words.length); return words.pop() / 32768; }}};
+  const baby = createBabyState(doc, () => 0, () => null);
+  baby.face = createFace({mouth: {rest: 17, types: {17: [1, 1, 1], 11: [2, 2, 2]}},
+                          brows: {rest: 2, types: {2: [3, 3, 3]}}, scripts: {1: "0:1", 2: "0:2", 3: "0:3"}});
+  const feed = (type, detail) => { if (type === "meal") meals.push(detail.flavor); };
+  const binding = bindBabyPicking(doc, place, null, clock, null, null, null, feed, baby);
+  baby.bite = {chews: 4, flavor};
+  baby.layer = {frames: 2, shown: 0, count: 1, sounds: [], pairs: []};
+  for (const [left, word, remaining, action] of chews) {
+    assert.equal(baby.layer ? baby.layer.frames - baby.layer.shown - 1 : 0, left);
+    if (word !== null) words.push(word);
+    binding.update();
+    assert.equal(words.length, 0);
+    assert.equal(baby.bite?.chews ?? 0, remaining);
+    assert.equal(baby.layer?.name, ({341: "chew", 342: "swallow"})[action]);
+    assert.equal(asksForLayer(baby.face, 11), remaining === 0);
+    assert.deepEqual(meals, remaining ? [] : [flavor]);
+  }
+  assert.equal(baby.bite, null);
+  return meals[0];
+}
+const after = rows.map(([data, flavor, draw, now]) => {
   const save = new Uint8Array(Buffer.from(data, "base64"));
-  const fields = babyJustAteSomething(readCareFields(save), flavor, () => draw, now);
+  const eaten = flavor === 5 ? flavor : chew(flavor);
+  const fields = babyJustAteSomething(readCareFields(save), eaten, () => draw, now);
   const changed = editCareFields(save, fields);
   readCareFields(changed);
   return Buffer.from(changed).toString("base64");
 });
 console.log(JSON.stringify(after));
 """
-    result = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(rows),
+    result = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps([rows, CHEWS]),
                             cwd=Path(__file__).resolve().parents[2], text=True, stdout=subprocess.PIPE,
                             check=True, timeout=15)
     for index, ((save, flavor, draw, now), encoded) in enumerate(zip(rows, json.loads(result.stdout), strict=True)):
@@ -67,10 +110,11 @@ def check(game):
 
     exe = PeFile(game / "Babyz.exe")
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
-    # Only the meal, flavor, chance, XBrain and fixed save fields are mapped. No OS or filesystem.
-    for page in (0x40f000, 0x411000, 0x492000, 0x493000, 0x5a1000, 0x603000):
+    # Only the chew path, meal, flavor, chance, XBrain and fixed save fields are mapped. No OS or filesystem.
+    for page in (0x40f000, 0x411000, 0x434000, 0x492000, 0x493000, 0x5a1000, 0x603000):
         cpu.mem_map(page, 4096, UC_PROT_READ | UC_PROT_EXEC)
-    for start, end in ((0x40f340, 0x40f35a), (0x4113d0, 0x4113f6), (0x492f81, 0x49311b),
+    for start, end in ((0x40f340, 0x40f35a), (0x4113d0, 0x4113f6), (0x434098, 0x43417a),
+                       (0x43463f, 0x434643), (0x492f81, 0x49311b),
                        (0x493426, 0x493464), (0x5a19e4, 0x5a1ac6), (0x603b72, 0x603d45),
                        (0x603d72, 0x603f44)):
         offset = exe.rva_offset(start - 0x400000, end - start)
@@ -92,7 +136,8 @@ def check(game):
     store(info + 0x9b8, brains)
     store(brains + 0x2c + 0x1c, 2)
     store(brains + 0x58 + 0x1c, 1)
-    # Replace only the stream, clock and random imports with deterministic in-memory calls.
+    # Replace stream, clock and random imports with deterministic in-memory calls.
+    events = []
     read, write, time, rand, returned = range(0x200000, 0x200050, 16)
     cpu.mem_map(read, 4096, UC_PROT_READ | UC_PROT_EXEC)
     for pointer, target in ((0x6c8304, read), (0x6c8308, write), (0x6c841c, time), (0x6c842c, rand)):
@@ -101,7 +146,8 @@ def check(game):
 
     def transfer(machine, address, _size, _data):
         if address in (rand, time):
-            machine.reg_write(UC_X86_REG_EAX, draw if address == rand else now)
+            events.append((address,))
+            machine.reg_write(UC_X86_REG_EAX, (draw or 0) if address == rand else now)
             return
         pointer, length = struct.unpack("<II", machine.mem_read(machine.reg_read(UC_X86_REG_ESP) + 4, 8))
         if not 0 < length <= 0x960:
@@ -113,6 +159,24 @@ def check(game):
         machine.reg_write(UC_X86_REG_EAX, length)
 
     cpu.hook_add(UC_HOOK_CODE, transfer, begin=read, end=rand)
+
+    # HandleVocalization uses the real percentChance and meal slots. Model only the layer stack,
+    # mouth request and disposal of the chewed sprite, which otherwise need a running room.
+    frames, play, mouth, clear = range(0x200050, 0x200090, 16)
+    for slot, target in ((0xa8, frames), (0x8ec, play), (0x58c, mouth), (0x658, clear)):
+        store(0x6ce744 + slot, target)
+        cpu.mem_write(target, b"\xc2\x0c\x00" if target == play else b"\xc2\x04\x00")
+
+    def layer(machine, address, _size, _data):
+        length = 12 if address == play else 4
+        args = machine.mem_read(machine.reg_read(UC_X86_REG_ESP) + 4, length)
+        events.append((address, *struct.unpack("<III" if address == play else "<I", args)))
+        if address == frames:
+            machine.reg_write(UC_X86_REG_EAX, left)
+        elif address == clear:
+            store(baby + 0x7550, 0)
+
+    cpu.hook_add(UC_HOOK_CODE, layer, begin=frames, end=clear)
 
     def call(start, end, this, argument):
         cpu.reg_write(UC_X86_REG_ECX, this)
@@ -133,13 +197,29 @@ def check(game):
             call(0x603d72, 0x603f44, info, 0)
             if stream.tell() != CARE_END - BODY:
                 raise AssertionError("Unexpected end of the fixed care block")
-            if feed:
+            if feed and flavor == 5:
                 call(0x5a19e4, returned, baby, food)
+            elif feed:
+                store(baby + 0x7540, 4)
+                store(baby + 0x7550, food)
+                for step, (left, draw, remaining, action) in enumerate(CHEWS):
+                    events.clear()
+                    call(0x434098, returned, baby, 0)
+                    expected = [(frames, 0)]
+                    if draw is not None:
+                        expected.append((rand,))
+                    if action:
+                        expected.append((play, action, 1, 0))
+                    if not remaining:
+                        expected.extend([(mouth, 11), (time,), (clear, 0)])
+                    count, sprite = struct.unpack("<I12xI", cpu.mem_read(baby + 0x7540, 20))
+                    if events != expected or count != remaining or sprite != (food if remaining else 0):
+                        raise AssertionError(f"Meal {index}, chew step {step} differs: {events}, {count}, {sprite:#x}")
             stream = BytesIO()
             call(0x603b72, 0x603d45, info, 0)
             if stream.getvalue() != after[BODY:CARE_END]:
                 raise AssertionError(f"Original meal {index} differs during {'feeding' if feed else 'reload'}")
-    print(f"Matched {len(MEALS)} meals and reloaded every browser care block.")
+    print(f"Matched {len(MEALS)} meals including solid-food chews and reloaded every browser care block.")
 
 
 if __name__ == "__main__":
