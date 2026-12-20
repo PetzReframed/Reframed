@@ -44,7 +44,7 @@ ROOM = """async () => {
 }"""
 
 
-async def check_planting(page, primary, client, call, draft, template, out):
+async def check_planting(page, primary, client, call, template, out):
     # Count the packet, its refill and any loose plants, including nested actors
     # that must leave the game when the trial ends.
     async def seeds():
@@ -58,12 +58,15 @@ async def check_planting(page, primary, client, call, draft, template, out):
                 if (s?.field0?.module?.container !== template) continue;
                 const seed = nativeFamilyRoomToyKind(s.field0) === 'seed';
                 const loose = seed && !!s.field3b64 && heap.token(s.field3b64) === heap.token(world.global66a820);
-                const held = seed && !!s.field3c38 && heap.token(s.field3c38) === heap.token(world.global66a338);
+                const held = !!s.field3c38 && heap.token(s.field3c38) === heap.token(world.global66a338);
                 // Shorten only the wait before the first normal rooting update.
                 if (loose && !held && s.flag3c68 && s.field3c84 > 1) s.field3c84 = 1;
-                rows.push({seed, loose, held, live: seed && !!s.flag3c70,
-                    x: ((s.field140+s.field148)/2-left)/(right-left),
-                    y: ((s.field144+s.field14c)/2-top)/(bottom-top)});
+                // The packet assigns its opening as the grab rectangle of the seed inside.
+                const inside = seed && !loose && !held;
+                const x = inside ? (s.field3bb0+s.field3bb8)/2 : (s.field140+s.field148)/2;
+                const y = inside ? (s.field3bb4+s.field3bbc)/2 : (s.field144+s.field14c)/2;
+                rows.push({token: heap.token(actor), seed, loose, held, live: seed && !!s.flag3c70,
+                    x: (x-left)/(right-left), y: (y-top)/(bottom-top)});
             }
             return rows;
         }""", template)
@@ -73,42 +76,49 @@ async def check_planting(page, primary, client, call, draft, template, out):
     color = original['sprites'][0]['colors'][0]
     packet = await call('edit_asset', kind='toy', templateId=template,
                         colors=[{'from': color, 'to': 86 if color == 85 else 85}])
-    await call('pen_run', assetId=draft, toyId=packet['assetId'])
+    # A roaming pet can cover the packet and intercept the press even when
+    # the packet is stationary. Exercise the real pointer in a toy-only trial.
+    trial = await call('pen_run', assetId=packet['assetId'], picture=(640, 400), label='seed-packet')
+    assert trial == {'ready': True, 'toy': packet['assetId']}
+    assert not (await primary.evaluate(ROOM))['pets']
 
     async def advance(ticks):
         tick = await primary.evaluate('self.nativeApplicationRuntime.currentTick()')
         await page.wait_for_function("t=>entryModule.applicationSession.snapshot().application.tick >= t", arg=tick+ticks)
 
-    # The pet can push the packet while it settles. As in the garden check,
-    # aim after two stable readings and let the game process each pointer event.
+    # Wait for the packet to settle. Track the extracted seed through planting
+    # so its replacement in the packet cannot satisfy any of the checks.
     async with asyncio.timeout(15):
-        for _ in range(5):
+        seed = None
+        while True:
             rows = await seeds()
-            while True:
-                seed = next(row for row in rows if row['seed'] and row not in before)
-                await advance(2)
-                rows = await seeds()
-                if seed in rows:
-                    break
-            rect = await client.bounding_box()
-            await page.mouse.move(rect['x'] + seed['x'] * rect['width'], rect['y'] + seed['y'] * rect['height'])
+            if seed in rows:
+                break
+            seed = next((row for row in rows if row['seed'] and row not in before), None)
             await advance(2)
-            await page.mouse.down()
-            await advance(3)
+
+    def at_corner(row):
+        return row['token'] == seed['token'] and row['x'] < .25 and row['y'] < .25
+
+    rect = await client.bounding_box()
+    await page.mouse.move(rect['x'] + seed['x'] * rect['width'], rect['y'] + seed['y'] * rect['height'])
+    await advance(2)
+    await page.mouse.down()
+    async with asyncio.timeout(5):
+        while True:
             rows = await seeds()
             if any(row['held'] for row in rows):
                 break
-            await page.mouse.up()
-            await advance(2)
-        else:
-            raise AssertionError({'seed pickup': rows})
+            await asyncio.sleep(.05)
+    assert any(s['token'] == seed['token'] and s['held'] and s['loose'] for s in rows), {'seed pickup': rows}
+    assert any(s['seed'] and not s['loose'] and s['token'] != seed['token'] for s in rows), {'refill': rows}
     await page.mouse.move(rect['x'] + 45, rect['y'] + 45, steps=12)
     async with asyncio.timeout(5):
-        while not any(s['held'] and s['x'] < .25 and s['y'] < .25 for s in await seeds()):
+        while not any(at_corner(s) and s['held'] for s in await seeds()):
             await asyncio.sleep(.05)
     await page.mouse.up()
     async with asyncio.timeout(10):
-        while not any(s['loose'] and s['live'] and s['x'] < .25 and s['y'] < .25 for s in await seeds()):
+        while not any(at_corner(s) and s['loose'] and s['live'] for s in await seeds()):
             await asyncio.sleep(.1)
     if out:
         await page.screenshot(path=out / 'planting.png')
@@ -1059,7 +1069,7 @@ async def check(page, origin, bundle_path, out):
     await dialog.get_by_role('button', name='Discard', exact=True).click()
     await dialog.get_by_role('status').filter(has_text='Moved to Recycle Bin').wait_for()
     packet = next(t['id'] for t in toys if t['name'] == 'Daisy Seeds.toy' and t['liveTrial'])
-    await check_planting(page, primary, client, call, draft, packet, out)
+    await check_planting(page, primary, client, call, packet, out)
     assert await primary.evaluate(ROOM) == empty
     folders = dialog.get_by_role('listbox', name='Folders')
     await folders.locator('[data-local-files-folder=petz]').click()
