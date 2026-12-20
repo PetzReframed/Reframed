@@ -15,6 +15,10 @@
     {
       "type": "fix",
       "message": "File Manager can now import custom clothes such as bandanas that use a different shape or clothing slot from the original item. Resized Petz 4 closet pictures also load correctly."
+    },
+    {
+      "type": "fix",
+      "message": "Restore Original Colors now brings back your pet's fur texture and updates the Petz Profile picture right away. You no longer need to put your pet back in the Case."
     }
   ]
 }
