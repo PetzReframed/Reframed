@@ -3,8 +3,16 @@
 // PetzInfoPOD::StreamOut writes it and one or two portraits (babyz/feeding.md#care-fields-in-the-save). The body is
 // counted here without the care-field module: the marker, 74 packed bytes, a 0x960-byte block, then the nine brain
 // values. The rest of the header and a second pfmagic2 inside the body are bytes no reader understands.
-// Each baby is named after its role here and nowhere else.
-const ROLES = Object.freeze({kept: "Kept baby", other: "Other baby"});
+import {randomInt} from "node:crypto";
+
+// Generate once per role so repeated saves agree. Initials keep the book order stable, and a four-byte source
+// lets the save-copy test grow the name by one byte without changing the original body layout.
+const letters = count => Array.from({length: count}, () => String.fromCharCode(97 + randomInt(26))).join("");
+export const BABY_NAMES = Object.freeze({
+  kept: "K" + letters(3) + " " + letters(4),
+  other: "O" + letters(4) + " " + letters(4),
+  source: letters(4),
+});
 export const CARE_OFFSETS = Object.freeze({lastMeal: 0x435 + 9 + 50, saved: 0x435 + 9 + 66, brains: 0x435 + 9 + 74 + 0x960});
 const encoder = new TextEncoder();
 const cache = encoder.encode("pfmagic1\0Linez cache with pfmagic2\0 inside a field");
@@ -27,7 +35,7 @@ export function authoredBaby({role = "kept", loadType = 2, brains = [99, 47, 50,
   saved = 1_000_000_000, portraits = 1, bodyEnd = null, illnessData = null, diaperFlag = 0, development,
   wordMemory = [], diaperCountdown = 8400, diaperTime = 998_000_000} = {}) {
   const header = new Uint8Array(0x435).fill(0xa7);
-  header.set(encoder.encode(ROLES[role] + "\0"), 2);
+  header.set(encoder.encode(BABY_NAMES[role] + "\0"), 2);
   const scalars = Uint8Array.from({length: 74}, (_, index) => index + 1);
   if (development) {
     const time = new DataView(scalars.buffer);

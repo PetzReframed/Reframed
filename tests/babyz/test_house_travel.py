@@ -233,6 +233,22 @@ class HousePageTests(unittest.TestCase):
         self.assertIn('data-corner="TL"', html)
         self.assertIn('id="house-bar-corners"', html)
 
+    def test_stock_house_keeps_one_browser_identity_in_both_layouts(self):
+        identities = set()
+        for small in (False, True):
+            output = self.root / f"house-{small}.html"
+            self.write(output, smaller_layout=small)
+            page = Page(output.read_text(encoding="utf-8"))
+            (_, panel), = page.having("id", "babyz-storage")
+            self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
+            identities.add(panel["data-adoption-id"])
+            self.assertTrue(panel["data-adoption-name"])
+            self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
+            self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
+            self.assertFalse(page.having("id", "babyz-saved-baby"))
+            self.assertFalse(page.having("id", "babyz-download-baby"))
+        self.assertEqual(len(identities), 1)
+
     def test_adoption_code_prepares_a_single_house_identity_without_a_saved_baby(self):
         output = self.root / "house.html"
         name, code = self.root.name + "&", "9-jdbc-daem-dgd"
@@ -255,6 +271,7 @@ class HousePageTests(unittest.TestCase):
         self.assertNotIn(code, html)
         panel = page.having("id", "babyz-storage")[0][1]
         self.assertEqual(panel["data-adoption-name"], name)
+        self.assertFalse(page.having("id", "babyz-stock-form"))
         self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
         self.assertFalse(page.having("id", "babyz-saved-baby"))
         self.assertFalse(page.having("id", "babyz-download-baby"))

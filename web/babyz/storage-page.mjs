@@ -26,6 +26,7 @@
 //   the Baby Book shows them (book.mjs), and Local Files takes photos and books in and gives them out
 //   (local-files.mjs). A page opened from disk has none of these.
 import {bindBabyzBook} from "./book.mjs";
+import {typedBookName} from "./book-plan.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
 import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWordMemory, readCareFields, readSavedCare,
   validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
@@ -108,10 +109,13 @@ function downloadFile(doc, file) {
   view.setTimeout(() => view.URL.revokeObjectURL(url), 60000);
 }
 
-function restored({babies, settings, photos, adoptions = []}, adoptionId) {
+function restored({babies, settings, photos, adoptions = []}, adoptionId, stock) {
   const parts = [];
   if (babies) parts.push(babies === 1 ? "1 baby" : babies + " babies");
-  if (adoptions.length) parts.push(adoptions.length === 1 ? "1 code adoption" : adoptions.length + " code adoptions");
+  const houseBaby = stock && adoptions.includes(adoptionId);
+  if (houseBaby) parts.push("the house baby");
+  const codes = adoptions.length - Number(houseBaby);
+  if (codes) parts.push(codes === 1 ? "1 code adoption" : codes + " code adoptions");
   if (settings) parts.push(adoptions.length ? "settings" : "the rooms");
   if (photos) parts.push(photos === 1 ? "1 photo" : photos + " photos");
   if (!parts.length) return "Restored nothing new: this browser already keeps the backup's photos.";
@@ -198,7 +202,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const downloadBaby = doc.getElementById("babyz-download-baby");
   const chooser = doc.getElementById("babyz-restore-file");
   const block = doc.getElementById("babyz-saved-baby");
-  const {adoptionId, adoptionName} = section.dataset;
+  const {adoptionId} = section.dataset;
+  let {adoptionName} = section.dataset;
+  const naming = doc.getElementById("babyz-stock-form");
+  const nameInput = doc.getElementById("babyz-stock-name");
   let storage = null;
   try {
     storage = getStorage();
@@ -250,12 +257,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     pending.delete(key);
   }
   const careFields = () => adoptionId ? adoptionFields(baby.care) : readCareFields(baby.save);
+  const adoptionRecord = name => JSON.stringify({version: 1, name, room, care: baby.care});
   function saveBaby(changes, savedTime = now()) {
     if (adoptionId) {
       const care = {...baby.care, ...changes, savedTime};
       adoptionFields(care);
       baby.care = care;
-      if (kept) write(recordKey, JSON.stringify({version: 1, name: adoptionName, room, care}));
+      if (kept) write(recordKey, adoptionRecord(adoptionName));
       if (kept) keepProgress?.();
       return;
     }
@@ -346,7 +354,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         const record = previous.get(recordKey);
         found = record === null ? null : adoptionId ? readAdoption(recordKey, record) : readBabyRecord(record);
-        if (found && (adoptionId ? found.name !== adoptionName : !sameBaby(found.save, baby.save))) found = undefined;
+        if (found && naming) adoptionName = found.name;
+        else if (found && (adoptionId ? found.name !== adoptionName : !sameBaby(found.save, baby.save))) found = undefined;
         // Never apply the prepared offsets to different records from a ZIP or another page.
         if (found?.save && spotLists !== undefined) {
           savedCare = checkBabyCopy(original, found.save, spotLists, undefined, memory);
@@ -572,7 +581,29 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const busy = value => {
     backUp.disabled = restore.disabled = value || !storage;
     if (downloadBaby) downloadBaby.disabled = value || !baby;
+    if (naming) nameInput.disabled = naming.querySelector("button").disabled = value || !kept;
   };
+  if (naming) {
+    nameInput.value = adoptionName;
+    naming.addEventListener("submit", event => {
+      event.preventDefault();
+      if (!kept || nameInput.disabled) return;
+      // The Baby Book also uses this name when it creates a book.
+      const name = typedBookName(nameInput.value);
+      if (!name) return show("Enter a name of up to 255 characters without file path symbols.");
+      try {
+        write(recordKey, adoptionRecord(name));
+        if (!kept) return;
+        adoptionName = nameInput.value = name;
+        show(keptLine());
+      } catch (error) {
+        // A failed rename must not discard a meal that Back Up can still retry.
+        pending.set(recordKey, adoptionRecord(adoptionName));
+        nameInput.value = adoptionName;
+        show("This browser could not save the name. " + error.message);
+      }
+    });
+  }
   show([notice, said].filter(Boolean).join(" "));
   busy(false);
   downloadBaby?.addEventListener("click", () => {
@@ -638,7 +669,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       download(result.file);
       const left = result.leftOut === 1 ? " 1 kept baby cannot be read and was left out." :
         result.leftOut ? ` ${result.leftOut} kept babies cannot be read and were left out.` : "";
-      show("The download has started. " + (adoptionId ? "Keep the prepared house with the backup." :
+      show("The download has started. " + (adoptionId && !naming ? "Keep the prepared house with the backup." :
         "Keep the file outside this browser.") + left);
     } catch (error) {
       show(error.message);
@@ -706,7 +737,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         result = "Restored care progress for " + name + ".";
       } else {
         const {restoreBabyzBackup} = await loadBackup();
-        result = restored(await restoreBabyzBackup({file, storage, photos}), adoptionId);
+        result = restored(await restoreBabyzBackup({file, storage, photos}), adoptionId, !!naming);
       }
       // The old page can still receive a care event while navigation is pending.
       kept = false;

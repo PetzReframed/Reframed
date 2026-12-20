@@ -395,7 +395,8 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     # in, and the pose view's module binds the baby in every room before the rooms' own modules.
     rooms_html = "\n".join(sections)
     storage = storage_panel(FIRST_ROOM, save, adoption.disliked_foods if adoption else (),
-                            adoption.code.fatness if adoption else FRESH_CARE[1], adoption=adoption)
+                            adoption.code.fatness if adoption else FRESH_CARE[1], adoption=adoption,
+                            stock_house=save is None and adoption is None)
     main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage}{book_artwork(game_dir)}{photo_palette(colors)}
 {rooms_html}
 {frame_model}{chest}{controls}<output id="baby-touch" aria-live="polite"></output>{POSE_VIEW.format(pose_view)}{save_copy_panel()}</main>"""

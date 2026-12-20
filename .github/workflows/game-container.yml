@@ -208,6 +208,7 @@ jobs:
       - name: Rebuild the Babyz house from the committed assets
         run: |
           "$READY_WORK/venv/bin/python" -m tools.babyz.assets build --out "$READY_WORK/babyz"
+          "$READY_WORK/venv/bin/python" -m tests.babyz.check_rebuilt "$READY_WORK/babyz/source"
       - name: Build and validate the Oddballz bundle
         run: |
           "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"

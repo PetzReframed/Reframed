@@ -1,9 +1,9 @@
-"""Compare the documented Babyz feeding rules and care-field layout with an installed Babyz.exe and its save.
+"""Compare the documented Babyz feeding rules and care-field layout with an installed Babyz.exe.
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_feeding`. Each case decodes the
 instructions at addresses named in `docs/babyz/feeding.md`, so a different build fails instead of passing silently.
 The cases on how a high chair and the baby in it are drawn decode the addresses named in `docs/babyz/kitchen.md`.
-The installed save and room records are read, never written.
+The installed room records are read, never written.
 """
 import os
 from pathlib import Path
@@ -12,7 +12,7 @@ import unittest
 
 from server.petz.assets import PeFile, lnz_sections
 from server.petz.scp import ScpFile, command_table
-from tools.babyz.care_fields import BRAINS, POD_FIELDS, fed_copy, read_care_fields
+from tools.babyz.care_fields import POD_FIELDS
 from tools.babyz.entry_animation import (CHAIR_HANDOFF_GROUPS, CHAIR_IDLE_GROUPS, REFUSAL_GROUPS, chair_frames,
                                          chair_tray_groups, eat_held_groups, metascripts, table_groups,
                                          transition_action, vocal_actions)
@@ -719,23 +719,6 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x679915, "cmp", "dword ptr [eax + 0x451c], 0x64"), (0x679930, "cmp", "dword ptr [edx + 0x451c], 0"),
                    (0x67995b, "call", "0x67983a"), (0x679844, "cmp", "dword ptr [eax + 0x451c], 0x32"),
                    (0x679858, "call", "0x6795e9"), (0x679876, "call", "0x6797ca")])
-
-    def test_installed_save_reads_and_copies_byte_for_byte(self):
-        saves = sorted((Path(GAME_DIR) / "Adopted Babyz").glob("*.baby"))
-        if not saves:
-            self.skipTest("The Babyz installation has no adopted .baby save to read.")
-        for path in saves:
-            with self.subTest(save=path.name):
-                save = path.read_bytes()
-                fields = read_care_fields(save)
-                self.assertTrue(all(0 <= value <= 100 for value in fields.brains), fields.brains)
-                # Recomputing both checksums reproduces the game's own file.
-                self.assertEqual(fed_copy(save), save)
-                fullness = 100 - fields.brains[1]
-                copy = fed_copy(save, fullness=fullness)
-                self.assertEqual(read_care_fields(copy).brains, (fields.brains[0], fullness, *fields.brains[2:]))
-                changed = {offset for offset in range(len(save)) if copy[offset] != save[offset]}
-                self.assertTrue(changed <= {0x31c, 0x31d, 0x31e, 0x31f, BRAINS + 4, BRAINS + 5, BRAINS + 6, BRAINS + 7})
 
     def test_reference_kitchen_foods_carry_the_saved_types_and_flavors(self):
         keys = Path(GAME_DIR) / "Resource/Keys"

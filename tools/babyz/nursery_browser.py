@@ -89,11 +89,12 @@ def save_copy_panel() -> str:
 
 
 def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = (),
-                  initial_fatness: int | None = None, *, adoption=None, diaper_status: int | None = None) -> str:
+                  initial_fatness: int | None = None, *, adoption=None, diaper_status: int | None = None,
+                  stock_house: bool = False) -> str:
     """Back Up and Restore in the page's text, the Picture Gallery button and its dialog, shown only where the page
     keeps photos (web/babyz/photos.mjs, babyz/photos-and-baby-book.md), and the save the page was prepared with, kept
     by its SHA-256 (web/babyz/storage-page.mjs, babyz/storage.md)."""
-    baby = download = development = ""
+    baby = download = development = naming = ""
     accept = ".zip,application/zip"
     if save is not None:
         # save_layout uses this module's framing readers. Authorize diaper and illness writes only
@@ -153,7 +154,14 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         record = {"id": sha256(save).hexdigest(), "save": b64encode(save).decode("ascii")}
         baby = f'<script type="application/json" id="babyz-saved-baby">{json.dumps(record)}</script>'
         download = '<button type="button" id="babyz-download-baby" disabled>Download .baby</button>'
-    if adoption is not None:
+    if stock_house:
+        # One slot across rebuilds, layout changes and renames. Private saves and codes have their own identities.
+        identity = sha256(b"Babyz Reframed stock house").hexdigest()
+        development += f' data-adoption-id="{identity}" data-adoption-name="Baby"'
+        naming = """<form id="babyz-stock-form"><label>Name your baby
+<input id="babyz-stock-name" maxlength="255" required disabled></label>
+<button type="submit" disabled>Save name</button></form>"""
+    elif adoption is not None:
         # Include the child script and the resolved appearance in the key. No original
         # code, native save or adoption data apart from the display name goes into it as text.
         identity = sha256(json.dumps(adoption).encode("ascii")).hexdigest()
@@ -164,7 +172,7 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         development += f' data-initial-fatness="{initial_fatness}"'
     if disliked_foods:
         development += f' data-disliked-foods="{",".join(map(str, disliked_foods))}"'
-    return f"""<p id="babyz-storage" data-room="{room}"{development}><button type="button" id="babyz-back-up" disabled>Back Up</button>
+    return f"""{naming}<p id="babyz-storage" data-room="{room}"{development}><button type="button" id="babyz-back-up" disabled>Back Up</button>
 <button type="button" id="babyz-restore" disabled>Restore</button><input hidden id="babyz-restore-file" type="file" accept="{accept}">{download}
 <button type="button" id="babyz-photos-open" aria-haspopup="dialog" aria-controls="babyz-photos" hidden>Picture Gallery</button>
 <output id="babyz-storage-status" aria-live="polite"></output></p>{baby}

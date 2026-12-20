@@ -760,6 +760,36 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // Wait until a stored bottle has left the room's drawing to count the bottles still outside.
   if (bottle) scene.addEventListener("babyz-milk-bottle-placed", saveFoods);
   scene.addEventListener("babyz-spoon-placed", saveFoods);
+  if (tray) {
+    // The Spoon and Milk Bottle live outside the ordinary movable toy list. Free the tray slot at
+    // pickup, then let the same copy fall if the baby throws it or its nearest place is occupied.
+    const utensil = id => {
+      const toy = doc.getElementById(id);
+      return toy?.dataset.mouthBall || toy?.dataset.nippleBall ? toy : null;
+    };
+    doc.addEventListener("babyz-toy-baby-hold", ({detail}) => {
+      const toy = utensil(detail.toy);
+      if (!toy || toy.dataset.chairSlot === undefined) return;
+      delete toy.dataset.chairSlot;
+      toy.style.translate = "";
+      saveFoods();
+    });
+    doc.addEventListener("babyz-toy-baby-drop", ({detail}) => {
+      const toy = utensil(detail.toy);
+      if (!toy || toy.dataset.held) return;
+      if (detail.tray) {
+        const rect = toy.dataset.drawRect.split(",").map(Number);
+        const [x, y] = roomPlace(toy).at;
+        const point = [Math.trunc((2 * x + rect[0] + rect[2]) / 2), Math.trunc((2 * y + rect[1] + rect[3]) / 2)];
+        if (onTray(toy, point, true)) {
+          positionOnTray(toy, rect);
+          saveFoods();
+          return;
+        }
+      }
+      toy.dispatchEvent(new CustomEvent("babyz-chair-fall", {detail}));
+    });
+  }
   function copy(template, id = null) {
     // A food of the template's kind with an id of its own, drawn after it, and its stored frames on the shelves.
     const kind = template.dataset.foodKind, view = template.closest("svg");

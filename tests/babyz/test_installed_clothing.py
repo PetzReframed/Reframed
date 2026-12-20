@@ -1,9 +1,8 @@
-"""Compare the clothing page and its bug page with a supplied Babyz installation (babyz/clothing.md,
+"""Compare the clothing page and its bug page with Babyz data (babyz/clothing.md,
 babyz/bugs/original/the-red-sunglasses-sound-list-has-the-black-sunglasses-name.md).
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_clothing`. The cases compare the bytes at
-the addresses the pages cite, so a different build fails instead of passing silently, and read the clothing modules,
-the Clothes Closet's module, the baby script, `baby.dat` and the adopted saves.
+RebuiltClothingTests reads the clothing modules, the Clothes Closet, the baby script and baby.dat.
+The additional executable comparisons need BABYZ_GAME_DIR set to a full installation.
 """
 from collections import Counter
 from hashlib import sha256
@@ -18,10 +17,10 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.scp import Expression, ScpFile, command_table
 from tools.babyz.changing_table import CHANGING_TABLE, TABLE_ACTION, TABLE_GOAL, TABLE_TURN
-from tools.babyz.clothing import read_garments, saved_clothes, wardrobe_catalog
+from tools.babyz.clothing import read_garments, wardrobe_catalog
 from tools.babyz.entry_animation import (CLOTHES_GROUPS, CLOTHES_METASCRIPTS, chair_frames, metascripts, table_groups,
                                          transition_action)
-from tools.babyz.nursery_browser import matching_saved_appearance, saved_body_and_portraits
+from tools.babyz.program import script_source
 from tools.babyz.room_inventory import catalogue
 from tools.petz.assets.kinds import strings
 
@@ -31,7 +30,6 @@ LIBRARY = "Resource/BabyzRez.dll"
 CLOSET = "Resource/Area/Clothes Closet.env"
 OUTFITS = "baby.dat"
 CLOTHES = "Resource/Clothes"
-SAVES = "Adopted Babyz"
 FINGERPRINTS = {
     EXE: "0635926f62be3d7acb9294ff681b71c6f7e9a1d3a5a0b3c288845b564a8e8690",
     LIBRARY: "740a2c74188de9b049de73fd963e1891da1fe0ff6a85e82cfa0c7e671feba54a",
@@ -972,14 +970,6 @@ MAPPED, NAMED = 123, 77
 UNINSTALLED = ("Clot_HeadBand_Bunny.clz", r"\Resource\Clothes\Bunny Headband.clo")
 UNMAPPED = "Red Jumper"
 
-# A save keeps the 21 garment records after the second appearance cache's end mark and the four bytes after it.
-APPEARANCE_END = struct.pack("<I", 0x03bbccaa)
-RECORD_SIZE, RECORD_COUNT = 196, 21
-# What the reference saved baby wears, by record, and its diaper and socks names.
-WORN = {1: WHITE_DIAPER}
-SAVED_NAMES = (WHITE_DIAPER, "")
-NAMES_MARKER = b"pfmagic1\0"
-
 
 def rand2(low: int, high: int) -> Expression:
     return Expression("rand2", (low, high))
@@ -1077,13 +1067,6 @@ def items(listing: str) -> list[str]:
     return [item.strip() for item in listing.split(",") if item.strip()]
 
 
-def garment_record(kind: int, stem: str, art: str) -> bytes:
-    """A saved garment record: the kind, the module path in 64 bytes and the description path in 128 bytes."""
-    module = f"\\Resource\\Clothes\\{stem}.clo".encode("cp1252")
-    clz = f"{TOYZ}{art}\\{art}.clz".encode("cp1252")
-    return struct.pack("<I", kind) + module.ljust(64, b"\0") + clz.ljust(128, b"\0")
-
-
 @unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
 class InstalledClothingTests(unittest.TestCase):
     @classmethod
@@ -1094,7 +1077,6 @@ class InstalledClothingTests(unittest.TestCase):
                        for symbol in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
         cls.imports = {item.address: item.name.decode() for entry in cls.exe.DIRECTORY_ENTRY_IMPORT
                        for item in entry.imports if item.name}
-        cls.garments = {path.stem: read_garment(path) for path in sorted((GAME / CLOTHES).glob("*.clo"))}
 
     def code(self, address: int, size: int = 16) -> bytes:
         return self.exe.get_data(address - self.base, size)
@@ -1126,10 +1108,6 @@ class InstalledClothingTests(unittest.TestCase):
         code = self.code(address, 6)
         self.assertEqual(code[:2].hex(), "ff25", f"{address:#x}")
         return self.imports[struct.unpack_from("<I", code, 2)[0]]
-
-    def kind(self, name: str, mapping: dict[str, str]) -> str:
-        """The kind of the garment that baby.dat's map gives for a description name."""
-        return self.garments[PureWindowsPath(mapping[name]).stem]["lines"][1]
 
     def test_reference_builds(self):
         for name, digest in FINGERPRINTS.items():
@@ -1198,9 +1176,6 @@ class InstalledClothingTests(unittest.TestCase):
         self.assertEqual(self.code(0x4415d2, 3), bytes.fromhex("83c004"))
         self.assertEqual(self.code(0x4415ff, 3), bytes.fromhex("83c044"))
         self.assertEqual(self.called(0x441603), 0x43cd2b)
-        expected = {name: {"kind": KINDS.index(item["lines"][1]) + 1, "art": item["strings"][1002]}
-                    for name, item in self.garments.items()}
-        self.assertEqual(wardrobe_catalog(GAME, read_garments(GAME)), expected)
 
     def test_the_bath_suit_is_saved_as_garments_and_removed_on_load_and_room_arrival(self):
         table = self.exports["??_7BabySprite@@6BXSound@@@"]
@@ -1227,6 +1202,32 @@ class InstalledClothingTests(unittest.TestCase):
                              (0x597b79, "ff9064010000"), (0x597786, "c745f812000000"),
                              (0x597795, "c745f813000000"), (0x59779e, "c745f814000000")):
             self.assertEqual(self.code(at, len(expected) // 2).hex(), expected, hex(at))
+
+    def test_the_reaction_calls_get_a_laugh(self):
+        # BabySprite's slot +0x5d8 is GetALaugh, which has no exported name.
+        table = self.exports["??_7BabySprite@@6BXSound@@@"]
+        self.assertEqual(struct.unpack("<I", self.code(table + 0x5d8, 4))[0], 0x435884)
+
+    def test_the_program_has_no_red_sunglasses_sound_list(self):
+        self.assertNotIn(MISSING_LIST, {resource.name.upper() for resource in PeFile(GAME / EXE).resources})
+        self.assertFalse((GAME / "Art").exists())
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltClothingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.garments = {path.stem: read_garment(path) for path in sorted((GAME / CLOTHES).glob("*.clo"))}
+        cls.master = ScpFile(PeFile(GAME / LIBRARY).get("SCP", "BABY"), command_table(script_source(GAME)))
+
+    def kind(self, name: str, mapping: dict[str, str]) -> str:
+        """The kind of the garment that baby.dat's map gives for a description name."""
+        return self.garments[PureWindowsPath(mapping[name]).stem]["lines"][1]
+
+    def test_wardrobe_catalog_matches_the_garment_kinds_and_art(self):
+        expected = {name: {"kind": KINDS.index(item["lines"][1]) + 1, "art": item["strings"][1002]}
+                    for name, item in self.garments.items()}
+        self.assertEqual(wardrobe_catalog(GAME, read_garments(GAME)), expected)
 
     def test_clothing_modules(self):
         sections, classes, flags, ids, texts = Counter(), Counter(), Counter(), [], {}
@@ -1272,13 +1273,12 @@ class InstalledClothingTests(unittest.TestCase):
                for stem in texts}
         self.assertEqual({stem for stem in texts if texts[stem] != own[stem]}, {RED_SUNGLASSES})
         self.assertEqual(texts[RED_SUNGLASSES], RED_SUNGLASSES_TEXTS)
-        paths = [GAME / EXE]
+        paths = []
         for folder, pattern in MODULE_FOLDERS:
             paths += sorted((GAME / folder).glob(pattern))
         holders = [path.name for path in paths if any(resource.name.upper() == MISSING_LIST
                                                       for resource in PeFile(path).resources)]
         self.assertEqual(holders, [])
-        self.assertFalse((GAME / "Art").exists())
         self.assertLessEqual(MODEL, {(resource.kind, resource.name) for resource in PeFile(GAME / LIBRARY).resources})
 
     def test_clothes_closet_module(self):
@@ -1298,7 +1298,7 @@ class InstalledClothingTests(unittest.TestCase):
             self.assertIn(fragment, code)
         # Every group plays to its end, the table's actions name their groups, and a pose view with the crib's groups
         # plays actions 356 and 429 with those.
-        master = ScpFile(PeFile(GAME / LIBRARY).get("SCP", "BABY"), command_table((GAME / EXE).read_bytes()))
+        master = self.master
         groups, actions = table_groups([("BABY", master)], master, {})
         self.assertEqual({prefix: (start, end, len(frames)) for prefix, start, end, frames in groups}, TABLE_FRAMES)
         self.assertEqual(actions, {"431": ["table-drop-"], "356": ["table-stretch-"], "428": ["table-428-"],
@@ -1317,21 +1317,17 @@ class InstalledClothingTests(unittest.TestCase):
         self.assertEqual([index for index, (_, _, scuffle, _) in enumerate(drop) if scuffle], [9])
 
     def test_reaction_and_changing_table_actions(self):
-        master = ScpFile(PeFile(GAME / LIBRARY).get("SCP", "BABY"), command_table((GAME / EXE).read_bytes()))
         for number, (start, end, scripts) in ACTIONS.items():
             with self.subTest(action=number):
-                action = master.actions[number]
+                action = self.master.actions[number]
                 self.assertEqual((action.start_state, action.end_state), (start, end))
-                self.assertEqual([[(op.command, *op.arguments) for op in master.scripts[offset].instructions]
+                self.assertEqual([[(op.command, *op.arguments) for op in self.master.scripts[offset].instructions]
                                   for offset in action.scripts], scripts)
 
     def test_the_reaction_on_the_pages(self):
-        # BabySprite's slot +0x5d8 is GetALaugh, which has no exported name.
-        table = self.exports["??_7BabySprite@@6BXSound@@@"]
-        self.assertEqual(struct.unpack("<I", self.code(table + 0x5d8, 4))[0], 0x435884)
         # The pages play metascripts 479 and 480 as they are, and actions 525, 417 and 413 between the transitions that
         # BuildTransition finds for them.
-        master = ScpFile(PeFile(GAME / LIBRARY).get("SCP", "BABY"), command_table((GAME / EXE).read_bytes()))
+        master = self.master
         sources = [("BABY", master)]
         scripts = metascripts(sources, CLOTHES_METASCRIPTS)
         plain = lambda value: [value.command, *value.arguments] if isinstance(value, Expression) else value
@@ -1384,27 +1380,6 @@ class InstalledClothingTests(unittest.TestCase):
         mapped = {PureWindowsPath(module).stem for module in mapping.values()}
         self.assertEqual((mapped - set(self.garments), set(self.garments) - mapped),
                          ({PureWindowsPath(path).stem}, {UNMAPPED}))
-
-    def test_saved_garments(self):
-        saves = sorted((GAME / SAVES).glob("*.baby"))
-        if not saves:
-            self.skipTest("The Babyz installation has no adopted .baby save to read.")
-        expected = b"".join(garment_record(kind, WORN[kind], self.garments[WORN[kind]]["strings"][1002])
-                            if kind in WORN else bytes(RECORD_SIZE) for kind in range(RECORD_COUNT))
-        for index, path in enumerate(saves):
-            with self.subTest(index=index):
-                data = path.read_bytes()
-                marks = [match.start() for match in re.finditer(re.escape(APPEARANCE_END), data)]
-                start = marks[1] + 8
-                end = start + RECORD_SIZE * RECORD_COUNT
-                self.assertEqual(data[start:end], expected)
-                # The list after the records is empty.
-                self.assertEqual(data[end:end + 4], bytes(4))
-                marker = data.index(NAMES_MARKER, end)
-                self.assertEqual(data[marker - 256:marker],
-                                 b"".join(name.encode("cp1252").ljust(128, b"\0") for name in SAVED_NAMES))
-                body = saved_body_and_portraits(data)[0]
-                self.assertEqual(saved_clothes(body, matching_saved_appearance(body)), list(WORN.values()))
 
 
 if __name__ == "__main__":

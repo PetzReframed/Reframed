@@ -4473,15 +4473,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return scene.dataset.chairTray ? Array.from(scene.querySelectorAll("[data-chair-slot]"))
       .filter(toy => !toy.dataset.held).sort((a, b) => Number(a.dataset.chairSlot) - Number(b.dataset.chairSlot)) : [];
   }
+  const utensil = toy => toy?.dataset?.mouthBall || toy?.dataset?.nippleBall;
   function reachForTray() {
     // State 25 tries the three places in order on each empty-handed update from skill 3 stage 4
     // (0x5c5aa9-0x5c60c1). Plan 15 takes an ordinary toy to step 40. A food container with portions
     // left takes a different step, 44, which picks out a Food Blob and is outside the movable toys here.
     const stage = baby.development[3];
     if (stage < 4 || !pick || !chairScripts?.variants?.[446]) return false;
-    // The page omits a new cracker or cookie's size. Both modules draw 5 to 10 (RVA 0x123d-0x1252).
+    // Crackers and cookies draw size 5 to 10. The Spoon and Milk Bottle draw 55 to 65 (module RVAs
+    // 0x118f and 0x1177). A full Spoon has Edible 99, so it still gets the ordinary one percent draw.
     const toys = trayToys().filter(toy => toyThere(toy) && (toy.dataset.toySize === undefined
-      ? Number(toy.dataset.edible) === 100 : Number(toy.dataset.toySize) < 100));
+      ? utensil(toy) || Number(toy.dataset.edible) === 100 : Number(toy.dataset.toySize) < 100));
     const chosen = toys.find(toy => percentChance(Number(toy.dataset.edible) === 100 ? 3 : 1));
     if (chosen) seat.trayTarget = chosen;
     const toy = seat.trayTarget;
@@ -6332,6 +6334,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const shownToys = () => Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? [])
     .filter(toy => toy.dataset?.tubSlot === undefined);
   function toyThere(toy) {
+    // Separate Kitchen models leave the tray for the baby's hand. A player can put that copy away.
+    if (utensil(toy) && (toy === carried || toy.dataset.chairSlot !== undefined)) return doc.getElementById(toy.id) === toy;
     // The Kitchen draws its bottles separately from the toys the baby can play with. Plan 37 walks to the
     // one in the hand, including a fresh copy from the refrigerator or the food closet.
     if (toy?.dataset?.nippleBall) return heldForSuckle() === toy;
@@ -6895,6 +6899,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else {
       const point = pivotAt(shownId(), Number(roomPose.dataset.heldBall));
       if (!point) return;
+      // The Spoon's ball 2 and the Milk Bottle's ball 0 are the grips supplied by the Kitchen.
+      if (utensil(carried)) {
+        const [hx, hy] = carried.dataset.holdBall.split(",").map(Number);
+        carried.setAttribute("transform", `translate(${point[0] - hx} ${point[1] - hy})`);
+        return;
+      }
       const frame = carried.dataset.drawRect ? null : Array.from(carried.querySelectorAll?.("[data-toy-frame]") ?? [])
         .find(image => image.getAttribute("display") !== "none");
       if (frame && frame.dataset.hold === undefined && carried.dataset.toyKind !== "drum") {
@@ -8782,6 +8792,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   });
   scene.addEventListener("pointerdown", event => {
     trackHand(event);
+    // A quick take and release between updates still transfers the utensil to the player's hand.
+    if (utensil(carried) && scene.dataset.heldToy === carried.id) carry(null);
     // A room the baby is not in keeps its place for the baby out of sight, as while the baby sleeps in its crib. A press
     // on the diaper genie is the genie's (diaper-genie.mjs).
     if (heldPointer !== null || scene.dataset?.heldToy || !event.isPrimary || event.button !== 0 ||

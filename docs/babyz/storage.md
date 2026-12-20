@@ -55,11 +55,17 @@ The preparer writes the save it was given into the page as a data block (`babyz-
 - If the kept value cannot be read, or holds another baby, the page shows the baby it was prepared with and keeps nothing of it. The value stays as it is until a restore replaces it.
 - If the page cannot use the browser's storage (a page opened from disk in a browser that refuses storage to files), it says so and offers neither Back Up nor Restore.
 
-The status line beside the buttons then says `<name> is kept in this browser, in the Nursery.` with the saved name. A page with neither a save nor an adoption code starts its baby afresh on reload. It still backs up the rooms.
+The status line beside the buttons then says `<name> is kept in this browser, in the Nursery.` with the saved name. Individual room previews prepared without a save or code start with a fresh baby on reload and back up the room settings.
 
 The shell stores `Time Last Launched` separately from the save. Each prepared baby has its own launch day in the browser. On first use the page keeps the file's minutes out. Opening it on a different local day of the year clears the minutes and keeps the stages and days out. On that day change [age](feeding.md#care-fields-in-the-save) increases by 3 through age 12 and by 6 beyond it, once even after several days away. Another 6 points accrue per 1,209,600 biorhythm updates in a single visit. Age stops at 100.
 
 Loading adds one visit. The browser establishes the launch day with the first visit. On another visit the same day, opening a second tab alone leaves the first tab free to save care. The next care or room save, **Download .baby** or **Back Up** includes the current visit. Travel between rooms on a house page still counts as one visit.
+
+### The stock house baby
+
+The [seven-room house](assets.md) keeps its baby automatically. Enter a name and choose **Save name** to change it without starting over. The house uses one stable identifier for the browser record, independent of the name, window layout or build. The baby keeps meals, energy, development, illness, clothes, learned words and favorite foods and toys. The Baby Book lists existing books under the names they were created with.
+
+**Back Up** saves this baby with the room settings. Open the stock house in another browser and choose **Restore** to continue from the ZIP. The house stores a browser care record and has no native `.baby` file to download. Original saves and code adoptions keep their own identifiers.
 
 ### A baby adopted from a code
 

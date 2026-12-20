@@ -15,6 +15,7 @@ from tests.babyz.test_care_fields import authored_save
 from tools.babyz import care_fields
 from tools.babyz.care_fields import fed_copy, read_care_fields
 from tools.babyz.entry_animation import CRIB_GROUPS, CRIB_LIFTS, SLEEP_CUES, SNORE_ACTIONS, chair_frames, vocal_actions
+from tools.babyz.nursery_browser import saved_baby_identity
 from tools.babyz.nursery_crib import crib_attribute, energy_output
 
 LAYERED_CHANCE = (("startBlockChance1", (50,)), ("playLayeredAction3", (109, 1, 0)), ("endBlock0", ()),
@@ -111,7 +112,8 @@ class CribPageTests(unittest.TestCase):
             with self.subTest(energy=energy), self.assertRaises(AssetError):
                 fed_copy(save, energy=energy)
         with TemporaryDirectory() as folder:
-            source, copy = Path(folder) / "source.baby", Path(folder) / "copy.baby"
+            source = Path(folder) / f"{saved_baby_identity(save)[0]}.baby"
+            copy = source.with_name("copy-" + source.name)
             source.write_bytes(save)
             with patch("sys.argv", ["care_fields", str(source), str(copy), "--energy", "20"]):
                 care_fields.main()

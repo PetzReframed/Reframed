@@ -71,7 +71,11 @@ export function bindSpoon(doc, clock = globalThis) {
     const spoon = count++ ? empty.cloneNode(true) : first;
     if (spoon !== first) {
       spoon.id = `spoon-closet-${count}`;
-      svg.append(spoon);
+      // The baby hides one SVG while drawing the toy between the parts of its hand.
+      const view = svg.cloneNode(false);
+      view.removeAttribute("opacity");
+      view.append(spoon);
+      scene.append(view);
     }
     spoon.removeAttribute("display");
     bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take);
@@ -328,9 +332,11 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
     motion = request.stop ? request : null;
   }
+  spoon.addEventListener("babyz-chair-fall", ({detail}) => fall(detail.dx ?? 0, detail.dy ?? 0));
   function putAway() {
     clock.clearTimeout(timer);
-    spoon.remove();
+    const view = spoon.closest("svg");
+    (view === svg ? spoon : view).remove();
   }
   function release(event, cancel) {
     if (event.pointerId !== pointer) return;

@@ -14,6 +14,7 @@ import zlib
 
 from server.petz.assets import AssetError, PeFile
 from server.petz.scp import Action, Instruction, Script
+from tests.babyz.baby_fixture import baby_name
 from tools.babyz.entry_animation import SPOON_GROUPS, chair_frames, held_motion_prefix, layered_actions
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import DONE, END, SEQUENCE, START, TO_END, TO_START, descriptors, fixture as script_fixture
@@ -126,16 +127,18 @@ class NurseryInventoryTests(unittest.TestCase):
         self.module.parent.mkdir(parents=True)
 
     def test_saved_baby_header_selects_name_and_child_without_reading_the_body(self):
-        path = self.root / "sample.baby"
+        stem = baby_name("header")
+        path = self.root / f"{stem}.baby"
+        name = stem + "é<&"
         header = bytearray(0x435)
-        header[2:7] = b"Ev\xe9<&"
+        struct.pack_into("<256s", header, 2, name.encode("cp1252"))
         struct.pack_into("<I", header, 0x318, 0x0acb0002)
         header[0x31e:0x320] = b"\xff\xfe"
         struct.pack_into("<i", header, 0x431, 3)
         struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
         original = header + b"preserved unknown body"
         path.write_bytes(original)
-        self.assertEqual(saved_baby_identity(path), ("Evé<&", 3))
+        self.assertEqual(saved_baby_identity(path), (name, 3))
         self.assertEqual(path.read_bytes(), original)
         header[0x431] = 2
         path.write_bytes(header)
@@ -147,17 +150,19 @@ class NurseryInventoryTests(unittest.TestCase):
 
     def test_renamed_save_preserves_body_portraits_and_unknown_header_bytes(self):
         header = bytearray([0xa7] * 0x435)
-        header[2:7] = b"Baby\0"
-        body = b"pfmagic1\0Baby\0unknown pfmagic2\0 inside a body field"
+        encoded = baby_name("source").encode("cp1252") + b"\0"
+        header[2:2 + len(encoded)] = encoded
+        body = b"pfmagic1\0" + encoded + b"unknown pfmagic2\0 inside a body field"
         struct.pack_into("<IHH", header, 0x318, 0x0acb0002, 0, sum(body) & 0xffff)
         struct.pack_into("<i", header, 0x431, 3)
         struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
         dib = backdrop()[14:]
         portrait = struct.pack("<I", len(dib)) + dib
         original = bytes(header) + body + b"pfmagic2\0" + portrait * 2
-        source, output = self.root / "Baby.baby", self.root / "export.baby"
+        source = self.root / f"{saved_baby_identity(original)[0]}.baby"
+        output = source.with_name("export-" + source.name)
         source.write_bytes(original)
-        for name in ("Al", "Renée", "a" * 255):
+        for name in (baby_name("short")[-2:], baby_name("copy") + "é", "a" * 255):
             rename_saved_baby(source, output, name)
             changed = output.read_bytes()
             self.assertEqual(saved_baby_identity(output), (name, 3))

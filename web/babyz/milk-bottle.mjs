@@ -86,9 +86,12 @@ export function bindMilkBottle(doc, clock = globalThis) {
   }
   // AlpoSprite::SetUsed requests foley type 1 for a bottle hosted by the chair (VA 0x6431c5-0x6431cf).
   const dropSound = bottle => bottle.dispatchEvent(new Event("babyz-milk-bottle-drop", {bubbles: true}));
+  function putAway() {
+    (toy === first ? toy : toy.closest("svg")).remove();
+  }
   function dropped(remove, quiet = false) {
     if (!quiet) dropSound(toy);
-    if (remove) toy.remove();
+    if (remove) putAway();
     scene.dispatchEvent(new Event("babyz-milk-bottle-placed"));
   }
   // The frames of a bottle that the hand does not hold, by roll.
@@ -191,7 +194,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
         // The bottle is back where the hand took it, and a motion that the grab held goes on.
         place(previous);
         body.motion?.resume();
-      } else toy.remove();
+      } else putAway();
       return;
     }
     body.motion = null;
@@ -207,7 +210,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
         detail: {from, cancel, hand: slow ? lastHand : null, point, toy}});
       scene.dispatchEvent(shelf);
       if (shelf.defaultPrevented) {
-        if (cancel) toy.remove();
+        if (cancel) putAway();
         // The microwave moves its toy to Limbo without the cabinet's drop foley (Kitchen RVA 0x3300).
         else dropped(true, shelf.detail.microwave);
         return;
@@ -261,6 +264,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
   function bind(bottle) {
     const hit = bottle.querySelector("rect");
     bodies.set(bottle, newBody());
+    bottle.dataset.drawRect = rect.join(",");
+    bottle.addEventListener("babyz-chair-fall", ({detail}) => fall(bottle, detail.dx ?? 0, detail.dy ?? 0));
     bottle.addEventListener("babyz-chair-tap", () => dropSound(bottle));
     hit.addEventListener("pointerdown", event => {
       if (pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||
@@ -282,7 +287,11 @@ export function bindMilkBottle(doc, clock = globalThis) {
   function makeCopy(source) {
     const copy = model.cloneNode(true);
     copy.id = `milk-bottle-${source}-${++number}`;
-    svg.append(copy);
+    // Each bottle needs its own layer when the baby draws just one in its hand.
+    const view = svg.cloneNode(false);
+    view.removeAttribute("opacity");
+    view.append(copy);
+    scene.append(view);
     bind(copy);
     return copy;
   }

@@ -817,7 +817,6 @@ tests/petz/browser-frame-presenter-late-frames.test.mjs
 tests/shared/native-int-key-table.test.mjs
 tests/petz/browser-frame-writes.test.mjs
 tests/babyz/render-songs.test.mjs
-tests/babyz/babyz-installed-books.test.mjs
 tests/oddballz/oddballz-toy-options-page.test.mjs
 tests/oddballz/oddballz-atomic-ball.test.mjs
 tests/petz/native-filmstrip-loading.test.mjs

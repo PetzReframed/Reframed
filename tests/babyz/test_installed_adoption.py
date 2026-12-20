@@ -1,7 +1,4 @@
-"""Compare appearance selection and overrides with a supplied Babyz installation.
-
-These checks read Babyz.exe, baby.dat, BabyzRez.dll, clothes and the Nursery palette. No saved baby is used.
-"""
+"""Compare adoption with rebuilt stock data or an installation. Only the code reader check needs Babyz.exe."""
 import os
 from pathlib import Path
 import struct
@@ -89,6 +86,9 @@ class InstalledAdoptionTests(unittest.TestCase):
             pointer, = struct.unpack("<I", read(branch + 1, 4))
             self.assertEqual(read(pointer, 24).split(b"\0")[0], f"\\ptzfiles\\baby\\{label.lower()}.lnz".encode("ascii"))
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the rebuilt Babyz source folder or an installation.")
+class RebuiltAdoptionTests(unittest.TestCase):
     def test_outfits_use_the_boy_and_girl_lists_and_ignore_unselected_slots(self):
         text = (Path(GAME_DIR) / "baby.dat").read_text(encoding="cp1252")
         self.assertEqual(adoption_outfit(text, AdoptionCode("AB", 1, (0,), 50, False)),

@@ -26,6 +26,7 @@ from deploy.server import GameServer, babyz_compression, load_babyz_nursery, pro
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import handler_for
 from server.petz.textures import png_image
+from tests.babyz.baby_fixture import baby_name
 from tools.babyz.adoption import new_baby
 from tools.babyz.baby_book import BOOK_BITMAPS, photo_palette
 from tools.babyz.care_fields import read_care_fields
@@ -50,7 +51,7 @@ PORTRAIT = struct.pack("<IiiHHIIiiII", 40, 1, 1, 1, 24, 0, 4, 0, 0, 0, 0) + b"\0
 
 def authored_save():
     header = bytearray(0x435)
-    header[2:7] = b"Baby\0"
+    struct.pack_into("<256s", header, 2, baby_name("source").encode("cp1252"))
     body = b"pfmagic1\0authored history\0"
     struct.pack_into("<IHH", header, 0x318, 0x0acb0002, 0, sum(body))
     struct.pack_into("<i", header, 0x431, 3)
@@ -63,7 +64,7 @@ def authored_kept_save():
     """The baby the page keeps: a body laid out as PetzInfoPOD::StreamOut writes it (babyz/feeding.md), counted here
     without the care-field tool: the marker, 74 packed bytes, a 0x960-byte block and the nine brain values."""
     header = bytearray(0x435)
-    header[2:12] = b"Kept baby\0"
+    struct.pack_into("<256s", header, 2, baby_name("kept").encode("cp1252"))
     struct.pack_into("<i", header, 0x431, 2)
     body = (b"pfmagic1\0" + bytes(range(74)) + bytes(0x960) + struct.pack("<9i", 99, 47, 50, 3, 4, 5, 6, 7, 12)
             + b"authored history\0")
@@ -75,30 +76,33 @@ def authored_kept_save():
 def check_renamed_download(page):
     from playwright.sync_api import expect
     original = authored_save()
+    initial, load_type = saved_baby_identity(original)
+    filename = f"{initial}.baby"
+    replacement = baby_name("copy") + "é"
     page.get_by_text("Export a renamed .baby file", exact=True).click()
     file = page.get_by_label("Local baby file")
-    file.set_input_files({"name": "Sample.baby", "mimeType": "application/octet-stream", "buffer": original})
+    file.set_input_files({"name": filename, "mimeType": "application/octet-stream", "buffer": original})
     name = page.get_by_label("Baby name")
     export = page.get_by_role("button", name="Download renamed copy")
     status = page.locator("#baby-save-copy output")
-    expect(name).to_have_value("Baby")
-    name.fill("Renée")
+    expect(name).to_have_value(initial)
+    name.fill(replacement)
     with page.expect_download() as pending:
         export.click()
     download = pending.value
-    assert download.suggested_filename == "renamed-Sample.baby"
+    assert download.suggested_filename == "renamed-" + filename
     renamed = download.path().read_bytes()
-    assert saved_baby_identity(renamed) == ("Renée", 3)
+    assert saved_baby_identity(renamed) == (replacement, load_type)
     assert saved_body_parts(renamed) == saved_body_parts(original)
     assert renamed[0x31e:] == original[0x31e:]
     # Leave the valid header and body intact, but truncate the second portrait.
-    file.set_input_files({"name": "Truncated.baby", "mimeType": "application/octet-stream", "buffer": renamed[:-1]})
+    file.set_input_files({"name": "truncated-" + filename, "mimeType": "application/octet-stream", "buffer": renamed[:-1]})
     expect(status).to_have_text("Invalid Babyz body checksum or portrait framing.")
     expect(name).to_have_value("")
     expect(name).to_be_disabled()
     expect(export).to_be_disabled()
     file.set_input_files({"name": download.suggested_filename, "mimeType": "application/octet-stream", "buffer": renamed})
-    expect(name).to_have_value("Renée")
+    expect(name).to_have_value(replacement)
     expect(export).to_be_enabled()
     expect(status).to_be_empty()
 

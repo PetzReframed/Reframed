@@ -4,7 +4,7 @@
 // - babyz:baby:<id>, a baby as last saved, {"version":1,"room":"Nursery","save":"<the .baby file in base64>"}. Its
 //   id is the SHA-256 of the save its page was prepared with, so each page finds its own baby. The save is kept whole,
 //   every byte the page does not change as it was.
-// - babyz:adoption:<id> holds a code adoption's care with the room settings in a backup.
+// - babyz:adoption:<id> holds the house baby's or a code adoption's care with the room settings in a backup.
 // - Every other babyz: name is a room's state, written by the module that draws it: the windows (window-state.mjs),
 //   the diaper genie (diaper-genie.mjs),
 //   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs), the Kitchen's foods

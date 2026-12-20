@@ -1048,6 +1048,35 @@ function trayPointer(node, type, [clientX, clientY], timeStamp = 0) {
                       bubbles: true});
 }
 
+test("the baby frees a tray place, returns a bottle or spoon to another place and can throw it", () => {
+  for (const id of ["spoon", "milk-bottle"]) {
+    const records = new Map();
+    const k = cabinets(records, [{id, ...id === "milk-bottle" && {slots: []}, room: [{tray: 0}, {tray: 1}]}]);
+    const [first, toy] = k.scene.querySelectorAll(id === "spoon" ? "[data-mouth-ball]" : "[data-nipple-ball]");
+    const saved = () => JSON.parse(records.get("babyz:Kitchen:foods")).find(row => row.id === id).room;
+    const act = (action, extra) => k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-" + action,
+      {detail: {toy: toy.id, ...extra}}));
+    assert.notEqual(first.closest("svg"), toy.closest("svg"));
+    k.doc.dispatchEvent(new Event("babyz-chair-tray"));
+    act("hold");
+    assert.equal(toy.dataset.chairSlot, undefined);
+    assert.equal(toy.style.translate, "");
+    assert.equal(first.dataset.chairSlot, "0");
+    assert.equal(saved()[1].tray, undefined);
+    toy.setAttribute("transform", "translate(235 60)");
+    act("drop", {tray: true});
+    assert.equal(toy.dataset.chairSlot, "2");
+    assert.equal(toy.getAttribute("transform"), "translate(235 130)");
+    assert.deepEqual(saved(), [{tray: 0}, {tray: 2}]);
+    act("hold");
+    act("drop", {dx: 40, dy: -20});
+    k.tick();
+    assert.ok(placeOf(toy)[0] > 235);
+    k.settle();
+    assert.deepEqual(saved(), [{tray: 0}, {at: placeOf(toy)}]);
+  }
+});
+
 test("a turned Milk Bottle draws at the projected grip, hides the nipple at the mouth and rests on release", () => {
   const model = spoonModel();
   model.frame = [[-4, 0, 0], [-8, 0, 0], [0, 0, 0], [12, 0, 16]].map(point => [...point, 0, 0, 0]);

@@ -53,16 +53,18 @@ class HostedNurseryTests(unittest.TestCase):
                 self.assertEqual(response.read(), b"")
 
     def test_exported_browser_copy_reopens_with_native_reader(self):
+        from tests.babyz.baby_fixture import baby_name
         from tests.babyz.check_browser_authored_nursery import authored_save
         from tools.babyz.nursery_browser import saved_baby_identity, saved_body_parts
         original = authored_save()
+        target = baby_name("copy") + "é"
         root = Path(__file__).resolve().parents[2]
         rename = """import {readFileSync} from 'node:fs';
           import {renameBabySave} from './web/babyz/save-copy.mjs';
-          process.stdout.write(renameBabySave(readFileSync(0), 'Renée'));"""
-        copy = subprocess.run(['node', '--input-type=module', '-e', rename], cwd=root,
+          process.stdout.write(renameBabySave(readFileSync(0), process.argv[1]));"""
+        copy = subprocess.run(['node', '--input-type=module', '-e', rename, target], cwd=root,
                               input=original, stdout=subprocess.PIPE, timeout=10, check=True).stdout
-        self.assertEqual(saved_baby_identity(copy), ('Renée', 3))
+        self.assertEqual(saved_baby_identity(copy), (target, saved_baby_identity(original)[1]))
         body, portrait = saved_body_parts(copy)
         self.assertEqual(body, b'pfmagic1\0authored history\0')
         self.assertEqual(len(portrait), 44)

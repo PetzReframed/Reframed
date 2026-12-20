@@ -13,8 +13,9 @@ from server.petz.assets import AssetError
 from tests.babyz.test_care_fields import authored_save
 from tests.babyz.test_nursery_props import bitmap
 from tools.babyz import save_layout
-from tools.babyz.care_fields import read_care_fields
-from tools.babyz.nursery_browser import saved_body_and_portraits, storage_panel
+from tools.babyz.care_fields import fed_copy, read_care_fields
+from tools.babyz.clothing import saved_clothes
+from tools.babyz.nursery_browser import matching_saved_appearance, saved_baby_identity, saved_body_and_portraits, storage_panel
 
 
 def word(value):
@@ -43,19 +44,19 @@ STAGES = struct.pack("<4i", 0, 1, 6, 4)
 TAIL = bytes(range(13)) + rows(0, 24) + rows(2, 24) + rows(1, 24)
 
 
-def body(*, dependent=b"", ancestry=b""):
+def body(*, dependent=b"", ancestry=b"", appearance=APPEARANCE, remembered=bytes(256)):
     # The prefix is the care fixture through its last brain. Everything after it belongs to this layout fixture.
     prefix = authored_save()[0x435:0xe0c]
     colors = word(202) + bytes(range(6)) + rows(645, 1) + rows(15, 4) + rows(645, 4) + word(0)
     words = counted(word(4) + word(3) + counted(word(7), word(2)))
     care = (bytes(9) + rows(1, 4) + rows(2, 4) + bytes(33) + rows(0, 4) * 3 + counted(word(112))
-            + rows(2, 24) + rows(0, 24) + bytes(256))
+            + rows(2, 24) + rows(0, 24) + remembered)
     history = counted(word(73) + word(42) + rows(1, 4) + rows(3, 4)) + rows(2, 40)
     extra = GENOME + APPEARANCE + ancestry + bytes(5) if ancestry else b""
     keys = counted(rows(1, 4) + bytes(18)) + counted(rows(2, 4) + bytes(2))
     associations = keys + rows(2, 4) + rows(1, 4) + rows(2, 33)
     comments = text(NOTE) + text(b"") + word(9) + counted(text(b"first") + word(14), text(b"last") + word(4))
-    return (prefix + colors + MARKER + APPEARANCE + words + STAGES + care
+    return (prefix + colors + MARKER + appearance + words + STAGES + care
             + MARKER + bytes((1, 0, 0, bool(ancestry))) + history + GENOME + extra
             + MARKER + rows(43, 23) + rows(10, 23) + associations
             + b"pfmagic3\0" + word(14) + comments + bytes([bool(dependent)]) + dependent + TAIL)
@@ -82,6 +83,51 @@ class SaveLayoutTests(unittest.TestCase):
         self.assertEqual(save[layout["genome"]], GENOME)
         self.assertIn(NOTE, save[layout["textAndComments"]])
         self.assertEqual(save[layout["tail"]], TAIL)
+
+    def test_feeding_changes_only_the_first_babys_fullness_and_both_checksums(self):
+        for dependent, portraits in ((b"", 1), (body(), 2)):
+            with self.subTest(portraits=portraits):
+                data = body(dependent=dependent)
+                save = framed(data, portraits)
+                brains = read_care_fields(save).brains
+                self.assertTrue(all(0 <= value <= 100 for value in brains))
+                self.assertEqual(fed_copy(save), save)
+                fullness = 100 - brains[1]
+                copy = fed_copy(save, fullness=fullness)
+                self.assertEqual(read_care_fields(copy).brains, (brains[0], fullness, *brains[2:]))
+                # Reframe the expected body independently, preserving the dependent and both portraits.
+                at = save_layout.save_layout(save)["brains"].start - 0x435 + 4
+                self.assertEqual(copy, framed(data[:at] + word(fullness) + data[at + 4:], portraits))
+
+    def test_saved_wardrobe_follows_the_second_cache_and_keeps_the_remembered_names(self):
+        cache = b"[Texture List]\n\0\xaa\xcc\xbb\x03"
+        for diaper, diaper_art, socks in (("White Diaper", "Clot_DiaperWhite", ""),
+                                          ("Blue Diaper", "Clot_DiaperBlue", "Dark Blue Socks")):
+            with self.subTest(diaper=diaper):
+                worn = {1: (diaper, diaper_art)}
+                if socks:
+                    worn[7] = (socks, "Clot_SocksBlue2")
+                records = bytearray(21 * 196)
+                for kind, (name, art) in worn.items():
+                    module = fr"\Resource\Clothes\{name}.clo".encode("cp1252")
+                    description = fr"\Art\Sprites\Toyz\{art}\{art}.clz".encode("cp1252")
+                    struct.pack_into("<I64s128s", records, kind * 196, kind, module, description)
+                remembered = struct.pack("<128s128s", diaper.encode("cp1252"), socks.encode("cp1252"))
+                appearance = cache * 2 + word(6) + records + counted()
+                save = framed(body(appearance=appearance, remembered=remembered))
+                data, _ = saved_body_and_portraits(save)
+                self.assertEqual(saved_clothes(data, matching_saved_appearance(data)),
+                                 [name for name, _ in worn.values()])
+                layout = save_layout.save_layout(save)
+                start = layout["appearanceAndClothing"].stop - 4 - len(records)
+                names = layout["careAndPreferences"].stop - 256
+                panel = storage_panel("Nursery", save)
+                self.assertIn(f'data-wardrobe-at="{start},{names}"', panel)
+                self.assertIn(f'data-last-diaper="{diaper}"', panel)
+                if socks:
+                    self.assertIn(f'data-last-socks="{socks}"', panel)
+                else:
+                    self.assertNotIn("data-last-socks", panel)
 
     def test_only_a_fully_framed_save_gives_the_page_the_first_babys_spot_lists(self):
         data = body(dependent=body())
@@ -190,7 +236,7 @@ class SaveLayoutTests(unittest.TestCase):
         save = framed(body())
         output = io.StringIO()
         with TemporaryDirectory() as directory:
-            source = Path(directory) / "source.baby"
+            source = Path(directory) / f"{saved_baby_identity(save)[0]}.baby"
             source.write_bytes(save)
             with patch("sys.argv", ["save_layout", str(source)]), redirect_stdout(output):
                 save_layout.main()

@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError
+from tests.babyz.baby_fixture import baby_name
 from tools.babyz import care_fields
 from tools.babyz.care_fields import fed_copy, read_care_fields
 from tools.babyz.nursery_browser import saved_baby_identity, saved_body_and_portraits
@@ -22,7 +23,8 @@ BRAINS = 0x435 + 9 + 74 + 0x960
 def authored_save(brains=(99, 47, 50, 3, 4, 5, 6, 7, 12), last_meal=0, saved=1_000_000_000, portraits=1):
     """A save whose header, body checksum and portrait framing follow PetzInfo::SaveAPet."""
     header = bytearray([0xa7] * 0x435)
-    header[2:12] = b"fed baby\0\0"
+    name = baby_name("fed").encode("cp1252") + b"\0"
+    header[2:2 + len(name)] = name
     scalars = bytearray(range(1, 75))
     struct.pack_into("<i", scalars, 50, last_meal)
     struct.pack_into("<i", scalars, 66, saved)
@@ -94,8 +96,10 @@ class CareFieldTests(unittest.TestCase):
 
     def test_command_line_prints_the_fields_and_writes_only_a_new_copy(self):
         with TemporaryDirectory() as folder:
-            source, copy = Path(folder) / "source.baby", Path(folder) / "copy.baby"
-            source.write_bytes(authored_save())
+            save = authored_save()
+            source = Path(folder) / f"{saved_baby_identity(save)[0]}.baby"
+            copy = source.with_name("copy-" + source.name)
+            source.write_bytes(save)
             output = io.StringIO()
             with patch("sys.argv", ["care_fields", str(source)]), redirect_stdout(output):
                 care_fields.main()
