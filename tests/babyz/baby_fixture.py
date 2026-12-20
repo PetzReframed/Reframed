@@ -104,7 +104,7 @@ def wardrobe_records(worn):
     return records
 
 
-def house_save(now, *, cache=None, worn=None):
+def house_save(now, *, cache=None, worn=None, energy=99):
     """A dependent, two portraits and either distinct caches or a pair with generated materials."""
     appearance = APPEARANCE
     if cache is not None:
@@ -113,4 +113,5 @@ def house_save(now, *, cache=None, worn=None):
     struct.pack_into("<ii", data, 0x43f - 0x435, 6, 2)
     struct.pack_into("<i", data, 0x470 - 0x435, now - 3600)
     struct.pack_into("<i", data, 0x480 - 0x435, now)
+    struct.pack_into("<i", data, 0xde8 - 0x435, energy)
     return framed(data, 2, code="9-jdbc-daem-dgd")

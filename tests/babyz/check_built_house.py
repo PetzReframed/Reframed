@@ -306,6 +306,65 @@ def check_progress(page):
     book.get_by_role("button", name="Close").press("Enter")
 
 
+def check_crib(page):
+    """Set a tired baby in the Nursery crib and leave it there during a trip."""
+    visit(page, "Nursery")
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=1))
+    pose = page.locator("#room-entry-pose")
+    pose.evaluate('p => p.closest(".scene").scrollIntoView({block: "center"})')
+    page.mouse.move(*pickup_point(page, pose))
+    page.mouse.down()
+    expect(pose).to_have_attribute("data-held", "true")
+    # The crib tests ball 70 rather than the cursor. Aim the held frame at the middle of a ledge.
+    x, y, seat = pose.evaluate("""pose => {
+      const frame = document.getElementById(pose.getAttribute("href").slice(1)).dataset;
+      const [hx, hy] = frame.holdCenter.split(",").map(Number);
+      const [bx, by] = frame.landingBall.split(",").map(Number);
+      const [left, top, right, bottom, x, y] =
+        pose.closest(".scene").dataset.cribLedges.split(";")[0].split(",").map(Number);
+      const point = new DOMPoint((left + right) / 2 + hx - bx, (top + bottom) / 2 + hy - by)
+        .matrixTransform(pose.ownerSVGElement.getScreenCTM());
+      window.crib = {sounds: [], gains: [], energy: Number(document.getElementById("baby-energy").dataset.energy)};
+      document.addEventListener("babyz-crib-sound", e => crib.sounds.push(e.detail));
+      document.addEventListener("babyz-care-fields", e => {
+        if (!Number.isInteger(e.detail.energy)) return;
+        crib.gains.push(e.detail.energy - crib.energy);
+        crib.energy = e.detail.energy;
+      });
+      return [point.x, point.y, [x, y]];
+    }""")
+    page.mouse.move(x, y)
+    page.mouse.up()
+    expect(pose).to_have_attribute("href", "#landing-0")
+    assert pose.evaluate('p => p.ownerSVGElement.nextElementSibling.matches("img[data-crib-front]")')
+    page.clock.run_for(26 * 30)
+    assert pose.evaluate("""pose => {
+      const frame = document.getElementById(pose.getAttribute("href").slice(1)).dataset;
+      const [bx, by] = frame.landingBall.split(",").map(Number);
+      const origin = pose.transform.baseVal.consolidate().matrix;
+      return [origin.e + bx, origin.f + by];
+    }""") == seat
+    sounds = page.evaluate("window.crib.sounds")
+    assert len(sounds) == 1 and sounds[0] in range(7), sounds
+    seen = set()
+    for _ in range(70):
+        page.clock.run_for(300)
+        frame = pose.get_attribute("href")
+        seen.add(frame)
+        if frame.startswith("#crib-sleep-") and page.evaluate("window.crib.gains.includes(2)"):
+            break
+    else:
+        raise AssertionError(f"No crib nap after {len(seen)} frames, last {frame}, care {page.evaluate('crib')}")
+    assert any(frame.startswith("#crib-sit-") for frame in seen), seen
+    energy = page.evaluate("window.crib.energy")
+    expect(page.locator("#baby-energy")).to_have_text(f"Energy: {energy}")
+    page.clock.resume()
+    visit(page, "Kitchen")
+    expect(pose).to_have_attribute("display", "none")
+    return int(page.locator("#baby-energy").get_attribute("data-energy"))
+
+
 def check_import(page):
     # Each run constructs a complete save. The file and assertions take the name from its header.
     live = page.locator("#baby-live")
@@ -322,7 +381,7 @@ def check_import(page):
     cache = ("[Texture List]\n[Ballz Info]\n" + "\n".join(rows) + "\n[256 Eyelid Color]\n41\n").encode("ascii")
     socks = "Dark Blue Socks"
     art = page.locator("#babyz-wardrobe").evaluate("(data, name) => JSON.parse(data.textContent)[name].art", socks)
-    source = house_save(page.evaluate("Math.floor(Date.now() / 1000)"), cache=cache, worn={7: (socks, art)})
+    source = house_save(page.evaluate("Math.floor(Date.now() / 1000)"), cache=cache, worn={7: (socks, art)}, energy=20)
     name = source[2:0x102].split(b"\0", 1)[0].decode("cp1252")
     roster = page.locator("#babyz-stock-list")
     before = roster.input_value()
@@ -362,8 +421,7 @@ def check_import(page):
     restore(page, saved)
     expect(roster).to_have_value(imported)
     assert live.evaluate("data => JSON.parse(data.dataset.clothes).worn") == [socks]
-    visit(page, "Nursery")
-    visit(page, "Kitchen")
+    energy = check_crib(page)
     expect(eyes).to_have_attribute("data-skin", skin)
     expect(eyes).to_have_attribute("data-upper", upper)
     expect(page.locator("#baby-care")).to_have_attribute("data-last-meal-time", stamp)
@@ -372,6 +430,7 @@ def check_import(page):
     assert pending.value.suggested_filename == "Babyz-" + name + ".baby"
     result = pending.value.path().read_bytes()
     assert struct.unpack_from("<i", result, 0x470)[0] == int(stamp)
+    assert struct.unpack_from("<i", result, 0xde8)[0] == energy
     assert result[:0x31c] == source[:0x31c] and result[0x320:0x435] == source[0x320:0x435]
     portraits = source.rindex(b"pfmagic2\0")
     assert result[portraits:] == source[portraits:]

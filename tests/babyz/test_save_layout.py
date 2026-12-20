@@ -34,7 +34,8 @@ class SaveLayoutTests(unittest.TestCase):
 
     def test_the_house_import_can_carry_its_own_paired_appearance(self):
         cache = b"[Texture List]\n[256 Eyelid Color]\n41\n"
-        source = house_save(1_000_000_000, cache=cache, worn={7: ("Dark Blue Socks", "Clot_SocksBlue2")})
+        source = house_save(1_000_000_000, cache=cache, worn={7: ("Dark Blue Socks", "Clot_SocksBlue2")}, energy=20)
+        self.assertEqual(read_care_fields(source).brains[0], 20)
         self.assertEqual(saved_clothes(saved_body_and_portraits(source)[0], cache),
                          ["Dark Blue Socks", "White Diaper"])
         layout = save_layout.save_layout(source)
