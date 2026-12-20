@@ -12,8 +12,9 @@ from server.petz.textures import indexed_bitmap
 from tools.babyz.adoption import (ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_catalog,
                                   adoption_outfit)
 from tools.babyz.adoption_variants import adoption_variants
-from tools.babyz.baby_model import baby_form
+from tools.babyz.baby_model import baby_form, house_appearances, layer_frames, live_frames
 from tools.babyz.clothing import adoption_clothes, read_garments
+from tools.babyz.entry_animation import frame_poses
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -131,20 +132,60 @@ class RebuiltAdoptionTests(unittest.TestCase):
         self.assertEqual(set(garments), set(outfit))
         self.assertEqual(adoption_clothes(outfit, garments), ["Pink Bow Hat", "Pink Jumper"])
 
-    def test_the_live_model_reads_all_sixteen_resolved_appearances_without_a_body_cache(self):
+    def test_the_house_forms_share_three_seeded_projections_without_a_body_cache(self):
         game = Path(GAME_DIR)
         colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
         module = PeFile(game / "Resource/BabyzRez.dll")
+        frames = [0, 626, 4906]
+        poses = frame_poses(module, frames)
+        pairs = [(626, 629), (4906, 4664)]
+        candidate = {"frames": frames, "poses": poses,
+                     "layerPoses": {"face": [(first, (last,)) for first, last in pairs]}}
+        stock = live_frames(module, colors, dict(zip(frames, poses)))
+        house = house_appearances(module, colors, candidate, stock)
         for name in APPEARANCES:
             with self.subTest(appearance=name):
-                sections = adoption_appearance(module, AdoptionCode(name, 1, (), 50, False))
-                form, _ = baby_form(module, colors, [], sections)
+                form = house["forms"][name]["form"]
                 self.assertEqual(form["baseBallCount"], 120)
                 self.assertEqual(len(form["eyes"]), 2)
                 self.assertEqual(len(form["thinFat"]), 25)
                 self.assertIn([4, -8, 24], form["thinFat"])
                 self.assertEqual(len(form["spots"]), 17)
                 self.assertFalse(form["spots"][0]["project"])
+
+        self.assertEqual(house["projection"]["ball"], 63)
+        self.assertEqual(len(house["projection"]["choices"]), 3)
+        # Only send one appearance to the browser selector. The projections are shared by all sixteen.
+        house["forms"] = {"AB": house["forms"]["AB"]}
+        del house["forms"]["AB"]["form"]["textures"]
+        source = {"frames": stock["frames"], "balls": stock["balls"], "palette": colors, "appearances": house}
+        expected = {}
+        for seed in (1, 2, 3):
+            sections = adoption_appearance(module, AdoptionCode("AB", seed, (), 50, False))
+            _, resolved = baby_form(module, colors, poses, sections)
+            expected[seed] = {"points": {number: [record[:3] for record in frame["frame"]]
+                                         for number, frame in zip(frames, resolved)},
+                              "layers": layer_frames(module, pairs, sections)}
+
+        script = """
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {houseAppearance} from "./web/babyz/live-models.mjs";
+const {source, expected} = JSON.parse(readFileSync(0));
+for (const seed of [1, 2, 3, 1]) {
+  const view = houseAppearance(source, "AB", undefined, seed);
+  for (const [number, {frame, positions}] of Object.entries(view.frames)) {
+    const points = frame.map((record, ball) => positions?.[ball] ?? record.slice(0, 3));
+    assert.deepEqual(points, expected[seed].points[number], "frame " + number + " seed " + seed);
+  }
+  const layers = Object.fromEntries(Object.entries(view.layers).filter(([, text]) => text !== null));
+  assert.deepEqual(layers, expected[seed].layers, "layers seed " + seed);
+}
+"""
+        node = os.environ.get("NODE") or shutil.which("node")
+        self.assertTrue(node, "The rebuilt appearance comparison needs Node.js.")
+        subprocess.run([node, "--input-type=module", "-e", script], input=json.dumps({"source": source, "expected": expected}),
+                       text=True, cwd=Path(__file__).resolve().parents[2], check=True, timeout=15)
 
     def test_the_house_material_draws_match_the_seeded_appearance_reader(self):
         module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")

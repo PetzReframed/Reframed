@@ -1,13 +1,39 @@
-"""Compile the stock adoption files' independent base-ball choices for the house."""
+"""Compile the stock adoption files' base-ball and projection choices for the house."""
 
 import re
 
-from server.petz.assets import AssetError, _lnz_color_index, lnz_sections, numbers
+from server.petz.assets import AssetError, _lnz_color_index, lnz_sections, numbers, project_ball_specs
 
 
 # Linez applies these overrides to [Ballz Info] after choosing the variations (adoption_appearance).
 _FIELDS = {"color info override": ("fill", 0), "outline color override": ("outlineColor", 1),
            "ball size override": ("size", 5), "256 eyelid color": ("upper", None)}
+
+
+def _marked_sections(data: bytes) -> dict:
+    # Preserve variation markers as ordinary rows while reading headers, comments and blanks as usual.
+    return lnz_sections(re.sub(rb"(?m)^[ \t]*#", b"@#", data))
+
+
+def adoption_projections(data: bytes, count: int) -> tuple[int, list[list[str]]] | None:
+    """The stock master's single draw changes the final projection of one base ball.
+
+    Keep any fixed projections in front of each branch. More general rules, including a second
+    draw or a projection that could move other balls afterwards, keep the seed-one animation.
+    """
+    try:
+        sections = _marked_sections(data)
+        rows = sections.get("project ball", [])
+        if (rows[-7::2] != ["@#3", "@#2", "@#1", "@##"]
+                or sum(row.startswith("@#") for group in sections.values() for row in group) != 4):
+            return None
+        choices = [rows[-2], rows[-4], rows[-6]]
+        rules = project_ball_specs({"project ball": choices}, count)
+    except AssetError:
+        return None
+    if len({rule["target"] for rule in rules}) != 1:
+        return None
+    return rules[0]["target"], [rows[:-7] + [choice] for choice in choices]
 
 
 def adoption_variants(data: bytes, count: int, palette_size: int) -> list:
@@ -16,10 +42,9 @@ def adoption_variants(data: bytes, count: int, palette_size: int) -> list:
     Draws are zero-based indices or the first marker's letter. The house already has the seed-one form.
     A layout outside the stock files' independent choices keeps that form without any patches.
     """
-    # Keep the branch markers as ordinary rows so the LNZ reader still handles headers, comments
-    # and blank lines. All groups count, even those choosing only a texture or a single branch.
+    # All groups count, even those choosing only a texture or a single branch.
     try:
-        sections = lnz_sections(re.sub(rb"(?m)^[ \t]*#", b"@#", data))
+        sections = _marked_sections(data)
     except AssetError:
         return []
     base = list(map(numbers, sections.get("ballz info", [])))

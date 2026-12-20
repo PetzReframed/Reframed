@@ -62,6 +62,21 @@ test("code variations share numbered and letter draws without changing the sourc
   assert.deepEqual(source, before);
 });
 
+test("a changed head projection updates face layers without moving the original baby", () => {
+  const source = house();
+  source.appearances.projection = {ball: 1, choices: [
+    {positions: {1: [12, -2, 10]}, layers: {"2:3": null}}, null, {positions: {}, layers: {}},
+  ]};
+  const reference = houseAppearance(source, "AB", undefined, 1);
+  const selected = houseAppearance(source, "AB", undefined, 3);
+  const expected = house();
+  expected.appearances.positions[1][1] = [12, -2, 10];
+  const actual = drawBabyFrame(selected, 1, null, 0, null, "2:3");
+  assert.deepEqual(actual.data, drawBabyFrame(houseAppearance(expected, "AB"), 1, null, 0).data);
+  assert.deepEqual(reference, houseAppearance(house(), "AB"));
+  assert.deepEqual(houseAppearance(source, "AB", undefined, 1), reference);
+});
+
 test("a generated save supplies body colors, iris outlines and size differences before frame and clothing changes", () => {
   const source = house(), choice = source.appearances.forms.AB;
   choice.sizeDifferences = [2, -2];

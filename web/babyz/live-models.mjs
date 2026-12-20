@@ -246,6 +246,10 @@ export function houseAppearance(source, name, saved, seed) {
   if (!Object.hasOwn(appearances.forms, name)) return stock;
   const choice = appearances.forms[name];
   const {headBall, sizeDifferences} = choice;
+  const draw = seed && variationDraw(seed);
+  // The master and the selected style both start from draw zero.
+  const projection = appearances.projection;
+  const patch = draw && projection && projection.choices[draw(0) % projection.choices.length];
   let {form, lids, garmentSizes} = choice;
   const materials = saved?.balls?.length === form.baseBallCount && saved.balls;
   if (sizeDifferences && (materials || (seed && choice.variants?.length))) {
@@ -266,7 +270,6 @@ export function houseAppearance(source, name, saved, seed) {
         resize(index, difference);
       }
     } else {
-      const draw = variationDraw(seed);
       for (const [index, field, targets, values] of choice.variants) {
         const value = values[draw(index) % values.length];
         if (field === "upper") lids = {...lids, upper: stock.palette[value]};
@@ -283,7 +286,9 @@ export function houseAppearance(source, name, saved, seed) {
   const frames = {};
   for (const [number, entry] of Object.entries(stock.frames)) {
     const frame = frames[number] = {frame: entry.frame};
-    if (appearances.positions[number]) frame.positions = appearances.positions[number];
+    const point = patch?.positions[number];
+    if (point) frame.positions = {...appearances.positions[number], [projection.ball]: point};
+    else if (appearances.positions[number]) frame.positions = appearances.positions[number];
     // Added balls have the selected form's own sizes, including when CU had more of them.
     if (entry.diameters) frame.diameters = entry.diameters.slice(0, form.baseBallCount).map((size, ball) =>
       size - stock.balls[ball].diameter + form.balls[ball].diameter);
@@ -292,7 +297,8 @@ export function houseAppearance(source, name, saved, seed) {
   for (const [item, garment] of Object.entries(clothing?.garments ?? {})) {
     if (garment.added) clothing.garments[item] = {...garment, size: garmentSizes[garment.parent]};
   }
-  return {...stock, ...form, frames, clothing, lids, layers: {...appearances.layers}, landingBall: appearances.landingBall};
+  const layers = {...appearances.layers, ...patch?.layers};
+  return {...stock, ...form, frames, clothing, lids, layers, landingBall: appearances.landingBall};
 }
 
 // One frame of the baby's form as a model to draw, turned by `yaw`, the rotation fudger's value in 256ths of a turn,

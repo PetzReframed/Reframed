@@ -32,7 +32,7 @@ from server.petz.assets import (AssetError, PeFile, _key_ball_references, defaul
                                 eye_specs, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
 from tools.babyz.adoption import APPEARANCES, AdoptionCode, adoption_appearance
-from tools.babyz.adoption_variants import adoption_variants
+from tools.babyz.adoption_variants import adoption_projections, adoption_variants
 from tools.babyz.baby_appearance import (baby_attachments, baby_eyelashes, baby_head, baby_paints, baby_sections,
                                          baby_spots, baby_textures, shown_texture)
 from tools.babyz.base_pose import animation_layout
@@ -339,12 +339,45 @@ def layer_form(module: PeFile, groups: dict, face: dict | None, sections: dict |
     return form
 
 
+def _house_projection(module: PeFile, candidate: dict, sections: dict, stock: dict, house: dict) -> dict | None:
+    """Changes from the seed-one positions and layer moves for each draw of BABYMASTER."""
+    count = len(sections["ballz info"])
+    projection = adoption_projections(module.get("LNZ", "BABYMASTER"), count)
+    if not projection:
+        return None
+    ball, rows = projection
+    moves = move_specs(sections, count)
+    poses = candidate_poses(candidate)
+    layers = house["layers"]
+    choices = []
+    for selected in rows:
+        if selected == sections["project ball"]:
+            choices.append(None)
+            continue
+        variant = {**sections, "project ball": selected}
+        rules = project_ball_specs(variant, count + len(sections["add ball"]))
+        positions = {}
+        for number, pose in poses.items():
+            key = str(number)
+            original = house["positions"].get(key, {}).get(ball, stock["frames"][key]["frame"][ball][:3])
+            point = list(moved_pose_balls(pose["balls"], moves, rules)[ball]["position"])
+            if point != original:
+                positions[key] = point
+        # Project both endpoints before subtracting. Integer rounding can remove a layer move
+        # entirely, in which case a null entry clears the move from the seed-one layer.
+        converted = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"), variant)
+        changed = converted.get("layers", {})
+        patches = {key: changed.get(key) for key in sorted(layers.keys() | changed.keys())
+                   if changed.get(key) != layers.get(key)}
+        choices.append({"positions": positions, "layers": patches})
+    return {"ball": ball, "choices": choices}
+
+
 def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock: dict) -> dict:
     """The original adoption forms for the stock house, sharing CU's animation and garment data.
 
-    The common seed fixes the starting materials and gives every form the same BABYMASTER
-    projection, which moves the head in the base frames and in the layers relative to unseeded CU.
-    Only changed positions and one set of layer moves need to accompany the forms.
+    The seed-one forms share projected positions and layer moves relative to unseeded CU.
+    Other seeds can change one projected ball, with sparse patches shared by every appearance.
     """
     poses = candidate_poses(candidate)
     first = next(iter(poses.values()))
@@ -353,6 +386,7 @@ def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock:
     sizes = animation_layout(module.get("BHD", "BABY"))[0]
     forms, positions = {}, {}
     geometry = None
+    shared_projection = True
     for name in APPEARANCES:
         sections = adoption_appearance(module, AdoptionCode(name, 1, (), 50, False))
         # Frame-specific size changes apply equally to all appearances. Keep the first frame's sizes
@@ -367,7 +401,10 @@ def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock:
                        "sizeDifferences": [int(row[5]) for row in materials],
                        "garmentSizes": {parent: sizes[parent] + int(materials[parent][5]) for parent in parents}}
         count = form["baseBallCount"]
-        variants = adoption_variants(module.get("LNZ", name), count, len(colors))
+        data = module.get("LNZ", name)
+        if b"[project ball]" in data.lower():
+            shared_projection = False
+        variants = adoption_variants(data, count, len(colors))
         if variants:
             forms[name]["variants"] = variants
         rules = move_specs(sections, count), project_ball_specs(sections, len(form["balls"]))
@@ -385,6 +422,12 @@ def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock:
                 positions[str(number)] = changed
         layered = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"), sections)
     result = {"forms": forms, "positions": positions, "layers": layered.get("layers", {})}
+    if shared_projection:
+        # An unsupported alternate layer must not invalidate the prepared house.
+        with suppress(AssetError):
+            projection = _house_projection(module, candidate, sections, stock, result)
+            if projection:
+                result["projection"] = projection
     # CU leaves this ball unused. Adoption forms attach it to the seat for the drum and book landings.
     if all(str(TOY_LANDING_BALL) in item["form"]["attached"] for item in forms.values()):
         result["landingBall"] = TOY_LANDING_BALL
