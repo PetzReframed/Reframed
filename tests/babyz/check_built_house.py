@@ -1,6 +1,7 @@
 """Check care, Baby Books, imported saves, backups and record playback in the rebuilt house."""
 
 import argparse
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import struct
@@ -549,6 +550,43 @@ def check_nursery_bottle(page):
     expect(care).to_have_attribute("data-last-meal-time", stamp)
 
 
+def check_framed_photo(page):
+    """Hang a camera copy on the free part of the Nursery wall, then reload it from the gallery."""
+    expect(page.locator("#room-entry-pose")).to_be_visible()
+    page.locator("#house-camera-button").press("Enter")
+    page.locator("#babyz-camera").get_by_role("button", name="Put in new picture frame").click()
+    frame = page.locator("#nursery-camera-frame-closet-1")
+    inset = frame.locator("image[data-framed-photo]")
+    expect(inset).to_have_attribute("href", re.compile("^blob:"), timeout=15000)
+    expect(frame.locator('[data-toy-frame="RestingA"]')).to_be_visible()
+    frame.scroll_into_view_if_needed()
+    # The frame starts near the baby. Use an exposed part of its border to lift it.
+    start, wall = frame.evaluate("""toy => {
+      const rect = toy.getBoundingClientRect();
+      const goal = new DOMPoint(840, 32).matrixTransform(toy.ownerSVGElement.getScreenCTM());
+      for (let y = rect.top + 3; y < rect.bottom; y += 6) {
+        for (let x = rect.left + 3; x < rect.right; x += 6) {
+          if (toy.contains(document.elementFromPoint(x, y))) return [[x,y], [goal.x,goal.y]];
+        }
+      }
+      throw new Error("The framed photograph is covered.");
+    }""")
+    page.mouse.move(*start)
+    page.mouse.down()
+    expect(frame).to_have_attribute("aria-pressed", "true")
+    page.mouse.move(*wall)
+    page.wait_for_timeout(150)  # Hold for two 14 Hz motion updates so the release is gentle.
+    page.mouse.up()
+    hanging = frame.locator('[data-toy-frame="HangingA"]')
+    expect(hanging).to_be_visible()
+    place = frame.get_attribute("transform")
+    page.reload(timeout=60000)
+    expect(hanging).to_be_visible()
+    expect(frame).to_have_attribute("transform", place)
+    expect(inset).to_have_attribute("href", re.compile("^blob:"), timeout=15000)
+    expect(inset).to_be_visible()
+
+
 def check_records(page):
     visit(page, "Family Room")
     cabinet = page.locator("#family-room-records")
@@ -735,6 +773,7 @@ def check(url):
                 check_import(page)
                 check_code_adoption(page)
                 check_nursery_bottle(page)
+                check_framed_photo(page)
             except (PlaywrightTimeoutError, AssertionError) as error:
                 status = page.evaluate('document.getElementById("babyz-storage-status")?.textContent')
                 raise RuntimeError(f"House check failed. Storage reported {status!r}. Load errors {errors[:5]}") from error

@@ -870,6 +870,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const pictureFrame = kind.endsWith("-picture-frame");
   const wallFrame = pictureFrame && toy.dataset.wallFrame !== undefined;
   let photo = null, inset = wallFrame ? toy.querySelector("[data-picture-inset]") : null;
+  // The Nursery's fitted frame starts on the wall. Camera and closet copies start on RestingA,
+  // also when reading their older records which only kept a position and optional photograph.
+  const floorFrame = wallFrame && !inset;
   // The Cuckoo Clock is a Sprite_Cloc, with ToySprite's grab, AlpoSprite's hold anchor and physics, and its own
   // release and rest: let go on a wall it hangs there, and elsewhere it falls. Its update, which swings its pendulum,
   // draws its hands and sends the cuckoo out, runs in web/babyz/cuckoo-clock.mjs (babyz/toys.md#the-cuckoo-clock).
@@ -967,7 +970,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     : turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
     : book ? [pages[page - 1]]
     : attached ? frames("Stuck")
-    : frames(block ? "StackNeutral" : wallToy ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
+    : frames(block ? "StackNeutral" : wallToy && !floorFrame ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
       : toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
   rest.setAttribute("data-toy-rest", "");
@@ -983,7 +986,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // Sprite_Cloc's constructor makes a new clock not physical (VA 0x6977eb): it hangs, rests on HangingA and comes to
   // it through MountedA. A clock that fell is physical and shows DroppedA and RestingA (Sprite_Cloc::RunClicksDropped,
   // VA 0x697b97, RemInHostExtraCode, VA 0x69833d).
-  let physical = false;
+  let physical = floorFrame;
   function settle(falls) {
     physical = falls;
     [rest] = frames(falls ? "RestingA" : magnet ? "Stuck" : "HangingA");
@@ -1066,7 +1069,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The clock's record keeps whether it is physical, as the original's saved data does (Sprite_Cloc's destructor and
   // InitToyExtraCode, VA 0x69783f, 0x697a60), so its rectangle fits the frame it rests on.
   // Sprite_Pict also saves its Physical flag separately from the picture (VA 0x6a2c71).
-  if (wallToy && saved?.physical === true) settle(true);
+  if (wallToy && typeof saved?.physical === "boolean") settle(saved.physical);
   if (magnet) settle(typeof saved?.stuck === "boolean" ? !saved.stuck : !attached);
   // A seed's record keeps what the seed is, so its rectangle fits the frame it shows. What the original keeps of a
   // seed between visits is not established (babyz/toys.md#not-established).
@@ -1094,7 +1097,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   if (book) toy.dataset.pictureBook = String(page);
   if (doll && saved && !validRect) rest = firstDollFrame();
   if (car && !validRect) face(1);
-  if (wallToy && !validRect) settle(false);
+  if (wallToy && !validRect) settle(floorFrame);
   if (magnet && !validRect) settle(!attached);
   // Sprite_Seed's constructor draws a new seed's variety and then its first wait (VA 0x6a8718).
   if (sown && !(keptSeed && validRect)) {
@@ -1463,7 +1466,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-frame-inset", {detail: {image: inset, photo, width, height}}));
   }
   if (inset) positionInset();
-  if (pictureFrame && !wallFrame) {
+  if (pictureFrame && !inset) {
     if (validRect && typeof saved.photo?.key === "string" && typeof saved.photo.id === "string") framePhoto(saved.photo);
     toy.addEventListener("babyz-camera-drop", ({detail}) => {
       // BabyPhotos::on_add_photo_to_new_photo_frame sets the physical flag and positions the frame at

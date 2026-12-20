@@ -771,9 +771,10 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
                           tuple(group + state for group in ("Resting", "Grabbed", "Dropped")))
         settings += f' data-gravity="{GARMENT_GRAVITY}" data-garment="{garment}"'
     toy_id, name, center_point, groups = toys[toy_name]
-    if nursery_picture is not None:
-        # Sprite_Pict starts hanging. The paired B frames move the chosen picture during mounting.
-        groups = ("HangingA", *groups)
+    if toy_name in FRAME_PICTURES:
+        # Only the Nursery's own frames start hanging. The camera and closet models start on RestingA,
+        # but the hand can take any frame to a room with a wall (Sprite_Pict::RunClicksDropped).
+        groups = ("HangingA", *groups) if nursery_picture is not None else (*groups, "HangingA")
         settings += ' data-wall-frame=""'
     center = center or center_point
     module, kind = {**TREATS, **SEEDS, **BLOCKS}.get(toy_name, (toy_name, None))
@@ -921,6 +922,26 @@ def doll_sounds(resources: Path, language: str, names) -> tuple[dict, list]:
         sounds[kind] = sound_bank(module, module, language, f"SOUNDS_DOLL_T{index}", groups)
         calls += [(f"{kind}-{event}", call) for event in ("pickup", "drop", "contact")]
     return sounds, calls
+
+
+def frame_hook_audio(resources: Path, language: str, *, house: bool) -> tuple[str, str]:
+    """A frame plays one of its own three hooks on mounting (foley 5, module RVA 0x11f0).
+    A camera frame can come from any room and the chest can carry a frame to another room.
+    Listen once per color for the event that bubbles from the frame's original scene."""
+    sounds = {}
+    for name in (FRAME_PICTURES if house else ("Red Picture Frame",)):
+        path = resources / "Toyz" / f"{name}.toy"
+        if path.is_file():
+            module = PeFile(path)
+            sounds[name.lower().replace(" ", "-")] = sound_bank(
+                module, module, language, f"SOUNDS_PICT_{name[0]}1", {"hook": range(3)})
+    if not sounds:
+        return "", ""
+    data = f'<script type="application/json" id="frame-hook-audio">{json.dumps(sounds)}</script>\n'
+    return data, """
+for (const [kind, bank] of Object.entries(JSON.parse(document.getElementById("frame-hook-audio").textContent))) {
+  document.addEventListener("babyz-" + kind + "-hook", () => playFoley(bank, "hook"));
+}"""
 
 
 def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]], width: int, height: int,
@@ -2013,13 +2034,14 @@ for (const control of nurseryToys.querySelectorAll("input[type=checkbox]")) {
   });
 }
 document.addEventListener("babyz-mobile-spin", () => playFoley(propSounds, "spin"));"""
+    if wall_frame or house is not None:
+        hook_data, hook_lines = frame_hook_audio(game_dir / "Resource", language, house=house is not None)
+        data += hook_data
+        lines += hook_lines
     if dolls or wall_frame:
         sounds, calls = doll_sounds(game_dir / "Resource", language, dolls)
         if wall_frame:
-            frame_module = PeFile(frame_path)
-            sounds["frame"] = sound_bank(frame_module, frame_module, language, "SOUNDS_PICT_R1", {"hook": range(3)})
-            calls += [("red-picture-frame-hook", 'playFoley(toySounds.frame, "hook")'),
-                      ("red-picture-frame-pickup", 'playFoley(propSounds, "framePickup")'),
+            calls += [("red-picture-frame-pickup", 'playFoley(propSounds, "framePickup")'),
                       ("red-picture-frame-drop", 'playFoley(propSounds, "frameDrop")'),
                       ("red-picture-frame-contact", 'playFoley(propSounds, "frameDrop")')]
         toy_data, toy_lines = toy_audio("Nursery", sounds, calls)
