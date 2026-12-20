@@ -2850,7 +2850,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       place([x, y]);
       savePosition();
       checkBrush();
-      startToyMotion(lastFreePosition, 0, 0);
+      startToyMotion(lastFreePosition, 0, 0, true);
     });
     toy.addEventListener("babyz-chest-take", ({detail}) => {
       const {scene: target, pointer: press} = detail;
