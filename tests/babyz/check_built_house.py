@@ -562,13 +562,19 @@ def check_framed_photo(page):
     expect(inset).to_have_attribute("href", re.compile("^blob:"), timeout=15000)
     expect(frame.locator('[data-toy-frame="RestingA"]')).to_be_visible()
     frame.scroll_into_view_if_needed()
-    # The frame starts near the baby. Use an exposed part of its border to lift it.
+    # The baby can cross the frame between hit testing and the press. Hold the pose while aiming
+    # and require a clear margin around the integer pointer coordinates delivered by Chromium.
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=1))
     start, wall = frame.evaluate("""toy => {
       const rect = toy.getBoundingClientRect();
       const goal = new DOMPoint(840, 32).matrixTransform(toy.ownerSVGElement.getScreenCTM());
-      for (let y = rect.top + 3; y < rect.bottom; y += 6) {
-        for (let x = rect.left + 3; x < rect.right; x += 6) {
-          if (toy.contains(document.elementFromPoint(x, y))) return [[x,y], [goal.x,goal.y]];
+      const clear = (x,y) => toy.contains(document.elementFromPoint(x,y));
+      for (let y = Math.ceil(rect.top) + 3; y < rect.bottom; y += 4) {
+        for (let x = Math.ceil(rect.left) + 3; x < rect.right; x += 4) {
+          if (clear(x,y) && clear(x-2,y) && clear(x+2,y) && clear(x,y-2) && clear(x,y+2)) {
+            return [[x,y], [goal.x,goal.y]];
+          }
         }
       }
       throw new Error("The framed photograph is covered.");
@@ -576,6 +582,7 @@ def check_framed_photo(page):
     page.mouse.move(*start)
     page.mouse.down()
     expect(frame).to_have_attribute("aria-pressed", "true")
+    page.clock.resume()
     page.mouse.move(*wall)
     page.wait_for_timeout(150)  # Hold for two 14 Hz motion updates so the release is gentle.
     page.mouse.up()

@@ -1,8 +1,7 @@
-"""Compare the bath on the pages with a supplied Babyz installation (babyz/clothing.md#the-bath-on-the-pages).
+"""Compare stock bath modules, actions, effects and audio (babyz/clothing.md#the-bath-on-the-pages).
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_bath`. The cases compare the bytes at the
-addresses the page cites, so a different build fails instead of passing silently, and read the BathTub's module, the
-Clothes Closet's module, the baby scripts, the bubble suit's filmstrip and the tub's drip's.
+Set BABYZ_GAME_DIR to rebuilt files or an installation. The installation also supports comparisons
+with the original Babyz.exe routines.
 """
 import json
 import os
@@ -22,6 +21,7 @@ from tools.babyz.entry_animation import (BATH_CUES, BATH_GROUPS, BATH_METASCRIPT
                                          transition_action)
 from tools.babyz.nursery_browser import BUBBLE_SOUNDS, filmstrip_group
 from tools.babyz.nursery_preview import named_frame, toy_filmstrip
+from tools.babyz.program import script_source
 from tools.babyz.room_inventory import coff_symbols
 from tools.babyz.room_preview import BATHTUB_FRONT, RESTING_FILMSTRIPS, ROOMS, room_layers, room_module
 
@@ -578,7 +578,8 @@ SCRUB_ACTIONS = {64: (13, 13, 1), 46: (13, 13, 2)}
 SCRUB_TRANSITIONS = {(3, 13): 45, (13, 3): 47}
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledBathTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -609,6 +610,9 @@ class InstalledBathTests(unittest.TestCase):
         load = self.code(SHELL_LOAD, 6)
         self.assertEqual((load[:2].hex(), struct.unpack_from("<I", load, 2)[0]), ("8b15", self.exports[SHELL]))
         self.assertEqual(self.imports[RAND_SLOT], "rand")
+        libraries = {item.address: entry.dll.decode() for entry in self.exe.DIRECTORY_ENTRY_IMPORT
+                     for item in entry.imports}
+        self.assertEqual(libraries[RAND_SLOT], "MSVCRT.dll")
         for state, action in LIFTS.items():
             case = self.code(0x59450a + state - 2, 1)[0]
             target, = struct.unpack("<I", self.code(0x5944d2 + 4 * case, 4))
@@ -627,6 +631,11 @@ class InstalledBathTests(unittest.TestCase):
             self.assertEqual(self.called(address), self.exports[name], f"{address:#x}")
         for address, text in SUIT_STRINGS.items():
             self.assertEqual(self.code(address, len(text) + 1), text.encode() + b"\0", f"{address:#x}")
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltBathTests(unittest.TestCase):
+    def test_the_bubble_suit_stain_filmstrip(self):
         library = PeFile(GAME / LIBRARY)
         frames = decode_legacy_filmstrip(library.get("FLH", "STAIN_X1"), library.get("FLM", "STAIN_X1"))["frames"]
         self.assertEqual([(frame["name"], (frame["left"], frame["top"], frame["right"], frame["bottom"]))
@@ -672,9 +681,6 @@ class InstalledBathTests(unittest.TestCase):
                           for frame in backs], BACK)
         # The tub's rand and the game's are the one generator of MSVCRT.
         self.assertEqual(imports[TUB_RAND], ("MSVCRT.dll", "rand"))
-        libraries = {item.address: entry.dll.decode() for entry in self.exe.DIRECTORY_ENTRY_IMPORT
-                     for item in entry.imports}
-        self.assertEqual(libraries[RAND_SLOT], "MSVCRT.dll")
         # The prepared scene names the sit point, the slosh groups' lengths, the tub's draw rectangle and the drip's
         # frames, the page draws the front again and plays the tub's list, where the pose view holds the bath's frames.
         module = room_module(GAME, CLOSET)
@@ -726,7 +732,7 @@ class InstalledBathTests(unittest.TestCase):
 
     def test_the_bath_actions_and_groups(self):
         library = PeFile(GAME / LIBRARY)
-        commands = command_table((GAME / EXE).read_bytes())
+        commands = command_table(script_source(GAME))
         master = ScpFile(library.get("SCP", "BABY"), commands)
         sources = [("BABY", master), ("CU", ScpFile(library.get("SCP", "CU"), commands))]
         for number, (start, end, count) in ACTIONS.items():
