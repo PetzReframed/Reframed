@@ -644,7 +644,7 @@ RATTLE_EXE_CODE = (
     # Fudger::DoFudgeModeSwing takes 10 over the length, the target's move since the last one (0x10 less 0x9c) and
     # the roll in radians.
     (0x4af0f4, "db80a8000000dc3dc8bc6c00dd5de48b4dd48b55d48b41102b829c0000008945ecdb4508dc0db8137c00dd5df8"),
-    # The static initializers after Fudger::InternalUpdate store 256 / 2π at 0x7c13a8 and 2π / 256 at 0x7c13b8.
+    # The static initializers after Fudger::InternalUpdate store 256 / 2ֿ€ at 0x7c13a8 and 2ֿ€ / 256 at 0x7c13b8.
     (0x4af476, "dd05508a6c00dc35a8bc6c00dd1da8137c00"), (0x4af497, "dd05a8bc6c00dc35508a6c00dd1db8137c00"),
 )
 RATTLE_CONSTANTS = {0x6cbcc8: 10.0, 0x6cc098: 0.2, 0x6e13b8: 30.0, 0x6cbca8: 2 * math.pi, 0x6c8a50: 256.0,
@@ -1542,6 +1542,14 @@ class InstalledToyTests(unittest.TestCase):
                 self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(toy, own_list)[1]],
                                  rows)
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltToyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.game = Path(GAME_DIR)
+
     def test_playroom_page_carries_its_first_fill_toys_and_the_reach(self):
         ball = PeFile(self.game / "Resource/Toyz/Rubber Star Ball.toy")
         frames = decode_legacy_filmstrip(ball.get("FLH", "BALL_S1"), ball.get("FLM", "BALL_S1"))["frames"]
@@ -1692,13 +1700,6 @@ class InstalledToyTests(unittest.TestCase):
                           for slot in STAR_BALL_PICKUP], ["dropplain.wav", "dropplain2.wav"])
         own = next(r for r in ball.resources if (r.kind, r.name) == ("TXT", "SOUNDS_BALL_S1"))
         self.assertEqual(sound_paths(ball, own)[1][0].strip().lower(), "ball.wav")
-
-
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
-class RebuiltToyTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.game = Path(GAME_DIR)
 
     def test_script_holds_the_reach_and_the_play_with_a_held_toy(self):
         specs = command_table(script_source(self.game))

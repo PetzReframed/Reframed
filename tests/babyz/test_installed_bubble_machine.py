@@ -12,17 +12,18 @@ import os
 from pathlib import Path, PureWindowsPath
 import re
 import struct
-from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from tests.babyz.room_fixture import attic_names, playroom_toy_pages
 from tools.babyz.closet import CLOSETS, closet_entries, closet_toys
 from tools.babyz.nursery_browser import filmstrip_group
 from tools.babyz.nursery_preview import named_frame
-from tools.babyz.room_browser import BUBBLE_INSTRUCTIONS, write_room_page
+from tools.babyz.room_browser import BUBBLE_INSTRUCTIONS
 from tools.babyz.room_inventory import catalogue, sound_paths
 from tools.babyz.room_preview import room_module
 
@@ -137,17 +138,15 @@ class InstalledBubbleMachineTests(unittest.TestCase):
         self.assertEqual(struct.unpack("<10I", exe.get_data(address - base, 40)), classes)
         self.assertEqual(struct.unpack("<d", exe.get_data(0x6caee8 - base, 8)), (1.0,))
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltBubbleMachineTests(unittest.TestCase):
     def test_playroom_pages_carry_the_bubble_machine_from_the_closet(self):
         game = Path(GAME_DIR)
         driver = (Path(__file__).resolve().parents[2] / "web/babyz/bubbles.mjs").read_text(encoding="utf-8")
         expected = [group for group in ("RestingA", "GrabbedA", "DroppedA", "UsedA") for _ in range(GROUPS[group][1])]
-        pages = {}
-        with TemporaryDirectory() as temp:
-            for layout in ("larger", "smaller"):
-                page = Path(temp) / f"playroom-{layout}.html"
-                write_room_page(game, "Playroom", page, smaller_layout=layout == "smaller")
-                pages[layout] = page.read_text(encoding="utf-8")
-        for layout, html in pages.items():
+        for layout, html in playroom_toy_pages(game):
             with self.subTest(layout=layout):
                 start = html.index('id="playroom-bubble-machine"')
                 element = html[start:html.index("</svg>", start)]
@@ -196,9 +195,6 @@ class InstalledBubbleMachineTests(unittest.TestCase):
                 self.assertIn(BUBBLE_INSTRUCTIONS, html)
                 self.assertRegex(html, r"Drag [^.]*\bthe bubble machine\b[^.]* out of the closet to take one\.")
 
-
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
-class RebuiltBubbleMachineTests(unittest.TestCase):
     def test_bubble_machine_module(self):
         module = pefile.PE(str(Path(GAME_DIR) / MODULE))
         base = module.OPTIONAL_HEADER.ImageBase

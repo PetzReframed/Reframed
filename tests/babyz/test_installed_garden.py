@@ -329,7 +329,6 @@ def view(html: str, toy_id: str) -> str:
 
 @unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
                      "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
-@patch("tools.babyz.closet.closet_names", attic_names)
 class InstalledGardenTests(unittest.TestCase):
     def test_seed_box_and_can_code_of_babyz_exe(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
@@ -432,6 +431,10 @@ class InstalledGardenTests(unittest.TestCase):
         self.assertEqual(exe.get_dword_at_rva(0x6eec0c + 4 - base), 0x6a89ae)  # Sprite_Seed::RunAlways
         self.assertEqual(exe.get_dword_at_rva(0x6efddc + 8 - base), 0x6aa9a8)  # Sprite_WCan::RunUpdate
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltGardenTests(unittest.TestCase):
     def test_watering_can_module(self):
         game = Path(GAME_DIR)
         path = game / "Resource/Toyz/Watering Can.toy"
@@ -491,7 +494,7 @@ class InstalledGardenTests(unittest.TestCase):
         for smaller in (False, True):
             with self.subTest(smaller=smaller), TemporaryDirectory() as temp:
                 page = Path(temp) / "back-yard.html"
-                write_room_page(game, "Back Yard", page, smaller_layout=smaller)
+                write_room_page(game, "Back Yard", page, smaller_layout=smaller, pose_view="")
                 html = page.read_text(encoding="utf-8")
                 points = dict(ROOMS["Back Yard"].smaller if smaller else ROOMS["Back Yard"].larger)
                 for toy_id, name, groups in (("back-yard-watering-can", "Watering Can", CAN_GROUPS),
@@ -536,7 +539,7 @@ class InstalledGardenTests(unittest.TestCase):
                          ["Watering Can", "Tulip Seeds", "Daisy Seeds", "Rose Seeds"])
         with TemporaryDirectory() as temp:
             page = Path(temp) / "attic.html"
-            write_room_page(game, "Attic", page)
+            write_room_page(game, "Attic", page, pose_view="")
             html = page.read_text(encoding="utf-8")
         for kind in kinds:
             with self.subTest(kind=kind):
@@ -558,9 +561,6 @@ class InstalledGardenTests(unittest.TestCase):
         clips = {"wateringCan": 8, "tulipSeeds": 6, "daisySeeds": 6, "roseSeeds": 6}
         self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in clips}, clips)
 
-
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
-class RebuiltGardenTests(unittest.TestCase):
     def test_watering_can_and_seed_resources(self):
         game = Path(GAME_DIR)
         path = game / "Resource/Toyz/Watering Can.toy"

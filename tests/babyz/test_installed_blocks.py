@@ -10,16 +10,16 @@ import os
 from pathlib import Path
 import re
 import struct
-from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from tests.babyz.room_fixture import attic_names, playroom_toy_pages
 from tools.babyz.nursery_browser import filmstrip_group
 from tools.babyz.nursery_preview import named_frame
-from tools.babyz.room_browser import write_room_page
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 MODULE = "Resource/Toyz/Block.toy"
@@ -168,16 +168,14 @@ class InstalledBlockTests(unittest.TestCase):
         for address, value in MODULE_DOUBLES.items():
             self.assertEqual(struct.unpack("<d", module.get_data(address, 8))[0], value, hex(address))
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltBlockTests(unittest.TestCase):
     def test_playroom_pages_hold_a_hidden_model_of_each_block(self):
         game = Path(GAME_DIR)
         rules = (Path(__file__).resolve().parents[2] / "web/babyz/blocks.mjs").read_text(encoding="utf-8")
-        pages = {}
-        with TemporaryDirectory() as temp:
-            for layout in ("larger", "smaller"):
-                page = Path(temp) / f"playroom-{layout}.html"
-                write_room_page(game, "Playroom", page, smaller_layout=layout == "smaller")
-                pages[layout] = page.read_text(encoding="utf-8")
-        for layout, html in pages.items():
+        for layout, html in playroom_toy_pages(game):
             with self.subTest(layout=layout):
                 for letter in LETTERS:
                     start = html.index(f'id="playroom-block-{letter.lower()}"')
@@ -199,9 +197,6 @@ class InstalledBlockTests(unittest.TestCase):
                 self.assertIn(" Press the top of the block bucket to take a block out,", html)
                 self.assertEqual(html.count(f'<script type="module">{rules}</script>'), 1)
 
-
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
-class RebuiltBlockTests(unittest.TestCase):
     def test_block_filmstrips_hold_the_groups_the_class_names(self):
         toy = PeFile(Path(GAME_DIR) / MODULE)
         counts = []

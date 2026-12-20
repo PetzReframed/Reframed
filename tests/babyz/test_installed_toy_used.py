@@ -86,6 +86,9 @@ class InstalledToyUsedTests(unittest.TestCase):
         for address, text in EXE_STRINGS.items():
             self.assertEqual(exe.get_data(address - base, len(text)), text, hex(address))
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltToyUsedTests(unittest.TestCase):
     def test_stuffed_man_uses_sprite_chew_and_squeaks_only_on_pickup_and_use(self):
         path = Path(GAME_DIR) / "Resource/Toyz/Stuffed Man.toy"
         toy = PeFile(path)

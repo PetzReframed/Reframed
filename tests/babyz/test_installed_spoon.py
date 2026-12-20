@@ -10,17 +10,20 @@ from pathlib import Path
 import struct
 import subprocess
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from server.petz.assets import PeFile, lnz_sections, numbers
 from server.petz.scp import ScpFile, command_table, motion_frames
 from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_doll_drawing import NODE, ROOT, prepared_picture
 from tools.babyz.entry_animation import SPOON_GROUPS, chair_frames, layered_actions, metascripts
 from tools.babyz.kitchen_closet import AWAY_OFFSET, CLOSET, DOOR, SLOT_EDGES, catalogue_order, door_regions
 from tools.babyz.kitchen_feeding import SPOON_BITTEN_BALLS, SPOON_DIP_BALL, SPOON_FOOD_BALLS, spoon_view
 from tools.babyz.kitchen_fridge import CAPACITY, FOOD_COLORS, FOOD_DIP_SOUNDS, bounds, frames_of
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
+from tools.babyz.program import script_source
 from tools.babyz.nursery_preview import named_frame, resting_3d_toy
 from tools.babyz.pose_tears import after_tilt, rotate_pair, rotation_coefficients
 from tools.babyz.room_inventory import catalogue, sound_paths
@@ -182,12 +185,10 @@ def register_stores(code: bytes) -> dict[int, int]:
     return stores
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the spoon feeding.")
-class InstalledSpoonTests(unittest.TestCase):
+class SpoonInputs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.game = Path(GAME_DIR)
-        cls.exe = PeFile(cls.game / "Babyz.exe")
         cls.room = PeFile(cls.game / KITCHEN_MODULE)
 
     @staticmethod
@@ -195,11 +196,40 @@ class InstalledSpoonTests(unittest.TestCase):
         offset = module.rva_offset(rva, size)
         return module.data[offset:offset + size]
 
+
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
+class InstalledSpoonTests(SpoonInputs):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.exe = PeFile(cls.game / "Babyz.exe")
+
     def test_executable_code_of_the_dip_the_bite_and_the_closet(self):
         for address, expected in EXE_CODE:
             with self.subTest(address=hex(address)):
                 self.assertEqual(self.code(self.exe, address - IMAGE_BASE, len(expected) // 2).hex(), expected)
 
+    def test_loaded_and_new_spoons_clear_the_food_before_the_new_toy_test(self):
+        # ToySprite::InitToy passes the new-toy flag to slot +0x3e8 in either case.
+        self.assertEqual(self.code(self.exe, 0x679148 - IMAGE_BASE, 22).hex(),
+                         "8b450c508a4d08518b55fc8b028b4dfcff90e8030000")
+        spoon = PeFile(self.game / "Resource/Toyz/Spoon.toy")
+        # The module installs the table at 0x10002600. InitToyExtraCode calls slot +0x444 before testing
+        # the flag. Its imported ClearFood clears the food byte at 0x4570 and sets adjective 12 to zero.
+        self.assertEqual(self.code(spoon, 0x137f, 6).hex(), "c70600260010")
+        self.assertEqual(self.code(spoon, 0x2600 + 0x3e8, 4).hex(), "20110010")
+        self.assertEqual(self.code(spoon, 0x1149, 18).hex(), "ff92440400008a44240884c00f840c010000")
+        self.assertEqual(self.code(spoon, 0x2600 + 0x444, 4).hex(), "90170010")
+        self.assertEqual(self.code(spoon, 0x1790, 6).hex(), "ff2580200010")
+        name = int.from_bytes(self.code(spoon, 0x2080, 4), "little") + 2
+        self.assertEqual(self.code(spoon, name, 64).partition(b"@@")[0], b"?ClearFood@Sprite_Spoon")
+        self.assertEqual(self.code(self.exe, 0x63e1d8 - IMAGE_BASE, 11).hex(), "c68070450000006a006a0c")
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltSpoonTests(SpoonInputs):
     def test_kitchen_code_of_the_right_cabinet_door_and_the_closet_slots(self):
         for rva, expected in KITCHEN_CODE:
             with self.subTest(rva=hex(rva)):
@@ -246,22 +276,6 @@ class InstalledSpoonTests(unittest.TestCase):
                 self.assertEqual((store[:6].hex(), struct.unpack_from("<I", store, 6)[0]),
                                  ("c783a43d0000", FOOD_COLORS[toy]))
 
-    def test_loaded_and_new_spoons_clear_the_food_before_the_new_toy_test(self):
-        # ToySprite::InitToy passes the new-toy flag to slot +0x3e8 in either case.
-        self.assertEqual(self.code(self.exe, 0x679148 - IMAGE_BASE, 22).hex(),
-                         "8b450c508a4d08518b55fc8b028b4dfcff90e8030000")
-        spoon = PeFile(self.game / "Resource/Toyz/Spoon.toy")
-        # The module installs the table at 0x10002600. InitToyExtraCode calls slot +0x444 before testing
-        # the flag. Its imported ClearFood clears the food byte at 0x4570 and sets adjective 12 to zero.
-        self.assertEqual(self.code(spoon, 0x137f, 6).hex(), "c70600260010")
-        self.assertEqual(self.code(spoon, 0x2600 + 0x3e8, 4).hex(), "20110010")
-        self.assertEqual(self.code(spoon, 0x1149, 18).hex(), "ff92440400008a44240884c00f840c010000")
-        self.assertEqual(self.code(spoon, 0x2600 + 0x444, 4).hex(), "90170010")
-        self.assertEqual(self.code(spoon, 0x1790, 6).hex(), "ff2580200010")
-        name = int.from_bytes(self.code(spoon, 0x2080, 4), "little") + 2
-        self.assertEqual(self.code(spoon, name, 64).partition(b"@@")[0], b"?ClearFood@Sprite_Spoon")
-        self.assertEqual(self.code(self.exe, 0x63e1d8 - IMAGE_BASE, 11).hex(), "c68070450000006a006a0c")
-
     def test_spoon_module_and_model(self):
         spoon = PeFile(self.game / "Resource/Toyz/Spoon.toy")
         for rva, expected in SPOON_CODE:
@@ -281,7 +295,7 @@ class InstalledSpoonTests(unittest.TestCase):
 
     def test_scripts_hold_the_bite_and_the_layered_eating_actions(self):
         module = PeFile(self.game / "Resource/BabyzRez.dll")
-        specs = command_table((self.game / "Babyz.exe").read_bytes())
+        specs = command_table(script_source(self.game))
         master = ScpFile(module.get("SCP", "BABY"), specs)
         sources = [("BABY", master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
         (prefix, start, end, frames), = chair_frames(sources, master, SPOON_GROUPS)
@@ -313,9 +327,6 @@ class InstalledSpoonTests(unittest.TestCase):
         self.assertEqual(ids, sorted(ids, reverse=True))
         self.assertEqual(AWAY_OFFSET, 2)
 
-
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
-class RebuiltSpoonTests(unittest.TestCase):
     @unittest.skipUnless(NODE, "Node.js draws the converted Spoon")
     def test_the_held_spoon_projects_the_same_balls_as_its_prepared_poses(self):
         game = Path(GAME_DIR)

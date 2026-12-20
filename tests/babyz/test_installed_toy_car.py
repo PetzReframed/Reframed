@@ -11,17 +11,18 @@ import os
 from pathlib import Path, PureWindowsPath
 import re
 import struct
-from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from tests.babyz.room_fixture import attic_names, playroom_toy_pages
 from tools.babyz.closet import CLOSETS, closet_entries, closet_toys
 from tools.babyz.nursery_browser import filmstrip_group
 from tools.babyz.nursery_preview import named_frame
-from tools.babyz.room_browser import CAR_INSTRUCTIONS, write_room_page
+from tools.babyz.room_browser import CAR_INSTRUCTIONS
 from tools.babyz.room_inventory import catalogue, sound_paths
 from tools.babyz.room_preview import room_module
 
@@ -393,6 +394,10 @@ class InstalledToyCarTests(unittest.TestCase):
                    if symbol.name}
         self.assertEqual({name: exports.get(name) for name in EXE_EXPORTS}, EXE_EXPORTS)
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltToyCarTests(unittest.TestCase):
     def test_playroom_pages_carry_the_red_toy_car_from_the_closet(self):
         game = Path(GAME_DIR)
         driver = (Path(__file__).resolve().parents[2] / "web/babyz/toy-car.mjs").read_text(encoding="utf-8")
@@ -401,13 +406,7 @@ class InstalledToyCarTests(unittest.TestCase):
                     for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping")
                     for _ in range(GROUPS[group + heading][1])]
         expected += ["Turning" + turn for turn in TURNS for _ in range(GROUPS["Turning" + turn][1])]
-        pages = {}
-        with TemporaryDirectory() as temp:
-            for layout in ("larger", "smaller"):
-                page = Path(temp) / f"playroom-{layout}.html"
-                write_room_page(game, "Playroom", page, smaller_layout=layout == "smaller")
-                pages[layout] = page.read_text(encoding="utf-8")
-        for layout, html in pages.items():
+        for layout, html in playroom_toy_pages(game):
             with self.subTest(layout=layout):
                 start = html.index('id="playroom-toy-car"')
                 element = html[start:html.index("</svg>", start)]
@@ -436,9 +435,6 @@ class InstalledToyCarTests(unittest.TestCase):
                 self.assertIn(CAR_INSTRUCTIONS, html)
                 self.assertRegex(html, r"Drag [^.]*\bthe red toy car\b[^.]* out of the closet to take one\.")
 
-
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
-class RebuiltToyCarTests(unittest.TestCase):
     def test_red_toy_car_module(self):
         module = pefile.PE(str(Path(GAME_DIR) / MODULE))
         base = module.OPTIONAL_HEADER.ImageBase

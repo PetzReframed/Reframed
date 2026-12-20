@@ -2,12 +2,14 @@
 
 from pathlib import Path
 import struct
+from tempfile import TemporaryDirectory
 
 from tests.babyz.test_room_inventory import saved
 from tools.babyz.kitchen_fridge import FIRST_CONTENTS, WALL_CABINETS
 from tools.babyz.kitchen_preview import MAGNETS, first_fill_points
 from tools.babyz.nursery_browser import FIRST_FILL_SIZES, NEW_TOY_GRAVITY, NEW_TOY_SIZES
 from tools.babyz.nursery_preview import first_fill_points as nursery_points
+from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
 
 ATTIC_TOYS = ("White Pillow", "Blue Pillow", "Yellow Picture Frame", "Red Picture Frame", "Blue Picture Frame",
@@ -83,3 +85,12 @@ def write_room_keys(root: Path) -> Path:
     (keys / "C Kitchen_Freezer_Cabinet.flm's Sprites.lkv").write_bytes(bytes(736 * 3))
     (keys / "Host Limbo's AlpoInfo.lkv").write_bytes(b"".join(limbo))
     return keys
+
+
+def playroom_toy_pages(game):
+    """Build the closet and toys one layout at a time. The separate live entry check draws the baby."""
+    with TemporaryDirectory() as folder:
+        for layout in ("larger", "smaller"):
+            page = Path(folder) / f"{layout}.html"
+            write_room_page(game, "Playroom", page, smaller_layout=layout == "smaller", pose_view="")
+            yield layout, page.read_text(encoding="utf-8")

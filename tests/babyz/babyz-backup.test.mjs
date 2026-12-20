@@ -117,7 +117,7 @@ test("Restore refuses another game's backup and an archive that disagrees with i
     [archive({...manifest, babies: [{...manifest.babies[0], id: await sha256(damaged)}]}, {...rest, [baby]: damaged}),
       "A baby of this backup is not a save the game can read: Invalid Babyz save header."],
     [archive({...manifest, babies: [{...manifest.babies[0], room: "Garage"}]}, rest), malformed],
-    [archive({...manifest, babies: [{...manifest.babies[0], key: id.toUpperCase()}]}, rest), malformed],
+    [archive({...manifest, babies: [{...manifest.babies[0], key: "A" + id.slice(1)}]}, rest), malformed],
     [archive({...manifest, babies: [manifest.babies[0], manifest.babies[0]]}, rest), malformed],
     [archive({...manifest, babies: []}, rest), malformed],
     [archive(...await settings([["petz-port.language", "fr"]])), "Settings backup has a malformed, foreign or duplicate key."],
