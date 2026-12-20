@@ -312,6 +312,9 @@ function stockHouse(id) {
     options: [], replaceChildren() { this.options.length = 0; }, append(option) { this.options.push(option); },
   };
   const listen = node => Object.assign(node, {addEventListener(type, handler) { this[type] = handler; }});
+  page.send = page.nodes["babyz-grandma-send"] = listen({});
+  page.bring = page.nodes["babyz-grandma-bring"] = listen({});
+  page.away = page.nodes["babyz-grandma-list"] = {...page.list, options: []};
   const adoption = page.nodes["babyz-code-form"] = listen({});
   const code = page.nodes["babyz-code"] = listen({value: ""});
   const name = page.nodes["babyz-code-name"] = {};
@@ -468,6 +471,73 @@ test("import checks framing, bounds, permissions and a refused selection before 
   assert.equal(imported.appearance.value, "WGX");
   assert.equal(imported.nodes["babyz-storage"].dataset.spotLists, undefined);
   assert.equal(imported.nodes["baby-care"].dataset.fullness, String(readCareFields(bytes).fullness));
+});
+
+test("a visit to Grandma keeps the baby's care and book across a backup and leaves someone home", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = target => bound(stockHouse(first), target, {reload() {}});
+  const page = open(storage), original = page.nodes["babyz-stock-name"].value;
+  assert.equal(page.send.disabled, true);
+  assert.equal(page.bring.disabled, true);
+  const name = readBabySaveParts(authoredBaby({role: "other"})).name;
+  page.add(name);
+  const second = storage.getItem(HOUSE_BABY_KEY);
+  open(storage).switch(first);
+  const home = open(storage);
+  home.travel("Kitchen");
+  home.feed({fullness: 87, lastMealTime: 111});
+  const stale = open(storage);
+  const pages = [{photo: null, caption: "At home"}];
+  keepBook(storage, original, pages);
+  assert.equal(home.send.disabled, false);
+  home.send.click();
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), second);
+  stale.feed({fullness: 97, lastMealTime: 222});
+  assert.match(stale.status(), /another tab/i);
+  const {file} = await exportBabyzBackup({storage});
+  const restored = memoryStorage();
+  await restoreBabyzBackup({file, storage: restored});
+  const rooms = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Kitchen"]])});
+  await restoreBabyzBackup({file: rooms.file, storage: restored});
+  assert.equal(restored.getItem(HOUSE_BABY_KEY), second);
+  const next = open(restored);
+  assert.equal(next.send.disabled, true);
+  assert.equal(next.bring.disabled, false);
+  assert.deepEqual(next.list.options.map(option => option.value), [second]);
+  assert.deepEqual(next.away.options.map(option => option.textContent), [original]);
+  next.rename(original);
+  assert.match(next.status(), /another name/i);
+  next.away.value = first;
+  next.bring.click();
+  const back = open(restored);
+  assert.equal(back.list.value, first);
+  assert.deepEqual(loadBook(restored, original), pages);
+  assert.equal(back.away.options.length, 0);
+  assert.equal(back.nodes["babyz-storage"].dataset.room, "Kitchen");
+  assert.equal(back.nodes["baby-care"].dataset.fullness, "87");
+});
+
+test("a dependent stays home and a failed switch cannot leave the first baby at Grandma's", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => bound(stockHouse(first), storage, {reload() {}, confirm: () => true});
+  const bytes = fullBaby({role: "other", dependent: true});
+  const name = readBabySaveParts(bytes).name;
+  await open().importBaby(new File([bytes], name + ".baby"));
+  const dependent = open();
+  assert.equal(dependent.list.options.length, 2);
+  assert.equal(dependent.send.disabled, true);
+  dependent.switch(first);
+  const home = open();
+  const write = storage.setItem;
+  storage.setItem = (key, value) => {
+    if (key === HOUSE_BABY_KEY) throw new Error("full");
+    write(key, value);
+  };
+  home.send.click();
+  assert.match(home.status(), /full/);
+  assert.equal(open().list.options.length, 2);
+  assert.equal(open().away.options.length, 0);
 });
 
 test("house babies keep separate rooms, appearances and care through a switch and a ZIP", async () => {

@@ -259,6 +259,21 @@ def check_progress(page):
     assert panel.get_attribute("data-disliked-foods") == preference
     switch_to_first()
 
+    # Send the first baby to Grandma, then bring it back to the same room and meal.
+    grandma = page.locator("details").filter(has=page.locator("#babyz-grandma-send"))
+    grandma.locator("summary").click()
+    with page.expect_navigation(timeout=60000):
+        page.locator("#babyz-grandma-send").click()
+    expect(roster).to_have_value(other_id)
+    expect(roster.locator("option")).to_have_count(1)
+    grandma.locator("summary").click()
+    expect(page.locator("#babyz-grandma-send")).to_be_disabled()
+    expect(page.locator("#babyz-grandma-list")).to_have_value(identity)
+    with page.expect_navigation(timeout=60000):
+        page.locator("#babyz-grandma-bring").click()
+    check_kept("Kitchen", new_name, stamp, selected)
+    expect(roster.locator("option")).to_have_count(2)
+
     # The second baby is now inactive. Its original book should still open by name.
     page.locator("#babyz-book-open").click()
     chooser = page.get_by_role("dialog", name="Choose Baby Book")

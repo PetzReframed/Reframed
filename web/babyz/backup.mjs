@@ -26,7 +26,7 @@ import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExa
 import {bookName} from "./book-plan.mjs";
 import {readCareFields} from "./care-fields.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {ADOPTION_PREFIX, HOUSE_BABY_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
+import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
   babyzEntries, babyzRoomStateKey, babyzStorageKey, keptBabies, readAdoption,
   HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT, IMPORT_PREFIX, validAppearance} from "./storage.mjs";
 
@@ -69,6 +69,13 @@ async function keptPhotos(photos) {
 function checkAdoptions(settings, babies) {
   const ids = [];
   const selected = settings.find(([key]) => key === HOUSE_BABY_KEY)?.[1];
+  const visiting = new Set();
+  for (const [key, value] of settings) {
+    if (!key.startsWith(GRANDMA_PREFIX)) continue;
+    const id = key.slice(GRANDMA_PREFIX.length);
+    if (value !== "1" || id === selected) throw new Error("Invalid visit to Grandma's House.");
+    visiting.add(id);
+  }
   let included = false;
   for (const [key, value] of settings) {
     if (key.startsWith(IMPORT_PREFIX)) {
@@ -79,6 +86,7 @@ function checkAdoptions(settings, babies) {
         throw new Error("The imported baby is missing or has invalid settings.");
       }
       readCareFields(source.save);
+      visiting.delete(id);
       if (selected === id) included = true;
     }
     if (!key.startsWith(ADOPTION_PREFIX)) continue;
@@ -87,7 +95,10 @@ function checkAdoptions(settings, babies) {
     if (babies.some(baby => baby.id === id)) throw new Error("Two babies share a save identifier.");
     ids.push(id);
     if (record.house && selected === id) included = true;
+    // The first house baby is active when there is no explicit selection.
+    if (record.house || selected !== undefined) visiting.delete(id);
   }
+  if (visiting.size) throw new Error("A baby visiting Grandma's House is missing or still active.");
   if (selected !== undefined && !included) throw new Error("The selected house baby is missing from the backup.");
   return ids;
 }
@@ -297,7 +308,14 @@ export async function restoreBabyzBackup({file, storage, photos = null, savedHer
     for (const [key, value] of current) {
       if (!key.startsWith(ADOPTION_PREFIX) || next.has(key)) continue;
       next.set(key, value);
-      keepSettings(key.slice(ADOPTION_PREFIX.length));
+      const id = key.slice(ADOPTION_PREFIX.length);
+      keepSettings(id);
+      // A rooms-only archive may predate the house. Keep the selection if the
+      // first baby is still visiting and the archive supplies no replacement.
+      if (!next.has(HOUSE_BABY_KEY) && next.has(GRANDMA_PREFIX + id) && !readAdoption(key, value).house) {
+        const selected = storage.getItem(HOUSE_BABY_KEY);
+        if (selected) next.set(HOUSE_BABY_KEY, selected);
+      }
     }
     // Like a later adoption, a house import absent from an older backup stays
     // playable with its own settings. Private prepared saves keep their replacement rules.

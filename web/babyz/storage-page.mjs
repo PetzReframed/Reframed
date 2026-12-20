@@ -32,11 +32,11 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
   validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
-import {parseAdoptionCode, readBabySaveParts, renameBabySave, savedBabyCode} from "./save-copy.mjs";
+import {hasDependentPortrait, parseAdoptionCode, readBabySaveParts, renameBabySave, savedBabyCode} from "./save-copy.mjs";
 import {savedBabyLayout} from "./save-layout.mjs";
 import {adoptionClothes, importHouseBaby} from "./house-import.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
-import {ADOPTION_PREFIX, HOUSE_BABY_KEY, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
+import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
   babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord, readKeptBaby}
   from "./storage.mjs";
 
@@ -221,12 +221,15 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const list = doc.getElementById("babyz-stock-list");
   const add = doc.getElementById("babyz-stock-add");
   const switchBaby = doc.getElementById("babyz-stock-switch");
+  const send = doc.getElementById("babyz-grandma-send"), bring = doc.getElementById("babyz-grandma-bring");
+  const away = doc.getElementById("babyz-grandma-list");
   const codeForm = doc.getElementById("babyz-code-form");
   const codeControls = doc.getElementById("babyz-code-controls");
   const importButton = doc.getElementById("babyz-stock-import");
   const importFile = doc.getElementById("babyz-stock-file");
   const active = naming && houseBaby(storage, first);
   const imported = Boolean(active?.save);
+  const dependent = imported && hasDependentPortrait(active.save, readBabySaveParts(active.save).bodyEnd);
   if (active) {
     section.dataset.adoptionId = active.id;
     adoptionId = imported ? null : active.id;
@@ -645,21 +648,31 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (codeControls) codeControls.disabled = disabled || !catalog;
       if (importButton) importButton.disabled = disabled;
       list.disabled = switchBaby.disabled = disabled || list.options.length < 2;
+      send.disabled = list.disabled || dependent;
+      away.disabled = bring.disabled = disabled || !away.options.length;
     }
   };
   let book;
   if (naming) {
     nameInput.value = adoptionName;
     appearanceInput.value = appearance;
-    function refreshList() {
-      list.replaceChildren();
-      for (const [id, name] of houseBabies(storage, first)) {
+    function fill(select, entries) {
+      select.replaceChildren();
+      for (const [id, name] of entries) {
         const option = doc.createElement("option");
         option.value = id;
         option.textContent = name;
-        list.append(option);
+        select.append(option);
       }
+    }
+    function refreshList() {
+      const visiting = new Map();
+      fill(list, houseBabies(storage, first, visiting));
+      fill(away, visiting);
       list.value = baby.id;
+      send.textContent = "Send " + adoptionName + " to Grandma's House";
+      send.title = dependent ? "A baby with a dependent must stay home." :
+        list.options.length < 2 ? "Keep at least one baby at home." : "";
     }
     if (kept) refreshList();
     function uniqueName(creating, value = nameInput.value) {
@@ -707,7 +720,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(32)),
       byte => byte.toString(16).padStart(2, "0")).join("");
-    function playWith(id, additions = []) {
+    function playWith(id, additions = [], returning = false) {
       // A failed switch must leave the current baby playable, with pending care available to retry.
       flushProgress();
       if (!kept) throw new Error(stale);
@@ -721,6 +734,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         if (id === first) storage.removeItem(HOUSE_BABY_KEY);
         else storage.setItem(HOUSE_BABY_KEY, id);
+        if (returning) storage.removeItem(GRANDMA_PREFIX + id);
       } catch (error) {
         for (const key of added) storage.removeItem(key);
         throw error;
@@ -797,6 +811,28 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (add.disabled || !kept) return;
       try {
         adopt([uniqueName(true)]);
+      } catch (error) {
+        show(error.message);
+      }
+    });
+    send.addEventListener("click", () => {
+      if (send.disabled || !kept) return;
+      try {
+        const home = houseBabies(storage, first);
+        const next = [...home.keys()].find(id => id !== baby.id);
+        if (!next || !home.has(baby.id)) throw new Error(stale);
+        playWith(next, [[GRANDMA_PREFIX + baby.id, "1"]]);
+      } catch (error) {
+        show(error.message);
+      }
+    });
+    bring.addEventListener("click", () => {
+      if (bring.disabled || !kept) return;
+      try {
+        const visiting = new Map();
+        houseBabies(storage, first, visiting);
+        if (!visiting.has(away.value)) throw new Error(stale);
+        playWith(away.value, [], true);
       } catch (error) {
         show(error.message);
       }

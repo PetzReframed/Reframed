@@ -48,6 +48,8 @@ export const babyzWordsKey = id => BABYZ_STORAGE_PREFIX + "words:" + id;
 // Only a save explicitly imported into the stock house joins its roster. The value
 // is the stock appearance to display. The .baby bytes stay in the native saves section.
 export const IMPORT_PREFIX = BABYZ_STORAGE_PREFIX + "import:";
+// A visit to Grandma changes the roster, leaving the baby's record and book in place.
+export const GRANDMA_PREFIX = BABYZ_STORAGE_PREFIX + "grandma:";
 export const HOUSE_SAVE_BYTES = 1048576;
 export const HOUSE_SAVE_COUNT = 16;
 export const validAppearance = value => typeof value === "string" && /^(?:A|B|BR|W)[BG]X?$/.test(value);
@@ -55,7 +57,7 @@ export const validAppearance = value => typeof value === "string" && /^(?:A|B|BR
 // Include the same settings in stale tab checks and when keeping an adoption absent from a backup.
 export const babyzBabySettingsKeys = id => [babyzClothesKey(id), babyzDiaperKey(id), babyzIllnessKey(id),
                                            babyzFavoriteFoodKey(id), babyzFavoriteToyKey(id), babyzDevelopmentKey(id),
-                                           babyzWordsKey(id), IMPORT_PREFIX + id];
+                                           babyzWordsKey(id), IMPORT_PREFIX + id, GRANDMA_PREFIX + id];
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -130,6 +132,7 @@ export function houseBaby(storage, first) {
   if (!storage) return null;
   try {
     const id = storage.getItem(HOUSE_BABY_KEY) ?? first, key = ADOPTION_PREFIX + id;
+    if (storage.getItem(GRANDMA_PREFIX + id) === "1") return null;
     const value = storage.getItem(key);
     if (value !== null) {
       const record = readAdoption(key, value);
@@ -141,19 +144,23 @@ export function houseBaby(storage, first) {
   return null;
 }
 
-export function houseBabies(storage, first) {
+export function houseBabies(storage, first, visiting = null) {
   const babies = new Map();
+  function include(id, name) {
+    if (storage.getItem(GRANDMA_PREFIX + id) === "1") visiting?.set(id, name);
+    else babies.set(id, name);
+  }
   if (!storage) return babies;
   for (let index = 0; index < storage.length; index++) {
     const key = storage.key(index);
     try {
       if (key?.startsWith(IMPORT_PREFIX)) {
         const imported = importedBaby(storage, key.slice(IMPORT_PREFIX.length));
-        if (imported) babies.set(imported.id, imported.name);
+        if (imported) include(imported.id, imported.name);
       } else if (key?.startsWith(ADOPTION_PREFIX)) {
         const id = key.slice(ADOPTION_PREFIX.length);
         const record = readAdoption(key, storage.getItem(key));
-        if (id === first || record.house) babies.set(id, record.name);
+        if (id === first || record.house) include(id, record.name);
       }
     } catch {
       // Leave damaged records in storage, but never offer them for play.

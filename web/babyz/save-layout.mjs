@@ -1,6 +1,6 @@
 // PetzInfo::StreamOut (0x60135c), in the order documented in babyz/save-layout.md.
 // Only a complete walk of both babies can authorize edits to variable-length records.
-import {readBabySaveParts} from "./save-copy.mjs";
+import {hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
 
 const encoder = new TextEncoder();
 const marker = encoder.encode("pfmagic1\0"), comments = encoder.encode("pfmagic3\0");
@@ -180,10 +180,7 @@ export function savedBabyLayout(bytes) {
   }
   try {
     const {spotLists, wordsAt, records, names, goals, dependent} = pet();
-    // readBabySaveParts checked one or two portraits after pfmagic2 and its NUL.
-    const first = bodyEnd + 9;
-    const twoPortraits = first + 4 + view.getUint32(first, true) < bytes.length;
-    if (dependent !== twoPortraits) return null;
+    if (dependent !== hasDependentPortrait(bytes, bodyEnd)) return null;
     if (dependent) {
       if (pet().dependent) return null;
       tail();

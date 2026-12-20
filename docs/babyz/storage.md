@@ -72,6 +72,12 @@ To keep another baby, enter a different name, choose an appearance and click **A
 
 **Back Up** saves all the house babies, their appearances and the current selection with the room settings. Open the stock house in another browser and choose **Restore** to continue from the ZIP. A baby created with **Adopt Another** has a browser care record but no native file to download.
 
+### Grandma's House
+
+Open **Grandma's House** and send the baby you are playing with for a visit. The next baby at home comes out to play. Choose a visitor and press **Bring Home** to play with that baby in its last room. You need at least one baby at home. An imported baby with a dependent must stay home. The house uses the [second portrait](save-layout.md#the-house-and-grandmas-house) to recognize a dependent.
+
+A visit sets `babyz:grandma:<id>` to `1`. Only the list for play changes. The baby's name, care, clothes, file and Baby Book stay in this browser. **Back Up** includes visitors. **Restore** checks that each visitor has a record and that the active baby is at home.
+
 ### Import a baby into the house
 
 Choose **Import .baby...** in the stock house. The browser checks the file and asks before keeping a new copy. If the name is taken it offers the next free name. Cancel leaves both babies alone. Each import has its own random identifier. The backup format allows 16 saved files of up to 1 MiB each, subject to available browser storage.

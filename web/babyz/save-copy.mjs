@@ -50,6 +50,13 @@ export function readBabySaveParts(bytes) {
   throw new Error("Invalid Babyz body checksum or portrait framing.");
 }
 
+// The checked save has one portrait for each baby in the file.
+export function hasDependentPortrait(bytes, bodyEnd) {
+  const at = bodyEnd + portraitMarker.length;
+  const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(at, true);
+  return at + 4 + size < bytes.length;
+}
+
 export function readBabySave(bytes) {
   return readBabySaveParts(bytes).name;
 }

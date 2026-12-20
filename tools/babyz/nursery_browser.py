@@ -174,7 +174,11 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <button type="submit" disabled>Save</button>
 <button type="button" id="babyz-stock-add" disabled>Adopt Another</button>
 <button type="button" id="babyz-stock-import" disabled>Import .baby...</button>
-<input type="file" hidden id="babyz-stock-file" accept=".baby"></form>"""
+<input type="file" hidden id="babyz-stock-file" accept=".baby"></form>
+<details><summary>Grandma's House</summary>
+<button type="button" id="babyz-grandma-send" disabled>Send to Grandma's House</button>
+<label>Visiting <select id="babyz-grandma-list" disabled></select></label>
+<button type="button" id="babyz-grandma-bring" disabled>Bring Home</button></details>"""
         if outfits:
             catalog = json.dumps(outfits, separators=(",", ":")).replace("<", "\\u003c")
             naming += f"""<details><summary>Adopt with a code</summary>
