@@ -24,6 +24,7 @@ import {backupArchiveFilename, createBackupArchiveWriter} from "../shared/browse
 import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExactKeys as exactKeys, backupSettingsBytes,
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
 import {bookName} from "./book-plan.mjs";
+import {BABYZ_PHOTO_PREFIX, BABYZ_PHOTO_LIMIT} from "./photos.mjs";
 import {readCareFields} from "./care-fields.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
@@ -36,7 +37,7 @@ export const BABYZ_BACKUP_SETTINGS_MEMBER = "Babyz/Settings/storage.json", BABYZ
 // settingsBytes holds the Baby Books with the rooms: two full books of long captions pass 1 MiB, and 16 MiB hold more
 // than ten full books of the longest captions.
 export const BABYZ_BACKUP_LIMITS = Object.freeze({babies: HOUSE_SAVE_COUNT, babyBytes: HOUSE_SAVE_BYTES, settingsKeys: 256, settingsBytes: 16 * 1048576,
-  photos: 256, photoBytes: 64 * 1024 * 1024});
+  photos: BABYZ_PHOTO_LIMIT, photoBytes: 64 * 1024 * 1024});
 const MEMBER = /^(?:backup\.json|Babyz\/Babies\/[0-9a-f]{64}\.baby|Babyz\/Settings\/storage\.json|Babyz\/Photos\/[^/\\\x00-\x1f]+)$/;
 const ID = /^[0-9a-f]{64}$/;
 const babyMember = id => "Babyz/Babies/" + id + ".baby";
@@ -219,6 +220,50 @@ function keepBabyBooks(storage, current, next, babies) {
   }
 }
 
+// Cameras in different households both start at zero. Keep the existing photographs and reserve
+// every incoming name before finding another number for a conflict. Repeated restores reuse
+// the identical file already added under that number.
+function placePhotos(entries, catalog, records) {
+  const current = new Map(catalog.map(item => [item.key, item]));
+  const reserved = new Set(entries.map(entry => entry.key));
+  const used = new Set([...current.keys(), ...reserved]);
+  const moved = new Map();
+  for (const entry of entries) {
+    const previous = current.get(entry.key);
+    if (!previous || previous.id === entry.id) continue;
+    const extension = entry.key.slice(entry.key.lastIndexOf("."));
+    let key = catalog.find(item => !reserved.has(item.key) && item.id === entry.id &&
+      item.key.endsWith(extension) && !item.damaged)?.key;
+    for (let n = 0; !key && n < BABYZ_PHOTO_LIMIT; n++) {
+      const name = BABYZ_PHOTO_PREFIX + n + extension;
+      if (!used.has(name)) key = name;
+    }
+    if (!key) throw new Error("The Picture Gallery is full. Free space before restoring these photos.");
+    moved.set(entry.key, {id: entry.id, key});
+    reserved.add(key);
+    used.add(key);
+    entry.key = entry.name = key;
+  }
+  if (used.size > BABYZ_PHOTO_LIMIT) throw new Error("The Picture Gallery is full. Free space before restoring these photos.");
+  if (!moved.size) return;
+  // Only adjust the incoming links. A deleted picture's number can belong to another photo now.
+  for (const pair of records) {
+    const book = bookName(pair[0]);
+    if (!book && !pair[0].includes(":toy:")) continue;
+    let record;
+    try { record = JSON.parse(pair[1]); } catch { continue; }
+    let changed = false;
+    for (const page of book && Array.isArray(record?.pages) ? record.pages : [record]) {
+      const replacement = moved.get(page?.photo?.key);
+      if (replacement && page.photo.id === replacement.id) {
+        page.photo.key = replacement.key;
+        changed = true;
+      }
+    }
+    if (changed) pair[1] = JSON.stringify(record);
+  }
+}
+
 // Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
 // settings, photos} counts and, when present, the IDs of the code adoptions restored from settings.
 export async function restoreBabyzBackup({file, storage, photos = null, savedHere}) {
@@ -278,7 +323,10 @@ export async function restoreBabyzBackup({file, storage, photos = null, savedHer
     (babyzRoomStateKey(key) ? withSettings : withBabies));
   const records = [...(babies ?? []).map(baby => [babyzBabyKey(baby.id), babyRecord(baby)]), ...(settings ?? [])];
   let rollback, added = 0;
-  function replaceRecords() {
+  function replaceRecords(result) {
+    // A different tab can take a reserved name while a picture is being packed.
+    if (result?.kept) throw new Error("The Picture Gallery changed. Try restoring again.");
+    if (result?.skipped?.length) throw new Error("Could not restore the photo " + result.skipped[0] + ".");
     if (!records.length) return;
     const current = store.loadEntries();
     const next = new Map(records);
@@ -374,6 +422,7 @@ export async function restoreBabyzBackup({file, storage, photos = null, savedHer
   if (photoEntries.length) {
     const album = await photos.open({create: true});
     try {
+      placePhotos(photoEntries, await album.catalog(), records);
       added = (await album.restoreFiles(photoEntries, {beforeCommit: replaceRecords})).imported;
     } catch (error) {
       rollback?.();

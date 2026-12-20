@@ -169,7 +169,7 @@ For a full backup, select the **ZIP** from **Back Up**. The whole archive is che
 - A backup with photos is refused on a page that keeps none, with "This backup has photos, which this page cannot keep. Open the page from the game's server, then restore again."
 - A backup holds at most 16 babies of 1 MiB each, 256 room-state names in a member of 16 MiB and 256 photos of 64 MiB each, the photo store's own bound.
 
-A ZIP replaces only the sections it contains. When a ZIP has no native saves, the browser keeps its saved babies and their individual settings, including outfits and learned words. A code adoption absent from the ZIP also keeps its belongings. The same rule applies to room settings. A photo whose name already exists in the gallery stays as it is. Restore adds the new photos together, writing the baby and room records before the gallery transaction finishes. Restore updates records in place before deleting obsolete ones. If space runs out, it cancels the additions and rolls back the writes. If progress changes while the archive is being read, Restore stops before overwriting the newer save. After a successful restore the page reloads and lists what it restored.
+A ZIP replaces only the sections it contains. When a ZIP has no native saves, the browser keeps its saved babies and their individual settings, including outfits and learned words. A code adoption absent from the ZIP also keeps its belongings. The same rule applies to room settings. A photo whose name already exists in the gallery stays as it is. If the backup has a different photo under that name, Restore uses a free photo number and updates the incoming Baby Books and frames. Restoring the same backup again can reuse that copy. Restore adds the new photos together, writing the baby and room records before the gallery transaction finishes. Restore updates records in place before deleting obsolete ones. If space runs out, it cancels the additions and rolls back the writes. If progress changes while the archive is being read, Restore stops before overwriting the newer save. After a successful restore the page reloads and lists what it restored.
 
 ## Kept apart from Petz 5 and Oddballz
 
@@ -214,6 +214,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [Back Up could miss the latest care after a refused write](bugs/port/backup-unsaved-care.md)
 - [A backup of rooms could erase a saved baby's belongings](bugs/port/restore-kept-belongings.md)
 - [A backup could contain a baby too large to restore](bugs/port/backup-baby-size.md)
+- [Restored photos were missing from Baby Books and frames](bugs/port/restore-numbered-photos.md)
 - [A failed restore could leave photos in the gallery](bugs/port/partial-photo-restore.md)
 - [An older tab could overwrite a saved baby](bugs/port/stale-baby-save.md)
 - [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md)
@@ -223,6 +224,6 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - Opening a kept, changed or backed-up save in the original game. [Feeding](feeding.md#not-established) lists the same limit for the care-field tool.
 - The changes on load that the shell's field `0x594` and byte `0x2b` call for. The browser uses elapsed time for energy, the diaper countdown and [the illness](illness.md#loading).
 - Two tabs can still write at the same instant. Checking the current records and writing a new value are separate browser operations.
-- No browser check opens a page from disk: its import map of `data:` modules is checked by the Python test alone, and the browser check runs the hosted files in Chromium. Firefox and Safari were not checked. The pages with an installation-backed baby and the production container were not run with these modules.
+- No browser check opens a page from disk: its import map of `data:` modules is checked by the Python test alone, and the browser check runs the hosted files in Chromium. Firefox and Safari were not checked. The production container check uses the rebuilt house and generated babies. Pages made from an original installation still need a container check.
 - How close a real household comes to the browser's storage allowance was not measured.
-- No browser check backs up or restores photos, deletes the photo database or loads the gallery from `/shared/` on a Babyz page. That the production `/babyz/` mount answers `/shared/` paths through the shared handler was read from the code, not run.
+- The browser checks use the gallery from `/shared/` to save photos. They do not delete the whole photo database.

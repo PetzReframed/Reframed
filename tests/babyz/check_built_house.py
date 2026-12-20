@@ -3,9 +3,11 @@
 import argparse
 import re
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import Path
 import struct
 from urllib.parse import urljoin
+from zipfile import ZipFile
 
 from tests.babyz.baby_fixture import TWIN_CODE, baby_name, house_save
 from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
@@ -587,6 +589,46 @@ def check_framed_photo(page):
     expect(inset).to_be_visible()
 
 
+def check_gallery_restore(browser, house, archive):
+    """A second household already has different pictures under the camera's first two names."""
+    def photos(backup):
+        with ZipFile(BytesIO(backup["buffer"])) as zipped:
+            return {name: zipped.read(name) for name in zipped.namelist() if name.startswith("Babyz/Photos/")}
+
+    incoming = photos(archive)
+    assert len(incoming) == 2, list(incoming)
+    page = browser.new_page(accept_downloads=True, viewport={"width": 1280, "height": 1080})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        page.goto(house, timeout=60000)
+        others = {"petz-port.language": "en", "petz-native.application.v1:registry": "{}", "oddballz.sound-output": "{}"}
+        page.evaluate("data => Object.assign(localStorage, data)", others)
+        for room in ("Playroom", "Family Room"):
+            if room != "Playroom":
+                visit(page, room)
+            expect(page.locator("#room-entry-pose")).to_be_visible()
+            page.locator("#house-camera-button").press("Enter")
+            camera = page.locator("#babyz-camera")
+            camera.get_by_role("button", name="Save", exact=True).click()
+            expect(camera).to_be_hidden()
+        existing = photos(back_up(page))
+        assert existing.keys() == incoming.keys() and all(existing[key] != incoming[key] for key in existing)
+        restore(page, archive)
+        expect(page.locator("#house-room")).to_have_text("Nursery")
+        expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("second twin"))
+        frame = page.locator("#nursery-camera-frame-closet-1")
+        expect(frame.locator('[data-toy-frame="HangingA"]')).to_be_visible()
+        expect(frame.locator("image[data-framed-photo]")).to_have_attribute("href", re.compile("^blob:"), timeout=15000)
+        combined = photos(back_up(page))
+        assert len(combined) == 4 and existing.items() <= combined.items()
+        assert sorted(data for name, data in combined.items() if name not in existing) == sorted(incoming.values())
+        assert page.evaluate("keys => keys.map(key => localStorage.getItem(key))", list(others)) == list(others.values())
+        assert not errors, errors
+    finally:
+        page.close()
+
+
 def check_records(page):
     visit(page, "Family Room")
     cabinet = page.locator("#family-room-records")
@@ -774,6 +816,7 @@ def check(url):
                 check_code_adoption(page)
                 check_nursery_bottle(page)
                 check_framed_photo(page)
+                archive = back_up(page)
             except (PlaywrightTimeoutError, AssertionError) as error:
                 status = page.evaluate('document.getElementById("babyz-storage-status")?.textContent')
                 raise RuntimeError(f"House check failed. Storage reported {status!r}. Load errors {errors[:5]}") from error
@@ -783,6 +826,7 @@ def check(url):
             if errors:
                 raise RuntimeError(f"Babyz house failed to load: {errors[:5]}")
             page.close()
+            check_gallery_restore(browser, house, archive)
             check_touch(browser, house)
         finally:
             browser.close()
