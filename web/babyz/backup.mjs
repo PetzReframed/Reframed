@@ -23,6 +23,7 @@
 import {backupArchiveFilename, createBackupArchiveWriter} from "../shared/browser-file-backup.js";
 import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExactKeys as exactKeys, backupSettingsBytes,
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
+import {bookName} from "./book-plan.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {ADOPTION_PREFIX, HOUSE_BABY_KEY, BABYZ_ROOMS, babyRecord, babyzBabyId, babyzBabyKey, babyzBabySettingsKeys,
   babyzEntries, babyzRoomStateKey, babyzStorageKey, keptBabies, readAdoption} from "./storage.mjs";
@@ -141,6 +142,45 @@ function listedPhotos(list) {
   });
 }
 
+// Books use the baby's name. Keep the exact key and pages of a baby left in place.
+// The chooser compares names without case. A shared name cannot safely identify a book to replace.
+function keepBabyBooks(storage, current, next, babies) {
+  const books = new Map();
+  for (const [key, value] of current) {
+    const name = bookName(key)?.toLowerCase();
+    if (name) books.set(name, {key, value, owners: 0, retained: false, conflict: books.has(name)});
+  }
+  if (!books.size) return;
+  function owner(name, retained) {
+    const book = books.get(name.toLowerCase());
+    if (!book) return;
+    book.owners++;
+    book.retained ||= retained;
+  }
+  for (const [key, value] of current) {
+    if (!key.startsWith(ADOPTION_PREFIX)) continue;
+    try {
+      owner(readAdoption(key, value).name, !next.has(key));
+    } catch {
+      // An unreadable adoption supplies no name to the chooser.
+    }
+  }
+  for (const {save} of keptBabies(storage).babies) owner(readBabySaveParts(save).name, !babies);
+  for (const {save} of babies ?? []) owner(readBabySaveParts(save).name, false);
+  for (const [key, value] of next) {
+    if (key.startsWith(ADOPTION_PREFIX)) owner(readAdoption(key, value).name, false);
+    const book = books.get(bookName(key)?.toLowerCase());
+    if (book && (book.key !== key || book.value !== value)) book.conflict = true;
+  }
+  for (const book of books.values()) {
+    if (!book.retained) continue;
+    if (book.owners > 1 || book.conflict) {
+      throw new Error("Restore stopped because a Baby Book has a conflicting name or different pages. No book was replaced.");
+    }
+    next.set(book.key, book.value);
+  }
+}
+
 // Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
 // settings, photos} counts and, when present, the IDs of the code adoptions restored from settings.
 export async function restoreBabyzBackup({file, storage, photos = null}) {
@@ -204,6 +244,7 @@ export async function restoreBabyzBackup({file, storage, photos = null}) {
     if (!records.length) return;
     const current = store.loadEntries();
     const next = new Map(records);
+    if (withSettings) keepBabyBooks(storage, current, next, babies);
     // Care that has no place in the native save lives among the settings. Keep
     // it with any baby left in place by a restore of another house.
     function keepSettings(id) {

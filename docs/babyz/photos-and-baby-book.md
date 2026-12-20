@@ -246,6 +246,10 @@ The record and the rules that both use:
 
 ## Bugs
 
+### Port
+
+- [Restore could remove the Baby Book of a baby it kept](bugs/port/restore-retained-book.md)
+
 ### Original
 
 | Bug | Summary |
