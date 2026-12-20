@@ -1,3 +1,4 @@
+import {createNativeBallzTextures} from './native-ballz-textures.js';
 import {savePetPaint} from './pet-paint-storage.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
@@ -16,7 +17,13 @@ export function createNativePetColorRestore(world){
  function allocate(n){const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){call('getNativeRuntimeMemory').bytes(p).fill(0);return p;}const e=call('getRawMemoryErrorState');e.parameter=String(n|0);e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native pet color restore allocation failed.'),{nativeCode:e.code});}
  function resetBallz(node,actor){
   if(actor&&world.nativePetPaint?.size)savePetPaint(world,actor,{});
-  for(let i=0;i<512;i++)node.field78e9[i]=0;
+  // Paint can clear a fur texture or substitute the first remappable one.
+  // Restore the painted slots from the coat before clearing the mask and taking the portrait.
+  const textures=createNativeBallzTextures(actor,world);
+  for(let i=0;i<512;i++){
+   if(node.field78e9[i]&&i<node.field10e0)textures.loadSlot(node,i);
+   node.field78e9[i]=0;
+  }
   for(let i=14;i>=0;i--)node.field7aec[i]=-1;
   const own=node.field184,destination=own.fieldd7d4,source=own.fielddfd4;
   for(let i=0;i<512;i++)destination[i]=source[i];
@@ -58,6 +65,7 @@ export function createNativePetColorRestore(world){
      if(match){preserveFirst=false;let i=0;do{const target=at(fallback,i);resetBallz(target.execution.field3080,target);i++;}while(i<fallback.field4);}}
    }
    cleanup(preserveFirst);heap.releaseStackStorage(raw);
+   return selected>=0; // Only a direct restore took a new portrait.
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(predicate)frames.destroyPredicate(filter);cleanup();heap.releaseStackStorage(raw);}throw error;}
  }
  return{restore,resetBallz};

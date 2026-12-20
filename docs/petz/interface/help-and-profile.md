@@ -807,8 +807,8 @@ The other buttons run their original code:
   the game, so the copy is a browser download of the pet file's exact stored
   bytes under its own name; the original "Copy Operation Successful" message
   follows. (Port boundary: the original Save As dialog is not shown.)
-- **Restore Original Colors** undoes paint on the pet if it is in the room
-  (`40ce00`).
+- **Restore Original Colors** removes paint from a pet in the room (`40ce00`).
+  It restores the original colors and fur textures and refreshes the profile picture.
 
 A Petz II pet that still needs its gender confirmed first gets the original
 confirmation (dialog 167, `4c5980`): Male, Female or Don't Know (a random
@@ -969,6 +969,7 @@ before the menu appeared. See
 
 ## Bugs
 
+- [Restore Original Colors left painted fur looking different](bugs/port/restore-painted-coats.md) (port, fixed).
 - [About Area leaks its icon bitmap on every paint](bugs/original/about-area-leaks-its-icon.md) (original game): Every paint of About Area leaks its icon bitmap.
 - [Missing adoption dates showed January 1, 1970](bugs/port/missing-adoption-dates.md) (port, fixed). The profile uses the first local save when an adoption date is missing.
 - [Report a Bug... showed no introduction](bugs/port/report-a-bug-showed-no-introduction.md) (port, fixed): The statement that adds it sat inside a comment.

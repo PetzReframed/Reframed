@@ -291,7 +291,7 @@ export function createNativePetzProfile(world){
   }finally{const s=shell();s.field550=(s.field550-1)|0;}
  }
  // 40ce00 DoRestorePetColor.
- function restore(index){if(world.restoreNativePetColor40ce00===undefined)createNativePetColorRestore(world).restore(index);else call('restoreNativePetColor40ce00',index);}
+ function restore(index){return world.restoreNativePetColor40ce00===undefined?createNativePetColorRestore(world).restore(index):call('restoreNativePetColor40ce00',index);}
  // 40dda0, dialogs 161/162: "%s the %s" into 0x453; Yes 1 / No 2 / close 2.
  // Frame: PAINTSTRUCT +0, template +40, text +140.
  function returnProcedure(h,message,wp,lp){
@@ -541,7 +541,10 @@ export function createNativePetzProfile(world){
   if(id===0x525){yield* spay(global('global658a94'));return 1;}
   if(id===0x524){yield* copy(global('global658a94'));return 1;}
   if(id===0x523){yield* rename(global('global658a94'));return 1;}
-  if(id===0x526){restore(global('global658a94'));return 1;}
+  if(id===0x526){
+   if(restore(global('global658a94')))call('invalidateRect',h,null,0);
+   return 1;
+  }
   if(id===0x4f4){ //4153ce: Get_g_Case's by-value reference, 4e4ff0, then the Cancel close
    if(!(yield* returnPet(global('global658a94'))))return 1;
    const local=createNativePetStartupWorldReferences(world).caseReference();reindexCase(local.fieldc);createNativeReferenceLink(world).destroy(local,0);

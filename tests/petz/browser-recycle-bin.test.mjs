@@ -5,8 +5,114 @@ import {createRecycleBin,resumeRecycleBin} from '../../web/petz/browser-recycle-
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
 import {openBrowserLocalFilesStore,localFileKey} from '../../web/petz/browser-local-files-store.js';
 import {memoryIndexedDB} from './local-files-idb-model.mjs';
+import {createFileManagerFolders} from '../../web/shared/browser-file-manager-folders.js';
+import {TEST_PETS} from './test-pets.js';
 import {wav} from './local-files-fixture.mjs';
 import {localFilesDocument,localFilesWindowView,localFilesIdle} from '../shared/local-files-window-dom.mjs';
+
+async function petSelection(t,folder='petz',storage=null){
+ const {add}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
+ const bin=createRecycleBin('files',memoryIndexedDB()),requests=[];
+ const pets=[TEST_PETS.maleCat,TEST_PETS.femaleCat,TEST_PETS.secondFemaleCat].map(({name},id)=>({
+  name,file:name+'.pet',id,hexPetKey:(id+1).toString(16).padStart(32,'0'),kind:'cat',size:1,place:'case'
+ }));
+ const files=[...pets],policy={};
+ const snapshot={pets,failed:[],folders:[],mounted:[]};
+ snapshot[folder==='petz'?'pets':folder]=files;
+ const owner={
+  snapshot:async()=>snapshot,
+  async pets(action,request){
+   requests.push([action,request]);
+   const pet=files.find(p=>p.file===request.file);
+   if(action==='read')return {ok:true,bytes:Uint8Array.of(pet.id)};
+   if(pet.refused)return {ok:false,code:pet.refused};
+   files.splice(files.indexOf(pet),1);return {ok:true,name:pet.name};
+  }
+ };
+ const panel=createBrowserLocalFilesPanel({container,bin,storage,pets:{deletion:policy},game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
+ t.after(()=>panel.close());
+ await panel.open();view.folder(folder).click();
+ return {view,pets,files,requests,bin,policy,panel};
+}
+
+test('Delete confirms the selected Petz together and recycles only their saved files',async t=>{
+ const {view,pets:[first,keep,last],files,requests,bin}=await petSelection(t);
+ view.row(first.file).click();view.row(last.file).fire('click',{ctrlKey:true});
+ assert.equal(view.button('Delete').disabled,false);
+ view.button('Delete').click();
+ const question=view.question();
+ assert.match(question.text,/2 .*Recycle Bin.*3 days/);
+ assert.ok(question.text.includes(first.file)&&question.text.includes(last.file)&&!question.text.includes(keep.file));
+ question.buttons[1].click();
+ assert.deepEqual(requests,[]);assert.deepEqual(await bin.list(),[]);
+ view.row(last.file).fire('keydown',{key:'Delete'});
+ view.question().buttons[0].click();await localFilesIdle(view);
+ assert.deepEqual(files,[keep]);
+ assert.match(view.status().textContent,/2 of 2/);
+ assert.deepEqual(requests.filter(([action])=>action==='remove').map(([,request])=>request).sort((a,b)=>a.id-b.id),
+  [first,last].map(({file,id,hexPetKey})=>({file,id,hexPetKey})));
+ const archived=await bin.list();
+ assert.deepEqual(archived.map(item=>item.name).sort(),[first.file,last.file].sort());
+ for(const item of archived){
+  assert.equal(item.folder,'petz');
+  await bin.restore(item.id,async bytes=>assert.deepEqual(bytes,Uint8Array.of(item.name===first.file?first.id:last.id)));
+ }
+});
+
+test('Select All in Petz excludes folder shortcuts and refuses a protected selection before deleting anything',async t=>{
+ const {view,pets,requests,bin,policy}=await petSelection(t);
+ pets[1].leave=false;
+ view.row(pets[0].file).fire('keydown',{key:'a',ctrlKey:true});
+ view.row(pets[0].file).fire('keydown',{key:'Delete'});
+ assert.equal(view.question(),null);assert.equal(view.status().dataset.code,'pet-mother');
+ assert.deepEqual(requests,[]);
+ pets[1].leave=true;
+ view.button('Delete').click();
+ assert.match(view.question().text,/3 selected/);
+ policy.allowed=()=>false;
+ view.question().buttons[0].click();await localFilesIdle(view);
+ assert.deepEqual(requests,[]);assert.deepEqual(await bin.list(),[]);
+});
+
+test('Deleting selected Returned copies keeps refused files and never targets matching adopted Petz',async t=>{
+ const {view,pets,files,requests,bin}=await petSelection(t,'returned');
+ const rows=view.rows();pets[1].refused='pet-delete-failed';
+ rows[0].click();view.rows().at(-1).fire('click',{shiftKey:true});
+ view.row(pets[0].file).fire('contextmenu');
+ view.one('[data-file-menu]').children.find(button=>button.textContent==='Delete').click();
+ assert.match(view.question().text,/returned copies/i);
+ view.question().buttons[0].click();await localFilesIdle(view);
+ assert.deepEqual(files,[pets[1]]);
+ assert.match(view.status().textContent,/2 of 3/);
+ assert.deepEqual(requests,pets.flatMap(({file})=>['read','remove'].map(action=>[action,{file,returned:true}])));
+ assert.deepEqual((await bin.list()).map(item=>item.name).sort(),[pets[0].file,pets[2].file].sort());
+ assert.ok(view.results().some(line=>line.name===pets[1].file&&line.code==='pet-delete-failed'));
+});
+
+test('Closing File Manager stops the remaining deletes and preserves surviving subfolder placements',async t=>{
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ const {view,pets,files,bin,panel}=await petSelection(t,'petz',storage);
+ const tree=createFileManagerFolders({storage,game:'petz'}),category=tree.category('petz'),id=category.create('','Group');
+ category.moveMany([],pets.map(pet=>pet.file),id);
+ view.one('[data-file-nav=refresh]').click();await localFilesIdle(view);
+ view.row('Group').click();view.row('Group').fire('keydown',{key:'Enter'});
+ const first=view.names()[0];
+ view.row(first).fire('keydown',{key:'a',ctrlKey:true});
+ view.button('Delete').click();view.question().buttons[0].click();
+ panel.close();await localFilesIdle(view);
+ assert.equal(files.length,2);assert.deepEqual((await bin.list()).map(item=>item.name),[first]);
+ tree.reload();
+ assert.equal(category.folder(first),'');
+ for(const pet of files)assert.equal(category.folder(pet.file),id);
+});
+
+test('Selecting multiple Runaway Petz never offers deletion',async t=>{
+ const {view,pets,requests}=await petSelection(t,'runaway');
+ view.row(pets[0].file).fire('keydown',{key:'a',ctrlKey:true});
+ assert.equal(view.button('Delete').disabled,true);
+ view.row(pets[0].file).fire('keydown',{key:'Delete'});
+ assert.equal(view.question(),null);assert.deepEqual(requests,[]);
+});
 
 const day=24*60*60*1000;
 test('The two bins expire each copy 72 hours after deletion, including while the game is closed',async t=>{
