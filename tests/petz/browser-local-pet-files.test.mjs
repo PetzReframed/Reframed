@@ -513,6 +513,16 @@ test('a pet file is read by its name in the folder, which is never a path',()=>{
  assert.equal(read.ok,true);assert.equal(read.name,FIRST+'.pet');assert.deepEqual(identifyLocalPetFile(read.name,read.bytes).pet.name,FIRST);
  for(const file of ['..\\'+FIRST+'.pet','C:\\Petz\\Adopted Petz\\'+FIRST+'.pet','Nobody.pet',null,42])assert.deepEqual(pets.read({file}),{ok:false,code:'missing'},String(file));
 });
+test('Delete refuses a pet that replaced a selected pet under the same filename',async()=>{
+ const removed=[],pets=gameSide({removed}),[selected,,other]=pets.list();
+ const {file,id,hexPetKey}=selected;
+ assert.deepEqual(await pets.remove({file,id,hexPetKey:other.hexPetKey}),{ok:false,code:'file-changed'});
+ assert.deepEqual(await pets.remove({file,id:other.id,hexPetKey}),{ok:false,code:'file-changed'});
+ assert.deepEqual(removed,[]);
+ assert.equal((await pets.remove({file,id,hexPetKey})).ok,true);
+ assert.deepEqual(removed,[id]);
+});
+
 test('Delete is the pet removal Cheat Options had: only a pet of this game, its refusals as the window\'s codes',async()=>{
  const removed=[],pets=gameSide({removed});
  assert.deepEqual(await pets.remove({file:FIRST+'.pet'}),{ok:true,name:FIRST,file:FIRST+'.pet'});assert.deepEqual(removed,[3000]);

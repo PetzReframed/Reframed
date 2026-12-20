@@ -86,6 +86,55 @@ test('Petz 4 long pants preserve edited colors in the Petz 5 slot',t=>{
  assert.equal(new TextDecoder().decode(resource.bytes),flat('Pant_Long',29));
 });
 
+test('Petz 4 closet frames use the converted dimensions for their unpacked offsets',async()=>{
+ const {encodeSprite,filmstripSprite,validateToySprite,scan}=await import('../../web/petz/browser-item-sprites.js');
+ const pixels=Uint8Array.of(15,16,17,0,18,19,20,0);
+ const frames=[0,4].map(at=>({x:0,y:0,width:3,height:1,block:{at,stride:4}}));
+ const groups=[{name:'AwayA',frames}],original=new Uint8Array(encodeSprite(pixels,groups));
+ encodeSprite(pixels,groups,original);
+ const header=Buffer.alloc(92);
+ header.writeUInt32LE(101);header.writeUInt16LE(2,4);header.writeUInt16LE(2,6);header.writeUInt16LE(1,8);
+ for(const at of [12,52]){header.writeInt16LE(2,at+4);header.writeInt16LE(1,at+6);}
+ header.write('AwayA',28);header.writeUInt32LE(4,84);header.writeUInt32LE(4,88);
+ const sprite=filmstripSprite(original,header,pixels);
+ const second=scan(sprite)[0].frames[1].record;
+ assert.equal(second[16],2);
+ second[16]=1;
+ assert.throws(()=>validateToySprite(original,sprite,true));
+});
+
+test('A custom garment can use its own slot, species anchors and connected balls',async t=>{
+ const {decodeClothingDefinition}=await import('../../web/petz/clothing-definition.js');
+ const name='Arrow Hat.clo';
+ const base='[Add Clothing]\nHat2\nend\n100 100 60\n-24 0 0 0 20 35 0 0 1 5 -1\nend\nend\n';
+ const model='[Add Clothing]\nShirt\n\n\\art\\textures\\hair6.bmp 1\nend\n110 104 60\n'+
+  '#2.A\n-50 0,20,0 -1 -1 1 0 -1 -3 -1\n#1\n-6 0 20 0 -1 -1 1 0 -1 -3 -1\n##\n'+
+  '0, 4, 8, 0, 90, 0, -1, 0, -1, 15, 0\nend\n0 1 0 -1 25 25 100 100 -1 -1\nend\n';
+ const bytes=garmentModule(t,name,model);
+ changeText(bytes,'CLZ','90','70');
+ const stock=inspectItemFile(name,bytes);
+ assert.throws(()=>itemResources(stock,bytes,garmentRows(stock,base)),refusal('appearance'));
+ const custom=alias(bytes,30001),info=inspectItemFile(name,custom);
+ const resources=file=>itemResources(info,file,garmentRows(info,base));
+ const [edit]=resources(custom);
+ assert.equal(edit.type,'CLZ');
+ for(const species of ['cat','dog']){
+  const outfit=decodeClothingDefinition({bytes:edit.bytes,species,resolveTexture:()=>null});
+  assert.equal(outfit.category,1);
+  assert.deepEqual(outfit.addedBalls.map(ball=>ball.parent),[species==='dog'?-50:-6,0]);
+  assert.equal(outfit.addedBalls[1].color,70);
+  assert.deepEqual(outfit.lines[0].slice(0,2),[0,1]);
+ }
+ for(const [from,to] of [
+  ['Shirt','Other'],['#2.A','#2.B'],['#1\n','##\n'],['-50','-99'],['-6 ','87 '],
+  ['hair6.bmp 1','hair6.bmp 2'],['110 104 60','110 104 00'],['0, 4','1, 4'],['15, 0','15, 1'],['0 1 0 -1','0 2 0 -1'],['0 1 0 -1','0 0 0 -1']
+ ]){
+  const invalid=new Uint8Array(custom);
+  changeText(invalid,'CLZ',from,to);
+  assert.throws(()=>resources(invalid),refusal('appearance'),to);
+ }
+});
+
 test('File Manager publishes toys and clothing while the game is running',async()=>{
  const {localFileFolder,localFileNeedsBreedTools}=await import('../../web/petz/browser-local-files-types.js');
  for(const folder of ['toyz','clothes']){

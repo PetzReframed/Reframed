@@ -62,7 +62,8 @@
 //   - addBegin(), addFile(file, bytes, conflicts), addEnd(): the files of one Upload or drop. addFile stores the file
 //     or pushes {found, key, mine, game} to conflicts; a throw is the file's refusal. keep(found, replace): stores a
 //     conflict the player answered Replace to. replaceQuestion(question): its text (default: the two sentences).
-//   - askDelete(): true when the game asks (or refuses) by itself; deleteQuestion(question): the text; remove(question):
+//   - deletesMultiple(folder): opt in to one confirmation for selected files, each removed with its usual safeguards.
+//   - askDelete(entries): true when the game asks (or refuses) by itself; deleteQuestion(question): the text; remove(question):
 //     deletes and returns status text, or returns {confirm} for a separate permanent deletion question.
 //     rename(entry, typed, folder), read(entry): likewise ({name, bytes, done: the
 //     game's own sentence for the finished download, or none}).
@@ -180,6 +181,9 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const available=()=>p.loaded&&!p.question&&!p.renaming;
   // Whether the chosen row has a file and its folder the action (downloads, renames, deletes).
   const can=what=>{const entry=chosen();return !p.question&&!p.renaming&&entry&&(what==='downloads'||!fixed(entry))&&(entry.directory?what!=='downloads':Boolean(entry.key)&&hooks[what]?.(p.folder)!==false);};
+  // Select All includes folder shortcuts. A group delete never enters a folder.
+  const deleteFiles=()=>hooks.deletesMultiple?.(p.folder)?targets().filter(entry=>!entry.directory&&!fixed(entry)):[];
+  const canDelete=()=>group?available()&&hooks.deletes?.(p.folder)!==false&&deleteFiles().length>0:can('deletes');
   // Virtual categories can organize existing entries without accepting uploads.
   const canUpload=()=>p.root||listed.find(f=>f.id===p.folder)?.uploads!==false;
   // Places that never change size. stack(): elements that share one place, which is as tall as the tallest of them;
@@ -187,7 +191,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const stack=(...children)=>{const s=node('div');Object.assign(s.style,{display:'grid'});for(const c of children){c.style.gridArea='1 / 1';c.style.minWidth='0';s.append(c);}return s;},show=(element,on)=>{element.style.visibility=on?'visible':'hidden';},lines=(element,count)=>Object.assign(element.style,{boxSizing:'content-box',height:count+'lh',overflowY:'auto',overflowWrap:'anywhere'});
   // The toolbar.
   const fileInput=node('input');fileInput.type='file';fileInput.multiple=true;fileInput.hidden=true;fileInput.setAttribute('aria-label',t('localFiles.upload.label'));
-  const uploadButton=button(t('localFiles.action.upload'),async()=>fileInput.click(),canUpload),downloadButton=button(t('localFiles.action.download'),()=>save(),()=>typeof download==='function'&&can('downloads')),renameButton=button(t('localFiles.action.rename'),async()=>askRename(),()=>can('renames')),deleteButton=button(t('localFiles.action.delete'),async()=>askDelete(),()=>can('deletes'));
+  const uploadButton=button(t('localFiles.action.upload'),async()=>fileInput.click(),canUpload),downloadButton=button(t('localFiles.action.download'),()=>save(),()=>typeof download==='function'&&can('downloads')),renameButton=button(t('localFiles.action.rename'),async()=>askRename(),()=>can('renames')),deleteButton=button(t('localFiles.action.delete'),async()=>askDelete(),canDelete);
   fileInput.addEventListener('change',()=>{const files=[...(fileInput.files??[])];fileInput.value='';if(files.length&&alive())void add(files);});
   const nav=(key,action,allowed=available)=>{const b=button(caption(key),action,allowed);b.dataset.fileNav=key;b.style.minWidth='0';b.title=b.textContent;return b;};
   const backward=nav('back',()=>travel(history,future),()=>available()&&history.length>0);
@@ -317,6 +321,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    if(group){
     if([' ','Delete','F2','Enter'].includes(e.key))e.preventDefault();
     if(e.key===' ')toggleGroup();
+    if(e.key==='Delete')askDelete();
     return;
    }
    const entry=chosen();
@@ -525,6 +530,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   // Puts a question over the lists, with the keyboard on its first button.
   function ask(asked){p.question=asked;render();body.scrollTop=Math.max(0,panes.offsetTop-body.offsetTop-8);questionButtons.querySelector('button')?.focus();}
   function askDelete(){
+   if(group){const entries=deleteFiles();if(entries.length)hooks.askDelete(entries);return;}
    const directory=chosen();if(directory&&fixed(directory)){message(t('localFiles.readonly'));return;}
    if(directory?.directory){ask({kind:'delete',entry:directory});return;}
    if(hooks.askDelete?.()===true)return;
@@ -588,6 +594,28 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   function answer(yes){
    const q=p.question;if(!q||p.busy)return;p.question=null;
    if(q.kind==='delete'){if(!yes){render();focusList();return;}
+    if(q.entries){
+     void run(async()=>{
+      const deleted=[];
+      p.results=[];
+      for(const entry of q.entries){
+       if(!alive())break;
+       const name=fileKey(entry);
+       try{
+        const text=await hooks.remove({entry});
+        deleted.push(name);result('deleted',name,text);
+       }catch(reason){
+        result('refused',name,t('localFiles.result.notDeleted',{name,reason:refusal(reason,t)}),{code:reason?.code??'other'});
+        if(!(reason instanceof LocalFileError))try{onError(reason);}catch{}
+       }
+      }
+      // Keep the completed removals even if the window closed during the last save.
+      if(p.subfolder&&deleted.length)try{category().moveMany([],deleted,'');}
+      catch(error){try{onError(error);}catch{}return caption('changed');}
+      return t('localFiles.done.deletedSelection',{deleted:deleted.length,count:q.entries.length});
+     }).then(()=>{if(alive())focusList();});
+     return;
+    }
     if(q.entry.directory){folderChange(f=>f.remove(q.entry.directory));return;}
     let confirm;
     void run(async()=>{
@@ -748,7 +776,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    for(let i=controls.length-1;i>=0;i--)if(!controls[i].element.isConnected&&controls[i].question)controls.splice(i,1);
    if(q){
     const offer=(label,yes)=>{const b=button(label,async()=>answer(yes));controls.at(-1).question=true;questionButtons.append(b);return b;};
-    if(q.kind==='delete'){questionText.textContent=q.entry.directory?t('localFiles.explorer.deleteFolder',{name:q.entry.name}):hooks.deleteQuestion?.(q)??t('localFiles.confirm.delete',{name:q.entry.name});if(q.permanent){offer(t('localFiles.action.cancel'),false);offer(t('localFiles.action.deletePermanently'),true);}
+    if(q.kind==='delete'){questionText.textContent=q.entry?.directory?t('localFiles.explorer.deleteFolder',{name:q.entry.name}):hooks.deleteQuestion?.(q)??t('localFiles.confirm.delete',{name:q.entry.name});if(q.permanent){offer(t('localFiles.action.cancel'),false);offer(t('localFiles.action.deletePermanently'),true);}
      else{offer(t('localFiles.action.delete'),true);offer(t('localFiles.action.cancel'),false);}
     }
     else{const theirs=q.conflicts.filter(c=>c.game&&!c.mine).map(c=>c.found.name),mine=q.conflicts.filter(c=>c.mine||!c.game).map(c=>c.found.name);questionText.textContent=hooks.replaceQuestion?.(q)??[theirs.length?t('localFiles.confirm.replaceOriginal',{names:i18n.list(theirs)}):'',mine.length?t('localFiles.confirm.replaceOwn',{names:i18n.list(mine)}):''].filter(Boolean).join('\n');offer(t('localFiles.action.replace'),true);offer(t('localFiles.action.skip'),false);}
