@@ -1,9 +1,7 @@
-"""Compare the White and Blue Pillow with a supplied Babyz installation (babyz/toys.md#the-white-and-blue-pillow).
+"""Compare the White and Blue Pillows with stock Babyz data (babyz/toys.md#the-white-and-blue-pillow).
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_pillows`. The cases compare the bytes of
-`Babyz.exe` and of the two pillow modules at the addresses the page cites, the modules' slots, imports, catalogue and
-filmstrips and a generated Attic's pillows, so a different build fails instead of passing silently, and build the Attic's
-pages in both window layouts. Nothing is written to the installation.
+Set BABYZ_GAME_DIR to rebuilt files or an installation to check the pillow modules, scripts, generated Attic
+placements and both window layouts. An installation also checks the original Babyz.exe routines and ball table.
 """
 import json
 import os
@@ -18,11 +16,14 @@ import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names, room_records
 from tools.babyz.closet import CLOSETS, closet_toys
 from tools.babyz.entry_animation import entry_animation
 from tools.babyz.nursery_browser import filmstrip_group, saved_toy_placements
 from tools.babyz.nursery_preview import centering_offset, named_frame
+from tools.babyz.pose_preview import entry_pose_view
+from tools.babyz.program import script_source
 from tools.babyz.room_browser import PILLOW_INSTRUCTIONS, write_room_page
 from tools.babyz.room_inventory import catalogue
 from tools.babyz.room_preview import ROOMS, room_module, toy_layer
@@ -200,17 +201,18 @@ class InstalledPillowTests(unittest.TestCase):
                   for match in re.finditer(rb"\xc6[\x80-\x87]\xdc\x3d\x00\x00(.)", code, re.S)}
         self.assertEqual((len(reads), writes), (FLAG_READS, FLAG_WRITES))
         self.assertEqual(code.count(b"\xdc\x3d\x00\x00"), FLAG_READS + len(FLAG_WRITES))
+        self.assertEqual(struct.unpack("<II", exe.get_data(0x794694 + 4 * 16 - base, 8)), (4, 70))
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltPillowTests(unittest.TestCase):
     def test_the_pillows_share_the_house_seating_and_sleeping_actions(self):
         game = Path(GAME_DIR)
-        exe = pefile.PE(str(game / "Babyz.exe"), fast_load=True)
-        self.assertEqual(struct.unpack("<II", exe.get_data(0x794694 + 4 * 16 - exe.OPTIONAL_HEADER.ImageBase, 8)),
-                         (4, 70))
         module = PeFile(game / "Resource/BabyzRez.dll")
-        executable = (game / "Babyz.exe").read_bytes()
+        commands = script_source(game)
         for house in (False, True):
             with self.subTest(house=house):
-                entry = entry_animation(module, executable, 0, 0, pose_variant=0, include_held=True, include_crib=house,
+                entry = entry_animation(module, commands, 0, 0, pose_variant=0, include_held=True, include_crib=house,
                                         include_couch=house, include_table=house, include_reach=True, include_pillow=True)
                 candidate = entry["candidates"][0]
                 self.assertTrue(candidate["scripts"]["pillow"])
@@ -271,12 +273,21 @@ class InstalledPillowTests(unittest.TestCase):
     def test_attic_pages_carry_the_pillows(self):
         game = Path(GAME_DIR)
         points = dict(ROOMS["Attic"].larger)
+        # Both layouts use the same baby and pillow actions.
+        colors = indexed_bitmap(room_module(game, "Attic").get("BMP", ROOMS["Attic"].backdrop))[3]
+        pose = entry_pose_view(game, colors, 0, 0, 0, room_pose=True, interactive=True, reach=True,
+                               live=True, pillow=True)
         pages = {}
         with TemporaryDirectory() as temp:
             for layout in ("larger", "smaller"):
                 page = Path(temp) / f"attic-{layout}.html"
-                write_room_page(game, "Attic", page, smaller_layout=layout == "smaller")
-                pages[layout] = page.read_text(encoding="utf-8")
+                # Check the house parts without embedding and encoding the full pose library twice.
+                rooms = []
+                write_room_page(game, "Attic", page, smaller_layout=layout == "smaller", pose_view=pose, house=rooms)
+                room, = rooms
+                self.assertIn('"data-pillow-ball":4', room.pose_view)
+                parts = room.parts
+                pages[layout] = "\n".join((parts.instructions, parts.scene, parts.data, parts.lines))
         for layout, html in pages.items():
             for name, (kind, _, _, film, used, _) in PILLOWS.items():
                 with self.subTest(layout=layout, toy=name):
@@ -309,7 +320,6 @@ class InstalledPillowTests(unittest.TestCase):
                 self.assertIn("Drag the white pillow, the blue pillow, ", html)
                 self.assertIn(PILLOW_INSTRUCTIONS.strip(), html)
                 self.assertIn("Lower the baby close to the floor over a pillow", html)
-                self.assertIn('"data-pillow-ball":4', html)
                 carry = ("Press the brown rag doll, the blue pillow, the stuffed man or the white pillow "
                          "and drag to carry it.")
                 self.assertEqual(carry in html, layout == "larger")
@@ -327,9 +337,6 @@ class InstalledPillowTests(unittest.TestCase):
         bank = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', larger)[1])["stuffedMan"]
         self.assertEqual((bank["squeak"], len(bank["clips"])), ([0, 1], 2))
 
-
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
-class RebuiltPillowTests(unittest.TestCase):
     def test_saved_attic_keeps_the_pillows_where_the_first_fill_puts_them(self):
         game = Path(GAME_DIR)
         data = room_records("Attic")
