@@ -510,6 +510,11 @@ The three solid portions also pass through the house's chew update and the origi
 They request mouth layer 11 and count exactly one meal. The check supplies frame counts.
 It does not measure playback time or reproduce removal of the food sprite.
 
+The [save header](save-layout.md) goes through the original reader at `0x5ebd12`
+and writer at `0x5ebc8e`. The reader stops before deriving a disk filename. The
+original byte sum at `0x5fb484` checks the header and the complete body of each
+browser result, including the dependent baby when present.
+
 The original writer must produce the browser's care bytes, from the first body marker
 through all nine brain values. The check then clears those fields and loads the browser
 copy with the original reader. This comparison covers the fixed care block. It stops

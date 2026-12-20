@@ -1,4 +1,4 @@
-"""Compare generated meals with the original care reader, chewing, feeding and writer in an isolated CPU."""
+"""Compare generated meals, care fields and save checksums with the original routines in an isolated CPU."""
 
 import argparse
 from base64 import b64decode, b64encode
@@ -10,8 +10,8 @@ import struct
 import subprocess
 
 from server.petz.assets import PeFile
-from tests.babyz.baby_fixture import body, framed
-from tools.babyz.care_fields import BODY, BRAINS, BRAIN_COUNT, fed_copy
+from tests.babyz.baby_fixture import TWIN_CODE, body, framed
+from tools.babyz.care_fields import BODY, BRAINS, BRAIN_COUNT, checked_body, fed_copy
 
 # Initial fullness and fatness, flavor, random word, final fullness and fatness.
 # The same observations run in source CI without an installation or emulator.
@@ -44,7 +44,7 @@ def browser_meals():
     rows = []
     for index, (fullness, fatness, flavor, draw, _, _) in enumerate(MEALS):
         dependent = body() if index % 2 else b""
-        source = framed(body(dependent=dependent), 2 if dependent else 1)
+        source = framed(body(dependent=dependent), 2 if dependent else 1, code=TWIN_CODE if dependent else None)
         save = fed_copy(source, fullness=fullness, fatness=fatness, last_meal_time=NOW - 300)
         rows.append([b64encode(save).decode("ascii"), flavor, draw, NOW + index])
     script = """
@@ -110,13 +110,13 @@ def check(game):
 
     exe = PeFile(game / "Babyz.exe")
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
-    # Only the chew path, meal, flavor, chance, XBrain and fixed save fields are mapped. No OS or filesystem.
-    for page in (0x40f000, 0x411000, 0x434000, 0x492000, 0x493000, 0x5a1000, 0x603000):
+    # Only the chew, meal, save and checksum routines are mapped. No OS or filesystem.
+    for page in (0x40f000, 0x411000, 0x434000, 0x492000, 0x493000, 0x5a1000, 0x5eb000, 0x5fb000, 0x603000):
         cpu.mem_map(page, 4096, UC_PROT_READ | UC_PROT_EXEC)
     for start, end in ((0x40f340, 0x40f35a), (0x4113d0, 0x4113f6), (0x434098, 0x43417a),
                        (0x43463f, 0x434643), (0x492f81, 0x49311b),
-                       (0x493426, 0x493464), (0x5a19e4, 0x5a1ac6), (0x603b72, 0x603d45),
-                       (0x603d72, 0x603f44)):
+                       (0x493426, 0x493464), (0x5a19e4, 0x5a1ac6), (0x5ebc8e, 0x5ebdd9),
+                       (0x5fb484, 0x5fb4d6), (0x603b72, 0x603d45), (0x603d72, 0x603f44)):
         offset = exe.rva_offset(start - 0x400000, end - start)
         cpu.mem_write(start, exe.data[offset:offset + end - start])
     # Read the virtual slots and stream marker from the same program.
@@ -126,6 +126,8 @@ def check(game):
         cpu.mem_write(address, exe.data[offset:offset + size])
     baby, food, info, brains, stack = 0x100000, 0x108000, 0x10d000, 0x10e000, 0x10ff00
     cpu.mem_map(baby, 0x10000, UC_PROT_READ | UC_PROT_WRITE)
+    header, sum_stream = 0x110000, 0x110600
+    cpu.mem_map(header, 4096, UC_PROT_READ | UC_PROT_WRITE)
 
     def store(at, *values):
         cpu.mem_write(at, struct.pack(f"<{len(values)}I", *values))
@@ -178,13 +180,35 @@ def check(game):
 
     cpu.hook_add(UC_HOOK_CODE, layer, begin=frames, end=clear)
 
-    def call(start, end, this, argument):
+    def call(start, end, this, argument, *, count=2000):
         cpu.reg_write(UC_X86_REG_ECX, this)
         cpu.reg_write(UC_X86_REG_ESP, stack)
         store(stack, returned, argument)
-        cpu.emu_start(start, end, timeout=100_000, count=2000)
+        cpu.emu_start(start, end, timeout=100_000, count=count)
         if cpu.reg_read(UC_X86_REG_EIP) != end:
             raise RuntimeError(f"Care routine {start:#x} did not finish")
+
+    def original_sum(data):
+        # The stream at 0x604050 buffers 512 bytes between offsets 0x4c and 0x24c.
+        # Sum each buffer with the program's own byte loop, allowing 18 instructions per byte.
+        buffer = sum_stream + 0x4c
+        total = 0
+        for start in range(0, len(data), 512):
+            block = data[start:start + 512]
+            cpu.mem_write(buffer, block)
+            store(sum_stream + 0x18, buffer, buffer + len(block))
+            call(0x5fb484, returned, sum_stream, 0, count=10_000)
+            total += cpu.reg_read(UC_X86_REG_EAX)
+        return total & 0xffff
+
+    def check_envelope(save, encoded):
+        if encoded != save[:BODY]:
+            raise AssertionError("LoadInfo changed the browser save header")
+        # LoadAPet clears only the header sum before summing the header (0x5fd08f).
+        cleared = encoded[:0x31c] + b"\0\0" + encoded[0x31e:]
+        sums = original_sum(cleared), original_sum(checked_body(save))
+        if sums != struct.unpack_from("<HH", encoded, 0x31c):
+            raise AssertionError("Browser save checksums differ from the original sums")
 
     for index, (before, after, flavor, draw, now) in enumerate(browser_meals()):
         store(food + 0x4364, flavor)
@@ -193,13 +217,22 @@ def check(game):
             cpu.mem_write(info, bytes([0xff]) * 0x9b8)
             for slot in range(BRAIN_COUNT):
                 store(brains + slot * 0x2c, 0x6c8784, 0xffffffff)
-            stream = BytesIO(file[BODY:CARE_END])
+            stream = BytesIO(file)
+            # Stop LoadInfo::StreamIn after the child selector, before deriving a filename.
+            cpu.mem_write(header, bytes(0x538))
+            call(0x5ebd12, 0x5ebdd9, header, 0)
+            if stream.tell() != BODY or cpu.mem_read(header + 0x534, 4) != file[0x431:BODY]:
+                raise AssertionError("Unexpected header length or child selector")
             call(0x603d72, 0x603f44, info, 0)
-            if stream.tell() != CARE_END - BODY:
+            if stream.tell() != CARE_END:
                 raise AssertionError("Unexpected end of the fixed care block")
-            if feed and flavor == 5:
+            if not feed:
+                stream = BytesIO()
+                call(0x5ebc8e, returned, header, 0)
+                check_envelope(file, stream.getvalue())
+            elif flavor == 5:
                 call(0x5a19e4, returned, baby, food)
-            elif feed:
+            else:
                 store(baby + 0x7540, 4)
                 store(baby + 0x7550, food)
                 for step, (left, draw, remaining, action) in enumerate(CHEWS):
@@ -219,7 +252,7 @@ def check(game):
             call(0x603b72, 0x603d45, info, 0)
             if stream.getvalue() != after[BODY:CARE_END]:
                 raise AssertionError(f"Original meal {index} differs during {'feeding' if feed else 'reload'}")
-    print(f"Matched {len(MEALS)} meals including solid-food chews and reloaded every browser care block.")
+    print(f"Matched {len(MEALS)} meals including solid-food chews, save headers, checksums and care readback.")
 
 
 if __name__ == "__main__":

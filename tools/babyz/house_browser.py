@@ -402,6 +402,8 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     # The travel's module comes before the storage's, so that the storage keeps the baby in the room the player starts
     # in, and the pose view's module binds the baby in every room before the rooms' own modules.
     rooms_html = "\n".join(sections)
+    # A meal or a nap can happen outside the room with the bottle or the crib.
+    care = "&emsp;".join(part.care for part in order if part.care)
     stock_house = save is None and adoption is None
     data_file = game_dir / "baby.dat"
     outfits = adoption_catalog(data_file.read_text(encoding="cp1252")) if stock_house and data_file.is_file() else None
@@ -410,6 +412,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
                             stock_house=stock_house, outfits=outfits)
     main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage}{book_artwork(game_dir)}{photo_palette(colors)}
 {rooms_html}
+{care}
 {frame_model}{chest}{controls}<output id="baby-touch" aria-live="polite"></output>{POSE_VIEW.format(pose_view)}{save_copy_panel()}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
     data += movable_dolls(game_dir, colors, {name for part in order for name in part.dolls})

@@ -1506,6 +1506,7 @@ class RoomParts(NamedTuple):
     lines: str = ""
     scripts: str = ""
     dolls: tuple[str, ...] = ()
+    care: str = ""
 
 
 class HouseRoom(NamedTuple):
@@ -2064,7 +2065,7 @@ nurseryToys.addEventListener("babyz-rattle-shake", () => {
     if live_names:
         scripts += module_script(LIVE_MODULE)
     if house is not None:
-        house.append(HouseRoom(RoomParts("Nursery", (width, height), instructions, scene, below=energy + picture_controls,
+        house.append(HouseRoom(RoomParts("Nursery", (width, height), instructions, scene, below=picture_controls, care=energy,
                                          data=data, lines=lines, scripts=scripts, dolls=dolls), pose_view, held_sounds))
         return
     main = f"""<main><h1>Nursery</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_controls}

@@ -1,7 +1,7 @@
 """Compare crib and sleep actions and sounds with stock Babyz data (babyz/sleep.md).
 
-Set BABYZ_GAME_DIR to rebuilt files or an installation. With Babyz.exe present the installation checks
-also compare the original code and prepare a Nursery page in a temporary folder.
+Set BABYZ_GAME_DIR to rebuilt files or an installation. The resource checks prepare a Nursery page in a
+temporary folder. With Babyz.exe present the installation checks also compare the original executable.
 """
 from hashlib import sha256
 import json
@@ -11,11 +11,13 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.scp import Expression, ScpFile, command_table
+from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_house_travel import Page
 from tools.babyz.entry_animation import (CRIB_GROUPS, CRIB_LIFTS, LANDING_STATES, SLEEP_CUES, chair_frames,
                                          SNORE_ACTIONS, held_motion_prefix, vocal_actions)
@@ -431,9 +433,8 @@ class InstalledCribTests(unittest.TestCase):
         self.assertEqual((code[:4].hex(), code[6]), ("837d0801", 0xb8), f"state {state}")
         return struct.unpack_from("<I", code, 7)[0]
 
-    def test_reference_builds(self):
-        for name, digest in FINGERPRINTS.items():
-            self.assertEqual(sha256((GAME / name).read_bytes()).hexdigest(), digest, name)
+    def test_reference_executable(self):
+        self.assertEqual(sha256((GAME / EXE).read_bytes()).hexdigest(), FINGERPRINTS[EXE])
 
     def test_exports_and_table_slots_name_the_cited_routines(self):
         self.assertEqual({name: self.exports[name] for name in EXPORTS}, EXPORTS)
@@ -487,24 +488,6 @@ class InstalledCribTests(unittest.TestCase):
         ):
             with self.subTest(address=hex(at)):
                 self.assertEqual(self.code(at, len(expected) // 2), bytes.fromhex(expected))
-        # Each module sets adjective 23 to the base plus (rand() >> 2) % 11, always at least 75.
-        dolls = ("Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll")
-        for names, address, base in ((dolls, 0x1258, 90), (("White Pillow", "Blue Pillow"), 0x1378, 90),
-                                     (("Sponge",), 0x12f8, 80), (("Rag",), 0x13b7, 80), (("Towel",), 0x13b8, 80)):
-            for name in names:
-                with self.subTest(toy=name):
-                    toy = PeFile(GAME / "Resource/Toyz" / (name + ".toy"))
-                    offset = toy.rva_offset(address, 25)
-                    self.assertEqual(toy.data[offset:offset + 25].hex(),
-                                     f"c1f80299b90b000000f7f98bce83c2{base:02x}526a17ff933c020000")
-        # The large bear has twelve SetAdjValue calls in this block. Its push ecx is
-        # adjective 11, the divisor, and none of the remaining calls pushes 23.
-        bear = PeFile(GAME / "Resource/Toyz/Big Teddy Bear.toy")
-        offset = bear.rva_offset(0x1150, 0x123a - 0x1150)
-        setters = bear.data[offset:offset + 0x123a - 0x1150]
-        self.assertEqual(setters.count(bytes.fromhex("3c020000")), 12)
-        self.assertIn(bytes.fromhex("b90b000000f7f983c25a52518bceff933c020000"), setters)
-        self.assertNotIn(bytes.fromhex("6a17"), setters)
 
     def test_the_biorhythm_search_can_put_a_tired_baby_to_sleep_without_a_lift(self):
         goal = "?Filter@BabyGoalSleep@@UAEHAAVCharacterSprite@@W4GoalSearchContext@@W4EventName@@"
@@ -531,22 +514,6 @@ class InstalledCribTests(unittest.TestCase):
             with self.subTest(address=hex(at)):
                 self.assertEqual(self.code(at, len(expected) // 2), bytes.fromhex(expected))
         self.assertEqual(struct.unpack("<d", self.code(0x6cbcc8, 8))[0], 10.0)
-
-    def test_nursery_ledges_and_crib(self):
-        pe = pefile.PE(str(GAME / NURSERY), fast_load=True)
-        for rva, expected in NURSERY_CODE:
-            with self.subTest(rva=hex(rva)):
-                self.assertEqual(pe.get_data(rva, len(expected) // 2).hex(), expected)
-        rva, text = CRIB_SOUND_LIST
-        self.assertEqual(pe.get_data(rva, len(text)), text)
-
-        def value(at):
-            return struct.unpack("<i", pe.get_data(at, 4))[0]
-
-        ledges = [(tuple(0 if at is None else value(at) for at in rect), tuple(map(value, point)), value(turn),
-                   value(action), value(goal)) for rect, point, turn, action, goal in LEDGE_IMMEDIATES]
-        self.assertEqual(ledges, [(rect, point, turn, CRIB_ACTION, CRIB_GOAL)
-                                  for (rect, point), turn in zip(CRIB_LEDGES, CRIB_TURNS)])
 
     def test_pickups_by_script_state(self):
         # Action 17 in the sitting states 3 and 24 and the held states 6 and 62, the crib's lifts in its states and the
@@ -594,6 +561,79 @@ class InstalledCribTests(unittest.TestCase):
         self.assertEqual(self.code(0x5dcccc, 7).hex(), "c6807145000000")
         self.assertEqual(self.code(0x5dccb7, 5), b"\x68" + struct.pack("<I", 0x79a274))
         self.assertEqual(self.code(0x79a274, 41), b"\\Art\\Sprites\\Toyz\\Curs\\Sounds_Cursor.txt\0")
+        self.assertEqual(self.code(0x62f923, 4).hex(), "6a206a02")
+        self.assertEqual(self.code(0x68e0a4, 7).hex(), "c6827145000001")
+        for match, append, search in ((0x68df51, 0x68df5a, 0x68df86), (0x5dcdea, 0x5dcdf3, 0x5dce2b)):
+            self.assertEqual(self.code(match, 6).hex(), "6a206a006a02")
+            self.assertEqual((self.called(append), self.called(search)), (0x4087e0, 0x506140))
+        self.assertEqual(self.code(0x5dcebf, 7).hex(), "837de0000f9fc0")
+        self.assertEqual(self.code(0x5dced1, 22).hex(), "8a91210a000085d274188b45d825ff00000085c0740c")
+        # Each call plays first + (rand() >> 2) % count. Read the actual group bounds from those instructions.
+        for group, draw, play in (("awake", 0x5dd164, 0x5dd198), ("asleep", 0x5dd00c, 0x5dd03d),
+                                  ("crying", 0x5dd2c6, 0x5dd2fa)):
+            code = self.code(draw, 21)
+            self.assertEqual((code[:11] + code[15:19] + code[-1:]).hex(), "ff152c846c00c1f80299b9f7f983c252")
+            count, first = int.from_bytes(code[11:15], "little"), code[19]
+            self.assertEqual(self.code(play, 6).hex(), "ff9280030000")
+            self.assertEqual(INTERCOM_SOUNDS[group], range(first, first + count))
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltCribTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.module = PeFile(GAME / LIBRARY)
+        specs = command_table(script_source(GAME))
+        cls.master = ScpFile(cls.module.get("SCP", "BABY"), specs)
+        cls.sources = [("BABY", cls.master), ("CU", ScpFile(cls.module.get("SCP", "CU"), specs))]
+
+    def played(self, action_id: int, variant: int = 0) -> list:
+        """The actions a script of an action plays, with their counts, and the chance blocks around them."""
+        script = self.master.scripts[self.master.actions[action_id].scripts[variant]]
+        return [(op.command, *op.arguments) for op in script.instructions
+                if op.command in ("playAction2", "playLayeredVocalAction3", "startBlockChance1", "endBlock0")]
+
+    def test_reference_crib_resources(self):
+        self.assertEqual(sha256(self.module.data).hexdigest(), FINGERPRINTS[LIBRARY])
+        self.assertEqual(sha256((GAME / NURSERY).read_bytes()).hexdigest(), FINGERPRINTS[NURSERY])
+
+    def test_sleep_toys_set_the_soft_adjective_except_the_large_bear(self):
+        # Each module sets adjective 23 to the base plus (rand() >> 2) % 11, always at least 75.
+        dolls = ("Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll")
+        for names, address, base in ((dolls, 0x1258, 90), (("White Pillow", "Blue Pillow"), 0x1378, 90),
+                                     (("Sponge",), 0x12f8, 80), (("Rag",), 0x13b7, 80), (("Towel",), 0x13b8, 80)):
+            for name in names:
+                with self.subTest(toy=name):
+                    toy = PeFile(GAME / "Resource/Toyz" / (name + ".toy"))
+                    offset = toy.rva_offset(address, 25)
+                    self.assertEqual(toy.data[offset:offset + 25].hex(),
+                                     f"c1f80299b90b000000f7f98bce83c2{base:02x}526a17ff933c020000")
+        # The large bear has twelve SetAdjValue calls in this block. Its push ecx is
+        # adjective 11, the divisor, and none of the remaining calls pushes 23.
+        bear = PeFile(GAME / "Resource/Toyz/Big Teddy Bear.toy")
+        offset = bear.rva_offset(0x1150, 0x123a - 0x1150)
+        setters = bear.data[offset:offset + 0x123a - 0x1150]
+        self.assertEqual(setters.count(bytes.fromhex("3c020000")), 12)
+        self.assertIn(bytes.fromhex("b90b000000f7f983c25a52518bceff933c020000"), setters)
+        self.assertNotIn(bytes.fromhex("6a17"), setters)
+
+    def test_nursery_ledges_and_crib(self):
+        pe = pefile.PE(str(GAME / NURSERY), fast_load=True)
+        for rva, expected in NURSERY_CODE:
+            with self.subTest(rva=hex(rva)):
+                self.assertEqual(pe.get_data(rva, len(expected) // 2).hex(), expected)
+        rva, text = CRIB_SOUND_LIST
+        self.assertEqual(pe.get_data(rva, len(text)), text)
+
+        def value(at):
+            return struct.unpack("<i", pe.get_data(at, 4))[0]
+
+        ledges = [(tuple(0 if at is None else value(at) for at in rect), tuple(map(value, point)), value(turn),
+                   value(action), value(goal)) for rect, point, turn, action, goal in LEDGE_IMMEDIATES]
+        self.assertEqual(ledges, [(rect, point, turn, CRIB_ACTION, CRIB_GOAL)
+                                  for (rect, point), turn in zip(CRIB_LEDGES, CRIB_TURNS)])
+
+    def test_the_nursery_checks_for_the_intercom_on_exit(self):
         # The toy sets adjective 2 to 32. The Nursery clears the flag on entry, and checks that kind on exit,
         # excluding g_Case before setting it. Both the original modules and the executable have these instructions.
         with pefile.PE(str(GAME / "Resource/Toyz/Intercom.toy"), fast_load=True) as toy:
@@ -603,34 +643,25 @@ class InstalledCribTests(unittest.TestCase):
             self.assertEqual(room.get_data(0x261b, 6).hex(), "889971450000")
             self.assertEqual(room.get_data(0x26ca, 9).hex(), "6a20894c2420536a02")
             self.assertEqual(room.get_data(0x27a5, 19).hex(), "3b420c740ea14c4400108b08c6817145000001")
-        self.assertEqual(self.code(0x62f923, 4).hex(), "6a206a02")
-        self.assertEqual(self.code(0x68e0a4, 7).hex(), "c6827145000001")
-        for match, append, search in ((0x68df51, 0x68df5a, 0x68df86), (0x5dcdea, 0x5dcdf3, 0x5dce2b)):
-            self.assertEqual(self.code(match, 6).hex(), "6a206a006a02")
-            self.assertEqual((self.called(append), self.called(search)), (0x4087e0, 0x506140))
-        self.assertEqual(self.code(0x5dcebf, 7).hex(), "837de0000f9fc0")
-        self.assertEqual(self.code(0x5dced1, 22).hex(), "8a91210a000085d274188b45d825ff00000085c0740c")
-        # Each call plays first + (rand() >> 2) % count. Read the actual group bounds from those instructions.
-        library = PeFile(GAME / LIBRARY)
+
+    def test_intercom_recordings_match_the_three_crib_states(self):
+        library = self.module
         listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_CURSOR"))
         _, rows = sound_paths(library, listing)
         bank = sound_bank(library, library, listing.language, listing.name, INTERCOM_SOUNDS)
         self.assertEqual(len(bank["clips"]), 63)
-        for group, draw, play, prefixes in (
-            ("awake", 0x5dd164, 0x5dd198, ("INT_GIGGLE", "INT_IDLE")),
-            ("asleep", 0x5dd00c, 0x5dd03d, ("INT_SNOREIN", "INT_SNOREOUT")),
-            ("crying", 0x5dd2c6, 0x5dd2fa, ("INT_WHIMPER", "INT_WHINE")),
+        for group, first, stop, prefixes in (
+            ("awake", 18, 32, ("INT_GIGGLE", "INT_IDLE")),
+            ("asleep", 32, 44, ("INT_SNOREIN", "INT_SNOREOUT")),
+            ("crying", 44, 81, ("INT_WHIMPER", "INT_WHINE")),
         ):
-            code = self.code(draw, 21)
-            self.assertEqual((code[:11] + code[15:19] + code[-1:]).hex(), "ff152c846c00c1f80299b9f7f983c252")
-            count, first = int.from_bytes(code[11:15], "little"), code[19]
-            self.assertEqual(self.code(play, 6).hex(), "ff9280030000")
-            self.assertEqual(INTERCOM_SOUNDS[group], range(first, first + count))
-            self.assertEqual(bank[group], list(range(first - 18, first + count - 18)))
+            self.assertEqual(INTERCOM_SOUNDS[group], range(first, stop))
+            self.assertEqual(bank[group], list(range(first - 18, stop - 18)))
             names = [PureWindowsPath(rows[i].strip()).stem.upper() for i in INTERCOM_SOUNDS[group]]
             self.assertTrue(all(name.startswith(prefixes) for name in names))
 
-    def test_page_from_the_installation(self):
+    @patch("tools.babyz.closet.closet_names", attic_names)
+    def test_playable_nursery_crib_frames_lifts_and_audio(self):
         with TemporaryDirectory() as temp:
             output = Path(temp) / "nursery.html"
             write_browser_preview(GAME, output, play_nursery=True)
@@ -662,22 +693,6 @@ class InstalledCribTests(unittest.TestCase):
                 lift = CRIB_LIFTS.get(end, frames["landing-0"]["data-pickup-sequence"])
                 self.assertEqual({frames[frame]["data-pickup-sequence"] for frame in ids}, {lift})
         self.assertEqual(frames["landing-0"]["data-states"], "6,3")
-
-
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
-class RebuiltCribTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.module = PeFile(GAME / LIBRARY)
-        specs = command_table(script_source(GAME))
-        cls.master = ScpFile(cls.module.get("SCP", "BABY"), specs)
-        cls.sources = [("BABY", cls.master), ("CU", ScpFile(cls.module.get("SCP", "CU"), specs))]
-
-    def played(self, action_id: int, variant: int = 0) -> list:
-        """The actions a script of an action plays, with their counts, and the chance blocks around them."""
-        script = self.master.scripts[self.master.actions[action_id].scripts[variant]]
-        return [(op.command, *op.arguments) for op in script.instructions
-                if op.command in ("playAction2", "playLayeredVocalAction3", "startBlockChance1", "endBlock0")]
 
     def test_scripts_hold_the_crib_and_sleep_actions(self):
         groups = chair_frames(self.sources, self.master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True)

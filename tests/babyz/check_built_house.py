@@ -433,6 +433,8 @@ def check_nursery_bottle(page):
     kitchen = page.locator("#milk-bottle")
     before = kitchen.get_attribute("transform")
     care = page.locator("#baby-care")
+    expect(care).to_be_visible()
+    expect(page.locator("#baby-energy")).to_be_visible()
     pose = page.locator("#room-entry-pose")
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
     page.clock.pause_at(now + timedelta(seconds=2))

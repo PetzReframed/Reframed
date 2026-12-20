@@ -358,7 +358,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         motion = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
         scripts += f'<script type="module">{motion.read_text(encoding="utf-8")}</script>'
     if house is not None:
-        house.append(HouseRoom(RoomParts("Kitchen", (width, height), instructions, scene, below=below, data=toy_data,
+        house.append(HouseRoom(RoomParts("Kitchen", (width, height), instructions, scene, care=below, data=toy_data,
                                          lines=toy_lines, scripts=scripts, dolls=dolls), pose_view, held_sounds))
         return
     main = f"""<main><h1>Kitchen</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{prepared}{instructions}</p>{storage_panel("Kitchen", save)}
