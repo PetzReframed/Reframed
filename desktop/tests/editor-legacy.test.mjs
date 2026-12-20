@@ -71,6 +71,13 @@ test('Open File stages original Petz 4 modules with their verified kinds and exp
   const item=await workspace.openFile(name.toUpperCase(),bytes);
   assert.equal(item.kind,kind);
   assert.equal(item.name,name);
+  if(kind==='pig'||kind==='bunny'){
+   const folder=kind+'z';
+   const [listed]=JSON.parse((await workspace.invoke('list_drafts',{folder})).content[0].text);
+   assert.equal(listed.assetId,item.assetId);
+   assert.equal(listed.folder,folder);
+   assert.equal(listed.petz4,true);
+  }
   assert.deepEqual((await workspace.exportFile(item.assetId)).bytes,bytes);
   await assert.rejects(workspace.invoke('request_install',{assetId:item.assetId}),/export only/);
  }

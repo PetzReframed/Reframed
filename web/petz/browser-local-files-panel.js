@@ -460,6 +460,12 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    sync();return box;
   }
   let editorRows=[],editorFailed=false;
+  function breedCount(folder){
+   const matches=id=>folder==='breeds'?localFileFolder(id)?.parent==='breeds':id===folder;
+   // Installed breed files have a store key. Drafts and appearance overrides only appear under Editor.
+   return p.rows.filter(row=>matches(row.folder)).length+
+    editorRows.filter(row=>!row.editor.key&&matches(editorFileCategory(row.editor.kind))).length;
+  }
   async function refreshEditor(){
    if(!editor)return;
    try{
@@ -869,7 +875,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    folderCheck:(id,files)=>folderAction(id,files)?.checked??null,folderSpace,
    addBegin:()=>{dogz=[];},
    // The number beside a folder's name: the player's files there (the engine's size is in its row and in the usage line).
-   count:f=>f.id===RECYCLE?recycled.length:f.id===VOICE?0:f.id==='breeds'?p.rows.filter(r=>localFileFolder(r.folder)?.parent==='breeds').length:
+   count:f=>f.id===RECYCLE?recycled.length:f.id===VOICE?0:f.id==='breeds'||f.parent==='breeds'?breedCount(f.id):
     f.id==='wallpapers'?editorRows.filter(row=>row.editor.kind==='wallpaper').length:petsFolder(f.id)?petEntries(f.id).length:p.rows.filter(r=>r.folder===f.id).length,
    opened:folder=>folder===VOICE?'voice:engine':null, //its one row
    fileKey:entry=>entry.editor?.id??entry.file??entry.name,

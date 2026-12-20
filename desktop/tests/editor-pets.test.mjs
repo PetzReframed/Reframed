@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createAssetTools } from "../src/editor-assets.js";
-import { createPetTools, savedPetFilename } from "../src/editor-pets.js";
+import { createPetTools, fitPetHeight, savedPetFilename } from "../src/editor-pets.js";
 import { makeHexedBreed } from "../../tests/petz/custom-breed-fixture.mjs";
 import { gameFiles, gameFilesAvailable } from "../../tests/petz/game-files.mjs";
 import { authoredCurrentSave, setupAuthoredSave } from "../../tests/petz/native-authored-save-fixture.mjs";
@@ -448,6 +448,17 @@ function poseDirectory() {
   return bytes;
 }
 
+test("height fitting shrinks oversized poses and keeps usable measurements when a larger probe cannot fit", () => {
+  const stage = { points: 256, balls: 256 }, scales = { adult: stage, juvenile: stage };
+  const measure = ratio => ratio > 0.8 ? null : { width: Math.round(1200 * ratio), height: Math.round(660 * ratio) };
+  const fit = fitPetHeight(scales, 330, measure);
+  assert.ok(Math.abs(fit.height - 330) <= 1);
+  assert.ok(Math.abs(fit.width - 600) <= 2);
+  const limited = fitPetHeight(scales, 700, measure);
+  assert.ok(limited.height > 520 && limited.height <= 528);
+  assert.throws(() => fitPetHeight(scales, 330, () => null), /exceeds/);
+});
+
 test("pet_poses pages through the species animation directory and retains group numbers", async () => {
   const { call, petEditor } = fixture();
   const { assetId } = await call("pet_create", request);
@@ -457,6 +468,8 @@ test("pet_poses pages through the species animation directory and retains group 
     assert.deepEqual(value, { breed: "breed", module: false, resources: [{ type: "BHD", name: "CAT" }] });
     return { resources: [{ type: "BHD", name: "CAT", bytes: [null, bytes] }] };
   };
-  assert.deepEqual(await call("pet_poses", { assetId, offset: 1, limit: 1 }),
-    { total: 2, poses: [{ animation: 1, frames: 2 }] });
+  const page = await call("pet_poses", { assetId, limit: 1 });
+  assert.equal(page.nextOffset, 1);
+  assert.deepEqual(await call("pet_poses", { assetId, offset: page.nextOffset, limit: 1 }),
+    { total: 2, poses: [{ animation: 1, frames: 2, firstGlobalFrame: 1 }] });
 });

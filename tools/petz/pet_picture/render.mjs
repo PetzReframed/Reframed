@@ -7,6 +7,7 @@
 // The pet is posed as in the portrait the game takes of it (native-pet-picture.js): its head shot (headShot), standing
 // in three-quarter view with its head turned to the viewer. A view (VIEWS) poses it as the editor does instead.
 // The ranking of a species' clips (rankClips) reads their raw frames only, so a survey can choose which clips to draw.
+import { previewPassSpecs } from '../../../web/petz/editor/preview-model.js';
 import { inspectPetAppearance } from '../../../web/petz/pet-save.js';
 import { decodeLnzText, encodeLnzText } from '../../../web/petz/editor/lnz-text.js';
 import { lnzSections } from '../../../web/petz/custom-breed-file.js';
@@ -110,61 +111,9 @@ export function frameClip(read, species, frame) {
  return { clip, frame: frame - (clip ? ends[clip - 1] : 0) };
 }
 
-// [Key Balls] as server/petz/assets.py _key_ball_references reads them: the master's rows, replaced by the definition's
-// when it has the section; the first number of each row is a base ball, or negative for none.
-function keyBalls(master, definition, count, slots) {
- let references = slots.map(() => -1);
- for (const sections of [master, definition]) {
-  const rows = sections.get('key balls');
-  if (!rows) continue;
-  references = slots.map(row => {
-   if (rows.length <= row) return -1;
-   const value = numbers(rows[row])[0];
-   if (!Number.isInteger(value) || value < -(2 ** 31) || value >= count) throw Error('A [Key Balls] row is neither a base ball nor a negative none.');
-   return value;
-  });
- }
- return references;
-}
-// The head's members as server/petz/assets.py head_rotation_specs finds them: the base head balls, each added ball of a
-// head body area (its own column, else its parent's; a head ball added takes the area of the last line neighbour of
-// another area, lines read from the last), and the whisker ends.
-function headMembers(base, definition) {
- const count = base.baseBallCount, categories = [...NATIVE_BASE_BODY_AREAS[base.species]];
- (definition.get('add ball') ?? []).forEach((line, index) => {
-  const values = numbers(line), area = values[11], parent = base.attachments.balls[index]?.parent;
-  if (values.length < 13 || !Number.isInteger(area) || area < 0 || area > 20) throw Error('An added ball of the head needs a body area from 0 to 20.');
-  if (!Number.isInteger(parent) || parent < 0 || parent >= count + index) throw Error('An added ball of the head needs an earlier parent ball.');
-  categories.push(area || categories[parent]);
- });
- const lines = [...base.lines, ...base.attachments.lines];
- for (let ball = count; ball < categories.length; ball++) {
-  if (categories[ball] !== 8) continue;
-  let area = 8;
-  for (let at = lines.length - 1; at >= 0; at--) {
-   const { start, end } = lines[at];
-   if (start !== ball && end !== ball) continue;
-   const other = start === ball ? end : start;
-   if (categories[other] !== 1 && categories[other] !== 8) area = categories[other];
-  }
-  categories[ball] = area;
- }
- const members = new Set(base.head.balls);
- for (let ball = count; ball < categories.length; ball++) if ([8, 11, 12, 14, 15, 16, 17, 18, 20].includes(categories[ball])) members.add(ball);
- for (const { end } of [...base.whiskers, ...base.attachments.whiskers]) members.add(end);
- return [...members].sort((a, b) => a - b);
-}
-// What the game's draw order, depth shading and head turn read of a pet, and the editor's model leaves out because the
-// editor turns none of them on (preview-model.js): its key balls and the head's members (the neck, key ball 2, is the
-// pivot of the head's turn), read from the same rows as the server's individual model reads them (depth_order_specs,
-// shading_specs, head_rotation_specs). master: the species' master definition's bytes, or null for a breed that names
-// none.
+// Share the editor's head pivot and members, depth order and shading references.
 export function nativePassSpecs(base, appearance, master) {
- const masterSections = master ? lnzSections(master) : new Map(), definition = lnzSections(encodeLnzText(appearance.adult));
- const count = base.baseBallCount, order = keyBalls(masterSections, definition, count, [0, 3, 6, 4, 5]), neck = keyBalls(masterSections, definition, count, [2])[0];
- return { depthOrder: { headBall: order[0], mouthBalls: order.slice(1) },
-  shading: { referenceBalls: keyBalls(masterSections, definition, count, [1, 8]) },
-  headRotation: { pivot: neck >= 0 ? neck : null, balls: headMembers(base, definition) } };
+ return previewPassSpecs(base, lnzSections(encodeLnzText(appearance.adult)), master ? lnzSections(master) : new Map());
 }
 
 // The renderer of a loaded clip, as the editor makes it (visual-editor.js makeRenderer): a copy of the loaded model and

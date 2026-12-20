@@ -254,7 +254,7 @@ test('definition edits use visible palette indices and leave untouched color ali
 test('MCP draft saves share a storage limit across calls and refund failed writes',async()=>{
  let attempts=0;
  const workspace=createWorkspace({templates:{},application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){},
-  async saveDraft(){if(!attempts++)throw Error('Write failed');return 'Palettes / Editor';}});
+  async saveDraft(){if(!attempts++)throw Error('Write failed');return {location:'Palettes / Editor',savedName:'Mint.bmp (1)'};}});
  const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
  const {assetId}=await call('create_palette',{name:'Mint',colors:Array(256).fill('#123456')});
  const save=()=>call('save_draft',{assetId});
@@ -271,7 +271,7 @@ test('MCP saves game adjectives with an edited garment and checks the file again
  const templates={templates:()=>[{id:templateId,name}],template:()=>source};
  let saved;
  const open=()=>createWorkspace({templates,application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){},
-  async saveDraft(copy){saved=copy;return 'Clothes / Editor';}});
+  async saveDraft(copy){saved=copy;return {location:'Clothes / Editor',savedName:name+' (7)'};}});
  const workspace=open(),call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
  const base=await call('inspect_item_adjectives',{kind,templateId});
  assert.equal(base.defaults.color,5);
@@ -288,7 +288,10 @@ test('MCP saves game adjectives with an edited garment and checks the file again
  assert.deepEqual(workspace.get(revision.assetId).adjectives,adjectives);
  const {assetId}=await call('edit_asset',{kind,assetId:revision.assetId,colors:[{from:35,to:78}]});
  assert.equal(saved,undefined);
- assert.equal((await call('save_draft',{assetId})).location,'Clothes / Editor');
+ const result=await call('save_draft',{assetId});
+ assert.equal(result.location,'Clothes / Editor');
+ assert.equal(result.savedName,name+' (7)');
+ assert.equal(result.folder,'clothes');
  assert.equal(saved.assets.length,1);
  const reopened=open(),copy=reopened.get(await reopened.restore(saved));
  assert.deepEqual(copy.adjectives,adjectives);

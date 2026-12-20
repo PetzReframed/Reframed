@@ -93,6 +93,7 @@ describes how room cropping follows the available browser or desktop window.
 | [The Case search button trailed the dragged Case](bugs/port/case-search-button-trailed-the-dragged-case.md) | The search button was not placed with the Case's frame. |
 | [The port's Case buttons were drawn over toys and pets in front of the Case](bugs/port/case-buttons-drawn-over-toys-and-pets.md) | The magnifier and the gear were page elements over the whole game picture. |
 | [Pet pictures and photos had a black background](bugs/port/pet-pictures-had-a-black-background.md) | XFillRect read a palette copy that stayed zero. |
+| [Missing adoption dates showed January 1, 1970](bugs/port/missing-adoption-dates.md) | Undated editor pets now use their first save in the Petz folder. |
 | [Report a Bug... showed no introduction](bugs/port/report-a-bug-showed-no-introduction.md) | The statement that adds it sat inside a comment. |
 | [Portraits were drawn without the native full depth sort](bugs/port/portraits-drawn-without-the-full-depth-sort.md) | The renderer read +78e8 as zero during portrait capture. |
 | [Growing up part of a litter stopped the game at the Growing Up message](bugs/port/growing-up-part-of-a-litter-stopped-the-game.md) | Grow up grew one dependent at a time, and a litter restored with its first kitten still young left the dialog's first portrait at index -1. |

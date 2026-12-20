@@ -6,7 +6,7 @@ For Petz 4, you can also open original toys (.toy), clothes (.clo) and breeds (.
 
 For a .bmp file, select **Palettes**, **Skinz** or **Wallpapers** first if available. In other folders the editor opens it as a texture.
 
-**Save Draft** shows where to find your work in **File Manager**. Closing the editor clears unsaved drafts.
+**Save Draft** shows the exact numbered copy and its folder in **File Manager**. Closing the editor clears unsaved drafts.
 
 ## Ask the creator first
 
@@ -39,6 +39,10 @@ Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows e
 - If a connected client locks the Test Pen for a trial, click **Unlock Pen** to play with the pet or toy again. You can also end the trial.
 - Click the speaker to mute the game and recording previews. Click again to unmute. Closing the editor restores your usual sound settings.
 - Choose **Rotate View** to see the pet at game size. Drag to turn or tilt it. Hold Shift to spin it.
+- Click **Child** or **Adult** beside Zoom to compare life stages. **Saved Age** returns to the pet's actual age. These buttons end a live trial and open Rotate View. They keep a preview animation playing and leave the draft unchanged.
+- Ask your AI app to play a numbered clip from the Basic Petz Editor. It can loop the clip, slow it down or hold one frame.
+- Ask your AI app to turn the head independently, aim the eyes, adjust each eyelid or apply the game's depth order and shading to a still or moving pet.
+- Ask for a pet’s size in game pixels, then resize a copy by percentage or target height. Check the same pose again at **100%**. Rounding and the game’s size limits can affect the final height.
 - Use **+**, **−** or the mouse wheel to zoom. Click the percentage to return to **100%**.
 - **End Trial** stops play and keeps the draft.
 
@@ -53,6 +57,8 @@ The Test Pen can try these effects without changing your settings. After install
 You can ask your AI app to save the draft in File Manager. Each save makes a separate copy. It stays out of the game until you approve installation. Custom toys opened for a Test Pen preview stay preview-only.
 
 The app can set a toy or garment’s game traits, including color, material and weight, separately from its artwork. **Save Draft** keeps these changes. They apply to new items in the Test Pen and to approved Reframed appearances. A .toy or .clo export keeps the original game traits.
+
+When you open a breed, **Breeds** expands to show the species folders. Saving a pet keeps its breed with it under **Petz → Editor**. To keep a separate breed file, select the breed draft and choose **Save Draft**. You can also ask your connected app to save the linked breed separately.
 
 Click **Save Draft** to keep the selected version with its linked files. In **File → File Manager**, open the matching category and then **Editor**. Open **Breeds** to choose **Catz**, **Dogz**, **Pigz** or **Bunnyz**. Each has its own **Editor** folder. Look for garments in **Clothes → Editor** and Petz 4 Playpen wallpapers in **Wallpapers → Editor**. Double-click a saved draft or an installed item to open a copy. Choose **All Drafts** to see its linked files. MCP stays off until you start it.
 

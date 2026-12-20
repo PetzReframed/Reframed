@@ -141,10 +141,13 @@ test('A recovered draft becomes the active copy and leaves the bin',()=>{
 
 test('Breeds expands into the four species, counts their drafts and reopens a saved breed',()=>{
  const {drafts,stage,row,folder,count,home}=fixture();
- const cat=stage('cat','Spotted.cat'),dog=stage('dog','Spotted.dog'),toy=stage('toy','Roller.toy');
  const species=['catz','dogz','pigz','bunnyz'];
- assert.equal(folder('breeds').textContent,'Breeds (2)');
  assert.ok(species.every(id=>folder(id).hidden));
+ const cat=stage('cat','Spotted.cat'),dog=stage('dog','Spotted.dog'),toy=stage('toy','Roller.toy');
+ assert.equal(drafts.folder,'');
+ assert.equal(row(toy).hidden,false);
+ assert.equal(folder('breeds').textContent,'Breeds (2)');
+ assert.ok(species.every(id=>!folder(id).hidden));
  folder('breeds').click();
  assert.ok(species.every(id=>!folder(id).hidden));
  assert.equal(count.textContent,'2 items');
@@ -155,7 +158,10 @@ test('Breeds expands into the four species, counts their drafts and reopens a sa
  assert.equal(drafts.location('cat'),'File Manager → Breeds → Catz → Editor');
  home();
  assert.ok(species.every(id=>folder(id).hidden));
+ drafts.select(toy);
  drafts.setTarget('reframed','dog');
+ assert.equal(drafts.value,'');
+ assert.equal(row(toy).getAttribute('aria-selected'),'false');
  assert.equal(folder('dogz').hidden,false);
  assert.equal(row(dog).hidden,false);
  assert.equal(row(cat).hidden,true);
