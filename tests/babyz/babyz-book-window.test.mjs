@@ -20,7 +20,7 @@ import {browserPictureGalleryBmp} from "../../web/shared/browser-picture-gallery
 import {createBrowserPictureKeeper} from "../../web/shared/browser-picture-keep.js";
 import {loadBrowserPictureJxl} from "../../web/shared/browser-picture-jxl.js";
 import {sharedIndexedDB} from "../shared/shared-tab-idb-model.mjs";
-import {authoredBaby, memoryStorage} from "./kept-baby-fixture.mjs";
+import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const keeper = createBrowserPictureKeeper({Worker: null, quiet: 0});
 const MODULES = {
@@ -270,6 +270,25 @@ test("the Baby Book button and Ctrl+Z open the baby's book at its last page, or 
     assert.deepEqual(page.shown(), {open: true, title: `Baby Book for ${BABY}`, line: "Pg 3/3", cover: false,
       page: true, caption: "3"});
   });
+
+test("the chooser includes inactive adoptions before their first photo and finds their book without case", async () => {
+  const page = housePage(), save = authoredBaby({role: "other"});
+  const other = readBabySaveParts(save).name;
+  const care = {energy: 50, fullness: 50, fatness: 50, sickness: 0, medicine: 0, illness: 0,
+    chickenPox: 0, savedTime: 123, lastMealTime: 0};
+  page.storage.setItem("babyz:adoption:" + await sha256(save),
+    JSON.stringify({version: 1, name: other, room: "Nursery", care, house: true}));
+  page.bind();
+  page.keyZ();
+  await settle(() => page.box("Choose Baby Book"));
+  const chooser = page.box("Choose Baby Book"), list = chooser.descendants().find(node => node.localName === "select");
+  assert.deepEqual(list.children.map(option => option.textContent), [BABY, other]);
+  keepBook(page.storage, other.toUpperCase(), pagesOf(1));
+  list.selectedIndex = 1;
+  dispatch(page.doc, page.part(chooser, "OK"), "click");
+  await settle(() => page.win()?.open);
+  assert.deepEqual([page.shown().title, page.shown().line], [`Baby Book for ${other}`, "Pg 1/1"]);
+});
 
 test("several books are chosen from a list in alphabetical order, and Cancel opens none", async () => {
   const page = housePage();

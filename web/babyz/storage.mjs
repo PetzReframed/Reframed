@@ -200,6 +200,21 @@ export function keptBabies(storage) {
   return {babies, unreadable};
 }
 
+// The original book chooser includes all adopted babies, even before the first photo.
+// Keep their storage keys so a rename can distinguish the current baby from a namesake.
+export function bookOwners(storage) {
+  const names = new Map();
+  for (const [key, value] of babyzEntries(storage)) {
+    try {
+      if (key.startsWith(ADOPTION_PREFIX)) names.set(key, readAdoption(key, value).name);
+      else if (babyzBabyId(key)) names.set(key, readBabySaveParts(readBabyRecord(value).save).name);
+    } catch {
+      // Unreadable records cannot supply a name to the chooser.
+    }
+  }
+  return names;
+}
+
 // The Picture Gallery panel's choices (its sort, download format and details), each under its name after "babyz:".
 export const babyzPreferences = storage => ({get: key => storage.getItem(BABYZ_STORAGE_PREFIX + key),
   set: (key, value) => storage.setItem(BABYZ_STORAGE_PREFIX + key, value)});

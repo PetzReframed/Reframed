@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {checkBabyCopy, editCareFields, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
 import {babySaveHeaderSum, readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
+import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
 import {HOUSE_BABY_KEY, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
   babyzDevelopmentKey, babyzIllnessKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
@@ -553,6 +554,54 @@ test("the stock name cannot overwrite a different tab's changes or rename a code
   assert.match(different.status(), /cannot be read/);
   different.feed({energy: 4});
   assert.equal(JSON.parse(storage.getItem(key)).name, name);
+});
+
+test("a house rename carries the Baby Book and leaves no duplicate after a refused save or a stale tab", async () => {
+  const storage = memoryStorage(), id = await sha256(authoredBaby());
+  const page = bound(stockHouse(id), storage), older = bound(stockHouse(id), storage);
+  const name = page.nodes["babyz-stock-name"].value;
+  const next = readBabySaveParts(authoredBaby({role: "other"})).name;
+  const pages = [{photo: null, caption: "First meal"}];
+  keepBook(storage, name.toUpperCase(), pages);
+  const before = new Map(storage.values), write = storage.setItem;
+  for (const denied of [bookKey(next), "babyz:adoption:" + id]) {
+    storage.setItem = (key, value) => {
+      if (key === denied) throw new Error("full");
+      write(key, value);
+    };
+    page.rename(next);
+    assert.match(page.status(), /full/);
+    assert.deepEqual(storage.values, before);
+  }
+  storage.setItem = write;
+  page.rename(next);
+  assert.equal(storage.getItem(bookKey(name.toUpperCase())), null);
+  assert.deepEqual(loadBook(storage, next), pages);
+  older.rename(name.toLowerCase());
+  assert.match(older.status(), /Another tab/);
+  page.rename(next.toUpperCase());
+  assert.equal(storage.getItem(bookKey(next)), null);
+  assert.deepEqual(loadBook(storage, next), pages);
+  keepBook(storage, next, []);
+  assert.equal(storage.getItem(bookKey(next)), null);
+  assert.deepEqual(loadBook(storage, next.toUpperCase()), []);
+});
+
+test("stock adoptions and renames cannot claim another baby's name or an existing book", async () => {
+  const storage = memoryStorage(), id = await sha256(authoredBaby());
+  const page = bound(stockHouse(id), storage);
+  const save = authoredBaby({role: "other"}), name = readBabySaveParts(save).name;
+  const book = readBabySaveParts(authoredBaby({role: "source"})).name;
+  keepBaby(storage, await sha256(save), {save, room: "Nursery"});
+  keepBook(storage, book, [{photo: null, caption: "Earlier book"}]);
+  const before = new Map(storage.values);
+  for (const attempt of [page.rename, page.add]) {
+    for (const value of [name, book.toUpperCase()]) {
+      attempt(value);
+      assert.match(page.status(), /another name/i);
+      assert.deepEqual(storage.values, before);
+    }
+  }
 });
 
 test("a refused name change preserves a pending meal for the next backup", async () => {

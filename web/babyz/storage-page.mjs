@@ -26,7 +26,7 @@
 //   the Baby Book shows them (book.mjs), and Local Files takes photos and books in and gives them out
 //   (local-files.mjs). A page opened from disk has none of these.
 import {bindBabyzBook} from "./book.mjs";
-import {typedBookName} from "./book-plan.mjs";
+import {bookKey, storedBookKey, typedBookName} from "./book-plan.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
 import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWordMemory, readCareFields, readSavedCare,
   validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
@@ -34,7 +34,7 @@ import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
-import {ADOPTION_PREFIX, HOUSE_BABY_KEY, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
+import {ADOPTION_PREFIX, HOUSE_BABY_KEY, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
   babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, decodeBabySave, keepBaby, readAdoption, readBabyRecord, readKeptBaby}
   from "./storage.mjs";
 
@@ -605,6 +605,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       list.disabled = switchBaby.disabled = disabled || list.options.length < 2;
     }
   };
+  let book;
   if (naming) {
     nameInput.value = adoptionName;
     appearanceInput.value = appearance;
@@ -622,12 +623,36 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     function uniqueName(creating) {
       const name = typedBookName(nameInput.value);
       if (!name) throw new Error("Enter a name of up to 255 characters without file path symbols.");
-      for (const [id, other] of houseBabies(storage, first)) {
-        if ((creating || id !== adoptionId) && name.toLowerCase() === other.toLowerCase()) {
-          throw new Error("Choose another name so each baby has a separate Baby Book.");
+      if (!creating && name === adoptionName) return name;
+      if (book?.busy) throw new Error("Finish the current Baby Book action first.");
+      const claimed = "Choose another name so each baby has a separate Baby Book.";
+      const target = name.toLowerCase(), current = adoptionName.toLowerCase();
+      if ((creating || target !== current) && storedBookKey(storage, name)) throw new Error(claimed);
+      for (const [key, other] of bookOwners(storage)) {
+        if (!creating && key === recordKey) continue;
+        if (other.toLowerCase() === target) throw new Error(claimed);
+        if (!creating && other.toLowerCase() === current && storedBookKey(storage, adoptionName)) {
+          throw new Error("Two babies share the old book's name. The book cannot be moved safely.");
         }
       }
       return name;
+    }
+    function saveName(name, selected) {
+      const from = name === adoptionName ? null : storedBookKey(storage, adoptionName);
+      const to = bookKey(name);
+      const move = from !== null && from !== to;
+      // Copy first. If the adoption fails its stale-tab or quota check, the old
+      // book is still intact and only the provisional copy needs removing.
+      if (move) storage.setItem(to, storage.getItem(from));
+      try {
+        write(recordKey, adoptionRecord(name, selected));
+        if (!kept) throw new Error(stale);
+      } catch (error) {
+        if (move) storage.removeItem(to);
+        throw error;
+      }
+      if (move) storage.removeItem(from);
+      book?.renamed(adoptionName, name);
     }
     function playWith(id, record) {
       // A failed switch must leave the current baby playable, with pending care available to retry.
@@ -674,8 +699,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       try {
         const name = uniqueName(false), selected = appearanceInput.value;
         if (appearance !== selected) flushProgress();
-        write(recordKey, adoptionRecord(name, selected));
-        if (!kept) return;
+        saveName(name, selected);
         adoptionName = nameInput.value = name;
         refreshList();
         if (appearance !== selected) {
@@ -719,7 +743,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         return null;
       }
     };
-    const book = bindBabyzBook(doc, {storage, indexedDB, say: show, load: loadShared, download, babyName});
+    book = bindBabyzBook(doc, {storage, indexedDB, say: show, load: loadShared, download, babyName});
     bindBabyzCamera(doc, {storage, indexedDB, say: show, load: loadShared, book});
     bindBabyzLocalFiles(doc, {storage, indexedDB, say: show, load: loadShared, download, books: book !== null});
   }

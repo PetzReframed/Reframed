@@ -197,6 +197,14 @@ def check_progress(page):
     roster = page.locator("#babyz-stock-list")
     expect(roster.locator("option")).to_have_count(2)
     expect(roster).to_have_value(other_id)
+
+    page.locator("#house-camera-button").press("Enter")
+    camera = page.locator("#babyz-camera")
+    camera.get_by_role("button", name="Put in Babybook").click()
+    book = page.locator("#babyz-book")
+    expect(book).to_have_accessible_name(f"Baby Book for {other_name}")
+    caption = book.get_by_role("textbox", name="Caption")
+    caption.fill("First day in the Nursery")
     both = back_up(page)
 
     def switch_to_first():
@@ -208,7 +216,10 @@ def check_progress(page):
         assert panel.get_attribute("data-disliked-foods") is None
 
     # Change both names and the active baby so keeping existing browser records cannot pass as a restore.
-    name_baby(page, "second renamed")
+    renamed = name_baby(page, "second renamed")
+    expect(book).to_have_accessible_name(f"Baby Book for {renamed}")
+    caption.fill("After the backup")
+    book.get_by_role("button", name="Close").press("Enter")
     switch_to_first()
     name_baby(page, "first renamed")
     restore(page, both)
@@ -217,6 +228,16 @@ def check_progress(page):
     check_kept("Nursery", other_name, first_stamp, other_look, other_id)
     assert panel.get_attribute("data-disliked-foods") == preference
     switch_to_first()
+
+    # The second baby is now inactive. Its original book should still open by name.
+    page.locator("#babyz-book-open").click()
+    chooser = page.get_by_role("dialog", name="Choose Baby Book")
+    expect(chooser.locator("option")).to_have_count(2)
+    chooser.locator("select").select_option(label=other_name)
+    chooser.get_by_role("button", name="OK").click()
+    expect(book).to_have_accessible_name(f"Baby Book for {other_name}")
+    expect(caption).to_have_value("First day in the Nursery")
+    book.get_by_role("button", name="Close").press("Enter")
 
 
 def check_records(page):
