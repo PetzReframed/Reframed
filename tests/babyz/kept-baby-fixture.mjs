@@ -31,11 +31,7 @@ function joined(...parts) {
 
 const sum = bytes => bytes.reduce((total, byte) => total + byte, 0) & 0xffff;
 
-export function authoredBaby({role = "kept", loadType = 2, brains = [99, 47, 50, 3, 4, 5, 6, 7, 12], lastMeal = 0,
-  saved = 1_000_000_000, portraits = 1, bodyEnd = null, illnessData = null, diaperFlag = 0, development,
-  wordMemory = [], diaperCountdown = 8400, diaperTime = 998_000_000} = {}) {
-  const header = new Uint8Array(0x435).fill(0xa7);
-  header.set(encoder.encode(BABY_NAMES[role] + "\0"), 2);
+function pod({brains = [99, 47, 50, 3, 4, 5, 6, 7, 12], lastMeal = 0, saved = 1_000_000_000, development}) {
   const scalars = Uint8Array.from({length: 74}, (_, index) => index + 1);
   if (development) {
     const time = new DataView(scalars.buffer);
@@ -47,7 +43,13 @@ export function authoredBaby({role = "kept", loadType = 2, brains = [99, 47, 50,
   const block = Uint8Array.from({length: 0x960}, (_, index) => index * 7 & 0xff);
   const values = new Uint8Array(36);
   brains.forEach((value, index) => new DataView(values.buffer).setInt32(4 * index, value, true));
-  let body = joined(encoder.encode("pfmagic1\0"), scalars, block, values, cache);
+  return joined(encoder.encode("pfmagic1\0"), scalars, block, values);
+}
+
+export function authoredBaby(options = {}) {
+  const {bodyEnd = null, illnessData = null, diaperFlag = 0, development,
+    wordMemory = [], diaperCountdown = 8400, diaperTime = 998_000_000} = options;
+  let body = joined(pod(options), cache);
   if (illnessData) {
     const fields = new Uint8Array(16 + 9);
     const view = new DataView(fields.buffer);
@@ -61,6 +63,13 @@ export function authoredBaby({role = "kept", loadType = 2, brains = [99, 47, 50,
   }
   // A body that ends early: a save the reader frames but whose brain values are cut off.
   if (bodyEnd !== null) body = joined(encoder.encode("pfmagic1\0"), new Uint8Array(bodyEnd - 0x435 - 9));
+  return framedBaby(body, options);
+}
+
+function framedBaby(body, {role = "kept", code, loadType = 2, portraits = 1}) {
+  const header = new Uint8Array(0x435).fill(0xa7);
+  header.set(encoder.encode(BABY_NAMES[role] + "\0"), 2);
+  if (code !== undefined) header.subarray(0x330, 0x430).set(encoder.encode(code + "\0"));
   const view = new DataView(header.buffer);
   view.setUint32(0x318, 0x0acb0002, true);
   view.setUint16(0x31c, 0, true);
@@ -69,6 +78,49 @@ export function authoredBaby({role = "kept", loadType = 2, brains = [99, 47, 50,
   view.setUint16(0x31c, (sum(header.subarray(0, 0x31c)) + sum(header.subarray(0x31e))) & 0xffff, true);
   const portrait = joined(Uint8Array.of(3, 0, 0, 0), encoder.encode("dib"));
   return joined(header, body, encoder.encode("pfmagic2\0"), ...Array(portraits).fill(portrait));
+}
+
+// A complete PetzInfo stream with nonempty lists and an embedded portrait marker.
+// Frame even a deliberately malformed body with correct checksums.
+export function fullBaby({dependent = false, ancestry = false, matchingCaches = true, trait = [32, 0, -4, 2],
+  development = {stages: [0, 1, 6, 4], minutes: 6, days: 2}, diaperFlag = 0, diaperCountdown = 8400,
+  diaperTime = 998_000_000, wordMemory = [1, 4, 3, 2, 7, 2], portraits = dependent ? 2 : 1,
+  editBody = body => body, ...options} = {}) {
+  const blank = size => new Uint8Array(size);
+  function ints(...numbers) {
+    const bytes = blank(4 * numbers.length), view = new DataView(bytes.buffer);
+    numbers.forEach((value, i) => view.setInt32(i * 4, value, true));
+    return bytes;
+  }
+  const counted = (...items) => joined(ints(items.length), ...items);
+  const rows = (count, size) => joined(ints(count), blank(count * size));
+  const text = value => joined(ints(value.length), encoder.encode(value));
+  const marker = encoder.encode("pfmagic1\0");
+  const colors = joined(ints(202), blank(6), rows(645, 1), rows(15, 4), rows(645, 4), ints(0));
+  const appearance = line => joined(encoder.encode("[Texture List]" + line), Uint8Array.of(0, 170, 204, 187, 3));
+  const clothing = joined(appearance("\n"), appearance(matchingCaches ? "\n" : "\r\n"), ints(6), blank(4116),
+    counted(joined(Uint8Array.of(2, 0), text("item"))));
+  const spots = Array.from({length: 17}, (_, i) => 2 + i);
+  const care = joined(ints(...development.stages, diaperCountdown), Uint8Array.of(diaperFlag), ints(diaperTime),
+    ints(17, ...spots.map(n => -n), 17, ...spots), ints(3), Uint8Array.of(0), ints(50, 93, 1000, 111), blank(12),
+    ints(0, 0, 0, 1, 112), rows(2, 24), rows(0, 24), blank(256));
+  const history = joined(counted(joined(ints(73, 42), rows(1, 4), rows(3, 4))), rows(2, 40));
+  const set = joined(rows(43, 15), rows(10, 15), rows(25, 15)), genome = joined(set, set);
+  const node = joined(blank(16), text("a"), text(""), text("bc"), blank(13));
+  const leaf = joined(node, blank(2)), branch = joined(Uint8Array.of(1), leaf);
+  const extra = ancestry ? joined(genome, clothing, node, branch, branch, blank(5)) : blank(0);
+  const [value, fixed, drift, rate] = trait;
+  const goals = joined(ints(10, value, 8), Uint8Array.of(fixed), blank(6), ints(drift, rate), blank(9 * 23));
+  const associations = joined(counted(joined(rows(1, 4), blank(18))), counted(joined(rows(2, 4), blank(2))),
+    rows(2, 4), rows(1, 4), rows(2, 33));
+  const comments = joined(encoder.encode("pfmagic3\0"), ints(14), text("field pfmagic2\0"), text(""), ints(9),
+    counted(joined(text("entry"), ints(4))));
+  const stream = joined(pod({...options, development}), colors, marker, clothing, ints(...wordMemory), care,
+    marker, Uint8Array.of(1, 0, 0, Number(ancestry)), history, genome, extra, marker, rows(43, 23), goals,
+    associations, comments);
+  const tail = joined(blank(13), rows(0, 24), rows(2, 24), rows(1, 24));
+  const child = dependent ? joined(stream, Uint8Array.of(0), tail) : blank(0);
+  return framedBaby(editBody(joined(stream, Uint8Array.of(Number(dependent)), child, tail)), {...options, portraits});
 }
 
 export async function sha256(bytes) {

@@ -1,10 +1,11 @@
-"""Check care, backups and record playback in the rebuilt house."""
+"""Check care, Baby Books, imported saves, backups and record playback in the rebuilt house."""
 
 import argparse
 from datetime import datetime, timedelta, timezone
+import struct
 from urllib.parse import urljoin
 
-from tests.babyz.baby_fixture import baby_name
+from tests.babyz.baby_fixture import baby_name, house_save
 from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
@@ -27,7 +28,8 @@ def name_baby(page, role):
 def feed(page):
     # As in the authored Kitchen, step the clock so the baby cannot turn between aiming and pressing.
     # The stock room and the baby's frames supply the positions, including the random walk into the room.
-    page.clock.pause_at(datetime.now(timezone.utc) + timedelta(seconds=5))
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=5))
     pose = page.locator("#room-entry-pose")
     bottle = page.locator("#milk-bottle")
     care = page.locator("#baby-care")
@@ -240,6 +242,56 @@ def check_progress(page):
     book.get_by_role("button", name="Close").press("Enter")
 
 
+def check_import(page):
+    # Each run constructs a complete save. The file and assertions take the name from its header.
+    source = house_save(page.evaluate("Math.floor(Date.now() / 1000)"))
+    name = source[2:0x102].split(b"\0", 1)[0].decode("cp1252")
+    roster = page.locator("#babyz-stock-list")
+    before = roster.input_value()
+    download = page.locator("#babyz-download-baby")
+    expect(download).to_be_hidden()
+    questions = []
+
+    def accept(dialog):
+        questions.append(dialog.message)
+        dialog.accept()
+
+    page.once("dialog", accept)
+    with page.expect_file_chooser() as picker:
+        page.locator("#babyz-stock-import").click()
+    with page.expect_navigation(timeout=60000):
+        picker.value.set_files({"name": name + ".baby", "mimeType": "application/octet-stream", "buffer": source})
+    assert len(questions) == 1 and name in questions[0] and "BRB" in questions[0]
+    assert "basic care" not in questions[0]
+    expect(roster.locator("option")).to_have_count(3)
+    imported = roster.input_value()
+    assert imported != before
+    expect(page.locator("#babyz-stock-name")).to_have_value(name)
+    expect(page.locator("#baby-live")).to_have_attribute("data-appearance", "BRB")
+    expect(page.locator("#babyz-storage")).to_have_attribute("data-age", "12")
+    expect(page.locator("#house-room")).to_have_text("Kitchen")
+    stamp = feed(page)
+    saved = back_up(page)
+    roster.select_option(value=before)
+    with page.expect_navigation(timeout=60000):
+        page.locator("#babyz-stock-switch").click()
+    expect(download).to_be_hidden()
+    restore(page, saved)
+    expect(roster).to_have_value(imported)
+    expect(page.locator("#baby-care")).to_have_attribute("data-last-meal-time", stamp)
+    with page.expect_download() as pending:
+        download.click()
+    assert pending.value.suggested_filename == "Babyz-" + name + ".baby"
+    result = pending.value.path().read_bytes()
+    assert struct.unpack_from("<i", result, 0x470)[0] == int(stamp)
+    assert result[:0x31c] == source[:0x31c] and result[0x320:0x435] == source[0x320:0x435]
+    portraits = source.rindex(b"pfmagic2\0")
+    assert result[portraits:] == source[portraits:]
+    check, body = struct.unpack_from("<HH", result, 0x31c)
+    assert sum(result[:0x31c] + result[0x31e:0x435]) & 0xffff == check
+    assert sum(result[0x435:portraits]) & 0xffff == body
+
+
 def check_records(page):
     visit(page, "Family Room")
     cabinet = page.locator("#family-room-records")
@@ -341,6 +393,7 @@ def check(url):
             expect(page.locator("#house-room")).to_have_text("Playroom")
             try:
                 check_progress(page)
+                check_import(page)
             except PlaywrightTimeoutError as error:
                 status = page.evaluate('document.getElementById("babyz-storage-status")?.textContent')
                 raise RuntimeError(f"House check timed out. Storage reported {status!r}. Load errors {errors[:5]}") from error

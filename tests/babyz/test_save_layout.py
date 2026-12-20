@@ -10,64 +10,12 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError
-from tests.babyz.test_care_fields import authored_save
-from tests.babyz.test_nursery_props import bitmap
+from tests.babyz.baby_fixture import (APPEARANCE, CACHES, GENOME, MARKER, NOTE, STAGES, TAIL,
+                                      body, counted, framed, house_save, rows, text, word)
 from tools.babyz import save_layout
 from tools.babyz.care_fields import fed_copy, read_care_fields
 from tools.babyz.clothing import saved_clothes
 from tools.babyz.nursery_browser import matching_saved_appearance, saved_baby_identity, saved_body_and_portraits, storage_panel
-
-
-def word(value):
-    return struct.pack("<I", value)
-
-
-def counted(*items):
-    return word(len(items)) + b"".join(items)
-
-
-def text(value):
-    return word(len(value)) + value
-
-
-def rows(count, width):
-    return word(count) + bytes([width]) * (width * count)
-
-
-# A record in the middle of the stream contains a plausible delimiter and thumbnail length.
-MARKER = b"pfmagic1\0"
-NOTE = b"field with pfmagic2\0" + word(3) + b"dib"
-CACHES = b"[Texture List]\n\0\xaa\xcc\xbb\x03[Texture List]\r\n\0\xaa\xcc\xbb\x03"
-APPEARANCE = CACHES + word(6) + bytes(4116) + counted(b"\x02\0" + text(b"item"))
-GENOME = (rows(43, 15) + rows(10, 15) + rows(25, 15)) * 2
-STAGES = struct.pack("<4i", 0, 1, 6, 4)
-TAIL = bytes(range(13)) + rows(0, 24) + rows(2, 24) + rows(1, 24)
-
-
-def body(*, dependent=b"", ancestry=b"", appearance=APPEARANCE, remembered=bytes(256)):
-    # The prefix is the care fixture through its last brain. Everything after it belongs to this layout fixture.
-    prefix = authored_save()[0x435:0xe0c]
-    colors = word(202) + bytes(range(6)) + rows(645, 1) + rows(15, 4) + rows(645, 4) + word(0)
-    words = counted(word(4) + word(3) + counted(word(7), word(2)))
-    care = (bytes(9) + rows(1, 4) + rows(2, 4) + bytes(33) + rows(0, 4) * 3 + counted(word(112))
-            + rows(2, 24) + rows(0, 24) + remembered)
-    history = counted(word(73) + word(42) + rows(1, 4) + rows(3, 4)) + rows(2, 40)
-    extra = GENOME + APPEARANCE + ancestry + bytes(5) if ancestry else b""
-    keys = counted(rows(1, 4) + bytes(18)) + counted(rows(2, 4) + bytes(2))
-    associations = keys + rows(2, 4) + rows(1, 4) + rows(2, 33)
-    comments = text(NOTE) + text(b"") + word(9) + counted(text(b"first") + word(14), text(b"last") + word(4))
-    return (prefix + colors + MARKER + appearance + words + STAGES + care
-            + MARKER + bytes((1, 0, 0, bool(ancestry))) + history + GENOME + extra
-            + MARKER + rows(43, 23) + rows(10, 23) + associations
-            + b"pfmagic3\0" + word(14) + comments + bytes([bool(dependent)]) + dependent + TAIL)
-
-
-def framed(data, portraits=1):
-    header = bytearray(authored_save()[:0x435])
-    struct.pack_into("<HH", header, 0x31c, 0, sum(data) & 0xffff)
-    struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
-    dib = bitmap(2, 1, [b"\x04\x02"])[14:]  # XDib writes the DIB without a BMP file header.
-    return bytes(header) + data + b"pfmagic2\0" + text(dib) * portraits
 
 
 class SaveLayoutTests(unittest.TestCase):
@@ -83,6 +31,15 @@ class SaveLayoutTests(unittest.TestCase):
         self.assertEqual(save[layout["genome"]], GENOME)
         self.assertIn(NOTE, save[layout["textAndComments"]])
         self.assertEqual(save[layout["tail"]], TAIL)
+
+    def test_the_house_import_has_a_full_dependent_and_two_portraits(self):
+        now = 1_000_000_000
+        source = house_save(now)
+        layout = save_layout.save_layout(source)
+        self.assertIn("dependent.pod", layout)
+        self.assertEqual(len(saved_body_and_portraits(source)[1]), 2)
+        self.assertEqual(read_care_fields(source).saved_time, now)
+        self.assertEqual(read_care_fields(source).last_meal_time, now - 3600)
 
     def test_feeding_changes_only_the_first_babys_fullness_and_both_checksums(self):
         for dependent, portraits in ((b"", 1), (body(), 2)):

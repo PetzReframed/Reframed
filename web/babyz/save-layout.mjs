@@ -1,0 +1,181 @@
+// PetzInfo::StreamOut (0x60135c), in the order documented in babyz/save-layout.md.
+// Only a complete walk of both babies can authorize edits to variable-length records.
+import {readBabySaveParts} from "./save-copy.mjs";
+
+const encoder = new TextEncoder();
+const marker = encoder.encode("pfmagic1\0"), comments = encoder.encode("pfmagic3\0");
+const textures = encoder.encode("[Texture List]"), cacheEnd = Uint8Array.of(0, 0xaa, 0xcc, 0xbb, 3);
+
+export function savedBabyLayout(bytes) {
+  const {bodyEnd} = readBabySaveParts(bytes);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const body = bytes.subarray(0, bodyEnd);
+  const invalid = new Error("Unrecognized Babyz save layout.");
+  let at = 0x435;
+  function take(size) {
+    if (size > bodyEnd - at) throw invalid;
+    const start = at;
+    at += size;
+    return start;
+  }
+  function matches(start, data) {
+    return data.every((byte, i) => body[start + i] === byte);
+  }
+  function expect(data) {
+    if (!matches(take(data.length), data)) throw invalid;
+  }
+  function flag() {
+    const value = body[take(1)];
+    if (value > 1) throw invalid;
+    return value === 1;
+  }
+  // Every entry takes at least one byte. Never allocate storage from a file count.
+  function count() {
+    const n = view.getUint32(take(4), true);
+    if (n > bodyEnd - at) throw invalid;
+    return n;
+  }
+  function array(width, expected) {
+    const n = count();
+    if (expected !== undefined && n !== expected) throw invalid;
+    return take(n * width);
+  }
+  function cache() {
+    at = body.indexOf(0, at);
+    if (at < 0) throw invalid;
+    expect(cacheEnd);
+  }
+  function appearance() {
+    // LnzInfo::StreamOut (0x5e89b9) can write different caches. Only a matching
+    // pair fits the page's wardrobe, even when the rest of the save is readable.
+    const first = at;
+    cache();
+    const second = at;
+    cache();
+    const paired = at - second === second - first && matches(first, textures) &&
+      matches(second, body.subarray(first, second));
+    take(4);
+    const slots = take(21 * 196);
+    for (let n = count(); n > 0; n--) {
+      take(2);
+      array(1);
+    }
+    return paired ? slots : null;
+  }
+  function genome() {
+    for (let i = 0; i < 2; i++) {
+      for (const alleles of [43, 10, 25]) array(15, alleles);
+    }
+  }
+  function ancestry() {
+    // AncestryInfo (0x60ca73) stores an unconditional root, then two optional
+    // branches per node. Walk pending branches without recursing on input.
+    function node() {
+      take(16);
+      for (let i = 0; i < 3; i++) array(1);
+      take(13);
+    }
+    node();
+    for (let pending = 2; pending > 0; pending--) {
+      if (flag()) {
+        node();
+        pending += 2;
+      }
+    }
+  }
+  function pet() {
+    expect(marker);
+    take(74 + 0x960 + 9 * 4); // POD and nine brain values
+    take(4 + 6);
+    array(1, 645);
+    array(4, 15);
+    array(4, 645);
+    take(4);
+    expect(marker);
+    const records = appearance();
+    const wordsAt = at;
+    for (let n = count(); n > 0; n--) {
+      take(8);
+      array(4);
+    }
+    take(16 + 9); // development stages and diaper
+    const spotLists = at;
+    array(4);
+    array(4);
+    take(33);
+    for (let i = 0; i < 4; i++) array(4);
+    array(24);
+    array(24);
+    const names = take(256);
+
+    expect(marker);
+    take(3);
+    const extra = flag();
+    for (let n = count(); n > 0; n--) { // veterinary history
+      take(8);
+      array(4);
+      array(4);
+    }
+    array(40);
+    genome();
+    if (extra) {
+      genome();
+      appearance();
+      ancestry();
+      take(5);
+    }
+    expect(marker);
+    array(23, 43);
+    const goals = array(23, 10);
+    for (const width of [18, 2]) { // association keys
+      for (let n = count(); n > 0; n--) {
+        array(4);
+        take(width);
+      }
+    }
+    array(4);
+    array(4);
+    array(33);
+    expect(comments);
+    take(4);
+    array(1);
+    array(1);
+    take(4);
+    for (let n = count(); n > 0; n--) {
+      array(1);
+      take(4);
+    }
+    return {spotLists, wordsAt, records, names, goals, dependent: flag()};
+  }
+  function tail() {
+    take(13);
+    for (let i = 0; i < 3; i++) array(24);
+  }
+  try {
+    const {spotLists, wordsAt, records, names, goals, dependent} = pet();
+    // readBabySaveParts checked one or two portraits after pfmagic2 and its NUL.
+    const first = bodyEnd + 9;
+    const twoPortraits = first + 4 + view.getUint32(first, true) < bytes.length;
+    if (dependent !== twoPortraits) return null;
+    if (dependent) {
+      if (pet().dependent) return null;
+      tail();
+    }
+    tail();
+    if (at !== bodyEnd) return null;
+
+    const layout = {spotLists, wordsAt};
+    if (records !== null) layout.wardrobeAt = [records, names];
+    // The first goal's DataValue controls feeding. Fixed values never decay.
+    const value = view.getInt32(goals, true), fixed = body[goals + 8];
+    const drift = view.getInt32(goals + 15, true), rate = view.getInt32(goals + 19, true);
+    if (value >= 0 && value <= 100 && fixed <= 1 && Math.abs(drift) <= 100 &&
+        (fixed || !drift || (rate > 0 && rate * 60 <= 0xffffffff))) {
+      layout.traitZero = [value, drift, fixed || !drift ? 0 : rate];
+    }
+    return layout;
+  } catch (error) {
+    if (error !== invalid) throw error;
+    return null;
+  }
+}

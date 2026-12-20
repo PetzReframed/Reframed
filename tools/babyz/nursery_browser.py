@@ -165,13 +165,16 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
             choices = (name for name in APPEARANCES if name.endswith(suffixes))
             options.extend(f'<option value="{name}">{sex} {index} ({name})</option>'
                            for index, name in enumerate(choices, 1))
+        download = '<button type="button" id="babyz-download-baby" hidden disabled>Download .baby</button>'
         naming = f"""<form id="babyz-stock-form"><label>Baby <select id="babyz-stock-list" disabled></select></label>
 <button type="button" id="babyz-stock-switch" disabled>Switch Baby</button>
 <label>Name
 <input id="babyz-stock-name" maxlength="255" required disabled></label>
 <label>Appearance <select id="babyz-stock-appearance" disabled>{"".join(options)}</select></label>
 <button type="submit" disabled>Save</button>
-<button type="button" id="babyz-stock-add" disabled>Adopt Another</button></form>"""
+<button type="button" id="babyz-stock-add" disabled>Adopt Another</button>
+<button type="button" id="babyz-stock-import" disabled>Import .baby...</button>
+<input type="file" hidden id="babyz-stock-file" accept=".baby"></form>"""
     elif adoption is not None:
         # Include the child script and the resolved appearance in the key. No original
         # code, native save or adoption data apart from the display name goes into it as text.

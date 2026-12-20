@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError
-from tests.babyz.baby_fixture import baby_name
+from tests.babyz.baby_fixture import authored_save
 from tools.babyz import care_fields
 from tools.babyz.care_fields import fed_copy, read_care_fields
 from tools.babyz.nursery_browser import saved_baby_identity, saved_body_and_portraits
@@ -18,23 +18,6 @@ from tools.babyz.nursery_browser import saved_baby_identity, saved_body_and_port
 LAST_MEAL = 0x435 + 9 + 50
 SAVED = 0x435 + 9 + 66
 BRAINS = 0x435 + 9 + 74 + 0x960
-
-
-def authored_save(brains=(99, 47, 50, 3, 4, 5, 6, 7, 12), last_meal=0, saved=1_000_000_000, portraits=1):
-    """A save whose header, body checksum and portrait framing follow PetzInfo::SaveAPet."""
-    header = bytearray([0xa7] * 0x435)
-    name = baby_name("fed").encode("cp1252") + b"\0"
-    header[2:2 + len(name)] = name
-    scalars = bytearray(range(1, 75))
-    struct.pack_into("<i", scalars, 50, last_meal)
-    struct.pack_into("<i", scalars, 66, saved)
-    block = bytes(index * 7 & 0xff for index in range(0x960))
-    body = (b"pfmagic1\0" + scalars + block + struct.pack("<9i", *brains)
-            + b"pfmagic1\0Linez cache with pfmagic2\0 inside a field")
-    struct.pack_into("<IHH", header, 0x318, 0x0acb0002, 0, sum(body) & 0xffff)
-    struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
-    portrait = struct.pack("<I", 3) + b"dib"
-    return bytes(header) + body + b"pfmagic2\0" + portrait * portraits
 
 
 class CareFieldTests(unittest.TestCase):

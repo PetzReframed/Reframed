@@ -1,5 +1,7 @@
 # Inside a Babyz save
 
+[Import .baby](storage.md#import-a-baby-into-the-house) uses the [browser layout reader](../../web/babyz/save-layout.mjs) to locate editable records. It bounds every counted array by the checked body length, walks ancestry without recursion and requires the dependent flag to agree with the portrait count. The [generated file checks](../../tests/babyz/nursery-save-copy.test.mjs) include different appearance caches, dependent records and damaged counts.
+
 Use the [read-only layout tool](../../tools/babyz/save_layout.py) to locate a record in a local `.baby` file of version `0x0acb0002`.
 
 ```sh

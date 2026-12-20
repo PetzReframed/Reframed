@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {BABYZ_BACKUP_FORMAT, BABYZ_BACKUP_LIMITS, exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
-import {HOUSE_BABY_KEY, babyzBabyKey, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {keepBook} from "../../web/babyz/book-plan.mjs";
+import {HOUSE_BABY_KEY, IMPORT_PREFIX, babyzBabyKey, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {restoreOddballzBackup} from "../../web/oddballz/backup.js";
 import {oddballzSettingsBackupStore, resetOddballzStorage} from "../../web/oddballz/storage.js";
 import {resetBrowserGame} from "../../web/petz/browser-game-reset.js";
@@ -163,6 +164,78 @@ test("a selection cannot make a prepared code adoption playable on the stock pag
     await assert.rejects(restoreBabyzBackup({file, storage}), /selected house baby/);
     assert.deepEqual(babyzEntries(storage), records);
   }
+});
+
+test("an imported baby needs its own native file and a valid preview in the same ZIP", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  const storage = memoryStorage();
+  keepBaby(storage, id, {room: "Kitchen", save});
+  const before = babyzEntries(storage);
+  const entries = [[IMPORT_PREFIX + id, "AB"], [HOUSE_BABY_KEY, id]];
+  const bytes = encoder.encode(JSON.stringify({format: "babyz-browser-settings", version: 1, entries}));
+  const file = archive({format: BABYZ_BACKUP_FORMAT, version: 2,
+    settings: {id: await sha256(bytes), size: bytes.length, keys: 2}}, {[SETTINGS]: bytes});
+  await assert.rejects(restoreBabyzBackup({file, storage}), /imported baby/);
+  assert.deepEqual(babyzEntries(storage), before);
+  storage.setItem(IMPORT_PREFIX + id, "invalid");
+  await assert.rejects(exportBabyzBackup({storage}), /imported baby/);
+});
+
+test("restoring another native save also retains a later house import and its preview", async () => {
+  const source = memoryStorage(), target = memoryStorage();
+  const save = authoredBaby(), first = await sha256(save);
+  keepBaby(source, first, {room: "Nursery", save});
+  source.setItem("babyz:area", "Nursery");
+  const other = authoredBaby({role: "other"}), id = await sha256(other);
+  keepBaby(target, id, {room: "Kitchen", save: other});
+  target.setItem(IMPORT_PREFIX + id, "BGX");
+  const original = target.getItem(babyzBabyKey(id));
+  const {file} = await exportBabyzBackup({storage: source});
+  await restoreBabyzBackup({file, storage: target});
+  assert.equal(target.getItem(babyzBabyKey(id)), original);
+  assert.equal(target.getItem(IMPORT_PREFIX + id), "BGX");
+  assert.equal((await exportBabyzBackup({storage: target})).babies, 2);
+});
+
+test("restore refuses a native record and an adoption that would share one baby's settings", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  const care = {energy: 45, fullness: 68, fatness: 30, sickness: 0, illness: 0,
+    medicine: 0, chickenPox: 0, savedTime: 123, lastMealTime: 100};
+  const adopted = memoryStorage([["babyz:adoption:" + id, JSON.stringify({
+    version: 1, house: true, name: BABY_NAMES.other, room: "Kitchen", care})]]);
+  const native = memoryStorage(), imported = memoryStorage([[IMPORT_PREFIX + id, "AB"], [HOUSE_BABY_KEY, id]]);
+  for (const store of [native, imported]) keepBaby(store, id, {room: "Kitchen", save});
+  for (const [source, storage] of [[adopted, imported], [imported, adopted], [native, imported], [imported, native]]) {
+    const {file} = await exportBabyzBackup({storage: source});
+    const before = babyzEntries(storage);
+    await assert.rejects(restoreBabyzBackup({file, storage}), /identifier/);
+    assert.deepEqual(babyzEntries(storage), before);
+  }
+});
+
+test("imports from separate houses cannot share an incoming book just because their names match", async () => {
+  const save = authoredBaby(), first = await sha256(save), second = await sha256(authoredBaby({loadType: 3}));
+  const source = memoryStorage([[IMPORT_PREFIX + first, "AG"]]);
+  const storage = memoryStorage([[IMPORT_PREFIX + second, "WG"]]);
+  keepBaby(source, first, {room: "Kitchen", save});
+  keepBaby(storage, second, {room: "Nursery", save});
+  keepBook(source, BABY_NAMES.kept, [{caption: "A first step", photo: null}]);
+  const before = babyzEntries(storage);
+  const {file} = await exportBabyzBackup({storage: source});
+  await assert.rejects(restoreBabyzBackup({file, storage}), /Baby Book/);
+  assert.deepEqual(babyzEntries(storage), before);
+});
+
+test("restoring settings cannot leave retained imports too large for the next backup", async () => {
+  const source = memoryStorage(), storage = memoryStorage();
+  for (let n = 0; n < BABYZ_BACKUP_LIMITS.settingsKeys; n++) source.setItem("babyz:room:" + n, "0");
+  const save = authoredBaby(), id = await sha256(save);
+  keepBaby(storage, id, {room: "Kitchen", save});
+  storage.setItem(IMPORT_PREFIX + id, "BG");
+  const before = babyzEntries(storage);
+  const {file} = await exportBabyzBackup({storage: source});
+  await assert.rejects(restoreBabyzBackup({file, storage}), /more than a backup carries/);
+  assert.deepEqual(babyzEntries(storage), before);
 });
 
 test("a malformed code adoption in a correctly listed archive cannot replace room state", async () => {

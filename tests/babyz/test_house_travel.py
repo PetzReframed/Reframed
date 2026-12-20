@@ -247,10 +247,14 @@ class HousePageTests(unittest.TestCase):
             self.assertTrue(panel["data-adoption-name"])
             self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
             self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
-            for control in ("appearance", "list", "switch", "add"):
+            for control in ("appearance", "list", "switch", "add", "import"):
                 self.assertEqual(len(page.having("id", f"babyz-stock-{control}")), 1)
             self.assertFalse(page.having("id", "babyz-saved-baby"))
-            self.assertFalse(page.having("id", "babyz-download-baby"))
+            (_, picker), = page.having("id", "babyz-stock-file")
+            self.assertEqual(picker["accept"], ".baby")
+            (_, download), = page.having("id", "babyz-download-baby")
+            self.assertIn("hidden", download)
+            self.assertIn("disabled", download)
         self.assertEqual(len(identities), 1)
 
     def test_adoption_code_prepares_a_single_house_identity_without_a_saved_baby(self):

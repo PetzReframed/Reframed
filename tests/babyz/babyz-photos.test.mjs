@@ -7,7 +7,7 @@ import test from "node:test";
 import {exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
 import {BABYZ_PHOTO_LIMIT, babyzPhotoStore, bindBabyzPhotoLibrary, createBabyzPhotoGallery} from "../../web/babyz/photos.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
-import {BABYZ_GALLERY_DATABASE, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {BABYZ_GALLERY_DATABASE, IMPORT_PREFIX, babyzEntries, houseBabies, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {ODDBALLZ_GALLERY_DATABASE} from "../../web/oddballz/storage.js";
 import {createBackupArchiveWriter} from "../../web/shared/browser-file-backup.js";
 import * as gameGallery from "../../web/shared/browser-game-photo-gallery.js";
@@ -196,6 +196,32 @@ test("a failing gallery commit leaves a later save intact", async () => {
   expected.storage.setItem(window, "0");
   keepBaby(expected.storage, id, {room: "Kitchen", save: newer});
   assert.deepEqual([...target.storage.values].sort(), [...expected.storage.values].sort());
+});
+
+test("a new import saved during a failed gallery commit keeps its file and roster entry together", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser();
+  await (await source.gallery()).save(RED);
+  const save = authoredBaby({role: "other"}), id = await sha256(save);
+  keepBaby(source.storage, id, {room: "Kitchen", save});
+  source.storage.setItem(IMPORT_PREFIX + id, "AG");
+  const {file} = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  for (const changePreview of [false, true]) {
+    const target = await browser(), storage = target.storage;
+    const photos = {...target.photos, open: async () => ({
+      restoreFiles(_entries, {beforeCommit}) {
+        beforeCommit();
+        if (changePreview) storage.setItem(IMPORT_PREFIX + id, "AB");
+        else keepBaby(storage, id, {room: "Nursery", save});
+        throw new Error("Gallery storage is full.");
+      },
+      close() {},
+    })};
+    await assert.rejects(restoreBabyzBackup({file, storage, photos}), /Gallery storage is full/);
+    assert.ok(houseBabies(storage).has(id));
+    assert.equal(storage.getItem(IMPORT_PREFIX + id), changePreview ? "AB" : "AG");
+    await exportBabyzBackup({storage});
+  }
 });
 
 test("Restore refuses a photo the store refuses, and a browser without photos backs up none", async () => {

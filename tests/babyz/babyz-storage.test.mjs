@@ -7,10 +7,10 @@ import {checkBabyCopy, editCareFields, readCareFields, readSavedCare} from "../.
 import {babySaveHeaderSum, readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
-import {HOUSE_BABY_KEY, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
+import {HOUSE_BABY_KEY, IMPORT_PREFIX, HOUSE_SAVE_BYTES, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
   babyzDevelopmentKey, babyzIllnessKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
   from "../../web/babyz/storage.mjs";
-import {CARE_OFFSETS, SPOT_LISTS, authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+import {CARE_OFFSETS, SPOT_LISTS, authoredBaby, fullBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const changedOffsets = (a, b) => [...a.keys()].filter(index => a[index] !== b[index]);
 const range = (start, length) => Array.from({length}, (_, index) => start + index);
@@ -311,7 +311,15 @@ function stockHouse(id) {
   page.list = page.nodes["babyz-stock-list"] = {
     options: [], replaceChildren() { this.options.length = 0; }, append(option) { this.options.push(option); },
   };
-  for (const action of ["add", "switch"]) {
+  const listen = node => Object.assign(node, {addEventListener(type, handler) { this[type] = handler; }});
+  page.take = page.nodes["babyz-download-baby"] = listen({hidden: true, disabled: true});
+  const chooser = page.nodes["babyz-stock-file"] = listen({files: [], value: "", click() {}});
+  page.importBaby = async file => {
+    chooser.files = [file];
+    await chooser.change();
+    assert.equal(chooser.value, "");
+  };
+  for (const action of ["add", "switch", "import"]) {
     page.nodes["babyz-stock-" + action] = {addEventListener(type, fn) { this[type] = fn; }};
   }
   page.add = name => {
@@ -332,6 +340,110 @@ function stockHouse(id) {
   };
   return page;
 }
+
+test("a saved baby joins the roster with native care, keeps its portraits and can travel through a ZIP", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [], questions = [];
+  const bytes = fullBaby({role: "other", code: "9-jdbc-daem-dgd", lastMeal: 456, dependent: true, ancestry: true});
+  const initial = readBabySaveParts(bytes);
+  const file = new File([bytes], initial.name + ".baby");
+  let loads = 0;
+  const open = target => bound(stockHouse(first), target, {reload() { loads++; },
+    confirm(message) { questions.push(message); return true; }, download: value => downloads.push(value)});
+  const page = open(storage);
+  assert.equal(page.take.hidden, true);
+  page.travel("Kitchen");
+  await page.importBaby(file);
+  assert.equal(loads, 1, page.status());
+  assert.ok(questions[0].includes(initial.name));
+  assert.match(questions[0], /stock version of BRB/);
+  const id = storage.getItem(HOUSE_BABY_KEY);
+  assert.ok(id && id !== first);
+  assert.deepEqual(readKeptBaby(storage, id).save, bytes);
+  const loaded = open(storage);
+  assert.equal(loaded.list.value, id);
+  assert.equal(loaded.list.options.length, 2);
+  assert.equal(loaded.nodes["babyz-stock-name"].value, initial.name);
+  assert.equal(loaded.nodes["babyz-storage"].dataset.room, "Kitchen");
+  assert.equal(loaded.nodes["babyz-storage"].dataset.age, "12");
+  assert.equal(loaded.nodes["babyz-storage"].dataset.traitZero, "32,-4,2");
+  assert.equal(loaded.nodes["babyz-storage"].dataset.favoriteFood, "111");
+  assert.equal(loaded.appearance.value, "BRB");
+  assert.equal(loaded.nodes["baby-live"].dataset.appearance, "BRB");
+  assert.equal(loaded.nodes["baby-care"].dataset.lastMealTime, "456");
+  assert.equal(loaded.take.hidden || loaded.take.disabled, false);
+  loaded.feed({fullness: 83, lastMealTime: 1234});
+  loaded.favorite(110);
+  loaded.age();
+  loaded.travel("Nursery");
+  loaded.appearance.value = "AGX";
+  const changed = readBabySaveParts(authoredBaby({role: "source"})).name;
+  loaded.rename(changed);
+  assert.equal(loads, 2, loaded.status());
+  const backup = await exportBabyzBackup({storage}), restored = memoryStorage();
+  assert.equal(backup.babies, 1);
+  await restoreBabyzBackup({file: backup.file, storage: restored});
+  const restoredPage = open(restored);
+  assert.equal(restoredPage.list.value, id);
+  assert.equal(restoredPage.appearance.value, "AGX");
+  assert.equal(restoredPage.nodes["babyz-storage"].dataset.room, "Nursery");
+  assert.equal(restoredPage.nodes["babyz-storage"].dataset.favoriteFood, "110");
+  restoredPage.take.click();
+  const downloaded = new Uint8Array(await downloads[0].arrayBuffer());
+  assert.equal(readBabySave(downloaded), changed);
+  assert.equal(readCareFields(downloaded).fullness, 83);
+  assert.equal(readCareFields(downloaded).age, 18);
+  assert.equal(readCareFields(downloaded).lastMealTime, 1234);
+  assert.deepEqual(downloaded.slice(initial.bodyEnd), bytes.slice(initial.bodyEnd));
+  assert.deepEqual(downloaded.slice(0x330, 0x435), bytes.slice(0x330, 0x435));
+  assert.deepEqual(new Uint8Array(await file.arrayBuffer()), bytes);
+  restoredPage.switch(first);
+  assert.equal(open(restored).take.hidden, true);
+});
+
+test("import checks framing, bounds, permissions and a refused selection before keeping a new copy", async () => {
+  const storage = memoryStorage(), first = await sha256(authoredBaby()), bytes = authoredBaby();
+  const name = readBabySaveParts(bytes).name, file = new File([bytes], name + ".baby");
+  const questions = [];
+  let answer = false, reloads = 0;
+  const page = bound(stockHouse(first), storage, {reload() { reloads++; },
+    confirm(message) { questions.push(message); return answer; }});
+  const original = new Map(storage.values);
+  const broken = bytes.slice();
+  broken[CARE_OFFSETS.brains] ^= 1;
+  for (const bad of [new File([broken], file.name), new File([bytes], name + ".txt"),
+    {name: file.name, size: HOUSE_SAVE_BYTES + 1}, new File([authoredBaby({bodyEnd: 1200})], file.name)]) {
+    await page.importBaby(bad);
+    assert.match(page.status(), /Could not import/);
+    assert.deepEqual(storage.values, original);
+  }
+  assert.equal(questions.length, 0);
+  await page.importBaby(file);
+  assert.ok(questions[0].includes(name + " 2"));
+  assert.match(questions[0], /Only basic care/);
+  assert.deepEqual(storage.values, original);
+  answer = true;
+  const write = storage.setItem;
+  for (const refused of [IMPORT_PREFIX, HOUSE_BABY_KEY]) {
+    storage.setItem = (key, value) => {
+      if (key.startsWith(refused)) throw new Error("full");
+      write(key, value);
+    };
+    await page.importBaby(file);
+    assert.match(page.status(), /full/);
+    assert.deepEqual(storage.values, original);
+  }
+  assert.equal(reloads, 0);
+  storage.setItem = write;
+  page.appearance.value = "WGX";
+  await page.importBaby(file);
+  assert.equal(reloads, 1);
+  const imported = bound(stockHouse(first), storage);
+  assert.equal(imported.nodes["babyz-stock-name"].value, name + " 2");
+  assert.equal(imported.appearance.value, "WGX");
+  assert.equal(imported.nodes["babyz-storage"].dataset.spotLists, undefined);
+  assert.equal(imported.nodes["baby-care"].dataset.fullness, String(readCareFields(bytes).fullness));
+});
 
 test("house babies keep separate rooms, appearances and care through a switch and a ZIP", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {bindSaveCopy, readBabySave, renameBabySave} from "../../web/babyz/save-copy.mjs";
-import {BABY_NAMES} from "./kept-baby-fixture.mjs";
+import {babySaveHeaderSum, bindSaveCopy, readBabySave, renameBabySave, savedBabyAppearance} from "../../web/babyz/save-copy.mjs";
+import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
+import {nativeWordMemory, readSavedCare} from "../../web/babyz/care-fields.mjs";
+import {authoredBaby, BABY_NAMES, CARE_OFFSETS, fullBaby} from "./kept-baby-fixture.mjs";
 
 function authoredSave(portraitCount = 2) {
   const name = BABY_NAMES.source, renamed = name.slice(0, 2) + "ë Œ";
@@ -16,6 +18,99 @@ function authoredSave(portraitCount = 2) {
   const original = Buffer.concat([header, body, Buffer.from("pfmagic2\0"), ...Array(portraitCount).fill(portrait)]);
   return {original, name, renamed, filename: name + ".baby"};
 }
+
+test("saved adoption forms follow baby.dat order regardless of the child script", () => {
+  const forms = ["AB", "ABX", "AG", "AGX", "BB", "BBX", "BG", "BGX",
+    "BRB", "BRBX", "BRG", "BRGX", "WB", "WBX", "WG", "WGX"];
+  // For seed 1 with no outfit and fatness 50, each successive style advances the check by one.
+  for (const [i, form] of forms.entries()) {
+    const code = "1-" + "bcdefghijkmnopqr"[i] + "baa-aaa" + "rstuvwxyzABCDEFG"[i] + "-gbd";
+    const source = authoredBaby({code, loadType: i % 3 + 1});
+    const before = source.slice();
+    assert.equal(savedBabyAppearance(source), form);
+    assert.deepEqual(source, before);
+  }
+  assert.equal(savedBabyAppearance(authoredBaby({code: "20-rcba-aaaP-eie"})), "WGX");
+  assert.equal(savedBabyAppearance(authoredBaby({code: "9-jdbc-daem-dgd"})), "BRB");
+});
+
+test("appearance lookup bounds the code field and rejects invalid codes or a damaged save", () => {
+  for (const code of [undefined, "", "1", "1-bbaa-aaar-gb", "1-bbaa-aaar-gbd!", "1-bbaa-aaar-gbl",
+    "1-bbaa-aaar-gbb", "1-bbaa-aaas-gbd", "1-sbaa-aaaJ-gbd", "1-beaa-aaau-gbd"]) {
+    assert.equal(savedBabyAppearance(authoredBaby({code})), null);
+  }
+  const source = authoredBaby({code: "1-bbaa-aaar-gbd".padEnd(255)});
+  assert.equal(savedBabyAppearance(source), "AB");
+  source[0x42f] = 32;
+  source[0x430] = 0;
+  new DataView(source.buffer).setUint16(0x31c, babySaveHeaderSum(source), true);
+  assert.equal(savedBabyAppearance(source), null);
+  const damaged = authoredBaby({code: "1-bbaa-aaar-gbd"});
+  damaged[0x445] ^= 1;
+  assert.throws(() => savedBabyAppearance(damaged), /body checksum/);
+});
+
+test("the complete record walk locates only the first baby's care, speech, wardrobe and feeding trait", () => {
+  const source = Buffer.from(fullBaby());
+  const records = source.indexOf("[Texture List]") + 2 * 20 + 4;
+  const wordsAt = records + 21 * 196 + 14; // One tagged four-byte item after the slots.
+  const spotLists = wordsAt + 24 + 16 + 9;
+  const names = source.indexOf("pfmagic1\0", spotLists) - 256;
+  const expected = {wordsAt, spotLists, wardrobeAt: [records, names], traitZero: [32, -4, 2]};
+  for (const dependent of [false, true]) {
+    for (const ancestry of [false, true]) {
+      const bytes = fullBaby({dependent, ancestry, code: "9-jdbc-daem-dgd"});
+      const save = Buffer.concat([Buffer.alloc(7), bytes]).subarray(7);
+      assert.deepEqual(savedBabyLayout(save), expected);
+      assert.deepEqual(nativeWordMemory(save, wordsAt, spotLists).read(save), [[4, [7, 2], 3]]);
+      const care = readSavedCare(save, spotLists);
+      assert.deepEqual(care.development, {stages: [0, 1, 6, 4], minutes: 6, days: 2});
+      assert.deepEqual(care.illness, {sick: false, spots: "0".repeat(17)});
+      assert.equal(care.favoriteFood, 111);
+      assert.deepEqual(save, Buffer.from(bytes));
+    }
+  }
+  const different = savedBabyLayout(fullBaby({matchingCaches: false}));
+  assert.deepEqual(different, {wordsAt: wordsAt + 1, spotLists: spotLists + 1, traitZero: expected.traitZero});
+});
+
+test("the first goal accepts only bounded values and ignores decay when the trait is fixed", () => {
+  for (const [trait, expected] of [
+    [[29, 0, 0, 0], [29, 0, 0]], [[25, 1, 7, 60], [25, 7, 0]], [[100, 0, -100, 71582788], [100, -100, 71582788]],
+    [[101, 0, 0, 60]], [[25, 2, 0, 60]], [[20, 0, 1, 0]], [[20, 0, 101, 1]], [[20, 0, -4, 71582789]],
+  ]) {
+    assert.deepEqual(savedBabyLayout(fullBaby({trait})).traitZero, expected);
+  }
+});
+
+test("a checked file with unknown, truncated or excessive records grants no editable offsets", () => {
+  const firstCount = CARE_OFFSETS.brains + 36 + 10 - 0x435;
+  const tailBytes = 13 + 3 * 4 + 3 * 24;
+  const broken = [
+    authoredBaby(), fullBaby({portraits: 2}), fullBaby({dependent: true, portraits: 1}),
+    fullBaby({editBody: body => body.subarray(0, -1)}),
+    fullBaby({editBody: body => Uint8Array.from([...body, 0])}),
+    fullBaby({editBody: body => body.fill(0xff, firstCount, firstCount + 4)}),
+    fullBaby({editBody: body => body.fill(0, firstCount, firstCount + 1)}),
+    fullBaby({editBody: body => body.fill(2, -tailBytes - 1, -tailBytes)}),
+    fullBaby({dependent: true, editBody: body => body.fill(1, -2 * tailBytes - 1, -2 * tailBytes)}),
+    fullBaby({editBody: body => {
+      body[Buffer.from(body).indexOf("pfmagic3\0")] ^= 1;
+      return body;
+    }}),
+    fullBaby({editBody: body => {
+      const at = Buffer.from(body).indexOf("[Texture List]");
+      return body.fill(1, at);
+    }}),
+  ];
+  for (const bytes of broken) {
+    assert.equal(readBabySave(bytes), BABY_NAMES.kept);
+    assert.equal(savedBabyLayout(bytes), null);
+  }
+  const damaged = fullBaby();
+  damaged[0x445] ^= 1;
+  assert.throws(() => savedBabyLayout(damaged), /body checksum/);
+});
 
 test("exports a renamed native copy and preserves opaque fields and portraits", () => {
   for (const count of [1, 2]) {
