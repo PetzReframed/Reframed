@@ -81,9 +81,13 @@ export function validateToySprite(original,candidate,filmstrip=false){
  check(before.length===after.length);
  before.forEach((group,i)=>{
   check(same(group.header,after[i].header));
+  let raw=0;
   group.frames.forEach(({record},j)=>{
-   const other=after[i].frames[j].record;
-   check(same(record.subarray(4,8),other.subarray(4,8))&&same(record.subarray(16),other.subarray(16)));
+   const {record:other,width=0,height=0}=after[i].frames[j];
+   check(same(record.subarray(4,8),other.subarray(4,8))&&same(record.subarray(20),other.subarray(20)));
+   // FLH conversion rebuilds the unpacked pixel offsets from the new frame sizes.
+   check(view(other).getUint32(16,true)===(filmstrip?raw:view(record).getUint32(16,true)));
+   raw+=width*height;
   });
  });
 }

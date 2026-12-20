@@ -1,6 +1,7 @@
 // A player item supplies appearance data for an existing toy or garment.
 // Its PE code identifies the stock implementation and is never loaded.
 import {customBreedSha256,identityStrings,readItemModule} from './custom-breed-file.js';
+import {NATIVE_CLOTHING_CATEGORIES} from './native-clothing-categories.js';
 import {NATIVE_LEGACY_TOY_LOAD_INFO} from './native-legacy-toy-load-info.js';
 import {NATIVE_ITEM_CODE_EVIDENCE} from './native-item-code-evidence.js';
 import {filmstripSprite,validateToySprite} from './browser-item-sprites.js';
@@ -178,14 +179,15 @@ function definitionRows(bytes,type){
  }
  return rows;
 }
+function validTexture(text){
+ const mode=Number(texture.exec(text)?.[1]);
+ return mode===0||mode===1||mode>=10&&mode<=149;
+}
 function compatible(row,other){
  const {text,table}=row;
  if(table!==other.table)return false;
  if(text===other.text)return true;
- if(table==='texture list'){
-  const mode=Number(texture.exec(other.text)?.[1]);
-  return texture.test(text)&&(mode===0||mode===1||mode>=10&&mode<=149);
- }
+ if(table==='texture list')return texture.test(text)&&validTexture(other.text);
  if(!Object.hasOwn(fields,table))return false;
  const a=text.split(/[\s,]+/),b=other.text.split(/[\s,]+/);
  return a.length===b.length&&a.every((token,index)=>{
@@ -195,6 +197,64 @@ function compatible(row,other){
    (Number.isInteger(value)||table==='paint ballz'&&index>=2&&index<=4)&&value>=range[0]&&value<=range[1];
  });
 }
+const fuzz=[-1,7],outline=[-1,64],group=[-1,14];
+function checkRow(text,ranges,min=ranges.length){
+ const tokens=text.split(/\s*,\s*|\s+/),values=tokens.map(Number);
+ check(values.length>=min&&values.length<=ranges.length&&tokens.every((s,i)=>
+  /^[+-]?\d+$/.test(s)&&values[i]>=ranges[i][0]&&values[i]<=ranges[i][1]),'appearance','Invalid item geometry row.');
+ return values;
+}
+function checkLines(lines,count){
+ const endpoint=[0,count-1],links=new Uint8Array(count);
+ for(const row of lines){
+  const [a,b]=checkRow(row,[endpoint,endpoint,fuzz,color,color,color,[0,200],[0,200],[-2,64],[-1,1]],8);
+  check(a!==b&&++links[a]<=32&&++links[b]<=32,'appearance','Invalid item line connections.');
+ }
+}
+
+// A separate closet item can supply one complete Add Clothing model. The
+// first ball hangs from the pet. All other references are garment-local.
+function remodelClothing(rows){
+ const text=rows.map(row=>row.text.replace(/\s+/g,' '));
+ const valid=ok=>check(ok,'appearance','Invalid added clothing model or attachment.');
+ const end=text.flatMap((s,i)=>lower(s)==='end'?[i]:[]);
+ valid(end.length===3&&end[2]===text.length-1&&end[0]>=2&&NATIVE_CLOTHING_CATEGORIES.includes(text[1]));
+ const textures=text.slice(2,end[0]);
+ // Native texture rows use a 260-byte path and treat any end prefix as the terminator.
+ valid(textures.length<=16&&textures.every(row=>validTexture(row)&&row.indexOf(' ')<260&&!/^end/i.test(row)));
+ // The native input stream treats a leading zero as octal.
+ valid(text.slice(2).every(s=>!/(?:^|[\s,])[+-]?0\d/.test(s)));
+ const dimensions=text[end[0]+1]??'';
+ const [,,base]=checkRow(dimensions,[scale,scale,[1,200]]);
+ const balls=text.slice(end[0]+2,end[1]),lines=text.slice(end[1]+1,end[2]);
+ const slot=[-1,textures.length-1],anchors=[];
+ function anchor(row){
+  const values=checkRow(row,[[-66,66],position,position,position,color,color,fuzz,group,outline,[1-base,200],slot]);
+  anchors.push(values.slice(1,4));
+ }
+ // Both branches must contribute exactly one anchor so the following
+ // indices mean the same thing for a cat and a dog.
+ if(balls[0]==='#2.A'){
+  valid(balls[2]==='#1'&&balls[4]==='##');
+  anchor(balls[1]);anchor(balls[3]);balls.splice(0,5);
+ }else{
+  valid(balls.length>0);anchor(balls.shift());
+ }
+ // The pet and its other garments share the added-ball and line storage.
+ valid(balls.length<64&&lines.length<=128);
+ const points=[[0,0,0]];
+ for(const row of balls){
+  const values=checkRow(row,[[0,points.length-1],position,position,position,color,color,fuzz,group,outline,[0,200],slot]);
+  const point=points[values[0]].map((v,i)=>v+values[i+1]);
+  valid(anchors.every(anchor=>point.every((v,i)=>Math.abs(v+anchor[i])<=512)));
+  points.push(point);
+ }
+ checkLines(lines,points.length);
+ // Give the native parser exactly the validated rows. A blank line in the
+ // upload would otherwise end the section early. The stored file keeps its bytes.
+ return new TextEncoder().encode(text.join('\r\n')+'\r\n');
+}
+
 // A self-contained toy can replace painted details with actual geometry.
 // Keep the skeleton used by its animation. Only the extra balls, their lines
 // and the appearance of the original balls can change independently.
@@ -216,12 +276,6 @@ function remodelToy(before,after){
  if(!base||!model||!model.has('add ball')||model.has('paint ballz'))return false;
  const fail=message=>{throw new ItemFileError('appearance',message);};
  const list=key=>model.get(key)??[];
- const checkRow=(text,ranges,min=ranges.length)=>{
-  const tokens=text.split(/\s*,\s*|\s+/),values=tokens.map(Number);
-  if(values.length<min||values.length>ranges.length||tokens.some((s,i)=>
-    !/^[+-]?\d+$/.test(s)||values[i]<ranges[i][0]||values[i]>ranges[i][1]))fail('Invalid toy geometry row.');
-  return values;
- };
  const n=Number(base.get('num ballz')?.[0]);
  if(!Number.isInteger(n)||n<1||n>512||base.get('ballz info')?.length!==n||
     list('num ballz').length!==1||list('num ballz')[0]!==String(n)||list('ballz info').length!==n)return false;
@@ -236,7 +290,7 @@ function remodelToy(before,after){
  textures.forEach((text,i)=>{
   if(!compatible({table:'texture list',text:base.get('texture list')[i]},{table:'texture list',text}))fail('Unknown toy texture.');
  });
- const slot=[-1,textures.length-1],fuzz=[-1,7],outline=[-1,64],group=[-1,14];
+ const slot=[-1,textures.length-1];
  for(const row of list('ballz info'))checkRow(row,[color,color,color,fuzz,outline,size,group,slot]);
  const extra=list('add ball'),lines=list('linez'),count=n+extra.length;
  // Native Add Ball storage has 445 records. Each line index is one byte,
@@ -250,15 +304,13 @@ function remodelToy(before,after){
   if(point.some(v=>Math.abs(v)>512))fail('An extra ball is too far from its base.');
   points.push(point);
  }
- const endpoint=[0,count-1],links=new Uint8Array(count);
- for(const row of lines){
-  const [a,b]=checkRow(row,[endpoint,endpoint,fuzz,color,color,color,[0,200],[0,200],[-2,64],[-1,1]],8);
-  if(a===b||++links[a]>32||++links[b]>32)fail('Invalid toy line connections.');
- }
+ checkLines(lines,count);
  return true;
 }
-function validateDefinition(original,candidate,type){
+function prepareDefinition(original,candidate,type,custom){
  const before=definitionRows(original,type),after=definitionRows(candidate,type);
+ if(type==='CLZ'&&custom&&lower(before[0]?.text??'')==='[add clothing]'&&lower(after[0]?.text??'')==='[add clothing]'&&
+    (before.length!==after.length||before.some((row,i)=>!compatible(row,after[i]))))return remodelClothing(after);
  if(type==='LNZ'&&after.some(row=>row.table==='add ball')&&
     (before.length!==after.length||before.some((r,i)=>r.table!==after[i].table))&&remodelToy(before,after))return;
  // Paint rows do not allocate attachment IDs. Permit a changed number
@@ -338,12 +390,12 @@ export function itemResources(info,bytes,originalModuleBytes,onFallback){
   }
   if(!replacement)continue;
   const uploaded=slice(bytes,replacement);
-  const edited=type==='CLZ'&&candidate.parent.petz4?upgradePants(original,uploaded):uploaded;
+  let edited=type==='CLZ'&&candidate.parent.petz4?upgradePants(original,uploaded):uploaded;
   if(equal(original,edited))continue;
   try{
    if(type==='SPR')validateToySprite(original,edited);
    else if(type==='BMP')validateNativeResourceBitmap(edited);
-   else validateDefinition(original,edited,type);
+   else edited=prepareDefinition(original,edited,type,!candidate.info.replaces)??edited;
   }catch(error){
    // A retail Petz 4 picture or definition can differ structurally from
    // the Petz 5 behavior's resources. Only an exact original may fall back.

@@ -11,6 +11,10 @@
     {
       "type": "fix",
       "message": "File Manager now lets you delete several selected Petz or returned copies at once. Review the filenames before confirming. You can restore each file from the Recycle Bin for 3 days."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager can now import custom clothes such as bandanas that use a different shape or clothing slot from the original item. Resized Petz 4 closet pictures also load correctly."
     }
   ]
 }
