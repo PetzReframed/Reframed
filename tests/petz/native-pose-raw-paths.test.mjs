@@ -321,6 +321,42 @@ function countBallTables(run) {
   return tables;
 }
 
+test("packed Cartesian geometry only creates the coordinate rows it uses", () => {
+  const heap = createNativeRuntimeMemory({allocateBytes: size => new Uint8Array(size)});
+  const bytes = heap.hostServices.allocateNativePetConstruction(670);
+  const freeze = Object.freeze;
+  let rows = 0;
+  try {
+    Object.freeze = value => {
+      if (Array.isArray(value) && value.length === 3) rows++;
+      return freeze(value);
+    };
+    const frame = nativeBallzCartesianStorage(bytes);
+    const data = nativeCartesianRecordData(frame.points);
+    data.setInt16(660, -42, true);
+    data.setUint8(667, 255);
+    assert.equal(frame.points.length, 67);
+    assert.equal(frame.rotations.length, 67);
+    assert.equal(rows, 0);
+    const point = frame.points[66], rotation = frame.rotations[66];
+    assert.equal(point[0], -42);
+    assert.equal(rotation[1], -1);
+    assert.equal(frame.points[66], point);
+    assert.equal(frame.rotations[66], rotation);
+    rotation[2] = 254;
+    assert.equal(data.getInt8(668), -2);
+    assert.equal(rows, 2);
+    const first = frame.points[0];
+    first[0] = 15;
+    assert.equal(new Proxy(point, {})[0], -42);
+    assert.throws(() => Reflect.set(point, 0, 99, rotation), /coordinate table/);
+    assert.equal(data.getInt16(0, true), 15);
+    assert.deepEqual([...rotation], [0, -1, -2]);
+    assert.ok(Object.isFrozen(frame.points) && Object.isFrozen(point));
+    assert.throws(() => { frame.points[66] = [1, 2, 3]; }, TypeError);
+  } finally { Object.freeze = freeze; }
+});
+
 test("automatic tilt reads live signed rotations without building the cached frame's ball tables", () => {
   const f = fixture(5, {base: 67, added: 0, state: {field50: 0, field40: 0}});
   f.lnz.field74.fill(0);

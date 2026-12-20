@@ -65,26 +65,50 @@ export function createNativeCartesianRecordStorage(bytes) {
   if (!(bytes instanceof Uint8Array)) fail("explicit Uint8Array record storage");
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const count = Math.floor(bytes.byteLength / 10);
-  const aliases = (length, offset, stride, size, unsigned = false) => {
-    const row = new Array(length);
-    for (let index = 0; index < length; index++) {
-      const address = offset + index * stride;
-      Object.defineProperty(row, index, {
-        enumerable: true,
-        get: () => size === 2 ? data.getInt16(address, true) :
-          unsigned ? data.getUint8(address) : data.getInt8(address),
-        set: value => {
-          if (size === 2) data.setInt16(address, value, true);
-          else data.setUint8(address, value);
-        },
-      });
+  // The packed geometry paths only need the table length and DataView.
+  // Build rows on demand and share each axis accessor across the frame.
+  const table = (offset, size) => {
+    const rowOffset = Symbol("coordinate byte offset");
+    const address = (row, axis) => {
+      const start = row[rowOffset];
+      if (start === undefined) fail("a row from this coordinate table");
+      return start + axis * size;
+    };
+    const axes = [0, 1, 2].map(axis => ({
+      enumerable: true,
+      get() {
+        const at = address(this, axis);
+        return size === 2 ? data.getInt16(at, true) : data.getInt8(at);
+      },
+      set(value) {
+        const at = address(this, axis);
+        if (size === 2) data.setInt16(at, value, true);
+        else data.setUint8(at, value);
+      },
+    }));
+    const makeRow = i => {
+      const row = new Array(3);
+      Object.defineProperty(row, rowOffset, { value: i * 10 + offset });
+      for (let j = 0; j < 3; j++) Object.defineProperty(row, j, axes[j]);
+      return Object.freeze(row);
+    };
+    const rows = new Array(count);
+    for (let i = 0; i < count; i++) {
+      let row;
+      Object.defineProperty(rows, i, { enumerable: true, get: () => row ??= makeRow(i) });
     }
-    return Object.freeze(row);
+    return Object.freeze(rows);
   };
+  const trailingBytes = new Array(count);
+  for (let i = 0; i < count; i++) Object.defineProperty(trailingBytes, i, {
+    enumerable: true,
+    get: () => data.getUint8(i * 10 + 9),
+    set: value => data.setUint8(i * 10 + 9, value),
+  });
   const storage = {
-    points: Object.freeze(Array.from({ length: count }, (_, i) => aliases(3, i * 10, 2, 2))),
-    rotations: Object.freeze(Array.from({ length: count }, (_, i) => aliases(3, i * 10 + 6, 1, 1))),
-    trailingBytes: aliases(count, 9, 10, 1, true),
+    points: table(0, 2),
+    rotations: table(6, 1),
+    trailingBytes: Object.freeze(trailingBytes),
   };
   Object.defineProperty(storage, "bytes", { value: bytes });
   recordData.set(storage.points, data);

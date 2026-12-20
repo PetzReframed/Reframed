@@ -218,6 +218,55 @@ opening all four playback views it went from 69.1 to 52.9 MiB. The first
 array in a heap also builds reusable accessor descriptors, so the savings
 at load and playback differ. These are isolated heap measurements.
 
+### Playback and pose memory
+
+[Stored](../../../web/petz/native-stored-actions.js) and
+[layered](../../../web/petz/native-layered-actions.js) actions read the selected
+variant and its commands through the [stack's live word view](../../../web/petz/native-stack-storage.js).
+They used to install an indexed property for every command on the first action.
+Only an explicit array request or a script callback that receives the source needs
+that full view. A transition can overwrite a word, extend the array, replace
+the source pointer or free the allocation. Playback follows the captured source
+and checks each read. The [primary](../../../tests/petz/native-breed-dispatch.test.mjs)
+and [layered](../../../tests/petz/native-script-action-storage.test.mjs) tests
+check the resulting queues.
+
+[Cartesian frames](../../../web/petz/native-cartesian-buffers.js) store each ball's
+position and rotation in ten bytes including the trailing byte. Code that reads
+the packed frame no longer builds two arrays per ball. Indexed reads create a
+stable row on demand. The rows for a table share three axis accessors.
+These expect a row from their own table as the receiver.
+[Pose checks](../../../tests/petz/native-pose-raw-paths.test.mjs) compare the
+packed calculations with the indexed calculations, including partial writes.
+
+Run the [heap benchmark](../../../tests/petz/benchmark-native-playback-memory.mjs)
+with `PETZ_GAME_DIR` set and
+`node --expose-gc tests/petz/benchmark-native-playback-memory.mjs`. Use the
+same benchmark file in both checkouts. The four actors share a heap, each
+with 46,000 command words and two variants. The separate pose measurement
+holds 100 frames of 67 balls each. Both runs of each revision rounded to
+the same values in baseline, candidate, candidate, baseline order on Node 26.
+
+| Increase in JS heap after collection | Baseline (`48d547893`) | With deferred views |
+| --- | ---: | ---: |
+| First primary and layered actions for four actors | 25.51 MiB | 1.55 MiB |
+| 100 frames with packed access | 11.46 MiB | 4.55 MiB |
+| The same 100 frames after reading every row | 11.47 MiB | 8.33 MiB |
+
+The last two readings share a baseline. These are retained JS heap sizes in a
+generated workload. They exclude backing buffers, browser process overhead
+and the rest of the game.
+
+[Bitmap storage](../../../web/petz/native-texture-bitmap-storage.js) shares
+one DataView between bitmap fields and the embedded DIB while the underlying
+byte range stays valid. The [storage tests](../../../tests/petz/native-texture-bitmap-storage.test.mjs)
+check changes to the buffer, offset and length. In the
+[filmstrip comparison](../../../tests/petz/benchmark-native-filmstrip-bitmap.mjs),
+each batch ran 64 updates of 120 animations. The median candidate time divided
+by baseline time was 0.96 for scene refresh and 0.87 for the DIB workload.
+Each was faster in seven of ten alternating pairs. These are timings of the
+individual routines.
+
 ## Goal requests
 
 Timers around update phases and traced CPU profiles explain the 230–295 ms updates that are not collections. In
