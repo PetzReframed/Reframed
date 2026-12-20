@@ -17,7 +17,7 @@ import unittest
 from unittest.mock import patch
 
 os.environ.setdefault('PETZ_ENV_FILE', '')  # a developer's private .env never reaches the tests (server/shared/runtime_config.py)
-from deploy.server import GameServer, allowed_get, production_handler
+from deploy.server import GameServer, allowed_get, load_babyz_nursery, production_handler
 from deploy.test_web_releases import make_image
 from deploy.web_releases import WebReleases
 from server.shared.browser_i18n import browser_i18n_module
@@ -208,6 +208,46 @@ class SettingTests(unittest.TestCase):
 
 
 class RouteTableTests(unittest.TestCase):
+    @patch('server.shared.server.report_build_id', return_value='test-build')
+    def test_only_the_opted_in_stock_house_gets_a_playable_card(self, _build):
+        house = Path(_cleanup.enter_context(tempfile.TemporaryDirectory()))
+        index, marker = house / 'index.html', house / 'stock-house.sha256'
+        index.write_bytes(b'<form id="babyz-stock-form"></form>')
+        store = SimpleNamespace(breeds={}, scenes={}, resource_root=house)
+        def base(chooser):
+            return handler_for(store, runtime_config={}, game_chooser=chooser,
+                               crash_report_config=CrashReportConfig(enabled=False, directory=house / 'reports'))
+
+        with self.assertRaisesRegex(ValueError, 'stock house'):
+            production_handler(base(True), babyz_house_dir=house)
+        marker.write_text(sha256(index.read_bytes()).hexdigest(), encoding='ascii')
+        private = load_babyz_nursery(house)
+        with self.assertRaisesRegex(ValueError, 'one Babyz'):
+            production_handler(base(True), babyz_nursery=private, babyz_house_dir=house)
+        for chooser, stock, nursery in ((True, True, False), (True, False, True),
+                                        (True, False, False), (False, True, False)):
+            with self.subTest(chooser=chooser, stock=stock, nursery=nursery):
+                get = start(production_handler(base(chooser), babyz_house_dir=house if stock else None,
+                                               babyz_nursery=private if nursery else None), GameServer)
+                if chooser:
+                    status, headers, games = get('/games/')
+                    self.assertEqual(status, 200)
+                    self.assertEqual(b'href="/babyz/"' in games, stock)
+                    self.assertEqual(b'id="babyz-soon"' in games, not stock)
+                    self.assertEqual(games.count(b'data-game="babyz"'), 1)
+                    self.assertEqual(games.count(b'data-i18n="chooser.play"'), 2 + int(stock))
+                    self.assertNotIn(b'Babyz-Reframed-', games)
+                    self.assertEqual(headers['ETag'], '"' + sha256(games).hexdigest() + '"')
+                self.assertEqual(get('/babyz/')[0], 200 if chooser and (stock or nursery) else 404)
+                self.assertEqual(get('/babyz/stock-house.sha256')[0], 404)
+        index.write_bytes(index.read_bytes() + b'<!-- changed -->')
+        with self.assertRaisesRegex(ValueError, 'stock house'):
+            production_handler(base(True), babyz_house_dir=house)
+        index.write_bytes(index.read_bytes() + b'<script id="babyz-saved-baby"></script>')
+        marker.write_text(sha256(index.read_bytes()).hexdigest(), encoding='ascii')
+        with self.assertRaisesRegex(ValueError, 'stock house'):
+            production_handler(base(True), babyz_house_dir=house)
+
     def test_redirect_preserves_query_syntax_and_encodes_text_for_a_header(self):
         self.assertEqual(redirect_location('/petz/', 'name=Zoë Bell&return=%2Fgames%2F'),
                          '/petz/?name=Zo%C3%AB%20Bell&return=%2Fgames%2F')

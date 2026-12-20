@@ -264,7 +264,7 @@ jobs:
               -e PETZ_UI_HIDDEN= -e PETZ_UI_DISABLED= -e PETZ_LOG_DIR=/var/log/petz "$@" "$READY_IMAGE"
             "$READY_WORK/venv/bin/python" -m deploy.wait_container "$READY_CONTAINER"
           }
-          start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_NURSERY_DIR=/babyz \
+          start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_HOUSE_DIR=/babyz \
             --mount "type=bind,src=$READY_WORK/babyz/house,dst=/babyz,readonly"
           docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
           timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
@@ -279,6 +279,7 @@ jobs:
           if (( failed )); then exit 1; fi
           docker rm -f "$READY_CONTAINER"
           start_image -e PETZ_GAME_CHOOSER=false
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/babyz/)" = 404
           "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled
           "$READY_WORK/venv/bin/python" deploy/smoke.py --url http://127.0.0.1:18080
       # Each browser reports independently against the same running image.

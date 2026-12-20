@@ -2632,14 +2632,17 @@ def authored_house_server(book=False, local_files=False, mirror=False, frames=Fa
 
 
 @contextmanager
-def serve_house(route: Path):
+def serve_house(route: Path, *, stock=False):
     """Serve a prepared house with the same web modules, policy and compression as the game."""
     root = Path(__file__).resolve().parents[2]
     with TemporaryDirectory() as temp:
         store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
-        base = handler_for(store, runtime_config={}, web_root=root / "web",
+        base = handler_for(store, runtime_config={}, web_root=root / "web", game_chooser=stock,
                            crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
-        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route), compression=babyz_compression(route))
+        if stock:
+            handler = production_handler(base, babyz_house_dir=route)
+        else:
+            handler = production_handler(base, babyz_nursery=load_babyz_nursery(route), compression=babyz_compression(route))
         with GameServer(("127.0.0.1", 0), handler) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()

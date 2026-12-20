@@ -249,10 +249,41 @@ def requested_part(header, size):
     return (start, end) if start <= end else None
 
 
-def production_handler(base, proxy_host='', compression=(), releases=None, help_packet=None, babyz_nursery=None):
+def load_stock_house(directory):
+    """Only the stock build marks its finished page. Private Nursery and saved-baby pages stay separate."""
+    routes = load_babyz_nursery(directory)
+    page, _, tag, _ = routes['/babyz/']
+    marker = directory / 'stock-house.sha256'
+    if (not marker.is_file() or marker.resolve() != directory.resolve() / marker.name or
+            marker.read_bytes().strip() != tag[1:-1].encode('ascii') or
+            b'id="babyz-stock-form"' not in page or b'id="babyz-saved-baby"' in page):
+        raise ValueError('Expected the stock house from the Babyz asset build')
+    return routes
+
+
+def production_handler(base, proxy_host='', compression=(), releases=None, help_packet=None, babyz_nursery=None,
+                       babyz_house_dir=None):
+    if babyz_house_dir and babyz_nursery is not None:
+        raise ValueError('Choose one Babyz directory, either the stock house or a prepared Nursery')
+    if babyz_house_dir and base.game_chooser:
+        babyz_nursery = load_stock_house(babyz_house_dir)
+        compression = (*compression, *babyz_compression(babyz_house_dir))
+
     class Handler(base):
         # The SHA-256 of a response body that was verified when the server started (send_verified_file).
         prepared_etag = None
+
+        def entry_page(self, raw):
+            page = super().entry_page(raw)
+            if not babyz_house_dir or not self.game_chooser or urlsplit(self.path).path != GAMES_PAGE:
+                return page
+            # Keep the chooser a plain link even before the language catalogue loads.
+            card = (b'<li><a href="/babyz/" data-game="babyz"><span class="tile">'
+                    b'<img src="/babyz/icons/icon-192.png" alt="" width="96" height="96"></span>'
+                    b'<span class="card-heading"><span class="name" id="babyz-name">Babyz Reframed</span>'
+                    b'<span class="play"><span data-i18n="chooser.play">Play in browser</span>'
+                    b'<span aria-hidden="true">&#8599;</span></span></span></a></li>')
+            return re.sub(b'<!-- babyz-card -->.*?<!-- /babyz-card -->', card, page, count=1, flags=re.S)
 
         def is_voice_worker_response(self):
             return (super().is_voice_worker_response() or
@@ -542,6 +573,8 @@ def main():
     parser.add_argument('--engine-compression-dir', type=Path, help='Verified offline engine gzip directory')
     parser.add_argument('--asset-compression-dir', type=Path, help='Verified offline application packet gzip/brotli directory (its help/ folder: the help packet)')
     parser.add_argument('--web-release-dir', type=Path, help='Validated versioned browser build')
+    parser.add_argument('--babyz-house-dir', type=Path, default=os.environ.get('BABYZ_HOUSE_DIR') or None,
+                        help='Offer the rebuilt stock Babyz house through the game chooser')
     parser.add_argument('--babyz-nursery-dir', type=Path, default=os.environ.get('BABYZ_NURSERY_DIR') or None,
                         help='Opt in to /babyz/ with a prepared Nursery directory')
     parser.add_argument('--release-cache-dir', type=Path, help='Persistent directory retaining up to three browser releases')
@@ -595,6 +628,7 @@ def main():
                                voice_root=args.assets_dir / 'voice', kept_voice_root=voice_dir)
         server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', ''), compression=compression, releases=releases,
                                                                     help_packet=args.assets_dir / 'help' / 'petz5-help.json',
+                                                                    babyz_house_dir=args.babyz_house_dir,
                                                                     babyz_nursery=load_babyz_nursery(args.babyz_nursery_dir) if args.babyz_nursery_dir else None))
     except (OSError, ValueError, KeyError, TypeError) as error:
         logging.error('Cannot start game backend: %s', error)

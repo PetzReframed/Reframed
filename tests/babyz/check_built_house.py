@@ -591,11 +591,19 @@ def move_ball(page, *, stow):
       const p = point.matrixTransform(view.getScreenCTM());
       return [p.x, p.y];
     }""", stow)
+    ball.evaluate("""toy => {
+      window.releaseTrace = [];
+      for (const type of ["pointermove", "pointerup"]) {
+        toy.addEventListener(type, e => releaseTrace.push([type, e.timeStamp, e.clientX, e.clientY]));
+      }
+      toy.addEventListener("babyz-chest-drop", e => releaseTrace.push(["drop", e.detail.point]));
+    }""")
     page.mouse.move(*target)
-    page.wait_for_timeout(100)
+    page.clock.run_for(100)
     page.mouse.up()
     if stow:
-        expect(ball).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
+        assert ball.get_attribute("data-chest-slot") in list("012345"), (
+            target, chest.get_attribute("data-draw-rect"), page.evaluate("releaseTrace.slice(-6)"))
         page.clock.resume()
         visit(page, "Nursery")
     else:
@@ -876,7 +884,19 @@ def check(url):
             page.on("response", lambda response: errors.append(f"{response.status} {response.url}")
                     if response.url.startswith(resources) and response.status >= 400 else None)
             page.clock.install()
-            page.goto(house, timeout=60000)
+            fetched = []
+            def note_asset(request):
+                if request.url.startswith(house) and not request.url.startswith(house + "icons/"):
+                    fetched.append(request.url)
+            page.on("request", note_asset)
+            page.goto(urljoin(house, "/games/"))
+            page.remove_listener("request", note_asset)
+            tile = page.locator('a[data-game="babyz"]')
+            expect(tile).to_have_attribute("href", "/babyz/")
+            expect(tile).to_contain_text("Play in browser")
+            assert not fetched, fetched
+            with page.expect_navigation(url=house, timeout=60000):
+                tile.click()
             expect(page.locator("#house-room")).to_have_text("Playroom")
             try:
                 check_progress(page)
@@ -909,7 +929,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.house:
         from tests.babyz.check_browser_authored_nursery import serve_house
-        with serve_house(args.house.resolve(strict=True)) as url:
+        with serve_house(args.house.resolve(strict=True), stock=True) as url:
             check(url)
     else:
         check(args.url)
