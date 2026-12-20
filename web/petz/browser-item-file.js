@@ -50,6 +50,22 @@ export function stockItemById(id){
  return stock.find(row=>row.id===id||row.variantIds?.includes(id));
 }
 
+// Renamed Petz 4 clothes can share the exact same program and carry new
+// names in every resource. The export directory still names the original
+// garment. Use that name only to choose among verified program matches.
+function exportName(bytes,sections){
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ const directory=view.getUint32(60,true)+24+96;
+ const rva=view.getUint32(directory,true),size=view.getUint32(directory+4,true);
+ const section=sections.find(s=>s.rva<=rva&&rva+size<=s.rva+s.rawSize);
+ if(!section||size<40)return;
+ const start=section.offset+rva-section.rva;
+ const offset=view.getUint32(start+12,true)-rva;
+ if(offset<40||offset>=size)return;
+ const name=bytes.subarray(start+offset,start+Math.min(size,offset+97)),end=name.indexOf(0);
+ if(end>0)return String.fromCharCode(...name.subarray(0,end));
+}
+
 function moduleData(bytes){
  let module;
  try{module=readItemModule(bytes);}catch{throw new ItemFileError('file','The toy or clothing file is damaged or too large.');}
@@ -69,7 +85,7 @@ function moduleData(bytes){
     s.offset<=row.offset&&row.offset+row.size<=s.offset+s.rawSize),'resource','Invalid or duplicate item resource.');
   rows.set(key,row);
  }
- return {sha256,rows};
+ return {sha256,rows,sections:module.sections};
 }
 
 export function itemNameWithId(name,id){
@@ -81,7 +97,7 @@ function identify(filename,bytes,stored=false){
  const extension=typeof filename==='string'&&/\.(toy|clo)$/i.exec(filename)?.[0].toLowerCase();
  check(extension,'file','Choose a .toy or .clo file.');
  const toy=extension==='.toy',kind=toy?'toy':'clothes',directory=toy?'Toyz':'Clothes';
- const {sha256,rows}=moduleData(bytes);
+ const {sha256,rows,sections}=moduleData(bytes);
  const block=rows.get('6:63'),record=rows.get('10:1003');
  check(block&&block.size<=8192&&record?.size>=76,'identity','Missing item name or ID.');
  let strings;
@@ -100,10 +116,15 @@ function identify(filename,bytes,stored=false){
  // key disambiguates them, even when the displayed filename has changed.
  const internal=String.fromCharCode(...slice(bytes,record).subarray(4,36)).split('\0',1)[0];
  const byResource=matches.filter(row=>row.key&&rows.has((toy?'LNZ:':'CLZ:')+row.key.toUpperCase()));
- const parent=matches.find(row=>row.id===id&&same(row.templateId,container))??
+ let parent=matches.find(row=>row.id===id&&same(row.templateId,container))??
   matches.find(row=>row.key&&same(row.key,sourceKey))??matches.find(row=>row.id===id)??
   matches.find(row=>same(row.templateId,container))??matches.find(row=>row.key&&same('Sprite_'+row.key,internal))??
   (byResource.length===1?byResource[0]:matches.length===1?matches[0]:null);
+ if(!parent&&!toy&&!stockItemById(id)&&sourceKey&&rows.has('CLZ:'+sourceKey.toUpperCase())){
+  const name=exportName(bytes,sections);
+  const named=matches.filter(row=>row.petz4&&same(row.templateId,'Clothes/'+name));
+  if(named.length===1)parent=named[0];
+ }
  check(parent,'program','The original item template is ambiguous.');
  const {templateId,petz4=false}=parent,original=stock.find(row=>row.templateId===templateId);
  check(original,'program','The original item template is unavailable.');
@@ -160,7 +181,7 @@ function definitionRows(bytes,type){
  check(bytes.length<=256*1024&&!bytes.some(b=>b<32&&b!==9&&b!==10&&b!==13),'appearance','Invalid item definition text.');
  const rows=[];
  let section='',part=0;
- for(const line of new TextDecoder('latin1').decode(bytes).split(/\r\n?|\n/)){
+ for(const {0:line,index} of new TextDecoder('latin1').decode(bytes).matchAll(/[^\r\n]+/g)){
   const text=line.split(/;|\/\//,1)[0].trim();
   if(!text)continue;
   check(text.length<=1024&&rows.length<4096,'appearance','The item definition exceeds the supported size.');
@@ -175,13 +196,14 @@ function definitionRows(bytes,type){
    else if(part!==1)table='';
   }
   if((section==='texture list'||type==='CLZ'&&part===0)&&texture.test(text))table='texture list';
-  rows.push({text,table});
+  rows.push({text,table,offset:index+line.indexOf(text)});
  }
  return rows;
 }
 function validTexture(text){
  const mode=Number(texture.exec(text)?.[1]);
- return mode===0||mode===1||mode>=10&&mode<=149;
+ // Native texture rows use a 260-byte path and treat any end prefix as the terminator.
+ return (mode===0||mode===1||mode>=10&&mode<=149)&&text.search(/\s/)<260&&!/^end/i.test(text);
 }
 function compatible(row,other){
  const {text,table}=row;
@@ -220,26 +242,29 @@ function remodelClothing(rows){
  const end=text.flatMap((s,i)=>lower(s)==='end'?[i]:[]);
  valid(end.length===3&&end[2]===text.length-1&&end[0]>=2&&NATIVE_CLOTHING_CATEGORIES.includes(text[1]));
  const textures=text.slice(2,end[0]);
- // Native texture rows use a 260-byte path and treat any end prefix as the terminator.
- valid(textures.length<=16&&textures.every(row=>validTexture(row)&&row.indexOf(' ')<260&&!/^end/i.test(row)));
+ valid(textures.length<=16&&textures.every(validTexture));
  // The native input stream treats a leading zero as octal.
  valid(text.slice(2).every(s=>!/(?:^|[\s,])[+-]?0\d/.test(s)));
- const dimensions=text[end[0]+1]??'';
- const [,,base]=checkRow(dimensions,[scale,scale,[1,200]]);
- const balls=text.slice(end[0]+2,end[1]),lines=text.slice(end[1]+1,end[2]);
- const slot=[-1,textures.length-1],anchors=[];
- function anchor(row){
-  const values=checkRow(row,[[-66,66],position,position,position,color,color,fuzz,group,outline,[1-base,200],slot]);
-  anchors.push(values.slice(1,4));
+ // A final comma terminates a native integer. Keep missing interior values invalid.
+ for(let i=end[0]+1;i<end[2];i++)if(/\d\s*,$/.test(text[i]))text[i]=text[i].slice(0,-1).trimEnd();
+ const balls=text.slice(end[0]+1,end[1]),lines=text.slice(end[1]+1,end[2]);
+ // A second #2.A can reuse the size selection for the attachment before
+ // the closing ##. In either spelling each species needs one of each row.
+ function pair(dimensions){
+  if(balls[0]!=='#2.A'){
+   valid(balls.length>0);
+   const row=balls.shift();
+   return [row,row];
+  }
+  valid(balls[2]==='#1'&&(balls[4]==='##'||dimensions&&balls[4]==='#2.A'));
+  const rows=[balls[1],balls[3]];
+  balls.splice(0,balls[4]==='##'?5:4);
+  return rows;
  }
- // Both branches must contribute exactly one anchor so the following
- // indices mean the same thing for a cat and a dog.
- if(balls[0]==='#2.A'){
-  valid(balls[2]==='#1'&&balls[4]==='##');
-  anchor(balls[1]);anchor(balls[3]);balls.splice(0,5);
- }else{
-  valid(balls.length>0);anchor(balls.shift());
- }
+ const sizes=pair(true).map(row=>checkRow(row,[scale,scale,[1,200]])[2]);
+ const slot=[-1,textures.length-1];
+ const anchors=pair(false).map((row,i)=>
+  checkRow(row,[[-66,66],position,position,position,color,color,fuzz,group,outline,[1-sizes[i],200],slot]).slice(1,4));
  // The pet and its other garments share the added-ball and line storage.
  valid(balls.length<64&&lines.length<=128);
  const points=[[0,0,0]];
@@ -346,6 +371,61 @@ function upgradePants(original,bytes){
  return result;
 }
 
+// Resource lookup uses the filename stem, but the texture cache compares
+// the path without checking which garment supplied it. Give each embedded
+// pattern a private path while keeping its resource name and mode intact.
+function clothingPictures(definition,file,pictures,edits){
+ const parts=[];
+ let start=0;
+ for(const {table,text,offset} of definitionRows(definition,'CLZ')){
+  if(table!=='texture list')continue;
+  const path=text.split(/\s/,1)[0],name=path.slice(path.lastIndexOf('\\')+1,-4);
+  const picture=pictures.get(name.toUpperCase());
+  if(!picture)continue;
+  if(!picture.path){
+   if(!picture.bytes){
+    const row=picture.row,bytes=slice(file,row);
+    try{validateNativeResourceBitmap(bytes);}
+    catch{throw new ItemFileError('appearance','Invalid embedded clothing bitmap '+row.name+'.');}
+    picture.bytes=clothingBitmap(bytes);
+    edits.push({type:'BMP',name:row.name,language:row.language,bytes:picture.bytes});
+   }
+   picture.path=new TextEncoder().encode('\\Clothes\\'+customBreedSha256(picture.bytes)+'\\'+name+'.bmp');
+  }
+  parts.push(definition.subarray(start,offset),picture.path);
+  start=offset+path.length;
+ }
+ if(!parts.length)return definition;
+ parts.push(definition.subarray(start));
+ const size=parts.reduce((total,part)=>total+part.length,0);
+ check(size<=256*1024,'appearance','The clothing definition is too large.');
+ const result=new Uint8Array(size);
+ let at=0;
+ for(const part of parts){result.set(part,at);at+=part.length;}
+ return result;
+}
+
+// The texture codec reads a bottom-up BMP file with a full color table.
+// Resource editors can also store a packed DIB or a shorter palette.
+function clothingBitmap(bytes){
+ const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+ const base=bytes[0]===66&&bytes[1]===77?14:0;
+ const width=d.getInt32(base+4,true),height=d.getInt32(base+8,true),colors=d.getUint32(base+32,true)||256;
+ const start=base?d.getUint32(10,true):40+4*colors,stride=(width+3)&~3;
+ const size=1078+stride*Math.abs(height);
+ check(size<=4*1024*1024,'appearance','The embedded clothing texture is too large.');
+ if(base&&height>0&&colors===256&&start===1078&&size===bytes.length)return new Uint8Array(bytes);
+ const out=new Uint8Array(size),header=new DataView(out.buffer);
+ out.set([66,77]);out.set(bytes.subarray(base,base+40+4*colors),14);
+ header.setUint32(2,size,true);header.setUint32(10,1078,true);
+ header.setUint32(22,Math.abs(height),true);header.setUint32(34,size-1078,true);header.setUint32(46,256,true);
+ for(let y=0;y<Math.abs(height);y++){
+  const at=start+(height>0?y:-height-1-y)*stride;
+  out.set(bytes.subarray(at,at+width),1078+y*stride);
+ }
+ return out;
+}
+
 // A renamed item can rename its inner resource identifiers too. Nothing
 // outside known visual rows crosses into the stock provider.
 export function itemResources(info,bytes,originalModuleBytes,onFallback){
@@ -360,7 +440,13 @@ export function itemResources(info,bytes,originalModuleBytes,onFallback){
   check(source.sha256===stockRow.sha256,'identity','Wrong original item template.');
   originals=Array.from(source.rows.values(),row=>({...row,bytes:slice(originalModuleBytes,row)}));
  }
- const result=[];
+ const result=[],pictures=new Map();
+ if(info.kind==='clothes'){
+  const stockPictures=new Set(originals.filter(row=>row.type==='BMP').map(row=>row.name.toUpperCase()));
+  for(const row of candidate.rows.values()){
+   if(row.type==='BMP'&&!stockPictures.has(row.name.toUpperCase()))pictures.set(row.name.toUpperCase(),{row});
+  }
+ }
  let converted=0;
  const resolve=(type,name)=>{
   const exact=candidate.rows.get(type+':'+name.toUpperCase());
@@ -406,7 +492,19 @@ export function itemResources(info,bytes,originalModuleBytes,onFallback){
    if(error instanceof ItemFileError)throw error;
    throw new ItemFileError('appearance','Invalid '+type+' resource '+name+'.');
   }
+  if(type==='BMP'&&info.kind==='clothes'){
+   edited=clothingBitmap(edited);
+   pictures.set(name.toUpperCase(),{bytes:edited});
+  }
   result.push({type,name,language,bytes:new Uint8Array(edited)});
+ }
+ // A pattern can change even when the definition is identical to stock.
+ if(pictures.size)for(const {type,name,language,bytes:original} of originals){
+  if(type!=='CLZ')continue;
+  const edit=result.find(row=>row.type===type&&row.name===name);
+  const linked=clothingPictures(edit?.bytes??original,bytes,pictures,result);
+  if(edit)edit.bytes=linked;
+  else if(linked!==original)result.push({type,name,language,bytes:linked});
  }
  return result;
 }
