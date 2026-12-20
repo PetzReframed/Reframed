@@ -1043,7 +1043,8 @@ def chair_tray_groups(sources, master):
         return [], {}, {}
     variants, events = {}, {}
     for action, start, end in ((446, 42, 44), (447, 42, 44), (448, 42, 44), (449, 44, 44), (450, 44, 42),
-                               (452, 44, 42), (453, 44, 42), (454, 44, 42), (457, 45, 45)):
+                               (452, 44, 42), (453, 44, 42), (454, 44, 42), (457, 45, 45),
+                               (506, 42, 44), (507, 42, 44), (508, 42, 44)):
         count = 3 if action == 457 else 1
         if action not in master.actions or len(master.actions[action].scripts) != count:
             return [], {}, {}
@@ -1053,7 +1054,7 @@ def chair_tray_groups(sources, master):
             if not found or not found[0]:
                 return [], {}, {}
             frames, commands = found
-            if action in (446, 447, 448) and not all(
+            if action in (446, 447, 448, 506, 507, 508) and not all(
                     any(mask & (1 << cue) for _, mask, *_ in frames) for cue in (2, 3)):
                 return [], {}, {}
             if commands:

@@ -196,6 +196,15 @@ def holds_frames(pose_view: str, prefix: str) -> bool:
     return f'"{prefix}0"' in pose_view
 
 
+def appearance_eyes(sections: dict, materials: list, colors: list[str]) -> tuple[dict, dict]:
+    """The iris pairs and the colors for the lids, including the head's skin color from key ball 0."""
+    specs = eye_specs({}, sections, [{"colorIndex": int(row[0])} for row in materials], colors)
+    head = _key_ball_references({}, sections, len(materials), (0,), "head")[0]
+    lids = {"upper": specs["lidColor"], "skin": colors[int(materials[head][0])],
+            "left": specs["left"]["ball"]} if head >= 0 else {}
+    return specs, lids
+
+
 def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_type: int, variant: int,
                     *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
                     look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
@@ -205,7 +214,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     music: bool = False, books: bool = False, blocks: bool = False, slide: bool = False,
                     couch: bool = False, pillow: bool = False, speech: bool = False,
                     worn: Sequence[str] = (WHITE_DIAPER,),
-                    adoption: AdoptionCode | None = None) -> str:
+                    adoption: AdoptionCode | None = None, stock_house: bool = False) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     commands = script_source(game_dir)
     if adoption:
@@ -322,15 +331,14 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         last_frames = {name for name, after in zip(ids, [*ids[1:], ""])
                        if name.rstrip("0123456789") != after.rstrip("0123456789")}
         if "eyes" in sections:
-            specs = eye_specs({}, sections, [{"colorIndex": int(row[0])} for row in materials], colors)
+            specs, lid_colors = appearance_eyes(sections, materials, colors)
             eyes = {specs[side]["ball"]: specs[side]["iris"] for side in ("right", "left")}
             # What the page draws the eyelids with, live or prepared as the frames are (web/babyz/live-models.mjs
             # bindLiveModels, babyz/live-drawing.md#the-eyelids): the upper lid's color, [256 Eyelid Color], the color
             # of key ball 0, the head, for the other lids, and the second ball of [Eyes].
-            head = _key_ball_references({}, sections, len(materials), (0,), "head")[0]
-            if live and interactive and not entry_rotation and head >= 0:
-                lids = (f'<g id="baby-eyes" data-upper="{specs["lidColor"]}" '
-                        f'data-skin="{colors[int(materials[head][0])]}" data-left="{specs["left"]["ball"]}"></g>')
+            if live and interactive and not entry_rotation and lid_colors:
+                lids = (f'<g id="baby-eyes" data-upper="{lid_colors["upper"]}" '
+                        f'data-skin="{lid_colors["skin"]}" data-left="{lid_colors["left"]}"></g>')
         tears = tear_balls(sections, len(materials), colors, tear_level)
         # The added balls of group 0 that are untextured or show their texture, then the tears of `tear_level`. An
         # added ball is drawn with its own outline, fuzz and texture, and turns with the base ball it is attached to.
@@ -694,7 +702,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             ("data-pivots", list(pivot_balls), bool(pivot_balls)),
             ("data-suckle-ball", SUCKLE_BALL, bool(suckle_ball))) if wanted}
         # The page carries each frame's records packed (tools/babyz/baby_model.py packed_form).
-        from tools.babyz.baby_model import layer_form, packed_form
+        from tools.babyz.baby_model import house_appearances, layer_form, packed_form
+        if stock_house:
+            live_form["appearances"] = house_appearances(module, colors, candidate, live_form)
         # The baby's layers (babyz/live-drawing.md#the-layers): the frames of the layered actions' scripts and of the
         # mouth's and the brows' scripts, with the moves each frame adds to the frame it lies on. A page whose layer
         # frames do not convert carries none of them, and its frames are drawn without layers.

@@ -17,6 +17,7 @@ from server.petz.audio import decode_wave
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
+from tools.babyz.adoption import APPEARANCES
 from tools.babyz.clothing import CACHE_END, KINDS, RECORD_SIZE, WHITE_DIAPER, AddedGarment, Garment, saved_clothes
 from tools.babyz.doll_model import doll_model, has_doll_actions
 from tools.babyz.hosted_nursery import write_hosted_nursery
@@ -158,9 +159,16 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         # One slot across rebuilds, layout changes and renames. Private saves and codes have their own identities.
         identity = sha256(b"Babyz Reframed stock house").hexdigest()
         development += f' data-adoption-id="{identity}" data-adoption-name="Baby"'
-        naming = """<form id="babyz-stock-form"><label>Name your baby
+        # baby.dat gives the appearances in code order and uses a different outfit list for each sex.
+        options = ['<option value="">Default (CU)</option>']
+        for sex, suffixes in (("Boy", ("B", "BX")), ("Girl", ("G", "GX"))):
+            choices = (name for name in APPEARANCES if name.endswith(suffixes))
+            options.extend(f'<option value="{name}">{sex} {index} ({name})</option>'
+                           for index, name in enumerate(choices, 1))
+        naming = f"""<form id="babyz-stock-form"><label>Name your baby
 <input id="babyz-stock-name" maxlength="255" required disabled></label>
-<button type="submit" disabled>Save name</button></form>"""
+<label>Appearance <select id="babyz-stock-appearance" disabled>{"".join(options)}</select></label>
+<button type="submit" disabled>Save</button></form>"""
     elif adoption is not None:
         # Include the child script and the resolved appearance in the key. No original
         # code, native save or adoption data apart from the display name goes into it as text.

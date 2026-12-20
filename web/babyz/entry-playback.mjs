@@ -4474,15 +4474,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       .filter(toy => !toy.dataset.held).sort((a, b) => Number(a.dataset.chairSlot) - Number(b.dataset.chairSlot)) : [];
   }
   const utensil = toy => toy?.dataset?.mouthBall || toy?.dataset?.nippleBall;
+  const canScoop = toy => toy.dataset.foodKind && Number(toy.dataset.taken) < Number(toy.dataset.capacity) &&
+    doc.getElementById(toy.id) === toy && !toy.dataset.held && measurable(toy);
   function reachForTray() {
     // State 25 tries the three places in order on each empty-handed update from skill 3 stage 4
     // (0x5c5aa9-0x5c60c1). Plan 15 takes an ordinary toy to step 40. A food container with portions
-    // left takes a different step, 44, which picks out a Food Blob and is outside the movable toys here.
+    // left takes step 44 instead. All six food jars and bowls pass IsThisAFoodContainer (0x67e920).
     const stage = baby.development[3];
     if (stage < 4 || !pick || !chairScripts?.variants?.[446]) return false;
     // Crackers and cookies draw size 5 to 10. The Spoon and Milk Bottle draw 55 to 65 (module RVAs
     // 0x118f and 0x1177). A full Spoon has Edible 99, so it still gets the ordinary one percent draw.
-    const toys = trayToys().filter(toy => toyThere(toy) && (toy.dataset.toySize === undefined
+    const toys = trayToys().filter(toy => toy.dataset.foodKind ? variants[506] && canScoop(toy) :
+      toyThere(toy) && (toy.dataset.toySize === undefined
       ? utensil(toy) || Number(toy.dataset.edible) === 100 : Number(toy.dataset.toySize) < 100));
     const chosen = toys.find(toy => percentChance(Number(toy.dataset.edible) === 100 ? 3 : 1));
     if (chosen) seat.trayTarget = chosen;
@@ -4496,7 +4499,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.attach = false;
     seat.slot = toy.dataset.chairSlot;
     lookAt(toy);
-    const action = [448, 446, 447][seat.slot];
+    const action = (toy.dataset.foodKind ? [508, 506, 507] : [448, 446, 447])[seat.slot];
     push(variants[action][0]);
     pickFromTray();
     return true;
@@ -4510,10 +4513,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       seated();
       return;
     }
+    const contact = Boolean(seat.cues & (1 << 2));
+    if (toy.dataset.foodKind) {
+      // State 34 checks the hand on cue 2 itself (0x55d4d2). The container stays on the tray.
+      align();
+      if (!contact || carried || toy.dataset.chairSlot !== seat.slot || !canScoop(toy)) return;
+      const hand = pivotAt(shownId(), pick.holdBall), [x, y] = drawPoint(heldRect(toy));
+      if (!hand || Math.round(Math.hypot(x - hand[0], y - hand[1])) > 50) return;
+      const detail = {portion: null};
+      toy.dispatchEvent(new CustomEvent("babyz-food-scoop", {detail}));
+      if (detail.portion) holdPickedToy(detail.portion, toy);
+      return;
+    }
     if (seat.attach && toy.dataset.chairSlot === seat.slot && !toy.dataset.held && toyThere(toy)) {
       holdPickedToy(toy);
     }
-    seat.attach = Boolean(seat.cues & (1 << 2));
+    seat.attach = contact;
     align();
   }
   function releaseFromChair() {
@@ -4546,8 +4561,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // metascript 631 to replace the choice (0x5c70bd-0x5c73e5).
     const treat = Number(carried?.dataset.edible) === 100;
     let action;
-    if (carried && (percentChance(50) || (offeredFood && !treat))) {
-      action = [450, 452, 453, 454][(random() >> 2) % 4];
+    // A Food Blob gets another throw draw and never goes back on the tray (0x5c70bd–0x5c7237).
+    const portion = carried?.dataset.toyKind === "food-blob";
+    if (carried && (percentChance(50) || (offeredFood && !treat) || (portion && percentChance(50)))) {
+      const choices = portion ? [452, 453, 454] : [450, 452, 453, 454];
+      action = choices[(random() >> 2) % choices.length];
     } else if (treat && percentChance(50)) {
       action = 451;
       look("forward");
@@ -6867,15 +6885,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.play = null;
     goals.setPlanStepStatus(carried === play.toy ? 3 : 4);
   }
-  function holdPickedToy(toy) {
+  function holdPickedToy(toy, source = toy) {
     letGo();
     carry(toy);
     onFeeding?.("toy-baby-hold", {toy: toy.id});
-    gotToy(toy);
+    if (toy === source) gotToy(toy);
     carryToy();
     if (percentChance(50)) {
       const seconds = rand2(2, 4, random);
-      feel(0, rand2(25, 75, random), {seconds, about: toy});
+      feel(0, rand2(25, 75, random), {seconds, about: source});
     }
   }
   function carryToy() {

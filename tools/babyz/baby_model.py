@@ -31,6 +31,7 @@ from pathlib import Path
 from server.petz.assets import (AssetError, PeFile, _key_ball_references, default_scale_specs, draw_small_balls,
                                 eye_specs, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
+from tools.babyz.adoption import APPEARANCES, AdoptionCode, adoption_appearance
 from tools.babyz.baby_appearance import (baby_attachments, baby_eyelashes, baby_head, baby_paints, baby_sections,
                                          baby_spots, baby_textures, shown_texture)
 from tools.babyz.base_pose import animation_layout
@@ -40,7 +41,7 @@ from tools.babyz.entry_animation import candidate_poses, entry_animation, frame_
 from tools.babyz.milk_materials import frame_angles
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import base_lines, base_polygons
-from tools.babyz.pose_preview import added_ball, moved_pose_balls
+from tools.babyz.pose_preview import TOY_LANDING_BALL, added_ball, appearance_eyes, moved_pose_balls
 from tools.babyz.pose_tears import AFTER_TILT_BASE, tear_balls
 from tools.babyz.program import script_source
 
@@ -335,6 +336,53 @@ def layer_form(module: PeFile, groups: dict, face: dict | None, sections: dict |
     if face:
         form["face"] = {**face, "scripts": {script: text(poses) for script, poses in face["scripts"].items()}}
     return form
+
+
+def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock: dict) -> dict:
+    """The original adoption forms for the stock house, sharing CU's animation and garment data.
+
+    One fixed seed keeps a choice stable across visits. It also gives every form the same BABYMASTER
+    projection, which moves the head in the base frames and in the layers relative to unseeded CU.
+    Only changed positions and one set of layer moves need to accompany the forms.
+    """
+    poses = candidate_poses(candidate)
+    first = next(iter(poses.values()))
+    parents = {garment["parent"] for garment in stock.get("clothing", {}).get("garments", {}).values()
+               if "parent" in garment}
+    sizes = animation_layout(module.get("BHD", "BABY"))[0]
+    forms, positions = {}, {}
+    geometry = None
+    for name in APPEARANCES:
+        sections = adoption_appearance(module, AdoptionCode(name, 1, (), 50, False))
+        # Frame-specific size changes apply equally to all appearances. Keep the first frame's sizes
+        # with each form so the page can add the other frames' changes relative to those sizes.
+        form, _ = baby_form(module, colors, [first], sections)
+        del form["palette"]
+        form["name"] = name
+        materials = [numbers(row) for row in sections["ballz info"]]
+        _, lids = appearance_eyes(sections, materials, colors)
+        forms[name] = {"form": form, "lids": lids,
+                       "garmentSizes": {parent: sizes[parent] + int(materials[parent][5]) for parent in parents}}
+        count = form["baseBallCount"]
+        rules = move_specs(sections, count), project_ball_specs(sections, len(form["balls"]))
+        if geometry is not None:
+            if rules != geometry:
+                raise AssetError("The house appearances need different skeletal moves or projections")
+            continue
+        geometry = rules
+        for number, pose in poses.items():
+            moved = moved_pose_balls(pose["balls"], *rules)
+            original = stock["frames"][str(number)]["frame"]
+            changed = {index: list(ball["position"]) for index, ball in enumerate(moved)
+                       if list(ball["position"]) != original[index][:3]}
+            if changed:
+                positions[str(number)] = changed
+        layered = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"), sections)
+    result = {"forms": forms, "positions": positions, "layers": layered.get("layers", {})}
+    # CU leaves this ball unused. Adoption forms attach it to the seat for the drum and book landings.
+    if all(str(TOY_LANDING_BALL) in item["form"]["attached"] for item in forms.values()):
+        result["landingBall"] = TOY_LANDING_BALL
+    return result
 
 
 def house_form(game_dir: Path) -> dict:

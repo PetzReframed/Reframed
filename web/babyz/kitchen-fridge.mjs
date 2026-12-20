@@ -453,6 +453,55 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     contents[slot] = stored;
     shown(stored, true);
   }
+  // State 34 takes a single serving, never the container. Only one portion can be in the baby's hand.
+  // A thrown portion keeps its own drawing until the Kitchen floor motion finishes.
+  let heldPortion = null;
+  function scoop(container, detail) {
+    const {foodKind, taken, capacity, flavor} = container.dataset;
+    if (heldPortion || !(Number(taken) < Number(capacity))) return;
+    const model = scene.querySelector(`[data-food-portion="${foodKind}"]`);
+    if (!model) return;
+    const view = model.content.firstElementChild.cloneNode(true);
+    const portion = view.firstElementChild;
+    let index = 1;
+    while (doc.getElementById("food-blob-" + index)) index++;
+    portion.id = "food-blob-" + index;
+    portion.dataset.flavor = flavor;
+    scene.append(view);
+    heldPortion = detail.portion = portion;
+    // SetUsed requests the container's drop foley before on_grab_food advances its filmstrip.
+    container.dispatchEvent(new Event("babyz-chair-tap"));
+    container.dataset.taken = String(Number(taken) + 1);
+    container.dispatchEvent(new CustomEvent("babyz-food-dip", {detail: {portion: true}}));
+  }
+  doc.addEventListener("babyz-treat-eaten", ({detail}) => {
+    if (!heldPortion || heldPortion.id !== detail.toy) return;
+    heldPortion.ownerSVGElement.remove();
+    heldPortion = null;
+  });
+  doc.addEventListener("babyz-toy-baby-drop", ({detail}) => {
+    if (!heldPortion || heldPortion.id !== detail.toy) return;
+    const toy = heldPortion;
+    heldPortion = null;
+    // Once released, a portion is in flight, outside the set of toys available for pickup.
+    delete toy.dataset.toyKind;
+    const [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
+    doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: {
+      toy, scene, width, height, dx: detail.dx ?? 0, dy: detail.dy ?? 0, elasticity: 0,
+      bounds: () => ({left, top, right, bottom}),
+      contact() {},
+      rest() {
+        // RunUpdate (0x6264f6) sounds a stationary blob once and removes it after five updates.
+        doc.dispatchEvent(new Event("babyz-food-splat"));
+        let ticks = 5;
+        function settle() {
+          if (--ticks === 0) toy.ownerSVGElement.remove();
+          else clock.setTimeout(settle, 30);
+        }
+        clock.setTimeout(settle, 30);
+      },
+    }}));
+  });
   function bindFood(toy) {
     const stored = fridge.querySelector(`[data-food="${toy.id}"]`);
     const magic = toy.dataset.holdMagic.split(",").map(Number);
@@ -635,6 +684,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       // A food that the tray did not take falls from where the hand let it go.
       if (!seated) fall(point[0] - before[0], point[1] - before[1]);
     }
+    toy.addEventListener("babyz-food-scoop", ({detail}) => scoop(toy, detail));
     toy.addEventListener("babyz-chair-tap", () => {
       // Sprite_Food_Container::SetUsed plays the current level's drop and rest when its filmstrip is free.
       // It always requests the drop sound (VA 0x69dfe9-0x69e12b).
@@ -642,8 +692,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       event("babyz-fridge-food-drop");
     });
     toy.addEventListener("babyz-food-dip", dip => {
-      // A portion taken with the spoon pushes the Eating group of the level below, then the new level's Resting group
-      // (on_new_food_level, VA 0x69de46). The spoon module raises the taken count.
+      // The spoon or hand raises the taken count, then the container plays the previous level's Eating
+      // group and the new level's Resting group (on_new_food_level, VA 0x69de46).
       if (!dip.detail?.portion) return;
       const taken = Number(toy.dataset.taken ?? 0), at = foodLevel(taken);
       play(taken > 0 && taken < 10 && at ? framesNamed(`eating-${at - 1}`) : [], () => show(resting()));

@@ -128,6 +128,24 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
             f'pointer-events="all" cursor="grab"/>{shapes}</g></svg>')
 
 
+def portion_views(game_dir: Path, colors: list[str], width: int, height: int, foods: dict[str, int]) -> str:
+    """One detached model per food. SetFood colors all five base balls and six additions (VA 0x627bb8)."""
+    models = []
+    for kind, color in foods.items():
+        blob = resting_3d_toy(game_dir, colors, "Food Blob", (0, 0), width, height,
+                              fills=dict.fromkeys(range(11), color))
+        if not blob:
+            break
+        x, y = blob["origin"]
+        left, top, right, bottom = blob["rect"]
+        models.append(f'<template data-food-portion="{kind}">'
+                      f'<svg class="movable-toy" viewBox="0 0 {width} {height}">'
+                      f'<g data-toy-kind="food-blob" data-edible="100" transform="translate(0 0)" '
+                      f'data-draw-rect="{left - x},{top - y},{right - x},{bottom - y}">'
+                      f'{blob["shapes"]}</g></svg></template>')
+    return "".join(models)
+
+
 def scene_attribute(chair: tuple[int, int, int, int] | None, pose_view: str) -> str:
     """Seat and tray drop region of the first, unreversed high chair (FixRects, VA 0x62e057-0x62e08d)."""
     if not chair or not holds_frames(pose_view, "chair-drop-"):
@@ -160,6 +178,10 @@ def feeding_scripts(game_dir: Path, language: str, *, spoon=False) -> str:
     sounds = sound_bank(milk, milk, language, "SOUNDS_MILK_X1", BOTTLE_SOUNDS)
     chair = PeFile(game_dir / "Resource/Toyz/High Chair.toy")
     tray = sound_bank(chair, chair, language, "SOUNDS_HIGHCHAIR_X1", CHAIR_SOUNDS)
+    blob = game_dir / "Resource/Toyz/Food Blob.toy"
+    if blob.is_file():
+        module = PeFile(blob)
+        tray.update(sound_bank(module, module, language, "SOUNDS_FOODBLOB_X1", {"splat": range(3, 9)}))
     waves = game_dir / "Resource/BabyzSnd.dll"
     spoon_sounds = (sound_bank(PeFile(game_dir / "Resource/BabyzRez.dll"), PeFile(waves), language, "SOUNDS_GLOBAL",
                                SPOON_SOUNDS) if spoon and waves.is_file() else {})
@@ -173,6 +195,7 @@ const chairSounds = JSON.parse(document.getElementById("chair-audio").textConten
 const spoonSounds = JSON.parse(document.getElementById("spoon-audio").textContent);
 document.addEventListener("babyz-spoon-sound", event => playFoley(spoonSounds, event.detail));
 document.addEventListener("babyz-chair-tray", () => playFoley(chairSounds, "tray"));
+document.addEventListener("babyz-food-splat", () => playFoley(chairSounds, "splat"));
 document.addEventListener("babyz-milk-bottle-pickup", () => playFoley(bottleSounds, "pickup"));
 document.addEventListener("babyz-milk-bottle-drop", () => playFoley(bottleSounds, "drop"));
 document.addEventListener("babyz-milk-bottle-contact", () => playFoley(bottleSounds, "drop"));

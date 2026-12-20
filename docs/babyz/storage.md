@@ -63,9 +63,9 @@ Loading adds one visit. The browser establishes the launch day with the first vi
 
 ### The stock house baby
 
-The [seven-room house](assets.md) keeps its baby automatically. Enter a name and choose **Save name** to change it without starting over. The house uses one stable identifier for the browser record, independent of the name, window layout or build. The baby keeps meals, energy, development, illness, clothes, learned words and favorite foods and toys. The Baby Book lists existing books under the names they were created with.
+The [seven-room house](assets.md) keeps its baby automatically. Choose one of the 16 adoption appearances or the default look, enter a name and press **Save**. Changing the appearance reloads the shared drawing and keeps your progress. A name change takes effect immediately. Older house records without an `appearance` field open with the original CU baby. The house uses one stable identifier for the browser record, independent of the name, window layout or build. The baby keeps meals, energy, development, illness, clothes, learned words and favorite foods and toys. The Baby Book lists existing books under the names they were created with.
 
-**Back Up** saves this baby with the room settings. Open the stock house in another browser and choose **Restore** to continue from the ZIP. The house stores a browser care record and has no native `.baby` file to download. Original saves and code adoptions keep their own identifiers.
+**Back Up** saves this baby, including the selected appearance, with the room settings. Open the stock house in another browser and choose **Restore** to continue from the ZIP. The house stores a browser care record and has no native `.baby` file to download. Original saves and code adoptions keep their own identifiers.
 
 ### A baby adopted from a code
 

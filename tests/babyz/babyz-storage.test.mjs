@@ -305,6 +305,7 @@ function adoptionPage(id) {
 function stockHouse(id) {
   const page = adoptionPage(id);
   const input = page.nodes["babyz-stock-name"] = {};
+  page.appearance = page.nodes["babyz-stock-appearance"] = {};
   const form = page.nodes["babyz-stock-form"] = {
     addEventListener(type, listener) { this[type] = listener; },
     querySelector() { return this.button; }, button: {},
@@ -340,6 +341,41 @@ test("naming the house baby keeps its meal and wardrobe through a reload and bac
   }
 });
 
+test("a house appearance survives care updates and restore without changing the baby's identity", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const storage = memoryStorage(), id = await sha256(authoredBaby());
+  const key = "babyz:adoption:" + id;
+  const name = readBabySaveParts(authoredBaby()).name;
+  let reloads = 0;
+  const open = source => bound(stockHouse(id), source, {reload() { reloads++; }});
+  const page = open(storage);
+  assert.equal(page.appearance.disabled, false);
+  assert.equal(page.appearance.value, "");
+  page.appearance.value = "BRGX";
+  page.rename(name);
+  assert.equal(reloads, 1);
+  const changed = open(storage);
+  assert.equal(changed.appearance.value, "BRGX");
+  assert.equal(changed.nodes["baby-live"].dataset.appearance, "BRGX");
+  changed.feed({fullness: 63});
+  const backup = await exportBabyzBackup({storage}), target = memoryStorage();
+  await restoreBabyzBackup({file: backup.file, storage: target});
+  const restored = open(target);
+  assert.equal(restored.nodes["baby-live"].dataset.appearance, "BRGX");
+  assert.equal(restored.nodes["baby-care"].dataset.fullness, "63");
+  restored.appearance.value = "";
+  restored.rename(name);
+  assert.equal(reloads, 2);
+  assert.equal(JSON.parse(target.getItem(key)).appearance, undefined);
+  assert.equal(open(target).nodes["baby-live"].dataset.appearance, undefined);
+  const valid = JSON.parse(storage.getItem(key));
+  for (const appearance of ["GG", "../", "toString", ["AB"], null]) {
+    storage.setItem(key, JSON.stringify({...valid, appearance}));
+    assert.match(open(storage).status(), /cannot be read/);
+    await assert.rejects(exportBabyzBackup({storage}), /adoption cannot be read/);
+  }
+});
+
 test("the stock name cannot overwrite a different tab's changes or rename a code adoption", async () => {
   const storage = memoryStorage(), id = await sha256(authoredBaby());
   const first = bound(stockHouse(id), storage);
@@ -368,8 +404,10 @@ test("a refused name change preserves a pending meal for the next backup", async
   const write = storage.setItem;
   storage.setItem = () => { throw new Error("full"); };
   page.feed({fullness: 72});
+  page.appearance.value = "AG";
   page.rename(readBabySaveParts(authoredBaby({role: "other"})).name);
   assert.equal(page.nodes["babyz-stock-name"].value, original);
+  assert.equal(page.appearance.value, "");
   storage.setItem = write;
   await page.nodes["babyz-back-up"].click();
   const restored = memoryStorage(), session = memoryStorage();

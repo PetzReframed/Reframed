@@ -19,6 +19,7 @@ from tools.babyz.nursery_browser import saved_toy_placements, write_browser_prev
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_picture import room_mapping
 from tools.babyz.nursery_preview import centering_offset, first_fill_points, posed_3d_toys, resting_3d_toy
+from tools.babyz.program import script_source
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
 EXE, MILK, RATTLE = "Babyz.exe", "Resource/Toyz/Milk Bottle.toy", "Resource/Toyz/Rattle.toy"
@@ -293,16 +294,6 @@ class InstalledNurseryPropTests(unittest.TestCase):
         # The single-color texture shade table that CreateRemap reads.
         self.assertEqual(exe.get_data(0x789364 - exe.OPTIONAL_HEADER.ImageBase, 100), TEXTURE_SHADES)
 
-    def test_stock_models_leave_depth_shading_off(self):
-        module = PeFile(GAME / "Resource/BabyzRez.dll")
-        # No toy declares [Key Balls], so ZOrder never computes a depth shade for them.
-        for model in ("MILK", "RATTLE", "PANDA", "DOLLY"):
-            self.assertNotIn("key balls", lnz_sections(module.get("LNZ", model)), model)
-        # BABYMASTER names the chest as key ball 1 but leaves key ball 8 at -1, under a slope of 100.
-        master = lnz_sections(module.get("LNZ", "BABYMASTER"))
-        self.assertEqual([numbers(master["key balls"][row])[0] for row in (1, 8)], [10, -1])
-        self.assertEqual(master["z shade slope"], ["100"])
-
     def test_toy_vtables_route_the_resting_methods(self):
         for (name, vtable), slots in VTABLES.items():
             pe = pefile.PE(str(GAME / name))
@@ -320,6 +311,19 @@ class InstalledNurseryPropTests(unittest.TestCase):
             imports = {item.address: item.name.decode() for entry in pe.DIRECTORY_ENTRY_IMPORT
                        for item in entry.imports if item.name}
             self.assertEqual(imports[address], expected, f"{name} {address:#x}")
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltNurseryPropTests(unittest.TestCase):
+    def test_stock_models_leave_depth_shading_off(self):
+        module = PeFile(GAME / "Resource/BabyzRez.dll")
+        # No toy declares [Key Balls], so ZOrder never computes a depth shade for them.
+        for model in ("MILK", "RATTLE", "PANDA", "DOLLY"):
+            self.assertNotIn("key balls", lnz_sections(module.get("LNZ", model)), model)
+        # BABYMASTER names the chest as key ball 1 but leaves key ball 8 at -1, under a slope of 100.
+        master = lnz_sections(module.get("LNZ", "BABYMASTER"))
+        self.assertEqual([numbers(master["key balls"][row])[0] for row in (1, 8)], [10, -1])
+        self.assertEqual(master["z shade slope"], ["100"])
 
     def test_resting_rectangles_shapes_and_fills_in_both_layouts(self):
         width, height, _, colors = indexed_bitmap(PeFile(GAME / NURSERY_MODULE).get("BMP", "NURSERY"))
@@ -367,7 +371,7 @@ class InstalledNurseryPropTests(unittest.TestCase):
 
     def test_resting_dolls_in_both_layouts(self):
         module = PeFile(GAME / "Resource/BabyzRez.dll")
-        script = ScpFile(module.get("SCP", "DOLL"), command_table((GAME / EXE).read_bytes()))
+        script = ScpFile(module.get("SCP", "DOLL"), command_table(script_source(GAME)))
         resting = script.actions[4]
         self.assertEqual((script.start_state, resting.start_state, resting.end_state, len(resting.scripts)), (1, 3, 3, 1))
         self.assertEqual(motion_frames(script.scripts[resting.scripts[0]]), [297, 297, 297])
@@ -417,6 +421,8 @@ class InstalledNurseryPropTests(unittest.TestCase):
                 self.assertGreaterEqual(len(used), len(allowed) - 2)
 
 
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a saved Nursery.")
+class InstalledNurseryPlacementTests(unittest.TestCase):
     def test_the_saved_toys_have_the_rectangles_of_the_tilted_frames(self):
         # The reference saved Nursery keeps each toy's live draw rectangle (babyz/nursery.md).
         # With the after-tilt every 3D toy of the first fill draws its saved rectangle about its first-fill point: the

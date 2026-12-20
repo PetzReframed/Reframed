@@ -13,7 +13,7 @@ python -m tools.babyz.assets build
 python -m http.server 8080 --bind 127.0.0.1 --directory build/resources/babyz/house
 ```
 
-Open [the house](http://127.0.0.1:8080/) on the same computer. Use the house button in the Playroom to visit the other rooms. Name the baby with **Save name**. Return to the same address to continue, or use **Back Up** and **Restore** to move to another browser. The prepared house includes the voice controls. Serve only the `house` directory.
+Open [the house](http://127.0.0.1:8080/) on the same computer. Use the house button in the Playroom to visit the other rooms. Choose an appearance and name the baby with **Save**. Return to the same address to continue, or use **Back Up** and **Restore** to move to another browser. The prepared house includes the voice controls. Serve only the `house` directory.
 
 To make a single file instead, run `python -m tools.babyz.house_browser house.html --voice` and open it in the browser. Choose a new filename. The command rebuilds missing or changed inputs and reuses the verified files between runs. An explicit `--game-dir` or `BABYZ_GAME_DIR` selects a local installation instead. See [house options](README.md#prepare-and-open-the-house) to start with an adoption code or a copy of a save. Keep personalized pages private.
 
@@ -44,6 +44,6 @@ python -m tools.babyz.assets extract --game-dir "<installation>" --out build/bab
 python -m tools.babyz.assets verify --tree build/babyz-import --game-dir "<installation>"
 ```
 
-After the build, run `python -m tests.babyz.check_rebuilt build/resources/babyz/source` to check appearance choices, clothing, dolls and Kitchen resources. This group fails on a skipped comparison. It needs Node.js and the rebuilt files. Save tests create their babies in memory or temporary folders. Checks that inspect original program instructions or a specific played room remain separate.
+After the build, run `python -m tests.babyz.check_rebuilt build/resources/babyz/source` to check appearance choices, clothing, nursery props, dolls, outlines, live drawing and Kitchen resources. This group fails on a skipped comparison. It needs Node.js and the rebuilt files. Save tests create their babies in memory or temporary folders. Checks that inspect original program instructions or a specific played room remain separate.
 
-The [container check](../../.github/workflows/game-container.yml) builds from the committed tree and runs [those comparisons](../../tests/babyz/check_rebuilt.py). It mounts only the prepared house read-only and [visits the seven rooms](../../tests/babyz/check_built_house.py) through the opt-in `/babyz/` route. The check names a baby, applies a meal through the Kitchen's feeding event, reloads and restores a previous meal from a ZIP. The [authored Kitchen check](../../tests/babyz/check_browser_authored_nursery.py) covers dragging and feeding with a bottle. The public game chooser remains unchanged.
+The [container check](../../.github/workflows/game-container.yml) builds from the committed tree and runs [those comparisons](../../tests/babyz/check_rebuilt.py). It mounts only the prepared house read-only and [visits the seven rooms](../../tests/babyz/check_built_house.py) through the opt-in `/babyz/` route. The check changes the baby's name and appearance, seats the baby in the high chair, feeds it with the mouse and restores ZIPs from before and after the meal. The [authored Kitchen check](../../tests/babyz/check_browser_authored_nursery.py) covers dragging and feeding with a bottle. The public game chooser remains unchanged.

@@ -245,6 +245,7 @@ class HousePageTests(unittest.TestCase):
             self.assertTrue(panel["data-adoption-name"])
             self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
             self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
+            self.assertEqual(len(page.having("id", "babyz-stock-appearance")), 1)
             self.assertFalse(page.having("id", "babyz-saved-baby"))
             self.assertFalse(page.having("id", "babyz-download-baby"))
         self.assertEqual(len(identities), 1)

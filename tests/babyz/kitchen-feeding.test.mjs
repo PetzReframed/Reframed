@@ -167,6 +167,7 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false, live =
         return prefix;
       }
       for (const id of [446, 447, 448]) variants[id] = [group(`chair-${id}-`, "42,44", [4, 1, 8])];
+      for (const id of [506, 507, 508]) variants[id] = [group(`chair-${id}-`, "42,44", [0, 4, 8])];
       variants[449] = [group("chair-449-", "44,44")];
       for (const id of [450, 451, 452, 453, 454]) variants[id] = [group(`chair-${id}-`, "44,42", [0, 8])];
       variants[451].push(variants[451][0]);
@@ -715,6 +716,79 @@ test("skill 3 opens the tray reach at stage four and a fumble keeps the target f
   assert.equal(baby.tick(), "chair-sit-0");
   assert.deepEqual(baby.events.slice(1), []);
   assert.deepEqual(baby.words, []);
+});
+
+function containerOnTray(slot, taken = 0) {
+  const baby = trayBaby(slot, 7, "veggies-food-bowl");
+  const bowl = baby.toy;
+  delete bowl.dataset.toyKind;
+  delete bowl.dataset.edible;
+  Object.assign(bowl.dataset, {foodKind: bowl.id, capacity: "10", taken: String(taken), flavor: "2"});
+  bowl.position = "translate(154 103)";
+  bowl.addEventListener("babyz-food-scoop", event => {
+    const portion = baby.nodes.portion = new EventTarget();
+    portion.id = "portion";
+    portion.dataset = {toyKind: "food-blob", edible: "100", flavor: bowl.dataset.flavor, drawRect: "-6,-8,6,8"};
+    portion.position = "translate(0 0)";
+    portion.getAttribute = () => portion.position;
+    portion.setAttribute = (name, value) => { if (name === "transform") portion.position = value; };
+    event.detail.portion = portion;
+    bowl.dataset.taken = String(Number(bowl.dataset.taken) + 1);
+  });
+  const select = baby.scene.querySelectorAll;
+  baby.scene.querySelectorAll = selector => selector.includes(".movable-toy") && baby.nodes.portion ?
+    [baby.nodes.portion] : select(selector);
+  return baby;
+}
+
+test("each chair scoop creates one edible portion at cue 2, leaving its container in place", () => {
+  for (const [slot, action] of [508, 506, 507].entries()) {
+    const baby = containerOnTray(slot, 9);
+    baby.draw(0, 50, 0);
+    assert.equal(baby.tick(), `chair-${action}-0`);
+    assert.equal(baby.toy.dataset.taken, "9");
+    assert.equal(baby.tick(), `chair-${action}-1`);
+    assert.equal(baby.nodes.portion.position, "translate(154 103)");
+    assert.equal(baby.toy.dataset.taken, "10");
+    assert.equal(baby.toy.dataset.chairSlot, String(slot));
+    assert.equal(baby.tick(), `chair-${action}-2`);
+    assert.equal(baby.tick(), "chair-449-0");
+    assert.deepEqual(baby.events.at(-1), ["toy-baby-hold", {toy: "portion"}]);
+  }
+});
+
+test("the hand misses a removed, empty or distant bowl without taking food", () => {
+  for (const change of [bowl => delete bowl.dataset.chairSlot, bowl => bowl.dataset.taken = "10",
+                        bowl => bowl.position = "translate(205 103)", bowl => bowl.dataset.held = "true"]) {
+    const baby = containerOnTray(1);
+    baby.draw(0);
+    assert.equal(baby.tick(), "chair-506-0");
+    change(baby.toy);
+    assert.equal(baby.tick(), "chair-506-1");
+    assert.equal(baby.nodes.portion, undefined);
+    assert.equal(baby.room.dataset.heldBall, undefined);
+  }
+});
+
+test("a hand scoop keeps the container flavor at the bite and never goes back through action 450", () => {
+  for (const release of [true, false]) {
+    const baby = containerOnTray(1);
+    baby.draw(0, 50, 0);
+    for (let i = 0; i < 4; i++) baby.tick();
+    baby.draw(10, 50, 50, release ? 49 : 50, 0, 75, 0);
+    assert.equal(baby.tick(), release ? "chair-452-0" : "chair-451-0");
+    baby.draw(0, 0);
+    baby.tick();
+    if (release) {
+      const [type, detail] = baby.events.at(-1);
+      assert.equal(type, "toy-baby-drop");
+      assert.equal(detail.toy, "portion");
+      assert.ok(detail.dy < 0);
+    } else {
+      assert.equal(baby.state.bite.flavor, 2);
+      assert.deepEqual(baby.events.at(-1), ["treat-eaten", {toy: "portion"}]);
+    }
+  }
 });
 
 function holdingFromTray(kind) {

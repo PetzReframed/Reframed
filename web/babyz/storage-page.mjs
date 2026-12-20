@@ -206,6 +206,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   let {adoptionName} = section.dataset;
   const naming = doc.getElementById("babyz-stock-form");
   const nameInput = doc.getElementById("babyz-stock-name");
+  const appearanceInput = doc.getElementById("babyz-stock-appearance");
+  let appearance = "";
   let storage = null;
   try {
     storage = getStorage();
@@ -257,7 +259,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     pending.delete(key);
   }
   const careFields = () => adoptionId ? adoptionFields(baby.care) : readCareFields(baby.save);
-  const adoptionRecord = name => JSON.stringify({version: 1, name, room, care: baby.care});
+  const adoptionRecord = (name, choice = appearance) => JSON.stringify({version: 1, name, room, care: baby.care,
+    appearance: choice || undefined});
   function saveBaby(changes, savedTime = now()) {
     if (adoptionId) {
       const care = {...baby.care, ...changes, savedTime};
@@ -354,8 +357,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         const record = previous.get(recordKey);
         found = record === null ? null : adoptionId ? readAdoption(recordKey, record) : readBabyRecord(record);
-        if (found && naming) adoptionName = found.name;
-        else if (found && (adoptionId ? found.name !== adoptionName : !sameBaby(found.save, baby.save))) found = undefined;
+        if (found && naming) {
+          adoptionName = found.name;
+          appearance = found.appearance ?? "";
+        } else if (found && (adoptionId ? found.name !== adoptionName || found.appearance : !sameBaby(found.save, baby.save))) {
+          found = undefined;
+        }
         // Never apply the prepared offsets to different records from a ZIP or another page.
         if (found?.save && spotLists !== undefined) {
           savedCare = checkBabyCopy(original, found.save, spotLists, undefined, memory);
@@ -555,6 +562,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     nativeWardrobe(original, spotLists, section.dataset.wardrobeAt, JSON.parse(catalog.textContent)) : null;
   let clothes;
   if (live && kept && baby) {
+    if (appearance) live.dataset.appearance = appearance;
     try {
       clothes = JSON.parse(previous.get(babyzClothesKey(baby.id)));
       if (clothes) live.dataset.clothes = JSON.stringify(clothes);
@@ -581,10 +589,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const busy = value => {
     backUp.disabled = restore.disabled = value || !storage;
     if (downloadBaby) downloadBaby.disabled = value || !baby;
-    if (naming) nameInput.disabled = naming.querySelector("button").disabled = value || !kept;
+    if (naming) {
+      nameInput.disabled = appearanceInput.disabled = naming.querySelector("button").disabled = value || !kept;
+    }
   };
   if (naming) {
     nameInput.value = adoptionName;
+    appearanceInput.value = appearance;
     naming.addEventListener("submit", event => {
       event.preventDefault();
       if (!kept || nameInput.disabled) return;
@@ -592,15 +603,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const name = typedBookName(nameInput.value);
       if (!name) return show("Enter a name of up to 255 characters without file path symbols.");
       try {
-        write(recordKey, adoptionRecord(name));
+        const selected = appearanceInput.value;
+        write(recordKey, adoptionRecord(name, selected));
         if (!kept) return;
         adoptionName = nameInput.value = name;
-        show(keptLine());
+        if (appearance !== selected) {
+          // All seven rooms share one live model, including its collision and clothing geometry.
+          appearance = selected;
+          reload();
+        } else show(keptLine());
       } catch (error) {
         // A failed rename must not discard a meal that Back Up can still retry.
         pending.set(recordKey, adoptionRecord(adoptionName));
         nameInput.value = adoptionName;
-        show("This browser could not save the name. " + error.message);
+        appearanceInput.value = appearance;
+        show("This browser could not save the changes. " + error.message);
       }
     });
   }

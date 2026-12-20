@@ -77,11 +77,15 @@ The Spoon and Milk Bottle each draw a size from 55 to 65 when new (module RVAs `
 
 In each empty-handed update that continues past the offer check, state 25 tries the three places in order. A toy of size below 100 has a 3 percent chance when Edible is 100 and a 1 percent chance otherwise. Each new cracker or cookie has size 5 to 10, so the page can use that rule even when the toy carries no size. The first success sets the interactor at `0x540c`. At stages 4 to 6 a 20 percent fumble leaves the target for another try. Stages 7 to 9 skip that draw (`0x5c5aa9–0x5c60c1`, `0x44a109–0x44a136`).
 
-Plan 15 uses step 40 and state 36. The left, middle and right places select actions 448, 446 and 447. Cue 2 sets the wait to zero, so the next update attaches the toy to universal ball 20 and frees its place. The baby returns to state 25 with action 449 (`0x56dbbe–0x56dc40`, `0x55c775–0x55c804`, `0x55c996–0x55ca87`).
+Plan 15 uses step 40 and state 36 for loose toys. The left, middle and right places select actions 448, 446 and 447. Cue 2 sets the wait to zero, so the next update attaches the toy to universal ball 20 and frees its place. The baby returns to state 25 with action 449 (`0x56dbbe–0x56dc40`, `0x55c775–0x55c804`, `0x55c996–0x55ca87`).
+
+A jar or bowl with food left has a 1 percent chance per update. Step 44 enters state 34 and selects action 508, 506 or 507 for the left, middle or right place. On cue 2 the hand must still be within 50 pixels of the container's center. Taking the container away or emptying it with a spoon prevents the scoop. A successful reach takes one portion. Its Food Blob uses the food's color and flavor, and the bowl or jar stays on the tray (`0x55cfea–0x55d9ec`, `0x69dc9b`).
 
 At a completed action, the baby has a 50 percent chance to choose among 450, 452, 453 and 454. Offering milk or food also sends a held non-food toy to this choice. On cue 3, action 450 tries to put it in the nearest tray place, even above the hand's drop area. The other three throw it at speed 50. A baby still holding a treat gets another 50 percent draw for action 451, whose cue 3 starts the chomp and the [chews](#a-treat-from-the-hand). Otherwise the baby can keep holding it with 449 or tap with 457 through transitions 456 and 458 (`0x5c70bd–0x5c7374`, `0x5c62c6–0x5c69db`).
 
-The [chair tests](../../tests/babyz/kitchen-feeding.test.mjs) cover the three reaches, a fumble, taking a toy away, the tap, throw and bite. The [Kitchen tests](../../tests/babyz/kitchen-spoon.test.mjs) cover freeing a place, returning a Spoon or bottle to a different place and throwing it while another copy stays on the tray. The [installation comparison](../../tests/babyz/test_installed_feeding.py) checks the choices and cues against the original.
+A handful of food has a second 50 percent throw draw if the first fails. It never goes back on the tray. A thrown portion uses the room's floor motion, plays one splat and disappears after five updates. The browser shows the serving in its resting pose and leaves out the impact distortion and stains.
+
+The [chair tests](../../tests/babyz/kitchen-feeding.test.mjs) cover the three reaches, a fumble, taking a toy away, interrupted scoops, the tap, throw and bite. The [Kitchen tests](../../tests/babyz/kitchen-spoon.test.mjs) cover freeing a place, returning a Spoon or bottle to a different place and throwing it while another copy stays on the tray. The [installation comparison](../../tests/babyz/test_installed_feeding.py) checks the choices and cues against the original.
 
 ### The next action with empty hands
 
@@ -351,7 +355,7 @@ The page has these limits.
 - The page has one baby and the Kitchen's one chair, so the occupied test always passes. It takes the shell byte `0x5ec` as clear and the baby as out of any shelf.
 - A baby that the page draws from prepared pictures stays at turn 0 ([on the pages](live-drawing.md#on-the-pages)). The bottle still follows the mouth but keeps its prepared angle and depth on those pages. State 12's move by the hand on its first update is not modelled.
 - The page plays the chair's looks ([the looks on the pages](live-drawing.md#the-looks-on-the-pages)) and gives the baby the chair's emotions ([the emotions on the pages](live-drawing.md#the-emotions-on-the-pages)). It tracks the last chair cry while the baby stays in the chair, including across feeding. The state's separate vocal requests are left out.
-- The [tray reach](#reaching-for-the-tray) uses the saved stage on pages with live hand positions and the chair's pickup actions. It handles movable toys, Spoons and Milk Bottles. A bowl with portions left has its own 1 percent draw for step 44 in the original (`0x5c5bb1–0x5c5c5d`). The page leaves out this step. The same live pages support [offering a toy](#offering-a-toy-in-the-high-chair) to the baby directly.
+- The [tray reach](#reaching-for-the-tray) uses the saved stage on pages with live hand positions and the chair's pickup actions. It handles movable toys, Spoons, Milk Bottles and portions from all six containers. The same live pages support [offering a toy](#offering-a-toy-in-the-high-chair) to the baby directly.
 - A plan acts on a state's status in the same update.
 - The cry of a hungry baby at the end of the suckle state plays only where the pose view holds the baby's voice.
 - The Milk Bottle's flavor 5 and medicine −1 are the reference installation's saved values. Releasing a bottle restores its prepared pose immediately. Outside the [refrigerator, closet and tray](kitchen.md#the-prepared-kitchen), a released bottle [falls](kitchen.md#the-fall-of-the-kitchens-toys), and a thrown one spins as it falls. A cancelled hold puts the bottle back where it was taken.
@@ -433,7 +437,7 @@ The baby approaches and picks it up with plan 23, then eats it with plan 9. Stat
 ## Not established
 
 - The original's names for brain values 3 to 7, which [the illness](illness.md#the-values) names by what the game does with them.
-- `PossiblyVomitOrThrowFood`, `BabyStatePickFoodBlobInHighchair`, the food fight, and the reward step of plan 14.
+- `PossiblyVomitOrThrowFood`, the food fight, and the reward step of plan 14.
 - How crying for food starts and stops outside the states above.
 - The meaning of trait 0, of the shell byte `0x2b` and of the shell field `0x594` in `LoadBabyBiorhythms`.
 - Which variants a recorded session plays. The page draws from its own generator for actions with several scripts. The original takes a number from the baby's `ScriptRand` table.
@@ -448,10 +452,9 @@ The baby approaches and picks it up with plan 23, then eats it with plan 9. Stat
 
 The playable feeding of issue #35 needs, in this order:
 
-1. Picking food from a bowl on the tray. See [reaching for the tray](#reaching-for-the-tray).
-2. Spitting out or throwing a Food Blob, the Spoon's depth during a bite and its resting angles. See [the spoon in the browser](#the-spoon-in-the-browser).
-3. The choice of a learned food word. See [the voice during hand feeding](#the-voice-during-hand-feeding).
-4. The return to play after the spoon states, including plan 15's step 44 and the [planner hand-off](autonomous-play.md#after-a-completed-landing).
+1. Spitting out or throwing a Food Blob, the Spoon's depth during a bite and its resting angles. See [the spoon in the browser](#the-spoon-in-the-browser).
+2. The choice of a learned food word. See [the voice during hand feeding](#the-voice-during-hand-feeding).
+3. The return to play after the spoon states and the [planner hand-off](autonomous-play.md#after-a-completed-landing).
 
 ## Bugs
 

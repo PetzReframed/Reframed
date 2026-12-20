@@ -262,9 +262,15 @@ FIELD_USES = {EXE: (4, 4), TOYZ + "Rattle.toy": (1, 1), TOYZ + "Spoon.toy": (1, 
               **{f"{TOYZ}{toy}.toy": (0, 0) for toy in DOLL_VALUES}}
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the live baby.")
-@unittest.skipUnless(NODE, "Node.js draws the converted baby with web/babyz/ball-model-drawing.mjs")
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 class InstalledBabyDrawingTests(unittest.TestCase):
+    def test_the_outline_color_is_black_in_the_palette_of_every_room(self):
+        for room in ROOMS:
+            module = PeFile(Path(GAME_DIR) / f"Resource/Area/{room}.env")
+            colors = indexed_bitmap(module.get("BMP", room.upper().replace(" ", "")))[3]
+            self.assertEqual((len(colors), colors[0xf4]), (256, "#000000"), room)
+
+    @unittest.skipUnless(NODE, "Node.js draws the converted baby with web/babyz/ball-model-drawing.mjs")
     def test_the_live_baby_matches_the_prepared_picture_of_its_first_nursery_frame(self):
         game = Path(GAME_DIR)
         # The pictures take the Nursery backdrop's palette, as the page does.
@@ -360,12 +366,6 @@ class InstalledOutlineTests(unittest.TestCase):
                             if section.Characteristics & 0x20000000)
             self.assertEqual(tuple(code.count(struct.pack("<I", field)) for field in (0x3981, 0x3982)), expected,
                              name)
-
-    def test_the_outline_color_is_black_in_the_palette_of_every_room(self):
-        for room in ROOMS:
-            module = PeFile(Path(GAME_DIR) / f"Resource/Area/{room}.env")
-            colors = indexed_bitmap(module.get("BMP", room.upper().replace(" ", "")))[3]
-            self.assertEqual((len(colors), colors[0xf4]), (256, "#000000"), room)
 
 
 if __name__ == "__main__":

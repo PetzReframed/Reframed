@@ -575,6 +575,8 @@ class RebuiltKitchenTests(KitchenInputs):
         self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', html)[1],
                          "712,54,832,74;641,164,704,184;295,170,437,190")
         self.assertEqual(html.count("<image data-chair-frame="), 12)
+        self.assertEqual(html.count("<template data-food-portion="), 6)
+        self.assertIn('data-food-portion="veggies-food-bowl"', html)
         self.assertIn('data-chair-frame="11" transform="translate(314 47)" x="187" y="284"', html)
         groups = {"chair-drop-": "6,42", "chair-sit-": "42,42", "suckle-start-": "42,16", "suckle-a-": "16,16",
                   "suckle-b-": "16,16", "suckle-end-": "16,42", "chair-lift-": "42,6"}
@@ -587,6 +589,9 @@ class RebuiltKitchenTests(KitchenInputs):
         def frame_count(prefix: str) -> int:
             return sum(name.startswith(prefix) and name[len(prefix):].isdigit() for name in frames)
 
+        for action, count in ((506, 19), (507, 16), (508, 18)):
+            self.assertEqual(frame_count(f"chair-{action}-"), count)
+            self.assertEqual(frames[f"chair-{action}-8"]["data-cue-mask"], "4")
         for prefix, states in groups.items():
             with self.subTest(prefix=prefix):
                 self.assertEqual(frames[f"{prefix}0"]["data-states"], states)

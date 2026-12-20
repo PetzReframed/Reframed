@@ -128,7 +128,7 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
     ({type, clientX, clientY, timeStamp, target, pointerId: 1, isPrimary: true, button: 0, bubbles: true});
   const at = (node, type, point, timeStamp) => node.dispatchEvent(pointer(type, point, timeStamp, node));
   return {
-    fridge, contents, jarStored, bottleStored, awayOne, awayTwo, shut, opened, magnets, jar, hit, frames, scene,
+    doc, fridge, contents, jarStored, bottleStored, awayOne, awayTwo, shut, opened, magnets, jar, hit, frames, scene,
     carried, timers, events, topShelf, awayZero,
     press: (point, time = 0) => at(scene, "pointerdown", point, time),
     pressOn: (node, point) => at(node, "pointerdown", point, 0),
@@ -140,6 +140,44 @@ function kitchen(localStorage = undefined, {materials, words, placement, freezer
     visibleFrames: () => frames.filter(frame => frame.getAttribute("display") === null).map(frame => frame.dataset.foodFrame),
   };
 }
+
+test("a jar gives its flavor to a serving that can be eaten or thrown without moving the jar", () => {
+  const {jar, scene, doc, events, tick, timers} = kitchen();
+  Object.assign(jar.dataset, {capacity: "10", taken: "8"});
+  const model = new FakeNode("template", {dataset: {foodPortion: jar.dataset.foodKind}});
+  model.content = {firstElementChild: {cloneNode() {
+    const portion = new FakeNode("g", {dataset: {toyKind: "food-blob", drawRect: "-6,-7,6,7"},
+      attributes: {transform: "translate(150 100)"}});
+    const view = new FakeNode("svg", {children: [portion]});
+    view.remove = () => scene.children.splice(scene.children.indexOf(view), 1);
+    portion.ownerSVGElement = view;
+    view.firstElementChild = portion;
+    return view;
+  }}};
+  const take = () => {
+    const detail = {portion: null};
+    jar.dispatchEvent({type: "babyz-food-scoop", detail});
+    return detail.portion;
+  };
+  assert.equal(take(), null);  // no drawing available
+  scene.append(model);
+  const first = take();
+  assert.equal(first.dataset.flavor, "0");
+  assert.equal(jar.dataset.taken, "9");
+  assert.equal(take(), null);
+  doc.dispatchEvent({type: "babyz-treat-eaten", detail: {toy: first.id}});
+  assert.equal(doc.getElementById(first.id), null);
+  const last = take();
+  assert.equal(jar.dataset.taken, "10");
+  let sounds = 0;
+  doc.addEventListener("babyz-food-splat", () => sounds++);
+  doc.dispatchEvent({type: "babyz-toy-baby-drop", detail: {toy: last.id, dx: 15, dy: -8}});
+  assert.equal(take(), null);
+  for (let i = 0; timers.length && i < 100; i++) tick();
+  assert.equal(sounds, 1);
+  assert.equal(doc.getElementById(last.id), null);
+  assert.equal(events.filter(([type]) => type === "food-drop").length, 2);
+});
 
 function compressor({house = false} = {}) {
   const k = kitchen(undefined, {freezer: true}), doc = k.scene.parent;

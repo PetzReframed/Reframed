@@ -221,6 +221,28 @@ function attachedRecord(records, [parent, ...offset]) {
   return record.map((value, axis) => axis < 3 ? short(value + turned[axis]) : value);
 }
 
+// The house carries a single animation. The adoption forms share its frame angles and size changes,
+// with their own materials, attached balls and projected positions (tools/babyz/baby_model.py).
+export function houseAppearance(source, name) {
+  if (!source.appearances) return source;
+  const {appearances, ...stock} = source;
+  if (!Object.hasOwn(appearances.forms, name)) return stock;
+  const {form, lids, garmentSizes} = appearances.forms[name];
+  const frames = {};
+  for (const [number, entry] of Object.entries(stock.frames)) {
+    const frame = frames[number] = {frame: entry.frame};
+    if (appearances.positions[number]) frame.positions = appearances.positions[number];
+    // Added balls have the selected form's own sizes, including when CU had more of them.
+    if (entry.diameters) frame.diameters = entry.diameters.slice(0, form.baseBallCount).map((size, ball) =>
+      size - stock.balls[ball].diameter + form.balls[ball].diameter);
+  }
+  const clothing = stock.clothing && {...stock.clothing, garments: {...stock.clothing.garments}};
+  for (const [item, garment] of Object.entries(clothing?.garments ?? {})) {
+    if (garment.added) clothing.garments[item] = {...garment, size: garmentSizes[garment.parent]};
+  }
+  return {...stock, ...form, frames, clothing, lids, layers: {...appearances.layers}, landingBall: appearances.landingBall};
+}
+
 // One frame of the baby's form as a model to draw, turned by `yaw`, the rotation fudger's value in 256ths of a turn,
 // with the layers `layers` added (layeredRecords) and with the tears where TEARS is among them. A packed frame is
 // unpacked the first time it is asked for and kept. GetCartesianCoordinates gives an added ball the record of its base
@@ -232,6 +254,13 @@ function babyFrameModel(form, number, yaw, layers = "", headTurn = null) {
   const entry = form.frames[number], names = layers.split(" "), tears = names.includes(TEARS) ? form.tears : [];
   if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
   if (typeof entry.frame === "string") entry.frame = unpackFrame(entry.frame, form.baseBallCount);
+  if (entry.positions) {
+    entry.frame = entry.frame.slice();
+    for (const [ball, point] of Object.entries(entry.positions)) {
+      entry.frame[ball] = [...point, ...entry.frame[ball].slice(3)];
+    }
+    delete entry.positions;
+  }
   const records = layeredRecords(form, entry.frame, names);
   // A frame's own sizes are those of the baby without clothes: its balls keep what a garment adds, and the balls that
   // the clothes bring keep their size.
@@ -483,8 +512,21 @@ export function bindLiveModels(doc, clock = globalThis) {
   }
   const data = doc.getElementById("baby-live"), lidColors = doc.getElementById("baby-eyes")?.dataset;
   if (!data && !lidColors) return;
-  const form = data && JSON.parse(data.textContent), [x, y] = form?.origin ?? [0, 0];
+  const form = data && houseAppearance(JSON.parse(data.textContent), data.dataset?.appearance);
   if (form) {
+    if (form.lids && lidColors) Object.assign(lidColors, form.lids);
+    // CU's unused ball 122 becomes the drum and book landing pivot on the adoption forms.
+    const idle = form.landingBall !== undefined && doc.getElementById("baby-scripts");
+    if (idle) {
+      const scripts = JSON.parse(idle.dataset.scripts);
+      if (scripts.pivotBalls && (scripts.drum || scripts.toyLanding)) {
+        const pivots = [...new Set([...scripts.pivotBalls, form.landingBall])].sort((a, b) => a - b);
+        scripts.pivotBalls = form.ballPoints["data-pivots"] = pivots;
+        if (scripts.drum) scripts.drum.ball = form.landingBall;
+        if (scripts.toyLanding) scripts.toyLanding.ball = form.landingBall;
+        idle.dataset.scripts = JSON.stringify(scripts);
+      }
+    }
     makeLiveGroups(doc, form);
     publishLayers(doc, form);
   }
@@ -513,6 +555,13 @@ export function bindLiveModels(doc, clock = globalThis) {
   let level = bodyLevel(Number(care?.dataset?.fatness)), spots = "";
   const appearance = () => sizedBody(dressedForm(spottedForm(form, spots), wardrobe?.state().worn), level);
   let dressed = form && appearance(), dressing = 0;
+  if (form?.lids) {
+    // The pose view uses the first frame's center as the origin for every pose and hit target.
+    const first = doc.getElementById("entry-reference-0").dataset.liveFrame;
+    const center = liveFrameAttributes({...dressed, origin: [0, 0]}, first)["data-hold-center"];
+    form.origin = dressed.origin = center.split(",").map(Number);
+  }
+  const [x, y] = form?.origin ?? [0, 0];
   function redraw() {
     dressed = appearance();
     dressing++;

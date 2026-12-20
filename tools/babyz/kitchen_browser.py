@@ -15,7 +15,7 @@ from tools.babyz.clothing import WHITE_DIAPER, saved_clothes
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_closet import CARRIED, CLOSET, closet_script, closet_view
 from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottle_view, care_output,
-                                         draw_point, feeding_scripts, scene_attribute, script_sounds, spoon_view)
+                                         draw_point, feeding_scripts, portion_views, scene_attribute, script_sounds, spoon_view)
 from tools.babyz.kitchen_fridge import (CABINET, FIRST_CONTENTS, FOODS, FREEZER, FREEZER_SLOT_EDGES, SLOT_EDGES,
                                         WALL_CABINETS, food_colors, food_models, frame_image, fridge_scripts,
                                         fridge_view, rect_list, slug)
@@ -206,7 +206,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
                                 saved_appearance=saved_appearance, chair=chair is not None, crib=crib, reach=crib,
                                 table=crib, live=True, crawl=crib, music=crib, books=crib, blocks=crib, slide=crib,
                                 couch=crib, pillow=crib, speech=speech, worn=worn,
-                                adoption=adoption.code if adoption else None)
+                                adoption=adoption.code if adoption else None,
+                                stock_house=house is not None and saved_baby is None and adoption is None)
     live = 'id="baby-live"' in pose_view
     bottle = bottle_view(game_dir, colors, width, height, bottle_point, live=live)
     feeding = scene_attribute(chair, pose_view) if bottle else ""
@@ -214,7 +215,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     # the hand takes it from. The closet then draws apart from the other props, which it does not overlap, so drawing
     # it after them keeps the room's look (babyz/kitchen.md#the-food-closet).
     closet_layer = next((layer for layer in layers[:index] if layer["name"] == CLOSET), None)
-    spoon = (spoon_view(game_dir, colors, width, height, draw_point(closet_layer["rect"]), food_colors(game_dir),
+    foods = food_colors(game_dir)
+    spoon = (spoon_view(game_dir, colors, width, height, draw_point(closet_layer["rect"]), foods,
                        live=live)
              if feeding and closet_layer and 'id="layered-bite"' in pose_view else "")
     closet = closet_view(game_dir, room, colors, width, height, closet_layer) if spoon else ""
@@ -307,7 +309,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         magnets,
         f'<img style="inset:0;width:100%;height:100%" src="{toy_image}" alt="">', tray,
         entry_center_overlay(room, width, height, 0, 1, room_pose=True, play_nursery=True, room_name="Kitchen"),
-        bottle, fridge["foods"], models["foods"], toy_layer, spoon if closet else ""])
+        bottle, fridge["foods"], models["foods"], toy_layer, spoon if closet else "",
+        portion_views(game_dir, colors, width, height, foods) if feeding else ""])
     held_sounds = held_audio(game_dir, room, language, load_type, sound_list="SOUNDS_AREA_KITCHEN",
                              script_sounds=script_sounds(pose_view))
     # How this page prepared the room. The house page, whose rooms are the game's, leaves it out.
