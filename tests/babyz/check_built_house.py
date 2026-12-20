@@ -552,6 +552,58 @@ def check_nursery_bottle(page):
     expect(care).to_have_attribute("data-last-meal-time", stamp)
 
 
+def lift_toy(page, toy):
+    toy.scroll_into_view_if_needed()
+    # The baby can cross a toy between hit testing and the press. Hold the pose while aiming
+    # and require a clear margin around the integer pointer coordinates delivered by Chromium.
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=1))
+    start = toy.evaluate("""toy => {
+      const rect = toy.getBoundingClientRect();
+      const clear = (x,y) => toy.contains(document.elementFromPoint(x,y));
+      for (let y = Math.ceil(rect.top) + 3; y < rect.bottom; y += 4) {
+        for (let x = Math.ceil(rect.left) + 3; x < rect.right; x += 4) {
+          if (clear(x,y) && clear(x-2,y) && clear(x+2,y) && clear(x,y-2) && clear(x,y+2)) {
+            return [x,y];
+          }
+        }
+      }
+      throw new Error("No reachable surface on " + toy.id);
+    }""")
+    page.mouse.move(*start)
+    page.mouse.down()
+    expect(toy).to_have_attribute("aria-pressed", "true")
+
+
+def move_ball(page, *, stow):
+    """The same Playroom ball goes into the backup's chest and falls in the receiving house."""
+    visit(page, "Playroom")
+    chest = page.locator("#babyz-chest")
+    if stow:
+        lid = chest.locator('[data-chest="Frog"]')
+        lid.press("Enter")
+        expect(lid).to_have_attribute("aria-expanded", "true")
+    ball = page.locator("#playroom-star-ball")
+    lift_toy(page, ball)
+    target = chest.evaluate("""(view, stow) => {
+      const [l,t,r,b] = view.dataset.drawRect.split(",").map(Number);
+      const point = stow ? new DOMPoint((l+r)/2, (t+b)/2) : new DOMPoint(500, 70);
+      const p = point.matrixTransform(view.getScreenCTM());
+      return [p.x, p.y];
+    }""", stow)
+    page.mouse.move(*target)
+    page.wait_for_timeout(100)
+    page.mouse.up()
+    if stow:
+        expect(ball).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
+        page.clock.resume()
+        visit(page, "Nursery")
+    else:
+        page.clock.run_for(90)
+        expect(ball).to_have_attribute("data-moving", "")
+        # Keep the ball in the air until Restore closes the old page.
+
+
 def check_framed_photo(page):
     """Hang a camera copy on the free part of the Nursery wall, then reload it from the gallery."""
     expect(page.locator("#room-entry-pose")).to_be_visible()
@@ -561,27 +613,11 @@ def check_framed_photo(page):
     inset = frame.locator("image[data-framed-photo]")
     expect(inset).to_have_attribute("href", re.compile("^blob:"), timeout=15000)
     expect(frame.locator('[data-toy-frame="RestingA"]')).to_be_visible()
-    frame.scroll_into_view_if_needed()
-    # The baby can cross the frame between hit testing and the press. Hold the pose while aiming
-    # and require a clear margin around the integer pointer coordinates delivered by Chromium.
-    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
-    page.clock.pause_at(now + timedelta(seconds=1))
-    start, wall = frame.evaluate("""toy => {
-      const rect = toy.getBoundingClientRect();
+    lift_toy(page, frame)
+    wall = frame.evaluate("""toy => {
       const goal = new DOMPoint(840, 32).matrixTransform(toy.ownerSVGElement.getScreenCTM());
-      const clear = (x,y) => toy.contains(document.elementFromPoint(x,y));
-      for (let y = Math.ceil(rect.top) + 3; y < rect.bottom; y += 4) {
-        for (let x = Math.ceil(rect.left) + 3; x < rect.right; x += 4) {
-          if (clear(x,y) && clear(x-2,y) && clear(x+2,y) && clear(x,y-2) && clear(x,y+2)) {
-            return [[x,y], [goal.x,goal.y]];
-          }
-        }
-      }
-      throw new Error("The framed photograph is covered.");
+      return [goal.x, goal.y];
     }""")
-    page.mouse.move(*start)
-    page.mouse.down()
-    expect(frame).to_have_attribute("aria-pressed", "true")
     page.clock.resume()
     page.mouse.move(*wall)
     page.wait_for_timeout(150)  # Hold for two 14 Hz motion updates so the release is gentle.
@@ -608,6 +644,7 @@ def check_gallery_restore(browser, house, archive):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     try:
+        page.clock.install()
         page.goto(house, timeout=60000)
         others = {"petz-port.language": "en", "petz-native.application.v1:registry": "{}", "oddballz.sound-output": "{}"}
         page.evaluate("data => Object.assign(localStorage, data)", others)
@@ -621,8 +658,14 @@ def check_gallery_restore(browser, house, archive):
             expect(camera).to_be_hidden()
         existing = photos(back_up(page))
         assert existing.keys() == incoming.keys() and all(existing[key] != incoming[key] for key in existing)
+        move_ball(page, stow=False)
         restore(page, archive)
+        page.clock.resume()
         expect(page.locator("#house-room")).to_have_text("Nursery")
+        ball = page.locator("#playroom-star-ball")
+        expect(ball).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
+        expect(ball).to_be_hidden()
+        expect(page.locator("#babyz-chest [data-slot]")).to_be_visible()
         expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("second twin"))
         frame = page.locator("#nursery-camera-frame-closet-1")
         expect(frame.locator('[data-toy-frame="HangingA"]')).to_be_visible()
@@ -638,6 +681,7 @@ def check_gallery_restore(browser, house, archive):
 
 def check_records(page):
     visit(page, "Family Room")
+    expect(page.locator("#room-entry-pose")).to_be_visible()
     cabinet = page.locator("#family-room-records")
     slots = cabinet.locator('[data-slot]:not([display="none"])')
     expect(slots).to_have_count(15)
@@ -661,8 +705,17 @@ def check_records(page):
       document.addEventListener("babyz-audio", ({detail}) => {
         if (detail.group === "music") window.recordMusic = detail.audio;
       });
+      window.recordGoals = [];
+      document.addEventListener("babyz-resume-after-held", ({detail}) => recordGoals.push(detail.goal));
       svg.addEventListener("babyz-event-to-all", ({detail}) => {
-        if (detail.event === 17) window.recordStart = detail.sprite.type;
+        if (detail.event !== 17) return;
+        window.recordStart = detail.sprite.type;
+        // Choose reaction 27 over playing with a toy in this event's weighted search.
+        // Leave the entry, music and subsequent behavior on the game's own random stream.
+        const draw = Math.random;
+        Math.random = () => 400 / 32768;
+        window.addEventListener("babyz-event-to-all", () => { Math.random = draw; }, {once: true});
+        recordGoals.length = 0;
       });
       return [center(data.slots[0]), center(data.player, hx-x-w/2, hy-y-h/2)];
     }""")
@@ -688,6 +741,14 @@ def check_records(page):
       return window.recordStart === 47 && a.currentSrc === new URL(url, document.baseURI).href &&
              !a.paused && !a.muted && a.volume > 0;
     }""", url), f"The player did not start the selected record {url} with sound"
+
+    try:
+        page.wait_for_function("() => recordGoals.includes('reactToMusic')", timeout=5000)
+    except PlaywrightTimeoutError as error:
+        pose = page.locator("#room-entry-pose")
+        raise AssertionError(f"Playing the record did not start the baby's reaction. "
+                             f"Goals {page.evaluate('recordGoals.slice(0,8)')}, "
+                             f"pose {pose.get_attribute('href')} at {pose.get_attribute('transform')}") from error
 
     visit(page, "Playroom")
     assert page.evaluate("window.recordMusic.paused"), "A record kept playing after leaving the Family Room"
@@ -823,6 +884,7 @@ def check(url):
                 check_code_adoption(page)
                 check_nursery_bottle(page)
                 check_framed_photo(page)
+                move_ball(page, stow=True)
                 archive = back_up(page)
             except (PlaywrightTimeoutError, AssertionError) as error:
                 status = page.evaluate('document.getElementById("babyz-storage-status")?.textContent')

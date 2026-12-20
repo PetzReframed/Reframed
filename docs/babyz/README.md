@@ -286,6 +286,17 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [A selected house baby could still look like the default baby](bugs/port/appearance-before-storage.md) | The house reads the baby's appearance and clothes before it starts drawing. |
+| [A plain adoption stopped the renderer](bugs/port/empty-adoption-seed.md) | Choosing a look without an adoption code keeps the stock form's prepared positions. |
+| [Imported babies arrived without their saved outfit](bugs/port/stock-house-wardrobe.md) | The stock house now includes the catalog that matches saved clothes to their models. |
+| [Changing a baby's name could leave the book behind](bugs/port/book-after-rename.md) | Renaming a baby moves its Baby Book and keeps the old pages if the save fails. |
+| [Restore could lose a saved baby after a refused write](bugs/port/restore-refused-write.md) | Restore keeps the previous baby if the browser refuses to save the replacement. |
+| [Restore could remove the Baby Book of a baby it kept](bugs/port/restore-retained-book.md) | Babies outside the backup keep their books, captions and page order. |
+| [Restored photos were missing from Baby Books and frames](bugs/port/restore-numbered-photos.md) | Restore gives incoming photos new numbers when names collide and updates the links to them. |
+| [A moving toy could overwrite its restored place](bugs/port/restored-toy-motion.md) | Leaving a room after Restore no longer saves a moving toy over its restored position. |
+| [Copied picture frames fell off the wall](bugs/port/copied-picture-frames-fell-off-the-wall.md) | All three frame colors can hang on clear wall space, including copies from the camera and closet. |
+| [An unresponsive bottle in the Nursery](bugs/port/nursery-bottle-without-feeding.md) | The Nursery offers a Milk Bottle only when the house includes the controls and animations for feeding. |
+| [A record could keep playing outside the Family Room](bugs/port/record-on-exit.md) | Leaving the Family Room stops the record and rests the needle. |
 | [A failed restore could leave photos in the gallery](bugs/port/partial-photo-restore.md) | A storage error during Restore cancels photo additions and restores the earlier records. |
 | [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md) | A clean diaper keeps its countdown until the baby has been away for 181 whole minutes. |
 | [An older tab could overwrite a saved baby](bugs/port/stale-baby-save.md) | A room checks for care changes made in another tab before saving. |
