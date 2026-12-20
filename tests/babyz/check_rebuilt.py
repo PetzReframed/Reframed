@@ -17,6 +17,7 @@ def check(source: Path):
     from tests.babyz.test_installed_bubble_machine import InstalledBubbleMachineTests
     from tests.babyz.test_installed_clothing import RebuiltClothingTests
     from tests.babyz.test_installed_doll_drawing import InstalledDollDrawingTests
+    from tests.babyz.test_installed_feeding import RebuiltFeedingTests
     from tests.babyz.test_installed_kitchen import RebuiltKitchenTests
     from tests.babyz.test_installed_live_baby import RebuiltLiveEntryTests
     from tests.babyz.test_installed_nursery_props import RebuiltNurseryPropTests
@@ -26,8 +27,8 @@ def check(source: Path):
 
     suite = unittest.TestSuite()
     for group in (RebuiltAdoptionTests, InstalledBabyDrawingTests, RebuiltBlockTests, RebuiltClothingTests,
-                  InstalledDollDrawingTests, RebuiltKitchenTests, RebuiltLiveEntryTests, RebuiltNurseryPropTests,
-                  RebuiltSpoonTests):
+                  InstalledDollDrawingTests, RebuiltFeedingTests, RebuiltKitchenTests, RebuiltLiveEntryTests,
+                  RebuiltNurseryPropTests, RebuiltSpoonTests):
         tests = unittest.defaultTestLoader.loadTestsFromTestCase(group)
         if not tests.countTestCases():
             raise SystemExit(f"No tests in {group.__name__}")

@@ -1,9 +1,7 @@
-"""Compare the documented Babyz feeding rules and care-field layout with an installed Babyz.exe.
+"""Compare feeding with the rebuilt house or an installation selected by BABYZ_GAME_DIR.
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_feeding`. Each case decodes the
-instructions at addresses named in `docs/babyz/feeding.md`, so a different build fails instead of passing silently.
-The cases on how a high chair and the baby in it are drawn decode the addresses named in `docs/babyz/kitchen.md`.
-The installed room records are read, never written.
+The scripts, drawings and toy modules work with both sources. The original program comparisons
+need Babyz.exe and Capstone. The saved Kitchen comparison reads the original room records.
 """
 import os
 from pathlib import Path
@@ -19,6 +17,7 @@ from tools.babyz.entry_animation import (CHAIR_HANDOFF_GROUPS, CHAIR_IDLE_GROUPS
 from tools.babyz.nursery_inventory import sound_paths
 from tools.babyz.nursery_preview import toy_filmstrip
 from tools.babyz.pose_preview import TRAY_BALL, added_ball
+from tools.babyz.program import EXECUTABLE, script_source
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -35,12 +34,13 @@ TIME = "dword ptr [0x6c841c]"
 RAND = "dword ptr [0x6c842c]"
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the feeding rules with Babyz.exe.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / EXECUTABLE).is_file(),
+                     "Set BABYZ_GAME_DIR to the Babyz installation to compare the feeding rules with Babyz.exe.")
 class InstalledFeedingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import capstone
-        cls.exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
+        cls.exe = PeFile(Path(GAME_DIR) / EXECUTABLE)
         cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
     def read(self, address, size):
@@ -367,67 +367,6 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x59f7bc, "push", "2"), (0x59f7be, "call", "0x4f9165"), (0x59f7c6, "imul", "eax, eax, 0xe"),
                    (0x59f7cc, "mov", "dword ptr [ecx + 0x7614], eax"), (0x59f983, "push", "0xa"),
                    (0x59f9b6, "cmp", "dword ptr [edx + 0x5420], 0x1cf"), (0x59f9c0, "je", "0x59faaa")])
-        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
-        table = command_table(self.exe.data)
-        master = ScpFile(module.get("SCP", "BABY"), table)
-        for name in ("CU", "CR", "SH"):
-            sources = [("BABY", master), (name, ScpFile(module.get("SCP", name), table))]
-            scripts = metascripts(sources, (463, 12, 348))
-            self.assertEqual([[op[1] for op in script if op[0] == "playAction2"] for script in scripts["463"]],
-                             [[444], [12, 444, 348], [12, 433, 348, 433]])
-            gestures = chair_frames(sources, master, REFUSAL_GROUPS, cues=(24,))
-            self.assertEqual([(start, end, frames[0][0], frames[-1][0], frames[0][1])
-                              for _, start, end, frames in gestures],
-                             [(42, 42, 2639, 2662, 1 << 24)] * 2 + [(42, 42, 2663, 2678, 1 << 24)] * 2 +
-                             [(42, 42, 2679, 2702, 0)])
-
-    def test_prepared_spit_and_mouth_pickup_actions(self):
-        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
-        specs = command_table(self.exe.data)
-        master = ScpFile(module.get("SCP", "BABY"), specs)
-        for child in ("CU", "SH", "CR"):
-            with self.subTest(child=child):
-                sources = [("BABY", master), (child, ScpFile(module.get("SCP", child), specs))]
-                candidate = {"scripts": {"actions": {}, "variants": {}}, "vocalActions": {},
-                             "chairScripts": {"actions": {}, "variants": {}}, "chairVocal": {}}
-                groups = food_reaction_groups(sources, candidate, chair=True) + food_reaction_groups(sources, candidate)
-                self.assertEqual([(name, start, end, frames[0][0], frames[-1][0])
-                                  for name, start, end, frames in groups], [
-                    ("chair-445-", 42, 42, 2719, 2759), ("chair-677-", 42, 44, 2989, 2967),
-                    ("floor-349-", 3, 3, 5434, 5474), ("floor-393-", 2, 11, 4317, 4301)])
-                self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask], [
-                    (2739, 1), (2743, 8), (2977, 8), (5454, 1), (5458, 8), (4306, 4)])
-                self.assertEqual(candidate["frameEvents"], {
-                    "445-0": [(8, "action", 110, 1)], "349-0": [(8, "action", 110, 1)],
-                    "677-0": [(10, "sound", (2420, 2421, 2422, 2423))],
-                    "393-0": [(9, "sound", (2420, 2421, 2422, 2423))]})
-                for key, meta, number in (("chairScripts", "465", 445), ("scripts", "352", 349)):
-                    self.assertEqual(candidate[key]["actions"][meta],
-                                     [[["playAction2", action, 1] for action in (12, number, 348)]])
-                voices = candidate["chairVocal"]
-                self.assertEqual(voices, candidate["vocalActions"])
-                self.assertEqual([slots for _, events in voices["110"] for _, slots in events],
-                                 [(slot,) for slot in range(335, 341)])
-                self.assertEqual(voices["351"], [(7, ((1, (20, 21, 22, 23)),)), (7, ((1, (24, 25, 26)),))])
-                poses = layered_poses(sources, voices)
-                self.assertEqual(poses["110"][0][0], 4927 if child == "SH" else 4914)
-                self.assertEqual(poses["351"], [(4698, (4698, 4702, 4703, 4704, 4705, 4706, 4707))] * 2)
-
-    def test_hand_feeding_vocal_actions_select_the_childs_recordings(self):
-        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
-        table = command_table(self.exe.data)
-        master = ScpFile(module.get("SCP", "BABY"), table)
-        for name in ("CU", "CR", "SH"):
-            child = ScpFile(module.get("SCP", name), table)
-            listing = next(r for r in module.resources if (r.kind, r.name) == ("TXT", name + "SND"))
-            paths = sound_paths(module, listing)[1]
-            groups = {22: {"curious"}, 24: {"giggle"}, 25: {"idle"}, 108: {"disgust"}, 109: {"grunt"},
-                      112: {"whimper", "whine"} if name == "SH" else {"whimper"}, 118: {"annoyed"}}
-            vocal = vocal_actions([("BABY", master), (name, child)], groups)
-            for action, terms in groups.items():
-                slots = {slot for _, sounds in vocal[str(action)] for _, choices in sounds for slot in choices}
-                self.assertEqual({paths[slot].split("_")[-1].rstrip().split(".")[0].rstrip("0123456789")
-                                  for slot in slots}, terms, (name, action))
 
     def test_hunger_chooses_a_favorite_and_sets_a_temporary_want(self):
         self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x604, 0x608, 0x60c, 0x610, 0x9bc, 0x9c4)],
@@ -550,44 +489,11 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5a1c28, "call", "dword ptr [edx + 0x8e8]"), (0x5a1c31, "mov", "byte ptr [eax + 0x760c], 0"),
                    (0x5a1c38, "push", "0"), (0x5a1c42, "call", "dword ptr [edx + 0x524]"),
                    (0x5a1c48, "push", "0"), (0x5a1c52, "call", "dword ptr [edx + 0x514]")])
-        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
-        master = ScpFile(module.get("SCP", "BABY"), command_table(self.exe.data))
-        for action, start, end, first, last, bite in ((376, 11, 2, 4301, 4317, 4307), (451, 44, 42, 2967, 2989, 2978)):
-            self.assertEqual(len(master.actions[action].scripts), 2)
-            rows = [("bite", action, start, end, variant) for variant in (0, 1)]
-            groups = chair_frames([("BABY", master)], master, rows, cues=(3,), targets=True)
-            self.assertEqual([[(frame, mask) for frame, mask, *_ in frames] for *_, frames in groups],
-                             [[(i, 1 << 3 if i == bite else 0) for i in range(first, last + 1)]] * 2)
-        self.assertEqual(vocal_actions([("BABY", master)], (344,)), {"344": [(0, ((0, (2420, 2421, 2422, 2423)),))]})
 
-    def test_prepared_self_feeding_groups_keep_the_bite_and_eyelid_targets(self):
-        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
-        table = command_table(self.exe.data)
-        master = ScpFile(module.get("SCP", "BABY"), table)
-        # The only transition into state 11 comes from 9. The chair reaches state 44 through a reach action.
-        self.assertEqual([transition_action(master, start, end) for start, end in ((9, 11), (11, 9), (44, 42), (42, 44))],
-                         [39, 42, 455, None])
+    def test_picking_up_a_baby_uses_its_self_feeding_pose(self):
         for state, case, pickup in ((9, 0x594312, 54), (11, 0x594312, 54), (44, 0x5943cb, 442)):
             self.assertEqual(self.slot(0x5944d2, 4 * self.read(0x59450a + state - 2, 1)[0]), case)
             self.assertEqual(self.at(case, case + 6), [("cmp", "dword ptr [ebp + 8], 1"), ("mov", f"eax, {pickup:#x}")])
-        for child in ("CU", "SH", "CR"):
-            sources = [("BABY", master), (child, ScpFile(module.get("SCP", child), table))]
-            for chair, action, prefix, bite, shut, open_at, expected in (
-                (False, 376, "eat-held-", 4307, 3, 9, [("eat-held-9-11-", 9, 11, 3945, 3957),
-                                                      ("eat-held-11-9-", 11, 9, 4284, 4300),
-                                                      ("eat-held-", 11, 2, 4301, 4317)]),
-                (True, 451, "chair-eat-held-", 2978, 7, 20, [("chair-eat-held-44-42-", 44, 42, 2956, 2966),
-                                                              ("chair-eat-held-", 44, 42, 2967, 2989)]),
-            ):
-                with self.subTest(child=child, action=action):
-                    groups, variants, events = eat_held_groups(sources, master, chair=chair)
-                    self.assertEqual([(name, start, end, frames[0][0], frames[-1][0])
-                                      for name, start, end, frames in groups], expected)
-                    self.assertEqual([(i, mask) for *_, frames in groups for i, mask, *_ in frames if mask],
-                                     [(bite, 1 << 3)])
-                    self.assertEqual(variants, {str(action): [prefix, prefix]})
-                    self.assertEqual(events, {f"{action}-1": [(shut, "aim", 16, 100), (shut, "aim", 15, 100),
-                                                               (open_at, "aim", 16, 32), (open_at, "aim", 15, 32)]})
 
     def test_a_chair_offer_checks_grasp_twice_and_times_the_reach(self):
         # State 25 excludes the spoon and size 100 before ShouldWeFumbleGrasp. State 40 repeats the
@@ -617,7 +523,7 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x56e074, "cmp", "dword ptr [eax + 0x40], 0xa"), (0x56e078, "jle", "0x56e09c"),
                    (0x56e07a, "push", "0"), (0x56e09e, "push", "0")])
 
-    def test_prepared_chair_reach_for_a_toy_in_the_hand(self):
+    def test_a_reach_for_a_toy_in_the_hand_uses_actions_460_and_462(self):
         # Step 48 requests state 40. A seated baby with core pose 433 reaches with action 460 and grabs
         # with 462, ending in the same hold (44) as a toy taken from the tray.
         self.assertEqual(self.slot(BABY_VTABLE, 0x818), 0x52cf9c)
@@ -631,56 +537,12 @@ class InstalledFeedingTests(unittest.TestCase):
         self.assertEqual(self.read(0x59450a + 46 - 2, 1), bytes([7]))
         self.assertEqual(self.slot(0x5944d2, 4 * 7), 0x5943cb)
         self.same([(0x5943d1, "mov", "eax, 0x1ba")])
-        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
-        specs = command_table(self.exe.data)
-        master = ScpFile(module.get("SCP", "BABY"), specs)
-        self.assertEqual((transition_action(master, 42, 46), transition_action(master, 46, 42)), (459, 461))
-        for child in ("CU", "SH", "CR"):
-            with self.subTest(child=child):
-                sources = [("BABY", master), (child, ScpFile(module.get("SCP", child), specs))]
-                groups, variants = table_groups(sources, master, {}, CHAIR_HANDOFF_GROUPS, cues=(2, 24))
-                self.assertEqual(variants, {"460": ["chair-460-"], "462": ["chair-462-"]})
-                self.assertEqual([(name, start, end, frames[0][0], frames[-1][0]) for name, start, end, frames in groups],
-                                 [("chair-42-46-", 42, 46, 2871, 2883), ("chair-460-", 46, 46, 3153, 3170),
-                                  ("chair-46-42-", 46, 42, 3123, 3135), ("chair-462-", 46, 44, 3136, 3152)])
-                self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask],
-                                 [(2874, 1 << 24), (3140, 1 << 2)])
 
-    def test_prepared_chair_tray_reaches_holds_throws_and_taps(self):
-        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
-        specs = command_table(self.exe.data)
-        master = ScpFile(module.get("SCP", "BABY"), specs)
-        self.assertEqual((transition_action(master, 44, 45), transition_action(master, 45, 44)), (456, 458))
+    def test_picking_up_a_baby_with_a_tray_toy_uses_lift_442(self):
         # GetNearestActionForCorePose lifts both of the held poses with action 442.
         self.assertEqual(self.read(0x59450a + 44 - 2, 2), b"\x07\x07")
         self.assertEqual(self.slot(0x5944d2, 4 * 7), 0x5943cb)
         self.same([(0x5943d1, "mov", "eax, 0x1ba")])
-        for child in ("CU", "SH", "CR"):
-            with self.subTest(child=child):
-                sources = [("BABY", master), (child, ScpFile(module.get("SCP", child), specs))]
-                groups, variants, events = chair_tray_groups(sources, master)
-                self.assertEqual([(name, start, end, frames[0][0], frames[-1][0])
-                                  for name, start, end, frames in groups], [
-                    ("chair-44-45-", 44, 45, 3065, 3070), ("chair-45-44-", 45, 44, 3099, 3106),
-                    ("chair-446-", 42, 44, 2766, 2781), ("chair-447-", 42, 44, 2835, 2853),
-                    ("chair-448-", 42, 44, 2855, 2870), ("chair-449-", 44, 44, 3107, 3122),
-                    ("chair-450-", 44, 42, 2990, 3005), ("chair-452-", 44, 42, 3025, 3042),
-                    ("chair-453-", 44, 42, 3043, 3064), ("chair-454-", 44, 42, 3006, 3024),
-                    ("chair-457-0-", 45, 45, 3071, 3084), ("chair-457-1-", 45, 45, 3085, 3098),
-                    ("chair-506-", 42, 44, 2782, 2800), ("chair-507-", 42, 44, 2801, 2816),
-                    ("chair-508-", 42, 44, 2817, 2834)])
-                self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask], [
-                    (3065, 1 << 24), (3099, 1 << 24),
-                    (2773, 4), (2775, 1), (2776, 8), (2842, 4), (2845, 1), (2846, 8),
-                    (2863, 4), (2865, 1), (2866, 8), (2999, 8), (3033, 8), (3051, 8), (3014, 8),
-                    (3071, 1 << 24), (3079, 1 << 6), (3085, 1 << 24), (3091, 1 << 6),
-                    (2790, 4), (2793, 1), (2794, 8), (2809, 4), (2811, 1), (2812, 8),
-                    (2825, 4), (2828, 1), (2829, 8)])
-                self.assertEqual(variants, {
-                    **{str(i): [f"chair-{i}-"] for i in (446, 447, 448, 449, 450, 452, 453, 454, 506, 507, 508)},
-                    "457": ["chair-457-0-", "chair-457-1-", "chair-457-1-"]})
-                self.assertEqual(events, {f"{action}-0": [(at, "action", 109, ("rand2", 0, 1))]
-                                          for action, at in ((452, 4), (453, 6), (454, 5))})
 
     def test_state_16_rechecks_the_snack_then_chews_and_finishes(self):
         # Until the bite, losing the target, its edible 100 or the grip ends the step with status 4.
@@ -755,25 +617,6 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x679915, "cmp", "dword ptr [eax + 0x451c], 0x64"), (0x679930, "cmp", "dword ptr [edx + 0x451c], 0"),
                    (0x67995b, "call", "0x67983a"), (0x679844, "cmp", "dword ptr [eax + 0x451c], 0x32"),
                    (0x679858, "call", "0x6795e9"), (0x679876, "call", "0x6797ca")])
-
-    def test_reference_kitchen_foods_carry_the_saved_types_and_flavors(self):
-        keys = Path(GAME_DIR) / "Resource/Keys"
-        found = {}
-        for name in ("Host Kitchen's AlpoInfo.lkv", "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv", "Host Limbo's AlpoInfo.lkv"):
-            data = (keys / name).read_bytes()
-            for offset in range(0, len(data), 736):
-                toy = data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("cp1252")
-                if toy:
-                    adjectives = struct.unpack_from("<39i", data, offset + 0x220)
-                    found.setdefault(toy, set()).add((adjectives[2], adjectives[7], adjectives[12], adjectives[16]))
-        # Adjectives 2, 7, 12 and 16 are the toy type, flavor, edible and medicine values.
-        self.assertEqual({toy: {row[:2] for row in rows} for toy, rows in found.items()
-                          if toy in ("Milk Bottle", "Veggies Food Bowl", "Banana Food Jar", "Carrot Food Jar")},
-                         {"Milk Bottle": {(36, 5)}, "Veggies Food Bowl": {(8, 2)}, "Banana Food Jar": {(8, 0)},
-                          "Carrot Food Jar": {(8, 0)}})
-        self.assertEqual({row[2:] for row in found["Milk Bottle"]}, {(1, -1)})
-        self.assertEqual({row[2] for toy in ("Veggies Food Bowl", "Banana Food Jar", "Carrot Food Jar") for row in found[toy]},
-                         {75, 80, 85})
 
     # The rules the prepared Kitchen's feeding loop follows (babyz/feeding.md#the-feeding-loop-in-the-browser).
     def test_a_release_near_a_free_high_chair_enters_state_12(self):
@@ -909,28 +752,8 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x62c620, "mov", "ecx, dword ptr [eax + 0x4570]"), (0x62c626, "mov", "edx, dword ptr [eax + 0x4574]"),
                    (0x62c63b, "sar", "eax, 1"), (0x62c640, "sub", "ecx, eax"), (0x62c88e, "call", "dword ptr [eax + 0x44]")])
 
-    def test_kitchen_boxes_treats_sponge_and_rag_set_the_tray_flag(self):
-        # Sprite_TBox sets the flag for both containers, and each treat's own initializer sets it too.
+    def test_the_treat_container_sets_the_tray_flag(self):
         self.same([(0x6a9fe3, "mov", "byte ptr [edx + 0x3dcc], 1")])
-        for name, offsets in [("Cracker Box", (0x120b, 0x15db, 0x19ab, 0x1d7b)), ("Cookie Jar", (0x120b,)),
-                              ("Sponge", (0x16dc, 0x16e9)), ("Rag", (0x17bc, 0x17c9))]:
-            module = PeFile(Path(GAME_DIR) / f"Resource/Toyz/{name}.toy")
-            rows = []
-            for rva in offsets:
-                offset = module.rva_offset(rva, 15)
-                instruction = next(self.decoder.disasm(module.data[offset:offset + 15], rva))
-                rows.append((instruction.mnemonic, instruction.op_str))
-            if name in ("Sponge", "Rag"):
-                self.assertEqual(rows, [("mov", "al, 1"), ("mov", "byte ptr [esi + 0x3dcc], al")])
-            else:
-                self.assertEqual(rows, [("mov", "byte ptr [ebp + 0x3dcc], 1")] * len(offsets))
-                # Each new cracker and cookie draws a size of 5 to 10, always below the tray reach limit.
-                for rva in offsets:
-                    start = module.rva_offset(rva + 0x38, 15)
-                    size = self.decoder.disasm(module.data[start:start + 15], rva + 0x38)
-                    self.assertEqual([(i.mnemonic, i.op_str) for i in size], [
-                        ("mov", "ecx, 6"), ("idiv", "ecx"), ("mov", "ecx, ebp"),
-                        ("add", "edx, 5"), ("push", "edx"), ("push", "8")])
 
     def test_state_25_looks_at_tray_objects_and_checks_each_one_on_a_tap(self):
         # The baby's reach for a tray toy needs at least development stage 4 in skill 3.
@@ -1021,10 +844,6 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x62e856, "cmp", "dword ptr [ecx + 0x4558], 0xc"),
                    (0x62e865, "mov", "dword ptr [edx + 0x4558], 0xffffffff")])
         self.assertEqual(self.literal(0x7a05f8), "Banging")
-        frames = toy_filmstrip(Path(GAME_DIR), "High Chair", "HIGHCHAIR_TRAY_X1")[:12]
-        self.assertEqual([frame["name"] for frame in frames], ["Banging", *([""] * 10), "RestingA"])
-        self.assertEqual({(frame["right"], frame["bottom"]) for frame in frames}, {(346, 349)})
-        self.assertEqual([frame["height"] for frame in frames], [65, 66, 69, 70, 69, 67, 64, 64, 66, 66, 65, 65])
         # RunUpdate positions the toys every update. The limit is three and slot +0x394 is percentChance.
         self.assertEqual(self.slot(HIGH_CHAIR_VTABLE, 0x394), 0x4113d0)
         self.same([(0x62c4f4, "call", "dword ptr [edx + 0x408]"), (0x62c5ae, "mov", "dword ptr [ebp - 4], 3"),
@@ -1050,11 +869,6 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x62d0a1, "mov", "edx, dword ptr [ecx + 0xa5c]"), (0x62d0ad, "mov", "dword ptr [eax + 0x39c8], 4"),
                    (0x62d0cc, "sub", "eax, 0x3b50"), (0x62d0d4, "mov", "dword ptr [ecx + 0x39cc], eax"),
                    (0x62d0da, "jmp", "0x62d692")])
-        # Ball 4 is the belly, which the master does not omit, and the ball the prepared pages split a chair frame at.
-        master = lnz_sections(PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll").get("LNZ", "BABYMASTER"))
-        self.assertEqual(master["key balls"][9].split(), ["4", "belly"])
-        self.assertNotIn("4", [row.split()[0] for row in master["omissions"]])
-        self.assertEqual(TRAY_BALL, 4)
         # XSprite::DrawStacked calls Draw, slot +0x84. BabySprite::Draw calls ScriptSprite::Draw, which hands
         # DisplayBallzFrame the ball state at 0x387c of the sprite: the two fields are its 0x14c and 0x150.
         for table, draw in ((BABY_VTABLE, 0x5887a0), (HIGH_CHAIR_VTABLE, 0x62e41d)):
@@ -1082,7 +896,6 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x4f0d0b, "mov", "edx, dword ptr [ecx*8 + 0x6cc3f0]"),
                    (0x4f0d4e, "mov", "dword ptr [eax + edx*4 + 0x74], ecx")])
         self.assertEqual(self.literal(self.slot(0x6cc3f0, 14 * 8)), "[Whisker Balls]")
-        self.assertNotIn("whisker balls", master)
         # A drawn ball gets the lines before it, its paint balls, whiskers and faces, the sprite held at it, then the
         # state's sprite when the ball is the state's ball, and last the lines after it.
         self.same([(0x48d711, "call", "0x48bbe4"), (0x48da50, "call", "0x48b894"), (0x48daea, "call", "0x48beda"),
@@ -1210,34 +1023,6 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x62c1d6, "cmp", "dword ptr [ebp - 0x44], 5"), (0x62c1da, "je", "0x62c244"),
                    (0x62c24c, "call", RAND), (0x62c252, "sar", "eax, 2"), (0x62c256, "mov", "ecx, 6"),
                    (0x62c25b, "idiv", "ecx"), (0x62c25d, "add", "edx, 7")])
-        chair = PeFile(Path(GAME_DIR) / "Resource/Toyz/High Chair.toy")
-        listing = next(r for r in chair.resources if (r.kind, r.name) == ("TXT", "SOUNDS_HIGHCHAIR_X1"))
-        self.assertEqual(sound_paths(chair, listing)[1][7:13], [f"highchairtray0{n}.wav" for n in range(1, 7)])
-
-    def test_the_later_chair_scripts_and_their_vocal_actions(self):
-        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
-        table = command_table(self.exe.data)
-        master = ScpFile(module.get("SCP", "BABY"), table)
-        sources = [("BABY", master)]
-        self.assertEqual((transition_action(master, 42, 43), transition_action(master, 43, 42)), (437, 439))
-        groups = chair_frames(sources, master, CHAIR_IDLE_GROUPS, cues=(6, 24))
-        self.assertEqual([(prefix, frames[0][0], frames[-1][0]) for prefix, _, _, frames in groups], [
-            ("chair-436-0-", 2703, 2718), ("chair-436-1-", 2582, 2607), ("chair-436-2-", 2608, 2638),
-            ("chair-42-43-", 2760, 2765), ("chair-438-0-", 2902, 2915), ("chair-438-1-", 2916, 2931),
-            ("chair-43-42-", 2932, 2939)])
-        self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask],
-                         [(2705, 1 << 24), (2716, 1 << 24), (2902, 1 << 24), (2910, 1 << 6),
-                          (2916, 1 << 24), (2923, 1 << 6)])
-        self.assertEqual(metascripts(sources, (631, 630, 632)), {
-            "631": [[[look], ["playAction2", 630, 1], play]
-                    for play in (["playAction2", 433, ["rand2", 2, 4]], ["playAction2", 632, 1])
-                    for look in ("lookAtUser0", "lookAtRandomPt0")],
-            "630": [[["playLayeredVocalAction3", action, 1, 0]] for action in (112, 113)],
-            "632": [[["playAction2", action, 1]] for action in (438, 436)]})
-        for name, counts in [("CU", (19, 23)), ("CR", (19, 23)), ("SH", (19, 19))]:
-            child = ScpFile(module.get("SCP", name), table)
-            vocal = vocal_actions(sources + [(name, child)], (112, 113))
-            self.assertEqual((len(vocal["112"]), len(vocal["113"])), counts)
 
     def test_state_46_feeds_every_other_action_until_the_bottle_leaves_or_the_baby_is_full(self):
         self.same([(0x58adf2, "cmp", "eax, 0x24"), (0x58ae12, "push", "0"), (0x58ae14, "push", "3"),
@@ -1314,9 +1099,6 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x67d223, "cmp", "eax, 0x23"), (0x67d24a, "and", "eax, 0x10"), (0x67d24d, "add", "eax, 3"),
                    (0x58b9d4, "mov", "ecx, dword ptr [eax*4 + 0x794694]")])
         self.assertEqual(struct.unpack("<i", self.read(0x794694 + 4 * 19, 4))[0], 123)
-        # Ball 123 is the CU appearance's fourth added ball, on ball 113.
-        appearance = lnz_sections(PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll").get("LNZ", "CU"))
-        self.assertEqual(added_ball(appearance, len(appearance["ballz info"]), 123), (113, (-4, 8, 10)))
         # Every sprite holds its hold point on the hand; the Milk Bottle's is ball 0 while the shift ball is -1, and
         # its grabbed and resting Z turns are both 64.
         self.same([(0x63f4c8, "mov", "byte ptr [ecx + 0x4438], 1"), (0x6412c4, "mov", "cl, byte ptr [eax + 0x4438]"),
@@ -1356,64 +1138,8 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x4e6054, "mov", "dword ptr [edx + 0xcc], eax"),
                    (0x4885ce, "call", "0x486c26"), (0x48860d, "call", "0x486c26")])
 
-    def test_the_milk_bottle_module_passes_the_suckle_test_and_plays_its_own_foley(self):
-        milk = PeFile(Path(GAME_DIR) / "Resource/Toyz/Milk Bottle.toy")
-
-        def code(address, size):
-            offset = milk.rva_offset(address - MILK_BASE, size)
-            return milk.data[offset:offset + size]
-
-        def first(address):
-            instruction = next(self.decoder.disasm(code(address, 15), address))
-            return instruction.mnemonic, instruction.op_str
-
-        def slot(offset):
-            return struct.unpack("<I", code(0x100025f0 + offset, 4))[0]
-
-        # GetSprite installs the module's vtable. Its slot +0x350 answers true, and slot +0x384 is its foley.
-        self.assertEqual(first(0x100013ff), ("mov", "dword ptr [esi], 0x100025f0"))
-        self.assertEqual(first(0x10001405), ("mov", "dword ptr [esi + 0x3b50], 0x100025b8"))
-        # The host's update and the bottle's attachment slots jump to these Babyz.exe imports.
-        host_update = struct.unpack("<I", code(0x100025b8 + 8, 4))[0]
-        for thunk, address, name in ((host_update, 0x1000206c, b"?RunUpdate@Sprite_Milk"),
-                                     (slot(0x3f0), 0x100020c8, b"?RunUpdateTugging@ToySprite3D"),
-                                     (slot(0x3f8), 0x100020c0, b"?FindClosetSpriteToAimAt@ToySprite3D"),
-                                     (slot(0x400), 0x100020b8, b"?PutToyInHand@ToySprite3D"),
-                                     (slot(0x414), 0x100020a4, b"?AlignToPoints@ToySprite3D"),
-                                     (slot(0x418), 0x100020a0, b"?CustomAlignToPointsOrientation@ToySprite3D"),
-                                     (slot(0x41c), 0x1000209c, b"?GetSnapToUBall@ToySprite3D"),
-                                     (slot(0x254), 0x10002258, b"?RunClicksDropped@ToySprite3D")):
-            self.assertEqual(first(thunk), ("jmp", f"dword ptr [{address:#x}]"))
-            rva = struct.unpack("<I", code(address, 4))[0]
-            self.assertEqual(code(MILK_BASE + rva + 2, 80).partition(b"@@")[0], name)
-        self.assertEqual((slot(0x350), code(0x100014a0, 3)), (0x100014a0, b"\xb0\x01\xc3"))
-        self.assertEqual(slot(0x384), 0x10001270)
-        # Foley types 0 to 5: a pickup plays slot rand % 3, a drop or contact 3 + rand % 3, type 5 slot 6.
-        self.assertEqual(struct.unpack("<6I", code(0x10001330, 24)),
-                         (0x100012c8, 0x1000128b, 0x1000131a, 0x1000131a, 0x1000128b, 0x100012f9))
-        self.assertEqual([first(address) for address in (0x100012dc, 0x100012a9, 0x100012b0, 0x10001307)],
-                         [("mov", "ecx, 3"), ("mov", "ecx, 3"), ("add", "edx, ecx"), ("push", "6")])
-        listing = next(r for r in milk.resources if (r.kind, r.name) == ("TXT", "SOUNDS_MILK_X1"))
-        self.assertEqual(sound_paths(milk, listing)[1],
-                         [f"ty_milkbottle0{n}.wav" for n in (2, 3, 4, 1, 5, 6)] + ["popout.wav"])
-
     def test_spoon_foley_uses_metal_or_the_default_food_sound(self):
-        spoon = PeFile(Path(GAME_DIR) / "Resource/Toyz/Spoon.toy")
-
-        def read(rva, length):
-            at = spoon.rva_offset(rva, length)
-            return spoon.data[at:at + length]
-
-        # New Spoon flavor 13. Pickup, drop and floor contact, types 0, 1 and 4, call the imported AlpoSprite routine,
-        # with an extra surface contact on a drop and a contact. SetFood writes adjective 7 from the food and ClearFood
-        # puts back 13.
-        self.assertEqual(read(0x117b, 12), bytes.fromhex("6a0d6a078bceff903c020000"))
-        self.assertEqual(struct.unpack("<I", read(0x2600 + 0x384, 4))[0], 0x10001270)
-        self.assertEqual(read(0x129c, 6), bytes.fromhex("ff9288030000"))
-        self.assertEqual(read(0x12aa, 6), read(0x12be, 6))
-        self.assertEqual(read(0x12be, 6), bytes.fromhex("ff1528200010"))
-        name, = struct.unpack("<I", read(0x2028, 4))
-        self.assertTrue(read(name + 2, 30).startswith(b"?PlayFoleySound@AlpoSprite@@"))
+        # SetFood writes adjective 7 from the food and ClearFood puts back 13.
         self.same([(0x63e20b, "push", "0xd"), (0x63e20d, "push", "7"), (0x63e217, "call", "dword ptr [eax + 0x23c]"),
                    (0x63e22f, "push", "7"), (0x63e239, "call", "dword ptr [edx + 0x23c]"),
                    (0x6437ef, "push", "7"), (0x643817, "sub", "ecx, 8"), (0x643827, "ja", "0x643d01")])
@@ -1427,15 +1153,304 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x643d41, "and", "eax, 0x80000001"), (0x643d4d, "add", "eax, 0x1a"),
                    (0x643d7c, "and", "eax, 0x80000001"), (0x643d88, "add", "eax, 0x1a"),
                    (0x643e2d, "and", "eax, 0x80000001"), (0x643e39, "add", "eax, 0x1a")])
-        library = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+
+
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Resource/Keys").is_dir(),
+                     "Set BABYZ_GAME_DIR to the Babyz installation with the saved Kitchen records.")
+class SavedFeedingTests(unittest.TestCase):
+    def test_reference_kitchen_foods_carry_the_saved_types_and_flavors(self):
+        keys = Path(GAME_DIR) / "Resource/Keys"
+        found = {}
+        for name in ("Host Kitchen's AlpoInfo.lkv", "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv", "Host Limbo's AlpoInfo.lkv"):
+            data = (keys / name).read_bytes()
+            for offset in range(0, len(data), 736):
+                toy = data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("cp1252")
+                if toy:
+                    adjectives = struct.unpack_from("<39i", data, offset + 0x220)
+                    found.setdefault(toy, set()).add((adjectives[2], adjectives[7], adjectives[12], adjectives[16]))
+        # Adjectives 2, 7, 12 and 16 are the toy type, flavor, edible and medicine values.
+        self.assertEqual({toy: {row[:2] for row in rows} for toy, rows in found.items()
+                          if toy in ("Milk Bottle", "Veggies Food Bowl", "Banana Food Jar", "Carrot Food Jar")},
+                         {"Milk Bottle": {(36, 5)}, "Veggies Food Bowl": {(8, 2)}, "Banana Food Jar": {(8, 0)},
+                          "Carrot Food Jar": {(8, 0)}})
+        self.assertEqual({row[2:] for row in found["Milk Bottle"]}, {(1, -1)})
+        self.assertEqual({row[2] for toy in ("Veggies Food Bowl", "Banana Food Jar", "Carrot Food Jar") for row in found[toy]},
+                         {75, 80, 85})
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltFeedingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.game = Path(GAME_DIR)
+        cls.library = PeFile(cls.game / "Resource/BabyzRez.dll")
+        table = command_table(script_source(cls.game))
+        cls.master = ScpFile(cls.library.get("SCP", "BABY"), table)
+        cls.children = {name: ScpFile(cls.library.get("SCP", name), table) for name in ("CU", "CR", "SH")}
+
+    def test_the_chair_refusal_scripts_choose_the_face_gestures(self):
+        master = self.master
+        for name, child in self.children.items():
+            sources = [("BABY", master), (name, child)]
+            scripts = metascripts(sources, (463, 12, 348))
+            self.assertEqual([[op[1] for op in script if op[0] == "playAction2"] for script in scripts["463"]],
+                             [[444], [12, 444, 348], [12, 433, 348, 433]])
+            gestures = chair_frames(sources, master, REFUSAL_GROUPS, cues=(24,))
+            self.assertEqual([(start, end, frames[0][0], frames[-1][0], frames[0][1])
+                              for _, start, end, frames in gestures],
+                             [(42, 42, 2639, 2662, 1 << 24)] * 2 + [(42, 42, 2663, 2678, 1 << 24)] * 2 +
+                             [(42, 42, 2679, 2702, 0)])
+
+    def test_prepared_spit_and_mouth_pickup_actions(self):
+        master = self.master
+        for child, script in self.children.items():
+            with self.subTest(child=child):
+                sources = [("BABY", master), (child, script)]
+                candidate = {"scripts": {"actions": {}, "variants": {}}, "vocalActions": {},
+                             "chairScripts": {"actions": {}, "variants": {}}, "chairVocal": {}}
+                groups = food_reaction_groups(sources, candidate, chair=True) + food_reaction_groups(sources, candidate)
+                self.assertEqual([(name, start, end, frames[0][0], frames[-1][0])
+                                  for name, start, end, frames in groups], [
+                    ("chair-445-", 42, 42, 2719, 2759), ("chair-677-", 42, 44, 2989, 2967),
+                    ("floor-349-", 3, 3, 5434, 5474), ("floor-393-", 2, 11, 4317, 4301)])
+                self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask], [
+                    (2739, 1), (2743, 8), (2977, 8), (5454, 1), (5458, 8), (4306, 4)])
+                self.assertEqual(candidate["frameEvents"], {
+                    "445-0": [(8, "action", 110, 1)], "349-0": [(8, "action", 110, 1)],
+                    "677-0": [(10, "sound", (2420, 2421, 2422, 2423))],
+                    "393-0": [(9, "sound", (2420, 2421, 2422, 2423))]})
+                for key, meta, number in (("chairScripts", "465", 445), ("scripts", "352", 349)):
+                    self.assertEqual(candidate[key]["actions"][meta],
+                                     [[["playAction2", action, 1] for action in (12, number, 348)]])
+                voices = candidate["chairVocal"]
+                self.assertEqual(voices, candidate["vocalActions"])
+                self.assertEqual([slots for _, events in voices["110"] for _, slots in events],
+                                 [(slot,) for slot in range(335, 341)])
+                self.assertEqual(voices["351"], [(7, ((1, (20, 21, 22, 23)),)), (7, ((1, (24, 25, 26)),))])
+                poses = layered_poses(sources, voices)
+                self.assertEqual(poses["110"][0][0], 4927 if child == "SH" else 4914)
+                self.assertEqual(poses["351"], [(4698, (4698, 4702, 4703, 4704, 4705, 4706, 4707))] * 2)
+
+    def test_hand_feeding_vocal_actions_select_the_childs_recordings(self):
+        module = self.library
+        master = self.master
+        for name, child in self.children.items():
+            listing = next(r for r in module.resources if (r.kind, r.name) == ("TXT", name + "SND"))
+            paths = sound_paths(module, listing)[1]
+            groups = {22: {"curious"}, 24: {"giggle"}, 25: {"idle"}, 108: {"disgust"}, 109: {"grunt"},
+                      112: {"whimper", "whine"} if name == "SH" else {"whimper"}, 118: {"annoyed"}}
+            vocal = vocal_actions([("BABY", master), (name, child)], groups)
+            for action, terms in groups.items():
+                slots = {slot for _, sounds in vocal[str(action)] for _, choices in sounds for slot in choices}
+                self.assertEqual({paths[slot].split("_")[-1].rstrip().split(".")[0].rstrip("0123456789")
+                                  for slot in slots}, terms, (name, action))
+
+    def test_the_bite_scripts_signal_chewing_on_the_floor_and_in_the_chair(self):
+        master = self.master
+        for action, start, end, first, last, bite in ((376, 11, 2, 4301, 4317, 4307), (451, 44, 42, 2967, 2989, 2978)):
+            self.assertEqual(len(master.actions[action].scripts), 2)
+            rows = [("bite", action, start, end, variant) for variant in (0, 1)]
+            groups = chair_frames([("BABY", master)], master, rows, cues=(3,), targets=True)
+            self.assertEqual([[(frame, mask) for frame, mask, *_ in frames] for *_, frames in groups],
+                             [[(i, 1 << 3 if i == bite else 0) for i in range(first, last + 1)]] * 2)
+        self.assertEqual(vocal_actions([("BABY", master)], (344,)), {"344": [(0, ((0, (2420, 2421, 2422, 2423)),))]})
+
+    def test_prepared_self_feeding_groups_keep_the_bite_and_eyelid_targets(self):
+        master = self.master
+        # The only transition into state 11 comes from 9. The chair reaches state 44 through a reach action.
+        self.assertEqual([transition_action(master, start, end) for start, end in ((9, 11), (11, 9), (44, 42), (42, 44))],
+                         [39, 42, 455, None])
+        for child, script in self.children.items():
+            sources = [("BABY", master), (child, script)]
+            for chair, action, prefix, bite, shut, open_at, expected in (
+                (False, 376, "eat-held-", 4307, 3, 9, [("eat-held-9-11-", 9, 11, 3945, 3957),
+                                                      ("eat-held-11-9-", 11, 9, 4284, 4300),
+                                                      ("eat-held-", 11, 2, 4301, 4317)]),
+                (True, 451, "chair-eat-held-", 2978, 7, 20, [("chair-eat-held-44-42-", 44, 42, 2956, 2966),
+                                                              ("chair-eat-held-", 44, 42, 2967, 2989)]),
+            ):
+                with self.subTest(child=child, action=action):
+                    groups, variants, events = eat_held_groups(sources, master, chair=chair)
+                    self.assertEqual([(name, start, end, frames[0][0], frames[-1][0])
+                                      for name, start, end, frames in groups], expected)
+                    self.assertEqual([(i, mask) for *_, frames in groups for i, mask, *_ in frames if mask],
+                                     [(bite, 1 << 3)])
+                    self.assertEqual(variants, {str(action): [prefix, prefix]})
+                    self.assertEqual(events, {f"{action}-1": [(shut, "aim", 16, 100), (shut, "aim", 15, 100),
+                                                               (open_at, "aim", 16, 32), (open_at, "aim", 15, 32)]})
+
+    def test_prepared_chair_reach_for_a_toy_in_the_hand(self):
+        master = self.master
+        self.assertEqual((transition_action(master, 42, 46), transition_action(master, 46, 42)), (459, 461))
+        for child, script in self.children.items():
+            with self.subTest(child=child):
+                sources = [("BABY", master), (child, script)]
+                groups, variants = table_groups(sources, master, {}, CHAIR_HANDOFF_GROUPS, cues=(2, 24))
+                self.assertEqual(variants, {"460": ["chair-460-"], "462": ["chair-462-"]})
+                self.assertEqual([(name, start, end, frames[0][0], frames[-1][0]) for name, start, end, frames in groups],
+                                 [("chair-42-46-", 42, 46, 2871, 2883), ("chair-460-", 46, 46, 3153, 3170),
+                                  ("chair-46-42-", 46, 42, 3123, 3135), ("chair-462-", 46, 44, 3136, 3152)])
+                self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask],
+                                 [(2874, 1 << 24), (3140, 1 << 2)])
+
+    def test_prepared_chair_tray_reaches_holds_throws_and_taps(self):
+        master = self.master
+        self.assertEqual((transition_action(master, 44, 45), transition_action(master, 45, 44)), (456, 458))
+        for child, script in self.children.items():
+            with self.subTest(child=child):
+                sources = [("BABY", master), (child, script)]
+                groups, variants, events = chair_tray_groups(sources, master)
+                self.assertEqual([(name, start, end, frames[0][0], frames[-1][0])
+                                  for name, start, end, frames in groups], [
+                    ("chair-44-45-", 44, 45, 3065, 3070), ("chair-45-44-", 45, 44, 3099, 3106),
+                    ("chair-446-", 42, 44, 2766, 2781), ("chair-447-", 42, 44, 2835, 2853),
+                    ("chair-448-", 42, 44, 2855, 2870), ("chair-449-", 44, 44, 3107, 3122),
+                    ("chair-450-", 44, 42, 2990, 3005), ("chair-452-", 44, 42, 3025, 3042),
+                    ("chair-453-", 44, 42, 3043, 3064), ("chair-454-", 44, 42, 3006, 3024),
+                    ("chair-457-0-", 45, 45, 3071, 3084), ("chair-457-1-", 45, 45, 3085, 3098),
+                    ("chair-506-", 42, 44, 2782, 2800), ("chair-507-", 42, 44, 2801, 2816),
+                    ("chair-508-", 42, 44, 2817, 2834)])
+                self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask], [
+                    (3065, 1 << 24), (3099, 1 << 24),
+                    (2773, 4), (2775, 1), (2776, 8), (2842, 4), (2845, 1), (2846, 8),
+                    (2863, 4), (2865, 1), (2866, 8), (2999, 8), (3033, 8), (3051, 8), (3014, 8),
+                    (3071, 1 << 24), (3079, 1 << 6), (3085, 1 << 24), (3091, 1 << 6),
+                    (2790, 4), (2793, 1), (2794, 8), (2809, 4), (2811, 1), (2812, 8),
+                    (2825, 4), (2828, 1), (2829, 8)])
+                self.assertEqual(variants, {
+                    **{str(i): [f"chair-{i}-"] for i in (446, 447, 448, 449, 450, 452, 453, 454, 506, 507, 508)},
+                    "457": ["chair-457-0-", "chair-457-1-", "chair-457-1-"]})
+                self.assertEqual(events, {f"{action}-0": [(at, "action", 109, ("rand2", 0, 1))]
+                                          for action, at in ((452, 4), (453, 6), (454, 5))})
+
+    def test_kitchen_treats_sponge_and_rag_set_the_tray_flag(self):
+        for name, offsets in [("Cracker Box", (0x120b, 0x15db, 0x19ab, 0x1d7b)), ("Cookie Jar", (0x120b,)),
+                              ("Sponge", (0x16dc, 0x16e9)), ("Rag", (0x17bc, 0x17c9))]:
+            module = PeFile(self.game / f"Resource/Toyz/{name}.toy")
+            with self.subTest(toy=name):
+                if name in ("Sponge", "Rag"):
+                    # Load one into AL, then store it at this+0x3dcc.
+                    first, second = offsets
+                    at = module.rva_offset(first, 2)
+                    self.assertEqual(module.data[at:at + 2], bytes.fromhex("b001"))
+                    at = module.rva_offset(second, 6)
+                    self.assertEqual(module.data[at:at + 6], bytes.fromhex("8886cc3d0000"))
+                else:
+                    for rva in offsets:
+                        # Each treat sets +0x3dcc directly. The remainder on division by six plus
+                        # five gives a size from 5 to 10 in adjective 8, below the tray reach limit.
+                        at = module.rva_offset(rva, 7)
+                        self.assertEqual(module.data[at:at + 7], bytes.fromhex("c685cc3d000001"))
+                        start = module.rva_offset(rva + 0x38, 15)
+                        self.assertEqual(module.data[start:start + 15], bytes.fromhex("b906000000f7f98bcd83c205526a08"))
+
+    def test_a_high_chair_tap_uses_twelve_frames_and_six_recordings(self):
+        frames = toy_filmstrip(self.game, "High Chair", "HIGHCHAIR_TRAY_X1")[:12]
+        self.assertEqual([frame["name"] for frame in frames], ["Banging", *([""] * 10), "RestingA"])
+        self.assertEqual({(frame["right"], frame["bottom"]) for frame in frames}, {(346, 349)})
+        self.assertEqual([frame["height"] for frame in frames], [65, 66, 69, 70, 69, 67, 64, 64, 66, 66, 65, 65])
+        chair = PeFile(self.game / "Resource/Toyz/High Chair.toy")
+        listing = next(r for r in chair.resources if (r.kind, r.name) == ("TXT", "SOUNDS_HIGHCHAIR_X1"))
+        self.assertEqual(sound_paths(chair, listing)[1][7:13], [f"highchairtray0{n}.wav" for n in range(1, 7)])
+
+    def test_the_tray_splits_the_drawing_at_the_belly_ball(self):
+        # Ball 4 is the belly, which the master does not omit, and the ball the prepared pages split a chair frame at.
+        master = lnz_sections(self.library.get("LNZ", "BABYMASTER"))
+        self.assertEqual(master["key balls"][9].split(), ["4", "belly"])
+        self.assertNotIn("4", [row.split()[0] for row in master["omissions"]])
+        self.assertNotIn("whisker balls", master)
+        self.assertEqual(TRAY_BALL, 4)
+
+    def test_the_bottle_suckle_point_is_on_the_fourth_added_ball(self):
+        # Ball 123 is the CU appearance's fourth added ball, on ball 113.
+        appearance = lnz_sections(self.library.get("LNZ", "CU"))
+        self.assertEqual(added_ball(appearance, len(appearance["ballz info"]), 123), (113, (-4, 8, 10)))
+
+    def test_the_later_chair_scripts_and_their_vocal_actions(self):
+        master = self.master
+        sources = [("BABY", master)]
+        self.assertEqual((transition_action(master, 42, 43), transition_action(master, 43, 42)), (437, 439))
+        groups = chair_frames(sources, master, CHAIR_IDLE_GROUPS, cues=(6, 24))
+        self.assertEqual([(prefix, frames[0][0], frames[-1][0]) for prefix, _, _, frames in groups], [
+            ("chair-436-0-", 2703, 2718), ("chair-436-1-", 2582, 2607), ("chair-436-2-", 2608, 2638),
+            ("chair-42-43-", 2760, 2765), ("chair-438-0-", 2902, 2915), ("chair-438-1-", 2916, 2931),
+            ("chair-43-42-", 2932, 2939)])
+        self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask],
+                         [(2705, 1 << 24), (2716, 1 << 24), (2902, 1 << 24), (2910, 1 << 6),
+                          (2916, 1 << 24), (2923, 1 << 6)])
+        self.assertEqual(metascripts(sources, (631, 630, 632)), {
+            "631": [[[look], ["playAction2", 630, 1], play]
+                    for play in (["playAction2", 433, ["rand2", 2, 4]], ["playAction2", 632, 1])
+                    for look in ("lookAtUser0", "lookAtRandomPt0")],
+            "630": [[["playLayeredVocalAction3", action, 1, 0]] for action in (112, 113)],
+            "632": [[["playAction2", action, 1]] for action in (438, 436)]})
+        for name, counts in [("CU", (19, 23)), ("CR", (19, 23)), ("SH", (19, 19))]:
+            vocal = vocal_actions(sources + [(name, self.children[name])], (112, 113))
+            self.assertEqual((len(vocal["112"]), len(vocal["113"])), counts)
+
+    def test_the_milk_bottle_module_passes_the_suckle_test_and_plays_its_own_foley(self):
+        milk = PeFile(self.game / "Resource/Toyz/Milk Bottle.toy")
+
+        def code(address, size):
+            offset = milk.rva_offset(address - MILK_BASE, size)
+            return milk.data[offset:offset + size]
+
+        def slot(offset):
+            return struct.unpack("<I", code(0x100025f0 + offset, 4))[0]
+
+        # GetSprite installs the module's vtable. Its slot +0x350 answers true, and slot +0x384 is its foley.
+        self.assertEqual(code(0x100013ff, 6), bytes.fromhex("c706f0250010"))
+        self.assertEqual(code(0x10001405, 10), bytes.fromhex("c786503b0000b8250010"))
+        # The host's update and the bottle's attachment slots jump to these Babyz.exe imports.
+        host_update = struct.unpack("<I", code(0x100025b8 + 8, 4))[0]
+        for thunk, address, name in ((host_update, 0x1000206c, b"?RunUpdate@Sprite_Milk"),
+                                     (slot(0x3f0), 0x100020c8, b"?RunUpdateTugging@ToySprite3D"),
+                                     (slot(0x3f8), 0x100020c0, b"?FindClosetSpriteToAimAt@ToySprite3D"),
+                                     (slot(0x400), 0x100020b8, b"?PutToyInHand@ToySprite3D"),
+                                     (slot(0x414), 0x100020a4, b"?AlignToPoints@ToySprite3D"),
+                                     (slot(0x418), 0x100020a0, b"?CustomAlignToPointsOrientation@ToySprite3D"),
+                                     (slot(0x41c), 0x1000209c, b"?GetSnapToUBall@ToySprite3D"),
+                                     (slot(0x254), 0x10002258, b"?RunClicksDropped@ToySprite3D")):
+            self.assertEqual(code(thunk, 6), b"\xff\x25" + struct.pack("<I", address))
+            rva = struct.unpack("<I", code(address, 4))[0]
+            self.assertEqual(code(MILK_BASE + rva + 2, 80).partition(b"@@")[0], name)
+        self.assertEqual((slot(0x350), code(0x100014a0, 3)), (0x100014a0, b"\xb0\x01\xc3"))
+        self.assertEqual(slot(0x384), 0x10001270)
+        # Foley types 0 to 5: a pickup plays slot rand % 3, a drop or contact 3 + rand % 3, type 5 slot 6.
+        self.assertEqual(struct.unpack("<6I", code(0x10001330, 24)),
+                         (0x100012c8, 0x1000128b, 0x1000131a, 0x1000131a, 0x1000128b, 0x100012f9))
+        for address in (0x100012dc, 0x100012a9):
+            self.assertEqual(code(address, 5), bytes.fromhex("b903000000"))
+        self.assertEqual(code(0x100012b0, 2), bytes.fromhex("03d1"))
+        self.assertEqual(code(0x10001307, 2), bytes.fromhex("6a06"))
+        listing = next(r for r in milk.resources if (r.kind, r.name) == ("TXT", "SOUNDS_MILK_X1"))
+        self.assertEqual(sound_paths(milk, listing)[1],
+                         [f"ty_milkbottle0{n}.wav" for n in (2, 3, 4, 1, 5, 6)] + ["popout.wav"])
+
+    def test_spoon_foley_uses_the_global_metal_and_food_recordings(self):
+        spoon = PeFile(self.game / "Resource/Toyz/Spoon.toy")
+
+        def read(rva, length):
+            at = spoon.rva_offset(rva, length)
+            return spoon.data[at:at + length]
+
+        # New spoons have flavor 13. Drop and contact use surface sounds as well as AlpoSprite foley.
+        self.assertEqual(read(0x117b, 12), bytes.fromhex("6a0d6a078bceff903c020000"))
+        self.assertEqual(struct.unpack("<I", read(0x2600 + 0x384, 4))[0], 0x10001270)
+        self.assertEqual(read(0x129c, 6), bytes.fromhex("ff9288030000"))
+        self.assertEqual(read(0x12aa, 6), read(0x12be, 6))
+        self.assertEqual(read(0x12be, 6), bytes.fromhex("ff1528200010"))
+        name, = struct.unpack("<I", read(0x2028, 4))
+        self.assertTrue(read(name + 2, 30).startswith(b"?PlayFoleySound@AlpoSprite@@"))
+        library = self.library
         listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
         names = sound_paths(library, listing)[1]
         self.assertEqual(names[39:42], [f"fo_pickmetal0{n}.wav" for n in range(1, 4)])
         self.assertEqual(names[23:28], [f"fo_dropmetal0{n}.wav" for n in range(4, 7)] + ["dropplain.wav", "dropplain2.wav"])
 
     def test_the_high_chair_actions_and_the_suckle_sounds_in_the_scripts(self):
-        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
-        script = ScpFile(module.get("SCP", "BABY"), command_table(self.exe.data))
+        module = self.library
+        script = self.master
 
         def commands(action):
             found = script.actions[action]
