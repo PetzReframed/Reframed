@@ -444,7 +444,11 @@ TUB_CODE = (
     # plays ...
     (0x1cdd, "8b87b0c4ffff8db7b0c4ffff8bceff90fc03000084c00f94c1888f8d0200008bcfff159c540010"),
     (0x1d04, "8b873c0a000085c07c1f8b1e6a018bceff5338508bceff53548b168d8710c6ffff6a01508bceff5250"),
-    # ... makes a bubble (slot +0x410) at percentChance(3) while the count is 0 or less, 50 while it is 1 to 9 and 20
+    # ... all three branches rejoin at PositionToysInTub (0x1d88). The bubble draw comes before the
+    # occupancy test at 0x1dce, so an empty tub makes bubbles too.
+    (0x1d2d, "8b879009000085c07451"), (0x1d4c, "3bd17f38"), (0x1d6f, "6685c07c14"),
+    (0x1d82, "ff157c540010"),
+    # The tub makes a bubble (slot +0x410) at percentChance(3) while the count is 0 or less, 50 while it is 1 to 9 and 20
     # later, and in the fifth update with a sprite inside, counted in field 0xa54, which MoveAlpoInside clears,
     # splashes (slot +0x418) at percentChance(50) and otherwise plays a sound of moving water (slot +0x41c).
     (0x1d92, "8b873c0a0000b90300000085c07e0a83f80a7d0ab93200000083f80a7c05b9140000008b06518bceff909403000084c0740a"

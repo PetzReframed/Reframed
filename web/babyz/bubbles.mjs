@@ -4,8 +4,8 @@
 // bubble layer (web/babyz/intercom.mjs). The page writes both modules into itself as they are, so neither imports
 // anything. The bubble suit, Sprite_BubbleSuit of Babyz.exe, blows bubbles too, on a body that entry playback gives
 // (wearBubbleSuit, babyz/clothing.md#the-bath-and-the-bubble-suit), and so does the Clothes Closet's tub, whose update
-// entry playback runs (tubBubble, babyz/clothing.md#the-bath-on-the-pages). Addresses below 0x10000000 are Babyz.exe's
-// VAs, and the others the module's.
+// entry playback runs while occupied (tubBubble, babyz/clothing.md#the-bath-on-the-pages). Addresses below
+// 0x10000000 are Babyz.exe's VAs, and the others the module's.
 
 // Sprite_Bubble::AnyLeft allows a new bubble while fewer than 40 exist (VA 0x65ab55). It allows 10 when the shell's
 // field 0x68c is below 150, which is not traced, so the page allows 40.
@@ -63,9 +63,9 @@ export function smoothPolarOffset(bubble, speed, angle) {
   });
 }
 
-// The bubbles of one room. `body` is the body of the machine or the bubble suit that made the room's first bubble: its
-// clock, its draws, the hand's point and the room's bubble layer. The suit's body leaves the hand's point to the layer
-// (handPoint).
+// The bubbles of one room. The tub or the first bubble's maker supplies the clock, draws and bubble layer.
+// Without a machine the layer supplies the hand's point too (handPoint).
+const BUBBLE_STEP = 30;
 function bubbleField(body) {
   const {clock, draw} = body;
   const make = body.bubbles ?? layerBubbles(body.layer);
@@ -115,7 +115,6 @@ function bubbleField(body) {
     make.sound(bubble.size > 1 ? "pop" : "small-pop");
   }
   function tick() {
-    timer = null;
     const looks = ++updates % 42 === 0;
     // A room that the house page hides keeps its bubbles as they are.
     if (!body.hidden()) {
@@ -126,9 +125,11 @@ function bubbleField(body) {
         bubbles.splice(bubbles.indexOf(bubble), 1);
         count--;
       }
+      body.emptyTub?.();
     }
-    if (bubbles.length) timer = clock.setTimeout(tick, 30);
+    timer = bubbles.length || body.emptyTub ? clock.setTimeout(tick, BUBBLE_STEP) : null;
   }
+  if (body.emptyTub) timer = clock.setTimeout(tick, BUBBLE_STEP);
   return {
     // Sprite_Bubble's constructor draws the updates the bubble lasts, 100 to 399, and InitBubble its size class
     // (VA 0x659d48, 0x659f2d). The speed that the machine then gives the bubble, 7 toward the left, is the sprite's
@@ -145,7 +146,7 @@ function bubbleField(body) {
       bubble.view.show(bubble.view.used[0]);
       bubbles.push(bubble);
       count++;
-      if (timer === null) timer = clock.setTimeout(tick, 30);
+      if (timer === null) timer = clock.setTimeout(tick, BUBBLE_STEP);
       return bubble.sprite;
     },
     send: make.event,
@@ -320,6 +321,51 @@ export function tubBubble(body) {
   });
 }
 
+// Sprite_BathTub_X1::RunUpdate checks for a bubble before it tests for a sprite inside (RVA 0x1d88–0x1dd6).
+// While the baby is inside, entry playback makes that draw in order with the baby's own. Otherwise
+// run it 14 times a second on the room's existing bubble timer, including while the hand holds the baby.
+function bindEmptyTub(doc) {
+  const scene = doc.querySelector?.(".scene[data-bathtub-rect]");
+  const layer = scene?.querySelector(".toy-bubbles [data-bubble-layer]");
+  // The Playroom and Clothes Closet both include this module. Only the first starts the room's timer.
+  if (!layer || layer.dataset.tubBound !== undefined) return;
+  layer.dataset.tubBound = "";
+  const clock = doc.defaultView;
+  const draw = range => (Math.floor(clock.Math.random() * 32768) >> 2) % range;
+  const lengths = scene.dataset.bathtubSlosh.split(",").map(Number);
+  let elapsed = 0, occupied = false, count = 0, last = 0;
+  const body = {
+    clock, scene, layer, draw, rect: scene.dataset.bathtubRect.split(",").map(Number),
+    hidden: () => Boolean(scene.closest("[hidden]")),
+    emptyTub() {
+      if (scene.querySelector("#room-entry-pose")?.dataset.container === "bathtub") {
+        occupied = true;
+        elapsed = 0;
+        return;
+      }
+      if (occupied) {
+        // Keep the chances of a slosh still visible at the lift. Draw also shows frame zero
+        // while resting (RVA 0x3034–0x305b), so only later frames identify a playing slosh.
+        occupied = false;
+        const front = scene.querySelector('#bathtub-front [id^="bathtub-slosh-"]:not([display="none"])');
+        const [state, frame] = front.id.split("-").slice(2).map(Number);
+        count = frame;
+        last = lengths[state];
+      }
+      elapsed += BUBBLE_STEP * 14;
+      if (elapsed < 1000) return;
+      elapsed -= 1000;
+      let chance = 3;
+      if (count > 0 && count < last) {
+        count++;
+        chance = count < 10 ? 50 : 20;
+      }
+      if (draw(100) < chance) doc.dispatchEvent(new CustomEvent("babyz-bubble-tub", {detail: {...body}}));
+    },
+  };
+  fields.set(scene, bubbleField(body));
+}
+
 // The bubbles of a room, for the checks.
 export function roomBubbles(scene) {
   return fields.get(scene)?.bubbles ?? [];
@@ -347,6 +393,7 @@ export function bindBubbleMachines(doc) {
     body.blowing = true;
     tubBubble(body);
   });
+  bindEmptyTub(doc);
   doc.dispatchEvent(new Event("babyz-bubble-machine-ready"));
 }
 

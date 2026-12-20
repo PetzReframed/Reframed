@@ -597,6 +597,94 @@ test("each bubble that the tub asks for is made once, whichever module is bound 
   drain();
 });
 
+// The clothes room on the house page, whose Playroom has a second copy of the bubble module.
+function emptyTub() {
+  still();
+  const {root} = layer(), doc = new EventTarget(), timers = [];
+  const state = {hidden: false, draws: 0, roll: 3, front: "bathtub-slosh-0-0"}, pose = {dataset: {}};
+  doc.defaultView = {
+    Math: {random() { state.draws++; return state.roll * 4 / 32768; }},
+    setTimeout(fn, ms) { assert.equal(ms, 30); return timers.push(fn); },
+  };
+  root.dataset = {};
+  root.ownerDocument = doc;
+  root.ownerSVGElement = {viewBox: {baseVal: {x: 0, y: 0, width: 1024, height: 768}}};
+  const scene = {
+    dataset: {bathtubRect: "381,545,619,655", bathtubSlosh: "22,24,21"},
+    closest: selector => selector === "[hidden]" && state.hidden,
+    querySelector(selector) {
+      if (selector === ".toy-bubbles [data-bubble-layer]") return root;
+      if (selector === "#room-entry-pose") return pose;
+      assert.equal(selector, '#bathtub-front [id^="bathtub-slosh-"]:not([display="none"])');
+      return {id: state.front};
+    },
+  };
+  doc.querySelector = selector => selector === ".scene[data-bathtub-rect]" ? scene : null;
+  bindBubbleMachines(doc);
+  bindBubbleMachines(doc);
+  function run(steps) {
+    while (steps--) {
+      assert.equal(timers.length, 1);
+      timers.shift()();
+    }
+  }
+  function drain() {
+    pose.dataset.container = "bathtub";
+    state.roll = 99;
+    run(175);
+    assert.equal(roomBubbles(scene).length, 0);
+  }
+  return {state, pose, run, drain, bubbles: roomBubbles(scene)};
+}
+
+test("the visible empty tub gets 14 chances a second and a draw below 3 makes one bubble", () => {
+  const {state, pose, run, drain, bubbles} = emptyTub();
+  // Three seconds on the 30 ms bubble clock. Both copies of the module see the same room.
+  run(100);
+  assert.deepEqual([state.draws, bubbles.length], [42, 0]);
+  state.hidden = true;
+  run(30);
+  state.hidden = false;
+  pose.dataset.container = "bathtub";
+  run(30);
+  assert.equal(state.draws, 42);
+  // A baby in the hand leaves the tub empty. The first check falls between the second and third ticks.
+  delete pose.dataset.container;
+  pose.dataset.held = "true";
+  state.roll = 2;
+  run(2);
+  assert.equal(state.draws, 42);
+  run(1);
+  assert.deepEqual([state.draws, bubbles.length, bubbles[0].at, bubbles[0].life], [57, 1, [393, 588], 102]);
+  state.hidden = true;
+  run(30);
+  assert.deepEqual([state.draws, bubbles[0].life], [57, 102]);
+  state.hidden = false;
+  drain();
+});
+
+test("a slosh visible at a lift finishes its bubble chances even if the front stops advancing", () => {
+  const {state, pose, run, drain, bubbles} = emptyTub();
+  pose.dataset.container = "bathtub";
+  state.front = "bathtub-slosh-1-8";
+  run(1);
+  delete pose.dataset.container;
+  // Count 9 still takes 49. Counts 10 to 23 reject 20, count 24 takes 19, then the quiet tub rejects 3.
+  state.roll = 49;
+  run(3);
+  assert.equal(bubbles.length, 1);
+  state.roll = 20;
+  run(33);
+  assert.equal(bubbles.length, 1);
+  state.roll = 19;
+  run(3);
+  assert.equal(bubbles.length, 2);
+  state.roll = 3;
+  run(2);
+  assert.equal(bubbles.length, 2);
+  drain();
+});
+
 // The movable toy module's machine: a toy 66 pixels square with one frame for the hand's groups and two of UsedA, in a
 // room 256 by 240 whose floor starts at row 90.
 function boundMachine(random = () => 0) {
