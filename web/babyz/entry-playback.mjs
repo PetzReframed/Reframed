@@ -2522,7 +2522,12 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     voice.said = {actions: [babySound(random, development[1])]};
     doc.addEventListener("babyz-voice-word", event => {
       voice.handled = true;
-      shown()?.hear(event.detail.concept, event.detail.word);
+      const {concept, word, teach} = event.detail;
+      const result = shown()?.hear(concept, word, teach);
+      const lesson = doc.getElementById("babyz-lesson");
+      if (lesson) lesson.textContent = !teach ? "" : result === "teach" ? "Listen, then choose Yes or No." :
+        result === "repeat" ? "Place a matching toy nearby. The baby can still repeat the word." :
+        "Try again when the baby is playing on the floor.";
     });
     doc.addEventListener("babyz-voice-sound", event => { voice.loud = Boolean(event.detail?.loud); });
   }
@@ -4105,7 +4110,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     voice.remaining = remaining;
     seat.refusalAt = baby.ticks;
   }
-  function hearWord(concept, word) {
+  function hearWord(concept, word, teach) {
     // ReactToVoiceInterpretation (0x599c76) for the concept of a heard word (voice.mjs), for a baby on the floor. A goal
     // may start while the active goal's byte 0x15e allows it, which InternalInitialize sets and the entry's goal 8, the
     // high chair's, the crib's and sleep's clear (0x5aa24c, 0x545a4b, 0x546203, 0x547026, 0x54d70e), the draw
@@ -4139,12 +4144,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (concept > 30 && mayStart && goal.id !== 26 && goal.id !== 38 && ![25, 41].includes(plan.id)
             && !(plan.id === 14 && plan.step >= 4) && !(plan.id === 37 && plan.step >= 8)) {
           const priority = Math.max(98, goal.priority);
-          const teaching = voice.tones && walksLive && !voice.cry && doc.getElementById("babyz-say")?.dataset.mic === "on";
+          // Teach with toy requests a single lesson without changing microphone permissions or state.
+          const teaching = voice.tones && walksLive && !voice.cry &&
+            (teach || doc.getElementById("babyz-say")?.dataset.mic === "on");
           const offered = seat.offered;
           const target = teaching && (offered && wantConcept(offered) === concept ? offered : findWant(concept));
           if (target && !(goal.id === 23 && goal.sprite === target)) {
             goals.addGoal({id: 36, priority, sprite: target, lesson: phrase});
-          } else goals.addGoal({id: 29, priority});
+            return "teach";
+          }
+          goals.addGoal({id: 29, priority});
+          return "repeat";
         }
       }
     }

@@ -744,7 +744,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       voiced = events.length;
       return sent;
     },
-    hear: (concept, word) => docHandlers["babyz-voice-word"]({detail: {concept, word}}),
+    hear: (concept, word, teach) => docHandlers["babyz-voice-word"]({detail: {concept, word, teach}}),
     // The start or the end of a loud sound without a word, as voice.mjs sends it.
     noise: (loud = true) => docHandlers["babyz-voice-sound"]({detail: {loud}}),
     moveTo: (x, y) => room.setAttribute("transform", `translate(${x} ${y})`),
@@ -3325,9 +3325,12 @@ test("an older baby says two syllables on consecutive free voice layers", () => 
   assert.deepEqual(baby.voices(), ["27b", "126b"]);
 });
 
-test("only a live microphone and matching room toy turn the word into a teaching conversation", () => {
-  for (const [mic, kind, expected] of [["on", "pink-rag-doll", "teach"], ["on", "teddy-bear", "reactToSound"],
-                                      ["off", "pink-rag-doll", "reactToSound"]]) {
+test("a microphone or Teach with toy starts a lesson only for a matching room toy", () => {
+  for (const [mic, kind, expected, teach] of [
+    ["on", "pink-rag-doll", "teach"], ["on", "teddy-bear", "reactToSound"],
+    ["off", "pink-rag-doll", "reactToSound"], ["off", "pink-rag-doll", "teach", true],
+    ["off", "teddy-bear", "reactToSound", true],
+  ]) {
     const toys = [];
     const baby = idleBaby({voice: true, entry: "24,24", sit: 3, words: Array(2000).fill(180),
                            stored: {development: "1,7,0,1"}, dictionary: lesson, toys,
@@ -3339,8 +3342,10 @@ test("only a live microphone and matching room toy turn the word into a teaching
     const toy = movableToy(500, 666);
     toy.dataset.toyKind = kind;
     toys.push(toy);
-    baby.hear(93, 0);
+    const status = baby.nodes["babyz-lesson"] = {};
+    baby.hear(93, 0, teach);
     baby.updates(12);
+    if (teach) assert.match(status.textContent, expected === "teach" ? /Yes/ : /matching toy/);
     assert.ok(baby.resumes().includes(expected), baby.resumes().join(", "));
   }
 });

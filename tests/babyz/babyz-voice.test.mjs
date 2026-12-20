@@ -44,9 +44,9 @@ function page({words = WORDS} = {}) {
   const ids = {"babyz-voice-words": node({textContent: JSON.stringify(words)}), "babyz-mic-button": button,
     "babyz-voice": line, "babyz-voice-options": options, "babyz-voice-heard": heard};
   const say = node({dataset: {}}), yes = node(), no = node(), shh = node();
-  const select = node({options: [], append(option) { this.options.push(option); }}), go = node();
+  const select = node({options: [], append(option) { this.options.push(option); }}), go = node(), teach = node();
   Object.assign(ids, {"babyz-say": say, "babyz-say-yes": yes, "babyz-say-no": no, "babyz-say-shh": shh,
-                      "babyz-say-word": select, "babyz-say-go": go});
+                      "babyz-say-word": select, "babyz-say-go": go, "babyz-teach": teach});
   const events = [];
   const visible = "section.house-room:not([hidden]) .scene";
   const doc = node({body: node(), getElementById: id => ids[id] ?? null,
@@ -57,7 +57,7 @@ function page({words = WORDS} = {}) {
   }
   const shown = () => ({lit: !lit.hidden, pressed: !held.hidden,
                         step: meter.findIndex(image => !image.hidden) + 1});
-  return {doc, button, line, options, heard, scene, events, shown, say, yes, no, shh, select, go};
+  return {doc, button, line, options, heard, scene, events, shown, say, yes, no, shh, select, go, teach};
 }
 
 // A stand-in for the shared capture: it records the options and calls, and its state follows them.
@@ -137,7 +137,7 @@ test("the house can send praise, no and shh using its dictionary without loading
     await bindBabyzVoice(p.doc, {view, load: async () => { throw Error("404"); }});
     assert.equal(p.button.hidden, true);
     assert.equal(p.say.hidden, false);
-    assert.ok(p.select.hidden && p.go.hidden);
+    assert.ok(p.select.hidden && p.go.hidden && p.teach.hidden);
     for (const button of [p.yes, p.no, p.shh]) {
       assert.equal(button.hidden, false);
       button.dispatchEvent(new Event("click"));
@@ -160,7 +160,7 @@ test("Say repeats a word from a talk entry by its original place in the full lis
   const p = page({words});
   let loads = 0;
   await bindBabyzVoice(p.doc, {view: {location: {protocol: "file:"}}, load: () => { loads++; }});
-  for (const control of [p.say, p.select, p.go]) assert.equal(control.hidden, false);
+  for (const control of [p.say, p.select, p.go, p.teach]) assert.equal(control.hidden, false);
   for (const control of [p.button, p.yes, p.no, p.shh]) assert.equal(control.hidden, true);
   assert.deepEqual(p.select.options.map(o => [o.value, o.textContent]), [["2", "mama"], ["3", "mommy"], ["4", "ball"]]);
   p.select.value = p.select.options[1].value;
@@ -169,6 +169,12 @@ test("Say repeats a word from a talk entry by its original place in the full lis
   for (let i = 0; i < 2; i++) p.go.dispatchEvent(new Event("click"));
   const event = ["babyz-voice-word", {word: 3, text: "mommy", concept: 31, name: "userName"}];
   assert.deepEqual(p.events, [event, event]);
+  p.select.value = p.select.options[2].value;
+  p.teach.dispatchEvent(new Event("click"));
+  assert.deepEqual(p.events.at(-1), ["babyz-voice-word",
+    {word: 4, text: "ball", concept: 88, name: "ball", teach: true}]);
+  p.go.dispatchEvent(new Event("click"));
+  assert.equal(p.events.at(-1)[1].teach, undefined);
   assert.equal(p.say.dataset.mic, undefined);
   assert.equal(loads, 0);
 });

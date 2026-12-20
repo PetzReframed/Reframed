@@ -687,7 +687,32 @@ def check_touch(browser, house):
             if len(frames) > 1:
                 break
     assert len(frames) > 1 and not errors, (frames, frame, errors)
+    check_teaching(page)
+    assert not errors, errors
     page.close()
+
+
+def check_teaching(page):
+    """Use the Playroom's own vocabulary and a room toy without connecting a microphone."""
+    say = page.locator("#babyz-say")
+    word = page.locator("#babyz-say-word")
+    expect(page.locator("#babyz-teach")).to_be_visible()
+    assert say.get_attribute("data-mic") != "on"
+    page.evaluate("""() => {
+      window.lessons = [];
+      document.addEventListener("babyz-resume-after-held", e => lessons.push(e.detail.goal));
+    }""")
+    # A baby already playing with one toy can learn the name of the other.
+    for i in range(16):
+        word.select_option(label="rattle" if i % 2 == 0 else "ball")
+        page.locator("#babyz-teach").press("Enter")
+        page.clock.run_for(300)
+        if page.evaluate("lessons.includes('teach')"):
+            break
+    else:
+        raise AssertionError((page.evaluate("lessons"), page.locator("#babyz-lesson").text_content()))
+    expect(page.locator("#babyz-lesson")).to_contain_text("Yes or No")
+    assert say.get_attribute("data-mic") != "on"
 
 
 def check(url):
