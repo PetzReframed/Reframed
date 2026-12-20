@@ -223,11 +223,29 @@ function attachedRecord(records, [parent, ...offset]) {
 
 // The house carries a single animation. The adoption forms share its frame angles and size changes,
 // with their own materials, attached balls and projected positions (tools/babyz/baby_model.py).
-export function houseAppearance(source, name) {
+export function houseAppearance(source, name, saved) {
   if (!source.appearances) return source;
   const {appearances, ...stock} = source;
   if (!Object.hasOwn(appearances.forms, name)) return stock;
-  const {form, lids, garmentSizes} = appearances.forms[name];
+  const choice = appearances.forms[name];
+  const {headBall, sizeDifferences} = choice;
+  let {form, lids, garmentSizes} = choice;
+  if (saved?.balls?.length === form.baseBallCount && sizeDifferences) {
+    garmentSizes = {...garmentSizes};
+    const balls = form.balls.map((ball, index) => {
+      // Texture numbers refer to this save's own list. Keep the converted texture
+      // on those rows and leave the form's attachments and tears alone.
+      const row = saved.balls[index];
+      if (!row || row[7] >= 0) return ball;
+      const [fill, outlineColor, , fuzz, outline, difference] = row;
+      const change = difference - sizeDifferences[index];
+      if (Object.hasOwn(garmentSizes, index)) garmentSizes[index] += change;
+      return {...ball, fill, outlineColor, fuzz, outline, texture: null, diameter: ball.diameter + change};
+    });
+    form = {...form, balls};
+    if (headBall >= 0) lids = {...lids, skin: stock.palette[balls[headBall].fill]};
+  }
+  if (saved?.lid !== undefined) lids = {...lids, upper: stock.palette[saved.lid]};
   const frames = {};
   for (const [number, entry] of Object.entries(stock.frames)) {
     const frame = frames[number] = {frame: entry.frame};
@@ -512,7 +530,7 @@ export function bindLiveModels(doc, clock = globalThis) {
   }
   const data = doc.getElementById("baby-live"), lidColors = doc.getElementById("baby-eyes")?.dataset;
   if (!data && !lidColors) return;
-  const form = data && houseAppearance(JSON.parse(data.textContent), data.dataset?.appearance);
+  const form = data && houseAppearance(JSON.parse(data.textContent), data.dataset?.appearance, data.savedMaterials);
   if (form) {
     if (form.lids && lidColors) Object.assign(lidColors, form.lids);
     // CU's unused ball 122 becomes the drum and book landing pivot on the adoption forms.

@@ -91,9 +91,12 @@ def framed(data, portraits=1, *, code=None):
     return bytes(header) + data + b"pfmagic2\0" + text(dib) * portraits
 
 
-def house_save(now):
-    """Two portraits and distinct caches exercise the stock house without a player file."""
-    data = bytearray(body(dependent=body()))
+def house_save(now, *, cache=None):
+    """A dependent, two portraits and either distinct caches or a pair with generated materials."""
+    appearance = APPEARANCE
+    if cache is not None:
+        appearance = (cache + b"\0\xaa\xcc\xbb\x03") * 2 + APPEARANCE[len(CACHES):]
+    data = bytearray(body(dependent=body(), appearance=appearance))
     struct.pack_into("<ii", data, 0x43f - 0x435, 6, 2)
     struct.pack_into("<i", data, 0x470 - 0x435, now - 3600)
     struct.pack_into("<i", data, 0x480 - 0x435, now)

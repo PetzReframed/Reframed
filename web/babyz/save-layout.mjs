@@ -6,6 +6,33 @@ const encoder = new TextEncoder();
 const marker = encoder.encode("pfmagic1\0"), comments = encoder.encode("pfmagic3\0");
 const textures = encoder.encode("[Texture List]"), cacheEnd = Uint8Array.of(0, 0xaa, 0xcc, 0xbb, 3);
 
+// Read only the two numeric sections used by the stock animation. File paths,
+// variation directives and extra geometry never become part of the house model.
+function savedMaterials(cache) {
+  const balls = [], lids = [];
+  let rows;
+  for (const raw of new TextDecoder("windows-1252").decode(cache).split(/[\r\n]+/)) {
+    const line = raw.split(/;|\/\//, 1)[0].trim();
+    if (line.startsWith("[")) {
+      const section = line.toLowerCase();
+      rows = section === "[ballz info]" ? balls : section === "[256 eyelid color]" ? lids : null;
+    } else if (line && rows && rows.length <= (rows === balls ? 120 : 1)) {
+      const values = line.split(/[,\s]+/, 9);
+      rows.push(values.every(text => /^[+-]?\d{1,6}$/.test(text)) ? values.map(Number) : []);
+    }
+  }
+  const result = {};
+  // Keep the stock section if even one ball has invalid or excessive drawing parameters.
+  if (balls.length && balls.every(row => row.length === 8 && row[0] >= 0 && row[0] <= 255 &&
+      row[1] >= -1 && row[1] <= 255 && row[3] >= -1 && row[3] <= 8 && row[4] >= -2 && row[4] <= 3 &&
+      Math.abs(row[5]) <= 32 && row[7] >= -1)) result.balls = balls;
+  if (lids.length === 1 && [1, 2].includes(lids[0].length) && lids[0][0] >= 0 && lids[0][0] <= 255) {
+    const index = lids[0][0];
+    result.lid = ({0: 244, 255: 245, 8: 248, 9: 7})[index] ?? index;
+  }
+  if (result.balls || result.lid !== undefined) return result;
+}
+
 export function savedBabyLayout(bytes) {
   const {bodyEnd} = readBabySaveParts(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -60,7 +87,7 @@ export function savedBabyLayout(bytes) {
       take(2);
       array(1);
     }
-    return paired ? slots : null;
+    return paired ? {slots, cache: body.subarray(first, second - cacheEnd.length)} : null;
   }
   function genome() {
     for (let i = 0; i < 2; i++) {
@@ -165,7 +192,11 @@ export function savedBabyLayout(bytes) {
     if (at !== bodyEnd) return null;
 
     const layout = {spotLists, wordsAt};
-    if (records !== null) layout.wardrobeAt = [records, names];
+    if (records) {
+      layout.wardrobeAt = [records.slots, names];
+      const materials = savedMaterials(records.cache);
+      if (materials) layout.materials = materials;
+    }
     // The first goal's DataValue controls feeding. Fixed values never decay.
     const value = view.getInt32(goals, true), fixed = body[goals + 8];
     const drift = view.getInt32(goals + 15, true), rate = view.getInt32(goals + 19, true);

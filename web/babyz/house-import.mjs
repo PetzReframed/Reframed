@@ -29,8 +29,8 @@ export async function importHouseBaby(file, storage, selected, confirm) {
   const copy = name === choice ? save : renameBabySave(save, choice);
   const layout = savedBabyLayout(save);
   const message = "Keep a copy of " + name + (choice === name ? "" : " as " + choice) + " in this browser? " +
-    "The house will use " + (form ? "a stock version of " : "the selected appearance ") +
-    (appearance || "Default (CU)") + ". Colors, clothes and movement may differ. " +
+    "The house will use " + (form ? "the " : "the selected appearance ") +
+    (appearance || "Default (CU)") + " model. Colors, clothes and movement may differ. " +
     (layout ? "" : "Only basic care can be read from this file. ") +
     "Download .baby keeps the original appearance and portraits. Back Up includes the saved copy.";
   return confirm(message) ? {save: copy, appearance} : null;

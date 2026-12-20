@@ -32,6 +32,14 @@ class SaveLayoutTests(unittest.TestCase):
         self.assertIn(NOTE, save[layout["textAndComments"]])
         self.assertEqual(save[layout["tail"]], TAIL)
 
+    def test_the_house_import_can_carry_its_own_paired_appearance(self):
+        cache = b"[Texture List]\n[256 Eyelid Color]\n41\n"
+        source = house_save(1_000_000_000, cache=cache)
+        layout = save_layout.save_layout(source)
+        self.assertEqual(matching_saved_appearance(source[layout["appearanceAndClothing"]]), cache)
+        self.assertIn("dependent.pod", layout)
+        self.assertEqual(len(saved_body_and_portraits(source)[1]), 2)
+
     def test_the_house_import_has_a_full_dependent_and_two_portraits(self):
         now = 1_000_000_000
         source = house_save(now)

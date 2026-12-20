@@ -48,5 +48,7 @@ class HouseAppearanceTests(unittest.TestCase):
             self.assertNotIn("frames", choice["form"])
             self.assertNotIn("palette", choice["form"])
             self.assertEqual(choice["form"]["balls"][1]["diameter"], 36)
+            self.assertEqual(choice["sizeDifferences"][1], 4)
+            self.assertEqual(choice["headBall"], 1)
             self.assertEqual(choice["lids"], {"upper": COLORS[41], "skin": COLORS[80 + index], "left": 3})
         self.assertEqual(choices["forms"][APPEARANCES[0]]["form"]["balls"], adopted["balls"])

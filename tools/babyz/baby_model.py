@@ -362,6 +362,8 @@ def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock:
         materials = [numbers(row) for row in sections["ballz info"]]
         _, lids = appearance_eyes(sections, materials, colors)
         forms[name] = {"form": form, "lids": lids,
+                       "headBall": _key_ball_references({}, sections, len(materials), (0,), "head")[0],
+                       "sizeDifferences": [int(row[5]) for row in materials],
                        "garmentSizes": {parent: sizes[parent] + int(materials[parent][5]) for parent in parents}}
         count = form["baseBallCount"]
         rules = move_specs(sections, count), project_ball_specs(sections, len(form["balls"]))

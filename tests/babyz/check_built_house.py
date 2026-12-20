@@ -244,7 +244,19 @@ def check_progress(page):
 
 def check_import(page):
     # Each run constructs a complete save. The file and assertions take the name from its header.
-    source = house_save(page.evaluate("Math.floor(Date.now() / 1000)"))
+    live = page.locator("#baby-live")
+    # Take the untextured rows from the actual stock model. Give the saved face and lids distinct colors.
+    rows, skin, upper = live.evaluate("""data => {
+      const {palette, appearances} = JSON.parse(data.textContent);
+      const {form, sizeDifferences, headBall, lids} = appearances.forms.BRB;
+      const rows = form.balls.slice(0, form.baseBallCount).map((b, i) =>
+        [i === headBall ? 43 : b.fill, b.outlineColor, -1, b.fuzz, b.outline, sizeDifferences[i],
+         8, b.texture == null ? -1 : 1].join(", "));
+      if (palette[43] === lids.skin || palette[41] === lids.upper) throw Error("Choose distinct saved colors.");
+      return [rows, palette[43], palette[41]];
+    }""")
+    cache = ("[Texture List]\n[Ballz Info]\n" + "\n".join(rows) + "\n[256 Eyelid Color]\n41\n").encode("ascii")
+    source = house_save(page.evaluate("Math.floor(Date.now() / 1000)"), cache=cache)
     name = source[2:0x102].split(b"\0", 1)[0].decode("cp1252")
     roster = page.locator("#babyz-stock-list")
     before = roster.input_value()
@@ -267,7 +279,10 @@ def check_import(page):
     imported = roster.input_value()
     assert imported != before
     expect(page.locator("#babyz-stock-name")).to_have_value(name)
-    expect(page.locator("#baby-live")).to_have_attribute("data-appearance", "BRB")
+    expect(live).to_have_attribute("data-appearance", "BRB")
+    eyes = page.locator("#baby-eyes")
+    expect(eyes).to_have_attribute("data-skin", skin)
+    expect(eyes).to_have_attribute("data-upper", upper)
     expect(page.locator("#babyz-storage")).to_have_attribute("data-age", "12")
     expect(page.locator("#house-room")).to_have_text("Kitchen")
     stamp = feed(page)
@@ -278,6 +293,8 @@ def check_import(page):
     expect(download).to_be_hidden()
     restore(page, saved)
     expect(roster).to_have_value(imported)
+    expect(eyes).to_have_attribute("data-skin", skin)
+    expect(eyes).to_have_attribute("data-upper", upper)
     expect(page.locator("#baby-care")).to_have_attribute("data-last-meal-time", stamp)
     with page.expect_download() as pending:
         download.click()
@@ -287,6 +304,7 @@ def check_import(page):
     assert result[:0x31c] == source[:0x31c] and result[0x320:0x435] == source[0x320:0x435]
     portraits = source.rindex(b"pfmagic2\0")
     assert result[portraits:] == source[portraits:]
+    assert result.count(cache) == 2
     check, body = struct.unpack_from("<HH", result, 0x31c)
     assert sum(result[:0x31c] + result[0x31e:0x435]) & 0xffff == check
     assert sum(result[0x435:portraits]) & 0xffff == body

@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {drawBabyFrame, houseAppearance, liveFrameAttributes} from "../../web/babyz/live-models.mjs";
 
+import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
+import {fullBaby} from "./kept-baby-fixture.mjs";
+
 const ball = (diameter, fill) => ({diameter, fill, shown: true, outline: -1, outlineColor: -1, fuzz: 0, texture: null});
 
 function house() {
@@ -37,6 +40,52 @@ test("a selected baby gets its own projected, layered frame and keeps the animat
   }
   assert.deepEqual(selected.frames[1].frame[1], [6, 0, 10, 0, 0, 0]);
   assert.deepEqual(source, house());
+});
+
+test("a generated save supplies body colors, iris outlines and size differences before frame and clothing changes", () => {
+  const source = house(), choice = source.appearances.forms.AB;
+  choice.sizeDifferences = [2, -2];
+  choice.headBall = 0;
+  const before = structuredClone(source);
+  const cacheText = "[Ballz Info]\r\n61, 38, -1, -1, 1, 1, 8, -1 ; head\r\n" +
+    "20 117 -1 0 0 2 8 -1\r\n[256 Eyelid Color]\r\n8, 0 // alias\r\n";
+  const bytes = fullBaby({cacheText, dependent: true, ancestry: true});
+  const {materials} = savedBabyLayout(bytes);
+  assert.ok(materials);
+  const selected = houseAppearance(source, "AB", materials);
+  assert.deepEqual(selected.lids, {skin: source.palette[61], upper: source.palette[248], left: 3});
+  assert.equal(selected.clothing.garments.hat.size, 12);
+  assert.deepEqual(selected.frames[1].diameters, [15, 11]);
+  const reference = house();
+  const other = reference.appearances.forms.AB;
+  other.form.balls = [{...ball(13, 61), outlineColor: 38, outline: 1, fuzz: -1},
+                      {...ball(12, 20), outlineColor: 117, outline: 0}];
+  const expected = houseAppearance(reference, "AB");
+  for (const yaw of [0, 64]) {
+    assert.deepEqual(drawBabyFrame(selected, 1, null, yaw, null, "2:3").data,
+                     drawBabyFrame(expected, 1, null, yaw, null, "2:3").data);
+  }
+  assert.deepEqual(source, before);
+  assert.equal(savedBabyLayout(fullBaby({cacheText, matchingCaches: false})).materials, undefined);
+});
+
+test("an unsupported saved section leaves that part of the selected house form intact", () => {
+  const source = house();
+  const choice = source.appearances.forms.AB;
+  choice.sizeDifferences = [0, 0];
+  choice.headBall = 0;
+  const apply = cacheText => houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText})).materials);
+  const original = houseAppearance(source, "AB");
+  for (const bad of ["", "260", "-1", "5.5", "1e4", "0x11", "<script>"]) {
+    const read = apply("[256 Eyelid Color]\n9\n[Ballz Info]\n60 25 0 0 1 0 8 -1\n" + bad + " 9 0 0 0 0 8 -1");
+    assert.deepEqual(read.balls, original.balls);
+    assert.equal(read.lids.upper, source.palette[7]);
+    assert.equal(read.lids.skin, original.lids.skin);
+  }
+  const read = apply("[Ballz Info]\n50 12 0 0 1 0 8 -1\n40 9 0 0 0 0 8 3\n[256 Eyelid Color]\n260");
+  assert.equal(read.balls[0].fill, 50);
+  assert.deepEqual(read.balls[1], original.balls[1]); // Local texture index 3 has no mapping here.
+  assert.equal(read.lids.upper, original.lids.upper);
 });
 
 test("loading a renderer for the toys waits for storage before reading the baby", async t => {

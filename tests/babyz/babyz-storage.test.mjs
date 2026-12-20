@@ -344,7 +344,8 @@ function stockHouse(id) {
 test("a saved baby joins the roster with native care, keeps its portraits and can travel through a ZIP", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [], questions = [];
-  const bytes = fullBaby({role: "other", code: "9-jdbc-daem-dgd", lastMeal: 456, dependent: true, ancestry: true});
+  const bytes = fullBaby({role: "other", code: "9-jdbc-daem-dgd", lastMeal: 456, dependent: true, ancestry: true,
+    cacheText: "[256 Eyelid Color]\n51\n"});
   const initial = readBabySaveParts(bytes);
   const file = new File([bytes], initial.name + ".baby");
   let loads = 0;
@@ -356,7 +357,7 @@ test("a saved baby joins the roster with native care, keeps its portraits and ca
   await page.importBaby(file);
   assert.equal(loads, 1, page.status());
   assert.ok(questions[0].includes(initial.name));
-  assert.match(questions[0], /stock version of BRB/);
+  assert.match(questions[0], /BRB/);
   const id = storage.getItem(HOUSE_BABY_KEY);
   assert.ok(id && id !== first);
   assert.deepEqual(readKeptBaby(storage, id).save, bytes);
@@ -370,6 +371,8 @@ test("a saved baby joins the roster with native care, keeps its portraits and ca
   assert.equal(loaded.nodes["babyz-storage"].dataset.favoriteFood, "111");
   assert.equal(loaded.appearance.value, "BRB");
   assert.equal(loaded.nodes["baby-live"].dataset.appearance, "BRB");
+  assert.equal(loaded.nodes["baby-live"].savedMaterials.lid, 51);
+  assert.equal(loaded.nodes["babyz-storage"].dataset.materials, undefined);
   assert.equal(loaded.nodes["baby-care"].dataset.lastMealTime, "456");
   assert.equal(loaded.take.hidden || loaded.take.disabled, false);
   loaded.feed({fullness: 83, lastMealTime: 1234});
@@ -386,6 +389,7 @@ test("a saved baby joins the roster with native care, keeps its portraits and ca
   const restoredPage = open(restored);
   assert.equal(restoredPage.list.value, id);
   assert.equal(restoredPage.appearance.value, "AGX");
+  assert.equal(restoredPage.nodes["baby-live"].savedMaterials, undefined);
   assert.equal(restoredPage.nodes["babyz-storage"].dataset.room, "Nursery");
   assert.equal(restoredPage.nodes["babyz-storage"].dataset.favoriteFood, "110");
   restoredPage.take.click();

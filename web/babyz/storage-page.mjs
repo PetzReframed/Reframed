@@ -32,7 +32,7 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
   validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
-import {readBabySaveParts, renameBabySave} from "./save-copy.mjs";
+import {readBabySaveParts, renameBabySave, savedBabyAppearance} from "./save-copy.mjs";
 import {savedBabyLayout} from "./save-layout.mjs";
 import {importHouseBaby} from "./house-import.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
@@ -209,7 +209,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const naming = doc.getElementById("babyz-stock-form");
   const nameInput = doc.getElementById("babyz-stock-name");
   const appearanceInput = doc.getElementById("babyz-stock-appearance");
-  let appearance = "";
+  let appearance = "", savedMaterials;
   let storage = null;
   try {
     storage = getStorage();
@@ -233,7 +233,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       appearance = active.appearance;
       const layout = savedBabyLayout(active.save);
       if (layout) {
-        for (const [key, value] of Object.entries(layout)) section.dataset[key] = String(value);
+        const {materials, ...fields} = layout;
+        if (materials && appearance === savedBabyAppearance(active.save)) savedMaterials = materials;
+        for (const [key, value] of Object.entries(fields)) section.dataset[key] = String(value);
       }
     }
     room = section.dataset.room = active.room;
@@ -352,7 +354,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   const babyLabel = () => adoptionName ?? readBabySaveParts(baby.save).name;
   const keptLine = () => babyLabel() + " is kept in this browser, in the " + room + "." +
-    (imported ? " Stock preview. Download .baby keeps the original appearance." : "");
+    (imported ? " Download .baby keeps the original appearance." : "");
   if (block || adoptionId || imported) {
     if (adoptionId) {
       recordKey = ADOPTION_PREFIX + adoptionId;
@@ -580,6 +582,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   let clothes;
   if (live && kept && baby) {
     if (appearance) live.dataset.appearance = appearance;
+    if (savedMaterials) live.savedMaterials = savedMaterials;
     try {
       clothes = JSON.parse(previous.get(babyzClothesKey(baby.id)));
       if (clothes) live.dataset.clothes = JSON.stringify(clothes);

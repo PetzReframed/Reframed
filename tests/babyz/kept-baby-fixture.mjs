@@ -82,7 +82,7 @@ function framedBaby(body, {role = "kept", code, loadType = 2, portraits = 1}) {
 
 // A complete PetzInfo stream with nonempty lists and an embedded portrait marker.
 // Frame even a deliberately malformed body with correct checksums.
-export function fullBaby({dependent = false, ancestry = false, matchingCaches = true, trait = [32, 0, -4, 2],
+export function fullBaby({dependent = false, ancestry = false, matchingCaches = true, cacheText = "", trait = [32, 0, -4, 2],
   development = {stages: [0, 1, 6, 4], minutes: 6, days: 2}, diaperFlag = 0, diaperCountdown = 8400,
   diaperTime = 998_000_000, wordMemory = [1, 4, 3, 2, 7, 2], portraits = dependent ? 2 : 1,
   editBody = body => body, ...options} = {}) {
@@ -97,7 +97,7 @@ export function fullBaby({dependent = false, ancestry = false, matchingCaches = 
   const text = value => joined(ints(value.length), encoder.encode(value));
   const marker = encoder.encode("pfmagic1\0");
   const colors = joined(ints(202), blank(6), rows(645, 1), rows(15, 4), rows(645, 4), ints(0));
-  const appearance = line => joined(encoder.encode("[Texture List]" + line), Uint8Array.of(0, 170, 204, 187, 3));
+  const appearance = line => joined(encoder.encode("[Texture List]" + line + cacheText), Uint8Array.of(0, 170, 204, 187, 3));
   const clothing = joined(appearance("\n"), appearance(matchingCaches ? "\n" : "\r\n"), ints(6), blank(4116),
     counted(joined(Uint8Array.of(2, 0), text("item"))));
   const spots = Array.from({length: 17}, (_, i) => 2 + i);
