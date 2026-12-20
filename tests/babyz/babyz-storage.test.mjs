@@ -389,6 +389,63 @@ test("house babies keep separate rooms, appearances and care through a switch an
   }
 });
 
+test("Adopt Another draws at most one food dislike and skips the bottle", async () => {
+  const first = await sha256(authoredBaby()), name = readBabySaveParts(authoredBaby({role: "other"})).name;
+  for (const [words, food] of [[[300], undefined], [[296, 0], undefined], [[296, 4], 109], [[296, 32], 116]]) {
+    const storage = memoryStorage();
+    const open = () => bound(stockHouse(first), storage, {random: draws(words), reload() {}});
+    const page = open();
+    assert.equal(page.nodes["babyz-storage"].dataset.dislikedFoods, undefined);
+    page.add(name);
+    const id = storage.getItem(HOUSE_BABY_KEY);
+    assert.ok(id);
+    assert.deepEqual(words, []);
+    const record = JSON.parse(storage.getItem("babyz:adoption:" + id));
+    assert.equal(record.dislikedFood, food);
+    const next = open();
+    assert.equal(next.nodes["babyz-storage"].dataset.dislikedFoods, food === undefined ? undefined : String(food));
+    next.switch(first);
+    assert.equal(open().nodes["babyz-storage"].dataset.dislikedFoods, undefined);
+  }
+});
+
+test("a house baby's dislike survives a meal, rename, switch and ZIP without changing a code adoption", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const storage = memoryStorage(), first = await sha256(authoredBaby()), code = await sha256(authoredBaby({loadType: 3}));
+  const prepared = adoptionPage(code);
+  prepared.nodes["babyz-storage"].dataset.dislikedFoods = "112";
+  bound(prepared, storage).feed({fullness: 54});
+  const codeKey = "babyz:adoption:" + code, original = storage.getItem(codeKey);
+  assert.equal(JSON.parse(original).dislikedFood, undefined);
+
+  const words = [296, 32];
+  const open = source => bound(stockHouse(first), source, {random: draws(words), reload() {}});
+  open(storage).add(readBabySaveParts(authoredBaby({role: "other"})).name);
+  const second = storage.getItem(HOUSE_BABY_KEY), page = open(storage);
+  page.feed({fullness: 58});
+  page.appearance.value = "BG";
+  page.rename(readBabySaveParts(authoredBaby({role: "source"})).name);
+  open(storage).switch(first);
+  const {file} = await exportBabyzBackup({storage}), target = memoryStorage();
+  await restoreBabyzBackup({file, storage: target});
+  const firstPage = open(target);
+  assert.equal(firstPage.nodes["babyz-storage"].dataset.dislikedFoods, undefined);
+  firstPage.switch(second);
+  const child = open(target);
+  assert.equal(child.nodes["babyz-storage"].dataset.dislikedFoods, "116");
+  assert.equal(child.nodes["baby-care"].dataset.fullness, "58");
+  assert.equal(child.appearance.value, "BG");
+  assert.equal(target.getItem(codeKey), original);
+  const key = "babyz:adoption:" + second, valid = JSON.parse(target.getItem(key));
+  for (const dislikedFood of [108, 117, -1, 110.5, "111", null]) {
+    target.setItem(key, JSON.stringify({...valid, dislikedFood}));
+    await assert.rejects(exportBabyzBackup({storage: target}), /adoption cannot be read/);
+  }
+  target.setItem(key, JSON.stringify(valid));
+  target.setItem(codeKey, JSON.stringify({...JSON.parse(original), dislikedFood: 109}));
+  await assert.rejects(exportBabyzBackup({storage: target}), /adoption cannot be read/);
+});
+
 test("a refused switch leaves the current baby playable and the latest meal available for retry", async () => {
   const storage = memoryStorage(), first = await sha256(authoredBaby());
   const name = readBabySaveParts(authoredBaby({role: "other"})).name;

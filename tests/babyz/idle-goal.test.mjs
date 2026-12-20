@@ -1132,9 +1132,11 @@ test("the Record Player's event 17 deletes the baby's goals and draws the reacti
   // event's sprite (web/babyz/records.mjs), its drawn rectangle 40 pixels square about (500, 690). The babble's
   // priority 75 lies below 100 and the baby is awake, so its goals go. AmIOKToDoStuff draws nothing for a new baby's
   // energy and fullness of 50 and brain value 3 of 0, and the search makes one draw.
-  const player = {type: 47, rect: [480, 670, 520, 710], playing: () => true, style: () => 1};
-  const music = word => {
-    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, music: true, entry: "24,24",
+  const player = {type: 47, concept: 104, rect: [480, 670, 520, 710], playing: () => true, style: () => 1};
+  const music = (word, concept) => {
+    const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+    state.want = {concept, strength: 25, start: 0};
+    const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, music: true, entry: "24,24",
                            words: Array(10).fill(0)});
     baby.moveTo(500, 650);
     baby.entered();
@@ -1144,13 +1146,31 @@ test("the Record Player's event 17 deletes the baby's goals and draws the reacti
     assert.deepEqual(baby.words, []);
     baby.words.push(...Array(200).fill(0));
     baby.update();
-    return baby.resumes();
+    return [baby.resumes(), state.want?.concept];
   };
   // Word 400, a 100 of the 553, takes goal 27, whose plan starts in the next update.
-  assert.deepEqual(music(400), ["babble", "reactToMusic"]);
+  assert.deepEqual(music(400, 104), [["babble", "reactToMusic"], undefined]);
+  assert.deepEqual(music(400, 103), [["babble", "reactToMusic"], 103]);
   // Word 0 takes goal 23's answer, the play with the player, which the page leaves out: the baby has no goal left,
   // and the next update draws one from context 3, the babble again.
-  assert.deepEqual(music(0), ["babble", "babble"]);
+  assert.deepEqual(music(0, 104), [["babble", "babble"], 104]);
+});
+
+test("playing a requested record answers the cry before it clears a matching want", () => {
+  const player = {type: 47, concept: 104, rect: [480, 670, 520, 710], playing: () => true, style: () => 1};
+  const state = cryingState(null);
+  const baby = idleBaby({state, voice: true, cry: true, crawl: true, live: true, spins: true, walk: true,
+                         music: true, entry: "24,24", words: Array(200).fill(0)});
+  baby.moveTo(500, 650);
+  baby.entered();
+  state.want = {concept: 104, strength: 25, start: state.ticks};
+  baby.words.fill(400);
+  baby.binding.pushed({event: 17, at: [500, 690], sprite: player});
+  const cry = state.voice.cry = cryingState({concept: 104}).voice.cry;
+  baby.update();
+  assert.equal(baby.resumes().at(-1), "reactToMusic");
+  assert.equal(cry.sub, 4);
+  assert.equal(state.want?.concept, 104);
 });
 
 test("the Floor Piano's event 17 draws goal 22 from context 0, and event 13 puts the goal behind the babble", () => {

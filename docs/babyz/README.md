@@ -27,9 +27,9 @@ The [Reframed project board](https://github.com/orgs/PetzReframed/projects/1) tr
 
 | Area | What works in the house | What remains |
 | --- | --- | --- |
-| [Care and saves](https://github.com/PetzReframed/Reframed/issues/34) | Multiple saved house babies with separate care, room and appearance, switching and ZIP restore | One baby plays at a time. Browser adoptions do not produce retail saves. |
+| [Care and saves](https://github.com/PetzReframed/Reframed/issues/34) | Multiple saved house babies with separate care, room, food preferences and appearance, switching and ZIP restore | One baby plays at a time. Browser adoptions do not produce retail saves. |
 | [Feeding](https://github.com/PetzReframed/Reframed/issues/35) | Bottle and Spoon feeding, treats, tray reaches, learned food words, spitting, [throwing food and walking away](feeding.md#after-hand-feeding-on-the-floor) | [Chewing and food textures](feeding.md#what-the-browser-feeding-loop-needs-next) |
-| [Rooms](https://github.com/PetzReframed/Reframed/issues/38) | Travel between seven rooms and play [fifteen records](songs.md#reframed-arrangements) in the Family Room | Check music reactions and replay across room changes in the hosted house. |
+| [Rooms](https://github.com/PetzReframed/Reframed/issues/38) | Travel between seven rooms and play [fifteen records](songs.md#reframed-arrangements) in the Family Room, where a baby can ask for another song | Check music reactions and replay across room changes in the hosted house. |
 
 ## Prepare and serve a room
 

@@ -1482,9 +1482,10 @@ test("after a tickle a goal whose byte 0x15c is set is deleted, and any other st
 function musicPage({style = 1, walks = true, crying = false, energy = 80, words = []} = {}) {
   const view = page({words});
   const record = name => (...args) => { view.calls.push([name, ...args]); };
-  const player = {type: 47, rect: [600, 400, 700, 500], playing: () => view.playing, style: () => style};
+  const player = {type: 47, concept: 104, rect: [600, 400, 700, 500], playing: () => view.playing, style: () => style};
   return Object.assign(view, {
     player, playing: true, crying: () => crying, energy: () => energy,
+    gotConcept() {}, want: () => -1, wantUrgency: () => 100, setWant: record("setWant"),
     requestSound: record("requestSound"), setEnergy: record("setEnergy"), watch: record("watch"),
     unfeel: record("unfeel"),
     feel(emotion, strength, options) {
@@ -1661,9 +1662,23 @@ test("the reaction to music walks to the Record Player, dances, sings along and 
   goals.update();
   view.words.push(0, 0);
   goals.setPlanStepStatus(3);
-  assert.deepEqual(view.calls, [["unfeel", "feeling 50"], ["generate"]]);
+  assert.deepEqual(view.calls, [["unfeel", "feeling 50"], ["setWant", 104, 25], ["generate"]]);
   assert.equal(goals.active().id, -1);
   assert.deepEqual(view.words, []);
+});
+
+test("a baby can ask for another record only after both draws and without another want", () => {
+  for (const [urgency, draws, want, asks] of [
+    [0, [0], -1, false], [50, [200], -1, false], [50, [196, 200], -1, false],
+    [50, [196, 196], -1, true], [100, [396, 0], 103, false],
+  ]) {
+    const view = musicPage({walks: false, words: draws.slice()});
+    view.want = () => want;
+    view.wantUrgency = () => urgency;
+    reactToMusic(view);
+    assert.deepEqual(view.words, []);
+    assert.deepEqual(view.calls.filter(([call]) => call === "setWant"), asks ? [["setWant", 104, 25]] : []);
+  }
 });
 
 test("a lullaby makes the baby listen, and sleepy at percent draws that depend on its energy", () => {
@@ -1719,7 +1734,7 @@ test("a blocked walk fails the reaction to music, and a song that ends on the wa
   const blocked = musicPage({walks: false, words: [0, 0]});
   const goals = reactToMusic(blocked);
   assert.deepEqual(blocked.calls, [["started", "reactToMusic"], ["goToSprite", blocked.player], ["unfeel", null],
-                                   ["generate"]]);
+                                   ["setWant", 104, 25], ["generate"]]);
   assert.equal(goals.active().id, -1);
   assert.deepEqual(blocked.words, []);
   // On the way word 396, a 99, asks for no sound, and the update whose shell count 14 divides finds the song ended.

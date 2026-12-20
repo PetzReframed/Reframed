@@ -1,6 +1,7 @@
-"""The idle goal's crawl on the Nursery's page against a supplied Babyz installation
-(babyz/autonomous-play.md#the-crawl), and the baby turned back into the room
-(babyz/autonomous-play.md#turning-back-into-the-room).
+"""Compare crawl, tickle, spin, grab and block actions with the stock animation scripts.
+
+Set BABYZ_GAME_DIR to rebuilt files or an installation. The installation also supplies the executable
+for the checks in babyz/autonomous-play.md under "The crawl" and "Turning back into the room".
 
 The crawl's groups come from the scripts, every frame the page shows with the crawl is compared pixel for pixel with its
 prepared frame and the data the page works out for its group with the prepared group's, at turn 0 and at the turns the
@@ -33,6 +34,7 @@ from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_preview import entry_pose_view
 from tools.babyz.pose_tears import rotation_coefficients
+from tools.babyz.program import script_source
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -75,15 +77,28 @@ def compare_drawing(test: unittest.TestCase, drawing: dict, groups: list[tuple[s
                 test.assertEqual(drawn["irises"], prepared["irises"])
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to compare the baby's crawl with a Babyz installation.")
-class InstalledCrawlTests(unittest.TestCase):
+class CrawlInputs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.game = Path(GAME_DIR)
+        cls.module = PeFile(cls.game / "Resource/BabyzRez.dll")
+        cls.commands = command_table(script_source(cls.game))
+
+    def sources(self):
+        """The baby's scripts for load type 0, BABY and its child script CU, and BABY."""
+        master = ScpFile(self.module.get("SCP", "BABY"), self.commands)
+        return [("BABY", master), ("CU", ScpFile(self.module.get("SCP", "CU"), self.commands))], master
+
+
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to compare the baby's crawl with a Babyz installation.")
+class InstalledCrawlTests(CrawlInputs):
     @classmethod
     def setUpClass(cls):
         import capstone
-        cls.game = Path(GAME_DIR)
+        super().setUpClass()
         cls.exe = PeFile(cls.game / "Babyz.exe")
-        cls.executable = (cls.game / "Babyz.exe").read_bytes()
-        cls.module = PeFile(cls.game / "Resource/BabyzRez.dll")
+        cls.executable = cls.exe.data
         cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 
     def read(self, address, size):
@@ -118,12 +133,6 @@ class InstalledCrawlTests(unittest.TestCase):
             form = live_form(self, prepared, live)
             cls.built = prepared, form, live_frame_numbers(self, prepared, live, form)
         return cls.built
-
-    def sources(self):
-        """The baby's scripts for load type 0, BABY and its child script CU, and BABY."""
-        specs = command_table(self.executable)
-        master = ScpFile(self.module.get("SCP", "BABY"), specs)
-        return [("BABY", master), ("CU", ScpFile(self.module.get("SCP", "CU"), specs))], master
 
     def test_asking_to_be_picked_up_uses_one_copy_of_each_gesture_and_its_transitions(self):
         from tools.babyz.entry_animation import BATH_CUES, REQUEST_GROUPS
@@ -176,55 +185,6 @@ class InstalledCrawlTests(unittest.TestCase):
                 for prefix in ("grab-", "music-2-22-", "block-268-", "music-22-2-", "block-281-", "block-565-"):
                     self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1, prefix)
 
-    def test_every_block_row_changes_hands_on_its_original_cue(self):
-        groups, actions, scripts = block_groups(*self.sources())
-        self.assertEqual(scripts["620"], [[["playAction2", 551, 3]]])
-        by_prefix = {prefix: frames for prefix, _, _, frames in groups}
-
-        def transfers(cue, *numbers):
-            return [frame for n in numbers for frame, mask, *_ in by_prefix[actions[str(n)]] if mask & (1 << cue)]
-
-        self.assertEqual(transfers(2, 552, 553, 554, 556, 557, 558, 281),
-                         [3386, 3405, 3424, 3469, 3491, 3516, 4477])
-        self.assertEqual(transfers(3, 559, 560, 561, 563, 564, 565), [3540, 3559, 3578, 3623, 3652, 3680])
-        self.assertEqual([frame for frame, *_ in by_prefix[actions["268"]]], list(range(4492, 4511)))
-
-    def test_the_crawl_plays_action_15_behind_transitions_14_and_16(self):
-        groups, scripts = crawl_groups(*self.sources())
-        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
-                          for prefix, start, end, frames in groups],
-                         [("idle-4-5-", 4, 5, list(range(1123, 1130))), ("idle-crawl-0-", 5, 5, list(range(670, 683))),
-                          ("idle-crawl-2-", 5, 5, list(range(683, 696))), ("idle-5-4-", 5, 4, list(range(743, 752)))])
-        self.assertEqual(scripts, {"15": ["idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-"]})
-        # Each group carries one cue 24, which plays the movement sound.
-        self.assertEqual([sum(1 for _, mask, *_ in frames if mask == 1 << 24) for *_, frames in groups], [1, 1, 1, 1])
-
-    def test_the_tickle_plays_actions_686_683_and_689_behind_the_transitions_from_state_3(self):
-        # BabyStateTickling pushes action 686, 683 or 689 by the region the hand touches (VA 0x5cdb47-0x5cdbd7).
-        # Transitions 685, 682 and 688 lead from state 3 to their states 69, 67 and 70, and
-        # 687, 684 and 690 back.
-        groups, actions = tickle_groups(*self.sources())
-        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
-                          for prefix, start, end, frames in groups],
-                         [("tickle-686-", 69, 69, list(range(7277, 7295))),
-                          ("tickle-3-69-", 3, 69, list(range(7268, 7277))),
-                          ("tickle-69-3-", 69, 3, list(range(7295, 7304))),
-                          ("tickle-683-", 67, 67, list(range(7249, 7260))),
-                          ("tickle-3-67-", 3, 67, list(range(7242, 7249))),
-                          ("tickle-67-3-", 67, 3, list(range(7260, 7268))),
-                          ("tickle-689-", 70, 70, list(range(7313, 7324))),
-                          ("tickle-3-70-", 3, 70, list(range(7304, 7313))),
-                          ("tickle-70-3-", 70, 3, list(range(7324, 7335)))])
-        self.assertEqual(actions, {"686": "tickle-686-", "683": "tickle-683-", "689": "tickle-689-"})
-        self.assertEqual([transition_action(self.sources()[1], *states)
-                          for states in ((3, 69), (69, 3), (3, 67), (67, 3), (3, 70), (70, 3))],
-                         [685, 687, 682, 684, 688, 690])
-        # Each action carries cue 24 before its second frame, and action 686 again before its twelfth.
-        cued = {prefix: [index for index, (_, mask, *_) in enumerate(frames) if mask & 1 << 24]
-                for prefix, *_, frames in groups}
-        self.assertEqual({prefix: at for prefix, at in cued.items() if at},
-                         {"tickle-686-": [1, 11], "tickle-683-": [1], "tickle-689-": [1]})
-
     def test_the_nursery_s_pose_view_holds_the_tickle_with_the_actions_it_plays_between(self):
         # The tickle joins where the follow-up's action 46, the poop's action 64 and the giggles are there.
         view = self.prepared_view()
@@ -239,19 +199,6 @@ class InstalledCrawlTests(unittest.TestCase):
                               ("tickle-70-3-", 11)):
             self.assertIn(f'id="{prefix}{count - 1}"', view)
             self.assertNotIn(f'id="{prefix}{count}"', view)
-
-    def test_the_spins_play_actions_363_and_364_about_balls_71_and_72(self):
-        # Each spin shows 21 frames in state 4. Its script switches the rotation's aim on and sets the pivot before the
-        # eighth frame and switches the aim off before the fourteenth, each after cue 24.
-        sources, _ = self.sources()
-        groups, spins = spin_groups(sources)
-        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
-                          for prefix, start, end, frames in groups],
-                         [("spin-363-", 4, 4, list(range(1062, 1083))), ("spin-364-", 4, 4, list(range(1083, 1104)))])
-        self.assertEqual(spins, {"363": {"group": "spin-363-", "aim": [7, 13], "pivot": [7, 71]},
-                                 "364": {"group": "spin-364-", "aim": [7, 13], "pivot": [7, 72]}})
-        self.assertEqual([[index for index, (_, mask, *_) in enumerate(frames) if mask == 1 << 24]
-                          for *_, frames in groups], [[7, 13]] * 2)
 
     def test_the_walk_plays_action_432_behind_the_transitions_through_state_23(self):
         # Action 432 plays in state 26, which BuildTransition reaches through state 23: from state 3 with action 377,
@@ -350,14 +297,6 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual(len(appearance["ballz info"]), 120)
         self.assertEqual([[int(value) for value in re.split(r"[,\s]+", row.strip())[:4]]
                           for row in appearance["add ball"][:2]], [[119, 0, 0, 130], [119, 0, 0, 0]])
-
-    def test_a_grab_plays_action_374_and_leaves_state_35_through_its_own_transitions(self):
-        sources, master = self.sources()
-        groups = chair_frames(sources, master, GRAB_GROUPS, cues=(2,))
-        self.assertEqual([(start, end, frames[0][0], frames[-1][0]) for _, start, end, frames in groups],
-                         [(30, 35, 6124, 6134), (35, 3, 6013, 6023), (35, 7, 5938, 5969),
-                          (35, 9, 5970, 6012), (35, 30, 6038, 6048)])
-        self.assertEqual([(frame, mask) for frame, mask, *_ in groups[0][3] if mask], [(6129, 4)])
 
     def test_the_held_toy_s_actions_play_from_state_7_and_the_drops_let_go_at_cue_3(self):
         # BuildTransition takes the baby from each end state of the pick-up to state 7 and on to the states of the
@@ -480,28 +419,6 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertIsNone(groups["idle-crawl-0-5"].get("data-heading"))
         for name in (*(f"spin-363-{index}" for index in range(21)), *(f"walk-432-1-{index}" for index in range(15))):
             self.assertRegex(groups[name].get("data-pivots"), r"^-?\d+,-?\d+( -?\d+,-?\d+){4}$")
-
-    def test_the_alignment_turns_no_frame_of_the_crawls_path(self):
-        # CheckAlignment takes the heading of the new frame less the old one's, 0 when either is 9999, and PopScript
-        # turns the baby only beyond 6 (VA 0x4826b6, 0x4e37c6-0x4e395e). The pairs checked are every group followed by
-        # one that starts in the state it ends in, where either starts or ends in state 5, but for the lifts, after
-        # which the held state places the baby.
-        sources, master = self.sources()
-        headings = {}
-        rows = [*chair_frames(sources, master, IDLE_GROUPS), *crawl_groups(sources, master)[0]]
-        for prefix, start, end, frames in rows:
-            poses = frame_poses(self.module, [frame for frame, *_ in frames])
-            headings[prefix] = (start, end, *(9999 if pose["alignment"] is None else pose["alignment"]
-                                              for pose in (poses[0], poses[-1])))
-        steps = [(before, after) for before, (start, end, *_) in headings.items()
-                 for after, (next_start, next_end, *_) in headings.items()
-                 if end == next_start and 5 in (start, end, next_end) and next_end != 6]
-        self.assertEqual(len(steps), 16)
-        for before, after in steps:
-            with self.subTest(before=before, after=after):
-                last, first = headings[before][3], headings[after][2]
-                self.assertLessEqual(abs(0 if 9999 in (last, first) else first - last), 6)
-        self.assertEqual([headings[prefix][2:] for prefix in CRAWL_PREFIXES], [(62, 59), (59, 59), (59, 59), (59, 62)])
 
     def test_every_frame_the_nursery_draws_live_with_the_crawl_matches_its_prepared_frame(self):
         if not NODE:
@@ -760,6 +677,101 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual(self.at(0x411cdf), [("call", "dword ptr [edx + 0x22c]")])
         self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x22c, 4))[0], 0x40f0f0)
         self.assertEqual(self.at(0x40f0fa), [("mov", "al, byte ptr [eax + 0x3dd9]")])
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltCrawlTests(CrawlInputs):
+    def test_every_block_row_changes_hands_on_its_original_cue(self):
+        groups, actions, scripts = block_groups(*self.sources())
+        self.assertEqual(scripts["620"], [[["playAction2", 551, 3]]])
+        by_prefix = {prefix: frames for prefix, _, _, frames in groups}
+
+        def transfers(cue, *numbers):
+            return [frame for n in numbers for frame, mask, *_ in by_prefix[actions[str(n)]] if mask & (1 << cue)]
+
+        self.assertEqual(transfers(2, 552, 553, 554, 556, 557, 558, 281),
+                         [3386, 3405, 3424, 3469, 3491, 3516, 4477])
+        self.assertEqual(transfers(3, 559, 560, 561, 563, 564, 565), [3540, 3559, 3578, 3623, 3652, 3680])
+        self.assertEqual([frame for frame, *_ in by_prefix[actions["268"]]], list(range(4492, 4511)))
+
+    def test_the_crawl_plays_action_15_behind_transitions_14_and_16(self):
+        groups, scripts = crawl_groups(*self.sources())
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups],
+                         [("idle-4-5-", 4, 5, list(range(1123, 1130))), ("idle-crawl-0-", 5, 5, list(range(670, 683))),
+                          ("idle-crawl-2-", 5, 5, list(range(683, 696))), ("idle-5-4-", 5, 4, list(range(743, 752)))])
+        self.assertEqual(scripts, {"15": ["idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-"]})
+        # Each group carries one cue 24, which plays the movement sound.
+        self.assertEqual([sum(1 for _, mask, *_ in frames if mask == 1 << 24) for *_, frames in groups], [1, 1, 1, 1])
+
+    def test_the_tickle_plays_actions_686_683_and_689_behind_the_transitions_from_state_3(self):
+        # BabyStateTickling pushes action 686, 683 or 689 by the region the hand touches (VA 0x5cdb47-0x5cdbd7).
+        # Transitions 685, 682 and 688 lead from state 3 to their states 69, 67 and 70, and
+        # 687, 684 and 690 back.
+        groups, actions = tickle_groups(*self.sources())
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups],
+                         [("tickle-686-", 69, 69, list(range(7277, 7295))),
+                          ("tickle-3-69-", 3, 69, list(range(7268, 7277))),
+                          ("tickle-69-3-", 69, 3, list(range(7295, 7304))),
+                          ("tickle-683-", 67, 67, list(range(7249, 7260))),
+                          ("tickle-3-67-", 3, 67, list(range(7242, 7249))),
+                          ("tickle-67-3-", 67, 3, list(range(7260, 7268))),
+                          ("tickle-689-", 70, 70, list(range(7313, 7324))),
+                          ("tickle-3-70-", 3, 70, list(range(7304, 7313))),
+                          ("tickle-70-3-", 70, 3, list(range(7324, 7335)))])
+        self.assertEqual(actions, {"686": "tickle-686-", "683": "tickle-683-", "689": "tickle-689-"})
+        self.assertEqual([transition_action(self.sources()[1], *states)
+                          for states in ((3, 69), (69, 3), (3, 67), (67, 3), (3, 70), (70, 3))],
+                         [685, 687, 682, 684, 688, 690])
+        # Each action carries cue 24 before its second frame, and action 686 again before its twelfth.
+        cued = {prefix: [index for index, (_, mask, *_) in enumerate(frames) if mask & 1 << 24]
+                for prefix, *_, frames in groups}
+        self.assertEqual({prefix: at for prefix, at in cued.items() if at},
+                         {"tickle-686-": [1, 11], "tickle-683-": [1], "tickle-689-": [1]})
+
+    def test_the_spins_play_actions_363_and_364_about_balls_71_and_72(self):
+        # Each spin shows 21 frames in state 4. Its script switches the rotation's aim on and sets the pivot before the
+        # eighth frame and switches the aim off before the fourteenth, each after cue 24.
+        sources, _ = self.sources()
+        groups, spins = spin_groups(sources)
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups],
+                         [("spin-363-", 4, 4, list(range(1062, 1083))), ("spin-364-", 4, 4, list(range(1083, 1104)))])
+        self.assertEqual(spins, {"363": {"group": "spin-363-", "aim": [7, 13], "pivot": [7, 71]},
+                                 "364": {"group": "spin-364-", "aim": [7, 13], "pivot": [7, 72]}})
+        self.assertEqual([[index for index, (_, mask, *_) in enumerate(frames) if mask == 1 << 24]
+                          for *_, frames in groups], [[7, 13]] * 2)
+
+    def test_a_grab_plays_action_374_and_leaves_state_35_through_its_own_transitions(self):
+        sources, master = self.sources()
+        groups = chair_frames(sources, master, GRAB_GROUPS, cues=(2,))
+        self.assertEqual([(start, end, frames[0][0], frames[-1][0]) for _, start, end, frames in groups],
+                         [(30, 35, 6124, 6134), (35, 3, 6013, 6023), (35, 7, 5938, 5969),
+                          (35, 9, 5970, 6012), (35, 30, 6038, 6048)])
+        self.assertEqual([(frame, mask) for frame, mask, *_ in groups[0][3] if mask], [(6129, 4)])
+
+    def test_the_alignment_turns_no_frame_of_the_crawls_path(self):
+        # CheckAlignment takes the heading of the new frame less the old one's, 0 when either is 9999, and PopScript
+        # turns the baby only beyond 6 (VA 0x4826b6, 0x4e37c6-0x4e395e). The pairs checked are every group followed by
+        # one that starts in the state it ends in, where either starts or ends in state 5, but for the lifts, after
+        # which the held state places the baby.
+        sources, master = self.sources()
+        headings = {}
+        rows = [*chair_frames(sources, master, IDLE_GROUPS), *crawl_groups(sources, master)[0]]
+        for prefix, start, end, frames in rows:
+            poses = frame_poses(self.module, [frame for frame, *_ in frames])
+            headings[prefix] = (start, end, *(9999 if pose["alignment"] is None else pose["alignment"]
+                                              for pose in (poses[0], poses[-1])))
+        steps = [(before, after) for before, (start, end, *_) in headings.items()
+                 for after, (next_start, next_end, *_) in headings.items()
+                 if end == next_start and 5 in (start, end, next_end) and next_end != 6]
+        self.assertEqual(len(steps), 16)
+        for before, after in steps:
+            with self.subTest(before=before, after=after):
+                last, first = headings[before][3], headings[after][2]
+                self.assertLessEqual(abs(0 if 9999 in (last, first) else first - last), 6)
+        self.assertEqual([headings[prefix][2:] for prefix in CRAWL_PREFIXES], [(62, 59), (59, 59), (59, 59), (59, 62)])
 
 
 if __name__ == "__main__":

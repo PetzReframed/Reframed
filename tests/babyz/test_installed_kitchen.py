@@ -13,12 +13,14 @@ import pefile
 
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
+from tests.babyz.test_kitchen_magnets import magnet
+from tests.babyz.test_room_inventory import saved
 from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.kitchen_fridge import (COMPRESSOR_SOUNDS, MICROWAVE_SOUNDS, bounds, frames_of, microwave_view,
                                         steam_view)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE, MAGNET_FILMSTRIPS, MAGNETS, kitchen_layers, write_preview
 from tools.babyz.nursery_browser import sound_bank
-from tools.babyz.room_inventory import saved_keys, sound_paths
+from tools.babyz.room_inventory import alpo_records, sound_paths
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
@@ -328,9 +330,9 @@ class KitchenInputs(unittest.TestCase):
     def setUpClass(cls):
         cls.room = PeFile(GAME / KITCHEN_MODULE)
 
-    def layers(self, larger):
+    def layers(self, larger, *, saved=None):
         width, height, _, colors = indexed_bitmap(self.room.get("BMP", "KITCHEN"))
-        return kitchen_layers(GAME, self.room, colors, width, height, larger)
+        return kitchen_layers(GAME, self.room, colors, width, height, larger, saved=saved)
 
     def check_module(self, name, pe):
         self.assertEqual(sha256((GAME / name).read_bytes()).hexdigest(), FINGERPRINTS[name], name)
@@ -402,9 +404,15 @@ class InstalledKitchenTests(KitchenInputs):
             names.append(text_at(self.exe, struct.unpack_from("<I", push, 1)[0]).upper())
         self.assertEqual(names, list(MAGNET_FILMSTRIPS))
 
+    def reference_kitchen(self):
+        host = GAME / "Resource/Keys/Host Kitchen's AlpoInfo.lkv"
+        if not host.is_file():
+            self.skipTest("Set BABYZ_GAME_DIR to an installation with the reference " + host.name + ".")
+        return host.read_bytes()
+
     def test_first_fill_matches_the_reference_saved_kitchen(self):
-        saved = {row["sessionId"]: (row["name"], tuple(row["rect"])) for row in saved_keys(GAME)["hosts"]["Kitchen"]
-                 if row}
+        saved = {row["sessionId"]: (row["name"], tuple(row["rect"]))
+                 for row in alpo_records(self.reference_kitchen()) if row}
         drawn = {}
         for layer in self.layers(True):
             drawn.setdefault(layer["name"], layer["rect"])
@@ -426,12 +434,11 @@ class InstalledKitchenTests(KitchenInputs):
                 self.assertLessEqual(max(abs((left + right - x0 - x1) / 2), abs((top + bottom - y0 - y1) / 2)), 1)
 
     def test_saved_kitchen_reproduces_the_moved_z_and_the_other_letters_plant_and_doll(self):
-        data = (GAME / "Resource/Keys/Host Kitchen's AlpoInfo.lkv").read_bytes()
+        data = self.reference_kitchen()
         self.assertEqual([struct.unpack_from("<5i", data, i * 736 + 0x2bc) for i in range(5)], [
             (33, 1, 4, 233, 205), (33, 1, 3, 220, 109), (33, 1, 0, 134, 125), (33, 1, 1, 186, 137),
             (33, 1, 2, 156, 148)])
-        width, height, _, colors = indexed_bitmap(self.room.get("BMP", "KITCHEN"))
-        layers = kitchen_layers(GAME, self.room, colors, width, height, False, saved=data)
+        layers = self.layers(False, saved=data)
         self.assertEqual([(layer["name"], layer["rect"]) for layer in layers], PROPS + [
             ("KITCHEN_MAGNET_Y", (208, 94, 232, 125)), ("KITCHEN_MAGNET_B1", (122, 110, 146, 141)),
             ("KITCHEN_MAGNET_B2", (176, 122, 197, 152)), ("KITCHEN_MAGNET_A", (142, 133, 171, 164)),
@@ -533,6 +540,24 @@ class RebuiltKitchenTests(KitchenInputs):
         for larger, toys in ((True, LARGER), (False, SMALLER)):
             with self.subTest(larger=larger):
                 self.assertEqual([(layer["name"], layer["rect"]) for layer in self.layers(larger)], PROPS + toys)
+
+    def test_generated_kitchen_restores_a_moved_letter_plant_and_doll(self):
+        plant = saved(r"\Resource\Toyz\Yellow Flowers Plant.toy", "Yellow Flowers Plant", 8, (360, 55, 425, 200))
+        # The doll centres its 89 by 107 resting pose on the saved rectangle's midpoint (732, 550).
+        doll = saved(r"\Resource\Toyz\Pink Rag Doll.toy", "Pink Rag Doll", 9, (702, 500, 762, 600))
+        # The stuck Z keeps its old first-fill rectangle. Only the separate draw point moves between doors.
+        for point, rect, fridge in (((252, 233), (240, 217, 264, 249), True),
+                                    ((252, 43), (240, 27, 264, 59), False)):
+            with self.subTest(point=point):
+                letter = magnet(4, point, rect=(225, 149, 249, 181))
+                layers = self.layers(False, saved=letter + plant + doll)
+                z = ("KITCHEN_MAGNET_Z", rect)
+                flowers = ("Yellow Flowers Plant", (360, 55, 425, 200))
+                moved = [flowers, z] if fridge else [z, flowers]
+                self.assertEqual([(layer["name"], layer["rect"]) for layer in layers], PROPS + moved + [
+                    ("High Chair", (501, 284, 666, 559)), ("Pink Rag Doll", (688, 497, 777, 604))])
+                self.assertEqual([(layer["stuck"], layer["fridge"]) for layer in layers if "magnet" in layer],
+                                 [(True, fridge)])
 
     def test_preview_and_hosted_page_from_the_installation(self):
         with TemporaryDirectory() as temp:

@@ -183,6 +183,11 @@ def check_progress(page):
         page.locator("#babyz-stock-add").click()
     other_id = panel.get_attribute("data-adoption-id")
     assert other_id and other_id != identity
+    dislike = page.evaluate("""id => JSON.parse(localStorage.getItem("babyz:adoption:" + id)).dislikedFood ?? null""",
+                            other_id)
+    assert dislike is None or dislike in range(109, 117)
+    preference = str(dislike) if dislike is not None else None
+    assert panel.get_attribute("data-disliked-foods") == preference
     if page.locator("#house-room").inner_text() != "Nursery":
         visit(page, "Nursery")
     check_kept("Nursery", other_name, first_stamp, other_look, other_id)
@@ -197,6 +202,7 @@ def check_progress(page):
         with page.expect_navigation(timeout=60000):
             page.locator("#babyz-stock-switch").click()
         check_kept("Kitchen", new_name, stamp, selected)
+        assert panel.get_attribute("data-disliked-foods") is None
 
     # Change both names and the active baby so keeping existing browser records cannot pass as a restore.
     name_baby(page, "second renamed")
@@ -206,6 +212,7 @@ def check_progress(page):
     expect(roster).to_have_value(other_id)
     expect(roster.locator("option:checked")).to_contain_text(other_name)
     check_kept("Nursery", other_name, first_stamp, other_look, other_id)
+    assert panel.get_attribute("data-disliked-foods") == preference
     switch_to_first()
 
 

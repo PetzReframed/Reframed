@@ -367,8 +367,8 @@ test("the player sends itself with its events: toy type 47, its rectangle, its s
   // Events 17 and 13 carry the same player, which the baby's music goal keeps as its sprite.
   const [started, playing] = room.sprites;
   assert.equal(started, playing);
-  assert.deepEqual([started.type, started.rect, started.playing(), started.style()],
-                   [47, [40, 150, 120, 210], true, 0]);
+  assert.deepEqual([started.type, started.concept, started.rect, started.playing(), started.style()],
+                   [47, 104, [40, 150, 120, 210], true, 0]);
   // GetPlaying answers false once the song has ended, and a player without a record has no style.
   Object.assign(room.audios[0], {ended: true, paused: true});
   assert.equal(started.playing(), false);

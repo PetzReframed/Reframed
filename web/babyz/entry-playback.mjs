@@ -1516,8 +1516,8 @@ const PLANS = {
   // of goal 27, whose sprite is the Record Player. Its first Execute clears the emotion it keeps at +0x50 and its bytes
   // +0x8c to +0x90 (0x56a5df-0x56a624): `sung` is byte 0x8e, `lullaby` 0x8d, `along` 0x8f and `dances` 0x90. Each
   // Execute turns automatic talking off and sets the look mode to 1 (slots +0x524 and +0x514, 0x56a635, 0x56a645). Step
-  // 0 first gives the player what the baby cries about or wants when the player's concept is that, which the page's
-  // sprites never carry (0x56a685-0x56a719). It resets the locomotion variables, sets the reach at field 0x4608 to 200
+  // 0 first answers a cry for the player or a matching want (0x56a685-0x56a719).
+  // It resets the locomotion variables, sets the reach at field 0x4608 to 200
   // and byte 0x4629, with which state 33 ends the walk to a target above the horizon below it, as the page's walk
   // does, and goes to the player with LocomoteToSprite1 (0x56a727-0x56a75f). While the baby goes, step 1 asks once at
   // a percent draw below 5 for sound PickFrom3(23, 23, 111) and gives the baby emotion 0 about the player at strength
@@ -1547,6 +1547,7 @@ const PLANS = {
     goals.free.look = 1;
     const player = goal.sprite;
     if (plan.step === 0) {
+      page.gotConcept(player.concept);
       if (!page.goToSprite(player)) goals.planFailure();
       return;
     }
@@ -2005,13 +2006,11 @@ export function createGoalManager(page) {
     // plan 7, 24, 25, 28, 29, 31 or 43 gave the baby (0x56ba43, 0x5702de, 0x57323b, 0x573c6f, 0x57abc4).
     // A goal that is only deleted leaves its plan's emotion to the baby.
     page.unfeel?.(plan.emotion);
-    // Plan 7's CleanUp then draws a percent below the urgency of drama variable 4 and one below 50, which would set
-    // the baby's want to concept 104 (0x56ba51-0x56bab5). Only that want marks the variable (SetWhatICurrentlyWant,
-    // VA 0x52fbd0), which the page's baby never has, so the urgency is 100 without a draw, and the page makes both
-    // draws and leaves the want out.
+    // Plan 7 can leave a request for another record (0x56ba51-0x56bab5).
+    // Check variable 4 before either draw and an existing want only after both.
     if (plan.id === 7) {
-      percent(page);
-      percent(page);
+      const urgency = page.wantUrgency();
+      if (percent(page) < urgency && percent(page) < 50 && page.want() === -1) page.setWant(104, 25);
     }
   }
   function planEnds(status) {
@@ -2860,7 +2859,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
     onPillow: enterPillow, sitOnCouch: enterCouch, slideDownSlide: enterSlide, bathtub: enterBath, reach: reachFor, reachFails, random,
     locomoteToCursor,
-    setWant, offeredBlock, baseMoved, playBlocks,
+    setWant, wantUrgency, gotConcept, offeredBlock, baseMoved, playBlocks,
     // Plan 43. Mark the request to the player separately from the search itself.
     want: () => baby.want?.concept ?? -1,
     markPlayerWant: () => setJustOccurred(baby.dramaEight, baby.ticks, DRAMA_EIGHT.period),
@@ -6820,8 +6819,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function gotToy(toy) {
     // A successful pickup or grab checks comfort afresh, then the cry's concept and finally the
     // current want (0x55ca90-0x55cb70, 0x55e974-0x55ea06). Only one of them is answered.
-    const concept = handFood(toy) ?? toyConcept(toy);
-    if (voice?.cry && (comforting(toy) || (concept >= 0 && concept === voice.cry.concept))) voice.cry.sub = 4;
+    return gotConcept(handFood(toy) ?? toyConcept(toy), voice?.cry && comforting(toy));
+  }
+  function gotConcept(concept, comfort = false) {
+    if (voice?.cry && (comfort || (concept >= 0 && concept === voice.cry.concept))) voice.cry.sub = 4;
     else if (baby.want && baby.want.concept === concept) baby.want = null;
     else return false;
     return true;
@@ -8370,6 +8371,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function wantsToy(toy) {
     return Boolean(baby.want && baby.want.concept === toyConcept(toy));
   }
+  function wantUrgency() {
+    const {period, low, high} = DRAMA_FOUR;
+    return urgencyOfOccurring(baby.dramaFour ?? [], baby.ticks, period, low, high, random);
+  }
   function setWant(concept, strength) {
     // SetWhatICurrentlyWant (0x52fbd0) keeps the concept, strength and frame separately from the
     // word the baby would like to say. Even a draw of -1 marks the drama variable.
@@ -8472,11 +8477,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     // The last check in the block asks for something at the urgency of drama variable 4, then at
     // 20 percent (0x55ad3a-0x55ada0). The page starts the variable with live toy play on entry.
-    if (baby.dramaFour) {
-      const {period, low, high} = DRAMA_FOUR;
-      const urgency = urgencyOfOccurring(baby.dramaFour, baby.ticks, period, low, high, random);
-      if (percentChance(urgency) && percentChance(20)) pickSomethingToWant(false);
-    }
+    if (baby.dramaFour && percentChance(wantUrgency()) && percentChance(20)) pickSomethingToWant(false);
   }
   function dirtyDiaper(diaper) {
     // A dirty diaper (0x55a96c-0x55aaa3): without a word it wants to say, the baby wants to say concept 33's at

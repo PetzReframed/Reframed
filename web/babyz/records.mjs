@@ -183,7 +183,7 @@ export function bindRecords(doc, clock = globalThis) {
   // slot +0x3f4, VA 0x639f25) and the music style of the record on it, null without one (GetRecordOnPlayer, slot
   // +0x3f0, VA 0x554cd0, and the record's GetMusicStyle, slot +0x3f0).
   const playerPoint = [Math.trunc((player[0] + player[2]) / 2), Math.trunc((player[1] + player[3]) / 2)];
-  const sprite = {type: 47, rect: player, playing, style: () => onTurntable ? musicStyle(onTurntable.file) : null};
+  const sprite = {type: 47, concept: 104, rect: player, playing, style: () => onTurntable ? musicStyle(onTurntable.file) : null};
   const push = event => svg.dispatchEvent(new CustomEvent("babyz-event-to-all", {
     bubbles: true, detail: {event, at: playerPoint, sprite}}));
   // Sprite_Record_Player_X1::RunUpdate sends event 13 while the song plays, in each update whose number the game's

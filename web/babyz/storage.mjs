@@ -90,10 +90,13 @@ export function readAdoption(key, value) {
   // Stock house records without an appearance use the original CU model. The other choices are
   // the sixteen adoption forms in baby.dat, one of two variants per outfit and base appearance.
   const selected = record?.appearance !== undefined;
-  const fields = (selected ? "appearance," : "") + "care," + (record?.house === true ? "house," : "") + "name,room,version";
+  const dislike = record?.dislikedFood;
+  const fields = (selected ? "appearance," : "") + "care," + (dislike !== undefined ? "dislikedFood," : "") +
+    (record?.house === true ? "house," : "") + "name,room,version";
   if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(key.slice(ADOPTION_PREFIX.length)) ||
       record?.version !== 1 || Object.keys(record).sort().join() !== fields ||
       (selected && (typeof record.appearance !== "string" || !/^(?:A|B|BR|W)[BG]X?$/.test(record.appearance))) ||
+      (dislike !== undefined && (record.house !== true || !Number.isInteger(dislike) || dislike < 109 || dislike > 116)) ||
       !BABYZ_ROOMS.includes(record.room) || typeof record.name !== "string" ||
       !record.name.trim() || record.name.length > 255 || record.name.includes("\0")) {
     throw new Error("The adoption cannot be read.");

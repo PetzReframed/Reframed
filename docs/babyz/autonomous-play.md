@@ -612,15 +612,15 @@ A crying baby can take a bottle when it notices one in the hand. The Milk Bottle
 
 - Event 17 deletes the goals as `EventMusic` does. Each event then searches context 0 in registry order (`searchEventGoals`). For a crying baby, goals 7, 21, 23 and 34 make [comfort draws](#other-events) when they reach that check. Goal 27 can answer the Record Player even when these checks fail. Only event 20, about the [Medicine Dropper](illness.md#the-medicine-on-the-pages) or the [Milk Bottle](feeding.md#the-milk-bottle-on-the-floor), can get an answer from goal 34. A plush, the Back Yard's `DistantDog` and a bubble send their events too, which a baby on the floor searches with the same filters ([other events](#other-events)).
 - One update of 30 ms stands for one of the original's 14 a second, so the seconds of the emotions, the shell count that 14 divides and the plan's draws follow the page's updates.
-- Step 0 walks to the middle of the player's drawn rectangle as to a toy ([walking toward a toy](#walking-toward-a-toy)). Steps 8 and 44 play their metascripts through `PlayScript3` with the player's draw point as the interactor, and step 16 plays the core pose's sitting action while the look follows the player (`watchSprite`, `corePose`).
+- Step 0 first answers a cry for music (concept 104). If there is no matching cry, it clears a matching want. Then it walks to the middle of the player's drawn rectangle as to a toy ([walking toward a toy](#walking-toward-a-toy)). Steps 8 and 44 play their metascripts through `PlayScript3` with the player's draw point as the interactor, and step 16 plays the core pose's sitting action while the look follows the player (`watchSprite`, `corePose`).
 - The plan asks for its sounds, gives and takes away its emotions ([the emotions on the pages](live-drawing.md#the-emotions-on-the-pages)) and sets the energy to 10 where the page keeps the energy.
+- At the end of the plan, `CleanUp` checks [drama variable 4](#what-the-baby-wants) and the 50 percent draw. A baby with no other want can ask for another record. The request marks variable 4 like any other want.
 
 The page leaves these out:
 
 - `EventUnfamiliarSprite` and goal 16. The page knows no sprites, and goal 16 has no plan on the pages, so a baby never goes to look at the player after the song.
 - Goal 23's answer. It takes its share of the draw, its weight plus one of the total plus one values, but the page does not add it. The baby then draws its next goal from context 3 in the next update, where the original would play with the player.
-- The want for music and its mark of drama variable 4. `CleanUp` still makes both draws.
-- Step 0's test of the player's concept, the other babies of step 10 and the dance together from step 12 with its emotion (`0x56b195`), action 663, which the pose view does not hold, and the reward of step 20. No installed song's file name starts with `disco`.
+- The other babies of step 10 and the dance together from step 12 with its emotion (`0x56b195`), action 663, which the pose view does not hold, and the reward of step 20. No installed song's file name starts with `disco`.
 - The two container tests, which take the player as in none.
 - Actions 283 and 529 of the watch's core pose, and the core pose's other actions, for which the page plays action 2 (`corePose`).
 - A page without the walk or without the dance, the Family Room's own page among them, only turns the baby's head toward the player.

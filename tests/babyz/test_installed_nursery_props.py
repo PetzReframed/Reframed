@@ -14,6 +14,7 @@ import pefile
 from server.petz.assets import PeFile, lnz_sections, numbers
 from server.petz.scp import ScpFile, command_table, motion_frames
 from server.petz.textures import indexed_bitmap
+from tests.babyz.test_room_inventory import saved as toy_record
 from tools.babyz.ball_raster import TEXTURE_SHADES, run_pixels
 from tools.babyz.nursery_browser import saved_toy_placements, write_browser_preview
 from tools.babyz.nursery_inventory import NURSERY_MODULE
@@ -266,7 +267,8 @@ PAGE_TOY = re.compile(r'<svg class="(?:movable-toy|nursery-prop)"(?! display="no
 def page_toys(**options):
     with TemporaryDirectory() as folder:
         page = Path(folder) / "nursery.html"
-        write_browser_preview(GAME, page, **options)
+        # Placement depends on the room and toy models. Skip preparing the baby's action library.
+        write_browser_preview(GAME, page, pose_view="", **options)
         return PAGE_TOY.findall(page.read_text(encoding="utf-8"))
 
 
@@ -420,8 +422,36 @@ class RebuiltNurseryPropTests(unittest.TestCase):
                 self.assertTrue(used <= allowed)
                 self.assertGreaterEqual(len(used), len(allowed) - 2)
 
+    def test_generated_nursery_preserves_every_toy_and_the_order_of_equal_depths(self):
+        # Save the seven large-layout points, shift the dolls together and put
+        # a second bottle level with the first one in reverse session order.
+        first = dict(first_fill_points(1024, 768))
+        fresh = {name: (key, int(x), int(y)) for key, name, x, y in page_toys(play_nursery=True)}
+        placements = [("Milk Bottle", 85, 0, 0), ("Milk Bottle", 12, 90, 0),
+                      ("Red Picture Frame", 21, 0, 0), ("Intercom", 22, 0, 0), ("Rubber Star Ball", 23, 0, 0),
+                      ("Panda Bear", 31, 40, -10), ("Pink Rag Doll", 32, 40, -10), ("Rattle", 33, 0, 0)]
+        rows = []
+        expected = {}
+        for name, session, dx, dy in placements:
+            x, y = first[name]
+            rows.append(toy_record(fr"\Resource\Toyz\{name}.toy", name, session, (x + dx, y + dy) * 2))
+            key, left, top = fresh[name]
+            expected[f"{key}-{session}"] = (name, left + dx, top + dy)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "placement.lkv"
+            path.write_bytes(b"".join(rows))
+            loaded = page_toys(toy_placements=path)
+        self.assertEqual(len(loaded), len(expected))
+        self.assertEqual({key: (name, int(x), int(y)) for key, name, x, y in loaded}, expected)
+        self.assertEqual([key for key, name, *_ in loaded if name == "Milk Bottle"],
+                         [fresh["Milk Bottle"][0] + suffix for suffix in ("-85", "-12")])
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a saved Nursery.")
+
+NURSERY_SAVE = GAME / "Resource/Keys/Host Nursery's AlpoInfo.lkv"
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and NURSERY_SAVE.is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a saved Nursery.")
 class InstalledNurseryPlacementTests(unittest.TestCase):
     def test_the_saved_toys_have_the_rectangles_of_the_tilted_frames(self):
         # The reference saved Nursery keeps each toy's live draw rectangle (babyz/nursery.md).
@@ -429,7 +459,7 @@ class InstalledNurseryPlacementTests(unittest.TestCase):
         # Milk Bottle at its resting roll, the Rattle upright at any roll from -7 to 6 of GetRestingZ's draw from -8 to
         # 8, and both dolls in frame 297 at a roll of 7 of the same draw.
         _, _, _, colors = indexed_bitmap(PeFile(GAME / NURSERY_MODULE).get("BMP", "NURSERY"))
-        records = saved_toy_placements((GAME / "Resource/Keys/Host Nursery's AlpoInfo.lkv").read_bytes())
+        records = saved_toy_placements(NURSERY_SAVE.read_bytes())
         points = dict(first_fill_points(1024, 768))
         for name, rolls in (("Milk Bottle", [64]), ("Rattle", range(-7, 7)), ("Panda Bear", [7]),
                             ("Pink Rag Doll", [7])):
@@ -444,13 +474,12 @@ class InstalledNurseryPlacementTests(unittest.TestCase):
         # The reference saved Nursery holds the larger first fill (babyz/rooms.md#saved-room-records). Its records
         # place every toy where a fresh Nursery does and in the same order, and each toy's id carries its record's
         # session ID.
-        saved = GAME / "Resource/Keys/Host Nursery's AlpoInfo.lkv"
         fresh = page_toys(play_nursery=True)
         self.assertEqual([name for _, name, *_ in fresh], ["Red Picture Frame", "Milk Bottle", "Rubber Star Ball",
                                                            "Intercom", "Pink Rag Doll", "Rattle", "Panda Bear"])
-        records = saved_toy_placements(saved.read_bytes())
+        records = saved_toy_placements(NURSERY_SAVE.read_bytes())
         self.assertEqual([(f"{toy}-{records[name][0].session_id}", name, x, y) for toy, name, x, y in fresh],
-                         page_toys(toy_placements=saved))
+                         page_toys(toy_placements=NURSERY_SAVE))
         # The smaller layout leaves out the Panda Bear and puts the Pink Rag Doll and the Rattle elsewhere, which
         # changes their order.
         smaller = page_toys(play_nursery=True, smaller_layout=True)

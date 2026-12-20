@@ -1265,13 +1265,17 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x643e2d, "and", "eax, 0x80000001"), (0x643e39, "add", "eax, 0x1a")])
 
 
-@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Resource/Keys").is_dir(),
+FOOD_RECORDS = ("Host Kitchen's AlpoInfo.lkv", "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv",
+                "Host Limbo's AlpoInfo.lkv")
+
+
+@unittest.skipUnless(GAME_DIR and all((Path(GAME_DIR) / "Resource/Keys" / name).is_file() for name in FOOD_RECORDS),
                      "Set BABYZ_GAME_DIR to the Babyz installation with the saved Kitchen records.")
 class SavedFeedingTests(unittest.TestCase):
     def test_reference_kitchen_foods_carry_the_saved_types_and_flavors(self):
         keys = Path(GAME_DIR) / "Resource/Keys"
         found = {}
-        for name in ("Host Kitchen's AlpoInfo.lkv", "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv", "Host Limbo's AlpoInfo.lkv"):
+        for name in FOOD_RECORDS:
             data = (keys / name).read_bytes()
             for offset in range(0, len(data), 736):
                 toy = data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("cp1252")

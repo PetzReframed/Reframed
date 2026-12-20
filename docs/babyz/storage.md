@@ -67,6 +67,8 @@ The [seven-room house](assets.md) keeps its baby automatically. Choose one of th
 
 To keep another baby, enter a different name, choose an appearance and click **Adopt Another**. To return to a baby, select its name and click **Switch Baby**. The house reloads with the selected baby in its last room. The other babies are saved while you play. Each new baby gets a separate identifier. The browser stores the current selection in `babyz:house-baby` when a new baby is active. The first baby needs no selection key. The baby keeps meals, energy, development, illness, clothes, learned words and favorite foods and toys. The Baby Book lists existing books under the names they were created with.
 
+**Adopt Another** can give a new baby [one disliked food](feeding.md#the-spoon-in-the-browser). The adoption stores its concept in the optional `dislikedFood` field. Switching babies, changing appearance, renaming and restoring a backup keep that choice. Earlier adoptions without this field keep their existing preferences. A backup with a dislike requires a build that reads this field.
+
 **Back Up** saves all the house babies, their appearances and the current selection with the room settings. Open the stock house in another browser and choose **Restore** to continue from the ZIP. The house stores a browser care record and has no native `.baby` file to download. Original saves and code adoptions keep their own identifiers.
 
 ### A baby adopted from a code

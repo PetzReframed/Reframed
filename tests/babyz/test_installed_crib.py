@@ -1,8 +1,7 @@
-"""Compare the Nursery's crib and sleep with a supplied Babyz installation (babyz/sleep.md).
+"""Compare crib and sleep actions and sounds with stock Babyz data (babyz/sleep.md).
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_crib`. Each case compares the bytes at
-the addresses the page and its documentation cite, so a different build fails instead of passing silently. The last
-case writes the Nursery's page to a temporary folder.
+Set BABYZ_GAME_DIR to rebuilt files or an installation. With Babyz.exe present the installation checks
+also compare the original code and prepare a Nursery page in a temporary folder.
 """
 from hashlib import sha256
 import json
@@ -24,6 +23,7 @@ from tools.babyz.house_browser import INTERCOM_SOUNDS
 from tools.babyz.nursery_browser import sound_bank, write_browser_preview
 from tools.babyz.nursery_crib import (CRIB_ACTION, CRIB_GOAL, CRIB_LEDGES, CRIB_SOUNDS, CRIB_TURNS, FRESH_BRAIN,
                                       FRESH_BRAIN3)
+from tools.babyz.program import script_source
 from tools.babyz.room_inventory import sound_paths
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
@@ -404,7 +404,8 @@ def rand2(low, high):
     return Expression("rand2", (low, high))
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
 class InstalledCribTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -412,10 +413,6 @@ class InstalledCribTests(unittest.TestCase):
         cls.base = cls.exe.OPTIONAL_HEADER.ImageBase
         cls.exports = {symbol.name.decode(): cls.base + symbol.address
                        for symbol in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
-        module = PeFile(GAME / LIBRARY)
-        specs = command_table((GAME / EXE).read_bytes())
-        cls.master = ScpFile(module.get("SCP", "BABY"), specs)
-        cls.sources = [("BABY", cls.master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
 
     def code(self, address: int, size: int = 16) -> bytes:
         return self.exe.get_data(address - self.base, size)
@@ -424,12 +421,6 @@ class InstalledCribTests(unittest.TestCase):
         code = self.code(address, 5)
         self.assertEqual(code[0], 0xe8, f"{address:#x}")
         return address + 5 + struct.unpack_from("<i", code, 1)[0]
-
-    def played(self, action_id: int, variant: int = 0) -> list:
-        """The actions a script of an action plays, with their counts, and the chance blocks around them."""
-        script = self.master.scripts[self.master.actions[action_id].scripts[variant]]
-        return [(op.command, *op.arguments) for op in script.instructions
-                if op.command in ("playAction2", "playLayeredVocalAction3", "startBlockChance1", "endBlock0")]
 
     def pickup(self, state: int) -> int:
         """GetNearestActionForCorePose(1) for a script state: its case, then the action that case returns."""
@@ -566,40 +557,6 @@ class InstalledCribTests(unittest.TestCase):
         self.assertEqual({state: lifts[lift] for state, lift in CRIB_LIFTS.items()},
                          {state: self.pickup(state) for state in CRIB_LIFTS})
 
-    def test_scripts_hold_the_crib_and_sleep_actions(self):
-        groups = chair_frames(self.sources, self.master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True)
-        self.assertEqual([prefix for prefix, *_ in groups], [prefix for prefix, *_ in CRIB_GROUPS])
-        frames = {prefix: [frame for frame, *_ in played] for prefix, _, _, played in groups}
-        self.assertEqual(frames, {prefix: list(range(first, last + 1)) for prefix, (first, last) in FRAMES.items()})
-        marks = {prefix: played for prefix, _, _, played in groups}
-        # Cue 9 marks the second frame of each sleep, and the lie-down's chance between two sounds the frame after it.
-        self.assertEqual(marks["crib-sleep-back-"][1][:3], (7140, 1 << 9, False))
-        self.assertEqual(marks["crib-sleep-tummy-"][1][:3], (357, 1 << 9, False))
-        self.assertEqual([frame for frame, _, scuffle, _ in marks["crib-lie-back-"] if scuffle], [5619])
-        # Action 20, which the crib's drop plays, has 26 frames.
-        landing, complete = held_motion_prefix(20, self.sources, start_state=LANDING_STATES[0],
-                                               end_state=LANDING_STATES[1])
-        self.assertEqual(([frame for frame, *_ in landing], complete), (list(range(2391, 2417)), True))
-        # The metascripts the crib and sleep push, by their first script.
-        self.assertEqual(self.played(577), [("playAction2", 578, 1), ("playAction2", 2, rand2(3, 8))])
-        self.assertEqual(len(self.master.actions[577].scripts), 6)
-        self.assertEqual(self.played(628), [("playAction2", 630, 1), ("playAction2", 2, rand2(2, 4))])
-        self.assertEqual([self.played(630, variant) for variant in (0, 1)],
-                         [[("playLayeredVocalAction3", 112, 1, 0)], [("playLayeredVocalAction3", 113, 1, 0)]])
-        self.assertEqual(self.played(566), [
-            ("playAction2", 2, rand2(2, 4)), ("playAction2", 2, rand2(1, 2)), ("startBlockChance1", 50),
-            ("playAction2", 12, 1), ("playAction2", 493, 1), ("playAction2", 2, rand2(1, 2)), ("endBlock0",)])
-        self.assertEqual(self.played(572), [
-            ("playAction2", 2, rand2(1, 2)), ("playAction2", 12, 1), ("playAction2", 493, 1),
-            ("playAction2", 2, rand2(1, 2)), ("playAction2", 2, rand2(2, 4))])
-        self.assertEqual(self.played(573), [("playAction2", 356, rand2(1, 2)), ("playAction2", 483, 1),
-                                            ("playAction2", 356, rand2(1, 2))])
-        for action, sleep, stir in ((574, 476, 492), (575, 485, 486), (576, 489, 490)):
-            self.assertEqual(self.played(action), [("playAction2", sleep, rand2(2, 5)), ("startBlockChance1", 20),
-                                                   ("playAction2", stir, 1), ("endBlock0",)], action)
-        # 578 and 12 only look and turn.
-        self.assertEqual([self.played(578, variant) for variant in range(4)] + [self.played(12)], [[]] * 5)
-
     def test_sleep_cue_9_alternates_the_two_snore_actions_and_their_recordings(self):
         # The crib, returning asleep to the crib and the floor clear 0x7624. On cue 9 a 10 percent
         # start or 5 percent stop draw controls the alternating requests for types 16 and 17.
@@ -618,21 +575,6 @@ class InstalledCribTests(unittest.TestCase):
         for kind, action in enumerate(SNORE_ACTIONS, 16):
             branch, = struct.unpack("<I", self.code(0x434ee4 + 4 * (kind - 1), 4))
             self.assertEqual(self.code(branch + 3 + 6, 4), struct.pack("<I", action))
-        # The master's scripts play just their sound, on frame zero of a zero-frame layer.
-        self.assertEqual(vocal_actions(self.sources, SNORE_ACTIONS), {
-            "616": [(0, ((0, (323, 324, 325)),)), (0, ((0, (326, 327, 328)),))],
-            "617": [(0, ((0, (329, 330, 331)),)), (0, ((0, (332, 333, 334)),))],
-        })
-        module = PeFile(GAME / LIBRARY)
-        for name in ("CUSND", "SHSND", "CRSND"):
-            listing = next(r for r in module.resources if (r.kind, r.name) == ("TXT", name))
-            _, rows = sound_paths(module, listing)
-            self.assertEqual([PureWindowsPath(row.strip()).stem.lower() for row in rows[323:335]],
-                             [f"snore{phase}{index}" for phase in ("in", "out") for index in range(1, 7)])
-            # Sound types 18 and 19 use surprise and whee on a shake. The CR list borrows three CU sounds.
-            self.assertTrue(all("_surprise" in row.lower() for row in rows[345:353]))
-            self.assertEqual([PureWindowsPath(row.strip()).stem.lower() for row in rows[2452:2474]],
-                             [f"whee{index:02d}" for index in range(1, 23)])
 
     def test_the_held_babys_voice_keeps_a_waiting_sound_and_uses_the_two_shake_actions(self):
         # BabyStateHeld requests types 16 and 17 as cue 9 does, and 18 or 19 on a shake. The code ranges for
@@ -645,12 +587,6 @@ class InstalledCribTests(unittest.TestCase):
         for kind, action in ((18, 111), (19, 681)):
             branch, = struct.unpack("<I", self.code(0x434ee4 + 4 * (kind - 1), 4))
             self.assertEqual(self.code(branch + 9, 4), struct.pack("<I", action))
-        played = vocal_actions(self.sources, (111, 681))
-        for name, first, slots in (("111", (11, ((1, (345,)),)), range(345, 353)),
-                                   ("681", (14, ((1, (2452,)),)), range(2452, 2474))):
-            self.assertEqual(played[name][0], first)
-            self.assertEqual(sorted(slot for _, sounds in played[name] for _, ids in sounds for slot in ids),
-                             list(slots))
 
     def test_intercom_uses_the_crib_status_and_the_cursor_recordings(self):
         # The cursor starts with an empty crib list. Its +0x4571 flag is +0xa21 on RunUpdate's secondary receiver.
@@ -694,13 +630,6 @@ class InstalledCribTests(unittest.TestCase):
             names = [PureWindowsPath(rows[i].strip()).stem.upper() for i in INTERCOM_SOUNDS[group]]
             self.assertTrue(all(name.startswith(prefixes) for name in names))
 
-    def test_crib_sound_list_names_the_crib_recordings(self):
-        room = PeFile(GAME / NURSERY)
-        listing = next(r for r in room.resources if (r.kind, r.name) == ("TXT", "SOUNDS_AREA_NURSERY_CRIB"))
-        _, rows = sound_paths(room, listing)
-        self.assertEqual([PureWindowsPath(rows[slot].strip()).stem.upper() for slot in CRIB_SOUNDS["crib"]],
-                         [f"CRIB{number}" for number in range(1, 8)])
-
     def test_page_from_the_installation(self):
         with TemporaryDirectory() as temp:
             output = Path(temp) / "nursery.html"
@@ -733,6 +662,85 @@ class InstalledCribTests(unittest.TestCase):
                 lift = CRIB_LIFTS.get(end, frames["landing-0"]["data-pickup-sequence"])
                 self.assertEqual({frames[frame]["data-pickup-sequence"] for frame in ids}, {lift})
         self.assertEqual(frames["landing-0"]["data-states"], "6,3")
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltCribTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.module = PeFile(GAME / LIBRARY)
+        specs = command_table(script_source(GAME))
+        cls.master = ScpFile(cls.module.get("SCP", "BABY"), specs)
+        cls.sources = [("BABY", cls.master), ("CU", ScpFile(cls.module.get("SCP", "CU"), specs))]
+
+    def played(self, action_id: int, variant: int = 0) -> list:
+        """The actions a script of an action plays, with their counts, and the chance blocks around them."""
+        script = self.master.scripts[self.master.actions[action_id].scripts[variant]]
+        return [(op.command, *op.arguments) for op in script.instructions
+                if op.command in ("playAction2", "playLayeredVocalAction3", "startBlockChance1", "endBlock0")]
+
+    def test_scripts_hold_the_crib_and_sleep_actions(self):
+        groups = chair_frames(self.sources, self.master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True)
+        self.assertEqual([prefix for prefix, *_ in groups], [prefix for prefix, *_ in CRIB_GROUPS])
+        frames = {prefix: [frame for frame, *_ in played] for prefix, _, _, played in groups}
+        self.assertEqual(frames, {prefix: list(range(first, last + 1)) for prefix, (first, last) in FRAMES.items()})
+        marks = {prefix: played for prefix, _, _, played in groups}
+        # Cue 9 marks the second frame of each sleep, and the lie-down's chance between two sounds the frame after it.
+        self.assertEqual(marks["crib-sleep-back-"][1][:3], (7140, 1 << 9, False))
+        self.assertEqual(marks["crib-sleep-tummy-"][1][:3], (357, 1 << 9, False))
+        self.assertEqual([frame for frame, _, scuffle, _ in marks["crib-lie-back-"] if scuffle], [5619])
+        # Action 20, which the crib's drop plays, has 26 frames.
+        landing, complete = held_motion_prefix(20, self.sources, start_state=LANDING_STATES[0],
+                                               end_state=LANDING_STATES[1])
+        self.assertEqual(([frame for frame, *_ in landing], complete), (list(range(2391, 2417)), True))
+        # The metascripts the crib and sleep push, by their first script.
+        self.assertEqual(self.played(577), [("playAction2", 578, 1), ("playAction2", 2, rand2(3, 8))])
+        self.assertEqual(len(self.master.actions[577].scripts), 6)
+        self.assertEqual(self.played(628), [("playAction2", 630, 1), ("playAction2", 2, rand2(2, 4))])
+        self.assertEqual([self.played(630, variant) for variant in (0, 1)],
+                         [[("playLayeredVocalAction3", 112, 1, 0)], [("playLayeredVocalAction3", 113, 1, 0)]])
+        self.assertEqual(self.played(566), [
+            ("playAction2", 2, rand2(2, 4)), ("playAction2", 2, rand2(1, 2)), ("startBlockChance1", 50),
+            ("playAction2", 12, 1), ("playAction2", 493, 1), ("playAction2", 2, rand2(1, 2)), ("endBlock0",)])
+        self.assertEqual(self.played(572), [
+            ("playAction2", 2, rand2(1, 2)), ("playAction2", 12, 1), ("playAction2", 493, 1),
+            ("playAction2", 2, rand2(1, 2)), ("playAction2", 2, rand2(2, 4))])
+        self.assertEqual(self.played(573), [("playAction2", 356, rand2(1, 2)), ("playAction2", 483, 1),
+                                            ("playAction2", 356, rand2(1, 2))])
+        for action, sleep, stir in ((574, 476, 492), (575, 485, 486), (576, 489, 490)):
+            self.assertEqual(self.played(action), [("playAction2", sleep, rand2(2, 5)), ("startBlockChance1", 20),
+                                                   ("playAction2", stir, 1), ("endBlock0",)], action)
+        # 578 and 12 only look and turn.
+        self.assertEqual([self.played(578, variant) for variant in range(4)] + [self.played(12)], [[]] * 5)
+
+    def test_snore_and_shake_actions_use_their_recordings(self):
+        # The master's scripts play just their sound, on frame zero of a zero-frame layer.
+        self.assertEqual(vocal_actions(self.sources, SNORE_ACTIONS), {
+            "616": [(0, ((0, (323, 324, 325)),)), (0, ((0, (326, 327, 328)),))],
+            "617": [(0, ((0, (329, 330, 331)),)), (0, ((0, (332, 333, 334)),))],
+        })
+        for name in ("CUSND", "SHSND", "CRSND"):
+            listing = next(r for r in self.module.resources if (r.kind, r.name) == ("TXT", name))
+            _, rows = sound_paths(self.module, listing)
+            self.assertEqual([PureWindowsPath(row.strip()).stem.lower() for row in rows[323:335]],
+                             [f"snore{phase}{index}" for phase in ("in", "out") for index in range(1, 7)])
+            # Sound types 18 and 19 use surprise and whee on a shake. The CR list borrows three CU sounds.
+            self.assertTrue(all("_surprise" in row.lower() for row in rows[345:353]))
+            self.assertEqual([PureWindowsPath(row.strip()).stem.lower() for row in rows[2452:2474]],
+                             [f"whee{index:02d}" for index in range(1, 23)])
+        played = vocal_actions(self.sources, (111, 681))
+        for name, first, slots in (("111", (11, ((1, (345,)),)), range(345, 353)),
+                                   ("681", (14, ((1, (2452,)),)), range(2452, 2474))):
+            self.assertEqual(played[name][0], first)
+            self.assertEqual(sorted(slot for _, sounds in played[name] for _, ids in sounds for slot in ids),
+                             list(slots))
+
+    def test_crib_sound_list_names_the_crib_recordings(self):
+        room = PeFile(GAME / NURSERY)
+        listing = next(r for r in room.resources if (r.kind, r.name) == ("TXT", "SOUNDS_AREA_NURSERY_CRIB"))
+        _, rows = sound_paths(room, listing)
+        self.assertEqual([PureWindowsPath(rows[slot].strip()).stem.upper() for slot in CRIB_SOUNDS["crib"]],
+                         [f"CRIB{number}" for number in range(1, 8)])
 
 
 if __name__ == "__main__":

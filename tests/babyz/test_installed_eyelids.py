@@ -1,9 +1,7 @@
-"""Compare the documented rules of the baby's eyelids with an installed Babyz.exe, its appearances and its frames.
+"""Compare the baby's eyelids with the stock appearances, scripts and live frames.
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_eyelids`. Each case decodes the
-instructions at addresses named under "The eyelids" in `docs/babyz/live-drawing.md`, so a different build fails instead
-of passing silently. The last case draws every frame the house page shows, in Node. The installation is read, never
-written.
+Set BABYZ_GAME_DIR to the rebuilt files or an installation. With Babyz.exe present the installation checks
+also decode the instructions documented under "The eyelids" in docs/babyz/live-drawing.md.
 """
 import json
 import os
@@ -18,6 +16,7 @@ from tests.babyz.test_doll_drawing import NODE, ROOT
 from tools.babyz.baby_appearance import baby_eyelashes
 from tools.babyz.entry_animation import BLINK_ACTIONS, layered_action
 from tools.babyz.baby_model import house_form
+from tools.babyz.program import script_source
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -67,14 +66,14 @@ console.log(JSON.stringify({eyes, open}));
 """
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the eyelids with Babyz.exe.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to the Babyz installation to compare the eyelids with Babyz.exe.")
 class InstalledEyelidTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import capstone
         cls.exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
         cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        cls.module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
 
     def read(self, address, size):
         offset = self.exe.rva_offset(address - IMAGE_BASE, size)
@@ -201,25 +200,6 @@ class InstalledEyelidTests(unittest.TestCase):
             self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0], address)
         self.assertEqual([struct.unpack("<I", self.read(0x434ee4 + 4 * (kind - 1), 4))[0] for kind in (2, 3, 9, 15)],
                          [0x434d5f, 0x434d71, 0x434df1, 0x434e6b])
-        # Each action plays on the baby's layer, one recording to a script.
-        sources = [("BABY", ScpFile(self.module.get("SCP", "BABY"), command_table(self.exe.data)))]
-        for action in BLINK_ACTIONS:
-            scripts = layered_action(action, sources)
-            self.assertTrue(scripts and all(len(sounds) == 1 for _, sounds in scripts), action)
-
-    def test_the_stock_appearance_colors_its_lids_and_only_the_girls_have_lashes(self):
-        master = lnz_sections(self.module.get("LNZ", "BABYMASTER"))
-        self.assertEqual([row.split(",")[0].split()[0] for row in master["key balls"][:1]], ["63"])
-        self.assertEqual(master["eyes"][0].replace(",", " ").split()[:2], ["36", "35"])
-        self.assertEqual(lnz_sections(self.module.get("LNZ", "CU"))["256 eyelid color"][0].split()[0], "48")
-        lashes = {resource.name for resource in self.module.resources
-                  if resource.kind == "LNZ" and b"\n[Eyelash Info]" in self.module.get("LNZ", resource.name)}
-        self.assertEqual(lashes, {"AG", "AGX", "BG", "BGX", "BRG", "BRGX", "WG", "WGX"})
-        # Each girl's lashes convert, so a saved girl's page draws them (babyz/live-drawing.md#the-lashes).
-        for name in sorted(lashes):
-            with self.subTest(name):
-                read = baby_eyelashes(lnz_sections(self.module.get("LNZ", name)), ["#000000"] * 256)
-                self.assertTrue(read and all(read["brows"]))
 
     def test_the_lashes_follow_the_upper_lid_and_come_after_their_brows(self):
         self.same([
@@ -266,9 +246,37 @@ class InstalledEyelidTests(unittest.TestCase):
         self.assertEqual([struct.unpack("<d", self.read(address, 8))[0]
                           for address in (0x6caf10, 0x6c8a50, 0x6c9df0, 0x6cae98, 0x6c8bc8)], [2, 256, 100, 0.5, 0])
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltEyelidTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.game = Path(GAME_DIR)
+        cls.module = PeFile(cls.game / "Resource/BabyzRez.dll")
+
+    def test_each_layered_blink_action_has_one_recording_per_script(self):
+        sources = [("BABY", ScpFile(self.module.get("SCP", "BABY"), command_table(script_source(self.game))))]
+        for action in BLINK_ACTIONS:
+            scripts = layered_action(action, sources)
+            self.assertTrue(scripts and all(len(sounds) == 1 for _, sounds in scripts), action)
+
+    def test_the_stock_appearance_colors_its_lids_and_only_the_girls_have_lashes(self):
+        master = lnz_sections(self.module.get("LNZ", "BABYMASTER"))
+        self.assertEqual([row.split(",")[0].split()[0] for row in master["key balls"][:1]], ["63"])
+        self.assertEqual(master["eyes"][0].replace(",", " ").split()[:2], ["36", "35"])
+        self.assertEqual(lnz_sections(self.module.get("LNZ", "CU"))["256 eyelid color"][0].split()[0], "48")
+        lashes = {resource.name for resource in self.module.resources
+                  if resource.kind == "LNZ" and b"\n[Eyelash Info]" in self.module.get("LNZ", resource.name)}
+        self.assertEqual(lashes, {"AG", "AGX", "BG", "BGX", "BRG", "BRGX", "WG", "WGX"})
+        # Each girl's lashes convert, so a saved girl's page draws them (babyz/live-drawing.md#the-lashes).
+        for name in sorted(lashes):
+            with self.subTest(name):
+                read = baby_eyelashes(lnz_sections(self.module.get("LNZ", name)), ["#000000"] * 256)
+                self.assertTrue(read and all(read["brows"]))
+
     @unittest.skipUnless(NODE, "Node.js draws the baby's live frames with web/babyz/live-models.mjs")
     def test_closed_lids_cover_both_eyes_of_every_live_frame(self):
-        form = house_form(Path(GAME_DIR))
+        form = house_form(self.game)
         modules = [(ROOT / "web/babyz" / name).as_uri() for name in ("live-models.mjs", "eyes.mjs")]
         done = subprocess.run([NODE, "--input-type=module", "-e", COVER, *modules], input=json.dumps(form), cwd=ROOT,
                               capture_output=True, text=True, check=True, timeout=900)

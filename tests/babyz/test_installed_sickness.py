@@ -1,8 +1,7 @@
-"""Compare the documented rules of the baby's illness and chicken pox with an installed Babyz.exe and its appearances.
+"""Check the chicken pox spots in the stock appearances.
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_sickness`. Each case decodes the
-instructions at addresses named in `docs/babyz/illness.md`, so a different build fails instead of passing silently.
-The installation is read, never written.
+Set BABYZ_GAME_DIR to rebuilt files or an installation. With Babyz.exe present the installation checks
+also decode the instructions documented in docs/babyz/illness.md.
 """
 import os
 from pathlib import Path
@@ -52,14 +51,14 @@ DOSE_WRITES = [(0x5dd672, "mov", "byte ptr [ecx + 0x4570], 1"), (0x5dd6c6, "mov"
                (0x69d90b, "mov", "byte ptr [edx + 0x4570], cl")]
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the illness with Babyz.exe.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to the Babyz installation to compare the illness with Babyz.exe.")
 class InstalledSicknessTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import capstone
         cls.exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
         cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-        cls.module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
 
     def read(self, address, size, image=None, base=IMAGE_BASE):
         image = image or self.exe
@@ -542,13 +541,17 @@ class InstalledSicknessTests(unittest.TestCase):
                    (0x52dc63, "imul", "edx, edx, 0x2c"), (0x52dc69, "mov", "ecx, dword ptr [eax + 0x9b8]"),
                    (0x52dc7c, "call", "dword ptr [eax + 0xc]")])
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltSicknessTests(unittest.TestCase):
     def test_the_spots_come_with_the_adoptable_appearances(self):
         # Seventeen paint balls, all of a negative size, which SetChickenPoxLevel keeps as the spots. No other
         # appearance has a paint ball of a negative size, so a baby drawn from the stock appearance shows no spots.
         sizes = {}
-        for resource in self.module.resources:
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        for resource in module.resources:
             if resource.kind == "LNZ":
-                rows = lnz_sections(self.module.get("LNZ", resource.name)).get("paint ballz", [])
+                rows = lnz_sections(module.get("LNZ", resource.name)).get("paint ballz", [])
                 sizes[resource.name] = [int(row.replace(",", " ").split()[1]) for row in rows]
         self.assertEqual({name for name, found in sizes.items() if any(size < 0 for size in found)}, SPOTTED)
         self.assertEqual({len(sizes[name]) for name in SPOTTED}, {17})

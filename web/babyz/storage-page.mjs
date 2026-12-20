@@ -272,7 +272,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     sickness: 0, medicine: 0, illness: 0, chickenPox: 0, savedTime: now(),
   });
   const adoptionRecord = (name, choice = appearance) => JSON.stringify({version: 1, name, room, care: baby.care,
-    appearance: choice || undefined, house: adoptionId !== first || undefined});
+    appearance: choice || undefined, house: adoptionId !== first || undefined, dislikedFood: baby.dislikedFood});
   function saveBaby(changes, savedTime = now()) {
     if (adoptionId) {
       const care = {...baby.care, ...changes, savedTime};
@@ -373,6 +373,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (found && naming) {
           adoptionName = found.name;
           appearance = found.appearance ?? "";
+          if (adoptionId !== first && found.dislikedFood !== undefined) {
+            baby.dislikedFood = found.dislikedFood;
+            section.dataset.dislikedFoods = String(baby.dislikedFood);
+          }
         } else if (found && (adoptionId ? found.name !== adoptionName || found.appearance || found.house : !sameBaby(found.save, baby.save))) {
           found = undefined;
         }
@@ -646,8 +650,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       try {
         const name = uniqueName(true);
         const id = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
+        // InitNewBabySprite (0x58f574–0x58f5c8) tries one food at 75%. A Milk Bottle adds no dislike.
+        const food = (random() >> 2) % 100 < 75 ? 108 + (random() >> 2) % 9 : 108;
         playWith(id, JSON.stringify({version: 1, name, room, care: initialCare(), house: true,
-          appearance: appearanceInput.value || undefined}));
+          appearance: appearanceInput.value || undefined, dislikedFood: food === 108 ? undefined : food}));
       } catch (error) {
         show(error.message);
       }
