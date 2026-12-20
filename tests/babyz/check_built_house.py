@@ -492,9 +492,9 @@ def check(url):
                 check_progress(page)
                 check_import(page)
                 check_code_adoption(page)
-            except PlaywrightTimeoutError as error:
+            except (PlaywrightTimeoutError, AssertionError) as error:
                 status = page.evaluate('document.getElementById("babyz-storage-status")?.textContent')
-                raise RuntimeError(f"House check timed out. Storage reported {status!r}. Load errors {errors[:5]}") from error
+                raise RuntimeError(f"House check failed. Storage reported {status!r}. Load errors {errors[:5]}") from error
             for room in ("Clothes Closet", "Back Yard", "Attic", "Family Room", "Playroom"):
                 visit(page, room)
             check_records(page)

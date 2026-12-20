@@ -246,7 +246,7 @@ export function houseAppearance(source, name, saved, seed) {
   if (!Object.hasOwn(appearances.forms, name)) return stock;
   const choice = appearances.forms[name];
   const {headBall, sizeDifferences} = choice;
-  const draw = seed && variationDraw(seed);
+  const draw = seed ? variationDraw(seed) : null;
   // The master and the selected style both start from draw zero.
   const projection = appearances.projection;
   const patch = draw && projection && projection.choices[draw(0) % projection.choices.length];

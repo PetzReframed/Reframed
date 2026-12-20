@@ -67,6 +67,10 @@ test("a changed head projection updates face layers without moving the original 
   source.appearances.projection = {ball: 1, choices: [
     {positions: {1: [12, -2, 10]}, layers: {"2:3": null}}, null, {positions: {}, layers: {}},
   ]};
+  // The DOM passes Number(dataset.seed), which is NaN on a plain adoption.
+  for (const seed of [Number(undefined), 0]) {
+    assert.deepEqual(houseAppearance(source, "AB", undefined, seed), houseAppearance(source, "AB"));
+  }
   const reference = houseAppearance(source, "AB", undefined, 1);
   const selected = houseAppearance(source, "AB", undefined, 3);
   const expected = house();
