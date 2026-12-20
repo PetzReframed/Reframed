@@ -65,10 +65,11 @@ export function babyzVoiceGame(doc, words) {
     enable: snapshot,
     disable: snapshot,
     snapshot,
-    words({ids = [], level = 0} = {}) {
+    words({ids = [], level = 0, teach = false} = {}) {
       const word = heardWord(words, ids);
       if (word) {
         const detail = {word: word.id, text: word.text, concept: word.concept, name: word.name};
+        if (teach) detail.teach = true;
         doc.dispatchEvent(new CustomEvent("babyz-voice-word", {detail}));
       } else if (!ids.length) doc.dispatchEvent(new CustomEvent("babyz-voice-sound", {detail: {loud: level > 2}}));
       return true;
@@ -117,6 +118,11 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
       }
       go.addEventListener("click", () => application.voiceOptions.words({ids: [Number(select.value)]}));
       select.hidden = go.hidden = say.hidden = false;
+      const teach = doc.getElementById("babyz-teach");
+      if (teach) {
+        teach.addEventListener("click", () => application.voiceOptions.words({ids: [Number(select.value)], teach: true}));
+        teach.hidden = false;
+      }
     }
   }
   if (!button || !line || !voiceEngineCanRun(view)) return null;

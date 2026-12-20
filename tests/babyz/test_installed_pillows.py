@@ -1,9 +1,7 @@
-"""Compare the White and Blue Pillow with a supplied Babyz installation (babyz/toys.md#the-white-and-blue-pillow).
+"""Compare the White and Blue Pillows with stock Babyz data (babyz/toys.md#the-white-and-blue-pillow).
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_pillows`. The cases compare the bytes of
-`Babyz.exe` and of the two pillow modules at the addresses the page cites, the modules' slots, imports, catalogue and
-filmstrips and the saved Attic's pillows, so a different build fails instead of passing silently, and build the Attic's
-pages in both window layouts. Nothing is written to the installation.
+Set BABYZ_GAME_DIR to rebuilt files or an installation to check the pillow modules, scripts, generated Attic
+placements and both window layouts. An installation also checks the original Babyz.exe routines and ball table.
 """
 import json
 import os
@@ -12,18 +10,23 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import attic_names, room_records
 from tools.babyz.closet import CLOSETS, closet_toys
 from tools.babyz.entry_animation import entry_animation
-from tools.babyz.nursery_browser import filmstrip_group
+from tools.babyz.nursery_browser import filmstrip_group, saved_toy_placements
 from tools.babyz.nursery_preview import centering_offset, named_frame
+from tools.babyz.pose_preview import entry_pose_view
+from tools.babyz.program import script_source
 from tools.babyz.room_browser import PILLOW_INSTRUCTIONS, write_room_page
 from tools.babyz.room_inventory import catalogue
-from tools.babyz.room_preview import ROOMS, room_module
+from tools.babyz.room_preview import ROOMS, room_module, toy_layer
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 # Babyz.exe, by virtual address.
@@ -176,7 +179,8 @@ CLOTH_LINES = {"pickup": 'playFoley(toySounds.clothPickup, "pickup")', "drop": '
                "contact": 'playFoley(toySounds.cloth, "contact")'}
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the pillows.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledPillowTests(unittest.TestCase):
     def test_pillow_code_of_babyz_exe(self):
         exe = pefile.PE(str(Path(GAME_DIR) / "Babyz.exe"))
@@ -197,17 +201,18 @@ class InstalledPillowTests(unittest.TestCase):
                   for match in re.finditer(rb"\xc6[\x80-\x87]\xdc\x3d\x00\x00(.)", code, re.S)}
         self.assertEqual((len(reads), writes), (FLAG_READS, FLAG_WRITES))
         self.assertEqual(code.count(b"\xdc\x3d\x00\x00"), FLAG_READS + len(FLAG_WRITES))
+        self.assertEqual(struct.unpack("<II", exe.get_data(0x794694 + 4 * 16 - base, 8)), (4, 70))
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltPillowTests(unittest.TestCase):
     def test_the_pillows_share_the_house_seating_and_sleeping_actions(self):
         game = Path(GAME_DIR)
-        exe = pefile.PE(str(game / "Babyz.exe"), fast_load=True)
-        self.assertEqual(struct.unpack("<II", exe.get_data(0x794694 + 4 * 16 - exe.OPTIONAL_HEADER.ImageBase, 8)),
-                         (4, 70))
         module = PeFile(game / "Resource/BabyzRez.dll")
-        executable = (game / "Babyz.exe").read_bytes()
+        commands = script_source(game)
         for house in (False, True):
             with self.subTest(house=house):
-                entry = entry_animation(module, executable, 0, 0, pose_variant=0, include_held=True, include_crib=house,
+                entry = entry_animation(module, commands, 0, 0, pose_variant=0, include_held=True, include_crib=house,
                                         include_couch=house, include_table=house, include_reach=True, include_pillow=True)
                 candidate = entry["candidates"][0]
                 self.assertTrue(candidate["scripts"]["pillow"])
@@ -220,6 +225,7 @@ class InstalledPillowTests(unittest.TestCase):
                           if name.startswith("table-drop-")]
                 self.assertEqual(frames, list(range(2301, 2318)))
 
+    @patch("tools.babyz.closet.closet_names", attic_names)
     def test_pillow_modules(self):
         game = Path(GAME_DIR)
         texts = {}
@@ -263,34 +269,25 @@ class InstalledPillowTests(unittest.TestCase):
         # The Attic's closet holds both, before the picture frames the pages carry from it.
         self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[:2], ["White Pillow", "Blue Pillow"])
 
-    def test_saved_attic_keeps_the_pillows_where_the_first_fill_puts_them(self):
-        game = Path(GAME_DIR)
-        data = (game / "Resource/Keys/Host Attic's AlpoInfo.lkv").read_bytes()
-        records = {data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("ascii"): offset
-                   for offset in range(0, len(data), 736)}
-        points = dict(ROOMS["Attic"].larger)
-        for name, (_, _, _, _, _, (left, top, right, bottom)) in PILLOWS.items():
-            with self.subTest(toy=name):
-                # The resting frame centred on the larger layout's first-fill point, with the adjectives of
-                # InitToyExtraCode.
-                dx, dy = centering_offset({"left": left, "top": top, "right": right, "bottom": bottom}, points[name])
-                self.assertEqual(struct.unpack_from("<4i", data, records[name] + 0x210),
-                                 (left + dx, top + dy, right + dx, bottom + dy))
-                adjectives = struct.unpack_from("<39i", data, records[name] + 0x220)
-                self.assertEqual({number: adjectives[number] for number in (*ADJECTIVES, 6)},
-                                 {**ADJECTIVES, 6: SHADES[name]})
-                for number, values in DRAWS.items():
-                    self.assertIn(adjectives[number], values, number)
-
+    @patch("tools.babyz.closet.closet_names", attic_names)
     def test_attic_pages_carry_the_pillows(self):
         game = Path(GAME_DIR)
         points = dict(ROOMS["Attic"].larger)
+        # Both layouts use the same baby and pillow actions.
+        colors = indexed_bitmap(room_module(game, "Attic").get("BMP", ROOMS["Attic"].backdrop))[3]
+        pose = entry_pose_view(game, colors, 0, 0, 0, room_pose=True, interactive=True, reach=True,
+                               live=True, pillow=True)
         pages = {}
         with TemporaryDirectory() as temp:
             for layout in ("larger", "smaller"):
                 page = Path(temp) / f"attic-{layout}.html"
-                write_room_page(game, "Attic", page, smaller_layout=layout == "smaller")
-                pages[layout] = page.read_text(encoding="utf-8")
+                # Check the house parts without embedding and encoding the full pose library twice.
+                rooms = []
+                write_room_page(game, "Attic", page, smaller_layout=layout == "smaller", pose_view=pose, house=rooms)
+                room, = rooms
+                self.assertIn('"data-pillow-ball":4', room.pose_view)
+                parts = room.parts
+                pages[layout] = "\n".join((parts.instructions, parts.scene, parts.data, parts.lines))
         for layout, html in pages.items():
             for name, (kind, _, _, film, used, _) in PILLOWS.items():
                 with self.subTest(layout=layout, toy=name):
@@ -323,7 +320,6 @@ class InstalledPillowTests(unittest.TestCase):
                 self.assertIn("Drag the white pillow, the blue pillow, ", html)
                 self.assertIn(PILLOW_INSTRUCTIONS.strip(), html)
                 self.assertIn("Lower the baby close to the floor over a pillow", html)
-                self.assertIn('"data-pillow-ball":4', html)
                 carry = ("Press the brown rag doll, the blue pillow, the stuffed man or the white pillow "
                          "and drag to carry it.")
                 self.assertEqual(carry in html, layout == "larger")
@@ -340,6 +336,29 @@ class InstalledPillowTests(unittest.TestCase):
                          ["RestingA", "GrabbedA", *["DroppedA"] * 9, *["UsedA"] * 16])
         bank = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', larger)[1])["stuffedMan"]
         self.assertEqual((bank["squeak"], len(bank["clips"])), ([0, 1], 2))
+
+    def test_saved_attic_keeps_the_pillows_where_the_first_fill_puts_them(self):
+        game = Path(GAME_DIR)
+        data = room_records("Attic")
+        records = saved_toy_placements(data, PILLOWS, "Attic")
+        self.assertEqual(set(records), set(PILLOWS))
+        points = dict(ROOMS["Attic"].larger)
+        for name, (_, _, _, _, _, (left, top, right, bottom)) in PILLOWS.items():
+            with self.subTest(toy=name):
+                # The resting frame centred on the larger layout's first-fill point, with the adjectives of
+                # InitToyExtraCode.
+                dx, dy = centering_offset({"left": left, "top": top, "right": right, "bottom": bottom}, points[name])
+                record, = records[name]
+                self.assertEqual(record.rect, (left + dx, top + dy, right + dx, bottom + dy))
+                layer = toy_layer(game, [], name, points[name], 1024, 768, saved_rect=record.rect)
+                self.assertEqual(layer["rect"], record.rect)
+                adjectives = struct.unpack_from("<39i", data, record.record * 736 + 0x220)
+                self.assertEqual((record.size, record.friction, record.gravity, record.elasticity),
+                                 tuple(adjectives[index] for index in (8, 10, 21, 26)))
+                self.assertEqual({number: adjectives[number] for number in (*ADJECTIVES, 6)},
+                                 {**ADJECTIVES, 6: SHADES[name]})
+                for number, values in DRAWS.items():
+                    self.assertIn(adjectives[number], values, number)
 
 
 if __name__ == "__main__":

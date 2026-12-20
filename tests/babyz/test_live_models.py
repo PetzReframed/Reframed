@@ -43,15 +43,22 @@ if (yaw || headTurn || !form.origin) {
 }
 const [x, y] = form.origin;
 let carried = null;
-process.stdout.write(JSON.stringify(numbers.map(number => {
-  const fresh = drawBabyFrame(form, number, null, yaw, trayBall, layers, headTurn);
+// Two laps need two depth orders, but the independent picture and hit data are identical.
+const pictures = Object.create(null), orders = [];
+for (const number of numbers) {
+  if (!pictures[number]) {
+    const fresh = drawBabyFrame(form, number, null, yaw, trayBall, layers, headTurn);
+    pictures[number] = {
+      markup: pictureMarkup(fresh, {dx: -x, dy: -y, clipId: `live-eye-${number}`,
+                                    overId: `live-${number}-over-tray`}),
+      hits: fresh.balls.map(([ball, bx, by, half]) => [ball, bx - x, by - y, half]),
+      attributes: liveFrameAttributes(form, number, form.ballPoints ?? {}, yaw, layers, headTurn),
+    };
+  }
   carried = drawBabyFrame(form, number, carried?.depthOrder, yaw, null, layers, headTurn);
-  return {markup: pictureMarkup(fresh, {dx: -x, dy: -y, clipId: `live-eye-${number}`,
-                                        overId: `live-${number}-over-tray`}),
-          hits: fresh.balls.map(([ball, bx, by, half]) => [ball, bx - x, by - y, half]),
-          attributes: liveFrameAttributes(form, number, form.ballPoints ?? {}, yaw, layers, headTurn),
-          order: carried.balls.map(([ball]) => ball)};
-})));
+  orders.push(carried.balls.map(([ball]) => ball));
+}
+process.stdout.write(JSON.stringify({pictures, orders}));
 """
 # The data of a group that depends on where its frame's balls lie, which the page works out for a group it makes.
 COMPUTED = ("data-hit-balls", "data-hold-center", "data-landing-ball", "data-frame-height", "data-grab-center",
@@ -122,7 +129,9 @@ def live_drawings(form: dict, numbers: list[str], yaw: int = 0, tray_ball: int |
                           input=json.dumps({"form": form, "numbers": numbers, "yaw": yaw, "trayBall": tray_ball,
                                             "layers": layers, "headTurn": head_turn}),
                           cwd=ROOT, capture_output=True, text=True, check=True, timeout=600)
-    return json.loads(done.stdout)
+    result = json.loads(done.stdout)
+    return [{**result["pictures"][str(number)], "order": order}
+            for number, order in zip(numbers, result["orders"], strict=True)]
 
 
 def compare_frame(test: unittest.TestCase, drawing: dict, group: ET.Element) -> None:

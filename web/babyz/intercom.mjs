@@ -298,8 +298,8 @@ function materialAt(materials, cell, x, y) {
 // - bounds(), the rectangle of the frame the toy shows about its place, as {left, top, right, bottom},
 // - position(), its place, or nothing while it has none, drawRect(), its drawn rectangle in the room, and
 //   place([x, y]), which moves it,
-// - contact(), which plays a floor contact, rest(), which the motion calls when it ends, next(update), which runs
-//   `update` at the next update, and draw(range), which draws as (rand() >> 2) % range,
+// - contact(), which plays a floor contact, rest(), which the motion calls when it ends, next(update, addVelocity),
+//   which schedules the next step and keeps its push for a car bump, and draw(range) for (rand() >> 2) % range,
 // - stacker(), a block's rules, if any, roll(vx, vy), a ball's frames, moved(speed) and bounced(), which tell a 3D toy
 //   its speed after an update and that it met the floor. A body may leave these four out.
 // A toy that the motion does not move keeps its place: no update is to come and rest() is not called. While an update
@@ -335,11 +335,26 @@ export function startMotion(body, origin, dx, dy) {
   const scale = Math.min(1, (toy.dataset?.toyKind === "big-teddy-bear" ? 40 : 200) / Math.hypot(dx, dy));
   let vx = dx * scale;
   let vy = dy * scale;
+  let remainderX = 0, remainderY = 0;
   // The case of the other toys leaves out a sprite that moves at 1 or faster (GetSpeed, VA 0x411190).
-  function next(update) {
-    if (toy.dataset && Math.hypot(vx, vy) >= 1) toy.dataset.moving = "";
+  function moving(speed) {
+    if (toy.dataset && speed >= 1) toy.dataset.moving = "";
     else if (toy.dataset) delete toy.dataset.moving;
-    body.next(update);
+  }
+  // AlpoSprite::AddVelocity adds the car's push to the current velocity. SetVelocity clears the
+  // fractional travel at +0x4470 without restarting the fall, ledge slide or roll (VA 0x643620, 0x643379).
+  function addVelocity(dx, dy) {
+    vx += dx;
+    vy += dy;
+    remainderX = remainderY = 0;
+    const speed = Math.hypot(vx, vy);
+    moving(speed);
+    body.moved?.(speed);
+    return speed;
+  }
+  function next(update) {
+    moving(Math.hypot(vx, vy));
+    body.next(update, addVelocity);
   }
   function rest() {
     if (toy.dataset) delete toy.dataset.moving;
@@ -389,7 +404,7 @@ export function startMotion(body, origin, dx, dy) {
     contactSound = false;
   }
   function startRoll(immediate) {
-    let remainderX = 0, remainderY = 0;
+    remainderX = remainderY = 0;
     function roll() {
       const drag = ((100 - body.friction()) | 0) / 100;
       const rect = body.bounds();
@@ -658,6 +673,9 @@ export function toyTurns({rotation, resting, freeAim = []}, draw) {
   };
 }
 
+// A ZIP with room settings replaces the house before the old page finishes closing.
+const roomsRestored = doc => doc?.getElementById?.("babyz-storage")?.dataset?.roomsRestored === "true";
+
 // The Kitchen's Milk Bottle, Spoon and foods are bound by their own modules and fall, rebound and roll by the same
 // physics (babyz/kitchen.md#the-fall-of-the-kitchens-toys). Such a module asks for a motion with a babyz-toy-motion
 // event on the document, whose detail gives
@@ -671,7 +689,7 @@ export function toyTurns({rotation, resting, freeAim = []}, draw) {
 //   `moving` and the bottom of that rectangle once it lies still. The listener goes on turning the toy after the motion
 //   ends until each rotation has reached its aim, and calls rest() then.
 // When an update is to come the listener gives the detail `stop`, which holds the motion as a grab does, and `resume`,
-// which lets a held motion go on. Without them the toy stays where it is.
+// which lets a held motion go on. While the toy moves, a car can also add to its velocity through addVelocity.
 export function bindToyMotion(doc, clock = globalThis) {
   // The motions under way, each as the function that runs its next update, and the 3D toys that have bounced.
   const moving = new Set(), bouncedToys = new WeakSet();
@@ -684,10 +702,11 @@ export function bindToyMotion(doc, clock = globalThis) {
       moving.delete(run);
       const update = waiting;
       waiting = null;
-      update();
+      if (!roomsRestored(doc)) update();
     }
-    function next(update) {
+    function next(update, addVelocity) {
       waiting = update;
+      detail.addVelocity = addVelocity;
       moving.add(run);
       timer = clock.setTimeout(run, 30);
     }
@@ -745,10 +764,11 @@ export function bindToyMotion(doc, clock = globalThis) {
       moving.delete(run);
       delete toy.dataset?.moving;
     };
-    detail.resume = () => next(waiting);
+    detail.resume = () => next(waiting, detail.addVelocity);
   });
   // A page that closes runs each motion to its end at once, so the Kitchen keeps the place where the toy comes to rest.
   clock.addEventListener?.("pagehide", () => {
+    if (roomsRestored(doc)) return;
     for (const run of [...moving]) while (moving.has(run)) run();
   });
 }
@@ -854,6 +874,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const pictureFrame = kind.endsWith("-picture-frame");
   const wallFrame = pictureFrame && toy.dataset.wallFrame !== undefined;
   let photo = null, inset = wallFrame ? toy.querySelector("[data-picture-inset]") : null;
+  // The Nursery's fitted frame starts on the wall. Camera and closet copies start on RestingA,
+  // also when reading their older records which only kept a position and optional photograph.
+  const floorFrame = wallFrame && !inset;
   // The Cuckoo Clock is a Sprite_Cloc, with ToySprite's grab, AlpoSprite's hold anchor and physics, and its own
   // release and rest: let go on a wall it hangs there, and elsewhere it falls. Its update, which swings its pendulum,
   // draws its hands and sends the cuckoo out, runs in web/babyz/cuckoo-clock.mjs (babyz/toys.md#the-cuckoo-clock).
@@ -951,7 +974,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     : turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
     : book ? [pages[page - 1]]
     : attached ? frames("Stuck")
-    : frames(block ? "StackNeutral" : wallToy ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
+    : frames(block ? "StackNeutral" : wallToy && !floorFrame ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
       : toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
   rest.setAttribute("data-toy-rest", "");
@@ -967,7 +990,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // Sprite_Cloc's constructor makes a new clock not physical (VA 0x6977eb): it hangs, rests on HangingA and comes to
   // it through MountedA. A clock that fell is physical and shows DroppedA and RestingA (Sprite_Cloc::RunClicksDropped,
   // VA 0x697b97, RemInHostExtraCode, VA 0x69833d).
-  let physical = false;
+  let physical = floorFrame;
   function settle(falls) {
     physical = falls;
     [rest] = frames(falls ? "RestingA" : magnet ? "Stuck" : "HangingA");
@@ -1050,7 +1073,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The clock's record keeps whether it is physical, as the original's saved data does (Sprite_Cloc's destructor and
   // InitToyExtraCode, VA 0x69783f, 0x697a60), so its rectangle fits the frame it rests on.
   // Sprite_Pict also saves its Physical flag separately from the picture (VA 0x6a2c71).
-  if (wallToy && saved?.physical === true) settle(true);
+  if (wallToy && typeof saved?.physical === "boolean") settle(saved.physical);
   if (magnet) settle(typeof saved?.stuck === "boolean" ? !saved.stuck : !attached);
   // A seed's record keeps what the seed is, so its rectangle fits the frame it shows. What the original keeps of a
   // seed between visits is not established (babyz/toys.md#not-established).
@@ -1078,7 +1101,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   if (book) toy.dataset.pictureBook = String(page);
   if (doll && saved && !validRect) rest = firstDollFrame();
   if (car && !validRect) face(1);
-  if (wallToy && !validRect) settle(false);
+  if (wallToy && !validRect) settle(floorFrame);
   if (magnet && !validRect) settle(!attached);
   // Sprite_Seed's constructor draws a new seed's variety and then its first wait (VA 0x6a8718).
   if (sown && !(keptSeed && validRect)) {
@@ -1218,17 +1241,17 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const pending = new Map();
   const motionTime = magnet || doll || wallFrame || plant ? 1000 / 14 : 30;
   const frameTime = book ? 1000 / 14 : motionTime;
-  function nextTick(kind, callback, delay = kind === "filmstrip" ? frameTime : motionTime) {
+  function nextTick(kind, callback, delay = kind === "filmstrip" ? frameTime : motionTime, addVelocity) {
     // The Red Toy Car takes its physics step before it drives and only while its room is shown.
     if (car && kind === "motion") {
-      pending.set(kind, {callback});
+      pending.set(kind, {callback, addVelocity});
       return;
     }
     const id = clock.setTimeout(() => {
       pending.delete(kind);
       callback();
     }, delay);
-    pending.set(kind, {id, callback});
+    pending.set(kind, {id, callback, addVelocity});
   }
   let handId = null, handTick = -1, hand = null, previousHand = null;
   let lastFreePosition = null;
@@ -1269,7 +1292,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function savePosition() {
     // The Medicine Dropper's constructor makes it not saveable, byte 0x3de0 (VA 0x6243ce), so the room keeps no record
     // of it.
-    if (away || !positionDirty || !lastFreePosition || toy.dataset?.unsaved !== undefined) return;
+    if (away || !positionDirty || !lastFreePosition || toy.dataset?.unsaved !== undefined ||
+        roomsRestored(toy.ownerDocument)) return;
     if (doll && (turnTimer !== null || pointer !== null || babyHolds || pending.has("motion"))) return;
     // Reload shows the resting artwork, which may extend beyond the last dropped frame. A car's is that of its heading,
     // and a bottle's that of its cap, which comes back with a reload.
@@ -1303,6 +1327,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // A page that closes runs the toy's motion to its end at once, so the room keeps the place where the toy comes to
   // rest, as the Kitchen keeps its toys', and not a place in the air.
   clock.addEventListener?.("pagehide", () => {
+    if (roomsRestored(toy.ownerDocument)) return;
     for (let motion = pending.get("motion"); motion; motion = pending.get("motion")) {
       clock.clearTimeout(motion.id);
       pending.delete("motion");
@@ -1447,7 +1472,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-frame-inset", {detail: {image: inset, photo, width, height}}));
   }
   if (inset) positionInset();
-  if (pictureFrame && !wallFrame) {
+  if (pictureFrame && !inset) {
     if (validRect && typeof saved.photo?.key === "string" && typeof saved.photo.id === "string") framePhoto(saved.photo);
     toy.addEventListener("babyz-camera-drop", ({detail}) => {
       // BabyPhotos::on_add_photo_to_new_photo_frame sets the physical flag and positions the frame at
@@ -1470,7 +1495,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (stacker && before && (before[0] !== at[0] || before[1] !== at[1])) stacker.moved();
     },
     draw, friction: () => friction, stacker: () => stacker, bounds: () => frameBounds(current),
-    position: () => lastFreePosition, rest: savePosition, next: update => nextTick("motion", update),
+    position: () => lastFreePosition, rest: savePosition,
+    next: (update, addVelocity) => nextTick("motion", update, motionTime, addVelocity),
     roll: ball ? rollFrame : undefined,
     moved(pace) {
       speed = pace;
@@ -2349,7 +2375,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       }
       if (fromChest !== null) restoreSlot(fromChest);
       fromChest = null;
-      for (const [kind, {callback}] of pending) nextTick(kind, callback);
+      for (const [kind, {callback, addVelocity}] of pending) nextTick(kind, callback, undefined, addVelocity);
       // The grab took a block out of its structure. It stands on it again where it can, and falls where it cannot.
       if (stacker && stacker.drop() !== "stack" && !pending.has("motion")) {
         lastFreePosition = translation();
@@ -2824,7 +2850,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       place([x, y]);
       savePosition();
       checkBrush();
-      startToyMotion(lastFreePosition, 0, 0);
+      startToyMotion(lastFreePosition, 0, 0, true);
     });
     toy.addEventListener("babyz-chest-take", ({detail}) => {
       const {scene: target, pointer: press} = detail;
@@ -2902,35 +2928,34 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (left < r && top < b && l < right && t < bottom) under.push(toy);
     });
   }
-  // AlpoSprite::AddVelocity gives the toy the car's push (VA 0x643620), which the page starts as a throw from where the
-  // toy lies, in place of any motion it had. AlpoSprite::SetUsed then shows UsedA and RestingA when the filmstrip
-  // names UsedA and no frame is to come, and plays a slow drop. Without UsedA it plays one when the toy moves at 30 or
-  // faster (VA 0x642f7b). The pages' toys that a car can push are the balls, whose motion shows the frames they
-  // queue, the Rattle and other cars. A push only changes the flight of a car already in motion.
-  function pushed(dx, dy, use = false) {
+  // The car adds to a moving toy's velocity before SetUsed checks its speed (VA 0x6431a0).
+  // A baby swat supplies its own velocity and may ask for a separate use.
+  function pushed(dx, dy, swat) {
     // Sprite_Block_X1::SetUsed takes a block out of its structure as a grab does (VA 0x61952b).
     stacker?.leave();
     const motion = pending.get("motion");
-    if (motion) {
+    const addVelocity = !swat && motion?.addVelocity;
+    if (motion && !addVelocity) {
       clock.clearTimeout(motion.id);
       pending.delete("motion");
     }
     lastFreePosition = translation();
     positionDirty = true;
-    const speed = Math.hypot(dx, dy);
+    const speed = addVelocity ? addVelocity(dx, dy) : Math.hypot(dx, dy);
     // The baby uses the toy after a hit. Its own SetUsed supplies both the filmstrip and the sound.
-    if (!use && ball && !queue.length) queue = [...rolls[0], rest];
-    if (!use && (ball || speed >= 30)) {
+    if (!swat?.use && ball && !queue.length) queue = [...rolls[0], rest];
+    if (!swat?.use && (ball || speed >= 30)) {
       groundContact();
       toySound(foley + "-drop");
     }
+    if (addVelocity) return;
     if (turning || doll) {
       letGo(speed);
       if (doll) nextDollFrame();
       else if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
     }
     startToyMotion(lastFreePosition, dx, dy, Boolean(motion));
-    if (use) used(true, speed);
+    if (swat?.use) used(true, speed);
   }
   // The baby's own pick-up, let-go and swat reach the toy as document events that name its id
   // (web/babyz/entry-playback.mjs, babyz/toys.md#playing-with-the-toy). A toy the baby holds follows the baby's hand
@@ -2999,7 +3024,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     stillBall();
   });
   toy.ownerDocument?.addEventListener?.("babyz-toy-swat", event => {
-    if (named(event) && pointer === null) pushed(event.detail.dx, event.detail.dy, event.detail.use);
+    if (named(event) && pointer === null) pushed(event.detail.dx, event.detail.dy, event.detail);
   });
   // The crawl's nudge gives a toy in the room a velocity alone (babyz/autonomous-play.md#toys-in-the-way):
   // AlpoSprite::SetVelocity sets its speed and heading (VA 0x643285), which the page starts as a throw from where the

@@ -199,6 +199,8 @@ class ImageInputsTests(unittest.TestCase):
         self.assertTrue({'ready', 'runtime_assets', 'web-build', 'web-compression', 'runtime', 'asset-brotli-check'} <= dependencies('default'))
         self.assertNotIn('runtime_assets', dependencies('runtime'))
         self.assertNotIn('web-build', dependencies('asset-brotli-check'))
+        self.assertIn('web-build', dependencies('record-tools'))
+        self.assertNotIn('record-tools', dependencies('default'))
         check = (ROOT / 'Dockerfile').read_text().split('AS asset-brotli-check', 1)[1].split('\nFROM ', 1)[0]
         self.assertIn('COPY tools/shared/http_brotli.mjs tools/shared/', check)
         self.assertNotIn('COPY --from=runtime_assets', check)
@@ -429,7 +431,8 @@ class ImageInputsTests(unittest.TestCase):
     def test_pull_request_scope_skips_the_image_job_only_for_paths_that_cannot_reach_it(self):
         needed = pr_image_scope.image_tests()
         # What the image job runs, and what those files import (also the launch guard the tests package installs).
-        for path in ('tests/petz/check_native_cursor_browser.py', 'tests/petz/check_browser_mobile_webkit.py',
+        for path in ('tests/babyz/test_installed_picture_frames.py', 'tests/babyz/room_fixture.py',
+                     'tests/petz/check_native_cursor_browser.py', 'tests/petz/check_browser_mobile_webkit.py',
                      'tests/petz/browser_packet_cache_probe.py', 'tests/petz/native_manual_close.py',
                      'tests/shared/test_help_resources.py', 'tests/petz/browser-help-find.test.mjs',
                      'tests/petz/browser-local-files.test.mjs', 'tests/petz/browser-container-form.test.mjs',
@@ -471,6 +474,7 @@ class ImageInputsTests(unittest.TestCase):
             workflow = root / pr_image_scope.IMAGE_WORKFLOW
             workflow.parent.mkdir(parents=True)
             workflow.write_text('run: python -m unittest tests.entry tests.removed deploy.test_direct\n'
+                                'run: python -m tests.babyz.check_rebuilt\n'
                                 'run: python deploy/probe.py\n'
                                 'run: node --test tests/fixture.js\n', encoding='utf-8')
             tests = root / 'tests'
@@ -483,7 +487,7 @@ class ImageInputsTests(unittest.TestCase):
             (deploy / 'probe.py').write_text('from .helper import probe\n', encoding='utf-8')
             (deploy / 'helper.py').write_text('from deploy.test_support import sample\n', encoding='utf-8')
             removed = {'tests/removed.py', 'tests/removed_dependency.py', 'tests/removed-fixture.js',
-                       'deploy/test_direct.py', 'deploy/test_support.py'}
+                       'deploy/test_direct.py', 'deploy/test_support.py', 'tests/babyz/test_installed_removed.py'}
             changes = removed | {'tests/unrelated.py', 'deploy/test_unrelated.py'}
             needed = pr_image_scope.image_tests(root, changes)
             self.assertEqual(changes & needed, removed)

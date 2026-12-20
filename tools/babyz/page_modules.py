@@ -21,7 +21,7 @@ STORAGE_MODULE = WEB / "babyz/storage-page.mjs"
 CLOSET_MODULE = WEB / "babyz/closet.mjs"
 # The dolls and the baby's frames drawn live with the shared ball renderer, whose modules it imports
 # (babyz/live-drawing.md#on-the-pages).
-LIVE_MODULE = WEB / "babyz/live-models.mjs"
+LIVE_MODULE = WEB / "babyz/live-models-page.mjs"
 DOLL_MODULE = WEB / "babyz/doll.mjs"
 SPEECH_MODULE = WEB / "babyz/speech.mjs"
 # The entries of a playable room's import map: the renaming form, the storage controls, the Back Up and Restore

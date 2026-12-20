@@ -50,8 +50,50 @@ export function readBabySaveParts(bytes) {
   throw new Error("Invalid Babyz body checksum or portrait framing.");
 }
 
+// The checked save has one portrait for each baby in the file.
+export function hasDependentPortrait(bytes, bodyEnd) {
+  const at = bodyEnd + portraitMarker.length;
+  const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(at, true);
+  return at + 4 + size < bytes.length;
+}
+
 export function readBabySave(bytes) {
   return readBabySaveParts(bytes).name;
+}
+
+// InitBabySprite selects the form in baby.dat order (0x4fa400).
+const adoptionForms = ["AB", "ABX", "AG", "AGX", "BB", "BBX", "BG", "BGX",
+  "BRB", "BRBX", "BRG", "BRGX", "WB", "WBX", "WG", "WGX"];
+const adoptionAlphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ0123456789";
+
+export function savedBabyCode(bytes) {
+  readBabySaveParts(bytes);
+  const slot = bytes.subarray(0x330, 0x430);
+  const end = slot.indexOf(0);
+  if (end < 0) return null;
+  const code = String.fromCharCode(...slot.subarray(0, end)).trim();
+  return parseAdoptionCode(code);
+}
+
+export function savedBabyAppearance(bytes) {
+  return savedBabyCode(bytes)?.appearance ?? null;
+}
+
+export function parseAdoptionCode(code) {
+  const match = /^(\d{1,10})-([a-zA-Z0-9]{4})-([a-zA-Z0-9]{4})-([a-zA-Z0-9]{3})$/.exec(code.trim());
+  if (!match) return null;
+  const seed = Number(match[1]);
+  const values = Array.from(match[2] + match[3] + match[4], letter => adoptionAlphabet.indexOf(letter) - 1);
+  if (values.includes(-2)) return null;
+  const [style, mode] = values, [check, tens, units, version] = values.slice(7);
+  // The checksum includes all five garment slots, even when empty (-1).
+  const garments = values.slice(2, 7).reduce((sum, slot) => sum + Math.abs(slot), 0);
+  const fatness = 10 * tens + units;
+  const total = seed + style + mode + garments + fatness + (version & 1);
+  if (seed > 0x7fffffff || style < 0 || style >= adoptionForms.length || mode < 0 || mode > 2 ||
+      fatness < 0 || fatness > 100 || (version >> 1) !== 1 || total % 41 !== check) return null;
+  return {appearance: adoptionForms[style], seed, outfit: values.slice(2, 2 + [0, 1, 5][mode]),
+    fatness, twins: Boolean(version & 1)};
 }
 
 export function renameBabySave(bytes, name) {

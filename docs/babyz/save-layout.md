@@ -1,5 +1,7 @@
 # Inside a Babyz save
 
+[Import .baby](storage.md#import-a-baby-into-the-house) uses the [browser layout reader](../../web/babyz/save-layout.mjs) to locate editable records. It bounds every counted array by the checked body length, walks ancestry without recursion and requires the dependent flag to agree with the portrait count. The [generated file checks](../../tests/babyz/nursery-save-copy.test.mjs) include different appearance caches, dependent records and damaged counts.
+
 Use the [read-only layout tool](../../tools/babyz/save_layout.py) to locate a record in a local `.baby` file of version `0x0acb0002`.
 
 ```sh
@@ -16,7 +18,7 @@ The original game keeps the current room in a setting called `Oberon's Area`. `I
 
 Sending a baby to Grandma's House moves its `.baby` file from `Adopted Babyz` into `Grandma's House`. The return dialog looks for `*.baby` files there and moves the selected file back. The two calls to `MoveFileA` are at `0x5178a1` and `0x517f9d`. Each direction has a numbered name for a collision. This is separate from the Baby Book and BabyPix.
 
-The send dialog checks for a dependent and refuses to send the only adopted baby (`0x517275–0x5172ac`). The return dialog checks the count against three and counts babies in the Nursery crib (`0x517e14–0x517e51`). The prepared house has a single baby, so it offers no transfer to Grandma's House. The [installation checks](../../tests/babyz/test_installed_save_layout.py) read the program without moving any files.
+The send dialog checks for a dependent and refuses to send the only adopted baby (`0x517275–0x5172ac`). The return dialog checks the count against three and counts babies in the Nursery crib (`0x517e14–0x517e51`). [The stock house](storage.md#grandmas-house) keeps a list of visitors. Only one baby plays at a time, so bringing a baby home cannot exceed the limit of three in play. A separately prepared single-baby page has no transfer controls. The [installation checks](../../tests/babyz/test_installed_save_layout.py) read the program without moving any files.
 
 ## Header and fixed positions
 

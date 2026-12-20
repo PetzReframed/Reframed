@@ -441,6 +441,31 @@ test("a car stays quiet in the chest and drives against its new room's horizon a
                              heading: 3, beep: 4, destination: "Family Room"});
 });
 
+test("a smaller chest spills a car using the destination room's smooth horizon", () => {
+  const first = loadedCar();
+  first.release(500);
+  assert.equal(JSON.parse(first.records.get(carKey)).chest, 2);
+  // The car spills at the left edge with its bottom at 384. The floor under both occupied
+  // columns is 454. The other fourteen columns put the smooth horizon at 384 or 383.
+  for (const [other, remaining] of [[374, "64"], [373, undefined]]) {
+    const {car, family, records, update, pagehide} = loadedCar(undefined, new Map(first.records));
+    family.querySelector("[data-room-floors]").dataset.roomFloors = Array(16).fill(other).fill(454, 0, 2).join(",");
+    car.dispatchEvent(new CustomEvent("babyz-chest-transfer", {detail: {scene: family, slot: null}}));
+    assert.equal(car.ownerSVGElement.parentElement, family);
+    assert.equal(car.dataset.chestSlot, undefined);
+    assert.equal(JSON.parse(records.get(carKey)).rect[3], 384);
+    update();
+    // When the car falls, the first step of gravity takes six pixels off the 70-pixel gap.
+    assert.equal(car.dataset.fall, remaining);
+    pagehide();
+    const saved = JSON.parse(records.get(carKey));
+    assert.equal(saved.destination, "Family Room");
+    assert.equal(saved.chest, undefined);
+    if (remaining) assert.ok(saved.rect[3] >= 454);
+    else assert.equal(saved.rect[3], 384);
+  }
+});
+
 test("a car reloaded in the Family Room can travel back to the Playroom and drive under the arrow keys", () => {
   const first = loadedCar();
   first.release(500);

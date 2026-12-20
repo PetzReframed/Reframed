@@ -1,8 +1,8 @@
 """Compare the prepared Kitchen's spoon feeding and food closet with a supplied Babyz installation
 (babyz/feeding.md#spoon-and-hand-feeding, babyz/kitchen.md#the-food-closet).
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_spoon`. Each case compares the bytes at
-the addresses the pages cite, so a different build fails instead of passing silently. Nothing is written.
+Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_spoon`. The live poses and eating
+sounds also run against rebuilt files. The code comparisons need the original executable. Nothing is written.
 """
 import json
 import os
@@ -10,17 +10,20 @@ from pathlib import Path
 import struct
 import subprocess
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from server.petz.assets import PeFile, lnz_sections, numbers
 from server.petz.scp import ScpFile, command_table, motion_frames
 from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_doll_drawing import NODE, ROOT, prepared_picture
 from tools.babyz.entry_animation import SPOON_GROUPS, chair_frames, layered_actions, metascripts
 from tools.babyz.kitchen_closet import AWAY_OFFSET, CLOSET, DOOR, SLOT_EDGES, catalogue_order, door_regions
 from tools.babyz.kitchen_feeding import SPOON_BITTEN_BALLS, SPOON_DIP_BALL, SPOON_FOOD_BALLS, spoon_view
 from tools.babyz.kitchen_fridge import CAPACITY, FOOD_COLORS, FOOD_DIP_SOUNDS, bounds, frames_of
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
+from tools.babyz.program import script_source
 from tools.babyz.nursery_preview import named_frame, resting_3d_toy
 from tools.babyz.pose_tears import after_tilt, rotate_pair, rotation_coefficients
 from tools.babyz.room_inventory import catalogue, sound_paths
@@ -182,12 +185,10 @@ def register_stores(code: bytes) -> dict[int, int]:
     return stores
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the spoon feeding.")
-class InstalledSpoonTests(unittest.TestCase):
+class SpoonInputs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.game = Path(GAME_DIR)
-        cls.exe = PeFile(cls.game / "Babyz.exe")
         cls.room = PeFile(cls.game / KITCHEN_MODULE)
 
     @staticmethod
@@ -195,11 +196,40 @@ class InstalledSpoonTests(unittest.TestCase):
         offset = module.rva_offset(rva, size)
         return module.data[offset:offset + size]
 
+
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
+class InstalledSpoonTests(SpoonInputs):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.exe = PeFile(cls.game / "Babyz.exe")
+
     def test_executable_code_of_the_dip_the_bite_and_the_closet(self):
         for address, expected in EXE_CODE:
             with self.subTest(address=hex(address)):
                 self.assertEqual(self.code(self.exe, address - IMAGE_BASE, len(expected) // 2).hex(), expected)
 
+    def test_loaded_and_new_spoons_clear_the_food_before_the_new_toy_test(self):
+        # ToySprite::InitToy passes the new-toy flag to slot +0x3e8 in either case.
+        self.assertEqual(self.code(self.exe, 0x679148 - IMAGE_BASE, 22).hex(),
+                         "8b450c508a4d08518b55fc8b028b4dfcff90e8030000")
+        spoon = PeFile(self.game / "Resource/Toyz/Spoon.toy")
+        # The module installs the table at 0x10002600. InitToyExtraCode calls slot +0x444 before testing
+        # the flag. Its imported ClearFood clears the food byte at 0x4570 and sets adjective 12 to zero.
+        self.assertEqual(self.code(spoon, 0x137f, 6).hex(), "c70600260010")
+        self.assertEqual(self.code(spoon, 0x2600 + 0x3e8, 4).hex(), "20110010")
+        self.assertEqual(self.code(spoon, 0x1149, 18).hex(), "ff92440400008a44240884c00f840c010000")
+        self.assertEqual(self.code(spoon, 0x2600 + 0x444, 4).hex(), "90170010")
+        self.assertEqual(self.code(spoon, 0x1790, 6).hex(), "ff2580200010")
+        name = int.from_bytes(self.code(spoon, 0x2080, 4), "little") + 2
+        self.assertEqual(self.code(spoon, name, 64).partition(b"@@")[0], b"?ClearFood@Sprite_Spoon")
+        self.assertEqual(self.code(self.exe, 0x63e1d8 - IMAGE_BASE, 11).hex(), "c68070450000006a006a0c")
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@patch("tools.babyz.closet.closet_names", attic_names)
+class RebuiltSpoonTests(SpoonInputs):
     def test_kitchen_code_of_the_right_cabinet_door_and_the_closet_slots(self):
         for rva, expected in KITCHEN_CODE:
             with self.subTest(rva=hex(rva)):
@@ -246,22 +276,6 @@ class InstalledSpoonTests(unittest.TestCase):
                 self.assertEqual((store[:6].hex(), struct.unpack_from("<I", store, 6)[0]),
                                  ("c783a43d0000", FOOD_COLORS[toy]))
 
-    def test_loaded_and_new_spoons_clear_the_food_before_the_new_toy_test(self):
-        # ToySprite::InitToy passes the new-toy flag to slot +0x3e8 in either case.
-        self.assertEqual(self.code(self.exe, 0x679148 - IMAGE_BASE, 22).hex(),
-                         "8b450c508a4d08518b55fc8b028b4dfcff90e8030000")
-        spoon = PeFile(self.game / "Resource/Toyz/Spoon.toy")
-        # The module installs the table at 0x10002600. InitToyExtraCode calls slot +0x444 before testing
-        # the flag. Its imported ClearFood clears the food byte at 0x4570 and sets adjective 12 to zero.
-        self.assertEqual(self.code(spoon, 0x137f, 6).hex(), "c70600260010")
-        self.assertEqual(self.code(spoon, 0x2600 + 0x3e8, 4).hex(), "20110010")
-        self.assertEqual(self.code(spoon, 0x1149, 18).hex(), "ff92440400008a44240884c00f840c010000")
-        self.assertEqual(self.code(spoon, 0x2600 + 0x444, 4).hex(), "90170010")
-        self.assertEqual(self.code(spoon, 0x1790, 6).hex(), "ff2580200010")
-        name = int.from_bytes(self.code(spoon, 0x2080, 4), "little") + 2
-        self.assertEqual(self.code(spoon, name, 64).partition(b"@@")[0], b"?ClearFood@Sprite_Spoon")
-        self.assertEqual(self.code(self.exe, 0x63e1d8 - IMAGE_BASE, 11).hex(), "c68070450000006a006a0c")
-
     def test_spoon_module_and_model(self):
         spoon = PeFile(self.game / "Resource/Toyz/Spoon.toy")
         for rva, expected in SPOON_CODE:
@@ -279,10 +293,45 @@ class InstalledSpoonTests(unittest.TestCase):
         self.assertEqual(len(empty["points"]), 23)
         self.assertNotEqual(full["shapes"], empty["shapes"])
 
+    def test_scripts_hold_the_bite_and_the_layered_eating_actions(self):
+        module = PeFile(self.game / "Resource/BabyzRez.dll")
+        specs = command_table(script_source(self.game))
+        master = ScpFile(module.get("SCP", "BABY"), specs)
+        sources = [("BABY", master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
+        (prefix, start, end, frames), = chair_frames(sources, master, SPOON_GROUPS)
+        self.assertEqual((prefix, start, end), ("spoon-bite-", 42, 42))
+        self.assertEqual([frame for frame, *_ in frames], list(range(2563, 2582)))
+        self.assertEqual(metascripts(sources, (464,)), {"464": [
+            [["playAction2", 433, ["rand2", 1, 3]]],
+            [["startBlockLoop1", ["rand2", 1, 2]], ["lookAtUserEarCock0"],
+             ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]],
+            [["playAction2", 433, 1], ["startBlockLoop1", ["rand2", 1, 2]], ["lookAtRandomPt0"],
+             ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]]]})
+        self.assertEqual(motion_frames(master.scripts[master.actions[433].scripts[0]]), list(range(2940, 2956)))
+        # A bite from the hand plays action 344, the chomp alone (babyz/feeding.md#a-treat-from-the-hand).
+        chomp = (0, (2420, 2421, 2422, 2423))
+        chews = [(12, 2400), (12, 2405), (11, 2410), (11, 2400), (11, 2405), (11, 2410),
+                 (8, 2405), (8, 2400), (8, 2410)]
+        self.assertEqual(layered_actions(sources), {
+            "bite": [(0, ((0, (2430, 2431, 2432, 2433)), chomp)), (0, ((0, (2434, 2435, 2436)), chomp))],
+            "chew": [(count, ((1 if count == 8 else 2, tuple(range(slot, slot + 5))),)) for count, slot in chews],
+            "swallow": [(13, ((2, (2440,)),))] * 2, "hand-bite": [(0, (chomp,))]})
+
+    def test_food_closet_lists_the_spoon_first(self):
+        order = catalogue_order(self.game)
+        self.assertEqual(order[:6], FIRST_STEP)
+        self.assertEqual(len(order), 12)
+        ids = [next(record["id"] for record in catalogue(PeFile(self.game / "Resource/Toyz" / f"{toy}.toy"))
+                    if record["flags"] & 0x8000) for toy in order]
+        self.assertEqual(ids[:6], [10071, 10070, 10060, 10043, 10040, 10039])
+        self.assertEqual(ids, sorted(ids, reverse=True))
+        self.assertEqual(AWAY_OFFSET, 2)
+
     @unittest.skipUnless(NODE, "Node.js draws the converted Spoon")
     def test_the_held_spoon_projects_the_same_balls_as_its_prepared_poses(self):
-        _, _, _, colors = indexed_bitmap(self.room.get("BMP", "KITCHEN"))
-        view = spoon_view(self.game, colors, 400, 300, (200, 150),
+        game = Path(GAME_DIR)
+        _, _, _, colors = indexed_bitmap(PeFile(game / KITCHEN_MODULE).get("BMP", "KITCHEN"))
+        view = spoon_view(game, colors, 400, 300, (200, 150),
                           {"banana-food-jar": FOOD_COLORS["Banana Food Jar"]}, live=True)
         spoon = ET.fromstring(view).find("./g")
         encoded = spoon.find("./g[@id='spoon-live']").get("data-model")
@@ -295,6 +344,7 @@ process.stdout.write(JSON.stringify({
   empty: spoonFrame(model, rest, null, false),
   bitten: spoonFrame(model, rest, null, true),
   "full-banana-food-jar": spoonFrame(model, rest, "banana-food-jar", false),
+  "full-treat": spoonFrame(model, rest, "cookie", false),
   turned: spoonFrame(model, {yaw: 30, rotationYZ: 6}, null, false).data,
   near: spoonFrame(model, {yaw: 30, rotationYZ: 6, distance: 16}, null, false).data
 }));
@@ -303,7 +353,9 @@ process.stdout.write(JSON.stringify({
         done = subprocess.run([NODE, "--input-type=module", "-e", script % module], input=encoded, cwd=ROOT,
                               capture_output=True, text=True, check=True, timeout=30)
         live = json.loads(done.stdout)
-        for node in spoon.findall("./g[@data-spoon-pose]"):
+        poses = spoon.findall("./g[@data-spoon-pose]")
+        self.assertEqual([node.get("data-spoon-pose") for node in poses], ["empty", "bitten", "full-banana-food-jar", "full-treat"])
+        for node in poses:
             with self.subTest(pose=node.get("data-spoon-pose")):
                 prepared = prepared_picture(ET.tostring(node, encoding="unicode"))
                 self.assertEqual(prepared_picture(live[node.get("data-spoon-pose")]["markup"]), prepared)
@@ -326,47 +378,14 @@ process.stdout.write(JSON.stringify({
             self.assertEqual(live["turned"][name + "Ball"], turned(index, 100))
             self.assertEqual(live["near"][name + "Ball"], turned(index, 37))
 
-    def test_scripts_hold_the_bite_and_the_layered_eating_actions(self):
-        module = PeFile(self.game / "Resource/BabyzRez.dll")
-        specs = command_table((self.game / "Babyz.exe").read_bytes())
-        master = ScpFile(module.get("SCP", "BABY"), specs)
-        sources = [("BABY", master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
-        (prefix, start, end, frames), = chair_frames(sources, master, SPOON_GROUPS)
-        self.assertEqual((prefix, start, end), ("spoon-bite-", 42, 42))
-        self.assertEqual([frame for frame, *_ in frames], list(range(2563, 2582)))
-        self.assertEqual(metascripts(sources, (464,)), {"464": [
-            [["playAction2", 433, ["rand2", 1, 3]]],
-            [["startBlockLoop1", ["rand2", 1, 2]], ["lookAtUserEarCock0"],
-             ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]],
-            [["playAction2", 433, 1], ["startBlockLoop1", ["rand2", 1, 2]], ["lookAtRandomPt0"],
-             ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]]]})
-        self.assertEqual(motion_frames(master.scripts[master.actions[433].scripts[0]]), list(range(2940, 2956)))
-        # A bite from the hand plays action 344, the chomp alone (babyz/feeding.md#a-treat-from-the-hand).
-        chomp = (0, (2420, 2421, 2422, 2423))
-        chews = [(12, 2400), (12, 2405), (11, 2410), (11, 2400), (11, 2405), (11, 2410),
-                 (8, 2405), (8, 2400), (8, 2410)]
-        self.assertEqual(layered_actions(sources), {
-            "bite": [(0, ((0, (2430, 2431, 2432, 2433)), chomp)), (0, ((0, (2434, 2435, 2436)), chomp))],
-            "chew": [(count, ((1 if count == 8 else 2, tuple(range(slot, slot + 5))),)) for count, slot in chews],
-            "swallow": [(13, ((2, (2440,)),))] * 2, "hand-bite": [(0, (chomp,))]})
-
     def test_eating_slots_name_recordings_of_the_baby_sound_library(self):
-        module = PeFile(self.game / "Resource/BabyzRez.dll")
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
         entry = next(r for r in module.resources if (r.kind, r.name) == ("TXT", "CUSND"))
         _, rows = sound_paths(module, entry)
         self.assertEqual({slot: rows[slot].strip() for slot in (2400, 2404, 2420, 2423, 2430, 2433, 2440)}, {
             2400: "shared\\chewsoft01.wav", 2404: "shared\\chewsoft05.wav", 2420: "shared\\chomp01.wav",
             2423: "shared\\chomp04.wav", 2430: "shared\\spoonmouth01.wav", 2433: "shared\\spoonmouth04.wav",
             2440: "shared\\swallow01.wav"})
-        waves = {r.name for r in PeFile(self.game / "Resource/Babyz2Snd.dll").resources if r.kind == "WAV"}
+        waves = {r.name for r in PeFile(game / "Resource/Babyz2Snd.dll").resources if r.kind == "WAV"}
         self.assertLessEqual({"CHEWSOFT01", "CHOMP01", "SPOONMOUTH01", "SWALLOW01"}, waves)
-
-    def test_food_closet_lists_the_spoon_first(self):
-        order = catalogue_order(self.game)
-        self.assertEqual(order[:6], FIRST_STEP)
-        self.assertEqual(len(order), 12)
-        ids = [next(record["id"] for record in catalogue(PeFile(self.game / "Resource/Toyz" / f"{toy}.toy"))
-                    if record["flags"] & 0x8000) for toy in order]
-        self.assertEqual(ids[:6], [10071, 10070, 10060, 10043, 10040, 10039])
-        self.assertEqual(ids, sorted(ids, reverse=True))
-        self.assertEqual(AWAY_OFFSET, 2)

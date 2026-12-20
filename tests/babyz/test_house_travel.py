@@ -2,6 +2,7 @@
 with one baby (tools/babyz/house_browser.py, babyz/travel.md)."""
 
 from collections import Counter
+from html import escape
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -12,8 +13,9 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError
+from tests.babyz.baby_fixture import baby_name
 from tests.babyz.test_baby_book import book_executable
-from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, filmstrip
+from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, filmstrip, module
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import MILK, bitmap, filmstrip_toy, single_pose
 from tests.babyz.test_room_inventory import saved
@@ -179,9 +181,19 @@ class HousePageTests(unittest.TestCase):
         # The executable's Baby Book bitmaps (test_baby_book.py).
         (self.root / EXECUTABLE).write_bytes(book_executable())
 
-    def write(self, output: Path, **options) -> None:
+    def add_chair(self):
+        module(self.root / "Resource/Toyz/High Chair.toy", {
+            "HIGHCHAIR_X1": (("RestingA", (0, 0, 10, 20), 50),),
+            "HIGHCHAIR_TRAY_X1": (("RestingA", (0, 0, 10, 4), 51),)})
+
+    def write(self, output: Path, *, live_feeding=False, **options) -> None:
         pose = ('<section id="pose"><g id="entry-reference-0"></g><g id="slide-down-0"></g>'
                 '<g id="couch-actions"></g></section>')
+        if (self.root / "Resource/Toyz/High Chair.toy").is_file():
+            pose += '<g id="chair-drop-0"></g><g id="suckle-a-0"></g><g id="suckle-b-0"></g>'
+        if live_feeding:
+            pose += ('<script type="application/json" id="baby-live">'
+                     '{"groups":[["music-3-16-0"],["music-16-3-0"],["walk-23-26-0"],["crib-24-3-0"]]}</script>')
 
         def undrawn_toys(game_dir, room, module, colors, width, height, larger, *, saved=None):
             if saved is not None:
@@ -215,16 +227,17 @@ class HousePageTests(unittest.TestCase):
         from tools.babyz import house_browser
 
         output = self.root / "house.html"
+        self.add_chair()
         # Model a full-sized backdrop with the small layout selected. Leave the actual layers and
         # the assembled controls in the check, including all four draggable bar corners.
         with (patch.object(house_browser, "larger_layout", return_value=True),
               patch.object(house_browser, "write_kitchen_page", wraps=house_browser.write_kitchen_page) as kitchen,
               patch.object(house_browser, "write_browser_preview", wraps=house_browser.write_browser_preview) as nursery,
               patch.object(house_browser, "write_room_page", wraps=house_browser.write_room_page) as others):
-            self.write(output)
+            self.write(output, live_feeding=True)
             self.assertIn('data-corner="LL"', output.read_text(encoding="utf-8"))
             output = self.root / "smaller.html"
-            self.write(output, smaller_layout=True)
+            self.write(output, live_feeding=True, smaller_layout=True)
         self.assertTrue(kitchen.call_args.kwargs["smaller_layout"])
         self.assertTrue(nursery.call_args.kwargs["smaller_layout"])
         small = others.call_args_list[len(ROOMS):]
@@ -232,10 +245,39 @@ class HousePageTests(unittest.TestCase):
         html = output.read_text(encoding="utf-8")
         self.assertIn('data-corner="TL"', html)
         self.assertIn('id="house-bar-corners"', html)
+        self.assertEqual([tag["id"] for _, tag in Page(html).having("data-nursery-bottle")], ["nursery-milk-bottle"])
+
+    def test_stock_house_keeps_one_browser_identity_in_both_layouts(self):
+        from tests.babyz.test_adoption import OUTFITS
+        (self.root / "baby.dat").write_bytes(OUTFITS.encode("cp1252"))
+        identities = set()
+        for small in (False, True):
+            output = self.root / f"house-{small}.html"
+            self.write(output, smaller_layout=small)
+            page = Page(output.read_text(encoding="utf-8"))
+            (_, panel), = page.having("id", "babyz-storage")
+            self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
+            identities.add(panel["data-adoption-id"])
+            self.assertTrue(panel["data-adoption-name"])
+            self.assertEqual(len(page.having("id", "babyz-stock-form")), 1)
+            self.assertEqual(len(page.having("id", "babyz-stock-name")), 1)
+            for panel_id in ("babyz-code-form", "babyz-code-name", "babyz-code-twin", "babyz-outfits"):
+                self.assertEqual(len(page.having("id", panel_id)), 1)
+            for control in ("send", "list", "bring"):
+                self.assertEqual(len(page.having("id", f"babyz-grandma-{control}")), 1)
+            for control in ("appearance", "list", "switch", "add", "import"):
+                self.assertEqual(len(page.having("id", f"babyz-stock-{control}")), 1)
+            self.assertFalse(page.having("id", "babyz-saved-baby"))
+            (_, picker), = page.having("id", "babyz-stock-file")
+            self.assertEqual(picker["accept"], ".baby")
+            (_, download), = page.having("id", "babyz-download-baby")
+            self.assertIn("hidden", download)
+            self.assertIn("disabled", download)
+        self.assertEqual(len(identities), 1)
 
     def test_adoption_code_prepares_a_single_house_identity_without_a_saved_baby(self):
         output = self.root / "house.html"
-        name, code = self.root.name + "&", "9-jdbc-daem-dgd"
+        name, code = baby_name("adopted") + "&", "9-jdbc-daem-dgd"
         # Pick the SH child, then a dislike of peas. Supply the seat that exposes the Kitchen's meal fields.
         with (patch("tools.babyz.adoption.randrange", side_effect=[4, 0, 16]),
               patch("tools.babyz.kitchen_browser.scene_attribute", return_value=' data-chair-sit="10,10"'),
@@ -251,10 +293,11 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual([call.args[3] for sound in (kitchen, nursery, other) for call in sound.call_args_list], [2] * 7)
         html = output.read_text(encoding="utf-8")
         page = Page(html)
-        self.assertIn(f"<p>Baby: {self.root.name}&amp;</p>", html)
+        self.assertIn(f"<p>Baby: {escape(name)}</p>", html)
         self.assertNotIn(code, html)
         panel = page.having("id", "babyz-storage")[0][1]
         self.assertEqual(panel["data-adoption-name"], name)
+        self.assertFalse(page.having("id", "babyz-stock-form"))
         self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
         self.assertFalse(page.having("id", "babyz-saved-baby"))
         self.assertFalse(page.having("id", "babyz-download-baby"))
@@ -265,17 +308,37 @@ class HousePageTests(unittest.TestCase):
 
     def test_an_adoption_needs_a_name_and_code_and_cannot_replace_a_saved_baby(self):
         output = self.root / "house.html"
-        pair = {"adoption_code": "1-bbaa-aaar-gbd", "baby_name": self.root.name}
+        pair = {"adoption_code": "1-bbaa-aaar-gbd", "baby_name": baby_name("adopted")}
+        saved_path = self.root / f"{baby_name('source')}.baby"
         for options in ({"adoption_code": pair["adoption_code"]}, {"baby_name": pair["baby_name"]},
-                        {**pair, "saved_baby": self.root / "unread.baby"}, {**pair, "baby_name": " "},
+                        {**pair, "saved_baby": saved_path}, {**pair, "baby_name": " "},
                         {**pair, "adoption_code": "incomplete"}):
             with self.assertRaises(AssetError):
                 write_house_page(self.root, output, **options)
             self.assertFalse(output.exists())
 
+    def test_nursery_shows_a_resting_bottle_without_shared_feeding(self):
+        # A live baby without a High Chair gets a bottle model but no feeding scripts. The chair alone
+        # can supply those scripts without the live model and the actions for a baby on the floor.
+        for live in (True, False):
+            if not live:
+                self.add_chair()
+            output = self.root / f"house-{live}.html"
+            self.write(output, live_feeding=live)
+            html = output.read_text(encoding="utf-8")
+            page = Page(html)
+            self.assertEqual(bool(page.having("id", "bottle-live")), live)
+            self.assertEqual("bindMilkBottle(document)" in html, not live)
+            (_, bottle), = page.having("id", "nursery-milk-bottle")
+            self.assertIn("data-hit-rect", bottle)
+            self.assertNotIn("data-nipple-ball", bottle)
+            self.assertFalse(page.having("data-nursery-bottle"))
+            self.assertNotIn("Hold the Milk Bottle at the baby's mouth", html)
+
     def test_page_holds_the_seven_rooms_with_one_baby_and_one_set_of_storage_controls(self):
         output = self.root / "house.html"
-        self.write(output)
+        self.add_chair()
+        self.write(output, live_feeding=True)
         html = output.read_text(encoding="utf-8")
         page = Page(html)
         self.assertIn("<title>Babyz House</title>", html)
@@ -301,10 +364,24 @@ class HousePageTests(unittest.TestCase):
         self.assertIn("<details id=\"baby-pose-view\"><summary>Look at the baby's poses one by one</summary>"
                       '<section id="pose">', html)
         self.assertLess(html.index('data-room="Back Yard"'), html.index('<details id="baby-pose-view">'))
-        # No id twice: the Nursery's resting Milk Bottle gives the Kitchen's carried one its id.
+        # Both bottles use the same feeding actions, but the hand picks up just one by its id.
         ids = Counter(attrs["id"] for _, attrs in page.having("id"))
         self.assertEqual([name for name, count in ids.items() if count > 1], [])
         self.assertEqual((ids["milk-bottle"], ids["nursery-milk-bottle"], ids["room-entry-pose"]), (1, 1, 0))
+        self.assertEqual(ids["baby-care"], 1)
+        last_room = html.rindex('<section class="house-room"')
+        self.assertGreater(html.index('id="baby-care"'), html.index('</section>', last_room))
+        (_, nursery), = page.having("data-nursery-bottle")
+        (_, kitchen), = page.having("id", "milk-bottle")
+        self.assertEqual(nursery["id"], "nursery-milk-bottle")
+        self.assertEqual(ids["bottle-live"], 1)
+        self.assertIn("bindMilkBottle(document)", html)
+        self.assertIn("Hold the Milk Bottle at the baby's mouth", html)
+        for key in ("data-hold-ball", "data-nipple-ball", "data-suckle", "data-flavor", "data-medicine"):
+            self.assertEqual(nursery[key], kitchen[key], key)
+        self.assertEqual((nursery["data-flavor"], nursery["data-medicine"]), ("5", "-1"))
+        self.assertEqual(Counter(attrs["data-bottle-pose"] for _, attrs in page.having("data-bottle-pose")),
+                         {"whole": 2, "suckled": 2})
         for name in ("babyz-storage", "baby-touch", "held-audio", "house-audio", "pose", "baby-save-copy",
                      "kitchen-fridge", "house-controls", "house-nav", "house-nav-button"):
             self.assertEqual(ids[name], 1, name)
@@ -395,6 +472,32 @@ class HousePageTests(unittest.TestCase):
         sections = dict(re.findall(r'<section class="house-room" data-room="([^"]+)"[^>]*>(.*?)</section>', html, re.S))
         balls = {room: section.count('data-toy="Rubber Star Ball"') for room, section in sections.items()}
         self.assertEqual(balls, {room: {"Nursery": 1, "Back Yard": 2}.get(room, 0) for room in ROOM_NAMES})
+
+    def test_imported_nursery_bottles_keep_separate_grips_and_placements(self):
+        output = self.root / "house.html"
+        keys = self.root / "Resource/Keys"
+        keys.mkdir()
+        def record(x, bounce):
+            data = bytearray(saved(r"\Resource\Toyz\Milk Bottle.toy", "Milk Bottle", 8, (x, 18, x, 18)))
+            for index, value in ((10, 40), (21, 50), (22, 2), (26, bounce)):
+                struct.pack_into("<i", data, 0x220 + index * 4, value)
+            return data
+
+        # Two distinct records can have the same session id. Neither takes the Kitchen model's place.
+        (keys / "Host Nursery's AlpoInfo.lkv").write_bytes(record(16, 76) + record(44, 84))
+        self.add_chair()
+        self.write(output, live_feeding=True, toy_placements_dir=keys)
+        page = Page(output.read_text(encoding="utf-8"))
+        first, second = [tag for _, tag in page.having("data-nursery-bottle")]
+        self.assertEqual([first["id"], second["id"]], ["nursery-milk-bottle-8", "nursery-milk-bottle-8-2"])
+        self.assertNotEqual(first["transform"], second["transform"])
+        self.assertEqual(first["data-placement"], "16,18,16,18,40,76,50,2")
+        self.assertEqual(second["data-placement"], "44,18,44,18,40,84,50,2")
+        for tag, bounce in ((first, "76"), (second, "84")):
+            self.assertEqual((tag["data-elasticity"], tag["data-gravity"], tag["data-floor-offset"]), (bounce, "50", "2"))
+            self.assertIn("data-suckle", tag)
+        self.assertEqual(len(page.having("id", "milk-bottle")), 1)
+        self.assertEqual(len(page.having("data-bottle-pose", "suckled")), 3)
 
     def test_saved_refrigerator_can_load_without_the_kitchen_host_file(self):
         output = self.root / "house.html"
@@ -682,7 +785,7 @@ class HousePageTests(unittest.TestCase):
         self.assertIn("hidden", line)
         self.assertEqual([len(page.having("id", name)) for name in ("babyz-voice-options", "babyz-voice-heard")],
                          [1, 1])
-        for control in ("babyz-say", "babyz-say-yes", "babyz-say-no", "babyz-say-shh", "babyz-say-go"):
+        for control in ("babyz-say", "babyz-say-yes", "babyz-say-no", "babyz-say-shh", "babyz-say-go", "babyz-teach"):
             self.assertIn("hidden", page.having("id", control)[0][1])
         tag, selector = page.having("id", "babyz-say-word")[0]
         self.assertEqual((tag, selector["aria-label"], "hidden" in selector), ("select", "Word to say", True))

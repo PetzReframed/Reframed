@@ -44,9 +44,30 @@ export async function openGameBackupArchive(file,pattern,foreign){
 export function createBackupSettingsStore(storage,accepts){
  if(typeof storage?.getItem!=='function'||typeof storage?.setItem!=='function'||typeof storage?.removeItem!=='function'||typeof storage?.key!=='function')throw TypeError('Settings backup requires Storage.');
  const loadEntries=()=>{const keys=[];for(let i=0;i<storage.length;i++){const key=storage.key(i);if(accepts(key))keys.push(key);}return keys.sort().map(key=>[key,storage.getItem(key)]);};
- const replace=entries=>{for(const [key]of loadEntries())storage.removeItem(key);for(const [key,value]of entries)storage.setItem(key,value);};
- // A failed write (quota) puts the previous keys back before it is reported.
- function restoreEntries(entries){const previous=loadEntries();try{replace(entries);}catch(error){replace(previous);throw error;}return{keys:entries.length};}
+ // Storage leaves a refused key intact. Never clear the previous set first, since the same key
+ // can also refuse a rollback. Replace in place and remove obsolete keys after all writes succeed.
+ function restoreEntries(entries){
+  const previous=new Map(loadEntries()),next=new Map(entries),changed=[];
+  try{
+   for(const [key,value]of next){
+    if(previous.get(key)===value)continue;
+    storage.setItem(key,value);
+    changed.push(key);
+   }
+   for(const key of previous.keys()){
+    if(next.has(key))continue;
+    storage.removeItem(key);
+    changed.push(key);
+   }
+  }catch(error){
+   for(const key of changed.reverse()){
+    if(previous.has(key))storage.setItem(key,previous.get(key));
+    else storage.removeItem(key);
+   }
+   throw error;
+  }
+  return{keys:next.size};
+ }
  return{loadEntries,restoreEntries,close(){}};
 }
 // The settings member's bytes: {format, version: 1, entries}.

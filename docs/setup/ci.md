@@ -12,7 +12,7 @@ remains an optional independent manual deployment check. None deploys a public s
 
 The source job first checks out the changelogs and the scripts that classify changes. Documentation-only PRs finish at that point. Other PRs expand the checkout for game checks. Pushes also expand it so the engine artifact can be produced for the exact commit.
 
-The [browser workflow](../../.github/workflows/browser-tests.yml) installs Chromium once for the generated Petz, Oddballz, Babyz and Mods scenarios. That job checks out source and tests without game assets. A failed scenario leaves independent checks running and fails the job.
+The [browser workflow](../../.github/workflows/browser-tests.yml) installs Chromium once for the generated Petz, Oddballz, Babyz and Mods scenarios. The default job checks out source and tests without game assets. A [manual Babyz run](../babyz/assets.md#check-the-rebuilt-house) adds the stock resource tree to check the rebuilt house on its own. A failed scenario leaves independent checks running and fails the job.
 
 The [asset selector](../../tools/shared/browser_test_scope.py) reads both sides of a pull request diff. Changes to shared code and the asset tools run both integration jobs. Changes confined to one game's code select only its assets. A missing comparison runs both. The Petz job checks room files, weather, live switching and shutdown. The Oddballz job checks the original data, profile recovery and browser input with Chromium and WebKit.
 

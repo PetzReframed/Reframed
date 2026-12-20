@@ -12,8 +12,7 @@ import {addPage, BOOK_MENU, BOOK_NAME_LIMIT, BOOK_PAGES, BOOK_WINDOW, bookNames,
   previousPage, setCaption, typedBookName} from "./book-plan.mjs";
 import {dialogPixels} from "./camera-plan.mjs";
 import {createBabyzPhotoGallery, loadShared} from "./photos.mjs";
-import {readBabySaveParts} from "./save-copy.mjs";
-import {keptBabies} from "./storage.mjs";
+import {bookOwners} from "./storage.mjs";
 
 const IDS = Object.freeze({art: "babyz-book-art", open: "babyz-book-open", window: "babyz-book",
   photos: "babyz-photos-open"});
@@ -110,7 +109,7 @@ function askBox(doc, template, {caption = template.caption, text, items = [], ch
 
 // options: storage, the page's localStorage; indexedDB; say(text), the page's status line; load(name), a module of the
 // game's server's /shared/ (photos.mjs); download(file), the page's download; babyName(), the name of the page's baby,
-// or null. Answers null where the page carries no book artwork, otherwise {open, putPhoto}.
+// or null. Answers null where the page carries no book artwork, otherwise the book controls.
 export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, download, babyName = () => null}) {
   const art = doc.getElementById(IDS.art);
   if (!art) return null;
@@ -136,13 +135,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
   function babyNames() {
     const names = new Set();
     try {
-      for (const baby of keptBabies(storage).babies) {
-        try {
-          names.add(readBabySaveParts(baby.save).name);
-        } catch {
-          // A kept baby whose name cannot be read has no book in the list.
-        }
-      }
+      for (const owner of bookOwners(storage).values()) names.add(owner);
     } catch {
       // Without the page's storage only the page's baby is listed.
     }
@@ -280,10 +273,13 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       images.forEach((image, index) => { image.hidden = index !== states[button]; });
     }
   }
-  function render() {
-    const shown = state();
+  function title() {
     view.dialog.setAttribute("aria-label", bookTitle(name));
     view.title.textContent = bookTitle(name);
+  }
+  function render() {
+    const shown = state();
+    title();
     view.line.textContent = pageLine(pages.length, at);
     view.cover.hidden = at >= 0;
     view.page.hidden = view.photo.hidden = at < 0;
@@ -535,7 +531,7 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
       if (!keep(result, owner)) return;
       say(`The photo is kept in the Picture Gallery as ${saved.name} and is the last page of ${owner}'s Baby Book.`);
       if (!view?.dialog.open) return show(owner, result.at);
-      if (owner === name) {
+      if (owner.toLowerCase() === name.toLowerCase()) {
         pages = result.pages;
         render();
       }
@@ -560,5 +556,10 @@ export function bindBabyzBook(doc, {storage, indexedDB, say, load = loadShared, 
     event.preventDefault();
     run(open);
   });
-  return {open: () => run(open), putPhoto};
+  function renamed(before, after) {
+    if (!view?.dialog.open || name.toLowerCase() !== before.toLowerCase()) return;
+    name = after;
+    title();
+  }
+  return {open: () => run(open), putPhoto, get busy() { return busy; }, renamed};
 }

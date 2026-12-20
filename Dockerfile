@@ -16,6 +16,12 @@ RUN npm run build:web -- --out /build/web-release
 # Brotli comes from Node (Python has none): made and decoded back here, listed by the compression stage.
 RUN node tools/shared/http_brotli.mjs --root /build/web-release --out /build/web-brotli
 
+# The opt-in Babyz house uses the engine build's locked MIDI tools on the CI host.
+FROM scratch AS record-tools
+COPY --from=web-build /build/node_modules/spessasynth_core/ /spessasynth_core/
+COPY --from=web-build /build/node_modules/stb-vorbis/ /stb-vorbis/
+COPY --from=web-build /build/node_modules/fflate/ /fflate/
+
 FROM python:3.15-slim-bookworm AS web-compression
 WORKDIR /build
 COPY tools/shared/prepare_http_compression.py tools/shared/prepare_http_compression.py

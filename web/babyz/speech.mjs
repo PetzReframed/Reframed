@@ -130,6 +130,36 @@ function wordForConcept(phrase, vary, random) {
   return alternatives.reduce((a, b) => b.strength > a.strength ? b : a);
 }
 
+// IsUnsureWordStrength (0x435764) checks speech skill before a word can be used.
+function knowsWord(stage, word) {
+  return stage > 0 && word.strength >= (stage === 1 ? 40 : 75);
+}
+
+// DoEatingTalkingAndSound (0x59fc72–0x59fdea). A known but disliked food can get a refusal
+// sound, a request for the current favorite, or a complaint about the food on offer.
+export function feedingWord(voice, concept, favorite, disliked, stage, tired, random) {
+  if (!voice?.words || !voice.tones) return null;
+  const known = food => {
+    const word = wordForConcept(voice.words.concepts.get(food), false, random);
+    return word && knowsWord(stage, word) ? word.phonemes : null;
+  };
+  const offered = known(concept);
+  if (!offered || (disliked && (random() >> 2) % 100 < 50)) return null;
+  const wanted = disliked && (random() >> 2) % 100 < 50 ? known(favorite) : null;
+  const lookAtUser = Boolean(wanted);
+  const tone = wanted ? 3 : disliked ? 2 : [0, 4][(random() >> 2) % 2];
+  const adjust = () => talkToken(stage, wanted ?? offered, voice.babble, random, 25, voice.tones, tone, tired);
+  // The concept overload adjusts the favorite immediately (0x434a3a). The sprite overload
+  // just draws percentChance(100). A free voice adjusts again on acceptance (0x43535e).
+  let token;
+  if (wanted) token = adjust();
+  else random();
+  if (voice.token !== -1) return {lookAtUser};
+  if (token && !token.word) random(); // Only the tiredness draw remains for an attempt.
+  else token = adjust();
+  return {lookAtUser, actions: token.actions};
+}
+
 // GetABabyVocalization takes the selected word directly in the current tone (0 at
 // 0x434a57). A missing word always uses a generic sound followed by the tiredness draw.
 export function wantedToken(words, concept, vary, stage, babble, tones, tired, random) {
@@ -146,7 +176,7 @@ export function aboutSprite(words, concept, stage, daysOut, tones, hates, random
   const phrase = words?.concepts.get(concept);
   const word = wordForConcept(phrase, false, random);
   if (!word || !tones) return {token: {actions: [babySound(random, stage)]}};
-  if (stage === 0 || word.strength < (stage === 1 ? 40 : 75)) {
+  if (!knowsWord(stage, word)) {
     const changes = stage >= 7 && daysOut > 12 ? practiceWord({...phrase, id: word.id}, stage) : [];
     return {changes};
   }

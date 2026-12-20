@@ -3,6 +3,7 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 
 from tools.babyz.assets.source import read_stock, stock
@@ -110,7 +111,14 @@ def build(tree: Path = TREE, out: Path = BUILD, *, bundle: bool = True) -> int:
         count = reconstruct(tree, stage / "source")
         if bundle:
             from tools.babyz.house_browser import write_house_page
-            write_house_page(stage / "source", stage / "house", hosted=True, voice=True)
+            # Only the reconstructed arrangements supply records. Keep intermediate FLACs out of the house.
+            songs = Path(temp) / "records"
+            renderer = Path(__file__).resolve().parents[1] / "render_songs.mjs"
+            subprocess.run(["node", renderer, songs, "--builtin", "--game-dir", stage / "source"], check=True)
+            write_house_page(stage / "source", stage / "house", hosted=True, voice=True, songs=songs)
+            # The chooser accepts this exact stock page, never a private prepared save.
+            digest = sha256((stage / "house/index.html").read_bytes()).hexdigest()
+            write(stage / "house/stock-house.sha256", digest.encode("ascii"))
         marker = "babyz-build.json"
         files = sorted(p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_file())
         hashes = {path.removeprefix("source/"): sha256((stage / path).read_bytes()).hexdigest()

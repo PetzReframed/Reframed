@@ -1482,9 +1482,10 @@ test("after a tickle a goal whose byte 0x15c is set is deleted, and any other st
 function musicPage({style = 1, walks = true, crying = false, energy = 80, words = []} = {}) {
   const view = page({words});
   const record = name => (...args) => { view.calls.push([name, ...args]); };
-  const player = {type: 47, rect: [600, 400, 700, 500], playing: () => view.playing, style: () => style};
+  const player = {type: 47, concept: 104, rect: [600, 400, 700, 500], playing: () => view.playing, style: () => style};
   return Object.assign(view, {
     player, playing: true, crying: () => crying, energy: () => energy,
+    gotConcept() {}, want: () => -1, wantUrgency: () => 100, setWant: record("setWant"),
     requestSound: record("requestSound"), setEnergy: record("setEnergy"), watch: record("watch"),
     unfeel: record("unfeel"),
     feel(emotion, strength, options) {
@@ -1661,9 +1662,23 @@ test("the reaction to music walks to the Record Player, dances, sings along and 
   goals.update();
   view.words.push(0, 0);
   goals.setPlanStepStatus(3);
-  assert.deepEqual(view.calls, [["unfeel", "feeling 50"], ["generate"]]);
+  assert.deepEqual(view.calls, [["unfeel", "feeling 50"], ["setWant", 104, 25], ["generate"]]);
   assert.equal(goals.active().id, -1);
   assert.deepEqual(view.words, []);
+});
+
+test("a baby can ask for another record only after both draws and without another want", () => {
+  for (const [urgency, draws, want, asks] of [
+    [0, [0], -1, false], [50, [200], -1, false], [50, [196, 200], -1, false],
+    [50, [196, 196], -1, true], [100, [396, 0], 103, false],
+  ]) {
+    const view = musicPage({walks: false, words: draws.slice()});
+    view.want = () => want;
+    view.wantUrgency = () => urgency;
+    reactToMusic(view);
+    assert.deepEqual(view.words, []);
+    assert.deepEqual(view.calls.filter(([call]) => call === "setWant"), asks ? [["setWant", 104, 25]] : []);
+  }
 });
 
 test("a lullaby makes the baby listen, and sleepy at percent draws that depend on its energy", () => {
@@ -1719,7 +1734,7 @@ test("a blocked walk fails the reaction to music, and a song that ends on the wa
   const blocked = musicPage({walks: false, words: [0, 0]});
   const goals = reactToMusic(blocked);
   assert.deepEqual(blocked.calls, [["started", "reactToMusic"], ["goToSprite", blocked.player], ["unfeel", null],
-                                   ["generate"]]);
+                                   ["setWant", 104, 25], ["generate"]]);
   assert.equal(goals.active().id, -1);
   assert.deepEqual(blocked.words, []);
   // On the way word 396, a 99, asks for no sound, and the update whose shell count 14 divides finds the song ended.
@@ -2293,6 +2308,62 @@ test("a food offer below 500 goes straight to hand feeding and a more distant on
     assert.deepEqual(view.calls.at(-1), ["feedOnFloor", sprite]);
     assert.equal(goals.active().plan.step, 5);
   }
+});
+
+test("a long refusal moves the baby away before the feeding goal ends", () => {
+  for (const end of ["arrival", "timeout", "normal"]) {
+    const view = sucklePage({words: [396]});
+    const food = {dataset: {toyKind: "cracker", edible: "100"}};
+    const goals = createGoalManager(view);
+    Object.assign(view, {
+      inHand: toy => toy === food, toyDistance: () => 20, feedOnFloor: () => true,
+      feedingResult: () => end === "normal" ? 0 : 1,
+      feel(...args) { view.calls.push(["feel", ...args]); },
+      moveFromFood() { view.calls.push(["moveFromFood"]); return true; },
+    });
+    goals.addGoal({id: 7, priority: 98, sprite: food});
+    goals.update();
+    view.calls.length = 0;
+    goals.setPlanStepStatus(3);
+    if (end !== "normal") {
+      assert.deepEqual(view.calls, [["feel", 2, 25, {seconds: 3}], ["moveFromFood"]]);
+      assert.equal(goals.active().plan.step, 9);
+      assert.equal(goals.active().plan.resume, 12);
+      view.tick(83);
+      goals.update();
+      assert.equal(goals.active().id, 7);
+      if (end === "timeout") {
+        view.tick();
+        goals.update();
+      } else goals.setPlanStepStatus(3);
+    }
+    assert.equal(goals.active().id, -1);
+    assert.equal(view.words.length, 0);
+    assert.equal(view.calls.filter(([call]) => call === "moveFromFood").length, Number(end !== "normal"));
+  }
+});
+
+test("the baby throws food taken from its mouth before returning to an offered Spoon", () => {
+  const view = sucklePage({words: [396, 396, 0]});
+  const spoon = {dataset: {food: "banana", mouthBall: "1"}}, portion = {dataset: {toyKind: "food-blob"}};
+  const goals = createGoalManager(view);
+  Object.assign(view, {
+    inHand: toy => toy === spoon, toyDistance: () => 20, feedOnFloor: () => true,
+    feedingResult: () => 2, takeFoodOnFloor() { view.calls.push(["takeFoodOnFloor"]); },
+    heldSprite: () => goals.active().phase === 4 ? portion : null,
+    throwHeld(target) { view.calls.push(["throwHeld", target]); return true; },
+  });
+  goals.addGoal({id: 7, priority: 98, sprite: spoon});
+  goals.update();
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["takeFoodOnFloor"]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["throwHeld", null]);
+  assert.equal(goals.active().phase, 4);
+  goals.setPlanStepStatus(3);
+  assert.equal(goals.active().phase, 3);
+  assert.equal(goals.active().plan.step, 5);
+  assert.equal(view.words.length, 0);
 });
 
 test("an ill baby walks to the dropper in the hand, watches it and suckles it once its tip is at the mouth", () => {

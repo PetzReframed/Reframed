@@ -221,6 +221,121 @@ function attachedRecord(records, [parent, ...offset]) {
   return record.map((value, axis) => axis < 3 ? short(value + turned[axis]) : value);
 }
 
+// _parseFile restarts the same sequence for every LNZ. Letter choices share a
+// separate table filled from Z to A (0x46036c). Neither consumes gameplay draws.
+function variationDraw(seed) {
+  function sequence(state) {
+    const values = [];
+    return index => {
+      while (index >= values.length) {
+        state = (Math.imul(state, 214013) + 2531011) >>> 0;
+        values.push((state >>> 18) & 8191);
+      }
+      return values[index];
+    };
+  }
+  const numbered = sequence(seed), letters = sequence(seed + 1);
+  return index => typeof index === "string" ? letters(90 - index.charCodeAt(0)) : numbered(index);
+}
+
+// The hairstyle replaces only the suffix after the fixed attachments. Its paint and
+// texture choices share the same draws as the face, even when a branch is empty.
+function adoptionDetails(form, details, textures, draw) {
+  const choose = ([index, options]) => options[draw(index) % options.length];
+  const {start, lineAt, lineCount} = details, hair = choose(details.hair);
+  const material = item => item.texture == null ? item : {...item, texture: form.textures.length + item.texture};
+  const balls = form.balls.slice(0, start);
+  for (const [index, texture] of details.baseTextures ?? []) {
+    balls[index] = material({...balls[index], texture});
+  }
+  for (const [index, targets, colors] of details.fills) {
+    const fill = choose([index, colors]);
+    for (const ball of targets) balls[ball] = {...balls[ball], fill};
+  }
+  const attached = Object.fromEntries(Object.entries(form.attached).filter(([ball]) => Number(ball) < start));
+  const lines = form.lines.slice();
+  lines.splice(lineAt, lineCount, ...hair.lines);
+  return {...form, lines, balls: balls.concat(hair.balls.map(material)), attached: {...attached, ...hair.attached},
+    addedGroups: form.addedGroups.slice(0, start - form.baseBallCount).concat(hair.groups),
+    head: form.head && {...form.head, balls: form.head.balls.filter(ball => ball < start).concat(hair.head)},
+    paintBalls: details.paints.flatMap(choose).map(material),
+    textures: form.textures.concat(details.textures.map(slot => textures[choose(slot)]))};
+}
+
+// The house carries a single animation. The adoption forms share its frame angles and size changes,
+// with their own materials, attached balls and projected positions (tools/babyz/baby_model.py).
+export function houseAppearance(source, name, saved, seed) {
+  if (!source.appearances) return source;
+  const {appearances, ...stock} = source;
+  if (!Object.hasOwn(appearances.forms, name)) return stock;
+  const choice = appearances.forms[name];
+  const {headBall, sizeDifferences} = choice;
+  const draw = seed ? variationDraw(seed) : null;
+  // The master and the selected style both start from draw zero.
+  const projection = appearances.projection;
+  const patch = draw && projection && projection.choices[draw(0) % projection.choices.length];
+  let {form, lids, garmentSizes} = choice;
+  if (choice.details && draw) form = adoptionDetails(form, choice.details, appearances.textures, draw);
+  const materials = saved?.balls?.length === form.baseBallCount && saved.balls;
+  if (sizeDifferences && (materials || (seed && choice.variants?.length))) {
+    garmentSizes = {...garmentSizes};
+    const balls = form.balls.map(ball => ({...ball}));
+    function resize(index, difference) {
+      const change = difference - sizeDifferences[index];
+      if (Object.hasOwn(garmentSizes, index)) garmentSizes[index] += change;
+      balls[index].diameter += change;
+    }
+    if (materials) {
+      // Slot numbers belong to the saved list. A name must resolve to a
+      // converted stock bitmap before it can override a seeded material.
+      const textures = [...(form.textures ?? [])];
+      for (const [index, row] of materials.entries()) {
+        if (!row) continue;
+        const [fill, outlineColor, , fuzz, outline, difference, , slot] = row;
+        let texture = null;
+        if (slot >= 0 && fill >= 10 && fill <= 229) {
+          const tile = appearances.textureNames?.indexOf(saved.textureNames?.[slot]) ?? -1;
+          if (tile < 0) continue;
+          const entry = appearances.textures[tile];
+          texture = textures.indexOf(entry);
+          if (texture < 0) texture = textures.push(entry) - 1;
+        }
+        Object.assign(balls[index], {fill, outlineColor, fuzz, outline, texture});
+        resize(index, difference);
+      }
+      if (textures.length) form = {...form, textures};
+    } else {
+      for (const [index, field, targets, values] of choice.variants) {
+        const value = values[draw(index) % values.length];
+        if (field === "upper") lids = {...lids, upper: stock.palette[value]};
+        for (const target of targets) {
+          if (field === "size") resize(target, value);
+          else balls[target][field] = value;
+        }
+      }
+    }
+    form = {...form, balls};
+    if (headBall >= 0) lids = {...lids, skin: stock.palette[balls[headBall].fill]};
+  }
+  if (saved?.lid !== undefined) lids = {...lids, upper: stock.palette[saved.lid]};
+  const frames = {};
+  for (const [number, entry] of Object.entries(stock.frames)) {
+    const frame = frames[number] = {frame: entry.frame};
+    const point = patch?.positions[number];
+    if (point) frame.positions = {...appearances.positions[number], [projection.ball]: point};
+    else if (appearances.positions[number]) frame.positions = appearances.positions[number];
+    // Added balls have the selected form's own sizes, including when CU had more of them.
+    if (entry.diameters) frame.diameters = entry.diameters.slice(0, form.baseBallCount).map((size, ball) =>
+      size - stock.balls[ball].diameter + form.balls[ball].diameter);
+  }
+  const clothing = stock.clothing && {...stock.clothing, garments: {...stock.clothing.garments}};
+  for (const [item, garment] of Object.entries(clothing?.garments ?? {})) {
+    if (garment.added) clothing.garments[item] = {...garment, size: garmentSizes[garment.parent]};
+  }
+  const layers = {...appearances.layers, ...patch?.layers};
+  return {...stock, ...form, frames, clothing, lids, layers, landingBall: appearances.landingBall};
+}
+
 // One frame of the baby's form as a model to draw, turned by `yaw`, the rotation fudger's value in 256ths of a turn,
 // with the layers `layers` added (layeredRecords) and with the tears where TEARS is among them. A packed frame is
 // unpacked the first time it is asked for and kept. GetCartesianCoordinates gives an added ball the record of its base
@@ -232,6 +347,13 @@ function babyFrameModel(form, number, yaw, layers = "", headTurn = null) {
   const entry = form.frames[number], names = layers.split(" "), tears = names.includes(TEARS) ? form.tears : [];
   if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
   if (typeof entry.frame === "string") entry.frame = unpackFrame(entry.frame, form.baseBallCount);
+  if (entry.positions) {
+    entry.frame = entry.frame.slice();
+    for (const [ball, point] of Object.entries(entry.positions)) {
+      entry.frame[ball] = [...point, ...entry.frame[ball].slice(3)];
+    }
+    delete entry.positions;
+  }
   const records = layeredRecords(form, entry.frame, names);
   // A frame's own sizes are those of the baby without clothes: its balls keep what a garment adds, and the balls that
   // the clothes bring keep their size.
@@ -483,8 +605,22 @@ export function bindLiveModels(doc, clock = globalThis) {
   }
   const data = doc.getElementById("baby-live"), lidColors = doc.getElementById("baby-eyes")?.dataset;
   if (!data && !lidColors) return;
-  const form = data && JSON.parse(data.textContent), [x, y] = form?.origin ?? [0, 0];
+  const form = data && houseAppearance(JSON.parse(data.textContent), data.dataset?.appearance, data.savedMaterials,
+                                       Number(data.dataset?.seed));
   if (form) {
+    if (form.lids && lidColors) Object.assign(lidColors, form.lids);
+    // CU's unused ball 122 becomes the drum and book landing pivot on the adoption forms.
+    const idle = form.landingBall !== undefined && doc.getElementById("baby-scripts");
+    if (idle) {
+      const scripts = JSON.parse(idle.dataset.scripts);
+      if (scripts.pivotBalls && (scripts.drum || scripts.toyLanding)) {
+        const pivots = [...new Set([...scripts.pivotBalls, form.landingBall])].sort((a, b) => a - b);
+        scripts.pivotBalls = form.ballPoints["data-pivots"] = pivots;
+        if (scripts.drum) scripts.drum.ball = form.landingBall;
+        if (scripts.toyLanding) scripts.toyLanding.ball = form.landingBall;
+        idle.dataset.scripts = JSON.stringify(scripts);
+      }
+    }
     makeLiveGroups(doc, form);
     publishLayers(doc, form);
   }
@@ -513,6 +649,13 @@ export function bindLiveModels(doc, clock = globalThis) {
   let level = bodyLevel(Number(care?.dataset?.fatness)), spots = "";
   const appearance = () => sizedBody(dressedForm(spottedForm(form, spots), wardrobe?.state().worn), level);
   let dressed = form && appearance(), dressing = 0;
+  if (form?.lids) {
+    // The pose view uses the first frame's center as the origin for every pose and hit target.
+    const first = doc.getElementById("entry-reference-0").dataset.liveFrame;
+    const center = liveFrameAttributes({...dressed, origin: [0, 0]}, first)["data-hold-center"];
+    form.origin = dressed.origin = center.split(",").map(Number);
+  }
+  const [x, y] = form?.origin ?? [0, 0];
   function redraw() {
     dressed = appearance();
     dressing++;
@@ -715,5 +858,3 @@ export function bindLiveModels(doc, clock = globalThis) {
     clock.setTimeout(step, 30);
   }, 30);
 }
-
-if (typeof document !== "undefined") bindLiveModels(document);

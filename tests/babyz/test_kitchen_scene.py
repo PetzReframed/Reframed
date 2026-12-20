@@ -355,7 +355,15 @@ class KitchenSceneTests(unittest.TestCase):
         path.write_bytes(resource_pe({
             ("TXT", "SOUNDS_HIGHCHAIR_X1"): "\r\n".join(rows).encode(),
             **{("WAV", f"C{slot}"): pcm_clip(bytes([slot, 9])) for slot in range(7, 13)}})[0])
+        # A sound bank indexes its own clips. Adding the Food Blob must leave all tray sounds intact.
+        (self.toys / "Food Blob.toy").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_FOODBLOB_X1"): "\r\n".join(rows).encode(),
+            **{("WAV", f"C{slot}"): pcm_clip(bytes([slot, 4])) for slot in range(9)}})[0])
         html = feeding_scripts(self.root, PeFile(path).resources[0].language)
+        food = json.loads(re.search(r'id="portion-audio">(.*?)</script>', html)[1])
+        self.assertEqual(food["grab"], [0, 1, 2])
+        self.assertEqual(food["splat"], list(range(3, 9)))
+        self.assertEqual(len(food["clips"]), 9)
         sounds = json.loads(re.search(r'<script type="application/json" id="chair-audio">(.*?)</script>', html)[1])
         self.assertEqual(sounds["tray"], list(range(6)))
         self.assertEqual(len(sounds["clips"]), 6)
@@ -730,7 +738,8 @@ class KitchenSceneTests(unittest.TestCase):
         # food's color.
         self.assertEqual(calls, [("Spoon", (50, 60), (), (0,), None),
                                  ("Spoon", (50, 60), tuple(range(5, 19)), (0,), None),
-                                 ("Spoon", (50, 60), (), (0, 1), {19: 160, 20: 160, 21: 160, 22: 160})])
+                                 ("Spoon", (50, 60), (), (0, 1), {19: 160, 20: 160, 21: 160, 22: 160}),
+                                 ("Spoon", (50, 60), (), (0, 1), {19: 184, 20: 184, 21: 184, 22: 184})])
         # The hand holds ball 2, the mouth tests ball 4 and the dip ball 18.
         self.assertEqual(view, '<svg class="movable-toy" viewBox="0 0 400 300"><g id="spoon" role="img" '
                                'aria-label="Spoon" display="none" data-hold-ball="0,2" data-mouth-ball="0,4" '
@@ -738,7 +747,8 @@ class KitchenSceneTests(unittest.TestCase):
                                'transform="translate(100 100)"><rect x="-10" y="-20" width="20" height="50" '
                                'fill="none" pointer-events="all" cursor="grab"/><g data-spoon-pose="empty">'
                                '<circle r="1"/></g><g data-spoon-pose="bitten" display="none"><circle r="2"/></g>'
-                               '<g data-spoon-pose="full-banana-food-jar" display="none"><circle r="3"/></g></g></svg>')
+                               '<g data-spoon-pose="full-banana-food-jar" display="none"><circle r="3"/></g>'
+                               '<g data-spoon-pose="full-treat" display="none"><circle r="4"/></g></g></svg>')
         with patch("tools.babyz.kitchen_feeding.resting_3d_toy", return_value=None):
             self.assertEqual(spoon_view(self.root, COLORS, 400, 300, (50, 60), {}), "")
 

@@ -6,7 +6,8 @@ import test from "node:test";
 import {createBrowserVoiceCommands} from "../../web/shared/browser-voice-capture.js";
 import {createBrowserI18n} from "../../web/shared/browser-i18n.js";
 import {BABYZ_VOICE_KEY} from "../../web/babyz/storage.mjs";
-import {aboutSprite, babySound, beginTeaching, genericBabySound, practiceWord, speechAction, speechMemory, talkToken, teachWord, wantedToken}
+import {aboutSprite, babySound, beginTeaching, feedingWord, genericBabySound, practiceWord, speechAction, speechMemory,
+        talkToken, teachWord, wantedToken}
   from "../../web/babyz/speech.mjs";
 import {babyzVoiceGame, bindBabyzVoice, heardWord, meterStep, voiceEngineCanRun, voiceWords}
   from "../../web/babyz/voice.mjs";
@@ -43,9 +44,9 @@ function page({words = WORDS} = {}) {
   const ids = {"babyz-voice-words": node({textContent: JSON.stringify(words)}), "babyz-mic-button": button,
     "babyz-voice": line, "babyz-voice-options": options, "babyz-voice-heard": heard};
   const say = node({dataset: {}}), yes = node(), no = node(), shh = node();
-  const select = node({options: [], append(option) { this.options.push(option); }}), go = node();
+  const select = node({options: [], append(option) { this.options.push(option); }}), go = node(), teach = node();
   Object.assign(ids, {"babyz-say": say, "babyz-say-yes": yes, "babyz-say-no": no, "babyz-say-shh": shh,
-                      "babyz-say-word": select, "babyz-say-go": go});
+                      "babyz-say-word": select, "babyz-say-go": go, "babyz-teach": teach});
   const events = [];
   const visible = "section.house-room:not([hidden]) .scene";
   const doc = node({body: node(), getElementById: id => ids[id] ?? null,
@@ -56,7 +57,7 @@ function page({words = WORDS} = {}) {
   }
   const shown = () => ({lit: !lit.hidden, pressed: !held.hidden,
                         step: meter.findIndex(image => !image.hidden) + 1});
-  return {doc, button, line, options, heard, scene, events, shown, say, yes, no, shh, select, go};
+  return {doc, button, line, options, heard, scene, events, shown, say, yes, no, shh, select, go, teach};
 }
 
 // A stand-in for the shared capture: it records the options and calls, and its state follows them.
@@ -136,7 +137,7 @@ test("the house can send praise, no and shh using its dictionary without loading
     await bindBabyzVoice(p.doc, {view, load: async () => { throw Error("404"); }});
     assert.equal(p.button.hidden, true);
     assert.equal(p.say.hidden, false);
-    assert.ok(p.select.hidden && p.go.hidden);
+    assert.ok(p.select.hidden && p.go.hidden && p.teach.hidden);
     for (const button of [p.yes, p.no, p.shh]) {
       assert.equal(button.hidden, false);
       button.dispatchEvent(new Event("click"));
@@ -159,7 +160,7 @@ test("Say repeats a word from a talk entry by its original place in the full lis
   const p = page({words});
   let loads = 0;
   await bindBabyzVoice(p.doc, {view: {location: {protocol: "file:"}}, load: () => { loads++; }});
-  for (const control of [p.say, p.select, p.go]) assert.equal(control.hidden, false);
+  for (const control of [p.say, p.select, p.go, p.teach]) assert.equal(control.hidden, false);
   for (const control of [p.button, p.yes, p.no, p.shh]) assert.equal(control.hidden, true);
   assert.deepEqual(p.select.options.map(o => [o.value, o.textContent]), [["2", "mama"], ["3", "mommy"], ["4", "ball"]]);
   p.select.value = p.select.options[1].value;
@@ -168,6 +169,12 @@ test("Say repeats a word from a talk entry by its original place in the full lis
   for (let i = 0; i < 2; i++) p.go.dispatchEvent(new Event("click"));
   const event = ["babyz-voice-word", {word: 3, text: "mommy", concept: 31, name: "userName"}];
   assert.deepEqual(p.events, [event, event]);
+  p.select.value = p.select.options[2].value;
+  p.teach.dispatchEvent(new Event("click"));
+  assert.deepEqual(p.events.at(-1), ["babyz-voice-word",
+    {word: 4, text: "ball", concept: 88, name: "ball", teach: true}]);
+  p.go.dispatchEvent(new Event("click"));
+  assert.equal(p.events.at(-1)[1].teach, undefined);
   assert.equal(p.say.dataset.mic, undefined);
   assert.equal(loads, 0);
 });
@@ -513,6 +520,44 @@ test("a missing wanted pronunciation gives a generic sound even when stage 1 can
   assert.deepEqual(wanted(memory, 36, true, 1, 12, 0), [24]);
   assert.deepEqual(wanted(undefined, 33, true, 7, 12, 0), [24]);
   assert.deepEqual(wanted(memory, 0, false, 1, 200, 4, 0), [28]);
+});
+
+function nameFood({strength = 75, stage = 2, disliked = false, favorite = 75, token = -1} = {}, ...draws) {
+  const foods = {concepts: [
+    {concept: 109, entries: [{words: [], talk: [[0, [7, 5]], [1, [3]]]}]},
+    {concept: 111, entries: [{words: [], talk: [[2, [3]]]}]},
+  ]};
+  const wordStrengths = JSON.stringify([[0, [7, 5], strength], [1, [3], 10], [2, [3], favorite]]);
+  const voice = {words: speechMemory(foods, {wordStrengths}), tones: teachingTones, babble: [], token};
+  voice.babble[7] = 120;
+  return drawnSound(draws, random => feedingWord(voice, 109, 111, disliked, stage, 50, random));
+}
+
+test("a baby names a learned food only at the current speech threshold", () => {
+  assert.equal(nameFood({stage: 0, strength: 100}), null);
+  assert.equal(nameFood({stage: 1, strength: 39}), null);
+  assert.equal(nameFood({strength: 74, disliked: true}), null);
+  assert.deepEqual(nameFood({stage: 1, strength: 40}, 0, 0, 0, 0), {lookAtUser: false, actions: [120]});
+  assert.deepEqual(nameFood({}, 0, 0, 200), {lookAtUser: false, actions: [142, 133]});
+  assert.deepEqual(nameFood({}, 4, 0, 200), {lookAtUser: false, actions: [142, 223]});
+  assert.deepEqual(nameFood({}, 4, 0, 196), {lookAtUser: false, actions: [142, 133]});
+});
+
+test("a disliked food can prompt a refusal sound, a complaint or a request for a favorite", () => {
+  const dislike = {disliked: true};
+  assert.equal(nameFood(dislike, 196), null);
+  assert.deepEqual(nameFood(dislike, 200, 200, 0, 0), {lookAtUser: false, actions: [142, 131]});
+  assert.deepEqual(nameFood({...dislike, favorite: 74}, 200, 196, 0, 0), {lookAtUser: false, actions: [142, 131]});
+  assert.deepEqual(nameFood(dislike, 200, 196, 0, 0), {lookAtUser: true, actions: [88]});
+});
+
+test("a request for a favorite adjusts speech on creation and once more if the voice is free", () => {
+  const dislike = {disliked: true, stage: 4};
+  // A stage four attempt on either pass. The second pass keeps an earlier attempt.
+  assert.deepEqual(nameFood(dislike, 200, 0, 276, 200, 0, 0), {lookAtUser: true, actions: [88]});
+  assert.deepEqual(nameFood(dislike, 200, 0, 280, 0, 276, 0, 0), {lookAtUser: true, actions: [31]});
+  assert.deepEqual(nameFood({...dislike, token: 22}, 200, 0, 280, 0), {lookAtUser: true});
+  assert.deepEqual(nameFood({token: 22}, 4, 0), {lookAtUser: false});
 });
 
 test("naming a target uses the whole word at strength 40 for stage one or 75 later, with tone two for dislikes", () => {

@@ -338,8 +338,9 @@ unchanged. A local packet measurement reduced 420,218,400 bytes to 237,616,300
 bytes (43.45%) with exact decompressed hashes; this is a transfer measurement,
 not an image-size or gameplay-speed benchmark.
 
-The optional Babyz page (`BABYZ_NURSERY_DIR`) is not in the image, and it brings its own gzip and brotli: the
-directory its preparer writes holds them in `http-compression/`, readable by every user. The server checks them at
+The [Babyz house](../babyz/assets.md#offer-the-house-in-the-game-chooser) uses a read-only mount.
+Set `BABYZ_HOUSE_DIR` for the stock house in the chooser or `BABYZ_NURSERY_DIR` for a private prepared page.
+Both keep gzip and brotli files in `http-compression/`, readable by every user. The server checks them at
 startup as above, sends the page and its text files the same way and its pictures and recordings plain
 ([Compression](../babyz/README.md#compression)). A directory without them is served plain; a damaged set stops the
 start.

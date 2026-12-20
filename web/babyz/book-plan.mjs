@@ -61,29 +61,40 @@ export const bookText = pages => {
   return JSON.stringify({version: 1, pages: pages.map(pageOf)});
 };
 
+// The chooser compares names without case. Use that same comparison for opening and
+// saving pages, even when the imported book used a different spelling.
+export function storedBookKey(storage, name) {
+  const wanted = bookKey(name).toLowerCase();
+  let match = null;
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (key?.toLowerCase() !== wanted || !bookName(key)) continue;
+    if (match !== null) throw new Error("More than one Baby Book has this name.");
+    match = key;
+  }
+  return match;
+}
+
 // The pages of the book kept under a name: none for a book not kept yet. One that cannot be read throws.
 export function loadBook(storage, name) {
-  const text = storage.getItem(bookKey(name));
+  const text = storage.getItem(storedBookKey(storage, name) ?? bookKey(name));
   return text === null ? [] : readBook(text);
 }
-export const keepBook = (storage, name, pages) => storage.setItem(bookKey(name), bookText(pages));
+export const keepBook = (storage, name, pages) =>
+  storage.setItem(storedBookKey(storage, name) ?? bookKey(name), bookText(pages));
 
 // The names the Choose Baby Book dialog lists: each baby's, then each kept book of another name. The original adds the
 // adopted babies, then each folder of Baby Book that the list does not hold yet, compared without case
 // (add_orphan_baby_books_to_list_box, VA 0x501c53, LB_FINDSTRINGEXACT), into a list box that sorts them
 // (LBS_SORT, dialog 203): the list is in alphabetical order, compared without case.
 export function bookNames(storage, babies) {
-  const names = [...babies];
-  const listed = new Set(babies.map(name => name.toLowerCase()));
-  for (let index = 0; index < storage.length; index++) {
-    const name = bookName(storage.key(index));
-    if (name !== null && !listed.has(name.toLowerCase())) {
-      names.push(name);
-      listed.add(name.toLowerCase());
-    }
+  const names = new Map();
+  function list(name) {
+    if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
   }
-  const lower = name => name.toLowerCase();
-  return names.sort((a, b) => lower(a) < lower(b) ? -1 : lower(a) > lower(b) ? 1 : 0);
+  babies.forEach(list);
+  for (let index = 0; index < storage.length; index++) list(bookName(storage.key(index)));
+  return [...names.keys()].sort().map(key => names.get(key));
 }
 
 // What the File menu does. Each takes the pages and the page shown and answers {pages, at}: the pages after the change

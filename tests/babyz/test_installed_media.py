@@ -1,4 +1,4 @@
-"""Compare the voice recognition, photo, Baby Book, song and doll model pages with a supplied Babyz installation
+"""Compare media with the original program and the record player with either installation or rebuilt resources
 (babyz/voice-recognition.md, babyz/photos-and-baby-book.md, babyz/songs.md, babyz/doll-models.md)."""
 
 from hashlib import sha256
@@ -1645,7 +1645,8 @@ def module_bytes(module: pefile.PE, address: int, size: int) -> bytes:
     return module.get_data(address - module.OPTIONAL_HEADER.ImageBase, size)
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to compare with a Babyz installation.")
 class InstalledMediaTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1950,37 +1951,10 @@ class InstalledMediaTests(unittest.TestCase):
         self.assertEqual({row["name"]: [text for entry in row["entries"] for _, text in entry["words"]]
                           for row in converted["concepts"] if row["name"] in GLOBAL_WORDS}, GLOBAL_WORDS)
 
-    def test_camera_songs_records_and_player(self):
-        library = PeFile(GAME / LIBRARY)
-        listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
-        self.assertEqual(PureWindowsPath(sound_paths(library, listing)[1][CAMERA_SLOT].strip()).name.lower(),
-                         "camera.wav")
-        cases = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_CASE"))
-        self.assertEqual(PureWindowsPath(sound_paths(library, cases)[1][CASE_SLOT].strip()).name.lower(), CASE_SOUND)
-        songz = GAME / "Resource/Songz"
-        self.assertEqual(sorted(path.name for path in songz.iterdir()), list(SONGS))
-        for name in SONGS:
-            self.assertEqual((songz / name).read_bytes()[:4], b"MThd", name)
+    def test_the_record_colour_table(self):
         colours = [self.data_string(struct.unpack("<I", self.code(COLOUR_TABLE + 4 * index, 4))[0])
                    for index in range(len(COLOURS))]
         self.assertEqual(colours, list(COLOURS))
-        record, player = PeFile(GAME / RECORD), PeFile(GAME / PLAYER)
-        self.assertEqual(string(record, 1002), "RECORD_X1")
-        filmstrips = {r.name for r in record.resources if r.kind == "FLH"}
-        self.assertLessEqual({colour.upper() + form for colour in COLOURS for form in ("", "_AWAY")}, filmstrips)
-        self.assertIn(NEEDLE, {r.name for r in player.resources if r.kind == "FLH"})
-        for path, (name, banner) in BANNERS.items():
-            module = record if path == RECORD else player
-            self.assertEqual(module.get("TXT", name).decode("cp1252").split("\t")[0], banner, path)
-        listing = next(r for r in player.resources if (r.kind, r.name) == ("TXT", "SOUNDS_RECORD_PLAYER_X1"))
-        self.assertEqual([row.strip().lower() for row in sound_paths(player, listing)[1] if row.strip()], SCRATCHES)
-        recordings = {r.name for r in player.resources if r.kind == "WAV"}
-        self.assertLessEqual({PureWindowsPath(name).stem.upper() for name in SCRATCHES}, recordings)
-        # The record module is unique (LoadInfo flag 0x20) and carries the record cabinet's category bit, 0x20000.
-        self.assertEqual(catalogue(record), RECORD_INFO)
-        listing = next(r for r in record.resources if (r.kind, r.name) == ("TXT", "SOUNDS_RECORD_X1"))
-        self.assertEqual([row.strip().lower() for row in sound_paths(record, listing)[1] if row.strip()], RECORD_LIST)
-        self.assertEqual({r.name for r in record.resources if r.kind == "WAV"}, {"RECORD_DROP"})
 
     def test_doll_modules_load_their_models(self):
         importing = set()
@@ -2118,6 +2092,39 @@ class InstalledMediaTests(unittest.TestCase):
             self.assertEqual(indexed_bitmap(module.get("BMP", backdrop))[3], colours, room)
         # XStage::DrawPicture fills a photo without the background with index 245, white.
         self.assertEqual(colours[245].lower(), "#ffffff")
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltMediaTests(unittest.TestCase):
+    def test_camera_songs_records_and_player(self):
+        library = PeFile(GAME / LIBRARY)
+        listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
+        self.assertEqual(PureWindowsPath(sound_paths(library, listing)[1][CAMERA_SLOT].strip()).name.lower(),
+                         "camera.wav")
+        cases = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_CASE"))
+        self.assertEqual(PureWindowsPath(sound_paths(library, cases)[1][CASE_SLOT].strip()).name.lower(), CASE_SOUND)
+        # The rebuilt house uses its own arrangements under the same fifteen MIDI names.
+        songz = GAME / "Resource/Songz"
+        self.assertEqual(sorted(path.name for path in songz.iterdir()), list(SONGS))
+        for name in SONGS:
+            self.assertEqual((songz / name).read_bytes()[:4], b"MThd", name)
+        record, player = PeFile(GAME / RECORD), PeFile(GAME / PLAYER)
+        self.assertEqual(string(record, 1002), "RECORD_X1")
+        filmstrips = {r.name for r in record.resources if r.kind == "FLH"}
+        self.assertLessEqual({colour.upper() + form for colour in COLOURS for form in ("", "_AWAY")}, filmstrips)
+        self.assertIn(NEEDLE, {r.name for r in player.resources if r.kind == "FLH"})
+        for path, (name, banner) in BANNERS.items():
+            module = record if path == RECORD else player
+            self.assertEqual(module.get("TXT", name).decode("cp1252").split("\t")[0], banner, path)
+        listing = next(r for r in player.resources if (r.kind, r.name) == ("TXT", "SOUNDS_RECORD_PLAYER_X1"))
+        self.assertEqual([row.strip().lower() for row in sound_paths(player, listing)[1] if row.strip()], SCRATCHES)
+        recordings = {r.name for r in player.resources if r.kind == "WAV"}
+        self.assertLessEqual({PureWindowsPath(name).stem.upper() for name in SCRATCHES}, recordings)
+        # The record module is unique (LoadInfo flag 0x20) and carries the record cabinet's category bit, 0x20000.
+        self.assertEqual(catalogue(record), RECORD_INFO)
+        listing = next(r for r in record.resources if (r.kind, r.name) == ("TXT", "SOUNDS_RECORD_X1"))
+        self.assertEqual([row.strip().lower() for row in sound_paths(record, listing)[1] if row.strip()], RECORD_LIST)
+        self.assertEqual({r.name for r in record.resources if r.kind == "WAV"}, {"RECORD_DROP"})
 
 
 if __name__ == "__main__":

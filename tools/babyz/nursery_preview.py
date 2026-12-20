@@ -40,6 +40,7 @@ RESTING_3D_TOYS = {"Milk Bottle": ("MILK", "milk-bottle", 64), "Rattle": ("RATTL
                    # The Spoon draws each resting turn at random (the shared GetRestingX, Y and Z of Sprite_Spoon,
                    # VA 0x58b810 and 0x58b890), and the page draws it unturned.
                    "Spoon": ("SPOON", "spoon", 0),
+                   "Food Blob": ("FOODBLOB", "food-blob", 0),
                    # The Medicine Dropper's GetRestingX, Y and Z are that shared code too, and its InitToyExtraCode
                    # loads the model Dropper (module RVA 0x1123-0x1131, babyz/toys.md#the-medicine-dropper).
                    "Medicine Dropper": ("DROPPER", "medicine-dropper", 0)}

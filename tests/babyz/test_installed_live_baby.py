@@ -1,5 +1,5 @@
 """The baby's frames, drawn live by the Nursery page and by the Kitchen's page, whose pose view the house page shows in
-every room (web/babyz/live-models.mjs), against the prepared frames they replace, from a supplied Babyz installation
+every room (web/babyz/live-models.mjs), against the prepared frames they replace, from rebuilt files or a Babyz installation
 (babyz/live-drawing.md#on-the-pages).
 
 Every group of the two rooms' pose views is compared pixel for pixel with its prepared frame, drawn from ball order as
@@ -32,9 +32,9 @@ from tools.babyz.pose_tears import rotation_coefficients
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the baby's live frames.")
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 @unittest.skipUnless(NODE, "Node.js draws the baby's live frames with web/babyz/live-models.mjs")
-class InstalledLiveBabyTests(unittest.TestCase):
+class RebuiltLiveBabyTests(unittest.TestCase):
     def test_every_frame_the_nursery_draws_live_matches_its_prepared_frame(self):
         # The Nursery page's pose view, with the crib's and the reach's groups.
         self.compare_room(NURSERY_MODULE, "NURSERY", {"crib": True, "reach": True}, 1327)
@@ -44,7 +44,7 @@ class InstalledLiveBabyTests(unittest.TestCase):
         # the house. The house page shows it in every room with the crawl besides, and
         # tests.babyz.test_installed_crawl compares the frames the crawl adds.
         self.compare_room(KITCHEN_MODULE, "KITCHEN", {"chair": True, "crib": True, "reach": True, "table": True},
-                          2244)
+                          2396)
 
     def compare_room(self, module: str, backdrop: str, group_options: dict[str, bool], count: int) -> None:
         """Compares every frame of a room's pose view with the `group_options`, which shows `count` frames of the
@@ -74,10 +74,11 @@ class InstalledLiveBabyTests(unittest.TestCase):
         # A chair frame is outlined in two parts about the ball the tray follows
         # (babyz/live-drawing.md#the-outline-around-the-baby), so it is compared below, drawn with that ball.
         drawings = live_drawings(form, frames + frames)
-        for number, drawing in zip(frames, drawings):
-            for name in sorted(name for name, shown in numbers.items() if shown == number and name not in chair):
+        by_number = dict(zip(frames, drawings))
+        for name, number in numbers.items():
+            if name not in chair:
                 with self.subTest(group=name):
-                    compare_frame(self, drawing, groups[name])
+                    compare_frame(self, by_number[number], groups[name])
         # On the carried order balls of one depth keep the order the frame before left them in, so that a frame can
         # differ from its prepared picture where such balls overlap, as the game's frames do.
         orders = [drawing["order"] for drawing in drawings]
@@ -97,6 +98,10 @@ class InstalledLiveBabyTests(unittest.TestCase):
                     compare_frame(self, drawing, groups[name])
                     compare_over(self, drawing, groups[name])
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+@unittest.skipUnless(NODE, "Node.js draws the baby's live frames with web/babyz/live-models.mjs")
+class RebuiltLiveEntryTests(unittest.TestCase):
     def test_the_turned_frames_match_the_frames_prepared_at_the_same_turns(self):
         # The entry's frames at turns InitBabySprite can draw, rand2(-32, 32), each drawn about the first frame's
         # center at that turn as the prepared frames are (babyz/live-drawing.md#the-turn).
@@ -111,6 +116,7 @@ class InstalledLiveBabyTests(unittest.TestCase):
         for yaw in (-32, -9, 16, 32):
             groups = frames_of(entry_pose_view(game, colors, 0, 0, 0, entry_rotation=yaw, **options))
             drawings = live_drawings(form, frames, yaw)
+            self.assertEqual(len(drawings), len(frames))
             for index, drawing in enumerate(drawings):
                 with self.subTest(yaw=yaw, group=f"entry-reference-{index}"):
                     compare_frame(self, drawing, groups[f"entry-reference-{index}"])
@@ -132,7 +138,9 @@ class InstalledLiveBabyTests(unittest.TestCase):
                 view = entry_pose_view(game, colors, 0, 0, 0, room_pose=True, interactive=True, entry_rotation=yaw,
                                        head_turn=turn, tear_level=TEAR_LEVEL)
             groups = frames_of(view)
-            for index, drawing in enumerate(live_drawings(form, frames, yaw, layers="tears", head_turn=turn)):
+            drawings = live_drawings(form, frames, yaw, layers="tears", head_turn=turn)
+            self.assertEqual(len(drawings), len(frames))
+            for index, drawing in enumerate(drawings):
                 with self.subTest(yaw=yaw, head=turn, group=f"entry-reference-{index}"):
                     compare_frame(self, drawing, groups[f"entry-reference-{index}"])
 
@@ -151,7 +159,9 @@ class InstalledLiveBabyTests(unittest.TestCase):
         for yaw in (0, -32, 32):
             groups = frames_of(entry_pose_view(game, colors, 0, 0, 0, room_pose=True, interactive=True,
                                                entry_rotation=yaw, tear_level=TEAR_LEVEL))
-            for index, drawing in enumerate(live_drawings(form, frames, yaw, layers="tears")):
+            drawings = live_drawings(form, frames, yaw, layers="tears")
+            self.assertEqual(len(drawings), len(frames))
+            for index, drawing in enumerate(drawings):
                 with self.subTest(yaw=yaw, group=f"entry-reference-{index}"):
                     compare_frame(self, drawing, groups[f"entry-reference-{index}"])
                 shown |= {ball for ball, *_ in drawing["hits"]}

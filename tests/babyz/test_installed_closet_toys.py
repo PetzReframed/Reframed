@@ -14,18 +14,20 @@ import re
 import struct
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import AssetError, PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
+from tests.babyz.room_fixture import attic_names, room_records
 from tools.babyz.closet import CLOSETS as CLOSETS_BY_KEY, module_string
-from tools.babyz.nursery_browser import filmstrip_group
+from tools.babyz.nursery_browser import filmstrip_group, saved_toy_placements
 from tools.babyz.record_player import CABINET_CLOSET
 from tools.babyz.nursery_preview import centering_offset, named_frame
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_inventory import CLOSETS, catalogue, closet_accepts, coff_symbols, sound_paths
-from tools.babyz.room_preview import ROOMS
+from tools.babyz.room_preview import ROOMS, toy_layer
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 # The slots of a toy class's main vtable (??_7<class>@@6BXSound@@@) and of its Host part's (??_7<class>@@6BHost@@@)
@@ -874,7 +876,9 @@ def short(name: str) -> str:
     return name[1:].split("@@")[0]
 
 
-@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the closets' toys.")
+@unittest.skipUnless(GAME_DIR and (Path(GAME_DIR) / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
+@patch("tools.babyz.closet.closet_names", attic_names)
 class InstalledClosetToyTests(unittest.TestCase):
     def test_closet_toys_classes_slots_and_filmstrips(self):
         game = Path(GAME_DIR)
@@ -948,9 +952,7 @@ class InstalledClosetToyTests(unittest.TestCase):
             self.assertEqual(exe.get_data(0x63f0f5 - 0x400000, 7).hex(), "c680dd3d000001")
             for address, offset in ((0x40fe40, 0x3ddd), (0x40f0f0, 0x3dd9)):
                 self.assertEqual(exe.get_data(address - 0x400000 + 12, 4), struct.pack("<I", offset))
-        for name, room, film, drops, rect in (
-                ("Tall Green Plant", "Family Room", "PLANT_X1", 7, (939, 278, 939, 278)),
-                ("Yellow Flowers Plant", "Kitchen", "PLANT_X2", 8, (311, 45, 376, 190))):
+        for name, film, drops in (("Tall Green Plant", "PLANT_X1", 7), ("Yellow Flowers Plant", "PLANT_X2", 8)):
             path = game / "Resource/Toyz" / f"{name}.toy"
             with self.subTest(plant=name), pefile.PE(str(path)) as module:
                 def target(slot):
@@ -975,14 +977,6 @@ class InstalledClosetToyTests(unittest.TestCase):
                 frames = decode_legacy_filmstrip(toy.get("FLH", film), toy.get("FLM", film))["frames"]
                 self.assertEqual([len(filmstrip_group(frames, named_frame(frames, film, group)))
                                   for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 1, drops])
-                host = (game / f"Resource/Keys/Host {room}'s AlpoInfo.lkv").read_bytes()
-                offset, = [start for start in range(0, len(host), 736)
-                           if host[start:start + 260].partition(b"\0")[0].endswith(f"\\{name}.toy".encode())]
-                self.assertEqual(struct.unpack_from("<4i", host, offset + 0x210), rect)
-                adj = struct.unpack_from("<39i", host, offset + 0x220)
-                self.assertEqual((adj[2], adj[7], adj[8]), (41, 8, 100))
-                self.assertIn(adj[10], range(70, 75))
-                self.assertIn(adj[26], range(5, 16))
 
     def test_train_and_plane_by_their_own_code_and_on_the_family_room_page(self):
         game = Path(GAME_DIR)
@@ -1026,19 +1020,7 @@ class InstalledClosetToyTests(unittest.TestCase):
             section, = [section for section in module.sections if section.Name.rstrip(b"\0") == b".text"]
             texts.append((section.VirtualAddress, section.get_data()[:section.Misc_VirtualSize]))
         self.assertEqual(texts[0], texts[1])
-        # The saved Family Room keeps each at its first-fill point, as an empty rectangle, with the adjectives of
-        # InitToyExtraCode.
-        data = (game / "Resource/Keys/Host Family Room's AlpoInfo.lkv").read_bytes()
-        records = {data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("ascii"): offset
-                   for offset in range(0, len(data), 736)}
         points = dict(ROOMS["Family Room"].larger)
-        for name in TRAIN_AND_PLANE:
-            with self.subTest(saved=name):
-                self.assertEqual(struct.unpack_from("<4i", data, records[name] + 0x210), points[name] * 2)
-                adjectives = struct.unpack_from("<39i", data, records[name] + 0x220)
-                self.assertEqual({number: adjectives[number] for number in TRAIN_ADJECTIVES}, TRAIN_ADJECTIVES)
-                for number, values in TRAIN_DRAWS.items():
-                    self.assertIn(adjectives[number], values, number)
         # The larger Family Room's page carries both at their first-fill points, with the size 100, their resting,
         # grabbed and dropped frames and flavor 8's plastic sounds.
         with TemporaryDirectory() as temp:
@@ -1100,16 +1082,6 @@ class InstalledClosetToyTests(unittest.TestCase):
         own = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", "SOUNDS_BALL_D1"))
         self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(toy, own)[1]],
                          ["ball.wav"])
-        # The saved Back Yard keeps its first-fill Duo Ball with the adjectives of InitToyExtraCode.
-        data = (game / "Resource/Keys/Host Back Yard's AlpoInfo.lkv").read_bytes()
-        records = {data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("ascii"): offset
-                   for offset in range(0, len(data), 736)}
-        adjectives = struct.unpack_from("<39i", data, records["Rubber Duo Ball"] + 0x220)
-        self.assertEqual({number: adjectives[number] for number in DUO_ADJECTIVES}, DUO_ADJECTIVES)
-        for number, values in DUO_DRAWS.items():
-            self.assertIn(adjectives[number], values, number)
-        # Its size, adjective 9, friction and bounce.
-        self.assertEqual((adjectives[8], adjectives[9], adjectives[10], adjectives[26]), (39, 43, 1, 98))
         # The larger Playroom's page carries a hidden Duo Ball model without a size, with its resting, grabbed and
         # dropped frames and every rolling group, and the closet's slot gives the hand one.
         with TemporaryDirectory() as temp:
@@ -1164,17 +1136,7 @@ class InstalledClosetToyTests(unittest.TestCase):
                           for group in BEACH_GROUP_COUNTS}, BEACH_GROUP_COUNTS)
         rest = frames[named_frame(frames, "BALL_B2", "RestingA")]
         self.assertEqual((rest["left"], rest["top"], rest["right"], rest["bottom"]), (94, 56, 163, 124))
-        # The saved Back Yard keeps its first-fill Beach Ball at its point, as an empty rectangle, with the adjectives
-        # of InitToyExtraCode.
-        data = (game / "Resource/Keys/Host Back Yard's AlpoInfo.lkv").read_bytes()
-        records = {data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("ascii"): offset
-                   for offset in range(0, len(data), 736)}
         points = dict(ROOMS["Back Yard"].larger)
-        self.assertEqual(struct.unpack_from("<4i", data, records["Beach Ball"] + 0x210), points["Beach Ball"] * 2)
-        adjectives = struct.unpack_from("<39i", data, records["Beach Ball"] + 0x220)
-        self.assertEqual({number: adjectives[number] for number in BEACH_ADJECTIVES}, BEACH_ADJECTIVES)
-        for number, values in BEACH_DRAWS.items():
-            self.assertIn(adjectives[number], values, number)
         # The larger Back Yard's page carries the Beach Ball with the size 100 and the gravity 30, its hand's groups and
         # only UsedG and UsedH of its rolling groups, before the Duo Ball, which holds every rolling group, and the
         # sandy contacts of its ground.
@@ -1327,21 +1289,8 @@ class InstalledClosetToyTests(unittest.TestCase):
                          counts)
         rest = frames[named_frame(frames, "DUCKY_X1", "RestingA")]
         self.assertEqual((rest["left"], rest["top"], rest["right"], rest["bottom"]), (269, 293, 314, 337))
-        # The saved Clothes Closet keeps its first-fill Ducky drawn around the larger layout's point, with the
-        # adjectives of InitToyExtraCode.
-        data = (game / "Resource/Keys/Host Clothes Closet's AlpoInfo.lkv").read_bytes()
-        records = {data[offset + 260:offset + 0x20c].partition(b"\0")[0].decode("ascii"): offset
-                   for offset in range(0, len(data), 736)}
         point = dict(ROOMS["Clothes Closet"].larger)["Rubber Ducky"]
         dx, dy = centering_offset(rest, point)
-        self.assertEqual(struct.unpack_from("<4i", data, records["Rubber Ducky"] + 0x210),
-                         (rest["left"] + dx, rest["top"] + dy, rest["right"] + dx, rest["bottom"] + dy))
-        adjectives = struct.unpack_from("<39i", data, records["Rubber Ducky"] + 0x220)
-        self.assertEqual({number: adjectives[number] for number in DUCKY_ADJECTIVES}, DUCKY_ADJECTIVES)
-        for number, values in DUCKY_DRAWS.items():
-            self.assertIn(adjectives[number], values, number)
-        # Its size, friction and bounce.
-        self.assertEqual((adjectives[8], adjectives[10], adjectives[26]), (35, 31, 16))
         # The larger Clothes Closet's page carries it at that point with the size 35, its resting, grabbed and dropped
         # frames and its own squeaks, and leaves it out of the room's image.
         with TemporaryDirectory() as temp:
@@ -1498,6 +1447,54 @@ class InstalledClosetToyTests(unittest.TestCase):
         for event, call in (("pickup", 'toySounds.woodPickup, "pickup"'), ("drop", 'toySounds.wood, "contact"'),
                             ("contact", 'toySounds.wood, "contact"')):
             self.assertIn(f'toyScene.addEventListener("babyz-flowers-{event}", () => playFoley({call}));', html)
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltClosetToyTests(unittest.TestCase):
+    def test_stored_plants_and_closet_toys_restore_their_positions_and_physics(self):
+        # Representative draws within the modules' InitToyExtraCode ranges. The size and gravity come from
+        # the same stock first fill as a fresh room, including the Beach Ball's lower gravity.
+        train = {6: 0, 7: 8, 9: 65, 10: 62, 19: 55, 23: 20, 24: 25, 26: 55}
+        plant = {2: 41, 7: 8, 10: 72, 26: 10}
+        plant_fields = {2: 41, 7: 8, 8: 100}
+        plant_draws = {10: range(70, 75), 26: range(5, 16)}
+        duo = {2: 2, 6: 6, 7: 9, 9: 43, 10: 1, 11: 48, 19: 57, 23: 20, 25: 93, 26: 98, 27: 21, 36: 56}
+        beach = {2: 2, 6: 0, 7: 8, 9: 18, 10: 10, 19: 48, 23: 50, 25: 97, 26: 94, 27: 98, 36: 93}
+        duck = {2: 14, 6: 0, 7: 10, 9: 40, 10: 31, 11: 70, 19: 95, 23: 20, 24: 41, 26: 16, 29: 50}
+        rectangles = {"Rubber Ducky": (635, 597, 680, 641)}
+        for room, toy, values, fixed, draws in (
+                ("Family Room", "Tall Green Plant", plant, plant_fields, plant_draws),
+                ("Kitchen", "Yellow Flowers Plant", plant, plant_fields, plant_draws),
+                ("Family Room", "Train", train, TRAIN_ADJECTIVES, TRAIN_DRAWS),
+                ("Family Room", "Plane", train, TRAIN_ADJECTIVES, TRAIN_DRAWS),
+                ("Back Yard", "Rubber Duo Ball", duo, DUO_ADJECTIVES, DUO_DRAWS),
+                ("Back Yard", "Beach Ball", beach, BEACH_ADJECTIVES, BEACH_DRAWS),
+                ("Clothes Closet", "Rubber Ducky", duck, DUCKY_ADJECTIVES, DUCKY_DRAWS)):
+            with self.subTest(room=room, toy=toy):
+                data = room_records(room, adjectives={toy: values}, rectangles=rectangles)
+                record, = saved_toy_placements(data, [toy], room)[toy]
+                fields = struct.unpack_from("<39i", data, record.record * 736 + 0x220)
+                self.assertEqual({i: fields[i] for i in fixed}, fixed)
+                for number, allowed in draws.items():
+                    self.assertIn(fields[number], allowed, number)
+                self.assertEqual((record.size, record.friction, record.gravity, record.elasticity),
+                                 tuple(fields[i] for i in (8, 10, 21, 26)))
+                if toy == "Tall Green Plant":
+                    self.assertEqual(record.rect, (939, 278, 939, 278))
+                if toy == "Yellow Flowers Plant":
+                    self.assertEqual(record.rect, (311, 45, 376, 190))
+                    continue
+                point = dict(ROOMS[room].larger)[toy]
+                layer = toy_layer(Path(GAME_DIR), [], toy, point, 1024, 768, saved_rect=record.rect)
+                left, top, right, bottom = layer["rect"]
+                self.assertEqual(((left + right) // 2, (top + bottom) // 2), point)
+                if toy == "Rubber Ducky":
+                    self.assertEqual(record.rect, layer["rect"])
+                    self.assertEqual((record.size, record.friction, record.elasticity), (35, 31, 16))
+                else:
+                    self.assertEqual(record.rect, point * 2)
+                if toy == "Rubber Duo Ball":
+                    self.assertEqual((record.size, fields[9], record.friction, record.elasticity), (39, 43, 1, 98))
 
 
 if __name__ == "__main__":

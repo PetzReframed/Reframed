@@ -1731,6 +1731,7 @@ Petz 5 opens at `/petz/` in either setting. Browser saves, settings and photos s
 | `/oddballz/` and the files under it | 404 | The page of [Oddballz](../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page), the second game |
 | `/api/oddballz/bundle/manifest.json`, `/api/oddballz/bundle/<SHA-256>.bin` | 404 | The [Oddballz bundle](../oddballz/formats-and-bundle.md#the-bundle), where the server has one |
 | `/api/runtime-config` | as before | the same answer with two more keys, `"gameChooser": true` and `"oddballzMaxCreatures"` (below) |
+| `/babyz/` with [`BABYZ_HOUSE_DIR`](../babyz/assets.md#offer-the-house-in-the-game-chooser) | 404 | The mounted stock house |
 | every other address | as before | as before |
 
 ### Oddballz: creatures out at once

@@ -1,17 +1,25 @@
-"""Compare appearance selection and overrides with a supplied Babyz installation.
-
-These checks read Babyz.exe, baby.dat, BabyzRez.dll, clothes and the Nursery palette. No saved baby is used.
-"""
+"""Compare adoption with rebuilt stock data or an installation. Only the code reader check needs Babyz.exe."""
+from base64 import b64encode
+from itertools import islice
+import json
 import os
 from pathlib import Path
+import shutil
 import struct
+import subprocess
 import unittest
 
-from server.petz.assets import PeFile, numbers
+from server.petz.assets import PeFile, _lnz_random_values, numbers
 from server.petz.textures import indexed_bitmap
-from tools.babyz.adoption import ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_outfit
-from tools.babyz.baby_model import baby_form
+from tests.babyz.baby_fixture import house_save
+from tools.babyz.adoption import (ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_catalog,
+                                  adoption_outfit)
+from tools.babyz.adoption_variants import adoption_variants
+from tools.babyz.baby_model import baby_form, house_appearances, layer_frames, live_frames, packed_form
+from tools.babyz.ball_raster import TILE, load_texture
 from tools.babyz.clothing import adoption_clothes, read_garments
+from tools.babyz.doll_model import texture_entry
+from tools.babyz.entry_animation import frame_poses
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -89,6 +97,9 @@ class InstalledAdoptionTests(unittest.TestCase):
             pointer, = struct.unpack("<I", read(branch + 1, 4))
             self.assertEqual(read(pointer, 24).split(b"\0")[0], f"\\ptzfiles\\baby\\{label.lower()}.lnz".encode("ascii"))
 
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the rebuilt Babyz source folder or an installation.")
+class RebuiltAdoptionTests(unittest.TestCase):
     def test_outfits_use_the_boy_and_girl_lists_and_ignore_unselected_slots(self):
         text = (Path(GAME_DIR) / "baby.dat").read_text(encoding="cp1252")
         self.assertEqual(adoption_outfit(text, AdoptionCode("AB", 1, (0,), 50, False)),
@@ -100,6 +111,23 @@ class InstalledAdoptionTests(unittest.TestCase):
         self.assertEqual(adoption_outfit(text, AdoptionCode("BRG", 1, (0, 1, -1, -1, -1), 50, False)),
                          ["Pink Socks", "Pink Bow Hat"])
 
+    def test_the_house_catalog_preserves_each_outfit_and_garment_index(self):
+        text = (Path(GAME_DIR) / "baby.dat").read_text(encoding="cp1252")
+        catalog = adoption_catalog(text)
+        for group, appearance, sizes in (("boy", "AB", [12, 1, 17, 16, 18]), ("girl", "WGX", [11, 2, 15, 15, 16])):
+            with self.subTest(group=group):
+                full, mix = catalog[group]["full"], catalog[group]["mix"]
+                self.assertEqual(len(full), 58)
+                self.assertEqual([len(options) for options in mix], sizes)
+                for index, outfit in enumerate(full):
+                    self.assertEqual(outfit, adoption_outfit(text, AdoptionCode(appearance, 1, (index,), 50, False)))
+                for slot, options in enumerate(mix):
+                    for index, name in enumerate(options):
+                        selected = [-1] * 5
+                        selected[slot] = index
+                        code = AdoptionCode(appearance, 1, tuple(selected), 50, False)
+                        self.assertEqual([name], adoption_outfit(text, code))
+
     def test_the_mixed_outfit_keeps_the_hat_and_jumper_only(self):
         game = Path(GAME_DIR)
         code = AdoptionCode("BRG", 1, (0, 1, 1, 3, 11), 50, False)
@@ -109,20 +137,193 @@ class InstalledAdoptionTests(unittest.TestCase):
         self.assertEqual(set(garments), set(outfit))
         self.assertEqual(adoption_clothes(outfit, garments), ["Pink Bow Hat", "Pink Jumper"])
 
-    def test_the_live_model_reads_all_sixteen_resolved_appearances_without_a_body_cache(self):
+    def test_the_house_forms_share_three_seeded_projections_without_a_body_cache(self):
         game = Path(GAME_DIR)
         colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
         module = PeFile(game / "Resource/BabyzRez.dll")
+        frames = [0, 626, 4906]
+        poses = frame_poses(module, frames)
+        pairs = [(626, 629), (4906, 4664)]
+        candidate = {"frames": frames, "poses": poses,
+                     "layerPoses": {"face": [(first, (last,)) for first, last in pairs]}}
+        stock = live_frames(module, colors, dict(zip(frames, poses)))
+        house = house_appearances(module, colors, candidate, stock)
         for name in APPEARANCES:
             with self.subTest(appearance=name):
-                sections = adoption_appearance(module, AdoptionCode(name, 1, (), 50, False))
-                form, _ = baby_form(module, colors, [], sections)
+                form = house["forms"][name]["form"]
                 self.assertEqual(form["baseBallCount"], 120)
                 self.assertEqual(len(form["eyes"]), 2)
                 self.assertEqual(len(form["thinFat"]), 25)
                 self.assertIn([4, -8, 24], form["thinFat"])
                 self.assertEqual(len(form["spots"]), 17)
                 self.assertFalse(form["spots"][0]["project"])
+
+        self.assertEqual(house["projection"]["ball"], 63)
+        self.assertEqual(len(house["projection"]["choices"]), 3)
+        details = {name: item["details"] for name, item in house["forms"].items()}
+        self.assertEqual({row["start"] for row in details.values()}, {138})
+        self.assertEqual(sum(len(row["hair"][1]) for row in details.values()), 63)
+        self.assertLessEqual(len(house["textures"]), 17)
+        self.assertLess(sum(len(bitmap["pixels"]) for bitmap in house["textures"]), 400_000)
+        self.assertEqual(len(set(house["textureNames"])), len(house["textures"]))
+        for name, entry in zip(house["textureNames"], house["textures"], strict=True):
+            bitmap = load_texture(module, name, 0, (TILE, TILE), colors)
+            self.assertIsNotNone(bitmap, name)
+            self.assertEqual(entry, texture_entry(bitmap, 10), name)
+        # Include a non-default example of each letter draw, including a short lock with a
+        # cotton texture, a ponytail, a painted style and an afro. No player files are involved.
+        seeds = []
+        for name, branch in (("BRB", 3), ("BGX", 4), ("WB", 4), ("AG", 2), ("BB", 5), ("AB", 6)):
+            letter, choices = details[name]["hair"]
+            offset = ord("Z") - ord(letter)
+            seed = next(s for s in range(2, 257) if
+                        next(islice(_lnz_random_values(s + 1), offset, None)) % len(choices) == branch - 1)
+            seeds.append((name, seed))
+        # WB's second numbered draw chooses the eyebrow texture independently of
+        # the locks. Exercise the light brown and transparent dark brown choices.
+        for branch in (1, 6):
+            seed = next(s for s in range(2, 257) if next(islice(_lnz_random_values(s), 1, None)) % 6 == branch - 1)
+            seeds.append(("WB", seed))
+        samples = []
+        for name, seed in seeds:
+            selected = adoption_appearance(module, AdoptionCode(name, seed, (), 50, False))
+            reference, _ = baby_form(module, colors, poses[:1], selected)
+            samples.append([name, seed, reference])
+        source = {"frames": stock["frames"], "balls": stock["balls"], "palette": colors, "appearances": house}
+        expected = {}
+        for seed in (1, 2, 3):
+            sections = adoption_appearance(module, AdoptionCode("AB", seed, (), 50, False))
+            _, resolved = baby_form(module, colors, poses, sections)
+            expected[seed] = {"points": {number: [record[:3] for record in frame["frame"]]
+                                         for number, frame in zip(frames, resolved)},
+                              "layers": layer_frames(module, pairs, sections)}
+
+        script = """
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+import {houseAppearance} from "./web/babyz/live-models.mjs";
+const {source, expected, samples} = JSON.parse(readFileSync(0));
+function details(form) {
+  // Compare the used bitmaps and palette mappings, independent of their pooled indices.
+  const textures = form.textures.map(value => createHash("sha256").update(JSON.stringify(value)).digest("hex"));
+  const material = ball => ({...ball, texture: ball.texture === null ? null : textures[ball.texture]});
+  const {head, attached, addedGroups, tears, lines} = form;
+  return {head, attached, addedGroups, tears, lines, balls: form.balls.map(material),
+          paint: form.paintBalls.map(material)};
+}
+for (const [name, {form}] of Object.entries(source.appearances.forms)) {
+  const original = details(form);
+  const view = houseAppearance(source, name, undefined, 1);
+  assert.deepEqual(details(view), original, name + " seed 1");
+}
+for (const [name, seed, form] of samples) {
+  const view = houseAppearance(source, name, undefined, seed);
+  assert.deepEqual(details(view), details(form), name + " seed " + seed);
+}
+for (const seed of [1, 2, 3, 1]) {
+  const view = houseAppearance(source, "AB", undefined, seed);
+  for (const [number, {frame, positions}] of Object.entries(view.frames)) {
+    const points = frame.map((record, ball) => positions?.[ball] ?? record.slice(0, 3));
+    assert.deepEqual(points, expected[seed].points[number], "frame " + number + " seed " + seed);
+  }
+  const layers = Object.fromEntries(Object.entries(view.layers).filter(([, text]) => text !== null));
+  assert.deepEqual(layers, expected[seed].layers, "layers seed " + seed);
+}
+"""
+        node = os.environ.get("NODE") or shutil.which("node")
+        self.assertTrue(node, "The rebuilt appearance comparison needs Node.js.")
+        data = json.dumps({"source": source, "expected": expected, "samples": samples})
+        subprocess.run([node, "--input-type=module", "-e", script], input=data,
+                       text=True, cwd=Path(__file__).resolve().parents[2], check=True, timeout=15)
+
+    def test_a_generated_save_draws_its_own_brows_head_and_irises_over_the_seeded_form(self):
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        poses = frame_poses(module, [0])
+        stock = live_frames(module, colors, {0: poses[0]})
+        appearances = house_appearances(module, colors, {"frames": [0], "poses": poses}, stock)
+        sections = adoption_appearance(module, AdoptionCode("BRB", 9, (), 50, False))
+        rows = [list(map(int, numbers(row))) for row in sections["ballz info"]]
+        rows[63][0] = 43
+        rows[63][5] += 1
+        for eye in appearances["forms"]["BRB"]["form"]["eyes"]:
+            rows[eye["iris"]][1] = 75
+        for ball in range(37, 47):
+            rows[ball][7] = len(sections["texture list"])
+        sections["texture list"].append(r"\art\autobuild\B_Blond1.bmp 0")
+        sections["ballz info"] = [", ".join(map(str, row)) for row in rows]
+        sections["256 eyelid color"] = ["41"]
+        reference = packed_form(live_frames(module, colors, {0: poses[0]}, sections))
+        cache = ("[Texture List]\n" + "\n".join(sections["texture list"]) + "\n[Ballz Info]\n" +
+                 "\n".join(sections["ballz info"]) + "\n[256 Eyelid Color]\n41\n").encode("ascii")
+        save = house_save(1_800_000_000, cache=cache)
+        script = """
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {drawBabyFrame, houseAppearance} from "./web/babyz/live-models.mjs";
+import {savedBabyLayout} from "./web/babyz/save-layout.mjs";
+import {savedBabyCode} from "./web/babyz/save-copy.mjs";
+const [house, reference, encoded] = JSON.parse(readFileSync(0));
+const bytes = Buffer.from(encoded, "base64");
+const {appearance, seed} = savedBabyCode(bytes);
+const shown = houseAppearance(house, appearance, savedBabyLayout(bytes).materials, seed);
+assert.equal(shown.lids.upper, house.palette[41]);
+assert.equal(shown.lids.skin, house.palette[43]);
+for (const ball of shown.balls.slice(37, 47)) {
+  assert.deepEqual(shown.textures[ball.texture], reference.textures[reference.balls[37].texture]);
+}
+for (const turn of [0, 32, 64, -64]) {
+  const picture = drawBabyFrame(shown, 0, null, turn);
+  assert(picture.data.length > 100);
+  const expected = drawBabyFrame(reference, 0, null, turn);
+  assert.deepEqual([picture.width, picture.height], [expected.width, expected.height]);
+  assert(Buffer.from(picture.data).equals(Buffer.from(expected.data)), "turn " + turn);
+}
+"""
+        data = [{**packed_form(stock), "appearances": appearances}, reference, b64encode(save).decode("ascii")]
+        subprocess.run([os.environ.get("NODE") or "node", "--input-type=module", "-e", script], input=json.dumps(data),
+                       text=True, cwd=Path(__file__).resolve().parents[2], check=True, timeout=15)
+
+    def test_the_house_material_draws_match_the_seeded_appearance_reader(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        cases = {}
+        for name in APPEARANCES:
+            def materials(seed):
+                style = adoption_appearance(module, AdoptionCode(name, seed, (), 50, False))
+                balls = [numbers(row) for row in style["ballz info"]]
+                return {"lid": numbers(style["256 eyelid color"][0])[0],
+                        "balls": [[row[0], row[1], row[5]] for row in balls]}
+
+            stock = materials(1)
+            variants = adoption_variants(module.get("LNZ", name), len(stock["balls"]), 256)
+            self.assertIn("outlineColor", {field for _, field, _, _ in variants}, name)
+            cases[name] = [variants, stock, {seed: materials(seed) for seed in (1, 2, 20, 0x7fffffff)}]
+
+        # Apply the compiled choices in the house renderer. A second Python
+        # implementation of the random stream would miss errors in the browser.
+        script = """
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {houseAppearance} from "./web/babyz/live-models.mjs";
+const palette = Array.from({length: 256}, (_, i) => i);
+for (const [name, [variants, stock, expected]] of Object.entries(JSON.parse(readFileSync(0)))) {
+  const balls = stock.balls.map(([fill, outlineColor, size]) => ({fill, outlineColor, diameter: size + 100}));
+  const form = {baseBallCount: balls.length, balls};
+  const choice = {form, variants, lids: {upper: stock.lid}, sizeDifferences: stock.balls.map(row => row[2])};
+  const source = {palette, frames: {}, appearances: {forms: {[name]: choice}}};
+  for (const [seed, reference] of Object.entries(expected)) {
+    const view = houseAppearance(source, name, undefined, Number(seed));
+    const result = view.balls.map(b => [b.fill, b.outlineColor, b.diameter - 100]);
+    assert.deepEqual({lid: view.lids.upper, balls: result}, reference, name + " seed " + seed);
+  }
+}
+"""
+        node = os.environ.get("NODE") or shutil.which("node")
+        self.assertTrue(node, "The rebuilt appearance comparison needs Node.js.")
+        subprocess.run([node, "--input-type=module", "-e", script], input=json.dumps(cases),
+                       text=True, cwd=Path(__file__).resolve().parents[2], check=True, timeout=15)
 
     def test_each_appearance_in_the_installed_order_resolves_its_own_and_master_rows(self):
         game = Path(GAME_DIR)

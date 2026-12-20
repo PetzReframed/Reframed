@@ -10,7 +10,7 @@ from pathlib import Path
 from server.petz.assets import AssetError, PeFile
 from server.petz.textures import indexed_bitmap
 from server.petz.ui_assets import sprite_png
-from tools.babyz.adoption import new_baby
+from tools.babyz.adoption import adoption_catalog, new_baby
 from tools.babyz.baby_book import book_artwork, photo_palette
 from tools.babyz.chest import chest_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
@@ -24,6 +24,7 @@ from tools.babyz.nursery_browser import (image_source, movable_dolls, movable_to
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, module_script
+from tools.babyz.pose_preview import holds_frames
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
 from tools.babyz.voice_words import voice_words
@@ -75,7 +76,9 @@ VOICE_LINE = ('<p id="babyz-say" hidden>Say to the baby '
               '<button type="button" id="babyz-say-no" hidden>No</button> '
               '<button type="button" id="babyz-say-shh" hidden>Shh</button> '
               '<select id="babyz-say-word" aria-label="Word to say" hidden></select> '
-              '<button type="button" id="babyz-say-go" hidden>Say</button></p>'
+              '<button type="button" id="babyz-say-go" hidden>Say</button> '
+              '<button type="button" id="babyz-teach" hidden>Teach with toy</button> '
+              '<output id="babyz-lesson" aria-live="polite"></output></p>'
               '<p id="babyz-voice" hidden>Press the microphone on the bar and talk to the baby. '
               '<button type="button" id="babyz-voice-options">Voice Rec…</button> '
               '<output id="babyz-voice-heard" aria-live="polite"></output></p>')
@@ -353,9 +356,16 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
                        toy_placements=placements.get("Kitchen"), fridge_placements=cabinets.get("Fridge"),
                        freezer_placements=cabinets.get("Freezer"), left_cabinet_placements=cabinets.get("L"),
                        middle_cabinet_placements=cabinets.get("M"), adoption=adoption, speech=voice)
-    pose_view, held_sounds = rooms[0].pose_view, rooms[0].held_sounds
+    kitchen, pose_view, held_sounds = rooms[0]
+    # A partial Kitchen can draw milk without the High Chair's feeding scripts. The Nursery also needs
+    # the shared live bottle and the actions for suckling on the floor (entry-playback.mjs sucklesHeld).
+    floor_bottle = ('id="bottle-audio"' in kitchen.scripts and 'id="bottle-live"' in kitchen.scene and
+                    all(holds_frames(pose_view, group) for group in
+                        ("suckle-a-", "suckle-b-", "music-3-16-", "music-16-3-", "walk-23-26-")) and
+                    any(holds_frames(pose_view, group) for group in ("reach-24-3-", "crib-24-3-")))
     write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view,
-                          toy_placements=placements.get("Nursery"), load_type=load_type, smaller_layout=smaller_layout)
+                          toy_placements=placements.get("Nursery"), load_type=load_type, smaller_layout=smaller_layout,
+                          floor_bottle=floor_bottle)
     for room in ROOMS:
         write_room_page(game_dir, room, None, saved_baby=saved_baby, house=rooms, pose_view=pose_view, songs=songs,
                         toy_placements=placements.get(room), load_type=load_type, smaller_layout=smaller_layout)
@@ -394,10 +404,17 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     # The travel's module comes before the storage's, so that the storage keeps the baby in the room the player starts
     # in, and the pose view's module binds the baby in every room before the rooms' own modules.
     rooms_html = "\n".join(sections)
+    # A meal or a nap can happen outside the room with the bottle or the crib.
+    care = "&emsp;".join(part.care for part in order if part.care)
+    stock_house = save is None and adoption is None
+    data_file = game_dir / "baby.dat"
+    outfits = adoption_catalog(data_file.read_text(encoding="cp1252")) if stock_house and data_file.is_file() else None
     storage = storage_panel(FIRST_ROOM, save, adoption.disliked_foods if adoption else (),
-                            adoption.code.fatness if adoption else FRESH_CARE[1], adoption=adoption)
+                            adoption.code.fatness if adoption else FRESH_CARE[1], adoption=adoption,
+                            stock_house=stock_house, outfits=outfits)
     main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage}{book_artwork(game_dir)}{photo_palette(colors)}
 {rooms_html}
+{care}
 {frame_model}{chest}{controls}<output id="baby-touch" aria-live="polite"></output>{POSE_VIEW.format(pose_view)}{save_copy_panel()}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
     data += movable_dolls(game_dir, colors, {name for part in order for name in part.dolls})

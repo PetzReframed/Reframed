@@ -207,7 +207,9 @@ jobs:
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr "${suites[@]}"
       - name: Rebuild the Babyz house from the committed assets
         run: |
+          docker buildx build --platform linux/amd64 --target record-tools --output type=local,dest=node_modules .
           "$READY_WORK/venv/bin/python" -m tools.babyz.assets build --out "$READY_WORK/babyz"
+          "$READY_WORK/venv/bin/python" -m tests.babyz.check_rebuilt "$READY_WORK/babyz/source" --parallel
       - name: Build and validate the Oddballz bundle
         run: |
           "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"
@@ -262,7 +264,7 @@ jobs:
               -e PETZ_UI_HIDDEN= -e PETZ_UI_DISABLED= -e PETZ_LOG_DIR=/var/log/petz "$@" "$READY_IMAGE"
             "$READY_WORK/venv/bin/python" -m deploy.wait_container "$READY_CONTAINER"
           }
-          start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_NURSERY_DIR=/babyz \
+          start_image -e PETZ_GAME_CHOOSER=true -e BABYZ_HOUSE_DIR=/babyz \
             --mount "type=bind,src=$READY_WORK/babyz/house,dst=/babyz,readonly"
           docker exec "$READY_CONTAINER-browsers" timeout --kill-after=10s 3m python3 -m tests.babyz.check_built_house --url http://127.0.0.1:18080
           timeout --kill-after=10s 3m "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode enabled
@@ -276,7 +278,11 @@ jobs:
           done
           if (( failed )); then exit 1; fi
           docker rm -f "$READY_CONTAINER"
-          start_image -e PETZ_GAME_CHOOSER=false
+          start_image -e PETZ_GAME_CHOOSER=false -e BABYZ_HOUSE_DIR=/babyz \
+            --mount "type=bind,src=$READY_WORK/babyz/house,dst=/babyz,readonly"
+          for route in /babyz /babyz/; do
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:18080$route")" = 404
+          done
           "$READY_WORK/venv/bin/python" -m deploy.check_oddballz_image --url http://127.0.0.1:18080 --mode disabled
           "$READY_WORK/venv/bin/python" deploy/smoke.py --url http://127.0.0.1:18080
       # Each browser reports independently against the same running image.
