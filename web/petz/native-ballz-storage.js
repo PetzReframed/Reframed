@@ -160,7 +160,7 @@ export function nativeBallzRetainedStorage(allocation) {
 export function nativeBallzCartesianStorage(allocation) {
   const memory = nativeRuntimeMemoryFor(allocation);
   if (!memory || prepared.has(allocation)) return allocation;
-  const value = createNativeCartesianRecordStorage(memory.bytes(allocation));
+  const value = createNativeCartesianRecordStorage(memory.bytes(allocation), true);
   decorate(allocation, value, ["bytes", "points", "rotations", "trailingBytes"]);
   prepared.add(allocation); return allocation;
 }

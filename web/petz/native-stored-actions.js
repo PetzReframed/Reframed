@@ -1,7 +1,15 @@
-import { resolveNativeStack, nativeStackWords } from "./native-stack-storage.js";
+import { resolveNativeStack, nativeStackWords, nativePlaybackWords, readPlaybackWord, exposePlaybackWords } from "./native-stack-storage.js";
 import { nativeScriptActionRecords } from "./native-script-action-storage.js";
 
 import { createNativeScriptQueue } from "./native-script-queue.js";
+
+// Only the built-in reader and its shared world router accept the playback
+// request. Custom readers keep the two-argument call and return their own array.
+const nativeReaders = new WeakSet();
+export function registerNativeActionReader(reader) {
+  nativeReaders.add(reader);
+  return reader;
+}
 
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -69,7 +77,9 @@ export function createNativeStoredActions(actor, world) {
   };
   const call = (name, ...args) => {
     if (typeof world?.[name] !== "function") fail(name);
-    const result = world[name](actor, ...args);
+    const callback = world[name];
+    if (name === "getPrimaryActionWords" && nativeReaders.has(callback)) args.push(nativePlaybackWords);
+    const result = Reflect.apply(callback, world, [actor, ...args]);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
     return result;
   };
@@ -117,13 +127,13 @@ export function createNativeStoredActions(actor, world) {
     for (let i = 0; i < variant; i++) {
       if (i >= 4096) fail("bounded variant walk (4096)");
       integer(offset, "variant prefix index", 0, words.length - 1);
-      offset = ((offset + integer(words[offset], "variant prefix")) >>> 0) % 0x40000000;
+      offset = ((offset + integer(readPlaybackWord(words, offset), "variant prefix")) >>> 0) % 0x40000000;
     }
     call("pushTransitionToNeutralPos", integer(actionRecord(action).field8, "action.field8"));
     enqueue([0x40000002, action, 0x40000063]);
     const stack = selectedStack();
     offset = (offset + 1) % 0x40000000;
-    if (world?.pushPrimaryScript !== undefined) call("pushPrimaryScript", words, offset, 0, stack);
+    if (world?.pushPrimaryScript !== undefined) call("pushPrimaryScript", exposePlaybackWords(words), offset, 0, stack);
     else queue.pushScript(words, 0, stack, offset);
     enqueue([0x40000003, 0x40000001, 0x40000063]);
     if (integer(actionRecord(action).fieldc, "action.fieldc") !== read("field301e")) {
