@@ -135,14 +135,20 @@ jobs:
         run: |
           python -m pip install -r tests/shared/requirements.txt
           python -m playwright install --with-deps --only-shell chromium
-      - name: Check rebuilt game resources and gameplay in Chromium
-        if: github.event_name == 'workflow_dispatch' && inputs.rebuilt_house
-        timeout-minutes: 18
+      - name: Rebuild the stock house
+        if: &stock_house github.event_name == 'workflow_dispatch' && inputs.rebuilt_house
+        timeout-minutes: 6
         run: |
           npm ci --ignore-scripts
           python -m tools.babyz.assets build --out "$RUNNER_TEMP/babyz"
-          python -m tests.babyz.check_rebuilt "$RUNNER_TEMP/babyz/source"
-          python -m tests.babyz.check_built_house --house "$RUNNER_TEMP/babyz/house"
+      - name: Check rebuilt resources
+        if: *stock_house
+        timeout-minutes: 16
+        run: python -m tests.babyz.check_rebuilt "$RUNNER_TEMP/babyz/source" --parallel
+      - name: Play through the stock house in Chromium
+        if: *stock_house
+        timeout-minutes: 4
+        run: python -m tests.babyz.check_built_house --house "$RUNNER_TEMP/babyz/house"
       - name: Verify file library and backup transactions in Chromium
         if: &browser_checks >-
           !cancelled() && steps.setup.outcome == 'success' &&

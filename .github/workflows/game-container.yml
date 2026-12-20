@@ -209,7 +209,7 @@ jobs:
         run: |
           docker buildx build --platform linux/amd64 --target record-tools --output type=local,dest=node_modules .
           "$READY_WORK/venv/bin/python" -m tools.babyz.assets build --out "$READY_WORK/babyz"
-          "$READY_WORK/venv/bin/python" -m tests.babyz.check_rebuilt "$READY_WORK/babyz/source"
+          "$READY_WORK/venv/bin/python" -m tests.babyz.check_rebuilt "$READY_WORK/babyz/source" --parallel
       - name: Build and validate the Oddballz bundle
         run: |
           "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"

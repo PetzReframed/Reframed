@@ -63,7 +63,9 @@ house through the chooser by mouse and by touch. After a reload, it reads a modu
 browser cache with networking disallowed for that request and checks its bytes against its filename.
 
 The [resource runner](../../tests/babyz/check_rebuilt.py) discovers the `Rebuilt*Tests` classes.
-It fails if a module cannot load, the suite is empty or a comparison skips. The tests generate
+It fails if a module cannot load, the suite is empty or a comparison skips. Hosted builds pass
+`--parallel` to run two independent modules at once. The default runs them one at a time.
+The tests generate
 their own babies, closet order and room state. They also build the standalone house and check its
 room buttons, sound banks and book images. Checks that read the original program's instructions
 remain separate. The build contains the script descriptors the game needs, so the resource tests
