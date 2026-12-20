@@ -242,6 +242,29 @@ export function replayBitmap(original,candidate){
  bitmapRows(original,(row,at)=>row.set(candidate.subarray(at,at+row.length)));
  indexedBitmap(original); // Every index must still exist in the original table.
 }
+// The Adoption Center replaces index 253 with its menu background. Fit the
+// picture to the existing resource and sample the centre of each destination pixel.
+export function replaceBreedPicture(bytes,{width,height,rgba}){
+ check(Number.isInteger(width)&&Number.isInteger(height)&&width>=1&&width<=256&&height>=1&&height<=256&&
+  (rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray)&&rgba.length===width*height*4,
+  'Supply a complete RGBA breed picture up to 256 by 256.');
+ const {width:w,height:h,colors}=indexedBitmap(bytes);
+ check(colors.length>key,'The breed picture needs a palette with transparency index 253.');
+ const table=colorTable(colors.concat(Array(256-colors.length).fill('#000000')));
+ const scale=Math.min(w/width,h/height);
+ const fitW=Math.max(1,Math.round(width*scale)),fitH=Math.max(1,Math.round(height*scale));
+ const left=Math.floor((w-fitW)/2),top=Math.floor((h-fitH)/2);
+ bitmapRows(bytes,(row,at,offset)=>{
+  row.fill(key);
+  const y=offset/w-top;
+  if(y<0||y>=fitH)return;
+  const sourceY=Math.floor((y+0.5)*height/fitH);
+  for(let x=0;x<fitW;x++){
+   const i=4*(sourceY*width+Math.floor((x+0.5)*width/fitW));
+   if(rgba[i+3]>=128)row[left+x]=nearest(table,rgba[i],rgba[i+1],rgba[i+2],colors.length);
+  }
+ });
+}
 export function replaceBitmap(bytes,asset,match=false){
  const source=textureData(asset),target=indexedBitmap(bytes);
  check(source.indices&&source.width===target.width&&source.height===target.height,

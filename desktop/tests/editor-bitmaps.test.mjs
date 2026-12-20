@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {crc32,deflateSync} from 'node:zlib';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {createWorkspace} from '../src/editor-workspace.js';
 import {browserPngToBmp,browserPngToRgba} from '../../web/shared/browser-picture-png.js';
 import {createAssetTools,renderAsset} from '../src/editor-assets.js';
+import {replaceBreedPicture} from '../src/editor-bitmaps.js';
 import {readPaletteFile} from '../../web/shared/browser-palette-file.js';
-import {previewTextureSources} from '../../web/petz/editor/preview-model.js';
+import {indexedBitmap,previewTextureSources} from '../../web/petz/editor/preview-model.js';
 import {copyNativeTextureSpan,withNativeTransparentPalette} from '../../web/petz/native-palette-spans.js';
 
 function editor(uploads={}){
@@ -41,6 +45,74 @@ test('a PNG upload keeps its original alpha and top-down texture rows, while pho
  assert.equal(made.transparentIndex,253);
  const result=await call('inspect_texture',{assetId:made.assetId});
  assert.deepEqual([result.width,result.height,result.pixels],[2,2,raw([253,77,61,12])]);
+});
+
+test('a PNG upload updates a dog breed draft without changing its name or linking the upload',async t=>{
+ const root=process.env.PETZ_GAME_DIR;
+ if(!root){t.skip('Set PETZ_GAME_DIR to an original Petz 5 installation.');return;}
+ const name='Poodle.dog',templateId='template',kind='dog';
+ const source=new Uint8Array(readFileSync(join(root,'Resource','Dogz',name)));
+ const templates={templates:()=>[{name,id:templateId}],template:()=>source};
+ const workspace=createWorkspace({templates,application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){}});
+ workspace.setTarget('petz5');
+ const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+ const tile=png(2,1,[0,200,10,0,255,20,10,200,0]);
+ const {uploadId}=await call('upload_chunk',{size:tile.length,data:raw(tile)});
+ const input={kind,templateId},original=await call('inspect_asset',input);
+ for(const breedPicture of [{},{uploadId,petAssetId:'draft-1'},{uploadId,stage:'adult'},{uploadId,unknown:true}]){
+  await assert.rejects(call('edit_asset',{...input,breedPicture}));
+ }
+ assert.equal(workspace.list().length,0);
+ const draft=await call('edit_asset',{...input,breedPicture:{uploadId}});
+ await call('discard_upload',{uploadId});
+ const {assetId}=draft;
+ assert.equal(draft.breedDisplayName,original.breedDisplayName);
+ assert.equal(draft.breedId,original.breedId);
+ assert.deepEqual((await call('validate_asset',{assetId})).dependencies,[]);
+ const {width,height,rgba}=renderAsset(workspace.get(assetId));
+ const alpha=(x,y)=>rgba[(y*width+x)*4+3];
+ assert.deepEqual([width,height,alpha(10,0),alpha(10,44),alpha(90,44)],[105,89,0,255,0]);
+ const {bytes}=await workspace.exportFile(assetId);
+ assert.deepEqual(bytes,workspace.get(assetId).bytes);
+ assert.equal(draft.name,name);
+});
+
+test('a breed render replaces only bottom-up picture indices and keeps the shared palette and padding',async()=>{
+ const {call,drafts}=editor();
+ const {assetId}=await call('create_texture',{name:'Portrait',rows:['xxx','xxx'],colors:{x:15}});
+ const {bytes}=drafts.get(assetId);
+ new DataView(bytes.buffer).setUint32(46,255,true);
+ bytes[1081]=29;bytes[1085]=37;
+ const expected=bytes.slice();
+ expected.set([42,253,254],1078);
+ expected.set([253,81,252],1082);
+ const rgba=new Uint8ClampedArray([0,0,3,127, 0,0,81,128, 0,0,253,255, 0,0,42,255, 0,0,50,0, 0,0,255,255]);
+ replaceBreedPicture(bytes,{width:3,height:2,rgba});
+ assert.deepEqual(bytes,expected);
+});
+
+test('a breed PNG fits the existing picture with centred transparent margins and nearest samples',async()=>{
+ const {call,drafts}=editor();
+ const {assetId}=await call('create_texture',{name:'Portrait',rows:Array(4).fill('xxxx'),colors:{x:15}});
+ const {bytes}=drafts.get(assetId);
+ replaceBreedPicture(bytes,browserPngToRgba(png(2,1,[0,0,0,12,255,0,0,72,255])));
+ const blank=[253,253,253,253],row=[12,12,72,72];
+ assert.deepEqual([...indexedBitmap(bytes).indices],[...blank,...row,...row,...blank]);
+ const tall=png(1,8,Array.from({length:8},(_,i)=>[0,0,0,20+i,255]).flat());
+ replaceBreedPicture(bytes,browserPngToRgba(tall));
+ assert.deepEqual([...indexedBitmap(bytes).indices],[21,23,25,27].flatMap(i=>[253,i,253,253]));
+});
+
+test('invalid breed pixels and palettes are rejected before the picture changes',async()=>{
+ const {call,drafts}=editor();
+ const {assetId}=await call('create_texture',{name:'Portrait',rows:['x'],colors:{x:15}});
+ const {bytes}=drafts.get(assetId),original=bytes.slice();
+ for(const width of [0,1.5,257])assert.throws(()=>replaceBreedPicture(bytes,{width,height:1,rgba:new Uint8Array(width*4)}),/RGBA/);
+ assert.throws(()=>replaceBreedPicture(bytes,{width:1,height:1,rgba:new Uint8Array(3)}),/RGBA/);
+ assert.deepEqual(bytes,original);
+ new DataView(bytes.buffer).setUint32(46,253,true);
+ assert.throws(()=>replaceBreedPicture(bytes,{width:1,height:1,rgba:new Uint8Array(4)}),/253/);
+ assert.equal(bytes[1078],15);
 });
 
 test('a palette PNG patch requires an explicit threshold and matches unblended colors to the chosen palette',async()=>{
