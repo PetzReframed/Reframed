@@ -27,9 +27,9 @@ export function remapIndividualTexture(source, color, palette) {
   const colors = palette.map(value => [1, 3, 5].map(offset => parseInt(value.slice(offset, offset + 2), 16)));
   const data = new Uint8ClampedArray(source.indices.length * 4), offset = (color - 10) * 256;
   source.indices.forEach((index, pixel) => {
-    const rgb = colors[source.remaps[offset + index]];
+    const mapped = source.remaps[offset + index], rgb = colors[mapped];
     if (!rgb) throw new Error("Individual remapped index exceeds the breed palette.");
-    data.set([...rgb, 255], pixel * 4);
+    data.set([...rgb, mapped === source.transparentIndex ? 0 : 255], pixel * 4);
   });
   return new ImageData(data, source.width, source.height);
 }

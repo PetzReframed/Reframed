@@ -643,6 +643,48 @@ function configureAuthoredProfile({heap,world,registry}){
  return createNativePetzProfile(world);
 }
 
+test('an undated editor pet gets its adoption time on the first live import',async()=>{
+ const filesystem=moveFilesystem(),now=1700000000;
+ const store={loadFiles:async()=>[],commit:async request=>({...prior,...request})};
+ const persistence=await createBrowserNativePetPersistence({store,filesystem,now:()=>now*1000});
+ await persistence.importPet(FILE,authoredCurrentSave(TEST_PETS.maleCat));
+ const f=setupAuthoredSave(new Uint8Array());
+ try{
+  Object.assign(f.world,filesystem.hostServices,persistence.hostServices,{
+   getShlGlobals:()=>({field38:ansi('C:\\Petz')}),getNativeModulePathBuffer:()=>new Uint8Array(260),
+  });
+  assert.equal(createNativePetSaveFileLoading(f.world).load(ansi('\\Adopted Petz\\'+FILE),f.header,f.info,null,false),true);
+  assert.equal(f.info.field5bbb4.field18,now);
+  assert.equal(f.info.field5bbb4.field14,0);
+ }finally{f.retire();}
+});
+
+test('Petz Profile recovers a missing adoption date from the first import and keeps it on a later copy',async()=>{
+ const ctime=new Date(2022,5,7,12).getTime()/1000,mtime=ctime+86400;
+ const open=(bytes,created)=>openAuthoredRoster({loadFiles:async()=>[{...prior,stat:{ctime:created,mtime},bytes}]});
+ const live=await open(authoredCurrentSave(TEST_PETS.maleCat,{flags:1}),ctime);
+ let saved;
+ try{
+  const {world,owners:[info]}=live,profile=configureAuthoredProfile(live),load=world.loadStringA;
+  let details;
+  world.loadStringA=(module,id,out,n)=>{
+   const label={0x1bdd:'%s %s %s %s %s',0x1bdf:'Adopted:',0x1c02:'unknown'}[id];
+   if(!label)return load(module,id,out,n);
+   out.set(ansi(label));return label.length;
+  };
+  world.setDlgItemTextA=(_dialog,id,value)=>{if(id===0x4a1)details=text(value);return 1;};
+  const show=()=>{profile.procedure({},0x110,0,0);return details;};
+  assert.match(show(),/Adopted: June 7, 2022/);
+  assert.equal(info.field5bbb4.field18,ctime);
+  saved=createNativePetSaveFraming(world).frame(live.registry.descriptorRows()[0],info).bytes;
+  info.field5bbb4.field18=0;
+  assert.match(show(),/Adopted: unknown/);
+ }finally{live.retire();}
+ const copy=await open(saved,mtime);
+ try{assert.equal(copy.owners[0].field5bbb4.field18,ctime);}
+ finally{copy.retire();}
+});
+
 test('authored Petz Profile Return commits a unique Returned Petz path before erasing and reindexing',async()=>{
  const adopt='C:\\Petz\\Adopted Petz\\',returned='C:\\Petz\\Returned Petz\\';
  const subject=TEST_PETS.femaleCat,peer=TEST_PETS.maleCat,from=adopt+subject.name+'.pet',peerPath=adopt+peer.name+'.pet',to=returned+subject.name+'3.pet';

@@ -295,6 +295,99 @@ async def check_imported_items(page, manager, workers, errors, out):
     await manager.wait_for(state='detached')
 
 
+async def check_native_pose(call, pen, asset_id, clips):
+    clip = clips[143]
+    assert clip['firstGlobalFrame'] == 4724 and clip['frames'] == 16
+    pose = dict(actorRotation=dict(yaw=-58, pitch=0, roll=-7, tilt=0),
+                headRotation=[50, 0, 0], gaze=dict(mode=2),
+                eyelids=dict(leftClosure=45, rightClosure=45, leftSlant=40, rightSlant=40))
+    request = dict(assetId=asset_id, animation=143, frame=6, globalFrame=4730,
+                   angleUnits='1/256 turn', pose=pose, depthOrder=True, shading=True)
+    await call('pen_play', assetId=asset_id, animation=143, frame=6, speed=0,
+               picture=(640, 400), label='dog-plain')
+    plain = await pen.evaluate('c => c.toDataURL()')
+    await call('pen_play', **{**request, 'globalFrame': 4731}, speed=0,
+               expected_error='requires globalFrame 4730')
+    assert await pen.evaluate('c => c.toDataURL()') == plain
+    held = await call('pen_play', **request, speed=0, picture=(640, 400), label='dog-pose')
+    assert all(held[key] == value for key, value in request.items()) and not held['playing']
+    posed = await pen.evaluate('c => c.toDataURL()')
+    assert posed != plain
+    for label, change in [('head', dict(pose={**pose, 'headRotation': [0, 0, 0]})),
+                          ('eyes', dict(pose={**pose, 'eyelids': dict(leftClosure=0, rightClosure=100,
+                                                                    leftSlant=0, rightSlant=-10)})),
+                          ('shading', dict(shading=False))]:
+        await call('pen_play', **{**request, **change}, speed=0, picture=(640, 400), label='dog-change-' + label)
+        assert await pen.evaluate('c => c.toDataURL()') != posed, label
+    measured = await call('pet_measure', **request, label='dog-native')
+    assert measured['globalFrame'] == 4730
+    await call('pen_place', **request, picture=(640, 400), label='dog-still')
+    await call('pen_place', assetId=asset_id, frame=7)
+    position = next(row['position'] for row in await call('pen_view') if row['assetId'] == asset_id)
+    assert position['globalFrame'] == 4731 and position['pose'] == pose
+    await call('pen_play', **request, loop=False, speed=2)
+    async with asyncio.timeout(15):
+        while True:
+            position = next(row['position'] for row in await call('pen_view') if row['assetId'] == asset_id)
+            assert position['globalFrame'] == 4724 + position['frame'] and position['pose'] == pose
+            if not position['playing']:
+                break
+            await asyncio.sleep(.15)
+    assert position['frame'] == 15
+    child = await call('pen_stage', assetId=asset_id, stage='juvenile')
+    assert child['globalFrame'] == 4739 and child['pose'] == pose and not child['playing']
+    await call('pen_clear')
+
+
+async def check_pet_scale_and_playback(call, asset_id, clip):
+    await call('pen_clear')
+    before = await call('pet_traits', assetId=asset_id)
+    scaled = await call('pet_scale', assetId=asset_id, percent=150)
+    assert scaled['assetId'] != asset_id
+    after = await call('pet_traits', assetId=scaled['assetId'])
+    for stage in ('adult', 'juvenile'):
+        for factor in ('bodyScale', 'ballScale'):
+            assert after[stage][factor] == (3 * before[stage][factor] + 1) // 2
+
+    original = await call('pet_measure', assetId=asset_id, label='pet-original')
+    target = 330
+    taller = await call('pet_scale', assetId=asset_id, height=target)
+    assert taller['assetId'] not in (asset_id, scaled['assetId'])
+    assert taller['targetHeight'] == target
+    measured = await call('pet_measure', assetId=taller['assetId'], label='pet-taller')
+    assert measured['height'] == taller['height'] > original['height']
+    assert measured['width'] == taller['width']
+    print('Native pet height', original['height'], 'target', target, 'measured', measured['height'])
+
+    async def position(**options):
+        rows = await call('pen_view', **options)
+        return next(row for row in rows if row['assetId'] == scaled['assetId']).get('position')
+
+    first = await call('pen_play', assetId=scaled['assetId'], animation=clip['animation'],
+                       speed=2, loop=False, picture=(640, 400), label='pet-play-start')
+    assert first['assetId'] == scaled['assetId'] and first['animation'] == clip['animation']
+    assert first['frames'] == clip['frames'] and first['frame'] == 0
+    assert first['playing'] and not first['loop'] and first['speed'] == 2
+    async with asyncio.timeout(45):
+        while (await position())['playing']:
+            await asyncio.sleep(.2)
+    last = await position(picture=(640, 400), label='pet-play-end')
+    assert not last['playing'] and first['frame'] < last['frame'] == clip['frames'] - 1
+
+    held = await call('pen_stage', assetId=scaled['assetId'], stage='juvenile')
+    assert held['frame'] == last['frame'] and not held['playing'] and held['animation'] == last['animation']
+    replay = await call('pen_play', assetId=scaled['assetId'], animation=clip['animation'], speed=.5, yaw=35)
+    assert replay['playing'] and replay['loop'] and replay['speed'] == .5
+    switched = await call('pen_stage', assetId=scaled['assetId'], stage='adult')
+    assert switched['playing'] and switched['loop'] and switched['speed'] == .5
+    assert switched['yaw'] == 35 and switched['animation'] == clip['animation']
+    await call('pen_end')
+    stopped = await position()
+    assert not stopped['playing'] and 0 <= stopped['frame'] < clip['frames']
+    await call('pen_clear', assetId=scaled['assetId'])
+    assert await position() is None
+
+
 async def check(page, origin, bundle_path, out):
     calls, replies = asyncio.Queue(), asyncio.Queue()
     tools, errors = set(), []
@@ -337,7 +430,7 @@ async def check(page, origin, bundle_path, out):
             return
         await route.fulfill(json=answer)
 
-    async def call(tool, *, picture=None, images=1, label=None, **arguments):
+    async def call(tool, *, picture=None, images=1, label=None, expected_error=None, **arguments):
         assert tool in tools, (tool, tools)
         calls.put_nowait({'id': tool, 'name': tool, 'arguments': arguments})
         try:
@@ -346,8 +439,15 @@ async def check(page, origin, bundle_path, out):
             raise AssertionError((tool, errors, await dialog.get_by_role('status').inner_text())) from error
         assert reply['id'] == tool
         result = reply['result']
+        if expected_error:
+            assert result.get('isError') and expected_error in result['content'][0]['text'], tool
+            return
         assert not result.get('isError'), (tool, result['content'][0]['text'])
         content = result['content']
+        data = json.loads(content[0]['text'])
+        if tool == 'pet_measure':
+            picture = (data['width'], data['height'])
+            assert min(picture) > 0
         if picture:
             frames = [part for part in content if part['type'] == 'image']
             assert len(frames) == images
@@ -358,7 +458,7 @@ async def check(page, origin, bundle_path, out):
                 if out:
                     suffix = f'-{i}' if images > 1 else ''
                     (out / ((label or tool) + suffix + '.png')).write_bytes(png)
-        return json.loads(content[0]['text'])
+        return data
 
     started = []
     page.on('worker', lambda worker: started.append(worker))
@@ -533,6 +633,38 @@ async def check(page, origin, bundle_path, out):
     native = await subject()
     assert await draft_layout() == empty_layout
     assert 50 < max(native[:2]) < 200
+    child = dialog.get_by_role('button', name='Child', exact=True)
+    adult = dialog.get_by_role('button', name='Adult', exact=True)
+    saved = dialog.get_by_role('button', name='Saved Age', exact=True)
+
+    async def active_stage(button):
+        async with asyncio.timeout(20):
+            while await button.get_attribute('aria-pressed') != 'true':
+                await asyncio.sleep(.1)
+        assert await draft_layout() == empty_layout
+
+    await active_stage(saved)
+    await child.click()
+    await active_stage(child)
+    young = await subject()
+    assert (await call('pen_view'))[0]['position']['stage'] == 'juvenile'
+    if out:
+        await page.screenshot(path=out / 'stage-child.png')
+    await adult.click()
+    await active_stage(adult)
+    grown = await subject()
+    assert young != grown
+    if out:
+        await page.screenshot(path=out / 'stage-adult.png')
+    await saved.click()
+    await active_stage(saved)
+    assert await subject() == native
+    for stage, button, expected in [('juvenile', child, young), ('adult', adult, grown), ('saved', saved, native)]:
+        result = await call('pen_stage', assetId=draft, stage=stage, picture=(640, 400), label='stage-' + stage + '-mcp')
+        assert result['stage'] == stage and result['assetId'] == draft
+        await active_stage(button)
+        assert await subject() == expected
+    assert (await call('pet_inspect', assetId=draft, limit=1))['age'] == 30
     if out:
         await page.screenshot(path=out / 'preview.png')
     await page.set_viewport_size({'width': 1620, 'height': 994})
@@ -618,8 +750,20 @@ async def check(page, origin, bundle_path, out):
         assert edited['eyes']['right']['color'] == edited['eyes']['left']['color'] == 142
         await call('pet_views', assetId=current, angles=[0, 45, 90], stage=stage,
                    paletteId=palette['assetId'], picture=(256, 256), images=3, label=stage)
-    poses = await call('pet_poses', assetId=current)
-    assert poses['poses'] and poses['total'] >= len(poses['poses'])
+    async def clips(asset_id):
+        page = await call('pet_poses', assetId=asset_id, limit=128)
+        result = list(page['poses'])
+        while 'nextOffset' in page:
+            assert page['nextOffset'] == len(result) and page['poses']
+            page = await call('pet_poses', assetId=asset_id, offset=page['nextOffset'], limit=128)
+            result.extend(page['poses'])
+        assert [p['animation'] for p in result] == list(range(page['total']))
+        return result
+
+    cat_clips = await clips(current)
+    assert len(cat_clips) == 493
+    clip = min((p for p in cat_clips if p['animation'] and p['frames'] > 1),
+               key=lambda p: abs(p['frames'] - 12))
     portrait = await call('pet_portrait', assetId=current, regenerate=True, yaw=45,
                           paletteId=palette['assetId'], picture=(108, 80))
     current = portrait['assetId']
@@ -708,6 +852,15 @@ async def check(page, origin, bundle_path, out):
                         colors=[{'from': 15, 'to': 145}])
     generated = await call('pet_create', breedAssetId=custom['assetId'], age=30, sex='female', name=name)
     generated_id = generated['assetId']
+    staged = next(row for row in await call('list_drafts', folder='petz') if row['assetId'] == generated_id)
+    assert staged['breedAssetId'] == custom['assetId']
+    cats = await call('list_drafts', folder='catz')
+    assert cats == await call('list_drafts', folder='breeds')
+    assert [row['assetId'] for row in cats] == [staged['breedAssetId']]
+    saved_breed = await call('save_draft', assetId=staged['breedAssetId'])
+    assert saved_breed['folder'] == 'catz'
+    assert saved_breed['location'] == 'File Manager → Breeds → Catz → Editor'
+    assert saved_breed['savedName'].startswith(cats[0]['name'] + ' (')
     assert (await call('pet_inspect', assetId=generated_id))['breed'] == 'Midnight Dapple'
     assert (await call('pet_breeds'))['breeds'] == breeds
     await call('pet_views', assetId=generated_id, angles=[45], picture=(256, 256), label='custom')
@@ -982,6 +1135,8 @@ async def check(page, origin, bundle_path, out):
         await menu.get_by_role('menuitem', name='File', exact=True).click()
         await page.get_by_role('menuitem', name='File Manager...', exact=True).click()
         window = manager.locator('[data-file-manager]')
+        if category == 'catz':
+            await manager.locator('[data-local-files-folder=breeds]').click()
         await manager.locator(f'[data-local-files-folder={category}]').click()
         assert not await manager.locator('[data-local-files-folder=editor]').count()
         before = await window.bounding_box()
@@ -1017,10 +1172,33 @@ async def check(page, origin, bundle_path, out):
     await stop.wait_for()
     restored = await call('list_drafts')
     assert {item['kind'] for item in restored} == {'pet', 'texture', 'palette', 'sound', 'clothes'}
-    checked = await call('validate_asset', assetId=restored[-1]['assetId'])
+    reopened = restored[-1]['assetId']
+    checked = await call('validate_asset', assetId=reopened)
     assert {item['name'] for item in checked['dependencies']} == {item['name'] for item in deps}
+    await check_pet_scale_and_playback(call, reopened, clip)
+    dog_breed = next(row for row in breeds if row['name'] == 'Poodle')
+    dog = await call('pet_create', breed=dog_breed['index'], age=100, sex='male', name=name)
+    dog_clips = await clips(dog['assetId'])
+    assert len(dog_clips) == 445
+    await check_native_pose(call, pen, dog['assetId'], dog_clips)
+    for asset_id, catalog in ((reopened, cat_clips), (dog['assetId'], dog_clips)):
+        end = next(p for p in reversed(catalog) if p['frames'])
+        held = await call('pen_play', assetId=asset_id, animation=end['animation'],
+                          frame=end['frames'] - 1, speed=0, picture=(640, 400))
+        assert not held['playing'] and held['frame'] == held['frames'] - 1
+        await call('pen_clear')
+    assert (await call('validate_asset', assetId=reopened))['sha256'] == checked['sha256']
     await stop.click()
     await asyncio.wait_for(stopped.wait(), timeout=10)
+    await close_editor.click()
+    await dialog.wait_for(state='detached')
+    await editor_folder('catz')
+    assert await saved.get_attribute('data-local-files-row') == saved_breed['savedName']
+    await saved.dblclick()
+    await manager.wait_for(state='detached')
+    await start.wait_for()
+    assert await folders.locator('[data-local-files-folder=catz]').get_attribute('aria-selected') == 'true'
+    assert await selected.get_attribute('data-local-files-row') == cats[0]['name']
     await close_editor.click()
     await dialog.wait_for(state='detached')
     await editor_folder('clothes')

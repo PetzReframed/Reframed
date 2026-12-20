@@ -70,7 +70,11 @@ Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pe
 
 ### Save and reopen a draft
 
-A connected client can call `save_draft` with the finished `assetId`. The reply gives the File Manager location after the write completes. Each call creates a separate copy. Saves and discards from connected clients share a workbench limit of 32 copies totaling at most 32 MiB, including linked files and retained originals. Failed writes release their reservation. The player can still use Save Draft and Discard. The client can save open drafts but cannot list private saves or approve installation. A recognized custom toy saved for the Test Pen stays preview-only when reopened.
+Use `list_drafts` to see the open workbench. Omit `folder` for all drafts, pass `{"folder":"breeds"}` for every open breed, or use `catz`, `dogz`, `pigz` or `bunnyz` for one species. The result includes each draft's folder. A Petz 4 template keeps its `petz4` flag after switching targets. Filtering leaves the player's selection alone.
+
+Saving a pet keeps its linked breed in the same copy under **Petz > Editor**. To also keep the breed on its own, find the pet's `breedAssetId` in `list_drafts` and pass that value as `assetId` to `save_draft`. The breed appears under **Breeds > species > Editor**. This works even for Petz 4's Pig.dog and Bunny.cat.
+
+A connected client can call `save_draft` with the finished `assetId`. The reply gives the numbered `savedName`, folder ID and File Manager `location` after the write completes. The saved number can differ from the workbench draft number. Each call creates a separate copy. Saves and discards from connected clients share a workbench limit of 32 copies totaling at most 32 MiB, including linked files and retained originals. Failed writes release their reservation. The player can still use Save Draft and Discard. The client can save open drafts but cannot list private saves or approve installation. A recognized custom toy saved for the Test Pen stays preview-only when reopened.
 
 Click **Save Draft** to keep a local copy of the selected version, its target game and its linked files. Saving a new version keeps the previous one. Only the files used by that draft come along. Temporary Test Pen changes disappear when the trial ends.
 
@@ -118,6 +122,8 @@ Use `tools/list` for the argument schemas. Use the returned `assetId` for a draf
 | Edit a filmstrip or make Petz 4 Playpen wallpaper | `inspect_filmstrip`, `edit_filmstrip`, `create_wallpaper` |
 | Set proportions, personality, voice and palette | `pet_traits`, `pet_set_traits` |
 | Inspect poses, compare angles and update the saved picture | `pet_poses`, `pet_views`, `pet_portrait` |
+| Play a clip and capture its current frame | `pen_play`, `pen_view`, `pen_end` |
+| Measure or resize a pet at game scale | `pet_measure`, `pet_scale` |
 | Check clothing slots, dress and undress a draft | `pet_outfit`, `pet_dress` |
 | Generate a pet and edit its adult or juvenile appearance | `pet_breeds`, `pet_create`, `pet_inspect`, `pet_edit` |
 | Choose a template and edit supported colors or numbered fields | `list_asset_templates`, `inspect_asset`, `edit_asset` |
@@ -210,6 +216,50 @@ The `pet_breeds` list contains enabled built-in breeds. A custom replacement hid
 
 Inspect poses with `pet_poses` and compare up to six angles with `pet_views`. Use `pet_outfit` to find the slots for a garment. With `pet_dress` choose a slot and a clothing draft or stock template. View clothes in live play with `pen_run`. A saved pet refers to its garments by name.
 
+### Playing an animation
+
+Call `pet_poses` with the pet draft ID. Pass each `nextOffset` as `offset` until it is absent. The numbers match the Basic Petz Editor clips for that skeleton. Skip entries with zero frames. Use the clip number as `animation` in `pen_play`. The optional `frame` is zero-based.
+
+Playback loops at 15 frames per second. Set `speed` to 0.5, 1 or 2, or use 0 to hold a frame. Set `loop` to false for one pass. The first response includes a PNG and the playback position. Call `pen_view` for the current image and read the pet's `position.frame` and `position.playing`. One clip plays at a time. `pen_end` holds the current frame and `pen_clear` removes the preview. A live trial, changing drafts or stopping MCP also ends playback.
+
+Choose **Child** or **Adult** beside Zoom to compare the two life stages. **Saved Age** restores the pet's current growth level. These buttons switch a live trial to Rotate View. A still pose keeps its angle and frame, and a playing clip continues at the same speed. The draft and its saved age stay unchanged.
+
+The MCP tool `pen_stage` takes the draft ID and a stage. Use `{"assetId":"draft-1","stage":"juvenile"}` for Child, `adult` for Adult or `saved` for Saved Age. The response includes the preview position and a 640 by 400 PNG.
+
+### Native poses
+
+For a still, send a pet draft ID and the settings below to `pen_place`. Use `pen_play` with `speed` set to 0 to hold that frame in the clip's framing. Use 1 to play the clip from that frame. The same controls work in `pet_measure`, `pet_views`, `pet_portrait` with `regenerate`, and `pet_scale` with `height`.
+
+```json
+{
+  "assetId": "draft-1",
+  "animation": 143,
+  "frame": 6,
+  "globalFrame": 4730,
+  "angleUnits": "1/256 turn",
+  "pose": {
+    "actorRotation": {"yaw": -58, "pitch": 0, "roll": -7, "tilt": 0},
+    "headRotation": [50, 0, 0],
+    "gaze": {"mode": 2},
+    "eyelids": {"leftClosure": 45, "rightClosure": 45, "leftSlant": 40, "rightSlant": 40}
+  },
+  "depthOrder": true,
+  "shading": true
+}
+```
+
+This example uses a dog's skeleton. `globalFrame` is an optional check against the clip's `firstGlobalFrame` from `pet_poses` plus the zero-based `frame`. Frame 6 of clip 143 is global frame 4730 for dogs and 4842 for cats. Use `pen_view` to see the current frame during playback.
+
+Each part of `pose` is optional. Body angles and the head's turn, tilt and cock use signed 256ths of a turn from −128 to 128. A new body rotation resets prior camera drags. Top-level angles and view offsets still use degrees. Gaze mode 0 follows the frame, mode 1 adds integer `x` and `y` offsets, and mode 2 centers the pupils. Each eyelid has its own closure from 0 to 100 and slant from −128 to 128. A pose applies throughout a clip. In the pen, send `"pose": {}` to clear it. Set `depthOrder` and `shading` to false to turn the two passes off.
+
+### Measuring and resizing a pet
+
+`pet_measure` returns a 1:1 PNG, width and height. It measures the visible pet at its saved age without the ground shadow. The square thumbnails in `pet_views` fit each pose to the image and cannot show a change in absolute size. Use the same animation, frame and rotation for each measurement. A running pet can change height as it moves.
+
+`pet_scale` stages a separate copy. Supply either `percent` (25–300, with 200 doubling the body and ball factors) or `height` in game pixels. For example, call `pet_scale` with `{"assetId":"draft-1","height":330}` and use the returned draft ID in `pet_measure`. The result gives the requested `targetHeight` and measured `width` and `height`. Both stages change by default. Select `stage` of `adult` or `juvenile` to measure and edit just that stage.
+
+The editor keeps both [native scale factors](../engine/rendering-size-and-anatomy.md#breed-default-scale-profile) between 25 and 512. Whole-number factors and the game's cap on ball radii can limit the result. Height fitting keeps the closest pose it measured. The original draft, breed and saved picture stay unchanged. Use `pet_portrait` to refresh the picture and `pen_run` to see the new draft in the room.
+
 ### Recoloring a pet
 
 Inspect the adult and juvenile stages with `pet_inspect`. The `eyelids` entry reports the definition color, dye group, any saved color that takes precedence and the effective palette index. Recoloring the irises alone leaves the lids unchanged. For example, pass `"eyelids":{"adult":{"color":224},"juvenile":{"color":224}}` to `pet_edit` to give both stages navy lids. A change to one stage preserves the other stage's visible color. Use `colorGroup: -1` to detach the lids from a dye group.
@@ -229,6 +279,8 @@ The [editor](../../../desktop/src/asset-editor.js) docks beside the main game wi
 The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover staged files and session isolation. The [template test](../../../tests/petz/desktop-asset-templates.test.mjs) checks edits against the converted game files. The [browser check](../../../tests/petz/check_browser_asset_editor.py) supplies desktop host responses and checks that the trial uses the original game worker, hides the Case and returns to the previous room without adding a saved pet. Rust tests exercise the actual loopback listener.
 
 ## Bugs
+
+- [Finding saved breed drafts in File Manager](bugs/port/editor-breed-draft-folders.md)
 
 - [Test Pen previews included installed files](bugs/port/editor-trial-private-files.md)
 - [Repeated saves filled local storage](bugs/port/editor-save-budget.md)

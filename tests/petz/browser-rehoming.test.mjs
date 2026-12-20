@@ -289,7 +289,7 @@ test('the "Let another player adopt this pet" box remembers the last confirmed c
 // The game's wording of a listed pet's facts: the Petz Profile's own template (exe string 0x1bdd) and strings (0x1bdf..0x1be8),
 // as the original has them, filled by the port's code with stand-ins for the C library calls.
 const PROFILE_STRINGS={0x1bdd:'  Owner:\t\t%s\r\n  Breed:\t\t%s\r\n  Gender:\t\t%s\r\n  %s\t%s\r\n  Age:\t\t%s\r\n  %s:    \t%s\r\n  MatchStatus:\t%s\r\n  %s\t%s\r\n  Happy Pet Certificate Earned: %s\r\n\r\nMini Games Results:\r\nObstacle Course:\t\t%d / %d\r\nMr Bonez:\t\t%d / %d\r\nMr Knight:\t\t%d / %d\r\nPrairie Dogs:\t\t%d / %d\r\nScarab Crunch:\t\t%d / %d\r\n\r\n',
- 0x1bdf:'Adopted:',0x1be0:'Born:\t',0x1be1:'Spayed',0x1be2:'Neutered',0x1be3:'unknown/mixed',0x1be4:'Female',0x1be5:'Male',0x1be6:'Yes',0x1be7:'No',0x1be8:'Pregnant:'};
+ 0x1c02:'unknown',0x1bdf:'Adopted:',0x1be0:'Born:\t',0x1be1:'Spayed',0x1be2:'Neutered',0x1be3:'unknown/mixed',0x1be4:'Female',0x1be5:'Male',0x1be6:'Yes',0x1be7:'No',0x1be8:'Pregnant:'};
 function wording(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>{const r=heap.hostServices.allocateNativePetConstruction(n);heap.bytes(r).fill(0);return r;},ansi=s=>{const r=alloc(s.length+1);heap.bytes(r).set(enc(s));return r;};
  const cstr=v=>{const e=v.indexOf(0);return String.fromCharCode(...v.subarray(0,e<0?v.length:e));},labels=alloc(16);
@@ -305,6 +305,7 @@ test('the game words a listed pet\'s facts with the Petz Profile\'s own template
  const f=wording(),facts={age:3,female:true,fixed:true,pregnant:false,born:false,date:1650000000,purebred:true,noPregnancyLine:false};
  assert.deepEqual(f.describe({species:'cat',breed:'Calico',facts}),{rows:[['Breed:','Calico'],['Gender:','Female'],['Adopted:','April 15, 2022'],['Age:','Kitten'],['Spayed:','Yes'],['Pregnant:','No']]});
  assert.deepEqual(f.describe({species:'dog',breed:'Scottie',facts:{...facts,age:40,female:false,fixed:false,born:true,purebred:false}}).rows,[['Breed:','unknown/mixed'],['Gender:','Male'],['Born:','April 15, 2022'],['Age:','Elder'],['Neutered:','No']],'a male has no pregnancy line; a pet with a known parent was born');
+ assert.deepEqual(f.describe({species:'cat',breed:'Calico',facts:{...facts,date:0}}).rows[2],['Adopted:','unknown']);
  assert.deepEqual(f.describe({species:'cat',breed:'Calico',facts:{...facts,pregnant:true,age:12}}).rows.slice(3),[['Age:','Cat'],['Spayed:','Yes'],['Pregnant:','Yes']]);
  assert.deepEqual(f.describe({species:'cat',breed:'Calico',facts:{...facts,age:6,noPregnancyLine:true}}).rows.slice(3),[['Age:','Kit'],['Spayed:','Yes']],'no pregnancy line where the profile shows none');
  for(const rows of [f.describe({species:'cat',breed:'Calico',facts}).rows])assert.ok(rows.every(([label])=>!/Owner|MatchStatus|Certificate|Course/.test(label)),'owner, MatchStatus, certificate and mini-games are not given out');

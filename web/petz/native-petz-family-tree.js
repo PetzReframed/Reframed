@@ -104,8 +104,12 @@ export function createNativeFamilyTree(world){
   frame(0x240,at=>{
    const count=global('global66aa04');let i=0;
    for(;i<count;i++)if(call('uuidEqual',row(i).subarray(0x320,0x330),node.field1c,at(4,4)))break;
-   const time=at(0,4);new DataView(time.buffer,time.byteOffset,4).setInt32(0,node.field14||node.field18,true);
-   const tm=call('localtime',time);if(nil(tm))fail('localtime result');const date=at(0xc,0x34);strftime(date,tm);
+   const date=at(0xc,0x34),stamp=node.field14||node.field18;
+   if(!stamp)call('loadStringA',shell().field518,0x1c02,date,date.length);
+   else{
+    const time=at(0,4);new DataView(time.buffer,time.byteOffset,4).setInt32(0,stamp,true);
+    const tm=call('localtime',time);if(nil(tm))fail('localtime result');strftime(date,tm);
+   }
    const out=at(0x40,0x200);
    if(i===count){call('sprintf',out,format,text(node.field8),breed(node.fieldc),date,text(node.field10));i=-1;}
    else{const owner=identity.getText(info(i).field5bbb8);call('sprintf',out,format,row(i).subarray(2),displayName(i),date,owner);}

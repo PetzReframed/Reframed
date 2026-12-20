@@ -169,14 +169,25 @@ test('Petz keeps a personal Returned folder separate from returned pets and edit
 });
 
 test('Breeds opens the four species and preserves the category under Editor and Back',async()=>{
- const cat={...draft,kind:'cat',name:'Spotted.cat'};
- const {panel,view,errors}=fixture({allowed:()=>true,list:async()=>[cat]});
+ const cat={...draft,id:'draft-2',kind:'cat',name:'Spotted.cat'},dog={...installed,kind:'dog',name:'Spotted.dog',key:'dogz\\spotted.dog'};
+ const pig={...installed,id:'appearance:Dogz/Pig.dog',kind:'pig',name:'Pig.pig'};
+ const opened=[];
+ const {panel,view,errors,rows}=fixture({allowed:()=>true,list:async()=>[cat,dog,pig,draft],open:async entry=>opened.push(entry)});
+ rows.push({folder:'dogz',name:dog.name,key:dog.key,id:'dog-file',size:512});
+ function counts(){
+  assert.equal(view.folder('breeds').textContent,'Breeds (3)');
+  assert.equal(view.folder('catz').textContent,'Catz (1)');
+  assert.equal(view.folder('dogz').textContent,'Dogz (1)');
+  assert.equal(view.folder('pigz').textContent,'Pigz (1)');
+  assert.equal(view.folder('clothes').textContent,'Clothes');
+ }
  const nav=id=>view.one('[data-file-nav='+id+']').click(),crumbs=()=>view.all('[data-file-crumb]').map(el=>el.textContent);
  await panel.open();
  assert.equal(view.folder('catz'),null);
  view.one('[data-file-home]').click();
  assert.equal(view.one('[data-file-shortcut=dogz]'),null);
  view.one('[data-file-shortcut=breeds]').click();
+ counts();
  assert.deepEqual(view.names(),['Catz','Dogz','Pigz','Bunnyz']);
  assert.equal(view.one('[data-file-nav=newFolder]').disabled,true);
  view.row('Catz').click();
@@ -194,8 +205,11 @@ test('Breeds opens the four species and preserves the category under Editor and 
  assert.deepEqual(crumbs(),['My Files','Breeds','Dogz']);
  panel.close();
  await panel.open({folder:'editor',subfolder:'link/catz'});
+ counts();
  assert.deepEqual(crumbs(),['My Files','Breeds','Catz','Editor']);
  assert.deepEqual(view.names(),[cat.name]);
+ view.row(cat.name).click();view.button('Open in Editor').click();await localFilesIdle(view);
+ assert.deepEqual(opened,[cat]);
  assert.deepEqual(errors,[]);
  panel.close();
 });

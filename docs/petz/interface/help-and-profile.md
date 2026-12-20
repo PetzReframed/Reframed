@@ -970,4 +970,5 @@ before the menu appeared. See
 ## Bugs
 
 - [About Area leaks its icon bitmap on every paint](bugs/original/about-area-leaks-its-icon.md) (original game): Every paint of About Area leaks its icon bitmap.
+- [Missing adoption dates showed January 1, 1970](bugs/port/missing-adoption-dates.md) (port, fixed). The profile uses the first local save when an adoption date is missing.
 - [Report a Bug... showed no introduction](bugs/port/report-a-bug-showed-no-introduction.md) (port, fixed): The statement that adds it sat inside a comment.

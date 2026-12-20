@@ -32,7 +32,7 @@ function family(){
   getNativeApplicationGlobals:(()=>{const g=alloc(0x30);new DataView(g.buffer,g.byteOffset,0x30).setInt32(0x14,100,true);[[0x18,100],[0x1c,600],[0x20,600]].forEach(([o,v])=>new DataView(g.buffer,g.byteOffset,0x30).setInt32(o,v,true));return()=>g;})(),
   sprintf:createNativeApplicationSplashCrt().hostServices.sprintf,uuidEqual:createBrowserUuidPlatform().hostServices.uuidEqual,localtime:()=>tm,
   getNativeCasePetDisplayName4db140:i=>ansi(['Siamese','Siamese'][i]),resolveNativeSavedBreedDisplay4bb9b0:name=>name===father.fieldc?ansi('B+W Shorthair'):name,
-  loadStringA:record('loadStringA',(_m,_id,out)=>{out.set(ansi('%s\r\n%s\r\n%s\r\n%s'));return 11;}),getDC:record('getDC',DC),releaseDC:record('releaseDC',1),
+  loadStringA:record('loadStringA',(_m,id,out)=>{if(id===0x1c02){out.set(ansi('unknown'));return 7;}out.set(ansi('%s\r\n%s\r\n%s\r\n%s'));return 11;}),getDC:record('getDC',DC),releaseDC:record('releaseDC',1),
   drawTextA:record('drawTextA',(_dc,p,n,_r,flags)=>flags===0x401?64:16),loadNativeFamilyTreeBitmap43d350:record('loadBitmap',{bitmap:'unknown'}),defWindowProcA:record('defWindowProcA',0),
   beginPaint:record('beginPaint',(_h,ps)=>{heap.writePointer(ps,0,DC);new DataView(ps.buffer,ps.byteOffset,64).setInt32(4,1,true);[[8,0],[12,0],[16,476],[20,457]].forEach(([o,v])=>new DataView(ps.buffer,ps.byteOffset,64).setInt32(o,v,true));return 'dc';}),
   endPaint:record('endPaint',1),selectPalette:record('selectPalette',{palette:'old'}),realizePalette:record('realizePalette',0),getStockObject:record('getStockObject',{brush:'white'}),fillRect:record('fillRect',1),
@@ -80,6 +80,7 @@ test('Fit Tree centres the overview independently of the actual-size scroll posi
 });
 test('the browser gets the same relatives, dates and portraits without changing the family records',()=>{
  const f=family(),w=f.world,frames=[];
+ f.mother.field14=0;
  w.presentFamilyTree=(hwnd,tree)=>frames.push({hwnd,...tree});
  const tree=create(f,8),source=[f.kitten,f.mother,f.father],before=source.map(pet=>f.heap.bytes(pet,0,0x34).slice());
  tree.procedure('tree',5,0,(438<<16)|482);
@@ -88,6 +89,7 @@ test('the browser gets the same relatives, dates and portraits without changing 
  assert.equal(hwnd,'tree');assert.equal(generations,2);
  assert.equal(width,w.global658e04);assert.equal(height,w.global658f14);
  assert.deepEqual(cards.map(card=>card.fields[0]),[f.kitten,f.mother,f.father].map(pet=>text(pet.field8)));
+ assert.equal(cards[1].fields[2],'unknown');
  assert.deepEqual(cards[2].fields.slice(1),['B+W Shorthair','October 5, 2026','owner']);
  assert.deepEqual(cards.map(card=>card.sex),source.map(pet=>pet.flag31));
  assert.equal(cards[0].bitmap,f.heap.readPointer(f.pictures[1],0));
