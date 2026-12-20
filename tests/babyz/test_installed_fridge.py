@@ -7,12 +7,15 @@ import os
 from pathlib import Path
 import re
 import struct
+from tempfile import TemporaryDirectory
 import unittest
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
+from tests.babyz.room_fixture import write_room_keys
+from tools.babyz.kitchen_browser import saved_foods
 from tools.babyz.kitchen_fridge import (CABINET, COLUMNS, DOOR, DOOR_SOUNDS, FILMSTRIPS, FIRST_CONTENTS, FOOD_GROUPS,
                                         FOODS, FREEZER, FREEZER_SLOT_EDGES, HOLD_MAGIC, ROW_FRAMES, SLOT_EDGES,
                                         away_place, bounds, door_regions, fridge_view, frames_of, slot_rects)
@@ -360,7 +363,8 @@ def string_1002(module: PeFile) -> str:
     raise AssertionError("String 1002 is missing")
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / EXE).is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledFridgeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -434,7 +438,6 @@ class InstalledFridgeTests(unittest.TestCase):
         for toy, name in FILMSTRIPS.items():
             away = frames_of(PeFile(GAME / TOYS[toy]), name + "_AWAY")
             self.assertEqual([away_place(away, slot, rect)[0] for slot, rect in enumerate(slots, 9)], [0, 0, 0], toy)
-        self.assertEqual(saved_keys(GAME)["containers"]["Kitchen_Freezer_Cabinet.flm"], [None] * 3)
 
     def test_food_modules(self):
         for toy, name in FILMSTRIPS.items():
@@ -509,6 +512,13 @@ class InstalledFridgeTests(unittest.TestCase):
             self.assertEqual(imports[0x3028], b"?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z", toy)
         self.assertEqual((list(room_grounds(GAME, "Kitchen")), list(room_grounds(GAME, "Back Yard"))), ([], ["sandy"]))
 
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltFridgeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.room = PeFile(GAME / KITCHEN_MODULE)
+
     def test_first_contents_stand_on_the_shelves(self):
         frames = frames_of(self.room, CABINET)
         area = frames[named_frame(frames, CABINET, "EntireArea")]
@@ -524,11 +534,16 @@ class InstalledFridgeTests(unittest.TestCase):
             left, top, right, bottom = bounds(away[index])
             drawn[toy] = (index, (left + dx, top + dy, right + dx, bottom + dy))
         self.assertEqual(drawn, STORED)
-        # The reference saved refrigerator holds the first contents slot by slot, and the stored foods' flavors are
-        # the page's.
-        saved = saved_keys(GAME)["containers"]["Kitchen_Fridge_Cabinet.flm"]
+        # The saved slots and their food flavors must also restore the same page state as a first visit.
+        with TemporaryDirectory() as folder:
+            keys = write_room_keys(Path(folder))
+            cabinets = saved_keys(Path(folder))["containers"]
+            data = (keys / "C Kitchen_Fridge_Cabinet.flm's Sprites.lkv").read_bytes()
+            freezer = (keys / "C Kitchen_Freezer_Cabinet.flm's Sprites.lkv").read_bytes()
+        self.assertEqual(cabinets["Kitchen_Freezer_Cabinet.flm"], [None] * 3)
+        self.assertEqual(saved_foods(None, data, freezer), saved_foods(None, None))
+        saved = cabinets["Kitchen_Fridge_Cabinet.flm"]
         self.assertEqual({slot: record["name"] for slot, record in enumerate(saved) if record}, dict(FIRST_CONTENTS))
-        data = (GAME / "Resource/Keys/C Kitchen_Fridge_Cabinet.flm's Sprites.lkv").read_bytes()
         flavors = {saved[slot]["name"]: struct.unpack_from("<i", data, 736 * slot + 0x220 + 4 * 7)[0]
                    for slot, toy in FIRST_CONTENTS if toy in FOODS}
         self.assertEqual(flavors, {toy: flavor for toy, (_, flavor) in FOODS.items() if toy in flavors})

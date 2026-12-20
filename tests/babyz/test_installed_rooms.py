@@ -5,13 +5,17 @@ from hashlib import sha256
 import os
 from pathlib import Path
 import struct
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
+from tests.babyz.room_fixture import write_room_keys
 from tools.babyz.entry_animation import entry_animation
-from tools.babyz.room_inventory import CLOSETS, catalogue, coff_symbols, content_inventory, host_table, room_inventory
+from tools.babyz.room_inventory import (CLOSETS, catalogue, closet_names, coff_symbols, content_inventory,
+                                        content_modules, host_table, room_inventory, saved_keys)
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
 IMAGE_BASE = 0x10000000
@@ -279,12 +283,25 @@ def immediate(code: bytes, offset: int) -> int:
     return code[offset + size] if opcode == 0xc6 else struct.unpack_from("<i", code, offset + size)[0]
 
 
-@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+def generated_keys():
+    with TemporaryDirectory() as folder:
+        root = Path(folder)
+        write_room_keys(root)
+        return saved_keys(root), closet_names(root)
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR") and (GAME / "Babyz.exe").is_file(),
+                     "Set BABYZ_GAME_DIR to a Babyz installation with Babyz.exe.")
 class InstalledRoomTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.modules = {room: PeFile(GAME / f"Resource/Area/{room}.env") for room in HOST_SLOTS}
-        cls.reports = {room: room_inventory(GAME, room) for room in HOST_SLOTS}
+        keys, names = generated_keys()
+        # Keep the original executable and module readers, isolating just the mutable room files.
+        with patch("tools.babyz.room_inventory.saved_keys", return_value=keys), \
+                patch("tools.babyz.room_inventory.closet_names", return_value=names):
+            cls.reports = {room: room_inventory(GAME, room) for room in HOST_SLOTS}
+            cls.content = content_inventory(GAME)
 
     def code(self, room: str, rva: int, size: int = 16) -> bytes:
         module = self.modules[room]
@@ -561,11 +578,23 @@ class InstalledRoomTests(unittest.TestCase):
             self.assertEqual(exe.get_data(push - base, 4).hex(), "6a016a00", f"{push:#x}")
         self.assertEqual(exe.get_data(0x68676b - base, 13).hex(), "8b4d1081e1ff00000085c97526")
 
+    def test_installed_rooms_name_the_stock_toys_and_report_the_saved_records(self):
+        toys = self.content["content"]["Resource/Toyz"]
+        self.assertEqual(sum(1 for row in toys if row["namedByRooms"]), 35)
+        self.assertTrue(self.content["closetNames"]["savedFilePresent"])
+        for room, report in self.reports.items():
+            saved = [{key: value for key, value in row.items() if key != "namedByRoom"} for row in report["savedRoom"]]
+            self.assertEqual(saved, self.content["keys"]["hosts"][room], room)
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
+class RebuiltRoomTests(unittest.TestCase):
     def test_saved_rooms_hold_the_larger_first_fill(self):
+        keys, _ = generated_keys()
         for room, rows in FIRST_FILL.items():
             with self.subTest(room=room):
                 stock = {toy: (x, y) for toy, layout, _, _, x, _, y in rows if layout in ("larger", "both")}
-                saved = [row for row in self.reports[room]["savedRoom"] if row]
+                saved = [row for row in keys["hosts"][room] if row]
                 names = Counter(row["name"] for row in saved)
                 magnets = Counter({"Kitchen Magnet": 5}) if room == "Kitchen" else Counter()
                 self.assertEqual(names, Counter(stock.keys()) + magnets)
@@ -578,27 +607,29 @@ class InstalledRoomTests(unittest.TestCase):
                     self.assertLessEqual(max(abs(centre[0] - stock[row["name"]][0]), abs(centre[1] - stock[row["name"]][1])), 1,
                                          row)
 
-    def test_installed_content_is_one_catalogued_build_and_one_plug_in(self):
-        report = content_inventory(GAME)
-        content = report["content"]
+    def test_stock_catalogues_and_saved_closet_and_cabinet_contents(self):
+        keys, (present, names) = generated_keys()
+        content = content_modules(GAME)
         toys = content["Resource/Toyz"]
-        self.assertEqual([row["file"] for row in toys if row["catalogue"] is None], ["petza.toy"])
+        # The optional plug-in has no LoadInfo catalogue and is absent from the stock game.
+        plugins = ["petza.toy"] if (GAME / "Resource/Toyz/petza.toy").is_file() else []
+        self.assertEqual([row["file"] for row in toys if row["catalogue"] is None], plugins)
         self.assertEqual(sorted(entry["id"] for row in toys if row["catalogue"] for entry in row["catalogue"]),
                          list(range(10000, 10077)))
         self.assertEqual(sorted(entry["id"] for row in content["Resource/ToyChestz"] for entry in row["catalogue"]),
                          [20000, 20001, 20002])
         self.assertEqual(sorted(entry["id"] for row in content["Resource/Clothes"] for entry in row["catalogue"]),
                          [ident for ident in range(15000, 15124) if ident != 15041])
-        self.assertEqual(sum(1 for row in toys if row["namedByRooms"]), 35)
-        # The saved closet names are the Attic storage closet's category, in its saved order.
+        # Only modules matching the Attic category belong in its saved names.
         attic = {r"\Resource\Toyz" + "\\" + row["file"] for row in toys
                  if any(entry["flags"] & CLOSETS["SpriteAtticStorageCloset"][0] for entry in row["catalogue"] or ())}
-        self.assertEqual(set(report["closetNames"]["savedModulePaths"]), attic)
-        fridge = report["keys"]["containers"]["Kitchen_Fridge_Cabinet.flm"]
+        self.assertTrue(present)
+        self.assertEqual(set(names), attic)
+        fridge = keys["containers"]["Kitchen_Fridge_Cabinet.flm"]
         self.assertEqual([row and row["name"] for row in fridge],
                          ["Milk Bottle", None, "Veggies Food Bowl", None, "Banana Food Jar", "Carrot Food Jar", None, None, None])
-        self.assertEqual(report["keys"]["containers"]["Kitchen_Freezer_Cabinet.flm"], [None, None, None])
-        self.assertEqual([row["name"] for row in report["keys"]["hosts"]["Limbo"]],
+        self.assertEqual(keys["containers"]["Kitchen_Freezer_Cabinet.flm"], [None, None, None])
+        self.assertEqual([row["name"] for row in keys["hosts"]["Limbo"]],
                          ["Milk Bottle", "Veggies Food Bowl", "Banana Food Jar", "Carrot Food Jar", "Medicine Bottle", "Sponge"])
 
 
