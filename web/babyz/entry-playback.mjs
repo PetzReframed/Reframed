@@ -1781,8 +1781,8 @@ const PLANS = {
   // script state is 24 and the other baby is not suckling (0x576607-0x57668a). Step 6 watches again
   // (0x5766cb-0x5766e5). Step 8 makes a resumed plan start from step 0 and calls SuckleSprite1
   // (slot +0x82c, 0x576721-0x57675e), whose state 46
-  // ends the step (suckleSprite). Step 12 rewards the baby, which the page leaves out as for the other plans, and
-  // succeeds (0x576769-0x5767c0). Step 36, the refusal, asks for sound PickFrom4(6, 21, 1, 8) and plays action 347
+  // ends the step (suckleSprite). Step 12 draws for reinforcement and succeeds (0x576769-0x5767c0).
+  // Step 36, the refusal, asks for sound PickFrom4(6, 21, 1, 8) and plays action 347
   // with the sprite through PlayScript3 (0x5767fc-0x576844), and step 38 goes on to step 12 (0x57684f-0x576869). The
   // page leaves out the goal's byte 0x15d, which steps 0 and 8 set and clear, and the running phase's test
   // of a sprite in a container (0x576943-0x576996).
@@ -1808,7 +1808,7 @@ const PLANS = {
     else if (plan.step === 8) {
       plan.resume = 0;
       if (!page.suckleSprite(sprite)) goals.planFailure();
-    } else if (plan.step === 12) goals.planSuccess();
+    } else if (plan.step === 12) finishWithTarget(goals, page);
     else if (plan.step === 36) {
       page.requestSound(refusalSound(page.random));
       page.playScript(347);
@@ -4280,6 +4280,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     showLayers();
     roomPose.setAttribute("href", "#" + (doc.prefix ? doc.getElementById(id).id : id));
     const detail = {place: roomPose, shift: [0, 0]};
+    // State 46 tracks the cursor at rate 400 until its exit returns the torso to rest
+    // (0x58aeba, 0x58afef, 0x58affd). The hand stays at the grip as the toy turns.
+    const grip = seat?.state === "suckle" ? seat.grip : seat?.suckle?.grip;
+    if (grip) detail.torsoTarget = grip;
     doc.dispatchEvent?.(new CustomEvent("babyz-baby-frame", {detail}));
     headTurn = detail.head?.[0] ?? 0;
     return detail.shift;
@@ -4378,22 +4382,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [nx, ny] = toy.dataset.nippleBall.split(",").map(Number);
     const [hx, hy] = toy.dataset.holdBall.split(",").map(Number);
     const length = ([ax, ay]) => Math.trunc(Math.hypot(ax - x - sx, ay - y - sy));
-    return {hand: length(hand), toy: length([hand[0] + nx - hx, hand[1] + ny - hy])};
+    return {grip: hand, hand: length(hand), toy: length([hand[0] + nx - hx, hand[1] + ny - hy])};
   }
   function suckleDistances(toy) {
     if (toy.dataset.nippleBall) return distances(toy);
-    // The same lengths for the Medicine Dropper, which the hand holds at its ball 4 and which measures from its tip,
-    // ball 0 (fields 0x452c and 0x4528): the page takes both points from the frame the dropper shows.
-    const [x, y] = translation();
-    const [sx, sy] = pairOf(shownId(), "suckleBall");
+    // The Medicine Dropper's grip and tip are balls 4 and 0 (fields 0x452c and 0x4528).
+    const [x, y] = ballPoint("suckleBall");
     const [tx, ty] = toyTranslation(toy);
     const frame = Array.from(toy.querySelectorAll("[data-toy-frame]"))
       .find(image => image.getAttribute("display") !== "none");
-    const length = name => {
+    const point = name => {
       const [ax, ay] = frame.getAttribute(name).split(",").map(Number);
-      return Math.trunc(Math.hypot(tx + ax - x - sx, ty + ay - y - sy));
+      return [tx + ax, ty + ay];
     };
-    return {hand: length("data-hold"), toy: length("data-tip")};
+    const grip = point("data-hold");
+    const length = ([ax, ay]) => Math.trunc(Math.hypot(ax - x, ay - y));
+    return {grip, hand: length(grip), toy: length(point("data-tip"))};
   }
   // A standalone room may lack the Kitchen's fullness line or the Nursery's energy line. The storage panel
   // carries the missing values so that every room starts from the same baby (babyz/storage.md).
@@ -5990,11 +5994,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Each update of state 46 first takes the baby's freedom to talk (0x58acf9). The state ends with status 4 unless
     // the cursor holds the sprite with the hand within 100 of the suckle ball (0x58b2c1-0x58b33f).
     goals.free.talk = false;
-    const toy = heldForSuckle();
-    if (toy !== seat.toy || suckleDistances(toy).hand > 100) {
+    const toy = heldForSuckle(), held = toy === seat.toy && suckleDistances(toy);
+    if (!held || held.hand > 100) {
       leaveSuckle();
       return;
     }
+    seat.grip = held.grip;
     if (!pop()) {
       align();
       return;
@@ -9578,8 +9583,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // pushes action 62, which the page plays behind the transitions from state 24 to its state 16 (0x58ae9f), turns
     // the automatic look off (0x58aeca), looks at the cursor's sprite, the player (0x58aee0), and ends a cry
     // (0x58af9e), as in the high chair (seated). Its first update runs in the same call (suckleSpriteUpdate). The page
-    // turns the Milk Bottle and hides ball 3 as in the chair (0x58adf2-0x58ae1c). It leaves out the torso's turn
-    // toward the cursor (SetTorsoTracking(1, cursor, 400), 0x58aeba) and draws the dropper unturned in the hand.
+    // turns the Milk Bottle and hides ball 3 as in the chair (0x58adf2-0x58ae1c). The torso follows the grip in
+    // showFrame. The dropper itself is still drawn unturned.
     if (seat?.state !== "floor" || !sucklesHeld || !feedsHere(toy)) return false;
     interactorToy = toy;
     Object.assign(seat, {reach: null, look: null});
@@ -9602,12 +9607,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // popped in the same update (0x58b657-0x58b6f6), so a dose that leaves value 4 below 100 keeps the baby at the
     // empty dropper (babyz/bugs/original/a-dose-of-medicine-never-ends-the-suckle.md).
     goals.free.talk = false;
-    const {toy} = seat.suckle;
-    if (scene.dataset?.heldToy !== toy.id || suckleDistances(toy).hand > 100) {
+    const {toy} = seat.suckle, held = scene.dataset?.heldToy === toy.id && suckleDistances(toy);
+    if (!held || held.hand > 100) {
       leaveSuckleSprite();
       goals.setPlanStepStatus(4);
       return;
     }
+    seat.suckle.grip = held.grip;
     if (!popFloor()) return;
     if (finishSuckleAction(seat.suckle)) {
       leaveSuckleSprite();

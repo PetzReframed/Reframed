@@ -403,7 +403,7 @@ The [bottle preparer](../../tools/babyz/kitchen_feeding.py) marks each bottle wi
 
 The [Nursery](nursery.md#resting-milk-bottle-and-rattle) supplies its own bottle in both layouts, or one for each imported room record. It uses the Kitchen’s live model and sounds. The Nursery keeps its bottles’ positions separately from the Kitchen shelves, tray and floor. The standalone Nursery lacks the feeding actions and shows its bottle at rest.
 
-The standalone Kitchen lacks the walk that plan 37 needs. Its bottle feeds the baby in the chair. The house leaves out the torso’s turn toward the hand and the reward in step 12.
+The standalone Kitchen lacks the walk that plan 37 needs. Its bottle feeds the baby in the chair. The baby [turns toward the grip](live-drawing.md#turning-toward-the-hand) while drinking. After a successful floor feed, [step 12](illness.md#the-medicine) makes the original reinforcement draw before choosing the next goal.
 
 The [floor tests](../../tests/babyz/idle-goal.test.mjs) use authored frames to check the glance, plan 37, the two distance thresholds, the mouth’s movement, alternate meals, stopping when full and releasing the bottle before the first meal. The [bottle tests](../../tests/babyz/kitchen-spoon.test.mjs) check the approach rectangle, carrying and feeding with the Kitchen hidden, and independent falls and reloads. The [house checks](../../tests/babyz/test_house_travel.py) cover both Nursery layouts and two imported bottles with the same session ID. These checks do not compare a browser session with the running original.
 

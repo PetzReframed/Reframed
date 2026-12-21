@@ -580,9 +580,30 @@ A frame that the page shows from a prepared picture keeps its head ahead, and it
 
 **Checked by hand.** The original's `SetHeadTarget` was run by itself in an emulator for 3,000 places of the neck and the target and turns of the body, and `headTargetFromScreen` gives the same aims for every one. No tracked check runs an emulator.
 
-The pages leave these parts out:
+### Turning toward the hand
 
-- **The arms and the torso**, which have fudgers of their own.
+A baby drinking from the [Milk Bottle](feeding.md#bottle-feeding) or taking
+[medicine](illness.md#the-medicine-on-the-pages) turns its upper body toward the hand.
+This works on the floor and in the high chair. The head can still turn on its own.
+
+State 46 calls `SetTorsoTracking` with the cursor and rate 400 at `0x58aeba`.
+[Entry playback](../../web/babyz/entry-playback.mjs) uses the grip it already measures
+to decide when to let go. [The look controls](../../web/babyz/look.mjs) aim from the
+previous frame's belly, key ball 9, toward that point. `SetTorsoTarget` (`0x4d9b8f`)
+takes the distance truncated to at most 64 pixels, splits it into horizontal and
+vertical components and subtracts the baby's turn from the horizontal aim.
+Coincident points give two zero aims. The turn stops at ±30 and the nod at ±5.
+Both channels accelerate by two units per update up to four, with 90 percent
+velocity retained. On release, `TorsoForward` (`0x4dbbd5`) aims back at zero at
+the usual rate of seven units per update.
+
+[The drawing](../../web/babyz/ball-model-drawing.mjs) turns the head about the neck,
+then the torso about ball 4, before scaling and turning the whole baby
+(`XBallz::GetCartesianCoordinates`, `0x487475`). The torso includes the head and its
+attachments, the arm areas, the two grip points and balls 10, 11, 94, 95 and 122.
+The same order of turns applies to eye axes, paint and textures, without translating
+those directions to a pivot. The hand and mouth positions and hit areas come from
+the turned frame. Independent arm tracking during reaches remains open.
 
 ## A saved appearance
 
@@ -767,6 +788,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 
 | Bug | Summary |
 | --- | --- |
+| [Babies stayed rigid while drinking](bugs/port/floor-suckle-torso.md) | The upper body follows the hand while the baby drinks and returns to rest on release. |
 | [The stock baby missed landings at a book or instrument](bugs/port/hidden-landing-point.md) | The landing point follows the baby even when omitted from the drawing. |
 | [The baby and the 3D toys were drawn without the after-tilt](bugs/port/the-baby-and-the-3d-toys-were-drawn-without-the-after-tilt.md) | The pages turned the balls of the baby and the 3D toys without the tilt that the original gives every ball model by its turn. |
 | [The baby's face never moved](bugs/port/the-babys-face-never-moved.md) | A baby drawn in the browser kept the mouth and the brows of its action's frames, so its mouth never opened for food and its chews and its voice moved nothing. |

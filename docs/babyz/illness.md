@@ -80,7 +80,7 @@ Plan 37, `BabyPlanSuckleSprite::Execute` (VA `0x5762d3`, jump table at `0x576ba5
 - **Step 0** lets go of what the baby holds (`DetachSprites(-1, 666)`, slot `+0x4a8`, `0x576447–0x576456`) and walks toward the sprite with an angle tolerance of 64 and a turn from −64 to 64 (fields `0x4614`, `0x460c` and `0x4610`, `LocomoteToSprite1`, slot `+0x7ec`, `0x57645c–0x5764a6`, [locomotion](autonomous-play.md#locomotion)).
 - **Step 4** turns the glance off (`SetFreeToAutoLook(0)`, slot `+0x514`) and watches the sprite (`WaitAndWatchSprite2(sprite, 2)`, slot `+0x840`, `0x5764b1–0x5764d8`). While it runs, the plan fails once the cursor no longer holds the sprite (`IsSpriteBeingHeldByCursor1`, slot `+0x438`, `0x5764e3–0x57651b`) and walks again from step 0 when the step has run 5 seconds and the walk has not reached the sprite (`IsLocomotionTargetReached`, slot `+0x6b4`, `0x576557–0x5765a1`). It goes on to step 8 once the sprite's measuring ball lies closer than 20 to the baby's suckle ball (`GetToyDistFromChrzMouth`, the sprite's slot `+0x408`, `0x5765dd–0x5765fe`) while the baby's neutral position, field `0x36c4` (`ScriptSprite::GetCurNeutralPos`, VA `0x42d600`), is 24, the script state of the sitting action 2 ([after a landing in a fresh Nursery](autonomous-play.md#after-a-landing-in-a-fresh-nursery)), unless another baby is in state 46 already (`0x576607–0x57668a`). A watch that ends starts step 4 again (`0x5766cb–0x5766e5`).
 - **Step 8** enters state 46 (`SuckleSprite1`, slot `+0x82c`, `0x576721–0x57675e`). When the state ends with status 3 the plan goes on to step 12, and with status 4 it fails ([running the plan](autonomous-play.md#the-goal-manager)).
-- **Step 12** calls `HandleRewarded` (slot `+0x8dc`, VA `0x5cf0e8`) with the goal's sprite and succeeds (`0x576769–0x5767c0`).
+- **Step 12** calls `HandleRewarded` (slot `+0x8dc`, VA `0x5cf0e8`) with the goal's sprite and succeeds (`0x576769–0x5767c0`). A target makes one 95 percent check before the next goal, even after refusal. The remaining five percent call `LearnByReinforcement`, which returns without changing any value (`0x5cfd9e`).
 - **Step 36**, the refusal, asks for a vocalization of the sound type that `PickFrom4(6, 21, 1, 8)` draws (`RequestBabyVocalization`, slot `+0x5b8`) and plays action 347 toward the sprite (`PlayScript3`, slot `+0x814`, `0x5767fc–0x576844`). When the step succeeds, the plan goes on to step 12 (`0x57684f–0x576869`).
 
 In any step that runs, the plan fails while the sprite lies in a container (`IsSpriteInContainer1`, slot `+0x460`, `0x576943–0x576996`).
@@ -127,9 +127,9 @@ State 46 pushes action 62 behind the transitions from state 24 to state 16, look
 
 The page differs from the original here:
 
-- The dropper is drawn unturned. The original turns it toward the nearest mouth or Medicine Bottle (`FindClosetSpriteToAimAt`) and turns the suckling baby's torso toward the hand (`SetTorsoTracking`, `0x58aeba`), which the page leaves out with the fields that tie the dropper to the baby.
+- The baby [turns toward the hand](live-drawing.md#turning-toward-the-hand) while taking medicine. The dropper itself stays upright. The original turns it toward the nearest mouth or Medicine Bottle (`FindClosetSpriteToAimAt`) and ties it to the baby.
 - The page sends event 20 only about a toy that can suckle and searches it only on the floor of a page that plays the suckle. It takes the fields `0x4788`, `0x46b8` and `0x4744`, which `HandleEvents` tests first, as clear, and leaves out the rest of the routine's work before the search, `GotPlayedWith` among it. Goals 4, 20 and 21 make their draws and refuse, as for the Record Player's events, and goal 22 refuses the dropper, whose adjective 34 no initializer sets. Goal 7 checks comfort before ruling out the dropper because it is inedible. Goals 32 and 35 give no answer, and [goal 39](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy) can answer for a baby that wants something. When only goals 23 and 34 answer, goal 23 takes 27 of the draw's 561 values and adds nothing.
-- Goal 34's byte `0x15d`, the plan's test of a dropper in a container and the reward of step 12 are left out. The page has one baby, and its toys lie in no container.
+- Goal 34's byte `0x15d` and the plan's test of a dropper in a container are left out.
 - The exit of state 46 runs before the plan takes the state's status, where the original runs it as the next state starts.
 - The plan's 5 seconds and the glance's 70 updates count the page's updates of 30 milliseconds as the original's updates, as the other plans do.
 - The Clothes Closet's own page, whose pose view holds neither the high chair's suckle nor the dance's transitions, gives the hand the dropper and takes it back, and its baby does not suckle it. Its instructions leave the medicine out.
@@ -160,7 +160,6 @@ The page differs from the original here:
 - Whether goals 4, 7, 20, 21, 32 and 35 answer event 20 about the dropper in the hand, and so how often the suckle goal is drawn, what the fields `0x4788`, `0x46b8` and `0x4744` that `HandleEvents` tests before its search hold, and what the dropper's other adjectives mean.
 - How the turned dropper meets the baby's mouth in the running original, and so how far the page's unturned dropper, measured from its tip, differs.
 - What the sound types 6, 21, 1 and 8 of the refused medicine sound like, and what action 347 shows there.
-- What `HandleRewarded` changes in the baby at the plan's step 12.
 - How the medicine and its refusal look in the running original, which was not played.
 
 ## Bugs
@@ -176,4 +175,5 @@ The page differs from the original here:
 
 | Bug | Summary |
 | --- | --- |
+| [Babies stayed rigid while drinking](bugs/port/floor-suckle-torso.md) | A baby taking medicine follows the dropper's grip on the floor and in the high chair. |
 | [Carrying a baby paused care](bugs/port/carrying-paused-care.md) | Illness, spots, age and the diaper countdown keep advancing in the hand and during the fall and landing. |

@@ -796,6 +796,9 @@ function idleBaby({words = [], sit = 1, sitChoices = false, toys = [], entry = n
                  if (event.type === "babyz-baby-clothes") return Object.assign(event.detail, {done: true, kind: 6});
                  if (event.type === "babyz-tickled") return events.push(["tickled"]);
                  assert.equal(event.detail.place, room);
+                 if (event.type === "babyz-baby-frame" && event.detail.torsoTarget) {
+                   events.push(["torso", event.detail.torsoTarget]);
+                 }
                  hearLook(event);
                }} : {}),
                createElementNS(namespace, name) {
@@ -3239,6 +3242,7 @@ function floorBottle(fullness = 50, shared) {
 
 test("a baby on the floor follows a held Milk Bottle, drinks every other action and lets go past 100", () => {
   const {baby, bottle} = floorBottle();
+  assert.deepEqual(baby.sent("torso").at(-1), [500, 654]);
   baby.update();
   assert.deepEqual(baby.sent("suckle-mouth").at(-1), [504, 630]);
   assert.deepEqual(baby.sent("meal"), []);
@@ -3251,9 +3255,11 @@ test("a baby on the floor follows a held Milk Bottle, drinks every other action 
   assert.deepEqual(baby.sent("suckle-sprite-dose"), []);
   bottle.dataset.hand = "500,730";
   baby.update();
+  assert.deepEqual(baby.sent("torso").at(-1), [500, 730]);
   assert.deepEqual(baby.sent("suckle-end"), []);
   bottle.dataset.hand = "500,731";
   baby.update();
+  assert.deepEqual(baby.sent("torso").at(-1), [500, 730]);
   assert.equal(baby.sent("suckle-end").length, 1);
   assert.deepEqual(baby.sent("suckle-sprite-end"), []);
   assert.equal(baby.sent("meal").length, 2);

@@ -5,7 +5,7 @@
 // authored forms of the kind tools/babyz/baby_model.py live_frames prepares.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {afterTilt, drawBallModel, drawEye} from "../../web/babyz/ball-model-drawing.mjs";
+import {afterTilt, drawBallModel, drawEye, eyeBasis, projectBallModel} from "../../web/babyz/ball-model-drawing.mjs";
 import {createEyes, drawnEyes} from "../../web/babyz/eyes.mjs";
 import {babyDepthOrder, bindLiveModels, drawBabyFrame, liveFrameAttributes, pathCovers, pictureMarkup, playableDollFrame, runPath,
         turnShift, unpackFrame} from "../../web/babyz/live-models.mjs";
@@ -666,6 +666,71 @@ test("a look turns the head with each frame shown, about the neck, and the frame
   assert.deepEqual(show("sit-0", 16).shift, turnShift(baby, 10, 0, 16, 10, "", [18, 0, 0]));
   for (let update = 0; update < 20; update++) assert.deepEqual(show("sit-1", 16).shift, [0, 0]);
   assert.deepEqual(show("sit-1", 16).head, [-16, 0, 0]);
+});
+
+test("the torso turns after the head and carries the arm and eye axes but leaves the foot planted", () => {
+  const frame = Array.from({length: 93}, () => [10, 0, 0, 0, 0, 0]);
+  frame[4] = [10, 0, 5, 0, 0, 0]; // Belly
+  frame[81] = [10, -20, 5, 0, 0, 0]; // Neck
+  frame[63] = [10, -20, -5, 0, 0, 0];
+  frame[91] = [10, -4, -15, 0, 0, 0];
+  frame[92] = [10, -4, 25, 0, 0, 0];
+  frame[5] = [10, 18, -15, 0, 0, 0];
+  const model = form({frame, baseBallCount: frame.length, balls: frame.map(() => ball()),
+    head: {neck: 81, balls: [63]}, eyes: [{eye: 63}, {eye: 63}], headTurn: [0, 64, 0], torsoTurn: [64, 0, 0]});
+  const {actor, points} = projectBallModel(model);
+  // A nod first puts the head at the neck's depth. The following turn keeps it there.
+  assert.deepEqual(points[63], [10, -30, 5]);
+  assert.deepEqual(points[91], [-10, -4, 5]);
+  assert.deepEqual(points[92], [30, -4, 5]);
+  assert.deepEqual(points[4], [10, 0, 5]);
+  assert.deepEqual(points[5], [10, 18, -15]);
+  assert.deepEqual(eyeBasis(model, actor), [[-256, 0, 0], [0, 0, -256]]);
+});
+
+test("paint and texture directions follow a torso turn after a head nod", () => {
+  // Coincident pivots isolate the surface. A head nod followed by a torso yaw
+  // has the same order as those two angles on a single head turn.
+  const frame = Array.from({length: 5}, () => [0, 0, 0, 0, 0, 0]);
+  const texture = {width: 16, height: 16, colors: PALETTE.map((_, i) => i),
+    pixels: Buffer.from([...PALETTE.keys()]).toString("base64")};
+  const mark = {ball: 0, size: 30, direction: [0, 0, -1], project: false, fill: 215, fuzz: 0, texture: null};
+  for (const textured of [false, true]) {
+    const balls = frame.map((_, i) => ball({shown: i === 0, diameter: 30, texture: textured ? 0 : null}));
+    const model = form({frame, balls, head: {neck: 1, balls: [0]}, baseBallCount: 5,
+      textures: [texture], paintBalls: textured ? [] : [mark]});
+    const picture = (headTurn, torsoTurn) => drawBallModel({...model, headTurn, torsoTurn}).data;
+    const combined = picture([0, 10, 0], [25, 0, 0]);
+    assert.deepEqual(combined, picture([25, 10, 0]));
+    assert.notDeepEqual(combined, picture([0, 10, 0]));
+  }
+});
+
+test("a repeated suckle frame updates its drawing, mouth and hit areas with the torso alone", () => {
+  const frame = [[10, -5, 0], [10, -20, -32], [10, 10, 0], [10, 12, 0], [10, 0, 0]]
+    .map(point => [...point, 0, 0, 0]);
+  const baby = form({frames: {10: {frame}}, groups: [["sip", 10, {}]], baseBallCount: 5,
+    balls: frame.map(() => ball()), ballPoints: {"data-suckle-ball": 1, "data-grab-center": 0},
+    head: {neck: 0, balls: [1], yaw: [-35, 35], pitch: [-20, 25]}});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}};
+  const {place, listeners} = shownPlace(elements);
+  place.attributes.href = "#sip";
+  const show = torsoTarget => listeners["babyz-baby-frame"]({detail: {place, torsoTarget}});
+  show();
+  const group = elements.sip, straight = group.innerHTML;
+  assert.equal(group.dataset.suckleBall, "10,-20");
+  // Belly at (110, 200). At yaw 2 and 6 the mouth moves left by 2 and 5 pixels.
+  for (const x of [8, 5]) {
+    show([30, 200]);
+    assert.equal(group.dataset.suckleBall, x + ",-20");
+    assert.deepEqual(JSON.parse(group.dataset.hitBalls).find(([ball]) => ball === 1), [1, x, -20, 5]);
+    assert.notEqual(group.innerHTML, straight);
+  }
+  for (let i = 0; i < 12; i++) show();
+  assert.equal(group.dataset.suckleBall, "10,-20");
+  assert.equal(group.innerHTML, straight);
 });
 
 test("a high chair frame keeps both foreground groups as the hand passes the tray", () => {

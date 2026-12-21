@@ -3352,10 +3352,12 @@ test("an ill baby walks to the dropper in the hand, watches it and suckles it on
   goals.update();
   assert.deepEqual(view.calls, [["suckleSprite", view.dropper]]);
   assert.deepEqual([goals.active().plan.step, goals.active().plan.resume], [9, 0]);
-  // The suckle that ends with status 3 goes on to step 12, which succeeds, and the next goal is drawn.
+  // Status 3 goes on to step 12. A 95 percent roll of 95 reaches the empty learning routine.
   view.calls.length = 0;
+  view.words.push(380);
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["generate"]]);
+  assert.deepEqual(view.words, []);
   assert.equal(goals.active().id, -1);
 });
 
@@ -3368,6 +3370,8 @@ test("a well baby or one with more than 50 of medicine turns the dropper down wi
     assert.deepEqual(view.calls, [["started", "suckleSprite"], ["requestSound", 112], ["playScript", 347]]);
     assert.equal(goals.active().plan.step, 37);
     view.calls.length = 0;
+    // The refusal also reaches step 12. This roll of 94 skips learning.
+    view.words.push(376);
     goals.setPlanStepStatus(3);
     assert.deepEqual(view.calls, [["generate"]]);
     assert.deepEqual(view.words, []);

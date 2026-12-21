@@ -345,6 +345,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Play toys fell through the high chair tray](bugs/port/high-chair-play-toys.md) | Set toys on either tray and let the baby reach for the smaller ones. |
 | [A second snack went unnoticed](bugs/port/another-bite-on-the-floor.md) | A baby on the floor can take a second bite from the hand while it is still eating. |
 | [Toys fell through the Nursery crib](bugs/port/crib-play-toys.md) | Place a toy behind the bars, pick it back up or leave it there until next time. |
+| [Babies stayed rigid while drinking](bugs/port/floor-suckle-torso.md) | Babies turn toward the hand holding a bottle or medicine dropper. Their arms and head follow the turn. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

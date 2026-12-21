@@ -277,6 +277,7 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false, live =
   const baby = {room, scene, handlers, bottle, nodes, timers, words, looks, events: [], cues: 0};
   const doc = {getElementById: id => nodes[id], dispatchEvent(event) {
     hearLook(event);
+    if (event.type === "babyz-baby-frame" && !event.detail.read) baby.torsoTarget = event.detail.torsoTarget;
     if (!live || event.type !== "babyz-baby-frame") return;
     // The live drawing updates both points synchronously, here moving the mouth twice as far as ball 70.
     const turn = Number(room.dataset.turn ?? 0), pose = nodes[room.href.slice(1)];
@@ -1202,6 +1203,7 @@ test("a sick baby in the chair takes one dose from the dropper and keeps sucklin
   assert.equal(baby.tick(), "chair-sit-1");
   dropper.position = "translate(150 90)";
   assert.equal(baby.tick(), "suckle-start-0");
+  assert.deepEqual(baby.torsoTarget, [150, 76]);
   assert.equal(baby.tick(), "suckle-a-0");
   assert.equal(baby.tick(), "suckle-a-1");
   assert.equal(dropper.dataset.dose, "1");
@@ -1215,8 +1217,10 @@ test("a sick baby in the chair takes one dose from the dropper and keeps sucklin
   // At exactly 100 the hand still holds the dropper to the mouth, even though the tip is further away.
   dropper.position = "translate(250 99)";
   assert.equal(baby.tick(), "suckle-a-1");
+  assert.deepEqual(baby.torsoTarget, [250, 85]);
   dropper.position = "translate(251 99)";
   assert.equal(baby.tick(), "suckle-end-0");
+  assert.equal(baby.torsoTarget, undefined);
   assert.equal(baby.tick(), "chair-sit-0");
   assert.deepEqual(baby.events.filter(([type]) => type.startsWith("suckle") || type === "meal" || type === "care-fields"),
                    [["care-fields", {medicine: 75}], ["suckle-sprite-dose", {toy: "dropper"}],

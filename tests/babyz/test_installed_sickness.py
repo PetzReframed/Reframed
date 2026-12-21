@@ -8,7 +8,7 @@ from pathlib import Path
 import struct
 import unittest
 
-from server.petz.assets import PeFile, lnz_sections
+from server.petz.assets import PeFile, lnz_sections, numbers
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -561,6 +561,27 @@ class InstalledSicknessTests(unittest.TestCase):
         self.same([(0x563d18, "cmp", "dword ptr [ebp - 0x2c], 0x64"), (0x563d22, "mov", "ecx, dword ptr [ebp + 0xc]"),
                    (0x563d2d, "jne", "0x563dd1"), (0x563ddc, "je", "0x563de6"), (0x563de1, "shl", "eax, 1")])
 
+    def test_state_46_tracks_the_hand_with_the_torso_and_turns_forward_on_exit(self):
+        for slot, address in {0x14c: 0x4db4fc, 0xec: 0x4d9b8f, 0x108: 0x4dbbd5}.items():
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0], address)
+        self.same([
+            # SetTorsoTracking(true, cursor, 400) on entry, then stop and TorsoForward on exit.
+            (0x58aea5, "push", "0x190"), (0x58aeaa, "mov", "eax, dword ptr [0x7c71a0]"),
+            (0x58aeb0, "push", "1"), (0x58aeba, "call", "dword ptr [edx + 0x14c]"),
+            (0x58afe5, "push", "0"), (0x58afef, "call", "dword ptr [edx + 0x14c]"),
+            (0x58affd, "call", "dword ptr [edx + 0x108]"),
+            # InitBabySprite gives channels 12 and 13 a divisor of two, damping 90 and rate 700.
+            (0x583136, "push", "0x5a"), (0x583138, "push", "2"), (0x58313a, "push", "0x2bc"),
+            (0x58313f, "mov", "edx, 0xc"), (0x58315e, "push", "0x5a"), (0x583160, "push", "2"),
+            (0x583162, "push", "0x2bc"), (0x583167, "mov", "ecx, 0xd"),
+            # SetTorsoTarget caps the distance before it takes the two components.
+            (0x4d9d36, "cmp", "dword ptr [ebp - 0x2c], 0x40"),
+            (0x4d9d3c, "mov", "dword ptr [ebp - 0x2c], 0x40")])
+        # The base balls in the arm areas, in addition to the head and the explicit torso list.
+        areas = struct.unpack("<240i", self.read(0x6cc8cc, 960))[::2]
+        self.assertEqual([index for index, area in enumerate(areas) if area in {4, 5, 9, 10}],
+                         [30, 31, *range(47, 59), *range(88, 94), *range(98, 102), 116, 117, 119])
+
     def test_state_46_turns_talk_and_look_off_and_its_exit_makes_a_hungry_baby_cry(self):
         self.same([
             # Every update turns automatic talking off, and the entry tracks the torso, turns the automatic look off,
@@ -592,6 +613,21 @@ class InstalledSicknessTests(unittest.TestCase):
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 class RebuiltSicknessTests(unittest.TestCase):
+    def test_the_stock_feeding_points_turn_with_the_arm_and_head_about_the_belly(self):
+        from tools.babyz.baby_appearance import baby_head
+
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        master = lnz_sections(module.get("LNZ", "BABYMASTER"))
+        for name in sorted(SPOTTED | {"CU"}):
+            with self.subTest(appearance=name):
+                form = {**master, **lnz_sections(module.get("LNZ", name))}
+                self.assertEqual(len(form["ballz info"]), 120)
+                self.assertEqual(form["key balls"][9].split()[0], "4")
+                # Points 120 and 121 take the body area of ball 119. The mouth follows the head.
+                grips = [numbers(row) for row in form["add ball"][:2]]
+                self.assertEqual([(row[0], row[11]) for row in grips], [(119, 0), (119, 0)])
+                self.assertIn(123, baby_head(form, 120)["balls"])
+
     def test_the_spots_come_with_the_adoptable_appearances(self):
         # Seventeen paint balls, all of a negative size, which SetChickenPoxLevel keeps as the spots. No other
         # appearance has a paint ball of a negative size, so a baby drawn from the stock appearance shows no spots.

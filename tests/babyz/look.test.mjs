@@ -16,6 +16,34 @@ function steps(look, count, sight = AHEAD) {
   });
 }
 
+test("the suckling torso tracks from the belly independently of a look and settles on release", () => {
+  const look = createLook(HEAD), sight = {...AHEAD, belly: [500, 350]};
+  look.user({turn: -11});
+  const update = at => {
+    look.step(sight, at);
+    return look.torso();
+  };
+  // A rate of 400 with divisor 2, damping 90 and the baby's own yaw and nod limits.
+  assert.deepEqual(update([420, 290]), [2, 2, 0]);
+  assert.deepEqual(update([420, 290]), [6, 5, 0]);
+  for (let i = 0; i < 10; i++) update([420, 290]);
+  assert.deepEqual(look.torso(), [30, 5, 0]);
+  // A tracking target uses a distance capped at 64. With the baby turned 20,
+  // trunc(64 * 0.6) - 20 = 18. The nod reaches its other limit.
+  sight.turn = 20;
+  for (let i = 0; i < 15; i++) update([440, 430]);
+  assert.deepEqual(look.torso(), [18, -5, 0]);
+  assert.deepEqual(look.head(), [11, 0, 0]);
+  assert.deepEqual(look.iris([5, 4]), [0, 0]);
+  // TorsoForward restores the original rate of 700 and aims both axes at zero.
+  assert.deepEqual(update(null), [15, -2, 0]);
+  for (let i = 0; i < 8; i++) update(null);
+  assert.equal(look.torso(), null);
+  assert.deepEqual(update([490, 350]), [-2, 0, 0]);
+  look.fresh();
+  assert.equal(look.torso(), null);
+});
+
 test("the head follows a look at a point with a rising speed and stops at its limits", () => {
   const look = createLook(HEAD);
   assert.deepEqual(look.head(), [0, 0, 0]);
