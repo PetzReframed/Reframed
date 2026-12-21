@@ -708,7 +708,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         # The page carries each frame's records packed (tools/babyz/baby_model.py packed_form).
         from tools.babyz.baby_model import house_appearances, layer_form, packed_form
         if stock_house:
-            live_form["appearances"] = house_appearances(module, colors, candidate, live_form)
+            # One set of source rows for all rooms. Keep it out of the live pose so only
+            # a native download parses it. A partial preview may lack the portrait pose.
+            choices = house_appearances(module, colors, candidate, live_form,
+                                        include_cache=table and "1123" in live_form["frames"])
+            cache = choices.pop("cache", None)
+            live_form["appearances"] = choices
         # The baby's layers (babyz/live-drawing.md#the-layers): the frames of the layered actions' scripts and of the
         # mouth's and the brows' scripts, with the moves each frame adds to the frame it lies on. A page whose layer
         # frames do not convert carries none of them, and its frames are drawn without layers.
@@ -724,6 +729,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         if table and (stock_house or saved_appearance) and live_form.get("clothing"):
             catalog = json.dumps(wardrobe_catalog(game_dir, garments), separators=(",", ":"))
             live_data += f'<script type="application/json" id="babyz-wardrobe">{catalog}</script>'
+            if stock_house and cache:
+                rows = json.dumps(cache, separators=(",", ":")).replace("<", "\\u003c")
+                live_data += f'<script type="application/json" id="babyz-adoption-cache">{rows}</script>'
     if live_form or lids:
         # The module also draws the eyelids of a baby whose frames stay prepared.
         live_data += module_script(LIVE_MODULE)

@@ -154,3 +154,29 @@ export function memoryStorage(entries = []) {
     removeItem(key) { values.delete(key); },
   };
 }
+
+// Two eyes, their irises and an independently sized and dressed body. Pack the pose as #baby-live does.
+export function portraitHouse() {
+  const palette = Array.from({length: 256}, (_, i) => "#" + i.toString(16).padStart(2, "0").repeat(3));
+  palette[17] = "#0a41bc";
+  const ball = (diameter, fill, extra) => ({diameter, fill, shown: true, outline: -1, outlineColor: -1,
+                                           fuzz: 0, texture: null, ...extra});
+  const eye = () => ball(24, 40), iris = () => ball(12, 200, {outline: 3, outlineColor: 125});
+  const form = {
+    baseBallCount: 6, roll: 0, scales: {points: 256, balls: 256}, outline: true,
+    drawSmallBalls: false, drawLinesBeforeBalls: false,
+    balls: [eye(), iris(), eye(), iris(), ball(1, 30, {shown: false}), ball(24, 60)],
+    eyes: [{eye: 0, iris: 1}, {eye: 2, iris: 3}], head: {neck: 4, balls: [0, 1, 2, 3]},
+    attached: {}, addedGroups: [], tears: [], lines: [], textures: [], paintBalls: [], polygons: [],
+    thinFat: [[5, -6, 12]],
+    spots: [{ball: 5, at: 0, size: 40, direction: [0, 0, -1], project: false, fill: 110, fuzz: 0, texture: null}],
+  };
+  const lids = {skin: palette[55], upper: palette[75], left: 2};
+  const points = [[-17, 0, 0], [-17, 0, -1], [16, 0, 0], [16, 0, -1], [0, 0, 0], [0, 36, 0]];
+  const packed = Buffer.alloc(points.length * 9);
+  points.forEach((row, i) => row.forEach((value, axis) => packed.writeInt16LE(value, i * 9 + axis * 2)));
+  return {...form, palette, lidColors: lids, frames: {1123: {frame: packed.toString("base64")}},
+    clothing: {worn: [], textures: [], garments: {Top: {kind: 6, balls: [[5, 80, -1, 0, -1, 0, -1]], paintBalls: []}}},
+    appearances: {positions: {}, layers: {}, forms: {AB: {form, lids, headBall: 5, garmentSizes: {},
+      sizeDifferences: [0, 0, 0, 0, 0, 0], variants: [[0, "fill", [5], [61, 62, 63]]]}}}};
+}

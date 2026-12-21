@@ -5,14 +5,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {checkBabyCopy, editCareFields, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
-import {babySaveHeaderSum, readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
+import {babySaveHeaderSum, readBabySave, readBabySaveParts, savedBabyCode} from "../../web/babyz/save-copy.mjs";
 import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
 import {createBabyState} from "../../web/babyz/entry-playback.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
 import {HOUSE_BABY_KEY, IMPORT_PREFIX, HOUSE_SAVE_BYTES, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
   babyzDevelopmentKey, babyzFamiliarKey, babyzIllnessKey, babyzRelationsKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
   from "../../web/babyz/storage.mjs";
-import {BABY_NAMES, CARE_OFFSETS, SPOT_LISTS, authoredBaby, fullBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+import {BABY_NAMES, CARE_OFFSETS, SPOT_LISTS, authoredBaby, fullBaby, memoryStorage, portraitHouse, sha256} from "./kept-baby-fixture.mjs";
 
 const changedOffsets = (a, b) => [...a.keys()].filter(index => a[index] !== b[index]);
 const range = (start, length) => Array.from({length}, (_, index) => start + index);
@@ -345,6 +345,7 @@ function stockHouse(id) {
     adoption.submit({preventDefault() {}});
   };
   page.take = page.nodes["babyz-download-baby"] = listen({hidden: true, disabled: true});
+  page.exportBaby = page.nodes["babyz-export-baby"] = listen({hidden: true, disabled: true});
   page.transfer = page.nodes["babyz-download-adoption"] = listen({disabled: true});
   const chooser = page.nodes["babyz-stock-file"] = listen({files: [], value: "", click() {}});
   page.importBaby = async file => {
@@ -373,6 +374,57 @@ function stockHouse(id) {
   };
   return page;
 }
+
+test("an experimental solo transfer needs consent and the current adoption, and reopens as a new saved baby", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+  function open(confirm, source = storage) {
+    const page = stockHouse(first), model = portraitHouse();
+    page.nodes["baby-live"].textContent = JSON.stringify(model);
+    page.nodes["babyz-wardrobe"].textContent = JSON.stringify({"White Diaper": {kind: 1, art: "Clot_DiaperWhite"}});
+    page.nodes["babyz-adoption-cache"] = {textContent: JSON.stringify({
+      rows: ["0", "1", "2", "3", "6", "tile.bmp 0", ...model.balls.map(ball => ball.fill + " -1 0 0 -1 0 0 -1")],
+      runs: [[0, 1], [4], [2], [3], [6, 7, 8, 9, 10, 11], [5]], forms: {AB: {}},
+      master: {"key balls": [0], "num ballz": [1], "lnz version": [2], species: [3],
+        "texture list": [5], "add ball": [], "ballz info": [4]},
+    })};
+    return bound(page, source, {reload() {}, confirm, download: file => downloads.push(file), random: () => 4});
+  }
+  const house = open();
+  assert.ok(house.exportBaby.hidden);
+  house.appearance.value = "AB";
+  house.add(BABY_NAMES.source);
+  let consent = false;
+  const page = open(message => {
+    assert.match(message, /experimental/);
+    return consent;
+  });
+  assert.equal(page.exportBaby.hidden, false);
+  page.exportBaby.click();
+  assert.equal(downloads.length, 0);
+  page.feed({fullness: 77});
+  consent = true;
+  page.exportBaby.click();
+  assert.equal(downloads.length, 1, page.status());
+  assert.equal(downloads[0].name, BABY_NAMES.source + ".baby");
+  const bytes = new Uint8Array(await downloads[0].arrayBuffer());
+  assert.equal(readBabySave(bytes), BABY_NAMES.source);
+  assert.equal(readCareFields(bytes).fullness, 77);
+  assert.deepEqual(savedBabyCode(bytes), {appearance: "AB", seed: 1, outfit: [], fatness: 25, twins: false});
+  assert.ok(savedBabyLayout(bytes));
+  const other = memoryStorage();
+  await open(() => true, other).importBaby(downloads[0]);
+  const imported = open(null, other);
+  assert.ok(imported.exportBaby.hidden);
+  assert.equal(imported.take.hidden, false);
+  assert.equal(imported.nodes["babyz-stock-name"].value, BABY_NAMES.source);
+  const stale = open(() => {
+    open().switch(first);
+    return true;
+  });
+  stale.exportBaby.click();
+  assert.match(stale.status(), /Another tab/);
+  assert.equal(downloads.length, 1);
+});
 
 async function portableAdoption(kind = "code") {
   const first = await sha256(authoredBaby()), from = memoryStorage(), downloads = [];

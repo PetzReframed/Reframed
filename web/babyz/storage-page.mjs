@@ -35,7 +35,9 @@ import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {hasDependentPortrait, parseAdoptionCode, readBabySaveParts, renameBabySave, savedBabyCode} from "./save-copy.mjs";
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
-import {adoptionClothes, adoptionFile, importHouseBaby, readAdoptionFile} from "./house-import.mjs";
+import {adoptionSave} from "./adoption-save.mjs";
+import {houseHeadshot} from "./live-models.mjs";
+import {adoptionClothes, adoptionData, adoptionFile, importHouseBaby, readAdoptionFile} from "./house-import.mjs";
 import {bindHousePlaymates} from "./house-playmates.mjs";
 import {adoptionDraws} from "./adoption-traits.mjs";
 import {initialWordStrength} from "./speech.mjs";
@@ -742,6 +744,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const backUp = doc.getElementById("babyz-back-up"), restore = doc.getElementById("babyz-restore");
   const downloadBaby = doc.getElementById("babyz-download-baby");
   const downloadAdoption = doc.getElementById("babyz-download-adoption");
+  const exportBaby = doc.getElementById("babyz-export-baby");
+  const cache = doc.getElementById("babyz-adoption-cache");
+  // The starter shares its identity across every stock house. CU has no adoption code.
+  const canExport = adoptionId && adoptionId !== first && appearance && cache && catalog && live;
   const nameInput = doc.getElementById("babyz-stock-name");
   const appearanceInput = doc.getElementById("babyz-stock-appearance");
   const list = doc.getElementById("babyz-stock-list");
@@ -765,6 +771,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (downloadAdoption) {
         downloadAdoption.hidden = !adoptionId;
         downloadAdoption.disabled = disabled || !adoptionId;
+      }
+      if (exportBaby) {
+        exportBaby.hidden = !canExport;
+        exportBaby.disabled = disabled || !canExport;
       }
       nameInput.disabled = appearanceInput.disabled = naming.querySelector("button[type=submit]").disabled = disabled;
       add.disabled = disabled;
@@ -898,6 +908,38 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         show("Downloading " + file.name + ". This adoption leaves books, photos and other babies here.");
       } catch (error) {
         show("Could not download this adoption. " + error.message);
+      }
+    });
+    exportBaby?.addEventListener("click", () => {
+      if (!canExport || exportBaby.disabled) return;
+      try {
+        currentBaby();
+        if (!confirm("Export " + adoptionName + " as an experimental .baby file?\n\n" +
+          "Loading in the original game is unverified. Keep a backup and never replace another baby. " +
+          "The original game takes the name from the filename.\n\n" +
+          "Only this baby travels. For another Reframed house, choose Download adoption instead.")) return;
+        currentBaby();
+        flushProgress();
+        currentBaby();
+        const data = adoptionData(storage, adoptionId, adoptionId, catalog, speech?.matches, launchDay(now()));
+        // A named stock choice uses the house’s prepared seed-one form. Older
+        // records also predate the separate starting weight and voice fields.
+        const child = data.baby;
+        child.seed ??= 1;
+        child.initialFatness ??= defaultFatness;
+        child.loadType ??= 1;
+        const words = data.words?.length ? speech?.complete(JSON.stringify(data.words)) : [];
+        if (!words) throw new Error("The baby's words could not be matched to this house.");
+        const portrait = houseHeadshot(doc, {appearance: child.appearance, seed: child.seed, outfit: data.clothes,
+          fatness: child.care.fatness, spots: data.illness?.spots});
+        if (!portrait) throw new Error("The house could not draw the baby's portrait.");
+        const bytes = adoptionSave(data, {cache: JSON.parse(cache.textContent), portrait,
+          catalog: JSON.parse(catalog.textContent), words});
+        const file = new File([bytes], child.name + ".baby", {type: "application/octet-stream"});
+        download(file);
+        show("Downloading " + file.name + ". Keep this experimental copy separate from your saved babies.");
+      } catch (error) {
+        show("Could not export this baby. " + error.message);
       }
     });
     async function importBaby(file, switchToBaby) {

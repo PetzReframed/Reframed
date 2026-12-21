@@ -80,7 +80,7 @@ function checkAdoption(data, catalog, matches) {
   }
 }
 
-export function adoptionFile(storage, source, id, catalog, matches, day) {
+export function adoptionData(storage, source, id, catalog, matches, day) {
   const key = ADOPTION_PREFIX + source;
   const baby = {...readAdoption(key, storage.getItem(key)), house: true};
   const data = {format: FORMAT, version: 1, id, baby};
@@ -93,7 +93,12 @@ export function adoptionFile(storage, source, id, catalog, matches, day) {
     data.development = {stages: [0, 0, 0, 0], minutes: 0, days: 0, age: 0, visits: 0, day};
   }
   checkAdoption(data, catalog, matches);
-  const file = new File([JSON.stringify(data)], "Babyz-" + baby.name.slice(0, 80) + ".babyz.json",
+  return data;
+}
+
+export function adoptionFile(storage, source, id, catalog, matches, day) {
+  const data = adoptionData(storage, source, id, catalog, matches, day);
+  const file = new File([JSON.stringify(data)], "Babyz-" + data.baby.name.slice(0, 80) + ".babyz.json",
                         {type: "application/json"});
   if (file.size > LIMIT) throw new Error("This adoption exceeds 64 KiB. Use Back Up to keep all progress.");
   return file;

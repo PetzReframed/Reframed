@@ -74,7 +74,7 @@ To keep another baby, enter a different name, choose an appearance and click **A
 
 The house derives a stock baby's [toy preferences](poses-and-saves.md#a-new-babys-toy-preferences) from its adoption identifier. Changing the baby's name, playing as a guest and restoring a backup give the same preferences without drawing from the appearance or play sequences. Two copies with the same identifier, including the starter in a fresh stock house, get the same preferences. Imported babies use the traits and associations in their saves.
 
-Each baby also remembers the [kinds of toys it investigated](autonomous-play.md#investigating-an-unfamiliar-toy), including during a visit as a playmate. The house keeps up to 512 distinct class numbers per baby. The browser, backup ZIP and Reframed adoption file carry this list. Familiarity adds a neutral entry only for a class missing from the original scores. A downloaded native copy keeps its original lists.
+Each baby also remembers the [kinds of toys it investigated](autonomous-play.md#investigating-an-unfamiliar-toy), including during a visit as a playmate. The house keeps up to 512 distinct class numbers per baby. The browser, backup ZIP and Reframed adoption file carry this list. Familiarity adds a neutral entry only for a class missing from the original scores. A new solo export includes these introductions. A downloaded copy of an imported baby keeps its original lists.
 
 **Adopt Another** and adoption codes give each new baby one of [three voices](voice-recognition.md#the-babys-voice). Twins draw separately and can sound alike. The optional `loadType` in a stock adoption keeps that choice through renaming, changing clothes or appearance, joining as a playmate and restoring a backup. The starter and older adoptions without this field retain CU. Imported babies use the voice in their own file. A backup or adoption with a voice choice requires a build that reads the field.
 
@@ -107,6 +107,14 @@ In the stock house, switch to the baby you want to take with you and choose **Do
 The Babyz Reframed file contains the baby's name, appearance, voice choice, care, development, clothes, food and toy preferences, familiar toy classes and learned word scores. The name is visible in the filename and file. The file leaves the adoption code, pledge, other babies, relationships, Baby Books, photos, recordings and household settings behind. Use **Back Up** for the whole household. The original game cannot open this format.
 
 The [reader and writer](../../web/babyz/house-import.mjs) check the version 1 fields, garments and speech dictionary and limit the file to 64 KiB. A download keeps the appearance seed and the part of the identifier that determines toy preferences. Its remaining digits are new, so two first babies can live in one house. The house refuses a file already added, even after a rename. If the name belongs to another baby or book, choose a different name before transferring. Import checks all records before writing and rolls back new keys if a write fails.
+
+### Export an adoption for the original game
+
+Use **File > Export .baby...** for a baby adopted with a code or one of the sixteen named appearances. This is experimental. Reframed can read the new file, but loading it in the original game is unverified. Keep a separate backup. Never overwrite a baby. The original game uses the filename as the name, including any number your browser adds to avoid a duplicate.
+
+Choose a name of up to twelve Windows-1252 characters that works as a Windows filename. Confirm the download to create one file with the current appearance, portrait, voice, clothing, care, growth, words and familiar toys. Export each twin separately. Other babies, relationships, books and photos stay here.
+
+The shared starter and Default (CU) appearance still use **Download adoption**. For an imported save, use [Download .baby](#download-the-current-baby). The [file layout](save-layout.md#new-adoption-transfers) describes what the house can reconstruct.
 
 ### Import a baby into the house
 

@@ -302,6 +302,9 @@ class HousePageTests(unittest.TestCase):
             self.assertEqual(picker["accept"], ".baby,.babyz.json")
             (_, transfer), = page.having("id", "babyz-download-adoption")
             self.assertIn("disabled", transfer)
+            (_, native), = page.having("id", "babyz-export-baby")
+            self.assertIn("hidden", native)
+            self.assertIn("disabled", native)
             (_, download), = page.having("id", "babyz-download-baby")
             self.assertIn("hidden", download)
             self.assertIn("disabled", download)
@@ -337,6 +340,7 @@ class HousePageTests(unittest.TestCase):
         self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
         self.assertFalse(page.having("id", "babyz-saved-baby"))
         self.assertFalse(page.having("id", "babyz-download-baby"))
+        self.assertFalse(page.having("id", "babyz-export-baby"))
         self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-disliked-foods"], "112")
         self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-initial-fatness"], "25")
         fields = page.having("id", "baby-care")[0][1]

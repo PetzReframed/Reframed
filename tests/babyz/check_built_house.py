@@ -9,10 +9,16 @@ import struct
 from urllib.parse import urljoin
 from zipfile import ZipFile
 
+from server.petz.textures import indexed_bitmap
 from tests.babyz.baby_fixture import TWIN_CODE, baby_name, house_save
 from tests.babyz.check_playmates import check_playmates, open_menu
 from tests.babyz.check_stains import check_stains
 from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
+from tools.babyz.adoption import parse_adoption_code
+from tools.babyz.care_fields import read_care_fields
+from tools.babyz.clothing import saved_clothes
+from tools.babyz.nursery_browser import matching_saved_appearance, saved_baby_identity, saved_body_and_portraits
+from tools.babyz.save_layout import save_layout
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
 
@@ -587,7 +593,7 @@ def check_import(page):
 
 
 def check_code_adoption(page):
-    first, other = baby_name("first twin"), baby_name("second twin")
+    first, other = baby_name("first twin"), baby_name("two")
     roster = page.locator("#babyz-stock-list")
     before = roster.input_value()
     count = roster.locator("option").count()
@@ -700,10 +706,45 @@ def check_nursery_bottle(page):
     expect(care).to_have_attribute("data-last-meal-time", stamp)
 
 
+def check_native_export(page):
+    """Export the fed twin alone after travel and read the actual download as an original save."""
+    name = baby_name("two")
+    assert len(name.encode("cp1252")) == 12
+    expect(page.locator("#babyz-stock-name")).to_have_value(name)
+    voice = int(page.locator("#babyz-storage").get_attribute("data-load-type"))
+    stamp = int(page.locator("#baby-care").get_attribute("data-last-meal-time"))
+    worn = page.locator("#baby-live").evaluate("data => JSON.parse(data.dataset.clothes).worn")
+    questions = []
+
+    def accept(dialog):
+        questions.append((dialog.type, dialog.message.lower()))
+        dialog.accept()
+
+    open_menu(page, "files")
+    page.once("dialog", accept)
+    with page.expect_download() as pending:
+        page.locator("#babyz-export-baby").click()
+    assert len(questions) == 1 and questions[0][0] == "confirm" and "experimental" in questions[0][1]
+    file = pending.value
+    assert file.suggested_filename == name + ".baby"
+    save = file.path().read_bytes()
+    assert "dependent.pod" not in save_layout(save)
+    assert saved_baby_identity(save) == (name, voice)
+    # The single baby's code keeps the form, seed and initial weight. Clothes are in the body.
+    code = parse_adoption_code(save[0x330:0x430].partition(b"\0")[0].decode("ascii"))
+    assert code == parse_adoption_code(TWIN_CODE)._replace(outfit=(), twins=False)
+    assert read_care_fields(save).last_meal_time == stamp > 0
+    body, (portrait,) = saved_body_and_portraits(save)
+    assert sorted(saved_clothes(body, matching_saved_appearance(body))) == sorted(worn)
+    width, height, pixels, _ = indexed_bitmap(portrait)
+    assert (width, height) == (200, 150)
+    assert pixels[0] == 177 and 244 in pixels and pixels[75 * width + 100] != 177
+
+
 def download_twin(page):
     """Take the fed twin alone and check that the same household refuses its occupied name."""
     roster = page.locator("#babyz-stock-list")
-    name = baby_name("second twin")
+    name = baby_name("two")
     source, count = roster.input_value(), roster.locator("option").count()
     stamp = page.locator("#baby-care").get_attribute("data-last-meal-time")
     open_menu(page, "files")
@@ -860,7 +901,7 @@ def check_gallery_restore(browser, house, archive):
         expect(ball).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
         expect(ball).to_be_hidden()
         expect(page.locator("#babyz-chest [data-slot]")).to_be_visible()
-        expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("second twin"))
+        expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("two"))
         frame = page.locator("#nursery-camera-frame-closet-1")
         expect(frame.locator('[data-toy-frame="HangingA"]')).to_be_visible()
         expect(frame.locator("image[data-framed-photo]")).to_have_attribute("href", re.compile("^blob:"), timeout=15000)
@@ -1072,9 +1113,9 @@ def import_twin(page, file, source, stamp):
     with page.expect_navigation(timeout=60000):
         picker.value.set_files(file)
     expect(roster.locator("option")).to_have_count(2)
-    assert set(roster.locator("option").all_text_contents()) == {baby_name("touch"), baby_name("second twin")}
+    assert set(roster.locator("option").all_text_contents()) == {baby_name("touch"), baby_name("two")}
     assert roster.input_value() not in (previous, source)
-    expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("second twin"))
+    expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("two"))
     expect(page.locator("#house-room")).to_have_text("Nursery")
     expect(page.locator("#baby-care")).to_have_attribute("data-last-meal-time", stamp)
     live = page.locator("#baby-live")
@@ -1145,6 +1186,7 @@ def check(url):
                 check_import(page)
                 check_code_adoption(page)
                 check_nursery_bottle(page)
+                check_native_export(page)
                 adoption = download_twin(page)
                 check_framed_photo(page)
                 move_ball(page, stow=True)

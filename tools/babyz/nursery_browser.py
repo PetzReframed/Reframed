@@ -197,7 +197,9 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
         download = ('<button type="button" id="babyz-download-baby" hidden disabled>Download .baby</button>'
                     '<button type="button" id="babyz-download-adoption" hidden disabled '
                     'title="Save this baby’s name, appearance, care, clothes and learning in a Babyz Reframed file. '
-                    'Books, photos and other babies stay here.">Download adoption</button>')
+                    'Books, photos and other babies stay here.">Download adoption</button>'
+                    '<button type="button" id="babyz-export-baby" hidden disabled '
+                    'title="Create an experimental solo file for the original game.">Export .baby...</button>')
         naming = f"""<dialog id="house-adopt" class="house-panel" aria-labelledby="house-adopt-title">
 <h2 id="house-adopt-title">Babyz Adoption Center</h2>
 <form id="house-adopt-form">
