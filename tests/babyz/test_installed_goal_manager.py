@@ -625,6 +625,28 @@ class InstalledGoalManagerTests(unittest.TestCase):
         for address, expected in HEARD_CODE:
             self.assertEqual(self.at(address), [expected], hex(address))
 
+    def test_the_crib_keeps_a_baby_in_the_area_that_receives_voice_events(self):
+        # EventList::PushEvent requires an Area. The held state returns a contained baby to it.
+        self.assertEqual(self.at(0x5a39ac, 0x5a39f1, 0x539f7b, 0x539f88, 0x539f95),
+                         [("mov", "ecx, dword ptr [eax + 0x43f0]"), ("je", "0x5a3c1d"),
+                          ("call", "dword ptr [edx + 0x460]"), ("je", "0x539f9a"), ("call", "0x5f3a73")])
+        # Host::MoveAlpoInside is slot +0x18. Sprite_Crib refuses a character (+0x1c), while the high chair
+        # seats it and continues into Host::MoveAlpoInside, which calls Oberon::MoveAlpoToHost.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x1c), 0x67e920)
+        self.assertEqual(self.slot(0x6cfdac, 0x18), 0x67121a)
+        self.assertEqual(self.slot(0x6d56b4, 0x18), 0x62d004)
+        self.assertEqual(self.at(0x67e927, 0x67122b, 0x671235, 0x671237, 0x671239),
+                         [("mov", "al, 1"), ("call", "dword ptr [edx + 0x1c]"), ("je", "0x67123e"),
+                          ("xor", "al, al"), ("jmp", "0x6712d3")])
+        self.assertEqual(self.at(0x62d01b, 0x62d025, 0x62d0da, 0x62d6c4, 0x5e5fa0),
+                         [("call", "dword ptr [edx + 0x1c]"), ("je", "0x62d0df"), ("jmp", "0x62d692"),
+                          ("call", "0x5e5f80"), ("call", "0x5f3c95")])
+        # Both words and sounds check InCustomListeningContext for goal 36 or plan 31.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x7b4), 0x59ba18)
+        self.assertEqual(self.at(0x599bc7, 0x599c53, 0x59ba48, 0x59ba55),
+                         [("call", "dword ptr [edx + 0x7b4]"), ("call", "dword ptr [edx + 0x7b4]"),
+                          ("cmp", "dword ptr [eax + 4], 0x24"), ("cmp", "dword ptr [ecx + 0x44], 0x1f")])
+
     def test_hearing_no_can_add_goal_28_at_the_active_priority_or_98(self):
         # Concept 4 uses the feedback handler. Discipline runs even when the current goal, priority
         # or draw bounds block a new reaction. The fallback glance and sound are in VOICE_CODE.

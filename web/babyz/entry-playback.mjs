@@ -3692,6 +3692,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const chewing = Boolean(baby.bite);
     environment();
     faceUpdate();
+    // A held baby can hear a sound even while its planner is stopped (0x58807a).
+    if (heldPointer !== null) voiceRecognition();
     // HandleVocalization runs before the state chooses a new action, also during a fall
     // (0x5880d4, 0x5881df). A chew takes that whole update, including the last swallow.
     if (!chewing && (voice?.cry || (heldPointer !== null && pendingVoice.token !== -1 && !eating()))) vocalization();
@@ -4700,18 +4702,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat) seat.refusalAt = baby.ticks;
   }
   function hearWord(concept, word, teach) {
-    // ReactToVoiceInterpretation (0x599c76) for the concept of a heard word (voice.mjs), for a baby on the floor. A goal
-    // may start while the active goal's byte 0x15e allows it, which InternalInitialize sets and the entry's goal 8, the
-    // high chair's, the crib's and sleep's clear (0x5aa24c, 0x545a4b, 0x546203, 0x547026, 0x54d70e), the draw
-    // rectangle lies no more than 20 pixels past the shell's left, right or bottom edge and the active goal's priority
-    // is below 100 (0x599cb7-0x599d8d).
-    if (!voice || seat?.state !== "floor") return;
+    // A word reaches an Area's characters (0x5a39ac). The hand returns a seated baby to the Area (0x539f95)
+    // and the crib refuses to take a character into its Host (0x67122b–0x671239). The high chair takes it inside.
+    const floor = seat?.state === "floor";
+    if (!voice || (!floor && heldPointer === null && seat?.state !== "crib")) return;
     const goal = goals.active();
-    const box = roomPose.ownerSVGElement.viewBox.baseVal;
-    const [left, , right, bottom] = drawRect();
-    const mayStart = ![1, 3, 6, 8, 12, 15, 20, 28, 31, 32, 33, 36].includes(goal.id)
-      && goal.priority < 100 && left - box.x >= -20
-      && right - (box.x + box.width) <= 20 && bottom - (box.y + box.height) <= 20;
+    // The room that the player left and a custom listening context (0x59ba48–0x59ba5d) take no care commands.
+    if (!floor && (scene.closest?.("[hidden]") || roomPose.getAttribute("display") === "none" ||
+                   goal.id === 36 || goal.plan.id === 31)) return;
+    // ReactToVoiceInterpretation (0x599c76) can soothe or discipline without starting a goal. The page runs new
+    // voice goals on the floor. InternalInitialize sets byte 0x15e, which the entry's goal 8, the high chair's,
+    // the crib's and sleep's clear (0x5aa24c, 0x545a4b, 0x546203, 0x547026, 0x54d70e). The rectangle and the
+    // active goal's priority can also prevent a new goal (0x599cb7–0x599d8d).
+    let mayStart = false;
+    if (floor) {
+      const box = roomPose.ownerSVGElement.viewBox.baseVal;
+      const [left, , right, bottom] = drawRect();
+      mayStart = ![1, 3, 6, 8, 12, 15, 20, 28, 31, 32, 33, 36].includes(goal.id)
+        && goal.priority < 100 && left - box.x >= -20
+        && right - (box.x + box.width) <= 20 && bottom - (box.y + box.height) <= 20;
+    }
     // Positive feedback, concept 3: HandleRewarded(cursor, empty sprite, false, true) (0x59a12d-0x59a14c), which
     // soothes the baby once (0x5cf118-0x5cf128), then, free to look around, a giggle, PickFrom4(24, 24, 24, 26)
     // (GetAGiggle, 0x435869), through RequestBabyVocalization(int, 1) (0x434cc7, 0x59a345-0x59a3c7). Negative
@@ -4724,7 +4734,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x59a030-0x59a109). The shh of concept 7 soothes the baby three times (IncrementSoothed(3), 0x59a3f2-0x59a402).
     // A baby free to look around first glances at the player with its head cocked, each time with such a sound
     // (0x59a0ef, 0x59a38a).
-    if (word !== undefined && voice.words) {
+    if (floor && word !== undefined && voice.words) {
       const phrase = voice.words.heard.get(word);
       if (phrase?.concept === concept) {
         voice.phrase = {...phrase, frame: baby.ticks};
@@ -4796,7 +4806,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if ((voice.disciplined <= 2 && percentChance(90)) || percentChance(10)) {
       feel(7, 25, {seconds: rand2(3, 5, random)});
       if (goals.free.look) divert("player");
-    } else if (percentChance(75)) setCryingStage(0);
+    } else if (percentChance(75)) setCryingStage(areWeAsleep() ? -1 : 0);
     else feel(2, 25, {seconds: aWhile(), about: "player"});
   }
   function setCryingStage(stage, concept = -1) {
@@ -5058,15 +5068,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // HandleVoiceRec pushes event 42 while the level is 3 or more, more than 28 frames after the last one (VA
     // 0x611ab5-0x611af6); the page counts the baby's updates for the frames, and its first event comes at once, as
     // the original's frame count lies far past 28 by then. HandleVoiceRecognition (0x599b04), which RunUpdate calls
-    // after the goals and before HandleVocalization (call at 0x58807a), reacts as to concept -2 in an update that
+    // before HandleVocalization and the goals (call at 0x58807a), reacts as to concept -2 in an update that
     // handles no word while byte 0x51de is set (0x599c3c-0x599c6c). The page reacts to a heard word when it arrives,
     // and its next update counts it as handled. The page clears the byte with the reaction, where the original's code
     // clears it only in InitBabySprite (babyz/bugs/original/one-sound-keeps-the-baby-reacting.md), so a sound brings
-    // one reaction and a lasting sound one every 28 updates.
+    // one reaction and a lasting sound another after more than 28 active updates.
     if (!voice) return;
-    if (voice.loud && baby.ticks > voice.soundAt + 28) {
+    if (voice.loud && activeTicks() > voice.soundAt + 28) {
       voice.heardSound = true;
-      voice.soundAt = baby.ticks;
+      voice.soundAt = activeTicks();
     }
     if (voice.heardSound && !voice.handled) {
       voice.heardSound = false;

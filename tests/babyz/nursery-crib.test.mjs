@@ -493,6 +493,87 @@ test("a baby let go above the crib glides to the ledge's sit point during action
   assert.deepEqual(baby.layers(), ["backdrop", "baby", "crib front", "toy"]);
 });
 
+// The Say controls and the microphone both dispatch babyz-voice-word to the visible baby.
+function sayToBaby(baby, concept) {
+  baby.listeners["babyz-voice-word"]({detail: {concept}});
+}
+
+test("a held baby hears praise and Shh and can stop crying without being put down", () => {
+  const baby = nursery({careVoice: true, words: Array(100).fill(0)});
+  const {voice} = baby.state;
+  baby.press(500, 300);
+  assert.equal(voice.soothed, 2);
+  sayToBaby(baby, 3);
+  sayToBaby(baby, 7);
+  // Automatic looking is off in the hand, so the praise asks for no giggle.
+  assert.deepEqual([voice.soothed, voice.token], [6, -1]);
+  sayToBaby(baby, 4);
+  assert.deepEqual([voice.soothed, voice.disciplined], [3, 1]);
+  sayToBaby(baby, 4);
+  // On the third No the 10 percent draw misses and the 75 percent cry draw passes.
+  baby.words.unshift(40, 0);
+  sayToBaby(baby, 4);
+  assert.deepEqual(baby.kinds("crying-stage"), [{stage: 0}]);
+  for (let i = 0; i < 4; i++) sayToBaby(baby, 7);
+  assert.equal(voice.soothed, 12);
+  baby.tick();
+  assert.deepEqual(baby.kinds("crying-stage"), [{stage: 0}, {stage: -1}]);
+  assert.equal(baby.room.dataset.held, "true");
+});
+
+test("a sound without a word reaches the held baby on its active updates", () => {
+  const baby = nursery({careVoice: true, words: Array(500).fill(0)});
+  baby.press(500, 300);
+  baby.listeners["babyz-voice-sound"]({detail: {loud: true}});
+  baby.tick();
+  const {voice} = baby.state;
+  assert.deepEqual([voice.soothed, voice.soothedAt], [3, 1]);
+  baby.ticks(28);
+  assert.equal(voice.soothedAt, 1);
+  baby.tick();
+  assert.deepEqual([voice.soothedAt, baby.state.ticks], [30, 0]);
+});
+
+test("praise in the crib plays a giggle and feedback leaves the baby in the crib", () => {
+  const baby = putToBed(nursery({careVoice: true, words: Array(120).fill(0)}));
+  const {voice} = baby.state;
+  baby.nodes["layered-24"] = {dataset: {frames: "1", voice: ""},
+                              children: [{dataset: {layerFrame: "0", sound: "24"}}]};
+  baby.ticks(26);
+  assert.deepEqual(baby.kinds("resume"), ["inCrib"]);
+  sayToBaby(baby, 7);
+  sayToBaby(baby, 3);
+  assert.deepEqual([voice.soothed, voice.token], [6, 24]);
+  baby.tick();
+  assert.deepEqual(baby.kinds("baby-voice"), ["24"]);
+  sayToBaby(baby, 4);
+  assert.deepEqual([voice.soothed, voice.token, voice.disciplined], [3, 112, 1]);
+  baby.tick();
+  assert.deepEqual(baby.kinds("resume"), ["inCrib"]);
+  baby.room.setAttribute("display", "none");
+  sayToBaby(baby, 7);
+  assert.equal(voice.soothed, 3);
+});
+
+test("a correction reaches a sleeping baby in the crib without starting a cry", () => {
+  const baby = putToBed(nursery({careVoice: true, energy: 20, words: [...TO_SLEEP, ...Array(80).fill(0)]}));
+  assert.equal(baby.ticks(36).at(-1), "crib-sleep-back-0");
+  baby.state.voice.disciplined = 2;
+  baby.words.unshift(40, 0);
+  sayToBaby(baby, 4);
+  assert.equal(baby.state.voice.disciplined, 3);
+  assert.deepEqual(baby.kinds("crying-stage"), []);
+  assert.equal(baby.tick(), "crib-sleep-back-0");
+});
+
+test("the high chair keeps the seated baby out of the room's voice events", () => {
+  const baby = shareSeat({chairSit: "150,250", room: "Kitchen"}, {careVoice: true}, 150, 150)();
+  assert.equal(baby.tick(), "chair-sit-0");
+  const before = baby.state.voice.soothed;
+  sayToBaby(baby, 7);
+  assert.equal(baby.state.voice.soothed, before);
+});
+
 test("a crib in the house can play a gesture between its look and its sit", () => {
   // Crib sound, second script of 577, a 60-second wait and a look at the player.
   const baby = putToBed(nursery({cribScripts: true, words: [9, 4, 0, 0]}));
