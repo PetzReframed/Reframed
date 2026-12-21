@@ -87,6 +87,10 @@ On load, `InitBabyTalkWordMemory` compares the length and every phoneme and assi
 
 The [page](../../web/babyz/storage-page.mjs) maps the saved phonemes to the current dictionary in memory. The [writer](../../web/babyz/care-fields.mjs) changes only the strength in each matched slot and updates both checksums. It requires a complete save, the exact word-list boundary, nonnegative indices, valid strengths and nonempty phoneme lists with entries from 0 through 21. It preserves the saved indices, counts, phonemes, unmatched tokens and any dependent. A zero count keeps the [learned scores in browser storage](storage.md#download-the-current-baby).
 
+When a house import with a zero count learns a word, the download fills the first baby's list with the complete dictionary in play order. Untouched words keep their starting strengths. This matters because a nonempty list suppresses the original game's dictionary initialization. Repeated indices or phoneme sequences make the conversion ambiguous, so the original list stays empty in that case.
+
+Restore checks each added index, strength and phoneme sequence against the dictionary. It removes the new list from a temporary copy before checking the rest of the file at its original offsets. The [generated tests](../../tests/babyz/babyz-storage.test.mjs) check both download paths, a second house, a dependent, restoring earlier scores and refusing changes elsewhere in the file.
+
 ## Clothing in a downloaded copy
 
 The [transfer](clothing.md#taking-an-outfit-with-a-saved-baby) can change slots 1 through 20 of the first baby's garment records. Slots 18 through 20 represent a [complete bubble suit](clothing.md#the-bath-and-the-bubble-suit). A partial suit or an occupied slot 0 leaves the wardrobe untouched. The kind occupies the first four bytes, the module path the next 64 and the description path the last 128. An emptied slot becomes zero. A changed garment starts with a cleared slot. Unchanged slots keep their exact bytes. The two remembered names are separate, at the end of `careAndPreferences`. A new name overwrites only its bytes and terminating NUL. Both checksums follow the changed bytes.

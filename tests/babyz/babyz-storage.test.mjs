@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {checkBabyCopy, editCareFields, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
+import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
 import {babySaveHeaderSum, readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
 import {createBabyState} from "../../web/babyz/entry-playback.mjs";
@@ -2763,7 +2764,7 @@ test("the first visit keeps a save's minutes and only a different day of launch 
 });
 
 function withSpeech(page, talk = [[7, [3, 5]], [9, [3]], [10, [5]]]) {
-  page.nodes["babyz-voice-words"] = {textContent: JSON.stringify({concepts: [{entries: [{talk}]}]})};
+  page.nodes["babyz-voice-words"] = {textContent: JSON.stringify({concepts: [{concept: 31, entries: [{talk, words: []}]}]})};
   return page;
 }
 
@@ -2846,6 +2847,78 @@ test("malformed original word lists stay intact while the baby can still gain a 
     assert.equal(data.wordStrengthChanges, undefined);
     assert.deepEqual(readKeptBaby(storage, id).save, speechSave(invalid, {visits: 10, development: speechStage}));
   }
+});
+
+test("a house download fills an empty word list with learned and untouched words for just this baby", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+  const open = () => fileManagerHouse(first, storage, {download: file => downloads.push(file)});
+  const bytes = fullBaby({role: "source", dependent: true, ancestry: true, wordMemory: [0]});
+  const home = open();
+  const add = await home.files.add(new File([bytes], readBabySave(bytes) + ".baby"));
+  const row = page => page.files.list().find(item => item.id === add.id);
+  const read = async page => new Uint8Array(await page.files.read(row(page)).file.arrayBuffer());
+  assert.deepEqual(await read(home), bytes);
+  home.files.play(row(home));
+  const page = open();
+  page.learn(learned);
+  page.feed({fullness: 82});
+  page.nodes["babyz-download-baby"].click();
+  const copy = new Uint8Array(await downloads[0].arrayBuffer());
+  const stored = readKeptBaby(storage, add.id).save;
+  // The third pronunciation has never been practised. Its default must survive, since a
+  // nonempty native list stops the game from filling the remaining dictionary.
+  const expanded = [3, 7, 60, 2, 3, 5, 9, 20, 1, 3, 10, 20, 1, 5];
+  assert.equal(copy.length - stored.length, (expanded.length - 1) * 4);
+  const at = savedBabyLayout(stored).wordsAt;
+  const view = new DataView(copy.buffer);
+  assert.deepEqual(expanded.map((_, i) => view.getInt32(at + i * 4, true)), expanded);
+  assert.deepEqual(copy.slice(at + 4 * expanded.length), stored.slice(at + 4));
+  assert.equal(readCareFields(copy).fullness, 82);
+  assert.deepEqual(await read(page), copy);
+  page.switch(first);
+  assert.deepEqual(await read(open()), copy);
+
+  const target = memoryStorage(), start = fileManagerHouse(first, target);
+  const fresh = await start.files.add(downloads[0]);
+  start.files.play(start.files.list().find(item => item.id === fresh.id));
+  const data = fileManagerHouse(first, target).nodes["babyz-storage"].dataset;
+  assert.deepEqual(JSON.parse(data.wordStrengths), [...scores, [10, [5], 20]]);
+  const switcher = open();
+  switcher.files.play(row(switcher));
+  const newer = open();
+  newer.learn([{...learned[0], strength: 80}]);
+  newer.feed({fullness: 98});
+  const chooser = newer.nodes["babyz-restore-file"];
+  chooser.files = downloads;
+  await chooser.change();
+  assert.equal(newer.reloads, 1, newer.status());
+  const restored = open();
+  assert.equal(restored.nodes["baby-care"].dataset.fullness, "82");
+  assert.equal(JSON.parse(restored.nodes["babyz-storage"].dataset.wordStrengthChanges)[0][2], 60);
+});
+
+test("a longer download must match the complete dictionary and every other protected record", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const source = wordMemory => fullBaby({role: "other", wordMemory});
+  const original = source([0]), name = readBabySave(original) + ".baby";
+  const firstPage = fileManagerHouse(first, storage);
+  await firstPage.importBaby(new File([original], name));
+  const page = fileManagerHouse(first, storage);
+  page.learn(learned);
+  const valid = [3, 7, 60, 2, 3, 5, 9, 20, 1, 3, 10, 20, 1, 5];
+  const before = new Map(storage.values), chooser = page.nodes["babyz-restore-file"];
+  for (const words of [[1, 7, 60, 2, 3, 5], valid.with(1, 8), valid.with(4, 5), valid.with(2, 101)]) {
+    chooser.files = [new File([source(words)], name)];
+    await chooser.change();
+    assert.match(page.status(), /word list/);
+    assert.deepEqual(storage.values, before);
+  }
+  const changed = fullBaby({role: "other", wordMemory: valid, initialFatness: 10});
+  chooser.files = [new File([changed], name)];
+  await chooser.change();
+  assert.match(page.status(), /other edits/);
+  assert.equal(page.reloads, 0);
+  assert.deepEqual(storage.values, before);
 });
 
 test("a code adoption or empty native list keeps word changes in this baby's browser backup", async () => {

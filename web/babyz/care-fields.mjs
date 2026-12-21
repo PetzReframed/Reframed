@@ -111,6 +111,47 @@ export function nativeWordMemory(original, at, spotLists) {
   return {length: slots.length, read, write};
 }
 
+// The original initializes a baby's entire vocabulary on first use. A list of
+// just the practised words would suppress the rest of the dictionary on load.
+export function encodeWordMemory(words) {
+  const length = words.reduce((n, [, sounds]) => n + 3 + sounds.length, 1);
+  const bytes = new Uint8Array(length * 4), view = new DataView(bytes.buffer);
+  let at = 0;
+  function add(n) {
+    view.setInt32(at, n, true);
+    at += 4;
+  }
+  add(words.length);
+  for (const [id, sounds, strength] of words) {
+    if (!Number.isInteger(id) || id < 0 || id > 0x7fffffff || !validStrength(strength) ||
+        !sounds.length || !sounds.every(n => Number.isInteger(n) && n >= 0 && n < 22)) {
+      throw new Error("Invalid Babyz vocabulary.");
+    }
+    add(id);
+    add(strength);
+    add(sounds.length);
+    sounds.forEach(add);
+  }
+  return bytes;
+}
+
+// Only a completely parsed house import with an empty list can change size.
+// Restore first reverses that insertion so checkBabyCopy can compare all the
+// remaining bytes at their original positions, including a dependent baby.
+export function transferFirstWords(bytes, layout, words, limit) {
+  const start = layout.wordsAt, end = layout.spotLists - 25;
+  const memory = nativeWordMemory(bytes, start, layout.spotLists);
+  if (!memory || (memory.length === 0) === (words.length === 0)) return null;
+  const list = encodeWordMemory(words);
+  const delta = list.length - (end - start);
+  if (bytes.length + delta > limit) return null;
+  const copy = new Uint8Array(bytes.length + delta);
+  copy.set(bytes.subarray(0, start));
+  copy.set(list, start);
+  copy.set(bytes.subarray(end), start + list.length);
+  return finishCopy(copy, checkedBody(bytes) + delta);
+}
+
 export function validFoodChoice(concept) {
   return Number.isInteger(concept) && (concept === -1 || concept >= 108 && concept <= 116);
 }

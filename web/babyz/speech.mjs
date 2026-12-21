@@ -59,6 +59,11 @@ function spokenWord(syllables, tone, tones, babble) {
   return {actions, word: true};
 }
 
+export function initialWordStrength(concept, first) {
+  const familiar = (concept > 30 && concept < 88) || concept === 93 || concept === 94;
+  return familiar ? (first ? 50 : 20) : 0;
+}
+
 // InitBabyTalkWordMemory (0x44d9c6) fills only an empty list. A nonempty save may
 // have no match for some of this dictionary's talk words (see storage-page.mjs).
 export function speechMemory(dictionary, stored) {
@@ -67,13 +72,12 @@ export function speechMemory(dictionary, stored) {
   const strengths = new Map(known.map(([id, , strength]) => [id, strength]));
   const heard = new Map(), concepts = new Map();
   for (const {concept, entries} of dictionary.concepts) {
-    const familiar = (concept > 30 && concept < 88) || concept === 93 || concept === 94;
     const alternatives = [];
     for (const entry of entries) {
       for (const [id, phonemes] of entry.talk) {
         if (!recalled && !strengths.has(id)) {
           const first = entry === entries[0] && id === entry.talk[0][0];
-          strengths.set(id, familiar ? (first ? 50 : 20) : 0);
+          strengths.set(id, initialWordStrength(concept, first));
         }
         if (strengths.has(id)) alternatives.push({id, phonemes, strength: strengths.get(id)});
       }
