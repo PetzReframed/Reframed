@@ -742,6 +742,7 @@ class HousePageTests(unittest.TestCase):
         (_, bubbles), = page.having("id", "house-bubbles-off")
         self.assertEqual(bubbles["type"], "checkbox")
         self.assertNotIn("checked", bubbles)
+        self.assertEqual(len(page.having("id", "babyz-progress")), 1)
         cleanup = page.having("id", "house-cleanup-button")[0][1]
         self.assertEqual(cleanup["aria-haspopup"], "dialog")
         self.assertEqual(page.having("id", cleanup["aria-controls"])[0][0], "dialog")

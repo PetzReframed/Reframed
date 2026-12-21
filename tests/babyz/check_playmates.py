@@ -151,6 +151,11 @@ def check_playmates(browser, house, *, visit, name_baby):
         for prefix in ("", "playmate1-", "playmate2-"):
             lift(page, scene, prefix)
         page.clock.resume()
+        page.locator("#house-help-open").click()
+        learning = page.locator("#babyz-progress summary")
+        expect(learning).to_have_count(3)
+        assert sorted(learning.all_text_contents()) == sorted(f"What can {name} do?" for name in (active, *guests))
+        page.keyboard.press("Escape")
         audience = page.locator("#babyz-say-to")
         open_menu(page, "speech")
         expect(audience).to_be_visible()

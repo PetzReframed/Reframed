@@ -102,7 +102,9 @@ Between labels, the banner cycles through 32 tips from `BCYCLE_GLOBAL`. [The hou
 
 **Adoption Center, Web and Help.** In the stock house, press the Adoption Center button to give a new baby a name and appearance. Check the [adoption certificate](storage.md#adoption-certificate) and press **Adopt** to welcome the baby. Cancelling leaves edits to the current baby alone. For twins or a particular outfit use [Adopt with a code](storage.md#enter-a-code-in-the-stock-house) above the room. A house prepared for just one baby has no Adoption Center.
 
-Help shows the current room's instructions and how to move around the house. Web offers links to the project and the Babyz guide. The browser only opens a site when the player chooses a link. These dialogs replace the original program's adoption command, external website and help viewer. They leave play running.
+Help shows the current room's instructions and how to move around the house. Open a baby's name in Help for activities that suit their [movement, grasp, speech and music skills](autonomous-play.md#the-development-stages). Each baby in group play has a separate entry. The minutes update as you play. Five game minutes count for the day. Music and standing also improve through practice. A baby without readable development data has no entry.
+
+Web offers links to the project and the Babyz guide. The browser only opens a site when the player chooses a link. These dialogs replace the original program's adoption command, external website and help viewer. They leave play running.
 
 The bar constructor places these three buttons at indices 0, 1 and 4 in all four orientations (VA `0x650ef9–0x65122c`). The pressed handlers at `0x652d36`, `0x652da1` and `0x652dd9` all request sound slot 0. The page uses the original lit and pressed frames. It opens a dialog on the completed click so a cancelled touch never opens one.
 

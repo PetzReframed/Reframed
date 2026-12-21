@@ -45,6 +45,12 @@ def check_menu_bar(page):
     expect(page.locator(".house-menu:visible")).to_have_count(0)
     page.locator("#house-help-open").click()
     expect(page.locator("#house-help-room")).to_have_text("Playroom")
+    progress = page.locator("#babyz-progress details")
+    expect(progress).to_have_count(1)
+    progress.locator("summary").click()
+    expect(progress.locator("li")).to_have_count(4)
+    expect(progress).to_contain_text("within reach")
+    assert page.locator("#house-help").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     page.keyboard.press("Escape")
 
 

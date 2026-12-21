@@ -96,6 +96,9 @@ body { padding:0 }
 #house-toolbar { display:flex; align-items:center; justify-content:space-between; position:sticky; top:0;
   z-index:2; height:var(--bar-height); background:#eee9de; box-shadow:inset 0 -1px #bcaf9a }
 #house-toolbar nav { display:flex; height:100% }
+#babyz-progress summary { cursor:pointer; font-weight:bold; padding:.5rem 0; overflow-wrap:anywhere }
+#babyz-progress ul { padding-left:1.25rem }
+#babyz-progress li { margin:.25rem 0 }
 #house-toolbar button, .house-menu { color:inherit; font:.92rem system-ui,sans-serif }
 #house-toolbar button, #house-files button, #house-settings button {
   padding:0 .7rem; margin:0; background:transparent; border:0; text-align:left; cursor:pointer }
@@ -582,6 +585,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     help_panels = f"""<dialog id="house-help" class="house-panel" aria-labelledby="house-help-title">
 <h2 id="house-help-title">Playing in the <span id="house-help-room"></span></h2>
 <p id="house-help-hints"></p>
+<div id="babyz-progress"></div>
 <p>Drag the baby to pick them up. To tickle, press an empty spot in the room and stroke the baby.
 Hold a toy near the baby to offer it.</p>
 <p>{INSTRUCTIONS} A baby resting in the crib stays in the Nursery.</p>

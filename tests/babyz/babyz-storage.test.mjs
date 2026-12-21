@@ -3474,6 +3474,44 @@ test("a code adoption starts at age zero and carries its next age and visit thro
   assert.deepEqual([again.age, again.visits], ["9", "3"]);
 });
 
+test("house help follows the baby's actual skills through the fifth minute and practice", async () => {
+  const save = authoredBaby(), id = await sha256(save), storage = memoryStorage();
+  const help = {
+    children: [], append(...nodes) { this.children.push(...nodes); },
+    ownerDocument: {createElement(tag) { return {tag, children: [], append: help.append}; }},
+  };
+  const page = adoptionPage(id, save);
+  page.nodes["babyz-progress"] = help;
+  bound(page, storage);
+  assert.equal(help.children.length, 1);
+  const [card] = help.children;
+  const [title, time, skills] = card.children;
+  assert.equal(title.textContent, "What can " + readBabySaveParts(save).name + " do?");
+  assert.match(time.textContent, /0 of 5 minutes/);
+  const text = () => skills.children.map(item => item.textContent).join(" ");
+  assert.match(text(), /within reach/);
+  assert.match(text(), /babbling/);
+  card.open = true;
+  page.develop({minutes: 4, days: 1, stages: [0, 0, 0, 1]});
+  assert.match(time.textContent, /4 of 5 minutes/);
+  assert.match(text(), /fumble/);
+  page.develop({minutes: 5, days: 2, stages: [1, 1, 0, 4]});
+  assert.match(time.textContent, /5 minutes.*count/);
+  assert.match(text(), /crawl/);
+  assert.match(text(), /tray/);
+  assert.match(text(), /syllable/);
+  page.develop({minutes: 7, days: 9, stages: [4, 7, 4, 7]});
+  assert.match(text(), /stand/);
+  assert.match(text(), /solo/);
+  assert.doesNotMatch(text(), /babbling/);
+  page.develop({minutes: 7, days: 9, stages: [6, 7, 7, 7]});
+  assert.match(text(), /steps/);
+  assert.match(text(), /duet/);
+  assert.equal(help.children.length, 1);
+  assert.equal(help.children[0], card);
+  assert.equal(card.open, true);
+});
+
 test("the first visit keeps a save's minutes and only a different day of launch resets them", async () => {
   const start = {minutes: 4, days: 1, stages: [0, 0, 0, 1]};
   const next = {minutes: 5, days: 2, stages: [1, 1, 0, 4]};

@@ -274,6 +274,35 @@ function sameBaby(kept, own) {
   return a.name === b.name && a.loadType === b.loadType;
 }
 
+// Show each baby's own milestones in Help, including playmates with a separate storage scope.
+// Keep the open details and the reader's place when practice or the next minute changes a skill.
+function showDevelopment(panel, name, progress) {
+  const make = tag => panel.ownerDocument.createElement(tag);
+  const card = make("details"), title = make("summary"), time = make("p"), skills = make("ul");
+  const items = Array.from({length: 4}, () => make("li"));
+  skills.append(...items);
+  card.append(title, time, skills);
+  panel.append(card);
+  function update({minutes, stages: [move, talk, music, grasp]}) {
+    title.textContent = "What can " + name() + " do?";
+    time.textContent = minutes < 5 ? minutes + " of 5 minutes today. Play for five minutes to help your baby learn new skills." :
+      "Today's 5 minutes of play count toward new skills. Keep practicing together.";
+    items[0].textContent = move >= 6 ? "Give your baby space to try a few steps." :
+      move >= 4 ? "Press and hold on your baby as they try to stand to help them balance." :
+      move >= 1 ? "Set a toy a short distance away to encourage a crawl." : "Keep toys within reach until your baby can crawl.";
+    items[1].textContent = grasp >= 7 ? "Your baby has a steady grip. Offer a small toy." :
+      grasp >= 4 ? "Leave a toy on the high chair tray for your baby to reach for." :
+      grasp >= 1 ? "Offer a small toy. Your baby may fumble it." : "Hold up a toy to look at. Grasping comes next.";
+    items[2].textContent = talk === 0 ? "Listen for babbling before the first words." :
+      talk === 1 ? "Name a toy and listen for a syllable." : "Praise a word to help your baby remember it.";
+    items[3].textContent = music >= 7 ? "Try a duet with another baby at the instruments." :
+      music >= 4 ? "Let your baby play a solo on the Floor Piano." :
+      music >= 1 ? "Try taking turns playing notes on the Floor Piano." : "Tap a note on the Floor Piano for your baby to hear.";
+  }
+  update(progress);
+  return update;
+}
+
 // getIndexedDB answers the browser's IndexedDB; loadShared(name), a module of the game's server's /shared/ (photos.mjs).
 export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = () => null, loadShared,
   loadBackup = () => import("./backup.mjs"), reload = () => doc.location.reload(), download = file => downloadFile(doc, file),
@@ -331,7 +360,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
   let hasCare = false, illness = null, spotLists, diaper, savedCare = null, favoriteFood, favoriteToy, development;
-  let age, visits, keepProgress, progressRecord, memory, rested = false;
+  let age, visits, keepProgress, progressRecord, displayProgress, memory, rested = false;
   const audio = doc.getElementById("held-audio");
   // A second tab can restore a backup or care for this baby before this page saves again.
   // Remember the bytes actually kept, including the settings outside the .baby file.
@@ -595,6 +624,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     if (development) {
       if (reset) development.minutes = 0;
+      const panel = doc.getElementById("babyz-progress");
+      if (panel) displayProgress = showDevelopment(panel, babyLabel, development);
       Object.assign(section.dataset, {development: development.stages.join(","), minutesOut: String(development.minutes),
                                       daysOut: String(development.days)});
     }
@@ -625,6 +656,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     doc.addEventListener("babyz-development", event => {
       if (!development || !validDevelopment(event.detail)) return;
       development = event.detail;
+      displayProgress?.(development);
       keepProgress();
     });
     doc.addEventListener("babyz-age", () => {
@@ -1280,6 +1312,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         if (appearance !== selected) flushProgress(true);
         saveName(name, selected);
         adoptionName = section.dataset.adoptionName = nameInput.value = name;
+        displayProgress?.(development);
         playmates?.rename?.(name);
         refreshList();
         if (appearance !== selected) {
