@@ -666,6 +666,26 @@ def crawl_groups(sources, master):
     return groups, {str(CRAWL_ACTION): list(CRAWL_SCRIPTS)}
 
 
+def target_crawl_groups(sources, master):
+    """The alternate short crawl and the longer stride toward a target in state 33.
+    Both use action 15's transitions. Only the long stride starts with the aim on."""
+    rows = (("crawl-71-0-", 71, 5, 5, 0), ("crawl-71-1-", 71, 5, 5, 1), ("crawl-72-", 72, 5, 5))
+    for action, count in ((71, 2), (72, 1)):
+        matches = [source for _, source in sources if action in source.actions]
+        if len(matches) != 1 or len(matches[0].actions[action].scripts) != count:
+            return [], {}
+        source = matches[0]
+        for offset in source.actions[action].scripts:
+            aims = [(i, op.command, op.arguments) for i, op in enumerate(source.scripts[offset].instructions)
+                    if op.command in ("enableFudgeAim1", "disableFudgeAim1")]
+            if aims != ([(1, "enableFudgeAim1", (0,))] if action == 72 else []):
+                return [], {}
+    groups = chair_frames(sources, master, rows, aims=True)
+    if not groups:
+        return [], {}
+    return groups, {"71": [rows[0][0], rows[1][0]], "72": [rows[2][0]]}
+
+
 def spin_script(action_id, sources):
     """The only script of a spin as (frames in the form held_motion_prefix gives them with `sounds`, the indexes of the
     frames that enableFudgeAim1(0) and disableFudgeAim1(0) come before, and the index of the frame that
@@ -1543,7 +1563,9 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         walk, walk_scripts = walk_groups(sources, master)
                                         if walk:
                                             candidate["scripts"]["walk"] = {"groups": walk_scripts}
-                                            idle = idle + walk
+                                            strides, stride_scripts = target_crawl_groups(sources, master)
+                                            candidate["scripts"]["variants"].update(stride_scripts)
+                                            idle = idle + walk + strides
                                             # The reaction to clothes joins the walk where the page asks for the
                                             # changing table, whose room holds the clothes, and the cry plays action
                                             # 285, when its groups and metascripts are all there.

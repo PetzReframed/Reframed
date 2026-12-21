@@ -6571,10 +6571,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The walk toward a toy (babyz/autonomous-play.md#walking-toward-a-toy), where the pose view holds action 432 with
   // the transitions to its state 26 and back and the page draws them live: the group of each script of the action
   // with the indexes of the frames its aim commands come before, and the ball the rotation aims from.
+  const liveGroup = prefix => doc.getElementById(prefix + "0")?.dataset.liveFrame !== undefined;
   const walk = scripts?.walk;
   const walksLive = spinsLive && Boolean(walk) && scripts.pivotBalls?.includes(walk.aimBall) &&
     [...walk.groups.map(({group}) => group), "walk-3-23-", "walk-4-23-", "walk-23-26-", "walk-26-23-", "walk-23-4-"]
-      .every(prefix => doc.getElementById(prefix + "0")?.dataset.liveFrame !== undefined);
+      .every(liveGroup);
+  const targetCrawls = walksLive && [15, 71, 72].every((action, i) =>
+    variants[action]?.length === 3 - i && variants[action].every(liveGroup));
   const shellRect = () => {
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
     return [box.x, box.y, box.x + box.width, box.y + box.height];
@@ -6822,8 +6825,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // once the target is reached (targetReached) and the baby's screen area is 1 or the one the plan asked for, field
     // 0x4618 (screenArea). The original then starts state 54 for a target it moved below the horizon, which the page
     // does not play. A baby that goes on sets the rotation fudger's aim rate to 100 (Fudger::SetAimRate, VA 0x4ae5f2),
-    // makes the tired draw, pushes targetSprite4 with the target and action 432, whose script the page draws as it
-    // pushes it (pushPlay), then calls PetGetsTiredAndHungry(1, 1) (slot +0x8f0, 0x5634dc-0x5634e8).
+    // makes the tired draw and pushes targetSprite4 with the target and the selected action. It then calls
+    // PetGetsTiredAndHungry(1, 1) (slot +0x8f0, 0x5634dc-0x5634e8).
     // A baby that holds a sprite and cannot crawl ends the step with status
     // 4 after the tired draw instead (locomote). The page fails the step for a toy that is no longer shown in the room.
     // It answers whether the walk goes on, and keeps the rounded distance from the baby's location to the target's for
@@ -6851,15 +6854,25 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       goals.setPlanStepStatus(3);
       return false;
     }
-    random();
+    const tired = percentChance(tiredLevel());
     if (carried) {
       endLocomotion();
       goals.setPlanStepStatus(4);
       return false;
     }
     Object.assign(rotation, {top: 1, step: 1 / 3});
-    const group = walk.groups[walk.groups.length > 1 ? (random() >> 2) % walk.groups.length : 0];
-    push(group.group, null, {aim: group.aim, pivot: [], walk: true});
+    if (targetCrawls && baby.development[0] >= 1) {
+      // State 33 scales the distance by the turn before choosing a stride (0x563041–0x56320d).
+      // Actions 15 and 72 switch the aim on before their first frame. Action 71 leaves it off.
+      const distance = Math.trunc(move.distance * (1 + Math.abs(Math.abs(turn) - 64) / 64));
+      const action = !tired && (distance > 200 || move.mode === 9) ? 72 : percentChance(99) ? 15 : 71;
+      const groups = variants[action];
+      const group = groups[groups.length > 1 ? (random() >> 2) % groups.length : 0];
+      push(group, null, {aim: action === 71 ? [] : [0], pivot: [], walk: true});
+    } else {
+      const group = walk.groups[walk.groups.length > 1 ? (random() >> 2) % walk.groups.length : 0];
+      push(group.group, null, {aim: group.aim, pivot: [], walk: true});
+    }
     move.walkFirst = false;  // State 33 counts a walk at 0x5634ca-0x5634d6.
     // PetGetsTiredAndHungry (0x58bbc3). Half the walks cost nothing. Otherwise energy and fullness
     // each have a 10 percent chance to fall by one (XBrain::Decrement, 0x49311b). A successful
@@ -7009,7 +7022,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // actions 422 and 421 with the block of action 422 (frameCommands). The swat reads the point of the hand, which the
   // frames carry where the pose view holds the reach.
   const pick = scripts?.pickUp ?? (chairScripts?.holdBall ? chairScripts : null);
-  const liveGroup = prefix => doc.getElementById(prefix + "0")?.dataset.liveFrame !== undefined;
   const picksLive = walksLive && Boolean(scripts?.pickUp) && Boolean(scripts.frames?.["3"]) &&
     [pick.holdBall, pick.measureBall].every(ball => scripts.pivotBalls.includes(ball)) &&
     Object.values(pick.groups).every(liveGroup);

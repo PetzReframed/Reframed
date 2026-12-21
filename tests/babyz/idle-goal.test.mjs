@@ -304,7 +304,8 @@ const SPINS = {363: {group: "spin-363-", aim: [2, 4], pivot: [2, 71]},
 // the third of the balls whose points the frames give, at the model origin.
 const WALK_GROUPS = {"walk-3-23-": [1, "3,23"], "walk-4-23-": [1, "4,23"], "walk-23-26-": [1, "23,26"],
                      "walk-26-23-": [1, "26,23"], "walk-23-4-": [1, "23,4"], "walk-432-0-": [4, "26,26"],
-                     "walk-432-1-": [4, "26,26"]};
+                     "walk-432-1-": [4, "26,26"], "crawl-71-0-": [4, "5,5"],
+                     "crawl-71-1-": [4, "5,5"], "crawl-72-": [4, "5,5"]};
 const WALK = {groups: [{group: "walk-432-0-", aim: [1, 3]}, {group: "walk-432-1-", aim: [1, 3]}], aimBall: 4};
 // The pick-up and the swat (tools/babyz/entry_animation.py PICK_ACTIONS and SWAT_GROUPS). Action 247 has six frames
 // here, from state 4 to 17: cue 2 comes before its third frame, cue 0 before its fourth and cue 3 before its sixth, and
@@ -444,7 +445,9 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                                                         ...(seeking ? {294: [0, 1, 2, 3].map(i => `bath-294-${i}-`)} : {}),
                                                         ...(suckle ? {349: ["floor-349-"], 393: ["floor-393-"]} : {}),
                                                         ...(hold && suckle ? {376: ["eat-held-", "eat-held-"]} : {}),
-                                                        ...(crawl ? CRAWL_VARIANTS : {})}} : {})})}}};
+                                                        ...(crawl ? CRAWL_VARIANTS : {}),
+                                                        ...(walk ? {71: ["crawl-71-0-", "crawl-71-1-"],
+                                                                     72: ["crawl-72-"]} : {})}} : {})})}}};
   if (voice) {
     nodes["baby-voice"] = {dataset: {babble: BABBLE.join(",")}};
     if (dictionary) {
@@ -517,6 +520,10 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                                                   paws: "0,0 0,0 0,0 0,0"});
       }
       if (count > 1) nodes[prefix + "0"].dataset.align = "";
+    }
+    for (const prefix of ["crawl-71-0-", "crawl-71-1-", "crawl-72-"]) {
+      nodes[prefix + "1"].dataset.cueMask = nodes[prefix + "3"].dataset.cueMask = String(1 << 24);
+      if (prefix !== "crawl-72-") nodes[prefix + "2"].dataset.scuffle = "true";
     }
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall ??= "0,0";
   }
@@ -672,7 +679,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                  if (event.type === "babyz-baby-frame") event.detail.head = [falling.head, 0, 0];
                }} : {})};
   const binding = bindBabyPicking(doc, room, () => {}, clock,
-                                  () => events.push(["cue"]), () => {}, goal => events.push(["resume", goal]),
+                                  () => events.push(["cue"]), group => events.push(["scuffle", group]),
+                                  goal => events.push(["resume", goal]),
                                   (type, detail) => {
                                     events.push([type, detail]);
                                     if (type === "food-hand" && foodPortion) {
@@ -2523,6 +2531,43 @@ test("walking can lower fatness only above the starting value and on a successfu
   assert.deepEqual(walkCosts({fatness: "25", initialFatness: "24"}, [200, 40, 40]), []);
 });
 
+// The target lies to the right, so the distance at turn 0 counts twice.
+function approachToy(distance, stage, energy, ...draws) {
+  const stored = {development: stage + ",0,0,0", energy: String(energy), fullness: "50"};
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", stored,
+                         toys: [floorToy(300 + distance, 650)], words: [...PLAY_WORDS, ...draws, ...Array(100).fill(0)]});
+  baby.moveTo(300, 650);
+  baby.entered();
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+  for (let i = 0; i < 10 && !/^#(walk-432|crawl-7|idle-crawl)/.test(baby.href()); i++) baby.update();
+  return baby;
+}
+
+test("a baby that can crawl takes a longer stride beyond 200 unless tired", () => {
+  // Energy 24 means a 4 percent chance of tiring. Draw 4 leaves action 72 available.
+  const far = approachToy(101, 1, 24, 16, 0, 360);
+  assert.equal(far.href(), "#crawl-72-1");
+  assert.deepEqual(far.updates(2), [["crawl-72-2"], ["crawl-72-3"]]);
+  assert.equal(far.cues(), 2);
+  assert.deepEqual(far.sent("scuffle"), []);
+  // At exactly 200, or at a tiredness draw of 3, a 98 takes action 15.
+  assert.equal(approachToy(100, 1, 24, 16, 392, 8, 0, 360).href(), "#idle-crawl-2-0");
+  assert.equal(approachToy(101, 4, 24, 12, 392, 4, 0, 360).href(), "#idle-crawl-0-0");
+  assert.equal(approachToy(101, 0, 24, 16, 4, 0, 360).href(), "#walk-432-1-1");
+});
+
+test("a baby that can crawl draws the alternate short approach at 99 and scuffles at its own frame", () => {
+  for (const [script, chance, sound] of [[0, 196, "first"], [1, 200, "otherwise"]]) {
+    const baby = approachToy(100, 1, 50, 0, 396, 4 * script, 0, 360, chance);
+    assert.equal(baby.href(), "#crawl-71-" + script + "-1");
+    assert.deepEqual(baby.sent("scuffle"), []);
+    assert.deepEqual(baby.update(), ["crawl-71-" + script + "-2"]);
+    assert.deepEqual(baby.sent("scuffle"), [sound]);
+    baby.update();
+    assert.equal(baby.cues(), 2);
+  }
+});
+
 test("a baby walks to a toy with action 432, turning toward it as it goes, until it is within reach", () => {
   // The toy lies 400 pixels to the baby's right. State 33 makes the tired draw, draws the script of action 432 and
   // the draw of PetGetsTiredAndHungry (words 0) and pushes the action behind the transitions from state 24 to 26.
@@ -2820,7 +2865,9 @@ test("the detour ends within 130 of its point and keeps the original toy as the 
 
 test("a stop during the last approach to the Floor Piano ends the music plan before the next stride", () => {
   const {baby, keys} = atPiano(1, 0);
-  bringChest(baby, [450, 550, 550, 650]);
+  // The crawler's paws are 40 pixels above its origin. The stride would take
+  // the leading hand from 580 to 588 across this chest's depth line at 585.
+  bringChest(baby, [450, 510, 550, 610]);
   baby.updates(7);
   assert.deepEqual([baby.at(), baby.resumes()], ["translate(500 620)", ["babble", "playMusic"]]);
   baby.update();

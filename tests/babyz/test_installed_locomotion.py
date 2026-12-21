@@ -240,13 +240,42 @@ class InstalledLocomotionTests(unittest.TestCase):
         self.assertEqual(self.at(0x5630ac, 0x5630ee, 0x563104, 0x56317f),
                          [("mov", "edx, dword ptr [ecx + 0x39fc]"), ("push", "4"), ("call", "dword ptr [edx + 0x5c]"),
                           ("mov", "dword ptr [ecx + 0x4668], 0x180")])
-        # A crawler: 72 beyond 200 in mode other than 9 without the tired draw, otherwise 15 at 99 percent and 71.
+        # A crawler takes the longer stride if past 200 or in mode 9 and the tired draw failed.
+        # A short stride draws 15 at 99 percent and 71 otherwise.
+        self.assertEqual((self.double(0x6ce238), self.double(0x6caee8)), (64.0, 1.0))
+        self.assertEqual(self.at(0x562ff5, 0x563047, 0x563054, 0x56309a, 0x5631a8, 0x5631b4, 0x5631c4),
+                         [("sub", "eax, 0x40"), ("fadd", "qword ptr [0x6caee8]"),
+                          ("mov", "dword ptr [ebp - 0x154], eax"), ("cmp", "edx, dword ptr [ebp - 0x2ec]"),
+                          ("jg", "0x5631b6"), ("jne", "0x5631d2"), ("jne", "0x5631d2")])
         self.assertEqual(self.at(0x56319e, 0x5631ad, 0x5631c6, 0x5631e5, 0x5631f4, 0x5631f6),
                          [("cmp", "dword ptr [ebp - 0x154], 0xc8"), ("cmp", "dword ptr [eax + 0x462c], 9"),
                           ("mov", "dword ptr [ebp - 0x378], 0x48"), ("cmp", "edx, 0x63"), ("and", "al, 0xc8"),
                           ("add", "eax, 0x47")])
         # A baby that cannot crawl plays 432.
         self.assertEqual(self.at(0x56320d), [("mov", "dword ptr [ebp - 0x37c], 0x1b0")])
+
+    def test_the_standing_goal_is_separate_from_crawling_toward_a_toy(self):
+        # Goal 38 needs stage 4, a draw of 50 or more and the urgency of drama variable 7.
+        # Its plan 42 first calls TryToStand0 (state 51) and then TryToWalk0 (state 52).
+        self.assertEqual(self.at(0x5502e8, 0x550312, 0x55033c, 0x5503d2, 0x5503d6, 0x5503eb, 0x5503f8,
+                                 0x550401, 0x55040c, 0x550427, 0x5508de),
+                         [("call", "dword ptr [edx + 0x8c8]"), ("call", "dword ptr [edx + 0x418]"),
+                          ("cmp", "eax, 0x19"), ("cmp", "dword ptr [ebp - 0x14], 4"), ("jl", "0x5503fa"),
+                          ("cmp", "edx, 0x32"), ("je", "0x550401"), ("push", "7"), ("call", "0x453851"),
+                          ("cmp", "edx, dword ptr [ebp - 0x74]"), ("mov", "dword ptr [eax + 0x44], 0x2a")])
+        self.assertEqual([self.read(0x579a77 + step, 1)[0] for step in (0, 3, 4, 6, 7, 72)], [0, 1, 2, 3, 3, 4])
+        self.assertEqual(struct.unpack("<6I", self.read(0x579a5f, 24)),
+                         (0x57987f, 0x579892, 0x579901, 0x579914, 0x579983, 0x5799df))
+        self.assertEqual(self.at(0x579887, 0x52d549, 0x579895, 0x579909, 0x52d570, 0x579917),
+                         [("call", "dword ptr [edx + 0x838]"), ("push", "0x33"),
+                          ("cmp", "dword ptr [eax + 0x3c], 0xf"), ("call", "dword ptr [edx + 0x83c]"),
+                          ("push", "0x34"), ("cmp", "dword ptr [eax + 0x3c], 0x1e")])
+        # Each state checks for help, then has its own stage limit and skill increment.
+        self.assertEqual(self.at(0x59c091, 0x59c0b4, 0x59c0cd, 0x59c124, 0x59c181, 0x59d34d, 0x59d395, 0x59d3f1),
+                         [("call", "dword ptr [edx + 0x61c]"), ("cmp", "dword ptr [ebp - 0x124], 0x2f"),
+                          ("cmp", "eax, 6"), ("cmp", "dword ptr [ebp - 0x28], 6"),
+                          ("call", "dword ptr [edx + 0x628]"), ("call", "dword ptr [edx + 0x61c]"),
+                          ("cmp", "dword ptr [ebp - 0x4c], 9"), ("call", "dword ptr [edx + 0x628]")])
 
     def test_turning_in_place(self):
         # A turn of more than 30 at a distance between field 0x46b0 and twice it, or mode 11, enters state 45.

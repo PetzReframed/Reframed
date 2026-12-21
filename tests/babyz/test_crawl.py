@@ -19,7 +19,7 @@ from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, GRAB_GROUPS, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
                                         PICK_ACTIONS, block_groups, candidate_poses, chair_frames, crawl_groups, drum_groups, frame_poses,
                                         held_motion_prefix, hold_groups, piano_groups, pick_groups, spin_groups, swat_groups, tickle_groups,
-                                        walk_groups)
+                                        target_crawl_groups, walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -190,6 +190,26 @@ def walk_master():
 
 
 class WalkGroupTests(unittest.TestCase):
+    def test_the_target_crawls_keep_both_scuffles_and_the_long_stride(self):
+        master = crawl_master()
+        scuffle = (("startBlockChance1", (50,)), ("soundPlay4", (2445, 2446, 2447, 2448)), ("endBlock0", ()),
+                   ("startBlockElse0", ()), ("soundPlay3", (2449, 2450, 2451)), ("endBlock0", ()))
+        master.actions[71] = Action(71, 5, 5, (0, 0, 0), (5, 6))
+        master.actions[72] = Action(72, 5, 5, (0, 0, 0), (7,))
+        for index in (5, 6):
+            master.scripts[index] = script(index, ("frame", (index,)), *scuffle, ("frame", (index + 10,)))
+        master.scripts[7] = script(7, ("enableFudgeAim1", (0,)), ("frame", (30,)),
+                                   ("cueCode1", (24,)), ("frame", (31,)))
+        sources = [("BABY", master)]
+        groups, variants = target_crawl_groups(sources, master)
+        self.assertEqual(variants, {"71": ["crawl-71-0-", "crawl-71-1-"], "72": ["crawl-72-"]})
+        self.assertEqual([frames for *_, frames in groups],
+                         [[(5, 0, False, ()), (15, 0, True, ())], [(6, 0, False, ()), (16, 0, True, ())],
+                          [(30, 0, False, ()), (31, 1 << 24, False, ())]])
+        # An unsupported command in the second variant must not leave an incomplete choice.
+        master.scripts[6] = script(6, ("frame", (6,)), ("lookAtUser0", ()))
+        self.assertEqual(target_crawl_groups(sources, master), ([], {}))
+
     def test_the_walk_plays_each_script_of_action_432_behind_the_transitions_through_state_23(self):
         master = walk_master()
         groups, scripts = walk_groups([("BABY", master)], master)
