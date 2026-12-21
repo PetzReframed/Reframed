@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {ageCribList, bindBabyPicking, bindEntryPlayback, createBabyState, descentPositions, dropFrameIds,
   hitClothesBall, searchGoals, sleepyAt, transitionPath, tubNearby} from "../../web/babyz/entry-playback.mjs";
+import {bindBubbleMachines} from "../../web/babyz/bubbles.mjs";
 import {createWardrobe} from "../../web/babyz/clothing.mjs";
 import {bindHouseTravel} from "../../web/babyz/house-travel.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
@@ -1947,7 +1948,68 @@ test("a baby looking at a floating toy tries the left slot first and follows the
   }
 });
 
-test("a drip that falls as the hand lifts the baby out of the tub ends at the lift", () => {
+test("the same slosh and drip continue through a lift and another baby's turn in the bath", () => {
+  const doc = new EventTarget(), timers = [], layer = {dataset: {}, ownerDocument: doc};
+  const babies = [];
+  const shared = Object.assign(new EventTarget(), {
+    dataset: {room: "Clothes Closet", bathtub: TUB, bathtubRect: TUB_RECT, bathtubSlosh: SLOSH, bathtubDrip: String(DRIP)},
+    closest: () => null, querySelectorAll: () => [], setPointerCapture() {},
+    querySelector(selector) {
+      if (selector === ".toy-bubbles [data-bubble-layer]") return layer;
+      if (selector === '[data-container="bathtub"]') return babies.find(baby => baby.room.dataset.container)?.room;
+      return null;
+    },
+  });
+  doc.querySelector = selector => selector === ".scene[data-bathtub-rect]" ? shared : null;
+  doc.defaultView = {Math: {random: () => 396 / 32768}, setTimeout: fn => timers.push(fn)};
+  bindBubbleMachines(doc);
+  function roomStep() {
+    for (let tick = 0; tick < 3; tick++) {
+      assert.equal(timers.length, 1);
+      timers.shift()();
+    }
+  }
+  function pointer(type, x, y) {
+    shared.dispatchEvent(Object.assign(new Event(type), {pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y}));
+  }
+  function drop() {
+    pointer("pointerdown", 500, 300);
+    pointer("pointermove", 500, 450);
+    pointer("pointerup", 500, 450);
+  }
+  // Drip position, slosh state, sit turn, two bubble chances, then the floor drop's angle and block check.
+  const first = nursery({shared, bath: true, tub: true, words: [876, 0, 200, 396, 396, 0, 0]});
+  babies.push(first);
+  drop();
+  first.ticks(2);
+  const guest = nursery({shared, bath: true, tub: true, mainDocument: doc, words: [200, 396, 396, 396]});
+  babies.push(guest);
+  for (const [id, node] of Object.entries(first.nodes)) if (id.startsWith("bathtub-")) guest.nodes[id] = node;
+
+  // A draw from the other baby must not hide the tub's drip.
+  guest.binding.stop();
+  const at = "translate(600 580)";
+  assert.deepEqual([first.slosh(), first.drip()], [["1-2"], [at, 1]]);
+  const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(first.transform()).map(Number);
+  pointer("pointerdown", x, y);
+  pointer("pointermove", 750, 450);
+  roomStep();
+  assert.deepEqual([first.slosh(), first.drip(), first.front()], [["1-3"], [at, 2], [["#bathtub-front", "none"]]]);
+  pointer("pointerup", 750, 450);
+  assert.deepEqual(first.words, []);
+  drop();
+  assert.deepEqual([guest.front(), guest.room.dataset.container], [[["#bathtub-front", null]], "bathtub"]);
+  // The second drop draws only the sitting angle. The room clock now leaves the water to the guest.
+  assert.deepEqual(guest.words, [396, 396, 396]);
+  roomStep();
+  assert.deepEqual([guest.slosh(), guest.drip()], [["1-3"], [at, 2]]);
+  guest.tick();
+  assert.deepEqual([guest.slosh(), guest.drip()], [["1-4"], [at, 2]]);
+  guest.tick();
+  assert.deepEqual([guest.slosh(), guest.drip(), guest.words], [["1-5"], [], []]);
+});
+
+test("without a bubble clock a drip still ends at the lift", () => {
   // The draws of the tub's update test up to update 21, and in update 22 RunAlways starts a drip for word 4 at
   // rand2(381, 619) = 381 for word 0, which shows its first frame, and word 80 fails the bubble's chance. The lift in
   // the bath then takes the drip away with the tub's front.

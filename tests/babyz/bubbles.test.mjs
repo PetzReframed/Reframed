@@ -601,7 +601,7 @@ test("each bubble that the tub asks for is made once, whichever module is bound 
 function emptyTub() {
   still();
   const {root} = layer(), doc = new EventTarget(), timers = [];
-  const state = {hidden: false, draws: 0, roll: 3, front: "bathtub-slosh-0-0"}, pose = {dataset: {}};
+  const state = {hidden: false, draws: 0, roll: 3}, pose = {dataset: {}}, guest = {dataset: {playmate: "playmate1-"}};
   doc.defaultView = {
     Math: {random() { state.draws++; return state.roll * 4 / 32768; }},
     setTimeout(fn, ms) { assert.equal(ms, 30); return timers.push(fn); },
@@ -609,16 +609,15 @@ function emptyTub() {
   root.dataset = {};
   root.ownerDocument = doc;
   root.ownerSVGElement = {viewBox: {baseVal: {x: 0, y: 0, width: 1024, height: 768}}};
-  const scene = {
+  const scene = Object.assign(new EventTarget(), {
     dataset: {bathtubRect: "381,545,619,655", bathtubSlosh: "22,24,21"},
     closest: selector => selector === "[hidden]" && state.hidden,
     querySelector(selector) {
       if (selector === ".toy-bubbles [data-bubble-layer]") return root;
-      if (selector === "#room-entry-pose") return pose;
-      assert.equal(selector, '#bathtub-front [id^="bathtub-slosh-"]:not([display="none"])');
-      return {id: state.front};
+      assert.equal(selector, '[data-container="bathtub"]');
+      return [pose, guest].find(place => place.dataset.container === "bathtub") ?? null;
     },
-  };
+  });
   doc.querySelector = selector => selector === ".scene[data-bathtub-rect]" ? scene : null;
   bindBubbleMachines(doc);
   bindBubbleMachines(doc);
@@ -634,7 +633,7 @@ function emptyTub() {
     run(175);
     assert.equal(roomBubbles(scene).length, 0);
   }
-  return {state, pose, run, drain, bubbles: roomBubbles(scene)};
+  return {state, pose, guest, scene, run, drain, bubbles: roomBubbles(scene)};
 }
 
 test("the visible empty tub gets 14 chances a second and a draw below 3 makes one bubble", () => {
@@ -663,12 +662,19 @@ test("the visible empty tub gets 14 chances a second and a draw below 3 makes on
   drain();
 });
 
-test("a slosh visible at a lift finishes its bubble chances even if the front stops advancing", () => {
-  const {state, pose, run, drain, bubbles} = emptyTub();
-  pose.dataset.container = "bathtub";
-  state.front = "bathtub-slosh-1-8";
-  run(1);
-  delete pose.dataset.container;
+test("a guest in the tub takes over its bubble draws and the lift returns them to the room clock", () => {
+  const {state, guest, scene, run, drain, bubbles} = emptyTub();
+  guest.dataset.container = "bathtub";
+  run(30);
+  assert.equal(state.draws, 0);
+  delete guest.dataset.container;
+  let count = 8;
+  const step = () => ++count <= 24 ? count : null;
+  assert.equal(scene.dispatchEvent(new CustomEvent("babyz-tub-lift", {cancelable: true, detail: {step}})), false);
+  state.hidden = true;
+  run(30);
+  assert.equal(count, 8);
+  state.hidden = false;
   // Count 9 still takes 49. Counts 10 to 23 reject 20, count 24 takes 19, then the quiet tub rejects 3.
   state.roll = 49;
   run(3);
@@ -682,6 +688,8 @@ test("a slosh visible at a lift finishes its bubble chances even if the front st
   state.roll = 3;
   run(2);
   assert.equal(bubbles.length, 2);
+  run(3);
+  assert.equal(count, 25);
   drain();
 });
 

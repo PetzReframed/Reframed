@@ -2139,6 +2139,9 @@ export function chairNearby([x, y], [seatX, seatY]) {
   return x >= seatX - 100 && x < seatX + 100 && y >= seatY - 200 && y < seatY + 10;
 }
 
+// The tub keeps the same water and drip when one baby leaves it and another gets in.
+const roomTubs = new WeakMap();
+
 export function tubNearby([x, y], [seatX, seatY]) {
   // Without a high chair GetChairNearby takes a free sprite of toy type 3, the tub, in the same way, from 200 to 50
   // pixels above its sit point (0x5d9ce8-0x5d9d59).
@@ -5223,14 +5226,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The tub's slosh: the number of frames of its front's SloshSmall, SloshInMid and SloshBig groups, which the slosh
   // states 0, 1 and 2 play, and the update that started the slosh that plays, or null.
   const sloshFrames = (scene.dataset?.bathtubSlosh ?? "").split(",").filter(Boolean).map(Number);
-  const slosh = {started: null, state: 0};
+  if (tubSeat && !roomTubs.has(scene)) roomTubs.set(scene, {
+    driver: null, tick: 0, updates: 0, slosh: {started: null, state: 0}, sloshShown: "0-0", drip: null, dripShown: null,
+  });
+  const tub = roomTubs.get(scene), slosh = tub?.slosh;
+  function sloshCount() {
+    const since = slosh.started === null ? -1 : tub.tick - slosh.started;
+    return since <= sloshFrames[slosh.state] ? since : -1;
+  }
   function startSlosh(low, high) {
     // Each start keeps the slosh state rand2(low, high) when no slosh plays and restarts the count (BathTub RVA
     // 0x2350-0x2363, 0x20b7-0x20d7). Draw, which Oberon::Run calls once after each update, shows the frame of the count
     // and counts on, and stops the slosh once the count passes the group's number of frames (RVA 0x3034-0x305b). So a
     // slosh started in one update still plays in as many updates after it as its group has frames.
-    if (slosh.started !== null && baby.ticks - slosh.started <= sloshFrames[slosh.state]) return;
-    slosh.started = baby.ticks;
+    if (sloshCount() >= 0) return;
+    slosh.started = tub.tick;
     slosh.state = rand2(low, high, random);
   }
   // The tub's own update (tubAlways, tubUpdate), which the page runs where the scene names the tub's draw rectangle:
@@ -5239,10 +5249,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // or null.
   const tubRect = scene.dataset?.bathtubRect?.split(",").map(Number);
   const dripFrames = tubRect ? Number(scene.dataset.bathtubDrip ?? 0) : 0;
-  const tub = {updates: 0, drip: null};
   // The tub drips, byte 0x45a8, until the drip's update after its last frame deletes it and clears the byte
   // (Sprite_Big_Drip::RunUpdate, BathTub RVA 0x1509-0x1539).
-  const dripping = () => tub.drip !== null && baby.ticks - tub.drip.started <= dripFrames;
+  const dripping = () => tub.drip !== null && tub.tick - tub.drip.started <= dripFrames;
   function startDrip(started) {
     // on_start_dripping sets the byte and makes a Sprite_Big_Drip, whose initialize draws its place: rand2(left,
     // right) of the tub's draw rectangle across, and 55 pixels below the rectangle's top, less the square of the
@@ -5965,7 +5974,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function tubAlways() {
     // RunAlways starts the dripping at percentChance(2) while the tub holds a sprite and does not drip, the hand does
     // not hold it and it does not fall (RVA 0x1f4a-0x1f96).
-    if (dripFrames && inTub() && !dripping() && percentChance(2)) startDrip(baby.ticks);
+    if (tub?.driver === roomPose) tub.tick++;
+    if (dripFrames && inTub() && !dripping() && percentChance(2)) startDrip(tub.tick);
   }
   function tubUpdate() {
     // RunUpdate first moves the toys that float in the tub, which the pages do not have and without which it draws
@@ -5977,8 +5987,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // percentChance(50), which starts a slosh of state rand2(0, 1) when none plays, and otherwise plays a sound of
     // moving water (RVA 0x1dce-0x1e19), as it does at cues 6 and 7 (bathCues).
     if (!tubRect || !inTub()) return;
-    const since = slosh.started === null ? -1 : baby.ticks - slosh.started;
-    const count = since > sloshFrames[slosh.state] ? -1 : since;
+    const count = sloshCount();
     if (percentChance(count <= 0 ? 3 : count < 10 ? 50 : 20)) {
       const layer = scene.querySelector?.(".toy-bubbles [data-bubble-layer]");
       if (layer) {
@@ -6011,7 +6020,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // dripping unless the tub drips (RVA 0x2328-0x233e). The drip, made during this update, shows its first frame from
     // now on, and its own update takes it in the next update.
     tub.updates = 0;
-    if (!dripping()) startDrip(baby.ticks + 1);
+    if (!dripping()) startDrip(tub.tick + 1);
     startSlosh(1, 2);
     aimTurn(rand2(-50, 50, random));
     look("user");
@@ -8916,37 +8925,30 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // holds and then its front (BathTub RVA 0x2ef0). The room's picture holds the tub and a layer above it the front,
   // #bathtub-front (tools/babyz/bathtub.py), which the page draws again over the baby while the tub holds it: from the
   // release that puts the baby in (MoveAlpoInside, BathTub RVA 0x22c0) to the press that lifts it out.
-  let tubFront = null, sloshShown = "0-0", dripShown = null;
-  function drawTubFront() {
-    // From the same release the tub is the baby's container, field 0x5444, which the Rag's and the Towel's update
-    // read (web/babyz/intercom.mjs bathed).
-    if (inTub()) roomPose.dataset.container = "bathtub";
-    else delete roomPose.dataset.container;
+  let tubFront = null;
+  function drawWater() {
     // The front shows the frame of the slosh's count in the group of the slosh's state, and the group's first frame
     // from the update whose count reaches the group's frames, which stops the slosh, and while none plays. The state
     // stays from the last slosh (BathTub RVA 0x2fb0-0x305b).
-    const count = slosh.started === null ? 0 : baby.ticks - slosh.started;
-    const frame = `${slosh.state}-${count < sloshFrames[slosh.state] ? count : 0}`;
-    if (frame !== sloshShown && doc.getElementById("bathtub-slosh-" + frame)) {
-      doc.getElementById("bathtub-slosh-" + sloshShown).setAttribute("display", "none");
+    const count = sloshCount();
+    const frame = `${slosh.state}-${count > 0 && count < sloshFrames[slosh.state] ? count : 0}`;
+    if (frame !== tub.sloshShown && doc.getElementById("bathtub-slosh-" + frame)) {
+      doc.getElementById("bathtub-slosh-" + tub.sloshShown).setAttribute("display", "none");
       doc.getElementById("bathtub-slosh-" + frame).removeAttribute("display");
-      sloshShown = frame;
+      tub.sloshShown = frame;
     }
     // The drip (startDrip) shows the frame that its filmstrip took last, at its draw point: its group's first frame
     // from its start, the next one in each of its updates and the last one again in the update whose update deletes
     // it, as Filmstrip::Update keeps the frame once the group has run out (VA 0x4ab497, Sprite_Big_Drip::RunUpdate,
     // BathTub RVA 0x1500-0x154c). The drip is drawn after the slosh, in #bathtub-front (tools/babyz/bathtub.py).
-    // The page runs the drip in the baby's updates in the tub, so a drip that still falls as the hand lifts the baby
-    // out ends at the lift, where the original's falls on.
-    if (!inTub()) tub.drip = null;
     const drip = doc.getElementById("bathtub-drip");
     if (drip) {
-      const since = tub.drip ? baby.ticks - tub.drip.started : dripFrames + 1;
+      const since = tub.drip ? tub.tick - tub.drip.started : dripFrames + 1;
       const dripFrame = since > dripFrames ? null : Math.min(Math.max(since, 0), dripFrames - 1);
-      if (dripFrame !== dripShown) {
-        doc.getElementById("bathtub-drip-" + dripShown)?.setAttribute("display", "none");
+      if (dripFrame !== tub.dripShown) {
+        doc.getElementById("bathtub-drip-" + tub.dripShown)?.setAttribute("display", "none");
         doc.getElementById("bathtub-drip-" + dripFrame)?.removeAttribute("display");
-        dripShown = dripFrame;
+        tub.dripShown = dripFrame;
       }
       if (dripFrame === null) drip.setAttribute("display", "none");
       else {
@@ -8954,6 +8956,28 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         drip.removeAttribute("display");
       }
     }
+    return count;
+  }
+  // The room's empty-tub clock finishes a running slosh and drip. Neither needs a new start at the lift.
+  function stepEmptyWater() {
+    tub.tick++;
+    const count = drawWater();
+    return count < 0 && !dripping() ? null : count;
+  }
+  function drawTubFront() {
+    if (!tub) return;
+    // From the same release the tub is the baby's container, field 0x5444, which the Rag's and the Towel's update
+    // read (web/babyz/intercom.mjs bathed).
+    if (inTub()) {
+      roomPose.dataset.container = "bathtub";
+      tub.driver = roomPose;
+    } else if (roomPose.dataset.container === "bathtub") {
+      delete roomPose.dataset.container;
+      const lift = new CustomEvent("babyz-tub-lift", {cancelable: true, detail: {step: stepEmptyWater}});
+      if (scene.dispatchEvent?.(lift) === false) tub.driver = null;
+      else tub.drip = null;  // Without a bubble layer the last baby still drives the slosh.
+    }
+    if (tub.driver === roomPose) drawWater();
     const shown = inTub() && roomPose.getAttribute("display") !== "none" && doc.getElementById("bathtub-front");
     if (shown && !tubFront) {
       tubFront = doc.createElementNS(roomPose.namespaceURI, "use");

@@ -332,34 +332,28 @@ function bindEmptyTub(doc) {
   layer.dataset.tubBound = "";
   const clock = doc.defaultView;
   const draw = range => (Math.floor(clock.Math.random() * 32768) >> 2) % range;
-  const lengths = scene.dataset.bathtubSlosh.split(",").map(Number);
-  let elapsed = 0, occupied = false, count = 0, last = 0;
+  let elapsed = 0, afterLift = null;
+  scene.addEventListener("babyz-tub-lift", event => {
+    // Keep advancing the tub's front and the falling drip on this clock until the next bath or the last frame.
+    event.preventDefault();
+    elapsed = 0;
+    afterLift = event.detail.step;
+  });
   const body = {
     clock, scene, layer, draw, rect: scene.dataset.bathtubRect.split(",").map(Number),
     hidden: () => Boolean(scene.closest("[hidden]")),
     emptyTub() {
-      if (scene.querySelector("#room-entry-pose")?.dataset.container === "bathtub") {
-        occupied = true;
+      if (scene.querySelector('[data-container="bathtub"]')) {
+        afterLift = null;
         elapsed = 0;
         return;
-      }
-      if (occupied) {
-        // Keep the chances of a slosh still visible at the lift. Draw also shows frame zero
-        // while resting (RVA 0x3034–0x305b), so only later frames identify a playing slosh.
-        occupied = false;
-        const front = scene.querySelector('#bathtub-front [id^="bathtub-slosh-"]:not([display="none"])');
-        const [state, frame] = front.id.split("-").slice(2).map(Number);
-        count = frame;
-        last = lengths[state];
       }
       elapsed += BUBBLE_STEP * 14;
       if (elapsed < 1000) return;
       elapsed -= 1000;
-      let chance = 3;
-      if (count > 0 && count < last) {
-        count++;
-        chance = count < 10 ? 50 : 20;
-      }
+      const count = afterLift?.() ?? null;
+      if (count === null) afterLift = null;
+      const chance = count > 0 ? (count < 10 ? 50 : 20) : 3;
       if (draw(100) < chance) doc.dispatchEvent(new CustomEvent("babyz-bubble-tub", {detail: {...body}}));
     },
   };
