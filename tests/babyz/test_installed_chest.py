@@ -200,6 +200,14 @@ class InstalledChestTests(unittest.TestCase):
             self.same([(start, "mov ebx, 1"), (flag, "mov byte ptr [esi + 0x3dcd], bl")],
                       PeFile(self.game / f"Resource/Toyz/{name}.toy"))
         self.same([(0x11f5, "mov byte ptr [esi + 0x3dcd], 1")], PeFile(self.game / "Resource/Toyz/Floor Piano.toy"))
+        # The bottle goes in the chest. A loose dropper has neither a slot nor a saved position.
+        medicine = PeFile(self.game / "Resource/Toyz/Medicine Bottle.toy")
+        self.same([(0x114c, "mov ebx, 1"), (0x11ce, "mov byte ptr [esi + 0x3dcd], bl")], medicine)
+        self.assertEqual(at_rva(medicine, 0x35c4 + 0x1c4, 4), struct.pack("<I", 0x100020ca))
+        self.same([(0x20ca, "jmp dword ptr [0x1000327c]")], medicine)
+        self.assertTrue(any(s["rva"] == 0x327c and s["name"].startswith("__imp_?GetCaseable@AlpoSprite@@")
+                            for s in coff_symbols(medicine)))
+        self.same([(0x6243b0, "mov byte ptr [eax + 0x3dcd], 0"), (0x6243ce, "mov byte ptr [eax + 0x3de0], 0")])
         # Flowers.toy builds the bowl through Sprite_Bowl, which sets GetCaseable's byte.
         self.same([(0x2c5d, "call dword ptr [0x1000553c]")], PeFile(self.game / "Resource/Toyz/Flowers.toy"))
         self.same([(0x696390, "mov byte ptr [eax + 0x3dcd], 1")])
@@ -257,9 +265,11 @@ class RebuiltChestTests(unittest.TestCase):
                                     ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43),
                                     ("toy-car", 40, 37), ("tulip-seeds", 33, 34), ("daisy-seeds", 35, 35),
                                     ("rose-seeds", 37, 35), ("bubble-machine", 43, 35), ("flowers", 21, 39),
-                                    ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21)):
+                                    ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21),
+                                    ("medicine-bottle", 23, 47)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
+        self.assertNotIn("medicine-dropper", pictures)
         for flower in ("tulip", "daisy", "rose"):
             self.assertNotIn(f'id="chest-picture-{flower}-seed"', pictures)
 
