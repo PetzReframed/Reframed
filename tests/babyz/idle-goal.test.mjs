@@ -4454,7 +4454,9 @@ function pictureBook(id, x, y) {
 
 test("a baby released at a book turns toward the nearest pictures and starts reading without a walk", () => {
   const book = pictureBook("near", 520, 660);
-  const baby = placeAtToy([pictureBook("far", 640, 630), book], 500, 610, {book: true});
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  const baby = placeAtToy([pictureBook("far", 640, 630), book], 500, 610, {book: true, state});
+  state.want = {concept: 103, strength: 50, start: state.ticks};
   assert.equal(baby.href(), "#landing-0");
   assert.deepEqual(baby.update(), ["landing-1"]);
   assert.equal(baby.at(), "translate(500 610)");
@@ -4464,6 +4466,7 @@ test("a baby released at a book turns toward the nearest pictures and starts rea
   assert.equal(baby.at(), "translate(520 665)");
   assert.ok(Number(baby.turn()) <= -90);
   assert.deepEqual(baby.resumes(), ["pictureBook"]);
+  assert.equal(state.want.concept, 103); // A direct landing skips the approach that answers the request.
   book.dataset.pictureBook = "2";
   assert.ok(baby.updates(10).flat().includes("book-504-0-0"));
 });
@@ -4515,6 +4518,23 @@ test("a Drum takes the landing before the piano, attaches at the cue and starts 
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: drum.id}]);
   assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: drum.id}, {toy: drum.id}]);
   assert.ok(beats.length);
+});
+
+test("a walk to a requested picture book answers the cry before it clears a matching want", () => {
+  for (const concept of [103, 108]) {
+    const book = pictureBook("book", 500, 575), state = cryingState(null);
+    const baby = idleBaby({state, voice: true, cry: true, crawl: true, live: true, spins: true, walk: true,
+                           book: true, toys: [book], entry: "24,24", words: Array(200).fill(0)});
+    baby.moveTo(500, 650);
+    baby.entered();
+    state.want = {concept: 103, strength: 50, start: state.ticks};
+    baby.binding.pushed({event: 17, toy: book, sprite: {type: 39, kind: 6, concept: 103, toy: book}});
+    const cry = state.voice.cry = cryingState({concept}).voice.cry;
+    baby.update();
+    assert.equal(baby.resumes().at(-1), "pictureBook");
+    assert.equal(cry.sub, concept === 103 ? 4 : 3);
+    assert.equal(state.want?.concept, concept === 103 ? 103 : undefined);
+  }
 });
 
 test("a baby facing a book looks at a picture and reacts to a page turn without restarting the walk", () => {

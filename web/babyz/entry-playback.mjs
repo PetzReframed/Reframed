@@ -1891,6 +1891,8 @@ const PLANS = {
     if (start) plan.sung = false;
     if (start && page.landedAt?.(book)) goals.setupGoToStep(plan, 4);
     else if (plan.step === 0) {
+      // Only the approach answers a cry or an ordinary want for a book (0x56fd46-0x56fdc0).
+      page.gotConcept(toyConcept(book));
       if (!page.locomoteToSprite(book, {reach: 200, tolerance: 128, area: 1, sit: false})) goals.planFailure();
     } else if (plan.step === 1) soundOnTheWay(plan, page, book);
     else if (plan.step === 4) page.readBook(book);

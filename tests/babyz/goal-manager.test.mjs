@@ -2654,17 +2654,17 @@ test("an energetic baby answers a book's page turn or drop with reading alone", 
 
 test("the baby goes to a picture book, reads until it moves away and watches once when it does", () => {
   for (const change of ["held", "distant", "gone", "done"]) {
-    const view = page({words: [16, 8]}), book = {}, goals = createGoalManager(view);
+    const view = page({words: [16, 8]}), book = {dataset: {pictureBook: "1"}}, goals = createGoalManager(view);
     const record = name => (...args) => { view.calls.push([name, ...args]); };
     Object.assign(view, {
-      toyThere: () => true, readBook: record("read"), watch: record("watch"),
+      toyThere: () => true, gotConcept: record("got"), readBook: record("read"), watch: record("watch"),
       requestSound: record("sound"), feel: record("feel"), inHand: () => false, facingBook: () => true,
     });
     view.locomoteToSprite = (...args) => { view.calls.push(["walk", ...args]); return true; };
     goals.addGoal({id: 20, priority: 98, sprite: book});
     goals.update();
-    assert.deepEqual(view.calls, [["started", "pictureBook"], ["walk", book, {reach: 200, tolerance: 128,
-                                                                             area: 1, sit: false}]]);
+    assert.deepEqual(view.calls, [["started", "pictureBook"], ["got", 103],
+                                  ["walk", book, {reach: 200, tolerance: 128, area: 1, sit: false}]]);
     assert.deepEqual([goals.active().ends, goals.active().plan.id, goals.active().plan.step], [false, 24, 1]);
     assert.deepEqual(goals.free, {look: 0, talk: false});
     view.calls.length = 0;

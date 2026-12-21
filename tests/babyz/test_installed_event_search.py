@@ -578,6 +578,17 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x54803d, "mov", "dword ptr [eax], 0x62"), (0x548046, "mov", "dword ptr [ecx], 0"),
                    (0x54804c, "mov", "dword ptr [ebp - 0x14], 0x1f4"),
                    (0x54812e, "mov", "dword ptr [edx + 0x44], 0x18")])
+        # A landing jumps directly to step 4. On foot, step 0 answers a matching cry first and only
+        # otherwise a matching want. Then it approaches the book, regardless of the answer.
+        self.assertEqual([self.slot(BABY_VTABLE, i) for i in (0x5e8, 0x5ec, 0x60c, 0x610)],
+                         [0x52fa05, 0x52fa4d, 0x52fc1a, 0x52fc56])
+        self.same([(0x56fcaa, "cmp", "dword ptr [edx + 0x28], 0"), (0x56fcae, "je", "0x56fcd2"),
+                   (0x56fcb0, "push", "4"), (0x56fcca, "call", "dword ptr [edx + 0x68]"),
+                   (0x56fd46, "call", "dword ptr [edx + 0x240]"), (0x56fd55, "call", "dword ptr [edx + 0x5e8]"),
+                   (0x56fd62, "je", "0x56fd74"), (0x56fd6c, "call", "dword ptr [edx + 0x5ec]"),
+                   (0x56fd72, "jmp", "0x56fdc6"), (0x56fd9a, "call", "dword ptr [edx + 0x240]"),
+                   (0x56fda9, "call", "dword ptr [edx + 0x60c]"), (0x56fdb6, "je", "0x56fdc6"),
+                   (0x56fdc0, "call", "dword ptr [edx + 0x610]"), (0x56fdce, "call", "dword ptr [edx + 0x858]")])
         # BabyPlanPictureBook walks to 200 pixels, starts state 37 and checks the turn and both rectangles.
         # Step 36 watches once, then step 38 goes to 8.
         self.assertEqual(struct.unpack("<8I", self.read(0x570297, 32)),
