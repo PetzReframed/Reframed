@@ -573,6 +573,7 @@ Compare the chew and splat timing with playback in the running original. Check w
 
 | Bug | Summary |
 | --- | --- |
+| [Spoon stays in the chest after a room change](bugs/port/spoon-clock-on-chest-pickup.md) | Taking a Spoon out could stop before the hand grabbed it. |
 | [An unresponsive bottle in the Nursery](bugs/port/nursery-bottle-without-feeding.md) | A house prepared without feeding actions offered a bottle that could not feed the baby. |
 | [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md) | Moving a baby to the high chair after it cried to get out of another seat gave it a fresh wait before it could cry again. |
 | [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md) | Counting whole minutes also keeps energy and illness from changing up to 59 seconds early. |

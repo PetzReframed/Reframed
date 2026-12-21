@@ -356,11 +356,15 @@ test("a stationary Spoon schedules and cancels its update on the Kitchen's own c
   assert.equal(pending.size, 0);
 });
 
-function travellingSpoon(model = null) {
+function travellingSpoon(model = null, houseTimers = true) {
   const records = new Map([["babyz:toy-chest", JSON.stringify({name: "Frog", open: true, x: 280, y: 80})]]);
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
   function open() {
     const k = kitchen(storage, false, model, false, null, null, 0, null, null, true);
+    if (!houseTimers) {
+      delete k.scene.babyzTimers;
+      k.clock.moveTo = () => assert.fail("Window.moveTo is not a timer operation");
+    }
     const chest = k.doc.getElementById("babyz-chest");
     const nursery = k.doc.querySelector('.scene[data-room="Nursery"]');
     const slots = chest.querySelector("[data-chest-items]");
@@ -377,6 +381,17 @@ function travellingSpoon(model = null) {
   assert.equal(k.slots.children.length, 1);
   return {k, open};
 }
+
+test("taking a Spoon out in another room never calls the browser's moveTo on a page without house timers", () => {
+  const {k} = travellingSpoon(null, false);
+  k.nursery.append(k.chest);
+  k.take();
+  assert.equal(k.nursery.dataset.heldToy, k.spoon.id);
+  assert.equal(k.spoon.dataset.held, "true");
+  assert.equal(k.slots.children.length, 0);
+  k.cancel();
+  assert.equal(k.slots.children.length, 1);
+});
 
 test("a Spoon travels in the Frog, returns on cancellation and uses the new room after a reload", () => {
   const {k, open} = travellingSpoon();

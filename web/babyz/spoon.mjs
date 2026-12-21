@@ -154,12 +154,13 @@ function spoonControls(spoon, clock) {
   const scene = spoon.closest(".scene");
   const timers = scene.babyzTimers ?? clock;
   const hit = spoon.querySelector("rect");
-  // Only this copy's pending dip should travel when the chest changes rooms.
-  return {scene, hit, timers: timers.forToy?.() ?? timers};
+  // Only a private timer group can travel. The fallback Window.moveTo moves the browser window.
+  return {scene, hit, timers, toyTimers: timers.forToy?.()};
 }
 
 function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take) {
-  const {scene: start, timers, hit} = spoonControls(spoon, clock);
+  const {scene: start, timers: roomTimers, toyTimers, hit} = spoonControls(spoon, clock);
+  const timers = toyTimers ?? roomTimers;
   let scene = start;
   const pair = key => spoon.dataset[key].split(",").map(Number);
   const rect = pair("drawRect");
@@ -437,7 +438,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
   function travel(room) {
     scene = room;
     scene.append(svg);
-    timers.moveTo?.(room);
+    toyTimers?.moveTo(room);
   }
   function store(slot) {
     spoon.dataset.chestSlot = String(slot);
