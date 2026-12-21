@@ -1970,11 +1970,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const handEvent = event => toy.ownerDocument.dispatchEvent?.(
     new CustomEvent("babyz-event-to-all", {detail: {event, toy, fromHand: true}}));
   // RunUpdate lowers the count at 0x45a0 on every 14th shell update for the piano, at 0x4538 on every 28th for
-  // the drum (Floor Piano RVA 0x1464, Drum RVA 0x13b0). Count those boundaries at a hit or room change, without
-  // waking an idle instrument or counting periods in a room the player has left.
+  // the drum (Floor Piano RVA 0x1464, Drum RVA 0x13b0). Estimate these boundaries from the 30 ms shell timer
+  // on a hit or room change, without waking an idle instrument or counting time in a room the player has left.
   let played = 0, lastPeriod = null;
   function decayPlayed() {
-    const period = Math.floor((clock.performance?.now() ?? 0) / (piano ? 1000 : 2000));
+    const period = Math.floor((clock.performance?.now() ?? 0) / ((piano ? 14 : 28) * 30));
     if (lastPeriod !== null) played = Math.max(0, played - (period - lastPeriod));
     lastPeriod = scene.closest?.("[hidden]") ? null : period;
   }
@@ -2005,7 +2005,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function hitKey(key, playedByHand = false) {
     if (pointer !== null || keysPointer !== null || !keyFrames[key - 1]) return;
     playKey(key, playedByHand);
-    nextTick("filmstrip", stopKeys, 4 * 1000 / 14);
+    nextTick("filmstrip", stopKeys, 4 * 30);
   }
   if (piano) toy.addEventListener("babyz-piano-hit", event => hitKey(event.detail.key));
   function stopKeys() {

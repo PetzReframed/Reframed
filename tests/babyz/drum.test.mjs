@@ -132,9 +132,9 @@ test("1 beats the focused drum and its count loses one beat every 28 updates", (
   let prevented = 0;
   const beat = () => drum.keydown({key: "1", preventDefault() { ++prevented; }});
   beat();
-  now = 1999;
+  now = 28 * 30 - 1;
   drum["babyz-drum-hit"]();
-  now = 2000;
+  now = 28 * 30;
   beat();
   beat();
   assert.equal(prevented, 3);

@@ -15,6 +15,62 @@ export function rand2(low, high, rand15) {
   return high - low < 1 ? low : low + ((rand15() >> 2) % (high - low + 1));
 }
 
+// ComposeAndStartANewJam (0x607b77). Each baby gets a list of [update, piano range] pairs. The
+// hand takes a turn in the score but plays its own notes (babyz/autonomous-play.md#playing-music).
+export function composeJam(parts, previous, random) {
+  const draw = (low, high) => rand2(low, high, random);
+  const count = parts.includes("piano") ? 5 : 2;
+  let pattern = draw(0, count - 1);
+  if (pattern === previous) pattern = pattern + 1 === count ? 1 : pattern + 1;
+  let at = previous === -1 ? draw(30, 80) : 2;
+  const scores = parts.map(() => []);
+  const range = () => [1, 1, 1, 0, 2][draw(0, 4)];
+  if (pattern < 2) {
+    // One beat per player, or several at a time (0x608115–0x608349).
+    let gap = draw(10, 12);
+    const turn = pattern === 1 ? draw(1, 4) : 1;
+    const rounds = pattern === 1 ? draw(5, 16) : draw(12, 50);
+    if (pattern === 1 && parts.length === 2 && parts[1] === "hand") gap = 25;
+    for (let i = 0; i < rounds; ++i) {
+      for (const [index, part] of parts.entries()) {
+        for (let j = 0; j < turn; ++j, at += gap) {
+          if (part !== "hand") scores[index].push([at, part === "piano" ? range() : 0]);
+        }
+      }
+    }
+  } else if (pattern < 4) {
+    // Piano and percussion take different turns. Pattern 2 makes the piano play three
+    // notes even though the length is drawn first (0x60834e–0x60866d).
+    const beats = draw(1, 3), keys = draw(2, 3), rounds = draw(5, 16);
+    for (let i = 0; i < rounds; ++i) {
+      for (const [index, part] of parts.entries()) {
+        const notes = part === "piano" ? (pattern === 2 ? 3 : keys) : beats;
+        for (let j = 0; j < notes; ++j, at += 10) {
+          if (part === "hand") continue;
+          const score = scores[index];
+          let pitch = 0;
+          if (part === "piano" && pattern === 2) {
+            // The second test overwrites the first note's range too (0x6085a8–0x60860e).
+            const high = score.length % 2 === 0 && draw(0, 99) < 80;
+            pitch = j === 1 ? 1 : high ? 2 : 0;
+          } else if (part === "piano") pitch = range();
+          score.push([at, pitch]);
+        }
+      }
+    }
+  } else {
+    // The piano runs continuously. The other players join it every two to four beats.
+    const gap = draw(8, 10), every = draw(2, 4), rounds = draw(25, 100);
+    for (let i = 0; i < rounds; ++i, at += gap) {
+      for (const [index, part] of parts.entries()) {
+        if (part === "piano") scores[index].push([at, [0, 1, 2, 1][i % 4]]);
+        else if (part !== "hand" && i % every === 0) scores[index].push([at, 0]);
+      }
+    }
+  }
+  return {pattern, scores};
+}
+
 // A drama variable (DramaVariableToken, babyz/autonomous-play.md#drama-variable-1) keeps the shell frames it occurred
 // at, newest first. Its period counts seconds of 14 frames. InitDramaManager sets the period and urgency draw
 // for the first held action at 0x45390f–0x45393b and for ordinary speech at 0x453954–0x453986.
@@ -3495,14 +3551,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const inView = target => hands.has(target) ? target.getAttribute("display") !== "none" && !scene.closest?.("[hidden]")
     : !target.closest?.('[display="none"]') && measurable(target);
   let recordPlayer = null;
-  function pushed({event, toy, at, sprite, fromHand = false}) {
+  function pushed({event, toy, at, sprite, fromHand = false, playedByHand = false}) {
     if (sprite?.type === 47) recordPlayer = sprite;
     // BabySprite::HandleEvents turns a baby free to look, as GetFreeToAutoLook answers (slot +0x510), toward the
     // sprite of event 13 or 17 with LookAtSprite1 (VA 0x5308c6-0x53094a), whose look follows the sprite's draw point
     // (babyz/rooms.md#the-outdoor-recordings).
     // HandleEvents marks a hit on the instrument in use even when the baby cannot turn to look
     // (0x5308c6-0x530906). Several hits within one update share one flag.
-    if ((event === 13 || event === 17) && toy && seat?.play?.music && seat.play.toy === toy) seat.play.music.tapped = true;
+    if ((event === 13 || event === 17) && seat?.play?.music) {
+      if (toy && seat.play.toy === toy) seat.play.music.tapped = true;
+      // EventMusicalInstrument counts every hit by the hand on either instrument (0x532701–0x532744).
+      if (playedByHand && sprite?.noisy > 0) seat.play.music.handHits++;
+    }
     if ((event === 13 || event === 17) && goals.free.look) {
       if (toy) lookAt(toy);
       else look("follow", {at: () => at});
@@ -3514,9 +3574,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // babyz/autonomous-play.md#reacting-to-music). The player's events have the empty sprite as their second sprite
     // (VA 0x639615-0x639627, 0x639b3a-0x639b4e), so they do not count the baby as played with, which needs the cursor
     // there (GotPlayedWith, slot +0x8cc, 0x53100b-0x531030). The Floor Piano and the Drum send themselves as well
-    // (web/babyz/intercom.mjs), and the page searches their events where it plays the music's goal 22. Their second
-    // sprite is the cursor, and the page leaves out GotPlayedWith and EventMusicalInstrument (slot +0x8bc,
-    // 0x530f3d-0x530f76), which counts the events from the hand for the jam (babyz/autonomous-play.md#playing-music).
+    // (web/babyz/intercom.mjs), and the page searches their events where it plays the music's goal 22. The
+    // second sprite is the cursor for a press or the musician for a baby's hit (babyz/autonomous-play.md#playing-music).
     // A plush, the Back Yard's DistantDog and bunny, bubbles and butterflies also send events that search
     // context 0 (babyz/autonomous-play.md#other-events). EventList::PushEvent lists an event
     // only for a character whose host is an Area (VA 0x5a39ac-0x5a39d9), so the page searches theirs for a baby on the
@@ -5718,10 +5777,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                   ...(tableActions ? ledgeList(scene.dataset?.changingTable, 3) : []),
                   ...(couchActions ? ledgeList(scene.dataset?.couch, 31) : []),
                   ...(doc.getElementById("slide-down-0") ? ledgeList(scene.dataset?.slide, 33) : [])];
-  // The couch, slide and pillow use the same 30 ms shell timer as the crib (0x50a9a9, 0x5881df).
-  // GetSecondsSinceFrame divides the count by 14 without changing the time between updates.
-  const seatDelay = () => seat.state === "toydrop" || seat.play?.book || seat.play?.music || seat.play?.docking
-    ? 1000 / 14 : 30;
   const now = () => Math.floor(clock.Date.now() / 1000);
   const setEnergy = value => setCare({energy: value});
   // While BabyStateDroppedOntoTableCouch and BabyStateInCrib tie the baby to the Nursery's crib, Host::FixZFixes draws
@@ -5784,7 +5839,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     aimTurn(ledge.turn);
     look("user");
     pop();
-    descentTimer = clock.setTimeout(seatUpdate, seatDelay());
+    descentTimer = clock.setTimeout(seatUpdate, 30);
     return true;
   }
   function ledgeDrop() {
@@ -5853,7 +5908,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.free.look = book ? 0 : 1;
     push("landing-");
     toyDrop();
-    descentTimer = clock.setTimeout(seatUpdate, seatDelay());
+    descentTimer = clock.setTimeout(seatUpdate, 30);
     return true;
   }
   function toyDrop() {
@@ -5908,7 +5963,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.free.look = 1;
     push(asleep ? "table-drop-" : "landing-");
     pillowDrop();
-    descentTimer = clock.setTimeout(seatUpdate, seatDelay());
+    descentTimer = clock.setTimeout(seatUpdate, 30);
     return true;
   }
   function pillowDrop() {
@@ -8555,8 +8610,66 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const countdown = partner ? -1 : stage < 2 ? rand2(1, 10, random) : 0;
     pushPlay(action);
     seat.play = {toy, music: {at: toy && drawPoint(heldRect(toy)), partner, drum, stage, action, count: 0, sinceHit: 0,
-                              tapped: false, sing, countdown, emotion: null}};
+                              tapped: false, sing, countdown, emotion: null, handHits: 0, pose: roomPose, face: facePlayer}};
     musicUpdate();
+    return true;
+  }
+  function facePlayer(player) {
+    if (player) lookAt(player.pose);
+    else look("user");
+    askEyes("normal");
+  }
+  function startJam(players) {
+    // State 39 uses the shell's frame number. The page's actors update separately, so all
+    // players read the leader's count to keep the score together even if timers drift.
+    const parts = players.map(member => !member ? "hand" : member.drum ? "drum" : member.partner ? "clap" : "piano");
+    const {pattern, scores} = composeJam(parts, players[0].jam?.pattern ?? -1, random);
+    for (const [index, member] of players.entries()) {
+      if (!member) continue;
+      const partners = players.filter(other => other !== member);
+      member.jam = {players, partners, pattern, beats: scores[index], next: 0, start: players[0].count};
+      member.face(partners[rand2(0, partners.length - 1, random)]);
+    }
+  }
+  function findMusicians(music) {
+    // HandleJamming checks for new partners every 14 updates. Only the leader searches
+    // again. A hand that played twice gets a part of its own (0x607624–0x607af0).
+    if (music.stage < 7 || music.count % 14 || (music.jam && music.jam.players[0] !== music)) return;
+    const players = music.jam?.players.slice() ?? [music];
+    const count = players.length;
+    for (const pose of hands.keys()) {
+      if (pose === roomPose) continue;
+      const peer = playmateOnFloor(pose)?.seat().play?.music;
+      if (peer?.stage >= 7 && !players.includes(peer)) players.push(peer);
+    }
+    if (music.handHits >= 2 && !players.includes(null)) players.push(null);
+    if (players.length > count) startJam(players);
+  }
+  function jamStep(music, done) {
+    // PickNextJamMusicalScript (0x608bcf) replaces the remaining frames at a scheduled
+    // beat and suppresses the next transition. Between beats the instrument has its own rest.
+    const jam = music.jam;
+    const {players, partners, beats, next, start} = jam;
+    const beat = beats[next];
+    if (!beat && players[0] === music) {
+      if (percentChance(25)) return false;
+      startJam(players);
+    }
+    // A follower whose callback came late still gets its turn.
+    if (beat && players[0].count - start >= beat[0]) {
+      seat.queue.length = 0;
+      Object.assign(seat, {suppress: true, noAlign: true});
+      if ((partners.length > 1 || partners[0]) && percentChance(50) && next > 5) {
+        pushPlay(547);
+        pushPlay(546);
+      } else music.face(partners[rand2(0, partners.length - 1, random)]);
+      music.action = music.drum ? drumStrike() : music.partner ? 504 : [518, 505, 517][beat[1]];
+      pushPlay(music.action);
+      jam.next++;
+    } else if (done) {
+      music.action = music.drum ? 529 : music.partner ? 525 : 516;
+      pushPlay(music.action);
+    }
     return true;
   }
   function musicUpdate() {
@@ -8573,6 +8686,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const {toy, music} = seat.play;
     music.count++;
     music.sinceHit++;
+    // A musician who has left state 39 ends the other players' parts (0x60632f–0x6063ef).
+    if (music.jam?.partners.some(peer => peer && playmateOnFloor(peer.pose)?.seat().play?.music !== peer)) {
+      leaveMusic();
+      goals.setPlanStepStatus(3);
+      return;
+    }
+    findMusicians(music);
     // With an empty instrument the movement check is skipped (0x605c06). End the clapping
     // on the page if the other baby is picked up, stops playing or leaves the room.
     const [x, y] = toy && toyThere(toy) ? drawPoint(heldRect(toy)) : [];
@@ -8597,11 +8717,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (music.tapped) answerMusicHit(toy, music);
     const done = popFloor();
     if (done === null) return;
+    if (music.jam && !jamStep(music, done)) {
+      leaveMusic();
+      goals.setPlanStepStatus(3);
+      return;
+    }
     if (toy && seat.cues & (1 << 4)) lookAt(toy);
     if (music.drum && (seat.cues & (1 << 6))) toy.dispatchEvent(new Event("babyz-drum-hit"));
     else if (toy && seat.cues & (1 << 6)) {
-      // State 39 looks at the selected solo, not the inner action currently playing (0x60657e-0x60665d).
-      const key = music.action === 505 ? rand2(3, 5, random) : rand2(1, 7, random);
+      // State 39 uses the selected score action. A solo metascript keeps the full keyboard
+      // even when it plays one of these actions internally (0x60657e–0x60665d).
+      const key = music.action === 518 ? rand2(1, 2, random) : music.action === 505 ? rand2(3, 5, random)
+        : music.action === 517 ? rand2(6, 7, random) : rand2(1, 7, random);
       toy.dispatchEvent(new CustomEvent("babyz-piano-hit", {detail: {key}}));
     }
     if (!done) return;
@@ -8609,6 +8736,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         (music.stage < 2 && music.sinceHit > 140 && percentChance(10))) {
       leaveMusic();
       goals.setPlanStepStatus(3);
+      return;
+    }
+    if (music.jam) {
+      popFloor();
       return;
     }
     // PickNextSoloMusicalScript can repeat a strike, try a quiet phrase or sit back (0x607459-0x6075ef).
@@ -9771,6 +9902,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (percentChance(80)) onFeeding?.("toy-used", {toy: toy.id, room: true});
     }
   }
+  // All seated actions share the 30 ms shell timer (0x50a9a9, 0x5881df). Dividing elapsed frames
+  // by 14 for game seconds (GetSecondsSinceFrame, 0x5d69f7) leaves this interval unchanged.
   function seatUpdate() {
     descentTimer = null;
     // RunUpdate handles the face and any chew before the state (0x5880b6, 0x5880d4, 0x5881df).
@@ -9865,7 +9998,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     fallTears(behind.filter(tear => tear.start !== activeTicks()));
     drawParts();
     showLayers();
-    descentTimer = clock.setTimeout(seatUpdate, seatDelay());
+    descentTimer = clock.setTimeout(seatUpdate, 30);
   }
   // The high chair's tray (babyz/kitchen.md#high-chairs). While the chair holds the baby, the original draws the tray
   // inside the baby's drawing: after ball 4 with its paint balls and faces, and before the rest of the baby

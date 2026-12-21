@@ -52,7 +52,8 @@ class InstalledPlayMusicTests(unittest.TestCase):
         # GetSpriteHoldingSprite1, GetWhatThisSpriteIsHolding1, IsSpriteInStrongContainer1, GetSpriteRotation1,
         # SetFreeToAutoTalk, PopScript, FilterCryingForIt, GetDevelopmentStageForSkill, SetDevelopmentStageForSkill,
         # HandleMusicalInstrumentTapped, PickNextSoloMusicalScript, HandleJamming, UpdateJamSessionPartners,
-        # ComposeAndStartANewJam, CheckForScrubbingOrTickling, DockToDrum1, LocomoteToSprite1, PlayMusic2,
+        # PickNextJamMusicalScript, ComposeAndStartANewJam, CheckForScrubbingOrTickling, DockToDrum1, LocomoteToSprite1,
+        # PlayMusic2,
         # GetBabyBiorhythm2, ResetLocomoteVariables0, EventMusicalInstrument, AmIOKToDoStuff, GotPlayedWith,
         # IFeelOKAbout, HandleRewarded, PushScript and GetMusicalInstrumentNearby of BabySprite, and
         # ScriptSprite::SetHeadTracking.
@@ -60,7 +61,8 @@ class InstalledPlayMusicTests(unittest.TestCase):
                                (0x420, 0x5d5961), (0x444, 0x5d6979), (0x448, 0x5d699c), (0x464, 0x5d6646),
                                (0x47c, 0x5d6aa5), (0x524, 0x5db168), (0x578, 0x588a4d), (0x588, 0x551748),
                                (0x624, 0x44a03c), (0x628, 0x44a074), (0x6fc, 0x6068bf), (0x700, 0x60732b),
-                               (0x704, 0x607624), (0x708, 0x6076c7), (0x710, 0x607b77), (0x714, 0x5cb095),
+                               (0x704, 0x607624), (0x708, 0x6076c7), (0x70c, 0x608bcf), (0x710, 0x607b77),
+                               (0x714, 0x5cb095),
                                (0x7c4, 0x52bcc7), (0x7ec, 0x52c36c), (0x810, 0x52cc65), (0x84c, 0x52dc30),
                                (0x858, 0x52d84a), (0x8bc, 0x532701), (0x8c8, 0x560933), (0x8cc, 0x560c66),
                                (0x8d0, 0x560a68), (0x8dc, 0x5cf0e8), (0x8e8, 0x58baf8), (0x9a8, 0x593667),
@@ -352,6 +354,98 @@ class InstalledPlayMusicTests(unittest.TestCase):
         self.assertEqual(self.at(0x4113d7, 0x4113dd, 0x4113e1, 0x4113ea, 0x4113ed),
                          [("call", "dword ptr [0x6c842c]"), ("sar", "eax, 2"), ("mov", "ecx, 0x64"),
                           ("cmp", "edx, dword ptr [ebp + 8]"), ("setl", "al")])
+
+    def test_jam_partners_are_stage_seven_musicians_and_the_hand_after_two_hits(self):
+        # State 39 clears the hit counter. EventMusicalInstrument counts events with the cursor second.
+        self.assertEqual(self.at(0x60574a, 0x53270b, 0x532714, 0x53271d, 0x532722, 0x532733, 0x532738, 0x53273e,
+                                 0x532744),
+                         [("mov", "dword ptr [eax + 0x7440], 0"), ("cmp", "dword ptr [eax + 4], 0xd"),
+                          ("cmp", "dword ptr [ecx + 4], 0x11"), ("mov", "eax, dword ptr [edx + 0x24]"),
+                          ("cmp", "eax, dword ptr [0x7c71a0]"), ("je", "0x53274a"),
+                          ("mov", "eax, dword ptr [edx + 0x7440]"), ("add", "eax, 1"),
+                          ("mov", "dword ptr [ecx + 0x7440], eax")])
+        # The Drum and the Floor Piano forward the playing baby to PushEvent for the baby's own notes.
+        self.assertEqual(self.at(0x606558, 0x60655b, 0x606562, 0x6260cb, 0x6260d5, 0x606646, 0x606649, 0x60665d,
+                                 0x633b9e, 0x633ba9, 0x6343fa, 0x634404),
+                         [("mov", "ecx, dword ptr [ebp - 0x28]"), ("push", "ecx"), ("call", "0x626008"),
+                          ("mov", "edx, dword ptr [ebp + 8]"), ("call", "0x5f4c66"),
+                          ("mov", "edx, dword ptr [ebp - 0x28]"), ("push", "edx"), ("call", "0x633b97"),
+                          ("mov", "eax, dword ptr [ebp + 0xc]"), ("call", "0x63439e"),
+                          ("mov", "edx, dword ptr [ebp + 0xc]"), ("call", "0x5f4c66")])
+        # A soloist or leader checks every 14 updates. A larger list calls ComposeAndStartANewJam.
+        self.assertEqual(self.at(0x60763c, 0x607648, 0x60764f, 0x607654, 0x60765b, 0x607664, 0x607678, 0x60768d,
+                                 0x607690, 0x6076bd),
+                         [("cmp", "dword ptr [edx + 0x54e8], 0"), ("cmp", "dword ptr [eax + 0x54e8], 1"),
+                          ("jne", "0x6076c3"), ("mov", "eax, dword ptr [ecx + 0x7564]"), ("mov", "ecx, 0xe"),
+                          ("jne", "0x6076c3"), ("call", "dword ptr [edx + 0x708]"), ("cmp", "edx, dword ptr [ebp - 4]"),
+                          ("jle", "0x6076c3"), ("call", "dword ptr [edx + 0x710]")])
+        self.assertEqual(self.at(0x60775b, 0x60775f, 0x607828, 0x607847, 0x607850, 0x607854, 0x607863, 0x60786a,
+                                 0x60798e, 0x607995, 0x607a02),
+                         [("cmp", "dword ptr [ebp - 0x10], 7"), ("jge", "0x607766"), ("push", "2"),
+                          ("call", "dword ptr [edx + 0x624]"), ("cmp", "dword ptr [ebp - 0x10], 7"),
+                          ("jl", "0x607983"), ("cmp", "dword ptr [edx + 0x45b4], 0x27"), ("jne", "0x607983"),
+                          ("cmp", "dword ptr [eax + 0x7440], 2"), ("jl", "0x607af0"),
+                          ("mov", "edx, dword ptr [0x7c71a0]")])
+
+    def test_jam_score_patterns_and_their_shared_starting_frame(self):
+        # A piano in the group opens three more patterns. Skip a repeat and start the second score sooner.
+        self.assertEqual(self.at(0x605850, 0x607de4, 0x607df4, 0x608041, 0x608044, 0x608054, 0x60806f, 0x608080,
+                                 0x6080a6, 0x6080b0, 0x6080b6, 0x6080b8, 0x6080ba, 0x6080ca, 0x6080da, 0x6080e0),
+                         [("mov", "dword ptr [edx + 0x54f8], 0xffffffff"), ("cmp", "eax, 0x25"),
+                          ("mov", "byte ptr [ebp - 0x14], 1"), ("and", "eax, 3"), ("add", "eax, 2"),
+                          ("idiv", "dword ptr [ebp - 0x34]"), ("cmp", "eax, dword ptr [ebp - 0x30]"),
+                          ("add", "edx, 1"), ("mov", "dword ptr [eax + 0x54f8], 1"),
+                          ("cmp", "dword ptr [ebp - 0x30], -1"), ("push", "0x50"), ("push", "0x1e"),
+                          ("call", "0x4f9165"), ("mov", "dword ptr [ebp - 0x16c], 2"),
+                          ("mov", "edx, dword ptr [ecx + 0x67c]"), ("add", "edx, dword ptr [ebp - 0x16c]")])
+        self.assertEqual(struct.unpack("<5I", self.read(0x608bbb, 20)),
+                         (0x608115, 0x608115, 0x60834e, 0x60834e, 0x608672))
+        # Patterns 0 and 1 alternate turns. Pattern 1 with the hand alone gives each hit 25 frames.
+        self.assertEqual(self.at(0x608115, 0x608117, 0x608133, 0x608135, 0x608169, 0x60816b, 0x60817d, 0x60817f,
+                                 0x6081b4, 0x60829e, 0x6082d6),
+                         [("push", "0xc"), ("push", "0xa"), ("push", "4"), ("push", "1"),
+                          ("push", "0x10"), ("push", "5"), ("push", "0x32"), ("push", "0xc"),
+                          ("mov", "dword ptr [ebp - 0x48], 0x19"),
+                          ("mov", "dword ptr [ecx + eax*4 + 0x54fc], edx"), ("call", "0x4f9033")])
+        # Patterns 2 and 3 use separate turn lengths for percussion and keys. The first note of
+        # pattern 2 gets two range assignments. The second test also covers the third note.
+        self.assertEqual(self.at(0x60834e, 0x608355, 0x608357, 0x608364, 0x608366, 0x608382, 0x608389, 0x60838b,
+                                 0x608559, 0x60856a, 0x6085cd, 0x6085d4, 0x6085e6, 0x6085ff, 0x60860e, 0x608621),
+                         [("mov", "dword ptr [ebp - 0x60], 0xa"), ("push", "3"), ("push", "1"),
+                          ("push", "3"), ("push", "2"), ("mov", "dword ptr [ebp - 0x58], 3"),
+                          ("push", "0x10"), ("push", "5"), ("and", "edx, 0x80000001"), ("push", "0x50"),
+                          ("mov", "dword ptr [edx + eax*4 + 0x649c], ecx"), ("cmp", "dword ptr [ebp - 0x38], 1"),
+                          ("mov", "dword ptr [edx + ecx*4 + 0x649c], 1"), ("and", "eax, 2"),
+                          ("mov", "dword ptr [ecx + edx*4 + 0x649c], eax"), ("call", "0x4f9033")])
+        # Pattern 4 runs the piano up and down, with percussion at every second to fourth beat.
+        self.assertEqual(self.at(0x608672, 0x608674, 0x608681, 0x608683, 0x608690, 0x608692, 0x6087d6, 0x608842,
+                                 0x608870, 0x60889f, 0x6088c5, 0x6088f7),
+                         [("push", "0xa"), ("push", "8"), ("push", "4"), ("push", "2"), ("push", "0x64"),
+                          ("push", "0x19"), ("idiv", "dword ptr [ebp - 0x74]"), ("and", "edx, 0x80000003"),
+                          ("mov", "dword ptr [edx + ecx*4 + 0x649c], 0"),
+                          ("mov", "dword ptr [edx + ecx*4 + 0x649c], 1"),
+                          ("mov", "dword ptr [edx + ecx*4 + 0x649c], 2"), ("add", "eax, dword ptr [ebp - 0x7c]")])
+
+    def test_jam_deadlines_select_strikes_rests_and_the_end_of_a_phrase(self):
+        self.assertEqual(self.at(0x608c33, 0x608c55, 0x608c5b, 0x608c62, 0x608c68, 0x608c6a, 0x608c74, 0x608c82,
+                                 0x608cae, 0x608ce3, 0x608cff, 0x608d08, 0x608d1b),
+                         [("cmp", "dword ptr [eax + edx*4 + 0x54fc], -1"), ("mov", "eax, dword ptr [eax + 0x67c]"),
+                          ("cmp", "eax, dword ptr [ecx + edx*4 + 0x54fc]"), ("jne", "0x608eac"),
+                          ("push", "5"), ("push", "2"), ("call", "dword ptr [edx + 0x98]"),
+                          ("call", "dword ptr [edx + 0xd4]"), ("cmp", "edx, dword ptr [0x7c71a0]"), ("push", "0x32"),
+                          ("cmp", "dword ptr [eax + 0x743c], 5"), ("push", "0x223"), ("push", "0x222")])
+        self.assertEqual(self.at(0x608dcf, 0x608dd4, 0x608dfc, 0x608e21, 0x608e46, 0x608e55, 0x608ec9, 0x608ee2,
+                                 0x608ee5),
+                         [("push", "0x212"), ("push", "0x210"), ("mov", "dword ptr [eax + 0x5420], 0x1f8"),
+                          ("mov", "dword ptr [ecx + 0x5420], 0x206"), ("mov", "dword ptr [edx + 0x5420], 0x1f9"),
+                          ("mov", "dword ptr [eax + 0x5420], 0x205"), ("mov", "dword ptr [eax + 0x5420], 0x20d"),
+                          ("and", "ecx, 0xd"), ("add", "ecx, 0x204")])
+        # Leaving state 39 ends the other babies' steps. At the end of a score the leader may stop.
+        self.assertEqual(self.at(0x6063d0, 0x6063d9, 0x6063ef, 0x606408, 0x606424, 0x606440, 0x60644f, 0x60647f),
+                         [("cmp", "dword ptr [eax + 0x45b4], 0x27"), ("push", "3"),
+                          ("call", "dword ptr [edx + 0x5c]"), ("call", "dword ptr [edx + 0x70c]"),
+                          ("cmp", "dword ptr [ecx + 0x54e8], 1"), ("cmp", "edx, 0x19"), ("push", "3"),
+                          ("call", "dword ptr [eax + 0x710]")])
 
     def test_the_drum_docks_and_attaches_at_universal_ball_24_and_beats_on_the_strike_frames(self):
         self.assertEqual(self.at(0x6067c0, 0x6067ea, 0x60680f, 0x606819, 0x60684e,
