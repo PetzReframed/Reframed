@@ -3367,6 +3367,46 @@ test("a microphone or Teach with toy starts a lesson only for a matching room to
   }
 });
 
+test("the first held action can ask for the player once and marks the last syllable", () => {
+  const dictionary = {concepts: [{concept: 31, entries: [{words: [], talk: [[0, [0, 1]]]}]}]};
+  const state = poopState(null, {development: "0,7,0,0"}, dictionary);
+  const baby = idleBaby({state, voice: true, words: Array(40).fill(0)});
+  baby.press();
+  assert.equal(state.voice.token, -1);
+  baby.update();
+  assert.equal(state.voice.token, 27);
+  assert.equal(state.voice.drama, 0);
+  baby.update();
+  assert.deepEqual(state.voice.dramaZero, []);
+  // The first sound's cue leaves no frames. The last syllable starts and marks
+  // the occurrence now (0x434283), one update before its own cue.
+  baby.update();
+  assert.deepEqual(baby.voices(), ["27a"]);
+  assert.equal(state.layer.name, "126");
+  assert.deepEqual(state.voice.dramaZero, [3]);
+  baby.updates(7);
+  assert.deepEqual(baby.voices(), ["126a"]);
+  assert.deepEqual(state.voice.dramaZero, [3]);
+  assert.deepEqual(state.voice.dramaOne, []);
+  assert.equal(state.ticks, 0);
+});
+
+test("a recent pickup can prevent another request until the held updates complete the period", () => {
+  for (const [elapsed, requested] of [[418, false], [419, true]]) {
+    const state = poopState(null);
+    // A draw of one allows no repeats for 420 updates. The last update is in the hand.
+    state.voice.dramaZero.push(0);
+    state.ticks = elapsed;
+    const baby = idleBaby({state, voice: true, words: Array(20).fill(0)});
+    baby.press();
+    baby.update();
+    assert.equal(state.voice.token, requested ? 25 : -1);
+    baby.updates(4);
+    assert.deepEqual(baby.voices(), requested ? ["25a"] : []);
+    assert.equal(state.ticks, elapsed);
+  }
+});
+
 test("after hearing no the baby can answer with its word for the player in tone 3", () => {
   const dictionary = {concepts: [{concept: 31, entries: [{words: [], talk: [[0, [0, 1]]]}]}]};
   const baby = idleBaby({voice: true, entry: "24,24", sit: 12, dictionary,
@@ -3543,9 +3583,10 @@ test("tears that the baby stops shedding play out where they fall", () => {
   baby.moveTo(600, 300);
   assert.deepEqual(next(100, 100), ["baby", "#tear-left-2 translate(414 166)"]);
   assert.deepEqual(next(100, 100), ["baby", "#tear-left-3 translate(414 166)"]);
-  // They go on beside a baby in the hand, whose updates draw nothing here.
+  // The first held action draws for the player request and its generic sound.
+  // The cry keeps it waiting while the tears go on beside the baby.
   baby.pointer("pointerdown", 600, 300);
-  assert.deepEqual(next(), ["baby", "#tear-left-4 translate(414 166)"]);
+  assert.deepEqual(next(0, 0, 0, 0), ["baby", "#tear-left-4 translate(414 166)"]);
   assert.deepEqual(next(), ["baby", "#tear-left-5 translate(414 166)"]);
   assert.deepEqual(next(), ["baby"]);
 });

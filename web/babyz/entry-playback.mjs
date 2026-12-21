@@ -16,8 +16,9 @@ export function rand2(low, high, rand15) {
 }
 
 // A drama variable (DramaVariableToken, babyz/autonomous-play.md#drama-variable-1) keeps the shell frames it occurred
-// at, newest first. Its period counts seconds of 14 frames. InitDramaManager gives variable 1 a period of 240 and an
-// urgency draw of rand2(5, 8) (VA 0x45388f, writes at 0x453954-0x453986).
+// at, newest first. Its period counts seconds of 14 frames. InitDramaManager sets the period and urgency draw
+// for the first held action at 0x45390f–0x45393b and for ordinary speech at 0x453954–0x453986.
+const DRAMA_ZERO = {period: 30, low: 1, high: 4};
 const DRAMA_ONE = {period: 240, low: 5, high: 8};
 // Drama variable 3, which the cry's plan marks, has a period of 30 and an urgency draw of rand2(1, 2) (InitDramaManager,
 // VA 0x45388f, writes at 0x4539ea-0x453a1c, babyz/autonomous-play.md#crying-on-the-pages).
@@ -2517,6 +2518,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const development = stored?.development?.split(",").map(Number) ?? [0, 0, 0, 0];
   const babble = doc.getElementById("baby-voice")?.dataset.babble;
   const voice = babble ? {babble: babble.split(",").map(Number), token: -1, drama: -1, wait: rand2(10, 30, random),
+                          dramaZero: [], carriedTicks: 0,
                           dramaOne: [], dramaTwo: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false,
                           cry: null, soothed: 0, soothedAt: -Infinity, disciplined: 0, wanted: -1,
                           tears: {aim: 0, level: 0, up: false, due: false, shown: false}, dramaThree: [],
@@ -2884,8 +2886,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const sprite = toySprite(toy);
       return sprite.noisy > 0 ? sprite : toy;
     },
-    askToken: (concept, tone) => wantedToken(voice?.words, concept, false, baby.development[1],
-                                             voice?.babble, voice?.tones, tiredLevel(), random, tone),
+    askToken,
     lookAside(left) {
       look("forward");
       look("aim", {fudger: 3, target: left ? rand2(30, 40, random) : rand2(-40, -30, random)});
@@ -3173,6 +3174,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function carriedUpdate() {
     // An update of the baby in the hand, in its fall or in its landing. A baby let go asleep keeps its eyes closed, as
     // each update of state 7 asks (VA 0x53c8b9-0x53c8d6). A toy it threw flies on (fly).
+    // The held request counts these updates too. Only seatUpdate advances the planner's baby.ticks.
+    if (voice) voice.carriedTicks++;
     faceUpdate();
     attend();
     fallTears();
@@ -4039,6 +4042,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       pendingVoice.token = pendingVoice.remaining.shift();
       return;
     }
+    if (voice?.drama === 0) setJustOccurred(voice.dramaZero, baby.ticks + voice.carriedTicks, DRAMA_ZERO.period);
     if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
     pendingVoice.token = -1;
     pendingVoice.drama = -1;
@@ -4105,13 +4109,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const syllables = phrase.alternatives.find(word => word.id === phrase.id)?.phonemes;
     return {tone, syllables: syllables?.length > 1 && percentChance(30) ? syllables.slice(0, 1) : syllables};
   }
-  function reply(word, sound) {
+  function askToken(concept, tone) {
+    return wantedToken(voice?.words, concept, false, baby.development[1],
+                       voice?.babble, voice?.tones, tiredLevel(), random, tone);
+  }
+  function reply(word, sound, drama = 1) {
     if (!voice || voice.token !== -1) return;
     const [first, ...remaining] = talkToken(baby.development[1], word?.syllables, voice.babble, random, sound,
                                             voice.tones, word?.tone, tiredLevel()).actions;
-    requestSound(first);
+    voice.token = first;
+    voice.drama = drama;
     voice.remaining = remaining;
-    seat.refusalAt = baby.ticks;
+    if (seat) seat.refusalAt = baby.ticks;
   }
   function hearWord(concept, word, teach) {
     // ReactToVoiceInterpretation (0x599c76) for the concept of a heard word (voice.mjs), for a baby on the floor. A goal
@@ -9104,7 +9113,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         return moving;
       }
       // The groups still to play of the held action pushed last, behind its transition.
-      let heldNext = [];
+      let heldNext = [], firstAction = true;
       function heldLoop(moving) {
         // The held state's next action at a completed one (VA 0x53b840-0x53b951). Moving, it is 598 in state 6 while
         // the shake count runs, else for a baby held asleep 669 from state 6 and 640 from state 62, and 67 otherwise.
@@ -9173,6 +9182,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         goals.free.talk = !heldSleep || heldSleep.level <= 60;
         if (heldSleep) shake();
         if (!sequence) {
+          // BabyStateHeld only asks for the player on completing its first action (0x53b484–0x53b58b).
+          if (firstAction && voice) {
+            const {period, low, high} = DRAMA_ZERO;
+            const urgency = urgencyOfOccurring(voice.dramaZero, baby.ticks + voice.carriedTicks, period, low, high, random);
+            if (percentChance(urgency)) {
+              const token = askToken(31);
+              reply({syllables: token.syllables, tone: 0}, token.actions[0], 0);
+            }
+          }
+          firstAction = false;
           if (!heldNext.length) {
             heldNext = heldLoop(moving);
             if (heldSleep) heldCompleted(moving && heldNext.at(-1) !== "held-shaken-");

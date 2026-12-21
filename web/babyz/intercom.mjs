@@ -1889,7 +1889,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   function keyUnder(at) {
     const [left, top] = drawRect();
-    return 1 + PIANO_KEYS.findIndex(([from, to]) => within(at, [left + from, top, left + to, top + PIANO_KEY_HEIGHT]));
+    const index = PIANO_KEYS.findIndex(([from, to]) => within(at, [left + from, top, left + to, top + PIANO_KEY_HEIGHT]));
+    return keyFrames[index] ? index + 1 : 0;
   }
   function cutFilmstrip() {
     // Filmstrip::JumpCut drops the frames still to come (VA 0x4ab45a).
@@ -1916,11 +1917,24 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // toy's own sprite, including the Red Toy Car's moving target, when it handles the event.
   const handEvent = event => toy.ownerDocument.dispatchEvent?.(
     new CustomEvent("babyz-event-to-all", {detail: {event, toy, fromHand: true}}));
-  // The keys or beats the hand played, field 0x45a0 of the piano and 0x4538 of the drum, which their constructors
-  // clear. Each key or beat sends event 13 with the cursor as the second sprite, or event 17 once the count reaches 3,
-  // which starts it again (Floor Piano RVA 0x1869-0x189d, Drum RVA 0x1579-0x15c0).
-  let played = 0;
+  // RunUpdate lowers the count at 0x45a0 on every 14th shell update for the piano, at 0x4538 on every 28th for
+  // the drum (Floor Piano RVA 0x1464, Drum RVA 0x13b0). Count those boundaries at a hit or room change, without
+  // waking an idle instrument or counting periods in a room the player has left.
+  let played = 0, lastPeriod = null;
+  function decayPlayed() {
+    const period = Math.floor((clock.performance?.now() ?? 0) / (piano ? 1000 : 2000));
+    if (lastPeriod !== null) played = Math.max(0, played - (period - lastPeriod));
+    lastPeriod = scene.closest?.("[hidden]") ? null : period;
+  }
+  if (piano || drum) {
+    for (const type of ["babyz-room-enter", "babyz-house-visit"]) toy.ownerDocument.addEventListener(type, decayPlayed);
+    const keys = piano ? keyFrames.flatMap((frame, i) => frame ? [i + 1] : []) : beats.length ? [1] : [];
+    if (keys.length) toy.setAttribute("aria-keyshortcuts", keys.join(" "));
+  }
+  // Each hit sends event 13, or event 17 on reaching three, which starts the count again
+  // (Floor Piano RVA 0x1869-0x189d, Drum RVA 0x1579-0x15c0).
   function pushPlayed() {
+    decayPlayed();
     played = (played + 1) % 3;
     pushEvent(played ? 13 : 17);
   }
@@ -1935,11 +1949,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
     show(keyFrames[key - 1]);
   }
   // HitPiano resets the release countdown to four updates. A new hit replaces the old one.
-  if (piano) toy.addEventListener("babyz-piano-hit", event => {
-    if (pointer !== null || keysPointer !== null) return;
-    playKey(event.detail.key);
+  function hitKey(key) {
+    if (pointer !== null || keysPointer !== null || !keyFrames[key - 1]) return;
+    playKey(key);
     nextTick("filmstrip", stopKeys, 4 * 1000 / 14);
-  });
+  }
+  if (piano) toy.addEventListener("babyz-piano-hit", event => hitKey(event.detail.key));
   function stopKeys() {
     playedKey = 0;
     cutFilmstrip();
@@ -2757,7 +2772,21 @@ export function bindNurseryToy(toy, clock = globalThis) {
     });
   }
   toy.addEventListener("keydown", event => {
-    if (event.repeat || (event.key !== "Enter" && event.key !== " ")) return;
+    if (event.repeat) return;
+    // Port addition. Only the focused instrument takes bare number keys, with the same free hand as a press.
+    if ((piano || drum) && /^[1-7]$/.test(event.key)) {
+      const key = Number(event.key);
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+          toy.ownerDocument.activeElement !== toy || away || svg.getAttribute?.("display") === "none" ||
+          scene.closest?.("[hidden]") || pointer !== null || keysPointer !== null || babyHolds ||
+          scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||
+          (piano ? !keyFrames[key - 1] : key !== 1 || !beats.length)) return;
+      event.preventDefault();
+      if (piano) hitKey(key);
+      else beat();
+      return;
+    }
+    if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
     if (pointer === "keyboard") {
       if (toy.transform?.baseVal?.numberOfItems) {
@@ -3094,10 +3123,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   function used(room = false, speed = 0) {
     // Sprite_Brus::SetUsed only clears the brush's holder (SetGrabbing, slot +0x290, VA 0x6970cb), and
-    // Sprite_Block_X1::SetUsed moves a block only out of a structure or a bucket (VA 0x61952b). The Floor Piano's
-    // plays a key, which the pages leave out, and the Medicine Bottle's is not traced.
+    // Sprite_Block_X1::SetUsed moves a block only out of a structure or a bucket (VA 0x61952b).
+    // The Medicine Bottle's is not traced.
     if (block && room && toy.getAttribute("data-block-structure") !== null) stacker?.leave();
-    if (brush || block || piano || bottle) return;
+    if (brush || block || bottle) return;
+    // The piano plays 1 + rand() % 7 with the full draw, then keeps the key down for four updates (RVA 0x1230).
+    if (piano) return hitKey(1 + Math.floor((clock.Math ?? Math).random() * 32768) % 7);
     if (pillow) return pressPillow();
     // Sprite_Bowl::SetUsed pushes no group of the bowl's filmstrip and plays foley type 1 at any speed, in a room too
     // (VA 0x6965cf-0x6966b2).

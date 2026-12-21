@@ -304,6 +304,34 @@ class InstalledGoalManagerTests(unittest.TestCase):
                          [("push", "0xa"), ("je", "0x55ad3a"), ("push", "1"), ("push", "0x74"), ("push", "0x58"),
                           ("call", "0x4f9165"), ("call", "dword ptr [edx + 0x614]"), ("push", "4")])
 
+    def test_the_first_held_action_asks_for_the_player_with_drama_variable_zero(self):
+        # BabyStateHeld clears the byte on entry. The first completed action tests the
+        # urgency of variable 0 before the byte is set, even when the chance fails.
+        self.assertEqual(self.at(0x539ed7, 0x53b474, 0x53b484, 0x53b48c, 0x53b492, 0x53b49d, 0x53b4bb, 0x53b4cb,
+                                 0x53b58b),
+                         [("mov", "byte ptr [eax + 0x7568], 0"), ("and", "ecx, 1"),
+                          ("mov", "al, byte ptr [edx + 0x7568]"), ("jne", "0x53b588"), ("push", "0"),
+                          ("call", "0x453851"), ("cmp", "edx, dword ptr [ebp - 0x484]"), ("je", "0x53b588"),
+                          ("mov", "byte ptr [ecx + 0x7568], 1")])
+        # The player in the current tone. RequestBabyVocalization records variable
+        # zero on the copy and HandleVocalization marks it at the end of the word.
+        self.assertEqual(self.at(0x53b4e3, 0x53b4e5, 0x53b4e7, 0x53b4e9, 0x53b4fa, 0x53b500, 0x53b511, 0x435347,
+                                 0x43430c, 0x434328),
+                         [("push", "0"), ("push", "0"), ("push", "-1"), ("push", "0x1f"),
+                          ("call", "dword ptr [eax + 0x5a0]"), ("push", "0"), ("call", "dword ptr [eax + 0x5a8]"),
+                          ("mov", "dword ptr [ecx + 0x753c], edx"), ("cmp", "dword ptr [ecx + 0x753c], -1"),
+                          ("call", "0x453870")])
+        # A word pushes the next syllable, skipping the mark until the last one.
+        self.assertEqual(self.at(0x43422b, 0x43425b, 0x43425e, 0x434283),
+                         [("call", "dword ptr [edx + 0x8ec]"), ("cmp", "eax, dword ptr [ebp - 0x20]"),
+                          ("jl", "0x4342e8"), ("call", "0x453870")])
+        # Period, minimum and maximum for variable 0. The shell clock counts
+        # updates even in the hand and a frame exactly one period old falls out.
+        self.assertEqual(self.at(0x45390f, 0x453925, 0x45393b, 0x453752, 0x453761, 0x453766),
+                         [("mov", "dword ptr [edx + eax + 0x14], 0x1e"), ("mov", "dword ptr [edx + eax + 0x18], 1"),
+                          ("mov", "dword ptr [edx + eax + 0x1c], 4"), ("mov", "eax, dword ptr [eax + 0x67c]"),
+                          ("imul", "edx, edx, 0xe"), ("jge", "0x453771")])
+
     def test_a_wanted_word_uses_personal_memory_and_the_current_tone(self):
         self.assertEqual(self.slot(BABY_VTABLE, 0x5c4), 0x434a50)
         self.assertEqual(self.at(0x43486f, 0x43487d, 0x434a57, 0x434886, 0x43490c, 0x434925, 0x434927, 0x43492e,

@@ -333,10 +333,11 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
             instructions += " Move the rattle quickly while you carry it to shake it."
         if "Floor Piano" in dict(carried):
             instructions += (f" Press the keys of {CARRIED['Floor Piano']} to play them, and keep pressing while you "
-                             "slide along them to play one after another. Press its top edge and drag to carry it.")
+                             "slide along them to play one after another. Press its top edge and drag to carry it."
+                             " Tab to the piano and press 1 through 7 to play a note.")
         if "Drum" in dict(carried):
             instructions += (f" Press the top of {CARRIED['Drum']} to beat it. Press its lower part and drag to carry "
-                             "it.")
+                             "it. Tab to the drum and press 1 to beat it.")
     if record_layer:
         instructions += RECORD_INSTRUCTIONS
     if fire_layer:

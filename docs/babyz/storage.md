@@ -108,7 +108,7 @@ Keep the prepared page as well as the ZIP. **Back Up** includes these records wi
 
 ### Returning to a room
 
-The page draws the baby from the appearance it was prepared with: the kept save decides what is saved, and the browser does not draw a baby from a save.
+The stock house draws the selected baby's appearance and clothes. An [imported baby](#import-a-baby-into-the-house) can supply its own colors and sizes from the save. A page prepared for a single baby uses that baby's prepared appearance.
 
 On the [house page](travel.md#the-prepared-house-page), `babyz-room-enter` saves the room the baby enters. A baby in the [Nursery crib](sleep.md#the-crib-and-travel) stays there when you visit another room. If you return to the Nursery during play, the baby can still be sleeping.
 

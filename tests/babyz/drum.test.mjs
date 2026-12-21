@@ -87,6 +87,38 @@ test("a baby's beat uses the drum's frames and sounds and restarts an unfinished
   assert.deepEqual(events.map(([event]) => event), [13, 13, 17]);
 });
 
+test("1 beats the focused drum and its count loses one beat every 28 updates", () => {
+  const sounds = [], events = [], drum = drumToy(sounds, events);
+  const {clock, advance, pending} = clockWith(keptIn(new Map()));
+  let now = 0;
+  clock.performance = {now: () => now};
+  bindNurseryToy(drum, clock);
+  assert.equal(drum["aria-keyshortcuts"], "1");
+  const ignored = {key: "1", preventDefault() { assert.fail("unavailable shortcut"); }};
+  drum.keydown(ignored);
+  drum.ownerDocument.activeElement = drum;
+  drum.keydown({...ignored, key: "2"});
+  drum.keydown({...ignored, repeat: true});
+  drum.keydown({...ignored, altKey: true});
+  let prevented = 0;
+  const beat = () => drum.keydown({key: "1", preventDefault() { ++prevented; }});
+  beat();
+  now = 1999;
+  drum["babyz-drum-hit"]();
+  now = 2000;
+  beat();
+  beat();
+  assert.equal(prevented, 3);
+  assert.deepEqual(sounds, Array(4).fill("babyz-drum-beat"));
+  assert.deepEqual(events.map(([event]) => event), [13, 13, 13, 17]);
+  assert.equal(pending(), 1);
+  for (let frame = 0; frame < 4; ++frame) {
+    assert.deepEqual(shown(drum), ["Beats " + frame]);
+    advance();
+  }
+  assert.equal(pending(), 0);
+});
+
 test("a press on its top beats the drum: a beat's frames show once, one in each update, and the last stays", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pending} = clockWith(keptIn(records));
