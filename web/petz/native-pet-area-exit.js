@@ -20,11 +20,29 @@ import {createNativePetStateGaze} from './native-pet-state-gaze.js';
 import {createNativeFudgerControls} from './native-fudger-controls.js';
 import {createNativePetEmotions,NATIVE_EMOTION_MANAGER_VTABLE} from './native-pet-emotions.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
-import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {createNativeActorStorage} from './native-actor-storage.js';
+import {canBorrowNativeSnapshot,nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {createNativeActorStorage,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {NATIVE_PET_EVENT_TABLE,nativePetEventRow,createNativePetEventInsertion} from './native-pet-event-insertion.js';
+const areaTable=t=>t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||t===NATIVE_DOWNLOAD_AREA_TABLES.root||
+ isNativePlaypenAreaTable(t)||isNativeAdoptionAreaTable(t)||isNativeFamilyRoomAreaTable(t)||
+ isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t);
+// During forced goal removal the result of Pet +358 is discarded. For a pet
+// on the room floor this checks the cursor, takes a private snapshot of the
+// scene's pets and reads their held sprites. A non-Area host needs a live
+// cast. Custom allocators and virtuals can observe the walk even when forced.
+const attachment=['field3b64'];
+export function canOmitPetRestriction(world,actor){
+ if(!canBorrowNativeSnapshot(nativeRuntimeMemoryFor(actor),world)||
+    'invokeNativePetTargetRemovalVirtual' in world||'getNativeSpriteHolderQueryStackBytes' in world||
+    'invokeNativeGoalCandidateOwnerVirtual' in world||'invokeNativeSceneCandidateActorVirtual' in world||
+    'invokeNativePetAreaExitVirtual' in world||'invokeUnknownNativeSpriteHolderVirtual' in world)return false;
+ const s=actor.execution;
+ if(!nativeHeapRecordHasDirectFields(s,attachment))return false;
+ const host=s.field3b64;
+ return host!=null&&host===world.global66a820&&areaTable(host.field0);
+}
 // Pet/Cat/Dog/all32 +918=57e600..57e704. No EH handler: reached failures
 // retain every completed prefix. Managers and held-object release require their
 // real virtual bodies through invokeNativePetAreaExitVirtual(actor,receiver,
@@ -75,7 +93,7 @@ export function createNativePetAreaExit(world){
  function restricted(actor,target){
   if(nil(target))return 0;const carrying=holder(actor,target);if(!nil(carrying)&&(Number(invoke(carrying,carrying,carrying.execution.field0,0x10))&255))return 0;
   const state=target.execution;
-  function cast(host){if(nil(host))return null;const t=host.field0;if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(t)||isNativePlaypenAreaTable(t)||isNativeAdoptionAreaTable(t)||(isNativeFamilyRoomAreaTable(t)||(isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t))))return null;const h=nativeRuntimeMemoryFor(host),owner=(t===NATIVE_DOOR_TABLES.update||t===NATIVE_CASE_TABLES.host)&&h?createNativeActorStorage(h,h.owner(host)):actor;return world.castNativePetAreaExitHostAlpo===undefined?call('castNativeHost',owner,host,'AlpoSprite'):call('castNativePetAreaExitHostAlpo',host);}
+  function cast(host){if(nil(host))return null;const t=host.field0;if(areaTable(t))return null;const h=nativeRuntimeMemoryFor(host),owner=(t===NATIVE_DOOR_TABLES.update||t===NATIVE_CASE_TABLES.host)&&h?createNativeActorStorage(h,h.owner(host)):actor;return world.castNativePetAreaExitHostAlpo===undefined?call('castNativeHost',owner,host,'AlpoSprite'):call('castNativePetAreaExitHostAlpo',host);}
   if(!nil(state.field3b64)&&!nil(cast(state.field3b64))){const container=cast(state.field3b64);if(!(Number(invoke(container,container,container.execution.field0,0x10))&255))return 1;}
   return Number(Boolean(Number(invoke(target,target,state.field0,0x260))&255));
  }

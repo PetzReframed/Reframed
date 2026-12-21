@@ -15,6 +15,10 @@
     {
       "type": "fix",
       "message": "Changing weather or lighting in wide South Seas Island no longer causes a splash or water sound on dry sand."
+    },
+    {
+      "type": "fix",
+      "message": "Crowded rooms run more smoothly as paw prints fade."
     }
   ]
 }
