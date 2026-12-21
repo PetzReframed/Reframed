@@ -51,10 +51,14 @@ The constructor keeps each button's place and the name of the room it goes to (V
 `Area::RealExitArea` (VA `0x687e4a`):
 
 1. runs the room's `KillTempAlpo` (slot `+0x120`), which deletes the props that `InitTempAlpo` built on entry ([Props built on entry](rooms.md#props-built-on-entry)). A two-state prop whose saved-state byte `0x45a6` is set keeps its state as it is deleted, under `Area <room>'s Bi State Alpo <prop>'s State` (`Sprite_Bi_State_Alpo::~Sprite_Bi_State_Alpo`, VA `0x6589b0–0x658a17`). This is all that leaving a room saves.
-2. walks the room's sprites. A toy that steams (field `0x4518`) stops at once (`ToySprite::kill_steam_immediately`). Of the sprites of toy type 10, adjective 2, the fifth and every later one is deleted. A character that may not stay in the room is reset (slots `+0x18`, `+0x52c` and `+0x3c8`, VA `0x687fdf–0x688068`). A toy whose adjective 5 is 100 has its field `0x4564` cleared.
+2. walks the room's sprites. A toy that steams (field `0x4518`) stops at once (`ToySprite::kill_steam_immediately`). The fifth and later bubbles in the room list are marked for deletion. A character that may not stay in the room is reset (slots `+0x18`, `+0x52c` and `+0x3c8`, VA `0x687fdf–0x688068`). A toy whose adjective 5 is 100 has its field `0x4564` cleared.
 3. moves the `Sprite_Hart` sprite `g_Hart` to Limbo and collects the room's characters with `HideChrz` (slot `+0x114`, VA `0x68810c`).
 
 The toys lying in the room stay where they were left, in the room's host list. Nothing in the hand travels, because the bar and the house act only for a free hand.
+
+**Bubbles.** The room keeps at most four [bubbles](toys.md#the-bubble-machine). `RealExitArea` asks for the host list with flag 2 (`0x687eb3–0x687ed7`), counts sprites whose adjective 2 is 10 and sets `ShouldIBeDeleted` from the fifth onward (`0x687f73–0x687fb9`). `InitBubble` sets that type at `0x65a072–0x65a084`. The destructor decrements the count at `0x7c8780` (`0x659f12–0x659f1b`), which `AnyLeft` checks across all rooms.
+
+The [browser](../../web/babyz/bubbles.mjs) removes the excess silently on travel, even when the baby stays in its crib. Leaving 40 bubbles frees 36 places for the machine, bath or bubble suit in other rooms. The remaining bubbles stop moving until the player comes back. `Host::GetHostList` (`0x5e3a9f`) follows the order set by `FixZOrder` (`0x5e6015`). Bubbles share a depth offset of 20,000. The browser uses the bottoms of their drawing rectangles, smallest first. Overlapping sprites can keep an earlier order in the original, so the four that remain can differ.
 
 Leaving a room stops its recordings. `DownloadArea::RealExitArea` passes the room's sound player at +0x7c4 to the stop routine before handing off to `Area::RealExitArea` (VA 0x689bb1, 0x4f32d3, 0x687e4a). The house page tracks clips from the room's own sound banks until they end, pause or fail to play. Sounds from the bar, toys, music and the baby's voice have separate players. The [record player](songs.md) stops its song on room exit through its own sound hook.
 
@@ -153,7 +157,7 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 - The frame an arriving baby starts from. The page starts the way in from the entry action's last frame. What `SwitchToNewEnvironment` leaves the baby showing was not traced, and neither was the size of the location sprite that the baby goes to, which the page takes as the point itself.
 - Some context messages, including ones for fixed scenery, are still missing. A page prepared with `--voice` adds the microphone ([voice recognition](voice-recognition.md#in-the-browser)), and a page the game's server serves has the camera ([the camera](photos-and-baby-book.md#the-camera-on-the-house-page)).
 - [Play Together](storage.md#play-together) runs up to three babies together in all seven rooms. Each baby keeps its own live drawing, care and motion across rooms. They take separate seats on the couch and take turns on the slide, at the changing table and in the bath. Drop clothes on the baby you want to dress. A baby in a crib stays there until you return. Other babies can keep following you even when the selected baby stays behind. In the Kitchen, move the bottle or spoon to the mouth of the baby you want to feed. Babies can [greet each other](autonomous-play.md#greeting-a-playmate) on their first meeting and remember familiar playmates.
-- What `RealExitArea` does to steaming toys, to a fifth toy of type 10 and to field `0x4564`, the Nursery's cursor byte `0x4571` and the Kitchen's scroll offsets.
+- What `RealExitArea` does to steaming toys and to field `0x4564`, the Nursery's cursor byte `0x4571` and the Kitchen's scroll offsets.
 
 ## Checks
 
@@ -170,7 +174,7 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 
 ## Not established
 
-- Which toys are of toy type 10, what a toy's field `0x4564` holds, and what the cursor's byte `0x4571` is.
+- What a toy's field `0x4564` holds on departure and what the cursor's byte `0x4571` is.
 - How the plan chooses the height of a second or third baby.
 - Where the game's data file keeps `Oberon's Area` and `BBar_X1 Position`.
 
@@ -190,5 +194,6 @@ This is a display choice for the current visit. Movement, room boundaries and ca
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
 | [A baby carried away mid-landing stopped playing](bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md) | A baby let go and carried to another room before its landing ended drew no goal there until the player lifted it again. |
 | [Hidden rooms kept animating](bugs/port/hidden-rooms-kept-animating.md) | Toys moved, frames advanced and sound cues fired after the player left a room. |
+| [Bubbles left in another room stopped new bubbles](bugs/port/hidden-room-bubbles.md) | On departure the room keeps up to four bubbles, leaving space for new ones in the next room. |
 | [The baby kept a separate voice in each room](bugs/port/the-baby-kept-a-separate-voice-in-each-room.md) | Each room held its own copy of the baby's voice and update count, so a baby carried to another room lost its sound history there. |
 | [A press on a playmate reached the record behind it](bugs/port/playmate-press.md) | A room control could take a press before a guest drawn in front of it. |
