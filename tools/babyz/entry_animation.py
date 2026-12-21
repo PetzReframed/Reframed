@@ -1739,6 +1739,10 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                 scripts.update(music_scripts)
                                                 vocal.update(music_vocal)
                                                 variants.update(music_actions, **move_actions)
+                                                # A throw that hit another baby plays 679 (0x55f5c3). Its two
+                                                # scripts pair vocal metascript 676 with the dance's 43 or 60.
+                                                if "hold" in candidate["scripts"]:
+                                                    scripts.update(metascripts(sources, (676, 679)))
                                                 sitting.update({str(action): prefix
                                                                 for action, prefix in MUSIC_MOVES.items()})
                                                 piano, solo, keys, hits = piano_groups(sources, master)

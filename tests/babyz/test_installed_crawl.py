@@ -812,6 +812,12 @@ class RebuiltCrawlTests(CrawlInputs):
              ["playVocalAction2", 66, 1], ["playAction2", 2, 1], ["playAction2", 2, 1]]])
         self.assertEqual(throw["114"], [[["setFudgerTarget2", 16, 28], ["setFudgerTarget2", 15, 28],
                                          ["setFudgerTarget2", 18, 36], ["setFudgerTarget2", 17, 36]]])
+        # State 48 plays 679 when the toy hits another baby. Both scripts start with 676.
+        reaction = metascripts(sources, (676, 679))
+        self.assertEqual(reaction["679"], [[["playAction2", 676, 1], ["playAction2", move, 1]]
+                                           for move in (43, 60)])
+        self.assertEqual(reaction["676"], [[["playLayeredVocalAction3", action, 1, 0] for action in sounds]
+                                           for sounds in ((23,), (26,), (26, 26))])
 
     def test_every_block_row_changes_hands_on_its_original_cue(self):
         groups, actions, scripts = block_groups(*self.sources())

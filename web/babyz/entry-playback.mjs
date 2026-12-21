@@ -8156,6 +8156,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     }
     if (!done) return;
+    // At the end of the throw, state 48 may look at the player and ask for "accident".
+    // Both branches push 679 and pop it at once (0x55f4c5–0x55f658). The directed
+    // throw plan still needs the hit after this reaction.
+    if (baby.throwHit && !play.reacted && actions[679]) {
+      play.reacted = true;
+      if (percentChance(75)) {
+        look("user");
+        if (voice) {
+          const token = askToken(37);
+          reply({syllables: token.syllables, tone: 0}, token.actions[0]);
+        }
+      }
+      pushPlay(679);
+      popFloor();
+      return;
+    }
     seat.play = null;
     if (!carried) {
       if (play.tower) playBlocks(play.tower, 392);

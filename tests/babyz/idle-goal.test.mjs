@@ -487,6 +487,20 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
   }
+  if (hold && music) {
+    const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
+    scripts.actions[679] = [43, 60].map(move => [["playAction2", 676, 1], ["playAction2", move, 1]]);
+    scripts.actions[676] = [[["playLayeredVocalAction3", 23, 1, 0]]];
+    scripts.variants[43] = ["follow-43-0-"];
+    scripts.variants[60] = ["music-60-"];
+    nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
+    for (const [prefix, states] of [["follow-2-10-", "2,10"], ["follow-10-2-", "10,2"],
+                                    ["follow-43-0-", "10,10"], ["music-60-", "10,10"]]) {
+      nodes[prefix + "0"] = frame({states, liveFrame: "510"});
+    }
+    nodes["layered-23"] = {dataset: {frames: "1", voice: ""}, children: [
+      {dataset: {layerFrame: "0", sound: "23", script: "0"}}]};
+  }
   if (greetings) {
     // One branch of each greeting with its look and transitions. The chest lies above the draw point.
     const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
@@ -2065,6 +2079,7 @@ test("food thrown toward a playmate gets its velocity once, at the end of the fl
   assert.equal(drops.length, 1);
   assert.equal(drops[0].toy, portion.id);
   assert.equal(drops[0].aimed, true);
+  assert.equal(drops[0].thrower, baby.room.ownerSVGElement);
   assert.ok(drops[0].dy < 0 && drops[0].dx < 0);
   assert.equal(portion.getAttribute("transform"), "translate(350 650)");
   assert.deepEqual(baby.sent("toy-swat"), []);
@@ -2316,9 +2331,9 @@ test("the baby carries a Kitchen Magnet by the same filmstrip point as the hand"
 
 // The baby beside its toy, up to the last frame of the pick-up with the toy in its hands (the pick-up above). Every
 // later draw is word 200, a 50: the goal draws phase 2 for the held toy, and plan 27 draws no point to go to.
-function holdingBaby(toy, stored = null, carry = false, state) {
+function holdingBaby(toy, stored = null, carry = false, state, music = false) {
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, hold: true, carry, entry: "24,24",
-                         stored, state, toys: [toy], words: [...PLAY_WORDS, ...Array(200).fill(0)]});
+                         stored, state, music, toys: [toy], words: [...PLAY_WORDS, ...Array(200).fill(0)]});
   baby.moveTo(500, 650);
   baby.entered();
   assert.deepEqual(baby.updates(6).at(-1), ["pick-247-5"]);
@@ -2919,11 +2934,18 @@ function throwPartner(baby, x, head, belly, depth) {
   return other;
 }
 
-function throwAtPlaymate() {
+function throwAtPlaymate(reaction = false) {
   const toy = movableToy(500, 690);
-  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  const state = reaction ? poopState(null, {development: "1,7,0,0"}, {
+    concepts: [{concept: 37, entries: [{words: [], talk: [[0, [0, 1]]]}]}],
+  }) : createBabyState({getElementById: () => null}, () => 0, () => null);
   state.development[0] = 1;
-  const baby = holdingBaby(toy, null, false, state);
+  if (reaction) state.voice.wait = 1000;
+  const baby = holdingBaby(toy, null, false, state, reaction);
+  // The original action 392 has another thirteen frames after the release cue.
+  if (reaction) for (let i = 2; i <= 14; i++) {
+    baby.nodes["hold-392-" + i] = {dataset: {...baby.nodes["hold-392-1"].dataset, cueMask: "0"}};
+  }
   baby.updates(3);
   const [, x] = /^translate\((\S+)/.exec(baby.at()).map(Number);
   // The right baby's head qualifies. The left baby comes last and only its belly qualifies.
@@ -2964,6 +2986,34 @@ test("a thrown toy rebounds on a playmate at its landing point with one angle an
     assert.equal(baby.state.throwHit, true);
     assert.deepEqual(baby.sent("toy-swat"), [{toy: "ball", dx, dy}]);
   }
+});
+
+test("a hit before the throw ends plays 679 once and at 75 percent asks for accident", () => {
+  for (const [word, pose] of [[296, "follow-43-0-0"], [300, "music-60-0"]]) {
+    const {baby, arrive} = throwAtPlaymate(true);
+    arrive();
+    assert.equal(baby.state.throwHit, true);
+    baby.words.fill(word);
+    baby.looks();
+    for (let i = 0; i < 20 && baby.href() !== "#follow-2-10-0"; i++) baby.update();
+    assert.equal(baby.href(), "#follow-2-10-0");
+    assert.equal(baby.looks().some(([kind]) => kind === "user"), word === 296);
+    assert.equal(baby.state.voice.token, word === 296 ? 27 : -1);
+    if (word === 296) assert.deepEqual(baby.state.voice.remaining, [126]);
+    assert.deepEqual(baby.update(), [pose]);
+    baby.updates(6);
+    assert.deepEqual(baby.voices().filter(sound => sound === "23"), ["23"]);
+    assert.equal(baby.state.throwHit, true);
+  }
+});
+
+test("a miss leaves the end of the throw without the reaction", () => {
+  const {baby, left, arrive} = throwAtPlaymate(true);
+  left.moveTo(310, 630);
+  arrive();
+  assert.equal(baby.state.throwHit, false);
+  assert.ok(!baby.updates(18).flat().includes("follow-2-10-0"));
+  assert.deepEqual(baby.voices(), []);
 });
 
 test("an aimed toy misses a playmate on the right edge and a hidden playmate centred on the hit", () => {
