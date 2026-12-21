@@ -232,7 +232,7 @@ function sameBaby(kept, own) {
 export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = () => null, loadShared,
   loadBackup = () => import("./backup.mjs"), reload = () => doc.location.reload(), download = file => downloadFile(doc, file),
   confirm = message => doc.defaultView.confirm(message), bindPlaymates = bindHousePlaymates, bindFiles = bindBabyzLocalFiles,
-  playmateId, houseFirst, trackWrite,
+  playmateId, houseFirst, trackWrite, liveVisits = new Map(),
   now = () => Math.floor(Date.now() / 1000), random = () => Math.floor(Math.random() * 32768)}) {
   const section = doc.getElementById("babyz-storage");
   const companion = playmateId !== undefined;
@@ -552,13 +552,20 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       Object.assign(section.dataset, {development: development.stages.join(","), minutesOut: String(development.minutes),
                                       daysOut: String(development.days)});
     }
+    const progressRecord = () => JSON.stringify(adoptionId ? {...development, day, age, visits,
+      diaperClock: diaperClock() ?? (validDiaperClock(savedClock) ? savedClock : undefined)} : {day});
+    // ZIP Restore stops pagehide saves. Let it read this visit at commit without changing the running baby.
+    liveVisits.set(recordKey, () => {
+      if (!kept || !previous.get(recordKey) || !sameProgress()) return;
+      if (adoptionId) return [key, progressRecord()];
+      const save = editCareFields(baby.save, {}, spotLists, transferFields());
+      return [recordKey, babyRecord({room, save})];
+    });
     keepProgress = () => {
       try {
         if (!adoptionId) saveNative({});
         if (kept && (adoptionId || previous.get(key) !== JSON.stringify({day}))) {
-          const data = adoptionId ? {...development, day, age, visits,
-            diaperClock: diaperClock() ?? (validDiaperClock(savedClock) ? savedClock : undefined)} : {day};
-          write(key, JSON.stringify(data));
+          write(key, progressRecord());
         }
       } catch {
         // A refused write leaves the progress with the baby for this visit.
@@ -1238,7 +1245,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const panel = actor.getElementById("babyz-storage");
         if (!panel) return null;
         panel.dataset.initialFatness = String(defaultFatness);
-        return bindBabyzStorage(actor, {getStorage, getSession, now, random, playmateId: id, houseFirst: first,
+        return bindBabyzStorage(actor, {getStorage, getSession, now, random, playmateId: id, houseFirst: first, liveVisits,
           trackWrite: (key, value) => savesDuringRestore?.set(key, value)});
       },
     });
@@ -1441,7 +1448,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         savesDuringRestore = new Map();
         const {restoreBabyzBackup} = await loadBackup();
         const counts = await restoreBabyzBackup({file, storage, photos, atStart, confirm, savedHere: savesDuringRestore,
-          houseFirst: chooser.dataset?.houseFirst});
+          houseFirst: chooser.dataset?.houseFirst, liveVisits});
         // Pending toy motion belongs to the outgoing house, including the final steps on pagehide.
         if (counts.settings) section.dataset.roomsRestored = "true";
         const visiting = new Map();

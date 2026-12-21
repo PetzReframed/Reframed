@@ -1158,6 +1158,57 @@ test("a rooms-only restore keeps the active adoption or import and a stock backu
   }
 });
 
+for (const imported of [false, true]) {
+  test("a rooms-only ZIP keeps the running visit of a " + (imported ? "native import" : "stock adoption") +
+    " and a playmate", async () => {
+    const {exportBabyzBackup} = await import("../../web/babyz/backup.mjs");
+    const {file} = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Kitchen"]])});
+    const first = await sha256(authoredBaby()), storage = memoryStorage();
+    let reloads = 0;
+    const open = options => bound(withDiaperClock(stockHouse(first)), storage, {
+      confirm: () => true, reload() { reloads++; }, ...options,
+    });
+    const home = open();
+    if (imported) {
+      const save = fullBaby({role: "source"});
+      await home.importBaby(new File([save], readBabySave(save) + ".baby"));
+    } else home.add(BABY_NAMES.source);
+    const id = open().list.value;
+    const guest = withDiaperClock(roomPage("Playroom"));
+    const page = open({bindPlaymates(doc, {bind}) {
+      const actor = bind(guest.doc, first);
+      return {flushProgress: actor.flushProgress, stop: actor.stop};
+    }});
+    const activeVisit = Number(page.nodes["babyz-storage"].dataset.visits);
+    const guestVisit = Number(guest.nodes["babyz-storage"].dataset.visits);
+    page.clock = {countdown: 321, time: 999_999_990};
+    guest.clock = {countdown: 0, time: 999_999_999};
+    // No minute has elapsed since these same-day visits started. Only the live actors know the clocks.
+    const chooser = page.nodes["babyz-restore-file"];
+    chooser.files = [file];
+    const before = reloads, original = new Map(storage.values), write = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (key === babyzDevelopmentKey(first)) throw new Error("Storage full");
+      write(key, value);
+    };
+    await chooser.change();
+    assert.match(page.status(), /Storage full/);
+    assert.equal(reloads, before);
+    assert.deepEqual(storage.values, original, "a refused playmate write leaves both babies and the rooms intact");
+    storage.setItem = write;
+    chooser.files = [file];
+    await chooser.change();
+    assert.equal(reloads, before + 1, page.status());
+    assert.equal(storage.getItem("babyz:area"), "Kitchen");
+    const progress = key => JSON.parse(storage.getItem(babyzDevelopmentKey(key)));
+    const bytes = imported && readKeptBaby(storage, id).save;
+    const kept = imported ? readSavedCare(bytes, savedBabyLayout(bytes).spotLists) : progress(id);
+    assert.deepEqual([kept.visits, kept.diaperClock], [activeVisit, page.clock]);
+    assert.deepEqual([progress(first).visits, progress(first).diaperClock], [guestVisit, guest.clock]);
+    assert.equal(Number(open().nodes["babyz-storage"].dataset.visits), activeVisit + 1);
+  });
+}
+
 test("a ZIP refuses a namesake before either Baby Book exists and keeps both books after a rename", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), source = memoryStorage(), storage = memoryStorage();
