@@ -1770,6 +1770,93 @@ test("the goal that plays with a toy joins the draw with the toy its filter find
   assert.equal(searchGoals([200, 200, 300, 300], shell, false, false, null, () => null).length, 3);
 });
 
+function discoveryToy(id, toyKind = "star-ball", toyClass = 10003) {
+  const toy = movableToy(500, 690);
+  toy.id = id;
+  Object.assign(toy.dataset, {toyKind, toyClass: String(toyClass)});
+  return toy;
+}
+
+test("ordinary idle play draws among copies of familiar classes, even at zero or negative strength", () => {
+  function pick(strength, index, favorite = false, investigate = true) {
+    const toys = [discoveryToy("rattle", "rattle", 10061), discoveryToy("first"), discoveryToy("second")];
+    const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+    state.spriteAssociations.set(10003, strength);
+    // A single favorite draws only the 25 percent test. At 24 the shelf and ordinary toy draws still follow.
+    const draws = favorite ? [index * 4, 0, 0] : [0, index * 4];
+    const baby = idleBaby({state, toys, investigate, crawl: true, live: true, spins: true, walk: true, play: true,
+                           entry: "24,24", stored: favorite ? {favoriteToys: "90"} : null,
+                           words: [0, ...draws, ...PLAY_WORDS.slice(3), ...Array(20).fill(0)]});
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.updates(5);
+    return baby.sent("toy-baby-hold");
+  }
+  assert.deepEqual(pick(0, 0), [{toy: "first"}]);
+  assert.deepEqual(pick(-10, 1), [{toy: "second"}]);
+  assert.deepEqual(pick(0, 24, true), [{toy: "first"}]);
+  // A preview without the investigation actions keeps ordinary play available.
+  assert.deepEqual(pick(0, 0, false, false), [{toy: "rattle"}]);
+});
+
+test("idle play can still pick an unfamiliar favorite before checking classes", () => {
+  const toy = discoveryToy("rattle", "rattle", 10061);
+  const baby = idleBaby({toys: [toy], investigate: true, crawl: true, live: true, spins: true, walk: true, play: true,
+                         entry: "24,24", stored: {favoriteToys: "90"},
+                         words: [0, 100, ...PLAY_WORDS.slice(3), ...Array(20).fill(0)]});
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.updates(5);
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: toy.id}]);
+});
+
+test("a newborn with no familiar classes can look around and learn without an ordinary toy draw", () => {
+  const toy = discoveryToy("first"), state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  // Match, shelf, then 251 chooses LookAroundAtToys. The first zero ends the look and the next selects the toy.
+  const baby = idleBaby({state, toys: [toy], investigate: true, entry: "24,24", crawl: true, live: true, spins: true,
+                         walk: true, play: true, words: [0, 0, 1004, ...Array(60).fill(0)]});
+  baby.moveTo(500, 650);
+  baby.entered();
+  assert.deepEqual(baby.resumes(), ["lookAroundAtToys"]);
+  assert.equal(baby.words.length, 60);
+  baby.updates(4);
+  assert.ok(baby.resumes().includes("investigateSprite"));
+  assert.equal(state.spriteAssociations.get(Number(toy.dataset.toyClass)), 0);
+});
+
+for (const placed of [false, true]) {
+  test("a newborn notices an unnamed floor toy " + (placed ? "when put down" : "on the 42nd update"), () => {
+    const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+    const toy = discoveryToy("first");
+    const baby = idleBaby({state, toys: [toy], investigate: true, glance: true, entry: "24,24", sit: 3, crawl: true,
+                           live: true, spins: true, walk: true, play: true, hold: true, words: Array(100).fill(80)});
+    baby.moveTo(500, 650);
+    baby.nodes[toy.id] = toy;
+    baby.entered();
+    assert.deepEqual(baby.resumes(), ["babble"]);
+    state.ticks = 40;
+    state.attention.dropped = placed;
+    baby.update();
+    if (placed) {
+      // Event 21 with the cursor puts play at priority 98 ahead of investigation at 75.
+      assert.deepEqual(baby.resumes(), ["babble", "playWithSprite"]);
+    } else {
+      // Event 19 leaves investigation waiting for the end of the current babble, ahead of priority-25 play.
+      assert.equal(state.spriteAssociations.size, 0);
+      baby.update();
+      assert.ok(state.attention.noticed.has(toy));
+      // Babble runs for at least five seconds. Draw 90 to finish it on the next completed action.
+      state.ticks = 70;
+      baby.words.fill(360);
+      for (let i = 0; i < 6 && baby.resumes().length === 1; i++) baby.update();
+      assert.equal(baby.resumes()[1], "investigateSprite", baby.resumes().join(", "));
+      baby.words.fill(0);
+      for (let i = 0; i < 20 && !state.spriteAssociations.size; i++) baby.update();
+      assert.equal(state.spriteAssociations.get(Number(toy.dataset.toyClass)), 0);
+    }
+  });
+}
+
 test("the baby picks up its favorite toy unless the ordinary search wins", () => {
   function pick(favoriteToys, draws, kinds = ["rattle", "duo-ball", "star-ball"]) {
     const toys = kinds.map(kind => {

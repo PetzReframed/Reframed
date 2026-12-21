@@ -535,6 +535,11 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x57fdd4, "jne", "0x57fe96"), (0x57fdde, "je", "0x57fe86"),
                    (0x57fe26, "call", "dword ptr [edx + 0x5e8]"), (0x57fe33, "jne", "0x57fe86"),
                    (0x57fe77, "call", "dword ptr [edx + 0x60c]"), (0x57fe84, "je", "0x57fe96")])
+        # A loose toy goes straight to PushEvent. No spoken word is required.
+        self.same([(0x57fe93, "mov", "dword ptr [ebp - 0x6c], edx"), (0x57fe9f, "je", "0x580025"),
+                   (0x57febf, "jne", "0x57fef9"), (0x57fef9, "mov", "eax, dword ptr [0x7c71a0]"),
+                   (0x57feff, "mov", "ecx, dword ptr [ebp - 0x6c]"), (0x57ff03, "mov", "edx, dword ptr [ebp - 0x68]"),
+                   (0x57ff15, "call", "dword ptr [edx + 0x410]")])
 
     def test_a_glance_can_name_a_known_sprite_before_drawing_the_next_wait(self):
         # HandleSocialAwareness runs after HandleVocalization. A cocked-ear look at the player jumps
@@ -1090,6 +1095,26 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x590185, "call", "0x4f9165"), (0x59049b, "call", "dword ptr [edx + 0x488]"),
                    (0x590566, "call", "dword ptr [edx + 0x240]"), (0x590578, "cmp", "eax, dword ptr [ebp - 0x24]"),
                    (0x590647, "call", "0x4f9165")])
+
+    def test_ordinary_idle_play_keeps_only_the_toy_classes_this_baby_knows(self):
+        # After the favorite and shelf chances, GenericFindToyMatch removes unknown then rooted sprites.
+        # An empty list returns before the adjective match and the random index.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x974, 0x978)], [0x59396a, 0x593be3])
+        self.same([(0x59461b, "call", "dword ptr [edx + 0x488]"), (0x594634, "call", "dword ptr [edx + 0x394]"),
+                   (0x59468f, "call", "dword ptr [edx + 0x488]"), (0x5946a4, "call", "dword ptr [edx + 0x974]"),
+                   (0x5946b9, "call", "dword ptr [edx + 0x978]"), (0x5946c2, "cmp", "dword ptr [ebp - 0x20], 0"),
+                   (0x5946c6, "jne", "0x594739"), (0x594734, "jmp", "0x59484d"), (0x594742, "call", "0x5ec20e"),
+                   (0x59474e, "jne", "0x5947c1"), (0x5947c1, "call", "dword ptr [0x6c842c]"),
+                   (0x5947c7, "sar", "eax, 2"), (0x5947cb, "idiv", "dword ptr [ebp - 0x20]")])
+        # The same DoIKnowOfSprite as for an investigation. Each hit appends a copy in list order.
+        # Any miss resizes the source list to the hit count, even zero.
+        self.same([(0x59398f, "mov", "dword ptr [ebp - 0x18], 0"), (0x5939cf, "mov", "eax, dword ptr [ebp - 0x10]"),
+                   (0x5939d2, "add", "eax, 1"), (0x5939fe, "mov", "ecx, dword ptr [ecx + 0x767c]"),
+                   (0x593a04, "call", "0x5b547e"), (0x593a10, "je", "0x593a87"),
+                   (0x593a4b, "add", "edx, 1"), (0x593a4e, "mov", "dword ptr [ebp - 0x18], edx"),
+                   (0x593a80, "call", "0x611ef0"), (0x593a87, "mov", "byte ptr [ebp - 0x20], 1"),
+                   (0x593a9a, "je", "0x593b65"), (0x593aa0, "mov", "ecx, dword ptr [ebp - 0x18]"),
+                   (0x593aa7, "call", "0x430b90")])
 
     def test_favorite_toys_use_the_word_concept_in_each_module(self):
         # Sprite_Ball and Sprite_Picture_Book_Base in the executable supply their shared concepts.

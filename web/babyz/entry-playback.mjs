@@ -3925,9 +3925,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           break;
         }
       }
-      // A remembered toy can also start the talk goal on these two glances.
+      // A loose toy sends event 19 or 21 even before the baby can name it (0x57febf–0x57ff15).
       const named = found && !dropped && baby.development[1] >= 1 && hasTopic(toyConcept(found));
       if (all && found && ((eatsLoose && Number(found.dataset.edible) === 100) || (named && found !== carried) ||
+          (unfamiliarClass(found) && canInvestigate(found)) ||
           (blocksLive && found !== carried && found.dataset.toyKind === "block" && !found.dataset.blockStructure))) {
         glance = {event: dropped ? 21 : 19, toy: found};
       }
@@ -7778,8 +7779,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // +0x334) answers true: of the toys only a live plant, a seed between SetLive and SetDead (Sprite_Seed::GetRooted,
     // 0x6a94e7), which on the page shows a frame of its Used or Bloom groups (web/babyz/intercom.mjs bloomGroup). The
     // list holds a toy wherever it lies in the room, on furniture above the horizon as well: state 33 then goes to the
-    // point below it (walkTarget). The page leaves out the test of the sprites the baby knows
-    // (RemoveSpritesWeDontKnowAbout, slot +0x974) and the association a personality can add to the favorites
+    // point below it (walkTarget). The page leaves out the association a personality can add to the favorites
     // (GetFavoriteAssociation, slot +0x774).
     if (!walksLive || seat?.state !== "floor" || voice?.cry || !okToDoStuff()) return null;
     percentChance(50);
@@ -7801,7 +7801,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     }
     percentChance(50);
-    return toys[(random() >> 2) % toys.length];
+    // RemoveSpritesWeDontKnowAbout follows the shelf chance. No index draw if the list is empty (0x5946a4–0x5947cb).
+    const familiar = toys.filter(toy => !unfamiliarClass(toy));
+    return familiar.length ? familiar[(random() >> 2) % familiar.length] : null;
   }
   function screenArea([x, y]) {
     // GetSpriteScreenArea (slot +0x6b0, 0x564391) for the baby: 1 for a location inside the shell rectangle less half
@@ -9862,14 +9864,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [x, y] = drawPoint(heldRect(toy)), [left, top, right, bottom] = shellRect();
     return x >= left && x <= right && y >= top && y <= bottom && y >= floorAt(x);
   }
+  function unfamiliarClass(toy) {
+    // Limited previews without the investigation scripts or class numbers keep ordinary play available.
+    // DoIKnowOfSprite compares signed class IDs, including associations with a score of zero (0x5b556c–0x5b55b2).
+    if (!walksLive || !actions[49] || !actions[51]) return false;
+    const id = Number(toy.dataset?.toyClass);
+    return Number.isInteger(id) && id !== 0 && id >= -32768 && id <= 32767 && !baby.spriteAssociations.has(id);
+  }
   function unfamiliarToy(event, sprite) {
     // HandleEvents checks a toy's class before the context 0 search (0x530dc9–0x530ecf).
-    // DoIKnowOfSprite compares IDs, including classes whose association averages to zero.
     const toy = sprite.toy ?? sprite;
+    if (!unfamiliarClass(toy) || voice?.cry || areWeAsleep()) return;
     const data = toy.dataset;
-    if (!walksLive || !actions[49] || !actions[51] || !data?.toyClass || voice?.cry || areWeAsleep()) return;
-    const id = Number(data.toyClass);
-    if (!Number.isInteger(id) || !id || id < -32768 || id > 32767 || baby.spriteAssociations.has(id)) return;
     const values = data.toyAdjectives?.split(",");
     const type = sprite.type ?? Number(values?.[2]);
     if (Number(sprite.kind ?? values?.[0] ?? 6) !== 6 || type === 30 || type === 35 || type === 50 ||

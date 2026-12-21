@@ -315,6 +315,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The stock baby missed landings at a book or instrument](bugs/port/hidden-landing-point.md) | The stock form now keeps the invisible point used to line up with the toy. |
 | [Flowers could not travel in the Toy Chest](bugs/port/flowers-could-not-travel.md) | Carry the bowl from the Attic to the Back Yard to attract butterflies. |
 | [The Medicine Bottle could not travel](bugs/port/medicine-bottle-travel.md) | Use the Toy Chest to take medicine to another room and fill the dropper there. |
+| [Newborns picked unfamiliar toys without investigating them](bugs/port/idle-play-and-toy-familiarity.md) | Babies notice new toys on the floor before choosing them in ordinary idle play. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
