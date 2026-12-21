@@ -1,4 +1,4 @@
-"""Exercise the Playroom's three independent babies through the hosted house controls."""
+"""Exercise three independent babies through the hosted house controls."""
 from datetime import datetime, timedelta, timezone
 
 from tests.babyz.baby_fixture import TWIN_CODE, baby_name
@@ -20,16 +20,16 @@ def apply_guests(page, names, playing):
     expect(page.locator("#house-room")).to_have_text("Playroom")
 
 
-def see_group(page, names):
-    scene = page.locator('.scene[data-room="Playroom"]')
+def see_group(page, names, room="Playroom"):
+    scene = page.locator(f'.scene[data-room="{room}"]')
     scene.evaluate('room => room.scrollIntoView({block: "center"})')
     expect(scene.locator("use[data-house-baby]")).to_have_count(3)
     labels = scene.locator("svg[data-playmate]").evaluate_all('views => views.map(v => v.getAttribute("aria-label"))')
     assert sorted(labels) == sorted(names), labels
     # Wait for the returning baby to enter the room. A hidden definition can still have a
     # valid href, so require painted paths and the physical centres of the three uses.
-    page.wait_for_function("""() => {
-      const scene = document.querySelector('.scene[data-room="Playroom"]');
+    page.wait_for_function("""room => {
+      const scene = document.querySelector('.scene[data-room="' + room + '"]');
       const box = scene.getBoundingClientRect(), centres = [];
       for (const prefix of ["", "playmate1-", "playmate2-"]) {
         const pose = scene.querySelector('use[data-house-baby="' + prefix + '"]');
@@ -43,7 +43,7 @@ def see_group(page, names):
         centres.push([x, y]);
       }
       return true;
-    }""", timeout=15000)
+    }""", arg=room, timeout=15000)
     return scene
 
 
@@ -124,8 +124,9 @@ def check_playmates(browser, house, *, visit, name_baby):
         visit(page, "Nursery")
         expect(page.locator('.scene[data-room="Nursery"] use[data-house-baby]')).to_have_count(1)
         expect(scene.locator('use[data-playmate][display="none"]')).to_have_count(2)
-        visit(page, "Playroom")
-        see_group(page, guests)
+        for room in ("Attic", "Back Yard", "Family Room", "Playroom"):
+            visit(page, room)
+            see_group(page, guests, room)
         apply_guests(page, guests, False)
         expect(scene.locator("use[data-house-baby]")).to_have_count(1)
         expect(page.locator("#room-entry-pose")).to_be_visible()

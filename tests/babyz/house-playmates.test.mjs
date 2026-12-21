@@ -51,15 +51,15 @@ async function adoption(role, storage, version = 0) {
   return {id, name};
 }
 
-function panel(active, storage, session, flushProgress = () => {}, first = active.id) {
+function panel(active, storage, session, flushProgress = () => {}, first = active.id, bind) {
   const doc = node(), form = node(), list = node(), section = {hidden: true}, messages = [];
   form.closest = () => section;
   doc.getElementById = id => ({"babyz-playmates": form, "babyz-playmates-list": list})[id];
   doc.createElement = node;
-  bindHousePlaymates(doc, {first, active, storage, getSession: () => session, flushProgress,
+  const group = bindHousePlaymates(doc, {first, active, storage, getSession: () => session, flushProgress, bind,
     show: message => messages.push(message), reload: () => messages.push("reload")});
   const choices = list.children.map(label => label.children[0]);
-  return {choices, messages, section, change: () => form.dispatchEvent(new Event("change")),
+  return {choices, messages, section, doc, group, change: () => form.dispatchEvent(new Event("change")),
     apply: () => form.dispatchEvent(new Event("submit"))};
 }
 
@@ -115,5 +115,50 @@ test("a failed save or session write leaves the house running without changing c
   const blocked = panel(active, storage, session);
   blocked.choices[0].checked = true;
   blocked.apply();
-  assert.deepEqual(blocked.messages, ["Allow session storage to choose Playroom playmates."]);
+  assert.deepEqual(blocked.messages, ["Allow session storage to choose playmates."]);
+});
+
+test("two guests keep one live drawing and save binding across room changes and solo visits", async () => {
+  const storage = memoryStorage(), session = memoryStorage(), active = await adoption("kept", storage);
+  const guests = [await adoption("other", storage), await adoption("source", storage)];
+  const before = panel(active, storage, session);
+  for (const choice of before.choices) choice.checked = true;
+  before.apply();
+
+  const actors = [], visits = [], models = [], saves = [];
+  const {doc, group} = panel(active, storage, session, undefined, active.id, (actor, id) => {
+    actors.push(actor);
+    return {flushProgress() { saves.push(id); }, stop() {}};
+  });
+  let here = "Playroom";
+  const rooms = new Map(["Playroom", "Family Room", "Attic", "Back Yard", "Nursery"].map(room => {
+    const scene = Object.assign(node(), {dataset: {room}});
+    const clone = () => Object.assign(node(), {setAttribute() {}, removeAttribute() {},
+      closest: selector => selector === ".scene" ? scene : here !== room});
+    const original = Object.assign(clone(), {cloneNode: clone, ownerSVGElement: {
+      parentNode: scene, cloneNode: clone}});
+    return [room, original];
+  }));
+  const find = doc.getElementById;
+  doc.getElementById = id => id === "room-entry-pose" ? rooms.get(here) : find(id);
+  doc.querySelectorAll = () => rooms.values();
+  doc.addEventListener("babyz-bind-live-playmate", ({detail}) => models.push(detail.doc));
+  doc.addEventListener("babyz-bind-playmate", ({detail}) => {
+    const room = () => detail.doc.getElementById("room-entry-pose").closest(".scene").dataset.room;
+    detail.binding = {start() { visits.push(room()); }, stop() { visits.push("-" + room()); }};
+  });
+  doc.dispatchEvent(new Event("DOMContentLoaded"));
+  for (here of ["Family Room", "Family Room", "Attic", "Nursery", "Back Yard", "Playroom"]) {
+    doc.dispatchEvent(new CustomEvent("babyz-room-enter", {detail: {room: here}}));
+  }
+  assert.deepEqual(visits, ["Playroom", "-Playroom", "Family Room", "-Family Room", "Attic", "-Attic",
+    "Back Yard", "-Back Yard", "Playroom"].flatMap(room => [room, room]));
+  assert.equal(models.length, 2);
+  assert.deepEqual(models, actors);
+  group.flushProgress();
+  assert.deepEqual(saves, guests.map(guest => guest.id));
+  for (const [room, original] of rooms) {
+    const layers = original.ownerSVGElement.parentNode.children;
+    assert.equal(layers.length, room === "Nursery" ? 0 : 2);
+  }
 });

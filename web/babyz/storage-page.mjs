@@ -240,7 +240,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         for (const [key, value] of Object.entries(fields)) section.dataset[key] = String(value);
       }
     }
-    room = section.dataset.room = active.room;
+    room = active.room;
+    if (!companion) section.dataset.room = room;
   }
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
   let hasCare = false, illness = null, spotLists, diaper, savedCare = null, favoriteFood, favoriteToy, development;
@@ -391,9 +392,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
               previous.get(IMPORT_PREFIX + baby.id) !== (imported ? appearance : null) ||
               (previous.get(HOUSE_BABY_KEY) ?? first) === baby.id ||
               (!imported && baby.id !== first && !found.house)) return null;
-          // A visit to the Playroom leaves the baby's own starting room intact.
+          // A visit with playmates leaves the baby's own starting room intact.
           room = found.room;
-          Object.assign(section.dataset, {room: "Playroom", adoptionName: active.name});
+          section.dataset.adoptionName = active.name;
         }
         if (found && (naming || companion) && !imported) {
           adoptionName = found.name;

@@ -9695,21 +9695,26 @@ function bindPlaymate({doc, pose, index, count}, clock, primary) {
   const state = createBabyState(doc, random, () => doc.visible() ? binding : null, clock.performance.now());
   binding = bindActor(doc, pose, () => {}, clock, state);
   if (!binding) return null;
-  let first = true;
+  const bindings = new Map([[pose, binding]]);
   function place(target, offset) {
     const [x, y] = playmatePoint(target, offset, random);
     target.setAttribute("transform", `translate(${x} ${y})`);
   }
   return {
-    start() {
-      if (first && count === 2 && primary?.ownerSVGElement.parentNode === pose.ownerSVGElement.parentNode) {
+    start(travel) {
+      pose = doc.getElementById("room-entry-pose");
+      if (!bindings.has(pose)) bindings.set(pose, bindActor(doc, pose, () => {}, clock, state));
+      binding = bindings.get(pose);
+      if (travel) {
+        binding.arrive(pose.closest(".scene").dataset.room);
+        return;
+      }
+      if (count === 2 && primary?.ownerSVGElement.parentNode === pose.ownerSVGElement.parentNode) {
         place(primary, -150);
       }
       place(pose, count === 3 && index === 1 ? -150 : 150);
       pose.removeAttribute("display");
-      if (first) binding.enter();
-      else binding.restart();
-      first = false;
+      binding.enter();
       binding.entered();
     },
     stop() {

@@ -2,6 +2,7 @@ import {houseBabies} from "./storage.mjs";
 
 // Only the selection lives in this tab. Care, clothes and learned words belong to each baby.
 const KEY = "babyz:playmates";
+const GROUP_ROOMS = new Set(["Playroom", "Attic", "Back Yard", "Family Room"]);
 
 function selected(getSession, active, eligible) {
   try {
@@ -17,15 +18,20 @@ function selected(getSession, active, eligible) {
 
 // Reuse the room, toys and immutable script data. Each actor has separate care values, mutable drawings,
 // playback and event listeners. The entry and live drawing modules are already running on the house page.
-export function playmateScope(mainDocument, pose, prefix) {
+export function playmateScope(mainDocument, pose, prefix, places = [pose]) {
   const nodes = new Map([["room-entry-pose", pose], ["pose-gaze", null], ["babyz-lesson", null]]);
   for (const id of ["babyz-storage", "baby-live", "baby-eyes", "baby-scripts", "baby-care", "baby-energy", "held-audio"]) {
     nodes.set(id, mainDocument.createElement("output"));
   }
-  nodes.get("babyz-storage").dataset.room = "Playroom";
+  const line = nodes.get("babyz-storage");
   let frame;
   const doc = Object.assign(new EventTarget(), {
     mainDocument, prefix, defaultView: mainDocument.defaultView,
+    selectRoom(place, room) {
+      pose = place;
+      nodes.set("room-entry-pose", pose);
+      line.dataset.room = room;
+    },
     visible: () => pose.getAttribute("display") !== "none" && !pose.closest("[hidden]"),
     setFrameResolver(resolve) { frame = resolve; },
     getElementById(id) {
@@ -33,7 +39,7 @@ export function playmateScope(mainDocument, pose, prefix) {
       return frame?.(id) ?? mainDocument.getElementById(id);
     },
     querySelectorAll(selector) {
-      return selector.includes("[data-house-baby]") ? [pose] : mainDocument.querySelectorAll(selector);
+      return selector.includes("[data-house-baby]") ? places : mainDocument.querySelectorAll(selector);
     },
     createElementNS: (ns, name) => mainDocument.createElementNS(ns, name),
   });
@@ -45,8 +51,7 @@ export function playmateScope(mainDocument, pose, prefix) {
   return doc;
 }
 
-function join(doc, original, bind, id, index, count) {
-  const prefix = "playmate" + index + "-";
+function placeIn(original, id, prefix) {
   const layer = original.ownerSVGElement.cloneNode(false);
   const pose = original.cloneNode(false);
   pose.removeAttribute("id");
@@ -56,21 +61,37 @@ function join(doc, original, bind, id, index, count) {
   pose.setAttribute("href", "#" + prefix + "entry-reference-0");
   pose.setAttribute("display", "none");
   layer.append(pose);
-  const actor = playmateScope(doc, pose, prefix);
+  return {layer, pose};
+}
+
+function join(doc, rooms, current, bind, id, index, count) {
+  // The live renderer watches every place once. The same actor and frame cache
+  // follow the player, even across a visit to a room the playmates cannot enter.
+  const prefix = "playmate" + index + "-";
+  const places = new Map();
+  for (const [room, original] of rooms) places.set(room, placeIn(original, id, prefix));
+  const {pose} = places.get(current);
+  const actor = playmateScope(doc, pose, prefix, Array.from(places.values(), place => place.pose));
+  actor.selectRoom(pose, current);
   const storage = bind(actor, id);
   if (!storage) return null;
-  layer.setAttribute("aria-label", actor.getElementById("babyz-storage").dataset.adoptionName);
-  original.ownerSVGElement.parentNode.append(layer);
+  for (const [room, {layer}] of places) {
+    layer.setAttribute("aria-label", actor.getElementById("babyz-storage").dataset.adoptionName);
+    rooms.get(room).ownerSVGElement.parentNode.append(layer);
+  }
   doc.dispatchEvent(new CustomEvent("babyz-bind-live-playmate", {detail: {doc: actor, prefix}}));
   const detail = {doc: actor, pose, index, count};
   doc.dispatchEvent(new CustomEvent("babyz-bind-playmate", {detail}));
   const {binding} = detail;
   if (!binding) {
-    layer.remove();
+    for (const {layer} of places.values()) layer.remove();
     storage.stop();
     return null;
   }
-  return {storage, binding};
+  return {storage, stop: binding.stop, start(room, travel) {
+    actor.selectRoom(places.get(room).pose, room);
+    binding.start(travel);
+  }};
 }
 
 export function bindHousePlaymates(doc, {storage, getSession, first, active, reload, show, flushProgress, bind}) {
@@ -121,27 +142,31 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
       if (picked.length) session.setItem(KEY, JSON.stringify({active: active.id, ids: picked}));
       else session.removeItem(KEY);
     } catch {
-      show("Allow session storage to choose Playroom playmates.");
+      show("Allow session storage to choose playmates.");
       return;
     }
     reload();
   });
   if (!ids.length) return;
-  let guests, playing = false, stopped = false;
-  function visit() {
-    const original = doc.querySelector('section[data-room="Playroom"] use[data-house-baby=""]');
-    if (stopped || !original) return;
-    const here = !original.closest("[hidden]");
-    if (here === playing) return;
-    playing = here;
+  let guests, current, stopped = false;
+  function visit(event) {
+    if (stopped) return;
+    const next = doc.getElementById("room-entry-pose")?.closest(".scene").dataset.room;
+    const room = GROUP_ROOMS.has(next) ? next : null;
+    if (current === room) return;
+    if (current) for (const guest of guests) guest.stop();
+    current = room;
+    if (!room) return;
     if (!guests) {
-      guests = ids.map((id, i) => join(doc, original, bind, id, i + 1, ids.length + 1)).filter(Boolean);
+      const rooms = new Map();
+      for (const original of doc.querySelectorAll('use[data-house-baby=""]')) {
+        const name = original.closest(".scene").dataset.room;
+        if (GROUP_ROOMS.has(name)) rooms.set(name, original);
+      }
+      guests = ids.map((id, i) => join(doc, rooms, room, bind, id, i + 1, ids.length + 1)).filter(Boolean);
       if (guests.length < ids.length) show("A playmate could not join. Check the saved babies and choose again.");
     }
-    for (const {binding} of guests) {
-      if (here) binding.start();
-      else binding.stop();
-    }
+    for (const guest of guests) guest.start(room, event.type !== "DOMContentLoaded");
   }
   // Wait for the primary actor to finish binding all seven rooms before adding places to the scene.
   doc.addEventListener("DOMContentLoaded", visit, {once: true});
@@ -151,7 +176,10 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     flushProgress() { for (const guest of guests ?? []) guest.storage.flushProgress(); },
     stop() {
       stopped = true;
-      for (const guest of guests ?? []) guest.storage.stop();
+      for (const guest of guests ?? []) {
+        if (current) guest.stop();
+        guest.storage.stop();
+      }
     },
   };
 }

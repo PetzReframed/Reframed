@@ -122,7 +122,7 @@ The stock house takes one selected baby around the house. The page binds that ba
 - Context messages for individual room objects. A page prepared with `--voice` adds the microphone ([voice recognition](voice-recognition.md#in-the-browser)), and a page the game's server serves has the camera ([the camera](photos-and-baby-book.md#the-camera-on-the-house-page)).
 - Scrolling the room inside a smaller shell. Both layouts show the full background, as the standalone room pages do.
 - The original runs only the room the player is in. The page's other rooms are hidden and take no press, but an animation started in a room before the player left runs to its end out of sight.
-- [Play Together](storage.md#play-together) runs up to three babies together in the Playroom. The other rooms still take a single baby. The extra babies wait while the player is away. They do not yet react to one another as play partners.
+- [Play Together](storage.md#play-together) runs up to three babies together in the Playroom, Attic, Back Yard and Family Room. Each baby keeps its own live drawing, care and motion across rooms. They take separate seats on the couch and use the slide one at a time. Guests wait during solo visits to other rooms. They do not yet react to one another as play partners.
 - What `RealExitArea` does to steaming toys, to a fifth toy of type 10 and to field `0x4564`, the Nursery's cursor byte `0x4571` and the Kitchen's scroll offsets.
 
 ## Checks
@@ -135,7 +135,7 @@ The stock house takes one selected baby around the house. The page binds that ba
 - [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs) checks the cancelled leave of a baby in its crib, the return to its room and a later leave out of the crib on a document model of the travel module, and the pose view's cancellation and resume ([sleep's checks](sleep.md#checks)).
 - [`test_house_travel.py`](../../tests/babyz/test_house_travel.py) computes both layouts from the reference frame bounds and builds the house page from authored rooms, frames and sounds. It checks the seven rooms and their order, the rooms' text, the closed pose view, one baby and no repeated id, the order of the modules, the places of the controls, the cut Back Yard frame, the sounds, the hosted files and the module graph. Run it with `python -m unittest tests.babyz.test_house_travel`.
 - With `BABYZ_GAME_DIR` set, [`test_installed_travel.py`](../../tests/babyz/test_installed_travel.py) pins the fingerprints and decodes the instructions, calls, literals and vtable slots cited on this page. It compares the installation's bar and house frames with the reference bounds and the layouts they give, checks the slot 0 recordings of the two sound lists and builds the house page from the installation, whose rooms' text and closed pose view it checks too. Run it with `python -m unittest tests.babyz.test_installed_travel`.
-- No browser check opens the house page, and nothing on this page was compared with the running original game.
+- [The rebuilt house check](../../tests/babyz/check_built_house.py) visits each room and exercises [group travel](../../tests/babyz/check_playmates.py). It does not compare timing with the running original game.
 
 ## Not established
 
