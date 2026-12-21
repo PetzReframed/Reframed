@@ -289,6 +289,22 @@ def compare(exe, save):
     run(0x499cde, len(picture), 250000)
     if stream.getvalue() != picture:
         raise AssertionError("Original writer changed the portrait")
+    if save[0xe10]:
+        # Feed the original reader's PetSavedColorInfo to XBallz::_loadColorInfo.
+        # A nonzero stored fill on an unmarked ball must leave its Linez color alone.
+        balls, sprite, linez = allocate(0x9940), allocate(0x188), allocate(0x1e280)
+        store(balls + 0xc, sprite)
+        store(sprite + 0x184, linez)
+        store(linez + 0x1d860, 52, 67)
+        store(stack, stop, info + 0x9c8)
+        cpu.reg_write(UC_X86_REG_ESP, stack)
+        cpu.reg_write(UC_X86_REG_ECX, balls)
+        cpu.emu_start(0x4896ed, stop, count=50000, timeout=400000)
+        if cpu.reg_read(UC_X86_REG_EIP) != stop:
+            raise AssertionError("The original color reader did not finish")
+        colors = (word(linez + 0x42a0), word(linez + 0x1d860), word(linez + 0x1d864), word(balls + 0x98f4 + 14 * 4))
+        if colors != (8, 22, 67, 9):
+            raise AssertionError(f"The original reader disagrees on eyelid, ball or paint colors {colors}")
     return len(save)
 
 

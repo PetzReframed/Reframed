@@ -125,6 +125,8 @@ Choose **Import baby...** in the stock house and select an original `.baby` file
 
 The [importer](../../web/babyz/house-import.mjs) reads the adoption code in the checked header to select one of the 16 stock forms. If the code is missing or invalid, it offers the current appearance instead. On the appearance named by the code, the house prefers the [variation saved with the baby](bugs/port/saved-variation-seed.md) for details such as hair and head position. A zero saved seed or an unrecognized body layout leaves the code's variation in use. When both appearance caches agree, the [house renderer](../../web/babyz/live-models.mjs) applies the saved base colors, outlines, size differences, painted markings and upper eyelid color to the matching form. Size changes in each animation frame and the fit of attached clothes are relative to that baby. The skin under the eyelids follows the head.
 
+A matching pair of appearance caches also allows [individual color changes](save-layout.md#saved-colors) to show on a baby.
+
 The house uses the saved position and material of a visible strand when its attachment matches the stock hairstyle. It keeps the original hidden anchors, projections and animation. A texture number in a save refers to its own list. For mode-zero textures with the default tile size, the house matches the bitmap name against its converted stock textures. It never opens a file named in a save. Missing or unsupported textures keep the corresponding material from the selected form. Unrecognized sections fall back independently. Choosing a different **Appearance** uses that stock preview until the original style is selected again. The file keeps its appearance and portraits.
 
 If the house warns that a saved portrait differs from the usual Babyz format, keep the original file. Import and download still work. The house checks the stored images for both babies, even though their bytes lie outside the save checksums. A download preserves the images, including any damage.
@@ -270,6 +272,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [Saved colors disappeared on import](bugs/port/saved-colors.md)
 - [A downloaded baby could be missing the diaper worn on arrival](bugs/port/download-arrival-outfit.md)
 - [Switching babies counted play as time away](bugs/port/switch-quiet-visit.md)
 - [Hair edits disappeared on import](bugs/port/saved-hair.md)

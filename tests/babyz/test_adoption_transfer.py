@@ -87,11 +87,28 @@ if (!words.length) {
   // Give the first toy a prior preference. The next introduction must leave it alone.
   const scores = savedToyMatrix(changed).values;
   const body = changed.slice(0x435, readBabySaveParts(changed).bodyEnd);
-  new DataView(body.buffer).setInt32(scores - 0x435 + 8, -42, true);
+  const view = new DataView(body.buffer);
+  view.setInt32(scores - 0x435 + 8, -42, true);
+  // A saved color change on the first ball, a paint group and the upper lid.
+  // The next ball has a value but no change marker.
+  const at = 0xe10 - 0x435;
+  body.set([1, 0], at);
+  view.setInt32(at + 2, 8, true);
+  body[at + 10] = 1;
+  const groups = at + 10 + 645 + 4;
+  body.fill(255, groups, groups + 15 * 4);
+  view.setInt32(groups + 14 * 4, 9, true);
+  view.setInt32(groups + 15 * 4 + 4, 22, true);
+  view.setInt32(groups + 15 * 4 + 8, 35, true);
   const sessionId = new DataView(changed.buffer).getUint16(0, true);
   changed = frameBabySave({id, baby, sessionId, body, portrait});
 }
 changed = transferFamiliarToys(changed, [...progress.familiar, 142], HOUSE_SAVE_BYTES);
+if (words.length) {
+  const {materials} = savedBabyLayout(changed);
+  assert.equal(materials.lid, 8);
+  assert.deepEqual(materials.fills, [22]);
+}
 assert.deepEqual(readKeptBaby(house, id).save, save);
 process.stdout.write(JSON.stringify([baby.name, ...[save, changed].map(bytes => Buffer.from(bytes).toString("base64"))]));
 """

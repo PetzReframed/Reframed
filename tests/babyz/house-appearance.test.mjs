@@ -157,6 +157,51 @@ test("a generated save supplies body colors, iris outlines and size differences 
   assert.equal(savedBabyLayout(fullBaby({cacheText, matchingCaches: false})).materials, undefined);
 });
 
+test("saved color changes follow the marked balls, connecting lines, paint groups and eyelids", () => {
+  const source = house(), choice = source.appearances.forms.AB;
+  choice.headBall = 0;
+  choice.sizeDifferences = [0, 0];
+  choice.form.lines = [68, -1, -2].map(fill => ({start: 0, end: 1, fill}));
+  source.appearances.textureNames = ["B_BLOND1"];
+  source.appearances.textures = ["hair"];
+  const before = structuredClone(source);
+  const cacheText = ["B_Blond1.bmp 0", "[Ballz Info]", "61 0 -1 0 1 0 8 0", "8 255 -1 0 1 0 8 -1",
+    "[256 Eyelid Color]", "9", "[Paint Ballz]", "1 20 0 1 0 9 -1 0 -1 14 -1",
+    ...Array(17).fill("0 -8 0 0 1 226 -1 0 -1 -1 -1"), ""].join("\n");
+  function shown(active, legacy, fill = 0, lid = 8, matchingCaches = true) {
+    const bytes = fullBaby({cacheText, dependent: true, matchingCaches, editBody(body) {
+      const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
+      const at = 0xe10 - 0x435;
+      body.set([active, legacy], at);
+      view.setInt32(at + 2, lid, true);
+      body[at + 10] = 1;
+      const groups = at + 10 + 645 + 4;
+      body.fill(255, groups, groups + 15 * 4);
+      view.setInt32(groups + 14 * 4, 9, true);
+      view.setInt32(groups + 15 * 4 + 4, fill, true);
+      return body;
+    }});
+    return houseAppearance(source, "AB", savedBabyLayout(bytes).materials);
+  }
+  const changed = shown(1, 0);
+  assert.deepEqual(changed.balls.map(b => [b.fill, b.outlineColor, b.texture]), [[0, 244, null], [248, 245, null]]);
+  assert.deepEqual(changed.lines.map(line => line.fill), [-2, -1, -2]);
+  assert.deepEqual(changed.lidColors, {skin: source.palette[0], upper: source.palette[8], left: 3});
+  assert.equal(changed.paintBalls[0].fill, 9);
+  assert.equal(changed.spots[0].fill, 226);
+  const original = shown(0, 0);
+  assert.deepEqual(original.balls.map(b => [b.fill, b.texture]), [[61, 0], [248, null]]);
+  assert.equal(original.lines[0].fill, 68);
+  assert.equal(original.paintBalls[0].fill, 7);
+  assert.equal(original.lidColors.upper, source.palette[7]);
+  assert.deepEqual(shown(1, 1), original);
+  assert.deepEqual(shown(1, 0, 234, -1, false), houseAppearance(source, "AB"));
+  assert.equal(shown(1, 0, 256, -1).balls[0].fill, 61);
+  assert.equal(shown(1, 0, 22, -1).lidColors.upper, source.palette[7]);
+  assert.equal(shown(1, 0, 22, 999).lidColors.upper, source.palette[7]);
+  assert.deepEqual(source, before);
+});
+
 test("a matching saved hairstyle keeps its offset, diameter and color without moving hidden attachments", () => {
   const source = house(), {form} = source.appearances.forms.AB;
   form.balls.push({...ball(6, 30), shown: false}, ball(15, 55));

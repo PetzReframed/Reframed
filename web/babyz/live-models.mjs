@@ -338,6 +338,18 @@ export function houseAppearance(source, name, saved, seed) {
     }
     form = {...form, balls, attached, textures};
   }
+  if (saved?.fills) {
+    // LoadChangedColors drops a marked ball's ordinary texture. DoDrawLine
+    // (0x4906fb) inherits a marked line's end color unless it uses the start.
+    const fills = saved.fills;
+    const balls = form.balls.map((ball, i) => fills[i] === undefined ? ball :
+      {...ball, fill: fills[i], texture: null});
+    const lines = (form.lines ?? stock.lines).map(line =>
+      line.fill >= 0 && (fills[line.start] !== undefined || fills[line.end] !== undefined)
+        ? {...line, fill: -2} : line);
+    form = {...form, balls, lines};
+    if (headBall >= 0) lids = {...lids, skin: stock.palette[balls[headBall].fill]};
+  }
   if (saved?.paint) {
     const textures = [...(form.textures ?? [])], paintBalls = [], spots = [];
     for (const [ball, size, x, y, z, fill, , fuzz, , , slot, project = 1] of saved.paint) {

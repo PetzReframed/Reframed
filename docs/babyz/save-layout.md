@@ -55,6 +55,14 @@ The [portrait reader](../../web/babyz/save-copy.mjs) checks both images after th
 
 [Generated checks](../../tests/babyz/adoption-body.test.mjs) check the offsets and fit the fixed block into a complete generated save. [The installation checks](../../tests/babyz/test_installed_save_layout.py) compare the initialization and stream instructions in `Babyz.exe`.
 
+## Saved colors
+
+`PetSavedColorInfo::StreamOut` (`0x489db9`) writes two flags and a signed eyelid index before counted arrays of 645 marker bytes, 15 paint colors and 645 ball colors. The [reader](../../web/babyz/save-layout.mjs) checks those counts while reading both babies and uses the first baby's values only with matching appearance caches. The second flag identifies older color data that `LoadChangedColors` ignores.
+
+The original `_loadColorInfo` (`0x4896ed`) takes a nonnegative upper lid and replaces the fill of each marked ball. The lower and side lids follow the head. A paint can use the index of its group. The house accepts only indices from 0 through 255. It translates the four reserved colors in the Linez text before applying these binary palette indices directly.
+
+A line joining a changed ball uses the start color for a fill of −1 and the end color otherwise (`0x4906fb`). Changed balls lose their ordinary stock texture. Replacement with a remapped texture and custom texture imports remain outside this comparison.
+
 ## Variable records
 
 `PetzInfo::StreamOut` (`0x60135c`) and `StreamIn` (`0x601c0a`) give the following order. Each count occupies four bytes. Markers include their terminating NUL.

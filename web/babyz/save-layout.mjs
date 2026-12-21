@@ -9,7 +9,7 @@ const textures = encoder.encode("[Texture List]"), cacheEnd = Uint8Array.of(0, 0
 
 // Keep original slot numbers, even for textures the house cannot draw. Only a
 // resource name is used to match a converted stock tile. Never open a saved path.
-function savedMaterials(cache) {
+function savedMaterials(cache, colors, view) {
   const balls = [], lids = [], names = [], paint = [], added = [];
   let rows;
   for (const raw of new TextDecoder("windows-1252").decode(cache).split(/[\r\n]+/)) {
@@ -52,11 +52,35 @@ function savedMaterials(cache) {
     result.added = added;
   }
   if ((result.balls || result.paint || result.added) && names.length) result.textureNames = names;
+  // Linez translates four reserved indices on input. The binary overrides below
+  // already contain palette indices and do not go through that translation.
+  const aliases = {0: 244, 255: 245, 8: 248, 9: 7};
+  const color = value => aliases[value] ?? value;
+  for (const row of result.balls ?? []) [row[0], row[1]] = [color(row[0]), color(row[1])];
+  for (const row of result.added ?? []) [row[4], row[5]] = [color(row[4]), color(row[5])];
+  for (const row of result.paint ?? []) row[5] = color(row[5]);
   if (lids.length === 1 && [1, 2].includes(lids[0].length) && lids[0][0] >= 0 && lids[0][0] <= 255) {
-    const index = lids[0][0];
-    result.lid = ({0: 244, 255: 245, 8: 248, 9: 7})[index] ?? index;
+    result.lid = color(lids[0][0]);
   }
-  if (result.balls || result.paint || result.added || result.lid !== undefined) return result;
+  // LoadChangedColors (0x4899cf) ignores stale arrays and the older two-flag format.
+  if (view.getUint8(colors.flags) && !view.getUint8(colors.flags + 1)) {
+    const lid = view.getInt32(colors.flags + 2, true);
+    if (lid >= 0 && lid <= 255) result.lid = lid;
+    const fills = [];
+    for (let i = 0; i < 645; i++) {
+      if (!view.getUint8(colors.mask + i)) continue;
+      const fill = view.getInt32(colors.balls + 4 * i, true);
+      if (fill >= 0 && fill <= 255) fills[i] = fill;
+    }
+    if (fills.length) result.fills = fills;
+    for (const row of result.paint ?? []) {
+      const group = row[9];
+      if (group < 0 || group >= 15) continue;
+      const fill = view.getInt32(colors.groups + 4 * group, true);
+      if (fill >= 0 && fill <= 255) row[5] = fill;
+    }
+  }
+  if (result.balls || result.paint || result.added || result.fills || result.lid !== undefined) return result;
 }
 
 // Keep the validated range private. A copied set of offsets or a different save
@@ -260,10 +284,8 @@ function readLayout(bytes, select) {
   function pet() {
     expect(marker);
     take(74 + 0x960 + 9 * 4); // POD and nine brain values
-    take(4 + 6);
-    array(1, 645);
-    array(4, 15);
-    array(4, 645);
+    take(4);
+    const colors = {flags: take(6), mask: array(1, 645), groups: array(4, 15), balls: array(4, 645)};
     take(4);
     expect(marker);
     const records = appearance();
@@ -335,7 +357,7 @@ function readLayout(bytes, select) {
       array(1);
       take(4);
     }
-    return {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent: flag()};
+    return {spotLists, wordsAt, records, colors, names, sprites, goals, matrix, relationships, preferences, dependent: flag()};
   }
   // An ordinary toy uses a zero UUID and a signed class ID. The first key for
   // that class gives indices into the value and time lists (0x5b7a47–0x5b7b67).
@@ -384,7 +406,7 @@ function readLayout(bytes, select) {
     if (variationSeed) layout.variationSeed = variationSeed;
     if (records) {
       layout.wardrobeAt = [records.slots, names];
-      const materials = savedMaterials(records.cache);
+      const materials = savedMaterials(records.cache, primary.colors, view);
       if (materials) layout.materials = materials;
     }
     // One DataValue per behavioral attitude. The mask flag follows the value and
