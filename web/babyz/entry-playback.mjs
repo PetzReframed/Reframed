@@ -3709,9 +3709,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const variants = {...scripts?.variants, ...chairScripts?.variants};
   const playable = {...variants, ...actions};
   const metascript = (action, variant) => ({program: {ops: actions[action][variant], pos: 0, loops: []}});
-  // The groups of the actions that the changing table, the couch and the tub play as their own.
+  // The body scripts shared by several seats play with the groups of the current seat.
   const placeActions = () => seat.state === "table" ? tableActions : seat.state === "couch" ? couchActions
-    : seat.state === "bath" ? bathActions : null;
+    : seat.state === "crib" ? cribActions : seat.state === "bath" ? bathActions : null;
   function expand(plays) {
     // The plays of a metascript go before the rest of the queue. Each pushes a new list whose neutral state is the
     // script state, the end state of the action shown last (PushStackList, 0x4d69c8), and its action behind the
@@ -5584,6 +5584,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // module RVA 0x26f4-0x2778). The changing table's actions come with the groups that play each of them.
   const tableActions = JSON.parse(doc.getElementById("table-actions")?.dataset.actions ?? "null");
   const couchActions = JSON.parse(doc.getElementById("couch-actions")?.dataset.actions ?? "null");
+  // The house already holds 294 and 535 for the couch. In the crib, action 2 uses the crib's own sit and transitions.
+  const cribActions = couchActions && {...couchActions, 2: ["crib-sit-"]};
   // The Clothes Closet's tub (babyz/clothing.md#the-bath-on-the-pages): the groups that play the bath's actions, and
   // the tub's sit point, which the scene names where the pose view holds them.
   const bathActions = JSON.parse(doc.getElementById("bath-actions")?.dataset.actions ?? "null");
@@ -6003,10 +6005,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     [["lookAtRandomPtEyes0"], ["setFudgerTarget2", 3, ["rand2", -35, 35]], ["setFudgerTarget2", 4, ["rand2", -25, 25]]],
   ];
   function pushAction(action) {
-    // The actions of the crib and of sleep by the page's groups: an action with frames, or a metascript's first
-    // script, whose rand2 counts and chances the page draws as it pushes them. 577 starts with one of the four looks of
-    // action 578, and the scripts of 628 with a look at the player, or the third at a random point and the last with
-    // none. 630 cries on the baby's layer, which the page does not draw. 566 and 572 look at the player, nod and tilt
+    // The crib shares all six scripts of 577 and all five of 628 with the couch. The latter play the
+    // layered cry 630 before the sit or gesture. Each script runs in the pop that reaches its commands.
+    if (seat.state === "crib" && cribActions && (action === 577 || action === 628)) {
+      pushSeatScript();
+      return;
+    }
+    // Without these groups the crib keeps the looks and sits. 566 and 572 look at the player, nod and tilt
     // the head and ask for normal eyes (cue 23) as they start and behind the yawn, which action 12 shuts the lids for.
     // Their cue 0 changes the baby's emotion (sleepCue).
     const run = (...ops) => seat.queue.push({program: {ops, pos: 0, loops: []}});

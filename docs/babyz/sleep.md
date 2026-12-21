@@ -45,12 +45,12 @@ The state pushes the action and pops it in the same update (`0x5c8da7–0x5c8ddf
 
 **Where the baby lies** (`0x5c8ddf–0x5c90e1`). After each pop an awake baby, or one whose status just changed, is moved so that ball 70 lies on the ledge's sit point. An asleep baby is left where its frames put it. On an update whose shell count at `0x67c` is a multiple of 14, an asleep baby whose ball 70 lies more than 10 pixels from the sit point, the length rounded half away from zero, glides back there in 25 updates.
 
-**The actions.** The state and `HandleSleepScripts` push these metascripts, each by its first script:
+**The actions.** The state and `HandleSleepScripts` push these metascripts.
 
 | Metascript | Plays |
 | --- | --- |
-| 577 | 578, a look, then action 2 `rand2(3, 8)` times. Its five other scripts play action 46, 64 or 390 before the sits. |
-| 628 | 630, which plays layered vocal action 112 or 113, then action 2 `rand2(2, 4)` times. It has four other scripts. |
+| 577 | All six scripts start with a look (578). Three then sit with action 2 `rand2(3, 8)` times. The others play 46, 64 or 390, then sit `rand2(1, 2)` times. |
+| 628 | Each of the five scripts cries through 630, layered vocal action 112 or 113. The first three then sit `rand2(2, 4)` times. The fourth plays 294 that many times and the last plays 535 once. The first, second and fourth look at the player before crying and the third looks elsewhere. |
 | 566 | action 2 `rand2(2, 4)` and `rand2(1, 2)` times, then at a 50 percent chance 12, a look, the yawn 493 and action 2 `rand2(1, 2)` times |
 | 572 | action 2 `rand2(1, 2)` times, 12, the yawn 493, action 2 `rand2(1, 2)` times and `rand2(2, 4)` times |
 | 574 | the sleep on the back, 476, `rand2(2, 5)` times, then at a 20 percent chance the stir 492 |
@@ -185,7 +185,8 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 
 - The crib has three places. Release each baby above the same point near the middle, where the three [ledge bounds](#putting-the-baby-to-bed) overlap, to fill the middle, left and right places in that order. A place is taken as soon as the glide starts and becomes free when the baby is lifted. A release outside the bounds of every free place follows the ordinary drop rules.
 - A release whose ball 70 lies inside a free ledge starts action 20 and the 25-update glide, moves the baby's layer before the crib's front, dispatches `babyz-crib-sound` with the slot five updates before the glide's end, and enters the crib in the update that finds the action finished, dispatching `babyz-resume-after-held` with `detail.goal` `inCrib`. The baby's layer goes back to its place when the hand lifts the baby out.
-- In the crib the page keeps the status, the counts and the wish to get out, and runs the sleepy test, `HandleSleepScripts`, the crying and the placement. A metascript is pushed as its first script, each action behind the transitions that the table's search finds from the end state of the action before it (`transitionPath`, as `BuildTransition` searches, [the script queue](autonomous-play.md#the-script-queue)).
+- In the crib the page keeps the status, the counts and the wish to get out, and runs the sleepy test, `HandleSleepScripts`, the crying and the placement. Each action follows the transitions from the end state of the one before it (`transitionPath`, as `BuildTransition` searches, [the script queue](autonomous-play.md#the-script-queue)).
+- In the house a baby can gesture before sitting and cry aloud when it wants out. The crib plays the same six scripts of 577 and five of 628 as the couch. It keeps its own sitting frames and places ball 70 at the ledge's sit point even as the baby raises its arms.
 - A baby that just cried to get out of the high chair, bath, changing table, couch or crib can want out again at the end of the first awake action in the crib. Each baby remembers its own cry for fewer than 420 updates. Time in the hand, during a drop, entering a room and in the crib while the player is away all count. The [crying stage](autonomous-play.md#the-crying-stage) for other needs is separate.
 - The [care timer](feeding.md#the-feeding-loop-in-the-browser) lowers energy and fullness during play, including sleep. Every energy change updates the Nursery's energy line and sends `babyz-care-fields` with `energy`. [Browser storage](storage.md#saving-what-a-meal-changes) keeps it in the save and restores it on reload.
 - On pages with the biorhythm check and the sleep actions, [sleep on the floor](#sleeping-on-the-floor) competes with the cry and the diaper goal. As for [toy play](autonomous-play.md#walking-toward-a-toy), the page takes shell field `+0x30` as set.
@@ -199,8 +200,8 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 
 ### What the pages leave out
 
-- Spontaneous chatter in the hand and the crib's cry of action 630. The landing keeps the freedom to talk set by the held sleep level ([the voice off the floor](autonomous-play.md#the-voice-off-the-floor)).
-- The other scripts of 577, 628 and 483, and how `PushScript` chooses among them.
+- Spontaneous chatter in the hand. The landing keeps the freedom to talk set by the held sleep level ([the voice off the floor](autonomous-play.md#the-voice-off-the-floor)).
+- The standalone Nursery lacks the shared couch scripts. It plays the looks and sits without the extra gestures or cry of 630. Both pages use the first script of 483. The house draws a variant of 577 or 628 as for the couch. The original choice sequence has yet to be compared.
 - How the baby learns new associations with soft toys during play. The page uses the associations it loads.
 - The [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration and the rules of [the illness](illness.md#loading).
 - The page counts the updates for the test by 14 and the cursor's looks from the drop into the crib. The original counts from the start of the game.
@@ -211,6 +212,7 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 ## Checks
 
 - The [authored crib tests](../../tests/babyz/nursery-crib.test.mjs) put three babies down before the first glide finishes. They check the three sit points, lifting the first baby over the crib front, freeing its place and checking the remaining entries on one timer. A guest falls asleep while another baby stays awake, with separate care updates on return.
+- The authored crib tests follow a gesture back to the sit, check both cries before the body actions and lift the baby mid-gesture. The [script comparison](../../tests/babyz/test_installed_crib.py) checks every variant of 577 and 628 and the two cries of 630.
 - The authored crib tests check both ends of the Intercom connection, the timing of the sound before a change of status and putting the receiver away. The [house tests](../../tests/babyz/test_house_travel.py) check the first and last sound slots of each group. The installation checks read those ranges from the program and match all 63 recordings.
 - The authored crib tests follow cue 9 to both breaths, including the start and stop thresholds and the delay until the next update. In the hand they check repeated breaths, the wake threshold, a busy layer and both shake sounds. The Python tests check the two scripts per breath. The installation checks follow the two sound types through the jump table and compare the scripts and recording names in the three child sound lists.
 - [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs) checks the sleepy test, the transition search, the falls of a baby held asleep and the cursor's ageing of the crib list with authored draws. On a document model of the Nursery with authored frames it drives the drop into the crib with its glide, its sound and the baby's layer, the entry's draws, a tired baby's lie-down, sleep, energy gains and wake, the turns that it takes meanwhile, a baby lifted asleep with its held actions and energy and its floor sleep, the wake from the floor and the return to the planner, falling asleep in the hand still and rocked, the shake, and the stay behind with the status taken up on the return. It also follows the first biorhythm check from a babble to a yawn, sleep on the back and the first energy gain. [`goal-manager.test.mjs`](../../tests/babyz/goal-manager.test.mjs) checks both priorities, the different sleepy values and which toys can trigger sleep. [`idle-goal.test.mjs`](../../tests/babyz/idle-goal.test.mjs) follows a baby that spots a pillow and settles down. It checks the cancelled leave and the return on the house page's travel model and on the pose view's binding, and the energy line a reload restores. Run it with `node --test tests/babyz/nursery-crib.test.mjs`.

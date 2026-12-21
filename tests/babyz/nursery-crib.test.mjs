@@ -188,7 +188,7 @@ const TUB_RECT = "381,545,619,655", DRIP = 3;
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
                   bubbles, brain6, slide = false, couch = false, pillow = null, biorhythms = false, floating = [],
-                  shared, mainDocument, prefix = "playmate1-"} = {}) {
+                  shared, mainDocument, prefix = "playmate1-", cribScripts = false} = {}) {
   const handlers = {}, listeners = {}, children = shared?.children ?? [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = shared ?? {
@@ -239,7 +239,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   for (const id of ["entry-reference-0", "held-reference-0", "held-repickup-0", "held-still-0", "held-moving-0",
                     "planner-0"]) nodes[id] = frame({});
   const groups = {...GROUPS, ...(table ? TABLE_GROUPS : {}), ...(cry ? TABLE_CRY_GROUPS : {}),
-                  ...(bath || couch ? BATH_GROUPS : {}), ...(scrub || couch ? SCRUB_GROUPS : {})};
+                  ...(bath || couch || cribScripts ? BATH_GROUPS : {}),
+                  ...(scrub || couch || cribScripts ? SCRUB_GROUPS : {})};
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame({pickupSequence, ...(i ? {} : {states})});
   }
@@ -261,11 +262,23 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
                                     children: [{dataset: {layerFrame: "0", script: "0", sound: String(action)}}]};
     }
   }
-  if (couch) {
+  if (couch || cribScripts) {
     // The couch shares the bath's groups. Play one short script per action, with the first sit of 577
     // behind the transition in planner-0 and the tickle's 64 behind the transition to state 13.
     const actions = {577: [[["playAction2", 578, 1], ["playAction2", 2, 3]]], 578: [[["lookAtUser0"]]],
                      628: [[["playAction2", 294, 1]]], 635: [[["playAction2", 64, 1]]]};
+    if (cribScripts) {
+      // The shared house pose also gives the crib another way to sit and a cry before 294 or 535.
+      actions[577].push([["playAction2", 578, 1], ["playAction2", 64, 1], ["playAction2", 2, 1]]);
+      actions[578].push([["lookAtRandomPt0"]]);
+      actions[628] = [294, 535].map(action => [["playAction2", 630, 1], ["playAction2", action, action === 294 ? 2 : 1]]);
+      actions[630] = TABLE_CRY_SCRIPTS[630];
+      nodes["baby-voice"] = {dataset: {babble: "25"}};
+      for (const sound of [112, 113]) {
+        nodes["layered-" + sound] = {dataset: {frames: "2", voice: ""},
+                                    children: [{dataset: {layerFrame: "0", sound: String(sound)}}]};
+      }
+    }
     nodes["couch-actions"] = {dataset: {actions: JSON.stringify({294: BATH_ACTIONS[294], 535: BATH_ACTIONS[535]})}};
     nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({actions, frames: {2: "crib-sit-", 64: "poop-64-"}})}};
     nodes["planner-0"].dataset.states = "3,24";
@@ -374,6 +387,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     bindEntryPlayback(doc, clock);
   } else {
     state = unmindful(createBabyState(doc, () => 0, () => binding));
+    if (cribScripts) state.voice.wait = 100; // Keep spontaneous chatter out of the drop and the first two actions.
     if (!feels) unfeeling(state);
     binding = bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]),
                               detail => events.push(["scuffle", detail]), goal => events.push(["resume", goal]),
@@ -473,6 +487,37 @@ test("a baby let go above the crib glides to the ledge's sit point during action
   assert.deepEqual(baby.ticks(5), Array(5).fill("crib-sit-0"));
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.layers(), ["backdrop", "baby", "crib front", "toy"]);
+});
+
+test("a crib in the house can play a gesture between its look and its sit", () => {
+  // Crib sound, second script of 577, a 60-second wait and a look at the player.
+  const baby = putToBed(nursery({cribScripts: true, words: [9, 4, 0, 0]}));
+  baby.ticks(25);
+  assert.deepEqual(baby.ticks(6), ["follow-3-13-0", "poop-64-0", "poop-64-1", "follow-13-3-0",
+                                  "crib-3-24-0", "crib-sit-0"]);
+  assert.equal(baby.transform(), "translate(785 280)");
+  assert.deepEqual([baby.kinds("baby-voice"), baby.words], [[], []]);
+});
+
+test("a crib in the house plays the cry before the baby's chosen gesture and keeps the sit point", () => {
+  for (const [variant, sound, draws, frames] of [
+    [0, "113", [4, 8, 12], ["bath-3-25-0", "bath-294-2-0", "bath-294-3-0"]],
+    [4, "112", [0, 4], ["bath-535-1-0"]],
+  ]) {
+    const baby = putToBed(nursery({cribScripts: true, words: [9, 0, 0, 0]}));
+    baby.state.lastSeatCry = 1;
+    assert.equal(baby.ticks(29).at(-1), "crib-sit-0");
+    assert.deepEqual(baby.kinds("baby-voice"), []);
+    // A recent cry gives 628 its 75 percent chance. Its 630 picks 112 or 113 before the body actions.
+    baby.words.push(296, variant, ...draws);
+    assert.equal(baby.tick(), "crib-24-3-0");
+    assert.deepEqual(baby.kinds("baby-voice"), [sound]);
+    assert.deepEqual(baby.ticks(frames.length), frames);
+    assert.equal(baby.transform(), "translate(785 280)");
+    assert.deepEqual(baby.words, []);
+    baby.press(785, 280);
+    assert.equal(baby.href(), "held-repickup-0");
+  }
 });
 
 function roomPillow(kind = "blue-pillow") {
