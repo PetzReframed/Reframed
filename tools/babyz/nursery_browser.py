@@ -2238,8 +2238,10 @@ nurseryToys.addEventListener("babyz-rattle-contact", () => playFoley(propSounds,
 nurseryToys.addEventListener("babyz-rattle-shake", () => {
   if (nurseryRattleShake?.paused !== false) nurseryRattleShake = playFoley(rattleSounds, "pickup");
 });"""
-    scripts = (f'<script type="module">{mobile_script}</script><script type="module">{picture_script}</script>'
-               + window_script)
+    # Optional room scripts become separate files in the hosted house. Omit absent ones so
+    # they cannot create an empty module in the runtime export.
+    scripts = "".join(f'<script type="module">{source}</script>'
+                      for source in (mobile_script, picture_script) if source) + window_script
     if bookshelf:
         scripts += closet_scripts(game_dir, language)
     if live_names:

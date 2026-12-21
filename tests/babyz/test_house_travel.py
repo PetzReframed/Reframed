@@ -811,7 +811,9 @@ class HousePageTests(unittest.TestCase):
         listing = json.loads(re.search(r'<script type="application/json" data-page-modules>(.*?)</script>', hosted)[1])
         self.assertTrue(listing)
         for name in [*listing, *re.findall(r'src="\./assets/([0-9a-f]{64}\.\w+)"', hosted)]:
-            self.assertTrue((site / "assets" / Path(name).name).is_file(), name)
+            asset = site / "assets" / Path(name).name
+            self.assertTrue(asset.is_file(), name)
+            self.assertGreater(asset.stat().st_size, 0, name)
 
     def test_voice_switch_carries_the_converted_words_and_a_page_without_it_has_none(self):
         # The words of voice_words.py, one of them able to end a script element were it written as it is.
