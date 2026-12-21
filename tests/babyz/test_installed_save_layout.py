@@ -21,6 +21,29 @@ class InstalledSaveLayoutTests(unittest.TestCase):
         start = self.exe.rva_offset(va - 0x400000, size)
         return self.exe.data[start:start + size]
 
+    def test_stock_cache_writer_places_areas_and_eyes_before_omissions(self):
+        # LnzInfo writes its two Linez objects independently. Follow a freshly built cache.
+        for at, target in ((0x5e89cf, 0x4ba2de), (0x5e89e1, 0x4ba2de), (0x4ba3a6, 0x4ba42b),
+                           (0x4bb449, 0x4f0e8b), (0x4bbe31, 0x4c3193)):
+            self.assertEqual(self.read(at, 5), b"\xe8" + struct.pack("<i", target - at - 5))
+        self.assertEqual(self.read(0x4ba3ab, 4), bytes.fromhex("c645d800"))  # NUL
+        self.assertEqual(self.read(0x4ba3fe, 3), bytes.fromhex("83c001"))  # strlen + 1
+        self.assertEqual(self.read(0x4ba415, 7), bytes.fromhex("6a0468f0bd6c00"))
+        self.assertEqual(self.read(0x6cbdf0, 4), CACHE_END[1:])
+        # References appear in output order, including the two literal zero columns.
+        for at, text in (
+                (0x4ba4d2, b"[Texture List]"), (0x4bab07, b"[Head Shot]"), (0x4badeb, b"[256 Eyelid Color]"),
+                (0x4bae9c, b"[Add Ball]"), (0x4bafdc, b"0 "), (0x4bb11d, b"[Thin/Fat]"),
+                (0x4bb223, b"[Move]"), (0x4bb370, b"[Project Ball]"),
+                (0x4f0f62, b"[Eyes]"), (0x4f1046, b"[Key Balls]"), (0x4bb45a, b"[Omissions]"),
+                (0x4bb50b, b"[Linez]"), (0x4bb6b6, b"[Polygons]"), (0x4bb810, b"[Ballz Info]"),
+                (0x4bb8c4, b"0 "), (0x4bb9a3, b"[Eyelash Info]"), (0x4bbd5c, b"[Paint Ballz]")):
+            self.assertEqual(self.read(at, 1), b"\x68")
+            pointer, = struct.unpack("<I", self.read(at + 1, 4))
+            self.assertEqual(self.read(pointer, len(text) + 1), text + b"\0")
+        head_balls, = struct.unpack("<I", self.read(0x6cc3f0 + 8 * 8, 4))
+        self.assertEqual(self.read(head_balls, 13), b"[Head Balls]\0")
+
     def test_house_area_and_grandma_are_separate_from_the_body_of_a_baby(self):
         # InitOberon and KillOberon pass the same name and CDataFile to Get/SetInstCString.
         self.assertEqual(self.read(0x6d0f50, 14), b"Oberon's Area\0")

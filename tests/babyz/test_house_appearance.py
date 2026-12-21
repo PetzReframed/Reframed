@@ -1,5 +1,6 @@
 """A stock house shares one animation between the original adoption choices."""
 
+from base64 import b64decode
 import json
 import os
 from pathlib import Path
@@ -7,7 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from server.petz.assets import PeFile
+from server.petz.assets import PeFile, lnz_sections, numbers
 from tests.babyz.baby_fixture import bitmap
 from tests.babyz.clothing_fixture import HAT, write_garment
 from tests.babyz.test_adoption import AppearanceModule, OWN
@@ -18,7 +19,10 @@ from tools.babyz.adoption import APPEARANCES, AdoptionCode, adoption_appearance
 from tools.babyz.adoption_variants import adoption_cache_runs, adoption_projections, adoption_variants
 from tools.babyz.assets.source import REFRAMED
 from tools.babyz.baby_model import house_appearances, live_frames, pack_layer, unpack_frame
+from tools.babyz.ball_raster import paint_list, texture_list
+from tools.babyz.clothing import CACHE_END
 from tools.babyz.entry_animation import frame_poses
+from tools.babyz.nursery_browser import matching_saved_appearance
 from tools.babyz.pose_preview import entry_pose_view
 
 
@@ -66,16 +70,105 @@ dark.bmp 0
         self.assertIn((), cache["runs"])
         self.compare_cache(module, cache, APPEARANCES[:2], (1, 2, 3, 20))
 
-    def test_cache_rows_match_all_converted_stock_adoption_forms(self):
+    def stock_module(self):
         folder = REFRAMED / "library/BabyzRez/lnz"
         if not folder.is_dir():
             self.skipTest("Check out resources/babyz to compare the stock appearance definitions.")
         module = AppearanceModule(APPEARANCES[0])
         module.resources = {("LNZ", name): (folder / f"{name}.lnz").read_bytes()
                             for name in ("BABYMASTER", *APPEARANCES)}
+        return module
+
+    def test_cache_rows_match_all_converted_stock_adoption_forms(self):
+        module = self.stock_module()
         cache = adoption_cache_runs(module)
         self.assertLess(len(json.dumps(cache, separators=(",", ":"))), sum(map(len, module.resources.values())))
         self.compare_cache(module, cache, APPEARANCES, (1, 2, 3, 20, 32767, 0x7fffffff))
+
+    def written_caches(self, module, forms, seed):
+        script = """
+import {readFileSync} from "node:fs";
+import {writeAdoptionCaches} from "./web/babyz/adoption-cache.mjs";
+const {cache, forms, seed} = JSON.parse(readFileSync(0, "utf8"));
+const bytes = forms.map(form => Buffer.from(writeAdoptionCaches(cache, form, seed)).toString("base64"));
+process.stdout.write(JSON.stringify(bytes));
+"""
+        data = {"cache": adoption_cache_runs(module), "forms": forms, "seed": seed}
+        result = subprocess.run([os.environ.get("NODE") or "node", "--input-type=module", "-e", script],
+                                input=json.dumps(data), encoding="utf-8", stdout=subprocess.PIPE,
+                                cwd=Path(__file__).resolve().parents[2], check=True, timeout=10)
+        for name, encoded in zip(forms, json.loads(result.stdout), strict=True):
+            pair = b64decode(encoded)
+            first = matching_saved_appearance(b"pfmagic1\0" + pair)
+            self.assertIsNotNone(first)
+            self.assertEqual(pair, (first + CACHE_END) * 2)
+            self.assertTrue(first.endswith(b"\n"))
+            self.assertNotRegex(first, rb"[^\x20-\x7e\n]")
+            yield name, lnz_sections(first)
+
+    def test_cache_writer_uses_record_defaults_and_normalizes_signed_directions(self):
+        data = OWN + b"""[Texture List]
+tile.bmp 0
+[Paint Ballz]
+1, 20, -0, 3, -4, 17, 4, 0, -1, -1, -1, 0, 0
+0, 10, 1, 0, 1, 8, 2, 0, 1, 0, -1
+[Linez]
+0, 1, 0
+0, 2, 0
+[Omissions]
+2
+"""
+        module = AppearanceModule(APPEARANCES[0], data)
+        for name in APPEARANCES[1:]:
+            module.resources["LNZ", name] = data
+        module.resources["LNZ", "BABYMASTER"] = b"""[Num Ballz]
+2
+[Species]
+3
+[Lnz Version]
+2
+[Draw Linez Before Ballz]
+0
+[Key Balls]
+1 head
+0 chest
+"""
+        [(_, text)] = self.written_caches(module, APPEARANCES[:1], 1)
+        self.assertEqual(text["texture list"], ["tile.bmp 0 256 256"])
+        self.assertEqual(text["add ball"], ["1 0 5 0 98 7 0 0 0 -1 48 8 0 -1 -1"])
+        self.assertEqual(text["linez"], ["0 1 0 -1 244 244 100 100 0 1"])
+        self.assertEqual(text["paint ballz"], ["0 10 0.707107 0 0.707107 248 2 0 1 0 -1 1",
+                                                "1 20 -0 0.6 -0.8 17 -1 0 -1 -1 -1 0"])
+
+    def test_all_stock_forms_write_matching_caches_with_selected_appearance(self):
+        module = self.stock_module()
+        seed = 20
+        for name, text in self.written_caches(module, APPEARANCES, seed):
+            with self.subTest(name=name):
+                source = adoption_appearance(module, AdoptionCode(name, seed, (), 50, False))
+                self.assertEqual(list(text)[:4], ["texture list", "num ballz", "lnz version", "species"])
+                self.assertNotIn("default linez file", text)
+                self.assertEqual(text["default glue ball"], ["10"])
+                self.assertEqual(text["head enlargement"], ["100", "0"])
+                self.assertEqual(text["256 eyelid color"], [source["256 eyelid color"][0] + " -1"])
+                self.assertEqual(texture_list(text["texture list"]), texture_list(source["texture list"]))
+                for key in ("head shot", "head balls", "eyes", "key balls", "project ball", "eyelash info"):
+                    self.assertEqual(list(map(numbers, text.get(key, []))), list(map(numbers, source.get(key, []))), key)
+                for key, size, zero in (("ballz info", 8, 2), ("add ball", 15, 6)):
+                    for line, original in zip(text[key], source[key], strict=True):
+                        row = numbers(line)
+                        self.assertEqual((len(row), row[zero]), (size, 0))
+                        self.assertEqual(row[zero + 1:], (numbers(original) + [-1])[:size][zero + 1:])
+                for line, original in zip(text["polygons"], source["polygons"], strict=True):
+                    # Each stock mouth has its own fill. Both unspecified edges inherit that color.
+                    a, b, c, d, fill, _, _, fuzz, texture = numbers(original)
+                    self.assertEqual(numbers(line), [a, b, c, d, fill, fill, fill, fuzz, texture, -1])
+                count = len(text["ballz info"]) + len(text["add ball"])
+                selected = sorted(paint_list(source["paint ballz"], count, name), key=lambda paint: paint["ball"])
+                for paint, expected in zip(paint_list(text["paint ballz"], count, name), selected, strict=True):
+                    for coordinate, value in zip(paint.pop("direction"), expected.pop("direction"), strict=True):
+                        self.assertAlmostEqual(coordinate, value, delta=1e-6)
+                    self.assertEqual(paint, expected)
 
     def test_seeded_choices_share_letter_draws_and_count_even_a_single_texture_choice(self):
         # The head and body change together. The added ball stays with the stock hairstyle.
