@@ -307,6 +307,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
+| [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
 | [A playmate missed the microphone turning off](bugs/port/playmate-missed-mute.md) | A playmate in a crib or entering a room kept reacting to a loud sound after the microphone was muted. |
 | [Playmates interrupted a bottle feed](bugs/port/drinking-playmate.md) | A baby drinking on the floor stays out of directed play until the bottle is released. |
 | [Restoring rooms could lose part of a visit](bugs/port/restore-retained-visits.md) | A baby left in the house keeps its visit count and current diaper countdown. |

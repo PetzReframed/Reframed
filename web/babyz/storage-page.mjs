@@ -1061,7 +1061,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const outfit = state && layout?.wardrobeAt && catalog ?
           nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent)) : null;
         return nativeFile(save, state, outfit, storage.getItem(babyzWordsKey(member.id)),
-          readFamiliar(storage.getItem(babyzFamiliarKey(member.id))));
+          readFamiliar(storage.getItem(babyzFamiliarKey(member.id))),
+          readIllness(storage, member.id)?.spots && !readSavedCare(save, layout?.spotLists)?.illness.spots);
       },
     };
     const certificate = doc.getElementById("babyz-certificate");
@@ -1260,7 +1261,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     return [];
   }
-  function nativeFile(save, state, outfit, changes, familiar) {
+  function nativeFile(save, state, outfit, changes, familiar, browserSpots) {
     const {name} = readBabySaveParts(save);
     // A saved name can include path separators and up to 255 Windows-1252 bytes.
     const exact = validBabyStem(name);
@@ -1281,6 +1282,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (expanded) bytes = expanded;
       else note += " This copy keeps the original toy memories. Back Up keeps new introductions.";
     }
+    if (browserSpots) {
+      note += " This copy cannot store the baby's spots.";
+      if (storage) note += " Back Up keeps the spots.";
+    }
     const file = new File([bytes], filename, {type: "application/octet-stream"});
     const warning = portraitNotice(bytes);
     return {file, done: "Started downloading " + filename + "." + (warning ? " " + warning.trimEnd() : "") + note +
@@ -1296,7 +1301,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const bytes = imported || spotLists !== undefined ?
       editCareFields(baby.save, changes, spotLists, transferFields()) : baby.save;
     return nativeFile(bytes, clothes, wardrobe, imported && section.dataset.wordStrengthChanges,
-      imported && [...section.familiarToys]);
+      imported && [...section.familiarToys], illness?.spots && !savedCare?.illness.spots);
   }
   downloadBaby?.addEventListener("click", () => {
     try {
@@ -1391,11 +1396,17 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         // A house rename can change the header during this visit. Match the current name too.
         const care = checkBabyCopy(imported ? baby.save : original, copy, spotLists, wardrobe, memory);
+        // The illness flag is independent of chicken pox. With no writable sizes, only this
+        // baby's browser record knows the pattern. Level 0 precedes the pox and 100 ends it.
+        const pox = care?.illness.spots === null && illness?.spots ? readCareFields(copy).brains[6] : 0;
+        const keepSpots = pox > 0 && pox < 100;
+        if (keepSpots) care.illness.spots = illness.spots;
         const choices = [care?.favoriteFood != null && "favorite food", care?.favoriteToy && "favorite toy and its time"]
           .filter(Boolean).join(" and ");
         const name = readBabySaveParts(copy).name;
         if (!confirm("Replace the saved care progress for " + name + " with this copy? " +
-          (care ? "This also replaces the illness and spots. Older downloads can carry the original values. " : "") +
+          (keepSpots ? "This replaces the illness and keeps this baby's spots in the browser. " :
+            care ? "This also replaces the illness and spots. Older downloads can carry the original values. " : "") +
           (care?.diaper != null ? "The diaper status comes from the file. " : "") +
           (care?.diaperClock ? "The diaper countdown and last dirty time also come from the file. " : "") +
           (care?.development ? "The file sets the skill levels and time out today and on previous days. " : "") +

@@ -283,6 +283,12 @@ CODE = (
     (0x56c2a0, "054e03000050682c2b7900e81c8d140083c40885c0750c8b4df481c196000000894df4c745e418fcffff"),
     (0x56c2ca, "8b1558487c008b82cc05000083e8648945d88b4df483c132894dd48b55d43b55d87e088d45d4894594eb068d4dd8894d948b55"
                "948955b48b45b48b08894dec8b15dc757c008955f0837df00175188b45ec508b4df451e840cef8ff83c4088945e8"),
+    # Group arrivals use the adopted index. A pair keeps 50 pixels at either end only when
+    # the range exceeds 150. Three babies take the midpoint and the two ends.
+    (0x56c330, "6a018b55f88b028b4df8ff901c0900008945dc8b4dec2b4df433d281f9960000000f9fc28855e0837df00275418b45dc894590"
+               "837d90017402eb1a8b4de081e1ff000000f7d91bc983e1328b55f403d18955e8eb178b45e025ff000000f7d81bc083e0328b4d"
+               "ec2bc8894de8eb378b55dc89558c837d8c017408837d8c02740aeb108b45f48945e8eb1b8b4dec894de8eb138b45ec2b45f499"
+               "2bc2d1f88b55f403d08955e8"),
     (0x56c3d5, "8b45e8508b4de4518d55cc528b45f88b108b4df8ff52446ace6abae870cdf8ff83c4088b4d0c8941506a326a14e85ecdf8ff83"
                "c4088b550c894254"),
     # Its crawl goes toward the shell's left + 400 at that height, and it moves on to step 4 once the rectangle's left

@@ -3623,6 +3623,30 @@ test("a downloaded illness survives a reload and Back Up, including an earlier b
   assert.deepEqual([values.sick, values.spots, values.brain4, values.brain6], ["1", current.spots, "24", "5"]);
 });
 
+test("Restore keeps this baby's browser spots only during active chicken pox without saved spot slots", async () => {
+  const spots = "01" + "0".repeat(15), other = "1" + "0".repeat(16);
+  for (const [level, slots, expected] of [[6, false, spots], [0, false, null], [100, false, null], [6, true, other]]) {
+    const save = illnessSave(slots ? {} : {sizes: [], numbers: []});
+    const id = await sha256(save), storage = memoryStorage(), files = [];
+    let reloads = 0;
+    const page = illnessPage(save, id, storage, {download: file => files.push(file), confirm: () => true,
+      reload: () => reloads++});
+    page.feed({chickenPox: level});
+    page.illness({sick: false, spots: level === 6 ? other : null});
+    page.nodes["babyz-download-baby"].click();
+    const notice = page.status();
+    page.illness({sick: true, spots});
+    const chooser = page.nodes["babyz-restore-file"];
+    chooser.files = files;
+    await chooser.change();
+    assert.equal(reloads, 1, page.status());
+    assert.deepEqual(JSON.parse(storage.getItem(babyzIllnessKey(id))), {sick: false, spots: expected});
+    const next = illnessPage(save, id, storage).nodes["babyz-storage"].dataset;
+    assert.equal(next.spots, expected ?? undefined);
+    assert.equal(/Back Up keeps.*spots/.test(notice), level === 6 && !slots);
+  }
+});
+
 test("a local download carries changes without storage and restores over a newer illness only on confirmation", async () => {
   const save = illnessSave(), id = await sha256(save), storage = memoryStorage(), downloads = [];
   const offline = illnessPage(save, id, null, {download: file => downloads.push(file)});

@@ -837,6 +837,33 @@ test("an arriving baby goes in from the left at a drawn height, clipped to the w
                    {start: [-190, 780], end: [31, 780]});
 });
 
+test("playmates use their own travel height, leaving the first random draw for the turn", () => {
+  const rect = [-10, 0, 30, 40];
+  function heights(count, bottom, yard = false) {
+    return Array.from({length: count}, (_, index) => {
+      const words = [44, 400];
+      const placed = arrivalPlacement(rect, 300, [0, 0, 1024, bottom], yard, () => words.shift(), index, count);
+      assert.deepEqual([placed.turn, placed.inset, ...words], [-59, 27]);
+      assert.equal(placed.start[1], placed.target[1] - 20);
+      return placed.target[1];
+    });
+  }
+  assert.deepEqual(heights(2, 768), [618, 400]);
+  assert.deepEqual(heights(2, 600), [500, 350]);
+  assert.deepEqual(heights(2, 601), [451, 400]);
+  assert.deepEqual(heights(3, 767), [508, 350, 667]);
+  assert.deepEqual(heights(3, 768, true), [584, 500, 668]);
+  assert.deepEqual(heights(3, 480), [375, 350, 400]);
+});
+
+test("travel height follows the selected playmates even with another baby still in the crib", () => {
+  const baby = arrivingBaby([8, 0, 400]);
+  baby.scene.querySelectorAll = selector => selector === "use[data-playmate]" ? [{}, {}] : [];
+  baby.binding.arrive("Kitchen", 2);
+  assert.equal(baby.attributes.get("transform"), "translate(-190 648)");
+  assert.deepEqual(baby.words, []);
+});
+
 test("the arriving baby shows the entry action's last frame and appears where its crawl ends", () => {
   // Five hidden updates, a height of 351, the turn's draw and an inset of 27. Word 0 then draws the goal after the
   // arrival's. This pose view holds no walk, so the page does not play the way in.

@@ -118,7 +118,8 @@ export function arrivalUpdates(rand15) {
   return rand2(3, 6, rand15);
 }
 
-export function arrivalPlacement([left, top, , bottom], floor, [shellLeft, shellTop, , shellBottom], backYard, rand15) {
+export function arrivalPlacement([left, top, , bottom], floor, [shellLeft, shellTop, , shellBottom], backYard, rand15,
+                                 index = 0, count = 1) {
   // For the one adopted baby, BabyPlanEnterPlayscene::Execute puts the baby's draw point at x -1000 and at a height
   // drawn from 50 below the horizon ten pixels inside the room's left edge, 150 more in the Back Yard, to 100 above the
   // room's bottom, or to 50 below the first when that is lower (VA 0x56c216-0x56c32a). SetDrawPoint halves the
@@ -131,7 +132,15 @@ export function arrivalPlacement([left, top, , bottom], floor, [shellLeft, shell
   // inside the room (VA 0x56c3fe-0x56c43e, 0x56c4d1-0x56c4fb). The rectangle is the frame's, relative to its
   // translation. `end` is the place of a baby whose way in the page does not play.
   const low = floor + 50 + (backYard ? 150 : 0);
-  const height = rand2(low, Math.max(shellBottom - 100, low + 50), rand15);
+  const high = Math.max(shellBottom - 100, low + 50);
+  // With company the adopted index determines the height. Only a pair in a deep room
+  // leaves a margin at both ends (BabyPlanEnterPlayscene, 0x56c309–0x56c3d5).
+  let height;
+  if (count === 1) height = rand2(low, high, rand15);
+  else if (count === 2) {
+    const margin = high - low > 150 ? 50 : 0;
+    height = index === 1 ? low + margin : high - margin;
+  } else height = index === 1 ? low : index === 2 ? high : low + Math.trunc((high - low) / 2);
   let y = height - Math.trunc((top + bottom) / 2);
   y = Math.max(shellTop - (backYard ? 1300 : 300) - top, Math.min(shellBottom + 200 - bottom, y));
   const turn = rand2(-70, -50, rand15);
@@ -11167,7 +11176,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     status.textContent = "";
   }
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) scene.addEventListener(type, release);
-  function arrive(room) {
+  function arrive(room, index = 0) {
     // The house page moves the baby into this room with the player (house-travel.mjs, babyz/travel.md). Leaving the
     // last room emptied the baby's queue, as BabySprite::ResetCharacter does (VA 0x58e338), and
     // SwitchToNewEnvironment does so again here (VA 0x58e82f). The page shows the entry action's last frame, as after
@@ -11201,9 +11210,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     showFrame("entry-reference-" + last);
     roomPose.setAttribute("transform", "translate(0 0)");
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
+    // All selected playmates have a place in every room, including a baby that stayed
+    // in its crib. The order of their layers can change when the crib is in use.
+    const count = 1 + (scene.querySelectorAll?.("use[data-playmate]").length ?? 0);
     const {start, end, turn: inward, inset, target} = arrivalPlacement(
       drawRect(), floorAt(box.x + 10), [box.x, box.y, box.x + box.width, box.y + box.height], room === "Back Yard",
-      random);
+      random, index, count);
     roomPose.setAttribute("transform", `translate(${start[0]} ${start[1]})`);
     // BabySprite::RunUpdate counts those updates down from the one the player arrives in, and the baby is drawn
     // again in the update the count reaches 0 (VA 0x587c38-0x587c5a).
@@ -11467,7 +11479,7 @@ function bindPlaymate({doc, pose, index, count}, clock, primary) {
       if (!bindings.has(pose)) bindings.set(pose, bindActor(doc, pose, () => {}, clock, state));
       binding = bindings.get(pose);
       if (travel) {
-        binding.arrive(pose.closest(".scene").dataset.room);
+        binding.arrive(pose.closest(".scene").dataset.room, index);
         return;
       }
       if (count === 2 && primary?.ownerSVGElement.parentNode === pose.ownerSVGElement.parentNode) {
