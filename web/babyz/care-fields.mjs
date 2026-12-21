@@ -19,7 +19,7 @@ const WRITABLE_BRAINS = {energy: 0, fullness: 1, fatness: 2, sickness: 3, medici
 
 // A prepared page has the appearance and script of one save. Accept a downloaded copy only if the
 // care writer can reproduce it from that save, including both checksums and every portrait byte.
-export function checkBabyCopy(original, copy, spotLists, wardrobe, memory) {
+export function checkBabyCopy(original, copy, spotLists, wardrobe, memory, writableWords) {
   const before = readCareFields(original), after = readCareFields(copy);
   const fields = {};
   for (const [name, i] of Object.entries(WRITABLE_BRAINS)) {
@@ -32,7 +32,7 @@ export function checkBabyCopy(original, copy, spotLists, wardrobe, memory) {
   let save = editCareFields(original, fields, spotLists, care ?? {});
   // Reproduce just the strengths at the original offsets. The final comparison also checks every
   // token id, count and phoneme, even when this room has no dictionary.
-  if (memory?.length) save = memory.write(save, memory.read(copy));
+  if (memory?.length) save = memory.write(save, memory.read(copy), writableWords);
   const clothes = wardrobe?.read(copy);
   const expected = clothes ? wardrobe.dress(save, clothes) : save;
   if (expected.length !== copy.length || expected.some((byte, i) => copy[i] !== byte)) {
@@ -99,9 +99,10 @@ export function nativeWordMemory(original, at, spotLists) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     return slots.map(({id, phonemes, offset}) => [id, phonemes, view.getInt32(offset, true)]);
   }
-  function write(bytes, words) {
+  function write(bytes, words, writable) {
     const copy = new Uint8Array(bytes), view = new DataView(copy.buffer);
     for (const [i, slot] of slots.entries()) {
+      if (writable && !writable.has(i)) continue;
       const [id, phonemes, strength] = words[i];
       if (id !== slot.id || phonemes !== slot.phonemes || !validStrength(strength)) {
         throw new Error("Invalid saved word strength.");
@@ -137,13 +138,14 @@ export function encodeWordMemory(words) {
   return bytes;
 }
 
-// Only a completely parsed house import with an empty word list can gain vocabulary.
-// Restore reverses that insertion before checkBabyCopy compares the remaining bytes.
-export function transferFirstWords(bytes, layout, words, limit) {
+// Append new pronunciations after the original rows. Restore removes just that addition
+// before checkBabyCopy compares the original words and the rest of the file.
+export function transferFirstWords(bytes, layout, words, limit, prefix = 0) {
   const start = layout.wordsAt, end = layout.spotLists - 25;
   const memory = nativeWordMemory(bytes, start, layout.spotLists);
-  if (!memory || (memory.length === 0) === (words.length === 0)) return null;
-  return replaceRecord(bytes, start, end, encodeWordMemory(words), limit);
+  if (!memory || prefix > memory.length || (memory.length === prefix) === (words.length === 0)) return null;
+  const rows = prefix ? memory.read(bytes).slice(0, prefix).concat(words) : words;
+  return replaceRecord(bytes, start, end, encodeWordMemory(rows), limit);
 }
 
 function replaceRecord(bytes, start, end, record, limit) {

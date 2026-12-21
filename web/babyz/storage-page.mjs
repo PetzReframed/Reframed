@@ -62,8 +62,9 @@ const UNUSABLE = "The baby this browser keeps for this page cannot be read, so t
 function speechDictionary(doc) {
   const data = doc.getElementById("babyz-voice-words");
   if (!data) return;
-  const dictionary = new Map(), bySound = new Map(), defaults = [];
+  const dictionary = new Map(), bySound = new Map(), defaults = [], objects = new Map();
   for (const row of JSON.parse(data.textContent).concepts) {
+    if (row.concept >= 88 && row.concept <= 116) objects.set(row.concept, row.entries.flatMap(entry => entry.talk));
     for (const entry of row.entries) {
       for (const [id, phonemes] of entry.talk) {
         dictionary.set(id, phonemes);
@@ -81,15 +82,17 @@ function speechDictionary(doc) {
   // A repeated sound would get a different id when the original remaps the list.
   // Keep changes in browser storage if this dictionary cannot round-trip.
   const unique = defaults.length === dictionary.size && defaults.length === bySound.size;
-  function complete(changes) {
-    if (!unique) return;
-    let rows;
+  function unpack(changes) {
     try {
-      rows = JSON.parse(changes);
+      const rows = JSON.parse(changes);
+      if (Array.isArray(rows) && rows.length && rows.every(row => Array.isArray(row) && row.length === 3 && matches(...row))) return rows;
     } catch {
-      return;
+      // A broken browser list cannot replace a file's words.
     }
-    if (!Array.isArray(rows) || !rows.length || !rows.every(row => Array.isArray(row) && row.length === 3 && matches(...row))) return;
+  }
+  function complete(changes) {
+    const rows = unique && unpack(changes);
+    if (!rows) return;
     const updates = new Map(rows.map(([id, , strength]) => [id, strength]));
     return defaults.map(([id, sounds, score]) => [id, sounds, updates.get(id) ?? score]);
   }
@@ -97,16 +100,56 @@ function speechDictionary(doc) {
     return unique && rows?.length === defaults.length &&
       rows.every((row, i) => row[0] === defaults[i][0] && matches(...row));
   }
-  return {dictionary, bySound, matches, complete, accepts};
+  // PossibleNewObjectWord (0x43536a) adds all missing talk tokens in entry order at strength zero.
+  // An unfamiliar sound keeps its old index, so GetWord (0x59969a) can still find it there.
+  function partial(saved) {
+    const words = new Map(), writable = new Set(), occupied = new Set(), missing = new Map();
+    for (const [i, word] of saved.entries()) {
+      const id = bySound.get(word[1].join());
+      if (id !== undefined && !occupied.has(id)) {
+        words.set(id, word);
+        writable.add(i);
+      }
+      occupied.add(id ?? word[0]);
+    }
+    if (unique) for (const [concept, tokens] of objects) {
+      const additions = tokens.filter(([id]) => !occupied.has(id)).map(([id, sounds]) => [id, sounds, 0]);
+      if (additions.length) missing.set(concept, additions);
+    }
+    // Encounters can happen in any order, but each contributes its complete group only once.
+    function accepts(rows) {
+      if (!rows?.length) return false;
+      const remaining = new Map(Array.from(missing.values(), group => [group[0][0], group]));
+      for (let i = 0; i < rows.length;) {
+        const first = rows[i][0], group = remaining.get(first);
+        if (!group) return false;
+        remaining.delete(first);
+        for (const [id] of group) if (rows[i]?.[0] !== id || !matches(...rows[i++])) return false;
+      }
+      return true;
+    }
+    return {words, writable, missing, accepts};
+  }
+  return {dictionary, matches, complete, accepts, unpack, partial};
 }
 
-function bindWordStrengths(doc, section, {dictionary, bySound, matches}, saved, prior, keep) {
-  const words = new Map();
-  if (saved.length) {
-    for (const word of saved) {
-      const id = bySound.get(word[1].join());
-      if (id !== undefined && !words.has(id)) words.set(id, word);
+function bindWordStrengths(doc, section, {dictionary, matches, unpack, partial}, saved, prior, keep) {
+  const native = saved.length ? partial(saved) : null;
+  const words = native?.words ?? new Map(), extra = [];
+  if (native) {
+    const rows = prior && unpack(prior);
+    if (native.accepts(rows)) {
+      extra.push(...rows);
+      for (const row of rows) words.set(row[0], row);
     }
+    section.learnObjectWord = concept => {
+      const group = native.missing.get(concept);
+      if (!group || words.has(group[0][0])) return;
+      for (const row of group) words.set(row[0], row);
+      extra.push(...group);
+      keep(publish(), false);
+      return group;
+    };
   } else if (prior) {
     try {
       const list = JSON.parse(prior);
@@ -121,8 +164,9 @@ function bindWordStrengths(doc, section, {dictionary, bySound, matches}, saved, 
   }
   function publish() {
     const json = JSON.stringify(Array.from(words, ([id, [, phonemes, strength]]) => [id, phonemes, strength]));
-    section.dataset[saved.length ? "wordStrengths" : "wordStrengthChanges"] = json;
-    return json;
+    if (native) section.dataset.wordStrengths = json;
+    if (!native || extra.length) section.dataset.wordStrengthChanges = native ? JSON.stringify(extra) : json;
+    return section.dataset.wordStrengthChanges;
   }
   if (saved.length || words.size) publish();
   doc.addEventListener("babyz-word-strength", event => {
@@ -133,7 +177,7 @@ function bindWordStrengths(doc, section, {dictionary, bySound, matches}, saved, 
       if (!words.has(id)) words.set(id, [id, dictionary.get(id), strength]);
       words.get(id)[2] = strength;
     }
-    keep(publish());
+    keep(publish(), saved.length > 0);
   });
 }
 
@@ -507,15 +551,16 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const speech = baby && (adoptionId || memory || naming) && speechDictionary(doc);
   if (speech && (adoptionId || memory)) {
     const key = babyzWordsKey(baby.id), saved = memory ? memory.read(baby.save) : [];
-    bindWordStrengths(doc, section, speech, saved, previous.get(key), json => {
-      try {
-        if (saved.length) {
+    bindWordStrengths(doc, section, speech, saved, previous.get(key), (json, update) => {
+      if (update) {
+        try {
           baby.save = memory.write(baby.save, saved);
           saveNative(null);
-        } else if (kept) write(key, json);
-      } catch {
-        // A failed write leaves the learned word with this visit.
+        } catch {
+          // A failed write leaves the learned word with this visit.
+        }
       }
+      if (json) keepSetting(key, json, false);
     });
   }
   if (baby && (adoptionId || savedCare)) {
@@ -1295,11 +1340,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const {filename, nameWarning} = babyDownloadName(name);
     const dressed = state && outfit?.dress(save, state);
     let bytes = dressed || save, note = "";
-    if (changes) {
+    if (changes && changes !== "[]") {
       const layout = savedBabyLayout(bytes);
       if (layout) {
-        const words = speech?.complete(changes);
-        const expanded = words && transferFirstWords(bytes, layout, words, HOUSE_SAVE_BYTES);
+        const saved = nativeWordMemory(bytes, layout.wordsAt, layout.spotLists)?.read(bytes);
+        const words = saved?.length ? speech?.unpack(changes) : speech?.complete(changes);
+        const expanded = words && (!saved?.length || speech.partial(saved).accepts(words)) &&
+          transferFirstWords(bytes, layout, words, HOUSE_SAVE_BYTES, saved?.length);
         if (expanded) bytes = expanded;
         else note = " This copy keeps the original word list. Back Up keeps browser scores.";
       }
@@ -1425,16 +1472,20 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
             if (added) ({copy, spots} = added);
           }
         }
+        const partial = memory?.length && speech?.partial(memory.read(original));
         if (copy.length !== original.length) {
-          if (!larger || memory?.length !== 0 || !speech) throw new Error("The file size does not match this page's baby.");
+          if (!larger || !memory || !speech) throw new Error("The file size does not match this page's baby.");
           const layout = savedBabyLayout(copy);
           const list = layout && nativeWordMemory(copy, layout.wordsAt, layout.spotLists);
-          learned = list?.read(copy);
-          if (!speech.accepts(learned)) throw new Error("The word list does not match this house.");
-          copy = transferFirstWords(copy, layout, [], HOUSE_SAVE_BYTES);
+          learned = list?.read(copy).slice(memory.length);
+          if (!(partial || speech).accepts(learned)) throw new Error("The word list does not match this house.");
+          copy = transferFirstWords(copy, layout, [], HOUSE_SAVE_BYTES, memory.length);
+        } else if (partial && previous.get(babyzWordsKey(baby.id))) {
+          // This earlier copy predates all the new object words.
+          learned = [];
         }
         // A house rename can change the header during this visit. Match the current name too.
-        const care = checkBabyCopy(imported ? baby.save : original, copy, spotLists, wardrobe, memory);
+        const care = checkBabyCopy(imported ? baby.save : original, copy, spotLists, wardrobe, memory, partial?.writable ?? new Set());
         if (spots) care.illness.spots = spots;
         // The illness flag is independent of chicken pox. With no writable sizes, only this
         // baby's browser record knows the pattern. Level 0 precedes the pox and 100 ends it.

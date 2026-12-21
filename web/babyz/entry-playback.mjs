@@ -450,7 +450,7 @@ function overlap(value, range, mask, target, width) {
   return Math.max(0, 100 - Math.trunc(100 * Math.abs(value - target) / (range + width + 1)));
 }
 
-function spriteBonus(sprite, traits, associations, milliseconds = 0) {
+function spriteAttitude(sprite, traits, associations, milliseconds = 0) {
   // SpriteDescriptor (0x5b9216) makes state masks from adjectives 0..7 and points from 8..38.
   // An unknown adjective or trait contributes neither a score nor a weight (0x5b8fb8-0x5b8ff3).
   const data = (sprite.toy ?? sprite).dataset;
@@ -475,7 +475,11 @@ function spriteBonus(sprite, traits, associations, milliseconds = 0) {
   // 0x5b596d). With no data the middle attitude 50 gives a match of 51 and a bonus of 17.
   const similarity = weights > 0 ? Math.trunc(total / weights) : 50;
   const association = associations?.get(Number(data?.toyClass)) ?? 0;
-  const attitude = Math.min(100, Math.max(0, similarity + association));
+  return Math.min(100, Math.max(0, similarity + association));
+}
+
+function spriteBonus(sprite, traits, associations, milliseconds) {
+  const attitude = spriteAttitude(sprite, traits, associations, milliseconds);
   return Math.trunc(overlap(attitude, 0, false, 100, 100) / 3);
 }
 
@@ -558,7 +562,8 @@ function sleepGoal(energy, weight = 25) {
 
 export function searchEventGoals(event, sprite, rect, shell, crying = false, poop = false, cry = null,
                                  ok = () => true, {playing = false, energy = 100, fullness = 50, cryConcept = -1,
-                                                   favoriteFood = -1, favoriteFoods = [], favoriteToys = [], traitFive = () => 50,
+                                                   favoriteFood = -1, favoriteFoods = [], favoriteToys = [],
+                                                   favoriteSprite = null, traitFive = () => 50,
                                                    eating = false, activeTarget = null, inHand = false,
                                                    building = false, playingWithBlock = false, afterLook = false,
                                                    speechStage = 0, talking = false, recordPlaying = false, hasWord = null,
@@ -584,12 +589,13 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // FilterCryingForIt (VA 0x551748) asks IsThisSpriteComforting afresh for each goal. Only the
   // Milk Bottle has Edible 1 (module VA 0x100011db) and also passes a cry for its concept (0x5518fa).
   const milk = event === 20 && Boolean(sprite.dataset?.nippleBall);
-  // IsThisSpriteAFavorite (0x59088c-0x5909cf) accepts a saved toy or food by its word concept.
+  // IsThisSpriteAFavorite accepts saved concepts and the exact personality favorite (0x59088c–0x590a1f).
   // A favorite still draws for comfort and hunger. The Record Player shares concept 104 with the records.
   const food = handFood(sprite);
   const concept = food ?? sprite.concept ?? (sprite.type === 47 ? 104 : toyConcept(sprite.toy ?? sprite));
   const block = sprite.type === 6 || sprite.dataset?.toyKind === "block" ? sprite.toy ?? sprite : null;
-  const passesComfort = () => !crying || spriteComforts(sprite, fullness, percent, milk) || favoriteToys.includes(concept) ||
+  const passesComfort = () => !crying || spriteComforts(sprite, fullness, percent, milk) ||
+    favoriteSprite === (sprite.toy ?? sprite) || favoriteToys.includes(concept) ||
     ((block || sprite.type === 1) && cryConcept === concept) ||
     (milk && (favoriteFood === BOTTLE_CONCEPT || favoriteFoods.includes(BOTTLE_CONCEPT) || cryConcept === BOTTLE_CONCEPT)) ||
     (food !== undefined && (favoriteFood === food || favoriteFoods.includes(food) || cryConcept === food));
@@ -2096,6 +2102,8 @@ export function createGoalManager(page) {
     // held one. A percent draw below 25 adds goal 6, the drop, at priority 99 with no sprite, and any other goal 37,
     // the throw, at priority 99 with the held sprite (0x5abe20-0x5abe9b, 0x5ac04f, babyz/toys.md#throwing-the-toy).
     if (index === 0) releaseBefore(slots[0], page.heldSprite?.());
+    // AddGoal calls PossibleNewObjectWord for the accepted goal's primary sprite (0x5ac1f7).
+    if (sprite) page.objectWord?.(wantConcept(sprite));
   }
   function releaseBefore({id, priority, sprite}, held) {
     if (!held || id === 6 || id === 37 || priority >= 100) return;
@@ -3008,7 +3016,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
     voice.child = Number(stored?.loadType) === 2 ? "SH" : Number(stored?.loadType) === 3 ? "CR" : "";
     const dictionary = doc.getElementById("babyz-voice-words");
     if (dictionary) {
-      voice.words = speechMemory(JSON.parse(dictionary.textContent), stored);
+      voice.words = speechMemory(JSON.parse(dictionary.textContent), stored, section?.learnObjectWord);
       voice.tones = JSON.parse(doc.getElementById("baby-voice").dataset.phonemes ?? "null");
     }
     voice.said = {actions: [babySound(random, development[1])]};
@@ -3425,6 +3433,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const goals = createGoalManager({
     frames: () => baby.ticks,
     asleep: areWeAsleep,
+    objectWord: concept => baby?.voice?.words?.objectWord?.(concept),
     started: name => onResume?.(name),
     generate: generateGoal,
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
@@ -7695,6 +7704,38 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The movable toys shown in the baby's room, which the page takes for GetAllToys (lookAround).
   const shownToys = () => Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? [])
     .filter(toy => toy.dataset?.tubSlot === undefined && (!toy.dataset?.babyHolder || toy.dataset.babyHolder === actor));
+  // GetAllToys(1, 0, list, 1, 0) adds a type and size check to the ordinary kind 6, non-31 match
+  // (0x5d70e7–0x5d7218). Limited previews can have a size without a full set of adjectives.
+  function inFavoriteList(toy) {
+    const values = toy.dataset.toyAdjectives?.split(",", 9);
+    return (!values || (Number(values[0]) === 6 && ![31, 55].includes(Number(values[2])))) &&
+      Number(toy.dataset.toySize ?? values?.[8] ?? -1) <= 99;
+  }
+  function favoriteAssociation() {
+    // Personality::GetFavoriteSprite (0x5b5193) takes the first sprite for each known class.
+    // Use the room's shown toys in page order for the live sprite list. Only a strictly better
+    // attitude replaces the winner, so ties follow the order of the baby's associations.
+    if (!baby.spriteAssociations.size) return null;
+    const toys = shownToys(), milliseconds = clock.performance?.now() ?? 0;
+    let best = null, highest = 0;
+    for (const id of baby.spriteAssociations.keys()) {
+      const toy = toys.find(item => Number(item.dataset.toyClass) === id);
+      const values = toy?.dataset.toyAdjectives?.split(",", 3);
+      if (!values || Number(values[0]) !== 6 || [5, 8].includes(Number(values[2]))) continue;
+      const score = spriteAttitude(toy, baby.spriteTraits, baby.spriteAssociations, milliseconds);
+      if (score > highest) {
+        best = toy;
+        highest = score;
+      }
+    }
+    // GetFavoriteAssociation (0x57ea6b) checks the winning sprite after the search, with no second choice.
+    return best && inFavoriteList(best) ? best : null;
+  }
+  function favoriteToyConcepts() {
+    // GetAFavoriteConcept appends the winner's word after the current favorite (0x58fd70–0x58fdc8).
+    const concepts = toyFavorites(), extra = toyConcept(favoriteAssociation());
+    return extra >= 0 ? [...concepts, extra] : concepts;
+  }
   function toyThere(toy) {
     if (toy?.dataset?.babyHolder && toy.dataset.babyHolder !== actor) return false;
     // Separate Kitchen models leave the tray for the baby's hand. A player can put that copy away.
@@ -7818,8 +7859,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // +0x334) answers true: of the toys only a live plant, a seed between SetLive and SetDead (Sprite_Seed::GetRooted,
     // 0x6a94e7), which on the page shows a frame of its Used or Bloom groups (web/babyz/intercom.mjs bloomGroup). The
     // list holds a toy wherever it lies in the room, on furniture above the horizon as well: state 33 then goes to the
-    // point below it (walkTarget). The page leaves out the association a personality can add to the favorites
-    // (GetFavoriteAssociation, slot +0x774).
+    // point below it (walkTarget).
     if (!walksLive || seat?.state !== "floor" || voice?.cry || !okToDoStuff()) return null;
     percentChance(50);
     // A toy takes part while the page can measure it.
@@ -7829,9 +7869,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // GetAFavoriteConcept(1, 1) takes a draw among the matching toys, one entry per toy (0x59005f-0x590185).
     // GetAFavoriteSprite then draws among all copies with that concept (0x590566-0x590647). A 25 percent
     // draw sends GenericFindToyMatch on to the ordinary search (0x5945ea-0x594601).
-    const concepts = toyFavorites();
+    const concepts = favoriteToyConcepts();
     if (concepts.length) {
-      const favorites = toys.filter(toy => concepts.includes(toyConcept(toy)));
+      const favorites = toys.filter(toy => concepts.includes(toyConcept(toy)) && inFavoriteList(toy));
       if (favorites.length) {
         const concept = toyConcept(favorites[rand2(0, favorites.length - 1, random)]);
         const copies = favorites.filter(toy => toyConcept(toy) === concept);
@@ -8116,8 +8156,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.addGoal({id: large ? 23 : 26, priority: 99, sprite: toy});
   }
   function comforting(sprite) {
-    const food = handFood(sprite);
-    return spriteComforts(sprite, fullness(), () => (random() >> 2) % 100, food !== undefined) ||
+    const food = handFood(sprite), favorite = favoriteAssociation() === (sprite.toy ?? sprite);
+    return spriteComforts(sprite, fullness(), () => (random() >> 2) % 100, food !== undefined) || favorite ||
       (food === undefined ? toyFavorites().includes(toyConcept(sprite)) :
         baby.favoriteFood === food || favoriteFoods.includes(food));
   }
@@ -9930,7 +9970,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                             cries ? () => cryFilter(0) : null, okToDoStuff,
                             {afterLook, fromHand, canSleep, playing: goals.active().id === 22, energy: energy(), fullness: fullness(),
                              cryConcept: voice?.cry?.concept, favoriteFood: baby.favoriteFood, favoriteFoods,
-                             favoriteToys: toyFavorites(), activeTarget: goals.active().sprite,
+                             favoriteToys: toyFavorites(), favoriteSprite: voice?.cry ? favoriteAssociation() : null,
+                             activeTarget: goals.active().sprite,
                              noticed, chooseInstrument, traitFive, goalTraits: baby.goalTraits, spriteTraits: baby.spriteTraits,
                              spriteAssociations: baby.spriteAssociations, milliseconds: clock.performance?.now() ?? 0,
                              speechStage: baby.development[1], talking: goals.slots.some(goal => goal.id === 35),
@@ -10252,7 +10293,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function favoriteConcept(food) {
     // GetAFavoriteConcept appends the current favorite to a copy of the list (0x58fd11-0x58fe90).
-    if (!food) return chooseConcept(toyFavorites());
+    if (!food) return chooseConcept(favoriteToyConcepts());
     return chooseConcept(baby.favoriteFood === -1 ? favoriteFoods : [...favoriteFoods, baby.favoriteFood]);
   }
   function pickFavoriteFood(choose) {

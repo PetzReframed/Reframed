@@ -1911,6 +1911,88 @@ for (const placed of [false, true]) {
   });
 }
 
+function personalityToy(id, kind, toyClass, type, size = 50) {
+  const toy = discoveryToy(id, kind, toyClass);
+  const values = Array(39).fill(-1);
+  values[0] = 6;
+  values[2] = type;
+  values[6] = kind === "star-ball" ? 4 : 0;
+  values[8] = size;
+  Object.assign(toy.dataset, {toyAdjectives: values.join(","), toySize: String(size)});
+  return toy;
+}
+
+function personalityRequest(toys, associations) {
+  const stored = {fullness: "70", favoriteToys: "96", favoriteToy: "89", favoriteToyTime: "99999"};
+  const state = poopState({status: 0, time: 100_000, countdown: 4000, block: 0}, stored);
+  state.spriteAssociations = new Map(associations);
+  state.spriteTraits[6] = {value: 1, mask: true, weight: 100, mode: 1};
+  // Ask for a toy. Index 2 takes the association after the saved and current favorites, or wraps
+  // to the saved block when there are only two choices. The last word keeps the choice.
+  const baby = idleBaby({voice: true, poop: true, crawl: true, live: true, spins: true, walk: true, play: true,
+                         toys, entry: "24,24", sit: 400, state, stored, words: [0, 240, 8, 80], now: () => 100_000_000});
+  baby.binding.enter();
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.sent("favorite-toy"), []);
+  assert.deepEqual([state.favoriteToy, state.favoriteToyTime], [89, 99999]);
+  return state.want.concept;
+}
+
+test("a personality favorite adds its word to a request using the first highest positive attitude", () => {
+  const ball = personalityToy("first", "star-ball", 10003, 2);
+  const rattle = personalityToy("second", "rattle", 10061, 45);
+  // The rattle matches state 0. The ball has no weighted overlap and scores 50. Raw scores
+  // 50 and 51 both give play bonus 17. A tie follows association order even in the opposite room order.
+  assert.equal(personalityRequest([ball, rattle], [[10003, 0], [10061, -49]]), 90);
+  assert.equal(personalityRequest([rattle, ball], [[10003, 0], [10061, -50]]), 88);
+  assert.equal(personalityRequest([rattle, ball], [[10003, -50], [10061, -100]]), 96);
+  assert.equal(personalityRequest([rattle, ball], [[10003, 0]]), 88);
+});
+
+test("a personality favorite scores the first copy per class before checking size and room eligibility", () => {
+  const ball = personalityToy("ball", "star-ball", 10003, 2);
+  const extra = (type, size) => personalityToy("first", "rattle", 10061, type, size);
+  const known = [[10003, 0], [10061, 0]];
+  for (const type of [5, 8]) assert.equal(personalityRequest([extra(type, 50), ball], known), 88);
+  for (const type of [31, 55]) assert.equal(personalityRequest([extra(type, 50), ball], known), 96);
+  const smaller = personalityToy("second", "rattle", 10061, 45, 99);
+  assert.equal(personalityRequest([extra(45, 100), smaller, ball], known), 96);
+  assert.equal(personalityRequest([smaller, extra(45, 100), ball], known), 90);
+  // A limited preview supplies a class for familiarity without a sprite descriptor.
+  assert.equal(personalityRequest([discoveryToy("limited", "rattle", 10061)], known), 96);
+});
+
+test("a personality favorite can lead idle play to another ball sharing its word", () => {
+  const toys = [personalityToy("rattle", "rattle", 10061, 45), personalityToy("first", "star-ball", 10003, 2),
+                personalityToy("second", "duo-ball", 10004, 2)];
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  state.spriteAssociations.set(10003, 0);
+  // Both balls match concept 88. The second draw picks the unfamiliar copy and 25 keeps it.
+  const baby = idleBaby({state, toys, investigate: true, crawl: true, live: true, spins: true, walk: true, play: true,
+                         entry: "24,24", words: [0, 0, 4, 100, ...PLAY_WORDS.slice(3), ...Array(20).fill(0)]});
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.updates(5);
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: "second"}]);
+});
+
+test("only the exact personality favorite comforts a crying baby during a toy event", () => {
+  for (const index of [0, 1]) {
+    const toys = ["first", "second"].map(id => personalityToy(id, "star-ball", 10003, 2));
+    const state = cryingState({});
+    state.spriteAssociations.set(10003, 0);
+    const baby = idleBaby({state, toys, voice: true, cry: true, crawl: true, live: true, spins: true,
+                           walk: true, entry: "24,24", words: [0, 0, 0]});
+    baby.moveTo(500, 640);
+    baby.entered();
+    baby.words.push(0, ...Array(50).fill(300));
+    const toy = toys[index];
+    baby.binding.pushed({event: 13, toy, sprite: {type: 2, kind: 6, toy}});
+    baby.update();
+    assert.equal(baby.resumes().includes("playWithSprite"), index === 0);
+  }
+});
+
 test("the baby picks up its favorite toy unless the ordinary search wins", () => {
   function pick(favoriteToys, draws, kinds = ["rattle", "duo-ball", "star-ball"]) {
     const toys = kinds.map(kind => {
@@ -3514,6 +3596,31 @@ test("leaving the room during a tug releases the hand and drops the toy only onc
   assert.equal(baby.state.voice.cry, null);
   assert.equal(baby.heldBall(), undefined);
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: toy.id}]);
+});
+
+test("the personality favorite still comforts the baby when the hand offers it and the baby takes it", () => {
+  const state = unmindful(cryingState(null));
+  state.development[3] = 7;
+  state.spriteAssociations.set(10003, 0);
+  const toy = personalityToy("offered", "star-ball", 10003, 2);
+  toy.setAttribute("transform", "translate(500 670)");
+  const baby = idleBaby({state, voice: true, cry: true, crawl: true, live: true, spins: true, walk: true, play: true,
+                         hold: true, entry: "24,24", toys: [toy], words: Array(400).fill(0)});
+  for (const node of Object.values(baby.nodes)) {
+    if (node.dataset?.hitBalls) Object.assign(node.dataset, {headBall: "0,-10", handBall: "0,20"});
+  }
+  baby.nodes[toy.id] = toy;
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.handTakes(toy.id);
+  baby.updates(20);
+  state.voice.cry = cryingState({}).voice.cry;
+  baby.words.fill(300);
+  baby.update();
+  assert.equal(state.voice.cry.sub, 3);
+  for (let tick = 0; tick < 20 && !baby.sent("toy-baby-hold").length; tick++) baby.update();
+  assert.equal(baby.sent("toy-baby-hold").length, 1);
+  assert.equal(state.voice.cry.sub, 4);
 });
 
 test("a crying baby reaches for a doll and settles only after a successful grab", () => {

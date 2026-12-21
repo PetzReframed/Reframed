@@ -1122,6 +1122,44 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x590566, "call", "dword ptr [edx + 0x240]"), (0x590578, "cmp", "eax, dword ptr [ebp - 0x24]"),
                    (0x590647, "call", "0x4f9165")])
 
+    def test_personality_favorite_checks_the_first_copy_per_class_then_tests_the_winner(self):
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x774, 0x488, 0x9cc)],
+                         [0x57ea6b, 0x5d7043, 0x590866])
+        # GetFavoriteSprite starts at zero. Look up the signed class in the live sprite list,
+        # stop on its first match and skip pets, babies, the wrong kind and toy types 8 and 5.
+        self.same([(0x5b51b8, "mov", "dword ptr [ebp - 0x14], 0"), (0x5b51c2, "call", "0x5b4c75"),
+                   (0x5b51f4, "imul", "ecx, ecx, 0x24"), (0x5b51fd, "mov", "cx, word ptr [eax + ecx + 0x20]"),
+                   (0x5b520d, "mov", "dword ptr [ebp - 0x44], 0x7c7450"),
+                   (0x5b524d, "call", "dword ptr [edx + 0x234]"), (0x5b5253, "movsx", "eax, ax"),
+                   (0x5b5256, "movsx", "ecx, word ptr [ebp - 0x3c]"), (0x5b525c, "jne", "0x5b526e"),
+                   (0x5b526c, "jmp", "0x5b5277"), (0x5b526e, "jmp", "0x5b521d"),
+                   (0x5b52aa, "call", "dword ptr [eax + 0x340]"), (0x5b52b7, "jne", "0x5b5466"),
+                   (0x5b52c5, "call", "dword ptr [edx + 0x1c]"), (0x5b52cf, "jne", "0x5b5466"),
+                   (0x5b52d5, "push", "0"), (0x5b52df, "call", "dword ptr [edx + 0x238]"),
+                   (0x5b52e5, "cmp", "eax, dword ptr [ebp + 8]"), (0x5b52e8, "jne", "0x5b5466"),
+                   (0x5b52ee, "push", "2"), (0x5b52fe, "cmp", "eax, 8"), (0x5b5301, "je", "0x5b5466"),
+                   (0x5b5307, "push", "2"), (0x5b5317, "cmp", "eax, 5"), (0x5b531a, "je", "0x5b5466")])
+        # A tie keeps the first winner. GetFavoriteAssociation asks for kind 6, then checks
+        # that exact pointer in GetAllToys with the additional type 55 and size 99 filters.
+        self.same([(0x5b53e9, "call", "0x5b4f3e"), (0x5b5455, "cmp", "edx, dword ptr [ebp - 0x14]"),
+                   (0x5b5458, "jle", "0x5b5466"), (0x5b5463, "mov", "dword ptr [ebp - 0x18], ecx"),
+                   (0x5b5466, "jmp", "0x5b51d3"), (0x5b546b, "mov", "eax, dword ptr [ebp - 0x18]"),
+                   (0x57ea89, "push", "6"), (0x57ea94, "call", "0x5b5193"),
+                   (0x57ead8, "push", "1"), (0x57eae0, "push", "1"),
+                   (0x57eaea, "call", "dword ptr [eax + 0x488]"), (0x57eb20, "cmp", "edx, dword ptr [ebp - 0x10]"),
+                   (0x57eb23, "sete", "al"), (0x5d7181, "je", "0x5d721d"),
+                   (0x5d7187, "mov", "dword ptr [ebp - 0xa0], 0x37"), (0x5d7191, "mov", "dword ptr [ebp - 0x9c], 3"),
+                   (0x5d719b, "mov", "dword ptr [ebp - 0x98], 2"), (0x5d71d2, "mov", "dword ptr [ebp - 0xac], 0x63"),
+                   (0x5d71dc, "mov", "dword ptr [ebp - 0xa8], 2"), (0x5d71e6, "mov", "dword ptr [ebp - 0xa4], 8")])
+        # GetAFavoriteConcept appends a toy's word when present. IsThisSpriteAFavorite
+        # compares the pointer directly, even when the winner has no word.
+        self.same([(0x58fd70, "call", "dword ptr [edx + 0x774]"), (0x58fd87, "call", "dword ptr [edx + 0x30]"),
+                   (0x58fd91, "je", "0x58fdca"), (0x58fd9b, "call", "dword ptr [edx + 0x240]"),
+                   (0x58fda1, "cmp", "eax, -1"), (0x58fda4, "je", "0x58fdca"),
+                   (0x58fdba, "call", "0x5e28f0"), (0x5909df, "call", "dword ptr [eax + 0x774]"),
+                   (0x5909e7, "cmp", "dword ptr [ebp + 8], eax"), (0x5909ea, "sete", "cl"),
+                   (0x590a14, "jne", "0x590a1f")])
+
     def test_ordinary_idle_play_keeps_only_the_toy_classes_this_baby_knows(self):
         # After the favorite and shelf chances, GenericFindToyMatch removes unknown then rooted sprites.
         # An empty list returns before the adjective match and the random index.

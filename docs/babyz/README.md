@@ -335,6 +335,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Food containers stayed in the Kitchen](bugs/port/food-container-travel.md) | Carry any of the six jars and bowls in the chest and refill a Spoon in another room. |
 | [Saved colors disappeared on import](bugs/port/saved-colors.md) | Imported babies keep individual ball colors, painted group colors and upper eyelids. |
 | [Pictures and clocks fell off clear walls](bugs/port/missing-wall-regions.md) | Frames and clocks can hang in all five rooms with original wall regions, including after a chest trip. |
+| [Favorite toys ignored the baby's personality](bugs/port/a-babys-favorite-ignored-familiar-toys.md) | A baby can ask for a familiar favorite and be comforted by the same toy. |
+| [A baby with a partial word list could miss a toy's name](bugs/port/partial-word-memory.md) | Babies can learn missing pronunciations from the objects they use. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

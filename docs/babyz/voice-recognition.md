@@ -200,6 +200,14 @@ Give a baby time to answer before saying the word again. A baby free to listen t
 
 Practice adds 20 to the sound paired with the word and takes 5 from its alternatives. The upper limit is 50 at stage 1 and 100 later. A new baby starts familiar concepts 31 through 87, 93 and 94 at 50 for the first pronunciation and 20 for the others. Other concepts start at zero. A baby with a [saved word list](storage.md) keeps its own strengths.
 
+### Learning an object's name
+
+An imported baby may remember only some ways to say a word. For example, a baby who knows one sound for a ball can pick up the others during play. Each new pronunciation starts at zero. Practice raises its strength. Meeting the ball leaves the baby's words for a teddy bear alone.
+
+After accepting a goal, `GoalManager::AddGoal` calls `PossibleNewObjectWord` for its main object (`0x5ac1f7`, `0x43536a`). It walks every entry for that concept and adds the missing pronunciations in dictionary order. [Entry playback](../../web/babyz/entry-playback.mjs) passes the goal's toy or food concept to the baby's [speech memory](../../web/babyz/speech.mjs). A lesson already in progress uses the same list. This step is independent of the baby's speech stage and whether the microphone is on.
+
+The [house](../../web/babyz/storage-page.mjs) keeps additions with that baby across visits. **Download .baby** appends them to an imported baby's [word list](save-layout.md#word-memory). **Restore** checks each group of new pronunciations against the dictionary. Restoring an earlier copy with the original nonempty list removes later additions. A dictionary with repeated indices or repeated sounds cannot safely extend a partial list.
+
 ### Teaching with a toy
 
 Place a toy near the baby on the floor. Choose its name in **Word to say** and press **Teach with toy**, or name it with the microphone on. The button starts one lesson without turning on the microphone. If no matching toy is available the baby can still try repeating the word. The baby first checks the offered object and otherwise looks for the closest matching movable toy. The baby may turn to the player, follow the toy when it moves and try to name it. After the reply, use **Yes** to reinforce that pronunciation or **No** to suggest another one. A correction during a lesson does not count as a scolding. At the end of the conversation the baby looks for the toy again and can play with it. With the microphone off, **Say** still lets the baby hear and repeat a word.
@@ -247,6 +255,7 @@ Events 44 to 46 are not sent: no routine that pushes them has been found.
 
 | Bug | Summary |
 | --- | --- |
+| [A baby with a partial word list could miss a toy's name](bugs/port/partial-word-memory.md) | Playing with an object fills in its missing pronunciations. |
 | [A toy lesson could scold another baby](bugs/port/toy-lesson-address.md) | Follow-up words and loud sounds go to the selected learner. |
 | [A correction during a lesson could make the baby cry](bugs/port/teaching-corrections-counted-as-scolding.md) | Feedback can change the pronunciation without scolding or soothing the baby. |
 | [A playmate missed the microphone turning off](bugs/port/playmate-missed-mute.md) | A baby who missed a change of volume could react to a sound after it stopped. |
