@@ -215,6 +215,12 @@ With no frames left on the baby's layer, a refusal requests one of [sound kinds]
 
 The food's own state stays outside the `.baby` save. Jar portions are kept in the container sprite, and the Food Blob is a room sprite moved to Limbo while it is chewed (`SetChewingSprite`, VA `0x5a1876`). The taken count is not saved: the container's constructor sets it to 0 (VA `0x69d868`), no routine of `Sprite_Food_Container` or of the food modules writes it to an adjective, and `AlpoInfo::CopyAlpoInfo` saves only the path, name, session ID, draw rectangle and adjectives, so a loaded jar or bowl is full ([foods over a reload](kitchen.md#the-prepared-kitchen)).
 
+### Burping after a meal
+
+Lift a full baby and you may hear a burp. When the [pickup](autonomous-play.md#the-voice-off-the-floor) can request a sound and the baby misses its chance to call for you, fullness above 95 gives a 50 percent chance of a burp. Otherwise the baby asks for the usual pickup sound. `BabyStateHeld` reads brain 1 and picks sound type 2 or 12, actions 350 and 34 (`0x53a289–0x53a307`, `0x434d05`). The house prepares both. A sound still playing can prevent the request, and a waiting sound keeps its place.
+
+An awake baby without hiccups can also burp when its eyes open after a blink. That check needs fullness above 97 and a 10 percent draw (`0x5d88fd–0x5d8941`).
+
 ## Hunger and fatness over time
 
 Every 141 updates (the check and its 140-update countdown, `0x55a524–0x55a5a8`), `HandleBiorhythms` makes a baby with fullness below 10, or below 30 at a 5 percent chance, pick something to want (`PickSomethingToWant(1)`, `0x55a5a8–0x55a621`). A new baby has no current favorite (`0x58f548–0x58f558`). `GetAFavoriteConcept(0, 0)` draws from the saved food list at `PetzInfo+0x954ac` with the current favorite at `+0x95490` appended (`0x58fdcc–0x58fe90`). Without a result or at a 20 percent chance, `PickSomethingToWant` first picks a new current favorite from foods 108 to 116 that pass `DoIHateConcept`, then repeats the favorite draw (`0x52fb0b–0x52fbc4`, `0x58fa3a–0x58fb11`). An existing current favorite normally excludes every other choice.

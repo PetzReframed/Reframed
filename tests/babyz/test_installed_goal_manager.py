@@ -304,6 +304,40 @@ class InstalledGoalManagerTests(unittest.TestCase):
                          [("push", "0xa"), ("je", "0x55ad3a"), ("push", "1"), ("push", "0x74"), ("push", "0x58"),
                           ("call", "0x4f9165"), ("call", "dword ptr [edx + 0x614]"), ("push", "4")])
 
+    def test_pickup_can_call_for_the_player_or_burp_after_a_meal(self):
+        # All diaper and bubble suit branches lead to IncrementSoothed(2).
+        self.assertEqual(self.slot(BABY_VTABLE, 0x87c), 0x52f68f)
+        self.assertEqual(self.at(0x539da6, 0x539e15, 0x539e3c, 0x539e46, 0x539e4c, 0x539e56),
+                         [("jne", "0x539e4c"), ("jmp", "0x539e4c"), ("je", "0x539e4c"),
+                          ("call", "dword ptr [edx + 0xa14]"), ("push", "2"), ("call", "dword ptr [edx + 0x87c]")])
+        # Before the first held action, layer 0 must have no remaining frames. The player request
+        # needs both 50 percent and the urgency of drama variable 0.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0xa8, 0x5ac, 0x84c, 0x5b8)],
+                         [0x4d86ae, 0x4351e4, 0x52dc30, 0x434d05])
+        self.assertEqual(self.at(0x53a1fb, 0x53a205, 0x53a20d, 0x53a226, 0x53a233, 0x53a235, 0x53a240, 0x53a25e,
+                                 0x53a26e, 0x53a270, 0x53a272, 0x53a274, 0x53a27e, 0x53a284),
+                         [("push", "0"), ("call", "dword ptr [edx + 0xa8]"), ("jg", "0x53a30d"),
+                          ("cmp", "edx, 0x32"), ("je", "0x53a289"), ("push", "0"), ("call", "0x453851"),
+                          ("cmp", "edx, dword ptr [ebp - 0x424]"), ("je", "0x53a289"), ("push", "0"),
+                          ("push", "-1"), ("push", "0x1f"), ("call", "dword ptr [edx + 0x5ac]"), ("jmp", "0x53a30d")])
+        # The concept overload checks for a pending token before getting a word in the current tone.
+        self.assertEqual(self.at(0x435205, 0x43520b, 0x435217, 0x435219, 0x43522c, 0x43525c, 0x43527a),
+                         [("add", "ecx, 0x7514"), ("call", "0x5993e8"), ("je", "0x43521e"), ("jmp", "0x4352ff"),
+                          ("call", "dword ptr [edx + 0x5c4]"), ("call", "dword ptr [edx + 0x5a0]"),
+                          ("mov", "dword ptr [ecx + 0x753c], edx")])
+        # Otherwise choose type 12, reduced by 10 only when brain 1 is above 95 and a 50 percent draw succeeds.
+        self.assertEqual(self.at(0x53a289, 0x53a297, 0x53a29d, 0x53a2a0, 0x53a2b5, 0x53a2c2, 0x53a2e6, 0x53a2f8,
+                                 0x53a2fb, 0x53a307),
+                         [("push", "1"), ("call", "dword ptr [edx + 0x84c]"), ("cmp", "eax, 0x5f"),
+                          ("jle", "0x53a2d0"), ("cmp", "edx, 0x32"), ("je", "0x53a2d0"), ("push", "1"),
+                          ("and", "edx, 0xfffffff6"), ("add", "edx, 0xc"), ("call", "dword ptr [edx + 0x5b8]")])
+        self.assertEqual(self.at(0x434d17, 0x434d23, 0x434d25, 0x434d33, 0x434d46),
+                         [("call", "0x5993e8"), ("je", "0x434d2a"), ("jmp", "0x434ede"), ("sub", "ecx, 1"),
+                          ("jmp", "dword ptr [edx*4 + 0x434ee4]")])
+        for kind, action in ((2, 350), (12, 34)):
+            target = self.slot(0x434ee4, 4 * (kind - 1))
+            self.assertEqual(self.slot(target, 9), action)
+
     def test_the_first_held_action_asks_for_the_player_with_drama_variable_zero(self):
         # BabyStateHeld clears the byte on entry. The first completed action tests the
         # urgency of variable 0 before the byte is set, even when the chance fails.

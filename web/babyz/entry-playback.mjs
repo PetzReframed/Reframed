@@ -2944,7 +2944,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     roll = 0;
     if (shownRoll) roomPose.setAttribute("data-roll", String(shownRoll = 0));
   }
-  function stopDescent() {
+  function stopDescent(pickup = false) {
     seat?.unwatchCrib?.();
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = null;
@@ -2960,9 +2960,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat?.state === "handfed" || seat?.floorFed) restoreSpoon();
     // An open mouth shuts on exit. A bite already taken keeps its layer until the swallow asks for the rest mouth.
     if (seat?.state === "handfed" || seat?.floorFed) shutOpenMouth();
-    if (!eating()) baby.layer = null;
+    // ResetStack on pickup leaves the voice layer playing. BabyStateHeld checks its remaining frames (0x53a205).
+    if (!pickup && !eating()) baby.layer = null;
     // The exit of the state takes its emotion away, so the baby's next expression opens the eyes of one that slept
-    // (express). HandleCrying, which turns those of a crying baby sad in each update, does not run in the hand.
+    // (express). HandleCrying keeps a crying baby's eyes sad in the hand.
     unfeel(seat?.emotion);
     droppedAsleep = false;
     if (voice?.cry) askEyes("sad");
@@ -4785,6 +4786,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (pendingVoice.token !== -1) return;
     pendingVoice.token = action;
     pendingVoice.drama = 1;
+  }
+  function asksForPlayer() {
+    const {period, low, high} = DRAMA_ZERO;
+    return percentChance(urgencyOfOccurring(voice.dramaZero, activeTicks(), period, low, high, random));
+  }
+  function pickupSound() {
+    // BabyStateHeld, 0x53a1fb–0x53a307. A playing layer skips both draws. Reduced script sets
+    // without the two pickup sounds still get the separate chance at the end of the first action.
+    if (!voice || layerLeft() > 0 || !doc.getElementById("layered-34") || !doc.getElementById("layered-350")) return;
+    if (percentChance(50) && asksForPlayer()) {
+      // This overload checks for a waiting request before choosing a word (0x4351e4).
+      if (voice.token !== -1) return;
+      [voice.token, ...voice.remaining] = askToken(31).actions;
+      voice.drama = 0;
+    } else {
+      requestSound(fullness() > 95 && percentChance(50) ? 350 : 34);
+    }
   }
   function blinked(detail) {
     // What CharacterSprite::HandleBlinkingHiccupingBurping (VA 0x5d87ae) asks for with a blink, through
@@ -9986,7 +10004,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // VA 0x53a328-0x53a388, 0x53a3f8). The page keeps them where the pose view holds the frames of a baby held asleep.
     const asleep = Boolean(seat?.asleep && (seat.state === "crib" || seat.state === "sleep"));
     const fromTub = inTub();
-    stopDescent();
+    stopDescent(true);
     // BabyStateHeld's entry puts the bubble suit on a baby whose diaper status is 2 that the hand lifts out of the tub,
     // and a clean White Diaper on any other of that status that wears neither the suit nor a diaper
     // (CreateBubbleSuit, slot +0x5f8, ForceADiaperOnIfNeeded, slot +0xa14, VA 0x539d9d-0x539e46,
@@ -9999,6 +10017,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         changeDiaper(0);
       }
     }
+    if (voice) soothe(2);  // BabyStateHeld, after the clothes check (0x539e4c–0x539e56).
     // A baby the hand lifts lets go of the toy it holds, the page's rule (babyz/toys.md#playing-with-the-toy).
     letGo();
     goals.held();
@@ -10007,6 +10026,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // BabyStateHeld sets byte 0x7568 at its first completed action (VA 0x53b58b), which the page takes at the lift.
     turnedBack = true;
     heldSleep = doc.getElementById("held-asleep-still-0") ? {level: asleep ? 100 : 0, shake: 0, end: 6} : null;
+    pickupSound();
     // BabyStateHeld looks at the player as it starts (VA 0x53a322) and turns the baby to one side, a quarter turn away
     // from the player, toward which each of its updates aims (VA 0x53a42b-0x53a47b, 0x53b3fd-0x53b421). It keeps the
     // fudger's rate.
@@ -10105,14 +10125,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         goals.free.talk = !heldSleep || heldSleep.level <= 60;
         if (heldSleep) shake();
         if (!sequence) {
-          // BabyStateHeld only asks for the player on completing its first action (0x53b484–0x53b58b).
-          if (firstAction && voice) {
-            const {period, low, high} = DRAMA_ZERO;
-            const urgency = urgencyOfOccurring(voice.dramaZero, activeTicks(), period, low, high, random);
-            if (percentChance(urgency)) {
-              const token = askToken(31);
-              reply({syllables: token.syllables, tone: 0}, token.actions[0], 0);
-            }
+          // The end of the first held action has its own chance to ask for the player (0x53b484–0x53b58b).
+          if (firstAction && voice && asksForPlayer()) {
+            const token = askToken(31);
+            reply({syllables: token.syllables, tone: 0}, token.actions[0], 0);
           }
           firstAction = false;
           if (!heldNext.length) {

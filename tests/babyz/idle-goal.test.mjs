@@ -4213,6 +4213,75 @@ test("a microphone or Teach with toy starts a lesson only for a matching room to
   }
 });
 
+// A pickup long enough for a queued action to start and play its cue before the first held action ends.
+// Alongside the blink's burp the house prepares action 34 for the pillow.
+function pickupVoice(fullness, words, state = poopState(null)) {
+  const baby = idleBaby({state, voice: true, stored: {fullness: String(fullness)}, words});
+  baby.nodes["layered-34"] = {dataset: {frames: "2", voice: ""},
+                              children: [{dataset: {layerFrame: "1", sound: "34a", script: "0"}}]};
+  baby.nodes["held-reference-1"] = baby.nodes["held-reference-2"] = baby.nodes["held-reference-0"];
+  return baby;
+}
+
+test("lifting a baby after a meal can request a burp only above fullness 95", () => {
+  // Word 200 misses the player request. Only the fuller baby draws again, and 196 passes, 200 misses.
+  for (const [level, words, sound] of [[95, [200], 34], [96, [200, 196], 350], [96, [200, 200], 34]]) {
+    const baby = pickupVoice(level, words);
+    baby.press();
+    assert.deepEqual([baby.state.voice.token, baby.state.voice.drama, baby.words], [sound, 1, []]);
+    assert.deepEqual(baby.voices(), []);
+    // Pick the first script if needed, then the ordinary wait.
+    if (sound === 350) baby.words.push(0);
+    baby.words.push(0, 0);
+    baby.update();
+    assert.equal(baby.state.layer.name, String(sound));
+    baby.update();
+    assert.deepEqual([baby.voices(), baby.words], [[sound + "a"], []]);
+  }
+});
+
+test("a lift can ask for the player before the pickup finishes or burp while that request is recent", () => {
+  const dictionary = {concepts: [{concept: 31, entries: [{words: [], talk: [[0, [0, 1]]]}]}]};
+  for (const [elapsed, sound] of [[419, 350], [420, 27]]) {
+    const state = poopState(null, {development: "0,7,0,0"}, dictionary);
+    state.voice.dramaZero.push(0);
+    state.ticks = elapsed;
+    // Word 196 passes the first 50 percent chance. Draw one for the urgency, then 99 percent.
+    // Word zero draws either for the burp or once for the word's tiredness.
+    const baby = pickupVoice(96, [196, 0, 396, 0], state);
+    baby.press();
+    assert.deepEqual([state.voice.token, state.voice.drama, baby.words], [sound, sound === 350 ? 1 : 0, []]);
+    if (sound === 27) assert.deepEqual(state.voice.remaining, [126]);
+    assert.deepEqual(state.voice.dramaZero, [0]);
+  }
+});
+
+test("a pickup skips its draws during a layered sound and allows them on the last frame", () => {
+  for (const last of [false, true]) {
+    const baby = pickupVoice(96, [200, 196, 0, 0, 0]);
+    baby.press();
+    baby.updates(last ? 2 : 1);
+    assert.equal(baby.state.layer.name, "350");
+    baby.words.push(40, 0); // landing
+    baby.pointer("pointerup", 500, 590);
+    if (last) baby.words.push(200, 200);
+    baby.pointer("pointerdown", 500, 590);
+    assert.equal(baby.href(), "#held-reference-0");
+    assert.equal(baby.state.layer.name, "350");
+    assert.deepEqual([baby.state.voice.token, baby.words], [last ? 34 : -1, []]);
+  }
+});
+
+test("neither a pickup word nor a burp replaces a waiting sound", () => {
+  for (const words of [[0, 0], [200, 0]]) {
+    const baby = pickupVoice(100, words);
+    Object.assign(baby.state.voice, {token: 112, remaining: [25], drama: 1});
+    baby.press();
+    const {token, remaining, drama} = baby.state.voice;
+    assert.deepEqual([token, remaining, drama, baby.words], [112, [25], 1, []]);
+  }
+});
+
 test("the first held action can ask for the player once and marks the last syllable", () => {
   const dictionary = {concepts: [{concept: 31, entries: [{words: [], talk: [[0, [0, 1]]]}]}]};
   const state = poopState(null, {development: "0,7,0,0"}, dictionary);
@@ -5126,23 +5195,24 @@ test("rocking can soothe a crying baby once per moving action and end the cry in
   const baby = idleBaby({voice: true, cry: true, state, words: [0, 0, 0]});
   baby.nodes["held-moving-1"] = baby.nodes["held-moving-0"];
   baby.press();
+  assert.deepEqual([state.voice.soothed, state.voice.soothedAt], [2, 0]);
   // The sound chance is zero. A recent request for the player keeps the first completed action quiet.
   baby.update();
   assert.equal(baby.href(), "#held-still-0");
-  assert.equal(state.voice.soothed, 0);
+  assert.equal(state.voice.soothed, 2);
   // Each two-frame moving action draws once, after handling the cry. A draw of 75 misses and 74 passes.
-  for (let count = 0; count <= 10; count++) {
+  for (let count = 0; count <= 8; count++) {
     baby.pointer("pointermove", 505 + count % 2, 300);
     baby.words.push(0, count ? 296 : 300);
     baby.update();
     assert.equal(baby.href(), "#held-moving-0");
-    assert.equal(state.voice.soothed, count);
+    assert.equal(state.voice.soothed, 2 + count);
     if (count) assert.equal(state.voice.soothedAt, 2 + count * 2);
-    if (count === 10) break;
+    if (count === 8) break;
     baby.words.push(0);
     baby.update();
     assert.equal(baby.href(), "#held-moving-1");
-    assert.equal(state.voice.soothed, count);
+    assert.equal(state.voice.soothed, 2 + count);
   }
   // The next voice update finds ten soothes. Word 120 misses the normal 30 percent end chance,
   // but 356 passes the extra 90 percent one. The last sound is action 112.
