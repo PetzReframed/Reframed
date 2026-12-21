@@ -3621,7 +3621,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const inView = target => hands.has(target) ? target.getAttribute("display") !== "none" && !scene.closest?.("[hidden]")
     : !target.closest?.('[display="none"]') && measurable(target);
   let recordPlayer = null;
-  function pushed({event, toy, at, sprite, fromHand = false, playedByHand = false}) {
+  function pushed({event, toy, at, sprite, musician, fromHand = false, playedByHand = false}) {
     if (sprite?.type === 47) recordPlayer = sprite;
     // BabySprite::HandleEvents turns a baby free to look, as GetFreeToAutoLook answers (slot +0x510), toward the
     // sprite of event 13 or 17 with LookAtSprite1 (VA 0x5308c6-0x53094a), whose look follows the sprite's draw point
@@ -3659,6 +3659,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     const here = sprite?.type === 47 ? dances : sprite?.noisy > 0 ? playsMusic : walksLive && seat?.state === "floor";
     if (!sprite || !here || (sprite.type === 39 && !readsBooks)) return;
+    // HandleEvents introduces a new second baby before searching the instrument's goals.
+    // The baby that made the sound and familiar listeners still process the normal hit.
+    if (greetings && musician && musician !== roomPose) {
+      const other = playmateOnFloor(musician);
+      if (other && !baby.relations.has(other.baby)) return meet(musician);
+    }
     if (sprite.type === 6) {
       // HandleEvents sets byte 0x7611 and skips the search while building (0x530fd8-0x531006).
       // The fall can come from any tower, even while this baby asks for another block.
@@ -8880,13 +8886,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     if (toy && seat.cues & (1 << 4)) lookAt(toy);
-    if (music.drum && (seat.cues & (1 << 6))) toy.dispatchEvent(new Event("babyz-drum-hit"));
-    else if (toy && seat.cues & (1 << 6)) {
+    if (music.drum && (seat.cues & (1 << 6))) {
+      toy.dispatchEvent(new CustomEvent("babyz-drum-hit", {detail: {musician: roomPose}}));
+    } else if (toy && seat.cues & (1 << 6)) {
       // State 39 uses the selected score action. A solo metascript keeps the full keyboard
       // even when it plays one of these actions internally (0x60657e–0x60665d).
       const key = music.action === 518 ? rand2(1, 2, random) : music.action === 505 ? rand2(3, 5, random)
         : music.action === 517 ? rand2(6, 7, random) : rand2(1, 7, random);
-      toy.dispatchEvent(new CustomEvent("babyz-piano-hit", {detail: {key}}));
+      toy.dispatchEvent(new CustomEvent("babyz-piano-hit", {detail: {key, musician: roomPose}}));
     }
     if (!done) return;
     if ((music.count > 420 && percentChance(3)) ||

@@ -179,6 +179,26 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x55e9c6, "call", "dword ptr [edx + 0x5ec]"), (0x52fa63, "mov", "dword ptr [ecx + 0x5494], 4"),
                    (0x55ea16, "push", "0xf"), (0x55ea18, "push", "5")])
 
+    def test_the_first_note_from_an_unfamiliar_musician_starts_a_meeting_before_toy_search(self):
+        # The Drum and Floor Piano send the musician on ordinary hits as well as every third hit.
+        self.same([(0x6260cb, "mov", "edx, dword ptr [ebp + 8]"), (0x6260d3, "push", "0x11"),
+                   (0x6260d5, "call", "0x5f4c66"), (0x6260e1, "mov", "ecx, dword ptr [ebp + 8]"),
+                   (0x6260e9, "push", "0xd"), (0x6260eb, "call", "0x5f4c66"),
+                   (0x6343fa, "mov", "edx, dword ptr [ebp + 0xc]"), (0x634402, "push", "0x11"),
+                   (0x634404, "call", "0x5f4c66"), (0x634410, "mov", "ecx, dword ptr [ebp + 0xc]"),
+                   (0x634418, "push", "0xd"), (0x63441a, "call", "0x5f4c66")])
+        # HandleEvents first looks at the instrument. Events 13 and 17 fall outside the 28 to 32
+        # exception. A first meeting posts event 24 and skips the rest of the current event.
+        self.same([(0x5308c6, "cmp", "dword ptr [ebp - 0x2c], 0xd"),
+                   (0x5308cc, "cmp", "dword ptr [ebp - 0x2c], 0x11"), (0x53094a, "call", "dword ptr [edx + 0x7f4]"),
+                   (0x530a66, "call", "dword ptr [edx + 0x1c]"), (0x530a7f, "je", "0x530dc9"),
+                   (0x530a85, "cmp", "dword ptr [ebp - 0x2c], 0x1c"), (0x530a89, "jl", "0x530a95"),
+                   (0x530a8b, "cmp", "dword ptr [ebp - 0x2c], 0x20"), (0x530a8f, "jle", "0x530dc9"),
+                   (0x530aa7, "call", "dword ptr [eax + 0x75c]"), (0x530ab0, "jne", "0x530dc9"),
+                   (0x530bb8, "push", "0x62"), (0x530bba, "push", "0xa"), (0x530db4, "push", "0x18"),
+                   (0x530dbe, "call", "dword ptr [eax + 0x410]"), (0x530dc4, "jmp", "0x53039e"),
+                   (0x530f76, "call", "dword ptr [edx + 0x8bc]"), (0x531062, "call", "dword ptr [eax + 0x3c]")])
+
     def test_unfamiliar_toys_use_their_class_and_queue_one_investigation(self):
         # Normal shell, toy, no trainable treat, unknown, awake, quiet and outside the high chair type.
         self.assertEqual(self.slot(BABY_VTABLE, 0x8a4), 0x531126)

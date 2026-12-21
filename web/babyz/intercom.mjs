@@ -2000,8 +2000,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     : book ? {type: 39, kind: 6, concept: 103, toy}
     : plush ? {type: kind === "dogz-plush" ? 23 : 13, kind: 6, toy} : null;
   if (sprite) toy.addEventListener("babyz-toy-sprite", event => { event.detail.sprite = sprite; });
-  const pushEvent = (event, playedByHand = false) => toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {
-    bubbles: true, detail: {event, toy, sprite, ...(playedByHand && {playedByHand})},
+  const pushEvent = (event, source) => toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {
+    bubbles: true, detail: {event, toy, sprite, ...source},
   }));
   // The document's hand also sends a toy event, with the cursor as its second sprite. Playback looks up the
   // toy's own sprite, including the Red Toy Car's moving target, when it handles the event.
@@ -2024,28 +2024,29 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // Each hit sends event 13, or event 17 on reaching three, which starts the count again
   // (Floor Piano RVA 0x1869-0x189d, Drum RVA 0x1579-0x15c0).
   // All hits count toward event 17. Only hits from the player can add the hand to a jam (0x532722).
-  function pushPlayed(playedByHand) {
+  // A baby's hit sends the musician as the second sprite (0x6260cb, 0x6343fa). A listener can meet that baby.
+  function pushPlayed(playedByHand, musician) {
     decayPlayed();
     played = (played + 1) % 3;
-    pushEvent(played ? 13 : 17, playedByHand);
+    pushEvent(played ? 13 : 17, playedByHand ? {playedByHand} : musician && {musician});
   }
-  function playKey(key, playedByHand = true) {
+  function playKey(key, playedByHand = true, musician) {
     // play_key plays the key's recording and shows its frame, and stop_playing_keys shows the resting frame again
     // (Floor Piano RVA 0x1840-0x1afe, 0x17d0-0x183d). A piano in the hand keeps its grabbed frames.
     toySound(kind + "-key" + key);
-    pushPlayed(playedByHand);
+    pushPlayed(playedByHand, musician);
     if (pointer !== null) return;
     playedKey = key;
     cutFilmstrip();
     show(keyFrames[key - 1]);
   }
   // HitPiano resets the release countdown to four updates. A new hit replaces the old one.
-  function hitKey(key, playedByHand = false) {
+  function hitKey(key, playedByHand = false, musician) {
     if (pointer !== null || keysPointer !== null || !keyFrames[key - 1]) return;
-    playKey(key, playedByHand);
+    playKey(key, playedByHand, musician);
     nextTick("filmstrip", stopKeys, 4 * 30);
   }
-  if (piano) toy.addEventListener("babyz-piano-hit", event => hitKey(event.detail.key));
+  if (piano) toy.addEventListener("babyz-piano-hit", ({detail}) => hitKey(detail.key, false, detail.musician));
   function stopKeys() {
     playedKey = 0;
     cutFilmstrip();
@@ -2077,14 +2078,14 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // The update that finds the button up after a press stops a key that plays (Floor Piano RVA 0x16c8-0x16ea).
     if (playedKey) stopKeys();
   }
-  if (drum) toy.addEventListener("babyz-drum-hit", () => {
-    if (pointer === null) beat(false);
+  if (drum) toy.addEventListener("babyz-drum-hit", event => {
+    if (pointer === null) beat(false, event?.detail?.musician);
   });
-  function beat(playedByHand = true) {
+  function beat(playedByHand = true, musician) {
     // A beat plays the Drum's recording, cuts to its Beats group and shows each of its frames once, one in each update,
     // keeping the last (Drum RVA 0x151a-0x1573). A drum in the hand keeps its grabbed frames.
     toySound(kind + "-beat");
-    pushPlayed(playedByHand);
+    pushPlayed(playedByHand, musician);
     if (pointer !== null) return;
     cutFilmstrip();
     function next(index) {

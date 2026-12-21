@@ -1789,6 +1789,50 @@ test("the Floor Piano's event 17 draws goal 22 from context 0, and event 13 puts
   assert.deepEqual(play(17, false), [false, ["babble"]]);
 });
 
+function musicPair() {
+  const toy = roomToy("piano", "floor-piano", 500, 720);
+  const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, instrument: true,
+                   greetings: true, toys: [toy], now: () => 142_000};
+  const listener = idleBaby({...options, words: Array(480).fill(80)});
+  const player = idleBaby({...options, words: Array(480).fill(80), shared: listener});
+  for (const [i, baby] of [listener, player].entries()) {
+    unmindful(baby.state);
+    baby.moveTo(480 + i * 50, 650);
+    baby.entered();
+  }
+  const hit = {event: 17, toy, sprite: {type: 37, kind: 6, noisy: 100, toy}};
+  return {listener, player, hit};
+}
+
+test("the first hit introduces an unfamiliar musician before deciding whether to play along", () => {
+  for (const event of [13, 17]) {
+    const {listener, player, hit} = musicPair();
+    listener.binding.pushed({...hit, event, musician: player.room});
+    assert.equal(listener.state.relations.get(player.state).value, 100);
+    assert.deepEqual(player.state.relations.get(listener.state), {value: 100, lastInteraction: 0});
+    listener.update();
+    assert.equal(listener.resumes().at(-1), "faceToFace");
+    assert.ok(!player.resumes().includes("faceToFace"));
+    player.update();
+    assert.equal(player.resumes().at(-1), "faceToFace");
+    assert.ok(!listener.resumes().includes("playMusic"));
+  }
+});
+
+test("familiar music, a hand press, the baby's own hit or a hidden musician makes no introduction", () => {
+  for (const source of ["known", "hand", "self", "hidden"]) {
+    const {listener, player, hit} = musicPair();
+    if (source === "hidden") player.room.setAttribute("display", "none");
+    if (source === "known") listener.state.relations.set(player.state, {value: 0, lastInteraction: 0});
+    listener.binding.pushed({...hit, ...(source === "hand" ? {playedByHand: true} :
+      {musician: source === "self" ? listener.room : player.room})});
+    listener.update();
+    assert.equal(listener.resumes().at(-1), "playMusic", source);
+    assert.equal(listener.state.relations.size, source === "known" ? 1 : 0);
+    assert.equal(player.state.relations.size, 0);
+  }
+});
+
 test("the baby aligns with the Drum, plays its saved skill and drops the instrument on a lift", () => {
   for (const [stage, hit] of [[0, null], [1, "#drum-528-1"], [2, "#drum-530-1"]]) {
     const beats = [];
@@ -4843,12 +4887,13 @@ test("the Floor Piano takes a release before a book and the baby starts playing 
   assert.deepEqual(baby.sent("toy-baby-hold"), []);
   baby.updates(6);
   assert.ok(keys.length);
+  assert.ok(keys.every(hit => hit.musician === baby.room));
 });
 
 test("a Drum takes the landing before the piano, attaches at the cue and starts playing without docking", () => {
   const beats = [];
   const drum = {id: "drum", dataset: {toyKind: "drum", drawRect: "-60,-30,60,30"},
-                dispatchEvent(event) { if (event.type === "babyz-drum-hit") beats.push(event.type); },
+                dispatchEvent(event) { if (event.type === "babyz-drum-hit") beats.push(event.detail?.musician); },
                 transform: "translate(500 680)", getAttribute(name) { return this[name] ?? null; },
                 setAttribute(name, value) { this[name] = value; }};
   const toys = [roomToy("piano", "floor-piano", 500, 680), drum];
@@ -4864,6 +4909,7 @@ test("a Drum takes the landing before the piano, attaches at the cue and starts 
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: drum.id}]);
   assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: drum.id}, {toy: drum.id}]);
   assert.ok(beats.length);
+  assert.ok(beats.every(player => player === baby.room));
 });
 
 test("a walk to a requested picture book answers the cry before it clears a matching want", () => {
