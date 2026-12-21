@@ -189,6 +189,15 @@ class InstalledGoalManagerTests(unittest.TestCase):
                          [("je", "0x454125"), ("call", "dword ptr [edx + 0x8c4]"), ("jne", "0x454125"),
                           ("call", "dword ptr [edx + 0x75c]"), ("cmp", "dword ptr [ebp - 0x20], 0"),
                           ("jne", "0x454125")])
+        # AlreadyInvolvedWith(-1, false) checks both sprite fields of all ten goals at priority 98 or above.
+        self.assertEqual(self.at(0x453d52, 0x453d54, 0x560613, 0x560632, 0x560637, 0x56064e, 0x560653,
+                                 0x56066a, 0x560670, 0x56067d, 0x560694, 0x56069a, 0x5606a7, 0x5606a9), [
+            ("push", "0"), ("push", "-1"), ("cmp", "dword ptr [ebp - 4], 0xa"),
+            ("cmp", "dword ptr [edx + ecx + 4], -1"), ("je", "0x5606ad"),
+            ("cmp", "dword ptr [eax + edx + 0x38], 0x62"), ("jl", "0x5606ad"),
+            ("mov", "edx, dword ptr [ecx + eax + 0x14]"), ("cmp", "edx, dword ptr [ebp + 8]"),
+            ("jne", "0x5606a9"), ("mov", "edx, dword ptr [ecx + eax + 0x24]"),
+            ("cmp", "edx, dword ptr [ebp + 8]"), ("je", "0x5606ad"), ("mov", "al, 1")])
         # The second list before the clothing names. The last matching UUID wins.
         self.assertEqual(self.at(0x60173d, 0x601775, 0x601780, 0x6028db, 0x6029ef, 0x6029fd),
                          [("mov", "edx, dword ptr [ecx + 0x954e0]"), ("push", "0x18"),
@@ -984,6 +993,22 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           0x57a5b6, 0x57a5e2))
         for address, expected in WANT_PLAN:
             self.assertEqual(self.at(address), [expected], hex(address))
+
+    def test_biorhythms_can_draw_another_goal_before_the_hiccup_check(self):
+        # SearchAndAddGoal(1), then 15 percent (25 if shell byte 0x2b is set) to GenerateNewGoal.
+        self.assertEqual(self.at(0x55ab75, 0x55ab91, 0x55aba5, 0x55abaa, 0x55abb8, 0x55abd1, 0x55abd4,
+                                 0x55abe6, 0x55abf3, 0x55ac03, 0x55ac16, 0x55ac26), [
+            ("push", "1"), ("call", "dword ptr [eax + 0x3c]"), ("mov", "dl, byte ptr [ecx + 0x2b]"),
+            ("je", "0x55abb8"), ("mov", "dword ptr [ebp - 0x118], 0"), ("and", "eax, 0xa"), ("add", "eax, 0xf"),
+            ("call", "dword ptr [edx + 0x394]"), ("je", "0x55ac09"), ("call", "dword ptr [edx + 0x3d8]"),
+            ("push", "1"), ("call", "dword ptr [edx + 0x394]")])
+        # GenerateNewGoal skips the search with that byte set. An active goal with its own
+        # byte 0x19 clear takes the same context 3 path as an empty manager.
+        self.assertEqual(self.at(0x453c4a, 0x453c75, 0x453c77, 0x454138, 0x454140, 0x454162, 0x454179,
+                                 0x45418c, 0x4541a8), [
+            ("mov", "cl, byte ptr [eax + 0x2b]"), ("je", "0x453c7c"), ("jmp", "0x454221"),
+            ("call", "dword ptr [edx + 0x928]"), ("je", "0x45417b"), ("mov", "cl, byte ptr [eax + 0x19]"),
+            ("jne", "0x4541ab"), ("push", "3"), ("call", "dword ptr [eax + 0x3c]")])
 
     def test_the_poop_plan_its_filter_and_the_diaper(self):
         for offset, target in POOP_SLOTS:

@@ -3283,11 +3283,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     frames: () => baby.ticks,
     asleep: areWeAsleep,
     started: name => onResume?.(name),
-    generate() {
-      // GenerateNewGoal considers playmates first, then the usual search (0x4540aa–0x4541a8).
-      if (holdsLive && hands.size > 1) searchPlaymates();
-      searchAndAdd(goalsHere(3));
-    },
+    generate: generateGoal,
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
     onPillow: enterPillow, sitOnCouch: enterCouch, slideDownSlide: enterSlide, bathtub: enterBath, reach: reachFor, reachFails, random,
     locomoteToCursor,
@@ -9473,6 +9469,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const canSleep = Boolean(doc.getElementById("crib-yawn-0"));
   // The cry's goal and plan, where the pose view holds metascript 358 (babyz/autonomous-play.md#crying-on-the-pages).
   const cries = Boolean(scripts?.actions["358"]);
+  function generateGoal() {
+    // GenerateNewGoal considers playmates first, then the usual search (0x4540aa–0x4541a8).
+    if (holdsLive && hands.size > 1) searchPlaymates();
+    searchAndAdd(goalsHere(3));
+  }
   function goalsHere(context) {
     // The goals the page draws from in a search of `context`, for the draw rectangle in the prepared room, the shell
     // rectangle at g_ShlGlobals + 0x5c0.
@@ -9603,12 +9604,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const free = place => place?.state === "floor" && !place.floorFed && !place.play?.eating;
     return other && inView(roomPose) && inView(pose) && free(seat) && free(other.seat()) ? other : null;
   }
+  function alreadyInvolvedWith(pose, glance = false) {
+    // AlreadyInvolvedWith (0x5605d8) checks both sprites throughout the queue. For a glance,
+    // EventBaby also checks the active goal regardless of priority (0x531367).
+    return goals.slots.some((slot, i) => (slot.priority >= 98 || (glance && i === 0)) &&
+      (slot.sprite === pose || slot.peer === pose));
+  }
   function searchPlaymates() {
     // GenerateNewGoal (0x453d46–0x453fef) tests a zero impression and the last entry
     // of each baby's throw list. After a hit, the other must have thrown more
     // recently and more than ten whole minutes ago before this baby tries again.
     for (const [pose, other] of hands) {
-      if (pose === roomPose || !playmateOnFloor(pose)) continue;
+      if (pose === roomPose || !playmateOnFloor(pose) || alreadyInvolvedWith(pose)) continue;
       const relation = baby.relations.get(other.baby);
       if (relation?.value !== 0) continue;
       if (relation.lastThrow !== undefined) {
@@ -9642,10 +9649,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // HandleEvents starts an introduction before EventBaby sees the tickle.
       if (event === 27) event = 19;
     }
-    // AlreadyInvolvedWith (0x5605d8) checks the whole queue. For a glance,
-    // EventBaby also checks the active goal regardless of priority (0x531367).
-    if ((event === 19 || event === 27) && goals.slots.some((slot, i) =>
-        (slot.priority >= 98 || (event === 19 && i === 0)) && (slot.sprite === pose || slot.peer === pose))) return;
+    if ((event === 19 || event === 27) && alreadyInvolvedWith(pose, event === 19)) return;
     let priority = 98;
     if (event === 19) {
       let reply = 24;
@@ -9894,8 +9898,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (want && baby.ticks - want.start >= 140 && percentChance(Math.max(25, Math.trunc((100 - want.strength) / 2)))) {
       baby.want = null;
     }
-    // SearchAndAddGoal(1) (0x55ab75-0x55ab91). The page leaves out the 15 percent draw to GenerateNewGoal.
-    if (seat.state === "floor") searchAndAdd(goalsHere(1).filter(({name}) => ["cry", "poop", "sleep"].includes(name)));
+    // After SearchAndAddGoal(1), HandleBiorhythms can call GenerateNewGoal even while a
+    // goal is active (0x55ab75–0x55ac03). With shell byte 0x2b clear the chance is 15 percent.
+    if (seat.state === "floor") {
+      searchAndAdd(goalsHere(1).filter(({name}) => ["cry", "poop", "sleep"].includes(name)));
+      if (percentChance(15)) generateGoal();
+    }
     // At its end the block gives a baby awake the hiccups at percentChance(1) and then percentChance(30)
     // (0x55ac16-0x55ac77).
     if (percentChance(1) && percentChance(30) && !areWeAsleep()) baby.hiccups = true;

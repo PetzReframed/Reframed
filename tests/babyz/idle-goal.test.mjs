@@ -1133,10 +1133,10 @@ test("a baby gathers a loose toy, crawls with it and puts it down by the chosen 
   assert.ok(Math.round(Math.hypot(x - 780, y - 650)) <= 100, toy.getAttribute("transform"));
 });
 
-function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away = false} = {}) {
+function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away = false, poop = false} = {}) {
   const toy = movableToy(500, 690, size), options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
     walk: true, play: true, hold: true, carry: true, greetings: true, toys: [toy], now: () => 4_000_000};
-  const left = idleBaby({...options, stored: {development: `1,0,0,${grasp}`}, words: Array(800).fill(0)});
+  const left = idleBaby({...options, poop, stored: {development: `1,0,0,${grasp}`}, words: Array(800).fill(0)});
   const right = idleBaby({...options, words: Array(800).fill(0), shared: left});
   for (const baby of [left, right]) {
     unmindful(baby.state);
@@ -1152,8 +1152,24 @@ function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away 
   // Action 392 continues for thirteen frames after cue 3 while the toy is in flight.
   for (let i = 2; i <= 14; i++) left.nodes["hold-392-" + i] = {dataset: {...left.nodes["hold-392-1"].dataset, cueMask: "0"}};
   left.entered();
-  return {left, right};
+  return {left, right, toys: options.toys};
 }
+
+test("a periodic goal draw skips a playmate already targeted by a throw even when a smaller toy appears", () => {
+  const {left, right, toys} = directedThrow({size: 80, poop: true});
+  assert.deepEqual(left.resumes(), ["throwSpriteAtSprite"]);
+  // A fresh search would choose the size 40 toy first. Word 0 triggers the periodic draw.
+  const small = movableToy(500, 690, 40);
+  small.id = "small-ball";
+  left.nodes[small.id] = right.nodes[small.id] = small;
+  toys.push(small);
+  left.state.diaper = {status: 0, time: 0, countdown: 5000, block: 0};
+  left.update();
+  assert.equal(left.state.diaper.block, 140);
+  assert.deepEqual(left.resumes(), ["throwSpriteAtSprite"]);
+  for (let i = 0; i < 45 && !left.sent("toy-baby-hold").length; i++) left.update();
+  assert.deepEqual(left.sent("toy-baby-hold"), [{toy: toys[0].id}]);
+});
 
 test("a baby with a poor impression can pick up a toy to throw at that playmate", () => {
   for (const miss of [false, true]) {
@@ -5513,6 +5529,23 @@ function poopState(diaper, stored = null, dictionary = null) {
   return state;
 }
 
+test("a periodic goal draw can queue a look behind the entry at 14 percent and skips it at 15", () => {
+  for (const [chance, expected] of [[14, "lookAroundAtToys"], [15, "babble"]]) {
+    const state = poopState({status: 0, time: 0, countdown: 5000, block: 0});
+    const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 3, state, words: [0, 0, 0]});
+    baby.entered();
+    // At 14, word 1004 draws LookAroundAtToys. In both cases word 4 skips the hiccups.
+    baby.words.push(...(chance === 14 ? [56, 1004, 4] : [60, 4]));
+    baby.updates(2);
+    assert.deepEqual(baby.words, []);
+    assert.deepEqual(baby.resumes(), []);
+    // Only a still-empty queue will draw again here. Word 0 would choose Babble.
+    baby.words.push(...Array(8).fill(0));
+    baby.update();
+    assert.deepEqual(baby.resumes(), [expected]);
+  }
+});
+
 test("the first update loads the diaper as LoadBabyBiorhythms does, from the status the page was prepared with", () => {
   // The follow-up's action 23 and action 2 play as in the test of the baby's voice (words 0, 0 and 0), and action 2's
   // 400 frames keep the entry's goal 8, which draws nothing.
@@ -5523,8 +5556,8 @@ test("the first update loads the diaper as LoadBabyBiorhythms does, from the sta
   // percentChance(20) fails for word 80, a 20, so the countdown is rand2(2, 30) x 840, 1,680 for word 0. The dirty
   // diaper keeps the time of the load and draws the countdown again, rand2(30, 90) x 840, 32 x 840 for word 8, which
   // the update then counts down by 1. The block fails the 5 percent for the word the baby wants to say (word 20) and
-  // the 1 percent for the hiccups (word 4).
-  baby.words.push(80, 0, 8, 20, 4);
+  // the extra goal (word 60), then skips hiccups (word 4).
+  baby.words.push(80, 0, 8, 20, 60, 4);
   baby.update();
   assert.deepEqual(baby.words, []);
   assert.deepEqual(state.diaper, {status: 1, time: 1_234_000, countdown: 26_879, block: 140});
@@ -5539,7 +5572,7 @@ test("a short return uses a clean diaper's saved countdown without either load d
     const stored = {diaperCountdown: String(countdown), diaperTime: "999"};
     const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, stored, words: [0, 0, 0]});
     baby.entered();
-    baby.words.push(4); // Only the hiccup draw. The entry still blocks the poop goal.
+    baby.words.push(60, 4); // Skip the extra goal and hiccups. The entry still blocks the poop goal.
     baby.update();
     assert.deepEqual(baby.words, []);
     assert.deepEqual(state.diaper, {status: 0, time: 999, countdown: Math.max(0, countdown - 1), block: 140});
@@ -5551,7 +5584,7 @@ test("a short return with a dirty diaper redraws only the dirty timer and resets
   const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, diaper: "1", state, stored,
                          words: [0, 0, 0], now: () => 1_234_000_000});
   baby.entered();
-  baby.words.push(8, 20, 4); // Draw 32 minutes, then skip the word and the hiccups.
+  baby.words.push(8, 20, 60, 4); // Draw 32 minutes, then skip the word, extra goal and hiccups.
   baby.update();
   assert.deepEqual(baby.words, []);
   assert.deepEqual(state.diaper, {status: 1, time: 1_234_000, countdown: 26_879, block: 140});
@@ -5568,7 +5601,7 @@ test("a run-out poop countdown draws the poop after the entry's goal, and metasc
   // Babble, the idle goal, LookAroundAtToys and the poop, 950 in all: word 1804 draws 451, the poop. Plan 28 plays
   // metascript 360: word 0 passes the look at the user, action 13 only aims fudgers, and action 2 plays once for
   // word 0.
-  baby.words.push(4, 1804, 0, 0);
+  baby.words.push(60, 4, 1804, 0, 0);
   assert.deepEqual(baby.update(), ["idle-sit-0"]);
   assert.deepEqual(baby.resumes(), ["poop"]);
   assert.deepEqual(baby.words, []);
@@ -5594,7 +5627,7 @@ test("a run-out poop countdown draws the poop after the entry's goal, and metasc
 test("past the plan's first 3 seconds the poop dirties the diaper and plays metascript 362", () => {
   // The follow-up plays as in the test above (words 0), and the first update's block gives no hiccups (word 4).
   const state = poopState({status: 0, time: 0, countdown: 1, block: 0});
-  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 50, state, words: [0, 0, 0, 4],
+  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 50, state, words: [0, 0, 0, 60, 4],
                          now: () => 1_234_000_000});
   baby.entered();
   // The follow-up's action 2 plays its 50 frames, so the update that finds it at its end, the 50th, draws the poop as
@@ -5613,7 +5646,7 @@ test("past the plan's first 3 seconds the poop dirties the diaper and plays meta
   // HandleBiorhythms' block, which ran in the first update, runs again in the 142nd: the poop is due, its draw (word 0)
   // gives the poop at priority 99, and AddGoal refuses it, as the active goal is the poop at that priority. The block
   // gives no hiccups (word 4).
-  baby.words.push(0, 4);
+  baby.words.push(0, 60, 4);
   baby.updates(48);
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.diapers(), []);
@@ -5636,7 +5669,7 @@ test("past the plan's first 3 seconds the poop dirties the diaper and plays meta
 test("plan 28 refuses a toy offered before its first action and checks the hand again on its next pass", () => {
   for (const [word, sound] of [[0, 108], [4, 361], [8, 361], [12, 109]]) {
     const state = poopState({status: 0, time: 0, countdown: 1, block: 0});
-    const baby = idleBaby({voice: true, poop: true, cry: true, entry: "24,24", sit: 50, state, words: [0, 0, 0, 4]});
+    const baby = idleBaby({voice: true, poop: true, cry: true, entry: "24,24", sit: 50, state, words: [0, 0, 0, 60, 4]});
     for (const node of Object.values(baby.nodes)) if (node.dataset?.hitBalls) node.dataset.headBall = "0,-10";
     baby.nodes.ball = movableToy(500, 320);
     baby.entered();
@@ -5669,7 +5702,7 @@ test("a toy held before the face of a baby that poops is never tested, as the po
   // would leave the offer at a 75 percent chance and otherwise delete the poop for the reach
   // (babyz/bugs/port/a-toy-held-to-the-babys-face-broke-off-its-poop-or-its-dance.md).
   const state = poopState({status: 0, time: 0, countdown: 1, block: 0});
-  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 50, state, words: [0, 0, 0, 4],
+  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 50, state, words: [0, 0, 0, 60, 4],
                          now: () => 1_234_000_000});
   for (const node of Object.values(baby.nodes)) if (node.dataset?.hitBalls) node.dataset.headBall = "0,-10";
   baby.nodes.ball = movableToy(500, 320);
@@ -5680,7 +5713,7 @@ test("a toy held before the face of a baby that poops is never tested, as the po
   baby.handTakes("ball");
   baby.words.push(200, 0, 200, 0);
   baby.updates(51);
-  baby.words.push(0, 4);
+  baby.words.push(0, 60, 4);
   baby.updates(48);
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.diapers(), []);
@@ -5810,14 +5843,14 @@ test("the biorhythm block can choose a toy and remembers the request for drama v
   baby.words.push(0, 0, 0);
   baby.entered();
   // No hiccups, urgency 100, a draw below 20, skip the player and choose the rattle.
-  baby.words.push(4, 396, 76, 240, 8);
+  baby.words.push(60, 4, 396, 76, 240, 8);
   baby.update();
   assert.equal(state.want.concept, 90);
   assert.deepEqual(state.dramaFour, [state.ticks]);
   assert.deepEqual(baby.words, []);
   // With a draw of one and one recent request urgency falls to zero, so the next draw stops here.
   state.diaper.block = 0;
-  baby.words.push(4, 0, 0);
+  baby.words.push(60, 4, 0, 0);
   baby.update();
   assert.deepEqual(baby.words, []);
   assert.equal(state.favoriteToy, 90);
@@ -5853,7 +5886,7 @@ test("hunger picks a current favorite among foods the baby will accept", () => {
     const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0],
                            stored: {fullness, dislikedFoods}});
     baby.entered();
-    baby.words.push(...draws, 4);
+    baby.words.push(...draws, 60, 4);
     baby.update();
     assert.equal(state.favoriteFood, favorite);
     assert.deepEqual(state.want, favorite === -1 ? null : {concept: favorite, strength: 50, start: state.ticks});
@@ -5875,7 +5908,7 @@ test("a hungry baby draws from the saved favorites with the current one last", (
     const state = poopState({status: 0, countdown: 100_000, block: 0}, stored);
     const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0], stored});
     baby.entered();
-    baby.words.push(...draws, 4);
+    baby.words.push(...draws, 60, 4);
     baby.update();
     assert.equal(state.favoriteFood, changed ?? Number(current));
     assert.equal(state.want.concept, wanted);
@@ -5889,21 +5922,21 @@ test("the current favorite outlasts the want, and a new hunger draw can ask for 
   const stored = {fullness: "9"};
   const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0], stored});
   baby.entered();
-  baby.words.push(16, 4);
+  baby.words.push(16, 60, 4);
   baby.update();
   assert.equal(state.favoriteFood, 112);
   stored.fullness = "30";
   // A ten-second-old want is forgotten on a draw below 25. The current favorite still rules out other foods.
   state.ticks += 139;
   state.diaper.block = 0;
-  baby.words.push(96, 4);
+  baby.words.push(96, 60, 4);
   baby.update();
   assert.equal(state.want, null);
   assert.equal(state.favoriteFood, 112);
   stored.fullness = "9";
   state.diaper.block = 0;
   // A 19 percent draw selects a new favorite. Peas alone pass, so rand2(0, 0) needs no word.
-  baby.words.push(76, 4);
+  baby.words.push(76, 60, 4);
   baby.update();
   assert.equal(state.want.concept, 112);
   assert.deepEqual(baby.sent("favorite-food"), [{concept: 112}]);
@@ -5919,7 +5952,7 @@ test("the biorhythms' block makes an ill baby iller, moves its chicken pox on an
   // The first update's block: the illness, which the baby has caught, counts up to 31, and the level to 24, which shows
   // 6 spots: word 8 takes the hidden spot at 2 of 12, spot 7. The sickness is the larger of 31 and twice 24, less half
   // the medicine, 43, and the energy drops to 100 less it. No hiccups (word 4).
-  baby.words.push(8, 4);
+  baby.words.push(8, 60, 4);
   baby.update();
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.sent("care-fields"), [{illness: 31, chickenPox: 24, sickness: 43, energy: 57}]);
@@ -5933,14 +5966,14 @@ test("chicken pox waits for the second visit to set spots up but uses an existin
   for (const visits of ["1", "2"]) {
     const baby = sickBaby({visits, energy: "70", brain3: "0"});
     baby.entered();
-    baby.words.push(4); // No hiccups.
+    baby.words.push(60, 4); // No hiccups.
     baby.update();
     assert.deepEqual(baby.words, []);
     assert.deepEqual(baby.sent("illness"), visits === "1" ? [] : [{sick: false, spots: hidden}]);
   }
   const existing = sickBaby({visits: "1", energy: "70", brain6: "3", spots: hidden});
   existing.entered();
-  existing.words.push(8, 4); // Level 4 shows spot 2. No hiccups.
+  existing.words.push(8, 60, 4); // Level 4 shows spot 2. No hiccups.
   existing.update();
   assert.deepEqual(existing.words, []);
   assert.deepEqual(existing.sent("illness").at(-1), {sick: false, spots: "00100000000000000"});
@@ -5951,7 +5984,7 @@ test("the biorhythms' block sets a healthy baby's spots up without a draw and gi
   // A baby without a level or a spot that shows sends nothing as it binds.
   assert.deepEqual(baby.sent("illness"), []);
   baby.entered();
-  baby.words.push(4);
+  baby.words.push(60, 4);
   baby.update();
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.sent("care-fields"), [{sickness: 0}]);
@@ -5959,14 +5992,14 @@ test("the biorhythms' block sets a healthy baby's spots up without a draw and gi
   // An illness the baby has not caught counts down, and the level stays at 100, where it adds no sickness.
   const ill = sickBaby({energy: "90", brain3: "0", brain5: "20", brain6: "100", spots: "0".repeat(17)});
   ill.entered();
-  ill.words.push(4);
+  ill.words.push(60, 4);
   ill.update();
   assert.deepEqual(ill.words, []);
   assert.deepEqual(ill.sent("care-fields"), [{illness: 19, sickness: 19, energy: 81}]);
   // The level stays at 50 too, where twice its distance from 0 makes the sickness 100, which leaves no energy.
   const peak = sickBaby({energy: "90", brain3: "0", brain6: "50", spots: "11111111111100000"});
   peak.entered();
-  peak.words.push(4);
+  peak.words.push(60, 4);
   peak.update();
   assert.deepEqual(peak.words, []);
   assert.deepEqual(peak.sent("care-fields"), [{sickness: 100, energy: 0}]);
@@ -6061,7 +6094,7 @@ test("the biorhythms' block gives a baby awake the hiccups at a 1 and then a 30 
     const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0],
                            now: () => 1_234_000_000});
     baby.entered();
-    baby.words.push(80, 0, ...words);
+    baby.words.push(80, 0, 60, ...words);
     baby.update();
     assert.deepEqual(baby.words, []);
     return state.hiccups;
