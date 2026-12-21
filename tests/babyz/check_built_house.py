@@ -1091,10 +1091,12 @@ def check_block_bucket(page):
     page.mouse.move(x, y)
     page.mouse.down()
     bucket = page.locator("#playroom-block-bucket-closet-1")
-    expect(bucket).to_have_attribute("data-held", "true")
+    expect(bucket).to_have_attribute("aria-pressed", "true")
     target = floor_point(pose)
     page.mouse.move(target["x"], target["y"])
     page.clock.run_for(120)
+    # A gentle release also needs a stationary sample from Chromium's pointer clock.
+    page.wait_for_timeout(65)
     page.mouse.up()
     page.clock.run_for(1800)
     expect(bucket).to_be_visible()
