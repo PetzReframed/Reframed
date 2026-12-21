@@ -4,6 +4,8 @@ The Nursery generator reads pose sequences and saved appearance data to draw the
 
 ## Pickup and landing
 
+Hold the right mouse button on a baby to lift it, as described by the first two rows of `BCYCLE_GLOBAL`. This also lets you lift a dressed baby in the Clothes Closet without removing clothing. Release to put the baby down. The browser also accepts a left drag or touch. A right press that misses the baby leaves the browser menu available.
+
 [The generated action test](../../tests/babyz/test_goal_planner.py) checks 30 pickup and four sitting choices. It builds a baby skeleton, scripts and animation groups in memory. For each state the expected action comes from the original pose selector. These checks run without an installation.
 
 To repeat the [comparison against the original](../../tests/babyz/check_original_pickups.py), install `unicorn==2.1.4` alongside the test dependencies, set `BABYZ_GAME_DIR` and run `python -m tests.babyz.check_original_pickups`. It runs `GetNearestActionForCorePose` at `0x5942ad` in isolation with a generated sprite. All 34 choices matched. This checks the action selected for a given script state. Checking how a running game chooses the state when a pickup interrupts a transition still requires a gameplay comparison.

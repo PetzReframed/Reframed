@@ -426,6 +426,28 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
   return baby;
 }
 
+test("right drag lifts a baby and consumes just its own menu before or after release", () => {
+  for (const afterRelease of [false, true]) {
+    const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {}, closest() {}});
+    const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0"], {shared, words: [0, 40, 0]});
+    const send = (type, clientX, button = 2) => shared.dispatchEvent(Object.assign(new Event(type, {cancelable: true}),
+      {button, pointerId: 1, isPrimary: true, clientX, clientY: 110}));
+    send("pointerdown", 20);
+    assert.ok(send("contextmenu", 20));
+    send("pointerdown", 60, 1);
+    assert.equal(baby.room.href, "#entry-reference-0");
+    send("pointerdown", 60);
+    assert.equal(baby.room.href, "#held-reference-0");
+    if (!afterRelease) assert.equal(send("contextmenu", 60), false);
+    send("pointermove", 90);
+    send("pointerup", 90);
+    assert.equal(baby.room.href, "#landing-0");
+    if (afterRelease) assert.equal(send("contextmenu", 90), false);
+    send("pointerdown", 20);
+    assert.ok(send("contextmenu", 20));
+  }
+});
+
 test("overlapping babies give one pickup to the frontmost visible ball in either drawing order", () => {
   for (const guestFirst of [false, true]) {
     const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {}});

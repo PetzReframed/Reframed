@@ -75,7 +75,8 @@ def lift(page, scene, prefix):
     assert point, (prefix, pose.get_attribute("href"), pose.get_attribute("transform"))
     held = scene.locator('use[data-house-baby][data-held="true"]')
     page.mouse.move(*point)
-    page.mouse.down()
+    button = "right" if prefix == "playmate1-" else "left"
+    page.mouse.down(button=button)
     try:
         expect(held).to_have_count(1)
         expect(held).to_have_attribute("data-house-baby", prefix)
@@ -89,7 +90,7 @@ def lift(page, scene, prefix):
         assert frame.startswith(prefix) if prefix else not frame.startswith("playmate"), frame
         assert page.locator(f'[id="{frame}"] path[d]').count(), frame
     finally:
-        page.mouse.up()
+        page.mouse.up(button=button)
     expect(held).to_have_count(0)
 
 

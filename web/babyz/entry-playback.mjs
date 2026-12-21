@@ -9085,13 +9085,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     return front;
   }
+  // A secondary pickup can get its menu on press or just after release.
+  // Remember that press until the menu or the next gesture, including a miss.
+  let rightPickup = false;
+  scene.addEventListener("contextmenu", event => {
+    if (rightPickup && event.button === 2) event.preventDefault();
+    rightPickup = false;
+  });
   scene.addEventListener("pointerdown", event => {
+    rightPickup = false;
     if (scene.dataset?.heldToy) trackHand(event);
     // A quick take and release between updates still transfers the utensil to the player's hand.
     if (utensil(carried) && scene.dataset.heldToy === carried.id) carry(null);
     // A room the baby is not in keeps its place for the baby out of sight, as while the baby sleeps in its crib. A press
     // on the diaper genie is the genie's (diaper-genie.mjs).
-    if (heldPointer !== null || scene.dataset?.heldToy || !event.isPrimary || event.button !== 0 ||
+    if (heldPointer !== null || scene.dataset?.heldToy || !event.isPrimary || (event.button !== 0 && event.button !== 2) ||
         roomPose.getAttribute("display") === "none" || event.target.closest("input,button,.movable-toy,.diaper-genie")) {
       return;
     }
@@ -9109,7 +9117,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // ball off, the diaper only in state 3, on the changing table (BabySprite::RunClicks, VA 0x586c13-0x586c42,
     // 0x586d82-0x586db7, babyz/clothing.md#taking-clothes-off). State 3 sees the change at its next update. A press
     // that takes nothing off goes on as any other press (VA 0x586dc3, 0x586fa8), which on the page lifts the baby.
-    if (scene.dataset?.room === "Clothes Closet") {
+    if (event.button === 0 && scene.dataset?.room === "Clothes Closet") {
       const [left, top, right, bottom] = drawRect();
       const [tx, ty] = translation();
       const picked = x + tx >= left && x + tx < right && y + ty >= top && y + ty < bottom
@@ -9138,6 +9146,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // RunClicks uses a 150-pixel square at the model's default scale.
     if (x < cx - 75 || x >= cx + 75 || y < cy - 75 || y >= cy + 75) return trackHand(event, true);
     if (hands.size > 1) event.stopImmediatePropagation();
+    rightPickup = event.button === 2;
     scene.setPointerCapture(event.pointerId);
     heldControls = Array.from(scene.querySelectorAll("#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled"));
     for (const control of heldControls) control.disabled = true;
