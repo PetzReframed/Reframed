@@ -1,10 +1,11 @@
 // Import a copy into the stock house. A private page prepared for a specific save
 // still owns its own copy, offsets and exact appearance (babyz/storage.md).
-import {bookNames, typedBookName} from "./book-plan.mjs";
+import {BOOK_NAME_LIMIT, bookNames, typedBookName} from "./book-plan.mjs";
 import {createWardrobe} from "./clothing.mjs";
 import {readCareFields, validAge, validDevelopment, validDiaperClock, validFoodChoice, validToyChoice,
   validVisits} from "./care-fields.mjs";
-import {hasStockPortraits, readBabySaveParts, renameBabySave, savedBabyAppearance} from "./save-copy.mjs";
+import {BABY_STEM_LIMIT, hasStockPortraits, readBabySaveParts, renameBabySave, savedBabyAppearance, validBabyStem}
+  from "./save-copy.mjs";
 import {savedBabyLayout} from "./save-layout.mjs";
 import {ADOPTION_PREFIX, babyzFamiliarKey, validFamiliarToys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey, babyzFavoriteFoodKey,
   babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, bookOwners, HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT,
@@ -137,10 +138,12 @@ export async function importHouseBaby(file, storage, selected, confirm) {
   const base = typedBookName(name);
   if (!base) throw new Error("The saved baby's name cannot be used for a Baby Book.");
   const taken = new Set(bookNames(storage, [...bookOwners(storage).values()]).map(value => value.toLowerCase()));
+  // Keep room for the suffix in a name the original game can still take from the filename.
+  const limit = validBabyStem(base) ? BABY_STEM_LIMIT : BOOK_NAME_LIMIT;
   let choice = base;
   for (let i = 2; taken.has(choice.toLowerCase()); i++) {
     const suffix = " " + i;
-    choice = base.slice(0, 255 - suffix.length) + suffix;
+    choice = base.slice(0, limit - suffix.length) + suffix;
   }
   const form = savedBabyAppearance(save);
   const appearance = form ?? selected;

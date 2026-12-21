@@ -259,6 +259,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [A numbered import lost its original filename format](bugs/port/numbered-import-filename.md)
 - [Restoring a baby lost a playmate’s progress](bugs/port/restore-playmate-progress.md)
 - [File Manager downloaded a playmate's previous outfit](bugs/port/playmate-download-outfit.md)
 

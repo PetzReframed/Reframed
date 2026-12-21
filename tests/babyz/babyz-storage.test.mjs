@@ -545,6 +545,28 @@ test("an experimental solo transfer needs consent and the current adoption, and 
   assert.equal(downloads[1].name, readBabySave(copy) + ".baby");
 });
 
+test("a second long stock name keeps a free twelve-byte download name without claiming another book", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+  const open = () => exportHouse(first, storage, {confirm: () => true, download: file => downloads.push(file)});
+  const name = BABY_NAMES.source.repeat(3), stem = name.slice(0, 10);
+  assert.equal(name.length, 12);
+  const house = open();
+  house.appearance.value = "AB";
+  house.add(name);
+  open().exportBaby.click();
+  assert.equal(downloads[0].name, name + ".baby");
+  const book = stem.toUpperCase() + " 2";
+  keepBook(storage, book, []);
+  const before = storage.getItem(bookKey(book));
+  await open().importBaby(downloads[0]);
+  const imported = open(), expected = stem + " 3";
+  assert.equal(imported.nodes["babyz-stock-name"].value, expected);
+  imported.take.click();
+  assert.equal(downloads[1].name, expected + ".baby");
+  assert.equal(readBabySave(new Uint8Array(await downloads[1].arrayBuffer())), expected);
+  assert.equal(storage.getItem(bookKey(book)), before);
+});
+
 async function portableAdoption(kind = "code") {
   const first = await sha256(authoredBaby()), from = memoryStorage(), downloads = [];
   const open = (storage, options) => bound(withSpeech(stockHouse(first)), storage, {

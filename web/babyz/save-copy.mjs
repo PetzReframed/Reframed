@@ -166,9 +166,10 @@ export function adoptionUuid(id) {
 
 // The adoption dialog allows twelve Windows-1252 bytes (0x519409). On load
 // the original game takes the name from the file stem (0x5fe591–0x5fe5a7).
-// Both callers already have a single-byte name. Reject any undecodable byte.
+export const BABY_STEM_LIMIT = 12;
+// Callers already have a single-byte name. Reject any undecodable byte.
 export function validBabyStem(name) {
-  return name.length > 0 && name.length <= 12 && !/[\\/:*?"<>|\x00-\x1f\ufffd]|[. ]$/.test(name) &&
+  return name.length > 0 && name.length <= BABY_STEM_LIMIT && !/[\\/:*?"<>|\x00-\x1f\ufffd]|[. ]$/.test(name) &&
     !/^(?:CON|PRN|AUX|NUL|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/i.test(name);
 }
 
