@@ -677,6 +677,9 @@ class RebuiltCrawlActionTests(CrawlInputs):
         self.assertEqual(len(view["frames"]), len(fourth["frames"]))
         self.assertEqual(view["initialPickupAction"], 17)
         self.assertEqual(view["idleGroups"]["entry-alternate-"], {"states": (24, 24), "pickup": "held-reference-"})
+        # Floor action 2 can reuse both strips because transition 286 is available separately.
+        self.assertEqual(view["cribGroups"]["crib-3-24-"]["states"], (3, 24))
+        self.assertEqual(view["scripts"]["variants"]["2"], ["crib-sit-"] * 3 + ["entry-alternate-"])
         alternate = [(name, number) for name, (number, _) in zip(view["heldIds"], view["heldFrames"], strict=True)
                      if name.startswith("entry-alternate-")]
         self.assertEqual(alternate, [(f"entry-alternate-{i}", number) for i, number in enumerate(fourth["frames"])])

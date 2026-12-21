@@ -1419,7 +1419,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                 held.extend(landing)
                                 # The Babble and LookAroundAtToys goals drawn after a landing push action 2, the
                                 # core pose 0 action from state 3 (0x5944c0), behind the transition from state 3.
-                                # The original draws its variant from ScriptRand, and the page shows the first.
+                                # The combined fallback uses script 0. The live house can push the transition
+                                # separately and draw any sitting script (entry-alternate- below).
                                 rise_start, sitting = PLANNER_STATES
                                 rise, complete_rise = held_motion_prefix(transition_action(master, rise_start, sitting),
                                                                          sources, start_state=rise_start,
@@ -1952,6 +1953,9 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     pickup = six if end == 6 else lifts.get(LIFT_STATES.get(start, start), six)
                                     if prefix == "entry-alternate-":
                                         pickup = "held-reference-"
+                                        # With transition 286 separate, action 2 can follow it with either strip.
+                                        if "crib-3-24-" in candidate.get("cribGroups", {}):
+                                            candidate["scripts"].setdefault("variants", {})["2"] = [sitting["2"]] * 3 + [prefix]
                                     # The hand lifts a baby in state 9 or 11 with action 54 (VA 0x594312).
                                     if prefix.startswith("eat-held-"):
                                         pickup = lifts[2]

@@ -4096,7 +4096,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       else if (actions[action]) seat.queue.push(metascript(action, variant));
       // On the changing table and in the tub a metascript's actions play by their groups (pushTable, pushBath).
       else if (placeActions()?.[action]) push(placeActions()[action][variant]);
-      else if (action === 2) push(actionTwo(queuedEnd()));
+      else if (action === 2) push(actionTwo(queuedEnd(), variant));
       else if (variants[action]) push(variants[action][variant], events);
       else if (scripts.frames[action]) push(scripts.frames[action], events);
     }
@@ -4112,7 +4112,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // before the rest of it, or ends.
     let entry = seat.queue.shift();
     while (entry?.program) {
-      const plays = runMetascript(entry.program, placeActions() ? {...playable, ...placeActions()} : playable,
+      // Only floor sitting draws from the entry strips. Other seats keep their own action 2.
+      const choices = seat.state === "floor" ? playable : {...playable, 2: null, ...placeActions()};
+      const plays = runMetascript(entry.program, choices,
                                   storedScripts, random,
                                   (voice || seat.state === "seated") &&
                                   {canTalk, layered: (action, count) => pushLayered(String(action), count)},
@@ -7117,13 +7119,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat = {state: "floor", queue: [], neutral: end, shown: {id, action: {start, end, last: id}}, script: end, ticks: 0,
             offered: null, reach: null, look: null, locomote: null, play: null, popped: -1};
   }
-  // Action 2 starts in state 24: from state 24 the page plays its group, the crib's or the idle goal's, or else the
-  // entry's frames when the entry action is action 2, and from any other state the frames of transition 286 and
-  // action 2 ("planner-") behind the transition to state 3.
   const sitting = scripts?.frames["2"] ?? "crib-sit-";
   const entrySits = doc.getElementById("entry-reference-0")?.dataset.states === "24,24";
-  const actionTwo = from => from !== 24 ? "planner-"
-    : doc.getElementById(sitting + "0") ? sitting : entrySits ? "entry-reference-" : "planner-";
+  function actionTwo(from, variant) {
+    // PushStoredAction chooses a script before the transition to state 24 (0x4d8cbe–0x4d8d23).
+    // A metascript already chose it. Three scripts share the usual frames and the fourth its own strip.
+    const choices = seat?.state === "floor" && variants[2];
+    if (choices) return choices[variant ?? (random() >> 2) % choices.length];
+    // On limited pages planner- combines transition 286 and the first sitting script.
+    if (from !== 24) return "planner-";
+    return doc.getElementById(sitting + "0") ? sitting : entrySits ? "entry-reference-" : "planner-";
+  }
   function pushPlay(action) {
     // PushScript of a plan's action: action 2's frames, or a metascript the pose view holds. Without the idle goal's
     // metascripts the page plays only the transition from the reach state 30 back to 3 for action 10, with which every

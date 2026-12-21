@@ -368,7 +368,7 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 // its throw, drawn live. `falling` holds the drawings of the falling tears and gives the turn of the head of each frame
 // shown. `stored` gives the storage panel's care values. With `music` it holds metascript 382, the dance, here
 // action 2, and with `instrument` metascript 536, the play at the Floor Piano, here action 3.
-function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
+function idleBaby({words = [], sit = 1, sitChoices = false, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
                    stored = null, music = false, instrument = false, book = false, toyLanding = false, bowl = null,
@@ -505,6 +505,14 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                   ...(book ? {"book-504-0-": [1, "52,52"], "book-504-1-": [1, "52,52"]} : {})};
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
+  }
+  if (sitChoices) {
+    const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
+    scripts.variants ??= {};
+    scripts.variants[2] = ["idle-sit-", "idle-sit-", "idle-sit-", "entry-alternate-"];
+    nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
+    nodes["entry-alternate-0"] = frame({states: "24,24"});
+    nodes["crib-3-24-0"] = frame({states: "3,24"});
   }
   if (offerPose) {
     // Hold the chosen idle pose long enough for the offer to register. The two state 22 actions
@@ -1440,6 +1448,33 @@ test("the update after the entry ends the entry's goal and draws the next, which
   // The entry's goal is gone, so a second call changes nothing.
   assert.deepEqual(baby.entered(), []);
   assert.equal(baby.timers.length, 1);
+});
+
+test("floor sitting draws all four scripts in state 24 and keeps the first three on the same frames", () => {
+  for (const draw of [0, 4, 8, 12]) {
+    // Babble draws its phoneme and then pushes action 2 directly.
+    const baby = idleBaby({words: [0, 0, draw], entry: "24,24", sitChoices: true});
+    assert.deepEqual(baby.entered(), [draw === 12 ? "entry-alternate-0" : "idle-sit-0"]);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("floor sitting after landing takes transition 286 before the alternate script", () => {
+  const toy = roomToy("ball", "ball", 200, 630);
+  const baby = idleBaby({words: [1004, 12], sitChoices: true, toys: [toy]});
+  assert.deepEqual(baby.land(), [["landing-1"], ["crib-3-24-0"]]);
+  assert.deepEqual(baby.update(), ["entry-alternate-0"]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("floor sitting in a follow-up draws the fourth script before returning from state 13", () => {
+  // Follow-up 73 plays action 46 and then action 2. Only the last word chooses the sitting script.
+  const baby = idleBaby({voice: true, followUps: true, entry: "24,24", sitChoices: true,
+                         words: [0, 0, 0, 4, 4, 0, 0, 0, 0, 4, 12]});
+  assert.deepEqual(baby.entered(), ["reach-24-3-0"]);
+  assert.deepEqual(baby.updates(3), [["follow-3-13-0"], ["follow-46-1-0"], ["follow-46-1-1"]]);
+  assert.deepEqual(baby.updates(3), [["follow-13-3-0"], ["crib-3-24-0"], ["entry-alternate-0"]]);
+  assert.deepEqual(baby.words, []);
 });
 
 test("without a sitting group action 2 plays the entry frames, and a baby held during the entry draws no goal", () => {
