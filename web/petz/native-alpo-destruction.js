@@ -127,7 +127,14 @@ export function createNativeAlpoDestruction(world){
   try{
    if(event===11){queries.collectRecipients(vector,0x1c);for(let i=0;i<vector.field4;i++){const child=at(i);if(child!==excluded){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined&&receiver.field0===NATIVE_MOUSE_SPRITE_TABLES.root)createNativeMouseObjectDeletion(world).notify(child,first);else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x460,first);}}vector.field4=0;}
    queries.collectRecipients(vector,0x10);
-   for(let i=0;i<vector.field4;i++){const child=at(i);if(child!==excluded){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined)createNativePetEventInsertion(world).invoke(child,receiver.field0,0x790,event,first,second);else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x790,event,first,second);}}
+   let events;
+   for(let i=0;i<vector.field4;i++){
+    const child=at(i);
+    if(child===excluded)continue;
+    const receiver=child.execution??child;
+    if(world.invokeNativeAlpoDestructionVirtual===undefined)(events??=createNativePetEventInsertion(world)).invoke(child,receiver.field0,0x790,event,first,second);
+    else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x790,event,first,second);
+   }
   }catch(error){if(Number.isInteger(error?.nativeCode))freeField(vector,'field0');throw error;}
   freeField(vector,'field0');
  }
