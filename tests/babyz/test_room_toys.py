@@ -1321,6 +1321,21 @@ class RoomToyTests(unittest.TestCase):
                         html.index(f'<script type="module">{rules}</script>'))
         self.assertEqual(html.count("export function bindBlocks"), 1)
 
+    def test_seed_boxes_and_picked_flowers_use_separate_chest_pictures(self):
+        for flower in ("Tulip", "Daisy", "Rose"):
+            code = flower[0] + "1"
+            box, seed = "SBOX_" + code, "SEED_" + code
+            records = catalogue(("Sprite_SBox_" + code, 10064, 0x40003), ("Sprite_Seed_" + code, 10065, 1))
+            (self.toys / f"{flower} Seeds.toy").write_bytes(resource_pe({
+                (6, 63): string_block(box), (10, 1003): records,
+                **filmstrip(box + "_AWAY", (("AwayA", (0, 0, 8, 7), 18),)),
+                **filmstrip(seed + "_AWAY", (("AwayA", (1, 2, 4, 8), 40), ("", (1, 2, 4, 9), 41))),
+            })[0])
+        pictures = chest_pictures(self.root, COLORS)
+        for flower in ("tulip", "daisy", "rose"):
+            self.assertIn(f'id="chest-picture-{flower}-seeds"><image x="0" y="0" width="8" height="7"', pictures)
+            self.assertIn(f'id="chest-picture-{flower}-seed"><image x="0" y="0" width="3" height="6"', pictures)
+
     def test_attic_closet_gives_the_bowl_of_flowers_from_a_hidden_model_with_flavor_12_sounds(self):
         # The Attic with its window and its closet, and Flowers.toy: the bowl's catalogue record, which holds the
         # Attic's category, beside the butterfly's, which no closet takes, the bowl's away frame and its filmstrip,

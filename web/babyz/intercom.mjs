@@ -939,8 +939,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   const baskable = box || treat || sponge || rag || ball || ducky || stuffed || plush || brush || kind === "rattle" ||
     kind === "intercom" || kind === "firetruck" || trainOrPlane || piano || drum || bucket || block || car ||
     machine || thermometer || bottle || bowl || seedBox || cuckoo || (toy.dataset?.doll && kind !== "big-teddy-bear");
-  let tray = baskable && scene.dataset.chairTray;
-  let crib = baskable && scene.dataset.cribDrop?.split(",").map(Number);
+  let tray, crib;
   const supported = () => toy.dataset?.chairSlot !== undefined || toy.dataset?.cribX !== undefined;
   // The car's groups end in the name of its heading, 1, SW, as its constructor sets it (Red Toy Car RVA 0x11f3).
   let heading = 1;
@@ -951,7 +950,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // Block.toy sets GetCaseable but has no AwayA strip. Only loose blocks can travel, never the hidden models.
   const caseable = chest && (block ? isClosetCopy(toy) : toy.ownerDocument.getElementById("chest-picture-" + kind));
   // After its container travels, the hand takes a seed, dropper or snack in the new room.
-  // These still use the original room's sounds and have no chest slot of their own.
+  // These still use the original room's sounds. A seed can travel on its own after the bloom is picked.
   const followsContainer = chest && (sown || dropper || treat);
   const changesRoom = caseable || followsContainer;
   const awayFrame = caseable?.firstElementChild;
@@ -1065,6 +1064,15 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // its bloom at 0, and the updates it still waits (Sprite_Seed's fields 0x4528, 0x452c, 0x452d, 0x4534 and 0x4540,
   // babyz/toys.md#the-seed-boxes-and-their-seeds).
   let variety = 0, phase = "seed", stage = SEED_STAGES, wait = 0, planted = null;
+  // SetLive enables GetBaskable and GetCaseable (0x6a921d–0x6a9227). Only a bloom
+  // can be picked. SetDead on pickup (0x6a9285) leaves both flags set.
+  const pickedFlower = () => sown && phase === "dead";
+  const canStow = () => caseable && (!seed || pickedFlower());
+  function findSupports() {
+    const fits = baskable || pickedFlower();
+    tray = fits && scene.dataset.chairTray;
+    crib = fits && scene.dataset.cribDrop?.split(",").map(Number);
+  }
   // SetUsed's table at 0x7b5890 spells the first variety's earliest rests PlantedDE and PlantedDF.
   // GetCommentIndex returns -1 and the group is skipped (0x6a904f, 0x4ab117).
   const plantedFrame = () => frames("Planted" + (!variety && stage >= 4 ? "D" : "ABC"[variety]) + "ABCDEF"[stage])[0];
@@ -1146,6 +1154,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     wait = seedWait(draw, true);
     seedLook();
   }
+  findSupports();
   if (rest !== preparedRest) {
     preparedRest.setAttribute("display", "none");
     rest.removeAttribute("display");
@@ -2954,7 +2963,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
     const [left, top, right, bottom] = drawRect();
     const detail = {kind, point: [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)], scene};
-    if (caseable && slow && placed && stow(event.pointerId, detail.point, at)) return;
+    if (slow && placed && canStow() && stow(event.pointerId, detail.point, at)) return;
     // The Clothes Closet's diaper genie, drawn above the closets, takes a dirty diaper released in its drop rectangle.
     // Its MoveAlpoInside deletes the diaper and plays the genie's own sound, not the diaper's (Clothes Closet RVA
     // 0x16a0-0x17de, diaper-genie.mjs).
@@ -3116,8 +3125,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     handId = null;
     ({horizons, materials, cell, ledges} = roomFloor(scene));
     Object.assign(motionBody, {scene, horizons, materials, cell, ledges});
-    tray = baskable && scene.dataset.chairTray;
-    crib = baskable && scene.dataset.cribDrop?.split(",").map(Number);
+    findSupports();
     tub = bathToy && scene.dataset.bathtubRect?.split(",").map(Number);
     if (sown) soil = rectangles(scene.dataset.seedGround);
     if (wallToy) {
@@ -3167,7 +3175,9 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     return true;
   }
   if (caseable) {
-    if (validRect && Number.isInteger(saved.chest) && svg.getAttribute("display") !== "none") restoreSlot(saved.chest);
+    if (validRect && Number.isInteger(saved.chest) && canStow() && svg.getAttribute("display") !== "none") {
+      restoreSlot(saved.chest);
+    }
     toy.addEventListener("babyz-chest-sync", () => restoreSlot(Number(toy.dataset.chestSlot)));
     toy.addEventListener("babyz-chest-transfer", ({detail: {scene: target, slot}}) => {
       if (slot !== null) {
@@ -3553,7 +3563,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
     if (named(event) && pointer === null && !heldByAnother(event)) used(event.detail.room);
   });
   // A toy can reach a tray through the chest even when its first room has no chair.
-  if (baskable) toy.addEventListener("babyz-chair-tap", () => used());
+  if (baskable || sown) toy.addEventListener("babyz-chair-tap", () => used());
   // The car's own update runs in web/babyz/toy-car.mjs on this body. The page writes that module after this one, and
   // on the house page another room's copy of this one may bind the car first, so each module asks for the other.
   if (car) {

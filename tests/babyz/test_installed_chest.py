@@ -184,9 +184,15 @@ class InstalledChestTests(unittest.TestCase):
         self.same([(0x6a9fed, "mov byte ptr [eax + 0x3dcd], 1")])
         # Sprite_Milk sets the same flag on the bottle.
         self.same([(0x69ff50, "mov byte ptr [eax + 0x3dcd], 1")])
-        # Ball, Doll, picture frame, Rattle, Watering Can and seed boxes allow it.
-        # Unlike its box, a single seed refuses a slot even though the module has an Away picture.
-        self.same([(0x6a966c, "mov byte ptr [eax + 0x3dcd], 1"), (0x6a880e, "mov byte ptr [eax + 0x3dcd], 0")])
+        # Sprouting enables both GetBaskable (crib and high chair) and GetCaseable (chest).
+        # Picking a bloom calls SetDead, which clears the live flag but leaves both flags set.
+        for slot, address in ((0x1c0, 0x40e580), (0x1c4, 0x40e5a0), (0x3f4, 0x6a91f5), (0x3f8, 0x6a9285)):
+            self.assertEqual(at_rva(self.exe, 0x6eec44 + slot - 0x400000, 4), struct.pack("<I", address))
+        self.same([(0x6a966c, "mov byte ptr [eax + 0x3dcd], 1"), (0x6a880e, "mov byte ptr [eax + 0x3dcd], 0"),
+                   (0x6a921d, "mov byte ptr [eax + 0x3dcc], 1"),
+                   (0x6a9227, "mov byte ptr [ecx + 0x3dcd], 1"), (0x6a8ef9, "call dword ptr [eax + 0x3f8]"),
+                   (0x6a928f, "mov byte ptr [eax + 0x3de0], 0"), (0x6a9299, "mov byte ptr [ecx + 0x3ddb], 1"),
+                   (0x6a92a3, "mov byte ptr [edx + 0x452d], 0"), (0x6a92ad, "ret")])
         self.same([(0x691c30, "mov byte ptr [eax + 0x3dcd], 1"), (0x69c642, "mov byte ptr [ecx + 0x3dcd], 1"),
                    (0x6a2911, "mov byte ptr [edx + 0x3dcd], 1"), (0x6a80f0, "mov byte ptr [eax + 0x3dcd], 1"),
                    (0x6aa970, "mov byte ptr [edx + 0x3dcd], 1"), (0x6243b0, "mov byte ptr [eax + 0x3dcd], 0"),
@@ -300,6 +306,7 @@ class RebuiltChestTests(unittest.TestCase):
                                     ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43),
                                     ("toy-car", 40, 37), ("tulip-seeds", 33, 34), ("daisy-seeds", 35, 35),
                                     ("rose-seeds", 37, 35), ("bubble-machine", 43, 35), ("flowers", 21, 39),
+                                    ("tulip-seed", 29, 32), ("daisy-seed", 22, 32), ("rose-seed", 20, 28),
                                     ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21),
                                     ("medicine-bottle", 23, 47), ("block-bucket", 46, 54),
                                     ("cracker-box", 67, 41), ("cookie-jar", 56, 49), ("milk-bottle", 17, 42),
@@ -309,8 +316,6 @@ class RebuiltChestTests(unittest.TestCase):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
         self.assertNotIn("medicine-dropper", pictures)
-        for flower in ("tulip", "daisy", "rose"):
-            self.assertNotIn(f'id="chest-picture-{flower}-seed"', pictures)
 
     def test_all_seven_rooms_move_the_chest(self):
         self.assertEqual(len(HOUSE_BUTTONS), 7)
