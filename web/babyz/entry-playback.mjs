@@ -2037,9 +2037,27 @@ export function createGoalManager(page) {
     // refused, and so is a goal of the same ID and sprite as one at the same or a higher priority. Lower ones go.
     if (page.asleep() && priority !== 100 && id !== 9 && slots[0].id !== -1) return;
     if (priority === 0) return;
-    const same = slot => slot.id === id && slot.sprite === sprite && slot.peer === peer;
-    if (slots.some(slot => same(slot) && priority <= slot.priority)) return;
-    for (let i = 0; i < 10; i++) if (same(slots[i])) deleteGoal(i);
+    // AddGoal compares the primary target before and after FilterGoal (0x5ab6be, 0x5ab7af).
+    const repeat = slots.findIndex(slot => slot.id === id && slot.sprite === sprite);
+    if (repeat !== -1 && priority <= slots[repeat].priority) return;
+    if (priority === 75) {
+      // New ordinary activities take precedence. Investigating a loose toy waits instead
+      // when there is already a goal at 75 (BabySprite::FilterGoal, 0x560833–0x560922).
+      const current = slots.findIndex(slot => slot.priority === 75);
+      if (current !== -1) {
+        if (id === 16 && !(sprite && page.inHand?.(sprite))) priority = 50;
+        else {
+          slots[current].priority = 60;
+          for (let i = current + 1; i < slots.length; i++) {
+            if (slots[i].priority === 60) slots[i].priority = 50;
+          }
+        }
+      }
+    }
+    if (repeat !== -1) {
+      if (priority <= slots[repeat].priority) return;
+      deleteGoal(repeat);
+    }
     // The goal goes before the first slot whose priority is lower, or, from priority 98, not higher.
     let index = 0;
     const passes = slot => (priority < 98 || priority < slot.priority) && priority <= slot.priority;

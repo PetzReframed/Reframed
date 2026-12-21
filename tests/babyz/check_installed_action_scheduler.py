@@ -150,6 +150,48 @@ class InstalledActionSchedulerTests(unittest.TestCase):
         self.assertEqual(self.at(0x5adb98, 0x5adb9a), [("push", "0"), ("call", "0x4f9165")])
         self.assertEqual(self.at(0x546edb, 0x546ee1), [("mov", "dword ptr [ecx], 0x4b"), ("mov", "dword ptr [ebp - 0x14], 0x32")])
 
+    def test_filter_goal_reorders_ordinary_goals_but_defers_an_unheld_investigation(self):
+        # AddGoal checks for the same goal ID and primary sprite before and after calling
+        # BabySprite::FilterGoal with the address of the local priority and both sprites.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x3e4), 0x5606ba)
+        self.assertEqual(self.at(0x5ab6c2, 0x5ab6ca, 0x5ab6eb, 0x5ab717, 0x5ab71a, 0x5ab71c),
+                         [("cmp", "eax, dword ptr [edx + 4]"), ("mov", "edx, dword ptr [ecx + 0x14]"),
+                          ("cmp", "eax, dword ptr [ebp - 0x304]"), ("cmp", "ecx, dword ptr [eax + 0x38]"),
+                          ("jl", "0x5ab721"), ("jmp", "0x5ac289")])
+        self.assertEqual(self.at(0x5ab72c, 0x5ab732, 0x5ab73e, 0x5ab755, 0x5ab75c, 0x5ab774),
+                         [("mov", "dword ptr [ebp - 0x18], eax"), ("mov", "edx, dword ptr [ecx + 0x24]"),
+                          ("mov", "ecx, dword ptr [eax + 0x14]"), ("lea", "ecx, [ebp - 0x18]"),
+                          ("mov", "eax, dword ptr [edx + 4]"), ("call", "dword ptr [edx + 0x3e4]")])
+        self.assertEqual(self.at(0x5ab7af, 0x5ab7b7, 0x5ab7d8, 0x5ab801, 0x5ab804, 0x5ab81f, 0x5aba8e, 0x5aba91),
+                         [("cmp", "eax, dword ptr [edx + 4]"), ("mov", "edx, dword ptr [ecx + 0x14]"),
+                          ("cmp", "eax, dword ptr [ebp - 0x310]"), ("cmp", "edx, dword ptr [ebp - 0x18]"),
+                          ("jl", "0x5ab80b"), ("call", "dword ptr [edx + 0x24]"),
+                          ("mov", "ecx, dword ptr [ebp - 0x18]"), ("mov", "dword ptr [edx + eax + 0x38], ecx")])
+        # Only a new priority 75 enters the filter. Its first scan counts a repeat with
+        # both sprites matching at a lower priority. Its second scans for equal priorities.
+        self.assertEqual(self.at(0x5606d8, 0x5606dc, 0x560735, 0x560764, 0x56078d, 0x5607a7, 0x5607c3, 0x5607d2),
+                         [("cmp", "dword ptr [ebp - 0x14], 0x4b"), ("jne", "0x56092d"),
+                          ("cmp", "eax, dword ptr [ebp + 0x10]"), ("cmp", "eax, dword ptr [ebp + 0x14]"),
+                          ("cmp", "eax, dword ptr [ebp - 4]"), ("cmp", "dword ptr [ecx + eax + 0x38], 0x4b"),
+                          ("lea", "eax, [edx + ecx + 0x160]"), ("add", "edx, 1")])
+        self.assertEqual(self.at(0x5607eb, 0x5607f9, 0x560814, 0x560833, 0x560837, 0x56083a),
+                         [("mov", "eax, dword ptr [0x7c71a0]"), ("call", "dword ptr [edx + 0x448]"),
+                          ("cmp", "dword ptr [ebp - 8], 0xa"), ("mov", "edx, dword ptr [ecx + eax + 0x38]"),
+                          ("cmp", "edx, dword ptr [ebp - 0x14]"), ("jne", "0x560928")])
+        # An investigation (16) waits at 50 unless it concerns the cursor's toy or the
+        # empty sprite and cursor pair while the queued goal concerns a different toy.
+        self.assertEqual(self.at(0x56084b, 0x56084f, 0x560858, 0x56085b, 0x560860, 0x56086b, 0x56088e, 0x56089c),
+                         [("cmp", "dword ptr [ebp - 4], 0x10"), ("sete", "cl"),
+                          ("cmp", "edx, dword ptr [ebp + 0x10]"), ("je", "0x5608ab"),
+                          ("cmp", "eax, dword ptr [0x7c8c10]"), ("cmp", "ecx, dword ptr [0x7c71a0]"),
+                          ("cmp", "eax, dword ptr [ebp - 0x1c]"), ("jne", "0x5608ab")])
+        # Otherwise the existing 75 drops to 60, and every later 60 drops to 50.
+        self.assertEqual(self.at(0x5608a9, 0x5608c0, 0x5608cb, 0x5608f7, 0x560913, 0x56091f, 0x560922),
+                         [("jne", "0x56091f"), ("mov", "dword ptr [eax + edx + 0x38], 0x3c"),
+                          ("add", "ecx, 1"), ("cmp", "dword ptr [eax + edx + 0x38], 0x3c"),
+                          ("mov", "dword ptr [ecx + eax + 0x38], 0x32"), ("mov", "edx, dword ptr [ebp + 0xc]"),
+                          ("mov", "dword ptr [edx], 0x32")])
+
     def test_planner_slots_resolve_to_the_named_routines(self):
         # SearchAndAddGoal, SearchGoals, NewAddGoalFromToDoList, NewResetToDoList, UpdatePlan and SetupGoToStep.
         for offset, target in ((0x3c, 0x5ad095), (0x40, 0x5ad3a8), (0x48, 0x5adb12), (0x4c, 0x41e420), (0x50, 0x5adee4),

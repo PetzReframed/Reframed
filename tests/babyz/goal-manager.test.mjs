@@ -636,15 +636,43 @@ test("the high chair draws once for a cry by the time spent reaching and sits ag
   }
 });
 
+test("a new ordinary goal moves earlier choices down one tier and a repeated target changes nothing", () => {
+  const goals = createGoalManager(page()), toy = {};
+  goals.addGoal({id: 14, priority: 75});
+  goals.addGoal({id: 17, priority: 75});
+  goals.addGoal({id: 2, priority: 75, sprite: toy, peer: {}});
+  assert.deepEqual(goalsOf(goals), [[2, 75, 0], [17, 60, 0], [14, 50, 0]]);
+  const other = {};
+  goals.addGoal({id: 2, priority: 75, sprite: toy, peer: other});
+  assert.notEqual(goals.active().peer, other);
+  assert.deepEqual(goalsOf(goals), [[2, 75, 0], [17, 60, 0], [14, 50, 0]]);
+});
+
+test("an investigation waits behind ordinary play unless the player is holding its toy", () => {
+  const view = page(), toy = {}, goals = createGoalManager(view);
+  view.inHand = () => false;
+  goals.addGoal({id: 14, priority: 75});
+  goals.addGoal({id: 16, priority: 75, sprite: toy, action: 1});
+  assert.deepEqual(goalsOf(goals), [[14, 75, 0], [16, 50, 0]]);
+  // The second duplicate check uses the adjusted priority. Keep the original investigation.
+  goals.addGoal({id: 16, priority: 75, sprite: toy, action: 2});
+  assert.equal(goals.slots[1].action, 1);
+  assert.deepEqual(goalsOf(goals), [[14, 75, 0], [16, 50, 0]]);
+  view.inHand = sprite => sprite === toy;
+  goals.addGoal({id: 16, priority: 75, sprite: toy});
+  assert.deepEqual(goalsOf(goals), [[16, 75, 0], [14, 60, 0]]);
+  assert.equal(goals.active().action, 0);
+});
+
 test("AddGoal places a goal by priority, refuses repeats and priority 0, and trims goals at 50", () => {
   const goals = createGoalManager(page());
   goals.addGoal({id: 14, priority: 75});
-  // Below 98 a goal goes after those of its priority and before the first lower one.
+  // A new ordinary goal lowers the previous one. Higher priorities stay ahead of both.
   goals.addGoal({id: 0, priority: 75});
   goals.addGoal({id: 17, priority: 80});
-  assert.deepEqual(goalsOf(goals), [[17, 80, 0], [14, 75, 0], [0, 75, 0]]);
+  assert.deepEqual(goalsOf(goals), [[17, 80, 0], [0, 75, 0], [14, 60, 0]]);
   // The same goal at the same or a lower priority is refused. At a higher one the old goal goes.
-  goals.addGoal({id: 14, priority: 75});
+  goals.addGoal({id: 14, priority: 60});
   goals.addGoal({id: 14, priority: 90});
   assert.deepEqual(goalsOf(goals), [[14, 90, 0], [17, 80, 0], [0, 75, 0]]);
   goals.addGoal({id: 9, priority: 0});
@@ -717,18 +745,19 @@ test("a fumble's status 4 fails the reach, and the next goal is drawn at once", 
   assert.deepEqual(view.calls, [["reach", "ball"], ["generate"], ["started", "idle"], ["playScript", 10]]);
 });
 
-test("ordinary sleep waits behind a babble at priority 75 and interrupts it at 99", () => {
-  const view = page({words: [0]});
-  const goals = createGoalManager(view);
-  goals.addGoal({id: 0, priority: 75});
-  goals.update();
-  view.calls.length = 0;
-  goals.addGoal({id: 32, priority: 75});
-  assert.deepEqual(goalsOf(goals), [[0, 75, 1], [32, 75, 0]]);
-  goals.addGoal({id: 32, priority: 99});
-  goals.update();
-  assert.deepEqual(view.calls, [["started", "sleep"], ["sleep", false]]);
-  assert.deepEqual(goalsOf(goals), [[32, 99, 1]]);
+test("ordinary and urgent sleep both interrupt babbling without leaving the babble queued", () => {
+  for (const priority of [75, 99]) {
+    const view = page({words: [0]});
+    const goals = createGoalManager(view);
+    goals.addGoal({id: 0, priority: 75});
+    goals.update();
+    view.calls.length = 0;
+    goals.addGoal({id: 32, priority});
+    assert.deepEqual(goalsOf(goals), [[32, priority, 0]]);
+    goals.update();
+    assert.deepEqual(view.calls, [["started", "sleep"], ["sleep", false]]);
+    assert.deepEqual(goalsOf(goals), [[32, priority, 1]]);
+  }
 });
 
 test("the floor sleep's plan succeeds when its state ends step 0, and the next goal is drawn at once", () => {
@@ -1663,7 +1692,7 @@ test("a goal that goes into slot 0 of a baby that holds a toy adds the drop befo
   goals.addGoal({id: 23, priority: 75, sprite: view.toy});
   goals.addGoal({id: 15, priority: 100});
   goals.addGoal({id: 14, priority: 75});
-  assert.deepEqual(goalsOf(goals), [[15, 100, 0], [23, 75, 0], [14, 75, 0]]);
+  assert.deepEqual(goalsOf(goals), [[15, 100, 0], [14, 75, 0], [23, 60, 0]]);
   goals.deleteAll(-1);
   // Any other goal draws a percent, word 0, and goal 6, the drop, goes before it at priority 99.
   view.words.push(0);

@@ -4303,7 +4303,8 @@ test("interrupting the stage 6 fall with pickup or sleep leaves the stage alone"
     if (sleep) {
       baby.nodes["babyz-storage"].dataset.energy = "20";
       baby.state.diaper.block = 0;
-      baby.words.unshift(0, 0, 0);
+      // Select sleep and decline the extra 15% activity draw on this same update.
+      baby.words.unshift(0, 60);
       baby.update();
       assert.equal(baby.resumes().at(-1), "sleep");
     } else {
@@ -5511,16 +5512,15 @@ test("a tired baby can start to settle on the floor after spotting a pillow", ()
   assert.deepEqual(baby.sent("toy-baby-hold"), []);
 });
 
-test("the toy chosen after looking around waits for Babble to finish before the baby picks it up", () => {
+test("a newly noticed toy interrupts Babble on the next update and the baby picks it up", () => {
   const toy = movableToy(500, 690);
   toy.id = "second";
   const {baby} = afterLookingAround(toy);
-  // Word 396 gives 99 percent. Babble ends at the first opportunity after five seconds.
-  baby.words.push(...Array(300).fill(396));
-  baby.updates(69);
   assert.deepEqual(baby.resumes(), ["lookAroundAtToys", "babble"]);
+  baby.words.push(...Array(300).fill(396));
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["lookAroundAtToys", "babble", "playWithSprite"]);
   for (let i = 0; i < 16 && !baby.sent("toy-baby-hold").length; i++) baby.update();
-  assert.equal(baby.resumes()[2], "playWithSprite");
   assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: toy.id}]);
 });
 
