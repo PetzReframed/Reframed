@@ -929,11 +929,14 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The prepared room still owns the record while a toy travels. Its sound bank stays there too.
   const chest = toy.ownerDocument.getElementById?.("babyz-chest");
   const caseable = chest && toy.ownerDocument.getElementById("chest-picture-" + kind);
+  // Sprite_SBox can enter the chest (0x6a966c). Sprite_Seed cannot (0x6a880e), but the box
+  // can give the hand a seed in another room, with the original model's storage and sounds.
+  const changesRoom = caseable || (chest && sown);
   const awayFrame = caseable?.firstElementChild;
   const listeners = [];
   function inRoom(type, handle) {
     scene.addEventListener(type, handle);
-    if (caseable) listeners.push([type, handle]);
+    if (changesRoom) listeners.push([type, handle]);
   }
   function toySound(event) {
     (scene === home ? toy : home).dispatchEvent(new Event("babyz-" + event, {bubbles: true}));
@@ -1051,8 +1054,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   // The rectangles of the room's region row 2, where a seed sprouts. Only the Back Yard fills that row
   // (babyz/rooms.md#ledges-and-adjacency-regions).
-  const soil = seed ? (scene.dataset.seedGround ?? "").split(";").filter(Boolean)
-    .map(rect => rect.split(",").map(Number)) : [];
+  let soil = sown ? rectangles(scene.dataset.seedGround) : [];
   const keyFrames = piano ? PIANO_KEYS.map((_, index) => frames("Key" + (index + 1))[0]) : [];
   const beats = drum ? frames("Beats") : [];
   const scrubbing = rag || sponge ? frames("Scrubbing") : brush ? frames("UsedA") : [];
@@ -1811,7 +1813,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const distance = at => Math.round(Math.hypot(x - at, y - (top + 30)));
     floatAt(distance(left + 65) < distance(right - 65) ? 0 : 1);
   }
-  if (caseable && validRect && saved.destination && svg.getAttribute("display") !== "none") {
+  if (changesRoom && validRect && saved.destination && svg.getAttribute("display") !== "none") {
     const rooms = toy.ownerDocument.querySelectorAll("section.house-room");
     const target = Array.from(rooms).find(section => section.dataset.room === saved.destination);
     if (target) arriveIn(target.querySelector(".scene"));
@@ -1885,7 +1887,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // again when its block leaves it, and a new block draws one of its twelve filmstrips (VA 0x615f84, 0x615cd9,
   // 0x616621). The slot +0x354 that get_new_block calls plays a sound only for a bucket that moves at 30 or faster, so
   // a bucket at rest gives its block without one (babyz/toys.md#the-block-bucket).
-  const treats = box || seedBox || bucket ? Array.from(scene.querySelectorAll(
+  // A box that travelled still dispenses copies of its own model, including after a reload.
+  const treats = box || seedBox || bucket ? Array.from(home.querySelectorAll(
     `.movable-toy [data-toy-kind="${treatKind ?? seedKind ?? "block"}"]:not([id*="-closet-"])`)) : [];
   const drawClass = () => treats.length > 1 ? draw(treats.length) : 0;
   let treatClass = drawClass();
@@ -1906,7 +1909,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // whichever box made it (VA 0x6a970e, 0x40e640), and its MoveAlpoInside deletes a seed, type 52, that the hand
   // brings (VA 0x6a9818).
   if (box || seedBox) {
-    scene.addEventListener(box ? "babyz-treat-drop" : "babyz-seed-drop", event => {
+    inRoom(box ? "babyz-treat-drop" : "babyz-seed-drop", event => {
       if (!away && svg.getAttribute("display") !== "none" && within(event.detail.point, band())) event.preventDefault();
     });
   }
@@ -2623,7 +2626,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (hangs) toySound(kind + "-hook");
   }
   // Each toy answers the wall test of a clock or a picture frame.
-  if (caseable || scene.dataset.wall || scene.querySelector('.movable-toy [data-toy-kind="cuckoo-clock"]')) {
+  if (changesRoom || scene.dataset.wall || scene.querySelector('.movable-toy [data-toy-kind="cuckoo-clock"]')) {
     inRoom("babyz-wall-test", event => {
       const {toy: other, rect: [l, t, r, b], blockers} = event.detail;
       if (other === toy || away || svg.getAttribute("display") === "none") return;
@@ -3008,6 +3011,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     ({horizons, materials, cell, ledges} = roomFloor(scene));
     Object.assign(motionBody, {scene, horizons, materials, cell, ledges});
     tub = bathToy && scene.dataset.bathtubRect?.split(",").map(Number);
+    if (sown) soil = rectangles(scene.dataset.seedGround);
     if (wallToy) {
       walls = rectangles(scene.dataset.wall);
       fixtures = rectangles(scene.dataset.wallBlockers);
@@ -3090,6 +3094,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   toy.addEventListener("babyz-closet-grab", event => {
     const press = event.detail;
+    const target = sown && chest && press.target?.closest(".scene");
+    if (target && target !== scene) {
+      arriveIn(target);
+      clock.clearTimeout(growTimer);
+      growTimer = null;
+      growSoon();
+    }
     // Sprite_Pill::RemInHostExtraCode pushes TakeOutA and then GrabbedA for a pillow the hand takes out of a closet
     // (VA 0x6a5b1a-0x6a5b95), and a picture frame shows MountedA once, keeping its last frame, as a Cuckoo Clock does.
     // The Medicine Bottle gives the hand its dropper with the dropper's foley type 5 in place of a pickup (Medicine

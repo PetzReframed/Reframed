@@ -508,6 +508,9 @@ class HousePageTests(unittest.TestCase):
         sections = dict(re.findall(r'<section class="house-room" data-room="([^"]+)"[^>]*>(.*?)</section>', html, re.S))
         balls = {room: section.count('data-toy="Rubber Star Ball"') for room, section in sections.items()}
         self.assertEqual(balls, {room: {"Nursery": 1, "Back Yard": 2}.get(room, 0) for room in ROOM_NAMES})
+        # The player can bring a box from the Attic even when no seeds were among the saved toys.
+        self.assertIn('data-seed-ground="0,464,1023,767;', sections["Back Yard"])
+        self.assertNotIn("data-seed-ground=", sections["Attic"])
 
     def test_imported_nursery_bottles_keep_separate_grips_and_placements(self):
         output = self.root / "house.html"

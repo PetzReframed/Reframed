@@ -384,6 +384,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += CAN_INSTRUCTIONS
     if seeds:
         instructions += SEED_BOX_INSTRUCTIONS + (SEED_INSTRUCTIONS if room in SEED_GROUND else NO_GROUND_INSTRUCTIONS)
+        if room == "Attic" and house is not None:
+            instructions += " Put the whole box into the toy chest and take it out in the Back Yard to plant its seeds."
     if blocks:
         instructions += BLOCK_INSTRUCTIONS
     clock = "Cuckoo Clock" in {*dict(carried), *models}
@@ -412,9 +414,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))
-    # A room with seeds names the ground they sprout on.
+    # A box can arrive in the travelling chest even when the saved yard has no seeds.
     ground = (f' data-seed-ground="{";".join(",".join(map(str, rect)) for rect in SEED_GROUND[room])}"'
-              if seeds and room in SEED_GROUND else "")
+              if room in SEED_GROUND and (seeds or house is not None) else "")
     # Family Room RealInitArea appends three overlapping ledges. The first match takes the baby.
     if couch:
         ground += ' data-couch="100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36"'
