@@ -1326,6 +1326,8 @@ In the original game, **Options → Clean Up Toyz…** (menu 120, command `0x4e2
 
 ### Port
 
+- [A tap on a Rag or Towel brought from another room made no sound](bugs/port/first-tap-after-toy-travel.md)
+
 | Bug | Summary |
 | --- | --- |
 | [Copied picture frames fell off the wall](bugs/port/copied-picture-frames-fell-off-the-wall.md) | Camera and closet copies could only rest on the floor, even in a room with a free wall. |

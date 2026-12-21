@@ -2069,6 +2069,10 @@ test("a Rag or Towel from the Clothes Closet keeps its Kitchen tray place on rel
     trayPointer(k.toy, "pointerup", [160, kind === "towel" ? 190 : 140], 90);
     assert.equal(k.toy.dataset.chairSlot, "0");
     k.tick();
+    let taps = 0;
+    k.bath.addEventListener("babyz-" + kind + "-drop", () => taps++);
+    k.toy.dispatchEvent(new Event("babyz-chair-tap"));
+    assert.equal(taps, 1, kind);
     k.close();
     const saved = JSON.parse(records.get("babyz:Clothes Closet:toy:" + k.toy.id));
     assert.equal(saved.destination, "Kitchen");

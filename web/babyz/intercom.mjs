@@ -3415,7 +3415,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   toy.ownerDocument?.addEventListener?.("babyz-toy-used", event => {
     if (named(event) && pointer === null && !heldByAnother(event)) used(event.detail.room);
   });
-  if (tray) toy.addEventListener("babyz-chair-tap", () => used());
+  // A Rag or Towel can reach a tray through the chest even when its first room has no chair.
+  if (trayToy) toy.addEventListener("babyz-chair-tap", () => used());
   // The car's own update runs in web/babyz/toy-car.mjs on this body. The page writes that module after this one, and
   // on the house page another room's copy of this one may bind the car first, so each module asks for the other.
   if (car) {
