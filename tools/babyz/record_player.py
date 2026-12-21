@@ -1,6 +1,6 @@
 """The prepared Family Room's records (babyz/songs.md#the-prepared-family-room): the record cabinet's records, the
-records the hand takes out, puts on the Record Player, sets down and puts back, the player's needle and the songs that
-tools/babyz/render_songs.mjs rendered."""
+records the hand takes out, puts on the player, sets down and puts back, the movable player, its needle and the songs
+that tools/babyz/render_songs.mjs rendered."""
 
 from base64 import b64encode
 import json
@@ -12,7 +12,7 @@ from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of
 from tools.babyz.nursery_browser import PLASTIC_DROP, PLASTIC_PICKUP, filmstrip_group, sound_bank
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.page_modules import inline_module
-from tools.babyz.room_preview import NEEDLE_CORNER, NEEDLE_FILMSTRIP, first_fill_points, toy_layer
+from tools.babyz.room_preview import NEEDLE_CORNER, NEEDLE_FILMSTRIP, RESTING_FILMSTRIPS
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
 RECORD, PLAYER = "Resource/Toyz/Record.toy", "Resource/Toyz/Record Player.toy"
@@ -28,9 +28,10 @@ AWAY = "RECORD_X1_AWAY"
 # Play, which its RunUpdate pushes again each time the group ends (VA 0x63b3b3).
 HELD_GROUPS = (("grabbed", "GrabbedS"), ("dropped", "DroppedS"), ("resting", "RestingS"))
 PLAYER_GROUPS = (("resting", "Resting"), ("play", "Play"))
-# The needle rests in RestingA and shows Playing while the player plays (stop_playing, VA 0x639633, start_playing,
-# VA 0x6392f8).
-NEEDLE_GROUPS = (("resting", "RestingA"), ("playing", "Playing"))
+# RunClicksGrabbed and RunClicksDropped move the player and, only while silent, the needle (VA 0x639fd9, 0x63a129).
+# Otherwise the needle shows Playing (start_playing, VA 0x6392f8).
+BODY_GROUPS = (("resting", "RestingA"), ("grabbed", "GrabbedA"), ("dropped", "DroppedA"))
+NEEDLE_GROUPS = (*BODY_GROUPS, ("playing", "Playing"))
 # Area_FamilyRoom::InitTempAlpo gives SpriteFamilyRoomRecordCabinet ten columns, two rows and each slot's left, top,
 # right and bottom edges, counted from the top-left of EntireArea (Family Room RVA 0x2a69-0x2d6c), which
 # SpriteContainer::FixRects adds (VA 0x6655fc-0x6657c5). Slot 10 * row + column.
@@ -51,6 +52,7 @@ LIFT = (7, 8, 10, 10, 10, 10, 10, 10, 10, 10)
 RECORD_OFFSET = (-25, -17)
 # A record's GetHoldMagic gives (300, 300) (VA 0x598b90), the frame point AlpoSprite::GetHoldPoint puts at the hand.
 HOLD_MAGIC = (300, 300)
+PLAYER_HOLD_MAGIC = (300, 310)  # Sprite_Record_Player_X1::GetHoldMagic, VA 0x554cf0
 # A record plays flavor 8's foley, a pickup one of global slots 42 to 44 and a drop one of 29 to 31. The player plays
 # slot (rand >> 2) % 2 of its own list for its foley 5, the scratch of start_playing (PlayFoleySound, VA 0x639f7a), and
 # SpriteCloset::RunAlways plays slot 1 of SOUNDS_CASE when a taken slot's count reaches one (VA 0x660cd4).
@@ -119,16 +121,12 @@ def group_indices(frames: list[dict], name: str, groups) -> dict[str, list[int]]
     return found
 
 
-def needleless_player(game_dir: Path, colors: list[str], layers: list[dict], room: str, larger: bool, width: int,
-                      height: int) -> tuple[int, int, int, int]:
-    """Draw the Record Player of a room's layers without its needle, which the records' layer draws above the record
-    on the player, and answer the player's drawn rectangle."""
+def take_player(layers: list[dict], room: str) -> tuple[int, int, int, int]:
+    """Move the player from the background to the records' layer at its original rectangle."""
     index = next((index for index, layer in enumerate(layers) if layer["name"] == "Record Player"), None)
     if index is None:
         raise AssetError(f"The {room} has no Record Player to play the songs")
-    point = dict(first_fill_points(room, larger))["Record Player"]
-    layers[index] = toy_layer(game_dir, colors, "Record Player", point, width, height, with_needle=False)
-    return layers[index]["rect"]
+    return layers.pop(index)["rect"]
 
 
 def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], width: int, height: int, language: str,
@@ -154,7 +152,13 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
                 group_indices(frames, color, PLAYER_GROUPS) != on_player or
                 any(bounds(frames[index]) != bounds(first[index]) for index in shown)):
             raise AssetError(f"The record's {color} filmstrip does not match its {COLORS[0]} filmstrip")
+    name = RESTING_FILMSTRIPS["Record Player"]
+    body = frames_of(player, name)
+    body_groups = group_indices(body, name, BODY_GROUPS)
+    body_indices = sorted(index for indices in body_groups.values() for index in indices)
+    resting_body, = body_groups["resting"]
     left, top, right, bottom = player_rect
+    body_x, body_y = left - body[resting_body]["left"], top - body[resting_body]["top"]
     point = (int((left + right) / 2), int((top + bottom) / 2))
     record_point = (point[0] + RECORD_OFFSET[0], point[1] + RECORD_OFFSET[1])
     # The needle's top-right corner keeps its place beside the player's draw point (Sprite_Record_Player_X1::Draw,
@@ -166,6 +170,9 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
         "rects": {index: [first[index]["left"], first[index]["top"], first[index]["width"], first[index]["height"]]
                   for index in shown},
         "groups": held,
+        "body": {"rects": {i: [body[i]["left"], body[i]["top"], body[i]["width"], body[i]["height"]]
+                           for i in body_indices},
+                 "groups": body_groups, "holdMagic": list(PLAYER_HOLD_MAGIC)},
         "onPlayer": {group: [[index, *centred(first[index], record_point)] for index in indices]
                      for group, indices in on_player.items()},
         "needle": {group: [[index, corner[0] - needles[index]["right"], corner[1] - needles[index]["top"]]
@@ -178,8 +185,9 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
         [*(frame_image(frames[index], colors, f'id="record-{color}-{index}"')
            for color, frames in enumerate(strips) for index in shown),
          *(frame_image(frame, colors, f'id="record-away-{color}"') for color, frame in enumerate(away_frames)),
+         *(frame_image(body[index], colors, f'id="record-player-{index}"') for index in body_indices),
          *(frame_image(needles[index], colors, f'id="record-needle-{index}"')
-           for indices in needle_groups.values() for index in indices)])
+           for index in sorted(i for indices in needle_groups.values() for i in indices))])
     cabinet_records = "".join(
         f'<g data-slot="{slot}" display="none" pointer-events="all" cursor="grab" transform="translate({dx} {dy})">'
         f'<title></title><use/></g>' for slot, (dx, dy) in enumerate(places))
@@ -188,7 +196,10 @@ def records_view(game_dir: Path, room: PeFile, songs: Path, colors: list[str], w
         f'cursor="grab" transform="translate(0 0)"><title></title><use/></g>' for index, file in enumerate(files))
     [resting_needle, dx, dy], = data["needle"]["resting"]
     layer = (f'<svg class="closet-contents" id="family-room-records" viewBox="0 0 {width} {height}">'
-             f'<defs>{library}</defs><g data-cabinet-records="">{cabinet_records}</g><g data-records="">{loose}</g>'
+             f'<defs>{library}</defs><g data-cabinet-records="">{cabinet_records}</g>'
+             f'<g data-record-player="" data-draw-rect="{left},{top},{right},{bottom}" pointer-events="all" '
+             f'cursor="grab" transform="translate({body_x} {body_y})"><use href="#record-player-{resting_body}"/></g>'
+             f'<g data-records="">{loose}</g>'
              f'<g data-needle="" transform="translate({dx} {dy})"><use href="#record-needle-{resting_needle}"/></g>'
              f'{closet_buttons(room, colors, CABINET_CLOSET)}</svg>')
     resources = game_dir / "Resource"

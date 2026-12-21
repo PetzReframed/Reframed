@@ -62,9 +62,13 @@ class RecordPlayerTests(unittest.TestCase):
         self.write_record()
         # The player in palette color 50, its needle resting in 51 and playing in 52 and 53, and its two scratches.
         (self.toys / "Record Player.toy").write_bytes(resource_pe({
-            **filmstrip("RECORD_PLAYER_X1", (("RestingA", (0, 0, 80, 60), 50, 4),)),
+            **filmstrip("RECORD_PLAYER_X1", (("RestingA", (260, 280, 340, 340), 50, 4),
+                                             ("GrabbedA", (260, 300, 340, 340), 54, 4),
+                                             ("DroppedA", (260, 300, 340, 340), 55),
+                                             ("", (260, 290, 340, 340), 56, 4))),
             **filmstrip("RECORD_PLAYER_NEEDLE_X1", (("RestingA", (0, 0, 6, 4), 51, 4), ("Playing", (0, 0, 6, 4), 52),
-                                                    ("", (1, 0, 7, 4), 53, 4))),
+                                                    ("", (1, 0, 7, 4), 53, 4), ("GrabbedA", (0, 1, 5, 4), 57, 4),
+                                                    ("DroppedA", (0, 2, 4, 4), 58), ("", (0, 1, 6, 4), 59, 4))),
             ("TXT", "SOUNDS_RECORD_PLAYER_X1"):
                 b"Sounds root path=Art\\Sprites\\Record_Player_X1\\Sounds\r\nscratch1.wav\r\nscratch2.wav\r\n",
             ("WAV", "SCRATCH1"): pcm_clip(b"\x01\x02"), ("WAV", "SCRATCH2"): pcm_clip(b"\x03\x04")})[0])
@@ -147,7 +151,12 @@ class RecordPlayerTests(unittest.TestCase):
         # The player's middle, (445, 439), puts the record's draw point at (420, 422) and the needle's top-right
         # corner at (499, 404).
         self.assertEqual(data["onPlayer"], {"resting": [[4, 120, 122]], "play": [[5, 120, 122], [6, 120, 122]]})
-        self.assertEqual(data["needle"], {"resting": [[0, 493, 404]], "playing": [[1, 493, 404], [2, 492, 404]]})
+        self.assertEqual(data["body"], {
+            "rects": {"0": [260, 280, 80, 60], "1": [260, 300, 80, 40], "2": [260, 300, 80, 40],
+                      "3": [260, 290, 80, 50]},
+            "groups": {"resting": [0], "grabbed": [1], "dropped": [2, 3]}, "holdMagic": [300, 310]})
+        self.assertEqual(data["needle"], {"resting": [[0, 493, 404]], "playing": [[1, 493, 404], [2, 492, 404]],
+                                          "grabbed": [[3, 494, 403]], "dropped": [[4, 495, 402], [5, 493, 403]]})
         self.assertEqual((data["cabinet"], data["slots"][0], data["slots"][19], data["columns"], data["scroll"]),
                          ([226, 0, 402, 205], [276, 10, 287, 85], [375, 100, 386, 182], 10, 0))
         # Three songs fill one row of ten, less the second row shown: the cabinet's buttons cannot move it.
@@ -159,7 +168,11 @@ class RecordPlayerTests(unittest.TestCase):
         images = dict(re.findall(r'<image id="([^"]+)"[^>]*href="([^"]+)"', layer))
         self.assertEqual(list(images), [*(f"record-{color}-{index}" for color in range(20) for index in range(7)),
                                         *(f"record-away-{color}" for color in range(20)),
-                                        "record-needle-0", "record-needle-1", "record-needle-2"])
+                                        *(f"record-player-{index}" for index in range(4)),
+                                        *(f"record-needle-{index}" for index in range(6))])
+        self.assertIn('<g data-record-player="" data-draw-rect="405,409,485,469" pointer-events="all" '
+                      'cursor="grab" transform="translate(145 129)"><use href="#record-player-0"/></g>', layer)
+        self.assertLess(layer.index("data-record-player="), layer.index("data-records="))
         self.assertNotEqual(images["record-0-0"], images["record-1-0"])
         self.assertNotEqual(images["record-away-0"], images["record-away-1"])
         self.assertTrue(layer.startswith('<svg class="closet-contents" id="family-room-records" '
@@ -200,22 +213,20 @@ class RecordPlayerTests(unittest.TestCase):
         with self.assertRaisesRegex(AssetError, "The record's Gy filmstrip does not match its DB filmstrip"):
             self.view()
 
-    def test_the_player_leaves_its_needle_to_the_records_layer(self):
+    def test_the_entire_player_leaves_the_background_for_the_records_layer(self):
         layers = room_layers(self.root, "Family Room", self.room, COLORS, 1024, 768, False)
         player = next(layer for layer in layers if layer["name"] == "Record Player")
         self.assertEqual((player["rect"], len(player["draws"])), (PLAYER_RECT, 2))
-        self.assertEqual(record_player.needleless_player(self.root, COLORS, layers, "Family Room", False, 1024, 768),
-                         PLAYER_RECT)
-        player = next(layer for layer in layers if layer["name"] == "Record Player")
-        self.assertEqual(len(player["draws"]), 1)
+        self.assertEqual(record_player.take_player(layers, "Family Room"), PLAYER_RECT)
+        self.assertNotIn("Record Player", [layer["name"] for layer in layers])
         indices = bytearray(1024 * 768)
         draw_layers(indices, 1024, 768, layers)
-        # The resting needle would cover (493, 404)-(499, 408). The player still draws.
-        self.assertEqual((indices[405 * 1024 + 495], indices[420 * 1024 + 420]), (0, 50))
+        # No needle or body remains behind when the hand moves the player.
+        self.assertEqual((indices[405 * 1024 + 495], indices[420 * 1024 + 420]), (0, 0))
         (self.toys / "Record Player.toy").unlink()
         layers = room_layers(self.root, "Family Room", self.room, COLORS, 1024, 768, False)
         with self.assertRaisesRegex(AssetError, "The Family Room has no Record Player to play the songs"):
-            record_player.needleless_player(self.root, COLORS, layers, "Family Room", False, 1024, 768)
+            record_player.take_player(layers, "Family Room")
 
     def test_the_family_room_page_plays_the_records_and_hosts_the_songs(self):
         page, site, plain = self.root / "family-room.html", self.root / "family-room", self.root / "plain.html"

@@ -30,7 +30,7 @@ from tools.babyz.nursery_browser import (BLOCKS, FRAME_PICTURES, SEEDS, WINDOW_S
 from tools.babyz.nursery_preview import DOLLS
 from tools.babyz.page_modules import BUNNY_MODULE, BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view, holds_frames
-from tools.babyz.record_player import needleless_player, records_view
+from tools.babyz.record_player import records_view, take_player
 from tools.babyz.room_preview import MIRRORS, ROOMS, first_fill_points, room_layers, room_module
 
 # The first-fill toys these rooms let the hand carry, each one module whichever room places it, carried as the
@@ -72,7 +72,8 @@ YARD_INSTRUCTIONS = (" Now and then you hear birds and other sounds around the y
                      "away or a lawnmower. They start after your first press on the page.")
 RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly over the record player to play its "
                        "song. Drag the record off the player to stop it, or right-click the player to play the song "
-                       "again once it has ended. Release a record slowly over the cabinet to put it back.")
+                       "again once it has ended. Drag the player by its edge to move it while the song plays. "
+                       "Release a record slowly over the cabinet to put it back.")
 # The switch on the wall lights the Family Room's fire and puts it out (babyz/rooms.md#the-fireplace).
 FIRE_INSTRUCTIONS = (" Press the switch on the wall left of the fireplace to light the fire, and press it again to put "
                      "it out.")
@@ -222,13 +223,11 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     dolls = tuple(sorted({*dict(carried), *models} & DOLLS))
     if house is None:
         toy_data += movable_dolls(game_dir, colors, dolls)
-    # The records draw above the room's image and the needle above the record on the player, so with the songs the
-    # player's needle leaves that image.
+    # With the songs the records' layer draws the movable player, the record on it and the needle above both.
     record_layer = record_scripts = ""
     if room == "Family Room" and songs is not None:
         record_layer, record_scripts = records_view(
-            game_dir, module, songs, colors, width, height, language,
-            needleless_player(game_dir, colors, layers, room, larger, width, height))
+            game_dir, module, songs, colors, width, height, language, take_player(layers, room))
     # The closets show their catalogues above the room's image, and their slots give the hand the toys the page
     # carries (babyz/rooms.md#the-closets).
     closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models, *droppers],

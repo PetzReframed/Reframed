@@ -960,6 +960,41 @@ def check_gallery_restore(browser, house, archive):
         page.close()
 
 
+def move_playing_turntable(page, cabinet):
+    """Carry the player by its exposed corner. The spinning disc stays on it."""
+    player = cabinet.locator("[data-record-player]")
+    grip, above = player.evaluate("""node => {
+      const [l, t, r, b] = node.dataset.drawRect.split(",").map(Number);
+      const svg = node.ownerSVGElement, {width, height} = svg.viewBox.baseVal;
+      const point = (x, y) => {
+        const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
+        return [p.x, p.y];
+      };
+      return [point(r - 22, b - 16), point((l+r)/2 > width/2 ? width/4 : 3*width/4, height/3)];
+    }""")
+    page.mouse.move(*grip)
+    page.mouse.down()
+    expect(player).to_have_attribute("data-held", "true")
+    page.mouse.move(*above)
+    # Measure the actual SVG layers in room coordinates. A different frame can change the needle's width.
+    offsets = player.evaluate("""node => {
+      const svg = node.ownerSVGElement, inverse = svg.getScreenCTM().inverse();
+      const [l, t, r, b] = node.dataset.drawRect.split(",").map(Number);
+      const offset = (x, y) => {
+        const p = new DOMPoint(x, y).matrixTransform(inverse);
+        return [p.x - Math.trunc((l+r)/2), p.y - Math.trunc((t+b)/2)];
+      };
+      const disc = svg.querySelector('[data-record]:not([display="none"])').getBoundingClientRect();
+      const arm = svg.querySelector("[data-needle]").getBoundingClientRect();
+      return [...offset(disc.x + disc.width/2, disc.y + disc.height/2), ...offset(arm.right, arm.top)];
+    }""")
+    assert all(abs(a - b) < 1 for a, b in zip(offsets, [-25, -17, 54, -35], strict=True)), offsets
+    page.wait_for_timeout(65)
+    page.mouse.up()
+    expect(player).not_to_have_attribute("data-held", "true")
+    assert page.evaluate("!window.recordMusic.paused"), "Moving the record player interrupted its song"
+
+
 def check_records(page):
     visit(page, "Family Room")
     expect(page.locator("#room-entry-pose")).to_be_visible()
@@ -1031,6 +1066,7 @@ def check_records(page):
                              f"Goals {page.evaluate('recordGoals.slice(0,8)')}, "
                              f"pose {pose.get_attribute('href')} at {pose.get_attribute('transform')}") from error
 
+    move_playing_turntable(page, cabinet)
     visit(page, "Playroom")
     assert page.evaluate("window.recordMusic.paused"), "A record kept playing after leaving the Family Room"
     visit(page, "Family Room")

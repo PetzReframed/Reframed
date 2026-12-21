@@ -305,6 +305,14 @@ EXPORTS = {
     "?GetDropTest@Sprite_Record_Player_X1@@MBE?AW4EDrop@@ABVAlpoSprite@@@Z": 0x6397cd,
     "?MoveAlpoInside@Sprite_Record_Player_X1@@MAE_NAAVAlpoSprite@@PAV2@@Z": 0x6398ef,
     "?RunClicks@Sprite_Record_Player_X1@@UAEXXZ": 0x639b72,
+    "?RunClicksGrabbed@Sprite_Record_Player_X1@@UAEXPBD@Z": 0x639fd9,
+    "?RunClicksDropped@Sprite_Record_Player_X1@@UAEXPBD0@Z": 0x63a129,
+    "?FixRects@Sprite_Record_Player_X1@@UAEX_N@Z": 0x639a1d,
+    "?GetHoldMagic@Sprite_Record_Player_X1@@MBE?AU?$XTPoint@H@@XZ": 0x554cf0,
+    "?GetGrabable@AlpoSprite@@UBE_NXZ": 0x40fe40,
+    "?RunClicks@AlpoSprite@@UAEXXZ": 0x64029f,
+    "?RunClicksGrabbed@AlpoSprite@@UAEXPBD@Z": 0x6411e3,
+    "?RunClicksDropped@AlpoSprite@@UAEXPBD0@Z": 0x641224,
     "?InitToyExtraCode@Sprite_Record_Player_X1@@UAEX_NPAVHost@@@Z": 0x639d9b,
     "?post_init_toy_host_stuff@Sprite_Record_Player_X1@@MAEXXZ": 0x639e6c,
     "?GetPlaying@Sprite_Record_Player_X1@@UAE_NXZ": 0x639f25,
@@ -407,7 +415,15 @@ VTABLES = {
         0x528: "?IsMicOn@CharacterSprite@@UBE_NXZ",
     },
     "??_7Sprite_Record_Player_X1@@6BXSound@@@": {
+        0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
+        0x250: "?RunClicksGrabbed@Sprite_Record_Player_X1@@UAEXPBD@Z",
+        0x254: "?RunClicksDropped@Sprite_Record_Player_X1@@UAEXPBD0@Z",
+        0x260: "?GetDropTest@Sprite_Record_Player_X1@@MBE?AW4EDrop@@ABVAlpoSprite@@@Z",
+        0x268: "?FixRects@Sprite_Record_Player_X1@@UAEX_N@Z",
+        0x294: "?GetGrabable@AlpoSprite@@UBE_NXZ",
+        0x2e8: "?GetHoldMagic@Sprite_Record_Player_X1@@MBE?AU?$XTPoint@H@@XZ",
         0x3f0: "?GetRecordOnPlayer@Sprite_Record_Player_X1@@UAEPAVSprite_Record_X1@@XZ",
+        0x3f4: "?GetPlaying@Sprite_Record_Player_X1@@UAE_NXZ",
     },
     "??_7Sprite_Record_X1@@6BXSound@@@": {
         0x3f0: "?GetMusicStyle@Sprite_Record_X1@@UAE?AW4EMusicStyle@@XZ",
@@ -1025,6 +1041,23 @@ CODE = (
     (0x50db55, "8b45fcc6402101"),
     (0x50ae79, "8b1558487c000355f4a158487c000345f48a88eb050000888aec050000"),
     (0x50af52, "8b0d58487c008b55b48a42218881ec050000"),
+    # AlpoSprite starts grabable (+0x3ddd). The player clears Saveable (+0x3de0), holds (300, 310) and uses the
+    # record's plastic sound, friction and bounce (adjectives 7, 10 and 26).
+    (0x63f0f5, "c680dd3d000001"), (0x40fe4a, "8a80dd3d0000"), (0x638d08, "c681e03d000000"),
+    (0x554cf9, "c745f82c010000c745fc36010000"),
+    (0x639dd6, "6a086a078b45fc8b108b4dfcff923c020000"),
+    (0x639e0c, "6a326a0a8b45fc8b108b4dfcff923c020000"),
+    (0x639e54, "6a0a6a1a8b45fc8b108b4dfcff923c020000"),
+    # GrabbedA, DroppedA and RestingA for the body. GetPlaying skips the needle's matching groups on both paths.
+    (0x63a04a, "c745f81c377a00"), (0x63a08f, "ff92f403000025ff00000085c0753e"),
+    (0x63a19c, "c745f834377a00"), (0x63a1e7, "c745f040377a00"), (0x63a22c, "ff90f403000025ff00000085c0757c"),
+    # FixRects copies all four sides of GetDrawRect to +0x4538. GetDropTest compares the record's point with it.
+    (0x639a65, "ff52388945e88b45dc05384500008945ec8b4dec8b55e88b0289018b4dec8b55e88b42088941088b4dec8b55e88b420489"
+               "41048b4dec8b55e88b420c89410c"),
+    (0x6397e2, "ff52408945f08b45e005384500008945f48b4df08b55f48b013b027c328b4df08b55f48b013b42087d258b4df08b55f48b"
+               "41043b42047c178b4df08b55f48b41043b420c7d09"),
+    # The needle's top-right corner lies 54 pixels right of and 35 above the player's midpoint.
+    (0x63a645, "8b45e083c0368945e08b4de483e923894de4"),
     # The player's Draw puts the record's draw point 25 pixels left of and 17 above its own (slots +0x40 and +0x44).
     (0x63a534, "8b91344500008955b4837db4000f84a60000008d45c8508b4da48b118b4da4ff52408b088b5004894df88955fc8b45f883e8"
                "198945f88b4dfc83e911894dfc8b55b08955a08b45a48b8834450000894da08b55fc528b45f8508d4dc0518b55a08b028b4d"
@@ -1243,6 +1276,11 @@ CALLS = {
     0x6395c3: "?Reset@Filmstrip@@QAEX_N@Z", 0x639610: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x639627: PUSH_EVENT,
     # The player's event 13 and replay, the record's Play group and foley, and the cabinet's two tests of a slot.
     0x639b4e: PUSH_EVENT, 0x639d01: "?start_playing@Sprite_Record_Player_X1@@QAEXXZ",
+    0x639d92: "?RunClicks@AlpoSprite@@UAEXXZ", 0x639fce: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
+    0x639feb: "?RunClicksGrabbed@AlpoSprite@@UAEXPBD@Z", 0x63a13d: "?RunClicksDropped@AlpoSprite@@UAEXPBD0@Z",
+    0x63a082: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a0d7: "?PushGroup@Filmstrip@@QAEXF_N@Z",
+    0x63a1d4: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a21f: "?PushGroup@Filmstrip@@QAEXF_N@Z",
+    0x63a274: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x63a2b2: "?PushGroup@Filmstrip@@QAEXF_N@Z",
     0x63b56e: "?PushGroup@Filmstrip@@QAEXF_N@Z",
     0x63bfc4: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
     0x675594: "?toy_can_be_instantiated@SpriteCloset@@QAE_NAAVLoadInfo@@PAD@Z",
@@ -1352,6 +1390,7 @@ LITERALS = {
     0x63b25a: r"%s%s\%s_Away.flm", 0x675c22: 'Song: "%s"', 0x63af12: 'Song: "%s"',
     0x63944d: r"\Resource\Songz", 0x63949e: "wav", 0x6394ec: r"%s\%s", 0x6395e0: "Playing", 0x63966a: "RestingA",
     0x63979d: "Playing", 0x63b51c: "Play",
+    0x63a0b0: "GrabbedA", 0x63a24d: "DroppedA", 0x63a28b: "RestingA",
     0x63bfd6: "Itsy Bitsy.mid", 0x63bff4: "London Bridge.mid", 0x63c013: "Mary Had.mid", 0x63c02e: "Minuet G.mid",
     0x63c048: "Old MacDonald.mid", 0x63c063: "Pop Goes.mid", 0x63c07e: "Row Row.mid", 0x63c0a2: "Brahms.mid",
     0x63c0bd: "Hush.mid", 0x63c0d8: "Rockabye.mid", 0x63c0f2: "Twinkle.mid", 0x63c114: "Good Fellow.mid",
@@ -1368,7 +1407,8 @@ LITERALS = {
 # Strings that ConnectToEngine and DoVoiceRec store in locals rather than push: the Family Model's name, the
 # connection's keys and the control panel's command line. Then the group names that the record's RemInHostExtraCode,
 # RunClicksDropped and RunClicksGrabbed store, in the order of the ranges above.
-DATA_STRINGS = {0x78b660: "family22", 0x78b67c: "userId", 0x78b684: "enrollId", 0x78b690: "task",
+DATA_STRINGS = {0x7a371c: "GrabbedA", 0x7a3734: "DroppedA", 0x7a3740: "RestingA",
+                0x78b660: "family22", 0x78b67c: "userId", 0x78b684: "enrollId", 0x78b690: "task",
                 0x78c534: "shell32.dll,Control_RunDLL setnote.cpl,@0,2",
                 0x7a3c94: "Resting", 0x7a3c9c: "GrabbedS", 0x7a3ca8: "Dropped", 0x7a3cb0: "DroppedS",
                 0x7a3cbc: "Resting", 0x7a3cc4: "RestingS", 0x7a3cd0: "Resting", 0x7a3cd8: "GrabbedS",
@@ -2153,7 +2193,12 @@ class RebuiltMediaTests(unittest.TestCase):
         self.assertEqual(string(record, 1002), "RECORD_X1")
         filmstrips = {r.name for r in record.resources if r.kind == "FLH"}
         self.assertLessEqual({colour.upper() + form for colour in COLOURS for form in ("", "_AWAY")}, filmstrips)
-        self.assertIn(NEEDLE, {r.name for r in player.resources if r.kind == "FLH"})
+        self.assertEqual(catalogue(player), [{"name": "Sprite_Record_Player_X1", "id": 10062, "flags": 0x83}])
+        for strip in ("RECORD_PLAYER_X1", NEEDLE):
+            frames = frames_of(player, strip)
+            self.assertEqual([(i, frame["name"]) for i, frame in enumerate(frames) if frame["name"]],
+                             [(0, "DroppedA"), (10, "GrabbedA"), (11, "RestingA"), (12, "Playing")])
+            self.assertEqual([i for i, frame in enumerate(frames[:12]) if frame["flags"] & 4], [9, 10, 11])
         for path, (name, banner) in BANNERS.items():
             module = record if path == RECORD else player
             self.assertEqual(module.get("TXT", name).decode("cp1252").split("\t")[0], banner, path)
