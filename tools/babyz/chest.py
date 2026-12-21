@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from server.petz.assets import AssetError, PeFile
 from tools.babyz.closet import TOY_KINDS, module_string
-from tools.babyz.kitchen_fridge import bounds, frames_of
+from tools.babyz.kitchen_fridge import FOODS, bounds, frames_of, slug
 from tools.babyz.nursery_browser import filmstrip_group, frame_source, image_source, sound_bank
 from tools.babyz.nursery_preview import PICTURE_BOOKS, named_frame
 from tools.babyz.page_modules import WEB, inline_module
@@ -47,7 +47,7 @@ CHEST_TOYS = (
     "Stuffed Man", "Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll", "Blue Picture Frame",
     "Red Picture Frame", "Yellow Picture Frame", "Blue Pillow", "White Pillow", "Rattle", "Watering Can",
     "Intercom", "Thermometer", "Rag", "Sponge", "Spoon", "Towel", "Cuckoo Clock", "Medicine Bottle",
-    "Firetruck", "Train", "Plane", "Drum", "Block Bucket", "Cracker Box", "Cookie Jar", "Milk Bottle",
+    "Firetruck", "Train", "Plane", "Drum", "Block Bucket", "Cracker Box", "Cookie Jar", "Milk Bottle", *FOODS,
     "Floor Piano", "Red Toy Car", "Bubble Machine", "Flowers", "Tulip Seeds", "Daisy Seeds", "Rose Seeds", *PICTURE_BOOKS,
 )
 
@@ -60,7 +60,7 @@ def chest_pictures(game_dir: Path, colors: list[str]) -> str:
         if not path.is_file():
             continue
         module = PeFile(path)
-        kind = TOY_KINDS[name]
+        kind = slug(name) if name in FOODS else TOY_KINDS[name]
         try:
             frames = frames_of(module, module_string(module, 1002).upper() + "_AWAY")
             frame = frames[named_frame(frames, name, "AwayA")]

@@ -415,6 +415,16 @@ The Milk Bottle module calls the `Sprite_Milk` constructor at RVA `0x13f3`. The 
 
 The [Kitchen inventory](../../web/babyz/kitchen-fridge.mjs) keeps a Kitchen bottle's chest slot or the room and position where it landed. A Nursery bottle keeps its separate placement record through a chest trip. Putting it on a Kitchen shelf, in the microwave or on a tray retires that placement and the Kitchen keeps the bottle. Returning it to the food closet or cleaning it up leaves the Nursery placement empty. A reload keeps one bottle for each occupied place.
 
+### Taking jars and bowls to another room
+
+Drop a food container and a Spoon gently into separate slots of the [Toy Chest](rooms.md#the-travelling-toy-chest). Open the chest in the next room. Put the container on the floor, dip the Spoon and offer it to the baby. After a bite the same Spoon can dip again once 28 updates have passed since the previous dip. Setting an awake baby directly over the food can start a [food fight](#food-fights).
+
+The Banana, Carrot and Peas jars and the Veggies, Oatmeal and Meat With Gravy bowls all travel this way. A partly empty container keeps its remaining portions through the trip. Putting it in the chest clears steam. The Kitchen can supply another of the same kind while the first is away.
+
+Each of the six toy modules calls the `Sprite_Food_Container` constructor at RVA `0x161d` and sets a capacity of ten at `0x1530`. The constructor clears the number taken at VA `0x69d8f9` and sets the chest flag at `0x69d95b`. The [chest pictures](../../tools/babyz/chest.py) use each toy's first `AwayA` frame. The bowls are 41 × 19 pixels, the Banana and Carrot jars 25 × 25 and the Peas jar 25 × 26.
+
+The [Kitchen inventory](../../web/babyz/kitchen-fridge.mjs) keeps each container's identity in `babyz:Kitchen:foods`. A stored container has a chest slot. A loose one has a resting rectangle and, outside the Kitchen, a room. Reloading restores the place and starts the container full. The placement record holds no portion count.
+
 ### The spoon in the browser
 
 When the pose view holds action 443's frames and all three layered actions, the prepared Kitchen also plays the spoon feeding of state 23. The [preparer](../../tools/babyz/entry_animation.py) adds action 443 to the chair's groups as `spoon-bite-`, before the lift. The [pose view](../../tools/babyz/pose_preview.py) writes every script's frame count and the frame number and slots of each sound in `layered-bite`, `layered-chew` and `layered-swallow`. Those sounds join the script's sound bank. The [Kitchen's feeding parts](../../tools/babyz/kitchen_feeding.py) give the page a hidden Spoon for [the food closet](kitchen.md#the-food-closet) and for restoring Spoons on reload. It has empty and bitten poses and a full pose in each food's color.
@@ -486,7 +496,7 @@ The [chair](../../tests/babyz/kitchen-spoon.test.mjs), [floor](../../tests/babyz
 
 ### Food fights
 
-In the house Kitchen, put a jar or bowl on the floor away from the chairs. Set an awake baby down over it. The baby can scoop out a serving, hold it between the hands and throw it. A playmate more than 100 pixels away can become the target. To stop the game, pick up the baby or move the food container more than 25 pixels. A serving used for play comes out of the container without counting as a meal.
+Put a jar or bowl on the floor of any room in the house. In the Kitchen, keep it away from the chairs. Set an awake baby down over it. The baby can scoop out a serving, hold it between the hands and throw it. A playmate more than 100 pixels away can become the target. To stop the game, pick up the baby or move the food container more than 25 pixels. A serving used for play comes out of the container without counting as a meal.
 
 - **Landing.** The [release](poses-and-saves.md#pickup-and-landing) looks for type 8 with a nonzero Edible value (`0x593094–0x5930c3`). All six stock containers set it to 75–85. The last portion calls `on_last_blob_taken`, an empty handler at `0x69dd26`. A baby can still land at an empty jar, then leave it alone.
 - **Starting.** State 10 adds goal 11 at priority 99. Its filter returns zero, so the baby does not seek out a bowl through the ordinary [goal search](autonomous-play.md#the-goal-manager). Goal 11 selects plan 13. Step 0 calls `FoodFight1` and step 4 ends the plan (`0x54615e–0x5461aa`, `0x56cdf0–0x56ce77`, `0x52c027`). State 18 remembers the container's center, looks at it and starts action 2. More than 25 pixels of movement by rounded distance fails the step (`0x5337dd–0x533936`, `0x533a26–0x533b14`).
@@ -590,6 +600,7 @@ Compare the chew and splat timing with playback in the running original. Check w
 | Bug | Summary |
 | --- | --- |
 | [The Milk Bottle could not travel](bugs/port/milk-bottle-travel.md) | A bottle can travel in the Toy Chest and feed a baby in another room. |
+| [Food containers stayed in the Kitchen](bugs/port/food-container-travel.md) | The Toy Chest carries jars and bowls so a Spoon can refill in another room. |
 | [A second baby gave up on the bottle](bugs/port/a-second-baby-gave-up-on-the-bottle.md) | Babies can take turns without a second offer. |
 | [Spoon stays in the chest after a room change](bugs/port/spoon-clock-on-chest-pickup.md) | Taking a Spoon out could stop before the hand grabbed it. |
 | [An unresponsive bottle in the Nursery](bugs/port/nursery-bottle-without-feeding.md) | A house prepared without feeding actions offered a bottle that could not feed the baby. |

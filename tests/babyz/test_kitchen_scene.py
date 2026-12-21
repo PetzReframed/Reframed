@@ -909,6 +909,8 @@ class KitchenSceneTests(unittest.TestCase):
             write_kitchen_page(self.root, page)
         html = page.read_text(encoding="utf-8")
         scene = re.search(r'<div class="scene"[^>]*>(.*?)</div>', html, re.S)[1]
+        self.assertIn('id="chest-picture-peas-food-jar"><image x="0" y="0" width="6" height="6"',
+                      chest_pictures(self.root, COLORS))
         # The closet gives the jar from its slot and takes it back, as it does the Spoon.
         self.assertIn('<use data-closet-item="peas-food-jar" data-slot="1" data-entry="1" data-takes="peas-food-jar"',
                       scene)

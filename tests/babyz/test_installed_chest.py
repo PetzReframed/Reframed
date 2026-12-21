@@ -225,6 +225,20 @@ class InstalledChestTests(unittest.TestCase):
                            (copy + 19, "mov byte ptr [esi + 0x3dcd], al")],
                           PeFile(self.game / f"Resource/Toyz/{name}.toy"))
 
+    def test_jars_and_bowls_are_caseable_and_start_with_ten_portions(self):
+        self.same([(0x69d8f9, "mov dword ptr [ecx + 0x4558], 0"), (0x69d95b, "mov byte ptr [ecx + 0x3dcd], 1")])
+        for name in ("Banana Food Jar", "Carrot Food Jar", "Peas Food Jar", "Veggies Food Bowl",
+                     "Oatmeal Food Bowl", "Bowl of Meat With Gravy"):
+            with self.subTest(toy=name):
+                toy = PeFile(self.game / f"Resource/Toyz/{name}.toy")
+                self.same([(0x161d, "call dword ptr [0x10003250]"), (0x1530, "mov dword ptr [ecx + 0x455c], 0xa")], toy)
+                symbols = {s["name"]: s["rva"] for s in coff_symbols(toy)}
+                self.assertTrue(any(rva == 0x3250 and symbol.startswith("__imp_??0Sprite_Food_Container@@")
+                                    for symbol, rva in symbols.items()))
+                table = symbols[f"??_7{catalogue(toy)[0]['name']}@@6BXSound@@@"]
+                self.assertEqual(at_rva(toy, table + 0x1c4, 4),
+                                 struct.pack("<I", 0x10000000 + symbols["?GetCaseable@AlpoSprite@@UBE_NXZ"]))
+
     def test_bucket_and_loose_blocks_are_caseable_but_only_the_bucket_has_away_art(self):
         self.same([(0x61598d, "mov byte ptr [ecx + 0x3dcd], 1"), (0x616425, "mov byte ptr [eax + 0x3dcd], 1")])
         bucket = PeFile(self.game / "Resource/Toyz/Block Bucket.toy")
@@ -288,7 +302,10 @@ class RebuiltChestTests(unittest.TestCase):
                                     ("rose-seeds", 37, 35), ("bubble-machine", 43, 35), ("flowers", 21, 39),
                                     ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21),
                                     ("medicine-bottle", 23, 47), ("block-bucket", 46, 54),
-                                    ("cracker-box", 67, 41), ("cookie-jar", 56, 49), ("milk-bottle", 17, 42)):
+                                    ("cracker-box", 67, 41), ("cookie-jar", 56, 49), ("milk-bottle", 17, 42),
+                                    ("banana-food-jar", 25, 25), ("carrot-food-jar", 25, 25),
+                                    ("peas-food-jar", 25, 26), ("veggies-food-bowl", 41, 19),
+                                    ("oatmeal-food-bowl", 41, 19), ("bowl-of-meat-with-gravy", 41, 19)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
         self.assertNotIn("medicine-dropper", pictures)
