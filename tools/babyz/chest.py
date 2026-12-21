@@ -47,7 +47,7 @@ CHEST_TOYS = (
     "Stuffed Man", "Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll", "Blue Picture Frame",
     "Red Picture Frame", "Yellow Picture Frame", "Blue Pillow", "White Pillow", "Rattle", "Watering Can",
     "Intercom", "Thermometer", "Rag", "Sponge", "Spoon", "Towel", "Cuckoo Clock", "Medicine Bottle",
-    "Firetruck", "Train", "Plane", "Drum",
+    "Firetruck", "Train", "Plane", "Drum", "Block Bucket",
     "Floor Piano", "Red Toy Car", "Bubble Machine", "Flowers", "Tulip Seeds", "Daisy Seeds", "Rose Seeds", *PICTURE_BOOKS,
 )
 

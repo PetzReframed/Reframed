@@ -461,6 +461,8 @@ On the [house page](travel.md), drop a [toy](toys.md) into the chest and take it
 
 The chest carries the [Spoon](feeding.md#the-spoon-in-the-browser) from the Kitchen. Take it out in any room, put it back or leave it there to find on the next visit. If you cancel while taking it out, the Spoon returns to its slot. A full chest leaves the Spoon in the room. Clean Up Toyz puts away loose Spoons in the current room and leaves those in the chest alone.
 
+Take the [Block Bucket](toys.md#the-block-bucket) from the Playroom closet and hold it below the rim to put it in the chest. In another room, press the rim to take a block or set a baby down above the bucket to start building. Each loose [block](toys.md#the-blocks) can also travel in its own slot. Moving the bucket leaves any towers where you built them.
+
 Take a [Medicine Bottle](toys.md#the-medicine-bottle) from the Kitchen or Clothes Closet. Hold the base to move the bottle into the chest. Once you unpack it, press the top to draw a dose and drop the dropper back over the bottle to put the cap on. A loose dropper stays in its room until you return it or reload.
 
 Take [Flowers](toys.md#the-flowers-and-the-butterflies) from the Attic closet and use the chest to carry the bowl to the Back Yard. Set it down to give visiting butterflies a place to land. The bowl's constructor in `Flowers.toy` calls `Sprite_Bowl` at module RVA `0x2c5d`. That constructor sets the chest flag at `0x696390`. The first `AwayA` frame of `BOWL_F1_AWAY` gives the chest its 21 by 39 picture.

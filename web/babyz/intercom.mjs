@@ -813,7 +813,7 @@ const toyHomes = new WeakMap();
 // The room prefix "clothes-closet-" also occurs on the cabinet's original models.
 const isClosetCopy = toy => /-closet-\d+$/.test(toy.id);
 
-export function bindNurseryToy(toy, clock = globalThis) {
+export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   if (!toy) return;
   const svg = toy.ownerSVGElement;
   const home = toy.closest(".scene");
@@ -942,7 +942,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const frames = group => Array.from(toy.querySelectorAll('[data-toy-frame="' + group + '"]'));
   // The prepared room still owns the record while a toy travels. Its sound bank stays there too.
   const chest = toy.ownerDocument.getElementById?.("babyz-chest");
-  const caseable = chest && toy.ownerDocument.getElementById("chest-picture-" + kind);
+  // Block.toy sets GetCaseable but has no AwayA strip. Only loose blocks can travel, never the hidden models.
+  const caseable = chest && (block ? isClosetCopy(toy) : toy.ownerDocument.getElementById("chest-picture-" + kind));
   // A box or Medicine Bottle can give the hand a seed or dropper after travelling. The new toy
   // uses the original room's sounds but has no chest slot of its own (0x6a880e, 0x6243b0).
   const changesRoom = caseable || (chest && (sown || dropper));
@@ -1838,7 +1839,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const distance = at => Math.round(Math.hypot(x - at, y - (top + 30)));
     floatAt(distance(left + 65) < distance(right - 65) ? 0 : 1);
   }
-  if (changesRoom && validRect && saved.destination && svg.getAttribute("display") !== "none") {
+  // Bind new blocks to the bucket's room before the stacker records a position or looks for neighbours.
+  if (startingScene) arriveIn(startingScene);
+  else if (changesRoom && validRect && saved.destination && svg.getAttribute("display") !== "none") {
     const rooms = toy.ownerDocument.querySelectorAll("section.house-room");
     const target = Array.from(rooms).find(section => section.dataset.room === saved.destination);
     if (target) arriveIn(target.querySelector(".scene"));
@@ -1936,7 +1939,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function takeTreat(press) {
     const model = treats[treatClass];
     if (!model) return false;
-    giveCopy(toy.ownerDocument, model, press, clock);
+    giveCopy(toy.ownerDocument, model, press, clock, undefined, bucket ? toy : null);
     treatClass = drawClass();
     if (box) dropSound(translation());
     return true;
@@ -2012,9 +2015,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (away || pointer !== null || babyHolds() || svg.getAttribute("display") === "none" ||
           scene.closest?.("[hidden]")) return;
       const model = treats[drawClass()];
-      if (model) detail.block = keptCopy(toy.ownerDocument, model, clock, undefined, toy.getAttribute("transform"));
+      if (model) detail.block = keptCopy(toy.ownerDocument, model, clock, undefined, toy);
     });
-    scene.addEventListener("babyz-bucket-drop", event => {
+    inRoom("babyz-bucket-drop", event => {
       const [l, t, r, b] = event.detail.rect;
       if (away || pointer !== null || svg.getAttribute("display") === "none") return;
       const [left, top, right, bottom] = drawRect();
@@ -2581,7 +2584,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       fromChest = null;
       for (const [kind, {callback, addVelocity}] of pending) nextTick(kind, callback, undefined, addVelocity);
       // The grab took a block out of its structure. It stands on it again where it can, and falls where it cannot.
-      if (stacker && stacker.drop() !== "stack" && !pending.has("motion")) {
+      if (stacker && toy.dataset.chestSlot === undefined && stacker.drop() !== "stack" && !pending.has("motion")) {
         lastFreePosition = translation();
         startToyMotion(lastFreePosition, 0, 0);
       }
@@ -3059,6 +3062,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toyHomes.set(toy, home);
     scene = target;
     roomTimers?.moveTo(target);
+    stacker?.moveTo(target);
     scene.append(svg);
     handId = null;
     ({horizons, materials, cell, ledges} = roomFloor(scene));
@@ -3076,8 +3080,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.dataset.chestSlot = String(slot);
     svg.setAttribute("display", "none");
   }
+  function chestFrame(fallback) {
+    if (!block) return awayFrame ?? fallback;
+    // Without an AwayA strip the chest uses the block's own drawing (0x683091). On reload the
+    // stacker may not have bound it yet. BLOCK_GROUPS stores its faces in the stacker's B, F, L, R order.
+    if (stacker || !validRect || !Number.isInteger(saved.face)) return current;
+    return toy.querySelectorAll("[data-neutral]")[saved.face] ?? current;
+  }
   function restoreSlot(slot) {
-    const detail = {toy, slot, frame: awayFrame ?? rest, accepted: false};
+    const detail = {toy, slot, frame: chestFrame(rest), accepted: false};
     toy.dispatchEvent(new CustomEvent("babyz-chest-restore", {bubbles: true, detail}));
     if (detail.accepted || chest.dataset?.ready === undefined) storeInSlot(slot);
     else {
@@ -3097,7 +3108,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
   }
   function stow(id, point, hand) {
-    const detail = {toy, frame: awayFrame ?? (doll ? previousFrame : rest), point, hand, slot: null};
+    const detail = {toy, frame: chestFrame(doll ? previousFrame : rest), point, hand, slot: null};
     toy.dispatchEvent(new CustomEvent("babyz-chest-drop", {bubbles: true, detail}));
     if (detail.slot === null) return false;
     storeInSlot(detail.slot);
@@ -3645,7 +3656,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
         positionDirty = true;
         if (pointer === null && !pending.has("motion")) savePosition();
       },
-      dispatch: name => toy.dispatchEvent(new Event("babyz-" + kind + "-" + name, {bubbles: true})),
+      dispatch: name => toySound(kind + "-" + name),
       attach: hooks => {
         stacker = hooks;
       },
@@ -3711,15 +3722,15 @@ function drawable(doc, model) {
 
 // A copy of a room's toy under `id`, drawn above it and bound as a toy of its own. A copy of a template's model is
 // drawn above the template.
-function copyToy(model, id, clock, above = model.ownerSVGElement, transform) {
+function copyToy(model, id, clock, above = model.ownerSVGElement, bucket) {
   const view = model.ownerSVGElement.cloneNode(true), toy = view.querySelector("[role=button]");
   // The model may be the room's toy that went back in a closet.
   view.removeAttribute("display");
   // A baby can be holding the model, with its own drawing showing the toy instead of this layer.
   view.removeAttribute("opacity");
   toy.id = id;
-  // bindBlock records the starting position immediately, before the baby's hand takes the copy.
-  if (transform) toy.setAttribute("transform", transform);
+  // bindBlock records the starting position immediately, before either hand takes the copy.
+  if (bucket) toy.setAttribute("transform", bucket.getAttribute("transform"));
   delete toy.dataset.babyHolder;
   toy.removeAttribute("data-held");
   if (toy.dataset.chairSlot !== undefined) toy.style.translate = "";
@@ -3736,7 +3747,7 @@ function copyToy(model, id, clock, above = model.ownerSVGElement, transform) {
   if (home) home.append(view);
   else above.after(view);
   toy.dataset.bound = "";
-  bindNurseryToy(toy, clock);
+  bindNurseryToy(toy, clock, bucket?.closest(".scene"));
   return toy;
 }
 
@@ -3760,10 +3771,10 @@ export function takeFromCloset(doc, {toy: kind, pointer}, clock = globalThis, sc
 
 // A new copy of `model`, which the room keeps among its copies: a closet's toy, a box's treat or a garment the tub
 // takes off.
-function keptCopy(doc, model, clock, above, transform) {
+function keptCopy(doc, model, clock, above, bucket) {
   let copy = 1;
   while (doc.getElementById(`${model.id}-closet-${copy}`)) copy++;
-  const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above, transform);
+  const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above, bucket);
   const [room, entry] = toyEntry(toy);
   // A toy that is not saveable, the Medicine Dropper, goes with the visit (savePosition).
   if (toy.dataset.unsaved === undefined) changeMembership(room, clock, kept => kept.copies.push(entry));
@@ -3771,8 +3782,9 @@ function keptCopy(doc, model, clock, above, transform) {
 }
 
 // The hand takes a new copy of `model`: a closet's toy or a box's treat.
-function giveCopy(doc, model, pointer, clock, above) {
-  keptCopy(doc, model, clock, above).dispatchEvent(new CustomEvent("babyz-closet-grab", {detail: pointer}));
+function giveCopy(doc, model, pointer, clock, above, bucket) {
+  const toy = keptCopy(doc, model, clock, above, bucket);
+  toy.dispatchEvent(new CustomEvent("babyz-closet-grab", {detail: pointer}));
 }
 
 // The tub takes the baby's garments off and tosses each out of the tub (babyz/clothing.md#the-bath-on-the-pages): a new

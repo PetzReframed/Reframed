@@ -459,11 +459,7 @@ export function roomBlocks(scene) {
   return rooms.get(scene) ?? [];
 }
 
-export function bindBlock(body) {
-  const {scene, draw, frames} = body;
-  // The host that holds the block and the blocks it holds, the line it falls to (field 0x4538), whether its next
-  // update drops it (byte 0x453c), the group of the way it falls (field 0x4540) and the velocity a push gave it.
-  const block = {body, host: null, members: [], fallFloor: -1, dropped: false, knock: null, velocity: null};
+function blocksIn(scene) {
   if (!rooms.has(scene)) {
     rooms.set(scene, []);
     scene.addEventListener?.("babyz-block-bump", event => bumpBlocks(scene, event.detail));
@@ -471,7 +467,15 @@ export function bindBlock(body) {
     scene.addEventListener?.("babyz-block-top", ({detail}) => { detail.top = closestTop(scene, detail); });
     scene.addEventListener?.("babyz-draw-order", ({detail}) => blockDrawings(scene, detail));
   }
-  const blocks = rooms.get(scene);
+  return rooms.get(scene);
+}
+
+export function bindBlock(body) {
+  const {draw, frames} = body;
+  // The host that holds the block and the blocks it holds, the line it falls to (field 0x4538), whether its next
+  // update drops it (byte 0x453c), the group of the way it falls (field 0x4540) and the velocity a push gave it.
+  const block = {body, host: null, members: [], fallFloor: -1, dropped: false, knock: null, velocity: null};
+  let blocks = blocksIn(body.scene);
   blocks.push(block);
   // The faces a block shows at rest: the four frames of each ShortRoll group that IsNeutralFrame names, in the order
   // PickNeutralFrame draws the groups, B, F, L and R (VA 0x61e86f, 0x61ea3e).
@@ -508,7 +512,16 @@ export function bindBlock(body) {
         member.host = null;
         fall(member);
       }
-      tidy(scene);
+      tidy(body.scene);
+    },
+    // A block enters the chest only after leaving its structure. A new room may have no blocks yet.
+    moveTo(scene) {
+      blocks.splice(blocks.indexOf(block), 1);
+      body.scene = scene;
+      block.stack = null;
+      block.fallFloor = -1;
+      blocks = blocksIn(scene);
+      blocks.push(block);
     },
     drop: (base, bucketLevel) => drop(block, base, bucketLevel),
     // Sprite_Block_X1::FixBounce (VA 0x619efe), which the default physics call at a bounce: the block takes a speed of
@@ -548,11 +561,11 @@ export function bindBlock(body) {
       grab(block);
       if (cleaning) quiet--;
       blocks.splice(blocks.indexOf(block), 1);
-      tidy(scene);
+      tidy(body.scene);
     },
   });
   // The records of the blocks follow the structures the page gave back.
-  tidy(scene);
+  tidy(body.scene);
 }
 
 // Each block asks for its rules when the movable toy module binds it, and this module asks once for the blocks bound

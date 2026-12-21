@@ -221,6 +221,23 @@ class InstalledChestTests(unittest.TestCase):
                            (copy + 19, "mov byte ptr [esi + 0x3dcd], al")],
                           PeFile(self.game / f"Resource/Toyz/{name}.toy"))
 
+    def test_bucket_and_loose_blocks_are_caseable_but_only_the_bucket_has_away_art(self):
+        self.same([(0x61598d, "mov byte ptr [ecx + 0x3dcd], 1"), (0x616425, "mov byte ptr [eax + 0x3dcd], 1")])
+        bucket = PeFile(self.game / "Resource/Toyz/Block Bucket.toy")
+        block = PeFile(self.game / "Resource/Toyz/Block.toy")
+        self.same([(0x114d, "mov ebx, 1"), (0x11e1, "mov byte ptr [esi + 0x3dcd], bl")], bucket)
+        self.same([(0x11f6, "mov byte ptr [esi + 0x3dcd], 1")], block)
+        for toy, table, thunk, imported in ((bucket, 0x3568, 0x1ee8, 0x32b8), (block, 0x8668, 0x6eea, 0x833c)):
+            self.assertEqual(at_rva(toy, table + 0x1c4, 4), struct.pack("<I", 0x10000000 + thunk))
+            self.same([(thunk, f"jmp dword ptr [{0x10000000 + imported:#x}]")], toy)
+            self.assertTrue(any(s["rva"] == imported and s["name"].startswith("__imp_?GetCaseable@AlpoSprite@@")
+                                for s in coff_symbols(toy)))
+        # Without the secondary strip position_sprite_in_case measures the toy's own draw rectangle.
+        self.same([(0x683037, "mov eax, dword ptr [edx + 0x4524]"), (0x683044, "je 0x683091"),
+                   (0x683099, "call dword ptr [eax + 0x38]")])
+        self.assertEqual({r.name for r in block.resources if r.kind == "FLH"},
+                         {f"BLOCK_{letter}" for letter in "123456ABCDEF"})
+
     def test_the_cursor_selects_an_empty_slot_and_away_art_gets_a_height_offset(self):
         self.same([(0x1193, "push 0x10007134"), (0x1198, "push 0x1000711c"), (0x119d, "push 0x1000714c"),
                    (0x11a4, "call dword ptr [0x1000247c]")], self.frog)
@@ -266,7 +283,7 @@ class RebuiltChestTests(unittest.TestCase):
                                     ("toy-car", 40, 37), ("tulip-seeds", 33, 34), ("daisy-seeds", 35, 35),
                                     ("rose-seeds", 37, 35), ("bubble-machine", 43, 35), ("flowers", 21, 39),
                                     ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21),
-                                    ("medicine-bottle", 23, 47)):
+                                    ("medicine-bottle", 23, 47), ("block-bucket", 46, 54)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
         self.assertNotIn("medicine-dropper", pictures)
