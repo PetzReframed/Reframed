@@ -1059,6 +1059,77 @@ def check_spoon_travel(page):
     expect(page.locator("#playroom-star-ball")).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
 
 
+def check_block_bucket(page):
+    """Let the generated twin take a block without asking the player for one."""
+    # At stage seven the grasp no longer depends on a fumble draw. Reopen the
+    # same baby so the pose and care code both see the stored skill.
+    page.evaluate("""document.dispatchEvent(new CustomEvent("babyz-development", {
+      detail: {stages: [1, 0, 0, 7], minutes: 0, days: 0}
+    }))""")
+    page.reload(timeout=60000)
+    expect(page.locator("#babyz-storage")).to_have_attribute("data-development", "1,0,0,7")
+    visit(page, "Playroom")
+    pose = page.locator("#room-entry-pose")
+    closet = page.locator("#playroom-closet")
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=1))
+    closet.evaluate('view => view.scrollIntoView({block: "center"})')
+    for _ in range(int(closet.get_attribute("data-limit"))):
+        found, x, y = closet.evaluate("""view => {
+          const item = view.querySelector('[data-takes="block-bucket"]:not([display="none"])');
+          const box = item ? view.dataset.slots.split(";")[item.dataset.slot] :
+            view.querySelector('[data-closet-button="down"]').dataset.hit;
+          const [l,t,r,b] = box.split(",").map(Number);
+          const p = new DOMPoint((l+r)/2, (t+b)/2).matrixTransform(view.getScreenCTM());
+          return [!!item, p.x, p.y];
+        }""")
+        if found:
+            break
+        page.mouse.click(x, y)
+    else:
+        raise AssertionError("Block Bucket missing from the Playroom closet")
+    page.mouse.move(x, y)
+    page.mouse.down()
+    bucket = page.locator("#playroom-block-bucket-closet-1")
+    expect(bucket).to_have_attribute("data-held", "true")
+    target = floor_point(pose)
+    page.mouse.move(target["x"], target["y"])
+    page.clock.run_for(120)
+    page.mouse.up()
+    page.clock.run_for(1800)
+    expect(bucket).to_be_visible()
+    page.mouse.move(*pickup_point(page, pose))
+    page.mouse.down()
+    expect(pose).to_have_attribute("data-held", "true")
+    # The landing check uses the baby's drawing center, not the cursor.
+    aim = bucket.evaluate("""toy => {
+      const frame = toy.querySelector('[data-toy-frame]:not([display="none"])');
+      const pose = document.getElementById("room-entry-pose");
+      const held = document.getElementById(pose.getAttribute("href").slice(1)).dataset;
+      const [hx, hy] = held.holdCenter.split(",").map(Number);
+      const balls = JSON.parse(held.hitBalls);
+      const center = i => (Math.min(...balls.map(b => b[i]-b[3])) + Math.max(...balls.map(b => b[i]+b[3]))) / 2;
+      const box = frame.getBBox();
+      const p = new DOMPoint(box.x + box.width/2 + hx - center(1), box.y + box.height/2 - 120 + hy - center(2))
+        .matrixTransform(toy.getScreenCTM());
+      window.blockGoals = [];
+      document.addEventListener("babyz-resume-after-held", e => blockGoals.push(e.detail.goal));
+      return [p.x, p.y];
+    }""")
+    page.mouse.move(*aim)
+    page.mouse.up()
+    expect(pose).to_have_attribute("href", "#landing-0")
+    block = page.locator('[data-toy-kind="block"][data-baby-holder]')
+    for _ in range(40):
+        page.clock.run_for(300)
+        if block.count():
+            break
+    assert "playBlocks" in page.evaluate("blockGoals"), page.evaluate("blockGoals")
+    assert block.count() == 1, (pose.get_attribute("href"), bucket.get_attribute("transform"))
+    expect(block).to_have_attribute("id", re.compile(r"playroom-block-.*-closet-1"))
+    page.clock.resume()
+
+
 def check_touch(browser, house, adoption):
     """Pick up the house baby on a phone, drag to clear floor and watch play resume."""
     page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
@@ -1243,6 +1314,7 @@ def check(url):
                 visit(page, room)
             check_records(page)
             check_spoon_travel(page)
+            check_block_bucket(page)
             if errors:
                 raise RuntimeError(f"Babyz house failed to load: {errors[:5]}")
             page.close()
