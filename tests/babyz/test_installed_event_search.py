@@ -579,6 +579,49 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x54e584, "call", "dword ptr [edx + 0x624]"), (0x54e58d, "cmp", "dword ptr [ebp - 0x58], 1"),
                    (0x54e591, "jge", "0x54e59a"), (0x54e593, "xor", "eax, eax")])
 
+    def test_goal_35_requires_a_remembered_word_and_keeps_its_concept_for_plan_39(self):
+        # GetGoalToken for any talk goal and for eating at priority 98, then the tests for a
+        # playing record, the shell inset, AmIOKToDoStuff and props. The speech check is above.
+        self.same([(0x54e45c, "push", "0x23"), (0x54e488, "push", "0x62"), (0x54e48e, "push", "7"),
+                   (0x54e4f3, "push", "0xc"), (0x54e509, "test", "eax, eax"), (0x54e50b, "jg", "0x54e573"),
+                   (0x54e53b, "cmp", "eax, 0x32"), (0x54e56e, "cmp", "eax, 0x23"),
+                   (0x54e5a2, "call", "dword ptr [edx + 0xa0c]"), (0x54e5d6, "add", "edx, 0x64"),
+                   (0x54e601, "sub", "edx, 0x64"), (0x54e62d, "sub", "edx, 0x64"),
+                   (0x54e644, "call", "dword ptr [edx + 0x8c8]"), (0x54e69e, "cmp", "eax, 4"),
+                   (0x54e6d1, "cmp", "eax, 5")])
+        # GetBabyTalkWordForConcept, then a copy of the personal entry into [ebp - 0x54].
+        # Its strength is at +0x14, as in GetWordStrength below. A zero gives no weight.
+        self.same([(0x54e8dc, "call", "0x5b647e"), (0x54eb7d, "call", "dword ptr [edx + 0x240]"),
+                   (0x54eb86, "cmp", "dword ptr [ebp - 0x34], -1"), (0x54ebbc, "call", "0x44e500"),
+                   (0x54ebf6, "call", "0x59969a"), (0x5996dd, "imul", "eax, eax, 0x18"),
+                   (0x599749, "mov", "eax, dword ptr [edx + eax + 0x14]"),
+                   (0x54ecbd, "cmp", "dword ptr [ebp - 0x40], 0"), (0x54ecc1, "jle", "0x54ee6b"),
+                   (0x54eccd, "mov", "dword ptr [ecx], edx"), (0x54ed1a, "and", "edx, 0x17"),
+                   (0x54ed1d, "add", "edx, 0x4b"), (0x54ed31, "mov", "dword ptr [ebp - 0x1c], 0x32"),
+                   (0x54ed88, "mov", "esi, 3"), (0x54efc0, "mov", "dword ptr [eax + 0x44], 0x27"),
+                   (0x54efcd, "mov", "eax, dword ptr [edx + 0x28]"),
+                   (0x54efd0, "mov", "dword ptr [ecx + 0x68], eax")])
+
+    def test_plan_39_adjusts_the_word_once_and_waits_between_attempts(self):
+        # Core pose, best pronunciation, personal memory, tone 2 for a disliked concept,
+        # strength, AdjustVocalization. The plan turns automatic speech and looks off.
+        self.same([(0x577232, "call", "dword ptr [eax + 0x994]"), (0x577267, "call", "0x44e500"),
+                   (0x57726f, "cmp", "dword ptr [ebp - 0x18], -1"), (0x5772bd, "call", "0x59969a"),
+                   (0x577367, "call", "dword ptr [edx + 0x9d4]"), (0x57739d, "and", "ecx, 2"),
+                   (0x5773a3, "mov", "dword ptr [edx + 0x75b8], ecx"), (0x5773c2, "call", "0x5996fe"),
+                   (0x5773e0, "call", "dword ptr [eax + 0x7ac]"), (0x577471, "call", "dword ptr [eax + 0x524]"),
+                   (0x577481, "call", "dword ptr [edx + 0x514]"), (0x57748d, "sub", "ecx, 1")])
+        self.assertEqual(struct.unpack("<5I", self.read(0x577744, 20)),
+                         (0x5774bc, 0x577510, 0x577609, 0x5776ba, 0x577658))
+        self.same([(0x5774e8, "call", "dword ptr [eax + 0x814]"), (0x577505, "call", "dword ptr [edx + 0x7f4]"),
+                   (0x577513, "cmp", "dword ptr [eax + 0x78], 0"), (0x57752c, "cmp", "edx, 3"),
+                   (0x577566, "call", "dword ptr [eax + 0x5a8]"), (0x57756f, "mov", "dword ptr [ecx + 0x78], 0x1c"),
+                   (0x577582, "cmp", "ecx, 3"), (0x57759a, "cmp", "edx, 5"),
+                   (0x5775b1, "call", "dword ptr [edx + 0xf8]"), (0x5775d8, "cmp", "edx, 1"),
+                   (0x5775fe, "call", "dword ptr [edx + 0x7f4]"), (0x57760c, "cmp", "dword ptr [eax + 0x3c], 5"),
+                   (0x577625, "cmp", "edx, 0x4b"), (0x57764e, "call", "dword ptr [eax + 0x68]"),
+                   (0x57769b, "call", "dword ptr [edx + 0x8dc]"), (0x5776b5, "call", "dword ptr [edx + 0x54]")])
+
     def test_both_plush_types_give_fifty_for_comforting(self):
         for name, toy_type in (("Dogz Plush", 23), ("Catz Plush", 13)):
             plush = PeFile(Path(GAME_DIR) / "Resource/Toyz" / (name + ".toy"))

@@ -110,14 +110,14 @@ export function practiceWord(phrase, stage, positive = true) {
 
 // AdjustVocalization (0x434bf6) uses the strength before training. A weak word can
 // become just its first phoneme, treated as final even in a longer word.
-function teachingAttempt({phonemes, strength}, tones, random) {
+export function adjustVocalization({phonemes, strength}, tones, random, initialTone = 0) {
   if (!strength) return {action: 117};
   if (strength < 50) {
     if (strength >= 30 && (random() >> 2) % 100 >= 50) return {syllables: phonemes, tone: 1};
     const tone = (random() >> 2) % 100 < 50 ? 1 : 0;
     return {action: phonemeAction(phonemes[0], true, tone, tones)};
   }
-  return {syllables: phonemes, tone: strength >= 75 && (random() >> 2) % 100 < 50 ? 4 : 0};
+  return {syllables: phonemes, tone: strength >= 75 && (random() >> 2) % 100 < 50 ? 4 : initialTone};
 }
 
 // GetBabyTalkWordForConcept requires every pronunciation in personal memory (0x44e7f7).
@@ -128,6 +128,13 @@ function wordForConcept(phrase, vary, random) {
   if (!alternatives.length || entries.reduce((n, entry) => n + entry.talk.length, 0) !== alternatives.length) return null;
   if (vary && alternatives.length > 1) return alternatives[(random() >> 2) % alternatives.length];
   return alternatives.reduce((a, b) => b.strength > a.strength ? b : a);
+}
+
+// BabyGoalTalkAboutSprite accepts even a weak word, but its personal strength
+// must be positive (0x54ebbc–0x54ecc1). It does not train the word.
+export function topicWord(words, concept) {
+  const word = wordForConcept(words?.concepts.get(concept), false);
+  return word?.strength > 0 ? word : null;
 }
 
 // IsUnsureWordStrength (0x435764) checks speech skill before a word can be used.
@@ -195,7 +202,7 @@ export function beginTeaching(phrase, tones, random) {
   const entry = entries.find(row => row.talk.some(([id]) => id === best.id));
   if (!entry.words.length) return null;
   const word = alternatives.find(item => item.id === entry.talk[0][0]);
-  const token = teachingAttempt({phonemes: word.phonemes, strength: best.strength}, tones, random);
+  const token = adjustVocalization({phonemes: word.phonemes, strength: best.strength}, tones, random);
   return {word, token, changes: []};
 }
 
@@ -205,7 +212,7 @@ export function teachWord(phrase, word, feedback, stage, tones, random) {
   const {concept, alternatives} = phrase;
   if (feedback.concept === 2) return null;
   if (feedback.concept === 3 || (feedback.concept === concept && feedback.entry?.talk.some(([id]) => id === word.id))) {
-    const token = teachingAttempt(word, tones, random);
+    const token = adjustVocalization(word, tones, random);
     const changes = practiceWord({id: word.id, alternatives}, stage);
     return {word, token, changes};
   }

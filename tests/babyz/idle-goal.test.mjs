@@ -3308,6 +3308,43 @@ const lesson = {concepts: [{concept: 93, entries: [
   {words: [[0, "ball"]], talk: [[0, [0, 1]]]}, {words: [[1, "bounce"]], talk: [[1, [1]]]},
 ]}]};
 
+function dollGlance(stage, held) {
+  const toys = [];
+  const baby = idleBaby({voice: true, entry: "24,24", sit: 3, words: Array(2000).fill(180), toys, dictionary: lesson,
+                         stored: {development: "0," + stage + ",0,0", dislikedToys: "93"},
+                         glance: true, crawl: true, live: true, spins: true, walk: true, play: true, hold: true});
+  baby.moveTo(500, 640);
+  baby.entered();
+  baby.updates(14);
+  const toy = movableToy(610, 640);
+  toy.dataset.toyKind = "pink-rag-doll";
+  baby.nodes[toy.id] = toy;
+  toys.push(toy);
+  if (held) baby.handTakes(toy.id);
+  // The hand's event 20 takes a draw of 45. A floor glance at update 42 needs
+  // the extra 90 percent draw first. Both values pass the play share of 26.
+  else baby.words.fill(360);
+  for (let i = 0; i < 70 && !baby.resumes().includes("talkAboutSprite"); i++) baby.update();
+  return baby;
+}
+
+test("talking about a toy in the hand uses the remembered word in the disliked tone without training", () => {
+  const baby = dollGlance(7, true);
+  assert.equal(baby.resumes().at(-1), "talkAboutSprite", baby.resumes().join(", "));
+  baby.voices();
+  baby.words.fill(0);
+  baby.updates(15);
+  assert.match(baby.voices().join(","), /27a,138a/);
+  assert.deepEqual(baby.sent("word-strength"), []);
+  assert.ok(!dollGlance(0, true).resumes().includes("talkAboutSprite"));
+});
+
+test("talking about a toy on the floor can follow the regular 42-update glance", () => {
+  const baby = dollGlance(7, false);
+  assert.equal(baby.resumes().at(-1), "talkAboutSprite", baby.resumes().join(", "));
+  assert.ok(!dollGlance(0, false).resumes().includes("talkAboutSprite"));
+});
+
 function listeningBaby(stage = 0) {
   const baby = idleBaby({voice: true, entry: "24,24", words: Array(1000).fill(0),
                          stored: {development: "0," + stage + ",0,0"}, dictionary: lesson});

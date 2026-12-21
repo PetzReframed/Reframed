@@ -2189,6 +2189,78 @@ test("the Red Toy Car can draw a chase or ordinary toy play on a turn or a beep"
   assert.deepEqual(search(19, 25), [play]);
 });
 
+test("talking about a toy needs speech stage one and a word, after event 19's draw", () => {
+  const shell = [0, 0, 1024, 768], inside = [200, 200, 300, 300];
+  const toy = {kind: 6, type: 1, concept: 105};
+  function search(event, {speechStage = 1, draw = 90, crying = false, rect = inside, sprite = toy, ...options} = {}) {
+    const draws = [];
+    const goals = searchEventGoals(event, sprite, rect, shell, crying, false, null, () => true,
+      {speechStage, hasWord: concept => concept === 105, percent: () => { draws.push(draw); return draw; }, ...options});
+    if (!crying) assert.deepEqual(draws, event === 19 ? [draw] : []);
+    return goals.filter(goal => goal.name === "talkAboutSprite");
+  }
+  for (const event of [19, 20]) {
+    assert.deepEqual(search(event, {speechStage: 0}), []);
+    assert.deepEqual(search(event, {hasWord: () => false}), []);
+    assert.deepEqual(search(event, {talking: true}), []);
+    assert.deepEqual(search(event, {recordPlaying: true}), []);
+    assert.deepEqual(search(event, {crying: true}), []);
+    assert.deepEqual(search(event, {rect: [99, 200, 300, 300]}), []);
+    assert.deepEqual(search(event, {sprite: {...toy, kind: 4}}), []);
+    assert.deepEqual(search(event, {eating: true, sprite: {...toy, dataset: {edible: "100"}}}), []);
+  }
+  assert.deepEqual(search(19, {draw: 89}), []);
+  assert.deepEqual(search(21), []);
+  const talk = {name: "talkAboutSprite", priority: 75, weight: 67, sprite: toy, concept: 105};
+  assert.deepEqual(search(19), [talk]);
+  assert.deepEqual(search(20, {speechStage: 7, eating: true}), [{...talk, priority: 98}]);
+});
+
+test("talking about a toy repeats a remembered word at least 28 updates apart while watching", () => {
+  const view = page();
+  const toy = {concept: 105}, word = {syllables: [0, 1], tone: 2};
+  Object.assign(view, {
+    corePose: () => 3,
+    topicWord: concept => { view.calls.push(["word", concept]); return word; },
+    lookAtSprite: sprite => view.calls.push(["look", sprite]),
+    reply: token => view.calls.push(["say", token]),
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 35, priority: 98, sprite: toy, concept: toy.concept});
+  goals.update();
+  const watch = [["playScript", 3], ["look", toy]];
+  assert.deepEqual(view.calls.splice(0), [["started", "talkAboutSprite"], ["word", 105], ...watch]);
+  assert.equal(goals.active().plan.id, 39);
+  assert.deepEqual(goals.free, {look: 0, talk: false});
+  // Word 12 misses the 3 percent draw. On the next update 8 passes it and 0 looks at the toy again.
+  function update(...words) {
+    view.tick();
+    view.words.push(...words);
+    goals.update();
+    assert.deepEqual(view.words, []);
+  }
+  update(12, 4);
+  update(8, 0);
+  assert.deepEqual(view.calls.splice(0), [["say", word], ["look", toy]]);
+  for (let i = 1; i < 28; i++) update(4);
+  update(0, 4);
+  assert.deepEqual(view.calls.splice(0), [["say", word]]);
+  view.tick(11);
+  update(16); // At 3 seconds a 5 percent look at the player replaces the glance at the toy.
+  assert.deepEqual(view.calls.splice(0), [["lookAtUserEarCock"]]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.splice(0), watch);
+  // At 5 seconds the first 75 percent of the draws still repeat the action, with the original word.
+  view.tick(28);
+  view.words.push(296);
+  goals.setPlanStepStatus(3);
+  view.words.push(300);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [...watch, ["generate"]]);
+  assert.deepEqual(view.words, []);
+  assert.deepEqual(goalsOf(goals), []);
+});
+
 test("event 19 draws a chase for the bunny by toy type, with no ordinary play share", () => {
   const sprite = {type: 12, kind: 6, grabable: false, concept: 102, comforting: 100};
   const chase = {name: "chaseSprite", weight: 500, priority: 98, sprite};
