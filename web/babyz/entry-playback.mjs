@@ -7034,23 +7034,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function walkingUpdate(practice, helped) {
     const {stage} = practice;
     const plan = goals.active().plan;
-    // Port exception for the stage 6 loop (babyz/bugs/original/standing-practice-at-stage-six.md).
-    // Give way to another goal or let the plan finish at its 30-second retry threshold, without a gain.
-    if (stage === 6 && (goals.slots[1].id !== -1 || plan.seconds >= 30)) {
-      seat.play = null;
-      goals.planSuccess();
-      return;
-    }
     let action;
     const pick = choices => choices[(random() >> 2) % choices.length];
-    if (stage === 6) {
+    // Port fix for the stage 6 loop. At the plan's 30-second retry threshold give the baby
+    // one chance at the stage 7 fall (babyz/bugs/port/stage-six-movement.md).
+    if (stage === 6 && plan.seconds < 30) {
       action = percentChance(75) ? 473 : 509;
       look("user");
       walkingVoice();
     } else {
       practice.fall = percentChance(30) && (!helped || percentChance(10));
-      if (practice.fall) action = pick(stage === 7 ? [510, 503, 511] : [510, 503, 511, 652]);
-      else if (stage === 7) action = percentChance(75) ? 473 : 509;
+      if (practice.fall) action = pick(stage <= 7 ? [510, 503, 511] : [510, 503, 511, 652]);
+      else if (stage === 6) {
+        seat.play = null;
+        goals.planSuccess();
+        return;
+      } else if (stage === 7) action = percentChance(75) ? 473 : 509;
       else if (stage === 8) action = pick(percentChance(25) ? [494, 495] : [473, 509]);
       else action = pick([494, 495, 473, 473]);
     }
@@ -7127,6 +7126,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       goals.setPlanStepStatus(3);
       return;
     }
+    // An interrupted balance or fall at stage 6 gives way to the waiting goal without a gain.
+    const balancing = practice.walking && stage === 6;
+    if (balancing && goals.slots[1].id !== -1) {
+      seat.play = null;
+      goals.planSuccess();
+      return;
+    }
     if (practice.fall) {
       // State 52 checks the same attempted stage, then uses 40% or 30% and stops at 9
       // (0x59d390–0x59d3f1). It succeeds after the fall. State 51 reports a failed stand.
@@ -7136,7 +7142,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         keepDevelopment();
       }
       seat.play = null;
-      goals.setPlanStepStatus(practice.walking ? 3 : 4);
+      if (balancing) goals.planSuccess();
+      else goals.setPlanStepStatus(practice.walking ? 3 : 4);
       return;
     }
     if (practice.walking) return walkingUpdate(practice, helped);

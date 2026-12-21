@@ -352,6 +352,35 @@ class InstalledLocomotionTests(unittest.TestCase):
         for action, frames in ((12, (2, 240, 241, 242, 243, 3)), (13, (3, 243, 242, 241, 240, 2))):
             self.assertEqual(struct.unpack("<6I", self.read(0x782900 + action * 0x78, 24)), frames)
 
+    def test_only_daily_growth_standing_and_walking_set_the_movement_stage(self):
+        # The first section is the executable code. The indexed stage array appears in
+        # InitDevelopment, the getter, the setter and the two PetzInfo streams.
+        rva, size, _ = self.exe.sections[0]
+        start = IMAGE_BASE + rva
+        code = self.read(start, size)
+        self.assertEqual([start + m.start() for m in re.finditer(struct.pack("<I", 0x95448), code)],
+                         [0x44a02e, 0x44a06a, 0x44a0b1, 0x6013c8, 0x601d69])
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x628, 4))[0], 0x44a074)
+        self.assertEqual(self.at(0x44a0ae), [("mov", "dword ptr [eax + edx*4 + 0x95448], ecx")])
+
+        def calls(slot):
+            # call dword ptr [register + offset] with the slot as a four-byte displacement.
+            pattern = rb"\xff[\x90-\x97]" + re.escape(struct.pack("<I", slot))
+            return [start + m.start() for m in re.finditer(pattern, code)]
+
+        # The skill pushed for each SetDevelopmentStageForSkill call. The sound reaction
+        # uses 1. All five instrument calls use 2. Only three sites use movement skill 0.
+        self.assertEqual(calls(0x628), [0x44a1f6, 0x44a2ae, 0x44a34e, 0x575455, 0x59c181, 0x59d3f1,
+                                        0x606ec6, 0x606ffe, 0x60744e, 0x6075b0, 0x60761a])
+        self.assertEqual(self.at(0x44a1ec, 0x44a2a4, 0x44a344, 0x57544b, 0x59c177, 0x59d3e7,
+                                 0x606eb6, 0x606fee, 0x607444, 0x6075a6, 0x607610),
+                         [("push", str(skill)) for skill in (0, 1, 3, 1, 0, 0, 2, 2, 2, 2, 2)])
+        # IfOffscreenThenAnimateOnscreen also sets the shared flag, but its two callers
+        # are the metascript and look-around states.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x668, 4))[0], 0x53dbd9)
+        self.assertEqual(self.at(0x53dcdb), [("mov", "byte ptr [edx + 0x7568], 1")])
+        self.assertEqual(calls(0x668), [0x539871, 0x53d3ab])
+
     def test_stage_six_balances_but_skips_the_walking_fall_and_gain(self):
         # Stages 7 and 8 normally start with the rise to script state 47. At stage 6 the baby first
         # holds 389 or 398 or plays 388 or 397. Stage 9 always goes straight to 472 or 468.

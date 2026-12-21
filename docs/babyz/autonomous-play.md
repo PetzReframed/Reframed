@@ -937,7 +937,7 @@ When a standing attempt ends in a fall at stage 4 or 5, the baby has a 15% chanc
 
 States 51 and 52 call `HandleBeingHelpedToStand` (`0x59c091`, `0x59d34d`). The original tests the old cursor position first. On each update that starts with help it puts the cursor 10 pixels below ball 90, or ball 91 for a turn of −32 or less. It then draws a period of 14 or 28 updates. When the shell frame count is divisible by that period the baby looks at the player 90% of the time and forward otherwise (`0x59dd25–0x59deba`). The page uses the baby's update count. The original closes the hand with cursor action 12, resources 1240 through 1243, and reverses them with action 13 (`0x59df1a`, `0x59dfb1`, table at `0x782900`). The page restores the previous cursor immediately when help ends. Both states clear help on exit (`0x59bfb9`, `0x59d275`). If the baby tries again at once, keep pressing to help again. Releasing, cancelling, leaving the room or finishing practice also ends pointer capture.
 
-**Balancing.** Once upright at stage 6, the baby looks at the player and can call out while balancing. The original [repeats the balance at stage 6](bugs/original/standing-practice-at-stage-six.md) without setting the flag for a fall. The house lets a primary press lift the baby during this loop. It also ends the loop after a balance if another goal is waiting or the plan has run for 30 seconds. Neither awards a stage.
+**Balancing.** Once upright at stage 6, the baby looks at the player and can call out while balancing. The original [repeats the balance at stage 6](bugs/original/standing-practice-at-stage-six.md) without setting the flag for a fall. The house lets a primary press lift the baby during this loop. With no other goal waiting, the first balance to finish once the plan reaches 30 seconds gives [one chance at a stage 7 fall](bugs/port/stage-six-movement.md). This port fix uses the next stage's ordinary draws. Only completing the fall can earn stage 7. A pickup or a waiting goal interrupts practice without a gain.
 
 **Taking steps.** A baby already at stage 7, 8 or 9 can rise directly. In state 52 the baby starts with action 473. Stage 8 has a 30% chance to try stage 7 instead. At each choice after the opening, the baby falls 30% of the time, or 3% with help. Otherwise stage 7 balances with 473 or 509. Stage 8 takes a step with 494 or 495 a quarter of the time and stage 9 half the time (`0x59cf3e–0x59d252`, `0x59d5b3–0x59d936`).
 
@@ -1260,7 +1260,7 @@ These deviations remain:
 
 | Bug | Summary |
 | --- | --- |
-| [Standing practice at stage six](bugs/original/standing-practice-at-stage-six.md) | The stage 6 balance never sets the flag for a walking fall. The house lets the player lift the baby and ends the loop for a waiting goal or after 30 seconds. |
+| [Standing practice at stage six](bugs/original/standing-practice-at-stage-six.md) | The original stage 6 balance never sets the flag for a walking fall. |
 | [A drama variable forgets its second oldest occurrence](bugs/original/a-drama-variable-forgets-its-second-oldest-occurrence.md) | Once its oldest frame is too old to count, a new occurrence overwrites the second oldest and keeps the old one. |
 | [One sound keeps the baby reacting](bugs/original/one-sound-keeps-the-baby-reacting.md) | In the original's code the byte that a sound without a word sets is never cleared, so the baby would react in every update after it. The page clears it. |
 | [A new cry keeps the tears of the last one](bugs/original/a-new-cry-keeps-the-tears-of-the-last-one.md) | A cry that starts clears the tears' level and not their balls, so tears that were drying stay until the new cry's have welled up and dried. The pages keep this. |
@@ -1273,6 +1273,7 @@ These deviations remain:
 
 | Bug | Summary |
 | --- | --- |
+| [Practice ended without a chance to learn at stage six](bugs/port/stage-six-movement.md) | After 30 seconds of practice the house gives a balancing baby one chance at a walking fall. |
 | [A baby lifted from its crib or high chair drew its next goal too early](bugs/port/a-baby-lifted-from-its-crib-or-high-chair-drew-its-next-goal-too-early.md) | The page drew the next goal in the landing's hand-off, where the original, which deletes the crib's or the high chair's goal at the pickup, draws it in the next update. |
 | [The baby kept a separate voice in each room](bugs/port/the-baby-kept-a-separate-voice-in-each-room.md) | On the house page each room held its own copy of the baby's voice and update count, so a baby carried to another room lost its sound history there. |
 | [Play entry stopped the baby until it was lifted](bugs/port/play-entry-stopped-the-baby-until-it-was-lifted.md) | After the baby had started on its own, Play entry or the frame slider left it still on the entry's frames until the player lifted it. |

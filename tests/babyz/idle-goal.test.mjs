@@ -3351,10 +3351,50 @@ test("stage 6 releases the goal in a quiet room after the 30 second retry thresh
   baby.updates(2);
   assert.equal(baby.href(), "#stand-473-0-1");
   assert.deepEqual(baby.resumes(), ["tryToStandAndWalk"]);
-  baby.words.unshift(0, 0, 0);
+  baby.words.unshift(30 * 4, 0, 0, 0); // Miss the one chance to fall.
   baby.update();
   assert.equal(baby.resumes().at(-1), "babble");
   assert.deepEqual(baby.sent("development"), []);
+});
+
+test("stage 6 can learn from a completed fall after 30 uninterrupted seconds of practice", () => {
+  // The third fall is metascript 511. Its body plays action 470.
+  for (const [choice, action, gain, next] of [[0, 510, 39, 7], [1, 503, 40, 6], [2, 470, 0, 7]]) {
+    const baby = uprightBaby(6);
+    baby.state.ticks += 30 * 14;
+    baby.words.unshift(29 * 4, choice * 4);
+    untilPractice(baby, `stand-${action}-0-1`);
+    assert.deepEqual(baby.resumes(), ["tryToStandAndWalk"]);
+    assert.deepEqual(baby.sent("development"), []);
+    assert.equal(baby.state.development[0], 6);
+    baby.words.unshift(gain * 4, 0, 0, 0);
+    baby.update();
+    assert.deepEqual(baby.sent("development").map(change => change.stages), next === 7 ? [[7, 1, 4, 7]] : []);
+    assert.equal(baby.state.development[0], next);
+    assert.equal(baby.resumes().at(-1), "babble");
+  }
+});
+
+test("interrupting the stage 6 fall with pickup or sleep leaves the stage alone", () => {
+  for (const sleep of [false, true]) {
+    const baby = uprightBaby(6, 30, sleep);
+    baby.state.ticks += 30 * 14;
+    baby.words.unshift(0, 0);
+    untilPractice(baby, "stand-510-0-1");
+    assert.deepEqual(baby.resumes(), ["tryToStandAndWalk"]);
+    if (sleep) {
+      baby.nodes["babyz-storage"].dataset.energy = "20";
+      baby.state.diaper.block = 0;
+      baby.words.unshift(0, 0, 0);
+      baby.update();
+      assert.equal(baby.resumes().at(-1), "sleep");
+    } else {
+      touchStandingBaby(baby, "pointerdown", 1);
+      assert.equal(baby.href(), "#held-reference-0");
+    }
+    assert.deepEqual(baby.sent("development"), []);
+    assert.equal(baby.state.development[0], 6);
+  }
 });
 
 test("a walking attempt uses the later stages for short steps and stops when the baby falls", () => {
