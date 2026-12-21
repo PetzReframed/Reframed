@@ -1457,11 +1457,14 @@ test("an imported baby plays with an adoption and another import without sharing
   const original = open();
   original.travel("Kitchen");
   const save = fullBaby({role: "other", code: "9-jdbc-daem-dgd", lastMeal: 456, dependent: true, loadType: 3,
+    initialFatness: 0, favoriteToys: [104, 108, 88, 104], favoriteFoods: [109, 108, 109, 107],
+    dislikedToys: [107, 87, 107, 93], dislikedFoods: [116, 115, 117, 116],
     cacheText: "[256 Eyelid Color]\n51\n"});
   await original.importBaby(new File([save], readBabySave(save) + ".baby"));
   const native = storage.getItem(HOUSE_BABY_KEY), second = open();
   second.travel("Nursery");
-  const active = fullBaby({role: "source", code: "9-jdbc-daem-dgd", cacheText: "[256 Eyelid Color]\n42\n"});
+  const active = fullBaby({role: "source", code: "9-jdbc-daem-dgd", initialFatness: 100,
+    favoriteToys: [96], favoriteFoods: [116], dislikedFoods: [], cacheText: "[256 Eyelid Color]\n42\n"});
   await second.importBaby(new File([active], readBabySave(active) + ".baby"));
   const selected = storage.getItem(HOUSE_BABY_KEY);
   const one = roomPage("Playroom"), two = roomPage("Playroom");
@@ -1484,6 +1487,12 @@ test("an imported baby plays with an adoption and another import without sharing
   assert.equal(two.nodes["babyz-storage"].dataset.adoptionId, native);
   assert.equal(two.nodes["babyz-storage"].dataset.adoptionName, readBabySave(save));
   assert.deepEqual([main, one, two].map(page => page.nodes["babyz-storage"].dataset.loadType), ["2", undefined, "3"]);
+  const panels = [main, one, two].map(page => page.nodes["babyz-storage"].dataset);
+  assert.deepEqual(panels.map(data => data.initialFatness), ["100", "25", "0"]);
+  assert.deepEqual(panels.map(data => data.favoriteToys), ["96", undefined, "104,88,104"]);
+  assert.deepEqual(panels.map(data => data.favoriteFoods), ["116", undefined, "109,108,109"]);
+  assert.deepEqual(panels.map(data => data.dislikedToys), [undefined, undefined, "93,107"]);
+  assert.deepEqual(panels.map(data => data.dislikedFoods), [undefined, undefined, "115,116"]);
   assert.equal(two.nodes["babyz-storage"].dataset.room, "Playroom");
   assert.equal(two.nodes["baby-care"].dataset.lastMealTime, "456");
   assert.equal(two.nodes["baby-live"].dataset.appearance, "BRB");
@@ -1505,6 +1514,10 @@ test("an imported baby plays with an adoption and another import without sharing
   assert.deepEqual([primary.room, readCareFields(primary.save).fullness], ["Playroom", 51]);
   assert.deepEqual([guest.room, readCareFields(guest.save).fullness, readCareFields(guest.save).age], ["Nursery", 73, 18]);
   assert.deepEqual(guest.save.slice(readBabySaveParts(guest.save).bodyEnd), save.slice(readBabySaveParts(save).bodyEnd));
+  const reopened = bound(stockHouse(first), restored, {});
+  const data = reopened.nodes["babyz-storage"].dataset;
+  assert.equal(data.initialFatness, "100");
+  assert.equal(data.favoriteToys, "96");
 });
 
 test("imported playmates recognize a saved partner and keep newer meetings out of the original file", async () => {

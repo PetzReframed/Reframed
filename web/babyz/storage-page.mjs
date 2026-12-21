@@ -226,6 +226,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     storage = null;
   }
   if (companion && (!storage || !first || !playmateId || typeof playmateId !== "string")) return null;
+  const defaultFatness = Number(section.dataset.initialFatness);
   const active = (naming || companion) && houseBaby(storage, first, playmateId);
   if (companion && !active) return null;
   const imported = Boolean(active?.save);
@@ -287,7 +288,6 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     pending.delete(key);
   }
   const careFields = () => adoptionId ? adoptionFields(baby.care) : readCareFields(baby.save);
-  const defaultFatness = Number(section.dataset.initialFatness);
   const initialCare = (fatness = defaultFatness) => ({
     energy: 50, fullness: 50, fatness, lastMealTime: 0,
     sickness: 0, medicine: 0, illness: 0, chickenPox: 0, savedTime: now(),

@@ -249,6 +249,8 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [Importing a baby lost its food and toy preferences](bugs/port/imported-preferences.md)
+
 - [File Manager could not download a twin before the first visit](bugs/port/downloading-an-unplayed-twin.md)
 
 - [An adoption portrait with eyelashes could stop the certificate opening](bugs/port/adoption-portraits-with-eyelashes.md)

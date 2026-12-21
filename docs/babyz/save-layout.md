@@ -109,6 +109,8 @@ The same 33 bytes hold the [favorite toy](autonomous-play.md#what-the-baby-wants
 
 The page accepts toy concepts 88 through 107, food concepts 108 through 116 and −1 to clear either choice. A toy and its time transfer together when the time fits a nonnegative signed 32-bit integer. An unrecognized original value stays untouched. The page leaves the initial fatness, the following fields and the counted lists unchanged.
 
+The house reads the starting fatness at offset 5 when it is between 0 and 100. The four counted lists after these 33 bytes contain favorite toys, favorite foods, disliked toys and disliked foods, in that order. A repeated favorite gets another chance in the draw. For dislikes only membership matters. Import skips individual entries outside the matching concept range.
+
 ## What a new export would need
 
 The [house can open an adoption code](poses-and-saves.md#opening-the-house-with-an-adoption-code) without constructing a file. A new save would also need the original code, a new identity, the two serialized caches, the garment records, the baby's initial choices and word memory, its history, genome, attitudes and associations, the text records and a portrait. The original creates the genome and derives both attitude descriptors from it (`0x58441b–0x58449c`). `ConstructGenome` (`0x540937`) uses random draws as well as traits from the appearance. Copying another baby's body would carry its own history and choices into the new identity. The [existing download](storage.md#download-the-current-baby) keeps the body of the same saved baby and updates selected fields.

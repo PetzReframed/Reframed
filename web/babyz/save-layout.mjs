@@ -179,8 +179,23 @@ export function savedBabyLayout(bytes) {
     const spotLists = at;
     array(4);
     array(4);
-    take(33);
-    for (let i = 0; i < 4; i++) array(4);
+    const initialFatness = view.getInt32(take(33) + 5, true);
+    const preferences = {};
+    if (initialFatness >= 0 && initialFatness <= 100) preferences.initialFatness = initialFatness;
+    // GetAFavoriteConcept draws by index. Repeated favorites carry extra weight,
+    // while a dislike only answers a membership check.
+    function concepts(key, low, high, unique = false) {
+      const values = [];
+      for (let row = array(4); row < at; row += 4) {
+        const value = view.getInt32(row, true);
+        if (value >= low && value <= high) values.push(value);
+      }
+      if (values.length) preferences[key] = unique ? [...new Set(values)].sort((a, b) => a - b) : values;
+    }
+    concepts("favoriteToys", 88, 107);
+    concepts("favoriteFoods", 108, 116);
+    concepts("dislikedToys", 88, 107, true);
+    concepts("dislikedFoods", 108, 116, true);
     // PetzInfo +0x954d0, before the next 24-byte list (0x6016e0-0x601738).
     const relationships = {bytes, start: array(24), end: at, throws: array(24), throwsEnd: at};
     const names = take(256);
@@ -223,7 +238,7 @@ export function savedBabyLayout(bytes) {
       array(1);
       take(4);
     }
-    return {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, dependent: flag()};
+    return {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent: flag()};
   }
   // An ordinary toy uses a zero UUID and a signed class ID. The first key for
   // that class gives indices into the value and time lists (0x5b7a47–0x5b7b67).
@@ -254,7 +269,7 @@ export function savedBabyLayout(bytes) {
     for (let i = 0; i < 3; i++) array(24);
   }
   try {
-    const {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, dependent} = pet();
+    const {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent} = pet();
     if (dependent !== hasDependentPortrait(bytes, bodyEnd)) return null;
     if (dependent) {
       if (pet().dependent) return null;
@@ -263,7 +278,7 @@ export function savedBabyLayout(bytes) {
     tail();
     if (at !== bodyEnd) return null;
 
-    const layout = {spotLists, wordsAt};
+    const layout = {spotLists, wordsAt, ...preferences};
     Object.defineProperty(layout, relationshipTable, {value: relationships});
     // PetzInfoPOD +0x54 follows the save time. A zero asks Linez for a fresh draw (0x4bc279).
     const variationSeed = view.getUint32(0x484, true);

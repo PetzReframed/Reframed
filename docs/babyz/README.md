@@ -314,6 +314,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A selected house baby could still look like the default baby](bugs/port/appearance-before-storage.md) | The house reads the baby's appearance and clothes before it starts drawing. |
 | [A plain adoption stopped the renderer](bugs/port/empty-adoption-seed.md) | Choosing a look without an adoption code keeps the stock form's prepared positions. |
 | [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md) | Moving a baby between a seat, crib, bath and changing table keeps that baby's recent cry to get out. |
+| [Importing a baby lost its food and toy preferences](bugs/port/imported-preferences.md) | The house reads each baby's lists of favorites and dislikes and its own starting weight. |
 | [An imported baby could use the wrong variation seed](bugs/port/saved-variation-seed.md) | An imported baby uses its saved variation when shown in its original appearance. |
 | [Imported babies arrived without their saved outfit](bugs/port/stock-house-wardrobe.md) | The stock house now includes the catalog that matches saved clothes to their models. |
 | [Changing a baby's name could leave the book behind](bugs/port/book-after-rename.md) | Renaming a baby moves its Baby Book and keeps the old pages if the save fails. |
