@@ -122,6 +122,7 @@ EXPORTS = {
     "?s_Self@VoiceRec@@2PAV1@A": 0x7c5930,
     "?s_AdoptedPetLoadInfo@PetzInfo@@2V?$pfvector_unsafe@VLoadInfo@@@@A": 0x7c75c8,
     "?HandleEvents@BabySprite@@UAEXXZ": 0x53012b,
+    "?EventCamera@BabySprite@@UAEXAAVEventToken@@H@Z": 0x532313,
     PHRASE: 0x598d2a,
     PUSH_PHRASE: 0x598e45,
     "?LoadAll@DownloadInfo@@SAXXZ": 0x5df2a3,
@@ -382,6 +383,7 @@ EXPORTS = {
 # placement, and a doll's adjective setter, loader, word concept and drawing.
 VTABLES = {
     "??_7BabySprite@@6BXSound@@@": {
+        0x8b0: "?EventCamera@BabySprite@@UAEXAAVEventToken@@H@Z",
         0x44c: "?GetSecondsSinceFrame@CharacterSprite@@UBEHJ@Z",
         0x7b4: "?InCustomListeningContext@BabySprite@@UAE_NXZ",
         0x7a0: "?ReactToVoiceInterpretation@BabySprite@@UAEXW4WordConceptIndex@@@Z",
@@ -725,6 +727,9 @@ CODE = (
     (0x4caf54, "c682a0060000008b85ecfeffffc680a106000000"),
     # BabyPhotos::DoPhotoDialog draws the picture between OpenScreenDrawPort and CloseScreenDrawPort and pushes event
     # 38 to every character.
+    # HandleEvents dispatches event 38 to the baby's empty EventCamera.
+    (0x530ed5, "837dd426752b6a648b45f06bc0288b8dc8fdffff8b915854000003d0528b85c8fdffff8b108b8dc8fdffffff92b0080000"),
+    (0x532313, "558bec51894dfc8be55dc20800"),
     (0x505c54, "e82f2cf7ff8b0d58487c0081c1a1060000518d55e4528d85d0feffff508b0d484c7c00e87f0affff8b8dbcfdffff8901e820"
                "2df7ff8b1560487c00c74230000000006a00a1a0717c00508b0d108c7c00516a26e8baef0e00"),
     # BabyPhotos::GetPhotoRectAndList: a sprite that GetPhotable (+0x1f4) refuses stays out, and one of toy type 19

@@ -163,6 +163,9 @@ function photoShot(doc, scene, size, {background, kind, last}) {
   const sprites = Array.from(scene.querySelectorAll("svg.movable-toy > g[id], svg.nursery-prop > g[id]"))
     .filter(node => node.ownerSVGElement.getAttribute("opacity") !== "0" && visible(node.ownerSVGElement) && drawn(node))
     .map(node => ({node, rect: covered(toRoom(node))}));
+  // Type 19 joins only a background shot (0x50500f). InitCrib takes the Front bounds at 0x670da8.
+  const crib = background && scene.querySelector("img[data-crib-front]");
+  if (crib && drawn(crib)) sprites.push({node: crib, rect: covered(toRoom(crib))});
   const {rect, joined} = photoRect(subjects.map(node => covered(toRoom(node))), sprites);
   const keep = background ? null : [...chosen.babies, ...parts, ...joined.map(sprite => sprite.node)];
   const layers = photoLayers(scene, visible).filter(node => !keep || (node.localName === "svg" &&

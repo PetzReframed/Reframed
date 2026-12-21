@@ -122,6 +122,8 @@ test("portraits keep each baby's own toy and the group photo follows both live p
   const scene = {
     children: [first.view, next.view, first.original, next.original],
     getBoundingClientRect: box(0, 0, 100, 70),
+    querySelector: selector => selector === "img[data-crib-front]" ?
+      scene.children.find(node => node.hasAttribute("data-crib-front")) ?? null : null,
     querySelectorAll: selector => selector === "use[data-house-baby]" ? [first.pose, next.pose] :
       selector.startsWith("svg.movable-toy") ? [first.source, next.source] : [],
   };
@@ -166,6 +168,24 @@ test("portraits keep each baby's own toy and the group photo follows both live p
   const room = await take(ANOTHER, one.subject, true);
   assert.deepEqual(room.size, one.size);
   assert.deepEqual(room.images, all.images);
+
+  const crib = photoNode("img", {"data-crib-front": ""});
+  crib.getBoundingClientRect = box(25, 2, 58, 49);
+  crib.text = "crib front";
+  crib.style.zIndex = "3";
+  scene.children.push(crib);
+  // The held toy extends left to x 5. The crib takes the right edge to 58, rounded to 60.
+  const nursery = await take(ANOTHER, one.subject, true);
+  assert.deepEqual(nursery.size, [55, 47]);
+  assert.deepEqual(nursery.images, [...room.images, "crib front"]);
+  const portrait = await take(ANOTHER, one.subject);
+  assert.deepEqual(portrait.size, one.size);
+  assert.deepEqual(portrait.images, one.images);
+  crib.hidden = true;
+  assert.deepEqual((await take(ANOTHER, one.subject, true)).size, room.size);
+  crib.hidden = false;
+  crib.getBoundingClientRect = box(28, 2, 58, 49);
+  assert.deepEqual((await take(ANOTHER, one.subject, true)).size, room.size);
 });
 
 test("a drawing paints its pictures one by one and its shapes in runs between them, in the page's order", () => {
