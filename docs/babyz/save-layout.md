@@ -78,6 +78,24 @@ Each of the two chromosome sets holds three counted tables in order, with 43 spr
 
 [Generated checks](../../tests/babyz/adoption-traits.test.mjs) inspect both chromosomes, distinct inherited targets and the combined values read back from a generated save. [The executable comparison](../../tests/babyz/test_installed_adoption_traits.py) checks the looks branch, final four sprite rows and stream fields. The original game's global random state at adoption cannot be recovered from an adoption code.
 
+## AssociationMatrix
+
+[The solo newborn writer](../../web/babyz/adoption-tail.mjs) appends 157 bytes after the two attitude tables. The first 102 bytes describe the two sprites a newly adopted baby knows. `InitBabySprite` learns about itself first and the cursor second (`0x584d09`, `0x584eb4`). A third call at `0x585080` depends on `IsShelfHere0` (`0x5d62d5`), which tests whether a shelf belongs to the current area. A standalone adoption has no active area.
+
+| Key | Indices | Identifier and class |
+| --- | --- | --- |
+| Baby | 0 | The 16 header bytes at `0x320` in their original order, followed by the signed class −1. The constructor sets the class at `+0x3e0c` (`0x63f197`). The session ID goes to `+0x3e10` (`0x63ffa3`). |
+| Cursor | 1 | Sixteen zero bytes followed by class 100 (`0x41ae37`). |
+| Goal | 0, 1 | Goal 20000 (`0x5b56bd`), stored as a two-byte integer. |
+
+`LearnAboutSprite` calls `ReinforceAssociation` with strength zero (`0x5b56bb–0x5b56fd`). Each new connection appends the current strength count to both keys, then adds a strength and a timestamp (`0x5b7046–0x5b7453`). The fifth list, for 33-byte `One2OneDescriptor` records, starts empty. The [reader](../../web/babyz/save-layout.mjs) sees a neutral class 100 association and excludes the baby's UUID from toy preferences.
+
+The last 55 bytes begin with `pfmagic3` and its terminating zero. `+0x95424` starts at zero. The original copies text from the shell at `0x6101da–0x6101f5`. The house has no equivalent field and writes an empty string, accepted at `0x5dc5c7`. An empty comment still carries a four-byte time (`0x5dc634`, `0x5dc725`). The additional comment count and dependent flag are zero. The writer uses the adoption time for both associations, the comment and the two final times.
+
+`StreamOut` ends the body with three integers, a flag and three counted lists (`0x601aa3–0x601bfc`). The first integer comes from `rand2(100000, 999999)` at `0x58f46f`. The 15-bit draw shifts right by two before division (`0x4f9187`), so the highest result is 108191. `InitBabySprite` sets the two times at `0x5850f3` and `0x585128`. The flag and all three counts start at zero.
+
+[Generated checks](../../tests/babyz/adoption-tail.test.mjs) inspect the keys, indices, times and final byte boundary and reopen the result through the house reader. The [optional stock comparison](../../tests/babyz/test_installed_adoption_tail.py) reads the original instructions for the initial associations and the final fields.
+
 ## Behavioral attitudes
 
 Each of the ten goals has a base value at byte 0, a range at byte 4, a mask flag at byte 8 and a signed adjustment and rate at bytes 15 and 19 (`0x5e1ebb`, `0x5e238b`). The [reader](../../web/babyz/save-layout.mjs) checks each row separately. Normal values and ranges run from 0 to 100. A mask uses the full 32 bits, and −1 is the unknown value. The adjustment can be up to 100 in either direction. A changing adjustment needs a positive rate whose product with 60 fits in four bytes.
