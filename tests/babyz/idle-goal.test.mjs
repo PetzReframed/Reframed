@@ -2822,6 +2822,56 @@ test("a baby on the floor follows a held Milk Bottle, drinks every other action 
   assert.equal(baby.sent("meal").length, 2);
 });
 
+// The first baby has started the eleven actions before fullness lets go of the bottle.
+function waitingForMilk() {
+  const {baby: first, bottle} = floorBottle(100);
+  first.words.fill(0);
+  const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+  const next = idleBaby({state, shared: first, crawl: true, live: true, spins: true, walk: true, suckle: true,
+                         entry: "24,24", sit: 3, words: Array(400).fill(120), stored: {fullness: "50"}});
+  // The partners have already noticed one another. The next glance sees the shared bottle.
+  state.attention.noticed.set(first.room, Infinity);
+  first.state.attention.noticed.set(next.room, Infinity);
+  next.nodes[bottle.id] = bottle;
+  next.nodes["bottle-live"] = {};
+  next.moveTo(512, 640);
+  next.entered();
+  bottle.dataset.hand = "512,654";
+  for (let i = 0; i < 20; i++) {
+    first.update();
+    next.update();
+  }
+  assert.deepEqual(next.resumes(), ["babble", "suckleSprite"]);
+  assert.equal(next.sent("bottle-turn").length, 0);
+  assert.equal(next.sent("suckle-start").length, 0);
+  assert.equal(next.sent("meal").length, 0);
+  return {first, next, bottle};
+}
+
+test("a floor baby watches the Milk Bottle until a drinking playmate finishes and takes the same offer", () => {
+  const {first, next} = waitingForMilk();
+  first.updates(2);
+  assert.equal(first.sent("suckle-end").length, 1);
+  assert.equal(first.sent("meal").length, 6);
+  // No fresh event 20 for 70 updates. The continuing watch can start the suckle at once.
+  for (let i = 0; i < 12 && !next.sent("meal").length; i++) next.update();
+  assert.equal(next.sent("suckle-start").length, 1);
+  assert.deepEqual(next.sent("meal"), [{flavor: 5}]);
+  assert.deepEqual(next.resumes(), ["babble", "suckleSprite"]);
+});
+
+test("releasing a Milk Bottle while a playmate drinks ends a floor baby's watch without a second meal", () => {
+  const {first, next, bottle} = waitingForMilk();
+  first.handTakes("");
+  delete bottle.dataset.hand;
+  first.update();
+  next.updates(6);
+  assert.equal(first.sent("suckle-end").length, 1);
+  assert.notEqual(next.resumes().at(-1), "suckleSprite");
+  assert.equal(next.sent("suckle-start").length, 0);
+  assert.equal(next.sent("meal").length, 0);
+});
+
 test("a full baby on the floor still takes milk and can finish after eleven actions", () => {
   const {baby} = floorBottle(100);
   baby.words.fill(0);

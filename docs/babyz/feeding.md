@@ -391,6 +391,10 @@ The [original comparison](../../tests/babyz/test_installed_event_search.py) chec
 
 On the house page, hold a Milk Bottle near a baby on the Nursery or Kitchen floor. The bottle turns toward the mouth. The baby can notice it, approach it and sit to watch it. Bring the nipple within 20 pixels of the mouth and keep holding it there. Moving the hand more than 100 pixels away or releasing the bottle ends the feeding.
 
+A second baby on the floor can watch the same bottle while the first drinks. Keep holding it near the waiting baby's mouth to let that baby take a turn. Only one mouth can guide the bottle. Releasing it ends the wait.
+
+Plan 37 checks a single playmate for state 46 before starting a drink (`0x57662f–0x57666e`). The house checks the first other visible baby in drawing order. With three babies this approximates the original host list. The original game can also prefer a specific partner at field `0x4584`. The [installation check](../../tests/babyz/test_installed_sickness.py) follows that choice. The [floor tests](../../tests/babyz/idle-goal.test.mjs) exercise two babies taking turns and a cancelled offer.
+
 The [bottle preparer](../../tools/babyz/kitchen_feeding.py) marks each bottle with `data-suckle`, following the Milk Bottle module’s slot `+0x350` (RVA `0x14a0`). The glance tests the centre of the turned bottle’s rectangle. Event 20 can select goal 34 and plan 37, as for [the Medicine Dropper](illness.md#the-medicine-on-the-pages). Milk has medicine −1, so even a healthy baby can accept it. In script state 24, plan 37 checks the distance from ball 3 to ball 123. State 46 then hides ball 3, keeps it on the moving mouth and uses the [same meal, eye and fullness rules](#bottle-feeding) as the high chair. Its exit restores the nipple, plays the bottle’s sound and can start a hungry baby’s cry for concept 108.
 
 The [Nursery](nursery.md#resting-milk-bottle-and-rattle) supplies its own bottle in both layouts, or one for each imported room record. It uses the Kitchen’s live model and sounds. The Nursery keeps its bottles’ positions separately from the Kitchen shelves, tray and floor. The standalone Nursery lacks the feeding actions and shows its bottle at rest.
@@ -573,6 +577,7 @@ Compare the chew and splat timing with playback in the running original. Check w
 
 | Bug | Summary |
 | --- | --- |
+| [A second baby gave up on the bottle](bugs/port/a-second-baby-gave-up-on-the-bottle.md) | Babies can take turns without a second offer. |
 | [Spoon stays in the chest after a room change](bugs/port/spoon-clock-on-chest-pickup.md) | Taking a Spoon out could stop before the hand grabbed it. |
 | [An unresponsive bottle in the Nursery](bugs/port/nursery-bottle-without-feeding.md) | A house prepared without feeding actions offered a bottle that could not feed the baby. |
 | [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md) | Moving a baby to the high chair after it cried to get out of another seat gave it a fresh wait before it could cry again. |

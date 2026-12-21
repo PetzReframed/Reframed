@@ -1757,14 +1757,14 @@ const PLANS = {
   // goes back to step 0 once the step has run 5 seconds while the sprite lies out of the walk's reach, which the test
   // doubles (IsLocomotionTargetReached(sprite, 1), 0x576557-0x5765a1), and goes on to step 8 once the sprite's
   // measuring ball lies closer than 20 to the suckle ball (GetToyDistFromChrzMouth, 0x5765dd-0x5765fe) while the
-  // script state is 24 (field 0x36c4, 0x576607-0x57668a). Step 6 watches again (0x5766cb-0x5766e5). Step 8 sets the
-  // step a resumed plan starts from to step 0 and calls SuckleSprite1 (slot +0x82c, 0x576721-0x57675e), whose state 46
+  // script state is 24 and the other baby is not suckling (0x576607-0x57668a). Step 6 watches again
+  // (0x5766cb-0x5766e5). Step 8 makes a resumed plan start from step 0 and calls SuckleSprite1
+  // (slot +0x82c, 0x576721-0x57675e), whose state 46
   // ends the step (suckleSprite). Step 12 rewards the baby, which the page leaves out as for the other plans, and
   // succeeds (0x576769-0x5767c0). Step 36, the refusal, asks for sound PickFrom4(6, 21, 1, 8) and plays action 347
   // with the sprite through PlayScript3 (0x5767fc-0x576844), and step 38 goes on to step 12 (0x57684f-0x576869). The
-  // page leaves out the goal's byte 0x15d, which steps 0 and 8 set and clear, step 5's test of another baby in state
-  // 46, as it has one baby, and the running phase's test of a sprite in a container (0x576943-0x576996), as its toys
-  // lie in none.
+  // page leaves out the goal's byte 0x15d, which steps 0 and 8 set and clear, and the running phase's test
+  // of a sprite in a container (0x576943-0x576996).
   37(goals, plan, page, goal, start) {
     const sprite = goal.sprite;
     if (start && Number(sprite.dataset.medicine) > 0 && (page.brain(3) === 0 || page.brain(4) > 50)) {
@@ -1780,7 +1780,9 @@ const PLANS = {
     } else if (plan.step === 5) {
       if (!page.inHand(sprite)) goals.planFailure();
       else if (plan.stepSeconds >= 5 && !page.reached(sprite, SUCKLE_WALK)) goals.setupGoToStep(plan, 0);
-      else if (page.mouthDistance(sprite) < 20 && page.scriptState() === 24) goals.setupGoToStep(plan, 8);
+      else if (page.mouthDistance(sprite) < 20 && page.scriptState() === 24 && !page.peerSuckling?.()) {
+        goals.setupGoToStep(plan, 8);
+      }
     } else if (plan.step === 6) goals.setupGoToStep(plan, 4);
     else if (plan.step === 8) {
       plan.resume = 0;
@@ -3619,6 +3621,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     inHand: toy => scene.dataset?.heldToy === toy.id,
     reached: (toy, move) => targetReached({...move, toy}, drawPoint(heldRect(toy)), true),
     mouthDistance: toy => suckleDistances(toy).toy,
+    peerSuckling() {
+      // GetOtherSuitableChrz checks one partner (0x5dacb0). With the preferred pointer clear
+      // the first nondependent in the host list wins. The house draws only the primary baby
+      // of each save, and uses drawing order for that list, as for a directed throw.
+      const peer = [...hands.keys()].filter(pose => pose !== roomPose && inView(pose))
+        .sort((a, b) => drawLevel(a) - drawLevel(b))[0];
+      return Boolean(sucklingToy(hands.get(peer)?.seat()));
+    },
     suckleSprite, feedOnFloor, stopFloorFeeding, eatHeld,
     feedingResult: () => seat.fromMouth ? 2 : seat.refusedFood ? 1 : 0,
     takeFoodOnFloor,
@@ -4265,9 +4275,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (held?.dataset.hand && held.dataset.mouthBall && doc.getElementById("spoon-live") && feedsHere(held)) turnSpoon(held);
     else seat.spoonAim = null;
   }
+  // State 46 belongs to the chair's plan 15 or the floor's plan 37.
+  function sucklingToy(place) {
+    return place?.state === "suckle" ? place.toy : place?.suckle?.toy;
+  }
   function alignBottle(held) {
     // RunUpdateTugging follows ball 123 of the frame just shown, whether the baby sits in a chair or on the floor.
-    const attached = Boolean((seat.state === "suckle" ? seat.toy : seat.suckle?.toy)?.dataset.nippleBall);
+    const attached = Boolean(sucklingToy(seat)?.dataset.nippleBall);
     if (attached) onFeeding?.("suckle-mouth", ballPoint("suckleBall"));
     if (held?.dataset.hand && held.dataset.nippleBall && doc.getElementById("bottle-live") && feedsHere(held)) {
       turnBottle(held, attached);
@@ -4450,8 +4464,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // RunUpdateTugging follows that same mouth (0x67b088). A hand-fed treat uses its draw point.
   function feedingDistance(toy) {
     if (!seat || roomPose.getAttribute("display") === "none") return Infinity;
-    if ((seat.state === "suckle" ? seat.toy : seat.suckle?.toy) === toy ||
-        (seat.inMouth && seat.spoon === toy)) return -1;
+    if (sucklingToy(seat) === toy || (seat.inMouth && seat.spoon === toy)) return -1;
     if (!(inChair() || seat.state === "floor") || !doc.getElementById(shownId()).dataset.suckleBall) return Infinity;
     if (toy.dataset.mouthBall) return spoonDistances(toy).toy;
     if (toy.dataset.nippleBall || toy.dataset.suckle !== undefined) return suckleDistances(toy).toy;
@@ -7598,9 +7611,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (toy?.dataset?.babyHolder && toy.dataset.babyHolder !== actor) return false;
     // Separate Kitchen models leave the tray for the baby's hand. A player can put that copy away.
     if (utensil(toy) && (toy === carried || toy.dataset.chairSlot !== undefined)) return doc.getElementById(toy.id) === toy;
-    // The Kitchen draws its bottles separately from the toys the baby can play with. Plan 37 walks to the
-    // one in the hand, including a fresh copy from the refrigerator or the food closet.
-    if (toy?.dataset?.nippleBall) return heldForSuckle() === toy;
+    // Plan 37 can approach the held bottle while another baby drinks. Only attachment
+    // and turning require feedsHere. A bottle put away or exchanged is gone.
+    if (toy?.dataset?.nippleBall) {
+      return scene.dataset?.heldToy === toy.id && Boolean(toy.dataset.hand) && doc.getElementById(toy.id) === toy;
+    }
     return shownToys().includes(toy);
   }
   function rootedToy(toy) {
