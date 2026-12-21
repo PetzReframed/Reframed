@@ -16,7 +16,7 @@
 // Oberon::InitOberon starts in the room the game was left in, which KillOberon keeps under "Oberon's Area"
 // (VA 0x5f2136, 0x5f2885). The page keeps the room the player arrives in under babyz:area and starts there, or in
 // the room the preparer names as the original's first (data-first-room, tools/babyz/house_browser.py).
-import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, houseBaby} from "./storage.mjs";
+import {BABYZ_AREA_KEY, BABYZ_BAR_KEY, BABYZ_TIPS_KEY, houseBaby} from "./storage.mjs";
 
 export function inside([left, top, right, bottom], [x, y]) {
   // The bar's and the house's tests take the left and top edges and leave out the right and bottom ones.
@@ -148,7 +148,13 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     });
   }
   const tips = JSON.parse(banner?.dataset.tips ?? "[]");
-  let nextTip = 0, hint, controlLabel, advice, adviceTimer;
+  let nextTip = 0, hint, controlLabel, advice, adviceTimer, cycleTimer;
+  let showTips = true;
+  try {
+    showTips = storage?.getItem(BABYZ_TIPS_KEY) !== "false";
+  } catch {
+    // Tips start on when the browser cannot read preferences.
+  }
   function drawBanner() {
     const text = controlLabel || advice || hint;
     banner.hidden = !text;
@@ -214,9 +220,38 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     }
     hint = fallback?.text;
     drawBanner();
-    clock.setTimeout(cycle, (fallback?.ticks ?? 200) * 30);
+    cycleTimer = clock.setTimeout(cycle, (fallback?.ticks ?? 200) * 30);
   }
-  if (tips.length) clock.setTimeout(cycle, 30);
+  if (showTips && tips.length) cycleTimer = clock.setTimeout(cycle, 30);
+
+  // General Options (dialog 128) edits a draft. Reopening after Escape or
+  // Cancel restores the choices actually in use by the room.
+  const options = doc.getElementById("house-options");
+  if (options) {
+    const form = doc.getElementById("house-options-form"), box = doc.getElementById("house-tips");
+    doc.getElementById("house-options-button").addEventListener("click", () => {
+      if (options.open || !handFree()) return;
+      box.checked = showTips;
+      form.dispatchEvent(new Event("babyz-options-open"));
+      options.showModal();
+    });
+    doc.getElementById("house-options-cancel").addEventListener("click", () => options.close());
+    form.addEventListener("submit", () => {
+      if (showTips === box.checked) return;
+      showTips = box.checked;
+      if (showTips && tips.length) cycleTimer = clock.setTimeout(cycle, 30);
+      else {
+        if (cycleTimer != null) clock.clearTimeout(cycleTimer);
+        hint = null;
+        if (banner) drawBanner();
+      }
+      try {
+        storage?.setItem(BABYZ_TIPS_KEY, String(showTips));
+      } catch {
+        // Continue with the chosen setting for this visit.
+      }
+    });
+  }
   controls.addEventListener("focusin", ({target}) => {
     if (handFree() && (target === navButton || target === cameraButton || target === mic || target.dataset.room ||
         shortcuts.some(item => item.button === target))) {

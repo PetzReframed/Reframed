@@ -229,6 +229,26 @@ def check_progress(page):
         assert page.evaluate("[localStorage.getItem('petz-check'), localStorage.getItem('oddballz.check')]") == [
             new_name, new_name]
 
+    # General Options previews never change the room until OK.
+    open_options = page.locator("#house-options-button")
+    options = page.locator("#house-options")
+    open_options.click()
+    chest = options.locator("#babyz-chest-choice")
+    previous = chest.input_value()
+    chest.select_option("Hippo" if previous != "Hippo" else "Frog")
+    options.locator("#babyz-sounds").uncheck()
+    expect(options.locator("#babyz-area-sounds")).to_be_disabled()
+    options.locator("#babyz-auto-save").check()
+    page.keyboard.press("Escape")
+    open_options.click()
+    expect(chest).to_have_value(previous)
+    expect(options.locator("#babyz-sounds")).to_be_checked()
+    expect(options.locator("#babyz-auto-save")).not_to_be_checked()
+    options.locator("#house-tips").uncheck()
+    options.get_by_role("button", name="OK").click()
+    expect(options).to_be_hidden()
+    assert page.evaluate("localStorage.getItem('babyz:tips')") == "false"
+
     # The bar must work in a rebuilt room after travel and restore. Help follows
     # the visible room. Cancelling adoption leaves the first baby's inputs alone.
     page.locator("#house-help-button").press("Enter")

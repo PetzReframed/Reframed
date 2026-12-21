@@ -698,6 +698,11 @@ class HousePageTests(unittest.TestCase):
         self.assertIn(f"top:{100 * 44 / 48}%;width:100.0%;height:{100 * 4 / 48}%", banner["style"])
         self.assertIn('x="5" y="1" width="53" height="3"', html)
         self.assertIn('id="house-banner-label"', html)
+        options = page.having("id", "house-options-button")[0][1]
+        self.assertEqual(options["aria-haspopup"], "dialog")
+        self.assertEqual(page.having("id", options["aria-controls"])[0][0], "dialog")
+        self.assertEqual(page.having("id", "house-options-form")[0][1]["method"], "dialog")
+        self.assertEqual(page.having("id", "house-tips")[0][1]["type"], "checkbox")
         cleanup = page.having("id", "house-cleanup-button")[0][1]
         self.assertEqual(cleanup["aria-haspopup"], "dialog")
         self.assertEqual(page.having("id", cleanup["aria-controls"])[0][0], "dialog")

@@ -26,6 +26,11 @@ export function bindToyChest(doc, clock = globalThis) {
   let chest, items, frames, slots, sounds, opened, closed;
   let x, y, open = false, drag = null, timer = null;
 
+  function preview() {
+    for (const picture of doc.querySelectorAll("[data-chest-preview]")) {
+      picture.hidden = picture.dataset.chestPreview !== choice.value;
+    }
+  }
   function select(next) {
     chest = next;
     for (const node of chests.values()) {
@@ -34,9 +39,7 @@ export function bindToyChest(doc, clock = globalThis) {
     }
     if (choice) {
       choice.value = chest.dataset.chest;
-      for (const picture of doc.querySelectorAll("[data-chest-preview]")) {
-        picture.hidden = picture.dataset.chestPreview !== choice.value;
-      }
+      preview();
     }
     items = chest.querySelector("[data-chest-items]");
     frames = Array.from(chest.querySelectorAll("[data-chest-frame]"));
@@ -217,7 +220,7 @@ export function bindToyChest(doc, clock = globalThis) {
     const [a, b, c, d] = open ? opened : closed;
     return [Math.trunc((a + c) / 2), Math.trunc((b + d) / 2)];
   }
-  choice?.addEventListener("change", () => {
+  function switchChest() {
     const next = chests.get(choice.value);
     if (!next || busy() || next === chest) {
       choice.value = chest.dataset.chest;
@@ -239,7 +242,20 @@ export function bindToyChest(doc, clock = globalThis) {
     });
     draw();
     save();
-  });
+  }
+  const form = doc.getElementById("house-options-form");
+  if (choice && form) {
+    doc.getElementById("house-options-chest").append(choice.closest("p"));
+    form.addEventListener("babyz-options-open", () => {
+      choice.value = chest.dataset.chest;
+      choice.disabled = busy();
+      preview();
+    });
+    choice.addEventListener("change", preview);
+    form.addEventListener("submit", switchChest);
+  } else {
+    choice?.addEventListener("change", switchChest);
+  }
   let stored;
   try {
     stored = JSON.parse(clock.localStorage?.getItem(KEY) ?? "null");

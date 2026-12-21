@@ -90,9 +90,33 @@ def save_copy_panel() -> str:
 {module_script(SAVE_COPY_MODULE)}"""
 
 
+def sound_options(house: bool) -> str:
+    """General Options on the house page. A single room has only sound settings."""
+    sounds = """<label><input id="babyz-sounds" type="checkbox" checked> Babyz Sounds On</label>
+<label><input id="babyz-area-sounds" type="checkbox" checked> Play Area Sounds</label>
+<label><input id="babyz-front-sounds" type="checkbox"> Play Sound Effects Only if Front Window</label>"""
+    if not house:
+        return f'<details class="sound-options"><summary>Sound Options</summary>{sounds}</details>'
+    return f"""<dialog id="house-options" class="house-panel" aria-labelledby="house-options-title">
+<h2 id="house-options-title">General Options</h2>
+<form method="dialog" id="house-options-form">
+<label><input id="house-tips" type="checkbox" checked> Show On-screen Tips</label>
+<fieldset><legend>Sounds</legend>{sounds}</fieldset>
+<div id="house-options-camera"></div>
+<div id="house-options-chest"></div>
+<details><summary>Help</summary>
+<p>Turn off tips to hide the rotating messages. Point at a button to see its name.</p>
+<p>Babyz Sounds On controls all sound. Play Area Sounds controls background noises in the rooms.
+The front window option quiets effects while you use another window. Music keeps playing.</p>
+<p>Auto Save Photos puts each picture in the Picture Gallery without asking.</p>
+<p>If a smaller ToyChest is full, extra toys stay in the room.</p></details>
+<footer><button type="submit">OK</button>
+<button type="button" id="house-options-cancel">Cancel</button></footer></form></dialog>"""
+
+
 def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...] = (),
                   initial_fatness: int | None = None, *, adoption=None, diaper_status: int | None = None,
-                  stock_house: bool = False, outfits: dict | None = None) -> str:
+                  stock_house: bool = False, outfits: dict | None = None, house: bool = False) -> str:
     """Back Up and Restore in the page's text, the Picture Gallery button and its dialog, shown only where the page
     keeps photos (web/babyz/photos.mjs, babyz/photos-and-baby-book.md), and the save the page was prepared with, kept
     by its SHA-256 (web/babyz/storage-page.mjs, babyz/storage.md)."""
@@ -225,10 +249,7 @@ Use Play Together to bring both twins into the Playroom.</p></fieldset></form></
 <button type="button" id="babyz-restore" disabled>Restore</button><input hidden id="babyz-restore-file" type="file" accept="{accept}" data-house-first="{house_first}">{download}
 <button type="button" id="babyz-photos-open" aria-haspopup="dialog" aria-controls="babyz-photos" hidden>Picture Gallery</button>
 <output id="babyz-storage-status" aria-live="polite"></output></p>{baby}
-<details class="sound-options"><summary>Sound Options</summary>
-<label><input id="babyz-sounds" type="checkbox" checked> Babyz Sounds On</label>
-<label><input id="babyz-area-sounds" type="checkbox" checked> Play Area Sounds</label>
-<label><input id="babyz-front-sounds" type="checkbox"> Play Sound Effects Only if Front Window</label></details>
+{sound_options(house)}
 <dialog id="babyz-photos" aria-label="Picture Gallery"><p id="babyz-photos-status" role="status"></p>
 <button type="button" id="babyz-photos-close">Close</button></dialog>
 {module_script(STORAGE_MODULE)}"""
@@ -1679,6 +1700,13 @@ p {{ margin:.4em 0 1em }}
 .house-panel :is(input, select) {{ display:block; width:100% }}
 .house-panel button {{ min-width:6rem; cursor:pointer }}
 .house-panel form[method=dialog] {{ text-align:right }}
+#house-options-form {{ text-align:left }}
+#house-options-form input {{ display:inline-block; width:auto; vertical-align:middle }}
+#house-options-form fieldset {{ min-width:0; margin:.6rem 0; padding:.25rem .65rem }}
+#house-options-form p {{ margin:.6rem 0 }}
+#house-options-form footer {{ text-align:right; margin-top:1rem }}
+#house-options-chest select {{ width:auto; display:inline-block }}
+#house-options-chest img {{ max-width:45%; height:auto; vertical-align:middle }}
 #house-adopt-error, #adoption-error {{ color:#8c200a }}
 #babyz-certificate {{ width:min(641px,96vw); container-type:inline-size }}
 .adoption-paper {{ position:relative; text-align:center; color:#362203; font:2.5cqw/1.22 Georgia,serif }}

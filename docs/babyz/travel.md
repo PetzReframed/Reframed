@@ -116,6 +116,17 @@ The bar constructor places these three buttons at indices 0, 1 and 4 in all four
 
 **Return and reload.** While the page stays open, every room stays as the player left it, because the page keeps all seven. The Family Room's fire goes out and its switch turns off when the player leaves, because the original deletes both and builds them again, out and off, on the next entry ([the fireplace](rooms.md#the-fireplace)). A reload starts in the selected house baby's saved entry room. With no such selection the page uses `babyz:area`, or the Playroom by default. A baby left in the Nursery crib enters the room where the player left off, awake, through its usual entry action. It brings back what the browser keeps: the baby, that room, the Nursery's picture frames, the windows in the Nursery, Attic, Family Room and Playroom, where the movable toys in each room came to rest ([saved effects](toys.md#saved-effects)), and which of them went back in a closet or came out of one ([the closets](rooms.md#the-closets)). The Kitchen restores [food and bottle positions](kitchen.md#the-prepared-kitchen), including the contents of all four cabinets. Their doors start shut on reload.
 
+### General Options
+
+Open **General Options** above the room. **OK** applies the changes. **Cancel** and Escape leave the game as it was. You can read **Help** without leaving the dialog.
+
+- **Show On-screen Tips** turns off the rotating messages. A button still shows its label on hover or focus, and an action can still show a message. The house remembers the choice under `babyz:tips` in the [backup](storage.md#back-up).
+- [Sound settings](rooms.md#sound-settings) control music, effects and room sounds. While the dialog is open, current and new sounds use the last confirmed choices.
+- **Auto Save Photos** sends the next [picture](photos-and-baby-book.md#the-camera-on-the-house-page) straight to the gallery. Turn it off here to review each photo again.
+- **Choose a ToyChest** previews the available chests. The toys move only when you press **OK**. A smaller chest leaves extra toys in the room.
+
+The controls follow dialog 128 and include an explicit area sound switch. The original's Windows startup setting, warning reset and bubble switch are absent. The gallery switch requires photo storage and the chest selector needs two or more chest models.
+
 ### One baby in every room
 
 The original can have [three babies in play](save-layout.md#the-house-and-grandmas-house), counting babies in the Nursery crib. Each baby has its own `BabySprite`. At startup `InitBabySprite` reads the adopted count and [places each baby by its index](poses-and-saves.md#pickup-and-landing). The [entry preview](../../tools/babyz/pose_preview.py) and its [placement checks](../../tests/babyz/test_nursery_inventory.py) cover the different starting positions for one, two and three babies.

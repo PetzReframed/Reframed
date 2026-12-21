@@ -429,7 +429,7 @@ The Back Yard's sound list, `SOUNDS_AREA_BACKYARD`, appends 36 outdoor recording
 
 ## Sound settings
 
-Open **Sound Options** on a page with the [Back Up menu](storage.md#back-up). **Babyz Sounds On** controls both sound effects and [songs](songs.md#the-record-player). Leave it on to use the two other controls. Turning off **Play Area Sounds** quiets the Back Yard and the Kitchen as listed below. Turning on **Play Sound Effects Only if Front Window** keeps effects quiet while the page is in the background. A record keeps playing when the window loses focus. Switching off the sound mutes the song without stopping the needle or the baby's response to it.
+Open [General Options](travel.md#general-options) in the house or **Sound Options** on a single room page with the [Back Up menu](storage.md#back-up). **Babyz Sounds On** controls both sound effects and [songs](songs.md#the-record-player). Leave it on to use the two other controls. Turning off **Play Area Sounds** quiets the Back Yard and the Kitchen as listed below. Turning on **Play Sound Effects Only if Front Window** keeps effects quiet while the page is in the background. A record keeps playing when the window loses focus. Switching off the sound mutes the song without stopping the needle or the baby's response to it.
 
 | Control | Saved name in the original | Shell byte | Default |
 | --- | --- | --- | --- |

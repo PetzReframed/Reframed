@@ -58,7 +58,7 @@ function group(chestData, places, extra, sounds) {
   return {chest, items, shown};
 }
 
-function house(storage = memoryStorage(), multiple = false) {
+function house(storage = memoryStorage(), multiple = false, form = null) {
   const doc = new EventTarget(), scene = element({room: "Nursery"});
   const view = element({}, {viewBox: "0 0 1024 768"});
   const models = {};
@@ -90,7 +90,11 @@ function house(storage = memoryStorage(), multiple = false) {
   const selected = () => models[choice?.value ?? "Frog"].chest;
   view.id = "babyz-chest";
   view.getBoundingClientRect = () => ({left: 10, top: 20, width: 512, height: 384});
-  doc.getElementById = id => id === view.id ? view : id === "babyz-chest-choice" ? choice : null;
+  const field = element();
+  const paragraph = element();
+  if (form) choice.closest = selector => selector === "p" ? paragraph : null;
+  doc.getElementById = id => id === view.id ? view : id === "babyz-chest-choice" ? choice :
+    id === "house-options-form" ? form : id === "house-options-chest" ? field : null;
   doc.createElementNS = () => element();
   doc.querySelectorAll = selector => selector === "[data-chest-preview]" ? previews : [];
   scene.querySelector = () => null;
@@ -242,6 +246,20 @@ function assertSelected(page, name) {
     assert.equal(model.chest.getAttribute("display") !== "none", kind === name);
   }
 }
+
+test("a ToyChest preview leaves the active chest alone until General Options is confirmed", () => {
+  const form = new EventTarget(), storage = memoryStorage(), page = house(storage, true, form);
+  form.dispatchEvent(new Event("babyz-options-open"));
+  page.choose("Hippo");
+  assert.equal(page.models.Hippo.chest.getAttribute("display"), "none");
+  assert.equal(page.previews.find(image => !image.hidden).dataset.chestPreview, "Hippo");
+  form.dispatchEvent(new Event("babyz-options-open"));
+  assertSelected(page, "Frog");
+  page.choose("Chest");
+  form.dispatchEvent(new Event("submit"));
+  assertSelected(page, "Chest");
+  assertSelected(house(storage, true), "Chest");
+});
 
 test("the red Chest needs an open lid, accepts four toys and uses its own pickup and drop sounds", () => {
   const page = house(memoryStorage(), true);

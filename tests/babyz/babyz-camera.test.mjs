@@ -422,6 +422,28 @@ test("removing a gallery photo clears its frames and cancels a pending draw even
   assert.deepEqual(page.said, []);
 });
 
+test("only confirming General Options can change whether snapshots open a preview", async () => {
+  const {indexedDB} = browserDatabases(), storage = memoryStorage(), page = housePage();
+  const form = element("form"), field = element("div"), get = page.doc.getElementById;
+  page.doc.getElementById = id => id === "house-options-form" ? form : id === "house-options-camera" ? field : get(id);
+  bindBabyzCamera(page.doc, {storage, indexedDB, say: page.say, load, capture: page.capture});
+  const box = field.descendants().find(node => node.id === "babyz-auto-save");
+  await settle(() => !box.disabled);
+  await form.fire("babyz-options-open");
+  box.checked = true;
+  await box.fire("change");
+  await form.fire("babyz-options-open");
+  assert.equal(box.checked, false);
+  box.checked = true;
+  await form.fire("submit");
+  assert.equal(storage.getItem("babyz:petz-port.photo-auto-save"), "true");
+  box.checked = false;
+  await form.fire("submit");
+  await page.press();
+  assert.equal(page.dialog().open, true);
+  assert.match(page.box("Auto Save Photos").parent.title, /General Options/);
+});
+
 test("putting a photo in a new frame keeps both options and places the saved gallery item in the current room", async () => {
   await loadBrowserPictureJxl({encoder: true});
   const {indexedDB} = browserDatabases(), storage = memoryStorage(), page = housePage({frame: true});

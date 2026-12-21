@@ -518,7 +518,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     outfits = adoption_catalog(data_file.read_text(encoding="cp1252")) if stock_house and data_file.is_file() else None
     storage = storage_panel(FIRST_ROOM, save, adoption.disliked_foods if adoption else (),
                             adoption.code.fatness if adoption else FRESH_CARE[1], adoption=adoption,
-                            stock_house=stock_house, outfits=outfits)
+                            stock_house=stock_house, outfits=outfits, house=True)
     if stock_house:
         storage += adoption_certificate(game_dir)
     help_panels = f"""<dialog id="house-help" class="house-panel" aria-labelledby="house-help-title">
@@ -542,6 +542,7 @@ You can get toys back from the supply closets.</p>
 <p><a href="https://github.com/PetzReframed/Reframed" target="_blank" rel="noreferrer">Reframed project</a></p>
 <form method="dialog"><button autofocus>Close</button></form></dialog>"""
     main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}
+<button type="button" id="house-options-button" aria-haspopup="dialog" aria-controls="house-options">General Options…</button>
 <button type="button" id="house-cleanup-button" aria-haspopup="dialog" aria-controls="house-cleanup">Clean Up Toyz…</button>
 <output id="house-cleanup-status" aria-live="polite"></output></p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage}{book_artwork(game_dir)}{photo_palette(colors)}
 {rooms_html}

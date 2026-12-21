@@ -190,11 +190,11 @@ On a page prepared without `--voice` and `--saved-baby`, the two rules took `ind
 
 In the house, gently drop a ball into the [Frog chest](rooms.md#the-travelling-toy-chest). The closed Frog swallows it. Change rooms with a free hand, click the top of the Frog to open it and drag the ball out. The same chest follows you around the house. To move it out of the way, drag it while closed. It holds six toys. A seventh falls back into the room.
 
-Use **Choose a ToyChest** below the room to switch to Hippo (nine toys) or the red Chest (four). Open the red Chest before putting anything in it. Changing to a smaller chest puts the extra toys down in the current room. The menu lists the stock chests found in the installation and appears when there is more than one.
+Use **General Options > Choose a ToyChest** to switch to Hippo (nine toys) or the red Chest (four). Open the red Chest before putting anything in it. Changing to a smaller chest puts the extra toys down in the current room. The menu lists the stock chests found in the installation and appears when there is more than one.
 
 ## Sounds of the prepared pages
 
-Open **Sound Options** on a playable page to change what you hear. **Babyz Sounds On** controls all sound, including songs. **Play Area Sounds** controls the Back Yard recordings, the Kitchen refrigerator compressor and the taps. **Play Sound Effects Only if Front Window** mutes effects when you switch windows or hide the page. A record keeps playing. Switching sound off and on leaves the timing of a tap, song or other recording intact.
+Open **General Options** in the house or **Sound Options** on a single room page to change what you hear. **Babyz Sounds On** controls all sound, including songs. **Play Area Sounds** controls the Back Yard recordings, the Kitchen refrigerator compressor and the taps. **Play Sound Effects Only if Front Window** mutes effects when you switch windows or hide the page. A record keeps playing. Switching sound off and on leaves the timing of a tap, song or other recording intact.
 
 The browser saves these [sound settings](rooms.md#sound-settings) under `babyz:sound` and includes them in Back Up. The [sound tests](../../tests/babyz/sound-options.test.mjs) cover changing the switches during playback, switching windows and playing with storage blocked.
 

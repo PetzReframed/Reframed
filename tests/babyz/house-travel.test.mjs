@@ -37,7 +37,7 @@ function element({dataset = {}, hidden = false} = {}) {
 // shows it where the page keeps photos.
 const CAMERA = "10,729,45,764";
 
-function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false, tips, messages} = {}) {
+function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false, tips, messages, options = false} = {}) {
   const storage = memoryStorage(entries);
   const rooms = new Map(BUTTONS.map(([room]) => {
     const scene = element(), baby = element({dataset: {houseBaby: ""}}), section = element({dataset: {room}});
@@ -119,6 +119,14 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
       };
     }
     ids["house-bar-corners"] = {textContent: JSON.stringify(corners)};
+  }
+  if (options) {
+    for (const id of ["house-options-button", "house-options-cancel", "house-options-form", "house-tips"]) {
+      ids[id] = element();
+    }
+    const form = ids["house-options-form"];
+    form.dispatchEvent = event => form.fire(event.type, event);
+    ids["house-options"] = {showModal() { this.open = true; }, close() { this.open = false; }};
   }
   const events = [];
   if (first) {
@@ -274,6 +282,39 @@ test("timed tips skip unavailable controls, let focus speak first and fit the mi
   controls.fire("focusout", {target: navButton});
   assert.equal(label.textContent, "Feed");
   assert.deepEqual(delays, [30, 6000, 6000]);
+});
+
+test("turning off tips leaves button labels available and Cancel keeps the previous choice", () => {
+  const {doc, storage, banner, label, controls, navButton, tick} =
+    housePage([], {options: true, tips: [{text: "Feed", chance: 1, ticks: 200}]});
+  const open = () => doc.getElementById("house-options-button").fire("click");
+  const tips = doc.getElementById("house-tips");
+  tick();
+  open();
+  assert.equal(tips.checked, true);
+  tips.checked = false;
+  doc.getElementById("house-options-cancel").fire("click");
+  assert.equal(banner.hidden, false);
+  open();
+  assert.equal(tips.checked, true);
+  tips.checked = false;
+  doc.getElementById("house-options-form").fire("submit");
+  assert.equal(storage.getItem("babyz:tips"), "false");
+  assert.equal(banner.hidden, true);
+  controls.fire("focusin", {target: navButton});
+  assert.equal(label.textContent, "House Navigation");
+  assert.equal(banner.hidden, false);
+  controls.fire("focusout", {target: navButton});
+  assert.equal(banner.hidden, true);
+  const reload = housePage([["babyz:tips", "false"]], {options: true, tips: [{text: "Feed", chance: 1, ticks: 200}]});
+  assert.equal(reload.banner.hidden, true);
+  assert.equal(reload.timers.length, 0);
+  reload.doc.getElementById("house-options-button").fire("click");
+  assert.equal(reload.doc.getElementById("house-tips").checked, false);
+  reload.doc.getElementById("house-tips").checked = true;
+  reload.doc.getElementById("house-options-form").fire("submit");
+  reload.tick();
+  assert.equal(reload.banner.hidden, false);
 });
 
 test("the four house events show their own message and clear when the timer expires", () => {

@@ -11,17 +11,25 @@ export function bindSoundOptions(doc, storage) {
   } catch {
     // A missing or unreadable preference leaves the original defaults.
   }
-  master.checked = saved?.on !== false;
-  area.checked = saved?.area !== false;
-  front.checked = saved?.front === true;
+  let on = saved?.on !== false, ambient = saved?.area !== false, frontOnly = saved?.front === true;
+  function enableControls() {
+    area.disabled = front.disabled = !master.checked;
+  }
+  function populate() {
+    master.checked = on;
+    area.checked = ambient;
+    front.checked = frontOnly;
+    enableControls();
+  }
+  populate();
 
   // Keep clocks, cues and looping sounds in step when the player changes a setting.
   // A record follows the master switch even when the window loses focus.
   const active = new Map();
   let focused = doc.hasFocus();
   function apply(audio, group) {
-    audio.muted = !master.checked || (group === "area" && !area.checked) ||
-      (group !== "music" && front.checked && (!focused || doc.hidden));
+    audio.muted = !on || (group === "area" && !ambient) ||
+      (group !== "music" && frontOnly && (!focused || doc.hidden));
   }
   doc.addEventListener("babyz-audio", ({detail: {audio, group}}) => {
     apply(audio, group);
@@ -36,18 +44,26 @@ export function bindSoundOptions(doc, storage) {
     audio.addEventListener("error", forget);
   });
   function refresh() {
-    area.disabled = front.disabled = !master.checked;
     for (const [audio, group] of active) apply(audio, group);
   }
-  for (const control of [master, area, front]) {
-    control.addEventListener("change", () => {
-      refresh();
-      try {
-        storage?.setItem(BABYZ_SOUND_KEY, JSON.stringify({on: master.checked, area: area.checked, front: front.checked}));
-      } catch {
-        // The controls still work for this visit.
-      }
-    });
+  function save() {
+    on = master.checked;
+    ambient = area.checked;
+    frontOnly = front.checked;
+    refresh();
+    try {
+      storage?.setItem(BABYZ_SOUND_KEY, JSON.stringify({on, area: ambient, front: frontOnly}));
+    } catch {
+      // The controls still work for this visit.
+    }
+  }
+  master.addEventListener("change", enableControls);
+  const form = doc.getElementById("house-options-form");
+  if (form) {
+    form.addEventListener("babyz-options-open", populate);
+    form.addEventListener("submit", save);
+  } else {
+    for (const control of [master, area, front]) control.addEventListener("change", save);
   }
   doc.defaultView.addEventListener("focus", () => { focused = true; refresh(); });
   doc.defaultView.addEventListener("blur", () => { focused = false; refresh(); });

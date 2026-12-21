@@ -243,6 +243,7 @@ function photoDialog(doc, book) {
   Object.assign(client.style, {position: "relative", width: `${width}px`, height: `${height}px`});
   dialog.append(title, client);
   const parts = {};
+  const general = doc.getElementById("house-options-form");
   for (const {name, text, rect} of PHOTO_DIALOG.controls) {
     const [x, y, w, h] = dialogPixels(rect);
     let node;
@@ -261,7 +262,7 @@ function photoDialog(doc, book) {
       const box = doc.createElement("input");
       box.type = "checkbox";
       node.append(box, " " + text);
-      if (name === "autoSave") node.title = AUTO_SAVE_HINT;
+      if (name === "autoSave") node.title = general ? "Turn this off in General Options." : AUTO_SAVE_HINT;
       Object.assign(box.style, {margin: "0"});
       Object.assign(node.style, {display: "flex", alignItems: "center", gap: "4px", whiteSpace: "nowrap"});
       parts[name + "Box"] = box;
@@ -296,7 +297,8 @@ function photoDialog(doc, book) {
     "Save keeps this picture in the Picture Gallery. Cancel drops this picture.",
     book && "Put in Babybook adds the photo to a baby’s book. For a group picture, choose which books get a copy.",
     !parts.frame.disabled && "Put in new picture frame puts the photo in a frame you can move around the room.",
-    "Tick Auto Save Photos and choose Save to skip this window next time. Switch it off beside Picture Gallery.",
+    "Tick Auto Save Photos and choose Save to skip this window next time. Switch it off " +
+      (general ? "in General Options." : "beside Picture Gallery."),
   ]) {
     if (!text) continue;
     const line = doc.createElement("p");
@@ -533,8 +535,8 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
   // A camera press while the dialog is open presses its default button (PetzApp::HandleShlRequest_Photo,
   // VA 0x50e390), otherwise it takes the kind the take buttons kept.
   doc.addEventListener("babyz-house-camera-press", () => take(parts?.dialog.open ? chosen : kept));
-  // The page's Auto Save Photos box, the original's in General Options, beside the Picture Gallery button: with Auto
-  // Save on, the camera opens no dialog, so the dialog's own box cannot turn it off.
+  // With Auto Save on, the camera opens no dialog. General Options or the
+  // standalone gallery control can turn it off again.
   const opener = doc.getElementById("babyz-photos-open");
   if (opener) {
     const label = doc.createElement("label"), box = doc.createElement("input");
@@ -542,12 +544,21 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
     box.id = "babyz-auto-save";
     box.disabled = true;
     label.append(box, " Auto Save Photos");
-    (doc.getElementById("babyz-book-open") ?? opener).after(label);
+    const form = doc.getElementById("house-options-form");
+    if (form) doc.getElementById("house-options-camera").append(label);
+    else (doc.getElementById("babyz-book-open") ?? opener).after(label);
     ready().then(({settings}) => {
       box.checked = settings.autoSave;
       box.disabled = false;
-      settings.subscribe(() => { box.checked = settings.autoSave; });
-      box.addEventListener("change", () => settings.setAutoSave(box.checked));
+      const refresh = () => { box.checked = settings.autoSave; };
+      const save = () => settings.setAutoSave(box.checked);
+      if (form) {
+        form.addEventListener("babyz-options-open", refresh);
+        form.addEventListener("submit", save);
+      } else {
+        settings.subscribe(refresh);
+        box.addEventListener("change", save);
+      }
     }, () => {});
   }
   button.hidden = false;
