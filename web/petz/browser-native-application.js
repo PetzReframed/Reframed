@@ -481,6 +481,8 @@ if(automaticBytes===allocateNativeAutomaticBytes){
  world.getNativeFilledCircleStackBytes=automaticBytes;
  world.getNativeThinCircleStackBytes=automaticBytes;
  world.getNativeThickCircleStackBytes=automaticBytes;
+ world.getNativeCircleTextureStackBytes=automaticBytes;
+ world.getNativeClippedCircleStackBytes=automaticBytes;
 }
 world.assignWorldSceneReference=(reference,scene)=>createNativeAreaRegistration(world).assign(reference,scene);
 
