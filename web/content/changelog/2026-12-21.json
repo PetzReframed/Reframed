@@ -6,6 +6,10 @@
     },
     {
       "type": "fix",
+      "message": "Leaving during a weather change no longer leaves a room dark or stuck on the wrong backdrop when you return."
+    },
+    {
+      "type": "fix",
       "message": "File Manager now loads more Petz 4 clothes, including renamed collars and shirts with separate cat and dog sizes. Clothes with their own embedded BMPs keep their patterns when worn."
     }
   ]

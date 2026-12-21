@@ -121,21 +121,21 @@ test('lightning reaches each available pet once as the glow begins, before thund
   invokeNativePetDisciplineVirtual(actor,table,slot){
    if(slot===0x47c)return actor.infant;
    assert.equal(slot,0x414);
-   return actor.boldness;
+   return actor.confidence;
   },
   invokeNativePetUpdateGoalManagerVirtual(actor,manager,table,slot,goal){
    if(slot===0xc)return current;
    assert.equal(slot,0x10);
    assert.equal(goal.field14,null);assert.equal(goal.field24,null);
-   goals.push([actor.boldness,goal.field4,goal.field38,goal.field28,goal.field2c,goal.field30]);
+   goals.push([actor.confidence,goal.field4,goal.field38,goal.field28,goal.field2c,goal.field30]);
   }
  });
  for(const name of ['runAlpoUpdate','updatePetLifecycle','handleEvents','handleMiscEnvironment','handleMiscLayering',
    'handleSocialAwareness','handleUserTugging','handlePetting','handleBiorhythms','updatePetEmotions','updatePetGoals',
    'updatePetGlobalState','updatePetState','handleCaseZSort','updateShiftSprite'])f.world[name]=()=>{};
- function pet(boldness,changes={}){
+ function pet(confidence,changes={}){
   const actor=createNativeActorStorage(heap,f.world.allocateNativePetConstruction(0x4be4),'pet');
-  actor.boldness=boldness;
+  actor.confidence=confidence;
   Object.assign(actor.execution,{field0:{address:0x5b88c0},field3b64:f.area,field4900:-1,field4b64:{flag5bc80:1},
    field3d50:{flag20:1},field3d54:{},field3d48:{},...changes});
   return {actor,update:()=>createNativePetUpdate(actor,f.world).runUpdate()};
