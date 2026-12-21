@@ -1436,7 +1436,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const atStart = new Map(babyzEntries(storage));
         savesDuringRestore = new Map();
         const {restoreBabyzBackup} = await loadBackup();
-        const counts = await restoreBabyzBackup({file, storage, photos, atStart, savedHere: savesDuringRestore,
+        const counts = await restoreBabyzBackup({file, storage, photos, atStart, confirm, savedHere: savesDuringRestore,
           houseFirst: chooser.dataset?.houseFirst});
         // Pending toy motion belongs to the outgoing house, including the final steps on pagehide.
         if (counts.settings) section.dataset.roomsRestored = "true";

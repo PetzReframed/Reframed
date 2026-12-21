@@ -130,7 +130,9 @@ If the house warns that a saved portrait differs from the usual Babyz format, ke
 
 To return to an earlier point with this import, choose **Restore** and select a matching `.baby` download. Confirm to replace the baby's care in place. The same baby stays selected with the same room, preview choice and Baby Book. An older name, different portraits or a change outside the supported fields prevents the restore. If another tab switches babies or saves new progress during the restore, reload before trying again. Use **Import baby...** to keep a separate copy instead.
 
-**Restore** also accepts ZIP backups on the stock page. Care updates made by the open page during a restore give way to the selected backup. A newer save from another tab stops the restore. Imported babies added since the backup keep their own settings and books. A selected import must have its own native save in the archive. A private save from a prepared page does not join the stock roster automatically. Restore stops before writing if a record would change the kind of save already using its identifier, if two babies would share a saved book, or if retaining later babies would exceed the backup limits. If the gallery fails while a second tab saves an import, the file and its roster entry stay together.
+**Restore** also accepts ZIP backups on the stock page. If both first babies have been exported and their identities differ, the game asks before replacing yours. Choose Cancel to back up your current house first. Older backups without that identity cannot tell the first babies apart.
+
+Care updates made by the open page during a restore give way to the selected backup. A newer save from another tab stops the restore. Imported babies added since the backup keep their own settings and books. A selected import must have its own native save in the archive. A private save from a prepared page does not join the stock roster automatically. Restore stops before writing if a record would change the kind of save already using its identifier, if two babies would share a saved book, or if retaining later babies would exceed the backup limits. If the gallery fails while a second tab saves an import, the file and its roster entry stay together.
 
 ### Adoption certificate
 
@@ -259,6 +261,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md)
 - [A numbered import lost its original filename format](bugs/port/numbered-import-filename.md)
 - [Restoring a baby lost a playmate’s progress](bugs/port/restore-playmate-progress.md)
 - [File Manager downloaded a playmate's previous outfit](bugs/port/playmate-download-outfit.md)

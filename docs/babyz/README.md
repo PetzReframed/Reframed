@@ -307,6 +307,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md) | Restore asks before replacing a first baby with a different export identity. |
 | [A second baby gave up on the bottle](bugs/port/a-second-baby-gave-up-on-the-bottle.md) | Babies can take turns without a second offer. |
 | [A baby kept babbling after choosing a toy](bugs/port/a-new-activity-waited-behind-babble.md) | New play and sleep requests can interrupt a babble. A loose toy can still wait for investigation. |
 | [A numbered import lost its original filename format](bugs/port/numbered-import-filename.md) | A duplicate import could make a valid name too long for the original game. |

@@ -282,7 +282,7 @@ function placePhotos(entries, catalog, records) {
 
 // Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
 // settings, photos} counts and, when present, the IDs of the code adoptions restored from settings.
-export async function restoreBabyzBackup({file, storage, photos = null, houseFirst, savedHere,
+export async function restoreBabyzBackup({file, storage, photos = null, houseFirst, savedHere, confirm,
   atStart = new Map(babyzEntries(storage))}) {
   const {manifest: listed, members} = await openGameBackupArchive(file, MEMBER, foreign);
   const manifest = listed ?? {}, withBabies = Object.hasOwn(manifest, "babies"), withSettings = Object.hasOwn(manifest, "settings");
@@ -333,6 +333,24 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
   // Code adoptions are small care records in settings, separate from the native saves.
   const adoptions = checkAdoptions(settings ?? [], babies ?? []);
+  // The starter shares a storage key across houses. Two individually exported starters
+  // have separate identities even when both households chose the same name.
+  for (const [key, value] of settings ?? []) {
+    if (!key.startsWith(ADOPTION_PREFIX) || !atStart.has(key)) continue;
+    const incoming = readAdoption(key, value);
+    if (!incoming.nativeId) continue;
+    let local;
+    try {
+      local = readAdoption(key, atStart.get(key));
+    } catch {
+      continue; // An unreadable local record can be recovered from the backup.
+    }
+    if (local.nativeId && incoming.nativeId !== local.nativeId &&
+        confirm?.("This backup contains a different first baby. Replace " + local.name + " and their progress with " +
+          incoming.name + " from the backup? Cancel to back up this house first.") !== true) {
+      throw new Error("Restore cancelled. Your first baby is still here.");
+    }
+  }
   // The last synchronous step of the photo transaction writes the baby's and rooms' records. A localStorage
   // exception aborts the transaction. If IndexedDB then fails to commit, put the previous records back.
   const store = createBackupSettingsStore(storage, key => babyzStorageKey(key) &&

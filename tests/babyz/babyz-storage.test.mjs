@@ -445,6 +445,36 @@ test("two named starters keep distinct .baby identities across rename, reloading
   const separate = await take(open(second));
   assert.notDeepEqual(separate.slice(0x320, 0x330), uuid);
   assert.deepEqual(savedBabyLayout(bytes).attitudes, savedBabyLayout(separate).attitudes);
+  // Both houses index the starter by the stock model. A matching name is not an identity check.
+  const prompts = [];
+  let replace = false;
+  const here = open(second, message => {
+    prompts.push(message);
+    return replace;
+  });
+  here.rename(BABY_NAMES.other);
+  here.feed({fullness: 44});
+  const before = babyzEntries(second);
+  const chooser = here.nodes["babyz-restore-file"];
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0], /different first baby/i);
+  assert.match(here.status(), /cancelled/i);
+  assert.deepEqual(babyzEntries(second), before);
+  // The storage API also needs explicit consent outside the page.
+  await assert.rejects(restoreBabyzBackup({file, storage: second, houseFirst: first}), /cancelled/i);
+  assert.deepEqual(babyzEntries(second), before);
+  replace = true;
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(prompts.length, 2);
+  assert.equal(JSON.parse(second.getItem(key)).nativeId, nativeId);
+  assert.equal(JSON.parse(second.getItem(key)).care.fullness, 69);
+  // Restoring the same baby after a rename is still an ordinary restore.
+  open(second).rename(BABY_NAMES.source);
+  await restoreBabyzBackup({file, storage: second, houseFirst: first});
+  assert.equal(JSON.parse(second.getItem(key)).name, BABY_NAMES.other);
 });
 
 test("a starter whose export identity cannot be kept stays playable without downloading an orphan copy", async () => {
