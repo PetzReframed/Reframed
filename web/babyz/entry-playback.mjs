@@ -11300,12 +11300,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (reduced()) joining.settle();
     else joining.play();
   }
-  function restart(entry) {
+  function restart() {
     // Play entry shows the entry again, and the baby starts over from it with goal 8 as at the page's start, so that
     // the update after the entry draws its next goal (entered).
     stopDescent();
     fallingTears.forEach(dryTear);
-    enter(entry);
     goals.deleteAll(-1);
     goals.setProcessing(true);
     goals.begin(8, 99);
@@ -11351,7 +11350,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
 export function createEntryPlayback(frameCount, display, clock = globalThis) {
   let frame = 0;
   let timer = null;
-  const playback = {play, seek, stop, settle, onEnd: null, onUpdate: null};
+  const playback = {play, seek, stop, settle, onStart: null, onEnd: null, onUpdate: null};
 
   function stop() {
     if (timer !== null) clock.clearTimeout(timer);
@@ -11380,6 +11379,7 @@ export function createEntryPlayback(frameCount, display, clock = globalThis) {
   function play() {
     stop();
     frame = 0;
+    playback.onStart?.();
     playback.onUpdate?.();
     display(frame);
     if (frameCount > 1) timer = clock.setTimeout(advance, 30);
@@ -11504,6 +11504,9 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   }, {once: true});
   const frames = doc.querySelectorAll("#baby-pose g[data-frame]");
   if (!frames.length) return;
+  const alternate = doc.querySelectorAll("#baby-pose g[data-alternate-frame]");
+  const poses = [...frames, ...alternate];
+  let useAlternate = false;
   const slider = doc.getElementById("pose-frame");
   const roomPose = doc.getElementById("room-entry-pose");
   const gaze = doc.getElementById("pose-gaze");
@@ -11514,30 +11517,30 @@ export function bindEntryPlayback(doc, clock = globalThis) {
                                     () => Math.floor(clock.Math.random() * 32768));
     roomPose.setAttribute("transform", `translate(${x} ${y})`);
   }
-  const number = doc.getElementById("pose-number");
-  // The first three scripts of action 2 share their frames. Choose once for the entire
-  // entry. The pose inspector and rooms without the fourth script keep the selected variant.
-  const alternate = doc.querySelectorAll("#baby-pose g[data-alternate-frame]");
-  function chooseEntry() {
-    if (alternate.length !== frames.length || !doc.getElementById("entry-alternate-0")) return "entry-reference-";
-    const variant = (Math.floor(clock.Math.random() * 32768) >> 2) % 4;
-    doc.getElementById("pose-variant").textContent = String(variant);
-    return variant === 3 ? "entry-alternate-" : "entry-reference-";
+  const number = doc.getElementById("pose-number"), play = doc.getElementById("pose-play");
+  // The house gives the current room's pose this id even while the baby stays behind in its crib.
+  function currentPose() {
+    const pose = doc.getElementById("room-entry-pose");
+    return pose?.dataset?.babyAbsent === "true" ? null : pose;
   }
-  const autoplay = roomPose && !clock.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let shown = frames[0], entry = autoplay ? chooseEntry() : "entry-reference-";
+  let shown = 0;
   const playback = createEntryPlayback(frames.length, index => {
-    shown.setAttribute("display", "none");
-    shown = entry === "entry-alternate-" ? alternate[index] : frames[index];
-    shown.removeAttribute("display");
+    poses[shown].setAttribute("display", "none");
+    shown = useAlternate ? frames.length + index : index;
+    poses[shown].removeAttribute("display");
     slider.value = String(index);
-    number.value = shown.dataset.alternateFrame ?? shown.dataset.frame;
+    if (useAlternate) {
+      number.value = alternate[index].dataset.alternateFrame;
+      currentPose()?.setAttribute("href", "#entry-alternate-" + index);
+      return;
+    }
+    number.value = frames[index].dataset.frame;
     // The baby the player sees: on the house page this id goes with the player from room to room (house-travel.mjs).
-    doc.getElementById("room-entry-pose")?.setAttribute("href", "#" + entry + index);
+    currentPose()?.setAttribute("href", "#entry-reference-" + index);
   }, clock);
   // The baby of the room the player is in, and the one baby's update count, scripts and voice, which go with it from
   // room to room (babyz/travel.md#one-baby-in-every-room).
-  const shownBaby = () => babies.get(doc.getElementById("room-entry-pose"));
+  const shownBaby = () => babies.get(currentPose());
   const state = createBabyState(doc, () => Math.floor(clock.Math.random() * 32768), shownBaby, clock.performance?.now());
   const bind = pose => bindActor(doc, pose, playback.stop, clock, state);
   doc.addEventListener("babyz-bind-playmate", ({detail}) => {
@@ -11551,30 +11554,48 @@ export function bindEntryPlayback(doc, clock = globalThis) {
     playback.stop();
     const baby = babies.get(event.detail.baby);
     // A baby in its crib stays behind and says so by cancelling the announcement (house-travel.mjs, babyz/sleep.md).
-    if (baby?.staysBehind()) event.preventDefault();
-    else baby?.stop();
+    if (baby?.staysBehind()) {
+      event.preventDefault();
+      // The slider can still show a reference frame. A replay would start another baby update timer.
+      play.disabled = true;
+    } else baby?.stop();
   });
   doc.addEventListener("babyz-baby-arrive", event => babies.get(event.detail.baby)?.arrive(event.detail.room));
-  doc.addEventListener("babyz-baby-return", event => babies.get(event.detail.baby)?.resume());
+  doc.addEventListener("babyz-baby-return", event => {
+    play.disabled = false;
+    babies.get(event.detail.baby)?.resume();
+  });
   // A frame the slider chooses stays on the baby until Play entry or a pickup starts it again, and Play entry starts
   // its goals over from the entry (babyz/autonomous-play.md#fresh-entry).
   slider.addEventListener("input", () => {
     shownBaby()?.stop();
     playback.seek(slider.valueAsNumber);
   });
-  doc.getElementById("pose-play").addEventListener("click", () => {
-    entry = chooseEntry();
-    shownBaby()?.restart(entry);
+  play.addEventListener("click", () => {
+    if (play.disabled) return;
+    shownBaby()?.restart();
     playback.play();
   });
-  babies.get(roomPose)?.enter(entry);
+  // Choose once per play. A slider seek keeps the same script. The first three
+  // scripts share their frames and lift, and the fourth has its own poses.
+  playback.onStart = () => {
+    if (alternate.length === frames.length && doc.getElementById("entry-alternate-0")) {
+      const variant = (Math.floor(clock.Math.random() * 32768) >> 2) % 4;
+      doc.getElementById("pose-variant").textContent = String(variant);
+      useAlternate = variant === 3;
+    }
+    shownBaby()?.enter(useAlternate ? "entry-alternate-" : "entry-reference-");
+  };
   // The update after the entry ends the entry's goal and draws the next one (babyz/autonomous-play.md#fresh-entry).
   // With reduced motion the entry does not play, and the goals start an update after the page binds.
   // The baby's expression and its blinks run in the entry's updates too.
   if (babies.get(roomPose)) playback.onEnd = () => shownBaby()?.entered();
   playback.onUpdate = () => shownBaby()?.update();
-  if (autoplay) playback.play();
-  else if (roomPose) playback.settle();
+  if (roomPose && !clock.matchMedia("(prefers-reduced-motion: reduce)").matches) playback.play();
+  else if (roomPose) {
+    shownBaby()?.enter();
+    playback.settle();
+  }
 }
 
 if (typeof document !== "undefined") bindEntryPlayback(document);
