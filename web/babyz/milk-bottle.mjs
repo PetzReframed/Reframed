@@ -390,7 +390,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
     let used = false;
     for (const entry of detail) {
       const {tray, at} = entry ?? {};
-      const onTray = kitchen.dataset.chairTray && Number.isInteger(tray) && tray >= 0 && tray < 3 &&
+      const onTray = kitchen.dataset.chairTray && Number.isInteger(tray) &&
+        tray >= 0 && tray < (kitchen.dataset.secondChairTray ? 6 : 3) &&
         !kitchen.querySelector(`[data-chair-slot="${tray}"]`);
       if (!onTray && !(Array.isArray(at) && at.length === 2 && at.every(Number.isSafeInteger) &&
           at[0] + rect[0] >= 0 && at[0] + rect[2] <= width && at[1] + rect[1] >= 0 && at[1] + rect[3] <= height)) continue;

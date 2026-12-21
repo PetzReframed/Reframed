@@ -835,7 +835,7 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5c3fa4, "mov", "dword ptr [ecx + 0x7464], eax"), (0x5c3fd5, "mov", "dword ptr [eax + 0x7468], ecx"),
                    (0x5c3ffb, "mov", "dword ptr [edx + 0x7470], 0"), (0x5c4008, "mov", "dword ptr [eax + 0x7474], 0x12"),
                    (0x5c48dd, "call", "dword ptr [eax + 0x66c]")])
-        # The first chair's byte 0x45b0 is zero, so GetSitAlignAngle returns 30. State 12 aims at rate 400.
+        # GetSitAlignAngle returns 30 for the first chair and -30 with the reversed byte set. State 12 aims at rate 400.
         self.assertEqual(self.slot(HIGH_CHAIR_VTABLE, 0x404), 0x560450)
         self.same([(0x56045c, "mov", "cl, byte ptr [eax + 0x45b0]"), (0x560468, "and", "al, 0xc4"),
                    (0x56046a, "add", "eax, 0x1e"), (0x5c406a, "mov", "byte ptr [edx + ecx + 0x204], 0")])
@@ -928,6 +928,11 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x62e057, "sub", "ecx, 0x1e"), (0x62e072, "add", "ecx, 0x14"), (0x62e08d, "add", "ecx, 0x3c"),
                    (0x62e0a8, "add", "ecx, 0x3c"), (0x62e0c3, "sub", "ecx, 0x14"), (0x62e0de, "add", "ecx, 0x64"),
                    (0x62e0f9, "sub", "ecx, 0xf"), (0x62e114, "add", "ecx, 0x87"), (0x62e132, "sub", "ecx, 0xa")])
+        # The reversed chair starts its tray 30 pixels inside the left edge. The three places still run left to right.
+        self.same([(0x62df45, "mov", "dl, byte ptr [ecx + 0x45b0]"), (0x62df4d, "je", "0x62e04b"),
+                   (0x62df5f, "add", "ecx, 0x1e"), (0x62df7a, "add", "ecx, 0x14"), (0x62df95, "add", "ecx, 0x3c"),
+                   (0x62dfb0, "add", "ecx, 0x14"), (0x62dfcb, "sub", "ecx, 0xa"), (0x62dfe6, "add", "ecx, 0x3c"),
+                   (0x62e001, "sub", "ecx, 0xf"), (0x62e01c, "add", "ecx, 0x64"), (0x62e037, "sub", "ecx, 0x14")])
         # MoveAlpoInside rounds the three distances and compares left against right, then the winner against middle.
         self.assertEqual(struct.unpack("<d", self.read(0x6cae98, 8))[0], 0.5)
         self.same([(0x492cd7, "fcomp", "qword ptr [0x6cae98]"), (0x62d181, "call", "0x492cb0"),
@@ -1048,6 +1053,10 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x62e856, "cmp", "dword ptr [ecx + 0x4558], 0xc"),
                    (0x62e865, "mov", "dword ptr [edx + 0x4558], 0xffffffff")])
         self.assertEqual(self.literal(0x7a05f8), "Banging")
+        self.same([(0x62e7af, "mov", "al, byte ptr [edx + 0x45b0]"), (0x62e7b9, "push", "0x7a05ec"),
+                   (0x62e7d8, "add", "edx, dword ptr [eax + 0x4558]"),
+                   (0x62e879, "mov", "cl, byte ptr [eax + 0x45b0]"), (0x62e883, "push", "0x7a0600")])
+        self.assertEqual([self.literal(address) for address in (0x7a05ec, 0x7a0600)], ["BangingRev", "RestingARev"])
         # RunUpdate positions the toys every update. The limit is three and slot +0x394 is percentChance.
         self.assertEqual(self.slot(HIGH_CHAIR_VTABLE, 0x394), 0x4113d0)
         self.same([(0x62c4f4, "call", "dword ptr [edx + 0x408]"), (0x62c5ae, "mov", "dword ptr [ebp - 4], 3"),

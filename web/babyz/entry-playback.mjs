@@ -2674,7 +2674,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   let descentTimer = null;
   // The Kitchen's high chair seat (Sprite_HighChair_X1::GetSitAlignPoint), and the baby's state while it sits there.
   // The Nursery's crib and sleep keep their state there too (babyz/sleep.md).
-  const seatPoint = scene.dataset?.chairSit?.split(",").map(Number);
+  const chairPoints = [scene.dataset?.chairSit, scene.dataset?.secondChairSit].map(at => at?.split(",").map(Number));
   let seat = null;
   // The toy the baby holds, its control sprite at field 0x39fc (babyz/toys.md#playing-with-the-toy).
   let carried = null;
@@ -3753,6 +3753,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function align() {
     // States 23, 25 and 46 hold ball 70 on the seat after each pop (0x59f82f, 0x5c771a, 0x58b70a).
+    const seatPoint = chairPoints[seat.chair];
     const [bx, by] = pairOf(shownId(), "landingBall");
     roomPose.setAttribute("transform", `translate(${seatPoint[0] - bx} ${seatPoint[1] - by})`);
     if (seat.state === "handfed" && seat.spoon && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
@@ -4615,20 +4616,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function seatInChair(frameId) {
     // BabyStateHeld tests for a chair before the ordinary drop and enters state 12 (0x53a976-0x53aacf).
-    if (!seatPoint || !doc.getElementById("chair-drop-0") || !chairNearby(drawPoint(drawRect()), seatPoint) ||
-        occupied(other => other?.chair === 1)) {
-      return false;
-    }
+    if (!chairPoints[0] || !doc.getElementById("chair-drop-0")) return false;
+    const point = drawPoint(drawRect());
+    const chair = chairPoints.findIndex((at, index) => at && chairNearby(point, at) &&
+      (!index || doc.getElementById("second-chair")?.getAttribute("display") === null) &&
+      !occupied(other => other?.chair === index));
+    if (chair < 0) return false;
+    const seatPoint = chairPoints[chair];
     // State 12 resets the queue without a transition and pushes action 435 (0x5c3d6a-0x5c3d84, 0x5c3f26-0x5c3f39),
     // then glides ball 70 from where it is to the seat in 18 updates (0x5c3f3f-0x5c3fd4), as HandleMiscEnvironment
     // moves a falling baby (0x557371-0x5575f5).
     const release = pairOf(frameId, "landingBall");
-    seat = {state: "drop", chair: 1, queue: [], neutral: null, shown: null, release, ticks: 0, offered: null,
+    seat = {state: "drop", chair, queue: [], neutral: null, shown: null, release, ticks: 0, offered: null,
             glide: descentPositions(translation(), [seatPoint[0] - release[0], seatPoint[1] - release[1]], 18)};
     // Each update of state 12 aims the baby, from the turn it was held with, at GetSitAlignAngle, 30 for the first
-    // chair, before it pops action 435, and the state looks at the player as it starts (0x560450, 0x5c3ee7-0x5c3f26,
-    // 0x5c406a-0x5c40aa).
-    aimTurn(CHAIR_TURN);
+    // chair or -30 for the second, before it pops action 435. The baby looks at the player as it starts
+    // (0x560450, 0x5c3ee7-0x5c3f26, 0x5c406a-0x5c40aa).
+    aimTurn(chair ? -CHAIR_TURN : CHAIR_TURN);
     look("user");
     push("chair-drop-");
     pop();
@@ -4671,8 +4675,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function trayToys() {
     // During a drag the old slot is kept for cancellation. The toy in the hand no longer occupies it.
-    return scene.dataset.chairTray ? Array.from(scene.querySelectorAll("[data-chair-slot]"))
-      .filter(toy => !toy.dataset.held).sort((a, b) => Number(a.dataset.chairSlot) - Number(b.dataset.chairSlot)) : [];
+    if (!scene.dataset.chairTray) return [];
+    return Array.from(scene.querySelectorAll("[data-chair-slot]"))
+      .filter(toy => !toy.dataset.held && Math.floor(Number(toy.dataset.chairSlot) / 3) === seat.chair)
+      .sort((a, b) => Number(a.dataset.chairSlot) - Number(b.dataset.chairSlot));
   }
   const utensil = toy => toy?.dataset?.mouthBall || toy?.dataset?.nippleBall;
   const canScoop = toy => toy.dataset.foodKind && Number(toy.dataset.taken) < Number(toy.dataset.capacity) &&
@@ -4700,7 +4706,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.attach = false;
     seat.slot = toy.dataset.chairSlot;
     lookAt(toy);
-    const action = (toy.dataset.foodKind ? [508, 506, 507] : [448, 446, 447])[seat.slot];
+    const action = (toy.dataset.foodKind ? [508, 506, 507] : [448, 446, 447])[Number(seat.slot) % 3];
     push(variants[action][0]);
     pickFromTray();
     return true;
@@ -4738,7 +4744,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat.chairAction === 451) return biteHeldTreat(carried);
     const toy = carried.id;
     carry(null);
-    if (seat.chairAction === 450) onFeeding?.("toy-baby-drop", {toy, tray: true});
+    if (seat.chairAction === 450) onFeeding?.("toy-baby-drop", seat.chair ? {toy, tray: true, chair: 1} : {toy, tray: true});
     else {
       const [dx, dy] = projectPoint(rand2(96, 128, random) * (turn > 0 ? 1 : -1), 50);
       onFeeding?.("toy-baby-drop", {toy, dx, dy});
@@ -4873,7 +4879,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // of this action still plays, but its new state no longer taps the tray.
       // SetUsed tests each toy independently before playing the tray sound (0x62c28b-0x62c394).
       for (const toy of trayToys()) if (percentChance(75)) toy.dispatchEvent(new Event("babyz-chair-tap"));
-      onFeeding?.("chair-tray");
+      onFeeding?.("chair-tray", seat.chair ? {chair: 1} : undefined);
     }
     if (carried && (seat.cues & (1 << 3))) releaseFromChair();
     align();
@@ -9191,8 +9197,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return true;
   }
   function drawParts() {
-    const tray = inChair() && doc.getElementById("chair-tray-frames") && doc.getElementById(`${shownId()}-over-tray`);
-    drawPart("tray", tray ? "chair-tray-frames" : null);
+    const frames = seat?.chair ? "second-chair-tray-frames" : "chair-tray-frames";
+    const tray = inChair() && doc.getElementById(frames) && doc.getElementById(`${shownId()}-over-tray`);
+    drawPart("tray", tray ? frames : null);
     // The live drawing parts a frame for the toy by the time the page draws it, after this update for a toy just taken.
     const live = carried && doc.getElementById(shownId()).dataset.liveFrame !== undefined;
     const own = carried?.ownerSVGElement;

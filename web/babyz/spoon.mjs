@@ -121,7 +121,8 @@ export function bindSpoon(doc, clock = globalThis) {
     const rect = empty.dataset.drawRect.split(",").map(Number);
     for (const entry of detail) {
       const {tray, at} = entry ?? {};
-      if (scene.dataset.chairTray && Number.isInteger(tray) && tray >= 0 && tray < 3 &&
+      if (scene.dataset.chairTray && Number.isInteger(tray) && tray >= 0 &&
+          tray < (scene.dataset.secondChairTray ? 6 : 3) &&
           !scene.querySelector(`[data-chair-slot="${tray}"]`)) {
         const toy = makeSpoon();
         toy.dataset.chairSlot = String(tray);

@@ -157,11 +157,17 @@ const GROUPS = {
   "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function kitchenBaby({words = [], fullness, stored, state, chair = false, live = false, tray = false, reach = false} = {}) {
+function kitchenBaby({words = [], fullness, stored, state, chair = false, live = false, tray = false, reach = false,
+                      second = null} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], closest: () => null, setPointerCapture() {}};
   const nodes = {"baby-touch": {}};
+  if (second !== null) {
+    Object.assign(scene.dataset, {secondChairSit: "280,100", secondChairTray: "200,0,320,60"});
+    nodes["second-chair"] = {getAttribute: key => key === "display" && !second ? "none" : null};
+    nodes["second-chair-tray-frames"] = {};
+  }
   const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
                                      landingBall: "0,5", frameHeight: "24", ...extra}});
   for (const id of ["entry-reference-0", "held-reference-0", "landing-0", "landing-1"]) nodes[id] = frame({});
@@ -579,8 +585,9 @@ test("an empty chair tray allows all three actions, their transitions, cues and 
 function trayBaby(slot = 1, stage = 7, kind = "cracker", tray = false) {
   const state = createBabyState({getElementById: () => null}, () => 0, () => null);
   state.development[3] = stage;
-  const baby = kitchenBaby({state, words: [0], chair: true, reach: true, tray});
-  baby.carry(150, 60);
+  const second = slot >= 3;
+  const baby = kitchenBaby({state, words: [0], chair: true, reach: true, tray, second});
+  baby.carry(second ? 280 : 150, 60);
   for (let i = 0; i < 4; i++) baby.tick();
   assert.equal(baby.room.href, "#chair-sit-1");
   const toy = baby.nodes[kind] = new EventTarget();
@@ -703,6 +710,39 @@ test("moving the offered toy over 400 pixels away brings the chair reach back to
   assert.deepEqual(Array.from({length: 9}, () => baby.tick()).slice(-2), ["chair-46-42-0", "chair-sit-0"]);
   assert.equal(baby.scene.dataset.heldToy, "rag");
   assert.equal(baby.room.dataset.heldBall, undefined);
+});
+
+test("a folded second chair leaves the same floor open for a drop", () => {
+  const baby = kitchenBaby({words: [40, 0], second: false});
+  baby.carry(280, 95);
+  assert.equal(baby.room.href, "#landing-0");
+});
+
+test("the second chair uses its own seat, tray drawing and three local reaches", () => {
+  for (const [slot, action] of [448, 446, 447].entries()) {
+    const baby = trayBaby(3 + slot, 7, "cracker", true);
+    assert.equal(baby.room.transform, "translate(280 95)");
+    assert.equal(baby.overlays[0].attributes.href, "#second-chair-tray-frames");
+    const other = {dataset: {chairSlot: String(slot), held: false}};
+    const find = baby.scene.querySelectorAll;
+    baby.scene.querySelectorAll = selector => selector === "[data-chair-slot]" ? [other, baby.toy] : find(selector);
+    baby.draw(2, 50, 0);
+    assert.equal(baby.tick(), "chair-" + action + "-0");
+    assert.equal(baby.tick(), "chair-" + action + "-1");
+    assert.equal(baby.toy.dataset.chairSlot, undefined);
+    assert.equal(baby.toy.position, "translate(284 103)");
+    assert.equal(other.dataset.chairSlot, String(slot));
+  }
+});
+
+test("the second chair receives its own tap and returned toy", () => {
+  const baby = holdingFromTray("rag", 4);
+  baby.draw(50, 50, 29, 75, 2);
+  for (let i = 0; i < 3; i++) baby.tick();
+  assert.deepEqual(baby.events.at(-1), ["chair-tray", {chair: 1}]);
+  baby.draw(50, 49, 0, 75);
+  for (let i = 0; i < 3; i++) baby.tick();
+  assert.deepEqual(baby.events.at(-1), ["toy-baby-drop", {toy: "rag", tray: true, chair: 1}]);
 });
 
 test("the three tray places choose different reaches and attach one update after cue 2", () => {
@@ -841,8 +881,8 @@ test("a hand scoop keeps the container flavor at the bite and never goes back th
   }
 });
 
-function holdingFromTray(kind) {
-  const baby = trayBaby(1, 7, kind);
+function holdingFromTray(kind, slot = 1) {
+  const baby = trayBaby(slot, 7, kind);
   baby.draw(0, 50, 0);
   for (let i = 0; i < 4; i++) baby.tick();
   assert.equal(baby.room.href, "#chair-449-0");

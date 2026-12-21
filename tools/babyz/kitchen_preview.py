@@ -45,12 +45,14 @@ MAGNET_FILMSTRIPS = ("KITCHEN_MAGNET_B1", "KITCHEN_MAGNET_B2", "KITCHEN_MAGNET_A
                      "KITCHEN_MAGNET_Z")
 # RealFillOnce's five magnets in the larger layout: letter type and SetDrawPoint (Kitchen RVA 0x5000-0x5307).
 MAGNETS = ((0, (136, 159)), (2, (160, 171)), (1, (189, 167)), (3, (219, 145)), (4, (239, 186)))
-# create_necessary_highchairs puts the first chair here on every entry (RVA 0x6c1c-0x6c2f). A second, reversed chair
-# needs more than one adopted baby, and the prepared Kitchen has one.
+# create_necessary_highchairs puts the first chair here on every entry. The larger Kitchen adds the reversed
+# chair for more than one adopted baby (Kitchen RVA 0x6b30-0x6ce7).
 HIGH_CHAIR = (583, 421)
+SECOND_CHAIR = (200, 550)
 # While the chair shows RestingA, DrawExtraHackedStacked puts the tray's RestingA 47 pixels below the chair's top-left
 # (Babyz.exe VA 0x62e65e-0x62e794, 0x62e8a2).
 TRAY_DROP = 47
+REVERSED_TRAY_SHIFT = 7
 
 
 def larger_layout(width: int, height: int) -> bool:
@@ -69,6 +71,24 @@ def first_fill_points(larger: bool) -> list[tuple[str, tuple[int, int]]]:
 def frame_layer(name: str, frame: dict, dx: int, dy: int) -> dict:
     rect = (frame["left"] + dx, frame["top"] + dy, frame["right"] + dx, frame["bottom"] + dy)
     return {"name": name, "rect": rect, "key": rect[3], "draws": [(draw_frame, (frame, dx, dy))]}
+
+
+def high_chair_layer(game_dir: Path, *, reverse: bool = False) -> dict:
+    """The empty chair, its tray at rest, and the twelve frames for each tap."""
+    name = "HIGHCHAIR_X1_REV" if reverse else "HIGHCHAIR_X1"
+    frames = toy_filmstrip(game_dir, "High Chair", name)
+    # InitToyResources shows RestingA from the start (Babyz.exe VA 0x62bfcb-0x62c007).
+    chair = frames[named_frame(frames, name, "RestingA")]
+    layer = frame_layer("High Chair", chair, *centering_offset(chair, SECOND_CHAIR if reverse else HIGH_CHAIR))
+    trays = toy_filmstrip(game_dir, "High Chair", "HIGHCHAIR_TRAY_X1")
+    resting = named_frame(trays, "HIGHCHAIR_TRAY_X1", "RestingARev" if reverse else "RestingA")
+    tray = trays[resting]
+    if resting >= 11 and trays[resting - 11]["name"] == ("BangingRev" if reverse else "Banging"):
+        layer["tray"] = trays[resting - 11:resting + 1]
+    left, top = layer["rect"][:2]
+    layer["tray_left"] = left + (REVERSED_TRAY_SHIFT if reverse else 0)
+    layer["draws"].append((draw_frame, (tray, layer["tray_left"] - tray["left"], top + TRAY_DROP - tray["top"])))
+    return layer
 
 
 def kitchen_layers(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int,
@@ -155,19 +175,7 @@ def kitchen_layers(game_dir: Path, room: PeFile, colors: list[str], width: int, 
             layer.update(magnet=frames, stuck=True, fridge=True, placement=None, instance="")
             layers.append(layer)
     if (toys / "High Chair.toy").is_file():
-        frames = toy_filmstrip(game_dir, "High Chair", "HIGHCHAIR_X1")
-        # InitToyResources shows RestingA from the start (Babyz.exe VA 0x62bfcb-0x62c007).
-        chair = frames[named_frame(frames, "HIGHCHAIR_X1", "RestingA")]
-        layer = frame_layer("High Chair", chair, *centering_offset(chair, HIGH_CHAIR))
-        trays = toy_filmstrip(game_dir, "High Chair", "HIGHCHAIR_TRAY_X1")
-        resting = named_frame(trays, "HIGHCHAIR_TRAY_X1", "RestingA")
-        tray = trays[resting]
-        # DrawExtraHackedStacked takes twelve consecutive frames from Banging, including RestingA at the end.
-        if resting >= 11 and trays[resting - 11]["name"] == "Banging":
-            layer["tray"] = trays[resting - 11:resting + 1]
-        left, top = layer["rect"][:2]
-        layer["draws"].append((draw_frame, (tray, left - tray["left"], top + TRAY_DROP - tray["top"])))
-        layers.append(layer)
+        layers.append(high_chair_layer(game_dir))
     # FixZOrder swaps neighbours only when the later key is smaller, so equal keys keep creation order (VA 0x5e6250).
     return sorted(layers, key=lambda layer: layer["key"])
 

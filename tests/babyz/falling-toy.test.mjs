@@ -13,12 +13,14 @@ const LEDGE = [100, 100, 200, 120];
 // bounce. The room draws the toy, 20 pixels square at its place, third: `views` are its other sprites, `chair` the
 // high chair's rectangle and `baby` the baby's view, rectangle and held toy, which the baby's playback gives the draw
 // order. `blocks` stands a block structure in the room. Each update runs when `run` asks for it.
-function motion({ledges = [], landsOnLedges, draws = [], chair, views = [], baby, heldToy, blocks = false,
+function motion({ledges = [], landsOnLedges, draws = [], chair, second, views = [], baby, heldToy, blocks = false,
                  blockDrawings} = {}) {
   const events = [], places = [], contacts = [], ranges = [];
   const scene = {
-    dataset: {...(chair && {chairRect: chair.join(",")}), ...(heldToy && {heldToy})},
+    dataset: {...(chair && {chairRect: chair.join(",")}), ...(heldToy && {heldToy}),
+              ...(second && {secondChairRect: second.rect.join(",")})},
     querySelector(selector) {
+      if (selector === "#second-chair") return {getAttribute: () => second.visible ? null : "none"};
       if (selector === "[data-block-structure]") return blocks ? {} : null;
       return selector === ":scope > svg.entry-centers" ? baby?.view ?? null : null;
     },
@@ -141,6 +143,15 @@ test("a toy that falls onto a short ledge bounces off its top and stays on it wh
   assert.deepEqual(fast.places.slice(0, 4), [[140, 58], [140, 73], [140, 100], [140, 90]]);
   assert.ok(fast.places.at(-1)[1] + 20 > 200, `the toy lies at ${fast.places.at(-1)}`);
   assert.equal(fast.rests(), 1);
+});
+
+test("the second chair affects falling toys only while it is visible", () => {
+  for (const visible of [true, false]) {
+    const room = motion({chair: [300, 50, 380, 270], second: {rect: [100, 50, 200, 260], visible}});
+    room.start([140, 100], 0, 0);
+    room.run();
+    assert.deepEqual(room.places.at(-1), [138, visible ? 240 : 211]);
+  }
 });
 
 test("a toy let go over the high chair falls in front of it past the floor line to the chair's bottom", () => {

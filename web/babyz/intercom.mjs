@@ -247,6 +247,8 @@ function caseUnder(toy, scene, [left, top, right, bottom]) {
   if (!own) return null;
   const rects = [];
   if (scene.dataset?.chairRect) rects.push(scene.dataset.chairRect.split(",").map(Number));
+  const second = scene.dataset?.secondChairRect && scene.querySelector("#second-chair");
+  if (second && second.getAttribute("display") !== "none") rects.push(scene.dataset.secondChairRect.split(",").map(Number));
   // Each baby behind this toy contributes its own rectangle. A toy in a baby's hands is part of that drawing.
   const detail = {}, held = new Set();
   scene.dispatchEvent?.(new CustomEvent("babyz-draw-order", {detail}));
@@ -1286,8 +1288,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The Cuckoo Clock's update, once web/babyz/cuckoo-clock.mjs runs it.
   let timekeeper = null;
   if (validRect) toy.setAttribute("transform", `translate(${rect[0] - left} ${rect[1] - top})`);
-  if (tray && validRect && [0, 1, 2].includes(saved.tray) && !scene.querySelector(`[data-chair-slot="${saved.tray}"]`)) {
-    toy.dataset.chairSlot = String(saved.tray);
+  if (tray && validRect && Number.isInteger(saved.tray) && saved.tray >= 0 && saved.tray < 6 &&
+      !scene.querySelector(`[data-chair-slot="${saved.tray}"]`)) {
+    const second = scene.dataset.secondChairTray && toy.ownerDocument.getElementById("second-chair");
+    if (saved.tray < 3 || second) {
+      toy.dataset.chairSlot = String(saved.tray);
+      if (saved.tray >= 3) second.removeAttribute("display");
+    } else {
+      // A layout without the second chair leaves each item on the floor, as for food in kitchen-fridge.mjs.
+      const x = Math.trunc(width * (saved.tray - 2) / 4) - Math.trunc((right - left) / 2);
+      const dx = Math.max(-left, Math.min(width - right, x - left));
+      toy.setAttribute("transform", `translate(${dx} ${height - bottom})`);
+    }
   }
   function translation() {
     return /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
@@ -3092,7 +3104,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       const [l, t, r, b] = drawRect();
       const point = [Math.trunc((l + r) / 2), Math.trunc((t + b) / 2)];
       scene.dispatchEvent(new CustomEvent("babyz-chair-drop", {cancelable: true,
-        detail: {toy, point, rect: [left, top, right, bottom], fromBaby: true}}));
+        detail: {toy, point, rect: [left, top, right, bottom], fromBaby: true, chair: event.detail.chair}}));
     }
     lastFreePosition = translation();
     positionDirty = true;

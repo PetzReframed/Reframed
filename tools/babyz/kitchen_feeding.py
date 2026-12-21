@@ -159,14 +159,15 @@ def portion_views(game_dir: Path, colors: list[str], width: int, height: int, fo
     return f'<script type="application/json" id="food-blob-live">{model}</script>' + "".join(models)
 
 
-def scene_attribute(chair: tuple[int, int, int, int] | None, pose_view: str) -> str:
-    """Seat and tray drop region of the first, unreversed high chair (FixRects, VA 0x62e057-0x62e08d)."""
+def scene_attribute(chair: tuple[int, int, int, int] | None, pose_view: str, *, reverse: bool = False) -> str:
+    """The reversed tray starts 30 pixels inside the chair, the first 30 outside (FixRects, 0x62df45-0x62e096)."""
     if not chair or not holds_frames(pose_view, "chair-drop-"):
         return ""
     x, y = draw_point(chair)
     left, top, right, _ = chair
-    return (f' data-chair-sit="{x},{y - SEAT_RISE}"'
-            f' data-chair-tray="{left - 30},{top + 20},{right},{top + 80}"')
+    prefix = "second-chair" if reverse else "chair"
+    return (f' data-{prefix}-sit="{x},{y - SEAT_RISE}"'
+            f' data-{prefix}-tray="{left + (30 if reverse else -30)},{top + 20},{right},{top + 80}"')
 
 
 

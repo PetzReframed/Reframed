@@ -21,8 +21,8 @@ from tools.babyz.butterflies import KITCHEN_WINDOWS
 from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.kitchen_fridge import (COMPRESSOR_SOUNDS, MICROWAVE_SOUNDS, bounds, frames_of, microwave_view,
                                         steam_view)
-from tools.babyz.kitchen_preview import (KITCHEN_MODULE, MAGNET_FILMSTRIPS, MAGNETS, first_fill_points, kitchen_layers,
-                                         write_preview)
+from tools.babyz.kitchen_preview import (KITCHEN_MODULE, MAGNET_FILMSTRIPS, MAGNETS, first_fill_points, high_chair_layer,
+                                         kitchen_layers, write_preview)
 from tools.babyz.nursery_browser import sound_bank, window_audio
 from tools.babyz.room_inventory import alpo_records, sound_paths
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -470,6 +470,15 @@ class RebuiltKitchenPlacementTests(KitchenInputs):
 
 
 class RebuiltKitchenTests(KitchenInputs):
+    def test_reversed_high_chair_and_tray_for_the_large_kitchen(self):
+        chair = high_chair_layer(GAME, reverse=True)
+        self.assertEqual(chair["rect"], (117, 413, 283, 688))
+        self.assertEqual([frame["name"] for frame in chair["tray"]], ["BangingRev", *([""] * 10), "RestingARev"])
+        frame, dx, dy = chair["draws"][1][1]
+        self.assertIs(frame, chair["tray"][-1])
+        self.assertEqual((frame["left"] + dx, frame["top"] + dy, frame["width"], frame["height"]),
+                         (124, 460, 159, 65))
+
     def test_room_and_toy_modules(self):
         for name in FINGERPRINTS:
             if name != EXE:

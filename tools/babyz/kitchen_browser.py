@@ -21,7 +21,7 @@ from tools.babyz.kitchen_fridge import (CABINET, FIRST_CONTENTS, FOODS, FREEZER,
                                         WALL_CABINETS, food_colors, food_models, frame_image, fridge_scripts,
                                         fridge_view, rect_list, slug)
 from tools.babyz.kitchen_preview import (KITCHEN_MODULE, TRAY_DROP, draw_layers, first_fill_points,
-                                         kitchen_layers, larger_layout)
+                                         high_chair_layer, kitchen_layers, larger_layout)
 from tools.babyz.kitchen_sink import sink_view
 from tools.babyz.nursery_browser import (PLASTIC_DROP, PLASTIC_PICKUP, TREATS, WINDOW_SCRIPT, HouseRoom, RoomParts,
                                          filmstrip_group, frame_source, held_audio, image_source,
@@ -99,25 +99,31 @@ def magnet_view(layer: dict, colors: list[str], width: int, height: int) -> str:
                                "Kitchen", settings, x - rest["left"], y - rest["top"], images, kind="kitchen-magnet")
 
 
-def tray_view(layer: dict, colors: list[str], width: int, height: int) -> str:
-    """The first chair's Banging sequence, with its last frame, RestingA, visible before a tap."""
+def tray_view(layer: dict, colors: list[str], width: int, height: int, *, reverse: bool = False) -> str:
+    """One Banging sequence. The group-only chair shares its tray's visibility, so keep it off the backdrop."""
+    prefix = "second-chair" if reverse else "chair"
+    attributes = chair = ""
+    if reverse:
+        attributes = ' id="second-chair" display="none"'
+        frame, dx, dy = layer["draws"][0][1]
+        chair = frame_image(frame, colors, f'transform="translate({dx} {dy})" style="image-rendering:pixelated"')
     # DrawExtraHackedStacked offsets each frame by the first frame's dimensions less its own, so the lower right
     # corner stays in place (VA 0x62e95e-0x62ea36).
     first = layer["tray"][0]
-    right = layer["rect"][0] + first["width"]
+    right = layer["tray_left"] + first["width"]
     bottom = layer["rect"][1] + TRAY_DROP + first["height"]
     images = []
     for index, frame in enumerate(layer["tray"]):
         dx, dy = right - frame["right"], bottom - frame["bottom"]
-        attributes = f'data-chair-frame="{index}" transform="translate({dx} {dy})"'
-        images.append(frame_image(frame, colors, attributes + (' display="none"' if index < 11 else "")))
+        placement = f'data-{prefix}-frame="{index}" transform="translate({dx} {dy})"'
+        images.append(frame_image(frame, colors, placement + (' display="none"' if index < 11 else "")))
     # The frames are defined once and drawn through <use>: here, below the baby's place, for the empty chair, and by
     # the playback again after the baby while the chair holds it (web/babyz/entry-playback.mjs drawParts,
     # babyz/kitchen.md#the-prepared-kitchen). The group carries its rendering to both places. Defined in <defs>, it
     # is not one of the layer's own groups, which the camera photographs as sprites (web/babyz/camera.mjs).
-    return (f'<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 {width} {height}"><defs>'
-            f'<g id="chair-tray-frames" style="image-rendering:pixelated">{"".join(images)}</g></defs>'
-            f'<use href="#chair-tray-frames"/></svg>')
+    return (f'<svg class="nursery-prop"{attributes} aria-hidden="true" viewBox="0 0 {width} {height}"><defs>'
+            f'<g id="{prefix}-tray-frames" style="image-rendering:pixelated">{"".join(images)}</g></defs>'
+            f'{chair}<use href="#{prefix}-tray-frames"/></svg>')
 
 
 def saved_foods(room, cabinet: bytes | None, freezer: bytes | None = None, *,
@@ -220,12 +226,13 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     bottle_point = dict(first_fill_points(larger)).get("Milk Bottle")
     chair_rect = next((layer["rect"] for layer in layers if layer["name"] == "High Chair"), None)
     chair = chair_rect if bottle_point else None
+    stock_house = house is not None and saved_baby is None and adoption is None
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                 saved_appearance=saved_appearance, chair=chair is not None, crib=crib, reach=crib,
                                 table=crib, live=True, crawl=crib, music=crib, books=crib, blocks=crib, slide=crib,
                                 couch=crib, pillow=crib, speech=speech, standing=crib, worn=worn,
                                 adoption=adoption.code if adoption else None,
-                                stock_house=house is not None and saved_baby is None and adoption is None)
+                                stock_house=stock_house)
     live = 'id="baby-live"' in pose_view
     bottle = bottle_view(game_dir, colors, width, height, bottle_point, live=live)
     feeding = scene_attribute(chair, pose_view) if bottle else ""
@@ -322,6 +329,11 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
                 tray = tray_view(layer, colors, width, height)
                 # Only the chair remains in the static image, so a moving frame can uncover the room behind it.
                 layer["draws"] = layer["draws"][:1]
+        if larger and stock_house:
+            second = high_chair_layer(game_dir, reverse=True)
+            tray += tray_view(second, colors, width, height, reverse=True)
+            feeding += scene_attribute(second["rect"], pose_view, reverse=True)
+            feeding += f' data-second-chair-rect="{",".join(map(str, second["rect"]))}"'
     draw_layers(foreground, width, height, [layer for layer in toys if layer["name"] not in carried])
     toy_image = image_source(sprite_png({"width": width, "height": height, "indices": foreground}, colors))
     # The baby enters as the playable Nursery's does: adopted index 0 of one baby, action variant 0, unturned.

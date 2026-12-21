@@ -37,17 +37,18 @@ function shown(node, visible) {
   else node.setAttribute("display", "none");
 }
 
-function bindTrayMotion(doc, scene, clock) {
-  const frames = Array.from(scene.querySelectorAll("[data-chair-frame]"));
+function bindTrayMotion(doc, scene, clock, chair) {
+  const frames = Array.from(scene.querySelectorAll(chair ? "[data-second-chair-frame]" : "[data-chair-frame]"));
   if (frames.length !== 12) return;
   // PositionToysOnTray (0x62c59f) keeps one offset per place. Each occupied place moves half the time,
   // by a pixel in each axis with the signs chosen independently. The inactive tray clears both offsets.
   const half = () => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 100 < 50;
   const offsets = [[0, 0], [0, 0], [0, 0]];
+  const here = toy => Math.floor(Number(toy.dataset.chairSlot) / 3) === chair;
   let visible = frames.at(-1), shifted = [], timer = null;
   function advance(index) {
     // A separate translation leaves the saved position and the toy's own changing frames alone.
-    for (const toy of shifted) toy.style.translate = "";
+    for (const toy of shifted) if (here(toy)) toy.style.translate = "";
     shifted = [];
     if (index === frames.length) {
       for (const pair of offsets) pair.fill(0);
@@ -57,10 +58,10 @@ function bindTrayMotion(doc, scene, clock) {
     shown(visible, false);
     visible = frames[index];
     shown(visible, true);
-    shifted = Array.from(scene.querySelectorAll("[data-chair-slot]")).filter(toy => !toy.dataset.held)
+    shifted = Array.from(scene.querySelectorAll("[data-chair-slot]")).filter(toy => here(toy) && !toy.dataset.held)
       .sort((a, b) => Number(a.dataset.chairSlot) - Number(b.dataset.chairSlot));
     for (const toy of shifted) {
-      const pair = offsets[toy.dataset.chairSlot];
+      const pair = offsets[Number(toy.dataset.chairSlot) % 3];
       if (half()) {
         for (let axis = 0; axis < 2; axis++) pair[axis] = Math.max(-3, Math.min(3, pair[axis] + (half() ? 1 : -1)));
       }
@@ -68,11 +69,12 @@ function bindTrayMotion(doc, scene, clock) {
     }
     timer = clock.setTimeout(() => advance(index + 1), 30);
   }
-  scene.addEventListener("pointerdown", event => {
+  if (!chair) scene.addEventListener("pointerdown", event => {
     const toy = event.target.closest?.("[data-chair-slot]");
     if (toy) toy.style.translate = "";
   }, {capture: true});
-  doc.addEventListener("babyz-chair-tray", () => {
+  doc.addEventListener("babyz-chair-tray", ({detail}) => {
+    if ((detail?.chair ?? 0) !== chair) return;
     // SetUsed resets the frame counter, even during an earlier tap (0x62c297, 0x62e794-0x62e865).
     if (timer !== null) clock.clearTimeout(timer);
     advance(0);
@@ -349,35 +351,50 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   const fridge = doc.getElementById("kitchen-fridge");
   if (!fridge) return;
   const scene = fridge.closest(".scene");
-  // Sprite_HighChair_X1::FixRects gives the first chair's three points relative to the tray's left and bottom
-  // (VA 0x62e0a8-0x62e132). The Milk Bottle, Spoon and food containers all set GetBaskable's byte 0x3dcc.
+  // FixRects (0x62df45-0x62e132) gives each chair's three places from left to right, relative to the tray's
+  // left and bottom. Keep the first three saved slot numbers and give the reversed chair the next three.
   const tray = scene.dataset.chairTray?.split(",").map(Number);
-  if (tray) bindTrayMotion(doc, scene, clock);
-  const places = tray && [[60, -20], [100, -15], [135, -10]].map(([x, y]) => [tray[0] + x, tray[3] + y]);
-  function trayFree(slot) {
-    return places && Number.isSafeInteger(slot) && places[slot] && !scene.querySelector(`[data-chair-slot="${slot}"]`);
+  const second = scene.dataset.secondChairTray && doc.getElementById("second-chair");
+  const trays = tray ? [tray] : [];
+  if (second) {
+    trays.push(scene.dataset.secondChairTray.split(",").map(Number));
+    doc.addEventListener("babyz-bind-playmate", () => shown(second, true));
+    if (scene.querySelector("[data-playmate]")) shown(second, true);
   }
-  function onTray(toy, point, fromBaby = false) {
+  for (const chair of trays.keys()) bindTrayMotion(doc, scene, clock, chair);
+  const places = trays.flatMap(([left, , , bottom], chair) => {
+    const offsets = chair ? [[20, -10], [60, -15], [100, -20]] : [[60, -20], [100, -15], [135, -10]];
+    return offsets.map(([x, y]) => [left + x, bottom + y]);
+  });
+  function trayFree(slot) {
+    return Number.isSafeInteger(slot) && places[slot] && !scene.querySelector(`[data-chair-slot="${slot}"]`);
+  }
+  function onTray(toy, point, fromBaby = false, chair = 0) {
     // GetDropTest takes the draw point. MoveAlpoInside rounds each distance and chooses the middle on a tie,
     // then the right before the left. An occupied nearest place refuses the toy (VA 0x62cefa, 0x62d004).
     // Action 450 calls MoveAlpoInside directly, without the player's GetDropTest (0x5c630d-0x5c6333).
-    if (!tray || (!fromBaby && !inside(tray, point))) return false;
-    const [left, middle, right] = places.map(([x, y]) => Math.round(Math.hypot(point[0] - x, point[1] - y)));
-    const slot = middle <= Math.min(left, right) ? 1 : left < right ? 0 : 2;
+    if (!fromBaby) chair = trays.findIndex(rect => inside(rect, point));
+    if (!trays[chair] || (chair === 1 && second.getAttribute("display") === "none")) return false;
+    const first = chair * 3;
+    const [left, middle, right] = places.slice(first, first + 3)
+      .map(([x, y]) => Math.round(Math.hypot(point[0] - x, point[1] - y)));
+    const slot = first + (middle <= Math.min(left, right) ? 1 : left < right ? 0 : 2);
     if (!trayFree(slot)) return false;
     toy.dataset.chairSlot = String(slot);
     return true;
   }
   function positionOnTray(toy, [left, top, right, bottom]) {
     // PositionToysOnTray sets the draw point half the current frame's height above its place (VA 0x62c59f).
+    // A saved tray item must remain accessible if the house opens with just one baby.
+    if (Number(toy.dataset.chairSlot) >= 3) shown(second, true);
     const [x, y] = places[toy.dataset.chairSlot];
     const dx = x - left - Math.trunc((right - left) / 2);
     const dy = y - top - 2 * Math.trunc((bottom - top) / 2);
     toy.setAttribute("transform", `translate(${dx} ${dy})`);
   }
   if (tray) scene.addEventListener("babyz-chair-drop", event => {
-    const {toy, point, rect, fromBaby} = event.detail;
-    if (!onTray(toy, point, fromBaby)) return;
+    const {toy, point, rect, fromBaby, chair} = event.detail;
+    if (!onTray(toy, point, fromBaby, chair)) return;
     positionOnTray(toy, rect);
     event.preventDefault();
   });
@@ -886,7 +903,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         const rect = toy.dataset.drawRect.split(",").map(Number);
         const [x, y] = roomPlace(toy).at;
         const point = [Math.trunc((2 * x + rect[0] + rect[2]) / 2), Math.trunc((2 * y + rect[1] + rect[3]) / 2)];
-        if (onTray(toy, point, true)) {
+        if (onTray(toy, point, true, detail.chair)) {
           positionOnTray(toy, rect);
           saveFoods();
           return;
@@ -953,12 +970,16 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // Original room records give the draw point of the saved pose. A turned bottle or spoon
   // can have a different resting size. Centre the new drawing on that point and clip it
   // to the room just as the first update does, then use the usual browser restore path.
-  function fromHost(entry, toy) {
-    if (!entry.center || !toy) return entry;
+  function roomPosition(entry, toy, prepared) {
+    // If this layout lacks the second chair, space its three saved items along the bottom of the floor.
+    // Keep the same positions for ordinary tray toys (intercom.mjs).
+    const center = !second && [3, 4, 5].includes(entry?.tray)
+      ? [Math.trunc(width * (entry.tray - 2) / 4), height] : prepared && entry?.center;
+    if (!center || !toy) return entry;
     const hit = toy.querySelector("rect");
     const [dx, dy, w, h] = ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));
-    const x = Math.max(0, Math.min(width - w, entry.center[0] - Math.floor(w / 2)));
-    const y = Math.max(0, Math.min(height - h, entry.center[1] - Math.floor(h / 2)));
+    const x = Math.max(0, Math.min(width - w, center[0] - Math.floor(w / 2)));
+    const y = Math.max(0, Math.min(height - h, center[1] - Math.floor(h / 2)));
     return {rect: [x, y, x + w, y + h], at: [x - dx, y - dy]};
   }
   function restoreFoods() {
@@ -979,10 +1000,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       const template = Array.from(scene.querySelectorAll("[data-food-kind]"))
         .find(node => node.dataset.foodKind === kind);
       if (template && !foods.has(id)) copy(template, id);
-      if (prepared) {
+      if (foods.has(id) || id === "milk-bottle" || id === "spoon") {
         const toy = doc.getElementById(id), entry = entries.get(id);
-        if (entry.room) entry.room = entry.room.map(place => fromHost(place, toy));
-        else if (entry.center) entries.set(id, fromHost(entry, toy));
+        if (Array.isArray(entry.room)) entry.room = entry.room.map(place => roomPosition(place, toy, prepared));
+        else entries.set(id, roomPosition(entry, toy, prepared));
       }
     }
     // A reload brings every food back full: the container's constructor zeroes its taken count and no record keeps it

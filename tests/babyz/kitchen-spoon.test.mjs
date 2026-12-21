@@ -200,6 +200,15 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
     // The three places are (160, 140), (200, 145) and (235, 150).
     scene.dataset.chairTray = "100,100,290,160";
     for (let i = 0; i < 12; i++) scene.append(image({chairFrame: String(i)}, [130, 125, 160, 60], i < 11 ? "none" : null));
+    if (tray === 2) {
+      // The reversed places are (320, 150), (360, 145) and (400, 140).
+      scene.dataset.secondChairTray = "300,100,440,160";
+      const chair = new FakeNode("svg", {id: "second-chair", attributes: {display: "none"}});
+      for (let i = 0; i < 12; i++) {
+        chair.append(image({secondChairFrame: String(i)}, [300, 125, 160, 60], i < 11 ? "none" : null));
+      }
+      scene.append(chair);
+    }
     closet.dataset.slots += ";460,75,497,110";
     closet.dataset.keeps += ",milk-bottle";
     contents.append(new FakeNode("g", {dataset: {closetItem: "milk-bottle", slot: "3", entry: "3", takes: "milk-bottle"}}));
@@ -2055,6 +2064,110 @@ test("a cracker keeps its tray place on reload and a release elsewhere frees it 
   k.pressJar([200, 145]);
   k.releaseJar([200, 145]);
   assert.equal(k.jar.dataset.chairSlot, "1");
+});
+
+test("only a visible second chair catches a slow release and the trays tap independently", () => {
+  const k = kitchen(undefined, 2), second = k.doc.getElementById("second-chair");
+  const bottle = k.doc.getElementById("milk-bottle"), hit = bottle.querySelector("rect");
+  const shown = key => Array.from(k.scene.querySelectorAll("image"))
+    .find(node => key in node.dataset && node.getAttribute("display") === null).dataset[key];
+  const frames = () => [shown("chairFrame"), shown("secondChairFrame")];
+  const drop = () => {
+    trayPointer(hit, "pointerdown", [320, 145]);
+    trayPointer(hit, "pointerup", [320, 145]);
+    k.settle();
+  };
+  drop();
+  assert.equal(second.getAttribute("display"), "none");
+  assert.equal(bottle.dataset.chairSlot, undefined);
+  k.doc.dispatchEvent(new Event("babyz-bind-playmate"));
+  assert.equal(second.getAttribute("display"), null);
+  drop();
+  assert.equal(bottle.dataset.chairSlot, "3");
+  assert.equal(bottle.getAttribute("transform"), "translate(320 130)");
+  k.pressJar([200, 145]);
+  k.releaseJar([200, 145]);
+  k.settle();
+  assert.equal(k.jar.dataset.chairSlot, "1");
+  k.doc.dispatchEvent(new CustomEvent("babyz-chair-tray", {detail: {chair: 1}}));
+  assert.deepEqual(frames(), ["11", "0"]);
+  assert.equal(bottle.style.translate, "1px 1px");
+  assert.ok(!k.jar.style.translate);
+  k.tick();
+  k.doc.dispatchEvent(new Event("babyz-chair-tray"));
+  assert.deepEqual(frames(), ["0", "1"]);
+  assert.equal(k.jar.style.translate, "1px 1px");
+  assert.equal(bottle.style.translate, "2px 2px");
+  k.settle();
+  assert.deepEqual(frames(), ["11", "11"]);
+  assert.equal(bottle.style.translate, "");
+  assert.equal(k.jar.style.translate, "");
+});
+
+test("the second tray restores its own utensils and food while solo and keeps each seated return local", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  const layout = [{id: "milk-bottle", slots: [], room: [{tray: 0}, {tray: 3}]},
+                  {id: "spoon", room: [{tray: 4}, {tray: 6}]}, {id: "banana-food-jar", tray: 5}];
+  for (const placement of [layout, null]) {
+    const k = kitchen(storage, 2, null, true, null, placement);
+    const at = slot => k.scene.querySelector('[data-chair-slot="' + slot + '"]');
+    assert.equal(k.doc.getElementById("second-chair").getAttribute("display"), null);
+    assert.equal(at(0).getAttribute("transform"), "translate(160 120)");
+    assert.equal(at(3).getAttribute("transform"), "translate(320 130)");
+    assert.equal(at(4).getAttribute("transform"), "translate(360 125)");
+    assert.equal(at(5), k.jar);
+    assert.equal(k.jar.getAttribute("transform"), "translate(390 110)");
+    assert.equal(at(6), null);
+    const spoon = at(4);
+    const act = type => k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-" + type,
+      {detail: {toy: spoon.id, actor: "playmate1-", tray: true, chair: 1}}));
+    act("hold");
+    assert.equal(at(4), null);
+    spoon.setAttribute("transform", "translate(360 40)");
+    act("drop");
+    assert.equal(at(4), spoon);
+    assert.equal(at(2), null);
+    assert.equal(spoon.getAttribute("transform"), "translate(360 125)");
+    assert.ok(records.has("babyz:Kitchen:foods"));
+  }
+  const small = kitchen(storage, true, null, true);
+  assert.deepEqual(small.scene.querySelectorAll("[data-chair-slot]").map(node => node.dataset.chairSlot), ["0"]);
+  // A smaller Kitchen has no second chair. Keep all three objects within reach on the floor.
+  assert.deepEqual(small.scene.querySelectorAll("[data-nipple-ball]").map(placeOf), [[160, 120], [150, 280]]);
+  assert.deepEqual(small.scene.querySelectorAll("[data-mouth-ball]").map(placeOf), [[300, 280]]);
+  assert.deepEqual(placeOf(small.jar), [440, 270]);
+  small.scene.dispatchEvent(new Event("babyz-spoon-placed"));
+  const again = kitchen(storage, 2, null, true);
+  assert.equal(again.doc.getElementById("second-chair").getAttribute("display"), "none");
+  assert.deepEqual(again.scene.querySelectorAll("[data-nipple-ball]").map(placeOf), [[160, 120], [150, 280]]);
+  assert.deepEqual(again.scene.querySelectorAll("[data-mouth-ball]").map(placeOf), [[300, 280]]);
+  assert.deepEqual(placeOf(again.jar), [440, 270]);
+});
+
+test("a treat alone keeps the reversed tray after a seated return and solo reload", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  let k = kitchen(storage, 2), toy = trayToy(k, "cracker");
+  k.doc.dispatchEvent(new Event("babyz-bind-playmate"));
+  trayPointer(toy, "pointerdown", [50, 44]);
+  trayPointer(toy, "pointermove", [320, 150]);
+  trayPointer(toy, "pointerup", [320, 150], 30);
+  assert.equal(toy.dataset.chairSlot, "3");
+  k.tick();
+  const detail = {toy: toy.id, actor: "playmate1-", tray: true, chair: 1};
+  k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+  toy.setAttribute("transform", "translate(60 -270)");
+  k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail}));
+  assert.equal(toy.dataset.chairSlot, "4");
+  k = kitchen(storage, 2);
+  toy = trayToy(k, "cracker");
+  assert.equal(k.doc.getElementById("second-chair").getAttribute("display"), null);
+  assert.equal(toy.dataset.chairSlot, "4");
+  assert.equal(toy.getAttribute("transform"), "translate(60 -171)");
+  const small = trayToy(kitchen(storage, true), "cracker");
+  assert.equal(small.dataset.chairSlot, undefined);
+  assert.equal(small.getAttribute("transform"), "translate(0 -16)");
 });
 
 test("a tray tap moves occupied places for twelve frames, restarts on another tap and leaves the hand free", () => {

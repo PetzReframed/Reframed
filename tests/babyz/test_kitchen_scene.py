@@ -436,6 +436,37 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertTrue(model["balls"][3]["shown"])
         self.assertEqual(view.count('id="bottle-live"'), 1)
 
+    def test_large_house_has_a_hidden_reversed_chair_with_its_own_seat_and_tray(self):
+        self.write_toys()
+        module(self.toys / "High Chair.toy", {
+            "HIGHCHAIR_X1": (("RestingA", (10, 10, 30, 50), 51),),
+            "HIGHCHAIR_X1_REV": (("RestingA", (12, 6, 92, 86), 54),),
+            "HIGHCHAIR_TRAY_X1": (("Banging", (12, 5, 28, 9), 52), *(("", (10, 3, 30, 11), 52),) * 10,
+                                    ("RestingA", (12, 5, 28, 9), 53), ("BangingRev", (30, 20, 90, 32), 55),
+                                    *(("", (30, 20, 91, 33), 56),) * 10, ("RestingARev", (32, 22, 92, 34), 57))})
+        surface = surface_map({"cellSize": 8, "materials": ["0" * 50], "horizon": [300] * 50, "lowest": [0] * 50})
+        self.room({("BMP", "KITCHEN"): bitmap(400, 410, [bytes(400)] * 410), ("SRF", "KITCHEN"): surface})
+        # Use the small fixture's backdrop and select each first-fill layout.
+        rooms = []
+        with (patch("tools.babyz.kitchen_browser.entry_pose_view", return_value='<g id="chair-drop-0"></g>'),
+              patch("tools.babyz.kitchen_browser.larger_layout", return_value=True),
+              patch("tools.babyz.kitchen_browser.held_audio", return_value={}),
+              patch("tools.babyz.kitchen_browser.feeding_scripts", return_value="")):
+            for small in (True, False):
+                write_kitchen_page(self.root, None, smaller_layout=small, house=rooms)
+        small, large = [room.parts.scene for room in rooms]
+        self.assertNotIn("second-chair", small)
+        self.assertIn('data-second-chair-sit="200,500" data-second-chair-tray="190,530,240,590" '
+                      'data-second-chair-rect="160,510,240,590"', large)
+        self.assertIn('id="second-chair" display="none"', large)
+        self.assertIn('<image transform="translate(148 504)"', large)
+        self.assertEqual(large.count("<image data-chair-frame="), 12)
+        self.assertEqual(large.count("<image data-second-chair-frame="), 12)
+        # The right and bottom stay at (227,569), including the 7 pixel shift of the reversed tray.
+        self.assertIn('data-second-chair-frame="0" transform="translate(137 537)" display="none"', large)
+        self.assertIn('data-second-chair-frame="11" transform="translate(135 535)" x="32" y="22"', large)
+        self.assertIn('<use href="#second-chair-tray-frames"/>', large)
+
     def test_page_hands_the_bottle_and_the_seat_to_the_feeding_modules(self):
         self.write_toys()
         rows = ["Sounds root path=.", *(f"s{slot}.wav" for slot in range(7))]
