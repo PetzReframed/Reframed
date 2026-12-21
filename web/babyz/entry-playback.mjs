@@ -9059,11 +9059,21 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   // The baby among the room's toys (web/babyz/draw-order.mjs). Its offset is 50, and 20,000 from the lift until it has
   // landed (BabyStateHeld and BabyStateDropped, VA 0x539c4c, 0x53bda0). The crib, the high chair and the tub draw the
-  // baby they hold, so there it takes no part.
+  // baby they hold. Skip its separate drawing there, but let a toy test the seated baby's own rectangle.
   scene.addEventListener("babyz-draw-order", ({detail}) => {
-    if (roomPose.getAttribute("display") === "none" || untiedBefore !== undefined || inChair() || inTub()) return;
+    if (roomPose.getAttribute("display") === "none") return;
+    if (!detail.toyTargets && (untiedBefore !== undefined || inChair() || inTub())) return;
     const raised = heldPointer !== null || (lifted && (!seat || seat.state === "sleepdrop"));
     const drawing = {rect: drawRect(), offset: raised ? 20000 : 50, holds: carried};
+    if (detail.toyTargets) {
+      drawing.bathtub = inTub();
+      if (detail.heads) {
+        // The Brush and Thermometer need this baby's ball 35. The reading uses its own illness.
+        const head = hitBalls(shownId()).find(([index]) => index === 35);
+        if (head) drawing.headY = translation()[1] + head[2];
+        drawing.illness = brain(5);
+      }
+    }
     if (horizonPush && chestFront !== undefined && scene.dataset?.heldToy !== "babyz-chest") drawing.chestFront = chestFront;
     if (!doc.prefix) Object.assign(detail, drawing);
     if (hands.size > 1) (detail.babies ??= new Map()).set(roomPose.ownerSVGElement, drawing);

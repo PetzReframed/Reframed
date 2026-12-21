@@ -2074,58 +2074,67 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
   }
   checkBrush();
-  // The baby the room shows, with the draw rectangle entry playback gives it: the balls of its frame plus five pixels
-  // about its translation (web/babyz/entry-playback.mjs). A room the baby is not in hides it.
-  function babyRect() {
+  // A toy follows the occupants of its current room, including babies drawn by a seat. The room's character
+  // list is in drawing order. A single baby keeps the null marker used by the Watering Can.
+  function roomBabies() {
+    const drawing = {toyTargets: true, heads: brush || thermometer};
+    scene.dispatchEvent?.(new CustomEvent("babyz-draw-order", {detail: drawing}));
+    if (drawing.babies) {
+      const depth = view => Number(view.style?.zIndex || 0);
+      return [...drawing.babies].sort(([a], [b]) => depth(a) - depth(b));
+    }
+    if (drawing.rect) return [[null, drawing]];
+    // A stand-alone room without entry playback still has its own pose and frame.
     const pose = scene.querySelector("#room-entry-pose");
-    if (!pose || pose.getAttribute("display") === "none") return null;
-    const balls = toy.ownerDocument.getElementById(pose.getAttribute("href").slice(1))?.dataset.hitBalls;
-    if (!balls) return null;
+    if (!pose || pose.getAttribute("display") === "none") return [];
+    const page = toy.ownerDocument, text = page.getElementById(pose.getAttribute("href").slice(1))?.dataset.hitBalls;
+    if (!text) return [];
+    const balls = JSON.parse(text);
     let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const [, bx, by, r] of JSON.parse(balls)) {
+    for (const [, bx, by, r] of balls) {
       [left, top] = [Math.min(left, bx - r), Math.min(top, by - r)];
       [right, bottom] = [Math.max(right, bx + r), Math.max(bottom, by + r)];
     }
     const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(pose.getAttribute("transform")).map(Number);
-    return [x + left - 5, y + top - 5, x + right + 5, y + bottom + 5];
+    drawing.rect = [x + left - 5, y + top - 5, x + right + 5, y + bottom + 5];
+    drawing.bathtub = pose.dataset?.container === "bathtub";
+    if (drawing.heads) {
+      const ball = balls.find(([index]) => index === HEAD_TOP_BALL);
+      if (ball) drawing.headY = y + ball[2];
+      const values = page.getElementById("baby-energy") ?? page.getElementById("babyz-storage");
+      drawing.illness = Number(values?.dataset.brain5 ?? 0);
+    }
+    return [[null, drawing]];
   }
   // Sprite_Brus::IsBrushingTopOfHead (VA 0x6970ec): the baby's draw rectangle down to 20 rows above the point of its
-  // universal ball 11, ball 35 (BabySprite::MapFromUBall, table at VA 0x794694). A frame that does not hold the ball
-  // gives none.
-  function babyHeadRect() {
-    const pose = scene.querySelector("#room-entry-pose"), baby = babyRect();
-    if (!baby) return null;
-    const balls = JSON.parse(toy.ownerDocument.getElementById(pose.getAttribute("href").slice(1)).dataset.hitBalls);
-    const ball = balls.find(([index]) => index === HEAD_TOP_BALL);
-    if (!ball) return null;
-    const [, , y] = /^translate\((\S+) (\S+)\)$/.exec(pose.getAttribute("transform")).map(Number);
-    return [baby[0], baby[1], baby[2], y + ball[2] - 20];
+  // universal ball 11, ball 35 (BabySprite::MapFromUBall, table at VA 0x794694). A frame without that ball misses.
+  function overHead([left, top, right, bottom], {rect: [l, t, r], headY}) {
+    return headY !== undefined && left < r && top < headY - 20 && right > l && bottom > t;
   }
   // The Rag's update while the hand holds it (Rag RVA 0x1410-0x1638). ToySprite::RunUpdate shows its next frame. With
   // no frame to come, the stack's read position at 0x98 no longer below its count at 0x90 (Rag RVA 0x1435-0x144c,
   // Filmstrip::Update VA 0x4ab497), it takes each shown character of the room but its holder whose draw rectangle,
   // less 5 on each side, overlaps its own, edges apart, pushes Scrubbing and plays foley type 5, one of its six wipes.
-  // A baby in a bathtub, a sprite of type 3 at its field 0x5444, counts only its upper half (bathed). So the Rag
+  // A baby in a bathtub, a sprite of type 3 at its field 0x5444, counts only its upper half (overBody). So the Rag
   // scrubs a baby once in every ten updates, the length of its Scrubbing group.
   let scrubTimer = null, scrubQueue = [];
-  function bathed(rect) {
-    // The rectangle's bottom becomes the middle of its height (Rag RVA 0x1542-0x1563). The playback marks a baby
-    // that the tub holds on its place (web/babyz/entry-playback.mjs drawTubFront).
-    if (!rect || scene.querySelector("#room-entry-pose").dataset?.container !== "bathtub") return rect;
-    return [rect[0], rect[1], rect[2], Math.trunc((rect[1] + rect[3]) / 2)];
+  function overBody([left, top, right, bottom], {rect: [l, t, r, b], bathtub}) {
+    if (bathtub) b = Math.trunc((t + b) / 2);
+    return left < r - 5 && top < b - 5 && right > l + 5 && bottom > t + 5;
   }
   function scrubTick() {
     scrubTimer = null;
     if (scrubQueue.length) show(scrubQueue.shift());
-    const baby = scrubQueue.length || liftTimer !== null ? null : brush ? babyHeadRect() : bathed(babyRect());
-    const [left, top, right, bottom] = drawRect();
-    // Sprite_Brus::RunUpdate (VA 0x696d55) has the same test of the frames to come and the same walk of the room's
-    // characters. For a baby it asks IsBrushingTopOfHead, pushes UsedA and plays foley type 5, one of its four
-    // strokes. So the brush strokes once in every eleven updates, the length of its UsedA group.
-    const inset = brush ? 0 : 5;
-    if (baby && left < baby[2] - inset && top < baby[3] - inset && right > baby[0] + inset && bottom > baby[1] + inset) {
-      scrubQueue = [...scrubbing];
-      toySound(kind + (brush ? "-stroke" : "-scrub"));
+    // Sprite_Brus::RunUpdate (VA 0x696d55) makes the same walk, checking the head. Each hit appends a group
+    // and plays foley type 5. Only after all those groups end does the next walk start (Rag RVA 0x1604, Brush
+    // VA 0x69704b).
+    if (!scrubQueue.length && liftTimer === null) {
+      const rect = drawRect();
+      for (const [, baby] of roomBabies()) {
+        if (!(brush ? overHead(rect, baby) : overBody(rect, baby))) continue;
+        scrubQueue.push(...scrubbing);
+        toySound(kind + (brush ? "-stroke" : "-scrub"));
+      }
     }
     scrubTimer = clock.setTimeout(scrubTick, 30);
   }
@@ -2159,21 +2168,16 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const reaches = box => box && box[0] < rect[2] && box[1] < rect[3] && rect[0] < box[2] && rect[1] < box[3];
     const cover = chest?.dataset?.drawRect && scene.querySelector("#babyz-chest") === chest &&
       chest.getAttribute("display") !== "none" && chest.dataset.drawRect.split(",").map(Number);
-    const under = [], drawing = {};
+    const under = [];
     if (reaches(cover)) under.push(chest);
     // The can clears its one target each update. Each exposed baby replaces it as the room is scanned
     // (0x6aaa0c, 0x6ab05d, 0x6ab2b5). Keep the last in drawing order. A covered baby still sustains the pour.
-    scene.dispatchEvent?.(new CustomEvent("babyz-draw-order", {detail: drawing}));
-    let wet = false, target, depth = -Infinity;
-    for (const [view, {rect: baby}] of drawing.babies ?? [[null, {rect: babyRect()}]]) {
+    let wet = false, target;
+    for (const [view, {rect: baby}] of roomBabies()) {
       if (!reaches(baby)) continue;
       wet = true;
       if (pouring && cover && behindChest(baby, cover, view)) continue;
-      const z = Number(view?.style.zIndex || 0);
-      if (z >= depth) {
-        depth = z;
-        target = view;
-      }
+      target = view;
     }
     if (target !== undefined) under.push(target);
     toy.dispatchEvent(new CustomEvent("babyz-toy-pour", {bubbles: true, detail: {toy, rect, under}}));
@@ -2198,7 +2202,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // RVA 0x19e0), it starts at step 0, takes step 1, On1 with the beep, once the count passes 15 and then the reading
   // once it passes 15 again: GetBabyBiorhythm2(baby, 5), the illness (slot +0x84c), divided by 30, plus 4, within 4
   // to 7 (RVA 0x17f4-0x18e3). Off the head before the reading, it starts over (RVA 0x18eb-0x192c). Out of the hand it
-  // starts over too (RVA 0x1942-0x1983), which the release does. The page's one baby is the room's.
+  // starts over too (RVA 0x1942-0x1983), which the release does.
   let thermometerTimer = null, thermometerQueue = [], reading = {count: 0, step: -1, value: -1};
   function thermometerStep() {
     thermometerQueue = frames("On" + reading.step);
@@ -2212,20 +2216,22 @@ export function bindNurseryToy(toy, clock = globalThis) {
       Object.assign(reading, {step: reading.step + 1, count: 0});
       thermometerStep();
     }
-    const head = babyRect() && babyHeadRect(), [left, top, right, bottom] = drawRect();
-    if (head && left < head[2] && top < head[3] && right > head[0] && bottom > head[1]) {
-      if (reading.step < 0) Object.assign(reading, {step: 0, count: 0});
+    // Stop at the first head (RVA 0x1731, 0x17fa). Compare the target at +0x9f0 after the hit test so
+    // passing over an earlier, untouched baby cannot restart the reading on every update.
+    const babies = roomBabies(), rect = drawRect();
+    const hit = babies.find(([, baby]) => overHead(rect, baby));
+    if (hit) {
+      const [target, baby] = hit;
+      if (reading.target !== target) reading = {target, step: 0, count: 0, value: -1};
       else if (reading.step === 0 && reading.count > 15) {
         Object.assign(reading, {step: 1, count: 0});
         thermometerStep();
       } else if (reading.step === 1 && reading.count > 15) {
         // A baby that the page does not keep is a new one, whose illness is 0 (PetzInfoPOD::PetzInfoPOD, VA 0x5fb7f8).
-        const page = toy.ownerDocument;
-        const values = page.getElementById("baby-energy") ?? page.getElementById("babyz-storage");
-        const value = Math.trunc(Number(values?.dataset.brain5 ?? 0) / 30) + 4;
+        const value = Math.trunc(baby.illness / 30) + 4;
         Object.assign(reading, {value: Math.min(7, Math.max(4, value)), count: 0});
       }
-    } else if (babyRect() && reading.value < 0) reading = {count: 0, step: -1, value: -1};
+    } else if (babies.length && reading.value < 0) reading = {count: 0, step: -1, value: -1};
     thermometerTimer = clock.setTimeout(thermometerTick, 30);
   }
   // Sprite_Seed::RunAlways (VA 0x6a89ae, babyz/toys.md#the-seed-boxes-and-their-seeds). A seed that lies in a room, out
@@ -2508,8 +2514,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (wallFrame) rect[3] += 7;
     const [left, top, right, bottom] = rect;
     const over = ([l, t, r, b]) => left < r && top < b && l < right && t < bottom;
-    const blockers = fixtures.filter(over), baby = babyRect();
-    if (baby && over(baby)) blockers.push(baby);
+    const blockers = fixtures.filter(over);
+    for (const [, baby] of roomBabies()) if (over(baby.rect)) blockers.push(baby.rect);
     scene.dispatchEvent(new CustomEvent("babyz-wall-test", {detail: {toy, rect, blockers}}));
     const hangs = Math.hypot(dx, dy) <= 1 && !blockers.length && onWall(rect, walls);
     settle(!hangs);
@@ -3234,7 +3240,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       clock, toy, beep, room: [width, height], frames, bounds: frameBounds, show, translation, place,
       // A bump asks the room the car now drives in. Its recordings stay with the room that supplied it.
       get scene() { return scene; },
-      savePosition, draw, babyRect, current: () => current, heading: () => heading,
+      savePosition, draw, roomBabies, current: () => current, heading: () => heading,
       face: next => {
         face(next);
         positionDirty = true;

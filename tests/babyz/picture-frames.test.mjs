@@ -200,6 +200,17 @@ test("Clean Up Toyz takes a loose picture frame and keeps one mounted on the wal
   assert.equal(toy.ownerSVGElement.getAttribute("display"), "none");
 });
 
+test("the seven pixels below a picture frame must also clear a visiting baby", () => {
+  for (const top of [79, 80]) {
+    const {scene, toy, drop, shown} = nurseryFrame(new Map());
+    scene.addEventListener("babyz-draw-order", ({detail}) => {
+      if (detail.toyTargets) detail.babies = new Map([[{}, {rect: [0, 0, 50, 60]}], [{}, {rect: [110, top, 150, 125]}]]);
+    });
+    drop(37);
+    assert.deepEqual(shown(toy), [top === 80 ? "MountedA 0" : "DroppedA 0"]);
+  }
+});
+
 test("a frame needs seven pixels of clear wall below it and a speed of at most one to hang", () => {
   for (const [y, speed, blockers] of [[38, 0, ""], [37, 2, ""], [37, 0, "110,79,120,100"]]) {
     const records = new Map();

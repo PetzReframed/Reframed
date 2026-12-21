@@ -102,8 +102,9 @@ export function driveCar(body, keys) {
   function hit(rect) {
     const scene = body.scene, hits = [];
     scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: body.toy, rect, hits}}));
-    const baby = body.babyRect();
-    if (baby && overlaps(rect, baby)) hits.push({view: scene.querySelector(":scope > svg.entry-centers")});
+    for (const [view, baby] of body.roomBabies()) {
+      if (overlaps(rect, baby.rect)) hits.push({view: view ?? scene.querySelector(":scope > svg.entry-centers")});
+    }
     const chest = scene.querySelector("#babyz-chest");
     if (chest?.dataset.drawRect && chest.getAttribute("display") !== "none" &&
         overlaps(rect, chest.dataset.drawRect.split(",").map(Number))) hits.push({view: chest});

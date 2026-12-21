@@ -766,7 +766,7 @@ function kitchenRag(sounds) {
                       createSVGPoint: () => ({matrixTransform() { return this; }})},
   };
   const shown = () => frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name);
-  return {rag, pose, shown};
+  return {rag, pose, shown, scene};
 }
 
 test("the Kitchen's Rag scrubs the baby it overlaps in the hand, once each time its Scrubbing frames end", () => {
@@ -816,6 +816,25 @@ test("the Kitchen's Rag scrubs the baby it overlaps in the hand, once each time 
   assert.deepEqual(shown(), ["RestingA 0"]);
   assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:toy:kitchen-rag-closet-1")),
                    {rect: [190, 100, 226, 136], friction: 80, elasticity: 10, size: 10});
+});
+
+test("the Rag queues one wipe per overlapping baby before checking again", () => {
+  const sounds = [], {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+  const {rag, scene, shown} = kitchenRag(sounds);
+  const babies = new Map([[{}, {rect: [175, 75, 225, 125]}], [{}, {rect: [75, 75, 125, 125]}],
+                          [{}, {rect: [90, 90, 140, 140]}]]);
+  scene.dispatchEvent = ({detail}) => { if (detail?.toyTargets) detail.babies = babies; };
+  bindNurseryToy(rag, clock);
+  rag.listeners.pointerdown({...HAND, clientX: 400, clientY: 400});
+  advance();
+  assert.deepEqual(sounds, ["babyz-rag-pickup", "babyz-rag-scrub", "babyz-rag-scrub"]);
+  for (let i = 0; i < 5; i++) {
+    advance();
+    assert.deepEqual(shown(), ["Scrubbing " + (i % 3)]);
+    assert.equal(sounds.length, 3);
+  }
+  advance();
+  assert.equal(sounds.length, 5);
 });
 
 test("a plush plays its own recordings now and then, each with event 13, and keeps quiet as the recording asks", () => {

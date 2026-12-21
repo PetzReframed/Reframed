@@ -434,6 +434,20 @@ test("a clock let go while it moves, or over a toy or the room's image of one, f
   }
 });
 
+test("a clock cannot hang over a visiting baby but the edges may meet", () => {
+  for (const left of [169, 170]) {
+    const {clock} = clockWith(new Map()), page = room();
+    const toy = page.placed("cuckoo-clock", [120, 20]);
+    page.scene.addEventListener("babyz-draw-order", ({detail}) => {
+      if (detail.toyTargets) detail.babies = new Map([[{}, {rect: [0, 0, 50, 60]}], [{}, {rect: [left, 40, 210, 90]}]]);
+    });
+    bindNurseryToy(toy, clock);
+    carry(toy, [150, 40]);
+    assert.deepEqual(page.shown(toy), [left === 170 ? "MountedA 0" : "DroppedA 0"]);
+    assert.equal(page.foley().includes("hook"), left === 170);
+  }
+});
+
 test("a clock falls in a room without a wall, and the keyboard hangs one as the hand does", () => {
   const {clock, advance, pending} = clockWith(new Map());
   const bare = room();

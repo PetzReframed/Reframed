@@ -115,6 +115,10 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
                                                        button: 0, buttons, target: scene});
   Object.assign(baby, {
     state, nodes, toy, looks, overlay,
+    drawing(detail) {
+      handlers["babyz-draw-order"]({detail});
+      return detail;
+    },
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws Babble,
     // the goal word 0 draws, which plays action 2 again each time it ends.
     land() {
@@ -331,6 +335,18 @@ test("a baby that is not tired giggles with action 26 or PickFrom3(24, 22, 21)",
   baby.word = 4;
   baby.updates(2);
   assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[26], GIGGLES[21], GIGGLES[22]]);
+});
+
+test("only a toy checking the head asks the drawing for this baby's ball 35 and illness", () => {
+  const baby = tickleBaby();
+  baby.land();
+  baby.nodes["baby-energy"].dataset.brain5 = "90";
+  const plain = baby.drawing({});
+  assert.equal(plain.illness, undefined);
+  assert.equal(plain.headY, undefined);
+  const toy = baby.drawing({toyTargets: true, heads: true});
+  assert.deepEqual(toy.rect, [483, 543, 517, 607]);
+  assert.deepEqual([toy.bathtub, toy.headY, toy.illness], [false, 552, 90]);
 });
 
 test("the Blue Brush tickles only while it brushes the top of the head", () => {
