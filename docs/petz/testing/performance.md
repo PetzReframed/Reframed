@@ -70,6 +70,13 @@ Supply a baseline commit to reuse one saved household across two builds. The gam
 early, check `measure.json` for the last count reached and completed rows. Reaching a count alone
 does not show how well the game runs at that count.
 
+Use `worker-20-crowded-abba` to check how much the result varies with run order. Provide a
+baseline commit for this workload. It measures 2, 10, 20 and 50 pets at 20 presentation
+FPS in four fresh browser contexts, in baseline, candidate, candidate, baseline order.
+Each count settles for 40 updates and runs for 180 updates or 180 seconds. The worker
+runs release code without the profiler or pointer probe. The household is fixed across
+the four runs. The pets still choose their own actions.
+
 ## Repeating a ten-pet Family Room comparison
 
 Select `worker-20-abba` in [Measure Petz room performance](../../../.github/workflows/petz-room-performance.yml)

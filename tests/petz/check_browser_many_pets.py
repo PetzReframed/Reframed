@@ -791,7 +791,7 @@ def main():
     parser.add_argument('--allocation-profile', choices=('main','worker'), help='sample V8 allocations after this runtime’s largest, highest-FPS room measurement')
     parser.add_argument('--motion-census', action='store_true', help='sample motion bytes separately after the largest high-rate room lane')
     parser.add_argument('--baseline-origin', help='compare a second loopback game server using one newly adopted household')
-    parser.add_argument('--repeat-worker-20', action='store_true', help='compare two and ten pets on the worker in A1/B1/B2/A2 order')
+    parser.add_argument('--repeat-worker-20', action='store_true', help='compare Family Room counts on the worker at 20 FPS in A1/B1/B2/A2 order')
     parser.add_argument('--repeat-main-20', action='store_true', help='measure eight pets at 20 FPS in release main in A1/B1/B2/A2 order, profiling B2 and A2 after timing')
     parser.add_argument('--release', action='store_true', help='serve and verify the release-transformed game modules')
     parser.add_argument('--workload', choices=['family', 'back-yard-rain', 'restored-yard'], default='family', help='room measurement workload')
@@ -816,8 +816,9 @@ def main():
         if not counts or not a.out or url.scheme != 'http' or url.hostname != '127.0.0.1' or not url.port or url.username or url.password or url.path or url.query or url.fragment:
             parser.error('--baseline-origin requires --measure, --out and an http://127.0.0.1:PORT origin')
     if a.repeat_worker_20 and not (a.baseline_origin and a.workload == 'family' and runtimes == ['worker']
-                                   and counts == [2, 10] and (a.fps or [20]) == [20] and not a.profile_worker and not a.allocation_profile):
-        parser.error('--repeat-worker-20 requires a baseline and unprofiled worker runs with 2,10 pets at 20 FPS in Family Room')
+                                   and counts in ([2, 10], [2, 10, 20, 50]) and (a.fps or [20]) == [20]
+                                   and not a.profile_worker and not a.allocation_profile):
+        parser.error('--repeat-worker-20 requires a baseline and unprofiled worker runs with 2,10 or 2,10,20,50 pets at 20 FPS in Family Room')
     repeat = a.repeat_main_20 or a.repeat_worker_20
     if a.repeat_main_20 and not (a.baseline_origin and a.release and a.workload == 'family' and runtimes == ['main']
                                  and counts == [8] and (a.fps or [20]) == [20] and not a.profile_worker):

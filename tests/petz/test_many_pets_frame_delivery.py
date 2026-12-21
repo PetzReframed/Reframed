@@ -87,7 +87,12 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     runtime_evidence('http://127.0.0.1', release)
 
-    def test_worker_comparison_restores_the_same_household_and_keeps_both_counts(self):
+    def test_worker_comparison_restores_the_same_household_and_keeps_all_counts(self):
+        for counts in ([2, 10], [2, 10, 20, 50]):
+            with self.subTest(counts=counts):
+                self.check_worker_comparison(counts)
+
+    def check_worker_comparison(self, expected_counts):
         import json
         from pathlib import Path
         from tempfile import TemporaryDirectory
@@ -99,10 +104,10 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
         def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, directory, *, shared, **options):
             self.assertFalse(options['profile_worker'] or options['profile_main'])
             if not origins:
-                shared.update(household=[{'id': i} for i in range(10)])
+                shared.update(household=[{'id': i} for i in range(max(counts))])
             origins.append(origin)
-            ids = [p['id'] for p in shared.pop('household')] if len(origins) > 1 else list(range(10))
-            self.assertEqual(ids, list(range(10)))
+            ids = [p['id'] for p in shared.pop('household')] if len(origins) > 1 else list(range(max(counts)))
+            self.assertEqual(ids, list(range(max(expected_counts))))
             return dict(status='passed', counts=counts, runtimes=runtimes, presentationFps=options['rates'],
                         settle=settle, updates=updates, seconds=seconds, householdIds=ids, petsByCount={str(n): ids[:n] for n in counts},
                         roomOptions={'room': options['workload']}, served={'modules': 'release', 'origin': origin},
@@ -111,7 +116,7 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
 
         with TemporaryDirectory() as tmp:
             out = Path(tmp) / 'runs'
-            args = ['check', '--measure', '2,10', '--fps', '20', '--repeat-worker-20', '--release',
+            args = ['check', '--measure', ','.join(map(str, expected_counts)), '--fps', '20', '--repeat-worker-20', '--release',
                     '--baseline-origin', baseline, '--out', str(out)]
             with (patch('sys.argv', args), patch.object(runner, 'room_server') as server,
                   patch.object(runner, 'sync_playwright'), patch.object(runner, 'runtime_config'),
@@ -123,7 +128,7 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
         self.assertEqual(origins, [baseline, candidate, candidate, baseline])
         self.assertEqual(list(report['workerRepeats']), ['A1', 'B1', 'B2', 'A2'])
         for rows in report['workerRepeats'].values():
-            self.assertEqual([row['pets'] for row in rows], [2, 10])
+            self.assertEqual([row['pets'] for row in rows], expected_counts)
 
     def test_linux_samples_exclude_guest_ticks_and_shared_browser_pages(self):
         from tests.petz import check_browser_many_pets as runner
