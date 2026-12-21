@@ -180,6 +180,8 @@ class InstalledChestTests(unittest.TestCase):
                    (0x40e5aa, "mov al, byte ptr [eax + 0x3dcd]"), (0x681f17, "call dword ptr [edx + 0x264]"),
                    (0x681f2f, "mov cl, byte ptr [eax + 0x4568]"), (0x681f37, "jne 0x681f49"),
                    (0x681f3c, "cmp dword ptr [edx + 0x4544], 1"), (0x681f4c, "call 0x682cff")])
+        # The Cracker Box and Cookie Jar use Sprite_TBox's caseable flag.
+        self.same([(0x6a9fed, "mov byte ptr [eax + 0x3dcd], 1")])
         # Ball, Doll, picture frame, Rattle, Watering Can and seed boxes allow it.
         # Unlike its box, a single seed refuses a slot even though the module has an Away picture.
         self.same([(0x6a966c, "mov byte ptr [eax + 0x3dcd], 1"), (0x6a880e, "mov byte ptr [eax + 0x3dcd], 0")])
@@ -283,7 +285,8 @@ class RebuiltChestTests(unittest.TestCase):
                                     ("toy-car", 40, 37), ("tulip-seeds", 33, 34), ("daisy-seeds", 35, 35),
                                     ("rose-seeds", 37, 35), ("bubble-machine", 43, 35), ("flowers", 21, 39),
                                     ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21),
-                                    ("medicine-bottle", 23, 47), ("block-bucket", 46, 54)):
+                                    ("medicine-bottle", 23, 47), ("block-bucket", 46, 54),
+                                    ("cracker-box", 67, 41), ("cookie-jar", 56, 49)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
         self.assertNotIn("medicine-dropper", pictures)
@@ -356,6 +359,7 @@ class RebuiltChestTests(unittest.TestCase):
             "Rattle": ("Rattle",),
             "SBox": ("Tulip Seeds", "Daisy Seeds", "Rose Seeds"),
             "Spoon": ("Spoon",),
+            "TBox": ("Cracker Box", "Cookie Jar"),
             "WCan": ("Watering Can",),
         }
         for base, names in classes.items():

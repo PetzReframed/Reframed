@@ -1825,25 +1825,36 @@ test("the module's copies on one page bind each movable toy once", () => {
 // event a toy raises runs the toy's own listener and bubbles to the room's scene, where a box listens for a treat let
 // go over it. The jar's RestingA, GrabbedA and DroppedA frames span (0, 34)-(36, 100), and its FloorLidOpen frame, the
 // raised lid, (0, 0)-(36, 100).
-function kitchenBoxPage(sounds) {
-  const toys = [], heard = {};
-  const doc = {addEventListener() {}, getElementById: id => toys.find(toy => toy.id === id) ?? null};
-  let scene;
-  function made(id, dataset) {
-    const toy = ballToy(id, dataset);
-    scene ??= Object.assign(toy.closest(), {
-      addEventListener(type, fn) { (heard[type] ??= []).push(fn); },
+function kitchenBoxPage(sounds, travelling = false) {
+  const toys = [], doc = new EventTarget();
+  function room(name) {
+    return Object.assign(new EventTarget(), ballScene(), {
+      dataset: {room: name}, append(view) { view.parentElement = this; },
       querySelectorAll(selector) {
         const [, kind] = /data-toy-kind="([\w-]+)"/.exec(selector) ?? [];
-        return toys.filter(each => kind && each.dataset.toyKind === kind && !each.id.includes("-closet-"));
+        return toys.filter(each => each.closest(".scene") === this && each.dataset.toyKind === kind &&
+                            !each.id.includes("-closet-"));
       },
     });
+  }
+  const scene = room("Kitchen"), family = room("Family Room");
+  const rooms = [scene, family].map(area => ({dataset: area.dataset, querySelector: () => area}));
+  const chest = ["babyz-chest", "chest-picture-cracker-box", "chest-picture-cookie-jar"];
+  doc.getElementById = id => travelling && chest.includes(id) ? {} : toys.find(toy => toy.id === id) ?? null;
+  doc.querySelectorAll = selector => selector === "section.house-room" ? rooms :
+    selector === ".movable-toy [role=button]" ? [...toys] : [];
+  function made(id, dataset) {
+    const toy = ballToy(id, dataset);
+    scene.append(toy.ownerSVGElement);
     Object.assign(toy, {
-      ownerDocument: doc, closest: () => scene, removeAttribute(key) { delete this[key]; },
+      ownerDocument: doc, closest: () => toy.ownerSVGElement.parentElement, removeAttribute(key) { delete this[key]; },
       dispatchEvent(event) {
         sounds.push(event.type);
         if (typeof this[event.type] === "function") this[event.type](event);
-        for (const fn of heard[event.type] ?? []) fn(event);
+        if (event.bubbles) {
+          this.closest(".scene").dispatchEvent(event);
+          doc.dispatchEvent(event);
+        }
       },
     });
     Object.assign(toy.ownerSVGElement, {
@@ -1879,7 +1890,7 @@ function kitchenBoxPage(sounds) {
   const cookie = made("kitchen-cookie", {toyKind: "cookie", room: "Kitchen", edible: "100"});
   cookie.ownerSVGElement.display = "none";
   toys.push(box, ...crackers, jar, cookie);
-  return {doc, box, crackers, jar, lid, cookie, scene};
+  return {doc, box, crackers, jar, lid, cookie, scene, family};
 }
 
 test("a press on the Cracker Box's top gives the hand a cracker of the class it drew, and the box makes the next", () => {
@@ -1945,6 +1956,57 @@ test("a press on the Cracker Box below its top lifts the box by (300, 300) with 
 function letGo(toy, x, y) {
   toy.pointermove({...HAND, clientX: x, clientY: y});
   toy.pointerup({...HAND, clientX: x, clientY: y, timeStamp: 31});
+}
+
+for (const [kind, lift, take, x, y] of [["box", 125, 124, 400, 392], ["jar", 180, 140, 415, 440]]) {
+  test(`the Kitchen's ${kind} gives and takes snacks where the chest left it, including after a reload`, () => {
+    const records = new Map();
+    const open = () => {
+      const store = {...keptIn(records), removeItem: key => records.delete(key)};
+      const time = clockWith(store, () => 0);
+      const page = kitchenBoxPage([], true);
+      page.doc.addEventListener("babyz-chest-drop", ({detail}) => {
+        assert.equal(detail.toy, page[kind]);
+        if (detail.point[0] < 80) detail.slot = 0;
+      });
+      for (const toy of [...page.crackers, page.cookie, page[kind]]) bindNurseryToy(toy, time.clock);
+      restoreMembership(page.doc, time.clock);
+      return {...page, ...time};
+    };
+    const page = open(), container = page[kind];
+    container.pointerdown({...HAND, clientX: 110, clientY: lift});
+    letGo(container, 340, 400);
+    assert.equal(container.dataset.chestSlot, "0");
+    const hand = {...HAND, clientX: 400, clientY: 400};
+    container.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: {scene: page.family, pointer: hand}}));
+    letGo(container, 400, 400);
+    assert.equal(container.closest(".scene"), page.family);
+    const snack = room => {
+      const bin = room[kind];
+      const press = {...HAND, clientX: 110, clientY: take, target: bin};
+      if (kind === "jar" && !room.lid().includes("FloorLidOpen")) bin.pointerdown(press);
+      bin.pointerdown(press);
+      assert.equal(room.scene.dataset.heldToy, undefined);
+      const toy = room.doc.getElementById(room.family.dataset.heldToy);
+      assert.equal(toy.dataset.toyKind, kind === "jar" ? "cookie" : "cracker");
+      assert.equal(toy.closest(".scene"), room.family);
+      return toy;
+    };
+    const returned = snack(page);
+    letGo(returned, x, y);
+    assert.equal(page.doc.getElementById(returned.id), null);
+    const loose = snack(page);
+    letGo(loose, 450, 450);
+    page.pagehide();
+    const again = open();
+    assert.equal(again[kind].closest(".scene"), again.family);
+    assert.equal(again.doc.getElementById(loose.id).closest(".scene"), again.family);
+    const eaten = snack(again);
+    again.doc.dispatchEvent(new CustomEvent("babyz-treat-eaten", {detail: {toy: eaten.id}}));
+    assert.equal(again.family.dataset.heldToy, undefined);
+    assert.equal(again.doc.getElementById(eaten.id), null);
+    assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:toys")).copies, [loose.id]);
+  });
 }
 
 test("the Cookie Jar's top opens and shuts its lid, and only the open jar gives the hand its cookie", () => {

@@ -944,9 +944,10 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   const chest = toy.ownerDocument.getElementById?.("babyz-chest");
   // Block.toy sets GetCaseable but has no AwayA strip. Only loose blocks can travel, never the hidden models.
   const caseable = chest && (block ? isClosetCopy(toy) : toy.ownerDocument.getElementById("chest-picture-" + kind));
-  // A box or Medicine Bottle can give the hand a seed or dropper after travelling. The new toy
-  // uses the original room's sounds but has no chest slot of its own (0x6a880e, 0x6243b0).
-  const changesRoom = caseable || (chest && (sown || dropper));
+  // After its container travels, the hand takes a seed, dropper or snack in the new room.
+  // These still use the original room's sounds and have no chest slot of their own.
+  const followsContainer = chest && (sown || dropper || treat);
+  const changesRoom = caseable || followsContainer;
   const awayFrame = caseable?.firstElementChild;
   const listeners = [];
   function inRoom(type, handle) {
@@ -3169,7 +3170,7 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   }
   toy.addEventListener("babyz-closet-grab", event => {
     const press = event.detail;
-    const target = (sown || dropper) && chest && press.target?.closest(".scene");
+    const target = followsContainer && press.target?.closest(".scene");
     if (target && target !== scene) {
       arriveIn(target);
       if (sown) {

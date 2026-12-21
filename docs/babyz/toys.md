@@ -1189,7 +1189,7 @@ These deviations follow from what the page has:
 
 ### Carrying a toy between rooms
 
-The house has one [travelling chest](rooms.md#travel). The hand can store balls, the Rattle, Intercom, Floor Piano, Drum, Train, Plane, Firetruck, books, Ducky, plush animals, Thermometer, picture frames, Watering Can, seed boxes, pillows, Blue Brush, Stuffed Man, Rag, Sponge, Towel, Cuckoo Clock, Red Toy Car, Bubble Machine, Flowers, Medicine Bottle, Block Bucket, loose blocks and the small dolls. The Big Teddy Bear stays outside. Other toys, food and garments have no chest transfer on the page yet.
+The house has one [travelling chest](rooms.md#travel). The hand can store balls, the Rattle, Intercom, Floor Piano, Drum, Train, Plane, Firetruck, books, Ducky, plush animals, Thermometer, picture frames, Watering Can, seed boxes, pillows, Blue Brush, Stuffed Man, Rag, Sponge, Towel, Cuckoo Clock, Red Toy Car, Bubble Machine, Flowers, Medicine Bottle, Cracker Box, Cookie Jar, Block Bucket, loose blocks and the small dolls. The Big Teddy Bear stays outside. Other toys, food and garments have no chest transfer on the page yet.
 
 [The hand](../../web/babyz/intercom.mjs) hides the stored toy while the [chest](../../web/babyz/chest.mjs) shows a copy of its picture. The house prepares one storage picture per kind from `AwayA` of the toy's `_AWAY` strip. If that picture is missing the chest uses the block's current face, the doll's previous pose or another toy's resting picture. On pickup the original toy moves to the active scene, where it uses that room's floor, walls and bath. Its own sounds still use the bank prepared with its original room. The [storage key](storage.md#travelling-toys) stays the same. A closet continues making copies in its own room even if its original model has moved.
 
@@ -1350,6 +1350,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 | [Copied picture frames fell off the wall](bugs/port/copied-picture-frames-fell-off-the-wall.md) | Camera and closet copies could only rest on the floor, even in a room with a free wall. |
 | [The Back Yard ran slowly](bugs/port/slow-back-yard.md) | The bunny moved slowly and had too few chances to visit. The same delay stretched the waits between outdoor sounds. |
 | [Block Bucket travel](bugs/port/block-bucket-travel.md) | The Toy Chest left the bucket and individual blocks in the Playroom. |
+| [Take snacks to another room](bugs/port/snacks-in-the-chest.md) | The chest carries the box and jar. Snacks come out where the container is. |
 | [Medicine Bottle travel](bugs/port/medicine-bottle-travel.md) | The chest would not take the bottle, and dispensing and returning the dropper depended on the starting room. |
 | [Flowers could not travel in the Toy Chest](bugs/port/flowers-could-not-travel.md) | The Attic's bowl was missing from the chest. A butterfly could also keep aiming for a toy moved to another room. |
 | [Butterflies moved slowly and visited too rarely](bugs/port/slow-butterflies.md) | An incorrect update interval stretched flight, visits and the time between signals to the baby. |

@@ -16,6 +16,7 @@ from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import MILK, bitmap, single_pose
 from tests.babyz.test_room_inventory import catalogue
 from tests.petz.fixtures.resource_pe import resource_pe
+from tools.babyz.chest import chest_pictures
 from tools.babyz.kitchen_browser import saved_foods, write_kitchen_page
 from tools.babyz.nursery_browser import saved_toy_placements
 from tools.babyz.kitchen_closet import catalogue_order, closet_view
@@ -1060,6 +1061,17 @@ class KitchenSceneTests(unittest.TestCase):
             self.assertIn(f'toyScene.addEventListener("babyz-{event}", () => playFoley({call}));', html)
         self.assertIn("Take the rag from the food closet too, and hold it over the baby to give the baby a wipe.", html)
         self.assertNotIn("Drag the sponge", html)
+
+    def test_chest_uses_the_box_and_jar_away_pictures_without_offering_loose_treats(self):
+        for name, strip in (("Cracker Box", "Cracker_Box_X1"), ("Cookie Jar", "Cookie_Jar_X1")):
+            (self.toys / f"{name}.toy").write_bytes(resource_pe({
+                (6, 63): string_block(strip),
+                **filmstrip(strip.upper() + "_AWAY", (("AwayA", (0, 0, 4, 6), 125, 4),))})[0])
+        pictures = chest_pictures(self.root, COLORS)
+        for kind in ("cracker-box", "cookie-jar"):
+            self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="4" height="6"', pictures)
+        self.assertNotIn('id="chest-picture-cracker"', pictures)
+        self.assertNotIn('id="chest-picture-cookie"', pictures)
 
     def test_page_carries_the_first_fill_cracker_box_with_its_crackers_and_sounds(self):
         self.write_toys()
