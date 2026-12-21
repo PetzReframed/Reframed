@@ -150,10 +150,17 @@ export function bindSpoon(doc, clock = globalThis) {
   }
 }
 
-function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take) {
-  let scene = spoon.closest(".scene");
-  const timers = scene.babyzTimers?.forToy() ?? clock;
+function spoonControls(spoon, clock) {
+  const scene = spoon.closest(".scene");
+  const timers = scene.babyzTimers ?? clock;
   const hit = spoon.querySelector("rect");
+  // Only this copy's pending dip should travel when the chest changes rooms.
+  return {scene, hit, timers: timers.forToy?.() ?? timers};
+}
+
+function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take) {
+  const {scene: start, timers, hit} = spoonControls(spoon, clock);
+  let scene = start;
   const pair = key => spoon.dataset[key].split(",").map(Number);
   const rect = pair("drawRect");
   const resting = live && Object.fromEntries(["holdBall", "mouthBall", "dipBall", "drawRect"]
@@ -424,7 +431,8 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take
   });
   function putAway() {
     timers.clearTimeout(timer);
-    svg.remove();
+    const view = spoon.closest("svg");
+    view.remove();
   }
   function travel(room) {
     scene = room;

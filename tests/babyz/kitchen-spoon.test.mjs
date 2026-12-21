@@ -343,6 +343,19 @@ test("a press on the shut food closet opens it, and its strips shut it, each wit
   assert.equal(sounds.length, 2);
 });
 
+test("a stationary Spoon schedules and cancels its update on the Kitchen's own clock", () => {
+  const k = kitchen(), pending = new Set();
+  k.scene.babyzTimers = {
+    setTimeout(callback, delay) { assert.equal(delay, 30); pending.add(callback); return callback; },
+    clearTimeout(callback) { pending.delete(callback); },
+  };
+  k.press([520, 110]);
+  k.press([425, 40]);
+  assert.equal(pending.size, 1);
+  k.cancel();
+  assert.equal(pending.size, 0);
+});
+
 function travellingSpoon(model = null) {
   const records = new Map([["babyz:toy-chest", JSON.stringify({name: "Frog", open: true, x: 280, y: 80})]]);
   const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
