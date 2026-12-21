@@ -31,6 +31,13 @@ marker and the content-addressed files it references. The container checks the e
 files and their compressed copies under the account that serves the game. The build's
 reconstructed source, private saves and unrelated files stay outside the image.
 
+With the packaged house enabled, the server remembers the last three distinct stock
+pages by their SHA-256 hashes. It keeps one copy of each referenced asset in
+`/data/engine-releases/babyz`. A rollback brings that page back to the front.
+When an open tab asks for an earlier file, the server checks its content hash before
+sending it. The current page and its compressed files always come from the image.
+Older copies of the HTML, saves and separately mounted rooms stay out of this cache.
+
 ### Mount a separate build
 
 Leave `BABYZ_ENABLED=false` and mount only the stock build's `house` directory.

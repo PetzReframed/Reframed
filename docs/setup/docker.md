@@ -341,7 +341,9 @@ not an image-size or gameplay-speed benchmark.
 To enable the [Babyz house](../babyz/assets.md#offer-the-house-in-the-game-chooser)
 included in the production image, set `BABYZ_ENABLED=true` and `PETZ_GAME_CHOOSER=true`.
 The runtime export contains only the stock house and its referenced files. Its compressed
-copies live under `/app/asset-compression/babyz`.
+copies live under `/app/asset-compression/babyz`. The [stock house cache](../babyz/assets.md#offer-the-house-in-the-game-chooser)
+under `/data/engine-releases/babyz` keeps shared resources once across the last three distinct page builds.
+An old tab can finish loading the files from its own build after an update.
 
 For a separate read-only mount, leave `BABYZ_ENABLED=false`.
 Set `BABYZ_HOUSE_DIR` for a mounted stock house in the chooser or `BABYZ_NURSERY_DIR` for a private prepared page.

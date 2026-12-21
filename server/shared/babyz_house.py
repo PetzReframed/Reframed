@@ -8,12 +8,16 @@ ASSET_TYPES = {'js': 'text/javascript', 'mjs': 'text/javascript', 'css': 'text/c
 ASSET_LIMIT = 32768
 
 
+def is_asset_name(name):
+    return isinstance(name, str) and bool(re.fullmatch(r'[a-f0-9]{64}\.[a-z]+', name)) and name[65:] in ASSET_TYPES
+
+
 def referenced_assets(page):
     names = set(re.findall(r'"\./assets/([^"]+)"', page.decode('utf-8')))
     if len(names) > ASSET_LIMIT:
         raise ValueError('Too many Babyz resources')
     for name in names:
-        if not re.fullmatch(r'[a-f0-9]{64}\.[a-z]+', name) or name[65:] not in ASSET_TYPES:
+        if not is_asset_name(name):
             raise ValueError(f'Invalid Nursery resource name: {name}')
     return names
 

@@ -21,7 +21,7 @@ import threading
 from urllib.parse import urlsplit
 
 from deploy.compression import CompressionIndex, negotiate_encoding
-from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases
+from deploy.web_releases import ODDBALLZ_PREFIX, WebReleases, cached_house_asset, retain_house_assets
 from server.petz.import_assets import load_project_assets
 from server.petz.runtime_assets import load_runtime_assets
 from server.shared.babyz_house import ASSET_TYPES, HOUSE_MARKER, referenced_assets, stock_page_digest
@@ -266,12 +266,18 @@ def packaged_babyz_house(prepared, chooser, setting):
 
 
 def production_handler(base, proxy_host='', compression=(), releases=None, help_packet=None, babyz_nursery=None,
-                       babyz_house_dir=None):
+                       babyz_house_dir=None, babyz_cache=None):
     if babyz_house_dir and babyz_nursery is not None:
         raise ValueError('Choose one Babyz directory, either the stock house or a prepared Nursery')
     if babyz_house_dir and base.game_chooser:
         babyz_nursery = load_stock_house(babyz_house_dir)
         compression = (*compression, *babyz_compression(babyz_house_dir))
+        if babyz_cache is not None:
+            current = {file.name: body for route, (body, _, _, file) in babyz_nursery.items() if route != '/babyz/'}
+            previous = retain_house_assets(babyz_cache, babyz_nursery['/babyz/'][2].strip('"'), current)
+            for name, file in previous.items():
+                digest, suffix = name.split('.')
+                babyz_nursery['/babyz/assets/' + name] = (None, ASSET_TYPES[suffix], f'"{digest}"', file)
 
     class Handler(base):
         # The SHA-256 of a response body that was verified when the server started (send_verified_file).
@@ -460,7 +466,12 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                     body, content_type, _, file = babyz_nursery[path]
                     # The page and its text files go as the bundle files do: brotli or gzip from the startup check
                     # of the prepared directory's http-compression/, else plain.
-                    if any(index.codings(file) for index in compression):
+                    if body is None:
+                        body = cached_house_asset(file)
+                        if body is None:
+                            self.send_json(404, {'error': 'Not found'})
+                            return
+                    elif any(index.codings(file) for index in compression):
                         self.send_verified_file(file, content_type, snapshot=body)
                         return
                     # Safari plays a song from an audio element only when the server answers its byte ranges.
@@ -651,6 +662,8 @@ def main():
         server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', ''), compression=compression, releases=releases,
                                                                     help_packet=args.assets_dir / 'help' / 'petz5-help.json',
                                                                     babyz_house_dir=packaged or args.babyz_house_dir,
+                                                                    babyz_cache=(args.release_cache_dir / 'babyz'
+                                                                                 if packaged and args.release_cache_dir else None),
                                                                     babyz_nursery=load_babyz_nursery(args.babyz_nursery_dir) if args.babyz_nursery_dir else None))
     except (OSError, ValueError, KeyError, TypeError) as error:
         logging.error('Cannot start game backend: %s', error)
