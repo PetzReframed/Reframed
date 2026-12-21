@@ -98,10 +98,17 @@ def pickup_point(page, pose, *, touch=False):
             // On a fitted phone a fractional ball centre can round onto the toy beside it.
             // Aim at a whole client pixel and keep the contact inside the same pickup ball.
             const px = touch ? Math.round(p.x) : p.x, py = touch ? Math.round(p.y) : p.y;
-            function clear(dx, dy) {
+            function free(dx, dy) {
               const target = document.elementFromPoint(px + dx, py + dy);
-              if (target?.closest(".scene") !== room ||
-                  target.closest("input,button,.movable-toy,.diaper-genie,#babyz-chest,#house-controls")) return false;
+              return target?.closest(".scene") === room &&
+                !target.closest("input,button,.movable-toy,.diaper-genie,#babyz-chest,#house-controls");
+            }
+            // Chromium can redirect a finger press to a nearby interactive image.
+            // Keep controls clear of the finger, even for a small pickup ball.
+            const finger = [-14, 0, 14];
+            if (touch && !finger.every(dx => finger.every(dy => free(dx, dy)))) continue;
+            function clear(dx, dy) {
+              if (!free(dx, dy)) return false;
               if (!touch) return true;
               const local = new DOMPoint(px + dx, py + dy).matrixTransform(matrix.inverse());
               const bx = Math.floor(local.x), by = Math.floor(local.y);
@@ -1262,7 +1269,10 @@ def check_touch(browser, house, adoption):
       window.touches = [];
       document.addEventListener("pointerdown", e => {
         const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(pose.getScreenCTM().inverse());
+        const hit = document.elementFromPoint(e.clientX, e.clientY);
         window.pickup = {target: e.target.id || e.target.localName, toy: e.target.closest(".movable-toy")?.id,
+          control: e.target.closest("#babyz-chest,#house-controls,.diaper-genie")?.id,
+          direct: hit?.id || hit?.localName, pointer: e.pointerType,
           client: [e.clientX, e.clientY], local: [p.x, p.y], frame: pose.getAttribute("href")};
       }, {capture: true, once: true});
       for (const type of ["pointerdown", "pointerup", "pointercancel"]) {
