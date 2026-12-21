@@ -10244,6 +10244,27 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (doc.getElementById("babyz-saved-baby") && stored?.favoriteFood === undefined) return;
     pickSomethingToWant(true);
   }
+  function shortenCountdown(diaper) {
+    // HandleBiorhythms checks the Area's direct BabyMatch list before the baby's fullness
+    // (0x55a6c7–0x55a893). The hand leaves the baby in the room. A high chair or tub hosts it.
+    const time = now();
+    const minutes = ({time: last = 0}) => Math.trunc((time - last) / 60);
+    let roomReady = true;
+    for (const [pose, other] of hands) {
+      const place = other.seat();
+      if (!inView(pose) || place?.chair !== undefined || place?.state === "tubdrop" || place?.state === "bath") continue;
+      const clock = other.baby.diaper;
+      if (!clock || minutes(clock) <= 10 || clock.countdown <= 1680) {
+        roomReady = false;
+        break;
+      }
+    }
+    // The 5% draw still runs for a full baby. RunUpdate increments +0x46c8 even in the hand.
+    if (((roomReady && percentChance(5)) || fullness() > 80) && diaper.countdown > 1680 &&
+        activeTicks() > 2520 && minutes(diaper) > 30) {
+      diaper.countdown = rand2(15, 120, random) * 14;
+    }
+  }
   function biorhythms() {
     driftCare();
     // Field 0x46e0 counts these updates across rooms. At 1,209,600 the count starts over and
@@ -10272,6 +10293,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // RunUpdate checks hunger (0x55a5dd–0x55a64c) and the diaper (0x55a96c–0x55aaa3) before
     // state dispatch, even in the hand or during a fall (0x58814c–0x5881df).
     hunger();
+    shortenCountdown(diaper);
     dirtyDiaper(diaper);
     // After ten seconds a percent draw can clear the want while leaving the favorite (0x55aaa3-0x55ab5e).
     const want = baby.want;

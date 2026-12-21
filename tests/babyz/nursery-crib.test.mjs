@@ -1162,7 +1162,8 @@ test("a held baby and its crib share care updates while the cursor in another ro
 test("the falling and landing updates still check hiccups before resuming floor play", () => {
   for (const y of [500, 590]) {
     const baby = nursery({biorhythms: true, words: [...DROP, 0, 116], brain3: 0});
-    baby.state.diaper = {status: 0, countdown: 4000, block: 0};
+    // The last dirty time is recent so the next draws are for hiccups.
+    baby.state.diaper = {status: 0, time: 1_800_000_000, countdown: 4000, block: 0};
     baby.press(500, 300);
     baby.move(500, y);
     baby.release(500, y);

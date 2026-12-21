@@ -1065,6 +1065,40 @@ class InstalledGoalManagerTests(unittest.TestCase):
             ("call", "dword ptr [edx + 0x928]"), ("je", "0x45417b"), ("mov", "cl, byte ptr [eax + 0x19]"),
             ("jne", "0x4541ab"), ("push", "3"), ("call", "dword ptr [eax + 0x3c]")])
 
+    def test_a_full_meal_or_room_chance_can_shorten_the_diaper_countdown(self):
+        # BabyMatch, a zero-flag GetHostList on the Area. The direct list screens each sprite
+        # through Match::ScreenAlpo, BabyMatch::Test and the sprite's slot +0x1c.
+        self.assertEqual(self.at(0x55a6c7, 0x55a6e2, 0x55a6ee, 0x55a6f0, 0x55a704, 0x4544ab),
+                         [("mov", "dword ptr [ebp - 0x5c], 0x6c8840"), ("mov", "ecx, dword ptr [0x7c7420]"),
+                          ("push", "0"), ("push", "0"), ("call", "0x4543f0"), ("call", "0x5e3a9f")])
+        self.assertEqual(self.at(0x5e3f8b, 0x5e3f90, 0x5e410a, 0x5e423d, 0x5ebf71, 0x4118cf),
+                         [("and", "edx, 8"), ("je", "0x5e40ec"), ("je", "0x5e41ef"),
+                          ("call", "dword ptr [edx + 0xc]"), ("call", "dword ptr [eax + 0x14]"),
+                          ("call", "dword ptr [edx + 0x1c]")])
+        self.assertEqual((self.slot(0x6c8840, 0xc), self.slot(0x6c8840, 0x14)), (0x5ebf18, 0x4118c0))
+        # The minima start high. Both must still exceed their limits to draw the five percent.
+        self.assertEqual(self.at(0x55a767, 0x55a76e, 0x55a7c8, 0x55a7dc, 0x55a7e2, 0x55a7f0, 0x55a813, 0x55a822),
+                         [("mov", "dword ptr [ebp - 0x24], 0x3e8"), ("mov", "dword ptr [ebp - 0x44], 0x2710"),
+                          ("mov", "eax, dword ptr [edx + 0x95460]"), ("fdiv", "qword ptr [0x6c8b40]"),
+                          ("call", "0x6b4fe4"), ("jle", "0x55a7f8"), ("mov", "eax, dword ptr [edx + 0x95458]"),
+                          ("jle", "0x55a82a")])
+        self.assertEqual(self.at(0x55a82f, 0x55a833, 0x55a835, 0x55a83c, 0x55a83e, 0x55a84e, 0x55a87c, 0x55a880),
+                         [("cmp", "dword ptr [ebp - 0x24], 0xa"), ("jle", "0x55a869"),
+                          ("cmp", "dword ptr [ebp - 0x44], 0x690"), ("jle", "0x55a869"), ("push", "5"),
+                          ("call", "dword ptr [edx + 0x394]"), ("cmp", "dword ptr [ebp - 0x40], 0x50"),
+                          ("jg", "0x55a893")])
+        # Fullness above 80 or the chance still needs this baby's countdown, RunUpdate count
+        # and own whole minutes since the last dirty diaper. Only the countdown changes.
+        self.assertEqual(struct.unpack("<d", self.read(0x6c8b40, 8))[0], 60)
+        self.assertEqual(self.at(0x55a8ab, 0x55a8b5, 0x55a8c1, 0x55a8f7, 0x55a90b, 0x55a911, 0x55a91c),
+                         [("cmp", "dword ptr [ecx + 0x95458], 0x690"), ("jle", "0x55a952"),
+                          ("cmp", "dword ptr [edx + 0x46c8], 0x9d8"), ("mov", "eax, dword ptr [edx + 0x95460]"),
+                          ("fdiv", "qword ptr [0x6c8b40]"), ("call", "0x6b4fe4"),
+                          ("cmp", "dword ptr [ebp - 0xc0], 0x1e")])
+        self.assertEqual(self.at(0x55a937, 0x55a939, 0x55a93b, 0x55a943, 0x55a94c),
+                         [("push", "0x78"), ("push", "0xf"), ("call", "0x4f9165"), ("imul", "eax, eax, 0xe"),
+                          ("mov", "dword ptr [ecx + 0x95458], eax")])
+
     def test_the_poop_plan_its_filter_and_the_diaper(self):
         for offset, target in POOP_SLOTS:
             self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
