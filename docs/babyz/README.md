@@ -145,6 +145,8 @@ Listen for [birds, a distant dog and other outdoor sounds](rooms.md#the-outdoor-
 
 ### Around the house
 
+If a toy rolls out of reach, choose [Clean Up Toyz…](toys.md#clean-up-toyz) near the room name and confirm. This puts away the loose toys in that room. Take them out again from the supply closets. Anything in the travelling chest or a baby's hands stays there.
+
 Move the [Train and Plane](toys.md#the-train-and-the-plane) in the larger Family Room. In the Kitchen, take a [Sponge](toys.md#the-sponge) or [Rag](toys.md#the-rag) from the open food closet. Wipe the baby with the Rag and put it back with a gentle release over the closet.
 
 A toy you throw can land on a ledge of the room and stay there: the top of the cabinet, the window sill and a box in the Attic, the changing table in the Clothes Closet, and the stone ledge of the fireplace and the couch in the Family Room. In every room, a toy you let go over the baby or over a toy lying behind it drops in front of them to the floor at their feet instead of stopping behind them ([what a falling toy meets](nursery.md#what-a-falling-toy-meets)).

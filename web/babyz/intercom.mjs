@@ -2523,11 +2523,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.dispatchEvent(ask);
     return ask.defaultPrevented;
   }
-  function putAway() {
+  function putAway(cleaning = false) {
     // SpriteCloset::MoveAlpoInside deletes the toy (VA 0x6615c1). A copy from a closet goes with its place, and the
     // room's own toy stays hidden, as the model of the closet's copies, also after a reload
     // (babyz/rooms.md#the-closets).
-    stacker?.remove();
+    stacker?.remove(cleaning);
     if (plushTimer !== null) clock.clearTimeout(plushTimer);
     for (const {id} of pending.values()) clock.clearTimeout(id);
     pending.clear();
@@ -2550,6 +2550,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // Blocked local storage keeps nothing to remove.
     }
   }
+  // Sprite_Case::CleanUpPlaypen checks the room's toys for GetCleanable, !GetRooted and GetPhysical
+  // (VA 0x6837b8–0x683870). Both potted plants, the magnets and the Big Teddy Bear clear GetCleanable.
+  // A mounted clock or frame is not physical. Use the original closet record even when the chest brought the toy here.
+  toy.addEventListener("babyz-clean-up-toy", ({detail}) => {
+    if (detail.scene !== scene || away || svg.getAttribute("display") === "none" ||
+        pointer !== null || keysPointer !== null || babyHolds() || toy.dataset.chestSlot !== undefined ||
+        toy.dataset.chairSlot !== undefined || toy.dataset.tubSlot !== undefined || toy.dataset.cabinetSlot !== undefined ||
+        plant || magnet || kind === "big-teddy-bear" || phase === "live" || (wallToy && !physical)) return;
+    away = true;
+    putAway(true);
+    detail.count++;
+  });
   toy.addEventListener("pointerdown", event => {
     if (!event.isPrimary || event.button !== 0) return;
     let key = 0, beating = false;

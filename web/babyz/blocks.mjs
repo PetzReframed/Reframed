@@ -510,8 +510,11 @@ export function bindBlock(body) {
       ...(block.host ? {stack: block.host.body.toy.id} : {}),
     }),
     // A block that goes back in the bucket or in a closet leaves its structure as one that the hand takes.
-    remove() {
+    remove(cleaning) {
+      // Clean Up Toyz removes the entire tower. Don't topple it or send event 17 between pieces.
+      if (cleaning) quiet++;
       grab(block);
+      if (cleaning) quiet--;
       blocks.splice(blocks.indexOf(block), 1);
       tidy(scene);
     },

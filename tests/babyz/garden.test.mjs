@@ -410,11 +410,25 @@ function growingPlant(record) {
   const time = clockWith(records, () => 0);
   bindNurseryToy(plant, time.clock);
   const touch = () => page.doc.dispatchEvent(new CustomEvent("babyz-toy-used", {detail: {toy: SEED_ID, room: true}}));
-  return {...time, plant, sounds, touch, saved: () => JSON.parse(records.get(SEED_KEY))};
+  return {...time, plant, sounds, touch, saved: () => records.has(SEED_KEY) ? JSON.parse(records.get(SEED_KEY)) : undefined};
 }
 
 const growing = {rect: [190, 100, 226, 136], friction: 30, elasticity: 20, size: 14, variety: 1, phase: "live",
                  stage: 2, wait: 10};
+
+test("Clean Up Toyz keeps a rooted plant growing and puts away loose seeds and picked flowers", () => {
+  for (const phase of ["seed", "dead", "live"]) {
+    const {plant, advance, pagehide, idle, saved} = growingPlant({...growing, phase});
+    const detail = {scene: plant.closest(".scene"), count: 0};
+    plant.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+    advance();
+    pagehide();
+    assert.equal(detail.count, phase === "live" ? 0 : 1);
+    assert.equal(idle(), phase !== "live");
+    if (phase === "live") assert.equal(saved().wait, 9);
+    else assert.equal(saved(), undefined);
+  }
+});
 
 test("a crawl through a live plant stirs its leaves and it settles in place through a reload", () => {
   const garden = growingPlant(growing);

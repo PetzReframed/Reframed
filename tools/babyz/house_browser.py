@@ -195,8 +195,8 @@ def banner_tips(library: PeFile) -> list[dict]:
     if not any((r.kind, r.name) == ("TXT", "BCYCLE_GLOBAL") for r in library.resources):
         return []
     # One-based rows of the stock table. Leave out the Windows menus, retail downloads, screen
-    # saver, unsupported actions and instructions for the original mouse bindings.
-    supported = {5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 21, 23, 26, 29, 30, 31, 32,
+    # saver and unsupported actions. The first two rows give the same right-drag tip.
+    supported = {1, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 21, 23, 26, 29, 30, 31, 32,
                  34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 46}
     requires = {6: "house-adopt-button", 9: "babyz-mic-button", 11: "babyz-mic-button"}
     for row in (12, 13, 14, 17, 18, 23, 26, 32, 42):
@@ -217,7 +217,7 @@ def banner_tips(library: PeFile) -> list[dict]:
     return tips
 
 
-def house_banner(library: PeFile, colors: list[str], width: int, height: int) -> str:
+def house_banner(library: PeFile, colors: list[str], width: int, height: int, *, voice: bool) -> str:
     # BannerSprite::set_draw_position and draw_font_bar (0x64b995, 0x64c2f4) put the caps at the bottom
     # corners of the shell. Only the plain middle needs to fill the space between them.
     frames = frames_of(library, "FONTBAR")
@@ -230,7 +230,10 @@ def house_banner(library: PeFile, colors: list[str], width: int, height: int) ->
                 f'preserveAspectRatio="none" href="{frame_source(frame, colors)}"/>')
 
     start, end = left["width"], width - right["width"]
-    tips = escape(json.dumps(banner_tips(library), separators=(",", ":")))
+    cycle = banner_tips(library)
+    if not voice:
+        cycle = [tip for tip in cycle if tip["needs"] not in {"babyz-say-word", "babyz-mic-button"}]
+    tips = escape(json.dumps(cycle, separators=(",", ":")))
     return (f'<div data-tips="{tips}" id="house-banner" hidden aria-hidden="true" style="position:absolute;pointer-events:none;'
             f'z-index:998;{style}"><svg viewBox="0 0 {width} {h}" width="100%" height="100%">'
             f'{piece(left, 0, start)}{piece(middle, start, end - start)}{piece(right, end, width - end)}'
@@ -348,7 +351,7 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
                   '</div>')
     controls = (f'<div class="house-controls" id="house-controls" hidden data-size="{width},{height}" '
                 f'data-first-room="{FIRST_ROOM}" data-corner="{layout["orientation"]}">{bar_html}{house_html}'
-                f'{house_banner(library, colors, width, height)}'
+                f'{house_banner(library, colors, width, height, voice=voice)}'
                 f'<script type="application/json" id="house-bar-corners">{json.dumps(corners)}</script></div>')
     # The bar's and the house's handlers play slot 0 of their sound lists (AlpoSprite::PlaySoundIndex through slot
     # +0x380 at VA 0x652d8d and 0x66b665). The camera plays its shutter.
@@ -467,13 +470,21 @@ Hold a toy near the baby to offer it.</p>
 <p>{INSTRUCTIONS} A baby resting in the crib stays in the Nursery.</p>
 <p>Use Back Up to keep a copy of your family and rooms. Use Restore to bring a backup back.</p>
 <form method="dialog"><button autofocus>Close</button></form></dialog>
+<dialog id="house-cleanup" class="house-panel" aria-labelledby="house-cleanup-title" aria-describedby="house-cleanup-prompt">
+<h2 id="house-cleanup-title">Clean Up Toyz</h2>
+<p id="house-cleanup-prompt">Put away all the loose toys in the <strong id="house-cleanup-room"></strong>?
+You can get toys back from the supply closets.</p>
+<form method="dialog"><button autofocus>Cancel</button> <button type="button" id="house-cleanup-confirm">Clean Up</button></form>
+</dialog>
 <dialog id="house-web" class="house-panel" aria-labelledby="house-web-title">
 <h2 id="house-web-title">Babyz on the Web</h2>
 <p>These links open GitHub in a new tab.</p>
 <p><a href="https://github.com/PetzReframed/Reframed/tree/main/docs/babyz" target="_blank" rel="noreferrer">Babyz guide</a></p>
 <p><a href="https://github.com/PetzReframed/Reframed" target="_blank" rel="noreferrer">Reframed project</a></p>
 <form method="dialog"><button autofocus>Close</button></form></dialog>"""
-    main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage}{book_artwork(game_dir)}{photo_palette(colors)}
+    main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}
+<button type="button" id="house-cleanup-button" aria-haspopup="dialog" aria-controls="house-cleanup">Clean Up Toyz…</button>
+<output id="house-cleanup-status" aria-live="polite"></output></p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage}{book_artwork(game_dir)}{photo_palette(colors)}
 {rooms_html}
 {help_panels}{care}
 {frame_model}{chest}{controls}<output id="baby-touch" aria-live="polite"></output>{POSE_VIEW.format(pose_view)}{save_copy_panel()}</main>"""

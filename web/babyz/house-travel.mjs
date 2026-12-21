@@ -122,6 +122,31 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       panel.showModal();
     });
   }
+  // Options > Clean Up Toyz (command 0x4e2e) asks before calling the chest's CleanUpPlaypen
+  // (VA 0x50c385, 0x50c3b5). The house asks every time. A dialog leaves the room's updates running.
+  const cleanup = doc.getElementById("house-cleanup"), status = doc.getElementById("house-cleanup-status");
+  if (cleanup) {
+    const name = doc.getElementById("house-cleanup-room");
+    doc.getElementById("house-cleanup-button").addEventListener("click", () => {
+      if (cleanup.open || !handFree()) return;
+      if (!house.hidden) close();
+      name.textContent = current;
+      status.textContent = "";
+      cleanup.showModal();
+    });
+    doc.getElementById("house-cleanup-confirm").addEventListener("click", () => {
+      if (!cleanup.open || name.textContent !== current || !handFree()) return;
+      cleanup.close();
+      const detail = {scene: scene(current), count: 0};
+      // A static list includes toys beyond the room edges, even as copies remove themselves from the scene.
+      for (const toy of detail.scene.querySelectorAll(".movable-toy [role=button]")) {
+        toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+      }
+      doc.dispatchEvent(new CustomEvent("babyz-toys-cleaned", {detail}));
+      status.textContent = !detail.count ? "No loose toys to put away." :
+        detail.count === 1 ? "Put away 1 toy." : "Put away " + detail.count + " toys.";
+    });
+  }
   const tips = JSON.parse(banner?.dataset.tips ?? "[]");
   let nextTip = 0, hint, controlLabel;
   function drawBanner() {
@@ -257,6 +282,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     }
     scene(room).append(controls);
     heading.textContent = room;
+    if (status) status.textContent = "";
     if (storageLine) storageLine.dataset.room = room;
     const arriving = baby(room);
     arriving.setAttribute("id", "room-entry-pose");

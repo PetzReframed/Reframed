@@ -198,6 +198,44 @@ test("the Frog chest moves the same ball to another room and back, including a r
   assert.deepEqual([...records.keys()], [key]);
 });
 
+test("Clean Up Toyz skips the chest and both hands, then puts a visiting ball away under its original key", () => {
+  const records = new Map(), {home, family, view, ball, doc, advance, pagehide} = travellingBall(records);
+  const clean = scene => {
+    const detail = {scene, count: 0};
+    ball.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+    return detail.count;
+  };
+  const hand = {...HAND, clientY: 152};
+  ball.pointerdown(hand);
+  assert.equal(clean(home), 0);
+  ball.pointerup(hand);
+  assert.equal(ball.dataset.chestSlot, "0");
+  assert.equal(clean(home), 0);
+  const pointer = {...HAND, pointerId: 2, clientX: 228, clientY: 109};
+  ball.dispatchEvent(new CustomEvent("babyz-chest-take", {detail: {scene: family, pointer}}));
+  assert.equal(view.parentElement, family);
+  ball.pointerup(pointer);
+  advance();
+  pagehide();
+  const actor = {actor: "guest", toy: ball.id};
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: actor}));
+  assert.equal(ball.dataset.babyHolder, "guest");
+  assert.equal(clean(family), 0);
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail: actor}));
+  assert.equal(clean(home), 0);
+  assert.equal(clean(family), 1);
+  assert.equal(clean(family), 0);
+  assert.equal(view.display, "none");
+  advance();
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toys")), {away: [ball.id], copies: []});
+  assert.equal(records.has("babyz:Family Room:toys"), false);
+  const next = travellingBall(records);
+  assert.deepEqual(next.restores, []);
+  assert.equal(next.view.display, "none");
+  assert.equal(next.view.parentElement, next.home);
+});
+
 test("only one baby gets the offered ball and a late drop cannot move it in another baby's hands", () => {
   const {ball, doc, home, advance} = travellingBall(new Map()), sounds = [];
   for (const type of ["babyz-star-ball-pickup", "babyz-star-ball-drop"]) {
@@ -964,6 +1002,7 @@ function playroomPage(kind = "firetruck", garment, drawn) {
     }
     Object.assign(toy.ownerSVGElement, {
       querySelector: () => toy,
+      getAttribute(key) { return this[key] ?? null; },
       setAttribute(key, value) { this[key] = value; },
       removeAttribute(key) { delete this[key]; },
       cloneNode() {
@@ -1014,6 +1053,44 @@ test("a closet's toy that the first fill does not place is copied from a hidden 
   bindMovableToys(second.doc, clockWith(store, () => 0).clock);
   assert.deepEqual(second.toys.map(toy => [toy.id, toy.ownerSVGElement.display, toy.transform]),
                    [["playroom-train", "none", undefined], ["playroom-train-closet-1", undefined, "translate(100 100)"]]);
+});
+
+test("Clean Up Toyz removes a lost closet copy and keeps its hidden model available", () => {
+  const records = new Map(), store = {...keptIn(records), removeItem: key => records.delete(key)};
+  const {clock, advance, pagehide} = clockWith(store, () => 0);
+  const page = playroomPage("train");
+  page.own.ownerSVGElement.display = "none";
+  bindMovableToys(page.doc, clock);
+  const copy = takeCopy(page, clock);
+  const pointer = {...HAND, clientX: 400, clientY: 400};
+  copy.pointerdown(pointer);
+  copy.pointerup(pointer);
+  advance();
+  pagehide();
+  const key = "babyz:Playroom:toy:" + copy.id;
+  assert.ok(records.has(key));
+  copy.setAttribute("transform", "translate(-600 120)");
+  for (const toy of [...page.toys]) toy["babyz-clean-up-toy"]({detail: {scene: toy.closest(".scene"), count: 0}});
+  pagehide();
+  assert.deepEqual(page.toys, [page.own]);
+  assert.equal(records.has(key), false);
+  assert.equal(records.has("babyz:Playroom:toys"), false);
+  assert.ok(takeCopy(page, clock));
+});
+
+test("Clean Up Toyz leaves potted plants and toys resting on the tray or floating in the tub", () => {
+  for (const [kind, host] of [["tall-green-plant", {}], ["yellow-flowers-plant", {}],
+                              ["rag", {chairSlot: "0"}], ["ducky", {tubSlot: "1"}]]) {
+    const records = new Map(), {clock} = clockWith(keptIn(records), () => 0);
+    const {own, doc} = playroomPage(kind);
+    bindMovableToys(doc, clock);
+    Object.assign(own.dataset, host);
+    const detail = {scene: own.closest(".scene"), count: 0};
+    own["babyz-clean-up-toy"]({detail});
+    assert.equal(detail.count, 0);
+    assert.equal(own.ownerSVGElement.display, undefined);
+    assert.equal(records.has("babyz:Playroom:toys"), false);
+  }
 });
 
 test("a garment is copied from its model in the room's template, also on the next page", () => {

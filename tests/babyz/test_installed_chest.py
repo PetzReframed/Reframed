@@ -47,6 +47,30 @@ class InstalledChestTests(unittest.TestCase):
                    (0x687b9a, "call 0x5f3ce9"), (0x5f3d0d, "call 0x683284"), (0x5f3d23, "call 0x5f3a73"),
                    (0x5f3d4d, "call 0x68329f")])
 
+    def test_clean_up_toyz_uses_the_active_room_and_refreshes_its_closets(self):
+        command = struct.pack("<H", 0x4e2e) + "&Clean Up Toyz...".encode("utf-16-le")
+        self.assertIn(command, self.exe.get("4", "120"))
+        # Warn first, then call Sprite_Case::CleanUpPlaypen(1) through the current chest.
+        self.same([(0x50c385, "call 0x509430"), (0x50c390, "cmp dword ptr [ebp - 4], 1"),
+                   (0x50c39a, "jne 0x50c3bb"), (0x50c3a2, "mov edx, dword ptr [0x7c905c]"),
+                   (0x50c3ab, "push 1"), (0x50c3b5, "call dword ptr [edx + 0x3fc]")])
+        self.assertEqual(at_rva(self.exe, 0x2e4f3c + 0x3fc, 4), struct.pack("<I", 0x683609))
+        # Skip the Family Room's Record Player, uncleanable toys, rooted plants, the chest and
+        # nonphysical toys. Mark the others for deletion before refreshing the supply closets.
+        self.assertEqual(self.names(0x7ad604, 0x7ad610), ["Family Room", "Record Player"])
+        self.same([(0x683698, "mov ecx, dword ptr [0x7c7420]"), (0x683765, "push 0x7ad604"),
+                   (0x683776, "push 0x7ad610"), (0x6837b8, "call dword ptr [eax + 0x1e4]"),
+                   (0x6837c5, "je 0x683873"), (0x6837d6, "jne 0x683873"),
+                   (0x6837f9, "call dword ptr [eax + 0x334]"), (0x683806, "jne 0x683873"),
+                   (0x683808, "mov ecx, dword ptr [0x7c905c]"), (0x683823, "je 0x683873"),
+                   (0x683842, "call dword ptr [eax + 0x1fc]"), (0x68384f, "je 0x683873"),
+                   (0x683851, "push 1"), (0x683870, "call dword ptr [edx + 0x7c]"),
+                   (0x683b1a, "push 1"), (0x683b24, "call dword ptr [edx + 0x58]")])
+        self.same([(0x40e6aa, "mov al, byte ptr [eax + 0x3dd4]"), (0x63f0ce, "mov byte ptr [eax + 0x3dd4], 1"),
+                   (0x637660, "mov byte ptr [eax + 0x3dd4], 0"), (0x637e30, "mov byte ptr [eax + 0x3dd4], 0"),
+                   (0x63234b, "mov byte ptr [ecx + 0x3dd4], 0")])
+        self.same([(0x1261, "mov byte ptr [esi + 0x3dd4], 0")], PeFile(self.game / "Resource/Toyz/Big Teddy Bear.toy"))
+
     def test_general_options_selects_a_chest_by_name_and_paints_its_thumbnail(self):
         options = self.exe.get("5", "128")
         for caption in ("General Options", "Choose a ToyChest"):

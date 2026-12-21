@@ -187,6 +187,19 @@ test("a Nursery picture mounts on the wall, carries its inset and reloads where 
   assert.deepEqual(translation(next.toy), [110, 37]);
 });
 
+test("Clean Up Toyz takes a loose picture frame and keeps one mounted on the wall", () => {
+  const {scene, toy, drop, advance, pending} = nurseryFrame(new Map());
+  const detail = {scene, count: 0};
+  toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+  assert.equal(detail.count, 0);
+  drop(38);
+  toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+  assert.equal(detail.count, 1);
+  advance();
+  assert.equal(pending(), 0);
+  assert.equal(toy.ownerSVGElement.getAttribute("display"), "none");
+});
+
 test("a frame needs seven pixels of clear wall below it and a speed of at most one to hang", () => {
   for (const [y, speed, blockers] of [[38, 0, ""], [37, 2, ""], [37, 0, "110,79,120,100"]]) {
     const records = new Map();

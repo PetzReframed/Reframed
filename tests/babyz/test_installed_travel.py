@@ -523,7 +523,8 @@ class InstalledTravelTests(unittest.TestCase):
 
     def test_banner_cycle_checks_frequency_and_loads_the_selected_duration(self):
         tips = banner_tips(PeFile(GAME / LIBRARY))
-        self.assertEqual(len(tips), 31)
+        self.assertEqual(len(tips), 32)
+        self.assertEqual(sum("right mouse button" in t["text"] for t in tips), 1)
         self.assertEqual({t["ticks"] for t in tips}, {200})
         self.assertEqual({t["chance"] for t in tips}, {1, 3})
         self.assertFalse(any("Screen Saver" in t["text"] or "www." in t["text"] for t in tips))

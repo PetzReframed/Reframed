@@ -343,6 +343,21 @@ test("a baby places a block on its own base and can reach the new top", () => {
   assert.equal(detail.top, top);
 });
 
+test("Clean Up Toyz puts away the whole tower without a fall and leaves its hidden models", () => {
+  const {scene, drop, toys, run, records} = room();
+  const base = drop(100, 300), top = drop(100, 270);
+  assert.ok(inStructure(base) && inStructure(top));
+  const events = [], detail = {scene, count: 0};
+  scene.addEventListener("babyz-event-to-all", event => events.push(event.detail.event));
+  for (const toy of [...toys]) toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+  run(8);
+  assert.equal(detail.count, 3); // The bucket and its two blocks.
+  assert.deepEqual(events, []);
+  assert.deepEqual(toys.map(toy => toy.id), ["playroom-block-1", "playroom-block-2"]);
+  assert.equal(records.has(key(base.id)), false);
+  assert.equal(records.has(key(top.id)), false);
+});
+
 test("a falling tower sends event 17 about the block that checked its support", () => {
   const {scene, drop} = room();
   const events = [];

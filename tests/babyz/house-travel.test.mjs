@@ -95,6 +95,10 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
       shortcutsByName.set(name, {button, panel, images});
     }
     for (const id of ["house-help-room", "house-help-hints", "house-adopt-error"]) ids[id] = element();
+    const cleanup = ids["house-cleanup"] = element();
+    cleanup.showModal = () => { cleanup.open = true; };
+    cleanup.close = () => { cleanup.open = false; };
+    for (const field of ["button", "confirm", "room", "status"]) ids["house-cleanup-" + field] = element();
   }
   if (movable) {
     controls.dataset.corner = "LL";
@@ -201,6 +205,56 @@ test("the bar only opens a panel with a free hand and gives help for the room ju
   assert.equal(doc.getElementById("house-help-room").textContent, "Kitchen");
   assert.equal(doc.getElementById("house-help-hints").textContent, "Kitchen hints");
   assert.ok(!shortcutsByName.get("web").panel.open);
+});
+
+test("Clean Up Toyz asks for the current room and refreshes shelves only after the confirmed returns", () => {
+  const {doc, rooms, navButton, buttons, tick} = housePage([], {shortcuts: true});
+  const panel = doc.getElementById("house-cleanup"), button = doc.getElementById("house-cleanup-button");
+  const name = doc.getElementById("house-cleanup-room"), status = doc.getElementById("house-cleanup-status");
+  const confirm = doc.getElementById("house-cleanup-confirm");
+  const playroom = rooms.get("Playroom").scene, nursery = rooms.get("Nursery").scene;
+  const actions = [], toys = ["rattle", "book"].map(kind => ({
+    dispatchEvent({type, detail}) {
+      assert.equal(type, "babyz-clean-up-toy");
+      assert.equal(detail.scene, nursery);
+      actions.push(kind);
+      detail.count++;
+    },
+  }));
+  nursery.querySelectorAll = selector => {
+    assert.equal(selector, ".movable-toy [role=button]");
+    return toys.splice(0);
+  };
+  doc.addEventListener("babyz-toys-cleaned", ({detail}) => actions.push(detail.count));
+  playroom.dataset.heldToy = "train";
+  button.fire("click");
+  assert.ok(!panel.open);
+  delete playroom.dataset.heldToy;
+  button.fire("click");
+  assert.equal(panel.open, true);
+  assert.equal(name.textContent, "Playroom");
+  panel.close(); // Cancel or Escape
+  confirm.fire("click");
+  assert.deepEqual(actions, []);
+  navButton.fire("click", {detail: 0});
+  buttons.get("Nursery").fire("click", {detail: 0});
+  tick();
+  tick();
+  button.fire("click");
+  assert.equal(name.textContent, "Nursery");
+  assert.deepEqual(actions, []);
+  confirm.fire("click");
+  assert.equal(panel.open, false);
+  assert.deepEqual(actions, ["rattle", "book", 2]);
+  assert.equal(status.textContent, "Put away 2 toys.");
+  button.fire("click");
+  confirm.fire("click");
+  assert.equal(status.textContent, "No loose toys to put away.");
+  navButton.fire("click", {detail: 0});
+  buttons.get("Playroom").fire("click", {detail: 0});
+  tick();
+  tick();
+  assert.equal(status.textContent, "");
 });
 
 test("timed tips skip unavailable controls, let focus speak first and fit the middle of the strip", () => {

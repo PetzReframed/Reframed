@@ -1148,6 +1148,14 @@ The house has one [travelling chest](rooms.md#travel). The hand can store balls,
 
 The [Red Toy Car](#the-red-toy-car) stays quiet in storage. Take it out and it drives on its new room's floor, checking that room for obstacles. The [car checks](../../tests/babyz/toy-car.test.mjs) take one to the Family Room by touch and drive it back in the Playroom after a reload.
 
+### Clean Up Toyz
+
+On the house page, choose **Clean Up Toyz…** near the room name. Check the room in the prompt, then choose **Clean Up** to put away its loose toys, including any that have rolled out of reach. **Cancel** or Escape leaves them alone. You can take toys out again from the supply closets. A book returns to its shelf once the last copy is put away, even from another room.
+
+The [house](../../web/babyz/house-travel.mjs) asks for a free hand and leaves the game running during the prompt. The [toy](../../web/babyz/intercom.mjs) uses the same [saved closet record](storage.md#travelling-toys) as a manual return. A whole block tower goes away together. The chest and its contents, toys held by babies, toys on the high chair tray or in the tub, the Big Teddy Bear, potted plants, rooted flowers, magnets and wall-mounted clocks and frames stay put. Loose frames and fallen clocks go back. The page leaves the Family Room Record Player and the separate Kitchen feeding controls alone.
+
+In the original game, **Options → Clean Up Toyz…** (menu 120, command `0x4e2e`) checks the warning at `0x50c385` and calls the active chest's `CleanUpPlaypen` at `0x50c3b5`. The page always asks. `Sprite_Case::CleanUpPlaypen` (`0x683609`) checks `GetCleanable`, `GetRooted` and `GetPhysical`, exempts the Family Room Record Player and the chest, marks eligible toys for deletion and refreshes the closets (`0x68375e–0x683b24`). The Big Teddy Bear clears the cleanable flag at module RVA `0x1261`. The [installation comparison](../../tests/babyz/test_installed_chest.py) follows those checks. The [house controls](../../tests/babyz/house-travel.test.mjs) and [toy tests](../../tests/babyz/room-toys.test.mjs) cover cancellation, room scope, recovery and reload.
+
 ## What remains
 
 - **The bunny.** Its exact turning speed, eyelid motion and the order of the original's random draws remain open ([the bunny](#the-bunny)).

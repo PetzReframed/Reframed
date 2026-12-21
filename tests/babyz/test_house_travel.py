@@ -673,13 +673,20 @@ class HousePageTests(unittest.TestCase):
                          ("64,48", "Playroom", True))
         banner = page.having("id", "house-banner")[0][1]
         tips = json.loads(banner["data-tips"])
-        self.assertEqual(tips[0], {"text": "Tip 5", "chance": 3, "ticks": 200, "needs": None})
-        self.assertEqual(tips[1]["needs"], "house-adopt-button")
+        self.assertEqual(tips[0]["text"], "Tip 1")
+        self.assertEqual(tips[1], {"text": "Tip 5", "chance": 3, "ticks": 200, "needs": None})
+        self.assertEqual(tips[2]["needs"], "house-adopt-button")
         self.assertNotIn("Tip 40", [tip["text"] for tip in tips])
         self.assertIn("hidden", banner)
         self.assertIn(f"top:{100 * 44 / 48}%;width:100.0%;height:{100 * 4 / 48}%", banner["style"])
         self.assertIn('x="5" y="1" width="53" height="3"', html)
         self.assertIn('id="house-banner-label"', html)
+        cleanup = page.having("id", "house-cleanup-button")[0][1]
+        self.assertEqual(cleanup["aria-haspopup"], "dialog")
+        self.assertEqual(page.having("id", cleanup["aria-controls"])[0][0], "dialog")
+        self.assertIn('<button autofocus>Cancel</button>', html)
+        for field in ("room", "confirm", "status"):
+            self.assertEqual(len(page.having("id", f"house-cleanup-{field}")), 1)
         self.assertEqual(controls["data-corner"], "TL")
         corners = json.loads(re.search(r'id="house-bar-corners">(.*?)</script>', html).group(1))
         self.assertEqual(set(corners), {"TL", "LL", "TR", "LR"})
