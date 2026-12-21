@@ -201,6 +201,41 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5cf1d1, "call", "dword ptr [edx + 0x8e4]"), (0x5cf384, "call", "dword ptr [edx + 0x8e4]")])
         self.assertEqual(self.read(0x5cfd9e, 13).hex(), "558bec51894dfc8be55dc21000")
 
+    def test_state_40_names_an_offer_or_requests_a_sound_after_the_pop(self):
+        # Plan 29 asks for an opening sound before entering state 40, except while crying.
+        self.same([(0x5734c6, "cmp", "dword ptr [ecx + 0x5490], -1"), (0x5734cd, "jne", "0x57350e"),
+                   (0x5734e2, "cmp", "edx, 0x32"), (0x5734f3, "push", "0x6f"), (0x5734f5, "push", "0x17"),
+                   (0x5734f7, "call", "0x4f8f5f"), (0x573508, "call", "dword ptr [edx + 0x5bc]"),
+                   (0x573529, "call", "dword ptr [edx + 0x818]")])
+        # The first tone is 0 or 4. A refused pop returns before the word test. A block request
+        # uses the wanted concept, while a toy uses its concept and the sprite overload at 100%.
+        self.same([(0x55e1a8, "cmp", "edx, 0x4b"), (0x55e1b7, "and", "al, 0xfc"),
+                   (0x55e1b9, "add", "eax, 4"), (0x55e1bf, "mov", "dword ptr [ecx + 0x7620], eax"),
+                   (0x55edbd, "call", "dword ptr [edx + 0x578]"), (0x55edca, "je", "0x55edd1"),
+                   (0x55edd4, "cmp", "dword ptr [eax + 0x7620], -1"), (0x55ee22, "call", "dword ptr [edx + 0x240]"),
+                   (0x55ee33, "mov", "ecx, dword ptr [eax + 0x74cc]"),
+                   (0x55ee4e, "call", "dword ptr [edx + 0x3d4]"), (0x55ee5b, "jne", "0x55efcb"),
+                   (0x55eea4, "push", "0x64"), (0x55eebc, "call", "dword ptr [eax + 0x5a4]"),
+                   (0x55eeeb, "call", "dword ptr [edx + 0x5a0]"), (0x55eef1, "push", "-1"),
+                   (0x55ef02, "call", "dword ptr [edx + 0x5a8]")])
+        # An uncertain word takes sound type 4 or 8. A take and a fumble both ask for 8.
+        self.same([(0x55efcd, "push", "8"), (0x55efcf, "push", "4"), (0x55efd1, "call", "0x4f8f5f"),
+                   (0x55efe2, "call", "dword ptr [edx + 0x5b8]"),
+                   (0x55efeb, "mov", "dword ptr [eax + 0x7620], 0xffffffff"),
+                   (0x55ed77, "push", "8"), (0x55ed81, "call", "dword ptr [edx + 0x5b8]"),
+                   (0x434d8b, "call", "dword ptr [edx + 0x5d0]"), (0x434de2, "mov", "dword ptr [edx + 0x7518], 0x6d")])
+        self.assertEqual([self.slot(0x434ee4, 4 * (kind - 1)) for kind in (4, 8)], [0x434d83, 0x434ddf])
+        # Cue 2 with a second grip asks again at tone 4. Repeating the reach can queue tone 0.
+        self.same([(0x55f082, "call", "dword ptr [eax + 0x448]"), (0x55f08b, "push", "2"),
+                   (0x55f0a7, "cmp", "dword ptr [ecx + 0x3da8], 0"), (0x55f0ae, "jle", "0x55f0ec"),
+                   (0x55f0e2, "mov", "dword ptr [ecx + 0x7620], 4"), (0x55f163, "cmp", "edx, 0x1e"),
+                   (0x55f175, "mov", "dword ptr [ecx + 0x7620], 0")])
+        for name, offset in (("Rubber Star Ball", 0x128a), ("Rubber Duo Ball", 0x128a), ("Block", 0x120b),
+                             ("Stuffed Man", 0x1255), ("Pink Rag Doll", 0x127f), ("Brown Rag Doll", 0x127f),
+                             ("Clown Doll", 0x127f), ("Panda Bear", 0x127f), ("Teddy Bear", 0x127f)):
+            toy = PeFile(Path(GAME_DIR) / "Resource/Toyz" / f"{name}.toy")
+            self.same([(MODULE_BASE + offset, "mov", "dword ptr [esi + 0x3da8], 1")], toy, MODULE_BASE)
+
     def test_state_40_aims_the_right_arm_from_the_shoulder_before_the_grasp(self):
         # IsAnArmRBall includes areas 9 and 4. Key ball 11 anchors this arm's turn.
         self.same([(0x4273e9, "cmp", "dword ptr [eax], 9"), (0x4273f1, "cmp", "dword ptr [ecx], 4"),

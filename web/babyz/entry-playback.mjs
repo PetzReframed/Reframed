@@ -1767,8 +1767,8 @@ const PLANS = {
   // percentChance(20) (IsThisSpriteComforting, slot +0x9d0, SetCryingStage at 0x57362f). A butterfly has concept
   // 101. A failed draw or no concept takes percentChance(50) for rand2(2, 4), else
   // rand2(3, 10), the seconds of emotion 2 about the toy (0x57363a-0x5736f2). Step 0 gives the baby emotion 4 about it
-  // (0x57343d), for as long as the plan runs (babyz/live-drawing.md#the-emotions). Step 0's request for action 23 or
-  // 111 is left out.
+  // (0x57343d), for as long as the plan runs (babyz/live-drawing.md#the-emotions). A baby that isn't crying can
+  // request a sound before the reach (0x5734c6-0x573508).
   29(goals, plan, page, goal) {
     if (goal.id === 4 && !goal.sprite.rect) {
       goals.planFailure();
@@ -1777,6 +1777,9 @@ const PLANS = {
     if (plan.step === 0) {
       goals.free.look = 0;
       plan.emotion = page.feel?.(4, 50, {about: goal.sprite}) ?? null;
+      if (page.hasVoice?.() && !page.crying() && percent(page) < 50) {
+        page.requestSound([23, 111][(page.random() >> 2) % 2], true);
+      }
       page.reach(goal.sprite);
       plan.cryDrawn = false;
     } else if (plan.step === 1) {
@@ -2744,6 +2747,8 @@ const BOTTLE_CONCEPT = 108;
 const TOY_CONCEPT = {"star-ball": 88, "duo-ball": 88, "beach-ball": 88, "teddy-bear": 89, rattle: 90,
                      "panda-bear": 91, "clown-doll": 92, "pink-rag-doll": 93, "brown-rag-doll": 94, ducky: 95, block: 96,
                      "floor-piano": 97, drum: 98, firetruck: 99, "toy-car": 105, "dogz-plush": 106, "catz-plush": 107};
+// The small toys whose modules set +0x3da8 for the second grip, in addition to the dolls.
+const SECOND_GRIP = new Set(["star-ball", "duo-ball", "block", "ducky", "stuffed-man"]);
 const toyConcept = toy => toy?.concept ?? (toy?.dataset?.pictureBook !== undefined ? 103 : TOY_CONCEPT[toy?.dataset?.toyKind]);
 function wantConcept(sprite) {
   const toy = sprite?.toy ?? sprite;
@@ -3634,6 +3639,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The cry's plan (PLANS[6]): the crying stage at field 0x5490 and the crying sound at 0x54a8, the layered frames
     // left, RequestBabyVocalization, ResetStack(0, 5) on the floor, the offered sprite and the script state, and
     // SetJustOccured of drama variable 3.
+    hasVoice: () => Boolean(voice),
     crying: () => Boolean(voice?.cry),
     cryingSound: () => voice?.cry?.sound ?? -1,
     cryConcept: () => voice?.cry?.concept ?? -1,
@@ -8285,6 +8291,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!toy) lookAtTarget({hand: true});
     else if (toy.rect) lookAtTarget({sprite: toy});
     else lookAt(toy);
+    if (voice) reach.tone = percentChance(75) ? 0 : 4;
     reachPop(reach);
   }
   function finishReach(reach, status) {
@@ -8292,16 +8299,45 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.setPlanStepStatus(status);
     if (reach.chair) seated();
   }
+  function nameOffer(reach) {
+    // With no interactor, name the requested block even before the player offers one. The concept
+    // overload adjusts the word immediately. The sprite overload only draws percentChance(100).
+    // A free voice adjusts the token on acceptance (0x55ee22-0x55ef02, 0x434a3a, 0x43535e).
+    const concept = reach.blocks ? baby.want?.concept : wantConcept(reach.toy);
+    const word = voice.tones && topicWord(voice.words, concept);
+    if (word && knowsWord(baby.development[1], word)) {
+      if (reach.blocks) {
+        const token = askToken(concept, reach.tone);
+        reply({...token, tone: reach.tone}, token.actions[0], -1);
+      } else {
+        random();
+        reply({syllables: word.phonemes, tone: reach.tone}, undefined, -1);
+      }
+    } else {
+      // PickFrom2(4, 8) precedes the busy test. Only a free voice draws the curious action.
+      const curious = (random() >> 2) % 2 === 0;
+      if (voice.token === -1) {
+        requestSound(curious ? curiousSound(random) : 109);
+        seat.seatSoundAt = baby.ticks;
+      }
+    }
+    reach.tone = -1;
+  }
   function reachPop(reach) {
     // State 40 pops at 0x55edbd, and a refused pop ends its update (0x55edca). The reach begins at cue 7
     // or in its reach state (0x55eff5-0x55f044). At a completed action short of the grab's end state it pushes
     // the reach again and pops in the same update (0x55f112, 0x55f14a, 0x55f18b).
     const done = popFloor();
     if (done === null) return;
+    if (reach.tone >= 0) nameOffer(reach);
     if ((seat.cues & (1 << 7)) || seat.script === reach.reachState) reach.inReach = true;
+    // Cue 2 with a second grip queues tone 4 for the following pop (0x55f082-0x55f0e2).
+    if (voice && (seat.cues & (1 << 2)) && carried &&
+        (carried.dataset.doll !== undefined || SECOND_GRIP.has(carried.dataset.toyKind))) reach.tone = 4;
     if (done && seat.script === reach.grabState) return finishReach(reach, 3);
     if (done) {
       push(reach.group);
+      if (voice && percentChance(30)) reach.tone = 0;
       popFloor();
     }
     // In the chair state 40 keeps ball 70 at the seat after each pop (0x55f19f-0x55f2bd).
@@ -9597,7 +9633,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       baby.tickleLock = true;
       // Both calls of AttachSprite set argument 7 (0x55e8b5, 0x55e902). It refuses a sprite the hand
       // cannot take (0x5d7d37-0x5d7d52), so a bubble or butterfly keeps flying even on a successful grab.
-      if (reach.chair && pendingVoice.token === -1) {
+      if ((voice || reach.chair) && pendingVoice.token === -1) {
         requestSound(109);  // Vocalization 8 with either outcome (0x55ed75).
         seat.seatSoundAt = baby.ticks;
       }

@@ -3735,22 +3735,92 @@ test("a saved baby takes the offered toy on ball 119 and goes from action 374 to
   assert.deepEqual(baby.sent("toy-baby-drop"), []);
 });
 
-// Start an ordinary offer with enough frames of action 36 for a ten-update tug.
-function tuggingBaby() {
-  const state = unmindful(cryingState(null)), toy = movableToy(500, 670);
-  toy.dataset.toyKind = "star-ball";
-  state.development[3] = 7;
+function beforeToyOffer(state, kind = "star-ball") {
+  const toy = movableToy(500, 670);
+  toy.dataset.toyKind = kind;
   const baby = idleBaby({state, voice: true, cry: true, crawl: true, live: true, spins: true, walk: true,
-                         play: true, hold: true, entry: "24,24", toys: [toy], words: Array(1200).fill(0)});
+                         play: true, hold: true, blocks: kind === "block", entry: "24,24", toys: [toy],
+                         words: Array(1200).fill(0)});
   for (const node of Object.values(baby.nodes)) {
     if (node.dataset?.hitBalls) Object.assign(node.dataset, {headBall: "0,-10", handBall: "0,20"});
   }
-  for (let n = 2; n < 16; n++) baby.nodes["hold-36-" + n] = baby.nodes["hold-36-1"];
   baby.nodes[toy.id] = toy;
   baby.moveTo(500, 650);
   baby.entered();
   baby.handTakes(toy.id);
   baby.updates(20);
+  return {baby, toy};
+}
+
+test("a reaching baby can name a familiar ball or make a curious sound without learning the word", () => {
+  for (const [strength, draw, token, drama] of [[75, 75, 150, -1], [74, 75, 109, 1], [74, 76, 22, 1],
+                                               [75, 74, 126, -1], [75, 49, 111, 1]]) {
+    const state = unmindful(poopState(null, {development: "0,7,0,7"}, bookWords));
+    state.voice.words.concepts.get(88).alternatives[0].strength = strength;
+    state.voice.wait = 100;
+    const {baby} = beforeToyOffer(state);
+    baby.voices();
+    // A wanted ball gets through even below 75. At 49 the opening sound has the voice slot already.
+    state.want = {concept: 88, strength: 50, start: state.ticks};
+    baby.words.fill(draw * 4);
+    baby.update();
+    assert.deepEqual([state.voice.token, state.voice.drama], [token, drama], [strength, draw, baby.href()].join());
+    assert.deepEqual(baby.voices(), []);
+    baby.updates(3);
+    assert.ok(baby.voices().some(sound => sound.startsWith(String(token))));
+    assert.deepEqual(baby.sent("word-strength"), []);
+  }
+});
+
+test("a repeated reach can name the ball again and either outcome asks for action 109", () => {
+  for (const [draw, stage] of [[29, 7], [30, 0]]) {
+    const state = unmindful(poopState(null, {development: "0,7,0," + stage}, bookWords));
+    state.voice.words.concepts.get(88).alternatives[0].strength = 75;
+    state.voice.wait = 100;
+    const {baby} = beforeToyOffer(state);
+    baby.words.fill(300);
+    for (let tick = 0; tick < 12 && baby.href() !== "#reach-3-30-0"; tick++) baby.update();
+    assert.equal(baby.href(), "#reach-3-30-0");
+    baby.words.fill(draw * 4);
+    baby.updates(6);
+    assert.equal(baby.voices().some(sound => sound.startsWith("126")), draw === 29);
+    baby.update();
+    assert.equal(baby.sent(stage ? "toy-baby-hold" : "toy-fumble").length, 1);
+    assert.deepEqual([state.voice.token, state.voice.drama], [109, 1]);
+    if (stage) {
+      // Cue 2 transfers the ball to the second grip and queues tone 4 for the following pop.
+      baby.words.fill(300);
+      assert.deepEqual(baby.update(), ["grab-2"]);
+      baby.update();
+      assert.deepEqual([state.voice.token, state.voice.drama], [150, -1]);
+    }
+  }
+});
+
+test("a baby asking for another block can say its name before the hand offers anything", () => {
+  const blocks = {concepts: [{concept: 96, entries: [{words: [[0, "block"]], talk: [[0, [1]]]}]}]};
+  const state = unmindful(poopState(null, {development: "1,7,0,7"}, blocks));
+  state.voice.words.concepts.get(96).alternatives[0].strength = 75;
+  state.voice.wait = 100;
+  const {baby} = beforeToyOffer(state, "block");
+  baby.words.fill(300);
+  untilBlockFrame(baby, "grab-1");
+  baby.words.fill(200);
+  untilBlockFrame(baby, "block-559-2");
+  baby.voices();
+  untilBlockFrame(baby, "block-268-1");
+  assert.equal(baby.scene.dataset.heldToy, undefined);
+  assert.equal(state.want.concept, 96);
+  baby.updates(3);
+  assert.ok(baby.voices().some(sound => sound.startsWith("126")));
+});
+
+// Start an ordinary offer with enough frames of action 36 for a ten-update tug.
+function tuggingBaby() {
+  const state = unmindful(cryingState(null));
+  state.development[3] = 7;
+  const {baby, toy} = beforeToyOffer(state);
+  for (let n = 2; n < 16; n++) baby.nodes["hold-36-" + n] = baby.nodes["hold-36-1"];
   baby.words.fill(300);
   for (let tick = 0; tick < 40 && !baby.heldBall(); tick++) baby.update();
   assert.equal(baby.heldBall(), "119");

@@ -772,6 +772,19 @@ test("nearby hand play can skip the pause and a look around can take its place",
   assert.equal(continued.goals.active().id, 19);
 });
 
+test("plan 29 can ask for a sound before reaching unless the baby is crying", () => {
+  for (const [crying, words, sound] of [[false, [196, 0], 23], [false, [196, 4], 111], [false, [200]], [true, []]]) {
+    const view = page({words});
+    Object.assign(view, {hasVoice: () => true, crying: () => crying,
+      requestSound: (...args) => view.calls.push(["sound", ...args])});
+    const goals = createGoalManager(view);
+    goals.addGoal({id: 26, priority: 99, sprite: "ball"});
+    goals.update();
+    assert.deepEqual(view.calls, sound ? [["sound", sound, true], ["reach", "ball"]] : [["reach", "ball"]]);
+    assert.deepEqual(view.words, []);
+  }
+});
+
 test("plan 29 checks the reach from the next update and fails after more than 10 seconds of 14 updates", () => {
   const view = page({fails: seconds => seconds > 10, words: [0, 0, 0]});
   const goals = createGoalManager(view);
