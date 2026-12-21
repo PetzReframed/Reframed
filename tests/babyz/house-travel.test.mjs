@@ -84,6 +84,17 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
   const heading = element(), storageLine = element({dataset: {room: "Playroom"}});
   const ids = {"house-banner": banner, "house-banner-label": label, "house-controls": controls, "house-room": heading, "babyz-storage": storageLine, "house-nav": house,
     "house-nav-button": navButton, ...(camera ? {"house-camera-button": cameraButton} : {})};
+  for (const id of ["babyz-house", "house-viewbar", "house-pan", "house-fit", "house-original"]) {
+    ids[id] = element({hidden: id === "house-viewbar"});
+  }
+  ids["babyz-house"].toggleAttribute = (name, value) => {
+    if (value) ids["babyz-house"].setAttribute(name, "");
+    else ids["babyz-house"].removeAttribute(name);
+  };
+  for (const {scene} of rooms.values()) {
+    scene.parentElement = Object.assign(element(), {scrollWidth: 1024, scrollHeight: 768, clientWidth: 390,
+      clientHeight: 700, setPointerCapture(id) { this.captured = id; }});
+  }
   const grip = element(), microphone = element({hidden: true});
   if (shortcuts) {
     for (const name of ["adopt", "help", "web"]) {
@@ -184,6 +195,45 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     types: () => events.map(([type]) => type),
   };
 }
+
+test("moving an original-size view keeps the room and its hand coordinates intact", () => {
+  const {doc, rooms, pointer} = housePage();
+  const {scene} = rooms.get("Playroom"), view = scene.parentElement;
+  const press = id => doc.getElementById("house-" + id).fire("click");
+  const tools = doc.getElementById("house-viewbar");
+  scene.held = "toy";
+  press("original");
+  assert.equal(tools.hidden, true);
+  scene.held = null;
+  press("original");
+  assert.equal(tools.hidden, false);
+  assert.equal(scene.inert, false);
+  assert.deepEqual([view.scrollLeft, view.scrollTop], [317, 34]);
+  pointer("pointerdown", view, [100, 60]);
+  assert.equal(view.captured, undefined);
+  press("pan");
+  assert.equal(scene.inert, true);
+  pointer("pointerdown", view, [100, 60]);
+  assert.equal(view.captured, 1);
+  view.fire("pointermove", {pointerId: 2, clientX: 250, clientY: 10});
+  assert.deepEqual([view.scrollLeft, view.scrollTop], [317, 34]);
+  pointer("pointermove", view, [185, 37]);
+  assert.deepEqual([view.scrollLeft, view.scrollTop], [232, 57]);
+  view.fire("lostpointercapture", {pointerId: 1});
+  pointer("pointermove", view, [200, 3]);
+  assert.deepEqual([view.scrollLeft, view.scrollTop], [232, 57]);
+  press("pan");
+  assert.equal(scene.inert, false);
+  scene.dataset.heldToy = "1";
+  press("pan");
+  assert.equal(scene.inert, false);
+  delete scene.dataset.heldToy;
+  press("pan");
+  press("fit");
+  assert.equal(scene.inert, false);
+  assert.equal(tools.hidden, true);
+  assert.equal(doc.getElementById("babyz-house").getAttribute("data-original"), null);
+});
 
 test("the bar only opens a panel with a free hand and gives help for the room just entered", () => {
   const page = housePage([], {shortcuts: true});

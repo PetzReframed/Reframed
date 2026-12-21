@@ -84,6 +84,15 @@ VOICE_MODULE = Path(__file__).resolve().parents[2] / "web/babyz/voice.mjs"
 HOUSE_STYLE = """
 body { padding:0 }
 #babyz-house { --bar-height:2.25rem; max-width:var(--room-width) }
+#babyz-house[data-original] { max-width:var(--native-width) }
+#babyz-house[data-original] .room-viewport { overflow:auto; overscroll-behavior:contain;
+  max-height:calc(100svh - 2 * var(--bar-height)) }
+#babyz-house[data-original] .scene { width:var(--native-width) }
+#babyz-house[data-panning] .room-viewport { cursor:grab; touch-action:none }
+#babyz-house[data-panning] .room-viewport:active { cursor:grabbing }
+#house-viewbar:not([hidden]) { display:flex; height:var(--bar-height); gap:1px; background:#bcaf9a }
+#house-viewbar button { flex:1; border:0; font:inherit; cursor:pointer; background:#eee9de; color:inherit }
+#babyz-house[data-panning] #house-pan { background:#183e78; color:white }
 #house-toolbar { display:flex; align-items:center; justify-content:space-between; position:sticky; top:0;
   z-index:2; height:var(--bar-height); background:#eee9de; box-shadow:inset 0 -1px #bcaf9a }
 #house-toolbar nav { display:flex; height:100% }
@@ -555,7 +564,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     for part in order:
         hidden = "" if part.room == FIRST_ROOM else " hidden"
         sections.append(f'<section class="house-room" data-room="{part.room}"{hidden}><p>{part.instructions}</p>\n'
-                        f'{house_baby(part.scene)}{part.below}</section>')
+                        f'<div class="room-viewport">{house_baby(part.scene)}</div>{part.below}</section>')
     named = f"<p>Baby: {escape(baby_name)}</p>" if baby_name else ""
     # The travel's module comes before the storage's, so that the storage keeps the baby in the room the player starts
     # in, and the pose view's module binds the baby in every room before the rooms' own modules.
@@ -576,6 +585,8 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
 <p>Drag the baby to pick them up. To tickle, press an empty spot in the room and stroke the baby.
 Hold a toy near the baby to offer it.</p>
 <p>{INSTRUCTIONS} A baby resting in the crib stays in the Nursery.</p>
+<p>On a small screen, choose Options → Original Room Size to see more detail. Choose Move View and drag to look
+around. Choose Play to handle toys or Fit Room to see the whole room.</p>
 <p>Use File → Back Up to keep a copy of your family and rooms. Choose File → Restore to bring them back.</p>
 <form method="dialog"><button autofocus>Close</button></form></dialog>
 <dialog id="house-cleanup" class="house-panel" aria-labelledby="house-cleanup-title" aria-describedby="house-cleanup-prompt">
@@ -593,13 +604,16 @@ You can get toys back from the supply closets.</p>
     babies = '<button type="button" popovertarget="house-babies">Babyz</button>' if stock_house else ""
     speak = '<button type="button" popovertarget="house-speech">Voice Rec</button>' if voice else ""
     speech = f'<div popover id="house-speech" class="house-menu" aria-label="Voice Rec">{VOICE_LINE}</div>' if voice else ""
-    main = f"""<main id="babyz-house" style="--room-width:min({width}px, calc((100svh - var(--bar-height)) * {width} / {height}))">
+    main = f"""<main id="babyz-house" style="--native-width:{width}px; --room-width:min({width}px, calc((100svh - var(--bar-height)) * {width} / {height}))">
 <header id="house-toolbar"><nav aria-label="Game">
 <button type="button" popovertarget="house-files">File</button>
 <button type="button" popovertarget="house-settings">Options</button>
 {babies}{speak}<button type="button" id="house-help-open" aria-haspopup="dialog" aria-controls="house-help">Help</button>
 </nav><h1 id="house-room">{FIRST_ROOM}</h1></header>
+<div id="house-viewbar" hidden>
+<button type="button" id="house-pan">Move View</button><button type="button" id="house-fit">Fit Room</button></div>
 <div popover id="house-settings" class="house-menu" aria-label="Options">
+<button type="button" id="house-original">Original Room Size</button>
 <button type="button" id="house-options-button" aria-haspopup="dialog" aria-controls="house-options">General Options…</button>
 <button type="button" id="house-cleanup-button" aria-haspopup="dialog" aria-controls="house-cleanup">Clean Up Toyz…</button>
 </div>{speech}{module_script(HOUSE_MODULE)}

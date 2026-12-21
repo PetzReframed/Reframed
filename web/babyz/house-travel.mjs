@@ -86,6 +86,56 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     const room = scene(current);
     return !room.dataset.heldToy && !room.querySelector('[data-held="true"]');
   }
+  // Scroll the complete scene. Its native coordinates, hit areas and camera stay together.
+  const original = doc.getElementById("house-original");
+  if (original) {
+    const main = doc.getElementById("babyz-house"), tools = doc.getElementById("house-viewbar");
+    const pan = doc.getElementById("house-pan"), fit = doc.getElementById("house-fit");
+    let moving = false, drag = null;
+    function moveView(value) {
+      moving = value;
+      drag = null;
+      main.toggleAttribute("data-panning", moving);
+      scene(current).inert = moving;
+      pan.textContent = moving ? "Play" : "Move View";
+    }
+    function setOriginal(enabled) {
+      if (!handFree()) return;
+      if (!house.hidden) close();
+      main.toggleAttribute("data-original", enabled);
+      tools.hidden = !enabled;
+      original.textContent = enabled ? "Fit Room" : "Original Room Size";
+      moveView(false);
+      if (enabled) {
+        const view = scene(current).parentElement;
+        view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+        view.scrollTop = (view.scrollHeight - view.clientHeight) / 2;
+      }
+    }
+    original.addEventListener("click", () => setOriginal(tools.hidden));
+    fit.addEventListener("click", () => setOriginal(false));
+    pan.addEventListener("click", () => {
+      if (!handFree()) return;
+      if (!house.hidden) close();
+      moveView(!moving);
+    });
+    for (const room of sections.keys()) {
+      const view = scene(room).parentElement;
+      view.addEventListener("pointerdown", event => {
+        if (!moving || !event.isPrimary || event.button !== 0 || room !== current) return;
+        view.setPointerCapture(event.pointerId);
+        drag = {id: event.pointerId, x: event.clientX + view.scrollLeft, y: event.clientY + view.scrollTop};
+      });
+      view.addEventListener("pointermove", event => {
+        if (drag?.id !== event.pointerId || room !== current) return;
+        view.scrollLeft = drag.x - event.clientX;
+        view.scrollTop = drag.y - event.clientY;
+      });
+      view.addEventListener("lostpointercapture", event => {
+        if (drag?.id === event.pointerId) drag = null;
+      });
+    }
+  }
   const banner = doc.getElementById("house-banner"), label = doc.getElementById("house-banner-label");
   const mic = doc.getElementById("babyz-mic-button");
   const shortcuts = [];

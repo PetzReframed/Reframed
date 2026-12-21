@@ -136,11 +136,16 @@ The original can have [three babies in play](save-layout.md#the-house-and-grandm
 
 The stock house takes one selected baby around the house. The page binds that baby's place in each of the seven rooms, each with its own goals, state and timers, and keeps what belongs to the baby once for all of them (`createBabyState` in the [pose view's module](../../web/babyz/entry-playback.mjs)). That is the shell's count of the baby's updates, which the plans' seconds and the frames of drama variable 1 read, the script each action played last with `playActionStore2`, and [the baby's voice](autonomous-play.md#the-babys-voice): the vocalization that waits to be said, the sound it says on its own, the talk wait and the sound history. The page listens once for a heard word and once for the microphone's level, and a heard word goes to the room the player is in. A baby carried to another room therefore says there what waited to be said, and reacts to a sound as a baby that has already talked.
 
+### Playing on a small screen
+
+The house opens with the whole room in view. Choose **Options → Original Room Size** to see it at one CSS pixel per room pixel. The view starts in the middle of the scene. Choose **Move View** and drag the room to reach the controls at a corner, find a toy or follow a baby. **Play** lets you handle babies and objects again. **Fit Room** shows everything at once.
+
+This is a display choice for the current visit. Movement, room boundaries and camera coordinates stay in the prepared room. Changing the view needs a free hand. The [house controls](../../web/babyz/house-travel.mjs) keep the play area inert while you pan, so the same drag cannot move a toy.
+
 ### What the house page leaves out
 
 - The frame an arriving baby starts from. The page starts the way in from the entry action's last frame. What `SwitchToNewEnvironment` leaves the baby showing was not traced, and neither was the size of the location sprite that the baby goes to, which the page takes as the point itself.
 - Some context messages, including ones for fixed scenery, are still missing. A page prepared with `--voice` adds the microphone ([voice recognition](voice-recognition.md#in-the-browser)), and a page the game's server serves has the camera ([the camera](photos-and-baby-book.md#the-camera-on-the-house-page)).
-- Scrolling the room inside a smaller shell. Both layouts show the full background, as the standalone room pages do.
 - The original runs only the room the player is in. The page's other rooms are hidden and take no press, but an animation started in a room before the player left runs to its end out of sight.
 - [Play Together](storage.md#play-together) runs up to three babies together in all seven rooms. Each baby keeps its own live drawing, care and motion across rooms. They take separate seats on the couch and take turns on the slide, at the changing table and in the bath. Drop clothes on the baby you want to dress. A baby in a crib stays there until you return. Other babies can keep following you even when the selected baby stays behind. In the Kitchen, move the bottle or spoon to the mouth of the baby you want to feed. Babies can [greet each other](autonomous-play.md#greeting-a-playmate) on their first meeting and remember familiar playmates.
 - What `RealExitArea` does to steaming toys, to a fifth toy of type 10 and to field `0x4564`, the Nursery's cursor byte `0x4571` and the Kitchen's scroll offsets.
