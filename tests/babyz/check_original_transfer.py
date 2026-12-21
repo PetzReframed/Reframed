@@ -188,7 +188,13 @@ def compare(exe, save):
     if len(dib) != 31064 or struct.unpack_from("<IiiHHII", dib) != (40, 200, 150, 1, 8, 0, 30000):
         raise AssertionError("Expected a single 200 by 150 adoption portrait")
     cpu.mem_map(0x7be000, 4096, UC_PROT_READ | UC_PROT_WRITE)  # Saved cursor and palette.
-    cpu.mem_write(0x7be940, dib[40:1064])
+    # Use a distinct game palette to tell the two sources apart. The original
+    # copies just the destination index from the game palette (0x4773e4–0x4773f7).
+    palette = b"".join(bytes((37, i, 137, 0)) for i in range(256))
+    cpu.mem_write(0x7be940, palette)
+    display = bytearray(dib)
+    display[40 + 243 * 4:40 + 244 * 4] = palette[243 * 4:244 * 4]
+    display[1064:] = dib[1064:].replace(b"\xfd", b"\xf3")
     sizes = {}
 
     def global_alloc(this, arg):
@@ -208,7 +214,7 @@ def compare(exe, save):
     def create_bitmap(this, arg):
         # Check the complete display buffer at the Windows GDI boundary.
         if (arg(2) != arg(5) or arg(3) != 4 or arg(4) != arg(2) + 1064 or arg(6) != 0 or
-                cpu.mem_read(arg(2), len(dib)) != dib[:1064] + dib[1064:].replace(b"\xfd", b"\xf3")):
+                cpu.mem_read(arg(2), len(dib)) != display):
             raise AssertionError("Unexpected CreateDIBitmap arguments or pixels")
         return 1
 
