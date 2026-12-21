@@ -2963,7 +2963,8 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           traitZero, goalTraits, spriteTraits, spriteAssociations,
           diaper: null, hiccups: false, touchedAt: -Infinity, lastSeatCry: 0, awayTicks: 0,
           tickleLock: false, bite: null, layer: null, favoriteFood, favoriteToy, favoriteToyTime, want: null, dramaFour: null,
-          visits: Number(stored?.visits ?? 1), dramaFive: [], dramaSeven: [], dramaEight: [],
+          visits: Number(stored?.visits ?? 1), fromGrandma: stored?.fromGrandma === "true",
+          dramaFive: [], dramaSeven: [], dramaEight: [],
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
 }
@@ -3084,6 +3085,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (shownRoll) roomPose.setAttribute("data-roll", String(shownRoll = 0));
   }
   function stopDescent(pickup = false) {
+    baby.fromGrandma = false;
     seat?.unwatchCrib?.();
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = null;
@@ -3238,7 +3240,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       enterFloor();
       // State 31's entry clears byte 0x7568 (playScript).
       turnedBack = false;
-      if (scripts?.followUp) {
+      // BabyStateGrandmaReturn calls to the player on landing. Visit 1 or half of visits 2–4
+      // add goal 39 directly, before its ordinary filter can draw it (0x567e2c–0x567f65).
+      const returning = baby.fromGrandma && seeksLive;
+      baby.fromGrandma = false;
+      if (returning && voice) callForPlayer();
+      if (returning && (baby.visits === 1 || (baby.visits < 5 && percentChance(50)))) {
+        setWant(31, 50);
+        goals.addGoal({id: 39, priority: 99});
+        goals.update();
+      } else if (scripts?.followUp) {
         const count = scripts.actions[scripts.followUp].length;
         seat.queue.push(metascript(scripts.followUp, count > 1 ? (random() >> 2) % count : 0));
         floor();
@@ -4944,6 +4955,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function asksForPlayer() {
     const {period, low, high} = DRAMA_ZERO;
     return percentChance(urgencyOfOccurring(voice.dramaZero, activeTicks(), period, low, high, random));
+  }
+  function callForPlayer() {
+    const token = askToken(31);
+    reply({syllables: token.syllables, tone: 0}, token.actions[0], 0);
   }
   function pickupSound() {
     // BabyStateHeld, 0x53a1fb–0x53a307. A playing layer skips both draws. Reduced script sets
@@ -10547,10 +10562,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (heldSleep) shake();
         if (!sequence) {
           // The end of the first held action has its own chance to ask for the player (0x53b484–0x53b58b).
-          if (firstAction && voice && asksForPlayer()) {
-            const token = askToken(31);
-            reply({syllables: token.syllables, tone: 0}, token.actions[0], 0);
-          }
+          if (firstAction && voice && asksForPlayer()) callForPlayer();
           firstAction = false;
           if (!heldNext.length) {
             heldNext = heldLoop(moving);

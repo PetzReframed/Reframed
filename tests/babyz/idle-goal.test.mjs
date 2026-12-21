@@ -4608,8 +4608,9 @@ test("LookAroundAtToys plays action 2 again by its chance, turns to the next toy
   assert.deepEqual(baby.words, []);
 });
 
-function seekingBaby(words, {ticks = 0, visits = 1, concept, toys = []} = {}) {
-  const doc = {getElementById: id => id === "babyz-storage" ? {dataset: {visits: String(visits)}} : null};
+function seekingBaby(words, {ticks = 0, visits = 1, concept, toys = [], fromGrandma = false} = {}) {
+  const stored = {visits: String(visits), fromGrandma: String(fromGrandma)};
+  const doc = {getElementById: id => id === "babyz-storage" ? {dataset: stored} : null};
   const state = createBabyState(doc, () => 0, () => null);
   state.ticks = ticks;
   if (concept !== undefined) state.want = {concept, strength: 50, start: ticks};
@@ -4647,6 +4648,49 @@ test("a new baby can ask to be held and the pickup answers the request", () => {
   assert.ok(baby.updates(5).flat().includes("bath-294-0-0"));
   baby.pointer("pointerdown", 500, 650);
   assert.equal(state.want, null);
+});
+
+test("coming home from Grandma can start a direct request to be held before the ordinary goal draw", () => {
+  for (const [visits, draw, asks] of [[1, 99, true], [2, 49, true], [4, 49, true], [4, 50, false], [5, 0, false]]) {
+    // Start with another want. A direct request replaces it. The ordinary draw would pick Babble.
+    const {baby, state} = seekingBaby([draw * 4, ...Array(80).fill(0)], {visits, concept: 108, fromGrandma: true});
+    assert.deepEqual(baby.resumes(), [asks ? "wantAndSeekSprite" : "babble"], String([visits, draw]));
+    assert.deepEqual(state.want, {concept: asks ? 31 : 108, strength: 50, start: 0});
+    if (!asks) continue;
+    assert.deepEqual(state.dramaEight, [0]);
+    assert.ok(baby.updates(5).flat().includes("bath-294-0-0"));
+    baby.pointer("pointerdown", 500, 650);
+    assert.equal(state.want, null);
+  }
+});
+
+test("an older baby coming home from Grandma still asks for the player once in the current voice", () => {
+  const state = poopState(null, {visits: "5", fromGrandma: "true"});
+  const baby = idleBaby({state, voice: true, words: Array(150).fill(0), seeking: true, entry: "24,24",
+                         sit: 3, crawl: true, live: true, spins: true, walk: true, play: true, hold: true});
+  baby.moveTo(500, 650);
+  baby.entered();
+  assert.notEqual(state.voice.token, -1);
+  assert.equal(state.voice.drama, 0);
+  assert.deepEqual(state.dramaEight, []);
+  state.voice.token = -1;
+  state.voice.drama = -1;
+  baby.binding.restart();
+  baby.entered();
+  assert.equal(state.voice.drama, -1);
+});
+
+test("a lift, departure or replay can interrupt a return from Grandma before the request", () => {
+  for (const action of ["lift", "leave", "replay"]) {
+    const state = poopState(null, {visits: "1", fromGrandma: "true"});
+    const baby = idleBaby({state, voice: true, words: Array(150).fill(0), seeking: true, entry: "24,24",
+                           sit: 3, crawl: true, live: true, spins: true, walk: true, play: true, hold: true});
+    if (action === "lift") baby.press();
+    else if (action === "leave") baby.binding.stop();
+    else baby.binding.restart();
+    assert.equal(state.fromGrandma, false, action);
+    assert.deepEqual(state.dramaEight, []);
+  }
 });
 
 test("the early player request stops at either the draw's visit limit or 2520 updates", () => {

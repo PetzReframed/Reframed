@@ -1084,6 +1084,29 @@ test("a visit to Grandma keeps the baby's care and book across a backup and leav
   assert.equal(back.nodes["baby-care"].dataset.fullness, "87");
 });
 
+test("Bring Home marks just that baby's next entry in the same tab", async () => {
+  const first = await sha256(authoredBaby()), other = readBabySaveParts(authoredBaby({role: "other"})).name;
+  for (const mode of ["return", "switched", "blocked"]) {
+    const storage = memoryStorage(), session = memoryStorage();
+    const open = () => bound(stockHouse(first), storage, {session, reload() {}});
+    open().add(other);
+    const visitor = storage.getItem(HOUSE_BABY_KEY);
+    open().send.click();
+    const home = open();
+    assert.equal(home.away.options[0].value, visitor);
+    home.away.value = visitor;
+    if (mode === "blocked") session.setItem = () => { throw new Error("unavailable"); };
+    home.bring.click();
+    assert.equal(storage.getItem(HOUSE_BABY_KEY), visitor);
+    assert.equal(storage.getItem("babyz:grandma:" + visitor), null);
+    // Another tab can change the selection before this tab finishes reloading.
+    if (mode === "switched") storage.removeItem(HOUSE_BABY_KEY);
+    assert.equal(open().nodes["babyz-storage"].dataset.fromGrandma === "true", mode === "return", mode);
+    if (mode === "switched") storage.setItem(HOUSE_BABY_KEY, visitor);
+    assert.equal(open().nodes["babyz-storage"].dataset.fromGrandma, undefined);
+  }
+});
+
 test("a dependent stays home and a failed switch cannot leave the first baby at Grandma's", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage();
   const open = () => bound(stockHouse(first), storage, {reload() {}, confirm: () => true});

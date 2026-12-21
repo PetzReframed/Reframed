@@ -94,6 +94,8 @@ Open **Grandma's House** and send the baby you are playing with for a visit. The
 
 A visit sets `babyz:grandma:<id>` to `1`. Only the list for play changes. The baby's name, care, clothes, file and Baby Book stay in this browser. **Back Up** includes visitors. **Restore** checks that each visitor has a record and that the active baby is at home. The stock house counts visiting adoptions with the rest of the family in its restore notice.
 
+A returning baby can [call to the player and ask to be held](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy). **Bring Home** and opening a visitor in File Manager put the selected identifier in this tab's `sessionStorage` under `babyz:grandma-return` after the switch succeeds. The next stock house removes it and uses it only for that baby, with a known visit count. If the browser blocks session storage the baby still comes home. A backup carries no pending greeting.
+
 ### Download an adoption
 
 In the stock house, switch to the baby you want to take with you and choose **Download adoption**. In another stock house, choose **Import baby...**, select the `.babyz.json` file and confirm. The baby joins that household in its last room. The original household keeps its copy. This works with the first baby and babies adopted here, including one twin at a time.

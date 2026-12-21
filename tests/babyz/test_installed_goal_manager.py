@@ -934,6 +934,34 @@ class InstalledGoalManagerTests(unittest.TestCase):
                          [("mov", "ecx, dword ptr [eax + 0xb78]"), ("add", "ecx, 1"),
                           ("mov", "dword ptr [edx + 0xb78], ecx")])
 
+    def test_coming_home_from_grandma_can_ask_to_be_held_before_the_goal_draw(self):
+        # InitBabySprite can enter state 22 after the shell's first frame. Its class is
+        # BabyStateGrandmaReturn. The request happens once at the start of the landing.
+        self.assertEqual(self.slot(0x6cdbd4, 4), 0x567107)
+        self.assertEqual(self.at(0x585eed, 0x585ef4, 0x585f47, 0x585f62, 0x585f6a, 0x5670c8, 0x5670d5,
+                                 0x567d9a, 0x567da2, 0x567dc6, 0x567de2, 0x567dec),
+                         [("cmp", "dword ptr [ecx + 0x67c], 1"), ("jle", "0x586048"), ("jne", "0x585f62"),
+                          ("push", "0x16"), ("call", "0x5885da"), ("push", "0x16"),
+                          ("mov", "dword ptr [eax], 0x6cdbd4"), ("mov", "cl, byte ptr [eax + 0x7568]"),
+                          ("jne", "0x568174"), ("mov", "byte ptr [edx + 0x7568], 1"),
+                          ("push", "0x14"), ("call", "dword ptr [eax + 0x8e8]")])
+        # Ask for the player in the current tone, with drama variable 0, before the check of visits.
+        self.assertEqual([self.slot(BABY_VTABLE, i) for i in (0x5a0, 0x5a8, 0x608)],
+                         [0x434849, 0x43530f, 0x52fbd0])
+        self.assertEqual(self.at(0x567e2c, 0x567e2e, 0x567e30, 0x567e32, 0x567e40, 0x567e46, 0x567e54),
+                         [("push", "0"), ("push", "0"), ("push", "-1"), ("push", "0x1f"),
+                          ("call", "dword ptr [edx + 0x5a0]"), ("push", "0"), ("call", "dword ptr [edx + 0x5a8]")])
+        # On visit 1, or a draw below 50 on visits 2–4, set want 31 at strength 50,
+        # then add goal 39 at priority 99 directly.
+        self.assertEqual(self.at(0x567e6f, 0x567e76, 0x567e8d, 0x567e94, 0x567e9a, 0x567ea0, 0x567ea4, 0x567ead,
+                                 0x567eba, 0x567ec0, 0x567ec2, 0x567ecc, 0x567f21, 0x567f23, 0x567f2f, 0x567f65),
+                         [("cmp", "dword ptr [edx + 0x9547c], 1"), ("je", "0x567ec0"),
+                          ("cmp", "dword ptr [edx + 0x9547c], 5"), ("jge", "0x5680b9"),
+                          ("call", "dword ptr [0x6c842c]"), ("sar", "eax, 2"), ("mov", "ecx, 0x64"),
+                          ("cmp", "edx, 0x32"), ("je", "0x5680b9"), ("push", "0x32"), ("push", "0x1f"),
+                          ("call", "dword ptr [edx + 0x608]"), ("push", "0x63"), ("push", "0x27"),
+                          ("call", "0x5a9f57"), ("call", "dword ptr [eax + 0x10]")])
+
     def test_the_want_filter_can_ask_for_the_player_before_it_draws_goal_39(self):
         # SetWhatICurrentlyWant, a playing record and the two drama variables' period, low and high.
         self.assertEqual(self.slot(BABY_VTABLE, 0x608), 0x52fbd0)

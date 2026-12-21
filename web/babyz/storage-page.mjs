@@ -44,6 +44,7 @@ import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, IMPORT_PREFIX, bookOwne
 
 // What a restore did, kept for this tab alone across its reload.
 const NOTICE = "babyz:restore-notice";
+const RETURNING = "babyz:grandma-return";
 const UNAVAILABLE = "This browser keeps nothing for this page: its storage is not available.";
 const UNUSABLE = "The baby this browser keeps for this page cannot be read, so the page shows the baby it was " +
   "prepared with and keeps nothing of it. Restore a backup to replace it.";
@@ -690,8 +691,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     const session = getSession();
     notice = session.getItem(NOTICE) ?? "";
     session.removeItem(NOTICE);
+    if (naming) {
+      const visitor = session.getItem(RETURNING);
+      session.removeItem(RETURNING);
+      if (visitor && kept && visitor === baby?.id && visits != null) section.dataset.fromGrandma = "true";
+    }
   } catch {
-    // Without session storage the reload after a restore says nothing.
+    // Without session storage the page skips the restore notice and the return greeting.
   }
   const backUp = doc.getElementById("babyz-back-up"), restore = doc.getElementById("babyz-restore");
   const downloadBaby = doc.getElementById("babyz-download-baby");
@@ -822,6 +828,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     function playWith(id, additions = [], returning = false) {
       keepChanges(id, additions, returning);
+      if (returning) {
+        try {
+          getSession().setItem(RETURNING, id);
+        } catch {
+          // The baby is already home. Only the greeting needs session storage.
+        }
+      }
       kept = false;
       playmates?.stop();
       busy(true);
