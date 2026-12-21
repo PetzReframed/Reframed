@@ -158,7 +158,8 @@ function playroom(sounds, asked = []) {
       },
     };
     toy.ownerSVGElement = {
-      ...element(), viewBox: {baseVal: {width: 640, height: 480}}, getScreenCTM: () => ({inverse() {}}),
+      ...element(), style: {zIndex: ""}, viewBox: {baseVal: {width: 640, height: 480}},
+      getScreenCTM: () => ({inverse() {}}),
       createSVGPoint: () => ({matrixTransform() { return this; }}),
       querySelector: () => toy,
       cloneNode() {
@@ -462,6 +463,38 @@ test("the bucket takes back a block let go gently over it, without a sound", () 
   assert.equal(records.has(key(block.id)), false);
   assert.equal(records.has(MEMBERSHIP), false);
   assert.deepEqual([place(bucket), shown(bucket)], [[400, 350], ["RestingA 0"]]);
+});
+
+test("the front block can take a block or stop it before the bucket, and a front bucket takes it back", () => {
+  for (const [bucketLevel, y, answer] of [["2", 410, "stack"], ["2", 425, "stop"], ["12", 410, "bucket"]]) {
+    const {bucket, sounds, records, drop, doc} = room();
+    // The base lies below the bucket. Both releases overlap the bucket, which ends at y = 430.
+    const base = drop(400, 440);
+    base.ownerSVGElement.style.zIndex = "10";
+    bucket.ownerSVGElement.style.zIndex = bucketLevel;
+    sounds.length = 0;
+    const block = drop(400, y);
+    if (answer === "bucket") {
+      assert.equal(doc.getElementById(block.id), null);
+      assert.equal(records.has(key(block.id)), false);
+      assert.deepEqual(sounds, ["babyz-block-pickup"]);
+    } else {
+      assert.equal(record(records, block).stack, answer === "stack" ? base.id : undefined);
+      assert.deepEqual(sounds, ["babyz-block-pickup", "babyz-block-" + (answer === "stack" ? "stack" : "drop")]);
+    }
+  }
+});
+
+test("the last drawn block answers first even when the bucket gave it out first", () => {
+  for (const firstInFront of [true, false]) {
+    const {records, drop} = room();
+    const first = drop(100, 300), second = drop(115, 300);
+    first.ownerSVGElement.style.zIndex = firstInFront ? "10" : "1";
+    second.ownerSVGElement.style.zIndex = "2";
+    // Only the first reaches under the middle. The second overlaps the drawing and stops the search.
+    const top = drop(100, 270);
+    assert.equal(record(records, top).stack, firstInFront ? first.id : undefined);
+  }
 });
 
 test("a reload gives back a structure with the faces its blocks showed", () => {

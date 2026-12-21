@@ -1882,7 +1882,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
       const [l, t, r, b] = event.detail.rect;
       if (away || pointer !== null || svg.getAttribute("display") === "none") return;
       const [left, top, right, bottom] = drawRect();
-      if (l < right && t < bottom && left < r && top < b) event.preventDefault();
+      if (l < right && t < bottom && left < r && top < b) {
+        event.detail.bucketLevel = Math.max(event.detail.bucketLevel, drawLevel(toy));
+      }
     });
   }
   function keyUnder(at) {
@@ -2670,22 +2672,24 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // stops at the first that answers (VA 0x6409e6-0x640a98). A bucket that a block overlaps takes it in and deletes
     // it, without a sound. A structure that the block can stand on or beside takes it in, and the block keeps its
     // place there: its release handler does not run, so no drop sounds. A block whose draw rectangle it only overlaps
-    // ends the asking, and the block falls as any toy. The page asks the buckets first and then the blocks
-    // (babyz/toys.md#the-blocks).
-    const intoBucket = new CustomEvent("babyz-bucket-drop",
-                                       {bubbles: true, cancelable: true, detail: {rect: [left, top, right, bottom]}});
-    if (block && slow && placed) toy.dispatchEvent(intoBucket);
-    if (intoBucket.defaultPrevented) {
-      away = true;
-      release(event.pointerId, false);
-      putAway();
-      return;
-    }
-    const stacked = block && slow && placed ? stacker?.drop() : null;
-    if (stacked === "stack") {
-      release(event.pointerId, false);
-      savePosition();
-      return;
+    // ends the asking, and the block falls as any toy. Only a block drawn above the frontmost overlapping bucket
+    // can answer before that bucket (babyz/toys.md#the-blocks).
+    let stacked;
+    if (block && slow && placed) {
+      const target = {rect: [left, top, right, bottom], bucketLevel: -1};
+      toy.dispatchEvent(new CustomEvent("babyz-bucket-drop", {bubbles: true, detail: target}));
+      stacked = stacker?.drop(null, target.bucketLevel);
+      if (!stacked && target.bucketLevel !== -1) {
+        away = true;
+        release(event.pointerId, false);
+        putAway();
+        return;
+      }
+      if (stacked === "stack") {
+        release(event.pointerId, false);
+        savePosition();
+        return;
+      }
     }
     const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
     // A treat box takes a treat released in its band, and Sprite_TBox::MoveAlpoInside deletes a treat, type 55, that
@@ -3265,6 +3269,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // The record the block was placed from, with the face and the structure it kept.
       saved: validRect ? saved : null,
       current: () => current,
+      get level() { return drawLevel(toy); },
       // The rules move a block whether or not the hand holds it.
       place: at => {
         toy.setAttribute("transform", `translate(${at[0]} ${at[1]})`);

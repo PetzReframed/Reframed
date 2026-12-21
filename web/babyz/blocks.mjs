@@ -315,13 +315,14 @@ function grab(block) {
 // The drop tests of a block let go gently (AlpoSprite::RunClicks, VA 0x64029f, Sprite_Block_X1::GetDropTest,
 // VA 0x6179d8). The blocks that lie in the room, each for the structure it holds, answer from the last to the first:
 // a block that can take the one let go on top or beside it takes it in ("stack"), and one whose draw rectangle it
-// only overlaps ends the asking ("stop"). The original asks every sprite of the room in its drawing order. The page
-// asks the blocks in the order it made them.
+// only overlaps ends the asking ("stop"). An overlapping bucket answers before the blocks behind it.
 // BabyStateDropBlock instead asks just the base the baby has been building on (0x5beb62-0x5beb77).
-function drop(block, base) {
+function drop(block, base, bucketLevel = -1) {
   const mine = rect(block), drawn = block.body.drawRect();
   const others = roomOf(block).filter(other => (!base || other.body.toy.id === base) &&
-    other !== block && !other.host && usable(other) && !other.body.held());
+    other !== block && !other.host && usable(other) && !other.body.held() && other.body.level > bucketLevel);
+  // Before the first draw, ties keep the order in which the sprites joined the room.
+  others.sort((a, b) => a.body.level - b.body.level);
   for (const other of others.reverse()) {
     const list = pieces(other).map(rect);
     if (canStackOnTop(list, mine) || canStackToTheSide(list, mine)) {
@@ -452,7 +453,7 @@ export function bindBlock(body) {
       }
       tidy(scene);
     },
-    drop: base => drop(block, base),
+    drop: (base, bucketLevel) => drop(block, base, bucketLevel),
     // Sprite_Block_X1::FixBounce (VA 0x619efe), which the default physics call at a bounce: the block takes a speed of
     // 11.25 to 18.6 along a heading of 0 to 3.14, plays its foley type 7, one of the nine recordings blocksfall1 to
     // blocksfall9, and rolls through ShortRollR29 for a heading below a quarter of pi and through ShortRollL29 for
