@@ -873,15 +873,17 @@ const PLANS = {
       goals.planSuccess();
     }
   },
-  // Plan 42 retries an unsuccessful stand for the first 15 seconds and then on a coin flip
-  // (0x579887–0x5798fd). A baby that just reached stage 6 leaves practice here, before state 52.
+  // Plan 42 retries a stand for 15 seconds, or a walk for 30, then on a coin flip.
+  // Both limits count from the start of the plan (0x579887–0x579981).
   42(goals, plan, page) {
     if (plan.step === 0) {
       if (!page.tryToStand(plan)) goals.planSuccess();
-    } else if (plan.step === 3) {
-      if (plan.seconds < 15 || percent(page) < 50) goals.setupGoToStep(plan, 0);
+    } else if (plan.step === 4) {
+      if (!page.tryToWalk(plan)) goals.planSuccess();
+    } else if ([3, 6, 7].includes(plan.step)) {
+      if (plan.seconds < (plan.step === 3 ? 15 : 30) || percent(page) < 50) goals.setupGoToStep(plan, 0);
       else goals.planSuccess();
-    } else if (plan.step === 4) goals.planSuccess();
+    }
   },
   // BabyPlanWantAndSeekSprite (0x579b1e, step table at 0x57ab4a). The first actions
   // address the player. The next ones look for the toy and can lead into a short walk.
@@ -2973,7 +2975,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       look("aim", {fudger: 3, target: left ? rand2(30, 40, random) : rand2(-40, -30, random)});
       look("aim", {fudger: 4, target: rand2(0, 20, random)});
     },
-    canCrawl: () => baby.development[0] >= 1, tryToStand, comforting, cryFor: concept => voice && setCryingStage(0, concept),
+    canCrawl: () => baby.development[0] >= 1, tryToStand, tryToWalk, comforting, cryFor: concept => voice && setCryingStage(0, concept),
     // AddEmotion and DeleteEmotionByID for the emotions of plans 7, 28, 29 and 30 (babyz/live-drawing.md#the-emotions).
     feel, unfeel,
     // The walk toward a toy (babyz/autonomous-play.md#walking-toward-a-toy): LocomoteToSprite1 with the toy, whether
@@ -6689,8 +6691,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // with the indexes of the frames its aim commands come before, and the ball the rotation aims from.
   const liveGroup = prefix => doc.getElementById(prefix + "0")?.dataset.liveFrame !== undefined;
   // Goal 38 and plan 42 (0x550168, 0x5797f8). Daily growth takes a crawler to stage 4.
-  // Practice here covers the two gains from standing. Later stages also need state 52.
-  const canPractice = () => scripts?.standing && seat?.state === "floor" && [4, 5].includes(baby.development[0]);
+  const canPractice = () => scripts?.standing && seat?.state === "floor" && baby.development[0] >= 4;
   function considerStanding(todo) {
     if (!canPractice() || !okToDoStuff() || voice?.cry || areWeAsleep() || energy() < 25) return;
     const [left, , right, bottom] = drawRect(), [l, , r, b] = shellRect();
@@ -6704,18 +6705,90 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!canPractice()) return false;
     endLocomotion();
     keepRest();
-    // The side stays fixed throughout the attempt (+0x760c). A stage 5 baby can try the easier
-    // sequence, which cannot earn stage 6 (0x59bc46–0x59bd32, 0x59c11b).
+    // The side stays fixed throughout the attempt (+0x760c). A baby can try an easier sequence
+    // but cannot advance from it (0x59bc46–0x59bd32, 0x59c11b). Stage 9 always rises directly.
     const side = percentChance(75);
-    const stage = baby.development[0] === 5 && !percentChance(30) ? 5 : 4;
+    let stage = baby.development[0];
+    if (stage < 9 && (stage < 7 || !percentChance(75))) {
+      while (stage > 4 && percentChance(30)) stage--;
+    }
     const fall = stage === 4 && percentChance(50);
     Object.assign(seat, {reach: null, look: null, play: {practice: {side, stage, fall}}});
     look("forward");
-    pushPlay(fall ? 511 : side ? 398 : 389);
+    if (fall) pushPlay(511);
+    else if (stage >= 7) pushPlay(side ? 468 : 472);
+    else if (stage === 6 && !percentChance(90)) pushPlay(side ? 397 : 388);
+    else pushPlay(side ? 398 : 389);
     unfeel(plan.emotion);
     plan.emotion = feel(8, 100);
     popFloor();
     return true;
+  }
+  function tryToWalk(plan) {
+    if (!canPractice() || baby.development[0] < 6) return false;
+    endLocomotion();
+    keepRest();
+    // State 52 (0x59cf3e–0x59d252) opens with a balance in state 47. Stage 8 can try
+    // stage 7. Neither 7 nor 9 can move down in this state.
+    const level = baby.development[0];
+    const stage = level === 8 && percentChance(30) ? 7 : level;
+    Object.assign(seat, {reach: null, look: null, play: {practice: {walking: true, stage, fall: false}}});
+    unfeel(plan.emotion);
+    plan.emotion = null;
+    let action = 473;
+    if (stage === 6) {
+      // A stage 6 balance cannot set the original's completion bit. Let an interruption end it.
+      goals.active().ends = true;
+      if (!percentChance(90)) action = 509;
+      plan.emotion = feel(0, 100);
+      look("user");
+      walkingVoice();
+    }
+    pushPlay(action);
+    popFloor();
+    return true;
+  }
+  function walkingVoice() {
+    if (!voice) return;
+    // Tone 4 for the player, or sound type 11, 5 or 18 (0x59d142–0x59d230).
+    if (percentChance(50)) {
+      const token = askToken(31, 4);
+      reply({syllables: token.syllables, tone: 4}, token.actions[0]);
+    } else {
+      const sound = (random() >> 2) % 3;
+      if (pendingVoice.token === -1) requestSound(sound === 0 ? [26, 26, 26, 24][(random() >> 2) % 4]
+        : sound === 1 ? 23 : 111);
+    }
+  }
+  function walkingUpdate(practice, helped) {
+    const {stage} = practice;
+    const plan = goals.active().plan;
+    // Port exception for the stage 6 loop (babyz/bugs/original/standing-practice-at-stage-six.md).
+    // Give way to another goal or let the plan finish at its 30-second retry threshold, without a gain.
+    if (stage === 6 && (goals.slots[1].id !== -1 || plan.seconds >= 30)) {
+      seat.play = null;
+      goals.planSuccess();
+      return;
+    }
+    let action;
+    const pick = choices => choices[(random() >> 2) % choices.length];
+    if (stage === 6) {
+      action = percentChance(75) ? 473 : 509;
+      look("user");
+      walkingVoice();
+    } else {
+      practice.fall = percentChance(30) && (!helped || percentChance(10));
+      if (practice.fall) action = pick(stage === 7 ? [510, 503, 511] : [510, 503, 511, 652]);
+      else if (stage === 7) action = percentChance(75) ? 473 : 509;
+      else if (stage === 8) action = pick(percentChance(25) ? [494, 495] : [473, 509]);
+      else action = pick([494, 495, 473, 473]);
+    }
+    const happy = stage > 6 && !practice.fall && percentChance(75);
+    pushPlay(action);
+    unfeel(plan.emotion);
+    plan.emotion = happy ? feel(0, 100) : null;
+    if (happy && percentChance(30)) walkingVoice();
+    popFloor();
   }
   function overStandingBaby(x, y) {
     const [left, top, right, bottom] = drawRect();
@@ -6730,31 +6803,40 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const helped = handDown() && hand.toy === null && overStandingBaby(...hand.point);
     if (helped) baby.tickleLock = true;  // The original keeps this even after release (0x59df37).
     if (!done) return;
+    const level = baby.development[0];
+    const standing = seat.script === 47;
+    if (!practice.walking && standing && level >= 6) {
+      goals.setPlanStepStatus(3);
+      return;
+    }
     if (practice.fall) {
-      const level = baby.development[0];
-      if (stage >= level && level < 6 && percentChance(helped ? 10 : 15)) {
+      // State 52 checks the same attempted stage, then uses 40% or 30% and stops at 9
+      // (0x59d390–0x59d3f1). It succeeds after the fall. State 51 reports a failed stand.
+      const chance = practice.walking ? (helped ? 30 : 40) : (helped ? 10 : 15);
+      if (stage >= level && level < (practice.walking ? 9 : 6) && percentChance(chance)) {
         baby.development[0]++;
         keepDevelopment();
       }
       seat.play = null;
-      goals.setPlanStepStatus(4);
+      goals.setPlanStepStatus(practice.walking ? 3 : 4);
       return;
     }
+    if (practice.walking) return walkingUpdate(practice, helped);
     // Help lets the baby try the stage 6 rise (0x59c1a5). State 47 alone does not qualify
     // for walking. A stage 4 or 5 baby needs a completed attempt to advance.
-    const standing = seat.script === 47;
     const steady = () => side ? (percentChance(60) ? 400 : 398) : (percentChance(60) ? 396 : 389);
+    const fall = () => side ? (percentChance(80) ? 399 : 511) : 395;
     let action;
-    if (helped) {
-      practice.fall = percentChance(50) && standing;
-      if (practice.fall) action = percentChance(50) ? 510 : 511;
+    if (helped || stage >= 6) {
+      practice.fall = percentChance(50) && (!helped || standing);
+      if (practice.fall) action = standing ? (percentChance(50) ? 510 : 511) : fall();
       else if (percentChance(25)) action = steady();
       else action = side ? 468 : 472;
     } else {
       practice.fall = percentChance(stage === 4 ? 80 : 30);
       if (!practice.fall) action = steady();
       else if (stage === 4) action = !side || percentChance(80) ? 3 : 511;
-      else action = side ? (percentChance(80) ? 399 : 511) : 395;
+      else action = fall();
     }
     pushPlay(action);
     // The first action does not mark the drama variable. A later choice does (0x59c6f7).
@@ -9398,7 +9480,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const data = doc.getElementById(frame).dataset;
     const x = Math.floor(local.x), y = Math.floor(local.y);
     // In standing practice the empty hand supports this baby. Secondary pickup still works.
-    if (seat?.play?.practice && event.button === 0) {
+    const practice = seat?.play?.practice;
+    if (practice && !(practice.walking && practice.stage === 6) && event.button === 0) {
       const [left, top] = translation();
       if (overStandingBaby(left + x, top + y)) {
         if (hands.size > 1) event.stopImmediatePropagation();

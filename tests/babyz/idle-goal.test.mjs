@@ -497,7 +497,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     for (const [action, states] of Object.entries({
       388: "4,32", 389: "32,32", 395: "32,3", 396: "32,32", 397: "4,33", 398: "33,33", 399: "33,3",
       400: "33,33", 434: "32,4", 468: "33,47", 469: "33,48", 470: "48,48", 471: "48,23", 472: "32,47",
-      474: "47,33", 510: "47,3", 513: "33,4",
+      473: "47,47", 474: "47,33", 494: "47,47", 495: "47,47", 503: "47,3", 509: "47,47",
+      510: "47,3", 513: "33,4", 652: "47,48",
     })) {
       const prefix = `stand-${action}-0-`;
       scripts.variants[action] = [prefix];
@@ -2553,14 +2554,15 @@ test("walking can lower fatness only above the starting value and on a successfu
 });
 
 // The target lies to the right, so the distance at turn 0 counts twice.
-function standingBaby(stage, {energy = 50, offer = 50, effort = 30, side = 0, initialFall = 0} = {}) {
+function standingBaby(stage, {energy = 50, offer = 50, effort = 30, side = 0, initialFall = 0, care = false} = {}) {
   // Goal 38 passes the chance and urgency draws. Weight 451 falls just after Babble, Idle and LookAround.
   // Execute draws its interruption flag. State 51 draws a side, then stage 5's possible easier attempt.
   const words = [offer * 4, 0, 451 * 4, 0, side * 4];
   if (stage === 5) words.push(effort * 4);
   if (stage === 4 || effort < 30) words.push(initialFall * 4);
   const baby = idleBaby({words: [...words, ...Array(120).fill(204)], entry: "24,24", standing: true, crawl: true, live: true,
-                         stored: {development: stage + ",1,4,7", energy: String(energy), fullness: "50"}});
+                         poop: care, sleep: care, stored: {development: stage + ",1,4,7", energy: String(energy), fullness: "50"}});
+  if (care) baby.state.diaper = {status: 0, countdown: 5000, block: 140, time: 0};
   baby.entered();
   return baby;
 }
@@ -2600,7 +2602,9 @@ test("a stage 5 baby gains the next stage after its own standing attempt, never 
   untilPractice(baby, "stand-389-0-1");
   baby.words.unshift(29 * 4);
   untilPractice(baby, "stand-395-0-1");
-  baby.words.unshift(14 * 4);
+  // At the 15 second threshold this attempt can be the last one in the plan.
+  baby.state.ticks += 15 * 14;
+  baby.words.unshift(14 * 4, 50 * 4, 0);
   baby.update();
   assert.deepEqual(baby.sent("development").map(change => change.stages), [[6, 1, 4, 7]]);
   touchStandingBaby(baby, "pointerdown", 1);
@@ -2648,6 +2652,92 @@ test("the empty hand can support a standing baby until release and a right press
   assert.equal(baby.href(), "#held-reference-0");
   assert.deepEqual(baby.sent("development"), []);
   assert.equal(baby.state.tickleLock, false);
+});
+
+function uprightBaby(stage, effort = 30, care = false) {
+  const baby = standingBaby(stage, {care});
+  // A stage 6 baby can start on its knees. A draw of 50, then 25, leads to state 47.
+  if (stage === 6) {
+    untilPractice(baby, "stand-398-0-1");
+    baby.words.unshift(50 * 4, 25 * 4);
+  }
+  untilPractice(baby, "stand-468-0-1");
+  if (stage === 8) baby.words.unshift(effort * 4);
+  untilPractice(baby, "stand-473-0-1");
+  return baby;
+}
+
+test("stage 6 balances without gaining a stage and can still be picked up", () => {
+  const baby = uprightBaby(6);
+  baby.words.unshift(75 * 4);
+  untilPractice(baby, "stand-509-0-1");
+  baby.words.unshift(74 * 4);
+  untilPractice(baby, "stand-473-0-1");
+  assert.deepEqual(baby.sent("development"), []);
+  touchStandingBaby(baby, "pointerdown", 1);
+  assert.equal(baby.href(), "#held-reference-0");
+});
+
+test("stage 6 yields to the baby's own wish to sleep at the end of a balance", () => {
+  const baby = uprightBaby(6, 30, true);
+  // The next biorhythm search adds sleep at priority 75, below the standing goal's 99.
+  baby.nodes["babyz-storage"].dataset.energy = "20";
+  baby.state.diaper.block = 0;
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["tryToStandAndWalk", "sleep"]);
+  assert.deepEqual(baby.sent("development"), []);
+});
+
+test("stage 6 releases the goal in a quiet room after the 30 second retry threshold", () => {
+  const baby = uprightBaby(6);
+  // No toys, events or biorhythm search. Finish one more balancing action at the time limit.
+  baby.state.ticks = 30 * 14 - 2;
+  baby.words.unshift(0);
+  baby.updates(2);
+  assert.equal(baby.href(), "#stand-473-0-1");
+  assert.deepEqual(baby.resumes(), ["tryToStandAndWalk"]);
+  baby.words.unshift(0, 0, 0);
+  baby.update();
+  assert.equal(baby.resumes().at(-1), "babble");
+  assert.deepEqual(baby.sent("development"), []);
+});
+
+test("a walking attempt uses the later stages for short steps and stops when the baby falls", () => {
+  for (const [stage, draws, frame] of [[8, [30, 24, 0], 494], [9, [30, 1], 495]]) {
+    const baby = uprightBaby(stage);
+    // Below 30 the baby falls. Otherwise stage 8 takes a step at 25%, stage 9 on two of four picks.
+    baby.words.unshift(...draws.map(n => n * 4));
+    untilPractice(baby, `stand-${frame}-0-1`);
+    assert.deepEqual(baby.sent("development"), []);
+    baby.words.unshift(29 * 4, 3 * 4);
+    untilPractice(baby, "stand-652-0-1");
+    baby.words.unshift(39 * 4);
+    baby.update();
+    assert.deepEqual(baby.sent("development").map(change => change.stages), stage === 8 ? [[9, 1, 4, 7]] : []);
+  }
+});
+
+test("help reduces the fall chance and the gain after a walking attempt", () => {
+  for (const [draw, gains] of [[29, 1], [30, 0]]) {
+    const baby = uprightBaby(7);
+    touchStandingBaby(baby, "pointerdown", 1);
+    // Help saves a would-be fall unless the second draw is below 10.
+    baby.words.unshift(0, 10 * 4, 0);
+    baby.updates(2);
+    assert.equal(baby.href(), "#stand-473-0-1");
+    baby.words.unshift(0, 9 * 4, 4);
+    untilPractice(baby, "stand-503-0-1");
+    baby.words.unshift(draw * 4);
+    baby.update();
+    assert.equal(baby.sent("development").length, gains);
+  }
+  // A stage 8 baby trying the stage 7 routine cannot learn from that easier attempt.
+  const baby = uprightBaby(8, 29);
+  baby.words.unshift(0, 0);
+  untilPractice(baby, "stand-510-0-1");
+  baby.words.unshift(0);
+  baby.update();
+  assert.deepEqual(baby.sent("development"), []);
 });
 
 function approachToy(distance, stage, energy, ...draws) {

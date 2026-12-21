@@ -671,7 +671,10 @@ def crawl_groups(sources, master):
 STAND_TRANSITIONS = ((388, 4, 32), (395, 32, 3), (397, 4, 33), (399, 33, 3), (434, 32, 4),
                      (468, 33, 47), (469, 33, 48), (471, 48, 23), (472, 32, 47), (474, 47, 33),
                      (510, 47, 3), (513, 33, 4))
-STAND_ACTIONS = ((389, 32, 32), (396, 32, 32), (398, 33, 33), (400, 33, 33), (470, 48, 48), (502, 47, 6))
+# BabyStateTryToWalk (0x59cee9) balances in state 47, takes short steps and can fall to 3 or 48.
+STAND_ACTIONS = ((389, 32, 32), (396, 32, 32), (398, 33, 33), (400, 33, 33), (470, 48, 48),
+                 (473, 47, 47), (494, 47, 47), (495, 47, 47), (502, 47, 6), (503, 47, 3),
+                 (509, 47, 47), (652, 47, 48))
 
 
 def standing_script(script):
@@ -712,7 +715,7 @@ def standing_script(script):
 
 
 def standing_groups(sources, master):
-    """The stage 4 and 5 practice actions, their transitions and the fall's metascripts."""
+    """The standing and walking actions, their transitions and the fall's metascripts."""
     programs = metascripts(sources, (12, 13, 511, 512, 514))
     transitions = [action for action, start, end in STAND_TRANSITIONS if transition_action(master, start, end) == action]
     if not programs or len(transitions) != len(STAND_TRANSITIONS):
@@ -1730,7 +1733,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         candidate["scripts"]["toyLanding"] = {"cue": cues[0]}
                                 if include_standing and "walk" in candidate["scripts"] and "vocalActions" in candidate:
                                     standing, choices, programs, practice = standing_groups(sources, master)
-                                    voices = vocal_actions(sources, (22, 108, 109, 110))
+                                    voices = vocal_actions(sources, (22, 108, 109, 110, 111, 361))
                                     if standing and voices:
                                         idle += standing
                                         candidate["scripts"]["standing"] = practice

@@ -587,7 +587,7 @@ class RebuiltCrawlTests(CrawlInputs):
         self.assertEqual(practice["transitions"], [388, 395, 397, 399, 434, 468, 469, 471, 472, 474, 510, 513])
         self.assertEqual(variants["469"], ["stand-469-0-", "stand-469-1-"])
         self.assertEqual({key: len(value) for key, value in variants.items() if len(value) > 1},
-                         {"468": 2, "469": 2, "472": 2})
+                         {"468": 2, "469": 2, "472": 2, "509": 3})
         falls = [frames for _, start, end, frames in groups if (start, end) == (33, 48)]
         self.assertEqual([[frame for frame, *_ in frames] for frames in falls],
                          [list(range(455, 471)), list(range(471, 491))])
@@ -599,6 +599,8 @@ class RebuiltCrawlTests(CrawlInputs):
                                 include_crawl=True, include_tickle=True, include_tray=True, include_grab=True,
                                 include_standing=True)
         candidate = entry["candidates"][0]
+        self.assertEqual((len(candidate["frames"]) + len(candidate["heldIds"]), len(candidate_poses(candidate))),
+                         (4694, 4356))
         self.assertEqual(candidate["scripts"]["standing"], practice)
         self.assertEqual(candidate["idleGroups"]["stand-510-0-"]["pickup"], "stand-502-0-")
         self.assertEqual(candidate["idleGroups"]["stand-470-0-"]["pickup"], "crib-lift-back-")
@@ -606,6 +608,21 @@ class RebuiltCrawlTests(CrawlInputs):
                                                                   strict=True) if name.startswith("stand-")},
                          {f"{prefix}{index}": frame for prefix, _, _, frames in groups
                           for index, (frame, *_) in enumerate(frames)})
+
+    def test_walking_practice_uses_the_balance_steps_and_falls_in_state_47(self):
+        groups, _, _, practice = standing_groups(*self.sources())
+        motions = [(prefix, end, frames[0][0], frames[-1][0]) for prefix, start, end, frames in groups
+                   if start == 47 and end in (47, 3, 48)]
+        self.assertEqual(motions, [("stand-510-0-", 3, 6572, 6594), ("stand-473-0-", 47, 6805, 6821),
+                                   ("stand-494-0-", 47, 6595, 6623), ("stand-495-0-", 47, 6624, 6651),
+                                   ("stand-503-0-", 3, 6547, 6571), ("stand-509-0-", 47, 6371, 6401),
+                                   ("stand-509-1-", 47, 6402, 6425), ("stand-509-2-", 47, 6426, 6463),
+                                   ("stand-652-0-", 48, 6520, 6546)])
+        self.assertEqual([[frame for frame, mask, *_ in frames if mask == 1 << 24]
+                          for prefix, *_, frames in groups if prefix in ("stand-494-0-", "stand-495-0-")],
+                         [[6603, 6614], [6630, 6639]])
+        self.assertEqual(practice["before"]["stand-503-0-"][7], [["playLayeredAction3", 361, 1, 0]])
+        self.assertEqual(practice["before"]["stand-652-0-"][15], [["playAction2", 512, 1]])
 
     def test_the_house_combines_crawling_with_changing_clothes_and_eating_a_snack(self):
         # Check the same groups as the live drawing comparison without rendering a page.

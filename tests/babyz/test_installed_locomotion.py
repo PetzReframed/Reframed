@@ -309,6 +309,59 @@ class InstalledLocomotionTests(unittest.TestCase):
                           ("cmp", "edx, 0x19"), ("push", "7"), ("push", "2"), ("push", "0x1f"),
                           ("call", "dword ptr [edx + 0x5a0]")])
 
+    def test_stage_six_balances_but_skips_the_walking_fall_and_gain(self):
+        # Stages 7 and 8 normally start with the rise to script state 47. At stage 6 the baby first
+        # holds 389 or 398 or plays 388 or 397. Stage 9 always goes straight to 472 or 468.
+        self.assertEqual(self.at(0x59bc71, 0x59bc7d, 0x59bc99, 0x59be07, 0x59be28, 0x59be4b, 0x59be6e),
+                         [("cmp", "dword ptr [edx + 0x7614], 9"), ("cmp", "dword ptr [eax + 0x7614], 7"),
+                          ("cmp", "edx, 0x4b"), ("cmp", "edx, 0x5a"), ("add", "edx, 0x185"),
+                          ("add", "edx, 0x184"), ("add", "edx, 0x1d8")])
+        # State 52 clears the fall byte on entry, skips the gain while it is clear, dispatches
+        # on the stage less six and jumps from the stage 6 branch straight to the action push.
+        self.assertEqual(self.at(0x59cf3e, 0x59d366, 0x59d36e, 0x59d431, 0x59d5ae, 0x59d936),
+                         [("mov", "byte ptr [edx + 0x7568], 0"), ("mov", "dl, byte ptr [ecx + 0x7568]"),
+                          ("je", "0x59d415"), ("sub", "edx, 6"), ("jmp", "0x59d924"),
+                          ("call", "dword ptr [edx + 0x8e8]")])
+        self.assertEqual(struct.unpack("<4I", self.read(0x59dd15, 16)), (0x59d454, 0x59d5b3, 0x59d6cb, 0x59d819))
+        # All direct references to the byte in this state. Only cases 7, 8 and 9 store the chance result.
+        code = self.read(0x59cee9, 0x59dd15 - 0x59cee9)
+        self.assertEqual([0x59cee9 + match.start() for match in re.finditer(struct.pack("<I", 0x7568), code)],
+                         [0x59cf40, 0x59d368, 0x59d627, 0x59d632, 0x59d695, 0x59d73f, 0x59d74a, 0x59d7e3,
+                          0x59d88d, 0x59d898, 0x59d8f3])
+        self.assertEqual(self.at(0x59d625, 0x59d73d, 0x59d88b), [("mov", "byte ptr [ecx + 0x7568], dl")] * 3)
+        # The stage 6 entry and repetition each choose 473 or 509, then ask for the player in tone 4
+        # or a sound of type 11, 5 or 18. The original plan's retry check is after a finished attempt.
+        self.assertEqual(self.at(0x59d026, 0x59d037, 0x59d467, 0x59d478, 0x59d4cd, 0x59d4cf, 0x579917, 0x579930),
+                         [("cmp", "edx, 0x5a"), ("add", "eax, 0x1fd"), ("cmp", "edx, 0x4b"),
+                          ("add", "eax, 0x1fd"), ("push", "4"), ("push", "0x1f"),
+                          ("cmp", "dword ptr [eax + 0x3c], 0x1e"), ("cmp", "edx, 0x32")])
+        for address in (0x59d212, 0x59d58f, 0x59dcd4):
+            self.assertEqual(self.read(address, 8), bytes.fromhex("6a016a126a056a0b"))
+        self.assertEqual([struct.unpack("<I", self.read(0x434ee4 + (kind - 1) * 4, 4))[0] for kind in (11, 5, 18)],
+                         [0x434e1f, 0x434d9f, 0x434e98])
+        self.assertEqual(self.at(0x434e27, 0x434da2, 0x434e9b),
+                         [("call", "dword ptr [eax + 0x5d8]"), ("mov", "dword ptr [edx + 0x7518], 0x17"),
+                          ("mov", "dword ptr [edx + 0x7518], 0x6f")])
+        self.assertEqual(self.read(0x43588b, 8), bytes.fromhex("6a186a1a6a1a6a1a"))
+
+    def test_later_walking_attempts_can_take_steps_fall_and_gain(self):
+        # Stage 8 can try 7. Stage 9 skips this test. A lower attempt cannot earn a gain.
+        self.assertEqual(self.at(0x59cf75, 0x59cf95, 0x59cfbc, 0x59d390, 0x59d393, 0x59d3ac, 0x59d3f7),
+                         [("cmp", "dword ptr [edx + 0x7614], 9"), ("cmp", "dword ptr [ebp - 0x18], 7"),
+                          ("cmp", "edx, 0x1e"), ("cmp", "ecx, dword ptr [ebp - 0x4c]"),
+                          ("jl", "0x59d3f7"), ("add", "eax, 0x28"), ("push", "3")])
+        # The help bit subtracts 10 from 40 on a completed fall. It also reduces the chance of falling.
+        self.assertEqual(self.read(0x59d3a6, 6), bytes.fromhex("f7d81bc024f6"))
+        self.assertEqual(self.at(0x59d5c6, 0x59d6de, 0x59d82c), [("cmp", "edx, 0x1e")] * 3)
+        self.assertEqual(self.at(0x59d5f7, 0x59d70f, 0x59d85d), [("cmp", "edx, 0xa")] * 3)
+        # The fall choices in argument order. Stage 8 sometimes steps, stage 9 steps on half its choices.
+        for address, choices in ((0x59d63a, [510, 503, 511]), (0x59d752, [510, 503, 511, 652]),
+                                 (0x59d8a0, [510, 503, 511, 652]), (0x59d79b, [494, 495]),
+                                 (0x59d7b5, [473, 509]), (0x59d8c7, [494, 495, 473, 473])):
+            self.assertEqual(self.read(address, len(choices) * 5),
+                             b"".join(struct.pack("<BI", 0x68, action) for action in reversed(choices)))
+        self.assertEqual(self.at(0x59d78c, 0x59db92), [("cmp", "edx, 0x19"), ("cmp", "edx, 0x1e")])
+
     def test_turning_in_place(self):
         # A turn of more than 30 at a distance between field 0x46b0 and twice it, or mode 11, enters state 45.
         self.assertEqual(self.at(0x5632d7, 0x563305, 0x56331b, 0x563330, 0x563347, 0x56335c),
