@@ -11,7 +11,7 @@ from server.petz.scp import Action, Instruction, Script
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.entry_animation import (VOCAL_ACTIONS, add_child_voice, follow_up_groups, frame_events, metascripts,
                                          vocal_actions)
-from tools.babyz.nursery_browser import held_audio, script_sounds
+from tools.babyz.nursery_browser import held_audio, script_sounds, sound_bank
 
 
 def script(offset, *ops):
@@ -117,6 +117,33 @@ class BabyVoiceTests(unittest.TestCase):
         for action in (47, 48):
             del master.actions[action]
         self.assertEqual(follow_up_groups([("BABY", master)], master, 73), ([], {}))
+
+    def test_child_syllables_prefer_the_named_recording_and_never_remap_room_sounds(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "voices.dll"
+            text = b"Sounds root path=.\r\nTALK_DEE_ANGR01.wav\r\nCU_PA_SAD09.wav\r\nTALK_GEE_SAD08.wav"
+            resources = {("TXT", table): text for table in ("CUSND", "SHSND", "CRSND", "SOUNDS_AREA_ROOM")}
+            expected = ["CU_DEE_ANGR01", "CU_PA_SAD07", "SH_GEE_SAD06"]
+            for i, clip in enumerate(expected):
+                resources["WAV", clip] = pcm_clip(bytes([i, i + 1]))
+            path.write_bytes(resource_pe(resources)[0])
+            module = PeFile(path)
+            names = {"group": [0, 1, 2]}
+            bank = sound_bank(module, module, module.resources[0].language, "CUSND", names,
+                              more_lists=[("SHSND", {"sh": [0, 1, 2]}), ("CRSND", {"cr": [0, 1, 2]}),
+                                          ("SOUNDS_AREA_ROOM", {"room": [0, 1, 2]})])
+            self.assertEqual(bank["group"], [0, 1, None])
+            self.assertEqual(bank["cr"], bank["group"])
+            self.assertEqual(bank["sh"], [None, None, 2])
+            self.assertEqual(bank["room"], [None, None, None])
+            self.assertEqual([b64decode(uri.split(",", 1)[1]) for uri in bank["clips"]],
+                             [resources["WAV", name] for name in expected])
+            original = pcm_clip(b"ab")
+            resources["WAV", "CU_PA_SAD09"] = original
+            path.write_bytes(resource_pe(resources)[0])
+            module = PeFile(path)
+            bank = sound_bank(module, module, module.resources[0].language, "CUSND", {"group": [1]})
+            self.assertEqual(b64decode(bank["clips"][0].split(",", 1)[1]), original)
 
     def test_the_scripts_sounds_come_from_every_sound_library(self):
         with TemporaryDirectory() as temp:

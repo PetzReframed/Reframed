@@ -16,7 +16,7 @@ from tools.babyz.entry_animation import (BABBLE_ACTIONS, CRY_ACTIONS, CRY_METASC
                                          POOP_TRANSITION, SPEECH_ACTIONS, VOCAL_ACTIONS, add_child_voice, chair_frames,
                                          cry_groups, follow_up_groups, metascripts, poop_groups, transition_action,
                                          vocal_actions)
-from tools.babyz.nursery_browser import SOUND_LIBRARIES
+from tools.babyz.nursery_browser import SOUND_LIBRARIES, sound_bank
 from tools.babyz.nursery_inventory import sound_paths
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -1086,6 +1086,27 @@ class InstalledGoalManagerTests(unittest.TestCase):
                                  [length for length, _ in scripts])
                 listing = next(r for r in module.resources if (r.kind, r.name) == ("TXT", child + "SND"))
                 self.assertEqual(PureWindowsPath(sound_paths(module, listing)[1][slot].strip()).stem.upper(), clip)
+
+    def test_each_spoken_syllable_has_a_clip_in_its_own_voice(self):
+        game = Path(GAME_DIR) / "Resource"
+        module = PeFile(game / "BabyzRez.dll")
+        specs = command_table(self.exe.data)
+        master = ScpFile(module.get("SCP", "BABY"), specs)
+        libraries = [PeFile(game / (name + ".dll")) for name in SOUND_LIBRARIES]
+        for child in ("CU", "SH", "CR"):
+            table = child + "SND"
+            listing = next(r for r in module.resources if (r.kind, r.name) == ("TXT", table))
+            names = [PureWindowsPath(row.strip()).stem.upper() for row in sound_paths(module, listing)[1]]
+            known = {r.name.upper() for library in libraries for r in library.resources
+                     if r.kind == "WAV" and r.language == listing.language}
+            source = ScpFile(module.get("SCP", child), specs)
+            actions = vocal_actions([("BABY", master), (child, source)], SPEECH_ACTIONS)
+            self.assertEqual(len(actions), len(SPEECH_ACTIONS))
+            used = {slot for scripts in actions.values() for _, cues in scripts for _, slots in cues for slot in slots}
+            missing = sorted(slot for slot in used if names[slot] not in known)
+            self.assertEqual(missing, [1057] if child == "SH" else [715, 985, 1165, 1525, 2048, 2049])
+            bank = sound_bank(module, libraries[0], listing.language, table, {"speech": missing}, libraries[1:])
+            self.assertEqual(bank["speech"], list(range(len(missing))), child)
 
     def test_the_vocal_actions_their_recordings_and_the_entry_s_follow_ups(self):
         game = Path(GAME_DIR)

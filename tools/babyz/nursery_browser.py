@@ -1541,6 +1541,17 @@ def clip_sources(waves: list[bytes]) -> list[str]:
     return sources
 
 
+# The CR speech table uses CU recordings for these syllables. Keep the original
+# slot and timing, including on installations that supply the missing recordings.
+# See babyz/bugs/original/silent-syllables.md.
+_CU_SYLLABLES = {
+    "TALK_DEE_ANGR01": "CU_DEE_ANGR01", "TALK_GEE_ANGR01": "CU_GEE_ANGR01",
+    "TALK_KA_ANGR01": "CU_KA_ANGR01", "TALK_MEE_ANGR01": "CU_MEE_ANGR01",
+    "CU_PA_SAD09": "CU_PA_SAD07", "CU_PA_SAD10": "CU_PA_SAD08",
+}
+_SYLLABLES = {"CUSND": _CU_SYLLABLES, "CRSND": _CU_SYLLABLES, "SHSND": {"TALK_GEE_SAD08": "SH_GEE_SAD06"}}
+
+
 def sound_bank(list_module: PeFile, wave_module: PeFile, language: str, list_name: str, actions: dict,
                more_waves=(), *, more_lists=()) -> dict:
     """The recordings of `actions`, each a list of sound-list slots, from `wave_module` or, for a name it lacks, from
@@ -1566,6 +1577,9 @@ def sound_bank(list_module: PeFile, wave_module: PeFile, language: str, list_nam
                 continue
             _, paths = sound_paths(list_module, source)
             names = [PureWindowsPath(row.strip()).stem.upper() for row in paths]
+            if table in _SYLLABLES:
+                alternatives = _SYLLABLES[table]
+                names = [name if name in waves else alternatives.get(name, name) for name in names]
             for action, slots in wanted.items():
                 yield action, slots, names
 
