@@ -115,7 +115,7 @@ The photo dialog's Put in Babybook button passes the photo to `ChooseBabyBookToA
 
 ## In the browser
 
-The house has a [camera](#the-camera-on-the-house-page) on the bar. Open the [Baby Book](#the-baby-book-on-the-pages) with the menu or Ctrl+Z. [File Manager](#local-files) transfers babies, photos and books. The Nursery's Red Picture Frame shows a bitmap that the player chooses from the computer ([the picture frame](nursery.md#first-entry-toy-placement)).
+The house has a [camera](#the-camera-on-the-house-page) on the bar. Open the [Baby Book](#the-baby-book-on-the-pages) with the menu or Ctrl+Z. [File Manager](#local-files) transfers babies, photos and books. Right-click a [picture frame](toys.md#the-yellow-red-and-blue-picture-frame) from the Nursery, the Attic or the camera to choose an indexed 8-bit BMP from the computer. Replacing the picture in a camera frame leaves the original photo in the gallery.
 
 ### The photo store and the Picture Gallery
 

@@ -387,6 +387,9 @@ class RebuiltPictureFrameTests(unittest.TestCase):
                     self.assertIn(f'data-toy-kind="{kind}" tabindex="0" role="button" aria-label="{name}" '
                                   'aria-pressed="false" data-room="Attic" data-toy-size="100" ', element)
                     self.assert_frame_poses(element)
+                    insets = re.findall(r'data-inset="([^"]*)"', element)
+                    self.assertEqual(len(insets), 9)
+                    self.assertEqual({tuple(inset.split(",")[2:]) for inset in insets}, {("100", "70")})
                     # No first fill places a frame, so each is the hidden model of the closet's copies.
                     self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
                     # The resting frame shows the stock picture in its inset, RestingB's bounds, (79, 91)-(179, 161).
@@ -405,6 +408,9 @@ class RebuiltPictureFrameTests(unittest.TestCase):
                 self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in ("wood", "woodPickup")},
                                  {"wood": 3, "woodPickup": 3})
                 self.assertEqual((sounds["wood"]["contact"], sounds["woodPickup"]["pickup"]), ([0, 1, 2], [0, 1, 2]))
+                self.assertEqual(html.count('id="picture-tools"'), 1)
+                self.assertIn(f'<canvas data-palette="{",".join(colors)}">', html)
+                self.assertIn("Right-click a picture frame", html)
                 self.assertIn("Drag the white pillow, the blue pillow, the yellow picture frame, the red picture frame, "
                               "the blue picture frame, ", html)
 

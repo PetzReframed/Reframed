@@ -956,8 +956,7 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             if picture is not None:
                 inset = frames[start + index + 9]
                 draw_framed_picture(pixels, frame, inset, picture, colors)
-                if instance == "-camera" or nursery_picture is not None:
-                    face = f' data-inset="{inset["left"]},{inset["top"]},{inset["width"]},{inset["height"]}"'
+                face = f' data-inset="{inset["left"]},{inset["top"]},{inset["width"]},{inset["height"]}"'
             src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
             visible = "" if page == initial_group and index == 0 else ' display="none"'
             images.append(f'<image data-toy-frame="{group}"{face} x="{frame["left"]}" y="{frame["top"]}" '
@@ -2007,7 +2006,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                       f'data-mat="{colors[40]}" data-border="{colors[96]}" data-palette="{",".join(colors)}"{style}></canvas>')
         picture_controls += (f'<input hidden id="picture-file{suffix}" type="file" accept=".bmp,image/bmp">'
                              f'<span role="status" id="picture-status{suffix}"></span>')
-    if has_picture:
+    # In the house the Attic installs the shared chooser before any room binds its toys.
+    if has_picture and house is None:
         picture_script = Path(__file__).with_name("picture_frame.mjs").read_text(encoding="utf-8")
     # The bookshelf shows its books below the other props, and its buttons scroll it (babyz/nursery.md). The closets'
     # module imports this one, so it is imported here.

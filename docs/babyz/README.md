@@ -152,7 +152,7 @@ Listen for [birds, a distant dog and other outdoor sounds](rooms.md#the-outdoor-
 ### Attic
 
 - In the larger layout, pick up the [Stuffed Man](toys.md#the-stuffed-man) to hear it squeak or give it to the baby to squeeze. Find the [White and Blue Pillows](toys.md#the-white-and-blue-pillow) on the floor or take them from the storage closet in either layout. Lower the baby close to a pillow and let go. An awake baby sits there and can react if you move the pillow. A sleeping baby settles on its tummy. Drop a toy gently onto a pillow to squash it.
-- Take a [picture frame](toys.md#the-yellow-red-and-blue-picture-frame) from storage. The Attic has no wall to hang it on, so it lands with a knock. The closet also holds a Watering Can, Tulip, Daisy and Rose Seeds and a [bowl of flowers](toys.md#the-flowers-and-the-butterflies). Seeds do not grow in the Attic.
+- Take a [picture frame](toys.md#the-yellow-red-and-blue-picture-frame) from storage. The Attic has no wall to hang it on, so it lands with a knock. Right-click the frame to choose an uncompressed, indexed 8-bit BMP. The picture travels with the frame in the toy chest. The closet also holds a Watering Can, Tulip, Daisy and Rose Seeds and a [bowl of flowers](toys.md#the-flowers-and-the-butterflies). Seeds do not grow in the Attic.
 
 ### Around the house
 

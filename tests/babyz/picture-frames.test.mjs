@@ -68,7 +68,7 @@ function attic() {
     })));
     const toy = {
       ...element({transform}), id, dataset: {toyKind: kind, room: "Attic", wallFrame: ""}, frames, listeners, ownerDocument: doc,
-      querySelector: () => null,
+      querySelector: () => null, append(image) { this.inset = image; },
       closest: () => scene, setPointerCapture() {}, addEventListener(type, fn) { listeners[type] = fn; },
       dispatchEvent(event) {
         sounds.push(event.type);
@@ -228,6 +228,88 @@ test("a frame needs seven pixels of clear wall below it and a speed of at most o
     assert.deepEqual(translation(next.toy), read().rect.slice(0, 2));
     assert.equal(next.inset.y, "5");
   }
+});
+
+function framesWithPictures(kind) {
+  const page = attic(), model = page.model(kind), pickers = new Map(), gallery = [];
+  for (const pose of model.frames) {
+    pose.setAttribute("data-inset", pose.name === "GrabbedA 0" ? "4,1,28,26" : "4,5,28,26");
+  }
+  page.doc.createElementNS = () => ({
+    getAttribute(key) { return this[key] ?? null; },
+    setAttribute(key, value) { this[key] = String(value); },
+    removeAttribute(key) { delete this[key]; },
+    remove() { this.removed = true; },
+  });
+  page.doc.dispatchEvent = ({type, detail}) => {
+    if (type === "babyz-picture-frame") pickers.set(detail.frame.id, detail);
+    if (type === "babyz-frame-inset") gallery.push(detail);
+  };
+  return {...page, pickers, gallery, model};
+}
+
+test("two frames of the same color keep separate pictures on pickup, reload and return to the closet", () => {
+  const records = new Map(), {clock, advance} = clockWith(keptIn(records));
+  const kind = "blue-picture-frame", page = framesWithPictures(kind);
+  bindNurseryToy(page.model, clock);
+  assert.equal(page.pickers.size, 0); // The hidden model never gets a picture.
+  const images = ["data:image/png;base64,one", "data:image/png;base64,two"];
+  for (const [i, image] of images.entries()) {
+    fromCloset(page, kind, clock);
+    const id = `attic-${kind}-closet-${i + 1}`;
+    const {frame, width, height, picture, show} = page.pickers.get(id);
+    assert.deepEqual([width, height, picture], [28, 26, null]);
+    letGo(frame, [110 + i * 50, 150]);
+    advance();
+    advance();
+    show(image, false);
+    assert.equal(frame.inset.href, image);
+    assert.equal(frame.inset.y, "5");
+  }
+  const [first, second] = [...page.pickers.values()].map(item => item.frame);
+  const key = toy => "babyz:Attic:toy:" + toy.id;
+  assert.equal(JSON.parse(records.get(key(first))).picture, images[0]);
+  assert.equal(JSON.parse(records.get(key(second))).picture, images[1]);
+  first.listeners.pointerdown({...HAND, timeStamp: 217, clientX: 238, clientY: 240});
+  assert.equal(first.inset.y, "1");
+  first.listeners.pointermove({...HAND, timeStamp: 290, clientX: 128, clientY: 90});
+  first.listeners.pointerup({...HAND, timeStamp: 362, clientX: 128, clientY: 90});
+  assert.equal(records.has(key(first)), false);
+  const again = framesWithPictures(kind);
+  again.model.id = second.id;
+  again.model.ownerSVGElement.removeAttribute("display");
+  bindNurseryToy(again.model, clock);
+  const restored = again.pickers.get(second.id);
+  assert.equal(restored.picture, images[1]);
+  restored.show(restored.picture, true);
+  assert.equal(again.model.inset.href, images[1]);
+  assert.deepEqual(translation(again.model), [160, 150]);
+  restored.show(images[0], false);
+  assert.equal(JSON.parse(records.get(key(second))).picture, images[0]);
+});
+
+test("replacing a camera picture detaches its pending gallery draw and saves only the new inset", () => {
+  const records = new Map(), {clock} = clockWith(keptIn(records));
+  const {model, gallery, pickers} = framesWithPictures("red-picture-frame");
+  model.id = "attic-camera-frame-closet-1";
+  model.ownerSVGElement.removeAttribute("display");
+  bindNurseryToy(model, clock);
+  const photo = {key: "babyz0.jxl", id: "c".repeat(64)};
+  model.dispatchEvent(new CustomEvent("babyz-camera-drop", {detail: photo}));
+  assert.equal(gallery[0].image, model.inset);
+  const picture = "data:image/png;base64,replacement";
+  const released = [];
+  model.ownerDocument.defaultView = {URL: {revokeObjectURL: url => released.push(url)}};
+  model.inset.setAttribute("href", "blob:gallery");
+  pickers.get(model.id).show(picture, false);
+  assert.deepEqual(released, ["blob:gallery"]);
+  assert.ok(gallery[0].image.removed);
+  gallery[0].image.setAttribute("href", "late");
+  assert.equal(model.inset.href, picture);
+  const saved = JSON.parse(records.get("babyz:Attic:toy:" + model.id));
+  assert.equal(saved.picture, picture);
+  assert.equal(saved.photo, undefined);
+  assert.deepEqual(saved.rect, [110, 204, 146, 240]);
 });
 
 test("the camera puts a separate Red Picture Frame at the middle horizon plus 50 and keeps the photo on pickup", () => {

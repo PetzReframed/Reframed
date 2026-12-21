@@ -884,7 +884,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // do (babyz/toys.md#the-yellow-red-and-blue-picture-frame).
   const pictureFrame = kind.endsWith("-picture-frame");
   const wallFrame = pictureFrame && toy.dataset.wallFrame !== undefined;
-  let photo = null, inset = wallFrame ? toy.querySelector("[data-picture-inset]") : null;
+  let photo = null, picture = null, inset = wallFrame ? toy.querySelector("[data-picture-inset]") : null;
   // The Nursery's fitted frame starts on the wall. Camera and closet copies start on RestingA,
   // also when reading their older records which only kept a position and optional photograph.
   const floorFrame = wallFrame && !inset;
@@ -1358,6 +1358,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (wallToy) record.physical = physical;
     if (magnet) record.stuck = !physical;
     if (photo) record.photo = photo;
+    if (picture) record.picture = picture;
     if (sown) Object.assign(record, {variety, phase, stage, wait});
     if (phase === "live" && planted) record.planted = true;
     // A block's record keeps the face it shows and the structure it stands in (web/babyz/blocks.mjs).
@@ -1507,22 +1508,56 @@ export function bindNurseryToy(toy, clock = globalThis) {
     inset.setAttribute("x", x);
     inset.setAttribute("y", y);
   }
-  function framePhoto(reference) {
-    photo = {key: reference.key, id: reference.id};
-    const inside = current.getAttribute("data-inset");
-    if (!inside) return;
-    const [, , width, height] = inside.split(",").map(Number);
-    inset = toy.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "image");
-    inset.setAttribute("display", "none");
-    inset.setAttribute("width", width);
-    inset.setAttribute("height", height);
-    positionInset();
-    toy.append(inset);
-    toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-frame-inset", {detail: {image: inset, photo, width, height}}));
+  function releasePhoto() {
+    const url = photo && inset?.getAttribute("href");
+    if (url) toy.ownerDocument.defaultView.URL.revokeObjectURL(url);
   }
   if (inset) positionInset();
   if (pictureFrame && !inset) {
+    const inside = current.getAttribute("data-inset");
+    const [, , w, h] = inside?.split(",").map(Number) ?? [];
+    function addInset() {
+      inset = toy.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "image");
+      inset.setAttribute("display", "none");
+      inset.setAttribute("width", w);
+      inset.setAttribute("height", h);
+      positionInset();
+      toy.append(inset);
+    }
+    function framePhoto(reference) {
+      photo = {key: reference.key, id: reference.id};
+      if (!inside) return;
+      addInset();
+      toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-frame-inset", {
+        detail: {image: inset, photo, width: w, height: h},
+      }));
+    }
     if (validRect && typeof saved.photo?.key === "string" && typeof saved.photo.id === "string") framePhoto(saved.photo);
+    if (floorFrame && inside && svg.getAttribute("display") !== "none") {
+      if (validRect && typeof saved.picture === "string") picture = saved.picture;
+      function showPicture(url, restored) {
+        if (away) return;
+        // A slow gallery lookup may still be drawing to its own image. Replace it only after a valid BMP.
+        if (photo) {
+          releasePhoto();
+          inset.remove();
+          inset = null;
+          photo = null;
+        }
+        if (!inset) addInset();
+        inset.setAttribute("href", url);
+        inset.removeAttribute("display");
+        picture = url;
+        if (!restored) {
+          lastFreePosition ??= translation();
+          positionDirty = true;
+          if (pointer === null && !pending.has("motion")) savePosition();
+        }
+      }
+      toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-picture-frame", {
+        detail: {frame: toy, width: w, height: h, picture, show: showPicture},
+      }));
+    }
     toy.addEventListener("babyz-camera-drop", ({detail}) => {
       // BabyPhotos::on_add_photo_to_new_photo_frame sets the physical flag and positions the frame at
       // (half the shell width, GetHorizonAt + 50) before loading its picture (0x5040d1-0x50417d).
@@ -2625,8 +2660,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       changeMembership(room, clock, kept => kept.away.includes(entry) || kept.away.push(entry));
       return;
     }
-    const url = inset?.getAttribute("href");
-    if (url) toy.ownerDocument.defaultView.URL.revokeObjectURL(url);
+    releasePhoto();
     svg.remove();
     changeMembership(room, clock, kept => { kept.copies = kept.copies.filter(copy => copy !== entry); });
     try {

@@ -263,6 +263,10 @@ class HousePageTests(unittest.TestCase):
         html = output.read_text(encoding="utf-8")
         self.assertIn('data-corner="TL"', html)
         self.assertIn('id="house-bar-corners"', html)
+        # One picker serves both the Nursery's prepared pictures and the copies the first toy module restores.
+        self.assertEqual(html.count('id="picture-tools"'), 1)
+        self.assertEqual(html.count('document.addEventListener("babyz-picture-frame"'), 1)
+        self.assertLess(html.index('document.addEventListener("babyz-picture-frame"'), html.index("function bindMovableToys("))
         self.assertEqual([tag["id"] for _, tag in Page(html).having("data-nursery-bottle")], ["nursery-milk-bottle"])
 
     def test_stock_house_keeps_one_browser_identity_in_both_layouts(self):

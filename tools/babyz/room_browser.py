@@ -23,8 +23,8 @@ from tools.babyz.fireplace import FIRE, fireplace_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
 from tools.babyz.mirror import mirror_view
-from tools.babyz.nursery_browser import (BLOCKS, SEEDS, WINDOW_SCRIPT, HouseRoom, RoomParts, frame_source, held_audio,
-                                         image_source, matching_saved_appearance, movable_dolls, play_foley, room_page,
+from tools.babyz.nursery_browser import (BLOCKS, FRAME_PICTURES, SEEDS, WINDOW_SCRIPT, HouseRoom, RoomParts, frame_source,
+                                         held_audio, image_source, matching_saved_appearance, movable_dolls, play_foley, room_page,
                                          room_toys, saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
                                          saved_center, saved_toy_placements, script_sounds, storage_panel, window_audio)
 from tools.babyz.nursery_preview import DOLLS
@@ -211,6 +211,14 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if carried or models or garments:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
                                                    models + seeds + blocks + droppers, garments, placements=placements)
+    pictures = set(FRAME_PICTURES) & {*dict(carried), *models}
+    # The Attic is the first section in the house. Install one chooser before intercom.mjs binds the
+    # rooms' toys, including restored copies, and even if only the camera can supply a frame.
+    if (house is None and pictures) or (house is not None and room == "Attic"):
+        picker = Path(__file__).with_name("picture_frame.mjs").read_text(encoding="utf-8")
+        toy_layer = (f'<template id="picture-tools"><input hidden type="file" accept=".bmp,image/bmp">'
+                     f'<canvas data-palette="{",".join(colors)}"></canvas></template>'
+                     f'<script type="module">{picker}</script>' + toy_layer)
     dolls = tuple(sorted({*dict(carried), *models} & DOLLS))
     if house is None:
         toy_data += movable_dolls(game_dir, colors, dolls)
@@ -366,6 +374,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += PILLOW_INSTRUCTIONS
         if '"pillow":true' in pose_view:
             instructions += " Lower the baby close to the floor over a pillow and let go to sit or sleep there."
+    if pictures:
+        instructions += " Right-click a picture frame to choose an indexed 8-bit BMP."
     if "Red Toy Car" in {*dict(carried), *models}:
         instructions += CAR_INSTRUCTIONS
     if "Bubble Machine" in {*dict(carried), *models}:
