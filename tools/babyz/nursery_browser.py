@@ -261,7 +261,7 @@ Use Play Together to bring both twins into the Playroom.</p></fieldset></form></
 {sound_options(house)}
 <dialog id="babyz-photos" aria-label="Picture Gallery"><p id="babyz-photos-status" role="status"></p>
 <button type="button" id="babyz-photos-close">Close</button></dialog>
-{module_script(STORAGE_MODULE)}"""
+{"" if house else module_script(STORAGE_MODULE)}"""
 
 
 def saved_header_checksum(header: bytes | bytearray) -> int:

@@ -24,7 +24,7 @@ from tools.babyz.nursery_browser import (banner_row, image_source, movable_dolls
                                          saved_body_and_portraits, sound_bank, storage_panel, write_browser_preview)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import draw_frame, named_frame
-from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, module_script
+from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, STORAGE_MODULE, module_script
 from tools.babyz.pose_preview import holds_frames
 from tools.babyz.program import (BITMAPS, CERTIFICATE, EXECUTABLE, PLEDGE, PLEDGE_FILE, SUPPORT_HAND,
                                  block_string, hand_path, hand_resource)
@@ -566,8 +566,8 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
         sections.append(f'<section class="house-room" data-room="{part.room}"{hidden}><p>{part.instructions}</p>\n'
                         f'<div class="room-viewport">{house_baby(part.scene)}</div>{part.below}</section>')
     named = f"<p>Baby: {escape(baby_name)}</p>" if baby_name else ""
-    # The travel's module comes before the storage's, so that the storage keeps the baby in the room the player starts
-    # in, and the pose view's module binds the baby in every room before the rooms' own modules.
+    # Travel selects the starting room. Storage then binds the camera before any room restores
+    # its framed photos. Deferred modules can see the controls below the room sections.
     rooms_html = "\n".join(sections)
     # A meal or a nap can happen outside the room with the bottle or the crib.
     care = "&emsp;".join(part.care for part in order if part.care)
@@ -616,7 +616,7 @@ You can get toys back from the supply closets.</p>
 <button type="button" id="house-original">Original Room Size</button>
 <button type="button" id="house-options-button" aria-haspopup="dialog" aria-controls="house-options">General Options…</button>
 <button type="button" id="house-cleanup-button" aria-haspopup="dialog" aria-controls="house-cleanup">Clean Up Toyz…</button>
-</div>{speech}{module_script(HOUSE_MODULE)}
+</div>{speech}{module_script(HOUSE_MODULE)}{module_script(STORAGE_MODULE)}
 {rooms_html}
 {portrait_image}{named}<output id="house-cleanup-status" aria-live="polite"></output>
 {storage}{book_artwork(game_dir)}{photo_palette(colors)}

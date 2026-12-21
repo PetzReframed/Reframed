@@ -174,6 +174,8 @@ Press the switch on the wall to the left of the Family Room's fireplace to light
 
 ## Prepare and open the house
 
+In **File > [File Manager](photos-and-baby-book.md#local-files)** you can bring a baby home from Grandma’s House or transfer a copy between browsers. On a small screen, choose **Options > [Original Room Size](travel.md#playing-on-a-small-screen)** and use **Move View** to look around without picking anything up. **Fit Room** shows the entire room again.
+
 The house tool puts all seven rooms on one page. Start with one baby and invite up to two more through **Play Together**. It rebuilds the [named assets](assets.md) automatically. To use an installation, set `BABYZ_GAME_DIR` or pass `--game-dir`. Choose a new output path in an existing local directory.
 
 - `python -m tools.babyz.house_browser local/house.html` writes a self-contained page to open from disk. Press the House Navigation button on the bar at the lower left to open the house, then press a room to go there. The baby comes along and walks in from the room's left edge. In every room the baby crawls about by itself, goes to a toy on the floor, picks it up or swats it, plays with it, and throws it or brings it to the hand, as on the playable Nursery.

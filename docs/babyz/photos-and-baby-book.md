@@ -248,6 +248,7 @@ The page supplies its own instructions. The wording in the original Windows help
 
 ### Port
 
+- [A hanging frame could lose its photo on reload](bugs/port/room-before-camera.md)
 - [Changing a baby's name could leave the book behind](bugs/port/book-after-rename.md)
 - [Restore could remove the Baby Book of a baby it kept](bugs/port/restore-retained-book.md)
 - [A Baby Book import could give two photos the same filename](bugs/port/book-photo-import.md)

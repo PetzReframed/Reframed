@@ -439,8 +439,11 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual([attrs["aria-label"] for tag, attrs in page.tags if tag == "svg" and
                           attrs.get("class") == "entry-centers"], [f"Baby in the {room}" for room in ROOM_NAMES])
         # The travel's module comes before the storage's, the pose view before the rooms' modules.
-        self.assertLess(html.index('import "babyz-module/babyz/house-travel.mjs";'),
-                        html.index('import "babyz-module/babyz/storage-page.mjs";'))
+        storage = 'import "babyz-module/babyz/storage-page.mjs";'
+        self.assertEqual(html.count(storage), 1)
+        self.assertLess(html.index('import "babyz-module/babyz/house-travel.mjs";'), html.index(storage))
+        # Each section can restore a photo frame on startup. The camera must already be listening.
+        self.assertLess(html.index(storage), html.index('<section class="house-room"'))
         self.assertLess(html.index('<section id="pose">'), html.index("bindKitchenFridge(document)"))
         self.assertIn('"babyz-module/babyz/house-travel.mjs"', html)
         # One script declares the baby's sounds, the house's and the Nursery's.
