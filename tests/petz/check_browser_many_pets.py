@@ -489,6 +489,50 @@ RESTORE = """async({household,fps,roomSet})=>{const {openBrowserNativePetStorage
  }finally{store.close();}}"""
 
 
+def measure_pointer_response(game):
+    """Time real browser moves to the worker's first input sample, outside the throughput and CPU samples."""
+    game.page.mouse.move(180, 150)
+    game.wait(2)
+    game.native("""(R,C,G)=>{
+      const w=R.owners.world,read=w.getCursorPos,initial={};
+      if(!read.call(w,initial))throw Error('No initial cursor position');
+      const probe=G.__roomPointer={read,x:initial.x,samples:[]};
+      w.getCursorPos=function(point){
+        const ok=read.call(this,point);
+        if(ok&&point.backing&&point.x!==probe.x){
+          probe.x=point.x;
+          probe.samples.push(performance.timeOrigin+performance.now());
+        }
+        return ok;
+      };
+    }""")
+    try:
+        events = game.page.evaluate_handle("""()=>{
+          const times=[],move=e=>times.push(performance.timeOrigin+e.timeStamp);
+          window.addEventListener('pointermove',move,true);
+          return ()=>{window.removeEventListener('pointermove',move,true);return times;};
+        }""")
+        try:
+            for i in range(12):
+                game.page.wait_for_timeout((i * 37) % 113)
+                game.page.mouse.move(220 + 40 * i, 150)
+                game.wait(2)
+        finally:
+            starts = events.evaluate("finish=>finish()")
+            events.dispose()
+    finally:
+        ends = game.native("""(R,C,G)=>{
+          const probe=G.__roomPointer;
+          R.owners.world.getCursorPos=probe.read;
+          delete G.__roomPointer;
+          return probe.samples;
+        }""")
+    assert len(starts) == len(ends) == 12, ('unexpected pointer moves', starts, ends)
+    delays = [round(end - start, 1) for start, end in zip(starts, ends)]
+    assert min(delays) >= 0 and all(end <= start for end, start in zip(ends, starts[1:])), delays
+    return {'samplesMs': delays, 'medianMs': sorted(delays)[len(delays) // 2], 'maxMs': max(delays)}
+
+
 def profile_room(game, path, updates, seconds, *, allocation_lane=None):
     from tests.petz.check_browser_native_application_persistence import cleanup_preserving_error, save_cpu_profile
     from tests.petz.room_allocation_profile import sample_room_allocations
@@ -683,6 +727,9 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                         record()
                     if allocation_profile == runtime and n == counts[-1] and fps == max(rates):
                         record_room_allocations(g, out_dir, row, room, workload, updates, seconds, log)
+                        record()
+                    if profile_worker and runtime == 'worker' and n == counts[-1] and n >= 50 and fps == rates[-1]:
+                        row['pointerResponse'] = measure_pointer_response(g)
                         record()
                     if n == counts[0] and n < len(roster):
                         out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record()
