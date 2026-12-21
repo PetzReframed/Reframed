@@ -157,6 +157,8 @@ A baby prepared with `--saved-baby` is drawn from the appearance that its save h
 
 The stock baby is the appearance `CU` as the port reads it, without the rows of its variations. It has no paint ball and no ball that shows a texture. `CU`'s hair textures, its eyebrow sizes and its eye colors are rows of variations, and how the original chooses among them for a baby without a save was not traced.
 
+**Resolving a stock appearance.** For conversion work, [`house_appearances(..., include_cache=True)`](../../tools/babyz/baby_model.py) adds an optional `cache` table. The [compiler](../../tools/babyz/adoption_variants.py) shares repeated rows and runs across `BABYMASTER` and all 16 adoption forms. [`resolveAdoptionCache(cache, appearance, seed)`](../../web/babyz/adoption-cache.mjs) takes the actual nonzero seed, selects each section and applies the color, size and outline changes to the base and added balls. The [comparison](../../tests/babyz/test_house_appearance.py) checks every selected row against [`adoption_appearance`](../../tools/babyz/adoption.py) for six seeds per form. The house omits this table at startup. The result covers appearance sections only. Writing [both native caches](save-layout.md) and their exact formatting remains open.
+
 **The rows.** The Babyz reader gives these fields to the rows from which an adopted baby gets its look:
 
 - `[Ballz Info]`: color, outline color, a third column that the reader discards, fuzz, outline mode, size difference, group and texture (VA `0x4be044–0x4be19b`). Petz 5 keeps a speckle color in the third column. The Babyz writer puts 0 there.

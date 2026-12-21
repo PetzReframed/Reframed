@@ -32,7 +32,8 @@ from server.petz.assets import (AssetError, PeFile, _key_ball_references, defaul
                                 eye_specs, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
 from tools.babyz.adoption import APPEARANCES, AdoptionCode, adoption_appearance
-from tools.babyz.adoption_variants import adoption_detail_rows, adoption_projections, adoption_variants
+from tools.babyz.adoption_variants import (adoption_cache_runs, adoption_detail_rows, adoption_projections,
+                                           adoption_variants)
 from tools.babyz.baby_appearance import (baby_attachments, baby_eyelashes, baby_head, baby_paints, baby_sections,
                                          baby_spots, baby_textures, shown_texture)
 from tools.babyz.ball_raster import TILE, load_texture, texture_list
@@ -472,7 +473,8 @@ def _house_projection(module: PeFile, candidate: dict, sections: dict, stock: di
     return {"ball": ball, "choices": choices}
 
 
-def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock: dict) -> dict:
+def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock: dict, *,
+                      include_cache: bool = False) -> dict:
     """The original adoption forms for the stock house, sharing CU's animation and garment data.
 
     The seed-one forms share projected positions and layer moves relative to unseeded CU.
@@ -528,6 +530,8 @@ def house_appearances(module: PeFile, colors: list[str], candidate: dict, stock:
                 positions[str(number)] = changed
         layered = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"), sections)
     result = {"forms": forms, "positions": positions, "layers": layered.get("layers", {})}
+    if include_cache:
+        result["cache"] = adoption_cache_runs(module)
     if texture_pool:
         result["textureNames"] = list(texture_pool)
         result["textures"] = [entry for _, entry in texture_pool.values()]

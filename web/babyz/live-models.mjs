@@ -223,7 +223,7 @@ function attachedRecord(records, [parent, ...offset]) {
 
 // _parseFile restarts the same sequence for every LNZ. Letter choices share a
 // separate table filled from Z to A (0x46036c). Neither consumes gameplay draws.
-function variationDraw(seed) {
+export function variationDraw(seed) {
   function sequence(state) {
     const values = [];
     return index => {
