@@ -15,6 +15,7 @@
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
 import {adoptionFields, readCareFields} from "./care-fields.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
+export {newBabyTraits} from "./adoption-traits.mjs";
 
 export const BABYZ_STORAGE_PREFIX = "babyz:";
 // The rooms whose prepared pages keep a baby: the seven rooms of the house.
@@ -135,83 +136,6 @@ export function encodeBabySave(bytes) {
 export function decodeBabySave(text) {
   if (typeof text !== "string" || !BASE64.test(text)) throw new Error("The kept baby is not a saved file.");
   return Uint8Array.from(atob(text), ch => ch.charCodeAt(0));
-}
-
-// ConstructGenome (0x540937) for a baby, whose adjective 1 is 3. Return the
-// goal attitudes and the weighted, known toy rows in the form used by savedBabyLayout.
-export function newBabyTraits(rand15) {
-  const rows = Array(39);
-  const draw = count => (rand15() >> 2) % count;
-  const chance = percent => draw(100) < percent;
-  const mean = (a, b) => Math.trunc((a + b) / 2);
-  // EZSetGeneSpriteTrait (0x593ffd) usually gives both alleles the same
-  // target but independent ranges. The descriptor averages their ranges.
-  function set(i, value, range = mean(draw(51), draw(51)), mode = 1) {
-    rows[i] = {value, range, mask: i < 8, weight: 100, mode, drift: 0, rate: 0};
-  }
-  set(11, 100);
-  set(13, 100);
-  set(15, chance(50) ? 0 : 100);
-  set(16, 0);
-  set(17, draw(101));
-
-  // Only 18 and 19 can have distinct targets. Combine them after construction.
-  const rangeA = draw(26), a = chance(90) ? 0 : 100;
-  const rangeB = draw(26), b = chance(90) ? 0 : 100;
-  const low = chance(90) ? 0 : 75;
-  const c = low + draw(26), rangeC = draw(26);
-  const d = low + draw(26), rangeD = draw(26);
-  chance(90); // Both branches for row 20 give a baby zero (0x541438).
-  set(20, 0, mean(draw(26), draw(26)));
-
-  set(23, 100);
-  set(24, draw(21));
-  set(25, 100);
-  set(26, 100);
-  set(27, draw(21));
-  set(30, 0);
-  set(28, 30 + draw(41));
-  set(31, 0);
-  set(32, draw(21));
-  set(33, chance(20) ? 0 : 100);
-  set(34, 100);
-  set(35, 100);
-  set(36, (chance(50) ? 80 : 0) + draw(21));
-  set(37, chance(75) ? 100 : 0);
-  const states = chance(95) ? [4, 5, 2, 3] : [7, 9, 0, 1, 8, 11];
-  set(6, 1 << states[draw(states.length)], 0);
-  set(7, 1, 0);
-
-  // Finish the non-toy rows before constructing the goal genes (0x541bde).
-  function skip(n) {
-    for (let i = 0; i < n; i++) rand15();
-  }
-  if (chance(15)) skip(2); // 39
-  if (chance(50)) skip(1); // 40
-  skip(2); // 42
-
-  // Both chromosomes get the same target (0x541eb1–0x5422ba). EZSetGeneGoalTrait
-  // draws each range independently (0x593e74). Combine keeps the shared target
-  // and averages those ranges (0x5b9502, 0x5e14fd).
-  function goal(value, range = mean(draw(51), draw(51))) {
-    return {value, range, mask: false, drift: 0, rate: 0};
-  }
-  const goals = Array.from({length: 4}, () => goal(50, 0));
-  goals.push(goal(80 + draw(21)), goal(0), goal(30 + draw(41)), goal(draw(21)),
-             goal(chance(15) ? draw(21) : 0), goal(30 + draw(41)));
-
-  // Allele::Combine (0x5e1b5e) chooses a mode for every pair and makes two
-  // more draws for known numeric pairs. Rand2 skips a singleton interval.
-  function combine(first, second) {
-    if (chance(50)) return chance(50) ? first : second;
-    if (!chance(25) || first === second) return mean(first, second);
-    return Math.min(first, second) + draw(1 + Math.abs(first - second));
-  }
-  skip(8 + 10 * 3); // rows 0 through 7, then 8 through 17 including the zero weights
-  set(18, combine(a, b), mean(rangeA, rangeB), 0);
-  skip(1); // mode of 18
-  set(19, combine(c, d), mean(rangeC, rangeD));
-  return {sprites: rows, goals};
 }
 
 export const ADOPTION_PREFIX = BABYZ_STORAGE_PREFIX + "adoption:";
