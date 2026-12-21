@@ -57,6 +57,12 @@ Each of the ten goals has a base value at byte 0, a range at byte 4, a mask flag
 
 Each baby has its own copy. [Feeding](feeding.md) reads the adjusted first value to decide when a baby is full. The sixth affects whether a baby accepts an offer from the hand. [Toy play](toys.md) uses the first three base values and ranges. Copying a value to compare it clears the adjustment (`0x5e207b`). The house uses a middle value where a row is unavailable.
 
+## Toy preferences
+
+The first descriptor holds 43 rows with the same layout as the behavioral attitudes. A weight at byte 9 and a mode at byte 13 affect how a toy matches those preferences. A zero weight or unknown value contributes nothing. The house keeps a separate copy for each baby, including any temporary adjustment.
+
+The first key list in the association matrix connects a sprite to a list of indices. For ordinary toys the key has a zero identifier followed by a two-byte class number. The house uses the first valid key for that class. It checks every index against both integer lists and averages the signed values, rounding toward zero (`0x5b7b16–0x5b7b67`). The second list supplies timestamps, which do not enter the average. Empty keys, values outside −100 through 100, and keys with missing entries contribute nothing. [Generated imports](../../tests/babyz/babyz-storage.test.mjs) exercise separate classes, a dependent baby, negative scores and damaged keys. The house reads these preferences without rewriting the native file.
+
 ## Relationships with other babies
 
 When two imported babies [meet](autonomous-play.md#greeting-a-playmate), the house can check whether one already knows the other. The first of the two 24-byte lists just before the garment names records these relationships. `PetzInfo::StreamOut` writes the count at `+0x954d4` then the entries at `+0x954d0` (`0x6016e0–0x601738`). `StreamIn` reads each entry whole (`0x602787–0x6028b5`).

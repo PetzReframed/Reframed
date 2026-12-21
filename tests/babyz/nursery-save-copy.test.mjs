@@ -57,7 +57,7 @@ test("the complete record walk locates only the first baby's care, speech, wardr
   const spotLists = wordsAt + 24 + 16 + 9;
   const names = source.indexOf("pfmagic1\0", spotLists) - 256;
   const attitudes = {goals: [{value: 32, range: 8, mask: false, drift: -4, rate: 2},
-    ...Array(9).fill({value: 0, range: 0, mask: false, drift: 0, rate: 0})]};
+    ...Array(9).fill({value: 0, range: 0, mask: false, drift: 0, rate: 0})], sprites: [], associations: new Map()};
   const expected = {wordsAt, spotLists, wardrobeAt: [records, names], traitZero: [32, -4, 2], attitudes};
   for (const dependent of [false, true]) {
     for (const ancestry of [false, true]) {

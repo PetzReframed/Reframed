@@ -1090,6 +1090,30 @@ test("Restore accounts for playmate saves during the read and stops later events
   assert.deepEqual(storage.values, before);
 });
 
+test("an import keeps its own toy weights and the average association for each matching class", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => bound(stockHouse(first), storage, {reload() {}, confirm: () => true});
+  const piano = 10044, drum = 10030;
+  const sample = fullBaby({role: "source", code: "9-jdbc-daem-dgd", dependent: true, ancestry: true,
+    spriteTraits: {0: [-4, 1, 0, 0, 0, 8, 2], 1: [-1, 1, 0, 0, 0, 77], 10: [24, 0, 5, 2, 8, 55, 1],
+      11: [34, 0, 0, 0, 0, 0], 20: [103, 0, 0, 0, 2, 80], 42: [74, 0, 0, 0, 25, 12]},
+    associations: {keys: [
+      {classId: piano, indices: [0], uuid: new Uint8Array(16).fill(1)},
+      {classId: piano, indices: [1, 2]}, {classId: drum, indices: [3, 0]}, {classId: drum, indices: [2]},
+      {classId: 91, indices: [-1]}, {classId: 92, indices: [0, 8]}, {classId: 93, indices: [4]},
+      {classId: 94, indices: []}, {classId: 95, indices: [5]}],
+      values: [100, -50, -11, 1, 101, 2], times: [1, 7, 2, 0, 6]}});
+  await open().importBaby(new File([sample], readBabySave(sample) + ".baby"));
+  const page = open(), state = createBabyState(page.doc, () => 0, () => null, 17 * 120);
+  assert.deepEqual(state.spriteAssociations, new Map([[piano, -30], [drum, 50]]));
+  assert.deepEqual(state.spriteTraits[0], {value: -4, mask: true, range: 0, drift: 0, rate: 0, deadline: 0, weight: 8, mode: 2});
+  assert.deepEqual(state.spriteTraits[10], {value: 24, mask: false, range: 8, drift: 4, rate: 2, deadline: 0, weight: 55, mode: 1});
+  for (const index of [1, 11, 20]) assert.equal(state.spriteTraits[index], undefined);
+  assert.equal(state.spriteTraits[42].value, 74);
+  assert.equal(page.nodes["babyz-storage"].dataset.attitudes, undefined);
+  assert.equal(createBabyState(page.doc).spriteTraits[10].drift, 5);
+});
+
 test("a saved baby's goal values, ranges and adjustments reach only that baby's behavior", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage();
   const open = () => bound(stockHouse(first), storage, {reload() {}, confirm: () => true});

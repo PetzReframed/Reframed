@@ -2710,10 +2710,17 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   // Personality::GetBehavioralAttitude supplies DataValue(50, 0) without a goal descriptor (0x5b59e4).
   const [value, drift, rate] = stored?.traitZero?.split(",").map(Number) ?? [50, 0, 0];
   // StreamIn assigns the first entry from a fresh DataValue, updating its drift but leaving the deadline at zero.
-  const elapsed = Math.floor(milliseconds / 17), goalTraits = [];
-  for (const [index, row] of Object.entries(section?.attitudes?.goals ?? {})) {
-    if (row) goalTraits[index] = {...row, drift: reducedDrift(row.drift, row.rate, elapsed), deadline: 0};
+  const elapsed = Math.floor(milliseconds / 17);
+  function liveTraits(rows) {
+    const traits = [];
+    for (const [index, row] of Object.entries(rows ?? {})) {
+      if (row) traits[index] = {...row, drift: reducedDrift(row.drift, row.rate, elapsed), deadline: 0};
+    }
+    return traits;
   }
+  const goalTraits = liveTraits(section?.attitudes?.goals);
+  const spriteTraits = liveTraits(section?.attitudes?.sprites);
+  const spriteAssociations = new Map(section?.attitudes?.associations);
   const traitZero = goalTraits[0]?.value >= 0 && goalTraits[0].value <= 100 ? goalTraits[0] :
     {value, drift: reducedDrift(drift, rate, elapsed), rate, deadline: 0};
   const favoriteToy = Number(stored?.favoriteToy ?? -1);
@@ -2721,7 +2728,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, development, developmentTicks: 0,
           houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
-          traitZero, goalTraits,
+          traitZero, goalTraits, spriteTraits, spriteAssociations,
           diaper: null, hiccups: false, touchedAt: -Infinity, lastSeatCry: 0, awayTicks: 0,
           tickleLock: false, bite: null, layer: null, favoriteFood, favoriteToy, favoriteToyTime, want: null, dramaFour: null,
           visits: Number(stored?.visits ?? 1), dramaFive: [], dramaSeven: [], dramaEight: [],

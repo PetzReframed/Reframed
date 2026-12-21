@@ -190,17 +190,18 @@ export function savedBabyLayout(bytes) {
       take(5);
     }
     expect(marker);
-    array(23, 43);
-    const goals = array(23, 10);
-    for (const width of [18, 2]) { // association keys
-      for (let n = count(); n > 0; n--) {
-        array(4);
-        take(width);
-      }
+    const sprites = array(23, 43), goals = array(23, 10);
+    const keys = at + 4;
+    for (let n = count(); n > 0; n--) {
+      array(4);
+      take(18);
     }
-    array(4);
-    array(4);
-    array(33);
+    const end = at;
+    for (let n = count(); n > 0; n--) {
+      array(4);
+      take(2);
+    }
+    const matrix = {keys, end, values: array(4), times: array(4), events: array(33)};
     expect(comments);
     take(4);
     array(1);
@@ -210,14 +211,38 @@ export function savedBabyLayout(bytes) {
       array(1);
       take(4);
     }
-    return {spotLists, wordsAt, records, names, goals, relationships, dependent: flag()};
+    return {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, dependent: flag()};
+  }
+  // An ordinary toy uses a zero UUID and a signed class ID. The first key for
+  // that class gives indices into the value and time lists (0x5b7a47–0x5b7b67).
+  function toyAssociations({keys, end, values, times, events}) {
+    const result = new Map();
+    const limit = Math.min(times - values - 4, events - times - 4) / 4;
+    for (let pos = keys; pos < end;) {
+      const length = view.getUint32(pos, true), indices = pos + 4;
+      const uuid = indices + length * 4;
+      pos = uuid + 18;
+      const kind = view.getInt16(uuid + 16, true);
+      if (!kind || !length || result.has(kind) || body.subarray(uuid, uuid + 16).some(Boolean)) continue;
+      let total = 0, used = 0;
+      for (let i = 0; i < length; i++) {
+        const index = view.getUint32(indices + i * 4, true);
+        if (index >= limit) break;
+        const value = view.getInt32(values + index * 4, true);
+        if (Math.abs(value) > 100) break;
+        total += value;
+        used++;
+      }
+      if (used === length) result.set(kind, Math.trunc(total / length) || 0);
+    }
+    return result;
   }
   function tail() {
     take(13);
     for (let i = 0; i < 3; i++) array(24);
   }
   try {
-    const {spotLists, wordsAt, records, names, goals, relationships, dependent} = pet();
+    const {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, dependent} = pet();
     if (dependent !== hasDependentPortrait(bytes, bodyEnd)) return null;
     if (dependent) {
       if (pet().dependent) return null;
@@ -238,17 +263,25 @@ export function savedBabyLayout(bytes) {
     }
     // One DataValue per behavioral attitude. The mask flag follows the value and
     // range (0x5e1ec2, 0x5e1ed4). A mask never decays and -1 is the unknown value.
-    const attitudes = Array.from({length: 10}, (_, index) => {
-      const row = goals + 23 * index;
+    function attitude(row) {
       const value = view.getInt32(row, true), range = view.getInt32(row + 4, true), mask = body[row + 8];
       const drift = view.getInt32(row + 15, true), rate = view.getInt32(row + 19, true);
       if (mask > 1 || Math.abs(drift) > 100) return;
       if (!mask && (value < -1 || value > 100 || range < 0 || range > 100 ||
           (drift && (rate <= 0 || rate * 60 > 0xffffffff)))) return;
       return {value, range, mask: Boolean(mask), drift, rate: mask || !drift ? 0 : rate};
-    });
-    layout.attitudes = {goals: attitudes};
-    const first = attitudes[0];
+    }
+    const goalRows = Array.from({length: 10}, (_, i) => attitude(goals + i * 23));
+    const spriteRows = [];
+    for (let i = 0; i < 43; i++) {
+      const row = sprites + 23 * i;
+      const weight = view.getInt32(row + 9, true);
+      if (!weight) continue;
+      const saved = attitude(row);
+      if (saved && saved.value !== -1) spriteRows[i] = {...saved, weight, mode: body[row + 13]};
+    }
+    layout.attitudes = {goals: goalRows, sprites: spriteRows, associations: toyAssociations(matrix)};
+    const first = goalRows[0];
     if (first && first.value >= 0 && first.value <= 100) layout.traitZero = [first.value, first.drift, first.rate];
     return layout;
   } catch (error) {
