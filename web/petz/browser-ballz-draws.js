@@ -1,6 +1,6 @@
 // Start a copy after each pet has posed, then consume it only at that
 // pet's normal place in the draw order. The game never waits for a worker.
-import {BALLZ_DRAW_SIZES,createBrowserBallzPoseSource} from './browser-ballz-pose-source.js';
+import {createBrowserBallzPoseSource} from './browser-ballz-pose-source.js';
 import {ballzPoseRect,BALLZ_POSE_SIZES} from './browser-ballz-pose-interpolation.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {transparentNativeColor} from './native-palette-spans.js';
@@ -8,7 +8,7 @@ import {nativeDrawModule} from './native-wasm-kernels.js';
 import {prepareDrawResult} from './browser-ballz-draw-result.js';
 
 const {STATE_BYTES,FRAME_BYTES,POINT_BYTES,MAX_BALLS,MARGIN}=BALLZ_POSE_SIZES;
-const {MAX_SLOTS,MAX_INPUT,MAX_RESULT}=BALLZ_DRAW_SIZES,MIN_PETS=8;
+const LIMIT=10,MIN_PETS=8;
 
 function same(a,b){
  if(a===b)return true;
@@ -68,12 +68,11 @@ function clip({info,ox,oy},bounds){
 function sameView(a,b){return a.buffer===b.buffer&&a.byteOffset===b.byteOffset&&a.byteLength===b.byteLength;}
 
 export function createBrowserBallzDraws({world,heap,surface,spawn}){
- const seen=new Set(),slots=new Map(),spares=[],workers=[];
- let retryAt=new WeakMap();
+ const seen=new Set(),slots=new Map(),workers=[];
  let source,tick=0,room=null,depth=0,active=false,learn=null,disabled=false,admissions=0,below=0;
  function discard(){
   for(const worker of workers)worker.terminate();
-  workers.length=0;source=null;slots.clear();spares.length=0;retryAt=new WeakMap();
+  workers.length=0;source=null;slots.clear();
  }
  function close(){
   disabled=true;active=false;room=null;seen.clear();
@@ -101,20 +100,9 @@ export function createBrowserBallzDraws({world,heap,surface,spawn}){
   try{
    const poses=world.nativeBallzPoseFrames;
    active=!!room&&seen.size>=MIN_PETS&&!poses?.capturing&&!poses?.rendering&&ready();
-   // Sweep once before submissions. Under pressure, one missed draw
-   // makes a slot available. An unsupported pet keeps only its cooldown.
-   const keep=slots.size===MAX_SLOTS?1:20;
-   for(const [actor,s] of slots){
-    // A stalled worker may still read the input or write the result.
-    // Retire the pair before either buffer can be reused.
-    if(s.pending&&tick-s.pending>20&&!idle(s)){active=false;discard();break;}
-    if((s.id&&tick-s.last<=keep)||!idle(s))continue;
-    if(s.retry>tick)retryAt.set(actor,s.retry);
-    drop(s);slots.delete(actor);spares.push(s);
+   for(const [actor,s] of slots)if(tick-s.last>20&&idle(s)){
+    drop(s);slots.delete(actor);
    }
-   let kept=0;
-   for(const s of spares)if(tick-s.last<=20)spares[kept++]=s;
-   spares.length=kept;
    if(seen.size>=MIN_PETS&&!poses?.capturing)below=0;
    else if(workers.length&&++below>=20)discard();
   }catch{close();}
@@ -125,17 +113,23 @@ export function createBrowserBallzDraws({world,heap,surface,spawn}){
   depth--;
  }
  function drop(s){
-  if(s.id){if(s.taught)s.worker.postMessage({remove:s.id});source.reset(s.id);}
-  s.id=0;s.taught=false;s.first=null;s.layout=null;s.job=null;
-  s.mapping=s.stateBytes=s.targetBytes=s.ballz=s.state=s.bounds=s.destination=null;
+  if(s.id){s.worker.postMessage({remove:s.id});source.reset(s.id);}
+  s.id=0;s.layout=null;s.job=null;
  }
  function idle(s){return Math.abs(Atomics.load(s.ctrl,0))===s.pending;}
  function admit(actor){
-  if(admissions>=2||slots.size>=MAX_SLOTS||retryAt.get(actor)>tick)return;
-  let s=spares.pop();
+  if(admissions>=2)return;
+  let s;
+  if(slots.size>=LIMIT){
+   for(const [old,item] of slots){
+    if(tick-item.last<2||!idle(item))continue;
+    drop(item);slots.delete(old);s=item;break;
+   }
+   if(!s)return;
+  }
   if(!s){
-   const slot=new SharedArrayBuffer(MAX_RESULT);
-   s={slot,ctrl:new Int32Array(slot,0,12),input:new SharedArrayBuffer(MAX_INPUT),worker:workers[slots.size%workers.length],version:0,pending:0};
+   const slot=new SharedArrayBuffer(1<<19);
+   s={slot,ctrl:new Int32Array(slot,0,12),input:new SharedArrayBuffer(1<<18),worker:workers[slots.size%workers.length],version:0,pending:0};
   }
   s.retry=0;slots.set(actor,s);
   return s;
@@ -162,13 +156,13 @@ export function createBrowserBallzDraws({world,heap,surface,spawn}){
    new DataView(s.input).setInt32(j.layout[off+1]+0x7b28,index,true);
    const b=proposed?{field0:proposed.left,field4:proposed.top,field8:proposed.right,fieldc:proposed.bottom}:areaOf(bounds);
    j.a=j.b={bounds:b,count,state:bytes,frame:f.bytes.slice(0,FRAME_BYTES),points:f.field544.slice(0,count*POINT_BYTES),draws:[]};
+   teach(s,j);
    const mapping=screen(surface,destination,heap.bytes(destination));
    s.mapping=mapping;s.stateBytes=heap.bytes(state);s.targetBytes=heap.bytes(destination);
    s.job=j;
    const changed=s.layout!==j.layout;
    if(changed){s.layout=j.layout;s.version++;}
    const payload={...j,learned:undefined,layout:changed?j.layout:null,buffer:changed?s.input:null};
-   teach(s,j);
    s.worker.postMessage({j:payload,slot:s.slot,key:s.version,seq:tick});
    s.pending=s.submitted=tick;
   }catch{
@@ -177,10 +171,6 @@ export function createBrowserBallzDraws({world,heap,surface,spawn}){
   }
  }
  function teach(s,part){
-  if(s.first){
-   s.worker.postMessage({learn:s.first,pet:part.pet});
-   s.taught=true;s.first=null;
-  }
   const {learned}=part;
   if(learned.added.length||learned.named.length)s.worker.postMessage({learn:learned,pet:part.pet});
   source.sent(part);
@@ -255,9 +245,7 @@ export function createBrowserBallzDraws({world,heap,surface,spawn}){
   learn=null;unlock();
   try{
    if(source.settle(part)===null){drop(slot);slot.retry=tick+5;}
-   // Send the first texture copies only with a real submission. Without
-   // a pending draw there is no completion signal for a stalled worker.
-   else{slot.first=part.learned;source.sent(part);}
+   else teach(slot,part);
    source.recycle(part.buffer);
   }catch{close();}
  }

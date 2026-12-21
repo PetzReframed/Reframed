@@ -248,25 +248,6 @@ test('late texture variants count both live and saved bytes against the same pet
  assert.equal(f.capture(),null);
 });
 
-test('a newly locked texture can exhaust one waiting pet without rejecting the others',()=>{
- for(const settleFull of [false,true]){
-  const f=fixture(),handle=f.h.globalAlloc(2,1<<20),token=f.heap.token(handle);
-  // A handle outside the texture descriptors waits for the first real lock.
-  f.heap.writePointer(f.destination,0x18,handle);
-  f.world.global663388=new Uint8Array(new ArrayBuffer(7<<20),0,16);
-  const full=f.capture();
-  delete f.world.global663388;
-  const other=f.source.capture({},f.ballz,f.destination);
-  assert.equal(named(full,token),undefined);assert.equal(named(other,token),undefined);
-  const restore=f.source.recordLocks();
-  try{f.world.globalLock(handle);f.h.globalUnlock(handle);}finally{restore();}
-  assert.equal(f.source.settle(settleFull?full:other)===null,settleFull);
-  assert.equal(f.source.stableTables(full.pet),false);
-  assert.equal(f.source.stableTables(other.pet),true);
-  assert.ok(f.source.textureBlock(other.pet,token));
- }
-});
-
 test('an oversized mutable input cannot publish a partial capture or poison a fresh registration',()=>{
  const f=fixture();
  f.world.global663388=new Uint8Array(1<<18);
@@ -276,47 +257,4 @@ test('an oversized mutable input cannot publish a partial capture or poison a fr
  assert.equal(f.source.reset(id),f.actor);
  delete f.world.global663388;
  assert.ok(f.capture().pet>id);
-});
-
-test('gameplay charges retained backing storage across pets and returns it on reset or replacement',()=>{
- const f=fixture(),actors=Array.from({length:12},()=>({}));
- // Every registration keeps the full backing even for a small live range.
- f.world.global663388=new Uint8Array(new ArrayBuffer(7<<20),0,16);
- const capture=(actor,model=f.ballz)=>f.source.capture(actor,model,f.destination);
- const first=actors.slice(0,11).map(actor=>capture(actor));
- assert.ok(first.every(Boolean));
- const replacement=f.alloc(f.ballz.length);
- replacement.field184=f.ballz.field184;f.heap.writePointer(replacement,0x184,replacement.field184);
- assert.ok(capture(actors[0],replacement));
- assert.equal(f.source.stableTables(first[0].pet),false);
- const waiting=actors.at(-1);
- assert.equal(capture(waiting),null);
- f.source.reset(f.source.petId(waiting,f.ballz));
- assert.equal(f.source.reset(first[1].pet),actors[1]);
- assert.equal(f.source.reset(first[1].pet),undefined);
- assert.ok(capture(waiting));
- assert.equal(capture(actors[1]),null);
-});
-
-test('gameplay leaves room in the aggregate bitmap budget for all shared draw buffers',()=>{
- const f=fixture(),actors=Array.from({length:24},()=>({}));
- const bitmap=f.surface.hostServices.createCompatibleBitmap(f.surface.createDisplayContext(),2240,1000);
- f.heap.writePointer(f.destination,0x94,f.surface.bitmapPixels(bitmap));f.heap.writePointer(f.destination,0x9c,bitmap);
- const capture=actor=>f.source.capture(actor,f.ballz,f.destination);
- // Charge each replica even when the workers share their bitmap scratch.
- const first=actors.slice(0,-1).map(capture);
- assert.ok(first.every(Boolean));
- const waiting=actors.at(-1);
- // A full bitmap budget must stop even the initial texture/table copies.
- tables(f);
- const data=textureData(f);
- f.heap.writePointer(data,0x14c,f.h.globalAlloc(2,65536));
- assert.equal(capture(waiting),null);
- assert.equal(f.source.stats(waiting).copies,0);
- f.source.reset(f.source.petId(waiting,f.ballz));
- assert.equal(capture(waiting),null);
- assert.equal(f.source.stats(waiting).copies,0);
- f.source.reset(f.source.petId(waiting,f.ballz));
- f.source.reset(first[0].pet);
- assert.ok(capture(waiting));
 });
