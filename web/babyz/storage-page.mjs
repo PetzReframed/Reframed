@@ -29,7 +29,8 @@
 import {bindBabyzBook} from "./book.mjs";
 import {bookKey, storedBookKey, typedBookName} from "./book-plan.mjs";
 import {bindBabyzCamera} from "./camera.mjs";
-import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWordMemory, readCareFields, readSavedCare, transferFirstWords,
+import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWordMemory, readCareFields, readSavedCare,
+  restoreFamiliarToys, transferFamiliarToys, transferFirstWords,
   validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
@@ -626,13 +627,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       section.attitudes = newBabyTraits(adoptionDraws(Number.parseInt(adoptionId.slice(0, 8), 16)));
     }
     const toysKey = babyzFamiliarKey(baby.id);
-    const familiar = section.familiarToys = new Set();
-    try {
-      const ids = JSON.parse(previous.get(toysKey) ?? "[]");
-      if (validFamiliarToys(ids)) for (const id of ids) familiar.add(id);
-    } catch {
-      // The original associations are still usable if the browser list is broken.
-    }
+    const familiar = section.familiarToys = new Set(readFamiliar(previous.get(toysKey)));
     section.rememberToy = id => {
       if (familiar.has(id)) return;
       const ids = [...familiar, id];
@@ -1026,7 +1021,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const state = JSON.parse(storage.getItem(babyzClothesKey(member.id)));
         const outfit = state && layout?.wardrobeAt && catalog ?
           nativeWardrobe(save, layout.spotLists, String(layout.wardrobeAt), JSON.parse(catalog.textContent)) : null;
-        return nativeFile(save, state, outfit, storage.getItem(babyzWordsKey(member.id)));
+        return nativeFile(save, state, outfit, storage.getItem(babyzWordsKey(member.id)),
+          readFamiliar(storage.getItem(babyzFamiliarKey(member.id))));
       },
     };
     const certificate = doc.getElementById("babyz-certificate");
@@ -1216,7 +1212,16 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     });
   }
   busy(false);
-  function nativeFile(save, state, outfit, changes) {
+  function readFamiliar(value) {
+    try {
+      const ids = JSON.parse(value ?? "[]");
+      if (validFamiliarToys(ids)) return ids;
+    } catch {
+      // The original associations are still usable if the browser list is broken.
+    }
+    return [];
+  }
+  function nativeFile(save, state, outfit, changes, familiar) {
     const {name} = readBabySaveParts(save);
     // A saved name can include path separators and up to 255 Windows-1252 bytes.
     const exact = validBabyStem(name);
@@ -1232,6 +1237,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         else note = " This copy keeps the original word list. Back Up keeps browser scores.";
       }
     }
+    if (familiar?.length) {
+      const expanded = transferFamiliarToys(bytes, familiar, HOUSE_SAVE_BYTES);
+      if (expanded) bytes = expanded;
+      else note += " This copy keeps the original toy memories. Back Up keeps new introductions.";
+    }
     const file = new File([bytes], filename, {type: "application/octet-stream"});
     return {file, done: "Started downloading " + filename + "." + note +
       (exact ? "" : " The original game uses the filename as the name. Rename the baby before using this backup there.") +
@@ -1240,7 +1250,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   function currentFile() {
     // Include this visit even before the first care change, including on pages without storage.
     const bytes = spotLists !== undefined ? editCareFields(baby.save, {}, spotLists, transferFields()) : baby.save;
-    return nativeFile(bytes, clothes, wardrobe, imported && section.dataset.wordStrengthChanges);
+    return nativeFile(bytes, clothes, wardrobe, imported && section.dataset.wordStrengthChanges,
+      imported && [...section.familiarToys]);
   }
   downloadBaby?.addEventListener("click", () => {
     try {
@@ -1320,12 +1331,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (/\.baby$/i.test(file.name)) {
         if (naming && !imported) throw new Error("Use Import baby to add a saved copy to this house.");
         if (!original) throw new Error("Open the page prepared with this baby to restore a .baby file.");
-        const addedWords = imported && memory?.length === 0 && speech &&
-          file.size > original.length && file.size <= HOUSE_SAVE_BYTES;
-        if (file.size !== original.length && !addedWords) throw new Error("The file size does not match this page's baby.");
-        let copy = new Uint8Array(await file.arrayBuffer()), learned;
+        const larger = imported && file.size > original.length && file.size <= HOUSE_SAVE_BYTES;
+        if (file.size !== original.length && !larger) throw new Error("The file size does not match this page's baby.");
+        let copy = new Uint8Array(await file.arrayBuffer()), learned, familiar;
         checkSelectedImport();
-        if (addedWords) {
+        if (larger) ({copy, familiar} = restoreFamiliarToys(original, copy));
+        if (copy.length !== original.length) {
+          if (!larger || memory?.length !== 0 || !speech) throw new Error("The file size does not match this page's baby.");
           const layout = savedBabyLayout(copy);
           const list = layout && nativeWordMemory(copy, layout.wordsAt, layout.spotLists);
           learned = list?.read(copy);
@@ -1342,6 +1354,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
           (care?.diaper != null ? "The diaper status comes from the file. " : "") +
           (care?.diaperClock ? "The diaper countdown and last dirty time also come from the file. " : "") +
           (care?.development ? "The file sets the skill levels and time out today and on previous days. " : "") +
+          (familiar ? "The file replaces the list of new toys this baby recognizes. " : "") +
           (memory?.length || learned ? "The file replaces the baby's learned word strengths. " : "") +
           (care?.age != null ? "The file sets the age. " : "") +
           (care?.visits != null ? "The visit count starts from the file. " : "") +
@@ -1357,6 +1370,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         // An earlier browser setting must not mask the restored care. Roll back each completed write on failure.
         const savedRoom = readKeptBaby(storage, baby.id)?.room ?? room;
         const settings = [], replaced = [];
+        if (familiar) settings.push([babyzFamiliarKey(baby.id), JSON.stringify(familiar)]);
         if (learned) settings.push([babyzWordsKey(baby.id), JSON.stringify(learned)]);
         if (care) settings.push([babyzIllnessKey(baby.id), JSON.stringify(care.illness)]);
         if (care?.clothes) settings.push([babyzClothesKey(baby.id), JSON.stringify(care.clothes)]);

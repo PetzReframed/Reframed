@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {adoptionTail} from "../../web/babyz/adoption-tail.mjs";
+import {checkBabyCopy, editCareFields, restoreFamiliarToys, transferFamiliarToys, transferFirstWords}
+  from "../../web/babyz/care-fields.mjs";
 import {adoptionUuid} from "../../web/babyz/save-copy.mjs";
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
 import {fullBaby} from "./kept-baby-fixture.mjs";
@@ -41,8 +43,8 @@ test("a solo adoption has an empty dated comment and three empty lists after the
   }
 });
 
-function reopen(tail) {
-  const save = fullBaby({uuid, editBody(body) {
+function solo(tail, options = {}) {
+  return fullBaby({uuid, saved: time, ...options, editBody(body) {
     const data = Buffer.from(body);
     let at = -1;
     for (let i = 0; i < 4; i++) {
@@ -52,7 +54,10 @@ function reopen(tail) {
     const start = at + 9 + 4 + 43 * 23 + 4 + 10 * 23;
     return Buffer.concat([data.subarray(0, start), tail]);
   }});
-  return savedBabyLayout(save).attitudes.associations;
+}
+
+function reopen(tail) {
+  return savedBabyLayout(solo(tail)).attitudes.associations;
 }
 
 test("the save reader reaches the portrait and excludes the newborn's own key from class preferences", () => {
@@ -104,6 +109,70 @@ test("all 512 familiar classes reopen with the final index beyond one byte", () 
   assert.equal(view.getUint32(4 + 514 * 26 + 8 + 513 * 4, true), 513);
   assert.deepEqual([...reopen(tail).keys()], [100, ...toys]);
   assert.throws(() => adoptionTail(uuid, () => 0, time, [...toys, 712]), /familiar/);
+});
+
+test("a second download adds only new neutral toy classes while preserving prior timestamps", () => {
+  const original = solo(adoptionTail(uuid, () => 0, time, [23]));
+  const current = editCareFields(original, {savedTime: time + 9, fullness: 72});
+  const limit = current.length + 2 * 38;
+  assert.equal(transferFamiliarToys(current, [23, 100], limit), current);
+  assert.equal(transferFamiliarToys(current, [23, -1, 32767], limit - 1), null);
+  const copy = transferFamiliarToys(current, [23, -1, 100, 32767], limit);
+  assert.equal(copy.length, limit);
+  const tail = adoptionTail(uuid, () => 0, time, [23, -1, 32767]);
+  // The last two times precede the empty event count and 55-byte comment and history block.
+  const view = new DataView(tail.buffer);
+  for (const at of [tail.length - 67, tail.length - 63]) view.setInt32(at, time + 9, true);
+  assert.deepEqual(copy, solo(tail, {saved: time + 9, brains: [99, 72, 50, 3, 4, 5, 6, 7, 12]}));
+  assert.equal(transferFamiliarToys(copy, [-1], limit), copy);
+  assert.deepEqual(restoreFamiliarToys(original, copy), {copy: current, familiar: [-1, 32767]});
+  assert.deepEqual(restoreFamiliarToys(original, current), {copy: current, familiar: null});
+});
+
+test("restoring the toy list leaves the inserted vocabulary and every other byte for their own checks", () => {
+  const original = solo(adoptionTail(uuid, () => 0, time), {wordMemory: [0]});
+  const spoken = transferFirstWords(original, savedBabyLayout(original), [[7, [3, 5], 60]], 1048576);
+  const expanded = transferFamiliarToys(spoken, [-32768], 1048576);
+  const {copy, familiar} = restoreFamiliarToys(original, expanded);
+  assert.deepEqual(familiar, [-32768]);
+  assert.deepEqual(copy, spoken);
+  assert.deepEqual(transferFirstWords(copy, savedBabyLayout(copy), [], 1048576), original);
+  assert.equal(restoreFamiliarToys(original, spoken).familiar, null);
+  const edited = expanded.slice();
+  edited[edited.length - 1] ^= 1;
+  const changed = restoreFamiliarToys(spoken, edited);
+  assert.throws(() => checkBabyCopy(spoken, changed.copy, savedBabyLayout(spoken).spotLists), /other edits/);
+});
+
+test("only an exact append can be removed from a longer save", () => {
+  const original = solo(adoptionTail(uuid, () => 0, time, [23]));
+  const count = 4, goal = 4 + 26 * count, scores = goal + 14 + 4 * count, times = scores + 4 * count + 4;
+  for (const [at, value] of [
+    [12, uuid[0] ^ 1], [4 + 26 + 24, 101], [4 + 52 + 24, 22], // Self, cursor or old toy changed.
+    [4 + 78 + 24, 23], [4 + 78 + 4, 1], [4 + 78 + 8, 1], // Duplicate toy, reused index or nonzero UUID.
+    [goal + 4, count - 1], [goal + 8, 1], [scores - 6, 0], // Goal count, indices or concept.
+    [scores, 1], [scores + 12, 1], [times + 8, 0], [times + 12, 0], // Original or appended score and time.
+  ]) {
+    const tail = adoptionTail(uuid, () => 0, time, [23, 24]);
+    tail[at] = value;
+    const copy = solo(tail);
+    const restored = restoreFamiliarToys(original, copy);
+    assert.equal(restored.familiar, null, String(at));
+    assert.equal(restored.copy, copy);
+  }
+});
+
+test("toy additions reject oversized or ambiguous matrices and unsupported saves", () => {
+  const toys = Array.from({length: 512}, (_, i) => 200 + i);
+  const limit = 1048576, empty = solo(adoptionTail(uuid, () => 0, time));
+  const full = transferFamiliarToys(empty, toys, limit);
+  assert.deepEqual(restoreFamiliarToys(empty, full).familiar, toys);
+  assert.equal(transferFamiliarToys(full, [712], limit), null);
+  for (const ids of [[0], [1, 1], [32768], [-32769], null]) assert.equal(transferFamiliarToys(empty, ids, limit), null);
+  for (const bytes of [fullBaby({uuid}), fullBaby({uuid, dependent: true}), solo(adoptionTail(uuid, () => 0, time),
+                       {uuid: new Uint8Array(16)})]) {
+    assert.equal(transferFamiliarToys(bytes, [23], limit), null);
+  }
 });
 
 test("an invalid class or duplicate never becomes a different association", () => {

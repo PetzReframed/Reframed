@@ -1,5 +1,6 @@
 // PetzInfo::StreamOut (0x60135c), in the order documented in babyz/save-layout.md.
 // Only a complete walk of both babies can authorize edits to variable-length records.
+import {neutralToyMatrix} from "./adoption-tail.mjs";
 import {hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
 
 const encoder = new TextEncoder();
@@ -84,6 +85,34 @@ export function savedBabyRelations(bytes, layout) {
 }
 
 export function savedBabyLayout(bytes) {
+  return readLayout(bytes, false);
+}
+
+// Re-read the file being edited. The house's averaged preferences cannot identify the
+// original key order, timestamps, missing entries, duplicate keys or other goals.
+export function savedToyMatrix(bytes) {
+  let matrix;
+  try {
+    matrix = readLayout(bytes, true);
+  } catch {
+    return null;
+  }
+  if (!matrix) return null;
+  const {keys, end, times, events} = matrix;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const start = keys - 4, count = view.getUint32(start, true);
+  if (count < 2 || count > 514 || end - keys !== count * 26 || events - times !== 4 + count * 4) return null;
+  const uuid = bytes.subarray(0x320, 0x330);
+  const toys = Array.from({length: count - 2}, (_, i) => view.getInt16(keys + (i + 2) * 26 + 24, true));
+  const stamps = Array.from({length: count}, (_, i) => view.getInt32(times + i * 4, true));
+  // Reproduce every byte including self, cursor, all indices, neutral scores and the empty event list.
+  const expected = neutralToyMatrix(uuid, toys, stamps);
+  const data = bytes.subarray(start, events);
+  if (!expected || expected.length !== data.length || !expected.every((value, i) => value === data[i])) return null;
+  return {start, end: events, data, uuid, toys, stamps};
+}
+
+function readLayout(bytes, matrixOnly) {
   const {bodyEnd} = readBabySaveParts(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const body = bytes.subarray(0, bodyEnd);
@@ -277,6 +306,7 @@ export function savedBabyLayout(bytes) {
     }
     tail();
     if (at !== bodyEnd) return null;
+    if (matrixOnly) return dependent ? null : matrix;
 
     const layout = {spotLists, wordsAt, ...preferences};
     Object.defineProperty(layout, relationshipTable, {value: relationships});

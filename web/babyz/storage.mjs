@@ -16,6 +16,7 @@
 import {adoptionFields, readCareFields} from "./care-fields.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
 export {newBabyTraits} from "./adoption-traits.mjs";
+export {validFamiliarToys} from "./adoption-tail.mjs";
 
 export const BABYZ_STORAGE_PREFIX = "babyz:";
 // The rooms whose prepared pages keep a baby: the seven rooms of the house.
@@ -64,12 +65,6 @@ export const babyzBabySettingsKeys = id => [babyzClothesKey(id), babyzDiaperKey(
                                            babyzFavoriteFoodKey(id), babyzFavoriteToyKey(id), babyzDevelopmentKey(id),
                                            babyzWordsKey(id), babyzRelationsKey(id), babyzFamiliarKey(id),
                                            IMPORT_PREFIX + id, GRANDMA_PREFIX + id];
-
-// Toy classes are signed shorts. Keep the house's neutral introductions separate from saved scores.
-export function validFamiliarToys(values) {
-  return Array.isArray(values) && values.length <= 512 && values.every(id =>
-    Number.isInteger(id) && id !== 0 && id >= -32768 && id <= 32767) && new Set(values).size === values.length;
-}
 
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;

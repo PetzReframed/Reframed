@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {checkBabyCopy, editCareFields, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
-import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
+import {savedBabyLayout, savedToyMatrix} from "../../web/babyz/save-layout.mjs";
 import {adoptionUuid, babySaveHeaderSum, readBabySave, readBabySaveParts, renameBabySave, savedBabyCode}
   from "../../web/babyz/save-copy.mjs";
 import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
@@ -2994,6 +2994,75 @@ test("malformed original word lists stay intact while the baby can still gain a 
   }
 });
 
+test("an imported solo baby takes new toy memories and first words through Download, File Manager and Restore", async () => {
+  const first = await sha256(authoredBaby()), source = memoryStorage(), files = [];
+  const adopt = () => exportHouse(first, source, {random: () => 4, confirm: () => true, download: file => files.push(file)});
+  const home = adopt();
+  home.appearance.value = "AB";
+  home.add(BABY_NAMES.source);
+  const before = adopt();
+  createBabyState(before.doc).rememberToy(22);
+  before.exportBaby.click();
+  assert.equal(files.length, 1, before.status());
+
+  const storage = memoryStorage();
+  const open = (options = {}) => fileManagerHouse(first, storage, {download: file => files.push(file), ...options});
+  await open().importBaby(files[0]);
+  const page = open(), id = page.list.value;
+  const read = page => page.files.read(page.files.list().find(member => member.id === id)).file;
+  const copy = async file => new Uint8Array(await file.arrayBuffer());
+  const state = createBabyState(page.doc);
+  state.rememberToy(-19);
+  const toys = await read(page);
+  assert.deepEqual(savedToyMatrix(await copy(toys)).toys, [22, -19]);
+  page.learn(learned);
+  page.nodes["babyz-download-baby"].click();
+  assert.equal(files.length, 2, page.status());
+  const expanded = await copy(files[1]);
+  assert.ok(expanded.length > toys.size);
+  assert.deepEqual(savedToyMatrix(expanded).toys, [22, -19]);
+  assert.deepEqual(savedToyMatrix(readKeptBaby(storage, id).save).toys, [22]);
+  page.switch(first);
+  const other = open();
+  assert.deepEqual(await copy(read(other)), expanded);
+  other.switch(id);
+
+  async function restore(file) {
+    const current = open();
+    const chooser = current.nodes["babyz-restore-file"];
+    chooser.files = [file];
+    await chooser.change();
+    return current;
+  }
+  const key = babyzFamiliarKey(id);
+  createBabyState(open().doc).rememberToy(300);
+  const prior = storage.getItem(key);
+  const write = storage.setItem;
+  storage.setItem = (k, value) => {
+    if (k === babyzBabyKey(id)) throw new Error("storage full");
+    write(k, value);
+  };
+  assert.equal((await restore(files[1])).reloads, 0);
+  assert.equal(storage.getItem(key), prior);
+  storage.setItem = write;
+  for (const file of [toys, files[1]]) {
+    const restored = await restore(file);
+    assert.equal(restored.reloads, 1, restored.status());
+    assert.deepEqual(JSON.parse(storage.getItem(key)), [-19]);
+    const again = open();
+    const known = createBabyState(again.doc).spriteAssociations;
+    assert.equal(known.get(22), 0);
+    assert.equal(known.get(-19), 0);
+    assert.equal(known.has(300), false);
+    assert.deepEqual(savedToyMatrix(readKeptBaby(storage, id).save).toys, [22]);
+  }
+  const fresh = memoryStorage();
+  await fileManagerHouse(first, fresh).importBaby(files[1]);
+  const next = fileManagerHouse(first, fresh);
+  assert.equal(createBabyState(next.doc).spriteAssociations.get(-19), 0);
+  assert.deepEqual(JSON.parse(next.nodes["babyz-storage"].dataset.wordStrengths), [...scores, [10, [5], 20]]);
+});
+
 test("a house download fills an empty word list with learned and untouched words for just this baby", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
   const open = () => fileManagerHouse(first, storage, {download: file => downloads.push(file)});
@@ -3007,7 +3076,9 @@ test("a house download fills an empty word list with learned and untouched words
   const page = open();
   page.learn(learned);
   page.feed({fullness: 82});
+  createBabyState(page.doc).rememberToy(-19);
   page.nodes["babyz-download-baby"].click();
+  assert.match(page.status(), /original toy memories/);
   const copy = new Uint8Array(await downloads[0].arrayBuffer());
   const stored = readKeptBaby(storage, add.id).save;
   // The third pronunciation has never been practised. Its default must survive, since a

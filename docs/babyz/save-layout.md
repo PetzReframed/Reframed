@@ -96,7 +96,11 @@ The last 55 bytes begin with `pfmagic3` and its terminating zero. `+0x95424` sta
 
 [Generated checks](../../tests/babyz/adoption-tail.test.mjs) inspect the keys, indices, times and final byte boundary and reopen the result through the house reader. The [optional stock comparison](../../tests/babyz/test_installed_adoption_tail.py) reads the original instructions for the initial associations and the final fields.
 
-A baby who has already played in the house carries up to 512 additional familiar toy classes. Each adds 38 bytes for a sprite key, a goal index, a neutral strength and a timestamp. The cursor already has its own entry. The house records no introduction times, so the new associations use the same time as the cursor.
+A baby who has already played in the house carries up to 512 additional familiar toy classes. Each adds 38 bytes for a sprite key, a goal index, a neutral strength and a timestamp. The cursor already has its own entry. The house records no introduction times. A new adoption's introductions use the same time as the cursor.
+
+For a downloaded import, [the reader](../../web/babyz/save-layout.mjs) reproduces the entire matrix from the baby's UUID, class numbers and timestamps. Only an exact match in a solo file allows the [copy writer](../../web/babyz/care-fields.mjs) to append new classes. The original scores and times stay intact. Added classes use the copy's save time. The same 512-class limit applies to the combined list.
+
+Restore checks that the downloaded table extends the original with just these neutral entries. It removes that extension from a temporary copy before checking any [new words](#word-memory) and comparing the protected records. The house updates the browser's list of introductions along with care and keeps the original save layout. The [transfer tests](../../tests/babyz/adoption-tail.test.mjs) cover signed class numbers, changed scores, timestamps and portrait damage.
 
 ## Behavioral attitudes
 
