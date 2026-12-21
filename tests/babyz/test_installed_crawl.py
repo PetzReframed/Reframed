@@ -27,7 +27,8 @@ from server.petz.textures import indexed_bitmap
 from tests.babyz.test_baby_drawing import prepared_frame
 from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_live_models import COMPUTED, frames_of, live_drawings, live_form, live_frame_numbers
-from tools.babyz.entry_animation import (CLOTHES_GROUPS, GRAB_GROUPS, HOLD_TRANSITIONS, IDLE_GROUPS, block_groups,
+from tools.babyz.entry_animation import (CLOTHES_GROUPS, CRAWL_REACH_GROUPS, GRAB_GROUPS, HOLD_TRANSITIONS,
+                                        IDLE_GROUPS, LOW_REACH_GROUPS, LOW_REACH_TRANSITIONS, block_groups,
                                         candidate_poses, chair_frames, crawl_groups, eat_held_groups, entry_animation,
                                         frame_events, frame_poses, hold_groups, metascripts, pick_groups, spin_groups, standing_groups,
                                         swat_groups, target_crawl_groups, tickle_groups, transition_action, walk_groups)
@@ -225,13 +226,12 @@ class InstalledCrawlTests(CrawlInputs):
                                                         "256": "pick-256-", "259": "pick-259-"},
                                              "holdBall": 119, "measureBall": 120})
         self.assertEqual(scripts["swat"]["group"], "swat-422-")
-        # GetNearestActionForCorePose lifts a baby in the pick-up's states 17 to 21 and the swat's state 40 with the
-        # case of state 4, action 18 (byte table at VA 0x59450a by state less 2), which the Nursery's page holds as the
-        # crib's lift.
-        self.assertEqual([self.read(0x59450a + state - 2, 1) for state in (4, 17, 18, 19, 20, 21, 40)], [b"\x01"] * 7)
+        # GetNearestActionForCorePose lifts a baby in the pick-up's states 17 to 21, the reach's 28 and the swat's 40
+        # with the case of state 4, action 18 (byte table at VA 0x59450a by state less 2), the crib's lift.
+        self.assertEqual([self.read(0x59450a + state - 2, 1) for state in (4, 17, 18, 19, 20, 21, 28, 40)], [b"\x01"] * 8)
         self.assertEqual({groups[prefix + "0"].get("data-pickup-sequence")
                           for prefix in ("pick-247-", "pick-17-4-", "pick-19-4-", "swat-4-40-", "swat-422-",
-                                         "swat-40-4-")}, {"crib-lift-sit-"})
+                                         "swat-40-4-", "reach-366-", "reach-368-", "reach-28-4-")}, {"crib-lift-sit-"})
         self.assertEqual([groups[name].get("data-cue-mask") for name in ("pick-247-22", "pick-247-23", "pick-247-31",
                                                                          "swat-422-7")], ["4", "1", "8", "64"])
         self.assertEqual(scripts["walk"], {"groups": [{"group": "walk-432-0-", "aim": [2, 13]},
@@ -271,7 +271,7 @@ class InstalledCrawlTests(CrawlInputs):
         prepared, form, numbers = self.live_view()
         # The page works out the glue ball, the paws, the spins' pivot balls, the belly the walk aims from and the two
         # balls of the pick-up. It carries each frame's records packed, 9 bytes for each of the 120 base balls.
-        self.assertEqual((len(numbers), len(form["frames"])), (2625, 2501))
+        self.assertEqual((len(numbers), len(form["frames"])), (2763, 2639))
         # A fresh baby can learn the grab during the visit. Its five groups are all on the page.
         sources, master = self.sources()
         grasps = {f"{prefix}{i}": str(frame[0])
@@ -357,7 +357,7 @@ class InstalledCrawlTests(CrawlInputs):
         added = {name: (number, {key: value for key, value in data.items() if key not in by_crawl})
                  for name, (number, data) in groups.items() if name not in known and name not in extra}
         self.assertEqual(added, {name: group for name, group in others.items() if name not in known})
-        self.assertEqual((len(groups) + 1, len(house["frames"])), (3948, 3630))
+        self.assertEqual((len(groups) + 1, len(house["frames"])), (4086, 3768))
         self.compare_house_only(house, colors, {**options, "live": False}, extra)
 
     def compare_house_only(self, house, colors, options, extra):
@@ -577,7 +577,10 @@ class RebuiltCrawlActionTests(CrawlInputs):
                                         include_crawl=True, include_grab=True, include_blocks=True)
                 candidate = entry["candidates"][0]
                 self.assertEqual(candidate["scripts"]["frames"]["281"], "block-281-")
-                for prefix in ("grab-", "music-2-22-", "block-268-", "music-22-2-", "block-281-", "block-565-"):
+                self.assertEqual(candidate["scripts"]["frames"]["366"], "reach-366-")
+                self.assertEqual(candidate["scripts"]["frames"]["368"], "reach-368-")
+                for prefix in ("grab-", "music-2-22-", "block-268-", "music-22-2-", "block-281-", "block-565-",
+                               "reach-4-28-", "reach-366-", "reach-368-", "reach-28-4-"):
                     self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1, prefix)
                 del entry, candidate
 
@@ -642,7 +645,7 @@ class RebuiltCrawlTests(CrawlInputs):
                                 include_standing=True)
         candidate = entry["candidates"][0]
         self.assertEqual((len(candidate["frames"]) + len(candidate["heldIds"]), len(candidate_poses(candidate))),
-                         (4694, 4356))
+                         (4832, 4494))
         self.assertEqual(candidate["scripts"]["standing"], practice)
         self.assertNotIn("664", candidate["scripts"]["actions"])
         self.assertEqual(candidate["idleGroups"]["stand-510-0-"]["pickup"], "stand-502-0-")
@@ -674,7 +677,12 @@ class RebuiltCrawlTests(CrawlInputs):
                                 include_crawl=True, include_tickle=True, include_tray=True, include_grab=True)
         candidate = entry["candidates"][0]
         ids = candidate["heldIds"]
-        self.assertEqual((len(candidate["frames"]) + len(ids), len(candidate_poses(candidate))), (3948, 3630))
+        self.assertEqual((len(candidate["frames"]) + len(ids), len(candidate_poses(candidate))), (4086, 3768))
+        # Even without blocks and instruments a floor offer has all three reaches and grabs.
+        for action in ("268", "281", "366", "368"):
+            self.assertEqual(ids.count(candidate["scripts"]["frames"][action] + "0"), 1)
+        for prefix in ("reach-", "grab-", "music-2-22-", "music-22-2-", "reach-4-28-", "reach-28-4-"):
+            self.assertEqual(ids.count(prefix + "0"), 1)
         sources, master = self.sources()
         groups = [*chair_frames(sources, master, CLOTHES_GROUPS), *eat_held_groups(sources, master)[0]]
         expected = {f"{prefix}{index}": frame for prefix, _, _, frames in groups
@@ -887,6 +895,16 @@ class RebuiltCrawlTests(CrawlInputs):
                                  "364": {"group": "spin-364-", "aim": [7, 13], "pivot": [7, 72]}})
         self.assertEqual([[index for index, (_, mask, *_) in enumerate(frames) if mask == 1 << 24]
                           for *_, frames in groups], [[7, 13]] * 2)
+
+    def test_the_low_and_crawling_reaches_keep_their_own_grabs_and_return_transitions(self):
+        sources, master = self.sources()
+        rows = (*LOW_REACH_TRANSITIONS, *LOW_REACH_GROUPS, *CRAWL_REACH_GROUPS)
+        groups = chair_frames(sources, master, rows, cues=(2, 7))
+        self.assertEqual([(start, end, frames[0][0], frames[-1][0]) for _, start, end, frames in groups],
+                         [(2, 22, 3802, 3809), (22, 2, 4484, 4491), (22, 22, 4492, 4510), (22, 9, 4461, 4483),
+                          (4, 28, 1483, 1501), (28, 28, 1951, 1968), (28, 4, 1908, 1925), (28, 7, 1926, 1950)])
+        self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask],
+                         [(3803, 1 << 7), (4477, 1 << 2)])
 
     def test_a_grab_plays_action_374_and_leaves_state_35_through_its_own_transitions(self):
         sources, master = self.sources()

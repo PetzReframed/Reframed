@@ -122,6 +122,8 @@ EXE_CODE = (
     # BabyStateReachOutForCursorHeldSprite: GetNearestActionForCorePose(0), 433 in a chair, 1 at a 25 percent chance ...
     (0x55de93, "6a008b45e48b108b4de4ff92940900008945e0837de8007409c745e0b1010000eb29ff152c846c00c1f80299b964000000f7f9"
                "33c083fa190f9cc025ff00000085c07407c745e001000000"),
+    # ... then 1 for concept 96 with no interactor, or for the active goal 21 with one ...
+    (0x55df08, "83b9cc740000607507c745e001000000eb24"), (0x55df2e, "ff500c837804157507c745e001000000"),
     # ... and for 3, 2, 433 and any other the reach action at 0x5420, the reach state at 0x7624, the grab action at 0x7628
     # and the end state at 0x762c.
     (0x55df3e, "8b4de0898d24feffff83bd24feffff02745383bd24feffff03741181bd24feffffb10100007474e9a50000008b55e4c782205400"
@@ -1139,7 +1141,8 @@ ADJECTIVES = {0: "Type", 2: "Toyz", 5: "3D", 7: "Flavor", 8: "Size", 10: "Fricti
 # from the reach state back to them.
 REACH_ACTIONS = {268: (22, 22), 281: (22, 9), 366: (28, 28), 368: (28, 7), 372: (30, 30), 374: (30, 35),
                  460: (46, 46), 462: (46, 44)}
-TRANSITIONS = {(3, 30): 371, (24, 3): 287, (3, 2): 357, (2, 22): 267, (30, 3): 373, (3, 24): 286}
+TRANSITIONS = {(3, 30): 371, (24, 3): 287, (3, 2): 357, (2, 22): 267, (30, 3): 373, (3, 24): 286,
+               (22, 2): 269, (4, 28): 365, (28, 4): 367}
 # The Playroom page's reach groups: their states and frame counts. Transition 287 plays frames 5710 to 5714, 371
 # frames 5559 to 5571, action 372 frames 6106 to 6123 and 373 frames 6092 to 6105.
 REACH_GROUPS = {"reach-24-3-": ("24,3", 5), "reach-3-30-": ("3,30", 13), "reach-": ("30,30", 18),

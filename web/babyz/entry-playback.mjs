@@ -2564,7 +2564,7 @@ const HAND_FOOD_CONCEPT = {cracker: 109, cookie: 110, "banana-food-jar": 111, "p
 // 61 (babyz/autonomous-play.md#reacting-to-music).
 const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-", "crib-23-49-", "crib-49-23-",
                      "crib-27-50-", "crib-50-27-", "crib-4-3-", "slide-3-60-", "reach-24-3-", "reach-3-30-", "reach-30-3-",
-                     "grab-35-3-", "grab-35-7-", "grab-35-9-", "grab-35-30-",
+                     "reach-4-28-", "reach-28-4-", "grab-35-3-", "grab-35-7-", "grab-35-9-", "grab-35-30-",
                      "idle-3-2-", "idle-2-3-", "idle-3-4-", "idle-4-3-", "idle-2-4-", "idle-4-2-", "follow-3-13-",
                      "follow-13-3-", "follow-2-10-", "follow-10-2-", "follow-2-29-", "follow-29-2-", "table-27-58-",
                      "table-58-27-", "table-27-41-", "table-41-27-", "cry-71-3-", "idle-4-5-", "idle-5-4-",
@@ -7700,32 +7700,32 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function reachFor(toy) {
     // Goals 26 and 4 select plan 29, whose first step calls
     // ReachOutForCursorHeldSprite1 (0x573529). The toy becomes the interactor, ResetStack(0, 5) keeps the rest of the
-    // shown action and state 40 starts (0x52cfa8-0x52d068). Its entry pushes action 372 for a baby sitting in state 3
-    // or 24 (0x55de93-0x55df6e) and pops as the state's updates do until the reach begins (0x55e1c5-0x55e2ad,
-    // 0x55edbd). UpdateState then runs the state's first update, whose pop is refused in this update. The page always
-    // uses action 372 for an ordinary floor offer. In the chair step 48 of plan 15 selects action 460,
-    // then 462 for a grab, in states 46 and 44 (0x55dfdc-0x55e003). Plan 25 asks for concept 96 with no
-    // interactor, forcing action 268 and a grab with 281 (0x55df08-0x55df18, 0x55e00f). The state's entry looks at the toy
-    // (VA 0x55e093) and clears byte 0x7568 (VA 0x55e15d).
+    // shown action and state 40 starts (0x52cfa8-0x52d068). Choose the reach and grab once, before the first
+    // pop. On the floor the 25 percent draw comes before the block override (0x55de93-0x55e042).
+    // Plan 25 asks for concept 96 without an interactor. Other reaches keep following the original toy,
+    // even when the draw gives them the same low reach. Older pages can have only the sitting reach.
     interactorToy = toy;
     keepRest();
     turnedBack = false;
     const chair = seat.state === "seated";
-    const reach = {toy, chair, blocks: !toy, inReach: false, count: 0,
-                   reachState: chair ? 46 : toy ? 30 : 22, grabState: chair ? 44 : toy ? 35 : 9};
+    const frames = scripts?.frames;
+    let pose = toy ? 2 : 1;
+    if (!chair && frames?.[268] && frames[281] && frames[366] && frames[368]) {
+      pose = percentChance(25) || !toy || goals.active().id === 21 ? 1 : corePose();
+    }
+    const [group, grab, reachState, grabState] = chair ? [variants[460][0], variants[462][0], 46, 44]
+      : pose === 2 ? ["reach-", "grab-", 30, 35]
+      : pose === 3 ? [frames[366], frames[368], 28, 7] : [frames[268], frames[281], 22, 9];
+    const reach = {toy, chair, blocks: !toy, group, grab, reachState, grabState, inReach: false, count: 0};
     Object.assign(seat, {reach, look: null});
     if (chair) {
       leavePlace();
       seat.state = "chairreach";
     } else endLocomotion();
-    if (!toy) {
-      pushPlay(268);
-      lookAtTarget({hand: true});
-    } else {
-      push(chair ? variants[460][0] : "reach-");
-      if (toy.rect) lookAtTarget({sprite: toy});
-      else lookAt(toy);
-    }
+    push(group);
+    if (!toy) lookAtTarget({hand: true});
+    else if (toy.rect) lookAtTarget({sprite: toy});
+    else lookAt(toy);
     reachPop(reach);
   }
   function finishReach(reach, status) {
@@ -7734,16 +7734,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (reach.chair) seated();
   }
   function reachPop(reach) {
-    // State 40 pops at 0x55edbd, and a refused pop ends its update (0x55edca). The reach begins once a pop leaves the
-    // script in its reach state (0x55f00d-0x55f044). At a completed action short of the grab's end state it pushes
+    // State 40 pops at 0x55edbd, and a refused pop ends its update (0x55edca). The reach begins at cue 7
+    // or in its reach state (0x55eff5-0x55f044). At a completed action short of the grab's end state it pushes
     // the reach again and pops in the same update (0x55f112, 0x55f14a, 0x55f18b).
     const done = popFloor();
     if (done === null) return;
-    if (seat.script === reach.reachState) reach.inReach = true;
+    if ((seat.cues & (1 << 7)) || seat.script === reach.reachState) reach.inReach = true;
     if (done && seat.script === reach.grabState) return finishReach(reach, 3);
     if (done) {
-      if (reach.blocks) pushPlay(268);
-      else push(reach.chair ? variants[460][0] : "reach-");
+      push(reach.group);
       popFloor();
     }
     // In the chair state 40 keeps ball 70 at the seat after each pop (0x55f19f-0x55f2bd).
@@ -8799,14 +8798,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         return finishReach(reach, 4);
       }
       // A take keeps the toy on ball 119, clears the reach with ResetStack(2, 5) and pushes the grab action
-      // (0x55e902-0x55e967). Cue 2 attaches it again at ball 121, at the same point. For an ordinary offer
+      // (0x55e902-0x55e967). Where present, cue 2 reattaches it at ball 121. For an ordinary offer
       // the baby draws the duration and strength of emotion 0 about the toy (0x55ea2a-0x55eaf3).
       if (reach.toy.grabable !== false && !takeToy(reach.toy, undefined, true)) return finishReach(reach, 4);
       reach.grabbed = true;
       seat.queue.length = 0;
       seat.neutral = reach.reachState;
-      if (reach.blocks) pushPlay(281);
-      else push(reach.chair ? variants[462][0] : "grab-");
+      push(reach.grab);
       // The happy expression lasts longer after answering a cry or a want (0x55ea0a-0x55ea28).
       const seconds = gotToy(reach.toy) ? rand2(5, 15, random) : aWhile();
       feel(0, rand2(25, 75, random), {seconds, about: reach.toy});

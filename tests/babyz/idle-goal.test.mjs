@@ -367,7 +367,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
                    stored = null, music = false, instrument = false, book = false, toyLanding = false,
-                   suckle = false, blocks = false, foodPortion = null,
+                   suckle = false, blocks = false, offerPose = 0, foodPortion = null,
                    glance = false, seeking = false, sleep = false, dictionary = null, standing = false,
                    greetings = false, shared = null, carry = false, tickle = false} = {}) {
   const handlers = shared?.handlers ?? {};
@@ -491,6 +491,21 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                   ...(book ? {"book-504-0-": [1, "52,52"], "book-504-1-": [1, "52,52"]} : {})};
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
+  }
+  if (offerPose) {
+    // Hold the chosen idle pose long enough for the offer to register. The two state 22 actions
+    // already belong to the block fixture. These are the remaining reach, grasp and transitions.
+    const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
+    scripts.actions[10] = [[["playAction2", offerPose, 30]]];
+    Object.assign(scripts.frames, {366: "reach-366-", 368: "reach-368-"});
+    nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
+    for (const [group, states] of [["4-28", "4,28"], ["366", "28,28"], ["368", "28,7"], ["28-4", "28,4"]]) {
+      nodes[`reach-${group}-0`] = frame({states, liveFrame: "500"});
+      if (group === "366" || group === "368") {
+        nodes[`reach-${group}-1`] = frame({liveFrame: "501"});
+        nodes[`reach-${group}-2`] = frame({liveFrame: "502"});
+      }
+    }
   }
   if (hold && music) {
     const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
@@ -2666,6 +2681,51 @@ function offeredBall(stage, kind = "ball", blocks = false) {
   baby.words.fill(200);
   return {baby, toy, toys};
 }
+
+test("a floor offer keeps the chosen reach through repeated actions and takes the same toy on a grab", () => {
+  for (const [pose, draw, start, reach, grab, fumble] of [
+    [2, 24, "music-2-22-", "block-268-", "block-281-"],
+    [2, 25, "reach-3-30-", "reach-", "grab-"],
+    [1, 75, "music-2-22-", "block-268-", "block-281-"],
+    [3, 75, "reach-4-28-", "reach-366-", "reach-368-"],
+    [3, 24, "music-2-22-", "block-268-", "block-281-"],
+    [2, 24, "music-2-22-", "block-268-", "block-281-", "music-22-2-0"],
+    [3, 25, "reach-4-28-", "reach-366-", "reach-368-", "reach-28-4-0"],
+  ]) {
+    const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+    state.development[3] = fumble ? 0 : 7;
+    const toy = movableToy(500, 670);
+    toy.dataset.toyKind = "star-ball";
+    const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, play: true, hold: true,
+                           blocks: true, offerPose: pose, entry: "24,24", toys: [toy], words: Array(500).fill(804)});
+    for (const node of Object.values(baby.nodes)) {
+      if (node.dataset?.hitBalls) Object.assign(node.dataset, {headBall: "0,-10", handBall: "0,20"});
+    }
+    baby.nodes[toy.id] = toy;
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.handTakes(toy.id);
+    baby.updates(6);
+    assert.equal(baby.resumes().at(-1), "idle");
+    // The wanted ball passes the offer test even on the words below 75 percent.
+    state.want = {concept: 88, strength: 25, start: state.ticks};
+    baby.words.fill(4 * draw);
+    const shown = [];
+    for (let i = 0; i < 35 && !baby.heldBall() && !baby.sent("toy-fumble").length; i++) shown.push(...baby.update());
+    assert.ok(shown.includes(start + "0"), `pose ${pose}, draw ${draw}: ${shown}`);
+    assert.ok(shown.filter(id => id === reach + "1").length >= 2);
+    if (fumble) {
+      assert.deepEqual(baby.sent("toy-fumble"), [{toy: toy.id}]);
+      assert.equal(baby.heldBall(), undefined);
+      // The next goal starts the return transition on the fumble update itself.
+      assert.equal(shown.at(-1), fumble);
+      continue;
+    }
+    assert.ok(shown.some(id => id.startsWith(grab)));
+    assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: toy.id, offered: true}]);
+    assert.equal(baby.heldBall(), "119");
+  }
+});
 
 test("a saved baby takes the offered toy on ball 119 and goes from action 374 to held play", () => {
   const {baby, toy} = offeredBall(7);

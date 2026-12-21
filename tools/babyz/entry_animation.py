@@ -141,6 +141,12 @@ REACH_GROUPS = (("reach-24-3-", None, 24, 3), ("reach-3-30-", None, 3, 30), ("re
 # transitions to sitting, the held toy's actions and another reach.
 GRAB_GROUPS = (("grab-", 374, 30, 35), ("grab-35-3-", None, 35, 3), ("grab-35-7-", None, 35, 7),
                ("grab-35-9-", None, 35, 9), ("grab-35-30-", None, 35, 30))
+# State 40 can also reach from state 2 or 4 (0x55df3e-0x55e042). Blocks use the first pair and
+# the dance uses its transitions. Each group goes into the pose view once.
+LOW_REACH_GROUPS = (("block-268-", 268, 22, 22), ("block-281-", 281, 22, 9))
+LOW_REACH_TRANSITIONS = (("music-2-22-", None, 2, 22), ("music-22-2-", None, 22, 2))
+CRAWL_REACH_GROUPS = (("reach-4-28-", None, 4, 28), ("reach-366-", 366, 28, 28),
+                      ("reach-28-4-", None, 28, 4), ("reach-368-", 368, 28, 7))
 # The idle goal's metascript 10 plays action 11, then action 9, whose scripts look with actions 11 and 12 and sit the
 # baby in state 24, 2 or 4 with action 2, 1 or 3, or crawl with action 15 (babyz/autonomous-play.md#metascripts). The
 # page holds those sitting actions as groups, with the transitions BuildTransition takes between states 2, 3, 4 and 24
@@ -175,7 +181,7 @@ FOLLOW_UP_GROUPS = {73: FOLLOW_UP_46_390, 697: FOLLOW_UP_46_390,
 # The pick-up's states 17 to 21 and the swat's state 40 share state 4's case. The states 38, 39 and 52 of the reaction
 # to clothes take action 54, as state 2 does, and action 17, as state 3 does. State 22 of the dance takes action 54, as
 # state 2 does, and state 61 action 290, as state 23 does (VA 0x594381).
-LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 40: 4, 22: 2, 53: 4, 55: 3, 61: 23}
+LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 28: 4, 40: 4, 22: 2, 53: 4, 55: 3, 61: 23}
 # The idle goal's crawl (babyz/autonomous-play.md#the-crawl), on a page that asks for it: action 9's first script plays
 # action 15 in state 5, whose three scripts switch the aim of the fudgers of type 0 on (enableFudgeAim1) and show their
 # frames, the first two the same ones, and BuildTransition takes the baby from state 4 to 5 and back with actions 14
@@ -249,7 +255,7 @@ HOLD_METASCRIPTS = (53, 289, 52, 288, 670, 65, 114)
 HOLD_VOCAL = (109, 111)
 # PlayBlocks chooses the action by the row of a six-block tower. Both tables skip one ID
 # (Babyz.exe 0x5be6a5 and 0x5beea5). Action 281 takes a block offered by the hand.
-BLOCK_PICKS = (552, 553, 554, 556, 557, 558, 281)
+BLOCK_PICKS = (552, 553, 554, 556, 557, 558)
 BLOCK_DROPS = (559, 560, 561, 563, 564, 565)
 BLOCK_METASCRIPTS = (618, 619, 620)
 # The baby's voice (babyz/autonomous-play.md#the-babys-voice). Each script of a vocal action plays one recording on the
@@ -457,8 +463,8 @@ MUSIC_METASCRIPTS = (382, 378, 381, 380, 387, 65, 114, 536)
 MUSIC_CUES = (0, 7, 24)
 MUSIC_GROUPS = (
     ("music-60-", 60, 10, 10), *((f"music-600-{i}-", 600, 2, 2, i) for i in range(4)),
-    *((f"music-603-{i}-", 603, 3, 3, i) for i in range(2)), ("music-2-22-", None, 2, 22),
-    ("music-22-2-", None, 22, 2), ("music-3-16-", None, 3, 16), ("music-16-3-", None, 16, 3),
+    *((f"music-603-{i}-", 603, 3, 3, i) for i in range(2)), *LOW_REACH_TRANSITIONS,
+    ("music-3-16-", None, 3, 16), ("music-16-3-", None, 16, 3),
     ("music-3-55-", None, 3, 55), ("music-55-3-", None, 55, 3), ("music-23-61-", None, 23, 61),
     *((f"music-614-{i}-", 614, 61, 61, i) for i in range(2)), ("music-61-23-", None, 61, 23),
 )
@@ -966,17 +972,17 @@ def hold_groups(sources, master, pick_scripts):
 
 def block_groups(sources, master, played=()):
     """Prepare a complete tower sequence with a cue to transfer each block to or from the hand."""
-    rows = [(f"block-{n}-", n, 22 if n == 281 else 2, 9) for n in BLOCK_PICKS]
+    rows = [(f"block-{n}-", n, 2, 9) for n in BLOCK_PICKS]
     rows += [(f"block-{n}-", n, 9, 2) for n in BLOCK_DROPS]
-    rows += [("block-551-", 551, 2, 2), ("block-268-", 268, 22, 22)]
+    rows += [("block-551-", 551, 2, 2), *LOW_REACH_GROUPS]
     # The music goal can already have supplied the transitions into and out of the reach.
-    rows += [row for row in MUSIC_GROUPS if row[0] in ("music-2-22-", "music-22-2-") and row[0] not in played]
+    rows += [row for row in LOW_REACH_TRANSITIONS if row[0] not in played]
     groups = chair_frames(sources, master, rows, cues=(2, 3, 7, 24))
     scripts = metascripts(sources, BLOCK_METASCRIPTS) if groups else {}
     if not scripts:
         return [], {}, {}
     for (_, action, *_), (_, _, _, frames) in zip(rows, groups):
-        cue = 2 if action in BLOCK_PICKS else 3 if action in BLOCK_DROPS else None
+        cue = 2 if action in (*BLOCK_PICKS, 281) else 3 if action in BLOCK_DROPS else None
         if cue is not None and not any(mask & (1 << cue) for _, mask, *_ in frames):
             return [], {}, {}
     return groups, {str(n): prefix for prefix, n, *_ in rows if n is not None}, scripts
@@ -1804,6 +1810,14 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     sitting.update(block_frames)
                                     scripts.update(block_scripts)
                                     idle = idle + blocks
+                                if include_grab and "hold" in candidate["scripts"]:
+                                    played = {row[0] for row in idle}
+                                    rows = [row for row in (*LOW_REACH_TRANSITIONS, *LOW_REACH_GROUPS, *CRAWL_REACH_GROUPS)
+                                            if row[0] not in played]
+                                    reaches = chair_frames(sources, master, rows, cues=(2, 7))
+                                    if reaches:
+                                        idle += reaches
+                                        sitting.update({str(n): prefix for prefix, n, *_ in rows if n is not None})
                                 if (include_couch and "64" in sitting and {"46", "390"} <= variants.keys()
                                         and "vocalActions" in candidate):
                                     couch_scripts = metascripts(sources, COUCH_METASCRIPTS)
