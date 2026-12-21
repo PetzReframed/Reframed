@@ -131,7 +131,9 @@ export function createNativeRawFrameGroups(world) {
     if(row.field4===row)manager.field34=(manager.field34+group.field8)|0;
     let tail=emptyTails.get(manager);
     if(tail){
-      if(tail.refill&&tail.refill!==row){emptyTails.delete(manager);tail=null;}
+      // Only the original receiver has the same row identity as the ring.
+      // Moving it through a second view can move the end of the empty tail.
+      if(!nodes.has(group)||(tail.refill&&tail.refill!==row)){emptyTails.delete(manager);tail=null;}
       else{
         tail.refill=null;
         if(tail.through===row)tail.through=row.field4;

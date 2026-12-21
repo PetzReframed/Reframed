@@ -98,15 +98,17 @@ export function createNativeRawBodyLegs(actor, world) {
     return result;
   };
   const point = (frame, ball) => item(object(frame, "frame").points, ball, "points");
+  const readRow = (frame, ball, axis) => integer(item(point(frame, ball), axis, "coordinate"), "signed-short coordinate", -32768, 32767);
+  const writeRow = (frame, ball, axis, value) => { indexed(point(frame, ball), axis, "coordinate")[axis] = short(value); };
   const read = (frame, ball, axis) => {
     const data = rawPoint(frame, ball, axis);
     if (data !== null) return data.getInt16(14 + ball * 10 + axis * 2, true);
-    return integer(item(point(frame, ball), axis, "coordinate"), "signed-short coordinate", -32768, 32767);
+    return readRow(frame, ball, axis);
   };
   const write = (frame, ball, axis, value) => {
     const data = rawPoint(frame, ball, axis);
     if (data !== null) { data.setInt16(14 + ball * 10 + axis * 2, short(value), true); return; }
-    indexed(point(frame, ball), axis, "coordinate")[axis] = short(value);
+    writeRow(frame, ball, axis, value);
   };
   const difference = (frame, a, b) => [0, 1, 2].map(axis => short(read(frame, a, axis) - read(frame, b, axis)));
   const middle = (frame, a, b) => [0, 1, 2].map(axis => midpoint(read(frame, a, axis), read(frame, b, axis)));
@@ -115,13 +117,13 @@ export function createNativeRawBodyLegs(actor, world) {
     // for the whole list, including the repeated last ball in each foreleg.
     const packed = nativeRawFrameStorageData(frame);
     for (const ball of balls) {
-      if (packed && ball < packed.ballCount) {
-        const data = packed.data;
-        for (let axis = 0, at = 14 + ball * 10; axis < 3; axis++, at += 2) {
-          data.setInt16(at, short(data.getInt16(at, true) + delta[axis]), true);
-        }
-      } else {
-        for (let axis = 0; axis < 3; axis++) write(frame, ball, axis, read(frame, ball, axis) + delta[axis]);
+      for (let axis = 0, at = 14 + ball * 10; axis < 3; axis++, at += 2) {
+        // Resolve the destination after the read, which can replace the writer.
+        const source = packed && ball < packed.ballCount ? packed.data : null;
+        const value = (source !== null ? source.getInt16(at, true) : readRow(frame, ball, axis)) + delta[axis];
+        const target = packed && ball < packed.ballCount ? packed.data : null;
+        if (target !== null) target.setInt16(at, short(value), true);
+        else writeRow(frame, ball, axis, value);
       }
     }
   };

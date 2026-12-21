@@ -87,6 +87,27 @@ test('cache pressure keeps full eviction order across locks, refills and separat
   assert.deepEqual(run(allocateNativeAutomaticBytes),run(n=>new Uint8Array(n)));
 });
 
+test('moving an empty group through a second view preserves the oldest live eviction candidate', () => {
+  const {world,storage,api,heap}=fixture(allocateNativeAutomaticBytes);
+  const manager=world.global663150=api.construct(storage,30), groups=createNativeRawFrameGroups(world);
+  const node={fieldc:{field180:manager},field10:null};
+  const [first,second,last]=Array.from({length:3},()=>{
+    const group=groups.allocate(node);
+    groups.allocateMemory(group,20,2);
+    return group;
+  });
+  groups.touch(first);
+  groups.touch(second);
+  assert.equal(first.field18,null);
+  groups.touch(first.subarray(0));
+  groups.touch(last);
+  assert.equal(manager.field34,20);
+  assert.equal(second.field18,null);
+  assert.notEqual(last.field18,null);
+  for(const group of [first,second,last])groups.destroy(group);
+  assert.equal(heap.diagnostics().allocatedBytes,0);
+});
+
 test('a foreign free virtual that retains group storage runs again on the next eviction pass', () => {
   const {world,storage,api,heap}=fixture(allocateNativeAutomaticBytes);
   const manager=world.global663150=api.construct(storage,30), groups=createNativeRawFrameGroups(world);

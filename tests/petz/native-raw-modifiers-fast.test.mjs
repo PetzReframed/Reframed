@@ -5,7 +5,7 @@
 // bytes, calls and failures as the former code (*-eleventh-reference.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRawFrameStorage } from '../../web/petz/native-raw-frame-storage.js';
+import { createNativeRawFrameStorage, nativeRawFrameStorageData } from '../../web/petz/native-raw-frame-storage.js';
 import * as NEW_LEGS from '../../web/petz/native-raw-body-legs.js';
 import * as OLD_LEGS from './native-raw-body-legs-eleventh-reference.js';
 import * as NEW_BALLS from '../../web/petz/native-raw-ball-modifiers.js';
@@ -70,6 +70,27 @@ test('raw frame fast paths in body/leg extension and ball modifiers match the fo
     failed += before.filter(([kind]) => kind === 'error').length;
   }
   assert.ok(completed > 600 && failed > 200, `coverage ${completed} completed, ${failed} failed`);
+});
+
+test('a body coordinate read can replace the writer before the first translated store', () => {
+  const frame = createNativeRawFrameStorage(new Uint8Array(676), 66);
+  const packed = nativeRawFrameStorageData(frame), data = packed.data;
+  data.setInt16(14 + 6 * 10, 90, true);
+  const legs = NEW_LEGS.createNativeRawBodyLegs({}, {
+    getRawFrameNode: () => ({ field164: 1 }),
+    getRawModificationHeader: () => ({ fieldae: [1], field496: [1], fieldc66: [0] }),
+    lockRawFrameMemory: () => 1, getRawFramePointer: () => frame, unlockRawFrameMemory() {},
+  });
+  let reads = 0;
+  const first = 14 + 3 * 10;
+  data.getInt16 = function(offset, little) {
+    if (offset === first && ++reads === 2) {
+      this.setInt16 = () => { throw new Error('coordinate write'); };
+    }
+    return DataView.prototype.getInt16.call(this, offset, little);
+  };
+  assert.throws(() => legs.extendBody(1, 0, 'cat', 12), /coordinate write/);
+  assert.equal(data.getInt16(first, true), 0);
 });
 
 test('packed Move and Project targets stay live across rotation and ball-count reads', () => {
