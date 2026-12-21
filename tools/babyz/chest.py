@@ -46,8 +46,8 @@ CHEST_TOYS = (
     "Beach Ball", "Rubber Duo Ball", "Rubber Star Ball", "Blue Brush", "Catz Plush", "Dogz Plush", "Rubber Ducky",
     "Stuffed Man", "Teddy Bear", "Panda Bear", "Clown Doll", "Pink Rag Doll", "Brown Rag Doll", "Blue Picture Frame",
     "Red Picture Frame", "Yellow Picture Frame", "Blue Pillow", "White Pillow", "Rattle", "Watering Can",
-    "Intercom", "Thermometer", "Towel", "Cuckoo Clock", "Firetruck", "Train", "Plane", "Drum", "Floor Piano",
-    "Red Toy Car", *PICTURE_BOOKS,
+    "Intercom", "Thermometer", "Rag", "Sponge", "Towel", "Cuckoo Clock", "Firetruck", "Train", "Plane", "Drum",
+    "Floor Piano", "Red Toy Car", "Bubble Machine", "Tulip Seeds", "Daisy Seeds", "Rose Seeds", *PICTURE_BOOKS,
 )
 
 

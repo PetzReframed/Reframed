@@ -6,8 +6,8 @@ import test from "node:test";
 import {createBrowserVoiceCommands} from "../../web/shared/browser-voice-capture.js";
 import {createBrowserI18n} from "../../web/shared/browser-i18n.js";
 import {BABYZ_VOICE_KEY} from "../../web/babyz/storage.mjs";
-import {aboutSprite, babySound, beginTeaching, feedingWord, genericBabySound, practiceWord, speechAction, speechMemory,
-        talkToken, teachWord, wantedToken}
+import {aboutSprite, adjustVocalization, babySound, beginTeaching, feedingWord, genericBabySound, practiceWord,
+        speechAction, speechMemory, talkToken, teachWord, topicWord, wantedToken}
   from "../../web/babyz/speech.mjs";
 import {babyzVoiceGame, bindBabyzVoice, heardWord, meterStep, voiceEngineCanRun, voiceWords}
   from "../../web/babyz/voice.mjs";
@@ -104,7 +104,7 @@ test("a heard word is the last of the recognition, and its concept is the one of
   assert.equal(heardWord(words, [7]), null);
 });
 
-test("the game side lists the words without names and announces a heard word, or a loud sound without one", () => {
+test("a page with no baby lists only the words and announces a heard word, or a loud sound without one", () => {
   const doc = new EventTarget(), heard = [], sounds = [];
   doc.addEventListener("babyz-voice-word", event => heard.push(event.detail));
   doc.addEventListener("babyz-voice-sound", event => sounds.push(event.detail.loud));
@@ -493,6 +493,20 @@ function wanted(memory, concept, vary, stage, ...draws) {
                                                  teachingTones, 50, random).actions);
 }
 
+test("talking about a toy needs a positive strength and uses the first strongest pronunciation without training", () => {
+  const saved = rows => topicWord(speechMemory(wants, {wordStrengths: JSON.stringify(rows)}), 88);
+  const word = strength => saved([[1, [7, 5], 0], [2, [3], strength], [3, [5], strength]]);
+  assert.equal(saved([[1, [7, 5], 50]]), null);
+  assert.equal(word(0), null);
+  const attempt = (strength, ...words) => drawnSound(words, random =>
+    adjustVocalization(word(strength), teachingTones, random, 2));
+  assert.deepEqual(attempt(1, 196), {action: 87});
+  assert.deepEqual(attempt(30, 200), {syllables: [3], tone: 1});
+  assert.deepEqual(attempt(50), {syllables: [3], tone: 2});
+  assert.deepEqual(attempt(75, 196), {syllables: [3], tone: 4});
+  assert.deepEqual(attempt(75, 200), {syllables: [3], tone: 2});
+});
+
 test("a wanted word keeps the first pronunciation in a tie and follows practice across entries", () => {
   const memory = speechMemory(wants);
   assert.deepEqual(wanted(memory, 88, false, 7, 0), [142, 133]);
@@ -511,6 +525,22 @@ test("a single talk-only word skips the variation draw and still follows the bab
   assert.deepEqual(wanted(memory, 32, true, 1, 356, 0), [33]);
   assert.deepEqual(wanted(memory, 32, true, 4, 276, 200, 0), [84]);
   assert.deepEqual(wanted(memory, 32, true, 7, 0), [84, 139]);
+});
+
+test("a search can change the tone of a full word but cannot recover syllables from an attempt", () => {
+  const memory = speechMemory(wants);
+  const request = (stage, ...draws) => drawnSound(draws, random =>
+    wantedToken(memory, 32, false, stage, [27, 120, 28, 33], teachingTones, 50, random));
+  assert.deepEqual(request(1, 356, 0), {actions: [33]});
+  assert.deepEqual(request(4, 276, 200, 0), {actions: [84]});
+  assert.deepEqual(request(4, 280, 0), {actions: [84, 139], word: true, syllables: [3, 7]});
+});
+
+test("hearing no gives a one-syllable player word tone 3 before stage 4 shortens it", () => {
+  const memory = speechMemory({concepts: [{concept: 31, entries: [{words: [], talk: [[0, [3]]]}]}]});
+  const token = drawnSound([276, 200, 0], random =>
+    wantedToken(memory, 31, false, 4, [27, 120, 28, 33], teachingTones, 50, random, 3));
+  assert.deepEqual(token, {actions: [88]});
 });
 
 test("a missing wanted pronunciation gives a generic sound even when stage 1 can babble for concept zero", () => {

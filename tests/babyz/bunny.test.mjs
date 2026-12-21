@@ -35,6 +35,14 @@ test("the Watering Can takes precedence, then the nearest baby or hand, with the
   assert.equal(find({baby: [500, 0], can: [300, 0], hand: [99.5, 0]}), null);
 });
 
+test("the bunny watches the nearest playmate and flees when any baby gets close enough", () => {
+  const point = [100, 400], babies = [[550, 400], [100, 180], [320, 400]];
+  assert.deepEqual(nearBunny(point, {babies}), {at: [100, 180], flee: false});
+  babies[2] = [150, 400];
+  assert.deepEqual(nearBunny(point, {babies, hand: [100, 450]}), {at: [150, 400], flee: true});
+  assert.deepEqual(nearBunny(point, {babies, can: [100, 130]}), {at: [100, 130], flee: true});
+});
+
 test("the reach depends on the body's turn, including its change at 70", () => {
   for (const [turn, reach] of [[0, 100], [-64, 200], [64, 200], [69, 185], [-70, 128], [128, 28]]) {
     assert.equal(inReach([0, 0], [reach, 0], turn), true);

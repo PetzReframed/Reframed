@@ -41,6 +41,48 @@ function savedMaterials(cache) {
   if (result.balls || result.lid !== undefined) return result;
 }
 
+// Keep the validated range private. A copied set of offsets or a different save
+// cannot authorize a lookup in the original baby's relationship list.
+const relationshipTable = Symbol("relationships");
+
+export function savedBabyRelations(bytes, layout) {
+  const table = layout?.[relationshipTable];
+  if (!table || table.bytes !== bytes) return null;
+  // SetLoadInfo copies the four DWORDs from LoadInfo +0x320 to +0x4130
+  // (0x63ffad-0x63ffcf). Use their raw order for both sides of UuidEqual.
+  const id = bytes.subarray(0x320, 0x330);
+  if (!id.some(Boolean)) return null;
+  const uuid = Array.from(id, byte => byte.toString(16).padStart(2, "0")).join("");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  function lookup(peer) {
+    if (typeof peer !== "string" || peer === uuid || !/^[0-9a-f]{32}$/.test(peer) || /^0+$/.test(peer)) return;
+    const key = Uint8Array.from({length: 16}, (_, i) => parseInt(peer.slice(i * 2, i * 2 + 2), 16));
+    // Scan for just the other baby. Never allocate a map from a count in a file.
+    function* matches(start, end) {
+      rows: for (let at = start; at < end; at += 24) {
+        for (let i = 0; i < 16; i++) if (bytes[at + i] !== key[i]) continue rows;
+        yield at;
+      }
+    }
+    let found;
+    for (const at of matches(table.start, table.end)) {
+      const lastInteraction = view.getInt32(at + 16, true), value = view.getInt32(at + 20, true);
+      if (found || lastInteraction < 0 || value < 0 || value > 100) return;
+      found = {value, lastInteraction};
+    }
+    if (!found) return;
+    // A hit appends a row, including for an existing target. GenerateNewGoal
+    // reads the last matching timestamp (0x453dd1–0x453eb9). Zero is significant.
+    for (const at of matches(table.throws, table.throwsEnd)) {
+      const lastThrow = view.getInt32(at + 16, true);
+      if (lastThrow >= 0) found.lastThrow = lastThrow;
+      else delete found.lastThrow;
+    }
+    return found;
+  }
+  return {uuid, lookup};
+}
+
 export function savedBabyLayout(bytes) {
   const {bodyEnd} = readBabySaveParts(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -139,8 +181,8 @@ export function savedBabyLayout(bytes) {
     array(4);
     take(33);
     for (let i = 0; i < 4; i++) array(4);
-    array(24);
-    array(24);
+    // PetzInfo +0x954d0, before the next 24-byte list (0x6016e0-0x601738).
+    const relationships = {bytes, start: array(24), end: at, throws: array(24), throwsEnd: at};
     const names = take(256);
 
     expect(marker);
@@ -160,17 +202,18 @@ export function savedBabyLayout(bytes) {
       take(5);
     }
     expect(marker);
-    array(23, 43);
-    const goals = array(23, 10);
-    for (const width of [18, 2]) { // association keys
-      for (let n = count(); n > 0; n--) {
-        array(4);
-        take(width);
-      }
+    const sprites = array(23, 43), goals = array(23, 10);
+    const keys = at + 4;
+    for (let n = count(); n > 0; n--) {
+      array(4);
+      take(18);
     }
-    array(4);
-    array(4);
-    array(33);
+    const end = at;
+    for (let n = count(); n > 0; n--) {
+      array(4);
+      take(2);
+    }
+    const matrix = {keys, end, values: array(4), times: array(4), events: array(33)};
     expect(comments);
     take(4);
     array(1);
@@ -180,14 +223,38 @@ export function savedBabyLayout(bytes) {
       array(1);
       take(4);
     }
-    return {spotLists, wordsAt, records, names, goals, dependent: flag()};
+    return {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, dependent: flag()};
+  }
+  // An ordinary toy uses a zero UUID and a signed class ID. The first key for
+  // that class gives indices into the value and time lists (0x5b7a47–0x5b7b67).
+  function toyAssociations({keys, end, values, times, events}) {
+    const result = new Map();
+    const limit = Math.min(times - values - 4, events - times - 4) / 4;
+    for (let pos = keys; pos < end;) {
+      const length = view.getUint32(pos, true), indices = pos + 4;
+      const uuid = indices + length * 4;
+      pos = uuid + 18;
+      const kind = view.getInt16(uuid + 16, true);
+      if (!kind || !length || result.has(kind) || body.subarray(uuid, uuid + 16).some(Boolean)) continue;
+      let total = 0, used = 0;
+      for (let i = 0; i < length; i++) {
+        const index = view.getUint32(indices + i * 4, true);
+        if (index >= limit) break;
+        const value = view.getInt32(values + index * 4, true);
+        if (Math.abs(value) > 100) break;
+        total += value;
+        used++;
+      }
+      if (used === length) result.set(kind, Math.trunc(total / length) || 0);
+    }
+    return result;
   }
   function tail() {
     take(13);
     for (let i = 0; i < 3; i++) array(24);
   }
   try {
-    const {spotLists, wordsAt, records, names, goals, dependent} = pet();
+    const {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, dependent} = pet();
     if (dependent !== hasDependentPortrait(bytes, bodyEnd)) return null;
     if (dependent) {
       if (pet().dependent) return null;
@@ -197,18 +264,37 @@ export function savedBabyLayout(bytes) {
     if (at !== bodyEnd) return null;
 
     const layout = {spotLists, wordsAt};
+    Object.defineProperty(layout, relationshipTable, {value: relationships});
+    // PetzInfoPOD +0x54 follows the save time. A zero asks Linez for a fresh draw (0x4bc279).
+    const variationSeed = view.getUint32(0x484, true);
+    if (variationSeed) layout.variationSeed = variationSeed;
     if (records) {
       layout.wardrobeAt = [records.slots, names];
       const materials = savedMaterials(records.cache);
       if (materials) layout.materials = materials;
     }
-    // The first goal's DataValue controls feeding. Fixed values never decay.
-    const value = view.getInt32(goals, true), fixed = body[goals + 8];
-    const drift = view.getInt32(goals + 15, true), rate = view.getInt32(goals + 19, true);
-    if (value >= 0 && value <= 100 && fixed <= 1 && Math.abs(drift) <= 100 &&
-        (fixed || !drift || (rate > 0 && rate * 60 <= 0xffffffff))) {
-      layout.traitZero = [value, drift, fixed || !drift ? 0 : rate];
+    // One DataValue per behavioral attitude. The mask flag follows the value and
+    // range (0x5e1ec2, 0x5e1ed4). A mask never decays and -1 is the unknown value.
+    function attitude(row) {
+      const value = view.getInt32(row, true), range = view.getInt32(row + 4, true), mask = body[row + 8];
+      const drift = view.getInt32(row + 15, true), rate = view.getInt32(row + 19, true);
+      if (mask > 1 || Math.abs(drift) > 100) return;
+      if (!mask && (value < -1 || value > 100 || range < 0 || range > 100 ||
+          (drift && (rate <= 0 || rate * 60 > 0xffffffff)))) return;
+      return {value, range, mask: Boolean(mask), drift, rate: mask || !drift ? 0 : rate};
     }
+    const goalRows = Array.from({length: 10}, (_, i) => attitude(goals + i * 23));
+    const spriteRows = [];
+    for (let i = 0; i < 43; i++) {
+      const row = sprites + 23 * i;
+      const weight = view.getInt32(row + 9, true);
+      if (!weight) continue;
+      const saved = attitude(row);
+      if (saved && saved.value !== -1) spriteRows[i] = {...saved, weight, mode: body[row + 13]};
+    }
+    layout.attitudes = {goals: goalRows, sprites: spriteRows, associations: toyAssociations(matrix)};
+    const first = goalRows[0];
+    if (first && first.value >= 0 && first.value <= 100) layout.traitZero = [first.value, first.drift, first.rate];
     return layout;
   } catch (error) {
     if (error !== invalid) throw error;

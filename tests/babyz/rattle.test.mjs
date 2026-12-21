@@ -182,13 +182,35 @@ test("a slow release rests the Rattle, which turns back to its resting roll on i
   assert.deepEqual(rolls, [-56, -64, -64, -64]);
   assert.equal(pending(), 0);
   assert.equal(rattle.transform, "translate(100 155)");
-  assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-drop"]);
+  assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-drop", "babyz-rattle-plastic"]);
   // The Rattle's initializer sets the friction 40 and draws a bounce of 45 to 55.
   assert.deepEqual(JSON.parse(records.get(KEY)), {rect: [80, 144, 120, 166], friction: 40, elasticity: 45});
   const reopened = rattleToy();
   bindNurseryToy(reopened, clockWith(keptIn(records), () => assert.fail("a kept Rattle drew its bounce again")).clock);
   assert.equal(reopened.transform, "translate(100 155)");
   assert.deepEqual(shown(reopened), [-64]);
+});
+
+test("a Rattle left in the Back Yard sounds the sand between its own drop and the plastic sound", () => {
+  const sounds = [], rattle = rattleToy({sounds}), home = rattle.closest(".scene");
+  const yard = rattleToy().closest(".scene");
+  yard.dataset.room = "Back Yard";
+  yard.querySelector("[data-room-floors]").dataset.roomMaterials = "dddd,dddd,d2dd,dddd";
+  yard.append = view => { view.parentElement = yard; };
+  yard.addEventListener = () => {};
+  // The chest moved the Rattle. Its own recordings still come from the Playroom.
+  home.dispatchEvent = event => sounds.push("home-" + event.type);
+  rattle.ownerSVGElement.getAttribute = () => null;
+  rattle.ownerDocument.getElementById = id => ["babyz-chest", "chest-picture-rattle"].includes(id) ? {} : null;
+  rattle.ownerDocument.querySelectorAll = () => [{dataset: yard.dataset, querySelector: () => yard}];
+  const saved = {rect: [80, 139, 120, 161], destination: "Back Yard", friction: 40, elasticity: 45};
+  bindNurseryToy(rattle, clockWith(keptIn(new Map([[KEY, JSON.stringify(saved)]])), () => 0).clock);
+  assert.equal(rattle.ownerSVGElement.parentElement, yard);
+  const press = {...HAND, clientX: 89, clientY: 150};
+  rattle.pointerdown(press);
+  rattle.pointerup(press);
+  assert.deepEqual(sounds, ["home-babyz-rattle-pickup", "babyz-chest-drop", "home-babyz-rattle-drop",
+                            "babyz-surface-sandy", "home-babyz-rattle-plastic"]);
 });
 
 test("a throw that turns the Rattle past upright aims it at positive 64 after the first frame", () => {

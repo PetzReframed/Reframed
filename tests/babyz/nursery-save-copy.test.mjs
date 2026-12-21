@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {babySaveHeaderSum, bindSaveCopy, readBabySave, renameBabySave, savedBabyAppearance} from "../../web/babyz/save-copy.mjs";
-import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
+import {savedBabyLayout, savedBabyRelations} from "../../web/babyz/save-layout.mjs";
 import {nativeWordMemory, readSavedCare} from "../../web/babyz/care-fields.mjs";
 import {authoredBaby, BABY_NAMES, CARE_OFFSETS, fullBaby} from "./kept-baby-fixture.mjs";
 
@@ -56,7 +56,9 @@ test("the complete record walk locates only the first baby's care, speech, wardr
   const wordsAt = records + 21 * 196 + 14; // One tagged four-byte item after the slots.
   const spotLists = wordsAt + 24 + 16 + 9;
   const names = source.indexOf("pfmagic1\0", spotLists) - 256;
-  const expected = {wordsAt, spotLists, wardrobeAt: [records, names], traitZero: [32, -4, 2]};
+  const attitudes = {goals: [{value: 32, range: 8, mask: false, drift: -4, rate: 2},
+    ...Array(9).fill({value: 0, range: 0, mask: false, drift: 0, rate: 0})], sprites: [], associations: new Map()};
+  const expected = {wordsAt, spotLists, wardrobeAt: [records, names], traitZero: [32, -4, 2], attitudes};
   for (const dependent of [false, true]) {
     for (const ancestry of [false, true]) {
       const bytes = fullBaby({dependent, ancestry, code: "9-jdbc-daem-dgd"});
@@ -71,7 +73,84 @@ test("the complete record walk locates only the first baby's care, speech, wardr
     }
   }
   const different = savedBabyLayout(fullBaby({matchingCaches: false}));
-  assert.deepEqual(different, {wordsAt: wordsAt + 1, spotLists: spotLists + 1, traitZero: expected.traitZero});
+  assert.deepEqual(different, {wordsAt: wordsAt + 1, spotLists: spotLists + 1, traitZero: expected.traitZero, attitudes});
+});
+
+test("a complete save supplies the unsigned variation seed after the saved time", () => {
+  for (const savedSeed of [1, 20, 0xffffffff]) {
+    const bytes = fullBaby({savedSeed, saved: 42, dependent: true, matchingCaches: false});
+    const copy = Buffer.concat([Buffer.alloc(5), bytes]).subarray(5);
+    assert.equal(copy.readUInt32LE(0x484), savedSeed);
+    assert.equal(savedBabyLayout(copy).variationSeed, savedSeed);
+  }
+  assert.equal(savedBabyLayout(fullBaby({savedSeed: 0})).variationSeed, undefined);
+  assert.equal(savedBabyLayout(authoredBaby({savedSeed: 20})), null);
+});
+
+test("imported playmates match by all sixteen identifier bytes in file order", () => {
+  const uuid = Buffer.from("00112233445566778899aabbccddeeff", "hex");
+  const partner = Buffer.from("0102030405060708090a0b0c0d0e0f10", "hex");
+  const record = {uuid: partner, value: 100, lastInteraction: 0x12345678};
+  const other = fullBaby({role: "other", uuid: partner, relations: []});
+  const peer = savedBabyRelations(other, savedBabyLayout(other));
+  assert.equal(peer.uuid, partner.toString("hex"));
+  for (const dependent of [false, true]) {
+    const source = fullBaby({uuid, relations: [record], dependent, ancestry: true, matchingCaches: false});
+    const save = Buffer.concat([Buffer.alloc(7), source]).subarray(7);
+    const layout = savedBabyLayout(save);
+    const native = savedBabyRelations(save, layout);
+    assert.equal(native.uuid, uuid.toString("hex"));
+    assert.deepEqual(native.lookup(peer.uuid), {value: 100, lastInteraction: 0x12345678});
+    assert.equal(peer.lookup(native.uuid), undefined);
+    assert.equal(native.lookup("0403020106050807090a0b0c0d0e0f10"), undefined);
+    assert.equal(savedBabyRelations(source, layout), null);
+    assert.equal(savedBabyRelations(save, {...layout}), null);
+    assert.deepEqual(save, Buffer.from(source));
+  }
+  // A matching entry in the dependent's list cannot identify a partner for the first baby.
+  const bytes = fullBaby({uuid, relations: [record], dependent: true, editBody(body) {
+    const first = Buffer.from(body).indexOf(partner);
+    assert.ok(first >= 0 && first < Buffer.from(body).lastIndexOf(partner));
+    body[first + 15] ^= 1;
+    return body;
+  }});
+  assert.equal(savedBabyRelations(bytes, savedBabyLayout(bytes)).lookup(peer.uuid), undefined);
+});
+
+test("the last throw toward a recognized partner is separate from the last meeting", () => {
+  const uuid = Buffer.alloc(16, 9), peer = Buffer.alloc(16, 7), other = Buffer.alloc(16, 8);
+  const meeting = {value: 0, lastInteraction: 923};
+  for (const lastThrow of [0, 0x23456789, -1]) {
+    const bytes = fullBaby({uuid, relations: [{uuid: peer, ...meeting}], dependent: true,
+      throws: [{uuid: peer, lastThrow: 123}, {uuid: peer, lastThrow}, {uuid: other, lastThrow: 456}]});
+    const saved = savedBabyRelations(bytes, savedBabyLayout(bytes));
+    assert.deepEqual(saved.lookup(peer.toString("hex")), lastThrow < 0 ? meeting : {...meeting, lastThrow});
+    assert.equal(saved.lookup(other.toString("hex")), undefined);
+  }
+});
+
+test("only a complete layout and a unique valid partner can supply a saved relationship", () => {
+  const uuid = Buffer.alloc(16, 1), other = Buffer.alloc(16, 2), nil = Buffer.alloc(16);
+  const record = {uuid: other, value: 0, lastInteraction: 0};
+  const read = bytes => savedBabyRelations(bytes, savedBabyLayout(bytes));
+  assert.equal(read(authoredBaby({uuid})), null);
+  assert.equal(read(fullBaby({uuid: nil})), null);
+  const complete = read(fullBaby({uuid, relations: [{...record, uuid}, {...record, uuid: nil}, record]}));
+  assert.deepEqual(complete.lookup(other.toString("hex")), {value: 0, lastInteraction: 0});
+  for (const key of [uuid.toString("hex"), nil.toString("hex"), "1", "xx".repeat(16), undefined]) {
+    assert.equal(complete.lookup(key), undefined);
+  }
+  for (const relations of [[{...record, value: -1}], [{...record, value: 101}], [{...record, lastInteraction: -1}],
+                           [record, {...record, value: 100}], [record, record]]) {
+    assert.equal(read(fullBaby({uuid, relations})).lookup(other.toString("hex")), undefined);
+  }
+  const broken = fullBaby({uuid, relations: [record], editBody(body) {
+    const index = Buffer.from(body).indexOf(other);
+    assert.ok(index >= 4);
+    body.fill(0xff, index - 4, index);
+    return body;
+  }});
+  assert.equal(read(broken), null);
 });
 
 test("the first goal accepts only bounded values and ignores decay when the trait is fixed", () => {

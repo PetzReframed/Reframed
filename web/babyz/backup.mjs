@@ -174,7 +174,7 @@ function listedPhotos(list) {
 
 // Books use the baby's name. Keep the exact key and pages of a baby left in place.
 // The chooser compares names without case. A shared name cannot safely identify a book to replace.
-function keepBabyBooks(storage, current, next, babies) {
+function keepBabyBooks(storage, current, next, babies, houseFirst) {
   const books = new Map();
   for (const [key, value] of current) {
     const name = bookName(key)?.toLowerCase();
@@ -186,9 +186,20 @@ function keepBabyBooks(storage, current, next, babies) {
     const name = bookName(key)?.toLowerCase();
     if (name && !books.has(name)) books.set(name, {owners: 0, conflict: true});
   }
-  if (!books.size) return;
-  function owner(name, retained) {
-    const book = books.get(name.toLowerCase());
+  if (!books.size && ![...next.keys()].some(key => key.startsWith(ADOPTION_PREFIX) || key.startsWith(IMPORT_PREFIX))) return;
+  // House babies also appear in the chooser before their first page. Count only
+  // the final roster, including visitors at Grandma's and excluding private saves.
+  const roster = new Set();
+  const inHouse = (key, record) => record.house || key === ADOPTION_PREFIX + houseFirst;
+  function owner(name, retained, inRoster) {
+    const folded = name.toLowerCase();
+    if (inRoster) {
+      if (!retained && roster.has(folded)) {
+        throw new Error("Two babies would share the Baby Book for " + name + ". Rename one baby and try restoring again.");
+      }
+      roster.add(folded);
+    }
+    const book = books.get(folded);
     if (!book) return;
     book.owners++;
     book.retained ||= retained;
@@ -196,18 +207,23 @@ function keepBabyBooks(storage, current, next, babies) {
   for (const [key, value] of current) {
     if (!key.startsWith(ADOPTION_PREFIX)) continue;
     try {
-      owner(readAdoption(key, value).name, !next.has(key));
+      const record = readAdoption(key, value), retained = !next.has(key);
+      owner(record.name, retained, retained && inHouse(key, record));
     } catch {
       // An unreadable adoption supplies no name to the chooser.
     }
   }
   for (const {id, save} of keptBabies(storage).babies) {
     const imported = storage.getItem(IMPORT_PREFIX + id) !== null;
-    owner(readBabySaveParts(save).name, !babies || (imported && !next.has(babyzBabyKey(id))));
+    const retained = !babies || (imported && !next.has(babyzBabyKey(id)));
+    owner(readBabySaveParts(save).name, retained, retained && imported);
   }
-  for (const {save} of babies ?? []) owner(readBabySaveParts(save).name, false);
+  for (const {id, save} of babies ?? []) owner(readBabySaveParts(save).name, false, next.has(IMPORT_PREFIX + id));
   for (const [key, value] of next) {
-    if (key.startsWith(ADOPTION_PREFIX)) owner(readAdoption(key, value).name, false);
+    if (key.startsWith(ADOPTION_PREFIX)) {
+      const record = readAdoption(key, value);
+      owner(record.name, false, inHouse(key, record));
+    }
     const book = books.get(bookName(key)?.toLowerCase());
     if (book && (book.key !== key || book.value !== value)) book.conflict = true;
   }
@@ -266,7 +282,8 @@ function placePhotos(entries, catalog, records) {
 
 // Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
 // settings, photos} counts and, when present, the IDs of the code adoptions restored from settings.
-export async function restoreBabyzBackup({file, storage, photos = null, savedHere, atStart = new Map(babyzEntries(storage))}) {
+export async function restoreBabyzBackup({file, storage, photos = null, houseFirst, savedHere,
+  atStart = new Map(babyzEntries(storage))}) {
   const {manifest: listed, members} = await openGameBackupArchive(file, MEMBER, foreign);
   const manifest = listed ?? {}, withBabies = Object.hasOwn(manifest, "babies"), withSettings = Object.hasOwn(manifest, "settings");
   const withPhotos = Object.hasOwn(manifest, "photos");
@@ -342,7 +359,7 @@ export async function restoreBabyzBackup({file, storage, photos = null, savedHer
         throw new Error(conflict);
       }
     }
-    if (withSettings) keepBabyBooks(storage, current, next, babies);
+    if (withSettings) keepBabyBooks(storage, current, next, babies, houseFirst);
     // Care that has no place in the native save lives among the settings. Keep
     // it with any baby left in place by a restore of another house.
     function keepSettings(id) {
@@ -379,10 +396,9 @@ export async function restoreBabyzBackup({file, storage, photos = null, savedHer
         if (id !== null) keepSettings(id);
       }
     }
-    // A stock backup selects the first baby by omitting the selection key. Room settings
-    // alone carry no such choice. A first baby kept at Grandma's cannot take over either.
-    if (withSettings && !next.has(HOUSE_BABY_KEY) &&
-        (firstAway || (!adoptions.length && !settings.some(([key]) => key.startsWith(IMPORT_PREFIX))))) {
+    // Only a ZIP containing the stock first baby can select it by omitting the key.
+    // An adoption prepared for a separate page also has no house flag or selection.
+    if (withSettings && !next.has(HOUSE_BABY_KEY) && !adoptions.includes(houseFirst)) {
       const active = houseBaby(storage, null);
       if (active && !next.has(GRANDMA_PREFIX + active.id)) next.set(HOUSE_BABY_KEY, active.id);
       else if (firstAway) throw new Error("Restoring this backup would leave the active baby at Grandma's House.");

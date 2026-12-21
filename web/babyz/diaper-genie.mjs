@@ -62,7 +62,7 @@ export function bindDiaperGenie(genie, getStorage) {
   }
   // While the hand carries a sprite, the genie's RunClicks asks its own drop test, and an answer of 2 opens a shut
   // genie. Nothing shuts it when the diaper moves away again (Clothes Closet RVA 0x1c5e-0x1cf2). The page asks at each
-  // move of the hand. The banner line the opening sets is left out: the pages have no banner.
+  // move of the hand. The opening event also tells the house banner to show the disposal hint.
   doc.addEventListener("pointermove", () => {
     const point = state ? null : heldDiaperPoint();
     if (point && takes(point)) change(1);

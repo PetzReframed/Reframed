@@ -85,6 +85,21 @@ EXE_CODE = (
     # first offered keeps the shell counter as that time.
     (0x556c90, "6a638b85d4fcffff50"), (0x556ce5, "ff5210"), (0x556e6d, "c7813454000000000000"),
     (0x556fa5, "8b917c060000899034540000"),
+    # RunClicks sets the cursor as the holder (slot +0x290). A normal toy taken from elsewhere
+    # goes to the current Area through MoveAlpoToHere. Its host at +0x43f0 is not the cursor.
+    (0x640643, "a1a0717c00508b8d18ffffff81e9503b00008b9518ffffff8b82b0c4ffffff9090020000"),
+    (0x6406b2, "8b82f0430000"), (0x6406cd, "6a0068d0b877006848b777006a008b458850"),
+    (0x6406f9, "8b0d20747c00894d808b9508ffffff3b5580743d"),
+    (0x640727, "ff923802000083f8ff75186aff8b8518ffffff2d503b000050b910747c00e82933fbff"),
+    (0x5f3c06, "8b55a08b42108945b48b4d0c518b5508528b4db4e87d2affff"),
+    # IsSpriteInContainer1 checks the host for AlpoSprite. An Area fails this cast so
+    # the unrooted offer reaches goal 23's phase 1. A hit sets the velocity before SetUsed.
+    (0x5d6571, "8b88f0430000"), (0x5d658c, "6a0068a8b777006848b777006a008b4df451e83bea0d00"),
+    (0x5d65b2, "837de400745e"), (0x5d661e, "ff923403000025ff00000085c07509c745d800000000eb07"),
+    (0x54af1c, "ff906004000025ff00000085c07532"), (0x54af89, "8b450cc7403c01000000eb65"),
+    (0x55fc50, "ff9274030000"), (0x55fc80, "ff9254030000"),
+    # In an Area, SetUsed without UsedA clears the holder.
+    (0x6430b4, "741d8b5508526a008b45d88b108b4dd8ff9290020000"),
     # IsSpriteInFrontOfMyFace measures from universal ball 1 and needs a facing within 100 units, a distance of at most
     # 200 and an angle to the sprite within 40 units of the facing.
     (0x58dbcc, "6a018b45a48b108b4da4ff9254010000"), (0x58dceb, "ff907c040000"),
@@ -107,6 +122,8 @@ EXE_CODE = (
     # BabyStateReachOutForCursorHeldSprite: GetNearestActionForCorePose(0), 433 in a chair, 1 at a 25 percent chance ...
     (0x55de93, "6a008b45e48b108b4de4ff92940900008945e0837de8007409c745e0b1010000eb29ff152c846c00c1f80299b964000000f7f9"
                "33c083fa190f9cc025ff00000085c07407c745e001000000"),
+    # ... then 1 for concept 96 with no interactor, or for the active goal 21 with one ...
+    (0x55df08, "83b9cc740000607507c745e001000000eb24"), (0x55df2e, "ff500c837804157507c745e001000000"),
     # ... and for 3, 2, 433 and any other the reach action at 0x5420, the reach state at 0x7624, the grab action at 0x7628
     # and the end state at 0x762c.
     (0x55df3e, "8b4de0898d24feffff83bd24feffff02745383bd24feffff03741181bd24feffffb10100007474e9a50000008b55e4c782205400"
@@ -212,15 +229,24 @@ EXE_CODE = (
     (0x54b20c, "6a018d45d8508b4de8518b55f08b028b4df0ff9018070000"), (0x54b531, "8b0da0717c00"),
     (0x54b6f2, "8b4d0cc74168000000008b550cc7426c00000000"), (0x54b70e, "c74044020000008b0da0717c00"),
     # FindABabyOrWallToThrowAt needs a held sprite of kind 6 (GetAdjValue(0), slot +0x238) and notes one of type 28
-    # (adjective 2). In its loop over the babies it passes over the thrower, draws percentChance(50) (slot +0x394) for
-    # each other baby, and draws again, skipping the baby on a failed draw, only with its third argument clear. With
-    # that argument set it returns after the loop.
+    # (adjective 2). A turn above -15 allows the left, below 15 the right. For each baby in the host list except
+    # the thrower, percentChance(50) picks universal ball 1 or 16 (MapFromUBall and GetBallPoint). The ball must
+    # lie more than 100 pixels to an allowed side. The third argument skips the second draw and the wall search.
+    # Each match sets a target and an initial point. The jump at 0x5cc203 continues the loop.
     (0x5cb8a5, "6a008b45088b108b4d08ff923802000083f806740732c0"),
     (0x5cb961, "6a028b45dc8b108b4ddcff923802000083f81c75068b45dc8945e0"),
+    (0x5cb991, "ff907c04000033c983f8f10f9fc1884dc8"), (0x5cb9b7, "ff927c04000033c983f80f0f9cc1884dcc"),
+    (0x5cba80, "6a006a088b9534ffffff528d45d0508b8d38ffffff51e85589e8ff"),
     (0x5cbb18, "8b4dec8b55d08b048a3b8570feffff0f84d6060000"),
     (0x5cbb59, "6a328b8570feffff8b108b8d70feffffff9294030000"),
+    (0x5cbb6f, "25ff000000f7d81bc024f183c010508b856cfeffff8b108b8d6cfeffffff9254010000"),
+    (0x5cbbb6, "ff926c0100008b088b5004894dc08955c4"),
+    (0x5cbbd5, "c745bc640000008b45c825ff00000085c074138b4de42b4dbc394dc07d088b55c08955b4eb1d"),
+    (0x5cbbfb, "8b45cc25ff00000085c074118b4de4034dbc394dc07e068b55c08955b4"),
     (0x5cbc38, "8b4d1081e1ff00000085c975236a328b9570feffff8b028b8d70feffffff909403000025ff00000085c00f849b050000"),
-    (0x5cc208, "8b4d1081e1ff00000085c97471"),
+    (0x5cbc68, "8b4dec8b55d08b048a898520ffffff8b4d0c8b9520ffffff3b510c0f84a9000000"),
+    (0x5cbd32, "c645f0018b8d70feffff8b55b48991807400008b45b8898184740000"),
+    (0x5cc203, "e9eff8ffff"), (0x5cc208, "8b4d1081e1ff00000085c97471"),
     # BabyPlanPlayWithHeldSprite::Execute plays that metascript through PlayScript3 (slot +0x814).
     (0x572555, "8b450c8b4828518b55f88b028b4df8ff9014080000"),
     # Its step 0 resets the locomotion variables (slot +0x858), sets the range of turns to -64 and 64 (fields 0x460c and
@@ -275,6 +301,7 @@ EXE_CODE = (
     (0x5788f5, "8b4d0c8b512433c03b15108c7c000f94c025ff00000085c074226a048b4d0c518b55ec8b8afc4500008b45ec8b90fc450000"
                "8b02ff5068"),
     (0x578931, "8b4d0cc6818c000000006a008b55ec8b028b4decff90240500006a008b4dec8b118b4decff9214050000"),
+    (0x5789b3, "ff50408bf08d4db8518b55ec8b028b4decff50408b0e33d2"),
     (0x5789cb, "3b080f9cc28855e48b45ec508b4dec8b118b4decff927c0400008945e8837de8007e0c8b45e425ff00000085c07513837de8"
                "007d2f8b4de481e1ff00000085c975226a048b550c528b45ec8b88fc4500008b55ec8b82fc4500008b10ff5268e9c70c0000"),
     (0x578a2f, "8b45ec8b108b4decff92580800008b45ecc7802c4600000b0000008b4de481e1ff000000f7d91bc983e12883c1e28b55ec89"
@@ -352,6 +379,7 @@ EXE_CODE = (
                "9cc1884df8"),
     (0x55fd3e, "8b9560ffffff8b821c5400008945ac837dac000f84e00500008b8d60ffffff8b911c54000033c03b15108c7c000f95c025ff"
                "00000085c00f84bc0500006a008b4d088b118b4d08ff923802000083f8060f85a3050000"),
+    (0x55fda9, "8b821c54000089855cffffff8d4dd0518b955cffffff8b028b8d5cffffffff50408b088b5004894de08955e4"),
     (0x55fdf5, "8b45f425ff00000085c074088b4dec3b4de07f1d8b55f881e2ff00000085d20f841d0500008b45ec3b45e00f8d11050000"),
     (0x55fe26, "8b8d60ffffff8b55e08991807400008b45e48981847400008d4dc0518b55e88b028b4de8ff50408b088b50048b8560ffffff"
                "89888874000089908c7400008b8d60ffffffc7819074000000000000"),
@@ -377,6 +405,14 @@ EXE_CODE = (
     (0x5577c0, "8b8514fdffff8b8d14fdffff8b90907400003b91947400000f8c550200008b8514fdffffc78090740000ffffffff"),
     (0x557821, "c682ad3d000001"), (0x6c8b40, "0000000000004e40"), (0x6cae98, "000000000000e03f"),
     (0x649406, "8a91ad3d000085d20f84f80400008b854cffffffc680ad3d0000006a018b8d4cffffff8b118b8d4cffffffff9200020000"),
+    # AlpoSprite::RunUpdate checks collisions before physics. The toy centre must lie in the other
+    # baby's drawing. Skip the thrower. ProjectPoint of a signed rand2(105, 128) and length 40
+    # replaces the velocity, then foley type 1 and the victim's thrower link follow.
+    (0x6410e5, "ff90e4020000"), (0x6411ce, "ff9098030000"),
+    (0x649519, "ff5240"), (0x649538, "ff5038"), (0x6495a3, "8b82c43d0000"), (0x6495b5, "3b458c0f84d3020000"),
+    (0x6495cc, "6a2868800000006a69e88bfbeaff"), (0x6495ef, "ff929403000025ff000000f7d81bc083e002"),
+    (0x6495fe, "83e00283c0ff0faff0568d45dc50e890f7eaff"), (0x64962e, "ff92740300006aff6a01"),
+    (0x649646, "ff9284030000"), (0x64968b, "8b88c43d0000518b4d8881c1bc510000"), (0x649695, "81c1bc510000e85088fcff"),
     (0x6497f9, "8b91c43d0000899570ffffff8b8570ffffffc680dc51000001"),
     (0x58e615, "c78290740000ffffffff8b45a48b88ac740000894dd4837dd40074228b55d08955a08b45a48b88ac740000894da06a018b55"
                "a08b028b4da0ff9000020000"),
@@ -1090,9 +1126,9 @@ DOLL_POSES = {3: (2, 110), 4: (3, 297), 7: (5, 411), 9: (4, 513), 16: (6, 437)}
 DOLL_TRANSITIONS = {(3, 5): (6, 22), (2, 5): (21, 19), (4, 5): (24, 18), (5, 3): (11, 12), (5, 2): (22, 16),
                     (5, 4): (23, 11), (3, 6): (14, 17), (2, 6): (18, 17), (4, 6): (20, 11),
                     (6, 3): (15, 14), (6, 2): (19, 11), (6, 4): (17, 11)}
-# MapFromUBall's table: universal balls 1, 7, 17 and 20 are balls 63, 91, 70 and 119.
+# MapFromUBall's table includes the two throw targets, head (1) and belly (16).
 UBALL_TABLE = 0x794694
-UBALLS = {1: 63, 7: 91, 17: 70, 20: 119}
+UBALLS = {1: 63, 7: 91, 16: 4, 17: 70, 20: 119}
 # The plan name table, by plan number.
 PLAN_NAMES = 0x7925a8
 PLANS = {2: "bringSpriteToSprite", 23: "pickUpSprite", 27: "playWithHeldSprite", 29: "reachOutForCursorHeldSprite",
@@ -1105,7 +1141,8 @@ ADJECTIVES = {0: "Type", 2: "Toyz", 5: "3D", 7: "Flavor", 8: "Size", 10: "Fricti
 # from the reach state back to them.
 REACH_ACTIONS = {268: (22, 22), 281: (22, 9), 366: (28, 28), 368: (28, 7), 372: (30, 30), 374: (30, 35),
                  460: (46, 46), 462: (46, 44)}
-TRANSITIONS = {(3, 30): 371, (24, 3): 287, (3, 2): 357, (2, 22): 267, (30, 3): 373, (3, 24): 286}
+TRANSITIONS = {(3, 30): 371, (24, 3): 287, (3, 2): 357, (2, 22): 267, (30, 3): 373, (3, 24): 286,
+               (22, 2): 269, (4, 28): 365, (28, 4): 367}
 # The Playroom page's reach groups: their states and frame counts. Transition 287 plays frames 5710 to 5714, 371
 # frames 5559 to 5571, action 372 frames 6106 to 6123 and 373 frames 6092 to 6105.
 REACH_GROUPS = {"reach-24-3-": ("24,3", 5), "reach-3-30-": ("3,30", 13), "reach-": ("30,30", 18),
@@ -1260,6 +1297,11 @@ class InstalledToyTests(unittest.TestCase):
         for address, expected in EXE_CODE:
             with self.subTest(address=hex(address)):
                 self.assertEqual(self.code(address, len(expected) // 2).hex(), expected)
+
+    def test_the_hand_and_the_container_checks_use_different_casts_of_the_host(self):
+        self.assertEqual(self.text(0x77b748 + 8), ".?AVHost@@")
+        self.assertEqual(self.text(0x77b8d0 + 8), ".?AVArea@@")
+        self.assertEqual(self.text(0x77b7a8 + 8), ".?AVAlpoSprite@@")
 
     def test_vtables_hold_the_routines_the_offer_the_reach_and_the_throw_call(self):
         exe = pefile.PE(str(self.game / "Babyz.exe"))
@@ -1625,6 +1667,9 @@ class RebuiltToyTests(unittest.TestCase):
                         # So does the Floor Piano, with its size of 100 and its resting frame, the grabbed and dropped
                         # groups and a frame for each key.
                         group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-floor-piano"]
+                        self.assertEqual(group["data-toy-class"], "10044")
+                        fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+                        self.assertEqual({i: fields[i] for i in PIANO_ADJECTIVES}, PIANO_ADJECTIVES)
                         self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),
                                          ("Playroom", "floor-piano", str(SAVED["Playroom"]["Floor Piano"][1])))
                         dx, dy = map(int, re.fullmatch(r"translate\((-?\d+) (-?\d+)\)", group["transform"]).groups())
@@ -1662,6 +1707,10 @@ class RebuiltToyTests(unittest.TestCase):
                     # Both layouts carry the Drum, at its saved rectangle in the larger one, with its size of 100 and
                     # its resting frame, the grabbed and dropped groups and the frames of a beat.
                     group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-drum"]
+                    self.assertEqual(group["data-toy-class"], "10030")
+                    fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+                    self.assertEqual({i: fields[i] for i in DRUM_ADJECTIVES}, DRUM_ADJECTIVES)
+                    self.assertEqual({fields[i] for i in DRUM_DRAWS}, {-1})
                     self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),
                                      ("Playroom", "drum", str(SAVED["Playroom"]["Drum"][1])))
                     dx, dy = map(int, re.fullmatch(r"translate\((-?\d+) (-?\d+)\)", group["transform"]).groups())
@@ -1773,6 +1822,7 @@ class RebuiltToyTests(unittest.TestCase):
             for name, expected in toys.items():
                 record, = placements[name]
                 fields = struct.unpack_from("<39i", data, record.record * 736 + 0x220)
+                self.assertEqual(record.adjectives, fields)
                 attributes[name] = fields
                 self.assertEqual((fields[2], record.size, fields[12], fields[34]), expected, (room, name))
             if room == "Nursery":

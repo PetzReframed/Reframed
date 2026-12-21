@@ -54,18 +54,52 @@ export function voiceEngineCanRun(view) {
     typeof view.navigator?.mediaDevices?.getUserMedia === "function";
 }
 
-// The game side the capture talks to (browser-voice-capture.js): the words to listen for, no names, and the heard ids.
+// RealRecoWordCB checks the dictionary first, then uses 1000 plus the baby's place for a name.
+// Keep the places stable when some babies stay in their cribs. Only send the current names to
+// the recognizer. The adoption IDs belong to the local Say to control.
+function voiceListeners(doc) {
+  const audience = doc.getElementById?.("babyz-say-to");
+  if (audience && !audience.hidden) {
+    return Array.from(audience.children).filter(option => option.value)
+      .map((option, index) => ({id: 1000 + index, text: option.textContent, option}))
+      .filter(({option}) => !option.disabled);
+  }
+  const text = doc.getElementById?.("babyz-storage")?.dataset.adoptionName;
+  return text ? [{id: 1000, text}] : [];
+}
+
+// The game side the capture talks to (browser-voice-capture.js).
 // The capture also reports, without ids, when its level reaches 3 or drops below it: the page event babyz-voice-sound,
 // detail {loud}. While the level is 3 or more, HandleVoiceRec pushes event 42, a sound without a word, once every 28
 // frames (VA 0x611ab5-0x611af6), which the baby's entry playback counts.
 export function babyzVoiceGame(doc, words) {
   const listed = words.map(({id, text, concept}) => ({id, text, concept}));
-  const snapshot = () => ({words: listed, names: [], focus: null});
+  const snapshot = () => ({words: listed, names: voiceListeners(doc).map(({id, text}) => ({id, text})), focus: null});
   return {voiceOptions: {
     enable: snapshot,
     disable: snapshot,
     snapshot,
     words({ids = [], level = 0, teach = false} = {}) {
+      const name = ids.findLast(id => id >= 1000 && id < 10000);
+      if (name !== undefined) {
+        const listener = voiceListeners(doc).find(row => row.id === name);
+        // The worker can still be using the vocabulary of the previous room.
+        if (!listener) return true;
+        const {text, option} = listener;
+        if (name === ids.at(-1)) {
+          doc.dispatchEvent(new CustomEvent("babyz-voice-word", {
+            detail: {word: name, text, concept: 1, address: option?.value},
+          }));
+        }
+        if (option) {
+          const audience = doc.getElementById("babyz-say-to");
+          if (audience.value !== option.value) {
+            audience.value = option.value;
+            audience.dispatchEvent(new Event("change"));
+          }
+        }
+        if (name === ids.at(-1)) return true;
+      }
       const word = heardWord(words, ids);
       if (word) {
         const detail = {word: word.id, text: word.text, concept: word.concept, name: word.name};

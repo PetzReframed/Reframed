@@ -378,9 +378,11 @@ test("the page draws its dolls and each live frame a place shows, carrying the b
   show("#planner-1");
   assert.deepEqual(Object.values(frames).map(({innerHTML}) => innerHTML), ["", "", "prepared"]);
   assert.equal(elements["planner-1"].innerHTML, markup("planner-1", carried));
+  const points = liveFrameAttributes(baby, 11, {"data-landing-ball": 1});
+  // The coordinates match the fresh pose, but ball 0 is still in front of ball 1.
+  points["data-hit-balls"] = JSON.stringify(JSON.parse(points["data-hit-balls"]).reverse());
   assert.deepEqual(elements["planner-1"].attributes, {id: "planner-1", "data-pickup-sequence": "held-reference-",
-                                                      "data-live-frame": "11",
-                                                      ...liveFrameAttributes(baby, 11, {"data-landing-ball": 1})});
+                                                      "data-live-frame": "11", ...points});
   show("#entry-reference-1");
   assert.notEqual(markup("entry-reference-1", carried), markup("entry-reference-1", drawBabyFrame(baby, "11")));
   // The gaze control draws the frame shown again with the irises on their eyes' centers, and leaves a prepared frame.
@@ -413,6 +415,115 @@ function shownPlace(elements) {
   }
   return {place, listeners};
 }
+
+// A shared SVG with the two-ball stock baby and a second appearance. Only the main
+// document carries the packed animation. The playback for each place sees its own data.
+function sharedPage(t) {
+  const elements = {}, timers = [];
+  const clock = {Math: {random: () => 0.5}, setTimeout(callback) { timers.push(callback); }};
+  const defs = {append(group) { elements[group.id] = group; }};
+  const group = (dataset = {}) => ({
+    dataset, parentNode: defs, innerHTML: "",
+    cloneNode() { return group({...this.dataset}); },
+    setAttribute(key, value) {
+      if (key === "id") this.id = value;
+      else this.dataset[key.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = value;
+    },
+  });
+  const baby = form({
+    ballPoints: {"data-pivots": [0]}, groups: [["crawl-0", 11, {"data-pickup-sequence": "held-"}]],
+    layerScripts: {chew: ["700:700,701"]}, face: {mouth: 1},
+    appearances: {landingBall: 1, positions: {10: {1: [12, 0, 10]}},
+      forms: {alternate: {form: {balls: [ball({fill: 150}), ball()], baseBallCount: 2}, lids: {upper: "#554433"}}}},
+  });
+  elements["entry-reference-0"] = group({liveFrame: "10"});
+  elements["layered-chew"] = group({frames: "2"});
+  elements["baby-live"] = {dataset: {appearance: "alternate"}, textContent: JSON.stringify(baby)};
+  elements["baby-eyes"] = group({upper: "#887766"});
+  elements["baby-scripts"] = group({scripts: JSON.stringify({pivotBalls: [0], toyLanding: {ball: 0}})});
+  const actor = (prefix, nodes) => {
+    const listeners = {}, blinks = [], place = {attributes: {href: "#" + prefix + "entry-reference-0"},
+      getAttribute(name) { return this.attributes[name] ?? null; }};
+    const doc = {
+      getElementById(id) { return nodes[id] ?? this.resolve?.(id) ?? null; },
+      setFrameResolver(resolve) { this.resolve = resolve; },
+      addEventListener(type, listener) { listeners[type] = listener; },
+      dispatchEvent(event) { if (event.type === "babyz-baby-blink") blinks.push(event.detail.blink); },
+      querySelectorAll: () => [place], createElementNS: () => group(), visible: () => true,
+    };
+    nodes["room-entry-pose"] = place;
+    return {doc, place, blinks, send: (type, detail) => listeners[type]({detail}), get: id => doc.getElementById(id)};
+  };
+  globalThis.MutationObserver = class { observe() {} };
+  t.after(() => { delete globalThis.MutationObserver; });
+  const first = actor("", elements);
+  bindLiveModels(first.doc, clock);
+  // Only the first binding should read the source, even after a turn or a change of clothes.
+  elements["baby-live"].textContent = "";
+  return {first, elements, step() { timers.splice(0).forEach(step => step()); }, add(prefix) {
+    const next = actor(prefix, {"baby-live": group(), "baby-eyes": first.get("baby-eyes").cloneNode(),
+                                "baby-scripts": first.get("baby-scripts").cloneNode()});
+    next.doc.mainDocument = first.doc;
+    first.send("babyz-bind-live-playmate", {doc: next.doc, prefix});
+    return next;
+  }};
+}
+
+test("playmates share the animation and keep their own drawing, targets, poses and landing pivots", t => {
+  const {first, elements, add} = sharedPage(t);
+  const original = first.get("entry-reference-0"), drawing = original.innerHTML, hits = original.dataset.hitBalls;
+  first.get("layered-chew").dataset.poses = "";
+  const next = add("playmate1-"), entry = next.get("entry-reference-0");
+  assert.equal(entry, elements["playmate1-entry-reference-0"]);
+  assert.equal(next.get("playmate1-entry-reference-0"), entry);
+  assert.equal(next.get("not-a-frame"), null);
+  assert.notEqual(entry.innerHTML, drawing);
+  assert.equal(entry.dataset.hitBalls, liveFrameAttributes(form(), 10)["data-hit-balls"]);
+  assert.notEqual(entry.dataset.hitBalls, hits);
+  assert.equal(entry.dataset.pivots, "0,0");
+  assert.equal(original.dataset.pivots.split(" ").length, 2);
+  const scripts = actor => JSON.parse(actor.get("baby-scripts").dataset.scripts);
+  assert.deepEqual(scripts(first), {pivotBalls: [0, 1], toyLanding: {ball: 1}});
+  assert.deepEqual(scripts(next), {pivotBalls: [0], toyLanding: {ball: 0}});
+  assert.equal(next.get("baby-eyes").dataset.upper, "#887766");
+  assert.equal(first.get("baby-eyes").dataset.upper, "#554433");
+  assert.equal(next.get("layered-chew").dataset.poses, "700:700,701");
+  assert.equal(first.get("layered-chew").dataset.poses, "");
+  assert.notEqual(next.get("baby-face"), first.get("baby-face"));
+  assert.deepEqual(JSON.parse(next.get("baby-face").dataset.face), {mouth: 1});
+  // A read at a turn prepares only this baby's hit data. A subsequent drawing
+  // frees only this baby's old shapes and gives the held toy its own foreground.
+  assert.equal(elements["playmate1-crawl-0"], undefined);
+  const {place} = next;
+  place.attributes["data-turn"] = "64";
+  next.send("babyz-baby-frame", {place, read: "crawl-0"});
+  const crawl = next.get("crawl-0");
+  assert.equal(crawl.dataset.pickupSequence, "held-");
+  assert.equal(crawl.dataset.hitBalls, liveFrameAttributes(form(), 11, {}, 64)["data-hit-balls"]);
+  assert.equal(crawl.innerHTML, "");
+  assert.equal(first.get("crawl-0").dataset.hitBalls, undefined);
+  Object.assign(place.attributes, {href: "#crawl-0", "data-held-ball": "0"});
+  next.send("babyz-baby-frame", {place});
+  assert.match(crawl.innerHTML, /id="playmate1-crawl-0-over-toy"/);
+  assert.equal(entry.innerHTML, "");
+  assert.equal(original.innerHTML, drawing);
+  assert.equal(original.dataset.hitBalls, hits);
+});
+
+test("a hidden playmate pauses its blink while the two visible babies keep going", t => {
+  const {first, add, step} = sharedPage(t);
+  const next = add("playmate1-"), last = add("playmate2-");
+  last.doc.visible = () => false;
+  for (let i = 0; i < 4; i++) step();
+  assert.deepEqual(first.blinks, ["closed", "opened"]);
+  assert.deepEqual(next.blinks, first.blinks);
+  assert.deepEqual(last.blinks, []);
+  last.doc.visible = () => true;
+  step();
+  assert.deepEqual(last.blinks, ["closed"]);
+  assert.deepEqual(first.blinks, ["closed", "opened"]);
+  assert.notEqual(next.get("entry-reference-0"), last.get("entry-reference-0"));
+});
 
 test("a frame shown at a turn is drawn there at once, with its data, and answers how far the origin moves", () => {
   // The pose view leaves the groups of frames 10 and 11 to the page, and the playback shows them through

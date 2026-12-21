@@ -288,7 +288,12 @@ test("a ball let go where it lies keeps no frame to come, so the baby's next use
 
 test("a ball in the hand ignores the baby's use", () => {
   const {toy, shown, sounds, tell} = heldBall();
-  toy.pointerdown({...HAND, clientX: 228, clientY: 110});
+  // Press inside the 36-pixel frame, then finish taking it from the baby.
+  toy.pointerdown({...HAND, clientX: 118, clientY: 38});
+  const detail = {actor: "main"};
+  for (let i = 0; i < 10; i++) toy["babyz-toy-tug"]({detail});
+  assert.equal(detail.taken, true);
+  assert.equal(toy.dataset.babyHolder, undefined);
   shown.length = sounds.length = 0;
   tell("babyz-toy-used");
   assert.deepEqual([shown, sounds], [[], []]);

@@ -516,6 +516,11 @@ class NurseryPropTests(unittest.TestCase):
             "Rubber Star Ball",
         ])
 
+        page = (self.root / "nursery.html").read_text(encoding="utf-8")
+        self.assertIn('nurseryToys.addEventListener("babyz-rattle-drop", () => playFoley(rattleSounds, "drop"));', page)
+        self.assertIn('nurseryToys.addEventListener("babyz-rattle-plastic", () => playFoley(propSounds, "intercomDrop"));',
+                      page)
+
     def test_saved_rattle_comes_back_about_its_rectangle_with_its_record(self):
         # A saved rectangle holds the roll the Rattle was saved at, here upright, 22 by 40 pixels. The page shows the
         # resting roll, 40 by 22, about that rectangle's midpoint, with the record's size, friction and bounce, and the

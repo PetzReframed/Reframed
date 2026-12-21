@@ -121,7 +121,8 @@ export function bindSpoon(doc, clock = globalThis) {
     const rect = empty.dataset.drawRect.split(",").map(Number);
     for (const entry of detail) {
       const {tray, at} = entry ?? {};
-      if (scene.dataset.chairTray && Number.isInteger(tray) && tray >= 0 && tray < 3 &&
+      if (scene.dataset.chairTray && Number.isInteger(tray) && tray >= 0 &&
+          tray < (scene.dataset.secondChairTray ? 6 : 3) &&
           !scene.querySelector(`[data-chair-slot="${tray}"]`)) {
         const toy = makeSpoon();
         toy.dataset.chairSlot = String(tray);
@@ -303,6 +304,11 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
   }
   spoon.addEventListener("babyz-chair-tap", () => sound("drop"));
   function grab(event, point) {
+    if (spoon.dataset.babyHolder) {
+      const actor = spoon.dataset.babyHolder;
+      delete spoon.dataset.babyHolder;
+      scene.dispatchEvent(new CustomEvent("babyz-toy-taken", {detail: {toy: spoon, actor}}));
+    }
     // The hand stops a Spoon that moves.
     motion?.stop();
     endTurn();

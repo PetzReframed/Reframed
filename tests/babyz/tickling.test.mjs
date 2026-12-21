@@ -1,4 +1,4 @@
-// The tickle (babyz/autonomous-play.md#tickling): the baby's answer to the Rag, the Towel, the Blue Brush and the
+// The tickle (babyz/autonomous-play.md#tickling): the baby's answer to the bare hand, Rag, Towel, Blue Brush and
 // Watering Can that the hand holds over it on the floor (web/babyz/entry-playback.mjs), on a document model of the
 // pose view that tools/babyz/pose_preview.py prepares.
 import assert from "node:assert/strict";
@@ -49,7 +49,7 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
-    querySelectorAll: () => [], querySelector: () => null, setPointerCapture() {},
+    querySelectorAll: () => [], querySelector: () => null, closest: () => null, setPointerCapture() {},
   };
   const overlay = {
     getScreenCTM: () => ({inverse: () => ({left: 0, top: 0})}),
@@ -94,7 +94,7 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
     getAttribute(key) { return this[key] ?? null; }, querySelectorAll: () => [image],
   };
   const timers = [];
-  const baby = {word: YES};
+  const baby = {word: YES, tickles: 0};
   const clock = {
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
@@ -105,6 +105,7 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
   const doc = {getElementById: id => nodes[id] ?? null, addEventListener() {},
                dispatchEvent(event) {
                  hearLook(event);
+                 if (event.type === "babyz-tickled") baby.tickles++;
                  if (event.type === "babyz-baby-eyes") asked.push(event.detail.expression);
                }};
   const state = unmindful(createBabyState(doc, () => baby.word, () => null));
@@ -112,9 +113,13 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
   bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]), detail => events.push(["scuffle", detail]),
                   goal => events.push(["resume", goal]), (type, detail) => events.push([type, detail]), state);
   const event = (type, clientX, clientY, buttons) => ({type, clientX, clientY, pointerId: 1, isPrimary: true,
-                                                       button: 0, buttons, target: {closest: () => null}});
+                                                       button: 0, buttons, target: scene});
   Object.assign(baby, {
-    state, nodes, toy, looks,
+    state, nodes, toy, looks, overlay,
+    drawing(detail) {
+      handlers["babyz-draw-order"]({detail});
+      return detail;
+    },
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws Babble,
     // the goal word 0 draws, which plays action 2 again each time it ends.
     land() {
@@ -128,14 +133,14 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
       scene.dataset.heldToy = toy(kind).id;
       baby.move(x, y);
     },
-    move: (x, y) => handlers.pointermove(event("pointermove", x, y, 1)),
-    press(x, y) {
+    move: (x, y, extra) => handlers.pointermove({...event("pointermove", x, y, 1), ...extra}),
+    press(x, y, extra) {
       delete scene.dataset.heldToy;
-      handlers.pointerdown(event("pointerdown", x, y, 1));
+      handlers.pointerdown({...event("pointerdown", x, y, 1), ...extra});
     },
-    release(x, y) {
+    release(x, y, type = "pointerup") {
       delete scene.dataset.heldToy;
-      handlers.pointerup(event("pointerup", x, y, 0));
+      handlers[type](event(type, x, y, 0));
     },
     // What the Watering Can's module tells the scene: the pour's start and end, and what lies under its water.
     pour: (type, detail) => handlers[type]({detail}),
@@ -153,6 +158,61 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
   return baby;
 }
 
+// These babies each took the two landing updates in land() before the floor planner started.
+// A recent touch counts from the baby's active frame, including the time before the planner.
+const activeFrame = baby => baby.state.ticks + 2;
+
+test("a bare hand pressed beside the baby and drawn over the head tickles without picking up", () => {
+  const baby = tickleBaby();
+  baby.land();
+  baby.press(540, 565);
+  baby.move(500, 565);
+  assert.deepEqual(baby.update(), ["planner-1"]);
+  assert.equal(baby.tickles, 1);
+  assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[24]]);
+  assert.equal(baby.state.touchedAt, activeFrame(baby));
+  assert.deepEqual(baby.updates(5), [["reach-24-3-0"], ["tickle-3-69-0"], ["tickle-686-0"], ["tickle-686-1"],
+                                    ["tickle-686-2"]]);
+  // Unlike a held Rag, a still bare hand can stop the tickle. The zero draws enter state 30 and reduce the mode.
+  assert.deepEqual(baby.update(), ["tickle-69-3-0"]);
+  baby.release(500, 565);
+  baby.press(500, 565, {pointerType: "touch"});
+  assert.equal(baby.nodes["baby-touch"].textContent, "Holding baby.");
+});
+
+test("a bare stroke needs the same primary pointer from the room, with the button still down", () => {
+  const baby = tickleBaby();
+  baby.land();
+  baby.move(500, 565, {buttons: 0});
+  baby.update();
+  // A control, then a press beside the baby followed by a second finger.
+  baby.press(540, 565, {target: {closest: () => true}});
+  baby.move(500, 565);
+  baby.update();
+  baby.release(500, 565);
+  baby.press(540, 565, {pointerType: "touch"});
+  baby.move(500, 565, {pointerType: "touch", pointerId: 2, isPrimary: false});
+  baby.update();
+  baby.move(500, 565, {pointerId: 3, pointerType: "mouse"});
+  baby.update();
+  assert.equal(baby.state.touchedAt, -Infinity);
+  baby.move(500, 565, {pointerType: "touch"});
+  baby.update();
+  assert.equal(baby.state.touchedAt, activeFrame(baby));
+});
+
+test("a bare stroke released, cancelled or lost between updates cannot touch the baby", () => {
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    const baby = tickleBaby();
+    baby.land();
+    baby.press(540, 565);
+    baby.move(500, 565);
+    baby.release(500, 565, end);
+    baby.update();
+    assert.equal(baby.state.touchedAt, -Infinity, end);
+  }
+});
+
 test("a Rag held on the baby's head starts the tickle, which plays by the region and ends when the hand stops", () => {
   const baby = tickleBaby();
   baby.land();
@@ -162,7 +222,7 @@ test("a Rag held on the baby's head starts the tickle, which plays by the region
   baby.hold("rag", 500, 565);
   assert.deepEqual(baby.update(), ["planner-1"]);
   assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[24]]);
-  assert.equal(baby.state.touchedAt, baby.state.ticks);
+  assert.equal(baby.state.touchedAt, activeFrame(baby));
   // The pop that finds the queue at its end pushes action 686 at a percent draw below 80, behind the transitions
   // from state 24 to 3 and from 3 to 69. The first giggle still has a frame left, so no other starts.
   assert.deepEqual(baby.update(), ["reach-24-3-0"]);
@@ -283,6 +343,18 @@ test("a baby that is not tired giggles with action 26 or PickFrom3(24, 22, 21)",
   assert.deepEqual(baby.kinds("baby-voice"), [GIGGLES[26], GIGGLES[21], GIGGLES[22]]);
 });
 
+test("only a toy checking the head asks the drawing for this baby's ball 35 and illness", () => {
+  const baby = tickleBaby();
+  baby.land();
+  baby.nodes["baby-energy"].dataset.brain5 = "90";
+  const plain = baby.drawing({});
+  assert.equal(plain.illness, undefined);
+  assert.equal(plain.headY, undefined);
+  const toy = baby.drawing({toyTargets: true, heads: true});
+  assert.deepEqual(toy.rect, [483, 543, 517, 607]);
+  assert.deepEqual([toy.bathtub, toy.headY, toy.illness], [false, 552, 90]);
+});
+
 test("the Blue Brush tickles only while it brushes the top of the head", () => {
   const baby = tickleBaby();
   baby.land();
@@ -324,6 +396,25 @@ test("the Watering Can tickles while it pours on the baby, at the head's ball 63
   assert.deepEqual(baby.update(), ["tickle-69-3-0"]);
 });
 
+test("only the baby under a shared Watering Can answers the pour with a tickle", () => {
+  const first = tickleBaby(), other = tickleBaby();
+  for (const baby of [first, other]) {
+    baby.land();
+    baby.word = NO;
+    baby.hold("watering-can", 520, 600);
+    baby.pour("babyz-toy-pour", {under: [first.overlay]});
+    baby.update();
+    baby.pour("babyz-watering-can-pour");
+    baby.pour("babyz-toy-pour", {under: []});
+    baby.update();
+    baby.pour("babyz-toy-pour", {under: [other.overlay]});
+    baby.word = YES;
+    baby.update();
+  }
+  assert.deepEqual(first.kinds("baby-voice"), []);
+  assert.deepEqual(other.kinds("baby-voice"), [GIGGLES[24]]);
+});
+
 test("a toy that does not pet, a hand off the baby and a baby that grabbed a toy start no tickle", () => {
   const baby = tickleBaby();
   baby.land();
@@ -343,24 +434,45 @@ test("a toy that does not pet, a hand off the baby and a baby that grabbed a toy
   baby.state.tickleLock = false;
   baby.word = YES;
   assert.deepEqual(baby.update(), ["reach-24-3-0"]);
-  assert.equal(baby.state.touchedAt, baby.state.ticks);
+  assert.equal(baby.state.touchedAt, activeFrame(baby));
 });
 
-test("a touch of a crying baby starts no tickle and hurries the cry", () => {
+function cryingBaby() {
   const baby = tickleBaby({voice: true});
   baby.land();
   baby.word = NO;
   // A cry in its first sub-stage, which lasts 4 seconds of 14 updates.
-  const cry = {sub: 0, start: baby.state.ticks, concept: -1, chance: 100, sound: -1, plays: 0, wordAt: -Infinity,
+  const cry = {sub: 0, start: activeFrame(baby), concept: -1, chance: 100, sound: -1, plays: 0, wordAt: -Infinity,
                shed: false, closed: false};
   baby.state.voice.cry = cry;
   baby.updates(2);
   assert.equal(cry.sub, 0);
+  return {baby, cry};
+}
+
+test("a bare hand hurries a cry and renews the touch only while it pets a region", () => {
+  const {baby, cry} = cryingBaby();
+  baby.press(540, 565);
+  baby.move(500, 565);
+  baby.update();
+  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, activeFrame(baby), 1]);
+  baby.move(503, 565);
+  baby.update();
+  const touched = activeFrame(baby);
+  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt], [true, touched]);
+  baby.move(540, 565);
+  baby.update();
+  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt], [false, touched]);
+  assert.deepEqual(baby.kinds("baby-voice"), []);
+});
+
+test("a touch of a crying baby starts no tickle and hurries the cry", () => {
+  const {baby, cry} = cryingBaby();
   // The Rag on the head sets byte 0x536c and keeps the frame of the touch, and the cry moves on at once.
   baby.hold("rag", 500, 565);
   const frames = baby.update();
   assert.equal(frames.some(id => id.startsWith("tickle-") || id.startsWith("reach-")), false);
-  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, baby.state.ticks, 1]);
+  assert.deepEqual([baby.state.cryTouch, baby.state.touchedAt, cry.sub], [true, activeFrame(baby), 1]);
   assert.deepEqual(baby.kinds("baby-voice"), []);
   // The byte stays set while the hand holds the Rag, so the touch is not counted again. An empty hand clears it.
   const touched = baby.state.touchedAt;

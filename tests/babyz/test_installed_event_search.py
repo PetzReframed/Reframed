@@ -11,6 +11,8 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile
+from server.petz.scp import ScpFile, command_table
+from tools.babyz.entry_animation import INVESTIGATE_METASCRIPTS, metascripts
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -79,7 +81,7 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x8c8, 0x84c, 0x624)],
                          [0x560933, 0x52dc30, 0x44a03c])
 
-    def test_the_red_toy_car_qualifies_for_a_chase_until_the_hand_takes_it(self):
+    def test_the_red_toy_car_qualifies_for_a_chase_even_in_the_hand(self):
         # The car announces itself when turning or beeping. Its Mouselike of 60 clears
         # the strict 50 in BabyGoalChaseSprite, independently of the event number.
         car = PeFile(Path(GAME_DIR) / "Resource/Toyz/Red Toy Car.toy")
@@ -94,16 +96,23 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x1000221c, "call", "dword ptr [0x10005490]")], car, MODULE_BASE)
         self.same([(0x543a0f, "push", "0x25"), (0x543a1f, "call", "dword ptr [edx + 0x238]"),
                    (0x543a25, "cmp", "eax, 0x32"), (0x543a28, "jg", "0x543a60")])
-        # Plan 4 ends the chase for IsSpriteInContainer1. A cursor host answers false
-        # to GetIsChrz at slot 0x18, so the car in the hand is in a container.
+        # Plan 4 ends the chase for IsSpriteInContainer1. A cursor holder answers false to
+        # GetIsChrz. The next check casts the car's host to AlpoSprite. That cast fails for
+        # the room (test_installed_toys), so only GetRooted could stop the chase. The car
+        # keeps AlpoSprite's GetRooted at slot 0x334 (test_installed_toy_car).
         self.assertEqual(self.slot(BABY_VTABLE, 0x460), 0x5d6528)
         self.assertIn("??_7CursorSprite@@6BXSound@@@", self.exports[0x6d034c])
         self.assertEqual(self.slot(0x6d034c, 0x18), 0x419810)
         self.assertIn("?GetIsChrz@XSprite@@UBE_NXZ", self.exports[0x419810])
+        self.assertIn("?GetRooted@AlpoSprite@@UAE_NXZ", self.exports[0x419810])
         self.same([(0x569a6b, "call", "dword ptr [edx + 0x460]"), (0x569a78, "je", "0x569a96"),
-                   (0x569a8e, "call", "dword ptr [edx + 0x58]"), (0x5d659e, "call", "0x6b4fde"),
+                   (0x569a8e, "call", "dword ptr [edx + 0x58]"), (0x5d6542, "call", "0x649b88"),
+                   (0x5d655b, "call", "dword ptr [edx + 0x18]"), (0x5d6565, "je", "0x5d656e"),
+                   (0x5d659e, "call", "0x6b4fde"), (0x5d65b6, "je", "0x5d6616"),
                    (0x5d660a, "call", "dword ptr [eax + 0x18]"), (0x419817, "xor", "al, al"),
-                   (0x5d6614, "je", "0x5d6636"), (0x5d6636, "mov", "dword ptr [ebp - 0x28], 1")])
+                   (0x5d6614, "je", "0x5d6636"), (0x5d661e, "call", "dword ptr [edx + 0x334]"),
+                   (0x5d662b, "jne", "0x5d6636"), (0x5d662d, "mov", "dword ptr [ebp - 0x28], 0"),
+                   (0x5d6636, "mov", "dword ptr [ebp - 0x28], 1")])
 
     def test_a_chase_at_stage_zero_walks_at_least_once_watches_and_goes_again_below_200(self):
         # BabyGoalChaseSprite sets byte 0x15c. The plan dispatches by its step counter. It turns automatic
@@ -170,6 +179,67 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x55e9c6, "call", "dword ptr [edx + 0x5ec]"), (0x52fa63, "mov", "dword ptr [ecx + 0x5494], 4"),
                    (0x55ea16, "push", "0xf"), (0x55ea18, "push", "5")])
 
+    def test_unfamiliar_toys_use_their_class_and_queue_one_investigation(self):
+        # Normal shell, toy, no trainable treat, unknown, awake, quiet and outside the high chair type.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x8a4), 0x531126)
+        self.assertEqual(self.slot(BABY_VTABLE, 0x76c), 0x57e5bb)
+        self.assertEqual(self.slot(BABY_VTABLE, 0x8c0), 0x532750)
+        self.same([(0x530a14, "mov", "cl, byte ptr [eax + 0x2b]"), (0x530a3f, "jne", "0x530ed5"),
+                   (0x530a4a, "cmp", "dword ptr [eax + 0x30], 0"), (0x530a4e, "je", "0x530ed5"),
+                   (0x530dd9, "cmp", "eax, 6"), (0x530e15, "call", "dword ptr [edx + 0x8a4]"),
+                   (0x531137, "push", "0xc"), (0x531149, "cmp", "eax, 0x64"),
+                   (0x530e2d, "push", "1"), (0x530e45, "call", "dword ptr [eax + 0x76c]"),
+                   (0x530e56, "jne", "0x530e63"), (0x530e63, "cmp", "dword ptr [ebp - 0x2c], 0x16"),
+                   (0x530e77, "call", "dword ptr [edx + 0x418]"), (0x530e8c, "cmp", "dword ptr [eax + 0x5490], -1"),
+                   (0x530ea5, "cmp", "eax, 0x1e"), (0x530ea8, "je", "0x530ed5"),
+                   (0x530ecf, "call", "dword ptr [edx + 0x8c0]")])
+        # GetSpriteRelationship returns DoIKnowOfSprite at +4. An ordinary toy checks the signed
+        # class in the 36-byte key record, without reading the association score.
+        self.same([(0x57e62e, "call", "0x5b547e"), (0x57e636, "mov", "byte ptr [ecx + 4], al"),
+                   (0x5b549e, "call", "0x5b4c75"), (0x5b54bb, "mov", "ecx, dword ptr [eax + 0x10]"),
+                   (0x5b54c7, "jge", "0x5b55b2"), (0x5b556f, "imul", "eax, eax, 0x24"),
+                   (0x5b5578, "mov", "ax, word ptr [edx + eax + 0x20]"),
+                   (0x5b5590, "movsx", "esi, word ptr [ebp - 0x2c]"),
+                   (0x5b559c, "call", "dword ptr [edx + 0x234]"), (0x5b55a5, "cmp", "esi, eax"),
+                   (0x5b55a9, "mov", "al, 1"), (0x5b55b2, "xor", "al, al")])
+        # GetCurrentGoalOf(16, ..., 75) skips a second investigation except for event 20.
+        self.same([(0x532798, "mov", "dword ptr [ebp - 0x1c], 0x4b"), (0x5327b0, "push", "0x10"),
+                   (0x5327d0, "call", "dword ptr [eax + 8]"), (0x5327df, "je", "0x532808"),
+                   (0x5327e4, "cmp", "dword ptr [ecx + 4], 0x14"), (0x532803, "jmp", "0x532b0d"),
+                   (0x532861, "push", "0x10"), (0x5328af, "call", "dword ptr [edx + 0x10]")])
+
+    def test_investigation_approaches_watches_then_learns_before_event_21(self):
+        # Goal 16 ends for a loose toy put in a container. Phase 1 starts plan 18.
+        self.same([(0x547129, "call", "dword ptr [edx + 0x464]"), (0x547182, "call", "dword ptr [edx + 0x460]"),
+                   (0x5471c6, "mov", "dword ptr [ecx + 0x3c], 1"), (0x5471f3, "mov", "dword ptr [edx + 0x44], 0x12")])
+        self.assertEqual(list(self.read(0x56ef8b, 21)), [0, 1, 2, 7, 3, 4, 5] + [7] * 13 + [6])
+        self.assertEqual(struct.unpack("<8I", self.read(0x56ef6b, 32)),
+                         (0x56e906, 0x56e965, 0x56e9b9, 0x56e9fb, 0x56eb26, 0x56eb86, 0x56ec3d, 0x56ee0b))
+        self.same([(0x56e827, "call", "dword ptr [edx + 0x350]"), (0x56e855, "cmp", "eax, 0x32"),
+                   (0x56e885, "cmp", "eax, 0x23"), (0x56e89d, "cmp", "edx, 0x1e"), (0x56e8ac, "push", "0x14"),
+                   (0x56e90e, "call", "dword ptr [edx + 0x858]"), (0x56e917, "mov", "dword ptr [eax + 0x4614], 0x20"),
+                   (0x56e924, "mov", "byte ptr [ecx + 0x461c], 1"), (0x56e92e, "mov", "byte ptr [edx + 0x4629], 1"),
+                   (0x56e95a, "call", "dword ptr [edx + 0x7ec]"), (0x56ea0e, "cmp", "edx, 0x19"),
+                   (0x56ea36, "push", "8"), (0x56ea4c, "cmp", "eax, 0x64"), (0x56ea74, "call", "dword ptr [edx + 0x334]"),
+                   (0x56ea98, "call", "dword ptr [edx + 0x444]"), (0x56eaa2, "push", "0x14"),
+                   (0x56eac7, "mov", "dword ptr [eax + 0x4c], 0"), (0x56eafa, "cmp", "edx, 0x32"),
+                   (0x56eb09, "and", "al, 0xfe"), (0x56eb0b, "add", "eax, 0x33"),
+                   (0x56eb1b, "call", "dword ptr [eax + 0x840]"), (0x56eb3d, "call", "dword ptr [edx + 0x6b4]"),
+                   (0x56eb5f, "push", "0"), (0x56eb99, "cmp", "edx, 0x32"),
+                   (0x56ebf9, "push", "0x14"), (0x56ec1b, "push", "0x14"),
+                   (0x56ed22, "call", "0x5b55bb"), (0x5b5631, "call", "0x5b547e"),
+                   (0x5b56bb, "push", "0"), (0x5b56fd, "call", "0x5b6cff"),
+                   (0x56ed9c, "push", "0x15"), (0x56eda6, "call", "dword ptr [edx + 0x410]"),
+                   (0x56ede9, "call", "dword ptr [edx + 0x8dc]"), (0x56ee03, "call", "dword ptr [edx + 0x54]")])
+
+    def test_investigation_watches_reuse_the_cry_and_sitting_actions(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        specs = command_table(self.exe.data)
+        sources = [(key, ScpFile(module.get("SCP", key), specs)) for key in ("BABY", "CU")]
+        turn = [["setFudgerTarget2", 5, ["rand2", -20, 20]], ["playAction2", 3, 1]]
+        watch = [[["startBlockLoop1", ["rand2", 2, 4]], ["playAction2", 50, 1], *turn, *turn, ["endBlock0"]]]
+        self.assertEqual(metascripts(sources, INVESTIGATE_METASCRIPTS), {"49": watch, "51": watch})
+
     def test_handle_events_takes_neither_the_distant_dog_nor_a_bubble_for_a_toy_a_mouse_or_a_baby(self):
         # A sprite of adjective 0 of 6 goes the way of an unfamiliar sprite, and any other only when IsThisAMouse, slot
         # +0x344, answers yes, which asks the sprite's GetIsMice, slot +0x2c. XSprite's answers no, and the bubble keeps
@@ -222,6 +292,29 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.same([(0x544587, "call", "dword ptr [eax + 0x588]"), (0x544635, "cmp", "eax, 4"),
                    (0x544668, "cmp", "eax, 5"), (0x5447af, "call", "dword ptr [edx + 0x464]"),
                    (0x5447d6, "push", "0xc"), (0x5447ec, "cmp", "eax, 0x63")])
+
+    def test_the_baby_can_be_finicky_about_the_hand_offering_food_or_medicine(self):
+        # Both Eat and SuckleSprite require the cursor as the second sprite and stop on a refusal.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x8d4), 0x560a9d)
+        self.same([(0x544a43, "cmp", "edx, dword ptr [0x7c8c10]"), (0x544a57, "jmp", "0x5451fe"),
+                   (0x544a64, "cmp", "edx, dword ptr [0x7c71a0]"), (0x544a78, "jmp", "0x5451fe"),
+                   (0x544ac2, "call", "dword ptr [edx + 0x8d4]"), (0x544ad3, "jmp", "0x5451fe"),
+                   (0x54ddc4, "cmp", "edx, dword ptr [0x7c71a0]"), (0x54ddd8, "jmp", "0x54e2dd"),
+                   (0x54de22, "call", "dword ptr [edx + 0x8d4]"), (0x54de33, "jmp", "0x54e2dd")])
+        # IFeelFinickyAbout requires GetTraitValue2(5) > 50. Fullness above 90 skips the 10 percent draw.
+        self.same([(0x560ab3, "push", "5"), (0x560ac1, "call", "dword ptr [edx + 0x4fc]"),
+                   (0x560ac9, "cmp", "eax, 0x32"), (0x560acc, "setg", "cl"), (0x560adf, "xor", "al, al"),
+                   (0x560ae6, "push", "1"), (0x560af4, "call", "dword ptr [edx + 0x84c]"),
+                   (0x560afc, "cmp", "eax, 0x5a"), (0x560aff, "setg", "cl"),
+                   (0x560b08, "cmp", "edx, dword ptr [0x7c71a0]"), (0x560b1a, "jne", "0x560b35"),
+                   (0x560b1c, "push", "0xa"), (0x560b26, "call", "dword ptr [edx + 0x394]"),
+                   (0x560b33, "je", "0x560b55"), (0x560b35, "push", "0x19"),
+                   (0x560b3f, "call", "dword ptr [edx + 0x394]"), (0x560b4c, "je", "0x560b55"),
+                   (0x560b4e, "mov", "al, 1")])
+        # The cursor fails all three remaining sprite checks, so they consume no extra draws.
+        self.assertEqual([self.slot(0x6d034c, slot) for slot in (0x30, 0x2c, 0x1c)], [0x419810] * 3)
+        self.same([(0x560b5d, "call", "dword ptr [edx + 0x30]"), (0x560bb2, "call", "dword ptr [edx + 0x2c]"),
+                   (0x560bd8, "call", "dword ptr [edx + 0x1c]"), (0x419817, "xor", "al, al")])
 
     def test_goal_7_answers_the_glance_at_food_in_the_hand_before_testing_fullness(self):
         # HandleSocialAwareness can send event 20 every fifth update, with a 70 shell frame wait for a repeat.
@@ -439,6 +532,38 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x54a6d6, "call", "dword ptr [edx + 0x60c]"), (0x54a6e8, "mov", "dword ptr [eax], 0x62"),
                    (0x54a976, "cmp", "edx, dword ptr [0x7c71a0]"), (0x54ac14, "fmul", "qword ptr [0x6cae98]")])
 
+    def test_block_play_ordinary_play_sleep_and_speech_check_the_toy_separately(self):
+        # IFeelFinickyAbout follows a block or toy selection in an idle search. Sleep asks before
+        # checking Soft or energy. TalkAboutSprite asks after the event draw and before finding a word.
+        self.same([(0x548427, "call", "dword ptr [edx + 0x9f4]"), (0x548613, "call", "dword ptr [eax + 0x464]"),
+                   (0x54866e, "call", "dword ptr [edx + 0x8d4]"), (0x54867f, "jmp", "0x548ff6"),
+                   (0x54a2a5, "call", "dword ptr [edx + 0x9f0]"), (0x54a3b5, "call", "dword ptr [edx + 0x464]"),
+                   (0x54a410, "call", "dword ptr [edx + 0x8d4]"), (0x54a421, "jmp", "0x54ae0e"),
+                   (0x54d0ee, "call", "dword ptr [edx + 0x8d4]"), (0x54d0ff, "jmp", "0x54d6fc"),
+                   (0x54d324, "push", "0x17"), (0x54d625, "call", "dword ptr [edx + 0x84c]"),
+                   (0x54e43e, "cmp", "edx, 0x5a"), (0x54e78c, "call", "dword ptr [edx + 0x8d4]"),
+                   (0x54e79d, "jmp", "0x54ef7b"), (0x54eb7d, "call", "dword ptr [edx + 0x240]")])
+        # GetIsToyz at +0x30. Vain or Groom above zero skips the 50 percent refusal.
+        self.same([(0x560b0e, "jne", "0x560b55"), (0x560b5d, "call", "dword ptr [edx + 0x30]"),
+                   (0x560b67, "je", "0x560baa"), (0x560b69, "push", "0x1e"),
+                   (0x560b73, "call", "dword ptr [edx + 0x238]"), (0x560b7b, "jg", "0x560b91"),
+                   (0x560b7d, "push", "0x20"), (0x560b87, "call", "dword ptr [edx + 0x238]"),
+                   (0x560b8d, "test", "eax, eax"), (0x560b8f, "jle", "0x560b98"), (0x560b91, "xor", "al, al"),
+                   (0x560b98, "push", "0x32"), (0x560ba2, "call", "dword ptr [edx + 0x394]")])
+        # ToySprite, Block, Doll, Bunny and Record Player answer yes. Bubbles lack all three flags.
+        tables = [0x6e141c, 0x6d2734, 0x6ea790, 0x6d3080, 0x6d9b48]
+        self.assertEqual([self.slot(table, 0x30) for table in tables], [0x67e920] * len(tables))
+        self.assertEqual([self.slot(BUBBLE_VTABLE, slot) for slot in (0x30, 0x2c, 0x1c)], [0x419810] * 3)
+        self.same([(0x67e927, "mov", "al, 1"), (0x419817, "xor", "al, al")])
+        # The butterfly uses the ToySprite import in Flowers.toy.
+        import pefile
+        module = pefile.PE(str(Path(GAME_DIR) / FLOWERS), fast_load=True)
+        module.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
+        method = module.get_dword_at_rva(BUTTERFLY_VTABLE - MODULE_BASE + 0x30)
+        self.same([(method, "jmp", "dword ptr [0x10005414]")], self.flowers, MODULE_BASE)
+        imports = {item.address: item.name for entry in module.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
+        self.assertEqual(imports[0x10005414], b"?GetIsToyz@ToySprite@@UBE_NXZ")
+
     def test_goals_20_21_23_27_and_32_refuse_a_fixture_and_a_sprite_in_a_strong_container(self):
         # Goals 20, 21, 27 and 23 refuse a sprite whose adjective 0 is 4 or 5, goal 23 after AmIOKToDoStuff, and goal 23
         # then one in a strong container (IsSpriteInStrongContainer1, slot +0x464).
@@ -516,6 +641,17 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x54803d, "mov", "dword ptr [eax], 0x62"), (0x548046, "mov", "dword ptr [ecx], 0"),
                    (0x54804c, "mov", "dword ptr [ebp - 0x14], 0x1f4"),
                    (0x54812e, "mov", "dword ptr [edx + 0x44], 0x18")])
+        # A landing jumps directly to step 4. On foot, step 0 answers a matching cry first and only
+        # otherwise a matching want. Then it approaches the book, regardless of the answer.
+        self.assertEqual([self.slot(BABY_VTABLE, i) for i in (0x5e8, 0x5ec, 0x60c, 0x610)],
+                         [0x52fa05, 0x52fa4d, 0x52fc1a, 0x52fc56])
+        self.same([(0x56fcaa, "cmp", "dword ptr [edx + 0x28], 0"), (0x56fcae, "je", "0x56fcd2"),
+                   (0x56fcb0, "push", "4"), (0x56fcca, "call", "dword ptr [edx + 0x68]"),
+                   (0x56fd46, "call", "dword ptr [edx + 0x240]"), (0x56fd55, "call", "dword ptr [edx + 0x5e8]"),
+                   (0x56fd62, "je", "0x56fd74"), (0x56fd6c, "call", "dword ptr [edx + 0x5ec]"),
+                   (0x56fd72, "jmp", "0x56fdc6"), (0x56fd9a, "call", "dword ptr [edx + 0x240]"),
+                   (0x56fda9, "call", "dword ptr [edx + 0x60c]"), (0x56fdb6, "je", "0x56fdc6"),
+                   (0x56fdc0, "call", "dword ptr [edx + 0x610]"), (0x56fdce, "call", "dword ptr [edx + 0x858]")])
         # BabyPlanPictureBook walks to 200 pixels, starts state 37 and checks the turn and both rectangles.
         # Step 36 watches once, then step 38 goes to 8.
         self.assertEqual(struct.unpack("<8I", self.read(0x570297, 32)),
@@ -578,6 +714,49 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x54e43e, "cmp", "edx, 0x5a"), (0x54e57a, "push", "1"),
                    (0x54e584, "call", "dword ptr [edx + 0x624]"), (0x54e58d, "cmp", "dword ptr [ebp - 0x58], 1"),
                    (0x54e591, "jge", "0x54e59a"), (0x54e593, "xor", "eax, eax")])
+
+    def test_goal_35_requires_a_remembered_word_and_keeps_its_concept_for_plan_39(self):
+        # GetGoalToken for any talk goal and for eating at priority 98, then the tests for a
+        # playing record, the shell inset, AmIOKToDoStuff and props. The speech check is above.
+        self.same([(0x54e45c, "push", "0x23"), (0x54e488, "push", "0x62"), (0x54e48e, "push", "7"),
+                   (0x54e4f3, "push", "0xc"), (0x54e509, "test", "eax, eax"), (0x54e50b, "jg", "0x54e573"),
+                   (0x54e53b, "cmp", "eax, 0x32"), (0x54e56e, "cmp", "eax, 0x23"),
+                   (0x54e5a2, "call", "dword ptr [edx + 0xa0c]"), (0x54e5d6, "add", "edx, 0x64"),
+                   (0x54e601, "sub", "edx, 0x64"), (0x54e62d, "sub", "edx, 0x64"),
+                   (0x54e644, "call", "dword ptr [edx + 0x8c8]"), (0x54e69e, "cmp", "eax, 4"),
+                   (0x54e6d1, "cmp", "eax, 5")])
+        # GetBabyTalkWordForConcept, then a copy of the personal entry into [ebp - 0x54].
+        # Its strength is at +0x14, as in GetWordStrength below. A zero gives no weight.
+        self.same([(0x54e8dc, "call", "0x5b647e"), (0x54eb7d, "call", "dword ptr [edx + 0x240]"),
+                   (0x54eb86, "cmp", "dword ptr [ebp - 0x34], -1"), (0x54ebbc, "call", "0x44e500"),
+                   (0x54ebf6, "call", "0x59969a"), (0x5996dd, "imul", "eax, eax, 0x18"),
+                   (0x599749, "mov", "eax, dword ptr [edx + eax + 0x14]"),
+                   (0x54ecbd, "cmp", "dword ptr [ebp - 0x40], 0"), (0x54ecc1, "jle", "0x54ee6b"),
+                   (0x54eccd, "mov", "dword ptr [ecx], edx"), (0x54ed1a, "and", "edx, 0x17"),
+                   (0x54ed1d, "add", "edx, 0x4b"), (0x54ed31, "mov", "dword ptr [ebp - 0x1c], 0x32"),
+                   (0x54ed88, "mov", "esi, 3"), (0x54efc0, "mov", "dword ptr [eax + 0x44], 0x27"),
+                   (0x54efcd, "mov", "eax, dword ptr [edx + 0x28]"),
+                   (0x54efd0, "mov", "dword ptr [ecx + 0x68], eax")])
+
+    def test_plan_39_adjusts_the_word_once_and_waits_between_attempts(self):
+        # Core pose, best pronunciation, personal memory, tone 2 for a disliked concept,
+        # strength, AdjustVocalization. The plan turns automatic speech and looks off.
+        self.same([(0x577232, "call", "dword ptr [eax + 0x994]"), (0x577267, "call", "0x44e500"),
+                   (0x57726f, "cmp", "dword ptr [ebp - 0x18], -1"), (0x5772bd, "call", "0x59969a"),
+                   (0x577367, "call", "dword ptr [edx + 0x9d4]"), (0x57739d, "and", "ecx, 2"),
+                   (0x5773a3, "mov", "dword ptr [edx + 0x75b8], ecx"), (0x5773c2, "call", "0x5996fe"),
+                   (0x5773e0, "call", "dword ptr [eax + 0x7ac]"), (0x577471, "call", "dword ptr [eax + 0x524]"),
+                   (0x577481, "call", "dword ptr [edx + 0x514]"), (0x57748d, "sub", "ecx, 1")])
+        self.assertEqual(struct.unpack("<5I", self.read(0x577744, 20)),
+                         (0x5774bc, 0x577510, 0x577609, 0x5776ba, 0x577658))
+        self.same([(0x5774e8, "call", "dword ptr [eax + 0x814]"), (0x577505, "call", "dword ptr [edx + 0x7f4]"),
+                   (0x577513, "cmp", "dword ptr [eax + 0x78], 0"), (0x57752c, "cmp", "edx, 3"),
+                   (0x577566, "call", "dword ptr [eax + 0x5a8]"), (0x57756f, "mov", "dword ptr [ecx + 0x78], 0x1c"),
+                   (0x577582, "cmp", "ecx, 3"), (0x57759a, "cmp", "edx, 5"),
+                   (0x5775b1, "call", "dword ptr [edx + 0xf8]"), (0x5775d8, "cmp", "edx, 1"),
+                   (0x5775fe, "call", "dword ptr [edx + 0x7f4]"), (0x57760c, "cmp", "dword ptr [eax + 0x3c], 5"),
+                   (0x577625, "cmp", "edx, 0x4b"), (0x57764e, "call", "dword ptr [eax + 0x68]"),
+                   (0x57769b, "call", "dword ptr [edx + 0x8dc]"), (0x5776b5, "call", "dword ptr [edx + 0x54]")])
 
     def test_both_plush_types_give_fifty_for_comforting(self):
         for name, toy_type in (("Dogz Plush", 23), ("Catz Plush", 13)):
@@ -811,6 +990,121 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x571078, "call", "dword ptr [eax + 0x18]"), (0x571083, "call", "0x4f9165"),
                    (0x571093, "call", "0x4f9165"), (0x5710eb, "push", "2"),
                    (0x571133, "call", "dword ptr [eax + 0x10]"), (0x5712a7, "call", "dword ptr [edx + 0x58]")])
+
+    def test_play_goals_compare_three_saved_traits_and_keep_a_separate_toy_weight(self):
+        # Both filters average traits 1 and 0, each matched against (100, 75). Trait 2 uses (0, 50)
+        # and contributes a third. A separate third comes from the sprite, even when a cry replaces the traits.
+        self.same([(0x54a560, "call", "0x5b647e"), (0x54ac33, "mov", "dword ptr [ebp - 0x18], 0xc8"),
+                   (0x54ac48, "push", "1"), (0x54ac4a, "push", "0x4b"), (0x54ac4c, "push", "0x64"),
+                   (0x54ac89, "call", "0x5b6404"), (0x54acb1, "push", "0"), (0x54acb3, "push", "0x4b"),
+                   (0x54acb5, "push", "0x64"), (0x54acf2, "call", "0x5b6404"), (0x54ad1a, "push", "2"),
+                   (0x54ad1c, "push", "0x32"), (0x54ad1e, "push", "0"), (0x54ad5b, "call", "0x5b6404"),
+                   (0x54ada2, "idiv", "dword ptr [ebp - 0x44]"), (0x54adc0, "imul", "ecx, ecx, 3"),
+                   (0x54adc7, "idiv", "ecx"), (0x54addc, "mov", "esi, 3"), (0x54ade1, "idiv", "esi"),
+                   (0x54ae06, "fmul", "qword ptr [ebp - 0x20]"), (0x54ae09, "call", "0x6b4fe4")])
+        self.same([(0x5487bb, "call", "0x5b647e"), (0x548e71, "call", "0x5b6404"), (0x548eda, "call", "0x5b6404"),
+                   (0x548f43, "call", "0x5b6404"), (0x548f8a, "idiv", "dword ptr [ebp - 0x40]"),
+                   (0x548fa8, "imul", "ecx, ecx, 3"), (0x548faf, "idiv", "ecx"),
+                   (0x548fc9, "idiv", "esi"), (0x548ff1, "call", "0x6b4fe4")])
+
+    def test_only_the_blue_brush_sets_vain_or_groom_above_zero(self):
+        # AlpoSprite starts its 39 adjectives at -1. The brush draws both from 90 through 100.
+        self.same([(0x63f1b2, "cmp", "dword ptr [ebp - 0x10], 0x27"),
+                   (0x63f1c1, "mov", "dword ptr [eax + edx*4 + 0x4348], 0xffffffff")])
+        for index, name in [(30, b"Vain"), (32, b"Groom")]:
+            address = self.slot(0x77b0c8, 4 * index)
+            self.assertEqual(self.read(address, len(name) + 1), name + b"\0")
+        brush = PeFile(Path(GAME_DIR) / "Resource/Toyz/Blue Brush.toy")
+        for start, index in [(0x1000122c, 30), (0x10001249, 32)]:
+            self.same([(start + 2, "sar", "eax, 2"), (start + 6, "mov", "ecx, 0xb"),
+                       (start + 11, "idiv", "ecx"), (start + 15, "add", "edx, 0x5a"),
+                       (start + 18, "push", "edx"), (start + 19, "push", hex(index)),
+                       (start + 21, "call", "dword ptr [ebx + 0x23c]")], brush, MODULE_BASE)
+
+        # The final push before SetAdjValue is its index. Some modules reuse the divisor
+        # in ecx as index 11 after drawing a value with (rand() >> 2) % 11.
+        import capstone
+        import pefile
+        decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        decoder.skipdata = True
+        found = set()
+        # Keep the fixed assignments from this pass for the attributes on a fresh copy.
+        from tools.babyz.nursery_browser import FRESH_TOY_ADJECTIVES
+        fixed = {name: {} for name in FRESH_TOY_ADJECTIVES}
+        for path in (Path(GAME_DIR) / "Resource/Toyz").glob("*.toy"):
+            with pefile.PE(str(path), fast_load=True) as module:
+                for section in module.sections:
+                    if not section.Characteristics & 0x20000000:
+                        continue
+                    code = list(decoder.disasm_lite(section.get_data(), section.VirtualAddress))
+                    for i, (address, _, op, args) in enumerate(code):
+                        if op != "call" or not args.endswith("+ 0x23c]"):
+                            continue
+                        prior = code[max(0, i - 8):i]
+                        pushes = [args for _, _, op, args in prior if op == "push"]
+                        index = pushes[-1]
+                        if index == "ecx":
+                            self.assertTrue(any(op == "mov" and args == "ecx, 0xb" for _, _, op, args in prior))
+                        elif int(index, 0) in (30, 32):
+                            found.add((path.name, address))
+                        elif path.stem in fixed and int(index, 0) in FRESH_TOY_ADJECTIVES[path.stem]:
+                            if len(pushes) >= 2 and (pushes[-2].isdigit() or pushes[-2].startswith("0x")):
+                                fixed[path.stem][int(index, 0)] = int(pushes[-2], 0)
+        self.assertEqual(found, {("Blue Brush.toy", 0x1241), ("Blue Brush.toy", 0x125e)})
+        self.assertEqual(fixed, FRESH_TOY_ADJECTIVES)
+
+    def test_toy_attitude_combines_adjective_similarity_and_the_class_association(self):
+        # Blocks, music, ordinary play, sleep and talking compare the sprite to (100, 100).
+        for start, match in [(0x548770, 0x5487bb), (0x54991b, 0x549969),
+                             (0x54a512, 0x54a560), (0x54d1f0, 0x54d23e), (0x54e88e, 0x54e8dc)]:
+            self.same([(start, "push", "0x64"), (start + 2, "push", "0x64"), (match, "call", "0x5b647e")])
+        self.same([(0x5b649c, "push", "0"), (0x5b64a5, "call", "0x5b4f3e"),
+                   (0x5b64ae, "call", "0x5e1fd1"), (0x5b64c1, "call", "0x5e21aa"),
+                   (0x5b5025, "call", "0x5b9216"), (0x5b504a, "call", "0x5b4d34"),
+                   (0x5b5051, "call", "0x5b8f60"), (0x5b5099, "call", "0x5b79bd"),
+                   (0x5b50a9, "call", "0x5b596d"), (0x5b5974, "add", "eax, dword ptr [ebp + 0xc]"),
+                   (0x5b5980, "mov", "dword ptr [ebp - 4], 0x64"), (0x5b598d, "mov", "dword ptr [ebp - 4], 0")])
+        # The common values in a new instrument come from AlpoSprite and InitToy. SpriteDescriptor
+        # treats the first eight as state masks, the remaining 31 as point values.
+        self.same([(0x63f94d, "mov", "eax, 0x15"), (0x63f95b, "mov", "dword ptr [ecx + eax + 0x4348], 0x32"),
+                   (0x63f966, "mov", "edx, 0x16"), (0x63f974, "mov", "dword ptr [eax + edx + 0x4348], 0"),
+                   (0x63f97f, "mov", "ecx, 0x26"), (0x63f98d, "mov", "dword ptr [edx + ecx + 0x4348], 0"),
+                   (0x6790fc, "push", "6"), (0x63ff1a, "push", "0"), (0x63ff24, "call", "dword ptr [eax + 0x23c]"),
+                   (0x5b926c, "cmp", "dword ptr [ebp - 0x10], 0x27"), (0x5b9276, "cmp", "dword ptr [ebp - 0x10], 8"),
+                   (0x5b92bb, "cmp", "eax, -1"), (0x5b92e7, "call", "dword ptr [edx + 0x238]"),
+                   (0x5b92f1, "call", "0x5e1983"), (0x5e19ac, "shl", "edx, cl"), (0x5b934e, "cmp", "eax, -1"),
+                   (0x5b9368, "push", "0"), (0x5b9386, "call", "0x5e1fd1")])
+        # A live numeric trait uses its drift. Similarity skips zero weights and unknowns, scales
+        # each remaining weight by overlap and takes the complement for mode 2 before the mean.
+        self.same([(0x5e21b7, "call", "0x5e20c6"), (0x5e20e3, "jne", "0x5e21a6"),
+                   (0x4121d0, "add", "eax, dword ptr [edx + 0x14]"),
+                   (0x5b8fb8, "cmp", "dword ptr [ebp - 0x20], 0"), (0x5b8fd0, "call", "0x5e1947"),
+                   (0x5b8fec, "call", "0x5e1947"), (0x5b9017, "call", "0x5e21aa"),
+                   (0x5b9031, "call", "0x5e1e56"), (0x5e1e7a, "imul", "eax, dword ptr [ebp - 8]"),
+                   (0x5e1e7f, "mov", "ecx, 0x64"), (0x5e1e84, "idiv", "ecx"), (0x5e1e9b, "cmp", "ecx, 2"),
+                   (0x5e1eac, "sub", "ecx, dword ptr [ebp - 4]"), (0x5b9045, "imul", "edx, dword ptr [ebp - 0x14]"),
+                   (0x5b9075, "idiv", "dword ptr [ebp - 0x10]"), (0x5b9080, "mov", "eax, dword ptr [0x6d077c]")])
+        self.assertEqual(struct.unpack("<i", self.read(0x6d077c, 4)), (50,))
+        # AssociationMatrix uses the toy class ID from LoadInfo, not the host's per-copy session.
+        self.same([(0x63ff6e, "mov", "dx, word ptr [ecx]"), (0x63ff71, "mov", "word ptr [eax + 0x3e0c], dx"),
+                   (0x45deda, "call", "0x640177"), (0x640181, "mov", "ax, word ptr [eax + 0x3e0c]"),
+                   (0x5b7a9d, "call", "dword ptr [edx + 0x234]"), (0x5b7abe, "call", "0x5b7902"),
+                   (0x5b7b28, "add", "eax, dword ptr [ecx + edx*4]"), (0x5b7b64, "idiv", "dword ptr [ebp - 0x30]")])
+
+    def test_goal_attitude_overlap_uses_the_base_value_and_range_or_a_state_mask(self):
+        # MatchAttitude(index) uses a temporary copy with zero drift. Both kinds of Allele use -1
+        # for DontCare. Numeric distances use abs and integer division before subtraction from 100.
+        self.same([(0x5b6426, "shl", "esi, 5"), (0x5b642c, "call", "0x5b4df3"),
+                   (0x5b6440, "call", "0x5e2065"), (0x5e2073, "call", "0x5e18be"),
+                   (0x5e191b, "mov", "ecx, dword ptr [eax + 4]"), (0x5e191e, "mov", "edx, dword ptr [eax + 8]"),
+                   (0x5e207b, "mov", "dword ptr [ecx + 0x14], 0"), (0x5b6453, "call", "0x5e21aa"),
+                   (0x5e21bf, "call", "0x5e1947"), (0x5e1961, "cmp", "dword ptr [edx + 4], -1"),
+                   (0x5e1972, "cmp", "dword ptr [ecx + 4], -1"), (0x5e21de, "mov", "eax, 0x32"),
+                   (0x5e21eb, "mov", "cl, byte ptr [eax + 0x12]"), (0x5e2213, "and", "ecx, dword ptr [ebp - 0x10]"),
+                   (0x5e221c, "and", "eax, 0x64"), (0x5e224e, "sub", "esi, eax"), (0x5e2251, "call", "0x6b4ffc"),
+                   (0x5e2259, "imul", "eax, eax, 0x64"), (0x5e2262, "lea", "ecx, [edx + ecx + 1]"),
+                   (0x5e2267, "idiv", "ecx"), (0x5e2269, "mov", "edx, 0x64"), (0x5e226e, "sub", "edx, eax"),
+                   (0x5e2279, "mov", "dword ptr [ebp - 4], 0")])
 
     def test_a_glance_halves_the_block_weight_and_event_21_raises_its_priority(self):
         # Priority 25 for event 19, 75 + 23 with event 21 and the cursor. A matching want gets 98 too.

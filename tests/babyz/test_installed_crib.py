@@ -19,8 +19,8 @@ from server.petz.assets import PeFile
 from server.petz.scp import Expression, ScpFile, command_table
 from tests.babyz.room_fixture import attic_names
 from tests.babyz.test_house_travel import Page
-from tools.babyz.entry_animation import (CRIB_GROUPS, CRIB_LIFTS, LANDING_STATES, SLEEP_CUES, chair_frames,
-                                         SNORE_ACTIONS, held_motion_prefix, vocal_actions)
+from tools.babyz.entry_animation import (COUCH_METASCRIPTS, CRIB_GROUPS, CRIB_LIFTS, LANDING_STATES, SLEEP_CUES,
+                                         SNORE_ACTIONS, chair_frames, held_motion_prefix, metascripts, vocal_actions)
 from tools.babyz.house_browser import INTERCOM_SOUNDS
 from tools.babyz.nursery_browser import sound_bank, write_browser_preview
 from tools.babyz.nursery_crib import (CRIB_ACTION, CRIB_GOAL, CRIB_LEDGES, CRIB_SOUNDS, CRIB_TURNS, FRESH_BRAIN,
@@ -693,6 +693,20 @@ class RebuiltCribTests(unittest.TestCase):
                 lift = CRIB_LIFTS.get(end, frames["landing-0"]["data-pickup-sequence"])
                 self.assertEqual({frames[frame]["data-pickup-sequence"] for frame in ids}, {lift})
         self.assertEqual(frames["landing-0"]["data-states"], "6,3")
+
+    def test_house_crib_looks_gestures_and_cry_scripts(self):
+        # The house shares the couch's actions with the crib. Check all the choices of 577 and 628,
+        # including the looks and the order of the vocal and body actions.
+        scripts = metascripts(self.sources, COUCH_METASCRIPTS)
+        look, cry = ["playAction2", 578, 1], ["playAction2", 630, 1]
+        self.assertEqual(scripts["577"], [[look, ["playAction2", 2, ["rand2", 3, 8]]]] * 3 + [
+            [look, ["playAction2", action, 1], ["playAction2", 2, ["rand2", 1, 2]]] for action in (46, 64, 390)])
+        self.assertEqual(len(scripts["578"]), 4)
+        self.assertEqual(scripts["628"], [
+            [[command], cry, ["playAction2", action, ["rand2", 2, 4]]]
+            for command, action in (("lookAtUser0", 2), ("lookAtUser0", 2), ("lookAtRandomPt0", 2),
+                                    ("lookAtUser0", 294))] + [[cry, ["playAction2", 535, 1]]])
+        self.assertEqual(scripts["630"], [[["playLayeredVocalAction3", action, 1, 0]] for action in (112, 113)])
 
     def test_scripts_hold_the_crib_and_sleep_actions(self):
         groups = chair_frames(self.sources, self.master, CRIB_GROUPS, cues=SLEEP_CUES, layered=True)

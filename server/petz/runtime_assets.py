@@ -11,6 +11,7 @@ import shutil
 import stat
 
 from server.petz.restored_room_files import restored_room_inventory
+from server.shared.babyz_house import ASSET_LIMIT as BABYZ_ASSET_LIMIT, HOUSE_MARKER, referenced_assets, stock_page_digest
 
 FORMAT = 'petz-prepared-runtime-v1'
 DESCRIPTOR = 'runtime-manifest.json'
@@ -293,6 +294,18 @@ def validate_vocabulary(value):
     return value['resources']
 
 
+def babyz_inventory(directory):
+    index = checked_path(directory, 'index.html')
+    marker = checked_path(directory, HOUSE_MARKER)
+    if not marker.is_file() or marker.stat().st_size > 66 or index.stat().st_size > MAX_FILE:
+        raise ValueError('Invalid stock Babyz house')
+    page, signature = index.read_bytes(), marker.read_bytes()
+    files = {'index.html': stock_page_digest(page, signature), HOUSE_MARKER: hashlib.sha256(signature).hexdigest()}
+    for name in referenced_assets(page):
+        files['assets/' + name] = name[:64]
+    return files
+
+
 @dataclass(frozen=True)
 class RuntimeAssets:
     root: Path
@@ -300,6 +313,7 @@ class RuntimeAssets:
     voice_vocabulary: list
     oddballz_bundle_root: Path | None = None
     restored_rooms_root: Path | None = None
+    babyz_house_root: Path | None = None
 
     @property
     def application_bundle_root(self): return self.root / 'native-application'
@@ -315,11 +329,11 @@ class RuntimeAssets:
 
 def load_runtime_assets(root):
     root = Path(root).absolute()
-    manifest = read_json(checked_path(root, DESCRIPTOR), 2 * 1024 * 1024)
+    manifest = read_json(checked_path(root, DESCRIPTOR), 10 * 1024 * 1024)
     if not isinstance(manifest, dict) or set(manifest) != {'format', 'files', 'voice'} or manifest['format'] != FORMAT:
         raise ValueError('Invalid prepared runtime descriptor')
     rows = manifest['files']
-    if not isinstance(rows, list) or not 1 <= len(rows) <= 2048 + ODDBALLZ_FILE_LIMIT:
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 2048 + ODDBALLZ_FILE_LIMIT + BABYZ_ASSET_LIMIT + 2:
         raise ValueError('Invalid prepared runtime file list')
     verified, total = {}, 0
     for row in rows:
@@ -354,6 +368,14 @@ def load_runtime_assets(root):
     if 'restored-rooms/rooms.json' in names:
         restored_rooms = checked_path(root, 'restored-rooms')
         expected.update('restored-rooms/' + name for name in restored_room_inventory(restored_rooms))
+    babyz = None
+    if 'babyz/' + HOUSE_MARKER in names:
+        babyz = checked_path(root, 'babyz')
+        for filename, digest in babyz_inventory(babyz).items():
+            key = 'babyz/' + filename
+            if key not in verified or verified[key][1] != digest:
+                raise ValueError('Babyz resource integrity mismatch: ' + filename)
+            expected.add(key)
     if names != expected or manifest['voice'] != voice:
         raise ValueError('Runtime inventory is not the exact served inventory')
     actual = set()
@@ -363,10 +385,11 @@ def load_runtime_assets(root):
     if actual != names | {DESCRIPTOR}:
         raise ValueError('Runtime tree contains unlisted files')
     vocabulary = validate_vocabulary(read_json(checked_path(root, VOCABULARY), 3*1024*1024))
-    return RuntimeAssets(root, manifest, vocabulary, oddballz, restored_rooms)
+    return RuntimeAssets(root, manifest, vocabulary, oddballz, restored_rooms, babyz)
 
 
-def export_runtime_assets(imported_root, destination, oddballz_bundle=None, restored_rooms=None, widescreen_art=None, ant_model=None):
+def export_runtime_assets(imported_root, destination, oddballz_bundle=None, restored_rooms=None, widescreen_art=None, ant_model=None,
+                          babyz_house=None):
     """Copies exactly the files the runtime serves from an asset directory a build made (python -m tools.petz.assets
     build), which needs neither the asset tree nor the game's files: the bundle, the help, the voice vocabulary and the
     bunny sounds' notice, each as its build record (build.json) lists it (the approval/integrity boundary; offline
@@ -423,6 +446,14 @@ def export_runtime_assets(imported_root, destination, oddballz_bundle=None, rest
             key = 'restored-rooms/' + filename
             sources[key] = source
             approved_hashes[key] = digest_file(source)
+    if babyz_house is not None:
+        house = Path(babyz_house).absolute()
+        if destination.resolve().is_relative_to(house.resolve()):
+            raise ValueError('Export destination must be outside the Babyz house')
+        for filename, digest in babyz_inventory(house).items():
+            key = 'babyz/' + filename
+            sources[key] = checked_path(house, filename)
+            approved_hashes[key] = digest
     destination.mkdir(parents=True, exist_ok=False)
     rows = []
     for name, source in sorted(sources.items()):
@@ -442,11 +473,12 @@ if __name__ == '__main__':
     parser.add_argument('--assets-dir', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--oddballz-bundle', type=Path, help='Also export this prepared Oddballz bundle')
+    parser.add_argument('--babyz-house', type=Path, help='Also export the stock Babyz house')
     parser.add_argument('--restored-rooms', type=Path, help='Also export this converted Petz 4 room set')
     parser.add_argument('--widescreen-art', type=Path, default=WIDESCREEN_SOURCE if WIDESCREEN_SOURCE.is_dir() else None,
                         help='Folder of widescreen room extensions (default: the project artwork when available)')
     parser.add_argument('--ant-model', type=Path, default=BACKYARD_ANT_SOURCE,
                         help='Converted Back Yard ant model packet (default: the project model)')
     args = parser.parse_args()
-    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, restored_rooms=args.restored_rooms, widescreen_art=args.widescreen_art, ant_model=args.ant_model)
+    assets = export_runtime_assets(args.assets_dir, args.out, oddballz_bundle=args.oddballz_bundle, restored_rooms=args.restored_rooms, widescreen_art=args.widescreen_art, ant_model=args.ant_model, babyz_house=args.babyz_house)
     print(json.dumps({'format': FORMAT, 'files': len(assets.manifest['files']), 'bytes': sum(r['size'] for r in assets.manifest['files']), 'voice': assets.manifest['voice']}))

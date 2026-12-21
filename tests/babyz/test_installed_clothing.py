@@ -11,15 +11,18 @@ from pathlib import Path, PureWindowsPath
 import re
 import struct
 import unittest
+from unittest.mock import patch
 
 import pefile
 
 from server.petz.assets import PeFile
 from server.petz.scp import Expression, ScpFile, command_table
 from tools.babyz.changing_table import CHANGING_TABLE, TABLE_ACTION, TABLE_GOAL, TABLE_TURN
-from tools.babyz.clothing import read_garments, wardrobe_catalog
+from tools.babyz.closet import CLOSETS, closet_items, slot_rects
+from tools.babyz.clothing import AddedGarment, read_garments, wardrobe_catalog
 from tools.babyz.entry_animation import (CLOTHES_GROUPS, CLOTHES_METASCRIPTS, chair_frames, metascripts, table_groups,
                                          transition_action)
+from tools.babyz.kitchen_fridge import slug
 from tools.babyz.program import script_source
 from tools.babyz.room_inventory import catalogue
 from tools.petz.assets.kinds import strings
@@ -351,6 +354,15 @@ CODE = (
                "7bf410008be55dc20800"),
     # Clot::DropOnChrz compares the current area with the area named Clothes Closet. A character takes the garment ...
     (0x698f57, "6848257b00b910747c00e8b2b9f5ff33c9390520747c00"),
+    # ... in the order of Host::FixZOrder's +0x110 array. With flags zero GetHostList
+    # walks from index zero. Both the character list copy and the drop loop go forward.
+    (0x698fea, "6a006a008b55a0528d45e0508b4da451e841d1e6ff"),
+    (0x5061ec, "8b4514508b4d10518d55dc528b4d08e89fd80d00"),
+    (0x5e41ef, "c745f800000000eb098b55f883c2018955f8"),
+    (0x5e4228, "8b88100100008b55f88b0491508b4d0c8b118b4d0cff520c"),
+    (0x5e63be, "8b82100100008b4dec8b55ec8b75dc8b1496891488"),
+    (0x506324, "c745ec00000000eb098b55ec83c2018955ec"),
+    (0x69901b, "c745f000000000eb098b55f083c2018955f0"),
     # ... when the garment's point lies in the character's draw rectangle ...
     (0x69904e, "8b95d8feffff8b028b8dd8feffffff50388945988b4d988b55083b117c2d8b45988b4d083b48087d228b55988b450c3b4204"
                "7c178b4d988b550c3b510c7d0cc785d4feffff01000000eb0ac785d4feffff000000008b85d4feffff25ff00000085c00f84"
@@ -395,6 +407,10 @@ CODE = (
     # BannerAble::s_BEvent.
     (0x6996e6, "837dcc007431b90200000069c93c0200008b1508867c008b828c3d000003c1898500ffffff8bb500ffffffb98f000000bfc8"
                "987900f3a5"),
+    # PutOnNearestEmptySlot failure branches to the banner and the next character.
+    # A success returns true directly, even when more characters overlap the point.
+    (0x6994f7, "25ff00000085c00f84e2010000"), (0x699790, "e98ff8ffff"),
+    (0x6995f1, "c645b401"), (0x6996de, "8a45b4e927010000"),
     # Clot::DropOnChrz answers false when no character took the garment.
     (0x69980b, "32c08b4df464890d000000005f5e8be55dc20800"),
     # Clothing::PutOnNearestEmptySlot leaves out the parts of kinds the wearer wears, takes the diaper off before kinds
@@ -433,6 +449,12 @@ CODE = (
     # A take-off picks a garment's ball with XBallz::HitTestForClothes ...
     (0x586c13, "8b954cfeffff8b82c8fbffff8985dcfeffff6a0a8d4dd8518b954cfeffff81ead4020000528d45ec508b8ddcfeffffe81635"
                "f0ff"),
+    # HitTestForClothes starts at the last draw slot, indexes the order at +0xbac4 and steps backwards.
+    # The clothing branch widens the hit by the supplied margin, then returns that ball or tries the next.
+    (0x48a1b9, "8d4c01ff894dfceb098b55fc83ea018955fc837dfc000f8ca3010000"),
+    (0x48a1d5, "8b45fc8b4dbc8b9481c4ba00008955dc"),
+    (0x48a32d, "74448b55e00355148955e0"),
+    (0x48a36e, "8b45dceb08e94afeffff8b45f08be55dc21000"),
     # ... and any other press a ball with XBallz::HitTest.
     (0x586c4c, "8b8d4cfeffff8b91c8fbffff8995d8feffff8d45d8508b8d4cfeffff81e9d4020000518d55ec528b8dd8feffffe87733f0ff"),
     # With a ball hit and the baby's host an Area, the baby goes into AlpoSprite::s_UserStop.
@@ -1228,6 +1250,22 @@ class RebuiltClothingTests(unittest.TestCase):
         expected = {name: {"kind": KINDS.index(item["lines"][1]) + 1, "art": item["strings"][1002]}
                     for name, item in self.garments.items()}
         self.assertEqual(wardrobe_catalog(GAME, read_garments(GAME)), expected)
+
+    def test_the_misc_closet_offers_all_accessories_across_its_seven_positions(self):
+        items = sorted(((data["catalogue"][0]["id"], name) for name, data in self.garments.items()
+                        if data["catalogue"][0]["flags"] == 0x400003), reverse=True)
+        names = [name for _, name in items]
+        garments = read_garments(GAME, names)
+        self.assertEqual(Counter(g.kind for g in garments.values()), {8: 21, 10: 1, 12: 4, 17: 7})
+        takes = {name: slug(name) for name, g in garments.items() if isinstance(g, AddedGarment)}
+        slots = slot_rects({"left": 600, "top": 0}, CLOSETS["misc-closet"])
+        # No saved shelf order. Use the actual AwayA filmstrips and check the hand target at every scroll position.
+        with patch("tools.babyz.closet.closet_names", return_value=(False, [])):
+            _, markup, limit = closet_items(GAME, ["#000000"] * 256, "misc-closet", slots, takes)
+        self.assertEqual(limit, 7)
+        targets = re.findall(r'data-slot="(\d+)" data-entry="(\d+)" data-takes="([^"]+)"', markup)
+        self.assertCountEqual(targets, [(str(slot), str(first + slot), slug(name)) for first in range(0, 21, 3)
+                                        for slot, name in enumerate(names[first:first + 15])])
 
     def test_clothing_modules(self):
         sections, classes, flags, ids, texts = Counter(), Counter(), Counter(), [], {}

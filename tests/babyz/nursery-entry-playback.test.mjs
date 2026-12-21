@@ -368,10 +368,10 @@ test("an elevated release plays the rest of the held action before the repeated 
   assert.deepEqual(sequence("entry-reference-0", 1), [null]);
 });
 
-function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = false} = {}) {
+function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = false, shared, prefix} = {}) {
   const handlers = {};
-  const scene = {addEventListener: (type, handler) => { handlers[type] = handler; },
-                 querySelectorAll: () => [], setPointerCapture() {}};
+  const scene = shared ?? {addEventListener: (type, handler) => { handlers[type] = handler; },
+                           querySelectorAll: () => [], setPointerCapture() {}};
   const nodes = {"baby-touch": {}};
   for (const id of frames) {
     nodes[id] = {dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
@@ -400,7 +400,11 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
   };
   const {hear: hearLook, looks} = lookList();
   const baby = {room, timers, resumes: 0, goals: [], words, looks};
-  const doc = {getElementById: id => nodes[id], dispatchEvent: hearLook};
+  const doc = {prefix, getElementById: id => nodes[id], dispatchEvent: hearLook};
+  if (prefix) {
+    room.href = "#" + prefix + "entry-reference-0";
+    for (const id of frames) nodes[id].id = prefix + id;
+  }
   baby.binding = bindBabyPicking(doc, room, () => {}, clock, () => {}, () => {}, goal => {
     baby.resumes++;
     baby.goals.push(goal);
@@ -421,6 +425,48 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
   };
   return baby;
 }
+
+test("right drag lifts a baby and consumes just its own menu before or after release", () => {
+  for (const afterRelease of [false, true]) {
+    const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {}, closest() {}});
+    const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0"], {shared, words: [0, 40, 0]});
+    const send = (type, clientX, button = 2) => shared.dispatchEvent(Object.assign(new Event(type, {cancelable: true}),
+      {button, pointerId: 1, isPrimary: true, clientX, clientY: 110}));
+    send("pointerdown", 20);
+    assert.ok(send("contextmenu", 20));
+    send("pointerdown", 60, 1);
+    assert.equal(baby.room.href, "#entry-reference-0");
+    send("pointerdown", 60);
+    assert.equal(baby.room.href, "#held-reference-0");
+    if (!afterRelease) assert.equal(send("contextmenu", 60), false);
+    send("pointermove", 90);
+    send("pointerup", 90);
+    assert.equal(baby.room.href, "#landing-0");
+    if (afterRelease) assert.equal(send("contextmenu", 90), false);
+    send("pointerdown", 20);
+    assert.ok(send("contextmenu", 20));
+  }
+});
+
+test("overlapping babies give one pickup to the frontmost visible ball in either drawing order", () => {
+  for (const guestFirst of [false, true]) {
+    const shared = Object.assign(new EventTarget(), {querySelectorAll: () => [], setPointerCapture() {}});
+    const frames = ["entry-reference-0", "held-reference-0", "landing-0"];
+    const main = heldBaby(frames, {shared});
+    // Records and other room controls bind after the first baby but before guests arrive.
+    let recordPicked = false;
+    shared.addEventListener("pointerdown", () => { recordPicked = true; });
+    const guest = heldBaby(frames, {shared, prefix: "playmate1-"});
+    main.room.ownerSVGElement.style = {zIndex: guestFirst ? "2" : "5"};
+    guest.room.ownerSVGElement.style = {zIndex: guestFirst ? "5" : "2"};
+    shared.closest = () => null;
+    shared.dispatchEvent(Object.assign(new Event("pointerdown"),
+      {clientX: 60, clientY: 110, pointerId: 1, isPrimary: true, button: 0}));
+    assert.equal(recordPicked, false);
+    assert.equal(main.room.href, guestFirst ? "#entry-reference-0" : "#held-reference-0");
+    assert.equal(guest.room.href, guestFirst ? "#playmate1-held-reference-0" : "#playmate1-entry-reference-0");
+  }
+});
 
 test("a completed landing resumes the planner one update after its final frame unless the baby is grabbed again", () => {
   const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0", "landing-1"]);

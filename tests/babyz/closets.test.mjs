@@ -281,6 +281,19 @@ test("a unique book stays off the shelf until the last imported copy is put away
   assert.deepEqual(r.events.at(-1), ["babyz-closet-take", "alphabet-book"]);
 });
 
+test("Clean Up Toyz refreshes a unique book's shelf after the last copy goes away", () => {
+  const first = bookCopy("alphabet-book-7"), second = bookCopy("alphabet-book-7-2");
+  const r = room([first, second]);
+  first.ownerSVGElement.setAttribute("display", "none");
+  r.doc.dispatchEvent(new CustomEvent("babyz-toys-cleaned"));
+  assert.deepEqual(r.shown(r.first), ["a-0"]);
+  second.ownerSVGElement.setAttribute("display", "none");
+  r.doc.dispatchEvent(new CustomEvent("babyz-toys-cleaned"));
+  assert.deepEqual(r.shown(r.first), ["a-0", "a-1"]);
+  r.press([5, 25]);
+  assert.deepEqual(r.events, [["babyz-closet-take", "alphabet-book"]]);
+});
+
 test("a shelf copy stays unique after a refill count or a browser restore", async () => {
   const r = room([]);
   bindClosetDrops(r.doc);

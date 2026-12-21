@@ -19,6 +19,7 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from tests.babyz.room_fixture import attic_names, playroom_toy_pages
+from tests.babyz.test_room_toys import toy_attributes
 from tools.babyz.closet import CLOSETS, closet_entries, closet_toys
 from tools.babyz.nursery_browser import filmstrip_group
 from tools.babyz.nursery_preview import named_frame
@@ -412,9 +413,13 @@ class RebuiltToyCarTests(unittest.TestCase):
                 element = html[start:html.index("</svg>", start)]
                 # No first fill places a car, so the element is the hidden model of the closet's copies, and each copy
                 # draws its size.
-                self.assertIn('data-toy-kind="toy-car" tabindex="0" role="button" aria-label="Red Toy Car" '
-                              'aria-pressed="false" data-room="Playroom" transform="', element)
-                self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
+                frame, car = toy_attributes(html[html.rindex("<svg", 0, start):html.index(">", start) + 1])
+                self.assertEqual(frame["display"], "none")
+                self.assertEqual(car["data-toy-kind"], "toy-car")
+                self.assertEqual((car["role"], car["tabindex"], car["aria-pressed"]), ("button", "0", "false"))
+                self.assertEqual(car["aria-label"], "Red Toy Car")
+                self.assertEqual(car["data-room"], "Playroom")
+                self.assertTrue(car["transform"].startswith("translate("))
                 self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), expected)
                 self.assertEqual(element.count('display="none"'), len(expected) - 1)
                 self.assertRegex(html, 'data-closet-item="red-toy-car"[^>]*data-takes="toy-car"')

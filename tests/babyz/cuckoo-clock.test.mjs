@@ -371,6 +371,20 @@ test("a clock let go still on a wall hangs there with a hook's sound", () => {
   assert.equal(JSON.parse(records.get(KEY)).physical, false);
 });
 
+test("Clean Up Toyz leaves the Cuckoo Clock on the wall but puts away one that has fallen", () => {
+  const {clock, advance, pending} = clockWith(new Map());
+  const {scene, placed} = room(), toy = placed("cuckoo-clock", [120, 20]);
+  bindNurseryToy(toy, clock);
+  const detail = {scene, count: 0};
+  toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+  assert.equal(detail.count, 0);
+  carry(toy, [20, 40]);
+  settle(advance, pending);
+  toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
+  assert.equal(detail.count, 1);
+  assert.equal(toy.ownerSVGElement.getAttribute("display"), "none");
+});
+
 test("a clock let go off the wall falls and rests on the floor, and a reload shows it there", () => {
   const records = new Map();
   const {clock, advance, pending} = clockWith(records);
@@ -418,6 +432,20 @@ test("a clock let go while it moves, or over a toy or the room's image of one, f
     settle(advance, pending);
     assert.deepEqual(page.shown(toy), [hangs ? "HangingA 0" : "RestingA 0"], name);
     assert.equal(translation(toy)[1] === 40, hangs, name);
+  }
+});
+
+test("a clock cannot hang over a visiting baby but the edges may meet", () => {
+  for (const left of [169, 170]) {
+    const {clock} = clockWith(new Map()), page = room();
+    const toy = page.placed("cuckoo-clock", [120, 20]);
+    page.scene.addEventListener("babyz-draw-order", ({detail}) => {
+      if (detail.toyTargets) detail.babies = new Map([[{}, {rect: [0, 0, 50, 60]}], [{}, {rect: [left, 40, 210, 90]}]]);
+    });
+    bindNurseryToy(toy, clock);
+    carry(toy, [150, 40]);
+    assert.deepEqual(page.shown(toy), [left === 170 ? "MountedA 0" : "DroppedA 0"]);
+    assert.equal(page.foley().includes("hook"), left === 170);
   }
 });
 

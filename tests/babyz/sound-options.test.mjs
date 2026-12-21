@@ -3,10 +3,10 @@ import test from "node:test";
 import {bindSoundOptions} from "../../web/babyz/sound-options.mjs";
 import {BABYZ_SOUND_KEY} from "../../web/babyz/storage.mjs";
 
-function panel(storage = null) {
+function panel(storage = null, form = null) {
   const doc = new EventTarget(), view = new EventTarget();
   const master = new EventTarget(), area = new EventTarget(), front = new EventTarget();
-  const controls = {"babyz-sounds": master, "babyz-area-sounds": area, "babyz-front-sounds": front};
+  const controls = {"house-options-form": form, "babyz-sounds": master, "babyz-area-sounds": area, "babyz-front-sounds": front};
   Object.assign(doc, {getElementById: id => controls[id], defaultView: view, hasFocus: () => true});
   bindSoundOptions(doc, storage);
   function play(group, start = true) {
@@ -47,6 +47,31 @@ test("sound options keep room effects separate from the baby's voice, toys and r
   toggle(master);
   toggle(area);
   assert.deepEqual(muted(), [false, false, false]);
+});
+
+test("General Options saves at OK and cancelling a draft does not mute new or playing sounds", () => {
+  const values = new Map();
+  const form = new EventTarget();
+  const {master, area, front, play} = panel({getItem: k => values.get(k), setItem: (k, v) => values.set(k, v)}, form);
+  const track = play("music");
+  const open = () => form.dispatchEvent(new Event("babyz-options-open"));
+  open();
+  toggle(area);
+  toggle(master);
+  assert.ok(area.disabled && front.disabled);
+  assert.equal(values.size, 0);
+  assert.equal(track.muted, false);
+  assert.equal(play("area").muted, false);
+  open();
+  assert.deepEqual([master.checked, area.checked, front.checked], [true, true, false]);
+  toggle(master);
+  form.dispatchEvent(new Event("submit"));
+  assert.equal(track.muted, true);
+  assert.deepEqual(JSON.parse(values.get(BABYZ_SOUND_KEY)), {on: false, area: true, front: false});
+  open();
+  toggle(master);
+  assert.equal(area.disabled || front.disabled, false);
+  assert.equal(track.muted, true);
 });
 
 test("a front-only effect follows focus and tab visibility while a record continues playing", () => {
