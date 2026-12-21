@@ -2,7 +2,6 @@ import {houseBabies} from "./storage.mjs";
 
 // Only the selection lives in this tab. Care, clothes and learned words belong to each baby.
 const KEY = "babyz:playmates";
-const GROUP_ROOMS = new Set(["Playroom", "Attic", "Back Yard", "Family Room", "Clothes Closet", "Nursery"]);
 
 function selected(getSession, active, eligible) {
   try {
@@ -65,8 +64,7 @@ function placeIn(original, id, prefix) {
 }
 
 function join(doc, rooms, current, bind, id, index, count) {
-  // The live renderer watches every place once. The same actor and frame cache
-  // follow the player, even across a visit to a room the playmates cannot enter.
+  // The live renderer watches every room once. The actor and frame cache follow the player.
   const prefix = "playmate" + index + "-";
   const places = new Map();
   for (const [room, original] of rooms) places.set(room, placeIn(original, id, prefix));
@@ -166,17 +164,14 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
   let guests, current, stopped = false;
   function visit(event) {
     if (stopped) return;
-    const next = event.detail?.room ?? doc.getElementById("room-entry-pose")?.closest(".scene").dataset.room;
-    const room = GROUP_ROOMS.has(next) ? next : null;
-    if (current === room) return;
+    const room = event.detail?.room ?? doc.getElementById("room-entry-pose")?.closest(".scene").dataset.room;
+    if (!room || current === room) return;
     if (current) for (const guest of guests) guest.leave(current);
     current = room;
-    if (!room) return;
     if (!guests) {
       const rooms = new Map();
       for (const original of doc.querySelectorAll('use[data-house-baby=""]')) {
-        const name = original.closest(".scene").dataset.room;
-        if (GROUP_ROOMS.has(name)) rooms.set(name, original);
+        rooms.set(original.closest(".scene").dataset.room, original);
       }
       guests = ids.map((id, i) => join(doc, rooms, room, bind, id, i + 1, ids.length + 1)).filter(Boolean);
       if (guests.length < ids.length) show("A playmate could not join. Check the saved babies and choose again.");

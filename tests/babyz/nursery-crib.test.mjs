@@ -250,6 +250,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     const scripts = {frames: {2: "crib-sit-"}, actions: {360: [[["playAction2", 2, 1]]]}};
     nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify(scripts)}};
   }
+  if (shared?.dataset.chairSit) nodes["chair-drop-0"] = frame({states: "6,42"});
   if (pillow) {
     const actions = {577: [[["playAction2", 2, 3]]]};
     nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({pillow: true, actions, frames: {2: "crib-sit-"}})}};
@@ -1648,8 +1649,9 @@ function shareSeat(data, options, x, y) {
   };
 }
 
-test("the table, slide and tub each accept just one baby during the glide and reopen on leaving", () => {
+test("the chair, table, slide and tub each accept just one baby during the glide and reopen on leaving", () => {
   for (const [options, data, x, y, first] of [
+    [{}, {chairSit: "150,250", room: "Kitchen"}, 150, 150, "chair-drop-0"],
     [{table: true}, {changingTable: TABLE, room: "Clothes Closet"}, 100, 150, "table-drop-0"],
     [{slide: true}, {slide: "150,100,325,225,250,220,-26", room: "Back Yard"}, 200, 150, "landing-0"],
     [{bath: true}, {bathtub: TUB, bathtubSlosh: SLOSH, room: "Clothes Closet"}, 500, 450, "bath-drop-0"],

@@ -4613,14 +4613,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function seatInChair(frameId) {
     // BabyStateHeld tests for a chair before the ordinary drop and enters state 12 (0x53a976-0x53aacf).
-    if (!seatPoint || !doc.getElementById("chair-drop-0") || !chairNearby(drawPoint(drawRect()), seatPoint)) {
+    if (!seatPoint || !doc.getElementById("chair-drop-0") || !chairNearby(drawPoint(drawRect()), seatPoint) ||
+        occupied(other => other?.chair === 1)) {
       return false;
     }
     // State 12 resets the queue without a transition and pushes action 435 (0x5c3d6a-0x5c3d84, 0x5c3f26-0x5c3f39),
     // then glides ball 70 from where it is to the seat in 18 updates (0x5c3f3f-0x5c3fd4), as HandleMiscEnvironment
     // moves a falling baby (0x557371-0x5575f5).
     const release = pairOf(frameId, "landingBall");
-    seat = {state: "drop", queue: [], neutral: null, shown: null, release, ticks: 0, offered: null,
+    seat = {state: "drop", chair: 1, queue: [], neutral: null, shown: null, release, ticks: 0, offered: null,
             glide: descentPositions(translation(), [seatPoint[0] - release[0], seatPoint[1] - release[1]], 18)};
     // Each update of state 12 aims the baby, from the turn it was held with, at GetSitAlignAngle, 30 for the first
     // chair, before it pops action 435, and the state looks at the player as it starts (0x560450, 0x5c3ee7-0x5c3f26,

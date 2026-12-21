@@ -74,9 +74,9 @@ To keep another baby, enter a different name, choose an appearance and click **A
 
 ### Play Together
 
-In the stock house, adopt another baby or [import a saved baby](#import-a-baby-into-the-house), then open **Play Together** above the room. Choose one or two playmates and press **Apply**. The house reloads. Pick up any baby and share toys in the Playroom, Family Room, Attic, Back Yard, Clothes Closet and Nursery. To play alone again, clear the choices and press **Apply**. Twins can play together.
+In the stock house, adopt another baby or [import a saved baby](#import-a-baby-into-the-house), then open **Play Together** above the room. Choose one or two playmates and press **Apply**. The house reloads. Pick up any baby and share toys in all seven rooms. To play alone again, clear the choices and press **Apply**. Twins can play together.
 
-An imported baby can invite playmates or join another baby. Babies at Grandma's House and saves on separate private pages stay out of the list. The group travels together between those rooms. A baby in a crib stays behind until you return. The selected baby visits the Kitchen alone. Each playmate keeps its own appearance, clothes, needs, learned words, development and last solo room. The same [limits on imported appearances and care](#import-a-baby-into-the-house) apply during group play. **Back Up** includes everyone's progress.
+An imported baby can invite playmates or join another baby. Babies at Grandma's House and saves on separate private pages stay out of the list. The group travels together between those rooms. A baby in a crib stays behind until you return. Each meal updates the baby who ate it. Each playmate keeps its own appearance, clothes, needs, learned words, development and last solo room. The same [limits on imported appearances and care](#import-a-baby-into-the-house) apply during group play. **Back Up** includes everyone's progress.
 
 The [playmate selector](../../web/babyz/house-playmates.mjs) keeps the active baby's identifier and up to two others in `sessionStorage` under `babyz:playmates`. It checks them against the household on load. A damaged save, an unknown appearance or two records claiming one identifier keep that playmate out. Another active baby starts alone. The ZIP leaves out this choice.
 

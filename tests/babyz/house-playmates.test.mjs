@@ -192,17 +192,17 @@ test("a baby in the crib stays while another follows the player across several r
     "Nursery"].flatMap(room => [room, room]));
   visits.length = 0;
   // The selected baby and first guest stay in their cribs. Only the second guest follows the player.
-  for (here of ["Back Yard", "Clothes Closet", "Playroom", "Nursery"]) {
+  for (here of ["Back Yard", "Clothes Closet", "Kitchen", "Playroom", "Nursery"]) {
     doc.dispatchEvent(new CustomEvent("babyz-house-visit", {detail: {room: here, babyRoom: "Nursery"}}));
   }
   assert.deepEqual(visits, ["-Nursery", "Back Yard", "-Back Yard", "Clothes Closet", "-Clothes Closet",
-    "Playroom", "-Playroom", "return Nursery", "Nursery"]);
+    "Kitchen", "-Kitchen", "Playroom", "-Playroom", "return Nursery", "Nursery"]);
   assert.equal(models.length, 2);
   assert.deepEqual(models, actors);
   group.flushProgress();
   assert.deepEqual(saves, guests.map(guest => guest.id));
-  for (const [room, original] of rooms) {
+  for (const original of rooms.values()) {
     const layers = original.ownerSVGElement.parentNode.children;
-    assert.equal(layers.length, room === "Kitchen" ? 0 : 2);
+    assert.equal(layers.length, 2);
   }
 });
