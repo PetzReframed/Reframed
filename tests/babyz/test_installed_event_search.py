@@ -313,6 +313,22 @@ class InstalledEventSearchTests(unittest.TestCase):
         watch = [[["startBlockLoop1", ["rand2", 2, 4]], ["playAction2", 50, 1], *turn, *turn, ["endBlock0"]]]
         self.assertEqual(metascripts(sources, INVESTIGATE_METASCRIPTS), {"49": watch, "51": watch})
 
+    def test_a_held_toy_keeps_the_watch_after_the_investigation_approach(self):
+        # GetSpriteHoldingSprite1 returns the cursor for a toy grabbed by the hand.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x444), 0x5d6979)
+        self.same([(0x5d698e, "call", "0x649b88"), (0x649bf0, "call", "dword ptr [edx + 0x28c]"),
+                   (0x649bf6, "cmp", "eax, dword ptr [0x7c71a0]"), (0x649bfc, "jne", "0x649c50"),
+                   (0x649bfe, "mov", "eax, dword ptr [0x7c71a0]"), (0x649c03, "mov", "dword ptr [ebp - 0x20], eax"),
+                   (0x649c48, "mov", "eax, dword ptr [ebp - 0x20]")])
+        # Plan 18 step 4 skips the watch only below 25 percent for a small, unrooted toy with no holder.
+        # Step 5 rechecks reach. If it has changed, reset the queue and approach the toy again.
+        self.same([(0x56ea1b, "je", "0x56eac4"), (0x56ea4f, "jge", "0x56eac4"), (0x56ea81, "jne", "0x56eac4"),
+                   (0x56ea98, "call", "dword ptr [edx + 0x444]"), (0x56ea9e, "test", "eax, eax"),
+                   (0x56eaa0, "jne", "0x56eac4"), (0x56eaa2, "push", "0x14"),
+                   (0x56eb2f, "push", "1"), (0x56eb3d, "call", "dword ptr [edx + 0x6b4]"),
+                   (0x56eb48, "cmp", "eax, 1"), (0x56eb4b, "je", "0x56eb81"), (0x56eb4d, "push", "5"),
+                   (0x56eb4f, "push", "0"), (0x56eb59, "call", "dword ptr [edx + 0x98]"), (0x56eb5f, "push", "0")])
+
     def test_handle_events_takes_neither_the_distant_dog_nor_a_bubble_for_a_toy_a_mouse_or_a_baby(self):
         # A sprite of adjective 0 of 6 goes the way of an unfamiliar sprite, and any other only when IsThisAMouse, slot
         # +0x344, answers yes, which asks the sprite's GetIsMice, slot +0x2c. XSprite's answers no, and the bubble keeps

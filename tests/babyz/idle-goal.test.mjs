@@ -2881,6 +2881,58 @@ test("a baby can sit and watch the unfamiliar floor toy before learning its clas
   assert.equal(baby.resumes().filter(name => name === "investigateSprite").length, 1);
 });
 
+function heldDiscovery() {
+  const toy = discoveryToy("first");
+  const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+  const learned = [];
+  state.rememberToy = id => learned.push(id);
+  // The ordinary offer check can run during the watch. Include the head point it uses.
+  const baby = idleBaby({state, toys: [toy], investigate: true, suckle: true, entry: "24,24", sit: 3, crawl: true,
+                         live: true, spins: true, walk: true, play: true, words: Array(200).fill(80)});
+  baby.moveTo(500, 650);
+  baby.nodes[toy.id] = toy;
+  baby.entered();
+  baby.handTakes(toy.id);
+  return {baby, learned, toy};
+}
+
+test("a newborn can learn an unnamed toy in the hand at the fifth update", () => {
+  const {baby, learned, toy} = heldDiscovery();
+  baby.state.ticks = 3;
+  baby.update();
+  assert.deepEqual(baby.resumes(), ["babble"]);
+  assert.deepEqual(learned, []);
+  // The cursor's toy keeps priority 75 ahead of babble. A draw of 20 learns it on sight.
+  baby.update();
+  assert.equal(baby.state.development[1], 0);
+  assert.equal(baby.resumes()[1], "investigateSprite");
+  assert.deepEqual(learned, [Number(toy.dataset.toyClass)]);
+  assert.equal(baby.state.spriteAssociations.get(learned[0]), 0);
+  baby.updates(10);
+  assert.equal(learned.length, 1);
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  assert.equal(baby.scene.dataset.heldToy, toy.id);
+});
+
+for (const withdrawn of [false, true]) {
+  test("a toy in the hand gets watched after the approach " + (withdrawn ? "until it leaves reach" : "before learning"), () => {
+    const {baby, learned, toy} = heldDiscovery();
+    baby.binding.pushed({event: 2, toy, fromHand: true});
+    // Draw 30 for the approach. A later draw below 25 would skip the watch for a loose toy.
+    baby.words.fill(120);
+    baby.update();
+    baby.words.fill(0);
+    for (let i = 0; i < 15 && baby.state.action !== 49; i++) baby.update();
+    assert.equal(baby.state.action, 49);
+    assert.deepEqual(learned, []);
+    if (withdrawn) toy.setAttribute("transform", "translate(500 300)");
+    baby.updates(15);
+    assert.deepEqual(learned, withdrawn ? [] : [Number(toy.dataset.toyClass)]);
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+    assert.equal(baby.scene.dataset.heldToy, toy.id);
+  });
+}
+
 test("a toy above the floor or outside the room cannot start an investigation", () => {
   for (const at of [[500, 300], [500, 599], [-60, 650], [500, 810]]) {
     const {baby, learned} = unfamiliarToy({at});

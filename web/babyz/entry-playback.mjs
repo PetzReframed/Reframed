@@ -1394,7 +1394,7 @@ const PLANS = {
     if (plan.step === 0) page.sleep(goal.sleepy);
     else if (plan.step === 4) goals.planSuccess();
   },
-  // BabyPlanInvestigateSprite (0x56e777). A loose toy can be learned on sight, after the
+  // BabyPlanInvestigateSprite (0x56e777). A toy can be learned on sight, after the
   // approach or after watching. Only step 20 learns the class and sends event 21.
   18(goals, plan, page, {sprite}, start) {
     if (!page.canInvestigate(sprite)) return goals.planFailure();
@@ -1403,7 +1403,10 @@ const PLANS = {
       goals.free.look = 1;
       if (!page.locomoteToSprite(sprite, INVESTIGATE_WALK)) goals.planFailure();
     } else if (plan.step === 4) {
-      if (percent(page) < 25 && page.toySize(sprite) < 100) return goals.setupGoToStep(plan, 20);
+      // Even a small toy gets the watch if the cursor still holds it (0x56ea98–0x56eaa2).
+      if (percent(page) < 25 && page.toySize(sprite) < 100 && !page.inHand(sprite)) {
+        return goals.setupGoToStep(plan, 20);
+      }
       plan.resume = 0;
       goals.free.look = 1;
       page.watch(sprite, percent(page) < 50 ? 49 : 51);
@@ -3951,8 +3954,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // A loose toy sends event 19 or 21 even before the baby can name it (0x57febf–0x57ff15).
       // Familiarity only decides whether HandleEvents also adds an investigation (0x530dc9–0x530ecf).
       const named = found && !dropped && baby.development[1] >= 1 && hasTopic(toyConcept(found));
+      const repeat = found && found === carried && attention.held === carried && tick - attention.heldAt < 70;
+      const investigate = found && !repeat && unfamiliarClass(found) && canInvestigate(found);
+      const familiar = all && found && found !== carried && baby.spriteAssociations.has(Number(found.dataset.toyClass));
       if (all && found && ((eatsLoose && Number(found.dataset.edible) === 100) || (named && found !== carried) ||
-          ((unfamiliarClass(found) || baby.spriteAssociations.has(Number(found.dataset.toyClass))) && canInvestigate(found)) ||
+          investigate || (familiar && canInvestigate(found)) ||
           (blocksLive && found !== carried && found.dataset.toyKind === "block" && !found.dataset.blockStructure))) {
         glance = {event: dropped ? 21 : 19, toy: found};
       }
@@ -3960,9 +3966,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // 0x57fef9-0x57ff15): event 19 for the toys of the 42nd update, 21 in the update after the hand let the baby go,
       // and 20 for the toy in the hand. For the toy in the hand it keeps the toy and the update, and sends nothing
       // about that toy again for 70 updates (fields 0x984 and 0x974, 0x57fea5-0x57fef3, 0x57ff36).
-      if (found && found === carried && !(attention.held === carried && tick - attention.heldAt < 70)) {
+      if (found && found === carried && !repeat) {
         Object.assign(attention, {held: carried, heldAt: tick});
-        if (!all && (named || carried.dataset.suckle !== undefined || handFood(carried) !== undefined)) {
+        if (!all && (investigate || named || carried.dataset.suckle !== undefined || handFood(carried) !== undefined)) {
           glance = {event: 20, toy: carried};
         }
       }
@@ -9984,7 +9990,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // a baby at development stage 0 plays at the Floor Piano, and the page draws the walk live.
   const playsMusic = walksLive && Boolean(scripts?.actions["536"]);
   function canInvestigate(toy) {
-    if (seat?.state !== "floor" || toy === carried || scene.dataset?.heldToy === toy.id ||
+    // A toy in the player's hand can still be investigated. Its host remains the room
+    // (0x640643–0x640745), so it passes goal 16's container checks (0x547129–0x547182).
+    if (seat?.state !== "floor" || toy === carried ||
         toy.dataset.chairSlot !== undefined || toy.dataset.blockStructure || rootedToy(toy) ||
         !toyThere(toy) || !measurable(toy)) return false;
     // The walk clamps a high or offscreen destination, but the watch rechecks the real
