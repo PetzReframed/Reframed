@@ -14,7 +14,7 @@ on:
       workload:
         description: Room workload (fixed replays and main-20-abba compare two releases)
         type: choice
-        options: [family, back-yard-rain, restored-yard, fixed-replay, restored-yard-8, restored-yard-12, main-20-abba, worker-20-abba]
+        options: [family, family-50, family-100, back-yard-rain, restored-yard, fixed-replay, restored-yard-8, restored-yard-12, main-20-abba, worker-20-abba]
         default: family
   push:
     branches: [verify/petz-room-performance]
@@ -66,7 +66,7 @@ jobs:
           modules=${modules:-source}
           workload=${workload:-family}
           [[ "$modules" == source || "$modules" == release ]]
-          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 || "$workload" == main-20-abba || "$workload" == worker-20-abba ]]
+          [[ "$workload" == family || "$workload" == family-50 || "$workload" == family-100 || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 || "$workload" == main-20-abba || "$workload" == worker-20-abba ]]
           replay=false
           if [[ "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 ]]; then replay=true; fi
           echo "replay=$replay" >> "$GITHUB_OUTPUT"
@@ -198,10 +198,25 @@ jobs:
           room="$WORKLOAD"
           lanes=(--runtime worker,main --measure 2,4,8 --fps 20 40 60 --motion-census)
           max_pets=8
+          settle=40
           timing=(--profile-main --updates 120 --seconds 60)
           if [[ "$WORKLOAD" == restored-yard ]]; then
             max_pets=12
             lanes=(--runtime worker,main --measure 4,8,12 --fps 20 40 60 --motion-census --allocation-profile worker)
+          elif [[ "$WORKLOAD" == family-50 || "$WORKLOAD" == family-100 ]]; then
+            room=family
+            max_pets=50
+            counts=2,10,20,50
+            settle=16
+            timing=(--updates 80 --seconds 200)
+            if [[ "$WORKLOAD" == family-100 ]]; then
+              max_pets=100
+              counts+=,80,100
+              settle=8
+              timing=(--updates 40 --seconds 240)
+            fi
+            lanes=(--runtime worker --measure "$counts" --fps 20)
+            if [[ ! -d baseline-game/.git ]]; then lanes+=(--profile-worker); fi
           elif [[ "$WORKLOAD" == worker-20-abba ]]; then
             max_pets=10
             lanes=(--repeat-worker-20 --runtime worker --measure 2,10 --fps 20)
@@ -228,7 +243,7 @@ jobs:
           fi
           python -u -m tests.petz.check_browser_many_pets --channel chromium \
             "${lanes[@]}" "${timing[@]}" \
-            --settle 40 --out "$RUNNER_TEMP/petz-room-rates" \
+            --settle "$settle" --out "$RUNNER_TEMP/petz-room-rates" \
             --workload "$room" "${module_args[@]}" "${pair_args[@]}"
           if [[ -n "${server_pid:-}" ]]; then
             printf 'before %s\nafter %s\n' "$(git -C baseline-game rev-parse HEAD)" "$(git rev-parse HEAD)" \
