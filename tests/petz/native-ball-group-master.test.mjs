@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
+import { allocateNativeAutomaticBytes, createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeBallGroupMaster } from '../../web/petz/native-ball-group-master.js';
 import { createNativeRawFrameGroups } from '../../web/petz/native-raw-frame-groups.js';
 
@@ -39,6 +39,51 @@ test('constructed master owns actual groups and evicts older unlocked memory aga
   groups.destroy(first); groups.destroy(second);
   assert.equal(master.field34, 0); assert.equal(head.field4, head); assert.equal(head.field8, head);
   assert.equal(f.heap.diagnostics().allocatedBytes, 0);
+});
+
+test('cache pressure keeps full eviction order across locks, refills and separate frame hosts', () => {
+  function run(allocateBytes) {
+    const heap=createNativeRuntimeMemory({allocateBytes});
+    const world={...heap.hostServices,getShlGlobals:()=>null};
+    const storage=heap.registerStaticStorage(new Uint8Array(0x3c));
+    const manager=world.global663150=createNativeBallGroupMaster(world).construct(storage,48);
+    const a=createNativeRawFrameGroups(world), b=createNativeRawFrameGroups(world);
+    const head=a.link(manager), groups=[], rows=[], snapshots=[];
+    function capture(){
+      const order=[];
+      for(let row=head.field8;row!==head;row=row.field8){
+        assert.equal(row.field8.field4,row);
+        assert.equal(row.field4.field8,row);
+        assert.ok(order.length<groups.length);
+        order.push(rows.indexOf(row));
+      }
+      const sizes=groups.map(g=>g && [g.field8,g.fieldc,g.field18!==null]);
+      snapshots.push({order,sizes,total:manager.field34,token:heap.token({})});
+    }
+    for(let i=0;i<12;i++){
+      const group=a.allocate({fieldc:{field180:manager},field10:null});
+      groups.push(group);rows.push(b.link(group));
+      a.allocateMemory(group,20,2);
+      if(i===2)a.lock(group);
+      b.touch(group);capture();
+    }
+    b.unlock(groups[2]);a.touch(groups[11]);
+    // Reload from inside the empty tail, then move its youngest member.
+    for(const i of [0,8,1,2,10,11]){
+      b.allocateMemory(groups[i],21,2);a.touch(groups[i]);capture();
+    }
+    // An intervening touch can evict a refilled group before its own touch.
+    a.allocateMemory(groups[0],18,2);b.touch(groups[10]);capture();
+    b.allocateMemory(groups[1],20,2);a.allocateMemory(groups[2],20,2);
+    b.touch(groups[2]);capture();
+    a.destroy(groups[1]);groups[1]=null;
+    b.allocateMemory(groups[9],56,2);a.touch(groups[9]);capture();
+    for(const group of groups)if(group)b.destroy(group);
+    assert.equal(manager.field34,0);assert.equal(head.field8,head);assert.equal(head.field4,head);
+    assert.equal(heap.diagnostics().allocatedBytes,0);
+    return snapshots;
+  }
+  assert.deepEqual(run(allocateNativeAutomaticBytes),run(n=>new Uint8Array(n)));
 });
 
 test('constructor preserves native prefix when the progress callback throws', () => {

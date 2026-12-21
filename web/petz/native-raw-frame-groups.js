@@ -5,12 +5,16 @@ import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from './native-raw-me
 import { createNativeMemoryLoading } from './native-memory-loading.js';
 import { createNativeMemoryDestruction } from './native-memory-destruction.js';
 import { createNativeHeapRecordViews, createNativeRawFrameLink } from './native-actor-storage.js';
-import { nativeRuntimeMemoryFor, nativeRuntimeAttachments } from '../shared/native-runtime-memory.js';
+import { canBorrowNativeSnapshot, nativeRuntimeMemoryFor, nativeRuntimeAttachments } from '../shared/native-runtime-memory.js';
 import { createCachedRawFrameStorage, createNativeRawFrameStorage, installNativeRawFrameOffsets } from './native-raw-frame-storage.js';
 
 export const NATIVE_RAW_FRAME_GROUP_VTABLE = 0x5a94b4;
 const LINK_TABLE = 0x5a94c4;
 const links = new WeakMap(), nodes = new WeakMap();
+// Eviction releases the bytes but keeps every group in the ring. Multiple
+// frame hosts share one master. Remember how far from its oldest end all
+// groups are empty, so each busy update need not free that same tail again.
+const emptyTails = new WeakMap();
 const fail = name => { throw new Error(`Native raw frame groups require ${name}.`); };
 const nil = value => value === null || value === 0;
 const bytes = value => {
@@ -58,7 +62,16 @@ export function createNativeRawFrameGroups(world) {
     }
     raw.allocate(group,size,flags);
     const row=link(group);
-    if (row.field4 !== row) row.fieldc.field34=(row.fieldc.field34+group.field8)|0;
+    if (row.field4 !== row) {
+      const manager=row.fieldc, tail=emptyTails.get(manager);
+      // A refill normally moves straight to the front on the following
+      // touch. Interleaved refills must restart from the actual oldest row.
+      if(tail){
+        if(tail.refill)emptyTails.delete(manager);
+        else tail.refill=row;
+      }
+      manager.field34=(row.fieldc.field34+group.field8)|0;
+    }
   }
   function freeMemory(group) {
     if (group.field0 !== NATIVE_RAW_FRAME_GROUP_VTABLE) {
@@ -101,7 +114,11 @@ export function createNativeRawFrameGroups(world) {
   function destroy(group,flags=1) {
     const row=link(group);
     group.field0=NATIVE_RAW_FRAME_GROUP_VTABLE; row.field0=LINK_TABLE;
-    if (row.field4 !== row) row.fieldc.field34=(row.fieldc.field34-group.field8)|0;
+    if (row.field4 !== row) {
+      const manager=row.fieldc;
+      emptyTails.delete(manager);
+      manager.field34=(row.fieldc.field34-group.field8)|0;
+    }
     raw.free(group); detach(row); row.field0=0x5a76ac; detach(row);
     createNativeMemoryDestruction(scoped).destroy(group);
     if (flags&1) call('freeNativePetConstruction',group);
@@ -112,15 +129,34 @@ export function createNativeRawFrameGroups(world) {
     const head=nil(manager)?null:link(manager);
     // Embedded+4 virtual4517b0 adds bytes once, then moves the node to the head.
     if(row.field4===row)manager.field34=(manager.field34+group.field8)|0;
+    let tail=emptyTails.get(manager);
+    if(tail){
+      if(tail.refill&&tail.refill!==row){emptyTails.delete(manager);tail=null;}
+      else{
+        tail.refill=null;
+        if(tail.through===row)tail.through=row.field4;
+      }
+    }
     if(row.field4!==row)detach(row);
     row.field4=head.field4; row.field4.field8=row; row.field8=head; head.field4=row;
     let currentManager=row.fieldc;
     if((currentManager.field34>>>0)<=(currentManager.field38>>>0))return;
     const parent=entry=>nil(entry)?null:nativeRuntimeMemoryFor(entry).owner(entry);
-    let candidate=parent(link(currentManager).field8);
+    const heap=nativeRuntimeMemoryFor(manager);
+    if(manager===world.global663150&&manager===currentManager&&canBorrowNativeSnapshot(heap,world)&&
+       world.globalFree===heap.hostServices.globalFree){
+      if(!tail)emptyTails.set(manager,tail={through:head,refill:null});
+    }else{
+      emptyTails.delete(manager);
+      tail=null;
+    }
+    let candidate=parent((tail?.through??link(currentManager)).field8);
     for(;;){
       if(candidate===group||candidate===currentManager)return;
-      if(candidate.fieldc<=0)freeMemory(candidate);
+      if(candidate.fieldc<=0){
+        freeMemory(candidate);
+        if(tail)tail.through=link(candidate);
+      }else tail=null; // A locked entry must be checked again next time.
       candidate=parent(link(candidate).field8);
       currentManager=row.fieldc;
       if((currentManager.field34>>>0)<=(currentManager.field38>>>0))return;
