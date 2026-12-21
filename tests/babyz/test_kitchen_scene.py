@@ -943,7 +943,8 @@ class KitchenSceneTests(unittest.TestCase):
         (self.toys / "Sponge.toy").write_bytes(resource_pe({
             (10, 1003): catalogue(("Sprite_Sponge_X1", 10070, 0x8003)), (6, 63): string_block("Sponge_X1"),
             **filmstrip("SPONGE_X1", (("GrabbedA", (0, 0, 8, 8), 100), ("", (0, 0, 8, 8), 101, 4),
-                                      ("DroppedA", (0, 0, 8, 8), 102, 4), ("RestingA", (0, 2, 8, 10), 103, 4))),
+                                      ("DroppedA", (0, 0, 8, 8), 102, 4), ("RestingA", (0, 2, 8, 10), 103, 4),
+                                      ("Scrubbing", (0, 0, 8, 8), 107), ("", (0, 0, 8, 8), 108, 4))),
             **filmstrip("SPONGE_X1_AWAY", (("AwayA", (0, 0, 4, 6), 104), ("", (1, 0, 5, 7), 105),
                                            ("", (2, 0, 6, 8), 106))),
             ("TXT", "SOUNDS_SPONGE_X1"): "\r\n".join(rows).encode(),
@@ -970,18 +971,19 @@ class KitchenSceneTests(unittest.TestCase):
                          [("kitchen-sponge", ""), ("", "spoon-view")])
         self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-sponge" '
                       'data-toy-kind="sponge" tabindex="0" role="button" aria-label="Sponge" aria-pressed="false" '
-                      'data-room="Kitchen" data-toy-size="100" transform=', scene)
-        self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene), ["RestingA", "GrabbedA", "GrabbedA", "DroppedA"])
+                      'data-room="Kitchen" data-toy-size="100" data-toy-class="10070" transform=', scene)
+        self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
+                         ["RestingA", "GrabbedA", "GrabbedA", "DroppedA", "Scrubbing", "Scrubbing"])
         self.assertEqual(html.count("bindMovableToys(document)"), 1)
         # One of its five drops for a pickup and a slow drop, and flavor 8's contact, which the authored installation
         # does not hold.
         sounds = json.loads(re.search(r'<script type="application/json" id="kitchen-toy-audio">(.*?)</script>',
                                       html)[1])
-        self.assertEqual((sounds["sponge"]["own"], len(sounds["sponge"]["clips"]), sounds["plastic"]),
-                         ([0, 1, 2, 3, 4], 5, {}))
+        self.assertEqual((sounds["sponge"]["own"], sounds["sponge"]["wipe"], len(sounds["sponge"]["clips"]),
+                          sounds["plastic"]), ([0, 1, 2, 3, 4], [5, 6, 7, 8, 9, 10], 11, {}))
         self.assertIn("""const toyScene = document.querySelector('.scene[data-room="Kitchen"]');""", html)
         for event, call in (("sponge-pickup", 'toySounds.sponge, "own"'), ("sponge-drop", 'toySounds.sponge, "own"'),
-                            ("sponge-contact", 'toySounds.plastic, "contact"')):
+                            ("sponge-scrub", 'toySounds.sponge, "wipe"'), ("sponge-contact", 'toySounds.plastic, "contact"')):
             self.assertIn(f'toyScene.addEventListener("babyz-{event}", () => playFoley({call}));', html)
         self.assertIn("Drag the sponge out of the open food closet too, and release it slowly over the closet to put "
                       "it back.", html)
@@ -1020,7 +1022,7 @@ class KitchenSceneTests(unittest.TestCase):
         # with its resting, grabbed, dropped and scrubbing frames.
         self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-rag" '
                       'data-toy-kind="rag" tabindex="0" role="button" aria-label="Rag" aria-pressed="false" '
-                      'data-room="Kitchen" transform=', scene)
+                      'data-room="Kitchen" data-toy-class="10060" transform=', scene)
         self.assertEqual(re.findall(r'<image data-toy-frame="(\w+)"', scene),
                          ["RestingA", "GrabbedA", "DroppedA", "Scrubbing", "Scrubbing"])
         # One of its five drops for a pickup and a slow drop, one of its six wipes for a scrub, and flavor 8's
@@ -1102,7 +1104,7 @@ class KitchenSceneTests(unittest.TestCase):
                           ("kitchen-cracker-3", ""), ("kitchen-cracker-4", ""), ("", "spoon-view")])
         self.assertIn('<svg class="movable-toy" viewBox="0 0 400 410"><g id="kitchen-cracker-box" '
                       'data-toy-kind="cracker-box" tabindex="0" role="button" aria-label="Cracker Box" '
-                      'aria-pressed="false" data-room="Kitchen" data-toy-size="100" transform=', scene)
+                      'aria-pressed="false" data-room="Kitchen" data-toy-size="100" data-toy-class="10018" transform=', scene)
         for n in range(1, 5):
             self.assertIn(f'<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-cracker-{n}" '
                           'data-toy-kind="cracker" tabindex="0" role="button" aria-label="Cracker" aria-pressed="false" '
@@ -1164,7 +1166,7 @@ class KitchenSceneTests(unittest.TestCase):
                          [("kitchen-cookie-jar", ""), ("kitchen-cookie", ""), ("", "spoon-view")])
         self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-cookie-jar" '
                       'data-toy-kind="cookie-jar" tabindex="0" role="button" aria-label="Cookie Jar" '
-                      'aria-pressed="false" data-room="Kitchen" data-toy-size="100" transform=', scene)
+                      'aria-pressed="false" data-room="Kitchen" data-toy-size="100" data-toy-class="10016" transform=', scene)
         self.assertIn('<svg class="movable-toy" display="none" viewBox="0 0 400 410"><g id="kitchen-cookie" '
                       'data-toy-kind="cookie" tabindex="0" role="button" aria-label="Cookie" aria-pressed="false" '
                       'data-room="Kitchen" data-edible="100" data-flavor="-1" transform=', scene)

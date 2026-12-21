@@ -782,9 +782,7 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             "Yellow Flowers Plant": ("yellow-flowers-plant", "PLANT_X2", None, ("RestingA", "GrabbedA", "DroppedA")),
             "Dogz Plush": ("dogz-plush", "CHEW_D1", None, ("RestingA", "GrabbedA", "DroppedA")),
             "Catz Plush": ("catz-plush", "CHEW_C1", None, ("RestingA", "GrabbedA", "DroppedA")),
-            # The Sponge's Scrubbing group answers only stains, which the pages do not have
-            # (babyz/toys.md#the-sponge).
-            "Sponge": ("sponge", "SPONGE_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            "Sponge": ("sponge", "SPONGE_X1", None, ("RestingA", "GrabbedA", "DroppedA", "Scrubbing")),
             # The Rag's Scrubbing group plays while the hand rubs the baby with it (babyz/toys.md#the-rag).
             "Rag": ("rag", "RAG_X1", None, ("RestingA", "GrabbedA", "DroppedA", "Scrubbing")),
             # The Towel has the Rag's code and groups (babyz/toys.md#the-towel).
@@ -1251,7 +1249,7 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         keeper = Path(__file__).resolve().parents[2] / "web/babyz/cuckoo-clock.mjs"
         layer += f'\n<script type="module">{keeper.read_text(encoding="utf-8")}</script>'
     if "Sponge" in names:
-        # One of the Sponge's five drops of its own list for a pickup and a slow drop, and flavor 8's contact
+        # The Sponge has five drops, six wipes and flavor 8's contact
         # (babyz/toys.md#the-sponge).
         sponge = PeFile(resources / "Toyz/Sponge.toy")
         sounds["sponge"] = sound_bank(sponge, sponge, language, "SOUNDS_SPONGE_X1", SPONGE_SOUNDS)
@@ -1259,6 +1257,7 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                                                 {"contact": PLASTIC_DROP}) if shared else {})
         calls += [("sponge-pickup", 'playFoley(toySounds.sponge, "own")'),
                   ("sponge-drop", 'playFoley(toySounds.sponge, "own")'),
+                  ("sponge-scrub", 'playFoley(toySounds.sponge, "wipe")'),
                   ("sponge-contact", 'playFoley(toySounds.plastic, "contact")')]
     if "Rag" in names:
         # The Rag's foley is the Sponge's code: one of its five drops for a pickup and a slow drop, one of its six wipes
@@ -1739,10 +1738,10 @@ BEACH_BALL_SOUNDS = {"pickup": range(2), "drop": range(2, 4)}
 # The Sponge's PlayFoleySound plays slot (rand() >> 2) % 5 of its own list for foley types 0 and 1, slot 5 plus
 # (rand() >> 2) % 6 for type 5, a scrub, and gives the other types to AlpoSprite::PlayFoleySound (Sponge RVA
 # 0x1570-0x1601, babyz/toys.md#the-sponge).
-SPONGE_SOUNDS = {"own": range(5)}
+SPONGE_SOUNDS = {"own": range(5), "wipe": range(5, 11)}
 # The Rag's PlayFoleySound has the Sponge's bytes, and its update plays type 5 for each scrub (Rag RVA 0x1640-0x16d1,
 # 0x15db-0x15eb, babyz/toys.md#the-rag).
-RAG_SOUNDS = {"own": range(5), "wipe": range(5, 11)}
+RAG_SOUNDS = SPONGE_SOUNDS
 # Flavor 13, the Medicine Bottle's, gives a pickup one of global slots 39 to 41 and a slow drop and a contact one of
 # slots 23 to 25 (AlpoSprite::PlayFoleySound, VA 0x643791).
 FLAVOR_13_SOUNDS = {"pickup": range(39, 42), "contact": range(23, 26)}
