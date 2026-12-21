@@ -166,6 +166,14 @@ export function headTurns({head, headTurn}) {
   return index => balls.has(index) ? headTurn : null;
 }
 
+// IsAnArmRBall (0x4273d0) selects areas 4 and 9, disjoint from the head.
+// The right shoulder itself (key ball 11) belongs to the torso.
+const RIGHT_ARM = new Set([31, 48, 50, 52, 54, 56, 58, 89, 91, 93, 99, 101, 117, 119, 120, 121]);
+function partTurns(model) {
+  const head = headTurns(model);
+  return model.armTurn ? index => RIGHT_ARM.has(index) ? model.armTurn : head(index) : head;
+}
+
 // IsATorsoBall (0x427410) includes all head areas (also hair and headwear), arm
 // areas 4, 5, 9 and 10 of the baby's body table (0x6cc8cc), and five other balls.
 // The two grip points 120 and 121 inherit area 4 from ball 119 in each stock form.
@@ -200,12 +208,15 @@ export function projectBallModel(model) {
   // The Spoon also aims the YZ rotation at +0x44, separate from XY (+0x48) and the final after-tilt.
   const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: model.rotationYZ ?? 0,
                  tilt: model.tilt ?? afterTilt(model)};
-  const turnOf = headTurns(model);
+  const turnOf = partTurns(model);
   const points = frame.map((record, index) => {
     if (record === null) return [PARKED, PARKED, PARKED];
     const turn = turnOf(index);
     let position = record.slice(0, 3);
-    if (turn) position = rotateHeadPoint(position, turn, frame[model.head.neck].slice(0, 3)).map(short);
+    if (turn) {
+      const pivot = RIGHT_ARM.has(index) && model.armTurn ? 95 : model.head.neck;
+      position = rotateHeadPoint(position, turn, frame[pivot].slice(0, 3)).map(short);
+    }
     // The torso turns about key ball 9, the belly, after the other body parts (0x487475).
     const torso = torsoTurnOf(model, index);
     if (torso) position = rotateHeadPoint(position, torso, frame[4].slice(0, 3)).map(short);
@@ -367,7 +378,7 @@ export function eyelashLines({lengths, angle, spacing}, left, [x, y], half, {edg
 export function drawBallModel(model, depthOrder = null, overBall = null, inPlace = false) {
   const {palette, balls, frame} = model;
   const {fur, lineFur} = surfaceLookups();
-  const {actor, points, halves, bounds} = projectBallModel(model), turnOf = headTurns(model);
+  const {actor, points, halves, bounds} = projectBallModel(model), turnOf = partTurns(model);
   const drawn = index => balls[index].shown && halves[index] > 0;
   const width = bounds[2] - bounds[0], height = bounds[3] - bounds[1];
   const data = new Uint8ClampedArray(width * height * 4);
@@ -549,11 +560,10 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
     const source = ball.texture === null ? null : sources[ball.texture], torso = torsoTurnOf(model, index);
     let turn = [0, 0];
     if (source) {
-      // SetBallTextureInfo turns the ball's basis by its frame angles, its head's turn and the sprite's turn and
-      // after-tilt (VA 0x48b33a).
-      const {size, fuzz} = nativeBallSize(half, ball.fuzz, ball.outline), head = turnOf(index);
+      // SetBallTextureInfo turns the basis by the frame, body part, torso and sprite angles (0x48b33a).
+      const {size, fuzz} = nativeBallSize(half, ball.fuzz, ball.outline), part = turnOf(index);
       const [first] = rawOrientationTrace([frame[index].slice(3)], source.width, source.height, size + fuzz,
-                                          head && [head], null, [actor], torso);
+                                          part && [part], null, [actor], torso);
       turn = [first.horizontal, first.vertical];
     }
     const iris = eyes.get(index), covered = iris !== undefined && drawn(iris) ? [] : null;

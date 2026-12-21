@@ -4290,6 +4290,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x58aeba, 0x58afef, 0x58affd). The hand stays at the grip as the toy turns.
     const grip = seat?.state === "suckle" ? seat.grip : seat?.suckle?.grip;
     if (grip) detail.torsoTarget = grip;
+    // State 40 aims at the sprite but tracks the cursor with the torso, except
+    // during the crawl's reach (action 366, 0x55f04e). Grabbing ends that tracking.
+    const reach = seat?.reach;
+    if (reach?.arm) {
+      detail.armTarget = reach.arm;
+      if (!reach.grabbed && reach.reachState !== 28) detail.torsoTarget = handPoint();
+    }
     doc.dispatchEvent?.(new CustomEvent("babyz-baby-frame", {detail}));
     headTurn = detail.head?.[0] ?? 0;
     return detail.shift;
@@ -9547,6 +9554,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     reachUpdate(reach);
   }
+  function reachOffset(previous = 0) {
+    // State 40 draws separately for each axis (0x55e4dd, 0x55e558).
+    if (percentChance(5)) return rand2(-5, 5, random);
+    return percentChance(20) ? previous + rand2(-2, 2, random) : previous;
+  }
   function reachUpdate(reach) {
     // State 40 counts the updates it starts in its reach state, and from the sixth tests the hand
     // (0x55e793-0x55e869). A fumble attaches the toy at ball 119 and lets it go at once with
@@ -9554,6 +9566,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Without an interactor state 40 samples the cursor anew each update, matching the wanted concept
     // before testing universal ball 7 against the toy (0x55e738-0x55e7e0).
     if (reach.blocks && !reach.grabbed) reach.toy = offeredBlock();
+    if (!reach.grabbed && reach.inReach && doc.getElementById(shownId()).dataset.rightShoulder) {
+      const at = reach.blocks ? handPoint() : drawPoint(reach.toy.rect ?? heldRect(reach.toy));
+      const {yaw, pitch, roll = 0} = reach.arm ?? {};
+      reach.arm = {at, yaw: reachOffset(yaw), pitch: reachOffset(pitch), roll: percentChance(20) ? rand2(-5, 5, random) : roll};
+    }
     if (!reach.grabbed && reach.inReach && seat.script === reach.reachState &&
         ++reach.count >= 6 && reach.toy && handInToy(reach.toy)) {
       // The grab sets byte 0x51e5 (VA 0x55ec98), which keeps the baby from being tickled from then on
@@ -9574,6 +9591,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // the baby draws the duration and strength of emotion 0 about the toy (0x55ea2a-0x55eaf3).
       if (reach.toy.grabable !== false && !takeToy(reach.toy, undefined, true)) return finishReach(reach, 4);
       reach.grabbed = true;
+      if (reach.arm) reach.arm = {roll: reach.arm.roll};
       seat.queue.length = 0;
       seat.neutral = reach.reachState;
       push(reach.grab);

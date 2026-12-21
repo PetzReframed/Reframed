@@ -603,7 +603,32 @@ then the torso about ball 4, before scaling and turning the whole baby
 attachments, the arm areas, the two grip points and balls 10, 11, 94, 95 and 122.
 The same order of turns applies to eye axes, paint and textures, without translating
 those directions to a pivot. The hand and mouth positions and hit areas come from
-the turned frame. Independent arm tracking during reaches remains open.
+the turned frame.
+
+### Reaching for a toy
+
+When the baby [reaches](toys.md#the-offer-and-the-reach-on-the-pages), the head
+watches the toy and the right arm aims at the middle of its drawing. The torso
+follows the cursor at rate 400, except during the crawling reach, action 366
+(`0x55f04e–0x55f070`). A baby waiting for a block has no target sprite, so its
+arm aims at the cursor too.
+
+State 40 measures from the previous frame's right shoulder, key ball 11,
+using the same 64-pixel limit as the torso (`0x55e372–0x55e4dc`). Each update
+gives yaw and pitch independent 5 percent chances to replace an offset with
+a value from −5 to 5. Otherwise a 20 percent chance adds −2 to 2 to that
+offset. The arm subtracts the torso's previous yaw and pitch and adds 30 to
+the pitch. A third draw gives the roll a 20 percent chance to take a new
+value from −5 to 5 (`0x55e4dd–0x55e6e6`). The three channels accelerate by
+5/3 up to five units per update. Their limits are −20 to 64, ±35 and ±10.
+
+The drawing turns body areas 4 and 9 around shoulder ball 95 before the
+torso turns. This carries the sleeve's paint and texture, the hand used for
+contact (91) and the two grips (120 and 121). A grab ends torso tracking and
+aims arm yaw and pitch back at zero. Arm roll stays until state 40 ends
+(`0x55ec3c–0x55ec8f`, `0x55e241–0x55e275`). Grip 121 has zero offset from
+119 in every stock appearance, so the attached toy stays on the same point
+through the grab's cue 2.
 
 ## A saved appearance
 
@@ -789,6 +814,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 | Bug | Summary |
 | --- | --- |
 | [Babies stayed rigid while drinking](bugs/port/floor-suckle-torso.md) | The upper body follows the hand while the baby drinks and returns to rest on release. |
+| [Babies reached past an offered toy](bugs/port/reach-arm.md) | The right arm follows the toy and the moving hand determines contact. |
 | [The stock baby missed landings at a book or instrument](bugs/port/hidden-landing-point.md) | The landing point follows the baby even when omitted from the drawing. |
 | [The baby and the 3D toys were drawn without the after-tilt](bugs/port/the-baby-and-the-3d-toys-were-drawn-without-the-after-tilt.md) | The pages turned the balls of the baby and the 3D toys without the tilt that the original gives every ball model by its turn. |
 | [The baby's face never moved](bugs/port/the-babys-face-never-moved.md) | A baby drawn in the browser kept the mouth and the brows of its action's frames, so its mouth never opened for food and its chews and its voice moved nothing. |

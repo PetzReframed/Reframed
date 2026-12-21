@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {afterTilt, drawBallModel, drawEye, eyeBasis, projectBallModel} from "../../web/babyz/ball-model-drawing.mjs";
+import {dressedForm} from "../../web/babyz/clothing.mjs";
 import {createEyes, drawnEyes} from "../../web/babyz/eyes.mjs";
 import {babyDepthOrder, bindLiveModels, drawBabyFrame, liveFrameAttributes, pathCovers, pictureMarkup, playableDollFrame, runPath,
         turnShift, unpackFrame} from "../../web/babyz/live-models.mjs";
@@ -688,6 +689,35 @@ test("the torso turns after the head and carries the arm and eye axes but leaves
   assert.deepEqual(eyeBasis(model, actor), [[-256, 0, 0], [0, 0, -256]]);
 });
 
+test("the reach arm turns about the right shoulder before the torso and carries both grips", () => {
+  const frame = Array.from({length: 122}, () => [10, 0, -25, 0, 0, 0]);
+  frame[4][2] = 5;
+  frame[95][2] = -5;
+  const model = form({frame, baseBallCount: 120, balls: frame.map(() => ball()),
+    armTurn: [64, 0, 0], torsoTurn: [64, 0, 0]});
+  const {points} = projectBallModel(model);
+  for (const index of [48, 91, 119, 120, 121]) assert.deepEqual(points[index], [0, 0, 25]);
+  assert.deepEqual(points[95], [0, 0, 5]);
+  assert.deepEqual(points[90], [-20, 0, 5]);
+});
+
+test("paint and texture on a sleeve follow the reach arm before the torso", () => {
+  const frame = Array.from({length: 120}, () => [0, 0, 0, 0, 0, 0]);
+  const texture = {width: 16, height: 16, colors: PALETTE.map((_, i) => i),
+    pixels: Buffer.from([...PALETTE.keys()]).toString("base64")};
+  const mark = {ball: 48, size: 30, direction: [0, 0, -1], project: false, fill: 215, fuzz: 0, texture: -1};
+  const balls = frame.map((_, i) => ball({shown: i === 48, diameter: 30}));
+  for (const textured of [false, true]) {
+    const sleeve = {kind: 6, balls: [[48, 21, -1, 0, -1, 0, textured ? 0 : -1]], paintBalls: textured ? [] : [mark]};
+    const model = dressedForm(form({frame, balls, baseBallCount: 120,
+      clothing: {worn: ["sleeve"], garments: {sleeve}, textures: [texture]}}));
+    // With coincident pivots, pitch then yaw matches a combined turn of the same ball.
+    const combined = drawBallModel({...model, armTurn: [0, 10, 0], torsoTurn: [25, 0, 0]}).data;
+    assert.deepEqual(combined, drawBallModel({...model, head: {neck: 1, balls: [48]}, headTurn: [25, 10, 0]}).data);
+    assert.notDeepEqual(combined, drawBallModel({...model, torsoTurn: [25, 0, 0]}).data);
+  }
+});
+
 test("paint and texture directions follow a torso turn after a head nod", () => {
   // Coincident pivots isolate the surface. A head nod followed by a torso yaw
   // has the same order as those two angles on a single head turn.
@@ -730,6 +760,37 @@ test("a repeated suckle frame updates its drawing, mouth and hit areas with the 
   }
   for (let i = 0; i < 12; i++) show();
   assert.equal(group.dataset.suckleBall, "10,-20");
+  assert.equal(group.innerHTML, straight);
+});
+
+test("a repeated reach arm pose moves the hit area and both the displayed and read-ahead grips", () => {
+  const frame = Array.from({length: 120}, () => [0, 0, 0, 0, 0, 0]);
+  frame[91][2] = frame[119][2] = -64;
+  const baby = form({frames: {10: {frame}}, groups: [["reach", 10, {}], ["grab", 10, {}]], baseBallCount: 120,
+    balls: Array.from({length: 122}, (_, i) => ball({shown: i === 91})), addedGroups: [0, 0],
+    attached: {120: [119, 0, 0, -10], 121: [119, 0, 0, 0]},
+    ballPoints: {"data-hand-ball": 91, "data-pivots": [119, 120, 121]},
+    head: {neck: 81, balls: [63], yaw: [-35, 35], pitch: [-20, 25]}});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}};
+  const {place, listeners} = shownPlace(elements);
+  place.attributes.href = "#reach";
+  const show = armTarget => listeners["babyz-baby-frame"]({detail: {place, armTarget}});
+  show();
+  const group = elements.reach, straight = group.innerHTML;
+  assert.equal(group.dataset.rightShoulder, "0,0");
+  show({at: [40, 230], yaw: 0, pitch: 0, roll: 0});
+  const {handBall, hitBalls, pivots} = group.dataset;
+  assert.notEqual(handBall, "0,0");
+  assert.notEqual(group.innerHTML, straight);
+  assert.deepEqual(JSON.parse(hitBalls), [[91, ...handBall.split(",").map(Number), 5]]);
+  assert.equal(pivots.split(" ")[0], handBall);
+  assert.equal(pivots.split(" ")[2], handBall);
+  listeners["babyz-baby-frame"]({detail: {place, read: "grab"}});
+  assert.equal(elements.grab.dataset.pivots, pivots);
+  for (let i = 0; i < 10; i++) show({roll: 0});
+  assert.equal(group.dataset.handBall, "0,0");
   assert.equal(group.innerHTML, straight);
 });
 

@@ -58,7 +58,7 @@ const sitting = count => Array(count).fill(["crib-sit-0"]);
 // ball 70 five pixels below it, ball 63 ten pixels above it and ball 91 twenty below it. Let go at (500, 590) the baby
 // lands where it is. The ball the hand holds is 36 pixels square, at `toyAt`. `reach` false leaves the reach out of
 // the pose view.
-function floorBaby({words = [], size = "41", reach = true, toyAt = "translate(482 592)"} = {}) {
+function floorBaby({words = [], size = "41", reach = true, arm = false, toyAt = "translate(482 592)"} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -87,7 +87,7 @@ function floorBaby({words = [], size = "41", reach = true, toyAt = "translate(48
   };
   const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
                                      landingBall: "0,5", frameHeight: "24", headBall: "0,-10", handBall: "0,20",
-                                     pickupSequence: "held-reference-", ...extra}});
+                                     pickupSequence: "held-reference-", ...(arm && {rightShoulder: "-10,-8"}), ...extra}});
   const nodes = {"baby-touch": {}};
   for (const id of ["entry-reference-0", "held-reference-0", "held-still-0", "held-moving-0"]) nodes[id] = frame({});
   for (const [prefix, [count, states]] of Object.entries(GROUPS)) {
@@ -108,7 +108,10 @@ function floorBaby({words = [], size = "41", reach = true, toyAt = "translate(48
     Math: {random: () => draws(words)() / 32768},
   };
   const events = [], {hear: hearLook, looks} = lookList();
-  const doc = {getElementById: id => nodes[id] ?? null, dispatchEvent: hearLook};
+  const doc = {getElementById: id => nodes[id] ?? null, dispatchEvent(event) {
+    hearLook(event);
+    if (event.type === "babyz-baby-frame" && !event.detail.read) events.push(["frame", event.detail]);
+  }};
   bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]), detail => events.push(["scuffle", detail]),
                   goal => events.push(["resume", goal]), (type, detail) => events.push([type, detail]));
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
@@ -171,6 +174,32 @@ test("a ball offered in front of the face is reached for, and a fresh baby fumbl
   // The movable toy module lets go of the ball, and Babble plays on, with no draw but its vocalization's.
   baby.letGo();
   assert.deepEqual(baby.updates(3), [["planner-0"], ["planner-1"], ["crib-sit-0"]]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the reach arm aims at the moving toy while the torso tracks the cursor, then releases both", () => {
+  const baby = floorBaby({arm: true, words: [0, 0, ...talk(20), 300]});
+  const last = () => baby.kinds("frame").at(-1);
+  baby.land();
+  baby.hold();
+  baby.updates(23);
+  assert.equal(last().armTarget, undefined);
+  // Each 5 percent draw resets an offset, here to +5 and -5. Set roll to 0.
+  baby.words.push(0, 40, 0, 0, 0, 20);
+  baby.update();
+  assert.deepEqual(last().armTarget, {at: [500, 610], yaw: 5, pitch: -5, roll: 0});
+  assert.deepEqual(last().torsoTarget, [500, 590]);
+  baby.toy.transform = "translate(492 592)";
+  // Only yaw makes its 20 percent draw, adding 2 to the previous offset.
+  baby.words.push(20, 16, 16, 20, 80, 80);
+  baby.update();
+  assert.deepEqual(last().armTarget, {at: [510, 610], yaw: 7, pitch: -5, roll: 0});
+  assert.deepEqual(last().torsoTarget, [500, 590]);
+  baby.letGo();
+  baby.words.push(0, 0);
+  baby.update();
+  assert.equal(last().armTarget, undefined);
+  assert.equal(last().torsoTarget, undefined);
   assert.deepEqual(baby.words, []);
 });
 

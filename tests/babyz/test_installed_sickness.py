@@ -623,9 +623,11 @@ class RebuiltSicknessTests(unittest.TestCase):
                 form = {**master, **lnz_sections(module.get("LNZ", name))}
                 self.assertEqual(len(form["ballz info"]), 120)
                 self.assertEqual(form["key balls"][9].split()[0], "4")
+                self.assertEqual(form["key balls"][11].split()[0], "95")
                 # Points 120 and 121 take the body area of ball 119. The mouth follows the head.
                 grips = [numbers(row) for row in form["add ball"][:2]]
                 self.assertEqual([(row[0], row[11]) for row in grips], [(119, 0), (119, 0)])
+                self.assertEqual(tuple(grips[1][1:4]), (0, 0, 0))
                 self.assertIn(123, baby_head(form, 120)["balls"])
 
     def test_the_spots_come_with_the_adoptable_appearances(self):

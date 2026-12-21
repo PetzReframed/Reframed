@@ -201,6 +201,38 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5cf1d1, "call", "dword ptr [edx + 0x8e4]"), (0x5cf384, "call", "dword ptr [edx + 0x8e4]")])
         self.assertEqual(self.read(0x5cfd9e, 13).hex(), "558bec51894dfc8be55dc21000")
 
+    def test_state_40_aims_the_right_arm_from_the_shoulder_before_the_grasp(self):
+        # IsAnArmRBall includes areas 9 and 4. Key ball 11 anchors this arm's turn.
+        self.same([(0x4273e9, "cmp", "dword ptr [eax], 9"), (0x4273f1, "cmp", "dword ptr [ecx], 4"),
+                   (0x55e372, "mov", "edx, 0xb"), (0x55e3ba, "call", "0x4857c4"),
+                   (0x55e45d, "cmp", "dword ptr [ebp - 0x68], 0x40")])
+        areas = struct.unpack("<240i", self.read(0x6cc8cc, 960))[::2]
+        self.assertEqual([i for i, area in enumerate(areas) if area in {4, 9}],
+                         [31, 48, 50, 52, 54, 56, 58, 89, 91, 93, 99, 101, 117, 119])
+        for defaults, aim, reset in [(0x55e0bf, 0x55e67f, 0x55e241), (0x55e0fa, 0x55e69d, 0x55e25b),
+                                     (0x55e135, 0x55e6e6, 0x55e275)]:
+            self.same([(defaults, "push", "0"), (defaults + 2, "push", "0x5a"), (defaults + 4, "push", "3"),
+                       (defaults + 6, "push", "0x1f4"), (defaults + 0x20, "call", "0x4ae569"),
+                       (aim, "call", "0x4ae505"), (reset, "call", "0x4ae49d")])
+        # Each of yaw and pitch draws first for a new offset and otherwise for a change to it.
+        for draw in (0x55e4f0, 0x55e56b):
+            self.same([(draw, "cmp", "edx, 5"), (draw + 0x13, "call", "0x4f9165"),
+                       (draw + 0x39, "cmp", "edx, 0x14"), (draw + 0x4c, "call", "0x4f9165")])
+        # Subtract torso channels 12 and 13 and add 30 to pitch. Roll gets its own draw.
+        self.same([(0x55e603, "mov", "edx, 0xc"), (0x55e621, "sub", "edx, dword ptr [ebp - 0x180]"),
+                   (0x55e633, "mov", "eax, 0xd"), (0x55e651, "sub", "eax, dword ptr [ebp - 0x184]"),
+                   (0x55e657, "add", "eax, 0x1e"), (0x55e66a, "mov", "edx, 9"), (0x55e688, "mov", "edx, 0xa"),
+                   (0x55e6b5, "cmp", "edx, 0x14"), (0x55e6d1, "mov", "ecx, 0xb")])
+        # Except for action 366 the torso tracks the cursor at rate 400. A grab ends tracking
+        # and returns both arm aims to zero even before the three resets on state exit.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x14c), 0x4db4fc)
+        self.same([(0x55f04e, "cmp", "dword ptr [eax + 0x5420], 0x16e"), (0x55f058, "je", "0x55f076"),
+                   (0x55f05a, "push", "0x190"), (0x55f05f, "mov", "ecx, dword ptr [0x7c71a0]"),
+                   (0x55f066, "push", "1"), (0x55f070, "call", "dword ptr [eax + 0x14c]"),
+                   (0x55ec3c, "push", "0"), (0x55ec53, "call", "0x4ae505"),
+                   (0x55ec58, "push", "0"), (0x55ec6f, "call", "0x4ae505"),
+                   (0x55ec85, "push", "0"), (0x55ec8f, "call", "dword ptr [edx + 0x14c]")])
+
     def test_a_baby_that_can_crawl_can_reach_for_a_flying_sprite_without_taking_it(self):
         self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x624, 0x818, 0x49c, 0x9d0, 0x5ec)],
                          [0x44a03c, 0x52cf9c, 0x5d7cea, 0x52fc6e, 0x52fa4d])

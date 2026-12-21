@@ -44,6 +44,43 @@ test("the suckling torso tracks from the belly independently of a look and settl
   assert.equal(look.torso(), null);
 });
 
+test("the reach arm turns from its own shoulder and compensates for the torso's previous turn", () => {
+  const look = createLook(HEAD);
+  const sight = {...AHEAD, shoulder: [500, 300], belly: [500, 350]};
+  const target = {at: [440, 350], yaw: 2, pitch: -2, roll: 4};
+  const update = () => {
+    look.step(sight, [440, 350], target);
+    return look.arm();
+  };
+  // Each axis has a top speed of 5 and accelerates at 5/3.
+  assert.deepEqual(update(), [2, -2, 2]);
+  assert.deepEqual(update(), [5, -5, 4]);
+  for (let i = 0; i < 20; i++) update();
+  // (60, -50) capped at 64 gives (49, -40). Subtract the 30-unit torso turn
+  // and add the 30-unit pitch bias and the two offsets.
+  assert.deepEqual(look.torso(), [30, 0, 0]);
+  assert.deepEqual(look.arm(), [21, -12, 4]);
+  // The grab brings the two aims back to zero. Roll resets on state exit.
+  for (let i = 0; i < 15; i++) look.step(sight, null, {roll: 4});
+  assert.deepEqual(look.arm(), [0, 0, 4]);
+  steps(look, 8);
+  assert.equal(look.arm(), null);
+});
+
+test("the reach arm respects asymmetric limits with no torso turn from a crawl", () => {
+  const look = createLook(HEAD), sight = {...AHEAD, shoulder: [500, 300], turn: 12};
+  const aim = at => {
+    for (let i = 0; i < 40; i++) look.step(sight, null, {at, yaw: 0, pitch: 0, roll: 0});
+    return look.arm();
+  };
+  assert.deepEqual(aim([580, 280]), [-20, 35, 0]);
+  assert.deepEqual(aim([400, 300]), [52, 30, 0]);
+  assert.deepEqual(aim([500, 300]), [0, 30, 0]);
+  assert.equal(look.torso(), null);
+  look.fresh();
+  assert.equal(look.arm(), null);
+});
+
 test("the head follows a look at a point with a rising speed and stops at its limits", () => {
   const look = createLook(HEAD);
   assert.deepEqual(look.head(), [0, 0, 0]);

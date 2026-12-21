@@ -838,6 +838,9 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     if (form.baseBallCount > 4 && form.ballPoints?.["data-pillow-ball"] !== 4) {
       form.ballPoints = {...form.ballPoints, "data-belly-ball": 4};
     }
+    if (form.baseBallCount === 120 && form.ballPoints?.["data-hand-ball"] === 91) {
+      form.ballPoints = {...form.ballPoints, "data-right-shoulder": 95};
+    }
     // Older house pages can lack the drum and book pivot in their base scripts.
     const idle = form.landingBall !== undefined && doc.getElementById("baby-scripts");
     if (idle) {
@@ -901,10 +904,10 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   const markup = ({id, picture, held, group}) => pictureMarkup(picture, {
     dx: -x, dy: -y, clipId: `live-eye-${id}`, lookAtUser: Boolean(gaze?.checked),
     overId: {[group.dataset.trayBall]: `${id}-over-tray`, [held]: `${id}-over-toy`}});
-  function write(group, turn, layers, head, roll, torsoTurn, picture) {
+  function write(group, turn, layers, head, roll, torsoTurn, armTurn, picture) {
     // The data of a live group from its frame's balls at a turn and a roll of the baby and a turn of its head, with the
     // layers its place names.
-    const key = `${dressing} ${turn} ${roll} ${head} ${torsoTurn} ${layers}`;
+    const key = `${dressing} ${turn} ${roll} ${head} ${torsoTurn} ${armTurn} ${layers}`;
     // HitTestForClothes reads the displayed depth order backwards (0x48a1b9–0x48a1e2).
     // A cached or read-ahead pose can have the same coordinates but a different order at ties.
     if (written.get(group) === key) {
@@ -912,8 +915,8 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
         ([ball, bx, by, half]) => [ball, bx - x, by - y, half])));
       return;
     }
-    const attributes = liveFrameAttributes({...dressed, roll, torsoTurn}, group.dataset.liveFrame, form.ballPoints, turn,
-                                           layers, head, picture?.depthOrder.order);
+    const attributes = liveFrameAttributes({...dressed, roll, torsoTurn, armTurn}, group.dataset.liveFrame,
+                                           form.ballPoints, turn, layers, head, picture?.depthOrder.order);
     for (const [name, value] of Object.entries(attributes)) group.setAttribute(name, value);
     written.set(group, key);
   }
@@ -957,11 +960,11 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   const lashLids = () => form?.eyelashes && eyes ? Object.values(eyes.lids).join(" ") : "";
   // Draws a live frame from what its record holds, its lashes with the lids as they are now, which the record keeps.
   function paint(frame) {
-    const {group, number, turn, roll, layers, head, held} = frame, tray = group.dataset.trayBall;
+    const {group, number, turn, roll, layers, head, held, torsoTurn, armTurn} = frame, tray = group.dataset.trayBall;
     const overBall = tray === undefined ? (held === null ? null : Number(held))
       : held === null ? Number(tray) : [Number(held), Number(tray)];
     frame.lids = lashLids();
-    frame.picture = drawBabyFrame({...dressed, roll, torsoTurn: frame.torsoTurn, lids: eyes?.lids}, number, depthOrder, turn,
+    frame.picture = drawBabyFrame({...dressed, roll, torsoTurn, armTurn, lids: eyes?.lids}, number, depthOrder, turn,
                                   overBall, layers, head, held !== null);
     depthOrder = frame.picture.depthOrder;
     group.innerHTML = markup(frame);
@@ -975,15 +978,16 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     // A prepared frame exists at turn 0 only with its head ahead, as it was prepared, and no layer is added to it.
     const number = group?.dataset.liveFrame, head = number === undefined ? null : look.head();
     const torsoTurn = number === undefined ? null : look.torso();
+    const armTurn = number === undefined ? null : look.arm();
     if (last?.id === id && last.turn === turn && last.roll === roll && last.layers === layers &&
-        String(last.torsoTurn) === String(torsoTurn) &&
+        String(last.torsoTurn) === String(torsoTurn) && String(last.armTurn) === String(armTurn) &&
         String(last.head) === String(head) && last.dressing === dressing && last.held === held) {
       return last;
     }
-    const frame = {id, group, picture: null, turn: 0, roll: 0, layers, head, torsoTurn, dressing, held};
+    const frame = {id, group, picture: null, turn: 0, roll: 0, layers, head, torsoTurn, armTurn, dressing, held};
     if (number !== undefined) {
       paint(Object.assign(frame, {number, turn, roll}));
-      write(group, turn, layers, head, roll, torsoTurn, frame.picture);
+      write(group, turn, layers, head, roll, torsoTurn, armTurn, frame.picture);
       // The hand can cross the tray in depth. Tell the playback which pair of <use> goes behind the other,
       // including a pickup that changed data-held-ball after the frame was first shown.
       if (frame.picture.over?.next) {
@@ -1002,13 +1006,12 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   }
   // What a look at a point starts from: where the neck lies in the scene in the frame the place shows, the ball the
   // hand picks the baby up by, and the baby's turn in that frame.
-  function sight(place, torsoTarget) {
+  function sight(place, torsoTarget, armTarget) {
     const frame = shown.get(place), data = frame?.group?.dataset;
-    const grab = data?.grabCenter?.split(",").map(Number);
-    const belly = torsoTarget && (data?.bellyBall ?? data?.pillowBall)?.split(",").map(Number);
     const at = /^translate\((\S+) (\S+)\)$/.exec(place.getAttribute("transform"))?.slice(1).map(Number);
-    return {neck: grab && at ? [at[0] + grab[0], at[1] + grab[1]] : null,
-            belly: belly && at ? [at[0] + belly[0], at[1] + belly[1]] : null, turn: frame?.turn ?? 0};
+    const point = pair => pair && at ? pair.split(",").map((value, axis) => at[axis] + Number(value)) : null;
+    return {neck: point(data?.grabCenter), belly: point(torsoTarget && (data?.bellyBall ?? data?.pillowBall)),
+            shoulder: point(armTarget && data?.rightShoulder), turn: frame?.turn ?? 0};
   }
   doc.addEventListener("babyz-baby-look", ({detail}) => look[detail.kind](detail, sight(detail.place)));
   doc.addEventListener("babyz-baby-frame", event => {
@@ -1020,15 +1023,16 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
       const group = doc.getElementById(read);
       if (group?.dataset.liveFrame !== undefined) {
         write(group, Number(place.getAttribute("data-turn") ?? 0), layersOf(place), look.head(),
-              Number(place.getAttribute("data-roll") ?? 0), look.torso());
+              Number(place.getAttribute("data-roll") ?? 0), look.torso(), look.arm());
       }
       return;
     }
-    look.step(sight(place, event.detail.torsoTarget), event.detail.torsoTarget);
+    const {torsoTarget, armTarget} = event.detail;
+    look.step(sight(place, torsoTarget, armTarget), torsoTarget, armTarget);
     const last = shown.get(place), now = show(place);
     if (now.head) event.detail.head = now.head;
     if (last?.number !== undefined && (last.turn !== now.turn || last.roll !== now.roll)) {
-      const before = last.torsoTurn ? {...dressed, torsoTurn: last.torsoTurn} : dressed;
+      const before = last.torsoTurn || last.armTurn ? {...dressed, torsoTurn: last.torsoTurn, armTurn: last.armTurn} : dressed;
       event.detail.shift = turnShift(before, last.number, last.turn, now.turn, now.number ?? last.number, last.layers,
                                      last.head, last.roll, now.roll);
     }
