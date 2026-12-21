@@ -270,6 +270,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [Switching babies counted play as time away](bugs/port/switch-quiet-visit.md)
 - [Hair edits disappeared on import](bugs/port/saved-hair.md)
 - [Imported babies lost their painted markings](bugs/port/saved-paint.md)
 - [A download could miss new toys after a baby developed preferences](bugs/port/download-toy-preferences.md)

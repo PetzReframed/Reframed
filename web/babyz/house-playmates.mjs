@@ -149,7 +149,7 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     const picked = checked();
     if (picked.length > 2) return;
     try {
-      flushProgress();
+      flushProgress(true);
     } catch (error) {
       show(error.message);
       return;
@@ -222,7 +222,7 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
     addChoice,
     rename(name) { if (listeners.length) listeners[0].textContent = name; },
     currentFile(id) { return guests?.find(guest => guest.id === id)?.storage.currentFile(); },
-    flushProgress() { for (const guest of guests ?? []) guest.storage.flushProgress(); },
+    flushProgress(endingVisit) { for (const guest of guests ?? []) guest.storage.flushProgress(endingVisit); },
     stop() {
       stopped = true;
       for (const guest of guests ?? []) {

@@ -1212,8 +1212,8 @@ for (const imported of [false, true]) {
   });
 }
 
-for (const restoring of [false, true]) {
-  test("ZIP transfer dates only playing babies " + (restoring ? "kept on Restore" : "in Back Up"), async () => {
+for (const action of ["Back Up", "Restore", "Switch Baby"]) {
+  test(action + " dates only the babies in the current visit", async () => {
     const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
     const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
     const start = 1_000_000_000, lastMealTime = start - 60;
@@ -1238,8 +1238,12 @@ for (const restoring of [false, true]) {
     page.develop(progress);
     guest.develop(progress);
     time += 60;
-    const target = restoring ? storage : memoryStorage();
-    if (restoring) {
+    const target = action === "Back Up" ? memoryStorage() : storage;
+    if (action === "Switch Baby") {
+      const before = reloads;
+      page.switch(inactive);
+      assert.equal(reloads, before + 1, page.status());
+    } else if (action === "Restore") {
       const {file} = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Kitchen"]])});
       const chooser = page.nodes["babyz-restore-file"], before = reloads;
       chooser.files = [file];
@@ -1256,6 +1260,7 @@ for (const restoring of [false, true]) {
     const active = readCareFields(readKeptBaby(target, id).save);
     assert.deepEqual([active.savedTime, care(first).savedTime, care(inactive).savedTime], [time, time, start]);
     assert.deepEqual([active.lastMealTime, care(first).lastMealTime], [lastMealTime, lastMealTime]);
+    if (action === "Switch Baby") open(target).switch(id);
     const friend = roomPage("Playroom");
     friend.nodes["baby-energy"] = {dataset: {}};
     const next = open(target, {bindPlaymates(doc, {bind}) { return bind(friend.doc, first); }});

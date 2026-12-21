@@ -727,9 +727,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       show(error.message);
     }
   });
-  function flushProgress() {
-    playmates?.flushProgress();
-    if (kept) keepProgress?.();
+  function flushProgress(endingVisit = false) {
+    playmates?.flushProgress(endingVisit);
+    // A house switch stops pagehide saves. Count the quiet part of the visit as play
+    // for the 181-minute absence check, without changing the last meal.
+    if (kept && endingVisit && (adoptionId || imported)) saveBaby();
+    else if (kept) keepProgress?.();
     for (const [key, value] of pending) {
       if (kept) write(key, value);
       if (!kept) throw new Error(stale);
@@ -893,7 +896,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     function keepChanges(id, additions, returning) {
       // A failed switch must leave the current baby playable, with pending care available to retry.
-      flushProgress();
+      flushProgress(id !== null);
       if (!kept) throw new Error(stale);
       // A twin adoption adds two babies and two outfits. Publish the selection last.
       const added = [];
@@ -1225,7 +1228,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // The Baby Book also uses this name when it creates a book.
       try {
         const name = uniqueName(false), selected = appearanceInput.value;
-        if (appearance !== selected) flushProgress();
+        if (appearance !== selected) flushProgress(true);
         saveName(name, selected);
         adoptionName = section.dataset.adoptionName = nameInput.value = name;
         playmates?.rename?.(name);
@@ -1455,7 +1458,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         }
         checkSelectedImport();
         // Restoring one baby stops the guests' pagehide saves too. Keep their progress before replacing any care.
-        playmates?.flushProgress();
+        playmates?.flushProgress(true);
         // An earlier browser setting must not mask the restored care. Roll back each completed write on failure.
         const savedRoom = readKeptBaby(storage, baby.id)?.room ?? room;
         const settings = [], replaced = [];
