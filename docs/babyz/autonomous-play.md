@@ -154,7 +154,7 @@ The goal goes before the first slot whose priority is lower than its own, or, fr
 1. With slot 0 empty it calls `GenerateNewGoal` (baby slot `+0x3d8`), which adds the drawn goal at priority 75 ([the goal draw](#the-goal-draw)). An active goal at priority 60 or 50 returns to 75.
 2. A new goal, status 0, starts its plan token from the shell's update count. A goal that waited, status 2, runs again with status 1, takes its resume step if one is set and gives its plan status 2.
 3. Unless the status is 1, the goal's `Execute` runs through `DispatchGoals` (baby slot `+0x3f8`). At status 0 it sets byte `0x15c` and selects its plan, and a plan that succeeded (3) or failed (4) gives the goal status 5. A new goal then takes status 1.
-4. A goal of status 5 is deleted, `MaybeAddPauseGoal` (baby slot `+0x3dc`) adds none to an empty manager (`0x555a3f–0x555a47`), and `UpdateGoals` runs again, which draws the next goal in the same update. Any other goal runs its plan.
+4. A goal of status 5 is deleted. `MaybeAddPauseGoal` (baby slot `+0x3dc`) checks for a [toy still in hand](toys.md#playing-with-the-toy) before considering a pause. With empty hands and an empty queue it adds nothing (`0x555a3f–0x555a47`). `UpdateGoals` runs again in the same update. Any other goal runs its plan.
 
 **Between activities.** When a baby finishes a throw, a reach or a standing attempt, watch what happens before the next activity. On the floor with empty hands, the baby can sit for a moment or look around. There is no delay when the queue is empty. A request at priority 98 or higher, a return to the same toy or a toy in the player's hand also skips the pause.
 

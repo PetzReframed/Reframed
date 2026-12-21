@@ -2083,9 +2083,12 @@ export function createGoalManager(page) {
     // whose byte 0x17 is set, as goals 6 and 23 and the goals that play blocks and music set it, and its sprite is the
     // held one. A percent draw below 25 adds goal 6, the drop, at priority 99 with no sprite, and any other goal 37,
     // the throw, at priority 99 with the held sprite (0x5abe20-0x5abe9b, 0x5ac04f, babyz/toys.md#throwing-the-toy).
-    if (index !== 0) return;
-    const held = page.heldSprite?.();
-    if (!held || id === 6 || id === 37 || priority >= 100 || ((id === 21 || id === 23) && sprite === held)) return;
+    if (index === 0) releaseBefore(slots[0], page.heldSprite?.());
+  }
+  function releaseBefore({id, priority, sprite}, held) {
+    if (!held || id === 6 || id === 37 || priority >= 100) return;
+    // Instrument goals carry a description around the same toy the baby can hold.
+    if ((id === 21 || id === 22 || id === 23) && (sprite?.toy ?? sprite) === held) return;
     if (percent(page) < 25) addGoal({id: 6, priority: 99});
     else addGoal({id: 37, priority: 99, sprite: held});
   }
@@ -2377,7 +2380,11 @@ export function createGoalManager(page) {
     // MaybeAddPauseGoal after a goal ends with empty hands (0x5559bb–0x555ee9). These
     // goal classes clear byte +0x18. A continued activity on the same target also goes straight on.
     const next = slots[0];
-    if (next.id === -1 || next.priority >= 98 || !page.hasPause?.() || page.heldSprite?.() ||
+    // The held branch runs first, even when the outgoing activity emptied the queue
+    // (0x5555d2–0x5559b4). heldSprite returns the baby's own control sprite.
+    const carried = page.heldSprite?.();
+    if (carried) return releaseBefore(next, carried);
+    if (next.id === -1 || next.priority >= 98 || !page.hasPause?.() ||
         [0, 6, 8, 9, 14, 17, 18, 19, 20, 24, 25, 29, 35, 36, 39].includes(id) ||
         (sprite && sprite === next.sprite) || next.sprite === "hand" || (next.sprite && page.inHand(next.sprite))) return;
     // The cursor or an offer within twice the baby's reach usually avoids the wait.

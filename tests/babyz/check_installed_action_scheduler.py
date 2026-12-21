@@ -235,15 +235,45 @@ class InstalledActionSchedulerTests(unittest.TestCase):
                     break
                 if ins.mnemonic == "mov" and ins.op_str.startswith("byte ptr ["):
                     target, value = ins.op_str.split(", ")
-                    for offset in (0x15, 0x18, 0x19):
+                    for offset in (0x15, 0x17, 0x18, 0x19):
                         if target.endswith(f" + {offset:#x}]"):
                             fields[offset] = value
             return fields
 
-        self.assertEqual(flags(0x5aa69f), {0x15: "0", 0x18: "1", 0x19: "0"})
+        self.assertEqual(flags(0x5aa69f), {0x15: "0", 0x17: "0", 0x18: "1", 0x19: "0"})
         skip = (0, 6, 8, 9, 14, 17, 18, 19, 20, 24, 25, 29, 35, 36, 39)
         for index, constructor in enumerate(self.goal_constructors()):
-            self.assertEqual(flags(constructor), {0x18: "0"} if index in skip else {}, index)
+            expected = {0x18: "0"} if index in skip else {}
+            if index in (6, 21, 22, 23):
+                expected[0x17] = "1"
+            self.assertEqual(flags(constructor), expected, index)
+
+    def test_maybe_add_pause_goal_with_a_held_toy(self):
+        # The held path precedes the empty-queue test. Without a control sprite, detach immediately.
+        self.assertEqual(self.at(0x5555e6, 0x5555f2, 0x5555f9, 0x5555fb, 0x555600, 0x555610, 0x555618),
+                         [("mov", "ecx, dword ptr [eax + 0x39fc]"), ("cmp", "dword ptr [ebp - 0x5dc], 0"),
+                          ("jne", "0x55561d"), ("push", "0x29a"), ("push", "-1"),
+                          ("call", "dword ptr [eax + 0x4a8]"), ("jmp", "0x5561e6")])
+        # A goal with byte +0x17 keeps its target only when that target is the toy the baby holds.
+        self.assertEqual(self.at(0x555637, 0x555640, 0x555644, 0x55569e, 0x5556b5),
+                         [("call", "dword ptr [edx + 0xc]"), ("cmp", "dword ptr [eax + 4], -1"), ("je", "0x555711"),
+                          ("mov", "al, byte ptr [edx + 0x17]"), ("je", "0x555711")])
+        self.assertEqual(self.at(0x5556d9, 0x5556f7, 0x5556fd, 0x555703, 0x555705, 0x555711),
+                         [("mov", "ecx, dword ptr [eax + 0x14]"), ("call", "dword ptr [edx + 0x448]"),
+                          ("cmp", "eax, dword ptr [ebp - 0x5f0]"), ("jne", "0x555711"),
+                          ("mov", "dword ptr [ebp - 0x660], 1"), ("mov", "dword ptr [ebp - 0x660], 0")])
+        # Priority 100, a matching target, DropSprite and ThrowSpriteAtSprite skip the draw.
+        self.assertEqual(self.at(0x555727, 0x55572b, 0x55573c, 0x555745, 0x555749, 0x555752, 0x555756),
+                         [("cmp", "dword ptr [ecx + 0x38], 0x64"), ("jge", "0x5559b4"), ("jne", "0x5559b4"),
+                          ("cmp", "dword ptr [eax + 4], 6"), ("je", "0x5559b4"),
+                          ("cmp", "dword ptr [ecx + 4], 0x25"), ("je", "0x5559b4")])
+        # Below 25% add the drop. Otherwise pass the held toy to the throw. Both have priority 99.
+        self.assertEqual(self.at(0x55575c, 0x55576c, 0x555779, 0x5557d2, 0x5557d4, 0x555822),
+                         [("push", "0x19"), ("call", "dword ptr [eax + 0x394]"), ("je", "0x55588d"),
+                          ("push", "0x63"), ("push", "6"), ("call", "dword ptr [eax + 0x10]")])
+        self.assertEqual(self.at(0x5558d7, 0x5558f4, 0x5558f6, 0x555944),
+                         [("call", "dword ptr [edx + 0x448]"), ("push", "0x63"), ("push", "0x25"),
+                          ("call", "dword ptr [eax + 0x10]")])
 
     def test_maybe_add_pause_goal_with_empty_hands(self):
         # GetActiveGoal must find a successor. Check its +0x19 and the previous goal's +0x18.
@@ -285,8 +315,8 @@ class InstalledActionSchedulerTests(unittest.TestCase):
                               ("call", "dword ptr [eax + 0x10]")])
 
     def test_pause_plays_a_metascript_and_can_repeat_once_at_low_energy(self):
-        # BabyGoalPause::Execute keeps the current action and selects plan 21. Only rotation 1
-        # makes the 90% draw for action 695. The other path plays action 48.
+        # BabyGoalPause::Execute keeps the current action and selects plan 21. Only a baby
+        # with diaper status 1 makes the 90% draw for action 695. The other path plays action 48.
         self.assertEqual(self.slot(GOAL_VTABLES + 19 * 0x14, 4), 0x5478c8)
         self.assertEqual(self.at(0x54792e, 0x547935, 0x547937, 0x547941, 0x54794a, 0x547959, 0x54795f, 0x547962),
                          [("mov", "byte ptr [eax + 0x15c], 1"), ("push", "5"), ("push", "0"),

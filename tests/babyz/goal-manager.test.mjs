@@ -1314,13 +1314,13 @@ test("a baby that holds the toy plays with it: plan 27 plays its metascript, aga
   assert.deepEqual(view.calls.slice(3), [["playScript", 53]]);
   assert.equal(goals.active().plan.step, 5);
   // Past 15 seconds no draw is made: the plan succeeds. The goal draws a percent, word 300, a 75, not below 75, and
-  // ends with the toy in the baby's hands.
+  // ends with the toy in the baby's hands. Word 0 starts the drop before the next draw.
   view.tick(210);
-  view.words.push(300);
+  view.words.push(300, 0);
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
-  assert.deepEqual(view.calls, [["generate"]]);
-  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.calls, [["started", "dropSprite"], ["drop"]]);
+  assert.equal(goals.active().id, 6);
   assert.equal(view.toy.held, true);
   assert.deepEqual(view.words, []);
   // A page that cannot make the move plays the metascript at once, and a move that fails fails the plan: rand2(2, 3),
@@ -1336,11 +1336,11 @@ test("a baby that holds the toy plays with it: plan 27 plays its metascript, aga
   const manager = pickedUp(failing);
   failing.words.push(0, 100);
   manager.setPlanStepStatus(3);
-  failing.words.push(0);
+  failing.words.push(0, 100, 0);
   failing.calls.length = 0;
   manager.setPlanStepStatus(4);
-  assert.deepEqual(failing.calls, [["generate"]]);
-  assert.deepEqual([manager.active().id, failing.words], [-1, []]);
+  assert.deepEqual(failing.calls, [["started", "throwSpriteAtSprite"], ["throwHeld", null]]);
+  assert.deepEqual([manager.active().id, failing.words], [37, []]);
 });
 
 test("after the play the goal goes on to phase 3 at 75 percent and throws the toy with plan 41", () => {
@@ -1511,11 +1511,11 @@ test("plan 41 throws at the hand at a percent of 50, at once for a baby turned t
   const failed = pickedUp(turning);
   turning.words.push(320, 0, 200);
   failed.setPlanStepStatus(3);
-  turning.words.push(4);
+  turning.words.push(4, 0);
   turning.calls.length = 0;
   failed.setPlanStepStatus(4);
-  assert.deepEqual(turning.calls, [["generate"]]);
-  assert.deepEqual([failed.active().id, turning.words], [-1, []]);
+  assert.deepEqual(turning.calls, [["started", "dropSprite"], ["drop"]]);
+  assert.deepEqual([failed.active().id, turning.words], [6, []]);
 });
 
 function hoardingBaby() {
@@ -1715,9 +1715,9 @@ test("phase 4 brings the toy to the hand with plan 2, puts it down there and wat
   assert.deepEqual([dropped.calls, manager.active().id], [[["generate"]], -1]);
   const handless = holdPage();
   const other = pickedUp(handless);
-  handless.words.push(320, 360, 0);
+  handless.words.push(320, 360, 0, 0);
   other.setPlanStepStatus(3);
-  assert.deepEqual(handless.calls, [["locomoteToHand", {reach: 200, tolerance: 50}], ["generate"]]);
+  assert.deepEqual(handless.calls, [["locomoteToHand", {reach: 200, tolerance: 50}], ["started", "dropSprite"], ["drop"]]);
   assert.deepEqual(handless.words, []);
 });
 
@@ -1741,6 +1741,32 @@ test("a baby that loses the toy fails plan 27, and the goal ends or starts again
     if (again) assert.deepEqual([goals.active().phase, goals.active().plan.id], [1, 23]);
     assert.deepEqual(view.words, []);
   }
+});
+
+test("finishing a reach with a toy in hand chooses a drop or throw even with nothing else queued", () => {
+  for (const [words, id] of [[[96], 6], [[100, 0], 37]]) {
+    const view = holdPage({words}), goals = createGoalManager(view);
+    goals.addGoal({id: 26, priority: 99, sprite: view.toy});
+    goals.update();
+    view.toy.held = true;
+    goals.planFailure();
+    assert.deepEqual(goalsOf(goals), [[id, 99, 1]]);
+    assert.equal(goals.active().sprite, id === 6 ? null : view.toy);
+    assert.deepEqual(view.words, []);
+  }
+});
+
+test("play with the same instrument keeps it when a goal arrives or the previous activity ends", () => {
+  const view = instrumentPage(), goals = createGoalManager(view);
+  view.heldSprite = () => view.toy;
+  goals.addGoal({id: 22, priority: 75, sprite: view.instrument});
+  assert.deepEqual(goalsOf(goals), [[22, 75, 0]]);
+  goals.addGoal({id: 26, priority: 100, sprite: view.toy});
+  goals.update();
+  goals.planFailure();
+  assert.equal(goals.active().id, 22);
+  assert.deepEqual(view.calls.at(-1), ["goToInstrument", true]);
+  assert.deepEqual(view.words, []);
 });
 
 test("a goal that goes into slot 0 of a baby that holds a toy adds the drop before it", () => {
@@ -1834,12 +1860,15 @@ test("goal 37 starts again after a failed plan, and for a toy the baby no longer
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["started", "throwSpriteAtSprite"], ["throwHeld", null]]);
   assert.deepEqual([goals.active().phase, goals.active().plan.id], [2, 41]);
-  // A toy that lies above the horizon ends the goal after a failed plan, and the babble that waited starts with its
-  // phoneme, word 0.
+  // A toy above the horizon ends the failed throw. The baby must still put it down
+  // before the waiting babble starts with its phoneme.
   view.toy.horizon = true;
-  view.words.push(0);
+  view.words.push(0, 0);
   view.calls.length = 0;
   goals.setPlanStepStatus(4);
+  assert.deepEqual(view.calls.splice(0), [["started", "dropSprite"], ["drop"]]);
+  view.toy.held = false;
+  goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["started", "babble"], ["playScript", 2]]);
   assert.deepEqual(goalsOf(goals), [[0, 75, 1]]);
   assert.deepEqual(view.words, []);

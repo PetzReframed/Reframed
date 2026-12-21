@@ -3700,20 +3700,19 @@ test("a baby that cannot crawl cannot turn with the toy, and goal 37 throws it b
   // The pointer lies left of the baby: phase 3 throws at the cursor at a percent of 50, and the page takes the hand's
   // point for the cursor's. A baby at turn 0 turns to the left first, from 10 to 30, which state 33 refuses after its
   // tired draw for a baby that holds a sprite and cannot crawl: the plan fails, rand2(2, 3) draws 2, not above phase 3,
-  // and the goal ends. The next goal, the babble, draws a percent of 50 as it goes into slot 0, and AddGoal adds goal
-  // 37 before it, which throws the toy at nothing in the same update, as above.
+  // and the goal ends. The hands still hold the toy. MaybeAddPauseGoal draws 50 and goal 37
+  // throws the toy at nothing before an empty queue draws another activity.
   baby.pointer("pointermove", 400, 650);
   assert.deepEqual(baby.update(), ["hold-392-1"]);
   assert.deepEqual(baby.resumes(), ["playWithSprite", "throwSpriteAtSprite"]);
   assert.deepEqual(baby.sent("toy-swat"), [{toy: "ball", dx: -24, dy: -64}]);
   assert.deepEqual(baby.updates(2), [["idle-2-0"], ["idle-2-0"]]);
-  // The throw ends. Play the transition and the sitting action before starting the waiting babble.
+  // The next activity is drawn after the throw ends, with no pause in an empty queue.
   baby.update();
-  assert.equal(baby.href(), "#idle-2-4-0");
+  assert.equal(baby.href(), "#idle-2-3-0");
   baby.update();
-  assert.equal(baby.href(), "#idle-4-0");
-  baby.update();
-  assert.deepEqual(baby.resumes().slice(-3), ["throwSpriteAtSprite", "pause", "babble"]);
+  assert.equal(baby.href(), "#planner-0");
+  assert.deepEqual(baby.resumes().slice(-2), ["throwSpriteAtSprite", "babble"]);
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
 });
 
