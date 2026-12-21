@@ -34,6 +34,10 @@ class FakeNode {
                          parent: null, listeners: {}});
     for (const child of children) child.parent = this;
   }
+  get href() {
+    const node = this;
+    return {set baseVal(value) { node.setAttribute("href", value); }};
+  }
   get firstElementChild() { return this.children[0] ?? null; }
   append(...children) {
     for (const child of children) {
@@ -88,7 +92,8 @@ const withLabel = () => [new FakeNode("title"), new FakeNode("use")];
 // An authored Family Room: three songs, a cabinet (200, 0)-(380, 100) of two columns and two rows of slots, a player
 // (40, 150)-(120, 210) and a floor at y 250. A record's frames lie around its hold magic (300, 300): grabbed (0),
 // dropped (1, 2), resting (3), and on the player resting (4) and Play (5, 6), with the offset that puts each there.
-function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11, house = false,
+function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11, firstSpin = 5, grip = 1,
+                     house = false,
                      memory = new Map(), travel = false, occupied = [], lateChest = false} = {}) {
   const files = ["One.mid", "Two.mid", "Three.mid"];
   const songs = files.map(file => ({file, banner: `Song: "${file.slice(0, -4)}"`}));
@@ -96,9 +101,9 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     rects: {0: [290, 294, 20, 12], 1: [290, 295, 20, 10], 2: [290, 296, 20, 10], 3: [290, 296, 20, 8],
             4: [289, 296, 22, 8], 5: [289, 296, 22, 8], 6: [289, 296, 22, 8]},
     groups: {grabbed: [0], dropped: [1, 2], resting: [3]},
-    onPlayer: {resting: [[4, -245, -137]], play: [[5, -245, -137], [6, -245, -137]]},
+    onPlayer: {resting: [[4, -245, -137]], play: [[firstSpin, -245, -137], [6, -245, -137]]},
     body: {rects: {0: [260, 280, 80, 60], 1: [260, 300, 80, 40], 2: [260, 300, 80, 40], 3: [260, 290, 80, 50]},
-           groups: {resting: [0], grabbed: [1], dropped: [2, 3]}, holdMagic: [300, 310]},
+           groups: {resting: [0], grabbed: [grip], dropped: [2, 3]}, holdMagic: [300, 310]},
     needle: {resting: [[10, 30, -20]], playing: [[firstNeedle, 31, -20], [12, 32, -20]],
              grabbed: [[13, 33, -20]], dropped: [[14, 34, -20], [15, 35, -20]]},
     cabinet: [200, 0, 380, 100],
@@ -447,6 +452,22 @@ test("invalid needle frames leave the last local symbol in place until the next 
     assert.equal(room.href(room.needle), "#record-needle-10");
     room.update();
     assert.equal(room.href(room.needle), "#record-needle-12");
+  }
+});
+
+test("a player or record keeps the last prepared frame when a frame number is invalid", () => {
+  for (const invalid of ["1", "other", null, 1.5, -1, 1000]) {
+    const room = familyRoom({firstSpin: invalid, grip: invalid});
+    room.press([220, 20], 1000);
+    room.move([55, 163], 1100);
+    room.release([55, 163], 1200);
+    room.update();
+    assert.equal(room.href(room.records[0]), "#record-0-4");
+    room.update();
+    assert.equal(room.href(room.records[0]), "#record-0-6");
+    room.press([100, 200], 1300);
+    assert.equal(room.player.dataset.held, "true");
+    assert.equal(room.href(room.player), "#record-player-0");
   }
 });
 

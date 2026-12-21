@@ -163,7 +163,7 @@ export function bindRecords(doc, clock = globalThis) {
     slotNodes.forEach((node, slot) => {
       const visible = Boolean(songAt(slot)) && !closet.counts[slot] && songAt(slot).where === "cabinet";
       shown(node, visible);
-      if (songAt(slot)) node.querySelector("use").setAttribute("href", `#record-away-${songAt(slot).color}`);
+      if (songAt(slot)) node.querySelector("use").href.baseVal = `#record-away-${songAt(slot).color}`;
       node.querySelector("title").textContent = visible ? songAt(slot).banner : "";
     });
   }
@@ -185,24 +185,28 @@ export function bindRecords(doc, clock = globalThis) {
     if (onTurntable) attach(onTurntable, onTurntable.mounted);
   }
   function show(record, frame) {
+    // Only a numeric frame can select a local SVG symbol. The needle has no hit rectangle.
+    const index = Array.isArray(frame) ? frame[0] : frame;
+    if (!Number.isSafeInteger(index) || index < 0) return;
     if (record === arm) {
-      const [index] = frame;
-      if (!Number.isSafeInteger(index) || index < 0) return;
+      if (!Array.isArray(frame)) return;
       arm.frame = frame;
-      arm.use.setAttribute("href", `#record-needle-${index}`);
+      arm.use.href.baseVal = `#record-needle-${index}`;
       attach(arm, frame);
     } else if (record === body) {
-      body.frame = frame;
-      body.use.setAttribute("href", `#record-player-${frame}`);
-      if (held !== body) place(body, clip(translationOf(body), data.body.rects[frame]));
+      if (!Object.hasOwn(data.body.rects, index)) return;
+      body.frame = index;
+      body.use.href.baseVal = `#record-player-${index}`;
+      if (held !== body) place(body, clip(translationOf(body), data.body.rects[index]));
       movePlayer();
     } else {
+      if (!Object.hasOwn(rects, index)) return;
       if (Array.isArray(frame)) {
         record.mounted = frame;
         attach(record, frame);
       }
-      record.frame = Array.isArray(frame) ? frame[0] : frame;
-      record.use.setAttribute("href", `#record-${record.color}-${record.frame}`);
+      record.frame = index;
+      record.use.href.baseVal = `#record-${record.color}-${index}`;
     }
   }
   const frameRect = record => (record === body ? data.body.rects : rects)[record.frame];
