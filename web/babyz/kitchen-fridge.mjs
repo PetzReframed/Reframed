@@ -160,6 +160,9 @@ export function bindCompressor(doc, sounds, clock = globalThis) {
   }
 }
 
+// The microwave and its food each get RunAlways on every active room frame (babyz/kitchen.md#microwave).
+const MICROWAVE_UPDATE = 30;
+
 // Each hot food owns its own SteamSprite. The page keeps the temperature while switching between
 // the shelf drawing in the oven and the food the player carries (babyz/feeding.md#temperature).
 function kitchenSteam(lines, clock) {
@@ -225,14 +228,14 @@ function kitchenSteam(lines, clock) {
       draw(item, state);
       if (!state.heating && !state.temperature && !state.group) remove(item);
     }
-    timer = active.size ? clock.setTimeout(update, 1000 / 14) : null;
+    timer = active.size ? clock.setTimeout(update, MICROWAVE_UPDATE) : null;
   }
   return {
     heat(item) {
       const old = active.get(item);
       old?.image?.remove();
       active.set(item, {heating: true, temperature: old?.temperature ?? 0});
-      if (timer === null) timer = clock.setTimeout(update, 1000 / 14);
+      if (timer === null) timer = clock.setTimeout(update, MICROWAVE_UPDATE);
     },
     move(from, to, taken = false) {
       const state = active.get(from);
@@ -302,7 +305,7 @@ function bindMicrowave(doc, oven, steam, clock) {
     }
     start = Math.max(0, start - 1);
     remaining = Math.max(0, remaining - 1);
-    timer = start || remaining ? clock.setTimeout(update, 1000 / 14) : null;
+    timer = start || remaining ? clock.setTimeout(update, MICROWAVE_UPDATE) : null;
   }
 
   return {
@@ -339,7 +342,7 @@ function bindMicrowave(doc, oven, steam, clock) {
         play("close", 2);
         if (filled) {
           start = 40;
-          timer = clock.setTimeout(update, 1000 / 14);
+          timer = clock.setTimeout(update, MICROWAVE_UPDATE);
         }
       }
       return false;

@@ -242,11 +242,14 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
   doc.createElementNS = (namespace, tag) => new FakeNode(tag);
   const timers = [], closers = [];
+  let now = 0;
   const clock = {
     setTimeout(callback, delay) {
-      if (delay !== 30) assert.equal(delay, microwave ? 1000 / 14 : 30);
-      timers.push(callback);
-      return callback;
+      assert.equal(delay, 30);
+      const due = now + delay;
+      const timer = () => { now = due; callback(); };
+      timers.push(timer);
+      return timer;
     },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     MutationObserver: class {
@@ -282,6 +285,7 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
     move: point => at(spoonHit, "pointermove", point),
     release: point => at(spoonHit, "pointerup", point),
     cancel: () => at(spoonHit, "pointercancel", [0, 0]),
+    now: () => now,
     // Run every timer due in the next update.
     tick() { for (const callback of timers.splice(0)) callback(); },
     // Run the updates until every toy rests and every count has run out.
@@ -1697,7 +1701,7 @@ function withMicrowave(records = new Map(), steam = false) {
     drawing: () => [open, shut, light].map(frame => frame.getAttribute("display") === null)};
 }
 
-test("the microwave door, lit food and two countdowns follow the original 14 Hz updates", () => {
+test("the microwave heats for one 4.32-second cycle at 30 ms per update", () => {
   const k = withMicrowave();
   k.clock.Math.random = () => 5 / 32768;
   k.press([340, 50]);
@@ -1721,17 +1725,21 @@ test("the microwave door, lit food and two countdowns follow the original 14 Hz 
   k.wait(10);
   assert.deepEqual(k.sounds, []);
   k.wait(1);
+  assert.equal(k.now(), 330);
   assert.deepEqual(k.sounds, [["beep", 0]]);
   k.wait(18);
+  assert.equal(k.now(), 870);
   assert.deepEqual(k.sounds.at(-1), ["on", 0]);
   k.wait(11);
   assert.equal(k.sounds.length, 2);
   k.wait(1);
+  assert.equal(k.now(), 1230);
   assert.deepEqual(k.sounds.at(-1), ["hum", 0]);
   k.wait(102);
   assert.equal(k.oven.dataset.mode, "on");
   assert.equal(k.sounds.filter(([action]) => action === "hum").length, 4);
   k.wait(1);
+  assert.equal(k.now(), 4320);
   assert.deepEqual(k.sounds.slice(-2), [["close", 1], ["off", 0]]);
   assert.deepEqual(k.drawing(), [false, true, false]);
   assert.equal(k.timers.length, 0);
@@ -1881,6 +1889,7 @@ test("a jar starts steaming at 50, moves with the hand and cools only on draws b
   k.wait(78);
   assert.equal(steam(k.chamber), null);
   k.wait(1);
+  assert.equal(k.now(), 2370);
   assert.deepEqual(steam(k.chamber), ["Start", "24", "8"]);
   k.wait(2);
   assert.deepEqual(steam(k.chamber), ["Loop", "22", "2"]);
@@ -1928,9 +1937,11 @@ test("a hot bottle uses its turned rectangle, caps at 100 and loses steam on a s
       assert.equal(k.timers.length, 0);
     } else {
       // All cooling draws succeed. Even after a long heating the 51st degree lost ends the loop.
+      const cooling = k.now();
       k.wait(49);
       assert.equal(steam().dataset.steamFrame, "Loop");
       k.wait(2);
+      assert.equal(k.now() - cooling, 1530);
       assert.equal(steam().dataset.steamFrame, "Stop");
       k.section.hidden = true;
       k.section.changed();

@@ -250,14 +250,15 @@ Press the microwave to open it. Lower a jar, a bowl or a Milk Bottle into the op
 
 **Presses.** `RunClicks` takes a new press of a free hand anywhere in `MWave_Entire` (RVAs `0x3e20–0x3ef3`). Opening the door stops the current hum and clears both counters. Closing it empty leaves the power off. Closing with food turns on the light and sets the first counter, `+0x4740`, to 40. The door plays slot `6 + rand() % 3` on opening and `1 + rand() % 2` on closing (RVAs `0x4190–0x4317`).
 
-**Timing.** `Kitchen_Microwave::RunAlways` checks the counts before decrementing them, stopping each at zero (RVAs `0x3058–0x3218`). The 144 updates of the full cycle take just over ten seconds at the browser microwave's 14 Hz, or about 4.3 seconds at the [original shell's requested 30 ms interval](autonomous-play.md#update-timing).
+**Timing.** `Kitchen_Microwave::RunAlways` checks the counts before decrementing them, stopping each at zero (RVAs `0x3058–0x3218`). The microwave and the food it holds both run once per active room frame. At the [original shell's requested 30 ms interval](autonomous-play.md#update-timing), the 144 updates take 4.32 seconds. The browser requests the same interval for the microwave, temperature changes and steam. A busy browser can take longer.
 
-| Update | What happens |
-| --- | --- |
-| 11 | The first counter reaches 30 and slot 0 beeps. |
-| 29 | At 12 the microwave sets the item's [temperature delta](feeding.md#temperature) to 1, plays slot 5 and sets the second counter, `+0x4744`, to 12 + 104. |
-| 41, 67, 93, 119 | Each positive multiple of 26 on the second counter plays the hum, slot 3. |
-| 144 | At 1 the light goes out and the closing sound and slot 4 play. |
+| Update | Time after closing | What happens |
+| --- | --- | --- |
+| 11 | 0.33 s | The first counter reaches 30 and slot 0 beeps. |
+| 29 | 0.87 s | At 12 the microwave sets the item's [temperature delta](feeding.md#temperature) to 1, plays slot 5 and sets the second counter, `+0x4744`, to 12 + 104. |
+| 41, 67, 93, 119 | 1.23, 2.01, 2.79, 3.57 s | Each positive multiple of 26 on the second counter plays the hum, slot 3. |
+| 79 | 2.37 s | Food that started at zero reaches 50 and begins to steam. |
+| 144 | 4.32 s | At 1 the light goes out and the closing sound and slot 4 play. |
 
 On a first visit the microwave is shut and off. Its constructor clears the door byte at `0x4738` (RVA `0x2fc6`), and the shared bi-state constructor sets state 0 (VA `0x6588d4`). `Kitchen_Microwave::Init` (RVA `0x3380`) gives it the depth offset −50,000 (RVA `0x33d0`), jumps to `MWave_Entire` and takes that frame's bounds, (690, 71)–(847, 181), as its rectangle (RVA `0x3482–0x350a`). Shut and off, `Draw` (RVA `0x3b10`) draws the stored item, then `MWave_Closed` 37 pixels right of and 8 below the rectangle's top-left (RVA `0x3bc5–0x3c42`). The closed door therefore lands at (727, 79), two pixels left of the frame's own bounds. The light, `MWave_On`, goes behind the food at the same point. The open door goes at (694, 79), an offset of (4, 8) (RVAs `0x3a20–0x3b8b`).
 
@@ -491,5 +492,6 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 
 | Bug | Summary |
 | --- | --- |
+| [The microwave took too long](bugs/port/slow-microwave.md) | Heating a meal took over ten seconds. The microwave, food and steam now advance together every 30 ms. |
 | [Dragging a toy out of the food closet selected the room](bugs/port/dragging-a-toy-out-of-the-food-closet-selected-the-room.md) | The press that took a toy from the food closet also started a selection, so the browser painted its selection color over the room while the hand carried the toy. |
 | [The high chair's tray was drawn under the seated baby](bugs/port/the-high-chairs-tray-was-drawn-under-the-seated-baby.md) | The Kitchen drew the tray below the whole baby, where the original draws it after the seated baby's belly and before the rest of the baby. |

@@ -51,6 +51,10 @@ CODE = (
                                  "68003a0110ff15d4940010"),
     (KITCHEN_MODULE, 0x10013a00, "5c4172745c537072697465735c417265615c4b69746368656e5c536f756e64735f417265615f4b6974"
                                  "6368656e5f436162696e65742e74787400"),
+    # The Kitchen and its microwave install the Host tables below. On each active frame Host::RunAlways
+    # calls slot +4 of each sprite's Host at +0x3b50 before stepping back to the previous entry.
+    (KITCHEN_MODULE, 0x100043d5, "c706f0b50010"), (KITCHEN_MODULE, 0x10002fa4, "c786503b000074b10010"),
+    (EXE, 0x5e39bc, "8b049105503b00008945ec8b4dec8b118b4decff5204ebbb"),
     # Kitchen_Microwave's constructor shuts the door: ebx is 0.
     (KITCHEN_MODULE, 0x10002ede, "33db"), (KITCHEN_MODULE, 0x10002fc6, "889e38470000"),
     # Init gives the depth offset -50,000, then jumps to MWave_Entire and takes its bounds as the draw rectangle.
@@ -302,7 +306,8 @@ EXE_VTABLES = {
 }
 # Kitchen vtables: a Babyz.exe import, or the module's own code.
 KITCHEN_VTABLES = {
-    0x1000b5f0: {0x78: "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z"},
+    0x1000b5f0: {0x04: "?RunAlways@Host@@UAEXXZ", 0x78: "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z"},
+    0x1000b174: {0x04: 0x10003030},
     0x10009814: {0x84: DRAW.format("Sprite_Window"), 0x3c8: "?Init@Sprite_Bi_State_Alpo@@UAEXFPBVXLibraryList@@PBD1@Z"},
     0x10009c58: {0x84: 0x10001500, 0x384: "?PlayFoleySound@Sprite_Bi_State_Alpo@@UAEXW4EFoleySound@@W4EFlavor@@@Z"},
     0x1000a09c: {0x84: 0x10001c00}, 0x1000a4e0: {0x84: 0x10002180},
