@@ -1553,6 +1553,31 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.same([(0x5a39ac, "mov", "ecx, dword ptr [eax + 0x43f0]"), (0x5a39c9, "push", "0x77b8d0"),
                    (0x5a39d9, "call", "0x6b4fde"), (0x5a39f1, "je", "0x5a3c1d")])
 
+    def test_couch_table_slide_and_floor_sleep_allow_feedback_without_a_voice_goal(self):
+        # Held stores the ledge and enters state 14. The landing reads the Area name from the
+        # same host field as EventList::PushEvent. The slide still reads it during the ride.
+        self.same([(0x53aae8, "call", "dword ptr [eax + 0x96c]"), (0x53ab21, "add", "eax, 0x5448"),
+                   (0x53aba1, "push", "0xe"), (0x53aba6, "call", "0x5885da"),
+                   (0x5c35f7, "mov", "edx, dword ptr [ecx + 0x43f0]"), (0x5c361d, "push", "0x77b8d0"),
+                   (0x5c3630, "call", "0x6b4fde"), (0x5c3650, "add", "eax, 0x34e"),
+                   (0x5c39c2, "push", "0x64"), (0x5c39d2, "mov", "ecx, dword ptr [eax + 0x1c]"),
+                   (0x5c39e3, "call", "0x5a9f57"), (0x564fbe, "mov", "ecx, dword ptr [eax + 0x43f0]"),
+                   (0x564fdb, "push", "0x77b8d0"), (0x564feb, "call", "0x6b4fde"), (0x565002, "add", "edx, 0x34e")])
+        # Goal 31, 3, 33 and 32 respectively. No can still discipline the baby before the goal gate.
+        self.same([(0x54cd59, "mov", "byte ptr [ecx + 0x15e], 0"), (0x54379b, "mov", "byte ptr [ecx + 0x15e], 0"),
+                   (0x54d801, "mov", "byte ptr [edx + 0x15e], 0"), (0x54d74b, "mov", "byte ptr [ecx + 0x15e], 0"),
+                   (0x599cdd, "mov", "al, byte ptr [eax + 0x15e]"), (0x59a174, "call", "dword ptr [eax + 0x8e0]"),
+                   (0x59a185, "je", "0x59a345"), (0x59a3f2, "push", "3"), (0x59a402, "call", "dword ptr [edx + 0x87c]")])
+        # The ledge landing restores look mode 2. The table and floor sleep set it to zero, so
+        # praise still soothes the baby but skips the giggle. A queued sound keeps its place.
+        self.same([(0x5c35b1, "push", "2"), (0x5c35bb, "call", "dword ptr [edx + 0x514]"),
+                   (0x5c4a6b, "push", "0"), (0x5c4a75, "call", "dword ptr [eax + 0x514]"),
+                   (0x564c87, "push", "0"), (0x564c91, "call", "dword ptr [eax + 0x514]"),
+                   (0x59a14c, "call", "dword ptr [edx + 0x8dc]"), (0x59a353, "call", "dword ptr [edx + 0x510]"),
+                   (0x59a35b, "je", "0x59a3ed"), (0x59a3ac, "call", "dword ptr [edx + 0x5d4]"),
+                   (0x59a3c1, "call", "dword ptr [edx + 0x5bc]"), (0x434cd7, "call", "0x5993e8"),
+                   (0x434ce5, "jmp", "0x434cff"), (0x434ced, "mov", "dword ptr [eax + 0x7518], ecx")])
+
     def test_a_visible_butterfly_sends_event_19_every_56_updates(self):
         import pefile
         module = pefile.PE(str(Path(GAME_DIR) / FLOWERS))

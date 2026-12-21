@@ -4848,10 +4848,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat) seat.refusalAt = baby.ticks;
   }
   function hearWord(concept, word, teach) {
-    // A word reaches an Area's characters (0x5a39ac). The hand returns a seated baby to the Area (0x539f95)
-    // and the crib refuses to take a character into its Host (0x67122b–0x671239). The high chair takes it inside.
+    // A word reaches an Area's characters (0x5a39ac). The hand returns a baby to the Area (0x539f95).
+    // The ledges keep that host (0x5c35f7–0x5c3655), even in the crib (0x67122b). The chair and tub take
+    // the baby inside. Floor sleep keeps the baby in the room and turns off automatic looks (0x564c91).
     const floor = seat?.state === "floor";
-    if (!voice || (!floor && heldPointer === null && seat?.state !== "crib")) return;
+    if (!voice || (!floor && heldPointer === null &&
+        !["crib", "couch", "table", "slide", "sleep"].includes(seat?.state))) return;
     const goal = goals.active();
     if (!floor && (scene.closest?.("[hidden]") || roomPose.getAttribute("display") === "none")) return;
     // Keep the phrase for the lesson, but skip ordinary word and noise reactions in either

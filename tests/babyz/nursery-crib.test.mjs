@@ -566,6 +566,79 @@ test("a correction reaches a sleeping baby in the crib without starting a cry", 
   assert.equal(baby.tick(), "crib-sleep-back-0");
 });
 
+test("a baby on the couch hears praise, Shh and a correction without leaving the seat", () => {
+  const baby = sitOnCouch(110, 180, {careVoice: true, words: Array(200).fill(0)});
+  baby.ticks(26);
+  assert.deepEqual(baby.kinds("resume"), ["sitOnCouch"]);
+  const {voice} = baby.state, before = voice.soothed;
+  sayToBaby(baby, 7);
+  sayToBaby(baby, 3);
+  assert.deepEqual([voice.soothed, voice.token], [before + 4, 24]);
+  baby.tick();
+  sayToBaby(baby, 4);
+  assert.deepEqual([voice.soothed, voice.token, voice.disciplined], [before + 1, 112, 1]);
+  baby.tick();
+  assert.deepEqual(baby.kinds("resume"), ["sitOnCouch"]);
+  baby.room.setAttribute("display", "none");
+  sayToBaby(baby, 7);
+  assert.equal(voice.soothed, before + 1);
+});
+
+test("a baby on the changing table hears praise and a loud sound with automatic looks off", () => {
+  const baby = layOnTable(nursery({table: true, careVoice: true, words: Array(200).fill(0)}));
+  baby.ticks(16);
+  assert.deepEqual(baby.kinds("resume"), ["changingTable"]);
+  const {voice} = baby.state, before = voice.soothed;
+  sayToBaby(baby, 3);
+  assert.deepEqual([voice.soothed, voice.token], [before + 1, -1]);
+  baby.tick();
+  baby.listeners["babyz-voice-sound"]({detail: {loud: true}});
+  baby.tick(); // The 25 percent soothing draw passes without a voice request.
+  assert.deepEqual([voice.soothed, voice.token], [before + 2, -1]);
+  assert.deepEqual(baby.kinds("resume"), ["changingTable"]);
+});
+
+test("a baby on the slide hears praise without replacing the queued cheer", () => {
+  const baby = shareSeat({slide: "150,100,325,225,250,220,-26", room: "Back Yard"},
+                         {slide: true, careVoice: true}, 200, 150)();
+  baby.ticks(26);
+  assert.deepEqual(baby.kinds("resume"), ["slideDownSlide"]);
+  const {voice} = baby.state, before = voice.soothed;
+  assert.equal(voice.token, 681);
+  sayToBaby(baby, 3);
+  assert.deepEqual([voice.soothed, voice.token], [before + 1, 681]);
+  baby.tick();
+  assert.deepEqual(baby.kinds("baby-voice"), ["2452"]);
+});
+
+test("a baby asleep on the floor hears Shh and stays asleep through a correction", () => {
+  const baby = nursery({careVoice: true, biorhythms: true, energy: 9, brain3: 0, words: Array(100).fill(0)});
+  baby.room.setAttribute("transform", "translate(500 600)");
+  baby.state.diaper = {status: 0, time: 0, countdown: 1000, block: 0};
+  baby.binding.entered();
+  baby.ticks(15);
+  assert.equal(baby.href(), "crib-sleep-back-0");
+  const {voice} = baby.state, before = voice.soothed;
+  sayToBaby(baby, 7);
+  assert.equal(voice.soothed, before + 3);
+  voice.disciplined = 2;
+  baby.words.unshift(40, 0);
+  sayToBaby(baby, 4);
+  assert.deepEqual([voice.soothed, voice.disciplined, voice.token], [before, 3, -1]);
+  assert.deepEqual(baby.kinds("crying-stage"), []);
+  baby.tick();
+  assert.deepEqual(baby.kinds("resume"), ["babble", "sleep"]);
+});
+
+test("a baby in the tub stays outside the room's voice events", () => {
+  const baby = putInTub(nursery({bath: true, careVoice: true, words: Array(200).fill(0)}));
+  baby.ticks(20);
+  assert.deepEqual(baby.kinds("resume"), ["bathtub"]);
+  const before = baby.state.voice.soothed;
+  sayToBaby(baby, 7);
+  assert.equal(baby.state.voice.soothed, before);
+});
+
 test("the high chair keeps the seated baby out of the room's voice events", () => {
   const baby = shareSeat({chairSit: "150,250", room: "Kitchen"}, {careVoice: true}, 150, 150)();
   assert.equal(baby.tick(), "chair-sit-0");

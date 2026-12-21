@@ -329,6 +329,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The Milk Bottle could not travel](bugs/port/milk-bottle-travel.md) | Take a bottle from the Kitchen or Nursery to feed a baby in another room. |
 | [A toy lesson could scold another baby](bugs/port/toy-lesson-address.md) | The first baby to take a reply in a lesson listens for the next word. |
 | [Distractions during standing practice](bugs/port/distractions-during-standing-practice.md) | Babies can call for help without interrupting the exercise with automatic chatter. |
+| [A baby missed the player's voice during care](bugs/port/voices-during-care.md) | Praise, soothing words and corrections reach babies on the couch, changing table, slide and sleeping on the floor. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |
