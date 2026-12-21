@@ -57,13 +57,26 @@ export function savedBabyRelations(bytes, layout) {
   function lookup(peer) {
     if (typeof peer !== "string" || peer === uuid || !/^[0-9a-f]{32}$/.test(peer) || /^0+$/.test(peer)) return;
     const key = Uint8Array.from({length: 16}, (_, i) => parseInt(peer.slice(i * 2, i * 2 + 2), 16));
-    let found;
     // Scan for just the other baby. Never allocate a map from a count in a file.
-    rows: for (let at = table.start; at < table.end; at += 24) {
-      for (let i = 0; i < 16; i++) if (bytes[at + i] !== key[i]) continue rows;
+    function* matches(start, end) {
+      rows: for (let at = start; at < end; at += 24) {
+        for (let i = 0; i < 16; i++) if (bytes[at + i] !== key[i]) continue rows;
+        yield at;
+      }
+    }
+    let found;
+    for (const at of matches(table.start, table.end)) {
       const lastInteraction = view.getInt32(at + 16, true), value = view.getInt32(at + 20, true);
       if (found || lastInteraction < 0 || value < 0 || value > 100) return;
       found = {value, lastInteraction};
+    }
+    if (!found) return;
+    // A hit appends a row, including for an existing target. GenerateNewGoal
+    // reads the last matching timestamp (0x453dd1–0x453eb9). Zero is significant.
+    for (const at of matches(table.throws, table.throwsEnd)) {
+      const lastThrow = view.getInt32(at + 16, true);
+      if (lastThrow >= 0) found.lastThrow = lastThrow;
+      else delete found.lastThrow;
     }
     return found;
   }
@@ -169,8 +182,7 @@ export function savedBabyLayout(bytes) {
     take(33);
     for (let i = 0; i < 4; i++) array(4);
     // PetzInfo +0x954d0, before the next 24-byte list (0x6016e0-0x601738).
-    const relationships = {bytes, start: array(24), end: at};
-    array(24);
+    const relationships = {bytes, start: array(24), end: at, throws: array(24), throwsEnd: at};
     const names = take(256);
 
     expect(marker);

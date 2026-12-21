@@ -75,7 +75,9 @@ When two imported babies [meet](autonomous-play.md#greeting-a-playmate), the hou
 
 `GetRelationshipValueToOtherBaby` and `GetWhenLastInteractedWithOtherBaby` match the identifier with `UuidEqual` (`0x57e010`, `0x57e48b`). [The reader](../../web/babyz/save-layout.mjs) checks the whole file, including a dependent, then searches only the first baby's list for the partner. It ignores zero identifiers, self matches, repeated identifiers, negative times and values outside 0 through 100. The original getters stop at the first match. A code adoption has no native identifier. The lookup leaves every byte intact.
 
-[Generated cases](../../tests/babyz/nursery-save-copy.test.mjs) check byte order, duplicate entries, damaged counts and a match in a dependent's list alone. The [installation comparisons](../../tests/babyz/test_installed_glance.py) check the instructions that read and copy the identifiers and records.
+The second list at `+0x954dc` (count `+0x954e0`) records [throws at playmates](autonomous-play.md#throwing-a-toy-at-a-playmate). `StreamOut` and `StreamIn` use 24 bytes per entry (`0x60173d–0x601780`, `0x6028db–0x6029fd`). For a recognized partner, the reader uses bytes 0–15 for the same identifier and reads the signed time at 16. Each hit can add a record. The last matching row wins, including a time of zero. A negative time in that row leaves the throw history unknown without losing the first list's impression. The [goal comparisons](../../tests/babyz/test_installed_goal_manager.py) cover the two searches and the append.
+
+[Generated cases](../../tests/babyz/nursery-save-copy.test.mjs) check byte order, duplicate entries, throw times, damaged counts and a match in a dependent's list alone. The [installation comparisons](../../tests/babyz/test_installed_glance.py) check the instructions that read and copy the identifiers and records.
 
 ## Word memory
 

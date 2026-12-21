@@ -117,6 +117,18 @@ test("imported playmates match by all sixteen identifier bytes in file order", (
   assert.equal(savedBabyRelations(bytes, savedBabyLayout(bytes)).lookup(peer.uuid), undefined);
 });
 
+test("the last throw toward a recognized partner is separate from the last meeting", () => {
+  const uuid = Buffer.alloc(16, 9), peer = Buffer.alloc(16, 7), other = Buffer.alloc(16, 8);
+  const meeting = {value: 0, lastInteraction: 923};
+  for (const lastThrow of [0, 0x23456789, -1]) {
+    const bytes = fullBaby({uuid, relations: [{uuid: peer, ...meeting}], dependent: true,
+      throws: [{uuid: peer, lastThrow: 123}, {uuid: peer, lastThrow}, {uuid: other, lastThrow: 456}]});
+    const saved = savedBabyRelations(bytes, savedBabyLayout(bytes));
+    assert.deepEqual(saved.lookup(peer.toString("hex")), lastThrow < 0 ? meeting : {...meeting, lastThrow});
+    assert.equal(saved.lookup(other.toString("hex")), undefined);
+  }
+});
+
 test("only a complete layout and a unique valid partner can supply a saved relationship", () => {
   const uuid = Buffer.alloc(16, 1), other = Buffer.alloc(16, 2), nil = Buffer.alloc(16);
   const record = {uuid: other, value: 0, lastInteraction: 0};

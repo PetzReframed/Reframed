@@ -72,7 +72,11 @@ export function babyzRelations(id, raw, save, imported) {
     for (const [peer, entry] of Object.entries(JSON.parse(raw) ?? {})) {
       if (validPeer(peer) && Number.isInteger(entry?.value) && entry.value >= 0 && entry.value <= 100 &&
           Number.isSafeInteger(entry.lastInteraction) && entry.lastInteraction >= 0) {
-        peers.set(peer, {value: entry.value, lastInteraction: entry.lastInteraction});
+        const record = {value: entry.value, lastInteraction: entry.lastInteraction};
+        if (Number.isInteger(entry.lastThrow) && entry.lastThrow >= 0 && entry.lastThrow <= 0x7fffffff) {
+          record.lastThrow = entry.lastThrow;
+        }
+        peers.set(peer, record);
       }
     }
   } catch {

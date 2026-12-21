@@ -87,7 +87,7 @@ function framedBaby(body, {role = "kept", code, loadType = 2, portraits = 1, uui
 export function fullBaby({dependent = false, ancestry = false, matchingCaches = true, cacheText = "", trait = [32, 0, -4, 2],
   development = {stages: [0, 1, 6, 4], minutes: 6, days: 2}, diaperFlag = 0, diaperCountdown = 8400,
   diaperTime = 998_000_000, wordMemory = [1, 4, 3, 2, 7, 2], portraits = dependent ? 2 : 1,
-  relations, goalTraits = {}, spriteTraits = {}, associations, editBody = body => body, ...options} = {}) {
+  relations, throws = [], goalTraits = {}, spriteTraits = {}, associations, editBody = body => body, ...options} = {}) {
   const blank = size => new Uint8Array(size);
   function ints(...numbers) {
     const bytes = blank(4 * numbers.length), view = new DataView(bytes.buffer);
@@ -105,9 +105,10 @@ export function fullBaby({dependent = false, ancestry = false, matchingCaches = 
   const spots = Array.from({length: 17}, (_, i) => 2 + i);
   const peers = relations ? counted(...relations.map(({uuid, lastInteraction, value}) =>
     joined(uuid, ints(lastInteraction, value)))) : rows(2, 24);
+  const hits = counted(...throws.map(({uuid, lastThrow}) => joined(uuid, ints(lastThrow, 0))));
   const care = joined(ints(...development.stages, diaperCountdown), Uint8Array.of(diaperFlag), ints(diaperTime),
     ints(17, ...spots.map(n => -n), 17, ...spots), ints(3), Uint8Array.of(0), ints(50, 93, 1000, 111), blank(12),
-    ints(0, 0, 0, 1, 112), peers, rows(0, 24), blank(256));
+    ints(0, 0, 0, 1, 112), peers, hits, blank(256));
   const history = joined(counted(joined(ints(73, 42), rows(1, 4), rows(3, 4))), rows(2, 40));
   const set = joined(rows(43, 15), rows(10, 15), rows(25, 15)), genome = joined(set, set);
   const node = joined(blank(16), text("a"), text(""), text("bc"), blank(13));

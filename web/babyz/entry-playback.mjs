@@ -1310,8 +1310,8 @@ const PLANS = {
   // succeeds in step 4, with the baby next to the toy.
   23(goals, plan, page, goal) {
     // The recipient can leave on the way. A player can take the toy or add a block to a stack.
-    if (goal.id === 2 && !page.meeting(goal.peer)) return goals.planFailure();
-    if ((goal.id === 21 || goal.id === 2) && !page.holding(goal.sprite) &&
+    if (goal.peer && !page.meeting(goal.peer)) return goals.planFailure();
+    if ((goal.id === 21 || goal.peer) && !page.holding(goal.sprite) &&
         (!page.toyThere(goal.sprite) || page.inHand(goal.sprite) || goal.sprite.dataset?.blockStructure === "member")) {
       return goals.planFailure();
     }
@@ -1389,11 +1389,12 @@ const PLANS = {
   // (0x579135-0x57916a). Step 12 gives the baby emotion 0 of strength 100 for 42 updates at priority 75, on a page that
   // gives the plans the emotions (feel), and plays metascript 65 through PlayScript3 (0x579177-0x5792bb). The plan does
   // not keep that emotion for its CleanUp. Step 16 rewards the baby, which the page leaves out as for the other plans,
-  // and succeeds (0x5792c6-0x579329). A plan whose goal set the flag at +0x2c, which the page's goals leave clear,
-  // draws an emotion in step 4, and step 8, for a toy of type 28, which no toy of the rooms is, clears the plan's
+  // and succeeds (0x5792c6-0x579329). A throw chosen for a particular peer sets the flag at +0x2c,
+  // draws an emotion in step 4 and remembers a hit in step 5. Step 8, for a toy of type 28, clears the plan's
   // sprites and prints the goals (GoalManager::PrintOutGoals, slot +0x28). On a page that does not play the throw the
   // baby lets go and the plan succeeds in step 4.
   41(goals, plan, page, goal, start) {
+    if (goal.peer && plan.step < 5 && !page.meeting(goal.peer)) return goals.planFailure();
     if (start && !plan.target) {
       goals.setupGoToStep(plan, 4);
       return;
@@ -1411,7 +1412,12 @@ const PLANS = {
       else if (!page.throwHeld(plan.target)) {
         page.letGo();
         goals.planSuccess();
+      } else if (goal.peer) {
+        // Emotion 5 stays until CleanUp (0x578b8b–0x578c45, 0x579786–0x57979e).
+        plan.emotion = page.feel(5, rand2(1, 50, page.random));
       }
+    } else if (plan.step === 5 && goal.peer && !plan.marked) {
+      plan.marked = page.recordThrowHit(goal.peer);
     } else if (plan.step === 6) {
       if (!plan.target && percent(page) < 50) goals.setupGoToStep(plan, 16);
     } else if (plan.step === 8) page.watch(plan.held);
@@ -2122,13 +2128,19 @@ export function createGoalManager(page) {
     // container that is not rooted ends the goal, and one in a container or rooted takes phase 0, which ends it too
     // (slots +0x464, +0x460 and +0x334, 0x54f8e6-0x54f9e3): the page's toys lie in no container, and the one rooted
     // toy, a live plant, is never held. Phase 1 selects plan 23, the pick-up, with no value (0x54fa67, 0x54fa71).
-    // Phase 2 selects plan 41, the throw, and draws a percent for what it throws at, below 50 what
+    // Phase 2 selects plan 41. With a second sprite it keeps that target (0x54fa94–0x54faa9).
+    // Otherwise it draws a percent for what it throws at, below 50 what
     // FindABabyOrWallToThrowAt finds and else nothing, so on a page of one baby at nothing (0x54fa8a-0x54fb3f,
     // 0x54fe52). After a plan that succeeded in phase 1 the goal starts again at status 0, and after any other it ends
     // (0x54ffdb-0x550040). The page starts again only while the baby holds the toy, as executePlay does for a page
     // that does not play the pick-up. After a plan that failed it starts again while the toy lies in no container and
     // not above the horizon and fewer than four plans have failed, and otherwise ends (0x55004c-0x550124). On a page
     // that does not play the hold the baby lets the toy go and the goal ends.
+    if (goal.peer && (!page.meeting(goal.peer) || !page.toyThere(goal.sprite) || page.inHand(goal.sprite))) {
+      if (page.holding(goal.sprite)) page.letGo();
+      goal.status = 5;
+      return;
+    }
     if (goal.status === 3) {
       if (goal.phase < 2 && page.holding(goal.sprite)) again(goal);
       else goal.status = 5;
@@ -2143,7 +2155,7 @@ export function createGoalManager(page) {
     }
     if (page.holding(goal.sprite)) {
       goal.phase = 2;
-      const target = throwTarget();
+      const target = goal.peer ?? throwTarget();
       if (!page.playsHeld?.()) {
         page.letGo();
         goal.status = 5;
@@ -2232,7 +2244,7 @@ export function createGoalManager(page) {
     if (plan.id === 14) page.stopFloorFeeding?.();
     if (plan.id === 32 && plan.listening && plan.listening.concept !== -1) page.wantWord(plan.listening.concept);
     // DispatchPlans with its second argument set calls the plan's CleanUp, which takes away the emotion that
-    // plan 7, 12, 24, 25, 28, 29, 31 or 43 gave the baby (0x56ba43, 0x56cd4b, 0x5702de, 0x57323b, 0x573c6f, 0x57abc4).
+    // plan 7, 12, 24, 25, 28, 29, 31, 41 or 43 gave the baby (0x56ba43, 0x56cd4b, 0x5702de, 0x57323b, 0x573c6f, 0x57abc4).
     // A goal that is only deleted leaves its plan's emotion to the baby.
     page.unfeel?.(plan.emotion);
     // Plan 7 can leave a request for another record (0x56ba51-0x56bab5).
@@ -3128,7 +3140,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     asleep: areWeAsleep,
     started: name => onResume?.(name),
     generate() {
-      // GenerateNewGoal's search of context 3 over the goals the page has (goalsHere).
+      // GenerateNewGoal considers playmates first, then the usual search (0x4540aa–0x4541a8).
+      if (holdsLive && hands.size > 1) searchPlaymates();
       searchAndAdd(goalsHere(3));
     },
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
@@ -3150,8 +3163,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     greet(pose, action) {
       const peer = hands.get(pose).baby;
       // SetWhenLastInteractedWithOtherBaby before each PlayScript3 (0x56c757-0x56c7b3).
-      baby.relations.set(peer, {value: baby.relations.get(peer).value, lastInteraction: now()});
+      baby.relations.set(peer, {...baby.relations.get(peer), lastInteraction: now()});
       playScript(action);
+    },
+    recordThrowHit(pose) {
+      // A hit appends a separate row with time zero before updating the ordinary
+      // interaction time (0x578c8e–0x578dfe). The two clocks are read independently.
+      const peer = hands.get(pose)?.baby;
+      if (!baby.throwHit || !peer) return false;
+      baby.relations.set(peer, {...baby.relations.get(peer), lastThrow: 0, lastInteraction: now()});
+      return true;
     },
     findGift,
     giftWord(toy) {
@@ -9116,7 +9137,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.addGoal({id: GOAL_IDS[goal.name],
                    priority: wanted ? 98 : goal.priority ??
                      (["cry", "poop", "reactToMusic", "suckleSprite"].includes(goal.name) ? 99 : 75),
-                   sprite: goal.sprite ?? null, concept: goal.concept});
+                   sprite: goal.sprite ?? null, peer: goal.peer, concept: goal.concept});
   }
   // The suckle of the sprite in the hand on the floor (babyz/illness.md#the-medicine-on-the-pages), where the pose view
   // holds the refusal's metascript 347 and the page draws the walk, the high chair's suckle actions 62 and 651, and the
@@ -9153,6 +9174,31 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const other = hands.get(pose);
     const free = place => place?.state === "floor" && !place.floorFed && !place.play?.eating;
     return other && inView(roomPose) && inView(pose) && free(seat) && free(other.seat()) ? other : null;
+  }
+  function searchPlaymates() {
+    // GenerateNewGoal (0x453d46–0x453fef) tests a zero impression and the last entry
+    // of each baby's throw list. After a hit, the other must have thrown more
+    // recently and more than ten whole minutes ago before this baby tries again.
+    for (const [pose, other] of hands) {
+      if (pose === roomPose || !playmateOnFloor(pose)) continue;
+      const relation = baby.relations.get(other.baby);
+      if (relation?.value !== 0) continue;
+      if (relation.lastThrow !== undefined) {
+        const reply = other.baby.relations.get(baby)?.lastThrow;
+        if (reply === undefined) continue;
+        const time = now();
+        const elapsed = Math.trunc((time - reply) / 60);
+        if (elapsed <= 10 || Math.trunc((time - relation.lastThrow) / 60) <= elapsed) continue;
+      }
+      // Context 2 can also draw the cry and diaper goals. The throw names its
+      // target here, before the pick-up (0x54f5d0–0x54f627, 0x54f676–0x54f7a7).
+      const todo = goalsHere(2).filter(goal => goal.name === "cry" || goal.name === "poop");
+      if (okToDoStuff() && !voice?.cry && !areWeAsleep() && baby.development[3] >= 4) {
+        const sprite = findGift();
+        if (sprite) todo.push({name: "throwSpriteAtSprite", sprite, peer: pose, weight: 200, priority: 98});
+      }
+      searchAndAdd(todo);
+    }
   }
   function meet(pose, event = 19) {
     const other = playmateOnFloor(pose);

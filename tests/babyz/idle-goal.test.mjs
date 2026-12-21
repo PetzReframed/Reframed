@@ -930,6 +930,61 @@ test("a partner who leaves before the familiar reply cannot start it", () => {
   assert.equal(right.state.relations.get(left.state).lastInteraction, 142);
 });
 
+function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away = false} = {}) {
+  const toy = movableToy(500, 690, size), options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
+    walk: true, play: true, hold: true, carry: true, greetings: true, toys: [toy], now: () => 4_000_000};
+  const left = idleBaby({...options, stored: {development: `1,0,0,${grasp}`}, words: Array(800).fill(0)});
+  const right = idleBaby({...options, words: Array(800).fill(0), shared: left});
+  for (const baby of [left, right]) {
+    unmindful(baby.state);
+    baby.state.emotions = null;
+    baby.nodes[toy.id] = toy;
+  }
+  right.moveTo(690, 650);
+  right.entered();
+  if (away) right.room.setAttribute("display", "none");
+  left.state.relations.set(right.state, {value, lastInteraction: 3995, lastThrow});
+  right.state.relations.set(left.state, {value: 100, lastInteraction: 3994, lastThrow: reply});
+  left.moveTo(500, 650);
+  // Action 392 continues for thirteen frames after cue 3 while the toy is in flight.
+  for (let i = 2; i <= 14; i++) left.nodes["hold-392-" + i] = {dataset: {...left.nodes["hold-392-1"].dataset, cueMask: "0"}};
+  left.entered();
+  return {left, right};
+}
+
+test("a baby with a poor impression can pick up a toy to throw at that playmate", () => {
+  for (const miss of [false, true]) {
+    const {left, right} = directedThrow();
+    assert.equal(left.resumes()[0], "throwSpriteAtSprite");
+    for (let i = 0; i < 45 && left.href() !== "#hold-392-1"; i++) left.update();
+    assert.equal(left.href(), "#hold-392-1", left.resumes().join(", "));
+    assert.ok(Number(left.turn()) < 0);
+    assert.deepEqual(left.sent("toy-baby-hold"), [{toy: "ball"}]);
+    if (miss) right.moveTo(850, 650);
+    left.updates(10);
+    assert.deepEqual(left.sent("toy-baby-drop"), [{toy: "ball"}]);
+    assert.equal(left.state.throwHit, !miss);
+    const record = left.state.relations.get(right.state);
+    assert.equal(record.lastThrow, miss ? undefined : 0);
+    assert.equal(record.lastInteraction, miss ? 3995 : 4000);
+    assert.equal(right.state.relations.get(left.state).lastInteraction, 3994);
+  }
+});
+
+test("only a visible playmate, a zero impression, enough grasp and a small toy allow a directed throw", () => {
+  for (const options of [{away: true}, {value: 1}, {grasp: 3}, {size: 81}]) {
+    assert.equal(directedThrow(options).left.resumes()[0], "babble", JSON.stringify(options));
+  }
+  assert.equal(directedThrow({size: 80}).left.resumes()[0], "throwSpriteAtSprite");
+});
+
+test("after a hit the other baby must have thrown more recently and over ten whole minutes ago", () => {
+  for (const reply of [undefined, 0, 2000, 4000 - 659]) {
+    assert.equal(directedThrow({lastThrow: 2000, reply}).left.resumes()[0], "babble");
+  }
+  assert.equal(directedThrow({lastThrow: 2000, reply: 4000 - 660}).left.resumes()[0], "throwSpriteAtSprite");
+});
+
 function giftPair({sizes, speech = false, busy = false, strength = 75, carry = false, stage = 0}) {
   let seconds = 142;
   const toys = [];
@@ -2261,9 +2316,9 @@ test("the baby carries a Kitchen Magnet by the same filmstrip point as the hand"
 
 // The baby beside its toy, up to the last frame of the pick-up with the toy in its hands (the pick-up above). Every
 // later draw is word 200, a 50: the goal draws phase 2 for the held toy, and plan 27 draws no point to go to.
-function holdingBaby(toy, stored = null, carry = false) {
+function holdingBaby(toy, stored = null, carry = false, state) {
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, hold: true, carry, entry: "24,24",
-                         stored, toys: [toy], words: [...PLAY_WORDS, ...Array(200).fill(0)]});
+                         stored, state, toys: [toy], words: [...PLAY_WORDS, ...Array(200).fill(0)]});
   baby.moveTo(500, 650);
   baby.entered();
   assert.deepEqual(baby.updates(6).at(-1), ["pick-247-5"]);

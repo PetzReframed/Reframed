@@ -987,15 +987,15 @@ test("each new baby keeps its own toy traits as a guest and after restoring the 
   assert.deepEqual(traits(bound(stockHouse(first), restored)), active);
 });
 
-test("housemates remember a first impression by baby across visits and a restored backup", async () => {
+test("housemates remember separate meetings and throws across visits and a restored backup", async () => {
   const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const {first, second, selected, actors, play} = await playmateHouse();
   const state = page => createBabyState(page.doc, () => 0, () => null);
   const files = [], page = play({download: file => files.push(file)});
   const host = state(page), guest = state(actors[0].page), other = state(actors[1].page);
   assert.deepEqual([host.houseId, guest.houseId, other.houseId], [selected, first, second]);
-  const impression = {value: 0, lastInteraction: 0};
-  const reply = {value: 0, lastInteraction: 1_000_000_000};
+  const impression = {value: 0, lastInteraction: 0, lastThrow: 0};
+  const reply = {value: 0, lastInteraction: 1_000_000_000, lastThrow: 901};
   host.relations.set(guest, impression);
   guest.relations.set(host, reply);
   await page.nodes["babyz-back-up"].click();
@@ -1012,6 +1012,16 @@ test("housemates remember a first impression by baby across visits and a restore
   assert.deepEqual(reloaded.relations.get(guest), impression);
   assert.equal(reloaded.relations.has(other), false);
   assert.deepEqual(JSON.parse(restored.getItem(babyzRelationsKey(first))), {[selected]: reply});
+});
+
+test("an invalid throw timestamp leaves the impression and meeting time intact", async () => {
+  const {storage, first, selected, actors, play} = await playmateHouse();
+  const entry = {value: 0, lastInteraction: 112};
+  for (const lastThrow of [-1, 0x80000000, "0", null, 1.5]) {
+    storage.setItem(babyzRelationsKey(selected), JSON.stringify({[first]: {...entry, lastThrow}}));
+    const host = createBabyState(play().doc), guest = createBabyState(actors.at(-2).page.doc);
+    assert.deepEqual(host.relations.get(guest), entry);
+  }
 });
 
 test("an unreadable meeting record does not displace other playmates or overwrite a newer visit", async () => {

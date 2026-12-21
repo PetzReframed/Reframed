@@ -1191,6 +1191,64 @@ test("a playmate takes precedence over the cursor below 50 and can also be the t
   assert.deepEqual(other.calls, [["started", "throwSpriteAtSprite"], ["throwHeld", peer]]);
 });
 
+test("a directed throw keeps the chosen peer through pickup and remembers a hit once", () => {
+  const peer = {x: 750}, view = holdPage({words: [40, 196], turn: -20});
+  const goals = createGoalManager(view);
+  let hit = false;
+  Object.assign(view, {
+    meeting: target => peer === target && peer,
+    inHand: () => false,
+    findThrowTarget: () => assert.fail("already has a target"),
+    feel(emotion, strength) {
+      view.calls.push(["feel", emotion, strength]);
+      return emotion;
+    },
+    unfeel(emotion) { if (emotion != null) view.calls.push(["unfeel", emotion]); },
+    recordThrowHit(target) {
+      assert.equal(target, peer);
+      view.calls.push(["check", hit]);
+      return hit;
+    },
+  });
+  goals.addGoal({id: 37, priority: 98, sprite: view.toy, peer});
+  goals.update();
+  assert.equal(goals.active().plan.id, 23);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["pickUp", true]);
+  view.toy.held = true;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(-2), [["throwHeld", peer], ["feel", 5, 50]]);
+  assert.deepEqual(view.words, []);
+  view.toy.held = false;
+  view.calls.length = 0;
+  goals.update();
+  hit = true;
+  goals.update();
+  goals.update();
+  assert.deepEqual(view.calls, [["check", false], ["check", true]]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["watch", true]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["playScript", 65]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(-2), [["unfeel", 5], ["generate"]]);
+});
+
+test("a playmate leaving during the turn cancels the aimed throw", () => {
+  const peer = {x: 750}, view = holdPage();
+  const goals = createGoalManager(view);
+  view.toy.held = true;
+  view.meeting = () => peer;
+  view.inHand = () => false;
+  goals.addGoal({id: 37, priority: 98, sprite: view.toy, peer});
+  goals.update();
+  assert.deepEqual(view.calls.at(-1), ["locomoteToCursor", -30, -10]);
+  view.meeting = () => null;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(-2), [["letGo"], ["generate"]]);
+  assert.equal(view.toy.held, false);
+});
+
 test("plan 41 throws at the hand at a percent of 50, at once for a baby turned toward it and else after a turn", () => {
   // Word 200, a 50, takes the cursor as the target, whose point the page takes from the hand. A baby turned above 0,
   // to the left, with the hand left of its draw point, or below 0 with the hand right of it, throws at once. At turn 0

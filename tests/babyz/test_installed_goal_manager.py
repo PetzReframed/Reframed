@@ -127,6 +127,61 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("mov", "dword ptr [ecx + 0x38], edx"), ("mov", "dword ptr [eax + 0x34], 2"),
                           ("mov", "dword ptr [ecx + 0x4c], 0xffffffff"), ("call", "dword ptr [edx + 0x50]")])
 
+    def test_a_zero_impression_and_two_throw_lists_gate_the_playmate_search(self):
+        # GenerateNewGoal skips self, AlreadyInvolvedWith and any relationship other than zero.
+        self.assertEqual((self.slot(BABY_VTABLE, 0x8c4), self.slot(BABY_VTABLE, 0x75c)), (0x5605d8, 0x57df68))
+        self.assertEqual(self.at(0x453d4c, 0x453d6e, 0x453d7b, 0x453d99, 0x453da2, 0x453da6),
+                         [("je", "0x454125"), ("call", "dword ptr [edx + 0x8c4]"), ("jne", "0x454125"),
+                          ("call", "dword ptr [edx + 0x75c]"), ("cmp", "dword ptr [ebp - 0x20], 0"),
+                          ("jne", "0x454125")])
+        # The second list before the clothing names. The last matching UUID wins.
+        self.assertEqual(self.at(0x60173d, 0x601775, 0x601780, 0x6028db, 0x6029ef, 0x6029fd),
+                         [("mov", "edx, dword ptr [ecx + 0x954e0]"), ("push", "0x18"),
+                          ("mov", "eax, dword ptr [edx + 0x954dc]"), ("add", "edx, 0x954dc"),
+                          ("push", "0x18"), ("mov", "eax, dword ptr [edx + 0x954dc]")])
+        self.assertEqual(self.at(0x453e0c, 0x453e2f, 0x453e47, 0x453e4a, 0x453e8e, 0x453f1c, 0x453f45, 0x453fa1),
+                         [("mov", "ecx, dword ptr [eax + 0x954dc]"), ("call", "dword ptr [0x6c84b4]"),
+                          ("mov", "dword ptr [ebp - 0x30], edx"), ("jmp", "0x453dc8"),
+                          ("lea", "edx, [ecx + edx + 0x10]"), ("mov", "ecx, dword ptr [eax + 0x954dc]"),
+                          ("call", "dword ptr [0x6c84b4]"), ("lea", "edx, [ecx + edx + 0x10]")])
+        self.assertEqual(struct.unpack("<d", self.read(0x6c8b40, 8))[0], 60)
+        self.assertEqual(self.at(0x453eae, 0x453fc1, 0x453fcf, 0x453fd3, 0x453fd8, 0x453fdb, 0x453fe1, 0x453feb, 0x453fef),
+                         [("fdiv", "qword ptr [0x6c8b40]")] * 2 + [
+                             ("cmp", "dword ptr [ebp - 0x2c], -1"), ("je", "0x453ff5"),
+                             ("cmp", "eax, dword ptr [ebp - 0x34]"), ("jle", "0x454125"),
+                             ("cmp", "dword ptr [ebp - 0x34], -1"), ("cmp", "dword ptr [ebp - 0x34], 0xa"),
+                             ("jle", "0x454125")])
+        self.assertEqual(self.at(0x4540a1, 0x4540aa, 0x4540c6, 0x45418c),
+                         [("mov", "ecx, dword ptr [0x7c8c10]"), ("push", "2"),
+                          ("call", "dword ptr [eax + 0x3c]"), ("push", "3")])
+
+    def test_a_directed_throw_picks_a_small_toy_and_records_one_hit(self):
+        self.assertEqual(self.slot(BABY_VTABLE, 0xa04), 0x596ec7)
+        self.assertEqual(self.at(0x54f500, 0x54f5d0, 0x54f5e9, 0x54f5fa, 0x54f610, 0x54f61a, 0x54f623, 0x54f676),
+                         [("cmp", "dword ptr [ebp + 0xc], 2"), ("call", "dword ptr [edx + 0x8c8]"),
+                          ("cmp", "dword ptr [eax + 0x5490], -1"), ("call", "dword ptr [edx + 0x418]"),
+                          ("push", "3"), ("call", "dword ptr [edx + 0x624]"),
+                          ("cmp", "dword ptr [ebp - 0x14], 4"), ("call", "dword ptr [edx + 0xa04]")])
+        self.assertEqual(self.at(0x54f78f, 0x54f798, 0x54f7a1, 0x54f7a7),
+                         [("mov", "dword ptr [eax], 0x62"), ("mov", "dword ptr [ecx], 0"),
+                          ("mov", "dword ptr [edx], 1"), ("mov", "dword ptr [ebp - 8], 0xc8")])
+        # A named peer bypasses the ordinary target draw. The flag goes to plan 41 at +0x2c.
+        self.assertEqual(self.at(0x54fa67, 0x54fa8a, 0x54fa94, 0x54faa9, 0x54faaf, 0x54ffcb, 0x54ffce),
+                         [("mov", "dword ptr [eax + 0x44], 0x17"), ("mov", "dword ptr [eax + 0x44], 0x29"),
+                          ("mov", "edx, dword ptr [ecx + 0x24]"), ("je", "0x54ffb9"),
+                          ("call", "dword ptr [0x6c842c]"), ("mov", "eax, dword ptr [edx + 0x2c]"),
+                          ("mov", "dword ptr [ecx + 0x6c], eax")])
+        self.assertEqual(self.at(0x578b8b, 0x578b9b, 0x578b9d, 0x578b9f, 0x578bf7, 0x578c45, 0x579786),
+                         [("cmp", "dword ptr [eax + 0x2c], 0"), ("push", "0x32"), ("push", "1"),
+                          ("call", "0x4f9165"), ("push", "5"), ("mov", "dword ptr [ecx + 0x50], eax"),
+                          ("mov", "edx, dword ptr [ecx + 0x50]")])
+        self.assertEqual(self.at(0x578c7f, 0x578c8e, 0x578ca1, 0x578cb2, 0x578cfe, 0x578d1b, 0x578d2b, 0x578d43, 0x578dfe),
+                         [("cmp", "dword ptr [edx + 0x2c], 0"), ("mov", "cl, byte ptr [eax + 0x51dc]"),
+                          ("mov", "al, byte ptr [edx + 0x8c]"), ("mov", "byte ptr [ecx + 0x8c], 1"),
+                          ("add", "ecx, 0x4130"), ("mov", "dword ptr [ebp - 0x94], 0"),
+                          ("mov", "dword ptr [ebp - 0x28], ecx"), ("add", "ecx, 0x954dc"),
+                          ("call", "dword ptr [eax + 0x768]")])
+
     def test_step_status_success_and_failure_update_the_goals(self):
         self.assertEqual(self.at(0x5ac31f), [("call", "dword ptr [eax + 0x14]")])
         for ended, status in ((0x5ac37a, "3"), (0x5ac3e3, "4")):
