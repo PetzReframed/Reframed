@@ -701,7 +701,17 @@ def check_nursery_bottle(page):
     expect(pose).to_have_attribute("href", "#landing-0")
     page.evaluate("""() => {
       window.floorGoals = [];
-      document.addEventListener("babyz-resume-after-held", e => floorGoals.push(e.detail.goal));
+      // Offer milk to a receptive baby. An equally urgent request for attention can otherwise
+      // occupy the entire visit. Draw 135 (35 percent) until the bottle wins the real search.
+      const regular = Math.random;
+      Math.random = () => 540 / 32768;
+      document.addEventListener("babyz-resume-after-held", function notice({detail}) {
+        floorGoals.push(detail.goal);
+        if (detail.goal === "suckleSprite") {
+          Math.random = regular;
+          document.removeEventListener("babyz-resume-after-held", notice);
+        }
+      });
     }""")
     bottle.locator(":scope > rect").hover()
     page.mouse.down()
@@ -730,6 +740,7 @@ def check_nursery_bottle(page):
                              f"hand {bottle.get_attribute('data-hand')}, goals {page.evaluate('floorGoals')}, "
                              f"transform {pose.get_attribute('transform')}")
     page.mouse.up()
+    assert page.evaluate("floorGoals.at(-1)") == "suckleSprite"
     assert meal[1] == 5
     expect(care).to_have_attribute("data-fullness", str(meal[0] + 4))
     expect(kitchen).to_have_attribute("transform", before)
