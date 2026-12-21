@@ -2635,6 +2635,35 @@ test("a wardrobe transfer changes only worn slots, remembered names and checksum
   assert.deepEqual(JSON.parse(storage.getItem(key)), {worn: ["White Diaper", "Hat"], diaper: "White Diaper", socks: ""});
 });
 
+test("a backup keeps accessory order and a downloaded baby restores each accessory from its own slot", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {page, catalog, id, slots, wear} = await wardrobeFixture();
+  Object.assign(catalog, {Bow: {kind: 10, art: "Clot_Bow"}, Glasses: {kind: 12, art: "Clot_Glasses"},
+                          Wings: {kind: 17, art: "Clot_Wings"}});
+  const storage = memoryStorage(), restored = memoryStorage(), downloads = [];
+  const original = page(storage, {download: file => downloads.push(file)});
+  const outfit = {worn: ["White Diaper", "Wings", "Glasses", "Hat", "Bow"], diaper: "White Diaper", socks: ""};
+  original.clothes(outfit);
+  original.nodes["babyz-download-baby"].click();
+  const copy = new Uint8Array(await downloads[0].arrayBuffer());
+  for (const name of ["Wings", "Glasses", "Bow"]) {
+    const expected = new Uint8Array(copy.length), at = slots + 196 * catalog[name].kind;
+    wear(expected, name);
+    assert.deepEqual(copy.slice(at, at + 196), expected.slice(at, at + 196));
+  }
+
+  const {file} = await exportBabyzBackup({storage});
+  await restoreBabyzBackup({file, storage: restored});
+  const next = page(restored, {confirm: () => true, reload() {}});
+  assert.deepEqual(JSON.parse(next.nodes["baby-live"].dataset.clothes), outfit);
+  next.clothes({...outfit, worn: ["White Diaper"]});
+  const input = next.nodes["babyz-restore-file"];
+  input.files = [downloads[0]];
+  await input.change();
+  assert.deepEqual(JSON.parse(restored.getItem(babyzClothesKey(id))),
+                   {...outfit, worn: ["White Diaper", "Hat", "Bow", "Glasses", "Wings"]});
+});
+
 test("the wardrobe carries a complete bubble suit until the next load puts a diaper on the baby", async () => {
   const {page, slots, id, checksums, wear} = await wardrobeFixture();
   const downloads = [], storage = memoryStorage();

@@ -381,20 +381,20 @@ export function drawBabyFrame(form, number, depthOrder = null, yaw = 0, overBall
 }
 
 // The data of a frame's group that depends on where its balls lie, relative to the form's origin, as
-// tools/babyz/pose_preview.py entry_pose_view writes it for a prepared group: the drawn balls deepest first from ball
-// order as [ball, x, y, half-width], the center of their frame rectangle, which is their squares widened by five
-// pixels, and the point of each ball `ballPoints` names by its attribute, or the points of a list of balls separated by
-// spaces, as the paws' (babyz/autonomous-play.md#the-crawl). The landing ball's attribute comes with the rectangle's
-// height. With `layers` and `headTurn` the balls lie where those leave them (babyFrameModel), as the original measures
-// them. A form of a baby with two eyes gives the way they look, which the eyelids follow: the rows of their average
-// basis that give the up and the across direction, each component truncated as DrawEyeball truncates it (Babyz.exe VA
-// 0x48e3ba).
-export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, layers = "", headTurn = null) {
+// tools/babyz/pose_preview.py entry_pose_view writes it for a prepared group. Drawn balls are deepest first in the
+// displayed order, or sorted from ball order for a pose read ahead of time. Each gives [ball, x, y, half-width].
+// The frame rectangle takes in their squares widened by five pixels. Each attribute in `ballPoints` gets a point
+// or a list of points separated by spaces, as for the paws (babyz/autonomous-play.md#the-crawl). The landing ball's
+// attribute comes with the rectangle's height. With `layers` and `headTurn` the balls lie where those leave them
+// (babyFrameModel), as the original measures them. For two eyes the eyelids follow the up and across directions
+// of their average basis, each component truncated as DrawEyeball truncates it (Babyz.exe VA 0x48e3ba).
+export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, layers = "", headTurn = null,
+                                    drawnOrder = null) {
   const model = babyFrameModel(form, number, yaw, layers, headTurn), [cx, cy] = form.origin;
   const {actor, points, halves} = projectBallModel(model);
-  const order = stepNativeDepthOrder(createNativeDepthOrder(model.balls.length),
-                                     {depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1],
-                                      mouthBalls: [-1, -1, -1, -1], threshold: 0});
+  const order = drawnOrder ?? stepNativeDepthOrder(createNativeDepthOrder(model.balls.length), {
+    depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1], threshold: 0
+  });
   const drawn = order.filter(index => model.balls[index].shown && halves[index] > 0);
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
   for (const index of drawn) {
@@ -743,13 +743,19 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
   const markup = ({id, picture, held, group}) => pictureMarkup(picture, {
     dx: -x, dy: -y, clipId: `live-eye-${id}`, lookAtUser: Boolean(gaze?.checked),
     overId: {[group.dataset.trayBall]: `${id}-over-tray`, [held]: `${id}-over-toy`}});
-  function write(group, turn, layers, head, roll) {
+  function write(group, turn, layers, head, roll, picture) {
     // The data of a live group from its frame's balls at a turn and a roll of the baby and a turn of its head, with the
     // layers its place names.
     const key = `${dressing} ${turn} ${roll} ${head} ${layers}`;
-    if (written.get(group) === key) return;
+    // HitTestForClothes reads the displayed depth order backwards (0x48a1b9–0x48a1e2).
+    // A cached or read-ahead pose can have the same coordinates but a different order at ties.
+    if (written.get(group) === key) {
+      if (picture) group.setAttribute("data-hit-balls", JSON.stringify(picture.balls.map(
+        ([ball, bx, by, half]) => [ball, bx - x, by - y, half])));
+      return;
+    }
     const attributes = liveFrameAttributes({...dressed, roll}, group.dataset.liveFrame, form.ballPoints, turn, layers,
-                                           head);
+                                           head, picture?.depthOrder.order);
     for (const [name, value] of Object.entries(attributes)) group.setAttribute(name, value);
     written.set(group, key);
   }
@@ -816,8 +822,8 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     }
     const frame = {id, group, picture: null, turn: 0, roll: 0, layers, head, dressing, held};
     if (number !== undefined) {
-      write(group, turn, layers, head, roll);
       paint(Object.assign(frame, {number, turn, roll}));
+      write(group, turn, layers, head, roll, frame.picture);
       // The hand can cross the tray in depth. Tell the playback which pair of <use> goes behind the other,
       // including a pickup that changed data-held-ball after the frame was first shown.
       if (frame.picture.over?.next) {

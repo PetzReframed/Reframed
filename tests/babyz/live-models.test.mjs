@@ -378,9 +378,11 @@ test("the page draws its dolls and each live frame a place shows, carrying the b
   show("#planner-1");
   assert.deepEqual(Object.values(frames).map(({innerHTML}) => innerHTML), ["", "", "prepared"]);
   assert.equal(elements["planner-1"].innerHTML, markup("planner-1", carried));
+  const points = liveFrameAttributes(baby, 11, {"data-landing-ball": 1});
+  // The coordinates match the fresh pose, but ball 0 is still in front of ball 1.
+  points["data-hit-balls"] = JSON.stringify(JSON.parse(points["data-hit-balls"]).reverse());
   assert.deepEqual(elements["planner-1"].attributes, {id: "planner-1", "data-pickup-sequence": "held-reference-",
-                                                      "data-live-frame": "11",
-                                                      ...liveFrameAttributes(baby, 11, {"data-landing-ball": 1})});
+                                                      "data-live-frame": "11", ...points});
   show("#entry-reference-1");
   assert.notEqual(markup("entry-reference-1", carried), markup("entry-reference-1", drawBabyFrame(baby, "11")));
   // The gaze control draws the frame shown again with the irises on their eyes' centers, and leaves a prepared frame.

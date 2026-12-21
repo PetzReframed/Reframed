@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
 import {createWardrobe, dressedForm, garmentModel} from "../../web/babyz/clothing.mjs";
+import {hitClothesBall} from "../../web/babyz/entry-playback.mjs";
 import {bindLiveModels, drawBabyFrame, liveFrameAttributes, pictureMarkup} from "../../web/babyz/live-models.mjs";
 
 // A garment of `kind` that restyles the balls `balls` in palette color `fill`.
@@ -232,7 +233,7 @@ test("the tub takes every garment off but the bubble suit, which only a diaper's
   assert.equal(wardrobe().suit(), false);
 });
 
-test("the page draws the baby shown in the clothes it wears as they change, and answers about them", () => {
+function clothingPage() {
   const ball = fields => ({diameter: 10, shown: true, fill: 40, outline: -1, outlineColor: -1, fuzz: 0, texture: null,
                            ...fields});
   const form = {
@@ -268,13 +269,42 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
       globalThis.MutationObserver = globalObserver;
     }
   };
+  const ask = detail => { listeners["babyz-baby-clothes"]({detail}); return detail; };
+  return {form, start, place, listeners, changes, ask, group: id => elements[id]};
+}
+
+test("a press where a hat and glasses overlap takes off the one drawn in front after they reach equal depth", () => {
+  const {form, start, place, listeners, ask, group} = clothingPage();
+  // The hat hangs from ball 0, the glasses from ball 1. The glasses start behind the hat.
+  form.clothing.garments.Hat = added(8, [[0, -8, 0, 8, 70, 53, 0, -1, -1]]);
+  form.clothing.garments.Glasses = added(12, [[0, -8, 0, 8, 80, 53, 0, -1, -1]], {parent: 1});
+  form.frames[11].frame[1] = [0, 0, 0, 0, 0, 0];
+  start();
+  assert.equal(ask({put: "Hat"}).done, true);
+  const {state: {worn}} = ask({put: "Glasses"});
+  const dressed = dressedForm(form, worn), first = drawBabyFrame(dressed, 10);
+  const next = drawBabyFrame(dressed, 11, first.depthOrder);
+  const id = "entry-reference-1";
+  // Reading a pose ahead of time must not fix its pick order before it is drawn.
+  listeners["babyz-baby-frame"]({detail: {place, read: id}});
+  place.attributes.href = "#" + id;
+  listeners["babyz-baby-frame"]({detail: {place}});
+  assert.equal(group(id).innerHTML, pictureMarkup(next, {clipId: "live-eye-" + id}));
+  assert.deepEqual(next.balls.filter(([ball]) => ball >= 2).map(([ball]) => ball), [3, 2]);
+  const press = () => hitClothesBall(JSON.parse(group(id).attributes["data-hit-balls"]), 0, -8, ask({}).balls, 10);
+  assert.equal(ask({take: press()}).taken, "Hat");
+  assert.deepEqual(ask({}).state.worn, ["Glasses"]);
+  assert.equal(ask({take: press()}).taken, "Glasses");
+});
+
+test("the page draws the baby shown in the clothes it wears as they change, and answers about them", () => {
+  const {form, start, place, listeners, changes, ask, group} = clothingPage();
   start();
   // The movable toys hear that the page draws the garments that the hand takes.
   assert.deepEqual(changes.splice(0), [["babyz-garments-ready"]]);
-  const ask = detail => { listeners["babyz-baby-clothes"]({detail}); return detail; };
   // The shown frame is the picture of the dressed form, and its data that picture's.
   const check = (id, number, worn) => {
-    const dressed = dressedForm(form, worn), shown = elements[id];
+    const dressed = dressedForm(form, worn), shown = group(id);
     assert.equal(shown.innerHTML, pictureMarkup(drawBabyFrame(dressed, number), {clipId: `live-eye-${id}`}));
     for (const name of worn) {
       const {balls, added} = form.clothing.garments[name];
@@ -304,7 +334,7 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
   // afresh with it.
   assert.deepEqual(ask({put: "Hat"}).balls, [2, 3]);
   check("entry-reference-1", 11, ["Hat"]);
-  assert.ok(elements["entry-reference-1"].attributes["data-hit-balls"].includes("[3,"));
+  assert.ok(group("entry-reference-1").attributes["data-hit-balls"].includes("[3,"));
   assert.equal(ask({take: 3, table: false}).taken, "Hat");
   check("entry-reference-1", 11, []);
   // The tub takes everything off and names each garment with its kind, and the lift out of the tub puts the bubble
