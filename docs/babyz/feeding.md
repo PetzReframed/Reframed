@@ -540,7 +540,6 @@ The baby approaches and picks it up with plan 23, then eats it with plan 9. Stat
 
 ## Not established
 
-- The original's names for brain values 3 to 7, which [the illness](illness.md#the-values) names by what the game does with them.
 - How crying for food starts and stops outside the states above.
 - The meaning of trait 0 and which original entry paths, if any, run `LoadBabyBiorhythms` with shell mode 0.
 - Which variants a recorded session plays. The page draws from its own generator for actions with several scripts. The original takes a number from the baby's `ScriptRand` table.

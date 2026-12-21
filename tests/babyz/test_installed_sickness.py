@@ -87,6 +87,12 @@ class InstalledSicknessTests(unittest.TestCase):
             at = code.find(field.to_bytes(4, "little"), at + 1)
         return found
 
+    def test_original_sliders_label_the_nine_care_values_in_order(self):
+        dialog = self.exe.get("5", "111").decode("utf-16-le")
+        labels = ["Energy", "Fullness", "Fatness", "Sickness", "Medicined", "Fever", "Chicken Pox", "Neglect", "Age"]
+        positions = [dialog.index(label + ":\0") for label in labels]
+        self.assertEqual(positions, sorted(positions))
+
     def test_the_baby_keeps_the_routines_of_the_illness_in_its_slots(self):
         for slot, address in SLOTS.items():
             with self.subTest(slot=hex(slot)):
