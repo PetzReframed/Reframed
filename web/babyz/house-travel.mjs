@@ -87,6 +87,40 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
   }
   const banner = doc.getElementById("house-banner"), label = doc.getElementById("house-banner-label");
   const mic = doc.getElementById("babyz-mic-button");
+  const shortcuts = [];
+  for (const name of ["adopt", "web", "help"]) {
+    const button = doc.getElementById("house-" + name + "-button");
+    if (!button) continue;
+    const panel = doc.getElementById("house-" + name);
+    if (!panel) {
+      // A page prepared for a single baby has no adoption controls.
+      button.hidden = true;
+      continue;
+    }
+    const images = bar.querySelectorAll('img[data-shortcut="' + name + '"]');
+    const state = value => {
+      for (const image of images) image.hidden = image.dataset.state !== String(value);
+    };
+    shortcuts.push({name, button, state});
+    button.addEventListener("pointerdown", event => {
+      if (event.isPrimary && event.button === 0 && !button.disabled && handFree()) state(2);
+    });
+    button.addEventListener("pointerenter", () => { if (!button.disabled && handFree()) state(1); });
+    for (const type of ["pointerleave", "pointerup", "pointercancel"]) button.addEventListener(type, () => state(0));
+    button.addEventListener("click", () => {
+      if (button.disabled || !handFree() || panel.open) return;
+      if (!house.hidden) close();
+      showLabel(null);
+      if (name === "help") {
+        doc.getElementById("house-help-room").textContent = current;
+        doc.getElementById("house-help-hints").textContent = sections.get(current).querySelector("p").textContent;
+      } else if (name === "adopt") {
+        doc.getElementById("house-adopt-error").textContent = "";
+      }
+      doc.dispatchEvent(new CustomEvent("babyz-house-bar-press"));
+      panel.showModal();
+    });
+  }
   function showLabel(button) {
     if (!banner) return;
     const text = button && (button === cameraButton ? "Digital Camera" :
@@ -95,7 +129,8 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     banner.hidden = !text;
   }
   controls.addEventListener("focusin", ({target}) => {
-    if (handFree() && (target === navButton || target === cameraButton || target === mic || target.dataset.room)) {
+    if (handFree() && (target === navButton || target === cameraButton || target === mic || target.dataset.room ||
+        shortcuts.some(item => item.button === target))) {
       showLabel(target);
     }
   });
@@ -244,6 +279,10 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       navRect = place(navButton, face.nav);
       cameraRect = place(cameraButton, face.camera);
       place(mic, face.mic);
+      for (const {button, name, state} of shortcuts) {
+        place(button, face[name]);
+        state(0);
+      }
       house.setAttribute("style", face.house);
       for (const entry of buttons) {
         entry.rect = face.rooms[entry.room];
@@ -333,7 +372,7 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
     const nav = inside(navRect, point ?? [-1, -1]);
     setBar(nav ? 1 : 0);
     showLabel(nav ? navButton : cameraShown() && point && inside(cameraRect, point) ? cameraButton :
-      mic && event.target === mic ? mic : null);
+      mic && event.target === mic ? mic : shortcuts.find(item => item.button === event.target)?.button);
     lightCamera(point);
   });
   bar.addEventListener("pointerleave", () => {

@@ -18,7 +18,7 @@ from tests.babyz.test_house_travel import BAR, HOUSE, Page
 from tests.babyz.test_installed_rooms import immediate
 from tools.babyz.baby_book import BOOK_BITMAPS
 from tools.babyz.house_browser import (BAR_FILMSTRIP, CAMERA_BUTTON, FIRST_ROOM, HOUSE_BUTTONS, HOUSE_FILMSTRIP,
-                                       HOUSE_TILE, MIC_BUTTON, MIC_METER, NAV_BUTTON, NAV_OFFSET, house_layout,
+                                       HOUSE_TILE, MIC_BUTTON, MIC_METER, NAV_BUTTON, NAV_OFFSET, SHORTCUTS, house_layout,
                                        write_house_page)
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import sound_bank
@@ -503,6 +503,24 @@ class InstalledTravelTests(unittest.TestCase):
         self.assertEqual([self.text(address) for address in (0x66ba10, 0x66ba98, 0x66bb20, 0x66bbc0, 0x66bc68,
                                                                0x66bd42, 0x66bdec, 0x66bec6, 0x66bfb9)], list(TILES))
 
+    def test_bar_shortcuts_follow_the_button_handlers_and_their_four_orientations(self):
+        for name, slot, call, label, frame in (
+            ("adopt", 0x652d36, 0x6532c8, 0x65469d, 0x6565b7),
+            ("web", 0x652da1, 0x653693, 0x654ac9, 0x6567ad),
+            ("help", 0x652dd9, 0x654085, 0x6553cd, 0x656de9),
+        ):
+            self.assertEqual(self.exports[f"?on_{name}_button_pressed@Sprite_BBar_X1@@IAEXAB_N@Z"], slot)
+            self.assertEqual(self.called(call), slot)
+            self.assertEqual(self.text(frame), name.title() + "_%s_L")
+            labels = {"adopt": "Babyz Adoption Center", "web": "Babyz Website", "help": "Online Help"}
+            self.assertTrue(self.text(label).startswith(labels[name]))
+            # Each requests slot zero of the bar's sound bank at volume 100.
+            self.assertEqual(self.code(slot + 9, 10), bytes.fromhex("6a006a006a646a006a00"))
+        for corner, start in (("TL", 0x6511b7), ("TR", 0x6510cd), ("LL", 0x650ef9), ("LR", 0x650fe3)):
+            for name, index in (("adopt", 0), ("web", 1), ("help", 4)):
+                at = start + 26 * index
+                self.assertEqual((self.value(at), self.value(at + 13)), SHORTCUTS[name][1][corner])
+
     def test_banner_caps_and_bar_labels(self):
         frames = frames_of(PeFile(GAME / LIBRARY), "FONTBAR")
         self.assertEqual({f["name"]: (f["width"], f["height"], f["top"]) for f in frames},
@@ -568,7 +586,7 @@ class RebuiltTravelTests(unittest.TestCase):
                              {frame["name"]: bounds(frame) for frame in reference})
         drawn = {*TILES, *(name for _, _, _, lit, pressed, _ in HOUSE_BUTTONS for name in (lit, pressed))}
         self.assertEqual(drawn - {frame["name"] for frame in house}, set())
-        used = {f"{button}_{corner}_{state}" for corner in NAV_OFFSET for button in ("Pic", "Nav", "Mic")
+        used = {f"{button}_{corner}_{state}" for corner in NAV_OFFSET for button in ("Pic", "Nav", "Mic", "Adopt", "Web", "Help")
                 for state in "LD"}
         self.assertLessEqual(used, {frame["name"] for frame in bar})
         # Of the buttons' frames only the Back Yard's pressed one is larger than its button, so the page cuts it.

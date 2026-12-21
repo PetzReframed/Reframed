@@ -37,7 +37,7 @@ function element({dataset = {}, hidden = false} = {}) {
 // shows it where the page keeps photos.
 const CAMERA = "10,729,45,764";
 
-function housePage(entries = [], {camera = false, movable = false, first} = {}) {
+function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false} = {}) {
   const storage = memoryStorage(entries);
   const rooms = new Map(BUTTONS.map(([room]) => {
     const scene = element(), baby = element({dataset: {houseBaby: ""}}), section = element({dataset: {room}});
@@ -49,7 +49,7 @@ function housePage(entries = [], {camera = false, movable = false, first} = {}) 
     scene.getBoundingClientRect = () => ({left: 0, top: 0, width: 1024, height: 768});
     baby.setAttribute("display", "none");
     section.hidden = room !== "Playroom";
-    section.querySelector = selector => ({".scene": scene, "use[data-house-baby]": baby})[selector];
+    section.querySelector = selector => ({".scene": scene, "use[data-house-baby]": baby, p: {textContent: room + " hints"}})[selector];
     return [room, {scene, baby, section}];
   }));
   const navButton = element({dataset: {rect: NAV}});
@@ -58,10 +58,14 @@ function housePage(entries = [], {camera = false, movable = false, first} = {}) 
   const barImages = ["1", "2"].map(barState => element({dataset: {barState}, hidden: true}));
   const cameraButton = camera ? element({dataset: {rect: CAMERA}}) : null;
   const cameraImages = camera ? ["1", "2"].map(cameraState => element({dataset: {cameraState}, hidden: true})) : [];
+  const shortcutsByName = new Map();
   const bar = element();
   bar.children.push(navButton, ...barImages, ...(camera ? [cameraButton, ...cameraImages] : []));
   bar.querySelectorAll = selector => {
     if (movable && selector === "img") return [...cameraImages, ...barImages];
+    for (const [name, action] of shortcutsByName) {
+      if (selector === 'img[data-shortcut="' + name + '"]') return action.images;
+    }
     assert.ok(selector === "img[data-bar-state]" || selector === "img[data-camera-state]", selector);
     return selector === "img[data-bar-state]" ? barImages : cameraImages;
   };
@@ -79,6 +83,18 @@ function housePage(entries = [], {camera = false, movable = false, first} = {}) 
   const ids = {"house-banner": banner, "house-banner-label": label, "house-controls": controls, "house-room": heading, "babyz-storage": storageLine, "house-nav": house,
     "house-nav-button": navButton, ...(camera ? {"house-camera-button": cameraButton} : {})};
   const grip = element(), microphone = element({hidden: true});
+  if (shortcuts) {
+    for (const name of ["adopt", "help", "web"]) {
+      const button = element(), panel = element();
+      button.setAttribute("aria-label", name);
+      const images = ["1", "2"].map(state => element({dataset: {state}, hidden: true}));
+      panel.showModal = () => { panel.open = true; };
+      ids["house-" + name + "-button"] = button;
+      ids["house-" + name] = panel;
+      shortcutsByName.set(name, {button, panel, images});
+    }
+    for (const id of ["house-help-room", "house-help-hints", "house-adopt-error"]) ids[id] = element();
+  }
   if (movable) {
     controls.dataset.corner = "LL";
     grip.setPointerCapture = id => { grip.captured = id; };
@@ -137,7 +153,7 @@ function housePage(entries = [], {camera = false, movable = false, first} = {}) 
   }
   return {
     storage, rooms, bar, barImages, house, images, buttons, navButton, controls, heading, storageLine, events, timers,
-    doc, pointer, cameraButton, grip, microphone, banner, label,
+    doc, pointer, cameraButton, grip, microphone, banner, label, shortcutsByName,
     cameraState: () => cameraImages.find(image => !image.hidden)?.dataset.cameraState ?? "0",
     tick() {
       assert.equal(timers.length, 1);
@@ -151,6 +167,38 @@ function housePage(entries = [], {camera = false, movable = false, first} = {}) 
     types: () => events.map(([type]) => type),
   };
 }
+
+test("the bar only opens a panel with a free hand and gives help for the room just entered", () => {
+  const page = housePage([], {shortcuts: true});
+  const {doc, rooms, shortcutsByName, pointer, bar, label, navButton, buttons, tick} = page;
+  const {button, images, panel} = shortcutsByName.get("adopt");
+  rooms.get("Playroom").scene.held = "toy";
+  button.fire("click", {detail: 0});
+  assert.ok(!panel.open);
+  rooms.get("Playroom").scene.held = null;
+  pointer("pointerenter", button, [80, 703]);
+  pointer("pointermove", bar, [80, 703], button);
+  assert.equal(label.textContent, "adopt");
+  assert.deepEqual(images.map(i => i.hidden), [false, true]);
+  pointer("pointerdown", button, [80, 703]);
+  assert.deepEqual(images.map(i => i.hidden), [true, false]);
+  pointer("pointercancel", button, [80, 703]);
+  assert.ok(images.every(i => i.hidden));
+  button.fire("click", {detail: 1});
+  assert.equal(panel.open, true);
+  assert.deepEqual(page.types(), ["babyz-house-bar-press"]);
+  panel.open = false;
+  navButton.fire("click", {detail: 0});
+  buttons.get("Kitchen").fire("click", {detail: 0});
+  tick();
+  tick();
+  const help = shortcutsByName.get("help");
+  help.button.fire("click", {detail: 0});
+  assert.equal(help.panel.open, true);
+  assert.equal(doc.getElementById("house-help-room").textContent, "Kitchen");
+  assert.equal(doc.getElementById("house-help-hints").textContent, "Kitchen hints");
+  assert.ok(!shortcutsByName.get("web").panel.open);
+});
 
 test("the banner follows the lit room, clears on travel and names the controls for keyboard focus", () => {
   const {navButton, controls, cameraButton, pointer, bar, banner, label, buttons, tick, house, rooms} =

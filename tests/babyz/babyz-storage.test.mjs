@@ -317,6 +317,11 @@ function stockHouse(id) {
   page.send = page.nodes["babyz-grandma-send"] = listen({});
   page.bring = page.nodes["babyz-grandma-bring"] = listen({});
   page.away = page.nodes["babyz-grandma-list"] = {...page.list, options: []};
+  page.center = page.nodes["house-adopt-form"] = listen({});
+  page.nodes["house-adopt-button"] = {disabled: true};
+  page.nodes["house-adopt-name"] = {};
+  page.nodes["house-adopt-appearance"] = {};
+  page.nodes["house-adopt-error"] = {};
   const adoption = page.nodes["babyz-code-form"] = listen({});
   const code = page.nodes["babyz-code"] = listen({value: ""});
   const name = page.nodes["babyz-code-name"] = {};
@@ -946,6 +951,27 @@ test("invalid codes and an interrupted twin adoption leave no partial records or
   const loaded = bound(stockHouse(first), storage);
   assert.equal(loaded.appearance.value, "AB");
   assert.equal(loaded.list.options.length, 2);
+});
+
+test("the Adoption Center gives a new baby its own name and appearance without changing the active baby", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => bound(stockHouse(first), storage, {reload() {}});
+  const page = open(), original = page.nodes["babyz-stock-name"].value;
+  const input = page.nodes["house-adopt-name"];
+  assert.equal(page.nodes["house-adopt-button"].disabled, false);
+  input.value = original;
+  page.center.submit({preventDefault() {}});
+  assert.match(page.nodes["house-adopt-error"].textContent, /another name/);
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), null);
+  input.value = readBabySaveParts(authoredBaby({role: "other"})).name;
+  page.nodes["house-adopt-appearance"].value = "BRB";
+  page.center.submit({preventDefault() {}});
+  const next = open();
+  assert.equal(next.nodes["babyz-stock-name"].value, input.value);
+  assert.equal(next.appearance.value, "BRB");
+  next.switch(first);
+  assert.equal(open().nodes["babyz-stock-name"].value, original);
+  assert.equal(open().appearance.value, page.appearance.value);
 });
 
 test("Adopt Another draws at most one food dislike and skips the bottle", async () => {

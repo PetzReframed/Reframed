@@ -226,11 +226,27 @@ def check_progress(page):
         assert page.evaluate("[localStorage.getItem('petz-check'), localStorage.getItem('oddballz.check')]") == [
             new_name, new_name]
 
+    # The bar must work in a rebuilt room after travel and restore. Help follows
+    # the visible room. Cancelling adoption leaves the first baby's inputs alone.
+    page.locator("#house-help-button").press("Enter")
+    expect(page.locator("#house-help-room")).to_have_text("Kitchen")
+    expect(page.locator("#house-help-hints")).to_have_text(
+        page.locator('section.house-room[data-room="Kitchen"] > p').first.inner_text())
+    page.keyboard.press("Escape")
+    page.locator("#house-adopt-button").click()
+    expect(page.locator("#house-adopt")).to_be_visible()
+    page.locator("#house-adopt-name").fill(new_name)
+    page.locator("#house-adopt button[type=submit]").click()
+    expect(page.locator("#house-adopt-error")).to_contain_text("another name")
+    page.locator("#house-adopt button", has_text="Cancel").click()
+    expect(page.locator("#babyz-stock-name")).to_have_value(new_name)
+    expect(choices).to_have_value(selected)
     other_name = baby_name("second")
-    page.locator("#babyz-stock-name").fill(other_name)
-    choices.select_option(other_look)
+    page.locator("#house-adopt-button").press("Enter")
+    page.locator("#house-adopt-name").fill(other_name)
+    page.locator("#house-adopt-appearance").select_option(other_look)
     with page.expect_navigation(timeout=60000):
-        page.locator("#babyz-stock-add").click()
+        page.locator("#house-adopt button[type=submit]").click()
     other_id = panel.get_attribute("data-adoption-id")
     assert other_id and other_id != identity
     dislike = page.evaluate("""id => JSON.parse(localStorage.getItem("babyz:adoption:" + id)).dislikedFood ?? null""",

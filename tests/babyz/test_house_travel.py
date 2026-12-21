@@ -151,7 +151,8 @@ class HousePageTests(unittest.TestCase):
         bar += [(f"Mic_{corner}_{state}", (0, 0, 5, 5), 7) for corner in ("TL", "LL", "TR", "LR") for state in "LD"]
         bar += [(f"{kind}_{step}", (0, 0, 6, 3), 8) for kind in ("Horz", "Vert") for step in range(1, 9)]
         # The camera button's lit and pressed frames, 37 pixels square as in the reference library.
-        bar += [(f"Pic_{corner}_{state}", (0, 0, 37, 37), 9) for corner in ("TL", "LL", "TR", "LR") for state in "LD"]
+        bar += [(f"{name}_{corner}_{state}", (0, 0, 37, 37), 9) for name in ("Pic", "Adopt", "Web", "Help")
+                for corner in ("TL", "LL", "TR", "LR") for state in "LD"]
         house = [("HouseNav", (0, 0, 60, 40), 10), *((name, (0, 0, 32, 32), 11 + index) for index, name in enumerate(
             ("HouseNav_TL", "HouseNav_TR", "HouseNav_BL", "HouseNav_BR", "HouseNav_T", "HouseNav_B", "HouseNav_L",
              "HouseNav_R", "HouseNav_Tile")))]
@@ -677,9 +678,20 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual(set(corners), {"TL", "LL", "TR", "LR"})
         self.assertEqual(corners["TL"]["grip"], page.having("id", "house-bar-grip")[0][1]["style"])
         self.assertEqual(corners["TR"]["nav"][1], [71, 33, 106, 68])
+        self.assertEqual(corners["TL"]["adopt"][1], [34, 74, 69, 109])
+        self.assertEqual(corners["TL"]["web"][1], [1, 54, 36, 89])
+        self.assertEqual(corners["TL"]["help"][1], [1, 100, 36, 135])
         for corner, face in corners.items():
             self.assertEqual(set(face["rooms"]), set(ROOM_NAMES))
-            self.assertEqual(len(face["pictures"]), 5)
+            self.assertEqual(len(face["pictures"]), 11)
+            for name in ("adopt", "web", "help"):
+                action = page.having("id", f"house-{name}-button")[0][1]
+                self.assertEqual(len(page.having("id", action["aria-controls"])), 1)
+                self.assertEqual(len(page.having("data-shortcut", name)), 2)
+                self.assertEqual(len(face[name][1]), 4)
+                if corner == "TL":
+                    self.assertEqual(action["data-rect"], ",".join(map(str, face[name][1])))
+                    self.assertEqual(action["style"], face[name][0])
             self.assertTrue(all(src.startswith("data:image/png;base64,") for _, src in face["pictures"]))
         # The 20 by 40 bar's middle lies at (-6, 17), so the bar spans (-16, -3)-(4, 37). Its Nav button lies 49 right
         # and 36 below, and the 96 by 64 house's middle 25 right of the bar and 25 below its top.

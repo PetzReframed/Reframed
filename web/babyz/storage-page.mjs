@@ -225,6 +225,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const send = doc.getElementById("babyz-grandma-send"), bring = doc.getElementById("babyz-grandma-bring");
   const away = doc.getElementById("babyz-grandma-list");
   const codeForm = doc.getElementById("babyz-code-form");
+  const center = doc.getElementById("house-adopt-form"), adoptButton = doc.getElementById("house-adopt-button");
   const codeControls = doc.getElementById("babyz-code-controls");
   const importButton = doc.getElementById("babyz-stock-import");
   const importFile = doc.getElementById("babyz-stock-file");
@@ -651,6 +652,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const disabled = value || !kept;
       nameInput.disabled = appearanceInput.disabled = naming.querySelector("button[type=submit]").disabled = disabled;
       add.disabled = disabled;
+      if (adoptButton) adoptButton.disabled = disabled;
       if (codeControls) codeControls.disabled = disabled || !catalog;
       if (importButton) importButton.disabled = disabled;
       list.disabled = switchBaby.disabled = disabled || list.options.length < 2;
@@ -768,7 +770,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
       busy(false);
     });
-    function adopt(names, code) {
+    function adopt(names, code, look = appearanceInput.value) {
       const outfit = code && adoptionClothes(code, JSON.parse(doc.getElementById("babyz-outfits").textContent),
         JSON.parse(catalog.textContent));
       const ids = names.map(newId), additions = [];
@@ -777,13 +779,25 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         const food = (random() >> 2) % 100 < 75 ? 108 + (random() >> 2) % 9 : 108;
         additions.push([ADOPTION_PREFIX + id, JSON.stringify({version: 1, name: names[i], room, house: true,
           care: initialCare(code?.fatness), initialFatness: code?.fatness,
-          appearance: code?.appearance || appearanceInput.value || undefined,
+          appearance: code?.appearance || look || undefined,
           seed: code ? code.seed || Math.max(1, random()) : undefined,
           dislikedFood: food === 108 ? undefined : food})]);
         if (outfit) additions.push([babyzClothesKey(id), JSON.stringify(outfit)]);
       }
       playWith(ids[0], additions);
     }
+    // The room button opens an independent form. A failed adoption or Cancel must leave edits to
+    // the current baby alone. The same checks and transaction handle both ways to adopt.
+    center?.addEventListener("submit", event => {
+      event.preventDefault();
+      if (add.disabled || !kept) return;
+      try {
+        const name = uniqueName(true, doc.getElementById("house-adopt-name").value);
+        adopt([name], null, doc.getElementById("house-adopt-appearance").value);
+      } catch (error) {
+        doc.getElementById("house-adopt-error").textContent = error.message;
+      }
+    });
     if (codeForm) {
       const field = doc.getElementById("babyz-code"), twin = doc.getElementById("babyz-code-twin");
       const info = doc.getElementById("babyz-code-info");

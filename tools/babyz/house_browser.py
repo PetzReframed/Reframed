@@ -56,6 +56,13 @@ NAV_BUTTON = 35
 # without a shift for the pressed one (the fields at 0x464c, VA 0x650cbd-0x650e9e).
 CAMERA_BUTTON = {"TL": (17, 12), "LL": (13, 43), "TR": (44, 12), "LR": (197, 45)}
 NAV_OFFSET = {"TL": (49, 36), "LL": (37, 11), "TR": (11, 36), "LR": (173, 11)}
+# The other buttons share the same 35-pixel square. The first two precede the camera in the original draw
+# order and the fifth follows navigation (Sprite_BBar_X1, VA 0x650ef9–0x65122c and 0x6565b7–0x656f19).
+SHORTCUTS = {
+    "adopt": ("Babyz Adoption Center", {"TL": (50, 77), "LL": (78, 12), "TR": (11, 77), "LR": (132, 12)}),
+    "web": ("Babyz on the Web", {"TL": (17, 57), "LL": (57, 45), "TR": (44, 57), "LR": (152, 45)}),
+    "help": ("Help", {"TL": (17, 103), "LL": (103, 45), "TR": (44, 102), "LR": (106, 45)}),
+}
 # The camera's shutter, foley sound 15 of the hand, which the global sound list plays as its sound 62, camera.wav
 # (AlpoSprite::PlayFoleySound, VA 0x643791).
 CAMERA_SOUND = 62
@@ -245,6 +252,12 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
         microphone = square(MIC_BUTTON[corner])
         # draw_button_bar (0x656414) draws the camera before Nav. Only Nav_TL_D has a pressed offset.
         overlay(corner, box[0], box[1])
+        shortcuts = {}
+        for name, (_, offsets) in SHORTCUTS.items():
+            rect = square(offsets[corner])
+            shortcuts[name] = [placed(rect, box), rect]
+            for state in "LD":
+                overlay(f"{name.title()}_{corner}_{state}", *rect[:2])
         for state in "LD":
             overlay(f"Pic_{corner}_{state}", *camera[:2])
         overlay(f"Nav_{corner}_L", *button[:2])
@@ -260,12 +273,14 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
         return {"bar": placed(box, shell), "house": placed(face["house"], shell), "pictures": pictures,
                 "grip": placed(face["grip"], box), "nav": [placed(button, box), button],
                 "camera": [placed(camera, box), camera], "mic": [placed(microphone, box), microphone],
-                "rooms": dict(face["buttons"])}
+                "rooms": dict(face["buttons"]), **shortcuts}
 
     corners = {key: corner_data(house_layout(bar_frames, house_frames, width, height, key)) for key in NAV_OFFSET}
     first = corners[layout["orientation"]]
-    attributes = ["", ' data-camera-state="1" hidden', ' data-camera-state="2" hidden',
-                  ' data-bar-state="1" hidden', ' data-bar-state="2" hidden']
+    attributes = [""]
+    attributes += [f' data-shortcut="{name}" data-state="{state}" hidden' for name in SHORTCUTS for state in (1, 2)]
+    attributes += [' data-camera-state="1" hidden', ' data-camera-state="2" hidden',
+                   ' data-bar-state="1" hidden', ' data-bar-state="2" hidden']
     if voice:
         attributes += [' data-mic-state="lit" hidden', ' data-mic-state="pressed" hidden']
         attributes += [f' data-mic-level="{step}" hidden' for step in range(1, 9)]
@@ -278,13 +293,17 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
 
     microphone = (f'<button type="button" id="babyz-mic-button" aria-label="Microphone" aria-pressed="false" '
                   f'{position("mic")} hidden></button>' if voice else "")
+    shortcuts = "".join(
+        f'<button type="button" id="house-{name}-button" aria-label="{label}" aria-haspopup="dialog" '
+        f'aria-controls="house-{name}" {position(name)}{" disabled" if name == "adopt" else ""}></button>'
+        for name, (label, _) in SHORTCUTS.items())
     bar_html = (f'<div class="house-bar" style="{first["bar"]}">{images}'
                 f'<button type="button" id="house-bar-grip" aria-label="Move button bar" '
                 f'title="Drag to a corner or use the arrow keys" style="{first["grip"]}"></button>'
                 f'<button type="button" id="house-camera-button" aria-label="Camera" aria-controls="babyz-camera" '
                 f'{position("camera")} hidden></button>'
                 f'<button type="button" id="house-nav-button" aria-label="House Navigation" aria-expanded="false" '
-                f'aria-controls="house-nav" {position("nav")}></button>{microphone}</div>')
+                f'aria-controls="house-nav" {position("nav")}></button>{shortcuts}{microphone}</div>')
     images, buttons = [], []
     for (room, rect), (_, _, size, lit_frame, pressed_frame, label) in zip(layout["buttons"], HOUSE_BUTTONS, strict=True):
         # The house's Draw gives each frame its button's rectangle (VA 0x6702b8), so of a larger frame, the Back Yard's
@@ -412,9 +431,23 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     storage = storage_panel(FIRST_ROOM, save, adoption.disliked_foods if adoption else (),
                             adoption.code.fatness if adoption else FRESH_CARE[1], adoption=adoption,
                             stock_house=stock_house, outfits=outfits)
+    help_panels = f"""<dialog id="house-help" class="house-panel" aria-labelledby="house-help-title">
+<h2 id="house-help-title">Playing in the <span id="house-help-room"></span></h2>
+<p id="house-help-hints"></p>
+<p>Drag the baby to pick them up. To tickle, press an empty spot in the room and stroke the baby.
+Hold a toy near the baby to offer it.</p>
+<p>{INSTRUCTIONS} A baby resting in the crib stays in the Nursery.</p>
+<p>Use Back Up to keep a copy of your family and rooms. Use Restore to bring a backup back.</p>
+<form method="dialog"><button autofocus>Close</button></form></dialog>
+<dialog id="house-web" class="house-panel" aria-labelledby="house-web-title">
+<h2 id="house-web-title">Babyz on the Web</h2>
+<p>These links open GitHub in a new tab.</p>
+<p><a href="https://github.com/PetzReframed/Reframed/tree/main/docs/babyz" target="_blank" rel="noreferrer">Babyz guide</a></p>
+<p><a href="https://github.com/PetzReframed/Reframed" target="_blank" rel="noreferrer">Reframed project</a></p>
+<form method="dialog"><button autofocus>Close</button></form></dialog>"""
     main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage}{book_artwork(game_dir)}{photo_palette(colors)}
 {rooms_html}
-{care}
+{help_panels}{care}
 {frame_model}{chest}{controls}<output id="baby-touch" aria-live="polite"></output>{POSE_VIEW.format(pose_view)}{save_copy_panel()}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
     data += movable_dolls(game_dir, colors, {name for part in order for name in part.dolls})

@@ -176,6 +176,15 @@ def storage_panel(room: str, save: bytes | None, disliked_foods: tuple[int, ...]
 <button type="button" id="babyz-stock-add" disabled>Adopt Another</button>
 <button type="button" id="babyz-stock-import" disabled>Import .baby...</button>
 <input type="file" hidden id="babyz-stock-file" accept=".baby"></form>
+<dialog id="house-adopt" class="house-panel" aria-labelledby="house-adopt-title">
+<h2 id="house-adopt-title">Babyz Adoption Center</h2>
+<form id="house-adopt-form">
+<label>Name <input id="house-adopt-name" maxlength="255" required autofocus></label>
+<label>Appearance <select id="house-adopt-appearance">{"".join(options)}</select></label>
+<output id="house-adopt-error" role="alert"></output>
+</form>
+<div><button form="house-adopt-form" type="submit">Adopt</button>
+<form method="dialog"><button>Cancel</button></form></div></dialog>
 <details><summary>Grandma's House</summary>
 <button type="button" id="babyz-grandma-send" disabled>Send to Grandma's House</button>
 <label>Visiting <select id="babyz-grandma-list" disabled></select></label>
@@ -1576,6 +1585,17 @@ p {{ margin:.4em 0 1em }}
 .scene [data-chest] {{ cursor:grab; touch-action:none }}
 .scene .house-bar, .scene .house-nav {{ position:absolute; z-index:999 }}
 .scene .house-nav {{ overflow:hidden }}
+.house-panel {{ box-sizing:border-box; width:min(26rem, 94vw); max-height:90dvh; overflow:auto;
+  background:#f6f2e9; color:inherit; border:2px solid #735838; border-radius:.5rem; padding:1rem }}
+.house-panel::backdrop {{ background:#20180866 }}
+.house-panel h2 {{ font:normal 1.5rem Georgia,serif; margin:0 0 .75rem }}
+.house-panel label, .house-panel output {{ display:block; margin:.5rem 0 }}
+.house-panel :is(input, select, button) {{ padding:.4rem; font:inherit; max-width:100%; box-sizing:border-box }}
+.house-panel :is(input, select) {{ display:block; width:100% }}
+.house-panel button {{ min-width:6rem; cursor:pointer }}
+.house-panel form[method=dialog] {{ text-align:right }}
+#house-adopt-error {{ color:#8c200a }}
+#house-adopt div {{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem }}
 #house-bar-grip {{ cursor:grab; touch-action:none }}
 #house-bar-grip:active {{ cursor:grabbing }}
 .scene:has([data-held="true"]) {{ cursor:grabbing }}
