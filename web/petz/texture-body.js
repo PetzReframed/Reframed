@@ -2341,7 +2341,7 @@ function paintballDispatchModel(model, eyePass) {
   return { ...model, balls: model.balls.map((ball, index) => irises.has(index) ? { ...ball, visible: false } : ball) };
 }
 
-export function bodyTextureRequests(model, { lineCoats = false, paintballs = false, eyePass = false } = {}) {
+export function bodyTextureRequests(model, { lineCoats = false, paintballs = false, eyePass = false, texturedIrises = false } = {}) {
   validateAddedActivityFrames(model);
   validateWhiskers(model);
   const count = model.balls.length;
@@ -2396,13 +2396,15 @@ export function bodyTextureRequests(model, { lineCoats = false, paintballs = fal
         throw new Error("Native material frames must preserve all ball, line and paint indices.");
       }
       const view = { ...model, ...material, nativeShading: undefined, nativeColorState: undefined };
-      for (const [key, request] of bodyTextureRequests(view, { lineCoats, paintballs, eyePass })) requests.set(key, request);
+      for (const [key, request] of bodyTextureRequests(view, { lineCoats, paintballs, eyePass, texturedIrises })) {
+        requests.set(key, request);
+      }
     }
     if (requests.size > 64) throw new Error("Body preview exceeds the 64-texture limit.");
     return requests;
   }
   const requests = new Map();
-  const irises = eyePass ? new Set([model.eyes?.left?.iris, model.eyes?.right?.iris]) : new Set();
+  const irises = eyePass && !texturedIrises ? new Set([model.eyes?.left?.iris, model.eyes?.right?.iris]) : new Set();
   model.balls.forEach((ball, index) => {
     if (!Number.isFinite(ball.radius) || ball.radius < 0 || !Number.isInteger(ball.texture) ||
         ball.texture < -1 || !Number.isInteger(ball.colorIndex) || ball.colorIndex < 0 || ball.colorIndex > 255 ||
@@ -3305,12 +3307,13 @@ export class BaseTexturePreview {
   constructor(model, pixels, { eyelids = null, gaze = null, eyeBallStates = null,
     fur = null, lineFur = null, paintballs = false, ballViewport = null, lineViewport = null,
     nativeWhiskers = false, whiskerViewport = null, whiskerTwitchFrames = null,
-    preparedGeometryCache = null } = {}) {
+    preparedGeometryCache = null, texturedIrises = false, transparentIndex = null } = {}) {
     if (preparedGeometryCache !== null &&
         (typeof preparedGeometryCache?.get !== "function" || typeof preparedGeometryCache?.dispose !== "function")) {
       throw new Error("Prepared geometry caching requires a synchronous disposable frame cache.");
     }
     this.preparedGeometryCache = preparedGeometryCache;
+    this.transparentIndex = transparentIndex;
     this.disposed = false;
     if (eyeBallStates !== null) {
       if (eyelids !== null || gaze !== null) {
@@ -3399,7 +3402,9 @@ export class BaseTexturePreview {
     } else {
       irisGazeOffset([0, 0], gaze);
     }
-    const requests = bodyTextureRequests(model, { lineCoats: lineFur !== null, paintballs, eyePass: eyelids !== null });
+    const requests = bodyTextureRequests(model, {
+      lineCoats: lineFur !== null, paintballs, eyePass: eyelids !== null, texturedIrises,
+    });
     const dimensions = new Map();
     for (const [key, request] of requests) {
       if (!pixels.has(key)) throw new Error(`Missing required body texture ${key}`);
@@ -3512,7 +3517,7 @@ export class BaseTexturePreview {
         throw new Error("Native ball fur requires hexadecimal ball colors.");
       }
       if (!ball.visible || ball.whiskerTip ||
-          (this.eyelids && [this.eyelids.eyes.left.iris, this.eyelids.eyes.right.iris].includes(index)) ||
+          (!texturedIrises && this.eyelids && [this.eyelids.eyes.left.iris, this.eyelids.eyes.right.iris].includes(index)) ||
           (diameters ? !diameters.some(value => value > 0) : ball.radius === 0) ||
           ball.texture < 0 || ball.colorIndex < 10 || ball.colorIndex >= 150) return;
       const sources = model.frames.map((_, frame) => {
@@ -3629,6 +3634,7 @@ export class BaseTexturePreview {
         const a = { x: Math.trunc(points[line.start].x), y: Math.trunc(points[line.start].y) };
         const b = { x: Math.trunc(points[line.end].x), y: Math.trunc(points[line.end].y) };
         const result = rasterNativeLine({ ...line, a, b, lookup: this.lineFur,
+          transparentIndex: this.transparentIndex,
           viewport: this.lineViewport,
           source: textured ? this.lineTextureFrames[frame].get(index) ?? null : null,
           outline: line.extra?.[0] ?? -2,
@@ -3661,6 +3667,7 @@ export class BaseTexturePreview {
         }
         const texture = textured ? this.traces.get(index) : null;
         const result = rasterNativeBall({ radius, fuzz: ball.fuzz, color: eyeColors.get(index) ?? ball.color, lookup: this.fur,
+          transparentIndex: this.transparentIndex, colorIndex: ball.colorIndex, outlineColorIndex: ball.outlineColorIndex,
           outline: ball.outline, outlineColor: ball.outlineColor, palette: this.model.palette,
           source: texture?.sources[frame] ?? null, horizontal: texture?.trace[frame].horizontal ?? 0,
           vertical: texture?.trace[frame].vertical ?? 0 });
@@ -3669,6 +3676,7 @@ export class BaseTexturePreview {
           const id = marks[i], state = this.paintballs.frames[frame][id];
           if (!state) continue;
           const paint = rasterNativePaintball({ parent: { ...ball, radius }, geometry: state.geometry,
+            transparentIndex: this.transparentIndex,
             mark: this.paintballs.rowFrames[frame][id], lookup: this.fur,
             source: textured ? this.paintballs.sourceFrames[frame].get(id) ?? null : null,
             horizontal: state.horizontal, vertical: state.vertical });
@@ -3712,12 +3720,15 @@ export class BaseTexturePreview {
             pose: poses[frame][side], eyeColor: color, irisColor, lidColor: eyes.lidColor,
           };
           const parentSurface = this.fur ? this.eyeBases.get(ball) : null;
+          const texture = textured ? this.traces.get(iris) : null;
           if (this.fur && !parentSurface) throw new Error("Missing prepared native eye surface.");
           const result = this.fur ? rasterNativeEye({
             eye: { ...this.model.balls[ball], radius, color },
             iris: { ...this.model.balls[iris], radius: input.irisRadius, color: irisColor },
             offset: input.offset, pose: input.pose, lidColor: input.lidColor, lookup: this.fur,
-            parentSurface,
+            parentSurface, transparentIndex: this.transparentIndex, lidColorIndex: eyes.colorIndex,
+            irisSource: texture?.sources[frame] ?? null, irisHorizontal: texture?.trace[frame].horizontal ?? 0,
+            irisVertical: texture?.trace[frame].vertical ?? 0,
           }) : rasterEye(input);
           if (this.fur) placement = { offsetX: result.offsetX, offsetY: result.offsetY };
           image = new OffscreenCanvas(result.width, result.height);

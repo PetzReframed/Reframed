@@ -5,10 +5,10 @@ import { play } from "./player.js";
 const byId = id => document.getElementById(id);
 const drop = byId("drop"), status = byId("status"), result = byId("result");
 const copy = byId("copy"), download = byId("download"), code = document.querySelector("textarea");
-const details = document.querySelector("details");
+const details = byId("embed");
 const size = () => Number(document.querySelector('input[name="size"]:checked').value);
 const progress = { idle: "Standing", walk: "Walking", pet: "Petting", play: "Playing", drink: "Drinking" };
-let task, rendered, dispose, wallpaper, output, revision = 0;
+let pet, timer, task, rendered, dispose, wallpaper, output, revision = 0;
 
 function message(text, error = false) {
   status.textContent = text;
@@ -40,22 +40,27 @@ async function preview() {
   byId("empty").hidden = true;
   byId("player").replaceChildren(host);
   dispose = () => { stop(); host.remove(); };
-  if (rendered.approximate) {
-    byId("notice").textContent = "A custom breed or texture was unavailable. Check the substitute colors and markings in the preview.";
+  if (rendered.notices.length) {
+    byId("notice").textContent = rendered.notices.join(" ");
     byId("notice").hidden = false;
   }
   updateExport();
 }
-function selectPet(file) {
-  if (!file) return;
+function rebuild() {
+  if (!pet) return;
+  clearTimeout(timer);
   task?.terminate();
   task = null;
   rendered = null;
   resetPreview();
-  byId("filename").textContent = file.name;
-  if (!/\.pet$/i.test(file.name) || !file.size || file.size > PET_INSPECTION_MAX_BYTES) {
+  byId("filename").textContent = pet.name;
+  if (!/\.pet$/i.test(pet.name) || !pet.size || pet.size > PET_INSPECTION_MAX_BYTES) {
     return message("Choose a .pet file up to 16 MB.", true);
   }
+  message("Preparing preview…");
+  timer = setTimeout(draw, 300);
+}
+function draw() {
   message("Loading game resources…");
   const worker = new Worker(new URL("./draw-worker.js", import.meta.url), { type: "module" });
   task = worker;
@@ -68,11 +73,20 @@ function selectPet(file) {
     if (worker !== task) return;
     if (action) return message("Drawing your pet · " + progress[action]);
     worker.terminate();
+    task = null;
     if (error) return message(error, true);
     rendered = media;
     preview().catch(() => message("Couldn’t open the preview in this browser.", true));
   };
-  worker.postMessage(file);
+  worker.postMessage({ file: pet, options: {
+    breed: byId("breed").files[0], palette: byId("palette").files[0], textures: [...byId("textures").files],
+    texturedIrises: byId("irises").checked, enableTransparency: byId("transparent").checked,
+  } });
+}
+function selectPet(file) {
+  if (!file) return;
+  pet = file;
+  rebuild();
 }
 byId("pet").onchange = event => {
   selectPet(event.target.files[0]);
@@ -86,6 +100,30 @@ drop.ondrop = event => {
   selectPet(event.dataTransfer.files[0]);
 };
 document.querySelector("fieldset").onchange = updateExport;
+
+const hex = byId("hex"), resetHex = byId("reset-hex");
+const hexRows = [...hex.querySelectorAll(".file")].map(row => {
+  const input = row.querySelector("input"), label = row.querySelector("span"), remove = row.querySelector("button");
+  const hint = label.textContent;
+  remove.onclick = () => { input.value = ""; refreshHex(); };
+  return () => {
+    remove.hidden = !input.files.length;
+    label.textContent = remove.hidden ? hint : [...input.files].map(file => file.name).join(", ");
+  };
+});
+function refreshHex() {
+  for (const update of hexRows) update();
+  resetHex.disabled = !hex.querySelector("input:checked, .file button:not([hidden])");
+  rebuild();
+}
+hex.onchange = refreshHex;
+resetHex.onclick = () => {
+  for (const input of hex.querySelectorAll("input")) {
+    if (input.type === "file") input.value = "";
+    else input.checked = false;
+  }
+  refreshHex();
+};
 
 // Bake a square copy so the export never includes the source file's metadata.
 byId("photo").onchange = async event => {

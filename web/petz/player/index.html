@@ -28,6 +28,28 @@
           <strong id="filename">Choose a .pet file</strong>
           <span>or drop one here from Reframed, Petz&nbsp;4 or Petz&nbsp;5</span>
         </label>
+        <details id="hex">
+          <summary>Hex options <span>Breed, palette &amp; textures</span></summary>
+          <div class="file">
+            <label class="button">Breed…<input id="breed" type="file" accept=".cat,.dog,.bunny,.pig"></label>
+            <span>.cat, .dog, .bunny or .pig</span>
+            <button type="button" aria-label="Remove breed" hidden>×</button>
+          </div>
+          <div class="file">
+            <label class="button">Palette…<input id="palette" type="file" accept=".bmp"></label>
+            <span>256-color .bmp</span>
+            <button type="button" aria-label="Remove palette" hidden>×</button>
+          </div>
+          <div class="file">
+            <label class="button">Textures…<input id="textures" type="file" accept=".bmp" multiple></label>
+            <span>One or more .bmp files</span>
+            <button type="button" aria-label="Remove textures" hidden>×</button>
+          </div>
+          <p>Use the texture filenames in your pet’s Texture List. Selected files replace matching breed or game textures.</p>
+          <label><input type="checkbox" id="irises"> Textured irises</label>
+          <label><input type="checkbox" id="transparent"> Make color 253 transparent</label>
+          <button type="button" id="reset-hex" disabled>Reset hex options</button>
+        </details>
         <fieldset>
           <legend>Player size</legend>
           <label><input type="radio" name="size" value="400" checked><span>400 px</span></label>
@@ -40,7 +62,7 @@
           <button type="button" id="clear" hidden>Remove</button>
         </div>
         <p id="photo-status" role="status"></p>
-        <p class="privacy"><strong>Your files stay on this device.</strong> The player contains rendered pictures and playback code. Visitors can copy what they see, but the original save and family history are never included.</p>
+        <p class="privacy"><strong>Your files stay on this device.</strong> Visitors can copy the pictures and player. The HTML leaves out the original save, family history and hex files.</p>
       </section>
       <section class="preview">
         <h2>Live preview <span id="dimensions"></span></h2>
@@ -52,23 +74,23 @@
           <div id="player"></div>
         </div>
         <p id="hint">Tap your pet to stroke it, tap the ground to call it, or tap or drag a toy.</p>
+        <p id="notice" role="status" hidden></p>
       </section>
     </div>
     <section class="export">
       <h2>Put it on your website</h2>
       <p>Paste the block into a custom HTML area that allows iframes and scripts. You can also save the player as a single HTML file and open it offline.</p>
-      <p id="notice" hidden></p>
       <div class="row">
         <button type="button" id="copy" disabled>Copy HTML</button>
         <button type="button" id="download" disabled>Download HTML</button>
         <output id="result" role="status"></output>
       </div>
-      <details hidden>
+      <details id="embed" hidden>
         <summary>View HTML</summary>
         <textarea readonly spellcheck="false" aria-label="HTML embed code" rows="4"></textarea>
       </details>
     </section>
-    <p class="limits"><a href="/">Back to Reframed</a>Clothing is left out. Custom breeds and textures may look different.</p>
+    <p class="limits"><a href="/">Back to Reframed</a>Check the preview before sharing. Clothing and sounds are left out.</p>
   </main>
 </body>
 </html>

@@ -163,11 +163,23 @@ export function inspectPetAppearance(bytes, options = {}) {
   // native-ballz-appearance.js applies this before the first blink, even on a pet with no painted balls.
   const colors = take(6, "savedColorFields");
   const savedLid = view.getInt32(EYELID_OVERRIDE_OFFSET, true);
-  const eyelidOverride = colors[0] && !colors[1] && savedLid >= 0 ? savedLid : null;
-  for (const [count, stride] of [[512, 1], [15, 4], [512, 4]]) {
+  const enabled = colors[0] && !colors[1];
+  const eyelidOverride = enabled && savedLid >= 0 ? savedLid : null;
+  function colorArray(count, stride) {
     const actual = int32("savedColorCount");
     if (actual !== count) throw new BrowserRefusal("petFile.colorCount", { actual, expected: count });
-    take(count * stride, "savedColorArray");
+    return take(count * stride, "savedColorArray");
+  }
+  const mask = colorArray(512, 1);
+  colorArray(15, 4); // Dye groups
+  const values = colorArray(512, 4);
+  // Petz Player needs the individual painted balls. Other readers keep the original definitions.
+  const ballColors = options.savedColors && enabled ? new Map() : null;
+  if (ballColors) {
+    const palette = new DataView(values.buffer, values.byteOffset, values.byteLength);
+    mask.forEach((active, index) => {
+      if (active) ballColors.set(index, palette.getInt32(index * 4, true));
+    });
   }
   take(4, "postColorField");
   marker(STATE_MARKER, "appearanceMarker");
@@ -197,7 +209,7 @@ export function inspectPetAppearance(bytes, options = {}) {
     payloadOffset: PET_HEADER_BYTES, payloadBytes: payloadEnd - PET_HEADER_BYTES,
     pictureOffset: payloadEnd + PICTURE_MARKER.length,
     pictureBytes: bytes.length - payloadEnd - PICTURE_MARKER.length,
-    appearance: { adult, juvenile, records, endOffset: position, eyelidOverride },
+    appearance: { adult, juvenile, records, endOffset: position, eyelidOverride, ...(ballColors && { ballColors }) },
     undecodedPayloadBytes: payloadEnd - position };
 }
 

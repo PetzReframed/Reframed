@@ -149,7 +149,7 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
 // furSeed: an unsigned 32-bit seed for the fur (individualSurfaceLookups); null, the page's shared fur.
 export function individualRenderer(base, pixels, age, fatness, trace = null,
   { eyelids = null, gaze = null, eyeBallStates = null, depthOrder = false, shading = false, textureSources = null,
-    actorRotation = null, headRotation = null, furSeed = null } = {}) {
+    actorRotation = null, headRotation = null, furSeed = null, texturedIrises = false, enableTransparency = false } = {}) {
   if (typeof depthOrder !== "boolean") {
     throw new Error("Individual native depth order requires an explicit boolean option.");
   }
@@ -170,7 +170,7 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
     if (!(textureSources instanceof Map)) throw new Error("Individual native shading requires indexed texture sources.");
     renderPixels = new Map(pixels);
     for (const [key, request] of bodyTextureRequests(prepared, {
-      lineCoats: true, paintballs: true, eyePass: eyelids !== null || eyeBallStates !== null,
+      lineCoats: true, paintballs: true, eyePass: eyelids !== null || eyeBallStates !== null, texturedIrises,
     })) {
       if (renderPixels.has(key)) continue;
       const source = textureSources.get(request.index);
@@ -199,7 +199,7 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
           ? "Native depth shading replays a prepared contrast-zero probe, not saved or live contrast state."
           : "Native depth shading is off."],
     }, renderPixels, { ...individualSurfaceLookups(furSeed), paintballs: true, eyelids, gaze, eyeBallStates,
-      preparedGeometryCache });
+      preparedGeometryCache, texturedIrises, transparentIndex: enableTransparency ? 253 : null });
   } catch (cause) {
     preparedGeometryCache?.dispose();
     throw cause;

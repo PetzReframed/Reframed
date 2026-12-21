@@ -16,6 +16,27 @@ roll a yarn ball or offer milk.
    The site must allow a sandboxed iframe with `srcdoc` and scripts. Editors with length limits may truncate the block.
 5. **Download HTML** saves a complete page that opens offline. You can also host that file on your site and link to it.
 
+## Hexed pets
+
+Open **Hex options** to supply extra files before or after choosing a save. The preview redraws after each change.
+Remove a selection with its **×** button. **Reset hex options** clears all selections and switches in this group.
+
+* **Breed** reads the embedded bitmaps and palette name of a compatible Petz 4 or 5 breed
+  (`.cat`, `.dog`, `.bunny` or `.pig`, up to 4 MB). The pet keeps its own shape and markings.
+  The [reader](../../../web/petz/player/hex.js) checks the stock parent and species. It never runs or installs a breed program.
+* **Palette** takes one 8-bit Windows BMP with 256 colors, up to 8 MB. A selection applies to this pet only.
+  Without one, the preview uses default colors and reports any palette named in the save or breed.
+* **Textures** takes one or more uncompressed 8-bit indexed or 24-bit Windows BMPs up to 1024 × 1024.
+  Choose them together. A filename matches a Texture List entry regardless of folder or letter case.
+  A selected file takes priority over a breed bitmap, then the shared game libraries are searched.
+  The renderer samples at most the bottom-left 256 × 256 pixels of a texture.
+* **Textured irises** uses each iris ball's texture. **Make color 253 transparent** lets the layer underneath
+  show through at that palette index. Both switches start off.
+
+The combined limit is 64 companion files and 32 MB. The selection stays active when you switch pets.
+The tool uses the definitions inside the save. It applies color, texture, fuzz, outline and added ball
+position overrides before [saved paint and eyelid colors](../../../web/petz/player/saved-colors.js).
+
 ## What visitors receive
 
 The original Publisher created a separate `.ply` package containing a pet file for an ActiveX control.
@@ -26,7 +47,7 @@ Visitors can still copy the displayed pictures, wallpaper or whole widget. Only 
 
 The [generator](../../../web/petz/player/generator.js) reads the local selection in a
 [worker](../../../web/petz/player/draw-worker.js). The server serves code and ordinary game resources, including the
-stock breed and species resources used to draw the pet. It receives no pet or wallpaper upload.
+stock breed and species resources used to draw the pet. The save, breed, palette, textures and wallpaper stay on the device.
 The exported player has no server connection or persistent game state. Its reactions do not affect the original save.
 
 ## Appearance and movement
@@ -38,9 +59,9 @@ It draws both directions independently so markings stay on the correct side.
 The walking, petting, pouncing and drinking clips come from the species animation library.
 The widget plays these frames at 20 updates per second and supplies its own roaming and toy behavior.
 
-Clothes and sound are omitted. Missing custom resources can affect the result. An unknown breed uses the
+Clothes and sound are omitted. Salon dye groups and texture changes can look different. An unknown breed uses the
 stock Calico or Scottie resources for its species, and a missing coat texture leaves the underlying color visible.
 The preview warns about substitutions. Some nonstandard definitions cannot be drawn by the editor.
 
 [Save layout checks](../../../tests/petz/browser-export-target.test.mjs) cover both versions and damaged checksums.
-[Package checks](../../../tests/petz/petz-player.test.mjs) cover the shared document, markup escaping and exclusion of extra data.
+[Package checks](../../../tests/petz/petz-player.test.mjs) cover companion files, the shared document, markup escaping and exclusion of extra data.

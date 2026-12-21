@@ -7,7 +7,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 import {BROWSER_EXPORT_TARGETS,BROWSER_EXPORT_TARGET_KEY,readBrowserExportTarget,writeBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,ExportTargetError,PETZ4_GARMENTS,readSavedPetSections,savedPetForPetz4,exportTargetFile,exportBrowserFilesForPetz4,exportTargetLines} from '../../web/petz/browser-export-target.js';
 import {identifyLocalPetFile} from '../../web/petz/browser-local-pet-files.js';
 import {readRehomingPet} from '../../web/petz/browser-rehoming-pet-file.js';
-import {inspectPetAppearance} from '../../web/petz/pet-save.js';
+import {inspectPetAppearance,PET_STATE_BYTES,replacePetLnz,sealPetCopy} from '../../web/petz/pet-save.js';
 import {playerAppearance} from '../../web/petz/player/render.js';
 import {TEST_PETS,ADOPTION_NAMES} from './test-pets.js';
 // The player's cat is named by the role adopted and the dog by the male dog's role (tests/petz/test-pets.js); the other
@@ -63,6 +63,47 @@ test('Petz Player reads either clothing slot layout without relaxing the regular
    }
   }
  }
+});
+
+test('Petz Player keeps the saved lid and only masked base and added ball fills in both formats',()=>{
+ const definition=(base,added,lid)=>`[Ballz Info]\n${base}, 25, 1, 1, 1, 0, 0, -1\n35, 15, 1, 1, 1, 0, 0, -1\n[Add Ball]\n1, 0, 0, -5, ${added}, 25, 0, 0, 0, 0, 10, 0, 0\n[256 Eyelid Color]\n${lid}, 3\n`;
+ const adult=definition(55,65,75),juvenile=definition(45,55,65);
+ const original=replacePetLnz(buildPet(),[
+  {stage:'adult',before:enc('[Species]\n1\n'),after:enc(adult)},
+  {stage:'juvenile',before:enc('[Species]\n2\n'),after:enc(juvenile)},
+ ]);
+ const {payloadOffset,payloadBytes}=inspectPetAppearance(original);
+ function paint(enabled,suppressed,lid,balls){
+  const pet=original.slice(),view=new DataView(pet.buffer);
+  const start=PET_STATE_BYTES+4,mask=start+6+4,colors=mask+512+4+15*4+4;
+  pet.set([enabled,suppressed],start);
+  view.setInt32(start+2,lid,true);
+  pet.fill(0,mask,mask+512);
+  for(const [ball,color] of balls){
+   pet[mask+ball]=2;
+   view.setInt32(colors+ball*4,color,true);
+  }
+  return sealPetCopy(pet,payloadOffset+payloadBytes);
+ }
+ const both=(pet,expectedAdult,expectedJuvenile)=>{
+  const plain=inspectPetAppearance(pet).appearance;
+  assert.ok(!('ballColors' in plain));
+  assert.equal(plain.adult.text,adult);
+  assert.equal(plain.juvenile.text,juvenile);
+  for(const bytes of [pet,savedPetForPetz4(pet).bytes]){
+   const copy=bytes.slice(),result=playerAppearance(bytes);
+   assert.equal(result.adult,expectedAdult);
+   assert.equal(result.juvenile,expectedJuvenile);
+   assert.deepEqual(bytes,copy);
+  }
+ };
+ const painted=[[0,95],[2,105]];
+ both(paint(1,0,125,painted),definition(95,105,125),definition(95,105,125));
+ both(paint(1,0,-1,painted),definition(95,105,75),definition(95,105,65));
+ both(paint(1,0,224,[]),definition(55,65,224),definition(45,55,224));
+ both(paint(1,0,0,[[0,255],[2,9]]),definition(244,248,245),definition(244,248,245));
+ both(paint(0,0,125,painted),adult,juvenile);
+ both(paint(1,1,125,painted),adult,juvenile);
 });
 
 authored('the choice is Reframed unless another game was chosen, is kept as a port preference, and both windows show the one drop-down',()=>{

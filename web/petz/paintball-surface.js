@@ -65,10 +65,11 @@ export function paintballClipGeometry(parent, geometry, fuzz) {
   return clip && clip.parentSize >= 4 ? clip : null;
 }
 
-export function rasterNativePaintball({ parent, geometry, mark, lookup, source = null, horizontal = 0, vertical = 0 }) {
+export function rasterNativePaintball({ parent, geometry, mark, lookup, source = null, horizontal = 0, vertical = 0,
+  transparentIndex = null }) {
   const size = nativeBallSize(parent.radius, parent.fuzz, parent.outline).size;
   return rasterNativeClippedCircle({ parent, geometry: size >= 4 ? geometry : null,
-    material: mark, lookup, source, horizontal, vertical });
+    material: mark, lookup, source, horizontal, vertical, transparentIndex });
 }
 
 export function preparePaintballRendering(model, pixels, parentTextures, cameraAngle = 0, parentAdmission = null) {

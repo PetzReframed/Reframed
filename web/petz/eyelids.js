@@ -323,6 +323,7 @@ export function irisPosition(radius, offset, pose) {
 }
 
 export function rasterNativeEye({ eye, iris, offset, pose, lidColor, lookup,
+  irisSource = null, irisHorizontal = 0, irisVertical = 0, transparentIndex = null, lidColorIndex,
   source = null, horizontal = 0, vertical = 0, parentSurface = null }) {
   const { extent, fuzz } = nativeBallSize(eye.radius, eye.fuzz, eye.outline);
   if (extent === 0 || eye.outline === -3) {
@@ -346,20 +347,22 @@ export function rasterNativeEye({ eye, iris, offset, pose, lidColor, lookup,
     }
     result = { ...parentSurface, data: parentSurface.data.slice() };
   } else {
-    result = rasterNativeBall({ ...eye, lookup, source, horizontal, vertical });
+    result = rasterNativeBall({ ...eye, lookup, source, horizontal, vertical, transparentIndex });
   }
   if (iris.radius) {
     const geometry = { extent: iris.radius * 2, bounds: {
       left: dx - iris.radius, top: dy - iris.radius, right: dx + iris.radius, bottom: dy + iris.radius,
     } };
-    // DrawEyeball supplies the iris material and parent clip, but no texture source.
-    const pupil = rasterNativeClippedCircle({ parent: eye, geometry, material: iris, lookup });
+    // The iris has its own texture and orientation. Its lid stays solid.
+    const pupil = rasterNativeClippedCircle({ parent: eye, geometry, material: iris, lookup, transparentIndex,
+      source: irisSource, horizontal: irisHorizontal, vertical: irisVertical });
     if (pupil) {
       for (let at = 0; at < result.data.length; at += 4) {
         if (pupil.data[at + 3]) result.data.set(pupil.data.subarray(at, at + 4), at);
       }
     }
   }
+  if (transparentIndex !== null && lidColorIndex === transparentIndex) return result;
   const padding = -Math.trunc(extent / 2) - result.offsetX;
   for (let y = 0; y < lids.length; y++) {
     for (let x = lids[y].start; x < lids[y].end; x++) {
