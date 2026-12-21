@@ -748,6 +748,17 @@ function emptyGoal() {
 
 // The plans' percent draws, rand() >> 2 modulo 100.
 const percent = page => (page.random() >> 2) % 100;
+// During a walk, chase or swat a baby can say a known word for its target (0x569b40, 0x576fa5).
+function nameTarget(page, sprite) {
+  if (percent(page) >= 1) return;
+  const word = page.spriteWord(sprite);
+  if (word) page.reply(word, word.actions[0]);
+}
+// The original reward for a target draws once. LearnByReinforcement is empty (0x5cfd9e).
+function finishWithTarget(goals, page) {
+  if (goals.active().sprite) percent(page);
+  goals.planSuccess();
+}
 // On the way to a record player or a book the baby can vocalize once (0x56a76a, 0x56fe11).
 function soundOnTheWay(plan, page, about) {
   if (plan.sung || percent(page) >= 5) return;
@@ -1439,10 +1450,7 @@ const PLANS = {
       if (page.heldSprite() !== sprite || !page.drop(false)) return goals.planFailure();
     } else if (plan.step === 8) return goals.planSuccess();
     // On a running step the baby may say the toy's name (0x56e3ba-0x56e4d8).
-    if (plan.step % 4 === 1 && percent(page) < 1) {
-      const word = page.giftWord(sprite);
-      if (word) page.reply(word, word.actions[0]);
-    }
+    if (plan.step % 4 === 1) nameTarget(page, sprite);
   },
   // BabyPlanDropSprite (0x56bb12, babyz/toys.md#playing-with-the-toy), the plan of goal 6. Step 0 sets byte 0x760c and
   // calls DropSprite1 with no target (slot +0x7c8, 0x52bda3), whose state 15 ends the step with status 3. Step 4
@@ -1561,7 +1569,7 @@ const PLANS = {
     if (peer && (!other || (plan.step < 8 && !page.heldSprite()))) return goals.planFailure();
     if (plan.step === 0) {
       plan.held = page.heldSprite();
-      if (peer) plan.listening = page.giftWord(plan.held);
+      if (peer) plan.listening = page.spriteWord(plan.held);
       const options = {reach: 200, tolerance: 50};
       if (!(peer ? page.goToSprite(other, options) : page.locomoteToHand(options))) goals.planFailure();
     } else if (plan.step === 1) {
@@ -1608,13 +1616,11 @@ const PLANS = {
     // watch again (0x569976-0x5699c4).
     else if (plan.step === 5 && page.toyDistance(sprite) < 200) goals.setupGoToStep(plan, 0);
     else if (plan.step === 6) goals.setupGoToStep(plan, 4);
-    else if (plan.step === 8) goals.planSuccess();
+    else if (plan.step === 8) finishWithTarget(goals, page);
     else if (plan.step % 4 === 1) {
-      // After 15 seconds a draw on every 14th update can end the chase. The remaining draw is for a
-      // word about a concept above 30 (0x569a99-0x569b98). A bubble has none. For a butterfly, bunny or car,
-      // IsUnsureWordStrength always answers yes at stage 0 of skill 1 (0x43576d-0x435796).
-      if (plan.seconds >= 15 && page.frames() % 14 === 0 && percent(page) < 5) goals.planSuccess();
-      else percent(page);
+      // After 15 seconds a draw on every 14th update can end the chase before the word draw.
+      if (plan.seconds >= 15 && page.frames() % 14 === 0 && percent(page) < 5) finishWithTarget(goals, page);
+      else nameTarget(page, sprite);
     }
   },
   // BabyPlanSwatSprite (0x576c4e, babyz/autonomous-play.md#walking-toward-a-toy). Its first Execute draws rand2(30, 50)
@@ -1622,12 +1628,12 @@ const PLANS = {
   // horizon at that point. Otherwise it resets the locomotion variables, sets the angle tolerance to 32 and the reach
   // at field 0x4608 to two thirds of field 0x46b0, 86, and calls LocomoteToSprite1 with the toy. While the baby goes
   // there, step 1 fails the plan for a toy whose location lies above the baby's, succeeds once the plan has run longer
-  // than the drawn seconds, and otherwise draws a percent, below 1 for a word about a toy with a word concept, which
-  // the page's toys do not carry. Step 4 sets the step a resumed plan starts from to step 0 and calls SwatSprite1
+  // than the drawn seconds, and otherwise draws for a word about the toy. Step 4 sets the step a resumed plan
+  // starts from to step 0 and calls SwatSprite1
   // (slot +0x830, babyz/toys.md#playing-with-the-toy), whose state swats until the plan ends. While it does, step 5
   // goes back to step 0 once the toy lies more than field 0x46b0, 130 pixels, from the baby, draw point to draw point
   // (GetDistanceToSprite1, slot +0x41c), and the running phase of every step makes step 1's test of the seconds and
-  // its draw. Step 6 goes back to step 4, and step 8 rewards the baby, which the page leaves out, and succeeds. On a
+  // its draw. Step 6 goes back to step 4, and step 8 rewards the baby and succeeds. On a
   // page that does not play the swat the plan succeeds in step 4.
   38(goals, plan, page, goal, start) {
     if (start) plan.value = rand2(30, 50, page.random);
@@ -1642,13 +1648,13 @@ const PLANS = {
       return;
     }
     if (plan.step === 6) goals.setupGoToStep(plan, 4);
-    else if (plan.step === 8) goals.planSuccess();
+    else if (plan.step === 8) finishWithTarget(goals, page);
     else if (plan.step === 1 && page.toyAbove(goal.sprite)) goals.planFailure();
     else if (plan.step === 5 && page.toyThere(goal.sprite) && page.toyDistance(goal.sprite) > 130) {
       goals.setupGoToStep(plan, 0);
     } else if (plan.step === 1 || plan.step === 5) {
-      if (plan.seconds > plan.value) goals.planSuccess();
-      else percent(page);
+      if (plan.seconds > plan.value) finishWithTarget(goals, page);
+      else nameTarget(page, goal.sprite);
     }
   },
   // BabyPlanPoop (0x572777, jump table at 0x57322a, babyz/autonomous-play.md#poop-on-the-pages). Each Execute turns
@@ -1846,7 +1852,7 @@ const PLANS = {
   // song to sing along to and clears it otherwise (0x56b4a3-0x56b86c). In the running phase of every step but 16, every
   // 14 shell updates, a song that no longer plays sends the plan to step 16 (GetPlaying, slot +0x3f4,
   // 0x56b872-0x56b91c), which plays GetNearestActionForCorePose(0) and watches the player (WaitAndWatchSprite2, slot
-  // +0x840, 0x56b2d1-0x56b315). Step 20 rewards the baby, which the page leaves out as for the other plans, and
+  // +0x840, 0x56b2d1-0x56b315). Step 20 rewards the baby and
   // succeeds (0x56b363, 0x56b37d). The running phase first fails the plan for a player in a container
   // (IsSpriteInContainer1, slot +0x460, 0x56b478), which the page takes the player never to be.
   7(goals, plan, page, goal, start) {
@@ -1888,7 +1894,7 @@ const PLANS = {
     else if (plan.step === 46) return goals.setupGoToStep(plan, 44);
     else if (plan.step === 16) page.watch(player);
     else if (plan.step === 20) {
-      goals.planSuccess();
+      finishWithTarget(goals, page);
       return;
     } else if (plan.step === 44) {
       plan.resume = 0;
@@ -1928,7 +1934,7 @@ const PLANS = {
     } else if (plan.step === 1) soundOnTheWay(plan, page, book);
     else if (plan.step === 4) page.readBook(book);
     else if (plan.step === 5 && (page.inHand(book) || !page.facingBook(book))) goals.setupGoToStep(plan, 36);
-    else if (plan.step === 8) goals.planSuccess();
+    else if (plan.step === 8) finishWithTarget(goals, page);
     else if (plan.step === 36) page.watch(book);
     else if (plan.step === 38) goals.setupGoToStep(plan, 8);
   },
@@ -1947,8 +1953,8 @@ const PLANS = {
   // (GetSpriteRotation1, slot +0x47c) whose draw rectangle's bottom lies at most 10 pixels below the instrument's, and
   // to step 16 otherwise (0x571e12-0x571ef4). Step 8 fails the plan for a drum that something holds and otherwise
   // docks to it (DockToDrum1, slot +0x7c4, 0x571f01-0x571f5d).
-  // Step 12 plays the instrument (PlayMusic2, slot +0x810, 0x571f68-0x571f8a, playMusic). Step 16 rewards the baby,
-  // which the page leaves out as for the other plans, and succeeds (0x571f95-0x571ff8). A step that succeeds goes on
+  // Step 12 plays the instrument (PlayMusic2, slot +0x810, 0x571f68-0x571f8a, playMusic). Step 16 rewards the baby
+  // and succeeds (0x571f95-0x571ff8). A step that succeeds goes on
   // to the next and one that fails fails the plan (0x5721ff-0x572277). CleanUp (0x572306) clears field 0x54e8, the
   // jam's.
   26(goals, plan, page, goal) {
@@ -1969,7 +1975,7 @@ const PLANS = {
       if (!page.dockToDrum(toy)) goals.planFailure();
     } else if (plan.step === 12) {
       if (!page.playMusic(toy)) goals.planFailure();
-    } else if (plan.step === 16) goals.planSuccess();
+    } else if (plan.step === 16) finishWithTarget(goals, page);
     else if (plan.step === 68) {
       // Approach the instrument without docking, even while the other baby holds the Drum (0x572000–0x572063).
       Object.assign(goals.free, {talk: false, look: 1});
@@ -3351,8 +3357,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return true;
     },
     findGift,
-    giftWord(toy) {
-      // Only a known word makes a token. Draw the tone once before setting out (0x569113-0x5691e0).
+    spriteWord(toy) {
+      // Only a known word makes a token. Draw the tone before requesting a voice (0x569113–0x5691e0).
       const concept = wantConcept(toy);
       const word = concept > 30 && voice?.tones && topicWord(voice.words, concept);
       if (!word || !knowsWord(baby.development[1], word)) return null;

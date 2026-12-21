@@ -19,7 +19,7 @@ function page({asleep = false, fails = () => false, words = []} = {}) {
       assert.ok(words.length, "unexpected random draw");
       return words.shift();
     },
-    started: record("started"),
+    started: record("started"), spriteWord: () => null,
     generate(manager) {
       calls.push(["generate"]);
       const goal = this.next.shift();
@@ -1407,7 +1407,7 @@ function hoardingBaby() {
     findHoardingSprite: () => remaining.shift(),
     inHand: () => false,
     haulTo: () => [780, 650],
-    giftWord: toy => toy === view.toy ? {actions: [120, 126]} : null,
+    spriteWord: toy => toy === view.toy ? {actions: [120, 126]} : null,
     reply: (word, action) => view.calls.push(["name", word.actions, action]),
   });
   const goals = createGoalManager(view);
@@ -1464,7 +1464,7 @@ function giftPage({missing = false, word = null} = {}) {
     meeting: pose => pose === peer && peer,
     findGift: () => missing ? null : view.toy,
     inHand: () => false,
-    giftWord: toy => toy === view.toy ? word : null,
+    spriteWord: toy => toy === view.toy ? word : null,
     goToSprite(other, options) {
       view.calls.push(["goToSprite", other === peer, options]);
       return true;
@@ -1744,6 +1744,26 @@ test("a pick-up that takes nothing fails its plan, and the goal starts again wit
   assert.deepEqual(view.words, []);
 });
 
+test("the swat names the toy during the walk and at the toy, only on a one percent draw", () => {
+  const view = playPage({size: 100, plays: true, words: [200, 0]});
+  const word = {actions: [120, 126]};
+  view.spriteWord = toy => toy === view.toy ? word : null;
+  view.reply = (...args) => view.calls.push(["said", ...args]);
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 23, priority: 75, sprite: view.toy});
+  goals.update();
+  for (const step of [1, 5]) {
+    if (step === 5) goals.setPlanStepStatus(3);
+    assert.equal(goals.active().plan.step, step);
+    view.calls.length = 0;
+    view.words.push(4, 0);
+    goals.update();
+    assert.deepEqual(view.calls, []);
+    goals.update();
+    assert.deepEqual(view.calls, [["said", word, 120]]);
+  }
+});
+
 test("the swat goes on until its plan's seconds run out, and walks again to a toy pushed out of reach", () => {
   // Word 200 asks for no sound, and word 0 draws 30 seconds.
   const view = playPage({size: 100, plays: true, words: [200, 0]});
@@ -1774,6 +1794,7 @@ test("the swat goes on until its plan's seconds run out, and walks again to a to
   view.toy.distance = 0;
   view.calls.length = 0;
   view.tick(434);
+  view.words.push(380); // Reward for the swatted toy.
   goals.update();
   assert.deepEqual(view.calls, [["generate"]]);
   assert.equal(goals.active().id, -1);
@@ -1796,6 +1817,7 @@ test("a toy of size 100 is swatted without a draw, and the swat's walk ends afte
   assert.equal(goals.active().id, 23);
   view.calls.length = 0;
   view.tick(434);
+  view.words.push(380); // Reward for the swatted toy.
   goals.update();
   assert.deepEqual(view.calls, [["generate"]]);
   assert.equal(goals.active().id, -1);
@@ -2087,9 +2109,10 @@ test("a chase can end on every 14th update from 15 seconds at a draw below 5", (
     assert.equal(goals.active().plan.step, 1);
   }
   view.tick(13);
-  view.words.push(16);
+  view.words.push(16, 380); // Timeout, then reward. No word draw.
   goals.update();
   assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(view.words, []);
 });
 
 test("the reaction to music walks to the Record Player, dances, sings along and watches it when the song ends", () => {
@@ -2142,11 +2165,11 @@ test("the reaction to music walks to the Record Player, dances, sings along and 
   view.words.push(396, 396);
   goals.update();
   assert.deepEqual(view.calls, [["watch", view.player]]);
-  // The watch draws nothing, and when it ends the plan succeeds: its CleanUp takes the emotion away and draws two
+  // The watch draws nothing, and the plan draws for its reward at the end. CleanUp takes the emotion away and draws two
   // percents, and the next goal is drawn.
   view.calls.length = 0;
   goals.update();
-  view.words.push(0, 0);
+  view.words.push(380, 0, 0);
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["unfeel", "feeling 50"], ["setWant", 104, 25], ["generate"]]);
   assert.equal(goals.active().id, -1);
@@ -2383,8 +2406,9 @@ test("goal 22 goes beside the Floor Piano and to it, plays it, and succeeds when
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["playMusic", true]]);
   assert.equal(goals.active().plan.step, 13);
-  // The play's state ends the step with status 3: step 16 succeeds, and the next goal is drawn. The plan draws nothing.
+  // Step 16 draws once for the instrument before the next goal starts.
   view.calls.length = 0;
+  view.words.push(380);
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["generate"]]);
   assert.equal(goals.active().id, -1);
@@ -2412,7 +2436,7 @@ function occupiedInstrument(stage, draws, type = 37) {
 
 test("plan 26 approaches a Drum in another baby's hands, then reuses the sitting pose to watch both", () => {
   // The arrival picks action 3. A beginner draws only the target. A draw of 79 repeats and 80 ends the visit.
-  const {view, goals} = occupiedInstrument(0, [0, 49, 79, 50, 80], 25);
+  const {view, goals} = occupiedInstrument(0, [0, 49, 79, 50, 80, 95], 25);
   assert.deepEqual(view.calls, [["started", "playMusic"], ["approach", true, {reach: 200, tolerance: 64}]]);
   assert.deepEqual([goals.active().plan.step, goals.free.look, goals.free.talk], [69, 1, false]);
   goals.setPlanStepStatus(3);
@@ -2457,9 +2481,11 @@ test("goal 22 ends without a play for a baby turned away or too low at the Floor
     goals.setPlanStepStatus(3);
     Object.assign(view, {turned, below});
     view.calls.length = 0;
+    view.words.push(380);
     goals.setPlanStepStatus(3);
     assert.deepEqual(view.calls, [["generate"]], `turn ${turned}, ${below} pixels below`);
     assert.equal(goals.active().id, -1);
+    assert.deepEqual(view.words, []);
   }
 });
 
@@ -2476,9 +2502,11 @@ test("a baby docks with the Drum before playing unless the hand takes it", () =>
       assert.equal(goals.active().plan.step, 9);
       goals.setPlanStepStatus(3);
       assert.deepEqual(view.calls.at(-1), ["playMusic", true]);
+      view.words.push(380);
       goals.setPlanStepStatus(3);
     }
     assert.equal(goals.active().id, -1);
+    assert.deepEqual(view.words, []);
   }
 });
 
@@ -2749,6 +2777,7 @@ test("the baby goes to a picture book, reads until it moves away and watches onc
     view.inHand = () => change === "held";
     view.facingBook = () => change !== "distant";
     view.toyThere = () => change !== "gone";
+    if (change !== "gone") view.words.push(380);
     if (change === "done") goals.setPlanStepStatus(3);
     else goals.update();
     if (change === "held" || change === "distant") {
@@ -2757,6 +2786,7 @@ test("the baby goes to a picture book, reads until it moves away and watches onc
       goals.setPlanStepStatus(3);
     }
     assert.deepEqual(goalsOf(goals), []);
+    assert.deepEqual(view.words, []);
   }
 });
 

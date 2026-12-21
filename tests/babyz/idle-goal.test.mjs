@@ -2205,6 +2205,27 @@ test("a butterfly can start a chase and the next event from the same butterfly l
   assert.equal(send({...fly}, 0), 2);
 });
 
+test("a baby that knows the word can name a butterfly while chasing it", () => {
+  const dictionary = {concepts: [{concept: 101, entries: [{words: [[0, "butterfly"]], talk: [[0, [0]]]}]}]};
+  for (const [strength, draw, expected] of [[74, 0, []], [75, 4, []], [75, 0, ["28a"]]]) {
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", voice: true, dictionary,
+      words: Array(240).fill(80), stored: {development: "0,7,1,0", wordStrengths: JSON.stringify([[0, [0], strength]])}});
+    const sprite = {type: 5, kind: 6, flies: 10, concept: 101, grabable: false, nonGrabbableFlyingSprite: true,
+                    rect: [380, 100, 420, 130]};
+    baby.moveTo(280, 650);
+    baby.entered();
+    baby.words.unshift(0, 0);
+    baby.binding.pushed({event: 19, sprite});
+    for (let i = 0; i < 12 && baby.resumes().at(-1) !== "chaseSprite"; i++) baby.update();
+    assert.equal(baby.resumes().at(-1), "chaseSprite");
+    baby.voices();
+    baby.words.unshift(draw);
+    baby.updates(3);
+    assert.deepEqual(baby.voices(), expected);
+    assert.deepEqual(baby.sent("word-strength"), []);
+  }
+});
+
 test("a crawling baby can reach for a distant butterfly and close its hand without taking it", () => {
   for (const stage of [0, 7]) {
     const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, hold: true, entry: "24,24",
