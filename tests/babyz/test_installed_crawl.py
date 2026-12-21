@@ -29,7 +29,7 @@ from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_live_models import COMPUTED, frames_of, live_drawings, live_form, live_frame_numbers
 from tools.babyz.entry_animation import (CLOTHES_GROUPS, GRAB_GROUPS, HOLD_TRANSITIONS, IDLE_GROUPS, block_groups,
                                         candidate_poses, chair_frames, crawl_groups, eat_held_groups, entry_animation,
-                                        frame_poses, hold_groups, metascripts, pick_groups, spin_groups, standing_groups,
+                                        frame_events, frame_poses, hold_groups, metascripts, pick_groups, spin_groups, standing_groups,
                                         swat_groups, target_crawl_groups, tickle_groups, transition_action, walk_groups)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_inventory import NURSERY_MODULE
@@ -216,6 +216,9 @@ class InstalledCrawlTests(CrawlInputs):
         self.assertEqual([groups[name].get("data-cue-mask")
                           for name in ("hold-602-10", "hold-392-10", "drop-69-12", "drop-69-32")],
                          ["8", "8", "64", "8"])
+        self.assertEqual([node.attrib for node in groups["events-392-0"]],
+                         [{"data-at": "9", "data-layered-action": "109", "data-count": "1"}])
+        self.assertIsNotNone(groups["layered-109"].get("data-voice"))
         # The balls whose points the frames carry: the walk's belly, the spins' pivots and the pick-up's two balls.
         self.assertEqual(scripts["pivotBalls"], [4, 71, 72, 119, 120])
         self.assertEqual(scripts["pickUp"], {"groups": {"247": "pick-247-", "250": "pick-250-", "253": "pick-253-",
@@ -785,7 +788,10 @@ class RebuiltCrawlTests(CrawlInputs):
         self.assertEqual([transition_action(master, start, end) for start, end in HOLD_TRANSITIONS],
                          [265, 266, 40, 57, 55, 59, 586, 592, 587, 291])
         # Cue 3, where the baby lets go, on actions 602 and 392 and on each drop, and cues 2 and 6 on drops 69 and
-        # 263. Action 392 carries it before frame 4125, after its layered action 109, which the page leaves out.
+        # 263. Action 392 carries it before frame 4125, one frame after its layered action 109.
+        throw_frames, events = frame_events(392, sources, 9, 2, cues=(3,), layered=True)
+        self.assertEqual(events, [(9, "action", 109, 1)])
+        self.assertEqual([frame[:2] for frame in throw_frames[9:11]], [(4124, 0), (4125, 8)])
         cues = {prefix: {cue: [index for index, (_, mask, *_) in enumerate(frames) if mask & 1 << cue]
                          for cue in (2, 6, 3)} for prefix, *_, frames in groups}
         self.assertEqual({prefix: cues[prefix] for prefix in ("hold-602-", "hold-392-", *drop["groups"].values())},

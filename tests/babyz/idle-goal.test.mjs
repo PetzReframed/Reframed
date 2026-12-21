@@ -2867,6 +2867,25 @@ test("a baby that picked its toy up keeps it, plays its metascript with it in it
   assert.deepEqual([baby.sent("toy-baby-drop"), baby.sent("toy-used")], [[{toy: "ball"}], [{toy: "ball"}]]);
 });
 
+test("the throw layers action 109 on the frame before the toy leaves the hand", () => {
+  const baby = holdingBaby(movableToy(500, 690));
+  const cue = baby.nodes["hold-392-1"];
+  baby.nodes["hold-392-1"] = {dataset: {...cue.dataset, cueMask: "0"}};
+  baby.nodes["hold-392-2"] = cue;
+  baby.nodes["events-392-0"] = {children: [{dataset: {at: "1", layeredAction: "109", count: "1"}}]};
+  baby.nodes["layered-109"] = {dataset: {frames: "2", poses: "4:5,6", voice: ""},
+                               children: [{dataset: {layerFrame: "0", sound: "188"}}]};
+  baby.updates(3);
+  assert.deepEqual(baby.update(), ["hold-392-1"]);
+  assert.equal(baby.room.dataset.layers, "4:5");
+  assert.deepEqual(baby.voices(), ["188"]);
+  assert.deepEqual(baby.sent("toy-baby-drop"), []);
+  assert.deepEqual(baby.update(), ["hold-392-2"]);
+  assert.equal(baby.room.dataset.layers, "4:6");
+  assert.deepEqual(baby.voices(), []);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
+});
+
 test("a baby that cannot crawl cannot turn with the toy, and goal 37 throws it before the next goal", () => {
   const toy = movableToy(500, 690);
   const baby = holdingBaby(toy);

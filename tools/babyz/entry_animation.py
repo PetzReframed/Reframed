@@ -26,7 +26,7 @@ def held_motion_prefix(action_id, sources, *, start_state=None, end_state=6, var
     bit on the next frame. With `aims` the script may also hold enableFudgeAim1 and disableFudgeAim1, which switch the
     aim of the fudgers of a type on and off (ScriptSprite::UpdateRequestedFudgerList, VA 0x4da20f) and draw nothing.
     With `targets` it may hold setFudgerTarget2 with fixed arguments, which aims a fudger that the page does not draw,
-    and playLayeredAction3 with fixed arguments, a layered action that the page leaves out."""
+    and playLayeredAction3 with fixed arguments. The throw reads its layered action separately with frame_events."""
     matches = [(source, source.actions[action_id]) for _, source in sources if action_id in source.actions]
     if len(matches) != 1:
         return [], False
@@ -1710,6 +1710,11 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                     candidate["vocalActions"].update(hold_vocal)
                                                     sitting.update(hold_actions)
                                                     candidate["scripts"]["hold"] = {"drop": drops}
+                                                    # The throw layers 109 one frame before the release cue.
+                                                    throw = frame_events(392, sources, *HOLD_STATES[392],
+                                                                         cues=HOLD_CUES, layered=True)
+                                                    if throw and throw[1]:
+                                                        candidate.setdefault("frameEvents", {})["392-0"] = throw[1]
                                                     idle = idle + holds
                                                     if HAND_BITE[0] in layered:
                                                         bites, bite_variants, bite_events = eat_held_groups(sources, master)
