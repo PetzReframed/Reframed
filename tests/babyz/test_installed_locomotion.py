@@ -277,6 +277,38 @@ class InstalledLocomotionTests(unittest.TestCase):
                           ("call", "dword ptr [edx + 0x628]"), ("call", "dword ptr [edx + 0x61c]"),
                           ("cmp", "dword ptr [ebp - 0x4c], 9"), ("call", "dword ptr [edx + 0x628]")])
 
+    def test_standing_practice_uses_the_attempted_stage_and_the_hand_at_the_end_of_the_fall(self):
+        # InitDramaManager gives variable 7 a period of 120 seconds and a draw of one.
+        self.assertEqual(self.at(0x453b05), [("mov", "eax, 7")])
+        self.assertEqual([struct.unpack("<I", self.read(address, 4))[0] for address in (0x453b1a, 0x453b33, 0x453b4c)],
+                         [120, 1, 1])
+        self.assertEqual(self.at(0x5507e8, 0x5507ee, 0x5508c2, 0x5508cb, 0x5798ae, 0x5798df),
+                         [("mov", "dword ptr [eax], 0x63"), ("mov", "dword ptr [ebp - 0x18], 0xc8"),
+                          ("cmp", "edx, 0x32"), ("mov", "byte ptr [ecx + 0x15c], al"),
+                          ("cmp", "edx, 0x32"), ("push", "0x48")])
+        # The opening chooses a side, may lower the attempted stage and can go straight to 511
+        # only at stage 4. The two side poses are 389 and 398.
+        self.assertEqual(struct.unpack("<3I", self.read(0x59ce86, 12)), (0x59bd6a, 0x59bdcf, 0x59bdf4))
+        self.assertEqual(self.at(0x59bc46, 0x59bd12, 0x59bd7d, 0x59bd9e, 0x59bde1),
+                         [("cmp", "edx, 0x4b"), ("cmp", "edx, 0x1e"), ("cmp", "edx, 0x32"),
+                          ("mov", "dword ptr [ecx + 0x5420], 0x1ff"), ("add", "eax, 0x185")])
+        # Empty hand, pointer inside the draw rectangle, +0x51e2 set on help and cleared on release.
+        self.assertEqual(self.at(0x59dd47, 0x59dd59, 0x59dd95, 0x59ddb1, 0x59deee, 0x59df6e),
+                         [("mov", "al, byte ptr [edx + 0x5f6]"), ("cmp", "dword ptr [ebp - 0x24], 0"),
+                          ("cmp", "eax, dword ptr [edx + 8]"), ("cmp", "eax, dword ptr [edx + 0xc]"),
+                          ("mov", "byte ptr [ecx + 0x51e2], 1"), ("mov", "byte ptr [edx + 0x51e2], 0")])
+        # Attempted stage below the saved one skips the gain. The help bit subtracts 5 from 15.
+        self.assertEqual(self.at(0x59c11f, 0x59c122, 0x59c12f, 0x59c13c, 0x59c187),
+                         [("cmp", "edx, dword ptr [ebp - 0x28]"), ("jl", "0x59c187"),
+                          ("mov", "cl, byte ptr [eax + 0x51e2]"), ("add", "ecx, 0xf"), ("push", "4")])
+        self.assertEqual(self.read(0x59c135, 7), bytes.fromhex("f7d91bc983e1fb"))
+        # Later choices try stage 6 with help. Without it the chances of ending the attempt
+        # are 80 and 30. The later action marks variable 7 and can ask for the player in tone 2.
+        self.assertEqual(self.at(0x59c1c0, 0x59c219, 0x59c386, 0x59c629, 0x59c6f7, 0x59c838, 0x59c83a, 0x59c848),
+                         [("mov", "dword ptr [ebp - 0x24], 6"), ("cmp", "edx, 0x50"), ("cmp", "edx, 0x1e"),
+                          ("cmp", "edx, 0x19"), ("push", "7"), ("push", "2"), ("push", "0x1f"),
+                          ("call", "dword ptr [edx + 0x5a0]")])
+
     def test_turning_in_place(self):
         # A turn of more than 30 at a distance between field 0x46b0 and twice it, or mode 11, enters state 45.
         self.assertEqual(self.at(0x5632d7, 0x563305, 0x56331b, 0x563330, 0x563347, 0x56335c),

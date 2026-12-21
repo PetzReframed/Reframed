@@ -368,7 +368,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
                    stored = null, music = false, instrument = false, book = false, toyLanding = false,
                    suckle = false, blocks = false, foodPortion = null,
-                   glance = false, seeking = false, sleep = false, dictionary = null} = {}) {
+                   glance = false, seeking = false, sleep = false, dictionary = null, standing = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -485,6 +485,26 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                   ...(book ? {"book-504-0-": [1, "52,52"], "book-504-1-": [1, "52,52"]} : {})};
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
+  }
+  if (standing) {
+    // State 51 with two frames per action. The fall's metascript goes through the transition to 470.
+    const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
+    scripts.standing = {transitions: [388, 395, 397, 399, 434, 468, 469, 471, 472, 474, 510, 513], before: {}};
+    scripts.actions[511] = [[["playTransitionToAction1", 470], ["playAction2", 470, 1]]];
+    scripts.standing.before["stand-469-0-"] = {1: [["playAction2", 512, 1]]};
+    scripts.actions[512] = [[["lookAtUser0"]]];
+    scripts.variants ??= {};
+    for (const [action, states] of Object.entries({
+      388: "4,32", 389: "32,32", 395: "32,3", 396: "32,32", 397: "4,33", 398: "33,33", 399: "33,3",
+      400: "33,33", 434: "32,4", 468: "33,47", 469: "33,48", 470: "48,48", 471: "48,23", 472: "32,47",
+      474: "47,33", 510: "47,3", 513: "33,4",
+    })) {
+      const prefix = `stand-${action}-0-`;
+      scripts.variants[action] = [prefix];
+      nodes[prefix + "0"] = frame({states, liveFrame: "1"});
+      nodes[prefix + "1"] = frame({liveFrame: "2"});
+    }
+    nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
   }
   if (poop) {
     for (const id of ["fuss-644-0-1", "fuss-644-0-9", "fuss-644-0-17", "fuss-644-3-1", "fuss-644-3-8"]) {
@@ -678,6 +698,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                ...(falling ? {dispatchEvent(event) {
                  if (event.type === "babyz-baby-frame") event.detail.head = [falling.head, 0, 0];
                }} : {})};
+  if (standing) state ??= createBabyState(doc, draws(words), () => binding);
   const binding = bindBabyPicking(doc, room, () => {}, clock,
                                   () => events.push(["cue"]), group => events.push(["scuffle", group]),
                                   goal => events.push(["resume", goal]),
@@ -697,7 +718,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               target: {closest: () => null}});
   const baby = {
-    words, binding, looks, nodes,
+    words, binding, looks, nodes, state,
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws the goal.
     // The drop draws the turn it lands at, 0 for word 40, and whether the baby looks at a block (word 0).
     land() {
@@ -724,7 +745,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       return asked.defaultPrevented;
     },
     // A pointer event at a point of the room, the frame the baby shows and its place.
-    pointer: (type, x, y) => handlers[type](event(type, x, y)),
+    pointer: (type, x, y, extra) => handlers[type]({...event(type, x, y), ...extra}),
     href: () => attributes.get("href"),
     at: () => attributes.get("transform"),
     // The turn the page shows the baby at, which it gives the place once it changes.
@@ -2532,6 +2553,103 @@ test("walking can lower fatness only above the starting value and on a successfu
 });
 
 // The target lies to the right, so the distance at turn 0 counts twice.
+function standingBaby(stage, {energy = 50, offer = 50, effort = 30, side = 0, initialFall = 0} = {}) {
+  // Goal 38 passes the chance and urgency draws. Weight 451 falls just after Babble, Idle and LookAround.
+  // Execute draws its interruption flag. State 51 draws a side, then stage 5's possible easier attempt.
+  const words = [offer * 4, 0, 451 * 4, 0, side * 4];
+  if (stage === 5) words.push(effort * 4);
+  if (stage === 4 || effort < 30) words.push(initialFall * 4);
+  const baby = idleBaby({words: [...words, ...Array(120).fill(204)], entry: "24,24", standing: true, crawl: true, live: true,
+                         stored: {development: stage + ",1,4,7", energy: String(energy), fullness: "50"}});
+  baby.entered();
+  return baby;
+}
+
+function touchStandingBaby(baby, type, buttons) {
+  // The transition through state 4 clips the paws to the room floor before the press.
+  const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.at()).slice(1).map(Number);
+  baby.pointer(type, x, y, {buttons, button: buttons === 2 ? 2 : 0});
+}
+
+function untilPractice(baby, frame) {
+  for (let i = 0; i < 18 && baby.href() !== "#" + frame; i++) baby.update();
+  assert.equal(baby.href(), "#" + frame);
+}
+
+test("standing practice needs movement stage 4, enough energy and a draw of at least 50", () => {
+  for (const [stage, options] of [[3, {}], [4, {energy: 24}], [4, {offer: 49}]]) {
+    assert.ok(!standingBaby(stage, options).resumes().includes("tryToStandAndWalk"));
+  }
+  const baby = standingBaby(4, {energy: 25});
+  assert.deepEqual(baby.resumes(), ["tryToStandAndWalk"]);
+  untilPractice(baby, "stand-469-0-0");
+  baby.looks();
+  assert.deepEqual(baby.update(), ["stand-469-0-1"]);
+  assert.deepEqual(baby.looks(), [["scriptUser"]]);
+  untilPractice(baby, "stand-470-0-1");
+  assert.deepEqual(baby.sent("development"), []);
+  baby.words.unshift(14 * 4);
+  baby.update();
+  assert.deepEqual(baby.sent("development").map(change => change.stages), [[5, 1, 4, 7]]);
+  // The first attempt took less than 15 seconds. Its plan retries without drawing another goal.
+  assert.deepEqual(baby.resumes(), ["tryToStandAndWalk"]);
+});
+
+test("a stage 5 baby gains the next stage after its own standing attempt, never after an easier one", () => {
+  const baby = standingBaby(5, {side: 75});
+  untilPractice(baby, "stand-389-0-1");
+  baby.words.unshift(29 * 4);
+  untilPractice(baby, "stand-395-0-1");
+  baby.words.unshift(14 * 4);
+  baby.update();
+  assert.deepEqual(baby.sent("development").map(change => change.stages), [[6, 1, 4, 7]]);
+  touchStandingBaby(baby, "pointerdown", 1);
+  assert.equal(baby.href(), "#held-reference-0");
+  const easier = standingBaby(5, {effort: 29});
+  untilPractice(easier, "stand-470-0-1");
+  easier.words.unshift(0);
+  easier.update();
+  assert.deepEqual(easier.sent("development"), []);
+});
+
+test("a hand helps a baby rise from its knees but standing alone gives no movement gain", () => {
+  const baby = standingBaby(4, {initialFall: 50});
+  untilPractice(baby, "stand-398-0-1");
+  touchStandingBaby(baby, "pointerdown", 1);
+  // Without help the same draw of 49 makes the baby fall. With help, a 25 tries the full rise.
+  baby.words.unshift(49 * 4, 25 * 4);
+  untilPractice(baby, "stand-468-0-1");
+  assert.deepEqual(baby.sent("development"), []);
+  baby.words.unshift(0, 0);
+  untilPractice(baby, "stand-510-0-1");
+  touchStandingBaby(baby, "pointerup", 0);
+  baby.words.unshift(14 * 4);
+  baby.update();
+  assert.deepEqual(baby.sent("development").map(change => change.stages), [[5, 1, 4, 7]]);
+});
+
+test("the empty hand can support a standing baby until release and a right press can still lift it", () => {
+  for (const [draw, release, advanced] of [[9, false, true], [10, false, false], [10, true, true], [15, true, false]]) {
+    const baby = standingBaby(4);
+    untilPractice(baby, "stand-470-0-0");
+    touchStandingBaby(baby, "pointerdown", 1);
+    assert.equal(baby.href(), "#stand-470-0-0");
+    assert.equal(baby.state.tickleLock, false);
+    baby.update();
+    if (release) touchStandingBaby(baby, "pointerup", 0);
+    baby.words.unshift(draw * 4);
+    baby.update();
+    assert.equal(baby.sent("development").length, Number(advanced));
+    assert.equal(baby.state.tickleLock, true);
+  }
+  const baby = standingBaby(4);
+  untilPractice(baby, "stand-470-0-0");
+  touchStandingBaby(baby, "pointerdown", 2);
+  assert.equal(baby.href(), "#held-reference-0");
+  assert.deepEqual(baby.sent("development"), []);
+  assert.equal(baby.state.tickleLock, false);
+});
+
 function approachToy(distance, stage, energy, ...draws) {
   const stored = {development: stage + ",0,0,0", energy: String(energy), fullness: "50"};
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", stored,

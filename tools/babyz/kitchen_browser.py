@@ -223,7 +223,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                 saved_appearance=saved_appearance, chair=chair is not None, crib=crib, reach=crib,
                                 table=crib, live=True, crawl=crib, music=crib, books=crib, blocks=crib, slide=crib,
-                                couch=crib, pillow=crib, speech=speech, worn=worn,
+                                couch=crib, pillow=crib, speech=speech, standing=crib, worn=worn,
                                 adoption=adoption.code if adoption else None,
                                 stock_house=house is not None and saved_baby is None and adoption is None)
     live = 'id="baby-live"' in pose_view

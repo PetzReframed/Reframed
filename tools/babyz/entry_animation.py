@@ -666,6 +666,78 @@ def crawl_groups(sources, master):
     return groups, {str(CRAWL_ACTION): list(CRAWL_SCRIPTS)}
 
 
+# BabyStateTryToStand (0x59bbc3) starts on the knees, can make it to state 47 with help,
+# or falls back to the floor. Transition 469 has two scripts, as do the rises 468 and 472.
+STAND_TRANSITIONS = ((388, 4, 32), (395, 32, 3), (397, 4, 33), (399, 33, 3), (434, 32, 4),
+                     (468, 33, 47), (469, 33, 48), (471, 48, 23), (472, 32, 47), (474, 47, 33),
+                     (510, 47, 3), (513, 33, 4))
+STAND_ACTIONS = ((389, 32, 32), (396, 32, 32), (398, 33, 33), (400, 33, 33), (470, 48, 48), (502, 47, 6))
+
+
+def standing_script(script):
+    """Keep the eyelid, look and sound commands as short programs before the frames that follow them.
+    The falls can play a layered action chosen by a nested metascript (512 or 514) and a scuffle together."""
+    frames, before = [], {}
+    mask, scuffle, depth = 0, False, 0
+    cursor = 0
+    while cursor < len(script.instructions):
+        op = script.instructions[cursor]
+        if op.command == "startBlockChance1":
+            block = script.instructions[cursor:cursor + len(HELD_SCUFFLE_BLOCK)]
+            if tuple((item.command, item.arguments) for item in block) == HELD_SCUFFLE_BLOCK:
+                scuffle = True
+                cursor += len(block)
+                continue
+        cursor += 1
+        if op.command in ("startPos", "endPos"):
+            continue
+        if op.command == "cueCode1" and op.arguments == (24,):
+            mask = 1 << 24
+        elif op.command in ("frame", "sequence2") and not depth:
+            for frame in motion_frames(replace(script, instructions=(op,))):
+                frames.append((frame, mask, scuffle, ()))
+                mask, scuffle = 0, False
+        elif (op.command in ("startBlockChance1", "startBlockElse0", "endBlock0", "playLayeredAction3",
+                             "setFudgerTarget2", "lookForward0", "playAction2")
+              and all(type(arg) is int for arg in op.arguments)):
+            if op.command == "playAction2" and op.arguments not in ((512, 1), (514, 1)):
+                return [], {}
+            depth += int(op.command.startswith("startBlock")) - int(op.command == "endBlock0")
+            before.setdefault(len(frames), []).append([op.command, *op.arguments])
+        else:
+            return [], {}
+    if depth or mask or scuffle or len(frames) in before:
+        return [], {}
+    return frames, before
+
+
+def standing_groups(sources, master):
+    """The stage 4 and 5 practice actions, their transitions and the fall's metascripts."""
+    programs = metascripts(sources, (12, 13, 511, 512, 514))
+    transitions = [action for action, start, end in STAND_TRANSITIONS if transition_action(master, start, end) == action]
+    if not programs or len(transitions) != len(STAND_TRANSITIONS):
+        return [], {}, {}, {}
+    groups, variants, commands = [], {}, {}
+    for number, start, end in (*STAND_TRANSITIONS, *STAND_ACTIONS):
+        matches = [source for _, source in sources if number in source.actions]
+        if len(matches) != 1:
+            return [], {}, {}, {}
+        source = matches[0]
+        action = source.actions[number]
+        if (action.start_state, action.end_state) != (start, end) or not action.scripts:
+            return [], {}, {}, {}
+        for variant, offset in enumerate(action.scripts):
+            frames, before = standing_script(source.scripts[offset])
+            if not frames:
+                return [], {}, {}, {}
+            prefix = f"stand-{number}-{variant}-"
+            groups.append((prefix, start, end, frames))
+            variants.setdefault(str(number), []).append(prefix)
+            if before:
+                commands[prefix] = before
+    return groups, variants, programs, {"transitions": transitions, "before": commands}
+
+
 def target_crawl_groups(sources, master):
     """The alternate short crawl and the longer stride toward a target in state 33.
     Both use action 15's transitions. Only the long stride starts with the aim on."""
@@ -1214,7 +1286,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False,
                     include_grab: bool = False, include_books: bool = False, include_tray: bool = False,
                     include_blocks: bool = False, include_slide: bool = False, include_couch: bool = False,
-                    include_pillow: bool = False, include_speech: bool = False) -> dict:
+                    include_pillow: bool = False, include_speech: bool = False, include_standing: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1656,6 +1728,18 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     if complete and len(cues) == 1 and [
                                             (frame, mask & ~1, scuffle) for frame, mask, scuffle in drop] == landing:
                                         candidate["scripts"]["toyLanding"] = {"cue": cues[0]}
+                                if include_standing and "walk" in candidate["scripts"] and "vocalActions" in candidate:
+                                    standing, choices, programs, practice = standing_groups(sources, master)
+                                    voices = vocal_actions(sources, (22, 108, 109, 110))
+                                    if standing and voices:
+                                        idle += standing
+                                        candidate["scripts"]["standing"] = practice
+                                        candidate["scripts"]["variants"].update(choices)
+                                        candidate["vocalActions"].update(voices)
+                                        scripts.update(programs)
+                                        # GetNearestActionForCorePose uses 502 in script state 47 and the lift
+                                        # from state 23 in state 48 (0x5944d2, 0x59450a).
+                                        lifts.update({47: choices["502"][0], 48: WALK_LIFT})
                                 if include_blocks and "hold" in candidate["scripts"]:
                                     blocks, block_frames, block_scripts = block_groups(
                                         sources, master, {row[0] for row in idle})

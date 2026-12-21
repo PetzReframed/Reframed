@@ -19,7 +19,7 @@ from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, GRAB_GROUPS, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
                                         PICK_ACTIONS, block_groups, candidate_poses, chair_frames, crawl_groups, drum_groups, frame_poses,
                                         held_motion_prefix, hold_groups, piano_groups, pick_groups, spin_groups, swat_groups, tickle_groups,
-                                        target_crawl_groups, walk_groups)
+                                        standing_script, target_crawl_groups, walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -190,6 +190,17 @@ def walk_master():
 
 
 class WalkGroupTests(unittest.TestCase):
+    def test_a_standing_attempt_keeps_the_chance_and_layered_sound_at_their_frames(self):
+        trial = script(0, ("startBlockChance1", (50,)), ("setFudgerTarget2", (16, 100)), ("endBlock0", ()),
+                       ("sequence2", (10, 11)), ("cueCode1", (24,)), ("playAction2", (512, 1)), ("frame", (12,)))
+        frames, before = standing_script(trial)
+        self.assertEqual(frames, [(10, 0, False, ()), (11, 0, False, ()), (12, 1 << 24, False, ())])
+        self.assertEqual(before, {0: [["startBlockChance1", 50], ["setFudgerTarget2", 16, 100], ["endBlock0"]],
+                                  2: [["playAction2", 512, 1]]})
+        for action in (("playAction2", (4, 1)), ("startBlockChance1", (50,))):
+            self.assertEqual(standing_script(script(0, action, ("frame", (3,)))), ([], {}))
+
+
     def test_the_target_crawls_keep_both_scuffles_and_the_long_stride(self):
         master = crawl_master()
         scuffle = (("startBlockChance1", (50,)), ("soundPlay4", (2445, 2446, 2447, 2448)), ("endBlock0", ()),

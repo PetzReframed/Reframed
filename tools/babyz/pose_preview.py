@@ -212,7 +212,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     saved_appearance: bytes | None = None, chair: bool = False, crib: bool = False,
                     reach: bool = False, table: bool = False, live: bool = False, crawl: bool = False,
                     music: bool = False, books: bool = False, blocks: bool = False, slide: bool = False,
-                    couch: bool = False, pillow: bool = False, speech: bool = False,
+                    couch: bool = False, pillow: bool = False, speech: bool = False, standing: bool = False,
                     worn: Sequence[str] = (WHITE_DIAPER,),
                     adoption: AdoptionCode | None = None, stock_house: bool = False) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
@@ -255,7 +255,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             # page (babyz/live-drawing.md#the-size-of-the-pages).
                             include_tickle=reach and (drawn_live or not live),
                             # The reaction to music joins the walk, which only a pose view with the crawl holds.
-                            include_music=music, include_books=books, include_speech=speech)
+                            include_music=music, include_books=books, include_speech=speech,
+                            include_standing=standing and drawn_live)
     candidate = entry["candidates"][variant]
     # A sleeping baby landing on a pillow glides by universal ball 16, ball 4 (VA 0x5ca34c-0x5ca36b).
     pillow_point = candidate.get("scripts", {}).get("pillow", False)

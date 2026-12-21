@@ -29,7 +29,7 @@ from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_live_models import COMPUTED, frames_of, live_drawings, live_form, live_frame_numbers
 from tools.babyz.entry_animation import (CLOTHES_GROUPS, GRAB_GROUPS, HOLD_TRANSITIONS, IDLE_GROUPS, block_groups,
                                         candidate_poses, chair_frames, crawl_groups, eat_held_groups, entry_animation,
-                                        frame_poses, hold_groups, metascripts, pick_groups, spin_groups,
+                                        frame_poses, hold_groups, metascripts, pick_groups, spin_groups, standing_groups,
                                         swat_groups, target_crawl_groups, tickle_groups, transition_action, walk_groups)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_inventory import NURSERY_MODULE
@@ -580,6 +580,33 @@ class RebuiltCrawlActionTests(CrawlInputs):
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 class RebuiltCrawlTests(CrawlInputs):
+    def test_the_house_prepares_standing_practice_and_both_falls_to_state_48(self):
+        sources, master = self.sources()
+        groups, variants, programs, practice = standing_groups(sources, master)
+        self.assertEqual(set(programs), {"12", "13", "511", "512", "514"})
+        self.assertEqual(practice["transitions"], [388, 395, 397, 399, 434, 468, 469, 471, 472, 474, 510, 513])
+        self.assertEqual(variants["469"], ["stand-469-0-", "stand-469-1-"])
+        self.assertEqual({key: len(value) for key, value in variants.items() if len(value) > 1},
+                         {"468": 2, "469": 2, "472": 2})
+        falls = [frames for _, start, end, frames in groups if (start, end) == (33, 48)]
+        self.assertEqual([[frame for frame, *_ in frames] for frames in falls],
+                         [list(range(455, 471)), list(range(471, 491))])
+        self.assertEqual([[frame for frame, _, sound, _ in frames if sound] for frames in falls], [[456], [484]])
+        self.assertEqual([practice["before"][name] for name in variants["469"]],
+                         [{0: [["playAction2", 512, 1]]}, {13: [["playAction2", 512, 1]]}])
+        entry = entry_animation(self.module, self.script_bytes, 0, 0, pose_variant=0, include_held=True,
+                                include_crib=True, include_chair=True, include_table=True, include_reach=True,
+                                include_crawl=True, include_tickle=True, include_tray=True, include_grab=True,
+                                include_standing=True)
+        candidate = entry["candidates"][0]
+        self.assertEqual(candidate["scripts"]["standing"], practice)
+        self.assertEqual(candidate["idleGroups"]["stand-510-0-"]["pickup"], "stand-502-0-")
+        self.assertEqual(candidate["idleGroups"]["stand-470-0-"]["pickup"], "crib-lift-back-")
+        self.assertEqual({name: number for name, (number, _) in zip(candidate["heldIds"], candidate["heldFrames"],
+                                                                  strict=True) if name.startswith("stand-")},
+                         {f"{prefix}{index}": frame for prefix, _, _, frames in groups
+                          for index, (frame, *_) in enumerate(frames)})
+
     def test_the_house_combines_crawling_with_changing_clothes_and_eating_a_snack(self):
         # Check the same groups as the live drawing comparison without rendering a page.
         entry = entry_animation(self.module, self.script_bytes, 0, 0, pose_variant=0, include_held=True,
