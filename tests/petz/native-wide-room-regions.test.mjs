@@ -36,6 +36,9 @@ import {createNativeRestoredClosets} from '../../web/petz/native-restored-closet
 import {createNativeBeachConstruction,NATIVE_BEACH_MODULE_SHA256} from '../../web/petz/native-beach-construction.js';
 import {createNativeBeachInitialization} from '../../web/petz/native-beach-initialization.js';
 import {createNativePlanSunYourself} from '../../web/petz/native-plan-sun-yourself.js';
+import {createNativeNurseryConstruction,NATIVE_NURSERY_MODULE_SHA256} from '../../web/petz/native-nursery-construction.js';
+import {createNativeNurseryInitialization} from '../../web/petz/native-nursery-initialization.js';
+import {createNativePlanRunAround} from '../../web/petz/native-plan-run-around.js';
 import {createNativePlanRollOnGround} from '../../web/petz/native-plan-roll-on-ground.js';
 import {createNativeKitchenConstruction,NATIVE_KITCHEN_MODULE_SHA256} from '../../web/petz/native-kitchen-construction.js';
 import {createNativeKitchenInitialization} from '../../web/petz/native-kitchen-initialization.js';
@@ -55,6 +58,7 @@ function fixture(){
   getNativeAdoptionAreaScratch:(_a,n)=>new Uint8Array(n),getNativeSnowSceneInitializationStackBytes:(_a,n)=>new Uint8Array(n),
   getNativeFamilyRoomInitializationScratch:(_a,n)=>new Uint8Array(n),restoredFamilyRoom:true,
   getNativeBeachInitializationStackBytes:(_a,n)=>new Uint8Array(n),nextRandom:()=>0,
+  getNativeNurseryInitializationStackBytes:(_a,n)=>new Uint8Array(n),
   getNativeKitchenInitializationStackBytes:(_a,n)=>new Uint8Array(n),
   getNativeAlpoPhysicsAreaStackBytes:(_a,n)=>new Uint8Array(n),getNativeAreaLedgeStackBytes:n=>new Uint8Array(n),
   getNativeSnowSpriteStackBytes:(_a,n)=>new Uint8Array(n),restoredRoomSet:{'Adoption Center':{},'Snow Scene':{},Beach:{},Kitchen:{}},
@@ -68,6 +72,7 @@ function fixture(){
   const area=snow==='family'?createNativeFamilyRoomConstruction(world).construct(world.allocateNativePetConstruction(0xc8c),{container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256}):
    snow==='toy'?constructRestoredArea(world,heap,{container:'Area/Toy Closet.env'},'Toy Closet'):
    snow==='beach'?createNativeBeachConstruction(world).construct(world.allocateNativePetConstruction(0xcb4),{container:'Area/Beach.env',sha256:NATIVE_BEACH_MODULE_SHA256}):
+   snow==='nursery'?createNativeNurseryConstruction(world).construct(world.allocateNativePetConstruction(0xc84),{container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256}):
    snow==='kitchen'?createNativeKitchenConstruction(world).construct(world.allocateNativePetConstruction(0xcc0),{container:'Area/Kitchen.env',sha256:NATIVE_KITCHEN_MODULE_SHA256}):
    snow?createNativeSnowSceneConstruction(world).construct(world.allocateNativePetConstruction(0xcf4),{container:'Area/Snow Scene.env',sha256:NATIVE_SNOW_SCENE_MODULE_SHA256}):
    createNativeDownloadAreaConstruction(world).constructAdoption(world.allocateNativePetConstruction(0xc84),adoptionModule);
@@ -78,6 +83,12 @@ function fixture(){
   if(snow==='family')createNativeFamilyRoomInitialization(world).configureRegions(area);
   else if(snow==='toy')createNativeRestoredClosets(world).configureRegions(area,'Toy Closet');
   else if(snow==='beach')createNativeBeachInitialization(world).configureRegions(area);
+  else if(snow==='nursery'){
+   const nursery=createNativeNurseryInitialization(world);
+   for(let i=0;i<128;i++)data(columns).setInt32(i*4,i>=59&&i<70?432:i===70?440:i>=90&&i<101?504:512,true);
+   world.initializeNativeNurseryDownloadArea=()=>{};
+   nursery.initialize(area);nursery.configureRegions(area);
+  }
   else if(snow==='kitchen')createNativeKitchenInitialization(world).configureRegions(area);
   else if(snow)createNativeSnowSceneInitialization(world).configureRegions(area);
   else createNativeAdoptionAreaInitialization(world).configureRegions(area);
@@ -361,6 +372,69 @@ test('Beach sunbathing keeps its original rug while rolling and running can choo
  assert.deepEqual(f.heap.diagnostics(),baseline);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
+test('the wide Nursery gives Run Around one clear floor across the visible room and restores Classic',()=>{
+ const f=fixture(),area=f.makeArea('nursery'),map=area.fieldc28;
+ f.world.global66a820=area;
+ const before=f.saved(area),baseline=f.heap.diagnostics(),admission=createNativePetRestoredAdmission(f.world);
+ const floor=x=>admission.floor(area,area.field0,{field0:x,field4:500}),surface=createNativeAreaSurfaceMap(f.world);
+ const fixed=()=>{
+  assert.deepEqual(f.rows(area,13),[[507,367,553,426]]);
+  assert.equal(area.field65c,2);
+  assert.deepEqual([0,1].map(i=>{
+   const ledge=f.heap.readPointer(area.field658,i*4);
+   return [ledge.fieldc,ledge.field10,ledge.field14,ledge.field18];
+  }),[[710,299,840,304],[150,348,375,353]]);
+ };
+ const running=(left,top,right,bottom)=>{
+  const r=f.region(area,4);
+  assert.deepEqual(f.rows(area,4),[[left,top,right,bottom]]);
+  assert.deepEqual([r.field1c,r.field20,r.field24,r.field28],[left,top,right,bottom]);
+  assert.equal(r.field10,1);
+  assert.equal(f.data(r.fieldc).getInt32(0,true),(right-left)*(bottom-top));
+  fixed();
+ };
+ assert.deepEqual(f.rows(area,4),[[75,350,950,650]]);
+ assert.equal(f.api.apply(area,'nursery'),true);
+ running(-373,512,1398,962);
+ for(const [x,y]of[[-448,440],[63,440],[64,512],[463,512],[464,440],[530,440],[631,440],[632,512],
+  [760,504],[911,512],[912,496],[959,496],[960,440],[1471,440]])assert.equal(floor(x),y,`Nursery floor at ${x}`);
+ assert.equal(surface.lowestHorizon(map,-448,63),440);assert.equal(surface.lowestHorizon(map,63,64),512);
+ const allocated=f.heap.diagnostics();
+ assert.equal(f.api.apply(area,'nurseryn'),true);
+ Object.assign(f.shell.field2ac,{left:-442,top:0,right:1465,bottom:888});
+ assert.equal(f.api.fit(),true);running(-367,512,1391,770);
+ const actor=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;
+ s.field0={address:0x5b88c0};s.field3d50={field0:{address:0x5bf1ec}};
+ f.world.invokeNativeRunAroundPlanManagerVirtual=(_manager,_table,slot)=>assert.equal(slot,0x68);
+ createNativePlanRunAround(f.world).execute(actor,{field4:74,field34:0,field38:0});
+ assert.deepEqual([s.field4b78,s.field4b7c,s.field4b80,s.field4b84],[-367,512,1391,770]);
+ f.world.freeNativePetConstruction(f.heap.owner(actor));
+ Object.assign(f.shell.field2ac,{left:62,top:0,right:962,bottom:600});
+ assert.equal(f.api.fit(),true);running(137,512,888,556);
+ assert.equal(f.api.fit(),false);
+ f.shell.field2ac.bottom=500;assert.equal(f.api.fit(),true);
+ assert.deepEqual(f.rows(area,4),[]);
+ const empty=f.region(area,4);
+ assert.deepEqual([empty.field10,empty.field1c,empty.field20,empty.field24,empty.field28],[0,0,0,0,0]);
+ f.shell.field2ac.bottom=768;assert.equal(f.api.fit(),true);running(137,512,888,650);
+ assert.deepEqual(f.heap.diagnostics(),allocated);
+ f.api.restore();f.unchanged(area,before);fixed();
+ assert.equal(floor(63),512);assert.equal(floor(530),432);
+ assert.deepEqual(wideRoomSurfaceHorizonSegments(map),[]);
+ assert.deepEqual(f.heap.diagnostics(),baseline);
+});
+
+test('the wide Nursery overlay follows the running floor and keeps the night-light on the wall',()=>{
+ const f=fixture(),area=f.makeArea('nursery');
+ f.api.apply(area,'nurseryn');
+ const geometry=debugGeometry(f,area);
+ assert.deepEqual(geometry.rects.filter(r=>r.kind==='region').map(r=>[r.label,r.x,r.y,r.width,r.height]),
+  [['Region 4: Running',75,512,1771,450],['Region 13: Night-light outlet',955,367,46,59]]);
+ const horizon=geometry.polygons.find(p=>p.label==='Floor horizon').points;
+ assert.deepEqual(horizon[0],[0,440]);assert.deepEqual(horizon.at(-1),[1920,440]);
+ f.api.restore();
+});
+
 test('added floor and sky regions keep to the part of a cropped wide room the window shows, and follow its resizes',()=>{
  // A 1500 by 800 window shows native x -238..1262 and rows 0..778 of the widescreen Beach.
  const f=fixture(),area=f.makeArea('beach'),before=f.saved(area),baseline=f.heap.diagnostics();
@@ -408,23 +482,32 @@ test('restoring after native Snow ground retirement never touches its freed acto
  assert.doesNotThrow(()=>f.api.restore());f.unchanged(area,before);assert.deepEqual(f.heap.diagnostics(),baseline);
 });
 
-test('debug geometry publishes the actual expanded native regions with the widescreen offset applied once',()=>{
- const f=fixture(),area=f.makeArea(),renderer=f.world.allocateNativePetConstruction(16),front=f.world.allocateNativePetConstruction(0xa0),source={};
- adoptionWall(f,area);
+function debugGeometry(f,area){
+ const renderer=f.world.allocateNativePetConstruction(16),front=f.world.allocateNativePetConstruction(0xa0),source={};
  f.heap.writePointer(renderer,12,front);f.heap.writePointer(front,0x9c,source);f.data(front).setInt32(12,576,true);f.data(front).setInt32(16,128,true);
  Object.assign(f.world,{global668e30:renderer,global66a820:area,nextUnixTime:()=>0,nextRandom:()=>assert.fail('debug geometry must not draw random numbers')});
  Object.assign(f.shell,{field2bc:448,field2c0:0});
  const client={children:[],appendChild(node){this.children.push(node);},ownerDocument:{createElement(){return{dataset:{},style:{},setAttribute(){},remove(){}};}}};
  const canvas={width:1920,height:1080},records=[],debug=createBrowserDebugGeometry(f.world,{client:()=>client,canvas:()=>canvas,overlay:value=>records.push(value)});
- f.api.apply(area,'p4-adoptioncenter');const before=f.saved(area),baseline=f.heap.diagnostics();
  debug.display(canvas,{source,x:0,y:0,sourceX:128,sourceY:128});debug.set(true);
- const actual=records.at(-1).geometry.polygons.filter(row=>row.label==='Region 2: Planting seeds').map(row=>row.points);
+ const {geometry}=records.at(-1);
+ debug.dispose();f.world.global668e30=null;
+ f.world.freeNativePetConstruction(front);f.world.freeNativePetConstruction(renderer);
+ return geometry;
+}
+
+test('debug geometry publishes the actual expanded native regions with the widescreen offset applied once',()=>{
+ const f=fixture(),area=f.makeArea();
+ adoptionWall(f,area);
+ f.api.apply(area,'p4-adoptioncenter');const before=f.saved(area),baseline=f.heap.diagnostics();
+ const geometry=debugGeometry(f,area);
+ const actual=geometry.polygons.filter(row=>row.label==='Region 2: Planting seeds').map(row=>row.points);
  const expected=regionOutlines(f.rows(area,2)).filter(row=>!row.hole).map(row=>row.points.map(([x,y])=>[x+448,y]));
  assert.deepEqual(actual,expected);assert.ok(actual.flat().some(([x,y])=>x===0&&y===320));
- assert.deepEqual(records.at(-1).geometry.rects.filter(row=>/^Ledge [12]$/.test(row.label)).map(row=>[row.label,row.x,row.y,row.width,row.height]),
+ assert.deepEqual(geometry.rects.filter(row=>/^Ledge [12]$/.test(row.label)).map(row=>[row.label,row.x,row.y,row.width,row.height]),
   [['Ledge 1',1168,191,752,2],['Ledge 2',0,191,488,2]]);
  f.unchanged(area,before);assert.deepEqual(f.heap.diagnostics(),baseline);
- debug.dispose();f.api.restore();
+ f.api.restore();
 });
 
 test('restored wall additions preserve fixture gaps and stay above each side horizon',()=>{

@@ -21,7 +21,14 @@ export function createNativeDownloadAreaFootstep(world){
   const heap=nativeRuntimeMemoryFor(area);if(!heap)throw Error('Native DownloadArea footstep requires shared area.');
   const raw=heap.registerStackStorage(new Uint8Array(72)),views=createNativeHeapRecordViews(heap,raw),out=views.record(0,20);let pending=null;
   try{
-   const surface=invoke(area,area.field0,0xb4,point),random=call('nextRandom');
+   // Only footsteps follow the moving wash. Other uses of the original
+   // surface map, such as digging, keep their authored sand and water.
+   let surface=invoke(area,area.field0,0xb4,point);
+   if(surface===11||surface===12){
+    const wet=world.wideSouthSeasWaterAt?.(area,point);
+    if(wet!==undefined)surface=wet?12:11;
+   }
+   const random=call('nextRandom');
    if(!Number.isInteger(random)||random<0||random>32767)throw Error('Native DownloadArea footstep requires CRT random.');
    const bytes=heap.bytes(area,0xc2c+Math.imul(surface,4),4),base=new DataView(bytes.buffer,bytes.byteOffset,4).getInt32(0,true),index=(base+Math.imul((kind+Math.imul(dog&255,3))|0,4))|0,id=(Math.imul(index,10)+((random>>2)%10))|0;
    invoke(area,area.field0,0x12c,out,id,0,100,0,0);
