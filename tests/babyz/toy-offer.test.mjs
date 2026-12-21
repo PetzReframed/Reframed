@@ -112,12 +112,13 @@ function floorBaby({words = [], size = "41", reach = true, arm = false, toyAt = 
     hearLook(event);
     if (event.type === "babyz-baby-frame" && !event.detail.read) events.push(["frame", event.detail]);
   }};
-  bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]), detail => events.push(["scuffle", detail]),
-                  goal => events.push(["resume", goal]), (type, detail) => events.push([type, detail]));
+  const binding = bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]),
+                                  detail => events.push(["scuffle", detail]), goal => events.push(["resume", goal]),
+                                  (type, detail) => events.push([type, detail]));
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               target: {closest: () => null}});
   const baby = {
-    toy, words, timers, looks,
+    toy, words, timers, looks, nodes, room, binding,
     href: () => attributes.get("href").slice(1),
     press: (x, y) => handlers.pointerdown(event("pointerdown", x, y)),
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws the goal.
@@ -201,6 +202,54 @@ test("the reach arm aims at the moving toy while the torso tracks the cursor, th
   assert.equal(last().armTarget, undefined);
   assert.equal(last().torsoTarget, undefined);
   assert.deepEqual(baby.words, []);
+});
+
+test("a reach flexes the right hand on its own layer while a voice plays", () => {
+  const baby = floorBaby({arm: true, words: [0, 0, ...talk(20), 300]});
+  // Start a voice as the baby changes to state 30. The hand's first frame is its reference.
+  baby.nodes["events-reach-3-30-"] = {children: [{dataset: {at: "0", layeredAction: "109", count: "1"}}]};
+  baby.nodes["layered-109"] = {dataset: {frames: "5", poses: "30:31,32,33,34,35", voice: ""}, children: []};
+  baby.nodes["layered-277"] = {dataset: {frames: "4", poses: "10:10,11,12,13"}, children: []};
+  baby.land();
+  baby.hold();
+  baby.updates(23);
+  assert.equal(baby.room.dataset.layers, "30:32");
+  // Keep all arm angles. A draw of 25 misses, 24 starts the flex. No more draws while it plays.
+  const steady = [80, 80, 80, 80, 80];
+  baby.words.push(...steady, 100, ...steady, 96, ...steady);
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "30:33");
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "30:34");
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "30:35 10:11");
+  assert.deepEqual(baby.words, []);
+  // Returning to Babble ends the reach and the voice has finished. The hand still plays to its end.
+  baby.letGo();
+  baby.words.push(0, 0, ...talk(2));
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "10:12");
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "10:13");
+  baby.update();
+  assert.equal(baby.room.dataset.layers, "");
+  assert.deepEqual(baby.words, []);
+});
+
+test("a pickup keeps the hand flex but a room change clears it", () => {
+  const steady = Array(5).fill(80);
+  const baby = floorBaby({arm: true, words: [0, 0, ...talk(20), 300, ...steady, 0, ...steady]});
+  baby.nodes["layered-277"] = {dataset: {frames: "4", poses: "10:10,11,12,13"}, children: []};
+  baby.land();
+  baby.hold();
+  baby.updates(25);
+  assert.equal(baby.room.dataset.layers, "10:11");
+  baby.letGo();
+  baby.press(500, 590);
+  assert.equal(baby.room.dataset.held, "true");
+  assert.equal(baby.room.dataset.layers, "10:11");
+  baby.binding.stop();
+  assert.equal(baby.room.dataset.layers, "");
 });
 
 test("an offer the test leaves as it is is tested again 7 updates later", () => {

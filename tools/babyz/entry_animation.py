@@ -617,8 +617,11 @@ def layered_poses(sources, names):
     pose view names it: by LAYERED_ACTIONS and HAND_BITE, or by its action ID. Nothing when a script of one of them
     is not followed."""
     named = dict((*LAYERED_ACTIONS, HAND_BITE))
-    # The chews, the swallow and the voice play on slot 0. The bites play on slot 4, and their scripts hold no frame.
-    found = {name: _layer_scripts(named[name] if name in named else int(name), sources, 0) for name in names}
+    # The hand flex plays on slot 3, the chews, swallow and voice on slot 0. The bites on slot 4 hold no frame.
+    found = {}
+    for name in names:
+        action = named[name] if name in named else int(name)
+        found[name] = _layer_scripts(action, sources, 3 if action == 277 else 0)
     return found if all(found.values()) else {}
 
 
@@ -1975,6 +1978,11 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     candidate["heldCueMasks"] = [mask for _, mask, _ in held]
                     candidate["heldScuffles"] = [scuffle for _, _, scuffle in held]
                     candidate["heldSounds"] = [sounds.get(index, ()) for index in range(len(held))]
+                    # State 40 can flex the hand on the floor and in the high chair (0x55e732).
+                    if candidate.get("reachGroups") or "460" in candidate.get("chairScripts", {}).get("variants", {}):
+                        flex = layered_action(277, sources)
+                        if flex and all(count and not sounds for count, sounds in flex):
+                            candidate.setdefault("layeredActions", {})["277"] = flex
                     # The frames of the candidate's layered actions and of the baby's animation layers, which a page
                     # that draws the baby live carries with its frames (babyz/live-drawing.md#the-layers).
                     candidate["layerPoses"] = layered_poses(sources, [*candidate.get("layeredActions", {}),

@@ -454,9 +454,16 @@ class InstalledFaceLayerTests(FaceLayerInputs):
             (0x5a1e8d, "call", "dword ptr [edx + 0x8ec]"),
             (0x5c6419, "push", "4"), (0x5c641b, "push", "1"), (0x5c641d, "push", "0x158"),
             (0x5c642a, "call", "dword ptr [edx + 0x8ec]"),
-            # The state that reaches out for a sprite the cursor holds plays action 277 on slot 3.
+            # State 40 starts the hand flex at 25 percent only with slot 3 free.
+            (0x55e6eb, "push", "3"), (0x55e6f5, "call", "dword ptr [edx + 0xa8]"),
+            (0x55e6fb, "test", "eax, eax"), (0x55e6fd, "jne", "0x55e738"),
+            (0x55e6ff, "call", "dword ptr [0x6c842c]"), (0x55e705, "sar", "eax, 2"),
+            (0x55e709, "mov", "ecx, 0x64"), (0x55e70e, "idiv", "ecx"),
+            (0x55e712, "cmp", "edx, 0x19"), (0x55e715, "setl", "al"), (0x55e71f, "je", "0x55e738"),
             (0x55e721, "push", "3"), (0x55e723, "push", "1"), (0x55e725, "push", "0x115"),
-            (0x55e732, "call", "dword ptr [edx + 0x8ec]")])
+            (0x55e732, "call", "dword ptr [edx + 0x8ec]"),
+            # ResetCharacter clears this slot after the voice, mouth and brows.
+            (0x58e391, "push", "3"), (0x58e39b, "call", "dword ptr [edx + 0xcc]")])
 
     def test_a_pushed_layer_script_is_measured_from_its_first_frame_unless_it_names_another(self):
         names = {spec.opcode: (spec.name, spec.argument_count) for spec in self.commands}
@@ -773,7 +780,7 @@ class RebuiltFaceLayerTests(FaceLayerInputs):
         counted = {name: [int(count) for count in frames.split(",")]
                    for name, frames in re.findall(r'<g id="layered-([^"]+)" data-frames="([^"]*)"', view)}
         self.assertEqual(set(counted), {"bite", "chew", "swallow", "hand-bite", "22", "24", "25", "108", "109", "110",
-                                        "112", "113", "118", "351"})
+                                        "112", "113", "118", "277", "351"})
         scripts = form["layerScripts"]
         self.assertEqual({name: [len(text.split(":")[1].split(",")) if text.split(":")[1] else 0 for text in group]
                           for name, group in scripts.items()}, counted)
@@ -789,7 +796,11 @@ class RebuiltFaceLayerTests(FaceLayerInputs):
         self.assertEqual(counted["110"], [10, 15, 20, 8, 12, 17])
         self.assertEqual(scripts["351"], ["4698:4698,4702,4703,4704,4705,4706,4707"] * 2)
         self.assertIn("3171:4930", form["layers"])
-        self.assertEqual(len(form["layers"]), 322)
+        # The tray handoff adds 19 moving frames. The first and last frames are at rest.
+        self.assertEqual(scripts["277"], ["4615:" + ",".join(map(str, range(4615, 4636)))])
+        self.assertEqual({pair for pair in form["layers"] if pair.startswith("4615:")},
+                         {f"4615:{frame}" for frame in range(4616, 4635)})
+        self.assertEqual(len(form["layers"]), 341)
         self.assertLessEqual({"4906:4792", "4906:4664", "626:629", "626:631", "4636:4637", "4672:4673"},
                              set(form["layers"]))
         self.assertFalse({"626:626", "626:636", "4636:4636", "4636:4647"} & set(form["layers"]))
@@ -807,6 +818,7 @@ class RebuiltFaceLayerTests(FaceLayerInputs):
             with self.subTest(child):
                 sources = self.sources(child)
                 face = face_poses(sources)
+                self.assertEqual(layered_poses(sources, ["277"]), {"277": [(4615, tuple(range(4615, 4636)))]})
                 self.assertEqual(face["scripts"], FACE_SCRIPTS)
                 self.assertEqual({name: (face[name]["rest"], face[name]["types"]) for name in FACE_LAYERS},
                                  {name: (token["rest"], token["types"]) for name, token in FACE_LAYERS.items()})
@@ -830,6 +842,13 @@ class RebuiltFaceLayerTests(FaceLayerInputs):
                 self.assertEqual(list(voices), names)
                 self.assertTrue(all(frames and reference == frames[0]
                                     for scripts in voices.values() for reference, frames in scripts))
+
+    def test_the_reach_flexes_only_the_right_hand(self):
+        layers = layer_frames(self.module, [(4615, frame) for frame in range(4615, 4636)])
+        self.assertEqual(set(layers), {f"4615:{frame}" for frame in range(4616, 4635)})
+        self.assertEqual({ball for packed in layers.values() for ball in moves(packed)},
+                         {48, 50, 52, 54, 56, 58, 89, 91, 93, 99, 101})
+        self.assertEqual(moves(layers["4615:4623"])[54], (11, 10, 9))
 
     def test_the_installed_layer_frames_convert_to_their_moves(self):
         layers = {pair: moves(text) for pair, text in layer_frames(self.module, [

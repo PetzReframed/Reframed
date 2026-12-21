@@ -356,6 +356,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Babies missed a chance to name an offered toy](bugs/port/offer-speech.md) | A baby can say a toy's name, babble as it reaches, or ask for the next block. |
 | [Space in the room could not take a photo](bugs/port/spacebar-camera.md) | Take a picture while holding a baby or toy without disturbing focused controls. |
 | [Saved picture books disappeared outside the Nursery](bugs/port/books-outside-the-nursery.md) | The house reads each book’s saved page and placement in all seven rooms. |
+| [The hand stayed stiff during a reach](bugs/port/reach-hand-layer.md) | Babies can flex their fingers while reaching for a toy and talking. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

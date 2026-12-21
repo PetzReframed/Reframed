@@ -3119,7 +3119,8 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
           traitZero, goalTraits, spriteTraits, spriteAssociations, rememberToy: section?.rememberToy,
           diaper: null, hiccups: false, touchedAt: -Infinity, lastSeatCry: 0, awayTicks: 0,
-          tickleLock: false, bite: null, layer: null, favoriteFood, favoriteToy, favoriteToyTime, want: null, dramaFour: null,
+          tickleLock: false, bite: null, layer: null, handLayer: null, favoriteFood, favoriteToy, favoriteToyTime,
+          want: null, dramaFour: null,
           visits: Number(stored?.visits ?? 1), fromGrandma: stored?.fromGrandma === "true",
           dramaFive: [], dramaSeven: [], dramaEight: [],
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
@@ -3226,9 +3227,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // frames names the tears alone.
   let shownLayers = "";
   function showLayers() {
-    const layer = baby.layer;
-    const layers = [layer?.pairs[layer.shown], ...faceLayers(baby.face), voice?.tears.shown && "tears"]
-      .filter(Boolean).join(" ");
+    const {layer, handLayer} = baby;
+    const layers = [layer?.pairs[layer.shown], ...faceLayers(baby.face), handLayer?.pairs[handLayer.shown],
+                    voice?.tears.shown && "tears"].filter(Boolean).join(" ");
     if (layers === shownLayers) return;
     shownLayers = layers;
     roomPose.dataset.layers = layers;
@@ -3264,6 +3265,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat?.state === "handfed" || seat?.floorFed) shutOpenMouth();
     // ResetStack on pickup leaves the voice layer playing. BabyStateHeld checks its remaining frames (0x53a205).
     if (!pickup && !eating()) baby.layer = null;
+    // ResetCharacter clears slot 3 too. A pickup only resets the main stack.
+    if (!pickup) baby.handLayer = null;
     // The exit of the state takes its emotion away, so the baby's next expression opens the eyes of one that slept
     // (express). HandleCrying keeps a crying baby's eyes sad in the hand.
     unfeel(seat?.emotion);
@@ -4765,6 +4768,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     for (const [at, slots, type] of baby.layer.sounds) if (at === baby.layer.shown) onFeeding?.(type, slots);
   }
   function advanceLayer() {
+    if (baby.handLayer && ++baby.handLayer.shown >= baby.handLayer.pairs.length) baby.handLayer = null;
     // HandleVocalization checks the stack before the state's PopScript takes another frame. A chew
     // starts on the update after the previous action's last frame, at the earliest (0x4340b1-0x4340e0).
     if (baby.bite && layerLeft() < 1 && percentChance(90)) {
@@ -9625,6 +9629,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const at = reach.blocks ? handPoint() : drawPoint(reach.toy.rect ?? heldRect(reach.toy));
       const {yaw, pitch, roll = 0} = reach.arm ?? {};
       reach.arm = {at, yaw: reachOffset(yaw), pitch: reachOffset(pitch), roll: percentChance(20) ? rand2(-5, 5, random) : roll};
+      // The hand flex plays once on slot 3, independently of the voice and the grab (0x55e6eb–0x55e732).
+      const flex = !baby.handLayer && doc.getElementById("layered-277")?.dataset.poses;
+      if (flex && percentChance(25)) {
+        const scripts = flex.split(";");
+        baby.handLayer = {pairs: layerPairs(scripts[choose(scripts.length)]), shown: 0};
+      }
     }
     if (!reach.grabbed && reach.inReach && seat.script === reach.reachState &&
         ++reach.count >= 6 && reach.toy && handInToy(reach.toy)) {
