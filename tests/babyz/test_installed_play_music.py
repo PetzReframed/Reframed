@@ -456,6 +456,15 @@ class InstalledPlayMusicTests(unittest.TestCase):
                           ("push", "3"), ("push", "0x18"), ("call", "dword ptr [edx + 0x154]"),
                           ("call", "dword ptr [edx + 0x49c]")])
         self.assertEqual(int.from_bytes(self.read(0x794694 + 24 * 4, 4), "little"), 122)
+        # InitBabySprite sets controller 0x34 to 100. UpdateFudgers subtracts
+        # 0x33 to select group one, then calls MorphAddedBallz for that group.
+        self.assertEqual(self.at(0x5837d0, 0x5837d2, 0x5837d7, 0x5837e3, 0x5837ea,
+                                 0x4e6f16, 0x4e6f35, 0x4e6f56, 0x4e6f9e, 0x4e7023),
+                         [("push", "0x64"), ("mov", "eax, 0x34"), ("imul", "eax, eax, 0xb8"),
+                          ("lea", "ecx, [ecx + eax + 0x1d0]"), ("call", "0x4ae3f7"),
+                          ("mov", "dword ptr [ebp - 4], 0x34"), ("sub", "ecx, 0x33"),
+                          ("mov", "eax, dword ptr [edx + ecx*4 + 0xb9c]"),
+                          ("lea", "ecx, [eax + edx + 0x1d0]"), ("call", "0x48488c")])
         self.assertEqual(self.at(0x6059d5, 0x6059da, 0x6059df, 0x605a48, 0x606562, 0x6074ce, 0x6074d3, 0x607507),
                          [("push", "0x212"), ("push", "0x210"), ("call", "0x4f8f5f"),
                           ("add", "ecx, 0x221"), ("call", "0x626008"), ("push", "0x212"),

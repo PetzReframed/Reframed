@@ -13,8 +13,8 @@ A fresh Nursery enters the baby as adopted index 0, which plays action 2 of `SCP
 For the pages, `live_frames` converts every frame that a pose view shows into one form: the fields the frames share once, the number of base balls, each added ball's group, which the order needs ([added balls](#added-balls)), and its place, and each frame's records of the base balls by the frame's number. A frame whose size changes give a ball another diameter than the first frame's carries its diameters too, as 65 of the house page's 2,661 frames do. Action 2 changes no size.
 
 - **The pose.** Species 3's `BabyModifyRawBallzData` moves the balls by the appearance's `[Move]` rows and then projects them by `[Project Ball]` (VA `0x47fad7–0x47fafe`, [pickup and landing](poses-and-saves.md#pickup-and-landing)). The converter does so at preparation, with the Python code of the prepared pictures, as for the dolls. A ball's diameter is its skeleton size plus its `[Ballz Info]` difference and the frame's size change (`DoDynamicBallSizeMods`, VA `0x488bd4–0x488c59`).
-- **The added balls.** `CU` adds 18 balls, 120 to 137. An added ball lies at its base ball, by the offset of its row turned by that ball's frame angles, so a frame holds no record of it. The form's `attached` names the base ball and the offset of each ball that has a place, and the page puts the ball there (`babyFrameModel` in [`live-models.mjs`](../../web/babyz/live-models.mjs)). These are the balls of group 0 and the tears. Of group 0, 130 and 131 are drawn, `BABYMASTER` omits 120 and 121, and ball 123 shows no pixel of its texture, but food and drink are measured from it. The tears 132 to 137, in groups 4 and 5, are drawn while a cry has them up ([the tears](#the-tears)). Ball 122 and the teeth 124 to 129 are in groups 1 to 3 and have no place ([added balls](#added-balls)).
-- **The lines.** `CU`'s 75 `[Linez]` rows, all of draw mode −1 or 0. Three of them join teeth, which have no place, so they are not drawn, and four join the tears and are drawn with them. The form keeps each line's draw mode, and the drawing places the modes 2 and 3 of a saved appearance too ([a saved appearance](#a-saved-appearance)). The converter leaves out a line of another outline mode than −1, 0 and 1, which draws nothing.
+- **The added balls.** `CU` adds 18 balls, 120 to 137. An added ball lies at its base ball, by the offset of its row turned by that ball's frame angles, so a frame holds no record of it. The form's `attached` names the base ball and the offset of each ball that has a place, and the page puts the ball there (`babyFrameModel` in [`live-models.mjs`](../../web/babyz/live-models.mjs)). These are the balls of group 0 and the tears. Of group 0, 130 and 131 are drawn, `BABYMASTER` omits 120 and 121, and ball 123 shows no pixel of its texture, but food and drink are measured from it. The tears 132 to 137, in groups 4 and 5, are drawn while a cry has them up ([the tears](#the-tears)). The hidden landing point 122 follows ball 4. The pages leave out the teeth 124 to 129 ([added balls](#added-balls)).
+- **The lines.** `CU`'s 75 `[Linez]` rows, all of draw mode −1 or 0. Three of them join teeth the pages leave out, so they are not drawn, and four join the tears and are drawn with them. The form keeps each line's draw mode, and the drawing places the modes 2 and 3 of a saved appearance too ([a saved appearance](#a-saved-appearance)). The converter leaves out a line of another outline mode than −1, 0 and 1, which draws nothing.
 - **The faces and the eyes.** The five faces of the mouth, on balls 73 to 78 and 110 to 115, of palette index 49. `BABYMASTER`'s `[Eyes]` pairs the eyes 36 and 35 with the irises 69 and 68.
 - **The fields.** `BABYMASTER`'s scales are 100 and 100, and its `[Draw Linez Before Ballz]` is 0. It has no `[Draw Small Balls]`, so a small ball is drawn.
 
@@ -73,6 +73,8 @@ A frame drawn alone is sorted at threshold 0 from ball order, as the first drawi
 ### Added balls
 
 `InitAddedBallz` gives group 0 the level 100 and groups 1 to 15 the level −1, then sets the level of each group that an added ball names to 0 and gives that group's balls no offset and no diameter. It then morphs group 0 to 100 and sets the fatness 50. `MorphAddedBallz` scales a group's offsets, and the diameters of its balls without a size reference, by the group's level over 100. A ball of a group whose level is not above 0 is inactive, and `GetCartesianCoordinates` parks it (VA `0x487a00–0x487a1f`). `ScriptSprite::UpdateFudgers` (VA `0x4e5b6b`) carries the level of each of groups 1 to 15 through fudgers `0x34` to `0x42` and morphs the group to the fudger's value. In a fresh baby group 0 is active, with `CU`'s balls 120, 121, 123, 130 and 131.
+
+`InitBabySprite` also sets controller `0x34` to 100 at `0x5837d0`. This activates group 1 on the controller update. The stock model keeps ball 122 in that group as the landing point for [action 538](poses-and-saves.md). Its omission from the picture does not remove its position.
 
 ### Body size
 
@@ -688,7 +690,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 ## What the drawing leaves out
 
 - **A gaze target.** A pose view prepared with a gaze target ([irises](poses-and-saves.md#pickup-and-landing)) keeps its prepared frames. The looks that the pages play, and those that they leave out, are under [the turn of the head](#the-turn-of-the-head). The turns are under [fresh entry](autonomous-play.md#fresh-entry), [the turn in the hand](autonomous-play.md#the-turn-in-the-hand), [turning back into the room](autonomous-play.md#turning-back-into-the-room) and [turning in place](autonomous-play.md#turning-in-place).
-- **The teeth and ball 122.** They need the levels of groups 1 to 3 in each frame, which fudgers `0x34` to `0x36` give ([added balls](#added-balls)).
+- **The teeth.** The pages leave out the three pairs in groups 1 to 3. The stock omissions include the pair in group 1.
 - **Frames of other actions.** The house page carries 3,187 of the baby's 7,444 frames, those of the actions that the pages play. All of them would take about 11 MB packed, so a page that played many more actions would fetch the frames of an animation group, about 18 frames, when its script first reaches the group.
 
 ## Checks
@@ -723,7 +725,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 
 ## Not established
 
-- Which levels fudgers `0x34` to `0x42` give groups 1 to 15 in a fresh baby's first frame, and so whether the original draws ball 122 or the teeth there. Both pictures draw group 0 only.
+- When the original changes the levels and omissions of the teeth in groups 1 to 3.
 - Whether a press on ball 123, which draws nothing, reaches the baby in the original. Both hit lists leave it out.
 - What the original draws for a line to an iris. Both pictures leave it out.
 - Which size a newly created baby uses before the first biorhythm update in a running original game.
@@ -765,6 +767,7 @@ Ordinary [game updates](autonomous-play.md#update-timing) request a 30 ms interv
 
 | Bug | Summary |
 | --- | --- |
+| [The stock baby missed landings at a book or instrument](bugs/port/hidden-landing-point.md) | The landing point follows the baby even when omitted from the drawing. |
 | [The baby and the 3D toys were drawn without the after-tilt](bugs/port/the-baby-and-the-3d-toys-were-drawn-without-the-after-tilt.md) | The pages turned the balls of the baby and the 3D toys without the tilt that the original gives every ball model by its turn. |
 | [The baby's face never moved](bugs/port/the-babys-face-never-moved.md) | A baby drawn in the browser kept the mouth and the brows of its action's frames, so its mouth never opened for food and its chews and its voice moved nothing. |
 | [The baby and the dolls were drawn without their outline](bugs/port/the-baby-and-the-dolls-were-drawn-without-their-outline.md) | The pages drew the baby and the dolls without the outline of one pixel that the original puts around their whole shape. |

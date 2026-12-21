@@ -789,7 +789,7 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
       });
     }
     if (form.lidColors && lidColors) Object.assign(lidColors, form.lidColors);
-    // CU's unused ball 122 becomes the drum and book landing pivot on the adoption forms.
+    // Older house pages can lack the drum and book pivot in their base scripts.
     const idle = form.landingBall !== undefined && doc.getElementById("baby-scripts");
     if (idle) {
       const scripts = JSON.parse(idle.dataset.scripts);

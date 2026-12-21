@@ -85,6 +85,17 @@ def added_ball(appearance: dict, base_count: int, index: int) -> tuple[int, tupl
     return int(fields[0]), tuple(int(value) for value in fields[1:4])
 
 
+def landing_ball(appearance: dict, base_count: int) -> tuple[int, tuple[int, int, int]] | None:
+    """The point for universal ball 24. An omission suppresses drawing, not placement."""
+    place = added_ball(appearance, base_count, TOY_LANDING_BALL)
+    if not place:
+        return None
+    # InitAddedBallz places group 0. InitBabySprite sets controller 0x34 to
+    # 100 (0x5837d0), so UpdateFudgers also places group 1 (0x4e6f16).
+    fields = numbers(appearance["add ball"][TOY_LANDING_BALL - base_count])
+    return place if len(fields) >= 13 and fields[12] in (0, 1) else None
+
+
 def gaze_target_offset(target, neck, center):
     # SetEyesTarget passes each signed screen delta divided by ten to its aim controller.
     offsets = []
@@ -360,8 +371,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         pivot_offsets = {MEASURE_BALL: measure_ball}
         drum = candidate.get("scripts", {}).get("drum")
         landing = candidate.get("scripts", {}).get("toyLanding")
-        if (drum or landing) and pivot_balls and any(ball.index == TOY_LANDING_BALL for ball in attachments):
-            pivot_offsets[TOY_LANDING_BALL] = added_ball(sections, len(materials), TOY_LANDING_BALL)
+        if (drum or landing) and pivot_balls:
+            pivot_offsets[TOY_LANDING_BALL] = landing_ball(sections, len(materials))
             if pivot_offsets[TOY_LANDING_BALL]:
                 pivot_balls = sorted({*pivot_balls, TOY_LANDING_BALL})
                 candidate["scripts"]["pivotBalls"] = pivot_balls
