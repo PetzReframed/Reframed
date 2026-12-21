@@ -76,7 +76,7 @@ export const overlaps = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b
 // overlaps that first rectangle, each widening the photo to hold it whole. The right edge is then rounded up to a
 // multiple of 4 (VA 0x5052ab). babies: their rectangles; sprites: [{rect}]; rectangles are [left, top, right, bottom]
 // in room pixels. Answers the photo's rectangle and the sprites that joined it. The original keeps a crib out unless
-// the background is included; the pages draw no crib of its own to photograph.
+// the background is included. The Nursery uses the visible front of the crib for that check.
 export function photoRect(babies, sprites) {
   const first = babies.reduce(union);
   let rect = first;

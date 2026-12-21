@@ -1,4 +1,4 @@
-// The glance (babyz/live-drawing.md#the-glance): what the baby notices by itself on the floor, the player and the toys
+// The glance (babyz/live-drawing.md#the-glance): how the baby notices the player, other babies and the toys
 // near it, and how long it looks at them (web/babyz/entry-playback.mjs attend), on a document model of the pose view
 // that tools/babyz/pose_preview.py prepares.
 import assert from "node:assert/strict";
@@ -18,7 +18,7 @@ const NO = 396, YES = 0;
 // (500, 590) the baby lands where it is, so its draw rectangle is (483, 573) to (517, 607). Each draw takes the next of
 // `words`, and NO once they are used up. The toys are 20 pixels square, each with the middle of its rectangle at the
 // point given for it. `eyes` is false on a page whose pose view does not give the lids' colors.
-function room({toys = {}, eyes = true, voice = false} = {}) {
+function room({toys = {}, eyes = true, voice = false, shared} = {}) {
   const handlers = {}, words = [];
   const random = () => words.shift() ?? NO;
   const toy = (id, [x, y]) => {
@@ -29,7 +29,7 @@ function room({toys = {}, eyes = true, voice = false} = {}) {
             querySelectorAll: () => [image]};
   };
   const shelf = Object.entries(toys).map(([id, at]) => toy(id, at));
-  const scene = {
+  const scene = shared ?? {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; }, querySelector: () => null,
     querySelectorAll: selector => selector.startsWith(".movable-toy") ? shelf.filter(each => !each.hidden) : [],
     setPointerCapture() {},
@@ -74,7 +74,7 @@ function room({toys = {}, eyes = true, voice = false} = {}) {
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               buttons: 1, target: {closest: () => null}});
   const baby = {
-    state, words, looks, scene, binding, toy: id => nodes[id],
+    state, words, looks, scene, place, binding, toy: id => nodes[id],
     point: (x, y) => handlers.pointermove(event("pointermove", x, y)),
     update() {
       assert.equal(timers.length, 1);
@@ -133,6 +133,63 @@ test("a cursor more than 300 pixels off is noticed at a 10 percent chance", () =
   other.land();
   other.point(816, 590);
   assert.deepEqual(other.watch(1), [[1, "user"]]);
+});
+
+function playmate(baby, x) {
+  const {place} = room({shared: baby.scene});
+  place.setAttribute("transform", `translate(${x} 590)`);
+  return place;
+}
+
+test("the player's chance comes before another baby, and the nearby cursor after it", () => {
+  for (const chance of [YES, NO]) {
+    const baby = room();
+    baby.land();
+    baby.point(600, 500);
+    playmate(baby, 610);
+    baby.words.push(chance);
+    assert.deepEqual(baby.watch(1), chance === YES ? [[1, "user"]] : [[1, "follow", [610, 590]]]);
+  }
+});
+
+test("the first baby inside the 300-pixel margin wins but the glance needs 150 pixels", () => {
+  // The baby's right edge is at 517. The other baby's left edge is 17 pixels left of its centre.
+  for (const [x, result] of [[834, [[1, "follow", [520, 590]]]], [833, []], [684, []],
+                            [683, [[1, "follow", [683, 590]]]]]) {
+    const baby = room({toys: {near: [520, 590]}});
+    baby.land(0);
+    playmate(baby, x);
+    baby.state.ticks = 41;
+    assert.deepEqual(baby.watch(1), result, String(x));
+  }
+});
+
+test("the glance follows a moving playmate for a span up to 70 and remembers each baby separately", () => {
+  const baby = room();
+  baby.land(0);
+  const first = playmate(baby, 600), next = playmate(baby, 550);
+  // The first in the room wins over a closer playmate. Word 168 draws 70 from 28 through 70.
+  baby.words.push(168, 20);
+  baby.update();
+  assert.equal(baby.state.follows, first);
+  assert.deepEqual([baby.state.attention.span, baby.state.attention.wait], [70, 126]);
+  first.setAttribute("transform", "translate(650 570)");
+  assert.deepEqual(baby.looks(), [["follow", [650, 570]]]);
+  assert.deepEqual(baby.watch(70), []);
+  assert.deepEqual(baby.watch(1), [[1, "follow", [550, 590]]]);
+  assert.equal(baby.state.follows, next);
+  // When the second one disappears the first is still there, so its look comes back.
+  next.setAttribute("display", "none");
+  assert.deepEqual(baby.watch(1), [[1, "follow", [650, 570]]]);
+  assert.equal(baby.state.follows, first);
+});
+
+test("hidden playmates are skipped even when they have never been noticed", () => {
+  const baby = room();
+  baby.land(0);
+  playmate(baby, 600).setAttribute("display", "none");
+  playmate(baby, 550);
+  assert.deepEqual(baby.watch(1), [[1, "follow", [550, 590]]]);
 });
 
 test("a glance draws its span and then the wait", () => {

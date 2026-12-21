@@ -11,6 +11,18 @@
     {
       "type": "fix",
       "message": "File Manager now loads more Petz 4 clothes, including renamed collars and shirts with separate cat and dog sizes. Clothes with their own embedded BMPs keep their patterns when worn."
+    },
+    {
+      "type": "fix",
+      "message": "Petz can run across the wide Nursery in front of the crib and changing table. The open floor now reaches the baseboard on both sides of the room."
+    },
+    {
+      "type": "fix",
+      "message": "In the wide South Seas Island room, paws leave sand prints on dry ground and splash only where the wave reaches them."
+    },
+    {
+      "type": "fix",
+      "message": "Changing weather or lighting in wide South Seas Island no longer causes a splash or water sound on dry sand."
     }
   ]
 }

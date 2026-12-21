@@ -5,6 +5,7 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile
+from tools.babyz.care_fields import pod_offset
 from tools.babyz.clothing import CACHE_END, RECORD_SIZE
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -82,6 +83,21 @@ class InstalledSaveLayoutTests(unittest.TestCase):
             with self.subTest(address=hex(at)):
                 self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)
 
+    def test_the_saved_variation_seed_follows_the_save_time_and_overrides_the_code(self):
+        self.assertEqual(pod_offset(0x54), 0x484)
+        for at, expected in (
+            # PetzInfoPOD writes and reads four bytes each for +0x50, +0x54, then 0x960 bytes for +0x58.
+            (0x603ccf, "6a048b45f883c050508b4d08ff1508836c006a048b4df883c154518b4d08ff1508836c0068600900008b55f883c25852"),
+            (0x603ece, "6a048b4dec83c150518b4d08ff1504836c006a048b55ec83c254528b4d08ff1504836c0068600900008b45ec83c05850"),
+            # LoadLinezFileStuff uses the code seed at +0x46bc only for a negative adopted index.
+            (0x58bd6c, "837df4007d0e8b55e48b82bc4600008945dceb1c8b4df4c1e1048b15d8757c00"),
+            (0x58bd8c, "8b440a0c8945f08b4df08b51548955dc8b45dc8945fc"),
+            (0x58bdb2, "8b45fc508b4d08518b55e4528b4dec81c1b8160000e803cf0500"),
+            (0x4bc279, "837d0c00775a"),  # Any unsigned seed above zero skips the fresh draw.
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)
+
     def test_header_and_record_boundaries(self):
         for at, expected in (
             # LoadInfo's prefix and four serialized extension fields.
@@ -110,6 +126,19 @@ class InstalledSaveLayoutTests(unittest.TestCase):
             marker, = struct.unpack("<I", self.read(at + 3, 4))
             expected = {0x601975: b"pfmagic3\0", 0x5fdc7b: b"pfmagic2\0"}.get(at, b"pfmagic1\0")
             self.assertEqual(self.read(marker, 9), expected)
+
+    def test_toy_preferences_keep_the_weight_mode_and_indexed_values(self):
+        # Allele streams the weight and mode directly after the mask flag.
+        # The two int arrays at +0x24 and +0x30 hold strengths and times respectively.
+        for at, code in (
+            (0x5e1ee6, "6a048b55fc83c20c52"), (0x5e1ef8, "6a018b45fc83c01050"),
+            (0x5ba6d9, "8b51248b45fc8d0c82"), (0x5ba72b, "8b42308b4dfc8d1488"),
+            # GetMatrix indexes the value array with each key's index, then divides by the count.
+            (0x5b7b16, "8b14888955cc"), (0x5b7b1f, "8b48248b55cc8b45f0"),
+            (0x5b7b28, "0304918945f0"), (0x5b7b31, "8b51308b45cc8b0c82"), (0x5b7b64, "f77dd0"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(code) // 2).hex(), code)
 
     def test_the_record_widths_exclude_object_padding(self):
         # Each group supplies the byte counts passed to ostream::write via PUSH imm8.

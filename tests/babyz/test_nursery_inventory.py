@@ -833,6 +833,13 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual(len(encode.call_args_list), 9)
         for call in encode.call_args_list:
             self.assertEqual(call.args[0]["indices"][7 * 16 + 6:7 * 16 + 9], [247, 1, 247])
+        # The same filmstrip in the Attic starts on its floor pose. A future closet copy needs the inset
+        # of every pose, but has no separate Nursery picture element or storage key.
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({("BMP", "PICTURE2"): backdrop()})[0])
+        model = movable_toy_view(self.root, 24, 24, room, "Red Picture Frame", room="Attic", center=(12, 12), hidden=True)
+        self.assertEqual(re.findall(r'data-inset="([0-9,]+)"', model), [f"1,{y},13,12" for y in (2, 2, 2, 2, 3, 4, 5, 4, 4)])
+        self.assertNotIn("data-picture-inset", model)
+        self.assertNotIn("data-storage-key", model)
 
     def test_a_picture_frames_picture_fills_the_inset_of_the_frame_nine_on_and_is_cut_to_the_frame(self):
         # The Attic's picture frames (babyz/toys.md#the-yellow-red-and-blue-picture-frame): the inset, 9 by 4 at (3, -1)

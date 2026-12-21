@@ -10,6 +10,8 @@ from urllib.parse import urljoin
 from zipfile import ZipFile
 
 from tests.babyz.baby_fixture import TWIN_CODE, baby_name, house_save
+from tests.babyz.check_playmates import check_playmates, open_menu
+from tests.babyz.check_stains import check_stains
 from tests.shared import browser_launch_guard  # noqa: F401 (also guard direct script launches)
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
@@ -21,11 +23,33 @@ def visit(page, room):
     expect(page.locator(f'section.house-room[data-room="{room}"]')).to_be_visible()
 
 
+def check_menu_bar(page):
+    bar = page.locator("#house-toolbar")
+    room = page.locator('.scene[data-room="Playroom"]')
+    expect(room).to_be_visible()
+    expect(bar.locator("button")).to_have_text(["File", "Options", "Babyz", "Voice Rec", "Help"])
+    before = room.bounding_box()
+    assert before["y"] >= bar.bounding_box()["height"] - 1
+    assert before["y"] + before["height"] <= page.viewport_size["height"] + 1
+    assert bar.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    for menu in ("files", "settings", "babies", "speech"):
+        open_menu(page, menu)
+        assert room.bounding_box() == before
+    page.keyboard.press("Escape")
+    expect(page.locator(".house-menu:visible")).to_have_count(0)
+    page.locator("#house-help-open").click()
+    expect(page.locator("#house-help-room")).to_have_text("Playroom")
+    page.keyboard.press("Escape")
+
+
 def name_baby(page, role):
     name = baby_name(role)
+    open_menu(page, "babies")
     page.locator("#babyz-stock-name").fill(name)
     page.locator("#babyz-stock-form button[type=submit]").press("Enter")
     expect(page.locator("#babyz-storage-status")).to_contain_text(name)
+    page.keyboard.press("Escape")
+    expect(page.locator("#house-babies")).to_be_hidden()
     return name
 
 
@@ -129,11 +153,13 @@ def feed(page):
     stamp = care.get_attribute("data-last-meal-time")
     assert int(stamp) > 0
     page.mouse.up()
+    check_stains(page)
     page.clock.resume()
     return stamp
 
 
 def back_up(page):
+    open_menu(page, "files")
     with page.expect_download() as pending:
         page.locator("#babyz-back-up").press("Enter")
     archive = pending.value
@@ -141,6 +167,7 @@ def back_up(page):
 
 
 def restore(page, archive):
+    open_menu(page, "files")
     with page.expect_file_chooser() as chooser:
         page.locator("#babyz-restore").press("Enter")
     # A later care tick can replace the reason a restore was refused.
@@ -157,7 +184,30 @@ def restore(page, archive):
         raise RuntimeError(f"Restore did not reload the house. Storage messages {messages!r}") from error
 
 
+def check_voices(page):
+    """The house has a playable first greeting for all three child scripts, with matching mouth frames."""
+    greetings = page.locator("#held-audio").evaluate("""data => {
+      const bank = JSON.parse(data.textContent).script;
+      return ["23", "SH-23", "CR-23"].map(key => {
+        const group = document.getElementById("layered-" + key);
+        const sound = group.querySelector('[data-script="0"]').dataset;
+        const lengths = group.dataset.frames.split(",").map(Number);
+        const mouth = group.dataset.poses.split(";").map(script => script.split(":")[1].split(",").length);
+        return [lengths.length, lengths[0], sound.layerFrame, sound.sound, lengths.every((v, i) => mouth[i] === v),
+                bank.clips[bank[sound.sound][0]]];
+      });
+    }""")
+    assert [row[:-1] for row in greetings] == [
+        [10, 11, "1", "118", True], [8, 14, "2", "SH:118", True], [10, 13, "0", "CR:122", True]]
+    urls = {row[-1] for row in greetings}
+    assert len(urls) == 3 and all(url and url.startswith("./assets/") for url in urls)
+    for url in urls:
+        clip = page.request.get(urljoin(page.url, url), timeout=10000)
+        assert clip.ok and clip.body()[:4] in (b"fLaC", b"RIFF"), url
+
+
 def check_progress(page):
+    check_voices(page)
     panel = page.locator("#babyz-storage")
     identity = panel.get_attribute("data-adoption-id")
     assert identity
@@ -190,6 +240,7 @@ def check_progress(page):
     visit(page, "Nursery")
     first_stamp = page.locator("#baby-care").get_attribute("data-last-meal-time")
     initial = back_up(page)
+    open_menu(page, "babies")
     choices.select_option(selected)
     new_name = baby_name("renamed")
     page.locator("#babyz-stock-name").fill(new_name)
@@ -226,11 +277,63 @@ def check_progress(page):
         assert page.evaluate("[localStorage.getItem('petz-check'), localStorage.getItem('oddballz.check')]") == [
             new_name, new_name]
 
+    # General Options previews never change the room until OK.
+    open_options = page.locator("#house-options-button")
+    options = page.locator("#house-options")
+    open_menu(page, "settings")
+    open_options.click()
+    chest = options.locator("#babyz-chest-choice")
+    previous = chest.input_value()
+    chest.select_option("Hippo" if previous != "Hippo" else "Frog")
+    options.locator("#babyz-sounds").uncheck()
+    expect(options.locator("#babyz-area-sounds")).to_be_disabled()
+    options.locator("#babyz-auto-save").check()
+    options.locator("#house-bubbles-off").check()
+    page.keyboard.press("Escape")
+    open_menu(page, "settings")
+    open_options.click()
+    expect(chest).to_have_value(previous)
+    expect(options.locator("#babyz-sounds")).to_be_checked()
+    expect(options.locator("#babyz-auto-save")).not_to_be_checked()
+    expect(options.locator("#house-bubbles-off")).not_to_be_checked()
+    options.locator("#house-tips").uncheck()
+    options.get_by_role("button", name="OK").click()
+    expect(options).to_be_hidden()
+    assert page.evaluate("localStorage.getItem('babyz:tips')") == "false"
+
+    # The bar must work in a rebuilt room after travel and restore. Help follows
+    # the visible room. Cancelling adoption leaves the first baby's inputs alone.
+    page.locator("#house-help-button").press("Enter")
+    expect(page.locator("#house-help-room")).to_have_text("Kitchen")
+    expect(page.locator("#house-help-hints")).to_have_text(
+        page.locator('section.house-room[data-room="Kitchen"] > p').first.inner_text())
+    page.keyboard.press("Escape")
+    page.locator("#house-adopt-button").click()
+    expect(page.locator("#house-adopt")).to_be_visible()
+    page.locator("#house-adopt-name").fill(new_name)
+    page.locator("#house-adopt button[type=submit]").click()
+    expect(page.locator("#house-adopt-error")).to_contain_text("another name")
+    page.locator("#house-adopt button", has_text="Cancel").click()
+    expect(page.locator("#babyz-stock-name")).to_have_value(new_name)
+    expect(choices).to_have_value(selected)
     other_name = baby_name("second")
-    page.locator("#babyz-stock-name").fill(other_name)
-    choices.select_option(other_look)
+    page.locator("#house-adopt-button").press("Enter")
+    page.locator("#house-adopt-name").fill(other_name)
+    page.locator("#house-adopt-appearance").select_option(other_look)
+    review = page.locator("#house-adopt button[type=submit]")
+    review.click()
+    certificate = page.locator("#babyz-certificate")
+    expect(certificate).to_be_visible()
+    expect(certificate.locator("img")).to_have_js_property("naturalWidth", 605)
+    expect(certificate.locator("svg path").first).to_be_visible()
+    expect(page.locator("#adoption-names")).to_have_text(other_name)
+    expect(page.locator("#adoption-pledge")).to_contain_text(other_name)
+    page.locator("#adoption-cancel").click()
+    expect(page.locator("#house-adopt-name")).to_have_value(other_name)
+    expect(panel).to_have_attribute("data-adoption-id", identity)
+    review.click()
     with page.expect_navigation(timeout=60000):
-        page.locator("#babyz-stock-add").click()
+        page.locator("#adoption-confirm").click()
     other_id = panel.get_attribute("data-adoption-id")
     assert other_id and other_id != identity
     dislike = page.evaluate("""id => JSON.parse(localStorage.getItem("babyz:adoption:" + id)).dislikedFood ?? null""",
@@ -264,6 +367,15 @@ def check_progress(page):
     except PlaywrightTimeoutError as error:
         events = page.evaluate("window.cameraEvents.slice(0, 6)")
         raise RuntimeError(f"Camera did not open after the baby entered. Events {events!r}") from error
+    help_button = camera.get_by_role("button", name="Help")
+    help_button.click()
+    help_page = page.get_by_role("dialog", name="Camera Button")
+    expect(help_page).to_contain_text("Put in Babybook")
+    expect(help_page).to_contain_text("Put in new picture frame")
+    page.keyboard.press("Escape")
+    expect(help_page).to_be_hidden()
+    expect(camera).to_be_visible()
+    expect(help_button).to_be_focused()
     camera.get_by_role("button", name="Put in Babybook").click()
     book = page.locator("#babyz-book")
     expect(book).to_have_accessible_name(f"Baby Book for {other_name}")
@@ -272,6 +384,7 @@ def check_progress(page):
     both = back_up(page)
 
     def switch_to_first():
+        open_menu(page, "babies")
         roster.select_option(value=identity)
         expect(roster.locator("option:checked")).to_contain_text(new_name)
         with page.expect_navigation(timeout=60000):
@@ -295,20 +408,34 @@ def check_progress(page):
 
     # Send the first baby to Grandma, then bring it back to the same room and meal.
     grandma = page.locator("details").filter(has=page.locator("#babyz-grandma-send"))
+    open_menu(page, "babies")
     grandma.locator("summary").click()
     with page.expect_navigation(timeout=60000):
         page.locator("#babyz-grandma-send").click()
     expect(roster).to_have_value(other_id)
     expect(roster.locator("option")).to_have_count(1)
+    open_menu(page, "babies")
     grandma.locator("summary").click()
     expect(page.locator("#babyz-grandma-send")).to_be_disabled()
     expect(page.locator("#babyz-grandma-list")).to_have_value(identity)
+    expect(page.locator("#babyz-grandma-bring")).to_be_enabled()
+    open_menu(page, "files")
+    page.locator("#babyz-local-files-open").click()
+    manager = page.get_by_role("dialog", name="File Manager")
+    manager.locator('[data-local-files-folder="grandma"]').click()
+    row = manager.locator('[data-local-files-row]').filter(has_text=new_name)
+    row.click()
+    with page.expect_download() as pending:
+        manager.get_by_role("button", name="Download", exact=True).click()
+    assert pending.value.suggested_filename == "Babyz-" + new_name + ".babyz.json"
+    expect(roster).to_have_value(other_id)
     with page.expect_navigation(timeout=60000):
-        page.locator("#babyz-grandma-bring").click()
+        manager.get_by_role("button", name="Bring Home", exact=True).click()
     check_kept("Kitchen", new_name, stamp, selected)
     expect(roster.locator("option")).to_have_count(2)
 
     # The second baby is now inactive. Its original book should still open by name.
+    open_menu(page, "files")
     page.locator("#babyz-book-open").click()
     chooser = page.get_by_role("dialog", name="Choose Baby Book")
     expect(chooser.locator("option")).to_have_count(2)
@@ -399,7 +526,7 @@ def check_import(page):
     roster = page.locator("#babyz-stock-list")
     before = roster.input_value()
     download = page.locator("#babyz-download-baby")
-    expect(download).to_be_hidden()
+    expect(download).to_have_js_property("hidden", True)
     questions = []
 
     def accept(dialog):
@@ -407,6 +534,7 @@ def check_import(page):
         dialog.accept()
 
     page.once("dialog", accept)
+    open_menu(page, "babies")
     with page.expect_file_chooser() as picker:
         page.locator("#babyz-stock-import").click()
     with page.expect_navigation(timeout=60000):
@@ -418,7 +546,8 @@ def check_import(page):
     assert imported != before
     expect(page.locator("#babyz-stock-name")).to_have_value(name)
     expect(live).to_have_attribute("data-appearance", "BRB")
-    expect(live).to_have_attribute("data-seed", source[0x330:0x430].split(b"-", 1)[0].decode("ascii"))
+    saved_seed, = struct.unpack_from("<I", source, 0x484)
+    expect(live).to_have_attribute("data-seed", str(saved_seed))
     assert live.evaluate("data => JSON.parse(data.dataset.clothes).worn") == [socks]
     eyes = page.locator("#baby-eyes")
     expect(eyes).to_have_attribute("data-skin", skin)
@@ -427,10 +556,11 @@ def check_import(page):
     expect(page.locator("#house-room")).to_have_text("Kitchen")
     stamp = feed(page)
     saved = back_up(page)
+    open_menu(page, "babies")
     roster.select_option(value=before)
     with page.expect_navigation(timeout=60000):
         page.locator("#babyz-stock-switch").click()
-    expect(download).to_be_hidden()
+    expect(download).to_have_js_property("hidden", True)
     restore(page, saved)
     expect(roster).to_have_value(imported)
     assert live.evaluate("data => JSON.parse(data.dataset.clothes).worn") == [socks]
@@ -438,11 +568,13 @@ def check_import(page):
     expect(eyes).to_have_attribute("data-skin", skin)
     expect(eyes).to_have_attribute("data-upper", upper)
     expect(page.locator("#baby-care")).to_have_attribute("data-last-meal-time", stamp)
+    open_menu(page, "files")
     with page.expect_download() as pending:
         download.click()
     assert pending.value.suggested_filename == "Babyz-" + name + ".baby"
     result = pending.value.path().read_bytes()
     assert struct.unpack_from("<i", result, 0x470)[0] == int(stamp)
+    assert struct.unpack_from("<I", result, 0x484)[0] == saved_seed
     assert struct.unpack_from("<i", result, 0xde8)[0] == energy
     assert result[:0x31c] == source[:0x31c] and result[0x320:0x435] == source[0x320:0x435]
     portraits = source.rindex(b"pfmagic2\0")
@@ -459,6 +591,7 @@ def check_code_adoption(page):
     roster = page.locator("#babyz-stock-list")
     before = roster.input_value()
     count = roster.locator("option").count()
+    open_menu(page, "babies")
     page.get_by_text("Adopt with a code", exact=True).click()
     page.locator("#babyz-code").fill(TWIN_CODE)
     expect(page.locator("#babyz-code-info")).to_contain_text("Twins")
@@ -478,14 +611,18 @@ def check_code_adoption(page):
       };
     }""")
     adopt.click()
-    expect(page.locator("#babyz-code-info")).to_have_text("Wardrobe quota")
+    expect(page.locator("#adoption-portraits svg")).to_have_count(2)
+    confirm = page.locator("#adoption-confirm")
+    confirm.click()
+    expect(page.locator("#adoption-error")).to_have_text("Wardrobe quota")
     expect(roster).to_have_value(before)
     with page.expect_navigation(timeout=60000):
-        adopt.click()
+        confirm.click()
     expect(roster.locator("option")).to_have_count(count + 2)
     identity = roster.input_value()
     for name in (first, other):
         if name == other:
+            open_menu(page, "babies")
             roster.select_option(label=other)
             with page.expect_navigation(timeout=60000):
                 page.locator("#babyz-stock-switch").click()
@@ -494,6 +631,7 @@ def check_code_adoption(page):
         expect(page.locator("#babyz-stock-appearance")).to_have_value("WGX")
         expect(page.locator("#baby-live")).to_have_attribute("data-seed", TWIN_CODE.split("-")[0])
         expect(page.locator("#babyz-storage")).to_have_attribute("data-initial-fatness", "37")
+        assert page.locator("#babyz-storage").get_attribute("data-load-type") in ("1", "2", "3")
         assert page.locator("#baby-live").evaluate("data => JSON.parse(data.dataset.clothes).worn") == [
             "Yellow TShirt", "Diamond Shorts", "Yellow Socks"]
 
@@ -560,6 +698,33 @@ def check_nursery_bottle(page):
     page.reload(timeout=60000)
     expect(page.locator("#house-room")).to_have_text("Nursery")
     expect(care).to_have_attribute("data-last-meal-time", stamp)
+
+
+def download_twin(page):
+    """Take the fed twin alone and check that the same household refuses its occupied name."""
+    roster = page.locator("#babyz-stock-list")
+    name = baby_name("second twin")
+    source, count = roster.input_value(), roster.locator("option").count()
+    stamp = page.locator("#baby-care").get_attribute("data-last-meal-time")
+    open_menu(page, "files")
+    with page.expect_download() as pending:
+        page.locator("#babyz-download-adoption").click()
+    file = pending.value
+    assert file.suggested_filename == "Babyz-" + name + ".babyz.json"
+    data = file.path().read_bytes()
+    assert 0 < len(data) <= 65536
+    for private in (source, baby_name("first twin"), TWIN_CODE):
+        assert private.encode() not in data
+    upload = {"name": file.suggested_filename, "mimeType": "application/json", "buffer": data}
+    # Stop the next tick from replacing the refusal with a routine message about saved care.
+    now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
+    page.clock.pause_at(now + timedelta(seconds=1))
+    page.locator("#babyz-stock-file").set_input_files(upload)
+    expect(page.locator("#babyz-storage-status")).to_contain_text("separate Baby Book")
+    expect(roster).to_have_value(source)
+    expect(roster.locator("option")).to_have_count(count)
+    page.clock.resume()
+    return upload, source, stamp
 
 
 def lift_toy(page, toy):
@@ -810,7 +975,7 @@ def check_records(page):
     expect(slots).to_have_count(15)
 
 
-def check_touch(browser, house):
+def check_touch(browser, house, adoption):
     """Pick up the house baby on a phone, drag to clear floor and watch play resume."""
     page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     errors = []
@@ -820,11 +985,31 @@ def check_touch(browser, house):
     with page.expect_navigation(url=house, timeout=60000):
         page.locator('a[data-game="babyz"]').tap()
     expect(page.locator("#house-room")).to_have_text("Playroom")
+    check_menu_bar(page)
+    scene = page.locator('.scene[data-room="Playroom"]')
+    initial = scene.bounding_box()
+    open_menu(page, "settings")
+    page.locator("#house-original").tap()
+    view = page.locator(".room-viewport:visible")
+    native_width = int(page.locator("#house-controls").get_attribute("data-size").split(",")[0])
+    assert scene.bounding_box()["width"] == native_width
+    left = view.evaluate("node => node.scrollLeft")
+    assert left > 0
+    page.locator("#house-pan").tap()
+    expect(scene).to_have_js_property("inert", True)
+    point = view.bounding_box()
+    page.mouse.move(point["x"] + 100, point["y"] + 100)
+    page.mouse.down()
+    page.mouse.move(point["x"] + 200, point["y"] + 100, steps=5)
+    page.mouse.up()
+    assert view.evaluate("node => node.scrollLeft") < left
+    page.locator("#house-fit").tap()
+    expect(scene).to_have_js_property("inert", False)
+    assert scene.bounding_box() == initial
     name_baby(page, "touch")
     pose = page.locator("#room-entry-pose")
     now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
     page.clock.pause_at(now + timedelta(seconds=1))
-    scene = page.locator('.scene[data-room="Playroom"]')
     scene.evaluate('room => room.scrollIntoView({block: "center"})')
     expect(scene).to_have_css("touch-action", "none")
     point = pickup_point(page, pose)
@@ -870,14 +1055,40 @@ def check_touch(browser, house):
                 break
     assert len(frames) > 1 and not errors, (frames, frame, errors)
     check_teaching(page)
+    page.clock.resume()
+    import_twin(page, *adoption)
     assert not errors, errors
     page.close()
+
+
+def import_twin(page, file, source, stamp):
+    """Bring the one download into the independent phone household."""
+    roster = page.locator("#babyz-stock-list")
+    previous = roster.input_value()
+    page.once("dialog", lambda dialog: dialog.accept())
+    open_menu(page, "babies")
+    with page.expect_file_chooser() as picker:
+        page.locator("#babyz-stock-import").tap()
+    with page.expect_navigation(timeout=60000):
+        picker.value.set_files(file)
+    expect(roster.locator("option")).to_have_count(2)
+    assert set(roster.locator("option").all_text_contents()) == {baby_name("touch"), baby_name("second twin")}
+    assert roster.input_value() not in (previous, source)
+    expect(page.locator("#babyz-stock-name")).to_have_value(baby_name("second twin"))
+    expect(page.locator("#house-room")).to_have_text("Nursery")
+    expect(page.locator("#baby-care")).to_have_attribute("data-last-meal-time", stamp)
+    live = page.locator("#baby-live")
+    expect(live).to_have_attribute("data-appearance", "WGX")
+    expect(live).to_have_attribute("data-seed", TWIN_CODE.split("-")[0])
+    assert live.evaluate("data => JSON.parse(data.dataset.clothes).worn") == [
+        "Yellow TShirt", "Diamond Shorts", "Yellow Socks"]
 
 
 def check_teaching(page):
     """Use the Playroom's own vocabulary and a room toy without connecting a microphone."""
     say = page.locator("#babyz-say")
     word = page.locator("#babyz-say-word")
+    open_menu(page, "speech")
     expect(page.locator("#babyz-teach")).to_be_visible()
     assert say.get_attribute("data-mic") != "on"
     page.evaluate("""() => {
@@ -894,6 +1105,7 @@ def check_teaching(page):
     else:
         raise AssertionError((page.evaluate("lessons"), page.locator("#babyz-lesson").text_content()))
     expect(page.locator("#babyz-lesson")).to_contain_text("Yes or No")
+    page.keyboard.press("Escape")
     assert say.get_attribute("data-mic") != "on"
 
 
@@ -924,11 +1136,16 @@ def check(url):
             with page.expect_navigation(url=house, timeout=60000):
                 tile.click()
             expect(page.locator("#house-room")).to_have_text("Playroom")
+            hands = page.locator("#babyz-support-hand").evaluate("el => JSON.parse(el.textContent)")
+            assert [(f["x"], f["y"]) for f in hands] == [(14, 20), (14, 20), (12, 18), (12, 18)]
+            assert len({f["src"] for f in hands if f["src"].startswith("./assets/")}) == 4
             try:
+                check_menu_bar(page)
                 check_progress(page)
                 check_import(page)
                 check_code_adoption(page)
                 check_nursery_bottle(page)
+                adoption = download_twin(page)
                 check_framed_photo(page)
                 move_ball(page, stow=True)
                 archive = back_up(page)
@@ -942,7 +1159,8 @@ def check(url):
                 raise RuntimeError(f"Babyz house failed to load: {errors[:5]}")
             page.close()
             check_gallery_restore(browser, house, archive)
-            check_touch(browser, house)
+            check_touch(browser, house, adoption)
+            check_playmates(browser, house, visit=visit, name_baby=name_baby)
         finally:
             browser.close()
 

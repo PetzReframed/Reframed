@@ -26,7 +26,7 @@ function carGroups() {
 
 // A room 1024 by 768 whose floor's horizon lies at 100, and a car at `at` facing SW whose draws give `draws` in turn
 // and 0 after them. `others` are the toys a bump asks, each with its drawn rectangle.
-function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], beep = 7, chest, baby} = {}) {
+function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], beep = 7, chest, baby, guest} = {}) {
   const groups = carGroups(), timers = new Set(), sounds = [], events = [];
   const toy = new EventTarget();
   toy.addEventListener("babyz-event-to-all", event => events.push(event));
@@ -55,7 +55,8 @@ function carBody({at = [600, 150], draws = [], keys = new Set(), others = [], be
       assert.ok(value < range, `a draw of ${value} from ${range}`);
       return value;
     },
-    babyRect: () => baby?.rect, current: () => state.current, heading: () => state.heading,
+    roomBabies: () => guest ? [[baby, baby], [guest, guest]] : baby ? [[null, baby]] : [],
+    current: () => state.current, heading: () => state.heading,
     face: next => { state.heading = next; }, held: () => state.held, away: () => false,
     hidden: () => state.hidden, horizonAt: () => 100, dispatch: name => sounds.push(name),
     attach: driver => { state.driver = driver; },
@@ -149,6 +150,12 @@ test("the turn announces the car before the turning frames and tracks its curren
   car.state.hidden = false;
   car.state.driver.grab();
   car.state.held = true;
+  car.state.current = car.groups.GrabbedSW[0];
+  car.state.at = [480, 190];
+  assert.deepEqual(sprite.rect, [480, 190, 560, 270]);
+  car.state.at = [530, 100];
+  assert.deepEqual(sprite.rect, [530, 100, 610, 180]);
+  car.state.hidden = true;
   assert.equal(sprite.rect, null);
 });
 
@@ -237,6 +244,20 @@ test("a car pushes a small toy only when it comes before the chest and baby in d
     car.tick(6);
     assert.deepEqual(car.sounds, ["start", "crash", "start"]);
     assert.equal(pushes, expected);
+  }
+});
+
+test("a car bumps a visiting baby and pushes a toy only if the toy comes first", () => {
+  const rect = [600, 213, 700, 260], baby = {rect: [10, 20, 70, 90], style: {zIndex: "1"}};
+  const guest = {rect, style: {zIndex: "4"}};
+  for (const level of [null, "3", "5"]) {
+    const toy = {ownerSVGElement: {style: {zIndex: level}}};
+    let pushed = false;
+    const others = level ? [{toy, rect, size: 40, free: true, push: () => { pushed = true; }}] : [];
+    const car = carBody({draws: [2, 0], others, baby, guest});
+    car.tick(6);
+    assert.deepEqual(car.sounds, ["start", "crash", "start"]);
+    assert.equal(pushed, level === "3");
   }
 });
 

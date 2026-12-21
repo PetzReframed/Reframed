@@ -196,6 +196,37 @@ class InstalledMusicGoalTests(unittest.TestCase):
                           ("cmp", "edx, 0x1e"), ("je", "0x56afa7"), ("push", "0xc"), ("call", "dword ptr [edx + 0x68]"),
                           ("push", "8"), ("call", "dword ptr [edx + 0x68]")])
 
+    def test_plan_7_chooses_a_playmate_and_repeats_the_watch_or_resumes_the_dance(self):
+        # GetOtherChrzSprites and GetActiveGoalToken. GetIsBaby precedes the goal test.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x508), 0x5da8d6)
+        self.assertEqual(self.slot(GOAL_MANAGER_VTABLE, 0xc), 0x5ac5ba)
+        for step, code in ((10, 0x56ac8d), (12, 0x56b0be), (14, 0x56b26b)):
+            case = self.read(0x56b9d3 + step, 1)[0]
+            self.assertEqual(self.slot(0x56b99f, 4 * case), code)
+        # GoalToken constructs PlanToken at +0x40. The flag at goal +0xcc is plan +0x8c,
+        # regardless of the peer's plan ID. The winning partner goes into the link at +0x64.
+        self.assertEqual(self.at(0x5a9f22, 0x5a9f25, 0x56ac81, 0x56ad6b, 0x56ad75, 0x56adab,
+                                 0x56adb5, 0x56adc0, 0x56adc8, 0x56ae0a),
+                         [("add", "ecx, 0x40"), ("call", "0x5a900f"), ("mov", "byte ptr [eax + 0x8c], 0"),
+                          ("call", "dword ptr [eax + 0x1c]"), ("je", "0x56afa7"),
+                          ("call", "dword ptr [eax + 0xc]"), ("je", "0x56afa7"),
+                          ("mov", "dl, byte ptr [ecx + 0xcc]"), ("jne", "0x56afa7"), ("add", "ecx, 0x64")])
+        # Step 12 resumes at 8 after interruption. Watch the partner with the sitting action from
+        # GetNearestActionForCorePose(0). Replace the emotion with type 4 about the same partner.
+        self.assertEqual(self.at(0x56b0c1, 0x56b0cb, 0x56b0d5, 0x56b0de, 0x56b0e8, 0x56b0fe, 0x56b11f,
+                                 0x56b128, 0x56b12a, 0x56b12c, 0x56b135, 0x56b16a, 0x56b186, 0x56b195,
+                                 0x56b1ce, 0x56b1d4),
+                         [("mov", "dword ptr [eax + 0x4c], 8"), ("mov", "byte ptr [ecx + 0x8c], 1"),
+                          ("mov", "eax, dword ptr [edx + 0x70]"), ("push", "0"),
+                          ("call", "dword ptr [edx + 0x994]"), ("call", "dword ptr [edx + 0x840]"),
+                          ("call", "dword ptr [eax + 0x18]"), ("push", "0x64"), ("push", "0xa"),
+                          ("call", "0x4f9165"), ("push", "0x4b"), ("add", "ecx, 0x64"), ("push", "4"),
+                          ("call", "0x5a24f0"), ("call", "dword ptr [eax + 0x10]"),
+                          ("mov", "dword ptr [ecx + 0x50], eax")])
+        self.assertEqual(self.at(0x56b27e, 0x56b28b, 0x56b28d, 0x56b2a7, 0x56b2af, 0x56b2c9),
+                         [("cmp", "edx, 0x4b"), ("je", "0x56b2af"), ("push", "0xc"),
+                          ("call", "dword ptr [eax + 0x68]"), ("push", "8"), ("call", "dword ptr [eax + 0x68]")])
+
     def test_plan_7_s_running_phase_and_clean_up(self):
         # The tail returns for another plan, runs phase 1 and fails the plan for a player in a container.
         self.assertEqual(self.at(0x56b438, 0x56b454, 0x56b478, 0x56b49b),

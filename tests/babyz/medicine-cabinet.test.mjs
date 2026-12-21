@@ -254,6 +254,23 @@ test("a Towel scrubs only the upper half of a baby that the tub holds", () => {
   assert.deepEqual(sounds, ["babyz-towel-pickup", "babyz-towel-scrub"]);
 });
 
+test("the Towel uses the upper half only for the visitor in the tub", () => {
+  const sounds = [], {clock, advance} = clockWith(new Map());
+  const {toy, scene} = cabinetToy("clothes-closet-towel", "towel",
+                                   [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["Scrubbing", 3]], sounds,
+                                   {toySize: "100"});
+  const tub = {rect: [75, 75, 125, 125], bathtub: true};
+  const babies = new Map([[{}, {rect: [175, 75, 225, 125]}], [{}, tub]]);
+  scene.dispatchEvent = ({detail}) => { if (detail?.toyTargets) detail.babies = babies; };
+  bindNurseryToy(toy, clock);
+  toy.listeners.pointerdown({...HAND, clientX: 390, clientY: 445});
+  advance();
+  assert.deepEqual(sounds, ["babyz-towel-pickup"]);
+  tub.bathtub = false;
+  advance();
+  assert.deepEqual(sounds, ["babyz-towel-pickup", "babyz-towel-scrub"]);
+});
+
 test("the Blue Brush strokes the top of the baby's head, once each time its UsedA frames end", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pagehide} = clockWith(records);
@@ -299,6 +316,22 @@ test("the Blue Brush strokes the top of the baby's head, once each time its Used
   assert.deepEqual([sounds.at(-1), shown()], ["babyz-blue-brush-drop", ["RestingA 0"]]);
   assert.deepEqual(JSON.parse(records.get("babyz:Clothes Closet:toy:clothes-closet-blue-brush-closet-1")),
                    {rect: [190, 60, 226, 96], friction: 29, elasticity: 15, size: 40});
+});
+
+test("the Blue Brush tests each visitor's own ball 35", () => {
+  const sounds = [], {clock, advance} = clockWith(new Map());
+  const {toy, scene} = cabinetToy("clothes-closet-blue-brush-closet-1", "blue-brush",
+                                  [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["UsedA", 2]], sounds);
+  const rect = [75, 60, 125, 125], visitor = {rect, headY: 90};
+  const babies = new Map([[{}, {rect: [175, 75, 225, 125], headY: 90}], [{}, visitor], [{}, {rect}]]);
+  scene.dispatchEvent = ({detail}) => { if (detail?.heads) detail.babies = babies; };
+  bindNurseryToy(toy, clock);
+  toy.listeners.pointerdown({...HAND, clientX: 218, clientY: 160});
+  advance();
+  assert.deepEqual(sounds, ["babyz-blue-brush-pickup"]);
+  visitor.headY++;
+  advance();
+  assert.deepEqual(sounds, ["babyz-blue-brush-pickup", "babyz-blue-brush-stroke"]);
 });
 
 test("the Thermometer held over the baby's head reads its illness, one beep for each step it climbs", () => {
@@ -358,6 +391,35 @@ test("the Thermometer held over the baby's head reads its illness, one beep for 
   const record = records.get("babyz:Clothes Closet:toy:clothes-closet-thermometer-closet-1");
   const {friction, elasticity} = JSON.parse(record);
   assert.deepEqual([friction, elasticity], [60, 50]);
+});
+
+test("the Thermometer restarts on a different head and reads the first one it touches in drawing order", () => {
+  const sounds = [], {clock, advance} = clockWith(new Map());
+  const steps = Array.from({length: 7}, (_, step) => ["On" + (step + 1), 1]);
+  const {toy, shown, scene} = cabinetToy("clothes-closet-thermometer-closet-1", "thermometer",
+                                        [["RestingA", 1], ["Off", 1], ["DroppedA", 1], ...steps], sounds,
+                                        {toySize: "100", values: {brain5: "0"}});
+  const rect = [75, 60, 125, 125];
+  const babies = new Map([
+    [{style: {zIndex: "12"}}, {rect, headY: 90, illness: 30}],
+    [{style: {zIndex: "2"}}, {rect: [175, 60, 225, 125], headY: 90, illness: 0}],
+    [{style: {zIndex: "3"}}, {rect, headY: 90, illness: 90}],
+  ]);
+  scene.dispatchEvent = ({detail}) => { if (detail?.heads) detail.babies = babies; };
+  bindNurseryToy(toy, clock);
+  const run = count => { for (let i = 0; i < count; i++) advance(); };
+  const beeps = () => sounds.filter(sound => sound === "babyz-thermometer-beep").length;
+  toy.listeners.pointerdown({...HAND, clientX: 520, clientY: 360});
+  run(17);
+  assert.equal(beeps(), 1);
+  // Switch heads with no empty update in between. The first baby is now a miss on every scan.
+  toy.listeners.pointermove({...HAND, clientX: 420, clientY: 360});
+  run(16);
+  assert.equal(beeps(), 1);
+  run(1);
+  assert.equal(beeps(), 2);
+  run(16 + 6 * 4 + 1);
+  assert.deepEqual([beeps(), shown()], [8, ["On7 0"]]);
 });
 
 test("a new baby, whose illness is 0, reads 4 on the Thermometer, and a grab after a release starts over", () => {

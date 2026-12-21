@@ -49,6 +49,88 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x58812e, "ff929c060000")
         self.same(0x58814c, "ff9294060000")
 
+    def test_tugging_a_toy_from_the_baby_takes_ten_updates_and_can_start_a_cry(self):
+        for offset, target in ((0x698, 0x55b0f9), (0x174, 0x42d760), (0x420, 0x5d5961), (0x430, 0x5d5d69),
+                               (0x4a8, 0x5d8114), (0x5b8, 0x434d05), (0x878, 0x52ec68)):
+            self.assertEqual(self.read(BABY_VTABLE + offset, 4), struct.pack("<I", target), hex(offset))
+        # RunUpdate calls HandleUserTugging before tickling. No control sprite clears the count.
+        self.same(0x588110, "ff9298060000")
+        self.same(0x55b12b, "ff9274010000")
+        self.same(0x55b15a, "c7805874000000000000")
+        self.same(0x55b16f, "8b91fc390000")
+        # Start on a new press. Continue on a held press if the count is positive.
+        self.same(0x55b193, "83b858740000007523")
+        self.same(0x55b1a4, "8a91f605000085d27411")
+        self.same(0x55b1b5, "8a88f705000085c97428")
+        self.same(0x55b1d9, "8a88f605000085c90f849e000000")
+        # GetSpriteLocation1(cursor) inside GetSpriteDrawRect1(toy), excluding the right and bottom edges.
+        self.same(0x55b200, "ff9220040000")
+        self.same(0x55b227, "ff9030040000")
+        self.same(0x55b247, "3b45dc7c24")
+        self.same(0x55b24f, "3b4de47d1c")
+        self.same(0x55b257, "3b55e07c14")
+        self.same(0x55b25f, "3b45e87d0c")
+        # Release resets the count. Before ten the cursor follows the toy's draw point.
+        self.same(0x55b28b, "c7825874000000000000")
+        self.same(0x55b2ab, "8b915874000083c201")
+        self.same(0x55b2ba, "899058740000")
+        self.same(0x55b2c6, "83b9587400000a7d30")
+        self.same(0x55b2db, "ff5240")
+        self.same(0x55b2f7, "ff5244e9d6020000")
+        # DetachSprites(-1,666), AttachedToGrabbing, then RequestBabyVocalization(8,1).
+        self.same(0x55b2ff, "689a0200006aff")
+        self.same(0x55b314, "ff92a8040000")
+        self.same(0x55b322, "ff92f80200006a016a08")
+        self.same(0x55b33a, "ff92b80500006a4b")
+        # At 75 percent start a cry about the toy. Otherwise add emotion 2 for a while.
+        self.same(0x55b350, "ff929403000025ff00000085c0742a")
+        self.same(0x55b367, "ff9240020000506a00")
+        self.same(0x55b37e, "ff9278080000")
+        self.same(0x55b389, "6a32")
+        self.same(0x55b3a8, "6a046a02e8b4ddf9ff")
+        self.same(0x55b3bc, "6a0a6a03e8a0ddf9ff")
+        self.same(0x55b3d8, "6bc00e506a196a4b")
+        self.same(0x55b41b, "8b55ec52e8ec2cedff")
+        self.same(0x55b42a, "6a02")
+        self.same(0x55b439, "e8b2700400")
+        # A positive count skips tickling. The eighth sound type maps to action 109.
+        self.same(0x55b5f5, "83b858740000007f12")
+        self.same(0x434d33, "83e901")
+        self.same(0x434d46, "ff2495e44e4300")
+        self.same(0x434f00, "df4d4300")
+        self.same(0x434de2, "c782187500006d000000")
+
+    def test_the_empty_hand_touches_the_baby_and_renews_a_crying_touch(self):
+        # WhichBallBeingPet accepts an empty hand, skipping the toy type checks, but requires the mouse button.
+        self.same(0x5ce66f, "a174857c008945b48b4db4894dfcc645f801837dfc007458")
+        self.same(0x5ce6df, "a158487c0033c98a88f605000085c90f8405020000")
+        # HandleTickling refuses the empty hand in state 46 (BabyStateSuckleSprite), accepts it in any other.
+        self.same(0x55b7c7, "837dd400751b8b459c83b8b44500002e7506c645d001eb04c645d000")
+        # UpdateTicklingCursor reads the region (slot +0x738). Region 0 with the crying touch byte set clears
+        # that byte and returns. Otherwise it keeps the current update at +0x7454.
+        self.same(0x5cee8e, "8b45fc8b108b4dfcff92380700008b4dfc898168530000")
+        self.same(0x5ceea5, "8b55fc83ba6853000000751e")
+        self.same(0x5ceeb1, "8b45fc33c98a886c53000085c9740f8b55fcc6826c53000000e997000000")
+        self.same(0x5ceecf, "8b45fc8b0d58487c008b917c060000899054740000")
+
+    def test_the_high_chair_limits_the_same_bare_touch_to_the_upper_half(self):
+        # The changing table, bath and couch pass false to CheckForScrubbingOrTickling and keep its answer.
+        self.same(0x5c4dec, "6a008b45c48b108b4dc4ff92140700008845d0")
+        self.same(0x5c949c, "6a008b4dc48b118b4dc4ff92140700008845d0")
+        self.same(0x5c79b0, "6a008b55c88b028b4dc8ff90140700008845d4")
+        # High chair state 25 passes true and reads its count next, discarding the answer.
+        self.same(0x5c577f, "6a018b4db88b118b4db8ff92140700008b45b88b8864750000")
+        # True replaces the bottom of the baby's rectangle with the midpoint between top and bottom.
+        self.same(0x5cb0c1, "8b450825ff00000085c0743a8b45f80345f0992bc2d1f88945d4")
+        self.same(0x5cb0ef, "8b55d48955e08b45dc8945e48b4de0894de88b55e88955f8")
+        # The empty hand branches to the cursor sprite rectangle test, which false skips.
+        self.same(0x5cb107, "a174857c008945d08b4dd0894dfc837dfc000f84e3000000")
+        self.same(0x5cb202, "8b4d0881e1ff00000085c974758b15a0717c008b028b0da0717c00ff50388945c8")
+        self.same(0x5cb223, "8b4dc88b113b55f47d2a8b45c88b48043b4df87d1f8b55c88b42083b45ec7e148b4dc88b510c3b55f07e09")
+        # Both paths need a hit ball. A hit calls UpdateTicklingCursor and returns true.
+        self.same(0x5cb284, "8b4dc08b118b4dc0ff92200700008bf06a008b45c08b108b4dc0ff92540100003bf00f84bd000000")
+        self.same(0x5cb35f, "ff924c070000b001")
+
     def test_the_regions_of_the_balls(self):
         # WhichRegionBeingPet reads a byte for ball + 1 and jumps through five cases, which give regions 0, 3, 7, 1
         # and 6 in the order of the byte's values.
@@ -72,6 +154,43 @@ class InstalledTicklingTests(unittest.TestCase):
         self.same(0x5cdb4b, "68ae020000")
         self.same(0x5cdb8b, "68ab020000")
         self.same(0x5cdbcb, "68b1020000")
+
+    def test_tickling_tells_other_babies_to_greet_or_look_at_the_player_and_call(self):
+        for offset, target in ((0x578, 0x588a4d), (0x410, 0x52fe98), (0x8c4, 0x5605d8), (0x394, 0x4113d0),
+                               (0x510, 0x419a80), (0x788, 0x57ed8f), (0x5b8, 0x434d05)):
+            self.assertEqual(self.read(BABY_VTABLE + offset, 4), struct.pack("<I", target), hex(offset))
+        # BabyStateTickling counts accepted PopScript calls. The first skips the one percent draw.
+        self.same(0x5cce37, "c7821876000000000000")
+        self.same(0x5cd166, "ff907805000025ff00000085c07405e9980b0000")
+        self.same(0x5cd17d, "8b911876000083c2018b45e8899018760000")
+        self.same(0x5cd6a2, "83ba18760000017426")
+        self.same(0x5cd6ab, "ff152c846c00c1f80299b964000000f7f933c083fa010f9cc0")
+        self.same(0x5cd6cb, "0f846d020000")
+        # Skip itself and PushEvent(27) with the tickled baby as the second sprite.
+        self.same(0x5cd891, "3b45e874308b4de8518b15108c7c00526a1b")
+        self.same(0x5cd8c0, "ff9210040000")
+        # EventBaby checks AlreadyInvolvedWith, then jumps by event minus 19.
+        self.same(0x531254, "ff90c408000025ff00000085c07405e977100000")
+        self.same(0x531344, "83e913")
+        self.same(0x531360, "ff2495ef225300")
+        self.assertEqual(self.read(0x5322ef + 4 * (27 - 19), 4), struct.pack("<I", 0x531ef1))
+        # Active priority 100 skips the draw. Otherwise a failed 20 percent draw
+        # gives goal 10 at priority at least 98, action 667 or 668 by the impression.
+        self.same(0x531f12, "8b40388945cc837dcc647509c645d001e93d030000")
+        self.same(0x531f27, "837dcc627d07c745cc620000006a14")
+        self.same(0x531f44, "ff929403000025ff00000085c07409c645d001e908030000")
+        self.same(0x531f63, "33c0837de4000f9ec0059b020000")
+        self.same(0x531fc1, "8b45cc506a0a")
+        # GetFreeToAutoLook, player with ear cock, sound type 5 or 1 with drama 1.
+        self.same(0x53227f, "ff901005000085c07456")
+        self.same(0x53228f, "8b91fc530000")
+        self.same(0x53229b, "6a01")
+        self.same(0x5322b2, "ff92880700006a0133c0837de4000f9ec04883e00483c00150")
+        self.same(0x5322d9, "ff92b8050000")
+        self.assertEqual(self.read(0x434ee4 + 4 * (5 - 1), 4), struct.pack("<I", 0x434d9f))
+        self.same(0x434da2, "c7821875000017000000")
+        self.assertEqual(self.read(0x434ee4, 4), struct.pack("<I", 0x434d4d))
+        self.same(0x434d50, "c7801875000076000000")
 
     def test_the_collision_list_excludes_bubbles(self):
         # HandleCollisions passes zero for all four options to GetAllToys. Its selector needs both adjective 0

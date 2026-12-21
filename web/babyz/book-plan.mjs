@@ -8,7 +8,7 @@
 // SHA-256 tells a later photo of the same name apart. own marks a photo that Put in Babybook kept for the book, which
 // the original saves in the book's own folder and asks about when its page is deleted. Being a babyz: name that is not
 // a baby's, a book is kept, backed up, restored and reset with the rooms' states (storage.mjs).
-import {BABYZ_STORAGE_PREFIX} from "./storage.mjs";
+import {BABYZ_STORAGE_PREFIX, readHouseRecord} from "./storage.mjs";
 
 const BOOK = BABYZ_STORAGE_PREFIX + "book:";
 // read_in_all_data_from_file reads at most 100 pages (VA 0x4fcec4), and a book of 100 takes no more (warning 100).
@@ -105,6 +105,50 @@ export function addPage(pages, photo, caption = NEW_CAPTION) {
   if (pages.length >= BOOK_PAGES) return {full: true};
   return {pages: [...pages, {photo, caption}], at: pages.length};
 }
+// Only the babies in the snapshot belong to dialog 201, even if the player
+// has since left the room. The list box sorts the names without case.
+export function picturedBooks(storage, ids) {
+  const names = ids.map(id => {
+    const record = readHouseRecord(storage, id);
+    if (!record) throw new Error("A baby in this photo is no longer in this household.");
+    return record.name;
+  });
+  if (new Set(names.map(name => name.toLowerCase())).size !== names.length) {
+    throw new Error("Two babies in this photo share a book name. Rename one first.");
+  }
+  return names;
+}
+
+// Read the books after the gallery has saved the snapshot. Keep later edits and
+// undo only our own changes if the browser refuses one of the writes. Books
+// sharing one image cannot delete it on behalf of the other readers.
+export function appendBookPhoto(storage, names, saved, caption) {
+  const photo = {key: saved.key, id: saved.id, own: names.length === 1};
+  const changes = names.map(name => {
+    const key = storedBookKey(storage, name) ?? bookKey(name), before = storage.getItem(key);
+    const result = addPage(before === null ? [] : readBook(before), photo, caption);
+    if (result.full) throw new Error(fullBook(name));
+    return {name, key, before, result, after: bookText(result.pages)};
+  });
+  const done = [];
+  try {
+    for (const change of changes) {
+      const {key, before, after} = change;
+      if (storage.getItem(key) !== before) throw new Error("A Baby Book changed in another window.");
+      storage.setItem(key, after);
+      done.push(change);
+    }
+  } catch (error) {
+    for (const {key, before, after} of done.reverse()) {
+      if (storage.getItem(key) !== after) continue;
+      if (before === null) storage.removeItem(key);
+      else storage.setItem(key, before);
+    }
+    throw error;
+  }
+  return changes;
+}
+
 // Insert Page puts the page before the one shown, or first from the cover (on_insert_baby_book_page, VA 0x500d22).
 // From the cover the book stays at the cover. From a page the original means to show the new page but shows the cover
 // (babyz/bugs/original/insert-page-and-move-page-turn-the-book-back-to-its-cover.md); the page shows the new page.
@@ -198,10 +242,22 @@ export const BOOK_MENU = Object.freeze([
   null, {item: "close", text: "Close Baby Book"}]);
 
 // The small dialogs in dialog units of MS Sans Serif 8 (camera-plan.mjs dialogPixels), each control's rect
-// [x, y, width, height]. Dialog 203 chooses a book and dialog 204 where a page goes, as the executable's resource has
-// them (tests/babyz/test_installed_media.py compares them). The other three are the page's own: the photo of the
+// [x, y, width, height]. Dialog 201 puts a group shot into selected books, dialog 203 chooses a book
+// and dialog 204 where a page goes (tests/babyz/test_installed_media.py). The other three are the page's own: the photo of the
 // Picture Gallery that the original's file box asks for, a name for the book of a baby the page knows by no name, and
 // the original's message boxes.
+export const GROUP_PHOTO = Object.freeze({
+  caption: "There are multiple Babyz in the picture...", width: 237, height: 242, controls: Object.freeze([
+  {id: 1233, name: "ok", text: "Add Photo", rect: [167, 29, 50, 14]},
+  {id: 1232, name: "cancel", text: "Cancel", rect: [167, 46, 50, 14]},
+  {id: 1229, name: "text", text: "Please highlight and choose which baby book(s) to add the photo to.",
+    rect: [21, 7, 159, 18]},
+  {id: 1230, name: "caption", rect: [27, 142, 178, 83]},
+  {id: 1231, name: "prompt", text: "Please type in the text that will appear as a caption for the photo. This caption will appear with all copies of the photo.",
+    rect: [55, 106, 132, 28]},
+  {id: 1240, name: "list", rect: [20, 29, 134, 70]},
+  {id: 1234, name: "all", text: "Add to all baby books", rect: [167, 76, 50, 21]},
+])});
 export const CHOOSE_BOOK = Object.freeze({caption: "Choose Baby Book", width: 187, height: 116, controls: Object.freeze([
   {id: 1244, name: "text", text: "Please select the baby book you would like to open, from the list below.",
     rect: [17, 7, 152, 20]},

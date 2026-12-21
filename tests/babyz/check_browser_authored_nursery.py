@@ -60,14 +60,20 @@ def authored_save():
     return bytes(header) + body + b"pfmagic2\0" + portrait * 2
 
 
-def authored_kept_save():
+def authored_kept_save(*, play_time=None):
     """The baby the page keeps: a body laid out as PetzInfoPOD::StreamOut writes it (babyz/feeding.md), counted here
     without the care-field tool: the marker, 74 packed bytes, a 0x960-byte block and the nine brain values."""
     header = bytearray(0x435)
     struct.pack_into("<256s", header, 2, baby_name("kept").encode("cp1252"))
     struct.pack_into("<i", header, 0x431, 2)
-    body = (b"pfmagic1\0" + bytes(range(74)) + bytes(0x960) + struct.pack("<9i", 99, 47, 50, 3, 4, 5, 6, 7, 12)
-            + b"authored history\0")
+    fields = bytearray(range(74))
+    brains = (99, 47, 50, 3, 4, 5, 6, 7, 12)
+    if play_time is not None:
+        # A long absence advances the Kitchen fixture's pox to 50. Its first update in the hand
+        # then caps energy at zero. A toy search needs a well baby returning without an absence.
+        struct.pack_into("<i", fields, 66, int(play_time.timestamp()))
+        brains = (99, 47, 50, 0, 0, 0, 0, 7, 12)
+    body = b"pfmagic1\0" + fields + bytes(0x960) + struct.pack("<9i", *brains) + b"authored history\0"
     struct.pack_into("<IHH", header, 0x318, 0x0acb0002, 0, sum(body) & 0xffff)
     struct.pack_into("<H", header, 0x31c, sum(header) & 0xffff)
     return bytes(header) + body + b"pfmagic2\0" + struct.pack("<I", len(PORTRAIT)) + PORTRAIT
@@ -252,7 +258,7 @@ def check_input(browser, url, touch):
 
 
 @contextmanager
-def authored_nursery_server(live=""):
+def authored_nursery_server(live="", *, play_time=None):
     """The authored Nursery served through the production handler, with `live`, the markup of a live baby, before the
     playback's module."""
     root = Path(__file__).resolve().parents[2]
@@ -271,7 +277,7 @@ def authored_nursery_server(live=""):
         windows = (root / "web/babyz/window-state.mjs").read_text(encoding="utf-8")
         page = page.replace("<!-- window state -->", f'<script type="module">{windows}</script>')
         page = page.replace("<!-- page modules -->", import_map(ROOM_MODULES))
-        page = page.replace("<!-- storage panel -->", storage_panel("Nursery", authored_kept_save()))
+        page = page.replace("<!-- storage panel -->", storage_panel("Nursery", authored_kept_save(play_time=play_time)))
         write_hosted_nursery(page.replace("<!-- save panel -->", save_copy_panel()), route)
         store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
         base = handler_for(store, runtime_config={}, web_root=route,
@@ -877,7 +883,7 @@ def check_treat(browser, url):
         # Every 7th update offers the held cracker, and the seated state hands the baby to the hand-fed state, which
         # opens the mouth and bites the cracker 0 pixels away: the module lets go of it and deletes it.
         assert updates(20, lambda: heard("babyz-treat-eaten")), "the baby did not bite the cracker"
-        assert heard("babyz-treat-eaten") == [{"toy": CRACKER}], page.evaluate("window.feeding")
+        assert heard("babyz-treat-eaten") == [{"toy": CRACKER, "actor": "main"}], page.evaluate("window.feeding")
         expect(cracker).to_have_count(0)
         assert page.evaluate("key => localStorage.getItem(key)", "babyz:Kitchen:toy:" + CRACKER) is None
         assert page.evaluate("() => localStorage.getItem('babyz:Kitchen:toys')") is None
@@ -2086,6 +2092,7 @@ WALK_BABY = {
     "ballPoints": {"data-landing-ball": 1, "data-grab-center": 0, "data-glue-ball": 0, "data-pivots": [0, 1, 0]}}
 # The scripts of that baby: the walk's rotation aims from its first frame on, and a spin's from its third frame to its
 # fifth, about the pivot ball it sets before the third.
+PLAY_START = datetime(2026, 1, 1, tzinfo=timezone.utc)
 WALK_SCRIPTS = {
     **IDLE_SCRIPTS,
     "spins": {363: {"group": "spin-363-", "aim": [2, 4], "pivot": [2, 71]},
@@ -2118,7 +2125,7 @@ def check_walk(browser, url):
             route.fulfill(response=response, headers=headers, body=body)
 
         page.route(url, with_scripts)
-        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        start = PLAY_START
         page.clock.install(time=start)
         page.goto(url)
         page.clock.pause_at(start + timedelta(minutes=1))
@@ -2159,13 +2166,14 @@ def check_walk(browser, url):
         page.mouse.up()
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#landing-1")
+        expect(page.locator("#babyz-storage")).to_have_attribute("data-brain3", "0")
+        assert int(page.locator("#babyz-storage").get_attribute("data-energy")) >= 11
 
         def place():
             return [float(value) for value in pose.get_attribute("transform")[len("translate("):-1].split()]
 
-        # A movable toy shown in the room, 20 pixels square, 20 pixels above the baby's place. The room shows no care
-        # line, so the page reads the kept baby's values from the storage panel (babyz/storage.md): its brain value 3
-        # is 3, at most 49, and the filter of the goal makes no draw for it. It draws for its match, for the shelf's
+        # A movable toy shown in the room, 20 pixels square, 20 pixels above the baby's place.
+        # The baby's energy, fullness and health pass the filter. It draws for its match, for the shelf's
         # toys and for the toy (words 0). Word 1804, a 451 of the 503, passes the babble, the idle goal and
         # LookAroundAtToys and draws the goal. Word 80, a 20, selects the pick-up plan, word 200, a 50, asks for no
         # sound, word 40, a 10, leaves the baby standing, and every draw after them is 0. The page lists the frames
@@ -2271,7 +2279,7 @@ def check_pick_up(browser, url):
             route.fulfill(response=response, headers=headers, body=body)
 
         page.route(url, with_scripts)
-        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        start = PLAY_START
         page.clock.install(time=start)
         page.goto(url)
         page.clock.pause_at(start + timedelta(minutes=1))
@@ -2307,6 +2315,8 @@ def check_pick_up(browser, url):
         page.mouse.up()
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#landing-1")
+        expect(page.locator("#babyz-storage")).to_have_attribute("data-brain3", "0")
+        assert int(page.locator("#babyz-storage").get_attribute("data-energy")) >= 11
         # A movable toy 20 pixels square, 10 pixels below the baby's place and so below the horizon: the walk ends at
         # once, within reach of the baby's chest and straight ahead of a baby turned to the player. The draws are those
         # of check_walk, and every draw after them is 0. The page lists the frames it shows and the toy's events.
@@ -4268,11 +4278,11 @@ def main():
             if full or args.walk_only:
                 live = (f'<script type="application/json" id="baby-live">{json.dumps(WALK_BABY, separators=(",", ":"))}'
                         f'</script>{module_script(LIVE_MODULE)}')
-                with authored_nursery_server(live) as served:
+                with authored_nursery_server(live, play_time=PLAY_START) as served:
                     check_walk(browser, served)
                 live = (f'<script type="application/json" id="baby-live">{json.dumps(PICK_BABY, separators=(",", ":"))}'
                         f'</script>{module_script(LIVE_MODULE)}')
-                with authored_nursery_server(live) as served:
+                with authored_nursery_server(live, play_time=PLAY_START) as served:
                     check_pick_up(browser, served)
         finally:
             browser.close()

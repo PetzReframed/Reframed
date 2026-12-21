@@ -14,7 +14,7 @@ const A = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 2]];
 // A toy of `kind` with the authored `groups`, each frame 36 pixels square, in a 256 by 240 room over four 64-pixel
 // floor columns, which the baby holds at (100, 20). `draws` are the values of (rand() >> 2) the toy takes, in order.
 // `shown` lists each frame the module shows, as its group and its place in it, and `sounds` the events of the toy.
-function heldToy(kind, groups, draws = []) {
+function heldToy(kind, groups, draws = [], roomMaterials = "dddd,d55d,dddd,dddd") {
   const timers = new Set(), shown = [], sounds = [], heard = {};
   const clock = {
     Math: {random: () => (draws.shift() ?? 0) * 4 / 32768}, performance: {now: () => 1000},
@@ -22,7 +22,7 @@ function heldToy(kind, groups, draws = []) {
     setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
   };
-  const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
+  const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials}};
   const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
                  querySelectorAll: () => [], addEventListener() {}};
   const frames = Object.fromEntries(groups.map(([group, count]) => [group, Array.from({length: count}, (_, index) => ({
@@ -108,6 +108,17 @@ test("a plush shows the Chew group its draw names, without a resting frame after
   }
 });
 
+test("a held plush plays its own recording before the ground at its draw point and then its ordinary drop", () => {
+  // Only the cell under the held frame's centre (118, 38) is wet.
+  const {sounds, use} = heldToy("dogz-plush", [...A, ["ChewA", 2]], [0, 0, 0, 10, 4, 10], "dcdd,dddd,dddd,dddd");
+  use();
+  assert.deepEqual(sounds, ["babyz-dogz-plush-own4", "babyz-event-to-all", "babyz-surface-wet", "babyz-dogz-plush-drop"]);
+  // The quiet period keeps the plush's own recording from playing again.
+  sounds.length = 0;
+  use();
+  assert.deepEqual(sounds, ["babyz-surface-wet", "babyz-dogz-plush-drop"]);
+});
+
 test("the Rubber Ducky squeaks and shows no frame, and the Rag and the Towel only play their slow drop", () => {
   for (const kind of ["ducky", "rag", "towel"]) {
     const {shown, sounds, advance, use} = heldToy(kind, [...A, ["UsedA", 2], ["Scrubbing", 2]], [0, 0]);
@@ -129,7 +140,10 @@ test("the Blue Brush and the Medicine Bottle answer a use with no frame and no s
 
 test("a toy the hand has taken from the baby ignores the baby's use", () => {
   const {toy, shown, sounds, use} = heldToy("firetruck", A, [0, 0]);
-  toy.pointerdown(HAND);
+  toy.pointerdown({...HAND, clientX: 118, clientY: 38});
+  for (let i = 0; i < 10; i++) toy["babyz-toy-tug"]({detail: {actor: "main"}});
+  assert.equal(toy.dataset.babyHolder, undefined);
+  assert.equal(toy["aria-pressed"], "true");
   shown.length = sounds.length = 0;
   use();
   assert.deepEqual([shown, sounds], [[], []]);
@@ -157,6 +171,45 @@ test("the baby's swat plays one use of a train or plush while a throw only pushe
   const thrown = roomToy("train", groups);
   thrown.tell("babyz-toy-swat", {dx: 50, dy: 0});
   assert.deepEqual([thrown.shown, thrown.sounds], [[], ["babyz-train-drop"]]);
+});
+
+test("a swat of the offered Train plays its UsedA sequence in the hand and a cancelled grab stops it", () => {
+  const {toy, shown, sounds, advance, tell} = roomToy("train", [...A, ["UsedA", 3]]);
+  toy.dataset.toySize = "100";
+  const scene = toy.closest();
+  toy.pointerdown(HAND);
+  const held = toy.transform;
+  shown.length = sounds.length = 0;
+  tell("babyz-toy-swat", {dx: 50, dy: 0, use: true});
+  assert.deepEqual([shown, sounds], [[], []]); // A push from before the grab has no claim.
+  tell("babyz-toy-swat", {dx: 50, dy: 0, use: true, offered: true});
+  advance();
+  assert.deepEqual([shown, sounds], [["UsedA 0", "UsedA 1"], ["babyz-train-drop"]]);
+  assert.equal(scene.dataset.heldToy, toy.id);
+  assert.equal(toy.transform, held);
+  toy.pointercancel(HAND);
+  advance();
+  assert.equal(scene.dataset.heldToy, undefined);
+  assert.equal(shown.at(-1), "RestingA 0");
+});
+
+test("a swat knocks the offered Drum from the hand and a later pointer release cannot drop it again", () => {
+  const {toy, sounds, advance, tell} = roomToy("drum", [...A, ["Beats", 2]]);
+  toy.dataset.toySize = "100";
+  const [x, y] = at(toy);
+  toy.pointerdown({...HAND, clientX: x + 18, clientY: y + 27});
+  toy.pointermove({...HAND, clientX: 400, clientY: 320});
+  assert.equal(toy.closest().dataset.heldToy, toy.id);
+  sounds.length = 0;
+  tell("babyz-toy-swat", {dx: 50, dy: 0, use: true, offered: true});
+  assert.equal(toy.closest().dataset.heldToy, undefined);
+  assert.equal(toy["aria-pressed"], "false");
+  assert.deepEqual(sounds, ["babyz-drum-drop"]);
+  const position = at(toy);
+  toy.pointerup(HAND);
+  assert.deepEqual(at(toy), position);
+  advance();
+  assert.ok(at(toy)[0] > position[0]);
 });
 
 test("a toy without UsedA in the room sounds from speed 30 and shows no DroppedA", () => {

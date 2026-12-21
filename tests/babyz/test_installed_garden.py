@@ -22,6 +22,7 @@ from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names, room_records
+from tests.babyz.test_room_toys import toy_attributes
 from tools.babyz.chest import CHEST_FOLDER, CHESTS
 from tools.babyz.closet import CLOSETS, TOY_KINDS, closet_toys
 from tools.babyz.nursery_browser import SEED_GROUPS, SEEDS, filmstrip_group, movable_toy_view, saved_toy_placements
@@ -417,6 +418,9 @@ class InstalledGardenTests(unittest.TestCase):
         base = exe.OPTIONAL_HEADER.ImageBase
         imports = {item.address: item.name for entry in exe.DIRECTORY_ENTRY_IMPORT for item in entry.imports}
         self.assertEqual(imports[0x6c86d4], b"SetTimer")
+        self.assertEqual(imports[0x6c860c], b"PeekMessageA")
+        self.assertEqual(imports[0x6c86cc], b"PostMessageA")
+        self.assertEqual(exe.get_string_at_rva(0x784ac8 - base), b"Hyper Mode")
         for address, code in (
             # PetzApp::Run requests 30 ms for timer 0x3eb. DoWndProc routes it to DoWM_TIMER and the two
             # DoDrawFrame routines run the frame, increment the frame counter and call Oberon::Run.
@@ -424,6 +428,18 @@ class InstalledGardenTests(unittest.TestCase):
             (0x50b2b7, "817d10eb030000750f8b4da8e877070000"), (0x50bb2f, "e806efffff"),
             (0x50aa8c, "e8a86b1000"), (0x6116c7, "8b827c06000083c0018b0d58487c0089817c060000"),
             (0x6117ae, "e8d41afeff"),
+            # The skip count, a draw in progress and a room transition can suppress an update.
+            (0x50ba76, "8b0d60487c0083793000743e"), (0x50bac0, "8b55d833c08a420485c07405"),
+            (0x6116a2, "b910747c00e83618feff8845848b4d8481e1ff00000085c97405e9a2030000"),
+            # Hyper Mode defaults to off. Only with it on and the queue empty does DoWM_TIMER
+            # post another WM_TIMER for 0x3eb after the draw.
+            (0x4cacef, "c6400900"), (0x4cc811, "6a016a0068c84a7800b990167c00e84ed7ffff8b4df4884109"),
+            (0x50bb54, "8b1558487c0033c08a420985c07435"),
+            (0x50bb6f, "ff150c866c0085c0751f6a0068eb03000068130100008b1558487c008b82f407000050ff15cc866c00"),
+            # GetSecondsSinceFrame divides elapsed frames from +0x67c by 14. BabySprite::RunUpdate
+            # checks the same counter modulo 14 for one decrement, then continues to HandleBiorhythms.
+            (0x5d69f7, "a158487c008b807c0600002b450899b90e000000f7f9"),
+            (0x58770c, "8b0d58487c008b817c06000099b90e000000f7f985d2753a"), (0x58814c, "ff9294060000"),
             # The room's RunAlways and RunUpdate, then Host's calls to those two slots of its sprites.
             (0x5f32cd, "ff5204"), (0x5f32e7, "ff5208"), (0x5e39cf, "ff5204"), (0x5e3a87, "ff5008"),
         ):
@@ -503,19 +519,28 @@ class RebuiltGardenTests(unittest.TestCase):
                     dx, dy = centering_offset({"left": left, "top": top, "right": right, "bottom": bottom},
                                               points[name])
                     element = view(html, toy_id)
-                    self.assertTrue(element.startswith(
-                        f'<svg class="movable-toy" viewBox="0 0 1024 768"><g id="{toy_id}" '
-                        f'data-toy-kind="{TOY_KINDS[name]}" tabindex="0" role="button" aria-label="{name}" '
-                        f'aria-pressed="false" data-room="Back Yard" data-toy-size="100" '
-                        f'transform="translate({dx} {dy})">'), element[:300])
+                    frame, toy = toy_attributes(element)
+                    self.assertEqual(frame, {"class": "movable-toy", "viewbox": "0 0 1024 768"})
+                    self.assertEqual(toy["id"], toy_id)
+                    self.assertEqual(toy["data-toy-kind"], TOY_KINDS[name])
+                    self.assertEqual((toy["role"], toy["tabindex"], toy["aria-pressed"]), ("button", "0", "false"))
+                    self.assertEqual(toy["aria-label"], name)
+                    self.assertEqual(toy["data-room"], "Back Yard")
+                    self.assertEqual(toy["data-toy-size"], "100")
+                    self.assertEqual(toy["transform"], f"translate({dx} {dy})")
                     self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
                                      [group for group, count in groups.items() for _ in range(count)])
                 # The seed's hidden model names no size and holds the groups a plant shows.
                 element = view(html, "back-yard-tulip-seed")
-                self.assertTrue(element.startswith(
-                    '<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="back-yard-tulip-seed" '
-                    'data-toy-kind="tulip-seed" tabindex="0" role="button" aria-label="Tulip" aria-pressed="false" '
-                    'data-room="Back Yard" transform="translate('), element[:300])
+                frame, toy = toy_attributes(element)
+                self.assertEqual(frame, {"class": "movable-toy", "display": "none", "viewbox": "0 0 1024 768"})
+                self.assertEqual(toy["id"], "back-yard-tulip-seed")
+                self.assertEqual(toy["data-toy-kind"], "tulip-seed")
+                self.assertEqual((toy["role"], toy["tabindex"], toy["aria-pressed"]), ("button", "0", "false"))
+                self.assertEqual(toy["aria-label"], "Tulip")
+                self.assertEqual(toy["data-room"], "Back Yard")
+                self.assertNotIn("data-toy-size", toy)
+                self.assertTrue(toy["transform"].startswith("translate("))
                 self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), seed_frames)
                 self.assertIn('<div class="scene" data-room="Back Yard" '
                               'data-seed-ground="0,464,1023,767;0,273,113,463;423,326,790,463;938,329,1023,463">', html)

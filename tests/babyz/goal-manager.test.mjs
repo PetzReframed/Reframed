@@ -38,6 +38,139 @@ function page({asleep = false, fails = () => false, words = []} = {}) {
 const goalsOf = manager => manager.slots.filter(slot => slot.id !== -1)
   .map(({id, priority, status}) => [id, priority, status]);
 
+function investigating(words, size = 40) {
+  const view = page({words}), toy = {}, steps = [];
+  const room = {present: true, near: true};
+  Object.assign(view, {
+    canInvestigate: item => room.present && item === toy,
+    toySize: () => size,
+    locomoteToSprite(item, options) {
+      assert.equal(item, toy);
+      assert.deepEqual(options, {reach: 100, tolerance: 32, area: 1, sit: true});
+      steps.push("approach");
+      return true;
+    },
+    watch(item, action) { assert.equal(item, toy); steps.push(action); },
+    reached(item, options) {
+      assert.equal(item, toy);
+      assert.equal(options.tolerance, 32);
+      return room.near;
+    },
+    learnToy(item) { assert.equal(item, toy); steps.push("learn"); },
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 16, priority: 75, sprite: toy});
+  goals.update();
+  return {goals, steps, room, view};
+}
+
+test("investigation can finish immediately or after approaching a small toy", () => {
+  const quick = investigating([29 * 4]);
+  assert.deepEqual(quick.steps, ["learn"]);
+  assert.deepEqual(goalsOf(quick.goals), []);
+  const close = investigating([30 * 4, 24 * 4]);
+  assert.deepEqual(close.steps, ["approach"]);
+  close.goals.setPlanStepStatus(3);
+  assert.deepEqual(close.steps, ["approach", "learn"]);
+  assert.deepEqual(goalsOf(close.goals), []);
+  assert.deepEqual(close.view.words, []);
+});
+
+test("a baby watches with action 49 or 51 and learns the class when the watch ends", () => {
+  for (const [size, skip, pick, action] of [[99, 25, 49, 49], [100, 0, 50, 51]]) {
+    const {goals, steps, view} = investigating([30 * 4, skip * 4, pick * 4, 50 * 4], size);
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(steps, ["approach", action]);
+    assert.equal(goals.active().plan.step, 5);
+    goals.update();
+    assert.deepEqual(steps, ["approach", action]);
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(steps, ["approach", action, "learn"]);
+    assert.deepEqual(goalsOf(goals), []);
+    assert.deepEqual(view.words, []);
+  }
+});
+
+test("an investigation follows a toy that moves but never learns a toy put away mid-watch", () => {
+  const {goals, steps, room, view} = investigating([120, 100, 0, 100, 200]);
+  goals.setPlanStepStatus(3);
+  room.near = false;
+  goals.update();
+  assert.deepEqual(steps, ["approach", 49, "approach"]);
+  room.near = true;
+  goals.setPlanStepStatus(3);
+  room.present = false;
+  goals.update();
+  assert.deepEqual(steps, ["approach", 49, "approach", 51]);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(view.words, []);
+});
+
+test("a first greeting approaches the partner and can repeat for ten seconds before testing its end", () => {
+  const view = page({words: [0, 0]});
+  const other = {value: 100, together: true}, pose = {};
+  const greetings = [], expressions = [], removed = [];
+  Object.assign(view, {
+    meeting: target => target === pose && other,
+    goToSprite(sprite, options) {
+      assert.equal(sprite, other);
+      assert.deepEqual(options, {reach: 200, tolerance: 50});
+      return true;
+    },
+    greet: (...args) => greetings.push(args),
+    feel: (...args) => expressions.push(args),
+    unfeel: token => { if (token) removed.push(token); },
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 10, sprite: pose, priority: 98});
+  goals.update();
+  assert.deepEqual(view.calls, [["started", "faceToFace"]]);
+  assert.deepEqual(goals.free, {look: 1, talk: false});
+  assert.deepEqual(expressions, [[0, 1]]);
+  assert.deepEqual(greetings, []);
+  view.tick(42);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(greetings, [[pose, 664]]);
+  view.tick(139);
+  goals.setPlanStepStatus(3);
+  assert.equal(greetings.length, 2);
+  view.tick();
+  view.words.push(79 * 4, 80 * 4);
+  goals.setPlanStepStatus(3);
+  assert.equal(greetings.length, 3);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(removed, [1]);
+  assert.deepEqual(view.words, []);
+});
+
+test("an unhappy greeting stops when the other baby turns away after answering", () => {
+  const view = page({words: [4, 0]});
+  const pose = {}, other = {value: 0, together: false};
+  const greetings = [], expressions = [], removed = [];
+  Object.assign(view, {
+    meeting: () => other, goToSprite: () => true,
+    greet: (...args) => greetings.push(args),
+    feel: (...args) => expressions.push(args),
+    unfeel: token => { if (token) removed.push(token); },
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 10, sprite: pose, priority: 98});
+  goals.update();
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(greetings, [[pose, 665]]);
+  goals.update();  // The other baby can still be on the way.
+  assert.deepEqual(expressions, [[2, 1]]);
+  other.together = true;
+  goals.update();  // Refresh at the one percent draw.
+  assert.deepEqual(expressions, [[2, 1], [2, 1]]);
+  other.together = false;
+  goals.update();
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(removed, [1, 2]);
+  assert.deepEqual(view.words, []);
+});
+
 test("an empty manager draws a goal, whose plan starts its first action in the same update", () => {
   // Babble's first Execute draws its phoneme, word 28 phoneme 7. The next update draws the 5 percent vocalization,
   // which word 20, a 5, fails.
@@ -278,11 +411,42 @@ test("while reacting to no a baby already facing the player can look up and repe
   assert.deepEqual(view.words, []);
 });
 
-function seekingPlan({concept = 108, fullness = 9, offered = null} = {}) {
-  const view = page({words: [0, 0, 0, 100, 0, 0, 200, 200]});
+test("a cry follows the requested toy through plan second three and skips its refusal after the draw", () => {
+  // At 55 updates the plan still counts three seconds. At 56 it counts four and tests the offer.
+  for (const [kind, concept, draw, follows, refuses] of [
+    ["duo-ball", 88, 79, true, false], ["rattle", 88, 79, false, true],
+    ["rattle", 88, 80, false, false], ["rattle", -1, 79, false, true],
+  ]) {
+    const toy = {dataset: {toyKind: kind}};
+    const view = page({words: [draw * 4]});
+    Object.assign(view, {
+      crying: () => true, cryingSound: () => 106, cryConcept: () => concept,
+      handToy: () => toy, lookAtSprite: sprite => view.calls.push(["watch", sprite]),
+      offered: () => toy, scriptState: () => 24, resetStack: () => view.calls.push(["stop"]),
+    });
+    const goals = createGoalManager(view);
+    goals.addGoal({id: 5, priority: 99});
+    goals.update();
+    assert.deepEqual(view.calls.splice(0), [["started", "cry"], ["playScript", 358]]);
+    view.tick(55);
+    goals.update();
+    assert.deepEqual(view.calls.splice(0), follows ? [["watch", toy]] : []);
+    assert.deepEqual(view.words, [draw * 4]);
+    view.tick();
+    goals.update();
+    assert.deepEqual(view.calls, refuses ? [["stop"]] : []);
+    assert.equal(goals.active().plan.value, refuses ? 347 : 358);
+    assert.deepEqual(view.words, []);
+  }
+});
+
+function seekingPlan({concept = 108, fullness = 9, offered = null, upset = 100, tone = 0, syllables} = {}) {
+  const view = page({words: [0, upset, ...(concept === 31 ? [0, 0] : []), 0, tone, 200, 200]});
   Object.assign(view, {
     want: () => concept, turn: () => 0, corePose: () => 2, feel: () => null, offered: () => offered,
-    requestWant: sound => view.calls.push(["request", sound]),
+    tokens: [], replies: [], crying: () => false, markPlayerWant() {},
+    askToken(word) { view.tokens.push(word); return {actions: [25], syllables}; },
+    reply(word, sound) { view.replies.push(word); view.calls.push(["request", sound]); },
     markSearch: () => view.calls.push(["mark"]),
     findWant: word => { view.calls.push(["search", word]); return null; },
     fullness: () => fullness, cryFor: word => view.calls.push(["cry", word]),
@@ -297,6 +461,22 @@ function seekingPlan({concept = 108, fullness = 9, offered = null} = {}) {
   assert.equal(goals.active().plan.step, 9);
   return {goals, view};
 }
+
+test("the search keeps one word and chooses a fresh tone on each request", () => {
+  // Word 8 picks the third tone except for a happy request for the player, which has just two.
+  for (const [concept, upset, first] of [[108, 76, 2], [108, 80, 3], [31, 76, 1]]) {
+    const syllables = [1, 0];
+    const {goals, view} = seekingPlan({concept, upset, tone: 8, syllables});
+    assert.deepEqual(view.replies, [{syllables, tone: first}]);
+    view.tick();
+    view.words.push(0, 0, 4); // A running search gets another chance and draws tone 4.
+    goals.update();
+    assert.deepEqual(view.tokens, [concept]);
+    assert.deepEqual(view.replies, [{syllables, tone: first}, {syllables, tone: 4}]);
+    assert.equal(goals.active().plan.talkWait, 28);
+    assert.deepEqual(view.words, []);
+  }
+});
 
 test("a search refuses the wrong offer with action 347 and keeps asking at the sight of a matching toy", () => {
   const offered = {dataset: {toyKind: "star-ball"}};
@@ -700,7 +880,7 @@ function holdPage({turn = 0, hand = null, moves = true, ...options} = {}) {
     watch: toy => { view.calls.push(["watch", toy === view.toy]); },
     turn: () => turn,
     handPoint: () => hand,
-    handLeft: () => hand[0] < 500,
+    throwLeft: target => (target === "hand" ? hand[0] : target.x) < 500,
   });
 }
 
@@ -739,6 +919,76 @@ test("goal 21 and ordinary play can both answer a glance at a loose block", () =
   assert.deepEqual(glance(19, {cryConcept: 96}, true), [build, play]);
   toy.dataset.blockStructure = "host";
   assert.deepEqual(glance(19), [play]);
+});
+
+test("the two play goals match the baby's saved traits before the cursor halves their weights", () => {
+  const toy = {dataset: {toyKind: "block"}};
+  const weights = (goalTraits, afterLook) =>
+    searchEventGoals(21, toy, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null, () => true,
+                     {goalTraits, afterLook}).map(({weight}) => weight);
+  const row = (value, range = 0) => ({value, range});
+  const mask = value => ({value, mask: true});
+  for (const [traits, total] of [
+    [[], 52], [[row(100), row(100), row(0)], 150], [[row(0), row(0), row(100)], 17],
+    // DontCare is 50. Two masks include bit 2, but the target of the third is zero.
+    [[row(-1), mask(-1), row(-1)], 83], [[mask(-2147483644), mask(2), mask(4)], 67],
+    // The base values give overlaps 76, 35 and 50. Truncate the average and the third
+    // separately. The first trait's temporary change and its timer belong to feeding.
+    [[Object.freeze({value: 75, range: 25, drift: -20, rate: 1, deadline: 0}), {value: 50}, row(50, 49)], 88],
+  ]) {
+    assert.deepEqual(weights(traits, true), [total, total]);
+    assert.deepEqual(weights(traits, false), [Math.trunc(total / 2), Math.trunc(total / 2)]);
+  }
+});
+
+test("instrument choice weighs the matching adjective states and values before adding the class association", () => {
+  const spriteTraits = [], spriteAssociations = new Map();
+  const values = Array(39).fill(-1);
+  values[2] = 37;
+  values[8] = 100;
+  const piano = {type: 37, kind: 6, noisy: 100, toy: {dataset: {toyClass: "10044", toyAdjectives: values.join()}}};
+  const music = (sprite = piano, event = 13, milliseconds = 0) =>
+    searchEventGoals(event, sprite, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null, () => true,
+                     {spriteTraits, spriteAssociations, milliseconds}).find(goal => goal.name === "playMusic").weight;
+  assert.equal(music(), 117);
+  // State 37 selects bit 5 in the original 32-bit mask. The unknowns on either side are skipped.
+  spriteTraits[2] = {value: 32, mask: true, weight: 1};
+  spriteTraits[3] = {value: 32, mask: true, weight: 100, mode: 2};
+  spriteTraits[8] = {value: -1, weight: 100, mode: 2};
+  assert.equal(music(), 133);
+  // A distance of 15 with a width of 59 scores 75. Its weight 3 becomes 3 - trunc(3*75/100) = 1.
+  // Together the two scores give 87 and the match to 100 gives 88.
+  spriteTraits[8] = {value: 85, range: 59, weight: 3, mode: 2};
+  assert.equal(music(), 129);
+  spriteAssociations.set(10044, 2);
+  assert.equal(music(piano, 17), 530);
+  spriteAssociations.set(10044, -100);
+  assert.equal(music(), 100);
+  spriteAssociations.set(10044, 100);
+  assert.equal(music(), 133);
+  assert.equal(music({...piano, toy: {}}), 117);
+  spriteAssociations.clear();
+  spriteTraits[2] = {value: 2, mask: true, weight: 100};
+  spriteTraits[8] = {value: 100, weight: 100, mode: 2};
+  assert.equal(music(), 117); // No positive weight remains.
+  // The real descriptor keeps its updated deadline through further comparisons.
+  spriteTraits[8] = {value: 79, range: 24, weight: 100, drift: 20, rate: 1, deadline: 0};
+  assert.equal(music(), 132);
+  assert.equal(music(piano, 13, 60 * 17), 131);
+  assert.equal(spriteTraits[8].deadline, 120);
+  assert.equal(music(piano, 13, 120 * 17), 131);
+  assert.equal(music(piano, 13, 180 * 17), 129);
+});
+
+test("a class memory by itself affects play and sleep before cursor or energy scaling", () => {
+  const spriteAssociations = new Map([[10006, -60], [10023, 50]]);
+  const weights = (toyKind, toyClass, afterLook) =>
+    searchEventGoals(21, {dataset: {toyKind, toyClass}}, [200, 200, 300, 300], [0, 0, 1024, 768], false, false,
+                     null, () => true, {spriteAssociations, afterLook, energy: toyKind === "block" ? 50 : 9})
+      .map(({name, weight}) => [name, weight]);
+  assert.deepEqual(weights("block", "10006", false), [["playBlocks", 17], ["playWithSprite", 17]]);
+  assert.deepEqual(weights("block", "10006", true), [["playBlocks", 35], ["playWithSprite", 35]]);
+  assert.deepEqual(weights("teddy-bear", "10023", true), [["playWithSprite", 68], ["sleep", 580]]);
 });
 
 test("the cursor halves play weight on pickup and release and a throw raises priority", () => {
@@ -1017,6 +1267,85 @@ test("after the play the goal goes on to phase 3 at 75 percent and throws the to
   assert.deepEqual(other.words, []);
 });
 
+test("a playmate takes precedence over the cursor below 50 and can also be the target of goal 37", () => {
+  const peer = {x: 780}, view = holdPage({hand: [300, 650]});
+  view.findThrowTarget = () => peer;
+  const goals = pickedUp(view);
+  view.words.push(320, 0, 196);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["locomoteToCursor", -30, -10]]);
+  assert.equal(goals.active().plan.target, peer);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["throwHeld", peer]);
+
+  const other = holdPage({turn: -20});
+  other.findThrowTarget = () => peer;
+  other.toy.held = true;
+  const next = createGoalManager(other);
+  other.words.push(100, 0);
+  next.addGoal({id: 14, priority: 75});
+  next.update();
+  assert.deepEqual(other.calls, [["started", "throwSpriteAtSprite"], ["throwHeld", peer]]);
+});
+
+test("a directed throw keeps the chosen peer through pickup and remembers a hit once", () => {
+  const peer = {x: 750}, view = holdPage({words: [40, 196], turn: -20});
+  const goals = createGoalManager(view);
+  let hit = false;
+  Object.assign(view, {
+    meeting: target => peer === target && peer,
+    inHand: () => false,
+    findThrowTarget: () => assert.fail("already has a target"),
+    feel(emotion, strength) {
+      view.calls.push(["feel", emotion, strength]);
+      return emotion;
+    },
+    unfeel(emotion) { if (emotion != null) view.calls.push(["unfeel", emotion]); },
+    recordThrowHit(target) {
+      assert.equal(target, peer);
+      view.calls.push(["check", hit]);
+      return hit;
+    },
+  });
+  goals.addGoal({id: 37, priority: 98, sprite: view.toy, peer});
+  goals.update();
+  assert.equal(goals.active().plan.id, 23);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["pickUp", true]);
+  view.toy.held = true;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(-2), [["throwHeld", peer], ["feel", 5, 50]]);
+  assert.deepEqual(view.words, []);
+  view.toy.held = false;
+  view.calls.length = 0;
+  goals.update();
+  hit = true;
+  goals.update();
+  goals.update();
+  assert.deepEqual(view.calls, [["check", false], ["check", true]]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["watch", true]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["playScript", 65]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(-2), [["unfeel", 5], ["generate"]]);
+});
+
+test("a playmate leaving during the turn cancels the aimed throw", () => {
+  const peer = {x: 750}, view = holdPage();
+  const goals = createGoalManager(view);
+  view.toy.held = true;
+  view.meeting = () => peer;
+  view.inHand = () => false;
+  goals.addGoal({id: 37, priority: 98, sprite: view.toy, peer});
+  goals.update();
+  assert.deepEqual(view.calls.at(-1), ["locomoteToCursor", -30, -10]);
+  view.meeting = () => null;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(-2), [["letGo"], ["generate"]]);
+  assert.equal(view.toy.held, false);
+});
+
 test("plan 41 throws at the hand at a percent of 50, at once for a baby turned toward it and else after a turn", () => {
   // Word 200, a 50, takes the cursor as the target, whose point the page takes from the hand. A baby turned above 0,
   // to the left, with the hand left of its draw point, or below 0 with the hand right of it, throws at once. At turn 0
@@ -1069,6 +1398,163 @@ test("plan 41 throws at the hand at a percent of 50, at once for a baby turned t
   failed.setPlanStepStatus(4);
   assert.deepEqual(turning.calls, [["generate"]]);
   assert.deepEqual([failed.active().id, turning.words], [-1, []]);
+});
+
+function hoardingBaby() {
+  const view = holdPage({words: [40]});
+  const next = {...view.toy}, remaining = [view.toy, next];
+  Object.assign(view, {
+    findHoardingSprite: () => remaining.shift(),
+    inHand: () => false,
+    haulTo: () => [780, 650],
+    giftWord: toy => toy === view.toy ? {actions: [120, 126]} : null,
+    reply: (word, action) => view.calls.push(["name", word.actions, action]),
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 13, priority: 75});
+  goals.update();
+  return {view, goals, next};
+}
+
+test("gathering toys returns to the same spot, names the toy on the way and goes back for another", () => {
+  const {view, goals, next} = hoardingBaby();
+  const {toy, words, calls} = view;
+  assert.deepEqual([goals.active().phase, goals.active().plan.id], [2, 23]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls.at(-1), ["pickUp", true]);
+  toy.held = true;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual([goals.active().phase, goals.active().plan.id], [3, 16]);
+  assert.deepEqual(calls.at(-1), ["locomoteToPoint", [780, 650]]);
+  assert.deepEqual(goals.free, {look: 1, talk: true});
+  calls.length = 0;
+  words.push(4, 0, 0, 40);
+  goals.update();
+  assert.deepEqual(calls, []);
+  goals.update();
+  goals.setPlanStepStatus(3);
+  toy.held = false;
+  goals.update(); // The last drop frames can still name the toy.
+  assert.deepEqual(calls, [["name", [120, 126], 120], ["drop", false], ["name", [120, 126], 120]]);
+  goals.setPlanStepStatus(3);
+  assert.equal(goals.active().sprite, next);
+  assert.equal(goals.active().plan.id, 23);
+  assert.deepEqual(words, []);
+  goals.setPlanStepStatus(4);
+  assert.deepEqual(goalsOf(goals), []);
+});
+
+test("losing a toy on the way to the pile ends collection without a drop or another pickup", () => {
+  const {view, goals} = hoardingBaby();
+  goals.setPlanStepStatus(3);
+  view.toy.held = true;
+  goals.setPlanStepStatus(3);
+  view.toy.held = false;
+  view.calls.length = 0;
+  goals.update();
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.deepEqual(goalsOf(goals), []);
+});
+
+function giftPage({missing = false, word = null} = {}) {
+  const view = holdPage({words: missing ? [] : [40]});
+  const peer = {}, goals = createGoalManager(view);
+  Object.assign(view, {
+    peer, goals,
+    meeting: pose => pose === peer && peer,
+    findGift: () => missing ? null : view.toy,
+    inHand: () => false,
+    giftWord: toy => toy === view.toy ? word : null,
+    goToSprite(other, options) {
+      view.calls.push(["goToSprite", other === peer, options]);
+      return true;
+    },
+    offerGift: (other, toy) => view.calls.push(["offer", other === peer, toy === view.toy]),
+    watch: other => view.calls.push(["watch", other === peer]),
+    reply: (token, sound) => view.calls.push(["name", token === word, sound]),
+    greet: (other, action) => view.calls.push(["greet", other === peer, action]),
+  });
+  goals.addGoal({id: 2, priority: 98, peer});
+  goals.update();
+  return view;
+}
+
+function carryingGift(word) {
+  const view = giftPage({word});
+  const {goals, toy} = view;
+  assert.deepEqual([goals.active().phase, goals.active().plan.id, goals.active().ends], [1, 23, false]);
+  assert.equal(goals.active().sprite, toy);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["pickUp", true]);
+  toy.held = true;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual([goals.active().phase, goals.active().plan.id, goals.active().ends], [2, 2, true]);
+  assert.deepEqual(view.calls.at(-1), ["goToSprite", true, {reach: 200, tolerance: 50}]);
+  assert.deepEqual(goals.free, {talk: false, look: 1});
+  view.calls.length = 0;
+  return view;
+}
+
+test("offering a named toy watches the recipient and repeats the word before dropping and gesturing", () => {
+  const {goals, words, toy, calls} = carryingGift({actions: [120, 126]});
+  words.push(4, 0, 79 * 4, 74 * 4, 75 * 4);
+  goals.update();  // One percent on the way.
+  goals.update();
+  assert.deepEqual(calls, [["name", true, 120]]);
+  calls.length = 0;
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls, [["offer", true, true], ["name", true, 120], ["watch", true],
+                          ["name", true, 120], ["watch", true], ["drop", false]]);
+  toy.held = false;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls.at(-1), ["greet", true, 667]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(words, []);
+});
+
+test("a gift without a word or at the 80 percent boundary still gets the drop and gesture", () => {
+  for (const word of [null, {actions: [27]}]) {
+    const {goals, words, toy, calls} = carryingGift(word);
+    if (word) words.push(80 * 4);
+    goals.setPlanStepStatus(3);
+    toy.held = false;
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(calls, [["drop", false], ["greet", true, 667]]);
+    assert.deepEqual(words, []);
+  }
+});
+
+test("a missing toy, another hand or a departing recipient ends the gift without a speech or gesture", () => {
+  assert.deepEqual(goalsOf(giftPage({missing: true}).goals), []);
+  const grabbed = giftPage();
+  grabbed.inHand = () => true;
+  grabbed.goals.update();
+  assert.deepEqual(goalsOf(grabbed.goals), []);
+  const before = giftPage();
+  before.meeting = () => null;
+  before.goals.update();
+  assert.deepEqual(goalsOf(before.goals), []);
+  const left = carryingGift({actions: [27]});
+  left.meeting = () => null;
+  left.goals.update();
+  assert.deepEqual(left.calls, [["letGo"], ["generate"]]);
+  assert.deepEqual(goalsOf(left.goals), []);
+});
+
+test("a recipient playing with the gift keeps the relocation draw but stays in place", () => {
+  const view = holdPage({words: [80, 200, 40, 0, 0]});
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 23, priority: 98, sprite: view.toy, action: 1});
+  goals.update();
+  goals.setPlanStepStatus(3);
+  view.toy.held = true;
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["playScript", 53]]);
+  assert.deepEqual(view.words, []);
 });
 
 test("phase 4 brings the toy to the hand with plan 2, puts it down there and watches it", () => {
@@ -1667,6 +2153,53 @@ test("the reaction to music walks to the Record Player, dances, sings along and 
   assert.deepEqual(view.words, []);
 });
 
+test("a dance watches the first partner below 30 percent and stays with that baby below 75 percent", () => {
+  const view = musicPage(), goals = reactToMusic(view);
+  const partners = [{}, {}, {}];
+  view.dancePartners = () => partners;
+  goals.setPlanStepStatus(3);
+  view.calls.length = 0;
+  // The first baby misses, the second wins, and the next word sets the strength, without a draw for the third.
+  view.words.push(30 * 4, 29 * 4, 90 * 4);
+  goals.setPlanStepStatus(3);
+  const plan = goals.active().plan;
+  assert.deepEqual([plan.step, plan.resume, plan.paired], [13, 8, true]);
+  assert.equal(plan.target, partners[1]);
+  assert.deepEqual(view.calls, [["watch", partners[1]], ["unfeel", null], ["feel", 4, 100, {about: partners[1]}]]);
+  view.calls.length = 0;
+  // A watch can repeat without a fresh search or a singing draw.
+  goals.update();
+  view.words.push(74 * 4, 0);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["watch", partners[1]], ["unfeel", "feeling 100"],
+                                ["feel", 4, 10, {about: partners[1]}]]);
+  view.calls.length = 0;
+  view.words.push(75 * 4);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["playScript", 382, [650, 450]]]);
+  assert.deepEqual([plan.step, plan.paired, plan.target], [9, false, null]);
+  assert.deepEqual(view.words, []);
+});
+
+test("a dance with no available partner repeats solo and a stopped record ends a watch", () => {
+  const view = musicPage(), goals = reactToMusic(view);
+  goals.setPlanStepStatus(3);
+  view.calls.length = 0;
+  view.dancePartners = () => [];
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["playScript", 382, [650, 450]]]);
+  view.dancePartners = () => [{}];
+  view.words.push(0, 0);
+  goals.setPlanStepStatus(3);
+  view.playing = false;
+  view.calls.length = 0;
+  view.tick(14);
+  goals.update();
+  assert.deepEqual(view.calls, [["watch", view.player]]);
+  assert.equal(goals.active().plan.step, 17);
+  assert.deepEqual(view.words, []);
+});
+
 test("a baby can ask for another record only after both draws and without another want", () => {
   for (const [urgency, draws, want, asks] of [
     [0, [0], -1, false], [50, [200], -1, false], [50, [196, 200], -1, false],
@@ -1858,6 +2391,63 @@ test("goal 22 goes beside the Floor Piano and to it, plays it, and succeeds when
   assert.deepEqual(view.words, []);
 });
 
+function occupiedInstrument(stage, draws, type = 37) {
+  const view = instrumentPage({type, words: draws.map(draw => draw * 4)});
+  const partner = {present: true, playing: () => partner.present, holder: () => type === 25 ? "player" : null};
+  Object.assign(view, {
+    musicStage: () => stage,
+    musicPartner: toy => toy === view.toy && partner,
+    goToSprite(sprite, options) {
+      view.calls.push(["approach", sprite === partner, options]);
+      return true;
+    },
+    watch(target, action) { view.calls.push(["watch", target, action]); },
+    playMusic(toy, peer) {
+      view.calls.push(["clap", toy, peer === partner]);
+      return true;
+    },
+  });
+  return {view, partner, goals: playMusic(view)};
+}
+
+test("plan 26 approaches a Drum in another baby's hands, then reuses the sitting pose to watch both", () => {
+  // The arrival picks action 3. A beginner draws only the target. A draw of 79 repeats and 80 ends the visit.
+  const {view, goals} = occupiedInstrument(0, [0, 49, 79, 50, 80], 25);
+  assert.deepEqual(view.calls, [["started", "playMusic"], ["approach", true, {reach: 200, tolerance: 64}]]);
+  assert.deepEqual([goals.active().plan.step, goals.free.look, goals.free.talk], [69, 1, false]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["watch", view.toy, 3]);
+  assert.equal(goals.active().plan.step, 73);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["watch", "player", 3]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["generate"]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
+test("a partner claps without an instrument at half the draws, with a second chance at stage seven", () => {
+  for (const [stage, draws, expected] of [
+    [1, [0, 49], ["clap", null, true]], [4, [1, 50, 50], ["watch", null, 2]],
+    [7, [1, 49], ["clap", null, true]], [7, [2, 50, 89], ["clap", null, true]],
+    [7, [2, 50, 90, 50], ["watch", null, 1]],
+  ]) {
+    const {view, goals} = occupiedInstrument(stage, draws);
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(view.calls.at(-1), expected);
+    assert.deepEqual(view.words, []);
+  }
+});
+
+test("the musician leaving during the approach ends the visit before a watch or clap", () => {
+  const {view, partner, goals} = occupiedInstrument(7, [1]);
+  partner.present = false;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(2), [["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
 test("goal 22 ends without a play for a baby turned away or too low at the Floor Piano", () => {
   // Step 6 goes on to step 16, which succeeds, for a baby turned more than 32 either way or the bottom of whose draw
   // rectangle lies more than 10 pixels below the instrument's.
@@ -1956,6 +2546,22 @@ test("the search of an event answers the Floor Piano's and the Drum's events wit
     assert.deepEqual(asked, Array(asks).fill("ok"));
   }
   assert.deepEqual(search(17, piano, {energy: 15}), [["playMusic", 517, 98, 37]]);
+});
+
+test("goal 22 tests eligibility before choosing an instrument and scores the chosen toy", () => {
+  const piano = {type: 37, kind: 6, noisy: 100, toy: {dataset: {toyClass: "10044"}}};
+  const drum = {type: 25, kind: 6, noisy: 100, toy: {dataset: {toyClass: "10025"}}};
+  const spriteAssociations = new Map([[10044, -50], [10025, 50]]);
+  const choices = [];
+  const chooseInstrument = sprite => { choices.push(sprite); return drum; };
+  const search = (event, options) => searchEventGoals(event, piano, [200, 200, 300, 300], [0, 0, 1024, 768],
+    false, false, null, () => true, {spriteAssociations, chooseInstrument, ...options});
+  assert.deepEqual(search(17, {playing: true}), []);
+  assert.deepEqual(search(17, {energy: 14}), []);
+  assert.deepEqual(choices, []);
+  assert.deepEqual(search(17), [{name: "playMusic", weight: 533, priority: 98, sprite: drum}]);
+  assert.deepEqual(search(13), [{name: "playMusic", weight: 133, priority: 25, sprite: drum}]);
+  assert.deepEqual(choices, [piano, piano]);
 });
 
 test("the search of event 20 about the Medicine Dropper in the hand answers goal 34 at 534 after goal 23", () => {
@@ -2116,17 +2722,17 @@ test("an energetic baby answers a book's page turn or drop with reading alone", 
 
 test("the baby goes to a picture book, reads until it moves away and watches once when it does", () => {
   for (const change of ["held", "distant", "gone", "done"]) {
-    const view = page({words: [16, 8]}), book = {}, goals = createGoalManager(view);
+    const view = page({words: [16, 8]}), book = {dataset: {pictureBook: "1"}}, goals = createGoalManager(view);
     const record = name => (...args) => { view.calls.push([name, ...args]); };
     Object.assign(view, {
-      toyThere: () => true, readBook: record("read"), watch: record("watch"),
+      toyThere: () => true, gotConcept: record("got"), readBook: record("read"), watch: record("watch"),
       requestSound: record("sound"), feel: record("feel"), inHand: () => false, facingBook: () => true,
     });
     view.locomoteToSprite = (...args) => { view.calls.push(["walk", ...args]); return true; };
     goals.addGoal({id: 20, priority: 98, sprite: book});
     goals.update();
-    assert.deepEqual(view.calls, [["started", "pictureBook"], ["walk", book, {reach: 200, tolerance: 128,
-                                                                             area: 1, sit: false}]]);
+    assert.deepEqual(view.calls, [["started", "pictureBook"], ["got", 103],
+                                  ["walk", book, {reach: 200, tolerance: 128, area: 1, sit: false}]]);
     assert.deepEqual([goals.active().ends, goals.active().plan.id, goals.active().plan.step], [false, 24, 1]);
     assert.deepEqual(goals.free, {look: 0, talk: false});
     view.calls.length = 0;
@@ -2169,6 +2775,81 @@ test("the Red Toy Car can draw a chase or ordinary toy play on a turn or a beep"
   }
   sprite.mouselike = 50;
   assert.deepEqual(search(19, 25), [play]);
+});
+
+test("talking about a toy needs speech stage one and a word, after event 19's draw", () => {
+  const shell = [0, 0, 1024, 768], inside = [200, 200, 300, 300];
+  const toy = {kind: 6, type: 1, concept: 105};
+  function search(event, {speechStage = 1, draw = 90, crying = false, rect = inside, sprite = toy, ...options} = {}) {
+    const draws = [];
+    const goals = searchEventGoals(event, sprite, rect, shell, crying, false, null, () => true,
+      {speechStage, hasWord: concept => concept === 105, percent: () => { draws.push(draw); return draw; }, ...options});
+    if (!crying) assert.deepEqual(draws, event === 19 ? [draw] : []);
+    return goals.filter(goal => goal.name === "talkAboutSprite");
+  }
+  for (const event of [19, 20]) {
+    assert.deepEqual(search(event, {speechStage: 0}), []);
+    assert.deepEqual(search(event, {hasWord: () => false}), []);
+    assert.deepEqual(search(event, {talking: true}), []);
+    assert.deepEqual(search(event, {recordPlaying: true}), []);
+    assert.deepEqual(search(event, {crying: true}), []);
+    assert.deepEqual(search(event, {rect: [99, 200, 300, 300]}), []);
+    assert.deepEqual(search(event, {sprite: {...toy, kind: 4}}), []);
+    assert.deepEqual(search(event, {eating: true, sprite: {...toy, dataset: {edible: "100"}}}), []);
+  }
+  assert.deepEqual(search(19, {draw: 89}), []);
+  assert.deepEqual(search(21), []);
+  const talk = {name: "talkAboutSprite", priority: 75, weight: 67, sprite: toy, concept: 105};
+  assert.deepEqual(search(19), [talk]);
+  assert.deepEqual(search(20, {speechStage: 7, eating: true}), [{...talk, priority: 98}]);
+  const sprite = {...toy, toy: {dataset: {toyClass: "10000"}}}, spriteAssociations = new Map([[10000, 50]]);
+  assert.deepEqual(search(19, {sprite, spriteAssociations}), [{...talk, sprite, weight: 83}]);
+  assert.deepEqual(search(20, {sprite, spriteAssociations}), [{...talk, sprite, weight: 83, priority: 98}]);
+});
+
+test("talking about a toy repeats a remembered word at least 28 updates apart while watching", () => {
+  const view = page();
+  const toy = {concept: 105}, word = {syllables: [0, 1], tone: 2};
+  Object.assign(view, {
+    corePose: () => 3,
+    topicWord: concept => { view.calls.push(["word", concept]); return word; },
+    lookAtSprite: sprite => view.calls.push(["look", sprite]),
+    reply: token => view.calls.push(["say", token]),
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 35, priority: 98, sprite: toy, concept: toy.concept});
+  goals.update();
+  const watch = [["playScript", 3], ["look", toy]];
+  assert.deepEqual(view.calls.splice(0), [["started", "talkAboutSprite"], ["word", 105], ...watch]);
+  assert.equal(goals.active().plan.id, 39);
+  assert.deepEqual(goals.free, {look: 0, talk: false});
+  // Word 12 misses the 3 percent draw. On the next update 8 passes it and 0 looks at the toy again.
+  function update(...words) {
+    view.tick();
+    view.words.push(...words);
+    goals.update();
+    assert.deepEqual(view.words, []);
+  }
+  update(12, 4);
+  update(8, 0);
+  assert.deepEqual(view.calls.splice(0), [["say", word], ["look", toy]]);
+  for (let i = 1; i < 28; i++) update(4);
+  update(0, 4);
+  assert.deepEqual(view.calls.splice(0), [["say", word]]);
+  view.tick(11);
+  update(16); // At 3 seconds a 5 percent look at the player replaces the glance at the toy.
+  assert.deepEqual(view.calls.splice(0), [["lookAtUserEarCock"]]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.splice(0), watch);
+  // At 5 seconds the first 75 percent of the draws still repeat the action, with the original word.
+  view.tick(28);
+  view.words.push(296);
+  goals.setPlanStepStatus(3);
+  view.words.push(300);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [...watch, ["generate"]]);
+  assert.deepEqual(view.words, []);
+  assert.deepEqual(goalsOf(goals), []);
 });
 
 test("event 19 draws a chase for the bunny by toy type, with no ordinary play share", () => {
@@ -2266,6 +2947,70 @@ function suckle(view) {
 // Step 0's walk: a reach of 100, an angle tolerance of 64, screen area 1 and the turns from -64 to 64.
 const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
 
+test("a finicky baby checks the same toy independently for blocks, play, sleep and speech", () => {
+  const inside = [100, 100, 300, 300], shell = [0, 0, 1024, 768];
+  function search(event, sprite, draws, options = {}) {
+    const answers = searchEventGoals(event, sprite, inside, shell, false, false, null, () => true,
+      {energy: 15, speechStage: 1, hasWord: () => true, traitFive: () => 51,
+       percent: () => { assert.ok(draws.length); return draws.shift(); }, ...options});
+    assert.deepEqual(draws, []);
+    return answers.map(goal => goal.name);
+  }
+  const pillow = {dataset: {toyKind: "white-pillow"}}, block = {dataset: {toyKind: "block"}};
+  const look = {afterLook: true};
+  assert.deepEqual(search(21, pillow, [49, 50], look), ["sleep"]);
+  assert.deepEqual(search(21, pillow, [50, 49], look), ["playWithSprite"]);
+  assert.deepEqual(search(21, pillow, [], {...look, traitFive: () => 50}), ["playWithSprite", "sleep"]);
+  assert.deepEqual(search(21, block, [50, 49, 50], look), ["playBlocks"]);
+  assert.deepEqual(search(21, block, [49, 50, 49], look), ["playWithSprite"]);
+  assert.deepEqual(search(21, block, [50], {...look, building: true, playingWithBlock: true}), []);
+
+  // Sleep draws before it tests softness, energy or another sprite. Speech first rolls for event 19.
+  const car = {type: 1, concept: 105};
+  assert.deepEqual(search(19, car, [49, 50, 90, 50], {energy: 80}), ["talkAboutSprite"]);
+  assert.deepEqual(search(19, car, [50, 49, 89]), ["playWithSprite"]);
+  assert.deepEqual(search(20, car, [50, 49, 49], {hasWord: () => assert.fail("speech refused the toy")}), ["playWithSprite"]);
+  assert.deepEqual(search(20, car, [49, 49], {talking: true}), []);
+  // No toy check for a bubble or a Blue Brush. A butterfly passes GetIsToyz and draws for all three.
+  const brush = {dataset: {toyKind: "blue-brush"}};
+  for (const sprite of [brush, {toy: brush}, {type: 9}]) {
+    assert.deepEqual(search(20, sprite, [], {speechStage: 0}), ["playWithSprite"]);
+  }
+  assert.deepEqual(search(19, {type: 10, grabable: false, flies: 10}, [90]), []);
+  const fly = {type: 5, grabable: false, nonGrabbableFlyingSprite: true, flies: 10, concept: 101};
+  assert.deepEqual(search(19, fly, [49, 50, 90, 50]), ["talkAboutSprite"]);
+});
+
+test("a finicky baby can pass up food, milk or medicine in the player's hand", () => {
+  const inside = [100, 100, 300, 300], shell = [0, 0, 1024, 768];
+  function offer(dataset, fullness, draws, {trait = 51, event = 20, grabable = true, ...options} = {}) {
+    const answers = searchEventGoals(event, {dataset, grabable}, inside, shell, false, false, null, () => true,
+      {fullness, traitFive: () => trait, percent: () => { assert.ok(draws.length); return draws.shift(); }, ...options});
+    assert.deepEqual(draws, []);
+    return answers.map(goal => goal.name);
+  }
+  const cracker = {toyKind: "cracker", edible: "100"};
+  for (const dataset of [cracker, {mouthBall: "0,-4", food: "carrot-food-jar"},
+                         {suckle: "", nippleBall: "0,-24"}, {suckle: "", medicine: "100"}]) {
+    const accepts = "suckle" in dataset ? ["playWithSprite", "suckleSprite"] : ["eat", "playWithSprite"];
+    assert.deepEqual(offer(dataset, 91, [], {grabable: false}), []);
+    assert.deepEqual(offer(dataset, 91, [], {trait: 50}), accepts);
+    // Play and Sleep each check the toy after Eat but before SuckleSprite checks the hand.
+    const rolls = (...hand) => "suckle" in dataset ? [50, 49, ...hand] : [...hand, 50, 49];
+    assert.deepEqual(offer(dataset, 90, rolls(10)), accepts);
+    assert.deepEqual(offer(dataset, 90, rolls(9, 25)), accepts);
+    assert.deepEqual(offer(dataset, 90, rolls(9, 24)), ["playWithSprite"]);
+    assert.deepEqual(offer(dataset, 91, rolls(25)), accepts);
+    assert.deepEqual(offer(dataset, 91, rolls(24)), ["playWithSprite"]);
+  }
+  // A glance at a loose snack still names the cursor. A baby's own look around names no interactor.
+  // The last draw for event 19 belongs to TalkAboutSprite.
+  assert.deepEqual(offer(cracker, 9, [9, 24, 50, 49, 0], {event: 19}), ["playWithSprite"]);
+  assert.deepEqual(offer(cracker, 9, [10, 50, 49], {event: 21}), ["eat", "playWithSprite"]);
+  assert.deepEqual(offer(cracker, 9, [50, 49], {event: 21, afterLook: true}), ["playWithSprite"]);
+  assert.deepEqual(offer({mouthBall: "0,-4", food: ""}, 91, [50, 49]), ["playWithSprite"]);
+});
+
 test("a loose treat competes with play at the hunger and energy boundaries", () => {
   const sprite = {dataset: {toyKind: "cookie", edible: "100"}};
   const goals = (event, options) => searchEventGoals(event, sprite, [0, 0, 50, 50], [0, 0, 1024, 768],
@@ -2341,6 +3086,26 @@ test("a long refusal moves the baby away before the feeding goal ends", () => {
     assert.equal(view.words.length, 0);
     assert.equal(view.calls.filter(([call]) => call === "moveFromFood").length, Number(end !== "normal"));
   }
+});
+
+test("a baby can aim the food taken from its mouth at another baby", () => {
+  // Plan 14 draws for reinforcement before goal 7 draws the target of the throw.
+  const view = sucklePage({words: [396, 0]});
+  const spoon = {dataset: {food: "banana", mouthBall: "1"}}, portion = {dataset: {toyKind: "food-blob"}};
+  const goals = createGoalManager(view), peer = {};
+  Object.assign(view, {
+    inHand: toy => toy === spoon, toyDistance: () => 20, feedOnFloor: () => true,
+    feedingResult: () => 2, takeFoodOnFloor() {},
+    heldSprite: () => goals.active().phase === 4 ? portion : null,
+    findThrowTarget: () => peer, throwLeft: () => true, turn: () => 20,
+    throwHeld(target) { view.calls.push(["throwHeld", target]); return true; },
+  });
+  goals.addGoal({id: 7, priority: 98, sprite: spoon});
+  goals.update();
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["throwHeld", peer]);
+  assert.equal(goals.active().phase, 4);
 });
 
 test("the baby throws food taken from its mouth before returning to an offered Spoon", () => {

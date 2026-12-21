@@ -295,6 +295,13 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    if(area===world.global66a820&&currentWater())return waterClock.update(world.getShlGlobals().field368,()=>world.nextRandom(),world.nativeSceneOptions?.wavesDisabled(area)===true);
    return false;
   },
+  wideSouthSeasWaterAt(area,point){
+   if(area!==world.global66a820||room!=='p4-southseas'||!enabled())return;
+   // A lighting swap holds the picture, but paws still follow the wave clock.
+   // Before the first installation the wide shore starts dry.
+   if(!waterClock||!currentFixtures())return loading?false:undefined;
+   return southSeasWater.covers(waterClock.phase(world.getShlGlobals().field368),point.field0,point.field4);
+  },
   wideSouthSeasWaveGeometry:()=>currentWater()?southSeasWater.geometry(waterClock.phase(world.getShlGlobals().field368)):null,
   wideSouthSeasWaveModule:()=>currentWater()?southSeasResource.module:null,
   updateWideRoomAnimation(dirty,destination,shadeWeather){
