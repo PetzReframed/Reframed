@@ -9,7 +9,7 @@ import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
 import {createBabyState} from "../../web/babyz/entry-playback.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
 import {HOUSE_BABY_KEY, IMPORT_PREFIX, HOUSE_SAVE_BYTES, babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey,
-  babyzDevelopmentKey, babyzIllnessKey, babyzRelationsKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
+  babyzDevelopmentKey, babyzFamiliarKey, babyzIllnessKey, babyzRelationsKey, babyzRoomStateKey, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
   from "../../web/babyz/storage.mjs";
 import {BABY_NAMES, CARE_OFFSETS, SPOT_LISTS, authoredBaby, fullBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
@@ -1267,7 +1267,7 @@ test("each baby remembers the toys it investigated on a visit and after a backup
   assert.equal(state(next).spriteAssociations.get(-19), 0);
   next.nodes["babyz-storage"].attitudes.associations = [[-19, 20]];
   assert.equal(state(next).spriteAssociations.get(-19), 20);
-  storage.setItem("babyz:familiar:" + selected, "{");
+  storage.setItem(babyzFamiliarKey(selected), "{");
   assert.equal(state(play()).spriteAssociations.size, 0);
 });
 
@@ -1610,6 +1610,29 @@ test("a stale playmate cannot overwrite a newer meal or follow a baby to Grandma
   assert.match(main.status(), /Another tab/);
   assert.equal(record(first).care.fullness, 84);
   assert.equal(record(second).care.fullness, 50);
+});
+
+test("File Manager downloads an unplayed twin without starting a visit or changing babies", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const start = fileManagerHouse(first, storage);
+  start.code("20-rcba-aaaP-eie", BABY_NAMES.other, BABY_NAMES.source);
+  const page = fileManagerHouse(first, storage);
+  const twin = page.files.list().find(member => member.name === BABY_NAMES.source);
+  assert.ok(twin && !twin.current, start.status());
+  const selected = storage.getItem(HOUSE_BABY_KEY), progress = babyzDevelopmentKey(twin.id);
+  assert.equal(storage.getItem(progress), null);
+  const {file} = page.files.read(twin);
+  const transfer = JSON.parse(await file.text());
+  const {day} = JSON.parse(storage.getItem(babyzDevelopmentKey(selected)));
+  assert.deepEqual(transfer.development, {day, stages: [0, 0, 0, 0], minutes: 0, days: 0, age: 0, visits: 0});
+  assert.equal(transfer.baby.appearance, "WGX");
+  assert.deepEqual(transfer.clothes.worn, ["Socks", "Hat", "White Diaper"]);
+  assert.equal(storage.getItem(progress), null);
+  assert.equal(storage.getItem(HOUSE_BABY_KEY), selected);
+  const target = fileManagerHouse(first, memoryStorage());
+  assert.equal((await target.files.add(file)).name, twin.name);
+  storage.setItem(progress, "null");
+  assert.throws(() => page.files.read(twin), /invalid care/);
 });
 
 test("a twin code creates independent names, voices, starting outfits and food preferences in one operation", async () => {

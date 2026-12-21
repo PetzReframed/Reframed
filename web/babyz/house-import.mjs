@@ -80,13 +80,17 @@ function checkAdoption(data, catalog, matches) {
   }
 }
 
-export function adoptionFile(storage, source, id, catalog, matches) {
+export function adoptionFile(storage, source, id, catalog, matches, day) {
   const key = ADOPTION_PREFIX + source;
   const baby = {...readAdoption(key, storage.getItem(key)), house: true};
   const data = {format: FORMAT, version: 1, id, baby};
   for (const [field, keyOf] of Object.entries(fields)) {
     const value = storage.getItem(keyOf(source));
     if (value !== null) data[field] = JSON.parse(value);
+  }
+  // File Manager can download a twin before the baby's first visit creates its progress record.
+  if (!Object.hasOwn(data, "development")) {
+    data.development = {stages: [0, 0, 0, 0], minutes: 0, days: 0, age: 0, visits: 0, day};
   }
   checkAdoption(data, catalog, matches);
   const file = new File([JSON.stringify(data)], "Babyz-" + baby.name.slice(0, 80) + ".babyz.json",

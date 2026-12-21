@@ -102,9 +102,9 @@ A returning baby can [call to the player and ask to be held](autonomous-play.md#
 
 ### Download an adoption
 
-In the stock house, switch to the baby you want to take with you and choose **Download adoption**. In another stock house, choose **Import baby...**, select the `.babyz.json` file and confirm. The baby joins that household in its last room. The original household keeps its copy. This works with the first baby and babies adopted here, including one twin at a time.
+In the stock house, switch to the baby you want to take with you and choose **Download adoption**. In another stock house, choose **Import baby...**, select the `.babyz.json` file and confirm. The baby joins that household in its last room. The original household keeps its copy. This works with the first baby and babies adopted here, including one twin at a time. You can also download either twin from **File Manager** before starting a visit.
 
-The Babyz Reframed file contains the baby's name, appearance, voice choice, care, development, clothes, food and toy preferences and learned word scores. The name is visible in the filename and file. The file leaves the adoption code, pledge, other babies, relationships, Baby Books, photos, recordings and household settings behind. Use **Back Up** for the whole household. The original game cannot open this format.
+The Babyz Reframed file contains the baby's name, appearance, voice choice, care, development, clothes, food and toy preferences, familiar toy classes and learned word scores. The name is visible in the filename and file. The file leaves the adoption code, pledge, other babies, relationships, Baby Books, photos, recordings and household settings behind. Use **Back Up** for the whole household. The original game cannot open this format.
 
 The [reader and writer](../../web/babyz/house-import.mjs) check the version 1 fields, garments and speech dictionary and limit the file to 64 KiB. A download keeps the appearance seed and the part of the identifier that determines toy preferences. Its remaining digits are new, so two first babies can live in one house. The house refuses a file already added, even after a rename. If the name belongs to another baby or book, choose a different name before transferring. Import checks all records before writing and rolls back new keys if a write fails.
 
@@ -248,6 +248,8 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - The [authored browser check](../../tests/babyz/check_browser_authored_nursery.py) serves the authored Nursery through the production handler. With `--storage-only` Chromium keeps the authored baby, the area sound choice and an open window across a reload, sends a meal through the event, backs up, changes the meal and the window, restores the backup, and checks the kept save with the Python care-field reader. It downloads the baby, cancels a restore, then accepts the same copy and verifies that the window stays closed. It then refuses a Petz 5 backup, an Oddballz backup and a truncated archive without a write. With `--diaper-changing-only` it leaves an authored Clothes Closet's diaper genie open and finds it open after a reload. [`test_hosted_nursery.py`](../../tests/babyz/test_hosted_nursery.py) fetches every module file the hosted page lists and checks its SHA-256 and media type.
 
 ## Bugs
+
+- [File Manager could not download a twin before the first visit](bugs/port/downloading-an-unplayed-twin.md)
 
 - [An adoption portrait with eyelashes could stop the certificate opening](bugs/port/adoption-portraits-with-eyelashes.md)
 

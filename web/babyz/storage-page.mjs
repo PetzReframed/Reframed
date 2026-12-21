@@ -866,7 +866,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     function copyAdoption(source) {
       // Only the first eight digits seed toy preferences. Even a starter needs a unique id elsewhere.
-      return adoptionFile(storage, source, source.slice(0, 8) + newId().slice(8), catalog, speech?.matches);
+      return adoptionFile(storage, source, source.slice(0, 8) + newId().slice(8), catalog, speech?.matches, launchDay(now()));
     }
     downloadAdoption?.addEventListener("click", () => {
       if (downloadAdoption.disabled || !adoptionId) return;
