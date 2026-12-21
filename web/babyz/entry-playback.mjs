@@ -2990,6 +2990,9 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   const goalTraits = liveTraits(section?.attitudes?.goals);
   const spriteTraits = liveTraits(section?.attitudes?.sprites);
   const spriteAssociations = new Map(section?.attitudes?.associations);
+  for (const id of section?.familiarToys ?? []) {
+    if (!spriteAssociations.has(id)) spriteAssociations.set(id, 0);
+  }
   const traitZero = goalTraits[0]?.value >= 0 && goalTraits[0].value <= 100 ? goalTraits[0] :
     {value, drift: reducedDrift(drift, rate, elapsed), rate, deadline: 0};
   const favoriteToy = Number(stored?.favoriteToy ?? -1);
@@ -2997,7 +3000,7 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   return {ticks: 0, carriedTicks: 0, careDeadline: 0, storedScripts: {}, voice, development, developmentTicks: 0,
           houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
-          traitZero, goalTraits, spriteTraits, spriteAssociations,
+          traitZero, goalTraits, spriteTraits, spriteAssociations, rememberToy: section?.rememberToy,
           diaper: null, hiccups: false, touchedAt: -Infinity, lastSeatCry: 0, awayTicks: 0,
           tickleLock: false, bite: null, layer: null, favoriteFood, favoriteToy, favoriteToyTime, want: null, dramaFour: null,
           visits: Number(stored?.visits ?? 1), fromGrandma: stored?.fromGrandma === "true",

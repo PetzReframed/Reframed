@@ -47,6 +47,7 @@ export const babyzFavoriteToyKey = id => BABYZ_STORAGE_PREFIX + "favorite-toy:" 
 export const babyzDevelopmentKey = id => BABYZ_STORAGE_PREFIX + "development:" + id;
 // Learned strengths when the baby has no native word slots. Existing slots stay in the save itself.
 export const babyzWordsKey = id => BABYZ_STORAGE_PREFIX + "words:" + id;
+export const babyzFamiliarKey = id => BABYZ_STORAGE_PREFIX + "familiar:" + id;
 export const babyzRelationsKey = id => BABYZ_STORAGE_PREFIX + "relations:" + id;
 // Only a save explicitly imported into the stock house joins its roster. The value
 // is the stock appearance to display. The .baby bytes stay in the native saves section.
@@ -60,7 +61,15 @@ export const validAppearance = value => typeof value === "string" && /^(?:A|B|BR
 // Include the same settings in stale tab checks and when keeping an adoption absent from a backup.
 export const babyzBabySettingsKeys = id => [babyzClothesKey(id), babyzDiaperKey(id), babyzIllnessKey(id),
                                            babyzFavoriteFoodKey(id), babyzFavoriteToyKey(id), babyzDevelopmentKey(id),
-                                           babyzWordsKey(id), babyzRelationsKey(id), IMPORT_PREFIX + id, GRANDMA_PREFIX + id];
+                                           babyzWordsKey(id), babyzRelationsKey(id), babyzFamiliarKey(id),
+                                           IMPORT_PREFIX + id, GRANDMA_PREFIX + id];
+
+// Toy classes are signed shorts. Keep the house's neutral introductions separate from saved scores.
+export function validFamiliarToys(values) {
+  return Array.isArray(values) && values.length <= 512 && values.every(id =>
+    Number.isInteger(id) && id !== 0 && id >= -32768 && id <= 32767) && new Set(values).size === values.length;
+}
+
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;

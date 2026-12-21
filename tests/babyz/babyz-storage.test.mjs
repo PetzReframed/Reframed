@@ -390,6 +390,7 @@ async function portableAdoption(kind = "code") {
   page.illness({sick: true, spots: visible});
   page.favorite(112);
   page.toy(92, 333);
+  createBabyState(page.doc).rememberToy(138);
   page.clothes({worn: ["White Diaper", "Hat"], diaper: "White Diaper", socks: "Socks"});
   page.learn(learned);
   keepBook(from, BABY_NAMES.other, [{photo: null, caption: "Private caption"}]);
@@ -500,6 +501,7 @@ test("a Babyz Reframed adoption carries just one baby into an occupied house", a
     assert.equal(panel.dataset.favoriteFood, "112");
     assert.equal(panel.dataset.favoriteToy, "92");
     assert.equal(panel.dataset.favoriteToyTime, "333");
+    assert.equal(createBabyState(baby.doc).spriteAssociations.get(138), 0);
     assert.equal(panel.dataset.dislikedFoods, kind === "first" ? undefined : "109");
     assert.equal(panel.dataset.loadType, kind === "first" ? undefined : "2");
     assert.deepEqual(JSON.parse(panel.dataset.wordStrengthChanges), scores);
@@ -564,6 +566,10 @@ test("a Babyz Reframed adoption rejects unrelated data and invalid progress befo
     data => data.illness.spots = "0",
     data => data.diaper = 2,
     data => data.favoriteToy.time = -1,
+    data => data.familiar = [0],
+    data => data.familiar = [9, 9],
+    data => data.familiar = [32768],
+    data => data.familiar = "123",
     data => data.clothes.worn.push("missing"),
     data => data.words[0][1].reverse(),
     data => data.words.push(data.words[0]),
@@ -1240,6 +1246,29 @@ test("each new baby keeps its own toy traits as a guest and after restoring the 
   const restored = memoryStorage();
   await restoreBabyzBackup({storage: restored, file: files[0], houseFirst: first});
   assert.deepEqual(traits(bound(stockHouse(first), restored)), active);
+});
+
+test("each baby remembers the toys it investigated on a visit and after a backup", async () => {
+  const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {first, selected, storage, actors, play} = await playmateHouse();
+  const files = [], page = play({download: file => files.push(file)});
+  const state = page => createBabyState(page.doc);
+  const guest = state(actors[0].page), host = state(page);
+  guest.rememberToy(22);
+  host.rememberToy(-19);
+  host.rememberToy(-19);
+  await page.nodes["babyz-back-up"].click();
+  assert.deepEqual([...state(play()).spriteAssociations], [[-19, 0]]);
+  assert.deepEqual([...state(actors[2].page).spriteAssociations], [[22, 0]]);
+  assert.equal(state(actors[3].page).spriteAssociations.size, 0);
+  const restored = memoryStorage();
+  await restoreBabyzBackup({storage: restored, file: files[0], houseFirst: first});
+  const next = bound(stockHouse(first), restored);
+  assert.equal(state(next).spriteAssociations.get(-19), 0);
+  next.nodes["babyz-storage"].attitudes.associations = [[-19, 20]];
+  assert.equal(state(next).spriteAssociations.get(-19), 20);
+  storage.setItem("babyz:familiar:" + selected, "{");
+  assert.equal(state(play()).spriteAssociations.size, 0);
 });
 
 test("housemates remember separate meetings and throws across visits and a restored backup", async () => {

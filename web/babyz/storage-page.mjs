@@ -39,7 +39,7 @@ import {adoptionClothes, adoptionFile, importHouseBaby, readAdoptionFile} from "
 import {bindHousePlaymates} from "./house-playmates.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
-  babyzEntries, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, keepBaby, newSpriteTraits, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby}
+  babyzEntries, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, keepBaby, newSpriteTraits, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby}
   from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
@@ -600,6 +600,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         return (seed >>> 16) & 32767;
       })};
     }
+    const toysKey = babyzFamiliarKey(baby.id);
+    const familiar = section.familiarToys = new Set();
+    try {
+      const ids = JSON.parse(previous.get(toysKey) ?? "[]");
+      if (validFamiliarToys(ids)) for (const id of ids) familiar.add(id);
+    } catch {
+      // The original associations are still usable if the browser list is broken.
+    }
+    section.rememberToy = id => {
+      if (familiar.has(id)) return;
+      const ids = [...familiar, id];
+      if (!validFamiliarToys(ids)) return;
+      familiar.add(id);
+      keepSetting(toysKey, JSON.stringify(ids), false);
+    };
     const key = babyzRelationsKey(baby.id);
     section.relations = babyzRelations(baby.id, previous.get(key), value => keepSetting(key, value, false), savedRelations);
   }
