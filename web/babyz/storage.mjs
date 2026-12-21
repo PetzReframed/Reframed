@@ -137,9 +137,9 @@ export function decodeBabySave(text) {
   return Uint8Array.from(atob(text), ch => ch.charCodeAt(0));
 }
 
-// ConstructGenome (0x540937) for a baby, whose adjective 1 is 3. Keep only the
-// weighted, known rows a toy can match, in the same form as savedBabyLayout.
-export function newSpriteTraits(rand15) {
+// ConstructGenome (0x540937) for a baby, whose adjective 1 is 3. Return the
+// goal attitudes and the weighted, known toy rows in the form used by savedBabyLayout.
+export function newBabyTraits(rand15) {
   const rows = Array(39);
   const draw = count => (rand15() >> 2) % count;
   const chance = percent => draw(100) < percent;
@@ -182,16 +182,23 @@ export function newSpriteTraits(rand15) {
   set(6, 1 << states[draw(states.length)], 0);
   set(7, 1, 0);
 
-  // Finish the draws for the four non-toy rows and the goal genes before
-  // CreateSpriteAttitudes walks the pairs in index order (0x541bde, 0x5b919d).
+  // Finish the non-toy rows before constructing the goal genes (0x541bde).
   function skip(n) {
     for (let i = 0; i < n; i++) rand15();
   }
   if (chance(15)) skip(2); // 39
   if (chance(50)) skip(1); // 40
-  skip(2 + 11); // 42 and goal rows 4 through 7
-  if (chance(15)) skip(1); // goal row 8
-  skip(2 + 3); // remaining ranges of 8 and all of 9
+  skip(2); // 42
+
+  // Both chromosomes get the same target (0x541eb1–0x5422ba). EZSetGeneGoalTrait
+  // draws each range independently (0x593e74). Combine keeps the shared target
+  // and averages those ranges (0x5b9502, 0x5e14fd).
+  function goal(value, range = mean(draw(51), draw(51))) {
+    return {value, range, mask: false, drift: 0, rate: 0};
+  }
+  const goals = Array.from({length: 4}, () => goal(50, 0));
+  goals.push(goal(80 + draw(21)), goal(0), goal(30 + draw(41)), goal(draw(21)),
+             goal(chance(15) ? draw(21) : 0), goal(30 + draw(41)));
 
   // Allele::Combine (0x5e1b5e) chooses a mode for every pair and makes two
   // more draws for known numeric pairs. Rand2 skips a singleton interval.
@@ -204,7 +211,7 @@ export function newSpriteTraits(rand15) {
   set(18, combine(a, b), mean(rangeA, rangeB), 0);
   skip(1); // mode of 18
   set(19, combine(c, d), mean(rangeC, rangeD));
-  return rows;
+  return {sprites: rows, goals};
 }
 
 export const ADOPTION_PREFIX = BABYZ_STORAGE_PREFIX + "adoption:";

@@ -1434,7 +1434,10 @@ test("a saved baby's goal values, ranges and adjustments reach only that baby's 
     4: [101, 0, 0, 0], 5: [80, 0, -6, 1], 6: [-2147483644, 1, 0, 0], 7: [60, 0, 1, 0],
   }});
   const start = open();
-  assert.deepEqual(createBabyState(start.doc).goalTraits, []);
+  const fresh = createBabyState(start.doc);
+  assert.equal(fresh.goalTraits.length, 10);
+  assert.equal(fresh.traitZero, fresh.goalTraits[0]);
+  assert.equal(fresh.goalTraits[5].value, 0);
   await start.importBaby(new File([sample], readBabySave(sample) + ".baby"));
   const page = open(), before = readKeptBaby(storage, storage.getItem(HOUSE_BABY_KEY)).save;
   const baby = createBabyState(page.doc, () => 0, () => null, 17 * 120);

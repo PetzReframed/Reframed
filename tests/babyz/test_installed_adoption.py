@@ -110,6 +110,14 @@ SPRITE_CODE = (
     (0x541de0, "6a4b6a19e87c73fbff"), (0x541e4b, "6a4b6a19e81173fbff"), (0x5421c7, "6a036a04"),
     (0x542211, "1bc0f7d8506a05"), (0x542230, "6a026a06"), (0x54224c, "6a016a07"), (0x542268, "6a0f"),
     (0x54228a, "6a08"), (0x5422a4, "6a026a09"),
+    # Adjective 1 is nonzero, so row 5 gets level 0. Row 8 uses the result of the 15 percent draw.
+    (0x5421e3, "6a01"), (0x5421f3, "ff9238020000f7d81bc040"), (0x542283, "f7d81bc0f7d8506a08"),
+    # EZSetGeneGoalTrait level table, the first four target choices and both 0..50 ranges.
+    (0x593fe1, "af3e5900b83e5900c93e5900da3e5900eb3e5900f43e5900fd3e5900"),
+    (0x593eaf, "c745f000000000"), (0x593eb8, "6a146a00"), (0x593ec9, "6a466a1e"), (0x593eda, "6a646a50"),
+    (0x593f0c, "6a006a006a646a326a00e84a52f6ff"), (0x593f6e, "6a006a006a646a326a00e8e851f6ff"),
+    # The goal descriptor combines ten pairs through the same helper, then stores 32-byte DataValues.
+    (0x5b94ec, "837df00a"), (0x5b9502, "e8c97f0200"), (0x5b951e, "c1e205"), (0x5b9529, "e85c8d0200"),
     # Combine in index order. Choose a target, interpolate or average. Average numeric ranges and draw a mode.
     (0x5e06c4, "e8698afdff"), (0x5b919d, "e82e830200"), (0x5e14fd, "e85c060000"),
     (0x5e1c10, "0b4db0894dd8e990010000"), (0x5e1cc3, "ff152c846c00c1f80299b964000000f7f933c083fa320f9cc0"),
@@ -139,6 +147,14 @@ class InstalledAdoptionTests(unittest.TestCase):
             for offset, mov, target in ((0, 0xb8, 0x42), (0x66, 0xb9, 0xa9)):
                 compare(start + offset, bytes.fromhex("6a006a016a006a006a32"))
                 compare(start + target, struct.pack("<BI", mov, row))
+
+        # ConstructGenome gives the first four goals a fixed value of 50 and range zero on both chromosomes.
+        for row, (first, second) in enumerate(((0x541eb1, 0x541f11), (0x541f72, 0x541fd5),
+                                               (0x542039, 0x54209c), (0x542100, 0x542163))):
+            for start, mov, zero in ((first, 0xb8, 0xc0), (second, 0xb9, 0xc9)):
+                compare(start, bytes.fromhex("6a006a006a646a006a32"))
+                index = struct.pack("<BI", mov, row) if row else bytes((0x33, zero))
+                compare(start + (0x42 if start == first else 0x43), index)
 
     def test_code_reader_seed_and_override_instructions(self):
         exe = PeFile(Path(GAME_DIR) / "Babyz.exe")

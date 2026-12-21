@@ -39,7 +39,7 @@ import {adoptionClothes, adoptionFile, importHouseBaby, readAdoptionFile} from "
 import {bindHousePlaymates} from "./house-playmates.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
-  babyzEntries, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, keepBaby, newSpriteTraits, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby}
+  babyzEntries, babyzFamiliarKey, validFamiliarToys, babyzFavoriteFoodKey, babyzFavoriteToyKey, babyzIllnessKey, babyzRelations, babyzRelationsKey, babyzWordsKey, decodeBabySave, keepBaby, newBabyTraits, readAdoption, readBabyRecord, readHouseRecord, readKeptBaby}
   from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
@@ -595,10 +595,10 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // A stock baby's identity survives changes of name, appearance, house selection and backup.
       // Keep this MSVCRT sequence separate from the appearance and live play draws.
       let seed = Number.parseInt(adoptionId.slice(0, 8), 16);
-      section.attitudes = {sprites: newSpriteTraits(() => {
+      section.attitudes = newBabyTraits(() => {
         seed = (Math.imul(seed, 214013) + 2531011) >>> 0;
         return (seed >>> 16) & 32767;
-      })};
+      });
     }
     const toysKey = babyzFamiliarKey(baby.id);
     const familiar = section.familiarToys = new Set();

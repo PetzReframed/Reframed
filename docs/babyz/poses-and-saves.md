@@ -204,7 +204,13 @@ In the original, `InitBabySprite` sets adjective 1 to 3 (`0x582718`). For a baby
 - Most numeric pairs share one target and have independent ranges from 0 through 50 (`0x593ffd`). Rows 18 through 20 draw the ranges from 0 through 25. Only 18 and 19 can have different targets within a pair (`0x540fa9–0x54177e`).
 - `Allele::Combine` averages the ranges, rounding down. For the target it has a 50 percent chance of picking either parent value with equal probability. Otherwise it draws between them inclusively one time in four and takes their average the rest of the time (`0x5e1cc3–0x5e1daa`). The generator accounts for draws on earlier pairs and the other genes before combining those two targets.
 
-The [generated tests](../../tests/babyz/house-appearance.test.mjs) supply known draws and check the weighted rows and inheritance choices. The [installation comparison](../../tests/babyz/test_installed_adoption.py) checks the branches and constants. A particular adoption code cannot reproduce the original game's global random state.
+### A new baby's goal attitudes
+
+The house also uses those draws for ten goal attitudes. Both chromosomes give rows 0 through 3 a value of 50 and a range of zero (`0x541eb1–0x5421c6`). These leave [toy play weights](autonomous-play.md#how-the-baby-weighs-play) and the fullness threshold at their usual starting values. Row 5 starts at zero because adjective 1 is nonzero. Only a value above 50 can make a baby [pass up an offer](feeding.md#passing-up-an-offer) through this check. An imported baby can have that higher value.
+
+`ConstructGenome` draws row 4 from 80 to 100, rows 6 and 9 from 30 to 70 and row 7 from 0 to 20. Row 8 has a 15 percent chance to draw from 0 to 20 and otherwise stays at zero (`0x5421c7–0x5422ba`). `EZSetGeneGoalTrait` gives both chromosomes the same target and draws two independent ranges from 0 through 50 (`0x593e74–0x593ffc`). The goal descriptor combines each pair and rounds the mean range down (`0x5b94ec–0x5b9529`, `0x5e14fd`). These draws precede the combination of the toy targets, so the house uses the same sequence for existing adoptions.
+
+The [generated tests](../../tests/babyz/house-appearance.test.mjs) supply known draws and check the weighted rows, goal targets, ranges and inheritance choices. The [installation comparison](../../tests/babyz/test_installed_adoption.py) checks the branches and constants. A particular adoption code cannot reproduce the original game's global random state.
 
 ## Opening the house with an adoption code
 
