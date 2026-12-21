@@ -1,7 +1,7 @@
 import { nativeRawFrameOffsetReader, nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
 import { nativeHeapRecordHasDirectFields } from "./native-actor-storage.js";
-import { nativeRuntimeSpan } from "../shared/native-runtime-memory.js";
+import { nativeRuntimeKnownPointer, nativeRuntimeSpan } from "../shared/native-runtime-memory.js";
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // PeFile/Capstone read-only verification, whole bodies including RET:
@@ -78,10 +78,14 @@ function packedHead(node, frame, anchor) {
   if (!Number.isInteger(balls) || anchor >= balls || !fixedView(data, DataView) ||
       Object.hasOwn(data, "getInt16") || Object.hasOwn(data, "setInt16") || data.buffer === node.buffer) return null;
   const span = nativeRuntimeSpan(node);
-  if (!span || Object.hasOwn(span.data, "getUint32") || Object.hasOwn(span.data, "getInt32")) return null;
+  if (!span || span.bytes !== node || span.length < 0x188 || Object.hasOwn(node, "byteOffset") || (node.byteOffset & 3) ||
+      Object.hasOwn(span.data, "getUint32") || Object.hasOwn(span.data, "getInt32")) return null;
   const count = node.field150;
-  if (!Number.isInteger(count) || count <= 0 || count > balls || node.fieldc !== node) return null;
-  const params = node.field184;
+  if (!Number.isInteger(count) || count <= 0 || count > balls) return null;
+  // An unresolved pointer can call the host on every ball. Leave both
+  // lookups to the checked loop unless their tokens are already bound.
+  if (nativeRuntimeKnownPointer(span.memory, span.data.getUint32(0xc, true)) !== node) return null;
+  const params = nativeRuntimeKnownPointer(span.memory, span.data.getUint32(0x184, true));
   if (!nativeHeapRecordHasDirectFields(params, HEAD_PARAMS, true)) return null;
   const areas = Object.getOwnPropertyDescriptor(params, "field74")?.value;
   if (!fixedView(areas, Int32Array) || Object.hasOwn(areas, "length") || areas.length < count) return null;

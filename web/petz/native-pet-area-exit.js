@@ -36,7 +36,8 @@ const areaTable=t=>t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||t==
 // cast. Custom allocators and virtuals can observe the walk even when forced.
 const attachment=['field3b64'];
 export function canShortenHolderQuery(world,actor){
- if(!canBorrowNativeSnapshot(nativeRuntimeMemoryFor(actor),world)||!hasNativeParticleChecks(world)||
+ if(world.nativePrivateHolderScene!==true||
+    !canBorrowNativeSnapshot(nativeRuntimeMemoryFor(actor),world)||!hasNativeParticleChecks(world)||
     'invokeNativePetTargetRemovalVirtual' in world||
     ('getNativeSpriteHolderQueryStackBytes' in world&&
      Object.getOwnPropertyDescriptor(world,'getNativeSpriteHolderQueryStackBytes')?.value!==allocateNativeAutomaticBytes)||

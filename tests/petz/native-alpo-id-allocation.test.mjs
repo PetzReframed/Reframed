@@ -174,7 +174,7 @@ test("browser footstep snapshots keep the screened pointers but observe later ID
   assert.throws(() => ids.getUniqueId(100), /pointer to an allocation that has not been freed/);
 });
 test("a screening callback can replace the registry reader before the next actor is copied", () => {
-  for (const skip of [0, 1]) {
+  for (const skip of [0, 1]) for (const restore of [false, true]) {
     const heap = createNativeRuntimeMemory({ allocateBytes: allocateNativeAutomaticBytes });
     const world = { ...heap.hostServices };
     const raw = world.allocateNativePetConstruction(16);
@@ -190,7 +190,8 @@ test("a screening callback can replace the registry reader before the next actor
     });
     const slots = nativeRuntimePointerSlots(raw), read = slots.read;
     let reads = 0;
-    Object.defineProperty(actors[2].execution, 'flag1c8', { get() {
+    Object.defineProperty(actors[2].execution, 'flag1c8', { configurable: true, get() {
+      if (restore) delete actors[2].execution.flag1c8;
       slots.read = offset => offset === 12 && ++reads === 2 ? actors[0] : read(offset);
       return skip;
     } });

@@ -93,6 +93,21 @@ test('a body coordinate read can replace the writer before the first translated 
   assert.equal(data.getInt16(first, true), 0);
 });
 
+test('Move checks all three packed rotation bytes before reading the target', () => {
+  const frame = createNativeRawFrameStorage(new Uint8Array(26), 1);
+  const reads = [], data = nativeRawFrameStorageData(frame).data;
+  data.getInt8 = at => { reads.push(at); return at === 20 ? 128 : 0; };
+  const move = { get field0() { assert.fail('target read'); }, field4: 1, field8: 2, fieldc: 3, field10: 0 };
+  const modifiers = NEW_BALLS.createNativeRawBallModifiers({}, {
+    getRawFrameNode: () => ({ field164: 1, fieldc: { field184: { field12904: 1, field12908: [move] } } }),
+    getRawModificationHeader: () => ({ fieldae: [1], field496: [1], fieldc66: [0] }),
+    lockRawFrameMemory: () => 1, getRawFramePointer: () => frame,
+    unlockRawFrameMemory() { assert.fail('unlock after invalid rotation'); },
+  });
+  assert.throws(() => modifiers.moveBallz(1, 0), /signed rotation bytes/);
+  assert.deepEqual(reads, [20, 22, 21]);
+});
+
 test('packed Move and Project targets stay live across rotation and ball-count reads', () => {
   const move = new Int32Array([0, 12, -4, 8, 0]);
   const project = new Int32Array([0, 0, 100]);

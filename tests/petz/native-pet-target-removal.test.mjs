@@ -11,15 +11,16 @@ import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {createNativePetManagers} from '../../web/petz/native-pet-managers.js';
 import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
 function fixture(allocateBytes=n=>new Uint8Array(n)){const h=createNativeRuntimeMemory({allocateBytes}),world={...h.hostServices,nextUnixTime:()=>100,global66acf8:null},actor=createNativeActorStorage(h,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};for(const x of ['field48d0','field48c0','field3f28'])constructNativeSpriteReference(actor.execution[x]);const managers=createNativePetManagers(actor,world),m=world.allocateNativePetConstruction(0x174);managers.constructGoalManager(m);managers.initGoalManager(m);m.field10=actor;actor.execution.field3d50=m;const emotion={field0:{address:9}};actor.execution.field3d54=emotion;return{h,world,actor,m,api:createNativePetTargetRemoval(world)};}
-function roomFixture(){
+function roomFixture(privateScene=false){
  const f=fixture(allocateNativeAutomaticBytes),scene={field0:NATIVE_AREA_TABLES.root,field114:0};
+ if(privateScene)f.world.nativePrivateHolderScene=true;
  f.world.global66a820=scene;f.world.global66a338={};
  f.actor.execution.field3b64=scene;
  f.m.field14[0].field4=3;
  return f;
 }
 test('the live Alpo attachment can shorten a forced search until its getter is replaced',()=>{
- const {world,actor}=roomFixture(),s=actor.execution;
+ const {world,actor}=roomFixture(true),s=actor.execution;
  s.field130=NATIVE_PET_VBTABLE;s.field3434=NATIVE_PET_UPDATE_VBTABLE;
  createNativeAlpoConstruction(actor,world).construct(0);
  s.field0={address:0x5b88c0};
@@ -31,13 +32,17 @@ test('the live Alpo attachment can shorten a forced search until its getter is r
  assert.equal(canShortenHolderQuery(world,actor),false);
  world.getNativeSpriteHolderQueryStackBytes=allocateNativeAutomaticBytes;
  let observed=false;
+ Object.defineProperty(s.field3b58,'fieldc',{configurable:true,get(){observed=true;return world.global66a820;}});
+ assert.equal(canShortenHolderQuery(world,actor),false);
+ assert.equal(observed,false);
+ delete s.field3b58.fieldc;
  Object.defineProperty(s,'field3b64',{get(){observed=true;return world.global66a820;}});
  assert.equal(canShortenHolderQuery(world,actor),false);
  assert.equal(observed,false);
 });
 test('forced cleanup keeps the same pointer sequence as the full holder query',()=>{
  for(const count of [0,1,50]){
-  const {api,h,m,world,actor}=roomFixture(),scene=world.global66a820,target={};
+  const {api,h,m,world,actor}=roomFixture(true),scene=world.global66a820,target={};
   world.getNativeSpriteHolderQueryStackBytes=allocateNativeAutomaticBytes;
   scene.field114=count;
   if(count){
@@ -54,7 +59,7 @@ test('forced cleanup keeps the same pointer sequence as the full holder query',(
  }
 });
 test('a hidden sprite and a later holder keep the same links and pointer sequence after forced cleanup',()=>{
- const {api,h,m,world,actor}=roomFixture(),scene=world.global66a820;
+ const {api,h,m,world,actor}=roomFixture(true),scene=world.global66a820;
  const pet=()=>{
   const p=createNativeActorStorage(h,world.allocateNativePetConstruction(0x4be4),'pet');
   p.execution.field0=actor.execution.field0;
@@ -79,6 +84,19 @@ test('a hidden sprite and a later holder keep the same links and pointer sequenc
   assert.equal(h.stackDiagnostics().frames,0);
  }
 });
+test('custom scenes observe held sprites and later candidates even during forced cleanup',()=>{
+ for(const field of ['field32fc','flag1c8']){
+  const {world,actor,h,m,api}=roomFixture(),scene=world.global66a820;
+  const other=createNativeActorStorage(h,world.allocateNativePetConstruction(0x4be4),'pet');
+  other.execution.field0=actor.execution.field0;
+  scene.field114=2;scene.field110=world.allocateNativePetConstruction(8);
+  h.writePointer(scene.field110,0,actor);h.writePointer(scene.field110,4,other);
+  const signal={nativeCode:7};
+  Object.defineProperty(other.execution,field,{get(){throw signal;}});
+  assert.throws(()=>api.removeGoals(m,{},1),e=>e===signal);
+  assert.equal(h.stackDiagnostics().frames,0);
+ }
+});
 test('a forced removal still unlinks matching goals, and a non-Area attachment still runs its cast',()=>{
  const {api,actor,world,m}=roomFixture(),target={field130:{field4:0}},head=constructNativeSpriteReference({});
  world.resolveReferenceLinkHead=()=>head;
@@ -94,7 +112,7 @@ test('a forced removal still unlinks matching goals, and a non-Area attachment s
  assert.equal(casts,1);
 });
 test('forced cleanup keeps the full search when weather checks can observe each candidate',()=>{
- const {world,api,h,m,actor}=roomFixture(),scene=world.global66a820;
+ const {world,api,h,m,actor}=roomFixture(true),scene=world.global66a820;
  const weather=world.nativeWeatherDormancy=createNativeWeatherDormancy(world);
  scene.field114=2;scene.field110=world.allocateNativePetConstruction(8);
  h.writePointer(scene.field110,0,actor);h.writePointer(scene.field110,4,actor);
@@ -109,7 +127,7 @@ test('forced cleanup keeps the full search when weather checks can observe each 
  assert.equal(canShortenHolderQuery(world,actor),false);
 });
 test('forced cleanup preserves custom holder queries, failures and the ordinary restriction gate',()=>{
- const {api,world,m}=roomFixture(),target={},calls=[];
+ const {api,world,m}=roomFixture(true),target={},calls=[];
  world.invokeNativeGoalCandidateOwnerVirtual=(actor,table,slot)=>{calls.push(slot);return null;};
  api.removeGoals(m,target,1);
  assert.deepEqual(calls,[0x21c]);

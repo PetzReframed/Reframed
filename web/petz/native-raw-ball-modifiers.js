@@ -42,6 +42,8 @@ const rawBall = (frame, ball) => {
   return data !== null && Number.isInteger(ball) && ball >= 0 && ball < data.ballCount ? data.data : null;
 };
 
+const signedByte = value => Number.isInteger(value) && value >= -128 && value <= 127;
+
 export function createNativeRawBallModifiers(actor, world) {
   const fail = message => { throw new Error(`Native raw ball modifiers ${message}.`); };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
@@ -112,6 +114,9 @@ export function createNativeRawBallModifiers(actor, world) {
           if (data !== null) {
             const at = 20 + reference * 10;
             rx = data.getInt8(at); rz = data.getInt8(at + 2); ry = data.getInt8(at + 1);
+            if (!signedByte(rx) || !signedByte(ry) || !signedByte(rz)) {
+              throw new Error("Native added offsets require signed 32-bit coordinates and signed rotation bytes.");
+            }
           } else {
             const rotation = item(object(frame, "frame").rotations, reference, "rotations");
             rx = integer(item(rotation, 0, "rotation"), "rotation byte", -128, 127);

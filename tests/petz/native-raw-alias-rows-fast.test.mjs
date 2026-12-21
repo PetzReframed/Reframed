@@ -70,13 +70,22 @@ test('raw frame fast paths in ears/feet, face/head and alignment match the forme
 });
 
 function packedHead(FACE, mode) {
-  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });
+  const calls = [], bytes = [];
+  let resolved = false;
+  const unresolvedPointer = mode === 'ownerPointer' || mode === 'paramsPointer' ? word => {
+    if (word !== 0x1234) return word;
+    calls.push('resolve');
+    if (resolved) return null;
+    resolved = true;
+    return mode === 'ownerPointer' ? node : params;
+  } : undefined;
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size), unresolvedPointer });
   const allocate = heap.hostServices.allocateNativePetConstruction;
   const node = prepareNativeBallzStorage(heap, allocate(0xb220));
   const params = createNativeLnzStorage(heap, allocate(0x1e274));
   node.fieldc = node; node.field184 = params; node.field150 = 66;
   params.field118f0 = 10; params.field74.fill(8);
-  const calls = [], bytes = [], world = {
+  const world = {
     getRawFrameNode: () => node,
     getRawModificationHeader: () => ({ fieldae: [2], field496: ['group'], fieldc66: [0, 1] }),
     lockRawFrameMemory: () => ({}),
@@ -88,6 +97,7 @@ function packedHead(FACE, mode) {
       if (!index) return frame;
       node.field150 = 2; params.field118f0 = 100;
       const areas = params.field74 = Int32Array.of(11, 12, 8);
+      if (unresolvedPointer) new DataView(node.buffer, node.byteOffset).setUint32(mode === 'ownerPointer' ? 0xc : 0x184, 0x1234, true);
       if (mode === 'replace') areas[0] = 0;
       if (mode === 'count') Object.defineProperty(node, 'field150', { get() { calls.push('count'); return 1; } });
       if (mode === 'params') Object.defineProperty(node, 'field184', { get() { calls.push('params'); return params; } });
@@ -126,5 +136,14 @@ test('packed head reads current count and areas per frame and preserves partial 
     assert.deepEqual(packedHead(NEW_FACE, mode), expected, mode);
     if (mode === 'invalid' || mode === 'short') assert.match(expected.calls.at(-1), /requires (head flags|field74)/);
     else assert.equal(expected.calls.at(-1), 'unlock', mode);
+  }
+});
+
+test('packed head resolves unknown owner and parameter pointers again for the second ball', () => {
+  for (const mode of ['ownerPointer', 'paramsPointer']) {
+    const expected = packedHead(OLD_FACE, mode);
+    assert.deepEqual(expected.calls.slice(0, -1), [0, 1, 'resolve', 'resolve']);
+    assert.match(expected.calls.at(-1), /requires (node\.fieldc|field184 params)/);
+    assert.deepEqual(packedHead(NEW_FACE, mode), expected, mode);
   }
 });
