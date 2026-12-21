@@ -217,6 +217,8 @@ class InstalledCrawlTests(CrawlInputs):
         self.assertEqual([groups[name].get("data-cue-mask")
                           for name in ("hold-602-10", "hold-392-10", "drop-69-12", "drop-69-32")],
                          ["8", "8", "64", "8"])
+        self.assertEqual([node.attrib for node in groups["events-hold-59-7-"]],
+                         [{"data-at": "4", "data-aim": "3,25"}, {"data-at": "4", "data-aim": "4,-7"}])
         self.assertEqual([node.attrib for node in groups["events-392-0"]],
                          [{"data-at": "9", "data-layered-action": "109", "data-count": "1"}])
         self.assertIsNotNone(groups["layered-109"].get("data-voice"))
@@ -357,7 +359,7 @@ class InstalledCrawlTests(CrawlInputs):
         added = {name: (number, {key: value for key, value in data.items() if key not in by_crawl})
                  for name, (number, data) in groups.items() if name not in known and name not in extra}
         self.assertEqual(added, {name: group for name, group in others.items() if name not in known})
-        self.assertEqual((len(groups) + 1, len(house["frames"])), (4086, 3768))
+        self.assertEqual((len(groups) + 1, len(house["frames"])), (4104, 3786))
         self.compare_house_only(house, colors, {**options, "live": False}, extra)
 
     def compare_house_only(self, house, colors, options, extra):
@@ -470,6 +472,55 @@ class InstalledCrawlTests(CrawlInputs):
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x20], 0x3c"),
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x188], 0x3c")])
 
+    def test_a_near_floor_landing_faces_the_nearest_toy_and_can_look_at_it(self):
+        # The dropped state draws the look bit before DoWeNeedToAutoDrop. An auto-drop or sleep skips the toy search.
+        self.assertEqual(self.at(0x53bf09, 0x53bf0f, 0x53bf13, 0x53bf18, 0x53bf1c, 0x53bf1f, 0x53bf25),
+                         [("call", "dword ptr [0x6c842c]"), ("sar", "eax, 2"), ("mov", "ecx, 0x64"), ("idiv", "ecx"),
+                          ("cmp", "edx, 0x32"), ("setl", "al"), ("mov", "byte ptr [ecx + 0x760c], al")])
+        self.assertEqual(self.at(0x53bf44, 0x53bf51, 0x53bf72),
+                         [("call", "dword ptr [edx + 0x680]"), ("je", "0x53bf92"),
+                          ("mov", "dword ptr [edx + 0x5420], ecx")])
+        self.assertEqual(self.at(0x53c249, 0x53c24f, 0x53c251, 0x53c259, 0x53c260, 0x53c396),
+                         [("cmp", "dword ptr [eax + 0x5420], edx"), ("jne", "0x53c256"), ("jmp", "0x53c870"),
+                          ("cmp", "dword ptr [ecx + 0x4730], 0x64"), ("jne", "0x53c39b"), ("jmp", "0x53c870")])
+        # GetAllToys with all four options clear selects kind 6 except type 31 (test_installed_tickling).
+        # Skip all toys on the shelf. Only rooted toys qualify inside a strong container.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x488, 4))[0], 0x5d7043)
+        self.assertEqual(self.at(0x53c3f8, 0x53c3fa, 0x53c400, 0x53c402, 0x53c40c),
+                         [("push", "0")] * 4 + [("call", "dword ptr [edx + 0x488]")])
+        self.assertEqual(self.at(0x53c48a, 0x53c49a, 0x53c4a0, 0x53c4a3),
+                         [("push", "0"), ("call", "dword ptr [eax + 0x238]"), ("cmp", "eax, 6"), ("jne", "0x53c69f")])
+        self.assertEqual(self.at(0x53c4cb, 0x53c4d8, 0x53c500, 0x53c50d, 0x53c53c, 0x53c549),
+                         [("call", "dword ptr [eax + 0x450]"), ("jne", "0x53c69f"),
+                          ("call", "dword ptr [eax + 0x464]"), ("je", "0x53c54f"),
+                          ("call", "dword ptr [eax + 0x334]"), ("je", "0x53c69f")])
+        # GetAngleBetweenSprites2 uses both draw points and counts coincident points as turn 0.
+        self.assertEqual(struct.unpack("<3I", self.read(BABY_VTABLE + 0x41c, 12)), (0x5d582e, 0x5d5961, 0x5d5a67))
+        self.assertEqual(self.at(0x5d5a4e), [("call", "dword ptr [edx + 0x40]")])
+        self.assertEqual(self.at(0x5d5847, 0x5d5868, 0x5d5a80, 0x5d5aa1), [("call", "dword ptr [eax + 0x420]")] * 4)
+        self.assertEqual(self.at(0x5d5ab2, 0x5d5ab6, 0x5d5ac2, 0x5d5acb, 0x5d5ad4),
+                         [("lea", "eax, [ebp - 0xc]"), ("lea", "ecx, [ebp - 0x14]"),
+                          ("call", "dword ptr [eax + 0x3a8]"), ("cmp", "dword ptr [ebp - 4], 0x7fff"),
+                          ("mov", "dword ptr [ebp - 4], 0")])
+        # Keep the first nearest toy at an absolute angle below 64. At a rounded distance below 150 its angle
+        # replaces the random rotation target, independently of the look bit.
+        self.assertEqual(self.at(0x53c575, 0x53c587, 0x53c59a, 0x53c5a1, 0x53c5c9, 0x53c5d5, 0x53c5d8),
+                         [("call", "dword ptr [edx + 0x424]"), ("neg", "eax"), ("cmp", "dword ptr [ebp - 0x2a0], 0x40"),
+                          ("jge", "0x53c69f"), ("call", "dword ptr [edx + 0x41c]"),
+                          ("cmp", "eax, dword ptr [ebp - 0x3c]"), ("jge", "0x53c69f")])
+        self.assertEqual(self.at(0x5d58dc, 0x5d58e7, 0x5d58fe),
+                         [("fcomp", "qword ptr [0x6cae98]"), ("je", "0x5d58f6"), ("add", "eax, 1")])
+        self.assertEqual(struct.unpack("<d", self.read(0x6cae98, 8))[0], 0.5)
+        self.assertEqual(self.at(0x53c6a4, 0x53c6ab, 0x53c6b0, 0x53c6cf, 0x53c6d8),
+                         [("cmp", "dword ptr [ebp - 0x3c], 0x96"), ("jge", "0x53c6e3"),
+                          ("mov", "edx, dword ptr [ecx + 0x7658]"), ("call", "dword ptr [eax + 0x424]"),
+                          ("mov", "dword ptr [ecx + 0x7614], eax")])
+        # LookAtSprite1 needs both the toy reference and the bit. Otherwise call LookAtUser.
+        self.assertEqual(self.at(0x53ca66, 0x53ca7f, 0x53ca86, 0x53ca8e, 0x53cab0, 0x53cac0),
+                         [("mov", "eax, dword ptr [edx + 0x7658]"), ("je", "0x53cab8"),
+                          ("mov", "al, byte ptr [edx + 0x760c]"), ("je", "0x53cab8"),
+                          ("call", "dword ptr [edx + 0x7f4]"), ("call", "dword ptr [edx + 0xf4]")])
+
     def test_the_toy_chest_stops_the_baby_and_can_be_pushed_a_pixel(self):
         # Sprite_Case is a prop (kind 4), bumpable and dodgeable but not used on contact.
         self.assertEqual(self.at(0x680645, 0x68097e, 0x68098b, 0x680998, 0x6812ec, 0x681308),
@@ -494,6 +545,96 @@ class InstalledCrawlTests(CrawlInputs):
                          [("mov", "dword ptr [eax + 0x5218], edx"), ("call", "dword ptr [edx + 0x230]"),
                           ("cmp", "dword ptr [ecx + 0x5218], 2"), ("cmp", "dword ptr [edx + 0x5218], 1"),
                           ("cmp", "eax, dword ptr [ebp - 0x58]"), ("mov", "dword ptr [ecx + 0x5218], 0")])
+
+    def test_a_target_crawl_can_spin_only_once_between_strides(self):
+        # State 33 measures distance to the original target at +0x4680 but takes its angle to the current waypoint,
+        # which can be a detour. The raw rounded distance at -0x134 survives the scaling used to choose a stride.
+        self.assertEqual(self.at(0x5617da, 0x5617fc, 0x561820, 0x562665, 0x56267e, 0x56269b, 0x562eb8),
+                         [("mov", "eax, dword ptr [edx + 0x4680]"), ("call", "dword ptr [edx + 0x420]"),
+                          ("call", "dword ptr [eax + 0x420]"), ("mov", "dl, byte ptr [ecx + 0x466d]"),
+                          ("mov", "edx, dword ptr [ecx + 0x53ec]"), ("mov", "dword ptr [ebp - 0x48], ecx"),
+                          ("mov", "dword ptr [ebp - 0x134], ecx")])
+        # The impossible action 35 still draws for a crawler over 200 away and more than 80 off course.
+        # The tired draw and the short stride's 99 percent draw also precede the spin decision.
+        rand = ("call", "dword ptr [0x6c842c]")
+        self.assertEqual(self.at(0x562ec6, 0x562ecc, 0x562f2f, 0x562f5a, 0x562f61, 0x562f63, 0x562f6d),
+                         [("call", "dword ptr [eax + 0x634]"), ("mov", "byte ptr [ebp - 0x138], al"),
+                          ("je", "0x562fca"), ("cmp", "dword ptr [ebp - 0x36c], 0x50"), ("jle", "0x562fca"),
+                          ("cmp", "dword ptr [ebp - 0x134], 0xc8"), ("jle", "0x562fca")])
+        self.assertEqual(self.at(0x562f6f, 0x562f82, 0x562f84, 0x563087, 0x5631d2, 0x5631e5, 0x563220),
+                         [rand, ("test", "edx, edx"), ("setl", "al"), rand, rand, ("cmp", "edx, 0x63"),
+                          ("mov", "dword ptr [edx + 0x4668], eax")])
+        # State 27 allows a spin on the first approach. A crawler needs that byte set. Mode 11 bypasses both
+        # requirements and uses the middle of the desired turn range instead of the waypoint's angle.
+        self.assertEqual(self.at(0x561168, 0x563232, 0x56323a, 0x56323c, 0x563249, 0x56324e, 0x563255),
+                         [("mov", "byte ptr [eax + 0x760c], 1"), ("mov", "dl, byte ptr [ecx + 0x760c]"),
+                          ("je", "0x56324b"), ("mov", "eax, dword ptr [ebp - 0x138]"), ("jne", "0x56325b"),
+                          ("cmp", "dword ptr [ecx + 0x462c], 0xb"), ("jne", "0x5633cc")])
+        self.assertEqual(self.at(0x563265, 0x563273, 0x56327c, 0x563287, 0x563295, 0x5632a1, 0x5632bf, 0x5632c6),
+                         [("jne", "0x563291"), ("sub", "eax, dword ptr [ecx + 0x460c]"), ("sar", "eax, 1"),
+                          ("add", "ecx, eax"), ("mov", "eax, dword ptr [ebp - 0x48]"),
+                          ("call", "dword ptr [edx + 0x424]"), ("sub", "eax, dword ptr [ebp - 0x164]"),
+                          ("call", "0x4f8c16")])
+        # Outside mode 11 the absolute turn must exceed 30 and the distance must lie strictly between 130 and 260.
+        self.assertEqual(self.at(0x5632de, 0x563305, 0x56330c, 0x563315, 0x56331b, 0x563321, 0x563332, 0x563338),
+                         [("je", "0x56333e"), ("cmp", "dword ptr [ebp - 0x380], 0x1e"), ("jle", "0x5633cc"),
+                          ("mov", "ecx, dword ptr [ebp - 0x134]"), ("cmp", "ecx, dword ptr [eax + 0x46b0]"),
+                          ("jle", "0x5633cc"), ("cmp", "dword ptr [ebp - 0x134], eax"), ("jge", "0x5633cc")])
+        # The spin replaces the stride. Only the stride sets the byte again, increments the walk count and costs
+        # energy. State 45 aims at the stored angle at rate 1000 and clears the byte before returning to state 33.
+        self.assertEqual(self.at(0x563347, 0x563356, 0x56335c, 0x563361, 0x5633cf, 0x5634d6, 0x5634e8),
+                         [("mov", "dword ptr [ecx + 0x7618], edx"), ("mov", "dword ptr [eax + 0x761c], ecx"),
+                          ("push", "0x2d"), ("call", "0x5885da"), ("mov", "byte ptr [edx + 0x760c], 1"),
+                          ("mov", "dword ptr [eax + 0x7564], edx"), ("call", "dword ptr [edx + 0x8f0]")])
+        self.assertEqual(self.at(0x56371e, 0x56372c, 0x56377a, 0x5637ab, 0x5637b2, 0x5637b7),
+                         [("mov", "ecx, dword ptr [eax + 0x7618]"), ("push", "0x3e8"), ("call", "0x4ae49d"),
+                          ("mov", "byte ptr [ecx + 0x760c], 0"), ("push", "0x21"), ("call", "0x5885da")])
+
+    def test_wait_below_the_horizon_resumes_the_approach_or_gives_up(self):
+        # ResetLocomoteVariables0 clears the exception. Only the approaches to the Record Player, a toy under
+        # investigation, a picture book and a teaching target set it before LocomoteToSprite1.
+        self.assertEqual(self.at(0x52d999, 0x56a73d, 0x56e92e, 0x56fde4, 0x5781bd),
+                         [("mov", "byte ptr [ecx + 0x4629], 0")] +
+                         [("mov", "byte ptr [ecx + 0x4629], 1"), ("mov", "byte ptr [edx + 0x4629], 1")] * 2)
+        self.assertEqual(self.at(0x56a75f, 0x56e95a, 0x56fe06, 0x5781ef),
+                         [("call", "dword ptr [eax + 0x7ec]"), ("call", "dword ptr [edx + 0x7ec]")] * 2)
+        # State 33 moves the waypoint 30 below the horizon only when the target's bottom is above it.
+        # Reaching that point starts state 54 unless the exception is set or the target is on a shelf.
+        self.assertEqual(self.at(0x5616e1, 0x5619d9, 0x5619dc, 0x5619e1, 0x5619f0, 0x5619f8, 0x5619fa, 0x5619fb),
+                         [("mov", "byte ptr [ebp - 0x20], 0"), ("cmp", "eax, dword ptr [ebp - 0x60]"),
+                          ("jle", "0x5619fe"), ("add", "ecx, 0x1e"), ("mov", "al, byte ptr [edx + 0x4629]"),
+                          ("sbb", "eax, eax"), ("inc", "eax"), ("mov", "byte ptr [ebp - 0x20], al")])
+        self.assertEqual(self.at(0x562bd2, 0x562bdd, 0x562c01, 0x562c0e, 0x562c10, 0x562c15),
+                         [("mov", "edx, dword ptr [ebp - 0x20]"), ("je", "0x562c80"),
+                          ("call", "dword ptr [edx + 0x450]"), ("jne", "0x562c80"), ("push", "0x36"), ("call", "0x5885da")])
+        # Push the core pose and track the target. Script states 23 and 26 use action 283 after a walk.
+        self.assertEqual(self.at(0x563898, 0x5638a2, 0x5638b1, 0x5638b7, 0x5638c1, 0x5638ca),
+                         [("push", "0"), ("call", "dword ptr [eax + 0x994]"), ("call", "dword ptr [edx + 0x8e8]"),
+                          ("push", "0"), ("call", "dword ptr [edx + 0x6dc]"), ("mov", "dword ptr [eax + 0x7614], 0")])
+        self.assertEqual([self.read(0x59450a + state - 2, 1) for state in (23, 26)], [b"\x04"] * 2)
+        self.assertEqual(struct.unpack("<I", self.read(0x5944d2 + 4 * 4, 4))[0], 0x594381)
+        self.assertEqual(self.at(0x594391, 0x594397), [("cmp", "dword ptr [ebp + 8], 0"), ("mov", "eax, 0x11b")])
+        sources, master = self.sources()
+        (_, _, _, frames), = chair_frames(sources, master, [("wait-", 283, 23, 23)])
+        self.assertEqual([frame[0] for frame in frames], list(range(7046, 7064)))
+        # Before each pop, resume state 33 through ResetStack(0, 5) once the original target's center descends
+        # strictly below the horizon. A center on the horizon keeps the baby waiting.
+        self.assertEqual(self.at(0x5638e9, 0x563902, 0x56392d, 0x563936, 0x563939, 0x56393b, 0x56393d, 0x563947,
+                                 0x56394d, 0x563952, 0x563968),
+                         [("mov", "eax, dword ptr [edx + 0x4680]"), ("call", "dword ptr [edx + 0x420]"),
+                          ("call", "dword ptr [edx + 0x78]"), ("cmp", "eax, dword ptr [ebp - 0xc]"), ("jge", "0x56395c"),
+                          ("push", "5"), ("push", "0"), ("call", "dword ptr [edx + 0x98]"), ("push", "0x21"),
+                          ("call", "0x5885da"), ("call", "dword ptr [edx + 0x578]")])
+        # Test the previous count, so the first 25 percent failure draw comes after the fourth complete action.
+        self.assertEqual(self.at(0x56398d, 0x56399c, 0x5639a2, 0x5639a8, 0x5639ab, 0x5639ad, 0x5639c0, 0x5639cf),
+                         [("mov", "edx, dword ptr [ecx + 0x7614]"), ("add", "ecx, 1"),
+                          ("mov", "dword ptr [eax + 0x7614], ecx"), ("cmp", "edx, 2"), ("jle", "0x5639ea"),
+                          ("call", "dword ptr [0x6c842c]"), ("cmp", "edx, 0x19"), ("push", "4")])
+        # Repeat the core pose, split the look evenly between target and player and pop again in this update.
+        self.assertEqual(self.at(0x5639f4, 0x563a03, 0x563a1c, 0x563a29, 0x563a35, 0x563a45, 0x563a57),
+                         [("call", "dword ptr [edx + 0x994]"), ("call", "dword ptr [edx + 0x8e8]"),
+                          ("cmp", "edx, 0x32"), ("je", "0x563a3d"), ("call", "dword ptr [edx + 0x6dc]"),
+                          ("call", "dword ptr [edx + 0xf4]"), ("call", "dword ptr [edx + 0x578]")])
 
     def test_the_addresses_the_crawl_cites(self):
         # GetNearestActionForCorePose lifts a baby in script state 5 with the case of state 4, action 18
@@ -526,6 +667,20 @@ class InstalledCrawlTests(CrawlInputs):
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 class RebuiltCrawlActionTests(CrawlInputs):
+    def test_fresh_entry_keeps_the_fourth_script_and_the_same_lift_from_sitting(self):
+        entry = entry_animation(self.module, self.script_bytes, 0, 0, pose_variant=0, include_held=True,
+                                include_chair=True, include_crib=True, include_reach=True, include_entry_choices=True)
+        view, second, third, fourth = entry["candidates"]
+        self.assertEqual(view["frames"], second["frames"])
+        self.assertEqual(view["frames"], third["frames"])
+        self.assertNotEqual(view["frames"], fourth["frames"])
+        self.assertEqual(len(view["frames"]), len(fourth["frames"]))
+        self.assertEqual(view["initialPickupAction"], 17)
+        self.assertEqual(view["idleGroups"]["entry-alternate-"], {"states": (24, 24), "pickup": "held-reference-"})
+        alternate = [(name, number) for name, (number, _) in zip(view["heldIds"], view["heldFrames"], strict=True)
+                     if name.startswith("entry-alternate-")]
+        self.assertEqual(alternate, [(f"entry-alternate-{i}", number) for i, number in enumerate(fourth["frames"])])
+
     def test_asking_to_be_picked_up_uses_one_copy_of_each_gesture_and_its_transitions(self):
         from tools.babyz.entry_animation import BATH_CUES, REQUEST_GROUPS
 
@@ -562,7 +717,10 @@ class RebuiltCrawlActionTests(CrawlInputs):
                                         include_crawl=True, include_grab=True, include_tray=house)
                 candidate = entry["candidates"][0]
                 self.assertEqual(candidate["scripts"]["toyLanding"], {"cue": 1})
-                self.assertIn("401", candidate["scripts"]["actions"])
+                self.assertLessEqual({"401", "478", "380", "12", "13", "695"}, candidate["scripts"]["actions"].keys())
+                self.assertEqual(len(candidate["scripts"]["actions"]["48"]), 3)
+                self.assertEqual(len(candidate["vocalActions"]["379"]), 17)
+                self.assertEqual(candidate["scripts"]["variants"]["504"], ["book-504-0-", "book-504-1-"])
                 self.assertEqual("549" in candidate["scripts"]["actions"], house)
                 self.assertEqual("drum" in candidate["scripts"], house)
                 self.assertEqual(sum(name.startswith("landing-") for name in candidate["heldIds"]), 26)
@@ -589,10 +747,12 @@ class RebuiltCrawlActionTests(CrawlInputs):
                                         include_crawl=True, include_grab=True, include_blocks=True)
                 candidate = entry["candidates"][0]
                 self.assertEqual(candidate["scripts"]["frames"]["281"], "block-281-")
+                for action in ("627", "643"):
+                    self.assertEqual(candidate["scripts"]["frames"][action], f"block-{action}-")
                 self.assertEqual(candidate["scripts"]["frames"]["366"], "reach-366-")
                 self.assertEqual(candidate["scripts"]["frames"]["368"], "reach-368-")
                 for prefix in ("grab-", "music-2-22-", "block-268-", "music-22-2-", "block-281-", "block-565-",
-                               "reach-4-28-", "reach-366-", "reach-368-", "reach-28-4-"):
+                               "block-627-", "block-643-", "reach-4-28-", "reach-366-", "reach-368-", "reach-28-4-"):
                     self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1, prefix)
                 del entry, candidate
 
@@ -602,10 +762,24 @@ class RebuiltCrawlTests(CrawlInputs):
     def test_play_together_prepares_both_greetings_and_their_transitions(self):
         entry = entry_animation(self.module, self.script_bytes, 0, 0, pose_variant=0, include_held=True,
                                 include_crib=True, include_chair=True, include_table=True, include_reach=True,
-                                include_crawl=True, include_music=True, include_greetings=True, include_carry=True)
+                                include_crawl=True, include_music=True, include_greetings=True, include_carry=True,
+                                include_entry_choices=True)
         candidate = entry["candidates"][0]
         actions = candidate["scripts"]["actions"]
         variants = candidate["scripts"]["variants"]
+        frames = {name: pose[0] for name, pose in zip(candidate["heldIds"], candidate["heldFrames"], strict=True)}
+        for number, start, group, first, pickup, moves in (
+            ("696", 1, "idle-2-", 3834, "idle-lift-2-", (43, 375)),
+            ("697", 3, "idle-4-", 1602, "crib-lift-sit-", (46, 390)),
+        ):
+            self.assertEqual(candidate["scripts"]["frames"][str(start)], group)
+            self.assertEqual([frames[group + str(i)] for i in range(19)], list(range(first, first + 19)))
+            self.assertNotIn(group + "19", frames)
+            self.assertEqual(candidate["idleGroups"][group]["pickup"], pickup)
+            self.assertEqual(actions[number][0][1], ["playAction2", start, ["rand2", 0, 2]])
+            self.assertEqual([script[-2][1] for script in actions[number][1:]], list(moves))
+            for move in moves:
+                self.assertIn(str(move), variants)
         for number in ("664", "665", "667", "668"):
             self.assertEqual([script[:2] for script in actions[number]],
                              [[["cueCode1", 5], ["startBlockLoop1", ["rand2", 1, 3]]]] * 2)
@@ -657,7 +831,7 @@ class RebuiltCrawlTests(CrawlInputs):
                                 include_standing=True)
         candidate = entry["candidates"][0]
         self.assertEqual((len(candidate["frames"]) + len(candidate["heldIds"]), len(candidate_poses(candidate))),
-                         (4832, 4494))
+                         (4850, 4512))
         self.assertEqual(candidate["scripts"]["standing"], practice)
         self.assertNotIn("664", candidate["scripts"]["actions"])
         self.assertEqual(candidate["idleGroups"]["stand-510-0-"]["pickup"], "stand-502-0-")
@@ -689,7 +863,11 @@ class RebuiltCrawlTests(CrawlInputs):
                                 include_crawl=True, include_tickle=True, include_tray=True, include_grab=True)
         candidate = entry["candidates"][0]
         ids = candidate["heldIds"]
-        self.assertEqual((len(candidate["frames"]) + len(ids), len(candidate_poses(candidate))), (4086, 3768))
+        self.assertEqual((len(candidate["frames"]) + len(ids), len(candidate_poses(candidate))), (4104, 3786))
+        # Waiting for a toy held above the horizon adds the full run of action 283 to the house.
+        wait = candidate["scripts"]["frames"]["283"]
+        self.assertEqual({name: number for name, (number, _) in zip(ids, candidate["heldFrames"], strict=True)
+                          if name.startswith(wait)}, {f"{wait}{i}": 7046 + i for i in range(18)})
         # Even without blocks and instruments a floor offer has all three reaches and grabs.
         for action in ("268", "281", "366", "368"):
             self.assertEqual(ids.count(candidate["scripts"]["frames"][action] + "0"), 1)
@@ -808,6 +986,10 @@ class RebuiltCrawlTests(CrawlInputs):
                          [248, 251, 254, 257, 260])
         self.assertEqual([transition_action(master, start, end) for start, end in HOLD_TRANSITIONS],
                          [265, 266, 40, 57, 55, 59, 586, 592, 587, 291])
+        # Transition 592 sets both head targets between its two runs of frames.
+        back, aims = frame_events(592, sources, 59, 7, aims=True)
+        self.assertEqual(aims, [(4, "aim", 3, 25), (4, "aim", 4, -7)])
+        self.assertEqual([frame[0] for frame in back], list(range(1839, 1848)))
         # Cue 3, where the baby lets go, on actions 602 and 392 and on each drop, and cues 2 and 6 on drops 69 and
         # 263. Action 392 carries it before frame 4125, one frame after its layered action 109.
         throw_frames, events = frame_events(392, sources, 9, 2, cues=(3,), layered=True)
@@ -858,6 +1040,11 @@ class RebuiltCrawlTests(CrawlInputs):
                          [3386, 3405, 3424, 3469, 3491, 3516, 4477])
         self.assertEqual(transfers(3, 559, 560, 561, 563, 564, 565), [3540, 3559, 3578, 3623, 3652, 3680])
         self.assertEqual([frame for frame, *_ in by_prefix[actions["268"]]], list(range(4492, 4511)))
+        for action, first, last, take in ((627, 3756, 3774, 3767), (643, 3691, 3716, 3701)):
+            frames = by_prefix[actions[str(action)]]
+            self.assertEqual([frame for frame, *_ in frames], list(range(first, last + 1)))
+            self.assertEqual([(frame, mask) for frame, mask, *_ in frames if mask],
+                             [(take - 1, 1 << 24), (take, 1 << 2)])
 
     def test_the_crawl_plays_action_15_behind_transitions_14_and_16(self):
         groups, scripts = crawl_groups(*self.sources())

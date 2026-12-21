@@ -118,7 +118,7 @@ An action that starts in the other of states 6 and 62 plays behind the transitio
 A tired baby can sit down, yawn and fall asleep without being picked up. On the floor, the [biorhythm check](autonomous-play.md#poop-on-the-pages) searches context 1 every 141 updates with no event and two empty sprites (`0x55ab64–0x55ab91`). `BabyGoalSleep::Filter` (VA `0x54cdad`) takes part if the baby's rectangle is at least 100 pixels inside the left, right and bottom edges and shell field `+0x30` is set. Two empty sprites skip the attitude and Soft tests (`0x54ce39–0x54d384`).
 
 - Below energy 10, sleep has weight 250 and priority 99. It can interrupt a babble.
-- From 10 through 29, sleep has weight 25 and priority 75. It waits behind an earlier goal of that priority.
+- From 10 through 29, sleep has weight 25 and priority 75. It can interrupt a babble at the same priority under the [goal manager's priority rules](autonomous-play.md).
 - At 30 or above, sleep has no weight (`0x54d617–0x54d6f7`).
 
 **Seeing a soft toy.** A baby [looking around](autonomous-play.md#lookaroundattoys) or [finding a wanted toy](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy) can send itself event 21 with that toy first and the empty sprite second. Sleep can join the draw with ordinary play. The baby settles where it is. A glance that names the cursor second cannot start sleep. A [pillow landing](toys.md#the-white-and-blue-pillow) has its own goals.

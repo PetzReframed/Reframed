@@ -5,7 +5,7 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile
-from tools.babyz.care_fields import pod_offset
+from tools.babyz.care_fields import POD_FIELDS, pod_offset
 from tools.babyz.clothing import CACHE_END, RECORD_SIZE
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -20,6 +20,55 @@ class InstalledSaveLayoutTests(unittest.TestCase):
     def read(self, va, size):
         start = self.exe.rva_offset(va - 0x400000, size)
         return self.exe.data[start:start + size]
+
+    def test_stock_cache_writer_places_areas_and_eyes_before_omissions(self):
+        # LnzInfo writes its two Linez objects independently. Follow a freshly built cache.
+        for at, target in ((0x5e89cf, 0x4ba2de), (0x5e89e1, 0x4ba2de), (0x4ba3a6, 0x4ba42b),
+                           (0x4bb449, 0x4f0e8b), (0x4bbe31, 0x4c3193)):
+            self.assertEqual(self.read(at, 5), b"\xe8" + struct.pack("<i", target - at - 5))
+        self.assertEqual(self.read(0x4ba3ab, 4), bytes.fromhex("c645d800"))  # NUL
+        self.assertEqual(self.read(0x4ba3fe, 3), bytes.fromhex("83c001"))  # strlen + 1
+        self.assertEqual(self.read(0x4ba415, 7), bytes.fromhex("6a0468f0bd6c00"))
+        self.assertEqual(self.read(0x6cbdf0, 4), CACHE_END[1:])
+        # References appear in output order, including the two literal zero columns.
+        for at, text in (
+                (0x4ba4d2, b"[Texture List]"), (0x4bab07, b"[Head Shot]"), (0x4badeb, b"[256 Eyelid Color]"),
+                (0x4bae9c, b"[Add Ball]"), (0x4bafdc, b"0 "), (0x4bb11d, b"[Thin/Fat]"),
+                (0x4bb223, b"[Move]"), (0x4bb370, b"[Project Ball]"),
+                (0x4f0f62, b"[Eyes]"), (0x4f1046, b"[Key Balls]"), (0x4bb45a, b"[Omissions]"),
+                (0x4bb50b, b"[Linez]"), (0x4bb6b6, b"[Polygons]"), (0x4bb810, b"[Ballz Info]"),
+                (0x4bb8c4, b"0 "), (0x4bb9a3, b"[Eyelash Info]"), (0x4bbd5c, b"[Paint Ballz]")):
+            self.assertEqual(self.read(at, 1), b"\x68")
+            pointer, = struct.unpack("<I", self.read(at + 1, 4))
+            self.assertEqual(self.read(pointer, len(text) + 1), text + b"\0")
+        head_balls, = struct.unpack("<I", self.read(0x6cc3f0 + 8 * 8, 4))
+        self.assertEqual(self.read(head_balls, 13), b"[Head Balls]\0")
+
+    def test_stock_linez_reuses_the_seed_and_initializes_empty_garment_slots(self):
+        # Load the first form and pass the resolved seed to its [Little one].
+        for at, target in ((0x5e903f, 0x4bbee5), (0x5e9057, 0x4b7b20), (0x5e9077, 0x4b7afe),
+                           (0x5e9097, 0x4bbee5), (0x5e90a8, 0x4b7afe), (0x5e8a1b, 0x441a26)):
+            self.assertEqual(self.read(at, 5), b"\xe8" + struct.pack("<i", target - at - 5))
+        for at, expected in (
+            # The first form's seed becomes LnzInfo+0x93cf0, written immediately after the caches.
+            (0x4b7b0a, "8b88d00a00008b9104010000"), (0x5e90a2, "81c150140300"),
+            (0x5e90b3, "8981f03c0900"), (0x5e8a20, "6a048b45e005f03c090050"),
+            # Clear the kind and both path buffers in each of the 21 records.
+            (0x5e81a1, "c745e015000000c745e4c4000000"),
+            (0x5e81c7, "c700000000006a406a00"), (0x5e81e0, "68800000006a00"),
+            # SaveClothingSpec copies each worn item's 49 dwords after clearing the slots.
+            (0x441a5e, "6a158b4d08518b4d08e8a4690000"), (0x44841c, "69c0c4000000506a008b4d0851e87acb2600"),
+            (0x441ae0, "b931000000f3a5"), (0x441b5f, "b931000000f3a5"),
+            # The separate vector's count, at +4, starts at zero.
+            (0x5e821d, "0518100000"), (0x5e8231, "c7420400000000"),
+            (0x5e8a55, "81c118100000894de86a048b55e883c204"),
+            # The two remembered names belong to PetzInfo, outside LnzInfo.
+            (0x58f7ce, "687c4c7900"), (0x58f7d9, "05e8540900"),
+            (0x58f7f9, "68d8697c00"), (0x58f804, "0568550900"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2), bytes.fromhex(expected))
+        self.assertEqual(self.read(0x794c7c, 13), b"White Diaper\0")
 
     def test_house_area_and_grandma_are_separate_from_the_body_of_a_baby(self):
         # InitOberon and KillOberon pass the same name and CDataFile to Get/SetInstCString.
@@ -41,6 +90,48 @@ class InstalledSaveLayoutTests(unittest.TestCase):
                 self.assertEqual(self.read(address, len(pattern) + 1), pattern + b"\0")
         for call in (0x5178a1, 0x517f9d):
             self.assertEqual(self.read(call, 6).hex(), "ff1528816c00")
+
+    def test_new_adoption_uses_the_baby_personality_and_the_defaults_from_loadinfo(self):
+        # CreateBaby constructs LoadInfo at EBP - 0x5f0, then copies the personality
+        # into +0x102, assigns the session ID and changes the type at +0x310.
+        self.assertEqual(self.read(0x60ffe7, 5), b"\xe8" + struct.pack("<i", 0x5ebadf - 0x60ffec))
+        self.assertEqual(self.read(0x60fff1, 11).hex(), "68ecd179008d8512fbffff")
+        self.assertEqual(self.read(0x79d1ec, 5), b"Baby\0")
+        self.assertEqual(self.read(0x610006, 5), b"\x68" + struct.pack("<i", 3000))
+        self.assertEqual(self.read(0x610064, 10), b"\xc7\x85" + struct.pack("<ii", 0x310 - 0x5f0, 5))
+        for address, offset, default in ((0x5eba51, 0x308, -1), (0x5eba5e, 0x30c, -1),
+                                         (0x5eba6b, 0x310, -1), (0x5eba78, 0x314, 0)):
+            self.assertEqual(self.read(address + 2, 8), struct.pack("<ii", offset, default))
+
+    def test_headshot_dimensions_dib_fields_and_both_portrait_loads(self):
+        # CreateHeadShot calls Snapshot, which takes its DIB from MakePictureFromBuffer.
+        self.assertEqual(self.read(0x588b9f, 14), b"\xc7\x45\xe8" + struct.pack("<I", 200) +
+                         b"\xc7\x45\xec" + struct.pack("<I", 150))
+        for at, target in (
+            (0x588ecc, 0x490f94), (0x4913e8, 0x47c946),
+            (0x5fdcb3, 0x499cde), (0x5fdd0b, 0x499cde),  # XDib::Write for each portrait
+            (0x5fd5f6, 0x499b29), (0x5fd778, 0x499b29),  # XDib::Load for each portrait
+            (0x499c47, 0x477467), (0x4774e7, 0x477626), (0x4776b4, 0x49a3d3),  # remap, bitmap, palette
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, 5), b"\xe8" + struct.pack("<i", target - at - 5))
+        for at, expected in (
+            # 40-byte header, one plane, eight bits, uncompressed, height times stride, full palette.
+            (0x47cb4f, "c7459828000000"), (0x47cb73, "66c745a4010066c745a60800c745a800000000"),
+            (0x47cb92, "0faf4dc0894dac"), (0x47cba7, "c745b800000000c745bc00000000"),
+            (0x47cbdc, "c745ec000400008b45ec506840e97b00"),
+            # Write the allocation size from GlobalSize, then the complete allocation.
+            (0x499d1e, "ff15e8806c008945f0"), (0x499d37, "6a048d4df0518b4d08ff1508836c00"),
+            (0x499d46, "8b55f08955e88b45e8508b4df4518b4d08ff1508836c00"),
+            # DibNumColors uses biClrUsed when present. Eight bits otherwise imply 256 colours.
+            (0x49a430, "8378200074098b4df4668b4120"), (0x49a46b, "837df008740e"), (0x49a47f, "66b80001"),
+            # XDib::Load needs a bitmap from CreateDIBitmap. Only version 0x4d3 forgives a failed first load.
+            (0x4776ce, "ff15b0806c00"), (0x499c57, "8338007404c645f801"),
+            (0x5fd5fb, "8845f08b55f081e2ff00000085d20f85"), (0x5fd6a5, "81b918030000d30400007504c645f001"),
+            (0x5fd77d, "8845f08b55f081e2ff00000085d20f85"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)
 
     def test_petzinfo_writes_and_reads_the_same_nested_objects_in_order(self):
         # Direct CALL addresses, with the two optional branches before the attitudes.
@@ -97,6 +188,45 @@ class InstalledSaveLayoutTests(unittest.TestCase):
         ):
             with self.subTest(address=hex(at)):
                 self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)
+
+    def test_newborn_pod_defaults_and_unchanged_colors(self):
+        # Each scalar write pushes a byte count and adds a field offset. The stream skips +0x28.
+        for i, (offset, width) in enumerate(POD_FIELDS[:-1]):
+            instruction = self.read(0x603b8b + 18 * i, 8)
+            self.assertEqual((instruction[:2], instruction[7]), (bytes((0x6a, width)), offset))
+        for at, expected in (
+            # PetzInfoPOD starts with both development counters at zero, eight known brain values,
+            # GetNewbornAge for the ninth and a memset of the block from +0x58.
+            (0x5fb5c9, "c64004018b4dbcc74108000000008b55bcc7420c00000000"),
+            (0x5fb7b5, "6a3233c06bc02c"), (0x5fb7d5, "6a32b801000000"), (0x5fb884, "6a32b802000000"),
+            (0x5fb7f8, "6a00b803000000"), (0x5fb81b, "6a00b804000000"), (0x5fb83e, "6a00b805000000"),
+            (0x5fb861, "6a00b806000000"), (0x5fb8a7, "6a00b807000000"), (0x5fb8d0, "b9080000006bc92c"),
+            (0x5fb8e6, "e81657000050"), (0x601001, "558bec33c05dc3"), (0x5fb8f7, "68600900006a008b45bc83c05850e89e960b00"),
+            # InitNewBabySprite calls rand2 three times. rand2 shifts the draw right by two and
+            # reduces it over the inclusive interval before adding the lower bound.
+            (0x4f9184, "83c601ff152c846c00c1f80299f7fe035508"), (0x58efed, "6a036a01e86fa1f6ff83c4088b55b0894210"),
+            (0x58f011, "c742140a000000"), (0x58f02a, "c742180a000000"),
+            (0x58f043, "c7421c01000000"), (0x58f05c, "c742200a000000"),
+            (0x58f072, "6a326a1ee8eaa0f6ff83c4088b559c894224"), (0x58f0d0, "c7422c65000000"),
+            (0x58f093, "6a646a50e8c9a0f6ff83c4088b5598894230"),
+            # It clears both flags and gives +0x38, +0x3c and +0x44 the current time.
+            (0x58f21f, "c6400400"), (0x58f0fd, "c64234006a00ff151c846c00"),
+            (0x58f124, "8950386a00ff151c846c00"), (0x58f14a, "89413cc745e400000000"),
+            (0x58f169, "8951406a00ff151c846c00"), (0x58f195, "895044c745dc00000000"),
+            (0x58f1ba, "894848c745d800000000"), (0x58f1df, "89514cc745d400000000"),
+            (0x58f204, "894250"), (0x590ca2, "e8576ef2ff8b4df4894154"),
+            # CreateBaby sets the low counter word, age and starting fatness. The save stamps +0x50.
+            (0x6101a3, "8d45e850ff1510816c00"), (0x6101c2, "8b4de88988c4090000"),
+            (0x610209, "6a00ba080000006bd22c"), (0x610247, "8b8560ffffff50b9020000006bc92c"),
+            (0x5ff689, "8b8dbcfeffff8b550c894a50"), (0x603d45, "6a048b4df881c1c4090000518b4d08ff1508836c00"),
+            # Reset both PetSavedColorInfo flags. LoadChangedColors restores base colours then
+            # skips the overrides if the second flag is set or the first flag is clear.
+            (0x58f23b, "05c8090000"), (0x58f24c, "c64101008b9564ffffffc60200"),
+            (0x489a30, "e8fafaffff8b450833c98a480185c90f85380200008b550833c08a0285c00f8429020000"),
+            (0x5911bd, "81c2c8090000528b4de0e86c86efff"), (0x48987a, "8b4508c600018b4d08c6410100"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2), bytes.fromhex(expected))
 
     def test_header_and_record_boundaries(self):
         for at, expected in (

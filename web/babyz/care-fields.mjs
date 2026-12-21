@@ -2,7 +2,9 @@
 // (babyz/feeding.md#care-fields-in-the-save). PetzInfoPOD::StreamOut (Babyz.exe VA 0x603b72) writes the 9-byte marker
 // pfmagic1 at the body's start, file offset 0x435, then 20 packed fields in 74 bytes, a 0x960-byte block and nine
 // XBrain values of four bytes each (XBrain::StreamOut, 0x493426). The offsets below follow from that field table.
+import {neutralToyMatrix, validFamiliarToys} from "./adoption-tail.mjs";
 import {babySaveHeaderSum, readBabySaveParts} from "./save-copy.mjs";
+import {savedToyMatrix} from "./save-layout.mjs";
 import {createWardrobe} from "./clothing.mjs";
 
 const BODY = 0x435;
@@ -109,6 +111,81 @@ export function nativeWordMemory(original, at, spotLists) {
     return finishCopy(copy, checkedBody(bytes));
   }
   return {length: slots.length, read, write};
+}
+
+// The original initializes a baby's entire vocabulary on first use. A list of
+// just the practised words would suppress the rest of the dictionary on load.
+export function encodeWordMemory(words) {
+  const length = words.reduce((n, [, sounds]) => n + 3 + sounds.length, 1);
+  const bytes = new Uint8Array(length * 4), view = new DataView(bytes.buffer);
+  let at = 0;
+  function add(n) {
+    view.setInt32(at, n, true);
+    at += 4;
+  }
+  add(words.length);
+  for (const [id, sounds, strength] of words) {
+    if (!Number.isInteger(id) || id < 0 || id > 0x7fffffff || !validStrength(strength) ||
+        !sounds.length || !sounds.every(n => Number.isInteger(n) && n >= 0 && n < 22)) {
+      throw new Error("Invalid Babyz vocabulary.");
+    }
+    add(id);
+    add(strength);
+    add(sounds.length);
+    sounds.forEach(add);
+  }
+  return bytes;
+}
+
+// Only a completely parsed house import with an empty word list can gain vocabulary.
+// Restore reverses that insertion before checkBabyCopy compares the remaining bytes.
+export function transferFirstWords(bytes, layout, words, limit) {
+  const start = layout.wordsAt, end = layout.spotLists - 25;
+  const memory = nativeWordMemory(bytes, start, layout.spotLists);
+  if (!memory || (memory.length === 0) === (words.length === 0)) return null;
+  return replaceRecord(bytes, start, end, encodeWordMemory(words), limit);
+}
+
+function replaceRecord(bytes, start, end, record, limit) {
+  const delta = record.length - (end - start);
+  if (bytes.length + delta > limit) return null;
+  const copy = new Uint8Array(bytes.length + delta);
+  copy.set(bytes.subarray(0, start));
+  copy.set(record, start);
+  copy.set(bytes.subarray(end), start + record.length);
+  return finishCopy(copy, checkedBody(bytes) + delta);
+}
+
+// The browser knows which classes the baby investigated, but not the exact times.
+// Use this copy's save time only for the new associations (LearnAboutSprite, 0x5b56bb).
+function withIntroductions({uuid, toys, stamps}, added, bytes) {
+  const time = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt32(SAVED_TIME, true);
+  return neutralToyMatrix(uuid, toys.concat(added), stamps.concat(added.map(() => time)));
+}
+
+export function transferFamiliarToys(bytes, familiar, limit) {
+  if (!Number.isSafeInteger(limit) || bytes.length > limit || !validFamiliarToys(familiar)) return null;
+  const matrix = savedToyMatrix(bytes);
+  if (!matrix) return null;
+  const known = new Set([100, ...matrix.toys]);
+  const added = familiar.filter(id => !known.has(id));
+  if (!added.length) return bytes;
+  const record = withIntroductions(matrix, added, bytes);
+  return record && replaceRecord(bytes, matrix.start, matrix.end, record, limit);
+}
+
+// Normalize the matrix before the optional vocabulary. A longer copy can contain
+// both. Only checkBabyCopy can accept the rest of the file, including its portraits.
+export function restoreFamiliarToys(original, copy) {
+  const unchanged = {copy, familiar: null};
+  if (copy.length <= original.length) return unchanged;
+  const before = savedToyMatrix(original), after = savedToyMatrix(copy);
+  if (!before || !after || after.toys.length <= before.toys.length ||
+      copy.length - original.length < after.data.length - before.data.length) return unchanged;
+  const familiar = after.toys.slice(before.toys.length);
+  const expected = withIntroductions(before, familiar, copy);
+  if (!expected || !expected.every((value, i) => value === after.data[i])) return unchanged;
+  return {copy: replaceRecord(copy, after.start, after.end, before.data, copy.length), familiar};
 }
 
 export function validFoodChoice(concept) {

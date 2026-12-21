@@ -51,6 +51,10 @@ CODE = (
                                  "68003a0110ff15d4940010"),
     (KITCHEN_MODULE, 0x10013a00, "5c4172745c537072697465735c417265615c4b69746368656e5c536f756e64735f417265615f4b6974"
                                  "6368656e5f436162696e65742e74787400"),
+    # The Kitchen and its microwave install the Host tables below. On each active frame Host::RunAlways
+    # calls slot +4 of each sprite's Host at +0x3b50 before stepping back to the previous entry.
+    (KITCHEN_MODULE, 0x100043d5, "c706f0b50010"), (KITCHEN_MODULE, 0x10002fa4, "c786503b000074b10010"),
+    (EXE, 0x5e39bc, "8b049105503b00008945ec8b4dec8b118b4decff5204ebbb"),
     # Kitchen_Microwave's constructor shuts the door: ebx is 0.
     (KITCHEN_MODULE, 0x10002ede, "33db"), (KITCHEN_MODULE, 0x10002fc6, "889e38470000"),
     # Init gives the depth offset -50,000, then jumps to MWave_Entire and takes its bounds as the draw rectangle.
@@ -73,6 +77,9 @@ CODE = (
     (KITCHEN_MODULE, 0x1000654d, "6aff50"), (KITCHEN_MODULE, 0x100067da, "5350"),
     (KITCHEN_MODULE, 0x100068e1, "6a0150"), (KITCHEN_MODULE, 0x100069e9, "6a0250"),
     *((KITCHEN_MODULE, address, "ff96f4030000") for address in (0x10006569, 0x100067f5, 0x100068fd, 0x10006a05)),
+    # DownloadArea::RunUpdate calls Area, then Host updates the sprites before the Kitchen checks the counter.
+    (EXE, 0x689cde, "e8efc6ffff"), (EXE, 0x6863de, "e802d6f5ff"),
+    (EXE, 0x5e3a70, "8b45fc8b0c8281c1503b0000894dec8b55ec8b028b4decff5008ebba"),
     # The compressor starts idle with the two counters at zero. RunUpdate checks it every 14 updates.
     (KITCHEN_MODULE, 0x1000434e, "33db"),
     (KITCHEN_MODULE, 0x10004474, "889e880a0000899e8c0a0000899e900a0000"),
@@ -96,6 +103,8 @@ CODE = (
     (KITCHEN_MODULE, 0x100060fe, "68bc39011068a83c0110538d4c242c6a018d54242c8b85640a0000518b8d680a0000526a0168ac390110"
                                  "68a039011068a83c01106894390110536a0150515353688c390110"),
     (KITCHEN_MODULE, 0x10005f75, "b801000000eb0233c03ac38885a80a0000743a8b450053536a646a018d4c24786807010000518bcdff9030010000"),
+    # The branch at 0x10004565 skips the compressor and goes directly to the water and faucet checks.
+    (KITCHEN_MODULE, 0x10004735, "8b857c0a000085c00f84e40100008a85a80a00008b8d680a0000"),
     # The Kitchen plays slot 262 and schedules the loop, slot 263, once now + 2 has passed.
     (KITCHEN_MODULE, 0x100048a8, "68060100008b917c06000083c2028995ac0a0000"),
     (KITCHEN_MODULE, 0x10004794, "8b85ac0a00008b113b827c0600007d3b83f8ff7436"),
@@ -277,6 +286,7 @@ EXPORTS = {
 DRAW = "?Draw@{}@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z"
 # Babyz.exe vtables, slot by slot: the exported routine each slot holds.
 EXE_VTABLES = {
+    "??_7Sprite_Bi_State_Alpo@@6BHost@@@": {0x08: "?RunUpdate@Sprite_Bi_State_Alpo@@UAEXXZ"},
     "??_7Sprite_Bi_State_Alpo@@6BXSound@@@": {0x84: DRAW.format("Sprite_Bi_State_Alpo"),
                                                0x3c8: "?Init@Sprite_Bi_State_Alpo@@UAEXFPBVXLibraryList@@PBD1@Z",
                                                0x3d4: "?GetState@Sprite_Bi_State_Alpo@@UBEHXZ"},
@@ -302,7 +312,9 @@ EXE_VTABLES = {
 }
 # Kitchen vtables: a Babyz.exe import, or the module's own code.
 KITCHEN_VTABLES = {
-    0x1000b5f0: {0x78: "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z"},
+    0x1000b5f0: {0x04: "?RunAlways@Host@@UAEXXZ", 0x08: 0x10004540,
+                 0x78: "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z"},
+    0x1000b174: {0x04: 0x10003030},
     0x10009814: {0x84: DRAW.format("Sprite_Window"), 0x3c8: "?Init@Sprite_Bi_State_Alpo@@UAEXFPBVXLibraryList@@PBD1@Z"},
     0x10009c58: {0x84: 0x10001500, 0x384: "?PlayFoleySound@Sprite_Bi_State_Alpo@@UAEXW4EFoleySound@@W4EFlavor@@@Z"},
     0x1000a09c: {0x84: 0x10001c00}, 0x1000a4e0: {0x84: 0x10002180},

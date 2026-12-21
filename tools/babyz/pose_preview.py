@@ -257,7 +257,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             # The reaction to music joins the walk, which only a pose view with the crawl holds.
                             include_music=music, include_books=books, include_speech=speech,
                             include_standing=standing and drawn_live, include_greetings=stock_house and drawn_live,
-                            include_carry=stock_house and drawn_live, include_voices=stock_house and drawn_live)
+                            include_carry=stock_house and drawn_live, include_voices=stock_house and drawn_live,
+                            include_entry_choices=stock_house and drawn_live)
     candidate = entry["candidates"][variant]
     # A sleeping baby landing on a pillow glides by universal ball 16, ball 4 (VA 0x5ca34c-0x5ca36b).
     pillow_point = candidate.get("scripts", {}).get("pillow", False)
@@ -468,11 +469,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     layers = []
     for index, (number, pose) in enumerate(poses):
         pose_id, fixed = group_data(index, pose) if room_pose else (None, {})
-        # With the live form only the first frame is prepared, and the diagram still shows the whole entry.
+        # The pose inspector follows either entry strip. The room only needs one prepared first frame.
+        alternate = bool(pose_id and pose_id.startswith("entry-alternate-"))
         prepared = room_pose and not (live_form and index)
         if room_pose and not prepared:
             live_groups.append([pose_id, number, fixed])
-            if index >= entry_count:
+            if index >= entry_count and not alternate:
                 continue
         adjustments = {item["ball"]: item["delta"] for item in pose["sizeChanges"]}
         circles = []
@@ -502,7 +504,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             radius = diameter / 2
             if ball_id in omitted or radius <= 0:
                 continue
-            if index < entry_count:
+            if index < entry_count or alternate:
                 bounds.append((x - radius, y - radius, x + radius, y + radius))
             circles.append((z, f'<circle data-ball="{ball_id}" cx="{x}" cy="{y}" r="{radius:g}" fill="{colors[int(row[0])]}"/>'))
             if prepared:
@@ -618,11 +620,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                                 materials=frame_materials,
                                 over=(TRAY_BALL, f"{pose_id}-over-tray") if "data-tray-ball" in fixed else None)
             reference_frames.append(f'<g id="{pose_id}"{hit_attribute}>{balls}</g>')
-        if index >= entry_count:
+        if index >= entry_count and not alternate:
             continue
         circles.sort(key=lambda item: item[0])
         display = ' display="none"' if index else ""
-        layers.append(f'<g data-frame="{number}"{display}>' + "".join(circle for _, circle in circles) + '</g>')
+        field = "data-alternate-frame" if alternate else "data-frame"
+        layers.append(f'<g {field}="{number}"{display}>' + "".join(circle for _, circle in circles) + '</g>')
     if not bounds:
         raise AssetError("Baby entry sequence has no visible base balls")
     lefts, tops, rights, bottoms = zip(*bounds)
@@ -708,7 +711,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         # The page carries each frame's records packed (tools/babyz/baby_model.py packed_form).
         from tools.babyz.baby_model import house_appearances, layer_form, packed_form
         if stock_house:
-            live_form["appearances"] = house_appearances(module, colors, candidate, live_form)
+            # One set of source rows for all rooms. Keep it out of the live pose so only
+            # a native download parses it. A partial preview may lack the portrait pose.
+            choices = house_appearances(module, colors, candidate, live_form,
+                                        include_cache=table and "1123" in live_form["frames"])
+            cache = choices.pop("cache", None)
+            live_form["appearances"] = choices
         # The baby's layers (babyz/live-drawing.md#the-layers): the frames of the layered actions' scripts and of the
         # mouth's and the brows' scripts, with the moves each frame adds to the frame it lies on. A page whose layer
         # frames do not convert carries none of them, and its frames are drawn without layers.
@@ -724,6 +732,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         if table and (stock_house or saved_appearance) and live_form.get("clothing"):
             catalog = json.dumps(wardrobe_catalog(game_dir, garments), separators=(",", ":"))
             live_data += f'<script type="application/json" id="babyz-wardrobe">{catalog}</script>'
+            if stock_house and cache:
+                rows = json.dumps(cache, separators=(",", ":")).replace("<", "\\u003c")
+                live_data += f'<script type="application/json" id="babyz-adoption-cache">{rows}</script>'
     if live_form or lids:
         # The module also draws the eyelids of a baby whose frames stay prepared.
         live_data += module_script(LIVE_MODULE)
@@ -734,9 +745,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     gaze_control = ('<label><input id="pose-gaze" type="checkbox"> Look at me</label>'
                     if interactive and room_pose and eyes and not look_at_user else "")
     return f"""<section aria-labelledby="baby-pose-heading"><h2 id="baby-pose-heading">Baby entry pose</h2>
-<p>Base balls in model coordinates · action {entry['action']}, variant {variant}</p>
+<p>Base balls in model coordinates · action {entry['action']}, variant <span id="pose-variant">{variant}</span></p>
 <svg id="baby-pose" viewBox="{view_box}" width="320" height="320" style="max-width:100%" role="img" aria-label="Baby entry pose">{''.join(layers)}</svg>
-<div><label>Frame <input id="pose-frame" type="range" min="0" max="{len(layers)-1}" value="0"></label>
+<div><label>Frame <input id="pose-frame" type="range" min="0" max="{entry_count-1}" value="0"></label>
 <output for="pose-frame" id="pose-number">{first}</output>
 <button type="button" id="pose-play">Play entry</button>{gaze_control}</div>{reference_defs}{live_data}</section>
 {playback}{room_scripts}"""

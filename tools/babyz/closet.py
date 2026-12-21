@@ -109,7 +109,7 @@ TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle"
              "Dogz Plush": "dogz-plush", "Catz Plush": "catz-plush", "Stuffed Man": "stuffed-man",
              "Teddy Bear": "teddy-bear", "Panda Bear": "panda-bear", "Clown Doll": "clown-doll",
              "Pink Rag Doll": "pink-rag-doll", "Brown Rag Doll": "brown-rag-doll",
-             "Sponge": "sponge", "Rag": "rag", "Cracker Box": "cracker-box", "Cookie Jar": "cookie-jar",
+             "Sponge": "sponge", "Rag": "rag", "Spoon": "spoon", "Cracker Box": "cracker-box", "Cookie Jar": "cookie-jar",
              "White Pillow": "white-pillow", "Blue Pillow": "blue-pillow",
              "Yellow Picture Frame": "yellow-picture-frame", "Red Picture Frame": "red-picture-frame",
              "Blue Picture Frame": "blue-picture-frame", "Red Toy Car": "toy-car", "Rubber Ducky": "ducky",

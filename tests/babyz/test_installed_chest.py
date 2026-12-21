@@ -71,6 +71,30 @@ class InstalledChestTests(unittest.TestCase):
                    (0x63234b, "mov byte ptr [ecx + 0x3dd4], 0")])
         self.same([(0x1261, "mov byte ptr [esi + 0x3dd4], 0")], PeFile(self.game / "Resource/Toyz/Big Teddy Bear.toy"))
 
+    def test_cleanup_checks_room_feeding_items_and_records_but_not_the_players_contents(self):
+        # GetHostList receives flags zero. The record enters the player's own Host in MoveAlpoInside.
+        self.same([(0x6836a4, "push 0"), (0x6836a6, "push 0"), (0x6836ba, "call 0x506140"),
+                   (0x5061ec, "mov eax, dword ptr [ebp + 0x14]"), (0x5061fb, "call 0x5e3a9f"),
+                   (0x639a12, "call 0x5e5f80")])
+        # AlpoSprite starts cleanable and physical. Its GetRooted always returns false.
+        self.same([(0x63f0ce, "mov byte ptr [eax + 0x3dd4], 1"), (0x63f10f, "mov byte ptr [edx + 0x3ddf], 1"),
+                   (0x40e6aa, "mov al, byte ptr [eax + 0x3dd4]"), (0x40e76a, "mov al, byte ptr [eax + 0x3ddf]"),
+                   (0x419817, "xor al, al"), (0x63ad4a, "mov dword ptr [ecx], 0x6da064")])
+        slots = [(0x1e4, "?GetCleanable@AlpoSprite@@UBE_NXZ", 0x40e6a0),
+                 (0x334, "?GetRooted@AlpoSprite@@UAE_NXZ", 0x419810),
+                 (0x1fc, "?GetPhysical@AlpoSprite@@UBE_NXZ", 0x40e760)]
+        # Record uses Sprite_Record_X1 in the executable. The Kitchen toys use module import thunks.
+        for slot, _, target in slots:
+            self.assertEqual(at_rva(self.exe, 0x2da064 + slot, 4), struct.pack("<I", target))
+        for name in ("Milk Bottle", "Spoon", "Banana Food Jar", "Carrot Food Jar", "Peas Food Jar",
+                     "Bowl of Meat With Gravy", "Oatmeal Food Bowl", "Veggies Food Bowl"):
+            with self.subTest(toy=name):
+                toy = PeFile(self.game / f"Resource/Toyz/{name}.toy")
+                symbols = {s["name"]: s["rva"] for s in coff_symbols(toy)}
+                table = symbols[f"??_7{catalogue(toy)[0]['name']}@@6BXSound@@@"]
+                for slot, method, _ in slots:
+                    self.assertEqual(at_rva(toy, table + slot, 4), struct.pack("<I", 0x10000000 + symbols[method]))
+
     def test_general_options_selects_a_chest_by_name_and_paints_its_thumbnail(self):
         options = self.exe.get("5", "128")
         for caption in ("General Options", "Choose a ToyChest"):
@@ -230,7 +254,7 @@ class RebuiltChestTests(unittest.TestCase):
                                     ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43),
                                     ("toy-car", 40, 37), ("tulip-seeds", 33, 34), ("daisy-seeds", 35, 35),
                                     ("rose-seeds", 37, 35), ("bubble-machine", 43, 35),
-                                    ("rag", 43, 17), ("sponge", 23, 31)):
+                                    ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
         for flower in ("tulip", "daisy", "rose"):
@@ -300,6 +324,7 @@ class RebuiltChestTests(unittest.TestCase):
             "Pill": ("Blue Pillow", "White Pillow"),
             "Rattle": ("Rattle",),
             "SBox": ("Tulip Seeds", "Daisy Seeds", "Rose Seeds"),
+            "Spoon": ("Spoon",),
             "WCan": ("Watering Can",),
         }
         for base, names in classes.items():

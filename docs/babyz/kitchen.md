@@ -185,13 +185,13 @@ Every draw is `(rand() >> 2)` modulo the range. The routine then sets the field 
 
 ### The compressor
 
-Leave either cold door open to hear the refrigerator start sooner. Once a second the Kitchen checks both doors. With either open, the first possible start is 26 seconds after the last start, with a 25 in 100 chance each second. With both shut the first chance comes at 181 seconds and drops to 2 in 100. Opening a door partway through the wait takes effect on the next check. The first wait counts from the start of the game.
+Leave either cold door open to hear the refrigerator start sooner. Every 14 frames the Kitchen checks both doors. At the [requested 30 ms interval](autonomous-play.md#update-timing) that is once every 420 ms. With either door open the motor can first start after 10.92 seconds, with a 25 in 100 chance per check. With both shut the first chance comes after 76.02 seconds and drops to 2 in 100. Opening a door partway through the wait takes effect on the next check. The wait counts from the last start or, for the first cycle, from the start of the game.
 
 `Area_Kitchen::RunUpdate` checks the shell counter at `+0x67c` on multiples of 14. The compressor flag at `+0xa88`, the pending hum at `+0xa8c` and the last start at `+0xa90` begin at zero (RVAs `0x434e`, `0x4474–0x4480`). The draw is `(rand() >> 2) % 100`. While idle, state 1 on the refrigerator or freezer selects the higher chance and a wait of strictly more than 350 updates. Otherwise the wait is strictly more than 2,520 (RVAs `0x465d–0x46ed`).
 
-The motor starts with room slot 259. The first check more than 35 updates later, normally three seconds, starts slot 260 looping. Once at least 140 updates have passed since the start, a draw of 95 or more plays slot 261 and stops the loop. All three sound at volume 100 and pan −40, towards the left (RVAs `0x4579–0x4658`, `0x46ef–0x472f`).
+The motor starts with room slot 259. The first check more than 35 updates later, normally after 42 frames or 1.26 seconds, starts slot 260 looping. Once at least 140 updates (4.2 seconds) have passed since the start, a draw of 95 or more plays slot 261 and stops the loop. All three sound at volume 100 and pan −40, towards the left (RVAs `0x4579–0x4658`, `0x46ef–0x472f`).
 
-The [Kitchen page and house](#the-prepared-kitchen) use the [refrigerator module](../../web/babyz/kitchen-fridge.mjs) and the room's three recordings. The browser waits for the first pointer release or key press to enable audio. Leaving the Kitchen stops its sounds and cancels the timer. Each return resumes the checks on the next whole second of page time. Like [the outdoor recordings](rooms.md#the-outdoor-recordings), the motor keeps its schedule across visits. A pending hum can start after a return. A hum already played has no second cue in that cycle.
+The [Kitchen page and house](#the-prepared-kitchen) use the [refrigerator module](../../web/babyz/kitchen-fridge.mjs) and the room's three recordings. The browser waits for the first pointer release or key press to enable audio. Leaving the Kitchen stops its sounds and cancels the timer. On return, the next check falls on the next 420 ms boundary measured from the start of the page. Like [the outdoor recordings](rooms.md#the-outdoor-recordings), the motor keeps its schedule across visits. A pending hum can start after a return. A hum already played has no second cue in that cycle.
 
 ## The freezer
 
@@ -250,14 +250,15 @@ Press the microwave to open it. Lower a jar, a bowl or a Milk Bottle into the op
 
 **Presses.** `RunClicks` takes a new press of a free hand anywhere in `MWave_Entire` (RVAs `0x3e20–0x3ef3`). Opening the door stops the current hum and clears both counters. Closing it empty leaves the power off. Closing with food turns on the light and sets the first counter, `+0x4740`, to 40. The door plays slot `6 + rand() % 3` on opening and `1 + rand() % 2` on closing (RVAs `0x4190–0x4317`).
 
-**Timing.** `Kitchen_Microwave::RunAlways` checks the counts before decrementing them, stopping each at zero (RVAs `0x3058–0x3218`). The 144 updates of the full cycle take just over ten seconds at the browser microwave's 14 Hz, or about 4.3 seconds at the [original shell's requested 30 ms interval](autonomous-play.md#update-timing).
+**Timing.** `Kitchen_Microwave::RunAlways` checks the counts before decrementing them, stopping each at zero (RVAs `0x3058–0x3218`). The microwave and the food it holds both run once per active room frame. At the [original shell's requested 30 ms interval](autonomous-play.md#update-timing), the 144 updates take 4.32 seconds. The browser requests the same interval for the microwave, temperature changes and steam. A busy browser can take longer.
 
-| Update | What happens |
-| --- | --- |
-| 11 | The first counter reaches 30 and slot 0 beeps. |
-| 29 | At 12 the microwave sets the item's [temperature delta](feeding.md#temperature) to 1, plays slot 5 and sets the second counter, `+0x4744`, to 12 + 104. |
-| 41, 67, 93, 119 | Each positive multiple of 26 on the second counter plays the hum, slot 3. |
-| 144 | At 1 the light goes out and the closing sound and slot 4 play. |
+| Update | Time after closing | What happens |
+| --- | --- | --- |
+| 11 | 0.33 s | The first counter reaches 30 and slot 0 beeps. |
+| 29 | 0.87 s | At 12 the microwave sets the item's [temperature delta](feeding.md#temperature) to 1, plays slot 5 and sets the second counter, `+0x4744`, to 12 + 104. |
+| 41, 67, 93, 119 | 1.23, 2.01, 2.79, 3.57 s | Each positive multiple of 26 on the second counter plays the hum, slot 3. |
+| 79 | 2.37 s | Food that started at zero reaches 50 and begins to steam. |
+| 144 | 4.32 s | At 1 the light goes out and the closing sound and slot 4 play. |
 
 On a first visit the microwave is shut and off. Its constructor clears the door byte at `0x4738` (RVA `0x2fc6`), and the shared bi-state constructor sets state 0 (VA `0x6588d4`). `Kitchen_Microwave::Init` (RVA `0x3380`) gives it the depth offset −50,000 (RVA `0x33d0`), jumps to `MWave_Entire` and takes that frame's bounds, (690, 71)–(847, 181), as its rectangle (RVA `0x3482–0x350a`). Shut and off, `Draw` (RVA `0x3b10`) draws the stored item, then `MWave_Closed` 37 pixels right of and 8 below the rectangle's top-left (RVA `0x3bc5–0x3c42`). The closed door therefore lands at (727, 79), two pixels left of the frame's own bounds. The light, `MWave_On`, goes behind the food at the same point. The open door goes at (694, 79), an offset of (4, 8) (RVAs `0x3a20–0x3b8b`).
 
@@ -273,9 +274,9 @@ The two faucets are two-state props whose `_State1` frames lie at (458, 145)–(
 
 **Running water.** `InitTempAlpo` links the water to both faucets (RVA `0x60fe–0x614d`). `Sprite_Bi_State_Alpo::RunUpdate` turns the water on while either faucet is on and appends the transition groups after frames still to come (`switch_state`, VAs `0x659883–0x659aa9`, `0x6583e8–0x6585fc`). The first faucet on starts `Water_Start` and the six frames of `Water_State1` repeat. Turning both off appends `Water_Stop`, the 13 frames of `Water_Dripping` and `Water_Fix`. Two blank frames separate the falling drop and its splash.
 
-**Sounds.** The faucet list has only `none.wav` entries. The Kitchen checks both faucets itself (RVA `0x4735–0x4927`). It plays room slot 262 when the water starts and loops slot 263 once the update two ahead has passed. Turning both off stops the loop, plays slot 264 or 265 and schedules a drip from slot 266 or 267 exactly 13 updates later. If either faucet was on at entry, the loop starts immediately (RVA `0x5f47–0x5fc2`).
+**Sounds.** The faucet list has only `none.wav` entries. The Kitchen checks both faucets on every active frame (RVAs `0x4735–0x4927`). The branch at RVA `0x4565` skips the compressor check between multiples of 14 and goes straight to the faucets. It plays room slot 262 when the water starts and loops slot 263 once the update two ahead has passed. Turning both off stops the loop, plays slot 264 or 265 and schedules a drip from slot 266 or 267 exactly 13 updates later. If either faucet was on at entry, the loop starts immediately (RVA `0x5f47–0x5fc2`).
 
-**On the pages.** The [sink preparer](../../tools/babyz/kitchen_sink.py) places a button over each faucet and the water frames at their filmstrip rectangles. The [sink controls](../../web/babyz/kitchen-sink.mjs) take a press from a free hand or the keyboard, run the water at 14 updates a second and [keep both settings](storage.md#what-the-browser-keeps). Leaving the Kitchen stops its sounds and clears pending frames. Entering with a faucet on resumes the flow. On reload a browser requiring a gesture for sound can show the running water before the first press starts the loop.
+**On the pages.** The [sink preparer](../../tools/babyz/kitchen_sink.py) places a button over each faucet and the water frames at their filmstrip rectangles. The [sink controls](../../web/babyz/kitchen-sink.mjs) take a press from a free hand or the keyboard, advance the water every [30 ms](autonomous-play.md#update-timing) and [keep both settings](storage.md#what-the-browser-keeps). The flow sound starts 90 ms after the first faucet opens. The drip sounds 390 ms after the last faucet closes. Leaving the Kitchen stops its sounds and clears pending frames. Entering with a faucet on resumes the flow. On reload a browser requiring a gesture for sound can show the running water before the first press starts the loop.
 
 **Windows.** Press a window to open or close it. For the middle right window, press on the left two thirds of the pane. The left and far right panes respond across their full widths. The [Kitchen page](../../tools/babyz/kitchen_browser.py) and the house use the [Nursery window controls](../../web/babyz/window-state.mjs). Each pane keeps its own [setting](storage.md#what-the-browser-keeps). `SOUNDS_AREA_KITCHEN_WINDOW` plays `ktch_windowopen.wav` in slots 0 to 3 and `ktch_windowclose.wav` in slots 4 to 6.
 
@@ -410,6 +411,7 @@ These deviations follow from what the page has:
 - The hand can take all twelve kinds from the stock food closet. Use the Sponge on [food stains](#food-stains). Hold [the Rag](toys.md#the-rag) over a baby on the floor to [tickle it](autonomous-play.md#tickling). The baby ignores the Rag in the high chair.
 - The `NewLabel` frames, which no stock toy shows, are not played.
 - The page tests the closet's slots before the door's strips, as for the refrigerator.
+- Drop a Spoon into the [travelling toy chest](rooms.md#the-travelling-toy-chest) to take it into another room. A reload restores its chest slot or the position where it landed. The chest uses the Spoon’s AwayA picture.
 - A gentle release over the open closet puts the Spoon away with its [drop sound](feeding.md#the-spoons-pickup-and-drop).
 - A food the closet takes back stays hidden on the page, and the closet gives that one again before it copies another. A food the closet gave stays in the room over a reload, as described under [foods over a reload](#the-prepared-kitchen).
 - A new food takes the flavor, hold magic and portions of its kind and draws its friction and bounce. The other adjectives that the module's `InitToyExtraCode` draws are not drawn.
@@ -491,5 +493,7 @@ With `BABYZ_GAME_DIR` set, the [refrigerator comparison](../../tests/babyz/test_
 
 | Bug | Summary |
 | --- | --- |
+| [The sink and refrigerator ran slowly](bugs/port/slow-kitchen-sounds.md) | The water animation and drip took too long. The refrigerator also waited too long between chances to start. |
+| [The microwave took too long](bugs/port/slow-microwave.md) | Heating a meal took over ten seconds. The microwave, food and steam now advance together every 30 ms. |
 | [Dragging a toy out of the food closet selected the room](bugs/port/dragging-a-toy-out-of-the-food-closet-selected-the-room.md) | The press that took a toy from the food closet also started a selection, so the browser painted its selection color over the room while the hand carried the toy. |
 | [The high chair's tray was drawn under the seated baby](bugs/port/the-high-chairs-tray-was-drawn-under-the-seated-baby.md) | The Kitchen drew the tray below the whole baby, where the original draws it after the seated baby's belly and before the rest of the baby. |

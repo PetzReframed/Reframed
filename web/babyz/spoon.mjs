@@ -95,21 +95,24 @@ export function bindSpoon(doc, clock = globalThis) {
   // The hand needs just one live drawing. Each copy has its own resting poses, food and dip time.
   live?.remove();
   const empty = first.cloneNode(true);
+  const chest = doc.getElementById("babyz-chest");
+  const frame = chest && doc.getElementById("chest-picture-spoon")?.firstElementChild;
+  const rooms = frame ? Array.from(doc.querySelectorAll(".scene")) : [scene];
   let count = 0;
-  function makeSpoon(take) {
+  function makeSpoon(take, target = scene) {
     // InitToyExtraCode clears the food before it checks whether the Spoon is new (Spoon RVA 0x1149).
     // Sprite_Spoon starts the dip time at zero (0x63c729).
     const spoon = count++ ? empty.cloneNode(true) : first;
+    const view = spoon === first ? svg : svg.cloneNode(false);
     if (spoon !== first) {
       spoon.id = `spoon-closet-${count}`;
       // The baby hides one SVG while drawing the toy between the parts of its hand.
-      const view = svg.cloneNode(false);
       view.removeAttribute("opacity");
       view.append(spoon);
-      scene.append(view);
     }
+    if (spoon !== first || target !== scene) target.append(view);
     spoon.removeAttribute("display");
-    bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take);
+    bindSpoonCopy(spoon, {doc, clock, svg: view, live, model, chest, frame}, take);
     return spoon;
   }
   doc.addEventListener("babyz-closet-take", event => {
@@ -121,7 +124,11 @@ export function bindSpoon(doc, clock = globalThis) {
     const rect = empty.dataset.drawRect.split(",").map(Number);
     for (const entry of detail) {
       const {tray, at} = entry ?? {};
-      if (scene.dataset.chairTray && Number.isInteger(tray) && tray >= 0 &&
+      if (frame && Number.isInteger(entry?.chest) && entry.chest >= 0) {
+        const toy = makeSpoon();
+        toy.dataset.chestSlot = String(entry.chest);
+        toy.dispatchEvent(new Event("babyz-chest-sync"));
+      } else if (scene.dataset.chairTray && Number.isInteger(tray) && tray >= 0 &&
           tray < (scene.dataset.secondChairTray ? 6 : 3) &&
           !scene.querySelector(`[data-chair-slot="${tray}"]`)) {
         const toy = makeSpoon();
@@ -129,23 +136,32 @@ export function bindSpoon(doc, clock = globalThis) {
         scene.dispatchEvent(new CustomEvent("babyz-chair-position", {detail: {toy, rect}}));
       } else if (Array.isArray(at) && at.length === 2 && at.every(Number.isSafeInteger) &&
                  at[0] + rect[0] >= 0 && at[0] + rect[2] <= width && at[1] + rect[1] >= 0 && at[1] + rect[3] <= height) {
-        makeSpoon().setAttribute("transform", `translate(${at[0]} ${at[1]})`);
+        const target = rooms.find(room => room.dataset.room === entry.area);
+        makeSpoon(null, target).setAttribute("transform", `translate(${at[0]} ${at[1]})`);
       }
     }
   });
   // A bite and its restore belong to the Spoon that began the feeding. Another may be in the hand by now.
   for (const type of ["babyz-spoon-turn", "babyz-spoon-bite", "babyz-spoon-mouth", "babyz-spoon-restore"]) {
     doc.addEventListener(type, ({detail}) => {
-      const target = doc.getElementById(detail?.toy ?? scene.dataset.heldToy ?? "");
+      const target = doc.getElementById(detail?.toy ?? rooms.find(room => room.dataset.heldToy)?.dataset.heldToy ?? "");
       if (target?.dataset.mouthBall) target.dispatchEvent(new CustomEvent(type, {detail}));
     });
   }
 }
 
-function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
+function spoonControls(spoon, clock) {
   const scene = spoon.closest(".scene");
   const timers = scene.babyzTimers ?? clock;
   const hit = spoon.querySelector("rect");
+  // Only a private timer group can travel. The fallback Window.moveTo moves the browser window.
+  return {scene, hit, timers, toyTimers: timers.forToy?.()};
+}
+
+function bindSpoonCopy(spoon, {doc, clock, svg, live, model, chest, frame}, take) {
+  const {scene: start, timers: roomTimers, toyTimers, hit} = spoonControls(spoon, clock);
+  const timers = toyTimers ?? roomTimers;
+  let scene = start;
   const pair = key => spoon.dataset[key].split(",").map(Number);
   const rect = pair("drawRect");
   const resting = live && Object.fromEntries(["holdBall", "mouthBall", "dipBall", "drawRect"]
@@ -223,7 +239,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     if (!dipWait && pointer !== null) {
       const ball = dipPoint();
       // Each food container in the room whose food rectangle holds ball 18, in turn, until one gives a portion.
-      for (const food of doc.querySelectorAll("[data-capacity]")) {
+      for (const food of scene.querySelectorAll("[data-capacity]")) {
         if (food.getAttribute("display") === "none" || food.dataset.held) continue;
         const area = foodRect(food);
         if (!area || !inside(area, ball)) continue;
@@ -268,7 +284,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
       if (food && Math.round(Math.hypot(hand[0] - updateHand[0], hand[1] - updateHand[1])) > 150) {
         const [dx, dy] = flingVelocity(updateHand, hand);
         const fling = new CustomEvent("babyz-food-fling", {cancelable: true,
-          detail: {food, flavor, point: dipPoint(), dx, dy}});
+          detail: {scene, food, flavor, point: dipPoint(), dx, dy}});
         doc.dispatchEvent(fling);
         if (fling.defaultPrevented) {
           doc.dispatchEvent(new Event("babyz-food-grab"));
@@ -410,10 +426,58 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     motion = request.stop ? request : null;
   }
   spoon.addEventListener("babyz-chair-fall", ({detail}) => fall(detail.dx ?? 0, detail.dy ?? 0));
+  spoon.addEventListener("babyz-clean-up-toy", () => {
+    motion?.stop();
+    putAway();
+  });
   function putAway() {
     timers.clearTimeout(timer);
     const view = spoon.closest("svg");
-    (view === svg ? spoon : view).remove();
+    view.remove();
+  }
+  function travel(room) {
+    scene = room;
+    scene.append(svg);
+    toyTimers?.moveTo(room);
+  }
+  function store(slot) {
+    spoon.dataset.chestSlot = String(slot);
+    spoon.setAttribute("display", "none");
+  }
+  function returnToRoom() {
+    delete spoon.dataset.chestSlot;
+    spoon.removeAttribute("display");
+    const {width, height} = svg.viewBox.baseVal;
+    place([Math.trunc(width / 2), Math.trunc(height / 2)]);
+    fall(0, 0);
+  }
+  function restoreSlot() {
+    const detail = {toy: spoon, frame, slot: Number(spoon.dataset.chestSlot), accepted: false};
+    spoon.dispatchEvent(new CustomEvent("babyz-chest-restore", {bubbles: true, detail}));
+    // The chest announces itself after it binds when the Kitchen was prepared first.
+    if (detail.accepted || chest.dataset.ready === undefined) store(detail.slot);
+    else returnToRoom();
+  }
+  if (frame) {
+    spoon.addEventListener("babyz-chest-sync", restoreSlot);
+    spoon.addEventListener("babyz-chest-transfer", ({detail}) => {
+      if (detail.slot !== null) store(detail.slot);
+      else {
+        travel(detail.scene);
+        returnToRoom();
+      }
+      scene.dispatchEvent(new Event("babyz-spoon-placed"));
+    });
+    spoon.addEventListener("babyz-chest-take", ({detail}) => {
+      if (spoon.dataset.chestSlot === undefined || pointer !== null) return;
+      travel(detail.scene);
+      const point = roomPoint(detail.pointer);
+      if (!point) return;
+      // Keep the slot until release so cancellation and an intervening save both return the Spoon.
+      spoon.removeAttribute("display");
+      grab(detail.pointer, point);
+      detail.taken = true;
+    });
   }
   function release(event, cancel) {
     if (event.pointerId !== pointer) return;
@@ -441,6 +505,10 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     }
     const slot = spoon.dataset.cabinetSlot;
     delete spoon.dataset.cabinetSlot;
+    if (cancel && spoon.dataset.chestSlot !== undefined) {
+      restoreSlot();
+      return;
+    }
     if (cancel && slot !== undefined) {
       putAway();
       scene.dispatchEvent(new CustomEvent("babyz-cabinet-cancel", {detail: {kind: "spoon", slot: Number(slot)}}));
@@ -456,6 +524,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
       return;
     }
     motion = null;
+    delete spoon.dataset.chestSlot;
     delete spoon.dataset.chairSlot;
     // A gentle release over the open food closet puts the spoon back (closet.mjs): AlpoSprite::RunClicks takes the
     // hand's move since the previous update below 30 (VA 0x640903-0x640914).
@@ -464,6 +533,11 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
     const slow = prior && Math.hypot(at[0] - prior[0], at[1] - prior[1]) < 30;
     if (slow) sound("drop");
+    if (slow && frame) {
+      const drop = {toy: spoon, frame, point, hand: at, slot: null};
+      spoon.dispatchEvent(new CustomEvent("babyz-chest-drop", {bubbles: true, detail: drop}));
+      if (drop.slot !== null) return store(drop.slot);
+    }
     if (slow && scene.querySelector(".closet-contents[data-keeps]")) spoon.dispatchEvent(ask);
     if (ask.defaultPrevented) {
       putAway();

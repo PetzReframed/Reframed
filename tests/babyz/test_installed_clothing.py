@@ -92,6 +92,7 @@ FORCE_FLAT = "?ForceFlatClothingOn@BabySprite@@UAEXPAD_N@Z"
 DIAPER_IS_DIAPER = "?is_diaper@Sprite_Clot_Diaper@@UBE_NXZ"
 SPRITE_IS_DIAPER = "?is_diaper@AlpoSprite@@UBE_NXZ"
 COMMENT_INDEX = "?GetCommentIndex@Filmstrip@@QBEFPBD@Z"
+PUSH_GROUP = "?PushGroup@Filmstrip@@QAEXF_N@Z"
 DSPRINTF = "?dsprintf@CDxSound@@SAXPBDZZ"
 LOAD_FILE = "?XLoadFromFile@XMemory@@QAE?AW4ErrorType@@PBD0I_N@Z"
 WRITE = "?write@ostream@@QAEAAV1@PBDH@Z"
@@ -333,6 +334,13 @@ CODE = (
     # ... and so does ToySprite3D::InitToyResources.
     (0x67a781, "8d8df4fdffff518d95f4fdffff526898a57a0068aca57a008d85f4feffff50ff15e0836c0083c4148d8df4feffff518b8de0"
                "fdffffe82679e7ff"),
+    # Sprite_Clot_Flat::InitToy resets the filmstrip when adjective 5 is -1 and queues DroppedA then RestingA.
+    # A tub toss leaves those groups in place unless a dirty diaper gets the baby as previous holder.
+    (0x699b92, "6a058b8de8feffff8b95e8feffff8b02ff903802000083f8ff0f85a10000006a008b8de8feffff8b89b4440000e85b18e1ff"),
+    (0x699bd6, "6858257b008b8df0feffffe88d14e1ff0fbfc885c97c1e6a006858257b008b8df0feffffe87414e1ff508b8df0feffff"
+               "e88c16e1ff"),
+    (0x699c1d, "6864257b008b8decfeffffe84614e1ff0fbfc885c97c1e6a006864257b008b8decfeffffe82d14e1ff508b8decfeffff"
+               "e84516e1ff"),
     # Sprite_Clot_Flat::RunClicksDropped passes the draw point to slot +0xc of the Clot table. When the garment goes on,
     # it pushes event 15 to the wearer, plays foley sound 1 and deletes itself, and otherwise it falls with
     # ToySprite::RunClicksDropped.
@@ -828,6 +836,9 @@ CALLS = {
     0x4dd32b: SET_SWING,
     0x440179: REMOVE_BALLS, 0x698ec6: INIT_FROM_FILE, 0x698ef1: INIT_FROM_FILE, 0x698f1c: INIT_FROM_FILE,
     0x69a0cb: ADD_TO, 0x69a0fd: PUT_ON_ALL, 0x6793fa: XSOUND_INIT, 0x67a7b6: XSOUND_INIT,
+    0x699bbf: "?Reset@Filmstrip@@QAEX_N@Z",
+    0x699be1: COMMENT_INDEX, 0x699bfa: COMMENT_INDEX, 0x699c06: PUSH_GROUP,
+    0x699c28: COMMENT_INDEX, 0x699c41: COMMENT_INDEX, 0x699c4d: PUSH_GROUP,
     0x699ceb: TOY_DROPPED, 0x69a19b: TOY3D_DROPPED, 0x6abf07: FLAT_DROPPED, 0x589ab1: DROP_ON,
     0x698f61: GET_AREA, 0x69943c: "?Detach@XDLink@@UAEXXZ", 0x6994f2: PUT_ON_NEAREST,
     0x441d58: IS_WORN, 0x441e04: IS_WORN, 0x441ebc: IS_WORN, 0x441e74: REMOVE_ITEM, 0x441f2c: REMOVE_ITEM,
@@ -844,7 +855,7 @@ CALLS = {
     0x5741f3: PICK_FROM_3,
     0x590b9b: "?SetDiaperStatus@ScriptSprite@@UAEXW4EDiaperStatus@@@Z", 0x590bf2: RAND2, 0x5c4c3f: IS_WORN,
     0x6abd80: "?RunUpdate@AlpoSprite@@UAEXXZ", 0x6abe3c: COMMENT_INDEX, 0x6abe51: COMMENT_INDEX,
-    0x6abe5a: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x6abeaa: "?RunClicksGrabbed@ToySprite@@UAEXPBD@Z",
+    0x6abe5a: PUSH_GROUP, 0x6abeaa: "?RunClicksGrabbed@ToySprite@@UAEXPBD@Z",
     0x597608: IS_WORN, 0x59763c: IS_WORN, 0x597670: IS_WORN, 0x5976a4: IS_WORN, 0x5976d8: IS_WORN,
     0x597702: SET_BALL_COLOR, 0x597723: SET_BALL_COLOR, 0x597744: SET_BALL_COLOR, 0x5977c9: IS_WORN,
     0x59783e: REMOVE_ITEM, 0x5978d7: DLL_NEW, 0x597b57: PUT_ON_NEAREST,
@@ -893,6 +904,7 @@ LITERALS = {
     0x59788f: ".clo", 0x597898: "\\Resource\\Clothes\\", 0x59789d: "%s%s%s", 0x6102e0: "baby.dat",
     0x61030a: "baby.dat", 0x61030f: "<<NULL>>", 0x610337: "%s(%d) : Petz Exception %d thrown", 0x601802: "pfmagic1",
     0x4f2798: "rt", 0x4f27c2: 'Unable to load sound list "%s"', 0x4f25f5: 'XSound class failed to init because: "%s"',
+    0x699bd6: "DroppedA", 0x699bef: "DroppedA", 0x699c1d: "RestingA", 0x699c36: "RestingA",
     0x6abecd: "RestingDirty", 0x6abed6: "RestingA", 0x6abeec: "DroppedDirty", 0x6abef5: "DroppedA",
     0x6abe19: "GrabbedDirty", 0x6abe22: "GrabbedA", 0x6abe93: "GrabbedDirty", 0x6abe9c: "GrabbedA",
 }

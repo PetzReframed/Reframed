@@ -328,6 +328,58 @@ test("a block let go gently away from every block lies by itself, and a thrown o
   assert.equal(sounds.includes("babyz-block-stack"), false);
 });
 
+function landingBase(scene, point, turn, room = [0, 0, 640, 480]) {
+  const detail = {point, turn, room, base: null};
+  scene.dispatchEvent({type: "babyz-block-side", detail});
+  return detail.base;
+}
+
+test("landing beside a tower needs room on the turned side and a base within reach, with no random draw", () => {
+  let draws = 0;
+  const {scene, drop} = room(new Map(), () => { draws++; return 0; });
+  const base = drop(284, 300);
+  assert.equal(landingBase(scene, [300, 316], -1), null);
+  drop(284, 270);
+  const before = draws;
+  // The host's own draw point is (300, 316). Its search includes the top edge and excludes the bottom.
+  assert.equal(landingBase(scene, [201, 116], -1), base);
+  assert.equal(landingBase(scene, [399, 325], 1), base);
+  assert.equal(landingBase(scene, [300, 115], -1), null);
+  assert.equal(landingBase(scene, [300, 326], 1), null);
+  assert.equal(landingBase(scene, [200, 316], -1), null);
+  assert.equal(landingBase(scene, [400, 316], 1), null);
+  assert.equal(landingBase(scene, [300, 316], 0), null);
+  for (const turn of [-1, 1]) {
+    assert.equal(landingBase(scene, [300, 316], turn, [100, 0, 500, 480]), null);
+    assert.equal(landingBase(scene, [300, 316], turn, [99, 0, 501, 480]), base);
+  }
+  assert.equal(draws, before);
+});
+
+test("landing beside a tower uses the outermost floor block even when the top overhangs it", () => {
+  const {scene, drop} = room();
+  drop(304, 300);
+  const right = drop(419, 300), left = drop(189, 300);
+  drop(304, 270); // The host at x 320 takes in both distant floor blocks.
+  drop(184, 270);
+  assert.equal(landingBase(scene, [120, 300], -1), left);
+  assert.equal(landingBase(scene, [119, 300], -1), null);
+  assert.equal(landingBase(scene, [519, 300], 1), right);
+  assert.equal(landingBase(scene, [520, 300], 1), null);
+  assert.equal(landingBase(scene, [205, 300], 1), null);
+});
+
+test("landing beside a tower checks the first host in range even if a closer tower would fit", () => {
+  const {scene, drop} = room();
+  const first = drop(204, 300);
+  drop(204, 270);
+  const second = drop(334, 360);
+  drop(334, 330);
+  assert.equal(landingBase(scene, [295, 316], -1), first);
+  assert.equal(landingBase(scene, [320, 316], -1), null);
+  assert.equal(landingBase(scene, [320, 326], -1), second);
+});
+
 test("a baby places a block on its own base and can reach the new top", () => {
   const {doc, scene, drop, take, sounds, records} = room();
   const base = drop(100, 300), top = take();
@@ -341,6 +393,32 @@ test("a baby places a block on its own base and can reach the new top", () => {
   const detail = {base, x: 150};
   scene.dispatchEvent({type: "babyz-block-top", detail});
   assert.equal(detail.top, top);
+});
+
+test("a baby landing beside a member reaches its column and drops only on that tower", () => {
+  const {doc, scene, drop, take, records} = room();
+  const host = drop(304, 300), side = drop(189, 300);
+  drop(304, 270);
+  const base = landingBase(scene, [120, 300], -1);
+  assert.equal(base, side);
+  assert.equal(record(records, side).stack, host.id);
+  function babyDrop(x, y) {
+    const piece = take();
+    doc.dispatchEvent({type: "babyz-toy-baby-hold", detail: {toy: piece.id, offered: true}});
+    piece.setAttribute("transform", `translate(${x} ${y})`);
+    doc.dispatchEvent({type: "babyz-toy-baby-drop", detail: {toy: piece.id, base: base.id}});
+    return piece;
+  }
+  // Line the new block up with the existing top. Five pixels higher would snap it to the next row.
+  const top = babyDrop(189, 275);
+  assert.deepEqual(place(top), [189, 275]);
+  assert.equal(record(records, top).stack, host.id);
+  const detail = {base, x: 205};
+  scene.dispatchEvent({type: "babyz-block-top", detail});
+  assert.equal(detail.top, top);
+  const other = drop(70, 380), otherTop = drop(70, 350);
+  assert.equal(record(records, otherTop).stack, other.id);
+  assert.equal(inStructure(babyDrop(70, 325)), false);
 });
 
 test("Clean Up Toyz puts away the whole tower without a fall and leaves its hidden models", () => {

@@ -58,7 +58,8 @@ test("the complete record walk locates only the first baby's care, speech, wardr
   const names = source.indexOf("pfmagic1\0", spotLists) - 256;
   const attitudes = {goals: [{value: 32, range: 8, mask: false, drift: -4, rate: 2},
     ...Array(9).fill({value: 0, range: 0, mask: false, drift: 0, rate: 0})], sprites: [], associations: new Map()};
-  const expected = {wordsAt, spotLists, wardrobeAt: [records, names], traitZero: [32, -4, 2], attitudes};
+  const expected = {wordsAt, spotLists, wardrobeAt: [records, names], traitZero: [32, -4, 2], attitudes,
+    initialFatness: 50, dislikedFoods: [112]};
   for (const dependent of [false, true]) {
     for (const ancestry of [false, true]) {
       const bytes = fullBaby({dependent, ancestry, code: "9-jdbc-daem-dgd"});
@@ -73,7 +74,20 @@ test("the complete record walk locates only the first baby's care, speech, wardr
     }
   }
   const different = savedBabyLayout(fullBaby({matchingCaches: false}));
-  assert.deepEqual(different, {wordsAt: wordsAt + 1, spotLists: spotLists + 1, traitZero: expected.traitZero, attitudes});
+  assert.deepEqual(different, {wordsAt: wordsAt + 1, spotLists: spotLists + 1, traitZero: expected.traitZero, attitudes,
+    initialFatness: 50, dislikedFoods: [112]});
+});
+
+test("out-of-range preferences leave the house defaults and current favorite intact", () => {
+  for (const initialFatness of [-1, 101]) {
+    const save = fullBaby({initialFatness, favoriteToys: [-1, 108], favoriteFoods: [0, 107, 117],
+      dislikedToys: [87, 116], dislikedFoods: [0, -1, 117]});
+    const layout = savedBabyLayout(save);
+    for (const key of ["initialFatness", "favoriteToys", "favoriteFoods", "dislikedFoods", "dislikedToys"]) {
+      assert.equal(layout[key], undefined);
+    }
+    assert.equal(readSavedCare(save, layout.spotLists).favoriteFood, 111);
+  }
 });
 
 test("a complete save supplies the unsigned variation seed after the saved time", () => {
@@ -232,7 +246,17 @@ test("Nursery file selection enables download only for the latest valid local sa
   assert.equal(save.disabled, false);
   babyName.value = renamed;
   events.submit({preventDefault() {}});
-  assert.deepEqual(downloads, [[renamed, filename]]);
+  assert.deepEqual(downloads, [[renamed, renamed + ".baby"]]);
+  assert.doesNotMatch(output.textContent, /backup/i);
+  const long = renamed.repeat(3);
+  babyName.value = long;
+  events.submit({preventDefault() {}});
+  assert.deepEqual(downloads.pop(), [long, "Babyz-" + long + ".baby"]);
+  assert.match(output.textContent, /original game uses the filename/);
+  babyName.value = renamed + "/" + name;
+  events.submit({preventDefault() {}});
+  assert.deepEqual(downloads.pop(), [babyName.value, "Babyz-" + renamed + "_" + name + ".baby"]);
+  assert.match(output.textContent, /backup/i);
   file.files = [{arrayBuffer: async () => new Uint8Array()}];
   await events.change();
   assert.equal(save.disabled, true);

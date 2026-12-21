@@ -250,7 +250,14 @@ FALL_INSTRUCTIONS = (
     (0x647b5c, "fmul", "qword ptr [0x6daec0]"), (0x647b7a, "cmp", "ecx, 4"), (0x647b8e, "call", "dword ptr [0x6c842c]"),
     (0x647c05, "mov", "byte ptr [ecx + 0x442a], 1"), (0x647c18, "fcomp", "qword ptr [0x6daea8]"),
     (0x647c2f, "mov", "dword ptr [eax + 0x44a0], 2"),
-    # A toy that rests on the floor in front of the case is let go again.
+    # A stationary toy without a ledge compares its previous bounds and floor line.
+    # A matching ledge bottom returns it to state 2. No match returns it to flight.
+    (0x6486d4, "fcomp", "qword ptr [0x6c8bc8]"), (0x648700, "cmp", "edx, dword ptr [ebp - 0x60]"),
+    (0x648742, "cmp", "eax, dword ptr [ebp - 0x48]"), (0x648745, "jge", "0x6488e7"),
+    (0x64882c, "cmp", "eax, dword ptr [ebp - 0x14]"), (0x6488af, "mov", "dword ptr [eax + 0x44a0], 2"),
+    (0x6488dd, "mov", "dword ptr [eax + 0x44a0], 0"),
+    # A toy that rests below the floor line in front of the case is let go again.
+    (0x64893d, "cmp", "ecx, dword ptr [ebp - 0x60]"), (0x648983, "jle", "0x648a26"),
     (0x64899b, "call", "dword ptr [eax + 0x3c0]"), (0x6489aa, "mov", "byte ptr [ebp + 8], 1"),
     # IsLevitatingOverCase: the case's bottom 10 or more below the toy's, and the shell's rectangle at 0x5c0.
     (0x644a8e, "add", "edx, 0xa"), (0x644aa3, "add", "ecx, 0x5c0"),
@@ -261,7 +268,7 @@ FALL_INSTRUCTIONS = (
     (0x616ef8, "call", "dword ptr [edx + 0x21c]"), (0x616efe, "cmp", "eax, 3"), (0x616fb9, "sub", "eax, 1"),
 )
 # The doubles those instructions read.
-FALL_CONSTANTS = {0x6caee8: 1.0, 0x6daa20: 15.0, 0x6c9df0: 100.0, 0x6cc2b0: 0.4, 0x6cae98: 0.5, 0x6dae78: -1.0,
+FALL_CONSTANTS = {0x6c8bc8: 0.0, 0x6caee8: 1.0, 0x6daa20: 15.0, 0x6c9df0: 100.0, 0x6cc2b0: 0.4, 0x6cae98: 0.5, 0x6dae78: -1.0,
                   0x6daec0: 0.7, 0x6daea8: 12.0}
 # The slots those calls take, in AlpoSprite's table: GetPhysicsMode, which answers the dword at 0x44a0,
 # GetIsBefore, GetLevitateRect, GetRooted, GetSpeed and IsLevitatingOverCase, and DoPhysics, which BabySprite's table

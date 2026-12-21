@@ -17,7 +17,7 @@ const FRAMES = [["RestingA", "RestingA", REST], ["GrabbedA", "GrabbedA", [245, 2
 // A drum at (0, 0) in a 640 by 480 room whose floor lies at 342 in each of ten 64-pixel columns. At rest it covers
 // (245, 280)-(311, 342): its grab rectangle starts at row 300, a third of its 62 rows down, and its head ends above
 // row 314, a third of the grab rectangle's 42 rows further. `sounds` keeps the types of the events it raises, and
-// `events` those it sends to every character, [event, id, sprite, playedByHand].
+// `events` those it sends to every character, [event, id, sprite, playedByHand, musician].
 function drumToy(sounds = [], events = []) {
   const surface = {dataset: {floorCell: "64", roomFloors: Array(10).fill(342).join(","),
                              roomMaterials: Array(8).fill("d".repeat(10)).join(",")}};
@@ -42,7 +42,8 @@ function drumToy(sounds = [], events = []) {
     setPointerCapture() {},
     dispatchEvent(event) {
       if (event.type === "babyz-event-to-all") {
-        events.push([event.detail.event, event.detail.toy.id, event.detail.sprite, Boolean(event.detail.playedByHand)]);
+        const {toy, sprite, playedByHand, musician} = event.detail;
+        events.push([event.detail.event, toy.id, sprite, Boolean(playedByHand), musician]);
       } else sounds.push(event.type);
     },
     setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
@@ -106,8 +107,11 @@ test("a baby's beat uses the drum's frames and sounds and restarts an unfinished
   const sounds = [], events = [], drum = drumToy(sounds, events);
   const {clock, advance} = clockWith(keptIn(new Map()));
   bindNurseryToy(drum, clock);
+  const musician = {};
   for (let index = 0; index < 3; ++index) {
-    drum["babyz-drum-hit"]();
+    drum["babyz-drum-hit"]({detail: {musician}});
+    assert.equal(events[index][4], musician);
+    assert.equal(events[index][3], false);
     assert.deepEqual(shown(drum), ["Beats 0"]);
     advance();
     assert.deepEqual(shown(drum), ["Beats 1"]);
@@ -193,7 +197,7 @@ test("each beat sends event 13 to every character about the drum, and every thir
   // Each event carries the drum as its sprite for the baby's goal 22: toy type 25, adjective 0 of 6 and adjective 34
   // of 100.
   const sprite = {type: 25, kind: 6, noisy: 100, toy: drum};
-  assert.deepEqual(events, [13, 13, 17, 13].map(event => [event, "playroom-drum", sprite, true]));
+  assert.deepEqual(events, [13, 13, 17, 13].map(event => [event, "playroom-drum", sprite, true, undefined]));
 });
 
 test("rows 280 to 299 of the resting drum beat it, rows 300 to 313 beat and lift it, and lower rows lift it", () => {

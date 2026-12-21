@@ -449,6 +449,28 @@ class InstalledSicknessTests(unittest.TestCase):
             (0x576a1e, "mov", "dword ptr [edx + 0x34], 5"), (0x576a3d, "call", "dword ptr [edx + 0x50]"),
             (0x576ab9, "cmp", "ecx, 3"), (0x576ad2, "call", "dword ptr [eax + 0x58]")])
 
+    def test_plan_37_waits_for_one_other_baby_to_finish_suckling(self):
+        for slot, address in ((0x508, 0x5da8d6), (0x1b4, 0x426690)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0], address)
+        self.same([
+            # GetOtherSuitableChrz calls GetOtherChrzSprites, excluding the caller.
+            (0x5dad22, "call", "dword ptr [edx + 0x508]"), (0x5daaf3, "call", "dword ptr [eax + 0x18]"),
+            (0x5dab0c, "cmp", "eax, dword ptr [ebp - 0xc4]"), (0x5dab12, "je", "0x5dac09"),
+            # The constructor clears the preferred partner. With this field clear the first
+            # nondependent baby in the list wins, using the dependent flag in the saved baby.
+            (0x580541, "add", "ecx, 0x4578"), (0x580547, "call", "0x58a3f0"),
+            (0x58a415, "mov", "dword ptr [edx + 0xc], 0"), (0x5dad42, "mov", "ecx, dword ptr [eax + 0x4584]"),
+            (0x5dad58, "je", "0x5dadd9"), (0x5dae27, "call", "dword ptr [edx + 0x1b4]"),
+            (0x4266a8, "call", "0x6012b4"), (0x6012be, "mov", "al, byte ptr [eax + 0x953da]"),
+            (0x5dae34, "jne", "0x5daf21"), (0x5daeb3, "mov", "byte ptr [ebp - 0x24], 1"),
+            (0x5daf1c, "jmp", "0x5db0ab"),
+            # Step 5 may advance without a partner. A partner in state 46 clears the flag
+            # and sends the plan back to the common update without starting step 8.
+            (0x57663c, "je", "0x576663"), (0x52dc24, "mov", "eax, dword ptr [eax + 0x45b4]"),
+            (0x576659, "cmp", "dword ptr [ebp - 0x1c], 0x2e"), (0x57665d, "jne", "0x576663"),
+            (0x57665f, "mov", "byte ptr [ebp - 0x10], 0"), (0x57666e, "je", "0x5766c6"),
+            (0x5766c6, "jmp", "0x5768d2")])
+
     def test_state_46_empties_the_dropper_and_ends_by_itself_only_at_100(self):
         self.same([
             # The suckle state ends with status 4 once the hand is more than 100 from the mouth

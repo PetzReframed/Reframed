@@ -143,6 +143,10 @@ export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared}
       option.hidden = say.hidden = false;
     }
     const select = doc.getElementById("babyz-say-word"), go = doc.getElementById("babyz-say-go");
+    // A book also understands letters, numbers and shapes that have no baby pronunciation.
+    if (doc.querySelector?.("[data-book-lessons]")) {
+      phrases.push(...words.filter(word => word.concept >= 9 && word.concept <= 30));
+    }
     if (select && go && phrases.length) {
       for (const word of phrases) {
         const option = doc.createElement("option");

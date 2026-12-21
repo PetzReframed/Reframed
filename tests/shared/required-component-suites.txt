@@ -62,6 +62,11 @@ tests/babyz/kitchen-sink.test.mjs
 tests/babyz/nursery-intercom.test.mjs
 tests/babyz/nursery-picture-frame.test.mjs
 tests/babyz/nursery-save-copy.test.mjs
+tests/babyz/adoption-body.test.mjs
+tests/babyz/adoption-header.test.mjs
+tests/babyz/adoption-traits.test.mjs
+tests/babyz/adoption-tail.test.mjs
+tests/babyz/baby-headshot.test.mjs
 tests/babyz/babyz-storage.test.mjs
 tests/babyz/sound-options.test.mjs
 tests/babyz/babyz-backup.test.mjs

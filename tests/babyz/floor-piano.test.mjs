@@ -15,7 +15,7 @@ const GROUPS = [["RestingA", 1], ["GrabbedA", 7], ["DroppedA", 9],
 // (49, 81)-(212, 125), the bounds of the installed resting frame and of each key's frame. Its keys then cover x 60 to
 // 83, 85 to 104, 106 to 124, 126 to 144, 146 to 164, 166 to 184 and 186 to 206, and its top quarter y 81 to 91.
 // `sounds` keeps the types of the events it raises, and `events` those it sends to every character, [event, id,
-// sprite, playedByHand].
+// sprite, playedByHand, musician].
 function pianoToy(sounds = [], events = []) {
   const surface = {dataset: {floorCell: "64", roomFloors: "125,125,125,125", roomMaterials: "dddd,dddd,dddd,dddd"}};
   const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
@@ -38,7 +38,8 @@ function pianoToy(sounds = [], events = []) {
     setPointerCapture() {},
     dispatchEvent(event) {
       if (event.type === "babyz-event-to-all") {
-        events.push([event.detail.event, event.detail.toy.id, event.detail.sprite, Boolean(event.detail.playedByHand)]);
+        const {toy, sprite, playedByHand, musician} = event.detail;
+        events.push([event.detail.event, toy.id, sprite, Boolean(playedByHand), musician]);
       } else sounds.push(event.type);
     },
     setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
@@ -103,18 +104,25 @@ test("a baby strikes the piano for four updates, with a fresh release time on ea
   clock.setTimeout = (fn, ms) => { timers.set(fn, ms); return fn; };
   clock.clearTimeout = fn => timers.delete(fn);
   bindNurseryToy(piano, clock);
-  const hit = key => piano["babyz-piano-hit"]({detail: {key}});
-  hit(3);
+  const first = {}, second = {};
+  const hit = (key, musician) => piano["babyz-piano-hit"]({detail: {key, musician}});
+  hit(3, first);
   assert.deepEqual(shown(piano), ["Key3"]);
-  hit(7);
+  hit(7, second);
   assert.deepEqual(shown(piano), ["Key7"]);
   assert.deepEqual([...timers.values()], [4 * 30]);
   for (const fn of timers.keys()) { timers.delete(fn); fn(); }
   assert.deepEqual(shown(piano), ["RestingA"]);
-  hit(4);
+  hit(4, first);
   assert.deepEqual(events.map(([event]) => event), [13, 13, 17]);
+  assert.equal(events[0][4], first);
+  assert.equal(events[1][4], second);
+  assert.equal(events[2][4], first);
+  assert.ok(events.every(entry => !entry[3]));
   piano.pointerdown({...HAND, clientX: 70, clientY: 110});
-  hit(6);
+  hit(6, second);
+  assert.equal(events.length, 4);
+  assert.equal(events[3][4], undefined);
   assert.deepEqual(shown(piano), ["Key1"]);
   assert.deepEqual(sounds, [3, 7, 4, 1].map(key => "babyz-floor-piano-key" + key));
   piano.pointerup({...HAND, clientX: 70, clientY: 110});
@@ -212,7 +220,7 @@ test("each key sends event 13 to every character about the piano, and every thir
   // Each event carries the piano as its sprite for the baby's goal 22: toy type 37, adjective 0 of 6 and adjective
   // 34 of 100.
   const sprite = {type: 37, kind: 6, noisy: 100, toy: piano};
-  assert.deepEqual(events, [13, 13, 17, 13, 13].map(event => [event, "playroom-floor-piano", sprite, true]));
+  assert.deepEqual(events, [13, 13, 17, 13, 13].map(event => [event, "playroom-floor-piano", sprite, true, undefined]));
 });
 
 test("a press beside the keys or between two of them plays nothing, even when the hand slides onto a key", () => {

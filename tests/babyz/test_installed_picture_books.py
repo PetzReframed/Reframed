@@ -7,7 +7,7 @@ import unittest
 
 from server.petz.assets import PeFile
 from tools.babyz.nursery_browser import filmstrip_group
-from tools.babyz.nursery_preview import BOOK_SPREADS, PICTURE_BOOKS, named_frame, toy_filmstrip
+from tools.babyz.nursery_preview import BOOK_LESSONS, BOOK_SPREADS, PICTURE_BOOKS, named_frame, toy_filmstrip
 
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -15,6 +15,61 @@ GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the picture books.")
 class InstalledPictureBookTests(unittest.TestCase):
+    def test_the_words_and_reactions_of_all_five_spreads_in_each_module(self):
+        import capstone
+        decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        decoder.detail = True
+        base = 0x10000000
+
+        def read(address, size):
+            offset = module.rva_offset(address - base, size)
+            return module.data[offset:offset + size]
+
+        def spreads(jump):
+            # Both switches index five code addresses by page minus one. Each case stores one or two
+            # immediate concept numbers in the result vector or one in the reaction's first field.
+            self.assertEqual(read(jump, 3).hex(), "ff2485")
+            table, = struct.unpack("<I", read(jump + 3, 4))
+            starts = struct.unpack("<5I", read(table, 20))
+            for start, end in zip(starts, (*starts[1:], table)):
+                yield [op.operands[1].imm for op in decoder.disasm(read(start, end - start), start)
+                       if op.mnemonic == "mov" and op.operands[0].type == capstone.CS_OP_MEM
+                       and op.operands[1].type == capstone.CS_OP_IMM]
+
+        for book in PICTURE_BOOKS:
+            with self.subTest(book=book):
+                module = PeFile(Path(GAME_DIR) / "Resource/Toyz" / f"{book}.toy")
+                # GetCurrentPageConcepts and GetCurrentPagePictureBookReaction on the toy's own table.
+                concepts, reaction = struct.unpack("<II", read(base + 0x2538 + 0x3f4, 8))
+                lessons = BOOK_LESSONS[book]
+                self.assertEqual(read(concepts, 14).hex(), "8b892845000056578d41ff83f804")
+                self.assertEqual(list(spreads(concepts + 0x14)), [row["concepts"] for row in lessons])
+                if book == "Number Book":
+                    # Instead of setting the first field, store the current page (1 to 5) at +0x1c.
+                    self.assertEqual(read(reaction, 25).hex(), "8b812845000085c07e0c83f8057f078b4c240489411cc20400")
+                    self.assertEqual([row["count"] for row in lessons], [1, 2, 3, 4, 5])
+                else:
+                    self.assertEqual(read(reaction, 12).hex(), "8b89284500008d41ff83f804")
+                    self.assertEqual(list(spreads(reaction + 0xe)), [[row["reaction"]] for row in lessons])
+
+    def test_the_number_book_counts_with_the_look_sound_and_clap_scripts(self):
+        from server.petz.scp import ScpFile, command_table
+        from tools.babyz.entry_animation import metascripts, vocal_actions
+
+        game = Path(GAME_DIR)
+        library = PeFile(game / "Resource/BabyzRez.dll")
+        specs = command_table((game / "Babyz.exe").read_bytes())
+        master = ScpFile(library.get("SCP", "BABY"), specs)
+        count = metascripts([("BABY", master)], (478, 380, 12, 13))
+        self.assertEqual(count["478"], [[["startBlockChance1", 50], ["playAction2", 380, 1], ["endBlock0"],
+                                         ["startBlockChance1", 50], ["playAction2", 12, 1], ["endBlock0"],
+                                         ["startBlockElse0"], ["playAction2", 13, 1], ["endBlock0"],
+                                         ["startBlockChance1", 20], ["playLayeredAction3", 379, 1, 0],
+                                         ["endBlock0"], ["playAction2", 504, 1]]])
+        for name, variants in (("CU", 17), ("SH", 10), ("CR", 17)):
+            sources = [("BABY", master), (name, ScpFile(library.get("SCP", name), specs))]
+            self.assertEqual(len(vocal_actions(sources, (379,))["379"]), variants)
+
     def test_picture_book_handlers_and_the_five_filmstrips(self):
         game = Path(GAME_DIR)
         exe = PeFile(game / "Babyz.exe")

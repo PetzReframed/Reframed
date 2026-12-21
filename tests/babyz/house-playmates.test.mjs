@@ -44,6 +44,30 @@ test("an actor hears the room only when present and never reuses another baby's 
   assert.equal(heard, 1);
 });
 
+test("a playmate keeps the microphone level through travel and crib stays without hearing missed words", () => {
+  const main = node(), heard = [];
+  main.createElement = node;
+  main.getElementById = id => id === "baby-voice" ? {dataset: {babble: "1,2"}} : null;
+  let away = false, entering = false;
+  const actor = playmateScope(main, {getAttribute: () => entering ? "none" : null, closest: () => away}, "first-");
+  const {voice} = createBabyState(actor, () => 0, () => ({hear(concept) { heard.push(concept); }}));
+  const {voiceOptions} = babyzVoiceGame(main, [{id: 0, text: "yes", concept: 3}]);
+  voiceOptions.words({level: 3});
+  assert.equal(voice.loud, true);
+  away = true;
+  voiceOptions.words({ids: [0]});
+  voiceOptions.words({level: 0});
+  away = false;
+  assert.equal(voice.loud, false);
+  entering = true;
+  voiceOptions.words({level: 4});
+  voiceOptions.words({ids: [0]});
+  entering = false;
+  assert.equal(voice.loud, true);
+  voiceOptions.words({ids: [0]});
+  assert.deepEqual(heard, [3]);
+});
+
 test("a directed lesson or reward reaches only the chosen baby while all can hear a group word", async () => {
   const storage = memoryStorage(), host = await adoption("kept", storage), guest = await adoption("other", storage);
   const main = node(), pose = {getAttribute() {}, closest: () => false};
@@ -240,7 +264,7 @@ test("a baby in the crib stays while another follows the player across several r
   const actors = [], visits = [], models = [], saves = [];
   const {doc, group} = panel(active, storage, session, undefined, active.id, (actor, id) => {
     actors.push(actor);
-    return {flushProgress() { saves.push(id); }, stop() {}};
+    return {flushProgress() { saves.push(id); }, currentFile: () => id, stop() {}};
   });
   let here = "Playroom";
   const rooms = new Map(["Playroom", "Family Room", "Attic", "Back Yard", "Clothes Closet", "Nursery", "Kitchen"].map(room => {
@@ -290,6 +314,8 @@ test("a baby in the crib stays while another follows the player across several r
   assert.deepEqual(models, actors);
   group.flushProgress();
   assert.deepEqual(saves, guests.map(guest => guest.id));
+  assert.equal(group.currentFile(active.id), undefined);
+  for (const {id} of guests) assert.equal(group.currentFile(id), id);
   for (const original of rooms.values()) {
     const layers = original.ownerSVGElement.parentNode.children;
     assert.equal(layers.length, 2);

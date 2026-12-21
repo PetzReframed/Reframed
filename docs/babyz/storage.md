@@ -74,7 +74,7 @@ To keep another baby, enter a different name, choose an appearance and click **A
 
 The house derives a stock baby's [toy preferences](poses-and-saves.md#a-new-babys-toy-preferences) from its adoption identifier. Changing the baby's name, playing as a guest and restoring a backup give the same preferences without drawing from the appearance or play sequences. Two copies with the same identifier, including the starter in a fresh stock house, get the same preferences. Imported babies use the traits and associations in their saves.
 
-Each baby also remembers the [kinds of toys it investigated](autonomous-play.md#investigating-an-unfamiliar-toy), including during a visit as a playmate. The house keeps up to 512 distinct class numbers per baby. The browser, backup ZIP and Reframed adoption file carry this list. Familiarity adds a neutral entry only for a class missing from the original scores. A downloaded native copy keeps its original lists.
+Each baby also remembers the [kinds of toys it investigated](autonomous-play.md#investigating-an-unfamiliar-toy), including during a visit as a playmate. The house keeps up to 512 distinct class numbers per baby. The browser, backup ZIP and Reframed adoption file carry this list. Familiarity adds a neutral entry only for a class missing from the original scores. A new solo export includes these introductions. For imported babies, Download .baby and File Manager also carry new introductions when the original list contains only the baby's own entry, the cursor and neutral introductions in the [solo export format](save-layout.md#associationmatrix). If there are other scores or a second baby in the file, the download keeps those records intact. Use Back Up to carry the new memories too.
 
 **Adopt Another** and adoption codes give each new baby one of [three voices](voice-recognition.md#the-babys-voice). Twins draw separately and can sound alike. The optional `loadType` in a stock adoption keeps that choice through renaming, changing clothes or appearance, joining as a playmate and restoring a backup. The starter and older adoptions without this field retain CU. Imported babies use the voice in their own file. A backup or adoption with a voice choice requires a build that reads the field.
 
@@ -88,7 +88,7 @@ In the stock house, adopt another baby or [import a saved baby](#import-a-baby-i
 
 An imported baby can invite playmates or join another baby. Babies at Grandma's House and saves on separate private pages stay out of the list. The group travels together between those rooms. A baby in a crib stays behind until you return. Each meal updates the baby who ate it. Each playmate keeps its own appearance, clothes, needs, learned words, development and last solo room. The same [limits on imported appearances and care](#import-a-baby-into-the-house) apply during group play. **Back Up** includes everyone's progress.
 
-When babies [meet for the first time](autonomous-play.md#greeting-a-playmate), each remembers the other even after a room change, a visit to Grandma's House or a backup and restore. A value of zero still counts as an introduction. The house keeps each baby's record separately from the group you selected. With two imports, the house also checks the first baby's saved list for the other baby's original identifier. House changes take precedence. The optional `lastThrow` comes from the [second list](save-layout.md#relationships-with-other-babies) or a [hit during play](autonomous-play.md#throwing-a-toy-at-a-playmate). Zero marks a recorded hit. A missing field means no known hit. The house accepts whole numbers from 0 to 2147483647 for this field. Meetings and throw times stay in browser storage and the backup ZIP. Downloading a native copy leaves its original lists intact.
+When babies [meet for the first time](autonomous-play.md#greeting-a-playmate), each remembers the other even after a room change, a visit to Grandma's House or a backup and restore. A value of zero still counts as an introduction. The house keeps each baby's record separately from the group you selected. An imported baby can recognize another import by its original identifier. It can also recognize a named stock adoption by the identifier in that adoption's experimental export. The named starter gets a house-specific identifier on its first confirmed export. The default CU form has no export identifier. A matching name, outfit or appearance code alone never establishes a meeting. House changes take precedence. The optional `lastThrow` comes from the [second list](save-layout.md#relationships-with-other-babies) or a [hit during play](autonomous-play.md#throwing-a-toy-at-a-playmate). Zero marks a recorded hit. A missing field means no known hit. The house accepts whole numbers from 0 to 2147483647 for this field. Meetings and throw times stay in browser storage and the backup ZIP. Downloading a native copy leaves its original lists intact.
 
 The [playmate selector](../../web/babyz/house-playmates.mjs) keeps the active baby's identifier and up to two others in `sessionStorage` under `babyz:playmates`. It checks them against the household on load. A damaged save, an unknown appearance or two records claiming one identifier keep that playmate out. Another active baby starts alone. The ZIP leaves out this choice.
 
@@ -108,7 +108,17 @@ The Babyz Reframed file contains the baby's name, appearance, voice choice, care
 
 The [reader and writer](../../web/babyz/house-import.mjs) check the version 1 fields, garments and speech dictionary and limit the file to 64 KiB. A download keeps the appearance seed and the part of the identifier that determines toy preferences. Its remaining digits are new, so two first babies can live in one house. The house refuses a file already added, even after a rename. If the name belongs to another baby or book, choose a different name before transferring. Import checks all records before writing and rolls back new keys if a write fails.
 
+### Export an adoption for the original game
+
+Use **File > Export .baby...** for a baby adopted with a code or one of the sixteen named appearances. This is experimental. Reframed can read the new file, but loading it in the original game is unverified. Keep a separate backup. Never overwrite a baby. The original game uses the filename as the name, including any number your browser adds to avoid a duplicate.
+
+Choose a name of up to twelve Windows-1252 characters that works as a Windows filename. Confirm the download to create one file with the current appearance, portrait, voice, clothing, care, growth, words and familiar toys. Export each twin separately. Other babies, relationships, books and photos stay here.
+
+You can export the starter after naming it and choosing a stock appearance. The first export saves its identifier before the download. Keep a fresh ZIP to preserve that identity. **Download adoption** makes a separate Reframed copy with a new identity. Use that option for the Default (CU) appearance. For an imported save, use [Download .baby](#download-the-current-baby). The [file layout](save-layout.md#new-adoption-transfers) describes what the house can reconstruct and how to compare generated files with the original reader and writer.
+
 ### Import a baby into the house
+
+A download of a baby in play counts time away from the moment you download it. This applies to the selected baby and to visiting playmates in File Manager. It keeps their meal times. A baby outside the room keeps the time of its last save.
 
 Choose **Import baby...** in the stock house and select an original `.baby` file. The browser checks the file and asks before keeping a new copy. If the name is taken it offers the next free name. Cancel leaves both babies alone. Each import has its own random identifier. The backup format allows 16 saved files of up to 1 MiB each, subject to available browser storage.
 
@@ -116,11 +126,15 @@ The [importer](../../web/babyz/house-import.mjs) reads the adoption code in the 
 
 The house retains stock attachments, projections and animation. A texture number in a save refers to its own list. For mode-zero base textures with the default tile size, the house matches the bitmap name against its converted stock textures. It never opens a file named in a save. Missing or unsupported textures keep the corresponding material from the selected form. Unrecognized sections fall back independently. Choosing a different **Appearance** uses that stock preview until the original style is selected again. The file keeps its appearance and portraits.
 
+If the house warns that a saved portrait differs from the usual Babyz format, keep the original file. Import and download still work. The house checks the stored images for both babies, even though their bytes lie outside the save checksums. A download preserves the images, including any damage.
+
 **Download .baby** saves a copy with the current name and care. The [layout reader](../../web/babyz/save-layout.mjs) checks the [complete body](save-layout.md) before enabling changes to variable records such as development, learned words and favorites. Unrecognized layouts keep those bytes intact and allow only basic care and name changes. A compatible wardrobe requires matching caches and recognized garments. The ZIP also carries browser-only changes, including the preview choice.
 
 To return to an earlier point with this import, choose **Restore** and select a matching `.baby` download. Confirm to replace the baby's care in place. The same baby stays selected with the same room, preview choice and Baby Book. An older name, different portraits or a change outside the supported fields prevents the restore. If another tab switches babies or saves new progress during the restore, reload before trying again. Use **Import baby...** to keep a separate copy instead.
 
-**Restore** also accepts ZIP backups on the stock page. Care updates made by the open page during a restore give way to the selected backup. A newer save from another tab stops the restore. Imported babies added since the backup keep their own settings and books. A selected import must have its own native save in the archive. A private save from a prepared page does not join the stock roster automatically. Restore stops before writing if a record would change the kind of save already using its identifier, if two babies would share a saved book, or if retaining later babies would exceed the backup limits. If the gallery fails while a second tab saves an import, the file and its roster entry stay together.
+**Restore** also accepts ZIP backups on the stock page. If both first babies have been exported and their identities differ, the game asks before replacing yours. Choose Cancel to back up your current house first. Older backups without that identity cannot tell the first babies apart.
+
+Care updates made by the open page during a restore give way to the selected backup. A newer save from another tab stops the restore. Imported babies added since the backup keep their own settings and books. A selected import must have its own native save in the archive. A private save from a prepared page does not join the stock roster automatically. Restore stops before writing if a record would change the kind of save already using its identifier, if two babies would share a saved book, or if retaining later babies would exceed the backup limits. If the gallery fails while a second tab saves an import, the file and its roster entry stay together.
 
 ### Adoption certificate
 
@@ -164,7 +178,7 @@ Before saving a baby, the page checks the baby file, clothes, diaper, illness, d
 
 ## Download the current baby
 
-For a house import or a page prepared with `--saved-baby`, **Download .baby** gives you a copy of the baby you are playing with. It includes the latest care changes, even if the browser cannot store them. The file keeps the current name in the header, the portraits and all bytes outside the edited fields and checksums. The download name starts with `Babyz-` and uses up to 80 characters of the saved name, replacing characters Windows refuses in filenames. Downloading leaves the saved time and browser data alone.
+For a house import or a page prepared with `--saved-baby`, **Download .baby** gives you a copy of the baby you are playing with. It includes the latest care changes, even if the browser cannot store them. The file keeps the current name in the header, the portraits and all bytes outside the edited fields and checksums. The filename matches the saved name when it is safe and fits the original twelve-byte limit. Otherwise the download uses a `Babyz-` backup name. The original game reads the name from the filename. Check it before moving a file into that game, especially if your browser added a suffix. Downloading leaves the saved time and browser data alone.
 
 For a [fully parsed save](save-layout.md), the page updates the dirty diaper flag and the [illness flag and spot sizes](illness.md#on-the-pages) in the same copy used for **Download .baby** and **Back Up**. Each existing spot keeps its size and paint number. Only the sign changes to show or hide it. Empty lists stay empty. A baby with no usable list keeps the exact choice of spots in the browser and its ZIP backup. Changing just these flags or spots leaves the save time intact. Taking off a diaper without replacing it clears the dirty flag for the next load.
 
@@ -172,7 +186,7 @@ A [clean diaper](autonomous-play.md#poop-on-the-pages) resumes its countdown on 
 
 The `babyz-development` event saves all four stages and both time counters when a game minute passes or a skill changes. In a [fully parsed save](save-layout.md), the two counters start at file offsets `0x43f` and `0x443`. The stages start 25 bytes before the spot lists. The page checks for nonnegative signed counters and stages from 0 to 9 before writing. The file also keeps age at `0xe08` and the visit count immediately before the illness flag. A single-file restore uses the downloaded values for the day of the restore. The reload starts a new visit. A ZIP also carries the launch day.
 
-On a [house page with voice](voice-recognition.md#in-the-browser), one `babyz-word-strength` event carries all score changes for a heard word. **Download .baby** carries learned scores in the baby's [existing word records](save-layout.md#word-memory). The page leaves the list length and each word's index and phonemes intact. For an empty list or a baby adopted from a code, use **Back Up** to keep the scores. The browser applies these changes to the initial scores when both the word index and the full phoneme sequence match.
+On a [house page with voice](voice-recognition.md#in-the-browser), one `babyz-word-strength` event carries all score changes for a heard word. **Download .baby** carries learned scores in the baby's [existing word records](save-layout.md#word-memory). A nonempty list keeps its length and each word's index and phonemes. An imported house baby that started with an empty list gets the full vocabulary in the download once it learns a word. The stored copy keeps its original layout. Use **Back Up** for a private prepared page with an empty list, or when the vocabulary is ambiguous or would take the download over 1 MiB. The browser applies these changes to the initial scores when both the word index and the full phoneme sequence match.
 
 The copy also keeps the current [favorite food](feeding.md#hunger-and-fatness-over-time), [favorite toy](autonomous-play.md#what-the-baby-wants) and the time the baby chose that toy when the original fields are readable. Existing browser choices take precedence over the prepared values. A toy time outside the original signed 32-bit range stays together with its choice in browser storage. The lists of likes and dislikes stay intact.
 
@@ -195,7 +209,7 @@ A section with nothing in it has neither an entry nor a member. The Baby Books a
 
 ## Restore
 
-To return to an earlier point with the same imported or prepared baby, choose **Restore**, select a **.baby** file from **Download .baby** and confirm the replacement. The page reloads with the care values and save time from that file. Confirmation also replaces the browser settings for any illness, spots, dirty diaper and current favorites the page can read from the file. It restores the diaper countdown and time, skill levels, time out, age, visit count and learned word strengths when present. A file with an empty word list leaves the browser's scores alone. Older downloads may hold the original values. A failed save puts the previous settings back. Time away still counts. When the confirmation includes clothes, the file also replaces the browser outfit and its remembered diaper and socks. An older download may bring back the original outfit. Otherwise the browser keeps the existing wardrobe. Other babies, room settings, photos and books stay in this browser.
+To return to an earlier point with the same imported or prepared baby, choose **Restore**, select a **.baby** file from **Download .baby** and confirm the replacement. The page reloads with the care values and save time from that file. Confirmation also replaces the browser settings for any illness, spots, dirty diaper and current favorites the page can read from the file. When the file has no usable spot list, an active case of chicken pox keeps this baby's browser pattern. Recovery clears the pattern. The download message says when **Back Up** is needed to keep the spots. Restore also reads the diaper countdown and time, skill levels, time out, age, visit count and learned word strengths when present. A file with an empty word list leaves the browser's scores alone. A download that added toy classes replaces this baby's list of new introductions on confirmation. An older copy with no additions leaves that list alone. Older downloads may hold the original values. A failed save puts the previous settings back. Time away still counts. When the confirmation includes clothes, the file also replaces the browser outfit and its remembered diaper and socks. An older download may bring back the original outfit. Otherwise the browser keeps the existing wardrobe. Other babies, room settings, photos and books stay in this browser.
 
 [The care reader](../../web/babyz/care-fields.mjs) checks both checksums and the portrait records, then reproduces the copy from the selected import or prepared file using only the fields the page can change. Every byte must match. A different appearance or child script fails this check even if the name matches. Without a native save for the active baby, **Restore** accepts only ZIP backups.
 
@@ -249,6 +263,18 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md)
+- [Restoring rooms could lose part of a visit](bugs/port/restore-retained-visits.md)
+- [A long visit counted as time away on transfer](bugs/port/quiet-visit-counted-as-time-away.md)
+- [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md)
+- [A numbered import lost its original filename format](bugs/port/numbered-import-filename.md)
+- [Restoring a baby lost a playmate’s progress](bugs/port/restore-playmate-progress.md)
+- [File Manager downloaded a playmate's previous outfit](bugs/port/playmate-download-outfit.md)
+
+- [A downloaded baby could arrive with a different name](bugs/port/native-download-name.md)
+
+- [Importing a baby lost its food and toy preferences](bugs/port/imported-preferences.md)
+
 - [File Manager could not download a twin before the first visit](bugs/port/downloading-an-unplayed-twin.md)
 
 - [An adoption portrait with eyelashes could stop the certificate opening](bugs/port/adoption-portraits-with-eyelashes.md)
@@ -273,7 +299,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 ## Not established
 
 - Opening a kept, changed or backed-up save in the original game. [Feeding](feeding.md#not-established) lists the same limit for the care-field tool.
-- The changes on load that the shell's field `0x594` and byte `0x2b` call for. The browser uses elapsed time for energy, the diaper countdown and [the illness](illness.md#loading).
+- Whether any ordinary visit can start with [shell mode](feeding.md#care-fields-in-the-save) 0. The house uses elapsed time for energy, the diaper countdown and [the illness](illness.md#loading).
 - Two tabs can still write at the same instant. Checking the current records and writing a new value are separate browser operations.
 - No browser check opens a page from disk: its import map of `data:` modules is checked by the Python test alone, and the browser check runs the hosted files in Chromium. Firefox and Safari were not checked. The production container check uses the rebuilt house and generated babies. Pages made from an original installation still need a container check.
 - How close a real household comes to the browser's storage allowance was not measured.

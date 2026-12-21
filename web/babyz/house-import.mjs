@@ -1,10 +1,11 @@
 // Import a copy into the stock house. A private page prepared for a specific save
 // still owns its own copy, offsets and exact appearance (babyz/storage.md).
-import {bookNames, typedBookName} from "./book-plan.mjs";
+import {BOOK_NAME_LIMIT, bookNames, typedBookName} from "./book-plan.mjs";
 import {createWardrobe} from "./clothing.mjs";
 import {readCareFields, validAge, validDevelopment, validDiaperClock, validFoodChoice, validToyChoice,
   validVisits} from "./care-fields.mjs";
-import {readBabySaveParts, renameBabySave, savedBabyAppearance} from "./save-copy.mjs";
+import {BABY_STEM_LIMIT, hasStockPortraits, readBabySaveParts, renameBabySave, savedBabyAppearance, validBabyStem}
+  from "./save-copy.mjs";
 import {savedBabyLayout} from "./save-layout.mjs";
 import {ADOPTION_PREFIX, babyzFamiliarKey, validFamiliarToys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey, babyzFavoriteFoodKey,
   babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, bookOwners, HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT,
@@ -80,9 +81,13 @@ function checkAdoption(data, catalog, matches) {
   }
 }
 
-export function adoptionFile(storage, source, id, catalog, matches, day) {
+export function adoptionData(storage, source, id, catalog, matches, day, savedTime) {
   const key = ADOPTION_PREFIX + source;
   const baby = {...readAdoption(key, storage.getItem(key)), house: true};
+  // A Reframed copy takes its own identity. Never pass the original starter's export id along with it.
+  delete baby.nativeId;
+  // Only a playing baby gets the time of this transfer. Unopened adoptions keep their last save.
+  if (savedTime !== undefined) baby.care.savedTime = savedTime;
   const data = {format: FORMAT, version: 1, id, baby};
   for (const [field, keyOf] of Object.entries(fields)) {
     const value = storage.getItem(keyOf(source));
@@ -93,7 +98,12 @@ export function adoptionFile(storage, source, id, catalog, matches, day) {
     data.development = {stages: [0, 0, 0, 0], minutes: 0, days: 0, age: 0, visits: 0, day};
   }
   checkAdoption(data, catalog, matches);
-  const file = new File([JSON.stringify(data)], "Babyz-" + baby.name.slice(0, 80) + ".babyz.json",
+  return data;
+}
+
+export function adoptionFile(storage, source, id, catalog, matches, day, savedTime) {
+  const data = adoptionData(storage, source, id, catalog, matches, day, savedTime);
+  const file = new File([JSON.stringify(data)], "Babyz-" + data.baby.name.slice(0, 80) + ".babyz.json",
                         {type: "application/json"});
   if (file.size > LIMIT) throw new Error("This adoption exceeds 64 KiB. Use Back Up to keep all progress.");
   return file;
@@ -112,6 +122,11 @@ export async function readAdoptionFile(file, catalog, matches) {
   return {id, name: baby.name, additions};
 }
 
+export function portraitNotice(save) {
+  return hasStockPortraits(save) ? "" :
+    "A saved portrait differs from the usual Babyz format. The original game may not open this file. ";
+}
+
 export async function importHouseBaby(file, storage, selected, confirm) {
   if (!/\.baby$/i.test(file.name)) throw new Error("Choose a .baby file.");
   if (!file.size || file.size > HOUSE_SAVE_BYTES) throw new Error("Choose a .baby file up to 1 MiB.");
@@ -125,10 +140,12 @@ export async function importHouseBaby(file, storage, selected, confirm) {
   const base = typedBookName(name);
   if (!base) throw new Error("The saved baby's name cannot be used for a Baby Book.");
   const taken = new Set(bookNames(storage, [...bookOwners(storage).values()]).map(value => value.toLowerCase()));
+  // Keep room for the suffix in a name the original game can still take from the filename.
+  const limit = validBabyStem(base) ? BABY_STEM_LIMIT : BOOK_NAME_LIMIT;
   let choice = base;
   for (let i = 2; taken.has(choice.toLowerCase()); i++) {
     const suffix = " " + i;
-    choice = base.slice(0, 255 - suffix.length) + suffix;
+    choice = base.slice(0, limit - suffix.length) + suffix;
   }
   const form = savedBabyAppearance(save);
   const appearance = form ?? selected;
@@ -138,6 +155,6 @@ export async function importHouseBaby(file, storage, selected, confirm) {
     "The house will use " + (form ? "the " : "the selected appearance ") +
     (appearance || "Default (CU)") + " model. Colors, clothes and movement may differ. " +
     (layout ? "" : "Only basic care can be read from this file. ") +
-    "Download .baby keeps the original appearance and portraits. Back Up includes the saved copy.";
+    portraitNotice(save) + "Download .baby keeps the original appearance and portraits. Back Up includes the saved copy.";
   return confirm(message) ? {save: copy, appearance} : null;
 }

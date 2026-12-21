@@ -244,6 +244,30 @@ test("a press on a slot puts its record in the hand, and the slot stays empty wh
   assert.equal(room.pending(), 0);
 });
 
+test("Clean Up Toyz returns a falling record and leaves the song and turntable running", () => {
+  const room = familyRoom();
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  room.press([260, 20], 2000);
+  room.move([150, 100], 2100);
+  room.release([150, 100], 2200);
+  const loose = room.records[1], before = loose.getAttribute("transform");
+  const detail = {scene: room.scene, count: 0};
+  room.scene.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  room.scene.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  assert.equal(detail.count, 1);
+  assert.deepEqual(room.records.map(room.shown), [true, false, false]);
+  room.update(TAKEN_UPDATES);
+  assert.equal(loose.getAttribute("transform"), before);
+  assert.deepEqual(room.slots.map(room.shown), [false, true, true, false]);
+  assert.equal(room.title(room.slots[1]), room.songs[1].banner);
+  assert.equal(room.audios[0].paused, false);
+  assert.equal(room.href(room.records[0]), "#record-0-6");
+  room.press([260, 20], 3000);
+  assert.equal(loose.dataset.held, "true");
+});
+
 test("invalid needle frames leave the last local symbol in place until the next frame", () => {
   for (const firstNeedle of ["11", "invalid", null, -1, 1.5]) {
     const room = familyRoom({firstNeedle});

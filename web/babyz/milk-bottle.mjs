@@ -85,8 +85,8 @@ export function bindMilkBottle(doc, clock = globalThis) {
   }
   // AlpoSprite::SetUsed requests foley type 1 for a bottle hosted by the chair (VA 0x6431c5-0x6431cf).
   const dropSound = bottle => bottle.dispatchEvent(new Event("babyz-milk-bottle-drop", {bubbles: true}));
-  function putAway() {
-    (toy === first ? toy : toy.closest("svg")).remove();
+  function putAway(bottle = toy) {
+    (bottle === first ? bottle : bottle.closest("svg")).remove();
   }
   function dropped(remove, quiet = false) {
     if (!quiet) dropSound(toy);
@@ -306,6 +306,10 @@ export function bindMilkBottle(doc, clock = globalThis) {
     bottle.dataset.drawRect = rect.join(",");
     bottle.addEventListener("babyz-chair-fall", ({detail}) => fall(bottle, detail.dx ?? 0, detail.dy ?? 0));
     bottle.addEventListener("babyz-chair-tap", () => dropSound(bottle));
+    bottle.addEventListener("babyz-clean-up-toy", () => {
+      body.motion?.stop();
+      putAway(bottle);
+    });
     hit.addEventListener("pointerdown", event => {
       if (pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||
           !event.isPrimary || event.button !== 0) return;

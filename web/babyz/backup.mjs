@@ -282,8 +282,8 @@ function placePhotos(entries, catalog, records) {
 
 // Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
 // settings, photos} counts and, when present, the IDs of the code adoptions restored from settings.
-export async function restoreBabyzBackup({file, storage, photos = null, houseFirst, savedHere,
-  atStart = new Map(babyzEntries(storage))}) {
+export async function restoreBabyzBackup({file, storage, photos = null, houseFirst, savedHere, confirm,
+  atStart = new Map(babyzEntries(storage)), liveVisits = new Map()}) {
   const {manifest: listed, members} = await openGameBackupArchive(file, MEMBER, foreign);
   const manifest = listed ?? {}, withBabies = Object.hasOwn(manifest, "babies"), withSettings = Object.hasOwn(manifest, "settings");
   const withPhotos = Object.hasOwn(manifest, "photos");
@@ -333,19 +333,46 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
   // Code adoptions are small care records in settings, separate from the native saves.
   const adoptions = checkAdoptions(settings ?? [], babies ?? []);
+  // The starter shares a storage key across houses. Two individually exported starters
+  // have separate identities even when both households chose the same name.
+  for (const [key, value] of settings ?? []) {
+    if (!key.startsWith(ADOPTION_PREFIX) || !atStart.has(key)) continue;
+    const incoming = readAdoption(key, value);
+    if (!incoming.nativeId) continue;
+    let local;
+    try {
+      local = readAdoption(key, atStart.get(key));
+    } catch {
+      continue; // An unreadable local record can be recovered from the backup.
+    }
+    if (local.nativeId && incoming.nativeId !== local.nativeId &&
+        confirm?.("This backup contains a different first baby. Replace " + local.name + " and their progress with " +
+          incoming.name + " from the backup? Cancel to back up this house first.") !== true) {
+      throw new Error("Restore cancelled. Your first baby is still here.");
+    }
+  }
   // The last synchronous step of the photo transaction writes the baby's and rooms' records. A localStorage
   // exception aborts the transaction. If IndexedDB then fails to commit, put the previous records back.
-  const store = createBackupSettingsStore(storage, key => babyzStorageKey(key) &&
-    (babyzRoomStateKey(key) ? withSettings : withBabies));
   const records = [...(babies ?? []).map(baby => [babyzBabyKey(baby.id), babyRecord(baby)]), ...(settings ?? [])];
   let rollback, added = 0;
   function replaceRecords(result) {
     // A different tab can take a reserved name while a picture is being packed.
     if (result?.kept) throw new Error("The Picture Gallery changed. Try restoring again.");
     if (result?.skipped?.length) throw new Error("Could not restore the photo " + result.skipped[0] + ".");
-    if (!records.length) return;
+    const next = new Map(records), visits = new Map();
+    // Include a retained baby's visit in the same write and rollback, even when
+    // its section is absent. A native section replaces private prepared saves.
+    for (const [key, read] of liveVisits) {
+      if (next.has(key)) continue;
+      const id = babyzBabyId(key);
+      if (withBabies && id && storage.getItem(IMPORT_PREFIX + id) === null) continue;
+      const visit = read();
+      if (visit) visits.set(...visit);
+    }
+    if (!records.length && !visits.size) return;
+    const included = key => babyzStorageKey(key) && (visits.has(key) || (babyzRoomStateKey(key) ? withSettings : withBabies));
+    const store = createBackupSettingsStore(storage, included);
     const current = store.loadEntries();
-    const next = new Map(records);
     // An id also identifies wardrobe, development and preferences. Do not
     // merge different kinds of saves into one set of settings.
     const conflict = "A saved baby already uses this identifier for another kind of save.";
@@ -403,13 +430,14 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
       if (active && !next.has(GRANDMA_PREFIX + active.id)) next.set(HOUSE_BABY_KEY, active.id);
       else if (firstAway) throw new Error("Restoring this backup would leave the active baby at Grandma's House.");
     }
+    for (const [key, value] of visits) next.set(key, value);
     if (withSettings) checkedSettingsBytes([...next].filter(([key]) => babyzRoomStateKey(key)));
     // The ZIP and photos are read asynchronously. An intentional restore may replace the
     // active page’s automatic care updates. Another tab’s newer values still take precedence.
     const before = new Map(current);
     const affected = new Set([...atStart.keys(), ...before.keys(), ...next.keys()]);
     for (const key of affected) {
-      if (babyzRoomStateKey(key) ? !withSettings : !withBabies) continue;
+      if (!included(key)) continue;
       const expected = savedHere?.has(key) ? savedHere.get(key) : atStart.get(key);
       if (before.get(key) !== expected && next.get(key) !== before.get(key)) {
         throw new Error("Babyz changed while the backup was being checked. Review the latest progress and try again.");

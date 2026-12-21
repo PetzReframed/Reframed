@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { bindToyChest } from "../../web/babyz/chest.mjs";
 import { bindClosetDrops, closetTaking } from "../../web/babyz/closet.mjs";
 import { bindBabyPicking, createBabyState, handFedFullChance, offeredPoint } from "../../web/babyz/entry-playback.mjs";
 import { bindNurseryToy, bindToyMotion, toyTurns } from "../../web/babyz/intercom.mjs";
@@ -41,6 +42,7 @@ class FakeNode {
                          parent: null, listeners: {}, hidden: false});
     for (const child of children) child.parent = this;
   }
+  get firstElementChild() { return this.children[0]; }
   getAttribute(name) { return name in this.attributes ? this.attributes[name] : null; }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   removeAttribute(name) { delete this.attributes[name]; }
@@ -76,8 +78,11 @@ class FakeNode {
   }
   setPointerCapture(pointerId) { this.captured = pointerId; }
   cloneNode(deep) {
-    return new FakeNode(this.tagName, {id: this.id, dataset: this.dataset, attributes: this.attributes,
-                                       children: deep ? this.children.map(child => child.cloneNode(true)) : []});
+    const copy = new FakeNode(this.tagName, {id: this.id, dataset: this.dataset, attributes: this.attributes,
+                                            children: deep ? this.children.map(child => child.cloneNode(true)) : []});
+    if (this.viewBox) Object.assign(copy, {viewBox: this.viewBox, getScreenCTM: this.getScreenCTM,
+                                         createSVGPoint: this.createSVGPoint});
+    return copy;
   }
   append(child) {
     if (child.parent) child.remove();
@@ -103,7 +108,7 @@ const image = (dataset, [x, y, width, height], display) =>
 // with ball 18 at (0, 10) of its own coordinates. Every frame of the jars starts hidden, as on the page.
 // localStorage is the browser's storage the page keeps its foods in, if any.
 function kitchen(localStorage = undefined, tray = false, spoonModel = null, coldBottle = false, bottleModel = null,
-                 placement = null, wallWidth = 0, microwave = null, nursery = null) {
+                 placement = null, wallWidth = 0, microwave = null, nursery = null, chest = false) {
   const spoonItem = new FakeNode("g", {dataset: {closetItem: "spoon", slot: "0", entry: "0", takes: "spoon"}});
   const spongeItem = new FakeNode("g", {dataset: {closetItem: "sponge", slot: "1", entry: "1"}});
   const peasItem = new FakeNode("g", {dataset: {closetItem: "peas-food-jar", slot: "2", entry: "2",
@@ -195,10 +200,12 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
     svg.getScreenCTM = () => ({inverse: () => ({})});
     svg.createSVGPoint = () => ({matrixTransform() { return {x: this.x, y: this.y}; }});
   }
-  spoon.ownerSVGElement = room;
+  const spoonView = room.cloneNode(false);
+  spoonView.append(spoon);
+  spoon.ownerSVGElement = spoonView;
   // The floor lies at y 250 under every column.
   const pose = new FakeNode("use", {id: "room-entry-pose", dataset: {roomFloors: "250,250,250", floorCell: "200"}});
-  const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [shut, opened, closet, fridge, pose, room, model]});
+  const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [shut, opened, closet, fridge, pose, room, spoonView, model]});
   if (tray) {
     // The three places are (160, 140), (200, 145) and (235, 150).
     scene.dataset.chairTray = "100,100,290,160";
@@ -224,6 +231,16 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
     room.append(bottle);
   }
   const doc = new FakeNode("document", {children: [scene]});
+  if (chest) {
+    scene.dataset.room = "Kitchen";
+    scene.append(new FakeNode("g", {id: "chest-picture-spoon", children: [image({}, [0, 0, 48, 21])]}));
+    const items = new FakeNode("g", {dataset: {chestItems: ""}});
+    const frog = new FakeNode("g", {dataset: {chest: "Frog", slots: "[[25,25]]", rect: "280,80,340,140",
+      openRect: "0,0,60,60", sounds: "{}"}, children: [items]});
+    scene.append(new FakeNode("svg", {id: "babyz-chest", attributes: {viewBox: "0 0 600 300"}, children: [frog]}));
+    const floor = new FakeNode("use", {dataset: {roomFloors: "190,190,190", floorCell: "200"}});
+    doc.append(new FakeNode("div", {attributes: {class: "scene"}, dataset: {room: "Nursery"}, children: [floor]}));
+  }
   if (nursery) {
     const bottle = scene.querySelector("[data-nipple-ball]").cloneNode(true);
     bottle.id = "nursery-milk-bottle";
@@ -242,11 +259,14 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
   doc.createElementNS = (namespace, tag) => new FakeNode(tag);
   const timers = [], closers = [];
+  let now = 0;
   const clock = {
     setTimeout(callback, delay) {
-      if (delay !== 30) assert.equal(delay, microwave ? 1000 / 14 : 30);
-      timers.push(callback);
-      return callback;
+      assert.equal(delay, 30);
+      const due = now + delay;
+      const timer = () => { now = due; callback(); };
+      timers.push(timer);
+      return timer;
     },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     MutationObserver: class {
@@ -258,6 +278,10 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
     // Every draw is the lowest: a new bottle and a new Spoon bounce by 75 percent, a new food by 15 with friction 28.
     Math: {random: () => 0},
   };
+  if (chest) {
+    const timers = () => ({...clock, moveTo(room) { room.receivedTimers = true; }});
+    for (const room of doc.querySelectorAll(".scene")) room.babyzTimers = {...clock, forToy: timers};
+  }
   const events = [];
   for (const type of ["babyz-closet-take", "babyz-food-dip"]) doc.addEventListener(type, event => events.push([type, event.detail]));
   let refills = 0;
@@ -267,6 +291,7 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   bindSpoon(doc, clock);
   if (placement) scene.dataset.kitchenFoods = JSON.stringify(placement);
   bindKitchenFridge(doc, clock);
+  if (chest) bindToyChest(doc, clock);
   bindClosetDrops(doc);
   // The page's module of the movable toys runs the motion that these toys ask for with babyz-toy-motion.
   bindToyMotion(doc, clock);
@@ -282,6 +307,7 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
     move: point => at(spoonHit, "pointermove", point),
     release: point => at(spoonHit, "pointerup", point),
     cancel: () => at(spoonHit, "pointercancel", [0, 0]),
+    now: () => now,
     // Run every timer due in the next update.
     tick() { for (const callback of timers.splice(0)) callback(); },
     // Run the updates until every toy rests and every count has run out.
@@ -315,6 +341,145 @@ test("a press on the shut food closet opens it, and its strips shut it, each wit
   k.press([520, 110]);
   assert.equal(k.closet.dataset.open, "false");
   assert.equal(sounds.length, 2);
+});
+
+test("a stationary Spoon schedules and cancels its update on the Kitchen's own clock", () => {
+  const k = kitchen(), pending = new Set();
+  k.scene.babyzTimers = {
+    setTimeout(callback, delay) { assert.equal(delay, 30); pending.add(callback); return callback; },
+    clearTimeout(callback) { pending.delete(callback); },
+  };
+  k.press([520, 110]);
+  k.press([425, 40]);
+  assert.equal(pending.size, 1);
+  k.cancel();
+  assert.equal(pending.size, 0);
+});
+
+function travellingSpoon(model = null, houseTimers = true) {
+  const records = new Map([["babyz:toy-chest", JSON.stringify({name: "Frog", open: true, x: 280, y: 80})]]);
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  function open() {
+    const k = kitchen(storage, false, model, false, null, null, 0, null, null, true);
+    if (!houseTimers) {
+      delete k.scene.babyzTimers;
+      k.clock.moveTo = () => assert.fail("Window.moveTo is not a timer operation");
+    }
+    const chest = k.doc.getElementById("babyz-chest");
+    const nursery = k.doc.querySelector('.scene[data-room="Nursery"]');
+    const slots = chest.querySelector("[data-chest-items]");
+    const take = () => slots.firstElementChild.dispatchEvent({type: "pointerdown", pointerId: 1,
+      clientX: 305, clientY: 105, timeStamp: 0, isPrimary: true, button: 0, stopPropagation() {}, preventDefault() {}});
+    return {...k, chest, nursery, slots, take};
+  }
+  const k = open();
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.move([300, 100]);
+  trayPointer(k.spoonHit, "pointerup", [300, 100], 30);
+  assert.equal(k.spoon.dataset.chestSlot, "0");
+  assert.equal(k.slots.children.length, 1);
+  return {k, open};
+}
+
+test("taking a Spoon out in another room never calls the browser's moveTo on a page without house timers", () => {
+  const {k} = travellingSpoon(null, false);
+  k.nursery.append(k.chest);
+  k.take();
+  assert.equal(k.nursery.dataset.heldToy, k.spoon.id);
+  assert.equal(k.spoon.dataset.held, "true");
+  assert.equal(k.slots.children.length, 0);
+  k.cancel();
+  assert.equal(k.slots.children.length, 1);
+});
+
+test("a Spoon travels in the Frog, returns on cancellation and uses the new room after a reload", () => {
+  const {k, open} = travellingSpoon();
+  k.chest.remove();
+  k.nursery.append(k.chest);
+  k.take();
+  assert.equal(k.nursery.receivedTimers, true);
+  assert.equal(k.nursery.dataset.heldToy, k.spoon.id);
+  assert.equal(k.slots.children.length, 0);
+  k.cancel();
+  assert.equal(k.slots.children.length, 1);
+  k.settle();
+  const next = open();
+  assert.equal(next.slots.children.length, 1);
+  next.nursery.append(next.chest);
+  next.take();
+  next.move([100, 80]);
+  trayPointer(next.spoonHit, "pointerup", [100, 80], 30);
+  next.settle();
+  assert.equal(next.spoon.closest(".scene"), next.nursery);
+  const again = open();
+  assert.equal(again.slots.children.length, 0);
+  assert.equal(again.nursery.querySelector("[data-mouth-ball]"), again.spoon);
+  assert.equal(again.spoon.getAttribute("transform"), next.spoon.getAttribute("transform"));
+  const detail = {count: 0, scene: again.nursery};
+  again.nursery.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  assert.equal(detail.count, 1);
+  assert.equal(open().nursery.querySelector("[data-mouth-ball]"), null);
+});
+
+test("a Spoon taken in another room still turns toward the baby holding its bowl", () => {
+  const {k} = travellingSpoon(spoonModel());
+  k.nursery.append(k.chest);
+  k.take();
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-turn", {detail: {yaw: 64, rotationYZ: 0, distance: 50}}));
+  assert.equal(k.spoon.dataset.drawRect, "-12,-7,15,9");
+  k.cancel();
+  assert.equal(k.spoon.dataset.drawRect, "-5,-10,5,20");
+});
+
+test("a Spoon carried to the Nursery cannot dip through the wall and can return to the Kitchen", () => {
+  const {k, open} = travellingSpoon();
+  k.pressJar([110, 185]);
+  k.releaseJar([110, 185]);
+  k.settle();
+  k.nursery.append(k.chest);
+  k.take();
+  k.move([200, 175]);
+  k.tick();
+  k.move([105, 225]);
+  k.tick();
+  assert.equal(k.jar.dataset.taken, "0");
+  assert.equal(k.spoon.dataset.food, "");
+  k.move([300, 100]);
+  trayPointer(k.spoonHit, "pointerup", [300, 100], 30);
+  assert.equal(k.slots.children.length, 1);
+  k.scene.append(k.chest);
+  k.take();
+  k.move([200, 175]);
+  k.tick();
+  k.move([105, 225]);
+  k.tick();
+  assert.equal(k.jar.dataset.taken, "1");
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  k.move([425, 40]);
+  trayPointer(k.spoonHit, "pointerup", [425, 40], 30);
+  assert.equal(k.spoon.closest(".scene"), null);
+  const next = open();
+  assert.equal(next.slots.children.length, 0);
+  assert.equal(next.nursery.querySelector("[data-mouth-ball]"), null);
+});
+
+test("a full chest leaves the next Spoon in the Kitchen and protects the stored one from cleanup", () => {
+  const {k, open} = travellingSpoon();
+  k.settle();
+  k.press([425, 40]);
+  const other = k.doc.getElementById(k.scene.dataset.heldToy);
+  const hit = other.querySelector("rect");
+  trayPointer(hit, "pointermove", [300, 100]);
+  trayPointer(hit, "pointerup", [300, 100], 30);
+  k.settle();
+  assert.equal(k.slots.children.length, 1);
+  assert.equal(other.dataset.chestSlot, undefined);
+  // The Banana Food Jar is also on the floor. Only the stored Spoon survives cleanup.
+  assert.equal(cleanKitchen(k), 2);
+  assert.equal(k.jar.getAttribute("display"), "none");
+  assert.equal(other.closest(".scene"), null);
+  assert.equal(open().slots.children.length, 1);
 });
 
 test("the hand takes a new, empty Spoon from its slot, which stays empty for 14 updates", () => {
@@ -707,7 +872,7 @@ test("a fast dip can fling its new serving on the same update and leaves the emp
   k.tick();
   k.move([105, 225]);
   k.tick();
-  assert.deepEqual(flings, [{food: "banana-food-jar", flavor: 0, point: [105, 235], dx: 0, dy: 100}]);
+  assert.deepEqual(flings, [{scene: k.scene, food: "banana-food-jar", flavor: 0, point: [105, 235], dx: 0, dy: 100}]);
   assert.deepEqual(sounds, ["pickup", "grab"]);
   assert.equal(k.scene.dataset.heldToy, k.spoon.id);
   assert.equal(k.pose(), "empty");
@@ -744,7 +909,7 @@ test("a turned Spoon flings from ball 18 during dip cooldown, only above 150 pix
   k.move([200, 242]);
   k.move([105, 250]);
   k.tick();
-  assert.deepEqual(flings[1], {food: "banana-food-jar", flavor: 2, point: [118, 250], dx: -99, dy: 9});
+  assert.deepEqual(flings[1], {scene: k.scene, food: "banana-food-jar", flavor: 2, point: [118, 250], dx: -99, dy: 9});
   assert.equal(k.spoon.dataset.food, "");
   assert.doesNotMatch(k.doc.getElementById("spoon-live").innerHTML, /#a0a0a0/);
   assert.equal(k.jar.dataset.taken, "1");
@@ -859,7 +1024,7 @@ test("the tray and food closet test the turned Spoon at release before it return
   const tray = dropAt([95, 121]);
   assert.equal(tray.dataset.chairSlot, "0");
   assert.equal(tray.getAttribute("transform"), "translate(160 120)");
-  assert.equal(dropAt([395, 60]).parent, null);
+  assert.equal(dropAt([395, 60]).closest(".scene"), null);
   assert.equal(dropAt([285, 121]).dataset.chairSlot, undefined);
 });
 
@@ -1139,7 +1304,11 @@ function seatedBaby({words = [], fullness, speech = false, shared = false, scrip
   const doc = {getElementById: id => nodes[id], addEventListener() {}, dispatchEvent: hearLook};
   if (bowls) {
     nodes["spoon-live"] = {};
-    doc.querySelectorAll = selector => selector === "[data-capacity]" ? bowls : [];
+    scene.querySelectorAll = selector => selector === "[data-capacity]" ? bowls : [];
+    // A closer bowl in another room must not attract the Spoon.
+    const other = new FakeNode("g", {dataset: {capacity: "10"}, attributes: {transform: "translate(188 89)"},
+                                     children: [image({foodFrame: "resting"}, [-5, -5, 10, 10])]});
+    doc.querySelectorAll = selector => selector === "[data-capacity]" ? [other, ...bowls] : [];
   }
   if (shared) {
     baby.state = createBabyState(doc, () => 0, () => null);
@@ -1697,7 +1866,7 @@ function withMicrowave(records = new Map(), steam = false) {
     drawing: () => [open, shut, light].map(frame => frame.getAttribute("display") === null)};
 }
 
-test("the microwave door, lit food and two countdowns follow the original 14 Hz updates", () => {
+test("the microwave heats for one 4.32-second cycle at 30 ms per update", () => {
   const k = withMicrowave();
   k.clock.Math.random = () => 5 / 32768;
   k.press([340, 50]);
@@ -1721,17 +1890,21 @@ test("the microwave door, lit food and two countdowns follow the original 14 Hz 
   k.wait(10);
   assert.deepEqual(k.sounds, []);
   k.wait(1);
+  assert.equal(k.now(), 330);
   assert.deepEqual(k.sounds, [["beep", 0]]);
   k.wait(18);
+  assert.equal(k.now(), 870);
   assert.deepEqual(k.sounds.at(-1), ["on", 0]);
   k.wait(11);
   assert.equal(k.sounds.length, 2);
   k.wait(1);
+  assert.equal(k.now(), 1230);
   assert.deepEqual(k.sounds.at(-1), ["hum", 0]);
   k.wait(102);
   assert.equal(k.oven.dataset.mode, "on");
   assert.equal(k.sounds.filter(([action]) => action === "hum").length, 4);
   k.wait(1);
+  assert.equal(k.now(), 4320);
   assert.deepEqual(k.sounds.slice(-2), [["close", 1], ["off", 0]]);
   assert.deepEqual(k.drawing(), [false, true, false]);
   assert.equal(k.timers.length, 0);
@@ -1775,6 +1948,66 @@ test("the microwave keeps one jar by its own id, and opening it or leaving stops
   assert.deepEqual(k.record(id), {id, slot: 2});
   assert.equal(k.chamber.children.length, 0);
   assert.equal(k.shelves.querySelector(`[data-food="${id}"]`).dataset.slot, "2");
+});
+
+function cleanKitchen(k) {
+  const detail = {scene: k.scene, count: 0};
+  k.scene.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
+  return detail.count;
+}
+
+test("Clean Up Toyz keeps the Kitchen shelves, microwave and tray intact across a reload", () => {
+  const layout = [
+    {id: "milk-bottle", slots: [0], microwave: true, room: [{at: [30, 40]}, {tray: 0}, {at: [210, 200]}]},
+    {id: "spoon", room: [{at: [220, 200]}, {tray: 1}]},
+    {id: "banana-food-jar", slot: 1}, {id: "banana-food-jar-closet-1", tray: 2},
+    {id: "peas-food-jar-closet-1", rect: [390, 200, 410, 230]},
+  ];
+  const records = new Map([["babyz:Kitchen:foods", JSON.stringify(layout)]]);
+  let k = withMicrowave(records);
+  assert.equal(cleanKitchen(k), 4);
+  assert.deepEqual(k.record("milk-bottle"), {...layout[0], room: [{tray: 0}]});
+  assert.deepEqual(k.record("spoon"), {id: "spoon", room: [{tray: 1}]});
+  assert.deepEqual(k.record("banana-food-jar"), layout[2]);
+  assert.deepEqual(k.record("banana-food-jar-closet-1"), layout[3]);
+  assert.equal(k.record("peas-food-jar-closet-1"), undefined);
+  k = withMicrowave(records);
+  assert.equal(k.chamber.children.length, 1);
+  assert.equal(k.scene.querySelectorAll("[data-chair-slot]").length, 3);
+  assert.equal(k.scene.querySelectorAll("[data-nipple-ball]").length, 1);
+  assert.equal(k.scene.querySelectorAll("[data-mouth-ball]").length, 1);
+  assert.equal(k.doc.getElementById("peas-food-jar-closet-1"), null);
+  assert.equal(cleanKitchen(k), 0);
+});
+
+test("Clean Up Toyz stops falling foods and utensils, and the food closet can supply them again", () => {
+  const k = withMicrowave();
+  k.press([5, 5]);
+  k.press([50, 40]);
+  k.put([260, 170]);
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.put([200, 180]);
+  k.press([470, 95]);
+  k.put([300, 200]);
+  const before = k.jar.getAttribute("transform");
+  assert.equal(cleanKitchen(k), 4);
+  k.settle();
+  assert.equal(k.jar.getAttribute("transform"), before);
+  assert.equal(k.jar.getAttribute("display"), "none");
+  assert.equal(k.scene.querySelector("[data-mouth-ball], [data-nipple-ball]"), null);
+  assert.deepEqual(k.record("milk-bottle"), {id: "milk-bottle", slots: [0], room: []});
+  assert.equal(k.record("spoon"), undefined);
+  assert.equal(k.record("banana-food-jar"), undefined);
+  k.press([425, 40]);
+  assert.equal(k.held().dataset.food, "");
+  k.put([160, 135]);
+  k.press([470, 95]);
+  k.put([200, 140]);
+  const bottle = k.scene.querySelector('[data-chair-slot="1"]');
+  k.doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: {toy: bottle.id, actor: "guest"}}));
+  assert.equal(cleanKitchen(k), 0);
+  assert.equal(bottle.dataset.babyHolder, "guest");
 });
 
 test("a Milk Bottle in the microwave survives reload and a cancelled take without replacing another bottle", () => {
@@ -1821,6 +2054,7 @@ test("a jar starts steaming at 50, moves with the hand and cools only on draws b
   k.wait(78);
   assert.equal(steam(k.chamber), null);
   k.wait(1);
+  assert.equal(k.now(), 2370);
   assert.deepEqual(steam(k.chamber), ["Start", "24", "8"]);
   k.wait(2);
   assert.deepEqual(steam(k.chamber), ["Loop", "22", "2"]);
@@ -1868,9 +2102,11 @@ test("a hot bottle uses its turned rectangle, caps at 100 and loses steam on a s
       assert.equal(k.timers.length, 0);
     } else {
       // All cooling draws succeed. Even after a long heating the 51st degree lost ends the loop.
+      const cooling = k.now();
       k.wait(49);
       assert.equal(steam().dataset.steamFrame, "Loop");
       k.wait(2);
+      assert.equal(k.now() - cooling, 1530);
       assert.equal(steam().dataset.steamFrame, "Stop");
       k.section.hidden = true;
       k.section.changed();

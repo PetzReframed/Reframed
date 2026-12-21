@@ -74,7 +74,7 @@ def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
     shut = layers_image([closet], colors, width, height, ' data-closet-shown="shut"')
     opened = layers_image([{"rect": container, "draws": [(draw_frame, (area, 0, 0))]}], colors, width, height,
                           ' data-closet-shown="open" hidden')
-    takes = {TAKEN: "spoon", "Milk Bottle": "milk-bottle", **CARRIED, **{toy: slug(toy) for toy in FOODS}}
+    takes = {TAKEN: TOY_KINDS[TAKEN], "Milk Bottle": "milk-bottle", **CARRIED, **{toy: slug(toy) for toy in FOODS}}
     defs, items, limit = closet_items(game_dir, colors, KEY, slots, takes)
     return (f'{shut}{opened}<svg class="closet-contents" id="kitchen-closet" viewBox="0 0 {width} {height}" '
             f'data-open="false" data-opening="{rect_list([opening])}" data-closing="{rect_list(closing)}" '

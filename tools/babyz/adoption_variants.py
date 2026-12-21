@@ -1,8 +1,9 @@
-"""Compile the stock adoption files' base-ball and projection choices for the house."""
+"""Compile stock adoption choices for the house and optional resolved appearance data."""
 
 import re
 
-from server.petz.assets import AssetError, _lnz_color_index, lnz_sections, numbers, project_ball_specs
+from server.petz.assets import AssetError, PeFile, _lnz_color_index, lnz_sections, numbers, project_ball_specs
+from tools.babyz.adoption import APPEARANCES
 
 
 # Linez applies these overrides to [Ballz Info] after choosing the variations (adoption_appearance).
@@ -70,6 +71,28 @@ def _blocks(sections: dict) -> dict:
         if branch:
             raise AssetError("Unfinished Babyz variation block")
     return blocks
+
+
+def adoption_cache_runs(module: PeFile) -> dict:
+    """Pool the section runs once per stock file for web/babyz/adoption-cache.mjs.
+
+    A fixed block is a run index. A variable block is [draw, run for choice 1, ...].
+    Preserve empty sections and empty choices. Each file starts numbered draws at zero.
+    """
+    rows, runs = {}, {}
+
+    def run(lines):
+        indices = tuple(rows.setdefault(line, len(rows)) for line in lines)
+        return runs.setdefault(indices, len(runs))
+
+    def file(name):
+        blocks = _blocks(_marked_sections(module.get("LNZ", name)))
+        return {section: [run(choices[0]) if draw is None else [draw, *map(run, choices)]
+                          for draw, choices in groups] for section, groups in blocks.items()}
+
+    master = file("BABYMASTER")
+    forms = {name: file(name) for name in APPEARANCES}
+    return {"master": master, "forms": forms, "runs": list(runs), "rows": list(rows)}
 
 
 def adoption_detail_rows(data: bytes, count: int, palette_size: int) -> dict | None:

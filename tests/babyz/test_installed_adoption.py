@@ -9,18 +9,22 @@ import struct
 import subprocess
 import unittest
 
-from server.petz.assets import PeFile, _lnz_random_values, numbers
+from server.petz.assets import PeFile, _lnz_color_index, _lnz_random_values, numbers
 from server.petz.textures import indexed_bitmap
 from tests.babyz.baby_fixture import house_save
+from tests.babyz.test_adoption_transfer import TransferChecks
+from tests.babyz.test_house_appearance import AppearanceCacheChecks
 from tools.babyz.adoption import (ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_catalog,
                                   adoption_outfit)
-from tools.babyz.adoption_variants import adoption_variants
-from tools.babyz.baby_model import baby_form, house_appearances, layer_frames, live_frames, packed_form
-from tools.babyz.ball_raster import TILE, load_texture
+from tools.babyz.adoption_variants import adoption_cache_runs, adoption_variants
+from tools.babyz.baby_appearance import baby_sections
+from tools.babyz.baby_model import baby_form, clothing_form, house_appearances, layer_frames, live_frames, packed_form
+from tools.babyz.ball_raster import TILE, load_texture, paint_list, texture_list
 from tools.babyz.clothing import adoption_clothes, read_garments
 from tools.babyz.doll_model import texture_entry
 from tools.babyz.entry_animation import frame_poses
 from tools.babyz.nursery_inventory import NURSERY_MODULE
+from tools.babyz.pose_preview import appearance_eyes
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 EXE_CODE = (
@@ -34,6 +38,10 @@ EXE_CODE = (
     (0x60fa73, "a158487c00057204000050e816a4eeff"), (0x60fa86, "8b4dd881e1ff00000085c90f84c1010000"),
     (0x60fab3, "c6817305000001"), (0x5194f9, "8a917305000085d27412"),
     (0x519508, "0572030000"), (0x51951b, "81c172020000"),
+    # The adoption dialog checks strlen against 12. SavePetzInfo requires 3000 through 3999.
+    # LoadAdoptedPets strips the extension before copying the name into the header.
+    (0x519409, "83f80c0f86"), (0x591168, "817df8b80b00007c09817df89f0f00007e05"),
+    (0x5fe591, "e8afa1efff83c4048d85ecfeffff508d8daaf8ffff51e8146a0b00"),
     # Both calls to CreateBaby pass 1. Between calls the game copies 256 bytes of name
     # from +0x372 to +0x272. CreateBaby takes the same code at +0x472 and the current name.
     (0x60fc86, "6a018b8de8faffffe824030000"), (0x60fc9a, "8a887305000085c974326800010000"),
@@ -110,6 +118,14 @@ SPRITE_CODE = (
     (0x541de0, "6a4b6a19e87c73fbff"), (0x541e4b, "6a4b6a19e81173fbff"), (0x5421c7, "6a036a04"),
     (0x542211, "1bc0f7d8506a05"), (0x542230, "6a026a06"), (0x54224c, "6a016a07"), (0x542268, "6a0f"),
     (0x54228a, "6a08"), (0x5422a4, "6a026a09"),
+    # Adjective 1 is nonzero, so row 5 gets level 0. Row 8 uses the result of the 15 percent draw.
+    (0x5421e3, "6a01"), (0x5421f3, "ff9238020000f7d81bc040"), (0x542283, "f7d81bc0f7d8506a08"),
+    # EZSetGeneGoalTrait level table, the first four target choices and both 0..50 ranges.
+    (0x593fe1, "af3e5900b83e5900c93e5900da3e5900eb3e5900f43e5900fd3e5900"),
+    (0x593eaf, "c745f000000000"), (0x593eb8, "6a146a00"), (0x593ec9, "6a466a1e"), (0x593eda, "6a646a50"),
+    (0x593f0c, "6a006a006a646a326a00e84a52f6ff"), (0x593f6e, "6a006a006a646a326a00e8e851f6ff"),
+    # The goal descriptor combines ten pairs through the same helper, then stores 32-byte DataValues.
+    (0x5b94ec, "837df00a"), (0x5b9502, "e8c97f0200"), (0x5b951e, "c1e205"), (0x5b9529, "e85c8d0200"),
     # Combine in index order. Choose a target, interpolate or average. Average numeric ranges and draw a mode.
     (0x5e06c4, "e8698afdff"), (0x5b919d, "e82e830200"), (0x5e14fd, "e85c060000"),
     (0x5e1c10, "0b4db0894dd8e990010000"), (0x5e1cc3, "ff152c846c00c1f80299b964000000f7f933c083fa320f9cc0"),
@@ -140,6 +156,14 @@ class InstalledAdoptionTests(unittest.TestCase):
                 compare(start + offset, bytes.fromhex("6a006a016a006a006a32"))
                 compare(start + target, struct.pack("<BI", mov, row))
 
+        # ConstructGenome gives the first four goals a fixed value of 50 and range zero on both chromosomes.
+        for row, (first, second) in enumerate(((0x541eb1, 0x541f11), (0x541f72, 0x541fd5),
+                                               (0x542039, 0x54209c), (0x542100, 0x542163))):
+            for start, mov, zero in ((first, 0xb8, 0xc0), (second, 0xb9, 0xc9)):
+                compare(start, bytes.fromhex("6a006a006a646a006a32"))
+                index = struct.pack("<BI", mov, row) if row else bytes((0x33, zero))
+                compare(start + (0x42 if start == first else 0x43), index)
+
     def test_code_reader_seed_and_override_instructions(self):
         exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
 
@@ -160,7 +184,52 @@ class InstalledAdoptionTests(unittest.TestCase):
 
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the rebuilt Babyz source folder or an installation.")
-class RebuiltAdoptionTests(unittest.TestCase):
+class RebuiltAdoptionTests(AppearanceCacheChecks, TransferChecks, unittest.TestCase):
+    def test_stock_adoption_keeps_appearance_and_empty_word_list(self):
+        self.check_transfer(PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll"), APPEARANCES[-1], [])
+
+    def test_cache_rows_match_all_converted_stock_adoption_forms(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        cache = adoption_cache_runs(module)
+        source_size = sum(len(module.get("LNZ", name)) for name in ("BABYMASTER", *APPEARANCES))
+        self.assertLess(len(json.dumps(cache, separators=(",", ":"))), source_size)
+        self.compare_cache(module, cache, APPEARANCES, (1, 2, 3, 20, 32767, 0x7fffffff))
+
+    def test_all_stock_forms_write_matching_caches_with_selected_appearance(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        seed = 20
+        for name, text in self.written_caches(module, APPEARANCES, seed):
+            with self.subTest(name=name):
+                source = adoption_appearance(module, AdoptionCode(name, seed, (), 50, False))
+                self.assertEqual(list(text)[:4], ["texture list", "num ballz", "lnz version", "species"])
+                self.assertNotIn("default linez file", text)
+                self.assertEqual(text["little one"][0].upper(), name + ".LNZ")
+                self.assertEqual(text["default glue ball"], ["10"])
+                self.assertEqual(text["head enlargement"], ["100", "0"])
+                self.assertEqual(text["256 eyelid color"], [source["256 eyelid color"][0] + " -1"])
+                self.assertEqual(texture_list(text["texture list"]), texture_list(source["texture list"]))
+                for key in ("head shot", "head balls", "eyes", "key balls", "project ball", "eyelash info"):
+                    self.assertEqual(list(map(numbers, text.get(key, []))), list(map(numbers, source.get(key, []))), key)
+                for key, size, fill in (("ballz info", 8, 0), ("add ball", 15, 4)):
+                    for index, (line, original) in enumerate(zip(text[key], source[key], strict=True)):
+                        # Added balls keep their parent and offsets before the fill and outline colors.
+                        expected = (numbers(original) + [-1])[:size]
+                        self.assertEqual(len(expected), size, (key, index))
+                        for column in (fill, fill + 1):
+                            expected[column] = _lnz_color_index(int(expected[column]))
+                        expected[fill + 2] = 0  # The writer discards the speckle color.
+                        self.assertEqual(numbers(line), expected, (key, index))
+                for line, original in zip(text["polygons"], source["polygons"], strict=True):
+                    # Each stock mouth has its own fill. Both unspecified edges inherit that color.
+                    a, b, c, d, fill, _, _, fuzz, texture = numbers(original)
+                    self.assertEqual(numbers(line), [a, b, c, d, fill, fill, fill, fuzz, texture, -1])
+                count = len(text["ballz info"]) + len(text["add ball"])
+                selected = sorted(paint_list(source["paint ballz"], count, name), key=lambda paint: paint["ball"])
+                for paint, expected in zip(paint_list(text["paint ballz"], count, name), selected, strict=True):
+                    for coordinate, value in zip(paint.pop("direction"), expected.pop("direction"), strict=True):
+                        self.assertAlmostEqual(coordinate, value, delta=1e-6)
+                    self.assertEqual(paint, expected)
+
     def test_outfits_use_the_boy_and_girl_lists_and_ignore_unselected_slots(self):
         text = (Path(GAME_DIR) / "baby.dat").read_text(encoding="cp1252")
         self.assertEqual(adoption_outfit(text, AdoptionCode("AB", 1, (0,), 50, False)),
@@ -299,6 +368,49 @@ for (const seed of [1, 2, 3, 1]) {
         data = json.dumps({"source": source, "expected": expected, "samples": samples})
         subprocess.run([node, "--input-type=module", "-e", script], input=data,
                        text=True, cwd=Path(__file__).resolve().parents[2], check=True, timeout=15)
+
+    def test_the_saved_headshot_draws_from_the_packed_stock_frame_for_every_appearance(self):
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        sections = baby_sections(module, colors)
+        pose = [int(value) for line in sections["head shot"] for value in numbers(line)]
+        self.assertEqual(pose, [1123, -43, 0, -1, 43, 7, 0, 32, 32, 26, 26, 1, -2])
+        # The house already carries this frame in the transition to crawling (test_installed_crawl.py).
+        # Convert just that pose, the base diaper and the adoption forms without preparing a page.
+        number = pose[0]
+        poses = frame_poses(module, [number])
+        stock = live_frames(module, colors, {number: poses[0]}, sections)
+        _, stock["lidColors"] = appearance_eyes(sections, [numbers(row) for row in sections["ballz info"]], colors)
+        garments = read_garments(game, ["White Diaper"])
+        self.assertIn("White Diaper", garments)
+        stock["clothing"] = clothing_form(module, colors, garments, [], sections)
+        candidate = {"frames": [number], "poses": poses}
+        stock["appearances"] = house_appearances(module, colors, candidate, stock)
+        script = """
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {babyHeadshot} from "./web/babyz/live-models.mjs";
+const stock = JSON.parse(readFileSync(0));
+for (const appearance of ["", ...Object.keys(stock.appearances.forms)]) {
+  const dib = babyHeadshot(stock, {appearance, seed: 20, fatness: 50});
+  assert.equal(dib?.length, 31064, appearance || "CU");
+  process.stdout.write(dib);
+}
+assert.equal(typeof stock.frames[1123].frame, "string");
+"""
+        result = subprocess.run([os.environ.get("NODE") or "node", "--input-type=module", "-e", script],
+                                input=json.dumps(packed_form(stock)).encode(), stdout=subprocess.PIPE,
+                                cwd=Path(__file__).resolve().parents[2], check=True, timeout=15)
+        self.assertEqual(len(result.stdout), (1 + len(APPEARANCES)) * 31064)
+        for index, name in enumerate(("CU", *APPEARANCES)):
+            with self.subTest(appearance=name):
+                dib = result.stdout[index * 31064:(index + 1) * 31064]
+                width, height, pixels, palette = indexed_bitmap(dib)
+                self.assertEqual((width, height, palette), (200, 150, colors))
+                self.assertEqual(pixels[0], 177)
+                self.assertGreater(pixels.count(244), 0)
+                self.assertNotEqual(pixels[75 * width + 100], 177)
 
     def test_a_generated_save_draws_its_own_brows_head_and_irises_over_the_seeded_form(self):
         game = Path(GAME_DIR)

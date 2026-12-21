@@ -14,7 +14,9 @@
 //   settings (BABYZ_SOUND_KEY) and voice option (BABYZ_VOICE_KEY) are kept and backed up with them.
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
 import {adoptionFields, readCareFields} from "./care-fields.mjs";
-import {readBabySaveParts} from "./save-copy.mjs";
+import {adoptionUuid, readBabySaveParts} from "./save-copy.mjs";
+export {newBabyTraits} from "./adoption-traits.mjs";
+export {validFamiliarToys} from "./adoption-tail.mjs";
 
 export const BABYZ_STORAGE_PREFIX = "babyz:";
 // The rooms whose prepared pages keep a baby: the seven rooms of the house.
@@ -63,12 +65,6 @@ export const babyzBabySettingsKeys = id => [babyzClothesKey(id), babyzDiaperKey(
                                            babyzFavoriteFoodKey(id), babyzFavoriteToyKey(id), babyzDevelopmentKey(id),
                                            babyzWordsKey(id), babyzRelationsKey(id), babyzFamiliarKey(id),
                                            IMPORT_PREFIX + id, GRANDMA_PREFIX + id];
-
-// Toy classes are signed shorts. Keep the house's neutral introductions separate from saved scores.
-export function validFamiliarToys(values) {
-  return Array.isArray(values) && values.length <= 512 && values.every(id =>
-    Number.isInteger(id) && id !== 0 && id >= -32768 && id <= 32767) && new Set(values).size === values.length;
-}
 
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
@@ -137,76 +133,6 @@ export function decodeBabySave(text) {
   return Uint8Array.from(atob(text), ch => ch.charCodeAt(0));
 }
 
-// ConstructGenome (0x540937) for a baby, whose adjective 1 is 3. Keep only the
-// weighted, known rows a toy can match, in the same form as savedBabyLayout.
-export function newSpriteTraits(rand15) {
-  const rows = Array(39);
-  const draw = count => (rand15() >> 2) % count;
-  const chance = percent => draw(100) < percent;
-  const mean = (a, b) => Math.trunc((a + b) / 2);
-  // EZSetGeneSpriteTrait (0x593ffd) usually gives both alleles the same
-  // target but independent ranges. The descriptor averages their ranges.
-  function set(i, value, range = mean(draw(51), draw(51)), mode = 1) {
-    rows[i] = {value, range, mask: i < 8, weight: 100, mode, drift: 0, rate: 0};
-  }
-  set(11, 100);
-  set(13, 100);
-  set(15, chance(50) ? 0 : 100);
-  set(16, 0);
-  set(17, draw(101));
-
-  // Only 18 and 19 can have distinct targets. Combine them after construction.
-  const rangeA = draw(26), a = chance(90) ? 0 : 100;
-  const rangeB = draw(26), b = chance(90) ? 0 : 100;
-  const low = chance(90) ? 0 : 75;
-  const c = low + draw(26), rangeC = draw(26);
-  const d = low + draw(26), rangeD = draw(26);
-  chance(90); // Both branches for row 20 give a baby zero (0x541438).
-  set(20, 0, mean(draw(26), draw(26)));
-
-  set(23, 100);
-  set(24, draw(21));
-  set(25, 100);
-  set(26, 100);
-  set(27, draw(21));
-  set(30, 0);
-  set(28, 30 + draw(41));
-  set(31, 0);
-  set(32, draw(21));
-  set(33, chance(20) ? 0 : 100);
-  set(34, 100);
-  set(35, 100);
-  set(36, (chance(50) ? 80 : 0) + draw(21));
-  set(37, chance(75) ? 100 : 0);
-  const states = chance(95) ? [4, 5, 2, 3] : [7, 9, 0, 1, 8, 11];
-  set(6, 1 << states[draw(states.length)], 0);
-  set(7, 1, 0);
-
-  // Finish the draws for the four non-toy rows and the goal genes before
-  // CreateSpriteAttitudes walks the pairs in index order (0x541bde, 0x5b919d).
-  function skip(n) {
-    for (let i = 0; i < n; i++) rand15();
-  }
-  if (chance(15)) skip(2); // 39
-  if (chance(50)) skip(1); // 40
-  skip(2 + 11); // 42 and goal rows 4 through 7
-  if (chance(15)) skip(1); // goal row 8
-  skip(2 + 3); // remaining ranges of 8 and all of 9
-
-  // Allele::Combine (0x5e1b5e) chooses a mode for every pair and makes two
-  // more draws for known numeric pairs. Rand2 skips a singleton interval.
-  function combine(first, second) {
-    if (chance(50)) return chance(50) ? first : second;
-    if (!chance(25) || first === second) return mean(first, second);
-    return Math.min(first, second) + draw(1 + Math.abs(first - second));
-  }
-  skip(8 + 10 * 3); // rows 0 through 7, then 8 through 17 including the zero weights
-  set(18, combine(a, b), mean(rangeA, rangeB), 0);
-  skip(1); // mode of 18
-  set(19, combine(c, d), mean(rangeC, rangeD));
-  return rows;
-}
-
 export const ADOPTION_PREFIX = BABYZ_STORAGE_PREFIX + "adoption:";
 // The original house baby keeps its fixed ID. Only additional house babies carry the house
 // flag. A code adoption belongs to a separately prepared page with its own model and scripts.
@@ -223,11 +149,13 @@ export function readAdoption(key, value) {
   // the sixteen adoption forms in baby.dat, one of two variants per outfit and base appearance.
   const selected = record?.appearance !== undefined;
   const dislike = record?.dislikedFood, initial = record?.initialFatness, seed = record?.seed;
-  const loadType = record?.loadType;
+  const loadType = record?.loadType, nativeId = record?.nativeId;
+  const id = key.slice(ADOPTION_PREFIX.length);
   const fields = (selected ? "appearance," : "") + "care," + (dislike !== undefined ? "dislikedFood," : "") +
     (record?.house === true ? "house," : "") + (initial !== undefined ? "initialFatness," : "") +
-    (loadType !== undefined ? "loadType," : "") + "name,room," + (seed !== undefined ? "seed," : "") + "version";
-  if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(key.slice(ADOPTION_PREFIX.length)) ||
+    (loadType !== undefined ? "loadType," : "") + "name," + (nativeId !== undefined ? "nativeId," : "") +
+    "room," + (seed !== undefined ? "seed," : "") + "version";
+  if (!key.startsWith(ADOPTION_PREFIX) || !ID.test(id) ||
       record?.version !== 1 || Object.keys(record).sort().join() !== fields ||
       (selected && !validAppearance(record.appearance)) ||
       (loadType !== undefined && (record.house !== true || ![1, 2, 3].includes(loadType))) ||
@@ -237,6 +165,12 @@ export function readAdoption(key, value) {
       !BABYZ_ROOMS.includes(record.room) || typeof record.name !== "string" ||
       !record.name.trim() || record.name.length > 255 || record.name.includes("\0")) {
     throw new Error("The adoption cannot be read.");
+  }
+  if (nativeId !== undefined) {
+    // Only the starter needs a separate identity. Its first four bytes still seed the same traits.
+    const shared = adoptionUuid(id);
+    if (record.house || typeof nativeId !== "string" || !ID.test(nativeId) || nativeId.slice(0, 8) !== id.slice(0, 8) ||
+        adoptionUuid(nativeId).every((byte, index) => byte === shared[index])) throw new Error("Invalid starter identity.");
   }
   adoptionFields(record.care);
   return record;

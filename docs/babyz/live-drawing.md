@@ -4,7 +4,7 @@ The pages draw the baby live in the browser, every frame of it, with the ball ra
 
 ## The frame
 
-A fresh Nursery enters the baby as adopted index 0, which plays action 2 of `SCP/BABY`, and the page shows the action's first variant, frames 5691 to 5709 ([pickup and landing](poses-and-saves.md#pickup-and-landing)). The comparison of one frame draws frame 5691, which the page's prepared pose view holds as `entry-reference-0`, drawn by [`pose_preview.py`](../../tools/babyz/pose_preview.py). The pages draw every frame that they show of the baby ([on the pages](#on-the-pages)).
+A fresh Nursery enters the baby as adopted index 0, which plays action 2 of `SCP/BABY`, and the page shows the action's first variant, frames 5691 to 5709 ([pickup and landing](poses-and-saves.md#pickup-and-landing)). The [stock house](autonomous-play.md#fresh-entry) can also draw frames 5672 to 5690 from the fourth script. The comparison of one frame draws frame 5691, which the page's prepared pose view holds as `entry-reference-0`, drawn by [`pose_preview.py`](../../tools/babyz/pose_preview.py). The pages draw every frame that they show of the baby ([on the pages](#on-the-pages)).
 
 ## The converted frame
 
@@ -530,6 +530,8 @@ A toy on a shelf or in a container is passed over (`0x57fba8`, `0x57fbdf`). Of s
 
 **The glance.** A baby in look mode 2 that is not glancing already turns to what it noticed (`0x580043`, `0x58011b`). `SetDivertedAttentionToSprite` (slot `+0x788`, VA `0x57ed8f`) draws how long, `rand2(28, 56)` updates, or `rand2(28, 70)` for another character (`0x57ee67–0x57ee7f`). It keeps the sprite that the baby followed until then and asks for `LookAtUser` or `LookAtSprite1`. Then it draws the next wait, 70 + `rand2(−1, 4)` × 14 updates (`0x57f0f0–0x57f10a`). When the time is over, a baby still in mode 2 looks at the sprite it followed before, or ahead (`0x57f20e–0x57f2b1`). The glance ends early once the baby follows another sprite (`HasDiversionBeenOverriden`, VA `0x57f3ca`). After a glance at a toy the baby goes on looking at the toy until something else turns its head ([the bug](bugs/original/a-glance-at-a-toy-does-not-end.md)).
 
+**Naming a toy.** Before drawing the next wait, a baby sure of a word for the toy has a 30 percent chance to say it (`0x57f02a–0x57f09d`). The strongest pronunciation plays in the normal tone. It leaves any waiting sound in place and gives no word practice. This can happen without the [separate talk goal](autonomous-play.md#talking-about-a-toy). [The play tests](../../tests/babyz/idle-goal.test.mjs) check the chance and speech thresholds and the order of draws against [the original calls](../../tests/babyz/test_installed_event_search.py).
+
 **A word.** A heard phrase also makes the glance. The baby turns to the player with an ear cocked before its giggle or its curious sound, and without after the first emotion that a no gives it (`0x59a0ef`, `0x59a38a`, `0x5cfa30`, [how the baby reacts](voice-recognition.md#how-the-baby-reacts)). The player is the sprite at field `0x53fc`, a `Sprite_Util` that `InitBabySprite` makes for the baby and for which `LookAtSprite1` asks for `LookAtUser`.
 
 **The look mode.** `SetFreeToAutoLook` (slot `+0x514`) sets one of three modes. In mode 0 a baby neither glances nor answers a word with a look and a sound. In mode 1 it answers a word and does not glance. In mode 2 it does both.
@@ -566,6 +568,8 @@ The playback asks for a look with the event `babyz-baby-look`. The event of the 
 | The room's toys | At each toy in turn, or at a random point in a room without toys | `0x53d37c`, `0x53d38c`, `0x53d4cf` |
 | One toy | At the toy that the baby reaches for, picks up or has swatted | `0x55e093`, `0x55c5c6`, `0x539b79` |
 | The tickle | At the player as it starts, in state 30 and as it ends, ahead as it gets more intimate and as state 30 ends, and now and then at the player or ahead while the button is down | `0x5cce5c`, `0x5cd2ae`, `0x5cd2be`, `0x5cda5d`, `0x5cde03`, `0x5cdff6`, `0x5ce03d`, `0x5ced8b` |
+| On landing | At a [nearby toy](autonomous-play.md#the-turn-in-the-hand) or the player | `0x53cab0`, `0x53cac0` |
+| Lowering a toy | The [return to holding the toy](toys.md#playing-with-the-toy) turns and nods the head | Action 592, before frame 1843 |
 | By itself | At the player or a nearby toy for 28 to 56 updates, or another baby for 28 to 70 ([the glance](#the-glance)) | `0x57f421`, `0x57ed8f` |
 | A heard word | At the player, with an ear cocked or without ([the glance](#the-glance)) | `0x59a0ef`, `0x59a38a`, `0x5cfa30` |
 | The scripts | Where their commands look, in the metascripts and between the frames of an action | `0x4e1acf–0x4e23cd`, `0x4da20f` |
@@ -576,10 +580,7 @@ A frame that the page shows from a prepared picture keeps its head ahead, and it
 
 The pages leave these parts out:
 
-- **Parts of the glance.** A baby that is sure of a word for what it glances at can say it at a 30 percent chance (`0x57f02a–0x57f09d`). The direct glance leaves out that word. The original also pushes event 19 with the other baby as the second sprite (`0x57f920–0x57f938`). This can lead to a [first greeting](autonomous-play.md#greeting-a-playmate) and the partner's reply. The separate look at the player when another baby is tickled (`EventBaby`, `0x53227f–0x5322b2`) remains outside the page's glance.
-- **The look at a nearby block** in place of the player as a baby lands (`0x53cab0`), and the body's turn toward it.
 - **The arms and the torso**, which have fudgers of their own.
-- **The aims of one transition**, action 592 from state 59 to 7, whose frames the pages play with the head where it was.
 
 ## A saved appearance
 
@@ -617,6 +618,14 @@ A save holds a portrait of the baby that the original drew, and its `[Head Shot]
 In one save of the installed game the head shot is frame 1123 at the turn −43, with −1 at `0x44`, the head turned by 43 and nodded by 7, both lids closed to 32 and slanted by 26, and the irises moved 1 pixel right and 2 up. A local script drew that pose with the [live module](../../web/babyz/live-models.mjs) and the save's appearance and diaper, and the eyes with `drawnEyes` of [`eyes.mjs`](../../web/babyz/eyes.mjs), in the portrait's own palette. Of the 9,372 pixels that the portrait or the drawing holds, 146 differ, and each of them lies on a fuzzy edge: 126 within five pixels of the edge of ball 138, the tuft of hair with fuzz 4, and 20 on the hairline that the paint balls of ball 63 draw with fuzz 6 and 4. The original draws a fuzzy edge from `rand()`, which it seeds from the system timer, so its fuzzy edges differ between sessions too ([fuzz](nursery.md#drawing-balls-lines-and-paint)). Every other pixel, the outline, the turned head, the irises, the lids, the texture of the hair and the diaper among them, is the same. The frame rectangle's middle put the drawing where the portrait has it, with no offset to search for.
 
 This is one frame of one save, drawn outside a page, and no tracked check repeats it, since no check reads a save. It shows the rules for the frame, the turns, the outline, the textures and the lids at work in the original's own picture. How the baby moves between frames, and the frames of a page in a room, were not compared.
+
+### Drawing a save portrait
+
+`babyHeadshot` in [the live renderer](../../web/babyz/live-models.mjs) draws the stock `[Head Shot]` pose above from a private copy of frame 1123. `houseHeadshot` takes the house's original packed model and eye colours so a portrait of a playmate leaves the active baby alone. The drawing uses the chosen appearance, variation seed, supported saved materials, body size, spots and clothing. It draws the irises and lids into each eye's visible pixels, leaving the outline and any hair over the eye in place.
+
+[The bitmap writer](../../web/babyz/game-dib.mjs) shares the camera's palette and row order. It uses the drawing's outline mask to keep index 244 on the outline, since the palette has several entries for black. The portrait has a 40-byte header, 256 blue, green, red and zero entries and 150 bottom-up rows of 200 palette indices. The save writer supplies the length before those 31,064 bytes. A missing pose, an unknown appearance or garment, a missing eye or a projected frame larger than 1,024 by 768 yields no replacement portrait. The size check precedes allocation of the drawing surfaces.
+
+[The portrait checks](../../tests/babyz/baby-headshot.test.mjs) use a generated packed frame and wardrobe to check centring, eye clipping, the changes to the picture and the DIB bytes. With `BABYZ_GAME_DIR` set, [the stock comparison](../../tests/babyz/test_installed_adoption.py) converts the same pose and White Diaper from rebuilt files or an installation and decodes each picture for CU and all 16 adoption appearances. Custom head poses and loading the new portrait in the original game remain unverified.
 
 ## On the pages
 

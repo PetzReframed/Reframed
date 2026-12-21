@@ -15,7 +15,7 @@ from unittest.mock import patch
 from server.petz.assets import AssetError, PeFile
 from tests.babyz.baby_fixture import baby_name
 from tests.babyz.test_baby_book import book_executable
-from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, filmstrip, module
+from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, SPOON, filmstrip, module
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import MILK, bitmap, filmstrip_toy, single_pose
 from tests.babyz.test_room_inventory import saved
@@ -302,6 +302,9 @@ class HousePageTests(unittest.TestCase):
             self.assertEqual(picker["accept"], ".baby,.babyz.json")
             (_, transfer), = page.having("id", "babyz-download-adoption")
             self.assertIn("disabled", transfer)
+            (_, native), = page.having("id", "babyz-export-baby")
+            self.assertIn("hidden", native)
+            self.assertIn("disabled", native)
             (_, download), = page.having("id", "babyz-download-baby")
             self.assertIn("hidden", download)
             self.assertIn("disabled", download)
@@ -337,6 +340,7 @@ class HousePageTests(unittest.TestCase):
         self.assertRegex(panel["data-adoption-id"], "^[0-9a-f]{64}$")
         self.assertFalse(page.having("id", "babyz-saved-baby"))
         self.assertFalse(page.having("id", "babyz-download-baby"))
+        self.assertFalse(page.having("id", "babyz-export-baby"))
         self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-disliked-foods"], "112")
         self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-initial-fatness"], "25")
         fields = page.having("id", "baby-care")[0][1]
@@ -603,12 +607,16 @@ class HousePageTests(unittest.TestCase):
         frog = self.root / "Resource/ToyChestz/Frog.chest"
         frog.parent.mkdir()
         frog.write_bytes(resource_pe(entries)[0])
+        (self.root / "Resource/Toyz/Spoon.toy").write_bytes(resource_pe(SPOON)[0])
         output = self.root / "house.html"
         self.write(output)
         html = output.read_text(encoding="utf-8")
         page = Page(html)
         ((tag, template),) = page.having("id", "babyz-chest")
         self.assertEqual((tag, template["viewbox"], template["display"]), ("svg", "0 0 64 48", "none"))
+        # The travelling chest takes AwayA itself. The Kitchen shelf uses an offset into the same strip.
+        self.assertEqual(len(page.having("id", "chest-picture-spoon")), 1)
+        self.assertIn('<g id="chest-picture-spoon"><image x="0" y="0" width="4" height="6"', html)
         ((_, chest),) = page.having("data-chest", "Frog")
         self.assertEqual((chest["transform"], chest["data-rect"], chest["data-open-rect"]),
                          ("translate(4 8)", "4,8,77,38", "0,-5,73,30"))

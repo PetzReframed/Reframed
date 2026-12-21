@@ -75,6 +75,24 @@ class InstalledLocomotionTests(unittest.TestCase):
         self.assertEqual(self.at(0x5639a8, 0x5639c0, 0x5639cf), [("cmp", "edx, 2"), ("cmp", "edx, 0x19"),
                                                                  ("push", "4")])
 
+    def test_mode_9_watches_the_instrument_while_crawling_to_a_separate_point(self):
+        # Plan 26 stores the instrument for the eyes and gives LocomoteToSprite1 the location sprite.
+        self.assertEqual(self.at(0x571bea, 0x571bf1, 0x571bff, 0x571c0c, 0x571c1e, 0x571c27, 0x52c378),
+                         [("mov", "ecx, dword ptr [eax + 0x14]"), ("add", "ecx, 0x4684"),
+                          ("mov", "dword ptr [edx + 0x462c], 9"), ("mov", "ecx, dword ptr [eax + 0x53dc]"),
+                          ("push", "edx"), ("call", "dword ptr [edx + 0x7ec]"), ("add", "eax, 0x4674")])
+        # State 33 measures toward +0x4680. On entry and after a stride DoLocomoteHeadTracking
+        # gives SetHeadTracking the sprite at +0x4690, so the gaze follows a moving instrument.
+        self.assertEqual(self.at(0x56178b, 0x5617da, 0x56357e, 0x564659, 0x5646b0, 0x5646cd, 0x5646d7),
+                         [("call", "dword ptr [edx + 0x6dc]"), ("mov", "eax, dword ptr [edx + 0x4680]"),
+                          ("call", "dword ptr [edx + 0x6dc]"), ("mov", "ecx, dword ptr [eax + 0x4690]"),
+                          ("mov", "eax, dword ptr [edx + 0x4690]"), ("push", "1"), ("call", "dword ptr [eax + 0x13c]")])
+        # Even within 200 an untired crawler in mode 9 takes action 72 and skips the short-stride draw.
+        self.assertEqual(self.at(0x5631ad, 0x5631b4, 0x5631b6, 0x5631c4, 0x5631c6, 0x5631d0, 0x5631d2),
+                         [("cmp", "dword ptr [eax + 0x462c], 9"), ("jne", "0x5631d2"),
+                          ("mov", "ecx, dword ptr [ebp - 0x150]"), ("jne", "0x5631d2"),
+                          ("mov", "dword ptr [ebp - 0x378], 0x48"), ("jmp", "0x5631ff"), ("call", "dword ptr [0x6c842c]")])
+
     def test_state_33_uses_the_last_stop_and_fails_the_instrument_approach(self):
         # HandleDodging resets the current stop. The secondary link at 0x5210 needs only the projected x test.
         # The primary link at 0x5200 and current side at 0x51f0 need a stop. The draw side at 0x5218 can outlast it.

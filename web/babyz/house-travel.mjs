@@ -260,6 +260,8 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       for (const toy of detail.scene.querySelectorAll(".movable-toy [role=button]")) {
         toy.dispatchEvent(new CustomEvent("babyz-clean-up-toy", {detail}));
       }
+      // Feeding items and records have their own room controls.
+      detail.scene.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail}));
       doc.dispatchEvent(new CustomEvent("babyz-toys-cleaned", {detail}));
       status.textContent = !detail.count ? "No loose toys to put away." :
         detail.count === 1 ? "Put away 1 toy." : "Put away " + detail.count + " toys.";

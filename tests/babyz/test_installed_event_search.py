@@ -145,8 +145,61 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.same([(0x569a99, "cmp", "dword ptr [eax + 0x3c], 0xf"), (0x569a9d, "jl", "0x569b40"),
                    (0x569aa9, "mov", "eax, dword ptr [ecx + 0x67c]"), (0x569ab0, "mov", "ecx, 0xe"),
                    (0x569ab9, "jne", "0x569b40"), (0x569ad2, "cmp", "edx, 5"),
-                   (0x569b38, "call", "dword ptr [edx + 0x54]"), (0x569b53, "cmp", "edx, 1"),
-                   (0x569b90, "call", "dword ptr [edx + 0x240]"), (0x569b98, "cmp", "eax, 0x1e")])
+                   (0x569b38, "call", "dword ptr [edx + 0x54]")])
+
+    def test_a_chase_or_swat_can_name_a_target_the_baby_knows(self):
+        # A successful timeout skips the 1 percent draw. Otherwise both plans need a target,
+        # a concept above 30 and a negative answer from IsUnsureOfWordForConcept.
+        self.same([(0x569adf, "je", "0x569b40"), (0x569b3b, "jmp", "0x569cc9"),
+                   (0x569b40, "call", "dword ptr [0x6c842c]"), (0x569b53, "cmp", "edx, 1"),
+                   (0x569b60, "je", "0x569c5b"), (0x569b6f, "cmp", "dword ptr [ebp - 0x2c], 0"),
+                   (0x569b73, "je", "0x569c5b"), (0x569b90, "call", "dword ptr [edx + 0x240]"),
+                   (0x569b98, "cmp", "eax, 0x1e"), (0x569b9b, "setg", "cl"), (0x569ba6, "je", "0x569c5b"),
+                   (0x569bd2, "call", "dword ptr [edx + 0x3d4]"), (0x569bdf, "jne", "0x569c5b")])
+        self.same([(0x576f41, "cmp", "eax, dword ptr [edx + 0x50]"), (0x576f44, "jle", "0x576fa5"),
+                   (0x576fa0, "jmp", "0x57713e"), (0x576fa5, "call", "dword ptr [0x6c842c]"),
+                   (0x576fb8, "cmp", "edx, 1"), (0x576fc5, "je", "0x5770d0"),
+                   (0x576fd4, "cmp", "dword ptr [ebp - 0x5c], 0"), (0x576fd8, "je", "0x5770d0"),
+                   (0x576ff5, "call", "dword ptr [edx + 0x240]"), (0x576ffd, "cmp", "eax, 0x1e"),
+                   (0x577000, "setg", "cl"), (0x57700b, "je", "0x5770d0"),
+                   (0x577037, "call", "dword ptr [edx + 0x3d4]"), (0x577044, "jne", "0x5770d0")])
+        # GetABabyVocalization prepares the token at +0x7598 in tone 0 below 50, otherwise 4.
+        # RequestBabyVocalization takes that token with drama 1. Only a free voice adjusts it again.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x5a0, 0x5a8, 0x5c0)],
+                         [0x434849, 0x43530f, 0x434a5d])
+        for start, concept in ((0x569bf0, 0x569c24), (0x57705f, 0x577099)):
+            self.same([(start, "push", "0"), (start + 2, "push", "0"), (start + 4, "call", "dword ptr [0x6c842c]"),
+                       (start + 0x17, "cmp", "edx, 0x32"), (start + 0x1a, "setl", "al"),
+                       (start + 0x26, "and", "al, 0xfc"), (start + 0x28, "add", "eax, 4"),
+                       (concept, "call", "dword ptr [edx + 0x240]"), (concept + 0xa, "add", "eax, 0x7598"),
+                       (concept + 0x18, "call", "dword ptr [edx + 0x5a0]"), (concept + 0x1e, "push", "1"),
+                       (concept + 0x23, "add", "eax, 0x7598"), (concept + 0x31, "call", "dword ptr [edx + 0x5a8]")])
+        self.same([(0x434a3a, "call", "dword ptr [edx + 0x5c0]"), (0x43531f, "call", "0x5993e8"),
+                   (0x43532d, "jmp", "0x435364"), (0x43535e, "call", "dword ptr [edx + 0x5c0]")])
+
+    def test_a_reward_for_a_target_draws_once_without_soothing_or_learning(self):
+        # Both exits of the chase and swat, the picture book, reacting to music and playing an instrument
+        # call HandleRewarded(active goal's sprite, empty sprite, true, false) before PlanSuccess.
+        for sprite, flags, reward in [(0x5699ec, 0x5699f2, 0x569a09), (0x569b01, 0x569b07, 0x569b1e),
+                                      (0x576ece, 0x576ed4, 0x576eeb), (0x576f66, 0x576f6c, 0x576f83),
+                                      (0x570113, 0x57011c, 0x570136), (0x56b340, 0x56b349, 0x56b363),
+                                      (0x571fbb, 0x571fc4, 0x571fde)]:
+            self.same([(sprite, "mov", "ecx, dword ptr [eax + 0xc]"), (flags, "push", "0"), (flags + 2, "push", "1"),
+                       (flags + 4, "mov", "edx, dword ptr [0x7c8c10]"), (reward, "call", "dword ptr [edx + 0x8dc]"),
+                       (reward + 0x1a, "call", "dword ptr [edx + 0x54]")])
+        # Argument 3 skips IncrementSoothed. Either nonempty sprite reaches percentChance(95).
+        # Only a failed draw reaches LearnByReinforcement, whose entire body returns immediately.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x8dc, 0x87c, 0x394, 0x8e4)],
+                         [0x5cf0e8, 0x52f68f, 0x4113d0, 0x5cfd9e])
+        self.same([(0x5cf10c, "mov", "eax, dword ptr [ebp + 0x10]"), (0x5cf116, "jne", "0x5cf149"),
+                   (0x5cf128, "call", "dword ptr [edx + 0x87c]"), (0x5cf152, "jne", "0x5cf164"),
+                   (0x5cf15d, "jne", "0x5cf164"), (0x5cf15f, "jmp", "0x5cf51d"),
+                   (0x5cf164, "mov", "edx, dword ptr [ebp + 0x10]"), (0x5cf16f, "je", "0x5cf195"),
+                   (0x5cf171, "push", "0x5f"), (0x5cf181, "call", "dword ptr [edx + 0x394]"),
+                   (0x4113d7, "call", "dword ptr [0x6c842c]"), (0x4113ea, "cmp", "edx, dword ptr [ebp + 8]"),
+                   (0x5cf18e, "je", "0x5cf195"), (0x5cf190, "jmp", "0x5cf51d"),
+                   (0x5cf1d1, "call", "dword ptr [edx + 0x8e4]"), (0x5cf384, "call", "dword ptr [edx + 0x8e4]")])
+        self.assertEqual(self.read(0x5cfd9e, 13).hex(), "558bec51894dfc8be55dc21000")
 
     def test_a_baby_that_can_crawl_can_reach_for_a_flying_sprite_without_taking_it(self):
         self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x624, 0x818, 0x49c, 0x9d0, 0x5ec)],
@@ -178,6 +231,26 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5d7d52, "jmp", "0x5d810d"), (0x55e989, "call", "dword ptr [edx + 0x9d0]"),
                    (0x55e9c6, "call", "dword ptr [edx + 0x5ec]"), (0x52fa63, "mov", "dword ptr [ecx + 0x5494], 4"),
                    (0x55ea16, "push", "0xf"), (0x55ea18, "push", "5")])
+
+    def test_the_first_note_from_an_unfamiliar_musician_starts_a_meeting_before_toy_search(self):
+        # The Drum and Floor Piano send the musician on ordinary hits as well as every third hit.
+        self.same([(0x6260cb, "mov", "edx, dword ptr [ebp + 8]"), (0x6260d3, "push", "0x11"),
+                   (0x6260d5, "call", "0x5f4c66"), (0x6260e1, "mov", "ecx, dword ptr [ebp + 8]"),
+                   (0x6260e9, "push", "0xd"), (0x6260eb, "call", "0x5f4c66"),
+                   (0x6343fa, "mov", "edx, dword ptr [ebp + 0xc]"), (0x634402, "push", "0x11"),
+                   (0x634404, "call", "0x5f4c66"), (0x634410, "mov", "ecx, dword ptr [ebp + 0xc]"),
+                   (0x634418, "push", "0xd"), (0x63441a, "call", "0x5f4c66")])
+        # HandleEvents first looks at the instrument. Events 13 and 17 fall outside the 28 to 32
+        # exception. A first meeting posts event 24 and skips the rest of the current event.
+        self.same([(0x5308c6, "cmp", "dword ptr [ebp - 0x2c], 0xd"),
+                   (0x5308cc, "cmp", "dword ptr [ebp - 0x2c], 0x11"), (0x53094a, "call", "dword ptr [edx + 0x7f4]"),
+                   (0x530a66, "call", "dword ptr [edx + 0x1c]"), (0x530a7f, "je", "0x530dc9"),
+                   (0x530a85, "cmp", "dword ptr [ebp - 0x2c], 0x1c"), (0x530a89, "jl", "0x530a95"),
+                   (0x530a8b, "cmp", "dword ptr [ebp - 0x2c], 0x20"), (0x530a8f, "jle", "0x530dc9"),
+                   (0x530aa7, "call", "dword ptr [eax + 0x75c]"), (0x530ab0, "jne", "0x530dc9"),
+                   (0x530bb8, "push", "0x62"), (0x530bba, "push", "0xa"), (0x530db4, "push", "0x18"),
+                   (0x530dbe, "call", "dword ptr [eax + 0x410]"), (0x530dc4, "jmp", "0x53039e"),
+                   (0x530f76, "call", "dword ptr [edx + 0x8bc]"), (0x531062, "call", "dword ptr [eax + 0x3c]")])
 
     def test_unfamiliar_toys_use_their_class_and_queue_one_investigation(self):
         # Normal shell, toy, no trainable treat, unknown, awake, quiet and outside the high chair type.
@@ -463,6 +536,43 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x57fe26, "call", "dword ptr [edx + 0x5e8]"), (0x57fe33, "jne", "0x57fe86"),
                    (0x57fe77, "call", "dword ptr [edx + 0x60c]"), (0x57fe84, "je", "0x57fe96")])
 
+    def test_a_glance_can_name_a_known_sprite_before_drawing_the_next_wait(self):
+        # HandleSocialAwareness runs after HandleVocalization. A cocked-ear look at the player jumps
+        # straight to the wait. Other glances check the word before the 30 percent draw.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x790, 0x788, 0x3d4, 0x394)],
+                         [0x57f421, 0x57ed8f, 0x43563b, 0x4113d0])
+        self.same([(0x5880d4, "call", "dword ptr [edx + 0x59c]"), (0x5880f2, "call", "dword ptr [edx + 0x790]"),
+                   (0x57efb7, "mov", "ecx, dword ptr [eax + 0x53fc]"), (0x57efc3, "cmp", "edx, dword ptr [ebp - 0x68]"),
+                   (0x57efc6, "jne", "0x57efed"), (0x57efd2, "je", "0x57efed"),
+                   (0x57efe2, "call", "dword ptr [edx + 0xf8]"), (0x57efe8, "jmp", "0x57f0f0"),
+                   (0x57f001, "call", "dword ptr [edx + 0x7f4]"), (0x57f00f, "call", "dword ptr [edx + 0x240]"),
+                   (0x57f024, "call", "dword ptr [edx + 0x3d4]"), (0x57f031, "jne", "0x57f0f0"),
+                   (0x57f037, "push", "0x1e"), (0x57f047, "call", "dword ptr [edx + 0x394]"),
+                   (0x57f054, "je", "0x57f0f0")])
+        # The sprite overload takes the current tone and chance 100. The request marks no drama variable.
+        self.same([(0x57f069, "push", "-1"), (0x57f06b, "push", "0x64"),
+                   (0x57f06d, "mov", "eax, dword ptr [ebp + 8]"), (0x57f083, "call", "dword ptr [eax + 0x5a4]"),
+                   (0x57f089, "push", "-1"), (0x57f09d, "call", "dword ptr [eax + 0x5a8]"),
+                   (0x57f0f0, "push", "4"), (0x57f0f2, "push", "-1"), (0x57f0f4, "call", "0x4f9165")])
+
+    def test_a_glance_prepares_the_word_even_with_a_waiting_sound_but_only_adjusts_it_on_acceptance(self):
+        # GetABabyVocalization draws even at 100 percent. The known word keeps the current tone, zero,
+        # and skips the training path. The vocalization still holds the original pronunciation.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x5a4, 0x5c4, 0x5a8, 0x5c0)],
+                         [0x434643, 0x434a50, 0x43530f, 0x434a5d])
+        self.same([(0x434661, "mov", "eax, dword ptr [ebp + 0x10]"), (0x43466d, "call", "dword ptr [edx + 0x394]"),
+                   (0x4346a1, "call", "dword ptr [edx + 0x240]"), (0x4346aa, "cmp", "dword ptr [ebp + 0x14], -1"),
+                   (0x4346b8, "call", "dword ptr [edx + 0x5c4]"), (0x434a57, "xor", "eax, eax"),
+                   (0x4346d9, "push", "0"), (0x4346ee, "call", "0x44e500"),
+                   (0x43470c, "call", "dword ptr [eax + 0x3d4]"), (0x434719, "jne", "0x4347d7"),
+                   (0x43474b, "call", "0x59969a"), (0x43475a, "call", "0x47500e"),
+                   (0x434765, "mov", "dword ptr [eax + 0x20], ecx"), (0x4347d5, "jmp", "0x434839")])
+        # RequestBabyVocalization returns on IsSet before copying the token, setting drama or adjusting it.
+        self.same([(0x435319, "add", "ecx, 0x7514"), (0x43531f, "call", "0x5993e8"),
+                   (0x43532b, "je", "0x43532f"), (0x43532d, "jmp", "0x435364"),
+                   (0x43533c, "call", "0x5992e4"), (0x435347, "mov", "dword ptr [ecx + 0x753c], edx"),
+                   (0x43535e, "call", "dword ptr [edx + 0x5c0]"), (0x435367, "ret", "8")])
+
     def test_goal_7_raises_priority_for_hunger_and_for_a_treat_already_targeted(self):
         # After the shared food and cursor checks, any event except 20 reaches the biorhythms. Fullness < 10
         # and energy > 10 give priority 99. Otherwise a cursor holding the food with fullness < 95 gives 98.
@@ -595,6 +705,26 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x549ffd, "jne", "0x54a006"), (0x549fff, "xor", "eax, eax"),
                    (0x54a191, "call", "dword ptr [edx + 0x8c8]")])
 
+    def test_held_sleep_gates_spontaneous_talk_after_pending_sounds(self):
+        # Holding pauses the goal manager. RunUpdate still handles the voice before goals and the state.
+        # BabyStateHeld sets the same byte GetFreeToAutoTalk reads, allowing speech through sleep level 60.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x59c, 0x520, 0x524)],
+                         [0x434098, 0x419ba0, 0x5db168])
+        self.same([(0x539ccb, "push", "0"), (0x539ce1, "call", "dword ptr [edx + 0x2c]"),
+                   (0x5880d4, "call", "dword ptr [edx + 0x59c]"), (0x5881a7, "call", "dword ptr [edx + 0x14]"),
+                   (0x5881df, "call", "dword ptr [edx + 0x10]"), (0x53a716, "cmp", "dword ptr [edx + 0x4730], 0x3c"),
+                   (0x53a71d, "setle", "al"), (0x53a729, "call", "dword ptr [edx + 0x524]"),
+                   (0x5db175, "mov", "byte ptr [eax + 0x4599], cl"), (0x419baa, "mov", "al, byte ptr [eax + 0x4599]")])
+        # A chew or a cry takes the update. An empty request slot reaches the automatic talk check.
+        # The wait counts down to zero before the baby can copy its own sound into the waiting slot.
+        self.same([(0x4340a4, "cmp", "dword ptr [eax + 0x7540], 0"), (0x434175, "jmp", "0x43463f"),
+                   (0x43419d, "call", "dword ptr [edx + 0x5e4]"), (0x4341a3, "jmp", "0x43463f"),
+                   (0x4341b1, "call", "0x5993e8"), (0x4341bd, "je", "0x434392"), (0x43438d, "jmp", "0x43463f"),
+                   (0x43439a, "call", "dword ptr [edx + 0x520]"), (0x4343a7, "je", "0x43463f"),
+                   (0x4343c0, "mov", "edx, dword ptr [ecx + 0x74e4]"), (0x4343c6, "sub", "edx, 1"),
+                   (0x4343cc, "mov", "dword ptr [eax + 0x74e4], edx"), (0x4343dc, "jg", "0x43463f"),
+                   (0x434609, "add", "edx, 0x74e8"), (0x434613, "add", "ecx, 0x7514"), (0x434619, "call", "0x5992e4")])
+
     def test_releasing_the_baby_over_a_book_or_an_instrument(self):
         # BabyStateHeld asks for a Drum and a Floor Piano before it asks for a book.
         # Both skip the drop when the held sleep level is 100.
@@ -667,14 +797,11 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5700c6, "push", "0x24"), (0x570184, "call", "dword ptr [eax + 0x840]"), (0x57018c, "push", "8")])
 
     def test_reading_and_turning_the_pages(self):
-        # BabyStatePictureBook counts the updates since the page turn and since entry. A page turn resets
+        # BabyStatePictureBook counts updates on the page and updates without speech. A page turn resets
         # only the first count and, with fewer than ten entries left, draws 675 or 401.
         self.same([(0x5bc958, "push", "2"), (0x5bc9a4, "call", "dword ptr [edx + 0x3f0]"),
                    (0x5bc9ce, "mov", "dword ptr [edx + 0x7620], 0"), (0x5bc9db, "mov", "dword ptr [eax + 0x7624], 0"),
-                   (0x5bca6c, "cmp", "dword ptr [eax + 0x7620], 0x38"), (0x5bca88, "cmp", "edx, 3"),
-                   (0x5bcaaa, "cmp", "edx, 2"), (0x5bccd6, "cmp", "edx, 0x32"),
-                   (0x5bcce7, "push", "0x6f"), (0x5bcce9, "push", "0x19"), (0x5bcceb, "push", "0x16"),
-                   (0x5bcced, "push", "0x16"), (0x5bcd82, "cmp", "edx, dword ptr [ecx + 0x761c]"),
+                   (0x5bcd82, "cmp", "edx, dword ptr [ecx + 0x761c]"),
                    (0x5bcd99, "mov", "dword ptr [edx + 0x7620], 0"), (0x5bcda6, "call", "0x4dbfde"),
                    (0x5bcdae, "cmp", "dword ptr [ebp - 0x7c], 0xa"),
                    (0x5bcdb4, "push", "0x191"), (0x5bcdb9, "push", "0x2a3")])
@@ -686,6 +813,84 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x5bd440, "cmp", "edx, 0x19"), (0x5bd4bf, "cmp", "edx, 0xa"),
                    (0x5bd4da, "mov", "dword ptr [ebp - 0x18c], 0x191"),
                    (0x5bd4ce, "mov", "dword ptr [ebp - 0x18c], 2")])
+
+    def test_picture_book_can_name_a_picture_from_update_14_at_strength_50(self):
+        # The 3 percent draw before update 56 can skip the 2 percent draw. Both precede the page change check.
+        self.same([(0x5bca00, "add", "eax, 1"), (0x5bca06, "mov", "dword ptr [ecx + 0x7620], eax"),
+                   (0x5bca6c, "cmp", "dword ptr [eax + 0x7620], 0x38"), (0x5bca73, "jge", "0x5bca97"),
+                   (0x5bca88, "cmp", "edx, 3"), (0x5bca95, "jne", "0x5bcabd"), (0x5bcaaa, "cmp", "edx, 2"),
+                   (0x5bcab7, "je", "0x5bcd08"), (0x5bcac4, "cmp", "dword ptr [ecx + 0x7620], 0xe"),
+                   (0x5bcacb, "jl", "0x5bccb6"), (0x5bcafe, "call", "dword ptr [edx + 0x3f8]"),
+                   (0x5bcb04, "cmp", "dword ptr [ebp - 0x58], -1"), (0x5bcb08, "je", "0x5bcc2a")])
+        # GetBabyTalkWordForConcept without variation, then GetWord in personal memory. Requesting the
+        # concept in tone 1, 0, 4 or 4 suppresses the 50 percent sound draw even if the voice is busy.
+        self.same([(0x5bcb1d, "push", "-1"), (0x5bcb1f, "push", "0"), (0x5bcb37, "call", "0x44e500"),
+                   (0x5bcb3f, "cmp", "dword ptr [ebp - 0x5c], -1"), (0x5bcb43, "je", "0x5bcc2a"),
+                   (0x5bcb78, "call", "0x59969a"), (0x5bcb7d, "cmp", "dword ptr [ebp - 0x60], 0x32"),
+                   (0x5bcb81, "jl", "0x5bcbb2"), (0x5bcb83, "push", "4"), (0x5bcb85, "push", "4"),
+                   (0x5bcb87, "push", "0"), (0x5bcb89, "push", "1"), (0x5bcb8b, "call", "0x4f8fdc"),
+                   (0x5bcb96, "push", "1"), (0x5bcba8, "call", "dword ptr [edx + 0x5ac]"),
+                   (0x5bcbae, "mov", "byte ptr [ebp - 0x34], 1"), (0x5bccc1, "jne", "0x5bcd06"),
+                   (0x5bccd6, "cmp", "edx, 0x32"), (0x5bcce7, "push", "0x6f"), (0x5bcce9, "push", "0x19"),
+                   (0x5bcceb, "push", "0x16"), (0x5bcced, "push", "0x16"),
+                   (0x5bcd00, "call", "dword ptr [edx + 0x5bc]")])
+
+    def test_picture_book_can_answer_a_recent_phrase_for_14_frames(self):
+        # GetPhrase(0) supplies the frame for GetSecondsSinceFrame. Only a failed naming draw reaches
+        # the zero-second check and the 10 percent chance of sound 22 or 25.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x44c), 0x5d69f0)
+        self.same([(0x5bca30, "mov", "dword ptr [ebp - 0x18], 0x3e8"), (0x5bca3b, "push", "0"),
+                   (0x5bca46, "call", "0x599055"), (0x5bca52, "je", "0x5bca69"),
+                   (0x5bca60, "call", "dword ptr [edx + 0x44c]"), (0x5d6a02, "sub", "eax, dword ptr [ebp + 8]"),
+                   (0x5d6a06, "mov", "ecx, 0xe"), (0x5d6a0b, "idiv", "ecx"),
+                   (0x5bca66, "mov", "dword ptr [ebp - 0x18], eax"), (0x5bcd06, "jmp", "0x5bcd4d"),
+                   (0x5bcd08, "cmp", "dword ptr [ebp - 0x18], 0"), (0x5bcd0c, "jne", "0x5bcd4d"),
+                   (0x5bcd21, "cmp", "edx, 0xa"), (0x5bcd2e, "je", "0x5bcd4d"), (0x5bcd32, "push", "0x19"),
+                   (0x5bcd34, "push", "0x16"), (0x5bcd36, "call", "0x4f8f5f"),
+                   (0x5bcd47, "call", "dword ptr [edx + 0x5bc]"), (0x5bcd5b, "call", "dword ptr [edx + 0x3f0]")])
+
+    def test_picture_book_resets_quiet_time_on_a_fresh_word_and_trains_each_match(self):
+        # HandleVoiceRecognition clears +0x5474 every update. Outside a reaction any new concept restarts
+        # the quiet clock, even when the latest word matches none of the current page's concepts.
+        self.same([(0x599b14, "mov", "dword ptr [eax + 0x5474], 0xffffffff"), (0x599bec, "call", "0x44e3cd"),
+                   (0x599bfa, "mov", "dword ptr [edx + 0x5474], eax"), (0x5bc96b, "mov", "byte ptr [eax + 0x760c], 0"),
+                   (0x5bcdda, "mov", "cl, byte ptr [eax + 0x760c]"), (0x5bcde2, "jne", "0x5bd208"),
+                   (0x5bcdeb, "cmp", "dword ptr [edx + 0x5474], -1"), (0x5bcdf2, "je", "0x5bd208"),
+                   (0x5bcdfb, "mov", "dword ptr [eax + 0x7624], 0"), (0x5bce25, "push", "0"),
+                   (0x5bce30, "call", "0x599055"), (0x5bce45, "call", "0x44e3cd"),
+                   (0x5bceab, "call", "dword ptr [eax + 0x3f4]"), (0x5bcefc, "cmp", "eax, dword ptr [edx + ecx*4]"),
+                   (0x5bceff, "jne", "0x5bd173"), (0x5bd173, "jmp", "0x5bcebd")])
+        # The dictionary's paired word and speech stage 1 or higher enable positive training. Both
+        # failure branches still reach the page's reaction.
+        self.same([(0x5bcf11, "call", "0x44eb6f"), (0x5bcf1c, "cmp", "dword ptr [ebp - 0xa4], -1"),
+                   (0x5bcf23, "je", "0x5bcf58"), (0x5bcf25, "push", "1"),
+                   (0x5bcf2f, "call", "dword ptr [eax + 0x624]"), (0x5bcf35, "cmp", "eax, 1"),
+                   (0x5bcf38, "jl", "0x5bcf58"), (0x5bcf4c, "push", "1"), (0x5bcf53, "call", "0x44df3f"),
+                   (0x5bcf94, "call", "dword ptr [eax + 0x3f8]")])
+
+    def test_picture_book_holds_the_page_reaction_until_the_stack_empties(self):
+        # The reaction draws its tone and sets the flag before choosing a concept, token, repeated
+        # script 478 or single script. The page supplies the reaction independently of the matching word.
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x5ac, 0x5b0, 0x5bc)],
+                         [0x4351e4, 0x435053, 0x434cc7])
+        self.same([(0x5bcf9a, "push", "4"), (0x5bcf9c, "push", "4"), (0x5bcf9e, "push", "0"),
+                   (0x5bcfa0, "push", "1"), (0x5bcfa2, "call", "0x4f8fdc"),
+                   (0x5bcfb3, "mov", "byte ptr [ecx + 0x760c], 1"), (0x5bcfba, "cmp", "dword ptr [ebp - 0xcc], -1"),
+                   (0x5bcfc1, "je", "0x5bcfe6"), (0x5bcfdb, "call", "dword ptr [edx + 0x5ac]"),
+                   (0x5bcff9, "jle", "0x5bd034"), (0x5bd029, "call", "dword ptr [edx + 0x5b0]"),
+                   (0x5bd034, "cmp", "dword ptr [ebp - 0xb0], 0"), (0x5bd03b, "jle", "0x5bd08f"),
+                   (0x5bd03d, "push", "5"), (0x5bd03f, "push", "0"), (0x5bd049, "call", "dword ptr [edx + 0x98]"),
+                   (0x5bd070, "cmp", "ecx, dword ptr [ebp - 0xb0]"), (0x5bd076, "jge", "0x5bd08d"),
+                   (0x5bd078, "push", "0x1de"), (0x5bd085, "call", "dword ptr [eax + 0x8e8]"),
+                   (0x5bd08b, "jmp", "0x5bd05b"), (0x5bd08f, "cmp", "dword ptr [ebp - 0xac], -1"),
+                   (0x5bd096, "je", "0x5bd0bf"), (0x5bd0b9, "call", "dword ptr [edx + 0x8e8]")])
+        # With an empty stack the flag gives action 401 an extra 50 percent draw before the usual 10.
+        self.same([(0x5bd3d5, "call", "dword ptr [edx + 0x578]"), (0x5bd3e2, "je", "0x5bd3f7"),
+                   (0x5bd3f2, "jmp", "0x5bd53c"),
+                   (0x5bd480, "mov", "cl, byte ptr [eax + 0x760c]"),
+                   (0x5bd488, "je", "0x5bd4ac"),
+                   (0x5bd49d, "cmp", "edx, 0x32"), (0x5bd4aa, "jne", "0x5bd4da"),
+                   (0x5bd4f3, "call", "dword ptr [eax + 0x8e8]"), (0x5bd4fc, "mov", "byte ptr [ecx + 0x760c], 0")])
 
     def test_picture_book_reactions(self):
         from server.petz.scp import ScpFile, command_table
@@ -1245,6 +1450,32 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x4d5e10, "cmp", "dword ptr [eax + 0x3a00], -1"), (0x4d5e17, "jle", "0x4d5e64"),
                    (0x4d5e67, "add", "eax, 0x140"), (0x4d5e7e, "sar", "eax, 1"), (0x4d5e91, "sar", "eax, 1")])
 
+    def test_the_rattle_aligns_ball_zero_with_the_babys_hand_after_the_initial_attach(self):
+        import pefile
+        module = pefile.PE(str(Path(GAME_DIR) / "Resource/Toyz/Rattle.toy"))
+        imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        for offset, target in ((0x38c, 0x6a8449), (0x3f4, 0x67b41f)):
+            thunk = module.get_dword_at_rva(0x3600 + offset) - MODULE_BASE
+            self.assertEqual(module.get_data(thunk, 2), bytes.fromhex("ff25"))
+            self.assertIn(imports[module.get_dword_at_rva(thunk + 2)], self.exports[target])
+        # GetFreeBallToAttachTo initially supplies ball 2. AttachSprite selects mode 2 for either hand.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x18), 0x67e920)
+        self.same([(0x6a8118, "mov", "dword ptr [ecx + 0x4528], 2"), (0x6a8125, "mov", "dword ptr [edx + 0x452c], 0"),
+                   (0x6a8450, "cmp", "dword ptr [ebp + 8], 1"), (0x6a8454, "jne", "0x6a8496"),
+                   (0x6a849c, "mov", "eax, dword ptr [edx + 0x4528]"), (0x5d7f4e, "call", "dword ptr [eax + 0x38c]"),
+                   (0x5d7f81, "call", "dword ptr [edx + 0x18]"), (0x67e927, "mov", "al, 1"),
+                   (0x5d7f8d, "push", "0x14"), (0x5d7fa2, "push", "0x17"), (0x5d7fda, "and", "ecx, 2"),
+                   (0x5d7fec, "mov", "dword ptr [eax + 0x4568], ecx")])
+        # After UpdateShiftSprite the baby calls AlignToChrz. The Rattle keeps ToySprite3D's set flag.
+        # It aligns ball 0 with the baby's attached ball and moves the toy's rectangle by the difference.
+        self.same([(0x588256, "call", "dword ptr [eax + 0x17c]"), (0x588394, "call", "dword ptr [edx + 0x3f4]"),
+                   (0x67b434, "cmp", "dword ptr [eax + 0x4568], 2"), (0x67a54c, "mov", "byte ptr [ecx + 0x456c], 1"),
+                   (0x67b449, "mov", "dl, byte ptr [ecx + 0x456c]"), (0x67b451, "je", "0x67b5c4"),
+                   (0x67b5b6, "mov", "ecx, dword ptr [eax + 0x452c]"), (0x67b5bf, "jmp", "0x67b657"),
+                   (0x67b6b0, "call", "0x4857c4"), (0x67b6b8, "mov", "ecx, dword ptr [eax + 0x3a00]"),
+                   (0x67b6fa, "call", "0x4857c4"), (0x67b759, "call", "dword ptr [edx + 0x3c]")])
+
     def test_the_comfort_test_for_a_crying_baby(self):
         # FilterCryingForIt asks a crying baby's IsThisSpriteComforting, which draws percentChance of the sprite's
         # Comforting, adjective 29, and for a baby whose fullness, GetBabyBiorhythm2(1), lies below 30
@@ -1301,8 +1532,7 @@ class InstalledEventSearchTests(unittest.TestCase):
         self.same([(0x6790fc, "push", "6"), (0x67910f, "call", "dword ptr [edx + 0x2c8]")])
         # On a word draw the chase skips a word the baby is unsure of. At stage 0 in skill 1 this is every word.
         self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x3d4, 0x5c8)], [0x43563b, 0x435764])
-        self.same([(0x569bd2, "call", "dword ptr [edx + 0x3d4]"), (0x569bdf, "jne", "0x569c5b"),
-                   (0x435691, "cmp", "dword ptr [ebp - 0x10], -1"), (0x435697, "mov", "al, 1"),
+        self.same([(0x435691, "cmp", "dword ptr [ebp - 0x10], -1"), (0x435697, "mov", "al, 1"),
                    (0x4356db, "call", "dword ptr [edx + 0x5c8]"), (0x43576d, "push", "1"),
                    (0x435777, "call", "dword ptr [edx + 0x624]"), (0x43578a, "je", "0x435794"),
                    (0x435794, "mov", "al, 1")])

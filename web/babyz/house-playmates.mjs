@@ -44,7 +44,11 @@ export function playmateScope(mainDocument, pose, prefix, places = [pose]) {
   });
   for (const type of ["babyz-event-to-all", "babyz-voice-word", "babyz-voice-sound"]) {
     mainDocument.addEventListener(type, event => {
-      if (doc.visible()) doc.dispatchEvent(new CustomEvent(type, {detail: event.detail}));
+      // The microphone sends only changes in volume. A baby away in a crib or entering
+      // a room needs the current level on return, even if the microphone was turned off.
+      if (type === "babyz-voice-sound" || doc.visible()) {
+        doc.dispatchEvent(new CustomEvent(type, {detail: event.detail}));
+      }
     });
   }
   return doc;
@@ -217,6 +221,7 @@ export function bindHousePlaymates(doc, {storage, getSession, first, active, rel
   return {
     addChoice,
     rename(name) { if (listeners.length) listeners[0].textContent = name; },
+    currentFile(id) { return guests?.find(guest => guest.id === id)?.storage.currentFile(); },
     flushProgress() { for (const guest of guests ?? []) guest.storage.flushProgress(); },
     stop() {
       stopped = true;

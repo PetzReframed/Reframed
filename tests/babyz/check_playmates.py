@@ -131,7 +131,20 @@ def check_playmates(browser, house, *, visit, name_baby):
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
         guests = (first, twin)
         expect(page.locator("#second-chair")).to_have_attribute("display", "none")
+        # The house joins the playmates on the document event. Read their private groups
+        # when that event reaches the window, before either entry clock can advance.
+        page.add_init_script("""window.addEventListener("DOMContentLoaded", () => {
+            window.guestEntries = [1, 2].map(index => {
+                const selector = '.scene[data-room="Playroom"] use[data-playmate="playmate' + index + '-"]';
+                const href = document.querySelector(selector)?.getAttribute("href");
+                const frame = href && document.getElementById(href.slice(1));
+                return frame && [href, frame.dataset.states, !!frame.dataset.liveFrame, !!frame.dataset.pickupSequence];
+            });
+        }, {once: true})""")
         apply_guests(page, guests, True)
+        entries = page.evaluate("window.guestEntries")
+        assert entries == [["#playmate1-idle-2-0", "2,2", True, True],
+                           ["#playmate2-idle-4-0", "4,4", True, True]], entries
         scene = see_group(page, guests)
         now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
         page.clock.pause_at(now + timedelta(seconds=1))

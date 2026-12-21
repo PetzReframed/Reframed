@@ -22,12 +22,16 @@ The send dialog checks for a dependent and refuses to send the only adopted baby
 
 ## Header and fixed positions
 
+The [portrait reader](../../web/babyz/save-copy.mjs) checks both images after the body. The original calls `XDib::Load` for each one (`0x5fd5f6`, `0x5fd778`). Import recognizes uncompressed, bottom-up 8-bit images with a 40-byte header, a complete 256-entry palette and enough space for each row padded to a multiple of four bytes. The original can include extra allocation bytes at the end (`0x499d1e`). Unfamiliar formats trigger a warning. [New headshots](../../tests/babyz/adoption-header.test.mjs) must be exactly 200 by 150 with the full pixel count in the header. These structural checks do not test rendering in the original Windows game.
+
 `LoadInfo::StreamOut` (`0x5ebc8e`) starts with the first `0x320` bytes of the object. It writes four more fields in version `0x0acb0002`, skipping the in-memory string at `+0x330`. A file can therefore contain the original adoption code even when the page built from it does not display the code. Treat the file as private.
 
 | File offset | What the original writes |
 | --- | --- |
 | `0x000` | A two-byte session ID. `CreateBaby` starts at 3000 and `GetNewSessionID` searches past IDs in use (`0x610006`, `0x649a63–0x649b19`). |
 | `0x002` | The chosen name as a terminated Windows-1252 string in a 256-byte field. |
+| `0x102` | `CreateBaby` copies the personality string `Baby` into this 256-byte field. The following path field starts empty. |
+| `0x308` | Four integers. The constructor sets the first three to −1 and the last to zero. `CreateBaby` sets the third to 5 (`0x610064`). |
 | `0x318` | The version, followed by the two-byte header and body sums at `0x31c` and `0x31e`. Each is an unsigned sum of bytes modulo 65536. `SaveAPet` computes the body sum first and clears only the header sum for the second pass (`0x5fda18–0x5fdb7c`). |
 | `0x320` | The 16-byte identifier. `CreateBaby` calls `UuidCreate` (`0x61001a–0x610021`). |
 | `0x330` | The 256-byte code field, from `LoadInfo+0x430` (`0x61006e–0x610080`, `0x5ebccb–0x5ebcdc`). |
@@ -40,16 +44,65 @@ The send dialog checks for a dependent and refuses to send the only adopted baby
 | `0xe10` | `PetSavedColorInfo` (`0x489db9`) writes six scalar bytes and three counted arrays of 645 bytes, 15 integers and 645 integers. Four bytes follow for the thumbnail pointer that `SaveAPet` clears before writing (`0x5fd90e`, `0x603f83`). |
 | `0x1afb` | A second `pfmagic1` and NUL. The first appearance cache starts at `0x1b04`. |
 
+### Fixed fields for a new adoption
+
+[The fixed record writer](../../web/babyz/adoption-body.mjs) builds bytes `0x435` through `0x1b03`, ending with the second marker. It uses the house's care values, age, minutes and days. The caller supplies the resolved appearance seed, the time for the three initial timestamps and the low 32 bits of a performance counter. These inputs let a generated check repeat the same draws. The stock game obtains the three timestamps from separate calls to `time()` during the same initialization.
+
+- `PetzInfoPOD` starts both counters at zero, sets brain values 0 through 2 to 50 and values 3 through 7 to zero, calls `GetNewbornAge` for value 8 and clears the `0x960` bytes at `+0x58` (`0x5fb5a8–0x5fb905`, `0x601001`). `CreateBaby` sets age to zero and takes the starting fatness from the adoption code (`0x610209–0x610296`).
+- `InitNewBabySprite` clears the bytes at `+4` and `+0x34`. The eight serialized integers from `+0x10` through `+0x30` are a draw from 1 to 3, 10, 10, 1, 10, a draw from 30 to 50, 101 and a draw from 80 to 100 (`0x58efed–0x58f0fd`, `0x58f21f`). Each draw uses `rand2` with both limits included (`0x4f9165`). The field at `+0x28` stays in memory (`0x603c1b–0x603c51`).
+- The timestamps at `+0x38`, `+0x3c` and `+0x44` start at the current time. The last meal at `+0x40` and the fields at `+0x48`, `+0x4c` and `+0x50` start at zero (`0x58f101–0x58f204`). `LoadPetzInfo` records the seed returned by Linez at `+0x54` (`0x590ca2–0x590caa`). `SaveAnAdoptedPet` stamps the last save time at `+0x50` (`0x5ff678–0x5ff692`).
+- A new baby's two colour flags are clear (`0x58f23b–0x58f256`). `LoadChangedColors` restores the Linez colours and skips the overrides when the first flag is clear or the second is set (`0x489a30–0x489a4e`). The writer zeroes the unused entries and keeps all three counts. This is a choice for bytes the game ignores. A later call to `SaveChangedColors` can set the flags to 1 and 0 and fill the arrays (`0x5911c7`, `0x48987a–0x4899af`).
+
+[Generated checks](../../tests/babyz/adoption-body.test.mjs) check the offsets and fit the fixed block into a complete generated save. [The installation checks](../../tests/babyz/test_installed_save_layout.py) compare the initialization and stream instructions in `Babyz.exe`.
+
 ## Variable records
 
 `PetzInfo::StreamOut` (`0x60135c`) and `StreamIn` (`0x601c0a`) give the following order. Each count occupies four bytes. Markers include their terminating NUL.
 
-1. `LnzInfo` writes two separate [Linez caches](poses-and-saves.md#the-saved-appearance). Each ends with a NUL and `0x03bbccaa`. The layout tool permits different caches. They are followed by a four-byte field, 21 [garment records](clothing.md#what-the-game-saves) of 196 bytes and a list of two-byte IDs with counted strings.
+1. `LnzInfo` writes two separate [Linez caches](poses-and-saves.md#the-saved-appearance). Each ends with a NUL and `0x03bbccaa`. The layout tool permits different caches. They are followed by the four-byte [appearance seed](poses-and-saves.md#the-saved-appearance) from the first form (`0x5e90a2–0x5e90b3`, `0x5e8a20`), 21 [garment records](clothing.md#what-the-game-saves) of 196 bytes and a list of two-byte IDs with counted strings.
 2. `BabyTalkWordMemory` (`0x5997dc`) writes a counted list of [word indices, strengths and phonemes](#word-memory). Four development stages follow. Next come nine diaper bytes, two counted lists of integers, 33 scalar bytes, four more lists of integers, two lists of 24-byte entries and two 128-byte garment names. These are the [last diaper and socks](clothing.md#what-the-game-saves) at `PetzInfo +0x954e8` and `+0x95568` (`0x601794–0x6017fe`). Each name ends at the first NUL. This region includes the [food preferences](feeding.md#the-spoon-in-the-browser).
 3. A third `pfmagic1` precedes four flags. `VeterinaryHistory` (`0x60bd13`) writes a list of records with two integers and two integer lists each, then a list of 40-byte records. `Genome` (`0x5e0d15`) writes two sets of three chromosomes of 43, 10 and 25 alleles. Each allele occupies 15 bytes (`0x5e1ebb`). If the fourth flag is set, a second genome, another `LnzInfo`, a tree of ancestry records and five bytes follow (`0x60189f–0x60190b`). Each tree node has a 16-byte identifier, three counted strings, 13 bytes and two branches, each with a presence flag (`0x60ca73`).
 4. A fourth `pfmagic1` precedes the sprite and goal descriptors of 43 and 10 entries. Each 23-byte `DataValue` is an allele and two integers (`0x5e2346`). The house reads [behavioral attitudes](#behavioral-attitudes) from the second descriptor, `PetzInfo +0x953bc` (`0x5b4ea2`, `0x60194c`). It leaves both descriptors intact. `AssociationMatrix` (`0x5ba5f1`) writes lists of sprite and goal keys. Each key begins with an integer list and ends with 18 or two bytes respectively. Two integer lists and a list of 33-byte records follow.
 5. `pfmagic3` precedes an integer, a counted text field, a comment and a list of comments. A comment has counted text and one integer (`0x5dc56a`, `0x5dc717`). A presence byte introduces an optional dependent's complete `PetzInfo`. The reader labels those sections with `dependent.`. Each body ends with 13 bytes and three lists of 24-byte entries (`0x601aa3–0x601bfc`).
 6. `SaveAPet` writes `pfmagic2` outside the body checksum and a size-prefixed DIB for the baby. A dependent adds a second DIB (`0x5fdc7b–0x5fdd0b`, `0x499d37–0x499d57`). The reader accepts one dependent, matching those two portrait slots. Adopting twins runs the creation procedure twice.
+
+## Genome
+
+[The newborn generator](../../web/babyz/adoption-traits.mjs) uses the house baby's [preference draws](poses-and-saves.md#a-new-babys-toy-preferences) for both the live baby and the export. Start each with the same per-adoption random sequence. The genome and both attitude descriptors occupy 3,600 bytes from the first chromosome count to the start of the association matrix.
+
+Each of the two chromosome sets holds three counted tables in order, with 43 sprite alleles, 10 goal alleles and 25 looks alleles (`0x5e0d15–0x5e0d75`). Each allele stores the value and range as two signed integers, a byte indicating a state mask, a four-byte weight, a weight mode byte and a combine type byte (`0x5e1ebb`). The default is an unknown value of −1 with range zero, no mask, weight 100, mode 1 and combine type zero (`0x5e17c2`).
+
+- The two looks tables keep those defaults. `ConstructGenome` tests two virtual methods at `0x5422ce` and `0x5422e8` before reading appearance traits. The baby's vtable at `0x6ce744` points slots `+0x28` and `+0x24` to `0x419810`, which returns false. Execution skips those reads and continues at `0x542b65`.
+- Sprite rows 0 through 7 and 39 through 41 use state masks. The first six, along with numeric rows 29 and 38, keep the unknown value. Rows 8, 9, 10, 12, 14, 21 and 22 have target 50 and weight zero. Row 18 uses weight mode zero. The two chromosomes can have different targets on rows 18 and 19. The descriptor combines these targets and averages the two ranges, rounding down.
+- A toy supplies only the first 39 adjectives. The file also keeps row 39, which picks state 0 in 85 percent of cases, otherwise drawing from 1 to 7 or 8 to 24 with equal probability. Row 40 picks state 0 half the time and otherwise draws from 1 to 6. A baby maps 6 back to 0. Row 41 always picks 0. Row 42 has target 100 and two independent ranges from 25 through 75 (`0x541bde–0x541e9d`).
+- All ten goals use weight 100 and mode zero. Both chromosomes share each [goal target](poses-and-saves.md#a-new-babys-goal-attitudes) and keep their own ranges.
+- After the fourth marker, the sprite and goal tables hold 43 and 10 combined values. Each `DataValue` appends an adjustment and centring rate to the allele. The initial values are zero and 60 (`0x5e207b`, `0x5e2085`, `0x5e2346`). The house reader reports a rate of zero while the adjustment is zero.
+
+[Generated checks](../../tests/babyz/adoption-traits.test.mjs) inspect both chromosomes, distinct inherited targets and the combined values read back from a generated save. [The executable comparison](../../tests/babyz/test_installed_adoption_traits.py) checks the looks branch, final four sprite rows and stream fields. The original game's global random state at adoption cannot be recovered from an adoption code.
+
+## AssociationMatrix
+
+[The solo newborn writer](../../web/babyz/adoption-tail.mjs) appends 157 bytes after the two attitude tables for a baby with no familiar toys. The first 102 bytes describe the two sprites a newly adopted baby knows. `InitBabySprite` learns about itself first and the cursor second (`0x584d09`, `0x584eb4`). A third call at `0x585080` depends on `IsShelfHere0` (`0x5d62d5`), which tests whether a shelf belongs to the current area. A standalone adoption has no active area.
+
+| Key | Indices | Identifier and class |
+| --- | --- | --- |
+| Baby | 0 | The 16 header bytes at `0x320` in their original order, followed by the signed class −1. The constructor sets the class at `+0x3e0c` (`0x63f197`). The session ID goes to `+0x3e10` (`0x63ffa3`). |
+| Cursor | 1 | Sixteen zero bytes followed by class 100 (`0x41ae37`). |
+| Goal | 0, 1 | Goal 20000 (`0x5b56bd`), stored as a two-byte integer. |
+
+`LearnAboutSprite` calls `ReinforceAssociation` with strength zero (`0x5b56bb–0x5b56fd`). Each new connection appends the current strength count to both keys, then adds a strength and a timestamp (`0x5b7046–0x5b7453`). The fifth list, for 33-byte `One2OneDescriptor` records, starts empty. The [reader](../../web/babyz/save-layout.mjs) sees a neutral class 100 association and excludes the baby's UUID from toy preferences.
+
+The last 55 bytes begin with `pfmagic3` and its terminating zero. `+0x95424` starts at zero. The original copies text from the shell at `0x6101da–0x6101f5`. The house has no equivalent field and writes an empty string, accepted at `0x5dc5c7`. An empty comment still carries a four-byte time (`0x5dc634`, `0x5dc725`). The additional comment count and dependent flag are zero. The writer uses the adoption time for both associations, the comment and the two final times.
+
+`StreamOut` ends the body with three integers, a flag and three counted lists (`0x601aa3–0x601bfc`). The first integer comes from `rand2(100000, 999999)` at `0x58f46f`. The 15-bit draw shifts right by two before division (`0x4f9187`), so the highest result is 108191. `InitBabySprite` sets the two times at `0x5850f3` and `0x585128`. The flag and all three counts start at zero.
+
+[Generated checks](../../tests/babyz/adoption-tail.test.mjs) inspect the keys, indices, times and final byte boundary and reopen the result through the house reader. The [optional stock comparison](../../tests/babyz/test_installed_adoption_tail.py) reads the original instructions for the initial associations and the final fields.
+
+A baby who has already played in the house carries up to 512 additional familiar toy classes. Each adds 38 bytes for a sprite key, a goal index, a neutral strength and a timestamp. The cursor already has its own entry. The house records no introduction times. A new adoption's introductions use the same time as the cursor.
+
+For a downloaded import, [the reader](../../web/babyz/save-layout.mjs) reproduces the entire matrix from the baby's UUID, class numbers and timestamps. Only an exact match in a solo file allows the [copy writer](../../web/babyz/care-fields.mjs) to append new classes. The original scores and times stay intact. Added classes use the copy's save time. The same 512-class limit applies to the combined list.
+
+Restore checks that the downloaded table extends the original with just these neutral entries. It removes that extension from a temporary copy before checking any [new words](#word-memory) and comparing the protected records. The house updates the browser's list of introductions along with care and keeps the original save layout. The [transfer tests](../../tests/babyz/adoption-tail.test.mjs) cover signed class numbers, changed scores, timestamps and portrait damage.
 
 ## Behavioral attitudes
 
@@ -65,7 +118,7 @@ The first key list in the association matrix connects a sprite to a list of indi
 
 ## Relationships with other babies
 
-When two imported babies [meet](autonomous-play.md#greeting-a-playmate), the house can check whether one already knows the other. The first of the two 24-byte lists just before the garment names records these relationships. `PetzInfo::StreamOut` writes the count at `+0x954d4` then the entries at `+0x954d0` (`0x6016e0–0x601738`). `StreamIn` reads each entry whole (`0x602787–0x6028b5`).
+When an imported baby [meets a playmate](autonomous-play.md#greeting-a-playmate), the house checks the saved list for that playmate's identifier. Another import uses its original header. A stock adoption eligible for [export](storage.md#download-an-adoption) uses the same identifier the export writes at `0x320`. The first of the two 24-byte lists just before the garment names records these relationships. `PetzInfo::StreamOut` writes the count at `+0x954d4` then the entries at `+0x954d0` (`0x6016e0–0x601738`). `StreamIn` reads each entry whole (`0x602787–0x6028b5`).
 
 | Entry offset | Meaning |
 | --- | --- |
@@ -73,7 +126,7 @@ When two imported babies [meet](autonomous-play.md#greeting-a-playmate), the hou
 | 16 | The last interaction in seconds, a signed little-endian 32-bit integer. A new entry starts at zero (`0x57e17b–0x57e185`). |
 | 20 | The relationship value, also a signed little-endian 32-bit integer. A first meeting assigns 100 or 0. |
 
-`GetRelationshipValueToOtherBaby` and `GetWhenLastInteractedWithOtherBaby` match the identifier with `UuidEqual` (`0x57e010`, `0x57e48b`). [The reader](../../web/babyz/save-layout.mjs) checks the whole file, including a dependent, then searches only the first baby's list for the partner. It ignores zero identifiers, self matches, repeated identifiers, negative times and values outside 0 through 100. The original getters stop at the first match. A code adoption has no native identifier. The lookup leaves every byte intact.
+`GetRelationshipValueToOtherBaby` and `GetWhenLastInteractedWithOtherBaby` match the identifier with `UuidEqual` (`0x57e010`, `0x57e48b`). [The reader](../../web/babyz/save-layout.mjs) checks the whole file, including a dependent, then searches only the first baby's list for the partner. It ignores zero identifiers, self matches, repeated identifiers, negative times and values outside 0 through 100. The original getters stop at the first match. A stock adoption can match a partner by its [export identifier](#new-adoption-transfers). The lookup leaves every byte intact.
 
 The second list at `+0x954dc` (count `+0x954e0`) records [throws at playmates](autonomous-play.md#throwing-a-toy-at-a-playmate). `StreamOut` and `StreamIn` use 24 bytes per entry (`0x60173d–0x601780`, `0x6028db–0x6029fd`). For a recognized partner, the reader uses bytes 0–15 for the same identifier and reads the signed time at 16. Each hit can add a record. The last matching row wins, including a time of zero. A negative time in that row leaves the throw history unknown without losing the first list's impression. The [goal comparisons](../../tests/babyz/test_installed_goal_manager.py) cover the two searches and the append.
 
@@ -86,6 +139,10 @@ The second list at `+0x954dc` (count `+0x954e0`) records [throws at playmates](a
 On load, `InitBabyTalkWordMemory` compares the length and every phoneme and assigns the matching dictionary index to the saved token (`0x44db2d–0x44dc05`). The last matching dictionary entry supplies the index. `GetStrength` and `SetStrength` use the first saved token with that index. The setter clamps the score to 0 through 100 (`0x5996fe–0x5997c9`).
 
 The [page](../../web/babyz/storage-page.mjs) maps the saved phonemes to the current dictionary in memory. The [writer](../../web/babyz/care-fields.mjs) changes only the strength in each matched slot and updates both checksums. It requires a complete save, the exact word-list boundary, nonnegative indices, valid strengths and nonempty phoneme lists with entries from 0 through 21. It preserves the saved indices, counts, phonemes, unmatched tokens and any dependent. A zero count keeps the [learned scores in browser storage](storage.md#download-the-current-baby).
+
+When a house import with a zero count learns a word, the download fills the first baby's list with the complete dictionary in play order. Untouched words keep their starting strengths. This matters because a nonempty list suppresses the original game's dictionary initialization. Repeated indices or phoneme sequences make the conversion ambiguous, so the original list stays empty in that case.
+
+Restore checks each added index, strength and phoneme sequence against the dictionary. It removes the new list from a temporary copy before checking the rest of the file at its original offsets. The [generated tests](../../tests/babyz/babyz-storage.test.mjs) check both download paths, a second house, a dependent, restoring earlier scores and refusing changes elsewhere in the file.
 
 ## Clothing in a downloaded copy
 
@@ -109,8 +166,32 @@ The same 33 bytes hold the [favorite toy](autonomous-play.md#what-the-baby-wants
 
 The page accepts toy concepts 88 through 107, food concepts 108 through 116 and −1 to clear either choice. A toy and its time transfer together when the time fits a nonnegative signed 32-bit integer. An unrecognized original value stays untouched. The page leaves the initial fatness, the following fields and the counted lists unchanged.
 
-## What a new export would need
+The house reads the starting fatness at offset 5 when it is between 0 and 100. The four counted lists after these 33 bytes contain favorite toys, favorite foods, disliked toys and disliked foods, in that order. A repeated favorite gets another chance in the draw. For dislikes only membership matters. Import skips individual entries outside the matching concept range.
 
-The [house can open an adoption code](poses-and-saves.md#opening-the-house-with-an-adoption-code) without constructing a file. A new save would also need the original code, a new identity, the two serialized caches, the garment records, the baby's initial choices and word memory, its history, genome, attitudes and associations, the text records and a portrait. The original creates the genome and derives both attitude descriptors from it (`0x58441b–0x58449c`). `ConstructGenome` (`0x540937`) uses random draws as well as traits from the appearance. Copying another baby's body would carry its own history and choices into the new identity. The [existing download](storage.md#download-the-current-baby) keeps the body of the same saved baby and updates selected fields.
+## New adoption transfers
+
+The [header writer](../../web/babyz/save-copy.mjs) frames one body and one portrait. It takes the UUID from the random half of the adoption identity, outside the bytes that seed traits. The identifier stays the same after a rename. Every house starts with the same roster key for the starter, so its first export saves a separate identity with the same trait seed and fresh random bytes. A restored ZIP keeps that identity. It builds a solo code from the resolved form, seed and starting weight. Clothing belongs to the current outfit records. The house never has to retain the entered code. A starter without one of the sixteen stock forms has no equivalent code.
+
+The [solo writer](../../web/babyz/adoption-save.mjs) assembles the current growth, care, illness spots, clothing, learned words and favorite food and toy with two copies of the resolved appearance cache. The original creates the genome and derives both attitude descriptors from it (`0x58441b–0x58449c`). The writer uses the same random draws as the house for both [chromosomes and attitudes](#genome). A missing diaper countdown gets the initial draw. A recorded zero stays zero.
+
+The original takes the name from the filename when loading (`0x5fe591–0x5fe5a7`). New transfers use a Windows filename stem within the original dialog’s twelve-byte limit (`0x519409`). The writer derives a session number in the range 3000 through 3999 accepted by `SavePetzInfo` (`0x591168`). The destination may need to reassign an occupied number. Keep a separate backup and avoid overwriting an existing baby.
+
+The house offers explicit Boy and Girl choices. The new transfer uses that choice for the saved sex flag. The original initializer takes a 50 percent draw (`0x58434d`, `0x58f37b`) and then checks the Linez overrides. The writer leaves imported babies’ flags alone.
+
+A house adoption has no original performance counter or creation timestamp. The writer derives the counter from its identity and uses the download time for the new file’s start and save timestamps. This keeps a quiet visit from counting as time away in the receiving house. The browser record and last meal time stay intact. It initializes speech preferences, associations and history that the house does not record. It carries one baby, without a twin, family history, books or photos. The [existing download](storage.md#download-the-current-baby) keeps the body of an imported baby and updates selected fields.
+
+The [transfer checks](../../tests/babyz/test_adoption_transfer.py) generate a baby in JavaScript and open the result with independent Python readers. They compare fields with the inputs and check that the portrait’s first and last pixels occupy the correct corners.
+
+To compare the same transfers with the original reader and writer, set `BABYZ_GAME_DIR` to a stock installation and use an environment with `unicorn==2.1.4` and Node.js.
+
+```text
+python -m tests.babyz.check_original_transfer
+```
+
+The [comparison](../../tests/babyz/check_original_transfer.py) generates two adoptions with different appearances. Add `--all-forms` to exercise all sixteen stock adoption forms. The generated babies alternate between an empty dictionary and a two-word dictionary. After importing each baby into a fresh in-memory house, the check updates a copy using the meal and toy memory routines. Babies with an empty dictionary also learn a word. The check runs the original `LoadAPet` routine (`0x5fcf9b`) in an isolated CPU, with the clock fixed at the save time. It verifies that the reader reaches six independently calculated record boundaries and accepts both checksums. The original writes the header and body into separate checksum streams. Every byte must match the generated records, with the header sum cleared for its own calculation.
+
+The loader calls `XDib::Load` and must consume the entire file. The check calls `XDib::Write` on the resulting portrait. For display, the original maps pixels with index 253 to 243. It takes entry 243 from the game palette and keeps all other entries from the picture (`0x4773e4–0x47744d`). The check uses two distinct palettes so it can verify both sources. The saved picture must retain its original indices and allocation length.
+
+The comparison supplies initial object storage, an empty download catalogue, memory streams and runtime calls. It sums full 512-byte stream buffers in Python. The original sums the last buffer and compares each result with the header. It checks the pixels and arguments passed to `CreateDIBitmap` and substitutes a successful bitmap handle. It does not start the Windows application or test adoption and play there.
 
 The [authored checks](../../tests/babyz/test_save_layout.py) exercise different caches, nonempty lists, branching ancestry, a dependent, malformed counts, truncation and a misleading portrait marker inside text. With `BABYZ_GAME_DIR` set, the [instruction checks](../../tests/babyz/test_installed_save_layout.py) read only `Babyz.exe` to compare the calls in both directions, the markers, counts and record widths. These checks do not establish that the original game accepts a newly written file.

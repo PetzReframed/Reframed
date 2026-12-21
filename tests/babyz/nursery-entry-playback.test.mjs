@@ -162,13 +162,14 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
   const roomControls = [{disabled: false}, {disabled: false}, {disabled: false}, picture];
   const scene = {addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: selector => {
+                   if (selector === ".movable-toy:not([display]) [data-toy-kind]") return [];
                    assert.equal(selector, "#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled");
                    return roomControls.filter(control => !control.disabled);
                  },
                  setPointerCapture: id => assert.equal(id, 1)};
   const room = {
     dataset: {floorCell: "10", roomFloors: "100,100,100,100,100,200,200,315,315"},
-    closest: () => scene, getAttribute: () => "#" + frame,
+    closest: () => scene, getAttribute(name) { return name === "transform" ? this.translation : "#" + frame; },
     setAttribute(name, value) {
       if (name === "href") frame = value.slice(1);
       else { assert.equal(name, "transform"); this.translation = value; }
@@ -625,6 +626,46 @@ test("startup draws X first then samples the inclusive Y range from that column'
     assert.deepEqual(sampleEntryPoint(487, floors, () => words.shift()), expected);
     assert.equal(words.length, 0);
   }
+});
+
+test("fresh room entry picks one of four sitting scripts once per play and keeps the chosen sequence", () => {
+  const row = dataset => ({dataset, hidden: true, setAttribute() { this.hidden = true; },
+                           removeAttribute() { this.hidden = false; }});
+  const frames = [31, 32].map(frame => row({frame}));
+  const alternate = ["21", "22"].map(alternateFrame => row({alternateFrame}));
+  const control = () => ({addEventListener(type, run) { this[type] = run; }});
+  const play = control(), slider = control(), number = {};
+  const room = {setAttribute(name, value) { if (name === "href") this.href = value; }};
+  const nodes = {"pose-play": play, "pose-frame": slider, "pose-number": number, "room-entry-pose": room,
+    "pose-variant": {}, "entry-alternate-0": {dataset: {liveFrame: "21"}}};
+  const random = [12, 0, 4, 8], pending = new Set();
+  const clock = {
+    Math: {random() { assert.ok(random.length); return random.shift() / 32768; }},
+    matchMedia: () => ({matches: false}),
+    setTimeout(run) { pending.add(run); return run; },
+    clearTimeout(run) { pending.delete(run); },
+  };
+  const strips = {"#baby-pose g[data-frame]": frames, "#baby-pose g[data-alternate-frame]": alternate};
+  const doc = {querySelectorAll: key => strips[key] ?? [], getElementById: id => nodes[id], addEventListener() {}};
+  bindEntryPlayback(doc, clock);
+  assert.equal(room.href, "#entry-alternate-0");
+  assert.equal(number.value, "21");
+  assert.equal(nodes["pose-variant"].textContent, "3");
+  assert.equal(alternate[0].hidden, false);
+  for (const tick of pending) { pending.delete(tick); tick(); }
+  assert.equal(room.href, "#entry-alternate-1");
+  assert.equal(number.value, "22");
+  for (let i = 0; i < 3; i++) {
+    play.click();
+    assert.equal(nodes["pose-variant"].textContent, String(i));
+    assert.equal(frames[0].hidden, false);
+    assert.equal(alternate[1].hidden, true);
+    assert.equal(room.href, "#entry-reference-0");
+  }
+  assert.equal(random.length, 0);
+  slider.valueAsNumber = 1;
+  slider.input();
+  assert.equal(pending.size, 0);
 });
 
 test("room entry plays the selected frame sequence once and scrubbing cancels replay", () => {

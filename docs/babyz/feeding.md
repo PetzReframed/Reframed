@@ -32,6 +32,8 @@ A new age calls `UpdateLinezFileStuff` (`0x55a39f`). It averages two Linez cache
 
 **Drift.** `HandleBiorhythms` calls every brain's `Update` (`0x55a288`). `LoadBabyBiorhythms` makes energy and fullness centring brains, type 2 with centre 0 and centring rate 30 (`0x58bfab–0x58c0f6`), and fatness type 1 (`0x58c108`). The constructor clears the deadline at offset `0x24` (`0x492f25`). Once the integer quotient `timeGetTime() / 17` exceeds that deadline, `XBrain::Update` moves the value one step toward its centre and reads the clock again to set a new deadline 60 times the rate later (`0x49339d–0x49340b`). With rate 30 that is 1,800 units of 17 ms. The first update past zero takes a point from each positive value, then each loses one point about every 30.6 seconds.
 
+**Shell mode.** The original starts with mode 1 (`0x4cc485`). On area entry it saves the answer of `GetShlMode` at shell offset `0x594` (`0x687aa7–0x687ab3`). The Area and Playpen tables return 1, Fullscreen returns 2 and ScreenSaver returns 3. The screen saver sets the separate flag at `0x2b` on entry and clears it on exit or stop (`0x690f59`, `0x6913c0`, `0x691639`). The browser house follows ordinary play. Returning from another tab does not start a screen saver visit.
+
 **Loading.** `LoadBabyBiorhythms` divides the seconds since the saved time by 60.0 and truncates to whole minutes (`0x58c40b–0x58c433`). After at least 181 minutes away, or with the shell's byte `0x2b` set, it sets energy to 100 (`0x58c42c–0x58c4ca`). When the shell field at `0x594` is zero it does so on every load (`0x58c43e`). In the same pass the shell byte `0x2b` also sets fullness to 50, and value 4 becomes 0 (`0x58c4dd–0x58c57d`). A baby whose fullness is below 10 after such an absence sets a flag at a 25 percent chance (`0x58c6b1–0x58c6f3`). When value 5 is 0, a 1 percent chance or that flag sets it to 1 (`0x58c781–0x58c7f5`). When value 5 is already positive, the pass sets fullness to 50 (`0x58c81c–0x58c909`). The rest of the pass moves the illness and the chicken pox on ([loading](illness.md#loading)).
 
 ## Getting the baby into a high chair
@@ -391,6 +393,10 @@ The [original comparison](../../tests/babyz/test_installed_event_search.py) chec
 
 On the house page, hold a Milk Bottle near a baby on the Nursery or Kitchen floor. The bottle turns toward the mouth. The baby can notice it, approach it and sit to watch it. Bring the nipple within 20 pixels of the mouth and keep holding it there. Moving the hand more than 100 pixels away or releasing the bottle ends the feeding.
 
+A second baby on the floor can watch the same bottle while the first drinks. Keep holding it near the waiting baby's mouth to let that baby take a turn. Only one mouth can guide the bottle. Releasing it ends the wait.
+
+Plan 37 checks a single playmate for state 46 before starting a drink (`0x57662f–0x57666e`). The house checks the first other visible baby in drawing order. With three babies this approximates the original host list. The original game can also prefer a specific partner at field `0x4584`. The [installation check](../../tests/babyz/test_installed_sickness.py) follows that choice. The [floor tests](../../tests/babyz/idle-goal.test.mjs) exercise two babies taking turns and a cancelled offer.
+
 The [bottle preparer](../../tools/babyz/kitchen_feeding.py) marks each bottle with `data-suckle`, following the Milk Bottle module’s slot `+0x350` (RVA `0x14a0`). The glance tests the centre of the turned bottle’s rectangle. Event 20 can select goal 34 and plan 37, as for [the Medicine Dropper](illness.md#the-medicine-on-the-pages). Milk has medicine −1, so even a healthy baby can accept it. In script state 24, plan 37 checks the distance from ball 3 to ball 123. State 46 then hides ball 3, keeps it on the moving mouth and uses the [same meal, eye and fullness rules](#bottle-feeding) as the high chair. Its exit restores the nipple, plays the bottle’s sound and can start a hungry baby’s cry for concept 108.
 
 The [Nursery](nursery.md#resting-milk-bottle-and-rattle) supplies its own bottle in both layouts, or one for each imported room record. It uses the Kitchen’s live model and sounds. The Nursery keeps its bottles’ positions separately from the Kitchen shelves, tray and floor. The standalone Nursery lacks the feeding actions and shows its bottle at rest.
@@ -423,7 +429,7 @@ In the page, [the spoon](../../web/babyz/spoon.mjs) and [entry playback](../../w
 
 These deviations follow from what the page has:
 
-- [Reloading the Kitchen](kitchen.md#the-prepared-kitchen) restores empty Spoons at their floor and tray places. Retaining a tray place across visits is a port choice.
+- [Reloading the Kitchen](kitchen.md#the-prepared-kitchen) restores empty Spoons at their floor, tray or [chest](rooms.md#the-travelling-toy-chest) places. A Spoon carried in the chest keeps its food during play. Only food in the current room can attract the Spoon. A serving spat out or taken back into the baby's hand stays there too. Only the Kitchen supports stains. Retaining a tray place across visits is a port choice.
 - State 23 tracks Spoons and [treats](#a-treat-from-the-hand) as offers. State 25 separately handles the bottle and the [reach for a toy](#offering-a-toy-in-the-high-chair).
 - A baby drawn live shows the open mouth, the mouth of the bite, the brows of offered food and the frames of the chews and the swallow ([the layers on the pages](live-drawing.md#the-layers-on-the-pages)). A prepared frame shows none of them. Between feedings the baby's face shows what it feels ([the emotions](live-drawing.md#the-emotions)). The page still handles ordinary speech after the state. A new feeding request waits at least until the next update. An older request still waiting at the start of the state update can block a new request even if it plays later in that update.
 - A serving uses its original [palette color](#the-food-splat). The page leaves out the texture list that the original copies with it.
@@ -516,7 +522,7 @@ The baby approaches and picks it up with plan 23, then eats it with plan 9. Stat
 
 - The original's names for brain values 3 to 7, which [the illness](illness.md#the-values) names by what the game does with them.
 - How crying for food starts and stops outside the states above.
-- The meaning of trait 0, of the shell byte `0x2b` and of the shell field `0x594` in `LoadBabyBiorhythms`.
+- The meaning of trait 0 and which original entry paths, if any, run `LoadBabyBiorhythms` with shell mode 0.
 - Which variants a recorded session plays. The page draws from its own generator for actions with several scripts. The original takes a number from the baby's `ScriptRand` table.
 - The adjective values of freshly created food toys. The values above are the reference installation's saved ones.
 - Whether any routine besides the steam effect reads a toy's temperature.
@@ -573,6 +579,8 @@ Compare the chew and splat timing with playback in the running original. Check w
 
 | Bug | Summary |
 | --- | --- |
+| [A second baby gave up on the bottle](bugs/port/a-second-baby-gave-up-on-the-bottle.md) | Babies can take turns without a second offer. |
+| [Spoon stays in the chest after a room change](bugs/port/spoon-clock-on-chest-pickup.md) | Taking a Spoon out could stop before the hand grabbed it. |
 | [An unresponsive bottle in the Nursery](bugs/port/nursery-bottle-without-feeding.md) | A house prepared without feeding actions offered a bottle that could not feed the baby. |
 | [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md) | Moving a baby to the high chair after it cried to get out of another seat gave it a fresh wait before it could cry again. |
 | [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md) | Counting whole minutes also keeps energy and illness from changing up to 59 seconds early. |

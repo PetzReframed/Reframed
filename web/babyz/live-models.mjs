@@ -16,6 +16,7 @@ import {rotateRawOffset} from "../shared/texture-orientation.js";
 import {afterTilt, drawBallModel, drawEye, eyeBasis, keptIris, projectBallModel} from "./ball-model-drawing.mjs";
 import {createWardrobe, dressedForm, garmentModel} from "./clothing.mjs";
 import {createEyes, drawnEyes} from "./eyes.mjs";
+import {gamePalette, writeGameDib} from "./game-dib.mjs";
 import {createLook} from "./look.mjs";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -223,7 +224,7 @@ function attachedRecord(records, [parent, ...offset]) {
 
 // _parseFile restarts the same sequence for every LNZ. Letter choices share a
 // separate table filled from Z to A (0x46036c). Neither consumes gameplay draws.
-function variationDraw(seed) {
+export function variationDraw(seed) {
   function sequence(state) {
     const values = [];
     return index => {
@@ -527,6 +528,82 @@ export function adoptionPortrait(model, number, {appearance, seed, outfit, fatne
   const baby = sizedBody(dressedForm(form, wardrobe?.state().worn), bodyLevel(fatness));
   // Use the same level lids as the first live frame, independent of the current baby's blink.
   return drawBabyFrame({...baby, lids: createEyes(() => 0).lids}, number);
+}
+
+// BabySprite::CreateHeadShot (0x588b3c) uses BABYMASTER's [Head Shot] pose. Work on a private frame
+// so taking a portrait cannot unpack or move the playing baby's frame or alter the clothes it wears.
+export function babyHeadshot(model, {appearance, seed, materials, outfit, fatness, spots} = {}) {
+  const entry = model?.frames?.[1123];
+  if (!entry || !Array.isArray(model.palette) ||
+      (appearance && !Object.hasOwn(model.appearances?.forms ?? {}, appearance))) return null;
+  let palette;
+  try {
+    palette = gamePalette(model.palette);
+  } catch {
+    return null;
+  }
+  const single = {...model, frames: {1123: {...entry}}};
+  const form = houseAppearance(single, appearance, materials, seed);
+  const colors = form.lidColors;
+  if (!form.head || form.eyes?.length !== 2 || !colors?.skin || !colors.upper ||
+      (materials?.balls && (!appearance || materials.balls.length !== form.baseBallCount))) return null;
+  const wardrobe = form.clothing && createWardrobe(form.clothing, form.balls.length);
+  if (outfit && (!wardrobe?.wear(outfit) || wardrobe.state().worn.length !== outfit.worn.length)) return null;
+  if (!outfit) wardrobe?.need();
+  const dressed = dressedForm(spottedForm(form, spots ?? ""), wardrobe?.state().worn);
+  const lids = {leftClosure: 32, rightClosure: 32, leftSlant: 26, rightSlant: 26};
+  const pose = {...sizedBody(dressed, bodyLevel(fatness)), lids, roll: 0, rotationYZ: -1, outline: true};
+  const frame = babyFrameModel(pose, 1123, -43, "", [43, 7, 0]);
+  const {actor, bounds: [left, top, right, bottom]} = projectBallModel(frame);
+  // A full room is already larger than the stock pose. Bound the work before allocating the frame's surfaces.
+  if (!(right > left && bottom > top && right - left <= 1024 && bottom - top <= 768)) return null;
+  const {width, height, data, irises, outlineMask} = drawBallModel({...frame, keepOutlineMask: true},
+                                                                  babyDepthOrder(frame));
+  if (irises.length !== 2) return null;
+  const pixels = new Uint32Array(data.buffer);
+
+  // The live picture leaves the irises and lids to the gaze overlay. Keep its clipping mask so hair,
+  // lashes and the outline still cover the eyes. The head's turn cancels the body's turn for the lids.
+  const [up, across] = eyeBasis(frame, actor);
+  for (const eye of irises) {
+    const {half, eyeX, eyeY, clip} = eye;
+    const drawn = drawnEyes({half, left: eye.eye === Number(colors.left), up, across, turn: 0,
+                             iris: keptIris([1, -2], half)}, lids);
+    const overlay = drawEye(half, {...eye, x: drawn.iris[0], y: drawn.iris[1]},
+      [[colors.skin, drawn.lids.lower], [colors.upper, drawn.lids.upper], [colors.skin, drawn.lids.side]]);
+    const ink = new Uint32Array(overlay.data.buffer);
+    for (let y = 0; y < overlay.height; y++) {
+      const row = (eyeY - top - half + y) * width + eyeX - left - half;
+      for (let x = 0; x < overlay.width; x++) {
+        const i = y * overlay.width + x;
+        if (clip[row + x] && overlay.data[i * 4 + 3]) pixels[row + x] = ink[i];
+      }
+    }
+  }
+
+  // Snapshot centres a 200 by 150 rectangle on the frame's midpoint, truncating toward zero
+  // (0x588cbf–0x588d7f). XDib stores just the DIB. The .baby writer supplies the length.
+  const dx = left + 100 - Math.trunc((left + right) / 2);
+  const dy = top + 75 - Math.trunc((top + bottom) / 2);
+  const first = Math.max(0, -dx), end = Math.min(width, 200 - dx);
+  const portrait = new Uint32Array(200 * 150), outline = new Uint8Array(portrait.length);
+  for (let y = Math.max(0, -dy); y < Math.min(height, 150 - dy); y++) {
+    const start = y * width + first, stop = y * width + end, to = (y + dy) * 200 + dx + first;
+    portrait.set(pixels.subarray(start, stop), to);
+    outline.set(outlineMask.subarray(start, stop), to);
+  }
+  const dib = new Uint8Array(40 + 1024 + portrait.length);
+  writeGameDib(dib, 200, 150, new Uint8Array(portrait.buffer), palette, {background: 177, outlineMask: outline});
+  return dib;
+}
+
+// The unmodified house model and original CU eyelid colours are shared by the playing baby and its guests.
+export function houseHeadshot(doc, options) {
+  const main = doc.mainDocument ?? doc;
+  const source = main.getElementById("baby-live");
+  if (!source?.textContent) return null;
+  const {model, lids} = liveSource(main, source);
+  return babyHeadshot({...model, lidColors: lids}, options);
 }
 
 function showAdoptionPortraits(doc, base, choices) {

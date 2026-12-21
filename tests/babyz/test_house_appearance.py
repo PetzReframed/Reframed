@@ -1,24 +1,133 @@
 """A stock house shares one animation between the original adoption choices."""
 
+from base64 import b64decode
 import json
+import os
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from server.petz.assets import PeFile
+from server.petz.assets import PeFile, lnz_sections
 from tests.babyz.baby_fixture import bitmap
 from tests.babyz.clothing_fixture import HAT, write_garment
+from tests.babyz.test_adoption import AppearanceModule, OWN
 from tests.babyz.test_baby_drawing import COLORS, CU, HEAD, MASTER, write_baby
 from tests.babyz.test_face_layers import write_layer_frames
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.adoption import APPEARANCES, AdoptionCode
-from tools.babyz.adoption_variants import adoption_projections, adoption_variants
+from tools.babyz.adoption import APPEARANCES, AdoptionCode, adoption_appearance
+from tools.babyz.adoption_variants import adoption_cache_runs, adoption_projections, adoption_variants
 from tools.babyz.baby_model import house_appearances, live_frames, pack_layer, unpack_frame
+from tools.babyz.clothing import CACHE_END, RECORD_SIZE
 from tools.babyz.entry_animation import frame_poses
+from tools.babyz.nursery_browser import matching_saved_appearance
 from tools.babyz.pose_preview import entry_pose_view
 
 
-class HouseAppearanceTests(unittest.TestCase):
+class AppearanceCacheChecks:
+    def compare_cache(self, module, cache, forms, seeds):
+        # Use the actual browser selector, including the renderer's letter and numbered draw tables.
+        script = """
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {resolveAdoptionCache} from "./web/babyz/adoption-cache.mjs";
+const {cache, pairs} = JSON.parse(readFileSync(0, "utf8"));
+const before = JSON.stringify(cache);
+assert.throws(() => resolveAdoptionCache(cache, pairs[0][0], 0));
+assert.throws(() => resolveAdoptionCache(cache, "unknown", 1));
+const results = pairs.map(([form, seed]) => resolveAdoptionCache(cache, form, seed));
+assert.ok(JSON.stringify(cache) === before);
+process.stdout.write(JSON.stringify(results));
+"""
+        pairs = [(name, seed) for name in forms for seed in seeds]
+        result = subprocess.run([os.environ.get("NODE") or "node", "--input-type=module", "-e", script],
+                                input=json.dumps({"cache": cache, "pairs": pairs}), encoding="utf-8",
+                                stdout=subprocess.PIPE, cwd=Path(__file__).resolve().parents[2], check=True, timeout=10)
+        for (name, seed), actual in zip(pairs, json.loads(result.stdout), strict=True):
+            expected = adoption_appearance(module, AdoptionCode(name, seed, (), 50, False))
+            with self.subTest(name=name, seed=seed):
+                self.assertEqual(list(actual), list(expected))
+                for section, rows in expected.items():
+                    self.assertEqual(actual[section], rows, section)
+
+    def written_caches(self, module, forms, seed):
+        script = """
+import {readFileSync} from "node:fs";
+import {adoptionLinez} from "./web/babyz/adoption-cache.mjs";
+const {cache, forms, seed} = JSON.parse(readFileSync(0, "utf8"));
+const bytes = forms.map(form => Buffer.from(adoptionLinez(cache, form, seed).record).toString("base64"));
+process.stdout.write(JSON.stringify(bytes));
+"""
+        data = {"cache": adoption_cache_runs(module), "forms": forms, "seed": seed}
+        result = subprocess.run([os.environ.get("NODE") or "node", "--input-type=module", "-e", script],
+                                input=json.dumps(data), encoding="utf-8", stdout=subprocess.PIPE,
+                                cwd=Path(__file__).resolve().parents[2], check=True, timeout=10)
+        for name, encoded in zip(forms, json.loads(result.stdout), strict=True):
+            linez = b64decode(encoded)
+            suffix = seed.to_bytes(4, "little") + bytes(21 * RECORD_SIZE) + bytes(4)
+            self.assertEqual(linez[-len(suffix):], suffix)
+            pair = linez[:-len(suffix)]
+            first = matching_saved_appearance(b"pfmagic1\0" + pair)
+            self.assertIsNotNone(first)
+            self.assertEqual(pair, (first + CACHE_END) * 2)
+            self.assertTrue(first.endswith(b"\n"))
+            self.assertNotRegex(first, rb"[^\x20-\x7e\n]")
+            yield name, lnz_sections(first)
+
+
+class HouseAppearanceTests(AppearanceCacheChecks, unittest.TestCase):
+    def test_cache_runs_share_rows_and_resolve_each_file_before_applying_overrides(self):
+        data = OWN.replace(b"22, 8, 0, -1", b"22, 8, 0,") + b"""[Paint Ballz]
+0, 20, -0, .3, -1, 17, -1, 0, -1, -1, -1, 1, 0
+[Texture List]
+#2
+dark.bmp 0
+#1
+##
+"""
+        module = AppearanceModule(APPEARANCES[0], data)
+        for name in APPEARANCES[1:]:
+            module.resources["LNZ", name] = data
+        cache = adoption_cache_runs(module)
+        self.assertEqual(len(cache["rows"]), len(set(cache["rows"])))
+        self.assertEqual(len(cache["runs"]), len(set(cache["runs"])))
+        self.assertIn((), cache["runs"])
+        self.compare_cache(module, cache, APPEARANCES[:2], (1, 2, 3, 20))
+
+    def test_cache_writer_uses_record_defaults_and_normalizes_signed_directions(self):
+        data = OWN + b"""[Texture List]
+tile.bmp 0
+[Paint Ballz]
+1, 20, -0, 3, -4, 17, 4, 0, -1, -1, -1, 0, 0
+0, 10, 1, 0, 1, 8, 2, 0, 1, 0, -1
+[Linez]
+0, 1, 0
+0, 2, 0
+[Omissions]
+2
+"""
+        module = AppearanceModule(APPEARANCES[0], data)
+        for name in APPEARANCES[1:]:
+            module.resources["LNZ", name] = data
+        module.resources["LNZ", "BABYMASTER"] = b"""[Num Ballz]
+2
+[Species]
+3
+[Lnz Version]
+2
+[Draw Linez Before Ballz]
+0
+[Key Balls]
+1 head
+0 chest
+"""
+        [(_, text)] = self.written_caches(module, APPEARANCES[:1], 0x7a6b5c4d)
+        self.assertEqual(text["texture list"], ["tile.bmp 0 256 256"])
+        self.assertEqual(text["add ball"], ["1 0 5 0 98 7 0 0 0 -1 48 8 0 -1 -1"])
+        self.assertEqual(text["linez"], ["0 1 0 -1 244 244 100 100 0 1"])
+        self.assertEqual(text["paint ballz"], ["0 10 0.707107 0 0.707107 248 2 0 1 0 -1 1",
+                                                "1 20 -0 0.6 -0.8 17 -1 0 -1 -1 -1 0"])
+
     def test_seeded_choices_share_letter_draws_and_count_even_a_single_texture_choice(self):
         # The head and body change together. The added ball stays with the stock hairstyle.
         data = CU + b"""[Paint Ballz]
@@ -165,7 +274,8 @@ Light.bmp 0
             pose, = frame_poses(module, [1])
             stock = live_frames(module, COLORS, {1: pose})
             candidate = {"frames": [1], "poses": [pose], "layerPoses": {"face": [(1, (2, 3))]}}
-            house = house_appearances(module, COLORS, candidate, stock)
+            house = house_appearances(module, COLORS, candidate, stock, include_cache=True)
+            self.assertEqual(house["cache"], adoption_cache_runs(module))
 
         # Frame 2 moves ball 12 by eight before projection. Frame 3 only moves other balls.
         self.assertEqual(house["positions"], {"1": {12: [30, 44, 10]}})
@@ -209,6 +319,7 @@ Light.bmp 0
             self.assertEqual(catalog["Party Hat"]["art"], "Clot_Hat")
 
         choices = house.pop("appearances")
+        self.assertNotIn("cache", choices)
         self.assertEqual(house, original)
         self.assertNotIn("appearances", adopted)
         self.assertNotIn("projection", choices)

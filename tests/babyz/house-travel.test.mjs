@@ -346,6 +346,14 @@ test("Clean Up Toyz asks for the current room and refreshes shelves only after t
     assert.equal(selector, ".movable-toy [role=button]");
     return toys.splice(0);
   };
+  let loose = 1;
+  nursery.dispatchEvent = ({type, detail}) => {
+    assert.equal(type, "babyz-clean-up-room");
+    assert.equal(detail.scene, nursery);
+    actions.push("room");
+    detail.count += loose;
+    loose = 0;
+  };
   doc.addEventListener("babyz-toys-cleaned", ({detail}) => actions.push(detail.count));
   playroom.dataset.heldToy = "train";
   button.fire("click");
@@ -366,8 +374,8 @@ test("Clean Up Toyz asks for the current room and refreshes shelves only after t
   assert.deepEqual(actions, []);
   confirm.fire("click");
   assert.equal(panel.open, false);
-  assert.deepEqual(actions, ["rattle", "book", 2]);
-  assert.equal(status.textContent, "Put away 2 toys.");
+  assert.deepEqual(actions, ["rattle", "book", "room", 3]);
+  assert.equal(status.textContent, "Put away 3 toys.");
   button.fire("click");
   confirm.fire("click");
   assert.equal(status.textContent, "No loose toys to put away.");
@@ -884,6 +892,33 @@ test("an arriving baby goes in from the left at a drawn height, clipped to the w
                    {start: [-190, 900], end: [31, 900]});
   assert.deepEqual(placed(reaching, 0, [0, 0, 1024, 768], true, draws([0, 0, 0])),
                    {start: [-190, 780], end: [31, 780]});
+});
+
+test("playmates use their own travel height, leaving the first random draw for the turn", () => {
+  const rect = [-10, 0, 30, 40];
+  function heights(count, bottom, yard = false) {
+    return Array.from({length: count}, (_, index) => {
+      const words = [44, 400];
+      const placed = arrivalPlacement(rect, 300, [0, 0, 1024, bottom], yard, () => words.shift(), index, count);
+      assert.deepEqual([placed.turn, placed.inset, ...words], [-59, 27]);
+      assert.equal(placed.start[1], placed.target[1] - 20);
+      return placed.target[1];
+    });
+  }
+  assert.deepEqual(heights(2, 768), [618, 400]);
+  assert.deepEqual(heights(2, 600), [500, 350]);
+  assert.deepEqual(heights(2, 601), [451, 400]);
+  assert.deepEqual(heights(3, 767), [508, 350, 667]);
+  assert.deepEqual(heights(3, 768, true), [584, 500, 668]);
+  assert.deepEqual(heights(3, 480), [375, 350, 400]);
+});
+
+test("travel height follows the selected playmates even with another baby still in the crib", () => {
+  const baby = arrivingBaby([8, 0, 400]);
+  baby.scene.querySelectorAll = selector => selector === "use[data-playmate]" ? [{}, {}] : [];
+  baby.binding.arrive("Kitchen", 2);
+  assert.equal(baby.attributes.get("transform"), "translate(-190 648)");
+  assert.deepEqual(baby.words, []);
 });
 
 test("the arriving baby shows the entry action's last frame and appears where its crawl ends", () => {

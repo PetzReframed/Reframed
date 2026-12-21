@@ -1,5 +1,6 @@
 // PetzInfo::StreamOut (0x60135c), in the order documented in babyz/save-layout.md.
 // Only a complete walk of both babies can authorize edits to variable-length records.
+import {neutralToyMatrix} from "./adoption-tail.mjs";
 import {hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
 
 const encoder = new TextEncoder();
@@ -84,6 +85,34 @@ export function savedBabyRelations(bytes, layout) {
 }
 
 export function savedBabyLayout(bytes) {
+  return readLayout(bytes, false);
+}
+
+// Re-read the file being edited. The house's averaged preferences cannot identify the
+// original key order, timestamps, missing entries, duplicate keys or other goals.
+export function savedToyMatrix(bytes) {
+  let matrix;
+  try {
+    matrix = readLayout(bytes, true);
+  } catch {
+    return null;
+  }
+  if (!matrix) return null;
+  const {keys, end, times, events} = matrix;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const start = keys - 4, count = view.getUint32(start, true);
+  if (count < 2 || count > 514 || end - keys !== count * 26 || events - times !== 4 + count * 4) return null;
+  const uuid = bytes.subarray(0x320, 0x330);
+  const toys = Array.from({length: count - 2}, (_, i) => view.getInt16(keys + (i + 2) * 26 + 24, true));
+  const stamps = Array.from({length: count}, (_, i) => view.getInt32(times + i * 4, true));
+  // Reproduce every byte including self, cursor, all indices, neutral scores and the empty event list.
+  const expected = neutralToyMatrix(uuid, toys, stamps);
+  const data = bytes.subarray(start, events);
+  if (!expected || expected.length !== data.length || !expected.every((value, i) => value === data[i])) return null;
+  return {start, end: events, data, uuid, toys, stamps};
+}
+
+function readLayout(bytes, matrixOnly) {
   const {bodyEnd} = readBabySaveParts(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const body = bytes.subarray(0, bodyEnd);
@@ -179,8 +208,23 @@ export function savedBabyLayout(bytes) {
     const spotLists = at;
     array(4);
     array(4);
-    take(33);
-    for (let i = 0; i < 4; i++) array(4);
+    const initialFatness = view.getInt32(take(33) + 5, true);
+    const preferences = {};
+    if (initialFatness >= 0 && initialFatness <= 100) preferences.initialFatness = initialFatness;
+    // GetAFavoriteConcept draws by index. Repeated favorites carry extra weight,
+    // while a dislike only answers a membership check.
+    function concepts(key, low, high, unique = false) {
+      const values = [];
+      for (let row = array(4); row < at; row += 4) {
+        const value = view.getInt32(row, true);
+        if (value >= low && value <= high) values.push(value);
+      }
+      if (values.length) preferences[key] = unique ? [...new Set(values)].sort((a, b) => a - b) : values;
+    }
+    concepts("favoriteToys", 88, 107);
+    concepts("favoriteFoods", 108, 116);
+    concepts("dislikedToys", 88, 107, true);
+    concepts("dislikedFoods", 108, 116, true);
     // PetzInfo +0x954d0, before the next 24-byte list (0x6016e0-0x601738).
     const relationships = {bytes, start: array(24), end: at, throws: array(24), throwsEnd: at};
     const names = take(256);
@@ -223,7 +267,7 @@ export function savedBabyLayout(bytes) {
       array(1);
       take(4);
     }
-    return {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, dependent: flag()};
+    return {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent: flag()};
   }
   // An ordinary toy uses a zero UUID and a signed class ID. The first key for
   // that class gives indices into the value and time lists (0x5b7a47–0x5b7b67).
@@ -254,7 +298,7 @@ export function savedBabyLayout(bytes) {
     for (let i = 0; i < 3; i++) array(24);
   }
   try {
-    const {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, dependent} = pet();
+    const {spotLists, wordsAt, records, names, sprites, goals, matrix, relationships, preferences, dependent} = pet();
     if (dependent !== hasDependentPortrait(bytes, bodyEnd)) return null;
     if (dependent) {
       if (pet().dependent) return null;
@@ -262,8 +306,9 @@ export function savedBabyLayout(bytes) {
     }
     tail();
     if (at !== bodyEnd) return null;
+    if (matrixOnly) return dependent ? null : matrix;
 
-    const layout = {spotLists, wordsAt};
+    const layout = {spotLists, wordsAt, ...preferences};
     Object.defineProperty(layout, relationshipTable, {value: relationships});
     // PetzInfoPOD +0x54 follows the save time. A zero asks Linez for a fresh draw (0x4bc279).
     const variationSeed = view.getUint32(0x484, true);
