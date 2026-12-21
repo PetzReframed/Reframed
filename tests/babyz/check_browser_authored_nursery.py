@@ -84,7 +84,7 @@ def check_renamed_download(page):
     original = authored_save()
     initial, load_type = saved_baby_identity(original)
     filename = f"{initial}.baby"
-    replacement = baby_name("copy") + "é"
+    replacement = baby_name("copy")[:11] + "é"
     page.get_by_text("Export a renamed .baby file", exact=True).click()
     file = page.get_by_label("Local baby file")
     file.set_input_files({"name": filename, "mimeType": "application/octet-stream", "buffer": original})
@@ -96,7 +96,7 @@ def check_renamed_download(page):
     with page.expect_download() as pending:
         export.click()
     download = pending.value
-    assert download.suggested_filename == "renamed-" + filename
+    assert download.suggested_filename == replacement + ".baby"
     renamed = download.path().read_bytes()
     assert saved_baby_identity(renamed) == (replacement, load_type)
     assert saved_body_parts(renamed) == saved_body_parts(original)

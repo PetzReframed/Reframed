@@ -246,7 +246,17 @@ test("Nursery file selection enables download only for the latest valid local sa
   assert.equal(save.disabled, false);
   babyName.value = renamed;
   events.submit({preventDefault() {}});
-  assert.deepEqual(downloads, [[renamed, filename]]);
+  assert.deepEqual(downloads, [[renamed, renamed + ".baby"]]);
+  assert.doesNotMatch(output.textContent, /backup/i);
+  const long = renamed.repeat(3);
+  babyName.value = long;
+  events.submit({preventDefault() {}});
+  assert.deepEqual(downloads.pop(), [long, "Babyz-" + long + ".baby"]);
+  assert.match(output.textContent, /original game uses the filename/);
+  babyName.value = renamed + "/" + name;
+  events.submit({preventDefault() {}});
+  assert.deepEqual(downloads.pop(), [babyName.value, "Babyz-" + renamed + "_" + name + ".baby"]);
+  assert.match(output.textContent, /backup/i);
   file.files = [{arrayBuffer: async () => new Uint8Array()}];
   await events.change();
   assert.equal(save.disabled, true);

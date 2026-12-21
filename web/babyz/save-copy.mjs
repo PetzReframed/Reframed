@@ -214,11 +214,19 @@ export function renameBabySave(bytes, name) {
   return copy;
 }
 
+export function babyDownloadName(name) {
+  // A saved name can include path separators and up to 255 Windows-1252 bytes.
+  const exact = validBabyStem(name);
+  const filename = exact ? name + ".baby" : "Babyz-" + name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 80) + ".baby";
+  const nameWarning = exact ? "" : " The original game uses the filename as the name. Rename the baby before using this backup there.";
+  return {filename, nameWarning};
+}
+
 function downloadCopy(doc, bytes, filename) {
   const url = URL.createObjectURL(new Blob([bytes], {type: "application/octet-stream"}));
   const anchor = doc.createElement("a");
   anchor.href = url;
-  anchor.download = "renamed-" + filename;
+  anchor.download = filename;
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
@@ -250,8 +258,10 @@ export function bindSaveCopy(doc, download = downloadCopy) {
     event.preventDefault();
     if (!source) return;
     try {
-      download(doc, renameBabySave(source, babyName.value), file.files[0].name);
-      status.textContent = "Prepared the renamed copy for download.";
+      const bytes = renameBabySave(source, babyName.value);
+      const {filename, nameWarning} = babyDownloadName(babyName.value);
+      download(doc, bytes, filename);
+      status.textContent = "Prepared " + filename + " for download." + nameWarning;
     } catch (error) {
       status.textContent = error.message;
     }

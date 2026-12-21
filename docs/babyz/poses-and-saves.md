@@ -145,7 +145,7 @@ The room uses the saved `[Linez]` endpoints, widths, fill and draw modes. Mode 0
 
 The Nursery shows both saved portraits in file order when both use supported 8-bit DIBs. A single supported portrait appears alongside the saved name. After the serialized baby body, `PetzInfo::SaveAPet` writes the nine-byte `pfmagic2\0` marker and one or two size-prefixed DIBs (`0x5fdc64–0x5fdd0b`, `0x499d37–0x499d57`). The Nursery checks the body's unsigned byte sum against the header word at 0x31e and validates the lengths of every portrait record before decoding each image independently. A marker inside a field cannot identify a portrait by itself. In the installed save the matching boundary is file offset 0x7fa3 and the portrait is 200 × 150 pixels. If portrait framing or decoding fails, the checked header can still supply the baby's identity. The [save layout reader](save-layout.md) traces record boundaries from the header to the portraits. The meaning of some body fields is still unknown.
 
-In the playable Nursery, open **Export a renamed .baby file**, choose a local save, edit its name and select **Download renamed copy**. The browser validates and edits the selected file locally. The supplied room keeps displaying its prepared baby. To view the edited identity and appearance in a room, prepare a Nursery using `--saved-baby` with the downloaded file.
+In the playable Nursery, open **Export a renamed .baby file**, choose a local save, edit its name and select **Download renamed copy**. The browser validates and edits a copy locally. The original game reads the name from the filename. Use a valid Windows filename of up to 12 characters for the name. For other names you get a backup copy with a warning. Check that the browser did not add a number to avoid a duplicate before using the file in Babyz. The supplied room keeps displaying its prepared baby. To view the edited identity and appearance in a room, prepare a Nursery using `--saved-baby` with the downloaded file.
 
 Run `python -m tests.babyz.check_browser_authored_nursery --save-only` to exercise save export in Chromium with an authored file. After downloading the renamed copy, the probe selects a copy with a truncated second portrait and checks that the form clears the previous name and disables export. It then reopens the intact download and checks that export becomes available again.
 
@@ -269,6 +269,7 @@ The Babyz Codes spreadsheet pairs codes with gender, skin tone, hair style and c
 
 ## Bugs
 
+- [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md)
 - [An imported baby could use the wrong variation seed](bugs/port/saved-variation-seed.md)
 - [The baby was drawn back to front](bugs/port/the-baby-was-drawn-back-to-front.md)
 - [A saved baby was drawn without its hair and never walked](bugs/port/a-saved-baby-was-drawn-without-its-hair-and-never-walked.md)
