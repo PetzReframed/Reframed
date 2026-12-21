@@ -122,7 +122,7 @@ The stock house takes one selected baby around the house. The page binds that ba
 - Context messages for individual room objects. A page prepared with `--voice` adds the microphone ([voice recognition](voice-recognition.md#in-the-browser)), and a page the game's server serves has the camera ([the camera](photos-and-baby-book.md#the-camera-on-the-house-page)).
 - Scrolling the room inside a smaller shell. Both layouts show the full background, as the standalone room pages do.
 - The original runs only the room the player is in. The page's other rooms are hidden and take no press, but an animation started in a room before the player left runs to its end out of sight.
-- [Play Together](storage.md#play-together) runs up to three babies together in the Playroom, Attic, Back Yard and Family Room. Each baby keeps its own live drawing, care and motion across rooms. They take separate seats on the couch and use the slide one at a time. Guests wait during solo visits to other rooms. They do not yet react to one another as play partners.
+- [Play Together](storage.md#play-together) runs up to three babies together in the Playroom, Family Room, Attic, Back Yard and Clothes Closet. Each baby keeps its own live drawing, care and motion across rooms. They take separate seats on the couch and take turns on the slide, at the changing table and in the bath. Drop clothes on the baby you want to dress. Guests wait during solo visits to other rooms. They do not yet react to one another as play partners.
 - What `RealExitArea` does to steaming toys, to a fifth toy of type 10 and to field `0x4564`, the Nursery's cursor byte `0x4571` and the Kitchen's scroll offsets.
 
 ## Checks

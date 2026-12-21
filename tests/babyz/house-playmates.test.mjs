@@ -131,7 +131,7 @@ test("two guests keep one live drawing and save binding across room changes and 
     return {flushProgress() { saves.push(id); }, stop() {}};
   });
   let here = "Playroom";
-  const rooms = new Map(["Playroom", "Family Room", "Attic", "Back Yard", "Nursery"].map(room => {
+  const rooms = new Map(["Playroom", "Family Room", "Attic", "Back Yard", "Clothes Closet", "Nursery"].map(room => {
     const scene = Object.assign(node(), {dataset: {room}});
     const clone = () => Object.assign(node(), {setAttribute() {}, removeAttribute() {},
       closest: selector => selector === ".scene" ? scene : here !== room});
@@ -148,11 +148,11 @@ test("two guests keep one live drawing and save binding across room changes and 
     detail.binding = {start() { visits.push(room()); }, stop() { visits.push("-" + room()); }};
   });
   doc.dispatchEvent(new Event("DOMContentLoaded"));
-  for (here of ["Family Room", "Family Room", "Attic", "Nursery", "Back Yard", "Playroom"]) {
+  for (here of ["Family Room", "Family Room", "Attic", "Nursery", "Back Yard", "Clothes Closet", "Playroom"]) {
     doc.dispatchEvent(new CustomEvent("babyz-room-enter", {detail: {room: here}}));
   }
   assert.deepEqual(visits, ["Playroom", "-Playroom", "Family Room", "-Family Room", "Attic", "-Attic",
-    "Back Yard", "-Back Yard", "Playroom"].flatMap(room => [room, room]));
+    "Back Yard", "-Back Yard", "Clothes Closet", "-Clothes Closet", "Playroom"].flatMap(room => [room, room]));
   assert.equal(models.length, 2);
   assert.deepEqual(models, actors);
   group.flushProgress();

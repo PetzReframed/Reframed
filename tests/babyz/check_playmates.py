@@ -124,7 +124,7 @@ def check_playmates(browser, house, *, visit, name_baby):
         visit(page, "Nursery")
         expect(page.locator('.scene[data-room="Nursery"] use[data-house-baby]')).to_have_count(1)
         expect(scene.locator('use[data-playmate][display="none"]')).to_have_count(2)
-        for room in ("Attic", "Back Yard", "Family Room", "Playroom"):
+        for room in ("Attic", "Back Yard", "Family Room", "Clothes Closet", "Playroom"):
             visit(page, room)
             see_group(page, guests, room)
         apply_guests(page, guests, False)

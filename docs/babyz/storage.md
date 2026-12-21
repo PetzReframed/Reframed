@@ -74,7 +74,7 @@ To keep another baby, enter a different name, choose an appearance and click **A
 
 ### Play Together
 
-In the stock house, adopt another baby or [import a saved baby](#import-a-baby-into-the-house), then open **Play Together** above the room. Choose one or two playmates and press **Apply**. The house reloads. Pick up any baby and share toys in the Playroom, Attic, Back Yard and Family Room. To play alone again, clear the choices and press **Apply**. Twins can play together.
+In the stock house, adopt another baby or [import a saved baby](#import-a-baby-into-the-house), then open **Play Together** above the room. Choose one or two playmates and press **Apply**. The house reloads. Pick up any baby and share toys in the Playroom, Family Room, Attic, Back Yard and Clothes Closet. To play alone again, clear the choices and press **Apply**. Twins can play together.
 
 An imported baby can invite playmates or join another baby. Babies at Grandma's House and saves on separate private pages stay out of the list. The group travels together between those rooms. Guests wait during solo visits elsewhere, then rejoin you. Each playmate keeps its own appearance, clothes, needs, learned words, development and last solo room. The same [limits on imported appearances and care](#import-a-baby-into-the-house) apply during group play. **Back Up** includes everyone's progress.
 

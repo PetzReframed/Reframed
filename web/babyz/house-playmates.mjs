@@ -2,7 +2,7 @@ import {houseBabies} from "./storage.mjs";
 
 // Only the selection lives in this tab. Care, clothes and learned words belong to each baby.
 const KEY = "babyz:playmates";
-const GROUP_ROOMS = new Set(["Playroom", "Attic", "Back Yard", "Family Room"]);
+const GROUP_ROOMS = new Set(["Playroom", "Attic", "Back Yard", "Family Room", "Clothes Closet"]);
 
 function selected(getSession, active, eligible) {
   try {
