@@ -272,7 +272,9 @@ function caseUnder(toy, scene, [left, top, right, bottom]) {
     const {dataset} = other;
     if (dataset.moving !== undefined || dataset.held || scene.dataset?.heldToy === other.id ||
         dataset.chairSlot !== undefined || /-pillow$|^toy-car$/.test(dataset.toyKind ?? "") || rooted(other)) continue;
-    const drawn = shownRect(other);
+    // GetLevitateRect (+0x2c4 at 0x644ff2 and 0x6450a1) includes the whole tower once, on its host.
+    if (dataset.blockStructure === "member") continue;
+    const drawn = detail.blocks?.get(other)?.rect ?? shownRect(other);
     if (drawn) rects.push(drawn);
   }
   let union = null;

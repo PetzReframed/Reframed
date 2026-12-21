@@ -13,7 +13,8 @@ const LEDGE = [100, 100, 200, 120];
 // bounce. The room draws the toy, 20 pixels square at its place, third: `views` are its other sprites, `chair` the
 // high chair's rectangle and `baby` the baby's view, rectangle and held toy, which the baby's playback gives the draw
 // order. `blocks` stands a block structure in the room. Each update runs when `run` asks for it.
-function motion({ledges = [], landsOnLedges, draws = [], chair, views = [], baby, heldToy, blocks = false} = {}) {
+function motion({ledges = [], landsOnLedges, draws = [], chair, views = [], baby, heldToy, blocks = false,
+                 blockDrawings} = {}) {
   const events = [], places = [], contacts = [], ranges = [];
   const scene = {
     dataset: {...(chair && {chairRect: chair.join(",")}), ...(heldToy && {heldToy})},
@@ -24,7 +25,7 @@ function motion({ledges = [], landsOnLedges, draws = [], chair, views = [], baby
     querySelectorAll: selector => selector === ":scope > svg" ? views : [],
     dispatchEvent(event) {
       events.push(event);
-      if (event.type === "babyz-draw-order" && baby) Object.assign(event.detail, baby);
+      if (event.type === "babyz-draw-order") Object.assign(event.detail, baby, {blocks: blockDrawings});
     },
   };
   const toy = {dataset: {}, ownerSVGElement: {style: {zIndex: "3"}}};
@@ -206,6 +207,19 @@ test("a toy falls in front of a second baby behind it but ignores both babies' h
   assert.equal(fallsInFront({views, baby: {babies}}), true);
   second.style.zIndex = "4";
   assert.equal(fallsInFront({views, baby: {babies}}), false);
+});
+
+test("a toy let go over the gap in a block structure falls in front of the whole tower", () => {
+  // The toy spans (140,100)-(160,120). No single block lies under it.
+  const base = sprite(1, {toyKind: "block", blockStructure: "host"}, {rect: [100, 145, 132, 178]});
+  const top = sprite(2, {toyKind: "block", blockStructure: "member"}, {rect: [100, 95, 132, 128]});
+  const side = sprite(2, {toyKind: "block", blockStructure: "member"}, {rect: [150, 145, 182, 178]});
+  const blockDrawings = new Map([[base.firstElementChild, {rect: [100, 75, 182, 198]}]]);
+  assert.equal(fallsInFront({views: [base, top, side], blockDrawings}), true);
+  // Only the host counts for the room, even if a member that overlaps still has an earlier drawing level.
+  base.style.zIndex = "4";
+  const member = sprite(2, {toyKind: "block", blockStructure: "member"});
+  assert.equal(fallsInFront({views: [base, member], blockDrawings}), false);
 });
 
 test("a toy thrown up from the floor knocks blocks as it flies", () => {

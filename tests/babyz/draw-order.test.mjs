@@ -172,6 +172,29 @@ test("each visible Playroom baby sorts with its own toy and an absent baby has n
   assert.deepEqual(order(scene), ["ball", "between", "near", "far", "drum"]);
 });
 
+test("a tower sorts as one sprite and keeps its own order across its extended top and bottom", () => {
+  const host = drawing("base", {toyKind: "block", at: [0, 100]});
+  const member = drawing("top", {toyKind: "block", at: [0, 80]});
+  host.firstElementChild.dataset.blockStructure = "host";
+  member.firstElementChild.dataset.blockStructure = "member";
+  const blocks = new Map([[host.firstElementChild, {rect: [0, 60, 20, 130], layers: [host, member]}]]);
+  const toy = drawing("toy", {at: [50, 110]});
+  const {scene} = room([member, toy, host], {blocks});
+  const update = page(scene);
+  // The toy ends below either individual block, but above the bottom of the stack's bounds.
+  assert.deepEqual(order(scene), ["toy", "base", "top"]);
+  toy.firstElementChild.at = [50, 140];
+  update();
+  assert.deepEqual(order(scene), ["base", "top", "toy"]);
+  // A toy moving across the space just above the top still overlaps, preserving the previous order.
+  toy.firstElementChild.at = [0, 52];
+  update();
+  assert.deepEqual(order(scene), ["base", "top", "toy"]);
+  toy.firstElementChild.at = [0, 50];
+  update();
+  assert.deepEqual(order(scene), ["toy", "base", "top"]);
+});
+
 test("the Floor Piano, the pillows and a clock on the wall lie below the other toys, and the hand raises them", () => {
   const piano = drawing("piano", {toyKind: "floor-piano", at: [0, 500]});
   const clock = drawing("clock", {toyKind: "cuckoo-clock", at: [100, 400], frame: "HangingA"});

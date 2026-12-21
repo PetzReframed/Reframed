@@ -50,8 +50,8 @@ export function bindDrawOrder(doc, clock = globalThis) {
   // The room in view, the drawings of its sprites in the order drawn, and the offset of each in the last update.
   let scene = null, order = [], offsets = new Map();
   // A toy as the sort needs it. The cursor marks a toy as it grabs it, and a clock marks itself as it comes to hang.
-  function toySprite(view, toy) {
-    const rect = drawnRect(toy), kind = toy.dataset.toyKind;
+  function toySprite(view, toy, rect = drawnRect(toy)) {
+    const kind = toy.dataset.toyKind;
     if (!rect) return null;
     const held = scene.dataset.heldToy === toy.id || toy.dataset.held;
     const hangs = (kind === "cuckoo-clock" || toy.dataset.wallFrame !== undefined) &&
@@ -94,8 +94,11 @@ export function bindDrawOrder(doc, clock = globalThis) {
         offsets.set(view, offset);
       } else if (view.matches(".movable-toy, .nursery-prop") && toy?.id && !held.has(toy) &&
                [view, toy].every(node => node.getAttribute("display") !== "none")) {
+        // FixZOrder uses GetLevitateRect for overlap and depth (0x5e6181, 0x5e621c). A block host draws
+        // its members in its own place in the room's sort (Sprite_Block_X1::Draw, 0x61a843).
+        if (toy.dataset.blockStructure === "member") continue;
         if (toy.dataset.tubSlot !== undefined) floating.push(view);
-        else sprite = toySprite(view, toy);
+        else sprite = toySprite(view, toy, detail.blocks?.get(toy)?.rect);
       }
       if (sprite) sprites.set(view, sprite);
     }
@@ -118,7 +121,7 @@ export function bindDrawOrder(doc, clock = globalThis) {
     }
     const drawn = order.flatMap(view => {
       const toy = babies.get(view)?.holds;
-      return toy ? [view, toy.ownerSVGElement] : [view];
+      return toy ? [view, toy.ownerSVGElement] : detail.blocks?.get(view.firstElementChild)?.layers ?? [view];
     });
     // Sprite_BathTub_X1::Draw draws its guests before the tub's front (BathTub RVA 0x2f44–0x2fb0).
     if (floating.length) drawn.unshift(...floating, scene.querySelector("#bathtub-front").ownerSVGElement);

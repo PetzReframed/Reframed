@@ -292,6 +292,29 @@ test("a block let go gently above another one stands on it, and their records ke
   assert.equal(record(records, side).stack, base.id);
 });
 
+test("one host reports the tower's outer bounds and drawing order until the hand takes a piece", () => {
+  const {scene, drop} = room();
+  function drawings() {
+    const detail = {};
+    scene.dispatchEvent({type: "babyz-draw-order", detail});
+    return detail.blocks;
+  }
+  const base = drop(100, 300);
+  // The 32 by 33 drawing of a single block reaches ten further rows for this test.
+  assert.deepEqual(drawings().get(base).rect, [100, 300, 132, 343]);
+  const top = drop(100, 270), side = drop(125, 298);
+  const stack = drawings();
+  assert.deepEqual([...stack.keys()], [base]);
+  // The top stands at 275. The host already reaches 343 before the structure adds 20 above and 10 below.
+  assert.deepEqual(stack.get(base).rect, [100, 255, 157, 353]);
+  assert.deepEqual(stack.get(base).layers.map(view => view.querySelector().id), [side.id, base.id, top.id]);
+  top.listeners.pointerdown({...HAND, clientX: 116, clientY: 290});
+  const after = drawings();
+  assert.deepEqual(after.get(base).rect, [100, 280, 157, 353]);
+  assert.deepEqual(after.get(base).layers.map(view => view.querySelector().id), [side.id, base.id]);
+  assert.equal(after.get(top).layers, null);
+});
+
 test("a block let go gently away from every block lies by itself, and a thrown one stacks nowhere", () => {
   const {sounds, take, drop} = room();
   const base = drop(100, 300);
