@@ -167,6 +167,8 @@ EXPORTS = {
     PUSH_EVENT: 0x5f4c66,
     "?DoWM_COMMAND@PetzApp@@QAE_NPAUHWND__@@HJ@Z": 0x50bfe5,
     "?DoWM_TIMER@PetzApp@@QAEXXZ": 0x50ba3f,
+    "?DoWM_KEYDOWN@PetzApp@@QAEXPAUHWND__@@IJ@Z": 0x50dbf8,
+    "?DoWM_KEYUP@PetzApp@@QAEXPAUHWND__@@I@Z": 0x50dcb8,
     "?DoVoiceRec@PetzApp@@QAEXH@Z": 0x50ca65,
     "?HandleShlRequest_Photo@PetzApp@@QAEXXZ": 0x50e390,
     "?Push@CommandList@PetzApp@@QAEXABVShellRequest@@@Z": 0x50edab,
@@ -700,6 +702,20 @@ CODE = (
     # which answers the second record's short id less the first's, so the highest id comes first.
     (0x5df5b3, "833dcc717c00017e2168d3f65d0068380500008b0dcc717c00518b15c8717c0052ff1570846c00"),
     (0x5df6d3, "558bec83ec088b45088945fc8b4d0c894df88b55fc0fbf028b4df80fbf112bc2f7d88be55dc3"),
+    # DoWM_KEYDOWN accepts VK_SPACE outside shell mode 4. With the photo dialog open and the game
+    # in front it asks for the default button (DM_GETDEFID) and posts WM_COMMAND with that button's ID.
+    (0x50dc01, "837d0c200f85a7000000a158487c0083b894050000040f84950000008b0d60487c0033d28a512885d2747dff1548866c00"
+               "3945087572a160487c008378240074678b0d60487c008b512452ff1528866c00"),
+    (0x50dc52, "6a006a006800040000a160487c008b482451ff15b0856c00"),
+    (0x50dc6a, "8945fc8b55fcc1ea1081e2ffff000081e2ffff000081fa4b53000075206a008b45fc25ffff00005068110100008b0d6048"
+               "7c008b512452ff15cc866c00"),
+    # Otherwise key down sets the photo request at +0x29. DoWM_KEYUP clears it.
+    (0x50dca9, "a160487c00c6402901"),
+    (0x50dcbf, "837d0c207509a160487c00c6402900"),
+    # DoWM_TIMER checks the request and dialog flag and calls DoPhotoDialog with the saved kind at +0x34.
+    (0x50bad1, "8b0d60487c0033d28a512985d2744ca160487c0033c98a482885c975238b1558487c008b82100a00008945e06a008b0d60"
+               "487c008b5134528b4de0"),
+    (0x50bb11, "a158487c0033c98a88a206000085c9750a8b1560487c00c6422900"),
     # Sprite_BBar_X1::on_pic_button_pressed pushes shell request 9 and plays no sound.
     (0x652c2b, "558bec83ec14894decc745f0090000008d45f050b9d4597c00e862c1ebff8be55dc20400"),
     # The bar's constructor puts the camera button 13 right of and 43 below the lower-left bar's top-left and 17 and 12
@@ -1231,6 +1247,7 @@ CODE = (
 CALLS = {
     0x599db7: GET_CONCEPT, 0x4fcece: OPEN_BOOK_FILE, 0x4fd160: FILE_EXISTS, 0x500f4f: PHOTO_FOLDER,
     0x4fdd25: RESOURCE_PHOTO, 0x4fdd85: TAPE,
+    0x50bb0c: "?DoPhotoDialog@BabyPhotos@@QAEXW4EPhotoType@@PAUHWND__@@@Z",
     # SavePhoto writes with WriteDIB, update_photograph reads with OpenDIB, WriteDIB takes the bits' offset from
     # PaletteSize, and write_out_all_data_to_file opens the book for writing.
     0x503c03: "?WriteDIB@@YAHPBDPAX@Z", 0x4fdc73: "?OpenDIB@@YAPAXPBD@Z", 0x47694a: "?PaletteSize@@YAGPBX@Z",
@@ -1365,6 +1382,8 @@ STRCMP_CALLS = (0x674a1c, 0x6394aa, 0x56ab16, 0x63bfe4, 0x63c003, 0x63c022, 0x63
 # Calls through import slots, by call instruction.
 IMPORT_CALLS = {0x506b66: "EnableMenuItem", 0x50caa0: "RegOpenKeyExA", 0x50cb30: "RegQueryValueExA",
                 0x50cd39: "ShellExecuteA", 0x51d40f: "DialogBoxParamA", 0x4fd253: "DialogBoxParamA",
+                0x50dc2c: "GetForegroundWindow", 0x50dc4c: "SetForegroundWindow",
+                0x50dc64: "SendMessageA", 0x50dca1: "PostMessageA",
                 0x503d09: "CreateDirectoryA", 0x4fcf19: "fscanf", 0x4fd020: "fprintf", 0x5013f8: "DestroyWindow",
                 0x502fd9: "DestroyWindow", 0x63950f: "PlaySoundA", 0x674b42: "rand", 0x674b5e: "rand",
                 0x502e9c: "DialogBoxParamA", 0x502eea: "LoadStringA", 0x502f05: "SetDlgItemTextA",

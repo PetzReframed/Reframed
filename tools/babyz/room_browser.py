@@ -23,11 +23,12 @@ from tools.babyz.fireplace import FIRE, fireplace_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
 from tools.babyz.mirror import mirror_view
-from tools.babyz.nursery_browser import (BLOCKS, FRAME_PICTURES, SEEDS, WINDOW_SCRIPT, HouseRoom, RoomParts, frame_source,
-                                         held_audio, image_source, matching_saved_appearance, movable_dolls, play_foley, room_page,
-                                         room_toys, saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
+from tools.babyz.nursery_browser import (BLOCKS, BOOK_INSTRUCTIONS, FRAME_PICTURES, SEEDS, WINDOW_SCRIPT, HouseRoom,
+                                         RoomParts, frame_source, held_audio, image_source, matching_saved_appearance,
+                                         movable_dolls, play_foley, room_page, room_toys, saved_baby_identity,
+                                         saved_baby_portrait, saved_body_and_portraits,
                                          saved_center, saved_toy_placements, script_sounds, storage_panel, window_audio)
-from tools.babyz.nursery_preview import DOLLS
+from tools.babyz.nursery_preview import DOLLS, PICTURE_BOOKS
 from tools.babyz.page_modules import BUNNY_MODULE, BUTTERFLY_MODULE, ROOM_MODULES, inline_module
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view, holds_frames
 from tools.babyz.record_player import records_view, take_player
@@ -55,6 +56,7 @@ CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Clown Doll": "the clown doll", "Pink Rag Doll": "the pink rag doll",
                "Yellow Flowers Plant": "the yellow flowers plant"}
 TOY_LABELS = CARRIED | CLOSET_ONLY
+SAVED_TOYS = (*TOY_LABELS, *PICTURE_BOOKS)
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
                     "back, and the left or right arrow key to turn it.")
@@ -187,15 +189,16 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         # image and let room_toys draw each saved copy of a movable toy separately.
         spec = ROOMS[room]
         still = {toy for toy, _ in (*spec.larger, *spec.smaller) if toy not in CARRIED}
-        placements = saved_toy_placements(toy_placements.read_bytes(), (*TOY_LABELS, *still), room)
+        placements = saved_toy_placements(toy_placements.read_bytes(), (*SAVED_TOYS, *still), room)
         carried = [(toy, saved_center(records[0].rect, toy)) for toy, records in placements.items()
-                   if toy in TOY_LABELS and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
+                   if toy in SAVED_TOYS and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
         saved = sorted((p.record, toy, p.rect) for toy, records in placements.items() if toy in still for p in records)
         layers = room_layers(game_dir, room, module, colors, width, height, larger,
                              saved=[(toy, saved_center(rect, toy), rect) for _, toy, rect in saved])
     # A toy that the room's closets give the hand and its first fill does not place comes as a hidden model of the
     # closet's copies (babyz/rooms.md#the-closets).
     held = closet_toys(game_dir, room, module)
+    books = any(toy in PICTURE_BOOKS for toy, _ in carried)
     models = [toy for toy in held if placements is not None or toy not in dict(carried)]
     # The Medicine Bottle gives the hand copies of the hidden model of its Medicine Dropper, which the medicine cabinet
     # takes back (babyz/toys.md#the-medicine-dropper).
@@ -293,7 +296,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if pose_view is None:
         reach = bool(carried or models or room in ("Back Yard", "Family Room"))
         pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                    saved_appearance=saved_appearance, reach=reach,
+                                    saved_appearance=saved_appearance, reach=reach, books=books,
                                     table=room == "Clothes Closet", live=True, crawl=bool(blocks),
                                     blocks=bool(blocks), slide=room == "Back Yard", couch=room == "Family Room",
                                     pillow=room == "Attic", worn=worn)
@@ -335,8 +338,11 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         # piano's keys plays them and one on the drum's top beats it (babyz/toys.md#the-floor-piano,
         # babyz/toys.md#the-drum). It takes a seed box only by its lower part
         # (babyz/toys.md#the-seed-boxes-and-their-seeds).
+        if books:
+            instructions += BOOK_INSTRUCTIONS
         names = [TOY_LABELS[toy] for toy, _ in carried
-                 if toy not in ("Floor Piano", "Drum", "Medicine Bottle", "Block Bucket") and not toy.endswith(" Seeds")]
+                 if toy not in PICTURE_BOOKS and toy not in ("Floor Piano", "Drum", "Medicine Bottle", "Block Bucket")
+                 and not toy.endswith(" Seeds")]
         if names:
             instructions += (f" Press {either(names)} and drag to carry it. Let go to drop it, or let go while you move "
                              "it to throw it.")

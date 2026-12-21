@@ -223,6 +223,8 @@ In the reference installation every room's host file holds exactly that room's l
 
 Give [`room_browser`](../../tools/babyz/room_browser.py) a room's host file with `--toy-placements` to replace its first fill. An empty file leaves the room without those toys. The Record Player and BathTub still appear in their rooms. The [house page](travel.md#the-prepared-house-page) takes a directory of these files. The [Nursery](nursery.md#first-entry-toy-placement) and [Kitchen](kitchen.md#saved-records) have their own sets of toys.
 
+All seven rooms restore [picture books](toys.md#the-picture-books) from the host file. A book starts on its saved spread (1 through 5), or spread 1 if the record has no valid page. Its left and right edges turn pages and its middle is the grip. On the house page a book on another room's floor or in the Toy Chest keeps the corresponding Nursery shelf slot empty.
+
 The five other rooms recognize the toys they carry from first fills and closets by installed module path. You can pick up the Attic's Brown Rag Doll, the Family Room's Teddy Bear and the Playroom's [dolls](toys.md#the-dolls). The Family Room also lets you move the [Tall Green Plant](toys.md#the-potted-plants). A point centres the resting frame. A full rectangle puts a frame of the same size at its top left, or centres a different frame on it. The 3D toys use the midpoint. The page clips the toys to the room. Movable copies keep their saved size, gravity, floor offset, friction and elasticity. They start in file order so a tie in the first depth sort keeps that order. The stationary toys stay in the image behind the movable ones. Each closet gets a separate hidden model so a fresh toy cannot inherit a saved one's settings.
 
 These five pages read the default class, number 0. This skips the single seeds in a seed box's module and the butterfly in the Flowers module. Missing modules, unsupported toys and container slots are skipped. The pages import placements and the listed properties. A toy's own extra state, such as the car's heading or whether a clock fell off the wall, starts at its usual value. The reference files contain one copy of each first-fill toy. The [authored tests](../../tests/babyz/test_room_toys.py) cover repeated copies, including repeated session IDs.
@@ -525,6 +527,7 @@ Carry a [Rag](toys.md#the-rag) from the Kitchen to the bath, or bring a Towel to
 
 | Bug | Summary |
 | --- | --- |
+| [Saved picture books disappeared outside the Nursery](bugs/port/books-outside-the-nursery.md) | The other six rooms skipped the book when importing their host records, making its title available on the shelf again. |
 | [The Back Yard ran slowly](bugs/port/slow-back-yard.md) | The bunny moved slowly and had too few chances to visit. The same delay stretched the waits between outdoor sounds. |
 | [Butterflies moved slowly and visited too rarely](bugs/port/slow-butterflies.md) | An incorrect update interval stretched flight, visits and the time between signals to the baby. |
 | [Sitting down slowed care](bugs/port/slow-seat-updates.md) | The couch and slide now use the same update interval as the crib. |

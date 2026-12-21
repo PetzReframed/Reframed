@@ -462,6 +462,8 @@ class SavedToyPlacement(NamedTuple):
     adjectives: tuple[int, ...] = ()
 
 
+BOOK_INSTRUCTIONS = " Press a book's left or right edge to turn a page. Drag the middle to carry it."
+
 # The Nursery's first fill, each of the six doll modules and any books taken from the shelf (babyz/nursery.md).
 SAVED_TOYS = ("Red Picture Frame", "Rubber Star Ball", "Milk Bottle", "Intercom", *sorted(DOLLS), "Rattle",
               *PICTURE_BOOKS)
@@ -1031,6 +1033,18 @@ def bubble_layer(game_dir: Path, room: str, width: int, height: int, colors: lis
             f'data-room="{room}" aria-hidden="true">' + "".join(groups) + "</g></svg>")
 
 
+def picture_book_sounds(resources: Path, language: str, names) -> dict:
+    from tools.babyz.closet import slug
+
+    sounds = {}
+    for book, strip in PICTURE_BOOKS.items():
+        if book in names:
+            module = PeFile(resources / f"Toyz/{book}.toy")
+            sounds[slug(book)] = sound_bank(module, module, language, "SOUNDS_" + strip,
+                                             {"open": range(9), "turn": range(9, 16)})
+    return sounds
+
+
 def doll_sounds(resources: Path, language: str, names) -> tuple[dict, list]:
     """The doll modules' own recordings for each room's pickup, drop and contact events."""
     sounds, calls = {}, []
@@ -1147,7 +1161,13 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         sounds["ground"] = sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", grounds)
         calls += [(f"surface-{ground}", f'playFoley(toySounds.ground, "{ground}")') for ground in grounds]
     plastic = {"Floor Piano", "Drum", "Train", "Plane", "Block Bucket", "Intercom"} & set(names) | plants
-    if plastic or {"Firetruck", "Rattle"} & set(names):
+    books = picture_book_sounds(resources, language, names)
+    sounds.update(books)
+    for kind in books:
+        calls += [(f"{kind}-{event}", f'playFoley(toySounds["{kind}"], "open")') for event in ("pickup", "drop")]
+        calls += [(f"{kind}-contact", 'playFoley(toySounds.plastic, "contact")'),
+                  (f"{kind}-turn", f'playFoley(toySounds["{kind}"], "turn")')]
+    if plastic or books or {"Firetruck", "Rattle"} & set(names):
         sounds["plastic"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                         {"contact": PLASTIC_DROP}) if shared else {})
     if plastic:
@@ -2053,7 +2073,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
         picture_script = Path(__file__).with_name("picture_frame.mjs").read_text(encoding="utf-8")
     # The bookshelf shows its books below the other props, and its buttons scroll it (babyz/nursery.md). The closets'
     # module imports this one, so it is imported here.
-    from tools.babyz.closet import closet_scripts, closet_toys, room_closets, slug
+    from tools.babyz.closet import closet_scripts, closet_toys, room_closets
     books = [toy for toy in closet_toys(game_dir, "Nursery", room) if toy in PICTURE_BOOKS] if play_nursery else []
     movable_toys.extend(book for book in PICTURE_BOOKS
                         if book in placements and (game_dir / "Resource/Toyz" / f"{book}.toy").is_file())
@@ -2254,11 +2274,7 @@ document.addEventListener("babyz-mobile-spin", () => playFoley(propSounds, "spin
 const cribSounds = JSON.parse(document.getElementById("crib-audio").textContent);
 document.addEventListener("babyz-crib-sound", event => playFoley(cribSounds, "crib", event.detail));"""
     if book_names:
-        book_sounds = {}
-        for book in book_names:
-            module = PeFile(game_dir / "Resource/Toyz" / f"{book}.toy")
-            book_sounds[slug(book)] = sound_bank(module, module, language, "SOUNDS_" + PICTURE_BOOKS[book],
-                                                 {"open": range(9), "turn": range(9, 16)})
+        book_sounds = picture_book_sounds(game_dir / "Resource", language, book_names)
         data += f'<script type="application/json" id="picture-book-audio">{json.dumps(book_sounds)}</script>\n'
         lines += """
 for (const [kind, bank] of Object.entries(JSON.parse(document.getElementById("picture-book-audio").textContent))) {
