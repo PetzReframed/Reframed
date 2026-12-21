@@ -1527,6 +1527,36 @@ test("a fudger with a lead slows down later and passes its aim before it comes b
   assert.deepEqual(aim(0), [-2, -6, -7, -8, -8, -8, -8]);
 });
 
+test("a crawler chooses a stride before turning in place toward the player", () => {
+  for (const [x, y, energy, strideDraws] of [
+    [300, 455, 60, 1],  // A short distance takes the 99 percent draw.
+    [300, 590, 60, 0],  // Far enough for a fast stride but below the sharp turn threshold.
+    [300, 720, 60, 1],  // A long turn away from the cursor takes the zero percent draw.
+    [300, 720, 10, 2],  // Tired as well, so also draw for a slower stride.
+    [300, 100, 60, 1],  // The waypoint below the horizon reverses the direct aim.
+    [990, 640, 60, 0],  // Far to the side, the turn is smaller than 80.
+  ]) {
+    const words = [804, 0, 0, 0, 0, 4, 0, 8, 8];
+    const state = createBabyState({getElementById: () => null}, draws(words), () => baby.binding);
+    const baby = idleBaby({state, crawl: true, live: true, spins: true, words,
+                           stored: { energy: "50", fullness: "50"}});
+    baby.land();
+    baby.update();
+    baby.moveTo(300, 741);
+    baby.update();
+    baby.moveTo(300, 400);
+    baby.update();
+    assert.equal(baby.turn(), "128");
+    state.development[0] = 1;
+    baby.nodes["babyz-storage"].dataset.energy = String(energy);
+    baby.pointer("pointermove", x, y);
+    // Draw the babble, phoneme, initial gaze and tired check in every case.
+    baby.words.push(0, 0, 0, 0, 0, 0);
+    assert.deepEqual(baby.update(), ["idle-5-4-0"]);
+    assert.equal(baby.words.length, 2 - strideDraws, [x, y, energy].join(","));
+  }
+});
+
 test("a baby turned away spins in place toward the player before its plan goes on", () => {
   // The baby crawls out at the room's bottom edge and is turned back to turn 128 as above, and is then moved into
   // the room, where the babble can be drawn.

@@ -7279,7 +7279,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         goals.setPlanStepStatus(3);
         return;
       }
-      random();
+      // Even a turn in place chooses the stride that the spin replaces (0x56324e–0x5632de).
+      // A page with no pointer yet can only make the unconditional tired draw.
+      const point = handPoint();
+      if (point) {
+        const from = drawPoint(drawRect());
+        const angle = pointAngle(from, walkTarget({point}));
+        const delta = Math.abs(normalizeTurn(turn - (angle === 0x7fff ? 0 : angle)));
+        chooseStride(11, Math.round(Math.hypot(point[0] - from[0], point[1] - from[1])), delta);
+      } else random();
       if (carried && baby.development[0] < 1) {
         endLocomotion();
         goals.setPlanStepStatus(4);
@@ -7846,6 +7854,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const angle = pointAngle(chest, drawPoint(targetRect(move)));
     return Math.abs(normalizeTurn(turn - (angle === 0x7fff ? 0 : angle))) <= move.tolerance;
   }
+  function chooseStride(mode, distance, delta) {
+    // Action 35 has zero chance and still takes a draw on a long, sharp turn (0x562f21–0x562f84).
+    const crawler = baby.development[0] >= 1;
+    if (crawler && distance > 200 && delta > 80) random();
+    const tired = percentChance(tiredLevel());
+    if (!crawler || carried || (mode !== 11 && !targetCrawls)) return;
+    const scaled = Math.trunc(distance * (1 + Math.abs(Math.abs(turn) - 64) / 64));
+    return !tired && (scaled > 200 || mode === 9) ? 72 : percentChance(99) ? 15 : 71;
+  }
   function walkOn(move) {
     // State 33's completed pop for a toy, in locomotion mode 0 (VA 0x561687). A baby whose draw rectangle lies outside
     // the shell rectangle turns toward the toy's draw point at once and walks on. Otherwise the step ends with status 3
@@ -7895,23 +7912,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     }
     // State 33 measures the distance to the final target, but turns toward the current waypoint.
-    // Action 35 has zero chance and still takes a draw on a long, sharp turn (0x562f21–0x562f84).
     const crawler = baby.development[0] >= 1;
     const angle = pointAngle([x, y], move.walkAim ?? walkTarget(move));
     const aim = angle === 0x7fff ? 0 : angle;
     const delta = Math.abs(normalizeTurn(turn - aim));
-    if (crawler && move.distance > 200 && delta > 80) random();
-    const tired = percentChance(tiredLevel());
+    const action = chooseStride(move.mode, move.distance, delta);
     if (carried && (!carryLive || !crawler)) {
       endLocomotion();
       goals.setPlanStepStatus(4);
       return false;
-    }
-    let action;
-    if (!carried && targetCrawls && crawler) {
-      // Choose a stride before the spin check, but only draw a script for a stride actually taken.
-      const distance = Math.trunc(move.distance * (1 + Math.abs(Math.abs(turn) - 64) / 64));
-      action = !tired && (distance > 200 || move.mode === 9) ? 72 : percentChance(99) ? 15 : 71;
     }
     // A spin replaces a stride without costing energy. Only a stride rearms it (0x563305–0x5633cf).
     if (crawler && move.allowSpin && delta > 30 && move.distance > 130 && move.distance < 260) {
