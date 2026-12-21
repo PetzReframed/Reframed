@@ -219,7 +219,8 @@ def check_entry_scripts(page):
         result = page.evaluate("""draw => {
           const regular = Math.random;
           try {
-            Math.random = () => { Math.random = regular; return draw / 32768; };
+            // Restart also chooses the baby's initial expression before drawing the sitting script.
+            Math.random = () => draw / 32768;
             document.getElementById("pose-play").click();
           } finally {
             Math.random = regular;
