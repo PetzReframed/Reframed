@@ -37,7 +37,7 @@ function element({dataset = {}, hidden = false} = {}) {
 // shows it where the page keeps photos.
 const CAMERA = "10,729,45,764";
 
-function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false} = {}) {
+function housePage(entries = [], {camera = false, movable = false, first, shortcuts = false, tips} = {}) {
   const storage = memoryStorage(entries);
   const rooms = new Map(BUTTONS.map(([room]) => {
     const scene = element(), baby = element({dataset: {houseBaby: ""}}), section = element({dataset: {room}});
@@ -55,6 +55,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
   const navButton = element({dataset: {rect: NAV}});
   navButton.setAttribute("aria-label", "House Navigation");
   const banner = element({hidden: true}), label = element();
+  if (tips) banner.dataset.tips = JSON.stringify(tips);
   const barImages = ["1", "2"].map(barState => element({dataset: {barState}, hidden: true}));
   const cameraButton = camera ? element({dataset: {rect: CAMERA}}) : null;
   const cameraImages = camera ? ["1", "2"].map(cameraState => element({dataset: {cameraState}, hidden: true})) : [];
@@ -130,10 +131,12 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     doc.fire(event.type, event);
     return true;
   };
-  const timers = [];
+  const timers = [], delays = [];
   const clock = {
+    Math: {random: () => 0},
     setTimeout(callback, delay) {
-      assert.equal(delay, 30);
+      if (!tips) assert.equal(delay, 30);
+      delays.push(delay);
       timers.push(callback);
       return callback;
     },
@@ -152,7 +155,7 @@ function housePage(entries = [], {camera = false, movable = false, first, shortc
     return event;
   }
   return {
-    storage, rooms, bar, barImages, house, images, buttons, navButton, controls, heading, storageLine, events, timers,
+    storage, rooms, bar, barImages, house, images, buttons, navButton, controls, heading, storageLine, events, timers, delays,
     doc, pointer, cameraButton, grip, microphone, banner, label, shortcutsByName,
     cameraState: () => cameraImages.find(image => !image.hidden)?.dataset.cameraState ?? "0",
     tick() {
@@ -198,6 +201,24 @@ test("the bar only opens a panel with a free hand and gives help for the room ju
   assert.equal(doc.getElementById("house-help-room").textContent, "Kitchen");
   assert.equal(doc.getElementById("house-help-hints").textContent, "Kitchen hints");
   assert.ok(!shortcutsByName.get("web").panel.open);
+});
+
+test("timed tips skip unavailable controls, let focus speak first and fit the middle of the strip", () => {
+  const tips = [{text: "Feed", chance: 3, ticks: 200}, {text: "Talk", needs: "babyz-mic-button", chance: 1, ticks: 200},
+                {text: "Hold", chance: 1, ticks: 200}];
+  const {banner, label, controls, navButton, tick, delays} = housePage([], {tips});
+  label.getComputedTextLength = () => label.textContent === "Hold" ? 1500 : 100;
+  tick();
+  assert.equal(banner.hidden, false);
+  assert.equal(label.textContent, "Hold");
+  assert.equal(label.getAttribute("textLength"), "910");
+  controls.fire("focusin", {target: navButton});
+  assert.equal(label.getAttribute("textLength"), null);
+  tick();
+  assert.equal(label.textContent, "House Navigation");
+  controls.fire("focusout", {target: navButton});
+  assert.equal(label.textContent, "Feed");
+  assert.deepEqual(delays, [30, 6000, 6000]);
 });
 
 test("the banner follows the lit room, clears on travel and names the controls for keyboard focus", () => {

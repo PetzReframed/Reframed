@@ -18,7 +18,7 @@ from tests.babyz.test_house_travel import BAR, HOUSE, Page
 from tests.babyz.test_installed_rooms import immediate
 from tools.babyz.baby_book import BOOK_BITMAPS
 from tools.babyz.house_browser import (BAR_FILMSTRIP, CAMERA_BUTTON, FIRST_ROOM, HOUSE_BUTTONS, HOUSE_FILMSTRIP,
-                                       HOUSE_TILE, MIC_BUTTON, MIC_METER, NAV_BUTTON, NAV_OFFSET, SHORTCUTS, house_layout,
+                                       HOUSE_TILE, MIC_BUTTON, MIC_METER, NAV_BUTTON, NAV_OFFSET, SHORTCUTS, banner_tips, house_layout,
                                        write_house_page)
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_browser import sound_bank
@@ -520,6 +520,17 @@ class InstalledTravelTests(unittest.TestCase):
             for name, index in (("adopt", 0), ("web", 1), ("help", 4)):
                 at = start + 26 * index
                 self.assertEqual((self.value(at), self.value(at + 13)), SHORTCUTS[name][1][corner])
+
+    def test_banner_cycle_checks_frequency_and_loads_the_selected_duration(self):
+        tips = banner_tips(PeFile(GAME / LIBRARY))
+        self.assertEqual(len(tips), 31)
+        self.assertEqual({t["ticks"] for t in tips}, {200})
+        self.assertEqual({t["chance"] for t in tips}, {1, 3})
+        self.assertFalse(any("Screen Saver" in t["text"] or "www." in t["text"] for t in tips))
+        self.assertEqual(self.code(0x64b708, 6), bytes.fromhex("f7b930020000"))
+        self.assertEqual(self.called(0x64b733), 0x64b8b6)
+        self.assertEqual(self.code(0x64b8da, 12), bytes.fromhex("8b913c47000089904c470000"))
+        self.assertEqual(self.code(0x64b534, 9), bytes.fromhex("8b91fc0b000083ea01"))
 
     def test_banner_caps_and_bar_labels(self):
         frames = frames_of(PeFile(GAME / LIBRARY), "FONTBAR")

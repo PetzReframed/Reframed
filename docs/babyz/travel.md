@@ -90,6 +90,10 @@ With `--toy-placements-dir`, the preparer looks for each room's [host file](room
 
 **The banner.** Move the pointer over a room or a button, or tab to it, to see its name along the bottom of the room. The banner uses the three frames of `FONTBAR` from the resource library. The 55 and 57 pixel caps stay at the corners, and the strip between them starts ten pixels lower. The original positions and draws them at VA `0x64b995` and `0x64c2f4`. House Navigation, Digital Camera and Voice Recognition Microphone take their names from the bar at `0x65525d`, `0x654ef5` and `0x65553c`. The page uses browser text for the label.
 
+Between labels, the banner cycles through 31 tips from `BCYCLE_GLOBAL`. [The house builder](../../tools/babyz/house_browser.py) leaves out instructions for the original mouse bindings, unavailable commands and the retail website. The page skips advice about a hidden camera, microphone, word selector or Adoption Center. A button label takes priority. Moving away shows the current tip again. A long line fits between the caps.
+
+`BannerSprite::RunAlways` mixes the rows by swapping pairs, checks a row's frequency and advances the display counter once per update (`0x64b534–0x64b777`). `SetBanner` copies the duration at `0x64b8da`. The page uses one timer for the 200 updates, about six seconds. It avoids consecutive repeats when another eligible tip is available. The [installed comparison](../../tests/babyz/test_installed_travel.py) checks the row timing and frequency. [The page tests](../../tests/babyz/house-travel.test.mjs) check interruptions and the available controls.
+
 **Adoption Center, Web and Help.** In the stock house, press the Adoption Center button to give a new baby a name and appearance. Cancel leaves any edits to the current baby alone. For twins or a particular outfit use [Adopt with a code](storage.md#enter-a-code-in-the-stock-house) above the room. A house prepared for just one baby has no Adoption Center.
 
 Help shows the current room's instructions and how to move around the house. Web offers links to the project and the Babyz guide. The browser only opens a site when the player chooses a link. These dialogs replace the original program's adoption command, external website and help viewer. They leave play running.
@@ -115,7 +119,7 @@ The stock house takes one selected baby around the house. The page binds that ba
 ### What the house page leaves out
 
 - The frame an arriving baby starts from. The page starts the way in from the entry action's last frame. What `SwitchToNewEnvironment` leaves the baby showing was not traced, and neither was the size of the location sprite that the baby goes to, which the page takes as the point itself.
-- The banner's rotating messages. A page prepared with `--voice` adds the microphone ([voice recognition](voice-recognition.md#in-the-browser)), and a page the game's server serves has the camera ([the camera](photos-and-baby-book.md#the-camera-on-the-house-page)).
+- Context messages for individual room objects. A page prepared with `--voice` adds the microphone ([voice recognition](voice-recognition.md#in-the-browser)), and a page the game's server serves has the camera ([the camera](photos-and-baby-book.md#the-camera-on-the-house-page)).
 - Scrolling the room inside a smaller shell. Both layouts show the full background, as the standalone room pages do.
 - The original runs only the room the player is in. The page's other rooms are hidden and take no press, but an animation started in a room before the player left runs to its end out of sight.
 - [Play Together](storage.md#play-together) runs up to three babies together in the Playroom. The other rooms still take a single baby. The extra babies wait while the player is away. They do not yet react to one another as play partners.

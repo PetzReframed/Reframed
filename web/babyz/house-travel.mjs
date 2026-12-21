@@ -122,13 +122,52 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       panel.showModal();
     });
   }
+  const tips = JSON.parse(banner?.dataset.tips ?? "[]");
+  let nextTip = 0, hint, controlLabel;
+  function drawBanner() {
+    const text = controlLabel || hint;
+    banner.hidden = !text;
+    if (!text || label.textContent === text) return;
+    label.textContent = text;
+    // Preserve the decorative end caps even when the browser uses a wider fallback font.
+    label.removeAttribute("textLength");
+    if (label.getComputedTextLength?.() > width - 114) {
+      label.setAttribute("lengthAdjust", "spacingAndGlyphs");
+      label.setAttribute("textLength", String(width - 114));
+    }
+  }
   function showLabel(button) {
     if (!banner) return;
-    const text = button && (button === cameraButton ? "Digital Camera" :
+    controlLabel = button && (button === cameraButton ? "Digital Camera" :
       button === mic ? "Voice Recognition Microphone" : button.getAttribute("aria-label"));
-    if (text && label.textContent !== text) label.textContent = text;
-    banner.hidden = !text;
+    drawBanner();
   }
+  function cycle() {
+    // BannerSprite::RunAlways swaps random pairs at the start of a pass, then checks the
+    // row's frequency (0x64b5b5–0x64b733). Never point to a control unavailable on this page.
+    const draw = n => (Math.floor(clock.Math.random() * 32768) >> 2) % n;
+    let fallback;
+    for (let tries = 0; tries < tips.length * 4; tries++) {
+      if (!nextTip) {
+        for (let i = 0; i < tips.length; i++) {
+          const a = draw(tips.length), b = draw(tips.length);
+          [tips[a], tips[b]] = [tips[b], tips[a]];
+        }
+      }
+      nextTip = (nextTip + 1) % tips.length;
+      const tip = tips[nextTip];
+      if (tip.needs && doc.getElementById(tip.needs)?.hidden !== false) continue;
+      fallback ??= tip;
+      if (draw(tip.chance) === 0 && tip.text !== hint) {
+        fallback = tip;
+        break;
+      }
+    }
+    hint = fallback?.text;
+    drawBanner();
+    clock.setTimeout(cycle, (fallback?.ticks ?? 200) * 30);
+  }
+  if (tips.length) clock.setTimeout(cycle, 30);
   controls.addEventListener("focusin", ({target}) => {
     if (handFree() && (target === navButton || target === cameraButton || target === mic || target.dataset.room ||
         shortcuts.some(item => item.button === target))) {

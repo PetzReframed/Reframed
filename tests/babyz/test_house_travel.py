@@ -164,6 +164,8 @@ class HousePageTests(unittest.TestCase):
         library.update(filmstrip("HOUSENAV", house))
         library.update(filmstrip("FONTBAR", [("Left", (0, 0, 5, 4), 11), ("Middle", (5, 1, 8, 4), 12),
                                               ("Right", (8, 0, 14, 4), 13)]))
+        line = b"\tX\t0 0 0 0 -1 -1 -1 -1 -1 -1 0 3 200 0\r\n"
+        library["TXT", "BCYCLE_GLOBAL"] = b"".join(b"Tip " + str(i).encode() + line for i in range(1, 48))
         library["TXT", "SOUNDS_BBAR_X1"] = b"Sounds root path=Art\\Sprites\\BBar_X1\\Sounds\r\nbutton01.wav\r\n"
         library["TXT", "SOUNDS_HOUSENAV"] = b"Sounds root path=Art\\Sprites\\HouseNav\\Sounds\r\nhousebutton.wav\r\n"
         # Both ends of each Intercom group. The cursor keeps the sounds in the same module as its list.
@@ -670,6 +672,10 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual((controls["data-size"], controls["data-first-room"], "hidden" in controls),
                          ("64,48", "Playroom", True))
         banner = page.having("id", "house-banner")[0][1]
+        tips = json.loads(banner["data-tips"])
+        self.assertEqual(tips[0], {"text": "Tip 5", "chance": 3, "ticks": 200, "needs": None})
+        self.assertEqual(tips[1]["needs"], "house-adopt-button")
+        self.assertNotIn("Tip 40", [tip["text"] for tip in tips])
         self.assertIn("hidden", banner)
         self.assertIn(f"top:{100 * 44 / 48}%;width:100.0%;height:{100 * 4 / 48}%", banner["style"])
         self.assertIn('x="5" y="1" width="53" height="3"', html)

@@ -190,6 +190,33 @@ def rect_text(rect: tuple[int, int, int, int]) -> str:
     return ",".join(map(str, rect))
 
 
+def banner_tips(library: PeFile) -> list[dict]:
+    """Read the global cycle, keeping advice that applies to the browser controls."""
+    if not any((r.kind, r.name) == ("TXT", "BCYCLE_GLOBAL") for r in library.resources):
+        return []
+    # One-based rows of the stock table. Leave out the Windows menus, retail downloads, screen
+    # saver, unsupported actions and instructions for the original mouse bindings.
+    supported = {5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 21, 23, 26, 29, 30, 31, 32,
+                 34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 46}
+    requires = {6: "house-adopt-button", 9: "babyz-mic-button", 11: "babyz-mic-button"}
+    for row in (12, 13, 14, 17, 18, 23, 26, 32, 42):
+        requires[row] = "babyz-say-word"
+    for row in (19, 21, 38, 41):
+        requires[row] = "house-camera-button"
+    tips = []
+    for row, line in enumerate(library.get("TXT", "BCYCLE_GLOBAL").decode("cp1252").splitlines(), 1):
+        if row not in supported:
+            continue
+        parts = line.rstrip("\0").rsplit(None, 15)
+        if len(parts) != 16 or parts[1] != "X" or not all(v.isdecimal() for v in parts[-3:-1]):
+            raise AssetError(f"Invalid Babyz banner tip in BCYCLE_GLOBAL row {row}")
+        chance, ticks = map(int, parts[-3:-1])
+        if chance < 1 or not 1 <= ticks <= 10000:
+            raise AssetError(f"Invalid Babyz banner timing in BCYCLE_GLOBAL row {row}")
+        tips.append({"text": parts[0], "chance": chance, "ticks": ticks, "needs": requires.get(row)})
+    return tips
+
+
 def house_banner(library: PeFile, colors: list[str], width: int, height: int) -> str:
     # BannerSprite::set_draw_position and draw_font_bar (0x64b995, 0x64c2f4) put the caps at the bottom
     # corners of the shell. Only the plain middle needs to fill the space between them.
@@ -203,7 +230,8 @@ def house_banner(library: PeFile, colors: list[str], width: int, height: int) ->
                 f'preserveAspectRatio="none" href="{frame_source(frame, colors)}"/>')
 
     start, end = left["width"], width - right["width"]
-    return (f'<div id="house-banner" hidden aria-hidden="true" style="position:absolute;pointer-events:none;'
+    tips = escape(json.dumps(banner_tips(library), separators=(",", ":")))
+    return (f'<div data-tips="{tips}" id="house-banner" hidden aria-hidden="true" style="position:absolute;pointer-events:none;'
             f'z-index:998;{style}"><svg viewBox="0 0 {width} {h}" width="100%" height="100%">'
             f'{piece(left, 0, start)}{piece(middle, start, end - start)}{piece(right, end, width - end)}'
             f'<text id="house-banner-label" x="50%" y="{h - middle["height"] / 2}" text-anchor="middle" '
