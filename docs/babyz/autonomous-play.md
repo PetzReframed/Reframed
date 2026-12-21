@@ -1359,6 +1359,7 @@ These deviations remain:
 
 | Bug | Summary |
 | --- | --- |
+| [Approaching a moving instrument](bugs/port/approaching-a-moving-instrument.md) | A baby kept looking at the old location and could take a slow stride even when rested. |
 | [A crying baby refused the requested toy](bugs/port/a-crying-baby-refused-the-requested-toy.md) | A crying baby watches the toy it asked for and skips its refusal when offered that toy. |
 | [Butterflies moved slowly and visited too rarely](bugs/port/slow-butterflies.md) | An incorrect update interval stretched flight, visits and the time between signals to the baby. |
 | [Sitting down slowed care](bugs/port/slow-seat-updates.md) | A couch, slide, pillow, book or instrument stretched the interval between care updates. |

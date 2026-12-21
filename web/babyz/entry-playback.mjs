@@ -3585,7 +3585,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goToInstrument(toy) {
       const [x, y] = drawPoint(heldRect(toy)), [bx, by] = drawPoint(drawRect());
       const px = by > y - 75 ? x + (bx >= x ? 100 : -100) : x;
-      return locomoteToPoint([px, Math.max(y - 100, floorAt(px) + 20)], {watch: [x, y]});
+      return locomoteToPoint([px, Math.max(y - 100, floorAt(px) + 20)], {mode: 9, watch: toy});
     },
     // How far the bottom of the baby's draw rectangle lies below the instrument's (slot +0x38, 0x571e97-0x571eb3).
     bottomBelow: toy => drawRect()[3] - heldRect(toy)[3],
@@ -7301,9 +7301,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // after the pop of each action it pushes, with the distance to the target. Byte 0x466c says whether the baby looks
     // at the player: always on the way to the cursor and never closer than 100 pixels to another target. Farther off it
     // is drawn again at a percentChance(90), at 10 percent. Otherwise the baby looks at the target. A sprite at field
-    // 0x4690 takes the place of all that (VA 0x564656-0x5646dd): `watch`, its draw point.
+    // 0x4690 takes the place of all that (VA 0x564656-0x5646dd). The mirror has a fixed point.
+    // An instrument can move while the baby crawls toward the original approach point.
     if (move.watch) {
-      look("follow", {at: () => move.watch});
+      if (Array.isArray(move.watch)) look("follow", {at: () => move.watch});
+      else lookAt(move.watch);
       return;
     }
     if (!move.toy && !move.point) move.toUser = true;

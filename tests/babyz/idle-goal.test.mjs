@@ -1840,6 +1840,28 @@ test("the Floor Piano's event 17 draws goal 22 from context 0, and event 13 puts
   assert.deepEqual(play(17, false), [false, ["babble"]]);
 });
 
+test("a short first crawl watches the moving Floor Piano but heads for the original approach point", () => {
+  for (const [energy, frame] of [[50, "#crawl-72-1"], [18, "#idle-crawl-2-0"]]) {
+    const piano = movableToy(400, 720);
+    piano.dataset.toyKind = "floor-piano";
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, instrument: true, entry: "24,24",
+                           toys: [piano], words: Array(300).fill(80),
+                           stored: {development: "1,0,0,0", energy: String(energy), fullness: "50"}});
+    // The approach point (400, 620) is exactly 200 scaled pixels away. A tired baby takes action 15.
+    baby.moveTo(300, 620);
+    baby.entered();
+    baby.binding.pushed({event: 17, toy: piano, sprite: {type: 37, kind: 6, noisy: 100, toy: piano}});
+    baby.update();
+    assert.equal(baby.resumes().at(-1), "playMusic");
+    piano.setAttribute("transform", "translate(100 740)");
+    assert.deepEqual(baby.looks().at(-1), ["follow", [100, 740]]);
+    baby.updates(4);
+    assert.equal(baby.href(), frame);
+    baby.updates(3);
+    assert.deepEqual(baby.looks().at(-1), ["follow", [100, 740]]);
+  }
+});
+
 function musicPair() {
   const toy = roomToy("piano", "floor-piano", 500, 720);
   const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, instrument: true,
