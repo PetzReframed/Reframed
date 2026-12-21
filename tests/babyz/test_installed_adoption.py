@@ -420,7 +420,7 @@ assert.equal(typeof stock.frames[1123].frame, "string");
         stock = live_frames(module, colors, {0: poses[0]})
         appearances = house_appearances(module, colors, {"frames": [0], "poses": poses}, stock)
         # The generated save carries a different variation from the adoption code's numeric prefix.
-        sections = adoption_appearance(module, AdoptionCode("BRB", 20, (), 50, False))
+        sections = adoption_appearance(module, AdoptionCode("BRB", 1, (), 50, False))
         rows = [list(map(int, numbers(row))) for row in sections["ballz info"]]
         rows[63][0] = 43
         rows[63][5] += 1
@@ -434,11 +434,14 @@ assert.equal(typeof stock.frames[1123].frame, "string");
         # Include one custom marking before the stock spots so both direction and insertion order matter.
         sections["paint ballz"].insert(0, "63 45 3 0 -4 35 -1 0 -1 -1 -1 0")
         paint = [" ".join(f"{v:g}" for v in numbers(row)) for row in sections["paint ballz"]]
+        # The first strand keeps its parent but changes offset, color, size and stock texture.
+        sections["add ball"][18] = f"63 12 -92 -10 17 244 0 1 0 -1 17 8 0 {len(sections['texture list']) - 1}"
+        added = [" ".join(f"{v:g}" for v in numbers(row)) for row in sections["add ball"]]
         reference = packed_form(live_frames(module, colors, {0: poses[0]}, sections))
         cache = ("[Texture List]\n" + "\n".join(sections["texture list"]) + "\n[Ballz Info]\n" +
                  "\n".join(sections["ballz info"]) + "\n[256 Eyelid Color]\n41\n[Paint Ballz]\n" +
-                 "\n".join(paint) + "\n").encode("ascii")
-        save = house_save(1_800_000_000, cache=cache)
+                 "\n".join(paint) + "\n[Add Ball]\n" + "\n".join(added) + "\n").encode("ascii")
+        save = house_save(1_800_000_000, cache=cache, variation_seed=1)
         script = """
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -450,8 +453,10 @@ const bytes = Buffer.from(encoded, "base64");
 const {appearance, seed} = savedBabyCode(bytes);
 const {variationSeed, materials} = savedBabyLayout(bytes);
 assert.notEqual(variationSeed, seed);
-assert.equal(variationSeed, 20);
+assert.equal(variationSeed, 1);
 const shown = houseAppearance(house, appearance, materials, variationSeed);
+assert.deepEqual(shown.attached[138], reference.attached[138]);
+assert.equal(shown.balls[138].diameter, reference.balls[138].diameter);
 assert.equal(shown.lidColors.upper, house.palette[41]);
 assert.equal(shown.lidColors.skin, house.palette[43]);
 assert.deepEqual(shown.paintBalls[0], reference.paintBalls[0]);

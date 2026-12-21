@@ -325,6 +325,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Imported babies lost their painted markings](bugs/port/saved-paint.md) | Keep supported paint and all seventeen spots in drawing order. |
 | [Tickles went unnoticed from the crib or couch](bugs/port/tickle-by-the-crib.md) | An awake baby can look and call without getting up. |
 | [Take snacks to another room](bugs/port/snacks-in-the-chest.md) | The chest carries the box and jar. Snacks come out where the container is. |
+| [Hair edits disappeared on import](bugs/port/saved-hair.md) | The house uses saved details for visible strands that match the baby's stock form. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

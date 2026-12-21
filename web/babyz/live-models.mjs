@@ -319,6 +319,25 @@ export function houseAppearance(source, name, saved, seed) {
     form = {...form, balls};
     if (headBall >= 0) lids = {...lids, skin: stock.palette[balls[headBall].fill]};
   }
+  // Use the seeded form's attachment order. Its hidden landing, mouth and
+  // tear anchors control play and must never move with a cosmetic edit.
+  if (saved?.added && saved.added.length === form.balls.length - form.baseBallCount) {
+    const attached = {...form.attached}, balls = form.balls.slice(), textures = [...(form.textures ?? [])];
+    for (const [offset, row] of saved.added.entries()) {
+      const index = form.baseBallCount + offset;
+      const [parent, x, y, z, fill, outlineColor, , fuzz, , outline, diameter, , group, slot, reference = -1] = row;
+      if (!balls[index].shown || group !== 0 || form.addedGroups[offset] !== 0 ||
+          attached[index]?.[0] !== parent || reference !== -1 || diameter < 1 || diameter > 100 ||
+          Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 256 || fill < 0 || fill > 255 ||
+          outlineColor < -1 || outlineColor > 255 || fuzz < -1 || fuzz > 8 || outline < -2 || outline > 3 ||
+          slot < -1 || slot >= 256) continue;
+      const texture = savedTexture(textures, slot, fill);
+      if (texture === -1) continue;
+      attached[index] = [parent, x, y, z];
+      balls[index] = {...balls[index], diameter, fill, outlineColor, fuzz, outline, texture};
+    }
+    form = {...form, balls, attached, textures};
+  }
   if (saved?.paint) {
     const textures = [...(form.textures ?? [])], paintBalls = [], spots = [];
     for (const [ball, size, x, y, z, fill, , fuzz, , , slot, project = 1] of saved.paint) {

@@ -157,6 +157,34 @@ test("a generated save supplies body colors, iris outlines and size differences 
   assert.equal(savedBabyLayout(fullBaby({cacheText, matchingCaches: false})).materials, undefined);
 });
 
+test("a matching saved hairstyle keeps its offset, diameter and color without moving hidden attachments", () => {
+  const source = house(), {form} = source.appearances.forms.AB;
+  form.balls.push({...ball(6, 30), shown: false}, ball(15, 55));
+  form.addedGroups = [0, 0];
+  form.attached = {2: [0, 0, 20, -140], 3: [1, 0, -65, 0]};
+  source.appearances.textureNames = ["B_BLOND1"];
+  source.appearances.textures = ["hair"];
+  const before = structuredClone(source);
+  const landing = "0 0 0 0 10 244 0 1 0 -1 10 0 0 -1 -1";
+  const curl = "1 12 -60 2 17 244 0 1 0 -1 20 8 0 0";
+  function read(...rows) {
+    const cacheText = ["B_Blond1.bmp 0", "[Add Ball]", ...rows, ""].join("\n");
+    return houseAppearance(source, "AB", savedBabyLayout(fullBaby({cacheText})).materials);
+  }
+  const saved = read(landing, curl);
+  assert.deepEqual(saved.attached, {2: form.attached[2], 3: [1, 12, -60, 2]});
+  assert.deepEqual(saved.balls[3], {...ball(20, 17), outlineColor: 244, texture: 0, fuzz: 1});
+  assert.deepEqual(saved.balls[2], form.balls[2]);
+  assert.equal(saved.textures[0], "hair");
+  for (const row of [curl.replace("-60", "-90000"), curl.replace("20 8", "2000 8"),
+    curl.replace(/^1 /, "0 "), curl.replace(/0$/, "2"), curl + " 1", ""]) {
+    const other = read(landing, row);
+    assert.deepEqual(other.attached, form.attached);
+    assert.deepEqual(other.balls, form.balls);
+  }
+  assert.deepEqual(source, before);
+});
+
 test("paired saves keep painted details and the order of dormant chicken pox spots", () => {
   const source = house(), {form} = source.appearances.forms.AB;
   form.paintBalls = [{ball: 1, fill: 42}];
