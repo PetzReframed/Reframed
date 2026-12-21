@@ -351,6 +351,15 @@ CODE = (
                "7bf410008be55dc20800"),
     # Clot::DropOnChrz compares the current area with the area named Clothes Closet. A character takes the garment ...
     (0x698f57, "6848257b00b910747c00e8b2b9f5ff33c9390520747c00"),
+    # ... in the order of Host::FixZOrder's +0x110 array. With flags zero GetHostList
+    # walks from index zero. Both the character list copy and the drop loop go forward.
+    (0x698fea, "6a006a008b55a0528d45e0508b4da451e841d1e6ff"),
+    (0x5061ec, "8b4514508b4d10518d55dc528b4d08e89fd80d00"),
+    (0x5e41ef, "c745f800000000eb098b55f883c2018955f8"),
+    (0x5e4228, "8b88100100008b55f88b0491508b4d0c8b118b4d0cff520c"),
+    (0x5e63be, "8b82100100008b4dec8b55ec8b75dc8b1496891488"),
+    (0x506324, "c745ec00000000eb098b55ec83c2018955ec"),
+    (0x69901b, "c745f000000000eb098b55f083c2018955f0"),
     # ... when the garment's point lies in the character's draw rectangle ...
     (0x69904e, "8b95d8feffff8b028b8dd8feffffff50388945988b4d988b55083b117c2d8b45988b4d083b48087d228b55988b450c3b4204"
                "7c178b4d988b550c3b510c7d0cc785d4feffff01000000eb0ac785d4feffff000000008b85d4feffff25ff00000085c00f84"
@@ -395,6 +404,10 @@ CODE = (
     # BannerAble::s_BEvent.
     (0x6996e6, "837dcc007431b90200000069c93c0200008b1508867c008b828c3d000003c1898500ffffff8bb500ffffffb98f000000bfc8"
                "987900f3a5"),
+    # PutOnNearestEmptySlot failure branches to the banner and the next character.
+    # A success returns true directly, even when more characters overlap the point.
+    (0x6994f7, "25ff00000085c00f84e2010000"), (0x699790, "e98ff8ffff"),
+    (0x6995f1, "c645b401"), (0x6996de, "8a45b4e927010000"),
     # Clot::DropOnChrz answers false when no character took the garment.
     (0x69980b, "32c08b4df464890d000000005f5e8be55dc20800"),
     # Clothing::PutOnNearestEmptySlot leaves out the parts of kinds the wearer wears, takes the diaper off before kinds

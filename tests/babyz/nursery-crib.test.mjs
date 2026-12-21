@@ -186,10 +186,11 @@ const TUB_RECT = "381,545,619,655", DRIP = 3;
 // out of the tub blow.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, tub = false, live = false, shift = null, feels = false, performance, clothes,
-                  bubbles, brain6, slide = false, couch = false, pillow = null, biorhythms = false, floating = []} = {}) {
+                  bubbles, brain6, slide = false, couch = false, pillow = null, biorhythms = false, floating = [],
+                  shared, mainDocument} = {}) {
   const handlers = {}, listeners = {}, children = [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
-  const scene = {
+  const scene = shared ?? {
     dataset: closet ? {...table && {changingTable: TABLE}, ...bath && {bathtub: TUB, bathtubSlosh: SLOSH},
                        ...tub && {bathtubRect: TUB_RECT, bathtubDrip: String(DRIP)}, room: "Clothes Closet"}
       : couch ? {room: "Family Room", couch: "100,120,290,300,195,275,-26;0,135,200,315,105,290,-32;0,170,140,350,50,325,-36"}
@@ -352,6 +353,12 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     events.push([event.type.replace(/^babyz-/, ""), event.detail]);
     return true;
   }};
+  if (mainDocument) {
+    doc.mainDocument = mainDocument;
+    doc.prefix = "playmate1-";
+    for (const [id, node] of Object.entries(nodes)) node.id = doc.prefix + id;
+    room.setAttribute("href", "#" + doc.prefix + "entry-reference-0");
+  }
   let binding, state;
   if (entry) {
     const control = {addEventListener() {}};
@@ -1669,6 +1676,63 @@ test("in the Clothes Closet a garment goes on where it is let go over the baby, 
   assert.equal(baby.kinds("closet-take").length, 2);
 });
 
+test("one drop tries overlapping babies in drawing order, skipping covered babies and occupied clothing slots", () => {
+  let chest;
+  const shared = Object.assign(new EventTarget(), {
+    dataset: {room: "Clothes Closet"}, closest: () => null, querySelectorAll: () => [],
+    querySelector: selector => selector === "#babyz-chest" ? chest : null,
+  });
+  const actors = [2, 3, 1].map(depth => {
+    const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+    const baby = nursery({shared, clothes, table: true});
+    baby.room.ownerSVGElement.style = {zIndex: String(depth)};
+    return {clothes, baby};
+  });
+  function drop() {
+    return !shared.dispatchEvent(new CustomEvent("babyz-clothes-drop", {cancelable: true,
+      detail: {garment: "Plaid Shirt", point: [500, 300]}}));
+  }
+  const dressed = () => actors.map(({clothes}) => clothes.state().worn.includes("Plaid Shirt"));
+  assert.ok(drop());
+  assert.deepEqual(dressed(), [false, false, true]);
+  assert.ok(drop());
+  assert.deepEqual(dressed(), [true, false, true]);
+  assert.ok(drop());
+  assert.deepEqual(dressed(), [true, true, true]);
+  assert.equal(drop(), false);
+  // A take-off, unlike a drop, starts in front. This point is within the shirt's 10 pixel
+  // margin but outside the baby's own ball. One press gives the hand one garment.
+  const press = () => shared.dispatchEvent(Object.assign(new Event("pointerdown"),
+    {clientX: 500, clientY: 286, pointerId: 1, button: 0, isPrimary: true}));
+  press();
+  assert.deepEqual(dressed(), [true, false, true]);
+  press();
+  assert.deepEqual(dressed(), [false, false, true]);
+  assert.deepEqual(actors.map(({baby}) => baby.kinds("closet-take").length), [1, 1, 0]);
+  chest = {dataset: {drawRect: "500,300,600,400"}, style: {zIndex: "2.5"}, getAttribute: () => null};
+  actors[1].baby.room.setAttribute("display", "none");
+  assert.equal(drop(), false);
+  actors[1].baby.room.removeAttribute("display");
+  assert.ok(drop());
+  assert.deepEqual(dressed(), [false, true, true]);
+});
+
+test("a guest's changing table gives the dirty diaper to the shared hand and changes only its own status", () => {
+  const mainDocument = new EventTarget(), carried = [], sharedStatus = [];
+  mainDocument.addEventListener("babyz-closet-take", ({detail}) => carried.push([detail.toy, detail.actor]));
+  mainDocument.addEventListener("babyz-diaper", ({detail}) => sharedStatus.push(detail));
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+  const baby = layOnTable(nursery({table: true, clothes, mainDocument, entry: true, words: [80, 0, 0, 320]}));
+  baby.ticks(16);
+  baby.press(80, 197);
+  assert.deepEqual(carried, [["dirty-white-diaper", "playmate1-"]]);
+  assert.deepEqual(baby.kinds("closet-take"), []);
+  assert.ok(baby.drop("Other Diaper", 80, 187));
+  assert.deepEqual(baby.kinds("diaper").at(-1), {status: 0});
+  assert.deepEqual(sharedStatus, []);
+  assert.deepEqual(clothes.state().worn, ["Other Diaper"]);
+});
+
 test("a diaper put on the baby on the changing table is clean, and one is put on as it leaves without any", () => {
   const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
   const baby = layOnTable(nursery({words: [80, 0, 0, 320, ...DROP, 0, 0], table: true, clothes}));
@@ -1937,6 +2001,32 @@ test("the baby lifted out of the tub asks for the bubble suit's update, which a 
   assert.equal(baby.drop("Plain Pants", bx, by), true);
   assert.deepEqual([gone, clothes.state().worn], [[true], ["Plaid Shirt", "Plain Pants"]]);
   assert.deepEqual(baby.words, []);
+});
+
+test("a guest bath sends garments, sounds and bubbles to the room with the guest's identity", () => {
+  const mainDocument = new EventTarget(), effects = new Map();
+  for (const type of ["garment-toss", "bubble-tub", "bathtub-sound", "bubble-suit-bind"]) {
+    mainDocument.addEventListener("babyz-" + type, ({detail}) => effects.set(type, detail));
+  }
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+  const bubbles = {};
+  const baby = putInTub(nursery({bath: true, tub: true, clothes, bubbles, mainDocument, entry: true,
+                                 words: Array(160).fill(0)}));
+  baby.ticks(22);
+  baby.press(500, 605);
+  assert.equal(effects.get("garment-toss").toy, "dirty-white-diaper");
+  assert.equal(effects.get("bubble-tub").layer, bubbles);
+  assert.equal(effects.get("bubble-suit-bind").layer, bubbles);
+  assert.equal(effects.get("bathtub-sound").sound, "splash");
+  for (const [type, detail] of effects) {
+    assert.equal(detail.actor, "playmate1-", type);
+    assert.deepEqual(baby.kinds(type), []);
+  }
+  const gone = [];
+  effects.get("bubble-suit-bind").attach({goAway: burst => gone.push(burst)});
+  const [x, y] = effects.get("bubble-suit-bind").point();
+  assert.ok(baby.drop("Plain Pants", x, y));
+  assert.deepEqual(gone, [true]);
 });
 
 test("the tub sends the bubble suit away without its burst and tosses none of its garments", () => {

@@ -5934,8 +5934,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function wearSuit({suited}) {
     const layer = scene.querySelector?.(".toy-bubbles [data-bubble-layer]");
     if (!suited || suit || !layer) return;
-    doc.dispatchEvent(new CustomEvent("babyz-bubble-suit-bind", {detail: {
-      clock, scene, layer, draw: range => (random() >> 2) % range, point: () => ballPoint("landingBall"),
+    const main = doc.mainDocument ?? doc;
+    main.dispatchEvent(new CustomEvent("babyz-bubble-suit-bind", {detail: {
+      ...doc.prefix && {actor}, clock, scene, layer, draw: range => (random() >> 2) % range,
+      point: () => ballPoint("landingBall"),
       hidden: () => Boolean(scene.closest?.("[hidden]")),
       attach: hooks => {
         suit = hooks;
@@ -9063,9 +9065,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // A garment that the hand lets go over the baby in the Clothes Closet goes on it, at any speed: its draw point must
   // lie in the baby's draw rectangle (Clot::DropOnChrz, VA 0x698f31), and a dirty diaper does not go on (VA 0x589a80,
   // babyz/clothing.md#putting-clothes-on). A diaper makes the baby's diaper clean (VA 0x699504).
-  scene.addEventListener("babyz-clothes-drop", event => {
-    const {garment, point: [x, y]} = event.detail;
-    if (scene.dataset?.room !== "Clothes Closet" || roomPose.getAttribute("display") === "none") return;
+  function putGarment({garment, point: [x, y]}) {
+    if (roomPose.getAttribute("display") === "none") return;
     const [left, top, right, bottom] = drawRect();
     if (x < left || x >= right || y < top || y >= bottom) return;
     const {done, kind} = clothes({put: garment});
@@ -9073,7 +9074,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // VA 0x699373-0x6993e9).
     if (kind >= 1 && kind <= 5) suitAway(true);
     if (!done) return;
-    event.preventDefault();
     status.textContent = `${garment} put on.`;
     if (kind === 1) changeDiaper(0);
     // EventClothed (slot +0x8b4, VA 0x532320) adds goal 25 at priority 99 at a chance of drama variable 6's urgency
@@ -9081,18 +9081,46 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (scripts?.actions["479"] && voice &&
         percentChance(urgencyOfOccurring(voice.dramaSix, baby.ticks, DRAMA_SIX.period, DRAMA_SIX.low, DRAMA_SIX.high,
                                          random))) goals.addGoal({id: 25, priority: 99});
-  });
+    return true;
+  }
   const hands = roomHands.get(scene) ?? new Map();
+  const drawLevel = pose => Number(pose.ownerSVGElement.style?.zIndex || 0);
+  // Clot::DropOnChrz tries the area's characters in drawing order and stops at the first
+  // successful put (0x69901b, 0x6994fe, 0x6996de, 0x699790). A chest at the point masks
+  // only the babies behind it (0x6990bf). One listener handles the whole room.
+  if (!hands.size) scene.addEventListener("babyz-clothes-drop", event => {
+    if (scene.dataset?.room !== "Clothes Closet") return;
+    const chest = scene.querySelector?.("#babyz-chest");
+    let covered = -Infinity;
+    if (chest?.dataset.drawRect && chest.getAttribute("display") !== "none") {
+      const [x, y] = event.detail.point, [l, t, r, b] = chest.dataset.drawRect.split(",").map(Number);
+      if (l <= x && x < r && t <= y && y < b) covered = Number(chest.style.zIndex);
+    }
+    for (const pose of [...hands.keys()].sort((a, b) => drawLevel(a) - drawLevel(b))) {
+      if (drawLevel(pose) < covered || !hands.get(pose).put(event.detail)) continue;
+      event.preventDefault();
+      break;
+    }
+  });
   roomHands.set(scene, hands);
-  hands.set(roomPose, event => {
+  function clothesAt(frame, x, y) {
+    const [left, top, right, bottom] = drawRect(), [tx, ty] = translation();
+    return x + tx >= left && x + tx < right && y + ty >= top && y + ty < bottom
+      ? hitClothesBall(hitBalls(frame), x, y, clothes().balls, 10) : -1;
+  }
+  // Read the current seat at release so another baby can skip an occupied ledge.
+  hands.set(roomPose, {seat: () => seat, put: putGarment, hit(event) {
     if (roomPose.getAttribute("display") === "none") return false;
     const at = pointerIn(event, roomPose);
-    return at && hitBabyBall(hitBalls(shownId()), Math.floor(at.x), Math.floor(at.y)) >= 0;
-  });
+    if (!at) return false;
+    const x = Math.floor(at.x), y = Math.floor(at.y), frame = shownId();
+    return hitBabyBall(hitBalls(frame), x, y) >= 0 ||
+      (event.button === 0 && scene.dataset?.room === "Clothes Closet" && clothesAt(frame, x, y) >= 0);
+  }});
   function frontBaby(event) {
     let front = null, z = -Infinity;
-    for (const [pose, hit] of hands) {
-      const depth = Number(pose.ownerSVGElement.style?.zIndex || 0);
+    for (const [pose, {hit}] of hands) {
+      const depth = drawLevel(pose);
       if (depth >= z && hit(event)) {
         front = pose;
         z = depth;
@@ -9133,12 +9161,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 0x586d82-0x586db7, babyz/clothing.md#taking-clothes-off). State 3 sees the change at its next update. A press
     // that takes nothing off goes on as any other press (VA 0x586dc3, 0x586fa8), which on the page lifts the baby.
     if (event.button === 0 && scene.dataset?.room === "Clothes Closet") {
-      const [left, top, right, bottom] = drawRect();
-      const [tx, ty] = translation();
-      const picked = x + tx >= left && x + tx < right && y + ty >= top && y + ty < bottom
-        ? hitClothesBall(hitBalls(frame), x, y, clothes().balls, 10) : -1;
+      const picked = clothesAt(frame, x, y);
       const {taken, kind} = picked < 0 ? {} : clothes({take: picked, table: seat?.state === "table"});
       if (taken) {
+        if (hands.size > 1) event.stopImmediatePropagation();
         status.textContent = `${taken} taken off.`;
         // BabySprite::CreateClothingTakenOffBaby makes the garment a sprite of its module, gives it to the hand and
         // marks a diaper dirty when the baby's diaper status is 1 (VA 0x598874-0x5988c7, 0x598a7a-0x598aaa). The page
@@ -9618,7 +9644,10 @@ function bindActor(doc, pose, stop, clock, state) {
     detail => announce("held-scuffle", detail),
     goal => announce("resume-after-held", {goal}, doc),
     (type, detail) => {
-      if (type.startsWith("toy-") || type === "treat-eaten") {
+      // The shared closet supplies a sprite for a garment removed from any baby.
+      // The corresponding wardrobe and diaper changes still belong to that baby's document.
+      const shared = type === "closet-take" || type === "garment-toss" || type === "bubble-tub" || type === "bathtub-sound";
+      if (type.startsWith("toy-") || type === "treat-eaten" || (doc.prefix && shared)) {
         detail.actor = doc.prefix || "main";
         announce(type, detail);
       } else {
