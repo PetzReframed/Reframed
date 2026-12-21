@@ -240,6 +240,23 @@ test("three babies can keep separate servings and only the holder can eat or thr
   assert.equal(doc.getElementById(home.id), home);
 });
 
+test("a floor scoop takes the last portion for the right baby without a tray tap", () => {
+  const {jar, scene, doc, events} = kitchen();
+  Object.assign(jar.dataset, {capacity: "10", taken: "9"});
+  scene.append(portionTemplate(scene, jar.dataset.foodKind));
+  const detail = {actor: "playmate1-", floor: true, portion: null};
+  jar.dispatchEvent({type: "babyz-food-scoop", detail});
+  assert.equal(detail.portion.dataset.babyHolder, detail.actor);
+  assert.equal(detail.portion.dataset.serving, jar.dataset.foodKind);
+  assert.equal(jar.dataset.taken, "10");
+  assert.ok(!events.some(([type]) => type === "food-drop"));
+  doc.dispatchEvent({type: "babyz-toy-baby-drop", detail: {actor: detail.actor, toy: detail.portion.id, dx: 20, dy: -5}});
+  assert.equal(detail.portion.dataset.looseServing, "");
+  const empty = {floor: true, portion: null};
+  jar.dispatchEvent({type: "babyz-food-scoop", detail: empty});
+  assert.equal(empty.portion, null);
+});
+
 test("a jar gives its flavor to a serving that can be eaten or thrown without moving the jar", () => {
   const {jar, scene, doc, events, tick, timers} = kitchen();
   Object.assign(jar.dataset, {capacity: "10", taken: "8"});

@@ -1779,6 +1779,17 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     if complete and len(cues) == 1 and [
                                             (frame, mask & ~1, scuffle) for frame, mask, scuffle in drop] == landing:
                                         candidate["scripts"]["toyLanding"] = {"cue": cues[0]}
+                                # DroppedAtFoodBowl uses the same landing. State 18 scoops, holds and
+                                # throws a portion on the floor, then can play the book's reaction 675.
+                                if include_tray and "675" in scripts and "hold" in candidate["scripts"]:
+                                    rows = (("food-671-", 671, 3, 35), ("food-650-", 650, 35, 35),
+                                            ("food-608-", 608, 35, 3))
+                                    fight = chair_frames(sources, master, rows, cues=(2, 3), targets=True)
+                                    throw = frame_events(608, sources, 35, 3, cues=(3,), layered=True)
+                                    if fight and throw and "toyLanding" in candidate["scripts"]:
+                                        idle += fight
+                                        sitting.update({str(action): prefix for prefix, action, *_ in rows})
+                                        candidate.setdefault("frameEvents", {})["608-0"] = throw[1]
                                 if include_carry and "hold" in candidate["scripts"]:
                                     carry, spin = carry_groups(sources, master)
                                     if carry and spin["pivot"][1] in candidate["scripts"]["pivotBalls"]:

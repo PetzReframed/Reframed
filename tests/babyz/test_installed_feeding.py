@@ -20,6 +20,7 @@ from tools.babyz.entry_animation import (CHAIR_HANDOFF_GROUPS, CHAIR_IDLE_GROUPS
                                          chair_tray_groups, eat_held_groups, food_reaction_groups, layered_poses,
                                          metascripts, table_groups, transition_action, vocal_actions)
 from tools.babyz.kitchen_feeding import portion_views
+from tools.babyz.kitchen_fridge import FOODS
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_browser import saved_toy_placements
 from tools.babyz.nursery_inventory import sound_paths
@@ -396,6 +397,74 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5cf171, "push", "0x5f"), (0x5cf181, "call", "dword ptr [edx + 0x394]"),
                    (0x5cf1d1, "call", "dword ptr [edx + 0x8e4]"), (0x5cf384, "call", "dword ptr [edx + 0x8e4]"),
                    (0x5cfda8, "ret", "0x10")])
+
+    def test_food_fight_landing_passes_the_edible_container_to_goal_11_and_plan_13(self):
+        # BabyStateHeld tries type 8. GetSpecialSpriteDroppedOn skips a container with Edible zero.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x9a0), 0x592eb9)
+        # on_last_blob_taken is empty. The stock modules below all inherit this handler.
+        self.assertEqual(self.slot(0x6eb54c, 0x40c), 0x69dd26)
+        self.same([(0x69dcf3, "cmp", "edx, dword ptr [ecx + 0x455c]"), (0x69dd03, "call", "dword ptr [edx + 0x40c]"),
+                   (0x69dd26, "push", "ebp"), (0x69dd27, "mov", "ebp, esp"), (0x69dd29, "push", "ecx"),
+                   (0x69dd2a, "mov", "dword ptr [ebp - 4], ecx"), (0x69dd2d, "mov", "esp, ebp"),
+                   (0x69dd2f, "pop", "ebp"), (0x69dd30, "ret", "")])
+        self.same([(0x53b0b9, "push", "8"), (0x53b0c3, "call", "dword ptr [edx + 0x9a0]"),
+                   (0x593094, "cmp", "dword ptr [ebp + 8], 8"), (0x59309a, "push", "0xc"),
+                   (0x5930b9, "call", "dword ptr [eax + 0x238]"), (0x5930c3, "jmp", "0x59307f"),
+                   (0x53b0df, "cmp", "dword ptr [eax + 0x4730], 0x64"), (0x53b0e6, "jge", "0x53b236"),
+                   (0x53b1e4, "push", "0xa"), (0x53b1e9, "call", NEW_STATE)])
+        # State 10 turns within ten units and glides universal ball 24 to 25 pixels above the jar.
+        self.same([(0x533097, "push", "0x21a"), (0x5330aa, "push", "0xa"), (0x5330ac, "push", "-0xa"),
+                   (0x533294, "push", "0"), (0x5332f8, "sub", "edx, 0x19"), (0x533304, "push", "0x18"),
+                   (0x53330e, "call", "dword ptr [edx + 0x154]"),
+                   (0x53337b, "mov", "dword ptr [eax + 0x7474], 0x19"),
+                   (0x533481, "push", "0x63"), (0x533483, "push", "0xb"), (0x533492, "call", "0x5a9f57"),
+                   (0x533597, "call", "dword ptr [edx + 0x66c]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x7d0), 0x52bf5b)
+        self.same([(0x546196, "mov", "byte ptr [edx + 0x15c], 1"), (0x5461a0, "mov", "byte ptr [eax + 0x15f], 1"),
+                   (0x5461aa, "mov", "dword ptr [ecx + 0x44], 0xd"), (0x56cdf6, "cmp", "dword ptr [ebp - 0x1c], 4"),
+                   (0x56ce01, "mov", "edx, dword ptr [ecx + 0x14]"), (0x56ce13, "call", "dword ptr [edx + 0x7d0]"),
+                   (0x52c027, "push", "0x12"), (0x52c02c, "call", NEW_STATE)])
+
+    def test_food_fight_reaches_for_a_portion_and_can_stop_before_the_next_scoop(self):
+        # State 18 saves the container's draw point. Moving it over 25 pixels fails the step.
+        self.same([(0x5337dd, "push", "1"), (0x5337e7, "call", "dword ptr [edx + 0x514]"),
+                   (0x53380d, "call", "dword ptr [edx + 0x7f4]"), (0x53384b, "mov", "dword ptr [eax + 0x75d4], ecx"),
+                   (0x533851, "mov", "dword ptr [eax + 0x75d8], edx"), (0x53392c, "push", "2"),
+                   (0x533a35, "mov", "eax, dword ptr [ebp - 0x18]"), (0x533a38, "add", "eax, 0x75d4"),
+                   (0x533af6, "cmp", "eax, 0x19"), (0x533af9, "jle", "0x533b19"), (0x533afb, "push", "4")])
+        # Cue 2 checks ball 20. Attach at 23, then call on_grab_food on the source container.
+        self.assertEqual(self.slot(0x6eb54c, 0x400), 0x69dc9b)
+        self.same([(0x533b39, "push", "2"), (0x533b5f, "push", "0x14"),
+                   (0x533b69, "call", "dword ptr [eax + 0x154]"), (0x533b7f, "call", "dword ptr [eax + 0x498]"),
+                   (0x533b87, "cmp", "eax, 0x32"), (0x533b8a, "setle", "cl"), (0x533c63, "push", "7"),
+                   (0x533c9c, "call", "dword ptr [edx + 0x440]"), (0x533cbe, "push", "0x17"),
+                   (0x533cdb, "call", "dword ptr [edx + 0x49c]"), (0x533d12, "cmp", "eax, 8"),
+                   (0x533d40, "call", "dword ptr [edx + 0x400]"), (0x69dcbf, "add", "ecx, 1"),
+                   (0x69dcc5, "mov", "dword ptr [edx + 0x4558], ecx")])
+        # With food in hand the choice is 650 or 608. Empty-handed, stop on five percent or an empty container.
+        self.same([(0x534719, "cmp", "edx, 0x32"), (0x53472c, "push", "0x28a"), (0x5347e3, "push", "0x260"),
+                   (0x5348b4, "mov", "eax, dword ptr [ecx + 0x455c]"), (0x5348ba, "sub", "eax, dword ptr [edx + 0x4558]"),
+                   (0x5348ce, "call", RAND), (0x5348e1, "cmp", "edx, 5"), (0x5348fd, "push", "3"),
+                   (0x53491b, "push", "0x29f")])
+
+    def test_food_fight_throws_at_a_distant_baby_and_reacts_to_hits(self):
+        # Cue 3 detaches the portion. Each candidate can replace the target outside a 100-pixel radius.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x618), 0x55fcdf)
+        self.same([(0x533d65, "push", "3"), (0x533d8b, "call", "dword ptr [edx + 0x4a8]"),
+                   (0x533fac, "cmp", "edx, 0x32"), (0x534041, "cmp", "eax, 0x64"), (0x534044, "jle", "0x534152"),
+                   (0x53405c, "add", "eax, 0x5410"), (0x53416a, "cmp", "edx, 0x4b"),
+                   (0x534179, "push", "0x80"), (0x53417e, "push", "0x60"), (0x53418a, "push", "-1"),
+                   (0x53418c, "push", "1"), (0x5341a1, "push", "0x7f"), (0x5341a3, "push", "-0x7f"),
+                   (0x5341c6, "call", "dword ptr [edx + 0x618]"), (0x5341cf, "mov", "dword ptr [eax + 0x7618], 0x1c"),
+                   (0x560356, "cmp", "dword ptr [ebp + 0xc], 0xfffffd66"), (0x56035f, "mov", "edx, dword ptr [ebp + 0xc]")])
+        # The thrower can play 675. A hit on this baby calls for a sound and a look at the other baby.
+        self.same([(0x53423b, "mov", "al, byte ptr [edx + 0x51dc]"), (0x534248, "mov", "byte ptr [ecx + 0x760c], 1"),
+                   (0x534252, "mov", "eax, dword ptr [edx + 0x51c8]"), (0x5342dc, "push", "0x4b"),
+                   (0x534337, "push", "2"), (0x5343d8, "push", "0x32"), (0x5343da, "push", "0x14"),
+                   (0x534400, "cmp", "edx, 0x32"), (0x534418, "push", "8"), (0x53441a, "push", "6"),
+                   (0x53441c, "push", "1"), (0x534437, "call", "dword ptr [eax + 0x5b8]"),
+                   (0x53445d, "call", "dword ptr [edx + 0x7f4]"), (0x5346b4, "push", "0x2a3"),
+                   (0x5346cf, "cmp", "dword ptr [eax + 0x7618], 0"), (0x5349bd, "mov", "byte ptr [eax + 0x760c], 0")])
 
     def test_the_eat_goal_throws_the_grabbed_portion_then_returns_to_hand_feeding(self):
         # A successful phase 3 with the pickup flag restarts in phase 4. A successful phase 4 restarts in phase 3.
@@ -1404,9 +1473,24 @@ class RebuiltKitchenFoodTests(unittest.TestCase):
                 offset = 1 if "Jar" in toy else 0
                 check(0x1143 + offset, f"6a{kind:02x}6a02ff903c020000")
                 check(0x115d + offset, f"6a{flavor:02x}6a078bcbff903c020000")
-                # Edible is 75 + (rand() >> 2) % 11 for the bowl and both jars.
-                check(0x11d3 + offset, "8b3bffd6c1f80299b90b000000f7f98bcb83c24b526a0cff973c020000")
                 self.assertIn(edible, range(75, 86))
+
+    def test_food_fight_jars_and_bowls_keep_edible_after_the_last_serving(self):
+        for toy in FOODS:
+            with self.subTest(toy=toy):
+                module = PeFile(Path(GAME_DIR) / "Resource/Toyz" / f"{toy}.toy")
+
+                def read(rva, size):
+                    start = module.rva_offset(rva, size)
+                    return module.data[start:start + size]
+
+                # Edible is 75 + (rand() >> 2) % 11. The last serving calls the base handler.
+                setter = bytes.fromhex("8b3bffd6c1f80299b90b000000f7f98bcb83c24b526a0cff973c020000")
+                self.assertEqual(read(0x11d3 + int("Jar" in toy), len(setter)), setter)
+                self.assertEqual(read(0x35c0 + 0x40c, 4), struct.pack("<I", 0x10001ad4))
+                self.assertEqual(read(0x1ad4, 6), bytes.fromhex("ff2578300010"))
+                name = b"?on_last_blob_taken@Sprite_Food_Container@@"
+                self.assertEqual(read(int.from_bytes(read(0x3078, 4), "little") + 2, len(name)), name)
 
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")

@@ -606,8 +606,9 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   function scoop(container, detail) {
     const {foodKind, taken, capacity, flavor} = container.dataset;
     if (!(Number(taken) < Number(capacity)) || !serve(detail, foodKind, flavor)) return;
-    // SetUsed requests the container's drop foley before on_grab_food advances its filmstrip.
-    container.dispatchEvent(new Event("babyz-chair-tap"));
+    // The tray calls SetUsed before on_grab_food. State 18 on the floor calls on_grab_food
+    // directly (0x533d40), without the extra drop sound.
+    if (!detail.floor) container.dispatchEvent(new Event("babyz-chair-tap"));
     container.dataset.taken = String(Number(taken) + 1);
     container.dispatchEvent(new CustomEvent("babyz-food-dip", {detail: {portion: true}}));
   }

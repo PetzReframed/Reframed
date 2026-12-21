@@ -559,13 +559,25 @@ class RebuiltCrawlActionTests(CrawlInputs):
                 entry = entry_animation(self.module, self.script_bytes, 0, 0, pose_variant=0, include_held=True,
                                         include_crib=True, include_chair=house, include_table=house,
                                         include_music=house, include_books=True, include_reach=True,
-                                        include_crawl=True, include_grab=True)
+                                        include_crawl=True, include_grab=True, include_tray=house)
                 candidate = entry["candidates"][0]
                 self.assertEqual(candidate["scripts"]["toyLanding"], {"cue": 1})
                 self.assertIn("401", candidate["scripts"]["actions"])
                 self.assertEqual("549" in candidate["scripts"]["actions"], house)
                 self.assertEqual("drum" in candidate["scripts"], house)
                 self.assertEqual(sum(name.startswith("landing-") for name in candidate["heldIds"]), 26)
+                for action, first, last, cue in ((671, 5525, 5541, (5534, 4)), (650, 6049, 6063, None),
+                                                 (608, 6024, 6037, (6032, 8))):
+                    prefix = f"food-{action}-"
+                    self.assertEqual(candidate["scripts"]["frames"].get(str(action)), prefix if house else None)
+                    if house:
+                        poses = [(frame, mask) for name, (frame, _), mask in zip(
+                            candidate["heldIds"], candidate["heldFrames"], candidate["heldCueMasks"], strict=True)
+                                 if name.startswith(prefix)]
+                        self.assertEqual(poses, [(f, cue[1] if cue and cue[0] == f else 0)
+                                                 for f in range(first, last + 1)])
+                if house:
+                    self.assertEqual(candidate["frameEvents"]["608-0"], [(6, "action", 109, 1)])
                 del entry, candidate
 
     def test_the_house_and_a_room_without_music_both_prepare_one_set_of_block_transitions(self):

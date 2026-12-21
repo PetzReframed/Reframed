@@ -366,7 +366,7 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
-                   stored = null, music = false, instrument = false, book = false, toyLanding = false,
+                   stored = null, music = false, instrument = false, book = false, toyLanding = false, bowl = null,
                    suckle = false, blocks = false, offerPose = 0, foodPortion = null,
                    glance = false, seeking = false, sleep = false, dictionary = null, standing = false,
                    greetings = false, shared = null, carry = false, tickle = false} = {}) {
@@ -381,7 +381,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       const previous = type === "pointermove" && handlers[type];
       handlers[type] = previous ? event => { previous(event); handler(event); } : handler;
     },
-    querySelectorAll: selector => selector === ".movable-toy:not([display]) [data-toy-kind]" ? toys : [],
+    querySelectorAll: selector => selector === ".movable-toy:not([display]) [data-toy-kind]" ? toys :
+      selector === "[data-capacity]" && bowl ? [bowl] : [],
     querySelector: selector => selector === "#babyz-chest" ? nodes["babyz-chest"] ?? null : null,
     setPointerCapture() {},
   };
@@ -616,8 +617,22 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall ??= "0,0";
   }
   if (toyLanding) {
+    const pivots = bowl ? "0,0 0,0 0,0 0,60 0,0 0,35" : "0,0 0,0 0,0 0,35";
     for (let i = 0; i < 26; i++) {
-      nodes["landing-" + i] = frame({states: "6,3", pivots: "0,0 0,0 0,0 0,35", liveFrame: String(2391 + i)});
+      nodes["landing-" + i] = frame({states: "6,3", pivots, liveFrame: String(2391 + i)});
+    }
+    if (bowl) {
+      nodes[bowl.id] = bowl;
+      const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
+      scripts.pivotBalls = [71, 72, 4, 119, 120, 122];
+      for (const [id, states, cue] of [[671, "3,35", 4], [650, "35,35", 0], [608, "35,3", 8]]) {
+        scripts.frames[id] = `food-${id}-`;
+        for (let i = 0; i < 3; i++) {
+          nodes[scripts.frames[id] + i] = frame({pivots, liveFrame: String(6024 + i), glueBall: "0,0",
+                                               cueMask: String(i === 1 ? cue : 0), ...(i ? {} : {states})});
+        }
+      }
+      nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
     }
   }
   if (seeking) {
@@ -4445,6 +4460,149 @@ function placeAtToy(toys, x, y, options = {}) {
   baby.pointer("pointerup", x, y);
   return baby;
 }
+
+function fightAtBowl(options = {}) {
+  const bowl = movableToy(500, 680);
+  bowl.id = "food-bowl";
+  bowl.dataset = {drawRect: "-10,-10,10,10", capacity: "10", taken: "9", foodKind: "food-bowl", ...options};
+  const toys = [];
+  bowl.dispatchEvent = event => {
+    assert.equal(event.type, "babyz-food-scoop");
+    assert.deepEqual(event.detail, {actor: "main", floor: true, portion: null});
+    const portion = movableToy(0, 0, 8);
+    portion.id = "food-blob-" + (toys.length + 1);
+    Object.assign(portion.dataset, {toyKind: "food-blob", babyHolder: "main"});
+    toys.push(portion);
+    baby.nodes[portion.id] = event.detail.portion = portion;
+    bowl.dataset.taken = String(Number(bowl.dataset.taken) + 1);
+  };
+  const baby = placeAtToy(toys, 540, 640, {bowl, play: true, hold: true, book: true, words: Array(1200).fill(60 * 4)});
+  return {baby, bowl};
+}
+
+test("a food fight starts at a floor bowl and throws its last portion on the release cue", () => {
+  const {baby, bowl} = fightAtBowl();
+  assert.equal(baby.href(), "#landing-0");
+  baby.updates(26);
+  assert.deepEqual(baby.resumes(), ["foodFight"]);
+  assert.equal(baby.at(), "translate(500 620)"); // ball 122 ends 25 pixels above the food
+  for (let i = 0; i < 16 && baby.href() !== "#food-671-0"; i++) baby.update();
+  assert.equal(baby.href(), "#food-671-0");
+  assert.equal(bowl.dataset.taken, "9");
+  baby.update();
+  assert.equal(bowl.dataset.taken, "10");
+  assert.equal(baby.heldBall(), "119");
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: "food-blob-1"}]);
+  baby.words.fill(20 * 4);
+  assert.ok(baby.updates(2).flat().includes("food-650-0"));
+  baby.words.fill(60 * 4);
+  for (let i = 0; i < 6 && baby.href() !== "#food-608-0"; i++) baby.update();
+  assert.equal(baby.href(), "#food-608-0");
+  assert.deepEqual(baby.sent("toy-baby-drop"), []);
+  baby.update();
+  const [drop] = baby.sent("toy-baby-drop");
+  assert.equal(drop.toy, "food-blob-1");
+  assert.ok(drop.dy < 0 && drop.dx < 0 && drop.delay >= 4 && drop.delay <= 15);
+  assert.equal(baby.heldBall(), undefined);
+  assert.deepEqual(baby.sent("meal"), []);
+  assert.ok(!baby.updates(36).flat().includes("food-671-0"));
+  assert.equal(bowl.dataset.taken, "10");
+});
+
+test("a food fight can end before the first scoop on five percent or at an empty jar", () => {
+  for (const taken of ["0", "10"]) {
+    const {baby, bowl} = fightAtBowl({taken});
+    baby.updates(26);
+    assert.deepEqual(baby.resumes(), ["foodFight"]);
+    baby.words.fill((taken === "0" ? 4 : 60) * 4);
+    assert.ok(!baby.updates(12).flat().includes("food-671-0"));
+    assert.ok(baby.resumes().length > 1);
+    assert.equal(bowl.dataset.taken, taken);
+  }
+});
+
+test("a food fight skips a held or tray jar and stops if its bowl moves over 25 pixels", () => {
+  for (const options of [{held: "true"}, {chairSlot: "0"}]) {
+    const {baby} = fightAtBowl(options);
+    // The ordinary drop starts with the same landing frames. The goal on completion distinguishes it.
+    baby.updates(26);
+    assert.equal(baby.resumes().length, 1);
+    assert.ok(!baby.resumes().includes("foodFight"));
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  }
+  const {baby, bowl} = fightAtBowl();
+  baby.updates(26);
+  for (let i = 0; i < 16 && !baby.heldBall(); i++) baby.update();
+  assert.equal(baby.heldBall(), "119");
+  bowl.setAttribute("transform", "translate(525 680)");
+  baby.update();
+  assert.equal(baby.heldBall(), "119");
+  bowl.setAttribute("transform", "translate(526 680)");
+  baby.update();
+  assert.equal(baby.heldBall(), undefined);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "food-blob-1"}]);
+});
+
+test("a food fight checks the hand at 50 pixels and waits 28 updates after throwing", () => {
+  const {baby, bowl} = fightAtBowl({taken: "8"});
+  const cue = baby.nodes["food-671-1"].dataset;
+  cue.pivots = cue.pivots.replace("0,60", "51,60");
+  baby.updates(26);
+  for (let i = 0; i < 16 && baby.href() !== "#food-671-1"; i++) baby.update();
+  assert.equal(baby.href(), "#food-671-1");
+  assert.equal(bowl.dataset.taken, "8");
+  cue.pivots = cue.pivots.replace("51,60", "50,60");
+  for (let i = 0; i < 16 && !baby.sent("toy-baby-drop").length; i++) baby.update();
+  assert.equal(baby.sent("toy-baby-drop").length, 1);
+  assert.equal(bowl.dataset.taken, "9");
+  assert.ok(!baby.updates(27).flat().includes("food-671-0"));
+  assert.ok(baby.updates(10).flat().includes("food-671-0"));
+  assert.equal(bowl.dataset.taken, "10");
+});
+
+test("a food fight can aim a scoop at another baby farther than 100 pixels", () => {
+  for (const distance of [100, 200]) {
+    const {baby} = fightAtBowl();
+    const peer = idleBaby({shared: baby, words: Array(100).fill(80)});
+    peer.moveTo(500 + distance, 620);
+    baby.updates(26);
+    for (let i = 0; i < 24 && baby.href() !== "#food-608-0"; i++) baby.update();
+    assert.equal(baby.href(), "#food-608-0");
+    baby.words.fill(20 * 4);
+    baby.update();
+    if (distance === 100) {
+      assert.ok(baby.sent("toy-baby-drop")[0]?.delay >= 4);
+    } else {
+      assert.deepEqual(baby.sent("toy-baby-drop"), []);
+      baby.updates(6);
+      const [drop] = baby.sent("toy-baby-drop");
+      assert.equal(drop.aimed, true);
+      assert.equal(drop.thrower, baby.room.ownerSVGElement);
+      // The Kitchen reports the hit through the same per-baby callback the thrower's action reads.
+      const detail = {toyTargets: true, food: true};
+      peer.handlers["babyz-draw-order"]({detail});
+      detail.babies.get(peer.room.ownerSVGElement).foodHit(drop.thrower);
+      const reactions = baby.updates(18).flat().filter(id => id.startsWith("book-504-"));
+      assert.equal(reactions.length, 1);
+    }
+  }
+});
+
+test("a food fight looks at the baby who hit it before reaching again", () => {
+  const {baby} = fightAtBowl();
+  baby.updates(26);
+  const draw = baby.handlers["babyz-draw-order"];
+  const peer = idleBaby({shared: baby, words: Array(100).fill(80)});
+  peer.moveTo(740, 620);
+  const detail = {toyTargets: true, food: true};
+  draw({detail});
+  detail.babies.get(baby.room.ownerSVGElement).foodHit(peer.room.ownerSVGElement);
+  baby.looks();
+  baby.update();
+  assert.ok(baby.looks().some(([kind, at]) => kind === "follow" && at?.[0] === 740));
+  baby.update();
+  assert.ok(!baby.looks().some(([kind, at]) => kind === "follow" && at?.[0] === 740));
+});
 
 function pictureBook(id, x, y) {
   const book = roomToy(id, "alphabet-book", x, y);
