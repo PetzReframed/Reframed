@@ -238,26 +238,26 @@ def check_voices(page):
 
 
 def check_entry_scripts(page):
-    # Play the fourth script, then one of the three that use the default strip.
-    # Check the renderer's hit geometry while each first frame is still on screen.
-    for draw, group in ((12, "entry-alternate-"), (4, "entry-reference-")):
-        result = page.evaluate("""draw => {
-          const regular = Math.random;
-          try {
-            // Restart also chooses the baby's initial expression before drawing the sitting script.
-            Math.random = () => draw / 32768;
-            document.getElementById("pose-play").click();
-          } finally {
-            Math.random = regular;
-          }
-          const href = document.getElementById("room-entry-pose").getAttribute("href");
-          const frame = document.getElementById(href.slice(1));
-          const rows = document.querySelectorAll("#baby-pose g:not([display])");
-          const shown = rows[0].dataset;
-          const aligned = rows.length === 1 && (shown.frame ?? shown.alternateFrame) === frame.dataset.liveFrame;
-          return [href, Boolean(frame.dataset.holdCenter), frame.dataset.states, aligned];
-        }""", draw)
-        assert result == ["#" + group + "0", True, "24,24", True], result
+    # Each baby has a fixed 150-word script table. Inspect the live first frame of each strip before
+    # its timer advances. The first three choices share their frames, the fourth has its own strip.
+    result = page.evaluate("""() => {
+      const seen = {};
+      const play = document.getElementById("pose-play");
+      for (let i = 0; i < 150; i++) {
+        play.click();
+        const variant = document.getElementById("pose-variant").textContent;
+        const href = document.getElementById("room-entry-pose").getAttribute("href");
+        const frame = document.getElementById(href.slice(1));
+        const rows = document.querySelectorAll("#baby-pose g:not([display])");
+        const shown = rows[0].dataset;
+        const aligned = rows.length === 1 && (shown.frame ?? shown.alternateFrame) === frame.dataset.liveFrame;
+        seen[variant] = [href, Boolean(frame.dataset.holdCenter), frame.dataset.states, aligned];
+        if (Object.keys(seen).length === 4) break;
+      }
+      return seen;
+    }""")
+    assert result == {str(i): ["#entry-alternate-0" if i == 3 else "#entry-reference-0", True, "24,24", True]
+                      for i in range(4)}, result
 
 
 def check_progress(page):
@@ -1404,6 +1404,16 @@ def check(url):
             expect(tile).to_have_attribute("href", "/babyz/")
             expect(tile).to_contain_text("Play in browser")
             assert not fetched, fetched
+            # Seed just the first load so the baby's script table contains all four choices.
+            # The rest of the visit and all reloads use the browser's random source.
+            page.evaluate("sessionStorage.setItem('seed-entry', '1')")
+            page.add_init_script('''if (window === top && sessionStorage.getItem("seed-entry")) {
+              sessionStorage.removeItem("seed-entry");
+              const regular = Math.random;
+              let word = 0;
+              Math.random = () => ((word++ * 37) % 8192) / 8192;
+              window.addEventListener("load", () => { Math.random = regular; }, {once: true});
+            }''')
             with page.expect_navigation(url=house, timeout=60000):
                 tile.click()
             expect(page.locator("#house-room")).to_have_text("Playroom")

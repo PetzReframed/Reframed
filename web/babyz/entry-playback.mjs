@@ -2,6 +2,17 @@ import {aboutSprite, adjustVocalization, babySound, beginTeaching, feedingWord, 
         speechMemory, talkToken, teachWord, topicWord, wantedToken}
   from "./speech.mjs";
 
+// InitScriptSprite fills 150 words once, then LoadScripts picks the starting index.
+// ScriptRand advances even for an action with only one script (0x4d0de6, 0x4d2dbb, 0x4d2126).
+export function scriptChoices(random) {
+  const values = Uint16Array.from({length: 150}, () => random() >> 2);
+  let next = (random() >> 2) % values.length;
+  return count => {
+    if (next === values.length) next = 0;
+    return values[next++] % count;
+  };
+}
+
 export function sampleEntryPoint(firstX, floors, rand15) {
   // Babyz rand2 shifts the CRT result before taking the inclusive range modulus.
   const column = (rand15() >> 2) % floors.length;
@@ -255,7 +266,12 @@ function aimFudgerOf(eyes, fudger, target) {
   else if (fudger >= 3 && fudger <= 5) eyes?.look("aim", {fudger, target});
 }
 
-export function runMetascript(program, scripts, stored, rand15, voice, eyes) {
+// A caller running one action without a loaded actor supplies the choice words directly.
+function scriptDraw(random) {
+  return count => count > 1 ? (random() >> 2) % count : 0;
+}
+
+export function runMetascript(program, scripts, stored, rand15, voice, eyes, choose = scriptDraw(rand15)) {
   // The commands of a metascript as ScriptSprite::PopScript runs them (babyz/autonomous-play.md#metascripts), from
   // `program.pos` on, until a play command plays an action or the script ends. `program` is {ops, pos, loops}, the
   // script's commands as the preparer writes them, the next one's place and the open blocks. `scripts` holds the
@@ -265,8 +281,8 @@ export function runMetascript(program, scripts, stored, rand15, voice, eyes) {
   // playAction2, playActionStore2 and playActionRecall2 read the action and the count, and a count above 0 pushes a
   // new list with that many plays of the action, which runs before the rest of the script (0x4df72c-0x4dffaf). Each
   // play takes a script of the action through ScriptRand, or the stored one for a recall. The answer is the plays as
-  // [action, script]. The page draws ScriptRand's choice for an action of several scripts in `scripts` from the
-  // generator (babyz/autonomous-play.md#metascripts). startBlockLoop1 opens a block run as many times as its count, and
+  // [action, script]. The baby supplies its script sequence separately from chance and loop draws.
+  // startBlockLoop1 opens a block run as many times as its count, and
   // startBlockChance1 one run once at a percent chance, and a count of 0 skips past the block's end without a draw
   // (0x4ddfc5-0x4de570, SkipToEndOfLoop at 0x4dc26a). Each block start keeps its count for the number of blocks open
   // around it, and startBlockElse0 opens a block run once where the last block start at that depth kept 0 and keeps
@@ -308,7 +324,7 @@ export function runMetascript(program, scripts, stored, rand15, voice, eyes) {
       const variants = scripts[action]?.length ?? 1;
       const plays = [];
       for (let n = 0; n < count; n++) {
-        plays.push([action, recalled >= 0 ? recalled : variants > 1 ? (rand15() >> 2) % variants : 0]);
+        plays.push([action, recalled >= 0 ? recalled : choose(variants)]);
       }
       if (command === "playActionStore2") stored[action] = plays.at(-1)[1];
       return plays;
@@ -3396,7 +3412,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // BabyGoalEmotional::Execute gives the goal status 5 (0x545a4b), and UpdateGoals deletes it and draws the next goal
     // in the same update. Where the pose view holds the follow-up, state 31 pops it in this update, and the step ends
     // when the follow-up has played (babyz/autonomous-play.md#fresh-entry). PlayScript3 pushes it with script -1, which
-    // takes ScriptRand, and the page draws the script from its generator. A pickup during the entry stops it, and the
+    // uses the baby's next script choice. A pickup during the entry stops it, and the
     // landing ends goal 8 instead. On the house page a room the baby is not in starts no baby.
     if (goals.active().id !== 8 || seat || heldPointer !== null || roomPose.getAttribute("display") === "none") return;
     if (doc.getElementById("reach-0")) {
@@ -3414,7 +3430,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         goals.update();
       } else if (followUp) {
         const count = scripts.actions[followUp].length;
-        seat.queue.push(metascript(followUp, count > 1 ? (random() >> 2) % count : 0));
+        seat.queue.push(metascript(followUp, choose(count)));
         floor();
       } else goals.setPlanStepStatus(3);
       descentTimer = clock.setTimeout(seatUpdate, 30);
@@ -3717,6 +3733,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // its own and hears every word.
   baby ??= createBabyState(doc, random, () => binding, clock.performance?.now());
   const {voice, storedScripts} = baby;
+  const choose = baby.chooseScript ?? scriptDraw(random);
   // The baby shows its rest face from the start (showLayers).
   showLayers();
   // The baby's eyelids (babyz/live-drawing.md#the-eyelids), on a page whose pose view gives their colors. The eye
@@ -4045,7 +4062,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.suppress = false;
     for (const step of transitionOnly ? path : [...path, prefix]) {
       const choices = typeof step === "number" ? variants[step] : null;
-      const name = choices ? choices[choices.length > 1 ? (random() >> 2) % choices.length : 0] : step;
+      const name = choices ? choices[choose(choices.length)] : step;
       const ids = frameGroup(name);
       const [start, end] = groupStates(name);
       const action = {start, end, last: ids.at(-1)};
@@ -4125,7 +4142,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                                   (voice || seat.state === "seated") &&
                                   {canTalk, layered: (action, count) => pushLayered(String(action), count)},
                                   {ask: askEyes, aim: aimLid, look: scriptLook, room: shellRect,
-                                   cue: code => { seat.cues |= 1 << code; }});
+                                   cue: code => { seat.cues |= 1 << code; }}, choose);
       if (plays) {
         seat.queue.unshift(entry);
         expand(plays);
@@ -4713,9 +4730,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (voice?.child && node.dataset.voice !== undefined) {
       node = doc.getElementById("layered-" + voice.child + "-" + name) ?? node;
     }
-    // The script comes from ScriptRand (0x4d89e4), which the page draws for an action with several scripts.
+    // Layered scripts take the next choice from the same table (0x4d89e4).
     const lengths = node.dataset.frames.split(",");
-    const variant = lengths.length > 1 ? (random() >> 2) % lengths.length : 0;
+    const variant = choose(lengths.length);
     const type = node.dataset.voice === undefined ? "script-sound" : "baby-voice";
     // The two bites use layer 4 (0x5a01de, 0x5a030d). Their sound-only scripts play independently of the
     // voice and chews on layer 0.
@@ -5460,10 +5477,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     feelInPlace(cry);
     if (cry) {
       baby.lastSeatCry = shellFrame();
-      seat.queue.push(metascript(631, (random() >> 2) % actions[631].length));
+      seat.queue.push(metascript(631, choose(actions[631].length)));
     } else {
       const groups = variants[action];
-      const index = groups.length > 1 ? (random() >> 2) % groups.length : 0;
+      const index = choose(groups.length);
       push(groups[index], doc.getElementById(`events-${action}-${index}`));
     }
   }
@@ -5775,7 +5792,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The floor uses 279 and 346 in place of 443 and 464. PushScript selects the follow-up before the chew count. Its loops and looks run only after 443
     // (0x5a0071, 0x5a017f, 0x4d8cbe). The basic chair has just the first script's repeats.
     const follow = seat.floorFed ? 346 : 464;
-    const later = actions[follow] && metascript(follow, (random() >> 2) % actions[follow].length);
+    const later = actions[follow] && metascript(follow, choose(actions[follow].length));
     startBite(seat.feeder, seat.spoon);
     // The bite asks for the mouth's layer 17 and forgets the expression before either bite's branch
     // (0x5a0197-0x5a01ad).
@@ -5931,7 +5948,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       !seat.mouthOpen && percentChance(50) &&
       seat.feeder && inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(seat.feeder)), faceTurn());
     if (seat.refusing) {
-      seat.queue.push(metascript(refusal, (random() >> 2) % actions[refusal].length));
+      seat.queue.push(metascript(refusal, choose(actions[refusal].length)));
       // After pushing the script a baby with no layered frames left requests a sound and resets the eating
       // voice's wait (0x59f77f-0x59f7cc). The request can play from the following update.
       if (layerLeft() < 1) {
@@ -6381,7 +6398,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function pushSeatScript() {
     const action = seat.action;
-    seat.queue.push(metascript(action, (random() >> 2) % actions[action].length));
+    seat.queue.push(metascript(action, choose(actions[action].length)));
   }
   function enterCouch() {
     // BabyStateSitOnCouch starts by looking around, then draws a wait of 60 to 120 seconds (VA 0x5c789c-0x5c78f0).
@@ -6708,16 +6725,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     placeInCrib(changed);
   }
-  // The changing table's actions by their groups. An action with several scripts takes one through ScriptRand, which the
-  // page draws from its generator, as for the entry's follow-up. Metascripts 633 (crying) and 634 (scrubbing)
+  // The changing table's actions by their groups. Each choice advances ScriptRand.
+  // Metascripts 633 (crying) and 634 (scrubbing)
   // play their actions by the table's groups (expand).
   function pushTable(action) {
     if (action === 633 || action === 634) {
-      seat.queue.push(metascript(action, (random() >> 2) % scripts.actions[action].length));
+      seat.queue.push(metascript(action, choose(scripts.actions[action].length)));
       return;
     }
     const groups = tableActions[action];
-    push(groups[groups.length > 1 ? (random() >> 2) % groups.length : 0]);
+    push(groups[choose(groups.length)]);
   }
   // The page plays the cry where the pose view holds metascript 633 and the groups of the actions it plays
   // (babyz/clothing.md#the-cry-on-the-changing-table).
@@ -6945,9 +6962,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function pushBath(action) {
     // The bath's actions by their groups, and its metascripts 500, 629 and 501, whose actions play by the same groups
     // or, for 501's actions 64 and 46 in state 13, by the poop's and the follow-up's (expand). An action or a
-    // metascript of several scripts takes one through ScriptRand, which the page draws from its generator.
+    // metascript takes its next choice from the baby's script table.
     const groups = actions[action] ?? bathActions[action];
-    const script = groups.length > 1 ? (random() >> 2) % groups.length : 0;
+    const script = choose(groups.length);
     if (actions[action]) seat.queue.push(metascript(action, script));
     else push(groups[script]);
   }
@@ -7161,7 +7178,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // PushStoredAction chooses a script before the transition to state 24 (0x4d8cbe–0x4d8d23).
     // A metascript already chose it. Three scripts share the usual frames and the fourth its own strip.
     const choices = seat?.state === "floor" && variants[2];
-    if (choices) return choices[variant ?? (random() >> 2) % choices.length];
+    if (choices) return choices[variant ?? choose(choices.length)];
     // On limited pages planner- combines transition 286 and the first sitting script.
     if (from !== 24) return "planner-";
     return doc.getElementById(sitting + "0") ? sitting : entrySits ? "entry-reference-" : "planner-";
@@ -7170,18 +7187,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // PushScript of a plan's action: action 2's frames, or a metascript the pose view holds. Without the idle goal's
     // metascripts the page plays only the transition from the reach state 30 back to 3 for action 10, with which every
     // transition BuildTransition chooses from there to the states of its actions begins. PlayScript3 pushes the action
-    // with script -1, which takes ScriptRand, and the page draws the script of a metascript of several from its
-    // generator, as for the entry's follow-up, and so for an action the pose view holds a group of each script of, as
-    // the cry's actions 390 and 391 (babyz/autonomous-play.md#crying-on-the-pages).
+    // with script -1. Take a choice for a metascript or frame group, even with a single script.
+    // See the cry's actions 390 and 391 (babyz/autonomous-play.md#crying-on-the-pages).
     if (action === 2) push(actionTwo(queuedEnd()));
     else if (scripts?.actions[action]) {
       const count = scripts.actions[action].length;
-      seat.queue.push(metascript(action, count > 1 ? (random() >> 2) % count : 0));
+      seat.queue.push(metascript(action, choose(count)));
     } else if (scripts?.variants?.[action]) {
       const count = scripts.variants[action].length;
-      const variant = count > 1 ? (random() >> 2) % count : 0;
+      const variant = choose(count);
       push(scripts.variants[action][variant], doc.getElementById(`events-${action}-${variant}`));
-    } else if (scripts?.frames[action]) push(scripts.frames[action], doc.getElementById(`events-${action}-0`));
+    } else if (scripts?.frames[action]) {
+      choose(1);
+      push(scripts.frames[action], doc.getElementById(`events-${action}-0`));
+    }
     else if (seat.shown.action.end === 30) push("reach-30-3-");
   }
   function playScript(action, interactor = null) {
@@ -8157,10 +8176,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     } else if (action) {
       // Actions 15 and 72 switch the aim on before their first frame. Action 71 leaves it off.
       const groups = variants[action];
-      const group = groups[groups.length > 1 ? (random() >> 2) % groups.length : 0];
+      const group = groups[choose(groups.length)];
       push(group, null, {aim: action === 71 ? [] : [0], pivot: [], walk: true});
     } else {
-      const group = walk.groups[walk.groups.length > 1 ? (random() >> 2) % walk.groups.length : 0];
+      const group = walk.groups[choose(walk.groups.length)];
       push(group.group, null, {aim: group.aim, pivot: [], walk: true});
     }
     move.walkFirst = false;  // State 33 counts a walk at 0x5634ca-0x5634d6.
@@ -11666,6 +11685,7 @@ function bindPlaymate({doc, pose, index, count}, clock, primary) {
   const random = () => Math.floor(clock.Math.random() * 32768);
   let binding;
   const state = createBabyState(doc, random, () => doc.visible() ? binding : null, clock.performance.now());
+  state.chooseScript = scriptChoices(random);
   binding = bindActor(doc, pose, () => {}, clock, state);
   if (!binding) return null;
   const bindings = new Map([[pose, binding]]);
@@ -11743,7 +11763,9 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   // The baby of the room the player is in, and the one baby's update count, scripts and voice, which go with it from
   // room to room (babyz/travel.md#one-baby-in-every-room).
   const shownBaby = () => babies.get(currentPose());
-  const state = createBabyState(doc, () => Math.floor(clock.Math.random() * 32768), shownBaby, clock.performance?.now());
+  const random = () => Math.floor((clock.Math ?? Math).random() * 32768);
+  const state = createBabyState(doc, random, shownBaby, clock.performance?.now());
+  state.chooseScript = scriptChoices(random);
   const bind = pose => bindActor(doc, pose, playback.stop, clock, state);
   doc.addEventListener("babyz-bind-playmate", ({detail}) => {
     detail.binding = bindPlaymate(detail, clock, roomPose);
@@ -11782,7 +11804,7 @@ export function bindEntryPlayback(doc, clock = globalThis) {
   // scripts share their frames and lift, and the fourth has its own poses.
   playback.onStart = () => {
     if (alternate.length === frames.length && doc.getElementById("entry-alternate-0")) {
-      const variant = (Math.floor(clock.Math.random() * 32768) >> 2) % 4;
+      const variant = state.chooseScript(4);
       doc.getElementById("pose-variant").textContent = String(variant);
       useAlternate = variant === 3;
     }

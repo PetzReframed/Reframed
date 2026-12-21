@@ -3,7 +3,7 @@
 // the reach and the idle goal's groups (babyz/autonomous-play.md#metascripts).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {aimFudger, bindBabyPicking, chickenPoxSpots, composeJam, createBabyState, normalizeTurn, resolveRand, runMetascript,
+import {aimFudger, bindBabyPicking, chickenPoxSpots, composeJam, createBabyState, normalizeTurn, resolveRand, runMetascript, scriptChoices,
   searchGoals, setJustOccurred, urgencyOfOccurring} from "../../web/babyz/entry-playback.mjs";
 import {lookList, unmindful} from "./looks-fixture.mjs";
 
@@ -368,7 +368,7 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 // its throw, drawn live. `falling` holds the drawings of the falling tears and gives the turn of the head of each frame
 // shown. `stored` gives the storage panel's care values. With `music` it holds metascript 382, the dance, here
 // action 2, and with `instrument` metascript 536, the play at the Floor Piano, here action 3.
-function idleBaby({words = [], sit = 1, sitChoices = false, toys = [], entry = null, voice = false, followUps = false, poop = false,
+function idleBaby({words = [], scriptWords, sit = 1, sitChoices = false, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
                    stored = null, music = false, instrument = false, book = false, toyLanding = false, bowl = null,
@@ -810,7 +810,11 @@ function idleBaby({words = [], sit = 1, sitChoices = false, toys = [], entry = n
                ...(falling ? {dispatchEvent(event) {
                  if (event.type === "babyz-baby-frame") event.detail.head = [falling.head, 0, 0];
                }} : {})};
-  if (standing || greetings) state ??= createBabyState(doc, draws(words), () => binding);
+  if (standing || greetings || scriptWords) state ??= createBabyState(doc, draws(words), () => binding);
+  if (scriptWords) {
+    let script = 0;
+    state.chooseScript = scriptChoices(() => scriptWords[script++] ?? 0);
+  }
   const binding = bindBabyPicking(doc, room, () => {}, clock,
                                   () => events.push(["cue"]), group => events.push(["scuffle", group]),
                                   goal => events.push(["resume", goal]),
@@ -1455,8 +1459,8 @@ test("the update after the entry ends the entry's goal and draws the next, which
 
 test("floor sitting draws all four scripts in state 24 and keeps the first three on the same frames", () => {
   for (const draw of [0, 4, 8, 12]) {
-    // Babble draws its phoneme and then pushes action 2 directly.
-    const baby = idleBaby({words: [0, 0, draw], entry: "24,24", sitChoices: true});
+    // Babble draws its phoneme, then pushes action 2. Only the script table chooses the pose.
+    const baby = idleBaby({words: [0, 0], scriptWords: [draw], entry: "24,24", sitChoices: true});
     assert.deepEqual(baby.entered(), [draw === 12 ? "entry-alternate-0" : "idle-sit-0"]);
     assert.deepEqual(baby.words, []);
   }

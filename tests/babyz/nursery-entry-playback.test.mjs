@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindBabyPicking, bindEntryPlayback, bindGazeControl, descentPositions, drawGoal, dropFrameIds, highDropPosition, playDiaperCue, sampleEntryPoint, searchGoals } from "../../web/babyz/entry-playback.mjs";
+import { bindBabyPicking, bindEntryPlayback, bindGazeControl, descentPositions, drawGoal, dropFrameIds, highDropPosition, playDiaperCue, sampleEntryPoint, searchGoals,
+         runMetascript, scriptChoices } from "../../web/babyz/entry-playback.mjs";
 import { restoreNurseryWindows } from "../../web/babyz/window-state.mjs";
 import { lookList } from "./looks-fixture.mjs";
 
@@ -628,6 +629,33 @@ test("startup draws X first then samples the inclusive Y range from that column'
   }
 });
 
+test("a baby cycles through its own script choices regardless of other random decisions", () => {
+  let position = 0;
+  const first = scriptChoices(() => ((position++ % 151) * 4 + 3));
+  // The first 150 draws give 0 to 149. The last picks index zero again.
+  assert.equal(position, 151);
+  const second = scriptChoices(() => 32767);
+  assert.equal(first(4), 0);
+  assert.equal(first(1), 0);
+  assert.equal(second(4), 3);
+  assert.equal(first(4), 2);
+  for (let i = 3; i < 150; i++) assert.equal(first(5), i % 5);
+  assert.equal(first(7), 0);
+  assert.equal(position, 151);
+});
+
+test("a recalled action keeps its variant without advancing the next script", () => {
+  const words = [9, 7, 12, ...Array(148).fill(0)];
+  const script = scriptChoices(() => words.shift());
+  const run = {ops: [["playActionStore2", 2, 1], ["playActionRecall2", 2, 2], ["playAction2", 2, 1]],
+               pos: 0, loops: []};
+  const saved = {}, play = () => runMetascript(run, {2: Array(4)}, saved, assert.fail, null, null, script);
+  assert.deepEqual(play(), [[2, 2]]);
+  assert.deepEqual(play(), [[2, 2], [2, 2]]);
+  assert.deepEqual(play(), [[2, 1]]);
+  assert.equal(script(5), 3);
+});
+
 test("fresh room entry picks one of four sitting scripts once per play and keeps the chosen sequence", () => {
   const row = dataset => ({dataset, hidden: true, setAttribute() { this.hidden = true; },
                            removeAttribute() { this.hidden = false; }});
@@ -638,7 +666,8 @@ test("fresh room entry picks one of four sitting scripts once per play and keeps
   const room = {setAttribute(name, value) { if (name === "href") this.href = value; }};
   const nodes = {"pose-play": play, "pose-frame": slider, "pose-number": number, "room-entry-pose": room,
     "pose-variant": {}, "entry-alternate-0": {dataset: {liveFrame: "21"}}};
-  const random = [12, 0, 4, 8], pending = new Set();
+  // LoadScripts starts one from the end. The second selection wraps around.
+  const random = [0, 4, 8, ...Array(146).fill(0), 12, 149 * 4], pending = new Set();
   const clock = {
     Math: {random() { assert.ok(random.length); return random.shift() / 32768; }},
     matchMedia: () => ({matches: false}),

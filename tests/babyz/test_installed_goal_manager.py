@@ -1396,7 +1396,14 @@ CONTINUING_CODE = (
     # 150 draws, filled by InitScriptSprite, from an index LoadScripts draws.
     (0x4d8cbe, ("cmp", "dword ptr [ebp + 0xc], -1")), (0x4d8cc7, ("call", "0x4d2126")),
     (0x4d8d23, ("idiv", "dword ptr [ecx + 4]")), (0x4d0de6, ("cmp", "dword ptr [ebp - 0x10], 0x96")),
-    (0x4d2130, ("cmp", "dword ptr [eax + 0x3458], 0x96")), (0x4d2dc5, ("mov", "ecx, 0x96")),
+    (0x4d0def, ("call", "dword ptr [0x6c842c]")), (0x4d0df5, ("sar", "eax, 2")),
+    (0x4d2dbb, ("call", "dword ptr [0x6c842c]")), (0x4d2dc1, ("sar", "eax, 2")),
+    (0x4d2dc5, ("mov", "ecx, 0x96")), (0x4d2dca, ("idiv", "ecx")),
+    (0x4d2dd2, ("mov", "dword ptr [eax + 0x3458], edx")),
+    (0x4d2130, ("cmp", "dword ptr [eax + 0x3458], 0x96")), (0x4d213a, ("jl", "0x4d2149")),
+    (0x4d213f, ("mov", "dword ptr [ecx + 0x3458], 0")),
+    (0x4d2155, ("mov", "edx, dword ptr [ecx + 0x3b14]")), (0x4d215b, ("mov", "eax, dword ptr [edx + eax*4]")),
+    (0x4d2167, ("add", "edx, 1")), (0x4d216d, ("mov", "dword ptr [ecx + 0x3458], edx")),
     # Stack::ResolveRand: the span is high less low plus 1, a negative span draws modulo its negation, and a span below
     # 1 counts as 1.
     (0x4f451c, ("add", "ecx, 1")), (0x4f4522, ("cmp", "dword ptr [ebp - 8], 0")), (0x4f452b, ("neg", "esi")),

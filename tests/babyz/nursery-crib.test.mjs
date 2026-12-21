@@ -388,6 +388,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     Object.assign(doc, {
       querySelectorAll: selector => selector === "#baby-pose g[data-frame]" ? poses : [],
     });
+    words.unshift(...Array(151).fill(0)); // Script table and starting position.
     bindEntryPlayback(doc, clock);
   } else {
     state = unmindful(createBabyState(doc, () => 0, () => binding));

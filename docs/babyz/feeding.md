@@ -541,7 +541,7 @@ The baby approaches and picks it up with plan 23, then eats it with plan 9. Stat
 
 - How crying for food starts and stops outside the states above.
 - The meaning of trait 0 and which original entry paths, if any, run `LoadBabyBiorhythms` with shell mode 0.
-- Which variants a recorded session plays. The page draws from its own generator for actions with several scripts. The original takes a number from the baby's `ScriptRand` table.
+- Which variants a recorded session plays. Each baby has a [script table](autonomous-play.md#metascripts), with new values at load time.
 - The adjective values of freshly created food toys. The values above are the reference installation's saved ones.
 - Whether any routine besides the steam effect reads a toy's temperature.
 - Whether the original game accepts a copy with edited care fields.
