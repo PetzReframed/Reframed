@@ -295,6 +295,15 @@ def check_progress(page):
     except PlaywrightTimeoutError as error:
         events = page.evaluate("window.cameraEvents.slice(0, 6)")
         raise RuntimeError(f"Camera did not open after the baby entered. Events {events!r}") from error
+    help_button = camera.get_by_role("button", name="Help")
+    help_button.click()
+    help_page = page.get_by_role("dialog", name="Camera Button")
+    expect(help_page).to_contain_text("Put in Babybook")
+    expect(help_page).to_contain_text("Put in new picture frame")
+    page.keyboard.press("Escape")
+    expect(help_page).to_be_hidden()
+    expect(camera).to_be_visible()
+    expect(help_button).to_be_focused()
     camera.get_by_role("button", name="Put in Babybook").click()
     book = page.locator("#babyz-book")
     expect(book).to_have_accessible_name(f"Baby Book for {other_name}")

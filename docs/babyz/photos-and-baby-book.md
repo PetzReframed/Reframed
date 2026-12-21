@@ -144,7 +144,7 @@ The house page's camera takes the photos ([below](#the-camera-on-the-house-page)
 - **Put in Babybook** keeps the photo in the Picture Gallery and adds a last page to the pictured baby's [Baby Book](#the-baby-book-on-the-pages). A playmate's portrait goes to that playmate's book, including a [saved baby imported into the house](storage.md#import-a-baby-into-the-house). With two or three babies in the photo, choose the books and type a caption for all of them. Every book starts selected. **Add to all baby books** selects them all again. **Add Photo** adds the pages. **Cancel** returns to the preview. The button is available where the page has the Baby Book.
 - **Put in new picture frame.** The hosted house carries a Red Picture Frame model when the module is available. The button saves the options and the picture in the gallery, then creates a movable frame in the current room. The original sets its draw point halfway across the room at the horizon plus 50 pixels (VA `0x5040d1–0x504163`). The page clips it inside the room. Each pose draws the photo in the rectangle nine frames later in the filmstrip. Small photos keep their size. Large ones leave six pixels on each side for the border and backing.
 - **Reloading a frame.** [The room's toy record](storage.md) keeps the gallery key and content ID alongside the frame's position. The gallery keeps the photo itself. A missing or replaced photo leaves the stock picture in its frame, even while the room is open. Deleting the photo during decoding cancels the pending draw. The photo stays in the gallery if the frame goes back in the Attic closet.
-- **Help.** The button is disabled because the pages have no help file.
+- **Help** opens the Camera Button topic on the page. The instructions explain taking a group photo, including the room and saving the picture. They mention the Baby Book and frame when available. Escape or **Back to photo** returns to the same snapshot. Another camera press cannot replace it while Help is open.
 - **The kept choices.** Include background in photo applies to the next photo at once. Auto Save Photos is kept by Save. Both are the shared photo options of [`browser-photo-options.js`](../../web/shared/browser-photo-options.js), which Petz 5 and Oddballz use, kept under Babyz's names ([Storage](storage.md#what-the-browser-keeps)). Both start off, as in the original.
 - **Auto Save.** With Auto Save on, a photo is kept at once under the next free name and no dialog opens. With every name taken, the status line gives the warning and the dialog opens, as in the original. The original turns Auto Save off in General Options, and the pages have no General Options, so an **Auto Save Photos** box beside the Picture Gallery button shows the choice and changes it. The dialog's box says only "Auto Save Photos": the original adds "(Turn this Off in General Options)", and a pointer to the page's box does not fit the box's place in every font. Its tooltip names the page's box instead.
 - **The limit warning** names 256, the number of photos the gallery keeps, where the original names 257 ([the bug](bugs/original/the-photo-limit-warning-names-one-photo-too-many.md)).
@@ -203,7 +203,7 @@ The record and the rules that both use:
 
 ### What remains
 
-- Help has no help file to open.
+The page supplies its own instructions. The wording in the original Windows help file has not been checked.
 
 ## Checks
 

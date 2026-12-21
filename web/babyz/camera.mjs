@@ -22,9 +22,6 @@ import {BABYZ_STORAGE_PREFIX} from "./storage.mjs";
 
 const SVG = "http://www.w3.org/2000/svg", XLINK = "http://www.w3.org/1999/xlink";
 const IDENTITY = [1, 0, 0, 1, 0, 0];
-const DISABLED = {
-  help: "The pages have no help file.",
-};
 
 // The game's names for the shared options: Babyz keeps every choice under its own prefix.
 const babyzNames = storage => ({getItem: key => storage.getItem(BABYZ_STORAGE_PREFIX + key),
@@ -273,10 +270,6 @@ function photoDialog(doc, book) {
       node.type = "button";
       node.textContent = text;
       Object.assign(node.style, {font: "inherit", padding: "0", whiteSpace: name === "frame" ? "normal" : "nowrap"});
-      if (DISABLED[name]) {
-        node.disabled = true;
-        node.title = DISABLED[name];
-      }
       if (name === "book") node.disabled = !book;
       if (name === "frame" && !doc.getElementById("babyz-photo-frame")) {
         node.disabled = true;
@@ -288,8 +281,35 @@ function photoDialog(doc, book) {
     client.append(node);
     parts[name] = node;
   }
-  doc.body.append(dialog);
-  return {dialog, ...parts};
+  // The original opens the Camera Button topic (0x504d11). Keep the pending
+  // photo and keyboard focus in the same page while the player reads it.
+  const help = doc.createElement("dialog"), heading = doc.createElement("h2");
+  help.id = "babyz-camera-help";
+  help.className = "house-panel";
+  heading.id = "babyz-camera-help-title";
+  heading.textContent = "Camera Button";
+  help.setAttribute("aria-labelledby", heading.id);
+  help.append(heading);
+  for (const text of [
+    "Take Another Photo keeps the same baby. With playmates in the room, Take Other Babyz Photos switches babies and Take All Babyz Photos takes a group picture.",
+    "Tick Include background before taking the next photo to show the room.",
+    "Save keeps this picture in the Picture Gallery. Cancel drops this picture.",
+    book && "Put in Babybook adds the photo to a baby’s book. For a group picture, choose which books get a copy.",
+    !parts.frame.disabled && "Put in new picture frame puts the photo in a frame you can move around the room.",
+    "Tick Auto Save Photos and choose Save to skip this window next time. Switch it off beside Picture Gallery.",
+  ]) {
+    if (!text) continue;
+    const line = doc.createElement("p");
+    line.textContent = text;
+    help.append(line);
+  }
+  const back = doc.createElement("button");
+  back.type = "button";
+  back.textContent = "Back to photo";
+  back.addEventListener("click", () => help.close());
+  help.append(back);
+  doc.body.append(dialog, help);
+  return {dialog, ...parts, topic: help};
 }
 
 // options: storage, the page's localStorage; indexedDB; say(text), the page's status line; load(name), a module of the
@@ -454,6 +474,7 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
         busy = false;
       }
     }
+    made.help.addEventListener("click", () => { if (!busy) made.topic.showModal(); });
     made.save.addEventListener("click", () => keepPhoto(false));
     made.frame.addEventListener("click", () => keepPhoto(true));
     // Keep the preview in place while the player chooses books. Cancel in the
@@ -481,7 +502,7 @@ export function bindBabyzCamera(doc, {storage, indexedDB, say, load = loadShared
     return made;
   }
   async function take(kind) {
-    if (busy) return;
+    if (busy || parts?.topic.open) return;
     busy = true;
     try {
       const {settings} = await ready();

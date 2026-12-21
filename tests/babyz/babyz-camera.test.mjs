@@ -308,6 +308,7 @@ function element(localName) {
     addEventListener(type, handler) { (node.listeners[type] ??= []).push(handler); },
     fire(type, event = {}) { return Promise.all((node.listeners[type] ?? []).map(handler => handler(event))); },
     show() { node.open = true; },
+    showModal() { node.open = true; },
     close() { node.open = false; },
     descendants() { return node.children.flatMap(child => [child, ...child.descendants()]); },
   };
@@ -465,13 +466,23 @@ test("a camera press plays the shutter and opens the photo dialog, and Save keep
   assert.equal(dialog.attributes.get("aria-label"), "Babyz Photo Shoot");
   const note = dialog.descendants().find(node => node.attributes.get("role") === "status");
   assert.equal(note.textContent, photoNote(2, 1));
-  // One baby: Take Another Photo only; without the page's Baby Book, Put in Babybook is off, and the new picture frame
-  // and Help are not available.
+  // Help works even on a page without the Baby Book or the Red Picture Frame.
   const disabled = text => page.part(text).disabled;
   assert.deepEqual(["Take Another Photo", "Take Other Babyz Photos", "Take All Babyz Photos"].map(disabled),
     [false, true, true]);
   assert.deepEqual(["Put in Babybook", "Put in new picture frame", "Help", "Save", "Cancel"].map(disabled),
-    [true, true, true, false, false]);
+    [true, true, false, false, false]);
+  await page.part("Help").fire("click");
+  const help = page.doc.body.descendants().find(node => node.id === "babyz-camera-help");
+  assert.equal(help.open, true);
+  await page.press();
+  assert.equal(page.captures.length, 1);
+  assert.ok(help.children.some(node => node.textContent.includes("Take All Babyz Photos")));
+  assert.ok(help.children.every(node => !/Put in Babybook|new picture frame/.test(node.textContent)));
+  await help.children.find(node => node.textContent === "Back to photo").fire("click");
+  assert.equal(help.open, false);
+  assert.equal(dialog.open, true);
+  assert.equal(page.captures.length, 1);
   // The Auto Save box names the page's own box in its tooltip.
   assert.equal(page.box("Auto Save Photos").parent.title, AUTO_SAVE_HINT);
   // The background box applies to the next photo at once, and is kept.
