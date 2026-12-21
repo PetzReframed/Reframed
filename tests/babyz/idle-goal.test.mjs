@@ -1868,7 +1868,7 @@ test("event 5 starts a chase that follows its bubble until the bubble goes", () 
   assert.notEqual(baby.resumes().at(-1), "chaseSprite");
 });
 
-test("a baby follows a beeping car through a turn and stops chasing when the hand takes it", () => {
+test("a baby follows a beeping car through a turn and a pickup until it disappears", () => {
   const toy = movableToy(700, 650, 40);
   toy.dataset.toyKind = "toy-car";
   const sprite = {type: 1, kind: 6, mouselike: 60, concept: 105, toy, rect: [690, 640, 710, 660]};
@@ -1881,11 +1881,15 @@ test("a baby follows a beeping car through a turn and stops chasing when the han
   baby.update();
   assert.equal(baby.resumes().at(-1), "chaseSprite");
   sprite.rect = [790, 595, 810, 615];
-  assert.ok(baby.looks().some(([kind, point]) => kind === "follow" && point[0] === 800 && point[1] === 605));
   baby.binding.pushed({event: 19, toy, sprite});
   baby.update();
   assert.equal(baby.resumes().filter(goal => goal === "chaseSprite").length, 1);
   baby.handTakes(toy.id);
+  sprite.rect = [620, 560, 640, 580];
+  baby.update();
+  assert.equal(baby.resumes().at(-1), "chaseSprite");
+  // The look started at the turn keeps reading this car's current position through the pickup.
+  assert.ok(baby.looks().some(([kind, point]) => kind === "follow" && point[0] === 630 && point[1] === 570));
   sprite.rect = null;
   baby.update();
   assert.notEqual(baby.resumes().at(-1), "chaseSprite");

@@ -150,6 +150,12 @@ test("the turn announces the car before the turning frames and tracks its curren
   car.state.hidden = false;
   car.state.driver.grab();
   car.state.held = true;
+  car.state.current = car.groups.GrabbedSW[0];
+  car.state.at = [480, 190];
+  assert.deepEqual(sprite.rect, [480, 190, 560, 270]);
+  car.state.at = [530, 100];
+  assert.deepEqual(sprite.rect, [530, 100, 610, 180]);
+  car.state.hidden = true;
   assert.equal(sprite.rect, null);
 });
 

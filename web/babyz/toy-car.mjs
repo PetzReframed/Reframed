@@ -66,7 +66,8 @@ export function driveCar(body, keys) {
   const sprite = {
     toy: body.toy, type: 1, kind: 6, concept: 105, mouselike: 60,
     get rect() {
-      if (body.away() || body.hidden() || body.held()) return null;
+      // Picking up a car stops the driver but leaves it in the room for the baby to follow.
+      if (body.away() || body.hidden()) return null;
       const [x, y] = body.translation(), {left, top, right, bottom} = body.bounds(body.current());
       return [x + left, y + top, x + right, y + bottom];
     },

@@ -1493,7 +1493,7 @@ const PLANS = {
   },
   // BabyPlanChaseSprite (0x56986c, babyz/autonomous-play.md#chasing-a-flying-sprite). Goal 4 selects plan 4
   // for a baby at stage 0 in skill 0 or a target that does not fly (0x543d2a-0x543da8). A chase ends
-  // when its target disappears or the hand takes the car (IsSpriteInContainer1, 0x569a6b).
+  // when its target disappears or goes into a container (IsSpriteInContainer1, 0x569a6b).
   4(goals, plan, page, goal) {
     goals.free.talk = false;
     goals.free.look = 1;
