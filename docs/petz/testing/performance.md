@@ -58,7 +58,8 @@ Use `family-sustained` to spend more time with 50 and 100 pets active. This run 
 or 360 seconds per group, then profiles the largest group separately. These counts apply
 only to the generated test household.
 
-The worker CPU profile follows the largest measurement. After profiling, the browser moves
+The worker CPU profile follows the largest measurement and uses the same time and update limits.
+`cpuProfileTicks` records how many updates the profile captured. After profiling, the browser moves
 the pointer 12 times at offsets spread across the measured median tick interval. Each `pointerResponse` sample runs from the browser event timestamp
 to the first update that reads the changed cursor position. This excludes the time it takes
 to display the corresponding frame. When drawing workers are available, the table shows

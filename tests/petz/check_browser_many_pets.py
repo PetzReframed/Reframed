@@ -548,6 +548,18 @@ def measure_pointer_response(game, interval_ms):
     return {'samplesMs': delays, 'medianMs': sorted(delays)[len(delays) // 2], 'maxMs': max(delays)}
 
 
+def sample_cpu_ticks(game, updates, seconds):
+    """A slow room can reach the CPU sample's time limit before its update limit."""
+    start = game.tick()
+    deadline = time.monotonic() + seconds
+    while True:
+        ticks = game.check()['tick'] - start
+        if ticks >= updates or time.monotonic() >= deadline:
+            assert ticks > 0, 'no updates during CPU profile'
+            return ticks
+        game.page.wait_for_timeout(50)
+
+
 def profile_room(game, path, updates, seconds, *, allocation_lane=None):
     from tests.petz.check_browser_native_application_persistence import cleanup_preserving_error, save_cpu_profile
     from tests.petz.room_allocation_profile import sample_room_allocations
@@ -576,7 +588,7 @@ def profile_room(game, path, updates, seconds, *, allocation_lane=None):
         cleanup_preserving_error(session.detach, 'CPU profiler detach')
         raise
     try:
-        game.wait(updates, timeout=seconds)
+        return sample_cpu_ticks(game, updates, seconds)
     finally:
         cleanup_preserving_error(lambda: save_cpu_profile(session, path), 'Room CPU profile')
 
@@ -737,7 +749,7 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                     profiling = profile_main if runtime == 'main' else profile_worker
                     if profiling and n == counts[-1] and fps == rates[-1]:
                         artifact = f'{runtime}-room.cpuprofile'
-                        profile_room(g, out_dir / artifact, updates, seconds)
+                        row['cpuProfileTicks'] = profile_room(g, out_dir / artifact, updates, seconds)
                         row['cpuProfile'] = artifact
                         record()
                     if allocation_profile == runtime and n == counts[-1] and fps == max(rates):

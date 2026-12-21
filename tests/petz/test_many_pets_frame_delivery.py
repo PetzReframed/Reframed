@@ -19,6 +19,27 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
         previews = [args[1] for args, _ in game.native.call_args_list if args[0] == INSERT]
         self.assertEqual(previews, [[0, 5], [1, 6], [0, 6]])
 
+    def test_cpu_profile_stops_at_the_update_or_time_limit_and_rejects_stalls(self):
+        from tests.petz.check_browser_many_pets import sample_cpu_ticks
+
+        game = Mock()
+        game.tick.return_value = 10
+        with patch('tests.petz.check_browser_many_pets.time') as clock:
+            clock.monotonic.side_effect = [0, 1, 4]
+            game.check.side_effect = [{'tick': 11}, {'tick': 12}]
+            self.assertEqual(sample_cpu_ticks(game, 180, 4), 2)
+            clock.monotonic.side_effect = [0]
+            game.check.side_effect = [{'tick': 191}]
+            self.assertEqual(sample_cpu_ticks(game, 180, 4), 181)
+            clock.monotonic.side_effect = [0, 4]
+            game.check.side_effect = [{'tick': 10}]
+            with self.assertRaisesRegex(AssertionError, 'no updates'):
+                sample_cpu_ticks(game, 180, 4)
+            clock.monotonic.side_effect = [0]
+            game.check.side_effect = RuntimeError('worker closed')
+            with self.assertRaisesRegex(RuntimeError, 'worker closed'):
+                sample_cpu_ticks(game, 180, 4)
+
     def test_frame_cost_is_subtracted_from_its_own_tick(self):
         # The slowest frame and the slowest non-frame work are on different ticks.
         budget = update_budget([90, 70, 50], [60, 10, 0])
