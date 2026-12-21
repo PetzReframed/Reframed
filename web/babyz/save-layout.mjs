@@ -11,14 +11,18 @@ const textures = encoder.encode("[Texture List]"), cacheEnd = Uint8Array.of(0, 0
 // resource name is used to match a converted stock tile. Never open a saved path.
 function savedMaterials(cache, colors, view) {
   const balls = [], lids = [], names = [], paint = [], added = [];
-  let rows;
+  const forms = [];
+  let rows, formSections = 0;
   for (const raw of new TextDecoder("windows-1252").decode(cache).split(/[\r\n]+/)) {
     const line = raw.split(/;|\/\//, 1)[0].trim();
     if (line.startsWith("[")) {
       const section = line.toLowerCase();
       rows = section === "[ballz info]" ? balls : section === "[256 eyelid color]" ? lids :
         section === "[texture list]" ? names : section === "[paint ballz]" ? paint :
-        section === "[add ball]" ? added : null;
+        section === "[add ball]" ? added : section === "[little one]" ? forms : null;
+      if (rows === forms) formSections++;
+    } else if (line && rows === forms) {
+      if (forms.length < 2) forms.push(line);
     } else if (line && rows === names) {
       if (names.length >= 256) continue;
       const [file, mode, width = "256", height = "256"] = line.split(/[,\s]+/, 5);
@@ -37,6 +41,10 @@ function savedMaterials(cache, colors, view) {
     }
   }
   const result = {};
+  // The stock cache names its own small form. Never follow a path from a save.
+  if (formSections === 1 && forms.length === 1 && /^[a-z]{2,4}\.lnz$/i.test(forms[0])) {
+    result.form = forms[0].slice(0, -4).toUpperCase();
+  }
   // Keep the stock section if even one ball has invalid or excessive drawing parameters.
   if (balls.length && balls.every(row => row.length === 8 && row[0] >= 0 && row[0] <= 255 &&
       row[1] >= -1 && row[1] <= 255 && row[3] >= -1 && row[3] <= 8 && row[4] >= -2 && row[4] <= 3 &&
@@ -80,7 +88,7 @@ function savedMaterials(cache, colors, view) {
       if (fill >= 0 && fill <= 255) row[5] = fill;
     }
   }
-  if (result.balls || result.paint || result.added || result.fills || result.lid !== undefined) return result;
+  if (Object.keys(result).length) return result;
 }
 
 // Keep the validated range private. A copied set of offsets or a different save

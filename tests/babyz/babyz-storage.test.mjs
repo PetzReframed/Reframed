@@ -895,6 +895,55 @@ test("a Babyz Reframed adoption refuses a taken name, cancellation, incomplete w
   }
 });
 
+test("two matching caches can identify the stock form of an import without an adoption code", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), restored = memoryStorage(), files = [];
+  const messages = [];
+  const open = target => bound(stockHouse(first), target, {reload() {},
+    confirm(message) { messages.push(message); return true; }, download: value => files.push(value)});
+  const bytes = fullBaby({role: "other", code: "", savedSeed: 20,
+    cacheText: "[Little one]\r\nbrbx.lnz ; form\r\n[256 Eyelid Color]\r\n51\r\n"});
+  const name = readBabySaveParts(bytes).name;
+  await open(storage).importBaby(new File([bytes], name + ".baby"));
+  assert.match(messages[0], /the BRBX model/);
+  assert.deepEqual(readKeptBaby(storage, storage.getItem(HOUSE_BABY_KEY)).save, bytes);
+  const loaded = open(storage);
+  assert.equal(loaded.appearance.value, "BRBX");
+  assert.equal(loaded.nodes["baby-live"].dataset.seed, "20");
+  assert.equal(loaded.nodes["baby-live"].savedMaterials.lid, 51);
+  loaded.take.click();
+  const copy = new Uint8Array(await files[0].arrayBuffer());
+  assert.equal(savedBabyCode(copy), null);
+  assert.equal(readBabySaveParts(copy).name, name);
+  const {file} = await exportBabyzBackup({storage});
+  await restoreBabyzBackup({file, storage: restored});
+  const again = open(restored);
+  assert.equal(again.nodes["baby-live"].savedMaterials.lid, 51);
+  again.appearance.value = "AGX";
+  again.rename(name);
+  const changed = open(restored);
+  assert.equal(changed.nodes["baby-live"].dataset.seed, undefined);
+  assert.equal(changed.nodes["baby-live"].savedMaterials, undefined);
+});
+
+test("an appearance hint needs one stock filename in agreeing caches and cannot override the adoption code", async () => {
+  const first = await sha256(authoredBaby());
+  for (const [hint, matchingCaches = true, code = ""] of [
+    ["other.lnz"], ["folder/AB.LNZ"], ["..\\BRBX.lnz"], ["AB.LNZ\nBB.LNZ"], ["AB.LNZ\n[Little one]"],
+    ["AB.LNZ", false], ["AB.LNZ", true, "9-jdbc-daem-dgd"],
+  ]) {
+    const storage = memoryStorage(), open = () => bound(stockHouse(first), storage, {reload() {}, confirm: () => true});
+    const bytes = fullBaby({role: "other", code, matchingCaches, savedSeed: 20,
+      cacheText: "[Little one]\n" + hint + "\n[256 Eyelid Color]\n51\n"});
+    const page = open();
+    page.appearance.value = "AGX";
+    await page.importBaby(new File([bytes], readBabySaveParts(bytes).name + ".baby"));
+    const loaded = open();
+    assert.equal(loaded.appearance.value, code ? "BRB" : "AGX", hint);
+    if (!code) assert.equal(loaded.nodes["baby-live"].savedMaterials, undefined);
+  }
+});
+
 test("an imported baby's saved variation seed follows its original appearance through a backup", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby());

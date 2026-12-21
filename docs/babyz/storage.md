@@ -123,7 +123,7 @@ A download of a baby in play counts time away from the moment you download it. T
 
 Choose **Import baby...** in the stock house and select an original `.baby` file. The browser checks the file and asks before keeping a new copy. If the name is taken it offers the next free name. Cancel leaves both babies alone. Each import has its own random identifier. The backup format allows 16 saved files of up to 1 MiB each, subject to available browser storage.
 
-The [importer](../../web/babyz/house-import.mjs) reads the adoption code in the checked header to select one of the 16 stock forms. If the code is missing or invalid, it offers the current appearance instead. On the appearance named by the code, the house prefers the [variation saved with the baby](bugs/port/saved-variation-seed.md) for details such as hair and head position. A zero saved seed or an unrecognized body layout leaves the code's variation in use. When both appearance caches agree, the [house renderer](../../web/babyz/live-models.mjs) applies the saved base colors, outlines, size differences, painted markings and upper eyelid color to the matching form. Size changes in each animation frame and the fit of attached clothes are relative to that baby. The skin under the eyelids follows the head.
+The [importer](../../web/babyz/house-import.mjs) reads the adoption code in the checked header to select one of the 16 stock forms. If the code is missing or invalid, the importer looks for a [single stock form in matching appearance records](bugs/port/missing-adoption-form.md). It offers the current appearance if neither identifies a form. On the identified form, the house prefers the [variation saved with the baby](bugs/port/saved-variation-seed.md) for details such as hair and head position. A zero saved seed or an unrecognized body layout leaves the code's variation in use. When both appearance caches agree, the [house renderer](../../web/babyz/live-models.mjs) applies the saved base colors, outlines, size differences, painted markings and upper eyelid color to the matching form. Size changes in each animation frame and the fit of attached clothes are relative to that baby. The skin under the eyelids follows the head.
 
 A matching pair of appearance caches also allows [individual color changes](save-layout.md#saved-colors) to show on a baby.
 
@@ -310,6 +310,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - [A backup of rooms could erase a saved baby's belongings](bugs/port/restore-kept-belongings.md)
 - [A backup could contain a baby too large to restore](bugs/port/backup-baby-size.md)
 - [Restored photos were missing from Baby Books and frames](bugs/port/restore-numbered-photos.md)
+- [An imported baby could lose its stock appearance without a code](bugs/port/missing-adoption-form.md)
 - [A baby with a partial word list could miss a toy's name](bugs/port/partial-word-memory.md)
 - [A failed restore could leave photos in the gallery](bugs/port/partial-photo-restore.md)
 - [An older tab could overwrite a saved baby](bugs/port/stale-baby-save.md)

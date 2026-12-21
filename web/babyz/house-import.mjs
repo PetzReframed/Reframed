@@ -147,10 +147,10 @@ export async function importHouseBaby(file, storage, selected, confirm) {
     const suffix = " " + i;
     choice = base.slice(0, limit - suffix.length) + suffix;
   }
-  const form = savedBabyAppearance(save);
+  const layout = savedBabyLayout(save);
+  const form = savedBabyAppearance(save, layout);
   const appearance = form ?? selected;
   const copy = name === choice ? save : renameBabySave(save, choice);
-  const layout = savedBabyLayout(save);
   const message = "Keep a copy of " + name + (choice === name ? "" : " as " + choice) + " in this browser? " +
     "The house will use " + (form ? "the " : "the selected appearance ") +
     (appearance || "Default (CU)") + " model. Colors, clothes and movement may differ. " +

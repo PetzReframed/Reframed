@@ -106,8 +106,9 @@ export function savedBabyCode(bytes) {
   return parseAdoptionCode(code);
 }
 
-export function savedBabyAppearance(bytes) {
-  return savedBabyCode(bytes)?.appearance ?? null;
+export function savedBabyAppearance(bytes, layout) {
+  const form = layout?.materials?.form;
+  return savedBabyCode(bytes)?.appearance ?? (adoptionForms.includes(form) ? form : null);
 }
 
 export function parseAdoptionCode(code) {

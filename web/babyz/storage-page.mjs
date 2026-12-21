@@ -35,7 +35,7 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {adoptionUuid, babyDownloadName, hasDependentPortrait, parseAdoptionCode, readBabySaveParts, renameBabySave,
-        savedBabyCode} from "./save-copy.mjs";
+        savedBabyAppearance, savedBabyCode} from "./save-copy.mjs";
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
 import {adoptionLinez} from "./adoption-cache.mjs";
@@ -314,15 +314,14 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       section.dataset.loadType = String(header.loadType);
       adoptionName = active.name;
       appearance = active.appearance;
-      const code = savedBabyCode(active.save);
       const layout = savedBabyLayout(active.save);
       savedRelations = savedBabyRelations(active.save, layout);
       const {materials, variationSeed, attitudes, ...fields} = layout ?? {};
       section.attitudes = attitudes;
       // LoadLinezFileStuff prefers the saved draw for an adopted baby (0x58bd6c–0x58bdc7).
       // Keep both the draw and the saved colors off a different preview appearance.
-      if (code && appearance === code.appearance) {
-        importedSeed = variationSeed ?? code.seed;
+      if (appearance && appearance === savedBabyAppearance(active.save, layout)) {
+        importedSeed = variationSeed ?? savedBabyCode(active.save)?.seed;
         savedMaterials = materials;
       }
       for (const [key, value] of Object.entries(fields)) section.dataset[key] = String(value);
@@ -1324,12 +1323,12 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   function stockPaints(save) {
     if (!cache || !(naming || companion)) return null;
-    const code = savedBabyCode(save);
+    const layout = savedBabyLayout(save);
     // The saved variation can differ from the code, including a request for a random draw.
-    const seed = savedBabyLayout(save)?.variationSeed;
-    if (!code || !seed) return null;
+    const form = savedBabyAppearance(save, layout);
+    if (!form || !layout?.variationSeed) return null;
     try {
-      return adoptionLinez(JSON.parse(cache.textContent), code.appearance, seed);
+      return adoptionLinez(JSON.parse(cache.textContent), form, layout.variationSeed);
     } catch {
       // A missing or unsupported stock form leaves the original spot lists intact.
       return null;
