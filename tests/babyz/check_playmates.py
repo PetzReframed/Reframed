@@ -114,6 +114,7 @@ def check_playmates(browser, house, *, visit, name_baby):
             page.locator("#babyz-code-form button").click()
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
         guests = (first, twin)
+        expect(page.locator("#second-chair")).to_have_attribute("display", "none")
         apply_guests(page, guests, True)
         scene = see_group(page, guests)
         now = datetime.fromtimestamp(page.evaluate("Date.now()") / 1000, timezone.utc)
@@ -126,8 +127,12 @@ def check_playmates(browser, house, *, visit, name_baby):
         expect(scene.locator('use[data-playmate][display="none"]')).to_have_count(2)
         for room in ("Attic", "Back Yard", "Family Room", "Clothes Closet", "Kitchen", "Playroom"):
             visit(page, room)
-            see_group(page, guests, room)
+            visited = see_group(page, guests, room)
+            if room == "Kitchen":
+                expect(visited.locator("#second-chair")).to_be_visible()
+                expect(visited.locator("#second-chair [data-second-chair-frame]")).to_have_count(12)
         apply_guests(page, guests, False)
+        expect(page.locator("#second-chair")).to_have_attribute("display", "none")
         expect(scene.locator("use[data-house-baby]")).to_have_count(1)
         expect(page.locator("#room-entry-pose")).to_be_visible()
         expect(page.locator("#babyz-stock-name")).to_have_value(active)
