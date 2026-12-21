@@ -41,8 +41,7 @@ test("a solo adoption has an empty dated comment and three empty lists after the
   }
 });
 
-test("the save reader reaches the portrait and excludes the newborn's own key from class preferences", () => {
-  const tail = adoptionTail(uuid, () => 0, time);
+function reopen(tail) {
   const save = fullBaby({uuid, editBody(body) {
     const data = Buffer.from(body);
     let at = -1;
@@ -53,7 +52,64 @@ test("the save reader reaches the portrait and excludes the newborn's own key fr
     const start = at + 9 + 4 + 43 * 23 + 4 + 10 * 23;
     return Buffer.concat([data.subarray(0, start), tail]);
   }});
-  assert.deepEqual(savedBabyLayout(save).attitudes.associations, new Map([[100, 0]]));
+  return savedBabyLayout(save).attitudes.associations;
+}
+
+test("the save reader reaches the portrait and excludes the newborn's own key from class preferences", () => {
+  const tail = adoptionTail(uuid, () => 0, time);
+  assert.deepEqual(reopen(tail), new Map([[100, 0]]));
+  assert.deepEqual(adoptionTail(uuid, () => 0, time, [100]), tail);
+});
+
+test("familiar toys retain signed classes and share the cursor's neutral goal without duplicating it", () => {
+  const familiar = Object.freeze([32767, 100, -32768, -1, 1]);
+  const tail = adoptionTail(uuid, () => 0, time, familiar);
+  const view = new DataView(tail.buffer);
+  const classes = [-1, 100, 32767, -32768, -1, 1];
+  const count = classes.length;
+  assert.equal(view.getUint32(0, true), count);
+  let pos = 4;
+  for (const [index, kind] of classes.entries()) {
+    assert.equal(view.getUint32(pos, true), 1);
+    assert.equal(view.getUint32(pos + 4, true), index);
+    assert.deepEqual(tail.slice(pos + 8, pos + 24), index ? new Uint8Array(16) : uuid);
+    assert.equal(view.getInt16(pos + 24, true), kind);
+    pos += 26;
+  }
+  function list() {
+    assert.equal(view.getUint32(pos, true), count);
+    pos += 4;
+    const values = Array.from({length: count}, (_, i) => view.getInt32(pos + i * 4, true));
+    pos += count * 4;
+    return values;
+  }
+  assert.equal(view.getUint32(pos, true), 1);
+  pos += 4;
+  assert.deepEqual(list(), [0, 1, 2, 3, 4, 5]);
+  assert.equal(view.getInt16(pos, true), 20000);
+  pos += 2;
+  assert.deepEqual(list(), Array(count).fill(0));
+  assert.deepEqual(list(), Array(count).fill(time));
+  assert.equal(view.getUint32(pos, true), 0);
+  assert.deepEqual(tail.slice(pos + 4), adoptionTail(uuid, () => 0, time).slice(102));
+  assert.deepEqual([...reopen(tail)], classes.slice(1).map(id => [id, 0]));
+});
+
+test("all 512 familiar classes reopen with the final index beyond one byte", () => {
+  const toys = Array.from({length: 512}, (_, i) => 200 + i);
+  const tail = adoptionTail(uuid, () => 0, time, toys);
+  assert.equal(tail.length, 157 + 512 * 38);
+  const view = new DataView(tail.buffer);
+  assert.equal(view.getUint32(4 + 513 * 26 + 4, true), 513);
+  assert.equal(view.getUint32(4 + 514 * 26 + 8 + 513 * 4, true), 513);
+  assert.deepEqual([...reopen(tail).keys()], [100, ...toys]);
+  assert.throws(() => adoptionTail(uuid, () => 0, time, [...toys, 712]), /familiar/);
+});
+
+test("an invalid class or duplicate never becomes a different association", () => {
+  for (const toys of [null, "100", [0], [1.5], [32768], [-32769], [100, 100], [-1, -1]]) {
+    assert.throws(() => adoptionTail(uuid, () => 0, time, toys), /familiar/);
+  }
 });
 
 test("invalid adoption fields cannot produce a class-only self key or a truncated time or draw", () => {

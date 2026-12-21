@@ -31,7 +31,7 @@ import {savedBabyLayout} from "./web/babyz/save-layout.mjs";
 import {adoptionSave} from "./web/babyz/adoption-save.mjs";
 import {writeGameDib} from "./web/babyz/game-dib.mjs";
 import {adoptionFile} from "./web/babyz/house-import.mjs";
-import {ADOPTION_PREFIX, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey, babyzFavoriteFoodKey,
+import {ADOPTION_PREFIX, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey, babyzFamiliarKey, babyzFavoriteFoodKey,
   babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey} from "./web/babyz/storage.mjs";
 
 const {cache, baby, progress, catalog, words} = JSON.parse(readFileSync(0, "utf8"));
@@ -39,7 +39,7 @@ baby.name = BABY_NAMES.kept;
 const id = randomBytes(32).toString("hex");
 const records = new Map([[ADOPTION_PREFIX + id, JSON.stringify(baby)]]);
 for (const [field, key] of Object.entries({clothes: babyzClothesKey, development: babyzDevelopmentKey,
-  diaper: babyzDiaperKey, illness: babyzIllnessKey, favoriteFood: babyzFavoriteFoodKey,
+  diaper: babyzDiaperKey, familiar: babyzFamiliarKey, illness: babyzIllnessKey, favoriteFood: babyzFavoriteFoodKey,
   favoriteToy: babyzFavoriteToyKey, words: babyzWordsKey})) {
   if (field in progress) records.set(key(id), JSON.stringify(progress[field]));
 }
@@ -83,7 +83,7 @@ class TransferChecks:
         catalog = {WHITE_DIAPER: dict(kind=1, art="Clot_DiaperWhite"),
                    "Yellow Socks": dict(kind=7, art="Clot_SocksYellow")}
         clothes = dict(worn=list(catalog), diaper=WHITE_DIAPER, socks="Yellow Socks")
-        progress = dict(development=development, diaper=1, illness=dict(sick=True, spots=spots),
+        progress = dict(development=development, diaper=1, familiar=[138, 121], illness=dict(sick=True, spots=spots),
                         favoriteFood=114, favoriteToy=dict(concept=98, time=1000000082), clothes=clothes)
         if words:
             # One changed strength, plus an unpractised word in the complete dictionary.
@@ -141,6 +141,10 @@ class TransferChecks:
                          (progress["favoriteToy"]["concept"], progress["favoriteToy"]["time"]))
 
         self.assertEqual(save[layout["history"]][len(b"pfmagic1\0")], int(form.endswith(("G", "GX"))))
+        matrix = save[layout["associations"]]
+        self.assertEqual(struct.unpack_from("<I", matrix)[0], 2 + len(progress["familiar"]))
+        for index, kind in enumerate(progress["familiar"], start=2):
+            self.assertEqual(struct.unpack_from("<ii16sh", matrix, 4 + index * 26), (1, index, bytes(16), kind))
         record = save[layout["careAndPreferences"]]
         self.assertEqual(struct.unpack_from("<iBi", record), (clock["countdown"], 1, clock["time"]))
         # SetChickenPoxLevel numbers the negative paint sizes after grouping rows by base ball.

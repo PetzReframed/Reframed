@@ -66,7 +66,7 @@ export function adoptionSave(data, {cache, portrait, catalog, words}) {
   const adoptedTime = baby.care.savedTime, counter = Number.parseInt(id.slice(8, 16), 16);
   const draw = adoptionDraws(counter);
   const bodyStart = adoptionBody(data, baby.seed, draw, {adoptedTime, counter});
-  const tail = adoptionTail(uuid, draw, adoptedTime);
+  const tail = adoptionTail(uuid, draw, adoptedTime, data.familiar);
   const parts = [
     bodyStart,
     record, encodeWordMemory(words), careRecord(data, marks, draw),

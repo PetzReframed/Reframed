@@ -80,7 +80,7 @@ Each of the two chromosome sets holds three counted tables in order, with 43 spr
 
 ## AssociationMatrix
 
-[The solo newborn writer](../../web/babyz/adoption-tail.mjs) appends 157 bytes after the two attitude tables. The first 102 bytes describe the two sprites a newly adopted baby knows. `InitBabySprite` learns about itself first and the cursor second (`0x584d09`, `0x584eb4`). A third call at `0x585080` depends on `IsShelfHere0` (`0x5d62d5`), which tests whether a shelf belongs to the current area. A standalone adoption has no active area.
+[The solo newborn writer](../../web/babyz/adoption-tail.mjs) appends 157 bytes after the two attitude tables for a baby with no familiar toys. The first 102 bytes describe the two sprites a newly adopted baby knows. `InitBabySprite` learns about itself first and the cursor second (`0x584d09`, `0x584eb4`). A third call at `0x585080` depends on `IsShelfHere0` (`0x5d62d5`), which tests whether a shelf belongs to the current area. A standalone adoption has no active area.
 
 | Key | Indices | Identifier and class |
 | --- | --- | --- |
@@ -95,6 +95,8 @@ The last 55 bytes begin with `pfmagic3` and its terminating zero. `+0x95424` sta
 `StreamOut` ends the body with three integers, a flag and three counted lists (`0x601aa3–0x601bfc`). The first integer comes from `rand2(100000, 999999)` at `0x58f46f`. The 15-bit draw shifts right by two before division (`0x4f9187`), so the highest result is 108191. `InitBabySprite` sets the two times at `0x5850f3` and `0x585128`. The flag and all three counts start at zero.
 
 [Generated checks](../../tests/babyz/adoption-tail.test.mjs) inspect the keys, indices, times and final byte boundary and reopen the result through the house reader. The [optional stock comparison](../../tests/babyz/test_installed_adoption_tail.py) reads the original instructions for the initial associations and the final fields.
+
+A baby who has already played in the house carries up to 512 additional familiar toy classes. Each adds 38 bytes for a sprite key, a goal index, a neutral strength and a timestamp. The cursor already has its own entry. The house records no introduction times, so the new associations use the same time as the cursor.
 
 ## Behavioral attitudes
 
