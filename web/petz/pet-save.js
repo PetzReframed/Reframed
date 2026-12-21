@@ -10,6 +10,7 @@ export const PET_HEADER_BYTES = 0x330;
 export const PET_STATE_BYTES = 3335;
 export const PET_INSPECTION_MAX_BYTES = 16 * 1024 * 1024;
 const FORMAT_VERSION = 0x0acb0003;
+const PETZ4_VERSION = 0x0acb0002;
 const CHECKSUM_OFFSET = 0x31c;
 const EYELID_OVERRIDE_OFFSET = PET_STATE_BYTES + 4 + 2;
 const STATE_MARKER = new TextEncoder().encode("p.f.magicpetzIII\0");
@@ -42,7 +43,7 @@ function headerText(bytes, start, length, code) {
   return new TextDecoder("windows-1252").decode(field.subarray(0, end));
 }
 
-export function inspectPetHeader(bytes) {
+export function inspectPetHeader(bytes, { allowPetz4 = false } = {}) {
   if (!(bytes instanceof Uint8Array)) throw new Error("Pet header inspection requires a byte array.");
   if (bytes.length < PET_HEADER_BYTES) {
     throw new BrowserRefusal("petFile.headerTruncated", { need: PET_HEADER_BYTES, received: bytes.length });
@@ -50,7 +51,7 @@ export function inspectPetHeader(bytes) {
   const header = bytes.subarray(0, PET_HEADER_BYTES);
   const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
   const version = view.getUint32(0x318, true);
-  if (version !== FORMAT_VERSION) {
+  if (version !== FORMAT_VERSION && !(allowPetz4 && version === PETZ4_VERSION)) {
     throw new BrowserRefusal("petFile.headerVersion", { version: version.toString(16).padStart(8, "0") });
   }
   const checksum = headerChecksum(header);
@@ -62,7 +63,7 @@ export function inspectPetHeader(bytes) {
   if (species !== 0 && species !== 1) throw new BrowserRefusal("petFile.species", { code: species });
   return {
     scope: "load-info-header",
-    formatVersion: "0x0acb0003",
+    formatVersion: "0x" + version.toString(16).padStart(8, "0"),
     headerBytes: PET_HEADER_BYTES,
     name: headerText(header, 2, 256, "saveName"),
     breedName: headerText(header, 0x102, 256, "breedName"),
@@ -88,7 +89,7 @@ function needsMode(options) {
 
 export function inspectPetState(bytes, options = {}) {
   const needs = needsMode(options);
-  const header = inspectPetHeader(bytes);
+  const header = inspectPetHeader(bytes, options);
   if (bytes.length < PET_STATE_BYTES) {
     throw new BrowserRefusal("petFile.stateTruncated", { need: PET_STATE_BYTES, received: bytes.length });
   }
@@ -180,7 +181,8 @@ export function inspectPetAppearance(bytes, options = {}) {
     return { offset, byteLength: end, text };
   }
   const adult = definition("adult"), juvenile = definition("juvenile");
-  take(4 + 0xdc8, "appearanceBinaryFields");
+  // Petz Player can read the earlier 17-slot appearance. Petz 5 added a pants slot.
+  take(4 + (state.formatVersion === "0x0acb0002" ? 0xd04 : 0xdc8), "appearanceBinaryFields");
   const records = int32("appearanceRecordCount");
   if (records < 0 || records > Math.floor((payloadEnd - position) / 6)) {
     throw new BrowserRefusal("petFile.recordCount", { count: records });

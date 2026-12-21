@@ -113,6 +113,6 @@ test('a query given to the chooser goes on to Petz 5 and to nothing else',()=>{
  const hrefs=doc=>doc.elements.filter(e=>e.tag==='a').map(e=>e.attributes.href);
  for(const search of [undefined,'','?runtime=main&assets=all']){
   const doc=page();mountGameChooser(doc,{t:key=>key,search});
-  assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3])]);
+  assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3]),'/tools/petz-player/']);
  }
 });

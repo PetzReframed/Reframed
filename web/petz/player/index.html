@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0055e6">
+  <title>Petz Player · Reframed</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/petz/player/style.css">
+  <script type="module" src="/petz/player/generator.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="/icons/favicon-16.png" width="16" height="16" alt="">
+      <h1>Petz Player</h1>
+      <a href="/" title="Back to Reframed" aria-label="Back to Reframed">×</a>
+    </header>
+    <div class="intro">
+      <img src="/icons/icon-48.png" width="48" height="48" alt="">
+      <p><strong>Create a player for your website</strong>Let visitors pet your cat or dog, toss a ball and offer milk.</p>
+    </div>
+    <div class="workspace">
+      <section class="options">
+        <h2>Your pet</h2>
+        <label id="drop">
+          <input id="pet" type="file" accept=".pet">
+          <strong id="filename">Choose a .pet file</strong>
+          <span>or drop one here from Reframed, Petz&nbsp;4 or Petz&nbsp;5</span>
+        </label>
+        <fieldset>
+          <legend>Player size</legend>
+          <label><input type="radio" name="size" value="400" checked><span>400 px</span></label>
+          <label><input type="radio" name="size" value="500"><span>500 px</span></label>
+          <label><input type="radio" name="size" value="600"><span>600 px</span></label>
+        </fieldset>
+        <h2>Wallpaper <span>Optional</span></h2>
+        <div class="row">
+          <label class="button">Choose a photo<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <button type="button" id="clear" hidden>Remove</button>
+        </div>
+        <p id="photo-status" role="status"></p>
+        <p class="privacy"><strong>Your files stay on this device.</strong> The player contains rendered pictures and playback code. Visitors can copy what they see, but the original save and family history are never included.</p>
+      </section>
+      <section class="preview">
+        <h2>Live preview <span id="dimensions"></span></h2>
+        <div id="stage">
+          <div id="empty">
+            <img src="/icons/icon-192.png" width="96" height="96" alt="">
+            <p id="status" role="status">Choose a pet to see it here.</p>
+          </div>
+          <div id="player"></div>
+        </div>
+        <p id="hint">Tap your pet to stroke it, tap the ground to call it, or tap or drag a toy.</p>
+      </section>
+    </div>
+    <section class="export">
+      <h2>Put it on your website</h2>
+      <p>Paste the block into a custom HTML area that allows iframes and scripts. You can also save the player as a single HTML file and open it offline.</p>
+      <p id="notice" hidden></p>
+      <div class="row">
+        <button type="button" id="copy" disabled>Copy HTML</button>
+        <button type="button" id="download" disabled>Download HTML</button>
+        <output id="result" role="status"></output>
+      </div>
+      <details hidden>
+        <summary>View HTML</summary>
+        <textarea readonly spellcheck="false" aria-label="HTML embed code" rows="4"></textarea>
+      </details>
+    </section>
+    <p class="limits"><a href="/">Back to Reframed</a>Clothing is left out. Custom breeds and textures may look different.</p>
+  </main>
+</body>
+</html>

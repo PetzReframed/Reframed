@@ -7,6 +7,8 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 import {BROWSER_EXPORT_TARGETS,BROWSER_EXPORT_TARGET_KEY,readBrowserExportTarget,writeBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,ExportTargetError,PETZ4_GARMENTS,readSavedPetSections,savedPetForPetz4,exportTargetFile,exportBrowserFilesForPetz4,exportTargetLines} from '../../web/petz/browser-export-target.js';
 import {identifyLocalPetFile} from '../../web/petz/browser-local-pet-files.js';
 import {readRehomingPet} from '../../web/petz/browser-rehoming-pet-file.js';
+import {inspectPetAppearance} from '../../web/petz/pet-save.js';
+import {playerAppearance} from '../../web/petz/player/render.js';
 import {TEST_PETS,ADOPTION_NAMES} from './test-pets.js';
 // The player's cat is named by the role adopted and the dog by the male dog's role (tests/petz/test-pets.js); the other
 // pets of the backup tests carry the word of their case (Newer, Dressed, Mother, Nurse, Torn, Gone, Dandy).
@@ -40,6 +42,28 @@ function buildPet({version=0x0acb0003,name=FIRST,breed='Calico',folder='Catz',en
 const refused=(work,code,detail)=>assert.throws(work,error=>error instanceof ExportTargetError&&error.code===code&&(detail===undefined||error.detail===detail));
 const storage=()=>{const kept=new Map();return{kept,getItem:key=>kept.get(key)??null,setItem:(key,value)=>{kept.set(key,String(value));},removeItem:key=>{kept.delete(key);}};};
 const authored = (name, run) => test(`authored Petz 4 export: ${name}`, run);
+
+test('Petz Player reads either clothing slot layout without relaxing the regular save reader',()=>{
+ for(const made of [{},{name:DOG,breed:'Scottie',folder:'Dogz',ending:'dog',species:1}]){
+  const pet=buildPet(made),old=savedPetForPetz4(pet).bytes;
+  assert.throws(()=>inspectPetAppearance(old));
+  const appearance=playerAppearance(pet);
+  assert.deepEqual(playerAppearance(old),appearance);
+  assert.equal(appearance.species,made.species?'dog':'cat');
+  assert.equal(appearance.age,50);
+  assert.equal(appearance.fatness,50);
+  assert.equal(appearance.adult,'[Species]\n1\n');
+  assert.equal(appearance.juvenile,'[Species]\n2\n');
+  assert.ok(!('name' in appearance));
+  for(const bytes of [old,pet]){
+   for(const at of [5,0x400]){
+    const damaged=bytes.slice();
+    damaged[at]^=1;
+    assert.throws(()=>playerAppearance(damaged));
+   }
+  }
+ }
+});
 
 authored('the choice is Reframed unless another game was chosen, is kept as a port preference, and both windows show the one drop-down',()=>{
  const s=storage();assert.deepEqual(BROWSER_EXPORT_TARGETS,['reframed','petz5','petz4']);assert.equal(BROWSER_EXPORT_TARGET_KEY,'petz-port.export-target');

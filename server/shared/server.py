@@ -71,6 +71,8 @@ CONTENT_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; cha
                  ".json": "application/json; charset=utf-8", ".wasm": "application/wasm", ".png": "image/png",
                  ".ico": "image/x-icon", ".LICENSE": "text/plain; charset=utf-8"}
 HTML, JAVASCRIPT, JSON_TEXT = "text/html; charset=utf-8", CONTENT_TYPES[".js"], CONTENT_TYPES[".json"]
+PETZ_PLAYER_PAGE = '/tools/petz-player/'
+PUBLIC_PAGES = (PETZ_PAGE, '/petz/diagnostics.html', PETZ_PLAYER_PAGE, GAMES_PAGE, ODDBALLZ_PAGE)
 
 
 def web_files(folder, *, below=False, root=WEB_ROOT):
@@ -101,6 +103,7 @@ STATIC = {
     **web_files("petz", below=True), **web_files("shared"), **web_files("vendor"), **web_files("content/pet-names", below=True),
     **{route: file for route, file in ODDBALLZ_FILES.items() if route in ODDBALLZ_DRAWING},
     PETZ_PAGE: ("petz/index.html", HTML),
+    PETZ_PLAYER_PAGE: ("petz/player/index.html", HTML),
     "/petz/diagnostics.html": ("petz/diagnostics.html", HTML),
     "/scripts": ("petz/scripts.html", HTML),
     "/textures": ("petz/textures.html", HTML),
@@ -820,12 +823,13 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         def do_GET(self) -> None:
             parsed = urlsplit(self.path)
             oddballz_file, oddballz_help = ODDBALLZ_BUNDLE.fullmatch(parsed.path), ODDBALLZ_HELP_PAGE.fullmatch(parsed.path)
-            if parsed.path == '/' or parsed.path in PETZ_REDIRECTS or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE)):
+            if (parsed.path == '/' or parsed.path in PETZ_REDIRECTS or parsed.path + '/' == PETZ_PLAYER_PAGE
+                    or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE))):
                 # A page's address typed without its last slash: its files are named relative to the folder, so go there.
                 if parsed.path == '/':
                     self.send_page_redirect(307, GAMES_PAGE if chooser else PETZ_PAGE)
                 else:
-                    target = {GAMES_PAGE[:-1]: GAMES_PAGE, ODDBALLZ_PAGE[:-1]: ODDBALLZ_PAGE}.get(parsed.path, PETZ_PAGE)
+                    target = PETZ_PAGE if parsed.path in PETZ_REDIRECTS else parsed.path + '/'
                     self.send_page_redirect(308, target)
                 return
             if (parsed.path in CHOOSER_STATIC or oddballz_file or oddballz_help or parsed.path == ODDBALLZ_CHANGELOG) and not chooser:
@@ -844,7 +848,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 static = STATIC.get(parsed.path)
                 filename = str(static[0]).replace('\\', '/') if static else ''
                 if (parsed.path.startswith('/api/') and not (public_api or oddballz_file) or parsed.path.startswith('/tests/')
-                        or filename.startswith('../') or filename.endswith('.html') and parsed.path not in (PETZ_PAGE, '/petz/diagnostics.html', GAMES_PAGE, ODDBALLZ_PAGE)):
+                        or filename.startswith('../') or filename.endswith('.html') and parsed.path not in PUBLIC_PAGES):
                     self.send_json(404, {'error': 'Not found'})
                     return
             try:

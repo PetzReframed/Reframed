@@ -12,7 +12,7 @@ body { margin: 0; background: var(--paper); }
 main { max-width: 66rem; margin-inline: auto; padding-inline: clamp(1rem, 5vw, 3rem); }
 main { padding-block: clamp(1rem, 3vw, 2rem); }
 ul { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(1rem, 3vw, 2rem); list-style: none; padding: 0; margin: 0; }
-li { min-width: 0; background: #fffef9; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 4px 12px #1435370b; }
+li, .tool { min-width: 0; background: #fffef9; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 4px 12px #1435370b; }
 a { color: inherit; }
 a[data-game] { display: block; border-radius: 16px 16px 0 0; text-decoration: none; }
 .tile { position: relative; isolation: isolate; overflow: hidden; display: grid; place-items: center; height: clamp(10rem, 19vw, 13rem); border-radius: 15px 15px 0 0; background-color: #bde0c9; background-image: radial-gradient(#28615140 .9px, transparent 1px); background-size: 9px 9px; }
@@ -34,15 +34,22 @@ a[data-game] { display: block; border-radius: 16px 16px 0 0; text-decoration: no
 .card-heading { padding-block: 1.25rem; }
 .name { font-size: clamp(1.25rem, 2.4vw, 1.75rem); line-height: 1.2; font-weight: 650; letter-spacing: -.045em; }
 .play { display: inline-flex; align-items: center; gap: .55rem; padding: .55rem .85rem; background: #184c4e; color: white; border-radius: 6px; font-size: .875rem; font-weight: 600; }
-a[data-game]:is(:hover,:focus-visible) .play { background: #096669; }
+a:is(:hover,:focus-visible) .play { background: #096669; }
 .downloads { justify-content: flex-start; border-top: 1px solid #dedfd5; padding-block: .5rem; font-size: .8125rem; }
 .downloads > span { margin-right: auto; font-weight: 600; color: #526064; }
 .platforms { display: flex; flex-wrap: wrap; column-gap: .75rem; }
 .platforms a { display: inline-flex; min-height: 44px; align-items: center; color: #1a5557; text-underline-offset: 3px; }
 .platforms a:hover { color: #091e21; }
+.tools h2 { margin: 2rem 0 .75rem; font-size: 1.25rem; letter-spacing: -.025em; }
+.tool { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; padding: clamp(1rem, 2vw, 1.5rem); text-decoration: none; }
+.tool-icon { display: grid; place-items: center; width: 3.25rem; aspect-ratio: 1; background: #ffe8a1; border-radius: 12px; font: bold 1.25rem monospace; }
+#player-name { font-size: 1.125rem; font-weight: 650; }
+#player-description { display: block; margin-top: .125rem; color: #526064; font-size: .9375rem; }
 a:focus-visible { outline: 3px solid #98501c; outline-offset: 3px; }
 @media (max-width: 640px) {
   ul { grid-template-columns: minmax(0,1fr); }
   .tile { height: 9rem; }
   .card-heading { padding-block: 1rem; }
+  .tool { grid-template-columns: auto 1fr; align-items: start; }
+  .tool .play { grid-column: 2; justify-self: start; }
 }

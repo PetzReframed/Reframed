@@ -111,6 +111,7 @@ Commands in these guides run from the root of the repository.
 - [Options windows](petz/interface/options-windows.md)
 - [The pet editor (Tools > Basic Petz Editor)](petz/interface/pet-editor.md)
 - [Petz Photo, postcards and pictures](petz/interface/petz-photo.md)
+- [Petz Player for websites](petz/interface/petz-player.md)
 - [The pet picture renderer](petz/interface/pet-picture-renderer.md)
 - [Rehoming and sharing between players](petz/interface/rehoming-and-sharing.md)
 - [The Scene menu](petz/interface/scene-menu.md)

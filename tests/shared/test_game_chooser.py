@@ -497,7 +497,25 @@ class OnTests(unittest.TestCase):
                     status, headers, body = get(route)
                     self.assertEqual((status, body, headers['Content-Type']), (200, chooser, 'text/html; charset=utf-8'), route)
                     self.assertIn(b'href="/petz/" data-game="petz5"', body)
+                    self.assertIn(b'href="/tools/petz-player/"', body)
                     self.assert_isolated(headers)
+
+    def test_petz_player_is_public_with_or_without_the_chooser(self):
+        page = '/tools/petz-player/'
+        index = (WEB_ROOT / 'petz/player/index.html').read_bytes()
+        for variant in VARIANTS:
+            for chooser in (True, False):
+                with self.subTest(variant=variant, chooser=chooser):
+                    get, _ = served(variant, chooser)
+                    status, headers, body = get(page)
+                    self.assertEqual((status, body, headers['Content-Type']), (200, index, 'text/html; charset=utf-8'))
+                    self.assert_isolated(headers)
+                    if variant.startswith('production'):
+                        self.assertEqual(headers['Cache-Control'], 'no-cache')
+                        self.assertEqual(get(page, If_None_Match=headers['ETag'])[0], 304)
+                    status, headers, _ = get(page[:-1] + '?a=1')
+                    self.assertEqual((status, headers['Location']), (308, page + '?a=1'))
+                    self.assertEqual(get('/petz/player/index.html')[0], 404)
 
     def test_the_petz_page_is_served_with_isolation_and_revalidation(self):
         index = (WEB_ROOT / 'petz' / 'index.html').read_bytes()
