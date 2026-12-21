@@ -1,20 +1,22 @@
 import { inspectPetAppearance } from "../pet-save.js";
 import { openNativeApplicationBundle } from "../native-application-loader.js";
 import { createBrowserPictureKeeper } from "../../shared/browser-picture-keep.js";
+import { encodePhotoRgbaPng } from "../../shared/browser-photo-encoding.js";
 import { nativeBunnyLooksPacket } from "../native-bunny-looks.js";
 import { createPreviewModels } from "../editor/preview-model.js";
 import { playerDefinitions } from "./saved-colors.js";
 import { playerHex, HexFileError } from "./hex.js";
 import { individualRenderer } from "../individual-model.js";
-import { blinkTrace, eyelidExpressionTargets } from "../eyelids.js";
+import { blinkTrace, eyelidAimTrace, eyelidExpressionTargets } from "../eyelids.js";
+import { headTargetFromScreen } from "../../shared/look-targets.js";
 import { projectModel, ballVisibleAtFrame } from "../../shared/renderer.js";
 import { scan } from "../browser-item-sprites.js";
 
-// Clip, first and last frame within the species animation group. The two walks
-// are drawn separately so that a pet with asymmetric markings can turn around.
+// Each action starts and finishes standing. Group zero also supplies the
+// standing poses that the head and body controllers turn in the generator.
 const actions = {
-  cat: { idle: [0, 0, 20], walk: [384, 10, 30], pet: [191, 0, 39], play: [199, 0, 14], drink: [312, 8, 15] },
-  dog: { idle: [0, 0, 16], walk: [390, 15, 30], pet: [61, 0, 11], play: [260, 0, 20], drink: [338, 6, 13] },
+  cat: { idle: 0, walk: 384, rest: 91, pet: 191, play: 442, drink: 312, carry: 243 },
+  dog: { idle: 0, walk: 390, rest: 427, pet: 61, play: 377, drink: 338, carry: 294 },
 };
 const toys = [
   ["Rubber Star Ball", "BALL_S1", "RestingA"],
@@ -51,7 +53,7 @@ function toyImage(row, sequence, palette) {
 async function resources({ species, breedName }, { names, pictures, custom }, pictureKeeper) {
   const kind = species.toUpperCase();
   const wanted = new Set(["BHD:" + kind, "LNZ:" + kind + "MASTER",
-    ...Object.values(actions[species]).map(([clip]) => "BDT:" + kind + clip)]);
+    ...Object.values(actions[species]).map(clip => "BDT:" + kind + clip)]);
   const bundle = await openNativeApplicationBundle({ pictureKeeper, cacheStorage: null });
   const payload = bundle.payload({ partial: true });
   const breeds = payload.breeds.filter(packet => packet.species === species);
@@ -110,18 +112,92 @@ function bounds(model, frame) {
   return { left, right, top, bottom };
 }
 
-// The stage moves the pet. Centre each frame horizontally to remove the
-// forward travel baked into walks and pounces, keeping jumps above the ground.
-async function sheet(renderer, first, last, bottle, yaw) {
-  const count = last - first + 1;
-  const boxes = Array.from({ length: count }, (_, i) => bounds(renderer.model, first + i));
-  const span = Math.max(...boxes.map(box => box.right - box.left));
-  const top = Math.min(...boxes.map(box => box.top)), ground = Math.max(...boxes.map(box => box.bottom));
-  const width = Math.ceil(span) + (bottle ? 88 : 24), height = Math.ceil(ground - top) + (bottle ? 64 : 32);
+// Petz angles are 256 units to a turn. The idle strip samples 13 gaze
+// targets and a blink. Split the turn at the profiles to bound the number
+// of shaded variants of each coat texture in one preview model.
+function pose(base, action, side) {
+  const normal = { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 };
+  const portrait = ["idle", "pet", "rest"].includes(action);
+  const actorRotations = base.frames.map((_, i) => {
+    let yaw = side * (portrait ? 32 : 64);
+    if (action === "turn") yaw = side * Math.min(i, 8) * 8;
+    if (action === "turnBack") yaw = side * (64 + Math.min(i, 8) * 8);
+    if (action === "walkDown") yaw = 0;
+    if (action === "walkUp") yaw = 128;
+    return { yaw, pitch: 0, roll: 0, tilt: 0 };
+  });
+  const gaze = [];
+  const headRotations = actorRotations.map(({ yaw }, i) => {
+    gaze.push({ mode: 0 });
+    if (action === "turn") {
+      const face = 1 - Math.max(0, Math.abs(yaw) - 32) / 32;
+      return [Math.round(-yaw * face), 0, 0];
+    }
+    if (action === "idle" && i < 13 && i !== 6) {
+      const target = headTargetFromScreen({ x: (i - 6) * 4, y: 0 }, {
+        neck: { x: 0, y: 0 }, reverse: false, distanceDivisor: 4, bodyAlignment: yaw,
+        trackingMode: 0, facing: 0, yawLimits: { min: -75, max: 75 },
+      });
+      gaze[i] = target.iris;
+      return [target.head.yaw, target.head.pitch, Math.round((i - 6) * 0.8)];
+    }
+    const amount = Math.sin(Math.PI * i / (base.frames.length - 1));
+    if (action === "rest") return [Math.round(-yaw * (1 - amount)), 0, 0];
+    if (action === "pet") return [-yaw, Math.round(6 * amount), Math.round(side * 9 * amount)];
+    return [portrait ? -yaw : 0, 0, 0];
+  });
+  let eyelids = normal;
+  if (action === "idle") {
+    eyelids = blinkTrace(normal, base.frames.length,
+      { initialCountdown: 14, closeSample: 0, reopenSample: 0 }).map(row => row.eyes);
+  } else if (action === "pet" || (action === "rest" && base.species === "cat")) {
+    const target = eyelidExpressionTargets(normal, action === "pet" ? "pleased" : "closed");
+    const aim = eyelidAimTrace(normal, target, base.frames.length);
+    eyelids = aim.map((_, i) => aim[Math.min(i, aim.length - 1 - i)].eyes);
+  }
+  return { actorRotations, headRotations: base.headRotation.pivot === null ? null : headRotations, eyelids, gaze };
+}
+
+// Hold the ground and the actor's origin steady as the tail, paws and head
+// move. Only the walk transfers its forward travel to the stage. Measure it
+// after anatomy, age, breed scale and rotation, before centering the picture.
+async function sheet(frames, action, side, bottle) {
+  const count = frames.length, cat = frames[0].renderer.model.species === "cat";
+  const boxes = frames.map(({ renderer, index }) => bounds(renderer.model, index));
+  const axis = action === "walkUp" || action === "walkDown" ? 2 : 0;
+  const center = frames.map(({ points }) => (points[cat ? 6 : 50][axis] + points[cat ? 3 : 49][axis]) / 2);
+  // Logical ball 2 in the game's petting contact map is the scruff.
+  const carry = action === "carry", scruff = cat ? 36 : 54;
+  const shift = frames.map(({ points }, i) => carry ? points[scruff][0] : action === "walk" ? center[i] - center[0] : 0);
+  const left = Math.min(...boxes.map((box, i) => box.left - shift[i]));
+  const right = Math.max(...boxes.map((box, i) => box.right - shift[i]));
+  const ground = boxes[0].bottom;
+  const span = Math.max(...boxes.map(box => (carry ? box.bottom : ground) - box.top));
+  const pad = action === "drink" ? 44 : 12, anchor = Math.ceil(pad - left);
+  const width = anchor + Math.ceil(right + pad), height = Math.ceil(span) + (action === "drink" ? 64 : 32);
   if (!(width > 24 && height > 32 && width <= 536 && height <= 544)) {
     throw new HexFileError("This pet’s shape is outside the player’s frame limits.");
   }
-  const columns = Math.ceil(Math.sqrt(count * height / width));
+  const clip = { width, height, anchor, count, columns: Math.ceil(Math.sqrt(count * height / width)) };
+  if (action.startsWith("walk")) {
+    // The first and last poses of the middle stride coincide one cycle apart.
+    const direction = action === "walkUp" ? 1 : action === "walkDown" ? -1 : -side;
+    clip.travel = center.map(n => direction * (n - center[0]));
+    clip.entry = cat ? 10 : 15;
+    clip.exit = 30;
+  } else if (action === "play") {
+    clip.contact = cat ? 6 : 9;
+    const paws = cat ? [22, 23] : [13, 37];
+    const { points, radii } = frames[clip.contact];
+    clip.reach = Math.max(1, ...paws.map(id => -side * points[id][0] + radii[id]));
+  } else if (action === "drink") {
+    clip.reach = Math.max(1, -side * frames[0].points[cat ? 55 : 63][0]);
+  } else if (carry) {
+    clip.entry = cat ? 13 : 21;
+    clip.exit = cat ? 26 : 39;
+    clip.grip = frames.map(({ points, radii }, i) => boxes[i].bottom - points[scruff][1] + radii[scruff]);
+  }
+  const { columns } = clip;
   const atlas = new OffscreenCanvas(width * columns, height * Math.ceil(count / columns));
   const ctx = atlas.getContext("2d");
   try {
@@ -131,20 +207,26 @@ async function sheet(renderer, first, last, bottle, yaw) {
       ctx.beginPath();
       ctx.rect(x, y, width, height);
       ctx.clip();
-      const baseline = y + height - 20 - ground;
-      renderer.draw(ctx, first + i, true, { clear: false, angle: 0, viewScale: 1,
-        x: x + width / 2, y: baseline + box.bottom });
-      if (bottle) {
-        // The milk bottle meets logical ball 19 (the tongue, as in
-        // native-edible-toy-clicks.js). Only the finished frame is exported.
-        const mouth = projectModel(renderer.model, 0, 0, 1, first + i)[renderer.model.species === "cat" ? 55 : 63];
-        ctx.translate(x + width / 2 + mouth.x - (box.left + box.right) / 2, baseline + mouth.y);
-        ctx.rotate(yaw < 0 ? -2.2 : 2.2);
+      const baseline = y + height - 20, origin = x + anchor - shift[i];
+      const { renderer, index, points } = frames[i];
+      renderer.draw(ctx, index, true, { clear: false, angle: 0, viewScale: 1, shadow: !carry,
+        x: origin + (box.left + box.right) / 2, y: carry ? baseline : baseline + box.bottom - ground });
+      if (action === "drink") {
+        const [mx, my] = points[cat ? 55 : 63];
+        const lift = Math.min(1, i / 5, (count - 1 - i) / 5);
+        ctx.translate(origin + mx * lift - side * clip.reach * (1 - lift),
+          baseline + (my - ground) * lift - bottle.height * (1 - lift));
+        ctx.rotate(side * 2.2 * lift);
         ctx.drawImage(bottle, -bottle.width / 2, -2);
       }
       ctx.restore();
     }
-    return { width, height, columns, count, image: await picture(atlas) };
+    // The game's unfiltered PNG rows compress repeated fur and empty space
+    // much better than the browser's fast canvas encoder.
+    const { data } = ctx.getImageData(0, 0, atlas.width, atlas.height);
+    const png = encodePhotoRgbaPng(atlas.width, atlas.height, data, { preserveAlpha: true });
+    const image = new FileReaderSync().readAsDataURL(new Blob([png], { type: "image/png" }));
+    return { ...clip, image };
   } finally {
     atlas.width = 0;
   }
@@ -162,29 +244,64 @@ export async function renderPlayer(appearance, options, progress) {
       ? [pictures.get(name)] : [null, library.find(row => row.type === type && row.name.toUpperCase() === name)?.encoded] })),
   }), { missingTextures: "undrawn", looseTextures: true, paletteOverride, enableTransparency });
   const clips = {};
-  for (const [action, [animation, first, last]] of Object.entries(actions[species])) {
+  for (const [action, animation] of Object.entries(actions[species])) {
     progress(action);
     const loaded = await models.load({ ...appearance, breed, animation });
     if (action === "idle" && loaded.missingTextures.length) {
       notices.push("Missing textures — " + loaded.missingTextures.map(name => name + ".bmp").join(", ") + ".");
     }
     const base = { ...loaded.base, ...loaded.nativePasses() };
-    const eyes = eyelidExpressionTargets({ leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 },
-      action === "pet" ? "pleased" : "normal");
-    const eyelids = action === "idle" ? blinkTrace(eyes, base.frames.length,
-      { initialCountdown: 7, closeSample: 0, reopenSample: 0 }).map(row => row.eyes) : eyes;
-    const portrait = action === "idle" || action === "pet";
-    for (const yaw of portrait ? [-42] : [-64, 64]) {
-      const renderer = individualRenderer(base, loaded.pixels, age, fatness, null, {
-        actorRotation: { yaw, pitch: 0, roll: 0, tilt: 0 }, headRotation: portrait ? [42, 0, 0] : null,
-        eyelids, furSeed: 1, shading: true, depthOrder: true, textureSources: loaded.textureSources,
-        texturedIrises, enableTransparency,
-      });
-      try {
-        clips[action + (yaw > 0 ? "Left" : "")] = await sheet(renderer, first, last, action === "drink" && images[2], yaw);
-      } finally {
-        renderer.dispose();
+    const draw = async (name, side = 0) => {
+      const settings = pose(base, name, side), renderers = [], frames = [];
+      // Shaded variants of the same coat count as distinct textures. A
+      // detailed hex can need multiple bounded previews for a single turn.
+      function prepare(start, end) {
+        const slice = rows => Array.isArray(rows) ? rows.slice(start, end) : rows;
+        const part = { ...base, sizing: { ...base.sizing, changes: slice(base.sizing.changes) } };
+        for (const field of ["frames", "rawFrames", "frameRotations", "frameFlags", "frameHeadings", "resourceFrameIds"]) {
+          part[field] = slice(base[field]);
+        }
+        let renderer;
+        try {
+          renderer = individualRenderer(part, loaded.pixels, age, fatness, null, {
+            actorRotations: slice(settings.actorRotations), headRotations: slice(settings.headRotations),
+            eyelids: slice(settings.eyelids), gaze: slice(settings.gaze),
+            furSeed: 1, shading: true, depthOrder: true, textureSources: loaded.textureSources,
+            texturedIrises, enableTransparency,
+          });
+        } catch (error) {
+          if (end - start <= 1 || !error.message.includes("64-texture limit")) throw error;
+          const middle = Math.floor((start + end) / 2);
+          prepare(start, middle);
+          prepare(middle, end);
+          return;
+        }
+        renderers.push(renderer);
+        renderer.model.frames.forEach((points, index) => {
+          frames.push({ renderer, index, points, radii: renderer.model.frameRadii[index] });
+        });
       }
+      try {
+        prepare(0, name === "idle" ? 17 : name.startsWith("turn") ? 9 : base.frames.length);
+        clips[name + (side > 0 ? "Left" : "")] = await sheet(frames, name, side, images[2]);
+      } finally {
+        for (const renderer of renderers) renderer.dispose();
+      }
+    };
+    if (action === "carry") {
+      await draw(action);
+      continue;
+    }
+    await draw(action, -1);
+    await draw(action, 1);
+    if (action === "idle") {
+      await draw("turn", -1);
+      await draw("turn", 1);
+      await draw("turnBack", -1);
+      await draw("turnBack", 1);
+    } else if (action === "walk") {
+      await draw("walkUp");
+      await draw("walkDown");
     }
   }
   return { clips, toys: await Promise.all(images.map(picture)), notices };

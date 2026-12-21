@@ -1,6 +1,8 @@
 import { play } from "./player.js";
 
-const actions = ["idle", "walk", "walkLeft", "pet", "play", "playLeft", "drink", "drinkLeft"];
+const actions = ["turn", "turnLeft", "turnBack", "turnBackLeft", "idle", "idleLeft",
+  "walk", "walkLeft", "walkUp", "walkDown", "rest", "restLeft",
+  "pet", "petLeft", "play", "playLeft", "drink", "drinkLeft", "carry"];
 
 function picture(url) {
   if (typeof url !== "string" || !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(url)) {
@@ -9,18 +11,39 @@ function picture(url) {
   return url;
 }
 
-// Only the renderer's sheets, dimensions and re-encoded wallpaper cross this
+// Only the sheets, numeric playback cues and re-encoded wallpaper cross this
 // boundary. Never serialize a file, inspection, model, or arbitrary metadata.
 export function playerPackage({ clips, toys }, wallpaper, size) {
   if (![400, 500, 600].includes(size)) throw RangeError("Invalid player size.");
   const media = { clips: {}, toys: [picture(toys[0]), picture(toys[1]), picture(toys[2])],
     wallpaper: wallpaper ? picture(wallpaper) : null };
   for (const key of actions) {
-    const { width, height, columns, count, image } = clips[key];
-    if (![width, height, columns, count].every(n => Number.isSafeInteger(n) && n > 0)) {
+    const { width, height, anchor, columns, count, image, travel, entry, exit, reach, contact } = clips[key];
+    if (![width, height, columns, count].every(n => Number.isSafeInteger(n) && n > 0) ||
+        !Number.isSafeInteger(anchor) || count > 256) {
       throw RangeError("Invalid player frame.");
     }
-    media.clips[key] = { width, height, columns, count, image: picture(image) };
+    const clip = { width, height, anchor, columns, count, image: picture(image) };
+    if (key.startsWith("walk") || key === "carry") {
+      const cue = key === "carry" ? "grip" : "travel";
+      const values = clips[key][cue];
+      if (!Array.isArray(values) || values.length !== count || !Array.from(values).every(Number.isFinite) ||
+          !Number.isInteger(entry) || !Number.isInteger(exit) || entry < 1 || exit <= entry || exit >= count - 1) {
+        throw RangeError("Invalid player loop.");
+      }
+      if (cue === "travel" && (travel[0] !== 0 || travel[exit] <= travel[entry] ||
+          travel.at(-1) <= travel[exit] - travel[entry])) throw RangeError("Invalid walk.");
+      Object.assign(clip, { [cue]: Array.from(values), entry, exit });
+    }
+    if (key.startsWith("play") || key.startsWith("drink")) {
+      if (!Number.isFinite(reach) || reach <= 0) throw RangeError("Invalid reach.");
+      clip.reach = reach;
+    }
+    if (key.startsWith("play")) {
+      if (!Number.isInteger(contact) || contact < 1 || contact >= count) throw RangeError("Invalid contact.");
+      clip.contact = contact;
+    }
+    media.clips[key] = clip;
   }
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

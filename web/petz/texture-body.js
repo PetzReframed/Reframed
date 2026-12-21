@@ -3555,7 +3555,7 @@ export class BaseTexturePreview {
 
   draw(context, frame, textured = true, {
     clear = true, x = context.canvas.width / 2, y = context.canvas.height - 45,
-    angle = 0, viewScale = BODY_SCALE,
+    angle = 0, viewScale = BODY_SCALE, shadow = true,
   } = {}) {
     if (this.disposed) throw new Error("Cannot draw a disposed body preview.");
     if (![x, y, angle, viewScale].every(Number.isFinite) || viewScale <= 0 || viewScale > 4) {
@@ -3762,7 +3762,7 @@ export class BaseTexturePreview {
     const explicitFrame = Boolean(this.model.motionFrames) || this.model.frameAddedActivity !== undefined;
     const model = { ...frameModel, frames: explicitFrame ? frameModel.frames : [framePoints] };
     return drawModel(context, model, {
-      time: 0, frame: explicitFrame ? frame : null, angle, scale: viewScale, x, y,
+      time: 0, frame: explicitFrame ? frame : null, angle, scale: viewScale, x, y, shadow,
       centered: true, ballImages: textured ? this.images : null, eyeImages: this.eyeImages, ballSurfaces: this.surfaces,
       lineSurfaces: this.lineSurfaces, whiskerSurfaces: this.whiskerSurfaces,
       ballOrder: this.model.nativeDepthOrder?.frames[frame] ?? null,

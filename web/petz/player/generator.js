@@ -7,7 +7,7 @@ const drop = byId("drop"), status = byId("status"), result = byId("result");
 const copy = byId("copy"), download = byId("download"), code = document.querySelector("textarea");
 const details = byId("embed");
 const size = () => Number(document.querySelector('input[name="size"]:checked').value);
-const progress = { idle: "Standing", walk: "Walking", pet: "Petting", play: "Playing", drink: "Drinking" };
+const progress = { idle: "Looking around", walk: "Walking", rest: "Relaxing", pet: "Petting", play: "Playing", drink: "Drinking", carry: "Picking up" };
 let pet, timer, task, rendered, dispose, wallpaper, output, revision = 0;
 
 function message(text, error = false) {

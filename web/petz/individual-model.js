@@ -149,7 +149,8 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
 // furSeed: an unsigned 32-bit seed for the fur (individualSurfaceLookups); null, the page's shared fur.
 export function individualRenderer(base, pixels, age, fatness, trace = null,
   { eyelids = null, gaze = null, eyeBallStates = null, depthOrder = false, shading = false, textureSources = null,
-    actorRotation = null, headRotation = null, furSeed = null, texturedIrises = false, enableTransparency = false } = {}) {
+    actorRotation = null, headRotation = null, furSeed = null, texturedIrises = false, enableTransparency = false,
+    actorRotations = null, headRotations = null } = {}) {
   if (typeof depthOrder !== "boolean") {
     throw new Error("Individual native depth order requires an explicit boolean option.");
   }
@@ -159,8 +160,8 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
     attachments: true, projections: true, moves: true, head: true, extensions: true,
     legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness,
     nativeAddedPoseMetadata: source?.nativeAddedPoseMetadata ?? null,
-    headRotations: headRotation === null ? null : base.frames.map(() => headRotation),
-    actorRotations: actorRotation === null ? null : base.frames.map(() => actorRotation),
+    headRotations: headRotations ?? (headRotation === null ? null : base.frames.map(() => headRotation)),
+    actorRotations: actorRotations ?? (actorRotation === null ? null : base.frames.map(() => actorRotation)),
   });
   const geometry = trace ? prepareTraceModel(model, trace) : model;
   const ordered = depthOrder ? prepareNativeDepthOrder(geometry) : geometry;

@@ -10,7 +10,9 @@ roll a yarn ball or offer milk.
 1. Choose or drop a save in the browser. The page needs a connection to load Reframed's game resources.
 2. Pick a 400, 500 or 600 pixel square. The player shrinks to fit narrower pages.
    An optional JPEG, PNG or WebP wallpaper is cropped to a square and included in the player.
-3. Try the live preview. Tap the ground to call the pet and the pet to stroke it. Tap a toy or drag it into the scene.
+3. Try the live preview. Tap the ground to call the pet. Tap the pet or rub back and forth to stroke it.
+   Right-drag to pick it up, or press and hold still for half a second before dragging. Let go to set it down.
+   Tap a toy or drag it into the scene.
    With keyboard focus on the scene, use arrow keys to move and Space or Enter to pet. Tab reaches the toys and pause button.
 4. **Copy HTML** gives one block to paste into a custom HTML area. **View HTML** lets you select it yourself.
    The site must allow a sandboxed iframe with `srcdoc` and scripts. Editors with length limits may truncate the block.
@@ -41,7 +43,7 @@ position overrides before [saved paint and eyelid colors](../../../web/petz/play
 
 The original Publisher created a separate `.ply` package containing a pet file for an ActiveX control.
 The [new packager](../../../web/petz/player/package.js) includes only the [player](../../../web/petz/player/player.js),
-rendered pictures and the dimensions and frame counts needed to play them.
+rendered pictures and numeric playback cues such as frame sizes, stride distances and grip positions.
 The HTML has no original save, breed definitions, genealogy, personality, pet name or source filenames.
 Visitors can still copy the displayed pictures, wallpaper or whole widget. Only publish pictures you want others to see.
 
@@ -56,12 +58,20 @@ The [save reader](../../../web/petz/pet-save.js) checks both checksums. The gene
 17-slot appearance layout for Petz 4. Its [renderer](../../../web/petz/player/render.js) uses the
 [editor preview](../../../web/petz/editor/preview-model.js) with the saved definitions, age and fatness.
 It draws both directions independently so markings stay on the correct side.
-The walking, petting, pouncing and drinking clips come from the species animation library.
-The widget plays these frames at 20 updates per second and supplies its own roaming and toy behavior.
+The widget plays the species animations at 20 updates per second. A turn passes through the front or back
+view. Walks face one of four directions and repeat the middle stride between the start and stop.
+The distance between poses comes from the movement of the chest and hips. A ball moves at the paw
+contact frame, and the bottle follows the mouth. The [carry sequences](../pets/carrying-calling-feeding.md)
+repeat the dangling poses while the hand holds the scruff. A short lift reverses on release.
+
+The player uses its own small set of behavior rules. A pet can look toward a moving pointer or approach it,
+explore the scene, stretch or wag its tail. It is more likely to rest after chasing a ball and explore after milk.
+These choices last only until the page closes. Generate a fresh block or file to update an existing player.
 
 Clothes and sound are omitted. Salon dye groups and texture changes can look different. An unknown breed uses the
 stock Calico or Scottie resources for its species, and a missing coat texture leaves the underlying color visible.
 The preview warns about substitutions. Some nonstandard definitions cannot be drawn by the editor.
 
 [Save layout checks](../../../tests/petz/browser-export-target.test.mjs) cover both versions and damaged checksums.
-[Package checks](../../../tests/petz/petz-player.test.mjs) cover companion files, the shared document, markup escaping and exclusion of extra data.
+[Player checks](../../../tests/petz/petz-player.test.mjs) cover companion files, the shared document, markup escaping,
+exclusion of extra data, walks, strokes and picking up.

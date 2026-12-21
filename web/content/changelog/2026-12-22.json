@@ -7,6 +7,10 @@
     {
       "type": "add",
       "message": "Petz Player now has Hex options. Choose a breed file, BMP palette and coat textures, turn on textured irises or make color 253 transparent. The preview lists missing files. Only the finished pictures go into the player."
+    },
+    {
+      "type": "tweak",
+      "message": "Petz Player pets turn, walk in four directions, follow your hand and take breaks after playing. Rub your pet to stroke it. Hold still for half a second or right-drag to pick it up, then let go to set it down. Generate a new HTML block or file to update a player on your site."
     }
   ]
 }
