@@ -601,12 +601,14 @@ test("Turn off bubbles blocks the tub and suit including its burst while keeping
   worn.state.hooks.goAway(true);
   empty.state.roll = 2;
   empty.run(3);
-  assert.deepEqual([bath.asked, worn.asked, empty.state.draws], [[], [100, 5], 1]);
+  assert.deepEqual([bath.asked, worn.asked, empty.state.draws], [[], [100, 5], 3]);
   assert.deepEqual([bath.views.length, worn.views.length, empty.bubbles.length], [0, 0, 0]);
   delete dataset.bubblesOff;
   bath.blow();
-  empty.run(2);
+  empty.run(1);
   assert.deepEqual([bath.views.length, empty.bubbles.length], [1, 1]);
+  empty.run(1);
+  assert.equal(empty.bubbles.length, 2);
 });
 
 test("a bubble of the tub draws its adjectives, its place above the tub and its speed after its own draws", () => {
@@ -681,28 +683,26 @@ function emptyTub() {
   return {state, pose, guest, scene, run, drain, bubbles: roomBubbles(scene)};
 }
 
-test("the visible empty tub gets 14 chances a second and a draw below 3 makes one bubble", () => {
+test("the visible empty tub gets one chance every 30 ms and a draw below 3 makes one bubble", () => {
   const {state, pose, run, drain, bubbles} = emptyTub();
   // Three seconds on the 30 ms bubble clock. Both copies of the module see the same room.
   run(100);
-  assert.deepEqual([state.draws, bubbles.length], [42, 0]);
+  assert.deepEqual([state.draws, bubbles.length], [100, 0]);
   state.hidden = true;
   run(30);
   state.hidden = false;
   pose.dataset.container = "bathtub";
   run(30);
-  assert.equal(state.draws, 42);
-  // A baby in the hand leaves the tub empty. The first check falls between the second and third ticks.
+  assert.equal(state.draws, 100);
+  // Picking the baby up returns the draw to the room on its very next update.
   delete pose.dataset.container;
   pose.dataset.held = "true";
   state.roll = 2;
-  run(2);
-  assert.equal(state.draws, 42);
   run(1);
-  assert.deepEqual([state.draws, bubbles.length, bubbles[0].at, bubbles[0].life], [57, 1, [393, 588], 102]);
+  assert.deepEqual([state.draws, bubbles.length, bubbles[0].at, bubbles[0].life], [115, 1, [393, 588], 102]);
   state.hidden = true;
   run(30);
-  assert.deepEqual([state.draws, bubbles[0].life], [57, 102]);
+  assert.deepEqual([state.draws, bubbles[0].life], [115, 102]);
   state.hidden = false;
   drain();
 });
@@ -722,17 +722,17 @@ test("a guest in the tub takes over its bubble draws and the lift returns them t
   state.hidden = false;
   // Count 9 still takes 49. Counts 10 to 23 reject 20, count 24 takes 19, then the quiet tub rejects 3.
   state.roll = 49;
-  run(3);
-  assert.equal(bubbles.length, 1);
+  run(1);
+  assert.deepEqual([count, bubbles.length], [9, 1]);
   state.roll = 20;
-  run(33);
-  assert.equal(bubbles.length, 1);
+  run(14);
+  assert.deepEqual([count, bubbles.length], [23, 1]);
   state.roll = 19;
-  run(3);
-  assert.equal(bubbles.length, 2);
+  run(1);
+  assert.deepEqual([count, bubbles.length], [24, 2]);
   state.roll = 3;
-  run(2);
-  assert.equal(bubbles.length, 2);
+  run(1);
+  assert.deepEqual([count, bubbles.length], [25, 2]);
   run(3);
   assert.equal(count, 25);
   drain();

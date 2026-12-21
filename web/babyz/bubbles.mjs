@@ -325,8 +325,8 @@ export function tubBubble(body) {
 }
 
 // Sprite_BathTub_X1::RunUpdate checks for a bubble before it tests for a sprite inside (RVA 0x1d88–0x1dd6).
-// While the baby is inside, entry playback makes that draw in order with the baby's own. Otherwise
-// run it 14 times a second on the room's existing bubble timer, including while the hand holds the baby.
+// While a baby is inside, entry playback makes the draw in order with the baby's own. Otherwise
+// the room's 30 ms timer makes it once per update, including while the hand holds the baby.
 function bindEmptyTub(doc) {
   const scene = doc.querySelector?.(".scene[data-bathtub-rect]");
   const layer = scene?.querySelector(".toy-bubbles [data-bubble-layer]");
@@ -335,11 +335,10 @@ function bindEmptyTub(doc) {
   layer.dataset.tubBound = "";
   const clock = doc.defaultView;
   const draw = range => (Math.floor(clock.Math.random() * 32768) >> 2) % range;
-  let elapsed = 0, afterLift = null;
+  let afterLift = null;
   scene.addEventListener("babyz-tub-lift", event => {
     // Keep advancing the tub's front and the falling drip on this clock until the next bath or the last frame.
     event.preventDefault();
-    elapsed = 0;
     afterLift = event.detail.step;
   });
   const body = {
@@ -348,12 +347,8 @@ function bindEmptyTub(doc) {
     emptyTub() {
       if (scene.querySelector('[data-container="bathtub"]')) {
         afterLift = null;
-        elapsed = 0;
         return;
       }
-      elapsed += BUBBLE_STEP * 14;
-      if (elapsed < 1000) return;
-      elapsed -= 1000;
       const count = afterLift?.() ?? null;
       if (count === null) afterLift = null;
       const chance = count > 0 ? (count < 10 ? 50 : 20) : 3;

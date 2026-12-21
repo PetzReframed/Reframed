@@ -2267,13 +2267,14 @@ test("the same slosh and drip continue through a lift and another baby's turn in
     },
   });
   doc.querySelector = selector => selector === ".scene[data-bathtub-rect]" ? shared : null;
-  doc.defaultView = {Math: {random: () => 396 / 32768}, setTimeout: fn => timers.push(fn)};
+  doc.defaultView = {Math: {random: () => 396 / 32768}, setTimeout(fn, delay) {
+    assert.equal(delay, 30);
+    return timers.push(fn);
+  }};
   bindBubbleMachines(doc);
   function roomStep() {
-    for (let tick = 0; tick < 3; tick++) {
-      assert.equal(timers.length, 1);
-      timers.shift()();
-    }
+    assert.equal(timers.length, 1);
+    timers.shift()();
   }
   function pointer(type, x, y) {
     shared.dispatchEvent(Object.assign(new Event(type), {pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y}));
