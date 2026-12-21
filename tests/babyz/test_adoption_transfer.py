@@ -27,7 +27,8 @@ import {randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {BABY_NAMES, memoryStorage} from "./tests/babyz/kept-baby-fixture.mjs";
 import assert from "node:assert/strict";
-import {savedBabyLayout} from "./web/babyz/save-layout.mjs";
+import {savedBabyLayout, savedToyMatrix} from "./web/babyz/save-layout.mjs";
+import {frameBabySave, readBabySaveParts} from "./web/babyz/save-copy.mjs";
 import {adoptionSave} from "./web/babyz/adoption-save.mjs";
 import {writeGameDib} from "./web/babyz/game-dib.mjs";
 import {babyJustAteSomething} from "./web/babyz/meals.mjs";
@@ -80,7 +81,16 @@ const kept = readKeptBaby(house, id).save;
 const care = readCareFields(kept), now = care.savedTime + 120;
 const meal = babyJustAteSomething(care, 5, () => 199, now);
 let changed = editCareFields(kept, {...meal, savedTime: now});
-if (!words.length) changed = transferFirstWords(changed, savedBabyLayout(changed), [[7, [3, 5], 40]], HOUSE_SAVE_BYTES);
+if (!words.length) {
+  changed = transferFirstWords(changed, savedBabyLayout(changed), [[7, [3, 5], 40]], HOUSE_SAVE_BYTES);
+} else {
+  // Give the first toy a prior preference. The next introduction must leave it alone.
+  const scores = savedToyMatrix(changed).values;
+  const body = changed.slice(0x435, readBabySaveParts(changed).bodyEnd);
+  new DataView(body.buffer).setInt32(scores - 0x435 + 8, -42, true);
+  const sessionId = new DataView(changed.buffer).getUint16(0, true);
+  changed = frameBabySave({id, baby, sessionId, body, portrait});
+}
 changed = transferFamiliarToys(changed, [...progress.familiar, 142], HOUSE_SAVE_BYTES);
 assert.deepEqual(readKeptBaby(house, id).save, save);
 process.stdout.write(JSON.stringify([baby.name, ...[save, changed].map(bytes => Buffer.from(bytes).toString("base64"))]));
@@ -182,6 +192,8 @@ class TransferChecks:
         count = 3 + len(progress["familiar"])
         self.assertEqual(struct.unpack_from("<I", learned)[0], count)
         self.assertEqual(struct.unpack_from("<ii16sh", learned, 4 + (count - 1) * 26), (1, count - 1, bytes(16), 142))
+        scores_at = 4 + count * 26 + 8 + count * 4 + 2
+        self.assertEqual(struct.unpack_from("<6i", learned, scores_at), (5, 0, 0, -42 if words else 0, 0, 0))
         self.assertEqual(copy[after["portraits"]], save[layout["portraits"]])
         return save, copy
 

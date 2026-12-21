@@ -75,7 +75,7 @@ To keep another baby, enter a different name, choose an appearance and click **A
 
 The house derives a stock baby's [toy preferences](poses-and-saves.md#a-new-babys-toy-preferences) from its adoption identifier. Changing the baby's name, playing as a guest and restoring a backup give the same preferences without drawing from the appearance or play sequences. Two copies with the same identifier, including the starter in a fresh stock house, get the same preferences. Imported babies use the traits and associations in their saves.
 
-Each baby also remembers the [kinds of toys it investigated](autonomous-play.md#investigating-an-unfamiliar-toy), including during a visit as a playmate. The house keeps up to 512 distinct class numbers per baby. The browser, backup ZIP and Reframed adoption file carry this list. Familiarity adds a neutral entry only for a class missing from the original scores. A new solo export includes these introductions. For imported babies, Download .baby and File Manager also carry new introductions when the original list contains only the baby's own entry, the cursor and neutral introductions in the [solo export format](save-layout.md#associationmatrix). If there are other scores or a second baby in the file, the download keeps those records intact. Use Back Up to carry the new memories too.
+Each baby also remembers the [kinds of toys it investigated](autonomous-play.md#investigating-an-unfamiliar-toy), including during a visit as a playmate. The house keeps up to 512 distinct class numbers per baby. The browser, backup ZIP and Reframed adoption file carry this list. Familiarity adds a neutral entry only for a class missing from the original scores. A new solo export includes these introductions. For an imported baby, **Download .baby** and File Manager can now add new introductions alongside earlier preferences and playmates. The [save reader](save-layout.md#associationmatrix) checks the original connections before adding any. If a download reports that the list cannot be extended, use **Back Up** to keep the new memories too.
 
 **Adopt Another** and adoption codes give each new baby one of [three voices](voice-recognition.md#the-babys-voice). Twins draw separately and can sound alike. The optional `loadType` in a stock adoption keeps that choice through renaming, changing clothes or appearance, joining as a playmate and restoring a backup. The starter and older adoptions without this field retain CU. Imported babies use the voice in their own file. A backup or adoption with a voice choice requires a build that reads the field.
 
@@ -270,6 +270,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [A download could miss new toys after a baby developed preferences](bugs/port/download-toy-preferences.md)
 - [A download could lose new chicken pox spots](bugs/port/download-new-spots.md)
 - [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md)
 - [Restoring rooms could discard pending care](bugs/port/zip-pending-care.md)

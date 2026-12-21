@@ -1,6 +1,6 @@
 // PetzInfo::StreamOut (0x60135c), in the order documented in babyz/save-layout.md.
 // Only a complete walk of both babies can authorize edits to variable-length records.
-import {neutralToyMatrix} from "./adoption-tail.mjs";
+import {validFamiliarToys} from "./adoption-tail.mjs";
 import {hasDependentPortrait, readBabySaveParts} from "./save-copy.mjs";
 
 const encoder = new TextEncoder();
@@ -101,8 +101,12 @@ export function emptySpotLists(bytes, record) {
   });
 }
 
-// Re-read the file being edited. The house's averaged preferences cannot identify the
-// original key order, timestamps, missing entries, duplicate keys or other goals.
+// Self and cursor, then up to 512 further introductions.
+export const MAX_SPRITE_KEYS = 514;
+
+// Work from the checked keys, never the rounded scores used in play. Every
+// association must belong to exactly one sprite and one goal, with a strength
+// and timestamp. Keep the original order, including any other goals.
 export function savedToyMatrix(bytes) {
   let matrix;
   try {
@@ -111,18 +115,52 @@ export function savedToyMatrix(bytes) {
     return null;
   }
   if (!matrix) return null;
-  const {keys, end, times, events} = matrix;
+  const {keys, end, values, times, events} = matrix;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const start = keys - 4, count = view.getUint32(start, true);
-  if (count < 2 || count > 514 || end - keys !== count * 26 || events - times !== 4 + count * 4) return null;
+  const start = keys - 4, count = view.getUint32(start, true), links = view.getUint32(values - 4, true);
+  if (count < 2 || count > MAX_SPRITE_KEYS || links < count || view.getUint32(times - 4, true) !== links) return null;
   const uuid = bytes.subarray(0x320, 0x330);
-  const toys = Array.from({length: count - 2}, (_, i) => view.getInt16(keys + (i + 2) * 26 + 24, true));
-  const stamps = Array.from({length: count}, (_, i) => view.getInt32(times + i * 4, true));
-  // Reproduce every byte including self, cursor, all indices, neutral scores and the empty event list.
-  const expected = neutralToyMatrix(uuid, toys, stamps);
-  const data = bytes.subarray(start, events);
-  if (!expected || expected.length !== data.length || !expected.every((value, i) => value === data[i])) return null;
-  return {start, end: events, data, uuid, toys, stamps};
+  if (!uuid.some(Boolean)) return null;
+  const toys = [], babies = new Set(), sprites = new Map(), goals = new Set();
+  let introduction;
+  for (let at = keys, row = 0; at < end; row++) {
+    const size = view.getUint32(at, true), id = at + 4 + size * 4;
+    const kind = view.getInt16(id + 16, true);
+    if (!size || !kind) return null;
+    const identity = bytes.subarray(id, id + 16);
+    if (row === 0 && !uuid.every((byte, i) => identity[i] === byte)) return null;
+    if ((row === 1) !== (kind === 100)) return null;
+    if (identity.some(Boolean)) {
+      // Known babies share class -1. A toy with that class has no UUID.
+      const key = identity.join();
+      if (kind !== -1 || babies.has(key)) return null;
+      babies.add(key);
+    } else if (row > 1) toys.push(kind);
+    for (let pos = at + 4; pos < id; pos += 4) {
+      const index = view.getUint32(pos, true);
+      if (index >= links || sprites.has(index) || Math.abs(view.getInt32(values + index * 4, true)) > 100 ||
+          view.getInt32(times + index * 4, true) < 0) return null;
+      sprites.set(index, row);
+    }
+    at = id + 18;
+  }
+  if (sprites.size !== links || !validFamiliarToys(toys)) return null;
+  for (let at = end + 4; at < values - 4;) {
+    const size = view.getUint32(at, true), id = at + 4 + size * 4;
+    const goal = view.getInt16(id, true), rows = new Set();
+    if (!size || goals.has(goal)) return null;
+    goals.add(goal);
+    for (let pos = at + 4; pos < id; pos += 4) {
+      const index = view.getUint32(pos, true), row = sprites.get(index);
+      if (row === undefined || rows.has(row)) return null;
+      rows.add(row);
+      sprites.delete(index);
+    }
+    if (goal === 20000 && rows.has(0) && rows.has(1)) introduction = {at, id, size};
+    at = id + 2;
+  }
+  if (!introduction || sprites.size) return null;
+  return {start, end: events, data: bytes.subarray(start, events), count, toys, links, goalsAt: end, introduction, values, times};
 }
 
 function readLayout(bytes, select) {

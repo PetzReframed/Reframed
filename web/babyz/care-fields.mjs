@@ -2,9 +2,9 @@
 // (babyz/feeding.md#care-fields-in-the-save). PetzInfoPOD::StreamOut (Babyz.exe VA 0x603b72) writes the 9-byte marker
 // pfmagic1 at the body's start, file offset 0x435, then 20 packed fields in 74 bytes, a 0x960-byte block and nine
 // XBrain values of four bytes each (XBrain::StreamOut, 0x493426). The offsets below follow from that field table.
-import {neutralToyMatrix, validFamiliarToys} from "./adoption-tail.mjs";
+import {validFamiliarToys} from "./adoption-tail.mjs";
 import {babySaveHeaderSum, readBabySaveParts} from "./save-copy.mjs";
-import {emptySpotLists, savedBabyLayout, savedToyMatrix} from "./save-layout.mjs";
+import {emptySpotLists, MAX_SPRITE_KEYS, savedBabyLayout, savedToyMatrix} from "./save-layout.mjs";
 import {createWardrobe} from "./clothing.mjs";
 
 const BODY = 0x435;
@@ -191,11 +191,36 @@ export function restoreNewSpots(original, copy, stock) {
   return {copy: replaceRecord(copy, at, at + added.lists.length, new Uint8Array(8), copy.length), spots};
 }
 
-// The browser knows which classes the baby investigated, but not the exact times.
-// Use this copy's save time only for the new associations (LearnAboutSprite, 0x5b56bb).
-function withIntroductions({uuid, toys, stamps}, added, bytes) {
+// LearnAboutSprite connects a fresh key to goal 20000 (0x5b56bb). Append
+// equal indices to both lists, then a zero score and this copy's save time.
+// Copy older connections verbatim, including scores for other goals.
+function withIntroductions(matrix, added, bytes) {
+  const {start, data, toys, links, goalsAt, introduction, values, times} = matrix;
   const time = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt32(SAVED_TIME, true);
-  return neutralToyMatrix(uuid, toys.concat(added), stamps.concat(added.map(() => time)));
+  if (time < 0 || matrix.count + added.length > MAX_SPRITE_KEYS ||
+      !validFamiliarToys(toys.concat(added)) || added.includes(100)) return null;
+  const record = new Uint8Array(data.length + added.length * 38), view = new DataView(record.buffer);
+  let offset = 0, shift = 0;
+  function grow(countAt, count, insertAt, width, write) {
+    const at = insertAt - start;
+    record.set(data.subarray(offset, at), offset + shift);
+    view.setUint32(countAt - start + shift, count + added.length, true);
+    for (const [i, kind] of added.entries()) {
+      write(at + shift, i, kind);
+      shift += width;
+    }
+    offset = at;
+  }
+  grow(start, matrix.count, goalsAt, 26, (at, i, kind) => {
+    view.setUint32(at, 1, true);
+    view.setUint32(at + 4, links + i, true);
+    view.setInt16(at + 24, kind, true);
+  });
+  grow(introduction.at, introduction.size, introduction.id, 4, (at, i) => view.setUint32(at, links + i, true));
+  grow(values - 4, links, times - 4, 4, at => view.setInt32(at, 0, true));
+  grow(times - 4, links, matrix.end - 4, 4, at => view.setInt32(at, time, true));
+  record.set(data.subarray(offset), offset + shift);
+  return record;
 }
 
 export function transferFamiliarToys(bytes, familiar, limit) {
@@ -219,7 +244,7 @@ export function restoreFamiliarToys(original, copy) {
       copy.length - original.length < after.data.length - before.data.length) return unchanged;
   const familiar = after.toys.slice(before.toys.length);
   const expected = withIntroductions(before, familiar, copy);
-  if (!expected || !expected.every((value, i) => value === after.data[i])) return unchanged;
+  if (!expected || expected.length !== after.data.length || !expected.every((value, i) => value === after.data[i])) return unchanged;
   return {copy: replaceRecord(copy, after.start, after.end, before.data, copy.length), familiar};
 }
 
