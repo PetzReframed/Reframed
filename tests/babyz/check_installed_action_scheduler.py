@@ -461,6 +461,87 @@ class InstalledActionSchedulerTests(unittest.TestCase):
                           ("mov", "dword ptr [eax + 0x7474], 0x19"), ("push", "0x63"), ("push", "0x15"),
                           ("call", "0x5a9f57"), ("call", "dword ptr [eax + 0x10]")])
 
+    def test_block_bucket_landing_is_the_fallback_and_aligns_the_belly(self):
+        # No tower host or neither side in reach. Only a release tests type 7, in room order.
+        self.assertEqual(self.at(0x58d008, 0x58d1bc, 0x58d270, 0x58d39a, 0x58d39e, 0x58d3e1, 0x58d4cb),
+                         [("je", "0x58d265"), ("je", "0x58d265"), ("jne", "0x58d2e4"), ("push", "7"),
+                          ("push", "2"), ("call", "0x506140"), ("call", "dword ptr [eax + 0x40]")])
+        # Return the first bucket in [x-100, x+100) by [y-200, y-50).
+        self.assertEqual(self.at(0x58d4dc, 0x58d4e8, 0x58d4f1, 0x58d500, 0x58d51c, 0x58d524, 0x58d52f, 0x58d537,
+                                 0x58d62e),
+                         [("sub", "eax, 0x64"), ("add", "ecx, 0x64"), ("sub", "edx, 0xc8"), ("sub", "eax, 0x32"),
+                          ("jl", "0x58d545"), ("jge", "0x58d545"), ("jl", "0x58d545"), ("jge", "0x58d545"),
+                          ("jmp", "0x58d731")])
+        # State 8 turns to +60 for a positive turn, -60 otherwise. Cue 0 aims universal ball 16 at y-70.
+        self.assertEqual(self.at(0x5bef8a, 0x5bf047, 0x5bf075, 0x5bf07f, 0x5bf083, 0x5bf086),
+                         [("cmp", "eax, 6"), ("je", "0x5bf069"), ("call", "dword ptr [eax + 0x47c]"),
+                          ("setle", "cl"), ("and", "ecx, 0x78"), ("add", "ecx, -0x3c")])
+        self.assertEqual(self.at(0x5bf316, 0x5bf338, 0x5bf3aa, 0x5bf3c6, 0x5bf3d2),
+                         [("call", "dword ptr [eax + 0x40]"), ("je", "0x5bf3a1"), ("sub", "edx, 0x46"),
+                          ("add", "ecx, 0x10"), ("call", "dword ptr [eax + 0x154]")])
+        self.assertEqual(self.slot(0x794694, 16 * 4), 4)
+
+    def test_block_bucket_landing_takes_goal_21_directly_to_step_8(self):
+        # Bucket as primary and empty secondary. Type 7 enters phase 2 of goal 21 without an approach.
+        self.assertEqual(self.at(0x5bf4f3, 0x5bf650, 0x5bf678, 0x5bf697, 0x5bf699, 0x5bf6a8, 0x5490a8, 0x5490b0),
+                         [("je", "0x5bf63f"), ("mov", "edx, dword ptr [0x7c8c10]"), ("add", "ecx, 0x47ac"),
+                          ("push", "0x63"), ("push", "0x15"), ("call", "0x5a9f57"), ("cmp", "eax, 7"),
+                          ("mov", "dword ptr [ecx + 0x3c], 2")])
+        # Plan 25 keeps the bucket and its point separately, clears primary and calls PlayBlocks2 at step 8.
+        self.assertEqual(self.at(0x5705cf, 0x5705d2, 0x5705e2, 0x570617, 0x570622, 0x570628, 0x57062e, 0x57063d,
+                                 0x5706eb, 0x570731, 0x57074b, 0x57101e),
+                         [("cmp", "eax, 7"), ("jne", "0x570753"), ("add", "ecx, 0x765c"),
+                          ("call", "dword ptr [edx + 0x40]"), ("mov", "dword ptr [eax + 0x75ec], ecx"),
+                          ("mov", "dword ptr [eax + 0x75f0], edx"), ("mov", "ecx, dword ptr [0x7c8c10]"),
+                          ("add", "edx, 8"), ("mov", "dword ptr [edx + 0xc], eax"), ("push", "8"),
+                          ("call", "dword ptr [edx + 0x68]"), ("call", "dword ptr [eax + 0x808]")])
+
+    def test_block_bucket_reach_depends_on_the_top_and_the_bucket_distance(self):
+        # With or without a base, forget a bucket more than 20 pixels from its recorded point.
+        for addresses in ((0x5c0033, 0x5c003b, 0x5c003e, 0x5c005c), (0x5c023f, 0x5c0247, 0x5c024a, 0x5c0268)):
+            self.assertEqual(self.at(*addresses), [("call", "dword ptr [eax + 0x428]"), ("cmp", "eax, 0x14"),
+                                                   ("setg", "cl"), ("add", "edx, 0x765c")])
+        # No base, no reachable top or reachable top. The same fumble test precedes 627 or 643 by turn sign.
+        self.assertEqual(self.at(0x5bfdfe, 0x5bfe08, 0x5c0537, 0x5c0544, 0x5c0554),
+                         [("call", "dword ptr [edx + 0x47c]"), ("setg", "cl"), ("call", "dword ptr [edx + 0x6f0]"),
+                          ("jne", "0x5c0602"), ("je", "0x5c0594")])
+        for addresses in ((0x5c0146, 0x5c0161, 0x5c0164), (0x5c05bd, 0x5c05e2, 0x5c05e5),
+                          (0x5c08ff, 0x5c091a, 0x5c091d)):
+            self.assertEqual(self.at(*addresses), [("call", "dword ptr [edx + 0x630]"), ("and", "eax, 0x10"),
+                                                   ("add", "eax, 0x273")])
+        # A reachable top gets the pickup and knock choices first. A remaining bucket gets a 75 percent
+        # chance, then a miss or a fumble goes to 619 without testing the ordinary end-of-play chance.
+        self.assertEqual(self.at(0x5c06e3, 0x5c0739, 0x5c087f, 0x5c0881, 0x5c08ab, 0x5c08bd, 0x5c08d2, 0x5c08ef,
+                                 0x5c090c, 0x5c0957, 0x5c0992),
+                         [("push", "0x14"), ("mov", "dword ptr [eax], 0x228"), ("je", "0x5c08ab"), ("push", "0x19"),
+                          ("mov", "dword ptr [ebp - 0xc], 0x26c"), ("mov", "eax, dword ptr [edx + 0x7668]"),
+                          ("push", "0x4b"), ("je", "0x5c092e"), ("jne", "0x5c092e"), ("je", "0x5c0992"),
+                          ("mov", "dword ptr [ebp - 0xc], 0x26b")])
+
+    def test_block_bucket_pickup_creates_and_attaches_a_block_at_cue_2(self):
+        for action, first, reach, last in ((627, 3756, 3766, 3774), (643, 3691, 3700, 3716)):
+            entry = self.scp.actions[action]
+            self.assertEqual((entry.start_state, entry.end_state, len(entry.scripts)), (2, 9, 1))
+            script = self.scp.scripts[entry.scripts[0]]
+            self.assertEqual([(op.command, op.arguments) for op in script.instructions],
+                             [("startPos", ()), ("sequence2", (first, reach - 1)), ("cueCode1", (24,)),
+                              ("frame", (reach,)), ("cueCode1", (2,)), ("sequence2", (reach + 1, last)), ("endPos", ())])
+        # State 35 creates a fresh block, moves it to the room and attaches it at universal ball 23.
+        self.assertEqual(self.at(0x5bdfc5, 0x5bdfd6, 0x5bdfdb, 0x5be358, 0x5be35d, 0x5be37f, 0x5be38e),
+                         [("add", "edx, 0x273"), ("push", "0x23"), ("call", NEW_STATE), ("push", "2"),
+                          ("call", "0x4d4774"), ("add", "ecx, 0x273"), ("jne", "0x5be43b")])
+        block = b"\\Resource\\Toyz\\Block.toy\0"
+        self.assertEqual(self.read(0x797ab0, len(block)), block)
+        self.assertEqual(self.at(0x5be3b8, 0x5be3bf, 0x5be3f1, 0x5be402, 0x5be413, 0x5be41d, 0x5be430, 0x5be436),
+                         [("push", "0x797ab0"), ("call", "0x49fda2"), ("call", "dword ptr [edx + 0x3c8]"),
+                          ("call", "0x5f3a73"), ("push", "0x17"), ("call", "dword ptr [edx + 0x154]"),
+                          ("call", "dword ptr [edx + 0x49c]"), ("jmp", "0x5be5b5")])
+        self.assertEqual(self.slot(0x794694, 23 * 4), 121)
+        # An empty hand on return to state 38 fails the step.
+        self.assertEqual(self.at(0x5be5bf, 0x5be5c4, 0x5bdf22, 0x5bdf2a, 0x5bdf2c, 0x5bdf42),
+                         [("push", "0x26"), ("call", NEW_STATE), ("call", "dword ptr [edx + 0x448]"),
+                          ("jne", "0x5bdf4a"), ("push", "4"), ("call", "dword ptr [edx + 0x5c]")])
+
     def test_baby_script_declares_the_landing_fall_and_follow_up_actions(self):
         self.assertEqual((self.scp.start_state, self.scp.header_words[0]), (1, 0))
         actions = self.scp.actions

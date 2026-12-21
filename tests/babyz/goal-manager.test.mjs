@@ -1067,6 +1067,22 @@ test("a landing beside a block tower starts plan 25 with an empty hand and no ap
   assert.equal(view.calls.some(([name]) => name === "pickUp" || name === "locomoteToCursor"), false);
 });
 
+test("a bucket starts plan 25 without grabbing the bucket or treating it as the base", () => {
+  const view = holdPage({turn: 60});
+  const bucket = {dataset: {toyKind: "block-bucket"}};
+  Object.assign(view, {basePoint: toy => toy === bucket && [360, 420], baseMoved: () => false,
+    playBlocks: tower => view.calls.push(["playBlocks", tower])});
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 21, priority: 99, sprite: bucket});
+  goals.update();
+  const {phase, sprite, plan} = goals.active();
+  assert.deepEqual([phase, sprite, plan.id, plan.step], [2, null, 25, 9]);
+  assert.equal(plan.tower.bucket, bucket);
+  assert.deepEqual(plan.tower.bucketPoint, [360, 420]);
+  assert.equal(plan.tower.base, null);
+  assert.equal(view.calls.at(-1)[0], "playBlocks");
+});
+
 test("the block goal keeps its place from the ordinary pickup into plan 25", () => {
   const view = holdPage({turn: -1, words: [40]});
   view.toy.dataset = {toyKind: "block"};

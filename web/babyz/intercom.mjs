@@ -1967,6 +1967,14 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // its MoveAlpoInside marks a block that the hand brings to be deleted (slot +0x7c,
   // AlpoSprite::SetShouldIBeDeleted, VA 0x642af6).
   if (bucket) {
+    // At cue 2 the baby gets a fresh block. Leave treatClass for the hand. Both toys have the
+    // same hold anchor, so the bucket's current transform gives the new block its first free position.
+    toy.addEventListener("babyz-bucket-reach", ({detail}) => {
+      if (away || pointer !== null || babyHolds() || svg.getAttribute("display") === "none" ||
+          scene.closest?.("[hidden]")) return;
+      const model = treats[drawClass()];
+      if (model) detail.block = keptCopy(toy.ownerDocument, model, clock, undefined, toy.getAttribute("transform"));
+    });
     scene.addEventListener("babyz-bucket-drop", event => {
       const [l, t, r, b] = event.detail.rect;
       if (away || pointer !== null || svg.getAttribute("display") === "none") return;
@@ -3661,13 +3669,15 @@ function drawable(doc, model) {
 
 // A copy of a room's toy under `id`, drawn above it and bound as a toy of its own. A copy of a template's model is
 // drawn above the template.
-function copyToy(model, id, clock, above = model.ownerSVGElement) {
+function copyToy(model, id, clock, above = model.ownerSVGElement, transform) {
   const view = model.ownerSVGElement.cloneNode(true), toy = view.querySelector("[role=button]");
   // The model may be the room's toy that went back in a closet.
   view.removeAttribute("display");
   // A baby can be holding the model, with its own drawing showing the toy instead of this layer.
   view.removeAttribute("opacity");
   toy.id = id;
+  // bindBlock records the starting position immediately, before the baby's hand takes the copy.
+  if (transform) toy.setAttribute("transform", transform);
   delete toy.dataset.babyHolder;
   toy.removeAttribute("data-held");
   if (toy.dataset.chairSlot !== undefined) toy.style.translate = "";
@@ -3707,10 +3717,10 @@ export function takeFromCloset(doc, {toy: kind, pointer}, clock = globalThis) {
 
 // A new copy of `model`, which the room keeps among its copies: a closet's toy, a box's treat or a garment the tub
 // takes off.
-function keptCopy(doc, model, clock, above) {
+function keptCopy(doc, model, clock, above, transform) {
   let copy = 1;
   while (doc.getElementById(`${model.id}-closet-${copy}`)) copy++;
-  const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above);
+  const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above, transform);
   const [room, entry] = toyEntry(toy);
   // A toy that is not saveable, the Medicine Dropper, goes with the visit (savePosition).
   if (toy.dataset.unsaved === undefined) changeMembership(room, clock, kept => kept.copies.push(entry));

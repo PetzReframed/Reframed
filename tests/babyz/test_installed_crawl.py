@@ -732,10 +732,12 @@ class RebuiltCrawlActionTests(CrawlInputs):
                                         include_crawl=True, include_grab=True, include_blocks=True)
                 candidate = entry["candidates"][0]
                 self.assertEqual(candidate["scripts"]["frames"]["281"], "block-281-")
+                for action in ("627", "643"):
+                    self.assertEqual(candidate["scripts"]["frames"][action], f"block-{action}-")
                 self.assertEqual(candidate["scripts"]["frames"]["366"], "reach-366-")
                 self.assertEqual(candidate["scripts"]["frames"]["368"], "reach-368-")
                 for prefix in ("grab-", "music-2-22-", "block-268-", "music-22-2-", "block-281-", "block-565-",
-                               "reach-4-28-", "reach-366-", "reach-368-", "reach-28-4-"):
+                               "block-627-", "block-643-", "reach-4-28-", "reach-366-", "reach-368-", "reach-28-4-"):
                     self.assertEqual(candidate["heldIds"].count(prefix + "0"), 1, prefix)
                 del entry, candidate
 
@@ -1009,6 +1011,11 @@ class RebuiltCrawlTests(CrawlInputs):
                          [3386, 3405, 3424, 3469, 3491, 3516, 4477])
         self.assertEqual(transfers(3, 559, 560, 561, 563, 564, 565), [3540, 3559, 3578, 3623, 3652, 3680])
         self.assertEqual([frame for frame, *_ in by_prefix[actions["268"]]], list(range(4492, 4511)))
+        for action, first, last, take in ((627, 3756, 3774, 3767), (643, 3691, 3716, 3701)):
+            frames = by_prefix[actions[str(action)]]
+            self.assertEqual([frame for frame, *_ in frames], list(range(first, last + 1)))
+            self.assertEqual([(frame, mask) for frame, mask, *_ in frames if mask],
+                             [(take - 1, 1 << 24), (take, 1 << 2)])
 
     def test_the_crawl_plays_action_15_behind_transitions_14_and_16(self):
         groups, scripts = crawl_groups(*self.sources())

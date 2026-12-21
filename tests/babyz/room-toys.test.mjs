@@ -7,6 +7,7 @@
 // and takes one back, and its Cookie Jar opens and shuts its lid and gives and takes its cookie only while open.
 import assert from "node:assert/strict";
 import test from "node:test";
+import {bindBlocks, roomBlocks} from "../../web/babyz/blocks.mjs";
 import {bindMovableToys, bindNurseryToy, restoreMembership, takeFromCloset, tossGarment} from "../../web/babyz/intercom.mjs";
 
 const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1, clientX: 178, clientY: 80};
@@ -1443,6 +1444,8 @@ test("a reload keeps a closet's copy where it was left and a toy put back in the
 // itself. `shown` names the frames of a toy that are not hidden.
 function framedPlayroom(kind, frames, shows) {
   const toys = [], events = [];
+  const doc = new EventTarget();
+  doc.getElementById = id => toys.find(toy => toy.id === id) ?? null;
   const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
   const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
                  querySelectorAll: () => []};
@@ -1453,7 +1456,7 @@ function framedPlayroom(kind, frames, shows) {
   function view(id, dataset, attributes, frames) {
     const listeners = {};
     const toy = {
-      ...element(attributes), id, dataset, frames, listeners, ownerDocument: {addEventListener() {}},
+      ...element(attributes), id, dataset, frames, listeners, ownerDocument: doc,
       closest: () => scene, setPointerCapture() {}, addEventListener(type, fn) { listeners[type] = fn; },
       dispatchEvent(event) { events.push(event); listeners[event.type]?.(event); },
       // The frames that carry the attribute, with the value given if any.
@@ -1471,14 +1474,17 @@ function framedPlayroom(kind, frames, shows) {
     };
     return toy;
   }
-  const own = view("playroom-" + kind, {toyKind: kind, room: "Playroom"}, {transform: "translate(100 154)"},
-                   frames.map(([name, attributes]) => frame(name, {x: "0", y: "0", width: "36", height: "36",
-                                                                  ...attributes,
-                                                                  ...(name === shows ? {} : {display: "none"})})));
-  toys.push(own);
-  const doc = {getElementById: id => toys.find(toy => toy.id === id) ?? null};
+  function add(id, toyKind, groups, visible) {
+    const toy = view(id, {toyKind, room: "Playroom"}, {transform: "translate(100 154)"},
+                     groups.map(([name, attributes]) => frame(name, {x: "0", y: "0", width: "36", height: "36",
+                                                                     ...attributes,
+                                                                     ...(name === visible ? {} : {display: "none"})})));
+    toys.push(toy);
+    return toy;
+  }
+  const own = add("playroom-" + kind, kind, frames, shows);
   const shown = toy => toy.frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name);
-  return {doc, own, shown, events};
+  return {doc, own, shown, events, add};
 }
 
 // The closet's slot copies the room's toy into the hand at (400, 400).
@@ -1490,6 +1496,71 @@ function takeCopy({doc, own}, clock) {
 
 const toyGroups = (...groups) => groups.flatMap(([group, count]) =>
   Array.from({length: count}, (_, index) => [group + " " + index, {"data-toy-frame": group}]));
+
+function blockBucket(records) {
+  const {doc, own: bucket, add} = framedPlayroom("block-bucket", toyGroups(["RestingA", 1]), "RestingA 0");
+  const scene = bucket.closest(".scene"), draws = [];
+  const {clock} = clockWith(keptIn(records), () => (draws.shift() ?? 0) / 32768);
+  const models = [1, 2].map(n => {
+    const frames = toyGroups(["StackNeutral", 1], ["ShortRollB29", 1]);
+    frames[1][1]["data-neutral"] = "";
+    const model = add("playroom-block-" + n, "block", frames, "StackNeutral 0");
+    model.ownerSVGElement.setAttribute("display", "none");
+    return model;
+  });
+  scene.addEventListener = () => {};
+  scene.querySelectorAll = selector => selector.includes('[data-toy-kind="block"]') ? models : [];
+  doc.querySelectorAll = selector => selector === ".movable-toy [role=button]" ? [bucket, ...models] : [];
+  bindBlocks(doc);
+  for (const toy of [bucket, ...models]) bindNurseryToy(toy, clock);
+  restoreMembership(doc, clock);
+  function reach() {
+    const detail = {block: null};
+    bucket.dispatchEvent(new CustomEvent("babyz-bucket-reach", {detail}));
+    return detail.block;
+  }
+  return {bucket, scene, doc, draws, reach};
+}
+
+test("a baby's reach gives a fresh loose block without taking the Block Bucket's next block for the hand", () => {
+  const records = new Map();
+  const {bucket, scene, doc, draws, reach} = blockBucket(records);
+  // The hand's block is class 1. Both reaches draw class 2 independently, after the bucket moves.
+  bucket.setAttribute("transform", "translate(50 110)");
+  draws.push(4, 8);
+  const piece = reach();
+  assert.equal(piece?.id, "playroom-block-2-closet-1");
+  assert.equal(piece.dataset.toySize, "37");
+  assert.equal(piece.ownerSVGElement.getAttribute("display"), null);
+  assert.equal(scene.dataset.heldToy, undefined);
+  const hold = {toy: piece.id, actor: "playmate1-"};
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail: hold}));
+  assert.equal(hold.accepted, true);
+  assert.equal(piece.dataset.babyHolder, hold.actor);
+  draws.push(4);
+  const other = reach();
+  assert.equal(other.id, "playroom-block-2-closet-2");
+  assert.deepEqual(roomBlocks(scene).map(block => block.body.toy.id), [piece.id, other.id]);
+  bucket.listeners.pointerdown({...HAND, clientX: 55, clientY: 115});
+  assert.equal(scene.dataset.heldToy, "playroom-block-1-closet-1");
+});
+
+test("a block taken from the Block Bucket reloads at the bucket's last position while its model stays hidden", () => {
+  const records = new Map(), page = blockBucket(records);
+  page.bucket.setAttribute("transform", "translate(60 120)");
+  const piece = page.reach();
+  assert.equal(piece?.id, "playroom-block-1-closet-1");
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toys")).copies, [piece.id]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:" + piece.id)).rect, [60, 120, 96, 156]);
+  const {scene, doc, bucket, reach} = blockBucket(records);
+  const restored = doc.getElementById(piece.id);
+  assert.equal(restored.getAttribute("transform"), "translate(60 120)");
+  assert.equal(restored.dataset.toySize, piece.dataset.toySize);
+  assert.equal(doc.getElementById("playroom-block-1").ownerSVGElement.getAttribute("display"), "none");
+  bucket.ownerSVGElement.setAttribute("display", "none");
+  assert.equal(reach(), null);
+  assert.deepEqual(roomBlocks(scene).map(block => block.body.toy.id), [piece.id]);
+});
 
 test("the medicine cabinet gives a separate Intercom and accepts its return without moving the Nursery toy", () => {
   const key = "babyz:Nursery:toy:intercom", original = JSON.stringify({rect: [40, 90, 76, 126], friction: 62, elasticity: 54});

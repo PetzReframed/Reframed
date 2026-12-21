@@ -1124,7 +1124,13 @@ const PLANS = {
     if (start) {
       const base = goal.peer;
       plan.tower = {base, point: base && page.basePoint(base), anchor: null, fell: false};
-      goals.setupGoToStep(plan, base ? 8 : 4);
+      const bucket = goal.sprite?.dataset?.toyKind === "block-bucket" ? goal.sprite : null;
+      if (bucket) {
+        // The bucket stays on the floor. The base is the first block the baby places (0x5705cf).
+        goal.sprite = null;
+        Object.assign(plan.tower, {bucket, bucketPoint: page.basePoint(bucket)});
+      }
+      goals.setupGoToStep(plan, base || bucket ? 8 : 4);
     } else if (plan.step === 0) {
       goals.free.look = 0;
       page.unfeel?.(plan.emotion);
@@ -2110,7 +2116,7 @@ export function createGoalManager(page) {
     // Phase 1 keeps its goal through the pickup and runs Execute again (0x549115-0x5491fb).
     if (goal.id === 21) {
       goal.priority = 99;
-      if (!goal.peer && !page.holding(goal.sprite)) {
+      if (!goal.peer && goal.sprite?.dataset?.toyKind !== "block-bucket" && !page.holding(goal.sprite)) {
         goal.phase = 1;
         goal.ends = false;
         goal.plan.id = 23;
@@ -6025,21 +6031,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (ball === undefined || !(playsMusic || blocksLive || readsBooks || scoops)) return false;
     const rect = drawRect(), [x, y] = drawPoint(rect), toys = shownToys();
     // GetSpecialSpriteDroppedOn gives the container and the instruments the same box (0x5930e9-0x59318e).
-    function droppedOn(toy) {
+    function droppedOn(toy, bottom = 10) {
       const [tx, ty] = drawPoint(heldRect(toy));
-      return x >= tx - 100 && x < tx + 100 && y >= ty - 200 && y < ty + 10;
+      return x >= tx - 100 && x < tx + 100 && y >= ty - 200 && y < ty + bottom;
     }
-    function instrument(kind) {
+    function first(kind, bottom) {
       return toys.find(toy => toy.dataset.toyKind === kind && toy.id !== scene.dataset?.heldToy &&
-        measurable(toy) && droppedOn(toy));
+        measurable(toy) && droppedOn(toy, bottom));
     }
-    let toy = playsMusic && ((scripts.drum?.ball && instrument("drum")) || instrument("floor-piano"));
+    let toy = playsMusic && ((scripts.drum?.ball && first("drum")) || first("floor-piano"));
     // BabyStateHeld checks an accessible side of a standing tower before a book (0x53ada0).
     if (!toy && blocksLive && turn) {
       const detail = {point: [x, y], turn, room: shellRect(), base: null};
       scene.dispatchEvent?.(new CustomEvent("babyz-block-side", {detail}));
       toy = detail.base;
     }
+    // Without an accessible tower the search tries the area above a bucket (0x58d2e4).
+    if (!toy && bucketLive) toy = first("block-bucket", -50);
     if (!toy && readsBooks) {
       // GetBookWeAreDroppedAt measures bottom edges and center x. The nearest book off the shelf
       // wins, by rounded distance between draw points (0x5933c8-0x5935be, 0x5d582e).
@@ -6065,9 +6073,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const book = toy.dataset.pictureBook !== undefined, drum = toy.dataset.toyKind === "drum";
     const box = heldRect(toy), point = drawPoint(box);
     const bowl = Boolean(toy.dataset.foodKind), tower = toy.dataset.toyKind === "block";
-    const angle = tower ? Math.sign(turn) * 60 : bowl ? rand2(-10, 10, random) : book ? (turn > 0 ? rand2(120, 127, random) : rand2(-127, -120, random))
+    const bucket = toy.dataset.toyKind === "block-bucket";
+    const angle = tower || bucket ? (turn > 0 ? 60 : -60) : bowl ? rand2(-10, 10, random)
+      : book ? (turn > 0 ? rand2(120, 127, random) : rand2(-127, -120, random))
       : drum ? pointAngle([x, y], point) : -10;
-    seat = {state: "toydrop", toy, book, drum, bowl, tower, angle: angle === 0x7fff ? 0 : angle, glideBall: ball,
+    seat = {state: "toydrop", toy, book, drum, bowl, tower, bucket,
+            angle: angle === 0x7fff ? 0 : angle, glideBall: bucket ? 4 : ball,
             target: book ? [point[0], box[3] + 30] : null, ticks: 0, queue: [], neutral: null, shown: null, offered: null};
     goals.free.look = book ? 0 : 1;
     push("landing-");
@@ -6079,12 +6090,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // States 8 through 11 check action 538's cue 0 before the next pop. The book's target is fixed on
     // entry, the others at the cue. Only the Drum attaches while universal ball 24 glides
     // (0x5bc44c-0x5bc54d, 0x533294-0x53337b, 0x6050f2-0x605238).
-    const {toy, book, drum, bowl, tower, glideBall} = seat;
+    const {toy, book, drum, bowl, tower, bucket, glideBall} = seat;
     if (seat.shown?.id === "landing-" + scripts.toyLanding.cue && (bowl ? floorFood(toy) : toyThere(toy))) {
       const [x, y] = seat.target ?? drawPoint(heldRect(toy));
       const [bx, by] = seat.release = pivotPoint(shownId(), glideBall);
       // For a tower both sides aim ball 24 four pixels right and nineteen above the base (0x5bf345).
-      const offset = tower ? [4, -19] : [0, bowl ? -25 : book || drum ? 0 : -50];
+      // The bucket glides by universal ball 16, the belly, instead (0x5bf3a1).
+      const offset = tower ? [4, -19] : [0, bucket ? -70 : bowl ? -25 : book || drum ? 0 : -50];
       seat.glide = descentPositions(translation(), [x - bx + offset[0], y - by + offset[1]], 25);
       if (drum && scene.dataset?.heldToy !== toy.id) {
         takeToy(toy, glideBall);
@@ -6102,8 +6114,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     enterFloor();
     seat.landedAt = toy;
     goals.deleteAll(-1);
-    if (tower) {
-      if (toyThere(toy) && scene.dataset.heldToy !== toy.id) goals.addGoal({id: 21, priority: 99, peer: toy});
+    if (tower || bucket) {
+      if (toyThere(toy) && scene.dataset.heldToy !== toy.id) {
+        goals.addGoal({id: 21, priority: 99, sprite: bucket ? toy : null, peer: tower ? toy : null});
+      }
     } else {
       const sprite = book || bowl ? toy : {type: drum ? 25 : 37, kind: 6, noisy: 100, toy};
       goals.addGoal({id: bowl ? 11 : book ? 20 : 22, priority: 99, sprite});
@@ -8268,6 +8282,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const pickupRows = [552, 553, 554, 556, 557, 558], dropRows = [559, 560, 561, 563, 564, 565];
   const blocksLive = grabsLive && [618, 619, 620].every(action => scripts.actions[action]) &&
     [268, 281, 551, ...pickupRows, ...dropRows].every(action => scripts.frames[action] && liveGroup(scripts.frames[action]));
+  const bucketLive = blocksLive && [627, 643].every(action => scripts.frames[action] && liveGroup(scripts.frames[action]));
   function fumblesOffer(toy) {
     // ShouldWeFumbleGrasp (0x44a0c8) reads skill 3. Keep the fresh baby's fumble when the page lacks the grab
     // or the following play, including the block's goal 21.
@@ -8291,7 +8306,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return (turn > 0 ? [18, 42, 63, 100, 118, 139] : [17, 40, 62, 97, 116, 138]).map(dy => [x, bottom - dy]);
   }
   function nextBlockAction(play) {
-    // ChooseNextPlayBlockScript (0x5bfdb6) without a bucket. Actions 552 and 559 name the whole family
+    // ChooseNextPlayBlockScript (0x5bfdb6). Actions 552 and 559 name the whole family
     // of pickup and drop scripts. States 35 and 6 choose the actual script from the row.
     if (seat.script !== 9 && corePose() !== 1) {
       look("user");
@@ -8301,6 +8316,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (play.action !== -1 && toyConcept(offered) === 96 && percentChance(90) && (carried || percentChance(50))) {
       lookAt(offered);
       return carried ? 618 : 619;
+    }
+    const tower = play.tower;
+    if (tower.bucket) {
+      // Forget a bucket moved more than 20 pixels between choices (0x5c0033, 0x5c023f).
+      const [bx, by] = tower.bucketPoint;
+      const point = toyThere(tower.bucket) && drawPoint(heldRect(tower.bucket));
+      if (!point || Math.round(Math.hypot(point[0] - bx, point[1] - by)) > 20) tower.bucket = null;
     }
     // The next choice notices a block that has slipped off the stack since the drop (0x5c0317-0x5c0507).
     if (play.placed) {
@@ -8315,13 +8337,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     play.row = 0;
     let action = carried ? 618 : 619;
     if (play.action !== -1) {
-      const base = play.tower.base;
+      const {base, bucket} = tower;
       const detail = {base, top: base, x: drawPoint(drawRect())[0]};
       if (base) scene.dispatchEvent?.(new CustomEvent("babyz-block-top", {detail}));
       const [x, y] = detail.top ? drawPoint(heldRect(detail.top)) : [];
       const row = points.findIndex(([px, py]) => Math.abs(x - px) <= 15 && Math.abs(y - py) <= 10);
       if (row < 0) {
         if (carried) action = percentChance(90) ? 559 : 392;
+        else if (bucket && !fumblesGrasp()) return turn > 0 ? 643 : 627;
         else if (base || percentChance(90)) return null;
       } else if (carried) {
         // HighestWeCanBuild (0x5c0d71) reads skill 3.
@@ -8337,7 +8360,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           play.top = detail.top;
           action = 552;
         } else if (row === 5 || (percentChance(25) && play.action !== 559)) action = 620;
-        else if (percentChance(play.action === 559 ? 50 : 90)) return null;
+        else if (bucket) {
+          if (percentChance(75) && !fumblesGrasp()) return turn > 0 ? 643 : 627;
+        } else if (percentChance(play.action === 559 ? 50 : 90)) return null;
       }
     }
     look("point", {at: points[play.row]});
@@ -8377,7 +8402,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (play.action === 620 && done) tower.anchor[0] = paw[0];
     }
     if (carried && (!toyThere(carried) || scene.dataset?.heldToy === carried.id)) carry(null);
-    if (play.action === 559 && carried && seat.cues & (1 << 3)) {
+    const bucketReach = play.action === 627 || play.action === 643;
+    if (bucketReach && !carried && seat.cues & (1 << 2) && toyThere(tower.bucket) &&
+        scene.dataset.heldToy !== tower.bucket.id) {
+      // State 35 creates a fresh block for the hand instead of taking the player's next block (0x5be394).
+      const detail = {block: null};
+      tower.bucket.dispatchEvent(new CustomEvent("babyz-bucket-reach", {detail}));
+      if (detail.block && takeToy(detail.block)) carryToy();
+    } else if (play.action === 559 && carried && seat.cues & (1 << 3)) {
       // The cue lets go at the last held point, slightly farther from the baby and above a stack.
       const toy = carried, [x, y] = toyTranslation(toy);
       const dx = turn > 0 ? rand2(-8, -5, random) : rand2(5, 8, random);
@@ -8394,6 +8426,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     }
     if (!done) return;
+    if (bucketReach && !carried) {
+      seat.play = null;
+      goals.setPlanStepStatus(4);
+      return;
+    }
     play.action = nextBlockAction(play);
     if (play.action === null) {
       seat.play = null;

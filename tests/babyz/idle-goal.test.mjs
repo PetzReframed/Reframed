@@ -418,7 +418,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                                      landingBall: "0,5", frameHeight: "24", pickupSequence: "held-reference-",
                                      ...extra}});
   const pickups = [552, 553, 554, 556, 557, 558], drops = [559, 560, 561, 563, 564, 565];
-  const blockFrames = Object.fromEntries([268, 281, 551, ...pickups, ...drops].map(id => [id, `block-${id}-`]));
+  const blockFrames = Object.fromEntries([268, 281, 551, 627, 643, ...pickups, ...drops].map(id => [id, `block-${id}-`]));
   const nodes = {"baby-touch": {}, "baby-scripts": {dataset: {scripts: JSON.stringify({
     actions: {...SCRIPTS, ...(voice ? VOICE_SCRIPTS : {}), ...(followUps ? {73: FOLLOW_UP_73} : {}),
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {}),
@@ -700,7 +700,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
           data.paws = "0,0 0,0 2,0 0,0";
         }
         if (i === 2 && id !== "268" && id !== "551") data.cueMask = String(1 << (row < 0 ? 2 : 3));
-        if (i === 2 && id === "552") data.pivots = "0,0 0,0 0,0 27,23 0,10";
+        if (i === 2 && ["552", "627", "643"].includes(id)) data.pivots = "0,0 0,0 0,0 27,23 0,10";
         nodes[prefix + i] = frame(data);
       }
     }
@@ -5063,6 +5063,77 @@ test("the Floor Piano takes a release before a book and the baby starts playing 
   baby.updates(6);
   assert.ok(keys.length);
   assert.ok(keys.every(hit => hit.musician === baby.room));
+});
+
+function dropByBucket({right = false, stage = 7, x = 500, y = 600, book = false} = {}) {
+  const bucket = movableToy(520, 680);
+  bucket.id = "bucket";
+  bucket.dataset.toyKind = "block-bucket";
+  const toys = [bucket];
+  if (book) toys.push(pictureBook("book", 500, 680));
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, toyLanding: true, play: true,
+                         hold: true, blocks: true, book, toys, stored: {development: "1,0,0," + stage},
+                         words: Array(600).fill(right ? 200 : 80)});
+  bucket.dispatchEvent = event => {
+    if (event.type !== "babyz-bucket-reach") return;
+    const block = movableToy(520, 680, 35);
+    block.dataset.toyKind = "block";
+    block.id = "block-" + toys.length;
+    baby.nodes[block.id] = block;
+    toys.push(block);
+    event.detail.block = block;
+  };
+  baby.binding.enter();
+  baby.press();
+  baby.pointer("pointermove", x, y);
+  baby.pointer("pointerup", x, y);
+  return {baby, bucket, toys};
+}
+
+test("a baby dropped above the Block Bucket reaches in on the turned side and takes one fresh block at cue 2", () => {
+  for (const right of [false, true]) {
+    const {baby, toys} = dropByBucket({right, book: true});
+    baby.updates(26);
+    assert.deepEqual(baby.resumes(), ["playBlocks"]);
+    assert.equal(baby.at(), "translate(520 610)");
+    assert.equal(baby.turn(), right ? "60" : "-60");
+    const reach = right ? "block-643-" : "block-627-";
+    untilBlockFrame(baby, reach + "1");
+    assert.equal(toys.length, 2);
+    assert.deepEqual(baby.update(), [reach + "2"]);
+    assert.equal(toys.length, 3);
+    assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: toys[2].id}]);
+    untilBlockFrame(baby, "block-559-2");
+    assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: toys[2].id}]);
+  }
+});
+
+test("a Block Bucket catches only the release above its rim, including the top and left edges", () => {
+  for (const [x, y, takes] of [[420, 480, true], [619, 629, true], [419, 480, false], [620, 600, false],
+                                [500, 479, false], [500, 630, false]]) {
+    const {baby} = dropByBucket({x, y, book: true});
+    baby.updates(26);
+    assert.equal(baby.resumes().includes("playBlocks"), takes, String([x, y]));
+  }
+});
+
+test("taking the Block Bucket away before its cue leaves no block attached", () => {
+  const {baby, toys} = dropByBucket();
+  untilBlockFrame(baby, "block-627-1");
+  toys.length = 0;
+  baby.updates(10);
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  assert.equal(baby.room.dataset.heldBall, undefined);
+});
+
+test("a Block Bucket is out of reach after it moves more than 20 pixels or the baby fumbles", () => {
+  for (const [shift, stage, takes] of [[20, 7, true], [21, 7, false], [0, 0, false]]) {
+    const {baby, bucket, toys} = dropByBucket({stage});
+    baby.updates(26);
+    bucket.setAttribute("transform", "translate(" + (520 + shift) + " 680)");
+    baby.updates(12);
+    assert.equal(toys.length > 1, takes, String([shift, stage]));
+  }
 });
 
 function dropByTower({piano = false, book = false, right = false} = {}) {

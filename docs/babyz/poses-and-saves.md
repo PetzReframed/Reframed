@@ -43,7 +43,7 @@ When the hand releases the baby, `BabyStateHeld` tests furniture in this order b
 | A nearby chair of toy type 30 or 3 | 12, `BabyStateDroppedIntoChairTub` |
 | A nearby table or couch | 14, `BabyStateDroppedOntoTableCouch` |
 | A toy of type 25, then 37 | 11, `BabyStateDroppedAtMusicalInstrument` |
-| A block tower the baby can grasp | 8, `BabyStateDroppedAtBlocks` |
+| A block tower the baby can grasp or a Block Bucket | 8, `BabyStateDroppedAtBlocks` |
 | A book | 9, `BabyStateDroppedAtBook` |
 | A toy of type 8 | 10, `BabyStateDroppedAtFoodBowl` |
 | A pillow | 13, `BabyStateDroppedOnPillow` |
@@ -55,6 +55,7 @@ The instrument, block, book and food bowl states also require a held sleep level
 
 - The instrument check takes the first free Drum before checking any Floor Piano. Its rectangle extends 100 pixels either side of the instrument's center, 200 up and 10 down. It includes the top and left edges and excludes the right and bottom (`0x53abf3–0x53ad42`, `0x5930e9–0x59318e`).
 - After the instruments, the first nearby tower gets a turn. Its host must be within 200 pixels across. The baby's center can be 200 pixels above the host or less than 10 below it. The baby's turn selects the leftmost or rightmost floor block. Its center must be less than 100 pixels away horizontally with more than 200 pixels of space on that side of the room. A baby facing straight ahead skips the tower. [The block checks](../../tests/babyz/blocks.test.mjs) cover both sides, ties and strict edges.
+- If the tower check finds no base, the search tries a free Block Bucket before the book. Release the baby 51 to 200 pixels above the bucket's center and between 100 pixels left and 99 right. The belly glides to a point 70 pixels above the bucket. A baby facing straight ahead turns to −60 for the reach (`0x58d2e4`, `0x5bf3a1`).
 - For a book off the shelf the baby's bottom edge must be less than 100 pixels above the book's bottom and less than 200 below. Their centers must be less than 200 pixels apart horizontally. The nearest book wins by rounded distance between centers, with ties going to the first (`GetBookWeAreDroppedAt`, `0x5933c8–0x5935be`). The page uses the visible toys in page order.
 - A food jar or bowl on the Kitchen floor has the same landing rectangle as the instruments. The food check follows the book check. The baby turns to a value from −10 to 10 and looks at the player. At the end of the glide the baby starts goal 11 at priority 99 (`0x53b0b9–0x53b1e9`, `0x533097–0x5330b9`, `0x5333dd–0x533597`).
 - Action 538 uses the same 26 frames as action 20, numbers 2391–2416. [Entry preparation](../../tools/babyz/entry_animation.py) checks the frames and movement cues and keeps the extra cue 0 before frame 2392. On the next update the baby starts gliding by universal ball 24, ball 122. Over 25 updates it comes to a point 30 pixels below the book's bottom, 50 pixels above the piano's center, at the Drum's center, four pixels right and 19 above the tower base, or 25 pixels above the food's center (`0x5bbe09–0x5bbe12`, `0x5bc44c–0x5bc4fb`, `0x6050f2–0x6051e6`, `0x5332f8–0x53337b`). Only the Drum attaches during the glide. The glide takes 0.75 seconds at the [requested 30 ms interval](autonomous-play.md#update-timing).

@@ -995,7 +995,7 @@ def hold_groups(sources, master, pick_scripts):
 
 
 def block_groups(sources, master, played=()):
-    """Prepare a complete tower sequence with a cue to transfer each block to or from the hand."""
+    """Prepare the tower sequence and the Block Bucket reaches when their scripts are available."""
     rows = [(f"block-{n}-", n, 2, 9) for n in BLOCK_PICKS]
     rows += [(f"block-{n}-", n, 9, 2) for n in BLOCK_DROPS]
     rows += [("block-551-", 551, 2, 2), *LOW_REACH_GROUPS]
@@ -1009,6 +1009,12 @@ def block_groups(sources, master, played=()):
         cue = 2 if action in (*BLOCK_PICKS, 281) else 3 if action in BLOCK_DROPS else None
         if cue is not None and not any(mask & (1 << cue) for _, mask, *_ in frames):
             return [], {}, {}
+    # Keep the tower playable if either bucket reach lacks the movement sound or hand transfer.
+    bucket = [(f"block-{n}-", n, 2, 9) for n in (627, 643)]
+    reaches = chair_frames(sources, master, bucket, cues=(24, 2))
+    if reaches and all([mask for _, mask, *_ in frames if mask] == [1 << 24, 1 << 2] for *_, frames in reaches):
+        rows += bucket
+        groups += reaches
     return groups, {str(n): prefix for prefix, n, *_ in rows if n is not None}, scripts
 
 
