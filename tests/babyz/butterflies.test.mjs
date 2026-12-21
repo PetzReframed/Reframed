@@ -16,14 +16,38 @@ const groups = () => [
   Array.from({length: 20}, (_, index) => ({name: `FlyB ${index}`, rect: [-10, 5, 30, 25]})),
 ];
 
+function pageClock() {
+  let elapsed = 0;
+  const timers = new Set();
+  const clock = Object.assign(new EventTarget(), {
+    Math: {random: () => 0},
+    setTimeout(fn, ms) {
+      assert.equal(ms, 30);
+      const timer = () => { elapsed += ms; fn(); };
+      timers.add(timer);
+      return timer;
+    },
+    clearTimeout(timer) { timers.delete(timer); },
+  });
+  function advance(count = 1) {
+    while (count--) {
+      assert.equal(timers.size, 1);
+      const [timer] = timers;
+      timers.delete(timer);
+      timer();
+    }
+  }
+  return {clock, timers, advance, now: () => elapsed};
+}
+
 // A room under an injected clock, with a still wind. `pick` answers each draw from its range, 0 unless given. Each
 // butterfly's view keeps the frames it drew with their offsets.
 function room({pick = () => 0, width = 1024, height = 768, outdoors = false, window = WINDOW, sill = SILL,
                windows} = {}) {
   Object.assign(butterflyWind, {speed: 0, angle: 0, tick: 0});
-  const timers = new Set(), asked = [], views = [], events = [];
+  const {clock, advance, now} = pageClock();
+  const asked = [], views = [], events = [];
   const state = {hidden: false, open: false, startled: false, perches: []};
-  const clock = {setTimeout(fn, ms) { assert.equal(ms, 1000 / 14); timers.add(fn); return fn; }};
   const butterflies = flyButterflies({
     width, height, windows: windows ?? (outdoors ? [] : [{rect: window, sill, open: () => state.open}]),
     hidden: () => state.hidden, event: (event, sprite) => events.push([event, sprite, [...sprite.rect]]),
@@ -46,21 +70,22 @@ function room({pick = () => 0, width = 1024, height = 768, outdoors = false, win
   // One update of the page, which answers the ranges of the draws it asked for.
   const update = () => {
     const start = asked.length;
-    for (const fn of [...timers]) { timers.delete(fn); fn(); }
+    advance();
     return asked.slice(start);
   };
   const run = updates => Array.from({length: updates}, update).flat();
-  return {butterflies, views, events, state, update, run};
+  return {butterflies, views, events, state, update, run, now};
 }
 
 test("the room looks on every 14th update from the 840th after the start and lets in 2 or 3 butterflies", () => {
-  const {butterflies, views, update, run} = room();
+  const {butterflies, views, update, run, now} = room();
   // The page's start stands for the game's, whose loading of the room chooses the 840th update for the first look:
   // the 854th update is the first 14th one after it.
   assert.deepEqual(run(853), []);
   // The look draws the next look, 30 times 14 updates later, its 5 in a hundred and the 2 or 3 butterflies the room
   // lets in. The new butterfly draws its kind, its life, its wait, FlyA, its point, the window's left edge and its height.
   assert.deepEqual(update(), [171, 100, 2, 2, 840, 210, 2, 3, 2, 163]);
+  assert.equal(now(), 25620);
   const [fly] = butterflies;
   assert.deepEqual([butterflies.length, views[0].variety, fly.rect, fly.wait, fly.point, fly.queue.length],
                    [1, 0, [395, 18, 395, 18], 210, 0, 20]);
@@ -343,7 +368,9 @@ test("event 19 follows one live sprite every 56 updates while it overlaps the sc
   assert.equal(attic.events[0][1], fly);
   assert.deepEqual([fly.type, fly.kind, fly.flies, fly.concept, fly.grabable, fly.nonGrabbableFlyingSprite],
                    [5, 6, 10, 101, false, true]);
+  const first = attic.now();
   attic.run(56);
+  assert.equal(attic.now() - first, 1680);
   assert.equal(attic.events[1][1], fly);
 
   const yard = room({outdoors: true});
@@ -408,11 +435,41 @@ function layerDocument() {
     querySelector: selector => models.find(
       node => `[data-butterfly-variety="${node.attributes["data-butterfly-variety"]}"]` === selector) ?? null,
     append(node) { layer.children.push(node); },
-    closest: selector => selector === ".scene" ? scene : null,
+    closest: selector => selector === ".scene" ? scene : selector === "[hidden]" && layer.hidden ? layer : null,
   };
   const doc = {querySelectorAll: selector => (selector === "[data-butterfly-layer]" ? [layer] : [])};
   return {doc, layer, models, copies, control, foreground};
 }
+
+test("one frame counter serves five rooms without moving a hidden visitor or delaying an overdue visit", () => {
+  const layers = Array.from({length: 5}, () => layerDocument().layer);
+  const [first, second] = layers;
+  for (const layer of layers) layer.hidden = layer !== first;
+  const {clock, timers, advance, now} = pageClock();
+  let draws = 0;
+  clock.Math.random = () => { draws++; return 0; };
+  bindButterflies({querySelectorAll: () => layers}, clock);
+  advance(855);
+  assert.deepEqual(layers.map(layer => layer.children.length), [3, 2, 2, 2, 2]);
+  const visitor = first.children[2], before = draws;
+  first.hidden = true;
+  second.hidden = false;
+  advance(12);
+  assert.equal(draws, before);
+  assert.equal(second.children.length, 2);
+  advance(); // Frame 868 is the next multiple of 14. The second room's initial wait has passed.
+  assert.equal(now(), 26040);
+  assert.equal(second.children.length, 3);
+  advance();
+  assert.equal(visitor.frames[0].attributes.display, undefined);
+  first.hidden = false;
+  second.hidden = true;
+  advance();
+  assert.equal(visitor.frames[1].attributes.display, undefined);
+  assert.equal(second.children[2].frames[0].attributes.display, undefined);
+  clock.dispatchEvent(new Event("pagehide"));
+  assert.equal(timers.size, 0);
+});
 
 test("the Back Yard layer needs no window and sends the butterfly to the baby's event listener", () => {
   const {doc, layer} = layerDocument();
@@ -498,21 +555,24 @@ test("a playmate near the window startles the butterfly while the first baby is 
 
 test("a butterfly of the page is a copy of its kind's model in the room's layer, shown from its first update", () => {
   const {doc, layer, models, copies} = layerDocument();
-  const timers = new Set();
-  // Every draw of the page is 0, as in the first cases.
-  bindButterflies(doc, {Math: {random: () => 0}, setTimeout(fn, ms) { assert.equal(ms, 1000 / 14); timers.add(fn); }});
-  const update = () => {
-    for (const fn of [...timers]) { timers.delete(fn); fn(); }
-  };
-  for (let count = 0; count < 854; count++) update();
+  const {clock, timers, advance} = pageClock();
+  bindButterflies({querySelectorAll: () => []}, clock);
+  assert.equal(timers.size, 0);
+  bindButterflies(doc, clock);
+  advance(854);
   assert.deepEqual([copies, layer.children.length], [[1, 0], 3]);
   const copy = layer.children[2];
   assert.deepEqual([copy.attributes["data-butterfly"], copy.attributes.display,
                     "data-butterfly-variety" in copy.attributes], ["", "none", false]);
-  update();
+  advance();
   assert.deepEqual([copy.attributes.display, copy.attributes.transform], [undefined, "translate(386 2)"]);
   assert.deepEqual(copy.frames.map(frame => frame.attributes.display), [undefined, "none", "none", "none", "none"]);
-  update();
+  // A cached standalone page keeps its visitor and resumes with just one timer.
+  clock.dispatchEvent(new Event("pagehide"));
+  assert.equal(timers.size, 0);
+  clock.dispatchEvent(new Event("pageshow"));
+  clock.dispatchEvent(new Event("pageshow"));
+  advance();
   assert.equal(copy.attributes.transform, "translate(401 18)");
   assert.deepEqual(copy.frames.map(frame => frame.attributes.display), ["none", undefined, "none", "none", "none"]);
   assert.deepEqual(models.map(node => node.attributes.display), ["none", "none"]);

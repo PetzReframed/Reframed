@@ -12,8 +12,9 @@ import {smoothPolarOffset, wander, wrapAngle} from "./bubbles.mjs";
 // runs once, as the game loads the room's module when it starts (DownloadArea::DoInitDownload, VA 0x689405-0x689419),
 // and not when the player enters the room. The page's start stands for the game's.
 const EVERY = 14, LOADED = 840;
-// GetSecondsSinceFrame (VA 0x5d69f0) divides the difference of the two frame counts by 14.
-const UPDATE = 1000 / 14;
+// The shell requests one frame every 30 ms. The 14-frame gate above controls only the next visit
+// (babyz/autonomous-play.md#update-timing).
+const UPDATE = 30;
 // An indoor room whose shell is no wider than 950 pixels sends for no butterfly (0x689dab). The pages take the room's
 // width for the shell's.
 const NARROW = 950;
@@ -54,13 +55,13 @@ function show(fly, frame) {
 }
 
 // The butterflies of one room. Outdoors they fly beside the toys from the start. Indoors they first visit the sill.
-export function flyButterflies(room, clock = globalThis) {
+function butterfliesInRoom(room) {
   const {draw, windows, width, height} = room, outdoors = !windows.length;
   // ChooseWindow (0x10002960) picks a record before a point on its sill, including on a return from inside.
   const chooseWindow = () => windows[windows.length === 1 ? 0 : draw(windows.length)];
   const visible = ([left, top, right, bottom]) => left < width && top < height && right > 0 && bottom > 0;
   const butterflies = [];
-  let tick = 0, next = LOADED;
+  let tick, next = LOADED;
 
   // Sprite_BFly_X1's constructor draws the kind, the life (1680 to 2519) and the wait (210 to 419)
   // (0x1000120e-0x10001254). InitToyResources loads the kind's filmstrip and asks for FlyA or FlyB
@@ -247,21 +248,44 @@ export function flyButterflies(room, clock = globalThis) {
     butterflies.push(make());
   }
 
-  function step() {
-    clock.setTimeout(step, UPDATE);
-    tick++;
-    // A room that the house page hides keeps its butterflies as they are and makes no look, as the original runs only
-    // the room the player is in (Oberon::Run, VA 0x5f3287). The count of updates goes on, as the game's does, so a look
-    // that came due meanwhile comes at the first 14th update after the player comes back.
+  function step(frame) {
+    // Only the current room runs its sprites (Oberon::Run, VA 0x5f3287). An overdue visit check falls
+    // on the next multiple of 14 after the player comes back.
     if (room.hidden()) return;
+    tick = frame;
     for (let index = 0; index < butterflies.length;) {
       if (update(butterflies[index])) index++;
       else butterflies.splice(index, 1);
     }
     look();
   }
-  clock.setTimeout(step, UPDATE);
-  return butterflies;
+  return {butterflies, step};
+}
+
+// All rooms read the same shell counter, including when travel leaves every butterfly behind.
+function runButterflies(rooms, clock) {
+  if (!rooms.length) return;
+  let frame = 0, timer = null;
+  function step() {
+    timer = clock.setTimeout(step, UPDATE);
+    frame++;
+    for (const room of rooms) room.step(frame);
+  }
+  function start() {
+    if (timer === null) timer = clock.setTimeout(step, UPDATE);
+  }
+  clock.addEventListener?.("pagehide", () => {
+    clock.clearTimeout(timer);
+    timer = null;
+  });
+  clock.addEventListener?.("pageshow", start);
+  start();
+}
+
+export function flyButterflies(room, clock = globalThis) {
+  const state = butterfliesInRoom(room);
+  runButterflies([state], clock);
+  return state.butterflies;
 }
 
 // A butterfly of the page: a copy of its kind's model in the room's butterfly layer, shown from its first update,
@@ -353,7 +377,9 @@ function layerRoom(layer, clock) {
 }
 
 export function bindButterflies(doc, clock = globalThis) {
-  for (const layer of doc.querySelectorAll("[data-butterfly-layer]")) flyButterflies(layerRoom(layer, clock), clock);
+  const rooms = Array.from(doc.querySelectorAll("[data-butterfly-layer]"),
+                           layer => butterfliesInRoom(layerRoom(layer, clock)));
+  runButterflies(rooms, clock);
 }
 
 if (typeof document !== "undefined") bindButterflies(document);

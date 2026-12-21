@@ -854,7 +854,7 @@ The Record Player, the Drum, the Floor Piano and the Medicine Dropper leave Comf
 - [Entry playback](../../web/babyz/entry-playback.mjs) searches these events for a baby on the floor where the page draws the walk live. `searchEventGoals` runs each filter in registry order before drawing the goal. For a crying baby, goals 7, 21, 22, 23 and 34 each make their own comfort draws when they reach that test. Goal 21 first rules out fixtures and babies that fail `AmIOKToDoStuff`. Goal 23 checks comfort first, so a crying baby can choose the Dogz or Catz Plush when it makes a sound. Passing the check lets the baby consider the toy. It does not end the cry.
 - [The butterfly module](../../web/babyz/butterflies.mjs) sends each butterfly as it moves, including behind the glass of a shut window. A butterfly passes the strong container check because its `GetNonGrabbableFlyingSprite` answers yes. With enough energy the baby can draw [the chase](#chasing-a-flying-sprite) at priority 98 with weight 500. Goal 23 can also answer at priority 25. With the default play weight of 52 and no other answers, values 0 through 500 start the chase and 501 through 552 fall on play.
 - Goal 23 with a plush goes in at priority 25 for a plush that the room shows and the hand does not hold (`searchAndAdd`), behind every goal of priority 25 or more, a babble among them.
-- The baby's usual [30 ms update](#update-timing) and the butterfly's 14 Hz timer run independently in the browser.
+- The baby and the butterflies each request a [30 ms update](#update-timing) on separate browser timers. Event 19 from a butterfly in view can reach the baby every 56 frames, or 1.68 seconds.
 
 The page leaves these out:
 
@@ -1347,6 +1347,7 @@ These deviations remain:
 | Bug | Summary |
 | --- | --- |
 | [A crying baby refused the requested toy](bugs/port/a-crying-baby-refused-the-requested-toy.md) | A crying baby watches the toy it asked for and skips its refusal when offered that toy. |
+| [Butterflies moved slowly and visited too rarely](bugs/port/slow-butterflies.md) | An incorrect update interval stretched flight, visits and the time between signals to the baby. |
 | [Sitting down slowed care](bugs/port/slow-seat-updates.md) | A couch, slide, pillow, book or instrument stretched the interval between care updates. |
 | [Practice ended without a chance to learn at stage six](bugs/port/stage-six-movement.md) | After 30 seconds of practice the house gives a balancing baby one chance at a walking fall. |
 | [A baby lifted from its crib or high chair drew its next goal too early](bugs/port/a-baby-lifted-from-its-crib-or-high-chair-drew-its-next-goal-too-early.md) | The page drew the next goal in the landing's hand-off, where the original, which deletes the crib's or the high chair's goal at the pickup, draws it in the next update. |

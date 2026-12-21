@@ -332,6 +332,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The sink and refrigerator ran slowly](bugs/port/slow-kitchen-sounds.md) | The water animation and drip took too long. The refrigerator also waited too long between chances to start. |
 | [The microwave took too long](bugs/port/slow-microwave.md) | Heating a meal took over ten seconds. The microwave, food and steam now advance together every 30 ms. |
 | [The Back Yard ran slowly](bugs/port/slow-back-yard.md) | The bunny moved slowly and had too few chances to visit. The same delay stretched the waits between outdoor sounds. |
+| [Butterflies moved slowly and visited too rarely](bugs/port/slow-butterflies.md) | An incorrect update interval stretched flight, visits and the time between signals to the baby. |
 | [Sitting down slowed care](bugs/port/slow-seat-updates.md) | A couch, slide, pillow, book or instrument stretched the interval between care updates. |
 | [Bath water slowed after a lift](bugs/port/slow-empty-tub.md) | The slosh, drip and bubbles now keep their pace after the baby leaves the water. |
 | [An older tab could overwrite a saved baby](bugs/port/stale-baby-save.md) | A room checks for care changes made in another tab before saving. |

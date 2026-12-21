@@ -307,6 +307,11 @@ FLOWERS_CODE = (
     (0x1000182e, "6af68b118b82c805000083c00a50ff15a8540010"),
     (0x10001855, "ff1578550010c1f80299f77d0c"),
     (0x10001874, "ff1578550010c1f80299f77f08a1a05400106af68b088bfa8b91cc05000083c20a52ff15a8540010"),
+    # RunUpdate decrements a positive life on each active frame. Only the test for event 19 divides
+    # the shell's frame count by 56. A nonzero remainder skips the event.
+    (0x10001c7e, "8b86f40900003bc57e07488986f4090000"),
+    (0x10001cfd, "8b0da05400108b39b9380000008b877c06000099f7f985d27559"),
+    (0x10001d65, "6a13ff15e0540010"),
     # When life ends with no window to choose, byte 0x455c is set. A departing butterfly goes once its
     # rectangle lies fully outside the shell.
     (0x10001c9f, "a1c45400108b401039a83c0200007e128b96b0c4ffff8d8eb0c4ffffff92fc03000039aed80900007c0a8a86180a000084"
@@ -366,6 +371,8 @@ FLOWERS_VTABLES = {0x10005684: {0x3e4: 0x100013d0, 0x3e8: 0x100014e0, 0x3f4: 0x1
                    0x1000564c: {0x8: 0x100019b0}}
 # Babyz.exe, by virtual address at its image base 0x400000.
 BUTTERFLY_EXE_CODE = (
+    # DownloadArea calls Area and Host runs the sprites' slot +8 before the room tests the frame count.
+    (0x689cde, "e8efc6ffff"), (0x6863de, "e802d6f5ff"), (0x5e3a82, "8b028b4decff5008ebba"),
     # GetSecondsSinceFrame subtracts the saved count from the shell's and divides by 14.
     (0x5d6a02, "2b450899b90e000000f7f9"),
     # DownloadArea::RunUpdate looks on every 14th update of the game, once the update its last look chose, at 0xa4c,

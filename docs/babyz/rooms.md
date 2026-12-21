@@ -415,7 +415,7 @@ The Back Yard's sound list, `SOUNDS_AREA_BACKYARD`, appends 36 outdoor recording
 
 **What differs.** The pages part from the original in these cases:
 
-- The [butterflies](toys.md#the-flowers-and-the-butterflies) use their own 14 Hz timer, so the order of their draws relative to the yard's can differ.
+- The [butterflies](toys.md#the-flowers-and-the-butterflies) and the yard each request a frame every 30 ms. Their timers run independently, so the order of their draws can differ.
 - The yard stays quiet until a key press or pointer release.
 - The yard's draws are not kept: a reloaded page draws them anew, as a new start of the game does.
 
@@ -516,6 +516,7 @@ Carry a [Rag](toys.md#the-rag) from the Kitchen to the bath, or bring a Towel to
 | Bug | Summary |
 | --- | --- |
 | [The Back Yard ran slowly](bugs/port/slow-back-yard.md) | The bunny moved slowly and had too few chances to visit. The same delay stretched the waits between outdoor sounds. |
+| [Butterflies moved slowly and visited too rarely](bugs/port/slow-butterflies.md) | An incorrect update interval stretched flight, visits and the time between signals to the baby. |
 | [Sitting down slowed care](bugs/port/slow-seat-updates.md) | The couch and slide now use the same update interval as the crib. |
 | [A toy could return to the chest after a rejected slot](bugs/port/rejected-chest-slot.md) | A saved slot that no longer fit or was already taken could reclaim a toy on a later visit. |
 | [A closet button kept scrolling after a release outside its room](bugs/port/a-closet-button-kept-scrolling-after-a-release-outside-its-room.md) | A press on Up or Down that ended outside the room's scene left the button firing every eighth update until the closet reached its end. |
