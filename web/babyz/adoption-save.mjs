@@ -62,7 +62,7 @@ export function adoptionSave(data, {cache, portrait, catalog, words}) {
   const {record, marks} = adoptionLinez(cache, baby.appearance, baby.seed);
   const uuid = adoptionUuid(id);
   // Older house records have no original creation timestamp or performance
-  // counter. Start this transfer at the last save with a stable per-baby counter.
+  // counter. Use the transfer timestamp and a stable per-baby counter.
   const adoptedTime = baby.care.savedTime, counter = Number.parseInt(id.slice(8, 16), 16);
   const draw = adoptionDraws(counter);
   const bodyStart = adoptionBody(data, baby.seed, draw, {adoptedTime, counter});

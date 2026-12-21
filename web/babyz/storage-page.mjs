@@ -33,7 +33,7 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
   validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
-import {adoptionUuid, hasDependentPortrait, parseAdoptionCode, readBabySaveParts, renameBabySave, savedBabyCode} from "./save-copy.mjs";
+import {adoptionUuid, hasDependentPortrait, parseAdoptionCode, readBabySaveParts, renameBabySave, savedBabyCode, validBabyStem} from "./save-copy.mjs";
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
 import {houseHeadshot} from "./live-models.mjs";
@@ -925,10 +925,13 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         currentBaby();
         flushProgress();
         currentBaby();
-        const data = adoptionData(storage, adoptionId, adoptionId, catalog, speech?.matches, launchDay(now()));
+        const savedTime = now();
+        const data = adoptionData(storage, adoptionId, adoptionId, catalog, speech?.matches, launchDay(savedTime));
         // A named stock choice uses the house’s prepared seed-one form. Older
         // records also predate the separate starting weight and voice fields.
         const child = data.baby;
+        // Date only the transfer. A quiet visit may have left the previous care timestamp in storage.
+        child.care.savedTime = savedTime;
         child.seed ??= 1;
         child.initialFatness ??= defaultFatness;
         child.loadType ??= 1;
@@ -1216,7 +1219,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   function nativeFile(save, state, outfit, changes) {
     const {name} = readBabySaveParts(save);
     // A saved name can include path separators and up to 255 Windows-1252 bytes.
-    const filename = "Babyz-" + name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 80) + ".baby";
+    const exact = validBabyStem(name);
+    const filename = exact ? name + ".baby" : "Babyz-" + name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 80) + ".baby";
     const dressed = state && outfit?.dress(save, state);
     let bytes = dressed || save, note = "";
     if (changes) {
@@ -1230,6 +1234,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
     const file = new File([bytes], filename, {type: "application/octet-stream"});
     return {file, done: "Started downloading " + filename + "." + note +
+      (exact ? "" : " The original game uses the filename as the name. Rename the baby before using this backup there.") +
       (state && !dressed ? " This copy keeps the original outfit. Back Up keeps browser clothes." : "")};
   }
   function currentFile() {

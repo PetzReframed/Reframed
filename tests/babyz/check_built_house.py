@@ -577,7 +577,7 @@ def check_import(page):
     open_menu(page, "files")
     with page.expect_download() as pending:
         download.click()
-    assert pending.value.suggested_filename == "Babyz-" + name + ".baby"
+    assert pending.value.suggested_filename == name + ".baby"
     result = pending.value.path().read_bytes()
     assert struct.unpack_from("<i", result, 0x470)[0] == int(stamp)
     assert struct.unpack_from("<I", result, 0x484)[0] == saved_seed

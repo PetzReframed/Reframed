@@ -172,7 +172,7 @@ The original takes the name from the filename when loading (`0x5fe591–0x5fe5a7
 
 The house offers explicit Boy and Girl choices. The new transfer uses that choice for the saved sex flag. The original initializer takes a 50 percent draw (`0x58434d`, `0x58f37b`) and then checks the Linez overrides. The writer leaves imported babies’ flags alone.
 
-A house adoption has no original performance counter or creation timestamp. The writer derives the counter from its identity and uses the last saved time as the start of the new file. It initializes speech preferences, associations and history that the house does not record. It carries one baby, without a twin, family history, books or photos. The [existing download](storage.md#download-the-current-baby) keeps the body of an imported baby and updates selected fields.
+A house adoption has no original performance counter or creation timestamp. The writer derives the counter from its identity and uses the download time for the new file’s start and save timestamps. This keeps a quiet visit from counting as time away in the receiving house. The browser record and last meal time stay intact. It initializes speech preferences, associations and history that the house does not record. It carries one baby, without a twin, family history, books or photos. The [existing download](storage.md#download-the-current-baby) keeps the body of an imported baby and updates selected fields.
 
 The [transfer checks](../../tests/babyz/test_adoption_transfer.py) generate a baby in JavaScript and open the result with independent Python readers. They compare fields with the inputs and check that the portrait’s first and last pixels occupy the correct corners.
 

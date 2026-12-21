@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {checkBabyCopy, editCareFields, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
-import {adoptionUuid, babySaveHeaderSum, readBabySave, readBabySaveParts, savedBabyCode} from "../../web/babyz/save-copy.mjs";
+import {adoptionUuid, babySaveHeaderSum, readBabySave, readBabySaveParts, renameBabySave, savedBabyCode}
+  from "../../web/babyz/save-copy.mjs";
 import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
 import {createBabyState} from "../../web/babyz/entry-playback.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
@@ -375,20 +376,51 @@ function stockHouse(id) {
   return page;
 }
 
+function exportHouse(first, storage, options) {
+  const page = stockHouse(first), model = portraitHouse();
+  page.nodes["baby-live"].textContent = JSON.stringify(model);
+  page.nodes["babyz-wardrobe"].textContent = JSON.stringify({"White Diaper": {kind: 1, art: "Clot_DiaperWhite"}});
+  page.nodes["babyz-adoption-cache"] = {textContent: JSON.stringify({
+    rows: ["0", "1", "2", "3", "6", "tile.bmp 0", ...model.balls.map(ball => ball.fill + " -1 0 0 -1 0 0 -1")],
+    runs: [[0, 1], [4], [2], [3], [6, 7, 8, 9, 10, 11], [5]], forms: {AB: {}},
+    master: {"key balls": [0], "num ballz": [1], "lnz version": [2], species: [3],
+      "texture list": [5], "add ball": [], "ballz info": [4]},
+  })};
+  return bound(page, storage, {reload() {}, random: () => 4, ...options});
+}
+
+test("a solo export dates the copy at download without changing the adoption's last local save", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+  let time = 1_000_000_000;
+  const open = target => exportHouse(first, target, {now: () => time, confirm: () => true,
+    download: file => downloads.push(file)});
+  const house = open(storage);
+  house.appearance.value = "AB";
+  house.add(BABY_NAMES.source);
+  const playing = open(storage);
+  playing.feed({energy: 27, medicine: 18, lastMealTime: time - 60});
+  const key = "babyz:adoption:" + playing.list.value;
+  const saved = JSON.parse(storage.getItem(key)).care;
+  // Opening at 180 minutes still resumes play. A stale timestamp one minute later
+  // would trigger the long absence reset on immediate import in another house.
+  time += 180 * 60;
+  const page = open(storage);
+  time += 60;
+  page.exportBaby.click();
+  assert.equal(downloads.length, 1, page.status());
+  assert.deepEqual(JSON.parse(storage.getItem(key)).care, saved);
+  const fields = readCareFields(new Uint8Array(await downloads[0].arrayBuffer()));
+  assert.equal(fields.savedTime, time);
+  assert.equal(fields.lastMealTime, saved.lastMealTime);
+  const target = memoryStorage();
+  await open(target).importBaby(downloads[0]);
+  const energy = open(target).nodes["baby-energy"].dataset;
+  assert.deepEqual([energy.energy, energy.brain4], ["27", "18"]);
+});
+
 test("an experimental solo transfer needs consent and the current adoption, and reopens as a new saved baby", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
-  function open(confirm, source = storage) {
-    const page = stockHouse(first), model = portraitHouse();
-    page.nodes["baby-live"].textContent = JSON.stringify(model);
-    page.nodes["babyz-wardrobe"].textContent = JSON.stringify({"White Diaper": {kind: 1, art: "Clot_DiaperWhite"}});
-    page.nodes["babyz-adoption-cache"] = {textContent: JSON.stringify({
-      rows: ["0", "1", "2", "3", "6", "tile.bmp 0", ...model.balls.map(ball => ball.fill + " -1 0 0 -1 0 0 -1")],
-      runs: [[0, 1], [4], [2], [3], [6, 7, 8, 9, 10, 11], [5]], forms: {AB: {}},
-      master: {"key balls": [0], "num ballz": [1], "lnz version": [2], species: [3],
-        "texture list": [5], "add ball": [], "ballz info": [4]},
-    })};
-    return bound(page, source, {reload() {}, confirm, download: file => downloads.push(file), random: () => 4});
-  }
+  const open = (confirm, source = storage) => exportHouse(first, source, {confirm, download: file => downloads.push(file)});
   const house = open();
   assert.ok(house.exportBaby.hidden);
   house.appearance.value = "AB";
@@ -425,6 +457,12 @@ test("an experimental solo transfer needs consent and the current adoption, and 
   stale.exportBaby.click();
   assert.match(stale.status(), /Another tab/);
   assert.equal(downloads.length, 1);
+
+  imported.take.click();
+  assert.equal(downloads.length, 2, imported.status());
+  const copy = new Uint8Array(await downloads[1].arrayBuffer());
+  assert.equal(readBabySave(copy), BABY_NAMES.source);
+  assert.equal(downloads[1].name, readBabySave(copy) + ".baby");
 });
 
 async function portableAdoption(kind = "code") {
@@ -485,7 +523,7 @@ test("File Manager adds original babies and adoptions to the roster and leaves t
   assert.equal(saved.native, true);
   assert.equal(added.native, false);
   const copied = page.files.read(saved).file;
-  assert.match(copied.name, /\.baby$/);
+  assert.equal(copied.name, readBabySave(bytes) + ".baby");
   assert.deepEqual(new Uint8Array(await copied.arrayBuffer()), bytes);
   const transfer = JSON.parse(await page.files.read(added).file.text());
   assert.equal(transfer.baby.name, adoption.name);
@@ -2433,6 +2471,18 @@ test("a reload puts the kept baby's care fields on the Kitchen's care line", asy
   assert.equal(page.nodes["babyz-storage"].dataset.energy, "99");
 });
 
+test("unsafe or long original names use the backup filename without renaming the baby", async () => {
+  const {source, other} = BABY_NAMES;
+  for (const [name, stem] of [[source + "/" + source, source + "_" + source], [other + source, other + source]]) {
+    const save = renameBabySave(authoredBaby(), name), id = await sha256(save), files = [];
+    const page = bound(roomPage("Playroom", save, id), memoryStorage(), {download: file => files.push(file)});
+    page.nodes["babyz-download-baby"].click();
+    assert.equal(files.length, 1, page.status());
+    assert.equal(files[0].name, "Babyz-" + stem + ".baby");
+    assert.deepEqual(new Uint8Array(await files[0].arrayBuffer()), save);
+  }
+});
+
 test("a room without visible care lines reads the saved care fields and downloads the played baby after reload", async () => {
   const save = authoredBaby({portraits: 2}), id = await sha256(save);
   const storage = memoryStorage(), downloads = [];
@@ -2449,7 +2499,7 @@ test("a room without visible care lines reads the saved care fields and download
   assert.equal(reload.nodes["babyz-download-baby"].disabled, false);
   reload.nodes["babyz-download-baby"].click();
   const [file] = downloads;
-  assert.equal(file.name, `Babyz-${readBabySave(save)}.baby`);
+  assert.equal(file.name, readBabySave(save) + ".baby");
   assert.equal(file.type, "application/octet-stream");
   const bytes = new Uint8Array(await file.arrayBuffer());
   assert.deepEqual(bytes, readKeptBaby(storage, id).save);

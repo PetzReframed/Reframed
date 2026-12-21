@@ -133,6 +133,14 @@ export function adoptionUuid(id) {
   return uuid;
 }
 
+// The adoption dialog allows twelve Windows-1252 bytes (0x519409). On load
+// the original game takes the name from the file stem (0x5fe591–0x5fe5a7).
+// Both callers already have a single-byte name. Reject any undecodable byte.
+export function validBabyStem(name) {
+  return name.length > 0 && name.length <= 12 && !/[\\/:*?"<>|\x00-\x1f\ufffd]|[. ]$/.test(name) &&
+    !/^(?:CON|PRN|AUX|NUL|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/i.test(name);
+}
+
 // CreateBaby (0x60ffdd) fills a LoadInfo, then SaveAPet appends the body and
 // a length-prefixed DIB. The portrait and its marker lie outside both checksums.
 export function frameBabySave({id, baby, sessionId, body, portrait}) {
@@ -144,11 +152,8 @@ export function frameBabySave({id, baby, sessionId, body, portrait}) {
   const end = headerSize + body.length, sizeAt = end + portraitMarker.length;
   const bytes = new Uint8Array(sizeAt + 4 + portrait.length), view = new DataView(bytes.buffer);
   view.setUint16(0, sessionId, true);
-  // The adoption dialog limits each name to twelve bytes (0x519409). The original
-  // takes the name back from the file stem on load (0x5fe591–0x5fe5a7).
   const name = encodeName(baby.name);
-  if (name.length > 12 || /[\\/:*?"<>|\x00-\x1f]|[. ]$/.test(baby.name) ||
-      /^(?:CON|PRN|AUX|NUL|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/i.test(baby.name)) {
+  if (!validBabyStem(baby.name)) {
     throw new Error("Rename the baby first. Use a valid Windows file name of up to 12 characters.");
   }
   bytes.set(name, 2);

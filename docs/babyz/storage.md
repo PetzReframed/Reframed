@@ -172,7 +172,7 @@ Before saving a baby, the page checks the baby file, clothes, diaper, illness, d
 
 ## Download the current baby
 
-For a house import or a page prepared with `--saved-baby`, **Download .baby** gives you a copy of the baby you are playing with. It includes the latest care changes, even if the browser cannot store them. The file keeps the current name in the header, the portraits and all bytes outside the edited fields and checksums. The download name starts with `Babyz-` and uses up to 80 characters of the saved name, replacing characters Windows refuses in filenames. Downloading leaves the saved time and browser data alone.
+For a house import or a page prepared with `--saved-baby`, **Download .baby** gives you a copy of the baby you are playing with. It includes the latest care changes, even if the browser cannot store them. The file keeps the current name in the header, the portraits and all bytes outside the edited fields and checksums. The filename matches the saved name when it is safe and fits the original twelve-byte limit. Otherwise the download uses a `Babyz-` backup name. The original game reads the name from the filename. Check it before moving a file into that game, especially if your browser added a suffix. Downloading leaves the saved time and browser data alone.
 
 For a [fully parsed save](save-layout.md), the page updates the dirty diaper flag and the [illness flag and spot sizes](illness.md#on-the-pages) in the same copy used for **Download .baby** and **Back Up**. Each existing spot keeps its size and paint number. Only the sign changes to show or hide it. Empty lists stay empty. A baby with no usable list keeps the exact choice of spots in the browser and its ZIP backup. Changing just these flags or spots leaves the save time intact. Taking off a diaper without replacing it clears the dirty flag for the next load.
 
@@ -256,6 +256,8 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 - The [authored browser check](../../tests/babyz/check_browser_authored_nursery.py) serves the authored Nursery through the production handler. With `--storage-only` Chromium keeps the authored baby, the area sound choice and an open window across a reload, sends a meal through the event, backs up, changes the meal and the window, restores the backup, and checks the kept save with the Python care-field reader. It downloads the baby, cancels a restore, then accepts the same copy and verifies that the window stays closed. It then refuses a Petz 5 backup, an Oddballz backup and a truncated archive without a write. With `--diaper-changing-only` it leaves an authored Clothes Closet's diaper genie open and finds it open after a reload. [`test_hosted_nursery.py`](../../tests/babyz/test_hosted_nursery.py) fetches every module file the hosted page lists and checks its SHA-256 and media type.
 
 ## Bugs
+
+- [A downloaded baby could arrive with a different name](bugs/port/native-download-name.md)
 
 - [Importing a baby lost its food and toy preferences](bugs/port/imported-preferences.md)
 
