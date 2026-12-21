@@ -746,29 +746,6 @@ def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, ou
                     if profile_worker and runtime == 'worker' and n == counts[-1] and n >= 50 and fps == rates[-1]:
                         row['pointerResponse'] = measure_pointer_response(g, row['intervalMedian'] or 50)
                         record()
-                    if workload == 'family' and n >= 50:
-                        row['holderChecks'] = g.native("""async R => {
-                          const {world:w,heap,manager}=R.owners;
-                          const areas=await import('/petz/native-pet-area-exit.js');
-                          if(!areas.canShortenHolderQuery)return null;
-                          const {canBorrowNativeSnapshot,nativeRuntimeMemoryFor}=await import('/shared/native-runtime-memory.js');
-                          const {hasNativeAttachmentAlias}=await import('/petz/native-alpo-construction.js');
-                          const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');
-                          const {isNativeFamilyRoomAreaTable}=await import('/petz/native-family-room-construction.js');
-                          const pets=manager.actors.slice(0,manager.actorCount).filter(p=>p&&isNativeBreedVtable(p.execution.field0));
-                          const count=f=>pets.filter(f).length;
-                          return {pets:pets.length,eligible:count(p=>areas.canShortenHolderQuery(w,p)),
-                            heaps:count(p=>nativeRuntimeMemoryFor(p)===heap),alias:count(p=>hasNativeAttachmentAlias(p.execution)),
-                            current:count(p=>p.execution.field3b64===w.global66a820),
-                            family:isNativeFamilyRoomAreaTable(w.global66a820.field0),
-                            ordinary:canBorrowNativeSnapshot(heap,w),sameAllocator:w.allocateNativePetConstruction===heap.hostServices.allocateNativePetConstruction,
-                            sameRelease:w.freeNativePetConstruction===heap.hostServices.freeNativePetConstruction,
-                            managers:count(p=>p.execution.field3d50?.field10===p),
-                            hooks:['invokeNativePetTargetRemovalVirtual','getNativeSpriteHolderQueryStackBytes',
-                              'invokeNativeGoalCandidateOwnerVirtual','invokeNativeSceneCandidateActorVirtual',
-                              'invokeNativePetAreaExitVirtual','invokeUnknownNativeSpriteHolderVirtual'].filter(k=>k in w)};
-                        }""")
-                        record()
                     if n == counts[0] and n < len(roster):
                         out['pickAPet'] = g.pick(next(p for p in reversed(roster) if p not in g.out())); record()
                 if census and fps == max(rates):
