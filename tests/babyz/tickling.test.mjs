@@ -114,7 +114,7 @@ function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
   const event = (type, clientX, clientY, buttons) => ({type, clientX, clientY, pointerId: 1, isPrimary: true,
                                                        button: 0, buttons, target: scene});
   Object.assign(baby, {
-    state, nodes, toy, looks,
+    state, nodes, toy, looks, overlay,
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws Babble,
     // the goal word 0 draws, which plays action 2 again each time it ends.
     land() {
@@ -372,6 +372,25 @@ test("the Watering Can tickles while it pours on the baby, at the head's ball 63
   assert.deepEqual(baby.updates(4), [["tickle-3-69-0"], ["tickle-686-0"], ["tickle-686-1"], ["tickle-686-2"]]);
   // No ball is pet any more, so the baby plays its core pose's action 2, behind the transition back to state 3.
   assert.deepEqual(baby.update(), ["tickle-69-3-0"]);
+});
+
+test("only the baby under a shared Watering Can answers the pour with a tickle", () => {
+  const first = tickleBaby(), other = tickleBaby();
+  for (const baby of [first, other]) {
+    baby.land();
+    baby.word = NO;
+    baby.hold("watering-can", 520, 600);
+    baby.pour("babyz-toy-pour", {under: [first.overlay]});
+    baby.update();
+    baby.pour("babyz-watering-can-pour");
+    baby.pour("babyz-toy-pour", {under: []});
+    baby.update();
+    baby.pour("babyz-toy-pour", {under: [other.overlay]});
+    baby.word = YES;
+    baby.update();
+  }
+  assert.deepEqual(first.kinds("baby-voice"), []);
+  assert.deepEqual(other.kinds("baby-voice"), [GIGGLES[24]]);
 });
 
 test("a toy that does not pet, a hand off the baby and a baby that grabbed a toy start no tickle", () => {

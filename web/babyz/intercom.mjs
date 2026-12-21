@@ -2134,12 +2134,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // sprite of the room that overlaps that part, edges apart, starts the pour: PourA, the pouring flag and foley type 7,
   // the loop of the water. While it pours, a sprite under the water pushes PourB when no frame is to come. With no
   // frame to come and none pushed, the pour ends: PourC, and foley type 6, the last of the water, once the loop has
-  // stopped. The sprites the page asks are the baby the room shows and the toys the hand can carry.
+  // stopped. The page asks the room's visible babies, the chest and the toys the hand can carry.
   let pouring = false, pourTimer = null, pourQueue = [];
-  function behindChest([l, t, r, b], [left, top, right, bottom]) {
+  function behindChest([l, t, r, b], [left, top, right, bottom], view) {
     // GetIsBehind follows the actual drawing order. The chest must leave less than
     // 50 pixels uncovered on both axes to block the tickle (0x6aad76-0x6ab04e).
-    const babyView = scene.querySelector(":scope > svg.entry-centers");
+    const babyView = view ?? scene.querySelector(":scope > svg.entry-centers");
     if (!(Number(chest.style.zIndex) > Number(babyView?.style.zIndex))) return false;
     const w = Math.min(r, right) - Math.max(l, left), h = Math.min(b, bottom) - Math.max(t, top);
     const overlap = w > 0 && h > 0;
@@ -2159,10 +2159,23 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const reaches = box => box && box[0] < rect[2] && box[1] < rect[3] && rect[0] < box[2] && rect[1] < box[3];
     const cover = chest?.dataset?.drawRect && scene.querySelector("#babyz-chest") === chest &&
       chest.getAttribute("display") !== "none" && chest.dataset.drawRect.split(",").map(Number);
-    const under = [], baby = babyRect(), wet = reaches(baby);
+    const under = [], drawing = {};
     if (reaches(cover)) under.push(chest);
-    // The coverage test comes after the can decides to keep pouring.
-    if (wet && !(pouring && cover && behindChest(baby, cover))) under.push(null);
+    // The can clears its one target each update. Each exposed baby replaces it as the room is scanned
+    // (0x6aaa0c, 0x6ab05d, 0x6ab2b5). Keep the last in drawing order. A covered baby still sustains the pour.
+    scene.dispatchEvent?.(new CustomEvent("babyz-draw-order", {detail: drawing}));
+    let wet = false, target, depth = -Infinity;
+    for (const [view, {rect: baby}] of drawing.babies ?? [[null, {rect: babyRect()}]]) {
+      if (!reaches(baby)) continue;
+      wet = true;
+      if (pouring && cover && behindChest(baby, cover, view)) continue;
+      const z = Number(view?.style.zIndex || 0);
+      if (z >= depth) {
+        depth = z;
+        target = view;
+      }
+    }
+    if (target !== undefined) under.push(target);
     toy.dispatchEvent(new CustomEvent("babyz-toy-pour", {bubbles: true, detail: {toy, rect, under}}));
     if (under.length && !pouring) {
       pourQueue.push(...frames("PourA"));

@@ -8038,7 +8038,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // tells each update what lies under the water and when the pour starts and ends (babyz/toys.md#the-watering-can).
   let canPours = false, canOnBaby = false;
   if (ticklePlays) {
-    scene.addEventListener("babyz-toy-pour", event => { canOnBaby = canPours && event.detail.under.includes(null); });
+    scene.addEventListener("babyz-toy-pour", ({detail: {under}}) => {
+      // A shared room identifies the one wet baby by its own drawing. A single baby uses the original null marker.
+      canOnBaby = canPours && (under.includes(roomPose.ownerSVGElement) || (!doc.prefix && under.includes(null)));
+    });
     // A travelling Watering Can still plays the recording in its original room.
     scene.addEventListener("babyz-water-flow", ({detail}) => {
       canPours = detail;

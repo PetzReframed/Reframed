@@ -470,6 +470,32 @@ test("only the open window moves a butterfly out from behind the glass", () => {
   assert.deepEqual(foreground.children, [layer.children[2]]);
 });
 
+test("a playmate near the window startles the butterfly while the first baby is far away", () => {
+  const {doc, layer, control} = layerDocument();
+  layer.setAttribute("data-sill", "410,33");
+  let update, draw = 0, checks = 0;
+  const far = {rect: [700, 300, 740, 340]}, near = {rect: [425, 90, 465, 130]};
+  layer.closest(".scene").dispatchEvent = ({type, detail}) => {
+    assert.equal(type, "babyz-draw-order");
+    detail.rect = far.rect;
+    detail.babies = new Map([[{}, far], [{}, near]]);
+    checks++;
+  };
+  bindButterflies(doc, {Math: {random: () => draw / 8192}, setTimeout(fn) { update = fn; }});
+  for (let count = 0; count < 855; count++) update();
+  control.checked = true;
+  update();
+  draw = 98; // Stay on the sill until startled.
+  for (let count = 857; count < 860; count++) update();
+  const frames = layer.children[2].frames;
+  assert.equal(frames[3].attributes.display, undefined);
+  assert.equal(checks, 0);
+  update();
+  assert.equal(checks, 1);
+  assert.equal(frames[3].attributes.display, "none");
+  assert.equal(frames[0].attributes.display, undefined);
+});
+
 test("a butterfly of the page is a copy of its kind's model in the room's layer, shown from its first update", () => {
   const {doc, layer, models, copies} = layerDocument();
   const timers = new Set();

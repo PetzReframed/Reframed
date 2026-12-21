@@ -256,6 +256,37 @@ test("a chest in front can shield the baby from a tickle while the water continu
   assert.deepEqual(sounds, ["babyz-watering-can-pickup", "babyz-watering-can-pour"]);
 });
 
+test("the can can start on a playmate and remembers only the last exposed baby in drawing order", () => {
+  const chest = {...element(), dataset: {drawRect: "224,124,390,245"}, style: {zIndex: "10"}};
+  const sounds = [], {scene, add} = garden(sounds, {chest});
+  const front = {style: {zIndex: "11"}}, back = {style: {zIndex: "9"}};
+  const near = [175, 75, 225, 125], far = [50, 20, 100, 70];
+  const babies = new Map([[front, {rect: far}], [back, {rect: near}]]);
+  scene.dispatchEvent = event => {
+    if (event.type === "babyz-draw-order") event.detail.babies = babies;
+  };
+  const {clock, advance} = clockWith(new Map(), () => 0);
+  const can = add("back-yard-watering-can", "watering-can", CAN);
+  bindNurseryToy(can, clock);
+  const hits = [];
+  scene.addEventListener("babyz-toy-pour", ({detail}) => hits.push(detail.under));
+  press(can, 295, 170);
+  advance(); // Even a covered baby starts the water before the coverage check.
+  advance();
+  advance();
+  assert.deepEqual(shown(can), ["PourB 0"]);
+  babies.get(front).rect = near;
+  advance();
+  chest.style.zIndex = "8";
+  advance();
+  back.style.zIndex = "12";
+  advance();
+  babies.delete(back);
+  advance();
+  assert.deepEqual(hits, [[back], [], [], [front], [front], [back], [front]]);
+  assert.deepEqual(sounds, ["babyz-watering-can-pickup", "babyz-watering-can-pour"]);
+});
+
 test("the Watering Can pours over a toy of the room that its water overlaps, edges apart", () => {
   const sounds = [];
   const {clock, advance} = clockWith(new Map(), () => 0);

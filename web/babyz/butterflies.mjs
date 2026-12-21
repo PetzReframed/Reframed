@@ -313,8 +313,8 @@ function layerRoom(layer, clock) {
 
   // A butterfly aims halfway across and a quarter down the target (0x1000209e-0x100020ee).
   function perch(toy) {
-    if (!toy.isConnected || toy.closest('[display="none"]') || toy.dataset.held || scene.dataset.heldToy === toy.id ||
-        Number(toy.dataset.fall)) return null;
+    if (!toy.isConnected || toy.closest('[display="none"]') || toy.dataset.held || toy.dataset.babyHolder ||
+        scene.dataset.heldToy === toy.id || Number(toy.dataset.fall)) return null;
     const box = scene.getBoundingClientRect(), scale = width / box.width, rect = toy.getBoundingClientRect();
     return [Math.round((rect.left - box.left) * scale) + Math.trunc(rect.width * scale / 2),
             Math.round((rect.top - box.top) * scale) + Math.trunc(rect.height * scale / 4)];
@@ -327,9 +327,12 @@ function layerRoom(layer, clock) {
     startled(x, y) {
       const near = ([px, py], radius) => Math.round(Math.hypot(px - x, py - y)) < radius;
       if (hand && near(hand, 50)) return true;
-      const baby = {};
-      scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: baby}));
-      return baby.rect && near(drawPoint(baby.rect), 200);
+      const drawing = {};
+      scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: drawing}));
+      for (const {rect} of drawing.babies?.values() ?? [drawing]) {
+        if (rect && near(drawPoint(rect), 200)) return true;
+      }
+      return false;
     },
     perches() {
       const choices = [];
