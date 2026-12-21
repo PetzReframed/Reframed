@@ -182,4 +182,14 @@ A house adoption has no original performance counter or creation timestamp. The 
 
 The [transfer checks](../../tests/babyz/test_adoption_transfer.py) generate a baby in JavaScript and open the result with independent Python readers. They compare fields with the inputs and check that the portrait’s first and last pixels occupy the correct corners.
 
+To compare the same transfers with the original reader and writer, set `BABYZ_GAME_DIR` to a stock installation and use an environment with `unicorn==2.1.4` and Node.js.
+
+```text
+python -m tests.babyz.check_original_transfer
+```
+
+The [comparison](../../tests/babyz/check_original_transfer.py) generates two adoptions with different appearances. One has an empty dictionary and the other has two words. It runs the original LoadInfo and PetzInfo stream routines in an isolated CPU. The reader reaches six independently calculated boundaries and stops where the portraits begin. With the clock fixed at the save time, the writer reproduces both headers and bodies byte for byte.
+
+The check supplies the initial object storage, an empty download catalogue, memory streams and runtime calls. The original Windows shell, its portrait loader and play after adoption remain untested.
+
 The [authored checks](../../tests/babyz/test_save_layout.py) exercise different caches, nonempty lists, branching ancestry, a dependent, malformed counts, truncation and a misleading portrait marker inside text. With `BABYZ_GAME_DIR` set, the [instruction checks](../../tests/babyz/test_installed_save_layout.py) read only `Babyz.exe` to compare the calls in both directions, the markers, counts and record widths. These checks do not establish that the original game accepts a newly written file.

@@ -155,6 +155,7 @@ class TransferChecks:
                          (17, *signed, 17, *(i for i, _ in marks), development["visits"]))
         self.assertEqual([record[at:at + 128].partition(b"\0")[0].decode("ascii")
                           for at in (len(record) - 256, len(record) - 128)], [clothes["diaper"], clothes["socks"]])
+        return save
 
 
 class AdoptionTransferTests(TransferChecks, unittest.TestCase):

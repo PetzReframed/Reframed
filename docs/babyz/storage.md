@@ -114,7 +114,7 @@ Use **File > Export .baby...** for a baby adopted with a code or one of the sixt
 
 Choose a name of up to twelve Windows-1252 characters that works as a Windows filename. Confirm the download to create one file with the current appearance, portrait, voice, clothing, care, growth, words and familiar toys. Export each twin separately. Other babies, relationships, books and photos stay here.
 
-You can export the starter after naming it and choosing a stock appearance. The first export saves its identifier before the download. Keep a fresh ZIP to preserve that identity. **Download adoption** makes a separate Reframed copy with a new identity. Use that option for the Default (CU) appearance. For an imported save, use [Download .baby](#download-the-current-baby). The [file layout](save-layout.md#new-adoption-transfers) describes what the house can reconstruct.
+You can export the starter after naming it and choosing a stock appearance. The first export saves its identifier before the download. Keep a fresh ZIP to preserve that identity. **Download adoption** makes a separate Reframed copy with a new identity. Use that option for the Default (CU) appearance. For an imported save, use [Download .baby](#download-the-current-baby). The [file layout](save-layout.md#new-adoption-transfers) describes what the house can reconstruct and how to compare generated files with the original reader and writer.
 
 ### Import a baby into the house
 

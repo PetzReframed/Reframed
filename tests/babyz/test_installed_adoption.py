@@ -9,7 +9,7 @@ import struct
 import subprocess
 import unittest
 
-from server.petz.assets import PeFile, _lnz_random_values, numbers
+from server.petz.assets import PeFile, _lnz_color_index, _lnz_random_values, numbers
 from server.petz.textures import indexed_bitmap
 from tests.babyz.baby_fixture import house_save
 from tests.babyz.test_adoption_transfer import TransferChecks
@@ -210,11 +210,15 @@ class RebuiltAdoptionTests(AppearanceCacheChecks, TransferChecks, unittest.TestC
                 self.assertEqual(texture_list(text["texture list"]), texture_list(source["texture list"]))
                 for key in ("head shot", "head balls", "eyes", "key balls", "project ball", "eyelash info"):
                     self.assertEqual(list(map(numbers, text.get(key, []))), list(map(numbers, source.get(key, []))), key)
-                for key, size, zero in (("ballz info", 8, 2), ("add ball", 15, 6)):
-                    for line, original in zip(text[key], source[key], strict=True):
-                        row = numbers(line)
-                        self.assertEqual((len(row), row[zero]), (size, 0))
-                        self.assertEqual(row[zero + 1:], (numbers(original) + [-1])[:size][zero + 1:])
+                for key, size, fill in (("ballz info", 8, 0), ("add ball", 15, 4)):
+                    for index, (line, original) in enumerate(zip(text[key], source[key], strict=True)):
+                        # Added balls keep their parent and offsets before the fill and outline colors.
+                        expected = (numbers(original) + [-1])[:size]
+                        self.assertEqual(len(expected), size, (key, index))
+                        for column in (fill, fill + 1):
+                            expected[column] = _lnz_color_index(int(expected[column]))
+                        expected[fill + 2] = 0  # The writer discards the speckle color.
+                        self.assertEqual(numbers(line), expected, (key, index))
                 for line, original in zip(text["polygons"], source["polygons"], strict=True):
                     # Each stock mouth has its own fill. Both unspecified edges inherit that color.
                     a, b, c, d, fill, _, _, fuzz, texture = numbers(original)
