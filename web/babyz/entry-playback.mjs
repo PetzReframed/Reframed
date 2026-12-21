@@ -3925,11 +3925,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const ids = frameGroup(name);
       const [start, end] = groupStates(name);
       const action = {start, end, last: ids.at(-1)};
+      // A transition can have its own commands, such as the head turn from state 59 back to 7.
+      const commands = name === prefix ? events : doc.getElementById("events-" + name);
       ids.forEach((id, index) => {
         const ops = scripts?.standing?.before[name]?.[index];
         if (ops) seat.queue.push({action, program: {ops, pos: 0, loops: []}});
-        const at = name === prefix && events ?
-          Array.from(events.children).filter(child => Number(child.dataset.at) === index) : [];
+        const at = commands ? Array.from(commands.children).filter(child => Number(child.dataset.at) === index) : [];
         const entry = at.length ? {id, action, events: at} : {id, action};
         if (name === prefix && spin) {
           if (index === spin.aim[0]) entry.aim = true;

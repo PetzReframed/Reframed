@@ -26,8 +26,8 @@ def held_motion_prefix(action_id, sources, *, start_state=None, end_state=6, var
     scuffle block is played too, and each frame also carries the sound IDs listed before it. A cue of `cues` sets its
     bit on the next frame. With `aims` the script may also hold enableFudgeAim1 and disableFudgeAim1, which switch the
     aim of the fudgers of a type on and off (ScriptSprite::UpdateRequestedFudgerList, VA 0x4da20f) and draw nothing.
-    With `targets` it may hold setFudgerTarget2 with fixed arguments, which aims a fudger that the page does not draw,
-    and playLayeredAction3 with fixed arguments. The throw reads its layered action separately with frame_events."""
+    With `targets` it may hold setFudgerTarget2 and playLayeredAction3 with fixed arguments. The return to holding
+    the toy and the throw read their commands separately with frame_events."""
     matches = [(source, source.actions[action_id]) for _, source in sources if action_id in source.actions]
     if len(matches) != 1:
         return [], False
@@ -237,8 +237,8 @@ SWAT_BLOCK = ("startBlockChance1", "playLayeredAction3", "endBlock0")
 # action 1 (VA 0x55f363-0x55f380, babyz/toys.md#throwing-the-toy). BabyStateDropSprite pushes one of five actions
 # (VA 0x55db47), three from state 9 to state 2 and two from state 7 to state 4, each with cue 3 where the baby lets go,
 # and two with cue 2 and cue 6 before it. Transitions 587 and 291 take a baby that lost its toy from states 7 and 9 to
-# the states of its next action. Transition 592 aims two fudgers that the page does not draw. A page that holds the
-# pick-up holds these groups too.
+# the states of its next action. Transition 592 aims the head on the way back from action 591. A page that holds
+# the pick-up holds these groups too.
 HOLD_STATE = 7
 HOLD_CUES = (0, 2, 3, 6, 24)
 HOLD_ACTIONS = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-262-", 591: "hold-591-", 602: "hold-602-",
@@ -1749,6 +1749,12 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                     candidate["vocalActions"].update(hold_vocal)
                                                     sitting.update(hold_actions)
                                                     candidate["scripts"]["hold"] = {"drop": drops}
+                                                    # Transition 592 turns and nods the head before frame 1843.
+                                                    # Automatic transitions use their group prefix in the queue.
+                                                    back = transition_action(master, 59, HOLD_STATE)
+                                                    aims = frame_events(back, sources, 59, HOLD_STATE, aims=True)
+                                                    if aims and aims[1]:
+                                                        candidate.setdefault("frameEvents", {})["hold-59-7-"] = aims[1]
                                                     # The throw layers 109 one frame before the release cue.
                                                     throw = frame_events(392, sources, *HOLD_STATES[392],
                                                                          cues=HOLD_CUES, layered=True)

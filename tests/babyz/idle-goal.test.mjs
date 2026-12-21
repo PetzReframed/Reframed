@@ -330,9 +330,9 @@ const HOLD_GROUPS = {
   "grab-": [3, "30,35"], "grab-35-3-": [1, "35,3"], "grab-35-7-": [1, "35,7"],
   "grab-35-9-": [1, "35,9"], "grab-35-30-": [1, "35,30"],
   ...Object.fromEntries([[17, 7], [18, 7], [19, 7], [20, 7], [21, 7], [7, 9], [9, 7], [9, 12], [12, 9], [9, 14],
-                         [14, 9], [7, 59], [59, 7], [7, 4], [9, 2]]
+                         [14, 9], [7, 59], [7, 4], [9, 2]]
     .map(([start, end]) => [`hold-${start}-${end}-`, [1, `${start},${end}`]])),
-  "hold-36-": [2, "9,9"], "hold-56-": [2, "12,12"], "hold-58-": [2, "14,14"], "hold-262-": [2, "7,7"],
+  "hold-59-7-": [9, "59,7"], "hold-36-": [2, "9,9"], "hold-56-": [2, "12,12"], "hold-58-": [2, "14,14"], "hold-262-": [2, "7,7"],
   "hold-591-": [2, "59,59"], "hold-602-": [2, "14,2"], "hold-392-": [2, "9,2"], "drop-69-": [3, "9,2"],
   "drop-37-": [3, "9,2"], "drop-263-": [3, "9,2"], "drop-588-": [3, "7,4"], "drop-589-": [3, "7,4"]};
 const HOLD = {drop: {actions: [69, 37, 263, 588, 589],
@@ -422,6 +422,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   const nodes = {"baby-touch": {}, "baby-scripts": {dataset: {scripts: JSON.stringify({
     actions: {...SCRIPTS, ...(voice ? VOICE_SCRIPTS : {}), ...(followUps ? {73: FOLLOW_UP_73} : {}),
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {}),
+              ...(hold === "raise" ? {52: [[["playAction2", 591, 1], ["playAction2", 262, 1]]]} : {}),
               ...(clothes ? CLOTHES_SCRIPTS : {}), ...(music ? {382: [[["playAction2", 2, 1]]]} : {}),
               ...(instrument ? {536: [[["playAction2", 3, 1]]], 545: [[["playAction2", 517, 1]]],
                                 548: [[["playAction2", 516, 1]]], 537: [[["playAction2", 2, 1]]],
@@ -578,6 +579,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       }
     }
     nodes["grab-2"].dataset.cueMask = String(1 << 2);
+    nodes["events-hold-59-7-"] = {children: [{dataset: {at: "4", aim: "3,25"}}, {dataset: {at: "4", aim: "4,-7"}}]};
     nodes["hold-602-1"].dataset.cueMask = String(1 << 3);
     nodes["hold-392-1"].dataset.cueMask = String(1 << 3);
     if (suckle) {
@@ -3493,6 +3495,24 @@ test("a draw of 90 throws the first offered block and the baby can ask again", (
   baby.words.fill(200);
   untilBlockFrame(baby, "block-268-1");
   assert.equal(baby.heldBall(), undefined);
+});
+
+test("the return from raising a toy turns and nods the head before its fifth frame", () => {
+  const toy = movableToy(500, 690);
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, hold: "raise", entry: "24,24",
+                         toys: [toy], words: [...PLAY_WORDS, ...Array(400).fill(200)]});
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.updates(6);
+  assert.deepEqual(baby.updates(3), [["hold-17-7-0"], ["hold-7-59-0"], ["hold-591-1"]]);
+  baby.looks();
+  for (let i = 1; i < 9; i++) {
+    assert.deepEqual(baby.update(), ["hold-59-7-" + i]);
+    assert.equal(toy.getAttribute("transform"), heldPlace(baby));
+    const aims = baby.looks().filter(([kind]) => kind === "aim");
+    assert.deepEqual(aims, i === 4 ? [["aim", 3, 25], ["aim", 4, -7]] : []);
+  }
+  assert.deepEqual(baby.update(), ["hold-262-1"]);
 });
 
 test("a baby that picked its toy up keeps it, plays its metascript with it in its hands and then throws it", () => {

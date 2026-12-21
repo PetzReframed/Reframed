@@ -217,6 +217,8 @@ class InstalledCrawlTests(CrawlInputs):
         self.assertEqual([groups[name].get("data-cue-mask")
                           for name in ("hold-602-10", "hold-392-10", "drop-69-12", "drop-69-32")],
                          ["8", "8", "64", "8"])
+        self.assertEqual([node.attrib for node in groups["events-hold-59-7-"]],
+                         [{"data-at": "4", "data-aim": "3,25"}, {"data-at": "4", "data-aim": "4,-7"}])
         self.assertEqual([node.attrib for node in groups["events-392-0"]],
                          [{"data-at": "9", "data-layered-action": "109", "data-count": "1"}])
         self.assertIsNotNone(groups["layered-109"].get("data-voice"))
@@ -859,6 +861,10 @@ class RebuiltCrawlTests(CrawlInputs):
                          [248, 251, 254, 257, 260])
         self.assertEqual([transition_action(master, start, end) for start, end in HOLD_TRANSITIONS],
                          [265, 266, 40, 57, 55, 59, 586, 592, 587, 291])
+        # Transition 592 sets both head targets between its two runs of frames.
+        back, aims = frame_events(592, sources, 59, 7, aims=True)
+        self.assertEqual(aims, [(4, "aim", 3, 25), (4, "aim", 4, -7)])
+        self.assertEqual([frame[0] for frame in back], list(range(1839, 1848)))
         # Cue 3, where the baby lets go, on actions 602 and 392 and on each drop, and cues 2 and 6 on drops 69 and
         # 263. Action 392 carries it before frame 4125, one frame after its layered action 109.
         throw_frames, events = frame_events(392, sources, 9, 2, cues=(3,), layered=True)

@@ -566,6 +566,8 @@ The playback asks for a look with the event `babyz-baby-look`. The event of the 
 | The room's toys | At each toy in turn, or at a random point in a room without toys | `0x53d37c`, `0x53d38c`, `0x53d4cf` |
 | One toy | At the toy that the baby reaches for, picks up or has swatted | `0x55e093`, `0x55c5c6`, `0x539b79` |
 | The tickle | At the player as it starts, in state 30 and as it ends, ahead as it gets more intimate and as state 30 ends, and now and then at the player or ahead while the button is down | `0x5cce5c`, `0x5cd2ae`, `0x5cd2be`, `0x5cda5d`, `0x5cde03`, `0x5cdff6`, `0x5ce03d`, `0x5ced8b` |
+| On landing | At a [nearby toy](autonomous-play.md#the-turn-in-the-hand) or the player | `0x53cab0`, `0x53cac0` |
+| Lowering a toy | The [return to holding the toy](toys.md#playing-with-the-toy) turns and nods the head | Action 592, before frame 1843 |
 | By itself | At the player or a nearby toy for 28 to 56 updates, or another baby for 28 to 70 ([the glance](#the-glance)) | `0x57f421`, `0x57ed8f` |
 | A heard word | At the player, with an ear cocked or without ([the glance](#the-glance)) | `0x59a0ef`, `0x59a38a`, `0x5cfa30` |
 | The scripts | Where their commands look, in the metascripts and between the frames of an action | `0x4e1acf–0x4e23cd`, `0x4da20f` |
@@ -577,9 +579,7 @@ A frame that the page shows from a prepared picture keeps its head ahead, and it
 The pages leave these parts out:
 
 - **Parts of the glance.** A baby that is sure of a word for what it glances at can say it at a 30 percent chance (`0x57f02a–0x57f09d`). The direct glance leaves out that word. The original also pushes event 19 with the other baby as the second sprite (`0x57f920–0x57f938`). This can lead to a [first greeting](autonomous-play.md#greeting-a-playmate) and the partner's reply. The separate look at the player when another baby is tickled (`EventBaby`, `0x53227f–0x5322b2`) remains outside the page's glance.
-- **The look at a nearby block** in place of the player as a baby lands (`0x53cab0`), and the body's turn toward it.
 - **The arms and the torso**, which have fudgers of their own.
-- **The aims of one transition**, action 592 from state 59 to 7, whose frames the pages play with the head where it was.
 
 ## A saved appearance
 
