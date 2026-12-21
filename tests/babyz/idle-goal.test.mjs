@@ -1911,6 +1911,88 @@ for (const placed of [false, true]) {
   });
 }
 
+for (const placed of [false, true]) {
+  test("a familiar unnamed toy gets a play event " + (placed ? "after landing" : "on the 42nd update"), () => {
+    const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+    const toy = discoveryToy("familiar");
+    state.spriteAssociations.set(Number(toy.dataset.toyClass), 0);
+    const baby = idleBaby({state, toys: [toy], investigate: true, glance: true, entry: "24,24", sit: 3, crawl: true,
+                           live: true, spins: true, walk: true, play: true, hold: true, words: Array(100).fill(80)});
+    baby.moveTo(500, 650);
+    baby.nodes[toy.id] = toy;
+    baby.entered();
+    assert.deepEqual(baby.resumes(), ["babble"]);
+    // A wanted ball raises event 19's priority to 98. Event 21 from the cursor already has that priority.
+    if (!placed) state.want = {concept: 88, strength: 50, start: 0};
+    state.ticks = 40;
+    state.attention.dropped = placed;
+    baby.update();
+    if (!placed) {
+      assert.deepEqual(baby.resumes(), ["babble"]);
+      baby.update();
+    }
+    assert.deepEqual(baby.resumes(), ["babble", "playWithSprite"]);
+    assert.equal(state.development[1], 0);
+  });
+}
+
+test("a search during a cry gives the matching toy priority 98 and keeps its attitude bonus", () => {
+  const toy = discoveryToy("first");
+  const traits = {spriteAssociations: new Map([[10003, 50]])};
+  const choices = searchGoals([200, 200, 300, 300], [0, 0, 1024, 768], true, false, () => false,
+                              () => toy, null, null, traits);
+  assert.deepEqual(choices, [{name: "idle", weight: 50},
+                             {name: "playWithSprite", sprite: toy, weight: 233, priority: 98}]);
+});
+
+test("a search during a cry finds the nearest matching toy without a new event or a favorite", () => {
+  const first = discoveryToy("farther"), near = discoveryToy("nearest", "duo-ball", 10004);
+  first.setAttribute("transform", "translate(750 690)");
+  const state = cryingState({concept: 88});
+  const baby = idleBaby({state, toys: [first, near], investigate: true, voice: true, cry: true, crawl: true,
+                         live: true, spins: true, walk: true, play: true, entry: "24,24", words: [0, 0, 0]});
+  baby.moveTo(500, 650);
+  baby.entered();
+  // Skip the cry goal and miss Comforting. A draw of 51 passes Idle. Grab the toy at 20 percent.
+  baby.words.push(0, 300, 204, 80, ...Array(60).fill(300));
+  for (let i = 0; i < 10 && !baby.sent("toy-baby-hold").length; i++) baby.update();
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: near.id}]);
+  assert.equal(state.voice.cry.sub, 4);
+});
+
+test("a search during a cry ignores even a favorite when the cry has no matching toy", () => {
+  for (const concept of [-1, 90]) {
+    const toy = discoveryToy("ball");
+    const state = cryingState({concept});
+    const baby = idleBaby({state, toys: [toy], stored: {favoriteToys: "88"}, voice: true, cry: true, crawl: true,
+                           live: true, spins: true, walk: true, play: true, entry: "24,24", words: [0, 0, 0]});
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.words.push(0, ...Array(30).fill(300));
+    baby.update();
+    assert.deepEqual(baby.resumes(), ["idle"]);
+  }
+});
+
+test("a matching cry lets the baby respond to a released toy after all comfort draws miss", () => {
+  for (const [kind, concept, reacts] of [["duo-ball", 88, true], ["rattle", 90, true], ["rattle", 88, false],
+                                         ["plain", -1, false]]) {
+    const state = cryingState({concept});
+    const toy = movableToy(500, 690);
+    toy.dataset.toyKind = kind;
+    if (concept === -1) toy.concept = -1;
+    const baby = idleBaby({state, toys: [toy], voice: true, cry: true, crawl: true, live: true, spins: true,
+                           walk: true, entry: "24,24", words: [0, 0, 0]});
+    baby.moveTo(500, 640);
+    baby.entered();
+    baby.words.push(0, ...Array(50).fill(300));
+    baby.binding.pushed({event: 3, toy, fromHand: true});
+    baby.update();
+    assert.equal(baby.resumes().includes("playWithSprite"), reacts, kind);
+    assert.equal(state.voice.cry.sub, 3);
+  }
+});
+
 function personalityToy(id, kind, toyClass, type, size = 50) {
   const toy = discoveryToy(id, kind, toyClass);
   const values = Array(39).fill(-1);

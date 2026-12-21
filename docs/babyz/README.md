@@ -338,6 +338,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Favorite toys ignored the baby's personality](bugs/port/a-babys-favorite-ignored-familiar-toys.md) | A baby can ask for a familiar favorite and be comforted by the same toy. |
 | [A baby with a partial word list could miss a toy's name](bugs/port/partial-word-memory.md) | Babies can learn missing pronunciations from the objects they use. |
 | [An imported baby could lose its stock appearance without a code](bugs/port/missing-adoption-form.md) | A matching pair of saved forms supplies a missing adoption code's appearance. |
+| [A familiar toy went unnoticed](bugs/port/familiar-toy-glances.md) | Babies can respond to familiar toys before speaking and search for the one they want while crying. |
 | [The original game ignored the name on a renamed download](bugs/port/renamed-download-kept-the-old-filename.md) | The Nursery uses the new name for the file and the saved baby. |
 | [Restore could erase the spots of a baby with chicken pox](bugs/port/restoring-spots-without-slots.md) | Restoring an active illness without a saved spot list keeps that baby’s browser pattern. |
 | [Babies could enter a room on top of one another](bugs/port/group-arrival-height.md) | Play Together uses a separate height for each baby on the way into a room. |

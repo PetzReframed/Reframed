@@ -515,7 +515,9 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
   const toy = play?.();
   if (toy) {
     const bonus = spriteBonus(toy, spriteTraits, spriteAssociations, milliseconds);
-    found.push({name: "playWithSprite", weight: toyPlayWeight(goalTraits, bonus), sprite: toy});
+    // An empty search filled from the cry replaces the trait terms but keeps the toy bonus (0x54ac26–0x54ac43).
+    if (crying) found.push({name: "playWithSprite", weight: 200 + bonus, priority: 98, sprite: toy});
+    else found.push({name: "playWithSprite", weight: toyPlayWeight(goalTraits, bonus), sprite: toy});
   }
   // BabyGoalPoop (24) weighs 500 where `poop` says that the poop countdown has run out, the active goal's byte 0x15f is
   // clear and the baby wears a diaper, and the baby does not cry and is as far inside the room as for Babble
@@ -586,8 +588,8 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // which the page takes as clear and set, as executePlay takes the field. `ok` runs AmIOKToDoStuff (slot +0x8c8,
   // VA 0x560933) with its draws and answers whether all its tests pass. `playing` says whether the active goal is goal
   // 22, `energy` and `fullness` are brain values 0 and 1, and `percent` draws (rand() >> 2) % 100.
-  // FilterCryingForIt (VA 0x551748) asks IsThisSpriteComforting afresh for each goal. Only the
-  // Milk Bottle has Edible 1 (module VA 0x100011db) and also passes a cry for its concept (0x5518fa).
+  // FilterCryingForIt (VA 0x551748) asks IsThisSpriteComforting afresh for each goal.
+  // A failed check still passes a cry for this sprite's concept (0x5518eb–0x551907, 0x52fa05).
   const milk = event === 20 && Boolean(sprite.dataset?.nippleBall);
   // IsThisSpriteAFavorite accepts saved concepts and the exact personality favorite (0x59088c–0x590a1f).
   // A favorite still draws for comfort and hunger. The Record Player shares concept 104 with the records.
@@ -596,9 +598,9 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   const block = sprite.type === 6 || sprite.dataset?.toyKind === "block" ? sprite.toy ?? sprite : null;
   const passesComfort = () => !crying || spriteComforts(sprite, fullness, percent, milk) ||
     favoriteSprite === (sprite.toy ?? sprite) || favoriteToys.includes(concept) ||
-    ((block || sprite.type === 1) && cryConcept === concept) ||
-    (milk && (favoriteFood === BOTTLE_CONCEPT || favoriteFoods.includes(BOTTLE_CONCEPT) || cryConcept === BOTTLE_CONCEPT)) ||
-    (food !== undefined && (favoriteFood === food || favoriteFoods.includes(food) || cryConcept === food));
+    (cryConcept >= 0 && cryConcept === (milk ? BOTTLE_CONCEPT : concept)) ||
+    (milk && (favoriteFood === BOTTLE_CONCEPT || favoriteFoods.includes(BOTTLE_CONCEPT))) ||
+    (food !== undefined && (favoriteFood === food || favoriteFoods.includes(food)));
   const inset = rect[0] >= shell[0] + 100 && rect[2] <= shell[2] - 100 && rect[3] <= shell[3] - 100;
   const found = [];
   // A prop or a fixture, adjective 0 of 4 or 5 (babyz/toys.md#the-cuckoo-clock), such as the DistantDog.
@@ -3947,9 +3949,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         }
       }
       // A loose toy sends event 19 or 21 even before the baby can name it (0x57febf–0x57ff15).
+      // Familiarity only decides whether HandleEvents also adds an investigation (0x530dc9–0x530ecf).
       const named = found && !dropped && baby.development[1] >= 1 && hasTopic(toyConcept(found));
       if (all && found && ((eatsLoose && Number(found.dataset.edible) === 100) || (named && found !== carried) ||
-          (unfamiliarClass(found) && canInvestigate(found)) ||
+          ((unfamiliarClass(found) || baby.spriteAssociations.has(Number(found.dataset.toyClass))) && canInvestigate(found)) ||
           (blocksLive && found !== carried && found.dataset.toyKind === "block" && !found.dataset.blockStructure))) {
         glance = {event: dropped ? 21 : 19, toy: found};
       }
@@ -7849,8 +7852,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return toy && !refusesToy(toy, traitFive, drawPercent) ? toy : null;
   }
   function findPlayToy() {
-    // BabyGoalPlayWithSprite::Filter (0x549e65) for a search that offers no sprite. A crying baby gets no answer: its
-    // cry would have to be about a concept that a sprite carries (FilterCryingForIt, slot +0x588, 0x551748).
+    // BabyGoalPlayWithSprite::Filter (0x549e65) for a search that offers no sprite.
+    if (!walksLive || seat?.state !== "floor") return null;
+    if (voice?.cry) {
+      // FilterCryingForIt fills the empty slot with GenericFindDesktopConceptMatch (0x55179d–0x551871).
+      // The match passes even if the fresh comfort draws miss. No ordinary toy search follows.
+      const toy = voice.cry.concept >= 0 ? findWant(voice.cry.concept) : null;
+      if (!toy) return null;
+      comforting(toy);
+      const data = toy.dataset, values = data.toyAdjectives?.split(",", 3);
+      const type = Number(values?.[2]), edible = handFood(toy) !== undefined;
+      if (data.pictureBook !== undefined || type === 39 ||
+          ((edible || type === 35 || type === 50) && goals.slots.some(goal => goal.id === 7 && goal.priority >= 98)) ||
+          (!okToDoStuff() && !(edible && fullness() < 30)) || [4, 5].includes(Number(values?.[0])) ||
+          data.chairSlot !== undefined || rootedToy(toy)) return null;
+      return toy;
+    }
     // AmIOKToDoStuff must pass (okToDoStuff). FindPlayToy (slot +0x9f0, 0x5952d4) draws percentChance(50) for one of
     // two matches, both of which every toy of the page passes, and GenericFindToyMatch (0x59454b) lists the toys of the
     // room (GetAllToys, slot +0x488), draws percentChance(50) for the shelf's toys when the list is not empty, and
@@ -7860,7 +7877,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 0x6a94e7), which on the page shows a frame of its Used or Bloom groups (web/babyz/intercom.mjs bloomGroup). The
     // list holds a toy wherever it lies in the room, on furniture above the horizon as well: state 33 then goes to the
     // point below it (walkTarget).
-    if (!walksLive || seat?.state !== "floor" || voice?.cry || !okToDoStuff()) return null;
+    if (!okToDoStuff()) return null;
     percentChance(50);
     // A toy takes part while the page can measure it.
     const toys = shownToys().filter(toy => scene.dataset?.heldToy !== toy.id && toy.dataset.blockStructure !== "member" &&

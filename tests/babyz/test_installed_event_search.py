@@ -1571,8 +1571,15 @@ class InstalledEventSearchTests(unittest.TestCase):
         # percentChance(10).
         self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x588, 0x9d0, 0x9cc, 0x5e8)],
                          [0x551748, 0x52fc6e, 0x590866, 0x52fa05])
+        # A failed comfort check compares the supplied sprite's word with any nonempty cry concept.
         self.same([(0x551754, "cmp", "dword ptr [eax + 0x5490], -1"), (0x5518c5, "call", "dword ptr [edx + 0x9d0]"),
-                   (0x5518fa, "call", "dword ptr [edx + 0x5e8]")])
+                   (0x5518d2, "jne", "0x55190d"), (0x5518eb, "call", "dword ptr [edx + 0x240]"),
+                   (0x5518fa, "call", "dword ptr [edx + 0x5e8]"), (0x551907, "jne", "0x55190d"),
+                   (0x551909, "mov", "al, 1"), (0x55190d, "xor", "al, al"),
+                   (0x52fa11, "cmp", "dword ptr [eax + 0x5490], -1"), (0x52fa18, "je", "0x52fa3d"),
+                   (0x52fa1d, "cmp", "dword ptr [ecx + 0x54b0], -1"), (0x52fa24, "je", "0x52fa3d"),
+                   (0x52fa2f, "cmp", "eax, dword ptr [ebp + 8]"), (0x52fa32, "jne", "0x52fa3d"),
+                   (0x52fa34, "mov", "dword ptr [ebp - 8], 1"), (0x52fa3d, "mov", "dword ptr [ebp - 8], 0")])
         # Goals 21, 22, 23 and 34 ask it as well.
         self.same([(0x548383, "call", "dword ptr [eax + 0x588]"), (0x549364, "call", "dword ptr [eax + 0x588]"),
                    (0x549fb6, "call", "dword ptr [eax + 0x588]"), (0x54d90c, "call", "dword ptr [edx + 0x588]")])
@@ -1584,6 +1591,17 @@ class InstalledEventSearchTests(unittest.TestCase):
         # The checks for a favorite, the first draw and the hunger result all come after the second chance.
         self.same([(0x52fd57, "jne", "0x52fd7b"), (0x52fd64, "jne", "0x52fd7b"), (0x52fd70, "jne", "0x52fd7b"),
                    (0x52fd7b, "mov", "dword ptr [ebp - 0x2c], 1")])
+
+    def test_an_empty_play_search_finds_the_toy_the_baby_cries_for(self):
+        # FilterCryingForIt fills a null or empty sprite from GenericFindDesktopConceptMatch.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x9e8), 0x594b40)
+        self.same([(0x55177d, "jne", "0x55179d"), (0x551787, "cmp", "edx, dword ptr [0x7c8c10]"),
+                   (0x551797, "je", "0x551874"), (0x5517a0, "cmp", "dword ptr [ecx + 0x54b0], -1"),
+                   (0x5517a7, "je", "0x551874"), (0x5517bf, "call", "dword ptr [edx + 0x9e8]"),
+                   (0x55183d, "mov", "dword ptr [edx + 0xc], eax"), (0x551871, "mov", "byte ptr [eax], 1")])
+        # Goal 23 uses the flag to skip its ordinary trait terms and set priority 98.
+        self.same([(0x54ac31, "je", "0x54ac48"), (0x54ac3d, "mov", "dword ptr [edx], 0x62"),
+                   (0x54ac43, "jmp", "0x54ad83")])
 
     def test_an_event_is_listed_only_for_a_character_whose_host_is_an_area(self):
         # EventList::PushEvent casts the character's host, field 0x43f0, to an Area (its type descriptor at 0x77b8d0)
