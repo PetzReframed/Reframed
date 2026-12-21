@@ -810,5 +810,10 @@ test("the baby's hold reaches the machine's body, and the hand takes the machine
   assert.equal(body.held(), false);
   send("baby-hold", {toy: toy.id});
   listeners.pointerdown({...HAND, clientX: 130, clientY: 180});
+  for (let i = 0; i < 9; i++) listeners["babyz-toy-tug"]({detail: {actor: "main"}});
+  assert.equal(body.held(), true);
+  const detail = {actor: "main"};
+  listeners["babyz-toy-tug"]({detail});
+  assert.equal(detail.taken, true);
   assert.equal(body.held(), false);
 });

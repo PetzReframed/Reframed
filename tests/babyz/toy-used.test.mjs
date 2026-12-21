@@ -140,7 +140,10 @@ test("the Blue Brush and the Medicine Bottle answer a use with no frame and no s
 
 test("a toy the hand has taken from the baby ignores the baby's use", () => {
   const {toy, shown, sounds, use} = heldToy("firetruck", A, [0, 0]);
-  toy.pointerdown(HAND);
+  toy.pointerdown({...HAND, clientX: 118, clientY: 38});
+  for (let i = 0; i < 10; i++) toy["babyz-toy-tug"]({detail: {actor: "main"}});
+  assert.equal(toy.dataset.babyHolder, undefined);
+  assert.equal(toy["aria-pressed"], "true");
   shown.length = sounds.length = 0;
   use();
   assert.deepEqual([shown, sounds], [[], []]);
