@@ -21,8 +21,9 @@ item with its original animation timing.
 
 The [reader](../../../../web/petz/browser-item-file.js) recognizes additional
 program fingerprints only with matching toy descriptors and filmstrips.
-A Windows program in a download never runs. The displayed behavior comes
-from the selected built-in template. A Babyz edition in the same archive
+A Windows program in a download never runs. Recognized rays use the
+[imported ray effects](../../../petz/world/toys-in-the-port.md#rays-imported-through-file-manager).
+Other edits use their stock template. A Babyz edition in the same archive
 as a Petz toy cannot claim the Petz entry.
 
 [Filmstrip tests](../../../../tests/petz/browser-item-file.test.mjs) cover

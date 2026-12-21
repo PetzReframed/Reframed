@@ -7,6 +7,7 @@ import {createNativeToyModulePlatform,installNativeItem,detachNativeItem} from '
 import {NATIVE_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-toy-resource-inventory.js';
 import {NATIVE_GARMENT_RESOURCE_INVENTORY} from '../../web/petz/native-garment-resource-inventory.js';
 import {createNativeGarmentFactory} from '../../web/petz/native-garment-factory.js';
+import {nativeToySprayEffect} from '../../web/petz/native-breed-load-info.js';
 import {createNativeStarterToyFactory} from '../../web/petz/native-starter-toy-factory.js';
 import {createNativeFamilyRoomToyFactory} from '../../web/petz/native-family-room-toy-factory.js';
 import {createNativeCoalBag} from '../../web/petz/native-coal-bag.js';
@@ -140,6 +141,20 @@ for(const template of ['Toyz/Tennis Ball.toy','Clothes/Red Sweater.clo','Clothes
   assert.equal(registry.diagnostics().outstandingLoads,0);
  });
 }
+
+test('only an imported ray gets an effect, even when a normal spray uses the same path later',()=>{
+ const {registry,original,alias,catalog,loader,scan}=fixture('Toyz/Water Spray Bottle.toy');
+ scan(original);
+ const effect=item=>nativeToySprayEffect(loader.load(2,path(item.container),0));
+ assert.equal(catalog.findPath(2,path(alias.container),0),null);
+ installNativeItem(registry,{...alias,sprayEffect:'sleep'},[art(2)]);
+ scan(alias);
+ assert.equal(effect(alias),'sleep');
+ assert.equal(effect(original),undefined);
+ detachNativeItem(registry,alias);
+ installNativeItem(registry,alias,[art(3)]);
+ assert.equal(effect(alias),undefined);
+});
 
 for(const [template,{childId,child,create}] of dispensers){
  test(template+' dispenses from its own file alongside positive and high-ID clones',()=>{

@@ -21,8 +21,11 @@ const rowsCache=new WeakMap(),infoCache=new WeakMap();
 // A custom item has its own catalog and save identity. Keep selector behavior
 // and the internal filmstrip and clothing names from the verified template.
 const itemAliases=new WeakMap();
-export function registerNativeItemAlias(module,template,id,name){
-  itemAliases.set(module,{template,id,name});
+export function registerNativeItemAlias(module,template,id,name,sprayEffect){
+  itemAliases.set(module,{template,id,name,sprayEffect});
+}
+export function nativeToySprayEffect(actor){
+  return itemAliases.get(actor.execution.field4?.field10)?.sprayEffect;
 }
 // A dispenser's class belongs to the template, but selector 1 must use the
 // same file as selector 0. The Small library retains the actual download.

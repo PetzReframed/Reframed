@@ -400,13 +400,14 @@ until you put it away and take it out again.
   and saved pets that use it. Put a new toy away or take a new garment off before
   deleting its file.
 
-For recognized edits to a Petz 4 toy program, the upload result and the selected
-row name the built-in behavior. For example, a modified spray can show its own
-mist while still working like the Water Spray Bottle. Reframed does not run
-custom Windows code from a toy.
+When a recognized Petz 4 edit uses a stock behavior, the upload result and
+the selected row name it. You can also import your own Despawn Phaser, Pet
+Despawn Phaser or Sleep Ray. These toys only appear after import. Reframed
+handles [their effects](../petz/world/toys-in-the-port.md#rays-imported-through-file-manager)
+without running Windows code from the file.
 
-Compatible changes to sprites, textures,
-colors and model data are read from the file. Petz 4 shelf pictures keep
+Compatible changes to sprites, textures, colors and model data are read
+from the file. Petz 4 shelf pictures keep
 their transparency. Simple toy models can replace painted markings with
 extra balls and connecting lines while keeping their original skeleton.
 Incompatible original host costumes can use the built-in definition.

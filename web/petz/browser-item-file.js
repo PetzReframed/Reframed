@@ -37,6 +37,8 @@ export function itemAdjectiveRows(container,values){
 // These Petz 4 edits changed the program as well as the artwork. A known
 // digest selects only a built-in behavior. Require its named filmstrips
 // and matching descriptors below. Never run code from the supplied file.
+const phaserProgram='eab2cff58ea9732f5fcc04f98da2dcd5fca4a8360914a44d868ef48fac1ee028';
+const sleepRayProgram='cc80d634708b3bfc86a1e5ca7dcdce09f587608965da1885f343c83be2a5c9e7';
 const legacyToyPrograms=new Map([
  ['f48c34d55b64659459850ba5733cecad854d39baf90cbd5106c65f7a5ef584be','Wool Chew Doll'],
  ['582c085e95624c535e185ad9b140cbf9ef0d0b609e3b60d0b947e64605156f7f','Coal Bag'],
@@ -45,8 +47,8 @@ const legacyToyPrograms=new Map([
  ['11110fdc5b92b542dc2df36e8a7625f5ad35c9f109598be9e0d8ce5038c7020a','Chewy Sneaker'],
  ['bbcde8536e61b94d9976197ef9301483981fb82dbe659e184781516278e3d37d','Bone Treat Box'],
  ['a1b869db67b3f69e042e53989aecc51074007b56aba5e4be8b048d3876ccd21c','Coal Bag'],
- ['eab2cff58ea9732f5fcc04f98da2dcd5fca4a8360914a44d868ef48fac1ee028','Water Spray Bottle'],
- ['cc80d634708b3bfc86a1e5ca7dcdce09f587608965da1885f343c83be2a5c9e7','Water Spray Bottle']
+ [phaserProgram,'Water Spray Bottle'],
+ [sleepRayProgram,'Water Spray Bottle']
 ]);
 
 const stock=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>!row.petz4);
@@ -189,7 +191,15 @@ function identify(filename,bytes,stored=false){
  check(toy||name.length<=38,'name','Use at most 34 characters for the clothing name.');
  const info={kind,folder:lower(directory),name,id:replaces?original.id:id,flags,container,path:'C:\\Petz\\Resource\\'+directory+'\\'+name,
   templateId,originalId:original.id,key:original.key,petz4,source:parent.shared?'Petz 4 / 5':petz4?'Petz 4':'Petz 5',replaces:replaces?name:null};
- if(legacy)info.behavior=legacy;
+ // The phasers share a program. The two descriptor keys distinguish
+ // who can fire them, even when File Manager renames the download.
+ if(sha256===phaserProgram||sha256===sleepRayProgram){
+  const pair=sourceKey.toUpperCase()+'/'+childKey.toUpperCase();
+  const effect=sha256===sleepRayProgram?(pair==='SLPY_S1/SLPM_S1'?'sleep':null):
+   pair==='DSPN_P1/MIST_W1'?'playerCase':pair==='DSPN_P2/MIST_P2'?'petCase':null;
+  check(effect&&!replaces,'identity','This ray needs its own toy ID and original sprite keys.');
+  info.sprayEffect=effect;
+ }else if(legacy)info.behavior=legacy;
  return {info,sourceKey,childKey,rows,parent};
 }
 

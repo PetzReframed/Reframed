@@ -49,7 +49,7 @@ export function installNativeItem(registry,info,resources){
  if(!replaces&&!factories.some(factory=>factory.getProcAddress(template,'GetSprite')))fail('a playable item template');
  const module=installNativeItemResources(registry,template,info,resources);
  if(module===template)return null;
- registerNativeItemAlias(module,template,id,name.slice(0,-4));
+ registerNativeItemAlias(module,template,id,name.slice(0,-4),info.sprayEffect);
  state.paths.set(path,module);
  state.owners.add(module);
  state.factories.set(module,factories.map(factory=>({

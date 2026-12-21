@@ -224,6 +224,28 @@ Hearts, Stars and Striped Mug modules. They register as kind `hotc`.
 - **Placement:** no default Suitcase row names a mug and no starter room
   places one. The modules travel with the Family Room toy resources, like the bowls.
 
+## Rays imported through File Manager
+
+Import a supported toy file to use it. Reframed includes no ray files, added
+Case defaults or automatic unlocks for these toys. The [importer](../../../web/petz/browser-item-file.js)
+checks the program fingerprint and both sprite keys. A matching name or ID
+alone cannot give an ordinary bottle a ray effect.
+
+- Release the Despawn Phaser to send a pet back to the Case. A pet dropping
+  this version cannot fire it.
+- The Pet Despawn Phaser also fires when a pet lets go. It can hit the
+  firing pet or another pet.
+- The Sleep Ray starts the normal sleep goal. It leaves energy unchanged
+  and lets the pet wake naturally.
+
+The [projectile](../../../web/petz/native-sprite-spray.js) uses its whole
+moving rectangle and can hit each eligible pet once per shot. The normal
+Case cover test applies. Held pets, pets entering the door and parents
+linked to dependent young are excluded. Phaser hits follow normal pet
+removal and save processing. The [sleep reaction](../../../web/petz/native-pet-discipline.js)
+uses goal 86 without water discipline. [Tests](../../../tests/petz/native-garden-toys.test.mjs)
+cover both shooters, repeat hits and pets already sleeping.
+
 ## Sprite_Spra and Sprite_Mist in the port
 
 `web/petz/native-sprite-spray.js` recovers the bottle base `Sprite_Spra`
