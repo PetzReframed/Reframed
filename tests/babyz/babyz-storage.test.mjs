@@ -598,6 +598,66 @@ test("a rooms-only restore keeps the active adoption or import and a stock backu
   }
 });
 
+test("a ZIP refuses a namesake before either Baby Book exists and keeps both books after a rename", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), source = memoryStorage(), storage = memoryStorage();
+  const open = target => bound(stockHouse(first), target, {reload() {}, confirm: () => true, random: () => 300});
+  const save = authoredBaby({role: "other"}), name = readBabySave(save), upper = name.toUpperCase();
+  await open(storage).importBaby(new File([save], name + ".baby"));
+  const local = open(storage), imported = local.list.value;
+  local.feed({fullness: 73});
+  open(source).code("1-bbaa-aaar-gbd", upper);
+  const arrival = open(source), adopted = arrival.list.value;
+  arrival.feed({fullness: 81});
+  async function refused() {
+    const {file} = await exportBabyzBackup({storage: source}), before = babyzEntries(storage);
+    await assert.rejects(restoreBabyzBackup({storage, file, houseFirst: first}), error =>
+      error.message.includes(upper) && /Baby Book.*Rename/.test(error.message));
+    assert.deepEqual(babyzEntries(storage), before);
+    return file;
+  }
+  await refused();
+  const localPages = [{photo: {key: "babyz0.jxl", id: await sha256(Uint8Array.of(0)), own: true}, caption: "First meal"}];
+  const incoming = [{photo: {key: "babyz1.jxl", id: await sha256(Uint8Array.of(1)), own: false}, caption: "First bath"}];
+  keepBook(storage, name, localPages);
+  keepBook(source, upper, incoming);
+  const file = await refused();
+  local.rename(BABY_NAMES.source);
+  await restoreBabyzBackup({storage, file, houseFirst: first});
+  const restored = open(storage);
+  assert.equal(restored.list.value, adopted);
+  assert.equal(restored.nodes["baby-care"].dataset.fullness, "81");
+  assert.deepEqual(loadBook(storage, upper), incoming);
+  restored.switch(imported);
+  const kept = open(storage);
+  assert.equal(kept.nodes["babyz-stock-name"].value, BABY_NAMES.source);
+  assert.equal(kept.nodes["baby-care"].dataset.fullness, "73");
+  assert.deepEqual(loadBook(storage, BABY_NAMES.source), localPages);
+});
+
+test("a ZIP can replace its own house babies but cannot give the first baby a visitor's name", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage(), source = memoryStorage();
+  const open = target => bound(stockHouse(first), target, {reload() {}, confirm: () => true});
+  const save = authoredBaby({role: "other"}), name = readBabySave(save);
+  await open(storage).importBaby(new File([save], name + ".baby"));
+  const active = open(storage), id = active.list.value;
+  active.feed({fullness: 75});
+  const {file} = await exportBabyzBackup({storage});
+  active.feed({fullness: 93});
+  await restoreBabyzBackup({storage, file, houseFirst: first});
+  const back = open(storage);
+  assert.equal(back.list.value, id);
+  assert.equal(back.list.options.length, 2);
+  assert.equal(back.nodes["baby-care"].dataset.fullness, "75");
+  back.send.click();
+  assert.equal(open(storage).away.options[0].value, id);
+  open(source).rename(name);
+  const other = await exportBabyzBackup({storage: source}), before = babyzEntries(storage);
+  await assert.rejects(restoreBabyzBackup({storage, file: other.file, houseFirst: first}), /Baby Book.*Rename/);
+  assert.deepEqual(babyzEntries(storage), before);
+});
+
 test("a private code backup leaves the house import or adoption in play until a stock backup selects the first baby", async () => {
   const {exportBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const source = memoryStorage(), privateBaby = authoredBaby({role: "source"}), id = await sha256(privateBaby);

@@ -173,6 +173,8 @@ For a full backup, select the **ZIP** from **Back Up**. The whole archive is che
 
 A ZIP replaces only the sections it contains. When a ZIP has no native saves, the browser keeps its saved babies and their individual settings, including outfits and learned words. A code adoption absent from the ZIP also keeps its belongings. The same rule applies to room settings. A photo whose name already exists in the gallery stays as it is. If the backup has a different photo under that name, Restore uses a free photo number and updates the incoming Baby Books and frames. Restoring the same backup again can reuse that copy. Restore adds the new photos together, writing the baby and room records before the gallery transaction finishes. Restore updates records in place before deleting obsolete ones. If space runs out, it cancels the additions and rolls back the writes. If progress changes while the archive is being read, Restore stops before overwriting the newer save. After a successful restore the page reloads and lists what it restored.
 
+If a ZIP would give two different house babies the same name, Restore stops and shows the name. The Baby Book chooser treats different capitalizations as the same name, even before the first page. This includes babies at Grandma's House. Rename one baby in the house and try the ZIP again. The baby's book moves with the new name. Restoring an earlier backup of the same baby still works because the house recognizes the baby's identifier.
+
 ## Kept apart from Petz 5 and Oddballz
 
 | | Petz 5 | Oddballz | Babyz |
