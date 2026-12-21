@@ -366,6 +366,12 @@ class InstalledGoalManagerTests(unittest.TestCase):
         master = ScpFile(module.get("SCP", "BABY"), specs)
         sources = [("BABY", master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
         self.assertEqual(metascripts(sources), IDLE_METASCRIPTS)
+        pause = metascripts(sources, (48,))["48"]
+        self.assertEqual([script[:3] for script in pause],
+                         [[["lookAtUser0"], ["cueCode1", 23], ["playAction2", sit, 1]] for sit in (2, 1, 3)])
+        for script in pause:
+            self.assertEqual([op[1] for op in script if op[0] == "startBlockChance1"], [25, 30, 50])
+            self.assertEqual([op[1] for op in script if op[0] == "cueCode1"], [23, 25, 23])
         # The transitions BuildTransition takes between the sitting states, and every idle group plays to its end.
         self.assertEqual({(start, end): transition_action(master, start, end)
                           for _, action, start, end, *_ in IDLE_GROUPS if action is None}, IDLE_TRANSITIONS)

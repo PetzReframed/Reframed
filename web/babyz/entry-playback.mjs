@@ -725,11 +725,11 @@ export function drawGoal(todo, rand15) {
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
 const GOAL_IDS = {babble: 0, bathtub: 1, bringSpriteToSprite: 2, changingTable: 3, chaseSprite: 4, cry: 5, dropSprite: 6, eat: 7,
                   faceToFace: 10, foodFight: 11, highchair: 12, hoardSprites: 13, idle: 14, inCrib: 15, investigateSprite: 16,
-                  lookAroundAtToys: 17, onPillow: 18, pictureBook: 20, playBlocks: 21, playMusic: 22,
+                  lookAroundAtToys: 17, onPillow: 18, pause: 19, pictureBook: 20, playBlocks: 21, playMusic: 22,
                   playWithSprite: 23, poop: 24, reactToClothing: 25,
                   reactToMusic: 27, reactToNo: 28, reactToSound: 29, sitOnCouch: 31, sleep: 32, slideDownSlide: 33, suckleSprite: 34,
                   talkAboutSprite: 35, teach: 36, throwSpriteAtSprite: 37, tryToStandAndWalk: 38, wantAndSeekSprite: 39};
-const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 10: 12, 11: 13, 12: 15, 14: 21, 15: 17, 16: 18, 17: 19, 18: 22, 20: 24, 21: 25, 22: 26,
+const PLAN_OF = {0: 0, 1: 1, 3: 3, 4: 4, 5: 6, 6: 8, 8: 10, 9: 11, 10: 12, 11: 13, 12: 15, 14: 21, 15: 17, 16: 18, 17: 19, 18: 22, 19: 21, 20: 24, 21: 25, 22: 26,
                  24: 28, 25: 30, 26: 29, 27: 7, 28: 31, 29: 32, 31: 34, 32: 35, 33: 36, 34: 37, 35: 39, 36: 40, 38: 42, 39: 43};
 
 function emptyGoal() {
@@ -1408,9 +1408,10 @@ const PLANS = {
   // BabyPlanMetascript (0x56f43a) plays the action its goal stored through PlayScript3 in step 0, and step 4 succeeds
   // (0x56f519-0x56f570). The idle goal's token leaves clear the flag that would start in step 8 (0x56f47f), and the one
   // at +0x2c, so step 0 sets the look mode to 1 (0x56f4cc-0x56f4df).
-  21(goals, plan, page) {
+  21(goals, plan, page, goal) {
     if (plan.step === 0) {
-      goals.free.look = 1;
+      // Pause sets +0x2c, leaving the ordinary look mode alone (0x547b5b).
+      if (goal.id !== 19) goals.free.look = 1;
       page.playScript(plan.value);
     } else if (plan.step === 4) goals.planSuccess();
   },
@@ -2103,6 +2104,11 @@ export function createGoalManager(page) {
     if (goal.id === 23) executePlay(goal);
     if (goal.id === 37) executeThrow(goal);
     if (!(goal.id in PLAN_OF)) return;
+    // BabyGoalPause can start over once after a completed action (0x547b71–0x547bf7).
+    if (goal.id === 19 && goal.status === 3 && !goal.tries && page.energy() < 25 && percent(page) < 75) {
+      goal.tries++;
+      again(goal);
+    }
     if (goal.id === 36 && goal.status === 3) {
       // Recheck the room after teaching. A second copy can now be closest.
       const toy = page.findWant(goal.lesson.concept);
@@ -2150,6 +2156,15 @@ export function createGoalManager(page) {
     // BabyGoalIdle stores action 10 for its plan (0x546fb9), and BabyGoalCry deletes every goal after it
     // (DeleteAllGoalsBeyondIndex(0, false), 0x5443b4).
     if (goal.id === 14) goal.plan.value = 10;
+    if (goal.id === 19) {
+      // A dirty diaper usually replaces the sitting pause with the same fuss as a walk (0x54794a–0x547b6c).
+      goal.plan.value = 48;
+      if (page.diaper() === 1 && percent(page) < 90) {
+        goal.plan.value = 695;
+        const seconds = rand2(3, 6, page.random);
+        page.feel(percent(page) < 75 ? 2 : 1, 25, {seconds});
+      }
+    }
     if (goal.id === 5) deleteAll(0);
     const name = Object.keys(GOAL_IDS).find(key => GOAL_IDS[key] === goal.id);
     if (name) page.started(name);
@@ -2358,6 +2373,19 @@ export function createGoalManager(page) {
     }
     page.started("throwSpriteAtSprite");
   }
+  function maybePause(id, sprite) {
+    // MaybeAddPauseGoal after a goal ends with empty hands (0x5559bb–0x555ee9). These
+    // goal classes clear byte +0x18. A continued activity on the same target also goes straight on.
+    const next = slots[0];
+    if (next.id === -1 || next.priority >= 98 || !page.hasPause?.() || page.heldSprite?.() ||
+        [0, 6, 8, 9, 14, 17, 18, 19, 20, 24, 25, 29, 35, 36, 39].includes(id) ||
+        (sprite && sprite === next.sprite) || next.sprite === "hand" || (next.sprite && page.inHand(next.sprite))) return;
+    // The cursor or an offer within twice the baby's reach usually avoids the wait.
+    const held = page.handToy();
+    if ((next.peer === "hand" || (held && page.toyDistance(held) < 260)) && percent(page) < 90) return;
+    if (percent(page) < 20) addGoal({id: 17, priority: 75});
+    else addGoal({id: 19, priority: 99});
+  }
   function update() {
     // UpdateGoals (0x5ab1f2): with goal processing on, an empty manager draws a new goal (baby slot +0x3d8), and an
     // active goal at priority 60 or 50 returns to 75. A new goal starts its plan; a goal that waited resumes it.
@@ -2376,9 +2404,10 @@ export function createGoalManager(page) {
     if (goal.status !== 1) execute(goal);
     if (goal.status === 0) goal.status = 1;
     if (goal.status === 5) {
-      // A finished goal is deleted. MaybeAddPauseGoal adds no goal to an empty manager (0x555a3f-0x555a47), and the
-      // goals are updated again, which draws the next one.
+      // DeleteGoal copies the waiting goal over this slot. Keep the outgoing target (0x5ab50a–0x5ab559).
+      const {id, sprite} = goal;
       deleteGoal(0);
+      maybePause(id, sprite);
       update();
     } else if (goal.status === 1) updatePlan(goal.plan);
   }
@@ -3513,6 +3542,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     },
     // The poop's diaper status, SetDiaperStatus(1) and SetCurrentWordIWantToSay (diaper and soil below).
     diaper: () => baby.diaper?.status ?? 0,
+    hasPause: () => seat?.state === "floor" && Boolean(scripts?.actions[48]) &&
+      (baby.diaper?.status !== 1 || Boolean(scripts.actions[695])),
     hasRefusal: () => Boolean(scripts?.actions[347]),
     soil,
     beginLesson(phrase) {
@@ -3618,7 +3649,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The suckle (PLANS[37], babyz/illness.md#the-medicine-on-the-pages): brain values 3 and 4, whether the hand holds
     // the sprite, IsLocomotionTargetReached with its second argument set, GetToyDistFromChrzMouth and SuckleSprite1.
     brain: number => brain(number),
-    inHand: toy => scene.dataset?.heldToy === toy.id,
+    inHand: toy => Boolean(toy.id) && scene.dataset?.heldToy === toy.id,
     reached: (toy, move) => targetReached({...move, toy}, drawPoint(heldRect(toy)), true),
     mouthDistance: toy => suckleDistances(toy).toy,
     peerSuckling() {
@@ -10042,7 +10073,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function glanceEvent() {
     // BabySprite::HandleEvents (VA 0x53012b), which RunUpdate calls after HandleBiorhythms (0x58816a), takes the event
     // the glance sent about the toy in the hand (attend). For event 20 it keeps the rest of the shown action of an
-    // active goal 19, the pause, or 17, the look around at the toys, which alone of the two plays on the pages
+    // active goal 19, the pause, or 17, the look around at the toys
     // (ResetStack(0, 5), 0x5304df-0x53053d), and searches the goals of context 0 with the event (0x531036-0x531062,
     // searchEventGoals). The page takes fields 0x4788, 0x46b8 and 0x4744, whose tests come first, as clear, and leaves
     // out the rest of the routine's work for the event before the search (0x530543-0x531030), GotPlayedWith among it,
@@ -10065,7 +10096,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     } else if (handFood(toy) !== undefined ? !eatsOffered : toy.dataset.suckle !== undefined ? !sucklesHeld : !walksLive) {
       return;
     }
-    if (event === 20 && goals.active().id === 17) keepRest();
+    if (event === 20 && [17, 19].includes(goals.active().id)) keepRest();
     searchAndAdd(eventGoalsHere(event, toySprite(toy), {noticed: true}));
   }
   function poopDue() {

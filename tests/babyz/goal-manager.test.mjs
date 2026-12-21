@@ -15,6 +15,7 @@ function page({asleep = false, fails = () => false, words = []} = {}) {
     tick(count = 1) { frames += count; },
     frames: () => frames,
     asleep: () => asleep,
+    hasPause: () => true, handToy: () => null, inHand: () => false, diaper: () => 0, energy: () => 50,
     random() {
       assert.ok(words.length, "unexpected random draw");
       return words.shift();
@@ -707,10 +708,68 @@ test("a running goal a higher one displaces waits with status 2 and resumes when
   goals.addGoal({id: 26, priority: 99, sprite: "ball"});
   assert.deepEqual(goalsOf(goals), [[26, 99, 0], [40, 75, 2]]);
   goals.update();
-  assert.deepEqual(view.calls, [["reach", "ball"]]);
+  assert.deepEqual(view.calls.splice(0), [["reach", "ball"]]);
+  view.words.push(80);
   goals.planFailure();
+  assert.deepEqual(goalsOf(goals), [[19, 99, 1], [40, 75, 2]]);
+  assert.deepEqual(view.calls.splice(0), [["started", "pause"], ["playScript", 48]]);
+  goals.setPlanStepStatus(3);
   assert.deepEqual(goalsOf(goals), [[40, 75, 1]]);
-  assert.deepEqual(view.calls, [["reach", "ball"]]);
+  assert.deepEqual(view.calls, []);
+});
+
+function afterReach(words, {energy = 50, dirty = false, next, held, distance} = {}) {
+  const view = page({words}), goals = createGoalManager(view);
+  Object.assign(view, {
+    diaper: () => dirty ? 1 : 0, energy: () => energy,
+    feel: (...args) => view.calls.push(["feel", ...args]),
+    inHand: toy => toy === held, handToy: () => held, toyDistance: () => distance,
+    turn: () => 0,
+  });
+  if (next !== null) goals.addGoal(next ?? {id: 14, priority: 75});
+  goals.addGoal({id: 26, priority: 99, sprite: "ball"});
+  goals.update();
+  assert.deepEqual(view.calls.splice(0), [["feel", 4, 50, {about: "ball"}], ["reach", "ball"]]);
+  goals.planFailure();
+  return {goals, view};
+}
+
+test("a pause reuses the sitting plan before idle and keeps both automatic looks and speech", () => {
+  const {goals, view} = afterReach([80]);
+  assert.deepEqual(goalsOf(goals), [[19, 99, 1], [14, 75, 0]]);
+  assert.deepEqual(view.calls, [["started", "pause"], ["playScript", 48]]);
+  assert.deepEqual(goals.free, {look: 2, talk: true});
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(goalsOf(goals), [[14, 75, 1]]);
+  assert.equal(goals.active().plan.value, 10);
+});
+
+test("a low-energy pause can repeat once and a dirty diaper can change the action on either pass", () => {
+  const {goals, view} = afterReach([396, 356, 12, 296, 296, 360], {energy: 24, dirty: true});
+  assert.deepEqual(view.calls, [["feel", 2, 25, {seconds: 6}], ["started", "pause"], ["playScript", 695]]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(-2), [["started", "pause"], ["playScript", 48]]);
+  assert.equal(goals.active().tries, 1);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(goalsOf(goals), [[14, 75, 1]]);
+  assert.deepEqual(view.words, []);
+});
+
+test("a pause skips an empty queue, the same target, the player's toy and urgent work without a draw", () => {
+  for (const next of [null, {id: 40, priority: 50, sprite: "ball"}, {id: 40, priority: 50, sprite: "held"},
+                      {id: 40, priority: 98}]) {
+    const {goals} = afterReach([], {next, held: "held", distance: 300});
+    assert.equal(goals.active().id, next ? 40 : -1);
+  }
+});
+
+test("nearby hand play can skip the pause and a look around can take its place", () => {
+  const near = afterReach([356], {held: "other", distance: 259});
+  assert.equal(near.goals.active().id, 14);
+  const far = afterReach([76], {held: "other", distance: 260});
+  assert.deepEqual(goalsOf(far.goals), [[17, 75, 1], [14, 60, 0]]);
+  const continued = afterReach([360, 80], {held: "other", distance: 259});
+  assert.equal(continued.goals.active().id, 19);
 });
 
 test("plan 29 checks the reach from the next update and fails after more than 10 seconds of 14 updates", () => {
@@ -1737,11 +1796,12 @@ test("from 25 percent the goal that goes before it is goal 37, which throws the 
   assert.deepEqual(view.calls, [["started", "throwSpriteAtSprite"], ["throwHeld", null]]);
   const {phase, ends, plan} = goals.active();
   assert.deepEqual([phase, ends, plan.id, plan.step, plan.target], [2, false, 41, 5, null]);
-  // The throw's state ends the step, word 0, below 50, ends the plan in step 6, and the goal ends after its plan: the
-  // goal that waited starts.
+  // Word 0 ends the throw in step 6. Word 80 puts the sitting pause ahead of idle.
   view.toy.held = false;
-  view.words.push(0);
+  view.words.push(0, 80);
   view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.splice(0), [["started", "pause"], ["playScript", 48]]);
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["started", "idle"], ["playScript", 10]]);
   assert.deepEqual(goalsOf(goals), [[14, 75, 1]]);

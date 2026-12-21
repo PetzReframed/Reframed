@@ -1553,6 +1553,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                             idle, sitting, lifts = (idle_groups(sources, master, candidate.get("cribGroups", {}))
                                                     if scripts else ([], {}, {}))
                             if idle:
+                                # BabyGoalPause uses the same sitting groups and eye cues as idle.
+                                scripts.update(metascripts(sources, (48,)))
                                 candidate["scripts"] = {"actions": scripts, "frames": sitting}
                                 # The baby's voice and the entry's follow-up join when all the vocal actions, the
                                 # follow-up's metascripts and the groups of the actions its scripts play are there.

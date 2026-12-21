@@ -207,10 +207,14 @@ class InstalledActionSchedulerTests(unittest.TestCase):
                                (0x160, 0x42d720), (0x394, 0x4113d0)):
             self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
 
-    def test_default_goals_register_in_order_with_their_ids_vtables_and_filters(self):
+    def goal_constructors(self):
         calls = [ins.op_str for ins in self.decoder.disasm(self.read(0x5a516a, 3347), 0x5a516a) if ins.mnemonic == "call"]
         constructors = [int(calls[i - 1], 16) for i, target in enumerate(calls) if target == "0x5a481a"]
         self.assertEqual(len(constructors), len(GOAL_FILTERS))
+        return constructors
+
+    def test_default_goals_register_in_order_with_their_ids_vtables_and_filters(self):
+        constructors = self.goal_constructors()
         for index, constructor in enumerate(constructors):
             code = [(ins.mnemonic, ins.op_str) for ins in self.decoder.disasm(self.read(constructor, 0x60), constructor)]
             vtable = GOAL_VTABLES + 0x14 * index
@@ -220,6 +224,95 @@ class InstalledActionSchedulerTests(unittest.TestCase):
         for index in ZERO_FILTERS:
             start = GOAL_FILTERS[index]
             self.assertEqual(self.at(start + 7, start + 0xc), [("xor", "eax, eax"), ("ret", "0x24")], index)
+
+    def test_pause_flags_of_registered_goals(self):
+        # MaybeAddPauseGoal reads the registered Goal, separate from the running GoalToken.
+        # The base permits a pause after the goal (+0x18). Only these constructors opt out.
+        def flags(address):
+            fields = {}
+            for ins in self.decoder.disasm(self.read(address, 0x120), address):
+                if ins.mnemonic == "ret":
+                    break
+                if ins.mnemonic == "mov" and ins.op_str.startswith("byte ptr ["):
+                    target, value = ins.op_str.split(", ")
+                    for offset in (0x15, 0x18, 0x19):
+                        if target.endswith(f" + {offset:#x}]"):
+                            fields[offset] = value
+            return fields
+
+        self.assertEqual(flags(0x5aa69f), {0x15: "0", 0x18: "1", 0x19: "0"})
+        skip = (0, 6, 8, 9, 14, 17, 18, 19, 20, 24, 25, 29, 35, 36, 39)
+        for index, constructor in enumerate(self.goal_constructors()):
+            self.assertEqual(flags(constructor), {0x18: "0"} if index in skip else {}, index)
+
+    def test_maybe_add_pause_goal_with_empty_hands(self):
+        # GetActiveGoal must find a successor. Check its +0x19 and the previous goal's +0x18.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x3dc), 0x555599)
+        self.assertEqual(self.at(0x5555d2, 0x5555da, 0x555a3f, 0x555a47, 0x555a6d, 0x555a84, 0x555a97, 0x555aae),
+                         [("call", "dword ptr [edx + 0x448]"), ("je", "0x5559bb"),
+                          ("call", "dword ptr [eax + 0x928]"), ("je", "0x5561e4"),
+                          ("mov", "cl, byte ptr [eax + 0x19]"), ("jne", "0x5561e4"),
+                          ("mov", "cl, byte ptr [eax + 0x18]"), ("je", "0x5561e4")])
+        # Skip a matching non-null target, the cursor and anything held by the cursor.
+        self.assertEqual(self.at(0x555ab4, 0x555ab8, 0x555abd, 0x555ac0, 0x555ad8, 0x555ae5),
+                         [("cmp", "dword ptr [ebp + 0xc], 0"), ("je", "0x555ac6"),
+                          ("cmp", "eax, dword ptr [ebp - 0x10]"), ("je", "0x5561e4"),
+                          ("call", "dword ptr [eax + 0x438]"), ("jne", "0x5561e4")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x438), 0x5d60c9)
+        self.assertEqual(self.at(0x5d60e0, 0x5d60e6, 0x5d60ec, 0x5d60f1),
+                         [("call", "dword ptr [edx + 0x28c]"), ("cmp", "eax, dword ptr [0x7c71a0]"),
+                          ("je", "0x5d60f9"), ("cmp", "eax, dword ptr [0x7c71a0]")])
+        # Either cursor reference or a distance below twice field 0x46b0 activates the extra 90% veto.
+        self.assertEqual(self.at(0x555b22, 0x555b27, 0x555b38, 0x555b3d, 0x555b42, 0x555b53),
+                         [("mov", "eax, dword ptr [edx + 0x14]"), ("cmp", "eax, dword ptr [0x7c71a0]"),
+                          ("jne", "0x555b91"), ("mov", "eax, dword ptr [edx + 0x24]"),
+                          ("cmp", "eax, dword ptr [0x7c71a0]"), ("jne", "0x555b91")])
+        self.assertEqual(self.at(0x555b0b, 0x555b59, 0x555b6d, 0x555b79, 0x555b7f, 0x555b81, 0x555b83),
+                         [("mov", "eax, dword ptr [0x7c8574]"), ("je", "0x555b85"),
+                          ("call", "dword ptr [edx + 0x41c]"), ("mov", "edx, dword ptr [ecx + 0x46b0]"),
+                          ("shl", "edx, 1"), ("cmp", "eax, edx"), ("jl", "0x555b91")])
+        self.assertEqual(self.at(0x555ba7, 0x555bab, 0x555c10, 0x555c26, 0x555c37, 0x555c39, 0x555c49, 0x555c56),
+                         [("cmp", "dword ptr [ecx + 0x38], 0x62"), ("jge", "0x5561e4"),
+                          ("mov", "dl, byte ptr [ecx + 0x15]"), ("jne", "0x5561e4"),
+                          ("je", "0x555c5c"), ("push", "0x5a"),
+                          ("call", "dword ptr [eax + 0x394]"), ("jne", "0x5561e4")])
+        # A 20% draw adds LookAroundAtToys at 75. The other branch adds Pause at 99.
+        self.assertEqual(self.at(0x555c5c, 0x555c6c, 0x555c79),
+                         [("push", "0x14"), ("call", "dword ptr [edx + 0x394]"), ("je", "0x555e47")])
+        for start, priority, goal in ((0x555cd1, 75, 17), (0x555e99, 99, 19)):
+            self.assertEqual(self.at(start, start + 2, start + 0x11, start + 0x50),
+                             [("push", hex(priority)), ("push", hex(goal)), ("call", "0x5a9f57"),
+                              ("call", "dword ptr [eax + 0x10]")])
+
+    def test_pause_plays_a_metascript_and_can_repeat_once_at_low_energy(self):
+        # BabyGoalPause::Execute keeps the current action and selects plan 21. Only rotation 1
+        # makes the 90% draw for action 695. The other path plays action 48.
+        self.assertEqual(self.slot(GOAL_VTABLES + 19 * 0x14, 4), 0x5478c8)
+        self.assertEqual(self.at(0x54792e, 0x547935, 0x547937, 0x547941, 0x54794a, 0x547959, 0x54795f, 0x547962),
+                         [("mov", "byte ptr [eax + 0x15c], 1"), ("push", "5"), ("push", "0"),
+                          ("call", "dword ptr [edx + 0x98]"), ("mov", "dword ptr [eax + 0x44], 0x15"),
+                          ("call", "dword ptr [edx + 0x160]"), ("cmp", "eax, 1"), ("jne", "0x547b4e")])
+        self.assertEqual(self.at(0x54797b, 0x54797e, 0x547988, 0x547991, 0x547b51, 0x547b5b, 0x547b65),
+                         [("cmp", "edx, 0x5a"), ("setl", "al"), ("je", "0x547b4e"),
+                          ("mov", "dword ptr [ecx + 0x68], 0x2b7"), ("mov", "dword ptr [eax + 0x68], 0x30"),
+                          ("mov", "dword ptr [ecx + 0x6c], 1"), ("mov", "dword ptr [edx + 0x70], 0")])
+        # Plan +0x30 selects the starting step and +0x2c skips the idle goal's look change.
+        self.assertEqual(self.at(0x56f47f, 0x56f4cf, 0x56f4d3, 0x56f502, 0x56f50e),
+                         [("cmp", "dword ptr [edx + 0x30], 1"), ("cmp", "dword ptr [ecx + 0x2c], 0"),
+                          ("jne", "0x56f4e5"), ("mov", "edx, dword ptr [ecx + 0x28]"),
+                          ("call", "dword ptr [edx + 0x814]")])
+        # Success may start again at energy below 25 and a draw below 75. Failure ends the goal.
+        self.assertEqual(self.at(0x547b71, 0x547b7f, 0x547b8b, 0x547b92, 0x547b94, 0x547b98,
+                                 0x547bad, 0x547bb0, 0x547bba),
+                         [("push", "0"), ("call", "dword ptr [edx + 0x84c]"),
+                          ("cmp", "dword ptr [eax + 0x158], 0"), ("jne", "0x547bf4"),
+                          ("cmp", "dword ptr [ebp - 0x14], 0x19"), ("jge", "0x547bf4"),
+                          ("cmp", "edx, 0x4b"), ("setl", "al"), ("je", "0x547bf4")])
+        self.assertEqual(self.at(0x547bbf, 0x547bc5, 0x547bcb, 0x547bd4, 0x547bef, 0x547bf7, 0x547c03),
+                         [("mov", "edx, dword ptr [ecx + 0x158]"), ("add", "edx, 1"),
+                          ("mov", "dword ptr [eax + 0x158], edx"), ("mov", "dword ptr [ecx + 0x34], 0"),
+                          ("call", "dword ptr [eax + 0x14]"), ("mov", "dword ptr [ecx + 0x34], 5"),
+                          ("mov", "dword ptr [edx + 0x34], 5")])
 
     def test_filters_answer_only_their_search_contexts(self):
         for address, context in ((0x542d82, 3), (0x54386e, 0), (0x543f2c, 3), (0x544548, 0), (0x546316, 3),

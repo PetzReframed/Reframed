@@ -14,6 +14,11 @@ const draws = words => () => {
 
 // The idle goal's metascripts as tools/babyz/entry_animation.py metascripts reads them from the game's scripts.
 const SCRIPTS = {
+  48: [2, 1, 3].map(sit => [
+    ["lookAtUser0"], ["cueCode1", 23], ["playAction2", sit, 1],
+    ["startBlockChance1", 25], ["playAction2", 11, 1], ["playAction2", sit, 1], ["endBlock0"],
+    ["startBlockChance1", 30], ["startBlockChance1", 50], ["cueCode1", 25], ["endBlock0"],
+    ["playAction2", 12, 1], ["playAction2", sit, 1], ["cueCode1", 23], ["playAction2", sit, 1], ["endBlock0"]]),
   10: [[["cueCode1", 23], ["playAction2", 11, 1], ["playActionStore2", 9, 1],
         ["playActionRecall2", 9, ["rand2", 1, 2]]]],
   9: [[["startBlockLoop1", ["rand2", 1, 3]], ["playAction2", 11, 1], ["playAction2", 15, ["rand2", 1, 3]],
@@ -3702,9 +3707,13 @@ test("a baby that cannot crawl cannot turn with the toy, and goal 37 throws it b
   assert.deepEqual(baby.resumes(), ["playWithSprite", "throwSpriteAtSprite"]);
   assert.deepEqual(baby.sent("toy-swat"), [{toy: "ball", dx: -24, dy: -64}]);
   assert.deepEqual(baby.updates(2), [["idle-2-0"], ["idle-2-0"]]);
-  // Goal 37 ends with its plan, and the babble that waited behind it starts.
+  // The throw ends. Play the transition and the sitting action before starting the waiting babble.
   baby.update();
-  assert.deepEqual(baby.resumes().slice(-2), ["throwSpriteAtSprite", "babble"]);
+  assert.equal(baby.href(), "#idle-2-4-0");
+  baby.update();
+  assert.equal(baby.href(), "#idle-4-0");
+  baby.update();
+  assert.deepEqual(baby.resumes().slice(-3), ["throwSpriteAtSprite", "pause", "babble"]);
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
 });
 
@@ -4307,7 +4316,10 @@ test("stage 6 yields to the baby's own wish to sleep at the end of a balance", (
   baby.nodes["babyz-storage"].dataset.energy = "20";
   baby.state.diaper.block = 0;
   baby.update();
-  assert.deepEqual(baby.resumes(), ["tryToStandAndWalk", "sleep"]);
+  assert.deepEqual(baby.resumes(), ["tryToStandAndWalk", "pause"]);
+  // At energy 20 the baby can take a second pause before falling asleep.
+  baby.updates(5);
+  assert.deepEqual(baby.resumes(), ["tryToStandAndWalk", "pause", "pause", "sleep"]);
   assert.deepEqual(baby.sent("development"), []);
 });
 
@@ -4356,7 +4368,9 @@ test("interrupting the stage 6 fall with pickup or sleep leaves the stage alone"
       // Select sleep and decline the extra 15% activity draw on this same update.
       baby.words.unshift(0, 60);
       baby.update();
-      assert.equal(baby.resumes().at(-1), "sleep");
+      assert.equal(baby.resumes().at(-1), "pause");
+      baby.updates(3);
+      assert.deepEqual(baby.resumes().slice(-3), ["pause", "pause", "sleep"]);
     } else {
       touchStandingBaby(baby, "pointerdown", 1);
       assert.equal(baby.href(), "#held-reference-0");

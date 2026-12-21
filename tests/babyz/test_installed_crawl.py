@@ -703,7 +703,8 @@ class RebuiltCrawlActionTests(CrawlInputs):
                                         include_crawl=True, include_grab=True, include_tray=house)
                 candidate = entry["candidates"][0]
                 self.assertEqual(candidate["scripts"]["toyLanding"], {"cue": 1})
-                self.assertLessEqual({"401", "478", "380", "12", "13"}, candidate["scripts"]["actions"].keys())
+                self.assertLessEqual({"401", "478", "380", "12", "13", "695"}, candidate["scripts"]["actions"].keys())
+                self.assertEqual(len(candidate["scripts"]["actions"]["48"]), 3)
                 self.assertEqual(len(candidate["vocalActions"]["379"]), 17)
                 self.assertEqual(candidate["scripts"]["variants"]["504"], ["book-504-0-", "book-504-1-"])
                 self.assertEqual("549" in candidate["scripts"]["actions"], house)

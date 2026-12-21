@@ -156,6 +156,14 @@ The goal goes before the first slot whose priority is lower than its own, or, fr
 3. Unless the status is 1, the goal's `Execute` runs through `DispatchGoals` (baby slot `+0x3f8`). At status 0 it sets byte `0x15c` and selects its plan, and a plan that succeeded (3) or failed (4) gives the goal status 5. A new goal then takes status 1.
 4. A goal of status 5 is deleted, `MaybeAddPauseGoal` (baby slot `+0x3dc`) adds none to an empty manager (`0x555a3f–0x555a47`), and `UpdateGoals` runs again, which draws the next goal in the same update. Any other goal runs its plan.
 
+**Between activities.** When a baby finishes a throw, a reach or a standing attempt, watch what happens before the next activity. On the floor with empty hands, the baby can sit for a moment or look around. There is no delay when the queue is empty. A request at priority 98 or higher, a return to the same toy or a toy in the player's hand also skips the pause.
+
+`MaybeAddPauseGoal` reads the type and target of the goal that just ended, saved before the queue moves (`0x5ab50a–0x5ab559`). A goal class can rule out a pause by clearing byte `+0x18`. For a nearby offer within 260 pixels a draw below 90 skips the wait. Otherwise a draw below 20 adds Look Around at 75. The remaining draws add Pause at 99 (`0x5559bb–0x555ee9`).
+
+Goal 19 uses plan 21 with the ordinary look mode. The house prepares action 48 from the stock scripts. Its three variants sit with actions 2, 1 and 3. With a dirty diaper a draw below 90 gives action 695 and a short unhappy expression. After a successful pause, a baby below 25 energy has a 75 percent chance of repeating it once (`0x54792b–0x547c03`). Looking at an offer during either Pause or Look Around keeps the rest of the current action.
+
+The [stock checks](../../tests/babyz/check_installed_action_scheduler.py) compare the 41 class flags, priority and distance gates, actions and repeat count. The [room tests](../../tests/babyz/idle-goal.test.mjs) follow the sitting frames through to babbling or sleep. This path requires the pause scripts. The separate check for a baby still holding something after a goal ends remains outside this comparison.
+
 **Running the plan.** A plan's step is four times its step number plus a phase: 0 when the step starts, 1 while it runs, 2 when it succeeded and 3 when it failed. `UpdatePlan` (slot `+0x50`, `0x5adee4`) counts the seconds as shell updates since the start divided by 14. It then switches on the plan's status (jump table at `0x5ae0c1`):
 
 - Status 0 starts step 0.
