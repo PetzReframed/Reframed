@@ -33,7 +33,7 @@ import {adoptionFields, checkBabyCopy, editCareFields, nativeWardrobe, nativeWor
   validAge, validDevelopment, validDiaperClock, validFoodChoice, validStrength, validToyChoice, validVisits} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
-import {hasDependentPortrait, parseAdoptionCode, readBabySaveParts, renameBabySave, savedBabyCode} from "./save-copy.mjs";
+import {adoptionUuid, hasDependentPortrait, parseAdoptionCode, readBabySaveParts, renameBabySave, savedBabyCode} from "./save-copy.mjs";
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
 import {houseHeadshot} from "./live-models.mjs";
@@ -219,6 +219,8 @@ function launchDay(seconds) {
   const date = new Date(seconds * 1000), year = date.getFullYear();
   return (Date.UTC(year, date.getMonth(), date.getDate()) - Date.UTC(year, 0, 1)) / 86400000;
 }
+
+const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
 
 function sameBaby(kept, own) {
   const a = readBabySaveParts(kept), b = readBabySaveParts(own);
@@ -615,6 +617,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (adoptionId && kept) keepProgress();
     keepSetting(babyzDiaperKey(baby.id), String(diaper), spotLists !== undefined);
   });
+  // The starter shares its identity across every stock house. CU has no adoption code.
+  const transferable = adoptionId && adoptionId !== first && appearance;
   if (baby && (naming || companion)) {
     if (adoptionId) {
       // A stock baby's identity survives changes of name, appearance, house selection and backup.
@@ -638,6 +642,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     };
     const key = babyzRelationsKey(baby.id);
     section.relations = babyzRelations(baby.id, previous.get(key), value => keepSetting(key, value, false), savedRelations);
+    // A playmate imported from another house may already know this adoption by its export UUID.
+    if (transferable) section.relations.uuid = hex(adoptionUuid(adoptionId));
   }
   // A stored -1 explicitly clears a prepared favorite. Even an empty toy choice has its own time.
   const food = favoriteFood ?? savedCare?.favoriteFood, toy = favoriteToy ?? savedCare?.favoriteToy;
@@ -746,8 +752,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   const downloadAdoption = doc.getElementById("babyz-download-adoption");
   const exportBaby = doc.getElementById("babyz-export-baby");
   const cache = doc.getElementById("babyz-adoption-cache");
-  // The starter shares its identity across every stock house. CU has no adoption code.
-  const canExport = adoptionId && adoptionId !== first && appearance && cache && catalog && live;
+  const canExport = transferable && cache && catalog && live;
   const nameInput = doc.getElementById("babyz-stock-name");
   const appearanceInput = doc.getElementById("babyz-stock-appearance");
   const list = doc.getElementById("babyz-stock-list");
@@ -852,8 +857,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       if (move) storage.removeItem(from);
       book?.renamed(adoptionName, name);
     }
-    const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(32)),
-      byte => byte.toString(16).padStart(2, "0")).join("");
+    const newId = () => hex(crypto.getRandomValues(new Uint8Array(32)));
     function keepChanges(id, additions, returning) {
       // A failed switch must leave the current baby playable, with pending care available to retry.
       flushProgress();

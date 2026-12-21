@@ -112,7 +112,7 @@ The first key list in the association matrix connects a sprite to a list of indi
 
 ## Relationships with other babies
 
-When two imported babies [meet](autonomous-play.md#greeting-a-playmate), the house can check whether one already knows the other. The first of the two 24-byte lists just before the garment names records these relationships. `PetzInfo::StreamOut` writes the count at `+0x954d4` then the entries at `+0x954d0` (`0x6016e0–0x601738`). `StreamIn` reads each entry whole (`0x602787–0x6028b5`).
+When an imported baby [meets a playmate](autonomous-play.md#greeting-a-playmate), the house checks the saved list for that playmate's identifier. Another import uses its original header. A stock adoption eligible for [export](storage.md#download-an-adoption) uses the same identifier the export writes at `0x320`. The first of the two 24-byte lists just before the garment names records these relationships. `PetzInfo::StreamOut` writes the count at `+0x954d4` then the entries at `+0x954d0` (`0x6016e0–0x601738`). `StreamIn` reads each entry whole (`0x602787–0x6028b5`).
 
 | Entry offset | Meaning |
 | --- | --- |

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {checkBabyCopy, editCareFields, readCareFields, readSavedCare} from "../../web/babyz/care-fields.mjs";
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
-import {babySaveHeaderSum, readBabySave, readBabySaveParts, savedBabyCode} from "../../web/babyz/save-copy.mjs";
+import {adoptionUuid, babySaveHeaderSum, readBabySave, readBabySaveParts, savedBabyCode} from "../../web/babyz/save-copy.mjs";
 import {bookKey, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
 import {createBabyState} from "../../web/babyz/entry-playback.mjs";
 import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
@@ -408,6 +408,7 @@ test("an experimental solo transfer needs consent and the current adoption, and 
   assert.equal(downloads[0].name, BABY_NAMES.source + ".baby");
   const bytes = new Uint8Array(await downloads[0].arrayBuffer());
   assert.equal(readBabySave(bytes), BABY_NAMES.source);
+  assert.deepEqual(bytes.slice(0x320, 0x330), adoptionUuid(page.list.value));
   assert.equal(readCareFields(bytes).fullness, 77);
   assert.deepEqual(savedBabyCode(bytes), {appearance: "AB", seed: 1, outfit: [], fatness: 25, twins: false});
   assert.ok(savedBabyLayout(bytes));
@@ -1605,6 +1606,48 @@ test("imported playmates recognize a saved partner and keep newer meetings out o
   const [again, back] = visit();
   assert.deepEqual(again.relations.get(back), recent);
   assert.equal(back.relations.has(again), false);
+});
+
+test("an imported baby recognizes one exported twin across a backup but never the shared starter", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = (target, options) => bound(stockHouse(first), target, {reload() {}, confirm: () => true, ...options});
+  const start = open(storage);
+  start.appearance.value = "WGX";
+  start.rename(BABY_NAMES.kept);
+  const house = open(storage);
+  assert.equal(house.appearance.value, "WGX");
+  house.code("20-rcba-aaaP-eie", BABY_NAMES.other, BABY_NAMES.source);
+  const twins = open(storage), twin = twins.list.value;
+  const sibling = twins.list.options.find(option => option.textContent === BABY_NAMES.source).value;
+  const uuid = adoptionUuid(twin), meeting = {value: 65, lastInteraction: 123};
+  const source = fullBaby({code: "9-jdbc-daem-dgd",
+    relations: [{uuid, ...meeting}, {uuid: adoptionUuid(first), ...meeting}], throws: [{uuid, lastThrow: 0}]});
+  await twins.importBaby(new File([source], readBabySave(source) + ".baby"));
+  const imported = storage.getItem(HOUSE_BABY_KEY);
+  function visit(target, ...ids) {
+    const guests = ids.map(() => roomPage("Playroom"));
+    const main = open(target, {bindPlaymates(doc, {bind}) {
+      guests.forEach((guest, index) => assert.ok(bind(guest.doc, ids[index])));
+    }});
+    return [main, ...guests].map(page => createBabyState(page.doc));
+  }
+  const [host, known, other] = visit(storage, twin, sibling);
+  assert.deepEqual(host.relations.get(known), {...meeting, lastThrow: 0});
+  assert.equal(host.relations.has(other), false);
+  assert.equal(known.relations.has(host), false);
+  assert.equal(storage.getItem(babyzRelationsKey(imported)), null);
+
+  const {file} = await exportBabyzBackup({storage}), restored = memoryStorage();
+  await restoreBabyzBackup({file, storage: restored, houseFirst: first});
+  open(restored).switch(twin);
+  const [selected, guest, starter] = visit(restored, imported, first);
+  assert.deepEqual(guest.relations.get(selected), {...meeting, lastThrow: 0});
+  assert.equal(guest.relations.has(starter), false);
+  const newer = {value: 0, lastInteraction: 1_000_000_000};
+  guest.relations.set(selected, newer);
+  const [again, back] = visit(restored, imported);
+  assert.deepEqual(back.relations.get(again), newer);
 });
 
 test("the Playroom refuses damaged or unregistered native playmates and stops saving after an import changes", async () => {
