@@ -590,6 +590,52 @@ class InstalledCrawlTests(CrawlInputs):
                          [("mov", "ecx, dword ptr [eax + 0x7618]"), ("push", "0x3e8"), ("call", "0x4ae49d"),
                           ("mov", "byte ptr [ecx + 0x760c], 0"), ("push", "0x21"), ("call", "0x5885da")])
 
+    def test_wait_below_the_horizon_resumes_the_approach_or_gives_up(self):
+        # ResetLocomoteVariables0 clears the exception. Only the approaches to the Record Player, a toy under
+        # investigation, a picture book and a teaching target set it before LocomoteToSprite1.
+        self.assertEqual(self.at(0x52d999, 0x56a73d, 0x56e92e, 0x56fde4, 0x5781bd),
+                         [("mov", "byte ptr [ecx + 0x4629], 0")] +
+                         [("mov", "byte ptr [ecx + 0x4629], 1"), ("mov", "byte ptr [edx + 0x4629], 1")] * 2)
+        self.assertEqual(self.at(0x56a75f, 0x56e95a, 0x56fe06, 0x5781ef),
+                         [("call", "dword ptr [eax + 0x7ec]"), ("call", "dword ptr [edx + 0x7ec]")] * 2)
+        # State 33 moves the waypoint 30 below the horizon only when the target's bottom is above it.
+        # Reaching that point starts state 54 unless the exception is set or the target is on a shelf.
+        self.assertEqual(self.at(0x5616e1, 0x5619d9, 0x5619dc, 0x5619e1, 0x5619f0, 0x5619f8, 0x5619fa, 0x5619fb),
+                         [("mov", "byte ptr [ebp - 0x20], 0"), ("cmp", "eax, dword ptr [ebp - 0x60]"),
+                          ("jle", "0x5619fe"), ("add", "ecx, 0x1e"), ("mov", "al, byte ptr [edx + 0x4629]"),
+                          ("sbb", "eax, eax"), ("inc", "eax"), ("mov", "byte ptr [ebp - 0x20], al")])
+        self.assertEqual(self.at(0x562bd2, 0x562bdd, 0x562c01, 0x562c0e, 0x562c10, 0x562c15),
+                         [("mov", "edx, dword ptr [ebp - 0x20]"), ("je", "0x562c80"),
+                          ("call", "dword ptr [edx + 0x450]"), ("jne", "0x562c80"), ("push", "0x36"), ("call", "0x5885da")])
+        # Push the core pose and track the target. Script states 23 and 26 use action 283 after a walk.
+        self.assertEqual(self.at(0x563898, 0x5638a2, 0x5638b1, 0x5638b7, 0x5638c1, 0x5638ca),
+                         [("push", "0"), ("call", "dword ptr [eax + 0x994]"), ("call", "dword ptr [edx + 0x8e8]"),
+                          ("push", "0"), ("call", "dword ptr [edx + 0x6dc]"), ("mov", "dword ptr [eax + 0x7614], 0")])
+        self.assertEqual([self.read(0x59450a + state - 2, 1) for state in (23, 26)], [b"\x04"] * 2)
+        self.assertEqual(struct.unpack("<I", self.read(0x5944d2 + 4 * 4, 4))[0], 0x594381)
+        self.assertEqual(self.at(0x594391, 0x594397), [("cmp", "dword ptr [ebp + 8], 0"), ("mov", "eax, 0x11b")])
+        sources, master = self.sources()
+        (_, _, _, frames), = chair_frames(sources, master, [("wait-", 283, 23, 23)])
+        self.assertEqual([frame[0] for frame in frames], list(range(7046, 7064)))
+        # Before each pop, resume state 33 through ResetStack(0, 5) once the original target's center descends
+        # strictly below the horizon. A center on the horizon keeps the baby waiting.
+        self.assertEqual(self.at(0x5638e9, 0x563902, 0x56392d, 0x563936, 0x563939, 0x56393b, 0x56393d, 0x563947,
+                                 0x56394d, 0x563952, 0x563968),
+                         [("mov", "eax, dword ptr [edx + 0x4680]"), ("call", "dword ptr [edx + 0x420]"),
+                          ("call", "dword ptr [edx + 0x78]"), ("cmp", "eax, dword ptr [ebp - 0xc]"), ("jge", "0x56395c"),
+                          ("push", "5"), ("push", "0"), ("call", "dword ptr [edx + 0x98]"), ("push", "0x21"),
+                          ("call", "0x5885da"), ("call", "dword ptr [edx + 0x578]")])
+        # Test the previous count, so the first 25 percent failure draw comes after the fourth complete action.
+        self.assertEqual(self.at(0x56398d, 0x56399c, 0x5639a2, 0x5639a8, 0x5639ab, 0x5639ad, 0x5639c0, 0x5639cf),
+                         [("mov", "edx, dword ptr [ecx + 0x7614]"), ("add", "ecx, 1"),
+                          ("mov", "dword ptr [eax + 0x7614], ecx"), ("cmp", "edx, 2"), ("jle", "0x5639ea"),
+                          ("call", "dword ptr [0x6c842c]"), ("cmp", "edx, 0x19"), ("push", "4")])
+        # Repeat the core pose, split the look evenly between target and player and pop again in this update.
+        self.assertEqual(self.at(0x5639f4, 0x563a03, 0x563a1c, 0x563a29, 0x563a35, 0x563a45, 0x563a57),
+                         [("call", "dword ptr [edx + 0x994]"), ("call", "dword ptr [edx + 0x8e8]"),
+                          ("cmp", "edx, 0x32"), ("je", "0x563a3d"), ("call", "dword ptr [edx + 0x6dc]"),
+                          ("call", "dword ptr [edx + 0xf4]"), ("call", "dword ptr [edx + 0x578]")])
+
     def test_the_addresses_the_crawl_cites(self):
         # GetNearestActionForCorePose lifts a baby in script state 5 with the case of state 4, action 18
         # (byte table at VA 0x59450a by state less 2, jump table at VA 0x5944d2).

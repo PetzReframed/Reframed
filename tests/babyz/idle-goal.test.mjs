@@ -304,7 +304,7 @@ const SPINS = {363: {group: "spin-363-", aim: [2, 4], pivot: [2, 71]},
 // the third of the balls whose points the frames give, at the model origin.
 const WALK_GROUPS = {"walk-3-23-": [1, "3,23"], "walk-4-23-": [1, "4,23"], "walk-23-26-": [1, "23,26"],
                      "walk-26-23-": [1, "26,23"], "walk-23-4-": [1, "23,4"], "walk-432-0-": [4, "26,26"],
-                     "walk-432-1-": [4, "26,26"], "crawl-71-0-": [4, "5,5"],
+                     "walk-432-1-": [4, "26,26"], "walk-283-": [3, "23,23"], "crawl-71-0-": [4, "5,5"],
                      "crawl-71-1-": [4, "5,5"], "crawl-72-": [4, "5,5"]};
 const WALK = {groups: [{group: "walk-432-0-", aim: [1, 3]}, {group: "walk-432-1-", aim: [1, 3]}], aimBall: 4};
 // The pick-up and the swat (tools/babyz/entry_animation.py PICK_ACTIONS and SWAT_GROUPS). Action 247 has six frames
@@ -441,7 +441,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry || book ? CRY_FRAMES : {}),
              ...(instrument ? {505: "piano-505-", 516: "piano-516-", 517: "piano-517-",
                                518: "piano-518-", 528: "drum-528-", 529: "drum-529-", 530: "drum-530-"} : {}),
-             ...(hold ? HOLD_FRAMES : {}), ...(blocks ? blockFrames : {}),
+             ...(walk ? {283: "walk-283-"} : {}), ...(hold ? HOLD_FRAMES : {}), ...(blocks ? blockFrames : {}),
              ...(clothes || (instrument && book) ? {525: "clothes-525-"} : {}), ...(clothes ? {417: "clothes-417-"} : {})},
     ...(hold ? {hold: HOLD} : {}),
     ...(voice ? {followUp: 73} : {}),
@@ -4380,6 +4380,48 @@ test("a baby walks to a toy with action 432, turning toward it as it goes, until
   assert.ok(Math.abs(last + 64) <= 32, `the walk ended at turn ${last}`);
   const x = Number(/^translate\((\S+) 650\)$/.exec(place)[1]);
   assert.ok(x >= 595 && x <= 605, `the walk ended at x ${x}`);
+});
+
+function waitForRaisedToy() {
+  const toy = movableToy(650, 580), toys = [toy];
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys,
+                         words: [...PLAY_WORDS, ...Array(1300).fill(0)]});
+  baby.moveTo(300, 630);
+  baby.entered();
+  for (let i = 0; i < 260 && baby.href() !== "#walk-283-1"; ++i) baby.update();
+  assert.equal(baby.href(), "#walk-283-1");
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+  return {baby, toy, toys};
+}
+
+test("a baby stops waiting when a raised toy disappears or a playmate takes it", () => {
+  for (const remove of [true, false]) {
+    const {baby, toy, toys} = waitForRaisedToy();
+    if (remove) toys.pop();
+    else toy.dataset.babyHolder = "playmate1-";
+    const next = baby.updates(4).flat();
+    assert.ok(!next.includes("walk-283-1"));
+    assert.ok(baby.resumes().length > 1);
+    assert.equal(baby.heldBall(), undefined);
+  }
+});
+
+test("a baby watches a raised toy until its center crosses below the horizon and resumes the same approach", () => {
+  const {baby, toy} = waitForRaisedToy();
+  // The rectangle overlaps the floor, but the center at the horizon does not end the wait.
+  toy.setAttribute("transform", "translate(900 600)");
+  assert.deepEqual(baby.updates(2), [["walk-283-2"], ["walk-283-1"]]);
+  toy.setAttribute("transform", "translate(900 601)");
+  assert.deepEqual(baby.updates(3), [["walk-283-2"], ["walk-23-26-0"], ["walk-432-0-1"]]);
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+});
+
+test("a baby gives up on a raised toy only after four complete waiting actions", () => {
+  const {baby} = waitForRaisedToy();
+  assert.deepEqual(baby.updates(7).flat(), ["walk-283-2", "walk-283-1", "walk-283-2", "walk-283-1",
+                                           "walk-283-2", "walk-283-1", "walk-283-2"]);
+  assert.notDeepEqual(baby.update(), ["walk-283-1"]);
+  assert.ok(baby.resumes().length > 1);
 });
 
 test("a baby goes to the point below the horizon under a toy that rests above it, not to the toy", () => {

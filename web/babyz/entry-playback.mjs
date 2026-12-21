@@ -807,8 +807,8 @@ function waitingForToy(plan, page, sprite, seconds) {
 // The walk of the suckle plan's step 0 (PLANS[37]): ResetLocomoteVariables0 leaves a reach of 100 and screen area 1
 // (VA 0x52d84a), and the plan sets the angle tolerance, field 0x4614, to 64 and the range of turns, fields 0x460c and
 // 0x4610, to -64 to 64 (0x57646a-0x576487).
-const INVESTIGATE_WALK = {reach: 100, tolerance: 32, area: 1, sit: true};
-const LESSON_WALK = {reach: 100, tolerance: 32, area: 1, sit: true, low: -128, high: 128};
+const INVESTIGATE_WALK = {reach: 100, tolerance: 32, area: 1, sit: true, waitBelow: false};
+const LESSON_WALK = {...INVESTIGATE_WALK, low: -128, high: 128};
 const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
 
 // The plans' steps that the page plays. A plan counts 4 x step + phase, the phase 0 when a step starts, 1 while it
@@ -1831,8 +1831,8 @@ const PLANS = {
   // Execute turns automatic talking off and sets the look mode to 1 (slots +0x524 and +0x514, 0x56a635, 0x56a645). Step
   // 0 first answers a cry for the player or a matching want (0x56a685-0x56a719).
   // It resets the locomotion variables, sets the reach at field 0x4608 to 200
-  // and byte 0x4629, with which state 33 ends the walk to a target above the horizon below it, as the page's walk
-  // does, and goes to the player with LocomoteToSprite1 (0x56a727-0x56a75f). While the baby goes, step 1 asks once at
+  // and sets byte 0x4629 to skip the wait under a raised target. It goes to the Record Player with
+  // LocomoteToSprite1 (0x56a727-0x56a75f). While the baby goes, step 1 asks once at
   // a percent draw below 5 for sound PickFrom3(23, 23, 111) and gives the baby emotion 0 about the player at strength
   // 100 for 42 updates (0x56a76a-0x56a89c). Step 2 takes the music style of the record on the player (GetMusicStyle,
   // VA 0x63bfcf): the baby dances to styles 0 and 1 and may sing along to style 1, which field +0x28 (`value`) keeps.
@@ -1862,7 +1862,7 @@ const PLANS = {
     const player = goal.sprite;
     if (plan.step === 0) {
       page.gotConcept(player.concept);
-      if (!page.goToSprite(player)) goals.planFailure();
+      if (!page.goToSprite(player, {reach: 200, tolerance: 128, waitBelow: false})) goals.planFailure();
       return;
     }
     if (plan.step === 1) soundOnTheWay(plan, page, player);
@@ -1930,7 +1930,7 @@ const PLANS = {
     else if (plan.step === 0) {
       // Only the approach answers a cry or an ordinary want for a book (0x56fd46-0x56fdc0).
       page.gotConcept(toyConcept(book));
-      if (!page.locomoteToSprite(book, {reach: 200, tolerance: 128, area: 1, sit: false})) goals.planFailure();
+      if (!page.locomoteToSprite(book, {reach: 200, tolerance: 128, area: 1, sit: false, waitBelow: false})) goals.planFailure();
     } else if (plan.step === 1) soundOnTheWay(plan, page, book);
     else if (plan.step === 4) page.readBook(book);
     else if (plan.step === 5 && (page.inHand(book) || !page.facingBook(book))) goals.setupGoToStep(plan, 36);
@@ -7150,8 +7150,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const seconds = rand2(3, 6, random);
       feel(percentChance(75) ? 2 : 1, 25, {seconds});
     } else {
-      const core = corePose();
-      if (core !== 283) pushPlay(core);
+      pushPlay(corePose());
     }
   }
   function locomoteToCursor(low = -30, high = 30) {
@@ -7194,6 +7193,32 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x5630ac-0x563104). AreWeAbleToCrawl (0x44a141) accepts stage 1 and above in skill 0.
     const move = seat.locomote;
     for (;;) {
+      // BabyStateWaitBelowHorizon checks the target's center before every pop (0x5638e9).
+      if (move.state === 54) {
+        if ((move.toy && !toyThere(move.toy)) || (move.sprite && !move.sprite.rect)) {
+          endLocomotion();
+          goals.setPlanStepStatus(4);
+          return;
+        }
+        const [x, y] = drawPoint(targetRect(move));
+        if (y > floorAt(x)) {
+          keepRest();
+          move.state = 33;
+          lookOnTheWay(move, 0);
+          continue;
+        }
+        if (!popFloor()) return;
+        if (++move.waits >= 4 && percentChance(25)) {
+          endLocomotion();
+          goals.setPlanStepStatus(4);
+          return;
+        }
+        pushPlay(corePose());
+        if (percentChance(50)) lookOnTheWay(move, 0);
+        else look("user");
+        popFloor();
+        return;
+      }
       // State 33 uses the last stop before it pops a frame. A blocked final instrument
       // approach fails immediately (0x561c39). Other walks keep the goal during the detour.
       if (move.state === 33 && stopSize && (move.toy || move.point || move.hand)) {
@@ -7217,7 +7242,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       if (move.toy || move.point || move.hand) {
         if (!walkOn(move)) return;
-        if (move.state === 45) continue;
+        if (move.state !== 33) continue;
         if (popFloor() !== null) lookOnTheWay(move, move.distance);
         return;
       }
@@ -7676,7 +7701,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // action 2 in the table's default, as states 3, 13, 16, 24 and 25. States 7 and 31 with a toy use 262 on the
     // house page. The page also takes action 2 in states 9, 11, 12, 14, 27, 35, 41 to 47, 50, 53, 54, 58, 59 and
     // 64 to 66, where the table gives actions 36, 356, 433, 473, 516, 521 and 650.
-    // The pose view holds neither action 283 nor 529.
+    // The walk supplies action 283 and the drum supplies 529 where available.
     const state = seat.script;
     if (carried && carryLive && (state === 7 || state === 31)) return 262;
     return [2, 10, 22, 29, 37, 38, 39].includes(state) ? 1
@@ -7684,7 +7709,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       : [23, 26, 48, 49, 51, 61].includes(state) ? 283 : state === 52 ? 525 : state === 55 ? 529 : 2;
   }
   function locomoteToSprite(toy, {reach, tolerance, area, sit, point = null, watch = null, sprite = null, hand = false,
-                                  low = -128, high = 128, walkFirst = false, mode = 0}) {
+                                  low = -128, high = 128, walkFirst = false, mode = 0, waitBelow = true}) {
     // LocomoteToSprite1 with a toy, in locomotion mode 0: it keeps the rest of the shown action and enters state 27
     // (ResetStack(0, 5), VA 0x52c36c), as with the cursor (locomoteToCursor). Plan 23 sets the sit flag at its 10
     // percent draw (beforeLocomotion). The entry then looks at the target at a percent draw below 75, and otherwise
@@ -7703,7 +7728,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     keepRest();
     beforeLocomotion(sit);
     const move = {state: 27, mode, toy, point, sprite, hand, reach, tolerance, area, watch, low, high, walkFirst,
-                  allowSpin: true, toUser: !percentChance(75)};
+                  allowSpin: true, waitBelow, toUser: !percentChance(75)};
     if (move.toUser) look("user");
     else lookAtTarget(move);
     rotation.target = null;
@@ -7795,8 +7820,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // State 33's completed pop for a toy, in locomotion mode 0 (VA 0x561687). A baby whose draw rectangle lies outside
     // the shell rectangle turns toward the toy's draw point at once and walks on. Otherwise the step ends with status 3
     // once the target is reached (targetReached) and the baby's screen area is 1 or the one the plan asked for, field
-    // 0x4618 (screenArea). The original then starts state 54 for a target it moved below the horizon, which the page
-    // does not play. A baby that goes on sets the rotation fudger's aim rate to 100 (Fudger::SetAimRate, VA 0x4ae5f2),
+    // 0x4618 (screenArea). A baby that goes on sets the rotation fudger's aim rate to 100 (Fudger::SetAimRate, VA 0x4ae5f2),
     // makes the tired draw and pushes targetSprite4 with the target and the selected action. It then calls
     // PetGetsTiredAndHungry(1, 1) (slot +0x8f0, 0x5634dc-0x5634e8).
     // A baby that holds a sprite and cannot crawl ends the step with status
@@ -7821,10 +7845,24 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     } else if (!(rect[0] < shellRight && rect[1] < shellBottom && shellLeft < rect[2] && shellTop < rect[3])) {
       const angle = pointAngle(drawPoint(rect), drawPoint(targetRect(move)));
       turn = angle === 0x7fff ? 0 : angle;
-    } else if (!move.walkFirst && targetReached(move, walkTarget(move)) && [1, move.area].includes(screenArea(drawPoint(rect)))) {
-      endLocomotion();
-      goals.setPlanStepStatus(3);
-      return false;
+    } else if (!move.walkFirst) {
+      const target = walkTarget(move);
+      if (targetReached(move, target) && [1, move.area].includes(screenArea([x, y]))) {
+        // The bottom edge starts the wait, except for plans setting byte 0x4629 (0x562bd2–0x562c15).
+        if (move.waitBelow && targetRect(move)[3] < floorAt(target[0])) {
+          pushPlay(corePose());
+          if (seat.queue.length) {
+            rotation.target = null;
+            move.state = 54;
+            move.waits = 0;
+            lookOnTheWay(move, 0);
+            return true;
+          }
+        }
+        endLocomotion();
+        goals.setPlanStepStatus(3);
+        return false;
+      }
     }
     // State 33 measures the distance to the final target, but turns toward the current waypoint.
     // Action 35 has zero chance and still takes a draw on a long, sharp turn (0x562f21–0x562f84).

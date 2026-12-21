@@ -46,7 +46,7 @@ function investigating(words, size = 40) {
     toySize: () => size,
     locomoteToSprite(item, options) {
       assert.equal(item, toy);
-      assert.deepEqual(options, {reach: 100, tolerance: 32, area: 1, sit: true});
+      assert.deepEqual(options, {reach: 100, tolerance: 32, area: 1, sit: true, waitBelow: false});
       steps.push("approach");
       return true;
     },
@@ -2760,7 +2760,7 @@ test("the baby goes to a picture book, reads until it moves away and watches onc
     goals.addGoal({id: 20, priority: 98, sprite: book});
     goals.update();
     assert.deepEqual(view.calls, [["started", "pictureBook"], ["got", 103],
-                                  ["walk", book, {reach: 200, tolerance: 128, area: 1, sit: false}]]);
+                                  ["walk", book, {reach: 200, tolerance: 128, area: 1, sit: false, waitBelow: false}]]);
     assert.deepEqual([goals.active().ends, goals.active().plan.id, goals.active().plan.step], [false, 24, 1]);
     assert.deepEqual(goals.free, {look: 0, talk: false});
     view.calls.length = 0;

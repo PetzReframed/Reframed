@@ -1701,6 +1701,11 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                             strides, stride_scripts = target_crawl_groups(sources, master)
                                             candidate["scripts"]["variants"].update(stride_scripts)
                                             idle = idle + walk + strides
+                                            # Core pose for script states 23 and 26 while an approached toy is overhead.
+                                            wait = chair_frames(sources, master, [("walk-283-", 283, 23, 23)])
+                                            if wait:
+                                                sitting["283"] = wait[0][0]
+                                                idle += wait
                                             # The reaction to clothes joins the walk where the page asks for the
                                             # changing table, whose room holds the clothes, and the cry plays action
                                             # 285, when its groups and metascripts are all there.
