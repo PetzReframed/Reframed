@@ -11177,7 +11177,12 @@ export function bindEntryPlayback(doc, clock = globalThis) {
                                     () => Math.floor(clock.Math.random() * 32768));
     roomPose.setAttribute("transform", `translate(${x} ${y})`);
   }
-  const number = doc.getElementById("pose-number");
+  const number = doc.getElementById("pose-number"), play = doc.getElementById("pose-play");
+  // The house gives the current room's pose this id even while the baby stays behind in its crib.
+  function currentPose() {
+    const pose = doc.getElementById("room-entry-pose");
+    return pose?.dataset?.babyAbsent === "true" ? null : pose;
+  }
   let shown = 0;
   const playback = createEntryPlayback(frames.length, index => {
     frames[shown].setAttribute("display", "none");
@@ -11186,11 +11191,11 @@ export function bindEntryPlayback(doc, clock = globalThis) {
     slider.value = String(index);
     number.value = frames[index].dataset.frame;
     // The baby the player sees: on the house page this id goes with the player from room to room (house-travel.mjs).
-    doc.getElementById("room-entry-pose")?.setAttribute("href", "#entry-reference-" + index);
+    currentPose()?.setAttribute("href", "#entry-reference-" + index);
   }, clock);
   // The baby of the room the player is in, and the one baby's update count, scripts and voice, which go with it from
   // room to room (babyz/travel.md#one-baby-in-every-room).
-  const shownBaby = () => babies.get(doc.getElementById("room-entry-pose"));
+  const shownBaby = () => babies.get(currentPose());
   const state = createBabyState(doc, () => Math.floor(clock.Math.random() * 32768), shownBaby, clock.performance?.now());
   const bind = pose => bindActor(doc, pose, playback.stop, clock, state);
   doc.addEventListener("babyz-bind-playmate", ({detail}) => {
@@ -11204,18 +11209,25 @@ export function bindEntryPlayback(doc, clock = globalThis) {
     playback.stop();
     const baby = babies.get(event.detail.baby);
     // A baby in its crib stays behind and says so by cancelling the announcement (house-travel.mjs, babyz/sleep.md).
-    if (baby?.staysBehind()) event.preventDefault();
-    else baby?.stop();
+    if (baby?.staysBehind()) {
+      event.preventDefault();
+      // The slider can still show a reference frame. A replay would start another baby update timer.
+      play.disabled = true;
+    } else baby?.stop();
   });
   doc.addEventListener("babyz-baby-arrive", event => babies.get(event.detail.baby)?.arrive(event.detail.room));
-  doc.addEventListener("babyz-baby-return", event => babies.get(event.detail.baby)?.resume());
+  doc.addEventListener("babyz-baby-return", event => {
+    play.disabled = false;
+    babies.get(event.detail.baby)?.resume();
+  });
   // A frame the slider chooses stays on the baby until Play entry or a pickup starts it again, and Play entry starts
   // its goals over from the entry (babyz/autonomous-play.md#fresh-entry).
   slider.addEventListener("input", () => {
     shownBaby()?.stop();
     playback.seek(slider.valueAsNumber);
   });
-  doc.getElementById("pose-play").addEventListener("click", () => {
+  play.addEventListener("click", () => {
+    if (play.disabled) return;
     shownBaby()?.restart();
     playback.play();
   });

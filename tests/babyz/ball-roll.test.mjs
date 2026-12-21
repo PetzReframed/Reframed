@@ -5,6 +5,7 @@
 // (babyz/toys.md#the-ground-under-a-toy).
 import assert from "node:assert/strict";
 import test from "node:test";
+import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {beachQuarter, beachSpeedClass, bindNurseryToy, rollingGroup, surfaceContact}
   from "../../web/babyz/intercom.mjs";
 
@@ -43,6 +44,9 @@ function ball(id, dataset, random, storage, materials = "dddd,d55d,dddd,dddd") {
     setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
     addEventListener(type, fn) { this[type] = fn; },
   };
+  const rooms = createHouseTimers(clock);
+  scene.babyzTimers = rooms.forScene(scene);
+  rooms.enter(scene);
   bindNurseryToy(toy, clock);
   // One update: every timer that is due runs once.
   const advance = () => {
@@ -69,7 +73,8 @@ function ball(id, dataset, random, storage, materials = "dddd,d55d,dddd,dddd") {
     assert.equal(hits[0].free, true);
     hits[0].push(dx, dy);
   }
-  return {toy, shown, sounds, advance, updates, tell, bump, pagehide: () => hides.forEach(fn => fn())};
+  return {toy, shown, sounds, advance, updates, tell, bump, pagehide: () => hides.forEach(fn => fn()),
+          leave: () => rooms.enter({}), back: () => rooms.enter(scene)};
 }
 
 // The draws give the ball bounce 92 and friction 33, so the roll keeps 67 percent of its speed in each update.
@@ -165,6 +170,25 @@ test("a ball let go without a roll keeps its dropped frame, and a reload shows t
   assert.deepEqual([reopened.toy.transform, reopened.shown], ["translate(78 154)", []]);
 });
 
+test("a rolling ball waits between frames while the Playroom is hidden", () => {
+  const start = () => {
+    const room = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS);
+    roll(room.toy, 12);
+    room.advance();
+    return room;
+  };
+  const visit = start(), uninterrupted = start();
+  visit.leave();
+  const position = visit.toy.transform, frames = [...visit.shown], sounds = [...visit.sounds];
+  for (let i = 0; i < 20; i++) visit.advance();
+  assert.equal(visit.toy.transform, position);
+  assert.deepEqual(visit.shown, frames);
+  assert.deepEqual(visit.sounds, sounds);
+  visit.back();
+  assert.deepEqual(visit.updates(), uninterrupted.updates());
+  assert.equal(visit.toy.transform, uninterrupted.toy.transform);
+});
+
 test("a page that closes while a ball still rolls keeps the place where the ball comes to rest", () => {
   const kept = () => {
     const records = new Map();
@@ -179,7 +203,9 @@ test("a page that closes while a ball still rolls keeps the place where the ball
   const closed = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS, early.storage);
   roll(closed.toy, -8);
   closed.advance();
+  closed.leave();
   closed.pagehide();
+  closed.back();
   // The motion ran to its end at once, so no update is left, and both records name the same place.
   assert.equal(closed.updates().length, 0);
   assert.deepEqual(early.records, whole.records);

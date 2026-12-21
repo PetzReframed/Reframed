@@ -66,6 +66,7 @@ export function bindRecords(doc, clock = globalThis) {
   const svg = doc.getElementById("family-room-records"), source = doc.getElementById("family-room-record-data");
   if (!svg || !source) return;
   const scene = svg.closest(".scene"), section = svg.closest("section.house-room");
+  const timers = scene.babyzTimers ?? clock;
   const data = JSON.parse(source.textContent);
   const {rects, groups, onPlayer, needle, cabinet, slots, columns, scroll, limit, player, holdMagic} = data;
   const files = data.songs.map(song => song.file);
@@ -155,13 +156,13 @@ export function bindRecords(doc, clock = globalThis) {
   }
   function play(record, frames, then) {
     // One frame each update, then the next group.
-    clock.clearTimeout(record.timer);
+    timers.clearTimeout(record.timer);
     record.timer = null;
     let index = 0;
     const step = () => {
       if (index < frames.length) {
         show(record, frames[index++]);
-        record.timer = clock.setTimeout(step, UPDATE);
+        record.timer = timers.setTimeout(step, UPDATE);
       } else {
         record.timer = null;
         then?.();
@@ -242,10 +243,10 @@ export function bindRecords(doc, clock = globalThis) {
       if (!onTurntable) return;
       if (section.hidden) {
         stopPlaying();
-        clock.clearTimeout(onTurntable.timer);
+        timers.clearTimeout(onTurntable.timer);
         onTurntable.timer = null;
       } else if (onTurntable.timer === null) {
-        onTurntable.timer = clock.setTimeout(nextTurn, UPDATE);
+        onTurntable.timer = timers.setTimeout(nextTurn, UPDATE);
       }
     }).observe(section, {attributes: true, attributeFilter: ["hidden"]});
   }
@@ -262,7 +263,7 @@ export function bindRecords(doc, clock = globalThis) {
   function putAway(record) {
     // SpriteCloset::MoveAlpoInside removes the record, and its slot draws it again.
     record.where = "cabinet";
-    clock.clearTimeout(record.timer);
+    timers.clearTimeout(record.timer);
     record.timer = null;
     shown(record.node, false);
     refreshCabinet();
@@ -312,7 +313,7 @@ export function bindRecords(doc, clock = globalThis) {
     record.title.textContent = "";
     scene.dataset.heldToy = "record";
     record.node.dataset.held = "true";
-    clock.clearTimeout(record.timer);
+    timers.clearTimeout(record.timer);
     record.timer = null;
     // The hand holds the record at its hold magic (AlpoSprite::GetHoldPoint, VA 0x642140), in GrabbedS
     // (Sprite_Record_X1::RunClicksGrabbed, VA 0x63bb2e).

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {REPEAT_UPDATES, TAKEN_UPDATES, bindClosetDrops, bindRoomCloset, buttonUpdate, closetTaking}
   from "../../web/babyz/closet.mjs";
 
@@ -74,7 +75,7 @@ test("a closet button lights under the pointer, fires at a press and again every
 // Two authored one-column closets of two shown slots in one room. The first holds four entries, so its limit is
 // 4 - (2 - 1) = 3, and its buttons also move the second, which holds three entries and no buttons. Entry 1 of the
 // first closet is a ball the page carries, which the closet also takes back over (0, 0)-(20, 40).
-function room(books = null) {
+function room(books = null, house = false) {
   const items = (closet, count) => Array.from({length: count}, (_, entry) => [0, 1].flatMap(slot =>
     entry - slot >= 0 && entry - slot < count - 1 ? [new FakeNode("use", {dataset: {
       closetItem: `${closet}-${entry}`, slot: String(slot), entry: String(entry), ...(closet === "a" && entry === 1 ?
@@ -104,12 +105,23 @@ function room(books = null) {
       scene.children.push(book.ownerSVGElement);
     }
   }
-  const doc = new FakeNode("document", {children: [scene]});
+  const section = house && new FakeNode("section", {children: [scene]});
+  const doc = new FakeNode("document", {children: [section || scene]});
   const timers = [];
   const clock = {
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
   };
+  const observers = [], rooms = house && createHouseTimers(clock);
+  if (rooms) {
+    section.matches = selector => selector === "section.house-room";
+    clock.MutationObserver = class {
+      constructor(callback) { this.callback = callback; }
+      observe(target) { assert.equal(target, section); observers.push(this.callback); }
+    };
+    scene.babyzTimers = rooms.forScene(scene);
+    rooms.enter(scene);
+  }
   const events = [];
   for (const type of ["babyz-closet-scroll", "babyz-closet-refill", "babyz-closet-take"]) {
     doc.addEventListener(type, event => events.push([type, event.detail?.toy]));
@@ -119,6 +131,11 @@ function room(books = null) {
     ({type, clientX, clientY, target: scene, pointerId: 1, isPrimary: true, button: 0, bubbles: true});
   return {
     doc, scene, first, second, up, down, closets, timers, events,
+    hide(hidden) {
+      section.hidden = hidden;
+      rooms.enter(hidden ? {} : scene);
+      for (const callback of observers) callback();
+    },
     at: (type, point) => scene.dispatchEvent(pointer(type, point)),
     press(point) {
       scene.dispatchEvent(pointer("pointerdown", point));
@@ -204,6 +221,28 @@ test("a slot gives the hand the toy the page carries, then shows nothing for 14 
   r.press([105, 15]);
   assert.deepEqual(r.closets[0].counts, [0, 0]);
   assert.deepEqual(r.shown(r.first), ["a-1", "a-2"]);
+});
+
+test("travel discards the old closet's refill sound and a held button when the closet is rebuilt", () => {
+  const r = room(null, true);
+  r.press([5, 25]);
+  for (let i = 1; i < TAKEN_UPDATES; i++) r.tick();
+  assert.deepEqual(r.closets[0].counts, [0, 1]);
+  r.hide(true);
+  r.tick();
+  r.hide(false);
+  assert.deepEqual(r.events, [["babyz-closet-take", "star-ball"]]);
+  assert.deepEqual(r.shown(r.first), ["a-0", "a-1"]);
+  assert.equal(r.timers.length, 0);
+
+  r.at("pointerdown", [105, 15]);
+  assert.equal(r.closets[0].position, 1);
+  r.hide(true);
+  r.hide(false);
+  assert.equal(r.timers.length, 0);
+  assert.equal(r.closets[0].position, 0);
+  r.press([105, 15]);
+  assert.equal(r.closets[0].position, 1);
 });
 
 function bookCopy(id, kind = "alphabet-book") {

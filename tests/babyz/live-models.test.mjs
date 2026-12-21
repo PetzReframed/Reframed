@@ -808,6 +808,7 @@ function eyedPage(elements, href) {
       observers[0]([{target: place}]);
     },
     ask(detail) { listeners["babyz-baby-eyes"]({detail}); },
+    returnToBaby() { listeners["babyz-baby-return"]({detail: {baby: place}}); },
     look(kind, detail = {}) { listeners["babyz-baby-look"]({detail: {place, kind, turn: 0, ...detail}}); },
     // One update of the playback, which shows a frame each time.
     play(id) {
@@ -947,6 +948,26 @@ test("each blink goes to the playback as babyz-baby-blink, which may put off the
   assert.deepEqual(heard, [{blink: "closed", countdown: 2}]);
   page.update();
   assert.deepEqual(heard, [{blink: "closed", countdown: 2}, {blink: "opened", countdown: 126}]);
+});
+
+test("leaving a baby in the crib pauses the blink countdown and its voice cues until the player returns", () => {
+  const elements = {"baby-eyes": {dataset: {upper: "#d0a080", skin: "#f0c0a0", left: "7"}}};
+  const page = eyedPage(elements, "#entry-reference-0"), heard = [];
+  page.doc.dispatchEvent = ({detail}) => heard.push(detail.blink);
+  page.bind();
+  page.update();
+  assert.deepEqual(heard, ["closed"]);
+  elements["room-entry-pose"] = {dataset: {babyAbsent: "true"}};
+  page.update();
+  assert.deepEqual(page.timers, []);
+  elements["room-entry-pose"] = page.place;
+  page.returnToBaby();
+  // The two updates drawn at the blink are both still to come.
+  page.update();
+  page.update();
+  assert.deepEqual(heard, ["closed"]);
+  page.update();
+  assert.deepEqual(heard, ["closed", "opened"]);
 });
 
 test("a page without the eyelids' colors keeps no clock and draws no lids", () => {

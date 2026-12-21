@@ -4,10 +4,67 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {arrivalPlacement, arrivalUpdates, bindBabyPicking, bindEntryPlayback, rand2} from "../../web/babyz/entry-playback.mjs";
-import {bindHouseTravel, buttonAt, inside} from "../../web/babyz/house-travel.mjs";
+import {bindHouseTravel, buttonAt, createHouseTimers, inside} from "../../web/babyz/house-travel.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
 import {ADOPTION_PREFIX, BABYZ_AREA_KEY, HOUSE_BABY_KEY, encodeBabySave, readKeptBaby} from "../../web/babyz/storage.mjs";
 import {authoredBaby, BABY_NAMES, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+
+test("returning to a room resumes only the unfinished part of an update, even after two moves", () => {
+  let now = 0;
+  const due = new Map(), calls = [];
+  const rooms = createHouseTimers({
+    performance: {now: () => now},
+    setTimeout(fn, delay) { due.set(fn, now + delay); return fn; },
+    clearTimeout(fn) { due.delete(fn); },
+  });
+  const nursery = {}, kitchen = {}, timers = rooms.forScene(nursery);
+  rooms.enter(kitchen);
+  timers.setTimeout(() => calls.push("mobile"), 30);
+  assert.equal(due.size, 0);
+  rooms.enter(nursery);
+  assert.deepEqual([...due.values()], [30]);
+  now = 10;
+  rooms.enter(kitchen);
+  assert.equal(due.size, 0);
+  now = 1000;
+  rooms.enter(nursery);
+  assert.deepEqual([...due.values()], [1020]);
+  now = 1005;
+  rooms.enter(kitchen);
+  const cancelled = timers.setTimeout(() => assert.fail("cancelled while away"), 30);
+  timers.clearTimeout(cancelled);
+  now = 2000;
+  rooms.enter(nursery);
+  assert.deepEqual([...due.values()], [2015]);
+  now = 2015;
+  for (const fn of due.keys()) { due.delete(fn); fn(); }
+  rooms.enter(kitchen);
+  rooms.enter(nursery);
+  assert.equal(due.size, 0);
+  assert.deepEqual(calls, ["mobile"]);
+});
+
+test("a toy taken out of the chest brings only its own pending update to the new room", () => {
+  const due = new Set(), calls = [];
+  const rooms = createHouseTimers({
+    setTimeout(fn) { due.add(fn); return fn; },
+    clearTimeout(fn) { due.delete(fn); },
+  });
+  const nursery = {}, playroom = {}, timers = rooms.forScene(nursery);
+  const toy = timers.forToy();
+  rooms.enter(nursery);
+  timers.setTimeout(() => calls.push("mobile"), 30);
+  toy.setTimeout(() => calls.push("car"), 30);
+  rooms.enter(playroom);
+  assert.equal(due.size, 0);
+  toy.moveTo(playroom);
+  assert.equal(due.size, 1);
+  for (const fn of due) { due.delete(fn); fn(); }
+  assert.deepEqual(calls, ["car"]);
+  rooms.enter(nursery);
+  for (const fn of due) fn();
+  assert.deepEqual(calls, ["car", "mobile"]);
+});
 
 // The house of a 1024 by 768 room: the Nav button at (34, 697)-(69, 732) on the bar at the lower left, and the
 // buttons of the house at (47, 521)-(207, 681) in the order the house tests them.

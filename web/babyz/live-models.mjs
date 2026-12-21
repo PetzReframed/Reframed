@@ -962,13 +962,21 @@ export function bindLiveModels(doc, clock = globalThis, {prefix = "", source} = 
     else eyes.aim(detail.fudger, detail.target);
   });
   clock.setTimeout(function step() {
+    // A playmate can stay in its own crib or travel while the primary baby stays behind.
+    // Its scope follows that playmate's place and only the primary gets babyz-baby-return.
     if (prefix && !doc.visible()) {
       clock.setTimeout(step, 30);
       return;
     }
+    const pose = doc.getElementById("room-entry-pose");
+    // The cursor alone checks a baby left in the Nursery. Keep the blink countdown and
+    // its voice cues where they were until the player returns (babyz/sleep.md#the-crib-and-travel).
+    if (!prefix && pose?.dataset?.babyAbsent === "true") {
+      doc.addEventListener("babyz-baby-return", () => clock.setTimeout(step, 30), {once: true});
+      return;
+    }
     eyes.step();
-    // The baby the player sees: on the house page this id goes with the player from room to room (house-travel.mjs).
-    const frame = shown.get(doc.getElementById("room-entry-pose"));
+    const frame = shown.get(pose);
     // Lashes follow the lids, so a live frame with lashes is drawn again, as it was shown, when the lids have moved.
     if (frame?.picture && frame.lids !== lashLids()) paint(frame);
     if (frame) drawEyes(frame);

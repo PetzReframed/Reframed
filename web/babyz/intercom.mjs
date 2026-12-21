@@ -804,6 +804,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   if (!toy) return;
   const svg = toy.ownerSVGElement;
   const home = toy.closest(".scene");
+  const roomTimers = home.babyzTimers?.forToy();
+  const timers = roomTimers ?? clock;
   let scene = home;
   const kind = toy.dataset?.toyKind ?? toy.id;
   // The Rubber Duo Ball is a Sprite_Ball as the Rubber Star Ball is (babyz/toys.md#the-rubber-duo-ball), and so is the
@@ -938,6 +940,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (changesRoom) listeners.push([type, handle]);
   }
   function toySound(event) {
+    // Saving on pagehide settles even the toys left in other rooms.
+    if (scene.closest?.("[hidden]")) return;
     (scene === home ? toy : home).dispatchEvent(new Event("babyz-" + event, {bubbles: true}));
   }
   const [room, entry] = toyEntry(toy);
@@ -1281,7 +1285,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       pending.set(kind, {callback, addVelocity});
       return;
     }
-    const id = clock.setTimeout(() => {
+    const id = timers.setTimeout(() => {
       pending.delete(kind);
       callback();
     }, delay);
@@ -1364,13 +1368,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
     endTug();
     if (roomsRestored(toy.ownerDocument)) return;
     for (let motion = pending.get("motion"); motion; motion = pending.get("motion")) {
-      clock.clearTimeout(motion.id);
+      timers.clearTimeout(motion.id);
       pending.delete("motion");
       motion.callback();
     }
     if (doll && pointer === null && !babyHolds()) {
       while (turnTimer !== null) {
-        clock.clearTimeout(turnTimer);
+        timers.clearTimeout(turnTimer);
         dollTick();
       }
     }
@@ -1442,7 +1446,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const material = materialAt(materials, cell, Math.trunc((2 * x + left + right) / 2),
                                 Math.trunc((2 * y + top + bottom) / 2));
     const sound = surfaceContact(parseInt(material, 16));
-    if (sound) toy.dispatchEvent(new Event("babyz-surface-" + sound, {bubbles: true}));
+    if (sound && !scene.closest?.("[hidden]")) toy.dispatchEvent(new Event("babyz-surface-" + sound, {bubbles: true}));
   }
   // AlpoSprite::PlayFoleySound plays the ground before the flavor for type 1 (VA 0x6437cf). Some toys handle
   // that type entirely themselves. The Rattle plays its own recording before passing it on (RVA 0x12d4).
@@ -1686,7 +1690,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.dataset.toyHold = frame.getAttribute("data-hold");
   }
   function nextDollFrame() {
-    if (turnTimer === null) turnTimer = clock.setTimeout(dollTick, frameTime);
+    if (turnTimer === null) turnTimer = timers.setTimeout(dollTick, frameTime);
   }
   function dollTick() {
     turnTimer = null;
@@ -1742,7 +1746,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     drawn = [x, y];
     const still = fudger.mode === "aim" && fudger.velocity === 0 && shownRoll === fudger.target;
-    if (pointer !== null || pending.has("motion") || !still) turnTimer = clock.setTimeout(turnTick, 30);
+    if (pointer !== null || pending.has("motion") || !still) turnTimer = timers.setTimeout(turnTick, 30);
     else savePosition();
   }
   function lift(index, sequence = grabbed) {
@@ -1754,8 +1758,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // bowl's update pushes GrabbedA in the update of the grab, which runs the clicks first (Oberon::Run, VA 0x5f3287).
     liftTimer = null;
     show(sequence[index]);
-    if (index + 1 < sequence.length) liftTimer = clock.setTimeout(() => lift(index + 1, sequence), frameTime);
-    else if (pillow || bowl) liftTimer = clock.setTimeout(() => lift(0), 30);
+    if (index + 1 < sequence.length) liftTimer = timers.setTimeout(() => lift(index + 1, sequence), frameTime);
+    else if (pillow || bowl) liftTimer = timers.setTimeout(() => lift(0), 30);
   }
   const within = ([x, y], [left, top, right, bottom]) => x >= left && x < right && y >= top && y < bottom;
   function drawRect() {
@@ -1985,7 +1989,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // Filmstrip::JumpCut drops the frames still to come (VA 0x4ab45a).
     const filmstrip = pending.get("filmstrip");
     if (!filmstrip) return;
-    clock.clearTimeout(filmstrip.id);
+    timers.clearTimeout(filmstrip.id);
     pending.delete("filmstrip");
     if (!pending.has("motion")) savePosition();
   }
@@ -2061,18 +2065,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     const key = keyUnder(keysAt);
     if (key && key !== playedKey) playKey(key);
-    keysTimer = clock.setTimeout(keysTick, 30);
+    keysTimer = timers.setTimeout(keysTick, 30);
   }
   function pressKeys(id, at) {
     keysPointer = id;
     keysAt = at;
     toy.setPointerCapture(id);
-    if (playedKey) keysTimer = clock.setTimeout(keysTick, 30);
+    if (playedKey) keysTimer = timers.setTimeout(keysTick, 30);
   }
   function releaseKeys(id) {
     if (id !== keysPointer) return;
     keysPointer = null;
-    if (keysTimer !== null) clock.clearTimeout(keysTimer);
+    if (keysTimer !== null) timers.clearTimeout(keysTimer);
     keysTimer = null;
     // The update that finds the button up after a press stops a key that plays (Floor Piano RVA 0x16c8-0x16ea).
     if (playedKey) stopKeys();
@@ -2116,7 +2120,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     function watchBrush() {
       if (plushTicks !== null || away || svg.getAttribute?.("display") === "none") return;
       plushTicks = plushTime();
-      plushTimer = clock.setTimeout(plushTick, 1000 / 14);
+      plushTimer = timers.setTimeout(plushTick, 1000 / 14);
     }
     function plushTick() {
       plushTimer = null;
@@ -2129,7 +2133,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
         brushed = 0;
         return;
       }
-      plushTimer = clock.setTimeout(plushTick, 1000 / 14);
+      plushTimer = timers.setTimeout(plushTick, 1000 / 14);
       if (scene.closest?.("[hidden]") || plushTicks++ < quietUntil) return;
       // RunUpdate tests the count before adding one. While the brush stays, the first
       // update after the quiet count plays again (Dogz RVA 0x14cc, Catz 0x14d8).
@@ -2234,7 +2238,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
         toySound(kind + (brush ? "-stroke" : "-scrub"));
       }
     }
-    scrubTimer = clock.setTimeout(scrubTick, frameTime);
+    scrubTimer = timers.setTimeout(scrubTick, frameTime);
   }
   // Sprite_WCan::RunUpdate while the hand holds the can (VA 0x6aa9a8, babyz/toys.md#the-watering-can). The water falls
   // on the left quarter of the lower half of the can's draw rectangle, and on the left half once it pours. The first
@@ -2290,7 +2294,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       endPour();
     }
     if (pourQueue.length) show(pourQueue.shift());
-    pourTimer = clock.setTimeout(pourTick, 30);
+    pourTimer = timers.setTimeout(pourTick, 30);
   }
   // Sprite_Thermometer_X1::RunUpdate while the hand holds the Thermometer (Thermometer RVA 0x1410-0x1990,
   // babyz/toys.md#the-thermometer). ToySprite::RunUpdate shows the next frame first. The update counts (field 0x9d8),
@@ -2330,7 +2334,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
         Object.assign(reading, {value: Math.min(7, Math.max(4, value)), count: 0});
       }
     } else if (babies.length && reading.value < 0) reading = {count: 0, step: -1, value: -1};
-    thermometerTimer = clock.setTimeout(thermometerTick, 30);
+    thermometerTimer = timers.setTimeout(thermometerTick, 30);
   }
   // Sprite_Seed::RunAlways (VA 0x6a89ae, babyz/toys.md#the-seed-boxes-and-their-seeds). A seed that lies in a room, out
   // of the hand, counts its wait down, and at 0 it sprouts once its draw point lies in the room's region row 2: it
@@ -2359,7 +2363,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function growSoon() {
     // A picked plant and a plant in bloom wait for nothing, and a seed sprouts only in a room that fills the row.
     const growing = phase === "seed" ? soil.length > 0 : phase === "live" && stage > 0;
-    if (sown && growing && !away && growTimer === null) growTimer = clock.setTimeout(growTick, 30);
+    if (sown && growing && !away && growTimer === null) growTimer = timers.setTimeout(growTick, 30);
   }
   function growTick() {
     growTimer = null;
@@ -2409,7 +2413,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       seedLook();
       positionDirty = true;
     }
-    for (const {id} of pending.values()) clock.clearTimeout(id);
+    for (const {id} of pending.values()) timers.clearTimeout(id);
     delete toy.dataset?.moving;
     previousFrame = current;
     previous = toy.getAttribute("transform");
@@ -2453,9 +2457,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (doll) {
         doll.grab();
         aimRoll(fudger, 0);
-        clock.clearTimeout(turnTimer);
+        timers.clearTimeout(turnTimer);
         dollTick();
-      } else if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
+      } else if (turnTimer === null) turnTimer = timers.setTimeout(turnTick, 30);
     } else if (block) {
       // A block has no grabbed group. It leaves its structure and shows one of its faces
       // (Sprite_Block_X1::SetGrabbing and RunClicksGrabbed, VA 0x619613, 0x61947e).
@@ -2466,10 +2470,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
       lift(0, [...frames("PreGrabbed"), ...grabbed]);
     } else lift(0, sequence ?? grabbed);
     if (rag || brush || (sponge && scene.querySelector("#kitchen-stains"))) {
-      scrubTimer = clock.setTimeout(scrubTick, frameTime);
+      scrubTimer = timers.setTimeout(scrubTick, frameTime);
     }
-    if (can) pourTimer = clock.setTimeout(pourTick, 30);
-    if (thermometer) thermometerTimer = clock.setTimeout(thermometerTick, 30);
+    if (can) pourTimer = timers.setTimeout(pourTick, 30);
+    if (thermometer) thermometerTimer = timers.setTimeout(thermometerTick, 30);
     plushFoley();
     toySound(foley + "-" + sound);
     // AlpoSprite::RunClicksGrabbed (VA 0x641201). A shelf gives its copy through RemInHostExtraCode instead.
@@ -2478,17 +2482,17 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   function release(id, cancel, slow = null) {
     if (pointer !== id) return;
-    if (liftTimer !== null) clock.clearTimeout(liftTimer);
+    if (liftTimer !== null) timers.clearTimeout(liftTimer);
     liftTimer = null;
-    if (scrubTimer !== null) clock.clearTimeout(scrubTimer);
+    if (scrubTimer !== null) timers.clearTimeout(scrubTimer);
     scrubTimer = null;
     scrubQueue = [];
     // A can that leaves the hand stops its water and plays the last of it (Sprite_WCan::RunUpdate, VA 0x6aa9a8).
-    if (pourTimer !== null) clock.clearTimeout(pourTimer);
+    if (pourTimer !== null) timers.clearTimeout(pourTimer);
     pourTimer = null;
     pourQueue = [];
     endPour();
-    if (thermometerTimer !== null) clock.clearTimeout(thermometerTimer);
+    if (thermometerTimer !== null) timers.clearTimeout(thermometerTimer);
     thermometerTimer = null;
     thermometerQueue = [];
     reading = {count: 0, step: -1, value: -1};
@@ -2518,7 +2522,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       }
       if (doll) {
         doll.cancel();
-        clock.clearTimeout(turnTimer);
+        timers.clearTimeout(turnTimer);
         turnTimer = null;
         showDoll(previousFrame);
         if (beforeGrab.turning) nextDollFrame();
@@ -2546,7 +2550,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // A successful offer clears the hand while the baby keeps the toy (0x55e902, 0x55ed30).
     if (babyHolds()) return;
     if (toy.dataset?.chestSlot !== undefined) {
-      if (turnTimer !== null) clock.clearTimeout(turnTimer);
+      if (turnTimer !== null) timers.clearTimeout(turnTimer);
       turnTimer = null;
       if (doll) {
         // A held transition can have a different size from the lying or seated doll on reload.
@@ -2652,12 +2656,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // (babyz/rooms.md#the-closets).
     stacker?.remove(cleaning);
     blower?.stop();
-    if (plushTimer !== null) clock.clearTimeout(plushTimer);
-    for (const {id} of pending.values()) clock.clearTimeout(id);
+    if (plushTimer !== null) timers.clearTimeout(plushTimer);
+    for (const {id} of pending.values()) timers.clearTimeout(id);
     pending.clear();
-    clock.clearTimeout(turnTimer);
+    timers.clearTimeout(turnTimer);
     turnTimer = null;
-    clock.clearTimeout(growTimer);
+    timers.clearTimeout(growTimer);
     growTimer = null;
     if (!toy.id.includes("-closet-")) {
       svg.setAttribute("display", "none");
@@ -3007,6 +3011,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     toyHomes.set(toy, home);
     scene = target;
+    roomTimers?.moveTo(target);
     scene.append(svg);
     handId = null;
     ({horizons, materials, cell, ledges} = roomFloor(scene));
@@ -3101,7 +3106,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const target = sown && chest && press.target?.closest(".scene");
     if (target && target !== scene) {
       arriveIn(target);
-      clock.clearTimeout(growTimer);
+      timers.clearTimeout(growTimer);
       growTimer = null;
       growSoon();
     }
@@ -3170,7 +3175,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const motion = pending.get("motion");
     const addVelocity = !swat && motion?.addVelocity;
     if (motion && !addVelocity) {
-      clock.clearTimeout(motion.id);
+      timers.clearTimeout(motion.id);
       pending.delete("motion");
     }
     lastFreePosition = translation();
@@ -3185,7 +3190,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (turning || doll) {
       letGo(speed);
       if (doll) nextDollFrame();
-      else if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
+      else if (turnTimer === null) turnTimer = timers.setTimeout(turnTick, 30);
     }
     startToyMotion(lastFreePosition, dx, dy, Boolean(motion));
     if (swat?.use) used(true, speed);
@@ -3222,7 +3227,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     if (magnet) {
       cutFilmstrip();
-      clock.clearTimeout(pending.get("magnet")?.id);
+      timers.clearTimeout(pending.get("magnet")?.id);
       pending.delete("magnet");
       settle(true);
       followDoor();
@@ -3231,7 +3236,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     stacker?.leave();
     const motion = pending.get("motion");
     if (motion) {
-      clock.clearTimeout(motion.id);
+      timers.clearTimeout(motion.id);
       pending.delete("motion");
     }
   });
@@ -3290,7 +3295,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (!named(event) || pointer !== null || babyHolds()) return;
     const motion = pending.get("motion");
     if (motion) {
-      clock.clearTimeout(motion.id);
+      timers.clearTimeout(motion.id);
       pending.delete("motion");
     }
     lastFreePosition = translation();
@@ -3421,7 +3426,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // on the house page another room's copy of this one may bind the car first, so each module asks for the other.
   if (car) {
     const body = {
-      clock, toy, beep, room: [width, height], frames, bounds: frameBounds, show, translation, place,
+      clock: timers, toy, beep, room: [width, height], frames, bounds: frameBounds, show, translation, place,
       // A bump asks the room the car now drives in. Its recordings stay with the room that supplied it.
       get scene() { return scene; },
       savePosition, draw, roomBabies, current: () => current, heading: () => heading,
@@ -3492,7 +3497,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // hangs, and the path of its hands (tools/babyz/nursery_browser.py).
   if (cuckoo) {
     const body = {
-      clock, toy, frames, show,
+      clock: timers, toy, frames, show,
       swing: Array.from(toy.querySelectorAll("[data-clock-swing]")),
       hands: toy.querySelector("[data-clock-hands]"),
       // Sprite_Cloc::FixRects (VA 0x6980d3): the face of the frame the clock shows, which each frame carries.
@@ -3522,7 +3527,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const stopMotion = () => {
       const motion = pending.get("motion");
       if (!motion) return;
-      clock.clearTimeout(motion.id);
+      timers.clearTimeout(motion.id);
       pending.delete("motion");
     };
     const body = {

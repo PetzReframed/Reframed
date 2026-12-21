@@ -77,6 +77,7 @@ function handFree(scene) {
 // sound. The result keeps the counts and the position and takes a slot.
 export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   const scene = svg.closest(".scene");
+  const timers = scene.babyzTimers ?? clock;
   const slots = options.slots ?? rects(svg.dataset.slots);
   const columns = options.columns ?? Number(svg.dataset.columns ?? 1);
   const limit = options.limit ?? Number(svg.dataset.limit ?? 0);
@@ -127,11 +128,11 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
       closet.counts[slot] = Math.max(count - 1, 0);
     });
     closet.refresh();
-    if (closet.counts.some(Boolean)) countTimer = clock.setTimeout(countDown, UPDATE);
+    if (closet.counts.some(Boolean)) countTimer = timers.setTimeout(countDown, UPDATE);
   }
   closet.resume = () => {
-    clock.clearTimeout(countTimer);
-    countTimer = isOpen() && closet.counts.some(Boolean) ? clock.setTimeout(countDown, UPDATE) : null;
+    timers.clearTimeout(countTimer);
+    countTimer = isOpen() && closet.counts.some(Boolean) ? timers.setTimeout(countDown, UPDATE) : null;
   };
   // The first slot that holds the point and whose count is 0, or -1.
   closet.claim = point => slots.findIndex((rect, slot) => inside(rect, point) && !closet.counts[slot]);
@@ -171,12 +172,12 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   }
   function held() {
     update("held");
-    buttonTimer = clock.setTimeout(held, UPDATE);
+    buttonTimer = timers.setTimeout(held, UPDATE);
   }
   function release(event) {
     if (event.pointerId !== pointer) return;
     pointer = null;
-    clock.clearTimeout(buttonTimer);
+    timers.clearTimeout(buttonTimer);
     buttonTimer = null;
     update("up");
   }
@@ -191,7 +192,7 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
       at = roomPoint(svg, event) ?? at;
       pointer = event.pointerId;
       update("new");
-      buttonTimer = clock.setTimeout(held, UPDATE);
+      buttonTimer = timers.setTimeout(held, UPDATE);
     });
     // The document hears a release anywhere on the page, where the scene hears only one inside it, so a held button
     // stops when the press ends outside the room
@@ -204,7 +205,11 @@ export function bindCloset(doc, svg, options = {}, clock = globalThis) {
   const section = svg.closest("section.house-room");
   if (section && clock.MutationObserver) {
     new clock.MutationObserver(() => {
-      if (!section.hidden) closet.reset();
+      if (!section.hidden) return closet.reset();
+      // A new closet on entry has neither a pending refill sound nor a held scroll button.
+      timers.clearTimeout(countTimer);
+      timers.clearTimeout(buttonTimer);
+      countTimer = buttonTimer = pointer = null;
     }).observe(section, {attributes: true, attributeFilter: ["hidden"]});
   }
   if (items.some(item => item.dataset.unique !== undefined)) {

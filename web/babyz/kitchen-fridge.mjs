@@ -40,6 +40,7 @@ function shown(node, visible) {
 function bindTrayMotion(doc, scene, clock, chair) {
   const frames = Array.from(scene.querySelectorAll(chair ? "[data-second-chair-frame]" : "[data-chair-frame]"));
   if (frames.length !== 12) return;
+  const timers = scene.babyzTimers ?? clock;
   // PositionToysOnTray (0x62c59f) keeps one offset per place. Each occupied place moves half the time,
   // by a pixel in each axis with the signs chosen independently. The inactive tray clears both offsets.
   const half = () => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 100 < 50;
@@ -67,7 +68,7 @@ function bindTrayMotion(doc, scene, clock, chair) {
       }
       toy.style.translate = `${pair[0]}px ${pair[1]}px`;
     }
-    timer = clock.setTimeout(() => advance(index + 1), 30);
+    timer = timers.setTimeout(() => advance(index + 1), 30);
   }
   if (!chair) scene.addEventListener("pointerdown", event => {
     const toy = event.target.closest?.("[data-chair-slot]");
@@ -76,7 +77,7 @@ function bindTrayMotion(doc, scene, clock, chair) {
   doc.addEventListener("babyz-chair-tray", ({detail}) => {
     if ((detail?.chair ?? 0) !== chair) return;
     // SetUsed resets the frame counter, even during an earlier tap (0x62c297, 0x62e794-0x62e865).
-    if (timer !== null) clock.clearTimeout(timer);
+    if (timer !== null) timers.clearTimeout(timer);
     advance(0);
   });
 }
@@ -735,13 +736,13 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }
     function play(frames, then) {
       // One frame each update, then the next group.
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       timer = null;
       let index = 0;
       const step = () => {
         if (index < frames.length) {
           show(frames[index++]);
-          timer = clock.setTimeout(step, 30);
+          timer = timers.setTimeout(step, 30);
         } else {
           timer = null;
           then?.();
@@ -781,13 +782,13 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }
     function store(slot) {
       putOnShelf(stored, slot, toy);
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       timer = null;
       shown(toy, false);
     }
     function putAway() {
       // The page keeps the food hidden for the food closet to give again as a new food.
-      clock.clearTimeout(timer);
+      timers.clearTimeout(timer);
       timer = null;
       shown(toy, false);
       steam?.remove(toy);
@@ -834,7 +835,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         else if (from !== null && !contents[from]) store(from);
         else {
           place(previous ?? translation());
-          clock.clearTimeout(timer);
+          timers.clearTimeout(timer);
           show(resting());
           // A motion that the grab held goes on.
           motion?.resume();

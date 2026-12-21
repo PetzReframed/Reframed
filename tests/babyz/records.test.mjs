@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {createHouseTimers} from "../../web/babyz/house-travel.mjs";
 import {bindToyMotion} from "../../web/babyz/intercom.mjs";
 import {COLORS_KEY, TAKEN_UPDATES, bindRecords, colorTable, musicStyle, rarestColor} from "../../web/babyz/records.mjs";
 
@@ -137,6 +138,11 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     assert.equal(detail.audio.paused, true);
     detail.audio.group = detail.group;
   });
+  const rooms = house && createHouseTimers(clock);
+  if (rooms) {
+    scene.babyzTimers = rooms.forScene(scene);
+    rooms.enter(scene);
+  }
   bindRecords(doc, clock);
   // The page's module of the movable toys runs the fall that a record asks for with babyz-toy-motion.
   bindToyMotion(doc, clock);
@@ -163,6 +169,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     },
     hide(hidden) {
       section.hidden = hidden;
+      rooms.enter(hidden ? {} : scene);
       for (const callback of observers) callback();
     },
     pending: () => pending.size,
@@ -293,6 +300,25 @@ test("a record released gently on the player plays its song, and a press on the 
   room.rightPress([100, 200]);
   assert.equal(room.audios.length, 2);
   assert.deepEqual([room.contextMenu([100, 200]).prevented, room.contextMenu([130, 200]).prevented], [true, false]);
+});
+
+test("a dropped record keeps its frame and height while the Family Room is hidden", () => {
+  const room = familyRoom({house: true}), record = room.records[1];
+  room.press([260, 20], 1000);
+  room.move([150, 100], 1100);
+  room.release([150, 100], 1200);
+  room.hide(true);
+  room.update(TAKEN_UPDATES);
+  assert.deepEqual([room.href(record), record.getAttribute("transform")], ["#record-1-1", "translate(-150 -200)"]);
+  assert.deepEqual(room.events, ["pickup", "drop"]);
+
+  room.hide(false);
+  room.update();
+  assert.equal(room.href(record), "#record-1-2");
+  room.update(TAKEN_UPDATES);
+  assert.deepEqual([room.href(record), record.getAttribute("transform")], ["#record-1-3", "translate(-150 -35)"]);
+  assert.deepEqual(room.events, ["pickup", "drop"]);
+  assert.equal(room.pending(), 0);
 });
 
 test("leaving the Family Room stops the song and returning resumes only the record's spin", () => {

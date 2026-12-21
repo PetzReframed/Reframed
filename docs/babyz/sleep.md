@@ -147,6 +147,8 @@ Back in the Nursery, the next update of state 26 takes up the list's status, as 
 
 **Starting again.** The crib list belongs to the cursor for the current game. Its constructor starts the array at `+0x4574` with a null pointer and a count of zero (`0x5dcb10`). `SetBabyInCribList` fills in the status, time and next check (`0x5ddc4f`). `InitBabySprite` clears the baby's own crib status at `+0x522c` (`0x583f02`). `AreWeAsleep` requires state 26 or 43 and the asleep byte at `+0x760c` (`0x58e20e–0x58e241`). The [baby's save](save-layout.md) keeps its energy. The game keeps [the last room](travel.md#the-start-room) separately under `Oberon's Area`. On a fresh start the baby enters that room awake, even if it was asleep in the Nursery when the player left.
 
+While the baby stays behind, the pose viewer still lets you inspect a frame with the slider. Play entry waits until you return so a second playback cannot take over the crib update. The [house](travel.md) keeps checking the baby's status even while the Nursery toys are still.
+
 ### The Intercom
 
 Leave an Intercom out in the Nursery, put the baby in its crib and go to the Clothes Closet. Take a second Intercom from the [medicine cabinet](rooms.md#the-medicine-cabinet) to hear the baby. Put that one back to stop listening.
