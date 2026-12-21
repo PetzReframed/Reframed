@@ -103,6 +103,36 @@ class InstalledSaveLayoutTests(unittest.TestCase):
                                          (0x5eba6b, 0x310, -1), (0x5eba78, 0x314, 0)):
             self.assertEqual(self.read(address + 2, 8), struct.pack("<ii", offset, default))
 
+    def test_headshot_dimensions_dib_fields_and_both_portrait_loads(self):
+        # CreateHeadShot calls Snapshot, which takes its DIB from MakePictureFromBuffer.
+        self.assertEqual(self.read(0x588b9f, 14), b"\xc7\x45\xe8" + struct.pack("<I", 200) +
+                         b"\xc7\x45\xec" + struct.pack("<I", 150))
+        for at, target in (
+            (0x588ecc, 0x490f94), (0x4913e8, 0x47c946),
+            (0x5fdcb3, 0x499cde), (0x5fdd0b, 0x499cde),  # XDib::Write for each portrait
+            (0x5fd5f6, 0x499b29), (0x5fd778, 0x499b29),  # XDib::Load for each portrait
+            (0x499c47, 0x477467), (0x4774e7, 0x477626), (0x4776b4, 0x49a3d3),  # remap, bitmap, palette
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, 5), b"\xe8" + struct.pack("<i", target - at - 5))
+        for at, expected in (
+            # 40-byte header, one plane, eight bits, uncompressed, height times stride, full palette.
+            (0x47cb4f, "c7459828000000"), (0x47cb73, "66c745a4010066c745a60800c745a800000000"),
+            (0x47cb92, "0faf4dc0894dac"), (0x47cba7, "c745b800000000c745bc00000000"),
+            (0x47cbdc, "c745ec000400008b45ec506840e97b00"),
+            # Write the allocation size from GlobalSize, then the complete allocation.
+            (0x499d1e, "ff15e8806c008945f0"), (0x499d37, "6a048d4df0518b4d08ff1508836c00"),
+            (0x499d46, "8b55f08955e88b45e8508b4df4518b4d08ff1508836c00"),
+            # DibNumColors uses biClrUsed when present. Eight bits otherwise imply 256 colours.
+            (0x49a430, "8378200074098b4df4668b4120"), (0x49a46b, "837df008740e"), (0x49a47f, "66b80001"),
+            # XDib::Load needs a bitmap from CreateDIBitmap. Only version 0x4d3 forgives a failed first load.
+            (0x4776ce, "ff15b0806c00"), (0x499c57, "8338007404c645f801"),
+            (0x5fd5fb, "8845f08b55f081e2ff00000085d20f85"), (0x5fd6a5, "81b918030000d30400007504c645f001"),
+            (0x5fd77d, "8845f08b55f081e2ff00000085d20f85"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)
+
     def test_petzinfo_writes_and_reads_the_same_nested_objects_in_order(self):
         # Direct CALL addresses, with the two optional branches before the attitudes.
         for writer, stream_out, reader, stream_in in (

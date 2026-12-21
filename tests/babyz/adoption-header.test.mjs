@@ -3,7 +3,8 @@ import {randomBytes} from "node:crypto";
 import test from "node:test";
 
 import {writeGameDib} from "../../web/babyz/game-dib.mjs";
-import {frameBabySave, hasDependentPortrait, readBabySaveParts, savedBabyCode} from "../../web/babyz/save-copy.mjs";
+import {frameBabySave, hasDependentPortrait, hasStockPortraits, readBabySaveParts, savedBabyCode}
+  from "../../web/babyz/save-copy.mjs";
 import {savedBabyLayout} from "../../web/babyz/save-layout.mjs";
 import {BABY_NAMES, fullBaby} from "./kept-baby-fixture.mjs";
 
@@ -31,6 +32,7 @@ test("a generated solo transfer has the Baby personality, a stable UUID and one 
   assert.equal(bytes[0x430], 0);
   assert.deepEqual(bytes.slice(0x435, bodyEnd), new Uint8Array(input.body));
   assert.equal(hasDependentPortrait(bytes, bodyEnd), false);
+  assert.equal(hasStockPortraits(bytes), true);
   assert.deepEqual(bytes.subarray(bodyEnd + 13), input.portrait);
   assert.ok(savedBabyLayout(bytes));
   const uuid = save => save.slice(0x320, 0x330);
@@ -40,6 +42,57 @@ test("a generated solo transfer has the Baby personality, a stable UUID and one 
   assert.equal(readBabySaveParts(renamed).name, input.baby.name);
   assert.deepEqual(uuid(renamed), uuid(bytes));
   assert.notDeepEqual(uuid(frameBabySave(parts())), uuid(bytes));
+});
+
+function withPortraits(...portraits) {
+  const save = fullBaby({dependent: portraits.length === 2});
+  const prefix = save.subarray(0, readBabySaveParts(save).bodyEnd + 9);
+  return Buffer.concat([prefix, ...portraits.flatMap(picture => {
+    const size = Buffer.alloc(4);
+    size.writeUInt32LE(picture.length);
+    return [size, picture];
+  })]);
+}
+
+test("a correct length cannot stand in for a complete stock headshot on export", () => {
+  const input = parts();
+  // Fields in the BITMAPINFOHEADER, including both halves of the planes and bit count pair.
+  for (const [offset, value] of [[0, 12], [4, 0], [4, 0x7fffffff], [8, -150], [12, 8 << 16], [14, 4],
+    [16, 1], [20, 30001], [32, 8], [36, 257]]) {
+    const portrait = input.portrait.slice();
+    new DataView(portrait.buffer).setInt32(offset, value, true);
+    assert.throws(() => frameBabySave({...input, portrait}), /portrait/);
+    assert.equal(hasStockPortraits(withPortraits(portrait)), false);
+  }
+});
+
+test("imported game pictures can have row or allocation padding and optional DIB fields", () => {
+  const input = parts(), portrait = new Uint8Array(1064 + 200 * 150 + 8);
+  portrait.set(input.portrait);
+  const view = new DataView(portrait.buffer);
+  view.setUint32(20, 0, true);
+  view.setUint32(32, 256, true);
+  assert.ok(hasStockPortraits(withPortraits(portrait)));
+  assert.throws(() => frameBabySave({...input, portrait}), /portrait/);
+  assert.throws(() => frameBabySave({...input, portrait: portrait.subarray(0, -8)}), /portrait/);
+  // A different width with the same row stride fits the imported DIB, but a new headshot must be 200 wide.
+  const narrow = input.portrait.slice();
+  new DataView(narrow.buffer).setInt32(4, 199, true);
+  assert.ok(hasStockPortraits(withPortraits(narrow)));
+  assert.equal(hasStockPortraits(withPortraits(narrow.subarray(0, -1))), false);
+  assert.throws(() => frameBabySave({...input, portrait: narrow}), /portrait/);
+});
+
+test("both imported portraits are checked even though their bytes lie outside both checksums", () => {
+  const {portrait} = parts(), bytes = withPortraits(portrait, portrait);
+  const partsBefore = readBabySaveParts(bytes);
+  assert.ok(hasDependentPortrait(bytes, partsBefore.bodyEnd));
+  assert.ok(hasStockPortraits(bytes));
+  bytes[bytes.length - portrait.length + 14] = 0;
+  assert.deepEqual(readBabySaveParts(bytes), partsBefore);
+  assert.ok(savedBabyLayout(bytes));
+  assert.equal(hasStockPortraits(bytes), false);
+  assert.equal(hasStockPortraits(fullBaby()), false);
 });
 
 test("each appearance round-trips through a solo code with empty outfit slots and the starting weight", () => {

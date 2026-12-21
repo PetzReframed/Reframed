@@ -38,7 +38,7 @@ import {adoptionUuid, hasDependentPortrait, parseAdoptionCode, readBabySaveParts
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionSave} from "./adoption-save.mjs";
 import {houseHeadshot} from "./live-models.mjs";
-import {adoptionClothes, adoptionData, adoptionFile, importHouseBaby, readAdoptionFile} from "./house-import.mjs";
+import {adoptionClothes, adoptionData, adoptionFile, importHouseBaby, portraitNotice, readAdoptionFile} from "./house-import.mjs";
 import {bindHousePlaymates} from "./house-playmates.mjs";
 import {adoptionDraws} from "./adoption-traits.mjs";
 import {initialWordStrength} from "./speech.mjs";
@@ -1243,7 +1243,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       else note += " This copy keeps the original toy memories. Back Up keeps new introductions.";
     }
     const file = new File([bytes], filename, {type: "application/octet-stream"});
-    return {file, done: "Started downloading " + filename + "." + note +
+    const warning = portraitNotice(bytes);
+    return {file, done: "Started downloading " + filename + "." + (warning ? " " + warning.trimEnd() : "") + note +
       (exact ? "" : " The original game uses the filename as the name. Rename the baby before using this backup there.") +
       (state && !dressed ? " This copy keeps the original outfit. Back Up keeps browser clothes." : "")};
   }

@@ -22,6 +22,8 @@ The send dialog checks for a dependent and refuses to send the only adopted baby
 
 ## Header and fixed positions
 
+The [portrait reader](../../web/babyz/save-copy.mjs) checks both images after the body. The original calls `XDib::Load` for each one (`0x5fd5f6`, `0x5fd778`). Import recognizes uncompressed, bottom-up 8-bit images with a 40-byte header, a complete 256-entry palette and enough space for each row padded to a multiple of four bytes. The original can include extra allocation bytes at the end (`0x499d1e`). Unfamiliar formats trigger a warning. [New headshots](../../tests/babyz/adoption-header.test.mjs) must be exactly 200 by 150 with the full pixel count in the header. These structural checks do not test rendering in the original Windows game.
+
 `LoadInfo::StreamOut` (`0x5ebc8e`) starts with the first `0x320` bytes of the object. It writes four more fields in version `0x0acb0002`, skipping the in-memory string at `+0x330`. A file can therefore contain the original adoption code even when the page built from it does not display the code. Treat the file as private.
 
 | File offset | What the original writes |

@@ -57,6 +57,37 @@ export function hasDependentPortrait(bytes, bodyEnd) {
   return at + 4 + size < bytes.length;
 }
 
+// MakePictureFromBuffer writes a 40-byte header, 256 palette entries and padded
+// bottom-up rows (0x47cb4f–0x47cbe7). Only fresh headshots require the exact
+// 200 by 150 rectangle. XDib::Write can include spare GlobalSize bytes (0x499d1e).
+function stockDib(bytes, generated = false) {
+  if (!bytes || bytes.length < 1064) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const width = view.getInt32(4, true), height = view.getInt32(8, true);
+  const size = view.getUint32(20, true), colors = view.getUint32(32, true);
+  if (view.getUint32(0, true) !== 40 || width <= 0 || height <= 0 ||
+      view.getUint16(12, true) !== 1 || view.getUint16(14, true) !== 8 ||
+      view.getUint32(16, true) !== 0 || view.getUint32(36, true) > 256) return false;
+  const pixels = Math.ceil(width / 4) * 4 * height;
+  if (generated) return width === 200 && height === 150 && size === pixels && colors === 0 &&
+    bytes.length === 1064 + pixels;
+  return (size === 0 || size === pixels) && (colors === 0 || colors === 256) && bytes.length >= 1064 + pixels;
+}
+
+// The checksums exclude both pictures. LoadAPet asks XDib::Load for each
+// (0x5fd5f6, 0x5fd778). Keep unfamiliar portraits available for backup.
+export function hasStockPortraits(bytes) {
+  const {bodyEnd} = readBabySaveParts(bytes);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let at = bodyEnd + portraitMarker.length;
+  while (at < bytes.length) {
+    const end = at + 4 + view.getUint32(at, true);
+    if (!stockDib(bytes.subarray(at + 4, end))) return false;
+    at = end;
+  }
+  return true;
+}
+
 export function readBabySave(bytes) {
   return readBabySaveParts(bytes).name;
 }
@@ -146,8 +177,8 @@ export function validBabyStem(name) {
 export function frameBabySave({id, baby, sessionId, body, portrait}) {
   if (!Number.isInteger(sessionId) || sessionId < 3000 || sessionId >= 4000 ||
       ![1, 2, 3].includes(baby.loadType)) throw new Error("Invalid Babyz transfer identity.");
-  if (!matches(body, 0, bodyMarker) || portrait?.length !== 1064 + 200 * 150) {
-    throw new Error("Missing Babyz body or portrait.");
+  if (!matches(body, 0, bodyMarker) || !stockDib(portrait, true)) {
+    throw new Error("Missing or invalid Babyz body or portrait.");
   }
   const end = headerSize + body.length, sizeAt = end + portraitMarker.length;
   const bytes = new Uint8Array(sizeAt + 4 + portrait.length), view = new DataView(bytes.buffer);

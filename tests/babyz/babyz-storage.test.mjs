@@ -502,6 +502,16 @@ function fileManagerHouse(first, storage, options = {}) {
     reload() { page.reloads++; }, confirm: () => true, ...options});
 }
 
+test("unrecognized saved portraits warn on import and download without preventing a backup", async () => {
+  const first = await sha256(authoredBaby()), prompts = [];
+  const page = fileManagerHouse(first, memoryStorage(), {confirm(message) { prompts.push(message); return true; }});
+  const bytes = fullBaby({role: "source", dependent: true});
+  const member = await page.files.add(new File([bytes], readBabySave(bytes) + ".baby"));
+  const {file, done} = page.files.read(page.files.list().find(row => row.id === member.id));
+  for (const message of [prompts[0], done]) assert.match(message, /portrait.*original game may not open/);
+  assert.deepEqual(new Uint8Array(await file.arrayBuffer()), bytes);
+});
+
 test("File Manager adds original babies and adoptions to the roster and leaves the current baby in play", async () => {
   const {file, first} = await portableAdoption("first");
   const choices = [], storage = memoryStorage();

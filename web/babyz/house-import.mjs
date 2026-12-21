@@ -4,7 +4,7 @@ import {bookNames, typedBookName} from "./book-plan.mjs";
 import {createWardrobe} from "./clothing.mjs";
 import {readCareFields, validAge, validDevelopment, validDiaperClock, validFoodChoice, validToyChoice,
   validVisits} from "./care-fields.mjs";
-import {readBabySaveParts, renameBabySave, savedBabyAppearance} from "./save-copy.mjs";
+import {hasStockPortraits, readBabySaveParts, renameBabySave, savedBabyAppearance} from "./save-copy.mjs";
 import {savedBabyLayout} from "./save-layout.mjs";
 import {ADOPTION_PREFIX, babyzFamiliarKey, validFamiliarToys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey, babyzFavoriteFoodKey,
   babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey, bookOwners, HOUSE_SAVE_BYTES, HOUSE_SAVE_COUNT,
@@ -117,6 +117,11 @@ export async function readAdoptionFile(file, catalog, matches) {
   return {id, name: baby.name, additions};
 }
 
+export function portraitNotice(save) {
+  return hasStockPortraits(save) ? "" :
+    "A saved portrait differs from the usual Babyz format. The original game may not open this file. ";
+}
+
 export async function importHouseBaby(file, storage, selected, confirm) {
   if (!/\.baby$/i.test(file.name)) throw new Error("Choose a .baby file.");
   if (!file.size || file.size > HOUSE_SAVE_BYTES) throw new Error("Choose a .baby file up to 1 MiB.");
@@ -143,6 +148,6 @@ export async function importHouseBaby(file, storage, selected, confirm) {
     "The house will use " + (form ? "the " : "the selected appearance ") +
     (appearance || "Default (CU)") + " model. Colors, clothes and movement may differ. " +
     (layout ? "" : "Only basic care can be read from this file. ") +
-    "Download .baby keeps the original appearance and portraits. Back Up includes the saved copy.";
+    portraitNotice(save) + "Download .baby keeps the original appearance and portraits. Back Up includes the saved copy.";
   return confirm(message) ? {save: copy, appearance} : null;
 }
