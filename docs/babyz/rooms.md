@@ -483,7 +483,7 @@ On a change of type, `do_idle_case_processing` moves the old chest's toys to Lim
 
 The [Bubble Machine](toys.md#the-bubble-machine) sets the flag at byte `+0x3dcd` in its constructor (module RVAs `0x114c` and `0x11ce`). Its `BMACHINE_X1_AWAY` filmstrip supplies a 43 by 35 picture. [The bubble check](../../tests/babyz/bubbles.test.mjs) moves the machine between rooms, leaves existing bubbles in place and checks that putting the machine away stops its pump.
 
-The Towel sets its chest flag at module RVAs `0x11ce` and `0x17df`. The clock inherits it from `Sprite_Cloc` (VA `0x6977c0`). Their `AwayA` pictures measure 54 by 17 and 36 by 43 respectively. The page does not let a travelling Towel sit on a high chair tray.
+Carry a [Rag](toys.md#the-rag) from the Kitchen to the bath, or bring a Towel to the [Kitchen tray](kitchen.md#high-chairs). The Sponge travels too. Their modules set the chest flag in the constructor at RVA `0x11ce` and again in `GetSprite` at `0x17cf` for the Rag, `0x17df` for the Towel and `0x16ef` for the Sponge. Their `AwayA` pictures measure 43 by 17, 54 by 17 and 23 by 31 respectively. The clock inherits the flag from `Sprite_Cloc` (VA `0x6977c0`) and uses a 36 by 43 picture.
 
 [The authored house check](../../tests/babyz/test_house_travel.py) supplies small filmstrips, thumbnails and sound lists. The [chest check](../../tests/babyz/chest.test.mjs) takes out the Towel in another room and the [clock check](../../tests/babyz/cuckoo-clock.test.mjs) hangs the clock on a different wall and reloads it. [The installation comparison](../../tests/babyz/test_installed_chest.py) checks the room tables, selection and transfer instructions, all three chest modules and toy flags with `BABYZ_GAME_DIR` set.
 

@@ -833,7 +833,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // (babyz/toys.md#the-dogz-and-catz-plush).
   const plush = Object.hasOwn(PLUSH_QUIET, kind);
   // The Sponge keeps ToySprite's grab, release and rest, with its own hold anchor and foley. Its update scrubs only
-  // stains, which the pages do not have (babyz/toys.md#the-sponge).
+  // food stains in the Kitchen (babyz/toys.md#the-sponge).
   const sponge = kind === "sponge";
   // The Rag keeps ToySprite's release and rest, and its own grab does ToySprite's twice. It has the Sponge's hold
   // anchor and foley, and its update scrubs a baby it overlaps in the hand (babyz/toys.md#the-rag).
@@ -859,10 +859,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const treatKind = BOX_TREATS[kind];
   const box = treatKind !== undefined;
   const treat = Object.values(BOX_TREATS).includes(kind);
-  // These Kitchen toys set GetBaskable's byte 0x3dcc (babyz/kitchen.md#high-chairs).
-  const tray = (box || treat || sponge || kind === "rag") && scene.dataset.chairTray;
-  // BathTub.toy GetDropTest (RVA 0x21f0) asks GetTubbable and GetBaskable, then tests size.
-  // These toys set both flags. The Medicine Bottle normally has size 100, and the Dropper lacks GetBaskable.
+  // A Rag or Towel brought from the Clothes Closet sets GetBaskable too (babyz/kitchen.md#high-chairs).
+  const trayToy = box || treat || sponge || rag;
+  let tray = trayToy && scene.dataset.chairTray;
   // The Cookie Jar is a Sprite_TBox too, with a lid that its own clicks open and shut
   // (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
   const jar = kind === "cookie-jar";
@@ -1142,6 +1141,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     drawnSize = Number.isInteger(size) && size >= lowestSize && size <= lowestSize + 10 ? size : lowestSize + draw(11);
     toy.dataset.toySize = String(drawnSize);
   }
+  // BathTub.toy GetDropTest (RVA 0x21f0) also requires GetTubbable. The Rag and Towel leave it clear.
   const bathToy = (ducky || stuffed || ball || plush || bottle || kind === "rattle") && Number(toy.dataset?.toySize) < 100;
   let tub = bathToy && scene.dataset.bathtubRect?.split(",").map(Number);
   // The car's constructor draws its beep, one of twelve, which its saved data never gives back (Red Toy Car RVA
@@ -1315,19 +1315,6 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The Cuckoo Clock's update, once web/babyz/cuckoo-clock.mjs runs it.
   let timekeeper = null;
   if (validRect) toy.setAttribute("transform", `translate(${rect[0] - left} ${rect[1] - top})`);
-  if (tray && validRect && Number.isInteger(saved.tray) && saved.tray >= 0 && saved.tray < 6 &&
-      !scene.querySelector(`[data-chair-slot="${saved.tray}"]`)) {
-    const second = scene.dataset.secondChairTray && toy.ownerDocument.getElementById("second-chair");
-    if (saved.tray < 3 || second) {
-      toy.dataset.chairSlot = String(saved.tray);
-      if (saved.tray >= 3) second.removeAttribute("display");
-    } else {
-      // A layout without the second chair leaves each item on the floor, as for food in kitchen-fridge.mjs.
-      const x = Math.trunc(width * (saved.tray - 2) / 4) - Math.trunc((right - left) / 2);
-      const dx = Math.max(-left, Math.min(width - right, x - left));
-      toy.setAttribute("transform", `translate(${dx} ${height - bottom})`);
-    }
-  }
   function translation() {
     return /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
   }
@@ -1816,6 +1803,20 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const rooms = toy.ownerDocument.querySelectorAll("section.house-room");
     const target = Array.from(rooms).find(section => section.dataset.room === saved.destination);
     if (target) arriveIn(target.querySelector(".scene"));
+  }
+  // Restore a tray place only after the saved destination has supplied its chairs.
+  if (tray && validRect && saved.chest === undefined && Number.isInteger(saved.tray) &&
+      saved.tray >= 0 && saved.tray < 6 && !scene.querySelector(`[data-chair-slot="${saved.tray}"]`)) {
+    const second = scene.dataset.secondChairTray && toy.ownerDocument.getElementById("second-chair");
+    if (saved.tray < 3 || second) {
+      toy.dataset.chairSlot = String(saved.tray);
+      if (saved.tray >= 3) second.removeAttribute("display");
+    } else {
+      // A layout without the second chair leaves each item on the floor, as for food in kitchen-fridge.mjs.
+      const x = Math.trunc(width * (saved.tray - 2) / 4) - Math.trunc((right - left) / 2);
+      const dx = Math.max(-left, Math.min(width - right, x - left));
+      toy.setAttribute("transform", `translate(${dx} ${height - bottom})`);
+    }
   }
   if (tub && validRect && [0, 1].includes(saved.tub) && saved.chest === undefined) floatAt(saved.tub);
   // Kitchen Magnet.toy, RunClicksDropped (RVA 0x1ae0). Use the centre of GrabbedA, even for a fast throw.
@@ -3010,6 +3011,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     handId = null;
     ({horizons, materials, cell, ledges} = roomFloor(scene));
     Object.assign(motionBody, {scene, horizons, materials, cell, ledges});
+    tray = trayToy && scene.dataset.chairTray;
     tub = bathToy && scene.dataset.bathtubRect?.split(",").map(Number);
     if (sown) soil = rectangles(scene.dataset.seedGround);
     if (wallToy) {

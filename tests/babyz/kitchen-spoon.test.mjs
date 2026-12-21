@@ -45,6 +45,9 @@ class FakeNode {
   setAttribute(name, value) { this.attributes[name] = String(value); }
   removeAttribute(name) { delete this.attributes[name]; }
   addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
+  removeEventListener(type, listener) {
+    this.listeners[type] = this.listeners[type].filter(fn => fn !== listener);
+  }
   dispatchEvent(event) {
     for (let node = this; node; node = event.bubbles ? node.parent : null) {
       for (const listener of node.listeners[event.type] ?? []) listener(event);
@@ -1975,7 +1978,8 @@ test("a refrigerated bottle returns on cancel and shares empty shelf positions w
 
 function trayToy(k, kind, copy = false) {
   // The grabbed and resting frames are centred on (300, 300). DroppedA is eight pixels taller.
-  const toy = new FakeNode("g", {id: "kitchen-" + kind, dataset: {toyKind: kind, room: "Kitchen"},
+  const source = k.scene.dataset.room ?? "Kitchen";
+  const toy = new FakeNode("g", {id: source.toLowerCase().replace(" ", "-") + "-" + kind, dataset: {toyKind: kind, room: source},
     attributes: {transform: "translate(-250 -270)"}, children: [
       image({toyFrame: "RestingA"}, [290, 284, 20, 32]),
       image({toyFrame: "GrabbedA"}, [290, 284, 20, 32], "none"),
@@ -1995,6 +1999,89 @@ function trayToy(k, kind, copy = false) {
   bindNurseryToy(toy, k.clock);
   return toy;
 }
+
+// Carry a cleaning toy between an authored bathtub and the Kitchen's working tray.
+function cleaningToy(kind, storage, fromKitchen = true) {
+  const k = kitchen(storage, true);
+  k.scene.dataset.room = "Kitchen";
+  const bath = new FakeNode("div", {attributes: {class: "scene"},
+    dataset: {room: "Clothes Closet", bathtubRect: "100,100,338,210"},
+    children: [new FakeNode("use", {dataset: {roomFloors: "250,250,250", floorCell: "200"}})]});
+  const sections = [k.scene, bath].map(scene => {
+    const section = new FakeNode("section", {dataset: {room: scene.dataset.room}});
+    section.append(scene);
+    k.doc.append(section);
+    return section;
+  });
+  const query = k.doc.querySelectorAll.bind(k.doc);
+  k.doc.querySelectorAll = selector => selector === "section.house-room" ? sections : query(selector);
+  k.doc.append(new FakeNode("svg", {id: "babyz-chest"}));
+  k.doc.append(new FakeNode("g", {id: "chest-picture-" + kind}));
+  k.doc.addEventListener("babyz-chest-drop", ({detail}) => {
+    if (detail.point[0] === 60 && detail.point[1] === 60) detail.slot = 0;
+  });
+  const toy = trayToy({...k, scene: fromKitchen ? k.scene : bath}, kind, true);
+  const grip = kind === "towel" ? 50 : 0;
+  function transfer(scene, x, y) {
+    trayPointer(toy, "pointerdown", [60, 60 + grip]);
+    trayPointer(toy, "pointerup", [60, 60 + grip], 30);
+    assert.equal(toy.dataset.chestSlot, "0");
+    const detail = {scene, pointer: {clientX: x, clientY: y + grip, pointerId: 1, timeStamp: 60}};
+    toy.dispatchEvent(new CustomEvent("babyz-chest-take", {detail}));
+    assert.equal(detail.taken, true);
+    assert.equal(toy.closest(".scene"), scene);
+  }
+  return {...k, bath, toy, transfer};
+}
+
+test("the Kitchen Rag scrubs only the top half of a baby in the bath and neither cleaning toy floats", () => {
+  for (const kind of ["rag", "sponge"]) {
+    const k = cleaningToy(kind);
+    let wipes = 0;
+    k.scene.addEventListener("babyz-" + kind + "-scrub", () => wipes++);
+    k.bath.addEventListener("babyz-draw-order", ({detail}) => {
+      detail.babies = new Map([[{}, {rect: [130, 70, 200, 170], bathtub: true}]]);
+    });
+    k.transfer(k.bath, 165, 145);
+    k.tick();
+    assert.equal(wipes, 0);
+    trayPointer(k.toy, "pointermove", [165, 100], 90);
+    k.tick();
+    assert.equal(wipes, kind === "rag" ? 1 : 0);
+    // The left tub place overlaps the Kitchen tray in this fixture. Neither may take the toy.
+    trayPointer(k.toy, "pointerup", [165, 100], 120);
+    assert.equal(k.toy.dataset.tubSlot, undefined);
+    assert.equal(k.toy.dataset.chairSlot, undefined);
+    k.settle();
+    assert.equal(k.toy.closest(".scene"), k.bath);
+    k.transfer(k.scene, 160, 140);
+    trayPointer(k.toy, "pointerup", [160, 140], 90);
+    assert.equal(k.toy.dataset.chairSlot, "0");
+  }
+});
+
+test("a Rag or Towel from the Clothes Closet keeps its Kitchen tray place on reload", () => {
+  for (const kind of ["rag", "towel"]) {
+    const records = new Map();
+    const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+    const k = cleaningToy(kind, storage, false);
+    k.transfer(k.scene, 160, 140);
+    trayPointer(k.toy, "pointerup", [160, kind === "towel" ? 190 : 140], 90);
+    assert.equal(k.toy.dataset.chairSlot, "0");
+    k.tick();
+    k.close();
+    const saved = JSON.parse(records.get("babyz:Clothes Closet:toy:" + k.toy.id));
+    assert.equal(saved.destination, "Kitchen");
+    assert.equal(saved.tray, 0);
+    const next = cleaningToy(kind, storage, false);
+    assert.equal(next.toy.closest(".scene"), next.scene);
+    assert.equal(next.toy.dataset.chairSlot, "0");
+    trayPointer(next.toy, "pointerdown", [160, 140]);
+    assert.equal(next.toy.dataset.chairSlot, undefined);
+    trayPointer(next.toy, "pointercancel", [160, 140]);
+    assert.equal(next.toy.dataset.chairSlot, "0");
+  }
+});
 
 test("a tray place holds a treat, box or cleaning toy through its drop, a tap and a cancelled pickup", () => {
   for (const kind of ["cracker", "cookie", "cracker-box", "cookie-jar", "sponge", "rag"]) {

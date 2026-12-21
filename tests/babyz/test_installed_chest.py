@@ -176,10 +176,15 @@ class InstalledChestTests(unittest.TestCase):
             self.same([(start, "mov ebx, 1"), (flag, "mov byte ptr [esi + 0x3dcd], bl")],
                       PeFile(self.game / f"Resource/Toyz/{name}.toy"))
         self.same([(0x11f5, "mov byte ptr [esi + 0x3dcd], 1")], PeFile(self.game / "Resource/Toyz/Floor Piano.toy"))
-        # Towel.toy sets the same flag in the constructor and its copy in GetSprite.
-        self.same([(0x114c, "mov ebx, 1"), (0x11ce, "mov byte ptr [esi + 0x3dcd], bl"),
-                   (0x17cc, "mov al, 1"), (0x17df, "mov byte ptr [esi + 0x3dcd], al")],
-                  PeFile(self.game / "Resource/Toyz/Towel.toy"))
+        # The cleaning toys enable the tray and chest, leaving AlpoSprite's GetTubbable clear.
+        self.same([(0x63f0c1, "mov byte ptr [edx + 0x3dd3], 0")])
+        for name, copy in (("Sponge", 0x16dc), ("Rag", 0x17bc), ("Towel", 0x17cc)):
+            with self.subTest(toy=name):
+                self.same([(0x114c, "mov ebx, 1"), (0x11c8, "mov byte ptr [esi + 0x3dcc], bl"),
+                           (0x11ce, "mov byte ptr [esi + 0x3dcd], bl"), (copy, "mov al, 1"),
+                           (copy + 13, "mov byte ptr [esi + 0x3dcc], al"),
+                           (copy + 19, "mov byte ptr [esi + 0x3dcd], al")],
+                          PeFile(self.game / f"Resource/Toyz/{name}.toy"))
 
     def test_the_cursor_selects_an_empty_slot_and_away_art_gets_a_height_offset(self):
         self.same([(0x1193, "push 0x10007134"), (0x1198, "push 0x1000711c"), (0x119d, "push 0x1000714c"),
@@ -224,7 +229,8 @@ class RebuiltChestTests(unittest.TestCase):
         for kind, width, height in (("star-ball", 28, 29), ("toy-book", 58, 70), ("clown-doll", 62, 68),
                                     ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43),
                                     ("toy-car", 40, 37), ("tulip-seeds", 33, 34), ("daisy-seeds", 35, 35),
-                                    ("rose-seeds", 37, 35), ("bubble-machine", 43, 35)):
+                                    ("rose-seeds", 37, 35), ("bubble-machine", 43, 35),
+                                    ("rag", 43, 17), ("sponge", 23, 31)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
         for flower in ("tulip", "daisy", "rose"):
