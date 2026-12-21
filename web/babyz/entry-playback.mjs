@@ -6041,7 +6041,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function startSlosh(low, high) {
     // Each start keeps the slosh state rand2(low, high) when no slosh plays and restarts the count (BathTub RVA
-    // 0x2350-0x2363, 0x20b7-0x20d7). Draw, which Oberon::Run calls once after each update, shows the frame of the count
+    // 0x2350-0x2363, 0x26a8-0x26c4, 0x20b7-0x20d7). Draw shows the frame of the count once per update here
     // and counts on, and stops the slosh once the count passes the group's number of frames (RVA 0x3034-0x305b). So a
     // slosh started in one update still plays in as many updates after it as its group has frames.
     if (sloshCount() >= 0) return;
@@ -10805,7 +10805,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     return count;
   }
-  // The room's empty-tub clock finishes a running slosh and drip. Neither needs a new start at the lift.
+  // The empty-tub clock takes over the slosh and drip at the lift, including a slosh started by the lift itself.
   function stepEmptyWater() {
     tub.tick++;
     const count = drawWater();
@@ -11141,6 +11141,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     }
     if (voice) soothe(2);  // BabyStateHeld, after the clothes check (0x539e4c–0x539e56).
+    if (fromTub) {
+      // BabyStateHeld returns the baby to the room (0x539f95). The tub starts a slosh only if idle,
+      // then plays moving water on every lift (RemAlpoExtraCode, BathTub RVA 0x26a8–0x26d6).
+      startSlosh(1, 2);
+      onFeeding?.("bathtub-sound", {sound: "water", index: (random() >> 2) % 5});
+      drawWater();
+    }
     // A baby the hand lifts lets go of the toy it holds, the page's rule (babyz/toys.md#playing-with-the-toy).
     letGo();
     goals.held();
