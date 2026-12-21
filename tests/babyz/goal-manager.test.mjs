@@ -979,10 +979,11 @@ test("a successful offer clears the waiting goals and starts held play at priori
   goals.update();
   goals.addGoal({id: 14, priority: 75});
   view.toy.held = true;
-  // Step 4 ends plan 29. Goal 23 draws phase 2 and plan 27 goes straight to metascript 53.
-  view.words.push(0, 200);
+  // Step 4 rewards the reach before goal 23 draws phase 2 and plan 27 starts metascript 53.
+  view.words.push(380, 0, 200);
   goals.setPlanStepStatus(3);
   assert.deepEqual(goalsOf(goals), [[23, 98, 1]]);
+  assert.deepEqual(view.words, []);
   assert.equal(goals.active().sprite, view.toy);
   assert.equal(goals.active().plan.id, 27);
   assert.deepEqual(view.calls, [["reach", view.toy], ["playScript", 53]]);
@@ -1194,7 +1195,7 @@ test("the block goal keeps its place from the ordinary pickup into plan 25", () 
 
 test("a block handoff raises goal 21 to 99 and a nearby offer can extend its request to 30 seconds", () => {
   for (const distance of [399, 400]) {
-    const view = holdPage({turn: 1});
+    const view = holdPage({turn: 1, words: [376]});
     view.toy.dataset = {toyKind: "block"};
     view.toy.distance = distance;
     Object.assign(view, {baseMoved: () => false, offeredBlock: () => view.toy,
@@ -1206,6 +1207,7 @@ test("a block handoff raises goal 21 to 99 and a nearby offer can extend its req
     view.toy.held = true;
     goals.setPlanStepStatus(3);
     assert.deepEqual(goalsOf(goals), [[21, 99, 1]]);
+    assert.deepEqual(view.words, []);
     assert.equal(goals.active().plan.id, 25);
     assert.deepEqual(view.calls.at(-1), ["locomoteToCursor", 55, 60]);
     goals.setPlanStepStatus(3);
@@ -2234,6 +2236,19 @@ test("a baby that can crawl draws for a reach before it checks whether the targe
       assert.deepEqual(goalsOf(goals), []);
     }
   }
+});
+
+test("touching a flying sprite rewards a successful reach exactly once", () => {
+  const view = page({words: [0, 380]});
+  view.canCrawl = () => true;
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 4, priority: 98, sprite: {flies: 10, rect: [100, 50, 110, 60]}});
+  goals.update();
+  assert.equal(goals.active().plan.id, 29);
+  assert.deepEqual(view.words, [380]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.words, []);
+  assert.deepEqual(goalsOf(goals), []);
 });
 
 test("after seven seconds the reach can start one cry for the butterfly", () => {

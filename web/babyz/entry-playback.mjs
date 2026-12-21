@@ -1783,8 +1783,8 @@ const PLANS = {
       waitingForToy(plan, page, goal.sprite, plan.seconds);
       if (page.reachFails(goal.sprite, plan.seconds)) goals.planFailure();
     } else if (plan.step === 4) {
-      // A completed grab takes step 4, HandleRewarded then PlanSuccess (0x573817-0x57387a). The reward is not played.
-      goals.planSuccess();
+      // A completed grab takes step 4, HandleRewarded then PlanSuccess (0x573817-0x57387a).
+      finishWithTarget(goals, page);
     }
   },
   // BabyPlanSuckleSprite (0x5762d3, jump table at 0x576ba5, babyz/illness.md#the-medicine-on-the-pages), the plan of
