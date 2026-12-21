@@ -552,11 +552,14 @@ test("a food hit makes just the seated baby follow the thrower and ask for one s
     target.carry(150, 60);
     for (let i = 0; i < 3; i++) target.tick();
     target.looks();
-    const other = kitchenBaby({shared: target});
+    const from = createBabyState({getElementById: () => null}, () => 0, () => null);
+    const other = kitchenBaby({shared: target, state: from});
     const {babies} = target.drawn({toyTargets: true, food: true});
     const thrower = other.room.ownerSVGElement;
-    assert.equal(babies.get(thrower).foodHit, undefined);
+    babies.get(thrower).foodHit(thrower);
+    assert.ok(!from.throwHit);
     babies.get(target.room.ownerSVGElement).foodHit(thrower);
+    assert.equal(from.throwHit, true);
     state.emotions = [];
     state.expression = [13, 10];
     target.words.push(...draws.map(n => n * 4));

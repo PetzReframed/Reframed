@@ -8100,6 +8100,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     pushPlay(392);
     pushPlay(1);
     turnedBack = false;
+    baby.throwHit = false;
     seat.play = {toy: carried, throw: true, target, tower};
     throwUpdate();
     return true;
@@ -8177,9 +8178,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // count of updates rises, and its share p of the flight's count puts the toy's draw point that share of the way
     // from its start to the target, each coordinate truncated, and lifts it by 60 times (0.5 - |0.5 - p|) times 2,
     // truncated (SetDrawPoint, slot +0x44, 0x5577bd). The last update ends the flight and marks the toy, whose next
-    // update lets its physics go on with the velocity of the throw (HandleBabyCollisions, VA 0x649365, SetPhysical(1)
-    // at 0x649431). The page lets the toy go there with that velocity (landFlight), and ends the flight of a toy that
-    // left the room or that the hand took.
+    // update resumes physics (SetPhysical(1) at 0x649431). The page makes the collision check before
+    // starting the free motion and ends the flight of a toy that left the room or that the hand took.
     if (!flight) return;
     const {toy, from: [fromX, fromY], to: [toX, toY], count} = flight;
     if (!toyThere(toy) || scene.dataset?.heldToy === toy.id) {
@@ -8193,16 +8193,40 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     toy.setAttribute("transform", `translate(${tx + x - mx} ${ty + y - my})`);
     if (flight.done >= count) landFlight();
   }
+  function hitByThrow(thrower) {
+    // Both collision handlers record the thrower on the baby hit and a hit on the thrower
+    // (0x649695, 0x64980b, 0x626bc6, 0x626ce9). Only state 25 uses the link here.
+    hands.get(thrower).baby.throwHit = true;
+    if (inChair()) seat.splashedBy = thrower;
+  }
+  function rebound(toy, velocity) {
+    // AlpoSprite::HandleBabyCollisions checks the toy centre once at the end of the flight.
+    // The first other baby it hits replaces the velocity before DoPhysics (0x649519–0x649646).
+    const [x, y] = drawPoint(heldRect(toy));
+    for (const pose of [...hands.keys()].sort((a, b) => drawLevel(a) - drawLevel(b))) {
+      if (pose === roomPose || !inView(pose)) continue;
+      const other = hands.get(pose);
+      const [l, t, r, b] = other.peer();
+      if (x < l || x >= r || y < t || y >= b) continue;
+      other.hitByThrow(roomPose);
+      return projectPoint(rand2(105, 128, random) * (percentChance(50) ? 1 : -1), 40);
+    }
+    return velocity;
+  }
   function landFlight() {
-    const {toy, velocity: [dx, dy]} = flight;
+    const {toy, velocity, done, count} = flight;
     flight = null;
+    // ResetCharacter restores physics without setting the collision flag on an interrupted flight.
+    const arrived = done >= count;
     if (toy.dataset.toyKind === "food-blob") {
       // ThrowSprite gives the portion three collision checks from the end of the flight (0x560319–0x560331).
-      onFeeding?.("toy-baby-drop", {toy: toy.id, dx, dy, aimed: true, thrower: roomPose.ownerSVGElement});
-    } else {
-      onFeeding?.("toy-baby-drop", {toy: toy.id});
-      onFeeding?.("toy-swat", {toy: toy.id, dx, dy});
+      const [dx, dy] = velocity;
+      onFeeding?.("toy-baby-drop", {toy: toy.id, dx, dy, aimed: arrived, thrower: roomPose.ownerSVGElement});
+      return;
     }
+    const [dx, dy] = arrived ? rebound(toy, velocity) : velocity;
+    onFeeding?.("toy-baby-drop", {toy: toy.id});
+    onFeeding?.("toy-swat", {toy: toy.id, dx, dy});
   }
   function watchSprite(sprite, action = corePose()) {
     // WaitAndWatchSprite2 (slot +0x840, VA 0x52d57e) with a sprite that is not the cursor, the thrown or brought toy,
@@ -9853,9 +9877,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const drawing = {rect: drawRect(), offset: raised ? 20000 : 50, holds: carried};
     if (detail.toyTargets) {
       drawing.bathtub = inTub();
-      if (detail.food && inChair()) {
+      if (detail.food) {
         drawing.foodHit = view => {
-          seat.splashedBy = [...hands.keys()].find(other => other !== roomPose && other.ownerSVGElement === view);
+          const thrower = [...hands.keys()].find(other => other !== roomPose && other.ownerSVGElement === view);
+          if (thrower) hitByThrow(thrower);
         };
       }
       if (detail.heads) {
@@ -9924,7 +9949,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       ? hitClothesBall(hitBalls(frame), x, y, clothes().balls, 10) : -1;
   }
   // Read the current seat at release so another baby can skip an occupied ledge.
-  hands.set(roomPose, {seat: () => seat, peer: drawRect, baby,
+  hands.set(roomPose, {seat: () => seat, peer: drawRect, baby, hitByThrow,
     holding: toy => carried === toy,
     greeting: pose => goals.active().id === 10 && goals.active().sprite === pose,
     canJoinDance() {

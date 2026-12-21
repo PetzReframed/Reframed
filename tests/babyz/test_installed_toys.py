@@ -388,6 +388,14 @@ EXE_CODE = (
     (0x5577c0, "8b8514fdffff8b8d14fdffff8b90907400003b91947400000f8c550200008b8514fdffffc78090740000ffffffff"),
     (0x557821, "c682ad3d000001"), (0x6c8b40, "0000000000004e40"), (0x6cae98, "000000000000e03f"),
     (0x649406, "8a91ad3d000085d20f84f80400008b854cffffffc680ad3d0000006a018b8d4cffffff8b118b8d4cffffffff9200020000"),
+    # AlpoSprite::RunUpdate checks collisions before physics. The toy centre must lie in the other
+    # baby's drawing. Skip the thrower. ProjectPoint of a signed rand2(105, 128) and length 40
+    # replaces the velocity, then foley type 1 and the victim's thrower link follow.
+    (0x6410e5, "ff90e4020000"), (0x6411ce, "ff9098030000"),
+    (0x649519, "ff5240"), (0x649538, "ff5038"), (0x6495a3, "8b82c43d0000"), (0x6495b5, "3b458c0f84d3020000"),
+    (0x6495cc, "6a2868800000006a69e88bfbeaff"), (0x6495ef, "ff929403000025ff000000f7d81bc083e002"),
+    (0x6495fe, "83e00283c0ff0faff0568d45dc50e890f7eaff"), (0x64962e, "ff92740300006aff6a01"),
+    (0x649646, "ff9284030000"), (0x64968b, "8b88c43d0000518b4d8881c1bc510000"), (0x649695, "81c1bc510000e85088fcff"),
     (0x6497f9, "8b91c43d0000899570ffffff8b8570ffffffc680dc51000001"),
     (0x58e615, "c78290740000ffffffff8b45a48b88ac740000894dd4837dd40074228b55d08955a08b45a48b88ac740000894da06a018b55"
                "a08b028b4da0ff9000020000"),

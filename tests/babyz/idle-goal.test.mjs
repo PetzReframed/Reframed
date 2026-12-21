@@ -2864,14 +2864,16 @@ function throwPartner(baby, x, head, belly, depth) {
   return other;
 }
 
-test("the last eligible playmate in room order wins and the throw aims at its draw point at release", () => {
+function throwAtPlaymate() {
   const toy = movableToy(500, 690);
-  const baby = holdingBaby(toy, {development: "1,0,0,0"});
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  state.development[0] = 1;
+  const baby = holdingBaby(toy, null, false, state);
   baby.updates(3);
   const [, x] = /^translate\((\S+)/.exec(baby.at()).map(Number);
   // The right baby's head qualifies. The left baby comes last and only its belly qualifies.
   const left = throwPartner(baby, x - 100, 0, -12, 2);
-  throwPartner(baby, x + 100, 12, 0, 1);
+  const right = throwPartner(baby, x + 100, 12, 0, 1);
   baby.words.unshift(200, 0, 0, 0, 200);
   assert.deepEqual(baby.update(), ["hold-9-2-0"]);
   // This pose's centre lies six pixels to the left of its origin. The target can move
@@ -2881,10 +2883,42 @@ test("the last eligible playmate in room order wins and the throw aims at its dr
   assert.equal(baby.href(), "#hold-392-1");
   assert.ok(Number(baby.turn()) >= 10 && Number(baby.turn()) <= 30);
   assert.deepEqual(baby.sent("toy-baby-drop"), []);
+  return {baby, left, right, toy, arrive() {
+    for (let i = 0; i < 8 && !baby.sent("toy-baby-drop").length; i++) baby.update();
+    assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
+    assert.equal(toy.getAttribute("transform"), "translate(380 640)");
+  }};
+}
+
+test("the last eligible playmate in room order wins and the throw aims at its draw point at release", () => {
+  const {left, baby, arrive} = throwAtPlaymate();
   left.moveTo(310, 630);
-  for (let i = 0; i < 8 && !baby.sent("toy-baby-drop").length; i++) baby.update();
-  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
-  assert.equal(toy.getAttribute("transform"), "translate(380 640)");
+  arrive();
+  assert.equal(baby.state.throwHit, false);
+  assert.deepEqual(baby.sent("toy-swat"), [{toy: "ball", dx: -24, dy: -64}]);
+});
+
+test("a thrown toy rebounds on a playmate at its landing point with one angle and sign draw", () => {
+  for (const [word, dx, dy] of [[0, -21, -33], [288, 21, -33], [92, 0, -40]]) {
+    const {baby, left, right, arrive} = throwAtPlaymate();
+    // The intended target moved away. The other baby moved its left edge to x 380.
+    left.moveTo(310, 630);
+    right.moveTo(393, 640);
+    baby.words.fill(word);
+    arrive();
+    assert.equal(baby.state.throwHit, true);
+    assert.deepEqual(baby.sent("toy-swat"), [{toy: "ball", dx, dy}]);
+  }
+});
+
+test("an aimed toy misses a playmate on the right edge and a hidden playmate centred on the hit", () => {
+  const {baby, left, right, arrive} = throwAtPlaymate();
+  left.moveTo(367, 640);
+  right.moveTo(374, 640);
+  right.room.setAttribute("display", "none");
+  arrive();
+  assert.equal(baby.state.throwHit, false);
+  assert.deepEqual(baby.sent("toy-swat"), [{toy: "ball", dx: -24, dy: -64}]);
 });
 
 test("a playmate at exactly 100 pixels and a hidden playmate leave a throw without a target", () => {

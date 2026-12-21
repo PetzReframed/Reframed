@@ -353,6 +353,23 @@ test("only one baby gets the offered ball and a late drop cannot move it in anot
   assert.equal(ball.transform, "translate(50 28)");
 });
 
+test("a ball rebounding off a playmate gets a single drop sound and starts moving upwards", () => {
+  const {ball, doc, advance} = travellingBall(new Map());
+  const sounds = [];
+  doc.addEventListener("babyz-star-ball-drop", () => sounds.push("drop"));
+  const detail = {actor: "guest", toy: ball.id};
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+  ball.setAttribute("transform", "translate(100 48)");
+  doc.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail}));
+  doc.dispatchEvent(new CustomEvent("babyz-toy-swat", {detail: {...detail, dx: 0, dy: -40}}));
+  assert.equal(ball.dataset.babyHolder, undefined);
+  advance();
+  const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(ball.transform).map(Number);
+  assert.equal(x, 100);
+  assert.ok(y < 48);
+  assert.deepEqual(sounds, ["drop"]);
+});
+
 test("a closet copy of a ball held by a baby is visible and free for the other baby", () => {
   const {ball, doc, home, view, clock} = travellingBall(new Map());
   const hold = detail => doc.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
