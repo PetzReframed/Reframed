@@ -197,6 +197,7 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 - With the baby's voice available, a sleeping baby can snore in the crib, on the floor or in the player's arms. A sharp movement can wake it with a surprised sound or make an awake baby say “whee”. These requests share a single place in the voice queue. An earlier request keeps its place and plays from the next update with a free layer. The held and sleep actions continue meanwhile.
 - The eyes close when the baby falls asleep, stay closed while it sleeps in its crib, on the floor or in the hand, and open when it wakes. In the hand the lids come down with the sleep level, and a yawn shuts them ([the lids on the pages](live-drawing.md#the-lids-on-the-pages)).
 - The baby turns to the ledge's turn as it falls and while it is awake, to the turn it draws as it lies down, and back as it wakes ([the turn in the hand](autonomous-play.md#the-turn-in-the-hand)). Awake it looks where its scripts look, and asleep ahead ([the looks on the pages](live-drawing.md#the-looks-on-the-pages)).
+- The crib checks the sleeping baby's position every 14th update of that baby's running frame count. It includes the time in the hand before the drop and the cursor's updates while the player is away. The cursor uses the same count for the interval between looks and elapsed minutes for the [status changes](#the-crib-and-travel).
 - Wait for the baby to settle in the crib before leaving the Nursery. The baby can stay behind from state 26, after the glide. Each baby in [Play Together](../../web/babyz/house-playmates.mjs) can stay independently. The [travel module](../../web/babyz/house-travel.mjs) checks the selected baby with `babyz-baby-leave` and signals its return with `babyz-baby-return`. Guests use their own `staysBehind` and `resume` calls.
 - Away from the Nursery, one timer checks each entry in the crib list (`watchCrib`). Each baby keeps its own status, time and next check. The [house page](../../tools/babyz/house_browser.py) plays `babyz-crib-intercom` when both Intercoms are out. A hidden model of a cabinet toy does not count. On return the next Nursery update applies each change to that baby's pose and energy. [Reloading](#the-crib-and-travel) starts a fresh crib list.
 
@@ -206,7 +207,6 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 - The standalone Nursery lacks the shared couch scripts. It plays the looks and sits without the extra gestures or cry of 630. Both pages use the first script of 483. The house draws a variant of 577 or 628 as for the couch. The original choice sequence has yet to be compared.
 - How the baby learns new associations with soft toys during play. The page uses the associations it loads.
 - The [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration and the rules of [the illness](illness.md#loading).
-- The page counts the updates for the test by 14 and the cursor's looks from the drop into the crib. The original counts from the start of the game.
 - State 14's first update moves the baby by the hand's last movement, which the page does not do.
 - Only the powered Intercom is available on the page.
 - The two rectangles in the list at offset `0x784`.
@@ -234,6 +234,7 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 ## Bugs
 
 - [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md)
+- [A sleeping baby drifted on the wrong update](bugs/port/crib-clock.md)
 
 ### Original
 

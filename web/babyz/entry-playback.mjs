@@ -6573,7 +6573,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (seat.drift && !glide(seat.drift)) seat.drift = null;
     const [x, y] = translation();
-    if (seat.ticks % 14 === 0 && Math.round(Math.hypot(x + bx - px, y + by - py)) > 10) {
+    if (seatFrame() % 14 === 0 && Math.round(Math.hypot(x + bx - px, y + by - py)) > 10) {
       seat.drift = {release: [bx, by], glide: descentPositions([x, y], [px - bx, py - by], 25)};
     }
   }
@@ -6990,8 +6990,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     descentTimer = null;
     seat.unwatchCrib = watchCrib(scene, clock, () => {
       baby.awayTicks++;
-      seat.ticks++;
-      ageCribList(seat.list, seat.ticks, now(), random, seat.intercom ? hearCrib : null);
+      ageCribList(seat.list, seatFrame(), now(), random, seat.intercom ? hearCrib : null);
     });
     return true;
   }

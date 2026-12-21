@@ -1022,6 +1022,38 @@ test("a baby that the returning player finds asleep in its crib lies at a turn i
   assert.equal(baby.transform(), "translate(785 280)");
 });
 
+for (const [held, until] of [[11, 2], [15, 12]]) {
+  test(`the sleeping baby's crib glide counts ${held} held updates and the cursor's two away updates`, () => {
+    // The cursor misses the first look, then finds the baby asleep. Resume on the tummy.
+    const baby = nursery({words: [9, 0, 0, 0, 20, 0, 0, 0, 200, 0, 0, 0, 0, 80]});
+    lengthen(baby, "held-reference-", held + 1);
+    lengthen(baby, "crib-sleep-tummy-", 18);
+    baby.press(500, 300);
+    baby.ticks(held);
+    baby.move(800, 200);
+    baby.release(800, 200);
+    baby.ticks(26);
+    assert.equal(baby.binding.staysBehind(), true);
+    baby.later(660);
+    baby.ticks(2);
+    baby.binding.resume();
+    assert.equal(baby.tick(), "crib-sleep-tummy-0");
+    assert.equal(baby.state.developmentTicks, held + 27);
+    assert.deepEqual(baby.words, []);
+
+    // Ball 70 moves 50 pixels to the right. On return the frame count is 40 or 44,
+    // so the new glide begins after the check at 42 or 56, respectively.
+    baby.nodes["crib-sleep-tummy-0"].dataset.landingBall = "50,5";
+    baby.ticks(until);
+    assert.equal(baby.transform(), "translate(785 280)");
+    const glide = descentPositions([785, 280], [735, 280], 25);
+    for (let i = 0; i < 4; i++) {
+      baby.tick();
+      assert.equal(baby.transform(), `translate(${glide.next().value.join(" ")})`);
+    }
+  });
+}
+
 test("a baby on the changing table turns to the table's turn, and the hand turns it on from there", () => {
   const baby = nursery({words: [80, 0, 0], table: true, live: true});
   lengthen(baby, "crib-stretch-tummy-", 12);

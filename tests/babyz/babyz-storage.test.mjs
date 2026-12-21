@@ -1209,6 +1209,110 @@ for (const imported of [false, true]) {
   });
 }
 
+for (const restoring of [false, true]) {
+  test("ZIP transfer dates only playing babies " + (restoring ? "kept on Restore" : "in Back Up"), async () => {
+    const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+    const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+    const start = 1_000_000_000, lastMealTime = start - 60;
+    let time = start, reloads = 0;
+    const open = (target, options) => bound(stockHouse(first), target, {
+      now: () => time, confirm: () => true, download: file => downloads.push(file), reload() { reloads++; }, ...options,
+    });
+    const home = open(storage);
+    home.feed({energy: 31, medicine: 14, lastMealTime});
+    home.add(BABY_NAMES.other);
+    const later = open(storage), inactive = later.list.value;
+    const save = fullBaby({role: "source"});
+    await later.importBaby(new File([save], readBabySave(save) + ".baby"));
+    const selected = open(storage), id = selected.list.value;
+    selected.feed({energy: 27, medicine: 18, lastMealTime});
+
+    // A short return can cross the 181-minute threshold while both babies are still playing.
+    time += 180 * 60;
+    const guest = roomPage("Playroom");
+    const page = open(storage, {bindPlaymates(doc, {bind}) { return bind(guest.doc, first); }});
+    const progress = {stages: [0, 1, 6, 4], minutes: 7, days: 2};
+    page.develop(progress);
+    guest.develop(progress);
+    time += 60;
+    const target = restoring ? storage : memoryStorage();
+    if (restoring) {
+      const {file} = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Kitchen"]])});
+      const chooser = page.nodes["babyz-restore-file"], before = reloads;
+      chooser.files = [file];
+      await chooser.change();
+      assert.equal(reloads, before + 1, page.status());
+    } else {
+      const before = new Map(storage.values);
+      await page.nodes["babyz-back-up"].click();
+      assert.equal(downloads.length, 1, page.status());
+      assert.deepEqual(storage.values, before, "dating the ZIP leaves the local saves intact");
+      await restoreBabyzBackup({file: downloads[0], storage: target, houseFirst: first});
+    }
+    const care = key => JSON.parse(target.getItem("babyz:adoption:" + key)).care;
+    const active = readCareFields(readKeptBaby(target, id).save);
+    assert.deepEqual([active.savedTime, care(first).savedTime, care(inactive).savedTime], [time, time, start]);
+    assert.deepEqual([active.lastMealTime, care(first).lastMealTime], [lastMealTime, lastMealTime]);
+    const friend = roomPage("Playroom");
+    friend.nodes["baby-energy"] = {dataset: {}};
+    const next = open(target, {bindPlaymates(doc, {bind}) { return bind(friend.doc, first); }});
+    const health = actor => [actor.nodes["baby-energy"].dataset.energy, actor.nodes["baby-energy"].dataset.brain4];
+    assert.deepEqual([health(next), health(friend)], [["27", "18"], ["31", "14"]]);
+  });
+}
+
+test("ZIP transfer refuses an out-of-range save time before replacing a retained adoption", async () => {
+  const {exportBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {file} = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Kitchen"]])});
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  let time = 1_000_000_000, reloads = 0;
+  const page = bound(stockHouse(first), storage, {now: () => time, reload() { reloads++; }});
+  const chooser = page.nodes["babyz-restore-file"], before = new Map(storage.values);
+  time = 2 ** 31;
+  chooser.files = [file];
+  await chooser.change();
+  assert.match(page.status(), /save time/);
+  assert.equal(reloads, 0);
+  assert.deepEqual(storage.values, before);
+});
+
+test("ZIP transfer retries pending care and clothes only for retained babies that still match", async () => {
+  const {exportBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const {file} = await exportBabyzBackup({storage: memoryStorage([["babyz:area", "Kitchen"]])});
+  const {storage, first, second, selected, record, actors, play} = await playmateHouse();
+  let reloads = 0;
+  const page = play({reload() { reloads++; }});
+  const [{page: one}, {page: two}] = actors;
+  const write = storage.setItem;
+  storage.setItem = () => { throw new Error("Storage full"); };
+  page.feed({fullness: 73});
+  one.feed({fullness: 64});
+  one.clothes({worn: ["Socks"]});
+  one.clothes({worn: ["Hat"]});
+  two.feed({fullness: 89});
+  // A different tab saved the second guest before this visit could retry.
+  const latest = record(second);
+  latest.care.fullness = 58;
+  write("babyz:adoption:" + second, JSON.stringify(latest));
+  const chooser = page.nodes["babyz-restore-file"], before = new Map(storage.values);
+  storage.setItem = (key, value) => {
+    if (key === babyzClothesKey(first)) throw new Error("Storage full");
+    write(key, value);
+  };
+  chooser.files = [file];
+  await chooser.change();
+  assert.match(page.status(), /Storage full/);
+  assert.equal(reloads, 0);
+  assert.deepEqual(storage.values, before);
+  storage.setItem = write;
+  chooser.files = [file];
+  await chooser.change();
+  assert.equal(reloads, 1, page.status());
+  assert.equal(storage.getItem("babyz:area"), "Kitchen");
+  assert.deepEqual([selected, first, second].map(id => record(id).care.fullness), [73, 64, 58]);
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(first))), {worn: ["Hat"]});
+});
+
 test("a ZIP refuses a namesake before either Baby Book exists and keeps both books after a rename", async () => {
   const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), source = memoryStorage(), storage = memoryStorage();

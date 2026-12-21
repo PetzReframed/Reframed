@@ -287,7 +287,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   }
   let original = null, baby = null, recordKey = null, kept = false, said = storage ? "" : UNAVAILABLE;
   let hasCare = false, illness = null, spotLists, diaper, savedCare = null, favoriteFood, favoriteToy, development;
-  let age, visits, keepProgress, memory, rested = false;
+  let age, visits, keepProgress, progressRecord, memory, rested = false;
   const audio = doc.getElementById("held-audio");
   // A second tab can restore a backup or care for this baby before this page saves again.
   // Remember the bytes actually kept, including the settings outside the .baby file.
@@ -553,15 +553,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       Object.assign(section.dataset, {development: development.stages.join(","), minutesOut: String(development.minutes),
                                       daysOut: String(development.days)});
     }
-    const progressRecord = () => JSON.stringify(adoptionId ? {...development, day, age, visits,
+    progressRecord = () => JSON.stringify(adoptionId ? {...development, day, age, visits,
       diaperClock: diaperClock() ?? (validDiaperClock(savedClock) ? savedClock : undefined)} : {day});
-    // ZIP Restore stops pagehide saves. Let it read this visit at commit without changing the running baby.
-    liveVisits.set(recordKey, () => {
-      if (!kept || !previous.get(recordKey) || !sameProgress()) return;
-      if (adoptionId) return [key, progressRecord()];
-      const save = editCareFields(baby.save, {}, spotLists, transferFields());
-      return [recordKey, babyRecord({room, save})];
-    });
     keepProgress = () => {
       try {
         if (!adoptionId) saveNative({});
@@ -596,6 +589,21 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       keepProgress();
     });
   }
+  // A ZIP can end this visit without a pagehide save. Stage pending changes with
+  // the final clock so a failed restore can roll them all back and retry.
+  if (baby && kept) liveVisits.set(recordKey, records => {
+    if (!kept || !previous.get(recordKey) || !sameProgress()) return;
+    for (const [key, value] of pending) records.set(key, value);
+    if (adoptionId) {
+      records.set(babyzDevelopmentKey(baby.id), progressRecord());
+      if (naming || companion) {
+        const record = JSON.parse(pending.get(recordKey) ?? previous.get(recordKey));
+        record.care.savedTime = now();
+        adoptionFields(record.care);
+        records.set(recordKey, JSON.stringify(record));
+      }
+    } else if (imported || savedCare) records.set(recordKey, babyRecord({room, save: nativeVisit()}));
+  });
   // The Kitchen shows fullness and the Nursery shows energy. In a standalone room without either line, carry
   // its values on the storage panel for the same updates in entry-playback.mjs.
   const care = doc.getElementById("baby-care"), rest = doc.getElementById("baby-energy");
@@ -1290,15 +1298,17 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     return {file, done: "Started downloading " + filename + "." + (warning ? " " + warning.trimEnd() : "") + note + nameWarning +
       (state && !dressed ? " This copy keeps the original outfit. Back Up keeps browser clothes." : "")};
   }
-  function currentFile() {
-    if (companion && (!kept || !sameProgress())) throw new Error(stale);
-    if (adoptionId) return {file: copyAdoption(adoptionId)};
+  function nativeVisit() {
     // A quiet visit can cross the 181-minute rest threshold without a care change.
     // Date only the house copy so an immediate import keeps the baby's current energy and illness.
     const changes = imported ? {savedTime: now()} : {};
-    const bytes = imported || spotLists !== undefined ?
+    return imported || spotLists !== undefined ?
       editCareFields(baby.save, changes, spotLists, transferFields()) : baby.save;
-    return nativeFile(bytes, clothes, wardrobe, imported && section.dataset.wordStrengthChanges,
+  }
+  function currentFile() {
+    if (companion && (!kept || !sameProgress())) throw new Error(stale);
+    if (adoptionId) return {file: copyAdoption(adoptionId)};
+    return nativeFile(nativeVisit(), clothes, wardrobe, imported && section.dataset.wordStrengthChanges,
       imported && [...section.familiarToys], illness?.spots && !savedCare?.illness.spots);
   }
   downloadBaby?.addEventListener("click", () => {
@@ -1348,7 +1358,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     try {
       const {exportBabyzBackup} = await loadBackup();
       flushProgress();
-      const result = await exportBabyzBackup({storage, photos});
+      const result = await exportBabyzBackup({storage, photos, liveVisits});
       download(result.file);
       const left = result.leftOut === 1 ? " 1 kept baby cannot be read and was left out." :
         result.leftOut ? ` ${result.leftOut} kept babies cannot be read and were left out.` : "";

@@ -65,7 +65,8 @@ const withLabel = () => [new FakeNode("title"), new FakeNode("use")];
 // An authored Family Room: three songs, a cabinet (200, 0)-(380, 100) of two columns and two rows of slots, a player
 // (40, 150)-(120, 210) and a floor at y 250. A record's frames lie around its hold magic (300, 300): grabbed (0),
 // dropped (1, 2), resting (3), and on the player resting (4) and Play (5, 6), with the offset that puts each there.
-function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11, house = false} = {}) {
+function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11, house = false,
+                     memory = new Map()} = {}) {
   const files = ["One.mid", "Two.mid", "Three.mid"];
   const songs = files.map(file => ({file, banner: `Song: "${file.slice(0, -4)}"`}));
   const data = {
@@ -98,7 +99,8 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   const observers = [];
   const section = new FakeNode("section", {children: [scene]});
   section.matches = selector => selector === "section.house-room" || (selector === "[hidden]" && section.hidden);
-  const doc = new FakeNode("document", {children: [house ? section : scene, source]});
+  const storagePanel = new FakeNode("section", {id: "babyz-storage"});
+  const doc = new FakeNode("document", {children: [house ? section : scene, source, storagePanel]});
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
   const pending = new Set(), audios = [], saves = [], events = [], pushes = [], sprites = [];
   class Audio {
@@ -106,9 +108,10 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     play() { this.paused = false; return Promise.resolve(); }
     pause() { this.paused = true; }
   }
-  const memory = new Map(stored === null ? [] : [[COLORS_KEY, JSON.stringify(stored)]]);
+  if (stored !== null) memory.set(COLORS_KEY, JSON.stringify(stored));
   const clock = {
     Audio, Math: {random: () => random},
+    addEventListener: (type, fn) => doc.addEventListener(type, fn),
     MutationObserver: class {
       constructor(callback) { this.callback = callback; }
       observe(target, options) {
@@ -171,6 +174,10 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
       section.hidden = hidden;
       rooms.enter(hidden ? {} : scene);
       for (const callback of observers) callback();
+    },
+    pagehide(restored = false) {
+      if (restored) storagePanel.dataset.roomsRestored = "true";
+      doc.dispatchEvent(new Event("pagehide"));
     },
     pending: () => pending.size,
     href: node => node.querySelector("use").getAttribute("href"),
@@ -242,6 +249,92 @@ test("a press on a slot puts its record in the hand, and the slot stays empty wh
                    [false, true, room.songs[1].banner]);
   assert.deepEqual(room.events, ["pickup", "drop", "cabinet", "pickup", "drop"]);
   assert.equal(room.pending(), 0);
+});
+
+test("a reload keeps loose records and a silent turntable by song even if the cabinet order changes", () => {
+  const room = familyRoom();
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  room.press([260, 20], 2000);
+  room.move([150, 100], 2100);
+  room.release([150, 100], 2200);
+  room.update(30);
+  const where = room.records[1].getAttribute("transform");
+  const stored = JSON.parse(room.memory.get(COLORS_KEY)).reverse();
+  const again = familyRoom({memory: room.memory, stored, house: true});
+  assert.deepEqual(again.slots.map(again.shown), [true, false, false, false]);
+  assert.deepEqual(again.records.map(again.shown), [true, true, false]);
+  assert.equal(again.records[1].getAttribute("transform"), where);
+  assert.equal(again.href(again.records[1]), "#record-1-3");
+  assert.equal(again.title(again.records[1]), again.songs[1].banner);
+  assert.equal(again.href(again.records[0]), "#record-0-4");
+  assert.equal(again.records[0].getAttribute("transform"), "translate(-245 -137)");
+  again.update();
+  assert.equal(again.href(again.records[0]), "#record-0-5");
+  again.hide(true);
+  again.update(3);
+  assert.equal(again.pending(), 0);
+  again.hide(false);
+  again.update();
+  assert.equal(again.href(again.records[0]), "#record-0-6");
+  assert.equal(again.href(again.needle), "#record-needle-10");
+  assert.deepEqual([again.audios, again.events, again.pushes, again.saves], [[], [], [], []]);
+
+  again.scene.dispatchEvent(new CustomEvent("babyz-clean-up-room", {detail: {count: 0}}));
+  const cleaned = familyRoom({memory: room.memory});
+  assert.deepEqual(cleaned.records.map(cleaned.shown), [true, false, false]);
+  cleaned.press([55, 163], 2500);
+  cleaned.cancel(2510);
+  assert.deepEqual(cleaned.audios, []);
+  cleaned.rightPress([100, 200]);
+  assert.deepEqual(cleaned.events, ["pickup", "scratch"]);
+  assert.equal(cleaned.audios[0].src, cleaned.records[0].dataset.audio);
+  cleaned.press([55, 163], 3000);
+  cleaned.move([260, 50], 3100);
+  cleaned.release([260, 50], 3200);
+  const putBack = familyRoom({memory: room.memory});
+  assert.deepEqual(putBack.slots.map(putBack.shown), [true, true, true, false]);
+  assert.deepEqual(putBack.records.map(putBack.shown), [false, false, false]);
+});
+
+test("a gentle release on the floor is saved even when the record has no distance to fall", () => {
+  const room = familyRoom();
+  room.press([220, 20], 1000);
+  room.move([150, 270], 1100);
+  room.release([150, 270], 1200);
+  room.update(10);
+  const again = familyRoom({memory: room.memory});
+  assert.equal(again.shown(again.records[0]), true);
+  assert.equal(again.records[0].getAttribute("transform"), room.records[0].getAttribute("transform"));
+});
+
+test("closing settles a falling record unless Restore has already replaced the room", () => {
+  for (const restored of [false, true]) {
+    const room = familyRoom({house: true});
+    room.press([260, 20], 1000);
+    room.move([150, 100], 1100);
+    room.release([150, 100], 1200);
+    room.hide(true);
+    room.pagehide(restored);
+    const again = familyRoom({memory: room.memory});
+    assert.equal(again.shown(again.records[1]), !restored);
+    if (!restored) assert.equal(again.records[1].getAttribute("transform"), room.records[1].getAttribute("transform"));
+  }
+});
+
+test("saved record positions cannot duplicate songs or introduce missing songs and bad coordinates", () => {
+  const key = "babyz:Family Room:records";
+  const [one, two, three] = familyRoom().files;
+  const floor = [null, [one, -1, -1], [two, -150, -35], [two, 0, 0], [three, null, -35], ["Missing.mid", 0, 0]];
+  const room = familyRoom({memory: new Map([[key, JSON.stringify({player: one, floor})]])});
+  assert.deepEqual(room.records.map(room.shown), [true, true, false]);
+  assert.equal(room.records[0].getAttribute("transform"), "translate(-245 -137)");
+  assert.equal(room.records[1].getAttribute("transform"), "translate(-150 -35)");
+  for (const saved of ["{", "null", JSON.stringify({player: "Missing.mid", floor: [[one, 1.5, 2]]})]) {
+    const again = familyRoom({memory: new Map([[key, saved]])});
+    assert.deepEqual(again.slots.map(again.shown), [true, true, true, false]);
+  }
 });
 
 test("Clean Up Toyz returns a falling record and leaves the song and turntable running", () => {

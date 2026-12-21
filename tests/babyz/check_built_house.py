@@ -1024,8 +1024,14 @@ def check_records(page):
     assert page.evaluate("window.recordMusic.paused"), "A record kept playing after leaving the Family Room"
     visit(page, "Family Room")
     assert page.evaluate("window.recordMusic.paused"), "A record restarted on its own"
+    page.reload(timeout=60000)
+    expect(page.locator("#house-room")).to_have_text("Family Room")
+    expect(cabinet.locator('[data-record]:not([display="none"])')).to_have_attribute("data-audio", url)
     expect(slots).to_have_count(14)
     slot, player = cabinet.evaluate("""svg => {
+      document.addEventListener("babyz-audio", ({detail}) => {
+        if (detail.group === "music") window.recordMusic = detail.audio;
+      });
       svg.scrollIntoView({block: "center"});
       const data = JSON.parse(document.getElementById("family-room-record-data").textContent);
       return [data.slots[0], data.player].map(([l,t,r,b]) => {
@@ -1034,7 +1040,7 @@ def check_records(page):
       });
     }""")
     page.mouse.click(*player, button="right")
-    page.wait_for_function("() => !window.recordMusic.paused && window.recordMusic.currentTime > 0.1", timeout=8000)
+    page.wait_for_function("() => window.recordMusic?.currentTime > 0.1 && !window.recordMusic.paused", timeout=8000)
 
     # Lift the spinning record and put it back into the cabinet.
     record = cabinet.locator('[data-record]:not([display="none"])')

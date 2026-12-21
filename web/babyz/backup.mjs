@@ -6,8 +6,8 @@
 // The archive, readable with any ZIP tool:
 // - backup.json, first: {format: "babyz-player-backup", version: 2, babies, settings, photos}. The format is the game's
 //   mark: this Restore refuses Petz 5's and Oddballz's backups and says whose they are.
-// - Babyz/Babies/<id>.baby: each kept baby as last saved, byte for byte, the file the original game reads. backup.json's
-//   babies list each by its id, the SHA-256 of the file, its size and the room it is in.
+// - Babyz/Babies/<id>.baby: each native save, with the time of this backup for house babies in play.
+//   backup.json lists each by its id, the SHA-256 of the file, its size and the room it is in.
 // - Babyz/Settings/storage.json: the rooms' states (storage.mjs babyzRoomStateKey), the Baby Books among them
 //   (book-plan.mjs), [key, value] pairs in key order, named in backup.json by SHA-256, size and key count. A book is
 //   such a name, so it needs no field of its own and a version 2 Restore that knows no books restores it.
@@ -117,9 +117,15 @@ function checkedSettingsBytes(settings) {
 // Back Up. photos: as above. Answers {file, babies, settings, photos, leftOut}: the ZIP and the number of babies,
 // room-state names and photos it holds; leftOut counts the babyz:baby: names that cannot be read, which stay in this
 // browser as they are.
-export async function exportBabyzBackup({storage, photos = null}) {
-  const {babies, unreadable} = keptBabies(storage);
-  const settings = createBackupSettingsStore(storage, babyzRoomStateKey).loadEntries();
+export async function exportBabyzBackup({storage, photos = null, liveVisits = new Map()}) {
+  // Back Up already flushed the visit's records. Date the playing babies in the
+  // ZIP without advancing the local care time or the times of babies left at home.
+  const visits = new Map();
+  for (const stage of liveVisits.values()) stage(visits);
+  const source = {length: storage.length, key: index => storage.key(index),
+    getItem: key => visits.get(key) ?? storage.getItem(key)};
+  const {babies, unreadable} = keptBabies(source);
+  const settings = babyzEntries(source).filter(([key]) => babyzRoomStateKey(key));
   checkAdoptions(settings, babies);
   if (babies.some(baby => baby.save.length > BABYZ_BACKUP_LIMITS.babyBytes)) {
     throw new Error("Back Up stopped because a saved baby exceeds the 1 MiB limit for Restore.");
@@ -362,12 +368,11 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
     const next = new Map(records), visits = new Map();
     // Include a retained baby's visit in the same write and rollback, even when
     // its section is absent. A native section replaces private prepared saves.
-    for (const [key, read] of liveVisits) {
+    for (const [key, stage] of liveVisits) {
       if (next.has(key)) continue;
       const id = babyzBabyId(key);
       if (withBabies && id && storage.getItem(IMPORT_PREFIX + id) === null) continue;
-      const visit = read();
-      if (visit) visits.set(...visit);
+      stage(visits);
     }
     if (!records.length && !visits.size) return;
     const included = key => babyzStorageKey(key) && (visits.has(key) || (babyzRoomStateKey(key) ? withSettings : withBabies));
@@ -398,7 +403,7 @@ export async function restoreBabyzBackup({file, storage, photos = null, houseFir
     }
     let firstAway = false;
     for (const [key, value] of current) {
-      if (!key.startsWith(ADOPTION_PREFIX) || next.has(key)) continue;
+      if (!withSettings || !key.startsWith(ADOPTION_PREFIX) || next.has(key)) continue;
       next.set(key, value);
       const id = key.slice(ADOPTION_PREFIX.length);
       keepSettings(id);
