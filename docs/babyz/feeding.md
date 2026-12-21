@@ -423,7 +423,7 @@ In the page, [the spoon](../../web/babyz/spoon.mjs) and [entry playback](../../w
 
 These deviations follow from what the page has:
 
-- [Reloading the Kitchen](kitchen.md#the-prepared-kitchen) restores empty Spoons at their floor and tray places. Retaining a tray place across visits is a port choice.
+- [Reloading the Kitchen](kitchen.md#the-prepared-kitchen) restores empty Spoons at their floor, tray or [chest](rooms.md#the-travelling-toy-chest) places. A Spoon carried in the chest keeps its food during play. Only food in the current room can attract the Spoon. A serving spat out or taken back into the baby's hand stays there too. Only the Kitchen supports stains. Retaining a tray place across visits is a port choice.
 - State 23 tracks Spoons and [treats](#a-treat-from-the-hand) as offers. State 25 separately handles the bottle and the [reach for a toy](#offering-a-toy-in-the-high-chair).
 - A baby drawn live shows the open mouth, the mouth of the bite, the brows of offered food and the frames of the chews and the swallow ([the layers on the pages](live-drawing.md#the-layers-on-the-pages)). A prepared frame shows none of them. Between feedings the baby's face shows what it feels ([the emotions](live-drawing.md#the-emotions)). The page still handles ordinary speech after the state. A new feeding request waits at least until the next update. An older request still waiting at the start of the state update can block a new request even if it plays later in that update.
 - A serving uses its original [palette color](#the-food-splat). The page leaves out the texture list that the original copies with it.

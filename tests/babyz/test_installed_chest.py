@@ -254,7 +254,7 @@ class RebuiltChestTests(unittest.TestCase):
                                     ("stuffed-man", 33, 31), ("towel", 54, 17), ("cuckoo-clock", 36, 43),
                                     ("toy-car", 40, 37), ("tulip-seeds", 33, 34), ("daisy-seeds", 35, 35),
                                     ("rose-seeds", 37, 35), ("bubble-machine", 43, 35),
-                                    ("rag", 43, 17), ("sponge", 23, 31)):
+                                    ("rag", 43, 17), ("sponge", 23, 31), ("spoon", 48, 21)):
             self.assertIn(f'id="chest-picture-{kind}"><image x="0" y="0" width="{width}" height="{height}"', pictures)
         self.assertNotIn("big-teddy-bear", pictures)
         for flower in ("tulip", "daisy", "rose"):
@@ -324,6 +324,7 @@ class RebuiltChestTests(unittest.TestCase):
             "Pill": ("Blue Pillow", "White Pillow"),
             "Rattle": ("Rattle",),
             "SBox": ("Tulip Seeds", "Daisy Seeds", "Rose Seeds"),
+            "Spoon": ("Spoon",),
             "WCan": ("Watering Can",),
         }
         for base, names in classes.items():

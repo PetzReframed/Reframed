@@ -4529,7 +4529,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!((seat.state === "handfed" || seat.floorFed) && seat.inMouth && seat.spoon === spoon)) {
       const [x, y] = drawPoint(heldRect(spoon));
       let nearest = spoonDistances(spoon).toy + 1;
-      for (const food of doc.querySelectorAll("[data-capacity]")) {
+      for (const food of scene.querySelectorAll("[data-capacity]")) {
         if (food.getAttribute("display") === "none" || food.dataset.held) continue;
         const point = drawPoint(heldRect(food));
         const distance = Math.round(Math.hypot(point[0] - x, point[1] - y));
@@ -5542,7 +5542,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function takeBiteInHand() {
     if (!baby.bite || carried) return;
-    const serving = {food: baby.bite.food, flavor: baby.bite.flavor};
+    const serving = {scene, food: baby.bite.food, flavor: baby.bite.flavor};
     onFeeding?.("food-hand", serving);
     if (!serving.portion) return;
     baby.bite = null;
@@ -5700,7 +5700,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const [dx, dy] = projectPoint(normalizeTurn(faceTurn() + rand2(-20, 20, random)), rand2(20, 40, random));
       const {food, flavor} = seat.spitting;
       // PossiblyVomitOrThrowFood delays the portion's first collision (0x5a130a).
-      onFeeding?.("food-fling", {food, flavor, point: ballPoint("suckleBall"), dx, dy, delay: 4});
+      onFeeding?.("food-fling", {scene, food, flavor, point: ballPoint("suckleBall"), dx, dy, delay: 4});
       seat.spitting.released = true;
     }
   }

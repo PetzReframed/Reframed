@@ -411,6 +411,7 @@ These deviations follow from what the page has:
 - The hand can take all twelve kinds from the stock food closet. Use the Sponge on [food stains](#food-stains). Hold [the Rag](toys.md#the-rag) over a baby on the floor to [tickle it](autonomous-play.md#tickling). The baby ignores the Rag in the high chair.
 - The `NewLabel` frames, which no stock toy shows, are not played.
 - The page tests the closet's slots before the door's strips, as for the refrigerator.
+- Drop a Spoon into the [travelling toy chest](rooms.md#the-travelling-toy-chest) to take it into another room. A reload restores its chest slot or the position where it landed. The chest uses the Spoon’s AwayA picture.
 - A gentle release over the open closet puts the Spoon away with its [drop sound](feeding.md#the-spoons-pickup-and-drop).
 - A food the closet takes back stays hidden on the page, and the closet gives that one again before it copies another. A food the closet gave stays in the room over a reload, as described under [foods over a reload](#the-prepared-kitchen).
 - A new food takes the flavor, hold magic and portions of its kind and draws its friction and bounce. The other adjectives that the module's `InitToyExtraCode` draws are not drawn.

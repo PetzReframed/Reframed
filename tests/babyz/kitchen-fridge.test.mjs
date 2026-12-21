@@ -163,7 +163,7 @@ function portionTemplate(scene, foodPortion, color = 184) {
     const portion = new FakeNode("g", {dataset: {toyKind: "food-blob", foodColor: String(color), drawRect: "-6,-7,6,7"},
       attributes: {transform: "translate(150 100)"}});
     const view = new FakeNode("svg", {children: [portion]});
-    view.remove = () => scene.children.splice(scene.children.indexOf(view), 1);
+    view.remove = () => view.parent.children.splice(view.parent.children.indexOf(view), 1);
     portion.ownerSVGElement = view;
     view.firstElementChild = portion;
     return view;
@@ -200,6 +200,27 @@ test("a spoon can fling food while the baby holds a different serving", () => {
   assert.equal(jar.dataset.taken, undefined);
   doc.dispatchEvent({type: "babyz-treat-eaten", detail: {toy: hand.portion.id}});
   assert.equal(doc.getElementById(hand.portion.id), null);
+});
+
+test("a bite taken back or spat out after travel stays in the room where the Spoon is used", () => {
+  const {scene, doc, tick, timers} = kitchen();
+  scene.append(portionTemplate(scene, "treat"));
+  const floor = new FakeNode("use", {dataset: {roomFloors: "220,220,220", floorCell: "200"}});
+  const nursery = new FakeNode("div", {attributes: {class: "scene"}, children: [floor]});
+  doc.append(nursery);
+  const hand = {scene: nursery, food: "cookie", flavor: 2};
+  doc.dispatchEvent({type: "babyz-food-hand", detail: hand});
+  assert.equal(hand.portion.closest(".scene"), nursery);
+  doc.dispatchEvent({type: "babyz-treat-eaten", detail: {toy: hand.portion.id}});
+  let motion;
+  doc.addEventListener("babyz-toy-motion", event => { motion = event.detail; });
+  doc.dispatchEvent(new CustomEvent("babyz-food-fling", {cancelable: true,
+    detail: {scene: nursery, point: [134, 76], food: "cookie", flavor: 2, dx: 20, dy: -7}}));
+  assert.equal(motion.scene, nursery);
+  assert.equal(motion.toy.closest(".scene"), nursery);
+  assert.equal(scene.querySelector("[data-loose-serving]"), null);
+  for (let i = 0; timers.length && i < 100; i++) tick();
+  assert.equal(nursery.querySelector("[data-loose-serving]"), null);
 });
 
 test("three babies can keep separate servings and only the holder can eat or throw one", () => {

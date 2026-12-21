@@ -1016,6 +1016,49 @@ def check_records(page):
     expect(slots).to_have_count(15)
 
 
+def check_spoon_travel(page):
+    """The open Frog can carry a Spoon alongside the ball stored before the backup."""
+    visit(page, "Kitchen")
+    closet = page.locator("#kitchen-closet")
+    start = closet.evaluate("""view => {
+      view.scrollIntoView({block: "center"});
+      const item = view.querySelector('[data-closet-item="spoon"][data-entry="0"]');
+      const slot = view.dataset.slots.split(";")[item.dataset.slot];
+      const [l,t,r,b] = slot.split(",").map(Number);
+      const p = new DOMPoint((l+r)/2, (t+b)/2).matrixTransform(view.getScreenCTM());
+      return [p.x, p.y];
+    }""")
+    if closet.get_attribute("data-open") != "true":
+        page.mouse.click(*start)
+    expect(closet).to_have_attribute("data-open", "true")
+    page.mouse.move(*start)
+    page.mouse.down()
+    spoon = page.locator("#spoon")
+    expect(spoon).to_have_attribute("data-held", "true")
+    chest = page.locator("#babyz-chest")
+    page.mouse.move(*chest.evaluate("""view => {
+      const [l,t,r,b] = view.dataset.drawRect.split(",").map(Number);
+      const p = new DOMPoint((l+r)/2, (t+b)/2).matrixTransform(view.getScreenCTM());
+      return [p.x, p.y];
+    }"""))
+    page.wait_for_timeout(65)
+    page.mouse.up()
+    expect(spoon).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
+    slot = spoon.get_attribute("data-chest-slot")
+    visit(page, "Nursery")
+    picture = chest.locator(f'[data-chest="Frog"] [data-slot="{slot}"] image')
+    expect(picture).to_be_visible()
+    picture.hover()
+    page.mouse.down()
+    expect(page.locator('.scene[data-room="Nursery"] #spoon')).to_have_attribute("data-held", "true")
+    floor = floor_point(page.locator("#room-entry-pose"))
+    page.mouse.move(floor["x"], floor["y"])
+    page.mouse.up()
+    expect(picture).to_have_count(0)
+    expect(spoon).to_be_visible()
+    expect(page.locator("#playroom-star-ball")).to_have_attribute("data-chest-slot", re.compile("[0-5]"))
+
+
 def check_touch(browser, house, adoption):
     """Pick up the house baby on a phone, drag to clear floor and watch play resume."""
     page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
@@ -1199,6 +1242,7 @@ def check(url):
             for room in ("Clothes Closet", "Back Yard", "Attic", "Family Room", "Playroom"):
                 visit(page, room)
             check_records(page)
+            check_spoon_travel(page)
             if errors:
                 raise RuntimeError(f"Babyz house failed to load: {errors[:5]}")
             page.close()

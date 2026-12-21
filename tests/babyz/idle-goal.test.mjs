@@ -2649,7 +2649,7 @@ test("a floor-fed baby takes the bite in hand on cue 2 of action 393 only when a
     assert.ok(state.bite);
     baby.update();
     assert.equal(baby.href(), "#floor-393-2");
-    assert.deepEqual(baby.sent("food-hand"), [{food: "cookie", flavor: -1, ...(serving ? {portion} : {})}]);
+    assert.deepEqual(baby.sent("food-hand"), [{scene: baby.scene, food: "cookie", flavor: -1, ...(serving ? {portion} : {})}]);
     assert.deepEqual(baby.sent("food-fling"), []);
     assert.deepEqual(baby.sent("meal"), []);
     if (serving) {
