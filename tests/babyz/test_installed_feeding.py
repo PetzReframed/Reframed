@@ -154,11 +154,29 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x58beab, "add", "eax, 0x31450"), (0x58beb4, "call", "0x4c234e")])
         self.same([(0x6014cb, "add", "eax, 0x9547c"), (0x6014df, "add", "ecx, 0x95480")])
 
+    def test_area_entry_sets_the_shell_mode_and_the_screen_saver_toggles_its_flag(self):
+        self.same([(0x4cc485, "mov", "dword ptr [ecx + 0x594], 1"),
+                   (0x687aa7, "call", "dword ptr [edx + 0xf0]"),
+                   (0x687aad, "mov", "ecx, dword ptr [0x7c4858]"),
+                   (0x687ab3, "mov", "dword ptr [ecx + 0x594], eax")])
+        # Area, Playpen, Fullscreen and ScreenSaver answer GetShlMode on entry.
+        for table, mode in ((0x6c8c04, 1), (0x6d0f74, 1), (0x6cd4d8, 2), (0x6cd624, 3)):
+            start = self.slot(table, 0xf0)
+            self.same([(start + 7, "mov", f"eax, {mode}"), (start + 15, "ret", "")])
+        self.same([(0x690f53, "mov", "edx, dword ptr [0x7c4858]"),
+                   (0x690f59, "mov", "byte ptr [edx + 0x2b], 1"),
+                   (0x6913bb, "mov", "eax, dword ptr [0x7c4858]"),
+                   (0x6913c0, "mov", "byte ptr [eax + 0x2b], 0"),
+                   (0x691633, "mov", "edx, dword ptr [0x7c4858]"),
+                   (0x691639, "mov", "byte ptr [edx + 0x2b], 0")])
+
     def test_loading_rests_a_baby_that_was_away_more_than_180_minutes(self):
         self.same([(0x591181, "call", TIME), (0x59119f, "mov", "dword ptr [eax + 0x50], edx"),
                    (0x58c40b, "mov", "eax, dword ptr [edx + 0x50]"), (0x58c413, "call", "dword ptr [0x6c8420]"),
                    (0x58c41c, "fdiv", "qword ptr [0x6c8b40]"), (0x58c42c, "cmp", "dword ptr [ebp - 0x74], 0xb4"),
-                   (0x58c43e, "cmp", "dword ptr [eax + 0x594], 0"), (0x58c458, "mov", "dl, byte ptr [ecx + 0x2b]"),
+                   (0x58c43e, "cmp", "dword ptr [eax + 0x594], 0"), (0x58c445, "je", "0x58c495"),
+                   (0x58c458, "mov", "dl, byte ptr [ecx + 0x2b]"), (0x58c482, "jne", "0x58c495"),
+                   (0x58c48f, "je", "0x58cb90"),
                    (0x58c4a4, "push", "0x64"), (0x58c4a6, "xor", "ecx, ecx"), (0x58c4ca, "call", "dword ptr [edx + 0x10]")])
         self.assertEqual(struct.unpack("<d", self.read(0x6c8b40, 8))[0], 60.0)
         # With shell byte 0x2b fullness becomes 50; value 4 becomes 0.

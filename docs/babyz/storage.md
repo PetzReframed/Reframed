@@ -298,7 +298,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 ## Not established
 
 - Opening a kept, changed or backed-up save in the original game. [Feeding](feeding.md#not-established) lists the same limit for the care-field tool.
-- The changes on load that the shell's field `0x594` and byte `0x2b` call for. The browser uses elapsed time for energy, the diaper countdown and [the illness](illness.md#loading).
+- Whether any ordinary visit can start with [shell mode](feeding.md#care-fields-in-the-save) 0. The house uses elapsed time for energy, the diaper countdown and [the illness](illness.md#loading).
 - Two tabs can still write at the same instant. Checking the current records and writing a new value are separate browser operations.
 - No browser check opens a page from disk: its import map of `data:` modules is checked by the Python test alone, and the browser check runs the hosted files in Chromium. Firefox and Safari were not checked. The production container check uses the rebuilt house and generated babies. Pages made from an original installation still need a container check.
 - How close a real household comes to the browser's storage allowance was not measured.

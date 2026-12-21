@@ -57,7 +57,7 @@ What a sick baby does differently comes from the readers of value 3 and of the t
 
 ## Loading
 
-`LoadBabyBiorhythms` runs a block of rules after at least 181 whole minutes away (`0x58c413–0x58c433`), and on every load when the shell's field `0x594` is 0 or its byte `0x2b` is set (`0x58c43e–0x58c48f`). Beside the energy, the fullness and the poop countdown ([care fields in the save](feeding.md#care-fields-in-the-save)), the block:
+`LoadBabyBiorhythms` runs a block of rules after at least 181 whole minutes away (`0x58c413–0x58c433`), and on every load when the [shell mode](feeding.md#care-fields-in-the-save) is 0 or the screen saver flag is set (`0x58c43e–0x58c48f`). Beside the energy, the fullness and the poop countdown ([care fields in the save](feeding.md#care-fields-in-the-save)), the block:
 
 - clears the medicine, value 4 (`0x58c554–0x58c57d`),
 - has the baby catch the illness when its fullness is below 10 and then when its diaper is dirty, the byte at `PetzInfo` + `0x9545c`, each at a 25 percent chance, and only after at least 181 minutes away (`0x58c6e1–0x58c778`),
@@ -108,7 +108,7 @@ These deviations remain:
 
 - The illness never starts in play ([The baby never falls ill while it plays](bugs/original/the-baby-never-falls-ill-while-it-plays.md)): the page leaves the test of the three fields out, which comes to the same.
 - The block runs every 141 active updates, including [carrying, the fall and landing](bugs/port/carrying-paused-care.md). At the [requested 30 ms interval](autonomous-play.md#update-timing) this takes about 4.2 seconds. The count pauses while the baby stays behind in the crib.
-- A page with no visit count can set the spots up on the first visit. The page does not run the load rules on every load for the shell's field `0x594` or byte `0x2b`.
+- A page with no visit count can set the spots up on the first visit. The house follows the elapsed-time rule for ordinary play.
 - A page that does not draw the baby live knows only whether it wears its diaper, so it sets the spots up whatever else the baby wears, and shows none. A baby drawn from the stock appearance has no spots to show.
 
 ### The medicine on the pages
@@ -151,7 +151,6 @@ The page differs from the original here:
 ## Not established
 
 - What the fields `0x46f0`, `0x46f4` and `0x46f8` were meant to count, and so when the original meant a baby to fall ill while it plays.
-- What the shell's field `0x594` and byte `0x2b` stand for, with either of which the load rules run on every load.
 - What `PetzInfo` fields `0x14`, `0x20`, `0x24`, `0x28` and `0x30` hold, which times fields `0x38`, `0x3c` and `0x4c` keep, whether a baby is dependent, and whether a baby can run away.
 - How the spots look in the running original, and the colours 225 and 226 in its rooms.
 - How the original's paint ball numbers, counted when the spots are set up, meet a garment that puts its own paint balls in the place of a ball's ([drawing them](clothing.md#in-the-browser)). The page leaves out the baby's paint balls on a ball that a garment restyles, the spots among them.

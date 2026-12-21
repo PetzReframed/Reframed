@@ -32,6 +32,8 @@ A new age calls `UpdateLinezFileStuff` (`0x55a39f`). It averages two Linez cache
 
 **Drift.** `HandleBiorhythms` calls every brain's `Update` (`0x55a288`). `LoadBabyBiorhythms` makes energy and fullness centring brains, type 2 with centre 0 and centring rate 30 (`0x58bfab–0x58c0f6`), and fatness type 1 (`0x58c108`). The constructor clears the deadline at offset `0x24` (`0x492f25`). Once the integer quotient `timeGetTime() / 17` exceeds that deadline, `XBrain::Update` moves the value one step toward its centre and reads the clock again to set a new deadline 60 times the rate later (`0x49339d–0x49340b`). With rate 30 that is 1,800 units of 17 ms. The first update past zero takes a point from each positive value, then each loses one point about every 30.6 seconds.
 
+**Shell mode.** The original starts with mode 1 (`0x4cc485`). On area entry it saves the answer of `GetShlMode` at shell offset `0x594` (`0x687aa7–0x687ab3`). The Area and Playpen tables return 1, Fullscreen returns 2 and ScreenSaver returns 3. The screen saver sets the separate flag at `0x2b` on entry and clears it on exit or stop (`0x690f59`, `0x6913c0`, `0x691639`). The browser house follows ordinary play. Returning from another tab does not start a screen saver visit.
+
 **Loading.** `LoadBabyBiorhythms` divides the seconds since the saved time by 60.0 and truncates to whole minutes (`0x58c40b–0x58c433`). After at least 181 minutes away, or with the shell's byte `0x2b` set, it sets energy to 100 (`0x58c42c–0x58c4ca`). When the shell field at `0x594` is zero it does so on every load (`0x58c43e`). In the same pass the shell byte `0x2b` also sets fullness to 50, and value 4 becomes 0 (`0x58c4dd–0x58c57d`). A baby whose fullness is below 10 after such an absence sets a flag at a 25 percent chance (`0x58c6b1–0x58c6f3`). When value 5 is 0, a 1 percent chance or that flag sets it to 1 (`0x58c781–0x58c7f5`). When value 5 is already positive, the pass sets fullness to 50 (`0x58c81c–0x58c909`). The rest of the pass moves the illness and the chicken pox on ([loading](illness.md#loading)).
 
 ## Getting the baby into a high chair
@@ -520,7 +522,7 @@ The baby approaches and picks it up with plan 23, then eats it with plan 9. Stat
 
 - The original's names for brain values 3 to 7, which [the illness](illness.md#the-values) names by what the game does with them.
 - How crying for food starts and stops outside the states above.
-- The meaning of trait 0, of the shell byte `0x2b` and of the shell field `0x594` in `LoadBabyBiorhythms`.
+- The meaning of trait 0 and which original entry paths, if any, run `LoadBabyBiorhythms` with shell mode 0.
 - Which variants a recorded session plays. The page draws from its own generator for actions with several scripts. The original takes a number from the baby's `ScriptRand` table.
 - The adjective values of freshly created food toys. The values above are the reference installation's saved ones.
 - Whether any routine besides the steam effect reads a toy's temperature.
