@@ -1345,6 +1345,10 @@ function sharedCrib() {
     baby.room.setAttribute("transform", `translate(${500 - 100 * index} 300)`);
     return baby;
   });
+  // Each baby has just noticed its playmates. Their glance draws stay outside the scripted crib updates.
+  for (const {state} of babies) {
+    for (const baby of babies) if (baby.state !== state) state.attention.noticed.set(baby.room, state.attention.clock);
+  }
   // All three bounds contain ball 70 at (785, 205). The earlier glides are still in progress.
   for (const index of babies.keys()) {
     pointer("pointerdown", 500 - 100 * index, 300);

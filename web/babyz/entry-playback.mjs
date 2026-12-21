@@ -3190,13 +3190,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     look("earCock", {aims: earCockAims(random)});
     askEyes("wide");
   }
-  function lookAt(toy) {
-    // LookAtSprite1 (slot +0x7f4, VA 0x52c47d): the look follows the middle of the toy's draw rectangle until another
-    // look replaces it. A toy that is gone leaves the head and the eyes their last aims.
-    look("follow", {at: () => inView(toy) ? drawPoint(heldRect(toy)) : null});
-    baby.follows = toy;
+  function lookAt(target) {
+    // LookAtSprite1 (slot +0x7f4, VA 0x52c47d) follows the middle of the sprite's current draw rectangle.
+    // A sprite that is gone leaves the head and the eyes their last aims.
+    const peer = hands.get(target)?.peer;
+    look("follow", {at: () => inView(target) ? drawPoint(peer ? peer() : heldRect(target)) : null});
+    baby.follows = target;
   }
-  const inView = toy => !toy.closest?.('[display="none"]') && measurable(toy);
+  const inView = target => hands.has(target) ? target.getAttribute("display") !== "none" && !scene.closest?.("[hidden]")
+    : !target.closest?.('[display="none"]') && measurable(target);
   let recordPlayer = null;
   function pushed({event, toy, at, sprite, fromHand = false}) {
     if (sprite?.type === 47) recordPlayer = sprite;
@@ -3331,15 +3333,25 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const [left, top, right, bottom] = drawRect();
       return x >= left - margin && x < right + margin && y >= top - margin && y < bottom + margin;
     };
-    // The player, wherever the cursor is, at a percentChance(10), or with the cursor within 300 pixels of the baby's
-    // draw rectangle. The page takes the pointer's point for the cursor's rectangle.
-    let found = null;
-    if (unnoticed("player")) {
-      if (percentChance(10)) found = "player";
-      else if (cursor) {
-        const at = pointerIn(cursor, roomPose.ownerSVGElement);
-        if (at && near([at.x, at.y], 300)) found = "player";
+    // After the player's 10 percent chance, ChrzMatch supplies the other characters before the cursor.
+    // The first unnoticed one inside the 300-pixel margin wins even if outside the closer 150-pixel
+    // margin needed for a glance (0x57f7ec-0x57f94a, 0x57fb1d, 0x580068-0x58011b). Edges alone do not overlap.
+    const player = unnoticed("player");
+    let found = player && percentChance(10) ? "player" : null;
+    if (!found && hands.size > 1) {
+      const [left, top, right, bottom] = drawRect();
+      for (const [pose, {peer}] of hands) {
+        if (pose === roomPose || !inView(pose) || !unnoticed(pose)) continue;
+        const [l, t, r, b] = peer();
+        const gap = Math.max(l - right, t - bottom, left - r, top - b);
+        if (gap >= 300) continue;
+        if (gap < 150 && goals.free.look === 2) divert(pose);
+        return;
       }
+    }
+    if (!found && player && cursor) {
+      const at = pointerIn(cursor, roomPose.ownerSVGElement);
+      if (at && near([at.x, at.y], 300)) found = "player";
     }
     if (!found) {
       // Otherwise the first toy whose location lies within 150 pixels of that rectangle: of all toys in every 42nd
@@ -3376,7 +3388,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (found && goals.free.look === 2) divert(found);
   }
   function divert(target, earCock = false) {
-    // SetDivertedAttentionToSprite (slot +0x788, VA 0x57ed8f): a glance at the player, "player", or at a toy, or null
+    // SetDivertedAttentionToSprite (slot +0x788, VA 0x57ed8f): a glance at the player, a baby or a toy, or null
     // for its end. The page leaves out the word that a baby may say about what it glances at at a percentChance(30),
     // as the baby has to be sure of a word for it (VA 0x57f0e2-0x57f12c).
     if (!drawsLids) return;
@@ -3394,7 +3406,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (!attention.to) attention.before = baby.follows;
     attention.to = target;
-    attention.span = rand2(28, 56, random);
+    attention.span = rand2(28, hands.has(target) ? 70 : 56, random);
     attention.noticed.set(target, attention.clock);
     if (target !== "player") lookAt(target);
     else if (earCock) lookAtUserEarCock();

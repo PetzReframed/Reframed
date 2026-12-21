@@ -78,6 +78,49 @@ class InstalledGlanceTests(unittest.TestCase):
         self.same(0x57f6de, "6a0a")
         self.calls(0x57f6ee, 0x394)
 
+    def test_other_characters_are_checked_before_the_cursor_and_toys(self):
+        # The character list uses ChrzMatch (Test calls GetIsChrz at +0x18), then appends the cursor.
+        self.same(0x57f75f, "c78550ffffff" "24886c00")
+        self.same(0x6c8824 + 0x14, struct.pack("<I", 0x4118a0).hex())
+        self.same(0x4118af, "ff5218")
+        self.same(0x57f7a4, "e89769f8ff")
+        self.same(0x57f7bb, "8b0da0717c00")
+        self.same(0x57f7c7, "8d4dc0" "e821310600")
+        # Stop at the first match, skip self and check the wait since GetFrameLastNoticed.
+        self.same(0x57f80d, "837d9400" "0f8538010000")
+        self.same(0x57f820, "3b8564feffff" "0f841e010000")
+        self.calls(0x57f8ea, 0x794)
+        self.same(0x57f901, "3b500c" "7e44")
+        # A character other than the cursor also queues event 19, with the character second.
+        # Any match skips the toy loop, including a character too far away to follow.
+        self.same(0x57f90f, "3b05a0717c00" "7427")
+        self.same(0x57f920, "50" "8b0d108c7c00" "51" "6a13")
+        self.calls(0x57f938, 0x410)
+        self.same(0x57fb1d, "837d9400" "0f85fe040000")
+
+    def test_a_character_has_two_distances_and_a_longer_glance(self):
+        # The two copies of the baby's draw rectangle grow by fields 0 and 4 (300 and 150).
+        self.calls(0x57f46f, 0x430)
+        self.calls(0x57f4a8, 0x430)
+        self.same(0x57f4cb, "2b08" "894de4")
+        self.same(0x57f4f7, "2b4204" "8945b0")
+        # Test the outer box to notice the character, then the inner one to turn.
+        # Both need strict overlap on all four edges.
+        for call, edges in ((0x57f84b, 0x57f860), (0x580099, 0x5800ae)):
+            self.calls(call, 0x430)
+            self.same(edges, "3b5108" "7d35")
+            self.same(edges + 14, "3b480c" "7d27")
+            self.same(edges + 28, "3b02" "7e1a")
+            self.same(edges + 41, "3b5104" "7e0c")
+        self.calls(0x58005a, 0x784)
+        self.same(0x580070, "ff5218")
+        self.same(0x58007a, "0f8487000000")
+        self.same(0x580103, "85c0" "741a")
+        # GetIsChrz selects the 28 to 70 span. LookAtSprite1 calls SetHeadTracking.
+        self.same(0x57ee5b, "ff5218")
+        self.same(0x57ee63, "85c0" "7414")
+        self.calls(0x52c4f6, 0x13c)
+
     def test_when_the_toys_are_looked_through(self):
         # All toys in every 42nd update, and the sprite in the hand in every 5th.
         self.same(0x57f9b8, "b92a000000" "f7f9")
