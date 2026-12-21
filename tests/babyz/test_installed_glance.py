@@ -1,8 +1,8 @@
 """Compare what a Babyz page's baby notices by itself with a supplied Babyz installation.
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_glance`. Each case reads the bytes at the
-addresses that `attend` and `divert` of `web/babyz/entry-playback.mjs` and the section The glance of
-`babyz/live-drawing.md` cite, so a different build fails instead of passing silently.
+addresses of the glance and first greeting in `web/babyz/entry-playback.mjs` (`babyz/live-drawing.md` and
+`babyz/autonomous-play.md`), so a different build fails instead of passing silently.
 """
 import os
 from pathlib import Path
@@ -97,6 +97,103 @@ class InstalledGlanceTests(unittest.TestCase):
         self.same(0x57f920, "50" "8b0d108c7c00" "51" "6a13")
         self.calls(0x57f938, 0x410)
         self.same(0x57fb1d, "837d9400" "0f85fe040000")
+
+    def test_the_saved_impression_and_time_use_the_other_babys_identifier(self):
+        # LoadInfo::StreamIn reads 16 bytes in version 0x0acb0002. SetLoadInfo copies
+        # the four words unchanged to +0x4130, including the final word.
+        self.same(0x5ebd77, "81b9180300000200cb0a")
+        self.same(0x5ebd83, "6a10" "8b55f4" "81c220030000")
+        self.same(0x63ffad, "81c120030000" "8b55fc" "81c230410000")
+        self.same(0x63ffbc, "8b01" "8902" "8b4104" "894204" "8b4108" "894208" "8b490c" "894a0c")
+        # PetzInfo::StreamOut and StreamIn use +0x954d0 and 24 bytes per record.
+        self.same(0x6016e3, "8b91d4540900")
+        self.same(0x60171b, "6a18")
+        self.same(0x601726, "8b82d0540900")
+        self.same(0x601732, "ff1508836c00")
+        self.same(0x60289b, "6a18")
+        self.same(0x6028a9, "8b91d0540900")
+        self.same(0x6028b5, "ff1504836c00")
+        # Both getters compare the UUID at +0x4130 with UuidEqual, then select
+        # the signed value at +20 or the last interaction at +16.
+        self.same(0x57df82, "0530410000")
+        self.same(0x57dfbf, "8b88d4540900")
+        self.same(0x57dfdf, "6bd218")
+        self.same(0x57dfe5, "8b88d0540900")
+        self.same(0x57e010, "ff15b4846c00")
+        self.same(0x57e040, "8b440214")
+        self.same(0x57e04b, "83c8ff")
+        self.same(0x57e3f8, "81c130410000")
+        self.same(0x57e436, "8b91d4540900")
+        self.same(0x57e45a, "6bc018")
+        self.same(0x57e48b, "ff15b4846c00")
+        self.same(0x57e4bb, "8b4c0810")
+
+    def test_the_first_meeting_creates_one_impression_and_invites_the_other_baby(self):
+        # HandleEvents checks the second sprite for another baby. With shell field +0x30 set,
+        # the first encounter asks for both relationship values. Draw only if both return -1.
+        self.same(0x530a4a, "83783000" "0f8481040000")
+        self.same(0x530a66, "ff521c")
+        self.same(0x530a79, "3b85c8fdffff" "0f8444030000")
+        self.calls(0x530aa7, 0x75c)
+        self.same(0x530aad, "83f8ff" "0f8513030000")
+        self.calls(0x530acb, 0x75c)
+        self.same(0x530ad4, "837dc0ff" "755c" "6a4b")
+        self.calls(0x530aea, 0x394)
+        self.same(0x530af9, "83e064")
+        for address in (0x530b15, 0x530b2e, 0x530b52):
+            self.calls(address, 0x760)
+        # New relationships start with no previous interaction.
+        self.same(0x57e17b, "c745d000000000" "8b55d0" "8955f4")
+        self.same(0x57e19a, "81c2d0540900")
+        # Value 664 plus one if unhappy. Goal 10, priority 98, then event 24 for the partner.
+        self.same(0x530b61, "837dbc00" "0f9ec0" "0598020000")
+        self.same(0x530bb8, "6a62" "6a0a")
+        self.same(0x530db4, "6a18")
+        self.calls(0x530dbe, 0x410)
+        # Events 24 to 26 bypass AlreadyInvolvedWith. Event 24 gives the partner the same choice.
+        self.same(0x5605e1, "837d0c18" "7c0a" "837d0c1a" "0f8ec1000000")
+        self.same(0x531268, "c745e062000000")
+        self.same(0x5322ef + (24 - 19) * 4, struct.pack("<I", 0x5317ef).hex())
+        self.same(0x5317f8, "837de400" "0f9ec0" "0598020000")
+        self.same(0x531858, "6a0a")
+        self.same(0x5318a6, "ff5210")
+
+    def test_face_to_face_approaches_then_plays_the_greeting_and_watches_the_reply(self):
+        # The goal copies its action to plan 12. Step 0 approaches within 200 at tolerance 50.
+        self.same(0x546108, "c740440c000000")
+        self.same(0x546115, "8b4228" "894168")
+        self.assertEqual(struct.unpack("<9I", self.read(0x56cce6, 36)),
+                         (0x56c70f, 0x56c95c, 0x56c95c, 0x56c95c, 0x56c757, 0x56c7be, 0x56c8a2, 0x56c95c, 0x56c8f1))
+        self.same(0x56c6d9, "6a01")
+        self.calls(0x56c6e3, 0x514)
+        self.calls(0x56c717, 0x858)
+        self.same(0x56c720, "c7801446000032000000")
+        self.same(0x56c72d, "c78108460000c8000000")
+        self.calls(0x56c74c, 0x7ec)
+        # Step 4 dates the meeting and passes the other baby to PlayScript3. Cue 5 follows it.
+        self.calls(0x56c77e, 0x768)
+        self.same(0x56c787, "8b5124")
+        self.same(0x56c7a7, "8b5128")
+        self.calls(0x56c7b3, 0x814)
+        self.same(0x539897, "6a05" "8b4df8" "e8d3aef9ff")
+        self.same(0x5398db, "8b881c540000")
+        self.calls(0x539900, 0x13c)
+        # Step 5 marks a matching reply. Losing it fails the plan. Step 6 repeats before ten
+        # seconds or at 80 percent. A running step has a one percent chance of changing emotion.
+        self.same(0x56c7ea, "8378040a")
+        self.same(0x56c81b, "3b4dec")
+        self.same(0x56c869, "c6818c00000001")
+        self.same(0x56c895, "ff5258")
+        self.same(0x56c8a5, "8378400a" "7c22")
+        self.same(0x56c8be, "83fa50")
+        self.same(0x56c8cd, "6a04")
+        self.same(0x56c8e7, "ff5068")
+        self.same(0x56c9a4, "83fa01")
+        self.same(0x56c9db, "837ddc00")
+        self.same(0x56c9e1, "c78550ffffff02000000")
+        self.same(0x56ca00, "83fa5a")
+        self.same(0x56ca29, "c7854cffffff01000000")
+        self.draws(0x56ca35, 1, 75)
 
     def test_a_character_has_two_distances_and_a_longer_glance(self):
         # The two copies of the baby's draw rectangle grow by fields 0 and 4 (300 and 150).

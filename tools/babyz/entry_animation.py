@@ -317,6 +317,15 @@ SITTING_52 = (("clothes-3-52-", None, 3, 52), ("clothes-525-", 525, 52, 52), ("c
 CLOTHES_GROUPS = (*SITTING_52,
                   ("clothes-2-39-", None, 2, 39), ("clothes-417-", 417, 39, 39), ("clothes-39-2-", None, 39, 2),
                   ("clothes-2-38-", None, 2, 38), ("clothes-413-", 413, 38, 38), ("clothes-38-2-", None, 38, 2))
+# FaceToFace greets a new playmate with 664 or 665 (0x530b61-0x530bc9). The latter calls
+# vocal metascript 666. Music and the entry already prepare 43, 46, 60, 64, 375 and 66.
+# The cry supplies 391 and voices 108 and 118, the clothes the transitions to states 38 and 39.
+GREETING_GROUPS = (
+    ("greet-3-34-", None, 3, 34), ("greet-403-", 403, 34, 34), ("greet-34-3-", None, 34, 3),
+    ("greet-3-36-", None, 3, 36), ("greet-407-", 407, 36, 36), ("greet-36-3-", None, 36, 3),
+    ("greet-414-", 414, 38, 38), ("greet-418-", 418, 39, 39), ("greet-531-0-", 531, 2, 2, 0),
+    ("greet-531-1-", 531, 2, 2, 1), ("greet-534-", 534, 3, 3),
+)
 # State 37 reacts to a turn of the page with 675 or 401 (0x5bcdb4). The last script of 675 plays
 # action 504, which shares the sitting pose and transitions of action 525.
 BOOK_METASCRIPTS = (401, 675, 676)
@@ -1289,7 +1298,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False,
                     include_grab: bool = False, include_books: bool = False, include_tray: bool = False,
                     include_blocks: bool = False, include_slide: bool = False, include_couch: bool = False,
-                    include_pillow: bool = False, include_speech: bool = False, include_standing: bool = False) -> dict:
+                    include_pillow: bool = False, include_speech: bool = False, include_standing: bool = False,
+                    include_greetings: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1731,6 +1741,13 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     if complete and len(cues) == 1 and [
                                             (frame, mask & ~1, scuffle) for frame, mask, scuffle in drop] == landing:
                                         candidate["scripts"]["toyLanding"] = {"cue": cues[0]}
+                                if include_greetings and {"536", "479", "66"} <= scripts.keys() and "391" in sitting:
+                                    greetings, choices = table_groups(sources, master, {}, GREETING_GROUPS)
+                                    programs = metascripts(sources, (664, 665, 666)) if greetings else {}
+                                    if programs:
+                                        idle += greetings
+                                        variants.update(choices)
+                                        scripts.update(programs)
                                 if include_standing and "walk" in candidate["scripts"] and "vocalActions" in candidate:
                                     standing, choices, programs, practice = standing_groups(sources, master)
                                     voices = vocal_actions(sources, (22, 108, 109, 110, 111, 361))

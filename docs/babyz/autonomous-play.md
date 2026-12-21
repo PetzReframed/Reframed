@@ -54,7 +54,7 @@ The [entry playback test](../../tests/babyz/nursery-entry-playback.test.mjs) che
 | 7 | `BabyGoalEat` | `0x5444bc` | 0 (`0x544548`) | 0, see [spoon and hand feeding](feeding.md#spoon-and-hand-feeding) |
 | 8 | `BabyGoalEmotional` | `0x545a3c` | none | 0, added by `InitBabySprite` instead |
 | 9 | `BabyGoalEnterPlayscene` | `0x54603a` | none | 0 |
-| 10 | `BabyGoalFaceToFace` | `0x5460c6` | none | 0 |
+| 10 | `BabyGoalFaceToFace` | `0x5460c6` | none | 0, added directly on [a first meeting](#greeting-a-playmate) |
 | 11 | `BabyGoalFoodFight` | `0x54615e` | none | 0 |
 | 12 | `BabyGoalHighchair` | `0x5461f4` | none | 0, added by state 12 instead |
 | 13 | `BabyGoalHoardSprites` | `0x546294` | 3 (`0x546316`) | 50 at priority 75 with a development stage of at least 7 in skill 3 and energy of at least 25 (`0x546411–0x54643b`, `0x5467a0`) |
@@ -162,6 +162,7 @@ Other goals arrive by deleting the rest. A baby held asleep and put on the floor
 | Goal | Byte `0x15c` and plan | Plan steps the pages play |
 | --- | --- | --- |
 | 0, `BabyGoalBabble` | `0x543243`, plan 0 (`0x54324d`) | Step 0 tests the turn and goes to step 4, which plays action 2 through `PlayScript3`. Step 4 plays it again until the plan has run 5 seconds and a draw lets it go on, and step 8 succeeds ([Babble](#babble)). |
+| 10, `BabyGoalFaceToFace` | `0x5460fe`, plan 12 (`0x546108`) | The baby approaches and [greets a playmate](#greeting-a-playmate). |
 | 12, `BabyGoalHighchair` | `0x54622c`, plan 15 (`0x54624a`) | Step 0 enters the seated state. |
 | 14, `BabyGoalIdle` | `0x546fa5`, plan 21 (`0x546faf`) with value 10 (`0x546fb9`) | Step 0 plays action 10 through `PlayScript3`, and state 31 ends the step when the metascript has played out. Step 4 succeeds (`0x56f519–0x56f570`, [metascripts](#metascripts)). |
 | 15, `BabyGoalInCrib` | `0x54704f`, plan 17 (`0x54706d`) | Step 0 calls `InCrib0`, which enters state 26. |
@@ -211,6 +212,20 @@ State 28, `BabyStateLookAroundAtToys` (`0x53d246`), lists the room's toys with `
 The baby can start another goal before responding. `RunUpdate` runs `HandleEvents` before updating the goals and the state (`0x58816a`, `0x5881a7`, `0x5881df`), so this event waits until the next update. Both sprites count when checking for duplicate events (`0x5a8cb2`). The [glance](live-drawing.md#the-glance) after a landing can send its own event 21 about the same toy with the cursor second.
 
 On pages with live walking the baby checks that the chosen toy is still available and searches context 0 before handling a new glance. Ordinary play and building each have weight 52 at priority 75. An instrument gets 117 at priority 75 (`0x549cbc–0x549cf1`). These goals wait for a babble already in progress. Seeing a [soft toy](sleep.md#sleeping-on-the-floor) can start sleep at priority 75 from energy 10 to 29 or interrupt the babble at priority 99 below 10. [Chasing the car](#chasing-a-flying-sprite) can interrupt it at priority 98. The [page checks](../../tests/babyz/idle-goal.test.mjs) cover both outcomes, a toy removed before the update and a car taken by the hand. The [installation comparison](../../tests/babyz/test_installed_event_search.py) checks the instructions. Timing in the running original remains unverified.
+
+### Greeting a playmate
+
+With Play Together, put two babies on the floor near one another. When one [notices the other](live-drawing.md#the-glance) for the first time, the pair can approach and exchange gestures and sounds. They may be happy to meet or make unhappy faces. Lifting one ends the exchange. Moving to another room keeps the pair's first impression.
+
+**The introduction.** The glance sends event 19 with the other baby second. With shell byte `+0x2b` clear and field `+0x30` set, `HandleEvents` checks that the other sprite is a different baby and the event is outside 28–32 (`0x530a04–0x530a95`). A relationship value of −1 means this baby does not know the other one. If the other baby already has a value, copy it. Otherwise a single 75 percent chance gives both babies 100, with 0 on a miss (`0x530aa7–0x530b52`).
+
+Goal 10 goes into the queue at priority 98 with action 664 for a positive value and 665 otherwise. The other baby gets event 24 (`0x530b58–0x530dbe`) and requests its own greeting on its update (`EventBaby`, `0x5317ef–0x5318a6`). Another glance during the greeting cannot add a second one about the same partner (`AlreadyInvolvedWith`, `0x5605d8–0x5606b2`).
+
+**Face to face.** Plan 12 switches automatic talking off and sets look mode 1. Step 0 approaches the other baby's moving draw point within 200 pixels and 50 units of turn (`0x56c6c9–0x56c74c`). Step 4 records the time of the meeting and plays the chosen script, whose cue 5 turns the head toward the other baby (`0x56c757–0x56c7b3`, `0x539897–0x539900`). Both scripts have two variants. Each repeats a block of sitting and gesturing one to three times. Action 664 can use vocal script 66 and 665 can use 666, which chooses between layers 118 and 108.
+
+Step 5 remembers a partner greeting this baby back and ends the plan in failure if that reply stops. Step 6 repeats step 4 for the first ten seconds of the greeting and then at an 80 percent chance. Step 8 succeeds (`0x56c7be–0x56c957`). The plan starts with an expression and can renew it at 1 percent in a running step. Relationship 0 gives emotion 2 at strength 1. A positive relationship gives emotion 0 at a 90 percent chance and otherwise 4, at strength `rand2(1, 75)` (`0x56c96c–0x56ca4d`).
+
+**On the pages.** [Entry playback](../../web/babyz/entry-playback.mjs) starts this first exchange on the floor, outside hand feeding and eating a held snack. A held baby or one in a seat can still attract a glance. Later approaches between familiar babies, including the original's actions 667 and 668, and the reward at the end of the greeting remain outside this part of play. The [script checks](../../tests/babyz/test_installed_crawl.py) cover the stock house's prepared actions. [Installed comparisons](../../tests/babyz/test_installed_glance.py) cover the instructions. [Two babies in one scene](../../tests/babyz/idle-goal.test.mjs) and the [goal manager](../../tests/babyz/goal-manager.test.mjs) exercise the exchange and its interruption.
 
 ### Metascripts
 

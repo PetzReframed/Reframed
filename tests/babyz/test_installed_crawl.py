@@ -580,6 +580,32 @@ class RebuiltCrawlActionTests(CrawlInputs):
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 class RebuiltCrawlTests(CrawlInputs):
+    def test_play_together_prepares_both_greetings_and_their_transitions(self):
+        entry = entry_animation(self.module, self.script_bytes, 0, 0, pose_variant=0, include_held=True,
+                                include_crib=True, include_chair=True, include_table=True, include_reach=True,
+                                include_crawl=True, include_music=True, include_greetings=True)
+        candidate = entry["candidates"][0]
+        actions = candidate["scripts"]["actions"]
+        variants = candidate["scripts"]["variants"]
+        for number in ("664", "665"):
+            self.assertEqual([script[:2] for script in actions[number]],
+                             [[["cueCode1", 5], ["startBlockLoop1", ["rand2", 1, 3]]]] * 2)
+        self.assertEqual(actions["666"], [[["playLayeredVocalAction3", n, 1, 0]] for n in (118, 118, 108)])
+        self.assertLessEqual({"23", "24", "108", "118"}, candidate["vocalActions"].keys())
+        self.assertEqual(variants["531"], ["greet-531-0-", "greet-531-1-"])
+        motions = {name: (frame, mask) for name, (frame, _), mask in
+                   zip(candidate["heldIds"], candidate["heldFrames"], candidate["heldCueMasks"], strict=True)
+                   if name.startswith("greet-")}
+        self.assertEqual(motions["greet-534-0"], (5252, 0))
+        self.assertEqual(motions["greet-534-1"], (5253, 1 << 24))
+        self.assertEqual(motions["greet-531-1-7"], (3207, 1 << 24))
+        self.assertEqual({name: group["states"] for name, group in candidate["idleGroups"].items()
+                          if name.startswith("greet-")},
+                         {"greet-3-34-": (3, 34), "greet-403-": (34, 34), "greet-34-3-": (34, 3),
+                          "greet-3-36-": (3, 36), "greet-407-": (36, 36), "greet-36-3-": (36, 3),
+                          "greet-414-": (38, 38), "greet-418-": (39, 39), "greet-531-0-": (2, 2),
+                          "greet-531-1-": (2, 2), "greet-534-": (3, 3)})
+
     def test_the_house_prepares_standing_practice_and_both_falls_to_state_48(self):
         sources, master = self.sources()
         groups, variants, programs, practice = standing_groups(sources, master)
@@ -602,6 +628,7 @@ class RebuiltCrawlTests(CrawlInputs):
         self.assertEqual((len(candidate["frames"]) + len(candidate["heldIds"]), len(candidate_poses(candidate))),
                          (4694, 4356))
         self.assertEqual(candidate["scripts"]["standing"], practice)
+        self.assertNotIn("664", candidate["scripts"]["actions"])
         self.assertEqual(candidate["idleGroups"]["stand-510-0-"]["pickup"], "stand-502-0-")
         self.assertEqual(candidate["idleGroups"]["stand-470-0-"]["pickup"], "crib-lift-back-")
         self.assertEqual({name: number for name, (number, _) in zip(candidate["heldIds"], candidate["heldFrames"],

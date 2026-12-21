@@ -575,7 +575,7 @@ A frame that the page shows from a prepared picture keeps its head ahead, and it
 
 The pages leave these parts out:
 
-- **Parts of the glance.** A baby that is sure of a word for what it glances at can say it at a 30 percent chance (`0x57f02a–0x57f09d`). The direct glance leaves out that word. The original also pushes event 19 with the other baby as the second sprite (`0x57f920–0x57f938`). The pages leave out the separate reactions of `EventBaby`, including the glance it can request (`0x5322b2`).
+- **Parts of the glance.** A baby that is sure of a word for what it glances at can say it at a 30 percent chance (`0x57f02a–0x57f09d`). The direct glance leaves out that word. The original also pushes event 19 with the other baby as the second sprite (`0x57f920–0x57f938`). This can lead to a [first greeting](autonomous-play.md#greeting-a-playmate) and the partner's reply. The separate look at the player when another baby is tickled (`EventBaby`, `0x53227f–0x5322b2`) remains outside the page's glance.
 - **The look at a nearby block** in place of the player as a baby lands (`0x53cab0`), and the body's turn toward it.
 - **The arms and the torso**, which have fudgers of their own.
 - **The aims of one transition**, action 592 from state 59 to 7, whose frames the pages play with the head where it was.

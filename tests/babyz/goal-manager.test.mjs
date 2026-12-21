@@ -38,6 +38,71 @@ function page({asleep = false, fails = () => false, words = []} = {}) {
 const goalsOf = manager => manager.slots.filter(slot => slot.id !== -1)
   .map(({id, priority, status}) => [id, priority, status]);
 
+test("a first greeting approaches the partner and can repeat for ten seconds before testing its end", () => {
+  const view = page({words: [0, 0]});
+  const other = {value: 100, together: true}, pose = {};
+  const greetings = [], expressions = [], removed = [];
+  Object.assign(view, {
+    meeting: target => target === pose && other,
+    goToSprite(sprite, options) {
+      assert.equal(sprite, other);
+      assert.deepEqual(options, {reach: 200, tolerance: 50});
+      return true;
+    },
+    greet: (...args) => greetings.push(args),
+    feel: (...args) => expressions.push(args),
+    unfeel: token => { if (token) removed.push(token); },
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 10, sprite: pose, priority: 98});
+  goals.update();
+  assert.deepEqual(view.calls, [["started", "faceToFace"]]);
+  assert.deepEqual(goals.free, {look: 1, talk: false});
+  assert.deepEqual(expressions, [[0, 1]]);
+  assert.deepEqual(greetings, []);
+  view.tick(42);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(greetings, [[pose, 664]]);
+  view.tick(139);
+  goals.setPlanStepStatus(3);
+  assert.equal(greetings.length, 2);
+  view.tick();
+  view.words.push(79 * 4, 80 * 4);
+  goals.setPlanStepStatus(3);
+  assert.equal(greetings.length, 3);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(removed, [1]);
+  assert.deepEqual(view.words, []);
+});
+
+test("an unhappy greeting stops when the other baby turns away after answering", () => {
+  const view = page({words: [4, 0]});
+  const pose = {}, other = {value: 0, together: false};
+  const greetings = [], expressions = [], removed = [];
+  Object.assign(view, {
+    meeting: () => other, goToSprite: () => true,
+    greet: (...args) => greetings.push(args),
+    feel: (...args) => expressions.push(args),
+    unfeel: token => { if (token) removed.push(token); },
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 10, sprite: pose, priority: 98});
+  goals.update();
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(greetings, [[pose, 665]]);
+  goals.update();  // The other baby can still be on the way.
+  assert.deepEqual(expressions, [[2, 1]]);
+  other.together = true;
+  goals.update();  // Refresh at the one percent draw.
+  assert.deepEqual(expressions, [[2, 1], [2, 1]]);
+  other.together = false;
+  goals.update();
+  assert.deepEqual(goalsOf(goals), []);
+  assert.deepEqual(removed, [1, 2]);
+  assert.deepEqual(view.words, []);
+});
+
 test("an empty manager draws a goal, whose plan starts its first action in the same update", () => {
   // Babble's first Execute draws its phoneme, word 28 phoneme 7. The next update draws the 5 percent vocalization,
   // which word 20, a 5, fails.
@@ -718,7 +783,7 @@ function holdPage({turn = 0, hand = null, moves = true, ...options} = {}) {
     watch: toy => { view.calls.push(["watch", toy === view.toy]); },
     turn: () => turn,
     handPoint: () => hand,
-    handLeft: () => hand[0] < 500,
+    throwLeft: target => (target === "hand" ? hand[0] : target.x) < 500,
   });
 }
 
@@ -1033,6 +1098,27 @@ test("after the play the goal goes on to phase 3 at 75 percent and throws the to
   manager.setPlanStepStatus(3);
   assert.deepEqual(other.calls, [["generate"]]);
   assert.deepEqual(other.words, []);
+});
+
+test("a playmate takes precedence over the cursor below 50 and can also be the target of goal 37", () => {
+  const peer = {x: 780}, view = holdPage({hand: [300, 650]});
+  view.findThrowTarget = () => peer;
+  const goals = pickedUp(view);
+  view.words.push(320, 0, 196);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["locomoteToCursor", -30, -10]]);
+  assert.equal(goals.active().plan.target, peer);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["throwHeld", peer]);
+
+  const other = holdPage({turn: -20});
+  other.findThrowTarget = () => peer;
+  other.toy.held = true;
+  const next = createGoalManager(other);
+  other.words.push(100, 0);
+  next.addGoal({id: 14, priority: 75});
+  next.update();
+  assert.deepEqual(other.calls, [["started", "throwSpriteAtSprite"], ["throwHeld", peer]]);
 });
 
 test("plan 41 throws at the hand at a percent of 50, at once for a baby turned toward it and else after a turn", () => {
@@ -2431,6 +2517,26 @@ test("a long refusal moves the baby away before the feeding goal ends", () => {
     assert.equal(view.words.length, 0);
     assert.equal(view.calls.filter(([call]) => call === "moveFromFood").length, Number(end !== "normal"));
   }
+});
+
+test("a baby can aim the food taken from its mouth at another baby", () => {
+  // Plan 14 draws for reinforcement before goal 7 draws the target of the throw.
+  const view = sucklePage({words: [396, 0]});
+  const spoon = {dataset: {food: "banana", mouthBall: "1"}}, portion = {dataset: {toyKind: "food-blob"}};
+  const goals = createGoalManager(view), peer = {};
+  Object.assign(view, {
+    inHand: toy => toy === spoon, toyDistance: () => 20, feedOnFloor: () => true,
+    feedingResult: () => 2, takeFoodOnFloor() {},
+    heldSprite: () => goals.active().phase === 4 ? portion : null,
+    findThrowTarget: () => peer, throwLeft: () => true, turn: () => 20,
+    throwHeld(target) { view.calls.push(["throwHeld", target]); return true; },
+  });
+  goals.addGoal({id: 7, priority: 98, sprite: spoon});
+  goals.update();
+  goals.setPlanStepStatus(3);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.at(-1), ["throwHeld", peer]);
+  assert.equal(goals.active().phase, 4);
 });
 
 test("the baby throws food taken from its mouth before returning to an offered Spoon", () => {

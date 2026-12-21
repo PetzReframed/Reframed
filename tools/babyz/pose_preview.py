@@ -256,7 +256,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             include_tickle=reach and (drawn_live or not live),
                             # The reaction to music joins the walk, which only a pose view with the crawl holds.
                             include_music=music, include_books=books, include_speech=speech,
-                            include_standing=standing and drawn_live)
+                            include_standing=standing and drawn_live, include_greetings=stock_house and drawn_live)
     candidate = entry["candidates"][variant]
     # A sleeping baby landing on a pillow glides by universal ball 16, ball 4 (VA 0x5ca34c-0x5ca36b).
     pillow_point = candidate.get("scripts", {}).get("pillow", False)

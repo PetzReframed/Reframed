@@ -212,15 +212,24 @@ EXE_CODE = (
     (0x54b20c, "6a018d45d8508b4de8518b55f08b028b4df0ff9018070000"), (0x54b531, "8b0da0717c00"),
     (0x54b6f2, "8b4d0cc74168000000008b550cc7426c00000000"), (0x54b70e, "c74044020000008b0da0717c00"),
     # FindABabyOrWallToThrowAt needs a held sprite of kind 6 (GetAdjValue(0), slot +0x238) and notes one of type 28
-    # (adjective 2). In its loop over the babies it passes over the thrower, draws percentChance(50) (slot +0x394) for
-    # each other baby, and draws again, skipping the baby on a failed draw, only with its third argument clear. With
-    # that argument set it returns after the loop.
+    # (adjective 2). A turn above -15 allows the left, below 15 the right. For each baby in the host list except
+    # the thrower, percentChance(50) picks universal ball 1 or 16 (MapFromUBall and GetBallPoint). The ball must
+    # lie more than 100 pixels to an allowed side. The third argument skips the second draw and the wall search.
+    # Each match sets a target and an initial point. The jump at 0x5cc203 continues the loop.
     (0x5cb8a5, "6a008b45088b108b4d08ff923802000083f806740732c0"),
     (0x5cb961, "6a028b45dc8b108b4ddcff923802000083f81c75068b45dc8945e0"),
+    (0x5cb991, "ff907c04000033c983f8f10f9fc1884dc8"), (0x5cb9b7, "ff927c04000033c983f80f0f9cc1884dcc"),
+    (0x5cba80, "6a006a088b9534ffffff528d45d0508b8d38ffffff51e85589e8ff"),
     (0x5cbb18, "8b4dec8b55d08b048a3b8570feffff0f84d6060000"),
     (0x5cbb59, "6a328b8570feffff8b108b8d70feffffff9294030000"),
+    (0x5cbb6f, "25ff000000f7d81bc024f183c010508b856cfeffff8b108b8d6cfeffffff9254010000"),
+    (0x5cbbb6, "ff926c0100008b088b5004894dc08955c4"),
+    (0x5cbbd5, "c745bc640000008b45c825ff00000085c074138b4de42b4dbc394dc07d088b55c08955b4eb1d"),
+    (0x5cbbfb, "8b45cc25ff00000085c074118b4de4034dbc394dc07e068b55c08955b4"),
     (0x5cbc38, "8b4d1081e1ff00000085c975236a328b9570feffff8b028b8d70feffffff909403000025ff00000085c00f849b050000"),
-    (0x5cc208, "8b4d1081e1ff00000085c97471"),
+    (0x5cbc68, "8b4dec8b55d08b048a898520ffffff8b4d0c8b9520ffffff3b510c0f84a9000000"),
+    (0x5cbd32, "c645f0018b8d70feffff8b55b48991807400008b45b8898184740000"),
+    (0x5cc203, "e9eff8ffff"), (0x5cc208, "8b4d1081e1ff00000085c97471"),
     # BabyPlanPlayWithHeldSprite::Execute plays that metascript through PlayScript3 (slot +0x814).
     (0x572555, "8b450c8b4828518b55f88b028b4df8ff9014080000"),
     # Its step 0 resets the locomotion variables (slot +0x858), sets the range of turns to -64 and 64 (fields 0x460c and
@@ -275,6 +284,7 @@ EXE_CODE = (
     (0x5788f5, "8b4d0c8b512433c03b15108c7c000f94c025ff00000085c074226a048b4d0c518b55ec8b8afc4500008b45ec8b90fc450000"
                "8b02ff5068"),
     (0x578931, "8b4d0cc6818c000000006a008b55ec8b028b4decff90240500006a008b4dec8b118b4decff9214050000"),
+    (0x5789b3, "ff50408bf08d4db8518b55ec8b028b4decff50408b0e33d2"),
     (0x5789cb, "3b080f9cc28855e48b45ec508b4dec8b118b4decff927c0400008945e8837de8007e0c8b45e425ff00000085c07513837de8"
                "007d2f8b4de481e1ff00000085c975226a048b550c528b45ec8b88fc4500008b55ec8b82fc4500008b10ff5268e9c70c0000"),
     (0x578a2f, "8b45ec8b108b4decff92580800008b45ecc7802c4600000b0000008b4de481e1ff000000f7d91bc983e12883c1e28b55ec89"
@@ -352,6 +362,7 @@ EXE_CODE = (
                "9cc1884df8"),
     (0x55fd3e, "8b9560ffffff8b821c5400008945ac837dac000f84e00500008b8d60ffffff8b911c54000033c03b15108c7c000f95c025ff"
                "00000085c00f84bc0500006a008b4d088b118b4d08ff923802000083f8060f85a3050000"),
+    (0x55fda9, "8b821c54000089855cffffff8d4dd0518b955cffffff8b028b8d5cffffffff50408b088b5004894de08955e4"),
     (0x55fdf5, "8b45f425ff00000085c074088b4dec3b4de07f1d8b55f881e2ff00000085d20f841d0500008b45ec3b45e00f8d11050000"),
     (0x55fe26, "8b8d60ffffff8b55e08991807400008b45e48981847400008d4dc0518b55e88b028b4de8ff50408b088b50048b8560ffffff"
                "89888874000089908c7400008b8d60ffffffc7819074000000000000"),
@@ -1090,9 +1101,9 @@ DOLL_POSES = {3: (2, 110), 4: (3, 297), 7: (5, 411), 9: (4, 513), 16: (6, 437)}
 DOLL_TRANSITIONS = {(3, 5): (6, 22), (2, 5): (21, 19), (4, 5): (24, 18), (5, 3): (11, 12), (5, 2): (22, 16),
                     (5, 4): (23, 11), (3, 6): (14, 17), (2, 6): (18, 17), (4, 6): (20, 11),
                     (6, 3): (15, 14), (6, 2): (19, 11), (6, 4): (17, 11)}
-# MapFromUBall's table: universal balls 1, 7, 17 and 20 are balls 63, 91, 70 and 119.
+# MapFromUBall's table includes the two throw targets, head (1) and belly (16).
 UBALL_TABLE = 0x794694
-UBALLS = {1: 63, 7: 91, 17: 70, 20: 119}
+UBALLS = {1: 63, 7: 91, 16: 4, 17: 70, 20: 119}
 # The plan name table, by plan number.
 PLAN_NAMES = 0x7925a8
 PLANS = {2: "bringSpriteToSprite", 23: "pickUpSprite", 27: "playWithHeldSprite", 29: "reachOutForCursorHeldSprite",

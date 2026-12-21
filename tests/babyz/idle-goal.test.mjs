@@ -368,9 +368,10 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
                    stored = null, music = false, instrument = false, book = false, toyLanding = false,
                    suckle = false, blocks = false, foodPortion = null,
-                   glance = false, seeking = false, sleep = false, dictionary = null, standing = false} = {}) {
-  const handlers = {};
-  const scene = {
+                   glance = false, seeking = false, sleep = false, dictionary = null, standing = false,
+                   greetings = false, shared = null} = {}) {
+  const handlers = shared?.handlers ?? {};
+  const scene = shared?.scene ?? {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
     ...(blocks ? {dispatchEvent({type, detail}) {
       if (type === "babyz-block-top") detail.top = toys.find(toy => toy.dataset.blockStructure === "member") ?? detail.base;
@@ -485,6 +486,20 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                   ...(book ? {"book-504-0-": [1, "52,52"], "book-504-1-": [1, "52,52"]} : {})};
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
+  }
+  if (greetings) {
+    // One branch of each first greeting, with the look at the partner and the
+    // actual transition around the gesture. The chest lies above the draw point.
+    const scripts = JSON.parse(nodes["baby-scripts"].dataset.scripts);
+    for (const [action, gesture, state] of [[664, 403, 34], [665, 407, 36]]) {
+      scripts.actions[action] = [[["cueCode1", 5], ["playAction2", gesture, 1], ["playAction2", 2, 1]]];
+      scripts.variants[gesture] = [`greet-${gesture}-`];
+      nodes[`greet-3-${state}-0`] = frame({states: `3,${state}`});
+      nodes[`greet-${gesture}-0`] = frame({states: `${state},${state}`});
+      nodes[`greet-${state}-3-0`] = frame({states: `${state},3`});
+    }
+    nodes["baby-scripts"].dataset.scripts = JSON.stringify(scripts);
+    for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall = "0,-55";
   }
   if (standing) {
     // State 51 with two frames per action. The fall's metascript goes through the transition to 470.
@@ -719,7 +734,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               target: {closest: () => null}});
   const baby = {
-    words, binding, looks, nodes, state,
+    words, binding, looks, nodes, state, scene, room, handlers,
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws the goal.
     // The drop draws the turn it lands at, 0 for word 40, and whether the baby looks at a block (word 0).
     land() {
@@ -796,6 +811,62 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   };
   return baby;
 }
+
+function firstMeeting(draw, known) {
+  const state = () => unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+  const options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true, glance: true,
+                   greetings: true, now: () => 142_000};
+  const left = idleBaby({...options, words: Array(400).fill(draw * 4), state: state()});
+  const right = idleBaby({...options, words: Array(400).fill(80), state: state(), shared: left});
+  if (known !== undefined) right.state.relations.set(left.state, {value: known, lastInteraction: 12});
+  left.moveTo(480, 650);
+  right.moveTo(530, 650);
+  left.entered();
+  right.entered();
+  return [left, right];
+}
+
+test("the first glance makes a shared impression and the partner answers on its own update", () => {
+  for (const [draw, value, gesture] of [[74, 100, 403], [75, 0, 407]]) {
+    const [left, right] = firstMeeting(draw);
+    left.update();
+    assert.equal(left.state.relations.get(right.state).value, value);
+    assert.deepEqual(right.state.relations.get(left.state), {value, lastInteraction: 0});
+    assert.equal(left.resumes().at(-1), "faceToFace");
+    assert.ok(!right.resumes().includes("faceToFace"));
+    // Even a partner whose own glance is still on cooldown receives event 24.
+    right.state.attention.noticed.set(left.room, right.state.attention.clock);
+    const shown = [[], []];
+    for (let tick = 0; tick < 16; tick++) {
+      shown[1].push(...right.update());
+      shown[0].push(...left.update());
+    }
+    for (const [i, baby, partner] of [[0, left, right], [1, right, left]]) {
+      assert.equal(baby.resumes().filter(name => name === "faceToFace").length, 1);
+      assert.ok(shown[i].includes(`greet-${gesture}-0`), shown[i].join(", "));
+      assert.deepEqual(baby.state.relations.get(partner.state), {value, lastInteraction: 142});
+      assert.ok(baby.looks().some(([kind, point]) => kind === "follow" && point?.[0] === (i ? 480 : 530)));
+    }
+  }
+});
+
+test("the first meeting copies an existing impression and ends if the partner is lifted", () => {
+  const [left, right] = firstMeeting(20, 0);
+  left.update();
+  assert.equal(left.state.relations.get(right.state).value, 0);
+  assert.deepEqual(right.state.relations.get(left.state), {value: 0, lastInteraction: 12});
+  for (let tick = 0; tick < 12; tick++) {
+    right.update();
+    left.update();
+  }
+  assert.equal(right.resumes().at(-1), "faceToFace");
+  let grabbed = false;
+  right.pointer("pointerdown", 530, 650, {stopImmediatePropagation() { grabbed = true; }});
+  assert.equal(grabbed, true);
+  left.update();
+  assert.notEqual(left.resumes().at(-1), "faceToFace");
+  assert.equal(left.state.relations.get(right.state).value, 0);
+});
 
 test("the update after the entry ends the entry's goal and draws the next, which goes on from the entry's state", () => {
   // Word 0 draws Babble and word 0 its phoneme. Its action 2 starts in state 24, where entry action 2 ends.
@@ -1707,6 +1778,31 @@ test("a floor-fed baby takes the bite in hand on cue 2 of action 393 only when a
   }
 });
 
+test("food thrown toward a playmate gets its velocity once, at the end of the flight", () => {
+  const portion = movableToy(0, 0, 8);
+  portion.id = "food-blob-1";
+  Object.assign(portion.dataset, {toyKind: "food-blob", edible: "100", flavor: "-1"});
+  const {baby, state} = chewingOnFloor(portion);
+  state.development[0] = 1;
+  // Take the serving in hand. The following draws of 30 choose a playmate and its head.
+  baby.words[0] = 20;
+  baby.words[1] = 0;
+  for (let i = 0; i < 10 && baby.href() !== "#floor-393-2"; i++) baby.update();
+  assert.equal(baby.heldBall(), "119");
+  throwPartner(baby, 350, 0, 0, 1);
+  for (let i = 0; i < 24 && baby.href() !== "#hold-392-1"; i++) baby.update();
+  assert.equal(baby.href(), "#hold-392-1");
+  assert.equal(baby.heldBall(), undefined);
+  assert.deepEqual(baby.sent("toy-baby-drop"), []);
+  for (let i = 0; i < 8 && !baby.sent("toy-baby-drop").length; i++) baby.update();
+  const drops = baby.sent("toy-baby-drop");
+  assert.equal(drops.length, 1);
+  assert.equal(drops[0].toy, portion.id);
+  assert.ok(drops[0].dy < 0 && drops[0].dx < 0);
+  assert.equal(portion.getAttribute("transform"), "translate(350 650)");
+  assert.deepEqual(baby.sent("toy-swat"), []);
+});
+
 test("letting go before the floor bite ends the offer without eating the dropped snack", () => {
   const {baby, move} = floorSnack("cookie", 647);
   baby.updates(3);
@@ -2377,6 +2473,48 @@ test("a saved baby that can crawl turns to the hand with its toy before throwing
   baby.updates(2);
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
   assert.equal(toy.getAttribute("transform"), "translate(400 650)");
+});
+
+function throwPartner(baby, x, head, belly, depth) {
+  const other = idleBaby({shared: baby});
+  other.room.ownerSVGElement.style = {zIndex: String(depth)};
+  other.nodes["entry-reference-0"].dataset.hitBalls = JSON.stringify([[63, head, -10, 8], [4, belly, 10, 8]]);
+  other.moveTo(x, 650);
+  return other;
+}
+
+test("the last eligible playmate in room order wins and the throw aims at its draw point at release", () => {
+  const toy = movableToy(500, 690);
+  const baby = holdingBaby(toy, {development: "1,0,0,0"});
+  baby.updates(3);
+  const [, x] = /^translate\((\S+)/.exec(baby.at()).map(Number);
+  // The right baby's head qualifies. The left baby comes last and only its belly qualifies.
+  const left = throwPartner(baby, x - 100, 0, -12, 2);
+  throwPartner(baby, x + 100, 12, 0, 1);
+  baby.words.unshift(200, 0, 0, 0, 200);
+  assert.deepEqual(baby.update(), ["hold-9-2-0"]);
+  // This pose's centre lies six pixels to the left of its origin. The target can move
+  // during the turn, but the toy keeps the point it read at cue 3 through the flight.
+  left.moveTo(386, 640);
+  for (let i = 0; i < 24 && baby.href() !== "#hold-392-1"; i++) baby.update();
+  assert.equal(baby.href(), "#hold-392-1");
+  assert.ok(Number(baby.turn()) >= 10 && Number(baby.turn()) <= 30);
+  assert.deepEqual(baby.sent("toy-baby-drop"), []);
+  left.moveTo(310, 630);
+  for (let i = 0; i < 8 && !baby.sent("toy-baby-drop").length; i++) baby.update();
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
+  assert.equal(toy.getAttribute("transform"), "translate(380 640)");
+});
+
+test("a playmate at exactly 100 pixels and a hidden playmate leave a throw without a target", () => {
+  const baby = holdingBaby(movableToy(500, 690), {development: "1,0,0,0"});
+  baby.updates(3);
+  const [, x] = /^translate\((\S+)/.exec(baby.at()).map(Number);
+  throwPartner(baby, x + 100, 0, 12, 1);
+  throwPartner(baby, x - 180, 0, 0, 2).room.setAttribute("display", "none");
+  baby.words.unshift(200, 0, 0, 0);
+  assert.deepEqual(baby.update(), ["hold-392-1"]);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
 });
 
 test("a high grasping stage alone does not let a baby turn with a toy", () => {
