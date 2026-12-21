@@ -1257,6 +1257,48 @@ test("the Record Player's event 17 deletes the baby's goals and draws the reacti
   assert.deepEqual(music(0, 104), [["babble", "babble"], 104]);
 });
 
+test("dancers can watch an available playmate and return to the record when the partner leaves", () => {
+  const player = {type: 47, concept: 104, rect: [480, 670, 520, 710], playing: () => true, style: () => 1};
+  function dancer(shared) {
+    const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+    const baby = idleBaby({state, shared, crawl: true, live: true, spins: true, walk: true,
+                           music: true, entry: "24,24", words: Array(400).fill(0)});
+    baby.moveTo(500, 650);
+    baby.entered();
+    return baby;
+  }
+  function start(baby) {
+    baby.words.unshift(400);
+    baby.binding.pushed({event: 17, at: [500, 690], sprite: player});
+    baby.update();
+    assert.equal(baby.resumes().at(-1), "reactToMusic");
+    baby.looks();
+  }
+  const first = dancer(), other = dancer(first);
+  other.moveTo(620, 650);
+  start(first);
+  let watched = false;
+  for (let i = 0; i < 32 && !watched; i++) {
+    first.update();
+    watched = first.looks().some(([kind, point]) => kind === "follow" && point?.[0] === 620);
+  }
+  assert.ok(watched);
+  assert.ok(first.state.action > 0);
+  // While the first watches, the second cannot choose it back. Only the record gets a look.
+  first.moveTo(620, 650);
+  other.moveTo(500, 650);
+  start(other);
+  other.updates(32);
+  assert.ok(!other.looks().some(([kind, point]) => kind === "follow" && point?.[0] === 620));
+  assert.equal(other.state.action, -1);
+  // The draw for another watch succeeds, but the previous partner is gone. Resume the solo dance.
+  other.room.setAttribute("display", "none");
+  first.updates(12);
+  assert.equal(first.state.action, -1);
+  assert.equal(first.resumes().at(-1), "reactToMusic");
+  assert.ok(!first.looks().some(([kind, point]) => kind === "follow" && !point));
+});
+
 test("playing a requested record answers the cry before it clears a matching want", () => {
   const player = {type: 47, concept: 104, rect: [480, 670, 520, 710], playing: () => true, style: () => 1};
   const state = cryingState(null);

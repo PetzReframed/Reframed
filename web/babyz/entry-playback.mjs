@@ -1697,9 +1697,10 @@ const PLANS = {
   // one below 10 (0x56a8a1-0x56aa7c). A baby that dances and does not cry goes on to step 8, and any other to step 44
   // (0x56aa8b-0x56aac4). Step 4 is never reached.
   //
-  // Step 8 plays metascript 382, the dance, with the player as the interactor (PlayScript3, 0x56ac78), and when it has
-  // played step 10 plays it again: the partners it would first look for are the other babies, which the pages do not
-  // have (GetOtherChrzSprites, 0x56ace1). Step 44 sets the step a resumed plan starts from to step 0 and plays
+  // Step 8 plays metascript 382 with the player as the interactor (PlayScript3, 0x56ac78). Step 10 tries each
+  // eligible baby in turn at 30% (0x56ace1-0x56adee). Step 12 watches the first chosen baby for one sitting
+  // action. Step 14 repeats that watch at 75% or returns to the solo dance (0x56b0be-0x56b2c9).
+  // Step 44 sets the step a resumed plan starts from to step 0 and plays
   // metascript 65 for a crying baby at a percent draw below 20, and 387, the listening, otherwise, and step 46 plays it
   // again (0x56b385-0x56b410). While steps 8 and 44 run the baby sings at a percent draw below 6 while it sings along,
   // 2 while it dances and 1 while it listens: sound 24 at a percent draw below 20, else 25 at one below 7, else 109 at
@@ -1732,11 +1733,23 @@ const PLANS = {
       }
       goals.setupGoToStep(plan, plan.dances && !page.crying() ? 8 : 44);
       return;
-    } else if (plan.step === 8) page.playScript(382, drawPoint(player.rect));
-    else if (plan.step === 10 || plan.step === 46) {
-      goals.setupGoToStep(plan, plan.step - 2);
-      return;
-    } else if (plan.step === 16) page.watch(player);
+    } else if (plan.step === 8) {
+      plan.paired = false;
+      plan.target = null;
+      page.playScript(382, drawPoint(player.rect));
+    } else if (plan.step === 10) {
+      plan.target = page.dancePartners?.().find(() => percent(page) < 30) ?? null;
+      return goals.setupGoToStep(plan, plan.target ? 12 : 8);
+    } else if (plan.step === 12) {
+      plan.resume = 8;
+      plan.paired = true;
+      if (page.watch(plan.target) === false) return goals.setupGoToStep(plan, 8);
+      page.unfeel?.(plan.emotion);
+      const strength = rand2(10, 100, page.random);
+      plan.emotion = page.feel?.(4, strength, {about: plan.target}) ?? null;
+    } else if (plan.step === 14) return goals.setupGoToStep(plan, percent(page) < 75 ? 12 : 8);
+    else if (plan.step === 46) return goals.setupGoToStep(plan, 44);
+    else if (plan.step === 16) page.watch(player);
     else if (plan.step === 20) {
       goals.planSuccess();
       return;
@@ -3078,6 +3091,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
     onPillow: enterPillow, sitOnCouch: enterCouch, slideDownSlide: enterSlide, bathtub: enterBath, reach: reachFor, reachFails, random,
     locomoteToCursor,
+    dancePartners() {
+      const partners = [];
+      for (const [pose, other] of hands) {
+        if (pose !== roomPose && inView(pose) && other.canJoinDance()) partners.push(pose);
+      }
+      return partners;
+    },
     meeting(pose) {
       const other = playmateOnFloor(pose);
       const relation = other && baby.relations.get(other.baby);
@@ -8056,7 +8076,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // and the sprite becomes the interactor (0x52d5dd-0x52d749). It keeps the rest of the shown action (ResetStack(0,
     // 5)) and enters state 31, whose entry pushes that action (0x52d74c-0x52d763, 0x539739), and the state ends the
     // plan's step with status 3 when the action has played (playScript). For the cursor the baby looks at the player
-    // instead at a percentChance(90) (0x52d58a-0x52d5b3), and the pages' plans watch toys and the Record Player alone.
+    // instead at a percentChance(90) (0x52d58a-0x52d5b3). A partner can leave before a repeated watch.
+    if (hands.has(sprite) && !inView(sprite)) return false;
     // The Record Player and the sprites the baby chases carry their own draw rectangles.
     if (sprite.rect) {
       lookAtTarget({sprite});
@@ -9717,6 +9738,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // Read the current seat at release so another baby can skip an occupied ledge.
   hands.set(roomPose, {seat: () => seat, peer: drawRect, baby,
     greeting: pose => goals.active().id === 10 && goals.active().sprite === pose,
+    canJoinDance() {
+      // Step 10 tests byte +0xcc of the peer's active goal (0x56adc0). Its plan starts at +0x40,
+      // so this reads whichever meaning that plan gives +0x8c, even outside the music goal.
+      const {plan} = goals.active();
+      if (plan.id === 15 || plan.id === 29) return !plan.cryDrawn;
+      return !(plan.paired || plan.aimed || plan.listening?.ready || plan.seek?.left);
+    },
     throwBall(index) {
       const ball = hitBalls(shownId()).find(([id]) => id === index);
       if (!ball) return null;

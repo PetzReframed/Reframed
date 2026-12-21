@@ -1841,6 +1841,53 @@ test("the reaction to music walks to the Record Player, dances, sings along and 
   assert.deepEqual(view.words, []);
 });
 
+test("a dance watches the first partner below 30 percent and stays with that baby below 75 percent", () => {
+  const view = musicPage(), goals = reactToMusic(view);
+  const partners = [{}, {}, {}];
+  view.dancePartners = () => partners;
+  goals.setPlanStepStatus(3);
+  view.calls.length = 0;
+  // The first baby misses, the second wins, and the next word sets the strength, without a draw for the third.
+  view.words.push(30 * 4, 29 * 4, 90 * 4);
+  goals.setPlanStepStatus(3);
+  const plan = goals.active().plan;
+  assert.deepEqual([plan.step, plan.resume, plan.paired], [13, 8, true]);
+  assert.equal(plan.target, partners[1]);
+  assert.deepEqual(view.calls, [["watch", partners[1]], ["unfeel", null], ["feel", 4, 100, {about: partners[1]}]]);
+  view.calls.length = 0;
+  // A watch can repeat without a fresh search or a singing draw.
+  goals.update();
+  view.words.push(74 * 4, 0);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["watch", partners[1]], ["unfeel", "feeling 100"],
+                                ["feel", 4, 10, {about: partners[1]}]]);
+  view.calls.length = 0;
+  view.words.push(75 * 4);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["playScript", 382, [650, 450]]]);
+  assert.deepEqual([plan.step, plan.paired, plan.target], [9, false, null]);
+  assert.deepEqual(view.words, []);
+});
+
+test("a dance with no available partner repeats solo and a stopped record ends a watch", () => {
+  const view = musicPage(), goals = reactToMusic(view);
+  goals.setPlanStepStatus(3);
+  view.calls.length = 0;
+  view.dancePartners = () => [];
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["playScript", 382, [650, 450]]]);
+  view.dancePartners = () => [{}];
+  view.words.push(0, 0);
+  goals.setPlanStepStatus(3);
+  view.playing = false;
+  view.calls.length = 0;
+  view.tick(14);
+  goals.update();
+  assert.deepEqual(view.calls, [["watch", view.player]]);
+  assert.equal(goals.active().plan.step, 17);
+  assert.deepEqual(view.words, []);
+});
+
 test("a baby can ask for another record only after both draws and without another want", () => {
   for (const [urgency, draws, want, asks] of [
     [0, [0], -1, false], [50, [200], -1, false], [50, [196, 200], -1, false],
