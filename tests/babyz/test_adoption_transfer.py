@@ -55,7 +55,9 @@ const data = JSON.parse(await file.text());
 const portrait = new Uint8Array(1064 + 200 * 150), rgba = new Uint8Array(200 * 150 * 4);
 const palette = new Uint8Array(1024);
 palette.set([0, 0, 80, 0, 120, 0, 0, 0], 4);
-rgba.set([80, 0, 0, 255]);
+// XDib::Load remaps index 253 on the display copy. The save must keep that index.
+palette.set([0, 90, 0, 0], 253 * 4);
+rgba.set([80, 0, 0, 255, 0, 90, 0, 255]);
 rgba.set([0, 0, 120, 255], rgba.length - 4);
 writeGameDib(portrait, 200, 150, rgba, palette);
 const transfer = () => adoptionSave(data, {cache, portrait, catalog, words});
@@ -117,7 +119,7 @@ class TransferChecks:
         self.assertEqual(struct.unpack_from("<I", save, pod_offset(0x54))[0], seed)
         body, (portrait,) = saved_body_and_portraits(save)
         width, height, pixels, _ = indexed_bitmap(portrait)
-        self.assertEqual((width, height, pixels[0], pixels[-1]), (200, 150, 1, 2))
+        self.assertEqual((width, height, pixels[0], pixels[1], pixels[-1]), (200, 150, 1, 253, 2))
 
         appearance = matching_saved_appearance(body)
         self.assertIsNotNone(appearance)

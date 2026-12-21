@@ -55,7 +55,10 @@ def compare(exe, save):
         return address
 
     # Only the preallocated members used before the reader constructs the rest of the baby.
-    store(file, file, 0, 0)
+    # gcount at +8 and the virtual base containing the stream flags are distinct.
+    store(file, file + 32, 0, 0)
+    store(file + 32, 0, 16)
+    store(file + 20, file + 64, 0)
     brains = allocate(0x2c * BRAIN_COUNT)
     store(info + 0x9b8, brains)
     for index in range(BRAIN_COUNT):
@@ -84,6 +87,7 @@ def compare(exe, save):
 
     def read(this, arg):
         cpu.mem_write(arg(1), take(arg(2)))
+        store(this + 8, arg(2))
         return this
 
     def write(this, arg):
@@ -146,11 +150,11 @@ def compare(exe, save):
     imported(0x6c8418, 0, cast)
     imported(0x6c841c, 0, lambda t, a: now)
 
-    def call(start, this, end):
+    def call(start, this, end, limit=250000):
         store(stack, stop, file)
         cpu.reg_write(UC_X86_REG_ECX, this)
         cpu.reg_write(UC_X86_REG_ESP, stack)
-        cpu.emu_start(start, stop, count=250000, timeout=1200000)
+        cpu.emu_start(start, stop, count=limit, timeout=1200000)
         if cpu.reg_read(UC_X86_REG_EIP) != stop or stream.tell() != end:
             raise AssertionError(f"Stream {start:#x} stopped at byte {stream.tell()}, expected {end}")
 
@@ -173,21 +177,82 @@ def compare(exe, save):
     call(0x60135c, info, end)
     if stream.getvalue() != save[:end]:
         raise AssertionError("Original writer changed the generated header or body")
-    return end
+    # XDib::Load reads a length-prefixed picture after the marker. Its display copy
+    # remaps index 253 to 243. XDib::Write must still write the untouched allocation.
+    for page in (0x477, 0x499, 0x49a):
+        original(page << 12, 4096, UC_PROT_READ | UC_PROT_EXEC)
+    if save[end:end + 9] != b"pfmagic2\0":
+        raise AssertionError("Missing portrait marker")
+    picture = save[end + 9:]
+    dib = picture[4:]
+    if len(dib) != 31064 or struct.unpack_from("<IiiHHII", dib) != (40, 200, 150, 1, 8, 0, 30000):
+        raise AssertionError("Expected a single 200 by 150 adoption portrait")
+    cpu.mem_map(0x7be000, 4096, UC_PROT_READ | UC_PROT_WRITE)  # Saved cursor and palette.
+    cpu.mem_write(0x7be940, dib[40:1064])
+    sizes = {}
+
+    def global_alloc(this, arg):
+        size = arg(2)
+        if size != len(dib):
+            raise AssertionError("Unexpected portrait allocation")
+        handle = allocate(size)
+        sizes[handle] = size
+        return handle
+
+    def duplicate(this, arg):
+        if arg(3) != len(dib):
+            raise AssertionError("Unexpected display copy length")
+        cpu.mem_write(arg(1), bytes(cpu.mem_read(arg(2), arg(3))))
+        return arg(1)
+
+    def create_bitmap(this, arg):
+        # Check the complete display buffer at the Windows GDI boundary.
+        if (arg(2) != arg(5) or arg(3) != 4 or arg(4) != arg(2) + 1064 or arg(6) != 0 or
+                cpu.mem_read(arg(2), len(dib)) != dib[:1064] + dib[1064:].replace(b"\xfd", b"\xf3")):
+            raise AssertionError("Unexpected CreateDIBitmap arguments or pixels")
+        return 1
+
+    imported(0x6c82ac, 1, lambda t, a: 0x40)  # setmode
+    imported(0x6c82a8, 0, lambda t, a: t)  # flush
+    imported(0x6c81a4, 2, global_alloc)
+    imported(0x6c81a8, 1, lambda t, a: a(1))  # GlobalLock
+    imported(0x6c81b0, 1, lambda t, a: 0)
+    imported(0x6c80e8, 1, lambda t, a: sizes[a(1)])
+    imported(0x6c80f0, 1, lambda t, a: 0)
+    imported(0x6c865c, 2, lambda t, a: 0)  # LoadCursor
+    imported(0x6c8660, 1, lambda t, a: 0)
+    imported(0x6c86a0, 1, lambda t, a: 1)  # GetDC
+    imported(0x6c86a4, 2, lambda t, a: 1)
+    imported(0x6c80b0, 6, create_bitmap)
+    stub(0x6b4fea, 0, duplicate)
+    bitmap = allocate(8)
+    stream = BytesIO(picture)
+    call(0x499b29, bitmap, len(picture), limit=700000)
+    if not cpu.reg_read(UC_X86_REG_EAX) & 255 or not word(bitmap):
+        raise AssertionError("Original loader rejected the portrait")
+    stream = BytesIO()
+    store(file + 8, 0)
+    call(0x499cde, bitmap, len(picture))
+    if not cpu.reg_read(UC_X86_REG_EAX) & 255 or stream.getvalue() != picture:
+        raise AssertionError("Original writer changed the portrait")
+    return len(save)
 
 
-def check(game):
+def check(game, all_forms=False):
     exe = PeFile(game / "Babyz.exe")
     module = PeFile(game / "Resource/BabyzRez.dll")
-    for form, words in ((APPEARANCES[0], []), (APPEARANCES[-1], [[7, [3, 5], 90], [9, [3], 20]])):
+    forms = APPEARANCES if all_forms else (APPEARANCES[0], APPEARANCES[-1])
+    for index, form in enumerate(forms):
+        words = [[7, [3, 5], 90], [9, [3], 20]] if index % 2 else []
         original, changed = AdoptionTransferTests().check_transfer(module, form, words)
-        print(f"Matched {compare(exe, original)} bytes before import and {compare(exe, changed)} after play.")
+        print(f"{form} matched {compare(exe, original)} bytes before import and {compare(exe, changed)} after play.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game-dir", default=os.environ.get("BABYZ_GAME_DIR"), type=Path)
+    parser.add_argument("--all-forms", action="store_true", help="Compare every stock adoption form")
     args = parser.parse_args()
     if not args.game_dir:
         raise SystemExit("Set BABYZ_GAME_DIR to the original Babyz installation.")
-    check(args.game_dir)
+    check(args.game_dir, args.all_forms)

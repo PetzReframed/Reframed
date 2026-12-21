@@ -218,7 +218,8 @@ export function babyDownloadName(name) {
   // A saved name can include path separators and up to 255 Windows-1252 bytes.
   const exact = validBabyStem(name);
   const filename = exact ? name + ".baby" : "Babyz-" + name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 80) + ".baby";
-  const nameWarning = exact ? "" : " The original game uses the filename as the name. Rename the baby before using this backup there.";
+  const nameWarning = exact ? "" :
+    " The original game uses the filename as the name. Rename the baby before using this backup there.";
   return {filename, nameWarning};
 }
 
