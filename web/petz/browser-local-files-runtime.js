@@ -193,7 +193,7 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},edi
   }
   if(next){
    itemsInUse.set(key,{info,unmount});
-   mounted.set(key,{key,folder:file.folder,name:file.name,id:file.id,size:file.size,source:info.source,itemId:info.id,fallback:next.fallback});
+   mounted.set(key,{key,folder:file.folder,name:file.name,id:file.id,size:file.size,source:info.source,itemId:info.id,behavior:info.behavior,fallback:next.fallback});
   }else{
    unmount?.();
    itemsInUse.delete(key);
@@ -202,9 +202,10 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},edi
   if(extra&&!clothes){
    // The Case also offers custom toys without writing them to its saved
    // unlock list. The Hermit Crab has no Case filmstrip.
+   // File Manager displays the unsigned ID. LoadInfo stores it as a signed WORD.
    const toys=world.localCaseToys??=new Set();
-   if(before)toys.delete(before.info.id);
-   if(next&&info.templateId!=='Toyz/Hermit Crab.toy')toys.add(info.id);
+   if(before)toys.delete((before.info.id<<16)>>16);
+   if(next&&info.templateId!=='Toyz/Hermit Crab.toy')toys.add((info.id<<16)>>16);
   }
   if(scan){
    const directory=localFileFolder(info.folder).path.slice(7);

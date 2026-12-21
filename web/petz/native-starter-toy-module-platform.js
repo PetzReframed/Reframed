@@ -1,7 +1,7 @@
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
 import {installNativeItemResources,detachNativeItemResources,retainNativeResourceModule,releaseNativeResourceModule,nativeResourceModuleReferences} from './native-texture-resources.js';
 import {registerNativeItemAlias} from './native-breed-load-info.js';
-import {NATIVE_LEGACY_TOY_LOAD_INFO} from './native-legacy-toy-load-info.js';
+import {NATIVE_LEGACY_TOY_LOAD_INFO,validNativeItemId} from './native-legacy-toy-load-info.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
 const registries=new WeakMap();
 const fail=message=>{throw new Error(`Native starter toy module platform requires ${message}.`);};
@@ -37,7 +37,7 @@ export function createNativeToyModulePlatform({provider,factory,resourceRoot},in
 export function installNativeItem(registry,info,resources){
  const state=registries.get(registry),{container,templateId,name,id,originalId,kind}=info;
  const clothes=kind==='clothes',folder=clothes?'Clothes/':'Toyz/';
- if(!state||(!clothes&&kind!=='toy')||!Number.isInteger(id)||id<1||id>32767||(id>=15000)!==clothes||
+ if(!state||!validNativeItemId(kind,id)||
     !templateId.startsWith(folder)||container!==folder+name||!name.toLowerCase().endsWith(clothes?'.clo':'.toy')||
     !name.slice(0,-4)||/[\\/:*?"<>|\x00-\x1f]/.test(name))fail('valid item name and ID');
  const base=state.root+'\\',path=base+pathKey(container),template=state.paths.get(base+pathKey(templateId));

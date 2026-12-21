@@ -2,7 +2,7 @@
 // Its PE code identifies the stock implementation and is never loaded.
 import {customBreedSha256,identityStrings,readItemModule} from './custom-breed-file.js';
 import {NATIVE_CLOTHING_CATEGORIES} from './native-clothing-categories.js';
-import {NATIVE_LEGACY_TOY_LOAD_INFO} from './native-legacy-toy-load-info.js';
+import {NATIVE_LEGACY_TOY_LOAD_INFO,legacyToyChildren,validNativeItemId} from './native-legacy-toy-load-info.js';
 import {NATIVE_ITEM_CODE_EVIDENCE} from './native-item-code-evidence.js';
 import {filmstripSprite,validateToySprite} from './browser-item-sprites.js';
 import {isNativeResourceName,validateNativeResourceBitmap} from './native-resource-inspection.js';
@@ -33,6 +33,21 @@ export function itemAdjectiveRows(container,values){
  const kind=container.startsWith('Clothes/')?'clothes':'toy';
  return Object.entries(checkedItemAdjectives(kind,values)).map(([key,value])=>[itemAdjectiveFields[key],value]);
 }
+
+// These Petz 4 edits changed the program as well as the artwork. A known
+// digest selects only a built-in behavior. Require its named filmstrips
+// and matching descriptors below. Never run code from the supplied file.
+const legacyToyPrograms=new Map([
+ ['f48c34d55b64659459850ba5733cecad854d39baf90cbd5106c65f7a5ef584be','Wool Chew Doll'],
+ ['582c085e95624c535e185ad9b140cbf9ef0d0b609e3b60d0b947e64605156f7f','Coal Bag'],
+ ['acb133dd2f3aa1e9a3c0da2cae0b8a9c330d5126ddc5c3be0284a9e5f34e0b7b','Leprechaun'],
+ ['4b262b6553b218d2911d68a395405e97226875565e767d8e4d56a8276351a9da','Leprechaun'],
+ ['11110fdc5b92b542dc2df36e8a7625f5ad35c9f109598be9e0d8ce5038c7020a','Chewy Sneaker'],
+ ['bbcde8536e61b94d9976197ef9301483981fb82dbe659e184781516278e3d37d','Bone Treat Box'],
+ ['a1b869db67b3f69e042e53989aecc51074007b56aba5e4be8b048d3876ccd21c','Coal Bag'],
+ ['eab2cff58ea9732f5fcc04f98da2dcd5fca4a8360914a44d868ef48fac1ee028','Water Spray Bottle'],
+ ['cc80d634708b3bfc86a1e5ca7dcdce09f587608965da1885f343c83be2a5c9e7','Water Spray Bottle']
+]);
 
 const stock=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>!row.petz4);
 const lower=value=>value.toLowerCase();
@@ -109,8 +124,12 @@ function identify(filename,bytes,stored=false){
  const data=new DataView(bytes.buffer,bytes.byteOffset+record.offset,record.size);
  const count=data.getInt32(0,true),id=data.getInt32(68,true),flags=data.getInt32(72,true);
  check(count>=1&&record.size===4+72*count,'identity','Invalid item record count.');
- check(id>0&&id<=32767&&(id<15000)===toy,'id','The item ID does not match its file type.');
- const matches=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>row.sha256===sha256&&row.templateId.startsWith(directory+'/'));
+ check(validNativeItemId(kind,id),'id','The item ID does not match its file type.');
+ if(toy&&sha256==='ce6a791586a5d2fdb51b7d67a699c90ba3f36f8e270dff85652ef69a32d1aa4c')
+  throw new ItemFileError('program','This toy is for Babyz. Choose the Petz version.');
+ const legacy=toy&&legacyToyPrograms.get(sha256);
+ const matches=NATIVE_ITEM_CODE_EVIDENCE.filter(row=>legacy?row.petz4&&row.templateId==='Toyz/'+legacy+'.toy':
+  row.sha256===sha256&&row.templateId.startsWith(directory+'/'));
  check(matches.length,'program','This item does not use a supported game template.');
  // Some families share their program. An original ID or an internal resource
  // key disambiguates them, even when the displayed filename has changed.
@@ -129,12 +148,27 @@ function identify(filename,bytes,stored=false){
  const {templateId,petz4=false}=parent,original=stock.find(row=>row.templateId===templateId);
  check(original,'program','The original item template is unavailable.');
  const replaces=id===parent.id||id===original.id;
+ const child=toy&&petz4&&legacyToyChildren.get(templateId);
+ let childKey;
+ if(legacy||child&&!replaces){
+  const hasStrip=key=>rows.has('FLH:'+key.toUpperCase())&&rows.has('FLM:'+key.toUpperCase());
+  check(count===(child?2:1)&&flags===3&&same(internal,'Sprite_'+sourceKey)&&
+   sourceKey&&hasStrip(sourceKey)&&hasStrip(sourceKey+'_AWAY'),'identity','Missing or mismatched toy filmstrips.');
+  if(child){
+   const second=String.fromCharCode(...slice(bytes,record).subarray(76,108)).split('\0',1)[0];
+   childKey=second.slice(7);
+   check(/^Sprite_/i.test(second)&&data.getInt32(144,true)===1&&childKey&&
+    !same(childKey,sourceKey)&&!same(childKey,sourceKey+'_AWAY')&&hasStrip(childKey),
+    'identity','Missing or mismatched child toy filmstrip.');
+  }
+ }
  if(replaces){
   container=templateId;
   name=templateId.slice(directory.length+1);
  }else{
   check(!stockItemById(id)&&!NATIVE_LEGACY_TOY_LOAD_INFO.some(row=>row.records.some(item=>item.id===id)),'id','This ID belongs to another game item.');
-  check(count===1&&!original.variantIds?.length&&(original.flags&2)&&(flags&2),'closet','Choose a single item offered in the closet.');
+  check((childKey||count===1&&!original.variantIds?.length)&&(original.flags&2)&&(flags&2),
+   'closet','Choose a supported item offered in the closet.');
   // A clone may retain its original display string. Prefer a safe distinct
   // download name. Give otherwise identical names a stable ID suffix.
   const taken=name=>stock.some(row=>same(row.templateId,directory+'/'+name))||
@@ -155,7 +189,8 @@ function identify(filename,bytes,stored=false){
  check(toy||name.length<=38,'name','Use at most 34 characters for the clothing name.');
  const info={kind,folder:lower(directory),name,id:replaces?original.id:id,flags,container,path:'C:\\Petz\\Resource\\'+directory+'\\'+name,
   templateId,originalId:original.id,key:original.key,petz4,source:parent.shared?'Petz 4 / 5':petz4?'Petz 4':'Petz 5',replaces:replaces?name:null};
- return {info,sourceKey,rows,parent};
+ if(legacy)info.behavior=legacy;
+ return {info,sourceKey,childKey,rows,parent};
 }
 
 export function inspectItemFile(name,bytes,stored=false){
@@ -449,6 +484,8 @@ export function itemResources(info,bytes,originalModuleBytes,onFallback){
  }
  let converted=0;
  const resolve=(type,name)=>{
+  if(candidate.childKey&&name.toUpperCase()===legacyToyChildren.get(info.templateId))
+   return candidate.rows.get(type+':'+candidate.childKey.toUpperCase());
   const exact=candidate.rows.get(type+':'+name.toUpperCase());
   if(exact)return exact;
   if(stockRow.key&&candidate.sourceKey&&name.toUpperCase().startsWith(stockRow.key.toUpperCase())){

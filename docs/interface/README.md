@@ -18,6 +18,7 @@ Petz 5 and Oddballz share the game chooser, browser windows and tools for managi
 
 | Bug | Summary |
 | --- | --- |
+| [Custom Petz 4 toys failed to load](bugs/port/custom-toy-imports.md) | File Manager rejected high toy IDs, changed animation lengths and dispensers with a second sprite. |
 | [Petz 4 clothing could fail to import or lose its pattern](bugs/port/clothing-templates-and-textures.md) | Renamed garments and separate cat and dog sizes could fail import. Added BMPs inside the garment could be skipped. |
 | [File Manager refused custom clothing with a different shape](bugs/port/custom-clothing-geometry.md) | A garment with its own ID could fail the checks for the original item's shape and closet frames. |
 | [Delete was unavailable for multiple selected Petz](bugs/port/file-manager-pet-selection.md) | The toolbar, context menu and Delete key required a single file. |

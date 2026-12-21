@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createRecycleBin} from '../../web/petz/browser-recycle-bin.js';
 import {memoryIndexedDB} from './local-files-idb-model.mjs';
 import {inspectItemFile,itemResources,stockItemById,ItemFileError} from '../../web/petz/browser-item-file.js';
+import {encodeSprite,filmstripSprite,validateToySprite,scan} from '../../web/petz/browser-item-sprites.js';
 import {NATIVE_ITEM_CODE_EVIDENCE} from '../../web/petz/native-item-code-evidence.js';
 import {readItemModule,customBreedSha256} from '../../web/petz/custom-breed-file.js';
 import {gameFilesAvailable,gameFiles} from './game-files.mjs';
@@ -31,16 +32,21 @@ function alias(original,id,initial='Z'){
 // A minimal resource directory exercises the reader in asset-free CI.
 // Only the test program fingerprint and the synthetic CLZ digest are
 // substituted. IDs and resource keys use the two actual game catalogs.
-function garmentModule(t,name,definition){
- const legacy=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId==='Clothes/'+name);
- const bytes=Buffer.alloc(2048);
+function emptyItemModule(size){
+ const bytes=Buffer.alloc(size);
  const u16=(at,n)=>bytes.writeUInt16LE(n,at),u32=(at,n)=>bytes.writeUInt32LE(n,at);
  u16(0,0x5a4d);u32(60,128);u32(128,0x4550);u16(132,0x14c);u16(134,2);
- u16(148,224);u16(152,0x10b);u32(244,16);u32(264,8192);u32(268,1024);
- for(const [entry,key,rva,offset,size] of [[376,'.text',4096,512,512],[416,'.rsrc',8192,1024,1024]]){
+ u16(148,224);u16(152,0x10b);u32(244,16);u32(264,8192);u32(268,size-1024);
+ for(const [entry,key,rva,offset,size] of [[376,'.text',4096,512,512],[416,'.rsrc',8192,1024,bytes.length-1024]]){
   bytes.write(key,entry);
   u32(entry+8,size);u32(entry+12,rva);u32(entry+16,size);u32(entry+20,offset);
  }
+ return bytes;
+}
+function garmentModule(t,name,definition){
+ const legacy=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId==='Clothes/'+name);
+ const bytes=emptyItemModule(2048);
+ const u16=(at,n)=>bytes.writeUInt16LE(n,at),u32=(at,n)=>bytes.writeUInt32LE(n,at);
  const wide=(at,s)=>{u16(at,s.length);return at+2+bytes.write(s,at+2,'utf16le');};
  const stem=name.slice(0,-4),key=legacy.key.toUpperCase();
  wide(1424,'CLZ');wide(1440,key);
@@ -86,8 +92,7 @@ test('Petz 4 long pants preserve edited colors in the Petz 5 slot',t=>{
  assert.equal(new TextDecoder().decode(resource.bytes),flat('Pant_Long',29));
 });
 
-test('Petz 4 closet frames use the converted dimensions for their unpacked offsets',async()=>{
- const {encodeSprite,filmstripSprite,validateToySprite,scan}=await import('../../web/petz/browser-item-sprites.js');
+test('Petz 4 closet frames use the converted dimensions for their unpacked offsets',()=>{
  const pixels=Uint8Array.of(15,16,17,0,18,19,20,0);
  const frames=[0,4].map(at=>({x:0,y:0,width:3,height:1,block:{at,stride:4}}));
  const groups=[{name:'AwayA',frames}],original=new Uint8Array(encodeSprite(pixels,groups));
@@ -101,6 +106,111 @@ test('Petz 4 closet frames use the converted dimensions for their unpacked offse
  assert.equal(second[16],2);
  second[16]=1;
  assert.throws(()=>validateToySprite(original,sprite,true));
+});
+
+// One indexed pixel per frame. A null frame advances the animation without a rectangle.
+function toyStrip(...sequences){
+ const count=sequences.reduce((n,row)=>n+row.length-1,0);
+ const header=Buffer.alloc(12+40*count),data=[];
+ header.writeUInt32LE(101);header.writeUInt16LE(count,4);header.writeUInt16LE(1,6);header.writeUInt16LE(1,8);
+ let at=12;
+ const groups=sequences.map(([name,...colors])=>{
+  header.write(name,at+16);
+  const frames=colors.map((color,i)=>{
+   const size=Number(color!==null),block=size?{at:data.length,stride:4}:null;
+   header.writeInt16LE(size,at+4);header.writeInt16LE(size,at+6);
+   if(i===colors.length-1)header.writeUInt32LE(4,at+32);
+   header.writeUInt32LE(data.length,at+36);
+   if(block)data.push(color,0,0,0);
+   at+=40;
+   return {x:0,y:0,width:size,height:size,block};
+  });
+  return {name,frames};
+ });
+ const pixels=Uint8Array.from(data),sprite=new Uint8Array(encodeSprite(pixels,groups));
+ encodeSprite(pixels,groups,sprite);
+ return {header,pixels,sprite};
+}
+
+test('a high-ID Petz 4 bag maps the second descriptor to its own renamed child filmstrip',t=>{
+ const bytes=emptyItemModule(3072),dir=bytes.subarray(1024);
+ const u16=(at,n)=>dir.writeUInt16LE(n,at),u32=(at,n)=>dir.writeUInt32LE(n,at);
+ const wide=(at,s)=>{u16(at,s.length);return at+2+dir.write(s,at+2,'utf16le');};
+ const template=NATIVE_ITEM_CODE_EVIDENCE.find(r=>r.petz4&&r.templateId==='Toyz/Coal Bag.toy');
+ const synthetic={...template,sha256:customBreedSha256(bytes.subarray(512,1024))};
+ NATIVE_ITEM_CODE_EVIDENCE.push(synthetic);
+ t.after(()=>NATIVE_ITEM_CODE_EVIDENCE.splice(NATIVE_ITEM_CODE_EVIDENCE.indexOf(synthetic),1));
+ const main=toyStrip(['RestingA',21]),away=toyStrip(['AwayA',22]),child=toyStrip(['RestingA',23]);
+ const end=wide(wide(818,'Sample'),'PACK')+10; // five trailing empty strings
+ u32(864,2);dir.write('Sprite_PACK',868);u32(932,61000);u32(936,3);
+ dir.write('Sprite_PART',940);u32(1004,10090);u32(1008,1);
+ // Two named resource types and the numbered string and descriptor tables.
+ u16(12,2);u16(14,2);
+ let label=512,leaf=224,offset=1024;
+ const named=s=>{const start=label;label=wide(label,s);return 0x80000000+start;};
+ for(const [i,[type,entries]] of [
+  ['FLH',[['PACK',main.header],['PACK_AWAY',away.header],['PART',child.header]]],
+  ['FLM',[['PACK',main.pixels],['PACK_AWAY',away.pixels],['PART',child.pixels]]],
+  [6,[[63,dir.subarray(800,end)]]],[10,[[1003,dir.subarray(864,1012)]]]
+ ].entries()){
+  const at=64+i*40,strings=typeof type==='string';
+  u32(16+i*8,strings?named(type):type);u32(20+i*8,0x80000000+at);
+  u16(at+(strings?12:14),entries.length);
+  for(const [j,[name,data]] of entries.entries()){
+   u32(at+16+j*8,strings?named(name):name);u32(at+20+j*8,0x80000000+leaf);
+   u16(leaf+14,1);u32(leaf+16,1033);u32(leaf+20,leaf+24);
+   u32(leaf+24,8192+offset);u32(leaf+28,data.length);
+   dir.set(data,offset);offset+=data.length;leaf+=36;
+  }
+ }
+ const info=inspectItemFile('Sample.toy',bytes);
+ assert.equal(info.id,61000);
+ const base=['BAGC_X1','BAGC_X1_AWAY','COAL_X1'].map((name,i)=>({
+  type:'SPR',name,language:'1033',bytes:toyStrip([i===1?'AwayA':'RestingA',9]).sprite
+ }));
+ const edits=itemResources(info,bytes,base);
+ assert.deepEqual(edits.map(r=>r.name),base.map(r=>r.name));
+ assert.deepEqual(edits.map(r=>r.bytes),[main.sprite,away.sprite,child.sprite]);
+ for(const id of [0,15000,32767,65535,65536])assert.throws(()=>inspectItemFile('Sample.toy',alias(new Uint8Array(bytes),id)),refusal('id'));
+ bytes[512]=1;
+ assert.throws(()=>inspectItemFile('Sample.toy',bytes),refusal('program'));
+ bytes[512]=0;
+ bytes.write('Sprite_PACK',row(bytes,'10','1003').offset+76);
+ assert.throws(()=>inspectItemFile('Sample.toy',bytes),refusal('identity'));
+});
+
+test('Petz 4 toy animations preserve shorter and longer groups and transparent timing frames',()=>{
+ const stock=toyStrip(['DroppedA',21,253,23],['RestingA',29]);
+ const edited=toyStrip(['DroppedA',25],['RestingA',253,null,28]);
+ const sprite=filmstripSprite(stock.sprite,edited.header,edited.pixels);
+ assert.deepEqual(sprite,edited.sprite);
+ const [drop,rest]=scan(sprite,()=>true,true);
+ assert.equal(drop.frames.length,1);
+ assert.deepEqual([...rest.frames[0].data],[0,0]);
+ assert.equal(rest.frames[1].record[20],5);
+ assert.deepEqual([...rest.frames[2].data],[28,255]);
+ rest.frames[2].record[4]=1;
+ assert.throws(()=>validateToySprite(stock.sprite,sprite,true));
+});
+
+test('Petz 4 filmstrips require the same groups in order and preserve the Case shelf slots',()=>{
+ const stock=toyStrip(['GrabbedA',21],['DroppedA',22]);
+ for(const edited of [toyStrip(['DroppedA',22],['GrabbedA',21]),toyStrip(['GrabbedA',21],['UsedA',22]),toyStrip(['GrabbedA',21])]){
+  assert.throws(()=>filmstripSprite(stock.sprite,edited.header,edited.pixels));
+ }
+ const away=toyStrip(['AwayA',1,2,3,4,5]),longer=toyStrip(['AwayA',1,2,3,4,5,6]),shorter=toyStrip(['AwayA',1,2]);
+ assert.deepEqual(filmstripSprite(away.sprite,longer.header,longer.pixels),longer.sprite);
+ assert.deepEqual(filmstripSprite(longer.sprite,away.header,away.pixels),away.sprite);
+ assert.throws(()=>filmstripSprite(away.sprite,shorter.header,shorter.pixels),/Case frames/);
+ assert.throws(()=>validateToySprite(away.sprite,longer.sprite));
+});
+
+test('filmstrips need visible artwork and ordinary SPR edits still need visible pixels in every frame',()=>{
+ const stock=toyStrip(['MountedA',21,22]),blank=toyStrip(['MountedA',253,null]),edited=toyStrip(['MountedA',21,253]);
+ assert.throws(()=>filmstripSprite(stock.sprite,blank.header,blank.pixels),/visible pixels/);
+ assert.throws(()=>validateToySprite(stock.sprite,edited.sprite),/visible pixels/);
+ edited.header.writeInt16LE(1025,52);edited.header.writeInt16LE(1026,56);
+ assert.throws(()=>filmstripSprite(stock.sprite,edited.header,edited.pixels));
 });
 
 test('A custom garment can use its own slot, species anchors and connected balls',async t=>{

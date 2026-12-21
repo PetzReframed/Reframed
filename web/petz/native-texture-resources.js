@@ -1,3 +1,4 @@
+import {legacyToyChildren} from './native-legacy-toy-load-info.js';
 import {validateRestoredFamilyRoomArt} from './native-restored-family-room-art.js';
 import {correctNativeStockCatAppearance} from './native-stock-cat-appearance.js';
 import {nativeResourceFailure as fail,nativeResourceName as nameKey,isNativeResourceName,lnzResourceName,nativeLnzInventory as lnzInventory,validateNativeResourceBitmap} from './native-resource-inspection.js';
@@ -434,7 +435,10 @@ export function installNativeItemResources(registry,template,{container,id,origi
   if(data.getInt16(0x44,true)!==originalId)fail('item template ID mismatch');
   const replaces=container===template.container;
   if(!replaces){
-    if(data.getInt32(0,true)!==1||!(data.getInt32(0x48,true)&2))fail('a single closet item is required');
+    const count=data.getInt32(0,true);
+    if(!(data.getInt32(0x48,true)&2)||count!==1&&
+       !(count===2&&kind==='toy'&&legacyToyChildren.has(template.container)&&descriptor.length===148&&data.getInt32(144,true)===1))
+      fail('a supported closet item is required');
     if(state.modules.has(container.toLowerCase()))fail('item path already in use');
     // Reserve secondary selectors too. They share the catalog with the
     // primary IDs, even if the corresponding toy stays out of the Closet.
@@ -445,7 +449,7 @@ export function installNativeItemResources(registry,template,{container,id,origi
         const bytes=state.records.get(stock).resources.get('10:1003')?.bytes;
         if(!bytes)continue;
         const rows=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
-        for(let offset=0x44;offset+2<=bytes.length;offset+=72)state.itemIds.add(rows.getInt16(offset,true));
+        for(let offset=0x44;offset+2<=bytes.length;offset+=72)state.itemIds.add(rows.getUint16(offset,true));
       }
     }
     if(state.itemIds.has(id))fail('item ID already in use');

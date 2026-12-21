@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "File Manager now loads more custom Petz 4 toyz, including toys with high IDs and shorter animations. Custom bags, treat boxes and sprays can keep their own pictures for the items they produce. When a toy uses a modified program, File Manager shows which built-in behavior it uses."
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import {createNativeHostInitialization} from './native-host-initialization.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
+import {nativeToyDispenserPath} from './native-breed-load-info.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
@@ -156,7 +157,7 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
  function hostStuff(actor){createNativeHostInitialization(actor,world).init(actor.execution.field3430,1,0,0);return newTreat(actor);}
  // Module +2f0: DLLNew(2, own path, 1) cast from XDownload to ToySprite.
  function dispense(actor){
-  const path=`\\Resource\\${actor.execution.field0.module.container.replaceAll('/','\\')}`,heap=nativeRuntimeMemoryFor(actor);
+  const path=nativeToyDispenserPath(actor),heap=nativeRuntimeMemoryFor(actor);
   const value=use('loadNativeHostToyDownload',(type,p,selector)=>createNativeDownloadLoading(world,heap).load(type,p,selector),2,path,1);
   if(nil(value))return null;if(world.castNativeHostToyDownload===undefined&&nativeFamilyRoomToyKind(value?.execution?.field0??value?.field0))return value; //__RTDynamicCast XDownload->ToySprite of a known toy class
   return call('castNativeHostToyDownload',value,'XDownload','ToySprite');

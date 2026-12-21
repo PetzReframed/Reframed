@@ -389,7 +389,8 @@ until you put it away and take it out again.
 
 - Keep the original ID to replace an item's appearance. File Manager asks before
   replacing a file. Delete the imported copy to restore the original.
-- Give a single closet item an unused ID to keep both versions. If the internal
+- Give a closet item an unused ID to keep both versions. Petz 4 toys can also
+  use IDs from 32768 through 65534. File Manager shows the number in the file. If the internal
   name is unchanged, File Manager uses the new filename or adds the ID to the name.
   An update with the same custom ID asks before replacing the installed item
   and keeps its path so that saved outfits and rooms can still find it.
@@ -399,7 +400,12 @@ until you put it away and take it out again.
   and saved pets that use it. Put a new toy away or take a new garment off before
   deleting its file.
 
-The item keeps the built-in behavior. Compatible changes to sprites, textures,
+For recognized edits to a Petz 4 toy program, the upload result and the selected
+row name the built-in behavior. For example, a modified spray can show its own
+mist while still working like the Water Spray Bottle. Reframed does not run
+custom Windows code from a toy.
+
+Compatible changes to sprites, textures,
 colors and model data are read from the file. Petz 4 shelf pictures keep
 their transparency. Simple toy models can replace painted markings with
 extra balls and connecting lines while keeping their original skeleton.
@@ -980,8 +986,10 @@ File Manager reads data from known Petz 4 and 5 toy and clothing programs.
 It matches the code fingerprint to a shipped template and validates appearance
 resources before the closet scan. The game runs only its built-in implementations.
 A different program, conflicting ID or incompatible attachment change is refused.
-Items with several selectors can replace their original but cannot be duplicated
-with a single new ID. See [item validation](../../web/petz/browser-item-file.js)
+Petz 4 copies of the Coal Bag, Bone Treat Box and Water Spray Bottle can keep
+their own secondary artwork. The second object comes from the same file as
+the first and keeps the built-in type. Other items with several selectors
+can only replace their original. See [item validation](../../web/petz/browser-item-file.js)
 and [catalog registration](../../web/petz/native-starter-toy-module-platform.js).
 
 [Custom breeds](../petz/interface/file-storage.md#players-breed-files) must use
@@ -1007,6 +1015,7 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [Custom Petz 4 toys failed to load](bugs/port/custom-toy-imports.md)
 - [File Manager rejected every toy and clothing download](bugs/port/file-manager-closet-imports.md)
 - [Desktop File Manager could reject custom textures](bugs/port/desktop-texture-folder.md)
 - [Loose toys and clothes could stop the game during a palette swap](bugs/port/item-palette-drawing.md)

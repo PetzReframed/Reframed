@@ -1,5 +1,19 @@
 import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
 
+// Toy IDs are signed words in the catalog, but the File Manager shows
+// the original unsigned value. Zero and the all-ones sentinel are reserved.
+export function validNativeItemId(kind,id){
+ return Number.isInteger(id)&&(kind==='toy'?(id>0&&id<15000||id>=32768&&id<65535):
+  kind==='clothes'&&id>=15000&&id<=32767);
+}
+
+// These templates create one child in the same library, at selector one.
+export const legacyToyChildren=new Map([
+ ['Toyz/Coal Bag.toy','COAL_X1'],
+ ['Toyz/Bone Treat Box.toy','TREA_O1'],
+ ['Toyz/Water Spray Bottle.toy','MIST_W1']
+]);
+
 // Compatibility IDs are a persistent save contract, never catalog-order IDs.
 // Preserve original files and every stock ID. Only the five proven collisions
 // move into 14000..14004; all selectors are verified against their source SHA.
