@@ -307,6 +307,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [The Rattle went quiet in a baby’s hand](bugs/port/baby-held-rattle.md) | A baby can shake the Rattle after picking it up or taking it from the player. |
 | [Practice ended without a chance to learn at stage six](bugs/port/stage-six-movement.md) | A balancing baby can now advance to stage 7 after a completed fall. |
 | [Removing a garment behind another](bugs/port/removing-a-garment-behind-another.md) | After a turn, pressing two overlapping accessories could take off the one at the back. |
 | [A press on a playmate reached the record behind it](bugs/port/playmate-press.md) | A guest in front of a record could lose the press to the record player. |

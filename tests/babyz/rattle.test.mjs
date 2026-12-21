@@ -160,6 +160,39 @@ test("a move of more than 25 pixels between two updates shakes the Rattle", () =
   assert.deepEqual(sounds, ["babyz-rattle-pickup", "babyz-rattle-shake", "babyz-rattle-shake"]);
 });
 
+test("a baby can shake a Rattle picked up from rest or offered by the hand", () => {
+  for (const offered of [false, true]) {
+    const sounds = [], rattle = rattleToy({sounds});
+    rattle.ownerDocument = new EventTarget();
+    const {clock, advance, pending} = clockWith(keptIn(new Map()), () => 0);
+    bindNurseryToy(rattle, clock);
+    if (offered) {
+      rattle.pointerdown({...HAND, clientX: 89, clientY: 150});
+      for (let update = 0; update < 3; update++) advance();
+    }
+    const detail = {toy: rattle.id, actor: "main", offered};
+    rattle.ownerDocument.dispatchEvent(new CustomEvent("babyz-toy-baby-hold", {detail}));
+    assert.equal(detail.accepted, true);
+    // carryToy places it at the baby's hand. The cursor's old swing must not move it away.
+    rattle.setAttribute("transform", "translate(100 150)");
+    for (let update = 0; update < 30; update++) advance();
+    assert.equal(rattle.transform, "translate(100 150)");
+    const shakes = () => sounds.filter(sound => sound === "babyz-rattle-shake").length;
+    assert.equal(shakes(), 0);
+    rattle.setAttribute("transform", "translate(118 168)");
+    advance();
+    assert.equal(shakes(), 0); // 25.46 rounds to 25.
+    rattle.setAttribute("transform", "translate(136 187)");
+    advance();
+    assert.equal(shakes(), 1); // 26.17 rounds to 26.
+    advance();
+    assert.equal(shakes(), 1);
+    rattle.ownerDocument.dispatchEvent(new CustomEvent("babyz-toy-baby-drop", {detail}));
+    for (let update = 0; update < 100 && pending(); update++) advance();
+    assert.equal(pending(), 0);
+  }
+});
+
 test("a slow release rests the Rattle, which turns back to its resting roll on its bottom and comes back there", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pending} = clockWith(keptIn(records), () => 0);

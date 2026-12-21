@@ -1716,7 +1716,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // While the hand holds it, the Rattle swings toward upright under the hand's moves (Rattle RVA 0x1350-0x13d8).
     // ScriptSprite::UpdateSwing, which a garment keeps, passes the hand's x with the other sign (VA 0x4dd238).
     if (pointer !== null) swingRoll(fudger, modelled ? -heldAt[0] : heldAt[0]);
-    else {
+    else if (modelled || !babyHolds()) {
       // Sprite_Rattle::RunUpdate aims the roll at the resting roll while the speed is below 20 (VA 0x6a81db), then
       // ToySprite3D::RunUpdate rests a tossed toy that slowed to 30 or tosses a faster one that has bounced
       // (VA 0x67ac1e-0x67ac8c).
@@ -1730,7 +1730,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     turnTo(updateRoll(fudger, shownRoll));
     // On the release update GetDropped still sees the previous holder. Sprite_Rattle::RunUpdate reads
     // the roll after ToySprite3D has shown its frame and doubles the aim rate (VA 0x6a8273-0x6a82e1).
-    if (rattleDropped && pointer === null) {
+    if (rattleDropped && pointer === null && !babyHolds()) {
       fudger.top = 20;
       aimRoll(fudger, shownRoll > 0 ? 64 : -64);
     }
@@ -3211,6 +3211,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (!accepted || babyHolds()) return;
     toy.dataset.babyHolder = detail.actor || "main";
     if (pointer !== null) release(pointer, false);
+    if (kind === "rattle") {
+      // RunUpdate checks the shake even in a baby's hand (0x6a82e6). End the cursor swing and leave
+      // positioning to carryToy. The roll has no resting aim until release, so turnTick keeps sampling.
+      fudger.mode = "none";
+      if (turnTimer === null) {
+        drawn = translation();
+        turnTick();
+      }
+    }
     if (doll) {
       doll.baby();
       restTurn();
