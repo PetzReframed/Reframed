@@ -1263,7 +1263,7 @@ In the original game, **Options → Clean Up Toyz…** (menu 120, command `0x4e2
 - What the Beach Ball's adjectives 9, 19, 23, 25, 27 and 36 change, which foley type 2, which plays its pickup, stands for, and what sets its flag at field `0x4528`.
 - `ToySprite3D::PutToyInMouth`, and what the take, the play, the throw and the bringing to the hand change in the baby through the rewards of their plans (`HandleRewarded`).
 - What adjective 35 means for a toy that the plan follows without a hand holding it, and what baby field `0x39fc` holds.
-- The attitudes that weigh `BabyGoalPlayWithSprite` in the planner's own search ([not established](autonomous-play.md#not-established)).
+- The [play weight](autonomous-play.md#how-the-baby-weighs-play) uses three saved traits. The baby's match to the individual toy still uses the middle value.
 - What the pillows' adjectives 6, 9, 19 and 24 change, what field `0x3a10`, which lets a pillow's update push `GrabbedA` for another holder than the hand, is, and what a sprite's slot `+0x278` answers.
 - Whether anything writes byte `0x3ddc` through another base pointer or a wider write, which the search of the instructions that name its offset would miss. What the routines that clear it besides the pillow's rest are (VA `0x62dbf5`, `0x67146f`, `0x68254c`, `0x692895`, `0x6a5ed0`, `0x6a6cc5`).
 - What the picture frames' adjectives 6 and 9 change, and which foley types 2 and 3 of flavor 12 (VA `0x643b2a`, `0x643b5e`) the pages' events stand for. What byte `0x2d` of `g_ShlGlobals` means, under which `Sprite_Pict`'s destructor keeps a frame's `Physical` flag and picture instead of deleting them. Whether anything but a room's `SetAdjRegion` appends to row 3, and which rooms' rows 3 a frame hangs in.

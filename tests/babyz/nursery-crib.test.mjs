@@ -1408,6 +1408,31 @@ test("one cursor checks the remaining crib entries and only the changed guest re
   assert.deepEqual([first.words, guest.words, other.words], [[], [], []]);
 });
 
+test("a recent crib cry expires while the player is away without advancing the baby's development", () => {
+  for (const away of [1, 420]) {
+    const baby = putToBed(nursery({feels: true}));
+    const crying = () => feelings(baby).some(([emotion]) => emotion === 2);
+    // Zero draws give a 60-second wait and three sits. A fresh baby does not treat frame 0
+    // as a cry. At the first completion past the wait it plays 628 with emotion 2.
+    baby.ticks(30);
+    assert.equal(crying(), false);
+    baby.ticks(837);
+    assert.equal(crying(), true);
+    const before = baby.state.developmentTicks;
+    assert.equal(baby.binding.staysBehind(), true);
+    baby.words.push(...Array(away).fill(396)); // no change of status on the cursor's checks
+    baby.ticks(away);
+    baby.binding.resume();
+    assert.equal(baby.state.developmentTicks, before);
+    baby.words.length = 0;
+    baby.press(785, 280);
+    baby.move(800, 200);
+    baby.release(800, 200);
+    assert.equal(baby.ticks(30).at(-1), "crib-sit-0");
+    assert.equal(crying(), away === 1);
+  }
+});
+
 test("the Intercom relays each crib status before it changes, only while the second toy is out", () => {
   const baby = putToBed(nursery({words: [9, 0, 0, 0]}));
   baby.ticks(26);
@@ -1939,6 +1964,26 @@ test("a baby that wants off the changing table cries with metascript 633 and sto
   const quiet = layOnTable(nursery({words: Array(3000).fill(52), table: true}));
   quiet.ticks(16);
   assert.deepEqual(new Set(quiet.ticks(400)), new Set(["crib-stretch-tummy-0"]));
+});
+
+test("the tub remembers a changing table cry through a lift for fewer than 420 updates", () => {
+  // Word 52 gives the table a 28-second wait and starts 633 on the first completion after it.
+  // Word 244 in the tub picks 499's second script and passes the 75 percent chance of 629.
+  for (const held of [0, 397, 398]) {
+    const baby = layOnTable(nursery({words: Array(4000).fill(52), table: true, cry: true, bath: true}));
+    assert.equal(baby.ticks(16 + 392).at(-1), "table-27-41-0");
+    baby.words.fill(244);
+    baby.press(80, 171);
+    assert.equal(baby.room.dataset.held, "true");
+    baby.ticks(held);
+    baby.move(500, 450);
+    baby.release(500, 450);
+    assert.equal(baby.href(), "bath-drop-0");
+    // The 22nd update after release completes 499. A recent cry starts the transition to
+    // action 294. With exactly 420 updates elapsed the ordinary bath script plays instead.
+    assert.equal(baby.ticks(21).at(-1), "bath-499-1-0");
+    assert.equal(baby.tick(), held + 22 < 420 ? "bath-3-25-0" : "bath-535-1-0", String(held));
+  }
 });
 
 test("a baby on the changing table feels something new at a completed action, and emotion 2 as it cries", () => {

@@ -186,6 +186,7 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 - The crib has three places. Release each baby above the same point near the middle, where the three [ledge bounds](#putting-the-baby-to-bed) overlap, to fill the middle, left and right places in that order. A place is taken as soon as the glide starts and becomes free when the baby is lifted. A release outside the bounds of every free place follows the ordinary drop rules.
 - A release whose ball 70 lies inside a free ledge starts action 20 and the 25-update glide, moves the baby's layer before the crib's front, dispatches `babyz-crib-sound` with the slot five updates before the glide's end, and enters the crib in the update that finds the action finished, dispatching `babyz-resume-after-held` with `detail.goal` `inCrib`. The baby's layer goes back to its place when the hand lifts the baby out.
 - In the crib the page keeps the status, the counts and the wish to get out, and runs the sleepy test, `HandleSleepScripts`, the crying and the placement. A metascript is pushed as its first script, each action behind the transitions that the table's search finds from the end state of the action before it (`transitionPath`, as `BuildTransition` searches, [the script queue](autonomous-play.md#the-script-queue)).
+- A baby that just cried to get out of the high chair, bath, changing table, couch or crib can want out again at the end of the first awake action in the crib. Each baby remembers its own cry for fewer than 420 updates. Time in the hand, during a drop, entering a room and in the crib while the player is away all count. The [crying stage](autonomous-play.md#the-crying-stage) for other needs is separate.
 - The [care timer](feeding.md#the-feeding-loop-in-the-browser) lowers energy and fullness during play, including sleep. Every energy change updates the Nursery's energy line and sends `babyz-care-fields` with `energy`. [Browser storage](storage.md#saving-what-a-meal-changes) keeps it in the save and restores it on reload.
 - On pages with the biorhythm check and the sleep actions, [sleep on the floor](#sleeping-on-the-floor) competes with the cry and the diaper goal. As for [toy play](autonomous-play.md#walking-toward-a-toy), the page takes shell field `+0x30` as set.
 - The hand plays the held sleep level, the rocking, the shake count, the held actions with their transitions and the energy gained in the hand wherever the pose view holds the frames of a baby held asleep, on the house page in every room. A baby put down asleep over a [White or Blue Pillow](toys.md#the-white-and-blue-pillow) lands on its tummy with action 431. An ordinary release asleep near the floor plays action 641. Both lead to the floor sleep of state 43, which ends with a goal drawn as after a landing.
@@ -201,8 +202,7 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 - The other scripts of 577, 628 and 483, and how `PushScript` chooses among them.
 - Saved attitudes to particular toys and the effect of trait 5 above 50 on `IFeelFinickyAbout` (`0x560a9d`). The page uses the middle attitude and trait for the sleep filter.
 - The [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration and the rules of [the illness](illness.md#loading).
-- Outside action 628 the page's baby cries only after a heard no on the floor, about a dirty diaper or when the bottle leaves it hungry ([crying on the pages](autonomous-play.md#crying-on-the-pages)), and the shake test and the rise read that cry's stage. Its last cry counts only from the crib's entry, where the original keeps `0x51b0` from any state.
-- The page counts the shell's updates, which the test by 14, the time of a cry and the cursor's looks read, from the drop into the crib, where the original counts them from the start of the game.
+- The page counts the updates for the test by 14 and the cursor's looks from the drop into the crib. The original counts from the start of the game.
 - State 14's first update moves the baby by the hand's last movement, which the page does not do.
 - Only the powered Intercom is available on the page.
 - The two rectangles in the list at offset `0x784`.
@@ -227,6 +227,8 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 - How `PushScript` chooses a script of an action that has several.
 
 ## Bugs
+
+- [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md)
 
 ### Original
 

@@ -56,7 +56,9 @@ test("the complete record walk locates only the first baby's care, speech, wardr
   const wordsAt = records + 21 * 196 + 14; // One tagged four-byte item after the slots.
   const spotLists = wordsAt + 24 + 16 + 9;
   const names = source.indexOf("pfmagic1\0", spotLists) - 256;
-  const expected = {wordsAt, spotLists, wardrobeAt: [records, names], traitZero: [32, -4, 2]};
+  const attitudes = {goals: [{value: 32, range: 8, mask: false, drift: -4, rate: 2},
+    ...Array(9).fill({value: 0, range: 0, mask: false, drift: 0, rate: 0})]};
+  const expected = {wordsAt, spotLists, wardrobeAt: [records, names], traitZero: [32, -4, 2], attitudes};
   for (const dependent of [false, true]) {
     for (const ancestry of [false, true]) {
       const bytes = fullBaby({dependent, ancestry, code: "9-jdbc-daem-dgd"});
@@ -71,7 +73,7 @@ test("the complete record walk locates only the first baby's care, speech, wardr
     }
   }
   const different = savedBabyLayout(fullBaby({matchingCaches: false}));
-  assert.deepEqual(different, {wordsAt: wordsAt + 1, spotLists: spotLists + 1, traitZero: expected.traitZero});
+  assert.deepEqual(different, {wordsAt: wordsAt + 1, spotLists: spotLists + 1, traitZero: expected.traitZero, attitudes});
 });
 
 test("a complete save supplies the unsigned variation seed after the saved time", () => {

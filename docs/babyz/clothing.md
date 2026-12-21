@@ -219,7 +219,7 @@ This cry is the metascript, not [the crying stage](autonomous-play.md#the-crying
 
 [Entry playback](../../web/babyz/entry-playback.mjs) follows the state: the wait, the count, the wish to get out and the chances of 75 and 20 percent, with the original's draws through the page's generator. It plays metascript 633 as it plays the idle goal's metascripts ([metascripts](autonomous-play.md#metascripts)): the vocal action goes on the baby's layer and out as the baby's voice, and the actions play by the table's groups. The [preparer](../../tools/babyz/entry_animation.py) adds the cry where the pose view holds the changing table and the baby's voice with the entry's follow-up. It writes metascripts 633 and 630 into `baby-scripts`, vocal action 113 with its recordings into the vocal bank, and the groups of transition 424 (`table-27-41-`, 11 frames), action 425 (`table-425-`, 13), the two scripts of action 427 (`table-427-0-`, 11, and `table-427-1-`, 17), transition 426 (`table-41-27-`, 7) and the two scripts of action 483 (`table-483-0-`, 37, and `table-483-1-`, 35). The crib's `crib-crawl-tummy-` group plays the first script of action 483 where the pose view holds the crib. The house page therefore adds 94 frames and a Clothes Closet page prepared alone 131, about 1.8 MB or 2.5 MB before compression and 0.19 MB or 0.26 MB after gzip at the average frame's cost ([poop, crying and eating](autonomous-play.md#poop-crying-and-eating)), besides the recordings of vocal action 113, which were not measured. The preparer adds none of it when one part is missing, and the baby that wants out then keeps its action.
 
-The page counts the last cry from the baby's drop on the table, as it does in the crib ([what the pages leave out](sleep.md#what-the-pages-leave-out)). The original keeps field `0x51b0` on the baby from any state, so a baby that cried in its crib less than 30 seconds before wants out at its first completed action on the table.
+Move a baby that just cried to get out of the crib to the table and it can cry again at the end of its first action. The table and tub both check the same [recent cry](sleep.md#the-prepared-pages) as the crib, high chair and couch. Each baby keeps its own time across lifts.
 
 ## The bath and the bubble suit
 
@@ -280,7 +280,6 @@ The page leaves out:
 - The draws of a suit's bubble that nothing on the pages reads: the eight that `InitBubble` makes for the bubble's adjectives after its size class (VA `0x65a0ba–0x65a226`) and the two of its speed. The page draws the bubble's life, its size class and its two offsets. A bubble of the tub makes all of them.
 - What the pages leave out for the bubbles of [the Bubble Machine](toys.md#the-bubble-machine). The baby's [collision search](autonomous-play.md#bubbles-and-the-baby) excludes bubbles in both games.
 - The pickup sound that each garment plays as it flies out of the tub.
-- The last cry before the drop. The page counts it from the drop into the tub, as on the changing table.
 - A page that does not draw the baby live keeps only whether the baby wears its diaper: the tub takes the diaper off, and the baby comes out without the suit.
 
 ## A new baby's clothes
@@ -390,6 +389,7 @@ The [writer](../../web/babyz/care-fields.mjs) handles garment kinds 1 through 17
 
 - [Removing a garment behind another](bugs/port/removing-a-garment-behind-another.md)
 - [Imported babies arrived without their saved outfit](bugs/port/stock-house-wardrobe.md)
+- [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md)
 
 ### Original
 

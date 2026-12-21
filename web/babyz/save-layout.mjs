@@ -236,13 +236,20 @@ export function savedBabyLayout(bytes) {
       const materials = savedMaterials(records.cache);
       if (materials) layout.materials = materials;
     }
-    // The first goal's DataValue controls feeding. Fixed values never decay.
-    const value = view.getInt32(goals, true), fixed = body[goals + 8];
-    const drift = view.getInt32(goals + 15, true), rate = view.getInt32(goals + 19, true);
-    if (value >= 0 && value <= 100 && fixed <= 1 && Math.abs(drift) <= 100 &&
-        (fixed || !drift || (rate > 0 && rate * 60 <= 0xffffffff))) {
-      layout.traitZero = [value, drift, fixed || !drift ? 0 : rate];
-    }
+    // One DataValue per behavioral attitude. The mask flag follows the value and
+    // range (0x5e1ec2, 0x5e1ed4). A mask never decays and -1 is the unknown value.
+    const attitudes = Array.from({length: 10}, (_, index) => {
+      const row = goals + 23 * index;
+      const value = view.getInt32(row, true), range = view.getInt32(row + 4, true), mask = body[row + 8];
+      const drift = view.getInt32(row + 15, true), rate = view.getInt32(row + 19, true);
+      if (mask > 1 || Math.abs(drift) > 100) return;
+      if (!mask && (value < -1 || value > 100 || range < 0 || range > 100 ||
+          (drift && (rate <= 0 || rate * 60 > 0xffffffff)))) return;
+      return {value, range, mask: Boolean(mask), drift, rate: mask || !drift ? 0 : rate};
+    });
+    layout.attitudes = {goals: attitudes};
+    const first = attitudes[0];
+    if (first && first.value >= 0 && first.value <= 100) layout.traitZero = [first.value, first.drift, first.rate];
     return layout;
   } catch (error) {
     if (error !== invalid) throw error;

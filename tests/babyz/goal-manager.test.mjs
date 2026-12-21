@@ -824,6 +824,26 @@ test("goal 21 and ordinary play can both answer a glance at a loose block", () =
   assert.deepEqual(glance(19), [play]);
 });
 
+test("the two play goals match the baby's saved traits before the cursor halves their weights", () => {
+  const toy = {dataset: {toyKind: "block"}};
+  const weights = (goalTraits, afterLook) =>
+    searchEventGoals(21, toy, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null, () => true,
+                     {goalTraits, afterLook}).map(({weight}) => weight);
+  const row = (value, range = 0) => ({value, range});
+  const mask = value => ({value, mask: true});
+  for (const [traits, total] of [
+    [[], 52], [[row(100), row(100), row(0)], 150], [[row(0), row(0), row(100)], 17],
+    // DontCare is 50. Two masks include bit 2, but the target of the third is zero.
+    [[row(-1), mask(-1), row(-1)], 83], [[mask(-2147483644), mask(2), mask(4)], 67],
+    // The base values give overlaps 76, 35 and 50. Truncate the average and the third
+    // separately. The first trait's temporary change and its timer belong to feeding.
+    [[Object.freeze({value: 75, range: 25, drift: -20, rate: 1, deadline: 0}), {value: 50}, row(50, 49)], 88],
+  ]) {
+    assert.deepEqual(weights(traits, true), [total, total]);
+    assert.deepEqual(weights(traits, false), [Math.trunc(total / 2), Math.trunc(total / 2)]);
+  }
+});
+
 test("the cursor halves play weight on pickup and release and a throw raises priority", () => {
   const search = (event, sprite, options = {}) =>
     searchEventGoals(event, sprite, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null, () => true,
@@ -2441,6 +2461,34 @@ function suckle(view) {
 }
 // Step 0's walk: a reach of 100, an angle tolerance of 64, screen area 1 and the turns from -64 to 64.
 const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
+
+test("a finicky baby can pass up food, milk or medicine in the player's hand", () => {
+  const inside = [100, 100, 300, 300], shell = [0, 0, 1024, 768];
+  function offer(dataset, fullness, draws, {trait = 51, event = 20, grabable = true, ...options} = {}) {
+    const answers = searchEventGoals(event, {dataset, grabable}, inside, shell, false, false, null, () => true,
+      {fullness, traitFive: () => trait, percent: () => { assert.ok(draws.length); return draws.shift(); }, ...options});
+    assert.deepEqual(draws, []);
+    return answers.map(goal => goal.name);
+  }
+  const cracker = {toyKind: "cracker", edible: "100"};
+  for (const dataset of [cracker, {mouthBall: "0,-4", food: "carrot-food-jar"},
+                         {suckle: "", nippleBall: "0,-24"}, {suckle: "", medicine: "100"}]) {
+    const accepts = "suckle" in dataset ? ["playWithSprite", "suckleSprite"] : ["eat", "playWithSprite"];
+    assert.deepEqual(offer(dataset, 91, [], {grabable: false}), []);
+    assert.deepEqual(offer(dataset, 91, [], {trait: 50}), accepts);
+    assert.deepEqual(offer(dataset, 90, [10]), accepts);
+    assert.deepEqual(offer(dataset, 90, [9, 25]), accepts);
+    assert.deepEqual(offer(dataset, 90, [9, 24]), ["playWithSprite"]);
+    assert.deepEqual(offer(dataset, 91, [25]), accepts);
+    assert.deepEqual(offer(dataset, 91, [24]), ["playWithSprite"]);
+  }
+  // A glance at a loose snack still names the cursor. A baby's own look around names no interactor.
+  // The last draw for event 19 belongs to TalkAboutSprite.
+  assert.deepEqual(offer(cracker, 9, [9, 24, 0], {event: 19}), ["playWithSprite"]);
+  assert.deepEqual(offer(cracker, 9, [10], {event: 21}), ["eat", "playWithSprite"]);
+  assert.deepEqual(offer(cracker, 9, [], {event: 21, afterLook: true}), ["playWithSprite"]);
+  assert.deepEqual(offer({mouthBall: "0,-4", food: ""}, 91, []), ["playWithSprite"]);
+});
 
 test("a loose treat competes with play at the hunger and energy boundaries", () => {
   const sprite = {dataset: {toyKind: "cookie", edible: "100"}};

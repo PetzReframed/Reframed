@@ -364,7 +364,7 @@ The page has these limits.
 
 - The smaller Kitchen and pages prepared for one baby have one chair. The larger house uses the selected playmates for the second chair, while the original counts adopted babies. The page takes the shell byte `0x5ec` as clear and the baby as out of any shelf.
 - A baby that the page draws from prepared pictures stays at turn 0 ([on the pages](live-drawing.md#on-the-pages)). The bottle still follows the mouth but keeps its prepared angle and depth on those pages. State 12's move by the hand on its first update is not modelled.
-- The page plays the chair's looks ([the looks on the pages](live-drawing.md#the-looks-on-the-pages)) and gives the baby the chair's emotions ([the emotions on the pages](live-drawing.md#the-emotions-on-the-pages)). It tracks the last chair cry while the baby stays in the chair, including across feeding. The state's separate vocal requests are left out.
+- The page plays the chair's looks ([the looks on the pages](live-drawing.md#the-looks-on-the-pages)) and gives the baby the chair's emotions ([the emotions on the pages](live-drawing.md#the-emotions-on-the-pages)). A [recent cry](sleep.md#the-prepared-pages) to get out of the chair, crib, bath, changing table or couch stays with the baby through feeding and changes of seat. The state's separate vocal requests are left out.
 - The [tray reach](#reaching-for-the-tray) uses the saved stage on pages with live hand positions and the chair's pickup actions. It handles movable toys, Spoons, Milk Bottles and portions from all six containers. Only the baby holding a Spoon or Milk Bottle can return or throw that copy. Taking it back ends the hold. The same live pages support [offering a toy](#offering-a-toy-in-the-high-chair) to the baby directly.
 - A plan acts on a state's status in the same update.
 - The cry of a hungry baby at the end of the suckle state plays only where the pose view holds the baby's voice.
@@ -372,6 +372,14 @@ The page has these limits.
 - The page draws the chair's tray over the seated baby's belly and under the rest of the baby by drawing the tray and a part of the baby a second time. A baby that the hand lifts out of the chair keeps the outlines of its two parts, where the original copies such a frame whole ([the outline around the baby](live-drawing.md#the-outline-around-the-baby)). A frame without the belly ball keeps the tray below the baby ([the prepared Kitchen](kitchen.md#the-prepared-kitchen)).
 - Distances are computed in double precision, where the original truncates a single-precision length.
 - The browser applies the elapsed-time energy rule on load, with the rules of the illness and the chicken pox ([loading](illness.md#loading)). The other [load rules](#care-fields-in-the-save) remain open.
+
+### Passing up an offer
+
+A baby on the floor can ignore an offer of food, milk or [medicine](illness.md#the-medicine-on-the-pages). This happens before the baby approaches the hand. With saved trait 5 above 50, the chance is 25 percent when fullness is above 90. Otherwise a 10 percent draw must pass before that 25 percent draw. At trait 5 of 50 or less, including the default, neither draw runs. Trait 5 uses the same temporary adjustment as trait 0.
+
+The eating and suckling goals each check their own comfort and sprite conditions first. Both require the cursor as the second sprite and call `IFeelFinickyAbout` for it (`0x544ac2`, `0x54de22`). A glance at a loose treat still names the cursor. The baby's own look around in state 28 leaves the second sprite empty, so the eating goal stops before these draws.
+
+The [original comparison](../../tests/babyz/test_installed_event_search.py) checks both calls and the two draws at `0x560ab3–0x560b50`. The [goal tests](../../tests/babyz/goal-manager.test.mjs) cover the thresholds and the [floor tests](../../tests/babyz/idle-goal.test.mjs) follow an offered Milk Bottle with a temporary adjustment to trait 5.
 
 ### The Milk Bottle on the floor
 
@@ -430,7 +438,7 @@ The Kitchen's page gives the hand a cracker from the Cracker Box and a cookie fr
 - The last chew raises `babyz-meal` with the treat's flavor, −1, so the meal adds 4 to fullness and 3 to fatness ([what a meal changes](#what-a-meal-changes)).
 - The bite in the mouth ends after 15 updates, and no spoon comes back.
 
-On the floor a glance at a cookie, cracker or full Spoon in the hand sends event 20. This is separate from reaching for a toy offered for 14 updates. The eating goal answers at priority 98 even when the baby is full. The baby can still refuse food at the mouth. Plan 14 enters hand feeding immediately below 500 units and otherwise walks over first. Letting go before the bite leaves the snack in the room. The baby stays on the floor throughout the bite, chew and swallow.
+On the floor a glance at a cookie, cracker or full Spoon in the hand sends event 20. This is separate from reaching for a toy offered for 14 updates. If the baby [accepts the offer](#passing-up-an-offer), the eating goal answers at priority 98 even when the baby is full. The baby can still refuse food at the mouth. Plan 14 enters hand feeding immediately below 500 units and otherwise walks over first. Letting go before the bite leaves the snack in the room. The baby stays on the floor throughout the bite, chew and swallow.
 
 The floor uses sitting action 2, bite 279 with follow-up 346, and refusal 347. In the chair those actions are 433, 443 with 464, and 463. Without a bite the floor wait ends after 280 updates and the chair wait after 140. The [event comparisons](../../tests/babyz/test_installed_event_search.py) check the glance, goal, plan and original bite scripts. The [floor tests](../../tests/babyz/idle-goal.test.mjs) check the mouth distance, the meal count and an interrupted offer.
 
@@ -545,6 +553,7 @@ Compare the chew and splat timing with playback in the running original. Check w
 | Bug | Summary |
 | --- | --- |
 | [An unresponsive bottle in the Nursery](bugs/port/nursery-bottle-without-feeding.md) | A house prepared without feeding actions offered a bottle that could not feed the baby. |
+| [A lift made the baby forget its last cry](bugs/port/a-lift-made-the-baby-forget-its-last-cry.md) | Moving a baby to the high chair after it cried to get out of another seat gave it a fresh wait before it could cry again. |
 | [A short return reset the diaper countdown](bugs/port/diaper-countdown-on-return.md) | Counting whole minutes also keeps energy and illness from changing up to 59 seconds early. |
 | [Lifting the baby lost a bite](bugs/port/lifting-the-baby-lost-a-bite.md) | Picking the baby up while it chewed used up the spoonful or treat without feeding the baby. |
 | [The baby forgot which food it was chewing](bugs/port/the-baby-forgot-which-food-it-was-chewing.md) | After a lift and a new offer, a baby could spit out the first bite without any food appearing. |

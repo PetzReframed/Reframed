@@ -87,7 +87,7 @@ function framedBaby(body, {role = "kept", code, loadType = 2, portraits = 1, uui
 export function fullBaby({dependent = false, ancestry = false, matchingCaches = true, cacheText = "", trait = [32, 0, -4, 2],
   development = {stages: [0, 1, 6, 4], minutes: 6, days: 2}, diaperFlag = 0, diaperCountdown = 8400,
   diaperTime = 998_000_000, wordMemory = [1, 4, 3, 2, 7, 2], portraits = dependent ? 2 : 1,
-  relations, editBody = body => body, ...options} = {}) {
+  relations, goalTraits = {}, editBody = body => body, ...options} = {}) {
   const blank = size => new Uint8Array(size);
   function ints(...numbers) {
     const bytes = blank(4 * numbers.length), view = new DataView(bytes.buffer);
@@ -113,8 +113,12 @@ export function fullBaby({dependent = false, ancestry = false, matchingCaches = 
   const node = joined(blank(16), text("a"), text(""), text("bc"), blank(13));
   const leaf = joined(node, blank(2)), branch = joined(Uint8Array.of(1), leaf);
   const extra = ancestry ? joined(genome, clothing, node, branch, branch, blank(5)) : blank(0);
-  const [value, fixed, drift, rate] = trait;
-  const goals = joined(ints(10, value, 8), Uint8Array.of(fixed), blank(6), ints(drift, rate), blank(9 * 23));
+  const goals = counted(...Array.from({length: 10}, (_, index) => {
+    const row = goalTraits[index] ?? (index === 0 ? trait : null);
+    if (!row) return blank(23);
+    const [value, mask, drift, rate, range = 8] = row;
+    return joined(ints(value, range), Uint8Array.of(mask), blank(6), ints(drift, rate));
+  }));
   const associations = joined(counted(joined(rows(1, 4), blank(18))), counted(joined(rows(2, 4), blank(2))),
     rows(2, 4), rows(1, 4), rows(2, 33));
   const comments = joined(encoder.encode("pfmagic3\0"), ints(14), text("field pfmagic2\0"), text(""), ints(9),

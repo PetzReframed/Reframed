@@ -379,8 +379,22 @@ export function chickenPoxSpots(level, spots, kinds, rand15) {
 // where the pose view holds their plans.
 const LANDING_GOALS = [["babble", 200, true], ["idle", 50, false], ["lookAroundAtToys", 200, true]];
 
+function toyPlayWeight(traits) {
+  // Personality::MatchAttitude(index) uses the copy constructor, which clears drift (0x5b6440,
+  // 0x5e207b). DataValue::Overlap compares the base and range, or intersects two masks (0x5e21aa).
+  function match(index, target, range) {
+    const {value = 50, range: width = 0, mask} = traits?.[index] ?? {};
+    if (value === -1) return 50;
+    if (mask) return value & target ? 100 : 0;
+    return Math.max(0, 100 - Math.trunc(100 * Math.abs(value - target) / (width + range + 1)));
+  }
+  // PlayBlocks and PlayWithSprite (0x548e30, 0x54ac48) divide the terms separately.
+  // The sprite's own match stays at the neutral 51, contributing 17.
+  return Math.trunc((match(1, 100, 75) + match(0, 100, 75)) / 2) + Math.trunc(match(2, 0, 50) / 3) + 17;
+}
+
 export function searchGoals(rect, shell, crying = false, poop = false, cry = null, play = null, blocks = null,
-                            sleepEnergy = null) {
+                            sleepEnergy = null, goalTraits) {
   // The Babble and LookAroundAtToys filters need a baby that does not cry (crying stage -1, 0x542d92, 0x547324) and
   // the draw rectangle at least 100 pixels inside the shell's left, right and bottom edges (0x542db9-0x542e29,
   // 0x54734b-0x5473b8).
@@ -397,10 +411,9 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
   if (block) found.push({name: "playBlocks", ...block});
   // BabyGoalPlayWithSprite (23) answers a search that offers no sprite with the toy its filter finds (0x549e65,
   // babyz/autonomous-play.md#walking-toward-a-toy). `play` runs the filter with its draws and answers that toy, or
-  // nothing. Its weight is that of a baby whose attitudes all lie at the middle value, 52, as the page has no
-  // personality.
+  // nothing. With no saved traits the weight is 52.
   const toy = play?.();
-  if (toy) found.push({name: "playWithSprite", weight: 52, sprite: toy});
+  if (toy) found.push({name: "playWithSprite", weight: toyPlayWeight(goalTraits), sprite: toy});
   // BabyGoalPoop (24) weighs 500 where `poop` says that the poop countdown has run out, the active goal's byte 0x15f is
   // clear and the baby wears a diaper, and the baby does not cry and is as far inside the room as for Babble
   // (BabyGoalPoop::Filter, 0x54bafc, babyz/autonomous-play.md#poop-on-the-pages).
@@ -434,11 +447,11 @@ function sleepGoal(energy, weight = 25) {
 
 export function searchEventGoals(event, sprite, rect, shell, crying = false, poop = false, cry = null,
                                  ok = () => true, {playing = false, energy = 100, fullness = 50, cryConcept = -1,
-                                                   favoriteFood = -1, favoriteFoods = [], favoriteToys = [],
+                                                   favoriteFood = -1, favoriteFoods = [], favoriteToys = [], traitFive = () => 50,
                                                    eating = false, activeTarget = null, inHand = false,
                                                    building = false, playingWithBlock = false, afterLook = false,
                                                    speechStage = 0, talking = false, recordPlaying = false, hasWord = null,
-                                                   noticed = false,
+                                                   noticed = false, goalTraits,
                                                    fromHand = false, canSleep = true, percent = () => 0} = {}) {
   // The search of context 0 that BabySprite::HandleEvents makes for each event a sprite sends to the baby
   // (SearchAndAddGoal(0, event, sprite, second sprite), slot +0x3c of the goal manager, VA 0x531036-0x531062,
@@ -486,7 +499,14 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // before the hunger tests and adds two thirds of the neutral attitude to 2000 (0x544e2b-0x544fde).
   const strong = sprite.grabable === false && !sprite.nonGrabbableFlyingSprite;
   const treat = Number(sprite.dataset?.edible) === 100;
-  if (passesComfort() && !prop && !strong && food !== undefined) {
+  // The cursor as second sprite halves both play weights (0x548dfc, 0x54ac14). A hand throw has priority
+  // 98. A new bubble's event 5 names the machine second. State 28's event 21 has an empty second sprite.
+  const glance = !afterLook && (treat || block) && (event === 19 || event === 21);
+  const cursor = event === 20 || glance || noticed || fromHand;
+  // IFeelFinickyAbout the cursor (0x560ab3-0x560b50) can reject an offer only above trait 5's midpoint.
+  // Fullness above 90 skips the first draw. Each goal asks after its own comfort and sprite checks.
+  const refusesHand = () => traitFive() > 50 && (fullness > 90 || percent() < 10) && percent() < 25;
+  if (passesComfort() && !prop && !strong && food !== undefined && cursor && !refusesHand()) {
     if (event === 20) found.push({name: "eat", weight: 2034, priority: 98, sprite});
     else if (fromHand || event === 19 || event === 21) {
       // At a room glance or while the hand moves a treat, the hungriest babies can make it their first priority.
@@ -501,11 +521,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
       }
     }
   }
-  // The cursor as second sprite halves both play weights (0x548dfc, 0x54ac14). A hand throw has priority
-  // 98. A new bubble's event 5 names the machine second. State 28's event 21 has an empty second sprite.
-  const glance = !afterLook && (treat || block) && (event === 19 || event === 21);
-  const cursor = event === 20 || glance || noticed || fromHand;
-  const playWeight = cursor ? 26 : 52;
+  const playWeight = Math.trunc(toyPlayWeight(goalTraits) / (cursor ? 2 : 1));
   const playPriority = [4, 5, 6, 20, 21].includes(event) ? (cursor ? 98 : 75) : 25;
   // BabyGoalPictureBook (20) and BabyGoalPlayBlocks (21) refuse a prop or a fixture as well (0x547d44-0x547d78,
   // 0x5482ac-0x5482f5) and ask AmIOKToDoStuff (0x547da1, 0x548327). Goal 20 needs energy 25, event 17
@@ -539,8 +555,8 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // 0x54a3b5). That routine answers yes for a sprite that the hand cannot take (GetGrabable, slot +0x294) and whose
   // GetNonGrabbableFlyingSprite, slot +0x338, answers no (0x5d66ce-0x5d66f2, 0x5d6868). Bubbles and bunnies answer no
   // (0x419810) and butterflies yes (Flowers.toy 0x10001350). Otherwise the goal answers at priority 25
-  // with the weight of a baby whose attitudes all lie at the middle value, 52. Events 4, 5, 6, 20 and 21 get
-  // priority 75 or 98 depending on the second sprite (0x54a640-0x54a690). The cursor halves the weight to 26
+  // with the same trait weights as building with blocks. Events 4, 5, 6, 20 and 21 get
+  // priority 75 or 98 depending on the second sprite (0x54a640-0x54a690). The cursor halves the final weight
   // (0.5 at VA 0x6cae98 multiplied at 0x54ac14). searchAndAdd takes a visible toy the hand no longer holds.
   // Edible above zero and fullness below 30 keep the sprite eligible even if AmIOKToDoStuff failed (0x54a13d-0x54a1aa).
   const edible = milk || food !== undefined;
@@ -566,13 +582,9 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // BabyGoalSuckleSprite (34) answers only event 20, which the glance sends about the sprite in the hand with the
   // cursor as its second sprite (attend), for a baby that passes FilterCryingForIt (0x54d90c) as far inside the
   // room as for Babble (0x54d93a-0x54d9a2), and a sprite that can suckle (GetIsSuckleable, slot +0x350, 0x54db48), the
-  // Medicine Dropper or Milk Bottle, in no strong container (0x54db13). A baby without a personality feels well about
-  // any sprite: IFeelOKAbout answers yes (slot +0x8d0, VA 0x560a68, 0x54db79, 0x54ddf8), and
-  // IFeelFinickyAbout no about the cursor while trait 5 lies below 51 (slot +0x8d4, VA 0x560a9d, 0x54de22), which a
-  // personality without goal attitudes gives 50 as it gives trait 0. It answers at priority 99 (0x54e238)
-  // with 500 and a third of the two attitudes at the middle value, 534, without a draw (BabyGoalSuckleSprite::Filter,
-  // VA 0x54d85f, 0x54e23e-0x54e2d8).
-  if (passesComfort() && event === 20 && inset && sprite.dataset?.suckle !== undefined) {
+  // Medicine Dropper or Milk Bottle, in no strong container (0x54db13). Like goal 7 (0x544ac2) it asks
+  // IFeelFinickyAbout the cursor (0x54de22). Its priority is 99. The two neutral matches add 34 to 500.
+  if (passesComfort() && event === 20 && inset && !prop && !strong && sprite.dataset?.suckle !== undefined && !refusesHand()) {
     found.push({name: "suckleSprite", weight: 534, sprite});
   }
   // BabyGoalTalkAboutSprite (0x54e373) draws for event 19 even before the
@@ -2676,14 +2688,19 @@ export function createBabyState(doc, random, shown, milliseconds = 0) {
   // Personality::GetBehavioralAttitude supplies DataValue(50, 0) without a goal descriptor (0x5b59e4).
   const [value, drift, rate] = stored?.traitZero?.split(",").map(Number) ?? [50, 0, 0];
   // StreamIn assigns the first entry from a fresh DataValue, updating its drift but leaving the deadline at zero.
-  const traitZero = {value, drift: reducedDrift(drift, rate, Math.floor(milliseconds / 17)), rate, deadline: 0};
+  const elapsed = Math.floor(milliseconds / 17), goalTraits = [];
+  for (const [index, row] of Object.entries(section?.attitudes?.goals ?? {})) {
+    if (row) goalTraits[index] = {...row, drift: reducedDrift(row.drift, row.rate, elapsed), deadline: 0};
+  }
+  const traitZero = goalTraits[0]?.value >= 0 && goalTraits[0].value <= 100 ? goalTraits[0] :
+    {value, drift: reducedDrift(drift, rate, elapsed), rate, deadline: 0};
   const favoriteToy = Number(stored?.favoriteToy ?? -1);
   const favoriteToyTime = stored?.favoriteToyTime === undefined ? null : Number(stored.favoriteToyTime);
   return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, development, developmentTicks: 0,
           houseId: stored?.adoptionId, relations: section?.relations ?? new Map(),
           minutesOut: Number(stored?.minutesOut ?? 0), daysOut: Number(stored?.daysOut ?? 0),
-          traitZero,
-          diaper: null, hiccups: false, touchedAt: -Infinity,
+          traitZero, goalTraits,
+          diaper: null, hiccups: false, touchedAt: -Infinity, lastSeatCry: 0, awayTicks: 0,
           tickleLock: false, bite: null, layer: null, favoriteFood, favoriteToy, favoriteToyTime, want: null, dramaFour: null,
           visits: Number(stored?.visits ?? 1), dramaFive: [], dramaSeven: [], dramaEight: [],
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
@@ -4829,20 +4846,27 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     } else if (percentChance(seat.wantsOut ? 50 : 30)) action = carried ? 457 : 438;
     else action = carried ? 449 : percentChance(90) ? 433 : 436;
     seat.chairAction = action;
-    if (seat.counter > seat.wait * 14 || (seat.lastCry > 0 && seat.ticks - seat.lastCry < 30 * 14)) {
-      seat.wantsOut = true;
-    }
+    if (wantsOut(seat.counter)) seat.wantsOut = true;
     const cry = seat.wantsOut && !carried && actions[631] && percentChance(75);
     if (seat.wantsOut) goals.free.talk = !cry;
     feelInPlace(cry);
     if (cry) {
-      seat.lastCry = seat.ticks;
+      baby.lastSeatCry = seatFrame();
       seat.queue.push(metascript(631, (random() >> 2) % actions[631].length));
     } else {
       const groups = variants[action];
       const index = groups.length > 1 ? (random() >> 2) % groups.length : 0;
       push(groups[index], doc.getElementById(`events-${action}-${index}`));
     }
+  }
+  // The chair, couch, crib, table and bath all use the baby's last cry to get out (+0x51b0).
+  // Development counts its updates even in the hand and in a fall. Add room entry and the
+  // cursor's updates while the baby stays in its crib, which do not advance development.
+  const seatFrame = () => baby.developmentTicks + baby.awayTicks;
+  function wantsOut(count) {
+    // GetSecondsSinceFrame (0x5d69f0) divides by 14. The five states skip a nonpositive
+    // frame and ignore a cry at exactly 30 seconds (0x5c4e96, 0x5c7331, 0x5c7a4c, 0x5c896e, 0x5c9b89).
+    return count > seat.wait * 14 || (baby.lastSeatCry > 0 && seatFrame() - baby.lastSeatCry < 30 * 14);
   }
   function feelInPlace(cries) {
     // At a completed action of the high chair's state 25, of the crib's state 26 for a baby awake and of the changing
@@ -5687,8 +5711,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // Test the wait only at the end of the script. Field 0x51b0 holds the last crying frame across lifts, so
       // putting the baby back within 30 seconds can bring the crying back at once (0x5c7a1f-0x5c7b54).
       if (!seat.wantsOut) {
-        seat.wantsOut = seat.count > seat.wait * 14 ||
-          (baby.lastCouchCry > 0 && baby.ticks - baby.lastCouchCry < 30 * 14);
+        seat.wantsOut = wantsOut(seat.count);
         if (tickled) {
           seat.action = 635;
           look("user");
@@ -5703,7 +5726,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         } else if (percentChance(75)) {
           seat.action = 628;
           goals.free.talk = false;
-          baby.lastCouchCry = baby.ticks;
+          baby.lastSeatCry = seatFrame();
         }
       }
       feelInPlace(seat.action === 628);
@@ -5773,7 +5796,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // waits before it wants out (VA 0x5c8056-0x5c8135).
     resetStack();
     setStatus(2);
-    Object.assign(seat, {state: "crib", asleep: false, sleepy: false, wantsOut: false, count: 0, lastCry: 0,
+    Object.assign(seat, {state: "crib", asleep: false, sleepy: false, wantsOut: false, count: 0,
                          drift: null, action: 577, turn: seat.ledge.turn, snore: 0});
     pushAction(577);
     seat.wait = rand2(60, 120, random);
@@ -5914,9 +5937,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!seat.wantsOut) {
       setStatus(2);
       seat.action = 577;
-      if (seat.count > seat.wait * 14 || (seat.lastCry > 0 && Math.trunc((seat.ticks - seat.lastCry) / 14) < 30)) {
-        seat.wantsOut = true;
-      }
+      seat.wantsOut = wantsOut(seat.count);
     }
     if (seat.wantsOut) {
       // Starting 628 takes the baby's freedom to talk, and leaving it gives it back (0x5c8a4a, 0x5c8aaf).
@@ -5929,7 +5950,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         }
       } else if ((random() >> 2) % 100 < 75) {
         seat.action = 628;
-        seat.lastCry = seat.ticks;
+        baby.lastSeatCry = seatFrame();
         goals.free.talk = false;
       }
     }
@@ -6012,12 +6033,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (VA 0x52bbc4-0x52bbe2). The state's entry turns the automatic look off, pushes action 356 and draws the action it
     // plays next: 582 at a 5 percent chance, else 356 at 75 percent, else 428 (VA 0x5c4a6b-0x5c4aeb). It looks forward
     // (0x5c4af9), notes that the baby wears its diaper, clears its count of updates and its wish to get out, and draws
-    // the rand2(15, 60) seconds it waits before it wants out (VA 0x5c4b0e-0x5c4b52). The frame of the baby's last
-    // crying, field 0x51b0, belongs to the baby in the original. The page counts it on the table from the drop, as it
-    // does in the crib.
+    // the rand2(15, 60) seconds it waits before it wants out (VA 0x5c4b0e-0x5c4b52).
     resetStack();
     goals.free.look = 0;
-    Object.assign(seat, {state: "table", worn: clothes().diapered, count: 0, wantsOut: false, lastCry: 0});
+    Object.assign(seat, {state: "table", worn: clothes().diapered, count: 0, wantsOut: false});
     pushTable(356);
     seat.action = (random() >> 2) % 100 < 5 ? 582 : (random() >> 2) % 100 < 75 ? 356 : 428;
     look("forward");
@@ -6032,16 +6051,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Only a baby that did not already want out chooses 634 while scrubbed and 356 when the hand moves away,
     // even at the completion that first sets the wish to leave (VA 0x5c4e69-0x5c4f20).
     if (!seat.wantsOut) {
-      if (seat.count > seat.wait * 14 || (seat.lastCry > 0 && Math.trunc((seat.ticks - seat.lastCry) / 14) < 30)) {
-        seat.wantsOut = true;
-      }
+      seat.wantsOut = wantsOut(seat.count);
       if (isScrubbed) seat.action = 634;
       else if (seat.action === 634) seat.action = 356;
     }
     if (seat.wantsOut && tableCry()) {
       if (seat.action !== 633) {
         if ((random() >> 2) % 100 < 75) {
-          Object.assign(seat, {action: 633, lastCry: seat.ticks});
+          seat.action = 633;
+          baby.lastSeatCry = seatFrame();
           goals.free.talk = false;
         }
       } else if ((random() >> 2) % 100 < 20) {
@@ -6224,10 +6242,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // enters state 2 (VA 0x52bae8). The state's entry pushes action 499 and keeps metascript 500 as the action it plays
     // next, looks at the player, clears its count and its wish to get out and draws the rand2(60, 120) seconds it waits
     // before it wants out (BabyStateBathtub::Execute, VA 0x5c91cc-0x5c943b). Its first update runs in the same call.
-    // The frame of the baby's last crying, field 0x51b0, belongs to the baby in the original. The page counts it in the
-    // tub from the drop, as on the changing table.
     resetStack();
-    Object.assign(seat, {state: "bath", action: 500, count: 0, wantsOut: false, lastCry: 0});
+    Object.assign(seat, {state: "bath", action: 500, count: 0, wantsOut: false});
     pushBath(499);
     look("user");
     seat.wait = rand2(60, 120, random);
@@ -6261,16 +6277,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         else lookAtRandomPoint();
       }
     }
-    if (!seat.wantsOut && (seat.count > seat.wait * 14 ||
-                           (seat.lastCry > 0 && Math.trunc((seat.ticks - seat.lastCry) / 14) < 30))) {
-      seat.wantsOut = true;
-    }
+    if (!seat.wantsOut) seat.wantsOut = wantsOut(seat.count);
     if (scrubbed) seat.action = 501;
     else if (seat.action === 501) seat.action = 500;
     if (seat.wantsOut) {
       if (seat.action !== 629) {
         if (percentChance(75)) {
-          Object.assign(seat, {action: 629, lastCry: seat.ticks});
+          seat.action = 629;
+          baby.lastSeatCry = seatFrame();
           goals.free.talk = false;
         }
       } else if (percentChance(20)) {
@@ -6371,6 +6385,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = null;
     seat.unwatchCrib = watchCrib(scene, clock, () => {
+      baby.awayTicks++;
       seat.ticks++;
       ageCribList(seat.list, seat.ticks, now(), random, seat.intercom ? hearCrib : null);
     });
@@ -7003,7 +7018,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return {sprite: nearest, weight: 217, priority: 98};
     }
     // A search outside context 0 takes the ordinary priority (0x54886c-0x548870).
-    return {sprite: nearest, weight: 52, priority: 75};
+    return {sprite: nearest, weight: toyPlayWeight(baby.goalTraits), priority: 75};
   }
   function playFilter() {
     // BabyGoalPlayWithSprite::Filter (0x549e65) for a search that offers no sprite. A crying baby gets no answer: its
@@ -8687,7 +8702,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const todo = searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height], Boolean(voice?.cry),
                              poopDue(), cries ? () => cryFilter(context) : null, context === 3 ? playFilter : null,
                              context === 3 ? blockFilter : null,
-                             context === 1 && canSleep ? energy() : null);
+                             context === 1 && canSleep ? energy() : null, baby.goalTraits);
     if (context === 3) {
       considerStanding(todo);
       considerWant(todo, context);
@@ -8707,7 +8722,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                             {afterLook, fromHand, canSleep, playing: goals.active().id === 22, energy: energy(), fullness: fullness(),
                              cryConcept: voice?.cry?.concept, favoriteFood: baby.favoriteFood, favoriteFoods,
                              favoriteToys: toyFavorites(), activeTarget: goals.active().sprite,
-                             noticed, speechStage: baby.development[1], talking: goals.slots.some(goal => goal.id === 35),
+                             traitFive: () => baby.goalTraits?.[5] ? feedingTrait(baby.goalTraits[5], clock.performance?.now() ?? 0) : 50,
+                             noticed, goalTraits: baby.goalTraits,
+                             speechStage: baby.development[1], talking: goals.slots.some(goal => goal.id === 35),
                              recordPlaying: recordPlayer?.playing?.(), hasWord: hasTopic,
                              eating: goals.slots.some(goal => goal.id === 7 && goal.priority >= 98),
                              building: goals.slots.some(goal => goal.id === 21),
@@ -9914,8 +9931,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // BabySprite::RunUpdate counts those updates down from the one the player arrives in, and the baby is drawn
     // again in the update the count reaches 0 (VA 0x587c38-0x587c5a).
     let unseen = updates - 1;
+    baby.awayTicks++;
     function reveal() {
       descentTimer = null;
+      baby.awayTicks++;
       if (--unseen > 0) {
         descentTimer = clock.setTimeout(reveal, 30);
         return;

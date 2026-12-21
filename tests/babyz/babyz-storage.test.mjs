@@ -1090,6 +1090,30 @@ test("Restore accounts for playmate saves during the read and stops later events
   assert.deepEqual(storage.values, before);
 });
 
+test("a saved baby's goal values, ranges and adjustments reach only that baby's behavior", async () => {
+  const first = await sha256(authoredBaby()), storage = memoryStorage();
+  const open = () => bound(stockHouse(first), storage, {reload() {}, confirm: () => true});
+  const sample = fullBaby({role: "other", code: "9-jdbc-daem-dgd", dependent: true, goalTraits: {
+    1: [75, 0, 4, 2, 41], 2: [-1, 0, 0, 0], 3: [51, 0, 0, 0, -1],
+    4: [101, 0, 0, 0], 5: [80, 0, -6, 1], 6: [-2147483644, 1, 0, 0], 7: [60, 0, 1, 0],
+  }});
+  const start = open();
+  assert.deepEqual(createBabyState(start.doc).goalTraits, []);
+  await start.importBaby(new File([sample], readBabySave(sample) + ".baby"));
+  const page = open(), before = readKeptBaby(storage, storage.getItem(HOUSE_BABY_KEY)).save;
+  const baby = createBabyState(page.doc, () => 0, () => null, 17 * 120);
+  assert.equal(baby.traitZero, baby.goalTraits[0]);
+  assert.deepEqual(baby.goalTraits[1], {value: 75, range: 41, mask: false, drift: 3, rate: 2, deadline: 0});
+  assert.equal(baby.goalTraits[2].value, -1);
+  for (const index of [3, 4, 7]) assert.equal(baby.goalTraits[index], undefined);
+  assert.deepEqual(baby.goalTraits[5], {value: 80, range: 8, mask: false, drift: -4, rate: 1, deadline: 0});
+  assert.equal(baby.goalTraits[6].mask, true);
+  assert.equal(baby.goalTraits[6].value, -2147483644);
+  assert.equal(page.nodes["babyz-storage"].dataset.attitudes, undefined);
+  assert.equal(createBabyState(page.doc).goalTraits[5].drift, -6);
+  assert.deepEqual(readKeptBaby(storage, storage.getItem(HOUSE_BABY_KEY)).save, before);
+});
+
 test("an imported baby plays with an adoption and another import without sharing care, model or room", async () => {
   const {restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
   const first = await sha256(authoredBaby()), storage = memoryStorage(), files = [];

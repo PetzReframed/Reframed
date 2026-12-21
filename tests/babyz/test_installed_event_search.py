@@ -223,6 +223,29 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x544668, "cmp", "eax, 5"), (0x5447af, "call", "dword ptr [edx + 0x464]"),
                    (0x5447d6, "push", "0xc"), (0x5447ec, "cmp", "eax, 0x63")])
 
+    def test_the_baby_can_be_finicky_about_the_hand_offering_food_or_medicine(self):
+        # Both Eat and SuckleSprite require the cursor as the second sprite and stop on a refusal.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x8d4), 0x560a9d)
+        self.same([(0x544a43, "cmp", "edx, dword ptr [0x7c8c10]"), (0x544a57, "jmp", "0x5451fe"),
+                   (0x544a64, "cmp", "edx, dword ptr [0x7c71a0]"), (0x544a78, "jmp", "0x5451fe"),
+                   (0x544ac2, "call", "dword ptr [edx + 0x8d4]"), (0x544ad3, "jmp", "0x5451fe"),
+                   (0x54ddc4, "cmp", "edx, dword ptr [0x7c71a0]"), (0x54ddd8, "jmp", "0x54e2dd"),
+                   (0x54de22, "call", "dword ptr [edx + 0x8d4]"), (0x54de33, "jmp", "0x54e2dd")])
+        # IFeelFinickyAbout requires GetTraitValue2(5) > 50. Fullness above 90 skips the 10 percent draw.
+        self.same([(0x560ab3, "push", "5"), (0x560ac1, "call", "dword ptr [edx + 0x4fc]"),
+                   (0x560ac9, "cmp", "eax, 0x32"), (0x560acc, "setg", "cl"), (0x560adf, "xor", "al, al"),
+                   (0x560ae6, "push", "1"), (0x560af4, "call", "dword ptr [edx + 0x84c]"),
+                   (0x560afc, "cmp", "eax, 0x5a"), (0x560aff, "setg", "cl"),
+                   (0x560b08, "cmp", "edx, dword ptr [0x7c71a0]"), (0x560b1a, "jne", "0x560b35"),
+                   (0x560b1c, "push", "0xa"), (0x560b26, "call", "dword ptr [edx + 0x394]"),
+                   (0x560b33, "je", "0x560b55"), (0x560b35, "push", "0x19"),
+                   (0x560b3f, "call", "dword ptr [edx + 0x394]"), (0x560b4c, "je", "0x560b55"),
+                   (0x560b4e, "mov", "al, 1")])
+        # The cursor fails all three remaining sprite checks, so they consume no extra draws.
+        self.assertEqual([self.slot(0x6d034c, slot) for slot in (0x30, 0x2c, 0x1c)], [0x419810] * 3)
+        self.same([(0x560b5d, "call", "dword ptr [edx + 0x30]"), (0x560bb2, "call", "dword ptr [edx + 0x2c]"),
+                   (0x560bd8, "call", "dword ptr [edx + 0x1c]"), (0x419817, "xor", "al, al")])
+
     def test_goal_7_answers_the_glance_at_food_in_the_hand_before_testing_fullness(self):
         # HandleSocialAwareness can send event 20 every fifth update, with a 70 shell frame wait for a repeat.
         # The cursor is the second sprite. HandleEvents searches context zero.
@@ -854,6 +877,37 @@ class InstalledEventSearchTests(unittest.TestCase):
                    (0x571078, "call", "dword ptr [eax + 0x18]"), (0x571083, "call", "0x4f9165"),
                    (0x571093, "call", "0x4f9165"), (0x5710eb, "push", "2"),
                    (0x571133, "call", "dword ptr [eax + 0x10]"), (0x5712a7, "call", "dword ptr [edx + 0x58]")])
+
+    def test_play_goals_compare_three_saved_traits_and_keep_a_separate_toy_weight(self):
+        # Both filters average traits 1 and 0, each matched against (100, 75). Trait 2 uses (0, 50)
+        # and contributes a third. A separate third comes from the sprite, even when a cry replaces the traits.
+        self.same([(0x54a560, "call", "0x5b647e"), (0x54ac33, "mov", "dword ptr [ebp - 0x18], 0xc8"),
+                   (0x54ac48, "push", "1"), (0x54ac4a, "push", "0x4b"), (0x54ac4c, "push", "0x64"),
+                   (0x54ac89, "call", "0x5b6404"), (0x54acb1, "push", "0"), (0x54acb3, "push", "0x4b"),
+                   (0x54acb5, "push", "0x64"), (0x54acf2, "call", "0x5b6404"), (0x54ad1a, "push", "2"),
+                   (0x54ad1c, "push", "0x32"), (0x54ad1e, "push", "0"), (0x54ad5b, "call", "0x5b6404"),
+                   (0x54ada2, "idiv", "dword ptr [ebp - 0x44]"), (0x54adc0, "imul", "ecx, ecx, 3"),
+                   (0x54adc7, "idiv", "ecx"), (0x54addc, "mov", "esi, 3"), (0x54ade1, "idiv", "esi"),
+                   (0x54ae06, "fmul", "qword ptr [ebp - 0x20]"), (0x54ae09, "call", "0x6b4fe4")])
+        self.same([(0x5487bb, "call", "0x5b647e"), (0x548e71, "call", "0x5b6404"), (0x548eda, "call", "0x5b6404"),
+                   (0x548f43, "call", "0x5b6404"), (0x548f8a, "idiv", "dword ptr [ebp - 0x40]"),
+                   (0x548fa8, "imul", "ecx, ecx, 3"), (0x548faf, "idiv", "ecx"),
+                   (0x548fc9, "idiv", "esi"), (0x548ff1, "call", "0x6b4fe4")])
+
+    def test_goal_attitude_overlap_uses_the_base_value_and_range_or_a_state_mask(self):
+        # MatchAttitude(index) uses a temporary copy with zero drift. Both kinds of Allele use -1
+        # for DontCare. Numeric distances use abs and integer division before subtraction from 100.
+        self.same([(0x5b6426, "shl", "esi, 5"), (0x5b642c, "call", "0x5b4df3"),
+                   (0x5b6440, "call", "0x5e2065"), (0x5e2073, "call", "0x5e18be"),
+                   (0x5e191b, "mov", "ecx, dword ptr [eax + 4]"), (0x5e191e, "mov", "edx, dword ptr [eax + 8]"),
+                   (0x5e207b, "mov", "dword ptr [ecx + 0x14], 0"), (0x5b6453, "call", "0x5e21aa"),
+                   (0x5e21bf, "call", "0x5e1947"), (0x5e1961, "cmp", "dword ptr [edx + 4], -1"),
+                   (0x5e1972, "cmp", "dword ptr [ecx + 4], -1"), (0x5e21de, "mov", "eax, 0x32"),
+                   (0x5e21eb, "mov", "cl, byte ptr [eax + 0x12]"), (0x5e2213, "and", "ecx, dword ptr [ebp - 0x10]"),
+                   (0x5e221c, "and", "eax, 0x64"), (0x5e224e, "sub", "esi, eax"), (0x5e2251, "call", "0x6b4ffc"),
+                   (0x5e2259, "imul", "eax, eax, 0x64"), (0x5e2262, "lea", "ecx, [edx + ecx + 1]"),
+                   (0x5e2267, "idiv", "ecx"), (0x5e2269, "mov", "edx, 0x64"), (0x5e226e, "sub", "edx, eax"),
+                   (0x5e2279, "mov", "dword ptr [ebp - 4], 0")])
 
     def test_a_glance_halves_the_block_weight_and_event_21_raises_its_priority(self):
         # Priority 25 for event 19, 75 + 23 with event 21 and the cursor. A matching want gets 98 too.

@@ -234,7 +234,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const code = savedBabyCode(active.save);
       const layout = savedBabyLayout(active.save);
       savedRelations = savedBabyRelations(active.save, layout);
-      const {materials, variationSeed, ...fields} = layout ?? {};
+      const {materials, variationSeed, attitudes, ...fields} = layout ?? {};
+      section.attitudes = attitudes;
       // LoadLinezFileStuff prefers the saved draw for an adopted baby (0x58bd6c–0x58bdc7).
       // Keep both the draw and the saved colors off a different preview appearance.
       if (code && appearance === code.appearance) {
@@ -363,6 +364,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       const {initialSick, initialSpots} = section.dataset;
       if (section.dataset.spotLists !== undefined) {
         const at = Number(section.dataset.spotLists);
+        if (!imported) section.attitudes = savedBabyLayout(original)?.attitudes;
         savedCare = readSavedCare(original, at);
         if (savedCare) {
           spotLists = at;

@@ -1813,7 +1813,7 @@ test("letting go before the floor bite ends the offer without eating the dropped
   assert.deepEqual(baby.sent("meal"), []);
 });
 
-function floorBottle(fullness = 50) {
+function offerBottle(fullness) {
   const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
   const baby = idleBaby({state, crawl: true, live: true, spins: true, walk: true, suckle: true, entry: "24,24",
                          sit: 3, words: Array(300).fill(120), stored: {fullness: String(fullness)}});
@@ -1824,6 +1824,22 @@ function floorBottle(fullness = 50) {
   baby.updates(4);
   assert.equal(baby.sent("bottle-turn").at(-1).distance, 44);
   assert.deepEqual(baby.resumes(), ["babble"]);
+  return {baby, state, bottle};
+}
+
+test("a saved adjustment to trait 5 can change the first response to the Milk Bottle", () => {
+  for (const [fullness, drift, accepts] of [[91, 0, true], [90, 1, true], [91, 1, false]]) {
+    const {baby, state} = offerBottle(fullness);
+    state.goalTraits = {5: {value: 50, drift, rate: 0, deadline: 0}};
+    // Word 460 draws 15 percent, between the two thresholds, and chooses goal 34 when it answers.
+    baby.words.fill(460);
+    baby.updates(8);
+    assert.equal(baby.resumes().includes("suckleSprite"), accepts);
+  }
+});
+
+function floorBottle(fullness = 50) {
+  const {baby, bottle} = offerBottle(fullness);
   baby.updates(8);
   assert.deepEqual(baby.resumes(), ["babble", "suckleSprite"]);
   assert.deepEqual(baby.sent("suckle-start"), []);
@@ -2210,6 +2226,33 @@ function untilBlockFrame(baby, frame) {
   assert.equal(baby.href(), "#" + frame, JSON.stringify(shown));
   return shown.flat();
 }
+
+test("a baby's three play traits change both block and ordinary toy selection in the room", () => {
+  function draw(traits, word, glance = false) {
+    const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
+    state.goalTraits = traits.map(value => ({value, range: 0}));
+    const block = movableToy(500, 690, 35);
+    block.dataset.toyKind = "block";
+    const words = glance ? Array(500).fill(word) : [0, 0, 0, word, ...Array(100).fill(200)];
+    const baby = idleBaby({state, toys: [block], entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
+                           walk: true, play: true, hold: true, blocks: true, glance, words});
+    baby.nodes[block.id] = block;
+    baby.moveTo(500, 650);
+    baby.entered();
+    if (glance) {
+      state.attention.dropped = true;
+      baby.update();
+    }
+    return baby.resumes().at(-1);
+  }
+  // After the first 450, the block and ordinary play get 52 each or 150 each.
+  assert.equal(draw([], 503 * 4), "playWithSprite");
+  assert.equal(draw([100, 100, 0], 503 * 4), "playBlocks");
+  assert.equal(draw([100, 100, 0], 750 * 4), "playWithSprite");
+  // The same glance draw of 30 passes a neutral block's 26 but lies within 75.
+  assert.equal(draw([], 30 * 4, true), "playWithSprite");
+  assert.equal(draw([100, 100, 0], 30 * 4, true), "playBlocks");
+});
 
 test("the block search picks the first nearest loose block and carries it into building", () => {
   const blocks = [[500, 654], [500, 656], [500, 658], [500, 710], [500, 690], [501, 690]].map(([x, y], i) => {
