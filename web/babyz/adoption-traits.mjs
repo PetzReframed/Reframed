@@ -1,3 +1,11 @@
+// The first four bytes of a house identity seed the same MSVCRT stream in play and in a transfer.
+export function adoptionDraws(seed) {
+  return () => {
+    seed = (Math.imul(seed, 214013) + 2531011) >>> 0;
+    return (seed >>> 16) & 32767;
+  };
+}
+
 // Both chromosomes keep their own ranges. The descriptor stores the mean range and, on
 // rows 18 and 19, a target chosen from two values after construction (Allele::Combine).
 function pair(value, first, second, {other = value, mask = false, weight = 100, mode = 1} = {}) {

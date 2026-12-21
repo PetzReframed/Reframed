@@ -37,6 +37,7 @@ import {hasDependentPortrait, parseAdoptionCode, readBabySaveParts, renameBabySa
 import {savedBabyLayout, savedBabyRelations} from "./save-layout.mjs";
 import {adoptionClothes, adoptionFile, importHouseBaby, readAdoptionFile} from "./house-import.mjs";
 import {bindHousePlaymates} from "./house-playmates.mjs";
+import {adoptionDraws} from "./adoption-traits.mjs";
 import {initialWordStrength} from "./speech.mjs";
 import {bindSoundOptions} from "./sound-options.mjs";
 import {ADOPTION_PREFIX, GRANDMA_PREFIX, HOUSE_BABY_KEY, HOUSE_SAVE_BYTES, IMPORT_PREFIX, bookOwners, houseBabies, houseBaby, babyRecord, babyzBabyKey, babyzBabySettingsKeys, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey,
@@ -616,11 +617,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     if (adoptionId) {
       // A stock baby's identity survives changes of name, appearance, house selection and backup.
       // Keep this MSVCRT sequence separate from the appearance and live play draws.
-      let seed = Number.parseInt(adoptionId.slice(0, 8), 16);
-      section.attitudes = newBabyTraits(() => {
-        seed = (Math.imul(seed, 214013) + 2531011) >>> 0;
-        return (seed >>> 16) & 32767;
-      });
+      section.attitudes = newBabyTraits(adoptionDraws(Number.parseInt(adoptionId.slice(0, 8), 16)));
     }
     const toysKey = babyzFamiliarKey(baby.id);
     const familiar = section.familiarToys = new Set();

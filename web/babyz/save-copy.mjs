@@ -136,7 +136,7 @@ export function adoptionUuid(id) {
 // CreateBaby (0x60ffdd) fills a LoadInfo, then SaveAPet appends the body and
 // a length-prefixed DIB. The portrait and its marker lie outside both checksums.
 export function frameBabySave({id, baby, sessionId, body, portrait}) {
-  if (!Number.isInteger(sessionId) || sessionId < 3000 || sessionId >= 15000 ||
+  if (!Number.isInteger(sessionId) || sessionId < 3000 || sessionId >= 4000 ||
       ![1, 2, 3].includes(baby.loadType)) throw new Error("Invalid Babyz transfer identity.");
   if (!matches(body, 0, bodyMarker) || portrait?.length !== 1064 + 200 * 150) {
     throw new Error("Missing Babyz body or portrait.");
@@ -144,7 +144,14 @@ export function frameBabySave({id, baby, sessionId, body, portrait}) {
   const end = headerSize + body.length, sizeAt = end + portraitMarker.length;
   const bytes = new Uint8Array(sizeAt + 4 + portrait.length), view = new DataView(bytes.buffer);
   view.setUint16(0, sessionId, true);
-  bytes.set(encodeName(baby.name), 2);
+  // The adoption dialog limits each name to twelve bytes (0x519409). The original
+  // takes the name back from the file stem on load (0x5fe591–0x5fe5a7).
+  const name = encodeName(baby.name);
+  if (name.length > 12 || /[\\/:*?"<>|\x00-\x1f]|[. ]$/.test(baby.name) ||
+      /^(?:CON|PRN|AUX|NUL|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/i.test(baby.name)) {
+    throw new Error("Rename the baby first. Use a valid Windows file name of up to 12 characters.");
+  }
+  bytes.set(name, 2);
   bytes.set(new TextEncoder().encode("Baby"), 0x102);
   view.setInt32(0x308, -1, true);
   view.setInt32(0x30c, -1, true);

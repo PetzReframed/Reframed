@@ -130,33 +130,33 @@ function cacheText(sections) {
   write("Ballz Info", rows("Ballz Info").map(([fill, edge, , fuzz, outline, size, group, texture = -1]) =>
     [color(fill), color(edge), 0, fuzz, outline, size, group, texture]));
   write("Eyelash Info");
-  write("Paint Ballz", rows("Paint Ballz").sort(byBall).map(paintRow));
+  const paint = rows("Paint Ballz").sort(byBall).map(paintRow);
+  write("Paint Ballz", paint);
   const text = lines.join("\n") + "\n";
   if (/[^\x20-\x7e\n]/.test(text)) throw new Error("Expected an ASCII stock appearance.");
-  return text;
-}
-
-export function writeAdoptionCaches(cache, appearance, seed) {
-  // LnzInfo::StreamOut (0x5e89b9) calls Linez::StreamOutCache twice. Only use
-  // identical copies here, for the same fresh stock form in both slots.
-  const text = cacheText(resolveAdoptionCache(cache, appearance, seed));
-  const bytes = new TextEncoder().encode(text);
-  const end = [0, 0xaa, 0xcc, 0xbb, 3];
-  const size = bytes.length + end.length;
-  const pair = new Uint8Array(size * 2);
-  pair.set(bytes);
-  pair.set(end, bytes.length);
-  pair.copyWithin(size, 0, size);
-  return pair;
+  return {text, paint};
 }
 
 export function adoptionLinez(cache, appearance, seed) {
-  const pair = writeAdoptionCaches(cache, appearance, seed);
+  // LnzInfo::StreamOut (0x5e89b9) calls Linez::StreamOutCache twice. Only use
+  // identical copies here, for the same fresh stock form in both slots.
+  const {text, paint} = cacheText(resolveAdoptionCache(cache, appearance, seed));
+  const bytes = new TextEncoder().encode(text);
+  const end = [0, 0xaa, 0xcc, 0xbb, 3];
+  const size = bytes.length + end.length;
   // The first form's resolved seed follows the two caches (0x5e90b3, 0x5e8a20).
   // LnzInfo initializes 21 empty clothing slots and a separate empty list
   // (0x5e81a1–0x5e8231). nativeWardrobe fills the worn slots on the framed save.
-  const record = new Uint8Array(pair.length + 4 + 21 * 196 + 4);
-  record.set(pair);
-  new DataView(record.buffer).setUint32(pair.length, seed, true);
-  return record;
+  const record = new Uint8Array(2 * size + 4 + 21 * 196 + 4);
+  record.set(bytes);
+  record.set(end, bytes.length);
+  record.copyWithin(size, 0, size);
+  new DataView(record.buffer).setUint32(2 * size, seed, true);
+  // SetChickenPoxLevel numbers negative-size paints in their final order, up to the first zero.
+  const marks = [];
+  for (const [i, [, diameter]] of paint.entries()) {
+    if (diameter === 0) break;
+    if (diameter < 0) marks.push([i, diameter]);
+  }
+  return {record, marks};
 }

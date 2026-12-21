@@ -12,6 +12,7 @@ import unittest
 from server.petz.assets import PeFile, _lnz_random_values, numbers
 from server.petz.textures import indexed_bitmap
 from tests.babyz.baby_fixture import house_save
+from tests.babyz.test_adoption_transfer import TransferChecks
 from tests.babyz.test_house_appearance import AppearanceCacheChecks
 from tools.babyz.adoption import (ALPHABET, APPEARANCES, AdoptionCode, adoption_appearance, adoption_catalog,
                                   adoption_outfit)
@@ -37,6 +38,10 @@ EXE_CODE = (
     (0x60fa73, "a158487c00057204000050e816a4eeff"), (0x60fa86, "8b4dd881e1ff00000085c90f84c1010000"),
     (0x60fab3, "c6817305000001"), (0x5194f9, "8a917305000085d27412"),
     (0x519508, "0572030000"), (0x51951b, "81c172020000"),
+    # The adoption dialog checks strlen against 12. SavePetzInfo requires 3000 through 3999.
+    # LoadAdoptedPets strips the extension before copying the name into the header.
+    (0x519409, "83f80c0f86"), (0x591168, "817df8b80b00007c09817df89f0f00007e05"),
+    (0x5fe591, "e8afa1efff83c4048d85ecfeffff508d8daaf8ffff51e8146a0b00"),
     # Both calls to CreateBaby pass 1. Between calls the game copies 256 bytes of name
     # from +0x372 to +0x272. CreateBaby takes the same code at +0x472 and the current name.
     (0x60fc86, "6a018b8de8faffffe824030000"), (0x60fc9a, "8a887305000085c974326800010000"),
@@ -179,12 +184,15 @@ class InstalledAdoptionTests(unittest.TestCase):
 
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the rebuilt Babyz source folder or an installation.")
-class RebuiltAdoptionTests(AppearanceCacheChecks, unittest.TestCase):
+class RebuiltAdoptionTests(AppearanceCacheChecks, TransferChecks, unittest.TestCase):
+    def test_stock_adoption_keeps_appearance_and_empty_word_list(self):
+        self.check_transfer(PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll"), APPEARANCES[-1], [])
+
     def test_cache_rows_match_all_converted_stock_adoption_forms(self):
         module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
         cache = adoption_cache_runs(module)
-        self.assertLess(len(json.dumps(cache, separators=(",", ":"))), sum(len(module.get("LNZ", name))
-                          for name in ("BABYMASTER", *APPEARANCES)))
+        source_size = sum(len(module.get("LNZ", name)) for name in ("BABYMASTER", *APPEARANCES))
+        self.assertLess(len(json.dumps(cache, separators=(",", ":"))), source_size)
         self.compare_cache(module, cache, APPEARANCES, (1, 2, 3, 20, 32767, 0x7fffffff))
 
     def test_all_stock_forms_write_matching_caches_with_selected_appearance(self):

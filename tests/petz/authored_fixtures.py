@@ -16,6 +16,7 @@ SELECTIONS = (
     "tests.babyz.test_nursery_props",
     "tests.babyz.test_room_inventory",
     "tests.babyz.test_adoption",
+    "tests.babyz.test_adoption_transfer",
     "tests.babyz.test_save_layout",
     "tests.babyz.test_care_fields",
     "tests.babyz.test_kitchen_scene",

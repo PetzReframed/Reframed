@@ -57,11 +57,17 @@ test("each appearance round-trips through a solo code with empty outfit slots an
 
 test("incomplete identities and names the game cannot represent never result in an altered baby", () => {
   const input = parts();
+  input.baby.name = input.baby.name.padEnd(12, "é");
+  input.sessionId = 3999;
+  assert.equal(readBabySaveParts(frameBabySave(input)).name, input.baby.name);
+  for (const name of [input.baby.name + "é", "../", "a\\b", "a:", "?", "CON", "nul.txt", "Lpt1", "COM¹", "x.", "x "]) {
+    assert.throws(() => frameBabySave({...input, baby: {...input.baby, name}}), /Rename/);
+  }
   for (const change of [{name: "🐣"}, {name: ""}, {name: "a".repeat(256)}, {name: "x\0y"},
     {appearance: "CU"}, {seed: 0}, {seed: 0x80000000}, {loadType: 4}, {initialFatness: 101}]) {
     assert.throws(() => frameBabySave({...input, baby: {...input.baby, ...change}}));
   }
-  for (const change of [{id: "123"}, {sessionId: 2999}, {sessionId: 32768}, {portrait: new Uint8Array()}]) {
+  for (const change of [{id: "123"}, {sessionId: 2999}, {sessionId: 4000}, {portrait: new Uint8Array()}]) {
     assert.throws(() => frameBabySave({...input, ...change}));
   }
 });

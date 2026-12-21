@@ -55,7 +55,7 @@ process.stdout.write(JSON.stringify(results));
 import {readFileSync} from "node:fs";
 import {adoptionLinez} from "./web/babyz/adoption-cache.mjs";
 const {cache, forms, seed} = JSON.parse(readFileSync(0, "utf8"));
-const bytes = forms.map(form => Buffer.from(adoptionLinez(cache, form, seed)).toString("base64"));
+const bytes = forms.map(form => Buffer.from(adoptionLinez(cache, form, seed).record).toString("base64"));
 process.stdout.write(JSON.stringify(bytes));
 """
         data = {"cache": adoption_cache_runs(module), "forms": forms, "seed": seed}
