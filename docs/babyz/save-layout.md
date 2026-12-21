@@ -188,7 +188,7 @@ To compare the same transfers with the original reader and writer, set `BABYZ_GA
 python -m tests.babyz.check_original_transfer
 ```
 
-The [comparison](../../tests/babyz/check_original_transfer.py) generates two adoptions with different appearances. One has an empty dictionary and the other has two words. It runs the original LoadInfo and PetzInfo stream routines in an isolated CPU. The reader reaches six independently calculated boundaries and stops where the portraits begin. With the clock fixed at the save time, the writer reproduces both headers and bodies byte for byte.
+The [comparison](../../tests/babyz/check_original_transfer.py) generates two adoptions with different appearances. One has an empty dictionary and the other has two words. A fresh house imports each baby, feeds it and introduces a new toy. The first baby also learns a word. It runs the original LoadInfo and PetzInfo stream routines in an isolated CPU. The reader reaches six independently calculated boundaries and stops where the portraits begin. With the clock fixed at the save time, the writer reproduces each header and body byte for byte before and after play.
 
 The check supplies the initial object storage, an empty download catalogue, memory streams and runtime calls. The original Windows shell, its portrait loader and play after adoption remain untested.
 

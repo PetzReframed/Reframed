@@ -180,9 +180,8 @@ def check(game):
     exe = PeFile(game / "Babyz.exe")
     module = PeFile(game / "Resource/BabyzRez.dll")
     for form, words in ((APPEARANCES[0], []), (APPEARANCES[-1], [[7, [3, 5], 90], [9, [3], 20]])):
-        save = AdoptionTransferTests().check_transfer(module, form, words)
-        length = compare(exe, save)
-        print(f"Matched {length} bytes of header and body with {len(words)} words.")
+        original, changed = AdoptionTransferTests().check_transfer(module, form, words)
+        print(f"Matched {compare(exe, original)} bytes before import and {compare(exe, changed)} after play.")
 
 
 if __name__ == "__main__":

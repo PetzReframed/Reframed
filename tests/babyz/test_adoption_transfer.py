@@ -25,13 +25,16 @@ from tools.babyz.save_layout import save_layout
 TRANSFER = """
 import {randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
-import {BABY_NAMES} from "./tests/babyz/kept-baby-fixture.mjs";
+import {BABY_NAMES, memoryStorage} from "./tests/babyz/kept-baby-fixture.mjs";
 import assert from "node:assert/strict";
 import {savedBabyLayout} from "./web/babyz/save-layout.mjs";
 import {adoptionSave} from "./web/babyz/adoption-save.mjs";
 import {writeGameDib} from "./web/babyz/game-dib.mjs";
-import {adoptionFile} from "./web/babyz/house-import.mjs";
-import {ADOPTION_PREFIX, babyzClothesKey, babyzDevelopmentKey, babyzDiaperKey, babyzFamiliarKey, babyzFavoriteFoodKey,
+import {babyJustAteSomething} from "./web/babyz/meals.mjs";
+import {editCareFields, readCareFields, transferFamiliarToys, transferFirstWords} from "./web/babyz/care-fields.mjs";
+import {adoptionFile, importHouseBaby} from "./web/babyz/house-import.mjs";
+import {HOUSE_SAVE_BYTES, keepBaby, readKeptBaby, ADOPTION_PREFIX, babyzClothesKey, babyzDevelopmentKey,
+  babyzDiaperKey, babyzFamiliarKey, babyzFavoriteFoodKey,
   babyzFavoriteToyKey, babyzIllnessKey, babyzWordsKey} from "./web/babyz/storage.mjs";
 
 const {cache, baby, progress, catalog, words} = JSON.parse(readFileSync(0, "utf8"));
@@ -66,7 +69,19 @@ const expired = transfer();
 assert.equal(new DataView(expired.buffer).getInt32(at, true), 0);
 assert.deepEqual(first.subarray(at + 9), expired.subarray(at + 9));
 assert.deepEqual(first.subarray(0x320, 0x330), save.subarray(0x320, 0x330));
-process.stdout.write(JSON.stringify([baby.name, Buffer.from(save).toString("base64")]));
+// Bring the transfer back into a clean house, have a meal and learn before leaving again.
+const house = memoryStorage();
+const fileCopy = new File([save], baby.name + ".baby");
+const imported = await importHouseBaby(fileCopy, house, null, () => true);
+keepBaby(house, id, {room: baby.room, save: imported.save});
+const kept = readKeptBaby(house, id).save;
+const care = readCareFields(kept), now = care.savedTime + 120;
+const meal = babyJustAteSomething(care, 5, () => 199, now);
+let changed = editCareFields(kept, {...meal, savedTime: now});
+if (!words.length) changed = transferFirstWords(changed, savedBabyLayout(changed), [[7, [3, 5], 40]], HOUSE_SAVE_BYTES);
+changed = transferFamiliarToys(changed, [...progress.familiar, 142], HOUSE_SAVE_BYTES);
+assert.deepEqual(readKeptBaby(house, id).save, save);
+process.stdout.write(JSON.stringify([baby.name, ...[save, changed].map(bytes => Buffer.from(bytes).toString("base64"))]));
 """
 
 
@@ -92,7 +107,7 @@ class TransferChecks:
         result = subprocess.run([os.environ.get("NODE") or "node", "--input-type=module", "-e", TRANSFER],
                                 cwd=Path(__file__).resolve().parents[2], input=json.dumps(inputs), encoding="utf-8",
                                 stdout=subprocess.PIPE, check=True, timeout=10)
-        name, encoded = json.loads(result.stdout)
+        name, encoded, updated = json.loads(result.stdout)
         save = b64decode(encoded, validate=True)
         layout = save_layout(save)
         self.assertEqual(saved_baby_identity(save), (name, baby["loadType"]))
@@ -155,7 +170,18 @@ class TransferChecks:
                          (17, *signed, 17, *(i for i, _ in marks), development["visits"]))
         self.assertEqual([record[at:at + 128].partition(b"\0")[0].decode("ascii")
                           for at in (len(record) - 256, len(record) - 128)], [clothes["diaper"], clothes["socks"]])
-        return save
+        copy = b64decode(updated, validate=True)
+        fed = read_care_fields(copy)
+        self.assertEqual((fed.brains[1], fed.brains[2]), (care["fullness"] + 4, care["fatness"] + 1))
+        self.assertEqual((fed.last_meal_time, fed.saved_time), (care["savedTime"] + 120,) * 2)
+        after = save_layout(copy)
+        self.assertEqual(copy[after["words"]], word_bytes if words else struct.pack("<6i", 1, 7, 40, 2, 3, 5))
+        learned = copy[after["associations"]]
+        count = 3 + len(progress["familiar"])
+        self.assertEqual(struct.unpack_from("<I", learned)[0], count)
+        self.assertEqual(struct.unpack_from("<ii16sh", learned, 4 + (count - 1) * 26), (1, count - 1, bytes(16), 142))
+        self.assertEqual(copy[after["portraits"]], save[layout["portraits"]])
+        return save, copy
 
 
 class AdoptionTransferTests(TransferChecks, unittest.TestCase):
