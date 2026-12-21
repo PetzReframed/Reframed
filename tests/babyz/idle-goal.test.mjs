@@ -3367,6 +3367,24 @@ test("a microphone or Teach with toy starts a lesson only for a matching room to
   }
 });
 
+test("after hearing no the baby can answer with its word for the player in tone 3", () => {
+  const dictionary = {concepts: [{concept: 31, entries: [{words: [], talk: [[0, [0, 1]]]}]}]};
+  const baby = idleBaby({voice: true, entry: "24,24", sit: 12, dictionary,
+                         stored: {development: "0,7,0,0"}, words: Array(200).fill(0)});
+  baby.entered();
+  baby.updates(13);
+  baby.hear(4);
+  baby.words.fill(8);
+  baby.updates(4);
+  assert.equal(baby.resumes().at(-1), "reactToNo");
+  assert.ok(baby.voices().includes("112a"));
+  // Look up, draw the five angles, then choose the concept branch at the 75 percent boundary.
+  baby.words.splice(0, 8, 4, 0, 0, 0, 0, 0, 236, 300);
+  baby.updates(6);
+  assert.deepEqual(baby.voices(), ["27a", "144a"]);
+  assert.deepEqual(baby.sent("word-strength"), []);
+});
+
 test("a no during Babble starts the reaction and plays its sound after the first pose", () => {
   const baby = idleBaby({voice: true, entry: "24,24", words: [0, 0, 0]});
   baby.words.push(0, 0, 0);

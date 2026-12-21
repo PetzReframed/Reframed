@@ -666,7 +666,14 @@ const PLANS = {
     } else if (plan.step === 1 || plan.step === 5) {
       if (percent(page) < 2) {
         page.lookAtUserEarCock();
-        if (percent(page) < 60) page.requestSound(percent(page) < 75 ? 112 : babySound(page.random, page.speechStage?.()), true);
+        if (percent(page) < 60) {
+          if (percent(page) < 75) page.requestSound(112, true);
+          else {
+            // The player word has tone 3 even before the speech stage can shorten it (0x575056–0x57507a).
+            const token = page.askToken(31, 3);
+            page.reply({syllables: token.syllables, tone: 3}, token.actions[0]);
+          }
+        }
       }
     } else if (plan.step === 6) {
       if (plan.seconds < 5 || percent(page) < 10) goals.setupGoToStep(plan, 4);
@@ -2877,8 +2884,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const sprite = toySprite(toy);
       return sprite.noisy > 0 ? sprite : toy;
     },
-    askToken: concept => wantedToken(voice?.words, concept, false, baby.development[1],
-                                     voice?.babble, voice?.tones, tiredLevel(), random),
+    askToken: (concept, tone) => wantedToken(voice?.words, concept, false, baby.development[1],
+                                             voice?.babble, voice?.tones, tiredLevel(), random, tone),
     lookAside(left) {
       look("forward");
       look("aim", {fudger: 3, target: left ? rand2(30, 40, random) : rand2(-40, -30, random)});

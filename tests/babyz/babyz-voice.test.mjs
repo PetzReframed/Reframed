@@ -522,6 +522,13 @@ test("a search can change the tone of a full word but cannot recover syllables f
   assert.deepEqual(request(4, 280, 0), {actions: [84, 139], word: true, syllables: [3, 7]});
 });
 
+test("hearing no gives a one-syllable player word tone 3 before stage 4 shortens it", () => {
+  const memory = speechMemory({concepts: [{concept: 31, entries: [{words: [], talk: [[0, [3]]]}]}]});
+  const token = drawnSound([276, 200, 0], random =>
+    wantedToken(memory, 31, false, 4, [27, 120, 28, 33], teachingTones, 50, random, 3));
+  assert.deepEqual(token, {actions: [88]});
+});
+
 test("a missing wanted pronunciation gives a generic sound even when stage 1 can babble for concept zero", () => {
   const memory = speechMemory(wants, {wordStrengths: "[[1,[7,5],50],[3,[5],40]]"});
   assert.deepEqual(wanted(memory, 88, true, 1, 16, 0), [22]);

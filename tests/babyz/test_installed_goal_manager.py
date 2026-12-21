@@ -1226,7 +1226,8 @@ REACT_TO_NO_PLAN = (
     (0x574fa7, ("cmp", "eax, 1")), (0x574fc3, ("cmp", "edx, 2")), (0x574fde, ("call", "dword ptr [edx + 0xf8]")),
     (0x574ff7, ("cmp", "edx, 0x3c")), (0x57501d, ("cmp", "edx, 0x4b")), (0x57502a, ("je", "0x575043")),
     (0x57502e, ("push", "0x14")), (0x575038, ("call", "dword ptr [edx + 0x5b8]")),
-    (0x575056, ("push", "3")), (0x575058, ("push", "0x1f")), (0x575066, ("call", "dword ptr [edx + 0x5a0]")),
+    (0x575052, ("push", "0")), (0x575054, ("push", "0")), (0x575056, ("push", "3")),
+    (0x575058, ("push", "0x1f")), (0x575066, ("call", "dword ptr [edx + 0x5a0]")), (0x57506c, ("push", "1")),
     (0x57507a, ("call", "dword ptr [edx + 0x5a8]")), (0x434977, ("cmp", "dword ptr [ebp - 0x24], -1")),
     (0x434985, ("call", "dword ptr [eax + 0x5cc]")), (0x434bbf, ("call", "dword ptr [edx + 0x394]")),
     # Step 8 deletes the initial emotion as CleanUp does, then adds emotion 1 at strength 1 for rand2(3, 6)
