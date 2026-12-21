@@ -418,6 +418,49 @@ class InstalledActionSchedulerTests(unittest.TestCase):
             self.assertEqual(self.at(address), [("push", state)], hex(address))
             self.assertEqual(self.at(address + 5), [("call", NEW_STATE)], hex(address))
 
+    def test_landing_beside_a_tower_uses_the_first_nearby_host_and_the_turned_side(self):
+        # GetSpriteLocation1 of the baby in the room and the block's own draw point both use slot +0x40.
+        for table in (BABY_VTABLE, 0x6d2734):
+            self.assertEqual(self.slot(table, 0x40), 0x42c6e0)
+        self.assertEqual(self.at(0x58cd1d, 0x5d5a4e, 0x58cdcc, 0x58cecf, 0x58ced3, 0x58cefd),
+                         [("call", "dword ptr [eax + 0x420]"), ("call", "dword ptr [edx + 0x40]"), ("push", "6"),
+                          ("cmp", "dword ptr [ebp - 0x2c], 0"), ("jne", "0x58d004"), ("call", "dword ptr [eax + 0x40]")])
+        # The first block with members and the baby in [x-200, x+200) by [y-200, y+10) ends the search.
+        self.assertEqual(self.at(0x58cf0e, 0x58cf19, 0x58cf25, 0x58cf31, 0x58cf4a, 0x58cf52, 0x58cf5a, 0x58cf62,
+                                 0x58cfca, 0x58cfed),
+                         [("sub", "eax, 0xc8"), ("add", "ecx, 0xc8"), ("sub", "edx, 0xc8"), ("add", "eax, 0xa"),
+                          ("jl", "0x58cf70"), ("jge", "0x58cf70"), ("jl", "0x58cf70"), ("jge", "0x58cf70"),
+                          ("call", "0x5e4978"), ("setg", "al")])
+        # GetSidemostBlockBase appends the host after its members. Compare only blocks on its physics floor
+        # and replace the first match only on a strictly smaller (left) or larger (right) draw x.
+        self.assertEqual(self.at(0x61e532, 0x61e558, 0x61e622, 0x61e62c, 0x61e631, 0x61e634, 0x61e6d2, 0x61e73d),
+                         [("call", "0x5e3a9f"), ("call", "0x5e28f0"), ("call", "0x555010"), ("call", "0x61ae89"),
+                          ("cmp", "dword ptr [esi + 0xc], eax"), ("jne", "0x61e642"), ("jl", "0x61e73f"),
+                          ("jle", "0x61e745")])
+        # More than 200 from the wall, less than 100 from the baby. Opposite turn signs bypass the tie draw.
+        self.assertEqual(self.at(0x58d031, 0x58d03a, 0x58d03f, 0x58d0f5, 0x58d0fa),
+                         [("call", "dword ptr [edx + 0x47c]"), ("push", "1"), ("call", "0x61e25f"),
+                          ("push", "0"), ("call", "0x61e25f")])
+        for start, distance, sign, end in ((0x58d07d, "0x1f0", "jge", "0x58d0e2"), (0x58d12c, "0x1f8", "jle", "0x58d191")):
+            self.assertEqual(self.at(start, start + 6, start + 0x4a, start + 0x51, start + 0x53, start + 0x57),
+                             [("cmp", "edx, 0xc8"), ("jle", end), ("cmp", f"dword ptr [ebp - {distance}], 0x64"),
+                              ("jge", end), ("cmp", "dword ptr [ebp - 0x68], 0"), (sign, end)])
+        self.assertEqual(self.at(0x58d1cc, 0x58d1d9, 0x58d1db, 0x58d1eb),
+                         [("je", "0x58d1f8"), ("je", "0x58d1f8"), ("push", "0x32"), ("call", "dword ptr [eax + 0x394]")])
+
+    def test_held_release_to_a_tower_turns_during_action_538_then_starts_goal_21(self):
+        self.assertEqual(self.at(0x53ad8f, 0x53adbc, 0x53adc3, 0x53aee6, 0x53aeec, 0x53aef1),
+                         [("push", "1"), ("cmp", "dword ptr [eax + 0x4730], 0x64"), ("jge", "0x53af3e"),
+                          ("mov", "byte ptr [ecx + 0x760c], dl"), ("push", "8"), ("call", NEW_STATE)])
+        # The side flag gives -60 or +60. At cue 0 the block target shifts by (4, -19) for ball 24.
+        self.assertEqual(self.at(0x5bf02a, 0x5bf037, 0x5bf04e, 0x5bf058, 0x5bf05b, 0x5bf2d2, 0x5bf2d7),
+                         [("push", "0x21a"), ("call", "dword ptr [edx + 0x8e8]"), ("mov", "dl, byte ptr [ecx + 0x760c]"),
+                          ("and", "edx, 0xffffff88"), ("add", "edx, 0x3c"), ("push", "0"), ("call", "0x4d4774")])
+        self.assertEqual(self.at(0x5bf352, 0x5bf367, 0x5bf3c3, 0x5bf3c6, 0x5bf438, 0x5bf551, 0x5bf553, 0x5bf562, 0x5bf59b),
+                         [("add", "edx, 4"), ("sub", "edx, 0x13"), ("and", "ecx, 8"), ("add", "ecx, 0x10"),
+                          ("mov", "dword ptr [eax + 0x7474], 0x19"), ("push", "0x63"), ("push", "0x15"),
+                          ("call", "0x5a9f57"), ("call", "dword ptr [eax + 0x10]")])
+
     def test_baby_script_declares_the_landing_fall_and_follow_up_actions(self):
         self.assertEqual((self.scp.start_state, self.scp.header_words[0]), (1, 0))
         actions = self.scp.actions

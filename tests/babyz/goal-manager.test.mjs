@@ -1053,6 +1053,20 @@ test("a fall gives the loose block full weight and leaves an intact base to ordi
   assert.deepEqual(search(), [play]);
 });
 
+test("a landing beside a block tower starts plan 25 with an empty hand and no approach", () => {
+  const view = holdPage({turn: -60});
+  const base = {dataset: {toyKind: "block"}};
+  Object.assign(view, {basePoint: toy => toy === base && [320, 420], baseMoved: () => false,
+    playBlocks: tower => view.calls.push(["playBlocks", tower])});
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 21, priority: 99, peer: base});
+  goals.update();
+  const {phase, sprite, plan} = goals.active();
+  assert.deepEqual([phase, sprite, plan.id, plan.step], [2, null, 25, 9]);
+  assert.deepEqual(view.calls.at(-1), ["playBlocks", {base, point: [320, 420], fell: false, anchor: null}]);
+  assert.equal(view.calls.some(([name]) => name === "pickUp" || name === "locomoteToCursor"), false);
+});
+
 test("the block goal keeps its place from the ordinary pickup into plan 25", () => {
   const view = holdPage({turn: -1, words: [40]});
   view.toy.dataset = {toyKind: "block"};

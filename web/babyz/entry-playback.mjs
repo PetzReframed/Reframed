@@ -1118,12 +1118,13 @@ const PLANS = {
       }
     }
   },
-  // BabyPlanPlayBlocks with one block already held (0x570379, jump table at 0x571577). Turn side-on,
-  // play, then ask the player for another. The request's timeout tests the block in the player's hand.
+  // BabyPlanPlayBlocks (0x570379, jump table at 0x571577). A held block needs a turn first.
+  // A landing at a tower supplies the base as the secondary sprite and starts at step 8 (0x570775).
   25(goals, plan, page, goal, start) {
     if (start) {
-      plan.tower = {base: null, point: null, anchor: null, fell: false};
-      goals.setupGoToStep(plan, 4);
+      const base = goal.peer;
+      plan.tower = {base, point: base && page.basePoint(base), anchor: null, fell: false};
+      goals.setupGoToStep(plan, base ? 8 : 4);
     } else if (plan.step === 0) {
       goals.free.look = 0;
       page.unfeel?.(plan.emotion);
@@ -1154,7 +1155,7 @@ const PLANS = {
       if (!plan.held || !page.locomoteToCursor(...(page.turn() > 0 ? [55, 60] : [-60, -55]))) goals.planFailure();
     } else if (plan.step === 8) {
       goals.free.look = 1;
-      if (!page.holding(plan.held) || page.baseMoved(plan.tower)) return goals.planFailure();
+      if ((plan.held && !page.holding(plan.held)) || page.baseMoved(plan.tower)) return goals.planFailure();
       plan.tower.fell = false;
       page.playBlocks(plan.tower);
     } else if (plan.step === 10) {
@@ -2109,7 +2110,7 @@ export function createGoalManager(page) {
     // Phase 1 keeps its goal through the pickup and runs Execute again (0x549115-0x5491fb).
     if (goal.id === 21) {
       goal.priority = 99;
-      if (!page.holding(goal.sprite)) {
+      if (!goal.peer && !page.holding(goal.sprite)) {
         goal.phase = 1;
         goal.ends = false;
         goal.plan.id = 23;
@@ -3392,6 +3393,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       (hands.get(pose).seat().greetings ??= []).push({event: 26, pose: roomPose, toy});
     },
     setWant, wantUrgency, gotConcept, offeredBlock, baseMoved, playBlocks,
+    basePoint: toy => drawPoint(heldRect(toy)),
     // Plan 43. Mark the request to the player separately from the search itself.
     want: () => baby.want?.concept ?? -1,
     markPlayerWant: () => setJustOccurred(baby.dramaEight, baby.ticks, DRAMA_EIGHT.period),
@@ -6020,7 +6022,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // BabyStateHeld tries an unheld Drum, then a Floor Piano and (after the tower test) a book,
     // then type 8, a jar or bowl (0x53abf3-0x53ad42, 0x53af46-0x53b236). An asleep baby skips these drops.
     const ball = scripts?.toyLanding?.ball, scoops = scripts?.frames[671] && pick?.holdBall;
-    if (ball === undefined || !(playsMusic || readsBooks || scoops)) return false;
+    if (ball === undefined || !(playsMusic || blocksLive || readsBooks || scoops)) return false;
     const rect = drawRect(), [x, y] = drawPoint(rect), toys = shownToys();
     // GetSpecialSpriteDroppedOn gives the container and the instruments the same box (0x5930e9-0x59318e).
     function droppedOn(toy) {
@@ -6032,6 +6034,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         measurable(toy) && droppedOn(toy));
     }
     let toy = playsMusic && ((scripts.drum?.ball && instrument("drum")) || instrument("floor-piano"));
+    // BabyStateHeld checks an accessible side of a standing tower before a book (0x53ada0).
+    if (!toy && blocksLive && turn) {
+      const detail = {point: [x, y], turn, room: shellRect(), base: null};
+      scene.dispatchEvent?.(new CustomEvent("babyz-block-side", {detail}));
+      toy = detail.base;
+    }
     if (!toy && readsBooks) {
       // GetBookWeAreDroppedAt measures bottom edges and center x. The nearest book off the shelf
       // wins, by rounded distance between draw points (0x5933c8-0x5935be, 0x5d582e).
@@ -6056,10 +6064,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Floor Piano gives a fixed turn (0x5bbd6c-0x5bbe12, 0x5bc293, 0x604f58-0x604f98).
     const book = toy.dataset.pictureBook !== undefined, drum = toy.dataset.toyKind === "drum";
     const box = heldRect(toy), point = drawPoint(box);
-    const bowl = Boolean(toy.dataset.foodKind);
-    const angle = bowl ? rand2(-10, 10, random) : book ? (turn > 0 ? rand2(120, 127, random) : rand2(-127, -120, random))
+    const bowl = Boolean(toy.dataset.foodKind), tower = toy.dataset.toyKind === "block";
+    const angle = tower ? Math.sign(turn) * 60 : bowl ? rand2(-10, 10, random) : book ? (turn > 0 ? rand2(120, 127, random) : rand2(-127, -120, random))
       : drum ? pointAngle([x, y], point) : -10;
-    seat = {state: "toydrop", toy, book, drum, bowl, angle: angle === 0x7fff ? 0 : angle, glideBall: ball,
+    seat = {state: "toydrop", toy, book, drum, bowl, tower, angle: angle === 0x7fff ? 0 : angle, glideBall: ball,
             target: book ? [point[0], box[3] + 30] : null, ticks: 0, queue: [], neutral: null, shown: null, offered: null};
     goals.free.look = book ? 0 : 1;
     push("landing-");
@@ -6068,14 +6076,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return true;
   }
   function toyDrop() {
-    // States 9, 10 and 11 check action 538's cue 0 before the next pop. The book's target is fixed on
+    // States 8 through 11 check action 538's cue 0 before the next pop. The book's target is fixed on
     // entry, the others at the cue. Only the Drum attaches while universal ball 24 glides
     // (0x5bc44c-0x5bc54d, 0x533294-0x53337b, 0x6050f2-0x605238).
-    const {toy, book, drum, bowl, glideBall} = seat;
+    const {toy, book, drum, bowl, tower, glideBall} = seat;
     if (seat.shown?.id === "landing-" + scripts.toyLanding.cue && (bowl ? floorFood(toy) : toyThere(toy))) {
       const [x, y] = seat.target ?? drawPoint(heldRect(toy));
       const [bx, by] = seat.release = pivotPoint(shownId(), glideBall);
-      seat.glide = descentPositions(translation(), [x - bx, y - by - (bowl ? 25 : book || drum ? 0 : 50)], 25);
+      // For a tower both sides aim ball 24 four pixels right and nineteen above the base (0x5bf345).
+      const offset = tower ? [4, -19] : [0, bowl ? -25 : book || drum ? 0 : -50];
+      seat.glide = descentPositions(translation(), [x - bx + offset[0], y - by + offset[1]], 25);
       if (drum && scene.dataset?.heldToy !== toy.id) {
         takeToy(toy, glideBall);
       }
@@ -6085,15 +6095,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const done = pop();
     if (seat.glide) glide();
     if (!done) return;
-    // A landing replaces the goals with 11, 20 or 22 at priority 99. The book's token carries 1.
+    // A landing replaces the goals with 11, 20, 21 or 22 at priority 99. The book's token carries 1.
     // The instrument remains at +0x47b8 through ResumeAfterHeld (0x5bc5df-0x5bc745,
     // 0x6052ca-0x605476). Both start playing immediately, without a walk.
     if (drum) letGo();
     enterFloor();
     seat.landedAt = toy;
     goals.deleteAll(-1);
-    const sprite = book || bowl ? toy : {type: drum ? 25 : 37, kind: 6, noisy: 100, toy};
-    goals.addGoal({id: bowl ? 11 : book ? 20 : 22, priority: 99, sprite});
+    if (tower) {
+      if (toyThere(toy) && scene.dataset.heldToy !== toy.id) goals.addGoal({id: 21, priority: 99, peer: toy});
+    } else {
+      const sprite = book || bowl ? toy : {type: drum ? 25 : 37, kind: 6, noisy: 100, toy};
+      goals.addGoal({id: bowl ? 11 : book ? 20 : 22, priority: 99, sprite});
+    }
     goals.resumeAfterHeld(true);
     seat.landedAt = null;
   }

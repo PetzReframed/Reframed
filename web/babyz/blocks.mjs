@@ -400,6 +400,33 @@ export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling}) {
   tidy(scene);
 }
 
+// GetSideTowerBlockBaseNearby (0x58ccd6) stops at the first tower whose host is in range. A failed side
+// check ends the tower search too. The turn signs are exclusive, so the original tie draw cannot run.
+function landingBase(scene, {point: [x, y], turn, room: [left, , right]}) {
+  if (!turn) return null;
+  for (const host of roomBlocks(scene)) {
+    if (!host.members.length || !usable(host)) continue;
+    const [l, t, r, b] = host.body.drawRect();
+    const cx = Math.trunc((l + r) / 2), cy = Math.trunc((t + b) / 2);
+    if (x < cx - 200 || x >= cx + 200 || y < cy - 200 || y >= cy + 10) continue;
+    // GetSidemostBlockBase (0x61e25f) compares draw points along the physics floor. The host comes last on ties.
+    const floor = floorHeight(host);
+    let base = null, edge;
+    for (const piece of pieces(host)) {
+      if (rect(piece)[3] !== floor) continue;
+      const [a, , c] = piece.body.drawRect();
+      const px = Math.trunc((a + c) / 2);
+      if (!base || (turn < 0 ? px < edge : px > edge)) {
+        base = piece.body.toy;
+        edge = px;
+      }
+    }
+    const clearance = turn < 0 ? edge - left : right - edge;
+    return clearance > 200 && Math.abs(x - edge) < 100 ? base : null;
+  }
+  return null;
+}
+
 // GetClosestColumnTopBlock (0x5c0ab6) picks the top nearest the baby horizontally. A block covered
 // along any of its width by the next row is not a top (Sprite_Block_X1, 0x61e0f4-0x61e124).
 function closestTop(scene, {base, x}) {
@@ -436,6 +463,7 @@ export function bindBlock(body) {
   if (!rooms.has(scene)) {
     rooms.set(scene, []);
     scene.addEventListener?.("babyz-block-bump", event => bumpBlocks(scene, event.detail));
+    scene.addEventListener?.("babyz-block-side", ({detail}) => { detail.base = landingBase(scene, detail); });
     scene.addEventListener?.("babyz-block-top", ({detail}) => { detail.top = closestTop(scene, detail); });
     scene.addEventListener?.("babyz-draw-order", ({detail}) => blockDrawings(scene, detail));
   }

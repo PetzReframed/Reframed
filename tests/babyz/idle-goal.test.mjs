@@ -447,7 +447,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     ...(voice ? {followUp: 73} : {}),
     ...(spins ? {spins: SPINS, pivotBalls: play ? [71, 72, 4, 119, 120] : walk ? [71, 72, 4] : [71, 72]} : {}),
     ...(instrument ? {drum: {ball: 122, align: 1}, pivotBalls: [71, 72, 4, 122]} : {}),
-    ...(toyLanding ? {toyLanding: {ball: 122, cue: 1}, pivotBalls: [71, 72, 4, 122]} : {}),
+    ...(toyLanding ? {toyLanding: {ball: 122, cue: 1}, pivotBalls: play ? [71, 72, 4, 119, 120, 122] : [71, 72, 4, 122]} : {}),
     ...(walk ? {walk: WALK} : {}), ...(play ? {pickUp: PICK, swat: SWAT} : {}),
     ...(followUps || poop || cry || crawl || (hold && suckle) ? {variants: {
                                                         ...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
@@ -621,7 +621,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall ??= "0,0";
   }
   if (toyLanding) {
-    const pivots = bowl ? "0,0 0,0 0,0 0,60 0,0 0,35" : "0,0 0,0 0,0 0,35";
+    const pivots = bowl || play ? "0,0 0,0 0,0 0,60 0,0 0,35" : "0,0 0,0 0,0 0,35";
     for (let i = 0; i < 26; i++) {
       nodes["landing-" + i] = frame({states: "6,3", pivots, liveFrame: String(2391 + i)});
     }
@@ -5063,6 +5063,58 @@ test("the Floor Piano takes a release before a book and the baby starts playing 
   baby.updates(6);
   assert.ok(keys.length);
   assert.ok(keys.every(hit => hit.musician === baby.room));
+});
+
+function dropByTower({piano = false, book = false, right = false} = {}) {
+  const base = movableToy(520, 680, 35);
+  base.dataset.toyKind = "block";
+  base.dataset.blockStructure = "host";
+  const toys = [base];
+  if (piano) toys.push(roomToy("piano", "floor-piano", 500, 680));
+  if (book) toys.push(pictureBook("book", 500, 680));
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, toyLanding: true, play: true,
+                         hold: true, blocks: true, book, instrument: piano, toys, words: Array(600).fill(right ? 200 : 80)});
+  baby.binding.enter();
+  const checks = [], dispatch = baby.scene.dispatchEvent;
+  baby.scene.dispatchEvent = event => {
+    if (event.type !== "babyz-block-side") return dispatch(event);
+    checks.push(event.detail);
+    event.detail.base = base;
+  };
+  baby.press();
+  baby.pointer("pointermove", 500, 610);
+  baby.pointer("pointerup", 500, 610);
+  return {baby, checks, toys};
+}
+
+test("a reachable tower takes the landing before a book and the baby starts empty-handed", () => {
+  for (const right of [false, true]) {
+    const {baby, checks} = dropByTower({book: true, right});
+    assert.equal(checks.length, 1);
+    assert.deepEqual(checks[0].room, [0, 0, 1024, 768]);
+    assert.equal(Math.sign(checks[0].turn), right ? 1 : -1);
+    baby.updates(26);
+    assert.equal(baby.at(), "translate(524 626)");
+    assert.equal(baby.turn(), right ? "60" : "-60");
+    assert.deepEqual(baby.resumes(), ["playBlocks"]);
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+  }
+});
+
+test("an instrument takes the landing before the tower", () => {
+  const {baby, checks} = dropByTower({piano: true});
+  baby.updates(26);
+  assert.equal(checks.length, 0);
+  assert.deepEqual(baby.resumes(), ["playMusic"]);
+});
+
+test("putting a tower away during landing leaves the baby free to play", () => {
+  const {baby, toys} = dropByTower();
+  baby.update();
+  toys.length = 0;
+  baby.updates(30);
+  assert.ok(!baby.resumes().includes("playBlocks"));
+  assert.deepEqual(baby.sent("toy-baby-hold"), []);
 });
 
 test("a Drum takes the landing before the piano, attaches at the cue and starts playing without docking", () => {
