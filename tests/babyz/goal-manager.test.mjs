@@ -1303,6 +1303,62 @@ test("plan 41 throws at the hand at a percent of 50, at once for a baby turned t
   assert.deepEqual([failed.active().id, turning.words], [-1, []]);
 });
 
+function hoardingBaby() {
+  const view = holdPage({words: [40]});
+  const next = {...view.toy}, remaining = [view.toy, next];
+  Object.assign(view, {
+    findHoardingSprite: () => remaining.shift(),
+    inHand: () => false,
+    haulTo: () => [780, 650],
+    giftWord: toy => toy === view.toy ? {actions: [120, 126]} : null,
+    reply: (word, action) => view.calls.push(["name", word.actions, action]),
+  });
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 13, priority: 75});
+  goals.update();
+  return {view, goals, next};
+}
+
+test("gathering toys returns to the same spot, names the toy on the way and goes back for another", () => {
+  const {view, goals, next} = hoardingBaby();
+  const {toy, words, calls} = view;
+  assert.deepEqual([goals.active().phase, goals.active().plan.id], [2, 23]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(calls.at(-1), ["pickUp", true]);
+  toy.held = true;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual([goals.active().phase, goals.active().plan.id], [3, 16]);
+  assert.deepEqual(calls.at(-1), ["locomoteToPoint", [780, 650]]);
+  assert.deepEqual(goals.free, {look: 1, talk: true});
+  calls.length = 0;
+  words.push(4, 0, 0, 40);
+  goals.update();
+  assert.deepEqual(calls, []);
+  goals.update();
+  goals.setPlanStepStatus(3);
+  toy.held = false;
+  goals.update(); // The last drop frames can still name the toy.
+  assert.deepEqual(calls, [["name", [120, 126], 120], ["drop", false], ["name", [120, 126], 120]]);
+  goals.setPlanStepStatus(3);
+  assert.equal(goals.active().sprite, next);
+  assert.equal(goals.active().plan.id, 23);
+  assert.deepEqual(words, []);
+  goals.setPlanStepStatus(4);
+  assert.deepEqual(goalsOf(goals), []);
+});
+
+test("losing a toy on the way to the pile ends collection without a drop or another pickup", () => {
+  const {view, goals} = hoardingBaby();
+  goals.setPlanStepStatus(3);
+  view.toy.held = true;
+  goals.setPlanStepStatus(3);
+  view.toy.held = false;
+  view.calls.length = 0;
+  goals.update();
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.deepEqual(goalsOf(goals), []);
+});
+
 function giftPage({missing = false, word = null} = {}) {
   const view = holdPage({words: missing ? [] : [40]});
   const peer = {}, goals = createGoalManager(view);

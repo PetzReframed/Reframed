@@ -665,7 +665,7 @@ export function drawGoal(todo, rand15) {
 // The goals the page plays by registry index, with the name its babyz-resume-after-held event gives, and the plan each
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
 const GOAL_IDS = {babble: 0, bathtub: 1, bringSpriteToSprite: 2, changingTable: 3, chaseSprite: 4, cry: 5, dropSprite: 6, eat: 7,
-                  faceToFace: 10, highchair: 12, idle: 14, inCrib: 15,
+                  faceToFace: 10, highchair: 12, hoardSprites: 13, idle: 14, inCrib: 15,
                   lookAroundAtToys: 17, onPillow: 18, pictureBook: 20, playBlocks: 21, playMusic: 22,
                   playWithSprite: 23, poop: 24, reactToClothing: 25,
                   reactToMusic: 27, reactToNo: 28, reactToSound: 29, sitOnCouch: 31, sleep: 32, slideDownSlide: 33, suckleSprite: 34,
@@ -1329,6 +1329,24 @@ const PLANS = {
       }
     } else if (plan.step === 8) goals.planSuccess();
   },
+  // BabyPlanHoardSprite (0x56e21e). Walk to the same point with each toy.
+  // Step 1 checks the hand. Step 4 puts it down with the two-action drop.
+  16(goals, plan, page, {sprite}) {
+    if (plan.step === 0) {
+      goals.free.look = 1;
+      if (!page.locomoteToPoint(page.haulTo())) return goals.planFailure();
+    } else if (plan.step === 1 && page.heldSprite() !== sprite) return goals.planFailure();
+    else if (plan.step === 4) {
+      goals.free.look = 1;
+      plan.resume = 0;
+      if (page.heldSprite() !== sprite || !page.drop(false)) return goals.planFailure();
+    } else if (plan.step === 8) return goals.planSuccess();
+    // On a running step the baby may say the toy's name (0x56e3ba-0x56e4d8).
+    if (plan.step % 4 === 1 && percent(page) < 1) {
+      const word = page.giftWord(sprite);
+      if (word) page.reply(word, word.actions[0]);
+    }
+  },
   // BabyPlanDropSprite (0x56bb12, babyz/toys.md#playing-with-the-toy), the plan of goal 6. Step 0 sets byte 0x760c and
   // calls DropSprite1 with no target (slot +0x7c8, 0x52bda3), whose state 15 ends the step with status 3. Step 4
   // rewards the baby, which the page leaves out as for the other plans, and succeeds. On a page that does not play
@@ -1930,6 +1948,7 @@ export function createGoalManager(page) {
     // of a plan that succeeded (3) or failed (4) becomes 5 (BabyGoalBabble::Execute, 0x54321a).
     if (goal.id === 2) return executeBring(goal);
     if (goal.id === 7) return executeEat(goal);
+    if (goal.id === 13) return executeHoard(goal);
     if (goal.id === 21 && goal.status === 3 && goal.phase === 1 && page.holding(goal.sprite)) again(goal);
     if (goal.id === 23) executePlay(goal);
     if (goal.id === 37) executeThrow(goal);
@@ -2020,6 +2039,27 @@ export function createGoalManager(page) {
     goal.plan.id = goal.ends ? 2 : 23;
     goal.plan.target = goal.peer;
     page.started("bringSpriteToSprite");
+  }
+  function executeHoard(goal) {
+    // BabyGoalHoardSprites (0x546841). Only a successful drop resets phase 3
+    // to zero for a new toy. A failed plan ends the whole goal.
+    if (goal.status === 4) {
+      goal.status = 5;
+      return;
+    }
+    if (goal.status === 3) {
+      if (goal.phase === 3) goal.phase = 0;
+      again(goal);
+    }
+    if (goal.phase === 0) goal.sprite = page.findHoardingSprite();
+    if (!goal.sprite || !page.toyThere(goal.sprite) || page.inHand(goal.sprite)) {
+      goal.status = 5;
+      return;
+    }
+    const held = page.heldSprite() === goal.sprite;
+    goal.phase = held ? 3 : 2;
+    goal.plan.id = held ? 16 : 23;
+    page.started("hoardSprites");
   }
   function executeEat(goal) {
     // Goal 7 keeps its place through pickup. A fresh goal here would make the
@@ -3241,12 +3281,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     heldSprite: () => carried && scene.dataset?.heldToy !== carried.id ? carried : null,
     playsHeld: () => holdsLive && seat?.state === "floor",
     drop: dropSprite,
-    drawPlayPoint() {
-      const [left, , right, bottom] = shellRect();
-      const x = rand2(left + 100, right - 100, random);
-      return [x, rand2(floorAt(x) + 25, bottom - 100, random)];
+    drawPlayPoint, locomoteToPoint,
+    haulTo: () => haulTo,
+    findHoardingSprite() {
+      const toys = hoardingToys();
+      return toys.length ? toys[(random() >> 2) % toys.length] : null;
     },
-    locomoteToPoint,
     // The throw and the bring (babyz/toys.md#throwing-the-toy): the hand's point, which the page takes for the
     // cursor's draw point, whether it lies left of the baby's draw point, LocomoteToSprite1 with the cursor in
     // locomotion mode 0, ThrowHeldSpriteAtSprite1 and WaitAndWatchSprite2.
@@ -7301,11 +7341,31 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // A search outside context 0 takes the ordinary priority (0x54886c-0x548870).
     return {sprite: nearest, weight: toyPlayWeight(baby.goalTraits, bonus), priority: 75};
   }
+  function drawPlayPoint() {
+    const [left, , right, bottom] = shellRect();
+    const x = rand2(left + 100, right - 100, random);
+    return [x, rand2(floorAt(x) + 25, bottom - 100, random)];
+  }
+  function looseToys() {
+    return shownToys().filter(toy => toy !== carried && scene.dataset?.heldToy !== toy.id &&
+      toy.dataset.blockStructure !== "member" && !rootedToy(toy) && measurable(toy));
+  }
+  // GetHaulToPoint uses the same bounds as the play point. Keep one per visit
+  // (0x583dc3, 0x58e90b, 0x58ef20), drawing it only on the first eligible search.
+  let haulTo = null;
+  function hoardingToys() {
+    const [x, y] = haulTo ??= drawPlayPoint();
+    // GetHoardingSprite (0x58ea40) takes toys of size at most 99 whose
+    // location is more than 100 pixels from the point, after rounding.
+    return looseToys().filter(toy => {
+      const [tx, ty] = toyTranslation(toy);
+      return Number(toy.dataset.toySize) <= 99 && Math.round(Math.hypot(tx - x, ty - y)) > 100;
+    });
+  }
   function findGift() {
     // FindSmallDesktopToy passes AdjMatch 2 (size <= limit) with favorites disabled.
     // GenericFindDesktopToyMatch picks one random match (0x596f45, 0x5970dd, 0x594a46).
-    const toys = shownToys().filter(toy => toy !== carried && scene.dataset?.heldToy !== toy.id &&
-      toy.dataset.blockStructure !== "member" && !rootedToy(toy) && measurable(toy));
+    const toys = looseToys();
     for (const limit of [40, 80]) {
       const matches = toys.filter(toy => Number(toy.dataset.toySize) <= limit);
       if (matches.length) return matches[(random() >> 2) % matches.length];
@@ -9082,11 +9142,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The goals the page draws from in a search of `context`, for the draw rectangle in the prepared room, the shell
     // rectangle at g_ShlGlobals + 0x5c0.
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
+    // BabyGoalHoardSprites checks care before the other toy filters (0x546316–0x54643e).
+    // Omit an empty search here to avoid a recursive redraw when no toy remains.
+    const hoard = context === 3 && carryLive && seat?.state === "floor" && !voice?.cry && !areWeAsleep() &&
+      baby.development[3] >= 7 && okToDoStuff() && energy() >= 25 && hoardingToys().length;
     const todo = searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height], Boolean(voice?.cry),
                              poopDue(), cries ? () => cryFilter(context) : null, context === 3 ? playFilter : null,
                              context === 3 ? blockFilter : null,
                              context === 1 && canSleep ? energy() : null, baby, clock.performance?.now() ?? 0);
     if (context === 3) {
+      // Goal 13 precedes Idle (14) even when Babble is outside the inset.
+      if (hoard) todo.splice(todo.findIndex(goal => goal.name === "idle"), 0, {name: "hoardSprites", weight: 50});
       considerStanding(todo);
       considerWant(todo, context);
     }
@@ -10510,6 +10576,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // shows it, and a frame the slider chooses is shown as it was prepared. It ends a thrown toy's flight and lets the
     // toy's physics go on (0x58e615, SetPhysical(1) at 0x58e64d), as the flight's end does (landFlight).
     stopDescent();
+    haulTo = null;
     fallingTears.forEach(dryTear);
     faceForward();
     letGo();

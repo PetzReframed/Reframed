@@ -127,6 +127,61 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("mov", "dword ptr [ecx + 0x38], edx"), ("mov", "dword ptr [eax + 0x34], 2"),
                           ("mov", "dword ptr [ecx + 0x4c], 0xffffffff"), ("call", "dword ptr [edx + 0x50]")])
 
+    def test_hoarding_needs_grasp_seven_and_a_small_toy_away_from_the_collection_point(self):
+        self.assertEqual(self.slot(0x6cdf60, 0xc), 0x546294)
+        # Ordinary search, no crying, awake and well enough to play, grasp at least 7, energy at least 25.
+        self.assertEqual(self.at(0x546316, 0x546326, 0x546337, 0x546355, 0x546407, 0x546411, 0x54641a, 0x54641e),
+                         [("cmp", "dword ptr [ebp + 0xc], 3"), ("cmp", "dword ptr [ecx + 0x5490], -1"),
+                          ("call", "dword ptr [eax + 0x418]"), ("call", "dword ptr [edx + 0x8c8]"), ("push", "3"),
+                          ("call", "dword ptr [edx + 0x624]"), ("cmp", "dword ptr [ebp - 0x20], 7"), ("jge", "0x546427")])
+        self.assertEqual(self.at(0x546427, 0x546435, 0x54643b, 0x54643e, 0x5467a0, 0x5467a6),
+                         [("push", "0"), ("call", "dword ptr [edx + 0x84c]"), ("cmp", "eax, 0x19"), ("jge", "0x546447"),
+                          ("mov", "dword ptr [ecx], 0x4b"), ("mov", "dword ptr [ebp - 0x14], 0x32")])
+        # InitBabySprite and SwitchToNewEnvironment both keep GetHaulToPoint's result.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x9b4), 0x58ef20)
+        self.assertEqual(self.at(0x583dc3, 0x583dd4, 0x583dda, 0x58e90b, 0x58e919, 0x58e91f),
+                         [("call", "dword ptr [edx + 0x9b4]"), ("mov", "dword ptr [eax + 0x51a8], ecx"),
+                          ("mov", "dword ptr [eax + 0x51ac], edx")] * 2)
+        self.assertEqual(self.at(0x58ef29, 0x58ef42, 0x58ef52, 0x58ef56, 0x58ef7c, 0x58ef8d, 0x58ef94, 0x58ef98),
+                         [("mov", "dword ptr [ebp - 4], 0x64"), ("sub", "ecx, dword ptr [ebp - 4]"),
+                          ("add", "eax, dword ptr [ebp - 4]"), ("call", "0x4f9165"), ("call", "dword ptr [edx + 0x78]"),
+                          ("sub", "ecx, dword ptr [ebp - 4]"), ("add", "edx, 0x19"), ("call", "0x4f9165")])
+        # GetHoardingSprite matches kind 6 and size <= 99, then takes a random toy beyond 100.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x9b0), 0x58ea40)
+        self.assertEqual(self.at(0x58eb2f, 0x58eb39, 0x58eb43, 0x58eb87, 0x58eb91, 0x58eb9b),
+                         [("mov", "dword ptr [ebp - 0x94], 6"), ("mov", "dword ptr [ebp - 0x90], 0"),
+                          ("mov", "dword ptr [ebp - 0x8c], 0"), ("mov", "dword ptr [ebp - 0xa0], 0x63"),
+                          ("mov", "dword ptr [ebp - 0x9c], 2"), ("mov", "dword ptr [ebp - 0x98], 8")])
+        self.assertEqual(self.at(0x58ec51, 0x58ec6c, 0x58ec72, 0x58ec75, 0x58ecb6, 0x58edad, 0x58edb3, 0x58edb7),
+                         [("call", "dword ptr [eax + 0x420]"), ("call", "dword ptr [edx + 0x954]"), ("cmp", "eax, 0x64"),
+                          ("jle", "0x58ecad"), ("jg", "0x58edad"), ("call", "dword ptr [0x6c842c]"), ("sar", "eax, 2"),
+                          ("idiv", "dword ptr [ebp - 0x58]")])
+
+    def test_hoarding_alternates_pickup_and_delivery_and_can_name_the_toy(self):
+        self.assertEqual((self.slot(0x6cdf60, 4), self.slot(0x6ce3ec, 4)), (0x546841, 0x56e21e))
+        # Goal 13 selects plan 23 or 16 according to the hand. Success advances from
+        # phase 2 to 3 or resets to zero for the next toy. Failure ends the goal.
+        self.assertEqual(self.at(0x546884, 0x5468a4, 0x546a3a, 0x546a84, 0x546a9a, 0x546ab1, 0x546abd, 0x546afe),
+                         [("je", "0x546afb"), ("call", "dword ptr [edx + 0x9b0]"), ("mov", "edx, dword ptr [ecx + 0x39fc]"),
+                          ("mov", "dword ptr [ecx + 0x44], 0x17"), ("mov", "dword ptr [eax + 0x44], 0x10"),
+                          ("mov", "dword ptr [edx + 0x3c], 3"), ("mov", "dword ptr [eax + 0x3c], 0"),
+                          ("mov", "dword ptr [eax + 0x34], 5")])
+        self.assertEqual([self.slot(0x56e552, 4 * step) for step in (0, 1, 4, 8)],
+                         [0x56e27d, 0x56e2c2, 0x56e303, 0x56e339])
+        self.assertEqual(self.at(0x56e287, 0x56e295, 0x56e29e, 0x56e2a8, 0x56e2b7, 0x56e2d7, 0x56e2f6),
+                         [("call", "dword ptr [eax + 0x514]"), ("call", "dword ptr [edx + 0x858]"),
+                          ("mov", "ecx, dword ptr [eax + 0x51ac]"), ("mov", "eax, dword ptr [edx + 0x51a8]"),
+                          ("call", "dword ptr [edx + 0x7e8]"), ("call", "dword ptr [edx + 0x444]"),
+                          ("call", "dword ptr [edx + 0x58]")])
+        # Resume at step zero. Clear the drop flag for the short choice of scripts.
+        self.assertEqual(self.at(0x56e316, 0x56e320, 0x56e327, 0x56e331),
+                         [("mov", "dword ptr [eax + 0x4c], 0"), ("mov", "byte ptr [ecx + 0x760c], 0"),
+                          ("push", "0"), ("call", "dword ptr [eax + 0x7c8]")])
+        self.assertEqual(self.at(0x56e3ba, 0x56e3d6, 0x56e41b, 0x56e455, 0x56e462, 0x56e48a, 0x56e4bf, 0x56e4d8),
+                         [("cmp", "eax, 1"), ("cmp", "edx, 1"), ("cmp", "eax, 0x1e"), ("call", "dword ptr [edx + 0x3d4]"),
+                          ("jne", "0x56e4de"), ("cmp", "edx, 0x32"), ("call", "dword ptr [edx + 0x5a0]"),
+                          ("call", "dword ptr [edx + 0x5a8]")])
+
     def test_a_zero_impression_and_two_throw_lists_gate_the_playmate_search(self):
         # GenerateNewGoal skips self, AlreadyInvolvedWith and any relationship other than zero.
         self.assertEqual((self.slot(BABY_VTABLE, 0x8c4), self.slot(BABY_VTABLE, 0x75c)), (0x5605d8, 0x57df68))

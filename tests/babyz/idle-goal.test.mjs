@@ -1039,6 +1039,69 @@ test("later tickle updates repeat the call only below one percent", () => {
   assert.equal(second.state.voice.token, 23);
 });
 
+function collectingBaby({toy = movableToy(500, 690, 99), stage = 7, energy = 25, draw = 225, held = false} = {}) {
+  const baby = idleBaby({entry: "24,24", sit: 3, crawl: true, live: true, spins: true, walk: true,
+                         play: true, hold: true, carry: true, greetings: true, toys: [toy],
+                         stored: {development: `1,0,0,${stage}`, energy: String(energy)}, words: Array(640).fill(0)});
+  unmindful(baby.state);
+  baby.state.emotions = null;
+  baby.nodes[toy.id] = toy;
+  if (held) baby.handTakes(toy.id);
+  baby.moveTo(500, 650);
+  // GetHaulToPoint picks (780,650). The ordinary draw passes Babble at 201.
+  baby.words.fill(draw * 4);
+  baby.words.unshift(680 * 4, 25 * 4);
+  baby.entered();
+  return baby;
+}
+
+test("gathering toys enters the ordinary draw after Babble at grasp 7 and energy 25", () => {
+  for (const [draw, goal] of [[200, "babble"], [201, "hoardSprites"], [250, "hoardSprites"], [251, "idle"]]) {
+    assert.equal(collectingBaby({draw}).resumes()[0], goal);
+  }
+  const taken = movableToy(500, 690);
+  taken.dataset.babyHolder = "playmate1-";
+  for (const options of [{stage: 6}, {energy: 24}, {toy: movableToy(500, 690, 100)}, {held: true}, {toy: taken},
+                         {toy: movableToy(680, 650)}, {toy: movableToy(680, 660)}]) {
+    assert.notEqual(collectingBaby(options).resumes()[0], "hoardSprites");
+  }
+  assert.equal(collectingBaby({toy: movableToy(680, 661)}).resumes()[0], "hoardSprites");
+});
+
+test("the player or another baby taking a collection target during the reach keeps the toy", () => {
+  for (const player of [true, false]) {
+    const toy = movableToy(500, 690), baby = collectingBaby({toy});
+    assert.equal(baby.resumes()[0], "hoardSprites");
+    assert.ok(baby.updates(3).flat().includes("pick-247-2")); // Cue 2 has found a reachable toy.
+    if (player) baby.handTakes(toy.id);
+    else toy.dataset.babyHolder = "playmate1-";
+    baby.words.fill(0);
+    baby.updates(10);
+    assert.deepEqual(baby.sent("toy-baby-hold"), []);
+    assert.deepEqual(baby.sent("toy-baby-drop"), []);
+    assert.equal(baby.resumes().at(-1), "babble");
+    assert.equal(toy.getAttribute("transform"), "translate(500 690)");
+  }
+});
+
+test("a baby gathers a loose toy, crawls with it and puts it down by the chosen point", () => {
+  const toy = movableToy(500, 690), baby = collectingBaby({toy}), shown = [];
+  for (let i = 0; i < 64 && !baby.sent("toy-baby-drop").length; ++i) {
+    shown.push(...baby.update());
+    if (baby.href().startsWith("#carry-384-")) {
+      assert.equal(baby.heldBall(), "119");
+      assert.equal(toy.getAttribute("transform"), heldPlace(baby));
+    }
+  }
+  // Frame 0 aligns the next stride. Four complete strides close the gap.
+  assert.equal(shown.filter(id => id === "carry-384-3").length, 4, shown.join(", "));
+  assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: toy.id}]);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: toy.id}]);
+  assert.equal(baby.heldBall(), undefined);
+  const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).map(Number);
+  assert.ok(Math.round(Math.hypot(x - 780, y - 650)) <= 100, toy.getAttribute("transform"));
+});
+
 function directedThrow({value = 0, grasp = 4, size = 40, lastThrow, reply, away = false} = {}) {
   const toy = movableToy(500, 690, size), options = {entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
     walk: true, play: true, hold: true, carry: true, greetings: true, toys: [toy], now: () => 4_000_000};
