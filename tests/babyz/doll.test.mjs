@@ -15,7 +15,7 @@ function events() {
   };
 }
 
-function playroom(records = new Map(), large = false) {
+function playroom(records = new Map(), large = false, center = null) {
   const timers = new Set(), draws = [], toys = [], shown = [];
   const name = large ? "Big Teddy Bear" : "Panda Bear", kind = large ? "big-teddy-bear" : "panda-bear";
   const clock = {
@@ -48,7 +48,7 @@ function playroom(records = new Map(), large = false) {
     const toy = {
       ...events(), id: "playroom-" + kind, ownerDocument: doc, closest: () => scene,
       dataset: {doll: name, room: "Playroom", toyKind: kind, toySize: large ? "100" : "75"},
-      transform: "translate(95 140)", setPointerCapture() {},
+      transform: `translate(${(center ?? [95, 140]).join(" ")})`, setPointerCapture() {},
       getAttribute(key) { return this[key]; }, setAttribute(key, value) { this[key] = value; },
       removeAttribute(key) { delete this[key]; },
       querySelectorAll(selector) { return this.frame && !selector.includes("=") ? [this.frame] : []; },
@@ -56,6 +56,7 @@ function playroom(records = new Map(), large = false) {
       center() { return this.transform.match(/-?\d+/g).map(Number); },
       grip() { return this.dataset.toyHold.split(",").map((n, i) => Number(n) + this.center()[i]); },
     };
+    if (center) toy.dataset.placement = [...center, ...center, 40, 80].join(",");
     toy.ownerSVGElement = {
       viewBox: {baseVal: {width: 256, height: 240}}, getScreenCTM: () => ({inverse() {}}),
       createSVGPoint: () => ({matrixTransform() { return this; }}), querySelector: () => toy,
@@ -82,6 +83,33 @@ function playroom(records = new Map(), large = false) {
           take() { return takeFromCloset(doc, {toy: kind, pointer: {...hand, target: toys[0]}}, clock); },
           baby(type, fields) { doc.dispatchEvent({type: "babyz-toy-baby-" + type, detail: {toy: toys[0].id, ...fields}}); }};
 }
+
+test("an imported doll starts within reach at each room edge and stays there on a cancelled pickup", () => {
+  for (const [point, expected] of [[[-500, -500], [10, 10]], [[254, 239], [246, 230]], [[5, 96], [10, 96]]]) {
+    const room = playroom(new Map(), false, point), [toy] = room.toys;
+    assert.deepEqual(toy.center(), expected);
+    const [clientX, clientY] = expected;
+    toy.dispatchEvent({type: "pointerdown", ...hand, clientX, clientY});
+    assert.equal(toy.frame.pose.action, 6);
+    toy.dispatchEvent({type: "pointercancel", ...hand, clientX, clientY});
+    room.finish();
+    assert.deepEqual(toy.center(), expected);
+    room.clock.dispatchEvent({type: "pagehide"});
+    assert.equal(room.records.size, 0);
+  }
+});
+
+test("a saved doll keeps its browser pose or fits its initial pose when the record is invalid", () => {
+  const point = [254, 239], {toys: [model]} = playroom(new Map(), false, point);
+  const key = "babyz:Playroom:toy:" + model.id + ":" + model.dataset.placement;
+  const records = new Map();
+  for (const [rect, center, action] of [[[90, 142, 110, 158], [100, 150], 3], [[251, 230, 271, 246], [246, 230], 4]]) {
+    records.set(key, JSON.stringify({pose: 3, yaw: 8, rect}));
+    const {toys: [toy]} = playroom(records, false, point);
+    assert.deepEqual(toy.center(), center);
+    assert.equal(toy.frame.pose.action, action);
+  }
+});
 
 test("Clean Up Toyz returns the Panda Bear but leaves the room's only Big Teddy Bear", () => {
   for (const large of [false, true]) {

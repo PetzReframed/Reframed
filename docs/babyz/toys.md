@@ -1344,6 +1344,7 @@ The [installation comparison](../../tests/babyz/test_installed_chest.py) follows
 
 | Bug | Summary |
 | --- | --- |
+| [Imported dolls could start outside the room](bugs/port/imported-dolls-could-start-outside-the-room.md) | The first live pose now fits inside the room so the player can pick the doll up. |
 | [Building at the side of a tower](bugs/port/building-at-the-side-of-a-tower.md) | The baby could land beside an outer column and lose track of its top. |
 | [The Rattle went quiet in a baby’s hand](bugs/port/baby-held-rattle.md) | A baby can shake the Rattle after picking it up or taking it from the player. |
 | [Copied picture frames fell off the wall](bugs/port/copied-picture-frames-fell-off-the-wall.md) | Camera and closet copies could only rest on the floor, even in a room with a free wall. |

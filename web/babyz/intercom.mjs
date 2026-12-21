@@ -1333,6 +1333,14 @@ export function bindNurseryToy(toy, clock = globalThis, startingScene) {
   // The Cuckoo Clock's update, once web/babyz/cuckoo-clock.mjs runs it.
   let timekeeper = null;
   if (validRect) toy.setAttribute("transform", `translate(${rect[0] - left} ${rect[1] - top})`);
+  else if (doll && toy.dataset.placement) {
+    // Imported dolls have only a centre until the first live pose is drawn. Fit its bounds as ClipToPlaypen
+    // does, without treating the starting placement as a move by the player (babyz/nursery.md).
+    const [x, y] = translation();
+    const {left, top, right, bottom} = frameBounds(rest);
+    const cx = Math.max(-left, Math.min(width - right, x)), cy = Math.max(-top, Math.min(height - bottom, y));
+    if (cx !== x || cy !== y) toy.setAttribute("transform", `translate(${cx} ${cy})`);
+  }
   function translation() {
     return /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
   }
