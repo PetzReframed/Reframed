@@ -42,6 +42,15 @@ class Tags(HTMLParser):
         self.tags.append((tag, dict(attrs)))
 
 
+def toy_attributes(svg):
+    """Read a movable toy's two opening tags without decoding its frame images."""
+    end = svg.index(">", svg.index("<g ")) + 1
+    (outer, view), (inner, toy) = Tags(svg[:end]).tags
+    if outer != "svg" or inner != "g":
+        raise AssertionError("Expected a movable toy SVG and its group.")
+    return view, toy
+
+
 class RoomToyTests(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()

@@ -22,6 +22,7 @@ from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names, room_records
+from tests.babyz.test_room_toys import toy_attributes
 from tools.babyz.closet import CLOSETS, closet_toys
 from tools.babyz.nursery_browser import filmstrip_group, frame_hook_audio, movable_toy_view, saved_toy_placements
 from tools.babyz.nursery_picture import frame_photo
@@ -267,7 +268,9 @@ class RebuiltPictureFrameTests(unittest.TestCase):
         picture = PeFile(game / "Resource/BabyzRez.dll").get("BMP", "PICTURE2")
         model = movable_toy_view(game, 1024, 768, colors, "Red Picture Frame", center=(639, 68), nursery_picture=picture)
         self.assert_frame_poses(model, nursery=True)
-        self.assertIn('data-wall-frame="" transform="translate(511 -63)"', model)
+        _, frame = toy_attributes(model)
+        self.assertEqual(frame["data-wall-frame"], "")
+        self.assertEqual(frame["transform"], "translate(511 -63)")
         self.assertEqual(re.findall(r'data-inset="([^"]*)"', model),
                          [f"79,{top},100,70" for top in (97, 91, 91, 91, 91, 94, 97, 98, 97)])
 

@@ -22,6 +22,7 @@ from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap
 from tests.babyz.room_fixture import attic_names, room_records
+from tests.babyz.test_room_toys import toy_attributes
 from tools.babyz.chest import CHEST_FOLDER, CHESTS
 from tools.babyz.closet import CLOSETS, TOY_KINDS, closet_toys
 from tools.babyz.nursery_browser import SEED_GROUPS, SEEDS, filmstrip_group, movable_toy_view, saved_toy_placements
@@ -503,19 +504,28 @@ class RebuiltGardenTests(unittest.TestCase):
                     dx, dy = centering_offset({"left": left, "top": top, "right": right, "bottom": bottom},
                                               points[name])
                     element = view(html, toy_id)
-                    self.assertTrue(element.startswith(
-                        f'<svg class="movable-toy" viewBox="0 0 1024 768"><g id="{toy_id}" '
-                        f'data-toy-kind="{TOY_KINDS[name]}" tabindex="0" role="button" aria-label="{name}" '
-                        f'aria-pressed="false" data-room="Back Yard" data-toy-size="100" '
-                        f'transform="translate({dx} {dy})">'), element[:300])
+                    frame, toy = toy_attributes(element)
+                    self.assertEqual(frame, {"class": "movable-toy", "viewbox": "0 0 1024 768"})
+                    self.assertEqual(toy["id"], toy_id)
+                    self.assertEqual(toy["data-toy-kind"], TOY_KINDS[name])
+                    self.assertEqual((toy["role"], toy["tabindex"], toy["aria-pressed"]), ("button", "0", "false"))
+                    self.assertEqual(toy["aria-label"], name)
+                    self.assertEqual(toy["data-room"], "Back Yard")
+                    self.assertEqual(toy["data-toy-size"], "100")
+                    self.assertEqual(toy["transform"], f"translate({dx} {dy})")
                     self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
                                      [group for group, count in groups.items() for _ in range(count)])
                 # The seed's hidden model names no size and holds the groups a plant shows.
                 element = view(html, "back-yard-tulip-seed")
-                self.assertTrue(element.startswith(
-                    '<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="back-yard-tulip-seed" '
-                    'data-toy-kind="tulip-seed" tabindex="0" role="button" aria-label="Tulip" aria-pressed="false" '
-                    'data-room="Back Yard" transform="translate('), element[:300])
+                frame, toy = toy_attributes(element)
+                self.assertEqual(frame, {"class": "movable-toy", "display": "none", "viewbox": "0 0 1024 768"})
+                self.assertEqual(toy["id"], "back-yard-tulip-seed")
+                self.assertEqual(toy["data-toy-kind"], "tulip-seed")
+                self.assertEqual((toy["role"], toy["tabindex"], toy["aria-pressed"]), ("button", "0", "false"))
+                self.assertEqual(toy["aria-label"], "Tulip")
+                self.assertEqual(toy["data-room"], "Back Yard")
+                self.assertNotIn("data-toy-size", toy)
+                self.assertTrue(toy["transform"].startswith("translate("))
                 self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), seed_frames)
                 self.assertIn('<div class="scene" data-room="Back Yard" '
                               'data-seed-ground="0,464,1023,767;0,273,113,463;423,326,790,463;938,329,1023,463">', html)
