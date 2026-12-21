@@ -1240,6 +1240,17 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   const physics = toyPhysics();
   const {elasticity} = physics;
+  // A closet copy can start with the room toy's attributes. Use its own draws or restored values
+  // for the baby's comparison. Imported placements already supply all 39 original adjectives.
+  if (toy.dataset?.toyAdjectives && toy.dataset.placement === undefined) {
+    const values = toy.dataset.toyAdjectives.split(",");
+    if (toy.dataset.toySize !== undefined) values[8] = toy.dataset.toySize;
+    if (materials) {
+      values[10] = physics.friction;
+      values[26] = elasticity;
+    }
+    toy.dataset.toyAdjectives = values.join(",");
+  }
   // ToySprite3D::Toss and Rest change the Rattle's friction while it moves (babyz/toys.md#the-rattle). The page keeps
   // the friction it rests with.
   let {friction} = physics;

@@ -947,6 +947,9 @@ class InstalledEventSearchTests(unittest.TestCase):
         decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
         decoder.skipdata = True
         found = set()
+        # Keep the fixed assignments from this pass for the attributes on a fresh copy.
+        from tools.babyz.nursery_browser import FRESH_TOY_ADJECTIVES
+        fixed = {name: {} for name in FRESH_TOY_ADJECTIVES}
         for path in (Path(GAME_DIR) / "Resource/Toyz").glob("*.toy"):
             with pefile.PE(str(path), fast_load=True) as module:
                 for section in module.sections:
@@ -957,12 +960,17 @@ class InstalledEventSearchTests(unittest.TestCase):
                         if op != "call" or not args.endswith("+ 0x23c]"):
                             continue
                         prior = code[max(0, i - 8):i]
-                        index = next(args for _, _, op, args in reversed(prior) if op == "push")
+                        pushes = [args for _, _, op, args in prior if op == "push"]
+                        index = pushes[-1]
                         if index == "ecx":
                             self.assertTrue(any(op == "mov" and args == "ecx, 0xb" for _, _, op, args in prior))
                         elif int(index, 0) in (30, 32):
                             found.add((path.name, address))
+                        elif path.stem in fixed and int(index, 0) in FRESH_TOY_ADJECTIVES[path.stem]:
+                            if len(pushes) >= 2 and (pushes[-2].isdigit() or pushes[-2].startswith("0x")):
+                                fixed[path.stem][int(index, 0)] = int(pushes[-2], 0)
         self.assertEqual(found, {("Blue Brush.toy", 0x1241), ("Blue Brush.toy", 0x125e)})
+        self.assertEqual(fixed, FRESH_TOY_ADJECTIVES)
 
     def test_toy_attitude_combines_adjective_similarity_and_the_class_association(self):
         # Blocks, music, ordinary play, sleep and talking compare the sprite to (100, 100).

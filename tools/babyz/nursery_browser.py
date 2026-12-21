@@ -642,12 +642,30 @@ def dropper_frames(game_dir: Path, colors: list[str]) -> list[str]:
     return images
 
 
-# The fixed values of InitToyExtraCode plus AlpoSprite's common defaults. A new Drum separately draws
-# six values. Leave those unknown until a saved copy supplies its own (babyz/toys.md).
-INSTRUMENT_ADJECTIVES = {
-    "Floor Piano": {0: 6, 2: 37, 6: 5, 7: 8, 8: 100, 9: 50, 10: 50, 19: 10, 21: 50, 22: 0,
-                    23: 10, 24: 10, 26: 10, 34: 100, 38: 0},
-    "Drum": {0: 6, 2: 25, 6: 0, 7: 8, 8: 100, 21: 50, 22: 0, 34: 100, 38: 0},
+# Fixed SetAdjValue calls in each module's InitToyExtraCode. Slot 2 is the type. Slots 6 and 7
+# are states. Slot 29 is Comforting and 34 NiceNoisy (babyz/autonomous-play.md#how-the-baby-weighs-play).
+# The page fills in the individual copy's size, friction and bounce when it draws or restores them.
+FRESH_TOY_ADJECTIVES = {
+    "Floor Piano": {2: 37, 6: 5, 7: 8, 9: 50, 10: 50, 19: 10, 23: 10, 24: 10, 26: 10, 34: 100},
+    "Drum": {2: 25, 6: 0, 7: 8, 34: 100},
+    "Beach Ball": {2: 2, 6: 0, 7: 8},
+    "Rubber Star Ball": {2: 2, 6: 4, 7: 9},
+    "Rubber Duo Ball": {2: 2, 6: 6, 7: 9},
+    "Rattle": {2: 45, 6: 0, 7: 8},
+    "Block Bucket": {2: 7, 6: 0, 7: 8},
+    "Block": {2: 6, 6: 0, 7: 8},
+    "Red Toy Car": {2: 1, 6: 2, 7: 8, 25: 60, 36: 100, 37: 60},
+    "Firetruck": {2: 57, 6: 0, 7: 8},
+    "Train": {6: 0, 7: 8},
+    "Plane": {6: 0, 7: 8},
+    "Intercom": {2: 32, 6: 0, 7: 8},
+    "Rubber Ducky": {2: 14, 6: 0, 7: 10, 29: 50},
+    "Stuffed Man": {2: 14, 6: 0, 7: 10, 29: 50},
+    "Dogz Plush": {2: 23, 6: 9, 7: 10, 29: 50},
+    "Catz Plush": {2: 13, 6: 8, 7: 10, 29: 50},
+    "White Pillow": {2: 40, 6: 0, 7: 10},
+    "Blue Pillow": {2: 40, 6: 5, 7: 10},
+    **{doll: {2: 24, 6: 0, 7: 10, 29: 100} for doll in DOLLS},
 }
 
 
@@ -686,11 +704,13 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         settings += f' data-friction="{friction}" data-elasticity="{elasticity}"'
     elif toy_name in NEW_TOY_GRAVITY:
         settings += f' data-gravity="{NEW_TOY_GRAVITY[toy_name]}"'
-    if placement is not None and placement.adjectives:
-        settings += f' data-toy-adjectives="{",".join(map(str, placement.adjectives))}"'
-    elif toy_name in INSTRUMENT_ADJECTIVES:
-        fixed = INSTRUMENT_ADJECTIVES[toy_name]
-        settings += f' data-toy-adjectives="{",".join(str(fixed.get(i, -1)) for i in range(39))}"'
+    adjectives = placement.adjectives if placement is not None else ()
+    if not adjectives and (fixed := FRESH_TOY_ADJECTIVES.get("Block" if toy_name in BLOCKS else toy_name)):
+        # InitToy sets kind 6. AlpoSprite starts with gravity 50, floor offset 0 and slot 38 at 0.
+        values = {0: 6, 8: size if size is not None else -1, 21: NEW_TOY_GRAVITY.get(toy_name, 50), 22: 0, 38: 0, **fixed}
+        adjectives = tuple(values.get(i, -1) for i in range(39))
+    if adjectives:
+        settings += f' data-toy-adjectives="{",".join(map(str, adjectives))}"'
     if toy_name in DOLLS or toy_name in TURNING_TOYS:
         path = game_dir / "Resource/Toyz" / f"{toy_name}.toy"
         if path.is_file():

@@ -505,6 +505,29 @@ test("the Firetruck, Rubber Ducky and Sponge handle a slow drop without adding t
   }
 });
 
+test("a new toy fills in its per-copy attributes and a saved room import keeps the entire original set", () => {
+  const values = Array(39).fill(-1);
+  values[2] = 2;
+  values[6] = 6;
+  values[7] = 9;
+  const toy = ballToy("playroom-duo-ball-closet-1", {toyKind: "duo-ball", room: "Playroom", toyAdjectives: values.join()});
+  const words = [12, 8, 8];
+  bindNurseryToy(toy, clockWith(keptIn(new Map()), () => words.shift() / 32768).clock);
+  values[8] = 38;
+  values[10] = 33;
+  values[26] = 92;
+  assert.equal(toy.dataset.toyAdjectives, values.join());
+  assert.deepEqual(words, []);
+
+  values[10] = 24;
+  values[19] = 58;
+  values[26] = 77;
+  const imported = ballToy("playroom-duo-ball-4", {toyKind: "duo-ball", room: "Playroom", toyAdjectives: values.join(),
+    placement: "12,26,48,62,24,77", friction: "24", elasticity: "77", toySize: "38"});
+  bindNurseryToy(imported, clockWith(keptIn(new Map()), () => assert.fail("an imported ball drew new values")).clock);
+  assert.equal(imported.dataset.toyAdjectives, values.join());
+});
+
 test("the Playroom's Firetruck hangs from the ball's anchor and keeps the friction and bounce its module draws", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pagehide} = clockWith(keptIn(records), () => 0);
@@ -1349,13 +1372,18 @@ test("a Beach Ball from the Playroom closet keeps its bounce and goes back witho
   const saved = JSON.stringify({rect: [12, 26, 48, 62], friction: 10, elasticity: 98});
   const records = new Map([[yard, saved]]);
   const store = {...keptIn(records), removeItem: key => records.delete(key)};
-  const {clock, pagehide} = clockWith(store, () => 8 / 32768);
+  let word = 0;
+  const {clock, pagehide} = clockWith(store, () => word / 32768);
   const frames = toyGroups(["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["UsedG", 2], ["UsedH", 1], ["UsedA", 1]);
   const page = framedPlayroom("beach-ball", frames, "RestingA 0");
   page.own.ownerSVGElement.setAttribute("display", "none");
-  Object.assign(page.own.dataset, {toySize: "100", gravity: "30"});
+  const initial = {toySize: "100", gravity: "30", toyAdjectives: Array(39).fill(-1).join()};
+  Object.assign(page.own.dataset, initial);
   bindNurseryToy(page.own, clock);
+  word = 8;
   const copy = takeCopy(page, clock);
+  assert.equal(page.own.dataset.toyAdjectives.split(",")[26], "90");
+  assert.equal(copy.dataset.toyAdjectives.split(",")[26], "92");
   assert.deepEqual(page.shown(copy), ["GrabbedA 0"]);
   assert.deepEqual([copy.dataset.toySize, copy.dataset.gravity], ["100", "30"]);
   const hand = {...HAND, clientX: 216, clientY: 244};
@@ -1368,9 +1396,10 @@ test("a Beach Ball from the Playroom closet keeps its bounce and goes back witho
 
   const second = playroomPage("beach-ball"), reload = clockWith(store, () => 0);
   second.own.ownerSVGElement.display = "none";
-  Object.assign(second.own.dataset, {toySize: "100", gravity: "30"});
+  Object.assign(second.own.dataset, initial);
   bindMovableToys(second.doc, reload.clock);
   const restored = second.doc.getElementById(copy.id);
+  assert.equal(restored.dataset.toyAdjectives, copy.dataset.toyAdjectives);
   assert.equal(restored.transform, "translate(88 154)");
   putBack(restored, reload.clock, reload.advance);
   assert.deepEqual(second.toys, [second.own]);

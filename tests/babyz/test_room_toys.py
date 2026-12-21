@@ -144,7 +144,8 @@ class RoomToyTests(unittest.TestCase):
                          ["translate(15 25)", "translate(43 29)", "translate(54 25)"])
         self.assertEqual((first["data-toy-size"], other["data-toy-size"]), ("67", "45"))
         self.assertEqual(first["data-placement"], "20,30,20,30,62,84,29,-2")
-        self.assertNotIn("data-toy-adjectives", model)
+        fields = tuple(map(int, model["data-toy-adjectives"].split(",")))
+        self.assertEqual((fields[2], fields[6], fields[7], fields[8], fields[21], fields[26]), (2, 0, 8, 100, 30, -1))
         for group, record in ((first, beach), (other, other_record)):
             self.assertEqual(tuple(map(int, group["data-toy-adjectives"].split(","))),
                              struct.unpack_from("<39i", record, 0x220))
@@ -995,6 +996,9 @@ class RoomToyTests(unittest.TestCase):
                                      if tag[1].get("data-toy-kind") == kind)
             self.assertEqual((group["id"], group["aria-label"], group["data-room"], group["data-toy-size"]),
                              (f"playroom-{kind}", name, "Playroom", "100"))
+            fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+            self.assertEqual((fields[2], fields[6], fields[7], fields[29]),
+                             (23, 9, 10, 50) if kind == "dogz-plush" else (13, 8, 10, 50))
             self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
             start = html.index(f'id="playroom-{kind}"')
             self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]),
@@ -1046,6 +1050,9 @@ class RoomToyTests(unittest.TestCase):
                                  if tag[1].get("data-toy-kind") == "toy-car")
         self.assertEqual((group["id"], group["aria-label"], group["data-room"], group.get("data-toy-size")),
                          ("playroom-toy-car", "Red Toy Car", "Playroom", None))
+        fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+        self.assertEqual((fields[2], fields[6], fields[7], fields[8], fields[25], fields[36], fields[37]),
+                         (1, 2, 8, -1, 60, 100, 60))
         self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
         # Each group of each heading, SW first as the car's constructor faces it, then the turns, with RestingSW alone
         # shown (babyz/toys.md#the-red-toy-car).
@@ -1266,6 +1273,8 @@ class RoomToyTests(unittest.TestCase):
             self.assertGreater(index, bucket)
             self.assertEqual((group["aria-label"], group["data-room"], group.get("data-toy-size")),
                              ("Block", "Playroom", None))
+            fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+            self.assertEqual((fields[2], fields[6], fields[7], fields[8]), (6, 0, 8, -1))
             self.assertEqual((tags[index - 1][0], tags[index - 1][1]["class"], tags[index - 1][1].get("display")),
                              ("svg", "movable-toy", "none"))
         # A model holds the frame a new block shows, the four ways a block is knocked off, the two rolls its bounce
