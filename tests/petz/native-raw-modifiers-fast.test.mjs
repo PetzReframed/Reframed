@@ -72,6 +72,27 @@ test('raw frame fast paths in body/leg extension and ball modifiers match the fo
   assert.ok(completed > 600 && failed > 200, `coverage ${completed} completed, ${failed} failed`);
 });
 
+test('packed Move and Project targets stay live across rotation and ball-count reads', () => {
+  const move = new Int32Array([0, 12, -4, 8, 0]);
+  const project = new Int32Array([0, 0, 100]);
+  const params = { field12904: 1, field12908: move, field1b26c: 1, field1b270: project };
+  const frame = {
+    points: [[0, 0, 0], [0, 0, 0]],
+    rotations: [Object.defineProperty([0, 0, 0], 1, { get() { move[0] = 1; return 0; } })],
+  };
+  const node = { field164: 1, fieldc: { field184: params },
+    get field150() { project[1] = 1; project[2] = 50; return 2; } };
+  const modifiers = NEW_BALLS.createNativeRawBallModifiers({}, {
+    getRawFrameNode: () => node,
+    getRawModificationHeader: () => ({ fieldae: [1], field496: [1], fieldc66: [0] }),
+    lockRawFrameMemory: () => 1, getRawFramePointer: () => frame, unlockRawFrameMemory() {},
+  });
+  modifiers.moveBallz(1, 0);
+  assert.deepEqual(frame.points, [[0, 0, 0], [12, -4, 8]]);
+  modifiers.projectBallz(1, 0);
+  assert.deepEqual(frame.points, [[0, 0, 0], [6, -2, 4]]);
+});
+
 test('packed Move and Project rules match the checked accessors through truncated rows', () => {
   for (let seed = 1; seed <= 260; seed++) {
     assert.deepEqual(run(NEW_LEGS, NEW_BALLS, seed, true), run(OLD_LEGS, OLD_BALLS, seed, true), `seed ${seed}`);
