@@ -7,6 +7,18 @@ from tests.petz.room_performance_server import runtime_evidence
 
 
 class ManyPetsFrameDeliveryTests(unittest.TestCase):
+    def test_one_adoption_in_a_pair_leaves_one_preview_for_the_last_round(self):
+        from tests.petz.check_browser_many_pets import Game, INSERT
+
+        game = Mock()
+        game.area.side_effect = ['Adoption Center', 'Adoption Center', 'Family Room'] * 2
+        game.native.return_value = {'x': 20, 'y': 10}
+        game.page.locator.return_value.last.get_attribute.return_value = '163'
+        game.state.side_effect = [{'roster': [1]}, {'roster': [1, 2]}]
+        self.assertEqual(len(Game.adopt(game, 2, [5, 6])), 2)
+        previews = [args[1] for args, _ in game.native.call_args_list if args[0] == INSERT]
+        self.assertEqual(previews, [[0, 5], [1, 6], [0, 6]])
+
     def test_frame_cost_is_subtracted_from_its_own_tick(self):
         # The slowest frame and the slowest non-frame work are on different ticks.
         budget = update_budget([90, 70, 50], [60, 10, 0])

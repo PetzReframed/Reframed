@@ -281,13 +281,15 @@ class Game:
         self.wait(5); self.help_boxes()
 
     def adopt(self, count, breeds, named=0, insert=INSERT):
-        """Rounds of two Adoption Center pets each until `count` more pets are adopted; returns the names used.
+        """Rounds of up to two Adoption Center pets until `count` more pets are adopted; returns the names used.
         `insert` puts a preview pet in a slot (INSERT, or a caller's variant of it with the same arguments)."""
         names = []
         while len(names) < count:
             if self.area() != 'Adoption Center': self.request('Adoption Center')
             self.help_boxes()
-            for slot in (0, 1):
+            # If just one preview was adopted in an earlier round, the
+            # last round needs one slot to reach the exact household size.
+            for slot in range(min(2, count - len(names))):
                 self.native(insert, [slot, breeds[(named + len(names) + slot) % len(breeds)]])
             self.wait(10); self.help_boxes()
             # Adopt Now (Sprite_Adpt button 2). A preview pet or a walk-in stray standing in front of the button takes
