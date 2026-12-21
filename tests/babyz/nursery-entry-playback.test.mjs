@@ -628,6 +628,46 @@ test("startup draws X first then samples the inclusive Y range from that column'
   }
 });
 
+test("fresh room entry picks one of four sitting scripts once per play and keeps the chosen sequence", () => {
+  const row = dataset => ({dataset, hidden: true, setAttribute() { this.hidden = true; },
+                           removeAttribute() { this.hidden = false; }});
+  const frames = [31, 32].map(frame => row({frame}));
+  const alternate = ["21", "22"].map(alternateFrame => row({alternateFrame}));
+  const control = () => ({addEventListener(type, run) { this[type] = run; }});
+  const play = control(), slider = control(), number = {};
+  const room = {setAttribute(name, value) { if (name === "href") this.href = value; }};
+  const nodes = {"pose-play": play, "pose-frame": slider, "pose-number": number, "room-entry-pose": room,
+    "pose-variant": {}, "entry-alternate-0": {dataset: {liveFrame: "21"}}};
+  const random = [12, 0, 4, 8], pending = new Set();
+  const clock = {
+    Math: {random() { assert.ok(random.length); return random.shift() / 32768; }},
+    matchMedia: () => ({matches: false}),
+    setTimeout(run) { pending.add(run); return run; },
+    clearTimeout(run) { pending.delete(run); },
+  };
+  const strips = {"#baby-pose g[data-frame]": frames, "#baby-pose g[data-alternate-frame]": alternate};
+  const doc = {querySelectorAll: key => strips[key] ?? [], getElementById: id => nodes[id], addEventListener() {}};
+  bindEntryPlayback(doc, clock);
+  assert.equal(room.href, "#entry-alternate-0");
+  assert.equal(number.value, "21");
+  assert.equal(nodes["pose-variant"].textContent, "3");
+  assert.equal(alternate[0].hidden, false);
+  for (const tick of pending) { pending.delete(tick); tick(); }
+  assert.equal(room.href, "#entry-alternate-1");
+  assert.equal(number.value, "22");
+  for (let i = 0; i < 3; i++) {
+    play.click();
+    assert.equal(nodes["pose-variant"].textContent, String(i));
+    assert.equal(frames[0].hidden, false);
+    assert.equal(alternate[1].hidden, true);
+    assert.equal(room.href, "#entry-reference-0");
+  }
+  assert.equal(random.length, 0);
+  slider.valueAsNumber = 1;
+  slider.input();
+  assert.equal(pending.size, 0);
+});
+
 test("room entry plays the selected frame sequence once and scrubbing cancels replay", () => {
   const frames = [28, 27, 26].map(frame => ({
     dataset: {frame}, setAttribute() { this.hidden = true; }, removeAttribute() { this.hidden = false; },

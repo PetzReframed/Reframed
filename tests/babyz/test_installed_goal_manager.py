@@ -386,6 +386,11 @@ class InstalledGoalManagerTests(unittest.TestCase):
             self.assertEqual((code[:4].hex(), code[6], struct.unpack_from("<I", code, 7)[0]), ("837d0801", 0xb8, action))
 
     def test_the_entry_s_and_the_arrival_s_goals_end_with_their_plans(self):
+        # InitBabySprite pushes its entry through BabySprite::PushScript with no fixed script.
+        self.assertEqual(self.at(0x58629c), [("call", "dword ptr [edx + 0x8e8]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x8e8), 0x58baf8)
+        self.assertEqual(self.at(0x58bb7e, 0x58bb8c), [("push", "-1"), ("call", "dword ptr [edx + 0xc4]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0xc4), 0x4d8c29)
         for address, expected in ENTRY_CODE:
             self.assertEqual(self.at(address), [expected], hex(address))
 

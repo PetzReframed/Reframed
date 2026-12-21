@@ -4,7 +4,7 @@ The pages draw the baby live in the browser, every frame of it, with the ball ra
 
 ## The frame
 
-A fresh Nursery enters the baby as adopted index 0, which plays action 2 of `SCP/BABY`, and the page shows the action's first variant, frames 5691 to 5709 ([pickup and landing](poses-and-saves.md#pickup-and-landing)). The comparison of one frame draws frame 5691, which the page's prepared pose view holds as `entry-reference-0`, drawn by [`pose_preview.py`](../../tools/babyz/pose_preview.py). The pages draw every frame that they show of the baby ([on the pages](#on-the-pages)).
+A fresh Nursery enters the baby as adopted index 0, which plays action 2 of `SCP/BABY`, and the page shows the action's first variant, frames 5691 to 5709 ([pickup and landing](poses-and-saves.md#pickup-and-landing)). The [stock house](autonomous-play.md#fresh-entry) can also draw frames 5672 to 5690 from the fourth script. The comparison of one frame draws frame 5691, which the page's prepared pose view holds as `entry-reference-0`, drawn by [`pose_preview.py`](../../tools/babyz/pose_preview.py). The pages draw every frame that they show of the baby ([on the pages](#on-the-pages)).
 
 ## The converted frame
 

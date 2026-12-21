@@ -11239,7 +11239,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     descentTimer = clock.setTimeout(reveal, 30);
   }
-  function enter() {
+  function enter(entry = "entry-reference-") {
     // InitBabySprite turns a baby to rand2(-32, 32) at once, after it drew its place (SetFudgerNow, VA
     // 0x585c29-0x585c4b). The first frame then moves the model origin as any frame at a new turn does (showFrame).
     faceForward();
@@ -11254,19 +11254,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (doc.getElementById("entry-reference-0")?.dataset.liveFrame !== undefined) {
       turn = rand2(-32, 32, random);
-      const [dx, dy] = showFrame("entry-reference-0"), [x, y] = translation();
+      const [dx, dy] = showFrame(entry + "0"), [x, y] = translation();
       roomPose.setAttribute("transform", `translate(${x + dx} ${y + dy})`);
     }
     // InitBabySprite tests the time of the toy (+0x9548c), not the food, for a whole day before
     // giving the food a 30 percent chance to change (0x585c86-0x585cfb).
     if (first && now() - baby.favoriteToyTime >= 86400 && percentChance(30)) pickFavoriteFood(percentChance(50));
   }
-  function restart() {
+  function restart(entry) {
     // Play entry shows the entry again, and the baby starts over from it with goal 8 as at the page's start, so that
     // the update after the entry draws its next goal (entered).
     stopDescent();
     fallingTears.forEach(dryTear);
-    enter();
+    enter(entry);
     goals.deleteAll(-1);
     goals.setProcessing(true);
     goals.begin(8, 99);
@@ -11477,15 +11477,25 @@ export function bindEntryPlayback(doc, clock = globalThis) {
     roomPose.setAttribute("transform", `translate(${x} ${y})`);
   }
   const number = doc.getElementById("pose-number");
-  let shown = 0;
+  // The first three scripts of action 2 share their frames. Choose once for the entire
+  // entry. The pose inspector and rooms without the fourth script keep the selected variant.
+  const alternate = doc.querySelectorAll("#baby-pose g[data-alternate-frame]");
+  function chooseEntry() {
+    if (alternate.length !== frames.length || !doc.getElementById("entry-alternate-0")) return "entry-reference-";
+    const variant = (Math.floor(clock.Math.random() * 32768) >> 2) % 4;
+    doc.getElementById("pose-variant").textContent = String(variant);
+    return variant === 3 ? "entry-alternate-" : "entry-reference-";
+  }
+  const autoplay = roomPose && !clock.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let shown = frames[0], entry = autoplay ? chooseEntry() : "entry-reference-";
   const playback = createEntryPlayback(frames.length, index => {
-    frames[shown].setAttribute("display", "none");
-    frames[index].removeAttribute("display");
-    shown = index;
+    shown.setAttribute("display", "none");
+    shown = entry === "entry-alternate-" ? alternate[index] : frames[index];
+    shown.removeAttribute("display");
     slider.value = String(index);
-    number.value = frames[index].dataset.frame;
+    number.value = shown.dataset.alternateFrame ?? shown.dataset.frame;
     // The baby the player sees: on the house page this id goes with the player from room to room (house-travel.mjs).
-    doc.getElementById("room-entry-pose")?.setAttribute("href", "#entry-reference-" + index);
+    doc.getElementById("room-entry-pose")?.setAttribute("href", "#" + entry + index);
   }, clock);
   // The baby of the room the player is in, and the one baby's update count, scripts and voice, which go with it from
   // room to room (babyz/travel.md#one-baby-in-every-room).
@@ -11515,16 +11525,17 @@ export function bindEntryPlayback(doc, clock = globalThis) {
     playback.seek(slider.valueAsNumber);
   });
   doc.getElementById("pose-play").addEventListener("click", () => {
-    shownBaby()?.restart();
+    entry = chooseEntry();
+    shownBaby()?.restart(entry);
     playback.play();
   });
-  babies.get(roomPose)?.enter();
+  babies.get(roomPose)?.enter(entry);
   // The update after the entry ends the entry's goal and draws the next one (babyz/autonomous-play.md#fresh-entry).
   // With reduced motion the entry does not play, and the goals start an update after the page binds.
   // The baby's expression and its blinks run in the entry's updates too.
   if (babies.get(roomPose)) playback.onEnd = () => shownBaby()?.entered();
   playback.onUpdate = () => shownBaby()?.update();
-  if (roomPose && !clock.matchMedia("(prefers-reduced-motion: reduce)").matches) playback.play();
+  if (autoplay) playback.play();
   else if (roomPose) playback.settle();
 }
 

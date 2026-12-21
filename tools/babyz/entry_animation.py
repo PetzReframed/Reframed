@@ -1354,7 +1354,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     include_grab: bool = False, include_books: bool = False, include_tray: bool = False,
                     include_blocks: bool = False, include_slide: bool = False, include_couch: bool = False,
                     include_pillow: bool = False, include_speech: bool = False, include_standing: bool = False,
-                    include_greetings: bool = False, include_carry: bool = False, include_voices: bool = False) -> dict:
+                    include_greetings: bool = False, include_carry: bool = False, include_voices: bool = False,
+                    include_entry_choices: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1553,6 +1554,13 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                             idle, sitting, lifts = (idle_groups(sources, master, candidate.get("cribGroups", {}))
                                                     if scripts else ([], {}, {}))
                             if idle:
+                                # The live house starts in action 2. Three scripts share the prepared strip.
+                                # Keep the fourth as one more group, using the same frame clock and pickup.
+                                if include_entry_choices and action_id == 2 and pose_variant == 0:
+                                    choices = [motion_frames(source.scripts[i]) for i in source.actions[2].scripts]
+                                    if (len(choices) == 4 and choices[0] == choices[1] == choices[2]
+                                            and len(choices[3]) == len(choices[0])):
+                                        idle += chair_frames(sources, master, [("entry-alternate-", 2, 24, 24, 3)])
                                 # BabyGoalPause uses the same sitting groups and eye cues as idle.
                                 scripts.update(metascripts(sources, (48,)))
                                 candidate["scripts"] = {"actions": scripts, "frames": sitting}
@@ -1938,6 +1946,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     lifts = {**lifts, 23: WALK_LIFT, WALK_STATE: WALK_LIFT}
                                 for prefix, start, end, frames in idle:
                                     pickup = six if end == 6 else lifts.get(LIFT_STATES.get(start, start), six)
+                                    if prefix == "entry-alternate-":
+                                        pickup = "held-reference-"
                                     # The hand lifts a baby in state 9 or 11 with action 54 (VA 0x594312).
                                     if prefix.startswith("eat-held-"):
                                         pickup = lifts[2]

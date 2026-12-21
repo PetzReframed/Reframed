@@ -667,6 +667,20 @@ class InstalledCrawlTests(CrawlInputs):
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to rebuilt Babyz files or an installation.")
 class RebuiltCrawlActionTests(CrawlInputs):
+    def test_fresh_entry_keeps_the_fourth_script_and_the_same_lift_from_sitting(self):
+        entry = entry_animation(self.module, self.script_bytes, 0, 0, pose_variant=0, include_held=True,
+                                include_chair=True, include_crib=True, include_reach=True, include_entry_choices=True)
+        view, second, third, fourth = entry["candidates"]
+        self.assertEqual(view["frames"], second["frames"])
+        self.assertEqual(view["frames"], third["frames"])
+        self.assertNotEqual(view["frames"], fourth["frames"])
+        self.assertEqual(len(view["frames"]), len(fourth["frames"]))
+        self.assertEqual(view["initialPickupAction"], 17)
+        self.assertEqual(view["idleGroups"]["entry-alternate-"], {"states": (24, 24), "pickup": "held-reference-"})
+        alternate = [(name, number) for name, (number, _) in zip(view["heldIds"], view["heldFrames"], strict=True)
+                     if name.startswith("entry-alternate-")]
+        self.assertEqual(alternate, [(f"entry-alternate-{i}", number) for i, number in enumerate(fourth["frames"])])
+
     def test_asking_to_be_picked_up_uses_one_copy_of_each_gesture_and_its_transitions(self):
         from tools.babyz.entry_animation import BATH_CUES, REQUEST_GROUPS
 

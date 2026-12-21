@@ -212,6 +212,28 @@ def check_voices(page):
         assert clip.ok and clip.body()[:4] in (b"fLaC", b"RIFF"), url
 
 
+def check_entry_scripts(page):
+    # Play the fourth script, then one of the three that use the default strip.
+    # Check the renderer's hit geometry while each first frame is still on screen.
+    for draw, group in ((12, "entry-alternate-"), (4, "entry-reference-")):
+        result = page.evaluate("""draw => {
+          const regular = Math.random;
+          try {
+            Math.random = () => { Math.random = regular; return draw / 32768; };
+            document.getElementById("pose-play").click();
+          } finally {
+            Math.random = regular;
+          }
+          const href = document.getElementById("room-entry-pose").getAttribute("href");
+          const frame = document.getElementById(href.slice(1));
+          const rows = document.querySelectorAll("#baby-pose g:not([display])");
+          const shown = rows[0].dataset;
+          const aligned = rows.length === 1 && (shown.frame ?? shown.alternateFrame) === frame.dataset.liveFrame;
+          return [href, Boolean(frame.dataset.holdCenter), frame.dataset.states, aligned];
+        }""", draw)
+        assert result == ["#" + group + "0", True, "24,24", True], result
+
+
 def check_progress(page):
     check_voices(page)
     panel = page.locator("#babyz-storage")
@@ -1300,6 +1322,7 @@ def check(url):
             assert len({f["src"] for f in hands if f["src"].startswith("./assets/")}) == 4
             try:
                 check_menu_bar(page)
+                check_entry_scripts(page)
                 check_progress(page)
                 check_import(page)
                 check_code_adoption(page)
