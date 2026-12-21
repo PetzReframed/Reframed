@@ -21,7 +21,7 @@ import {createNativePetStateGaze} from './native-pet-state-gaze.js';
 import {createNativeFudgerControls} from './native-fudger-controls.js';
 import {createNativePetEmotions,NATIVE_EMOTION_MANAGER_VTABLE} from './native-pet-emotions.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
-import {canBorrowNativeSnapshot,nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {allocateNativeAutomaticBytes,canBorrowNativeSnapshot,nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeActorStorage,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
@@ -36,7 +36,9 @@ const areaTable=t=>t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||t==
 const attachment=['field3b64'];
 export function canShortenHolderQuery(world,actor){
  if(!canBorrowNativeSnapshot(nativeRuntimeMemoryFor(actor),world)||
-    'invokeNativePetTargetRemovalVirtual' in world||'getNativeSpriteHolderQueryStackBytes' in world||
+    'invokeNativePetTargetRemovalVirtual' in world||
+    ('getNativeSpriteHolderQueryStackBytes' in world&&
+     Object.getOwnPropertyDescriptor(world,'getNativeSpriteHolderQueryStackBytes')?.value!==allocateNativeAutomaticBytes)||
     'invokeNativeGoalCandidateOwnerVirtual' in world||'invokeNativeSceneCandidateActorVirtual' in world||
     'invokeNativePetAreaExitVirtual' in world||'invokeUnknownNativeSpriteHolderVirtual' in world)return false;
  const s=actor.execution;

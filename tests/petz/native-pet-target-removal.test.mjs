@@ -23,6 +23,11 @@ test('the live Alpo attachment can shorten a forced search until its getter is r
  s.field0={address:0x5b88c0};
  s.field3b58.fieldc=world.global66a820;
  assert.equal(canShortenHolderQuery(world,actor),true);
+ world.getNativeSpriteHolderQueryStackBytes=allocateNativeAutomaticBytes;
+ assert.equal(canShortenHolderQuery(world,actor),true);
+ world.getNativeSpriteHolderQueryStackBytes=n=>allocateNativeAutomaticBytes(n);
+ assert.equal(canShortenHolderQuery(world,actor),false);
+ world.getNativeSpriteHolderQueryStackBytes=allocateNativeAutomaticBytes;
  let observed=false;
  Object.defineProperty(s,'field3b64',{get(){observed=true;return world.global66a820;}});
  assert.equal(canShortenHolderQuery(world,actor),false);
@@ -31,6 +36,7 @@ test('the live Alpo attachment can shorten a forced search until its getter is r
 test('forced cleanup keeps the same pointer sequence as the full holder query',()=>{
  for(const count of [0,1,50]){
   const {api,h,m,world,actor}=roomFixture(),scene=world.global66a820,target={};
+  world.getNativeSpriteHolderQueryStackBytes=allocateNativeAutomaticBytes;
   scene.field114=count;
   if(count){
    scene.field110=world.allocateNativePetConstruction(count*4);
