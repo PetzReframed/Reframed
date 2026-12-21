@@ -123,7 +123,7 @@ A tired baby can sit down, yawn and fall asleep without being picked up. On the 
 
 **Seeing a soft toy.** A baby [looking around](autonomous-play.md#lookaroundattoys) or [finding a wanted toy](autonomous-play.md#asking-for-the-player-or-looking-for-a-toy) can send itself event 21 with that toy first and the empty sprite second. Sleep can join the draw with ordinary play. The baby settles where it is. A glance that names the cursor second cannot start sleep. A [pillow landing](toys.md#the-white-and-blue-pillow) has its own goals.
 
-After the container check, a baby whose saved trait 5 exceeds 50 can [pass up the toy](autonomous-play.md#finicky-toy-choices). This check comes before the filter requires Soft (adjective 23) of at least 75 and an empty second sprite (`0x54d093–0x54d384`). At a neutral attitude toward the toy, 50, its match of 51 adds 17 before the energy multiplier (`0x54d1f0–0x54d24f`, `0x54d6c6–0x54d6f7`). The weights become 420 below energy 10 and 42 from 10 to 29.
+After the container check, a baby whose saved trait 5 exceeds 50 can [pass up the toy](autonomous-play.md#finicky-toy-choices). This check comes before the filter requires Soft (adjective 23) of at least 75 and an empty second sprite (`0x54d093–0x54d384`). A third of the [match to that toy](autonomous-play.md#how-the-baby-weighs-play) adds to the weight before the energy multiplier (`0x54d1f0–0x54d24f`, `0x54d6c6–0x54d6f7`). At a neutral attitude the match of 51 adds 17, giving 420 below energy 10 and 42 from 10 to 29.
 
 - The White and Blue Pillows set Soft to 90–100 (toy module RVA `0x1378`). So do the Teddy Bear, Panda Bear, Clown Doll and both Rag Dolls (`0x1258`). The Big Teddy Bear leaves Soft unset.
 - The Sponge, Rag and Towel set it to 80–90 (RVAs `0x12f8`, `0x13b7`, `0x13b8`). The Dogz and Catz Plush only reach 55–65.
@@ -200,7 +200,7 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 
 - Automatic speech and cries in the hand, the held state's other speech requests, the crib's cry of action 630 and `IncrementSoothed`. The landing keeps the freedom to talk set by the held sleep level ([the voice off the floor](autonomous-play.md#the-voice-off-the-floor)).
 - The other scripts of 577, 628 and 483, and how `PushScript` chooses among them.
-- How a baby's learned associations with particular soft toys affect the sleep goal's weight.
+- How the baby learns new associations with soft toys during play. The page uses the associations it loads.
 - The [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration and the rules of [the illness](illness.md#loading).
 - The page counts the updates for the test by 14 and the cursor's looks from the drop into the crib. The original counts from the start of the game.
 - State 14's first update moves the baby by the hand's last movement, which the page does not do.

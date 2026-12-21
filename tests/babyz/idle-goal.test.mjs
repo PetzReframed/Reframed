@@ -2228,11 +2228,13 @@ function untilBlockFrame(baby, frame) {
 }
 
 test("a baby's three play traits change both block and ordinary toy selection in the room", () => {
-  function draw(traits, word, glance = false) {
+  function draw(traits, word, glance = false, association = 0) {
     const state = unmindful(createBabyState({getElementById: () => null}, () => 0, () => null));
     state.goalTraits = traits.map(value => ({value, range: 0}));
+    state.spriteAssociations = new Map([[10006, association]]);
     const block = movableToy(500, 690, 35);
     block.dataset.toyKind = "block";
+    block.dataset.toyClass = "10006";
     const words = glance ? Array(500).fill(word) : [0, 0, 0, word, ...Array(100).fill(200)];
     const baby = idleBaby({state, toys: [block], entry: "24,24", sit: 3, crawl: true, live: true, spins: true,
                            walk: true, play: true, hold: true, blocks: true, glance, words});
@@ -2252,6 +2254,9 @@ test("a baby's three play traits change both block and ordinary toy selection in
   // The same glance draw of 30 passes a neutral block's 26 but lies within 75.
   assert.equal(draw([], 30 * 4, true), "playWithSprite");
   assert.equal(draw([100, 100, 0], 30 * 4, true), "playBlocks");
+  // A class association alone raises both weights to 68 and their cursor weights to 34.
+  assert.equal(draw([], 503 * 4, false, 50), "playBlocks");
+  assert.equal(draw([], 30 * 4, true, 50), "playBlocks");
 });
 
 test("a finicky baby can decline a block for building, for play or for both", () => {

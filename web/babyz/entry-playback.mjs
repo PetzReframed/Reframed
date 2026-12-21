@@ -379,22 +379,53 @@ export function chickenPoxSpots(level, spots, kinds, rand15) {
 // where the pose view holds their plans.
 const LANDING_GOALS = [["babble", 200, true], ["idle", 50, false], ["lookAroundAtToys", 200, true]];
 
-function toyPlayWeight(traits) {
-  // Personality::MatchAttitude(index) uses the copy constructor, which clears drift (0x5b6440,
-  // 0x5e207b). DataValue::Overlap compares the base and range, or intersects two masks (0x5e21aa).
+// DataValue::Overlap compares centres and ranges or intersects two state masks (0x5e21aa).
+function overlap(value, range, mask, target, width) {
+  if (mask) return value & target ? 100 : 0;
+  return Math.max(0, 100 - Math.trunc(100 * Math.abs(value - target) / (range + width + 1)));
+}
+
+function spriteBonus(sprite, traits, associations, milliseconds = 0) {
+  // SpriteDescriptor (0x5b9216) makes state masks from adjectives 0..7 and points from 8..38.
+  // An unknown adjective or trait contributes neither a score nor a weight (0x5b8fb8-0x5b8ff3).
+  const data = (sprite.toy ?? sprite).dataset;
+  let total = 0, weights = 0;
+  if (traits?.length && data?.toyAdjectives) {
+    const values = data.toyAdjectives.split(",").map(Number);
+    for (let i = 0; i < values.length; i++) {
+      const trait = traits[i];
+      if (!trait?.weight || trait.value === -1 || values[i] === -1) continue;
+      const target = i < 8 ? 1 << values[i] : values[i];
+      if (!trait.mask) updateTrait(trait, milliseconds);
+      const centre = trait.mask ? trait.value : trait.value + (trait.drift ?? 0);
+      const match = overlap(centre, trait.range ?? 0, trait.mask, target, 0);
+      // GetAdjustedWeight (0x5e1e56) truncates before mode 2 takes the complement.
+      const scaled = Math.trunc(Math.imul(match, trait.weight) / 100);
+      const weight = trait.mode === 2 ? trait.weight - scaled : scaled;
+      total = (total + Math.imul(match, weight)) | 0;
+      weights = (weights + weight) | 0;
+    }
+  }
+  // Personality adds the association for this class to the weighted similarity (0x5b5051,
+  // 0x5b596d). With no data the middle attitude 50 gives a match of 51 and a bonus of 17.
+  const similarity = weights > 0 ? Math.trunc(total / weights) : 50;
+  const association = associations?.get(Number(data?.toyClass)) ?? 0;
+  const attitude = Math.min(100, Math.max(0, similarity + association));
+  return Math.trunc(overlap(attitude, 0, false, 100, 100) / 3);
+}
+
+function toyPlayWeight(traits, bonus) {
+  // Personality::MatchAttitude(index) uses the copy constructor, which clears drift (0x5b6440, 0x5e207b).
   function match(index, target, range) {
     const {value = 50, range: width = 0, mask} = traits?.[index] ?? {};
-    if (value === -1) return 50;
-    if (mask) return value & target ? 100 : 0;
-    return Math.max(0, 100 - Math.trunc(100 * Math.abs(value - target) / (width + range + 1)));
+    return value === -1 ? 50 : overlap(value, width, mask, target, range);
   }
   // PlayBlocks and PlayWithSprite (0x548e30, 0x54ac48) divide the terms separately.
-  // The sprite's own match stays at the neutral 51, contributing 17.
-  return Math.trunc((match(1, 100, 75) + match(0, 100, 75)) / 2) + Math.trunc(match(2, 0, 50) / 3) + 17;
+  return Math.trunc((match(1, 100, 75) + match(0, 100, 75)) / 2) + Math.trunc(match(2, 0, 50) / 3) + bonus;
 }
 
 export function searchGoals(rect, shell, crying = false, poop = false, cry = null, play = null, blocks = null,
-                            sleepEnergy = null, goalTraits) {
+                            sleepEnergy = null, {goalTraits, spriteTraits, spriteAssociations} = {}, milliseconds) {
   // The Babble and LookAroundAtToys filters need a baby that does not cry (crying stage -1, 0x542d92, 0x547324) and
   // the draw rectangle at least 100 pixels inside the shell's left, right and bottom edges (0x542db9-0x542e29,
   // 0x54734b-0x5473b8).
@@ -413,7 +444,10 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
   // babyz/autonomous-play.md#walking-toward-a-toy). `play` runs the filter with its draws and answers that toy, or
   // nothing. With no saved traits the weight is 52.
   const toy = play?.();
-  if (toy) found.push({name: "playWithSprite", weight: toyPlayWeight(goalTraits), sprite: toy});
+  if (toy) {
+    const bonus = spriteBonus(toy, spriteTraits, spriteAssociations, milliseconds);
+    found.push({name: "playWithSprite", weight: toyPlayWeight(goalTraits, bonus), sprite: toy});
+  }
   // BabyGoalPoop (24) weighs 500 where `poop` says that the poop countdown has run out, the active goal's byte 0x15f is
   // clear and the baby wears a diaper, and the baby does not cry and is as far inside the room as for Babble
   // (BabyGoalPoop::Filter, 0x54bafc, babyz/autonomous-play.md#poop-on-the-pages).
@@ -463,7 +497,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
                                                    eating = false, activeTarget = null, inHand = false,
                                                    building = false, playingWithBlock = false, afterLook = false,
                                                    speechStage = 0, talking = false, recordPlaying = false, hasWord = null,
-                                                   noticed = false, goalTraits,
+                                                   noticed = false, goalTraits, spriteTraits, spriteAssociations, milliseconds,
                                                    fromHand = false, canSleep = true, percent = () => 0} = {}) {
   // The search of context 0 that BabySprite::HandleEvents makes for each event a sprite sends to the baby
   // (SearchAndAddGoal(0, event, sprite, second sprite), slot +0x3c of the goal manager, VA 0x531036-0x531062,
@@ -533,7 +567,9 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
       }
     }
   }
-  const playWeight = Math.trunc(toyPlayWeight(goalTraits) / (cursor ? 2 : 1));
+  let bonus;
+  const matchToy = () => bonus ??= spriteBonus(sprite, spriteTraits, spriteAssociations, milliseconds);
+  const playWeight = () => Math.trunc(toyPlayWeight(goalTraits, matchToy()) / (cursor ? 2 : 1));
   const playPriority = [4, 5, 6, 20, 21].includes(event) ? (cursor ? 98 : 75) : 25;
   // BabyGoalPictureBook (20) and BabyGoalPlayBlocks (21) refuse a prop or a fixture as well (0x547d44-0x547d78,
   // 0x5482ac-0x5482f5) and ask AmIOKToDoStuff (0x547da1, 0x548327). Goal 20 needs energy 25, event 17
@@ -546,7 +582,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
     if (ok() && !building && passesComfort() && energy >= 15 && block && !strong && !inHand &&
         !block.dataset?.blockStructure && !refusesToy(sprite, traitFive, percent) &&
         (fromHand || event === 17 || event === 19 || event === 21)) {
-      found.push({name: "playBlocks", weight: playWeight, priority: playPriority, sprite: block});
+      found.push({name: "playBlocks", weight: playWeight(), priority: playPriority, sprite: block});
     }
   }
   // BabyGoalPlayMusic (22) refuses a sprite whose adjective 34 is not above 0 (0x54930b-0x549327), a baby whose active
@@ -554,12 +590,10 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // AmIOKToDoStuff (0x5493d3) and requires energy of at least 15 (GetBabyBiorhythm2(0), slot +0x84c,
   // 0x54949f-0x5494a5). The instrument lies on the floor, in no container, and its adjective 0 is 6. The goal answers
   // at priority 98 for event 17 and 25 for event 13 (0x549ca4-0x549d0e), with a weight of 500 for event 17 and 100 for
-  // event 13 (0x549d2a-0x549d40) plus a third of the baby's attitude match for the instrument (0x549d8f-0x549dc0):
-  // Personality::MatchAttitude (VA 0x5b647e) gives 51 for an attitude at the middle value, 50 (Allele's
-  // cMidDataValueValue), as the page has no personality, so the goal weighs 517 or 117.
+  // event 13 (0x549d2a-0x549d40) plus a third of the baby's attitude match for the instrument (0x549d8f-0x549dc0).
   if (sprite.noisy > 0 && !playing && passesComfort() && ok() && energy >= 15) {
-    found.push(event === 17 ? {name: "playMusic", weight: 517, priority: 98, sprite}
-      : {name: "playMusic", weight: 117, priority: playPriority, sprite});
+    found.push(event === 17 ? {name: "playMusic", weight: 500 + matchToy(), priority: 98, sprite}
+      : {name: "playMusic", weight: 100 + matchToy(), priority: playPriority, sprite});
   }
   // BabyGoalPlayWithSprite (23) refuses a sprite whose adjective 34 is above 0 before any draw (0x549f1c-0x549f38), and
   // a crying baby that it fails to comfort (0x549fb6). It then rules out a picture book (0x549ffa),
@@ -576,7 +610,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // A block already targeted by a goal 23 for a block precludes another such goal (0x549f6b-0x549f9d).
   if (!(sprite.noisy > 0) && !(block && playingWithBlock) && passesComfort() && sprite.type !== 39 && !(eating && edible) &&
       (ok() || (edible && fullness < 30)) && !prop && !strong && !refusesToy(sprite, traitFive, percent)) {
-    found.push({name: "playWithSprite", weight: playWeight, priority: playPriority, sprite: sprite.toy ?? sprite});
+    found.push({name: "playWithSprite", weight: playWeight(), priority: playPriority, sprite: sprite.toy ?? sprite});
   }
   // BabyGoalPoop (24) answers as in the search of context 3.
   if (poop && !crying && inset) found.push({name: "poop", weight: 500});
@@ -591,7 +625,7 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   if (canSleep && inset && !prop && !strong && !refusesToy(sprite, traitFive, percent) &&
       afterLook && event === 21 && !cursor && !inHand && energy < 30) {
     const toy = sprite.toy ?? sprite;
-    if (SOFT_TOYS.has(toy.dataset?.toyKind)) found.push({...sleepGoal(energy, 25 + 17), sprite: toy});
+    if (SOFT_TOYS.has(toy.dataset?.toyKind)) found.push({...sleepGoal(energy, 25 + matchToy()), sprite: toy});
   }
   // BabyGoalSuckleSprite (34) answers only event 20, which the glance sends about the sprite in the hand with the
   // cursor as its second sprite (attend), for a baby that passes FilterCryingForIt (0x54d90c) as far inside the
@@ -603,14 +637,14 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   }
   // BabyGoalTalkAboutSprite (0x54e373) draws for event 19 even before the
   // duplicate, food and speech checks. Only event 20 can get the cursor bonus.
-  // A neutral match for the first sprite adds a third of 51 to 50 (0x54ed31–0x54edad).
+  // The match for the first sprite adds one third of its value to 50 (0x54e8dc, 0x54ed31–0x54edad).
   const feeding = edible || Number(sprite.dataset?.edible) > 0 || sprite.type === 50 || sprite.type === 35;
   if (!crying && (event === 20 || (event === 19 && percent() >= 90)) && !talking &&
       !(eating && feeding) && speechStage >= 1 && !recordPlaying && inset && ok() && !prop &&
       !refusesToy(sprite, traitFive, percent)) {
     const topic = milk ? BOTTLE_CONCEPT : concept;
     if (topic >= 0 && hasWord?.(topic)) {
-      found.push({name: "talkAboutSprite", weight: 67, priority: event === 20 ? 98 : 75, sprite, concept: topic});
+      found.push({name: "talkAboutSprite", weight: 50 + matchToy(), priority: event === 20 ? 98 : 75, sprite, concept: topic});
     }
   }
   return found;
@@ -2256,14 +2290,19 @@ function reducedDrift(drift, rate, elapsed) {
   return drift > 0 ? Math.max(0, drift - steps) : Math.min(0, drift + steps);
 }
 
-export function feedingTrait(trait, milliseconds) {
-  // GetTraitValue2 updates the saved attitude on assignment (0x5e2294), then its temporary copy (0x5da886).
-  // Only the former keeps its deadline.
+function updateTrait(trait, milliseconds) {
   const now = Math.floor(milliseconds / 17);
   if (trait.rate && trait.drift && now > trait.deadline) {
     trait.drift = reducedDrift(trait.drift, trait.rate, now - trait.deadline);
     trait.deadline = now + trait.rate * 60;
   }
+  return now;
+}
+
+export function feedingTrait(trait, milliseconds) {
+  // GetTraitValue2 updates the saved attitude on assignment (0x5e2294), then its temporary copy (0x5da886).
+  // Only the former keeps its deadline.
+  const now = updateTrait(trait, milliseconds);
   return trait.value + reducedDrift(trait.drift, trait.rate, now);
 }
 
@@ -7046,14 +7085,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!blocks.length || !okToDoStuff() || energy() < 15 || (voice?.cry && voice.cry.concept !== 96)) return null;
     const nearest = nearestToy(blocks);
     if (!nearest || refusesToy(nearest, traitFive, drawPercent)) return null;
+    const bonus = spriteBonus(nearest, baby.spriteTraits, baby.spriteAssociations, clock.performance?.now() ?? 0);
     // FilterCryingForIt found the concept before the ordinary search. The filter then replaces the
     // three personality matches with 200 and keeps one third of the toy match (0x548e1b-0x548e2b).
     if (voice?.cry) {
       comforting(nearest);
-      return {sprite: nearest, weight: 217, priority: 98};
+      return {sprite: nearest, weight: 200 + bonus, priority: 98};
     }
     // A search outside context 0 takes the ordinary priority (0x54886c-0x548870).
-    return {sprite: nearest, weight: toyPlayWeight(baby.goalTraits), priority: 75};
+    return {sprite: nearest, weight: toyPlayWeight(baby.goalTraits, bonus), priority: 75};
   }
   function playFilter() {
     // A rejection after FindPlayToy (0x54a410) ends this search, including for a favorite.
@@ -8741,7 +8781,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const todo = searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height], Boolean(voice?.cry),
                              poopDue(), cries ? () => cryFilter(context) : null, context === 3 ? playFilter : null,
                              context === 3 ? blockFilter : null,
-                             context === 1 && canSleep ? energy() : null, baby.goalTraits);
+                             context === 1 && canSleep ? energy() : null, baby, clock.performance?.now() ?? 0);
     if (context === 3) {
       considerStanding(todo);
       considerWant(todo, context);
@@ -8761,7 +8801,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                             {afterLook, fromHand, canSleep, playing: goals.active().id === 22, energy: energy(), fullness: fullness(),
                              cryConcept: voice?.cry?.concept, favoriteFood: baby.favoriteFood, favoriteFoods,
                              favoriteToys: toyFavorites(), activeTarget: goals.active().sprite,
-                             noticed, traitFive, goalTraits: baby.goalTraits,
+                             noticed, traitFive, goalTraits: baby.goalTraits, spriteTraits: baby.spriteTraits,
+                             spriteAssociations: baby.spriteAssociations, milliseconds: clock.performance?.now() ?? 0,
                              speechStage: baby.development[1], talking: goals.slots.some(goal => goal.id === 35),
                              recordPlaying: recordPlayer?.playing?.(), hasWord: hasTopic,
                              eating: goals.slots.some(goal => goal.id === 7 && goal.priority >= 98),

@@ -844,6 +844,56 @@ test("the two play goals match the baby's saved traits before the cursor halves 
   }
 });
 
+test("instrument choice weighs the matching adjective states and values before adding the class association", () => {
+  const spriteTraits = [], spriteAssociations = new Map();
+  const values = Array(39).fill(-1);
+  values[2] = 37;
+  values[8] = 100;
+  const piano = {type: 37, kind: 6, noisy: 100, toy: {dataset: {toyClass: "10044", toyAdjectives: values.join()}}};
+  const music = (sprite = piano, event = 13, milliseconds = 0) =>
+    searchEventGoals(event, sprite, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null, () => true,
+                     {spriteTraits, spriteAssociations, milliseconds}).find(goal => goal.name === "playMusic").weight;
+  assert.equal(music(), 117);
+  // State 37 selects bit 5 in the original 32-bit mask. The unknowns on either side are skipped.
+  spriteTraits[2] = {value: 32, mask: true, weight: 1};
+  spriteTraits[3] = {value: 32, mask: true, weight: 100, mode: 2};
+  spriteTraits[8] = {value: -1, weight: 100, mode: 2};
+  assert.equal(music(), 133);
+  // A distance of 15 with a width of 59 scores 75. Its weight 3 becomes 3 - trunc(3*75/100) = 1.
+  // Together the two scores give 87 and the match to 100 gives 88.
+  spriteTraits[8] = {value: 85, range: 59, weight: 3, mode: 2};
+  assert.equal(music(), 129);
+  spriteAssociations.set(10044, 2);
+  assert.equal(music(piano, 17), 530);
+  spriteAssociations.set(10044, -100);
+  assert.equal(music(), 100);
+  spriteAssociations.set(10044, 100);
+  assert.equal(music(), 133);
+  assert.equal(music({...piano, toy: {}}), 117);
+  spriteAssociations.clear();
+  spriteTraits[2] = {value: 2, mask: true, weight: 100};
+  spriteTraits[8] = {value: 100, weight: 100, mode: 2};
+  assert.equal(music(), 117); // No positive weight remains.
+  // The real descriptor keeps its updated deadline through further comparisons.
+  spriteTraits[8] = {value: 79, range: 24, weight: 100, drift: 20, rate: 1, deadline: 0};
+  assert.equal(music(), 132);
+  assert.equal(music(piano, 13, 60 * 17), 131);
+  assert.equal(spriteTraits[8].deadline, 120);
+  assert.equal(music(piano, 13, 120 * 17), 131);
+  assert.equal(music(piano, 13, 180 * 17), 129);
+});
+
+test("a class memory by itself affects play and sleep before cursor or energy scaling", () => {
+  const spriteAssociations = new Map([[10006, -60], [10023, 50]]);
+  const weights = (toyKind, toyClass, afterLook) =>
+    searchEventGoals(21, {dataset: {toyKind, toyClass}}, [200, 200, 300, 300], [0, 0, 1024, 768], false, false,
+                     null, () => true, {spriteAssociations, afterLook, energy: toyKind === "block" ? 50 : 9})
+      .map(({name, weight}) => [name, weight]);
+  assert.deepEqual(weights("block", "10006", false), [["playBlocks", 17], ["playWithSprite", 17]]);
+  assert.deepEqual(weights("block", "10006", true), [["playBlocks", 35], ["playWithSprite", 35]]);
+  assert.deepEqual(weights("teddy-bear", "10023", true), [["playWithSprite", 68], ["sleep", 580]]);
+});
+
 test("the cursor halves play weight on pickup and release and a throw raises priority", () => {
   const search = (event, sprite, options = {}) =>
     searchEventGoals(event, sprite, [200, 200, 300, 300], [0, 0, 1024, 768], false, false, null, () => true,
@@ -2320,6 +2370,9 @@ test("talking about a toy needs speech stage one and a word, after event 19's dr
   const talk = {name: "talkAboutSprite", priority: 75, weight: 67, sprite: toy, concept: 105};
   assert.deepEqual(search(19), [talk]);
   assert.deepEqual(search(20, {speechStage: 7, eating: true}), [{...talk, priority: 98}]);
+  const sprite = {...toy, toy: {dataset: {toyClass: "10000"}}}, spriteAssociations = new Map([[10000, 50]]);
+  assert.deepEqual(search(19, {sprite, spriteAssociations}), [{...talk, sprite, weight: 83}]);
+  assert.deepEqual(search(20, {sprite, spriteAssociations}), [{...talk, sprite, weight: 83, priority: 98}]);
 });
 
 test("talking about a toy repeats a remembered word at least 28 updates apart while watching", () => {

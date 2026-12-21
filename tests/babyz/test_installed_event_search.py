@@ -964,6 +964,44 @@ class InstalledEventSearchTests(unittest.TestCase):
                             found.add((path.name, address))
         self.assertEqual(found, {("Blue Brush.toy", 0x1241), ("Blue Brush.toy", 0x125e)})
 
+    def test_toy_attitude_combines_adjective_similarity_and_the_class_association(self):
+        # Blocks, music, ordinary play, sleep and talking compare the sprite to (100, 100).
+        for start, match in [(0x548770, 0x5487bb), (0x54991b, 0x549969),
+                             (0x54a512, 0x54a560), (0x54d1f0, 0x54d23e), (0x54e88e, 0x54e8dc)]:
+            self.same([(start, "push", "0x64"), (start + 2, "push", "0x64"), (match, "call", "0x5b647e")])
+        self.same([(0x5b649c, "push", "0"), (0x5b64a5, "call", "0x5b4f3e"),
+                   (0x5b64ae, "call", "0x5e1fd1"), (0x5b64c1, "call", "0x5e21aa"),
+                   (0x5b5025, "call", "0x5b9216"), (0x5b504a, "call", "0x5b4d34"),
+                   (0x5b5051, "call", "0x5b8f60"), (0x5b5099, "call", "0x5b79bd"),
+                   (0x5b50a9, "call", "0x5b596d"), (0x5b5974, "add", "eax, dword ptr [ebp + 0xc]"),
+                   (0x5b5980, "mov", "dword ptr [ebp - 4], 0x64"), (0x5b598d, "mov", "dword ptr [ebp - 4], 0")])
+        # The common values in a new instrument come from AlpoSprite and InitToy. SpriteDescriptor
+        # treats the first eight as state masks, the remaining 31 as point values.
+        self.same([(0x63f94d, "mov", "eax, 0x15"), (0x63f95b, "mov", "dword ptr [ecx + eax + 0x4348], 0x32"),
+                   (0x63f966, "mov", "edx, 0x16"), (0x63f974, "mov", "dword ptr [eax + edx + 0x4348], 0"),
+                   (0x63f97f, "mov", "ecx, 0x26"), (0x63f98d, "mov", "dword ptr [edx + ecx + 0x4348], 0"),
+                   (0x6790fc, "push", "6"), (0x63ff1a, "push", "0"), (0x63ff24, "call", "dword ptr [eax + 0x23c]"),
+                   (0x5b926c, "cmp", "dword ptr [ebp - 0x10], 0x27"), (0x5b9276, "cmp", "dword ptr [ebp - 0x10], 8"),
+                   (0x5b92bb, "cmp", "eax, -1"), (0x5b92e7, "call", "dword ptr [edx + 0x238]"),
+                   (0x5b92f1, "call", "0x5e1983"), (0x5e19ac, "shl", "edx, cl"), (0x5b934e, "cmp", "eax, -1"),
+                   (0x5b9368, "push", "0"), (0x5b9386, "call", "0x5e1fd1")])
+        # A live numeric trait uses its drift. Similarity skips zero weights and unknowns, scales
+        # each remaining weight by overlap and takes the complement for mode 2 before the mean.
+        self.same([(0x5e21b7, "call", "0x5e20c6"), (0x5e20e3, "jne", "0x5e21a6"),
+                   (0x4121d0, "add", "eax, dword ptr [edx + 0x14]"),
+                   (0x5b8fb8, "cmp", "dword ptr [ebp - 0x20], 0"), (0x5b8fd0, "call", "0x5e1947"),
+                   (0x5b8fec, "call", "0x5e1947"), (0x5b9017, "call", "0x5e21aa"),
+                   (0x5b9031, "call", "0x5e1e56"), (0x5e1e7a, "imul", "eax, dword ptr [ebp - 8]"),
+                   (0x5e1e7f, "mov", "ecx, 0x64"), (0x5e1e84, "idiv", "ecx"), (0x5e1e9b, "cmp", "ecx, 2"),
+                   (0x5e1eac, "sub", "ecx, dword ptr [ebp - 4]"), (0x5b9045, "imul", "edx, dword ptr [ebp - 0x14]"),
+                   (0x5b9075, "idiv", "dword ptr [ebp - 0x10]"), (0x5b9080, "mov", "eax, dword ptr [0x6d077c]")])
+        self.assertEqual(struct.unpack("<i", self.read(0x6d077c, 4)), (50,))
+        # AssociationMatrix uses the toy class ID from LoadInfo, not the host's per-copy session.
+        self.same([(0x63ff6e, "mov", "dx, word ptr [ecx]"), (0x63ff71, "mov", "word ptr [eax + 0x3e0c], dx"),
+                   (0x45deda, "call", "0x640177"), (0x640181, "mov", "ax, word ptr [eax + 0x3e0c]"),
+                   (0x5b7a9d, "call", "dword ptr [edx + 0x234]"), (0x5b7abe, "call", "0x5b7902"),
+                   (0x5b7b28, "add", "eax, dword ptr [ecx + edx*4]"), (0x5b7b64, "idiv", "dword ptr [ebp - 0x30]")])
+
     def test_goal_attitude_overlap_uses_the_base_value_and_range_or_a_state_mask(self):
         # MatchAttitude(index) uses a temporary copy with zero drift. Both kinds of Allele use -1
         # for DontCare. Numeric distances use abs and integer division before subtraction from 100.

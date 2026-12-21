@@ -31,6 +31,7 @@ from tools.babyz.nursery_preview import (BOOK_SPREADS, CRIB_FRONT, DOLLS, PICTUR
 from tools.babyz.page_modules import (DOLL_MODULE, LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, SPEECH_MODULE, STORAGE_MODULE,
                                       import_map, inline_module, module_script)
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
+from tools.babyz.room_inventory import catalogue
 from tools.petz.assets import sounds_flac
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
@@ -424,6 +425,7 @@ class SavedToyPlacement(NamedTuple):
     # The record's place in the host's file, which the host loads in order.
     record: int = 0
     book_page: int = 1
+    adjectives: tuple[int, ...] = ()
 
 
 # The Nursery's first fill, each of the six doll modules and any books taken from the shelf (babyz/nursery.md).
@@ -448,11 +450,8 @@ def saved_toy_placements(data: bytes, names=SAVED_TOYS, room: str = "Nursery") -
             instances = placements.setdefault(name, [])
             session_id, = struct.unpack_from("<h", data, offset + 0x20c)
             rect = struct.unpack_from("<4i", data, offset + 0x210)
-            friction, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 10)
-            gravity, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 21)
-            floor_offset, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 22)
-            elasticity, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 26)
-            size, = struct.unpack_from("<i", data, offset + 0x220 + 4 * 8)
+            adjectives = struct.unpack_from("<39i", data, offset + 0x220)
+            size, friction, gravity, floor_offset, elasticity = (adjectives[i] for i in (8, 10, 21, 22, 26))
             page = 1
             if name in PICTURE_BOOKS:
                 # Host passes the record to receive_registry_information after FillAlpoInfo (VA 0x5e5312, 0x6a4439).
@@ -461,7 +460,7 @@ def saved_toy_placements(data: bytes, names=SAVED_TOYS, room: str = "Nursery") -
                 if 1 <= saved_page <= len(BOOK_SPREADS):
                     page = saved_page
             instances.append(SavedToyPlacement(session_id, rect, friction, elasticity, gravity, floor_offset, size,
-                                               offset // 736, page))
+                                               offset // 736, page, adjectives))
     return placements
 
 
@@ -643,6 +642,24 @@ def dropper_frames(game_dir: Path, colors: list[str]) -> list[str]:
     return images
 
 
+# The fixed values of InitToyExtraCode plus AlpoSprite's common defaults. A new Drum separately draws
+# six values. Leave those unknown until a saved copy supplies its own (babyz/toys.md).
+INSTRUMENT_ADJECTIVES = {
+    "Floor Piano": {0: 6, 2: 37, 6: 5, 7: 8, 8: 100, 9: 50, 10: 50, 19: 10, 21: 50, 22: 0,
+                    23: 10, 24: 10, 26: 10, 34: 100, 38: 0},
+    "Drum": {0: 6, 2: 25, 6: 0, 7: 8, 8: 100, 21: 50, 22: 0, 34: 100, 38: 0},
+}
+
+
+def toy_class_setting(module: PeFile) -> str:
+    # Associations use the short LoadInfo ID (0x63ff6e, 0x640181), separate from the session and module index.
+    records = catalogue(module)
+    if not records:
+        return ""
+    class_id = (records[0]["id"] + 0x8000) % 0x10000 - 0x8000
+    return f' data-toy-class="{class_id}"'
+
+
 def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str], toy_name: str, placement=None,
                      instance: str = "", center: tuple[int, int] | None = None, room: str = "Nursery", *,
                      hidden: bool = False, garment: str | None = None, nursery_picture: bytes | None = None) -> str:
@@ -669,6 +686,15 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         settings += f' data-friction="{friction}" data-elasticity="{elasticity}"'
     elif toy_name in NEW_TOY_GRAVITY:
         settings += f' data-gravity="{NEW_TOY_GRAVITY[toy_name]}"'
+    if placement is not None and placement.adjectives:
+        settings += f' data-toy-adjectives="{",".join(map(str, placement.adjectives))}"'
+    elif toy_name in INSTRUMENT_ADJECTIVES:
+        fixed = INSTRUMENT_ADJECTIVES[toy_name]
+        settings += f' data-toy-adjectives="{",".join(str(fixed.get(i, -1)) for i in range(39))}"'
+    if toy_name in DOLLS or toy_name in TURNING_TOYS:
+        path = game_dir / "Resource/Toyz" / f"{toy_name}.toy"
+        if path.is_file():
+            settings += toy_class_setting(PeFile(path))
     if toy_name in DOLLS:
         # The page draws each pose about its centre, with ball 6 as the moving grip (web/babyz/doll.mjs).
         if placement is not None:
@@ -801,6 +827,9 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         # babyz/toys.md#the-cracker-box-and-the-cookie-jar).
         settings += ' data-edible="100" data-flavor="-1"'
     toy = clothes if garment else PeFile(game_dir / "Resource/Toyz" / f"{module}.toy")
+    # Treats and seeds come from other classes in their container's module.
+    if not garment and toy_name not in TREATS and toy_name not in SEEDS:
+        settings += toy_class_setting(toy)
     frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
     if toy_id in BALLS:
         # A ball also shows the rolling groups its filmstrip names. Sprite_Ball::RunUpdate pushes none that the

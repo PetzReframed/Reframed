@@ -981,6 +981,8 @@ Either way the hand lets go of what it holds: `AlpoSprite::s_UserGrab` becomes e
 
 ### Playing with the toy
 
+A baby can prefer one copy of a toy to another when their saved attributes differ. The [play weight](autonomous-play.md#how-the-baby-weighs-play) combines the baby's traits with its match to the toy. The game remembers associations by catalogue ID, so two copies of the same class share that part of the score.
+
 `BabyGoalPlayWithSprite::Execute` (VA `0x54ae20`) plays in phases. A goal whose toy is the sprite at baby field `0x39fc` starts in phase 2 at a 75 percent chance, in phase 3 at 90 percent of the rest and in phase 4 otherwise. Any other starts in phase 1, and a goal for a toy in a container ends at once. A completed plan moves on from phase 1 to 2 unless it was the swat, and from 2 to 3 at a 75 percent chance, and otherwise the goal ends. A failed plan is tried again up to three times.
 
 | Phase | Plan | When | Address |
@@ -1265,7 +1267,7 @@ In the original game, **Options → Clean Up Toyz…** (menu 120, command `0x4e2
 - What the Beach Ball's adjectives 9, 19, 23, 25, 27 and 36 change, which foley type 2, which plays its pickup, stands for, and what sets its flag at field `0x4528`.
 - `ToySprite3D::PutToyInMouth`, and what the take, the play, the throw and the bringing to the hand change in the baby through the rewards of their plans (`HandleRewarded`).
 - What adjective 35 means for a toy that the plan follows without a hand holding it, and what baby field `0x39fc` holds.
-- The [play weight](autonomous-play.md#how-the-baby-weighs-play) uses three saved traits. The baby's match to the individual toy still uses the middle value.
+- For [play weights](autonomous-play.md#how-the-baby-weighs-play), a fresh Floor Piano and Drum use their fixed attributes. The Drum's six random values and the attributes of other fresh toys still need to be supplied. A saved movable toy uses its own 39 values.
 - What the pillows' adjectives 6, 9, 19 and 24 change, what field `0x3a10`, which lets a pillow's update push `GrabbedA` for another holder than the hand, is, and what a sprite's slot `+0x278` answers.
 - Whether anything writes byte `0x3ddc` through another base pointer or a wider write, which the search of the instructions that name its offset would miss. What the routines that clear it besides the pillow's rest are (VA `0x62dbf5`, `0x67146f`, `0x68254c`, `0x692895`, `0x6a5ed0`, `0x6a6cc5`).
 - What the picture frames' adjectives 6 and 9 change, and which foley types 2 and 3 of flavor 12 (VA `0x643b2a`, `0x643b5e`) the pages' events stand for. What byte `0x2d` of `g_ShlGlobals` means, under which `Sprite_Pict`'s destructor keeps a frame's `Physical` flag and picture instead of deleting them. Whether anything but a room's `SetAdjRegion` appends to row 3, and which rooms' rows 3 a frame hangs in.

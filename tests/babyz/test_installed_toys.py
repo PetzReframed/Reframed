@@ -1636,6 +1636,9 @@ class RebuiltToyTests(unittest.TestCase):
                         # So does the Floor Piano, with its size of 100 and its resting frame, the grabbed and dropped
                         # groups and a frame for each key.
                         group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-floor-piano"]
+                        self.assertEqual(group["data-toy-class"], "10044")
+                        fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+                        self.assertEqual({i: fields[i] for i in PIANO_ADJECTIVES}, PIANO_ADJECTIVES)
                         self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),
                                          ("Playroom", "floor-piano", str(SAVED["Playroom"]["Floor Piano"][1])))
                         dx, dy = map(int, re.fullmatch(r"translate\((-?\d+) (-?\d+)\)", group["transform"]).groups())
@@ -1673,6 +1676,10 @@ class RebuiltToyTests(unittest.TestCase):
                     # Both layouts carry the Drum, at its saved rectangle in the larger one, with its size of 100 and
                     # its resting frame, the grabbed and dropped groups and the frames of a beat.
                     group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-drum"]
+                    self.assertEqual(group["data-toy-class"], "10030")
+                    fields = tuple(map(int, group["data-toy-adjectives"].split(",")))
+                    self.assertEqual({i: fields[i] for i in DRUM_ADJECTIVES}, DRUM_ADJECTIVES)
+                    self.assertEqual({fields[i] for i in DRUM_DRAWS}, {-1})
                     self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),
                                      ("Playroom", "drum", str(SAVED["Playroom"]["Drum"][1])))
                     dx, dy = map(int, re.fullmatch(r"translate\((-?\d+) (-?\d+)\)", group["transform"]).groups())
@@ -1784,6 +1791,7 @@ class RebuiltToyTests(unittest.TestCase):
             for name, expected in toys.items():
                 record, = placements[name]
                 fields = struct.unpack_from("<39i", data, record.record * 736 + 0x220)
+                self.assertEqual(record.adjectives, fields)
                 attributes[name] = fields
                 self.assertEqual((fields[2], record.size, fields[12], fields[34]), expected, (room, name))
             if room == "Nursery":
