@@ -4649,8 +4649,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function setCryingStage(stage, concept = -1) {
     // SetCryingStage (slot +0x878, 0x52ec68) for stage 0 about a concept, or -1. The shell's byte 0x2b, which the page
-    // treats as clear, or an asleep baby would set -1 (0x52eca7, 0x52ecd3); the page starts a cry only for an awake
-    // baby, on the floor or in the high chair. Stage 0 starts a cry only for a baby that does not cry: sub-stage 0 from
+    // treats as clear, or an asleep baby would set -1 (0x52eca7, 0x52ecd3). The diaper check can reach an asleep
+    // baby and passes -1 then. Stage 0 starts a cry only for a baby that does not cry: sub-stage 0 from
     // this frame, the concept the cry is about (0x54b0), a sound chance of 100, no sound and no play, the tears and the
     // eyes cleared, the frame of its last word at 0 and the soothed count at 0 (0x52ed01-0x52edcb). Clearing the tears'
     // aim, level and byte leaves their balls, so tears still drying from an earlier cry stay until tears have next
@@ -9549,12 +9549,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     diaper.block = 140;
     handleSickness();
-    // RunUpdate calls the block before state dispatch, even in the hand or during a fall
-    // (0x58814c–0x5881df). Leave the page's goal searches and wants to the seated and floor states.
-    if (!seat) return;
+    // RunUpdate checks hunger (0x55a5dd–0x55a64c) and the diaper (0x55a96c–0x55aaa3) before
+    // state dispatch, even in the hand or during a fall (0x58814c–0x5881df).
     hunger();
-    // The block's diaper and search run on the floor, where the page plays cries and plans' scripts.
-    if (seat.state === "floor") dirtyDiaper(diaper);
+    dirtyDiaper(diaper);
+    if (!seat) return;
     // After ten seconds a percent draw can clear the want while leaving the favorite (0x55aaa3-0x55ab5e).
     const want = baby.want;
     if (want && baby.ticks - want.start >= 140 && percentChance(Math.max(25, Math.trunc((100 - want.strength) / 2)))) {
@@ -9582,7 +9581,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 0x52fa05, called at 0x55aa5d).
     if (diaper.status === 1 && voice) {
       if (voice.wanted === -1 && percentChance(5)) wantWord(33);
-      if (Math.trunc((now() - diaper.time) / 60) > 15 && percentChance(5)) setCryingStage(0, 33);
+      if (Math.trunc((now() - diaper.time) / 60) > 15 && percentChance(5)) setCryingStage(areWeAsleep() ? -1 : 0, 33);
       else if (voice.cry?.concept === 33 && percentChance(10)) setCryingStage(-1);
     }
   }

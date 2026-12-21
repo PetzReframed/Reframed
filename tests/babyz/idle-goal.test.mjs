@@ -5323,6 +5323,25 @@ test("the biorhythm block can choose a toy and remembers the request for drama v
   assert.equal(state.favoriteToy, 90);
 });
 
+test("hunger and a dirty diaper still prompt a baby in the hand, without starting floor goals", () => {
+  // Only sixteen complete minutes allow the independent cry draw. Both ages allow the word request.
+  for (const seconds of [959, 960]) {
+    const state = poopState({status: 1, countdown: 4000, time: 0, block: 0});
+    const baby = idleBaby({state, voice: true, poop: true, stored: {fullness: "9"}, words: Array(40).fill(0),
+                           now: () => seconds * 1000});
+    baby.press();
+    baby.update();
+    assert.equal(state.want?.concept, 108);
+    assert.deepEqual(baby.sent("favorite-food"), [{concept: 108}]);
+    assert.equal(state.voice.wanted, 33);
+    assert.equal(state.voice.cry?.concept, seconds === 960 ? 33 : undefined);
+    assert.deepEqual(baby.sent("crying-stage"), seconds === 960 ? [{stage: 0}] : []);
+    assert.deepEqual(baby.resumes(), []);
+    assert.equal(state.diaper.block, 140);
+    assert.equal(state.diaper.countdown, 3999);
+  }
+});
+
 test("hunger picks a current favorite among foods the baby will accept", () => {
   // Below ten there is no first draw. From ten to 29 a four percent draw passes and five fails.
   // Word 4 on the food list skips the disliked cracker. The last word 4 always skips the hiccups.

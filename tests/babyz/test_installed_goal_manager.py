@@ -1565,11 +1565,18 @@ POOP_CODE = (
     (0x58c60f, ("push", "2")), (0x58c63f, ("push", "0x1e")), (0x58c641, ("push", "2")),
     (0x58c657, ("mov", "dword ptr [edx + 0x95458], eax")), (0x58cbba, ("mov", "cl, byte ptr [eax + 0x9545c]")),
     (0x58cbd5, ("call", "dword ptr [eax + 0x164]")),
-    # RunUpdate calls HandleBiorhythms, which counts the poop down to 0, and its block runs every 140 frames unless
+    # RunUpdate calls HandleBiorhythms, which counts the poop down to 0, and its block runs every 141 updates unless
     # the active goal's byte 0x19 is set.
     (0x58814c, ("call", "dword ptr [edx + 0x694]")), (0x55a514, ("mov", "dword ptr [edx + 0x95458], 0")),
     (0x55a524, ("cmp", "dword ptr [eax + 0x46e4], 0")), (0x55a585, ("mov", "cl, byte ptr [eax + 0x19]")),
     (0x55a5a8, ("mov", "dword ptr [eax + 0x46e4], 0x8c")),
+    # Before state dispatch the block asks for food below 10 or at 5 percent below 30. Skipping
+    # a shorter countdown still rejoins the dirty flag test in the hand and in seated states.
+    (0x55a5dd, ("call", "dword ptr [edx + 0x84c]")), (0x55a5e6, ("cmp", "dword ptr [ebp - 0x40], 0xa")),
+    (0x55a5ea, ("jl", "0x55a611")), (0x55a5ec, ("cmp", "dword ptr [ebp - 0x40], 0x1e")),
+    (0x55a5f0, ("jge", "0x55a64e")), (0x55a5f2, ("push", "5")), (0x55a611, ("push", "1")),
+    (0x55a621, ("call", "dword ptr [edx + 0x604]")), (0x55a88d, ("je", "0x55a952")),
+    (0x55a8cb, ("jle", "0x55a952")), (0x55a923, ("jle", "0x55a952")),
     # A dirty diaper: percentChance(5) for the word of concept 33 when none waits, after 15 minutes percentChance(5) for
     # SetCryingStage(0, 33), else a cry about it ends at percentChance(10). Then the poop goal's filter through
     # GenerateNewGoal.
@@ -1580,6 +1587,13 @@ POOP_CODE = (
     (0x55aa5d, ("call", "dword ptr [edx + 0x5e8]")), (0x55aa6c, ("push", "0xa")), (0x55aa8b, ("push", "-1")),
     (0x55ab75, ("push", "1")), (0x55ab91, ("call", "dword ptr [eax + 0x3c]")),
     (0x55ac03, ("call", "dword ptr [edx + 0x3d8]")),
+    # SetCurrentWordIWantToSay keeps the concept. SetCryingStage forces -1 if AreWeAsleep
+    # finds the sleep flag in state 26 or 43.
+    (0x43580a, ("mov", "dword ptr [eax + 0x74d8], ecx")),
+    (0x52ecd3, ("call", "dword ptr [edx + 0x418]")), (0x52ece0, ("je", "0x52ecf4")),
+    (0x52ece5, ("mov", "dword ptr [eax + 0x5490], 0xffffffff")), (0x52ecef, ("jmp", "0x52efae")),
+    (0x58e20e, ("cmp", "dword ptr [eax + 0x45b4], 0x1a")), (0x58e21c, ("mov", "dl, byte ptr [ecx + 0x760c]")),
+    (0x58e229, ("cmp", "dword ptr [eax + 0x45b4], 0x2b")), (0x58e237, ("mov", "dl, byte ptr [ecx + 0x760c]")),
     # IsThisWhatIAmCryingAbout: a cry whose concept is the argument. PopScript's else block runs when the result its
     # depth keeps is 0 and keeps its own, and LoadScripts sets the results to -1.
     (0x52fa11, ("cmp", "dword ptr [eax + 0x5490], -1")), (0x52fa2f, ("cmp", "eax, dword ptr [ebp + 8]")),
