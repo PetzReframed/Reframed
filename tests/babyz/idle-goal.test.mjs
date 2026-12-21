@@ -6130,11 +6130,80 @@ test("a microphone or Teach with toy starts a lesson only for a matching room to
   }
 });
 
+const lessonFeedback = {concepts: [...lesson.concepts,
+  {concept: 3, entries: [{words: [[2, "yes"]], talk: []}]},
+  {concept: 4, entries: [{words: [[3, "no"]], talk: []}]},
+]};
+
+function groupLesson() {
+  const audience = Object.assign(new EventTarget(), {dataset: {lead: "other"}, value: ""});
+  const toys = [];
+  function listener(adoptionId, shared) {
+    const baby = idleBaby({voice: true, entry: "24,24", sit: 3, words: Array(2000).fill(180),
+                           stored: {adoptionId, development: "1,7,0,1"}, dictionary: lessonFeedback, toys,
+                           greetings: true, crawl: true, live: true, spins: true, walk: true, play: true, hold: true, shared});
+    baby.nodes["babyz-say-to"] = audience;
+    baby.moveTo(shared ? 500 : 800, 650);
+    baby.entered();
+    baby.updates(5);
+    return baby;
+  }
+  const other = listener("other"), learner = listener("learner", other);
+  const toy = movableToy(500, 666);
+  toy.dataset.toyKind = "pink-rag-doll";
+  toys.push(toy);
+  learner.hear(93, 0, true);
+  learner.updates(45);
+  assert.equal(learner.resumes().at(-1), "teach");
+  return {audience, learner, other};
+}
+
+test("toy lesson feedback addresses later words to the learner until All babies is chosen again", () => {
+  const {audience, learner, other} = groupLesson();
+  other.hear(3, 2);
+  learner.hear(3, 2);
+  assert.equal(other.state.voice.soothed, 1);
+  assert.equal(audience.value, "");
+  learner.updates(10);
+  assert.equal(learner.sent("word-strength").length, 1);
+  assert.equal(audience.value, "learner");
+  other.hear(4, 3);
+  assert.equal(other.state.voice.disciplined, 0);
+  audience.value = "";
+  other.hear(4, 3);
+  assert.equal(other.state.voice.disciplined, 1);
+});
+
+test("a pending correction keeps the listener selected after the player spoke", () => {
+  const {audience, learner} = groupLesson();
+  learner.hear(4, 3);
+  audience.value = "other";
+  learner.updates(10);
+  assert.equal(learner.sent("word-strength").length, 1);
+  assert.equal(audience.value, "other");
+});
+
+test("a loud sound addressed to another baby waits for a fresh sound event after All babies", () => {
+  const {audience, learner, other} = groupLesson();
+  learner.hear(3, 2);
+  learner.updates(10);
+  assert.equal(audience.value, "learner");
+  other.words.fill(0); // A loud sound would soothe the baby.
+  other.noise();
+  other.update();
+  assert.equal(other.state.voice.soothed, 0);
+  assert.equal(other.state.voice.loud, true);
+  audience.value = "";
+  other.words.fill(180);
+  other.updates(28);
+  assert.equal(other.state.voice.soothed, 0);
+  other.words.fill(0);
+  other.update();
+  assert.equal(other.state.voice.soothed, 1);
+});
+
 test("Yes and No during a toy lesson change the word without praising or scolding the baby", () => {
-  const dictionary = {concepts: [...lesson.concepts,
-    {concept: 3, entries: [{words: [[2, "yes"]], talk: []}]},
-    {concept: 4, entries: [{words: [[3, "no"]], talk: []}]},
-  ]};
+  const dictionary = lessonFeedback;
   for (const [answer, word, strengths] of [[4, 3, [30, 25]], [3, 2, [70, 15]]]) {
     const toys = [];
     const baby = idleBaby({voice: true, entry: "24,24", sit: 3, words: Array(2000).fill(180),

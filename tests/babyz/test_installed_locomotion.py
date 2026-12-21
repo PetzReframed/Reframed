@@ -288,6 +288,12 @@ class InstalledLocomotionTests(unittest.TestCase):
                           ("cmp", "eax, 0x19"), ("cmp", "dword ptr [ebp - 0x14], 4"), ("jl", "0x5503fa"),
                           ("cmp", "edx, 0x32"), ("je", "0x550401"), ("push", "7"), ("call", "0x453851"),
                           ("cmp", "edx, dword ptr [ebp - 0x74]"), ("mov", "dword ptr [eax + 0x44], 0x2a")])
+        # Even on a running step the plan sets automatic speech off and look mode 1 before dispatch.
+        self.assertEqual([struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0] for slot in (0x524, 0x514)],
+                         [0x5db168, 0x5db136])
+        self.assertEqual(self.at(0x57982e, 0x57983a, 0x579844, 0x57984a, 0x579854, 0x579878),
+                         [("jne", "0x57983a"), ("push", "0"), ("call", "dword ptr [eax + 0x524]"),
+                          ("push", "1"), ("call", "dword ptr [edx + 0x514]"), ("jmp", "dword ptr [edx*4 + 0x579a5f]")])
         self.assertEqual([self.read(0x579a77 + step, 1)[0] for step in (0, 3, 4, 6, 7, 72)], [0, 1, 2, 3, 3, 4])
         self.assertEqual(struct.unpack("<6I", self.read(0x579a5f, 24)),
                          (0x57987f, 0x579892, 0x579901, 0x579914, 0x579983, 0x5799df))

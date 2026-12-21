@@ -2195,6 +2195,25 @@ test("a chase walks at least once, watches at 200 pixels and walks again below 2
   assert.deepEqual(goalsOf(goals), []);
 });
 
+test("standing practice limits automatic looks and chatter through a walk and a retry", () => {
+  const view = page({words: [0]});
+  const goals = createGoalManager(view);
+  const attempts = [];
+  Object.assign(view, {
+    tryToStand() { attempts.push(["stand", {...goals.free}]); return true; },
+    tryToWalk() { attempts.push(["walk", {...goals.free}]); return true; },
+  });
+  goals.addGoal({id: 38, priority: 99});
+  goals.update();
+  goals.setPlanStepStatus(3); // Upright, ready for the walking step.
+  view.tick(14);
+  goals.setPlanStepStatus(3); // A fall within 30 seconds restarts the stand.
+  assert.deepEqual(attempts, [["stand", {look: 1, talk: false}],
+                              ["walk", {look: 1, talk: false}],
+                              ["stand", {look: 1, talk: false}]]);
+  assert.deepEqual(view.words, []);
+});
+
 test("a baby that can crawl draws for a reach before it checks whether the target flies", () => {
   for (const [canCrawl, draw, flies, expected] of [
     [false, null, 10, 4], [true, 49, 10, 29], [true, 50, 10, 4], [true, 0, -1, 4],

@@ -892,6 +892,29 @@ class InstalledGoalManagerTests(unittest.TestCase):
                           ("mov", "dword ptr [edx + 0x20], 1"), ("cmp", "dword ptr [ebp + 0xc], 0x4b"),
                           ("push", "0x32"), ("mov", "dword ptr [eax + 0x20], 4")])
 
+    def test_a_toy_lesson_addresses_following_words_to_the_learner(self):
+        # ReactToUserTeaching rejects concept 2 before setting the listener at 0x7c710c + 12.
+        # The shell frame goes beside it before the comparison with the taught concept.
+        self.assertEqual(self.at(0x59b01d, 0x59b042, 0x59b04a, 0x59b04e, 0x59b06a, 0x59b077, 0x59b07a),
+                         [("mov", "dword ptr [ebp - 0x4c], ecx"), ("call", "0x44e3cd"),
+                          ("cmp", "dword ptr [ebp - 0x14], 2"), ("jne", "0x59b06a"),
+                          ("mov", "dword ptr [ebp - 0x38], 0x7c710c"), ("cmp", "ecx, dword ptr [eax + 0xc]"),
+                          ("je", "0x59b0d3")])
+        self.assertEqual(self.at(0x59b09f, 0x59b0a2, 0x59b0d8, 0x59b0de, 0x59b0e7),
+                         [("mov", "eax, dword ptr [ebp - 0x4c]"), ("mov", "dword ptr [edx + 0xc], eax"),
+                          ("mov", "ecx, dword ptr [eax + 0x67c]"), ("mov", "dword ptr [0x7c711c], ecx"),
+                          ("cmp", "edx, dword ptr [ebp + 8]")])
+        # ReactToVoiceInterpretation keeps the same pointer, permits one's own name and
+        # returns before the switch if a different baby is addressed.
+        self.assertEqual(self.at(0x599ed2, 0x599ed8, 0x599ed9, 0x599ede, 0x611eff, 0x611f02, 0x599eef),
+                         [("mov", "eax, dword ptr [ebp - 0x548]"), ("push", "eax"), ("mov", "ecx, 0x7c710c"),
+                          ("call", "0x611ef0"), ("cmp", "ecx, dword ptr [eax + 0xc]"), ("je", "0x611f9f"),
+                          ("mov", "dword ptr [0x7c711c], edx")])
+        self.assertEqual(self.at(0x599ef5, 0x599ef9, 0x599f09, 0x599f23, 0x599f2b, 0x599f61, 0x599ff4),
+                         [("cmp", "dword ptr [ebp + 8], 1"), ("je", "0x599ff9"), ("mov", "eax, dword ptr [0x7c7118]"),
+                          ("mov", "edx, dword ptr [0x7c7118]"), ("cmp", "edx, dword ptr [ebp - 0x548]"),
+                          ("je", "0x599ff9"), ("jmp", "0x59ab55")])
+
     def test_praise_reinforces_the_word_and_correction_can_suggest_another_one(self):
         self.assertEqual(self.slot(BABY_VTABLE, 0x7a8), 0x59b002)
         self.assertEqual(self.at(0x59b04a, 0x59b050, 0x59b0e7, 0x59b0ec, 0x59b0f2, 0x59b10c, 0x44ef58, 0x44ef5d),

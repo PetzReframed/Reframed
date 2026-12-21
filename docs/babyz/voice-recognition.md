@@ -106,7 +106,9 @@ Thirty-eight toy modules carry a list of their own. A toy names its concept, suc
 - Neither may start when the baby's rectangle lies more than 20 pixels past the shell's left, right or bottom edge, or when the current goal's priority is 100 or more.
 - A new goal's priority is the current goal's, but at least 98.
 
-The routine also follows which baby the player addresses (`0x7c7118`). A word other than a general sound or another baby's name, heard by the addressed baby, makes it call an unexported routine (at VA `0x599ede`) and keep the frame count at `0x7c711c`, and while another baby is addressed this one ignores every concept except its own name. A concept above 30 counts only when the dictionary knows it (`CustomDictionary::GetConcept`, VA `0x44e369`, called at VA `0x599da0–0x599dc3`). The routine then switches on the concept plus 2 through the table at VA `0x59ab65` (VA `0x599ff9–0x59a024`):
+During a toy lesson `ReactToUserTeaching` sets the addressed baby at `0x7c7118` and the shell frame at `0x7c711c`. It does this for feedback other than concept 2, before checking whether the word matches (`0x59b04a–0x59b0e7`). For the addressed baby, a later concept other than −2, 0 or 2 keeps that pointer and refreshes the frame (`0x599e65–0x599eef`, `0x611ef0–0x611f02`). In `ReactToVoiceInterpretation` every other baby ignores all concepts except its own name (`0x599ef5–0x599ff4`). This includes loud sounds without words (`0x599c62`).
+
+A concept above 30 counts only when the dictionary knows it (`CustomDictionary::GetConcept`, VA `0x44e369`, called at VA `0x599da0–0x599dc3`). The routine then switches on the concept plus 2 through the table at VA `0x59ab65` (VA `0x599ff9–0x59a024`):
 
 | Concept | What the baby does |
 | --- | --- |
@@ -159,11 +161,11 @@ The original turns the microphone back on when the game starts with `VoiceRecMic
 
 ### Speaking to one baby
 
-In [Play Together](storage.md#play-together), **Say to** starts at **All babies**. Choose a name to direct recognized words, **Yes**, **No**, **Shh**, **Say** and **Teach with toy** to that baby. After starting a lesson, listen for the reply and give feedback with the same baby selected. The choice follows the baby across rooms. If you leave that baby in a crib, its name becomes unavailable until you return and the choice resets to **All babies**.
+In [Play Together](storage.md#play-together), **Say to** starts at **All babies**. Choose a name to direct recognized words, **Yes**, **No**, **Shh**, **Say** and **Teach with toy** to that baby. For a lesson with one baby, choose that baby before giving the first reply. With **All babies** selected, the group can hear that reply. The first learner to use it becomes the selection for later words. A choice you make while the reply is waiting takes precedence. The choice follows the baby across rooms. If you leave that baby in a crib, its name becomes unavailable until you return and the choice resets to **All babies**.
 
 This is the house's on-screen equivalent of [addressing a baby](#what-a-heard-word-does). With the microphone on, say the baby's name to select a listener or say the name and a word together. Choose **All babies** to speak to the group again. If a name is also a dictionary word, the word wins. The active names refresh when the microphone starts, after recognition and every ten seconds. A late recognition for a baby who stayed behind does nothing.
 
-Name matching is a port addition. The original recognizer returns zero from `DefinePetNameVocabulary`, but its callback and reactions handle names. The browser assigns 1000 plus the baby's place in the group. A name on its own gives that baby concept 1. Another listener hears concept 2, a general sound. A named command directs the final word to the chosen listener. Only the displayed names of participating babies enter the voice vocabulary. Unrecognized background sounds still reach the group. On a group lesson, one baby reports the result below the controls.
+Name matching is a port addition. The original recognizer returns zero from `DefinePetNameVocabulary`, but its callback and reactions handle names. The browser assigns 1000 plus the baby's place in the group. A name on its own gives that baby concept 1. Another listener hears concept 2, a general sound. A named command directs the final word to the chosen listener. Only the displayed names of participating babies enter the voice vocabulary. All babies track the microphone level. Only the selected listeners react to a loud sound. Changing the selection does not replay a sound they missed. On a group lesson, one baby reports the result below the controls.
 
 ### The baby's voice
 
@@ -229,7 +231,7 @@ Events 44 to 46 are not sent: no routine that pushes them has been found.
 - What the engine's answer 0x5a means and what engine options 12 and 14 set.
 - Which routine pushes events 44 to 46, if any, what the engine's field 4 that `RealRecoWordCB` checks means, and when the engine reports several words at once.
 - The range of `SmGetAudioLevel`'s level, and whether the original's meter clears when the microphone goes off: only `RealMicLevelCB` sets it.
-- Which routine writes the addressed baby at `0x7c7118`, what the routine it calls at VA `0x599ede` does, what the sprite at field `0x5430` is and how `GenericFindDesktopConceptMatch` chooses its sprite.
+- Whether the original clears the selected listener after a timeout, how it resolves simultaneous lessons, what the sprite at field `0x5430` is and how `GenericFindDesktopConceptMatch` chooses its sprite.
 - What `HandleRewarded` changes besides the soothed count, which of these changes are saved, and what lowers the field `0x75c4`. The plans' steps were read in the reading aid only, and their visible effects were not seen.
 - What the extra vocabulary of indexes from 10000 holds and when the game enables it.
 
@@ -239,6 +241,7 @@ Events 44 to 46 are not sent: no routine that pushes them has been found.
 
 | Bug | Summary |
 | --- | --- |
+| [A toy lesson could scold another baby](bugs/port/toy-lesson-address.md) | Follow-up words and loud sounds go to the selected learner. |
 | [A correction during a lesson could make the baby cry](bugs/port/teaching-corrections-counted-as-scolding.md) | Feedback can change the pronunciation without scolding or soothing the baby. |
 | [A playmate missed the microphone turning off](bugs/port/playmate-missed-mute.md) | A baby who missed a change of volume could react to a sound after it stopped. |
 ### Original

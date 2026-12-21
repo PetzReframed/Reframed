@@ -1045,6 +1045,9 @@ const PLANS = {
   // Plan 42 retries a stand for 15 seconds, or a walk for 30, then on a coin flip.
   // Both limits count from the start of the plan (0x579887–0x579981).
   42(goals, plan, page) {
+    // Every step limits automatic glances and speech. The balance can still call out (0x57983a–0x579854).
+    goals.free.talk = false;
+    goals.free.look = 1;
     if (plan.step === 0) {
       if (!page.tryToStand(plan)) goals.planSuccess();
     } else if (plan.step === 4) {
@@ -3572,6 +3575,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return attempt;
     },
     continueLesson(phrase, word, feedback) {
+      // ReactToUserTeaching addresses this baby before scoring the reply, except
+      // for concept 2 (0x59b04a–0x59b0de). The first learner to use a group reply
+      // gets the next word. A choice made while the reply waited takes precedence.
+      const audience = (doc.mainDocument ?? doc).getElementById("babyz-say-to");
+      if (feedback.concept !== 2 && stored?.adoptionId && audience && !audience.hidden &&
+          !audience.disabled && !audience.value) {
+        audience.value = stored.adoptionId;
+        audience.dispatchEvent(new Event("change"));
+      }
       const next = teachWord(phrase, word, feedback, baby.development[1], voice.tones, random);
       if (next?.changes.length) onFeeding?.("word-strength", {changes: next.changes});
       return next;
@@ -5222,7 +5234,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (voice.heardSound && !voice.handled) {
       voice.heardSound = false;
-      hearWord(-2);
+      // Concept -2 passes the same listener check as words (0x599c62, 0x599ef5).
+      // Keep the level and event timing even while another baby is addressed.
+      const audience = (doc.mainDocument ?? doc).getElementById("babyz-say-to");
+      if (!audience?.disabled && (!audience?.value || audience.value === stored?.adoptionId)) hearWord(-2);
     }
     voice.handled = false;
     voice.recognized = null;
