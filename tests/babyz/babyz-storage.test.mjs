@@ -279,6 +279,7 @@ function roomPage(room, save, id) {
     learn: changes => listeners["babyz-word-strength"]?.({detail: {changes}}),
     age: () => listeners["babyz-age"](),
     travel: room => listeners["babyz-room-enter"]({detail: {room}}),
+    visit: room => listeners["babyz-house-visit"]({detail: {room, babyRoom: "Nursery"}}),
     diaper: status => listeners["babyz-diaper"]({detail: {status}}),
     favorite: concept => listeners["babyz-favorite-food"]({detail: {concept}}),
     toy: (concept, time) => listeners["babyz-favorite-toy"]({detail: {concept, time}}),
@@ -721,6 +722,54 @@ test("a partial restore cannot send the selected baby to Grandma while the first
   const {file} = await exportBabyzBackup({storage: partial}), before = babyzEntries(storage);
   await assert.rejects(restoreBabyzBackup({storage, file}), /Grandma/);
   assert.deepEqual(babyzEntries(storage), before);
+});
+
+test("leaving a baby in the crib keeps the player's next entry room through reload, ZIP and Grandma", async () => {
+  const {exportBabyzBackup, restoreBabyzBackup} = await import("../../web/babyz/backup.mjs");
+  const first = await sha256(authoredBaby()), save = authoredBaby({role: "other"}), name = readBabySave(save);
+  for (const kind of ["first", "code", "import"]) {
+    const storage = memoryStorage();
+    let now = 1_000_000_000;
+    const open = target => bound(stockHouse(first), target, {reload() {}, now: () => now, confirm: () => true, random: () => 300});
+    const start = open(storage);
+    start.travel("Playroom");
+    if (kind === "import") await start.importBaby(new File([save], name + ".baby"));
+    else start.code("1-bbaa-aaar-gbd", name);
+    const second = storage.getItem(HOUSE_BABY_KEY);
+    assert.ok(second && second !== first);
+    if (kind === "first") open(storage).switch(first);
+    const page = open(storage), id = page.list.value;
+    page.travel("Nursery");
+    page.feed({energy: 63});
+    const key = kind === "import" ? babyzBabyKey(id) : "babyz:adoption:" + id;
+    const before = JSON.parse(storage.getItem(key));
+    now += 30;
+    page.visit("Kitchen");
+    assert.match(page.status(), /in the Nursery.*in the Kitchen on reload/);
+    page.visit("Attic");
+    storage.setItem("babyz:area", "Attic");
+    assert.deepEqual(JSON.parse(storage.getItem(key)), {...before, room: "Attic"});
+    const {file} = await exportBabyzBackup({storage});
+    const restored = memoryStorage();
+    await restoreBabyzBackup({storage: restored, file, houseFirst: first});
+    const resumed = open(restored);
+    assert.equal(resumed.list.value, id);
+    assert.equal(resumed.nodes["babyz-storage"].dataset.room, "Attic");
+    assert.equal(resumed.nodes["baby-energy"].dataset.energy, "63");
+    assert.doesNotMatch(resumed.status(), /on reload/);
+
+    // Coming back during the original visit keeps the live crib in the Nursery.
+    page.visit("Nursery");
+    assert.equal(open(storage).nodes["babyz-storage"].dataset.room, "Nursery");
+    // Changing the selected baby still starts in that baby's own saved room.
+    resumed.send.click();
+    const home = open(restored);
+    assert.equal(home.nodes["babyz-storage"].dataset.room, "Playroom");
+    assert.equal(home.away.options[0].value, id);
+    home.away.value = id;
+    home.bring.click();
+    assert.equal(open(restored).nodes["babyz-storage"].dataset.room, "Attic");
+  }
 });
 
 test("a visit to Grandma keeps the baby's care and book across a backup and leaves someone home", async () => {

@@ -5,7 +5,8 @@
 // - A babyz-care-fields event, detail {energy, fullness, fatness, lastMealTime} and brain values 3 to 6 by their names
 //   in care-fields.mjs (each optional), keeps the baby with those care fields: the feeding loop's way to save what a
 //   meal changes, sleep's to save the energy and the illness's to save its values.
-// - A babyz-room-enter event, detail {room}, keeps the baby in that room: the house page's way to carry it along.
+// - babyz-room-enter carries the baby along. During a crib stay babyz-house-visit keeps the player's
+//   room for a fresh start and leaves the baby in its crib for the rest of the visit.
 // - A babyz-diaper event, detail {status}, keeps whether the baby's diaper is dirty under babyz:diaper:<id>, which the
 //   next load puts on #held-audio.
 // - A babyz-development event keeps the four stages, minutes out today and days out for at least five minutes.
@@ -199,7 +200,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   now = () => Math.floor(Date.now() / 1000), random = () => Math.floor(Math.random() * 32768)}) {
   const section = doc.getElementById("babyz-storage");
   if (!section) return;
-  let room = section.dataset.room;
+  let room = section.dataset.room, cribRoom;
   const status = doc.getElementById("babyz-storage-status");
   const backUp = doc.getElementById("babyz-back-up"), restore = doc.getElementById("babyz-restore");
   const downloadBaby = doc.getElementById("babyz-download-baby");
@@ -371,7 +372,8 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     keepSetting(babyzIllnessKey(baby.id), JSON.stringify(record), changed && spotLists !== undefined);
   }
   const babyLabel = () => adoptionName ?? readBabySaveParts(baby.save).name;
-  const keptLine = () => babyLabel() + " is kept in this browser, in the " + room + "." +
+  const keptLine = () => babyLabel() + " is kept in this browser, in the " + (cribRoom ?? room) + "." +
+    (cribRoom ? " Play resumes in the " + room + " on reload." : "") +
     (imported ? " Download .baby keeps the original appearance. Use Restore to load an earlier copy." : "");
   if (block || adoptionId || imported) {
     if (adoptionId) {
@@ -930,17 +932,24 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       show(error.message);
     }
   });
-  // On the house page the baby goes with the player (house-travel.mjs) and is kept in the room it arrives in.
-  doc.addEventListener("babyz-room-enter", event => {
-    room = event.detail.room;
+  // The stock house starts in the selected baby's saved room. InitOberon uses the
+  // player's area there (0x5f2140), with a fresh crib list (0x5dcb10). A visit
+  // without the baby changes the next entry room without advancing its care clock.
+  function rememberRoom({detail}) {
+    room = detail.room;
+    cribRoom = detail.babyRoom === room ? undefined : detail.babyRoom;
     if (!kept) return;
     try {
-      saveBaby();
+      if (detail.babyRoom) {
+        write(recordKey, imported ? babyRecord({room, save: baby.save}) : adoptionRecord(adoptionName));
+      } else saveBaby();
       if (kept) show(keptLine());
     } catch (error) {
       show("This browser could not keep the baby: " + error.message);
     }
-  });
+  }
+  doc.addEventListener("babyz-room-enter", rememberRoom);
+  if (naming) doc.addEventListener("babyz-house-visit", rememberRoom);
   backUp.addEventListener("click", async () => {
     busy(true);
     show("Preparing the backup…");

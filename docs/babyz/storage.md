@@ -26,7 +26,7 @@ Every name starts with `babyz:`, in the page's `localStorage`. Petz 5's names st
 | `babyz:Kitchen:foods` | The Kitchen's jars and bowls of food by element id. Each food record has an `id` and a shelf `slot`, a high chair `tray` place from 0 to 2, or a floor `rect` of four edges. Slots 0–8 are in the refrigerator, 9–11 in the [freezer](kitchen.md#the-freezer) and 12–13 in the [left and middle cabinets](kitchen.md#the-left-and-middle-cabinets). The optional `cabinet-toys` record lists `items` by `kind` and `slot` for stored Spoons, Sponges, Rags, Medicine Bottles, Cracker Boxes and Cookie Jars. Earlier records start with a Medicine Bottle on the left and a Sponge in the middle. An empty list leaves both out. A copy from the food closet has the id `<kind>-closet-<n>`. The optional `milk-bottle` record lists occupied shelf `slots` and the bottles in the `room`, each with a `tray` place or its floor position `at` as an X and Y pair. One jar, bowl or Milk Bottle can have `microwave` set to `true` for its place in the [microwave](kitchen.md#microwave). A jar or bowl there has no shelf, tray or floor place. An optional `spoon` record holds the same `room` list for Spoons. Older records keep the first bottle and a bottle in slot 0. A missing food went into the closet. Jars and bowls come back full and Spoons come back empty on [reload](kitchen.md#the-prepared-kitchen). | [`kitchen-fridge.mjs`](../../web/babyz/kitchen-fridge.mjs) |
 | `babyz:Family Room:record-colors` | `[["<song>.mid",<colour>],…]`: the songs of the record cabinet in its order, each with the number of its record's colour, as the original keeps its `Record Color Table` ([the prepared Family Room](songs.md#the-prepared-family-room)) | [`records.mjs`](../../web/babyz/records.mjs) |
 | `babyz:bar-corner` | the last corner chosen for the house button bar, `TL`, `TR`, `LL` or `LR` | [`house-travel.mjs`](../../web/babyz/house-travel.mjs) |
-| `babyz:area` | the room the player is in on the house page, which a reload starts in, as the original keeps it under `Oberon's Area` | [`house-travel.mjs`](../../web/babyz/house-travel.mjs) |
+| `babyz:area` | the player's last room on the house page, as the original keeps it under `Oberon's Area`. The stock house gives the selected baby's saved entry room priority. | [`house-travel.mjs`](../../web/babyz/house-travel.mjs) |
 | `babyz:petz-port.gallery-<choice>` | the Picture Gallery panel's choices, such as its sort order and download format, under the names the shared panel gives them | [`photos.mjs`](../../web/babyz/photos.mjs) through `babyzPreferences` in [`storage.mjs`](../../web/babyz/storage.mjs) |
 | `babyz:petz-port.photo-background`, `babyz:petz-port.photo-auto-save` | `true` or `false`: the camera's Include background in photo and Auto Save Photos, written only once chosen, under the names of the shared photo options ([the camera](photos-and-baby-book.md#the-camera-on-the-house-page)) | [`camera.mjs`](../../web/babyz/camera.mjs) through [`browser-photo-options.js`](../../web/shared/browser-photo-options.js) |
 | `babyz:book:<name>` | `{"version":1,"pages":[{"photo":{"key","id","own"} or null,"caption"},…]}`: the Baby Book of the baby of that name, its pages in order, each with its Picture Gallery photo by name and SHA-256 and its caption ([the Baby Book on the pages](photos-and-baby-book.md#the-baby-book-on-the-pages)) | [`book-plan.mjs`](../../web/babyz/book-plan.mjs) |
@@ -110,7 +110,9 @@ Keep the prepared page as well as the ZIP. **Back Up** includes these records wi
 
 The page draws the baby from the appearance it was prepared with: the kept save decides what is saved, and the browser does not draw a baby from a save.
 
-On the house page a `babyz-room-enter` event on the document, with `detail` `{room}`, keeps the baby in that room. The travel between the rooms sends it as the player arrives ([Travel between the Babyz rooms](travel.md#the-prepared-house-page)).
+On the [house page](travel.md#the-prepared-house-page), `babyz-room-enter` saves the room the baby enters. A baby in the [Nursery crib](sleep.md#the-crib-and-travel) stays there when you visit another room. If you return to the Nursery during play, the baby can still be sleeping.
+
+During that visit `babyz-house-visit` tells the stock house which room you chose and where the baby stayed. The browser keeps the chosen room for the baby's next entry without changing the baby's care. On reload or after restoring a backup, the baby enters that room awake. Switching babies or bringing one home from Grandma's House uses that baby's own entry room. The crib status lasts only while the page stays open.
 
 ## Saving what a meal changes
 
@@ -215,6 +217,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 - [A selected house baby could still look like the default baby](bugs/port/appearance-before-storage.md)
 - [Restoring room settings could switch babies](bugs/port/restore-active-baby.md)
+- [Reloading after leaving a baby in the crib opened the wrong room](bugs/port/crib-reload-room.md)
 - [Restore could remove the Baby Book of a baby it kept](bugs/port/restore-retained-book.md)
 - [Restore could lose a saved baby after a refused write](bugs/port/restore-refused-write.md)
 

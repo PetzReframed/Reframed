@@ -8,7 +8,8 @@
 //   {baby, room}, once the player is in the room of that one (entry-playback.mjs moves the baby). A baby that stays
 //   behind, as one in its crib does, cancels babyz-baby-leave, and babyz-baby-return, detail {baby}, tells it that the
 //   player is back in its room (babyz/sleep.md#the-crib-and-travel).
-// - babyz-room-enter, detail {room}, keeps the baby in that room (storage-page.mjs).
+// - babyz-room-enter, detail {room}, carries the baby along. babyz-house-visit, detail {room, babyRoom},
+//   keeps the player's next starting room separate from the live crib (storage-page.mjs).
 // - babyz-house-bar-press and babyz-house-room-press play the bar's and the house's sound.
 // - babyz-house-camera-press asks for a photo (camera.mjs), from the bar's camera button, which the camera shows only
 //   where the page keeps photos (Sprite_BBar_X1::on_pic_button_pressed, VA 0x652c2b, plays no sound).
@@ -241,8 +242,9 @@ export function bindHouseTravel(doc, {getStorage, clock = globalThis}) {
       babyRoom = room;
       doc.dispatchEvent(new CustomEvent("babyz-room-enter", {detail: {room}}));
       doc.dispatchEvent(new CustomEvent("babyz-baby-arrive", {detail: {baby: arriving, room}}));
-    } else if (babyRoom === room) {
-      doc.dispatchEvent(new CustomEvent("babyz-baby-return", {detail: {baby: arriving}}));
+    } else {
+      doc.dispatchEvent(new CustomEvent("babyz-house-visit", {detail: {room, babyRoom}}));
+      if (babyRoom === room) doc.dispatchEvent(new CustomEvent("babyz-baby-return", {detail: {baby: arriving}}));
     }
     try {
       storage?.setItem(BABYZ_AREA_KEY, room);

@@ -1435,7 +1435,7 @@ function twoRooms() {
   const storage = memoryStorage();
   bindHouseTravel(doc, {getStorage: () => storage, clock});
   return {
-    doc, rooms, events,
+    doc, rooms, events, storage,
     go(room) {
       // Enter or Space on the Nav button and then on the room's button, and the two updates of the house's count.
       navButton.fire("click", {detail: 0});
@@ -1453,13 +1453,18 @@ test("the house leaves a baby that stays behind where it is and announces the pl
   let staying = true;
   page.doc.addEventListener("babyz-baby-leave", event => { if (staying) event.preventDefault(); });
   page.go("Kitchen");
-  // The baby is neither hidden nor moved, and the storage keeps it in the Nursery.
+  // The baby stays visible in its room while the player's next starting area changes.
   assert.deepEqual(page.announced(), [["babyz-baby-leave", {baby: nursery}]]);
+  assert.equal(page.storage.getItem("babyz:area"), "Kitchen");
+  const visits = () => page.events.filter(([type]) => type === "babyz-house-visit").map(([, detail]) => detail);
+  assert.deepEqual(visits(), [{room: "Kitchen", babyRoom: "Nursery"}]);
   assert.deepEqual([nursery.getAttribute("id"), nursery.getAttribute("display")], [null, null]);
   assert.deepEqual([kitchen.getAttribute("id"), kitchen.getAttribute("display")], ["room-entry-pose", "none"]);
   // Back in the Nursery the player finds it, and nothing leaves the Kitchen.
   page.go("Nursery");
   assert.deepEqual(page.announced().slice(1), [["babyz-baby-return", {baby: nursery}]]);
+  assert.deepEqual(visits()[1], {room: "Nursery", babyRoom: "Nursery"});
+  assert.equal(page.storage.getItem("babyz:area"), "Nursery");
   assert.equal(nursery.getAttribute("id"), "room-entry-pose");
   // Out of its crib it goes with the player again.
   staying = false;
@@ -1467,6 +1472,7 @@ test("the house leaves a baby that stays behind where it is and announces the pl
   assert.deepEqual(page.announced().slice(2), [["babyz-baby-leave", {baby: nursery}],
     ["babyz-room-enter", {room: "Kitchen"}], ["babyz-baby-arrive", {baby: kitchen, room: "Kitchen"}]]);
   assert.equal(nursery.getAttribute("display"), "none");
+  assert.equal(visits().length, 2);
 });
 
 test("a reload puts the kept baby's energy and brain value 3 on the Nursery's energy line", async () => {
