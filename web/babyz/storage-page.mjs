@@ -731,7 +731,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     return {getItem: name => name === key ? outfit : storage.getItem(name)};
   }
   function copyAdoption(source) {
-    return adoptionFile(adoptionRecords(source), source, freshIdentity(source), catalog, speech?.matches, launchDay(now()));
+    const time = now();
+    return adoptionFile(adoptionRecords(source), source, freshIdentity(source), catalog, speech?.matches,
+                        launchDay(time), source === adoptionId ? time : undefined);
   }
   if (companion) {
     return {flushProgress, currentFile, stop() {
@@ -937,12 +939,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         currentBaby();
         const savedTime = now();
         const id = nativeId() ?? freshIdentity(first);
-        const data = adoptionData(adoptionRecords(adoptionId), adoptionId, id, catalog, speech?.matches, launchDay(savedTime));
+        const data = adoptionData(adoptionRecords(adoptionId), adoptionId, id, catalog, speech?.matches,
+                                  launchDay(savedTime), savedTime);
         // A named stock choice uses the house’s prepared seed-one form. Older
         // records also predate the separate starting weight and voice fields.
         const child = data.baby;
-        // Date only the transfer. A quiet visit may have left the previous care timestamp in storage.
-        child.care.savedTime = savedTime;
         child.seed ??= 1;
         child.initialFatness ??= defaultFatness;
         child.loadType ??= 1;
@@ -1282,8 +1283,11 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   function currentFile() {
     if (companion && (!kept || !sameProgress())) throw new Error(stale);
     if (adoptionId) return {file: copyAdoption(adoptionId)};
-    // Include this visit even before the first care change, including on pages without storage.
-    const bytes = spotLists !== undefined ? editCareFields(baby.save, {}, spotLists, transferFields()) : baby.save;
+    // A quiet visit can cross the 181-minute rest threshold without a care change.
+    // Date only the house copy so an immediate import keeps the baby's current energy and illness.
+    const changes = imported ? {savedTime: now()} : {};
+    const bytes = imported || spotLists !== undefined ?
+      editCareFields(baby.save, changes, spotLists, transferFields()) : baby.save;
     return nativeFile(bytes, clothes, wardrobe, imported && section.dataset.wordStrengthChanges,
       imported && [...section.familiarToys]);
   }

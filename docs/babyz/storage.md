@@ -118,6 +118,8 @@ You can export the starter after naming it and choosing a stock appearance. The 
 
 ### Import a baby into the house
 
+A download of a baby in play counts time away from the moment you download it. This applies to the selected baby and to visiting playmates in File Manager. It keeps their meal times. A baby outside the room keeps the time of its last save.
+
 Choose **Import baby...** in the stock house and select an original `.baby` file. The browser checks the file and asks before keeping a new copy. If the name is taken it offers the next free name. Cancel leaves both babies alone. Each import has its own random identifier. The backup format allows 16 saved files of up to 1 MiB each, subject to available browser storage.
 
 The [importer](../../web/babyz/house-import.mjs) reads the adoption code in the checked header to select one of the 16 stock forms. If the code is missing or invalid, it offers the current appearance instead. On the appearance named by the code, the house prefers the [variation saved with the baby](bugs/port/saved-variation-seed.md) for details such as hair and head position. A zero saved seed or an unrecognized body layout leaves the code's variation in use. When both appearance caches agree, the [house renderer](../../web/babyz/live-models.mjs) applies the saved base colors, outlines, size differences and upper eyelid color to the matching form. Size changes in each animation frame and the fit of attached clothes are relative to that baby. The skin under the eyelids follows the head.
@@ -261,6 +263,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 
 ## Bugs
 
+- [A long visit counted as time away on transfer](bugs/port/quiet-visit-counted-as-time-away.md)
 - [A backup could replace another house's first baby](bugs/port/backup-replaced-a-different-starter.md)
 - [A numbered import lost its original filename format](bugs/port/numbered-import-filename.md)
 - [Restoring a baby lost a playmate’s progress](bugs/port/restore-playmate-progress.md)

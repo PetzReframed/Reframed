@@ -528,6 +528,55 @@ test("a solo export dates the copy at download without changing the adoption's l
   assert.deepEqual([energy.energy, energy.brain4], ["27", "18"]);
 });
 
+for (const native of [true, false]) {
+  for (const guest of [false, true]) {
+    const kind = native ? "native import" : "Reframed adoption";
+    test("a live transfer dates the copy of a " + kind + (guest ? " playing as a guest" : " in the lead"), async () => {
+      const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
+      let time = 1_000_000_000;
+      const open = (target, options) => fileManagerHouse(first, target, {now: () => time,
+        download: file => downloads.push(file), ...options});
+      const start = open(storage);
+      if (native) {
+        const save = fullBaby({role: "source"});
+        await start.importBaby(new File([save], readBabySave(save) + ".baby"));
+      } else start.add(BABY_NAMES.source);
+      const playing = open(storage), id = playing.list.value;
+      const key = native ? babyzBabyKey(id) : "babyz:adoption:" + id;
+      const savedTime = time, lastMealTime = time - 60;
+      playing.feed({energy: 27, medicine: 18, lastMealTime});
+      if (guest) playing.switch(first);
+      const download = page => page.files.read(page.files.list().find(member => member.id === id)).file;
+      const fields = async file => native ? readCareFields(new Uint8Array(await file.arrayBuffer())) :
+        JSON.parse(await file.text()).baby.care;
+
+      time += 180 * 60;
+      const actor = guest && roomPage("Playroom");
+      const page = open(storage, guest ? {bindPlaymates(doc, {bind}) {
+        const visitor = bind(actor.doc, id);
+        return {flushProgress: visitor.flushProgress, currentFile: target => target === id && visitor.currentFile()};
+      }} : {});
+      // Save this visit's counters without a meal or another care change.
+      (actor || page).develop({stages: [0, 1, 6, 4], minutes: 7, days: 2});
+      const before = storage.getItem(key);
+      time += 60;
+      if (guest) downloads.push(download(page));
+      else (native ? page.take : page.transfer).click();
+      assert.equal(downloads.length, 1, page.status());
+      assert.ok(storage.getItem(key) === before);
+      const copy = await fields(downloads[0]);
+      assert.equal(copy.savedTime, time);
+      assert.equal(copy.lastMealTime, lastMealTime);
+      if (guest) assert.equal((await fields(download(open(storage)))).savedTime, savedTime);
+
+      const target = memoryStorage();
+      await open(target).importBaby(downloads[0]);
+      const energy = open(target).nodes["baby-energy"].dataset;
+      assert.deepEqual([energy.energy, energy.brain4], ["27", "18"]);
+    });
+  }
+}
+
 test("an experimental solo transfer needs consent and the current adoption, and reopens as a new saved baby", async () => {
   const first = await sha256(authoredBaby()), storage = memoryStorage(), downloads = [];
   const open = (confirm, source = storage) => exportHouse(first, source, {confirm, download: file => downloads.push(file)});
