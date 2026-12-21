@@ -5,7 +5,7 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile
-from tools.babyz.care_fields import pod_offset
+from tools.babyz.care_fields import POD_FIELDS, pod_offset
 from tools.babyz.clothing import CACHE_END, RECORD_SIZE
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -97,6 +97,45 @@ class InstalledSaveLayoutTests(unittest.TestCase):
         ):
             with self.subTest(address=hex(at)):
                 self.assertEqual(self.read(at, len(expected) // 2).hex(), expected)
+
+    def test_newborn_pod_defaults_and_unchanged_colors(self):
+        # Each scalar write pushes a byte count and adds a field offset. The stream skips +0x28.
+        for i, (offset, width) in enumerate(POD_FIELDS[:-1]):
+            instruction = self.read(0x603b8b + 18 * i, 8)
+            self.assertEqual((instruction[:2], instruction[7]), (bytes((0x6a, width)), offset))
+        for at, expected in (
+            # PetzInfoPOD starts with both development counters at zero, eight known brain values,
+            # GetNewbornAge for the ninth and a memset of the block from +0x58.
+            (0x5fb5c9, "c64004018b4dbcc74108000000008b55bcc7420c00000000"),
+            (0x5fb7b5, "6a3233c06bc02c"), (0x5fb7d5, "6a32b801000000"), (0x5fb884, "6a32b802000000"),
+            (0x5fb7f8, "6a00b803000000"), (0x5fb81b, "6a00b804000000"), (0x5fb83e, "6a00b805000000"),
+            (0x5fb861, "6a00b806000000"), (0x5fb8a7, "6a00b807000000"), (0x5fb8d0, "b9080000006bc92c"),
+            (0x5fb8e6, "e81657000050"), (0x601001, "558bec33c05dc3"), (0x5fb8f7, "68600900006a008b45bc83c05850e89e960b00"),
+            # InitNewBabySprite calls rand2 three times. rand2 shifts the draw right by two and
+            # reduces it over the inclusive interval before adding the lower bound.
+            (0x4f9184, "83c601ff152c846c00c1f80299f7fe035508"), (0x58efed, "6a036a01e86fa1f6ff83c4088b55b0894210"),
+            (0x58f011, "c742140a000000"), (0x58f02a, "c742180a000000"),
+            (0x58f043, "c7421c01000000"), (0x58f05c, "c742200a000000"),
+            (0x58f072, "6a326a1ee8eaa0f6ff83c4088b559c894224"), (0x58f0d0, "c7422c65000000"),
+            (0x58f093, "6a646a50e8c9a0f6ff83c4088b5598894230"),
+            # It clears both flags and gives +0x38, +0x3c and +0x44 the current time.
+            (0x58f21f, "c6400400"), (0x58f0fd, "c64234006a00ff151c846c00"),
+            (0x58f124, "8950386a00ff151c846c00"), (0x58f14a, "89413cc745e400000000"),
+            (0x58f169, "8951406a00ff151c846c00"), (0x58f195, "895044c745dc00000000"),
+            (0x58f1ba, "894848c745d800000000"), (0x58f1df, "89514cc745d400000000"),
+            (0x58f204, "894250"), (0x590ca2, "e8576ef2ff8b4df4894154"),
+            # CreateBaby sets the low counter word, age and starting fatness. The save stamps +0x50.
+            (0x6101a3, "8d45e850ff1510816c00"), (0x6101c2, "8b4de88988c4090000"),
+            (0x610209, "6a00ba080000006bd22c"), (0x610247, "8b8560ffffff50b9020000006bc92c"),
+            (0x5ff689, "8b8dbcfeffff8b550c894a50"), (0x603d45, "6a048b4df881c1c4090000518b4d08ff1508836c00"),
+            # Reset both PetSavedColorInfo flags. LoadChangedColors restores base colours then
+            # skips the overrides if the second flag is set or the first flag is clear.
+            (0x58f23b, "05c8090000"), (0x58f24c, "c64101008b9564ffffffc60200"),
+            (0x489a30, "e8fafaffff8b450833c98a480185c90f85380200008b550833c08a0285c00f8429020000"),
+            (0x5911bd, "81c2c8090000528b4de0e86c86efff"), (0x48987a, "8b4508c600018b4d08c6410100"),
+        ):
+            with self.subTest(address=hex(at)):
+                self.assertEqual(self.read(at, len(expected) // 2), bytes.fromhex(expected))
 
     def test_header_and_record_boundaries(self):
         for at, expected in (

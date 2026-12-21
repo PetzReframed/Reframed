@@ -40,6 +40,17 @@ The send dialog checks for a dependent and refuses to send the only adopted baby
 | `0xe10` | `PetSavedColorInfo` (`0x489db9`) writes six scalar bytes and three counted arrays of 645 bytes, 15 integers and 645 integers. Four bytes follow for the thumbnail pointer that `SaveAPet` clears before writing (`0x5fd90e`, `0x603f83`). |
 | `0x1afb` | A second `pfmagic1` and NUL. The first appearance cache starts at `0x1b04`. |
 
+### Fixed fields for a new adoption
+
+[The fixed record writer](../../web/babyz/adoption-body.mjs) builds bytes `0x435` through `0x1b03`, ending with the second marker. It uses the house's care values, age, minutes and days. The caller supplies the resolved appearance seed, the time for the three initial timestamps and the low 32 bits of a performance counter. These inputs let a generated check repeat the same draws. The stock game obtains the three timestamps from separate calls to `time()` during the same initialization.
+
+- `PetzInfoPOD` starts both counters at zero, sets brain values 0 through 2 to 50 and values 3 through 7 to zero, calls `GetNewbornAge` for value 8 and clears the `0x960` bytes at `+0x58` (`0x5fb5a8–0x5fb905`, `0x601001`). `CreateBaby` sets age to zero and takes the starting fatness from the adoption code (`0x610209–0x610296`).
+- `InitNewBabySprite` clears the bytes at `+4` and `+0x34`. The eight serialized integers from `+0x10` through `+0x30` are a draw from 1 to 3, 10, 10, 1, 10, a draw from 30 to 50, 101 and a draw from 80 to 100 (`0x58efed–0x58f0fd`, `0x58f21f`). Each draw uses `rand2` with both limits included (`0x4f9165`). The field at `+0x28` stays in memory (`0x603c1b–0x603c51`).
+- The timestamps at `+0x38`, `+0x3c` and `+0x44` start at the current time. The last meal at `+0x40` and the fields at `+0x48`, `+0x4c` and `+0x50` start at zero (`0x58f101–0x58f204`). `LoadPetzInfo` records the seed returned by Linez at `+0x54` (`0x590ca2–0x590caa`). `SaveAnAdoptedPet` stamps the last save time at `+0x50` (`0x5ff678–0x5ff692`).
+- A new baby's two colour flags are clear (`0x58f23b–0x58f256`). `LoadChangedColors` restores the Linez colours and skips the overrides when the first flag is clear or the second is set (`0x489a30–0x489a4e`). The writer zeroes the unused entries and keeps all three counts. This is a choice for bytes the game ignores. A later call to `SaveChangedColors` can set the flags to 1 and 0 and fill the arrays (`0x5911c7`, `0x48987a–0x4899af`).
+
+[Generated checks](../../tests/babyz/adoption-body.test.mjs) check the offsets and fit the fixed block into a complete generated save. [The installation checks](../../tests/babyz/test_installed_save_layout.py) compare the initialization and stream instructions in `Babyz.exe`.
+
 ## Variable records
 
 `PetzInfo::StreamOut` (`0x60135c`) and `StreamIn` (`0x601c0a`) give the following order. Each count occupies four bytes. Markers include their terminating NUL.
