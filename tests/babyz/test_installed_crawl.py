@@ -470,6 +470,55 @@ class InstalledCrawlTests(CrawlInputs):
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x20], 0x3c"),
                           ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x188], 0x3c")])
 
+    def test_a_near_floor_landing_faces_the_nearest_toy_and_can_look_at_it(self):
+        # The dropped state draws the look bit before DoWeNeedToAutoDrop. An auto-drop or sleep skips the toy search.
+        self.assertEqual(self.at(0x53bf09, 0x53bf0f, 0x53bf13, 0x53bf18, 0x53bf1c, 0x53bf1f, 0x53bf25),
+                         [("call", "dword ptr [0x6c842c]"), ("sar", "eax, 2"), ("mov", "ecx, 0x64"), ("idiv", "ecx"),
+                          ("cmp", "edx, 0x32"), ("setl", "al"), ("mov", "byte ptr [ecx + 0x760c], al")])
+        self.assertEqual(self.at(0x53bf44, 0x53bf51, 0x53bf72),
+                         [("call", "dword ptr [edx + 0x680]"), ("je", "0x53bf92"),
+                          ("mov", "dword ptr [edx + 0x5420], ecx")])
+        self.assertEqual(self.at(0x53c249, 0x53c24f, 0x53c251, 0x53c259, 0x53c260, 0x53c396),
+                         [("cmp", "dword ptr [eax + 0x5420], edx"), ("jne", "0x53c256"), ("jmp", "0x53c870"),
+                          ("cmp", "dword ptr [ecx + 0x4730], 0x64"), ("jne", "0x53c39b"), ("jmp", "0x53c870")])
+        # GetAllToys with all four options clear selects kind 6 except type 31 (test_installed_tickling).
+        # Skip all toys on the shelf. Only rooted toys qualify inside a strong container.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x488, 4))[0], 0x5d7043)
+        self.assertEqual(self.at(0x53c3f8, 0x53c3fa, 0x53c400, 0x53c402, 0x53c40c),
+                         [("push", "0")] * 4 + [("call", "dword ptr [edx + 0x488]")])
+        self.assertEqual(self.at(0x53c48a, 0x53c49a, 0x53c4a0, 0x53c4a3),
+                         [("push", "0"), ("call", "dword ptr [eax + 0x238]"), ("cmp", "eax, 6"), ("jne", "0x53c69f")])
+        self.assertEqual(self.at(0x53c4cb, 0x53c4d8, 0x53c500, 0x53c50d, 0x53c53c, 0x53c549),
+                         [("call", "dword ptr [eax + 0x450]"), ("jne", "0x53c69f"),
+                          ("call", "dword ptr [eax + 0x464]"), ("je", "0x53c54f"),
+                          ("call", "dword ptr [eax + 0x334]"), ("je", "0x53c69f")])
+        # GetAngleBetweenSprites2 uses both draw points and counts coincident points as turn 0.
+        self.assertEqual(struct.unpack("<3I", self.read(BABY_VTABLE + 0x41c, 12)), (0x5d582e, 0x5d5961, 0x5d5a67))
+        self.assertEqual(self.at(0x5d5a4e), [("call", "dword ptr [edx + 0x40]")])
+        self.assertEqual(self.at(0x5d5847, 0x5d5868, 0x5d5a80, 0x5d5aa1), [("call", "dword ptr [eax + 0x420]")] * 4)
+        self.assertEqual(self.at(0x5d5ab2, 0x5d5ab6, 0x5d5ac2, 0x5d5acb, 0x5d5ad4),
+                         [("lea", "eax, [ebp - 0xc]"), ("lea", "ecx, [ebp - 0x14]"),
+                          ("call", "dword ptr [eax + 0x3a8]"), ("cmp", "dword ptr [ebp - 4], 0x7fff"),
+                          ("mov", "dword ptr [ebp - 4], 0")])
+        # Keep the first nearest toy at an absolute angle below 64. At a rounded distance below 150 its angle
+        # replaces the random rotation target, independently of the look bit.
+        self.assertEqual(self.at(0x53c575, 0x53c587, 0x53c59a, 0x53c5a1, 0x53c5c9, 0x53c5d5, 0x53c5d8),
+                         [("call", "dword ptr [edx + 0x424]"), ("neg", "eax"), ("cmp", "dword ptr [ebp - 0x2a0], 0x40"),
+                          ("jge", "0x53c69f"), ("call", "dword ptr [edx + 0x41c]"),
+                          ("cmp", "eax, dword ptr [ebp - 0x3c]"), ("jge", "0x53c69f")])
+        self.assertEqual(self.at(0x5d58dc, 0x5d58e7, 0x5d58fe),
+                         [("fcomp", "qword ptr [0x6cae98]"), ("je", "0x5d58f6"), ("add", "eax, 1")])
+        self.assertEqual(struct.unpack("<d", self.read(0x6cae98, 8))[0], 0.5)
+        self.assertEqual(self.at(0x53c6a4, 0x53c6ab, 0x53c6b0, 0x53c6cf, 0x53c6d8),
+                         [("cmp", "dword ptr [ebp - 0x3c], 0x96"), ("jge", "0x53c6e3"),
+                          ("mov", "edx, dword ptr [ecx + 0x7658]"), ("call", "dword ptr [eax + 0x424]"),
+                          ("mov", "dword ptr [ecx + 0x7614], eax")])
+        # LookAtSprite1 needs both the toy reference and the bit. Otherwise call LookAtUser.
+        self.assertEqual(self.at(0x53ca66, 0x53ca7f, 0x53ca86, 0x53ca8e, 0x53cab0, 0x53cac0),
+                         [("mov", "eax, dword ptr [edx + 0x7658]"), ("je", "0x53cab8"),
+                          ("mov", "al, byte ptr [edx + 0x760c]"), ("je", "0x53cab8"),
+                          ("call", "dword ptr [edx + 0x7f4]"), ("call", "dword ptr [edx + 0xf4]")])
+
     def test_the_toy_chest_stops_the_baby_and_can_be_pushed_a_pixel(self):
         # Sprite_Case is a prop (kind 4), bumpable and dodgeable but not used on contact.
         self.assertEqual(self.at(0x680645, 0x68097e, 0x68098b, 0x680998, 0x6812ec, 0x681308),

@@ -805,7 +805,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   const baby = {
     words, binding, looks, nodes, state, scene, room, handlers,
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws the goal.
-    // The drop draws the turn it lands at, 0 for word 40, and whether the baby looks at a block (word 0).
+    // The drop draws the turn it lands at, 0 for word 40, and whether the baby follows a nearby toy (word 0).
     land() {
       words.unshift(40, 0);
       handlers.pointerdown(event("pointerdown", 500, 300));
@@ -1444,6 +1444,55 @@ test("a script that looks at the player aims the head again when its next action
     assert.equal(baby.turn(), aims.length > 1 ? heading : "0");
     const looks = baby.looks();
     assert.deepEqual(looks.slice(looks.findLastIndex(([kind]) => kind === "scriptUser") + 1), aims, heading);
+  }
+});
+
+function landingBy(toys, turn, watch) {
+  const baby = idleBaby({live: true, crawl: true, clothes: true, toys, words: [turn, watch * 4]});
+  // Give the turn time to settle after the initial rotation in the hand.
+  for (let i = 2; i <= 24; i++) baby.nodes["landing-" + i] = baby.nodes["landing-1"];
+  baby.press();
+  baby.pointer("pointermove", 500, 590);
+  baby.looks();
+  baby.pointer("pointerup", 500, 590);
+  return baby;
+}
+
+test("a near landing turns to the first closest toy and draws separately whether to follow it", () => {
+  for (const [chance, watches] of [[49, true], [50, false]]) {
+    const first = movableToy(460, 630), tied = movableToy(540, 630);
+    const stored = movableToy(501, 592), tray = movableToy(501, 593);
+    stored.dataset.chestSlot = "0";
+    tray.dataset.chairSlot = "2";
+    const toys = [stored, tray, movableToy(504, 590), movableToy(499, 589), movableToy(515, 670), first, tied];
+    const baby = landingBy(toys, 40, chance);
+    assert.equal(baby.href(), "#landing-0");
+    assert.deepEqual(baby.looks().at(-1), watches ? ["follow", [460, 630]] : ["user"]);
+    first.setAttribute("transform", "translate(560 620)");
+    baby.updates(24);
+    assert.equal(baby.turn(), "32");
+    assert.deepEqual(baby.looks().at(-1), watches ? ["follow", [560, 620]] : ["user"]);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("a landing skips non-toys and type 31 and stops following a toy put away", () => {
+  const excluded = movableToy(505, 605), fixture = movableToy(495, 600);
+  excluded.dataset.toyAdjectives = "6,0,31";
+  fixture.dataset.toyAdjectives = "5,0,47";
+  const toys = [excluded, fixture, movableToy(540, 610)];
+  const baby = landingBy(toys, 40, 0);
+  assert.deepEqual(baby.looks().at(-1), ["follow", [540, 610]]);
+  toys.pop();
+  baby.update();
+  assert.deepEqual(baby.looks().at(-1), ["user"]);
+});
+
+test("the toy search on landing uses a strict rounded distance and accepts coincident draw points", () => {
+  for (const [x, y, expected] of [[490, 739, "3"], [490, 740, "-10"], [500, 590, "0"], [490, 590, "-10"]]) {
+    const baby = landingBy([movableToy(x, y)], 0, 0);
+    baby.updates(24);
+    assert.equal(baby.turn(), expected, [x, y].join(","));
   }
 });
 
@@ -5002,7 +5051,7 @@ test("a picture book stops a crawling hand unless the player holds the book", ()
 
 test("LookAroundAtToys plays action 2 again by its chance, turns to the next toy, and draws a toy at its end", () => {
   // Word 1004 draws LookAroundAtToys, which plays action 2 from the landing's state 3.
-  const toys = [{id: "ball"}, {id: "rattle"}];
+  const toys = [roomToy("ball", "ball", 200, 630), roomToy("rattle", "rattle", 800, 630)];
   const baby = idleBaby({words: [1004, 20, 0, 28, 4, 0, 0], sit: 10, toys});
   assert.deepEqual(baby.land(), [["landing-1"], ["planner-0"]]);
   assert.deepEqual(baby.update(), ["planner-1"]);

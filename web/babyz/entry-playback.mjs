@@ -3211,7 +3211,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [x, y] = translation();
     roomPose.setAttribute("transform", `translate(${x + dx} ${y + dy})`);
   }
-  function playFrames(prefix, done) {
+  function playFrames(prefix, done, watchedToy = null) {
     const first = doc.getElementById(prefix + "0");
     if (!first) return;
     if (clock.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -3223,7 +3223,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     function advance(index, frame) {
       descentTimer = null;
-      if (rotation.on) look("user");
+      if (rotation.on) {
+        if (watchedToy && toyThere(watchedToy)) lookAt(watchedToy);
+        else look("user");
+      }
       showAndShift(prefix + index);
       if (Number(frame.dataset.cueMask) & (1 << 24)) onCue?.();
       const next = doc.getElementById(prefix + (index + 1));
@@ -3266,14 +3269,34 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   // The turn BabyStateDropped aims at from the landing on, which it draws as the hand lets the baby go (release).
   let landingTurn = 0;
-  function playLanding(fell = false) {
-    // Every update of state 7 looks at the player, and every one after the fall aims the baby at the drawn turn (VA
-    // 0x53ca14-0x53cac0). The one that ends a fall pushes action 20 instead (0x53c9ca-0x53ca07), so that its first
+  function landingToy() {
+    // BabyStateDropped fixes the body aim at release. Only the eyes and head can keep following a moving toy.
+    // The first closest toy in front wins, strictly inside 150 pixels (0x53c3f8-0x53c6d8).
+    const from = drawPoint(drawRect());
+    let closest = null, distance = 150;
+    for (const toy of shownToys()) {
+      const data = toy.dataset, values = data.toyAdjectives?.split(",", 3);
+      if ((values && (Number(values[0]) !== 6 || Number(values[2]) === 31)) || data.chestSlot !== undefined ||
+          (data.chairSlot !== undefined && !rootedToy(toy)) || !measurable(toy)) continue;
+      const to = drawPoint(heldRect(toy));
+      const gap = Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]));
+      if (gap >= distance) continue;
+      const angle = pointAngle(from, to);
+      if (angle !== 0x7fff && Math.abs(angle) >= 64) continue;
+      closest = toy;
+      distance = gap;
+      landingTurn = angle === 0x7fff ? 0 : angle;
+    }
+    return closest;
+  }
+  function playLanding(fell = false, watchedToy = null) {
+    // Every update after the fall aims at the chosen turn (0x53ca14-0x53cac0).
+    // The one that ends a fall pushes action 20 instead (0x53c9ca-0x53ca07), so that its first
     // frame comes at the turn the baby fell with (babyz/autonomous-play.md#the-turn-in-the-hand).
     aimTurn(landingTurn);
     rotation.on = !fell;
     if (fell) look("user");
-    playFrames("landing-", resumeAfterLanding);
+    playFrames("landing-", resumeAfterLanding, watchedToy);
     rotation.on = true;
   }
   function entered() {
@@ -10914,15 +10937,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         baby.attention.dropped = true;
         if (!seatInChair(frameId) && !seatInTub(frameId) && !seatOnLedge(frameId) &&
             (asleep || !dropAtToy()) && !dropOnPillow(frameId, asleep)) {
-          // State 7 draws the turn it lands at, which a baby held asleep replaces by the one it has, and whether it
-          // looks at a toy block near by, which the page leaves out (VA 0x53be5f, 0x53bf25, 0x53c888-0x53c891).
+          // Both draws precede the tests for sleep and a fall (0x53be5f, 0x53bf25, 0x53c249).
           landingTurn = rand2(-10, 10, random);
-          random();
+          const watch = percentChance(50);
           if (asleep) landingTurn = turn;
           droppedAsleep = asleep;
           if (!beginHighDrop(Math.floor(point.x), Math.floor(point.y), frameId, asleep)) {
             if (asleep && doc.getElementById("drop-asleep-0")) sleepOnFloor();
-            else playLanding();
+            else {
+              const toy = asleep ? null : landingToy();
+              playLanding(false, watch ? toy : null);
+            }
           }
         }
       }
